@@ -6,6 +6,7 @@ import type { GameState } from './state';
 import { ensureHistory, matName, moneySupply, priceAt } from './history';
 import { WORLD_BOSS } from '../data/worldbosses';
 import { ZONES } from '../data/monsters';
+import { merchantStories } from './merchants';
 
 /**
  * The Realm Chronicle: a small news feed printed every "realm day" from real tracked data
@@ -151,6 +152,8 @@ const HEAD: Record<string, string[]> = {
   contracts: ['Townsfolk Cheer as {n} Requests Are Filled', 'Contract Board Cleared {n} Times Over'],
   rich: ['{Name} Counts {gold} in the Vault', 'Coffers Swell for {Name}', 'Richest in the Realm: {Name}'],
   worldboss: ['{Boss} Falls in {Zone}!', 'The Earth Stills: {Boss} Slain', '{Name} Leads the Charge Against {Boss}', 'Heartstones for All: {Boss} Brought Down'],
+  corner: ['{Name} Corners the {Mat} Market', 'Cornered! {Name} Clears {gold} on {Mat}', 'All the {Mat} in One Purse'],
+  cornerFail: ['{Name}\'s {Mat} Gambit Collapses', 'Flood Breaks the {Mat} Corner', '{Name} Loses {gold} Hoarding {Mat}'],
   quiet: ['A Quiet Turn of the Hourglass', 'Calm Roads, Steady Prices', 'Little Stirs in Hollowmarch'],
 };
 
@@ -269,6 +272,11 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
     add('Deal of the day — {buyer} bought {q}× {Mat} from {seller} at {p}g apiece ({gold}).', { buyer: bt.buyer, seller: bt.seller, q: bt.q, Mat: matName(bt.mat), p: Math.round(bt.p * 10) / 10, gold: g0(tot) });
     leads.push({ score: 8 + Math.min(40, tot / 150) + r.range(0, 12), kind: 'trade', vars: { q: bt.q, Mat: matName(bt.mat), gold: g0(tot), Name: bt.buyer } });
   }
+
+  // --- corners and changed callings (merchants.ts)
+  const ms = merchantStories(s, b.t);
+  stories.push(...ms.stories);
+  if (ms.lead) leads.push({ ...ms.lead, score: ms.lead.score + r.range(0, 12) });
 
   // --- deaths
   const fallen = folk.filter((f) => f.deaths > 0).sort((x, y) => y.deaths - x.deaths);

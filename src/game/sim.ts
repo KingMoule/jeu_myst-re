@@ -23,6 +23,7 @@ import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchantin
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { WB_TROPHY } from '../data/worldbosses';
 import { agentTendYield } from './farming';
+import { Merchants } from './merchants';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -81,10 +82,13 @@ export class Sim {
   guilds: Guilds;
   /** Friendships, rivalries and long-term goals (see bonds.ts). */
   bonds: Bonds;
+  /** Callings drift and merchant market corners (see merchants.ts). */
+  merchants: Merchants;
 
   constructor(private g: Game, seed?: number) {
     if (seed !== undefined) this.r = new RNG((seed ^ 0x5bd1e995) >>> 0);
     this.bonds = new Bonds(g, this, this.r);
+    this.merchants = new Merchants(g, this, this.r);
     this.parties = new Parties(g, this, this.r);
     this.guilds = new Guilds(g, this, this.r);
     for (const a of g.s.agents) this.index.set(a.id, a);
@@ -336,6 +340,7 @@ export class Sim {
     // seller sold: maybe ask more next time
     if (s) s.beliefs[mat] = clampBelief(mat, s.beliefs[mat] * 0.85 + price * 1.04 * 0.15);
     this.bonds.onTrade(buyer, seller);
+    this.merchants.onTrade(mat, price, _q, buyer, seller);
     if (price * _q >= BIG_TRADE) {
       if (b) this.recordDeed(b, `Bought ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
       if (s) this.recordDeed(s, `Sold ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
@@ -394,6 +399,7 @@ export class Sim {
     gold *= this.guilds.goldMult(a.id);
     a.gold += gold;
     this.g.ledger('in', 'monster gold', gold);
+    this.merchants.earn(a, 'f', gold);
     for (const d of drops) if (this.r.chance(d.chance)) a.bag[d.id] = (a.bag[d.id] ?? 0) + this.r.int(d.min, d.max);
     if (this.r.chance(boss ? 1 : 0.18)) {
       const st = this.stats(a);
@@ -608,6 +614,7 @@ export class Sim {
         a.task = { kind: 'idle', until: 0 };
         if (this.r.chance(0.3)) this.chat(a, 'greet');
         this.bonds.onLogin(a);
+        this.merchants.onLogin(a);
       }
     }
     // new blood
@@ -647,6 +654,7 @@ export class Sim {
         if (Math.abs(a.x - TOWN_X) < 12 && Math.abs(a.y - TOWN_Y) < 12) this.repairGear(a, 0.75);
       }
       this.marketChatter();
+      this.merchants.tick();
       const posted = g.s.contracts.nextId;
       if (tickContracts(g.s).length || posted !== g.s.contracts.nextId) g.emit('contracts');
       agentsTakeContracts(g, this.r, 0.006, true);
@@ -1332,6 +1340,7 @@ export class Sim {
             a.online = true;
             a.toggleAt = now + a.sessionLen * this.r.range(0.5, 1.5);
             fadeBonds(a);
+            this.merchants.onLogin(a);
           }
         }
         if (!a.online) continue;
@@ -1348,6 +1357,7 @@ export class Sim {
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
       this.guilds.coarse(step);
+      this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);

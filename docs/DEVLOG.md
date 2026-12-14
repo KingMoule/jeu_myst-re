@@ -201,3 +201,9 @@
   (Hearthroot, Moonbarley, Cinderpepper, Frostgourd) grow in real time, offline too, never wither; seeds at General Goods.
 - Crops feed Harvest Pie, Frostgourd Roast and Pepperfire Tonic. Agents get a `farm` task and trade crops. Optional
   `player.plots`. Tests: tests/farming.test.ts. Diag: total gold slightly below baseline.
+
+## v0.24.0 — 2026-12-14 — Callings & corners
+- Adventurers tally gold by calling (fight/gather/craft/trade, 3-day half-life); with clear evidence they change calling
+  ("Once a miner, now a trader"), shown on profiles, in deeds and the Chronicle. Optional `agent.spec`.
+- A rich merchant sometimes corners a T1–T3 material (30m buy-up, hold, relist at a sliding markup) and dumps at a loss
+  if supply floods. One at a time, 5–9h cooldown, capped budget; all coin via the order book. Optional `corners`.
