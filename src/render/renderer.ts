@@ -1164,9 +1164,11 @@ export class Renderer implements Host3D {
       const [sx, sy] = this.worldToScreen(cx, n.y + 0.55);
       const ctx = this.ctx;
       const s = this.scale;
+      // in 3D the rings spread on the water itself (2D rings where it cannot: ice holes, the lowest quality)
+      const rings3d = !!this.three?.fishSpot(cx, n.y + 0.55, n.def.id === 'fish_glow');
       ctx.strokeStyle = n.def.id === 'fish_glow' ? 'rgba(120,255,230,0.8)' : 'rgba(230,245,255,0.7)';
       ctx.lineWidth = 1.5;
-      for (let i = 0; i < 2; i++) {
+      if (!rings3d) for (let i = 0; i < 2; i++) {
         const ph = (((this.t * 0.7 + i * 0.5) % 1) + 1) % 1;
         ctx.globalAlpha = 1 - ph;
         ctx.beginPath();
