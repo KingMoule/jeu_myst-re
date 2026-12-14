@@ -782,3 +782,13 @@
 - Sweep and quake rings were screen overlays floating over everything in 3D: they are ground marks now (onGround),
   true circles on the ground (`groundRy` from the layer's own projection), covered by feet, trees and walls.
 - Checked headless (spark count via `--eval`, rings held on screen), classic 2D unchanged.
+
+## v0.76.0 — 2026-12-14 — Polish: projectiles with height, trails and glow (local session)
+- Owner priority 2 (graphics). In 3D, projectiles were drawn on the 2D path lifted up the screen, i.e. over the wrong
+  ground spot: they now fly PROJ_LIFT over the ground point under them. Bolts and spits trail unlit sparks (about 50
+  a second, white and their colour) and light the ground beneath them with a tinted disc on the ground layer — a
+  moving light without a real light (the 4 pooled lamp lights stay with the lamps).
+- Heal effects become soft green sparks drifting up in 3D (the 2D dots stay in classic 2D). `burst` takes
+  `splash=false` so trails, hit sparks and motes over water do not ripple it.
+- Lanterns (player and adventurers) are only lit outside the town walls now, fading in over 2 tiles past the wall:
+  inside, the lamp posts light the streets.
