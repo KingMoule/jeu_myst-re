@@ -2,6 +2,7 @@ import type { RNG } from '../core/rng';
 import { TIE_LINES } from '../data/bonds';
 import { levelForXp, type SkillId } from '../data/skills';
 import { FRIEND, GRUDGE, adjustBond, affinity } from './bonds';
+import { Favors } from './favors';
 import type { Game } from './game';
 import type { Sim } from './sim';
 import type { AgentDebt, AgentState, DuelRecord, GameState, PlayerChallenge, RivalrySave } from './state';
@@ -86,11 +87,16 @@ function wagerFor(a: number, b: number): number {
 }
 
 export class Ties {
+  /** Bonds 3.0: close friends lending the player gold (favors.ts). */
+  favors: Favors;
+
   constructor(
     private g: Game,
     private sim: Sim,
     private r: RNG,
-  ) {}
+  ) {
+    this.favors = new Favors(g, sim, () => this.r);
+  }
 
   private say(from: AgentState, lines: string[], vars: Record<string, string | number>, delay: [number, number] = [2, 6], kind: 'world' | 'whisper' = 'world') {
     if (this.sim.isQuiet || !from.online) return;
@@ -255,6 +261,7 @@ export class Ties {
       if (b) this.duel(a, b);
     }
     if (this.r.chance(0.002)) this.offerPlayer(a);
+    this.favors.maybeOffer(a);
   }
   /** Offline catch-up step (quiet). */
   coarse(a: AgentState) {
@@ -271,6 +278,7 @@ export class Ties {
     for (const o of this.g.s.agents) if (o.debt?.to === a.id) delete o.debt;
     const rv = ensureRivalry(this.g.s);
     if (rv.cur?.from === a.id) rv.cur = undefined;
+    this.favors.onLeave(a.id);
   }
 
   /** Who owes this adventurer money. */
@@ -337,6 +345,7 @@ export class Ties {
 
   /** Live upkeep (every few seconds): offers expire, contests end. */
   update() {
+    this.favors.update();
     const g = this.g;
     const rv = ensureRivalry(g.s);
     const c = rv.cur;
@@ -379,6 +388,7 @@ export class Ties {
 
   /** Offline: nobody is punished for being away — pending offers lapse and running contests are called off. */
   coarseStep() {
+    this.favors.coarseStep();
     const rv = ensureRivalry(this.g.s);
     const c = rv.cur;
     if (!c) return;

@@ -2,6 +2,7 @@ import type { RNG } from '../core/rng';
 import { levelForXp, SKILL_BY_ID, xpToNext, type SkillId } from '../data/skills';
 import { GUILD_ADJ, GUILD_COLORS, GUILD_GROUP, GUILD_LINES, GUILD_NOUN, GUILD_PLACE, GUILD_QUEST_TEXT } from '../data/guilds';
 import { ZONES } from '../data/monsters';
+import { Feuds, type FeudResult, type GuildFeud } from './feuds';
 import type { Game } from './game';
 import type { Sim } from './sim';
 import { totalLevel, type AgentState, type GameState } from './state';
@@ -38,6 +39,8 @@ export interface Guild {
   questsDone?: number;
   /** World bosses where this guild dealt the most damage (optional). */
   crowns?: number;
+  /** Guild feuds won (optional; feuds.ts). */
+  feudsWon?: number;
 }
 
 /**
@@ -85,6 +88,12 @@ export interface GuildsSave {
   champions?: ContestChampion[];
   /** Current guild quest per guild id (optional: filled lazily). */
   quests?: Record<string, GuildQuest>;
+  /** The running guild feud (optional; feuds.ts). */
+  feud?: GuildFeud;
+  /** Recent feud outcomes, newest last (capped). */
+  feuds?: FeudResult[];
+  /** World time before which no new feud breaks out. */
+  feudNext?: number;
 }
 
 /** How long a guild quest stays open (world seconds). */
@@ -190,12 +199,16 @@ export class Guilds {
   private byMember = new Map<string, Guild>();
   private tagByName = new Map<string, Guild>();
   private lastChat = new Map<string, number>();
+  /** Bonds 3.0: feuds between guilds whose members hold grudges (feuds.ts). */
+  feuds: Feuds;
 
   constructor(
     private g: Game,
     private sim: Sim,
     private r: RNG,
-  ) {}
+  ) {
+    this.feuds = new Feuds(g, sim, this, () => this.r);
+  }
 
   get S(): GuildsSave {
     return (this.g.s.guilds ??= newGuilds());
@@ -251,7 +264,11 @@ export class Guilds {
     const p = this.contestPts(gd);
     const xp = ref === 'player' ? this.g.p.xp[skill] : this.sim.byId(ref)?.xp[skill];
     const pts = contestPoints(amount, levelForXp(Number.isFinite(xp) ? (xp as number) : 0));
-    if (Number.isFinite(pts)) p[kind === 'combat' ? 0 : kind === 'gathering' ? 1 : 2] += pts;
+    const k = kind === 'combat' ? 0 : kind === 'gathering' ? 1 : 2;
+    if (Number.isFinite(pts)) {
+      p[k] += pts;
+      this.feuds.credit(gd, k, pts);
+    }
     if (!this.sim.isQuiet) this.questCredit(gd, ref, skill);
     return 1 + this.hallLevel(gd, kind === 'combat' ? 'ring' : 'loft') * HALL_BY_ID[kind === 'combat' ? 'ring' : 'loft'].per / 100;
   }
@@ -684,6 +701,7 @@ export class Guilds {
     this.prune();
     this.contestRollover();
     this.questTick();
+    this.feuds.tick(dt);
     const online = this.sim.online();
     // founding
     const rate = this.list.length < MIN_GUILDS ? 1 / 900 : this.list.length < MAX_GUILDS ? 1 / 14400 : 0;
@@ -754,7 +772,7 @@ export class Guilds {
       if (!(Number.isFinite(gd.bank) && gd.bank >= 0)) gd.bank = 0;
       // prestige counters (renown, quests, crowns, laurels) only ever grow: a damaged one would stay NaN forever
       if (!(Number.isFinite(gd.renown) && gd.renown >= 0)) gd.renown = 0;
-      for (const k of ['questsDone', 'crowns', 'laurels'] as const) if (gd[k] !== undefined && !(Number.isFinite(gd[k]) && (gd[k] as number) >= 0)) gd[k] = 0;
+      for (const k of ['questsDone', 'crowns', 'laurels', 'feudsWon'] as const) if (gd[k] !== undefined && !(Number.isFinite(gd[k]) && (gd[k] as number) >= 0)) gd[k] = 0;
       gd.members = gd.members.filter((m) => {
         if (seen.has(m) || (m !== 'player' && !this.sim.byId(m))) return false;
         seen.add(m);
@@ -779,6 +797,7 @@ export class Guilds {
     gd.bank = 0;
     if (this.S.contest?.pts) delete this.S.contest.pts[gd.id];
     if (this.S.quests) delete this.S.quests[gd.id];
+    this.feuds.onDissolve(gd);
     this.list.splice(this.list.indexOf(gd), 1);
     this.reindex();
   }

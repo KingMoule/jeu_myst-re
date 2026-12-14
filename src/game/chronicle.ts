@@ -255,6 +255,14 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
   const champ = (s.guilds?.champions ?? []).filter((c) => c && c.t >= b.t).pop();
   if (champ) add('Guilds — <{tag}> {Guild} won the weekly Guild Contest with {pts} points.', { tag: champ.tag, Guild: champ.name, pts: Math.round(champ.pts).toLocaleString() });
 
+  // --- guild feuds (outcomes written by feuds.ts)
+  const feud = (s.guilds?.feuds ?? []).filter((f) => f && f.t >= b.t).pop();
+  if (feud) {
+    const [w, l, pw, pl] = feud.winner === 'b' ? [feud.tagB, feud.tagA, feud.ptsB, feud.ptsA] : [feud.tagA, feud.tagB, feud.ptsA, feud.ptsB];
+    if (feud.winner) add('Feuds — <{w}> got the better of <{l}> in a guild feud, {pw} points to {pl}.', { w, l, pw: pw.toLocaleString(), pl: pl.toLocaleString() });
+    else add('Feuds — the feud between <{w}> and <{l}> ended dead even, {pw} points apiece.', { w, l, pw: pw.toLocaleString() });
+  }
+
   // --- world bosses (kill log written by worldboss.ts)
   const wbKills = (s.worldBoss?.kills ?? []).filter((k) => k.t >= b.t && WORLD_BOSS[k.boss]);
   if (wbKills.length) {

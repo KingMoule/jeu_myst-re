@@ -1,4 +1,5 @@
 import { sanitizeTies } from './ties';
+import { sanitizeFavors } from './favors';
 import { BAIT, SNARE_KIT } from '../data/trapping';
 import { sanitizeAttuneSave } from './attune';
 import { makeItem } from './loot';
@@ -153,6 +154,7 @@ export function migrate(raw: any): GameState {
   }
   sanitizeMerchants(raw);
   sanitizeTies(raw);
+  sanitizeFavors(raw);
   sanitizeContracts3(raw);
   sanitizeContracts4(raw);
   return raw as GameState;

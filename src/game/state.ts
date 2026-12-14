@@ -1,3 +1,4 @@
+import type { FavorSave } from './favors';
 import type { GuildsSave } from './guilds';
 import type { InvEntry, Item, Slot, StatId } from '../data/items';
 import { MAT } from '../data/items';
@@ -285,6 +286,8 @@ export interface GameState {
   corners?: CornersSave;
   /** Player challenges from rival adventurers (optional; ties.ts). */
   rivalry?: RivalrySave;
+  /** A close friend's loan to the player (optional; favors.ts). */
+  favor?: FavorSave;
   /** Granary crop orders on the post by the Tilled Field (optional; granary.ts ensureGranary). */
   granary?: GranaryState;
   /** Last game build version this save has seen (for the in-world "new age" notice). */

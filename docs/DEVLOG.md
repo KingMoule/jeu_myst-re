@@ -405,3 +405,11 @@
   Chronicle never prints NaN). No src bugs found.
 - Note: subsystems (bonds/ties/merchants/parties/guilds) capture the RNG at construction; seed via `new Game(s, seed)`.
   Some seeds (7, 42) still slide Sapgold Bead to its vendor floor within a day (roadmap).
+
+## v0.42.0 — 2026-12-14 — Bonds 3.0: friends' loans, guild feuds
+- Close friends (affinity ≥ 30) notice when you're short and offer an interest-free loan (whisper + toast, 5 min to
+  accept on their profile). Due after 60 min of *play* (offline never counts): on time +10 bond, late −6 then +3 on
+  repayment, forgiven after 3h more (−4). Nothing is ever taken. New `favors.ts`, optional `GameState.favor`.
+- Grudges across guilds (sum ≥ 30) boil over into a 2h guild feud scored from members' real XP (hunt/harvest/craft,
+  yours too): lead-change banter, winner in chat + Chronicle, +3 renown, feud banners, Guild panel scoreboard.
+  New `feuds.ts`, optional `GuildsSave.feud/feuds/feudNext`, `Guild.feudsWon`. Tests: tests/bonds3.test.ts.

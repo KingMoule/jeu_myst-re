@@ -44,3 +44,16 @@ export const GUILD_QUEST_TEXT: Record<string, string> = {
   alchemy: 'Brew {n} batches',
   enchanting: 'Work {n} enchantments',
 };
+
+/** Guild feud lines (feuds.ts), always triggered by a real feud event. {foe} = the other guild's tag, {who} = the spark. */
+export const FEUD_LINES = {
+  /** World chat: a member declares the feud (the grudge that sparked it is real). */
+  declare: ['<{foe}> thinks they own this realm. two hours. let\'s see.', 'that does it. {tag} vs <{foe}>, starting now', 'every kill, every ore, every stitch counts. <{foe}>, you\'re done', 'tell your guild, {who}: <{foe}> is going down'],
+  /** World chat: a member of the guild that just took the lead. */
+  lead: ['<{foe}> where did you go? ;)', '{tag} takes the lead. stay mad <{foe}>', 'ahead of <{foe}>! keep pushing', 'scoreboard says {tag}. sorry <{foe}>'],
+  /** [Guild] channel when the feud starts. */
+  rally: ['Feud with <{foe}>! Hunt, gather, craft: everything counts for two hours.', 'We\'re at war with <{foe}> (the friendly kind). Every deed counts!', '<{foe}> wants a feud? Let\'s bury them in points.'],
+  win: ['gg <{foe}>. the banner stays with {tag}', 'feud won! <{foe}> can try again any time', 'and that\'s the feud. well fought, <{foe}>'],
+  lose: ['<{foe}> took it. fair, we\'ll be back', 'gg <{foe}>... next feud is ours', 'lost to <{foe}>. back to the grind'],
+  draw: ['dead even with <{foe}>. respect', 'a draw with <{foe}>? huh. gg'],
+};

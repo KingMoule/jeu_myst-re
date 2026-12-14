@@ -20,6 +20,7 @@ import {
   activeFestival,
   agentOffer,
   currentSeason,
+  festivalGoods,
   ensureSeason,
   keepsakesFree,
   playerOffer,
@@ -105,9 +106,12 @@ describe('festival generosity is remembered', () => {
     for (const a of on.slice(1, 4)) f.by[a.id] = 30; // fellow givers stand at the board
     const before = on.slice(1, 4).map((a) => affinity(a, giver.id));
     giver.bag[def.mat] = 400;
+    // every accepted good on hand: one visit can combine goods past the generous mark (not only by seed luck)
+    for (const m of festivalGoods(def)) giver.bag[m] = Math.max(giver.bag[m] ?? 0, 400);
     let pts = 0;
     for (let i = 0; i < 60 && pts < FEST_GENEROUS; i++) {
-      const was = f.by[giver.id] ?? 0;
+      delete f.by[giver.id]; // the per-festival cap must not end the attempts before one generous visit (seed-dependent)
+      const was = 0;
       agentOffer(g, giver);
       pts = (f.by[giver.id] ?? 0) - was;
     }
