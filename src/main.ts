@@ -4,9 +4,12 @@ import { exportSave, importSave, loadGame, newGame, saveGame, wipeSave } from '.
 import type { GameState } from './game/state';
 import { Renderer } from './render/renderer';
 import { UI } from './ui/ui';
+import { mountPartyUI } from './ui/partyui';
 import { escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
+import { pickAgent } from './game/profile';
+import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -110,6 +113,7 @@ async function boot() {
 
   const renderer = new Renderer(canvas, g);
   const ui = new UI(g, renderer);
+  mountPartyUI(g);
 
   ui.onAction('export', async () => {
     saveGame(g.s);
@@ -153,6 +157,40 @@ async function boot() {
     ui.help();
   } else g.system(`Welcome back, ${g.p.name}.`, '#ffd47a');
   g.checkGoals();
+
+  // ---- sound (lazy AudioContext on first gesture; respects settings)
+  const syncSound = () => {
+    sfx.enabled = g.s.settings.sound !== false;
+    sfx.setVolume(g.s.settings.volume ?? 0.6);
+  };
+  syncSound();
+  const unlock = () => {
+    syncSound();
+    sfx.unlock();
+  };
+  window.addEventListener('pointerdown', unlock, { capture: true });
+  window.addEventListener('keydown', unlock, { capture: true });
+  const play = (kind: SfxKind, arg?: string | number | boolean) => {
+    syncSound();
+    sfx.play(kind, arg);
+  };
+  document.addEventListener('click', (e) => (e.target as HTMLElement)?.closest?.('button') && play('click'));
+  g.on('sfx', (kind: SfxKind, arg?: string | number | boolean) => play(kind, arg));
+  g.on('hurt', () => play('hurt'));
+  g.on('death', () => play('death'));
+  g.on('levelup', () => play('levelup'));
+  g.on('gold', () => play('coin'));
+
+  // ---- "new age" notice when the build changed since this save last ran
+  const notice = versionNotice(g.s.lastVersion, APP_VERSION, fresh);
+  g.s.lastVersion = APP_VERSION;
+  if (notice) {
+    const el = document.createElement('div');
+    el.className = 'age-banner';
+    el.textContent = notice;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 7000);
+  }
 
   // ---- input
   const keys = new Set<string>();
@@ -224,6 +262,8 @@ async function boot() {
     if (e.button !== 0) return;
     ui.hideCtx();
     const [wx, wy] = renderer.screenToWorld(e.clientX, e.clientY);
+    const ag = pickAgent(g, wx, wy);
+    if (ag) return ui.profile.open(ag.id);
     g.clickWorld(wx, wy);
   });
   canvas.addEventListener('mousemove', (e) => {

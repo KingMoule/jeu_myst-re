@@ -3,8 +3,16 @@ import { MAT, RARITY_COLORS } from '../data/items';
 import type { Game, Monster } from '../game/game';
 import type { AgentState } from '../game/state';
 import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type Station } from '../game/world';
-import { humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
+import { herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { BASE } from '../data/items';
+import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
+import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveDrawables, drawDelveDark } from './delve';
+
+/** '#rrggbb' + alpha -> rgba() string. */
+function hexA(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
 const TS = 16; // native tile size in pixels
 const CHUNK = 16; // tiles per chunk
@@ -24,6 +32,7 @@ const TILE_COLORS: Record<number, string> = {
   [T.BRIDGE]: '#8a6a40',
   [T.ICE]: '#b5d8ec',
   [T.LAVA]: '#d5502a',
+  ...DELVE_TILE_COLORS,
 };
 
 const TREE_LOOK: Record<string, [string, string, string]> = {
@@ -38,6 +47,12 @@ const ROCK_LOOK: Record<string, [string, string]> = {
   rock_cobalt: ['#4f5560', '#4d82ec'],
   rock_star: ['#3a3a50', '#efe8ff'],
 };
+const HERB_LOOK: Record<string, [string, string, string]> = {
+  herb_dawnpetal: ['bloom', '#5f9a3a', '#f2d36b'],
+  herb_mirewort: ['spike', '#4f7a3a', '#9ad07a'],
+  herb_emberthistle: ['spike', '#5a5a3a', '#ff6a3a'],
+  herb_rimebell: ['bell', '#6a8aa0', '#d8e8ff'],
+};
 
 export class Renderer {
   ctx: CanvasRenderingContext2D;
@@ -47,10 +62,13 @@ export class Renderer {
   private chunks = new Map<number, HTMLCanvasElement>();
   private decorBins = new Map<number, { x: number; y: number; draw: () => void; kind: string }[]>();
   private t = 0;
+  private eliteTint = new WeakMap<HTMLCanvasElement, { key: string; c: HTMLCanvasElement }>();
   hover: { wx: number; wy: number } | null = null;
   minimap: HTMLCanvasElement;
   private minimapBase: HTMLCanvasElement;
   private shake = 0;
+  private cacheWorld: object | null = null;
+  private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string }[]>; minimapBase: HTMLCanvasElement }>();
 
   constructor(
     public canvas: HTMLCanvasElement,
@@ -59,6 +77,7 @@ export class Renderer {
     this.ctx = canvas.getContext('2d')!;
     this.minimap = document.createElement('canvas');
     this.minimapBase = this.buildMinimapBase();
+    this.cacheWorld = g.world;
     g.on('hurt', () => (this.shake = Math.max(this.shake, 0.15)));
   }
 
@@ -86,7 +105,11 @@ export class Renderer {
       // cobblestones
       const bx = (px + (py >> 2) % 2 * 4) % 8;
       if (py % 4 === 0 || bx === 0) amt = -0.22;
-    } else if (t === T.WALL) {
+    } else if (t === DT_FLOOR) {
+      // worn flagstones
+      const bx = (px + ((py >> 3) % 2) * 8) % 16;
+      if (py % 8 === 0 || bx === 0) amt = -0.3;
+    } else if (t === T.WALL || t === DT_WALL) {
       const bx = (px + ((py >> 2) % 2) * 4) % 8;
       if (py % 4 === 0 || bx === 0) amt = -0.35;
       else amt += 0.05;
@@ -151,6 +174,8 @@ export class Renderer {
       vendor: { roof: '#2d6b4a', wall: '#c4b08a', trim: '#e8d8a8' },
       vault: { roof: '#3a4a6b', wall: '#8a8a94', trim: '#d8c070' },
       board: { roof: '#5a3a22', wall: '#8a6a40', trim: '#e8d8a8' },
+      contracts: { roof: '#3a2a1a', wall: '#6a4a2a', trim: '#d8b060' },
+      alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
     };
     const L = looks[st.id] ?? looks.market;
     if (st.id === 'board') {
@@ -161,6 +186,47 @@ export class Renderer {
       ctx.fillRect(ox + 1, oy, W - 2, H + 4);
       ctx.fillStyle = '#f0e6c8';
       for (let i = 0; i < 4; i++) ctx.fillRect(ox + 4 + i * 7, oy + 3 + (i % 2) * 3, 5, 6);
+      return;
+    }
+    if (st.id === 'runestone') {
+      // open-air ring of standing stones on a flagstone dais, runes glowing violet
+      ctx.fillStyle = '#5a5866';
+      ctx.fillRect(ox + 2, oy + 6, W - 4, H - 4);
+      ctx.fillStyle = '#6e6c7c';
+      ctx.fillRect(ox + 4, oy + 8, W - 8, H - 8);
+      ctx.fillStyle = '#a98cff';
+      ctx.fillRect(ox + W / 2 - 3, oy + H / 2 + 1, 6, 6);
+      ctx.fillStyle = '#e8dcff';
+      ctx.fillRect(ox + W / 2 - 1, oy + H / 2 + 3, 2, 2);
+      const stones: [number, number][] = [[3, -4], [W / 2 - 3, -8], [W - 9, -4], [1, H - 12], [W - 7, H - 12]];
+      for (const [sx, sy] of stones) {
+        ctx.fillStyle = '#3a3846';
+        ctx.fillRect(ox + sx, oy + sy, 6, 14);
+        ctx.fillStyle = '#8a889a';
+        ctx.fillRect(ox + sx + 1, oy + sy, 4, 13);
+        ctx.fillStyle = '#c9a8ff';
+        ctx.fillRect(ox + sx + 2, oy + sy + 3, 2, 2);
+        ctx.fillRect(ox + sx + 2, oy + sy + 7, 2, 3);
+      }
+      return;
+    }
+    if (st.id === 'contracts') {
+      // darker board with a brass trim and wax-sealed notices
+      ctx.fillStyle = '#3a2416';
+      ctx.fillRect(ox + 3, oy + 8, 2, H + 8);
+      ctx.fillRect(ox + W - 5, oy + 8, 2, H + 8);
+      ctx.fillStyle = L.trim;
+      ctx.fillRect(ox, oy - 1, W, H + 6);
+      ctx.fillStyle = L.wall;
+      ctx.fillRect(ox + 1, oy, W - 2, H + 4);
+      for (let i = 0; i < 4; i++) {
+        const nx = ox + 3 + i * 7;
+        const ny = oy + 2 + ((i + 1) % 2) * 4;
+        ctx.fillStyle = '#e8dcb8';
+        ctx.fillRect(nx, ny, 6, 8);
+        ctx.fillStyle = '#b03a2a';
+        ctx.fillRect(nx + 2, ny + 5, 2, 2);
+      }
       return;
     }
     const roofH = Math.floor(H * 0.55);
@@ -210,6 +276,38 @@ export class Renderer {
       ctx.fillStyle = '#5a4030';
       ctx.fillRect(ox + 6, oy - 6, 6, 10);
     }
+    if (st.id === 'alembic') {
+      // copper still on the roof, and a row of coloured flasks by the door
+      ctx.fillStyle = '#b8703a';
+      ctx.fillRect(ox + W - 14, oy - 7, 7, 8);
+      ctx.fillRect(ox + W - 8, oy - 10, 2, 5);
+      ctx.fillRect(ox + W - 8, oy - 10, 6, 2);
+      ctx.fillStyle = '#e09a5a';
+      ctx.fillRect(ox + W - 13, oy - 6, 2, 3);
+      const flasks = ['#e86a6a', '#f0c84a', '#7a9a4a', '#9ad8ff'];
+      flasks.forEach((c, i) => {
+        const fx = ox + 3 + i * 5;
+        ctx.fillStyle = '#d8e8e0';
+        ctx.fillRect(fx + 1, oy + H - 9, 2, 2);
+        ctx.fillStyle = c;
+        ctx.fillRect(fx, oy + H - 7, 4, 5);
+      });
+    }
+  }
+
+  /** The Game swaps maps (Hollow Stair floors): keep one set of terrain caches per map. */
+  private syncWorld() {
+    const w = this.g.world;
+    if (w === this.cacheWorld) return;
+    if (this.cacheWorld) this.worldCaches.set(this.cacheWorld, { chunks: this.chunks, decorBins: this.decorBins, minimapBase: this.minimapBase });
+    const c = this.worldCaches.get(w);
+    if (c) ({ chunks: this.chunks, decorBins: this.decorBins, minimapBase: this.minimapBase } = c);
+    else {
+      this.chunks = new Map();
+      this.decorBins = new Map();
+      this.minimapBase = this.buildMinimapBase();
+    }
+    this.cacheWorld = w;
   }
 
   private chunk(cx: number, cy: number) {
@@ -248,6 +346,7 @@ export class Renderer {
   drawMinimap(target: HTMLCanvasElement, full = false) {
     const ctx = target.getContext('2d')!;
     const g = this.g;
+    this.syncWorld();
     ctx.imageSmoothingEnabled = false;
     const W = target.width;
     const H = target.height;
@@ -268,13 +367,13 @@ export class Renderer {
       ctx.fillStyle = col;
       ctx.fillRect((x - sx) * k - r / 2, (y - sy) * k - r / 2, r, r);
     };
-    for (const a of g.s.agents) if (a.online) dot(a.x, a.y, '#7fd0ff', full ? 3 : 3);
-    if (g.s.rift.active) {
+    if (!g.delve) for (const a of g.s.agents) if (a.online) dot(a.x, a.y, '#7fd0ff', full ? 3 : 3);
+    if (g.s.rift.active && !g.delve) {
       const pulse = 5 + Math.sin(this.t * 6) * 2;
       dot(g.s.rift.x, g.s.rift.y, '#ff4fd8', pulse * (full ? 1.5 : 1));
     }
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
-    if (full) {
+    if (full && !g.delve) {
       ctx.font = '12px sans-serif';
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center';
@@ -298,6 +397,7 @@ export class Renderer {
     const g = this.g;
     const ctx = this.ctx;
     this.t += dt;
+    this.syncWorld();
     this.binDecor();
     const cw = this.canvas.width;
     const ch = this.canvas.height;
@@ -344,7 +444,7 @@ export class Renderer {
       }
 
     // rift glow on the ground
-    if (g.s.rift.active) {
+    if (g.s.rift.active && !g.delve) {
       const [rx, ry] = this.worldToScreen(g.s.rift.x, g.s.rift.y);
       const rad = s * (3 + Math.sin(this.t * 3) * 0.3);
       const grd = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
@@ -436,10 +536,12 @@ export class Renderer {
       list.push({ y: n.y + 0.95, f: () => this.drawNode(n) });
     }
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
-    for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
+    if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
+    for (const d of delveDrawables(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t)) if (inView(d.x, d.y)) list.push(d);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
     list.sort((a, b) => a.y - b.y);
     for (const d of list) d.f();
+    if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
     // projectiles
     for (const p of g.projectiles) {
@@ -599,6 +701,15 @@ export class Renderer {
       this.shadow(cx, by - 0.1, 1.3);
       if (dep) this.drawSprite(treeSprite('stump', leaf, trunk), cx, by);
       else this.drawSprite(treeSprite(kind, leaf, trunk), cx, by, 1.15);
+    } else if (n.def.skill === 'herbalism') {
+      const [shape, leaf, flower] = HERB_LOOK[n.def.id] ?? HERB_LOOK.herb_dawnpetal;
+      const sway = dep ? 0 : Math.sin(this.t * 1.6 + n.x * 1.7 + n.y) * 0.03;
+      this.drawSprite(herbSprite(shape, leaf, flower, dep), cx + sway, by - 0.05);
+      if (!dep && n.def.id === 'herb_emberthistle' && Math.sin(this.t * 3 + n.y) > 0.9) {
+        const [sx, sy] = this.worldToScreen(cx + 0.1, by - 0.6);
+        this.ctx.fillStyle = '#ffb060';
+        this.ctx.fillRect(sx, sy, 2, 2);
+      }
     } else if (n.def.skill === 'mining') {
       const [rock, ore] = ROCK_LOOK[n.def.id];
       this.drawSprite(rockSprite(rock, ore, dep), cx, by);
@@ -628,6 +739,21 @@ export class Renderer {
         ctx.fillRect(sx - 3, sy - s * 0.3, 6, 3);
       }
     }
+  }
+
+  /** Coloured ring under a party member's feet (shared per party). */
+  private partyRing(x: number, y: number, color: string) {
+    const [sx, sy] = this.worldToScreen(x, y);
+    const ctx = this.ctx;
+    const t = this.scale;
+    ctx.save();
+    ctx.globalAlpha = 0.75;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, this.zoom * 0.6);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, t * 0.42, t * 0.18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   private nameTag(x: number, y: number, text: string, color: string, sub?: string) {
@@ -723,6 +849,8 @@ export class Renderer {
       this.ctx.quadraticCurveTo((ax + bx) / 2, Math.min(ay, by) - 10, bx, by);
       this.ctx.stroke();
     }
+    const ppc = g.sim.parties.colorOf('player');
+    if (ppc) this.partyRing(p.x, p.y, ppc);
     this.nameTag(p.x, p.y - 1.25, p.name, '#ffd75a');
     // action progress bar
     const a = g.action;
@@ -742,6 +870,8 @@ export class Renderer {
     else if (rt?.target) face = rt.target.x < a.x ? -1 : 1;
     else if (rt?.node) face = rt.node.x + 0.5 < a.x ? -1 : 1;
     this.shadow(a.x, a.y, 1);
+    const pc = g.sim.parties.colorOf(a.id);
+    if (pc) this.partyRing(a.x, a.y, pc);
     const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
     this.drawSprite(humanSprite(a.look.tunic, a.look.hair, a.look.skin, frame, face < 0, helm), a.x, a.y + 0.05);
     const wk = a.gear.weapon ? BASE[a.gear.weapon.base].weapon : undefined;
@@ -750,7 +880,7 @@ export class Renderer {
     this.weaponOverlay(a.x, a.y, face, rt?.node ? (rt.node.def.skill === 'fishing' ? undefined : 'sword') : wk, swing, a.gear.weapon ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
     if (g.s.settings.showNames) {
       const lvl = g.sim.combatLevel(a);
-      this.nameTag(a.x, a.y - 1.25, a.name, '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}` : undefined);
+      this.nameTag(a.x, a.y - 1.25, pc ? `◆ ${a.name}` : a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}` : undefined);
     }
     const st = g.sim.stats(a);
     if (a.hp < st.maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / st.maxHp, 0.7, '#4c4');
@@ -769,6 +899,7 @@ export class Renderer {
       this.ctx.fillStyle = gl;
       this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
     }
+    if (m.elite) this.eliteAura(m, spr, bob);
     this.drawSprite(spr, m.x, m.y + 0.05 + bob, m.size * (m.boss ? 1 : 1), 1);
     if (m.flash > 0) {
       const z = this.zoom * m.size;
@@ -780,10 +911,54 @@ export class Renderer {
       this.ctx.globalCompositeOperation = 'source-over';
     }
     const top = m.y - (m.size * 0.95 + 0.1);
+    if (m.elite) {
+      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ELITE_COLOR);
+      if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff');
+      const mods = m.elite.mods.map((id) => ELITE_MOD[id].label).join(' · ');
+      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ELITE_COLOR, `Lv ${m.level} ${mods}`);
+      return;
+    }
     if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33');
     const pl = this.g.level('combat');
     const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
     if (m.boss || this.zoom > 2.0) this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined);
+  }
+
+  /** Pulsing glow + coloured outline for elite champions. */
+  private eliteAura(m: Monster, spr: HTMLCanvasElement, bob: number) {
+    const e = m.elite!;
+    const ctx = this.ctx;
+    const pulse = 0.75 + Math.sin(this.t * 4 + m.id) * 0.25;
+    const [gx, gy] = this.worldToScreen(m.x, m.y - 0.45 * m.size);
+    const rad = this.scale * 1.1 * m.size;
+    const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, rad);
+    gl.addColorStop(0, hexA(e.color, 0.38 * pulse));
+    gl.addColorStop(1, hexA(e.color, 0));
+    ctx.fillStyle = gl;
+    ctx.fillRect(gx - rad, gy - rad, rad * 2, rad * 2);
+    // outline: draw the sprite tinted, offset in 4 directions
+    const key = e.color;
+    let tinted = this.eliteTint.get(spr);
+    if (!tinted || tinted.key !== key) {
+      const c = document.createElement('canvas');
+      c.width = spr.width;
+      c.height = spr.height;
+      const cx = c.getContext('2d')!;
+      cx.drawImage(spr, 0, 0);
+      cx.globalCompositeOperation = 'source-in';
+      cx.fillStyle = key;
+      cx.fillRect(0, 0, c.width, c.height);
+      tinted = { key, c };
+      this.eliteTint.set(spr, tinted);
+    }
+    const z = this.zoom * m.size;
+    const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob);
+    const w = spr.width * z;
+    const h = spr.height * z;
+    const o = Math.max(1, Math.round(z * 0.8));
+    ctx.globalAlpha = 0.55 + 0.45 * pulse;
+    for (const [dx, dy] of [[o, 0], [-o, 0], [0, o], [0, -o]]) ctx.drawImage(tinted.c, sx - w / 2 + dx, sy - h + dy, w, h);
+    ctx.globalAlpha = 1;
   }
 
   private drawFx(kind: string, x: number, y: number, t: number) {

@@ -65,7 +65,13 @@ function record(m: MarketState, mat: string, t: Trade) {
  * If `rest` is false, any unfilled part is refunded instead of resting on the book.
  */
 export function placeOrder(m: MarketState, s: Settlement, now: number, owner: string, side: 'buy' | 'sell', mat: string, price: number, qty: number, rest = true): number {
-  price = Math.max(0.1, Math.round(price * 10) / 10);
+  // defensive: never let a non-finite or non-positive price/qty into the book (callers validate input first)
+  if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) return 0;
+  const limit = price;
+  // Buys round DOWN to the 0.1g tick and refund the difference, so the escrow the
+  // caller took (limit*qty) always matches what the book holds (price*qty).
+  price = Math.max(0.1, (side === 'buy' ? Math.floor(price * 10 + 1e-9) : Math.round(price * 10)) / 10);
+  if (side === 'buy' && limit > price) s.credit(owner, (limit - price) * qty, 'refund');
   let left = qty;
   while (left > 0) {
     const opp = side === 'buy' ? bestAsk(m, mat) : bestBid(m, mat);

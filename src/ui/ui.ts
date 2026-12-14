@@ -1,5 +1,8 @@
+import { ProfilePanel } from './profile';
+import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
+import { EnchantPanel } from './enchant';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
-import { AFFIXES, BASE, MAT, MATERIALS, RARITY_COLORS, RARITY_NAMES, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
+import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, RARITY_COLORS, RARITY_NAMES, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
@@ -9,6 +12,7 @@ import { countMat, removeMat } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_TAB_SIZE, totalLevel } from '../game/state';
+import { contractTitle, playerHandIn } from '../game/contracts';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 
@@ -28,10 +32,12 @@ export class UI {
   private panelTimer = 0;
   private stationKind: Station['id'] | null = null;
   private mk = { tab: 'commodities' as 'commodities' | 'gear' | 'mine', mat: 'log_pine', slot: 'all' as Slot | 'all', buyQ: 1, sellQ: 1, buyP: 0, sellP: 0 };
-  private realmTab: 'online' | 'top' | 'economy' = 'online';
+  private realmTab: 'online' | 'top' | 'economy' | 'chronicle' = 'online';
   private vaultTab = 0;
   private lastSkill = 'combat';
   chatFocused = false;
+  profile: ProfilePanel;
+  enchant!: EnchantPanel;
 
   constructor(
     public g: Game,
@@ -40,6 +46,8 @@ export class UI {
     this.root = $('#ui');
     this.root.innerHTML = this.layout();
     this.bind();
+    this.profile = new ProfilePanel(this, g);
+    this.enchant = new EnchantPanel(this, g);
     g.on('chat', (m: ChatMsg) => this.appendChat(m));
     g.on('toast', (t: string, c: string) => this.toast(t, c));
     g.on('inv', () => ((this.dirty.inv = true), (this.dirty.station = true), (this.dirty.goals = true)));
@@ -49,6 +57,7 @@ export class UI {
     g.on('levelup', () => ((this.dirty.char = true), (this.dirty.skills = true)));
     g.on('goals', () => (this.dirty.goals = true));
     g.on('station', (st: Station | null) => this.openStation(st));
+    g.on('contracts', () => (this.dirty.station = true));
     for (const m of g.chat) this.appendChat(m);
   }
 
@@ -107,7 +116,11 @@ export class UI {
       e.stopPropagation();
       if (e.key === 'Enter') {
         const t = input.value.trim();
-        if (t) {
+        const w = /^\/w(?:hisper)?\s+(\S+)\s+(.+)$/i.exec(t);
+        const wa = w && this.g.s.agents.find((a) => a.name.toLowerCase() === w[1].toLowerCase());
+        if (w && wa) this.g.sim.whisper(wa, w[2]);
+        else if (w) this.g.system(`Nobody called ${w[1]} is in the realm.`);
+        else if (t) {
           this.g.say(this.g.p.name, t, 'me');
           this.g.sim.onPlayerChat(t);
         }
@@ -142,6 +155,10 @@ export class UI {
 
   closeAll(): boolean {
     let any = false;
+    if (this.profile.isOpen) {
+      any = true;
+      this.profile.close();
+    }
     for (const id of ['inv', 'char', 'skills', 'realm', 'station']) {
       const el = $('#' + id);
       if (el.classList.contains('open')) {
@@ -183,7 +200,7 @@ export class UI {
   // ------------------------------------------------------------------ tooltips
   private tipCache = new Map<string, () => string>();
   private tipId = 0;
-  private regTip(fn: () => string): string {
+  regTip(fn: () => string): string {
     const id = 't' + this.tipId++;
     this.tipCache.set(id, fn);
     if (this.tipCache.size > 3000) {
@@ -232,7 +249,7 @@ export class UI {
   matTip(id: string, extra = ''): string {
     const m = MAT[id];
     const mk = this.g.s.market;
-    const heal = m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '';
+    const heal = (m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '') + (m.buff ? `<div class="good">${BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))} for ${fmtDuration(m.buff.dur)}</div>` : '');
     return `<div class="nm" style="color:${m.color}">${m.icon} ${m.name}</div><div class="dim">Tier ${m.tier} material</div><hr>
       <div>${m.desc}</div>${heal}<hr>
       <div class="dim">Market: ~${fmtGold(Math.round(avgPrice(mk, id, this.g.now) * 10) / 10)} · Vendor: ${this.g.matVendorPrice(id)}g</div>${extra}`;
@@ -266,11 +283,13 @@ export class UI {
     const ts = `<span class="t">${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}</span>`;
     const txt = escapeHtml(m.text).replace(/\[([^\]]+)\]/g, `<b style="color:${m.color ?? '#fff'}">[$1]</b>`);
     if (m.kind === 'system' || m.kind === 'event' || m.kind === 'loot') return `<div class="sys" style="${m.color ? `color:${m.color};font-style:normal` : ''}">${ts}${txt}</div>`;
+    if (m.kind === 'whisper') return `<div class="wh">${ts}${m.out ? `To <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>` : `<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span> whispers`}: ${txt}</div>`;
     if (m.kind === 'me') return `<div>${ts}<span class="me">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
-    return `<div class="${m.kind === 'trade' ? 'trade' : ''}">${ts}<span class="n">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
+    if (m.kind === 'party') return `<div class="party" style="color:${m.color ?? '#8fe3c8'}">${ts}[Party] <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
+    return `<div class="${m.kind === 'trade' ? 'trade' : ''}">${ts}<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
   }
   private passes(m: ChatMsg) {
-    if (this.chatFilter === 'all') return true;
+    if (this.chatFilter === 'all' || m.kind === 'whisper') return true;
     if (this.chatFilter === 'trade') return m.kind === 'trade';
     return m.kind === 'loot' || m.kind === 'event';
   }
@@ -291,6 +310,7 @@ export class UI {
   // ------------------------------------------------------------------ per-frame
   update(dt: number) {
     this.hudTimer -= dt;
+    this.profile.update(dt);
     this.panelTimer -= dt;
     if (this.hudTimer <= 0) {
       this.hudTimer = 0.1;
@@ -321,7 +341,7 @@ export class UI {
     $('#pf-xpt').textContent = `${SKILL_BY_ID[this.lastSkill as keyof typeof SKILL_BY_ID].name} ${lp.level} · ${Math.floor(lp.pct * 100)}%`;
     $('#pf-gold').textContent = '🪙 ' + fmtGold(Math.floor(p.gold));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
-    $('#zone').innerHTML = `${z.name}${z.id ? ` <span class="dim" style="font-size:11px">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
+    $('#zone').innerHTML = g.delve ? g.zoneName() : `${z.name}${z.id ? ` <span class="dim" style="font-size:11px">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
     const on = g.s.agents.filter((a) => a.online).length;
     $('#online').textContent = `${on + 1} adventurers online`;
     this.mapTimer -= 0.1;
@@ -370,6 +390,14 @@ export class UI {
     const food = MATERIALS.filter((m) => m.heal).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
     const ftip = this.regTip(() => `<div class="nm gold">Eat</div><div>Eat your best food.</div><div class="dim">Hotkey: Q</div>`);
     html += `<div class="slot-ab" data-eat="1" data-tip="${ftip}" style="margin-left:8px"><span class="key">Q</span>🍖<span class="q">${food}</span></div>`;
+    // active tonics: icon + time left
+    for (const t of g.p.tonics ?? []) {
+      const m = MAT[t.id];
+      if (!m?.buff || t.until <= g.now) continue;
+      const left = t.until - g.now;
+      const btip = this.regTip(() => `<div class="nm" style="color:${m.color}">${m.name}</div><div class="good">${BUFF_LABELS[m.buff!.stat].replace('{v}', String(m.buff!.value))}</div><div class="dim">${fmtDuration(t.until - g.now)} left</div>`);
+      html += `<div class="slot-ab buff" data-tip="${btip}" style="margin-left:4px;border-color:${m.color}">${m.icon}<span class="q">${left >= 60 ? Math.ceil(left / 60) + 'm' : Math.ceil(left) + 's'}</span></div>`;
+    }
     const hb = $('#hotbar');
     hb.innerHTML = html;
     hb.querySelectorAll<HTMLElement>('[data-ab]').forEach((el) => (el.onclick = () => g.useAbility(+el.dataset.ab!)));
@@ -399,7 +427,7 @@ export class UI {
       .map((e, i) => {
         if (!e) return `<div class="cell" data-i="${i}"></div>`;
         if (e.kind === 'mat') {
-          const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">${MAT[e.id].heal ? 'Click: eat · ' : ''}Right-click: options</div>`));
+          const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">${MAT[e.id].buff ? 'Click: drink · ' : MAT[e.id].heal ? (e.id.startsWith('pot_') ? 'Click: drink · ' : 'Click: eat · ') : ''}Right-click: options</div>`));
           return `<div class="cell" data-i="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
         }
         const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: equip · Right-click: options</div>`));
@@ -428,8 +456,9 @@ export class UI {
         if (!e) return;
         if (ev.shiftKey && this.stationKind === 'vendor') return g.sellToVendor(i);
         if (this.stationKind === 'vault') return (g.stashDeposit(i), this.hideTip());
+        if (this.stationKind === 'runestone' && e.kind === 'item') return (this.enchant.select(i), this.hideTip());
         if (e.kind === 'item') g.equip(i);
-        else if (MAT[e.id].heal) g.eat(i);
+        else if (MAT[e.id].heal || MAT[e.id].buff) g.useConsumable(i);
         this.hideTip();
       };
       c.oncontextmenu = (ev) => {
@@ -441,6 +470,7 @@ export class UI {
         const opts: [string, () => void][] = [];
         if (e.kind === 'item') opts.push(['Equip', () => g.equip(i)]);
         if (e.kind === 'mat' && MAT[e.id].heal) opts.push(['Eat', () => g.eat(i)]);
+        if (e.kind === 'mat' && MAT[e.id].buff) opts.push(['Drink', () => g.drink(i)]);
         if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => g.stashDeposit(i)]);
         if (g.nearStation('vendor', 3.5)) {
           if (e.kind === 'item') opts.push([`Sell to vendor (${vendorPrice(e.item)}g)`, () => g.sellToVendor(i)]);
@@ -494,7 +524,9 @@ export class UI {
       (m, close) => {
         ($('[data-no]', m) as HTMLElement).onclick = close;
         ($('[data-yes]', m) as HTMLElement).onclick = () => {
-          const price = Math.max(1, Math.round(+($('#lp', m) as HTMLInputElement).value));
+          const raw = +($('#lp', m) as HTMLInputElement).value;
+          if (!Number.isFinite(raw) || raw <= 0) return this.toast('Enter a valid price', '#ff8080');
+          const price = Math.max(1, Math.round(raw));
           if (this.g.p.inv[i] !== e) return close();
           this.g.p.inv[i] = null;
           listItem(this.g.s.market, this.g.now, 'player', this.g.p.name, it, price);
@@ -555,6 +587,7 @@ export class UI {
         <span class="dim">Resources gathered</span><span>${fmtNum(s.gathered)}</span>
         <span class="dim">Items crafted</span><span>${fmtNum(s.crafted)}</span>
         <span class="dim">Rifts sealed</span><span>${s.rifts}</span>
+        <span class="dim">Deepest descent</span><span>${g.p.deepest ? `depth ${g.p.deepest}` : '—'}</span>
         <span class="dim">Gold earned</span><span>${fmtGold(s.goldEarned)}</span>
         <span class="dim">Time played</span><span>${fmtDuration(s.playSeconds)}</span>
       </div>`;
@@ -589,30 +622,32 @@ export class UI {
       const on = agents.filter((a) => a.online).sort((a, b) => g.sim.combatLevel(b) - g.sim.combatLevel(a));
       body = `<table><tr><th>Name</th><th>Combat</th><th>Total</th><th>Style</th><th>Doing</th><th>Where</th></tr>
         <tr class="me"><td>${escapeHtml(g.p.name)}</td><td>${g.level('combat')}</td><td>${totalLevel(g.p.xp)}</td><td>—</td><td>—</td><td>${ZONES[g.world.zoneAt(g.p.x, g.p.y)].name}</td></tr>
-        ${on.map((a) => `<tr><td>${escapeHtml(a.name)}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
+        ${on.map((a) => `<tr><td><span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span title="In a party" style="color:${g.sim.parties.colorOf(a.id)}">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
     } else if (this.realmTab === 'top') {
       const all = [
-        ...agents.map((a) => ({ name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, me: false, online: a.online })),
-        { name: g.p.name, cl: g.level('combat'), tl: totalLevel(g.p.xp), gold: g.p.gold, kills: g.p.stats.kills, me: true, online: true },
+        ...agents.map((a) => ({ id: a.id, name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, deep: a.deepest ?? 0, me: false, online: a.online })),
+        { id: '', name: g.p.name, cl: g.level('combat'), tl: totalLevel(g.p.xp), gold: g.p.gold, kills: g.p.stats.kills, deep: g.p.deepest ?? 0, me: true, online: true },
       ];
-      const board = (title: string, key: 'tl' | 'cl' | 'gold' | 'kills', fmt: (v: number) => string) => {
+      const board = (title: string, key: 'tl' | 'cl' | 'gold' | 'kills' | 'deep', fmt: (v: number) => string) => {
         const sorted = [...all].sort((a, b) => b[key] - a[key]);
         const rank = sorted.findIndex((x) => x.me) + 1;
         return `<div style="flex:1;min-width:140px"><div class="title" style="margin-bottom:4px">${title}</div><table>${sorted
           .slice(0, 10)
-          .map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="dim">${i + 1}</td><td>${escapeHtml(x.name)}${x.online ? '' : ' <span class="dim">·</span>'}</td><td style="text-align:right">${fmt(x[key])}</td></tr>`)
+          .map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="dim">${i + 1}</td><td>${x.id ? `<span class="alink" data-agent="${x.id}">${escapeHtml(x.name)}</span>` : escapeHtml(x.name)}${x.online ? '' : ' <span class="dim">·</span>'}</td><td style="text-align:right">${fmt(x[key])}</td></tr>`)
           .join('')}${rank > 10 ? `<tr class="me"><td>${rank}</td><td>${escapeHtml(g.p.name)}</td><td style="text-align:right">${fmt((all.find((x) => x.me) as any)[key])}</td></tr>` : ''}</table></div>`;
       };
-      body = `<div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap">${board('Total level', 'tl', String)}${board('Combat', 'cl', String)}${board('Wealth', 'gold', (v) => fmtGold(v))}${board('Slayers', 'kills', fmtNum)}</div>`;
+      body = `<div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap">${board('Total level', 'tl', String)}${board('Combat', 'cl', String)}${board('Wealth', 'gold', (v) => fmtGold(v))}${board('Slayers', 'kills', fmtNum)}${board('Deepest delve', 'deep', (v) => (v ? String(v) : '—'))}</div>`;
+    } else if (this.realmTab === 'chronicle') {
+      body = chronicleHtml(g);
     } else {
       const L = g.s.ledger;
       const totalGold = agents.reduce((s, a) => s + a.gold, 0) + g.p.gold;
       const rows = Object.entries(L.goldIn).map(([k, v]) => `<tr><td>${k}</td><td class="good" style="text-align:right">+${fmtGold(v)}</td></tr>`).join('') + Object.entries(L.goldOut).map(([k, v]) => `<tr><td>${k}</td><td class="bad" style="text-align:right">−${fmtGold(v)}</td></tr>`).join('') + `<tr><td>market fees</td><td class="bad" style="text-align:right">−${fmtGold(g.s.market.taxCollected)}</td></tr>`;
-      body = `<p>Gold held by all adventurers: <b class="gold">${fmtGold(totalGold)}</b> · Registered adventurers: <b>${agents.length + 1}</b> · Open orders: <b>${g.s.market.orders.length}</b> · Gear listings: <b>${g.s.market.listings.length}</b></p>
-        <div class="title">Gold created & destroyed (all time)</div><table>${rows}</table>`;
+      body = econHtml(g, `<p class="dim">Gold held by all adventurers: ${fmtGold(totalGold)}</p><table>${rows}</table>`);
     }
     el.innerHTML = `<h2 class="title">The Realm of Hollowmarch<button class="x" data-close>✕</button></h2>
-      <div class="tabs2"><button data-rt="online" class="${this.realmTab === 'online' ? 'on' : ''}">Online (${agents.filter((a) => a.online).length + 1})</button><button data-rt="top" class="${this.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="economy" class="${this.realmTab === 'economy' ? 'on' : ''}">Economy</button></div>${body}`;
+      <div class="tabs2"><button data-rt="online" class="${this.realmTab === 'online' ? 'on' : ''}">Online (${agents.filter((a) => a.online).length + 1})</button><button data-rt="top" class="${this.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="economy" class="${this.realmTab === 'economy' ? 'on' : ''}">Economy</button><button data-rt="chronicle" class="${this.realmTab === 'chronicle' ? 'on' : ''}">Chronicle</button></div>${body}`;
+    if (this.realmTab === 'economy') bindEcon(el, g, () => this.renderRealm());
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('realm', false);
     el.querySelectorAll<HTMLElement>('[data-rt]').forEach((b) => (b.onclick = () => ((this.realmTab = b.dataset.rt as any), this.renderRealm())));
   }
@@ -651,6 +686,8 @@ export class UI {
     if (kind === 'market') return this.renderMarket();
     if (kind === 'vendor') return this.renderVendor();
     if (kind === 'vault') return this.renderVault();
+    if (kind === 'contracts') return this.renderContracts();
+    if (kind === 'runestone') return this.enchant.render();
     this.renderCrafting(kind as StationId);
   }
 
@@ -746,6 +783,40 @@ export class UI {
     ($('#vsort', el) as HTMLElement).onclick = () => g.stashSort();
     const vb = $('#vbuy', el);
     if (vb) vb.onclick = () => g.buyStashTab() && ((this.vaultTab = p.stashTabs - 1), (this.dirty.station = true));
+  }
+
+  private renderContracts() {
+    const g = this.g;
+    const C = g.s.contracts;
+    const rows = C.open
+      .slice()
+      .sort((a, b) => a.expiresAt - b.expiresAt)
+      .map((c) => {
+        const have = countMat(g.p.inv, c.mat);
+        const ok = have >= c.qty;
+        const left = Math.max(0, c.expiresAt - g.now);
+        const tip = this.regTip(() => this.matTip(c.mat));
+        return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))} <span class="dim" style="font-size:11px">for ${escapeHtml(c.patron)}</span></div>
+          <div style="font-size:11px"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span></div></div>
+          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(c.gold)}</div><div class="dim" style="font-size:11px">+${fmtNum(c.xp)} ${SKILL_BY_ID[c.skill].name} xp</div></div>
+          <button data-ct="${c.id}" ${ok ? '' : 'disabled'}>Deliver</button></div>`;
+      })
+      .join('');
+    const el = this.stationShell(
+      `Contract Board <span class="dim" style="font-size:12px;margin-left:10px">${C.byPlayer} delivered by you · ${C.fulfilled} in all</span>`,
+      `<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
+       ${rows || '<p class="dim">The board is bare. New notices go up every few minutes.</p>'}`,
+    );
+    el.querySelectorAll<HTMLElement>('[data-ct]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const r = playerHandIn(g, +b.dataset.ct!);
+          if (r === 'missing') g.toast('You do not carry enough.', '#ff8080');
+          else if (r === 'gone') g.toast('That notice has already come down.', '#cccccc');
+          this.hideTip();
+          this.dirty.station = true;
+        }),
+    );
   }
 
   // ------------------------------------------------------------------ market
@@ -877,11 +948,20 @@ export class UI {
     const bp = $<HTMLInputElement>('#bp', el);
     const sq = $<HTMLInputElement>('#sq', el);
     const sp = $<HTMLInputElement>('#sp', el);
+    // NaN guard: empty / garbage / non-positive inputs keep the last valid value instead of poisoning the order
+    const num = (v: string, min: number, prev: number, int = false) => {
+      const n = int ? Math.floor(+v) : +v;
+      return Number.isFinite(n) && n > 0 ? Math.max(min, n) : prev;
+    };
+    const valid = (raw: string, int = false) => {
+      const n = int ? Math.floor(+raw) : +raw;
+      return Number.isFinite(n) && n > 0;
+    };
     const upd = () => {
-      mk.buyQ = Math.max(1, Math.floor(+bq.value));
-      mk.buyP = Math.max(0.1, +bp.value);
-      mk.sellQ = Math.max(1, Math.floor(+sq.value));
-      mk.sellP = Math.max(0.1, +sp.value);
+      mk.buyQ = num(bq.value, 1, mk.buyQ || 1, true);
+      mk.buyP = num(bp.value, 0.1, mk.buyP || 0.1);
+      mk.sellQ = num(sq.value, 1, mk.sellQ || 1, true);
+      mk.sellP = num(sp.value, 0.1, mk.sellP || 0.1);
       $('#bcost', el).textContent = `= ${fmtGold(Math.ceil(mk.buyQ * mk.buyP))}`;
     };
     [bq, bp, sq, sp].forEach((i) => {
@@ -892,6 +972,7 @@ export class UI {
     ($('#sall', el) as HTMLElement).onclick = () => ((sq.value = String(countMat(g.p.inv, id))), upd());
     ($('#dobuy', el) as HTMLElement).onclick = () => {
       upd();
+      if (!valid(bq.value, true) || !valid(bp.value)) return this.toast('Enter a valid quantity and price', '#ff8080');
       const cost = mk.buyQ * mk.buyP;
       if (g.p.gold < cost) return this.toast('Not enough gold', '#ff8080');
       g.p.gold -= cost;
@@ -901,6 +982,7 @@ export class UI {
     };
     ($('#dosell', el) as HTMLElement).onclick = () => {
       upd();
+      if (!valid(sq.value, true) || !valid(sp.value)) return this.toast('Enter a valid quantity and price', '#ff8080');
       const q = Math.min(mk.sellQ, countMat(g.p.inv, id));
       if (q <= 0) return;
       removeMat(g.p.inv, id, q);
@@ -997,6 +1079,7 @@ export class UI {
     this.modal(
       `<h2 class="title">Settings</h2>
       <p><label><input type="checkbox" id="shownames" ${g.s.settings.showNames ? 'checked' : ''}> Show other adventurers' names</label></p>
+      <p><label><input type="checkbox" id="sound" ${g.s.settings.sound !== false ? 'checked' : ''}> Sound</label> <input type="range" id="vol" min="0" max="100" value="${Math.round((g.s.settings.volume ?? 0.6) * 100)}" style="vertical-align:middle;width:120px"></p>
       <p class="dim">Your progress saves automatically every 20 seconds. You can copy a backup code to keep it safe or move to another browser.</p>
       <div class="row"><button id="exp">Copy backup code</button><button id="imp">Restore from code…</button></div>
       <p class="dim" style="margin-top:14px">Game version ${__APP_VERSION__}</p>
@@ -1004,6 +1087,8 @@ export class UI {
       (m, close) => {
         ($('[data-ok]', m) as HTMLElement).onclick = close;
         ($('#shownames', m) as HTMLInputElement).onchange = (e) => (g.s.settings.showNames = (e.target as HTMLInputElement).checked);
+        ($('#sound', m) as HTMLInputElement).onchange = (e) => (g.s.settings.sound = (e.target as HTMLInputElement).checked);
+        ($('#vol', m) as HTMLInputElement).oninput = (e) => (g.s.settings.volume = +(e.target as HTMLInputElement).value / 100);
         ($('#exp', m) as HTMLElement).onclick = () => this.emit('export');
         ($('#imp', m) as HTMLElement).onclick = () => (close(), this.emit('import'));
         ($('#wipe', m) as HTMLElement).onclick = () => (close(), this.emit('wipe'));

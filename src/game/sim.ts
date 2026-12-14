@@ -1,6 +1,7 @@
 import { RNG } from '../core/rng';
+import { ELITE_KILL_LINES, ELITE_LOOT } from '../data/elites';
 import { dist } from '../core/util';
-import { BASE, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type Item, type Slot } from '../data/items';
+import { BASE, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { MONSTERS, RIFT_BOSSES, ZONES, monsterStats } from '../data/monsters';
 import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
@@ -8,14 +9,25 @@ import { SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../da
 import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOrder } from './market';
-import { computeStats, emptyXp, type AgentState, type Stats } from './state';
+import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
+import { agentsTakeContracts, tickContracts } from './contracts';
+import { whisperReply, whisperGossip } from './profile';
+import { Parties } from './parties';
+import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
 const SKIN = ['#f1c6a5', '#e0ac85', '#c68863', '#8d5a3b', '#5c3a24', '#f5d5b8'];
 
 const FOODS = ['food_minnow', 'food_trout', 'food_pike', 'food_glow'];
+/** Every gathering skill (data-driven: new gathering skills join automatically). */
+const GATHER_SKILLS: SkillId[] = SKILLS.filter((s) => s.kind === 'gathering').map((s) => s.id);
+/** Everything that heals when consumed, weakest first (food and draughts). */
+const HEALS: string[] = MATERIALS.filter((m) => m.heal).sort((x, y) => x.heal! - y.heal!).map((m) => m.id);
+const HEAL_POTIONS = ['pot_heal_1', 'pot_heal_2', 'pot_heal_3', 'pot_heal_4'];
+/** Tonics agents like to drink before a task, by task kind. */
+const TONIC_USE: Record<'fight' | 'gather', BuffStat[]> = { fight: ['dmgPct', 'armorPct', 'xpGain'], gather: ['gatherSpeed', 'xpGain'] };
 
 export interface Runtime {
   path: [number, number][];
@@ -26,6 +38,8 @@ export interface Runtime {
   stats: Stats;
   crafting: Recipe | null;
   craftLeft: number;
+  /** World time when a drunk tonic wears off (stats are recomputed then). */
+  tonicUntil?: number;
 }
 
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
@@ -33,7 +47,10 @@ const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
 /** Vendor floor price for a material (what the General Goods store pays). */
 export const vendorFloor = (mat: string) => Math.max(1, Math.floor(MAT[mat].baseValue * 0.35));
 /** Beliefs stay between the vendor floor and a sane ceiling. */
-const clampBelief = (mat: string, v: number) => Math.min(MAT[mat].baseValue * 3, Math.max(vendorFloor(mat) * 0.95, v));
+const clampBelief = (mat: string, v: number) => (Number.isFinite(v) ? Math.min(MAT[mat].baseValue * 3, Math.max(vendorFloor(mat) * 0.95, v)) : MAT[mat].baseValue);
+/** Profile memory size and the trade value that counts as a notable deed. */
+const DEED_CAP = 8;
+const BIG_TRADE = 400;
 const VENDOR_FOOD: Record<string, number> = { food_minnow: 14, food_trout: 38 };
 
 export class Sim {
@@ -42,12 +59,18 @@ export class Sim {
   private index = new Map<string, AgentState>();
   private lastGlobalChat = 0;
   private marketTick = 0;
-  private replyQueue: { at: number; from: string; text: string }[] = [];
+  private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' }[] = [];
   private riftBoss: Monster | null = null;
   /** True during coarse catch-up: nobody "says" anything. */
   private quiet = false;
+  get isQuiet() {
+    return this.quiet;
+  }
+  /** Runtime-only adventurer parties (see parties.ts). */
+  parties: Parties;
 
   constructor(private g: Game) {
+    this.parties = new Parties(g, this, this.r);
     for (const a of g.s.agents) this.index.set(a.id, a);
     if (!g.s.agents.length) this.seedPopulation();
     if (!g.s.rift.opensAt) g.s.rift.opensAt = g.now + 240;
@@ -83,9 +106,9 @@ export class Sim {
     const focus: Record<Personality, SkillId[]> = {
       grinder: ['combat'],
       hunter: ['combat', 'cooking'],
-      gatherer: ['logging', 'mining', 'fishing'],
-      crafter: ['smithing', 'woodcraft', 'cooking'],
-      merchant: ['fishing', 'cooking'],
+      gatherer: ['logging', 'mining', 'fishing', 'herbalism'],
+      crafter: ['smithing', 'woodcraft', 'cooking', 'alchemy', 'enchanting'],
+      merchant: ['fishing', 'cooking', 'herbalism', 'alchemy', 'enchanting'],
       casual: ['combat', 'fishing'],
     };
     for (const s of SKILLS) {
@@ -143,17 +166,38 @@ export class Sim {
       a.gear[sl.s] = makeItem(r, sl.base, tier, ilvl, rarity as 0 | 1 | 2 | 3);
     }
     a.hp = this.stats(a).maxHp;
+    this.placeInTown(a, 6);
+    if (!initial) this.g.ledger('in', 'new players', a.gold);
     this.agents.push(a);
     this.index.set(a.id, a);
     return a;
   }
 
+  /** Put an agent somewhere random in town, on a walkable tile (not inside a building or wall). */
+  private placeInTown(a: AgentState, rad: number) {
+    for (let i = 0; i < 30; i++) {
+      const x = TOWN_X + this.r.range(-rad, rad);
+      const y = TOWN_Y + this.r.range(-rad, rad);
+      if (this.g.world.walkable(Math.floor(x), Math.floor(y))) {
+        a.x = x;
+        a.y = y;
+        return;
+      }
+    }
+    a.x = TOWN_X + 0.5;
+    a.y = TOWN_Y + 0.5;
+  }
+
   private removeAgent(a: AgentState) {
     // their orders and listings vanish with them (their wealth leaves the realm)
     const m = this.g.s.market;
-    for (const o of m.orders.filter((o) => o.owner === a.id)) m.orders.splice(m.orders.indexOf(o), 1);
+    let escrow = 0;
+    for (const o of m.orders.filter((o) => o.owner === a.id)) {
+      m.orders.splice(m.orders.indexOf(o), 1);
+      if (o.side === 'buy') escrow += o.price * o.qty;
+    }
     m.listings = m.listings.filter((l) => l.seller !== a.id);
-    this.g.ledger('out', 'players leaving', a.gold);
+    this.g.ledger('out', 'players leaving', a.gold + escrow);
     this.g.s.agents.splice(this.g.s.agents.indexOf(a), 1);
     this.index.delete(a.id);
     this.rt.delete(a.id);
@@ -195,6 +239,30 @@ export class Sim {
     a.lastChat = now;
     this.lastGlobalChat = now;
     this.g.say(a.name, text, channel);
+  }
+
+  /** Remember a notable real event in the agent's short memory (shown on its profile). */
+  recordDeed(a: AgentState, text: string) {
+    const d = (a.deeds ??= []);
+    d.push({ t: this.g.now, text });
+    if (d.length > DEED_CAP) d.splice(0, d.length - DEED_CAP);
+  }
+
+  /** The player whispers an adventurer: a contextual reply arrives after a short delay. */
+  whisper(a: AgentState, text: string) {
+    const g = this.g;
+    const out = { t: g.now, from: a.name, text, kind: 'whisper' as const, out: true };
+    g.chat.push(out);
+    if (g.chat.length > 200) g.chat.shift();
+    g.emit('chat', out);
+    if (!a.online) {
+      g.system(`${a.name} is not online.`);
+      return;
+    }
+    const now = g.now;
+    this.replyQueue.push({ at: now + this.r.range(2, 6), from: a.name, text: whisperReply(g, a, text, this.r), kind: 'whisper' });
+    // sometimes the whisper becomes public gossip (driven by this real event)
+    if (this.r.chance(0.2)) this.replyQueue.push({ at: now + this.r.range(15, 40), from: a.name, text: whisperGossip(g, a, this.r), kind: 'world' });
   }
 
   onPlayerChat(text: string) {
@@ -241,6 +309,10 @@ export class Sim {
     if (b) b.beliefs[mat] = clampBelief(mat, b.beliefs[mat] * 0.85 + price * 0.97 * 0.15);
     // seller sold: maybe ask more next time
     if (s) s.beliefs[mat] = clampBelief(mat, s.beliefs[mat] * 0.85 + price * 1.04 * 0.15);
+    if (price * _q >= BIG_TRADE) {
+      if (b) this.recordDeed(b, `Bought ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
+      if (s) this.recordDeed(s, `Sold ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
+    }
   }
 
   receiveItem(a: AgentState, it: Item) {
@@ -256,6 +328,7 @@ export class Sim {
   /** Sell junk to the vendor, list the good stuff on the market. */
   private disposeItem(a: AgentState, it: Item) {
     const m = this.g.s.market;
+    if (agentWouldDisenchant(this.r, a, it)) return this.agentDisenchantItem(a, it);
     if (it.rarity >= 1 && m.listings.length < 160) {
       const price = itemValue(it) * this.r.range(0.75, 1.35);
       listItem(m, this.g.now, a.id, a.name, it, price);
@@ -270,6 +343,19 @@ export class Sim {
     const a = this.byId(id);
     if (!a) return;
     this.rewardAgentKill(a, m.level, m.xp, m.gold, m.def.drops, m.name, m.boss);
+    if (m.elite) this.onAgentEliteKill(a, m);
+  }
+
+  /** An agent really killed an elite: a bonus gear roll and a chat line about it. */
+  private onAgentEliteKill(a: AgentState, m: Monster) {
+    const it = randomDrop(this.r, m.level + 1, this.stats(a).magicFind, ELITE_LOOT.rarityBonus);
+    if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
+    this.recordDeed(a, `Slew the elite ${m.name}.`);
+    this.receiveItem(a, it);
+    if (!a.online || this.quiet) return;
+    const line = this.r.pick(ELITE_KILL_LINES).split('{mob}').join(m.name).split('{kind}').join(m.def.name.toLowerCase());
+    a.lastChat = this.g.now;
+    this.g.say(a.name, line, 'world');
   }
 
   private rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false) {
@@ -282,6 +368,8 @@ export class Sim {
       const st = this.stats(a);
       const it = randomDrop(this.r, level, st.magicFind, boss ? 1.5 : 0);
       if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
+      if (boss) this.recordDeed(a, `Helped bring down ${mobName}.`);
+      if (it.rarity >= 2) this.recordDeed(a, `Found ${RARITY_NAMES[it.rarity]} [${it.name}] on a ${mobName}.`);
       if (it.rarity >= 3 && a.online && !this.quiet) {
         this.chat(a, 'rareDrop', { item: `[${it.name}]`, mob: mobName }, true);
         this.g.say('', `${a.name} found ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
@@ -290,12 +378,18 @@ export class Sim {
     }
   }
 
+  /** Public entry for systems outside the sim (e.g. contract rewards). */
+  grantXp(a: AgentState, s: SkillId, amount: number) {
+    this.addXp(a, s, amount);
+  }
+
   private addXp(a: AgentState, s: SkillId, amount: number) {
     const before = lv(a, s);
     a.xp[s] += amount;
     const after = lv(a, s);
     if (after > before) {
       if (s === 'combat') this.restat(a);
+      if (after % 5 === 0 || after >= 40 || s === 'combat') this.recordDeed(a, `Reached ${SKILL_BY_ID[s].name} ${after}.`);
       if (a.online && (after % 5 === 0 || after >= 30) && this.r.chance(0.5)) this.chat(a, 'levelUp', { skill: SKILL_BY_ID[s].name.toLowerCase(), lvl: after });
     }
   }
@@ -310,29 +404,46 @@ export class Sim {
   }
 
   private agentEat(a: AgentState) {
-    for (let i = FOODS.length - 1; i >= 0; i--) {
-      if ((a.bag[FOODS[i]] ?? 0) > 0) {
-        a.bag[FOODS[i]]--;
-        a.hp = Math.min(this.stats(a).maxHp, a.hp + MAT[FOODS[i]].heal!);
+    for (let i = HEALS.length - 1; i >= 0; i--) {
+      if ((a.bag[HEALS[i]] ?? 0) > 0) {
+        a.bag[HEALS[i]]--;
+        if (a.bag[HEALS[i]] <= 0) delete a.bag[HEALS[i]];
+        a.hp = Math.min(this.stats(a).maxHp, a.hp + MAT[HEALS[i]].heal!);
         return true;
       }
     }
     return false;
   }
 
+  /** Maybe drink a tonic from the bag that suits the coming task. */
+  private agentDrinkTonic(a: AgentState, use: 'fight' | 'gather', chance = 0.6): boolean {
+    const rt = this.runtime(a);
+    if ((rt.tonicUntil ?? 0) > this.g.now || !this.r.chance(chance)) return false;
+    const id = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff && TONIC_USE[use].includes(MAT[k].buff!.stat));
+    if (!id) return false;
+    a.bag[id]--;
+    if (a.bag[id] <= 0) delete a.bag[id];
+    const until = this.g.now + MAT[id].buff!.dur;
+    rt.stats = applyTonics(computeStats(a.xp, a.gear), [{ id, until }], this.g.now);
+    rt.tonicUntil = until;
+    return true;
+  }
+
+
   private agentDie(a: AgentState, by: string) {
     a.deaths++;
+    this.recordDeed(a, `Was slain by a ${by}.`);
     const lost = Math.floor(a.gold * 0.1);
     a.gold -= lost;
     this.g.ledger('out', 'death', lost);
     a.hp = this.stats(a).maxHp;
-    a.x = TOWN_X + this.r.range(-3, 3);
-    a.y = TOWN_Y + this.r.range(-3, 3);
+    this.placeInTown(a, 3);
     const rt = this.runtime(a);
     rt.path = [];
     rt.target = null;
     a.task = { kind: 'idle', until: 0 };
     for (const m of this.g.monsters) if (m.target === a.id) m.target = null;
+    this.parties.onDeath(a, by);
     if (this.r.chance(0.5)) this.chat(a, 'death', { mob: by });
   }
 
@@ -360,6 +471,7 @@ export class Sim {
       R.bossHp = R.bossMaxHp = this.riftBoss.maxHp;
       this.g.say('', `A Rift has torn open in ${ZONES[z].name}! ${boss.name} emerges. (Level ${R.level})`, 'event', '#ff4fd8');
       this.g.toast(`A Rift opened in ${ZONES[z].name}!`, '#ff4fd8');
+      this.g.emit('sfx', 'rift');
       const a = this.r.pick(this.online());
       if (a) this.chat(a, 'riftOpen', { zone: ZONES[z].name }, true);
     } else if (R.active) {
@@ -419,7 +531,7 @@ export class Sim {
     for (let i = this.replyQueue.length - 1; i >= 0; i--) {
       const q = this.replyQueue[i];
       if (now >= q.at) {
-        g.say(q.from, q.text, 'world');
+        g.say(q.from, q.text, q.kind ?? 'world');
         this.replyQueue.splice(i, 1);
       }
     }
@@ -443,8 +555,7 @@ export class Sim {
         }
         a.online = true;
         a.toggleAt = now + a.sessionLen * this.r.range(0.5, 1.5) * (onlineNow / this.agents.length < target ? 1.3 : 0.8);
-        a.x = TOWN_X + this.r.range(-5, 5);
-        a.y = TOWN_Y + this.r.range(-5, 5);
+        this.placeInTown(a, 5);
         a.hp = this.stats(a).maxHp;
         a.task = { kind: 'idle', until: 0 };
         if (this.r.chance(0.3)) this.chat(a, 'greet');
@@ -468,6 +579,7 @@ export class Sim {
       }
     }
     this.updateRift();
+    this.parties.update(dt);
     // market
     this.marketTick -= dt;
     if (this.marketTick <= 0) {
@@ -480,6 +592,9 @@ export class Sim {
       }
       for (const a of this.agents) if (a.online) this.upkeep(a, 5);
       this.marketChatter();
+      const posted = g.s.contracts.nextId;
+      if (tickContracts(g.s).length || posted !== g.s.contracts.nextId) g.emit('contracts');
+      agentsTakeContracts(g, this.r, 0.006, true);
     }
     // idle chatter
     if (this.r.chance(dt / 40)) {
@@ -514,6 +629,11 @@ export class Sim {
   }
 
   private chooseTask(a: AgentState) {
+    const rtt = this.runtime(a);
+    if (rtt.tonicUntil && this.g.now > rtt.tonicUntil) {
+      rtt.tonicUntil = 0;
+      this.restat(a);
+    }
     const g = this.g;
     const now = g.now;
     const R = g.s.rift;
@@ -583,10 +703,12 @@ export class Sim {
     }
     if (pick === 'gather') {
       a.task = { kind: 'gather', until: now + this.r.range(200, 600) };
+      this.agentDrinkTonic(a, 'gather');
       return;
     }
     if (pick === 'grinder') {
       a.task = { kind: 'fight', until: now + this.r.range(240, 700) };
+      this.agentDrinkTonic(a, 'fight');
       return;
     }
     const t = g.world.randomTileInZone(this.r, 0) ?? [TOWN_X, TOWN_Y];
@@ -601,7 +723,7 @@ export class Sim {
     return opts[Math.min(opts.length - 1, this.r.int(0, 2))];
   }
 
-  private walk(a: AgentState, tx: number, ty: number): boolean {
+  walk(a: AgentState, tx: number, ty: number): boolean {
     const rt = this.runtime(a);
     const p = this.g.world.findPath(a.x, a.y, tx, ty, 6000);
     if (!p) return false;
@@ -670,8 +792,7 @@ export class Sim {
       if (rt.think > 0) return;
       rt.think = 2;
       // choose a skill and a good node near-ish
-      const skills: SkillId[] = ['logging', 'mining', 'fishing'];
-      const s = this.r.weighted(skills, (k) => 1 + lv(a, k));
+      const s = this.r.weighted(GATHER_SKILLS, (k) => 1 + lv(a, k));
       const lvl = lv(a, s);
       const bestTier = Math.max(...NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl).map((n) => n.tier));
       const cands = g.world.nodes.filter((n) => n.def.skill === s && n.charges > 0 && n.def.tier >= bestTier - 1 && n.def.level <= lvl);
@@ -723,13 +844,15 @@ export class Sim {
     }
     if (!rt.target || rt.target.dead) {
       rt.target = null;
+      const pa = this.parties.assist(a, rt);
+      if (pa === 1) return;
       if (rt.think > 0) return;
       rt.think = 1.5;
       // look for a fitting monster near us first, else head to a fitting spawner
       let best: Monster | null = null;
       let bd = 9;
       for (const m of g.monsters) {
-        if (m.dead || m.boss || m.level > cl + 2 || m.level < cl - 8) continue;
+        if (m.dead || m.boss || !this.parties.canEngage(a, m, cl)) continue;
         if (m.target && m.target !== a.id) continue;
         const d = dist(a.x, a.y, m.x, m.y);
         if (d < bd) {
@@ -741,8 +864,10 @@ export class Sim {
         rt.target = best;
         return;
       }
+      if (pa === 2) return; // party follower: stay with the group
+      const hl = cl + (pa === 0 && this.parties.partyOf(a.id) ? 3 : 0); // party leaders push harder zones
       if (!rt.path.length) {
-        const sps = g.world.spawners.filter((s) => s.level <= cl + 1 && s.level >= cl - 8);
+        const sps = g.world.spawners.filter((s) => s.level <= hl + 1 && s.level >= hl - 8);
         const sp = sps.length ? this.r.pick(sps) : g.world.spawners.reduce((x, y) => (Math.abs(y.level - cl) < Math.abs(x.level - cl) ? y : x));
         const t = g.world.randomTileInZone(this.r, g.world.zoneAt(sp.x, sp.y), { x: sp.x, y: sp.y, rad: 2 });
         if (!t || !this.walk(a, t[0], t[1])) a.task.until = 0;
@@ -835,7 +960,12 @@ export class Sim {
     if (fighter) {
       const tier = Math.min(4, Math.max(1, tierForIlvl(cl)));
       needs[FOODS[tier - 1]] = 8;
-    }
+      // the better-off also keep a few draughts and a tonic for hard fights
+      if (a.gold > 150) needs[HEAL_POTIONS[tier - 1]] = 2;
+      if (a.gold > 400 && cl >= 20) needs[cl >= 35 && a.gold > 900 ? 'pot_wrath' : 'pot_bark'] = 1;
+    } else if (a.personality === 'gatherer' && a.gold > 250) needs.pot_swift = 1;
+    // the well-off of every calling like a Clearsight Philter to speed their training
+    if (a.gold > 1500 && totalLevel(a.xp) >= 60) needs.pot_sage = 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
       const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level).sort((x, y) => y.level - x.level);
@@ -859,6 +989,14 @@ export class Sim {
           }
         }
       }
+    }
+    if ((a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') && a.gold > 120) {
+      // enchanters keep motes on hand for their own gear; they stock up more when motes are cheap
+      const el = lv(a, 'enchanting');
+      const want = (id: string, q: number) => (needs[id] = Math.max(needs[id] ?? 0, Math.round(q * Math.min(3, Math.max(0.5, MAT[id].baseValue / a.beliefs[id])))));
+      want('mote_faint', 5);
+      if (el >= 12 && a.gold > 400) want('mote_bright', 2);
+      if (el >= 20 && a.gold > 1000) want('mote_radiant', 1);
     }
     // sell surplus
     for (const [mat, q] of Object.entries(a.bag)) {
@@ -946,6 +1084,7 @@ export class Sim {
         }
       }
     }
+    this.agentEnchantTick(a);
     // clean up old agent listings that never sold: reprice or vendor
     for (const l of m.listings.filter((l) => l.seller === a.id && now - l.created > 3600)) {
       m.listings.splice(m.listings.indexOf(l), 1);
@@ -956,6 +1095,35 @@ export class Sim {
         g.ledger('in', 'vendor', v);
       }
     }
+  }
+
+  /** Enchanters break junk down into motes (they sell the surplus at the post). */
+  private agentDisenchantItem(a: AgentState, it: Item) {
+    const y = agentDisenchant(this.r, a, it);
+    this.addXp(a, 'enchanting', y.xp);
+    const qty = Object.values(y.mats).reduce((s, q) => s + q, 0);
+    if (a.online && this.r.chance(0.15)) this.chat(a, 'disenchant', { item: it.name, qty });
+  }
+
+  /** Enchanters occasionally spend motes on their own worn gear. */
+  private agentEnchantTick(a: AgentState) {
+    if ((a.personality !== 'crafter' && a.personality !== 'merchant' && a.personality !== 'hunter') || !this.r.chance(0.45)) return;
+    for (let k = 0; k < 4; k++) {
+      if (k > 0 && !this.r.chance(0.6)) break;
+      const res = agentEnchant(this.r, a);
+      if (!res) break;
+      this.addXp(a, 'enchanting', res.xp);
+      this.restat(a);
+      if (res.op === 'ascend') this.agentAscendNews(a, res.ok, res.item);
+    }
+  }
+
+  private agentAscendNews(a: AgentState, ok: boolean, item: Item) {
+    const rarity = RARITY_NAMES[item.rarity];
+    if (ok) {
+      this.recordDeed(a, `Ascended [${item.name}] to ${rarity}.`);
+      this.chat(a, 'enchantWin', { rarity, item: item.name }, item.rarity >= 3);
+    } else this.chat(a, 'enchantFail', { op: 'ascend' });
   }
 
   /** Wealth-proportional sink: repairs, rent, consumables. Rich adventurers spend more. */
@@ -1003,6 +1171,7 @@ export class Sim {
       const rr = this.r.next();
       const rarity = rr < 0.006 ? 3 : rr < 0.06 ? 2 : rr < 0.32 ? 1 : 0;
       const it = makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
+      if (rarity >= 2) this.recordDeed(a, `Crafted ${RARITY_NAMES[rarity]} [${it.name}].`);
       if (rarity >= 3 && a.online && !this.quiet) this.g.say('', `${a.name} crafted ${RARITY_NAMES[3]}: [${it.name}]`, 'loot', RARITY_COLORS[3]);
       this.receiveItem(a, it);
     }
@@ -1014,11 +1183,13 @@ export class Sim {
    * Coarse simulation of `seconds` of world time without movement. Used when the
    * player comes back after being away, and to warm up a brand new world.
    */
-  catchUp(seconds: number): { steps: number } {
+  catchUp(seconds: number, opts: { maxSeconds?: number; step?: number } = {}): { steps: number } {
     const g = this.g;
-    seconds = Math.min(seconds, 86400 * 2);
+    seconds = Math.min(seconds, opts.maxSeconds ?? 86400 * 2);
     this.quiet = true;
-    const step = Math.max(120, seconds / 1200);
+    for (const p of [...this.parties.list]) this.parties.disband(p);
+    g.history?.beginCatchUp();
+    const step = opts.step ?? Math.max(120, seconds / 1200);
     let steps = 0;
     for (let t = 0; t < seconds; t += step) {
       steps++;
@@ -1047,11 +1218,14 @@ export class Sim {
         g.s.nextAgentAt = now + this.r.range(600, 1500);
         if (this.agents.length < 90) this.addAgent(1);
       }
+      if (now >= g.s.rift.opensAt) this.coarseRift();
       expireOrders(g.s.market, g.settlement, now);
+      tickContracts(g.s);
+      agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
+      g.history?.tick(true);
     }
     for (const a of this.agents) {
-      a.x = TOWN_X + this.r.range(-6, 6);
-      a.y = TOWN_Y + this.r.range(-6, 6);
+      this.placeInTown(a, 6);
       a.hp = this.stats(a).maxHp;
       a.task = { kind: 'idle', until: 0 };
     }
@@ -1060,7 +1234,44 @@ export class Sim {
     if (this.riftBoss) this.riftBoss.dead = true;
     this.riftBoss = null;
     this.quiet = false;
+    g.history?.endCatchUp(seconds);
     return { steps };
+  }
+
+  /**
+   * Offline (coarse) rift: one guardian appears in a random zone; the strongest online adventurers who can reach that
+   * zone fight it with the same 8-minute window as a live rift. If their combined damage is enough, they share the
+   * kill exactly like a live rift (same xp/gold/ember/loot rules via rewardAgentKill, so the ledger stays consistent).
+   */
+  private coarseRift() {
+    const g = this.g;
+    const R = g.s.rift;
+    if (R.active) {
+      R.active = false;
+      if (this.riftBoss) this.riftBoss.dead = true;
+      this.riftBoss = null;
+    }
+    R.opensAt = g.now + this.r.range(900, 1500) + this.r.range(120, 480);
+    const z = this.r.int(1, 4);
+    const level = ZONES[z].maxLevel;
+    const boss = this.r.pick(RIFT_BOSSES);
+    const st = monsterStats(level, { hpMul: 16, dmgMul: 1.5 });
+    const fighters = this.online()
+      .filter((a) => lv(a, 'combat') >= ZONES[z].minLevel)
+      .sort((x, y) => lv(y, 'combat') - lv(x, 'combat'))
+      .slice(0, 6)
+      .map((a) => {
+        const s = this.stats(a);
+        return { a, dps: (s.dmg / s.atkInterval) * this.r.range(0.5, 1) };
+      });
+    const total = fighters.reduce((s, f) => s + f.dps, 0);
+    // they have ~8 minutes, but spend much of it walking and dodging
+    if (!fighters.length || total * 480 * this.r.range(0.3, 0.7) < st.hp) return;
+    const drops = [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }];
+    for (const f of fighters) {
+      const share = f.dps / total;
+      if (share >= 0.03) this.rewardAgentKill(f.a, level, st.xp * 12 * share * 2, Math.round(st.gold * 15 * share), drops, boss.name, true);
+    }
   }
 
   private abstractAct(a: AgentState, dt: number) {
@@ -1081,13 +1292,22 @@ export class Sim {
       // food use
       const food = FOODS.find((f) => (a.bag[f] ?? 0) > 0);
       if (food) a.bag[food] = Math.max(0, a.bag[food] - Math.ceil(kills / 6));
+      // hard sessions use up draughts and tonics too
+      if (kills > 4) {
+        const pot = HEAL_POTIONS.find((f) => (a.bag[f] ?? 0) > 0);
+        if (pot && this.r.chance(0.5)) a.bag[pot]--;
+        const tonic = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff);
+        if (tonic && this.r.chance(0.3)) a.bag[tonic]--;
+      }
       if (this.r.chance(0.04)) {
         a.deaths++;
+        this.recordDeed(a, `Was slain by a ${def.name}.`);
         const lost = Math.floor(a.gold * 0.1);
         a.gold -= lost;
         this.g.ledger('out', 'death', lost);
       }
     } else if (roll < fightW + craftW) {
+      this.agentEnchantTick(a);
       let n = Math.floor(dt / 3);
       while (n-- > 0) {
         const rcp = this.pickRecipe(a);
@@ -1095,8 +1315,7 @@ export class Sim {
         this.craftOnce(a, rcp);
       }
     } else {
-      const skills: SkillId[] = ['logging', 'mining', 'fishing'];
-      const s = this.r.pick(skills);
+      const s = this.r.pick(GATHER_SKILLS);
       const lvl = lv(a, s);
       const defs = NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl);
       const def = defs[defs.length - 1];

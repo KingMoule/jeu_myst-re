@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { Game } from '../src/game/game';
+import { newGame } from '../src/game/save';
+import { MATERIALS } from '../src/data/items';
+import { avgPrice } from '../src/game/market';
+
+/** Gold that exists in the realm: agents, the player, buy-order escrow and the mailbox. */
+function goldSupply(g: Game) {
+  const m = g.s.market;
+  const escrow = m.orders.filter((o) => o.side === 'buy').reduce((s, o) => s + o.price * o.qty, 0);
+  return g.s.agents.reduce((s, a) => s + a.gold, 0) + g.p.gold + escrow + m.mailbox.gold;
+}
+const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s + v, 0);
+
+// Materials that legitimately never trade during offline catch-up (none: rifts now also happen coarsely offline).
+const LIVE_ONLY = new Set<string>([]);
+
+describe('economy balance', () => {
+  it('stays bounded and consistent over ~30 simulated days', () => {
+    const g = new Game(newGame('Economist'));
+    const supply: number[] = [goldSupply(g)];
+    let tax0 = g.s.market.taxCollected;
+    let ledger0 = sum(g.s.ledger.goldIn) - sum(g.s.ledger.goldOut);
+    // 30 days in 3-day chunks, coarse 30-minute steps to keep the test fast
+    for (let d = 0; d < 30; d += 3) {
+      const before = goldSupply(g);
+      g.sim.catchUp(3 * 86400, { maxSeconds: 3 * 86400, step: 1800 });
+      const after = goldSupply(g);
+      supply.push(after);
+      // ledger consistency: every gold change is accounted for (faucets - sinks - market tax)
+      const tax = g.s.market.taxCollected - tax0;
+      const ledger = sum(g.s.ledger.goldIn) - sum(g.s.ledger.goldOut);
+      expect(after - before).toBeCloseTo(ledger - ledger0 - tax, -1);
+      tax0 = g.s.market.taxCollected;
+      ledger0 = ledger;
+      // prices stay positive and finite
+      for (const mt of MATERIALS) {
+        const p = avgPrice(g.s.market, mt.id, g.now, 86400 * 3);
+        expect(Number.isFinite(p) && p > 0, `${mt.id} price ${p}`).toBe(true);
+      }
+      for (const a of g.s.agents) expect(Number.isFinite(a.gold) && a.gold >= -1e-6).toBe(true);
+    }
+    // the money supply levels off: the last 15 days grow less than 2x, and wealth per adventurer stays sane
+    const mid = supply[5];
+    const end = supply[supply.length - 1];
+    expect(end).toBeLessThan(mid * 2);
+    expect(end / g.s.agents.length).toBeLessThan(500_000);
+    // prices don't collapse to the floor or explode for most goods
+    for (const mt of MATERIALS) {
+      if (LIVE_ONLY.has(mt.id)) continue;
+      const p = avgPrice(g.s.market, mt.id, g.now, 86400 * 3);
+      expect(p, mt.id).toBeLessThanOrEqual(mt.baseValue * 4);
+    }
+    // every material changes hands at least once
+    const untraded = MATERIALS.filter((m) => !LIVE_ONLY.has(m.id) && !(g.s.market.history[m.id]?.length > 0)).map((m) => m.id);
+    expect(untraded).toEqual([]);
+  }, 30000);
+});

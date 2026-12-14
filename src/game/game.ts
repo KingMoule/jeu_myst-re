@@ -7,10 +7,13 @@ import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
-import { computeStats, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, type GameState, type Stats } from './state';
-import { World, TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
+import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, type GameState, type Stats } from './state';
+import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type Station } from './world';
 import { Sim } from './sim';
+import { History } from './history';
 import { GOALS } from './goals';
+import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
+import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -43,6 +46,8 @@ export interface Monster {
   size: number;
   color: string;
   accent: string;
+  /** Set when this spawn rolled as an elite champion (see elites.ts). */
+  elite?: EliteInfo;
 }
 
 export interface GroundLoot {
@@ -85,7 +90,9 @@ export interface ChatMsg {
   t: number;
   from: string;
   text: string;
-  kind: 'world' | 'trade' | 'system' | 'loot' | 'me' | 'event';
+  kind: 'world' | 'trade' | 'system' | 'loot' | 'me' | 'event' | 'whisper' | 'party';
+  /** For whispers: true when the player sent it (from = recipient name). */
+  out?: boolean;
   color?: string;
 }
 
@@ -136,6 +143,7 @@ export class Game {
   moving = false;
   face = 1;
   sim: Sim;
+  history: History;
   r = new RNG((Date.now() * 7) >>> 0);
   private nextMonsterId = 1;
   private nextLootId = 1;
@@ -143,10 +151,13 @@ export class Game {
   openStation: Station | null = null;
   keys = { x: 0, y: 0 };
   settlement: Settlement;
+  /** Active Hollow Stair run (runtime only; the overworld is stashed inside it). */
+  delve: DelveRun | null = null;
 
   constructor(public s: GameState) {
     this.world = new World(s.seed);
     this.recalc();
+    restoreDelveSave(this);
     // Validate position (the map may change across versions)
     if (!this.world.walkable(Math.floor(s.player.x), Math.floor(s.player.y))) {
       s.player.x = TOWN_X + 0.5;
@@ -165,6 +176,7 @@ export class Game {
       onTrade: (mat, p, q, buyer, seller) => this.sim.onTrade(mat, p, q, buyer, seller),
     };
     this.sim = new Sim(this);
+    this.history = new History(this);
   }
 
   // ---------- events ----------
@@ -185,7 +197,7 @@ export class Game {
     return levelForXp(this.p.xp[skill]);
   }
   recalc() {
-    this.stats = computeStats(this.p.xp, this.p.equip);
+    this.stats = applyTonics(computeStats(this.p.xp, this.p.equip), this.p.tonics, this.now);
     this.p.hp = Math.min(this.p.hp, this.stats.maxHp);
   }
 
@@ -304,6 +316,7 @@ export class Game {
       color: sp.def.color,
       accent: sp.def.accent,
     };
+    maybeElite(this.r, m);
     sp.alive++;
     this.monsters.push(m);
     return m;
@@ -355,7 +368,7 @@ export class Game {
   hitMonster(m: Monster, amount: number, src: Ref, crit = false) {
     if (m.dead) return;
     const srcLvl = src === 'player' ? this.level('combat') : levelForXp(this.sim.byId(src)?.xp.combat ?? 0);
-    const dealt = Math.max(1, amount * (1 - armorReduction(m.armor, srcLvl)));
+    const dealt = Math.max(1, eliteAbsorb(m, amount * (1 - armorReduction(m.armor, srcLvl))));
     m.hp -= dealt;
     m.flash = 0.12;
     m.contrib.set(src, (m.contrib.get(src) ?? 0) + dealt);
@@ -363,6 +376,7 @@ export class Game {
     if (src === 'player') {
       this.float(m.x, m.y - 0.8 * m.size, (crit ? '✦' : '') + Math.round(dealt), crit ? '#ffdd55' : '#ffffff', crit);
       if (this.stats.lifeOnHit > 0) this.healPlayer(this.stats.lifeOnHit, false);
+      this.emit('sfx', crit ? 'crit' : 'hit');
     }
     if (m.boss && this.s.rift.active) {
       this.s.rift.contrib[src] = (this.s.rift.contrib[src] ?? 0) + dealt;
@@ -374,6 +388,7 @@ export class Game {
   killMonster(m: Monster, killer: Ref) {
     m.dead = true;
     this.addFx('death', m.x, m.y);
+    if (m.contrib.has('player')) this.emit('sfx', 'kill');
     if (m.spawner >= 0) {
       const sp = this.world.spawners[m.spawner];
       sp.alive--;
@@ -384,16 +399,19 @@ export class Game {
       return;
     }
     const playerDmg = m.contrib.get('player') ?? 0;
-    if (killer === 'player' || playerDmg > m.maxHp * 0.3) this.rewardPlayerKill(m);
+    const credited = killer === 'player' || playerDmg > m.maxHp * 0.3;
+    if (credited) this.rewardPlayerKill(m);
+    if (this.delve) onDelveKill(this, m, credited);
+    if (m.elite) onEliteDeath(this, m, killer, credited);
     if (killer !== 'player') this.sim.onAgentKill(killer, m);
+    this.sim.parties.onKill(killer, m);
   }
 
   rewardPlayerKill(m: Monster, bonus = 0) {
     this.p.stats.kills++;
     this.addXp('combat', m.xp);
     const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus));
-    this.ledger('in', 'monster gold', gold);
-    this.dropLoot(m.x, m.y, null, gold);
+    this.dropLoot(m.x, m.y, null, gold); // counted in the ledger when picked up
     for (const d of m.def.drops) if (this.r.chance(d.chance)) this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
     // gear drops
     const dropChance = m.boss ? 1 : 0.16 + (m.def.aggro ? 0.04 : 0);
@@ -423,6 +441,7 @@ export class Game {
   pickUp(l: GroundLoot): boolean {
     if (l.gold > 0) {
       this.credit('player', l.gold, 'loot');
+      this.ledger('in', 'monster gold', l.gold);
       this.float(this.p.x, this.p.y - 1, `+${l.gold}g`, '#ffd700');
       l.gold = 0;
     }
@@ -450,6 +469,7 @@ export class Game {
           this.sim.reactToPlayerDrop(it);
         }
         this.p.stats.bestDrop = Math.max(this.p.stats.bestDrop, it.rarity);
+        this.emit('sfx', 'loot', it.rarity);
       }
       l.entry = null;
       this.emit('inv');
@@ -475,6 +495,7 @@ export class Game {
   }
 
   playerDie(src: string) {
+    if (this.delve) leaveDelve(this, 'death');
     const lost = Math.floor(this.p.gold * 0.1);
     this.p.gold -= lost;
     this.ledger('out', 'death', lost);
@@ -504,6 +525,7 @@ export class Game {
   clickWorld(wx: number, wy: number) {
     this.openStation = null;
     this.emit('station', null);
+    if (delveClick(this, wx, wy)) return;
     const tx = Math.floor(wx);
     const ty = Math.floor(wy);
     // monster?
@@ -640,6 +662,46 @@ export class Game {
     this.healPlayer(MAT[e.id].heal!);
     this.eatTimer = 1.2;
     this.emit('inv');
+  }
+
+  /** Drink an alchemy tonic: a timed buff. Same effect refreshes; a stronger one replaces. */
+  drink(slot: number) {
+    const e = this.p.inv[slot];
+    if (!e || e.kind !== 'mat') return;
+    const def = MAT[e.id];
+    if (!def.buff) return;
+    const list = (this.p.tonics ??= []);
+    const same = list.find((t) => MAT[t.id]?.buff?.stat === def.buff!.stat && t.until > this.now);
+    if (same && MAT[same.id].buff!.value > def.buff.value) return this.toast(`A stronger ${MAT[same.id].name} is still working.`, '#cccccc');
+    removeMat(this.p.inv, e.id, 1);
+    this.p.tonics = list.filter((t) => t !== same);
+    this.p.tonics.push({ id: def.id, until: this.now + def.buff.dur });
+    this.recalc();
+    this.addFx('heal', this.p.x, this.p.y);
+    this.float(this.p.x, this.p.y - 1, def.name, def.color);
+    this.emit('sfx', 'drink');
+    this.emit('inv');
+    this.emit('equip');
+  }
+
+  /** Use a consumable from the bags: food/draughts heal, tonics buff. */
+  useConsumable(slot: number) {
+    const e = this.p.inv[slot];
+    if (!e || e.kind !== 'mat') return;
+    if (MAT[e.id].buff) this.drink(slot);
+    else if (MAT[e.id].heal) this.eat(slot);
+  }
+
+  /** Expire finished tonics (called from update). */
+  private tickTonics() {
+    const list = this.p.tonics;
+    if (!list || !list.length) return;
+    const left = list.filter((t) => t.until > this.now && MAT[t.id]?.buff);
+    if (left.length === list.length) return;
+    for (const t of list) if (!left.includes(t) && MAT[t.id]) this.toast(`${MAT[t.id].name} wore off.`, '#cccccc');
+    this.p.tonics = left;
+    this.recalc();
+    this.emit('equip');
   }
 
   /** Eat the best food available (hotkey). */
@@ -863,6 +925,7 @@ export class Game {
     }
     this.addXp(rcp.skill, rcp.xp);
     this.p.stats.crafted++;
+    this.emit('sfx', 'craft');
     this.emit('inv');
     this.checkGoals();
   }
@@ -889,19 +952,12 @@ export class Game {
     const now = this.now;
     if (this.invuln > 0) this.invuln -= dt;
     if (this.eatTimer > 0) this.eatTimer -= dt;
+    this.tickTonics();
     this.updatePlayer(dt);
     this.updateMonsters(dt);
-    // respawns
-    for (const sp of this.world.spawners)
-      if (sp.alive < sp.max && now >= sp.nextAt) {
-        this.spawnMonster(sp.idx);
-        sp.nextAt = now + 15 + this.r.range(0, 20);
-      }
-    for (const n of this.world.nodes)
-      if (n.charges <= 0 && n.respawnAt && now >= n.respawnAt) {
-        n.charges = this.r.int(n.def.charges[0], n.def.charges[1]);
-        n.respawnAt = 0;
-      }
+    // stair interactions; while below, the overworld ticks inside delveTick
+    delveTick(this, dt);
+    if (!this.delve) this.worldTick(dt);
     this.monsters = this.monsters.filter((m) => !m.dead);
     this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // regen
@@ -915,7 +971,24 @@ export class Game {
     this.projectiles = this.projectiles.filter((p) => p.t < p.dur);
     for (const f of this.fx) f.t += dt;
     this.fx = this.fx.filter((f) => f.t < 0.8);
+  }
+
+  /** Overworld upkeep: respawns, node refills and the simulated players. */
+  worldTick(dt: number) {
+    const now = this.now;
+    for (const sp of this.world.spawners)
+      if (sp.alive < sp.max && now >= sp.nextAt) {
+        this.spawnMonster(sp.idx);
+        sp.nextAt = now + 15 + this.r.range(0, 20);
+      }
+    for (const n of this.world.nodes)
+      if (n.charges <= 0 && n.respawnAt && now >= n.respawnAt) {
+        n.charges = this.r.int(n.def.charges[0], n.def.charges[1]);
+        n.respawnAt = 0;
+      }
     this.sim.update(dt);
+    delveSimTick(this, dt);
+    this.history.tick();
   }
 
   moveEntity(e: { x: number; y: number }, dx: number, dy: number) {
@@ -1003,6 +1076,7 @@ export class Game {
           this.p.stats.gathered += dbl;
           this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[n.def.yields].name}`, MAT[n.def.yields].color);
           this.addXp(n.def.skill, n.def.xp);
+          this.emit('sfx', 'gather', n.def.skill);
           n.charges--;
           if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3);
           this.emit('inv');
@@ -1060,14 +1134,38 @@ export class Game {
     }
   }
 
-  private updateMonsters(dt: number) {
+  private quietMask: Uint8Array | null = null;
+  /**
+   * New-player safety: the trodden ground around tier-1 gathering nodes and just outside the town gates is "quiet" —
+   * aggressive monsters never *start* a fight with the player there (they still fight back if attacked).
+   */
+  quietGround(x: number, y: number): boolean {
+    const w = this.world;
+    if (this.delve && w === this.delve.floor.world) return false;
+    if (!this.quietMask) {
+      const mask = new Uint8Array(w.tiles.length);
+      const mark = (cx: number, cy: number, r: number) => {
+        for (let yy = Math.floor(cy - r); yy <= Math.ceil(cy + r); yy++)
+          for (let xx = Math.floor(cx - r); xx <= Math.ceil(cx + r); xx++)
+            if (w.inBounds(xx, yy) && Math.hypot(xx - cx, yy - cy) <= r) mask[w.idx(xx, yy)] = 1;
+      };
+      for (const n of w.nodes) if (n.def.tier === 1) mark(n.x, n.y, 4);
+      mark(TOWN_X, TOWN_Y, TOWN_R + 6);
+      this.quietMask = mask;
+    }
+    const tx = Math.floor(x), ty = Math.floor(y);
+    return w.inBounds(tx, ty) && this.quietMask[w.idx(tx, ty)] === 1;
+  }
+
+  updateMonsters(dt: number) {
     const p = this.p;
     for (const m of this.monsters) {
       if (m.dead) continue;
       if (m.flash > 0) m.flash -= dt;
       m.atkTimer -= dt;
+      if (m.elite) eliteTick(m, dt);
       if (!m.target && m.def.aggro > 0) {
-        if (this.invuln <= 0 && dist(m.x, m.y, p.x, p.y) < m.def.aggro && !this.world.inTown(p.x, p.y) && m.level <= this.level('combat') + 12) m.target = 'player';
+        if (this.invuln <= 0 && dist(m.x, m.y, p.x, p.y) < m.def.aggro && !this.world.inTown(p.x, p.y) && m.level <= this.level('combat') + 12 && !this.quietGround(p.x, p.y)) m.target = 'player';
       }
       let tgt = m.target ? this.posOf(m.target) : null;
       if (m.target && !tgt) m.target = null;
@@ -1087,8 +1185,9 @@ export class Game {
           this.moveEntity(m, ((tgt.x - m.x) / d) * sp, ((tgt.y - m.y) / d) * sp);
           m.face = Math.sign(tgt.x - m.x) || m.face;
         } else if (m.atkTimer <= 0) {
-          m.atkTimer = m.boss ? 1.3 : 1.6;
+          m.atkTimer = (m.boss ? 1.3 : 1.6) * (m.elite?.atkMul ?? 1);
           const dmg = m.dmg * this.r.range(0.8, 1.2);
+          if (m.elite) eliteOnHit(m, dmg);
           if (m.def.ranged) this.projectiles.push({ x: m.x, y: m.y - 0.4, tx: tgt.x, ty: tgt.y - 0.4, t: 0, dur: 0.3, color: m.accent, kind: 'spit' });
           if (m.target === 'player') {
             this.hurtPlayer(dmg, m.level, m.name);
@@ -1116,6 +1215,7 @@ export class Game {
   }
 
   zoneName(): string {
+    if (this.delve) return delveZoneLabel(this);
     return ZONES[this.world.zoneAt(this.p.x, this.p.y)].name;
   }
 

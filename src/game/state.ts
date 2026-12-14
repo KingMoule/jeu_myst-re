@@ -1,7 +1,11 @@
 import type { InvEntry, Item, Slot, StatId } from '../data/items';
+import { MAT } from '../data/items';
 import type { Personality } from '../data/names';
 import type { SkillId } from '../data/skills';
 import { SKILLS, levelForXp } from '../data/skills';
+import type { ContractsState } from './contracts';
+import type { EconHistory } from './history';
+import type { ChronicleState } from './chronicle';
 
 export const SAVE_VERSION = 1;
 export const INV_SIZE = 40;
@@ -23,12 +27,24 @@ export interface PlayerState {
   equip: Partial<Record<Slot, Item>>;
   /** Kills since the last Rare-or-better drop (bad luck protection). */
   pity: number;
-  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number };
+  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number };
   goalsDone: string[];
   created: number;
   /** Town Vault storage; length = stashTabs * STASH_TAB_SIZE. */
   stash: (InvEntry | null)[];
   stashTabs: number;
+  /** Active alchemy tonics (world-time expiry). Filled by migrate() for older saves. */
+  tonics?: ActiveTonic[];
+  /** Deepest floor of the Hollow Stair reached (0 = never delved). Filled by migrate(). */
+  deepest?: number;
+  /** Set while below ground; a save loaded with it resumes at the Stair entrance. */
+  inDelve?: boolean;
+}
+
+export interface ActiveTonic {
+  /** Material id of the tonic drunk. */
+  id: string;
+  until: number;
 }
 
 export type AgentTaskKind = 'idle' | 'gather' | 'fight' | 'craft' | 'trade' | 'rift' | 'return';
@@ -69,6 +85,10 @@ export interface AgentState {
   bestDrop: number;
   /** Will eventually quit the realm (takes wealth with them). */
   quitAt: number;
+  /** Short memory of notable real deeds (newest last, capped). Missing in older saves. */
+  deeds?: { t: number; text: string }[];
+  /** Deepest Hollow Stair floor reached (abstract delves). */
+  deepest?: number;
 }
 
 export interface Order {
@@ -137,9 +157,17 @@ export interface GameState {
   market: MarketState;
   rift: RiftState;
   ledger: Ledger;
+  /** Town Contract Board requests (filled by migrate() for older saves). */
+  contracts: ContractsState;
   nextAgentAt: number;
   agentCounter: number;
-  settings: { sound: boolean; showNames: boolean };
+  settings: { sound: boolean; showNames: boolean; volume?: number };
+  /** Economy snapshots (optional; filled by migrate()/History for older saves). */
+  history?: EconHistory;
+  /** Realm Chronicle issues (optional; filled by migrate() for older saves). */
+  chronicle?: ChronicleState;
+  /** Last game build version this save has seen (for the in-world "new age" notice). */
+  lastVersion?: string;
 }
 
 export interface Stats {
@@ -198,6 +226,19 @@ export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): S
     gatherYield: add.gatherYield,
     craftSave: add.craftSave,
   };
+}
+
+/** Apply active tonics on top of computed stats (mutates and returns `st`). */
+export function applyTonics(st: Stats, tonics: ActiveTonic[] | undefined, now: number): Stats {
+  for (const t of tonics ?? []) {
+    const b = MAT[t.id]?.buff;
+    if (!b || t.until <= now) continue;
+    if (b.stat === 'dmgPct') st.dmg *= 1 + b.value / 100;
+    else if (b.stat === 'armorPct') st.armor = st.armor * (1 + b.value / 100) + b.value / 5;
+    else if (b.stat === 'gatherSpeed') st.gatherSpeed += b.value;
+    else if (b.stat === 'xpGain') st.xpGain += b.value;
+  }
+  return st;
 }
 
 export function totalLevel(xp: SkillXp): number {

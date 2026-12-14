@@ -22,3 +22,76 @@
 - Saved as `player.stash` + `player.stashTabs`; `migrate()` fills them for old saves (no SAVE_VERSION bump needed).
 - Agents standing on a tile that becomes solid after a world change are moved to town on load.
 - Tests: tests/vault.test.ts (deposit/withdraw/merge, full vault, tab purchase + ledger, old-save migration).
+
+## v0.3.0 — 2026-12-14 — Sound & new-age banner
+- Tiny procedural WebAudio sfx module (src/audio/sfx.ts, no files): combat, loot chimes by rarity, gathering variants,
+  crafting, coins, rift swell, UI clicks; throttled, lazily unlocked on first gesture; Sound toggle + volume in Settings.
+- Returning players see a cryptic in-world banner when the build version changes (`lastVersion` in the save; never
+  for new characters). Hooks are additive `emit('sfx', …)` lines in game/sim. Tests: tests/sfx.test.ts.
+
+## v0.4.0 — 2026-12-14 — Contract Board
+- New town station **Contract Board** (below the Realm Board): 3–5 deterministic requests from 7 townsfolk patrons for
+  tier 1–2 goods, paying 1.2–1.45× clamped market value in gold plus skill XP; contracts expire after 30–60 min.
+- Online agents holding the goods fulfil contracts (announced), also during offline catch-up. Ledger `contracts`
+  ≈1.3% of gold in (diag). State in `GameState.contracts`, default-filled by migrate(). Tests: tests/contracts.test.ts.
+
+## v0.5.0 — 2026-12-14 — Elite monsters
+- ~4% of spawns (spawner level 3+) become titled champions with 1–2 of 6 modifiers (Ironhide, Quickened, Bloodbound,
+  Frenzied, Volatile, Runewarded): HP ×2.6, XP ×4, gold ×3, 2 extra gear rolls (first ≥ magic), double materials.
+- Coloured aura/outline + teal label; player kills announced (`stats.eliteKills`); agents that kill one get a bonus
+  item and chat about it. Runtime-only (monsters aren't saved). Diag gold flows looked sane. Tests: tests/elites.test.ts.
+
+## v0.5.1 — 2026-12-14 — QA pass
+- Headless scenario tests (tests/scenarios.test.ts: new player, combat, gathering, crafting, market, save round trip,
+  1h/24h/7d catch-up, 30-min live run) and a 30-day economy balance test (tests/economy.test.ts).
+- Fixed: NaN beliefs for materials added after a save (migrate + clampBelief fallback), agents placed on unwalkable town
+  tiles, buy-order price rounding leaking gold, ledger gaps (new/leaving agents, unpicked monster gold).
+- Money supply plateaus ~100k/agent over 30 days; vendor floor still the largest faucet; rift embers never trade offline.
+
+## v0.6.0 — 2026-12-14 — Adventurer profiles & whispers
+- Click an adventurer in the world, Realm lists or chat → profile panel: role, levels, gear (tooltips), purse bracket,
+  activity, kills/deaths and 8 most recent deeds (from real events: elites, rare drops/crafts, milestones, deaths,
+  big trades, contracts). Saved as optional `deeds` on agents (no migration).
+- Whispers (panel or `/w Name msg`): delayed replies from personality/state/recent deeds; occasional gossip about the
+  player afterwards. Tests: tests/profiles.test.ts.
+
+## v0.6.1 — 2026-12-14 — Polish
+- Quiet ground: aggressive monsters don't start fights with the player within 4 tiles of T1 nodes or 6 tiles outside
+  the town walls (they still retaliate / keep chasing). A level-1 gatherer survives at every copper vein.
+- Coarse offline rifts in catchUp() via the live reward path → rift embers now trade offline (~3–5/day, ~165g).
+- placeOrder and the market/gear dialogs reject NaN, infinite and non-positive inputs. Tests: tests/polish.test.ts.
+
+## v0.7.0 — 2026-12-14 — Herbalism & Alchemy
+- New skills Herbalism (herb patches in all 4 zones, one herb per tier, own RNG stream so existing world indices are
+  unchanged) and Alchemy (new town station **Alembic**: 4 healing draughts + 4 timed tonics: gather speed, armor,
+  damage, XP). Tonics are drunk from the bags, shown as timed icons on the hotbar, and saved (`player.tonics`).
+- Agents pick herbs, brew, buy and drink potions before fights; herbs and potions trade on the order book (diag: all
+  trade, prices sane). Tests: tests/alchemy.test.ts.
+
+## v0.8.0 — 2026-12-14 — Adventurer parties
+- Fighters group up (2–4) for rifts, harder ground and elite hunts (src/game/parties.ts, runtime-only): travel
+  together, share kill XP, split elite gold (agent-to-agent transfer), and talk on an overhearable `[Party]` channel.
+- Elite judgement (`canBeat`): lone agents avoid champions beyond them; parties seek them. Party rings/name tints, ◆ in
+  the Realm list. Nearby parties invite the player (Accept/Decline, party frame, Leave). Tests: tests/parties.test.ts.
+
+## v0.9.0 — 2026-12-14 — The Hollow Stair
+- Endless dungeon behind a sinkhole outside the east gate (src/game/dungeon.ts, src/render/delve.ts): instanced
+  room-and-corridor floors seeded by depth + run seed; monsters at level 2+3×depth (elites possible); a warden opens
+  the stair down; chests/warden loot scale ilvl and rarity with depth, uncapped. The overworld keeps ticking below.
+- `player.deepest` saved (char panel + Realm "Deepest delve" board); saves made below resume at the entrance. Agents
+  make abstract delves with real chat results and deeds. Well-off agents now also buy Clearsight Philters (it's
+  never traded in some 30-day runs); vitest testTimeout raised to 30s for slow sim tests on busy CI.
+
+## v0.10.0 — 2026-12-14 — Economy history & Realm Chronicle
+- Economy snapshots every 10 min (money supply, gold created/destroyed, price index, last price per material; 200-point
+  buffer, also during catch-up). Realm › Economy shows hand-drawn canvas charts + clickable price sparklines.
+- Realm Chronicle: an issue every 2h of world time (plus a special edition after a long absence) built from real data
+  (wealth, slayers, market movers, deal of the day, deaths, contracts, elites, gold flows); last 10 kept, announced in
+  chat. Optional saved fields `history`/`chronicle`. Tests: tests/chronicle.test.ts.
+
+## v0.11.0 — 2026-12-14 — Enchanting
+- New crafting skill Enchanting at the **Runestone Circle** (town, below the Hearth): disenchant gear into Faint/Bright/
+  Radiant Motes (new tradeable materials), then Temper (re-roll one affix, lv1), Reforge (all affixes, lv12), Inscribe
+  (add an affix, lv25) or Ascend (chance-based rarity upgrade up to Legendary, lv40; Epic→Legendary costs a Rift Ember).
+- Agents disenchant junk instead of vendoring it, trade motes and enchant their own gear (chat/deeds on real ascends).
+  No gold changes hands. Tests: tests/enchanting.test.ts; diag shows all motes trading.

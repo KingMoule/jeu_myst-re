@@ -1,4 +1,4 @@
-export type SkillId = 'combat' | 'logging' | 'mining' | 'fishing' | 'smithing' | 'cooking' | 'woodcraft';
+export type SkillId = 'combat' | 'logging' | 'mining' | 'fishing' | 'smithing' | 'cooking' | 'woodcraft' | 'herbalism' | 'alchemy' | 'enchanting';
 
 export interface SkillDef {
   id: SkillId;
@@ -13,9 +13,12 @@ export const SKILLS: SkillDef[] = [
   { id: 'logging', name: 'Logging', icon: '🪓', kind: 'gathering', desc: 'Fell trees for timber.' },
   { id: 'mining', name: 'Mining', icon: '⛏', kind: 'gathering', desc: 'Break veins of ore.' },
   { id: 'fishing', name: 'Fishing', icon: '🎣', kind: 'gathering', desc: 'Catch fish from shores and rivers.' },
+  { id: 'herbalism', name: 'Herbalism', icon: '🌿', kind: 'gathering', desc: 'Pick wild herbs that grow across the realm.' },
   { id: 'smithing', name: 'Smithing', icon: '🔨', kind: 'crafting', desc: 'Smelt ore and forge arms & armor at the Forge.' },
   { id: 'cooking', name: 'Cooking', icon: '🍳', kind: 'crafting', desc: 'Turn raw fish into healing meals at the Hearth.' },
   { id: 'woodcraft', name: 'Woodcraft', icon: '🪚', kind: 'crafting', desc: 'Shape bows, staves and shields at the Workbench.' },
+  { id: 'alchemy', name: 'Alchemy', icon: '⚗', kind: 'crafting', desc: 'Brew healing draughts and timed tonics at the Alembic.' },
+  { id: 'enchanting', name: 'Enchanting', icon: '✦', kind: 'crafting', desc: 'Break gear into motes and reshape affixes at the Runestone Circle.' },
 ];
 
 export const SKILL_BY_ID: Record<SkillId, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<

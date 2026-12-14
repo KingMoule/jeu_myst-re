@@ -3,38 +3,30 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
-- [ ] **Town Contracts board**: NPC requests for low-tier materials/gear with gold+XP rewards (adds demand for T1 goods,
-      gives new players income; agents also fulfil contracts → contracts visibly get taken).
-- [ ] **Sound**: tiny WebAudio synth sfx (hit, level up, loot drop by rarity, rift open). Setting toggle exists.
-- [ ] **Agent parties**: agents group up (2–4) for rifts and harder zones; visible party chat; can invite the player.
-- [ ] **Agent profiles**: click an adventurer (world or Realm list) → inspect gear, levels, recent deeds; whisper.
 - [ ] **Death/repair sink**: gear durability or repair costs (wealth-proportional sink also for the player).
-- [ ] **Version notice**: on new version, a cryptic in-world message ("A new age dawns…") — no patch notes.
 
 - [ ] Vault QoL: crafting stations pull missing inputs from the Vault; per-tab names; drag & drop between grids.
 
 ## Content
+- [ ] Dungeon depth 2.0: floor modifiers/biomes every 5 floors, checkpoints, delve keys as a market good, party delves.
+- [ ] Herbalism/Alchemy goals in the onboarding chain; more tonic types (resist, regen) and potion hotbar slot.
+- [ ] Contracts 2.0: higher-tier/gear contracts, reputation with patrons, weekly grand contract.
 - [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
-- [ ] Elite monsters (affixed champions with extra loot) roaming each zone.
-- [ ] Dungeons: instanced procedural floors under the realm; endless depth with scaling (the vertical endgame).
-- [ ] New skills: Herbalism + Alchemy (potions/buffs), Enchanting (reroll affixes with Rift Embers / essences),
-      Runecraft? Farming/housing (Stardew-ish plot outside town)?
+- [ ] New skills: Runecraft? Farming/housing (plot outside town)?
 - [ ] Item sets and unique legendaries with special powers.
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [ ] World bosses on a schedule; seasonal events that change the realm.
 
 ## Simulation / MMO feel
+- [ ] Tune parties: more 3–4 member groups, fewer elite engagements per minute; party loot rolls.
+- [ ] Friendship/rivalry memory from whispers and shared fights (builds on deeds + whisper replies).
 - [ ] Guilds: agents form guilds with tags, guild chat, guild leaderboards; the player can join/found one.
 - [ ] Agents with long-term goals and memory (e.g., "saving for X", rivalries, friendships with the player).
-- [ ] Realm news feed (weekly recap: richest, top killers, market crashes).
 - [ ] Agents that specialize over time and change personality (gatherer → merchant).
 - [ ] Market manipulation by merchant agents (cornering a material) and player-visible consequences.
 - [ ] Low-tier demand: new agents keep arriving and buy starter goods; tune T1 prices.
 
 ## Economy health
-- [ ] Track money supply over time (ledger snapshots) and show charts in Realm › Economy.
-- [ ] Economy balance test: over 30 simulated days, gold supply growth stays bounded, no price NaN/0, every material
-      trades.
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1).
 
 ## Quality / tech
@@ -43,6 +35,17 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.11 — Enchanting: Runestone Circle, disenchant into motes, temper/reforge/inscribe/ascend; agents enchant.
+- [x] v0.10 — Economy history charts (Realm › Economy) and the Realm Chronicle news feed.
+- [x] v0.9 — The Hollow Stair: endless instanced dungeon floors, wardens, depth-scaled chests, delve leaderboard.
+- [x] v0.8 — Adventurer parties: group hunting, elite judgement, [Party] chat, player invites + party frame.
+- [x] v0.7 — Herbalism + Alchemy: herb patches per zone, Alembic, healing draughts and timed tonics; agents use them.
+- [x] v0.6.1 — Quiet ground near T1 nodes/town gate, coarse offline rifts, market input guards.
+- [x] v0.6 — Adventurer profiles (levels, gear, purse bracket, activity, recent deeds) and whispers with replies.
+- [x] v0.5.1 — QA: scenario + 30-day economy tests; fixed NaN beliefs, agents in walls, buy rounding leak, ledger gaps.
+- [x] v0.5 — Elite monsters: 4% titled champions with 1–2 of 6 modifiers, aura, better loot, announcements.
+- [x] v0.4 — Contract Board: townsfolk requests for T1–T2 goods (gold+XP), agents fulfil them too (ledger `contracts`).
+- [x] v0.3 — Procedural WebAudio sfx (toggle + volume in Settings) and cryptic new-version banner.
 - [x] v0.2 — Vault (town stash): 40-slot chambers, up to 5, unlocked with gold (sink: ledger `vault`).
 - [x] v0.1 — world, town, 7 skills, combat with 4 techniques, loot with affixes/rarities, crafting, order-book market,
       gear listings, ~60–90 simulated adventurers with sessions/chat/trading, rifts, goals, offline catch-up,

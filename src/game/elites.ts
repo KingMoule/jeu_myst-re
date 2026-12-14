@@ -1,0 +1,154 @@
+import type { RNG } from '../core/rng';
+import { clamp, dist } from '../core/util';
+import type { Item } from '../data/items';
+import { ELITE_BASE, ELITE_CHANCE, ELITE_COLOR, ELITE_LOOT, ELITE_MIN_LEVEL, ELITE_MOD, ELITE_MODS, eliteFirstName, type EliteModId } from '../data/elites';
+import type { MonsterDef } from '../data/monsters';
+import { makeItem, randomDrop } from './loot';
+import type { Game, Monster, Ref } from './game';
+
+/** Runtime elite data attached to a Monster (monsters are not saved, so neither is this). */
+export interface EliteInfo {
+  mods: EliteModId[];
+  title: string;
+  /** Current absorb shield (warded). */
+  shield: number;
+  shieldTimer: number;
+  enraged: boolean;
+  /** Multiplier on the attack interval. */
+  atkMul: number;
+  color: string;
+}
+
+export function hasMod(m: Monster, id: EliteModId): boolean {
+  return !!m.elite && m.elite.mods.includes(id);
+}
+
+/** Pick 1-2 distinct modifiers and a title. Deterministic for a given RNG state. */
+export function rollEliteMods(r: RNG): { mods: EliteModId[]; title: string } {
+  const n = r.chance(0.35) ? 2 : 1;
+  const pool = ELITE_MODS.map((m) => m.id);
+  const mods: EliteModId[] = [];
+  while (mods.length < n) {
+    const id = r.pick(pool);
+    if (!mods.includes(id)) mods.push(id);
+  }
+  const first = eliteFirstName((a) => r.pick(a));
+  const title = `${first} the ${r.pick(ELITE_MOD[mods[0]].epithets)}`;
+  return { mods, title };
+}
+
+/** Should a fresh spawn of this level become an elite? */
+export function shouldBeElite(r: RNG, level: number, def: MonsterDef): boolean {
+  if (level < ELITE_MIN_LEVEL || def.shape === 'boss') return false;
+  return r.chance(ELITE_CHANCE);
+}
+
+/** Turn a freshly spawned monster into an elite (mutates stats). */
+export function applyElite(m: Monster, mods: EliteModId[], title: string) {
+  let hpMul = ELITE_BASE.hpMul;
+  let dmgMul = ELITE_BASE.dmgMul;
+  let armorMul = 1;
+  let speedMul = 1;
+  let atkMul = 1;
+  for (const id of mods) {
+    const d = ELITE_MOD[id];
+    hpMul *= d.hpMul ?? 1;
+    dmgMul *= d.dmgMul ?? 1;
+    armorMul *= d.armorMul ?? 1;
+    speedMul *= d.speedMul ?? 1;
+    atkMul *= d.atkMul ?? 1;
+  }
+  m.maxHp = Math.round(m.maxHp * hpMul);
+  m.hp = m.maxHp;
+  m.dmg *= dmgMul;
+  m.armor = Math.round(m.armor * armorMul);
+  m.xp = Math.round(m.xp * ELITE_BASE.xpMul * (mods.length > 1 ? 1.3 : 1));
+  m.gold = Math.round(m.gold * ELITE_BASE.goldMul);
+  m.size *= ELITE_BASE.sizeMul;
+  // Clone the def so speed/aggro changes never leak into the shared monster data.
+  m.def = { ...m.def, speed: m.def.speed * speedMul, aggro: Math.max(m.def.aggro, ELITE_BASE.minAggro) };
+  m.name = title;
+  m.elite = {
+    mods,
+    title,
+    shield: mods.includes('warded') ? Math.round(m.maxHp * 0.2) : 0,
+    shieldTimer: 0,
+    enraged: false,
+    atkMul,
+    color: ELITE_MOD[mods[0]].color,
+  };
+}
+
+/** Maybe promote a spawn; returns true if it became an elite. */
+export function maybeElite(r: RNG, m: Monster): boolean {
+  if (!shouldBeElite(r, m.level, m.def)) return false;
+  const { mods, title } = rollEliteMods(r);
+  applyElite(m, mods, title);
+  return true;
+}
+
+/** Warded shield soaks damage first. Returns the damage that reaches HP. */
+export function eliteAbsorb(m: Monster, amount: number): number {
+  const e = m.elite;
+  if (!e || e.shield <= 0) return amount;
+  const soak = Math.min(e.shield, amount);
+  e.shield -= soak;
+  if (e.shield <= 0) e.shieldTimer = 9;
+  return amount - soak;
+}
+
+/** Per-frame behaviour: frenzy and shield regeneration. */
+export function eliteTick(m: Monster, dt: number) {
+  const e = m.elite;
+  if (!e) return;
+  if (e.mods.includes('frenzied') && !e.enraged && m.hp < m.maxHp * 0.4) {
+    e.enraged = true;
+    m.dmg *= 1.5;
+    e.atkMul *= 0.7;
+  } else if (e.enraged && m.hp >= m.maxHp) {
+    // leashed back home and fully healed: calm down
+    e.enraged = false;
+    m.dmg /= 1.5;
+    e.atkMul /= 0.7;
+  }
+  if (e.mods.includes('warded') && e.shield <= 0) {
+    e.shieldTimer -= dt;
+    if (e.shieldTimer <= 0) e.shield = Math.round(m.maxHp * 0.2);
+  }
+}
+
+/** Called after an elite lands a hit for `dmg`. */
+export function eliteOnHit(m: Monster, dmg: number) {
+  if (hasMod(m, 'vampiric')) m.hp = Math.min(m.maxHp, m.hp + dmg * 0.35);
+}
+
+/** Extra gear for a player elite kill: first piece is at least magic. */
+export function eliteLoot(r: RNG, level: number, magicFind: number): Item[] {
+  const out: Item[] = [];
+  for (let i = 0; i < ELITE_LOOT.items; i++) {
+    const ilvl = clamp(level + r.int(0, 2), 1, 999);
+    let it = randomDrop(r, ilvl, magicFind, ELITE_LOOT.rarityBonus);
+    if (i === 0 && it.rarity < 1) it = makeItem(r, it.base, it.tier, it.ilvl, 1);
+    out.push(it);
+  }
+  return out;
+}
+
+/** Death hook: volatile burst, extra loot and the announcement. Called from Game.killMonster. */
+export function onEliteDeath(g: Game, m: Monster, killer: Ref, playerCredited: boolean) {
+  const e = m.elite;
+  if (!e) return;
+  if (e.mods.includes('volatile')) {
+    g.addFx('quake', m.x, m.y);
+    const dmg = m.dmg * 1.4;
+    if (dist(m.x, m.y, g.p.x, g.p.y) < 2.5) g.hurtPlayer(dmg, m.level, m.name);
+    for (const a of g.sim.agents) if (a.online && a.hp > 0 && dist(m.x, m.y, a.x, a.y) < 2.5) g.sim.hurtAgent(a.id, dmg, m);
+  }
+  if (playerCredited) {
+    for (const it of eliteLoot(g.r, m.level, g.stats.magicFind)) g.dropLoot(m.x + g.r.range(-0.7, 0.7), m.y + g.r.range(-0.7, 0.7), { kind: 'item', item: it }, 0);
+    for (const d of m.def.drops) g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: d.id, qty: d.max * ELITE_LOOT.matMul }, 0);
+    const who = killer === 'player' ? 'You slew' : 'You helped slay';
+    g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR);
+    g.p.stats.eliteKills = (g.p.stats.eliteKills ?? 0) + 1;
+  }
+}

@@ -23,11 +23,22 @@ export interface MaterialDef {
   icon: string;
   tier: number;
   baseValue: number;
-  /** Healing when eaten (food). */
+  /** Healing when eaten (food) or drunk (draughts). */
   heal?: number;
+  /** Timed effect when drunk (alchemy tonics). */
+  buff?: { stat: BuffStat; value: number; dur: number };
   color: string;
   desc: string;
 }
+
+/** Stats a drinkable tonic can boost for a while. */
+export type BuffStat = 'dmgPct' | 'armorPct' | 'gatherSpeed' | 'xpGain';
+export const BUFF_LABELS: Record<BuffStat, string> = {
+  dmgPct: '+{v}% Damage',
+  armorPct: '+{v}% Armor',
+  gatherSpeed: '+{v}% Gathering Speed',
+  xpGain: '+{v}% Experience',
+};
 
 export const MATERIALS: MaterialDef[] = [
   // logs
@@ -65,6 +76,24 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'essence', name: 'Dim Essence', icon: '✨', tier: 2, baseValue: 20, color: '#b48cff', desc: 'Residue of something that should not have lived.' },
   { id: 'cinder', name: 'Cinder Core', icon: '🔥', tier: 3, baseValue: 45, color: '#ff7a3d', desc: 'Still warm.' },
   { id: 'frost_shard', name: 'Rime Shard', icon: '❄', tier: 4, baseValue: 90, color: '#a6e4ff', desc: 'Never melts.' },
+  // herbs (herbalism)
+  { id: 'herb_dawnpetal', name: 'Dawnpetal', icon: '🌼', tier: 1, baseValue: 5, color: '#f2d36b', desc: 'Opens at first light, closes at the first raised voice.' },
+  { id: 'herb_mirewort', name: 'Mirewort', icon: '🌿', tier: 2, baseValue: 12, color: '#6fae5a', desc: 'A bitter bog leaf that drinks the damp out of the air.' },
+  { id: 'herb_emberthistle', name: 'Emberthistle', icon: '🥀', tier: 3, baseValue: 28, color: '#e0603a', desc: 'Its thorns glow faintly, like coals under ash.' },
+  { id: 'herb_rimebell', name: 'Rimebell', icon: '🪻', tier: 4, baseValue: 62, color: '#a9c8ff', desc: 'Rings softly when the wind is cold enough.' },
+  // potions (alchemy)
+  { id: 'pot_heal_1', name: 'Mending Tonic', icon: '🧪', tier: 1, baseValue: 16, heal: 60, color: '#e86a6a', desc: 'A sweet red tonic that knits small wounds.' },
+  { id: 'pot_heal_2', name: 'Mending Draught', icon: '🧪', tier: 2, baseValue: 38, heal: 160, color: '#e04848', desc: 'Thick and warm. Closes cuts as you watch.' },
+  { id: 'pot_heal_3', name: 'Mending Elixir', icon: '🧪', tier: 3, baseValue: 88, heal: 360, color: '#d02a3a', desc: 'Tastes of iron and embers. Works fast.' },
+  { id: 'pot_heal_4', name: 'Mending Philter', icon: '🧪', tier: 4, baseValue: 190, heal: 760, color: '#ff4a6a', desc: 'A drop of winter-bright red that undoes almost anything.' },
+  { id: 'pot_swift', name: 'Busyhand Tincture', icon: '⚗', tier: 1, baseValue: 22, buff: { stat: 'gatherSpeed', value: 15, dur: 300 }, color: '#f0c84a', desc: 'Your fingers stop asking permission.' },
+  { id: 'pot_bark', name: 'Barkskin Brew', icon: '⚗', tier: 2, baseValue: 52, buff: { stat: 'armorPct', value: 25, dur: 300 }, color: '#7a9a4a', desc: 'Your skin creaks pleasantly for a while.' },
+  { id: 'pot_wrath', name: 'Wrathroot Elixir', icon: '⚗', tier: 3, baseValue: 120, buff: { stat: 'dmgPct', value: 15, dur: 300 }, color: '#ff6a2a', desc: 'Every swing feels like a grudge settled.' },
+  { id: 'pot_sage', name: 'Clearsight Philter', icon: '⚗', tier: 4, baseValue: 260, buff: { stat: 'xpGain', value: 12, dur: 600 }, color: '#9ad8ff', desc: 'Lessons land the first time.' },
+  // motes (enchanting: from disenchanted gear)
+  { id: 'mote_faint', name: 'Faint Mote', icon: '✧', tier: 1, baseValue: 10, color: '#c9b8e8', desc: 'A flicker of the craft that once held a piece of gear together.' },
+  { id: 'mote_bright', name: 'Bright Mote', icon: '✦', tier: 2, baseValue: 32, color: '#a98cff', desc: 'Hums against your palm, eager to be bound to something.' },
+  { id: 'mote_radiant', name: 'Radiant Mote', icon: '❂', tier: 3, baseValue: 150, color: '#ffd27a', desc: 'Too bright to look at directly. It remembers being a legend.' },
   { id: 'rift_ember', name: 'Rift Ember', icon: '🌀', tier: 5, baseValue: 400, color: '#ff4fd8', desc: 'A splinter of a world that tore open.' },
 ];
 
@@ -214,5 +243,9 @@ export const NODE_DEFS: GatherNodeDef[] = [
   { id: 'fish_trout', skill: 'fishing', name: 'Trout Run', level: 15, tier: 2, yields: 'fish_trout', xp: 28, time: 2.8, charges: [5, 9], respawn: 25 },
   { id: 'fish_pike', skill: 'fishing', name: 'Deep Pool', level: 30, tier: 3, yields: 'fish_pike', xp: 62, time: 3.2, charges: [4, 8], respawn: 30 },
   { id: 'fish_glow', skill: 'fishing', name: 'Glimmering Water', level: 45, tier: 4, yields: 'fish_glow', xp: 128, time: 3.6, charges: [4, 7], respawn: 40 },
+  { id: 'herb_dawnpetal', skill: 'herbalism', name: 'Dawnpetal Patch', level: 1, tier: 1, yields: 'herb_dawnpetal', xp: 12, time: 2.4, charges: [3, 6], respawn: 30 },
+  { id: 'herb_mirewort', skill: 'herbalism', name: 'Mirewort Clump', level: 15, tier: 2, yields: 'herb_mirewort', xp: 33, time: 2.8, charges: [3, 6], respawn: 40 },
+  { id: 'herb_emberthistle', skill: 'herbalism', name: 'Emberthistle', level: 30, tier: 3, yields: 'herb_emberthistle', xp: 72, time: 3.2, charges: [3, 5], respawn: 50 },
+  { id: 'herb_rimebell', skill: 'herbalism', name: 'Rimebell Cluster', level: 45, tier: 4, yields: 'herb_rimebell', xp: 145, time: 3.6, charges: [2, 5], respawn: 65 },
 ];
 export const NODE_DEF: Record<string, GatherNodeDef> = Object.fromEntries(NODE_DEFS.map((n) => [n.id, n]));

@@ -1,6 +1,10 @@
 import { makeItem } from './loot';
+import { MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
 import { newMarket } from './market';
+import { newContracts } from './contracts';
+import { newHistory } from './history';
+import { newChronicle } from './chronicle';
 import { newInventory, addMat } from './inventory';
 import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, type GameState } from './state';
 import { TOWN_X, TOWN_Y } from './world';
@@ -34,11 +38,16 @@ export function newGame(name: string): GameState {
       created: Date.now(),
       stash: new Array(STASH_TAB_SIZE).fill(null),
       stashTabs: 1,
+      tonics: [],
+      deepest: 0,
     },
     agents: [],
     market: newMarket(),
     rift: { active: false, x: 0, y: 0, zone: 1, level: 1, bossName: '', bossIdx: 0, opensAt: 0, closesAt: 0, contrib: {}, bossHp: 0, bossMaxHp: 0 },
     ledger: { goldIn: {}, goldOut: {} },
+    contracts: newContracts(),
+    history: newHistory(),
+    chronicle: newChronicle(),
     nextAgentAt: 600,
     agentCounter: 1,
     settings: { sound: true, showNames: true },
@@ -67,9 +76,17 @@ export function migrate(raw: any): GameState {
   if (!Array.isArray(raw.player.stash)) raw.player.stash = fresh.player.stash;
   if (!(raw.player.stashTabs >= 1)) raw.player.stashTabs = 1;
   while (raw.player.stash.length < raw.player.stashTabs * STASH_TAB_SIZE) raw.player.stash.push(null);
+  if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
+  if (!(raw.player.deepest >= 0)) raw.player.deepest = 0;
   for (const k of Object.keys(fresh.player.stats)) if (raw.player.stats[k] === undefined) raw.player.stats[k] = 0;
   for (const k of Object.keys(fresh.player.xp)) if (raw.player.xp[k] === undefined) raw.player.xp[k] = 0;
-  for (const a of raw.agents) for (const k of Object.keys(fresh.player.xp)) if (a.xp[k] === undefined) a.xp[k] = 0;
+  for (const a of raw.agents) {
+    for (const k of Object.keys(fresh.player.xp)) if (a.xp[k] === undefined) a.xp[k] = 0;
+    // materials added after the save was made: agents need a price belief or the market goes NaN
+    a.beliefs ??= {};
+    for (const m of MATERIALS) if (!(a.beliefs[m.id] > 0)) a.beliefs[m.id] = m.baseValue;
+    a.bag ??= {};
+  }
   return raw as GameState;
 }
 
