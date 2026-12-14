@@ -30,16 +30,18 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 ## Economy health
 - [ ] Track money supply over time (ledger snapshots) and show charts in Realm › Economy.
-- [ ] Economy balance test: over 30 simulated days, gold supply growth stays bounded, no price NaN/0, every material
-      trades.
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1).
 
 ## Quality / tech
 - [ ] Mobile/touch support (tap to move, responsive panels).
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
+- [ ] Coarse rift events in catchUp() so rift embers trade offline too.
+- [ ] New-player safety: aggressive roamers near some T1 copper veins kill level-1 players quickly.
+- [ ] Guard NaN in the player buy dialog (ui.ts).
 
 ## Done
+- [x] v0.5.1 — QA: scenario + 30-day economy tests; fixed NaN beliefs, agents in walls, buy rounding leak, ledger gaps.
 - [x] v0.5 — Elite monsters: 4% titled champions with 1–2 of 6 modifiers, aura, better loot, announcements.
 - [x] v0.4 — Contract Board: townsfolk requests for T1–T2 goods (gold+XP), agents fulfil them too (ledger `contracts`).
 - [x] v0.3 — Procedural WebAudio sfx (toggle + volume in Settings) and cryptic new-version banner.

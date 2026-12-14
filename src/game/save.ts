@@ -1,4 +1,5 @@
 import { makeItem } from './loot';
+import { MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
 import { newMarket } from './market';
 import { newContracts } from './contracts';
@@ -71,7 +72,13 @@ export function migrate(raw: any): GameState {
   while (raw.player.stash.length < raw.player.stashTabs * STASH_TAB_SIZE) raw.player.stash.push(null);
   for (const k of Object.keys(fresh.player.stats)) if (raw.player.stats[k] === undefined) raw.player.stats[k] = 0;
   for (const k of Object.keys(fresh.player.xp)) if (raw.player.xp[k] === undefined) raw.player.xp[k] = 0;
-  for (const a of raw.agents) for (const k of Object.keys(fresh.player.xp)) if (a.xp[k] === undefined) a.xp[k] = 0;
+  for (const a of raw.agents) {
+    for (const k of Object.keys(fresh.player.xp)) if (a.xp[k] === undefined) a.xp[k] = 0;
+    // materials added after the save was made: agents need a price belief or the market goes NaN
+    a.beliefs ??= {};
+    for (const m of MATERIALS) if (!(a.beliefs[m.id] > 0)) a.beliefs[m.id] = m.baseValue;
+    a.bag ??= {};
+  }
   return raw as GameState;
 }
 
