@@ -58,6 +58,33 @@ export function chipColors(id?: string): string[] {
 }
 
 /** 0 → 1 → 0 strike curve, `since` seconds after a blow landed: a fast strike, then an eased return. */
+/** A monster's knockback state (renderer only). */
+interface Kick {
+  t: number;
+  dx: number;
+  dy: number;
+  k: number;
+  flash: number;
+}
+
+/** Hit-stop on a crit (seconds) and the whole recoil's length. */
+export const HIT_STOP = 0.07;
+const RECOIL = 0.26;
+/**
+ * Knockback distance (tiles) `since` seconds after a blow of strength `k` (1 = crit): out fast, back with an ease; a crit
+ * first holds still at full recoil for HIT_STOP. The second value says whether the monster is frozen.
+ */
+export function knockCurve(since: number, k: number): [number, boolean] {
+  if (since < 0 || k <= 0) return [0, false];
+  const reach = 0.2 * k;
+  const hold = k >= 1 ? HIT_STOP : 0;
+  if (since < 0.04) return [reach * (since / 0.04), false];
+  if (since < 0.04 + hold) return [reach, true];
+  const u = (since - 0.04 - hold) / RECOIL;
+  if (u >= 1) return [0, false];
+  return [reach * (1 - u) * (1 - u), false];
+}
+
 export function strike(since: number): number {
   if (!(since >= 0)) return 0;
   if (since < 0.08) return since / 0.08;
@@ -156,6 +183,9 @@ export class Renderer implements Host3D {
   minimap: HTMLCanvasElement;
   private minimapBase: HTMLCanvasElement;
   private shake = 0;
+  /** Knockback of monsters that were just hit: when, which way, how hard, and the flash last seen (a new hit resets it). */
+  private kicks = new WeakMap<Monster, Kick>();
+  private critAt = -1;
   private cacheWorld: object | null = null;
   /** The 3D view (null: classic 2D, by choice or when WebGL is missing). */
   three: World3D | null = null;
@@ -191,6 +221,12 @@ export class Renderer implements Host3D {
     this.minimapBase = this.buildMinimapBase();
     this.cacheWorld = g.world;
     g.on('hurt', () => (this.shake = Math.max(this.shake, 0.15)));
+    // a crit kicks the camera a hair and marks the blow for the knockback below
+    g.on('sfx', (k: string) => {
+      if (k !== 'crit') return;
+      this.critAt = this.t;
+      this.shake = Math.max(this.shake, 0.05);
+    });
     if (!g.s.settings.classic2d && !/[?&]2d\b/.test(location.search)) this.three = World3D.create(this, canvas);
   }
 
@@ -1559,9 +1595,11 @@ export class Renderer implements Host3D {
   }
 
   private drawMonster(m: Monster) {
-    const frame = Math.floor(this.t * 4 + m.id) % 2;
+    const [kx, ky, frozen] = this.knock(m);
+    // hit-stop: a monster reeling from a crit holds its pose for a beat
+    const frame = frozen ? 0 : Math.floor(this.t * 4 + m.id) % 2;
     this.shadow(m.x, m.y, m.size);
-    const bob = m.def.shape === 'wraith' ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
+    const bob = m.def.shape === 'wraith' && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     const spr = monsterSprite(m.def.shape, m.color, m.accent, frame, m.face < 0);
     if (burrowed(m)) {
       // underground: only a small, dark mound of churned earth moving after its quarry
@@ -1583,9 +1621,9 @@ export class Renderer implements Host3D {
     }
     if (m.elite) this.eliteAura(m, spr, bob);
     const tint = !this.three ? undefined : m.flash > 0 ? FLASH : m.elite ? new Color(1, 1, 1).lerp(new Color(m.elite.color), 0.3).multiplyScalar(1.25) : undefined;
-    const [lx, ly] = this.monsterLunge(m);
+    const [lx, ly] = frozen ? [0, 0] : this.monsterLunge(m);
     this.hl = this.hlFor(m);
-    this.drawSprite(spr, m.x + lx, m.y + 0.05 + bob + ly, m.size * (m.boss ? 1 : 1), 1, tint);
+    this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, m.size * (m.boss ? 1 : 1), 1, tint);
     this.hl = 0;
     if (m.flash > 0 && !this.three) {
       const z = this.zoom * m.size;
@@ -1683,6 +1721,31 @@ export class Renderer implements Host3D {
     x.fillStyle = gr;
     x.fillRect(0, 0, 64, 64);
     return (this.glowDisc = c);
+  }
+
+  /**
+   * A monster that was just hit is knocked back from its attacker and springs back (a crit harder, and it holds still for
+   * a beat: hit-stop). Purely visual. Returns the offset and whether the monster is frozen mid-recoil.
+   */
+  private knock(m: Monster): [number, number, boolean] {
+    let e = this.kicks.get(m);
+    if (!e) this.kicks.set(m, (e = { t: -9, dx: 0, dy: 0, k: 0, flash: 0 }));
+    if (m.flash > e.flash + 1e-6) {
+      // a new blow: away from whoever it is fighting
+      const src = m.target === 'player' ? this.g.p : m.target ? this.g.sim.byId(m.target) : null;
+      let dx = src ? m.x - src.x : 0;
+      let dy = src ? m.y - src.y : 1;
+      const d = Math.hypot(dx, dy) || 1;
+      dx /= d;
+      dy /= d;
+      e.t = this.t;
+      e.dx = dx;
+      e.dy = dy;
+      e.k = m.target === 'player' && this.t - this.critAt < 0.05 ? 1 : 0.5;
+    }
+    e.flash = m.flash;
+    const [off, frozen] = knockCurve(this.t - e.t, e.k);
+    return [e.dx * off / Math.max(1, m.size), e.dy * off / Math.max(1, m.size), frozen];
   }
 
   /** A melee monster's hop toward its target right after it strikes. */
