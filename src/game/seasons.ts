@@ -49,9 +49,10 @@ export const seasonIndex = (t: number) => Math.floor(Math.max(0, t) / SEASON_LEN
 export const seasonDef = (idx: number): SeasonDef => SEASONS[((idx % SEASONS.length) + SEASONS.length) % SEASONS.length];
 
 export function ensureSeason(s: GameState): SeasonSave {
-  const v = (s.season ??= { idx: seasonIndex(s.time), turns: 0 });
+  if (!s.season || typeof s.season !== 'object') s.season = { idx: seasonIndex(s.time), turns: 0 };
+  const v = s.season;
   if (!Number.isFinite(v.idx)) v.idx = seasonIndex(s.time);
-  if (!Number.isFinite(v.turns)) v.turns = 0;
+  if (!(v.turns >= 0) || !Number.isFinite(v.turns)) v.turns = 0;
   if (v.fest && (!Number.isFinite(v.fest.idx) || typeof v.fest.by !== 'object' || !v.fest.by)) delete v.fest;
   if (v.fest && !Number.isFinite(v.fest.pts)) v.fest.pts = 0;
   if (v.keepsakes !== undefined && !Number.isFinite(v.keepsakes)) v.keepsakes = 0;

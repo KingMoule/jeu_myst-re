@@ -10,6 +10,7 @@ import { newInventory, addMat } from './inventory';
 import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState } from './state';
 import { TOWN_X, TOWN_Y } from './world';
 import { sanitizeMerchants } from './merchants';
+import { CROP, PLOT_COUNT } from '../data/crops';
 
 export const SAVE_KEY = 'hollowmarch.save';
 const BACKUP_KEY = 'hollowmarch.save.backup';
@@ -87,6 +88,10 @@ export function migrate(raw: any): GameState {
   }
   if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
   if (!Array.isArray(raw.player.plots)) raw.player.plots = [];
+  // damaged plots: unknown crops / broken timers are cleared; a timestamp far in the future starts now
+  raw.player.plots = raw.player.plots
+    .slice(0, PLOT_COUNT)
+    .map((p: any) => (p && typeof p === 'object' && CROP[p.crop] && Number.isFinite(p.at) ? { crop: p.crop, at: p.at > Date.now() + 86400_000 ? Date.now() : p.at } : null));
   if (raw.player.attune !== undefined && (typeof raw.player.attune !== 'object' || raw.player.attune === null || Array.isArray(raw.player.attune))) delete raw.player.attune;
   if (!(raw.player.deepest >= 0)) raw.player.deepest = 0;
   // checkpoints arrived after depth records: grant the ones an older save already earned
