@@ -705,3 +705,12 @@
   - world3d.ts: terrain chunks get a colour attribute: each ground corner darkens by how many of its 4 tiles shade it
     (walls, dungeon walls and rocks, house footprints: `contactShaders`, cached per world); wall faces darken at the foot.
 - Checked in the browser pane (town by day and night, classic 2D unaffected, no console errors); tests/ao.test.ts.
+
+## v0.69.0 — 2026-12-14 — Polish: crit sparks and loot light shafts (local session)
+- Owner priority 2 (graphics). In 3D the loot beam was still a flat 2D gradient floating over the view.
+  `World3D.beam(x, y, colour, k, tall)`: pooled additive tapered tubes with a fade alpha map (bright foot, gone at the
+  top), unlit and depth-write free; the renderer adds a soft pool of the loot's colour on the ground (`tintDisc`).
+- Crits now throw sparks: `hitMonster` adds a 'crit' fx (tag = monster size); 3D bursts unlit sparks at the blow's
+  height, classic 2D draws a short star of rays.
+- vite.config.ts: vitest skips `.claude/**` (agent worktrees of a local session are other checkouts).
+- Checked with `npm run shot --eval` (rare loot + repeated crits) and the browser pane; tests/fx2.test.ts.
