@@ -37,7 +37,8 @@ const PAL: Record<string, [number, number, number]> = { a: [200, 40, 40], b: [40
 
 describe('voxel models', () => {
   it('a flat slab: one quad per side, exact areas', () => {
-    const { out, tris } = areas(['aaaa', 'aaaa', 'aaaa'], PAL, { flat: true, maxHalf: 1 });
+    // no contact-shading bands here: this checks pure merging
+    const { out, tris } = areas(['aaaa', 'aaaa', 'aaaa'], PAL, { flat: true, maxHalf: 1, ao: false });
     expect(out['0,0,1']).toBeCloseTo(12);
     expect(out['0,0,-1']).toBeCloseTo(12);
     expect(out['1,0,0']).toBeCloseTo(3 * 2);

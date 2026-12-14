@@ -15,6 +15,8 @@ export const FACADE_PAD_TOP = 14;
 export const FACADE_PAD_BOTTOM = 12;
 
 const BOARDS = new Set(['board', 'contracts']);
+/** Stations built as houses: their footprint shades the ground around it (world3d contact shading). */
+export const castsContactShade = (st: Station) => st.id !== 'field' && st.id !== 'runestone' && !BOARDS.has(st.id);
 
 export function houseDims(st: Station) {
   return { wall: Math.max(0.7, st.h * 0.45), rise: Math.max(0.5, st.h * 0.34) };

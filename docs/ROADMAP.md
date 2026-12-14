@@ -69,7 +69,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.66.0 — Night 2.0b: after dusk the player and 7 in 10 adventurers carry a swinging lantern (a voxel model
   tinted to glow in 3D, a sprite in 2D) with a warm pool of light on the ground (decal disc in 3D, deferred glow in 2D).
 - [ ] Night 2.0c: moths around town lamps; lanterns only outside town walls or in the hand not holding a two-hander.
-- [ ] Ambient occlusion: vertex AO on voxels, darker ground at the foot of walls and houses.
+- [x] v0.68.0 — Contact shading (cheap AO): voxel models darken over their lowest 5 pixels (`aoAt`, off for held
+  items); ground corners darken by how many of their 4 tiles are walls/rocks/house footprints (`contactShaders`),
+  wall faces darken at the foot. Vertex colours only: no extra draw calls, works at every quality level and at night.
+- [ ] Ambient occlusion 2: crease AO inside voxel models (where a column steps in), contact shade under trees and rocks
+  (decor), a soft dark ring under hovering monsters.
 - [ ] Water polish: shore foam, lava glow (emissive), ripples as 3D rings.
 - [x] v0.61.0 — Effects in 3D: voxel particles (one draw call, render/three/debris.ts) for monster deaths (in the
   monster's color, also kills by adventurers), gathering chips (wood, stone and ore, petals, splashes) and level-up
