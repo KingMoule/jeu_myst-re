@@ -15,7 +15,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] New skills: Runecraft? Farming/housing (plot outside town)?
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
-- [ ] World bosses on a schedule; seasonal events that change the realm.
+- [ ] Seasonal events that change the realm.
+- [ ] Colossus Heartstone uses (recipe or enchant input) so it trades above the vendor floor.
 
 ## Simulation / MMO feel
 - [ ] Tune parties: more 3–4 member groups, fewer elite engagements per minute; party loot rolls.
@@ -37,6 +38,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.14 — Scheduled world bosses (4 colossi, telegraphed attacks, agents + parties converge, contributor loot + Heartstone).
 - [x] v0.13 — Uniques (9, one power each) and 3 item sets with 2-piece/full bonuses; rare drops from elites, delves, rifts.
 - [x] v0.12 — Gear durability (wear on death/hits/kills, Broken = no stats) and Repair all at General Goods; agents repair too (ledger `repair`).
 - [x] v0.11 — Enchanting: Runestone Circle, disenchant into motes, temper/reforge/inscribe/ascend; agents enchant.

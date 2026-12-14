@@ -117,3 +117,11 @@
   Trinkets) with 2-piece and full bonuses. Optional `uniqueId`/`setId` item fields (Legendary/Epic internally).
 - Very rare drops from elites, delve chests/wardens and rift bosses (ilvl-gated); Reforge/Inscribe/Ascend blocked on
   them. Agents announce finds, wear them, list spares. Tests: tests/sets.test.ts.
+
+## v0.14.0 — 2026-12-14 — World bosses
+- Every ~40–60 min of world time one of four colossi (Old Mossback, Murkmother Vessa, Kilnheart, The Pale Shepherd)
+  wakes in a rotating wild zone, with telegraphed slam/ring attacks; leaves after 15 min if unbeaten. Banner, minimap
+  dot, Realm countdown, Chronicle stories (src/game/worldboss.ts, src/render/worldboss.ts, src/ui/worldboss.ts).
+- Agents and their parties answer the call; contributors get boosted loot + a tradeable Colossus Heartstone
+  (`wb_heartstone`, trades near vendor floor for now). Offline catch-up resolves missed bosses (no player loot).
+  Optional saved `worldBoss` schedule. The enchanting agent test now exempts hand-made unique/set affixes.
