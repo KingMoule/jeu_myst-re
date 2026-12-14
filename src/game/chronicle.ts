@@ -265,6 +265,19 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
     else add('Feuds — the feud between <{w}> and <{l}> ended dead even, {pw} points apiece.', { w, l, pw: pw.toLocaleString() });
   }
 
+  // --- quest chains and guild races (logs written by questchains.ts)
+  const chains = (s.guilds?.chainLog ?? []).filter((x) => x && x.t >= b.t);
+  if (chains.length) {
+    const c = chains[chains.length - 1];
+    const more = chains.length > 1 ? ` ${chains.length - 1} other chain${chains.length > 2 ? 's were' : ' was'} completed.` : '';
+    add(`Chains — <{tag}> saw the quest chain "{chain}" through to the end; {top} carried the most.${more}`, { tag: c.tag, chain: c.chain, top: c.top });
+  }
+  const race = (s.guilds?.races ?? []).filter((x) => x && x.t >= b.t && x.winner).pop();
+  if (race) {
+    const [w, l, hw, hl] = race.winner === 'b' ? [race.tagB, race.tagA, race.haveB, race.haveA] : [race.tagA, race.tagB, race.haveA, race.haveB];
+    add(race.bell ? 'Races — <{w}> edged <{l}> when time ran out on a guild race ({hw} to {hl}).' : 'Races — <{w}> beat <{l}> to the mark in a guild race, {hw} to {hl}.', { w, l, hw, hl });
+  }
+
   // --- world bosses (kill log written by worldboss.ts)
   const wbKills = (s.worldBoss?.kills ?? []).filter((k) => k.t >= b.t && WORLD_BOSS[k.boss]);
   if (wbKills.length) {

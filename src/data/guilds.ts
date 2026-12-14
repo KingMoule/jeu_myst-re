@@ -57,3 +57,35 @@ export const FEUD_LINES = {
   lose: ['<{foe}> took it. fair, we\'ll be back', 'gg <{foe}>... next feud is ours', 'lost to <{foe}>. back to the grind'],
   draw: ['dead even with <{foe}>. respect', 'a draw with <{foe}>? huh. gg'],
 };
+
+/**
+ * Guilds 4.0 — themed guild quest chains (questchains.ts): three linked guild quests in a fixed order of kinds.
+ * Index = theme id (saved): append only, never reorder.
+ */
+export const CHAIN_THEMES: { name: string; kinds: ('skill' | 'craft' | 'slay')[]; steps: string[] }[] = [
+  { name: 'The Kindling Oath', kinds: ['skill', 'craft', 'slay'], steps: ['Gather the fuel', 'Light the brands', 'Carry the flame out'] },
+  { name: 'Salt and Rivets', kinds: ['skill', 'skill', 'craft'], steps: ['Stock the cellar', 'Fill the bins', 'Rivet the stores shut'] },
+  { name: "The Warden's Round", kinds: ['slay', 'skill', 'slay'], steps: ['Walk the first mile', 'Mend the camp', 'Walk the last mile'] },
+  { name: 'A Table for the Hall', kinds: ['skill', 'craft', 'craft'], steps: ['Bring in the harvest', 'Set the long table', 'Polish the cups'] },
+  { name: 'Thorns at the Gate', kinds: ['slay', 'craft', 'slay'], steps: ['Clear the brambles', 'Sharpen the stakes', 'Hold the gate'] },
+  { name: 'The Long Haul', kinds: ['skill', 'slay', 'craft'], steps: ['Load the carts', 'Guard the road', 'Unpack at home'] },
+  { name: 'Ninth-Bell Muster', kinds: ['craft', 'slay', 'skill'], steps: ['Fit the kit', 'Drill in the wilds', 'Forage the way back'] },
+];
+
+/** Chain and race chat lines (questchains.ts), always triggered by a real chain/race event. */
+export const CHAIN_LINES = {
+  /** [Guild]: a chain begins with its first step. */
+  begin: ['We\'re taking on "{chain}"! Step one: {step}.', 'New chain on the board: "{chain}". Three steps, big purse at the end.', '"{chain}" starts now. First up: {step}.'],
+  /** [Guild]: the next step goes up. */
+  next: ['Step {no} of "{chain}": {step}. Keep it rolling!', '"{chain}", step {no}: {step}. We\'re close.', 'On to step {no}: {step}.'],
+  /** [Guild]: the chain is complete. */
+  done: ['"{chain}" is DONE. Bonus purse shared out, ty all!', 'all three steps of "{chain}"! {top} was everywhere', 'chain complete! "{chain}" goes on the hall wall'],
+  /** [Guild]: a step lapsed and the chain broke. */
+  broken: ['we lost "{chain}" at step {no}... next time', '"{chain}" fell apart at step {no}. oh well'],
+  /** World chat: a racing guild member at the start. */
+  raceGo: ['race with <{foe}>, go go go', '<{foe}> wants a race? cute', 'first to finish takes it. move, {tag}!'],
+  /** World chat: the winners. */
+  raceWin: ['first across the line! gg <{foe}>', 'race won, sorry <{foe}> ;)', '{tag} takes the race!'],
+  /** World chat: the losers. */
+  raceLose: ['<{foe}> beat us to it. gg', 'so close... gg <{foe}>', 'next race is ours, <{foe}>'],
+};

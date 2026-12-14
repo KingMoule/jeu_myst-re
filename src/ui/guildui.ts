@@ -1,6 +1,7 @@
 import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
-import { GUILD_CHAT_COLOR, HALL, HALL_MAX, hallPerkText, INVITE_TOTAL_LEVEL, PLAYER_FOUND_FEE, QUEST_BANK_CUT, questPurse, questText, type Guild, type HallLine } from '../game/guilds';
+import { GUILD_CHAT_COLOR, HALL, HALL_MAX, hallPerkText, INVITE_TOTAL_LEVEL, PLAYER_FOUND_FEE, QUEST_BANK_CUT, questPurse, questText, type Guild, type GuildQuest, type HallLine } from '../game/guilds';
+import { CHAIN_STEPS, chainBonus } from '../game/questchains';
 import { totalLevel } from '../game/state';
 
 const fmtG = (v: number) => `${Math.floor(v).toLocaleString()}g`;
@@ -40,7 +41,7 @@ export function guildsTabHtml(g: Game): string {
     me = `<div class="frame" style="padding:6px 8px;margin-bottom:8px"><div class="dim" style="font-size:11px">${tl >= INVITE_TOTAL_LEVEL ? 'Guild leaders may invite you while you adventure.' : `Guilds start recruiting adventurers at total level ${INVITE_TOTAL_LEVEL}.`}</div>
       <div class="row" style="margin-top:4px;gap:6px"><input data-gname maxlength="24" placeholder="Guild name" style="flex:1" /><button data-gfound>Found (${PLAYER_FOUND_FEE}g)</button></div><div data-gerr class="bad" style="font-size:11px"></div></div>`;
   }
-  return me + feudHtml(g) + contestHtml(g) + questBoardHtml(g) + `<div class="title" style="margin-top:8px">Guilds</div>` + table;
+  return me + feudHtml(g) + raceHtml(g) + contestHtml(g) + questBoardHtml(g) + `<div class="title" style="margin-top:8px">Guilds</div>` + table;
 }
 
 /** The player's guild hall: levels, perks and (for the leader) build buttons; anyone can donate. */
@@ -69,7 +70,7 @@ function questHtml(g: Game, gd: Guild): string {
   if (q.state !== 'open') {
     const next = Math.max(0, (q.next ?? g.now) - g.now);
     const last = q.need > 1 ? `Last quest ${q.state === 'done' ? '<span class="good">completed</span>' : `lapsed at ${pct}%`}: ${escapeHtml(questText(q))}. ` : '';
-    return `<div style="margin-top:6px;font-size:12px"><b>Guild quest</b> <span class="dim" style="font-size:11px">${last}A new quest goes up in ${fmtLeft(next)}.</span></div>`;
+    return `<div style="margin-top:6px;font-size:12px"><b>Guild quest</b> <span class="dim" style="font-size:11px">${last}A new quest goes up in ${fmtLeft(next)}.</span>${chainHtml(g, gd, null)}</div>`;
   }
   const top = Object.entries(q.by)
     .sort((a, b) => b[1] - a[1])
@@ -79,7 +80,46 @@ function questHtml(g: Game, gd: Guild): string {
   return `<div style="margin-top:6px;font-size:12px"><div class="row"><b>Guild quest</b><span class="spacer"></span><span class="dim" style="font-size:11px">ends in ${fmtLeft(Math.max(0, q.ends - g.now))}</span></div>
     <div>${escapeHtml(questText(q))} <span class="dim">— ${q.have}/${q.need}</span></div>
     <div class="gqbar"><div style="width:${pct}%;background:${gd.color}"></div></div>
-    <div class="dim" style="font-size:10px">Purse <span class="gold">${fmtG(questPurse(q))}</span>: ${Math.round(QUEST_BANK_CUT * 100)}% to the bank, the rest shared by contribution. You: ${q.by.player ?? 0}.${top ? ` Top hands: ${top}.` : ''}</div></div>`;
+    <div class="dim" style="font-size:10px">Purse <span class="gold">${fmtG(questPurse(q))}</span>: ${Math.round(QUEST_BANK_CUT * 100)}% to the bank, the rest shared by contribution. You: ${q.by.player ?? 0}.${top ? ` Top hands: ${top}.` : ''}</div>${chainHtml(g, gd, q)}</div>`;
+}
+
+/** The guild's quest chain: name, step pips and the bonus waiting at the end. */
+function chainHtml(g: Game, gd: Guild, q: GuildQuest | null): string {
+  const C = g.sim.guilds.chains;
+  const c = C.chainOf(gd);
+  if (!c) return '';
+  const st = C.stepOf(c);
+  const pips = Array.from({ length: CHAIN_STEPS }, (_, i) => (i < c.step ? '◆' : i === c.step ? '◈' : '◇')).join('');
+  return `<div class="gchain" style="font-size:11px;margin-top:2px"><span title="Quest chain: ${CHAIN_STEPS} linked guild quests">⛓</span> <b>${escapeHtml(c.name)}</b> <span style="color:${gd.color}">${pips}</span> <span class="dim">step ${st.no}/${st.of}: ${escapeHtml(st.label)} · ${q && q.state === 'open' && q.chain === st.no ? `bonus at the end ≈ <span class="gold">${fmtG(chainBonus(c.purses + questPurse(q) * (CHAIN_STEPS - c.step)))}</span>` : 'bonus purse at the end'}</span></div>`;
+}
+
+/** The running inter-guild quest race (two progress bars) and the last outcomes. */
+function raceHtml(g: Game): string {
+  const C = g.sim.guilds.chains;
+  const sc = C.raceScore();
+  const past = C.raceLog.slice(-3).reverse();
+  if (!sc && !past.length) return '';
+  const mine = g.sim.guilds.playerGuild;
+  const tag = (gd: Guild) => `<span style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt;</span>`;
+  const bar = (gd: Guild, v: number) => {
+    const pct = Math.min(100, Math.floor((v / sc!.need) * 100));
+    return `<tr class="${gd === mine ? 'me' : ''}"><td>${tag(gd)}</td><td style="width:60%"><div class="gqbar"><div style="width:${pct}%;background:${gd.color}"></div></div></td><td style="text-align:right">${v}/${sc!.need}</td></tr>`;
+  };
+  const live = sc
+    ? `<div class="row"><b>Guild Race</b> <span class="dim" style="font-size:11px">${escapeHtml(sc.goal)}</span><span class="spacer"></span><span class="dim" style="font-size:11px">ends in ${fmtLeft(sc.left)}</span></div>
+    ${mine === sc.a || mine === sc.b ? `<div style="font-size:10px;color:#9fe0ff">Your guild is racing: your deeds toward the goal count for it. First to the mark wins.</div>` : ''}
+    <table>${bar(sc.a, sc.ha)}${bar(sc.b, sc.hb)}</table>`
+    : `<div class="row"><b>Guild Races</b></div>`;
+  const hist = past.length
+    ? `<div class="dim" style="font-size:10px">Recent races: ${past
+        .map((r) => {
+          const a = `<span style="color:${r.colorA}">&lt;${escapeHtml(r.tagA)}&gt;</span>`;
+          const b = `<span style="color:${r.colorB}">&lt;${escapeHtml(r.tagB)}&gt;</span>`;
+          return r.winner === '' ? `${a} = ${b}` : `${r.winner === 'a' ? a : b} beat ${r.winner === 'a' ? b : a}${r.bell ? ' (at the bell)' : ''}`;
+        })
+        .join(' · ')}</div>`
+    : '';
+  return `<div class="frame" style="padding:6px 8px;margin-bottom:8px">${live}${hist}</div>`;
 }
 
 /** Every guild's current quest, so rivals' progress is visible. */
@@ -90,7 +130,8 @@ function questBoardHtml(g: Game): string {
     .filter((x) => x.q && x.q.state === 'open')
     .map(({ gd, q }) => {
       const pct = Math.min(100, Math.floor((q!.have / q!.need) * 100));
-      return `<tr><td><span style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt;</span></td><td class="dim" style="font-size:11px">${escapeHtml(questText(q!))}</td><td style="width:70px"><div class="gqbar"><div style="width:${pct}%;background:${gd.color}"></div></div></td><td style="text-align:right">${pct}%</td></tr>`;
+      const chain = q!.chain ? ` <span title="Quest chain step" style="color:${gd.color}">⛓${q!.chain}/${CHAIN_STEPS}</span>` : '';
+      return `<tr><td><span style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt;</span></td><td class="dim" style="font-size:11px">${escapeHtml(questText(q!))}${chain}</td><td style="width:70px"><div class="gqbar"><div style="width:${pct}%;background:${gd.color}"></div></div></td><td style="text-align:right">${pct}%</td></tr>`;
     })
     .join('');
   if (!rows) return '';
