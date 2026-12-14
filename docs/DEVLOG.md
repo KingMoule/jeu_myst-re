@@ -262,3 +262,8 @@
   harvests, spared node charges, next-tier finds, XP and snare bonuses; re-attuning costs gold (ledger `attune`).
 - Adventurers attune by id and personality, use it in fights and gathering, and show picks on profiles. Optional
   `player.gattune`; damaged picks repaired on load. Tests: tests/attune2.test.ts.
+
+## v0.31.1 — 2026-12-14 — CI: worker RPC timeout
+- main's deploy failed twice although every test passed: a long synchronous test file (qa4, 61s on CI) kept the
+  vitest worker from reading RPC replies ("Timeout calling onTaskUpdate"). tests/setup.ts yields a macrotask after
+  every test. Also fixed during merges: the snare load repair kept dropping kit/bait fields (caught by trapping2 tests).
