@@ -7,9 +7,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   build a realm without pinning both.
 
 ## Owner priorities (2026-12-14): see docs/SESSION_PROTOCOL.md "Owner priorities"
-- [ ] Perf 1: a frame-cost probe (`?perf` overlay: update/sim/render ms, draw calls, entities) and a headless sim
-  benchmark test with a budget per agent; fix the top hot spots it shows.
-- [ ] Perf 2: 3D draw calls (merge static decor per chunk, skip far/occluded instances), fewer per-frame allocations.
+- [x] v0.59.0 — Perf 1: `?perf` overlay (F8: fps, worst frame, update/render/ui ms, draws, triangles, counts),
+  `BENCH=1 npx vitest run tests/bench.test.ts` (sim cost per step and catch-up per adventurer), greedy-meshed voxel
+  models (same surfaces, −58% triangles in town: 456k → 193k), one reused haze object.
+  Baseline (dev laptop, 84 adventurers / 33 online): live sim 0.125 ms/step (3.8 µs per online adventurer),
+  catch-up 13 ms per adventurer for 6 h away. The sim has lots of headroom for a bigger population.
+- [ ] Perf 2: 3D draw calls (~320 in town, shadow pass doubles them): merge static decor per chunk, skip far/occluded
+  instances, fewer per-frame allocations in the 2D overlay (gradients, labels).
 - [ ] Population 1: raise the realm's adventurer count and peak online count in steps (with Perf 1 budgets and a diag
   run each step); new arrivals spread over all zones.
 - [ ] Adventurers × monsters: hunting groups that clear monster camps together, adventurers answering world events

@@ -15,6 +15,23 @@ export interface VoxelOpts {
   flat?: boolean;
 }
 
+/** A unit strip of surface, merged with its neighbours along `a` when everything else matches. */
+interface Face {
+  key: string;
+  /** 0 front/back rectangle, 1 +x side, 2 -x side, 3 top, 4 bottom */
+  kind: number;
+  plane: number;
+  za: number;
+  zb: number;
+  a0: number;
+  a1: number;
+  x0: number;
+  x1: number;
+  rgb: number;
+}
+
+const rgbAt = (d: Uint8ClampedArray, i: number) => (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+
 const cache = new WeakMap<HTMLCanvasElement, Map<string, THREE.BufferGeometry>>();
 const tmp = new THREE.Color();
 
@@ -33,6 +50,11 @@ function build(spr: HTMLCanvasElement, opts: VoxelOpts): THREE.BufferGeometry {
   const w = spr.width;
   const h = spr.height;
   const data = w && h ? spr.getContext('2d')!.getImageData(0, 0, w, h).data : new Uint8ClampedArray(0);
+  return voxelFromPixels(data, w, h, opts);
+}
+
+/** The voxel model of RGBA pixels (`w` × `h`); exported for tests. */
+export function voxelFromPixels(data: Uint8ClampedArray, w: number, h: number, opts: VoxelOpts = {}): THREE.BufferGeometry {
   // Outlines are drawn translucent (alpha < 1): in 3D the lighting outlines the shape, so drop them.
   let thr = 250;
   let any = false;
@@ -74,13 +96,53 @@ function build(spr: HTMLCanvasElement, opts: VoxelOpts): THREE.BufferGeometry {
   }
   const hz = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : half[y * w + x]);
 
-  const pos: number[] = [];
-  const nrm: number[] = [];
-  const col: number[] = [];
   const base = maxY + 1; // feet on the ground: the lowest solid row
   const X = (x: number) => (x - w / 2) * PX;
   const Y = (y: number) => (base - y) * PX;
   const Z = (z: number) => z * PX;
+  // Collect every visible face as a unit strip, then merge strips that line up (same plane, depth range and colour)
+  // into longer quads: the same surfaces with far fewer triangles (greedy meshing).
+  const faces: Face[] = [];
+  const add = (kind: number, plane: number, za: number, zb: number, a: number, x0: number, x1: number, rgb: number) =>
+    faces.push({ key: `${kind}:${plane}:${za}:${zb}:${x0}:${x1}:${rgb}`, kind, plane, za, zb, a0: a, a1: a + 1, x0, x1, rgb });
+  for (let y = 0; y < h; y++) {
+    // front and back: runs of equal colour and depth along the row
+    for (let x = 0; x < w; ) {
+      const hh = half[y * w + x];
+      if (!hh) {
+        x++;
+        continue;
+      }
+      const rgb = rgbAt(data, (y * w + x) * 4);
+      let x1 = x + 1;
+      while (x1 < w && half[y * w + x1] === hh && rgbAt(data, (y * w + x1) * 4) === rgb) x1++;
+      add(0, 0, hh, hh, y, x, x1, rgb);
+      x = x1;
+    }
+    for (let x = 0; x < w; x++) {
+      const hh = half[y * w + x];
+      if (!hh) continue;
+      const rgb = rgbAt(data, (y * w + x) * 4);
+      // sides: the parts of this column that stick out past the neighbour's column
+      const side = (nh: number, kind: number, plane: number, along: number) => {
+        if (nh >= hh) return;
+        if (nh === 0) add(kind, plane, -hh, hh, along, 0, 0, rgb);
+        else {
+          add(kind, plane, nh, hh, along, 0, 0, rgb);
+          add(kind, plane, -hh, -nh, along, 0, 0, rgb);
+        }
+      };
+      side(hz(x + 1, y), 1, x + 1, y); // +x, merges down the column
+      side(hz(x - 1, y), 2, x, y); // -x
+      side(hz(x, y - 1), 3, y, x); // top (+y), merges along the row
+      side(hz(x, y + 1), 4, y + 1, x); // bottom (-y)
+    }
+  }
+  faces.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.a0 - b.a0));
+
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const col: number[] = [];
   let r = 0;
   let gg = 0;
   let b = 0;
@@ -92,38 +154,43 @@ function build(spr: HTMLCanvasElement, opts: VoxelOpts): THREE.BufferGeometry {
       col.push(r * dim, gg * dim, b * dim);
     }
   };
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const hh = half[y * w + x];
-      if (!hh) continue;
-      const i = (y * w + x) * 4;
-      tmp.setRGB(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, THREE.SRGBColorSpace);
-      r = tmp.r;
-      gg = tmp.g;
-      b = tmp.b;
-      const x0 = X(x);
-      const x1 = X(x + 1);
-      const y0 = Y(y + 1); // bottom of the pixel
-      const y1 = Y(y); // top
-      const zf = Z(hh);
-      const zb = Z(-hh);
-      // front (+z) and back (-z)
-      quad([x0, y0, zf], [x1, y0, zf], [x1, y1, zf], [x0, y1, zf], [0, 0, 1], 1);
-      quad([x1, y0, zb], [x0, y0, zb], [x0, y1, zb], [x1, y1, zb], [0, 0, -1], 1);
-      // sides: the parts of this column that stick out past the neighbour's column
-      const side = (nh: number, emit: (za: number, zb2: number) => void) => {
-        if (nh >= hh) return;
-        if (nh === 0) emit(-hh, hh);
-        else {
-          emit(nh, hh);
-          emit(-hh, -nh);
-        }
-      };
-      side(hz(x + 1, y), (a, c) => quad([x1, y0, Z(c)], [x1, y0, Z(a)], [x1, y1, Z(a)], [x1, y1, Z(c)], [1, 0, 0], 0.96));
-      side(hz(x - 1, y), (a, c) => quad([x0, y0, Z(a)], [x0, y0, Z(c)], [x0, y1, Z(c)], [x0, y1, Z(a)], [-1, 0, 0], 0.96));
-      side(hz(x, y - 1), (a, c) => quad([x0, y1, Z(c)], [x1, y1, Z(c)], [x1, y1, Z(a)], [x0, y1, Z(a)], [0, 1, 0], 1.04));
-      side(hz(x, y + 1), (a, c) => quad([x0, y0, Z(a)], [x1, y0, Z(a)], [x1, y0, Z(c)], [x0, y0, Z(c)], [0, -1, 0], 0.85));
+  const emit = (f: Face, a0: number, a1: number) => {
+    tmp.setRGB(((f.rgb >> 16) & 255) / 255, ((f.rgb >> 8) & 255) / 255, (f.rgb & 255) / 255, THREE.SRGBColorSpace);
+    r = tmp.r;
+    gg = tmp.g;
+    b = tmp.b;
+    const za = Z(f.za);
+    const zb = Z(f.zb);
+    if (f.kind === 0) {
+      // a rectangle of rows a0..a1: front (+z) at +depth, back (-z) at -depth
+      const x0 = X(f.x0);
+      const x1 = X(f.x1);
+      const y0 = Y(a1);
+      const y1 = Y(a0);
+      quad([x0, y0, zb], [x1, y0, zb], [x1, y1, zb], [x0, y1, zb], [0, 0, 1], 1);
+      quad([x1, y0, -zb], [x0, y0, -zb], [x0, y1, -zb], [x1, y1, -zb], [0, 0, -1], 1);
+    } else if (f.kind === 1 || f.kind === 2) {
+      const x = X(f.plane);
+      const y0 = Y(a1);
+      const y1 = Y(a0);
+      if (f.kind === 1) quad([x, y0, zb], [x, y0, za], [x, y1, za], [x, y1, zb], [1, 0, 0], 0.96);
+      else quad([x, y0, za], [x, y0, zb], [x, y1, zb], [x, y1, za], [-1, 0, 0], 0.96);
+    } else {
+      const y = Y(f.plane);
+      const x0 = X(a0);
+      const x1 = X(a1);
+      if (f.kind === 3) quad([x0, y, zb], [x1, y, zb], [x1, y, za], [x0, y, za], [0, 1, 0], 1.04);
+      else quad([x0, y, za], [x1, y, za], [x1, y, zb], [x0, y, zb], [0, -1, 0], 0.85);
     }
+  };
+  for (let i = 0; i < faces.length; ) {
+    const f = faces[i];
+    let a1 = f.a1;
+    let j = i + 1;
+    while (j < faces.length && faces[j].key === f.key && faces[j].a0 === a1) a1 = faces[j++].a1;
+    emit(f, f.a0, a1);
+    i = j;
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));

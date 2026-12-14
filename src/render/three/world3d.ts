@@ -133,6 +133,7 @@ export class World3D {
    * count recompiles every shader, so an unused light only goes dark. */
   private torch = new THREE.PointLight('#ffb070', 9, 11, 1.2);
   private delve = false;
+  private haze = new THREE.Fog('#a9bccc', 60, 160);
   /** The light of the day above ground (render/daylight.ts); set by the renderer before begin(). */
   day: Daylight | null = null;
   /** Warm lights lent to the lamps nearest the view (a fixed pool: a changing light count recompiles shaders). */
@@ -304,7 +305,13 @@ export class World3D {
     this.camera.updateMatrixWorld();
     this.pxPerTile = ppt;
     const day = delve ? null : this.day;
-    this.scene.fog = delve ? null : new THREE.Fog(day?.fog ?? '#a9bccc', d * 1.25, d * 3.2);
+    if (!delve) {
+      // one haze object, updated in place (a new Fog every frame was garbage for the collector)
+      this.setColor(this.haze.color, day?.fog ?? '#a9bccc');
+      this.haze.near = d * 1.25;
+      this.haze.far = d * 3.2;
+    }
+    this.scene.fog = delve ? null : this.haze;
     // the sun follows the camera, shadows cover the view
     const span = Math.ceil(Math.max(cw, ch) / ppt / 2 + 6);
     if (span !== this.shadowSpan) {
@@ -397,6 +404,12 @@ export class World3D {
       // a little in front of the lantern, so its own glass is lit too
       l.position.set(e.x, this.groundAt(e.x, e.y) + e.h * VS, e.y + 0.35);
     }
+  }
+
+  /** Last frame's draw calls and triangles, for the perf overlay. */
+  stats() {
+    const r = this.gl.info.render;
+    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size };
   }
 
   end() {
