@@ -68,6 +68,12 @@ interface Kick {
 }
 
 /** Hit-stop on a crit (seconds) and the whole recoil's length. */
+/** Hit sparks on a normal blow (3D): a pinch of white-gold, short and bright. */
+const HIT_SPARKS = ['#ffffff', '#fff0c0', '#ffd070'];
+const HIT_BURST = { n: 4, speed: 2.2, up: 1, life: 0.2, size: 0.035, grav: 3, glow: 1.3 };
+/** Adventurers' gathering chips: at most this many bursts a second across the view. */
+export const AGENT_CHIPS_PER_S = 6;
+
 export const HIT_STOP = 0.07;
 const RECOIL = 0.26;
 /**
@@ -184,6 +190,10 @@ export class Renderer implements Host3D {
   private minimapBase: HTMLCanvasElement;
   private shake = 0;
   /** Knockback of monsters that were just hit: when, which way, how hard, and the flash last seen (a new hit resets it). */
+  /** Adventurers' last tool-swing cycle (gathering chips) and the chips budget window. */
+  private chipCycle = new Map<string, number>();
+  private chipWindow = 0;
+  private chipsThisWindow = 0;
   private kicks = new WeakMap<Monster, Kick>();
   private critAt = -1;
   private cacheWorld: object | null = null;
@@ -895,6 +905,11 @@ export class Renderer implements Host3D {
           this.burst3d(f.kind, f.x, f.y, f.tag);
         }
         if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit') continue;
+        // rings that run along the ground are ground marks: feet and walls cover them
+        if (f.kind === 'sweep' || f.kind === 'quake') {
+          this.onGround(() => this.drawFx(f.kind, f.x, f.y, f.t, f.tag));
+          continue;
+        }
       }
       this.drawFx(f.kind, f.x, f.y, f.t, f.tag);
     }
@@ -1582,6 +1597,7 @@ export class Renderer implements Host3D {
     // fighting: the weapon strikes when the blow lands (the sim's attack timer); gathering keeps its rhythm
     const swing = rt?.target ? strike(rt.stats.atkInterval - rt.timer) : busy ? Math.max(0, Math.sin(this.t * 8 + a.x * 3)) : 0;
     const aHeld = rt?.node ? toolKind(rt.node.def.skill, wk) : wk;
+    if (this.three && rt?.node && busy && !rt.target) this.agentChips(a.id, a.x, rt.node);
     this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
     if (!al && hash01(a.id) < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10);
     if (g.s.settings.showNames) {
@@ -1728,9 +1744,23 @@ export class Renderer implements Host3D {
    * A monster that was just hit is knocked back from its attacker and springs back (a crit harder, and it holds still for
    * a beat: hit-stop). Purely visual. Returns the offset and whether the monster is frozen mid-recoil.
    */
+  /** Chips fly off an adventurer's node each time their tool lands (3D; rate-limited across the view). */
+  private agentChips(id: string, x: number, node: { x: number; y: number; def: { id: string; skill: string } }) {
+    if (node.def.skill === 'fishing') return;
+    // the tool lands at the top of each swing (renderer swing: sin(t * 8 + x * 3))
+    const cycle = Math.floor((this.t * 8 + x * 3 - Math.PI / 2) / (Math.PI * 2));
+    const was = this.chipCycle.get(id);
+    this.chipCycle.set(id, cycle);
+    if (was === undefined || was === cycle) return;
+    if (this.t - this.chipWindow > 1) ((this.chipWindow = this.t), (this.chipsThisWindow = 0));
+    if (this.chipsThisWindow >= AGENT_CHIPS_PER_S) return;
+    this.chipsThisWindow++;
+    this.three!.burst(node.x + 0.5, node.y + 0.9, 0.45, chipColors(node.def.id), { n: 3, speed: 1, up: 2, life: 0.5, size: 0.05 });
+  }
+
   private knock(m: Monster): [number, number, boolean] {
     let e = this.kicks.get(m);
-    if (!e) this.kicks.set(m, (e = { t: -9, dx: 0, dy: 0, k: 0, flash: 0 }));
+    if (!e) this.kicks.set(m, (e = { t: -9, dx: 0, dy: 0, k: 0, flash: m.flash }));
     if (m.flash > e.flash + 1e-6) {
       // a new blow: away from whoever it is fighting
       const src = m.target === 'player' ? this.g.p : m.target ? this.g.sim.byId(m.target) : null;
@@ -1743,6 +1773,11 @@ export class Renderer implements Host3D {
       e.dx = dx;
       e.dy = dy;
       e.k = m.target === 'player' && this.t - this.critAt < 0.05 ? 1 : 0.5;
+      // a few tiny sparks where the blow landed (a crit throws its own spray)
+      if (this.three && e.k < 1 && this.three.quality >= 1) {
+        const r = 0.3 * Math.max(1, m.size);
+        this.three.burst(m.x - dx * r, m.y - dy * r * 0.5, 0.45 * Math.max(1, m.size), HIT_SPARKS, HIT_BURST, true);
+      }
     }
     e.flash = m.flash;
     const [off, frozen] = knockCurve(this.t - e.t, e.k);
@@ -1827,6 +1862,11 @@ export class Renderer implements Host3D {
     }
   }
 
+  /** Vertical radius, on the current layer, of a ground circle of radius `r` tiles centred at (x, y) drawn at `sy`. */
+  private groundRy(x: number, y: number, sy: number, r: number): number {
+    return Math.max(0.01, this.worldToScreen(x, y + r)[1] - sy);
+  }
+
   private drawFx(kind: string, x: number, y: number, t: number, tag?: string) {
     const ctx = this.ctx;
     const s = this.scale;
@@ -1850,13 +1890,15 @@ export class Renderer implements Host3D {
         ctx.lineTo(sx + s * 0.6, sy + s * 0.1);
         ctx.stroke();
         break;
-      case 'sweep':
+      case 'sweep': {
+        const rx = s * 2.6 * (0.3 + k);
         ctx.strokeStyle = `rgba(180,220,255,${1 - k})`;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = this.decalMode ? Math.max(3, s * 0.18) : 4;
         ctx.beginPath();
-        ctx.ellipse(sx, sy, s * 2.6 * (0.3 + k), s * 1.2 * (0.3 + k), 0, 0, Math.PI * 2);
+        ctx.ellipse(sx, sy, rx, this.decalMode ? this.groundRy(x, y, sy, 2.6 * (0.3 + k)) : s * 1.2 * (0.3 + k), 0, 0, Math.PI * 2);
         ctx.stroke();
         break;
+      }
       case 'heal':
       case 'levelup': {
         const col = kind === 'heal' ? '93,255,122' : '255,230,120';
@@ -1876,9 +1918,9 @@ export class Renderer implements Host3D {
         break;
       case 'quake':
         ctx.strokeStyle = `rgba(255,79,216,${1 - k})`;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = this.decalMode ? Math.max(3, s * 0.2) : 4;
         ctx.beginPath();
-        ctx.ellipse(sx, sy, s * 3 * k, s * 1.4 * k, 0, 0, Math.PI * 2);
+        ctx.ellipse(sx, sy, s * 3 * k, this.decalMode ? this.groundRy(x, y, sy, 3 * k) : s * 1.4 * k, 0, 0, Math.PI * 2);
         ctx.stroke();
         break;
       case 'crit': {
