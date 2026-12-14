@@ -104,3 +104,9 @@
 - Gear has durability (optional `Item.dur`, missing = full): −10% on death, slow wear per hit taken and per kill. At 0
   it is Broken (no stats, not destroyed). "Repair all" at General Goods scales with ilvl, rarity and missing durability;
   gold is destroyed (ledger `repair`). Agents wear and repair too (live + catch-up, ≤30% of purse). Tests: tests/repair.test.ts.
+
+## v0.12.1 — 2026-12-14 — QA & reproducible tests
+- Game/Sim/newGame take an optional RNG seed; every long test is seeded and reproducible (economy test: ECON_SEED).
+- Fixed: an offline catch-up while delving ran the sim on the dungeon floor (agents stacked on one tile); catchUp now
+  swaps the overworld in. New QA scenarios in tests/qa2.test.ts (enchant edges, delve lifecycle, history/chronicle
+  bounds, parties, ledger balance, save round trip).
