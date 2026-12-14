@@ -47,3 +47,10 @@
 - Fixed: NaN beliefs for materials added after a save (migrate + clampBelief fallback), agents placed on unwalkable town
   tiles, buy-order price rounding leaking gold, ledger gaps (new/leaving agents, unpicked monster gold).
 - Money supply plateaus ~100k/agent over 30 days; vendor floor still the largest faucet; rift embers never trade offline.
+
+## v0.6.0 — 2026-12-14 — Adventurer profiles & whispers
+- Click an adventurer in the world, Realm lists or chat → profile panel: role, levels, gear (tooltips), purse bracket,
+  activity, kills/deaths and 8 most recent deeds (from real events: elites, rare drops/crafts, milestones, deaths,
+  big trades, contracts). Saved as optional `deeds` on agents (no migration).
+- Whispers (panel or `/w Name msg`): delayed replies from personality/state/recent deeds; occasional gossip about the
+  player afterwards. Tests: tests/profiles.test.ts.
