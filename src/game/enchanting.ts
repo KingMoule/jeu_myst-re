@@ -2,7 +2,6 @@ import type { RNG } from '../core/rng';
 import { AFFIXES, BASE, MAT, RARITY_AFFIXES, RARITY_NAMES, type Affix, type AffixDef, type InvEntry, type Item, type Rarity } from '../data/items';
 import { levelForXp } from '../data/skills';
 import { affixValue, itemName } from './loot';
-import { countMat, removeMat } from './inventory';
 import type { Game } from './game';
 import type { AgentState } from './state';
 
@@ -207,8 +206,8 @@ export function playerEnchant(g: Game, slot: number, op: EnchantOp, affixIdx = 0
   const why = opBlocked(op, it, lvl);
   if (why) return (g.toast(why, '#ff8080'), null);
   const cost = opCost(op, it);
-  if (!canAfford((id) => countMat(g.p.inv, id), cost)) return (g.toast('Not enough motes.', '#ff8080'), null);
-  for (const c of cost) removeMat(g.p.inv, c.id, c.qty);
+  if (!canAfford((id) => g.craftHave(id), cost)) return (g.toast('Not enough motes.', '#ff8080'), null);
+  for (const c of cost) g.takeCraftMat(c.id, c.qty);
   const res = applyOp(g.r, op, it, lvl, affixIdx);
   g.addXp('enchanting', res.ok ? opXp(op, it) : Math.round(opXp(op, it) * 0.6));
   g.toast(res.text, res.ok ? '#c9a8ff' : '#cccccc');

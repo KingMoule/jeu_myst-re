@@ -35,6 +35,8 @@ export interface PlayerState {
   /** Town Vault storage; length = stashTabs * STASH_TAB_SIZE. */
   stash: (InvEntry | null)[];
   stashTabs: number;
+  /** Custom vault chamber names (index = tab; '' = default). Optional. */
+  stashNames?: string[];
   /** Active alchemy tonics (world-time expiry). Filled by migrate() for older saves. */
   tonics?: ActiveTonic[];
   /** Deepest floor of the Hollow Stair reached (0 = never delved). Filled by migrate(). */
@@ -263,4 +265,16 @@ export function totalLevel(xp: SkillXp): number {
 /** Damage reduction from armor against an attacker of a given level. */
 export function armorReduction(armor: number, attackerLevel: number): number {
   return armor / (armor + 40 + attackerLevel * 8);
+}
+
+export const STASH_NAME_MAX = 16;
+/** Keep vault chamber names short and plain: printable text, no markup characters. */
+export function sanitizeTabName(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[\u0000-\u001f\u007f-\u009f<>&"'`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, STASH_NAME_MAX)
+    .trim();
 }

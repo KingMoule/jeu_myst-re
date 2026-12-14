@@ -7,7 +7,7 @@ import { newHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
 import { newInventory, addMat } from './inventory';
-import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, type GameState } from './state';
+import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState } from './state';
 import { TOWN_X, TOWN_Y } from './world';
 
 export const SAVE_KEY = 'hollowmarch.save';
@@ -78,6 +78,10 @@ export function migrate(raw: any): GameState {
   if (!Array.isArray(raw.player.stash)) raw.player.stash = fresh.player.stash;
   if (!(raw.player.stashTabs >= 1)) raw.player.stashTabs = 1;
   while (raw.player.stash.length < raw.player.stashTabs * STASH_TAB_SIZE) raw.player.stash.push(null);
+  if (raw.player.stashNames !== undefined) {
+    if (!Array.isArray(raw.player.stashNames)) delete raw.player.stashNames;
+    else raw.player.stashNames = raw.player.stashNames.slice(0, raw.player.stashTabs).map(sanitizeTabName);
+  }
   if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
   if (!(raw.player.deepest >= 0)) raw.player.deepest = 0;
   for (const k of Object.keys(fresh.player.stats)) if (raw.player.stats[k] === undefined) raw.player.stats[k] = 0;

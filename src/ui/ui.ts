@@ -13,7 +13,7 @@ import { countMat, removeMat } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { durability, isBroken, maxDurability, playerRepairAll, playerRepairables, repairAllCost } from '../game/repair';
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
-import { STASH_TAB_SIZE, totalLevel } from '../game/state';
+import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
 import { contractTitle, playerHandIn } from '../game/contracts';
 import type { Renderer } from '../render/renderer';
@@ -459,14 +459,14 @@ export class UI {
         if (!e) return `<div class="cell" data-i="${i}"></div>`;
         if (e.kind === 'mat') {
           const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">${MAT[e.id].buff ? 'Click: drink · ' : MAT[e.id].heal ? (e.id.startsWith('pot_') ? 'Click: drink · ' : 'Click: eat · ') : ''}Right-click: options</div>`));
-          return `<div class="cell" data-i="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
+          return `<div class="cell" draggable="true" data-i="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
         }
         const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: equip · Right-click: options</div>`));
-        return `<div class="cell r${e.item.rarity}${cellX(e.item)}" data-i="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
+        return `<div class="cell r${e.item.rarity}${cellX(e.item)}" draggable="true" data-i="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
       })
       .join('');
     el.innerHTML = `<h2 class="title">Bags <span class="dim" style="font-size:12px;margin-left:8px">${g.freeSlots()} free</span><button class="x" data-close>✕</button></h2>
-      <div class="grid">${cells}</div>
+      <div class="grid" id="bgrid">${cells}</div>
       <div class="row" style="margin-top:8px"><span class="gold">🪙 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('inv', false);
     ($('#sortinv', el) as HTMLElement).onclick = () => {
@@ -480,8 +480,21 @@ export class UI {
       g.p.inv = [...items, ...new Array(g.p.inv.length - items.length).fill(null)];
       this.dirty.inv = true;
     };
+    const bg = $('#bgrid', el) as HTMLElement;
+    bg.ondragover = (ev) => this.stationKind === 'vault' && ev.dataTransfer?.types.includes('text/hm-vault') && ev.preventDefault();
+    bg.ondrop = (ev) => {
+      const s = ev.dataTransfer?.getData('text/hm-vault');
+      if (!s || this.stationKind !== 'vault') return;
+      ev.preventDefault();
+      g.stashWithdraw(+s);
+    };
     el.querySelectorAll<HTMLElement>('.cell[data-i]').forEach((c) => {
       const i = +c.dataset.i!;
+      c.ondragstart = (ev) => {
+        if (this.stationKind !== 'vault' || !g.p.inv[i]) return ev.preventDefault();
+        this.hideTip();
+        ev.dataTransfer?.setData('text/hm-bag', String(i));
+      };
       c.onclick = (ev) => {
         const e = g.p.inv[i];
         if (!e) return;
@@ -746,7 +759,13 @@ export class UI {
         const out = r.outMat ? MAT[r.outMat.id] : null;
         const icon = out ? out.icon : BASE[r.outGear!.base].icon;
         const name = out ? out.name : r.name.replace(/(\w+)$/, (w) => BASE[w]?.name ?? w);
-        const inputs = r.inputs.map((i) => `<span class="${countMat(g.p.inv, i.id) >= i.qty ? '' : 'bad'}">${i.qty}× ${MAT[i.id].name} <span class="dim">(${countMat(g.p.inv, i.id)})</span></span>`).join(', ');
+        const inputs = r.inputs
+          .map((i) => {
+            const have = g.craftHave(i.id);
+            const vault = have - countMat(g.p.inv, i.id);
+            return `<span class="${have >= i.qty ? '' : 'bad'}">${i.qty}× ${MAT[i.id].name} <span class="dim">(${have}${vault > 0 ? ` · ${vault} in vault` : ''})</span></span>`;
+          })
+          .join(', ');
         const tip = r.outGear ? this.regTip(() => `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`) : out ? this.regTip(() => this.matTip(out.id)) : '';
         return `<div class="recipe ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div style="flex:1"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div style="font-size:11px">${inputs}</div></div>
           <span class="dim" style="width:70px;text-align:right">${locked ? `Lv ${r.level}` : `${r.xp} xp`}</span>
@@ -757,7 +776,7 @@ export class UI {
     const el = this.stationShell(
       `${STATION_NAMES[st]} <span class="dim" style="font-size:12px;margin-left:10px">${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%</span>`,
       `${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${busy.recipe.name} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}
-      <p class="dim" style="font-size:11px">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post.</p>`,
+      <p class="dim" style="font-size:11px">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));
     const stop = $('#stopc', el);
@@ -800,24 +819,43 @@ export class UI {
         if (!e) return `<div class="cell"></div>`;
         if (e.kind === 'mat') {
           const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">Click: take to bags</div>`));
-          return `<div class="cell" data-s="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
+          return `<div class="cell" draggable="true" data-s="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
         }
         const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: take to bags</div>`));
-        return `<div class="cell r${e.item.rarity}${cellX(e.item)}" data-s="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
+        return `<div class="cell r${e.item.rarity}${cellX(e.item)}" draggable="true" data-s="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
       })
       .join('');
-    const tabs = Array.from({ length: p.stashTabs }, (_, t) => `<button data-vt="${t}" class="${t === this.vaultTab ? 'on' : ''}">${['I', 'II', 'III', 'IV', 'V'][t] ?? t + 1}</button>`).join('');
+    const tabs = Array.from({ length: p.stashTabs }, (_, t) => `<button data-vt="${t}" class="${t === this.vaultTab ? 'on' : ''}" title="Double-click to rename">${escapeHtml(p.stashNames?.[t] || (['I', 'II', 'III', 'IV', 'V'][t] ?? String(t + 1)))}</button>`).join('');
     const cost = g.stashTabCost();
     const buy = cost !== null ? `<span class="spacer"></span><button id="vbuy" ${p.gold < cost ? 'disabled' : ''}>Open chamber ${['I', 'II', 'III', 'IV', 'V'][p.stashTabs]} — ${fmtGold(cost)}</button>` : '';
     const el = this.stationShell(
       `Vault <span class="dim" style="font-size:12px;margin-left:10px">${used} / ${p.stash.length} slots used</span>`,
-      `<p class="dim">"What's stored here stays here. Even when you don't." — Click items in your bags to store them; click stored items to take them back.</p>
+      `<p class="dim">"What's stored here stays here. Even when you don't." — Click or drag items between your bags and the Vault. Town crafting stations draw on these shelves.</p>
        <div class="tabs2">${tabs}${buy}</div>
-       <div class="grid">${cells}</div>
-       <div class="row" style="margin-top:8px"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><span class="dim" style="font-size:11px">Food stays in your bags.</span></div>`,
+       <div class="grid" id="vgrid">${cells}</div>
+       <div class="row" style="margin-top:8px"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button><span class="dim" style="font-size:11px">Food stays in your bags.</span></div>`,
     );
-    el.querySelectorAll<HTMLElement>('[data-vt]').forEach((b) => (b.onclick = () => ((this.vaultTab = +b.dataset.vt!), this.renderVault())));
-    el.querySelectorAll<HTMLElement>('.cell[data-s]').forEach((c) => (c.onclick = () => (g.stashWithdraw(+c.dataset.s!), this.hideTip())));
+    const rename = (t: number) => {
+      const name = window.prompt(`Name this chamber (max ${STASH_NAME_MAX} characters, empty = default):`, p.stashNames?.[t] ?? '');
+      if (name !== null && g.renameStashTab(t, name)) this.dirty.station = true;
+    };
+    el.querySelectorAll<HTMLElement>('[data-vt]').forEach((b) => {
+      b.onclick = () => ((this.vaultTab = +b.dataset.vt!), this.renderVault());
+      b.ondblclick = () => rename(+b.dataset.vt!);
+    });
+    ($('#vren', el) as HTMLElement).onclick = () => rename(this.vaultTab);
+    el.querySelectorAll<HTMLElement>('.cell[data-s]').forEach((c) => {
+      c.onclick = () => (g.stashWithdraw(+c.dataset.s!), this.hideTip());
+      c.ondragstart = (ev) => (this.hideTip(), ev.dataTransfer?.setData('text/hm-vault', c.dataset.s!));
+    });
+    const vg = $('#vgrid', el) as HTMLElement;
+    vg.ondragover = (ev) => ev.dataTransfer?.types.includes('text/hm-bag') && ev.preventDefault();
+    vg.ondrop = (ev) => {
+      const i = ev.dataTransfer?.getData('text/hm-bag');
+      if (!i) return;
+      ev.preventDefault();
+      g.stashDeposit(+i);
+    };
     ($('#vmats', el) as HTMLElement).onclick = () => g.stashDepositMats();
     ($('#vsort', el) as HTMLElement).onclick = () => g.stashSort();
     const vb = $('#vbuy', el);
