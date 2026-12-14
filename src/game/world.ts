@@ -58,7 +58,7 @@ export interface Warren {
 }
 
 export interface Station {
-  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field';
+  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field' | 'guildhall';
   name: string;
   x: number; // tile coords of the interaction point
   y: number;
@@ -255,6 +255,58 @@ export class World {
     this.placeField();
     // 10. trapping warrens (own RNG stream, placed last so nothing above moves)
     this.placeWarrens(new RNG((this.seed ^ 0x7a3c91) >>> 0));
+    // 11. the Guild Hall, on open ground just outside the walls (placed last: nothing above moves)
+    this.placeGuildHall();
+  }
+
+  /** Nearest open 5x4 patch outside the walls for the Guild Hall. Solid; entered from below. */
+  private placeGuildHall() {
+    const W = 5;
+    const H = 4;
+    const decorAt = new Set(this.decor.map((d) => this.idx(d.x, d.y)));
+    /** The doorstep: a free tile under the hall's middle (or just beside it). */
+    const door = (bx: number, by: number) => [bx + 2, bx + 1, bx + 3].find((ex) => this.inBounds(ex, by + H) && this.reach[this.idx(ex, by + H)] && this.walkable(ex, by + H) && !this.nodeAt.has(this.idx(ex, by + H)));
+    // keep clear of the ground where the Hollow Stair entrance is dug (dungeon.ts searches around this spot)
+    const sx = TOWN_X + TOWN_R + 6;
+    const sy = TOWN_Y + 4;
+    const ok = (bx: number, by: number) => {
+      if (door(bx, by) == null) return false;
+      if (bx - 1 <= sx + 5 && bx + W >= sx - 5 && by - 1 <= sy + 5 && by + H >= sy - 5) return false;
+      for (let y = by - 1; y <= by + H; y++)
+        for (let x = bx - 1; x <= bx + W; x++) {
+          if (!this.inBounds(x, y) || this.inTownRect(x, y)) return false;
+          const i = this.idx(x, y);
+          const t = this.tiles[i];
+          const inside = y >= by && y < by + H && x >= bx && x < bx + W;
+          if (t === T.WATER || t === T.DEEP || t === T.LAVA || t === T.WALL || t === T.BRIDGE || t === T.ICE) return false;
+          if (inside && t === T.ROAD) return false;
+          if (!this.reach[i] && !decorAt.has(i) && !this.nodeAt.has(i)) return false;
+          // gathering nodes and warrens may sit beside the hall, never under it
+          if (inside && (this.nodeAt.has(i) || this.warrenAt.has(i))) return false;
+          if (this.solid[i] && !decorAt.has(i) && !this.nodeAt.has(i)) return false;
+          if (this.spawners.some((s) => Math.abs(s.x - x) <= 2 && Math.abs(s.y - y) <= 2)) return false;
+          if (this.stations.some((s) => x >= s.bx - 1 && x <= s.bx + s.w && y >= s.by - 1 && y <= s.by + s.h)) return false;
+        }
+      return true;
+    };
+    const tx = TOWN_X;
+    const ty = TOWN_Y;
+    const cands: [number, number, number][] = [];
+    for (let by = TOWN_Y - TOWN_R - 14; by <= TOWN_Y + TOWN_R + 12; by++)
+      for (let bx = TOWN_X - TOWN_R - 16; bx <= TOWN_X + TOWN_R + 12; bx++) cands.push([bx, by, Math.hypot(bx + W / 2 - tx, by + H / 2 - ty)]);
+    cands.sort((a, b) => a[2] - b[2]);
+    const c = cands.find(([bx, by]) => ok(bx, by));
+    if (!c) return;
+    const [bx, by] = c;
+    this.decor = this.decor.filter((d) => !(d.x >= bx - 1 && d.x <= bx + W && d.y >= by - 1 && d.y <= by + H));
+    for (let y = by - 1; y <= by + H; y++)
+      for (let x = bx - 1; x <= bx + W; x++) {
+        const i = this.idx(x, y);
+        const inside = y >= by && y < by + H && x >= bx && x < bx + W;
+        if (inside) this.solid[i] = 1;
+        else if (!this.nodeAt.has(i)) ((this.solid[i] = 0), (this.reach[i] = 1));
+      }
+    this.stations.push({ id: 'guildhall', name: 'Guild Hall', bx, by, w: W, h: H, x: door(bx, by)!, y: by + H });
   }
 
   /** Can a warren sit on this tile? Open, reachable ground of zone `z`, clear of nodes, camps, the field and roads. */

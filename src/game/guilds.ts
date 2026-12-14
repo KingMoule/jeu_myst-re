@@ -1,6 +1,7 @@
 import type { RNG } from '../core/rng';
 import { levelForXp, SKILL_BY_ID, xpToNext, type SkillId } from '../data/skills';
-import { GUILD_ADJ, GUILD_COLORS, GUILD_GROUP, GUILD_LINES, GUILD_NOUN, GUILD_PLACE } from '../data/guilds';
+import { GUILD_ADJ, GUILD_COLORS, GUILD_GROUP, GUILD_LINES, GUILD_NOUN, GUILD_PLACE, GUILD_QUEST_TEXT } from '../data/guilds';
+import { ZONES } from '../data/monsters';
 import type { Game } from './game';
 import type { Sim } from './sim';
 import { totalLevel, type AgentState, type GameState } from './state';
@@ -33,6 +34,30 @@ export interface Guild {
   hall?: Partial<Record<HallLine, number>>;
   /** Weekly contests won (prestige). */
   laurels?: number;
+  /** Guild quests completed (optional). */
+  questsDone?: number;
+  /** World bosses where this guild dealt the most damage (optional). */
+  crowns?: number;
+}
+
+/**
+ * A shared guild quest: every member's real deeds count (a gathering/crafting action in `skill`, or a kill in `zone`).
+ * Completing it pays a purse (a faucet, ledger `guildquest`) split by contribution, plus a cut for the bank.
+ */
+export interface GuildQuest {
+  kind: 'skill' | 'slay' | 'craft';
+  skill?: SkillId;
+  zone?: number;
+  need: number;
+  have: number;
+  posted: number;
+  ends: number;
+  /** Contributions per member ref (agent id or 'player'). */
+  by: Record<string, number>;
+  state: 'open' | 'done' | 'lapsed';
+  /** World time when the next quest goes up (set once this one is over). */
+  next?: number;
+  half?: boolean;
 }
 
 /** Contest points per guild: [hunt, harvest, craft]. */
@@ -58,6 +83,32 @@ export interface GuildsSave {
   contest?: GuildContest;
   /** Recent contest winners, newest last (capped). */
   champions?: ContestChampion[];
+  /** Current guild quest per guild id (optional: filled lazily). */
+  quests?: Record<string, GuildQuest>;
+}
+
+/** How long a guild quest stays open (world seconds). */
+export const QUEST_TIME = 3 * 3600;
+/** Pause between two quests of a guild. */
+const QUEST_GAP: [number, number] = [900, 2400];
+/** Share of a completed quest's purse that goes to the guild bank. */
+export const QUEST_BANK_CUT = 0.25;
+/** Expected quest progress per online agent member per second (calibrated on live sims; used offline too). */
+const QUEST_RATE = { skill: 0.0035, slay: 0.0045, craft: 0.002 };
+/** Node-gathering skills members go out of their way for (agents favour the guild's quest skill). */
+const QUEST_SKILLS: SkillId[] = (['logging', 'mining', 'fishing', 'herbalism'] as SkillId[]).filter((s) => SKILL_BY_ID[s]);
+
+export function questText(q: GuildQuest): string {
+  if (q.kind === 'slay') return `Slay ${q.need} monsters in ${ZONES[q.zone ?? 1]?.name ?? 'the wilds'}`;
+  if (q.kind === 'craft') return `Craft ${q.need} goods at the town's stations`;
+  return (GUILD_QUEST_TEXT[q.skill ?? ''] ?? `Earn ${'{n}'} ${SKILL_BY_ID[q.skill as SkillId]?.name ?? 'skill'} deeds`).replace('{n}', String(q.need));
+}
+/** Gold a completed quest pays out in total (members + bank). */
+export const questPurse = (q: GuildQuest) => Math.round(50 + q.need * (q.kind === 'slay' ? 1 + (q.zone ?? 1) * 0.5 : q.kind === 'craft' ? 3 : 1.5));
+
+/** Shorten a (possibly long, agent-made) guild name for tight UI spots. */
+export function shortGuildName(name: string, max = 24): string {
+  return name.length <= max ? name : name.slice(0, max - 1).trimEnd() + '…';
 }
 
 // ------------------------------------------------------------------ guild hall
@@ -201,6 +252,7 @@ export class Guilds {
     const xp = ref === 'player' ? this.g.p.xp[skill] : this.sim.byId(ref)?.xp[skill];
     const pts = contestPoints(amount, levelForXp(Number.isFinite(xp) ? (xp as number) : 0));
     if (Number.isFinite(pts)) p[kind === 'combat' ? 0 : kind === 'gathering' ? 1 : 2] += pts;
+    if (!this.sim.isQuiet) this.questCredit(gd, ref, skill);
     return 1 + this.hallLevel(gd, kind === 'combat' ? 'ring' : 'loft') * HALL_BY_ID[kind === 'combat' ? 'ring' : 'loft'].per / 100;
   }
   repairMult(ref: string): number {
@@ -352,6 +404,208 @@ export class Guilds {
     return on.length ? this.r.pick(on) : null;
   }
 
+  // ------------------------------------------------------------------ guild quests
+  get quests(): Record<string, GuildQuest> {
+    const S = this.S;
+    if (!S.quests || typeof S.quests !== 'object' || Array.isArray(S.quests)) S.quests = {};
+    return S.quests;
+  }
+  /** The guild's quest (open, or the last one while the next is pending), repaired if damaged. */
+  questOf(gd: Guild | null): GuildQuest | null {
+    if (!gd) return null;
+    const q = this.quests[gd.id];
+    if (!q || typeof q !== 'object') return null;
+    if (!(Number.isFinite(q.need) && q.need > 0) || !Number.isFinite(q.have) || !Number.isFinite(q.ends) || (q.kind !== 'skill' && q.kind !== 'slay' && q.kind !== 'craft')) {
+      delete this.quests[gd.id];
+      return null;
+    }
+    if (!q.by || typeof q.by !== 'object') q.by = {};
+    return q;
+  }
+
+  /** Pick a quest that suits the guild: its ethos, and the skills and levels its members actually have. */
+  makeQuest(gd: Guild): GuildQuest {
+    const r = this.r;
+    const ags = gd.members.map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a);
+    const n = Math.max(2, ags.length + (gd.members.includes('player') ? 1 : 0));
+    const [slayW, craftW] = { warband: [0.6, 0.1], wayfarers: [0.35, 0.15], traders: [0.3, 0.25], artisans: [0.15, 0.35] }[gd.ethos] ?? [0.3, 0.2];
+    const now = this.g.now;
+    const base = { have: 0, posted: now, ends: now + QUEST_TIME, by: {}, state: 'open' as const };
+    // sized for the members a guild can expect to have around, at their usual pace (with a little luck in it)
+    const need = (rate: number) => Math.max(10, Math.min(400, Math.round((rate * QUEST_TIME * n * 0.4 * r.range(0.8, 1.2)) / 5) * 5));
+    const roll = r.next();
+    if (roll < slayW) {
+      // the zone where most members find monsters of their level
+      const score = new Array(ZONES.length).fill(0);
+      for (const a of ags) {
+        const cl = this.sim.combatLevel(a);
+        for (const sp of this.g.world.spawners) if (sp.level <= cl + 1 && sp.level >= cl - 8) score[this.g.world.zoneAt(sp.x, sp.y)] += 1;
+      }
+      let zone = 1;
+      for (let z = 1; z < ZONES.length; z++) if (score[z] > score[zone]) zone = z;
+      return { kind: 'slay', zone, need: need(QUEST_RATE.slay), ...base };
+    }
+    if (roll < slayW + craftW) return { kind: 'craft', need: need(QUEST_RATE.craft), ...base };
+    // weight each gathering skill by how much the members have invested in it
+    const skill = r.weighted(QUEST_SKILLS, (s) => 1 + ags.reduce((t, a) => t + levelForXp(a.xp[s] ?? 0), 0));
+    return { kind: 'skill', skill, need: need(QUEST_RATE.skill), ...base };
+  }
+
+  /** The gathering skill a member's guild quest asks for (agents lean towards it), or null. */
+  questSkill(ref: string): SkillId | null {
+    const q = this.questOf(this.guildOf(ref));
+    return q && q.state === 'open' && q.kind === 'skill' ? q.skill ?? null : null;
+  }
+  /** The zone a member's guild quest wants cleared, or null. */
+  questZone(ref: string): number | null {
+    const q = this.questOf(this.guildOf(ref));
+    return q && q.state === 'open' && q.kind === 'slay' ? q.zone ?? null : null;
+  }
+
+  private postQuest(gd: Guild) {
+    const q = (this.quests[gd.id] = this.makeQuest(gd));
+    const lead = this.sim.byId(gd.leader);
+    this.say(gd, lead?.online ? lead : this.mate(gd), GUILD_LINES.questPost, { quest: questText(q) });
+    if (gd.members.includes('player') && !this.sim.isQuiet) this.g.system(`New guild quest for <${gd.tag}>: ${questText(q)}.`);
+    this.g.emit('guild');
+  }
+
+  /** Post new quests, let overdue ones lapse. */
+  private questTick() {
+    const now = this.g.now;
+    for (const gd of this.list) {
+      const q = this.questOf(gd);
+      if (!q) {
+        // first quest: staggered so the guilds don't all post at once
+        this.quests[gd.id] = { kind: 'skill', need: 1, have: 0, posted: now, ends: now, by: {}, state: 'lapsed', next: now + this.r.range(60, 900) };
+        continue;
+      }
+      if (q.state === 'open' && now > q.ends) {
+        q.state = 'lapsed';
+        q.next = now + this.r.range(...QUEST_GAP);
+        this.say(gd, this.mate(gd), GUILD_LINES.questLapse, { quest: questText(q), pct: Math.floor((q.have / q.need) * 100) });
+        this.g.emit('guild');
+      } else if (q.state !== 'open' && now >= (Number.isFinite(q.next) ? (q.next as number) : 0)) this.postQuest(gd);
+    }
+  }
+
+  /** A member's real deed (one XP gain) moves the guild quest along. */
+  private questCredit(gd: Guild, ref: string, skill: SkillId) {
+    const q = this.questOf(gd);
+    if (!q || q.state !== 'open' || this.g.now > q.ends) return;
+    if (q.kind === 'skill') {
+      if (skill !== q.skill) return;
+    } else if (q.kind === 'craft') {
+      if (SKILL_BY_ID[skill]?.kind !== 'crafting') return;
+    } else {
+      if (skill !== 'combat') return;
+      let z: number;
+      if (ref === 'player') {
+        if (this.g.delve) return;
+        z = this.g.world.zoneAt(this.g.p.x, this.g.p.y);
+      } else {
+        const a = this.sim.byId(ref);
+        if (!a) return;
+        // agents live on the overworld, even while the player is down a delve
+        z = (this.g.delve ? this.g.delve.over.world : this.g.world).zoneAt(a.x, a.y);
+      }
+      if (z !== q.zone) return;
+    }
+    this.questAdd(gd, q, ref, 1);
+  }
+
+  private questAdd(gd: Guild, q: GuildQuest, ref: string, n: number) {
+    q.have += n;
+    q.by[ref] = (q.by[ref] ?? 0) + n;
+    if (ref === 'player') this.g.emit('guild');
+    if (q.have >= q.need) this.completeQuest(gd, q);
+    else if (!q.half && q.have >= q.need / 2) {
+      q.half = true;
+      this.say(gd, this.mate(gd), GUILD_LINES.questHalf, { quest: questText(q) }, true);
+    }
+  }
+
+  /** Offline: online members chip away at the quest at their usual pace. */
+  private questCoarse(dt: number) {
+    for (const gd of this.list) {
+      const q = this.questOf(gd);
+      if (!q || q.state !== 'open') continue;
+      const on = gd.members.map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a && a.online);
+      if (!on.length) continue;
+      const rate = QUEST_RATE[q.kind] ?? QUEST_RATE.skill;
+      const span = Math.max(0, Math.min(dt, q.ends - this.g.now + dt));
+      let n = Math.round(rate * on.length * span * this.r.range(0.6, 1.3));
+      while (n > 0 && q.state === 'open') {
+        const k = Math.min(n, Math.max(1, Math.ceil(n / on.length)));
+        this.questAdd(gd, q, this.r.pick(on).id, Math.min(k, q.need - q.have));
+        n -= k;
+      }
+    }
+  }
+
+  private completeQuest(gd: Guild, q: GuildQuest) {
+    q.have = q.need;
+    q.state = 'done';
+    q.next = this.g.now + this.r.range(...QUEST_GAP);
+    gd.renown += 3;
+    gd.questsDone = (gd.questsDone ?? 0) + 1;
+    const text = questText(q);
+    // the purse is new gold (faucet): a cut for the bank, the rest by contribution to members still in the guild
+    const purse = questPurse(q);
+    const bankCut = Math.round(purse * QUEST_BANK_CUT);
+    const hands = Object.entries(q.by).filter(([ref, v]) => v > 0 && gd.members.includes(ref));
+    const total = hands.reduce((t, [, v]) => t + v, 0);
+    let paid = bankCut;
+    gd.bank += bankCut;
+    let mine = 0;
+    for (const [ref, v] of hands) {
+      const amt = Math.floor(((purse - bankCut) * v) / Math.max(1, total));
+      if (!(amt > 0)) continue;
+      paid += amt;
+      if (ref === 'player') {
+        mine = amt;
+        this.g.p.gold += amt;
+        this.g.p.stats.goldEarned += amt;
+      } else {
+        const a = this.sim.byId(ref);
+        if (a) a.gold += amt;
+        else paid -= amt;
+      }
+    }
+    this.g.ledger('in', 'guildquest', paid);
+    hands.sort((a, b) => b[1] - a[1]);
+    const top = hands.length ? this.nameOf(hands[0][0]) : this.nameOf(gd.leader);
+    const topA = hands.length ? this.sim.byId(hands[0][0]) : null;
+    if (topA) this.sim.recordDeed(topA, `Led <${gd.tag}> through a guild quest: ${text}.`);
+    if (!this.sim.isQuiet) this.g.say('', `<${gd.tag}> ${gd.name} completed a guild quest: ${text}. Top hand: ${top}.`, 'event', gd.color);
+    this.say(gd, this.mate(gd), GUILD_LINES.questDone, { quest: text, top });
+    if (mine > 0 && !this.sim.isQuiet) {
+      this.g.toast(`Guild quest complete! +${mine}g`, gd.color);
+      this.g.emit('gold');
+    }
+    this.g.emit('guild');
+  }
+
+  /** World boss slain: the guild whose members dealt the most damage earns a crown (prestige, chat). */
+  onWorldBoss(boss: string, contrib: Iterable<[string, number]>) {
+    const dmg = new Map<Guild, number>();
+    let total = 0;
+    for (const [ref, v] of contrib) {
+      if (!(v > 0)) continue;
+      total += v;
+      const gd = this.guildOf(ref);
+      if (gd) dmg.set(gd, (dmg.get(gd) ?? 0) + v);
+    }
+    const best = [...dmg.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (!best || !(total > 0)) return;
+    const [gd, v] = best;
+    gd.crowns = (gd.crowns ?? 0) + 1;
+    gd.renown += 3;
+    if (!this.sim.isQuiet) this.g.say('', `👑 <${gd.tag}> ${gd.name} dealt the most damage to ${boss} (${Math.round((v / total) * 100)}%). Crowns: ${gd.crowns}.`, 'event', gd.color);
+    this.say(gd, this.mate(gd), GUILD_LINES.boss, { boss });
+    this.g.emit('guild');
+  }
+
   // ------------------------------------------------------------------ naming
   private makeName(): { name: string; tag: string } {
     for (let i = 0; i < 20; i++) {
@@ -416,6 +670,7 @@ export class Guilds {
 
   /** Coarse offline step (called from Sim.catchUp). */
   coarse(dt: number) {
+    this.questCoarse(dt);
     this.tick(dt);
   }
 
@@ -424,6 +679,7 @@ export class Guilds {
     const r = this.r;
     this.prune();
     this.contestRollover();
+    this.questTick();
     const online = this.sim.online();
     // founding
     const rate = this.list.length < MIN_GUILDS ? 1 / 900 : this.list.length < MAX_GUILDS ? 1 / 14400 : 0;
@@ -515,6 +771,7 @@ export class Guilds {
     if (gd.bank > 0) this.g.ledger('out', 'guild', gd.bank);
     gd.bank = 0;
     if (this.S.contest?.pts) delete this.S.contest.pts[gd.id];
+    if (this.S.quests) delete this.S.quests[gd.id];
     this.list.splice(this.list.indexOf(gd), 1);
     this.reindex();
   }

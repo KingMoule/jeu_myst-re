@@ -185,6 +185,7 @@ export class Renderer {
       board: { roof: '#5a3a22', wall: '#8a6a40', trim: '#e8d8a8' },
       contracts: { roof: '#3a2a1a', wall: '#6a4a2a', trim: '#d8b060' },
       alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
+      guildhall: { roof: '#4a3a66', wall: '#9a9080', trim: '#e8c860' },
     };
     if (st.id === 'field') return drawFieldSoil(ctx, st, ox, oy, TS);
     const L = looks[st.id] ?? looks.market;
@@ -282,6 +283,45 @@ export class Renderer {
       ctx.fillStyle = L.trim;
       ctx.fillRect(ox + W / 2 - 1, oy + H - 8, 2, 2);
     }
+    if (st.id === 'guildhall') {
+      // dressed-stone hall: block courses, a gilded ridge, an arched double door under a shield crest,
+      // and two bare poles at the eaves (the guilds' banners are hung live in the overlay)
+      ctx.fillStyle = shade(L.wall, -0.18);
+      for (let y = roofH + 3; y < H; y += 5) ctx.fillRect(ox, oy + y, W, 1);
+      for (let y = roofH + 3, k = 0; y < H; y += 5, k++) for (let x = (k % 2) * 6; x < W; x += 12) ctx.fillRect(ox + x, oy + y, 1, 5);
+      ctx.fillStyle = L.trim;
+      ctx.fillRect(ox + 2, oy + 1, W - 4, 1);
+      const dx = ox + W / 2 - 8;
+      ctx.fillStyle = '#5a5248';
+      ctx.fillRect(dx - 2, oy + H - 17, 20, 17);
+      ctx.fillStyle = '#3a2414';
+      ctx.fillRect(dx, oy + H - 14, 16, 14);
+      ctx.fillRect(dx + 2, oy + H - 16, 12, 2);
+      ctx.fillStyle = '#24160c';
+      ctx.fillRect(dx + 7, oy + H - 14, 2, 14);
+      ctx.fillStyle = L.trim;
+      ctx.fillRect(dx + 5, oy + H - 7, 2, 2);
+      ctx.fillRect(dx + 9, oy + H - 7, 2, 2);
+      // crest: a small heater shield with a gold chevron
+      const cx = ox + W / 2;
+      const cy = oy + roofH - 9;
+      ctx.fillStyle = '#2a2236';
+      ctx.fillRect(cx - 6, cy, 12, 8);
+      ctx.fillRect(cx - 4, cy + 8, 8, 2);
+      ctx.fillRect(cx - 2, cy + 10, 4, 2);
+      ctx.fillStyle = '#7a5aa8';
+      ctx.fillRect(cx - 5, cy + 1, 10, 7);
+      ctx.fillRect(cx - 3, cy + 8, 6, 2);
+      ctx.fillStyle = L.trim;
+      for (let i = 0; i < 4; i++) ctx.fillRect(cx - 4 + i, cy + 6 - i, 2, 1), ctx.fillRect(cx + 2 - i, cy + 6 - i, 2, 1);
+      // poles
+      ctx.fillStyle = '#4a3020';
+      ctx.fillRect(ox + 3, oy + 2, 2, roofH + 8);
+      ctx.fillRect(ox + W - 5, oy + 2, 2, roofH + 8);
+      ctx.fillStyle = L.trim;
+      ctx.fillRect(ox + 3, oy + 1, 2, 2);
+      ctx.fillRect(ox + W - 5, oy + 1, 2, 2);
+    }
     if (st.id === 'hearth') {
       ctx.fillStyle = '#5a4030';
       ctx.fillRect(ox + 6, oy - 6, 6, 10);
@@ -303,6 +343,37 @@ export class Renderer {
         ctx.fillRect(fx, oy + H - 7, 4, 5);
       });
     }
+  }
+
+  /** Banners of the realm's most renowned guilds hang on the Guild Hall (live: colours change as guilds rise and fall). */
+  private guildBanners() {
+    const g = this.g;
+    const st = g.world.stations.find((s) => s.id === 'guildhall');
+    if (!st) return;
+    const top = [...g.sim.guilds.list].sort((a, b) => b.renown - a.renown).slice(0, 4);
+    if (!top.length) return;
+    const [sx, sy] = this.worldToScreen(st.bx, st.by);
+    const s = this.scale / TS;
+    if (sx < -200 || sy < -200 || sx > this.canvas.width + 200 || sy > this.canvas.height + 200) return;
+    const ctx = this.ctx;
+    const slots = [8, 19, st.w * TS - 28, st.w * TS - 17];
+    const wave = (i: number) => Math.round(Math.sin(this.t * 2 + i * 1.7) * 1.2);
+    top.forEach((gd, i) => {
+      const bx = sx + slots[i] * s;
+      const by = sy + (Math.floor(st.h * TS * 0.55) + 2) * s;
+      const w = 9 * s;
+      const h = (13 + wave(i)) * s;
+      ctx.fillStyle = '#3a2a1a';
+      ctx.fillRect(bx - s, by - s, w + 2 * s, 2 * s);
+      ctx.fillStyle = gd.color;
+      ctx.fillRect(bx, by, w, h);
+      // swallowtail
+      ctx.fillStyle = shade(gd.color, -0.35);
+      ctx.fillRect(bx + 3 * s, by + h - 3 * s, 3 * s, 3 * s);
+      ctx.fillRect(bx, by, w, s);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillRect(bx + 3 * s, by + 3 * s, 3 * s, 3 * s);
+    });
   }
 
   /** The Game swaps maps (Hollow Stair floors): keep one set of terrain caches per map. */
@@ -598,6 +669,7 @@ export class Renderer {
       ctx.fillText(f.text, sx, sy);
     }
     ctx.globalAlpha = 1;
+    this.guildBanners();
     // station labels
     ctx.font = `bold ${Math.round(10 + this.zoom * 2)}px Georgia, serif`;
     for (const st of g.world.stations) {

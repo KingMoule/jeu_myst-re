@@ -1,9 +1,11 @@
 import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
-import { GUILD_CHAT_COLOR, HALL, HALL_MAX, hallPerkText, INVITE_TOTAL_LEVEL, PLAYER_FOUND_FEE, type Guild, type HallLine } from '../game/guilds';
+import { GUILD_CHAT_COLOR, HALL, HALL_MAX, hallPerkText, INVITE_TOTAL_LEVEL, PLAYER_FOUND_FEE, QUEST_BANK_CUT, questPurse, questText, type Guild, type HallLine } from '../game/guilds';
 import { totalLevel } from '../game/state';
 
 const fmtG = (v: number) => `${Math.floor(v).toLocaleString()}g`;
+/** A guild name that never breaks a layout: ellipsis past the width, full name on hover. */
+const gName = (gd: Guild, w = 170) => `<span class="gname" style="max-width:${w}px" title="${escapeHtml(gd.name)}">${escapeHtml(gd.name)}</span>`;
 
 /** `<TAG>` badge for a speaker / adventurer name (empty when guildless). */
 export function guildTagHtml(g: Game, name: string, ref?: string): string {
@@ -20,25 +22,25 @@ export function guildsTabHtml(g: Game): string {
     .sort((a, b) => b.tl - a.tl)
     .map(
       ({ gd, tl }, i) =>
-        `<tr class="${gd === mine ? 'me' : ''}"><td class="dim">${i + 1}</td><td><span style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt;</span> ${escapeHtml(gd.name)}<div class="dim" style="font-size:10px">led by ${escapeHtml(G.nameOf(gd.leader))}</div></td><td style="text-align:right">${gd.members.length}</td><td style="text-align:right">${tl.toLocaleString()}</td><td style="text-align:right">${gd.renown}</td><td style="text-align:right">${gd.laurels ?? 0}</td><td style="text-align:right" class="gold">${fmtG(gd.bank)}</td></tr>`,
+        `<tr class="${gd === mine ? 'me' : ''}"><td class="dim">${i + 1}</td><td><span style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt;</span> ${gName(gd)}<div class="dim" style="font-size:10px">led by ${escapeHtml(G.nameOf(gd.leader))}</div></td><td style="text-align:right">${gd.members.length}</td><td style="text-align:right">${tl.toLocaleString()}</td><td style="text-align:right">${gd.renown}</td><td style="text-align:right">${gd.laurels ?? 0}</td><td style="text-align:right">${gd.questsDone ?? 0}</td><td style="text-align:right">${gd.crowns ?? 0}</td><td style="text-align:right" class="gold">${fmtG(gd.bank)}</td></tr>`,
     )
     .join('');
   const table = G.list.length
-    ? `<table><tr><th>#</th><th>Guild</th><th>Members</th><th>Total lv</th><th>Renown</th><th title="Weekly contests won">🏆</th><th>Bank</th></tr>${rows}</table>`
+    ? `<table><tr><th>#</th><th>Guild</th><th>Members</th><th>Total lv</th><th>Renown</th><th title="Weekly contests won">🏆</th><th title="Guild quests completed">⚑</th><th title="World bosses where the guild dealt the most damage">👑</th><th>Bank</th></tr>${rows}</table>`
     : `<p class="dim">No guild has been founded yet.</p>`;
   let me: string;
   if (mine) {
     const names = mine.members.map((m) => `<span${m === mine.leader ? ' title="Leader"' : ''}>${m === mine.leader ? '★ ' : ''}${escapeHtml(G.nameOf(m))}</span>`).join(', ');
-    me = `<div class="frame" style="padding:6px 8px;margin-bottom:8px"><div style="color:${mine.color}"><b>&lt;${escapeHtml(mine.tag)}&gt; ${escapeHtml(mine.name)}</b></div>
+    me = `<div class="frame" style="padding:6px 8px;margin-bottom:8px"><div style="color:${mine.color}"><b>&lt;${escapeHtml(mine.tag)}&gt; ${gName(mine, 300)}</b></div>
       <div class="dim" style="font-size:11px">Members: ${names}</div>
       <div class="row" style="margin-top:4px"><span class="dim" style="font-size:11px">Your guild's chat appears as [Guild].</span><span class="spacer"></span><button data-gleave>Leave guild</button></div>
-      ${hallHtml(g, mine)}</div>`;
+      ${questHtml(g, mine)}${hallHtml(g, mine)}</div>`;
   } else {
     const tl = totalLevel(g.p.xp);
     me = `<div class="frame" style="padding:6px 8px;margin-bottom:8px"><div class="dim" style="font-size:11px">${tl >= INVITE_TOTAL_LEVEL ? 'Guild leaders may invite you while you adventure.' : `Guilds start recruiting adventurers at total level ${INVITE_TOTAL_LEVEL}.`}</div>
       <div class="row" style="margin-top:4px;gap:6px"><input data-gname maxlength="24" placeholder="Guild name" style="flex:1" /><button data-gfound>Found (${PLAYER_FOUND_FEE}g)</button></div><div data-gerr class="bad" style="font-size:11px"></div></div>`;
   }
-  return me + contestHtml(g) + `<div class="title" style="margin-top:8px">Guilds</div>` + table;
+  return me + contestHtml(g) + questBoardHtml(g) + `<div class="title" style="margin-top:8px">Guilds</div>` + table;
 }
 
 /** The player's guild hall: levels, perks and (for the leader) build buttons; anyone can donate. */
@@ -56,6 +58,43 @@ function hallHtml(g: Game, gd: Guild): string {
   return `<div style="margin-top:6px;font-size:12px"><div class="row"><b>Guild hall</b><span class="spacer"></span><span>Bank <span class="gold">${fmtG(gd.bank)}</span></span><button data-gdon="100"${g.p.gold >= 100 ? '' : ' disabled'}>Donate 100g</button><button data-gdon="1000"${g.p.gold >= 1000 ? '' : ' disabled'}>1,000g</button></div>
     <table style="margin-top:2px">${rows}</table>
     <div class="dim" style="font-size:10px">${lead ? 'As leader you decide what the bank builds. Upgrades are paid from the guild bank.' : 'The leader spends the bank on upgrades; donations help.'}</div><div data-gherr class="bad" style="font-size:11px"></div></div>`;
+}
+
+/** The player's guild quest: goal, progress, time left, purse and the top hands. */
+function questHtml(g: Game, gd: Guild): string {
+  const G = g.sim.guilds;
+  const q = G.questOf(gd);
+  if (!q) return '';
+  const pct = Math.min(100, Math.floor((q.have / q.need) * 100));
+  if (q.state !== 'open') {
+    const next = Math.max(0, (q.next ?? g.now) - g.now);
+    const last = q.need > 1 ? `Last quest ${q.state === 'done' ? '<span class="good">completed</span>' : `lapsed at ${pct}%`}: ${escapeHtml(questText(q))}. ` : '';
+    return `<div style="margin-top:6px;font-size:12px"><b>Guild quest</b> <span class="dim" style="font-size:11px">${last}A new quest goes up in ${fmtLeft(next)}.</span></div>`;
+  }
+  const top = Object.entries(q.by)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([ref, v]) => `${escapeHtml(G.nameOf(ref))} ${v}`)
+    .join(' · ');
+  return `<div style="margin-top:6px;font-size:12px"><div class="row"><b>Guild quest</b><span class="spacer"></span><span class="dim" style="font-size:11px">ends in ${fmtLeft(Math.max(0, q.ends - g.now))}</span></div>
+    <div>${escapeHtml(questText(q))} <span class="dim">— ${q.have}/${q.need}</span></div>
+    <div class="gqbar"><div style="width:${pct}%;background:${gd.color}"></div></div>
+    <div class="dim" style="font-size:10px">Purse <span class="gold">${fmtG(questPurse(q))}</span>: ${Math.round(QUEST_BANK_CUT * 100)}% to the bank, the rest shared by contribution. You: ${q.by.player ?? 0}.${top ? ` Top hands: ${top}.` : ''}</div></div>`;
+}
+
+/** Every guild's current quest, so rivals' progress is visible. */
+function questBoardHtml(g: Game): string {
+  const G = g.sim.guilds;
+  const rows = G.list
+    .map((gd) => ({ gd, q: G.questOf(gd) }))
+    .filter((x) => x.q && x.q.state === 'open')
+    .map(({ gd, q }) => {
+      const pct = Math.min(100, Math.floor((q!.have / q!.need) * 100));
+      return `<tr><td><span style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt;</span></td><td class="dim" style="font-size:11px">${escapeHtml(questText(q!))}</td><td style="width:70px"><div class="gqbar"><div style="width:${pct}%;background:${gd.color}"></div></div></td><td style="text-align:right">${pct}%</td></tr>`;
+    })
+    .join('');
+  if (!rows) return '';
+  return `<div class="frame" style="padding:6px 8px;margin-bottom:8px"><b>Guild quests</b> <span class="dim" style="font-size:10px">Each guild posts shared quests; every member's deeds count. Completed quests pay a purse and add renown.</span><table>${rows}</table></div>`;
 }
 
 function fmtLeft(sec: number): string {
@@ -118,7 +157,10 @@ export function mountGuildUI(g: Game) {
 #guildinv { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 10px 14px; z-index: 25; display: none; text-align: center; font-size: 13px; }
 #guildinv .row { justify-content: center; margin-top: 8px; gap: 8px; }
 #chat .log .guild .n { color: inherit; font-weight: bold; }
-.gtag { font-weight: bold; font-size: 0.92em; }`;
+.gtag { font-weight: bold; font-size: 0.92em; }
+.gname { display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.gqbar { height: 6px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; margin: 3px 0; }
+.gqbar > div { height: 100%; }`;
   document.head.appendChild(css);
   const inv = document.createElement('div');
   inv.id = 'guildinv';
@@ -126,7 +168,7 @@ export function mountGuildUI(g: Game) {
   document.body.appendChild(inv);
   const G = () => g.sim.guilds;
   g.on('guildInvite', (gd: Guild, leader: string) => {
-    inv.innerHTML = `<div style="color:${gd.color}"><b>${escapeHtml(leader)}</b> invites you to join <b>&lt;${escapeHtml(gd.tag)}&gt; ${escapeHtml(gd.name)}</b> (${gd.members.length} members).</div>
+    inv.innerHTML = `<div style="color:${gd.color}"><b>${escapeHtml(leader)}</b> invites you to join <b>&lt;${escapeHtml(gd.tag)}&gt; ${gName(gd, 260)}</b> (${gd.members.length} members).</div>
       <div class="dim" style="font-size:11px">Guildmates chat on the <span style="color:${GUILD_CHAT_COLOR}">[Guild]</span> channel and like to group up.</div>
       <div class="row"><button class="primary" data-a>Accept</button><button data-d>Decline</button></div>`;
     inv.style.display = 'block';

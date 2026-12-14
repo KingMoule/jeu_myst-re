@@ -366,6 +366,7 @@ export function onWorldBossDeath(g: Game, m: Monster, _killer: Ref) {
   const nameOf = (id: Ref) => (id === 'player' ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
   g.say('', `${def.name} has fallen in ${zone}!`, 'event', WB_COLOR);
   if (ranked.length) g.say('', `Top damage on ${def.name}: ${ranked.slice(0, 3).map(([id, v]) => `${nameOf(id)} (${Math.round((v / total) * 100)}%)`).join(', ')}`, 'event', '#ffd28a');
+  g.sim.guilds.onWorldBoss(def.name, ranked);
   const min = contributorMin(m.maxHp, m.level);
   const contributors = ranked.filter(([, v]) => v >= min);
   const k: BossKillInfo = { def, level: m.level, xp: m.xp, gold: m.gold };
