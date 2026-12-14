@@ -67,3 +67,9 @@
   damage, XP). Tonics are drunk from the bags, shown as timed icons on the hotbar, and saved (`player.tonics`).
 - Agents pick herbs, brew, buy and drink potions before fights; herbs and potions trade on the order book (diag: all
   trade, prices sane). Tests: tests/alchemy.test.ts.
+
+## v0.8.0 — 2026-12-14 — Adventurer parties
+- Fighters group up (2–4) for rifts, harder ground and elite hunts (src/game/parties.ts, runtime-only): travel
+  together, share kill XP, split elite gold (agent-to-agent transfer), and talk on an overhearable `[Party]` channel.
+- Elite judgement (`canBeat`): lone agents avoid champions beyond them; parties seek them. Party rings/name tints, ◆ in
+  the Realm list. Nearby parties invite the player (Accept/Decline, party frame, Leave). Tests: tests/parties.test.ts.
