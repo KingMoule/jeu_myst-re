@@ -332,3 +332,10 @@
 - No save changes (checkpoints derive from the saved `deepest`; parties are runtime-only). Tests: tests/delve4.test.ts;
   worldboss test relaxed (a poor contributor may sell a fresh heartstone). Diag: delve ≈ 1.1% of gold in; Thornwake
   134 trades ~202g, Gilded 99 trades ~175g (before 103 ~115g, and 0).
+
+## v0.37.1 — 2026-12-14 — QA: damaged-save repairs, no empty bag stacks
+- Patron standing saved as text is converted to a number on load (no accidental Exalted); damaged guild quest shares,
+  over-the-line quests and guild renown/crowns/laurels counters are repaired.
+- Adventurer bags no longer keep 0-count stacks after hand-ins, gear orders or offline fights; damaged adventurer
+  counters, XP, missing player stats and broken/duplicate roster entries are fixed on load.
+- 10 seeded scenarios in tests/qa11.test.ts. Note: price history caps at 400/material; save ~1.3 MB after 4 days.
