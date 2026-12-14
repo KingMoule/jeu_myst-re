@@ -5,6 +5,9 @@ import { SKILLS, levelForXp } from '../data/skills';
 
 export const SAVE_VERSION = 1;
 export const INV_SIZE = 40;
+export const STASH_TAB_SIZE = 40;
+/** Gold cost to unlock each vault tab (index = tab number, tab 0 is free). */
+export const STASH_TAB_COST = [0, 750, 4000, 15000, 50000];
 
 export type SkillXp = Record<SkillId, number>;
 export const emptyXp = (): SkillXp => Object.fromEntries(SKILLS.map((s) => [s.id, 0])) as SkillXp;
@@ -23,6 +26,9 @@ export interface PlayerState {
   stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number };
   goalsDone: string[];
   created: number;
+  /** Town Vault storage; length = stashTabs * STASH_TAB_SIZE. */
+  stash: (InvEntry | null)[];
+  stashTabs: number;
 }
 
 export type AgentTaskKind = 'idle' | 'gather' | 'fight' | 'craft' | 'trade' | 'rift' | 'return';

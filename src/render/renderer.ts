@@ -149,6 +149,7 @@ export class Renderer {
       hearth: { roof: '#7a4a2a', wall: '#b89a72', trim: '#ffc070' },
       workbench: { roof: '#5a6b3a', wall: '#a88a5a', trim: '#e0c890' },
       vendor: { roof: '#2d6b4a', wall: '#c4b08a', trim: '#e8d8a8' },
+      vault: { roof: '#3a4a6b', wall: '#8a8a94', trim: '#d8c070' },
       board: { roof: '#5a3a22', wall: '#8a6a40', trim: '#e8d8a8' },
     };
     const L = looks[st.id] ?? looks.market;
@@ -196,6 +197,14 @@ export class Renderer {
       ctx.fillRect(ox + W - 14, oy - 8, 8, 14);
       ctx.fillStyle = '#ff7a2d';
       ctx.fillRect(ox + 10, oy + H - 10, 8, 6);
+    }
+    if (st.id === 'vault') {
+      // iron-banded door and a lock plate
+      ctx.fillStyle = '#5a5a64';
+      ctx.fillRect(ox + W / 2 - 5, oy + H - 9, 10, 1);
+      ctx.fillRect(ox + W / 2 - 5, oy + H - 5, 10, 1);
+      ctx.fillStyle = L.trim;
+      ctx.fillRect(ox + W / 2 - 1, oy + H - 8, 2, 2);
     }
     if (st.id === 'hearth') {
       ctx.fillStyle = '#5a4030';

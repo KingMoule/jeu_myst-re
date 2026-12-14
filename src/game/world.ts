@@ -49,7 +49,7 @@ export interface Spawner {
 }
 
 export interface Station {
-  id: StationId | 'market' | 'vendor' | 'board' | 'portal';
+  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault';
   name: string;
   x: number; // tile coords of the interaction point
   y: number;
@@ -232,6 +232,7 @@ export class World {
     b('workbench', 'Workbench', TOWN_X + 4, TOWN_Y + 4, 5, 3);
     b('vendor', 'General Goods', TOWN_X - 9, TOWN_Y - 3, 3, 2);
     b('board', 'Realm Board', TOWN_X + 6, TOWN_Y - 3, 2, 1);
+    b('vault', 'Vault', TOWN_X - 5, TOWN_Y - 3, 3, 2);
     this.decor.push({ x: TOWN_X - 2, y: TOWN_Y - 2, kind: 'lamp' }, { x: TOWN_X + 2, y: TOWN_Y + 2, kind: 'lamp' }, { x: TOWN_X + 2, y: TOWN_Y - 2, kind: 'lamp' }, { x: TOWN_X - 2, y: TOWN_Y + 2, kind: 'lamp' });
     this.decor.push({ x: TOWN_X - 1, y: TOWN_Y - TOWN_R + 1, kind: 'banner' }, { x: TOWN_X + 1, y: TOWN_Y - TOWN_R + 1, kind: 'banner' });
   }

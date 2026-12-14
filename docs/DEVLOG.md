@@ -13,3 +13,12 @@
 - Rifts: periodic world boss near the player's zone, contribution-based rewards.
 - Offline: coarse `catchUp()` sim + "welcome back" report.
 - Known issues: tier-1 raw materials trade near the vendor floor (oversupplied); vendor floor is the biggest faucet.
+
+## v0.2.0 — 2026-12-14 — The Vault
+- New town building **Vault** (west of the crossroads, next to General Goods). Opens a stash panel: click bag items to
+  store (materials merge into stacks), click stored items to withdraw, "Store all materials" (food stays), Sort.
+- Chambers (tabs) of 40 slots; chamber I free, II–V cost 750 / 4k / 15k / 50k gold — a new player-side gold sink,
+  tracked as `vault` in the ledger.
+- Saved as `player.stash` + `player.stashTabs`; `migrate()` fills them for old saves (no SAVE_VERSION bump needed).
+- Agents standing on a tile that becomes solid after a world change are moved to town on load.
+- Tests: tests/vault.test.ts (deposit/withdraw/merge, full vault, tab purchase + ledger, old-save migration).
