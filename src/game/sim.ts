@@ -35,7 +35,7 @@ const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
 /** Vendor floor price for a material (what the General Goods store pays). */
 export const vendorFloor = (mat: string) => Math.max(1, Math.floor(MAT[mat].baseValue * 0.35));
 /** Beliefs stay between the vendor floor and a sane ceiling. */
-const clampBelief = (mat: string, v: number) => Math.min(MAT[mat].baseValue * 3, Math.max(vendorFloor(mat) * 0.95, v));
+const clampBelief = (mat: string, v: number) => (Number.isFinite(v) ? Math.min(MAT[mat].baseValue * 3, Math.max(vendorFloor(mat) * 0.95, v)) : MAT[mat].baseValue);
 const VENDOR_FOOD: Record<string, number> = { food_minnow: 14, food_trout: 38 };
 
 export class Sim {
@@ -145,17 +145,38 @@ export class Sim {
       a.gear[sl.s] = makeItem(r, sl.base, tier, ilvl, rarity as 0 | 1 | 2 | 3);
     }
     a.hp = this.stats(a).maxHp;
+    this.placeInTown(a, 6);
+    if (!initial) this.g.ledger('in', 'new players', a.gold);
     this.agents.push(a);
     this.index.set(a.id, a);
     return a;
   }
 
+  /** Put an agent somewhere random in town, on a walkable tile (not inside a building or wall). */
+  private placeInTown(a: AgentState, rad: number) {
+    for (let i = 0; i < 30; i++) {
+      const x = TOWN_X + this.r.range(-rad, rad);
+      const y = TOWN_Y + this.r.range(-rad, rad);
+      if (this.g.world.walkable(Math.floor(x), Math.floor(y))) {
+        a.x = x;
+        a.y = y;
+        return;
+      }
+    }
+    a.x = TOWN_X + 0.5;
+    a.y = TOWN_Y + 0.5;
+  }
+
   private removeAgent(a: AgentState) {
     // their orders and listings vanish with them (their wealth leaves the realm)
     const m = this.g.s.market;
-    for (const o of m.orders.filter((o) => o.owner === a.id)) m.orders.splice(m.orders.indexOf(o), 1);
+    let escrow = 0;
+    for (const o of m.orders.filter((o) => o.owner === a.id)) {
+      m.orders.splice(m.orders.indexOf(o), 1);
+      if (o.side === 'buy') escrow += o.price * o.qty;
+    }
     m.listings = m.listings.filter((l) => l.seller !== a.id);
-    this.g.ledger('out', 'players leaving', a.gold);
+    this.g.ledger('out', 'players leaving', a.gold + escrow);
     this.g.s.agents.splice(this.g.s.agents.indexOf(a), 1);
     this.index.delete(a.id);
     this.rt.delete(a.id);
@@ -345,8 +366,7 @@ export class Sim {
     a.gold -= lost;
     this.g.ledger('out', 'death', lost);
     a.hp = this.stats(a).maxHp;
-    a.x = TOWN_X + this.r.range(-3, 3);
-    a.y = TOWN_Y + this.r.range(-3, 3);
+    this.placeInTown(a, 3);
     const rt = this.runtime(a);
     rt.path = [];
     rt.target = null;
@@ -463,8 +483,7 @@ export class Sim {
         }
         a.online = true;
         a.toggleAt = now + a.sessionLen * this.r.range(0.5, 1.5) * (onlineNow / this.agents.length < target ? 1.3 : 0.8);
-        a.x = TOWN_X + this.r.range(-5, 5);
-        a.y = TOWN_Y + this.r.range(-5, 5);
+        this.placeInTown(a, 5);
         a.hp = this.stats(a).maxHp;
         a.task = { kind: 'idle', until: 0 };
         if (this.r.chance(0.3)) this.chat(a, 'greet');
@@ -1037,11 +1056,11 @@ export class Sim {
    * Coarse simulation of `seconds` of world time without movement. Used when the
    * player comes back after being away, and to warm up a brand new world.
    */
-  catchUp(seconds: number): { steps: number } {
+  catchUp(seconds: number, opts: { maxSeconds?: number; step?: number } = {}): { steps: number } {
     const g = this.g;
-    seconds = Math.min(seconds, 86400 * 2);
+    seconds = Math.min(seconds, opts.maxSeconds ?? 86400 * 2);
     this.quiet = true;
-    const step = Math.max(120, seconds / 1200);
+    const step = opts.step ?? Math.max(120, seconds / 1200);
     let steps = 0;
     for (let t = 0; t < seconds; t += step) {
       steps++;
@@ -1075,8 +1094,7 @@ export class Sim {
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
     }
     for (const a of this.agents) {
-      a.x = TOWN_X + this.r.range(-6, 6);
-      a.y = TOWN_Y + this.r.range(-6, 6);
+      this.placeInTown(a, 6);
       a.hp = this.stats(a).maxHp;
       a.task = { kind: 'idle', until: 0 };
     }

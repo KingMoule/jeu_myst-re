@@ -400,8 +400,7 @@ export class Game {
     this.p.stats.kills++;
     this.addXp('combat', m.xp);
     const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus));
-    this.ledger('in', 'monster gold', gold);
-    this.dropLoot(m.x, m.y, null, gold);
+    this.dropLoot(m.x, m.y, null, gold); // counted in the ledger when picked up
     for (const d of m.def.drops) if (this.r.chance(d.chance)) this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
     // gear drops
     const dropChance = m.boss ? 1 : 0.16 + (m.def.aggro ? 0.04 : 0);
@@ -431,6 +430,7 @@ export class Game {
   pickUp(l: GroundLoot): boolean {
     if (l.gold > 0) {
       this.credit('player', l.gold, 'loot');
+      this.ledger('in', 'monster gold', l.gold);
       this.float(this.p.x, this.p.y - 1, `+${l.gold}g`, '#ffd700');
       l.gold = 0;
     }
