@@ -41,7 +41,25 @@ export interface FestivalDef {
   keepsake: string;
   /** Adventurer lines when they make an offering ({qty}, {mat}, {fest}). */
   offerLines: string[];
+  /** The cosmetic a keepsake can be woven into (see game/seasons.ts flourishes; drawn by the renderer by season id). */
+  flourish: { name: string; desc: string };
 }
+
+/** Adventurer reactions to festival generosity. Only ever said on a real offering or festival close. */
+export const FEST_LINES = {
+  /** Someone saw the player give a lot. {p} = player, {fest}. */
+  thankPlayer: [
+    'did {p} just stack all that on the {fest} pile? legend',
+    'that is a proper offering, {p}. the town will remember',
+    'saw what you gave, {p}. respect',
+    '{p} carrying {fest} on their back, look at that',
+    'ok {p}, now I feel cheap. adding more',
+  ],
+  /** Someone noticed another adventurer give a lot. {f} = giver, {fest}. */
+  thankAgent: ['generous of you {f}', 'nice offering {f}!', '{f} going all in for {fest}', 'good on you {f}'],
+  /** At the close, the most generous giver is toasted. {f} = name, {fest}. */
+  toast: ['a toast to {f}, the most generous hand at {fest}!', 'three cheers for {f}. {fest} owes you', '{f} gave the most this year. drinks are on me'],
+};
 
 export const SEASON_HP_MUL = 1.25;
 /** Restless monsters: xp bonus. */
@@ -76,6 +94,7 @@ export const SEASONS: SeasonDef[] = [
       name: 'The Tapping',
       purpose: 'Sap and timber stacked at the town well, to raise the new Sapwake pole.',
       keepsake: 'Sapwake Garland',
+      flourish: { name: 'Garland Crown', desc: 'A ring of sap-gold leaves that turns slowly above your head.' },
       offerLines: [
         'Hung {qty} {mat} on the {fest} pile. The pole will stand this year.',
         'There, {qty} {mat} for {fest}. Smells like spring already.',
@@ -107,6 +126,7 @@ export const SEASONS: SeasonDef[] = [
       name: 'The Banking of Coals',
       purpose: 'Ore and stone heaped into the town kiln, so it burns through the Cinderwane.',
       keepsake: 'Kiln-Ash Token',
+      flourish: { name: 'Kiln Embers', desc: 'Warm motes of kiln-ash that drift up around you and never burn.' },
       offerLines: [
         '{qty} {mat} into the kiln for {fest}. Keep it warm, smiths.',
         'Gave {qty} {mat} to the coals. That is my share.',
@@ -138,6 +158,7 @@ export const SEASONS: SeasonDef[] = [
       name: 'The Lantern Wake',
       purpose: 'Fish and pearls set on reed rafts with lanterns, floated down the Greyrun mist.',
       keepsake: 'Reed Lantern',
+      flourish: { name: 'Reed Lantern', desc: 'A small reed lantern that floats at your shoulder and sways as you walk.' },
       offerLines: [
         'Floated {qty} {mat} down the river for {fest}. Pretty sight.',
         '{qty} {mat} on the rafts. May the mist go easy on us.',
@@ -169,6 +190,7 @@ export const SEASONS: SeasonDef[] = [
       name: 'The Quiet Weaving',
       purpose: 'Herbs woven into frost-wreaths for every door in town, to keep the long cold gentle.',
       keepsake: 'Frost Wreath',
+      flourish: { name: 'Frost Halo', desc: 'Quiet flakes that circle you and settle on nothing.' },
       offerLines: [
         'Wove {qty} {mat} into the {fest} wreaths. Fingers are numb.',
         '{qty} {mat} for the wreaths. The south gate still needs one.',

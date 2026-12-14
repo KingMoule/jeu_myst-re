@@ -24,7 +24,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Cultivation 3.0: Granary orders in the Chronicle, seasonal crop orders, watch Moonbarley price (6g in one diag run).
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
-- [ ] Seasons 3.0: Sapgold Bead trades far under base value; festival cosmetics for keepsakes; agents remember festival generosity (bonds).
+- [x] v0.39.0 — Seasons 3.0: festival flourishes, remembered generosity, Sapgold Bead market fix.
+- [ ] Seasons 4.0: Sapgold still near floor for the first ~6h of a season; more flourish styles; visual-check flourishes on mobile.
 
 
 ## Simulation / MMO feel
