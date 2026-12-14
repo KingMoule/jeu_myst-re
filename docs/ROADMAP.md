@@ -7,7 +7,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 
 ## Content
-- [ ] Dungeon depth 2.0: floor modifiers/biomes every 5 floors, checkpoints, delve keys as a market good, party delves.
+- [ ] Dungeon 3.0: delve keys as a market good, party delves, agents use checkpoints, more biomes/modifiers.
 
 - [ ] Contracts 2.0: higher-tier/gear contracts, reputation with patrons, weekly grand contract.
 - [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
@@ -38,6 +38,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.18 — Hollow Stair biomes (7) + modifiers (7) every 5 depths, checkpoints and a start-depth choice.
 - [x] v0.17.1 — QA on guilds, potion quick-slot, long sims; damaged guild saves repaired.
 - [x] v0.17 — Vault QoL: town stations draw inputs from the Vault, renamable chambers, drag & drop.
 - [x] v0.16 — Guilds: agent-founded guilds with tags, banks, [Guild] chat, Realm › Guilds board; the player can join or found one.
