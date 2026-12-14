@@ -10,6 +10,7 @@ import { ABILITIES, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
 import { countMat, removeMat } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
+import { durability, isBroken, maxDurability, playerRepairAll, playerRepairables, repairAllCost } from '../game/repair';
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { contractTitle, playerHandIn } from '../game/contracts';
@@ -240,7 +241,9 @@ export class UI {
       ${it.armor ? `<div>${it.armor} Armor</div>` : ''}
       ${it.hp ? `<div>+${it.hp} Max Health</div>` : ''}
       ${it.affixes.map((a) => `<div class="aff">${affixText(a.stat, a.value)}</div>`).join('')}
+      ${isBroken(it) ? '<div class="bad">Broken — gives no stats until repaired</div>' : ''}
       <hr><div class="${this.g.level('combat') >= req ? 'dim' : 'bad'}">Requires Combat ${req}</div>
+      <div class="${isBroken(it) ? 'bad' : durability(it) / maxDurability(it) < 0.25 ? 'bad' : 'dim'}">Durability ${Math.ceil(durability(it))}/${maxDurability(it)}</div>
       <div class="dim">Power ${pw} · Est. value ${fmtGold(itemValue(it))}</div>
       ${it.crafter ? `<div class="dim">Crafted by ${escapeHtml(it.crafter)}</div>` : ''}
       ${cmp}${extra}`;
@@ -735,11 +738,16 @@ export class UI {
     const stock = g.vendorStock()
       .map((s) => `<div class="recipe"><span class="ic">${MAT[s.id].icon}</span><div style="flex:1">${MAT[s.id].name} <span class="dim">(heals ${MAT[s.id].heal})</span></div><span class="gold">${s.price}g</span><button data-b="${s.id}" data-n="1">Buy 1</button><button data-b="${s.id}" data-n="10">Buy 10</button></div>`)
       .join('');
+    const rItems = playerRepairables(g);
+    const rcost = repairAllCost(rItems);
     const el = this.stationShell(
       'General Goods',
       `<p class="dim">"I'll buy anything you drag in here. Not for much, mind." — Shift-click or right-click items in your bags to sell them.</p>${stock}
-       <div class="row" style="margin-top:10px"><button id="selljunk">Sell all Common gear</button><span class="dim" style="font-size:11px">Rarer gear usually sells for far more at the Trading Post.</span></div>`,
+       <div class="row" style="margin-top:10px"><button id="selljunk">Sell all Common gear</button><span class="dim" style="font-size:11px">Rarer gear usually sells for far more at the Trading Post.</span></div>
+       <div class="row" style="margin-top:10px"><button id="repairall"${rcost > 0 && g.p.gold >= rcost ? '' : ' disabled'}>Repair all${rcost > 0 ? ` (${fmtGold(rcost)})` : ''}</button><span class="dim" style="font-size:11px">${rcost > 0 ? `${rItems.length} worn item${rItems.length > 1 ? 's' : ''}. Broken gear gives no stats.` : 'Your gear is in good shape.'}</span></div>`,
     );
+    const rb = $('#repairall', el) as HTMLElement | null;
+    if (rb) rb.onclick = () => playerRepairAll(g);
     el.querySelectorAll<HTMLElement>('[data-b]').forEach((b) => (b.onclick = () => g.buyFromVendor(b.dataset.b!, +b.dataset.n!)));
     ($('#selljunk', el) as HTMLElement).onclick = () => {
       g.p.inv.forEach((e, i) => {

@@ -212,6 +212,8 @@ export interface Item {
   hp: number;
   name: string;
   crafter?: string;
+  /** Current durability; missing = full (see game/repair.ts). 0 = Broken (no stats). */
+  dur?: number;
 }
 
 /** A single inventory slot: either a stack of materials or a unique item. */

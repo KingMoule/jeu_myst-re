@@ -11,6 +11,7 @@ import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } 
 import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOrder } from './market';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
+import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, lowestDurFrac, wearAll, wearItem, wearRandom } from './repair';
 import { agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
@@ -360,6 +361,7 @@ export class Sim {
 
   private rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false) {
     a.kills++;
+    if ((a.gear.weapon && wearItem(a.gear.weapon, KILL_WEAR)) || wearRandom(this.r, a.gear, HIT_WEAR * 3)) this.restat(a);
     this.addXp(a, 'combat', xp);
     a.gold += gold;
     this.g.ledger('in', 'monster gold', gold);
@@ -436,6 +438,7 @@ export class Sim {
     const lost = Math.floor(a.gold * 0.1);
     a.gold -= lost;
     this.g.ledger('out', 'death', lost);
+    if (wearAll(a.gear, DEATH_WEAR).length) this.restat(a);
     a.hp = this.stats(a).maxHp;
     this.placeInTown(a, 3);
     const rt = this.runtime(a);
@@ -590,7 +593,11 @@ export class Sim {
         if (!a) continue;
         a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.9 : 1.1));
       }
-      for (const a of this.agents) if (a.online) this.upkeep(a, 5);
+      for (const a of this.agents) {
+        if (!a.online) continue;
+        this.upkeep(a, 5);
+        if (Math.abs(a.x - TOWN_X) < 12 && Math.abs(a.y - TOWN_Y) < 12) this.repairGear(a, 0.75);
+      }
       this.marketChatter();
       const posted = g.s.contracts.nextId;
       if (tickContracts(g.s).length || posted !== g.s.contracts.nextId) g.emit('contracts');
@@ -1126,7 +1133,18 @@ export class Sim {
     } else this.chat(a, 'enchantFail', { op: 'ascend' });
   }
 
-  /** Wealth-proportional sink: repairs, rent, consumables. Rich adventurers spend more. */
+  /** Mend worn gear at the smith when anything drops below `below` of its max (gold destroyed: `repair`). */
+  private repairGear(a: AgentState, below: number) {
+    if (lowestDurFrac(a.gear) >= below) return;
+    const cost = agentRepair(a.gear, a.gold);
+    if (cost <= 0) return;
+    a.gold -= cost;
+    this.g.ledger('out', 'repair', cost);
+    this.restat(a);
+    if (cost >= 40 && this.r.chance(0.12)) this.chat(a, 'repairBill', { gold: Math.round(cost) });
+  }
+
+  /** Wealth-proportional sink: rent, consumables. Rich adventurers spend more. */
   private upkeep(a: AgentState, dt: number) {
     const excess = a.gold - 500;
     if (excess <= 0) return;
@@ -1212,6 +1230,7 @@ export class Sim {
         if (!a.online) continue;
         this.abstractAct(a, step);
         this.upkeep(a, step);
+        this.repairGear(a, 0.6);
         if (this.r.chance(0.5)) this.tradeAtPost(a);
       }
       if (now > g.s.nextAgentAt) {
@@ -1305,6 +1324,7 @@ export class Sim {
         const lost = Math.floor(a.gold * 0.1);
         a.gold -= lost;
         this.g.ledger('out', 'death', lost);
+        if (wearAll(a.gear, DEATH_WEAR).length) this.restat(a);
       }
     } else if (roll < fightW + craftW) {
       this.agentEnchantTick(a);
