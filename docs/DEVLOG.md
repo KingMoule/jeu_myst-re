@@ -220,3 +220,9 @@
   the Chronicle records the outcome (offline too). No gold paid out.
 - Agents seek and buy the season's tonic (Sapwake tonic trades went 2 → 72 in diag). Restless monsters keep +35% XP but
   only +6% gold. Optional `season.fest`/`season.keepsakes`. Tests: tests/seasons2.test.ts.
+
+## v0.27.0 — 2026-12-14 — Touch play
+- Tap acts like left-click, drag walks with an on-screen stick, pinch zooms; long-press opens item menus, tap shows
+  tooltips (src/ui/touch.ts). Map and chat-fold buttons on touch screens.
+- At ≤700px panels become full-width bottom sheets, HUD compacts, controls ≥40px. Desktop unchanged.
+  Gesture logic tested in tests/touch.test.ts; checked in Chromium (iPhone 13 emulation + desktop).
