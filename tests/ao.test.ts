@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AO_MIN, AO_ROWS, PX, aoAt, voxelFromPixels } from '../src/render/three/voxel';
-import { contactShaders } from '../src/render/three/world3d';
+import { contactShaders, cornerShade } from '../src/render/three/world3d';
 import { MAP_W, T, type World } from '../src/game/world';
 
 /** A solid w×h block of one colour. */
@@ -46,6 +46,10 @@ describe('contact shading', () => {
     const tiles = new Map<string, number>([['5,5', T.WALL], ['6,5', T.BRIDGE]]);
     const w = {
       tile: (x: number, y: number) => tiles.get(`${x},${y}`) ?? T.GRASS,
+      decor: [
+        { x: 30, y: 30, kind: 'tree' },
+        { x: 31, y: 30, kind: 'flower' },
+      ],
       stations: [
         { id: 'forge', bx: 10, by: 10, w: 3, h: 2 },
         { id: 'field', bx: 20, by: 20, w: 3, h: 3 },
@@ -53,11 +57,22 @@ describe('contact shading', () => {
     } as unknown as World;
     const g = contactShaders(w);
     const at = (x: number, y: number) => g[y * MAP_W + x];
-    expect(at(5, 5)).toBe(1);
+    expect(at(5, 5)).toBe(2);
     expect(at(6, 5)).toBe(0); // a bridge is flat
-    expect(at(10, 10) + at(12, 11)).toBe(2);
+    expect(at(10, 10) + at(12, 11)).toBe(4);
+    expect(at(30, 30)).toBe(1); // a tree shades at half weight
+    expect(at(31, 30)).toBe(0); // flowers do not
     expect(at(13, 10) + at(10, 12)).toBe(0);
     expect(at(21, 21)).toBe(0); // fields are open ground
     expect(contactShaders(w)).toBe(g); // cached per world
+  });
+
+  it('corner shade: whole walls match the table, half weights fall in between', () => {
+    expect(cornerShade(0)).toBe(1);
+    expect(cornerShade(2)).toBeCloseTo(0.74);
+    expect(cornerShade(8)).toBeCloseTo(0.58);
+    const half = cornerShade(1);
+    expect(half).toBeLessThan(1);
+    expect(half).toBeGreaterThan(0.74);
   });
 });
