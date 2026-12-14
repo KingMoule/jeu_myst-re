@@ -814,7 +814,7 @@
   there, so one pass per frame), stepping down with adaptive quality; braziers flicker and shed embers. Merged with
   this session's lamp moths (`lamp(..., fire, moths = !fire)`) and the quality step-up (`applyQuality` both ways).
 
-## vNEXT — 2026-12-14 — Polish: monsters keel over, the player reels (local session)
+## v0.79.0 — 2026-12-14 — Polish: monsters keel over, the player reels (local session)
 - Owner priority 2 (graphics/feel). A monster drawn last frame that dies now falls instead of vanishing: it tips back
   around its foot with a lean away from the last blow, bounces a little, lies a beat, then sinks and fades (1 s;
   `toppleAt`, `World3D.topple` with a pooled see-through mesh for the fade; classic 2D folds the sprite down). Up to 24

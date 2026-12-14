@@ -43,7 +43,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Perf 3d: beliefs read/write over 121 materials per visit (~4%), GC from Object.entries in tradeAtPost (~7%),
   gear shopping itemPower per listing (~2%). (The background-tab catch-up is sliced since v0.74.1.)
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
-- [x] vNEXT — Hover 3.0 (part): a model tinted past white also glows by the excess (`withTintGlow` on the sprite
+- [x] v0.79.0 — Hover 3.0 (part): a model tinted past white also glows by the excess (`withTintGlow` on the sprite
   materials, instanced and batched): hover tints show on dark models, a hit flash reads at night, lantern glass glows;
   stronger after dark and below ground (`uGlowK` 0.3 → 0.7).
 - [ ] Hover 4.0: outline for station houses, hover adventurers once clicking one does something (inspect/trade/invite).
@@ -122,7 +122,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.71.0 — Combat feel 2: monsters recoil from every blow (away from whoever they fight, adventurers' blows too) and
   spring back (`knockCurve`); a crit hits harder and freezes the monster mid-recoil for 70 ms (hit-stop) with a tiny
   camera kick. Purely visual, both views.
-- [x] vNEXT — Combat feel 3: monsters keel over when they die instead of vanishing (tip back with a lean away from
+- [x] v0.79.0 — Combat feel 3: monsters keel over when they die instead of vanishing (tip back with a lean away from
   the last blow, a small bounce, then sink and fade over 1 s; 3D `World3D.topple`, classic 2D folds the sprite down),
   the player reels away from the striker when hurt, bosses take a third of the push and a crit on one shakes the camera.
 - [ ] Combat feel 4: adventurers keel over too when downed; a boss's death lasts longer with a burst of light.
