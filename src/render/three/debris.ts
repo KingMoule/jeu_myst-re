@@ -24,6 +24,14 @@ export interface Particle {
   r: number;
   g: number;
   b: number;
+  /** Size grows by this factor over its life (smoke puffs). */
+  grow?: number;
+  /** Random drift strength (fireflies), units/s². */
+  wob?: number;
+  /** Blink speed: size pulses (fireflies). */
+  blink?: number;
+  /** A firefly (counted to keep a steady swarm). */
+  fly?: boolean;
 }
 
 export interface BurstOpts {
@@ -52,6 +60,13 @@ export function stepParticles(ps: Particle[], dt: number): void {
       continue;
     }
     p.vy -= p.grav * dt;
+    if (p.wob) {
+      // a lazy wander: steer along a slowly turning heading, damped so it never runs off
+      const a = p.t * 1.3 + p.spin * 3;
+      p.vx = p.vx * (1 - dt) + Math.cos(a) * p.wob * dt;
+      p.vz = p.vz * (1 - dt) + Math.sin(a * 0.8) * p.wob * dt;
+      p.vy = p.vy * (1 - dt) + Math.sin(a * 1.7) * p.wob * 0.4 * dt;
+    }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.z += p.vz * dt;
@@ -69,7 +84,11 @@ export function stepParticles(ps: Particle[], dt: number): void {
 /** Size of a particle at its age: full most of its life, then shrinks away. */
 export function particleScale(p: Particle): number {
   const k = p.t / p.life;
-  return k < 0.6 ? p.size : p.size * Math.max(0, 1 - (k - 0.6) / 0.4);
+  let s = k < 0.6 ? p.size : p.size * Math.max(0, 1 - (k - 0.6) / 0.4);
+  if (p.grow) s *= 1 + p.grow * Math.min(k, 0.6);
+  if (p.blink) s *= 0.55 + 0.45 * Math.sin(p.t * p.blink + p.spin * 5);
+  if (k < 0.08 && (p.grow || p.blink)) s *= k / 0.08; // puffs and fireflies fade in
+  return s;
 }
 
 export class Debris {
@@ -82,8 +101,10 @@ export class Debris {
   private s = new THREE.Vector3();
   private c = new THREE.Color();
 
-  constructor() {
-    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), MAX_PARTICLES);
+  /** `unlit` particles ignore the light (sparks and fireflies stay bright at night). */
+  constructor(unlit = false) {
+    const mat = unlit ? new THREE.MeshBasicMaterial({ fog: false }) : new THREE.MeshLambertMaterial();
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, MAX_PARTICLES);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     this.mesh.setColorAt(0, this.c.setRGB(1, 1, 1));
@@ -115,6 +136,19 @@ export class Debris {
         b: this.c.b * glow,
       });
     }
+  }
+
+  /** Add one particle as given (emitters: smoke, fireflies). */
+  emit(p: Particle) {
+    if (this.ps.length >= MAX_PARTICLES) return;
+    this.ps.push(p);
+  }
+
+  /** How many fireflies are alive. */
+  flies(): number {
+    let n = 0;
+    for (const p of this.ps) if (p.fly) n++;
+    return n;
   }
 
   /** Set the floor height every new particle of the last burst bounces on. */

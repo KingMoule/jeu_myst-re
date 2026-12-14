@@ -52,7 +52,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   direction move over the day (long shadows at dawn/dusk), moonlit nights, lamps and their glows grow after dusk, a
   dim lantern around the player at night; classic 2D gets a warm/blue tint with lamps shining through it.
 - [x] v0.58.0 — Lit windows at night (additive panes + halo in 3D, glow through the tint in 2D); a sun/moon sky dial on the minimap.
-- [ ] Night 2.0: agents carry lanterns at night, chimney smoke, fireflies near water.
+- [x] v0.65.0 — Night 2.0a: chimney smoke (voxel puffs from the forge and hearth chimneys) and fireflies at night
+  (unlit blinking particles over the grass, mostly near water); level-up sparks are unlit too.
+- [ ] Night 2.0b: adventurers carry lanterns at night (a warm glow on the ground), moths around town lamps.
 - [ ] Ambient occlusion: vertex AO on voxels, darker ground at the foot of walls and houses.
 - [ ] Water polish: shore foam, lava glow (emissive), ripples as 3D rings.
 - [x] v0.61.0 — Effects in 3D: voxel particles (one draw call, render/three/debris.ts) for monster deaths (in the

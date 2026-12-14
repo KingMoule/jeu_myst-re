@@ -44,3 +44,22 @@ describe('voxel debris', () => {
     }
   });
 });
+
+describe('ambient particles', () => {
+  it('smoke puffs fade in, grow, then shrink away', () => {
+    const p = part({ grow: 1.6, life: 3, size: 0.1 });
+    expect(particleScale({ ...p, t: 0 })).toBe(0);
+    const mid = particleScale({ ...p, t: 1.5 });
+    expect(mid).toBeGreaterThan(0.1);
+    expect(particleScale({ ...p, t: 2.99 })).toBeLessThan(mid / 4);
+  });
+
+  it('fireflies wander but stay near where they were born', () => {
+    const ps = [part({ y: 0.5, vx: 0, vy: 0, grav: 0, wob: 0.9, life: 8, blink: 4, floor: 0 })];
+    for (let i = 0; i < 400; i++) stepParticles(ps, 0.016);
+    expect(ps.length).toBe(1);
+    expect(Math.hypot(ps[0].x, ps[0].z)).toBeLessThan(3);
+    expect(ps[0].y).toBeGreaterThanOrEqual(0);
+    expect(particleScale(ps[0])).toBeGreaterThanOrEqual(0);
+  });
+});
