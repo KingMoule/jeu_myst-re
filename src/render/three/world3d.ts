@@ -16,6 +16,7 @@ import { voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
+import { SwingTrails } from './trails';
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
 import { blockHeight, cornerHeight, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, shoreField, ticks, WATER_Y, type LavaPool } from './water';
@@ -53,6 +54,8 @@ const RIPPLES = 32;
 
 /** Things held in a hand: thin, and no contact shading (their lowest pixel is not on the ground). */
 const HELD: VoxelOpts = { maxHalf: 1, ao: false };
+/** How far (tiles) a motion trail is pulled toward the camera, so the body it sweeps across never hides it. */
+const TRAIL_PULL = 0.45;
 
 /** Ground-corner shading by how many of the 4 tiles around a corner stand up (walls, rocks, houses). */
 const CORNER_AO = [1, 0.74, 0.62, 0.58, 0.58];
@@ -330,6 +333,8 @@ export class World3D {
   private debris = new Debris();
   /** Unlit particles: sparks, fireflies. */
   private sparks = new Debris(true);
+  /** Motion trails behind swung blades: one draw call. */
+  private trails = new SwingTrails();
   /** Chimney tops of the built houses (smoke), with their emit timers. */
   private smoke: { x: number; y: number; z: number; t: number; dark: boolean }[] = [];
   private delve = false;
@@ -506,7 +511,7 @@ export class World3D {
     this.decalMesh.rotation.x = -Math.PI / 2;
     this.decalMesh.renderOrder = 2;
     this.scene.add(this.decalMesh);
-    this.scene.add(this.debris.mesh, this.sparks.mesh, this.mixed.mesh);
+    this.scene.add(this.debris.mesh, this.sparks.mesh, this.mixed.mesh, this.trails.mesh);
   }
 
   /** Ground-layer canvas point for a world point. Its rows are squeezed like the view, so 2D ellipses keep their look. */
@@ -630,6 +635,7 @@ export class World3D {
     for (const b of this.batches.values()) b.n = 0;
     this.ghostN = 0;
     this.beamN = 0;
+    this.trails.begin();
     this.beginDecal();
   }
 
@@ -755,6 +761,7 @@ export class World3D {
       }
     }
     this.mixed.end();
+    this.trails.end();
     for (let i = this.ghostN; i < this.ghosts.length; i++) this.ghosts[i].visible = false;
     for (let i = this.beamN; i < this.beams.length; i++) this.beams[i].visible = false;
     if (this.terrain.size > MAX_CHUNKS) {
@@ -1286,6 +1293,20 @@ export class World3D {
     this.m4.premultiply(this.m4b.makeScale(1, VS, 1));
     this.m4.premultiply(this.m4b.makeTranslation(x, this.groundAt(x, y) + h * VS, y + dz));
     this.instance(geo, tint);
+  }
+
+  /**
+   * A motion trail this frame, placed like held(): the arc of radius `r` (tiles, in the item's plane) around the grip
+   * at height `h` over (x, y), `dz` in front, from polar angle `a0` (tail) to `a1` (head); `k` its strength.
+   */
+  trail(x: number, y: number, h: number, dz: number, r: number, a0: number, a1: number, k: number, color: THREE.Color) {
+    const cy = this.groundAt(x, y) + h * VS;
+    const cz = y + dz;
+    // pulled toward the camera along its line of sight: the same place on screen, but in front of the head and body
+    // the blade sweeps across (things standing truly in front still cover it)
+    const c = this.camera.position;
+    const k2 = TRAIL_PULL / Math.max(1e-3, Math.hypot(c.x - x, c.y - cy, c.z - cz));
+    this.trails.add(x + (c.x - x) * k2, cy + (c.y - cy) * k2, cz + (c.z - cz) * k2, r, a0, a1, VS, k, color);
   }
 
   private instance(geo: THREE.BufferGeometry, tint?: THREE.Color) {
