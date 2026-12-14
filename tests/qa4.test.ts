@@ -152,7 +152,7 @@ describe('QA4: guilds over time', () => {
     for (let i = 0; i < 600; i++) g.update(0.25);
     checkGuilds(g);
     expect(Math.abs(unaccounted(g) - u0)).toBeLessThan(1);
-  });
+  }, 120_000); // a simulated week: ~15 s alone, slower when the whole suite runs in parallel
 
   it('save/load keeps guilds, membership lookups and the player tag', () => {
     const g = warmed();

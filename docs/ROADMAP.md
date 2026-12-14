@@ -12,7 +12,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   models (same surfaces, −58% triangles in town: 456k → 193k), one reused haze object.
   Baseline (dev laptop, 84 adventurers / 33 online): live sim 0.125 ms/step (3.8 µs per online adventurer),
   catch-up 13 ms per adventurer for 6 h away. The sim has lots of headroom for a bigger population.
-- [ ] Perf 2: 3D draw calls (~320 in town, shadow pass doubles them): merge static decor per chunk, skip far/occluded
+- [x] v0.64.0 — Perf 2b: each building is a few meshes (solid parts merged with vertex colors, all window panes in one
+  mesh, all halos in another): town view 229 → 185 draw calls by day, fewer still at night.
+- [ ] Perf 2c: 3D draw calls (~320 in town, shadow pass doubles them): merge static decor per chunk, skip far/occluded
   instances, fewer per-frame allocations in the 2D overlay (gradients, labels).
 - [ ] Population 1: raise the realm's adventurer count and peak online count in steps (with Perf 1 budgets and a diag
   run each step); new arrivals spread over all zones.
