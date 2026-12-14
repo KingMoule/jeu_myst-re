@@ -18,7 +18,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
 - [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.
-- [ ] Trapping 3.0: warren raids by monsters (never punishing), Hearthroot Mash oversupply, rare goods demand.
+- [x] v0.38.0 — Trapping 3.0: warren raids, Hearthroot Mash sink, rare critter goods demand.
+- [ ] Trapping 4.0: Tracker's Draught & Hushwing still rarely trade; raids in offline catch-up?
 - [x] v0.33.0 — Cultivation 2.0: plot clicks beat calm critters, Hearthroot stew/rootmend, Granary Orders.
 - [ ] Cultivation 3.0: Granary orders in the Chronicle, seasonal crop orders, watch Moonbarley price (6g in one diag run).
 

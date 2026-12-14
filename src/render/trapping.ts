@@ -1,6 +1,8 @@
 import { TRAP_TIER } from '../data/trapping';
 import type { Game } from '../game/game';
 import { snareCatches } from '../game/trapping';
+import { raidedWarren } from '../game/raids';
+import { RAID_COLOR } from '../data/trapping';
 import { snareSprite, warrenSprite } from './sprites';
 
 type Drawable = { y: number; f: () => void };
@@ -16,6 +18,7 @@ export function warrenDrawables(
   const out: Drawable[] = [];
   const now = Date.now();
   const mine = new Map((g.p.snares ?? []).map((s) => [s.w, s]));
+  const raided = raidedWarren(g);
   for (const w of g.world.warrens) {
     if (!inView(w.x, w.y)) continue;
     const t = TRAP_TIER[w.tier];
@@ -30,6 +33,7 @@ export function warrenDrawables(
           draw(snareSprite(t.fur, n > 0), w.x + 0.85, w.y + 0.85);
           if (n > 0) badge(`${n}`, w.x + 0.95, w.y + 0.3, '#ffe6a8');
         }
+        if (raided === w.i) badge('Raid!', w.x + 0.5, w.y - 0.35, RAID_COLOR);
       },
     });
   }

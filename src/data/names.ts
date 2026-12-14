@@ -47,6 +47,7 @@ export const CHAT = {
   newPlayer: ['new here, any tips?', 'hello! just started', 'first day, where do I go?'],
   trapline: ['checked my snares, {qty} {good} for the bag', 'a {critter} walked right into it. {qty} {good}', 'anyone buying {good}? got {qty} off the trap line', 'the {critter}s are busy today, {qty} {good} so far', 'snares came up with {qty} {good}, worth the walk'],
   traprare: ['a {critter} in my snare!! {good} for sale soon', 'never seen a {critter} up close before. {good}, anyone?', 'the bait worked. a {critter}, finally', 'rare catch today: {critter}. selling the {good}'],
+  trapraid: ['raiders at my warren, the critters all went to ground. moving my line', 'nothing in the snares, a {mob} pack is digging up the {warren}', '{mob}s at the {warren}. not checking snares with those around'],
   trapworn: ['my {kit} finally gave out. off to the workbench', 'need a new {kit}, anyone selling?', 'wore my {kit} to threads on that line'],
   granary: ['dropped {qty} {mat} off for {patron}. easy {gold}g', 'filled a granary order, {qty} {mat}. they pay better than the post', 'the order post by the field wanted {qty} {mat}, had them in my bag', '{patron} will eat well tonight. {qty} {mat} delivered'],
   harvest: ['pulled {qty} {crop} out of the field, not bad', 'the field gave me {qty} {crop} today', 'anyone need {crop}? just harvested {qty}', 'back from the field with {qty} {crop}, my back hurts', '{qty} {crop}, all mine. the soil out there is good'],

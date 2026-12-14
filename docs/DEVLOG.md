@@ -339,3 +339,11 @@
 - Adventurer bags no longer keep 0-count stacks after hand-ins, gear orders or offline fights; damaged adventurer
   counters, XP, missing player stats and broken/duplicate roster entries are fixed on load.
 - 10 seeded scenarios in tests/qa11.test.ts. Note: price history caps at 400/material; save ~1.3 MB after 4 days.
+
+## v0.38.0 — 2026-12-14 — Trapping 3.0: warren raids, mash sink, rare goods demand
+- Monster packs now raid warrens (runtime-only, src/game/raids.ts): announced in chat, marked on map and minimap.
+  Adventurers nearby answer the call; defenders with ≥10% damage get warren goods and a chance at the rare good.
+  Player snares are never touched; unanswered packs slink off. Optional `stats.raids`.
+- Hearthroot Mash glut fixed: cooks stop mashing while the post is flooded; field hands work mash into the commons
+  rows for +1 crop (diag 3.2g → 16g). Trappers keep a rare critter good as a lucky charm; draughts wanted more widely.
+  Tests: tests/trapping3.test.ts.
