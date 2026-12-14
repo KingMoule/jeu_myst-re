@@ -73,6 +73,17 @@ describe('lanterns', () => {
     expect(lanternGlow(0.55)).toBeLessThan(1);
     expect(lanternGlow(1)).toBe(1);
   });
+
+  it('stay dark inside the town walls (the lamp posts light the streets) and fade in past them', async () => {
+    const { lanternOutside } = await import('../src/render/renderer');
+    const { TOWN_X, TOWN_Y, TOWN_R } = await import('../src/game/world');
+    expect(lanternOutside(TOWN_X, TOWN_Y)).toBe(0);
+    expect(lanternOutside(TOWN_X + TOWN_R - 1, TOWN_Y)).toBe(0);
+    const edge = lanternOutside(TOWN_X, TOWN_Y + TOWN_R + 0.5);
+    expect(edge).toBeGreaterThan(0);
+    expect(edge).toBeLessThan(1);
+    expect(lanternOutside(TOWN_X - TOWN_R - 5, TOWN_Y)).toBe(1);
+  });
 });
 
 describe('moths', () => {

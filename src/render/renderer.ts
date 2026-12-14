@@ -4,7 +4,7 @@ import { MAT, RARITY_COLORS } from '../data/items';
 import type { Game, Monster } from '../game/game';
 import { burrowed } from '../game/behaviors';
 import type { AgentState } from '../game/state';
-import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type Station } from '../game/world';
+import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type Station } from '../game/world';
 import { fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
@@ -46,6 +46,12 @@ function hash01(s: string): number {
 /** Lantern glow strength for a night factor (0 by day, 1 deep in the night). */
 export function lanternGlow(night: number): number {
   return Math.max(0, Math.min(1, (night - LANTERN_FROM) / LANTERN_RAMP));
+}
+
+/** Inside the town walls the lamp posts light the streets: lanterns are lit only past them (a 2-tile fade). */
+export function lanternOutside(x: number, y: number): number {
+  const d = Math.max(Math.abs(x - TOWN_X), Math.abs(y - TOWN_Y)) - (TOWN_R - 0.5);
+  return Math.max(0, Math.min(1, d / 2));
 }
 
 /** Chip colors for a gathering node id (wood, stone and ore, leaves and petals, water). */
@@ -1694,7 +1700,7 @@ export class Renderer implements Host3D {
 
   /** After dark, a lantern swinging in the off hand and a warm pool of light on the ground around it. */
   private lantern(x: number, y: number, face: number, seed: number) {
-    const k = this.g.delve ? 0 : lanternGlow(this.night);
+    const k = this.g.delve ? 0 : lanternGlow(this.night) * lanternOutside(x, y);
     if (k <= 0) return;
     const lx = x - face * 0.27;
     const ly = y + 0.04;
