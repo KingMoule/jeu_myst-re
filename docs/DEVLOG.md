@@ -131,3 +131,8 @@
   optional `p.stats.quaffs/repairs/worldBosses`). Potion quick-slot (E) drinks the best-fitting draught (12s cd).
 - New tonics Thornveil Draught (ward: less damage taken, cap 60%) and Heartbeat Cordial (regen, uses a Colossus
   Heartstone): heartstone avg 53 → 119. Tier-5 recipe inputs are wanted at 2× (not 10×) so philters still trade.
+
+## v0.15.1 — 2026-12-14 — QA: durability, uniques, world bosses
+- Fixed: broken uniques/set pieces still gave powers and set bonuses; repairing (or any station check) inside the
+  Hollow Stair threw. Hardened: non-finite hits ignored, boss HP never NaN, offline world-boss catch-up bounded to
+  100 missed slots per step. 12 seeded scenarios in tests/qa3.test.ts.

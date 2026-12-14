@@ -398,6 +398,7 @@ export class Game {
     const srcLvl = src === 'player' ? this.level('combat') : levelForXp(this.sim.byId(src)?.xp.combat ?? 0);
     if (src === 'player') amount *= powerDamageMul(this, m);
     const dealt = Math.max(1, eliteAbsorb(m, amount * (1 - armorReduction(m.armor, srcLvl))));
+    if (!Number.isFinite(dealt)) return; // a NaN/Infinity hit would poison hp and contribution
     m.hp -= dealt;
     m.flash = 0.12;
     m.contrib.set(src, (m.contrib.get(src) ?? 0) + dealt);
@@ -804,6 +805,7 @@ export class Game {
 
   nearStation(id: Station['id'], range = 3.2): boolean {
     const st = this.world.station(id);
+    if (!st) return false; // delve floors have no stations
     return dist(this.p.x, this.p.y, st.x + 0.5, st.y + 0.5) <= range;
   }
 

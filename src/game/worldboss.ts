@@ -147,7 +147,7 @@ const WB_FIGHT_SECONDS = 150;
  */
 export function wbMaxHp(level: number, crowdDps: number): number {
   const base = monsterStats(level, { hpMul: 70, dmgMul: 1 }).hp;
-  return Math.round(Math.max(base, crowdDps * WB_FIGHT_SECONDS));
+  return Math.round(Number.isFinite(crowdDps) ? Math.max(base, crowdDps * WB_FIGHT_SECONDS) : base);
 }
 
 function agentDps(g: Game, a: AgentState): number {
@@ -417,12 +417,17 @@ export function worldBossCoarse(g: Game) {
   }
   const w = ensureWorldBoss(g.s);
   const cur = Math.floor(g.now / WB_SLOT);
+  // a corrupt or ancient cursor must not turn one step into thousands of coarse fights
+  if (w.done < cur - COARSE_MAX_SLOTS) w.done = cur - COARSE_MAX_SLOTS;
   for (let slot = w.done + 1; slot <= cur; slot++) {
     if (slotStart(g.s.seed, slot) > g.now) break;
     w.done = slot;
     coarseFight(g, slotDef(slot));
   }
 }
+
+/** Most missed bosses resolved in one catch-up step (~3.5 days of world time). */
+const COARSE_MAX_SLOTS = 100;
 
 function coarseFight(g: Game, def: WorldBossDef) {
   const sim = g.sim;

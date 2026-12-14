@@ -74,9 +74,12 @@ export function rollSpecialDrop(r: RNG, ilvl: number, src: SpecialSource, magicF
 
 // ---------------------------------------------------------------- sets
 /** Equipped pieces per set id. */
+/** Broken gear (durability 0, see repair.ts) gives nothing: no stats, no set count, no power. */
+const broken = (it: Item) => it.dur !== undefined && it.dur <= 0;
+
 export function setCounts(equip: Partial<Record<Slot, Item>>): Record<string, number> {
   const c: Record<string, number> = {};
-  for (const it of Object.values(equip)) if (it?.setId && SET[it.setId]) c[it.setId] = (c[it.setId] ?? 0) + 1;
+  for (const it of Object.values(equip)) if (it?.setId && SET[it.setId] && !broken(it)) c[it.setId] = (c[it.setId] ?? 0) + 1;
   return c;
 }
 
@@ -91,7 +94,7 @@ export function computePowers(equip: Partial<Record<Slot, Item>>): Powers {
   const p: Powers = {};
   const give = (id: PowerId, v: number) => (p[id] = (p[id] ?? 0) + v);
   for (const it of Object.values(equip)) {
-    const u = it?.uniqueId ? UNIQUE[it.uniqueId] : undefined;
+    const u = it?.uniqueId && !broken(it) ? UNIQUE[it.uniqueId] : undefined;
     if (u) give(u.power, u.value);
   }
   for (const [id, n] of Object.entries(setCounts(equip))) for (const b of SET[id].bonuses) if (n >= b.n && b.power) give(b.power.id, b.power.value);
