@@ -1,6 +1,6 @@
 import type { SkillId } from './skills';
 
-export type StationId = 'forge' | 'hearth' | 'workbench';
+export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic';
 
 export interface Recipe {
   id: string;
@@ -16,7 +16,7 @@ export interface Recipe {
   name: string;
 }
 
-export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench' };
+export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic' };
 
 const TIERS = [
   { t: 1, lvl: 1, ore: 'ore_copper', bar: 'bar_copper', log: 'log_pine', plank: 'plank_pine', fish: 'fish_minnow', food: 'food_minnow', metal: 'Copper', wood: 'Pine' },
@@ -57,6 +57,19 @@ for (const T of TIERS) {
     RECIPES.push({ id: `wood_${g.base}_${T.t}`, station: 'workbench', skill: 'woodcraft', level: T.lvl + g.off, xp: Math.round(28 * xpMul * g.planks), time: 3.0, inputs, outGear: { base: g.base, tier: T.t }, name: `${T.wood} ${g.base}` });
   }
 }
+// Alchemy: herbs into healing draughts and timed tonics.
+const BREWS: { t: number; lvl: number; herb: string; heal: string; tonic: string; extra: { id: string; qty: number } }[] = [
+  { t: 1, lvl: 1, herb: 'herb_dawnpetal', heal: 'pot_heal_1', tonic: 'pot_swift', extra: { id: 'log_pine', qty: 1 } },
+  { t: 2, lvl: 15, herb: 'herb_mirewort', heal: 'pot_heal_2', tonic: 'pot_bark', extra: { id: 'hide', qty: 1 } },
+  { t: 3, lvl: 30, herb: 'herb_emberthistle', heal: 'pot_heal_3', tonic: 'pot_wrath', extra: { id: 'cinder', qty: 1 } },
+  { t: 4, lvl: 45, herb: 'herb_rimebell', heal: 'pot_heal_4', tonic: 'pot_sage', extra: { id: 'essence', qty: 1 } },
+];
+for (const B of BREWS) {
+  const xpMul = [0, 1, 2.6, 5.6, 11][B.t];
+  RECIPES.push({ id: `brew_heal_${B.t}`, station: 'alembic', skill: 'alchemy', level: B.lvl, xp: Math.round(16 * xpMul), time: 2.0, inputs: [{ id: B.herb, qty: 2 }], outMat: { id: B.heal, qty: 1 }, name: `Brew heal ${B.t}` });
+  RECIPES.push({ id: `brew_tonic_${B.t}`, station: 'alembic', skill: 'alchemy', level: B.lvl + 5, xp: Math.round(26 * xpMul), time: 2.6, inputs: [{ id: B.herb, qty: 2 }, B.extra], outMat: { id: B.tonic, qty: 1 }, name: `Brew tonic ${B.t}` });
+}
+
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 
 /** Item level for crafted gear depends on tier and crafter skill. */

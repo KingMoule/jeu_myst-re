@@ -36,6 +36,7 @@ export function newGame(name: string): GameState {
       created: Date.now(),
       stash: new Array(STASH_TAB_SIZE).fill(null),
       stashTabs: 1,
+      tonics: [],
     },
     agents: [],
     market: newMarket(),
@@ -70,6 +71,7 @@ export function migrate(raw: any): GameState {
   if (!Array.isArray(raw.player.stash)) raw.player.stash = fresh.player.stash;
   if (!(raw.player.stashTabs >= 1)) raw.player.stashTabs = 1;
   while (raw.player.stash.length < raw.player.stashTabs * STASH_TAB_SIZE) raw.player.stash.push(null);
+  if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
   for (const k of Object.keys(fresh.player.stats)) if (raw.player.stats[k] === undefined) raw.player.stats[k] = 0;
   for (const k of Object.keys(fresh.player.xp)) if (raw.player.xp[k] === undefined) raw.player.xp[k] = 0;
   for (const a of raw.agents) {

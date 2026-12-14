@@ -1,4 +1,5 @@
 import type { InvEntry, Item, Slot, StatId } from '../data/items';
+import { MAT } from '../data/items';
 import type { Personality } from '../data/names';
 import type { SkillId } from '../data/skills';
 import { SKILLS, levelForXp } from '../data/skills';
@@ -30,6 +31,14 @@ export interface PlayerState {
   /** Town Vault storage; length = stashTabs * STASH_TAB_SIZE. */
   stash: (InvEntry | null)[];
   stashTabs: number;
+  /** Active alchemy tonics (world-time expiry). Filled by migrate() for older saves. */
+  tonics?: ActiveTonic[];
+}
+
+export interface ActiveTonic {
+  /** Material id of the tonic drunk. */
+  id: string;
+  until: number;
 }
 
 export type AgentTaskKind = 'idle' | 'gather' | 'fight' | 'craft' | 'trade' | 'rift' | 'return';
@@ -205,6 +214,19 @@ export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): S
     gatherYield: add.gatherYield,
     craftSave: add.craftSave,
   };
+}
+
+/** Apply active tonics on top of computed stats (mutates and returns `st`). */
+export function applyTonics(st: Stats, tonics: ActiveTonic[] | undefined, now: number): Stats {
+  for (const t of tonics ?? []) {
+    const b = MAT[t.id]?.buff;
+    if (!b || t.until <= now) continue;
+    if (b.stat === 'dmgPct') st.dmg *= 1 + b.value / 100;
+    else if (b.stat === 'armorPct') st.armor = st.armor * (1 + b.value / 100) + b.value / 5;
+    else if (b.stat === 'gatherSpeed') st.gatherSpeed += b.value;
+    else if (b.stat === 'xpGain') st.xpGain += b.value;
+  }
+  return st;
 }
 
 export function totalLevel(xp: SkillXp): number {

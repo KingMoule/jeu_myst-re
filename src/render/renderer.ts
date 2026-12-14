@@ -3,7 +3,7 @@ import { MAT, RARITY_COLORS } from '../data/items';
 import type { Game, Monster } from '../game/game';
 import type { AgentState } from '../game/state';
 import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type Station } from '../game/world';
-import { humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
+import { herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { BASE } from '../data/items';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 
@@ -44,6 +44,12 @@ const ROCK_LOOK: Record<string, [string, string]> = {
   rock_iron: ['#6a6a70', '#c8c8d0'],
   rock_cobalt: ['#4f5560', '#4d82ec'],
   rock_star: ['#3a3a50', '#efe8ff'],
+};
+const HERB_LOOK: Record<string, [string, string, string]> = {
+  herb_dawnpetal: ['bloom', '#5f9a3a', '#f2d36b'],
+  herb_mirewort: ['spike', '#4f7a3a', '#9ad07a'],
+  herb_emberthistle: ['spike', '#5a5a3a', '#ff6a3a'],
+  herb_rimebell: ['bell', '#6a8aa0', '#d8e8ff'],
 };
 
 export class Renderer {
@@ -160,6 +166,7 @@ export class Renderer {
       vault: { roof: '#3a4a6b', wall: '#8a8a94', trim: '#d8c070' },
       board: { roof: '#5a3a22', wall: '#8a6a40', trim: '#e8d8a8' },
       contracts: { roof: '#3a2a1a', wall: '#6a4a2a', trim: '#d8b060' },
+      alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
     };
     const L = looks[st.id] ?? looks.market;
     if (st.id === 'board') {
@@ -237,6 +244,23 @@ export class Renderer {
     if (st.id === 'hearth') {
       ctx.fillStyle = '#5a4030';
       ctx.fillRect(ox + 6, oy - 6, 6, 10);
+    }
+    if (st.id === 'alembic') {
+      // copper still on the roof, and a row of coloured flasks by the door
+      ctx.fillStyle = '#b8703a';
+      ctx.fillRect(ox + W - 14, oy - 7, 7, 8);
+      ctx.fillRect(ox + W - 8, oy - 10, 2, 5);
+      ctx.fillRect(ox + W - 8, oy - 10, 6, 2);
+      ctx.fillStyle = '#e09a5a';
+      ctx.fillRect(ox + W - 13, oy - 6, 2, 3);
+      const flasks = ['#e86a6a', '#f0c84a', '#7a9a4a', '#9ad8ff'];
+      flasks.forEach((c, i) => {
+        const fx = ox + 3 + i * 5;
+        ctx.fillStyle = '#d8e8e0';
+        ctx.fillRect(fx + 1, oy + H - 9, 2, 2);
+        ctx.fillStyle = c;
+        ctx.fillRect(fx, oy + H - 7, 4, 5);
+      });
     }
   }
 
@@ -627,6 +651,15 @@ export class Renderer {
       this.shadow(cx, by - 0.1, 1.3);
       if (dep) this.drawSprite(treeSprite('stump', leaf, trunk), cx, by);
       else this.drawSprite(treeSprite(kind, leaf, trunk), cx, by, 1.15);
+    } else if (n.def.skill === 'herbalism') {
+      const [shape, leaf, flower] = HERB_LOOK[n.def.id] ?? HERB_LOOK.herb_dawnpetal;
+      const sway = dep ? 0 : Math.sin(this.t * 1.6 + n.x * 1.7 + n.y) * 0.03;
+      this.drawSprite(herbSprite(shape, leaf, flower, dep), cx + sway, by - 0.05);
+      if (!dep && n.def.id === 'herb_emberthistle' && Math.sin(this.t * 3 + n.y) > 0.9) {
+        const [sx, sy] = this.worldToScreen(cx + 0.1, by - 0.6);
+        this.ctx.fillStyle = '#ffb060';
+        this.ctx.fillRect(sx, sy, 2, 2);
+      }
     } else if (n.def.skill === 'mining') {
       const [rock, ore] = ROCK_LOOK[n.def.id];
       this.drawSprite(rockSprite(rock, ore, dep), cx, by);

@@ -337,3 +337,46 @@ const BAG = ['..kk..', '.kbbk.', 'kbbbbk', 'kbBbbk', '.kkkk.'];
 export function lootSprite(color: string): HTMLCanvasElement {
   return fromMatrix(`bag:${color}`, BAG, { k: shade(color, -0.4), b: color, B: shade(color, 0.4) }, '');
 }
+
+// ------------------------------------------------------------------ herbs
+const HERB_BLOOM = [
+  '...f.....f..',
+  '..fFf...fFf.',
+  '...f..f..f..',
+  '...g.fFf.g..',
+  '.G.g..f..g..',
+  '.Gg.g.g.g.G.',
+  '..Gg.ggg.gG.',
+  '.GGggggggGG.',
+  '..GgGgggGg..',
+];
+const HERB_SPIKE = [
+  '.....f......',
+  '....fF..f...',
+  '..f.ff.fF...',
+  '..Ff.g..f...',
+  '...f.g.fg...',
+  '.G.g.g.g..G.',
+  '..Gggggg.Gg.',
+  '.GGgGgggGGG.',
+  '..GgggGggg..',
+];
+const HERB_BELL = [
+  '....gg......',
+  '...g..g.....',
+  '..g....g....',
+  '.fF....fF...',
+  '.ff..g.ff...',
+  '.....g..G...',
+  '.G..ggg.G...',
+  '.GGgggggGG..',
+  '..GgggGgg...',
+];
+const HERB_PICKED = ['............', '............', '..g...g..g..', '.Gg.g.gg.gG.', '..GgggggGg..'];
+const HERB_SHAPE: Record<string, string[]> = { bloom: HERB_BLOOM, spike: HERB_SPIKE, bell: HERB_BELL };
+
+/** A herb patch: leaf color + flower color; picked patches show only stubs. */
+export function herbSprite(shape: string, leaf: string, flower: string, picked: boolean): HTMLCanvasElement {
+  const pal: Palette = { g: leaf, G: shade(leaf, -0.25), f: flower, F: shade(flower, 0.45) };
+  return fromMatrix(`herb:${shape}:${leaf}:${flower}:${picked}`, picked ? HERB_PICKED : HERB_SHAPE[shape] ?? HERB_BLOOM, pal, 'rgba(20,14,10,0.75)');
+}
