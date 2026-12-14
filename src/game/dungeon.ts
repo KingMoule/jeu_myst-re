@@ -3,7 +3,7 @@
  *
  * A floor is an alternate World-shaped map the Game swaps in while the player delves; the overworld (map, monsters,
  * loot) is stashed and keeps ticking in the background (see delveTick). Delve state is runtime-only: a save made
- * inside puts the player back at the entrance on load (`player.inDelve`). Only `player.deepest` / `agent.deepest`
+ * inside puts the player back at the entrance on load (`player.inDelve`). Only `player.deepest` / `player.checkpoint` / `agent.deepest`
  * are persisted.
  */
 import { RNG } from '../core/rng';
@@ -44,6 +44,8 @@ export interface DelveFloor {
   chest: [number, number];
   /** Index of the room that holds the stairs and warden. */
   wardenRoom: number;
+  /** The band's biome + modifier (same for every run). */
+  biome: Biome;
 }
 
 export interface DelveRun {
@@ -68,6 +70,87 @@ export const depthLevel = (depth: number) => 2 + depth * 3;
 export const depthRarity = (depth: number) => Math.min(2.5, 0.15 + depth * 0.07);
 /** Item level of floor rewards. */
 export const depthIlvl = (depth: number) => depthLevel(depth) + 2 + Math.floor(depth / 4);
+
+// ------------------------------------------------------------------ biomes + modifiers (every 5 floors)
+/** Floors per band; every band boundary (5, 10, 15...) is also a checkpoint. */
+export const BAND = 5;
+export type DelveModId = 'none' | 'bloodtithe' | 'hoard' | 'lightless' | 'mending' | 'quickened' | 'teeming' | 'omen';
+export interface DelveMod {
+  id: DelveModId;
+  name: string;
+  desc: string;
+}
+export const DELVE_MODS: Record<DelveModId, DelveMod> = {
+  none: { id: 'none', name: '', desc: '' },
+  bloodtithe: { id: 'bloodtithe', name: 'Bloodtithe', desc: 'Creatures strike 35% harder, but yield half again as much gold and experience.' },
+  hoard: { id: 'hoard', name: 'Buried Hoard', desc: 'Each floor chest holds two extra treasures.' },
+  lightless: { id: 'lightless', name: 'Lightless', desc: 'The dark presses close; your light reaches barely half as far. Loot is a little richer.' },
+  mending: { id: 'mending', name: 'Knitting Flesh', desc: 'Wounded creatures knit back together over time.' },
+  quickened: { id: 'quickened', name: 'Quickened', desc: 'Creatures move a third faster.' },
+  teeming: { id: 'teeming', name: 'Teeming Halls', desc: 'More creatures haunt every hall, each worth a little more experience.' },
+  omen: { id: 'omen', name: 'Wardens\' Omen', desc: 'Wardens are far tougher, and their spoils far finer.' },
+};
+const MOD_ROLL: DelveModId[] = ['bloodtithe', 'hoard', 'lightless', 'mending', 'quickened', 'teeming', 'omen'];
+
+export interface BiomeDef {
+  id: string;
+  name: string;
+  /** Tile colours for the floor, walls and deep rock; plus the torch light (r,g,b). */
+  floor: string;
+  wall: string;
+  rock: string;
+  torch: string;
+}
+export const DELVE_BIOMES: BiomeDef[] = [
+  { id: 'upper', name: 'Upper Stair', floor: '#3b3833', wall: '#24201d', rock: '#0b0a0a', torch: '255,150,60' },
+  { id: 'glimmerroot', name: 'Glimmerroot Grotto', floor: '#2f3e3a', wall: '#1a2826', rock: '#060c0b', torch: '110,230,200' },
+  { id: 'ashvault', name: 'Ashen Vaults', floor: '#463b38', wall: '#2a1f1d', rock: '#0e0808', torch: '255,110,70' },
+  { id: 'saltbone', name: 'Saltbone Cisterns', floor: '#4a4c52', wall: '#2c3038', rock: '#08090c', torch: '190,210,255' },
+  { id: 'emberwrit', name: 'Emberwrit Halls', floor: '#4b3a2a', wall: '#2e2116', rock: '#0d0804', torch: '255,180,70' },
+  { id: 'mirefang', name: 'Mirefang Hollows', floor: '#38402c', wall: '#22281a', rock: '#080a05', torch: '190,240,110' },
+  { id: 'frostlight', name: 'Frostlight Galleries', floor: '#3d4650', wall: '#232b35', rock: '#06080c', torch: '170,220,255' },
+  { id: 'umbral', name: 'Umbral Ossuary', floor: '#3a3344', wall: '#221c2b', rock: '#08060c', torch: '200,140,255' },
+];
+export interface Biome {
+  band: number;
+  def: BiomeDef;
+  mod: DelveMod;
+}
+/** Band index for a depth: 1-4 = 0 (the Upper Stair, no modifier), 5-9 = 1, 10-14 = 2... */
+export const depthBand = (depth: number) => Math.max(0, Math.floor(depth / BAND));
+/** Deterministic biome + modifier of a band (seeded by the band alone, so every run agrees). */
+export function biomeFor(depth: number): Biome {
+  const band = depthBand(depth);
+  if (band === 0) return { band, def: DELVE_BIOMES[0], mod: DELVE_MODS.none };
+  // never the same biome twice in a row
+  let bi = 0;
+  for (let b = 1; b <= band; b++) {
+    const prev = bi;
+    bi = biomeIndex(b);
+    if (bi === prev) bi = 1 + (bi % (DELVE_BIOMES.length - 1));
+  }
+  const r = new RNG((Math.imul(band, 0x85ebca6b) ^ 0x2c1b3c6d) >>> 0);
+  return { band, def: DELVE_BIOMES[bi], mod: DELVE_MODS[MOD_ROLL[Math.floor(r.next() * MOD_ROLL.length)]] };
+}
+function biomeIndex(band: number): number {
+  const r = new RNG((Math.imul(band, 0x9e3779b1) ^ 0x51ed27) >>> 0);
+  return 1 + Math.floor(r.next() * (DELVE_BIOMES.length - 1));
+}
+/** Display line, e.g. "Ashen Vaults · Bloodtithe". */
+export const biomeLabel = (b: Biome) => (b.mod.id === 'none' ? b.def.name : `${b.def.name} · ${b.mod.name}`);
+const palettes = new WeakMap<World, Record<number, string>>();
+/** Tile colour overrides of a delve floor world (renderer). */
+export const floorPalette = (w: World) => palettes.get(w);
+const modRarity = (b: Biome) => (b.mod.id === 'lightless' ? 0.3 : b.mod.id === 'omen' ? 0.2 : 0);
+
+// ------------------------------------------------------------------ checkpoints
+/** Deepest checkpoint unlocked (a multiple of BAND, 0 = none). */
+export const checkpointOf = (g: Game) => g.p.checkpoint ?? 0;
+/** Depths the player may start a run at. */
+export function startDepths(g: Game): number[] {
+  const cp = checkpointOf(g);
+  return cp >= BAND ? [1, cp] : [1];
+}
 
 // ------------------------------------------------------------------ entrance
 const entranceCache = new WeakMap<World, [number, number]>();
@@ -185,7 +268,9 @@ export function generateFloor(depth: number, runSeed: number): DelveFloor {
     const n = rm.w >= 9 ? 2 : 1;
     for (let k = 0; k < n; k++) w.decor.push({ x: rm.x + Math.round(((k + 1) * rm.w) / (n + 1)) - 0.5, y: rm.y - 0.6, kind: 'lamp' });
   }
-  return { depth, seed, world: w, rooms, start, stairs, chest, wardenRoom };
+  const biome = biomeFor(depth);
+  palettes.set(w, { [DT_FLOOR]: biome.def.floor, [DT_WALL]: biome.def.wall, [DT_ROCK]: biome.def.rock });
+  return { depth, seed, world: w, rooms, start, stairs, chest, wardenRoom, biome };
 }
 
 /** BFS step distance from a tile over walkable tiles (-1 = unreachable). */
@@ -257,11 +342,12 @@ export function makeDelveMonster(def: MonsterDef, level: number, x: number, y: n
 export function populateFloor(floor: DelveFloor, r: RNG): { monsters: Monster[]; wardenId: number } {
   const pool = poolFor(floor.depth);
   const lvl = depthLevel(floor.depth);
+  const mod = floor.biome?.mod.id ?? 'none';
   const monsters: Monster[] = [];
   const startRoom = floor.rooms.findIndex((rm) => floor.start[0] >= rm.x && floor.start[0] < rm.x + rm.w && floor.start[1] >= rm.y && floor.start[1] < rm.y + rm.h);
   floor.rooms.forEach((rm, i) => {
     if (i === startRoom) return;
-    const n = i === floor.wardenRoom ? 1 : r.int(2, 3 + Math.min(2, Math.floor(floor.depth / 5)));
+    const n = i === floor.wardenRoom ? 1 : r.int(2, 3 + Math.min(2, Math.floor(floor.depth / 5))) + (mod === 'teeming' ? 2 : 0);
     for (let k = 0; k < n; k++) {
       const x = rm.x + r.int(1, rm.w - 2);
       const y = rm.y + r.int(1, rm.h - 2);
@@ -273,7 +359,21 @@ export function populateFloor(floor: DelveFloor, r: RNG): { monsters: Monster[];
   const [sx, sy] = floor.stairs;
   const warden = makeDelveMonster(pool[pool.length - 1], lvl + 2, sx, sy - 1, true);
   monsters.push(warden);
+  for (const m of monsters) applyMod(m, mod, m === warden);
   return { monsters, wardenId: warden.id };
+}
+
+function applyMod(m: Monster, mod: DelveModId, warden: boolean) {
+  if (mod === 'bloodtithe') {
+    m.dmg *= 1.35;
+    m.gold = Math.round(m.gold * 1.5);
+    m.xp = Math.round(m.xp * 1.5);
+  } else if (mod === 'quickened') m.def.speed *= 1.33;
+  else if (mod === 'teeming') m.xp = Math.round(m.xp * 1.2);
+  else if (mod === 'omen' && warden) {
+    m.hp = m.maxHp = Math.round(m.maxHp * 1.6);
+    m.xp = Math.round(m.xp * 1.5);
+  }
 }
 
 // ------------------------------------------------------------------ run lifecycle
@@ -298,6 +398,11 @@ function setFloor(g: Game, run: DelveRun) {
 }
 
 function recordDepth(g: Game, depth: number) {
+  if (depth % BAND === 0 && depth > checkpointOf(g)) {
+    g.p.checkpoint = depth;
+    g.system(`Checkpoint unlocked: you may now begin your descents at depth ${depth}.`, '#c9a0ff');
+    g.toast(`Checkpoint: depth ${depth}`, '#c9a0ff');
+  }
   const prev = g.p.deepest ?? 0;
   if (depth > prev) {
     g.p.deepest = depth;
@@ -320,20 +425,34 @@ export function enterDelve(g: Game, depth = 1, runSeed = (g.r.next() * 2 ** 31) 
   g.emit('station', null);
   setFloor(g, run);
   g.system(`You descend into ${DELVE_NAME}. Depth ${depth}. Slay the warden to open the way down.`, '#c9a0ff');
+  announceBiome(g, run.floor.biome);
   recordDepth(g, depth);
   g.emit('sfx', 'rift');
   return run;
+}
+
+/** Player-facing entry: begin at depth 1 or at an unlocked checkpoint (anything else falls back to depth 1). */
+export function beginDelve(g: Game, depth: number): DelveRun {
+  return enterDelve(g, startDepths(g).includes(depth) ? depth : 1);
 }
 
 export function descend(g: Game): boolean {
   const run = g.delve;
   if (!run || !run.stairsOpen) return false;
   run.depth++;
+  const prevBand = run.floor.biome.band;
   run.floor = generateFloor(run.depth, run.runSeed);
   setFloor(g, run);
   g.system(`Depth ${run.depth}. The air grows colder.`, '#c9a0ff');
+  if (run.floor.biome.band !== prevBand) announceBiome(g, run.floor.biome);
   recordDepth(g, run.depth);
   return true;
+}
+
+function announceBiome(g: Game, b: Biome) {
+  if (b.band === 0) return;
+  g.system(`You enter the ${b.def.name}. ${b.mod.name}: ${b.mod.desc}`, '#c9a0ff');
+  g.toast(biomeLabel(b), '#c9a0ff');
 }
 
 export function leaveDelve(g: Game, reason: 'stairs' | 'death' = 'stairs') {
@@ -374,7 +493,7 @@ export function onDelveKill(g: Game, m: Monster, credited: boolean) {
   g.system(`The warden of depth ${run.depth} falls. The stair below lies open.`, '#c9a0ff');
   g.toast('The way down is open', '#c9a0ff');
   if (credited) {
-    const it = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth) + 0.5);
+    const it = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth) + 0.5 + modRarity(run.floor.biome));
     g.dropLoot(m.x, m.y, { kind: 'item', item: it }, 0);
     const sp = rollSpecialDrop(g.r, depthIlvl(run.depth), 'warden', g.stats.magicFind);
     if (sp) g.dropLoot(m.x + 0.4, m.y + 0.4, { kind: 'item', item: sp }, 0);
@@ -386,9 +505,9 @@ export function openChest(g: Game) {
   if (!run || run.chestOpened) return;
   run.chestOpened = true;
   const [cx, cy] = run.floor.chest;
-  const n = Math.min(5, 2 + Math.floor(run.depth / 5));
+  const n = Math.min(5, 2 + Math.floor(run.depth / 5)) + (run.floor.biome.mod.id === 'hoard' ? 2 : 0);
   for (let i = 0; i < n; i++) {
-    const it = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth));
+    const it = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth) + modRarity(run.floor.biome));
     g.dropLoot(cx + 0.5 + g.r.range(-0.8, 0.8), cy + 1.2 + g.r.range(-0.3, 0.5), { kind: 'item', item: it }, 0);
   }
   const sp = rollSpecialDrop(g.r, depthIlvl(run.depth), 'chest', g.stats.magicFind);
@@ -443,7 +562,11 @@ export function delveTick(g: Game, dt: number) {
     const [ax, ay] = anchor(g, k);
     if (dist(g.p.x, g.p.y, ax + 0.5, ay + 0.5) < 2) {
       pending.delete(g);
-      if (k === 'entrance') enterDelve(g);
+      if (k === 'entrance') {
+        // with a checkpoint unlocked the UI asks where to begin; headless (no listener) starts at depth 1
+        if (startDepths(g).length > 1 && g.hasListener('delveChoice')) g.emit('delveChoice', startDepths(g));
+        else enterDelve(g);
+      }
       else if (k === 'up') leaveDelve(g);
       else if (k === 'down') descend(g);
       else openChest(g);
@@ -451,6 +574,8 @@ export function delveTick(g: Game, dt: number) {
   }
   const run = g.delve;
   if (!run) return;
+  if (run.floor.biome.mod.id === 'mending')
+    for (const m of g.monsters) if (!m.dead && m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.03 * dt);
   // swap the overworld in for its upkeep; the player "stands" at the entrance, untouchable
   const below = { world: g.world, monsters: g.monsters, loot: g.loot, projectiles: g.projectiles, floaters: g.floaters, fx: g.fx };
   const px = g.p.x;
@@ -502,7 +627,7 @@ export function withOverworld<T>(g: Game, fn: () => T): T {
 }
 
 export function delveZoneLabel(g: Game): string {
-  return g.delve ? `${DELVE_NAME[0].toUpperCase()}${DELVE_NAME.slice(1)} — depth ${g.delve.depth}` : '';
+  return g.delve ? `${DELVE_NAME[0].toUpperCase()}${DELVE_NAME.slice(1)} — depth ${g.delve.depth} · ${biomeLabel(g.delve.floor.biome)}` : '';
 }
 
 // ------------------------------------------------------------------ simulated delvers (abstract)

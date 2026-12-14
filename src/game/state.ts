@@ -41,6 +41,8 @@ export interface PlayerState {
   tonics?: ActiveTonic[];
   /** Deepest floor of the Hollow Stair reached (0 = never delved). Filled by migrate(). */
   deepest?: number;
+  /** Deepest Hollow Stair checkpoint unlocked (a multiple of 5; 0 = none). Filled by migrate() from `deepest`. */
+  checkpoint?: number;
   /** Set while below ground; a save loaded with it resumes at the Stair entrance. */
   inDelve?: boolean;
 }

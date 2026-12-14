@@ -152,3 +152,9 @@
 - Fixed: a damaged guild list in a save (agent in two guilds, duplicate members, NaN bank) was never repaired; prune()
   now cleans it every guild tick. 12 seeded scenarios in tests/qa4.test.ts (player guilds, invites/cap, dissolution,
   a week offline, save round trip, potion quick-slot edges, 2h live sim with ledger balance).
+
+## v0.18.0 — 2026-12-14 — Hollow Stair depth 2.0
+- Every 5 depths (from 5) is a new deterministic biome (7, own tile colours + torchlight) with one modifier (Bloodtithe,
+  Buried Hoard, Lightless, Knitting Flesh, Quickened, Teeming Halls, Wardens' Omen); depths 1–4 unchanged.
+- Depth 5/10/15… unlocks a checkpoint (optional `player.checkpoint`, old saves derive it from their depth record); the
+  entrance asks depth 1 or checkpoint (`beginDelve`). Tests: tests/delve2.test.ts.

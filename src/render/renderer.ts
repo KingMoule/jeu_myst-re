@@ -9,6 +9,7 @@ import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
 import { activeWorldBoss } from '../game/worldboss';
 import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveDrawables, drawDelveDark } from './delve';
+import { floorPalette } from '../game/dungeon';
 import { itemColor } from '../game/sets';
 
 /** '#rrggbb' + alpha -> rgba() string. */
@@ -99,7 +100,7 @@ export class Renderer {
 
   // ------------------------------------------------------------- static layers
   private tileColor(t: number, x: number, y: number, px: number, py: number): string {
-    const base = TILE_COLORS[t] ?? '#ff00ff';
+    const base = floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#ff00ff';
     const n = hash2(x * 16 + px, y * 16 + py, 7);
     let amt = (n - 0.5) * 0.12;
     if (t === T.GRASS || t === T.DARKGRASS) {
