@@ -55,14 +55,29 @@ export function sanitizeTies(raw: any) {
           .slice(-DUEL_CAP);
     }
     for (const k of ['duelAt', 'loanAt']) if (a[k] !== undefined && !Number.isFinite(a[k])) delete a[k];
+    // a cooldown saved far in the future (clock trouble, hand edits) would bench this adventurer for good
+    if (a.duelAt !== undefined) a.duelAt = Math.min(a.duelAt, now + DUEL_COOLDOWN * 1.4);
+    if (a.loanAt !== undefined) a.loanAt = Math.min(a.loanAt, now + LOAN_COOLDOWN);
   }
   const r = raw.rivalry;
   if (r === undefined) return;
   if (!r || typeof r !== 'object') return void delete raw.rivalry;
   if (!Number.isFinite(r.next)) r.next = 0;
+  r.next = Math.min(r.next, now + PLAYER_CHALLENGE_GAP);
   const c = r.cur;
-  if (c !== undefined && (!c || typeof c !== 'object' || !ids.has(c.from) || !Number.isFinite(c.expires) || !(fin(c.wager, -1) >= 0) || (c.start !== undefined && ![c.until, c.baseP, c.baseA].every(Number.isFinite))))
+  if (c !== undefined && (!c || typeof c !== 'object' || !ids.has(c.from) || !Number.isFinite(c.expires) || !(fin(c.wager, -1) >= 0) || (c.start !== undefined && ![c.start, c.until, c.baseP, c.baseA].every(Number.isFinite))))
     delete r.cur;
+  else if (c) {
+    // whole coins only, the rival's real name, and an offer / contest that can actually end
+    c.wager = Math.floor(c.wager);
+    const from = agents.find((x) => x?.id === c.from);
+    if (typeof from?.name === 'string') c.name = from.name;
+    c.expires = Math.min(c.expires, now + OFFER_TTL);
+    if (c.start !== undefined) {
+      c.start = Math.min(c.start, now);
+      c.until = Math.min(c.until, c.start + CONTEST_LEN);
+    }
+  }
 }
 
 function wagerFor(a: number, b: number): number {

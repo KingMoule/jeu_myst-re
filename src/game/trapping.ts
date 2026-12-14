@@ -226,6 +226,7 @@ export function bestTrapTierFor(level: number): TrapTierDef {
  */
 export function agentTrapYield(level: number, seconds: number, roll: number): { tier: TrapTierDef; qty: number; xp: number } {
   const t = bestTrapTierFor(level);
+  if (!(seconds > 0)) return { tier: t, qty: 0, xp: 0 };
   // ~one good per 16 s of checking snares at the tier, a bit faster with skill
   const rate = (1 / 16) * (1 + Math.min(0.4, (level - t.level) * 0.01));
   const qty = Math.floor(seconds * rate * (0.6 + roll * 0.4));
@@ -262,6 +263,7 @@ export function agentTrapLine(
   const exp = y.qty * RARE_CATCH * 0.5 * (kit?.rare ?? 1) * (bait?.rare ?? 1);
   const rare = Math.floor(exp + r.next());
   let kitWorn: string | undefined;
+  if (!(seconds > 0)) seconds = 0;
   if (kit && r.chance(Math.min(1, seconds / 1800))) (take(kit.id), (kitWorn = kit.id));
   let used: string | undefined;
   if (bait && r.chance(Math.min(1, seconds / 120))) (take(bait.id), (used = bait.id));

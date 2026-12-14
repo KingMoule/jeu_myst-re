@@ -171,7 +171,7 @@ export function pickAttunement(g: Game, fam: WeaponFamily, id: string): PickResu
 export function resetAttunements(g: Game, fam: WeaponFamily): boolean {
   if (!attunePicks(g.p, fam).length) return false;
   const cost = attuneResetCost(g.level('combat'));
-  if (g.p.gold < cost) return false;
+  if (!(g.p.gold >= cost)) return false;
   g.p.gold -= cost;
   g.ledger('out', 'attune', cost);
   g.emit('gold');
@@ -428,7 +428,7 @@ export function pickGatherAttunement(g: Game, group: GatherGroup, id: string): P
 export function resetGatherAttunements(g: Game, group: GatherGroup): boolean {
   if (!gatherPicks(g.p, group).length) return false;
   const cost = gatherResetCost(gatherGroupLevel(g.p.xp, group));
-  if (g.p.gold < cost) return false;
+  if (!(g.p.gold >= cost)) return false;
   g.p.gold -= cost;
   g.ledger('out', 'attune', cost);
   g.emit('gold');
