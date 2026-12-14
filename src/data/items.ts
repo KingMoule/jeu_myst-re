@@ -121,6 +121,18 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'food_fenjerky', name: 'Fenland Jerky', icon: '🥓', tier: 2, baseValue: 48, heal: 130, color: '#8a5a3a', desc: 'Smoked mirevole with a rub of hearthroot. Chewy, salty, keeps for ever. Restores health.' },
   { id: 'pot_emberhide', name: 'Emberhide Salve', icon: '⚗', tier: 3, baseValue: 118, buff: { stat: 'armorPct', value: 18, dur: 600 }, color: '#e07a3a', desc: 'Rubbed into the skin, it hardens like a fox pelt left by the fire.' },
   { id: 'pot_owlsight', name: 'Owlsight Draught', icon: '⚗', tier: 4, baseValue: 240, buff: { stat: 'xpGain', value: 8, dur: 900 }, color: '#e4f0ff', desc: 'You notice everything, and remember most of it.' },
+  // trapping 2: snare kits (Workbench), bait (Hearth), rare critter goods and what the Alembic makes of them
+  { id: 'snare_braided', name: 'Braided Snare', icon: '🪢', tier: 1, baseValue: 36, color: '#c8a870', desc: 'Quill-stiffened cord on a pine stake. Set it at a warren: fills a fifth faster and holds 12 catches. Wears out after 40.' },
+  { id: 'snare_sinew', name: 'Sinew-Bound Snare', icon: '🪢', tier: 2, baseValue: 82, color: '#9a7a52', desc: 'Oak frame, hide loops, mirevole sinew. Fills 40% faster, holds 14 catches, rare critters a little likelier. Wears out after 50.' },
+  { id: 'snare_emberwire', name: 'Emberwire Snare', icon: '🪢', tier: 3, baseValue: 230, color: '#e0642a', desc: 'Cobalt wire warmed with fox fur so nothing feels it close. Fills 60% faster, holds 16 catches, rare critters likelier. Wears out after 60.' },
+  { id: 'bait_rootmash', name: 'Hearthroot Mash', icon: '🥣', tier: 1, baseValue: 7, color: '#c0603a', desc: 'Warm, sweet and pungent. Baits a snare for 4 catches: sometimes an extra good, and rare critters come far more often.' },
+  { id: 'bait_pepperlure', name: 'Cinderpepper Lure', icon: '🥣', tier: 3, baseValue: 30, color: '#ff6a2a', desc: 'Nothing with a nose can ignore it. Baits a snare for 6 catches: often an extra good, and rare critters come very often.' },
+  { id: 'trap_silverquill', name: 'Silverspine Quill', icon: '🪶', tier: 2, baseValue: 46, color: '#e8eef8', desc: 'From a thistlehog born with a silver back. The quill rings faintly when flicked.' },
+  { id: 'trap_lanternmusk', name: 'Lanternvole Musk', icon: '🫙', tier: 3, baseValue: 95, color: '#d8e070', desc: 'A lantern vole glows when frightened. Its musk keeps the glow, and the nerve.' },
+  { id: 'trap_ashtail', name: 'Ashveil Tail', icon: '🦊', tier: 4, baseValue: 210, color: '#b8b0b0', desc: 'Grey as cold cinders, and it never quite stops smoking.' },
+  { id: 'trap_hushfeather', name: 'Hushwing Feather', icon: '🪶', tier: 5, baseValue: 430, color: '#b8a8ff', desc: 'Falls without a sound and lands without a shadow.' },
+  { id: 'pot_tracker', name: "Tracker's Draught", icon: '⚗', tier: 3, baseValue: 260, buff: { stat: 'gatherSpeed', value: 30, dur: 900 }, color: '#e8eac0', desc: 'Every trail in the grass lights up like a lantern vole.' },
+  { id: 'pot_hushwing', name: 'Hushwing Elixir', icon: '⚗', tier: 5, baseValue: 900, buff: { stat: 'xpGain', value: 15, dur: 900 }, color: '#b8a8ff', desc: 'The world goes quiet, and every lesson in it lands.' },
   // seasonal finds (only turn up while their season lasts, see data/seasons.ts) and the tonics brewed from them
   { id: 'sn_sapgold', name: 'Sapgold Bead', icon: '🟡', tier: 5, baseValue: 34, color: '#e8c24a', desc: 'A drop of Sapwake resin, hardened to amber. Only the waking woods weep it.' },
   { id: 'sn_kilnglass', name: 'Kilnglass Shard', icon: '🔶', tier: 5, baseValue: 38, color: '#ff9a52', desc: 'Rock the Cinderwane melted and let cool. Warm for weeks.' },

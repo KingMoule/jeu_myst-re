@@ -1,4 +1,5 @@
 import { sanitizeTies } from './ties';
+import { BAIT, SNARE_KIT } from '../data/trapping';
 import { makeItem } from './loot';
 import { MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
@@ -101,8 +102,17 @@ export function migrate(raw: any): GameState {
     ? raw.player.snares
         .filter((s: any, i: number, arr: any[]) => s && Number.isInteger(s.w) && s.w >= 0 && Number.isFinite(s.at) && arr.findIndex((o: any) => o?.w === s.w) === i)
         .slice(0, SNARE_MAX)
-        .map((s: any) => ({ w: s.w, at: s.at > Date.now() + 86400_000 ? Date.now() : s.at }))
+        .map((s: any) => ({ ...s, at: s.at > Date.now() + 86400_000 ? Date.now() : s.at }))
     : [];
+  // snare kits and bait (optional): unknown ids or broken counts fall back to a plain, unbaited snare
+  for (const s of raw.player.snares) {
+    if (s.k !== undefined && !(SNARE_KIT[s.k] && Number.isFinite(s.u) && s.u > 0)) (delete s.k, delete s.u);
+    if (s.k === undefined) delete s.u;
+    else s.u = Math.min(Math.ceil(s.u), SNARE_KIT[s.k].uses);
+    if (s.b !== undefined && !(BAIT[s.b] && Number.isFinite(s.bn) && s.bn > 0)) (delete s.b, delete s.bn);
+    if (s.b === undefined) delete s.bn;
+    else s.bn = Math.min(Math.ceil(s.bn), BAIT[s.b].catches);
+  }
   if (raw.player.attune !== undefined && (typeof raw.player.attune !== 'object' || raw.player.attune === null || Array.isArray(raw.player.attune))) delete raw.player.attune;
   if (!(raw.player.deepest >= 0)) raw.player.deepest = 0;
   // checkpoints arrived after depth records: grant the ones an older save already earned

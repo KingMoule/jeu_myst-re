@@ -249,3 +249,9 @@
   conserved) and the Chronicle reports grudges settled. Friends lend gold toward goals or to broke adventurers; loans
   are repaid, forgiven or soured. A rival may offer the player an optional 30-minute hunting contest (src/game/ties.ts).
 - Optional agent/state fields, sanitized on load. Tests: tests/bonds2.test.ts.
+
+## v0.30.0 — 2026-12-14 — Trapping 2.0
+- Workbench snare kits (Braided, Sinew-Bound, Emberwire) fill faster and hold more, wearing back to plain snares.
+- Hearthroot Mash and Cinderpepper Lure bait from the Hearth add extra goods and lure rare critters, whose goods brew
+  Tracker's Draught and Hushwing Elixir. Adventurers buy, use and trade kits, bait and rare goods. Optional snare
+  fields repaired on load. Tests: tests/trapping2.test.ts. Diag: gold in range; Hearthroot now ~18g.

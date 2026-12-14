@@ -12,7 +12,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Contracts 3.0: gear contracts, patron-specific rewards (recipes/cosmetics), agents with their own patron standing.
 - [ ] Attunements 2.0: more tiers at higher combat levels, agents attune too, gathering-tool attunements.
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
-- [ ] Trapping 2.0: snare upgrades (crafted snares), rare critters, bait from crops, warren raids by monsters.
+- [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.
+- [ ] Trapping 3.0: warren raids by monsters (never punishing), Hearthroot Mash oversupply, rare goods demand.
 - [ ] Cultivation 2.0: plot click should win over passive monsters on the field; more Hearthroot uses (it sits at vendor floor); crop-based quests.
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
