@@ -119,7 +119,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   camera kick. Purely visual, both views.
 - [ ] Combat feel 3 (agents' swings synced to their hits: done in v0.73.0): the player's own recoil when hurt, heavier bosses (less
   knockback, more shake), death topple instead of vanishing.
-- [x] vNEXT — UI pass: one type scale and spacing scale (tokens in style.css, no inline px sizes in the TS markup),
+- [x] v0.77.0 — UI pass: one type scale and spacing scale (tokens in style.css, no inline px sizes in the TS markup),
   one panel/dialog header (sticky), square close buttons, one button family (primary/danger/small/on), 28px targets
   (40px on touch); fixed the Character panel running off-screen at 720p, the bag grid overflow, station windows over
   the bags, station lists losing their scroll on refresh, the phone market clipping prices. `npm run shot -- --views
