@@ -583,3 +583,11 @@
   slow either way (its frame time is not CPU: render JS ~2–3 ms, gl.render ~17 ms there), so real-GPU gains are
   estimated, not measured.
 - The haze (fog) object is reused instead of allocated every frame.
+
+## v0.60.0 — 2026-12-14 — Polish: hover highlight and combat feel (local session)
+- Owner priority 2 (look and feel). The monster or gathering node a click would hit pulses brighter under the cursor
+  (Renderer.hoverPick mirrors Game.clickWorld; drawSprite applies `hl`: 3D tint, 2D additive redraw).
+- The player's weapon no longer waves endlessly while fighting: it strikes when a blow lands (`strike()` curve from the
+  attack timer: 80 ms out, 320 ms back) and melee steps 0.1 tile into the blow (ranged weapons recoil a little).
+  Melee monsters hop toward their target as they hit (from their attack timer, renderer only). Gathering keeps its
+  steady rhythm. Tests: tests/strike.test.ts. Checked in the browser in 3D and classic 2D, no console errors.

@@ -51,7 +51,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Phones: check 3D performance (adaptive quality steps down) and pinch zoom.
 - [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).
 - [x] v0.47.0 — Name-tag declutter: priority placement, overlap fade, far labels dim.
-- [ ] Hover feedback in 3D: highlight the model or node under the cursor (rim glow), clearer click targets.
+- [x] v0.60.0 — Hover feedback: the monster or gathering node a click would hit (same rule as Game.clickWorld)
+  pulses brighter, in 3D (instance tint) and 2D (additive redraw).
+- [x] v0.60.0 — Combat feel: the player's weapon strikes when a blow actually lands (strike curve from the attack
+  timer) and melee steps into it (ranged recoils); melee monsters hop at their target as they hit.
+- [ ] Combat feel 2: hit-stop (a 40 ms freeze on crits), knockback on big hits, agents' swings synced to their hits.
 - [ ] UI pass: one type scale, consistent panel headers, spacing and buttons across panels.
 - [x] v0.52.0 — Tooltips: compare with equipped gear (verdict + per-stat ▲/▼), rarity badge, key hints footer.
 - [ ] Tooltips 2: compare rings/trinkets against the weaker of two equipped; shift to hold the comparison open.
