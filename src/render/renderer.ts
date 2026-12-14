@@ -74,6 +74,39 @@ interface Kick {
 }
 
 /** Hit-stop on a crit (seconds) and the whole recoil's length. */
+/** A dying monster's fall: it tips over (TOPPLE_FALL s, accelerating), lies a beat, then sinks and fades. */
+export const TOPPLE_FALL = 0.28;
+export const TOPPLE_TIME = 1;
+const MAX_CORPSES = 24;
+/** How far the player reels when hurt (a knockCurve strength). */
+const PLAYER_REEL = 0.45;
+interface Fallen {
+  spr: HTMLCanvasElement;
+  x: number;
+  y: number;
+  scale: number;
+  /** +1: leans to the right (screen) as it falls, -1: to the left. */
+  dir: number;
+  t0: number;
+  frame: number;
+}
+
+/** A fallen body's pose `since` seconds after death: how far it has tipped back (radians), sink (tiles), opacity. */
+export function toppleAt(since: number): { angle: number; sink: number; alpha: number } {
+  const FULL = 1.35;
+  if (since <= 0) return { angle: 0, sink: 0, alpha: 1 };
+  if (since < TOPPLE_FALL) {
+    const u = since / TOPPLE_FALL;
+    return { angle: FULL * u * u, sink: 0, alpha: 1 };
+  }
+  // a small bounce as it lands, then still
+  const after = since - TOPPLE_FALL;
+  const bounce = after < 0.12 ? Math.sin((after / 0.12) * Math.PI) * 0.08 : 0;
+  const fadeFrom = 0.3;
+  const k = Math.max(0, Math.min(1, (after - fadeFrom) / (TOPPLE_TIME - TOPPLE_FALL - fadeFrom)));
+  return { angle: FULL - bounce, sink: 0.25 * k, alpha: 1 - k };
+}
+
 /** Hit sparks on a normal blow (3D): a pinch of white-gold, short and bright. */
 const HIT_SPARKS = ['#ffffff', '#fff0c0', '#ffd070'];
 const HIT_BURST = { n: 4, speed: 2.2, up: 1, life: 0.2, size: 0.035, grav: 3, glow: 1.3 };
@@ -205,6 +238,15 @@ export class Renderer implements Host3D {
   private chipWindow = 0;
   private chipsThisWindow = 0;
   private kicks = new WeakMap<Monster, Kick>();
+  /** When the player was last hurt, and the way they reel (away from the striker). */
+  private hurtAt = -9;
+  private hurtDx = 0;
+  private hurtDy = 1;
+  /** Monsters drawn last frame (their look, kept to topple them when they die) and the falling dead. */
+  private drawnMons = new Map<Monster, Fallen>();
+  private corpses: Fallen[] = [];
+  private frameNo = 0;
+  private corpseDelve = false;
   private critAt = -1;
   private cacheWorld: object | null = null;
   /** The 3D view (null: classic 2D, by choice or when WebGL is missing). */
@@ -242,7 +284,19 @@ export class Renderer implements Host3D {
     this.minimap = document.createElement('canvas');
     this.minimapBase = this.buildMinimapBase();
     this.cacheWorld = g.world;
-    g.on('hurt', () => (this.shake = Math.max(this.shake, 0.15)));
+    g.on('hurt', () => {
+      this.shake = Math.max(this.shake, 0.15);
+      // the player reels back from whoever struck (the nearest monster on them)
+      let best = 9;
+      this.hurtDx = 0;
+      this.hurtDy = 1;
+      for (const m of g.monsters) {
+        if (m.dead || m.target !== 'player') continue;
+        const d = Math.hypot(g.p.x - m.x, g.p.y - m.y);
+        if (d < best && d > 1e-3) ((best = d), (this.hurtDx = (g.p.x - m.x) / d), (this.hurtDy = (g.p.y - m.y) / d));
+      }
+      this.hurtAt = this.t;
+    });
     // a crit kicks the camera a hair and marks the blow for the knockback below
     g.on('sfx', (k: string) => {
       if (k !== 'crit') return;
@@ -884,6 +938,7 @@ export class Renderer implements Host3D {
         if (a && !al.down && inView(al.x, al.y)) list.push({ y: al.y, f: () => this.drawAgent(a, al) });
       }
     for (const d of delveProps(g, this.t, this.propHost, inView)) list.push(d);
+    this.fallen(list, inView);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
     list.sort((a, b) => a.y - b.y);
     if (three && telegraphs(g).length) three.useDecal(), drawWorldBossGround(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt);
@@ -1571,6 +1626,9 @@ export class Renderer implements Host3D {
       const push = (melee ? 0.1 : -0.04) * strikeK;
       if (!melee || d < 2.4) ((lx = (dx / d) * push), (ly = (dy / d) * push));
     }
+    const [hoff] = knockCurve(this.t - this.hurtAt, PLAYER_REEL);
+    lx += this.hurtDx * hoff;
+    ly += this.hurtDy * hoff;
     const helm = p.equip.head ? '#9aa0a8' : undefined;
     const tunic = p.equip.chest ? shade(['#8a6a3a', '#b87333', '#8d8d95', '#3f6fd1', '#d8d2ff'][p.equip.chest.tier] ?? '#2e5a8b', -0.1) : '#2e5a8b';
     const bob = g.moving ? Math.abs(Math.sin(this.t * 10)) * 0.05 : 0;
@@ -1683,7 +1741,8 @@ export class Renderer implements Host3D {
     const tint = !this.three ? undefined : m.flash > 0 ? FLASH : m.elite ? new Color(1, 1, 1).lerp(new Color(m.elite.color), 0.3).multiplyScalar(1.25) : undefined;
     const [lx, ly] = frozen ? [0, 0] : this.monsterLunge(m);
     this.hl = this.hlFor(m);
-    this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, m.size * (m.boss ? 1 : 1), 1, tint);
+    this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, m.size, 1, tint);
+    this.seen(m, spr, kx);
     this.hl = 0;
     if (m.flash > 0 && !this.three) {
       const z = this.zoom * m.size;
@@ -1801,6 +1860,60 @@ export class Renderer implements Host3D {
     this.three!.burst(node.x + 0.5, node.y + 0.9, 0.45, chipColors(node.def.id), { n: 3, speed: 1, up: 2, life: 0.5, size: 0.05 });
   }
 
+  /** Remember how a monster looked this frame: if it dies, it topples from there. */
+  private seen(m: Monster, spr: HTMLCanvasElement, kx: number) {
+    let c = this.drawnMons.get(m);
+    if (!c) this.drawnMons.set(m, (c = { spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0 }));
+    c.spr = spr;
+    c.x = m.x;
+    c.y = m.y + 0.05;
+    c.scale = m.size;
+    // fall away from the last blow (the knockback's way), else backwards from where it faced
+    c.dir = Math.abs(kx) > 1e-4 ? Math.sign(kx) : -(m.face || 1);
+    c.frame = this.frameNo;
+  }
+
+  /** Turn last frame's newly dead into falling bodies and queue those still falling for drawing. */
+  private fallen(list: { y: number; f: () => void }[], inView: (x: number, y: number) => boolean) {
+    const g = this.g;
+    if (this.corpseDelve !== !!g.delve) {
+      // a new map: nothing carries over
+      this.corpseDelve = !!g.delve;
+      this.corpses.length = 0;
+      this.drawnMons.clear();
+    }
+    for (const [m, c] of this.drawnMons) {
+      if (m.dead) {
+        c.t0 = this.t;
+        if (this.corpses.length < MAX_CORPSES) this.corpses.push(c);
+        this.drawnMons.delete(m);
+      } else if (c.frame !== this.frameNo) this.drawnMons.delete(m);
+    }
+    this.frameNo++;
+    let n = 0;
+    for (const c of this.corpses) if (this.t - c.t0 < TOPPLE_TIME) this.corpses[n++] = c;
+    this.corpses.length = n;
+    for (const c of this.corpses) if (inView(c.x, c.y)) list.push({ y: c.y, f: () => this.drawFallen(c) });
+  }
+
+  private drawFallen(c: Fallen) {
+    const { angle, sink, alpha } = toppleAt(this.t - c.t0);
+    const lean = -c.dir * angle * 0.25;
+    if (this.three) return this.three.topple(c.spr, c.x, c.y, c.scale, angle, lean, sink, alpha);
+    // classic 2D: the body folds down onto its foot (a vertical squash) with a little lean
+    const ctx = this.ctx;
+    const z = this.zoom * c.scale;
+    const w = c.spr.width * z;
+    const h = c.spr.height * z * Math.max(0.2, Math.cos(angle));
+    const [sx, sy] = this.worldToScreen(c.x, c.y + sink * 0.5);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(Math.round(sx), Math.round(sy));
+    ctx.rotate(-lean);
+    ctx.drawImage(c.spr, -w / 2, -h, w, h);
+    ctx.restore();
+  }
+
   private knock(m: Monster): [number, number, boolean] {
     let e = this.kicks.get(m);
     if (!e) this.kicks.set(m, (e = { t: -9, dx: 0, dy: 0, k: 0, flash: m.flash }));
@@ -1816,6 +1929,7 @@ export class Renderer implements Host3D {
       e.dx = dx;
       e.dy = dy;
       e.k = m.target === 'player' && this.t - this.critAt < 0.05 ? 1 : 0.5;
+      if (m.boss && e.k >= 1) this.shake = Math.max(this.shake, 0.14);
       // a few tiny sparks where the blow landed (a crit throws its own spray)
       if (this.three && e.k < 1 && this.three.quality >= 1) {
         const r = 0.3 * Math.max(1, m.size);
@@ -1824,7 +1938,9 @@ export class Renderer implements Host3D {
     }
     e.flash = m.flash;
     const [off, frozen] = knockCurve(this.t - e.t, e.k);
-    return [e.dx * off / Math.max(1, m.size), e.dy * off / Math.max(1, m.size), frozen];
+    // big things barely budge: bosses take a third of the push (a crit on one shakes the camera instead)
+    const mass = Math.max(1, m.size) * (m.boss ? 3 : 1);
+    return [(e.dx * off) / mass, (e.dy * off) / mass, frozen];
   }
 
   /** A melee monster's hop toward its target right after it strikes. */
