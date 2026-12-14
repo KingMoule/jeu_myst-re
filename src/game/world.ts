@@ -1,0 +1,531 @@
+import { RNG, fbm, hash2 } from '../core/rng';
+import { NODE_DEFS, type GatherNodeDef } from '../data/items';
+import { MONSTERS, ZONES, type MonsterDef } from '../data/monsters';
+import type { StationId } from '../data/recipes';
+
+export const MAP_W = 200;
+export const MAP_H = 200;
+export const TOWN_X = 100;
+export const TOWN_Y = 100;
+export const TOWN_R = 11;
+
+export const enum T {
+  GRASS = 0,
+  ROAD = 1,
+  WATER = 2,
+  DEEP = 3,
+  SAND = 4,
+  SWAMP = 5,
+  ASH = 6,
+  SNOW = 7,
+  FLOOR = 8,
+  WALL = 9,
+  BRIDGE = 10,
+  DARKGRASS = 11,
+  ICE = 12,
+  LAVA = 13,
+}
+
+export interface GatherNode {
+  idx: number;
+  def: GatherNodeDef;
+  x: number;
+  y: number;
+  charges: number;
+  respawnAt: number; // world time when it refills, 0 if available
+  /** Who is currently working it (player id = 'player' or agent id). */
+  users: number;
+}
+
+export interface Spawner {
+  idx: number;
+  def: MonsterDef;
+  x: number;
+  y: number;
+  level: number;
+  max: number;
+  alive: number;
+  nextAt: number;
+}
+
+export interface Station {
+  id: StationId | 'market' | 'vendor' | 'board' | 'portal';
+  name: string;
+  x: number; // tile coords of the interaction point
+  y: number;
+  w: number;
+  h: number;
+  bx: number; // building origin
+  by: number;
+}
+
+export type Decor = { x: number; y: number; kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' };
+
+export class World {
+  tiles = new Uint8Array(MAP_W * MAP_H);
+  solid = new Uint8Array(MAP_W * MAP_H);
+  zone = new Uint8Array(MAP_W * MAP_H);
+  reach = new Uint8Array(MAP_W * MAP_H);
+  nodes: GatherNode[] = [];
+  spawners: Spawner[] = [];
+  stations: Station[] = [];
+  decor: Decor[] = [];
+  /** node index by tile for click lookup */
+  nodeAt = new Map<number, GatherNode>();
+
+  constructor(public seed: number) {
+    this.generate();
+  }
+
+  idx(x: number, y: number) {
+    return y * MAP_W + x;
+  }
+  inBounds(x: number, y: number) {
+    return x >= 0 && y >= 0 && x < MAP_W && y < MAP_H;
+  }
+  tile(x: number, y: number): T {
+    return this.inBounds(x, y) ? (this.tiles[this.idx(x, y)] as T) : T.DEEP;
+  }
+  walkable(x: number, y: number): boolean {
+    if (!this.inBounds(x, y)) return false;
+    const i = this.idx(x, y);
+    if (this.solid[i]) return false;
+    const t = this.tiles[i];
+    return t !== T.WATER && t !== T.DEEP && t !== T.WALL && t !== T.LAVA;
+  }
+  zoneAt(x: number, y: number): number {
+    x = Math.floor(x);
+    y = Math.floor(y);
+    return this.inBounds(x, y) ? this.zone[this.idx(x, y)] : 4;
+  }
+  inTown(x: number, y: number): boolean {
+    return Math.abs(x - TOWN_X) <= TOWN_R && Math.abs(y - TOWN_Y) <= TOWN_R;
+  }
+  /** Level that a location "feels" like: used for spawns and AI. */
+  dangerAt(x: number, y: number): number {
+    const z = ZONES[this.zoneAt(x, y)];
+    const d = Math.hypot(x - TOWN_X, y - TOWN_Y);
+    const t = Math.min(1, Math.max(0, (d - 12) / 90));
+    return Math.round(z.minLevel + (z.maxLevel - z.minLevel) * ((t * 4) % 1));
+  }
+
+  private generate() {
+    const r = new RNG(this.seed);
+    const S = this.seed;
+    // 1. zones + base terrain
+    for (let y = 0; y < MAP_H; y++) {
+      for (let x = 0; x < MAP_W; x++) {
+        const i = this.idx(x, y);
+        const dx = x - TOWN_X;
+        const dy = y - TOWN_Y;
+        const warp = (fbm(x / 22, y / 22, S + 7, 3) - 0.5) * 22;
+        const d = Math.hypot(dx, dy) + warp;
+        let z = d < 16 ? 1 : d < 44 ? 1 : d < 66 ? 2 : d < 86 ? 3 : 4;
+        if (this.inTownRect(x, y)) z = 0;
+        this.zone[i] = z;
+        const n = fbm(x / 9, y / 9, S + 13, 4);
+        let t: T;
+        switch (z) {
+          case 0:
+            t = T.FLOOR;
+            break;
+          case 1:
+            t = n > 0.58 ? T.DARKGRASS : T.GRASS;
+            break;
+          case 2:
+            t = n > 0.55 ? T.SWAMP : n < 0.33 ? T.DARKGRASS : T.SWAMP;
+            break;
+          case 3:
+            t = T.ASH;
+            break;
+          default:
+            t = n > 0.62 ? T.ICE : T.SNOW;
+        }
+        // water bodies
+        const w = fbm(x / 14, y / 14, S + 99, 4);
+        if (z !== 0 && w < 0.3) t = w < 0.24 ? T.DEEP : T.WATER;
+        else if (z !== 0 && w < 0.325 && z !== 4 && z !== 3) t = T.SAND;
+        if (z === 3 && fbm(x / 6, y / 6, S + 55, 3) > 0.74) t = T.LAVA;
+        if (z === 4 && t === T.WATER) t = T.ICE;
+        this.tiles[i] = t;
+        // map edge
+        if (x < 2 || y < 2 || x >= MAP_W - 2 || y >= MAP_H - 2) this.tiles[i] = T.DEEP;
+      }
+    }
+    // 2. roads in 8 directions out of town (wobbly)
+    const dirs = 8;
+    for (let k = 0; k < dirs; k++) {
+      const a = (k / dirs) * Math.PI * 2 + r.range(-0.15, 0.15);
+      let x = TOWN_X;
+      let y = TOWN_Y;
+      let ang = a;
+      const len = k % 2 === 0 ? 95 : r.int(45, 80);
+      for (let s = 0; s < len; s++) {
+        ang += (hash2(k, s, S) - 0.5) * 0.25;
+        ang = a + Math.max(-0.5, Math.min(0.5, ang - a));
+        x += Math.cos(ang);
+        y += Math.sin(ang);
+        for (let oy = 0; oy <= 1; oy++)
+          for (let ox = 0; ox <= 1; ox++) {
+            const tx = Math.round(x) + ox;
+            const ty = Math.round(y) + oy;
+            if (!this.inBounds(tx, ty) || tx < 3 || ty < 3 || tx > MAP_W - 4 || ty > MAP_H - 4) continue;
+            const i = this.idx(tx, ty);
+            if (this.zone[i] === 0) continue;
+            const t = this.tiles[i];
+            this.tiles[i] = t === T.WATER || t === T.DEEP || t === T.LAVA ? T.BRIDGE : T.ROAD;
+          }
+      }
+    }
+    // 3. town
+    this.buildTown();
+    // 4. decor obstacles
+    for (let y = 3; y < MAP_H - 3; y++) {
+      for (let x = 3; x < MAP_W - 3; x++) {
+        const i = this.idx(x, y);
+        const t = this.tiles[i];
+        if (this.zone[i] === 0 || t === T.ROAD || t === T.BRIDGE) continue;
+        if (!this.walkable(x, y)) continue;
+        if (Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 4) continue;
+        const dens = fbm(x / 7, y / 7, S + 300, 3);
+        const h = hash2(x, y, S + 5);
+        const z = this.zone[i];
+        if (dens > 0.6 && h < 0.35) {
+          const kind: Decor['kind'] = z === 1 ? (h < 0.18 ? 'tree' : 'pine') : z === 2 ? (h < 0.2 ? 'deadtree' : 'reed') : z === 3 ? (h < 0.2 ? 'rock' : 'deadtree') : h < 0.2 ? 'snowpine' : 'rock';
+          this.decor.push({ x, y, kind });
+          if (kind !== 'reed') this.solid[i] = 1;
+        } else if (h > 0.985) {
+          const kind: Decor['kind'] = z === 1 ? 'flower' : z === 2 ? 'reed' : z === 3 ? 'crystal' : 'crystal';
+          this.decor.push({ x, y, kind });
+        } else if (z === 1 && h > 0.96) this.decor.push({ x, y, kind: 'bush' });
+      }
+    }
+    // 5. reachability
+    this.floodReach();
+    // 6. gather nodes
+    this.placeNodes(r);
+    // 7. spawners
+    this.placeSpawners(r);
+  }
+
+  private inTownRect(x: number, y: number) {
+    return Math.abs(x - TOWN_X) <= TOWN_R && Math.abs(y - TOWN_Y) <= TOWN_R;
+  }
+
+  private buildTown() {
+    for (let y = TOWN_Y - TOWN_R; y <= TOWN_Y + TOWN_R; y++)
+      for (let x = TOWN_X - TOWN_R; x <= TOWN_X + TOWN_R; x++) {
+        const edge = Math.abs(x - TOWN_X) === TOWN_R || Math.abs(y - TOWN_Y) === TOWN_R;
+        const gate = (Math.abs(x - TOWN_X) <= 1 || Math.abs(y - TOWN_Y) <= 1) && edge;
+        this.tiles[this.idx(x, y)] = edge && !gate ? T.WALL : T.FLOOR;
+        const cross = Math.abs(x - TOWN_X) <= 1 || Math.abs(y - TOWN_Y) <= 1;
+        if (cross && !edge) this.tiles[this.idx(x, y)] = T.ROAD;
+      }
+    const b = (id: Station['id'], name: string, bx: number, by: number, w: number, h: number) => {
+      for (let y = by; y < by + h; y++) for (let x = bx; x < bx + w; x++) this.solid[this.idx(x, y)] = 1;
+      // interaction point: tile just below the building's middle
+      this.stations.push({ id, name, bx, by, w, h, x: bx + Math.floor(w / 2), y: by + h });
+    };
+    b('market', 'Trading Post', TOWN_X - 9, TOWN_Y - 9, 6, 4);
+    b('forge', 'Forge', TOWN_X + 4, TOWN_Y - 9, 5, 4);
+    b('hearth', 'Hearth', TOWN_X - 9, TOWN_Y + 4, 5, 3);
+    b('workbench', 'Workbench', TOWN_X + 4, TOWN_Y + 4, 5, 3);
+    b('vendor', 'General Goods', TOWN_X - 9, TOWN_Y - 3, 3, 2);
+    b('board', 'Realm Board', TOWN_X + 6, TOWN_Y - 3, 2, 1);
+    this.decor.push({ x: TOWN_X - 2, y: TOWN_Y - 2, kind: 'lamp' }, { x: TOWN_X + 2, y: TOWN_Y + 2, kind: 'lamp' }, { x: TOWN_X + 2, y: TOWN_Y - 2, kind: 'lamp' }, { x: TOWN_X - 2, y: TOWN_Y + 2, kind: 'lamp' });
+    this.decor.push({ x: TOWN_X - 1, y: TOWN_Y - TOWN_R + 1, kind: 'banner' }, { x: TOWN_X + 1, y: TOWN_Y - TOWN_R + 1, kind: 'banner' });
+  }
+
+  private floodReach() {
+    const q: number[] = [this.idx(TOWN_X, TOWN_Y)];
+    this.reach[q[0]] = 1;
+    while (q.length) {
+      const i = q.pop()!;
+      const x = i % MAP_W;
+      const y = (i / MAP_W) | 0;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!this.walkable(nx, ny)) continue;
+        const ni = this.idx(nx, ny);
+        if (this.reach[ni]) continue;
+        this.reach[ni] = 1;
+        q.push(ni);
+      }
+    }
+  }
+
+  /** True if a reachable walkable tile is orthogonally adjacent. */
+  private hasReachableNeighbor(x: number, y: number) {
+    return [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ].some(([dx, dy]) => this.inBounds(x + dx, y + dy) && this.reach[this.idx(x + dx, y + dy)]);
+  }
+
+  private placeNodes(r: RNG) {
+    const tries = 9000;
+    const byZone: Record<number, number> = {};
+    const cap = [0, 120, 110, 95, 90];
+    for (let k = 0; k < tries; k++) {
+      const x = r.int(4, MAP_W - 5);
+      const y = r.int(4, MAP_H - 5);
+      const i = this.idx(x, y);
+      const z = this.zone[i];
+      if (z === 0 || (byZone[z] ?? 0) >= cap[z]) continue;
+      const t = this.tiles[i];
+      // tier: mostly zone tier, sometimes one lower
+      const tier = Math.max(1, z - (r.chance(0.25) ? 1 : 0));
+      let def: GatherNodeDef | undefined;
+      if (t === T.WATER || t === T.ICE) {
+        if (!this.hasReachableNeighbor(x, y)) continue;
+        if (t === T.ICE && this.reach[i]) continue;
+        def = NODE_DEFS.find((n) => n.skill === 'fishing' && n.tier === tier);
+      } else {
+        if (!this.reach[i] || this.solid[i] || t === T.ROAD || t === T.BRIDGE) continue;
+        if (Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 3) continue;
+        const skill = r.chance(0.55) ? 'logging' : 'mining';
+        def = NODE_DEFS.find((n) => n.skill === skill && n.tier === tier);
+      }
+      if (!def) continue;
+      // spacing
+      if (this.nodes.some((n) => Math.abs(n.x - x) < 3 && Math.abs(n.y - y) < 3)) continue;
+      const node: GatherNode = { idx: this.nodes.length, def, x, y, charges: r.int(def.charges[0], def.charges[1]), respawnAt: 0, users: 0 };
+      this.nodes.push(node);
+      this.nodeAt.set(i, node);
+      if (def.skill !== 'fishing') {
+        this.solid[i] = 1;
+        // keep it reachable from at least one side
+      }
+      byZone[z] = (byZone[z] ?? 0) + 1;
+    }
+    // Guarantee beginner nodes right outside town
+    const starter: [string, number, number][] = [
+      ['tree_pine', TOWN_X - 15, TOWN_Y - 5],
+      ['tree_pine', TOWN_X - 16, TOWN_Y + 3],
+      ['tree_pine', TOWN_X + 15, TOWN_Y + 6],
+      ['rock_copper', TOWN_X + 16, TOWN_Y - 4],
+      ['rock_copper', TOWN_X + 5, TOWN_Y + 16],
+      ['rock_copper', TOWN_X - 4, TOWN_Y - 16],
+    ];
+    for (const [id, x, y] of starter) this.forceNode(id, x, y);
+    // a starter pond
+    for (let y = TOWN_Y + 14; y <= TOWN_Y + 17; y++)
+      for (let x = TOWN_X - 17; x <= TOWN_X - 12; x++) {
+        const i = this.idx(x, y);
+        this.tiles[i] = (x === TOWN_X - 17 || x === TOWN_X - 12 || y === TOWN_Y + 17) && false ? T.SAND : T.WATER;
+        this.solid[i] = 0;
+        this.reach[i] = 0;
+      }
+    this.forceNode('fish_minnow', TOWN_X - 14, TOWN_Y + 14);
+    this.forceNode('fish_minnow', TOWN_X - 12, TOWN_Y + 16);
+  }
+
+  private forceNode(id: string, x: number, y: number) {
+    const def = NODE_DEFS.find((n) => n.id === id)!;
+    const i = this.idx(x, y);
+    if (this.nodeAt.has(i)) return;
+    if (def.skill !== 'fishing') {
+      this.tiles[i] = T.GRASS;
+      this.solid[i] = 1;
+      // clear surroundings so it is reachable
+      for (const [dx, dy] of [
+        [0, 1],
+        [1, 0],
+        [-1, 0],
+        [0, -1],
+      ]) {
+        const j = this.idx(x + dx, y + dy);
+        if (!this.nodeAt.has(j)) {
+          this.solid[j] = 0;
+          if (this.tiles[j] === T.WATER || this.tiles[j] === T.DEEP) this.tiles[j] = T.GRASS;
+          this.reach[j] = 1;
+        }
+      }
+    }
+    this.decor = this.decor.filter((d) => !(Math.abs(d.x - x) <= 1 && Math.abs(d.y - y) <= 1));
+    const node: GatherNode = { idx: this.nodes.length, def, x, y, charges: def.charges[1], respawnAt: 0, users: 0 };
+    this.nodes.push(node);
+    this.nodeAt.set(i, node);
+  }
+
+  private placeSpawners(r: RNG) {
+    const counts = [0, 60, 50, 45, 45];
+    const ring: [number, number][] = [
+      [0, 0],
+      [TOWN_R + 3, 46],
+      [42, 68],
+      [64, 88],
+      [84, 125],
+    ];
+    const add = (z: number, x: number, y: number, d: number) => {
+      const zd = ZONES[z];
+      const defs = MONSTERS.filter((m) => m.zone === z);
+      const [r0, r1] = ring[z];
+      const t = Math.min(1, Math.max(0, (d - r0) / (r1 - r0)));
+      const level = Math.max(1, Math.min(zd.maxLevel, Math.round(zd.minLevel + (zd.maxLevel - zd.minLevel) * t + r.range(-1.5, 1.5))));
+      const fit = defs.filter((m) => m.levelOffset <= level - zd.minLevel + 1);
+      const def = fit.length ? fit[Math.max(0, fit.length - 1 - (r.chance(0.35) ? 1 : 0))] : defs[0];
+      this.spawners.push({ idx: this.spawners.length, def, x, y, level, max: def.aggro === 0 ? 3 : r.int(1, 3), alive: 0, nextAt: 0 });
+    };
+    const ok = (x: number, y: number, z: number, minD: number) => {
+      const i = this.idx(x, y);
+      if (this.zone[i] !== z || !this.reach[i] || this.solid[i]) return false;
+      if (Math.hypot(x - TOWN_X, y - TOWN_Y) < minD) return false;
+      return !this.spawners.some((s) => Math.abs(s.x - x) < 5 && Math.abs(s.y - y) < 5);
+    };
+    // a gentle ring of easy monsters right outside the walls
+    for (let k = 0, n = 0; k < 3000 && n < 14; k++) {
+      const a = r.range(0, Math.PI * 2);
+      const d = r.range(TOWN_R + 4, TOWN_R + 12);
+      const x = Math.round(TOWN_X + Math.cos(a) * d);
+      const y = Math.round(TOWN_Y + Math.sin(a) * d);
+      if (!ok(x, y, 1, TOWN_R + 4)) continue;
+      add(1, x, y, d);
+      n++;
+    }
+    for (let z = 1; z <= 4; z++) {
+      let placed = 0;
+      for (let k = 0; k < 8000 && placed < counts[z]; k++) {
+        const x = r.int(4, MAP_W - 5);
+        const y = r.int(4, MAP_H - 5);
+        if (!ok(x, y, z, TOWN_R + 7)) continue;
+        add(z, x, y, Math.hypot(x - TOWN_X, y - TOWN_Y));
+        placed++;
+      }
+    }
+  }
+
+  /** Nearest walkable tile next to (x,y) (used to approach solid things). */
+  approachTile(x: number, y: number, fromX: number, fromY: number): [number, number] | null {
+    let best: [number, number] | null = null;
+    let bd = Infinity;
+    for (const [dx, dy] of [
+      [0, 1],
+      [1, 0],
+      [-1, 0],
+      [0, -1],
+      [1, 1],
+      [-1, 1],
+      [1, -1],
+      [-1, -1],
+    ]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (!this.walkable(nx, ny)) continue;
+      const d = Math.hypot(nx - fromX, ny - fromY) + (dx && dy ? 0.3 : 0);
+      if (d < bd) {
+        bd = d;
+        best = [nx, ny];
+      }
+    }
+    return best;
+  }
+
+  /** A* on 8-connected grid without corner cutting. Returns list of tile centers (excluding start). */
+  findPath(sx: number, sy: number, tx: number, ty: number, maxIter = 8000): [number, number][] | null {
+    sx = Math.floor(sx);
+    sy = Math.floor(sy);
+    if (!this.walkable(tx, ty)) return null;
+    if (sx === tx && sy === ty) return [];
+    const W = MAP_W;
+    const start = sy * W + sx;
+    const goal = ty * W + tx;
+    const g = new Map<number, number>();
+    const came = new Map<number, number>();
+    const heap: [number, number][] = [];
+    const push = (f: number, i: number) => {
+      heap.push([f, i]);
+      let c = heap.length - 1;
+      while (c > 0) {
+        const p = (c - 1) >> 1;
+        if (heap[p][0] <= heap[c][0]) break;
+        [heap[p], heap[c]] = [heap[c], heap[p]];
+        c = p;
+      }
+    };
+    const pop = () => {
+      const top = heap[0];
+      const last = heap.pop()!;
+      if (heap.length) {
+        heap[0] = last;
+        let c = 0;
+        for (;;) {
+          const l = c * 2 + 1;
+          const rr = l + 1;
+          let m = c;
+          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+          if (rr < heap.length && heap[rr][0] < heap[m][0]) m = rr;
+          if (m === c) break;
+          [heap[m], heap[c]] = [heap[c], heap[m]];
+          c = m;
+        }
+      }
+      return top;
+    };
+    const h = (i: number) => {
+      const x = i % W;
+      const y = (i / W) | 0;
+      const dx = Math.abs(x - tx);
+      const dy = Math.abs(y - ty);
+      return Math.max(dx, dy) + 0.414 * Math.min(dx, dy);
+    };
+    g.set(start, 0);
+    push(h(start), start);
+    let iter = 0;
+    while (heap.length && iter++ < maxIter) {
+      const [, cur] = pop();
+      if (cur === goal) {
+        const path: [number, number][] = [];
+        let c = cur;
+        while (c !== start) {
+          path.push([c % W, (c / W) | 0]);
+          c = came.get(c)!;
+        }
+        return path.reverse();
+      }
+      const cx = cur % W;
+      const cy = (cur / W) | 0;
+      const cg = g.get(cur)!;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (!this.walkable(nx, ny)) continue;
+          if (dx && dy && (!this.walkable(cx + dx, cy) || !this.walkable(cx, cy + dy))) continue;
+          const ni = ny * W + nx;
+          const ng = cg + (dx && dy ? 1.414 : 1);
+          const old = g.get(ni);
+          if (old !== undefined && old <= ng) continue;
+          g.set(ni, ng);
+          came.set(ni, cur);
+          push(ng + h(ni), ni);
+        }
+    }
+    return null;
+  }
+
+  /** Random reachable walkable tile within a zone (for AI wandering). */
+  randomTileInZone(r: RNG, z: number, near?: { x: number; y: number; rad: number }): [number, number] | null {
+    for (let k = 0; k < 400; k++) {
+      const x = near ? Math.round(near.x + r.range(-near.rad, near.rad)) : r.int(3, MAP_W - 4);
+      const y = near ? Math.round(near.y + r.range(-near.rad, near.rad)) : r.int(3, MAP_H - 4);
+      if (!this.inBounds(x, y)) continue;
+      const i = this.idx(x, y);
+      if (this.zone[i] === z && this.reach[i] && this.walkable(x, y)) return [x, y];
+    }
+    return null;
+  }
+
+  station(id: Station['id']): Station {
+    return this.stations.find((s) => s.id === id)!;
+  }
+}

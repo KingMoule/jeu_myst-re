@@ -1,0 +1,339 @@
+/**
+ * Procedural pixel art. Sprites are small string matrices + palettes, rendered once
+ * into offscreen canvases (with an automatic dark outline) and cached by key.
+ */
+
+export type Palette = Record<string, string>;
+
+const cache = new Map<string, HTMLCanvasElement>();
+
+function makeCanvas(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+export function shade(hex: string, amt: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255;
+  let g = (n >> 8) & 255;
+  let b = n & 255;
+  if (hex.length === 4) {
+    r = parseInt(hex[1] + hex[1], 16);
+    g = parseInt(hex[2] + hex[2], 16);
+    b = parseInt(hex[3] + hex[3], 16);
+  }
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt)));
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
+}
+
+/** Render a string matrix with a palette, adding a 1px outline. */
+export function fromMatrix(key: string, rows: string[], pal: Palette, outline = 'rgba(20,14,10,0.9)', flip = false): HTMLCanvasElement {
+  const k = key + (flip ? ':f' : '');
+  const hit = cache.get(k);
+  if (hit) return hit;
+  const h = rows.length;
+  const w = Math.max(...rows.map((r) => r.length));
+  const c = makeCanvas(w + 2, h + 2);
+  const ctx = c.getContext('2d')!;
+  const at = (x: number, y: number) => (y >= 0 && y < h && x >= 0 && x < rows[y].length ? rows[y][flip ? w - 1 - x : x] : '.');
+  // outline
+  if (outline) {
+    ctx.fillStyle = outline;
+    for (let y = -1; y <= h; y++)
+      for (let x = -1; x <= w; x++) {
+        if (at(x, y) !== '.' && at(x, y) !== undefined) continue;
+        if ([at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].some((ch) => ch && ch !== '.')) ctx.fillRect(x + 1, y + 1, 1, 1);
+      }
+  }
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const ch = at(x, y);
+      if (!ch || ch === '.') continue;
+      const col = pal[ch];
+      if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(x + 1, y + 1, 1, 1);
+    }
+  cache.set(k, c);
+  return c;
+}
+
+// ------------------------------------------------------------------ characters
+const HUMAN_A = [
+  '......hhhh......',
+  '.....hhhhhh.....',
+  '.....hssssh.....',
+  '.....sesses.....',
+  '.....ssssss.....',
+  '......ssss......',
+  '....tttttttt....',
+  '...tTttccttTt...',
+  '...stTttttTts...',
+  '...s.tttttt.s...',
+  '.....tTbbTt.....',
+  '.....pp..pp.....',
+  '.....pp..pp.....',
+  '.....BB..BB.....',
+];
+const HUMAN_B = [
+  '......hhhh......',
+  '.....hhhhhh.....',
+  '.....hssssh.....',
+  '.....sesses.....',
+  '.....ssssss.....',
+  '......ssss......',
+  '....tttttttt....',
+  '...tTttccttTt...',
+  '...stTttttTts...',
+  '...s.tttttt.s...',
+  '.....tTbbTt.....',
+  '....pp...pp.....',
+  '....pp....pp....',
+  '....BB....BB....',
+];
+
+export function humanSprite(tunic: string, hair: string, skin: string, frame: number, flip: boolean, helm?: string): HTMLCanvasElement {
+  const pal: Palette = {
+    h: helm ?? hair,
+    s: skin,
+    e: '#1a1410',
+    t: tunic,
+    T: shade(tunic, -0.3),
+    c: shade(tunic, 0.35),
+    b: '#3a2a1a',
+    p: '#4a3c30',
+    B: '#2a1c12',
+  };
+  return fromMatrix(`hum:${tunic}:${hair}:${skin}:${helm}:${frame}`, frame ? HUMAN_B : HUMAN_A, pal, 'rgba(20,14,10,0.9)', flip);
+}
+
+const BEAST = [
+  '................',
+  '...........aa...',
+  '..........cccc..',
+  '.cc......ccccec.',
+  'cCcccccccccccccn',
+  '.ccccccccccccc..',
+  '.cCcccccccCcc...',
+  '..ccccccccccc...',
+  '..ll.ll..ll.ll..',
+  '..ll.ll..ll.ll..',
+];
+const BEAST_B = [
+  '................',
+  '...........aa...',
+  '..........cccc..',
+  '.cc......ccccec.',
+  'cCcccccccccccccn',
+  '.ccccccccccccc..',
+  '.cCcccccccCcc...',
+  '..ccccccccccc...',
+  '.ll..ll.ll..ll..',
+  '.l....l.l....l..',
+];
+const SLIME = [
+  '................',
+  '................',
+  '......cccc......',
+  '....cccccccc....',
+  '...ccHHccccccc..',
+  '..ccHccccccccc..',
+  '..cccececccccc..',
+  '..ccccccccccccc.',
+  '.cCcccccccccCcc.',
+  '.CCCCCCCCCCCCCC.',
+];
+const IMP = [
+  '..a........a....',
+  '..aa......aa....',
+  '...cccccccc.....',
+  '...ceccccec.....',
+  '...cccaaccc.....',
+  '....cccccc......',
+  '.w.cccccccc.w...',
+  '.wwccCccCccww...',
+  '..w.cccccc.w....',
+  '....cc..cc......',
+  '....cc..cc..a...',
+  '...ccc..ccc.aa..',
+];
+const GOLEM = [
+  '....cccccccc....',
+  '...cCccccccCc...',
+  '...ccaccccacc...',
+  '...cccccccccc...',
+  '.cccccccccccccc.',
+  'cCccccaaaaccccCc',
+  'ccc.ccccccccc.cc',
+  'ccc.ccCaaCccc.cc',
+  'cc..cccccccc..cc',
+  '....ccc..ccc....',
+  '....ccc..ccc....',
+  '...cccc..cccc...',
+];
+const WRAITH = [
+  '.....cccccc.....',
+  '....cccccccc....',
+  '...ccaacccaac...',
+  '...cccccccccc...',
+  '..cccccCcccccc..',
+  '.cc.cccccccc.cc.',
+  '.c..ccccCccc..c.',
+  '....cccccccc....',
+  '.....cccCcc.....',
+  '.....c.cc.c.....',
+  '......c..c......',
+];
+const TOAD = [
+  '................',
+  '...cc......cc...',
+  '..ceec....ceec..',
+  '..cccccccccccc..',
+  '.cccccccccccccc.',
+  'cccaaaaaaaaaaccc',
+  'cCccccccccccccCc',
+  '.cccccccccccccc.',
+  'cc.cc......cc.cc',
+];
+const BOSS = [
+  '...a..........a.....',
+  '...aa........aa.....',
+  '....cccccccccc......',
+  '...ccccccccccccc....',
+  '...ccaaccccaaccc....',
+  '...cccccccccccc.....',
+  '....ccCCCCCCcc......',
+  '.cccccccccccccccc...',
+  'cCcccccaaaaccccccc..',
+  'ccc.cccaaaaccccc.cc.',
+  'ccc.ccccaaccccccc.cc',
+  'cc..cccccccccccc..cc',
+  'a...ccCcccccCccc...a',
+  '....cccc....cccc....',
+  '....cccc....cccc....',
+  '...ccccc....ccccc...',
+];
+
+export function monsterSprite(shape: string, color: string, accent: string, frame: number, flip: boolean): HTMLCanvasElement {
+  const pal: Palette = { c: color, C: shade(color, -0.3), a: accent, e: '#111', n: '#222', l: shade(color, -0.4), H: shade(color, 0.45), w: shade(accent, -0.2) };
+  let rows: string[];
+  switch (shape) {
+    case 'beast':
+      rows = frame ? BEAST_B : BEAST;
+      break;
+    case 'slime':
+      rows = frame ? ['................', ...SLIME.slice(0, 8).map((r) => r), '.CCCCCCCCCCCCCC.'].slice(0, 10) : SLIME;
+      break;
+    case 'imp':
+      rows = IMP;
+      break;
+    case 'golem':
+      rows = GOLEM;
+      break;
+    case 'wraith':
+      rows = WRAITH;
+      break;
+    case 'toad':
+      rows = TOAD;
+      break;
+    case 'boss':
+      rows = BOSS;
+      break;
+    default: {
+      // humanoid monsters reuse the human body
+      const p: Palette = { h: accent, s: shade(color, 0.2), e: '#ff3030', t: color, T: shade(color, -0.3), c: accent, b: '#222', p: shade(color, -0.4), B: '#111' };
+      return fromMatrix(`mh:${color}:${accent}:${frame}`, frame ? HUMAN_B : HUMAN_A, p, 'rgba(10,5,5,0.95)', flip);
+    }
+  }
+  return fromMatrix(`m:${shape}:${color}:${accent}:${frame}`, rows, pal, 'rgba(10,5,5,0.95)', flip);
+}
+
+// ------------------------------------------------------------------ world objects
+const PINE = [
+  '.......g........',
+  '......ggg.......',
+  '.....gGggg......',
+  '......ggg.......',
+  '....gGgggg......',
+  '...ggggGggg.....',
+  '.....gggg.......',
+  '...gGgggggg.....',
+  '..gggggGgggg....',
+  '.gggGggggggggg..',
+  '....gggggggg....',
+  '..gggGgggggggg..',
+  '.gggggggGgggggg.',
+  '.......tt.......',
+  '.......tt.......',
+  '......tttt......',
+];
+const OAK = [
+  '.....gggggg.....',
+  '...gggGggggggg..',
+  '..ggggggggGgggg.',
+  '.gGgggggggggggg.',
+  '.ggggggGgggggggg',
+  'gggggggggggGgggg',
+  'ggGgggggggggggg.',
+  '.gggggggGgggggg.',
+  '..ggggggggggggg.',
+  '....gggtggggg...',
+  '.......tt.......',
+  '.......tt.......',
+  '.......tt.......',
+  '......tttt......',
+];
+const DEAD = [
+  '..t.......t.....',
+  '...t.....t......',
+  '...tt...tt..t...',
+  '....tt.tt..t....',
+  '.....tttt.t.....',
+  '......ttt.......',
+  '......tt........',
+  '......tt........',
+  '.....ttt........',
+  '.....tttt.......',
+];
+const STUMP = ['................', '.....tttttt.....', '....tTTTTTTt....', '....tttttttt....', '.....tttttt.....'];
+const ROCK = [
+  '................',
+  '.....rrrrr......',
+  '...rrRrrrrrr....',
+  '..rrrroorrRrr...',
+  '..rRrrrrrrorr...',
+  '.rrrrorrrrrrrr..',
+  '.rrrrrrRrrorrr..',
+  '.rRrrrrrrrrrrr..',
+  '..rrrrrrrrrrr...',
+];
+const RUBBLE = ['................', '................', '....rr....r.....', '...rRrr..rrr....', '..rrrr..rrRr....'];
+const BUSH = ['....gggg....', '..ggGggggg..', '.gggggGgggg.', '.gGggggggGg.', '..gggggggg..'];
+const REED = ['.g..g...', '.g.gg..g', '.gg.g.g.', '..g.gg..', '..gggg..'];
+const FLOWER = ['.r..y.', '.g.rg.', '..gg..'];
+const CRYSTAL = ['...c...', '..cCc..', '..cCc.c', '.ccCccC', '.cCcccc'];
+
+export function treeSprite(kind: string, leaf: string, trunk: string): HTMLCanvasElement {
+  const pal: Palette = { g: leaf, G: shade(leaf, 0.25), t: trunk, T: shade(trunk, 0.2) };
+  const rows = kind === 'pine' || kind === 'snowpine' ? PINE : kind === 'dead' ? DEAD : kind === 'stump' ? STUMP : OAK;
+  if (kind === 'snowpine') pal.G = '#f4f8ff';
+  return fromMatrix(`tree:${kind}:${leaf}:${trunk}`, rows, pal);
+}
+
+export function rockSprite(rock: string, ore: string, depleted: boolean): HTMLCanvasElement {
+  const pal: Palette = { r: rock, R: shade(rock, 0.25), o: ore };
+  return fromMatrix(`rock:${rock}:${ore}:${depleted}`, depleted ? RUBBLE : ROCK, pal);
+}
+
+export function smallSprite(kind: string, color: string): HTMLCanvasElement {
+  const pal: Palette = { g: color, G: shade(color, 0.3), r: '#e05050', y: '#f0d040', c: color, C: shade(color, 0.5) };
+  const rows = kind === 'bush' ? BUSH : kind === 'reed' ? REED : kind === 'flower' ? FLOWER : CRYSTAL;
+  return fromMatrix(`small:${kind}:${color}`, rows, pal, kind === 'flower' ? '' : 'rgba(20,14,10,0.7)');
+}
+
+const BAG = ['..kk..', '.kbbk.', 'kbbbbk', 'kbBbbk', '.kkkk.'];
+export function lootSprite(color: string): HTMLCanvasElement {
+  return fromMatrix(`bag:${color}`, BAG, { k: shade(color, -0.4), b: color, B: shade(color, 0.4) }, '');
+}

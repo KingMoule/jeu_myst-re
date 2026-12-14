@@ -1,0 +1,204 @@
+import type { InvEntry, Item, Slot, StatId } from '../data/items';
+import type { Personality } from '../data/names';
+import type { SkillId } from '../data/skills';
+import { SKILLS, levelForXp } from '../data/skills';
+
+export const SAVE_VERSION = 1;
+export const INV_SIZE = 40;
+
+export type SkillXp = Record<SkillId, number>;
+export const emptyXp = (): SkillXp => Object.fromEntries(SKILLS.map((s) => [s.id, 0])) as SkillXp;
+
+export interface PlayerState {
+  name: string;
+  x: number;
+  y: number;
+  hp: number;
+  gold: number;
+  xp: SkillXp;
+  inv: (InvEntry | null)[];
+  equip: Partial<Record<Slot, Item>>;
+  /** Kills since the last Rare-or-better drop (bad luck protection). */
+  pity: number;
+  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number };
+  goalsDone: string[];
+  created: number;
+}
+
+export type AgentTaskKind = 'idle' | 'gather' | 'fight' | 'craft' | 'trade' | 'rift' | 'return';
+export interface AgentTask {
+  kind: AgentTaskKind;
+  /** node idx / spawner idx / recipe id */
+  ref?: string | number;
+  until: number;
+  tx?: number;
+  ty?: number;
+}
+
+export interface AgentState {
+  id: string;
+  name: string;
+  personality: Personality;
+  look: { tunic: string; hair: string; skin: string };
+  x: number;
+  y: number;
+  hp: number;
+  gold: number;
+  xp: SkillXp;
+  gear: Partial<Record<Slot, Item>>;
+  bag: Record<string, number>;
+  online: boolean;
+  /** Typical session length and gap, in seconds of world time. */
+  sessionLen: number;
+  gapLen: number;
+  toggleAt: number;
+  task: AgentTask;
+  /** Price beliefs for each material (gold). */
+  beliefs: Record<string, number>;
+  joined: number;
+  kills: number;
+  deaths: number;
+  lastChat: number;
+  /** Rarest item ever found. */
+  bestDrop: number;
+  /** Will eventually quit the realm (takes wealth with them). */
+  quitAt: number;
+}
+
+export interface Order {
+  id: number;
+  owner: string; // 'player' or agent id
+  side: 'buy' | 'sell';
+  mat: string;
+  price: number;
+  qty: number;
+  created: number;
+}
+
+export interface Listing {
+  id: number;
+  seller: string;
+  sellerName: string;
+  item: Item;
+  price: number;
+  created: number;
+}
+
+export interface Trade {
+  t: number;
+  p: number;
+  q: number;
+}
+
+export interface MarketState {
+  orders: Order[];
+  listings: Listing[];
+  history: Record<string, Trade[]>;
+  nextId: number;
+  taxCollected: number;
+  /** Items/gold delivered to the player while away from the post. */
+  mailbox: { gold: number; mats: Record<string, number>; items: Item[] };
+}
+
+export interface RiftState {
+  active: boolean;
+  x: number;
+  y: number;
+  zone: number;
+  level: number;
+  bossName: string;
+  bossIdx: number;
+  opensAt: number;
+  closesAt: number;
+  /** damage contributed per participant */
+  contrib: Record<string, number>;
+  bossHp: number;
+  bossMaxHp: number;
+}
+
+export interface Ledger {
+  goldIn: Record<string, number>;
+  goldOut: Record<string, number>;
+}
+
+export interface GameState {
+  version: number;
+  seed: number;
+  time: number; // world seconds
+  savedAt: number; // real ms
+  player: PlayerState;
+  agents: AgentState[];
+  market: MarketState;
+  rift: RiftState;
+  ledger: Ledger;
+  nextAgentAt: number;
+  agentCounter: number;
+  settings: { sound: boolean; showNames: boolean };
+}
+
+export interface Stats {
+  maxHp: number;
+  dmg: number;
+  armor: number;
+  atkInterval: number;
+  range: number;
+  weapon: 'sword' | 'bow' | 'staff';
+  crit: number;
+  critDmg: number;
+  lifeOnHit: number;
+  moveSpeed: number;
+  regen: number;
+  goldFind: number;
+  magicFind: number;
+  xpGain: number;
+  gatherSpeed: number;
+  gatherYield: number;
+  craftSave: number;
+}
+
+import { BASE } from '../data/items';
+
+export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): Stats {
+  const lvl = levelForXp(xp.combat);
+  const add: Record<StatId, number> = { dmgFlat: 0, dmgPct: 0, hp: 0, armor: 0, atkSpeed: 0, crit: 0, critDmg: 0, lifeOnHit: 0, moveSpeed: 0, regen: 0, goldFind: 0, magicFind: 0, xpGain: 0, gatherSpeed: 0, gatherYield: 0, craftSave: 0 };
+  let dmg = 0;
+  let armor = 0;
+  let hp = 0;
+  for (const it of Object.values(equip)) {
+    if (!it) continue;
+    dmg += it.dmg;
+    armor += it.armor;
+    hp += it.hp;
+    for (const a of it.affixes) add[a.stat] += a.value;
+  }
+  const w = equip.weapon ? BASE[equip.weapon.base] : undefined;
+  const baseDmg = 2 + lvl * 2 + dmg + add.dmgFlat;
+  return {
+    maxHp: Math.round(60 + lvl * 12 + hp + add.hp),
+    dmg: baseDmg * (1 + add.dmgPct / 100),
+    armor: armor + add.armor,
+    atkInterval: (w?.speed ?? 1.0) / (1 + add.atkSpeed / 100),
+    range: w?.range ?? 1.3,
+    weapon: w?.weapon ?? 'sword',
+    crit: 5 + add.crit,
+    critDmg: 50 + add.critDmg,
+    lifeOnHit: add.lifeOnHit,
+    moveSpeed: add.moveSpeed,
+    regen: add.regen,
+    goldFind: add.goldFind,
+    magicFind: add.magicFind,
+    xpGain: add.xpGain,
+    gatherSpeed: add.gatherSpeed,
+    gatherYield: add.gatherYield,
+    craftSave: add.craftSave,
+  };
+}
+
+export function totalLevel(xp: SkillXp): number {
+  return SKILLS.reduce((s, k) => s + levelForXp(xp[k.id]), 0);
+}
+
+/** Damage reduction from armor against an attacker of a given level. */
+export function armorReduction(armor: number, attackerLevel: number): number {
+  return armor / (armor + 40 + attackerLevel * 8);
+}

@@ -1,0 +1,1030 @@
+import { RNG, rng } from '../core/rng';
+import { clamp, dist, fmtGold } from '../core/util';
+import { BASE, MAT, RARITY_COLORS, RARITY_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
+import { MONSTER, ZONES, monsterStats, type MonsterDef } from '../data/monsters';
+import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
+import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
+import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
+import { makeItem, randomDrop, vendorPrice } from './loot';
+import type { Settlement } from './market';
+import { computeStats, armorReduction, type GameState, type Stats } from './state';
+import { World, TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
+import { Sim } from './sim';
+import { GOALS } from './goals';
+
+export type Ref = 'player' | string; // 'player' or agent id
+
+export interface Monster {
+  id: number;
+  def: MonsterDef;
+  name: string;
+  level: number;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  dmg: number;
+  armor: number;
+  xp: number;
+  gold: number;
+  spawner: number;
+  target: Ref | null;
+  atkTimer: number;
+  homeX: number;
+  homeY: number;
+  wanderAt: number;
+  wx: number;
+  wy: number;
+  boss: boolean;
+  flash: number;
+  face: number;
+  contrib: Map<Ref, number>;
+  dead: boolean;
+  size: number;
+  color: string;
+  accent: string;
+}
+
+export interface GroundLoot {
+  id: number;
+  x: number;
+  y: number;
+  entry: InvEntry | null;
+  gold: number;
+  expires: number;
+}
+
+export interface Floater {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  t: number;
+  big?: boolean;
+}
+
+export interface Projectile {
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  t: number;
+  dur: number;
+  color: string;
+  kind: 'arrow' | 'bolt' | 'spit';
+}
+
+export interface Fx {
+  kind: string;
+  x: number;
+  y: number;
+  t: number;
+}
+
+export interface ChatMsg {
+  t: number;
+  from: string;
+  text: string;
+  kind: 'world' | 'trade' | 'system' | 'loot' | 'me' | 'event';
+  color?: string;
+}
+
+export type PlayerAction =
+  | { type: 'gather'; node: GatherNode; timer: number }
+  | { type: 'attack'; monster: Monster }
+  | { type: 'station'; station: Station }
+  | { type: 'craft'; recipe: Recipe; left: number; timer: number }
+  | { type: 'loot'; loot: GroundLoot }
+  | null;
+
+export interface Ability {
+  id: string;
+  name: string;
+  key: string;
+  level: number;
+  cd: number;
+  desc: string;
+  icon: string;
+}
+
+export const ABILITIES: Ability[] = [
+  { id: 'rend', name: 'Rending Blow', key: '1', level: 1, cd: 5, icon: '💥', desc: 'Strike your target for 220% damage.' },
+  { id: 'sweep', name: 'Arc Sweep', key: '2', level: 6, cd: 9, icon: '🌀', desc: 'Hit every enemy near your target for 140% damage.' },
+  { id: 'wind', name: 'Second Wind', key: '3', level: 12, cd: 25, icon: '💚', desc: 'Recover 35% of your maximum health.' },
+  { id: 'trance', name: 'Battle Trance', key: '4', level: 20, cd: 40, icon: '⚡', desc: 'For 6s: +50% attack speed and +25% movement speed.' },
+];
+
+type Listener = (...a: any[]) => void;
+
+export class Game {
+  world: World;
+  monsters: Monster[] = [];
+  loot: GroundLoot[] = [];
+  floaters: Floater[] = [];
+  projectiles: Projectile[] = [];
+  fx: Fx[] = [];
+  chat: ChatMsg[] = [];
+  path: [number, number][] = [];
+  action: PlayerAction = null;
+  cooldowns: Record<string, number> = {};
+  buffs: { trance: number } = { trance: 0 };
+  stats!: Stats;
+  atkTimer = 0;
+  eatTimer = 0;
+  lastHurt = -99;
+  invuln = 0;
+  moving = false;
+  face = 1;
+  sim: Sim;
+  r = new RNG((Date.now() * 7) >>> 0);
+  private nextMonsterId = 1;
+  private nextLootId = 1;
+  private listeners: Record<string, Listener[]> = {};
+  openStation: Station | null = null;
+  keys = { x: 0, y: 0 };
+  settlement: Settlement;
+
+  constructor(public s: GameState) {
+    this.world = new World(s.seed);
+    this.recalc();
+    // Validate position (the map may change across versions)
+    if (!this.world.walkable(Math.floor(s.player.x), Math.floor(s.player.y))) {
+      s.player.x = TOWN_X + 0.5;
+      s.player.y = TOWN_Y + 0.5;
+    }
+    for (const sp of this.world.spawners) for (let i = 0; i < sp.max; i++) this.spawnMonster(sp.idx);
+    this.settlement = {
+      credit: (o, g, reason) => this.credit(o, g, reason),
+      giveMat: (o, mat, q) => this.giveMat(o, mat, q),
+      giveItem: (o, it) => this.giveItem(o, it),
+      onTrade: (mat, p, q, buyer, seller) => this.sim.onTrade(mat, p, q, buyer, seller),
+    };
+    this.sim = new Sim(this);
+  }
+
+  // ---------- events ----------
+  on(ev: string, fn: Listener) {
+    (this.listeners[ev] ??= []).push(fn);
+  }
+  emit(ev: string, ...a: any[]) {
+    for (const fn of this.listeners[ev] ?? []) fn(...a);
+  }
+
+  get p() {
+    return this.s.player;
+  }
+  get now() {
+    return this.s.time;
+  }
+  level(skill: SkillId) {
+    return levelForXp(this.p.xp[skill]);
+  }
+  recalc() {
+    this.stats = computeStats(this.p.xp, this.p.equip);
+    this.p.hp = Math.min(this.p.hp, this.stats.maxHp);
+  }
+
+  // ---------- chat & feedback ----------
+  say(from: string, text: string, kind: ChatMsg['kind'] = 'world', color?: string) {
+    const m: ChatMsg = { t: this.now, from, text, kind, color };
+    this.chat.push(m);
+    if (this.chat.length > 200) this.chat.shift();
+    this.emit('chat', m);
+  }
+  system(text: string, color?: string) {
+    this.say('', text, 'system', color);
+  }
+  toast(text: string, color = '#ffd47a') {
+    this.emit('toast', text, color);
+  }
+  float(x: number, y: number, text: string, color: string, big = false) {
+    this.floaters.push({ x: x + this.r.range(-0.2, 0.2), y, text, color, t: 0, big });
+  }
+  addFx(kind: string, x: number, y: number) {
+    this.fx.push({ kind, x, y, t: 0 });
+  }
+
+  // ---------- economy plumbing ----------
+  ledger(dir: 'in' | 'out', reason: string, g: number) {
+    const L = dir === 'in' ? this.s.ledger.goldIn : this.s.ledger.goldOut;
+    L[reason] = (L[reason] ?? 0) + g;
+  }
+  credit(owner: Ref, gold: number, _reason: string) {
+    if (owner === 'player') {
+      this.p.gold += gold;
+      if (gold > 0 && _reason !== 'refund') this.p.stats.goldEarned += gold;
+      this.emit('gold');
+    } else {
+      const a = this.sim.byId(owner);
+      if (a) a.gold += gold;
+    }
+  }
+  giveMat(owner: Ref, mat: string, qty: number) {
+    if (owner === 'player') {
+      const left = addMat(this.p.inv, mat, qty);
+      if (left > 0) this.s.market.mailbox.mats[mat] = (this.s.market.mailbox.mats[mat] ?? 0) + left;
+      this.emit('inv');
+    } else {
+      const a = this.sim.byId(owner);
+      if (a) a.bag[mat] = (a.bag[mat] ?? 0) + qty;
+    }
+  }
+  giveItem(owner: Ref, item: Item) {
+    if (owner === 'player') {
+      if (!addItem(this.p.inv, item)) {
+        this.s.market.mailbox.items.push(item);
+        this.system('Your bags are full — the item was sent to your Trading Post mailbox.');
+      }
+      this.emit('inv');
+    } else {
+      const a = this.sim.byId(owner);
+      if (a) this.sim.receiveItem(a, item);
+    }
+  }
+
+  // ---------- skills ----------
+  addXp(skill: SkillId, amount: number) {
+    const before = this.level(skill);
+    this.p.xp[skill] += amount * (1 + this.stats.xpGain / 100);
+    const after = this.level(skill);
+    this.emit('xp', skill, amount);
+    if (after > before) {
+      this.toast(`${SKILL_BY_ID[skill].name} level ${after}!`, '#7dff9a');
+      this.float(this.p.x, this.p.y - 1.2, `${SKILL_BY_ID[skill].name} ${after}!`, '#7dff9a', true);
+      this.system(`You reached ${SKILL_BY_ID[skill].name} level ${after}.`, '#7dff9a');
+      this.addFx('levelup', this.p.x, this.p.y);
+      if (skill === 'combat') {
+        this.recalc();
+        this.p.hp = this.stats.maxHp;
+        const ab = ABILITIES.find((a) => a.level === after);
+        if (ab) this.toast(`New technique: ${ab.name} [${ab.key}]`, '#ffd47a');
+      }
+      this.emit('levelup', skill, after);
+      this.sim.reactToPlayerLevel(skill, after);
+    }
+  }
+
+  // ---------- monsters ----------
+  spawnMonster(spIdx: number) {
+    const sp = this.world.spawners[spIdx];
+    const st = monsterStats(sp.level, sp.def);
+    const tile = this.world.randomTileInZone(rng, this.world.zoneAt(sp.x, sp.y), { x: sp.x, y: sp.y, rad: 2 }) ?? [sp.x, sp.y];
+    const m: Monster = {
+      id: this.nextMonsterId++,
+      def: sp.def,
+      name: sp.def.name,
+      level: sp.level,
+      x: tile[0] + 0.5,
+      y: tile[1] + 0.5,
+      hp: st.hp,
+      maxHp: st.hp,
+      dmg: st.dmg,
+      armor: st.armor,
+      xp: st.xp,
+      gold: st.gold,
+      spawner: spIdx,
+      target: null,
+      atkTimer: 1,
+      homeX: sp.x + 0.5,
+      homeY: sp.y + 0.5,
+      wanderAt: 0,
+      wx: sp.x + 0.5,
+      wy: sp.y + 0.5,
+      boss: false,
+      flash: 0,
+      face: 1,
+      contrib: new Map(),
+      dead: false,
+      size: sp.def.size ?? 1,
+      color: sp.def.color,
+      accent: sp.def.accent,
+    };
+    sp.alive++;
+    this.monsters.push(m);
+    return m;
+  }
+
+  spawnBoss(x: number, y: number, level: number, name: string, color: string, accent: string): Monster {
+    const st = monsterStats(level, { hpMul: 16, dmgMul: 1.5 });
+    const m: Monster = {
+      id: this.nextMonsterId++,
+      def: { ...MONSTER['golem'], id: 'rift_boss', name, shape: 'boss', aggro: 7, speed: 2.2, ranged: false, drops: [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }] },
+      name,
+      level,
+      x,
+      y,
+      hp: st.hp,
+      maxHp: st.hp,
+      dmg: st.dmg,
+      armor: st.armor * 1.5,
+      xp: st.xp * 12,
+      gold: st.gold * 15,
+      spawner: -1,
+      target: null,
+      atkTimer: 1,
+      homeX: x,
+      homeY: y,
+      wanderAt: 0,
+      wx: x,
+      wy: y,
+      boss: true,
+      flash: 0,
+      face: 1,
+      contrib: new Map(),
+      dead: false,
+      size: 2,
+      color,
+      accent,
+    };
+    this.monsters.push(m);
+    return m;
+  }
+
+  posOf(ref: Ref): { x: number; y: number } | null {
+    if (ref === 'player') return this.p;
+    const a = this.sim.byId(ref);
+    return a && a.online && a.hp > 0 ? a : null;
+  }
+
+  /** Damage to monster from a source. Handles death and rewards. */
+  hitMonster(m: Monster, amount: number, src: Ref, crit = false) {
+    if (m.dead) return;
+    const srcLvl = src === 'player' ? this.level('combat') : levelForXp(this.sim.byId(src)?.xp.combat ?? 0);
+    const dealt = Math.max(1, amount * (1 - armorReduction(m.armor, srcLvl)));
+    m.hp -= dealt;
+    m.flash = 0.12;
+    m.contrib.set(src, (m.contrib.get(src) ?? 0) + dealt);
+    if (!m.target) m.target = src;
+    if (src === 'player') {
+      this.float(m.x, m.y - 0.8 * m.size, (crit ? '✦' : '') + Math.round(dealt), crit ? '#ffdd55' : '#ffffff', crit);
+      if (this.stats.lifeOnHit > 0) this.healPlayer(this.stats.lifeOnHit, false);
+    }
+    if (m.boss && this.s.rift.active) {
+      this.s.rift.contrib[src] = (this.s.rift.contrib[src] ?? 0) + dealt;
+      this.s.rift.bossHp = Math.max(0, m.hp);
+    }
+    if (m.hp <= 0) this.killMonster(m, src);
+  }
+
+  killMonster(m: Monster, killer: Ref) {
+    m.dead = true;
+    this.addFx('death', m.x, m.y);
+    if (m.spawner >= 0) {
+      const sp = this.world.spawners[m.spawner];
+      sp.alive--;
+      sp.nextAt = Math.max(sp.nextAt, this.now + 20 + this.r.range(0, 25));
+    }
+    if (m.boss) {
+      this.sim.onRiftBossKilled(m);
+      return;
+    }
+    const playerDmg = m.contrib.get('player') ?? 0;
+    if (killer === 'player' || playerDmg > m.maxHp * 0.3) this.rewardPlayerKill(m);
+    if (killer !== 'player') this.sim.onAgentKill(killer, m);
+  }
+
+  rewardPlayerKill(m: Monster, bonus = 0) {
+    this.p.stats.kills++;
+    this.addXp('combat', m.xp);
+    const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus));
+    this.ledger('in', 'monster gold', gold);
+    this.dropLoot(m.x, m.y, null, gold);
+    for (const d of m.def.drops) if (this.r.chance(d.chance)) this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
+    // gear drops
+    const dropChance = m.boss ? 1 : 0.16 + (m.def.aggro ? 0.04 : 0);
+    const n = m.boss ? 3 : 1;
+    for (let i = 0; i < n; i++) {
+      if (!this.r.chance(dropChance)) continue;
+      // bad luck protection: after many kills without a rare, push rarity upward
+      const pityBonus = this.p.pity > 120 ? 1 : this.p.pity > 60 ? 0.4 : 0;
+      const ilvl = clamp(m.level + this.r.int(-1, 2), 1, 999);
+      const it = randomDrop(this.r, ilvl, this.stats.magicFind, (m.boss ? 1.5 : 0) + pityBonus + bonus);
+      if (it.rarity >= 2) this.p.pity = 0;
+      this.dropLoot(m.x + this.r.range(-0.6, 0.6), m.y + this.r.range(-0.6, 0.6), { kind: 'item', item: it }, 0);
+    }
+    this.p.pity++;
+    this.checkGoals();
+  }
+
+  dropLoot(x: number, y: number, entry: InvEntry | null, gold: number) {
+    if (!entry && gold <= 0) return;
+    if (!this.world.walkable(Math.floor(x), Math.floor(y))) {
+      x = this.p.x;
+      y = this.p.y;
+    }
+    this.loot.push({ id: this.nextLootId++, x, y, entry, gold, expires: this.now + 180 });
+  }
+
+  pickUp(l: GroundLoot): boolean {
+    if (l.gold > 0) {
+      this.credit('player', l.gold, 'loot');
+      this.float(this.p.x, this.p.y - 1, `+${l.gold}g`, '#ffd700');
+      l.gold = 0;
+    }
+    if (l.entry) {
+      if (l.entry.kind === 'mat') {
+        const left = addMat(this.p.inv, l.entry.id, l.entry.qty);
+        if (left === l.entry.qty) {
+          this.toast('Your bags are full!', '#ff7070');
+          return false;
+        }
+        this.float(this.p.x, this.p.y - 1.3, `+${l.entry.qty - left} ${MAT[l.entry.id].name}`, MAT[l.entry.id].color);
+        if (left > 0) {
+          l.entry.qty = left;
+          return false;
+        }
+      } else {
+        if (!addItem(this.p.inv, l.entry.item)) {
+          if (this.r.chance(0.02)) this.toast('Your bags are full!', '#ff7070');
+          return false;
+        }
+        const it = l.entry.item;
+        this.float(this.p.x, this.p.y - 1.5, it.name, RARITY_COLORS[it.rarity], it.rarity >= 3);
+        if (it.rarity >= 3) {
+          this.say('', `You found ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
+          this.sim.reactToPlayerDrop(it);
+        }
+        this.p.stats.bestDrop = Math.max(this.p.stats.bestDrop, it.rarity);
+      }
+      l.entry = null;
+      this.emit('inv');
+    }
+    return true;
+  }
+
+  // ---------- player ----------
+  healPlayer(n: number, show = true) {
+    const before = this.p.hp;
+    this.p.hp = Math.min(this.stats.maxHp, this.p.hp + n);
+    if (show && this.p.hp - before >= 1) this.float(this.p.x, this.p.y - 1, `+${Math.round(this.p.hp - before)}`, '#5dff7a');
+  }
+
+  hurtPlayer(amount: number, srcLevel: number, src: string) {
+    if (this.invuln > 0) return;
+    const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)));
+    this.p.hp -= dmg;
+    this.lastHurt = this.now;
+    this.float(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
+    this.emit('hurt');
+    if (this.p.hp <= 0) this.playerDie(src);
+  }
+
+  playerDie(src: string) {
+    const lost = Math.floor(this.p.gold * 0.1);
+    this.p.gold -= lost;
+    this.ledger('out', 'death', lost);
+    this.p.stats.deaths++;
+    this.p.x = TOWN_X + 0.5;
+    this.p.y = TOWN_Y + 0.5;
+    this.recalc();
+    this.p.hp = this.stats.maxHp;
+    this.path = [];
+    this.action = null;
+    this.invuln = 4;
+    for (const m of this.monsters) if (m.target === 'player') m.target = null;
+    this.system(`You were slain by ${src}. You lost ${fmtGold(lost)} and woke up in Brindlehollow.`, '#ff7070');
+    this.toast('You died', '#ff5555');
+    this.emit('death');
+  }
+
+  /** Walk toward a tile. */
+  walkTo(tx: number, ty: number): boolean {
+    const path = this.world.findPath(this.p.x, this.p.y, tx, ty);
+    if (!path) return false;
+    this.path = path;
+    return true;
+  }
+
+  /** Click on the world: decide what the player meant. */
+  clickWorld(wx: number, wy: number) {
+    this.openStation = null;
+    this.emit('station', null);
+    const tx = Math.floor(wx);
+    const ty = Math.floor(wy);
+    // monster?
+    let best: Monster | null = null;
+    let bd = 0.9;
+    for (const m of this.monsters) {
+      if (m.dead) continue;
+      const d = dist(m.x, m.y - 0.3 * m.size, wx, wy) / m.size;
+      if (d < bd) {
+        bd = d;
+        best = m;
+      }
+    }
+    if (best) {
+      this.action = { type: 'attack', monster: best };
+      this.path = [];
+      return;
+    }
+    // loot?
+    const l = this.loot.find((l) => dist(l.x, l.y, wx, wy) < 0.7);
+    if (l) {
+      this.action = { type: 'loot', loot: l };
+      this.walkTo(Math.floor(l.x), Math.floor(l.y));
+      return;
+    }
+    // node?
+    const node = this.world.nodeAt.get(this.world.idx(tx, ty));
+    if (node) return this.startGather(node);
+    // station?
+    const st = this.world.stations.find((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h);
+    if (st) {
+      this.action = { type: 'station', station: st };
+      this.walkTo(st.x, st.y);
+      return;
+    }
+    this.action = null;
+    if (!this.walkTo(tx, ty)) {
+      const a = this.world.approachTile(tx, ty, this.p.x, this.p.y);
+      if (a) this.walkTo(a[0], a[1]);
+    }
+  }
+
+  startGather(node: GatherNode) {
+    const lvl = this.level(node.def.skill);
+    if (lvl < node.def.level) {
+      this.toast(`Requires ${SKILL_BY_ID[node.def.skill].name} level ${node.def.level}`, '#ff8080');
+      return;
+    }
+    this.action = { type: 'gather', node, timer: 0 };
+    if (dist(this.p.x, this.p.y, node.x + 0.5, node.y + 0.5) > 1.6) {
+      const a = this.world.approachTile(node.x, node.y, this.p.x, this.p.y);
+      if (!a || !this.walkTo(a[0], a[1])) {
+        this.toast("Can't reach that.", '#ff8080');
+        this.action = null;
+      }
+    } else this.path = [];
+  }
+
+  gatherTime(node: GatherNode, lvl: number, speedPct: number) {
+    return (node.def.time * (1 - Math.min(0.45, (lvl - node.def.level) * 0.012))) / (1 + speedPct / 100);
+  }
+
+  useAbility(i: number) {
+    const ab = ABILITIES[i];
+    if (!ab) return;
+    if (this.level('combat') < ab.level) {
+      this.toast(`${ab.name} unlocks at Combat ${ab.level}`, '#ff8080');
+      return;
+    }
+    if ((this.cooldowns[ab.id] ?? 0) > this.now) return;
+    const target = this.action?.type === 'attack' ? this.action.monster : this.nearestMonster(this.stats.range + 0.6);
+    const inRange = (m: Monster) => dist(this.p.x, this.p.y, m.x, m.y) <= this.stats.range + 0.5 + m.size * 0.3;
+    switch (ab.id) {
+      case 'rend':
+        if (!target || target.dead || !inRange(target)) return this.toast('No target in range', '#ff8080');
+        this.playerHit(target, 2.2);
+        this.addFx('rend', target.x, target.y);
+        break;
+      case 'sweep': {
+        const ok = target && !target.dead && inRange(target);
+        const cx = ok ? target!.x : this.p.x;
+        const cy = ok ? target!.y : this.p.y;
+        let n = 0;
+        for (const m of this.monsters)
+          if (!m.dead && dist(cx, cy, m.x, m.y) < 2.6) {
+            this.playerHit(m, 1.4);
+            n++;
+          }
+        if (!n) return this.toast('No enemies nearby', '#ff8080');
+        this.addFx('sweep', cx, cy);
+        break;
+      }
+      case 'wind':
+        this.healPlayer(this.stats.maxHp * 0.35);
+        this.addFx('heal', this.p.x, this.p.y);
+        break;
+      case 'trance':
+        this.buffs.trance = this.now + 6;
+        this.addFx('trance', this.p.x, this.p.y);
+        break;
+    }
+    this.cooldowns[ab.id] = this.now + ab.cd;
+  }
+
+  nearestMonster(range: number): Monster | null {
+    let best: Monster | null = null;
+    let bd = range;
+    for (const m of this.monsters) {
+      if (m.dead) continue;
+      const d = dist(this.p.x, this.p.y, m.x, m.y);
+      if (d < bd) {
+        bd = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  playerHit(m: Monster, mult: number) {
+    const crit = this.r.chance(this.stats.crit / 100);
+    const dmg = this.stats.dmg * mult * this.r.range(0.85, 1.15) * (crit ? 1 + this.stats.critDmg / 100 : 1);
+    if (this.stats.weapon !== 'sword') {
+      this.projectiles.push({ x: this.p.x, y: this.p.y - 0.5, tx: m.x, ty: m.y - 0.4, t: 0, dur: 0.18, color: this.stats.weapon === 'bow' ? '#e8d8a0' : '#9fd0ff', kind: this.stats.weapon === 'bow' ? 'arrow' : 'bolt' });
+    } else this.addFx('slash', m.x, m.y);
+    this.hitMonster(m, dmg, 'player', crit);
+  }
+
+  eat(slot: number) {
+    const e = this.p.inv[slot];
+    if (!e || e.kind !== 'mat' || !MAT[e.id].heal) return;
+    if (this.eatTimer > 0) return;
+    if (this.p.hp >= this.stats.maxHp) return this.toast('You are at full health.', '#cccccc');
+    removeMat(this.p.inv, e.id, 1);
+    this.healPlayer(MAT[e.id].heal!);
+    this.eatTimer = 1.2;
+    this.emit('inv');
+  }
+
+  /** Eat the best food available (hotkey). */
+  quickEat() {
+    let bestSlot = -1;
+    let bestHeal = 0;
+    this.p.inv.forEach((e, i) => {
+      if (e && e.kind === 'mat' && MAT[e.id].heal && MAT[e.id].heal! > bestHeal) {
+        bestHeal = MAT[e.id].heal!;
+        bestSlot = i;
+      }
+    });
+    if (bestSlot < 0) return this.toast('You have no food.', '#ff8080');
+    this.eat(bestSlot);
+  }
+
+  equipReq(it: Item) {
+    return Math.max(1, it.ilvl - 4);
+  }
+
+  equip(slot: number) {
+    const e = this.p.inv[slot];
+    if (!e || e.kind !== 'item') return;
+    const it = e.item;
+    const s: Slot = BASE[it.base].slot;
+    const req = this.equipReq(it);
+    if (this.level('combat') < req) return this.toast(`Requires Combat level ${req}`, '#ff8080');
+    const old = this.p.equip[s];
+    this.p.equip[s] = it;
+    this.p.inv[slot] = old ? { kind: 'item', item: old } : null;
+    this.recalc();
+    this.emit('inv');
+    this.emit('equip');
+    this.checkGoals();
+  }
+
+  unequip(s: Slot) {
+    const it = this.p.equip[s];
+    if (!it) return;
+    if (!addItem(this.p.inv, it)) return this.toast('Your bags are full!', '#ff7070');
+    delete this.p.equip[s];
+    this.recalc();
+    this.emit('inv');
+    this.emit('equip');
+  }
+
+  nearStation(id: Station['id'], range = 3.2): boolean {
+    const st = this.world.station(id);
+    return dist(this.p.x, this.p.y, st.x + 0.5, st.y + 0.5) <= range;
+  }
+
+  matVendorPrice(id: string) {
+    return Math.max(1, Math.floor(MAT[id].baseValue * 0.35));
+  }
+
+  /** The vendor buys anything, cheaply. */
+  sellToVendor(slot: number, all = false) {
+    const e = this.p.inv[slot];
+    if (!e) return;
+    let g = 0;
+    if (e.kind === 'item') {
+      g = vendorPrice(e.item);
+      this.p.inv[slot] = null;
+    } else {
+      const q = all ? countMat(this.p.inv, e.id) : e.qty;
+      g = this.matVendorPrice(e.id) * q;
+      removeMat(this.p.inv, e.id, q);
+    }
+    this.credit('player', g, 'vendor');
+    this.ledger('in', 'vendor', g);
+    this.float(this.p.x, this.p.y - 1, `+${g}g`, '#ffd700');
+    this.emit('inv');
+    this.checkGoals();
+  }
+
+  vendorStock(): { id: string; price: number }[] {
+    return [
+      { id: 'food_minnow', price: 14 },
+      { id: 'food_trout', price: 38 },
+    ];
+  }
+
+  buyFromVendor(id: string, qty: number) {
+    const st = this.vendorStock().find((s) => s.id === id);
+    if (!st) return;
+    const cost = st.price * qty;
+    if (this.p.gold < cost) return this.toast('Not enough gold', '#ff8080');
+    if (!canAddMat(this.p.inv, id, qty)) return this.toast('Your bags are full!', '#ff7070');
+    this.p.gold -= cost;
+    this.ledger('out', 'vendor', cost);
+    addMat(this.p.inv, id, qty);
+    this.emit('inv');
+    this.emit('gold');
+  }
+
+  craftStart(recipeId: string, count: number) {
+    const rcp = RECIPE[recipeId];
+    if (!rcp) return;
+    if (this.level(rcp.skill) < rcp.level) return this.toast(`Requires ${SKILL_BY_ID[rcp.skill].name} ${rcp.level}`, '#ff8080');
+    if (!this.nearStation(rcp.station)) return this.toast('You must stand at the station.', '#ff8080');
+    if (!this.hasInputs(rcp)) return this.toast('Missing materials.', '#ff8080');
+    this.action = { type: 'craft', recipe: rcp, left: count, timer: 0 };
+    this.path = [];
+  }
+
+  hasInputs(rcp: Recipe, times = 1) {
+    return rcp.inputs.every((i) => countMat(this.p.inv, i.id) >= i.qty * times);
+  }
+  maxCraftable(rcp: Recipe) {
+    return Math.min(...rcp.inputs.map((i) => Math.floor(countMat(this.p.inv, i.id) / i.qty)));
+  }
+
+  private finishCraft(rcp: Recipe) {
+    const save = this.r.chance(this.stats.craftSave / 100);
+    if (!save) for (const i of rcp.inputs) removeMat(this.p.inv, i.id, i.qty);
+    else this.float(this.p.x, this.p.y - 1.6, 'Materials saved!', '#9fe0ff');
+    if (rcp.outMat) {
+      const left = addMat(this.p.inv, rcp.outMat.id, rcp.outMat.qty);
+      if (left) this.s.market.mailbox.mats[rcp.outMat.id] = (this.s.market.mailbox.mats[rcp.outMat.id] ?? 0) + left;
+      this.float(this.p.x, this.p.y - 1.2, `+${rcp.outMat.qty} ${MAT[rcp.outMat.id].name}`, MAT[rcp.outMat.id].color);
+    } else if (rcp.outGear) {
+      const lvl = this.level(rcp.skill);
+      const ilvl = craftedIlvl(rcp.outGear.tier, lvl);
+      const rr = this.r.next();
+      const bonus = Math.min(0.25, (lvl - rcp.level) * 0.005);
+      const rarity = rr < 0.004 + bonus * 0.02 ? 3 : rr < 0.05 + bonus * 0.2 ? 2 : rr < 0.3 + bonus ? 1 : 0;
+      const it = makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, ilvl, rarity as 0 | 1 | 2 | 3, this.p.name);
+      this.giveItem('player', it);
+      this.float(this.p.x, this.p.y - 1.2, it.name, RARITY_COLORS[it.rarity]);
+      if (it.rarity >= 2) this.say('', `You crafted ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
+    }
+    this.addXp(rcp.skill, rcp.xp);
+    this.p.stats.crafted++;
+    this.emit('inv');
+    this.checkGoals();
+  }
+
+  checkGoals() {
+    for (const g of GOALS) {
+      if (this.p.goalsDone.includes(g.id)) continue;
+      if (g.requires && !this.p.goalsDone.includes(g.requires)) continue;
+      if (g.check(this)) {
+        this.p.goalsDone.push(g.id);
+        this.credit('player', g.reward, 'goal');
+        this.ledger('in', 'goal', g.reward);
+        this.toast(`Goal complete: ${g.title} (+${g.reward}g)`, '#ffd47a');
+        this.system(`Goal complete: ${g.title}. Reward: ${g.reward}g`, '#ffd47a');
+        this.emit('goals');
+      }
+    }
+  }
+
+  // ---------- main update ----------
+  update(dt: number) {
+    this.s.time += dt;
+    this.p.stats.playSeconds += dt;
+    const now = this.now;
+    if (this.invuln > 0) this.invuln -= dt;
+    if (this.eatTimer > 0) this.eatTimer -= dt;
+    this.updatePlayer(dt);
+    this.updateMonsters(dt);
+    // respawns
+    for (const sp of this.world.spawners)
+      if (sp.alive < sp.max && now >= sp.nextAt) {
+        this.spawnMonster(sp.idx);
+        sp.nextAt = now + 15 + this.r.range(0, 20);
+      }
+    for (const n of this.world.nodes)
+      if (n.charges <= 0 && n.respawnAt && now >= n.respawnAt) {
+        n.charges = this.r.int(n.def.charges[0], n.def.charges[1]);
+        n.respawnAt = 0;
+      }
+    this.monsters = this.monsters.filter((m) => !m.dead);
+    this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);
+    // regen
+    const outOfCombat = now - this.lastHurt > 6;
+    const regen = this.stats.regen + (outOfCombat ? this.stats.maxHp * 0.025 : this.stats.maxHp * 0.002);
+    if (this.p.hp < this.stats.maxHp) this.p.hp = Math.min(this.stats.maxHp, this.p.hp + regen * dt);
+    // visuals
+    for (const f of this.floaters) f.t += dt;
+    this.floaters = this.floaters.filter((f) => f.t < 1.2);
+    for (const pr of this.projectiles) pr.t += dt;
+    this.projectiles = this.projectiles.filter((p) => p.t < p.dur);
+    for (const f of this.fx) f.t += dt;
+    this.fx = this.fx.filter((f) => f.t < 0.8);
+    this.sim.update(dt);
+  }
+
+  moveEntity(e: { x: number; y: number }, dx: number, dy: number) {
+    const nx = e.x + dx;
+    const ny = e.y + dy;
+    if (this.world.walkable(Math.floor(nx), Math.floor(e.y))) e.x = nx;
+    if (this.world.walkable(Math.floor(e.x), Math.floor(ny))) e.y = ny;
+  }
+
+  private updatePlayer(dt: number) {
+    const p = this.p;
+    const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1);
+    this.moving = false;
+    if (this.keys.x || this.keys.y) {
+      const l = Math.hypot(this.keys.x, this.keys.y);
+      this.path = [];
+      if (this.action && this.action.type !== 'attack') this.action = null;
+      this.moveEntity(p, (this.keys.x / l) * speed * dt, (this.keys.y / l) * speed * dt);
+      if (this.keys.x) this.face = Math.sign(this.keys.x);
+      this.moving = true;
+      if (this.openStation) {
+        this.openStation = null;
+        this.emit('station', null);
+      }
+    } else if (this.path.length) {
+      const [tx, ty] = this.path[0];
+      const cx = tx + 0.5;
+      const cy = ty + 0.5;
+      const d = dist(p.x, p.y, cx, cy);
+      const step = speed * dt;
+      if (d <= step) {
+        p.x = cx;
+        p.y = cy;
+        this.path.shift();
+      } else {
+        p.x += ((cx - p.x) / d) * step;
+        p.y += ((cy - p.y) / d) * step;
+        if (Math.abs(cx - p.x) > 0.05) this.face = Math.sign(cx - p.x);
+      }
+      this.moving = true;
+    }
+    for (const l of this.loot) if (dist(p.x, p.y, l.x, l.y) < (l.entry?.kind === 'item' ? 1.6 : 2.4)) this.pickUp(l);
+
+    const a = this.action;
+    if (!a) return;
+    switch (a.type) {
+      case 'loot':
+        if (!a.loot.entry && !a.loot.gold) this.action = null;
+        else if (!this.path.length) this.action = null;
+        break;
+      case 'station':
+        if (!this.path.length) {
+          if (dist(p.x, p.y, a.station.x + 0.5, a.station.y + 0.5) < 2) {
+            this.openStation = a.station;
+            this.emit('station', a.station);
+            this.checkGoals();
+          }
+          this.action = null;
+        }
+        break;
+      case 'gather': {
+        if (this.path.length) break;
+        const n = a.node;
+        if (dist(p.x, p.y, n.x + 0.5, n.y + 0.5) > 1.8) {
+          this.action = null;
+          break;
+        }
+        if (n.charges <= 0) {
+          this.toast('Depleted — it will come back soon.', '#cccccc');
+          this.action = null;
+          break;
+        }
+        if (!canAddMat(p.inv, n.def.yields, 1)) {
+          this.toast('Your bags are full!', '#ff7070');
+          this.action = null;
+          break;
+        }
+        this.face = Math.sign(n.x + 0.5 - p.x) || this.face;
+        a.timer += dt;
+        const need = this.gatherTime(n, this.level(n.def.skill), this.stats.gatherSpeed);
+        if (a.timer >= need) {
+          a.timer = 0;
+          const dbl = this.r.chance(this.stats.gatherYield / 100) ? 2 : 1;
+          addMat(p.inv, n.def.yields, dbl);
+          this.p.stats.gathered += dbl;
+          this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[n.def.yields].name}`, MAT[n.def.yields].color);
+          this.addXp(n.def.skill, n.def.xp);
+          n.charges--;
+          if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3);
+          this.emit('inv');
+          this.checkGoals();
+        }
+        break;
+      }
+      case 'craft': {
+        if (!this.nearStation(a.recipe.station)) {
+          this.action = null;
+          break;
+        }
+        if (!this.hasInputs(a.recipe)) {
+          this.toast('Out of materials.', '#cccccc');
+          this.action = null;
+          break;
+        }
+        a.timer += dt;
+        const need = a.recipe.time * Math.max(0.5, 1 - (this.level(a.recipe.skill) - a.recipe.level) * 0.01);
+        if (a.timer >= need) {
+          a.timer = 0;
+          this.finishCraft(a.recipe);
+          a.left--;
+          if (a.left <= 0) this.action = null;
+        }
+        break;
+      }
+      case 'attack': {
+        const m = a.monster;
+        if (m.dead) {
+          this.action = null;
+          break;
+        }
+        const d = dist(p.x, p.y, m.x, m.y);
+        const reach = this.stats.range + 0.3 + m.size * 0.3;
+        this.atkTimer -= dt;
+        if (d > reach) {
+          if (!this.path.length || this.r.chance(0.08)) {
+            if (!this.walkTo(Math.floor(m.x), Math.floor(m.y))) {
+              const ap = this.world.approachTile(Math.floor(m.x), Math.floor(m.y), p.x, p.y);
+              if (ap) this.walkTo(ap[0], ap[1]);
+            }
+          }
+        } else {
+          this.path = [];
+          this.face = Math.sign(m.x - p.x) || this.face;
+          if (this.atkTimer <= 0) {
+            const spd = this.buffs.trance > this.now ? 1.5 : 1;
+            this.atkTimer = this.stats.atkInterval / spd;
+            this.playerHit(m, 1);
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  private updateMonsters(dt: number) {
+    const p = this.p;
+    for (const m of this.monsters) {
+      if (m.dead) continue;
+      if (m.flash > 0) m.flash -= dt;
+      m.atkTimer -= dt;
+      if (!m.target && m.def.aggro > 0) {
+        if (this.invuln <= 0 && dist(m.x, m.y, p.x, p.y) < m.def.aggro && !this.world.inTown(p.x, p.y) && m.level <= this.level('combat') + 12) m.target = 'player';
+      }
+      let tgt = m.target ? this.posOf(m.target) : null;
+      if (m.target && !tgt) m.target = null;
+      if (tgt && (dist(m.x, m.y, m.homeX, m.homeY) > (m.boss ? 10 : 13) || this.world.inTown(tgt.x, tgt.y))) {
+        m.target = null;
+        tgt = null;
+        if (!m.boss) {
+          m.hp = m.maxHp;
+          m.contrib.clear();
+        }
+      }
+      if (tgt && m.target) {
+        const d = dist(m.x, m.y, tgt.x, tgt.y);
+        const reach = m.def.ranged ? 5 : 0.9 + m.size * 0.35;
+        if (d > reach) {
+          const sp = m.def.speed * dt;
+          this.moveEntity(m, ((tgt.x - m.x) / d) * sp, ((tgt.y - m.y) / d) * sp);
+          m.face = Math.sign(tgt.x - m.x) || m.face;
+        } else if (m.atkTimer <= 0) {
+          m.atkTimer = m.boss ? 1.3 : 1.6;
+          const dmg = m.dmg * this.r.range(0.8, 1.2);
+          if (m.def.ranged) this.projectiles.push({ x: m.x, y: m.y - 0.4, tx: tgt.x, ty: tgt.y - 0.4, t: 0, dur: 0.3, color: m.accent, kind: 'spit' });
+          if (m.target === 'player') {
+            this.hurtPlayer(dmg, m.level, m.name);
+            if (m.boss && this.r.chance(0.3)) {
+              this.addFx('quake', m.x, m.y);
+              if (dist(m.x, m.y, p.x, p.y) < 3) this.hurtPlayer(dmg * 0.6, m.level, m.name);
+            }
+          } else this.sim.hurtAgent(m.target, dmg, m);
+        }
+      } else {
+        if (this.now > m.wanderAt) {
+          m.wanderAt = this.now + this.r.range(3, 8);
+          m.wx = m.homeX + this.r.range(-3, 3);
+          m.wy = m.homeY + this.r.range(-3, 3);
+        }
+        const d = dist(m.x, m.y, m.wx, m.wy);
+        if (d > 0.2) {
+          const sp = m.def.speed * 0.35 * dt;
+          this.moveEntity(m, ((m.wx - m.x) / d) * sp, ((m.wy - m.y) / d) * sp);
+          m.face = Math.sign(m.wx - m.x) || m.face;
+        }
+        if (m.hp < m.maxHp && !m.boss) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
+      }
+    }
+  }
+
+  zoneName(): string {
+    return ZONES[this.world.zoneAt(this.p.x, this.p.y)].name;
+  }
+
+  freeSlots() {
+    return freeSlots(this.p.inv);
+  }
+}

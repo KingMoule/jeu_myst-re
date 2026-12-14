@@ -1,0 +1,49 @@
+/** Name parts for simulated adventurers. Combined to look like player-chosen handles. */
+const PRE = ['Ash', 'Bram', 'Cor', 'Dun', 'El', 'Fen', 'Gal', 'Hal', 'Ive', 'Jor', 'Kae', 'Lor', 'Mor', 'Nyx', 'Ory', 'Pell', 'Quin', 'Rho', 'Syl', 'Tor', 'Ulf', 'Vex', 'Wyn', 'Xan', 'Yor', 'Zel', 'Bri', 'Cal', 'Dra', 'Ery', 'Fae', 'Gor', 'Hex', 'Kor', 'Lyr', 'Mal', 'Ner', 'Os', 'Pyr', 'Rav', 'Sar', 'Thal', 'Vor', 'Wren'];
+const SUF = ['a', 'ric', 'wyn', 'dor', 'iel', 'ax', 'mund', 'ra', 'thas', 'ion', 'is', 'en', 'gar', 'ith', 'o', 'us', 'ka', 'rin', 'vash', 'elle', 'orn', 'ys', 'ek', 'ane'];
+const HANDLES = ['xX', 'Lord', 'Sir', 'Lady', 'The', 'Big', 'Lil', 'Dark', 'Iron', 'Sneaky', 'Old', 'Mad', 'Lucky', 'Grim', 'Salty', 'Cozy', 'Pro', 'Not'];
+const NOUNS = ['Toast', 'Goose', 'Badger', 'Pickle', 'Noodle', 'Wizard', 'Reaper', 'Fisher', 'Miner', 'Spoon', 'Mittens', 'Potato', 'Crow', 'Moth', 'Kettle', 'Gremlin', 'Bard', 'Yeti', 'Slime', 'Pebble'];
+
+export function makeName(r: () => number): string {
+  const p = (a: string[]) => a[Math.floor(r() * a.length)];
+  const roll = r();
+  if (roll < 0.55) {
+    let n = p(PRE) + p(SUF);
+    if (r() < 0.25) n += Math.floor(r() * 99);
+    return n;
+  }
+  if (roll < 0.8) return p(HANDLES) + p(NOUNS) + (r() < 0.4 ? Math.floor(r() * 999) : '');
+  const n = p(PRE) + p(SUF);
+  return r() < 0.5 ? n.toLowerCase() + '_' + p(NOUNS).toLowerCase() : n + n.slice(-1) + n.slice(-1);
+}
+
+export type Personality = 'grinder' | 'gatherer' | 'crafter' | 'merchant' | 'casual' | 'hunter';
+
+export const PERSONALITIES: { id: Personality; weight: number; label: string }[] = [
+  { id: 'grinder', weight: 3, label: 'Fighter' },
+  { id: 'hunter', weight: 2, label: 'Hunter' },
+  { id: 'gatherer', weight: 3, label: 'Gatherer' },
+  { id: 'crafter', weight: 2, label: 'Artisan' },
+  { id: 'merchant', weight: 1, label: 'Merchant' },
+  { id: 'casual', weight: 2, label: 'Wanderer' },
+];
+
+/** Chat templates. Each is triggered by a real simulation event; {x} placeholders are filled by the sim. */
+export const CHAT = {
+  greet: ['hey all', 'evening everyone', 'o/', 'back again lol', 'hi', 'morning realm', 'yo', 'who else is up this late'],
+  bye: ['gotta go, gn', 'afk dinner', 'logging off, cya', 'brb', 'night all', 'ok bed time for real'],
+  levelUp: ['finally {skill} {lvl}!!', '{skill} {lvl} lets gooo', 'ding {lvl} {skill}', 'only took forever: {skill} {lvl}', '{lvl} {skill} :)'],
+  rareDrop: ['WOW just got {item}', 'no way. {item}', '{item} dropped from a {mob} lmao', 'gz me, {item}'],
+  death: ['died to a {mob} again...', 'that {mob} hits way too hard', 'rip me', 'lag. definitely lag.', 'who put a {mob} there'],
+  wts: ['WTS {qty}x {mat} {price}g ea', 'selling {mat}, {price}g each, check the post', 'cheap {mat} on the post rn', 'dumping {mat} at {price}'],
+  wtb: ['WTB {mat}, paying {price}', 'buying {mat} {price}g ea', 'anyone got {mat}? need {qty}', 'need {mat} for {skill}, paying well'],
+  priceUp: ['{mat} prices are insane right now', 'who is buying all the {mat}??', '{mat} at {price}g? are you all crazy'],
+  priceDown: ['{mat} is worth nothing now lol', '{mat} market crashed', 'stop dumping {mat} pls'],
+  riftOpen: ['RIFT in {zone}!! go go', 'rift up, who is coming?', 'on my way to the rift', 'omw', 'rift again? love it', 'need dps at the rift'],
+  riftDone: ['gg rift', 'that boss was nasty', 'what did everyone get?', 'gg wp', 'rift loot was trash this time lol'],
+  idle: ['anyone know where the iron veins are?', 'mirefen is so ugly', 'is staff better than bow?', 'any tips for smithing xp?', 'this realm feels busy today', 'the wolves near the north road are rude', 'how do you guys make gold?', 'just vibing at the hearth', 'crafting is so relaxing', 'ashen reach is no joke', 'whos the top player rn?', 'when is the next rift', 'pike stew is underrated', 'saw something weird in the frost wastes', 'trading post is wild today', 'love fishing here tbh'],
+  replyHi: ['hey {p}', 'hi {p}!', 'o/ {p}', 'welcome {p}', 'sup {p}'],
+  replyQ: ['no idea tbh', 'try the trading post', 'just grind it out', 'depends on your build', 'ask in a rift lol', 'check the leaderboard', 'yes', 'nah', 'probably?'],
+  newPlayer: ['new here, any tips?', 'hello! just started', 'first day, where do I go?'],
+  welcomeNew: ['welcome {p}!', 'hi {p}, kill slimes first', '{p} go chop some pines and sell em', 'welcome! dont go to mirefen yet {p}'],
+};

@@ -1,0 +1,844 @@
+import { hash2 } from '../core/rng';
+import { MAT, RARITY_COLORS } from '../data/items';
+import type { Game, Monster } from '../game/game';
+import type { AgentState } from '../game/state';
+import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type Station } from '../game/world';
+import { humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
+import { BASE } from '../data/items';
+
+const TS = 16; // native tile size in pixels
+const CHUNK = 16; // tiles per chunk
+
+const TILE_COLORS: Record<number, string> = {
+  [T.GRASS]: '#4f7a3a',
+  [T.DARKGRASS]: '#476f3a',
+  [T.ROAD]: '#8a7552',
+  [T.WATER]: '#2f6290',
+  [T.DEEP]: '#20436e',
+  [T.SAND]: '#c9b67e',
+  [T.SWAMP]: '#4b5a37',
+  [T.ASH]: '#5b514b',
+  [T.SNOW]: '#e2e9ee',
+  [T.FLOOR]: '#7c746a',
+  [T.WALL]: '#4a4440',
+  [T.BRIDGE]: '#8a6a40',
+  [T.ICE]: '#b5d8ec',
+  [T.LAVA]: '#d5502a',
+};
+
+const TREE_LOOK: Record<string, [string, string, string]> = {
+  tree_pine: ['pine', '#2f6b35', '#5a3a22'],
+  tree_oak: ['oak', '#3f7f2f', '#6b4423'],
+  tree_ash: ['oak', '#a9a99a', '#6f6f66'],
+  tree_iron: ['pine', '#3e4a52', '#2a2a30'],
+};
+const ROCK_LOOK: Record<string, [string, string]> = {
+  rock_copper: ['#7a6a5c', '#d88a4a'],
+  rock_iron: ['#6a6a70', '#c8c8d0'],
+  rock_cobalt: ['#4f5560', '#4d82ec'],
+  rock_star: ['#3a3a50', '#efe8ff'],
+};
+
+export class Renderer {
+  ctx: CanvasRenderingContext2D;
+  zoom = 2.5;
+  camX = TOWN_X;
+  camY = TOWN_Y;
+  private chunks = new Map<number, HTMLCanvasElement>();
+  private decorBins = new Map<number, { x: number; y: number; draw: () => void; kind: string }[]>();
+  private t = 0;
+  hover: { wx: number; wy: number } | null = null;
+  minimap: HTMLCanvasElement;
+  private minimapBase: HTMLCanvasElement;
+  private shake = 0;
+
+  constructor(
+    public canvas: HTMLCanvasElement,
+    public g: Game,
+  ) {
+    this.ctx = canvas.getContext('2d')!;
+    this.minimap = document.createElement('canvas');
+    this.minimapBase = this.buildMinimapBase();
+    g.on('hurt', () => (this.shake = Math.max(this.shake, 0.15)));
+  }
+
+  get scale() {
+    return TS * this.zoom;
+  }
+
+  screenToWorld(sx: number, sy: number): [number, number] {
+    const s = this.scale;
+    return [(sx - this.canvas.width / 2) / s + this.camX, (sy - this.canvas.height / 2) / s + this.camY];
+  }
+  worldToScreen(wx: number, wy: number): [number, number] {
+    const s = this.scale;
+    return [(wx - this.camX) * s + this.canvas.width / 2, (wy - this.camY) * s + this.canvas.height / 2];
+  }
+
+  // ------------------------------------------------------------- static layers
+  private tileColor(t: number, x: number, y: number, px: number, py: number): string {
+    const base = TILE_COLORS[t] ?? '#ff00ff';
+    const n = hash2(x * 16 + px, y * 16 + py, 7);
+    let amt = (n - 0.5) * 0.12;
+    if (t === T.GRASS || t === T.DARKGRASS) {
+      if (n > 0.93) amt = 0.18;
+    } else if (t === T.FLOOR) {
+      // cobblestones
+      const bx = (px + (py >> 2) % 2 * 4) % 8;
+      if (py % 4 === 0 || bx === 0) amt = -0.22;
+    } else if (t === T.WALL) {
+      const bx = (px + ((py >> 2) % 2) * 4) % 8;
+      if (py % 4 === 0 || bx === 0) amt = -0.35;
+      else amt += 0.05;
+    } else if (t === T.BRIDGE) {
+      if (px % 4 === 0) amt = -0.3;
+    } else if (t === T.ROAD) {
+      if (n > 0.9) amt = -0.18;
+    } else if (t === T.WATER || t === T.DEEP) {
+      amt = (n - 0.5) * 0.05;
+    } else if (t === T.LAVA) {
+      amt = (n - 0.5) * 0.4;
+    } else if (t === T.SWAMP) {
+      if (hash2(x, y, 3) > 0.7 && n > 0.6) amt = -0.25;
+    }
+    return amt === 0 ? base : shade(base, amt);
+  }
+
+  private buildChunk(cx: number, cy: number): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = CHUNK * TS;
+    c.height = CHUNK * TS;
+    const ctx = c.getContext('2d')!;
+    const w = this.g.world;
+    for (let ty = 0; ty < CHUNK; ty++)
+      for (let tx = 0; tx < CHUNK; tx++) {
+        const x = cx * CHUNK + tx;
+        const y = cy * CHUNK + ty;
+        const t = w.tile(x, y);
+        for (let py = 0; py < TS; py += 2)
+          for (let px = 0; px < TS; px += 2) {
+            ctx.fillStyle = this.tileColor(t, x, y, px, py);
+            ctx.fillRect(tx * TS + px, ty * TS + py, 2, 2);
+          }
+        // shorelines
+        if (t === T.WATER || t === T.DEEP) {
+          ctx.fillStyle = 'rgba(220,235,255,0.25)';
+          if (w.walkable(x, y - 1) || w.tile(x, y - 1) === T.SAND) ctx.fillRect(tx * TS, ty * TS, TS, 2);
+          ctx.fillStyle = 'rgba(0,0,0,0.18)';
+          if (w.tile(x, y - 1) !== T.WATER && w.tile(x, y - 1) !== T.DEEP) ctx.fillRect(tx * TS, ty * TS + 2, TS, 3);
+        }
+        if (t === T.WALL) {
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          ctx.fillRect(tx * TS, ty * TS + TS - 3, TS, 3);
+        }
+      }
+    // buildings intersecting this chunk
+    for (const st of w.stations) {
+      if (st.bx + st.w < cx * CHUNK || st.bx > (cx + 1) * CHUNK || st.by + st.h < cy * CHUNK || st.by > (cy + 1) * CHUNK) continue;
+      this.drawBuilding(ctx, st, (st.bx - cx * CHUNK) * TS, (st.by - cy * CHUNK) * TS);
+    }
+    return c;
+  }
+
+  private drawBuilding(ctx: CanvasRenderingContext2D, st: Station, ox: number, oy: number) {
+    const W = st.w * TS;
+    const H = st.h * TS;
+    const looks: Record<string, { roof: string; wall: string; trim: string }> = {
+      market: { roof: '#9b2d2d', wall: '#c9b48a', trim: '#e8d8a8' },
+      forge: { roof: '#3a3634', wall: '#6a625a', trim: '#ff8a3d' },
+      hearth: { roof: '#7a4a2a', wall: '#b89a72', trim: '#ffc070' },
+      workbench: { roof: '#5a6b3a', wall: '#a88a5a', trim: '#e0c890' },
+      vendor: { roof: '#2d6b4a', wall: '#c4b08a', trim: '#e8d8a8' },
+      board: { roof: '#5a3a22', wall: '#8a6a40', trim: '#e8d8a8' },
+    };
+    const L = looks[st.id] ?? looks.market;
+    if (st.id === 'board') {
+      ctx.fillStyle = '#4a3020';
+      ctx.fillRect(ox + 3, oy + 8, 2, H + 8);
+      ctx.fillRect(ox + W - 5, oy + 8, 2, H + 8);
+      ctx.fillStyle = L.wall;
+      ctx.fillRect(ox + 1, oy, W - 2, H + 4);
+      ctx.fillStyle = '#f0e6c8';
+      for (let i = 0; i < 4; i++) ctx.fillRect(ox + 4 + i * 7, oy + 3 + (i % 2) * 3, 5, 6);
+      return;
+    }
+    const roofH = Math.floor(H * 0.55);
+    // wall
+    ctx.fillStyle = L.wall;
+    ctx.fillRect(ox, oy + roofH - 2, W, H - roofH + 2);
+    ctx.fillStyle = shade(L.wall, -0.25);
+    for (let x = 0; x < W; x += 8) ctx.fillRect(ox + x, oy + roofH - 2, 1, H - roofH + 2);
+    // door
+    ctx.fillStyle = '#3a2414';
+    ctx.fillRect(ox + W / 2 - 5, oy + H - 12, 10, 12);
+    ctx.fillStyle = L.trim;
+    ctx.fillRect(ox + W / 2 - 6, oy + H - 13, 12, 1);
+    // windows
+    ctx.fillStyle = '#ffd890';
+    ctx.fillRect(ox + 6, oy + roofH + 4, 6, 5);
+    ctx.fillRect(ox + W - 12, oy + roofH + 4, 6, 5);
+    // roof
+    for (let y = 0; y < roofH; y++) {
+      const inset = Math.floor((roofH - y) * 0.25);
+      ctx.fillStyle = y % 4 === 0 ? shade(L.roof, -0.25) : shade(L.roof, (y / roofH) * 0.15);
+      ctx.fillRect(ox - 2 + inset, oy + y, W + 4 - inset * 2, 1);
+    }
+    ctx.fillStyle = shade(L.roof, -0.45);
+    ctx.fillRect(ox - 2, oy + roofH - 1, W + 4, 2);
+    if (st.id === 'market') {
+      for (let x = 0; x < W + 4; x += 6) {
+        ctx.fillStyle = x % 12 === 0 ? '#e8d8a8' : '#9b2d2d';
+        ctx.fillRect(ox - 2 + x, oy + roofH + 1, 6, 4);
+      }
+    }
+    if (st.id === 'forge') {
+      ctx.fillStyle = '#2a2624';
+      ctx.fillRect(ox + W - 14, oy - 8, 8, 14);
+      ctx.fillStyle = '#ff7a2d';
+      ctx.fillRect(ox + 10, oy + H - 10, 8, 6);
+    }
+    if (st.id === 'hearth') {
+      ctx.fillStyle = '#5a4030';
+      ctx.fillRect(ox + 6, oy - 6, 6, 10);
+    }
+  }
+
+  private chunk(cx: number, cy: number) {
+    const k = cy * 1000 + cx;
+    let c = this.chunks.get(k);
+    if (!c) {
+      c = this.buildChunk(cx, cy);
+      this.chunks.set(k, c);
+    }
+    return c;
+  }
+
+  private buildMinimapBase(): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = MAP_W;
+    c.height = MAP_H;
+    const ctx = c.getContext('2d')!;
+    const img = ctx.createImageData(MAP_W, MAP_H);
+    const w = this.g.world;
+    for (let y = 0; y < MAP_H; y++)
+      for (let x = 0; x < MAP_W; x++) {
+        const t = w.tile(x, y);
+        let col = TILE_COLORS[t] ?? '#000';
+        if (w.solid[w.idx(x, y)]) col = t === T.FLOOR ? '#a08050' : '#2a4a22';
+        const n = parseInt(col.slice(1), 16);
+        const i = (y * MAP_W + x) * 4;
+        img.data[i] = (n >> 16) & 255;
+        img.data[i + 1] = (n >> 8) & 255;
+        img.data[i + 2] = n & 255;
+        img.data[i + 3] = 255;
+      }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+
+  drawMinimap(target: HTMLCanvasElement, full = false) {
+    const ctx = target.getContext('2d')!;
+    const g = this.g;
+    ctx.imageSmoothingEnabled = false;
+    const W = target.width;
+    const H = target.height;
+    let sx = 0;
+    let sy = 0;
+    let sw = MAP_W;
+    let sh = MAP_H;
+    if (!full) {
+      const view = 70;
+      sx = Math.max(0, Math.min(MAP_W - view, g.p.x - view / 2));
+      sy = Math.max(0, Math.min(MAP_H - view, g.p.y - view / 2));
+      sw = view;
+      sh = view;
+    }
+    ctx.drawImage(this.minimapBase, sx, sy, sw, sh, 0, 0, W, H);
+    const k = W / sw;
+    const dot = (x: number, y: number, col: string, r: number) => {
+      ctx.fillStyle = col;
+      ctx.fillRect((x - sx) * k - r / 2, (y - sy) * k - r / 2, r, r);
+    };
+    for (const a of g.s.agents) if (a.online) dot(a.x, a.y, '#7fd0ff', full ? 3 : 3);
+    if (g.s.rift.active) {
+      const pulse = 5 + Math.sin(this.t * 6) * 2;
+      dot(g.s.rift.x, g.s.rift.y, '#ff4fd8', pulse * (full ? 1.5 : 1));
+    }
+    dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
+    if (full) {
+      ctx.font = '12px sans-serif';
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'center';
+      ctx.fillText('Brindlehollow', (TOWN_X - sx) * k, (TOWN_Y - 13 - sy) * k);
+    }
+  }
+
+  private binDecor() {
+    if (this.decorBins.size) return;
+    const add = (x: number, y: number, kind: string, draw: () => void) => {
+      const k = Math.floor(y / CHUNK) * 1000 + Math.floor(x / CHUNK);
+      let b = this.decorBins.get(k);
+      if (!b) this.decorBins.set(k, (b = []));
+      b.push({ x, y, draw, kind });
+    };
+    for (const d of this.g.world.decor) add(d.x, d.y, d.kind, () => {});
+  }
+
+  // ------------------------------------------------------------- frame
+  render(dt: number) {
+    const g = this.g;
+    const ctx = this.ctx;
+    this.t += dt;
+    this.binDecor();
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    // camera follows the player smoothly
+    this.camX += (g.p.x - this.camX) * Math.min(1, dt * 10);
+    this.camY += (g.p.y - this.camY) * Math.min(1, dt * 10);
+    let shx = 0;
+    let shy = 0;
+    if (this.shake > 0) {
+      this.shake -= dt;
+      shx = (Math.random() - 0.5) * 4;
+      shy = (Math.random() - 0.5) * 4;
+    }
+    const s = this.scale;
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0d1a2a';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.save();
+    ctx.translate(shx, shy);
+    const [wx0, wy0] = this.screenToWorld(0, 0);
+    const [wx1, wy1] = this.screenToWorld(cw, ch);
+    const cx0 = Math.max(0, Math.floor(wx0 / CHUNK));
+    const cy0 = Math.max(0, Math.floor(wy0 / CHUNK));
+    const cx1 = Math.min(Math.ceil(MAP_W / CHUNK) - 1, Math.floor(wx1 / CHUNK));
+    const cy1 = Math.min(Math.ceil(MAP_H / CHUNK) - 1, Math.floor(wy1 / CHUNK));
+    for (let cy = cy0; cy <= cy1; cy++)
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const [sx, sy] = this.worldToScreen(cx * CHUNK, cy * CHUNK);
+        ctx.drawImage(this.chunk(cx, cy), Math.floor(sx), Math.floor(sy), Math.ceil(CHUNK * s) + 1, Math.ceil(CHUNK * s) + 1);
+      }
+    // animated water sparkles
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    for (let y = Math.floor(wy0); y <= wy1; y++)
+      for (let x = Math.floor(wx0); x <= wx1; x++) {
+        const t = g.world.tile(x, y);
+        if (t !== T.WATER && t !== T.DEEP && t !== T.LAVA) continue;
+        const h = hash2(x, y, 11);
+        const phase = (this.t * 0.6 + h * 10) % 3;
+        if (phase < 0.6) {
+          const [sx, sy] = this.worldToScreen(x + h, y + ((h * 7) % 1));
+          ctx.fillStyle = t === T.LAVA ? 'rgba(255,220,80,0.7)' : 'rgba(255,255,255,0.35)';
+          ctx.fillRect(sx, sy, s * 0.25 * (1 - phase / 0.6) + 2, 2);
+        }
+      }
+
+    // rift glow on the ground
+    if (g.s.rift.active) {
+      const [rx, ry] = this.worldToScreen(g.s.rift.x, g.s.rift.y);
+      const rad = s * (3 + Math.sin(this.t * 3) * 0.3);
+      const grd = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
+      grd.addColorStop(0, 'rgba(255,79,216,0.45)');
+      grd.addColorStop(1, 'rgba(255,79,216,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // target ring
+    if (g.action?.type === 'attack' && !g.action.monster.dead) {
+      const m = g.action.monster;
+      const [mx, my] = this.worldToScreen(m.x, m.y);
+      ctx.strokeStyle = 'rgba(255,80,80,0.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(mx, my, s * 0.45 * m.size, s * 0.2 * m.size, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // destination marker
+    if (g.path.length) {
+      const [px, py] = g.path[g.path.length - 1];
+      const [sx, sy] = this.worldToScreen(px + 0.5, py + 0.5);
+      ctx.strokeStyle = 'rgba(255,230,120,0.7)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, s * 0.25, s * 0.12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // ground loot
+    for (const l of g.loot) {
+      if (l.x < wx0 - 1 || l.x > wx1 + 1 || l.y < wy0 - 1 || l.y > wy1 + 1) continue;
+      const [sx, sy] = this.worldToScreen(l.x, l.y);
+      let color = '#ffd700';
+      let rarity = -1;
+      if (l.entry?.kind === 'item') {
+        rarity = l.entry.item.rarity;
+        color = RARITY_COLORS[rarity];
+      } else if (l.entry?.kind === 'mat') color = MAT[l.entry.id].color;
+      if (rarity >= 2) {
+        // loot beam
+        const grd = ctx.createLinearGradient(sx, sy - s * 3, sx, sy);
+        grd.addColorStop(0, 'rgba(0,0,0,0)');
+        grd.addColorStop(1, color);
+        ctx.globalAlpha = 0.35 + Math.sin(this.t * 4) * 0.1;
+        ctx.fillStyle = grd;
+        ctx.fillRect(sx - s * 0.08, sy - s * 3, s * 0.16, s * 3);
+        ctx.globalAlpha = 1;
+      }
+      if (!l.entry && l.gold) {
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath();
+        ctx.arc(sx, sy, s * 0.1, 0, Math.PI * 2);
+        ctx.arc(sx + s * 0.12, sy + s * 0.04, s * 0.08, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const spr = lootSprite(color);
+        const bw = spr.width * this.zoom;
+        ctx.drawImage(spr, sx - bw / 2, sy - bw / 2, bw, spr.height * this.zoom);
+      }
+      if (rarity >= 1 && this.zoom > 1.5) {
+        ctx.font = `${Math.round(9 + this.zoom * 1.5)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        const name = (l.entry as any).item.name;
+        const tw = ctx.measureText(name).width;
+        ctx.fillRect(sx - tw / 2 - 3, sy - s * 0.75 - 10, tw + 6, 14);
+        ctx.fillStyle = color;
+        ctx.fillText(name, sx, sy - s * 0.75);
+      }
+    }
+
+    // ---- y-sorted drawables
+    type D = { y: number; f: () => void };
+    const list: D[] = [];
+    const inView = (x: number, y: number, pad = 2) => x > wx0 - pad && x < wx1 + pad && y > wy0 - pad && y < wy1 + pad + 1;
+    // decor
+    for (let cy = cy0; cy <= cy1; cy++)
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const b = this.decorBins.get(cy * 1000 + cx);
+        if (!b) continue;
+        for (const d of b) list.push({ y: d.y + 0.9, f: () => this.drawDecor(d.kind, d.x, d.y) });
+      }
+    for (const n of g.world.nodes) {
+      if (!inView(n.x, n.y)) continue;
+      list.push({ y: n.y + 0.95, f: () => this.drawNode(n) });
+    }
+    for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
+    for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
+    list.push({ y: g.p.y, f: () => this.drawPlayer() });
+    list.sort((a, b) => a.y - b.y);
+    for (const d of list) d.f();
+
+    // projectiles
+    for (const p of g.projectiles) {
+      const k = p.t / p.dur;
+      const x = p.x + (p.tx - p.x) * k;
+      const y = p.y + (p.ty - p.y) * k;
+      const [sx, sy] = this.worldToScreen(x, y);
+      ctx.fillStyle = p.color;
+      if (p.kind === 'arrow') {
+        const [ex, ey] = this.worldToScreen(x - (p.tx - p.x) * 0.08, y - (p.ty - p.y) * 0.08);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(sx, sy, s * (p.kind === 'bolt' ? 0.14 : 0.1), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // effects
+    for (const f of g.fx) this.drawFx(f.kind, f.x, f.y, f.t);
+    // floaters
+    ctx.textAlign = 'center';
+    for (const f of g.floaters) {
+      const [sx, sy] = this.worldToScreen(f.x, f.y - f.t * 1.2);
+      ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2);
+      ctx.font = `bold ${Math.round((f.big ? 16 : 12) + this.zoom * 1.5)}px sans-serif`;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText(f.text, sx, sy);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, sx, sy);
+    }
+    ctx.globalAlpha = 1;
+    // station labels
+    ctx.font = `bold ${Math.round(10 + this.zoom * 2)}px Georgia, serif`;
+    for (const st of g.world.stations) {
+      const [sx, sy] = this.worldToScreen(st.bx + st.w / 2, st.by - 0.3);
+      if (sx < -100 || sx > cw + 100 || sy < -50 || sy > ch + 50) continue;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.strokeText(st.name, sx, sy);
+      ctx.fillStyle = '#ffe6a8';
+      ctx.fillText(st.name, sx, sy);
+    }
+    ctx.restore();
+
+    // hover tooltip for monsters
+    if (this.hover) {
+      const { wx, wy } = this.hover;
+      const m = g.monsters.find((m) => !m.dead && Math.hypot(m.x - wx, m.y - 0.3 * m.size - wy) < 0.8 * m.size);
+      if (m) this.canvas.style.cursor = 'crosshair';
+      else {
+        const node = g.world.nodeAt.get(g.world.idx(Math.floor(wx), Math.floor(wy)));
+        this.canvas.style.cursor = node ? 'pointer' : 'default';
+      }
+    }
+    // vignette
+    const vg = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.45, cw / 2, ch / 2, Math.max(cw, ch) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.45)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, cw, ch);
+    // low health pulse
+    const hpPct = g.p.hp / g.stats.maxHp;
+    if (hpPct < 0.3) {
+      ctx.fillStyle = `rgba(160,0,0,${(0.3 - hpPct) * (0.6 + Math.sin(this.t * 6) * 0.3)})`;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+  }
+
+  private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1) {
+    const ctx = this.ctx;
+    const z = this.zoom * scaleMul;
+    const [sx, sy] = this.worldToScreen(x, y);
+    const w = spr.width * z;
+    const h = spr.height * z;
+    if (alpha !== 1) ctx.globalAlpha = alpha;
+    ctx.drawImage(spr, Math.round(sx - w / 2), Math.round(sy - h), w, h);
+    if (alpha !== 1) ctx.globalAlpha = 1;
+  }
+
+  private shadow(x: number, y: number, r: number) {
+    const [sx, sy] = this.worldToScreen(x, y);
+    const ctx = this.ctx;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, this.scale * 0.32 * r, this.scale * 0.12 * r, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  private drawDecor(kind: string, x: number, y: number) {
+    const cx = x + 0.5;
+    const by = y + 1;
+    switch (kind) {
+      case 'tree':
+        this.shadow(cx, by - 0.1, 1.4);
+        return this.drawSprite(treeSprite('oak', '#3a7a2e', '#5a3a22'), cx, by);
+      case 'pine':
+        this.shadow(cx, by - 0.1, 1.2);
+        return this.drawSprite(treeSprite('pine', '#2a5e30', '#4a3020'), cx, by);
+      case 'snowpine':
+        this.shadow(cx, by - 0.1, 1.2);
+        return this.drawSprite(treeSprite('snowpine', '#3a6a5a', '#4a3020'), cx, by);
+      case 'deadtree':
+        return this.drawSprite(treeSprite('dead', '#000', '#4a3a2a'), cx, by);
+      case 'rock':
+        return this.drawSprite(rockSprite('#6a625c', '#6a625c', false), cx, by);
+      case 'bush':
+        return this.drawSprite(smallSprite('bush', '#3f7a35'), cx, by);
+      case 'reed':
+        return this.drawSprite(smallSprite('reed', '#7a8a3a'), cx, by);
+      case 'flower':
+        return this.drawSprite(smallSprite('flower', '#3f7a35'), cx, by - 0.2);
+      case 'crystal':
+        return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff'), cx, by - 0.1);
+      case 'lamp': {
+        const [sx, sy] = this.worldToScreen(cx, by);
+        const ctx = this.ctx;
+        const s = this.scale;
+        ctx.fillStyle = '#2a2420';
+        ctx.fillRect(sx - s * 0.05, sy - s * 1.4, s * 0.1, s * 1.4);
+        const gl = ctx.createRadialGradient(sx, sy - s * 1.45, 0, sx, sy - s * 1.45, s * 1.6);
+        gl.addColorStop(0, 'rgba(255,210,120,0.35)');
+        gl.addColorStop(1, 'rgba(255,210,120,0)');
+        ctx.fillStyle = gl;
+        ctx.fillRect(sx - s * 1.6, sy - s * 3.1, s * 3.2, s * 3.2);
+        ctx.fillStyle = '#ffd890';
+        ctx.fillRect(sx - s * 0.12, sy - s * 1.6, s * 0.24, s * 0.24);
+        return;
+      }
+      case 'banner': {
+        const [sx, sy] = this.worldToScreen(cx, by);
+        const ctx = this.ctx;
+        const s = this.scale;
+        ctx.fillStyle = '#3a2a1a';
+        ctx.fillRect(sx - s * 0.04, sy - s * 1.8, s * 0.08, s * 1.8);
+        ctx.fillStyle = '#8b1e2e';
+        const wave = Math.sin(this.t * 2 + x) * s * 0.05;
+        ctx.fillRect(sx, sy - s * 1.75, s * 0.45 + wave, s * 0.7);
+        ctx.fillStyle = '#e8c860';
+        ctx.fillRect(sx + s * 0.15, sy - s * 1.5, s * 0.12, s * 0.12);
+        return;
+      }
+    }
+  }
+
+  private drawNode(n: { def: { id: string; skill: string }; x: number; y: number; charges: number }) {
+    const cx = n.x + 0.5;
+    const by = n.y + 1;
+    const dep = n.charges <= 0;
+    if (n.def.skill === 'logging') {
+      const [kind, leaf, trunk] = TREE_LOOK[n.def.id];
+      this.shadow(cx, by - 0.1, 1.3);
+      if (dep) this.drawSprite(treeSprite('stump', leaf, trunk), cx, by);
+      else this.drawSprite(treeSprite(kind, leaf, trunk), cx, by, 1.15);
+    } else if (n.def.skill === 'mining') {
+      const [rock, ore] = ROCK_LOOK[n.def.id];
+      this.drawSprite(rockSprite(rock, ore, dep), cx, by);
+      if (!dep && Math.sin(this.t * 2 + n.x) > 0.95) {
+        const [sx, sy] = this.worldToScreen(cx + 0.15, by - 0.5);
+        this.ctx.fillStyle = '#fff';
+        this.ctx.fillRect(sx, sy, 2, 2);
+      }
+    } else {
+      if (dep) return;
+      const [sx, sy] = this.worldToScreen(cx, n.y + 0.55);
+      const ctx = this.ctx;
+      const s = this.scale;
+      ctx.strokeStyle = n.def.id === 'fish_glow' ? 'rgba(120,255,230,0.8)' : 'rgba(230,245,255,0.7)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 2; i++) {
+        const ph = (this.t * 0.7 + i * 0.5) % 1;
+        ctx.globalAlpha = 1 - ph;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, s * 0.15 + ph * s * 0.35, s * 0.07 + ph * s * 0.15, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      // little fish flick
+      if (Math.sin(this.t * 1.3 + n.x * 3) > 0.97) {
+        ctx.fillStyle = '#cfe8ff';
+        ctx.fillRect(sx - 3, sy - s * 0.3, 6, 3);
+      }
+    }
+  }
+
+  private nameTag(x: number, y: number, text: string, color: string, sub?: string) {
+    if (this.zoom < 1.6) return;
+    const [sx, sy] = this.worldToScreen(x, y);
+    const ctx = this.ctx;
+    ctx.font = `${Math.round(9 + this.zoom * 1.4)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.strokeText(text, sx, sy);
+    ctx.fillStyle = color;
+    ctx.fillText(text, sx, sy);
+    if (sub) {
+      ctx.font = `${Math.round(8 + this.zoom)}px sans-serif`;
+      ctx.strokeText(sub, sx, sy + 11 + this.zoom);
+      ctx.fillStyle = '#c8c8c8';
+      ctx.fillText(sub, sx, sy + 11 + this.zoom);
+    }
+  }
+
+  private hpBar(x: number, y: number, pct: number, w = 0.9, color = '#d33') {
+    const [sx, sy] = this.worldToScreen(x, y);
+    const s = this.scale;
+    const ctx = this.ctx;
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillRect(sx - (s * w) / 2 - 1, sy - 1, s * w + 2, 5);
+    ctx.fillStyle = color;
+    ctx.fillRect(sx - (s * w) / 2, sy, s * w * Math.max(0, pct), 3);
+  }
+
+  private weaponOverlay(x: number, y: number, face: number, kind: string | undefined, swing: number, tint: string) {
+    if (!kind) return;
+    const ctx = this.ctx;
+    const s = this.scale;
+    const [sx, sy] = this.worldToScreen(x + face * 0.28, y - 0.45);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(face, 1);
+    ctx.rotate(-0.6 + swing * 1.6);
+    ctx.fillStyle = tint;
+    if (kind === 'sword') {
+      ctx.fillRect(-s * 0.03, -s * 0.5, s * 0.07, s * 0.5);
+      ctx.fillStyle = '#5a3a22';
+      ctx.fillRect(-s * 0.1, -s * 0.02, s * 0.2, s * 0.05);
+    } else if (kind === 'bow') {
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.2, s * 0.3, -1.2, 1.2);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#6b4423';
+      ctx.fillRect(-s * 0.03, -s * 0.6, s * 0.06, s * 0.75);
+      ctx.fillStyle = tint;
+      ctx.beginPath();
+      ctx.arc(0, -s * 0.62, s * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawPlayer() {
+    const g = this.g;
+    const p = g.p;
+    const frame = g.moving ? Math.floor(this.t * 8) % 2 : 0;
+    this.shadow(p.x, p.y, 1);
+    // gold ring under the player
+    const [sx, sy] = this.worldToScreen(p.x, p.y);
+    this.ctx.strokeStyle = 'rgba(255,215,0,0.55)';
+    this.ctx.lineWidth = 1.5;
+    this.ctx.beginPath();
+    this.ctx.ellipse(sx, sy, this.scale * 0.36, this.scale * 0.14, 0, 0, Math.PI * 2);
+    this.ctx.stroke();
+    const helm = p.equip.head ? '#9aa0a8' : undefined;
+    const tunic = p.equip.chest ? shade(['#8a6a3a', '#b87333', '#8d8d95', '#3f6fd1', '#d8d2ff'][p.equip.chest.tier] ?? '#2e5a8b', -0.1) : '#2e5a8b';
+    const bob = g.moving ? Math.abs(Math.sin(this.t * 10)) * 0.05 : 0;
+    const spr = humanSprite(tunic, '#6b4423', '#f1c6a5', frame, g.face < 0, helm);
+    this.drawSprite(spr, p.x, p.y + 0.05 - bob, 1, g.invuln > 0 ? 0.5 + Math.sin(this.t * 20) * 0.3 : 1);
+    const wk = p.equip.weapon ? BASE[p.equip.weapon.base].weapon : undefined;
+    const attacking = g.action?.type === 'attack' || g.action?.type === 'gather';
+    const swing = attacking ? Math.max(0, Math.sin(this.t * 9)) : 0;
+    const gatherTool = g.action?.type === 'gather' ? (g.action.node.def.skill === 'fishing' ? undefined : 'sword') : undefined;
+    this.weaponOverlay(p.x, p.y, g.face, gatherTool ?? wk, swing, p.equip.weapon ? RARITY_COLORS[p.equip.weapon.rarity] : '#ccc');
+    if (g.action?.type === 'gather' && g.action.node.def.skill === 'fishing') {
+      const n = g.action.node;
+      const [ax, ay] = this.worldToScreen(p.x + g.face * 0.3, p.y - 0.8);
+      const [bx, by] = this.worldToScreen(n.x + 0.5, n.y + 0.5);
+      this.ctx.strokeStyle = 'rgba(230,230,230,0.7)';
+      this.ctx.lineWidth = 1;
+      this.ctx.beginPath();
+      this.ctx.moveTo(ax, ay);
+      this.ctx.quadraticCurveTo((ax + bx) / 2, Math.min(ay, by) - 10, bx, by);
+      this.ctx.stroke();
+    }
+    this.nameTag(p.x, p.y - 1.25, p.name, '#ffd75a');
+    // action progress bar
+    const a = g.action;
+    if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
+      const need = a.type === 'gather' ? g.gatherTime(a.node, g.level(a.node.def.skill), g.stats.gatherSpeed) : a.recipe.time;
+      this.hpBar(p.x, p.y + 0.15, a.timer / need, 0.8, '#e8c860');
+    }
+  }
+
+  private drawAgent(a: AgentState) {
+    const g = this.g;
+    const rt = g.sim.rt.get(a.id);
+    const moving = !!rt && rt.path.length > 0;
+    const frame = moving ? Math.floor(this.t * 8 + a.x) % 2 : 0;
+    let face = 1;
+    if (rt?.path?.length) face = rt.path[0][0] + 0.5 < a.x ? -1 : 1;
+    else if (rt?.target) face = rt.target.x < a.x ? -1 : 1;
+    else if (rt?.node) face = rt.node.x + 0.5 < a.x ? -1 : 1;
+    this.shadow(a.x, a.y, 1);
+    const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
+    this.drawSprite(humanSprite(a.look.tunic, a.look.hair, a.look.skin, frame, face < 0, helm), a.x, a.y + 0.05);
+    const wk = a.gear.weapon ? BASE[a.gear.weapon.base].weapon : undefined;
+    const busy = rt?.target || (rt?.node && !rt.path.length);
+    const swing = busy ? Math.max(0, Math.sin(this.t * 8 + a.x * 3)) : 0;
+    this.weaponOverlay(a.x, a.y, face, rt?.node ? (rt.node.def.skill === 'fishing' ? undefined : 'sword') : wk, swing, a.gear.weapon ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
+    if (g.s.settings.showNames) {
+      const lvl = g.sim.combatLevel(a);
+      this.nameTag(a.x, a.y - 1.25, a.name, '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}` : undefined);
+    }
+    const st = g.sim.stats(a);
+    if (a.hp < st.maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / st.maxHp, 0.7, '#4c4');
+  }
+
+  private drawMonster(m: Monster) {
+    const frame = Math.floor(this.t * 4 + m.id) % 2;
+    this.shadow(m.x, m.y, m.size);
+    const bob = m.def.shape === 'wraith' ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
+    const spr = monsterSprite(m.def.shape, m.color, m.accent, frame, m.face < 0);
+    if (m.boss) {
+      const [sx, sy] = this.worldToScreen(m.x, m.y - 0.8);
+      const gl = this.ctx.createRadialGradient(sx, sy, 0, sx, sy, this.scale * 2);
+      gl.addColorStop(0, 'rgba(255,79,216,0.35)');
+      gl.addColorStop(1, 'rgba(255,79,216,0)');
+      this.ctx.fillStyle = gl;
+      this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
+    }
+    this.drawSprite(spr, m.x, m.y + 0.05 + bob, m.size * (m.boss ? 1 : 1), 1);
+    if (m.flash > 0) {
+      const z = this.zoom * m.size;
+      const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob);
+      this.ctx.globalCompositeOperation = 'lighter';
+      this.ctx.globalAlpha = 0.6;
+      this.ctx.drawImage(spr, sx - (spr.width * z) / 2, sy - spr.height * z, spr.width * z, spr.height * z);
+      this.ctx.globalAlpha = 1;
+      this.ctx.globalCompositeOperation = 'source-over';
+    }
+    const top = m.y - (m.size * 0.95 + 0.1);
+    if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33');
+    const pl = this.g.level('combat');
+    const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
+    if (m.boss || this.zoom > 2.0) this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined);
+  }
+
+  private drawFx(kind: string, x: number, y: number, t: number) {
+    const ctx = this.ctx;
+    const s = this.scale;
+    const [sx, sy] = this.worldToScreen(x, y);
+    const k = t / 0.8;
+    ctx.save();
+    switch (kind) {
+      case 'slash':
+        if (k > 0.35) break;
+        ctx.strokeStyle = `rgba(255,255,255,${1 - k / 0.35})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sx, sy - s * 0.5, s * 0.5, -1 + k * 3, 0.2 + k * 3);
+        ctx.stroke();
+        break;
+      case 'rend':
+        ctx.strokeStyle = `rgba(255,160,40,${1 - k})`;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(sx - s * 0.6, sy - s * 1.1);
+        ctx.lineTo(sx + s * 0.6, sy + s * 0.1);
+        ctx.stroke();
+        break;
+      case 'sweep':
+        ctx.strokeStyle = `rgba(180,220,255,${1 - k})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, s * 2.6 * (0.3 + k), s * 1.2 * (0.3 + k), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      case 'heal':
+      case 'levelup': {
+        const col = kind === 'heal' ? '93,255,122' : '255,230,120';
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 + t * 2;
+          ctx.fillStyle = `rgba(${col},${1 - k})`;
+          ctx.fillRect(sx + Math.cos(a) * s * 0.5, sy - k * s * 1.5 - Math.sin(a) * s * 0.2 - s * 0.3, 3, 3);
+        }
+        break;
+      }
+      case 'trance':
+        ctx.strokeStyle = `rgba(255,240,80,${1 - k})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sx, sy - s * 0.5, s * (0.4 + k), 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      case 'quake':
+        ctx.strokeStyle = `rgba(255,79,216,${1 - k})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, s * 3 * k, s * 1.4 * k, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      case 'death':
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.fillStyle = `rgba(220,220,220,${0.8 - k})`;
+          ctx.fillRect(sx + Math.cos(a) * s * k * 0.8, sy - s * 0.4 + Math.sin(a) * s * k * 0.5, 3, 3);
+        }
+        break;
+    }
+    ctx.restore();
+  }
+}

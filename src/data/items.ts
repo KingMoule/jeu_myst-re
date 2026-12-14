@@ -1,0 +1,218 @@
+import type { SkillId } from './skills';
+
+export type Slot = 'weapon' | 'offhand' | 'head' | 'chest' | 'legs' | 'hands' | 'feet' | 'ring' | 'amulet';
+export const SLOTS: Slot[] = ['weapon', 'offhand', 'head', 'chest', 'legs', 'hands', 'feet', 'ring', 'amulet'];
+export const SLOT_NAMES: Record<Slot, string> = {
+  weapon: 'Weapon',
+  offhand: 'Off-hand',
+  head: 'Head',
+  chest: 'Chest',
+  legs: 'Legs',
+  hands: 'Hands',
+  feet: 'Feet',
+  ring: 'Ring',
+  amulet: 'Amulet',
+};
+
+export type WeaponKind = 'sword' | 'bow' | 'staff';
+
+/** Stackable goods traded on the order-book market. */
+export interface MaterialDef {
+  id: string;
+  name: string;
+  icon: string;
+  tier: number;
+  baseValue: number;
+  /** Healing when eaten (food). */
+  heal?: number;
+  color: string;
+  desc: string;
+}
+
+export const MATERIALS: MaterialDef[] = [
+  // logs
+  { id: 'log_pine', name: 'Pine Log', icon: '🪵', tier: 1, baseValue: 4, color: '#b08a5a', desc: 'Soft, sappy timber.' },
+  { id: 'log_oak', name: 'Oak Log', icon: '🪵', tier: 2, baseValue: 11, color: '#8a6038', desc: 'Sturdy hardwood.' },
+  { id: 'log_ash', name: 'Ashwood Log', icon: '🪵', tier: 3, baseValue: 26, color: '#9b9b8f', desc: 'Pale wood that never quite cools.' },
+  { id: 'log_iron', name: 'Ironbark Log', icon: '🪵', tier: 4, baseValue: 58, color: '#4f5560', desc: 'Bark as hard as plate.' },
+  // ores
+  { id: 'ore_copper', name: 'Copper Ore', icon: '🪨', tier: 1, baseValue: 5, color: '#c47a45', desc: 'Greenish-orange rock.' },
+  { id: 'ore_iron', name: 'Iron Ore', icon: '🪨', tier: 2, baseValue: 13, color: '#8d8d95', desc: 'Heavy and rust-streaked.' },
+  { id: 'ore_cobalt', name: 'Cobalt Ore', icon: '🪨', tier: 3, baseValue: 30, color: '#3f6fd1', desc: 'Faintly humming blue ore.' },
+  { id: 'ore_star', name: 'Starmetal Ore', icon: '🪨', tier: 4, baseValue: 66, color: '#d8d2ff', desc: 'Fell from somewhere very far away.' },
+  // fish
+  { id: 'fish_minnow', name: 'Raw Minnow', icon: '🐟', tier: 1, baseValue: 3, color: '#9fc6d6', desc: 'Tiny. Cook it first.' },
+  { id: 'fish_trout', name: 'Raw Trout', icon: '🐟', tier: 2, baseValue: 9, color: '#c99c7e', desc: 'A decent catch.' },
+  { id: 'fish_pike', name: 'Raw Pike', icon: '🐟', tier: 3, baseValue: 22, color: '#7c9a5a', desc: 'All teeth.' },
+  { id: 'fish_glow', name: 'Raw Glowfin', icon: '🐟', tier: 4, baseValue: 50, color: '#7ff0e0', desc: 'Lights up the bucket.' },
+  // bars
+  { id: 'bar_copper', name: 'Copper Bar', icon: '🧱', tier: 1, baseValue: 14, color: '#d88a50', desc: 'Smelted copper.' },
+  { id: 'bar_iron', name: 'Iron Bar', icon: '🧱', tier: 2, baseValue: 36, color: '#a4a4ad', desc: 'Smelted iron.' },
+  { id: 'bar_cobalt', name: 'Cobalt Bar', icon: '🧱', tier: 3, baseValue: 82, color: '#4d82ec', desc: 'Smelted cobalt.' },
+  { id: 'bar_star', name: 'Starmetal Bar', icon: '🧱', tier: 4, baseValue: 180, color: '#e6e0ff', desc: 'Smelted starmetal.' },
+  // planks
+  { id: 'plank_pine', name: 'Pine Plank', icon: '🟫', tier: 1, baseValue: 10, color: '#c9a070', desc: 'Planed pine.' },
+  { id: 'plank_oak', name: 'Oak Plank', icon: '🟫', tier: 2, baseValue: 28, color: '#9d7044', desc: 'Planed oak.' },
+  { id: 'plank_ash', name: 'Ashwood Plank', icon: '🟫', tier: 3, baseValue: 66, color: '#b5b5a8', desc: 'Planed ashwood.' },
+  { id: 'plank_iron', name: 'Ironbark Plank', icon: '🟫', tier: 4, baseValue: 150, color: '#5e6570', desc: 'Planed ironbark.' },
+  // food
+  { id: 'food_minnow', name: 'Grilled Minnow', icon: '🍢', tier: 1, baseValue: 6, heal: 30, color: '#d9a066', desc: 'Restores a little health.' },
+  { id: 'food_trout', name: 'Smoked Trout', icon: '🍖', tier: 2, baseValue: 16, heal: 80, color: '#c77a4a', desc: 'Restores health.' },
+  { id: 'food_pike', name: 'Pike Stew', icon: '🍲', tier: 3, baseValue: 38, heal: 180, color: '#a8834a', desc: 'Restores a lot of health.' },
+  { id: 'food_glow', name: 'Glowfin Feast', icon: '🍱', tier: 4, baseValue: 85, heal: 400, color: '#86f2dd', desc: 'Restores a great deal of health.' },
+  // monster drops
+  { id: 'hide', name: 'Rough Hide', icon: '🟤', tier: 1, baseValue: 7, color: '#8b5a3c', desc: 'Leathery scraps from beasts.' },
+  { id: 'essence', name: 'Dim Essence', icon: '✨', tier: 2, baseValue: 20, color: '#b48cff', desc: 'Residue of something that should not have lived.' },
+  { id: 'cinder', name: 'Cinder Core', icon: '🔥', tier: 3, baseValue: 45, color: '#ff7a3d', desc: 'Still warm.' },
+  { id: 'frost_shard', name: 'Rime Shard', icon: '❄', tier: 4, baseValue: 90, color: '#a6e4ff', desc: 'Never melts.' },
+  { id: 'rift_ember', name: 'Rift Ember', icon: '🌀', tier: 5, baseValue: 400, color: '#ff4fd8', desc: 'A splinter of a world that tore open.' },
+];
+
+export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
+
+export const TIER_NAMES = ['', 'Copper', 'Iron', 'Cobalt', 'Starmetal'];
+export const WOOD_TIER_NAMES = ['', 'Pine', 'Oak', 'Ashwood', 'Ironbark'];
+
+/** Gear base types. Item level determines numbers, tier determines materials. */
+export interface BaseDef {
+  id: string;
+  slot: Slot;
+  weapon?: WeaponKind;
+  name: string; // e.g. "Sword"
+  icon: string;
+  wood?: boolean; // crafted with woodcraft instead of smithing
+  /** Relative stat weight. */
+  dmg?: number;
+  armor?: number;
+  hp?: number;
+  speed?: number; // attack interval seconds (weapons)
+  range?: number; // tiles (weapons)
+}
+
+export const BASES: BaseDef[] = [
+  { id: 'sword', slot: 'weapon', weapon: 'sword', name: 'Sword', icon: '🗡', dmg: 1.0, speed: 0.9, range: 1.3 },
+  { id: 'axe', slot: 'weapon', weapon: 'sword', name: 'Greataxe', icon: '🪓', dmg: 1.45, speed: 1.3, range: 1.4 },
+  { id: 'bow', slot: 'weapon', weapon: 'bow', name: 'Bow', icon: '🏹', wood: true, dmg: 0.85, speed: 1.0, range: 6 },
+  { id: 'staff', slot: 'weapon', weapon: 'staff', name: 'Staff', icon: '🪄', wood: true, dmg: 1.2, speed: 1.25, range: 5 },
+  { id: 'shield', slot: 'offhand', name: 'Shield', icon: '🛡', wood: true, armor: 1.4, hp: 0.4 },
+  { id: 'helm', slot: 'head', name: 'Helm', icon: '⛑', armor: 0.8, hp: 0.6 },
+  { id: 'cuirass', slot: 'chest', name: 'Cuirass', icon: '🦺', armor: 1.5, hp: 1.0 },
+  { id: 'greaves', slot: 'legs', name: 'Greaves', icon: '👖', armor: 1.1, hp: 0.7 },
+  { id: 'gauntlets', slot: 'hands', name: 'Gauntlets', icon: '🧤', armor: 0.6, hp: 0.3, dmg: 0.1 },
+  { id: 'boots', slot: 'feet', name: 'Boots', icon: '👢', armor: 0.6, hp: 0.3 },
+  { id: 'ring', slot: 'ring', name: 'Ring', icon: '💍', hp: 0.2 },
+  { id: 'amulet', slot: 'amulet', name: 'Amulet', icon: '📿', hp: 0.3 },
+];
+export const BASE: Record<string, BaseDef> = Object.fromEntries(BASES.map((b) => [b.id, b]));
+
+export type Rarity = 0 | 1 | 2 | 3 | 4 | 5;
+export const RARITY_NAMES = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic'];
+export const RARITY_COLORS = ['#c8c8c8', '#5fd35f', '#4da3ff', '#b560ff', '#ff9f1a', '#ff3d6e'];
+export const RARITY_AFFIXES: [number, number][] = [
+  [0, 0],
+  [1, 1],
+  [2, 3],
+  [3, 4],
+  [4, 5],
+  [5, 6],
+];
+
+export type StatId =
+  | 'dmgFlat'
+  | 'dmgPct'
+  | 'hp'
+  | 'armor'
+  | 'atkSpeed'
+  | 'crit'
+  | 'critDmg'
+  | 'lifeOnHit'
+  | 'moveSpeed'
+  | 'regen'
+  | 'goldFind'
+  | 'magicFind'
+  | 'xpGain'
+  | 'gatherSpeed'
+  | 'gatherYield'
+  | 'craftSave';
+
+export interface AffixDef {
+  stat: StatId;
+  name: string; // display template, {v}
+  /** value per item level (roughly) */
+  perIlvl: number;
+  base: number;
+  slots?: Slot[]; // allowed slots; undefined = all
+  pct?: boolean;
+  cap?: number;
+}
+
+export const AFFIXES: AffixDef[] = [
+  { stat: 'dmgFlat', name: '+{v} Damage', base: 2, perIlvl: 0.55, slots: ['weapon', 'hands', 'ring', 'amulet'] },
+  { stat: 'dmgPct', name: '+{v}% Damage', base: 4, perIlvl: 0.25, pct: true, slots: ['weapon', 'ring', 'amulet', 'hands'], cap: 60 },
+  { stat: 'hp', name: '+{v} Max Health', base: 8, perIlvl: 2.2 },
+  { stat: 'armor', name: '+{v} Armor', base: 3, perIlvl: 0.9, slots: ['offhand', 'head', 'chest', 'legs', 'hands', 'feet'] },
+  { stat: 'atkSpeed', name: '+{v}% Attack Speed', base: 3, perIlvl: 0.1, pct: true, slots: ['weapon', 'hands', 'ring'], cap: 25 },
+  { stat: 'crit', name: '+{v}% Critical Chance', base: 2, perIlvl: 0.08, pct: true, slots: ['weapon', 'ring', 'amulet', 'head'], cap: 15 },
+  { stat: 'critDmg', name: '+{v}% Critical Damage', base: 10, perIlvl: 0.4, pct: true, slots: ['weapon', 'amulet', 'hands'], cap: 80 },
+  { stat: 'lifeOnHit', name: '+{v} Life per Hit', base: 1, perIlvl: 0.18, slots: ['weapon', 'ring', 'hands'] },
+  { stat: 'moveSpeed', name: '+{v}% Movement Speed', base: 3, perIlvl: 0.08, pct: true, slots: ['feet', 'amulet'], cap: 20 },
+  { stat: 'regen', name: '+{v} Health per Second', base: 0.5, perIlvl: 0.09, slots: ['chest', 'head', 'amulet', 'ring', 'legs'] },
+  { stat: 'goldFind', name: '+{v}% Gold Found', base: 5, perIlvl: 0.25, pct: true, slots: ['ring', 'amulet', 'head', 'hands'], cap: 60 },
+  { stat: 'magicFind', name: '+{v}% Item Rarity', base: 4, perIlvl: 0.2, pct: true, slots: ['ring', 'amulet', 'head', 'feet'], cap: 50 },
+  { stat: 'xpGain', name: '+{v}% Experience', base: 3, perIlvl: 0.1, pct: true, slots: ['amulet', 'ring', 'head'], cap: 25 },
+  { stat: 'gatherSpeed', name: '+{v}% Gathering Speed', base: 4, perIlvl: 0.15, pct: true, slots: ['hands', 'feet', 'chest', 'ring', 'weapon'], cap: 40 },
+  { stat: 'gatherYield', name: '+{v}% Chance of Double Harvest', base: 3, perIlvl: 0.12, pct: true, slots: ['hands', 'amulet', 'legs', 'ring'], cap: 35 },
+  { stat: 'craftSave', name: '+{v}% Chance to Save Materials', base: 3, perIlvl: 0.1, pct: true, slots: ['hands', 'chest', 'amulet'], cap: 30 },
+];
+
+export interface Affix {
+  stat: StatId;
+  value: number;
+}
+
+export interface Item {
+  uid: string;
+  base: string;
+  tier: number; // material tier 1..4 (0 for jewelry)
+  ilvl: number;
+  rarity: Rarity;
+  affixes: Affix[];
+  /** Implicit stats from the base. */
+  dmg: number;
+  armor: number;
+  hp: number;
+  name: string;
+  crafter?: string;
+}
+
+/** A single inventory slot: either a stack of materials or a unique item. */
+export type InvEntry = { kind: 'mat'; id: string; qty: number } | { kind: 'item'; item: Item };
+
+export interface GatherNodeDef {
+  id: string;
+  skill: SkillId;
+  name: string;
+  level: number;
+  tier: number;
+  yields: string;
+  xp: number;
+  time: number; // seconds per action
+  charges: [number, number];
+  respawn: number;
+}
+
+export const NODE_DEFS: GatherNodeDef[] = [
+  { id: 'tree_pine', skill: 'logging', name: 'Pine Tree', level: 1, tier: 1, yields: 'log_pine', xp: 12, time: 2.6, charges: [3, 6], respawn: 25 },
+  { id: 'tree_oak', skill: 'logging', name: 'Oak Tree', level: 15, tier: 2, yields: 'log_oak', xp: 32, time: 3.0, charges: [3, 6], respawn: 35 },
+  { id: 'tree_ash', skill: 'logging', name: 'Ashwood Tree', level: 30, tier: 3, yields: 'log_ash', xp: 70, time: 3.4, charges: [3, 5], respawn: 45 },
+  { id: 'tree_iron', skill: 'logging', name: 'Ironbark Tree', level: 45, tier: 4, yields: 'log_iron', xp: 140, time: 3.8, charges: [2, 5], respawn: 60 },
+  { id: 'rock_copper', skill: 'mining', name: 'Copper Vein', level: 1, tier: 1, yields: 'ore_copper', xp: 14, time: 2.8, charges: [2, 5], respawn: 30 },
+  { id: 'rock_iron', skill: 'mining', name: 'Iron Vein', level: 15, tier: 2, yields: 'ore_iron', xp: 36, time: 3.2, charges: [2, 5], respawn: 40 },
+  { id: 'rock_cobalt', skill: 'mining', name: 'Cobalt Vein', level: 30, tier: 3, yields: 'ore_cobalt', xp: 78, time: 3.6, charges: [2, 4], respawn: 55 },
+  { id: 'rock_star', skill: 'mining', name: 'Starmetal Vein', level: 45, tier: 4, yields: 'ore_star', xp: 155, time: 4.0, charges: [2, 4], respawn: 75 },
+  { id: 'fish_minnow', skill: 'fishing', name: 'Shallows', level: 1, tier: 1, yields: 'fish_minnow', xp: 10, time: 2.4, charges: [5, 9], respawn: 20 },
+  { id: 'fish_trout', skill: 'fishing', name: 'Trout Run', level: 15, tier: 2, yields: 'fish_trout', xp: 28, time: 2.8, charges: [5, 9], respawn: 25 },
+  { id: 'fish_pike', skill: 'fishing', name: 'Deep Pool', level: 30, tier: 3, yields: 'fish_pike', xp: 62, time: 3.2, charges: [4, 8], respawn: 30 },
+  { id: 'fish_glow', skill: 'fishing', name: 'Glimmering Water', level: 45, tier: 4, yields: 'fish_glow', xp: 128, time: 3.6, charges: [4, 7], respawn: 40 },
+];
+export const NODE_DEF: Record<string, GatherNodeDef> = Object.fromEntries(NODE_DEFS.map((n) => [n.id, n]));

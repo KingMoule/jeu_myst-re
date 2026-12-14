@@ -1,0 +1,109 @@
+import { makeItem } from './loot';
+import { RNG } from '../core/rng';
+import { newMarket } from './market';
+import { newInventory, addMat } from './inventory';
+import { SAVE_VERSION, emptyXp, type GameState } from './state';
+import { TOWN_X, TOWN_Y } from './world';
+
+export const SAVE_KEY = 'hollowmarch.save';
+const BACKUP_KEY = 'hollowmarch.save.backup';
+export const WORLD_SEED = 1337;
+
+export function newGame(name: string): GameState {
+  const r = new RNG(Date.now() >>> 0);
+  const inv = newInventory();
+  addMat(inv, 'food_minnow', 5);
+  const sword = makeItem(r, 'sword', 1, 1, 0);
+  return {
+    version: SAVE_VERSION,
+    seed: WORLD_SEED,
+    time: 0,
+    savedAt: Date.now(),
+    player: {
+      name,
+      x: TOWN_X + 0.5,
+      y: TOWN_Y + 2.5,
+      hp: 72,
+      gold: 25,
+      xp: emptyXp(),
+      inv,
+      equip: { weapon: sword },
+      pity: 0,
+      stats: { kills: 0, deaths: 0, goldEarned: 0, bestDrop: 0, playSeconds: 0, crafted: 0, gathered: 0, rifts: 0 },
+      goalsDone: [],
+      created: Date.now(),
+    },
+    agents: [],
+    market: newMarket(),
+    rift: { active: false, x: 0, y: 0, zone: 1, level: 1, bossName: '', bossIdx: 0, opensAt: 0, closesAt: 0, contrib: {}, bossHp: 0, bossMaxHp: 0 },
+    ledger: { goldIn: {}, goldOut: {} },
+    nextAgentAt: 600,
+    agentCounter: 1,
+    settings: { sound: true, showNames: true },
+  };
+}
+
+/**
+ * Sequential migrations. migrations[n] upgrades a save from version n to n+1.
+ * NEVER edit an existing migration once released; add a new one instead.
+ */
+const migrations: Record<number, (s: any) => void> = {
+  // 1 -> 2: example for the future
+};
+
+export function migrate(raw: any): GameState {
+  let v = raw.version ?? 1;
+  while (v < SAVE_VERSION) {
+    const m = migrations[v];
+    if (m) m(raw);
+    v++;
+    raw.version = v;
+  }
+  // defensive defaults for any missing field (forward-compatible)
+  const fresh = newGame(raw.player?.name ?? 'Adventurer');
+  for (const k of Object.keys(fresh) as (keyof GameState)[]) if (raw[k] === undefined) raw[k] = fresh[k];
+  for (const k of Object.keys(fresh.player.stats)) if (raw.player.stats[k] === undefined) raw.player.stats[k] = 0;
+  for (const k of Object.keys(fresh.player.xp)) if (raw.player.xp[k] === undefined) raw.player.xp[k] = 0;
+  for (const a of raw.agents) for (const k of Object.keys(fresh.player.xp)) if (a.xp[k] === undefined) a.xp[k] = 0;
+  return raw as GameState;
+}
+
+export function saveGame(s: GameState) {
+  s.savedAt = Date.now();
+  const json = JSON.stringify(s);
+  try {
+    const prev = localStorage.getItem(SAVE_KEY);
+    localStorage.setItem(SAVE_KEY, json);
+    // rotate a backup every save so a corrupted write can't lose everything
+    if (prev) localStorage.setItem(BACKUP_KEY, prev);
+  } catch (e) {
+    console.error('Save failed', e);
+  }
+}
+
+export function loadGame(): GameState | null {
+  for (const key of [SAVE_KEY, BACKUP_KEY]) {
+    const raw = localStorage.getItem(key);
+    if (!raw) continue;
+    try {
+      return migrate(JSON.parse(raw));
+    } catch (e) {
+      console.error('Load failed for', key, e);
+    }
+  }
+  return null;
+}
+
+export function exportSave(s: GameState): string {
+  return btoa(unescape(encodeURIComponent(JSON.stringify(s))));
+}
+
+export function importSave(text: string): GameState {
+  const json = decodeURIComponent(escape(atob(text.trim())));
+  return migrate(JSON.parse(json));
+}
+
+export function wipeSave() {
+  localStorage.removeItem(SAVE_KEY);
+  localStorage.removeItem(BACKUP_KEY);
+}

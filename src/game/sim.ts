@@ -1,0 +1,1108 @@
+import { RNG } from '../core/rng';
+import { dist } from '../core/util';
+import { BASE, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type Item, type Slot } from '../data/items';
+import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
+import { MONSTERS, RIFT_BOSSES, ZONES, monsterStats } from '../data/monsters';
+import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
+import { SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
+import type { Game, Monster } from './game';
+import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
+import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOrder } from './market';
+import { computeStats, emptyXp, type AgentState, type Stats } from './state';
+import { TOWN_X, TOWN_Y, type GatherNode } from './world';
+
+const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
+const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
+const SKIN = ['#f1c6a5', '#e0ac85', '#c68863', '#8d5a3b', '#5c3a24', '#f5d5b8'];
+
+const FOODS = ['food_minnow', 'food_trout', 'food_pike', 'food_glow'];
+
+export interface Runtime {
+  path: [number, number][];
+  timer: number;
+  think: number;
+  target: Monster | null;
+  node: GatherNode | null;
+  stats: Stats;
+  crafting: Recipe | null;
+  craftLeft: number;
+}
+
+const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
+
+/** Vendor floor price for a material (what the General Goods store pays). */
+export const vendorFloor = (mat: string) => Math.max(1, Math.floor(MAT[mat].baseValue * 0.35));
+/** Beliefs stay between the vendor floor and a sane ceiling. */
+const clampBelief = (mat: string, v: number) => Math.min(MAT[mat].baseValue * 3, Math.max(vendorFloor(mat) * 0.95, v));
+const VENDOR_FOOD: Record<string, number> = { food_minnow: 14, food_trout: 38 };
+
+export class Sim {
+  r = new RNG((Date.now() ^ 0x5bd1e995) >>> 0);
+  rt = new Map<string, Runtime>();
+  private index = new Map<string, AgentState>();
+  private lastGlobalChat = 0;
+  private marketTick = 0;
+  private replyQueue: { at: number; from: string; text: string }[] = [];
+  private riftBoss: Monster | null = null;
+  /** True during coarse catch-up: nobody "says" anything. */
+  private quiet = false;
+
+  constructor(private g: Game) {
+    for (const a of g.s.agents) this.index.set(a.id, a);
+    if (!g.s.agents.length) this.seedPopulation();
+    if (!g.s.rift.opensAt) g.s.rift.opensAt = g.now + 240;
+  }
+
+  get agents() {
+    return this.g.s.agents;
+  }
+  byId(id: string) {
+    return this.index.get(id);
+  }
+  online() {
+    return this.agents.filter((a) => a.online);
+  }
+
+  // ---------------------------------------------------------------- population
+  private seedPopulation() {
+    const n = 64;
+    for (let i = 0; i < n; i++) {
+      const roll = this.r.next();
+      const level = roll < 0.2 ? this.r.int(1, 8) : roll < 0.6 ? this.r.int(9, 28) : roll < 0.9 ? this.r.int(28, 48) : this.r.int(48, 68);
+      this.addAgent(level, true);
+    }
+  }
+
+  addAgent(level: number, initial = false): AgentState {
+    const r = this.r;
+    const personality = r.weighted(PERSONALITIES, (p) => p.weight).id as Personality;
+    const id = 'a' + this.g.s.agentCounter++;
+    let name = makeName(() => r.next());
+    while (this.agents.some((a) => a.name === name)) name = makeName(() => r.next());
+    const xp = emptyXp();
+    const focus: Record<Personality, SkillId[]> = {
+      grinder: ['combat'],
+      hunter: ['combat', 'cooking'],
+      gatherer: ['logging', 'mining', 'fishing'],
+      crafter: ['smithing', 'woodcraft', 'cooking'],
+      merchant: ['fishing', 'cooking'],
+      casual: ['combat', 'fishing'],
+    };
+    for (const s of SKILLS) {
+      const main = focus[personality].includes(s.id);
+      const l = Math.max(1, Math.round(level * (main ? r.range(0.85, 1.1) : r.range(0.2, 0.7))));
+      xp[s.id] = xpForLevel(l) + r.int(0, 50);
+    }
+    if (personality === 'gatherer' || personality === 'crafter') xp.combat = xpForLevel(Math.max(1, Math.round(level * r.range(0.4, 0.8))));
+    const a: AgentState = {
+      id,
+      name,
+      personality,
+      look: { tunic: r.pick(TUNICS), hair: r.pick(HAIR), skin: r.pick(SKIN) },
+      x: TOWN_X + r.range(-6, 6),
+      y: TOWN_Y + r.range(-6, 6),
+      hp: 100,
+      gold: Math.round(20 + Math.pow(level, 1.8) * r.range(2, 8)),
+      xp,
+      gear: {},
+      bag: {},
+      online: false,
+      sessionLen: r.range(900, 5400),
+      gapLen: r.range(1200, 9000),
+      toggleAt: this.g.now + r.range(0, initial ? 1500 : 60),
+      task: { kind: 'idle', until: 0 },
+      beliefs: {},
+      joined: this.g.now - (initial ? r.range(0, 86400 * 30) : 0),
+      kills: 0,
+      deaths: 0,
+      lastChat: -999,
+      bestDrop: 0,
+      quitAt: this.g.now + r.range(86400 * 2, 86400 * 30),
+    };
+    for (const m of MATERIALS) a.beliefs[m.id] = m.baseValue * r.range(0.8, 1.25);
+    // starting gear
+    const cl = levelForXp(a.xp.combat);
+    const slots: { base: string; s: Slot }[] = [
+      { base: r.pick(['sword', 'axe', 'bow', 'staff']), s: 'weapon' },
+      { base: 'helm', s: 'head' },
+      { base: 'cuirass', s: 'chest' },
+      { base: 'greaves', s: 'legs' },
+      { base: 'gauntlets', s: 'hands' },
+      { base: 'boots', s: 'feet' },
+      { base: 'ring', s: 'ring' },
+      { base: 'amulet', s: 'amulet' },
+      { base: 'shield', s: 'offhand' },
+    ];
+    for (const sl of slots) {
+      if (sl.s === 'offhand' && BASE[a.gear.weapon?.base ?? 'sword'].weapon !== 'sword') continue;
+      if (!r.chance(cl < 5 ? 0.35 : 0.85)) continue;
+      const ilvl = Math.max(1, cl - r.int(0, 5));
+      const rr = r.next();
+      const rarity = rr < 0.02 ? 3 : rr < 0.15 ? 2 : rr < 0.5 ? 1 : 0;
+      const tier = sl.s === 'ring' || sl.s === 'amulet' ? 0 : tierForIlvl(ilvl);
+      a.gear[sl.s] = makeItem(r, sl.base, tier, ilvl, rarity as 0 | 1 | 2 | 3);
+    }
+    a.hp = this.stats(a).maxHp;
+    this.agents.push(a);
+    this.index.set(a.id, a);
+    return a;
+  }
+
+  private removeAgent(a: AgentState) {
+    // their orders and listings vanish with them (their wealth leaves the realm)
+    const m = this.g.s.market;
+    for (const o of m.orders.filter((o) => o.owner === a.id)) m.orders.splice(m.orders.indexOf(o), 1);
+    m.listings = m.listings.filter((l) => l.seller !== a.id);
+    this.g.ledger('out', 'players leaving', a.gold);
+    this.g.s.agents.splice(this.g.s.agents.indexOf(a), 1);
+    this.index.delete(a.id);
+    this.rt.delete(a.id);
+  }
+
+  private runtime(a: AgentState): Runtime {
+    let r = this.rt.get(a.id);
+    if (!r) {
+      r = { path: [], timer: 0, think: this.r.range(0, 1), target: null, node: null, stats: computeStats(a.xp, a.gear), crafting: null, craftLeft: 0 };
+      this.rt.set(a.id, r);
+    }
+    return r;
+  }
+  combatLevel(a: AgentState) {
+    return lv(a, 'combat');
+  }
+  stats(a: AgentState): Stats {
+    return this.runtime(a).stats;
+  }
+  private restat(a: AgentState) {
+    this.runtime(a).stats = computeStats(a.xp, a.gear);
+  }
+
+  /** How busy the realm is: varies with the player's real local time. */
+  private onlineTarget(): number {
+    const h = new Date().getHours() + new Date().getMinutes() / 60;
+    // peak in the evening, trough early morning
+    const wave = 0.5 + 0.5 * Math.cos(((h - 20) / 24) * Math.PI * 2);
+    return 0.28 + wave * 0.32;
+  }
+
+  // ---------------------------------------------------------------- chat
+  private chat(a: AgentState, kind: keyof typeof CHAT, vars: Record<string, string | number> = {}, force = false, channel: 'world' | 'trade' = 'world') {
+    const now = this.g.now;
+    if (this.quiet) return;
+    if (!force && (now - a.lastChat < 90 || now - this.lastGlobalChat < 5)) return;
+    let text = this.r.pick(CHAT[kind]);
+    for (const [k, v] of Object.entries(vars)) text = text.split(`{${k}}`).join(String(v));
+    a.lastChat = now;
+    this.lastGlobalChat = now;
+    this.g.say(a.name, text, channel);
+  }
+
+  onPlayerChat(text: string) {
+    const t = text.toLowerCase();
+    const on = this.online();
+    if (!on.length) return;
+    const pickSome = (n: number) => {
+      const c = [...on].sort(() => this.r.next() - 0.5).slice(0, n);
+      return c;
+    };
+    const fill = (s: string) => s.split('{p}').join(this.g.p.name);
+    if (/\b(hi|hey|hello|yo|sup|o\/|bonjour|salut)\b/.test(t)) {
+      for (const a of pickSome(this.r.int(1, 3))) this.replyQueue.push({ at: this.g.now + this.r.range(1.5, 7), from: a.name, text: fill(this.r.pick(CHAT.replyHi)) });
+    } else if (t.includes('?')) {
+      const a = pickSome(1)[0];
+      this.replyQueue.push({ at: this.g.now + this.r.range(2, 8), from: a.name, text: this.r.pick(CHAT.replyQ) });
+    } else if (/\b(gz|grats|gg|congrats)\b/.test(t)) {
+      const a = pickSome(1)[0];
+      this.replyQueue.push({ at: this.g.now + this.r.range(1.5, 5), from: a.name, text: this.r.pick(['ty!', 'thanks :)', 'ty ty', '<3']) });
+    }
+  }
+
+  reactToPlayerLevel(skill: SkillId, lvl: number) {
+    if (lvl % 5 !== 0 && lvl < 10) return;
+    if (!this.r.chance(lvl % 10 === 0 ? 0.8 : 0.35)) return;
+    const a = this.r.pick(this.online().length ? this.online() : this.agents);
+    if (!a) return;
+    this.replyQueue.push({ at: this.g.now + this.r.range(2, 6), from: a.name, text: this.r.pick([`gz on ${lvl} ${SKILL_BY_ID[skill].name.toLowerCase()}!`, 'gz', `nice, ${lvl}!`, 'grats']) });
+    this.g.say('', `${this.g.p.name} reached ${SKILL_BY_ID[skill].name} ${lvl}.`, 'event', '#7dff9a');
+  }
+
+  reactToPlayerDrop(it: Item) {
+    const on = this.online();
+    if (!on.length) return;
+    const a = this.r.pick(on);
+    this.replyQueue.push({ at: this.g.now + this.r.range(2, 6), from: a.name, text: this.r.pick(['whoa gz', 'lucky!!', `nice ${RARITY_NAMES[it.rarity].toLowerCase()}`, 'jealous', 'price check on that?']) });
+  }
+
+  // ---------------------------------------------------------------- events from the game
+  onTrade(mat: string, price: number, _q: number, buyer: string, seller: string) {
+    const b = this.byId(buyer);
+    const s = this.byId(seller);
+    // buyer got it: could probably pay a bit less next time
+    if (b) b.beliefs[mat] = clampBelief(mat, b.beliefs[mat] * 0.85 + price * 0.97 * 0.15);
+    // seller sold: maybe ask more next time
+    if (s) s.beliefs[mat] = clampBelief(mat, s.beliefs[mat] * 0.85 + price * 1.04 * 0.15);
+  }
+
+  receiveItem(a: AgentState, it: Item) {
+    const slot = BASE[it.base].slot;
+    const cur = a.gear[slot];
+    if (levelForXp(a.xp.combat) >= Math.max(1, it.ilvl - 4) && (!cur || itemPower(it) > itemPower(cur) * 1.05)) {
+      a.gear[slot] = it;
+      this.restat(a);
+      if (cur) this.disposeItem(a, cur);
+    } else this.disposeItem(a, it);
+  }
+
+  /** Sell junk to the vendor, list the good stuff on the market. */
+  private disposeItem(a: AgentState, it: Item) {
+    const m = this.g.s.market;
+    if (it.rarity >= 1 && m.listings.length < 160) {
+      const price = itemValue(it) * this.r.range(0.75, 1.35);
+      listItem(m, this.g.now, a.id, a.name, it, price);
+    } else {
+      const v = vendorPrice(it);
+      a.gold += v;
+      this.g.ledger('in', 'vendor', v);
+    }
+  }
+
+  onAgentKill(id: string, m: Monster) {
+    const a = this.byId(id);
+    if (!a) return;
+    this.rewardAgentKill(a, m.level, m.xp, m.gold, m.def.drops, m.name, m.boss);
+  }
+
+  private rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false) {
+    a.kills++;
+    this.addXp(a, 'combat', xp);
+    a.gold += gold;
+    this.g.ledger('in', 'monster gold', gold);
+    for (const d of drops) if (this.r.chance(d.chance)) a.bag[d.id] = (a.bag[d.id] ?? 0) + this.r.int(d.min, d.max);
+    if (this.r.chance(boss ? 1 : 0.18)) {
+      const st = this.stats(a);
+      const it = randomDrop(this.r, level, st.magicFind, boss ? 1.5 : 0);
+      if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
+      if (it.rarity >= 3 && a.online && !this.quiet) {
+        this.chat(a, 'rareDrop', { item: `[${it.name}]`, mob: mobName }, true);
+        this.g.say('', `${a.name} found ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
+      }
+      this.receiveItem(a, it);
+    }
+  }
+
+  private addXp(a: AgentState, s: SkillId, amount: number) {
+    const before = lv(a, s);
+    a.xp[s] += amount;
+    const after = lv(a, s);
+    if (after > before) {
+      if (s === 'combat') this.restat(a);
+      if (a.online && (after % 5 === 0 || after >= 30) && this.r.chance(0.5)) this.chat(a, 'levelUp', { skill: SKILL_BY_ID[s].name.toLowerCase(), lvl: after });
+    }
+  }
+
+  hurtAgent(id: string, dmg: number, m: Monster) {
+    const a = this.byId(id);
+    if (!a || !a.online) return;
+    const st = this.stats(a);
+    a.hp -= Math.max(1, dmg * (1 - st.armor / (st.armor + 40 + m.level * 8)));
+    if (a.hp < st.maxHp * 0.45) this.agentEat(a);
+    if (a.hp <= 0) this.agentDie(a, m.name);
+  }
+
+  private agentEat(a: AgentState) {
+    for (let i = FOODS.length - 1; i >= 0; i--) {
+      if ((a.bag[FOODS[i]] ?? 0) > 0) {
+        a.bag[FOODS[i]]--;
+        a.hp = Math.min(this.stats(a).maxHp, a.hp + MAT[FOODS[i]].heal!);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private agentDie(a: AgentState, by: string) {
+    a.deaths++;
+    const lost = Math.floor(a.gold * 0.1);
+    a.gold -= lost;
+    this.g.ledger('out', 'death', lost);
+    a.hp = this.stats(a).maxHp;
+    a.x = TOWN_X + this.r.range(-3, 3);
+    a.y = TOWN_Y + this.r.range(-3, 3);
+    const rt = this.runtime(a);
+    rt.path = [];
+    rt.target = null;
+    a.task = { kind: 'idle', until: 0 };
+    for (const m of this.g.monsters) if (m.target === a.id) m.target = null;
+    if (this.r.chance(0.5)) this.chat(a, 'death', { mob: by });
+  }
+
+  // ---------------------------------------------------------------- rifts
+  private updateRift() {
+    const R = this.g.s.rift;
+    const now = this.g.now;
+    if (!R.active && now >= R.opensAt) {
+      // open near the player's zone so they can join
+      const pz = Math.max(1, this.g.world.zoneAt(this.g.p.x, this.g.p.y));
+      const z = Math.max(1, Math.min(4, pz + this.r.pick([-1, 0, 0, 0, 1])));
+      const sps = this.g.world.spawners.filter((s) => this.g.world.zoneAt(s.x, s.y) === z);
+      const sp = this.r.pick(sps);
+      const boss = this.r.pick(RIFT_BOSSES);
+      R.active = true;
+      R.x = sp.x + 0.5;
+      R.y = sp.y + 0.5;
+      R.zone = z;
+      R.level = ZONES[z].maxLevel;
+      R.bossName = boss.name;
+      R.bossIdx = RIFT_BOSSES.indexOf(boss);
+      R.closesAt = now + 480;
+      R.contrib = {};
+      this.riftBoss = this.g.spawnBoss(R.x, R.y, R.level, boss.name, boss.color, boss.accent);
+      R.bossHp = R.bossMaxHp = this.riftBoss.maxHp;
+      this.g.say('', `A Rift has torn open in ${ZONES[z].name}! ${boss.name} emerges. (Level ${R.level})`, 'event', '#ff4fd8');
+      this.g.toast(`A Rift opened in ${ZONES[z].name}!`, '#ff4fd8');
+      const a = this.r.pick(this.online());
+      if (a) this.chat(a, 'riftOpen', { zone: ZONES[z].name }, true);
+    } else if (R.active) {
+      if (!this.riftBoss || this.riftBoss.dead) {
+        if (!this.riftBoss) this.closeRift(false); // lost after reload
+      } else if (now > R.closesAt) {
+        this.riftBoss.dead = true;
+        this.closeRift(false);
+      }
+    }
+  }
+
+  private closeRift(won: boolean) {
+    const R = this.g.s.rift;
+    R.active = false;
+    R.opensAt = this.g.now + this.r.range(900, 1500);
+    this.riftBoss = null;
+    if (!won) this.g.say('', `The Rift in ${ZONES[R.zone].name} collapsed. ${R.bossName} slipped away.`, 'event', '#b08ab0');
+    for (const a of this.agents) if (a.task.kind === 'rift') a.task = { kind: 'idle', until: 0 };
+  }
+
+  onRiftBossKilled(m: Monster) {
+    const R = this.g.s.rift;
+    const total = Object.values(R.contrib).reduce((s, v) => s + v, 0) || 1;
+    const ranked = Object.entries(R.contrib).sort((a, b) => b[1] - a[1]);
+    this.g.say('', `${R.bossName} has fallen! The Rift seals itself.`, 'event', '#ff4fd8');
+    if (ranked.length) {
+      const top = ranked
+        .slice(0, 3)
+        .map(([id, v]) => `${id === 'player' ? this.g.p.name : this.byId(id)?.name ?? '?'} (${Math.round((v / total) * 100)}%)`)
+        .join(', ');
+      this.g.say('', `Top damage: ${top}`, 'event', '#ffb0ee');
+    }
+    for (const [id, v] of ranked) {
+      const share = v / total;
+      if (id === 'player') {
+        if (share >= 0.03) {
+          this.g.p.stats.rifts++;
+          this.g.rewardPlayerKill(m, Math.min(1.5, share * 2));
+          this.g.checkGoals();
+        }
+      } else {
+        const a = this.byId(id);
+        if (a && share >= 0.03) this.rewardAgentKill(a, m.level, m.xp * share * 2, Math.round(m.gold * share), m.def.drops, m.name, true);
+      }
+    }
+    const a = this.r.pick(this.online());
+    if (a) this.chat(a, 'riftDone', {}, true);
+    this.closeRift(true);
+  }
+
+  // ---------------------------------------------------------------- main loop
+  update(dt: number) {
+    const g = this.g;
+    const now = g.now;
+    // queued replies
+    for (let i = this.replyQueue.length - 1; i >= 0; i--) {
+      const q = this.replyQueue[i];
+      if (now >= q.at) {
+        g.say(q.from, q.text, 'world');
+        this.replyQueue.splice(i, 1);
+      }
+    }
+    // sessions: log in / log out
+    const target = this.onlineTarget();
+    const onlineNow = this.online().length;
+    for (const a of [...this.agents]) {
+      if (now < a.toggleAt) continue;
+      if (a.online) {
+        a.online = false;
+        a.toggleAt = now + a.gapLen * this.r.range(0.5, 1.5) * (onlineNow / this.agents.length > target ? 0.8 : 1.3);
+        if (this.r.chance(0.25)) this.chat(a, 'bye', {}, false);
+        const rt = this.runtime(a);
+        rt.target = null;
+        rt.path = [];
+        for (const m of g.monsters) if (m.target === a.id) m.target = null;
+      } else {
+        if (now > a.quitAt) {
+          this.removeAgent(a);
+          continue;
+        }
+        a.online = true;
+        a.toggleAt = now + a.sessionLen * this.r.range(0.5, 1.5) * (onlineNow / this.agents.length < target ? 1.3 : 0.8);
+        a.x = TOWN_X + this.r.range(-5, 5);
+        a.y = TOWN_Y + this.r.range(-5, 5);
+        a.hp = this.stats(a).maxHp;
+        a.task = { kind: 'idle', until: 0 };
+        if (this.r.chance(0.3)) this.chat(a, 'greet');
+      }
+    }
+    // new blood
+    if (now > g.s.nextAgentAt) {
+      g.s.nextAgentAt = now + this.r.range(600, 1500);
+      if (this.agents.length < 90) {
+        const a = this.addAgent(1);
+        a.online = true;
+        a.toggleAt = now + a.sessionLen;
+        a.x = TOWN_X;
+        a.y = TOWN_Y + 3;
+        g.say('', `${a.name} has entered the realm for the first time.`, 'event', '#9fd0ff');
+        if (this.r.chance(0.6)) {
+          this.chat(a, 'newPlayer', {}, true);
+          const vet = this.r.pick(this.online().filter((x) => x !== a));
+          if (vet) this.replyQueue.push({ at: now + this.r.range(3, 9), from: vet.name, text: this.r.pick(CHAT.welcomeNew).split('{p}').join(a.name) });
+        }
+      }
+    }
+    this.updateRift();
+    // market
+    this.marketTick -= dt;
+    if (this.marketTick <= 0) {
+      this.marketTick = 5;
+      const expired = expireOrders(g.s.market, g.settlement, now);
+      for (const o of expired) {
+        const a = this.byId(o.owner);
+        if (!a) continue;
+        a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.9 : 1.1));
+      }
+      for (const a of this.agents) if (a.online) this.upkeep(a, 5);
+      this.marketChatter();
+    }
+    // idle chatter
+    if (this.r.chance(dt / 40)) {
+      const on = this.online();
+      if (on.length) this.chat(this.r.pick(on), 'idle');
+    }
+    // agents
+    for (const a of this.agents) if (a.online) this.updateAgent(a, dt);
+  }
+
+  private marketChatter() {
+    const on = this.online();
+    if (!on.length || !this.r.chance(0.12)) return;
+    const a = this.r.pick(on);
+    const m = this.g.s.market;
+    const mat = this.r.pick(MATERIALS);
+    const avgNow = avgPrice(m, mat.id, this.g.now, 1800);
+    const avgOld = avgPrice(m, mat.id, this.g.now - 3600, 3600);
+    if (avgNow > avgOld * 1.3 && avgNow > mat.baseValue * 1.2) return this.chat(a, 'priceUp', { mat: mat.name, price: Math.round(avgNow) }, false, 'trade');
+    if (avgNow < avgOld * 0.7) return this.chat(a, 'priceDown', { mat: mat.name }, false, 'trade');
+    const own = Object.entries(a.bag).find(([, q]) => q >= 10);
+    if (own && this.r.chance(0.5)) return this.chat(a, 'wts', { qty: own[1], mat: MAT[own[0]].name, price: Math.round(a.beliefs[own[0]]) }, false, 'trade');
+    const bid = bestBid(m, mat.id);
+    if (bid && bid.owner === a.id) this.chat(a, 'wtb', { mat: mat.name, price: Math.round(bid.price), qty: bid.qty, skill: 'crafting' }, false, 'trade');
+  }
+
+  // ---------------------------------------------------------------- agent brain
+  private bagCount(a: AgentState) {
+    let n = 0;
+    for (const v of Object.values(a.bag)) n += v;
+    return n;
+  }
+
+  private chooseTask(a: AgentState) {
+    const g = this.g;
+    const now = g.now;
+    const R = g.s.rift;
+    const cl = lv(a, 'combat');
+    const p = a.personality;
+    // rift?
+    if (R.active && cl >= R.level - 10 && (p === 'grinder' || p === 'hunter' || this.r.chance(0.35))) {
+      a.task = { kind: 'rift', until: R.closesAt };
+      return;
+    }
+    const food = FOODS.reduce((s, f) => s + (a.bag[f] ?? 0), 0);
+    const sellable = this.bagCount(a) - food;
+    if (sellable > 45 || (this.r.chance(0.25) && sellable > 12) || ((p === 'grinder' || p === 'hunter') && food < 3 && a.gold > 60)) {
+      a.task = { kind: 'trade', until: now + 120 };
+      return;
+    }
+    const w: Record<string, number> = {
+      grinder: 0,
+      gather: 0,
+      craft: 0,
+      idle: 0.05,
+    };
+    switch (p) {
+      case 'grinder':
+        w.grinder = 0.8;
+        w.gather = 0.1;
+        w.craft = 0.05;
+        break;
+      case 'hunter':
+        w.grinder = 0.6;
+        w.gather = 0.2;
+        w.craft = 0.15;
+        break;
+      case 'gatherer':
+        w.grinder = 0.1;
+        w.gather = 0.8;
+        w.craft = 0.1;
+        break;
+      case 'crafter':
+        w.grinder = 0.05;
+        w.gather = 0.35;
+        w.craft = 0.6;
+        break;
+      case 'merchant':
+        w.grinder = 0.2;
+        w.gather = 0.4;
+        w.craft = 0.3;
+        w.idle = 0.1;
+        break;
+      case 'casual':
+        w.grinder = 0.3;
+        w.gather = 0.35;
+        w.craft = 0.1;
+        w.idle = 0.25;
+        break;
+    }
+    const pick = this.r.weighted(Object.keys(w), (k) => w[k]);
+    if (pick === 'craft') {
+      const rcp = this.pickRecipe(a);
+      if (rcp) {
+        a.task = { kind: 'craft', ref: rcp.id, until: now + 300 };
+        return;
+      }
+      // can't craft: buy inputs
+      a.task = { kind: 'trade', until: now + 120 };
+      return;
+    }
+    if (pick === 'gather') {
+      a.task = { kind: 'gather', until: now + this.r.range(200, 600) };
+      return;
+    }
+    if (pick === 'grinder') {
+      a.task = { kind: 'fight', until: now + this.r.range(240, 700) };
+      return;
+    }
+    const t = g.world.randomTileInZone(this.r, 0) ?? [TOWN_X, TOWN_Y];
+    a.task = { kind: 'idle', until: now + this.r.range(30, 120), tx: t[0], ty: t[1] };
+  }
+
+  private pickRecipe(a: AgentState): Recipe | null {
+    const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty));
+    if (!opts.length) return null;
+    // prefer highest level recipe (most xp, most valuable)
+    opts.sort((x, y) => y.level - x.level);
+    return opts[Math.min(opts.length - 1, this.r.int(0, 2))];
+  }
+
+  private walk(a: AgentState, tx: number, ty: number): boolean {
+    const rt = this.runtime(a);
+    const p = this.g.world.findPath(a.x, a.y, tx, ty, 6000);
+    if (!p) return false;
+    rt.path = p;
+    return true;
+  }
+
+  private updateAgent(a: AgentState, dt: number) {
+    const g = this.g;
+    const rt = this.runtime(a);
+    const st = rt.stats;
+    // movement
+    if (rt.path.length) {
+      const [tx, ty] = rt.path[0];
+      const cx = tx + 0.5;
+      const cy = ty + 0.5;
+      const d = dist(a.x, a.y, cx, cy);
+      const step = 4 * (1 + st.moveSpeed / 100) * dt;
+      if (d <= step) {
+        a.x = cx;
+        a.y = cy;
+        rt.path.shift();
+      } else {
+        a.x += ((cx - a.x) / d) * step;
+        a.y += ((cy - a.y) / d) * step;
+      }
+    }
+    // regen
+    if (a.hp < st.maxHp) a.hp = Math.min(st.maxHp, a.hp + (st.regen + st.maxHp * (rt.target ? 0.003 : 0.02)) * dt);
+    rt.think -= dt;
+    if (g.now > a.task.until && !rt.crafting) {
+      rt.target = null;
+      rt.node = null;
+      this.chooseTask(a);
+      rt.think = 0;
+    }
+    switch (a.task.kind) {
+      case 'idle':
+        if (!rt.path.length && rt.think <= 0) {
+          rt.think = this.r.range(4, 12);
+          const t = g.world.randomTileInZone(this.r, 0) ?? [TOWN_X, TOWN_Y];
+          this.walk(a, t[0], t[1]);
+        }
+        break;
+      case 'gather':
+        this.doGather(a, rt, dt);
+        break;
+      case 'fight':
+        this.doFight(a, rt, dt);
+        break;
+      case 'rift':
+        this.doRift(a, rt, dt);
+        break;
+      case 'trade':
+        this.doTrade(a, rt);
+        break;
+      case 'craft':
+        this.doCraft(a, rt, dt);
+        break;
+    }
+  }
+
+  private doGather(a: AgentState, rt: Runtime, dt: number) {
+    const g = this.g;
+    if (!rt.node || rt.node.charges <= 0) {
+      if (rt.think > 0) return;
+      rt.think = 2;
+      // choose a skill and a good node near-ish
+      const skills: SkillId[] = ['logging', 'mining', 'fishing'];
+      const s = this.r.weighted(skills, (k) => 1 + lv(a, k));
+      const lvl = lv(a, s);
+      const bestTier = Math.max(...NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl).map((n) => n.tier));
+      const cands = g.world.nodes.filter((n) => n.def.skill === s && n.charges > 0 && n.def.tier >= bestTier - 1 && n.def.level <= lvl);
+      if (!cands.length) {
+        a.task.until = 0;
+        return;
+      }
+      cands.sort((x, y) => dist(a.x, a.y, x.x, x.y) - dist(a.x, a.y, y.x, y.y));
+      const n = cands[Math.min(cands.length - 1, this.r.int(0, 4))];
+      const ap = g.world.approachTile(n.x, n.y, a.x, a.y);
+      if (!ap || !this.walk(a, ap[0], ap[1])) {
+        a.task.until = 0;
+        return;
+      }
+      rt.node = n;
+      rt.timer = 0;
+      return;
+    }
+    if (rt.path.length) return;
+    const n = rt.node;
+    if (dist(a.x, a.y, n.x + 0.5, n.y + 0.5) > 1.9) {
+      rt.node = null;
+      return;
+    }
+    rt.timer += dt;
+    if (rt.timer >= g.gatherTime(n, lv(a, n.def.skill), rt.stats.gatherSpeed)) {
+      rt.timer = 0;
+      const q = this.r.chance(rt.stats.gatherYield / 100) ? 2 : 1;
+      a.bag[n.def.yields] = (a.bag[n.def.yields] ?? 0) + q;
+      this.addXp(a, n.def.skill, n.def.xp);
+      n.charges--;
+      if (n.charges <= 0) {
+        n.respawnAt = g.now + n.def.respawn * this.r.range(0.8, 1.3);
+        rt.node = null;
+      }
+      if (this.bagCount(a) > 60) a.task.until = 0;
+    }
+  }
+
+  private doFight(a: AgentState, rt: Runtime, dt: number) {
+    const g = this.g;
+    const cl = lv(a, 'combat');
+    const st = rt.stats;
+    if (a.hp < st.maxHp * 0.35 && !this.agentEat(a)) {
+      // retreat
+      a.task = { kind: 'trade', until: g.now + 120 };
+      rt.target = null;
+      return;
+    }
+    if (!rt.target || rt.target.dead) {
+      rt.target = null;
+      if (rt.think > 0) return;
+      rt.think = 1.5;
+      // look for a fitting monster near us first, else head to a fitting spawner
+      let best: Monster | null = null;
+      let bd = 9;
+      for (const m of g.monsters) {
+        if (m.dead || m.boss || m.level > cl + 2 || m.level < cl - 8) continue;
+        if (m.target && m.target !== a.id) continue;
+        const d = dist(a.x, a.y, m.x, m.y);
+        if (d < bd) {
+          bd = d;
+          best = m;
+        }
+      }
+      if (best) {
+        rt.target = best;
+        return;
+      }
+      if (!rt.path.length) {
+        const sps = g.world.spawners.filter((s) => s.level <= cl + 1 && s.level >= cl - 8);
+        const sp = sps.length ? this.r.pick(sps) : g.world.spawners.reduce((x, y) => (Math.abs(y.level - cl) < Math.abs(x.level - cl) ? y : x));
+        const t = g.world.randomTileInZone(this.r, g.world.zoneAt(sp.x, sp.y), { x: sp.x, y: sp.y, rad: 2 });
+        if (!t || !this.walk(a, t[0], t[1])) a.task.until = 0;
+      }
+      return;
+    }
+    this.attack(a, rt, rt.target, dt);
+  }
+
+  private attack(a: AgentState, rt: Runtime, m: Monster, dt: number) {
+    const st = rt.stats;
+    const d = dist(a.x, a.y, m.x, m.y);
+    const reach = st.range + 0.3 + m.size * 0.3;
+    rt.timer -= dt;
+    if (d > reach) {
+      if (!rt.path.length || this.r.chance(0.05)) {
+        if (!this.walk(a, Math.floor(m.x), Math.floor(m.y))) {
+          const ap = this.g.world.approachTile(Math.floor(m.x), Math.floor(m.y), a.x, a.y);
+          if (!ap || !this.walk(a, ap[0], ap[1])) rt.target = null;
+        }
+      }
+      return;
+    }
+    rt.path = [];
+    if (rt.timer <= 0) {
+      rt.timer = st.atkInterval;
+      const crit = this.r.chance(st.crit / 100);
+      const dmg = st.dmg * this.r.range(0.85, 1.15) * (crit ? 1 + st.critDmg / 100 : 1);
+      if (st.weapon !== 'sword') this.g.projectiles.push({ x: a.x, y: a.y - 0.5, tx: m.x, ty: m.y - 0.4, t: 0, dur: 0.18, color: st.weapon === 'bow' ? '#e8d8a0' : '#9fd0ff', kind: st.weapon === 'bow' ? 'arrow' : 'bolt' });
+      if (st.lifeOnHit) a.hp = Math.min(st.maxHp, a.hp + st.lifeOnHit);
+      this.g.hitMonster(m, dmg, a.id, crit);
+    }
+  }
+
+  private doRift(a: AgentState, rt: Runtime, dt: number) {
+    const R = this.g.s.rift;
+    if (!R.active || !this.riftBoss || this.riftBoss.dead) {
+      a.task.until = 0;
+      return;
+    }
+    if (a.hp < rt.stats.maxHp * 0.35 && !this.agentEat(a)) {
+      a.task = { kind: 'trade', until: this.g.now + 120 };
+      return;
+    }
+    this.attack(a, rt, this.riftBoss, dt);
+  }
+
+  private doTrade(a: AgentState, rt: Runtime) {
+    const g = this.g;
+    const post = g.world.station('market');
+    if (dist(a.x, a.y, post.x + 0.5, post.y + 0.5) > 2.5) {
+      if (!rt.path.length) {
+        const t = [post.x + this.r.int(-2, 2), post.y + this.r.int(0, 1)];
+        if (!this.walk(a, t[0], t[1]) && !this.walk(a, post.x, post.y)) a.task.until = 0;
+      }
+      return;
+    }
+    if (rt.path.length) return;
+    this.tradeAtPost(a);
+    a.task.until = 0;
+    if (this.r.chance(0.5)) {
+      const t = g.world.randomTileInZone(this.r, 0) ?? [TOWN_X, TOWN_Y];
+      a.task = { kind: 'idle', until: g.now + this.r.range(10, 40), tx: t[0], ty: t[1] };
+    }
+  }
+
+  /** All market decisions an agent makes when standing at the post. Also used off-screen. */
+  tradeAtPost(a: AgentState) {
+    const g = this.g;
+    const m = g.s.market;
+    const now = g.now;
+    const S = g.settlement;
+    const cl = lv(a, 'combat');
+    // beliefs drift toward the observed market
+    for (const mat of MATERIALS) {
+      const avg = avgPrice(m, mat.id, now, 3600);
+      a.beliefs[mat.id] = clampBelief(mat.id, a.beliefs[mat.id] * 0.9 + avg * 0.1);
+    }
+    // cancel own stale orders (re-price)
+    for (const o of m.orders.filter((o) => o.owner === a.id && now - o.created > 600)) {
+      m.orders.splice(m.orders.indexOf(o), 1);
+      if (o.side === 'buy') a.gold += o.price * o.qty;
+      else a.bag[o.mat] = (a.bag[o.mat] ?? 0) + o.qty;
+      a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.94 : 1.06));
+    }
+    // needs
+    const needs: Record<string, number> = {};
+    const maxPay: Record<string, number> = {};
+    const fighter = a.personality === 'grinder' || a.personality === 'hunter' || a.personality === 'casual';
+    if (fighter) {
+      const tier = Math.min(4, Math.max(1, tierForIlvl(cl)));
+      needs[FOODS[tier - 1]] = 8;
+    }
+    if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
+      // inputs for best recipes they can do
+      const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level).sort((x, y) => y.level - x.level);
+      const bySkill = new Map<string, Recipe[]>();
+      for (const r of opts) {
+        const l = bySkill.get(r.skill) ?? [];
+        if (l.length < 2 || r.outMat) l.push(r);
+        bySkill.set(r.skill, l);
+      }
+      for (const [skill, list] of bySkill) {
+        // only the crafts this agent actually practices
+        if (lv(a, skill as SkillId) < 5 && a.personality !== 'crafter') continue;
+        for (const r of list.slice(0, 4)) {
+          // what is this recipe's output worth? that caps what the inputs are worth to us
+          const totalBase = r.inputs.reduce((s, i) => s + i.qty * MAT[i.id].baseValue, 0);
+          const outVal = r.outMat ? avgPrice(m, r.outMat.id, now, 7200) * r.outMat.qty : totalBase * 1.8;
+          for (const i of r.inputs) {
+            needs[i.id] = Math.max(needs[i.id] ?? 0, i.qty * (r.outMat ? 10 : 4));
+            const share = (i.qty * MAT[i.id].baseValue) / totalBase;
+            maxPay[i.id] = Math.max(maxPay[i.id] ?? 0, (outVal * 0.8 * share) / i.qty);
+          }
+        }
+      }
+    }
+    // sell surplus
+    for (const [mat, q] of Object.entries(a.bag)) {
+      const keep = needs[mat] ?? 0;
+      const surplus = q - keep;
+      if (surplus <= 0) continue;
+      const bid = bestBid(m, mat);
+      const belief = a.beliefs[mat];
+      if (belief <= vendorFloor(mat) * 1.05 && (!bid || bid.price < vendorFloor(mat))) {
+        // not worth the market: dump to the vendor
+        const v = vendorFloor(mat) * surplus;
+        a.gold += v;
+        g.ledger('in', 'vendor', v);
+        a.bag[mat] -= surplus;
+        if (a.bag[mat] <= 0) delete a.bag[mat];
+        continue;
+      }
+      let price = belief * this.r.range(0.95, 1.12);
+      // impatient sellers hit the bid if it is close to their belief
+      if (bid && bid.price >= belief * 0.88) price = bid.price;
+      a.bag[mat] -= surplus;
+      if (a.bag[mat] <= 0) delete a.bag[mat];
+      placeOrder(m, S, now, a.id, 'sell', mat, price, surplus);
+    }
+    // buy needs
+    for (const [mat, want] of Object.entries(needs)) {
+      const have = a.bag[mat] ?? 0;
+      const qty = want - have;
+      if (qty <= 0) continue;
+      const belief = a.beliefs[mat];
+      const ask = bestAsk(m, mat);
+      const vend = VENDOR_FOOD[mat];
+      if (vend && (!ask || ask.price > vend) && belief >= vend * 0.9) {
+        const q = Math.min(qty, Math.floor((a.gold * 0.3) / vend));
+        if (q > 0) {
+          a.gold -= vend * q;
+          g.ledger('out', 'vendor', vend * q);
+          a.bag[mat] = (a.bag[mat] ?? 0) + q;
+        }
+        continue;
+      }
+      let price = belief * this.r.range(0.88, 1.05);
+      if (ask && ask.price <= Math.max(belief * 1.15, maxPay[mat] ?? 0)) price = ask.price;
+      else if (maxPay[mat] && maxPay[mat] > price) price = Math.min(maxPay[mat] * 0.9, price * 1.25);
+      const budget = a.gold * 0.4;
+      const q = Math.min(qty, Math.floor(budget / Math.max(0.1, price)));
+      if (q <= 0) continue;
+      a.gold -= price * q;
+      placeOrder(m, S, now, a.id, 'buy', mat, price, q);
+    }
+    // gear shopping
+    if (a.gold > 100 && this.r.chance(0.6)) {
+      const budget = a.gold * 0.45;
+      let best: { id: number; gain: number } | null = null;
+      for (const l of m.listings) {
+        if (l.seller === a.id || l.price > budget) continue;
+        if (Math.max(1, l.item.ilvl - 4) > cl) continue;
+        const slot = BASE[l.item.base].slot;
+        const cur = a.gear[slot];
+        const gain = itemPower(l.item) - (cur ? itemPower(cur) : 0);
+        if (gain > 3 && (!best || gain / l.price > best.gain)) best = { id: l.id, gain: gain / l.price };
+      }
+      if (best) {
+        const l = m.listings.find((x) => x.id === best!.id)!;
+        a.gold -= l.price;
+        buyListing(m, S, l.id, a.id);
+        if (l.seller === 'player') {
+          g.say('', `${a.name} bought your [${l.item.name}] for ${l.price}g.`, 'trade', '#ffd700');
+          g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * 0.94)}g)`, '#ffd700');
+        }
+      }
+    }
+    // merchants: simple arbitrage — buy well under the mean
+    if (a.personality === 'merchant' && a.gold > 200) {
+      for (let k = 0; k < 3; k++) {
+        const mat = this.r.pick(MATERIALS).id;
+        const ask = bestAsk(m, mat);
+        const avg = avgPrice(m, mat, now, 7200);
+        if (ask && ask.price < avg * 0.8 && ask.owner !== a.id) {
+          const q = Math.min(ask.qty, Math.floor((a.gold * 0.2) / ask.price));
+          if (q > 0) {
+            a.gold -= ask.price * q;
+            placeOrder(m, S, now, a.id, 'buy', mat, ask.price, q, false);
+          }
+        }
+      }
+    }
+    // clean up old agent listings that never sold: reprice or vendor
+    for (const l of m.listings.filter((l) => l.seller === a.id && now - l.created > 3600)) {
+      m.listings.splice(m.listings.indexOf(l), 1);
+      if (this.r.chance(0.5) && l.price > 20) listItem(m, now, a.id, a.name, l.item, l.price * 0.8);
+      else {
+        const v = vendorPrice(l.item);
+        a.gold += v;
+        g.ledger('in', 'vendor', v);
+      }
+    }
+  }
+
+  /** Wealth-proportional sink: repairs, rent, consumables. Rich adventurers spend more. */
+  private upkeep(a: AgentState, dt: number) {
+    const excess = a.gold - 500;
+    if (excess <= 0) return;
+    const cost = excess * 0.04 * (dt / 3600);
+    a.gold -= cost;
+    this.g.ledger('out', 'upkeep', cost);
+  }
+
+  private doCraft(a: AgentState, rt: Runtime, dt: number) {
+    const g = this.g;
+    const rcp = RECIPES.find((r) => r.id === a.task.ref);
+    if (!rcp) {
+      a.task.until = 0;
+      return;
+    }
+    const st = g.world.station(rcp.station);
+    if (dist(a.x, a.y, st.x + 0.5, st.y + 0.5) > 2.5) {
+      if (!rt.path.length && !this.walk(a, st.x + this.r.int(-1, 1), st.y)) {
+        if (!this.walk(a, st.x, st.y)) a.task.until = 0;
+      }
+      return;
+    }
+    if (rt.path.length) return;
+    rt.timer += dt;
+    if (rt.timer < rcp.time) return;
+    rt.timer = 0;
+    if (!rcp.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty)) {
+      a.task.until = 0;
+      return;
+    }
+    this.craftOnce(a, rcp);
+  }
+
+  private craftOnce(a: AgentState, rcp: Recipe) {
+    for (const i of rcp.inputs) {
+      a.bag[i.id] -= i.qty;
+      if (a.bag[i.id] <= 0) delete a.bag[i.id];
+    }
+    if (rcp.outMat) a.bag[rcp.outMat.id] = (a.bag[rcp.outMat.id] ?? 0) + rcp.outMat.qty;
+    else if (rcp.outGear) {
+      const l = lv(a, rcp.skill);
+      const rr = this.r.next();
+      const rarity = rr < 0.006 ? 3 : rr < 0.06 ? 2 : rr < 0.32 ? 1 : 0;
+      const it = makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
+      if (rarity >= 3 && a.online && !this.quiet) this.g.say('', `${a.name} crafted ${RARITY_NAMES[3]}: [${it.name}]`, 'loot', RARITY_COLORS[3]);
+      this.receiveItem(a, it);
+    }
+    this.addXp(a, rcp.skill, rcp.xp);
+  }
+
+  // ---------------------------------------------------------------- off-screen / offline simulation
+  /**
+   * Coarse simulation of `seconds` of world time without movement. Used when the
+   * player comes back after being away, and to warm up a brand new world.
+   */
+  catchUp(seconds: number): { steps: number } {
+    const g = this.g;
+    seconds = Math.min(seconds, 86400 * 2);
+    this.quiet = true;
+    const step = Math.max(120, seconds / 1200);
+    let steps = 0;
+    for (let t = 0; t < seconds; t += step) {
+      steps++;
+      g.s.time += step;
+      const now = g.now;
+      for (const a of [...this.agents]) {
+        if (now >= a.toggleAt) {
+          if (a.online) {
+            a.online = false;
+            a.toggleAt = now + a.gapLen * this.r.range(0.5, 1.5);
+          } else {
+            if (now > a.quitAt) {
+              this.removeAgent(a);
+              continue;
+            }
+            a.online = true;
+            a.toggleAt = now + a.sessionLen * this.r.range(0.5, 1.5);
+          }
+        }
+        if (!a.online) continue;
+        this.abstractAct(a, step);
+        this.upkeep(a, step);
+        if (this.r.chance(0.5)) this.tradeAtPost(a);
+      }
+      if (now > g.s.nextAgentAt) {
+        g.s.nextAgentAt = now + this.r.range(600, 1500);
+        if (this.agents.length < 90) this.addAgent(1);
+      }
+      expireOrders(g.s.market, g.settlement, now);
+    }
+    for (const a of this.agents) {
+      a.x = TOWN_X + this.r.range(-6, 6);
+      a.y = TOWN_Y + this.r.range(-6, 6);
+      a.hp = this.stats(a).maxHp;
+      a.task = { kind: 'idle', until: 0 };
+    }
+    g.s.rift.active = false;
+    g.s.rift.opensAt = g.now + this.r.range(420, 900);
+    if (this.riftBoss) this.riftBoss.dead = true;
+    this.riftBoss = null;
+    this.quiet = false;
+    return { steps };
+  }
+
+  private abstractAct(a: AgentState, dt: number) {
+    const p = a.personality;
+    const roll = this.r.next();
+    const fightW = p === 'grinder' ? 0.75 : p === 'hunter' ? 0.6 : p === 'casual' ? 0.35 : p === 'merchant' ? 0.2 : 0.1;
+    const craftW = p === 'crafter' ? 0.55 : p === 'merchant' ? 0.25 : p === 'hunter' ? 0.15 : 0.08;
+    if (roll < fightW) {
+      const cl = lv(a, 'combat');
+      const st = this.stats(a);
+      const zoneMonsters = MONSTERS.filter((m) => ZONES[m.zone].minLevel <= cl + 2);
+      const def = zoneMonsters.length ? zoneMonsters[zoneMonsters.length - 1 - this.r.int(0, Math.min(2, zoneMonsters.length - 1))] : MONSTERS[0];
+      const ml = Math.max(1, Math.min(cl + 1, ZONES[def.zone].maxLevel));
+      const ms = monsterStats(ml, def);
+      const ttk = ms.hp / Math.max(1, st.dmg / st.atkInterval) + 6; // + walking
+      const kills = Math.max(0, Math.floor((dt / ttk) * this.r.range(0.6, 1)));
+      for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp, ms.gold, def.drops, def.name);
+      // food use
+      const food = FOODS.find((f) => (a.bag[f] ?? 0) > 0);
+      if (food) a.bag[food] = Math.max(0, a.bag[food] - Math.ceil(kills / 6));
+      if (this.r.chance(0.04)) {
+        a.deaths++;
+        const lost = Math.floor(a.gold * 0.1);
+        a.gold -= lost;
+        this.g.ledger('out', 'death', lost);
+      }
+    } else if (roll < fightW + craftW) {
+      let n = Math.floor(dt / 3);
+      while (n-- > 0) {
+        const rcp = this.pickRecipe(a);
+        if (!rcp) break;
+        this.craftOnce(a, rcp);
+      }
+    } else {
+      const skills: SkillId[] = ['logging', 'mining', 'fishing'];
+      const s = this.r.pick(skills);
+      const lvl = lv(a, s);
+      const defs = NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl);
+      const def = defs[defs.length - 1];
+      const actions = Math.floor((dt / (def.time + 1.2)) * this.r.range(0.5, 0.9));
+      a.bag[def.yields] = (a.bag[def.yields] ?? 0) + actions;
+      this.addXp(a, s, def.xp * actions);
+    }
+  }
+}

@@ -1,0 +1,61 @@
+# Hollowmarch — instructions for Claude (autonomous development)
+
+## The owner's rules (non-negotiable)
+- This is a **mystery game** for the repo owner. **Never reveal game content, mechanics, plans or changes to the owner**
+  in chat, PR descriptions meant for them, questions, or task lists. When talking to the owner (in French), only talk
+  about process: "a new update is live", the URL, what setup you need from them. Repo files (docs/, src/) are the
+  spoiler zone; the owner has agreed not to read them.
+- The game text/UI is in **English**.
+- The game never ends. Keep iterating: deepen systems, add horizontal content, keep the simulated MMO alive.
+- Draw inspiration from the owner's tastes (ARPG loot like Diablo/PoE/Grim Dawn, OSRS/Melvor skilling, WoW, survival &
+  crafting, colony/economy sims) **without copying** any existing game's mechanics, names, characters or art.
+- Token budget is limited: prefer small, high-value vertical slices per session. Don't rewrite what works.
+
+## Stack
+- TypeScript + Vite, Canvas 2D, no runtime deps. `npm run dev`, `npm test` (vitest), `npm run build`.
+- Deployed to GitHub Pages by `.github/workflows/deploy.yml` on every push to `main` (tests must pass).
+- Live URL: https://kingmoule.github.io/jeu_myst-re/
+
+## Architecture (src/)
+- `core/` rng (seeded mulberry32 + noise), util.
+- `data/` pure data: skills + XP curve, items/materials/affixes/nodes, monsters/zones, recipes, names/chat lines.
+- `game/state.ts` the **saved** state types (`GameState`) + stat formulas. Anything in GameState is persisted.
+- `game/world.ts` deterministic world gen from `WORLD_SEED` (map, town, nodes, spawners), A* pathfinding.
+- `game/game.ts` `Game`: player, monsters, combat, loot, crafting, vendor, goals, events (`on/emit`).
+- `game/sim.ts` `Sim`: the simulated players (agents): sessions, utility-ish task choice, gathering, fighting,
+  crafting, trading (belief-based pricing), chat (always triggered by real sim events), rifts, and `catchUp()` —
+  the coarse offline simulation used when the player returns.
+- `game/market.ts` order book (price-time priority, resting price, tax) + gear listings.
+- `game/save.ts` save/load/migrations/export. `game/goals.ts` guided onboarding goals.
+- `render/` procedural pixel-art sprites (string matrices) + renderer (chunk-cached terrain, y-sorted entities).
+- `ui/` DOM UI (panels, market, crafting, tooltips, chat).
+
+## Save compatibility (players keep playing during development!)
+- Bump `SAVE_VERSION` in `state.ts` and add a migration in `save.ts` `migrations[oldVersion]` whenever the saved
+  shape changes in a way defaults can't cover. Never edit released migrations. `migrate()` also fills missing fields.
+- Content IDs (materials, bases, nodes, monsters, recipes) are **immutable** once released. Add, don't rename.
+- World gen may change; the player is moved to town if their tile becomes unwalkable.
+- Add a test with an old-save fixture when you write a migration.
+
+## Development loop (each session)
+1. `git pull`, read `docs/ROADMAP.md` (pick the top unchecked item, or the most valuable small one) and the latest
+   entries of `docs/DEVLOG.md`.
+2. Create a branch `feat/<short-name>`. Implement a small vertical slice. Keep it fun, readable, original.
+3. `npm test` and `npm run build` must pass. For gameplay/visual changes, run the dev server and look at it in the
+   browser (preview tools) — check the console for errors.
+4. If the economy changed, run `DIAG=1 npx vitest run tests/diag.test.ts` and sanity-check prices/gold flows.
+5. Update `docs/ROADMAP.md` (check off / add ideas) and append a short entry to `docs/DEVLOG.md`.
+6. Bump `version` in package.json (minor for features, patch for fixes).
+7. Commit, push, open a PR with `gh pr create`, then merge it yourself (`gh pr merge --squash --delete-branch`)
+   once checks pass. The deploy workflow publishes it.
+8. Never break the live game: if unsure, keep the change behind a small flag or leave it for next session.
+
+## Design pillars
+1. **A living realm** — simulated adventurers are the heart: they must visibly gather, fight, trade, craft, chat and
+   react to the player and to world events. Every chat line or announcement comes from a real sim event.
+2. **Player-driven economy** — prices come from agents' beliefs and the order book; track faucets/sinks in the ledger.
+3. **Many paths to power** — combat, gathering, crafting and trading all progress the character and feed each other.
+4. **Loot that matters** — rarity tiers, affixes, crafted vs dropped gear, bad-luck protection.
+5. **Endless** — horizontal content first (new zones, skills, systems), then vertical (higher tiers, prestige-like
+   loops) — never a final boss that "ends" the game.
+6. **Respect the player's time** — the world keeps living offline; no punishment for absence; clear goals.

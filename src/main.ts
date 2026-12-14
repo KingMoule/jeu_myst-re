@@ -1,0 +1,285 @@
+import './ui/style.css';
+import { Game } from './game/game';
+import { exportSave, importSave, loadGame, newGame, saveGame, wipeSave } from './game/save';
+import type { GameState } from './game/state';
+import { Renderer } from './render/renderer';
+import { UI } from './ui/ui';
+import { escapeHtml, fmtDuration, fmtGold } from './core/util';
+import { MATERIALS } from './data/items';
+import { avgPrice } from './game/market';
+
+const canvas = document.getElementById('game') as HTMLCanvasElement;
+const FIXED_DT = 1 / 30;
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function nameModal(): Promise<string> {
+  return new Promise((resolve) => {
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<div class="modal frame">
+      <h1 class="title">Hollowmarch</h1>
+      <p style="text-align:center" class="dim">A living realm. Its people gather, craft, fight and trade — with or without you.</p>
+      <p style="text-align:center">What do they call you, adventurer?</p>
+      <div class="row" style="justify-content:center"><input id="nm" maxlength="16" placeholder="Your name" style="width:200px;font-size:15px"><button class="primary" id="go">Enter the realm</button></div>
+      <p class="dim" style="text-align:center;font-size:11px;margin-top:14px">Your progress is saved in this browser.</p></div>`;
+    document.body.appendChild(back);
+    const input = back.querySelector('#nm') as HTMLInputElement;
+    input.focus();
+    const go = () => {
+      const n = input.value.trim().replace(/[^\w\- ]/g, '').slice(0, 16);
+      if (n.length < 2) {
+        input.style.borderColor = '#e04848';
+        return;
+      }
+      back.remove();
+      resolve(n);
+    };
+    (back.querySelector('#go') as HTMLElement).onclick = go;
+    input.onkeydown = (e) => e.key === 'Enter' && go();
+  });
+}
+
+function loadingModal(text: string) {
+  const back = document.createElement('div');
+  back.className = 'modal-back';
+  back.innerHTML = `<div class="modal frame" style="text-align:center"><h2 class="title">${text}</h2><p class="dim">The realm is catching up…</p></div>`;
+  document.body.appendChild(back);
+  return () => back.remove();
+}
+
+async function boot() {
+  let state: GameState | null = loadGame();
+  let fresh = false;
+  if (!state) {
+    const name = await nameModal();
+    state = newGame(name);
+    fresh = true;
+  }
+  const away = fresh ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
+  const g = new Game(state);
+
+  // ---- world catch-up
+  let report = '';
+  if (fresh) {
+    const done = loadingModal('Forging the realm');
+    await new Promise((r) => setTimeout(r, 30));
+    g.sim.catchUp(6 * 3600); // the realm existed before you arrived
+    done();
+  } else if (away > 90) {
+    const done = loadingModal('Welcome back');
+    await new Promise((r) => setTimeout(r, 30));
+    const goldBefore = g.p.gold;
+    const pricesBefore = Object.fromEntries(MATERIALS.map((m) => [m.id, avgPrice(g.s.market, m.id, g.now, 3600)]));
+    const agentsBefore = new Set(g.s.agents.map((a) => a.id));
+    const mailBefore = g.s.market.mailbox.items.length + Object.keys(g.s.market.mailbox.mats).length;
+    const ordersBefore = g.s.market.orders.filter((o) => o.owner === 'player').reduce((s, o) => s + o.qty, 0);
+    const listingsBefore = g.s.market.listings.filter((l) => l.seller === 'player').length;
+    g.sim.catchUp(away);
+    done();
+    const joined = g.s.agents.filter((a) => !agentsBefore.has(a.id)).length;
+    const left = [...agentsBefore].filter((id) => !g.sim.byId(id)).length;
+    const movers = MATERIALS.map((m) => ({ m, before: pricesBefore[m.id], after: avgPrice(g.s.market, m.id, g.now, 3600) }))
+      .filter((x) => x.before > 0)
+      .map((x) => ({ ...x, ch: (x.after - x.before) / x.before }))
+      .sort((a, b) => Math.abs(b.ch) - Math.abs(a.ch))
+      .slice(0, 5);
+    const ordersAfter = g.s.market.orders.filter((o) => o.owner === 'player').reduce((s, o) => s + o.qty, 0);
+    const listingsAfter = g.s.market.listings.filter((l) => l.seller === 'player').length;
+    const gained = g.p.gold - goldBefore;
+    const mailAfter = g.s.market.mailbox.items.length + Object.keys(g.s.market.mailbox.mats).length;
+    report = `<h1 class="title">Welcome back, ${escapeHtml(g.p.name)}</h1>
+      <p style="text-align:center" class="dim">You were away for ${fmtDuration(away)}. The realm did not wait.</p>
+      <ul>
+        ${joined ? `<li>${joined} new adventurer${joined > 1 ? 's' : ''} arrived in Hollowmarch.</li>` : ''}
+        ${left ? `<li>${left} adventurer${left > 1 ? 's' : ''} left the realm for good.</li>` : ''}
+        ${ordersBefore > ordersAfter ? `<li class="good">Your market orders moved: ${ordersBefore - ordersAfter} units traded.</li>` : ''}
+        ${listingsBefore > listingsAfter ? `<li class="good">${listingsBefore - listingsAfter} of your listed items sold.</li>` : ''}
+        ${gained > 0 ? `<li class="gold">You earned ${fmtGold(Math.round(gained))} from trading.</li>` : ''}
+        ${mailAfter > mailBefore ? `<li>New items wait in your Trading Post mailbox.</li>` : ''}
+      </ul>
+      <div class="title" style="margin-top:8px">Market movers</div>
+      <table>${movers.map((x) => `<tr><td>${x.m.icon} ${x.m.name}</td><td>${x.before.toFixed(1)}g → ${x.after.toFixed(1)}g</td><td class="${x.ch > 0 ? 'good' : 'bad'}">${x.ch > 0 ? '+' : ''}${(x.ch * 100).toFixed(0)}%</td></tr>`).join('')}</table>
+      <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="primary" data-ok>Continue</button></div>`;
+  }
+
+  const renderer = new Renderer(canvas, g);
+  const ui = new UI(g, renderer);
+
+  ui.onAction('export', async () => {
+    saveGame(g.s);
+    const code = exportSave(g.s);
+    try {
+      await navigator.clipboard.writeText(code);
+      ui.toast('Backup code copied to clipboard');
+    } catch {
+      ui.modal(`<h2 class="title">Backup code</h2><textarea style="width:100%;height:160px">${code}</textarea><div class="row"><span class="spacer"></span><button data-ok>Close</button></div>`, (m, c) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = c));
+    }
+  });
+  ui.onAction('import', () => {
+    ui.modal(`<h2 class="title">Restore from backup code</h2><p class="dim">This replaces your current character.</p><textarea id="code" style="width:100%;height:140px;background:#120e0a;color:#e8dcc4"></textarea><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-ok>Restore</button></div>`, (m, close) => {
+      (m.querySelector('[data-no]') as HTMLElement).onclick = close;
+      (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
+        try {
+          const s = importSave((m.querySelector('#code') as HTMLTextAreaElement).value);
+          stopSaving = true;
+          saveGame(s);
+          location.reload();
+        } catch {
+          ui.toast('That code is not valid', '#ff8080');
+        }
+      };
+    });
+  });
+  ui.onAction('wipe', () => {
+    ui.modal(`<h2 class="title">Delete character?</h2><p>This permanently deletes <b>${escapeHtml(g.p.name)}</b> and the realm around them. There is no undo (unless you saved a backup code).</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-ok style="border-color:#e04848">Delete forever</button></div>`, (m, close) => {
+      (m.querySelector('[data-no]') as HTMLElement).onclick = close;
+      (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
+        stopSaving = true;
+        wipeSave();
+        location.reload();
+      };
+    });
+  });
+
+  if (report) ui.modal(report, (m, close) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = close));
+  if (fresh) {
+    g.system(`Welcome to Hollowmarch, ${g.p.name}. Follow the goal at the top right, or wander off on your own.`, '#ffd47a');
+    ui.help();
+  } else g.system(`Welcome back, ${g.p.name}.`, '#ffd47a');
+  g.checkGoals();
+
+  // ---- input
+  const keys = new Set<string>();
+  const updateKeys = () => {
+    g.keys.x = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+    g.keys.y = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0);
+  };
+  window.addEventListener('keydown', (e) => {
+    if (document.querySelector('.modal-back')) {
+      if (e.key === 'Escape') ui.closeAll();
+      return;
+    }
+    if (ui.chatFocused) return;
+    const k = e.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      keys.add(k);
+      updateKeys();
+      e.preventDefault();
+      return;
+    }
+    switch (k) {
+      case '1':
+      case '2':
+      case '3':
+      case '4':
+        g.useAbility(+k - 1);
+        break;
+      case 'q':
+        g.quickEat();
+        break;
+      case 'b':
+      case 'i':
+        ui.toggle('inv');
+        break;
+      case 'c':
+        ui.toggle('char');
+        break;
+      case 'k':
+        ui.toggle('skills');
+        break;
+      case 'r':
+        ui.toggle('realm');
+        if (document.getElementById('realm')!.classList.contains('open')) ui.renderRealm();
+        break;
+      case 'm':
+        ui.toggleMap();
+        break;
+      case 'h':
+        ui.help();
+        break;
+      case 'enter':
+        (document.getElementById('chatin') as HTMLInputElement).focus();
+        e.preventDefault();
+        break;
+      case 'escape':
+        if (!ui.closeAll()) g.action = null;
+        break;
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.key.toLowerCase());
+    updateKeys();
+  });
+  window.addEventListener('blur', () => {
+    keys.clear();
+    updateKeys();
+  });
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    ui.hideCtx();
+    const [wx, wy] = renderer.screenToWorld(e.clientX, e.clientY);
+    g.clickWorld(wx, wy);
+  });
+  canvas.addEventListener('mousemove', (e) => {
+    const [wx, wy] = renderer.screenToWorld(e.clientX, e.clientY);
+    renderer.hover = { wx, wy };
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      renderer.zoom = Math.max(1.25, Math.min(4, renderer.zoom * (e.deltaY > 0 ? 0.9 : 1.1)));
+      e.preventDefault();
+    },
+    { passive: false },
+  );
+
+  // ---- saving
+  let stopSaving = false;
+  const save = () => {
+    if (!stopSaving) saveGame(g.s);
+  };
+  setInterval(save, 20000);
+  window.addEventListener('beforeunload', save);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && save());
+  save();
+
+  // ---- main loop: fixed timestep simulation, render every frame
+  const perf = { render: 0, ui: 0 };
+  (window as any).__perf = perf;
+  let last = performance.now();
+  let acc = 0;
+  const frame = (now: number) => {
+    let dt = (now - last) / 1000;
+    last = now;
+    if (dt > 0.25) {
+      // tab was in background: simulate the gap coarsely
+      const gap = dt;
+      dt = 0.25;
+      if (gap > 30) g.sim.catchUp(gap);
+    }
+    acc += dt;
+    while (acc >= FIXED_DT) {
+      g.update(FIXED_DT);
+      acc -= FIXED_DT;
+    }
+    const t0 = performance.now();
+    renderer.render(dt);
+    const t1 = performance.now();
+    ui.update(dt);
+    const t2 = performance.now();
+    perf.render = perf.render * 0.9 + (t1 - t0) * 0.1;
+    perf.ui = perf.ui * 0.9 + (t2 - t1) * 0.1;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  (window as any).__game = g; // handy for debugging
+}
+
+boot();
