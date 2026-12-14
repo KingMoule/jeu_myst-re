@@ -67,7 +67,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 ## Simulation / MMO feel
 - [x] v0.45.0 — Parties 2.0: 3–4 member groups, elite hunts paced realm-wide, party loot rolls.
-- [ ] Parties 3.0: roll for rare materials too; party roles (tank/healer feel); visual-check roll toasts.
+- [x] v0.53.0 — Parties 3.0: rare material rolls, party roles (Warden, Mender, Striker), market self-order fix.
+- [ ] Parties 4.0: role-aware invites (groups seek a missing Mender), role icons over heads in 3D; visual-check roll toasts.
 
 - [x] v0.29.0 — Bonds 2.0: grudge challenges (bouts, gathering races, wagers), loans between friends, player hunting contests.
 - [x] v0.42.0 — Bonds 3.0: friends' interest-free loans to the player, guild feuds from cross-guild grudges.
