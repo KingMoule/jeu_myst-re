@@ -46,7 +46,10 @@ function nameModal(): Promise<string> {
       resolve(n);
     };
     (back.querySelector('#go') as HTMLElement).onclick = go;
-    input.onkeydown = (e) => e.key === 'Enter' && go();
+    // Block body on purpose: an on* handler that returns false cancels the key, so nothing could be typed.
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') go();
+    };
   });
 }
 

@@ -1247,7 +1247,9 @@ export class UI {
     };
     [bq, bp, sq, sp].forEach((i) => {
       i.oninput = upd;
-      i.onkeydown = (e) => e.stopPropagation();
+      i.onkeydown = (e) => {
+        e.stopPropagation();
+      };
     });
     upd();
     ($('#sall', el) as HTMLElement).onclick = () => ((sq.value = String(countMat(g.p.inv, id))), upd());
