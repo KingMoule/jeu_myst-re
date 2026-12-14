@@ -280,3 +280,10 @@
 - Each patron teaches one trade-secret recipe at Trusted (gated in craftStart and the sim). Adventurers earn their own
   patron standing, unlock the same secrets, forge gear orders from their own stock; profiles, board and Chronicle show it.
 - Optional fields repaired by sanitizeContracts3. Tests: tests/contracts3.test.ts. Diag: contracts < 1% of gold in.
+
+## v0.33.0 — 2026-12-14 — Cultivation 2.0: Granary Orders
+- Clicking a Tilled Field tile now tends the field instead of attacking a calm critter standing on it.
+- Hearthroot gets new uses: Hearthroot Stew (Hearth) and a rootmend heal potion (Alembic); young fighters buy stew.
+- Granary Orders: up to 3 crop orders by the field for gold (ledger `granary`), Cultivation xp and seeds. They never
+  expire, are held 30 minutes for the player, then adventurers may fill them. Optional `granary`, repaired on load.
+  Tests: tests/crops2.test.ts. Diag: granary ≈ 12k gold/run, Hearthroot ~19g, stew ~43g.
