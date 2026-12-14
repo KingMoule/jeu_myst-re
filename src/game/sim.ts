@@ -967,7 +967,8 @@ export class Sim {
       if (rt.think > 0) return;
       rt.think = 2;
       // choose a skill and a good node near-ish
-      const s = this.r.weighted(GATHER_SKILLS, (k) => (1 + lv(a, k)) * seasonSkillWeight(g, k));
+      const qs = this.guilds.questSkill(a.id);
+      const s = this.r.weighted(GATHER_SKILLS, (k) => (1 + lv(a, k)) * seasonSkillWeight(g, k) * (k === qs ? 4 : 1));
       const lvl = lv(a, s);
       const bestTier = Math.max(...NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl).map((n) => n.tier));
       const cands = g.world.nodes.filter((n) => n.def.skill === s && n.charges > 0 && n.def.tier >= bestTier - 1 && n.def.level <= lvl);
@@ -1052,7 +1053,10 @@ export class Sim {
       const hl = cl + (pa === 0 && this.parties.partyOf(a.id) ? 3 : 0); // party leaders push harder zones
       if (!rt.path.length) {
         const sps = g.world.spawners.filter((s) => s.level <= hl + 1 && s.level >= hl - 8);
-        const sp = sps.length ? this.r.pick(sps) : g.world.spawners.reduce((x, y) => (Math.abs(y.level - cl) < Math.abs(x.level - cl) ? y : x));
+        // guild quest: members favour camps in the zone their guild wants cleared
+        const qz = this.guilds.questZone(a.id);
+        const qsp = qz == null ? [] : sps.filter((s) => g.world.zoneAt(s.x, s.y) === qz);
+        const sp = qsp.length && this.r.chance(0.7) ? this.r.pick(qsp) : sps.length ? this.r.pick(sps) : g.world.spawners.reduce((x, y) => (Math.abs(y.level - cl) < Math.abs(x.level - cl) ? y : x));
         const t = g.world.randomTileInZone(this.r, g.world.zoneAt(sp.x, sp.y), { x: sp.x, y: sp.y, rad: 2 });
         if (!t || !this.walk(a, t[0], t[1])) a.task.until = 0;
       }

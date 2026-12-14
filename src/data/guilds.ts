@@ -22,5 +22,25 @@ export const GUILD_LINES = {
   donate: ['thanks for the {gold}g, {name}!', 'generous! ty {name}', '{name} chipped in {gold}g, nice'],
   contestWin: ['WE WON THE WEEK! gg everyone', 'Contest is ours again. Proud of you all.', 'laurels for us! well earned'],
   contestLose: ['{winner} took the contest this week. Next one is ours.', 'gg {winner}. we go again', '{winner} won it... time to grind harder'],
+  questPost: ['New guild quest on the board: {quest}. Everyone pitch in!', 'Posted a quest for {tag}: {quest}. Let\'s get it done.', 'Quest time: {quest}. Rewards for everyone who helps.'],
+  questHalf: ['halfway there on the quest!', '{quest}: half done, keep going', 'nice pace on the quest, halfway'],
+  questDone: ['QUEST DONE! {quest}. ty all, {top} carried', 'we did it: {quest}. purse is shared out!', 'gg {tag}, quest complete. top hand: {top}'],
+  questLapse: ['ran out of time on the quest ({quest}). next one!', 'quest expired at {pct}%... we\'ll get the next'],
+  boss: ['{boss} down and {tag} did the most damage! gg', 'world boss crown for {tag}! {boss} never stood a chance'],
   playerJoin: ['welcome {name}! dues are optional for you, just have fun', 'o/ {name}, glad to have you', 'hey {name}! ask if you need anything'],
+};
+
+/** Guild quest wording per skill: `{n}` is the amount. Unknown skills fall back to a generic line. */
+export const GUILD_QUEST_TEXT: Record<string, string> = {
+  logging: 'Fell {n} loads of timber',
+  mining: 'Break {n} ore veins',
+  fishing: 'Land {n} catches',
+  herbalism: 'Pick {n} herb bundles',
+  cultivation: 'Bring in {n} harvests',
+  trapping: 'Empty {n} snare lines',
+  smithing: 'Finish {n} pieces at the Forge',
+  cooking: 'Cook {n} meals',
+  woodcraft: 'Shape {n} works at the Workbench',
+  alchemy: 'Brew {n} batches',
+  enchanting: 'Work {n} enchantments',
 };

@@ -823,6 +823,12 @@ export class UI {
       this.renderRealm();
       return;
     }
+    if (st.id === 'guildhall') {
+      this.toggle('realm', true);
+      this.realmTab = 'guilds';
+      this.renderRealm();
+      return;
+    }
     this.stationKind = st.id;
     el.classList.add('open');
     this.toggle('inv', true);
