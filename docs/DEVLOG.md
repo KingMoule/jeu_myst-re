@@ -680,3 +680,11 @@
 - Fix: cleared monster camps never came back (and crews never formed) while the player was down the Hollow Stair.
 - Fix: taking a resting order that was already gone silently removed the last order in the book (escrow lost).
 - The guilds2 old-save test got a 120 s timeout (passes in ~10 s alone; timed out under parallel load).
+
+## v0.66.3 — 2026-12-14 — Perf 3b: catch-up behind a progress bar (local session)
+- Owner priority 1 (FPS/performance). Coming back after a long absence froze the page for ~5 s while the realm
+  caught up. `Sim.catchUp` is now driven by a generator, `catchUpSteps`, which yields its progress after each coarse
+  step; `catchUp` simply drains it (scripts/simhash.ts hash unchanged).
+- main.ts `catchUpWithBar`: the boot screen ("Forging the realm" / "Welcome back") runs the generator in ~40 ms
+  slices with a gold progress bar between them. Checked in the browser pane with a 2-day absence: the bar fills, the
+  report appears, no long task over ~250 ms, no console errors.

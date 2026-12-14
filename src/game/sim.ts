@@ -1641,6 +1641,18 @@ export class Sim {
    * player comes back after being away, and to warm up a brand new world.
    */
   catchUp(seconds: number, opts: { maxSeconds?: number; step?: number } = {}): { steps: number } {
+    const it = this.catchUpSteps(seconds, opts);
+    let r = it.next();
+    while (!r.done) r = it.next();
+    return r.value;
+  }
+
+  /**
+   * The offline catch-up, one coarse step at a time: yields its progress (0..1) after each step, so the boot screen
+   * can spread a long absence over several frames behind a progress bar. Run to the end it is exactly `catchUp`.
+   * (Below in the Hollow Stair it runs in one go: the overworld is swapped in only for the call.)
+   */
+  *catchUpSteps(seconds: number, opts: { maxSeconds?: number; step?: number } = {}): Generator<number, { steps: number }> {
     const g = this.g;
     bindIds(g.s);
     // the player may be below in the Hollow Stair: the coarse sim works on the overworld
@@ -1698,6 +1710,7 @@ export class Sim {
       tickGatherings(g, step, true);
       tickGranary(g, this.r, false);
       g.history?.tick(true);
+      yield Math.min(1, (t + step) / seconds);
     }
     for (const a of this.agents) {
       this.placeInTown(a, 6);
