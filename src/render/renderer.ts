@@ -8,6 +8,8 @@ import { herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, 
 import { BASE } from '../data/items';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
+import { drawGatheringGround } from './gathering';
+import { currentGathering } from '../game/gatherings';
 import { activeWorldBoss, telegraphs } from '../game/worldboss';
 import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveDrawables, drawDelveDark } from './delve';
 import { floorPalette } from '../game/dungeon';
@@ -709,6 +711,8 @@ export class Renderer implements Host3D {
     list.sort((a, b) => a.y - b.y);
     if (three && telegraphs(g).length) three.useDecal(), drawWorldBossGround(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt);
     else if (!three) drawWorldBossGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
+    if (three && currentGathering(g.s) && !g.delve) three.useDecal(), drawGatheringGround(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt);
+    else if (!three) drawGatheringGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
     for (const d of list) d.f();
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 

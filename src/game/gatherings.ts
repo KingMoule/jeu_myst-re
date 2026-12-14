@@ -1,0 +1,439 @@
+import { RNG } from '../core/rng';
+import { dist } from '../core/util';
+import { MAT } from '../data/items';
+import { SKILL_BY_ID } from '../data/skills';
+import { countMat, removeMat } from './inventory';
+import { bestAsk, placeOrder } from './market';
+import { CONTRACT_GOODS, PATRON_BY_ID, PATRONS, agentRep, agentRepOf, hasPerk, playerRep, qtyName, type Patron } from './contracts';
+import type { AgentState, GameState } from './state';
+import type { Game } from './game';
+
+/**
+ * Patron gatherings (Contracts 5.0): now and then a patron hosts an event by the Contract Board — a feast, a
+ * bell-raising, a dedication. It is announced ahead, lasts a while, and anyone may come. Adventurers who stand well
+ * with the host walk over, bring a gift (from their bags, or bought at the Trading Post on the way) and win a little
+ * regard. The player can attend and give too, for standing and a small thank-you. Every line comes from a real arrival.
+ */
+
+export interface Gathering {
+  id: number;
+  /** Host patron id. */
+  patron: string;
+  /** Where guests gather (a tile near the Contract Board). */
+  x: number;
+  y: number;
+  /** World time it opens (it is announced GATHER_LEAD earlier) and ends. */
+  at: number;
+  ends: number;
+  /** Units of goods given, by guest ('player' or agent id). */
+  by: Record<string, number>;
+  /** Guests who came (agent ids, 'player'). */
+  came: string[];
+  /** Gift standing the player earned here so far (before the host perk), toward GATHER_REP_CAP. */
+  repGiven?: number;
+  done?: boolean;
+}
+
+/** A gathering that took place (newest first, capped), for the board and the Chronicle. */
+export interface GatheringLog {
+  t: number;
+  patron: string;
+  guests: number;
+  gifts: number;
+  /** Guest of honour (most generous), by name. */
+  top?: string;
+  /** The player came. */
+  you?: boolean;
+}
+
+export interface GatheringKind {
+  /** Name without the article ("Bell-Raising"); written as "the Bell-Raising". */
+  name: string;
+  icon: string;
+  color: string;
+  purpose: string;
+  /** Goods the host welcomes as gifts (tier 1-2, so everyone can bring something). */
+  wants: string[];
+}
+
+export const GATHER_KINDS: Record<string, GatheringKind> = {
+  quartermaster: { name: 'Muster Supper', icon: '🍖', color: '#e0b070', purpose: 'The Watch is fed before the long night shift.', wants: ['food_minnow', 'food_trout', 'hide', 'log_pine'] },
+  wynna: { name: 'Lamp-Lighting', icon: '🏮', color: '#ffb060', purpose: 'Every lamp of the Lamp-House is lit at once.', wants: ['log_pine', 'plank_pine', 'essence', 'fish_minnow'] },
+  haldric: { name: 'Barrel-Raising', icon: '🛢️', color: '#c89a6a', purpose: 'A new cooperage store is raised, hoop by hoop.', wants: ['plank_pine', 'plank_oak', 'log_oak', 'bar_iron'] },
+  wardens: { name: 'Parapet Vigil', icon: '🛡️', color: '#9ab8d8', purpose: 'The Wardens keep watch on the walls till dawn, and anyone may stand with them.', wants: ['bar_copper', 'bar_iron', 'hide', 'food_trout'] },
+  ressa: { name: 'Long-Table Feast', icon: '🍲', color: '#f0a080', purpose: 'Mother Ressa sets the long table for the whole town.', wants: ['fish_minnow', 'fish_trout', 'food_minnow', 'food_trout'] },
+  bellfounders: { name: 'Bell-Raising', icon: '🔔', color: '#e8c060', purpose: 'A newly cast bell is hauled up into the tower.', wants: ['ore_copper', 'bar_copper', 'ore_iron', 'bar_iron'] },
+  pell: { name: 'Hall Dedication', icon: '📜', color: '#c8b0f0', purpose: 'Archivist Pell dedicates a new wing of the Hall of Records.', wants: ['essence', 'hide', 'plank_oak', 'log_oak'] },
+};
+
+/** Task ref of an adventurer on their way to (or at) a gathering. */
+export const GATHER_REF = 'gathering';
+/** Announced this long before it opens. */
+export const GATHER_LEAD = 300;
+/** How long a gathering lasts once open. */
+export const GATHER_LEN = 1200;
+/** Gap between two gatherings (end to next opening). */
+const GATHER_GAP: [number, number] = [5400, 10800];
+/** Standing for coming at all (player / adventurer). */
+export const GATHER_ATTEND_REP = 4;
+const AGENT_ATTEND_REP = 2;
+/** Most gift standing one guest can earn at one gathering (the host perk doubles it). */
+export const GATHER_REP_CAP = 30;
+const AGENT_REP_CAP = 15;
+/** Most units the player may give at one gathering. */
+export const GATHER_PLAYER_CAP = 12;
+/** Thanks paid to the player per unit given, as a share of the goods' base value. */
+export const GATHER_THANKS = 0.6;
+/** Extra standing for the guest of honour. */
+export const GATHER_HONOUR_REP = 6;
+/** How close the player must be to the gathering to give (tiles). */
+export const GATHER_REACH = 8;
+const LOG_CAP = 6;
+
+/** Gatherings roll their own dice, so they never shift the rest of the simulation's random stream. */
+const RNGS = new WeakMap<Game, RNG>();
+function rng(g: Game): RNG {
+  let r = RNGS.get(g);
+  if (!r) RNGS.set(g, (r = new RNG((g.s.seed * 2654435761 + 0x6a7e5) >>> 0)));
+  return r;
+}
+
+const GOOD = Object.fromEntries(CONTRACT_GOODS.map((x) => [x.mat, x]));
+
+const LINES = {
+  bought: ['Picked up {qty} {mat} at the post on the way to the {event}. Can\'t come empty-handed.', 'Bought {qty} {mat} as a gift for the {event}. Never greet a host empty-handed.'],
+  bag: ['Brought {qty} {mat} for the {event}. Our hosts looked pleased!', '{qty} {mat} for the {event}. Good to see so many faces.', 'Left {qty} {mat} with {patron}. A fine {event}.'],
+  none: ['Came to the {event} with empty hands but a full heart.', 'Just here for the {event}. Who brought the good stuff?'],
+};
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+export const gatheringName = (G: { patron: string }) => `the ${GATHER_KINDS[G.patron]?.name ?? 'Gathering'}`;
+
+function ensure(s: GameState) {
+  const C = s.contracts;
+  if (!Array.isArray(C.gatherLog)) C.gatherLog = [];
+  if (!Number.isInteger(C.gatherNextId) || C.gatherNextId! < 1) C.gatherNextId = 1;
+  return C;
+}
+
+/** The gathering announced or under way (not finished), if any. */
+export function currentGathering(s: GameState): Gathering | null {
+  const G = s.contracts.gathering;
+  return G && !G.done && s.time < G.ends ? G : null;
+}
+
+/** The gathering under way right now (opened, not finished). */
+export function openGathering(s: GameState): Gathering | null {
+  const G = currentGathering(s);
+  return G && s.time >= G.at ? G : null;
+}
+
+/** A walkable tile near the Contract Board where guests gather. */
+function spot(g: Game): [number, number] {
+  const st = g.world.stations.find((x) => x.id === 'contracts');
+  const bx = st ? st.x : 100;
+  const by = st ? st.y : 100;
+  for (const [dx, dy] of [[-3, 1], [-3, 2], [-4, 1], [-2, 2], [-4, 2], [-3, 0], [0, 2], [0, 1]]) if (g.world.walkable(bx + dx, by + dy)) return [bx + dx, by + dy];
+  return [bx, by];
+}
+
+function newGathering(g: Game, id: number, opens: number): Gathering {
+  const s = g.s;
+  const r = new RNG((s.seed * 2246822519 + id * 3266489917 + 0x6a7e) >>> 0);
+  const last = s.contracts.gatherLog?.[0]?.patron;
+  const pool = PATRONS.filter((p) => p.id !== last);
+  const p = r.pick(pool.length ? pool : PATRONS);
+  const [x, y] = spot(g);
+  return { id, patron: p.id, x, y, at: opens, ends: opens + GATHER_LEN, by: {}, came: [] };
+}
+
+const wantsText = (k: GatheringKind) => k.wants.map((m) => MAT[m].name).join(', ');
+
+/** Schedules, opens and closes gatherings; offline (`quiet`), adventurers arrive abstractly. Called every few seconds. */
+export function tickGatherings(g: Game, dt: number, quiet: boolean) {
+  const s = g.s;
+  const C = ensure(s);
+  const now = s.time;
+  const G = C.gathering;
+  if (G && !G.done && now >= G.ends) closeGathering(g, G, quiet);
+  if (!Number.isFinite(C.gatherNextAt)) C.gatherNextAt = now + new RNG((s.seed ^ 0x6a7e) >>> 0).range(600, 1800);
+  if (!currentGathering(s) && now >= C.gatherNextAt! - GATHER_LEAD) {
+    const H = newGathering(g, C.gatherNextId!++, Math.max(now, C.gatherNextAt!));
+    // an absence longer than the whole event: skip ahead rather than open one already over
+    if (H.ends <= now) {
+      H.at = now;
+      H.ends = now + GATHER_LEN;
+    }
+    C.gathering = H;
+    C.gatherNextAt = H.ends + new RNG((s.seed ^ (H.id * 7919)) >>> 0).range(...GATHER_GAP);
+    if (!quiet) {
+      const P = PATRON_BY_ID[H.patron];
+      const k = GATHER_KINDS[H.patron];
+      const mins = Math.max(1, Math.round((H.at - now) / 60));
+      g.say('', `${k.icon} ${cap(P.name)} will host the ${k.name} by the Contract Board in ${mins} minute${mins > 1 ? 's' : ''}. ${k.purpose} Guests are welcome; gifts of ${wantsText(k)} win their regard.`, 'event', k.color);
+      g.toast(`${k.icon} ${cap(P.name)}: the ${k.name} soon`, k.color);
+    }
+    g.emit('contracts');
+  }
+  const O = openGathering(s);
+  if (!O) return;
+  if (!quiet && !g.delve && !O.came.includes('player') && dist(g.p.x, g.p.y, O.x + 0.5, O.y + 0.5) <= 5) playerArrives(g, O);
+  if (quiet) {
+    // offline: those who would have walked over simply turn up
+    const p = Math.min(1, dt / 600);
+    for (const a of s.agents) if (a.online && !O.came.includes(a.id) && rng(g).chance(keenness(a, O) * p)) agentArrives(g, a, O, false);
+  }
+}
+
+function keenness(a: AgentState, G: Gathering): number {
+  const rep = agentRepOf(a, G.patron);
+  const base = rep > 0 ? 0.3 + Math.min(0.3, rep / 1000) : 0.04;
+  return base + (a.personality === 'casual' ? 0.1 : 0);
+}
+
+function closeGathering(g: Game, G: Gathering, quiet: boolean) {
+  G.done = true;
+  const C = ensure(g.s);
+  C.gatherings = (C.gatherings ?? 0) + 1;
+  const P = PATRON_BY_ID[G.patron];
+  const k = GATHER_KINDS[G.patron];
+  const ranked = Object.entries(G.by).filter(([id, q]) => q > 0 && (id === 'player' || g.sim.byId(id))).sort((x, y) => y[1] - x[1]);
+  const gifts = Object.values(G.by).reduce((t, q) => t + q, 0);
+  let top: string | undefined;
+  if (ranked.length && P) {
+    const [id] = ranked[0];
+    if (id === 'player') {
+      top = g.p.name;
+      playerRep(g, P.name, GATHER_HONOUR_REP);
+    } else {
+      const a = g.sim.byId(id)!;
+      top = a.name;
+      agentRep(g, a, P.name, GATHER_HONOUR_REP, !quiet);
+      g.sim.recordDeed(a, `Was guest of honour at ${P.name}'s ${k.name}.`);
+    }
+  }
+  C.gatherLog!.unshift({ t: Math.round(g.now), patron: G.patron, guests: G.came.length, gifts, ...(top ? { top } : {}), ...(G.came.includes('player') ? { you: true } : {}) });
+  if (C.gatherLog!.length > LOG_CAP) C.gatherLog!.length = LOG_CAP;
+  if (!quiet && P) {
+    g.say('', `${k.icon} The ${k.name} ends: ${G.came.length} guest${G.came.length === 1 ? '' : 's'}, ${gifts} gift${gifts === 1 ? '' : 's'}.${top ? ` A toast from ${P.name}: to ${top === g.p.name ? 'you' : top}, the most generous guest.` : ''}`, 'event', k.color);
+    if (top && top !== g.p.name) {
+      const a = g.s.agents.find((x) => x.name === top);
+      if (a?.online && rng(g).chance(0.6)) g.sim.queueLine(a.name, rng(g).pick([`Guest of honour at the ${k.name}? I only brought what I had!`, `Thank you, ${P.name}. Same time next year.`]), 3);
+    }
+  }
+  g.emit('contracts');
+}
+
+/** Gift standing for `q` units of `mat` (before the cap). */
+function giftRep(mat: string, q: number): number {
+  return q * (MAT[mat].tier >= 2 ? 5 : 3);
+}
+
+function playerArrives(g: Game, G: Gathering) {
+  G.came.push('player');
+  const P = PATRON_BY_ID[G.patron];
+  const k = GATHER_KINDS[G.patron];
+  g.toast(`${k.icon} You join the ${k.name} (+${GATHER_ATTEND_REP} standing)`, k.color);
+  g.system(`You join ${P.name}'s ${k.name}. Gifts of ${wantsText(k)} can be given at the Contract Board while it lasts.`, k.color);
+  playerRep(g, P.name, GATHER_ATTEND_REP);
+  g.emit('contracts');
+}
+
+/** Units the player may still give at this gathering. */
+export function playerGiftRoom(G: Gathering): number {
+  return Math.max(0, GATHER_PLAYER_CAP - (G.by.player ?? 0));
+}
+
+/** Standing the player's next `q` units would earn (per-gathering cap and host perk included). */
+export function playerGiftRep(s: GameState, G: Gathering, mat: string, q: number): number {
+  const left = Math.max(0, GATHER_REP_CAP - (G.repGiven ?? 0));
+  return Math.min(left, giftRep(mat, q)) * (hasPerk(s, G.patron, 'host') ? 2 : 1);
+}
+
+/** Gold thanks for `q` units (host perk: +50%). */
+export function playerGiftThanks(s: GameState, G: Gathering, mat: string, q: number): number {
+  return Math.round(MAT[mat].baseValue * q * GATHER_THANKS * (hasPerk(s, G.patron, 'host') ? 1.5 : 1));
+}
+
+export type GiveResult = { ok: boolean; msg: string; rep?: number; gold?: number };
+
+/** The player gives up to the room left of `mat` from their bags at the gathering. */
+export function playerGive(g: Game, mat: string): GiveResult {
+  const s = g.s;
+  const G = openGathering(s);
+  if (!G) return { ok: false, msg: 'No gathering is under way.' };
+  const k = GATHER_KINDS[G.patron];
+  if (!k.wants.includes(mat)) return { ok: false, msg: `That is not wanted at the ${k.name}.` };
+  if (g.delve || dist(g.p.x, g.p.y, G.x + 0.5, G.y + 0.5) > GATHER_REACH) return { ok: false, msg: `Go to the ${k.name}, by the Contract Board.` };
+  const q = Math.min(countMat(g.p.inv, mat), playerGiftRoom(G));
+  if (q <= 0) return { ok: false, msg: playerGiftRoom(G) <= 0 ? 'You have given all you can at this gathering.' : 'You carry none of that.' };
+  if (!G.came.includes('player')) playerArrives(g, G);
+  const rep = playerGiftRep(s, G, mat, q);
+  const gold = playerGiftThanks(s, G, mat, q);
+  removeMat(g.p.inv, mat, q);
+  G.by.player = (G.by.player ?? 0) + q;
+  G.repGiven = (G.repGiven ?? 0) + giftRep(mat, q);
+  s.contracts.gatherGifts = (s.contracts.gatherGifts ?? 0) + q;
+  const P = PATRON_BY_ID[G.patron];
+  if (rep > 0) playerRep(g, P.name, rep);
+  g.credit('player', gold, 'contract');
+  g.ledger('in', 'contracts', gold);
+  const good = GOOD[mat];
+  const xp = good ? Math.round(good.unitXp * q * 0.3) : 0;
+  if (good && xp > 0) g.addXp(good.skill, xp);
+  g.toast(`${k.icon} Gift: ${qtyName(mat, q)} — +${rep} standing, +${gold}g${xp ? `, +${xp} ${SKILL_BY_ID[good.skill].name} xp` : ''}`, k.color);
+  g.say('', `${g.p.name} brought ${qtyName(mat, q)} to ${P.name}'s ${k.name}.`, 'event', k.color);
+  // a guest nearby notices
+  const near = g.sim.online().filter((a) => G.came.includes(a.id) && g.now - (a.lastChat ?? 0) > 60);
+  if (near.length && q >= 3 && rng(g).chance(0.5)) {
+    const a = rng(g).pick(near);
+    a.lastChat = g.now;
+    g.sim.queueLine(a.name, rng(g).pick([`Well given, ${g.p.name}!`, `${g.p.name} came bearing ${MAT[mat].name}. Now it's a proper ${k.name}.`]), rng(g).range(1.5, 4));
+  }
+  g.emit('inv');
+  g.emit('contracts');
+  return { ok: true, msg: '', rep, gold };
+}
+
+/**
+ * An adventurer turns up: brings a gift from their bag, or buys one at the Trading Post if they have the coin
+ * (real demand on the order book), wins a little regard with the host, remembers it and may say so.
+ */
+export function agentArrives(g: Game, a: AgentState, G: Gathering, live: boolean) {
+  if (G.came.includes(a.id)) return;
+  G.came.push(a.id);
+  const P: Patron = PATRON_BY_ID[G.patron];
+  const k = GATHER_KINDS[G.patron];
+  const r = rng(g);
+  let mat: string | null = null;
+  let bought = false;
+  const inBag = k.wants.filter((m) => (a.bag[m] ?? 0) > 0).sort((x, y) => (a.bag[y] ?? 0) - (a.bag[x] ?? 0));
+  if (inBag.length) mat = inBag[0];
+  else if (r.chance(0.7)) {
+    const m = g.s.market;
+    const o = r.int(0, k.wants.length - 1);
+    for (const w of k.wants.map((_, i) => k.wants[(i + o) % k.wants.length])) {
+      const ask = bestAsk(m, w);
+      if (!ask || ask.owner === a.id || ask.price > MAT[w].baseValue * 1.8) continue;
+      const q = Math.min(ask.qty, r.int(1, 3));
+      if (a.gold < ask.price * q * 3) continue;
+      const before = a.bag[w] ?? 0;
+      a.gold -= ask.price * q;
+      const got = placeOrder(m, g.settlement, g.now, a.id, 'buy', w, ask.price, q, false);
+      if (got > 0 && (a.bag[w] ?? 0) > before) {
+        mat = w;
+        bought = true;
+        break;
+      }
+    }
+  }
+  let q = 0;
+  if (mat) {
+    q = Math.min(a.bag[mat] ?? 0, bought ? a.bag[mat] ?? 0 : r.int(1, 4));
+    a.bag[mat] -= q;
+    if (a.bag[mat] <= 0) delete a.bag[mat];
+    G.by[a.id] = (G.by[a.id] ?? 0) + q;
+  }
+  const rep = AGENT_ATTEND_REP + (mat && q > 0 ? Math.min(AGENT_REP_CAP, giftRep(mat, q)) : 0);
+  agentRep(g, a, P.name, rep, live);
+  g.sim.recordDeed(a, `Attended ${P.name}'s ${k.name}${mat && q > 0 ? `, bringing ${qtyName(mat, q)}` : ''}.`);
+  if (!live || g.sim.isQuiet || !a.online || g.now - (a.lastChat ?? 0) < 40 || !r.chance(0.55)) return;
+  a.lastChat = g.now;
+  const tpl = r.pick(mat && q > 0 ? (bought ? LINES.bought : LINES.bag) : LINES.none);
+  const text = tpl
+    .split('{qty}').join(String(q))
+    .split('{mat}').join(mat ? MAT[mat].name : '')
+    .split('{event}').join(k.name)
+    .split('{Patron}').join(cap(P.name))
+    .split('{patron}').join(P.name);
+  g.sim.queueLine(a.name, text, r.range(0.5, 3));
+}
+
+/** Hook from Sim.chooseTask: an adventurer may decide to walk to the gathering. */
+export function gatheringCall(g: Game, a: AgentState): boolean {
+  const G = currentGathering(g.s);
+  if (!G || G.came.includes(a.id) || g.now > G.ends - 120 || g.now < G.at - GATHER_LEAD * 0.6) return false;
+  if (g.sim.rt.get(a.id)?.crafting) return false;
+  if (!rng(g).chance(keenness(a, G))) return false;
+  const [tx, ty] = nearSpot(g, G);
+  if (!g.sim.walk(a, tx, ty)) return false;
+  a.task = { kind: 'idle', ref: GATHER_REF, until: Math.min(G.ends, g.now + rng(g).range(420, 780)), tx: G.x, ty: G.y };
+  return true;
+}
+
+function nearSpot(g: Game, G: Gathering): [number, number] {
+  const r = rng(g);
+  for (let i = 0; i < 6; i++) {
+    const x = G.x + r.int(-2, 2);
+    const y = G.y + r.int(-1, 1);
+    if (g.world.walkable(x, y)) return [x, y];
+  }
+  return [G.x, G.y];
+}
+
+/** Hook from Sim.updateAgent (idle task with GATHER_REF): walk over, arrive, then mill about until it is time to go. */
+export function gatheringAct(g: Game, a: AgentState) {
+  const G = currentGathering(g.s);
+  const rt = g.sim.rt.get(a.id);
+  if (!G || !rt) {
+    a.task.until = 0;
+    return;
+  }
+  if (rt.path.length) return;
+  const d = dist(a.x, a.y, G.x + 0.5, G.y + 0.5);
+  if (d > 3.5) {
+    if (rt.think > 0) return;
+    rt.think = 3;
+    const [tx, ty] = nearSpot(g, G);
+    if (!g.sim.walk(a, tx, ty)) a.task.until = 0;
+    return;
+  }
+  if (g.now >= G.at && !G.came.includes(a.id)) agentArrives(g, a, G, true);
+  if (rt.think <= 0) {
+    rt.think = rng(g).range(5, 14);
+    if (rng(g).chance(0.5)) {
+      const [tx, ty] = nearSpot(g, G);
+      g.sim.walk(a, tx, ty);
+    }
+  }
+}
+
+/** Gatherings that ended since `since`, for the Chronicle. */
+export function gatheringStories(s: GameState, since: number): { stories: string[]; lead: { score: number; kind: string; vars: Record<string, string | number> } | null } {
+  const done = (s.contracts.gatherLog ?? []).filter((l) => l.t > since && PATRON_BY_ID[l.patron]);
+  const stories: string[] = [];
+  let lead: { score: number; kind: string; vars: Record<string, string | number> } | null = null;
+  for (const l of done.slice(0, 2)) {
+    const P = PATRON_BY_ID[l.patron];
+    const k = GATHER_KINDS[l.patron];
+    stories.push(`Gatherings — ${cap(P.name)} hosted the ${k.name}: ${l.guests} guest${l.guests === 1 ? '' : 's'} brought ${l.gifts} gift${l.gifts === 1 ? '' : 's'}${l.top ? `, and ${l.top} was toasted as the most generous` : ''}.`);
+    if (!lead || l.guests > (lead.vars.n as number)) lead = { score: 8 + Math.min(24, l.guests * 1.5 + l.gifts * 0.3), kind: 'gathering', vars: { Event: k.name, Patron: cap(P.name), n: l.guests, Name: l.top ?? cap(P.name) } };
+  }
+  return { stories, lead };
+}
+
+/** Repair Contracts 5.0 fields on load (all optional): anything malformed is dropped and rebuilt lazily. */
+export function sanitizeContracts5(raw: any) {
+  const C = raw?.contracts;
+  if (!C || typeof C !== 'object') return;
+  const G = C.gathering;
+  if (G !== undefined) {
+    const ok =
+      G && typeof G === 'object' && PATRON_BY_ID[G.patron] && GATHER_KINDS[G.patron] && [G.id, G.x, G.y, G.at, G.ends].every(Number.isFinite) &&
+      G.by && typeof G.by === 'object' && !Array.isArray(G.by) && Array.isArray(G.came);
+    if (!ok) delete C.gathering;
+    else {
+      G.came = G.came.filter((x: any, i: number, arr: any[]) => typeof x === 'string' && arr.indexOf(x) === i);
+      for (const id of Object.keys(G.by)) if (!(Number.isFinite(G.by[id]) && G.by[id] >= 0)) delete G.by[id];
+      if (G.repGiven !== undefined && !(Number.isFinite(G.repGiven) && G.repGiven >= 0)) G.repGiven = 0;
+    }
+  }
+  if (C.gatherNextAt !== undefined && !Number.isFinite(C.gatherNextAt)) delete C.gatherNextAt;
+  const top = 1 + (C.gathering && Number.isFinite(C.gathering.id) ? C.gathering.id : 0);
+  if (C.gatherNextId !== undefined || top > 1) C.gatherNextId = Number.isInteger(C.gatherNextId) && C.gatherNextId >= top ? C.gatherNextId : top;
+  if (C.gatherLog !== undefined)
+    C.gatherLog = Array.isArray(C.gatherLog)
+      ? C.gatherLog.filter((l: any) => l && PATRON_BY_ID[l.patron] && [l.t, l.guests, l.gifts].every(Number.isFinite)).slice(0, LOG_CAP)
+      : [];
+  for (const f of ['gatherings', 'gatherGifts']) if (C[f] !== undefined && !(Number.isFinite(C[f]) && C[f] >= 0)) C[f] = 0;
+}

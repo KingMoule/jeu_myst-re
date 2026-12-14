@@ -17,7 +17,8 @@ import { durability, isBroken, maxDurability, playerRepairAll, playerRepairCost,
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
-import { GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, setPlayerTitle, contractTitle, gearTitle, grandDeliver, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerReward, repOf, repTier, type GearContract } from '../game/contracts';
+import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, playerGive } from '../game/gatherings';
+import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, setPlayerTitle, contractTitle, gearTitle, grandDeliver, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerReward, repOf, repTier, type GearContract } from '../game/contracts';
 import { DELVE_MODS, DELVE_NAME, SIGIL, biomeFor, beginDelve, biomeLabel, isSigil, ownedSigils, sigilBiome } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
@@ -775,7 +776,7 @@ export class UI {
       const on = agents.filter((a) => a.online).sort((a, b) => g.sim.combatLevel(b) - g.sim.combatLevel(a));
       body = `${seasonRealmHtml(g)}${worldBossRealmHtml(g)}<table><tr><th>Name</th><th>Combat</th><th>Total</th><th>Style</th><th>Doing</th><th>Where</th></tr>
         <tr class="me"><td>${escapeHtml(g.p.name)}</td><td>${g.level('combat')}</td><td>${totalLevel(g.p.xp)}</td><td>—</td><td>—</td><td>${ZONES[g.world.zoneAt(g.p.x, g.p.y)].name}</td></tr>
-        ${on.map((a) => `<tr><td>${guildTagHtml(g, a.name, a.id)}<span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span title="In a party" style="color:${g.sim.parties.colorOf(a.id)}">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
+        ${on.map((a) => `<tr><td>${guildTagHtml(g, a.name, a.id)}<span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span title="In a party" style="color:${g.sim.parties.colorOf(a.id)}">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : a.task.ref === 'gathering' ? 'At a gathering' : taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
     } else if (this.realmTab === 'top') {
       const all = [
         ...agents.map((a) => ({ id: a.id, name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, deep: a.deepest ?? 0, me: false, online: a.online })),
@@ -1005,6 +1006,42 @@ export class UI {
       <div style="font-size:11px;margin-top:4px">Reward: <span class="gold">${reward}</span></div></div>`;
   }
 
+  /** The patron gathering announced or under way, with gift buttons. */
+  private gatheringHtml(): string {
+    const g = this.g;
+    const G = currentGathering(g.s);
+    const C = g.s.contracts;
+    if (!G) {
+      const last = C.gatherLog?.[0];
+      const next = C.gatherNextAt !== undefined ? Math.max(0, C.gatherNextAt - g.now) : 0;
+      if (!last && !next) return '';
+      const lk = last ? GATHER_KINDS[last.patron] : null;
+      return `<div class="dim" style="font-size:11px;margin:4px 0 8px">${lk && last ? `Last gathering: ${lk.icon} the ${escapeHtml(lk.name)} (${last.guests} guests${last.top ? `, ${escapeHtml(last.top)} toasted` : ''}). ` : ''}${next ? `The next patron gathering is due in about ${fmtDuration(next)}.` : ''}</div>`;
+    }
+    const k = GATHER_KINDS[G.patron];
+    const P = PATRON_BY_ID[G.patron];
+    const open = g.now >= G.at;
+    const near = !g.delve && Math.hypot(g.p.x - G.x - 0.5, g.p.y - G.y - 0.5) <= GATHER_REACH;
+    const room = playerGiftRoom(G);
+    const here = G.came.includes('player');
+    const lines = k.wants
+      .map((m) => {
+        const have = countMat(g.p.inv, m);
+        const q = Math.min(have, room);
+        const tip = this.regTip(() => this.matTip(m));
+        const prev = q > 0 ? `+${playerGiftRep(g.s, G, m, q)} standing, +${fmtGold(playerGiftThanks(g.s, G, m, q))}` : '';
+        return `<div class="row" data-tip="${tip}" style="gap:6px;font-size:12px;margin:2px 0"><span>${MAT[m].icon}</span><span style="flex:1">${escapeHtml(MAT[m].name)} <span class="dim" style="font-size:11px">(in bags: ${fmtNum(have)})</span> <span class="good" style="font-size:11px">${prev}</span></span>
+          <button data-gg="${m}" ${open && near && q > 0 ? '' : 'disabled'}>Give${q > 0 ? ` ${q}` : ''}</button></div>`;
+      })
+      .join('');
+    const when = open ? `Ends in ${fmtDuration(Math.max(0, G.ends - g.now))}` : `Begins in ${fmtDuration(Math.max(0, G.at - g.now))}`;
+    return `<div style="border:1px solid ${k.color}66;background:${k.color}14;border-radius:6px;padding:6px 8px;margin:6px 0 10px">
+      <div class="row" style="justify-content:space-between"><b style="color:${k.color}">${k.icon} The ${escapeHtml(k.name)} — hosted by ${escapeHtml(P.name)}</b><span class="dim" style="font-size:11px">${when}</span></div>
+      <div class="dim" style="font-size:11px;margin:2px 0 4px">${escapeHtml(k.purpose)} Guests gather beside this board. Coming earns a little standing; gifts earn more and a small thank-you (up to ${GATHER_PLAYER_CAP} gifts each). The most generous guest is toasted at the end.</div>
+      <div style="font-size:11px;margin-bottom:2px">${G.came.length} guest${G.came.length === 1 ? '' : 's'} so far${here ? ` · <span class="good">you are here</span>` : ''}${G.by.player ? ` · you gave ${G.by.player}` : ''}${open && !near ? ' · <span class="bad">come closer to give</span>' : ''}</div>
+      ${lines}</div>`;
+  }
+
   private gearOrdersHtml(): string {
     const g = this.g;
     const list = (g.s.contracts.gear ?? []).slice().sort((a, b) => a.expiresAt - b.expiresAt);
@@ -1017,7 +1054,7 @@ export class UI {
         const left = Math.max(0, gc.expiresAt - g.now);
         return `<div class="recipe" ${tip ? `data-tip="${tip}"` : ''}><span class="ic">${BASE[gc.base].icon}</span><div style="flex:1"><div><span style="color:${RARITY_COLORS[gc.minRarity]}">${escapeHtml(gearTitle(gc))}</span> <span class="dim" style="font-size:11px">for ${escapeHtml(gc.patron)}</span> <span style="font-size:10px;color:${pt.color}">${pt.name}</span></div>
           <div style="font-size:11px">${cand ? `<span class="good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></span>` : `<span class="bad">Nothing suitable in your bags</span>${this.marketHint(gc)}`} · <span class="dim">expires in ${fmtDuration(left)}</span>${this.rivalHtml(gc.patron, REP_GEAR)}</div></div>
-          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(playerGearReward(g.s, gc))}</div><div class="dim" style="font-size:11px">+${fmtNum(gc.xp)} ${SKILL_BY_ID[gc.skill].name} xp</div></div>
+          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(playerGearReward(g.s, gc))}</div><div class="dim" style="font-size:11px">+${fmtNum(playerXp(g.s, gc.patron, gc.xp))} ${SKILL_BY_ID[gc.skill].name} xp</div></div>
           <button data-gco="${gc.id}" ${cand ? '' : 'disabled'}>Hand in</button></div>`;
       })
       .join('');
@@ -1050,11 +1087,16 @@ export class UI {
       const sec = patronSecret(p.id);
       const fav = patronFavourite(g.s, p.id);
       const worn = g.s.contracts.title === p.id && t >= TITLE_TIER;
+      const perk = TITLE_PERKS[p.id] ? perkText(p.id) : '';
+      const ptip = perk
+        ? this.regTip(() => `<div class="nm" style="color:#ffcf6a">${escapeHtml(p.title)}</div><div>Title perk: ${escapeHtml(perk)}.</div><div class="dim">${t >= TITLE_TIER ? 'Yours: it applies whether or not you wear the title.' : `Earned at ${REP_TIERS[TITLE_TIER].name} with ${escapeHtml(p.name)}.`}</div>`)
+        : '';
       const extra = [
         `Rival: ${escapeHtml(PATRON_BY_ID[p.rival]?.name ?? '?')}`,
         t >= TITLE_TIER
           ? `<span style="color:#ffcf6a">✦ Title: ${escapeHtml(p.title)}</span> <button data-title="${worn ? '' : p.id}" style="font-size:10px;padding:0 4px">${worn ? 'Take off' : 'Wear'}</button>`
           : `🔒 Title: ${escapeHtml(p.title)} (${REP_TIERS[TITLE_TIER].name})`,
+        perk ? `<span data-tip="${ptip}" style="${t >= TITLE_TIER ? 'color:#ffcf6a' : ''};border-bottom:1px dotted">${t >= TITLE_TIER ? '✦' : '🔒'} Perk</span>` : '',
         sec ? `${t >= SECRET_TIER ? '✦' : '🔒'} Secret: ${escapeHtml(sec.name)}${t >= SECRET_TIER ? '' : ` (${REP_TIERS[SECRET_TIER].name})`}` : '',
         fav ? `Favourite: ${escapeHtml(fav.a.name)} <span style="color:${REP_TIERS[fav.tier].color}">(${REP_TIERS[fav.tier].name})</span>` : '',
       ].filter(Boolean).join(' · ');
@@ -1082,13 +1124,14 @@ export class UI {
         const tag = c.forYou ? ` <span style="font-size:10px;color:#ffcf6a;border:1px solid #ffcf6a55;border-radius:3px;padding:0 3px">Commission</span>` : '';
         return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))}${tag} <span class="dim" style="font-size:11px">for ${escapeHtml(c.patron)}</span> <span style="font-size:10px;color:${pt.color}">${pt.name}</span></div>
           <div style="font-size:11px"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span>${this.rivalHtml(c.patron, contractRep(c))}</div></div>
-          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(gold)}</div><div class="dim" style="font-size:11px">+${fmtNum(c.xp)} ${SKILL_BY_ID[c.skill].name} xp</div></div>
+          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(gold)}</div><div class="dim" style="font-size:11px">+${fmtNum(playerXp(g.s, c.patron, c.xp))} ${SKILL_BY_ID[c.skill].name} xp</div></div>
           <button data-ct="${c.id}" ${ok ? '' : 'disabled'}>Deliver</button></div>`;
       })
       .join('');
     const el = this.stationShell(
       `Contract Board <span class="dim" style="font-size:12px;margin-left:10px">${C.byPlayer} delivered by you · ${C.fulfilled} in all</span>`,
       `<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
+       ${this.gatheringHtml()}
        ${this.grandHtml()}
        ${rows || '<p class="dim">The board is bare. New notices go up every few minutes.</p>'}
        ${this.gearOrdersHtml()}
@@ -1100,6 +1143,15 @@ export class UI {
       (b) =>
         (b.onclick = () => {
           setPlayerTitle(g, b.dataset.title!);
+          this.dirty.station = true;
+        }),
+    );
+    el.querySelectorAll<HTMLElement>('[data-gg]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const r = playerGive(g, b.dataset.gg!);
+          if (!r.ok) g.toast(r.msg, '#ff8080');
+          this.hideTip();
           this.dirty.station = true;
         }),
     );

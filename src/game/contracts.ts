@@ -7,6 +7,7 @@ import { itemValue, makeItem, tierForIlvl } from './loot';
 import { LISTING_TAX, avgPrice } from './market';
 import type { AgentState, GameState, Listing } from './state';
 import type { Game } from './game';
+import type { Gathering, GatheringLog } from './gatherings';
 
 /**
  * Town Contracts: townsfolk post requests for low-tier goods on the Contract Board.
@@ -74,6 +75,14 @@ export interface ContractsState {
   title?: string;
   /** Standing the player has lost to patron rivalries, lifetime (shown on the board). */
   rivalLost?: number;
+  /** Patron gatherings (Contracts 5.0, gatherings.ts): the current/last one, schedule, history. All optional. */
+  gathering?: Gathering;
+  gatherNextAt?: number;
+  gatherNextId?: number;
+  gatherLog?: GatheringLog[];
+  /** Gatherings held (lifetime) and units the player gave at them. */
+  gatherings?: number;
+  gatherGifts?: number;
 }
 
 /** A patron's order for a piece of equipment: any item of `base`, at least `minIlvl` and `minRarity`. */
@@ -201,7 +210,7 @@ export function patronTier(s: GameState, patronName: string): number {
 
 /** What the player is paid for a contract (patron reputation bonus included). Agents get `c.gold`. */
 export function playerReward(s: GameState, c: Contract): number {
-  return Math.round(c.gold * (1 + REP_TIERS[patronTier(s, c.patron)].bonus));
+  return Math.round(c.gold * (1 + REP_TIERS[patronTier(s, c.patron)].bonus + perkBonus(s, c.patron)));
 }
 
 /** Adds reputation; returns the new tier if it went up, else -1. */
@@ -354,8 +363,9 @@ export function playerHandIn(g: Game, id: number): HandInResult {
   s.contracts.byPlayer++;
   g.credit('player', gold, 'contract');
   g.ledger('in', 'contracts', gold);
-  g.addXp(c.skill, c.xp);
-  g.toast(`Contract fulfilled: +${gold}g, +${c.xp} ${SKILL_BY_ID[c.skill].name} xp`, '#ffd47a');
+  const xp = playerXp(s, c.patron, c.xp);
+  g.addXp(c.skill, xp);
+  g.toast(`Contract fulfilled: +${gold}g, +${xp} ${SKILL_BY_ID[c.skill].name} xp`, '#ffd47a');
   g.say('', `${g.p.name} fulfilled ${c.patron}'s ${c.forYou ? 'commission' : 'request'} for ${contractTitle(c)}.`, 'event', '#e8c87a');
   playerRep(g, c.patron, REP_BY_GOOD_TIER[Math.min(4, MAT[c.mat].tier)] ?? 10);
   g.emit('inv');
@@ -482,7 +492,7 @@ export function playerRep(g: Game, patronName: string, pts: number) {
   if (!patron) return;
   const up = addRep(g.s, patron.id, pts);
   const rival = PATRON_BY_ID[patron.rival];
-  const lost = rival ? coolRival(g.s.contracts.rep ?? {}, rival.id, pts) : 0;
+  const lost = rival && !hasPerk(g.s, patron.id, 'calm') ? coolRival(g.s.contracts.rep ?? {}, rival.id, pts) : 0;
   if (lost > 0) {
     g.s.contracts.rivalLost = (g.s.contracts.rivalLost ?? 0) + lost;
     g.system(`${capital(rival.name)} hears you have been working for ${patron.name} and cools a little (−${lost} standing).`, '#b8a0c8');
@@ -598,7 +608,7 @@ export function bestGearCandidate(g: Game, gc: GearContract): { i: number; item:
 
 /** What the player is paid for a gear order (patron standing bonus included). */
 export function playerGearReward(s: GameState, gc: GearContract): number {
-  return Math.round(gc.gold * (1 + REP_TIERS[patronTier(s, gc.patron)].bonus));
+  return Math.round(gc.gold * (1 + REP_TIERS[patronTier(s, gc.patron)].bonus + perkBonus(s, gc.patron)));
 }
 
 /** The player hands in the least valuable matching item from their bags. */
@@ -615,8 +625,9 @@ export function playerGearHandIn(g: Game, id: number): HandInResult {
   s.contracts.gearDone = (s.contracts.gearDone ?? 0) + 1;
   g.credit('player', gold, 'contract');
   g.ledger('in', 'contracts', gold);
-  g.addXp(gc.skill, gc.xp);
-  g.toast(`Gear order fulfilled: +${gold}g, +${gc.xp} ${SKILL_BY_ID[gc.skill].name} xp`, '#ffd47a');
+  const xp = playerXp(s, gc.patron, gc.xp);
+  g.addXp(gc.skill, xp);
+  g.toast(`Gear order fulfilled: +${gold}g, +${xp} ${SKILL_BY_ID[gc.skill].name} xp`, '#ffd47a');
   g.say('', `${g.p.name} delivered [${cand.item.name}] to ${gc.patron}.`, 'event', '#e8c87a');
   playerRep(g, gc.patron, REP_GEAR);
   g.emit('inv');
@@ -709,6 +720,7 @@ export function coolRival(rep: Record<string, number>, rivalId: string, pts: num
 export function rivalCost(s: GameState, patronName: string, pts: number): { name: string; pts: number } | null {
   const rival = PATRON_BY_ID[PATRON_BY_NAME[patronName]?.rival];
   if (!rival) return null;
+  if (hasPerk(s, PATRON_BY_NAME[patronName].id, 'calm')) return { name: rival.name, pts: 0 };
   return { name: rival.name, pts: coolRival({ x: repOf(s, rival.id) }, 'x', pts) };
 }
 
@@ -816,4 +828,57 @@ export function sanitizeContracts4(raw: any) {
       else delete C.rep[k];
     }
   }
+}
+
+// ------------------------------------------------------------------ Contracts 5.0
+// Title perks: every title the player holds comes with one small, clear advantage with the patron who gave it.
+// (Patron gatherings live in gatherings.ts.)
+
+export type PerkKind = 'reward' | 'xp' | 'calm' | 'host';
+/** +gold share on the patron's requests and orders (stacks with the standing bonus). */
+export const PERK_REWARD = 0.1;
+/** +skill xp share on the patron's requests and orders. */
+export const PERK_XP = 0.2;
+
+export const TITLE_PERKS: Record<string, PerkKind> = {
+  quartermaster: 'reward',
+  wynna: 'host',
+  haldric: 'calm',
+  wardens: 'reward',
+  ressa: 'host',
+  bellfounders: 'xp',
+  pell: 'xp',
+};
+
+/** Does the player hold this patron's title, and does it carry this perk? */
+export function hasPerk(s: GameState, patronId: string, kind: PerkKind): boolean {
+  return TITLE_PERKS[patronId] === kind && repTier(repOf(s, patronId)) >= TITLE_TIER;
+}
+
+function perkBonus(s: GameState, patronName: string): number {
+  const p = PATRON_BY_NAME[patronName];
+  return p && hasPerk(s, p.id, 'reward') ? PERK_REWARD : 0;
+}
+
+/** Skill xp the player gets from this patron's request or order (title perk included). */
+export function playerXp(s: GameState, patronName: string, xp: number): number {
+  const p = PATRON_BY_NAME[patronName];
+  return p && hasPerk(s, p.id, 'xp') ? Math.round(xp * (1 + PERK_XP)) : xp;
+}
+
+/** What the title of this patron grants, in plain words. */
+export function perkText(patronId: string): string {
+  const p = PATRON_BY_ID[patronId];
+  if (!p) return '';
+  switch (TITLE_PERKS[patronId]) {
+    case 'reward':
+      return `+${Math.round(PERK_REWARD * 100)}% gold on ${p.name}'s requests and orders`;
+    case 'xp':
+      return `+${Math.round(PERK_XP * 100)}% skill xp from ${p.name}'s requests and orders`;
+    case 'calm':
+      return `Working for ${p.name} no longer cools ${PATRON_BY_ID[p.rival]?.name ?? 'their rival'}`;
+    case 'host':
+      return `Double standing and +50% thanks for gifts at ${p.name}'s gatherings`;
+  }
+  return '';
 }
