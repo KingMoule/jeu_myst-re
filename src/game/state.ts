@@ -70,6 +70,8 @@ export interface AgentState {
   bestDrop: number;
   /** Will eventually quit the realm (takes wealth with them). */
   quitAt: number;
+  /** Short memory of notable real deeds (newest last, capped). Missing in older saves. */
+  deeds?: { t: number; text: string }[];
 }
 
 export interface Order {

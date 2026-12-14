@@ -4,7 +4,6 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 ## Next up (high value)
 - [ ] **Agent parties**: agents group up (2–4) for rifts and harder zones; visible party chat; can invite the player.
-- [ ] **Agent profiles**: click an adventurer (world or Realm list) → inspect gear, levels, recent deeds; whisper.
 - [ ] **Death/repair sink**: gear durability or repair costs (wealth-proportional sink also for the player).
 
 - [ ] Vault QoL: crafting stations pull missing inputs from the Vault; per-tab names; drag & drop between grids.
@@ -20,6 +19,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] World bosses on a schedule; seasonal events that change the realm.
 
 ## Simulation / MMO feel
+- [ ] Friendship/rivalry memory from whispers and shared fights (builds on deeds + whisper replies).
 - [ ] Agents judge elites (avoid or group up for them) instead of using the normal level check.
 - [ ] Guilds: agents form guilds with tags, guild chat, guild leaderboards; the player can join/found one.
 - [ ] Agents with long-term goals and memory (e.g., "saving for X", rivalries, friendships with the player).
@@ -41,6 +41,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Guard NaN in the player buy dialog (ui.ts).
 
 ## Done
+- [x] v0.6 — Adventurer profiles (levels, gear, purse bracket, activity, recent deeds) and whispers with replies.
 - [x] v0.5.1 — QA: scenario + 30-day economy tests; fixed NaN beliefs, agents in walls, buy rounding leak, ledger gaps.
 - [x] v0.5 — Elite monsters: 4% titled champions with 1–2 of 6 modifiers, aura, better loot, announcements.
 - [x] v0.4 — Contract Board: townsfolk requests for T1–T2 goods (gold+XP), agents fulfil them too (ledger `contracts`).

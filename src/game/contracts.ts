@@ -155,6 +155,7 @@ export function agentHandIn(g: Game, a: AgentState, id: number, announce: boolea
   take(s, id);
   a.gold += c.gold;
   g.sim.grantXp(a, c.skill, c.xp);
+  g.sim.recordDeed?.(a, `Fulfilled ${c.patron}'s request for ${contractTitle(c)}.`);
   g.ledger('in', 'contracts', c.gold);
   if (announce) g.say('', `${a.name} fulfilled ${c.patron}'s request for ${contractTitle(c)}.`, 'event', '#e8c87a');
   g.emit('contracts');

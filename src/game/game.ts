@@ -88,7 +88,9 @@ export interface ChatMsg {
   t: number;
   from: string;
   text: string;
-  kind: 'world' | 'trade' | 'system' | 'loot' | 'me' | 'event';
+  kind: 'world' | 'trade' | 'system' | 'loot' | 'me' | 'event' | 'whisper';
+  /** For whispers: true when the player sent it (from = recipient name). */
+  out?: boolean;
   color?: string;
 }
 

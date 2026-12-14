@@ -176,3 +176,19 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
   15%, 70% { opacity: 1; transform: translate(-50%, -50%); }
   100% { opacity: 0; transform: translate(-50%, -55%); }
 }
+
+/* adventurer profiles */
+#profile { right: 12px; top: 70px; width: 360px; max-height: 80vh; overflow-y: auto; }
+#profile .pf-head { gap: 8px; font-size: 13px; margin-bottom: 4px; }
+#profile .pf-sub { margin: 8px 0 4px; font-size: 13px; }
+#profile .pf-skills { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
+#profile .pf-gear { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 4px; }
+#profile .pf-slot { border: 1px solid #3a3226; padding: 2px 4px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#profile .pf-slot.empty { color: #5a5040; }
+#profile .pf-deeds { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.4; }
+#profile .pf-deeds .t { color: #8a7c60; font-size: 10px; margin-right: 3px; }
+#profile .pf-whisper { margin-top: 8px; gap: 4px; }
+#profile .pf-whisper input { flex: 1; }
+.alink { cursor: pointer; text-decoration: underline dotted; }
+.alink:hover { color: var(--gold); }
+#chat .log .wh, #chat .log .wh .n { color: #e59cff; }
