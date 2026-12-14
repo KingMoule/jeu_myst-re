@@ -9,7 +9,7 @@ import { SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../da
 import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOrder } from './market';
-import { applyTonics, computeStats, emptyXp, type AgentState, type Stats } from './state';
+import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
@@ -962,6 +962,8 @@ export class Sim {
       if (a.gold > 150) needs[HEAL_POTIONS[tier - 1]] = 2;
       if (a.gold > 400 && cl >= 20) needs[cl >= 35 && a.gold > 900 ? 'pot_wrath' : 'pot_bark'] = 1;
     } else if (a.personality === 'gatherer' && a.gold > 250) needs.pot_swift = 1;
+    // the well-off of every calling like a Clearsight Philter to speed their training
+    if (a.gold > 1500 && totalLevel(a.xp) >= 60) needs.pot_sage = 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
       const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level).sort((x, y) => y.level - x.level);

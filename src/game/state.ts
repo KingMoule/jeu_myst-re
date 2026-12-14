@@ -33,6 +33,10 @@ export interface PlayerState {
   stashTabs: number;
   /** Active alchemy tonics (world-time expiry). Filled by migrate() for older saves. */
   tonics?: ActiveTonic[];
+  /** Deepest floor of the Hollow Stair reached (0 = never delved). Filled by migrate(). */
+  deepest?: number;
+  /** Set while below ground; a save loaded with it resumes at the Stair entrance. */
+  inDelve?: boolean;
 }
 
 export interface ActiveTonic {
@@ -81,6 +85,8 @@ export interface AgentState {
   quitAt: number;
   /** Short memory of notable real deeds (newest last, capped). Missing in older saves. */
   deeds?: { t: number; text: string }[];
+  /** Deepest Hollow Stair floor reached (abstract delves). */
+  deepest?: number;
 }
 
 export interface Order {

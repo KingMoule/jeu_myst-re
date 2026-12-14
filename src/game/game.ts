@@ -11,6 +11,7 @@ import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SI
 import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type Station } from './world';
 import { Sim } from './sim';
 import { GOALS } from './goals';
+import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 
 export type Ref = 'player' | string; // 'player' or agent id
@@ -148,10 +149,13 @@ export class Game {
   openStation: Station | null = null;
   keys = { x: 0, y: 0 };
   settlement: Settlement;
+  /** Active Hollow Stair run (runtime only; the overworld is stashed inside it). */
+  delve: DelveRun | null = null;
 
   constructor(public s: GameState) {
     this.world = new World(s.seed);
     this.recalc();
+    restoreDelveSave(this);
     // Validate position (the map may change across versions)
     if (!this.world.walkable(Math.floor(s.player.x), Math.floor(s.player.y))) {
       s.player.x = TOWN_X + 0.5;
@@ -394,6 +398,7 @@ export class Game {
     const playerDmg = m.contrib.get('player') ?? 0;
     const credited = killer === 'player' || playerDmg > m.maxHp * 0.3;
     if (credited) this.rewardPlayerKill(m);
+    if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, credited);
     if (killer !== 'player') this.sim.onAgentKill(killer, m);
     this.sim.parties.onKill(killer, m);
@@ -487,6 +492,7 @@ export class Game {
   }
 
   playerDie(src: string) {
+    if (this.delve) leaveDelve(this, 'death');
     const lost = Math.floor(this.p.gold * 0.1);
     this.p.gold -= lost;
     this.ledger('out', 'death', lost);
@@ -516,6 +522,7 @@ export class Game {
   clickWorld(wx: number, wy: number) {
     this.openStation = null;
     this.emit('station', null);
+    if (delveClick(this, wx, wy)) return;
     const tx = Math.floor(wx);
     const ty = Math.floor(wy);
     // monster?
@@ -945,17 +952,9 @@ export class Game {
     this.tickTonics();
     this.updatePlayer(dt);
     this.updateMonsters(dt);
-    // respawns
-    for (const sp of this.world.spawners)
-      if (sp.alive < sp.max && now >= sp.nextAt) {
-        this.spawnMonster(sp.idx);
-        sp.nextAt = now + 15 + this.r.range(0, 20);
-      }
-    for (const n of this.world.nodes)
-      if (n.charges <= 0 && n.respawnAt && now >= n.respawnAt) {
-        n.charges = this.r.int(n.def.charges[0], n.def.charges[1]);
-        n.respawnAt = 0;
-      }
+    // stair interactions; while below, the overworld ticks inside delveTick
+    delveTick(this, dt);
+    if (!this.delve) this.worldTick(dt);
     this.monsters = this.monsters.filter((m) => !m.dead);
     this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // regen
@@ -969,7 +968,23 @@ export class Game {
     this.projectiles = this.projectiles.filter((p) => p.t < p.dur);
     for (const f of this.fx) f.t += dt;
     this.fx = this.fx.filter((f) => f.t < 0.8);
+  }
+
+  /** Overworld upkeep: respawns, node refills and the simulated players. */
+  worldTick(dt: number) {
+    const now = this.now;
+    for (const sp of this.world.spawners)
+      if (sp.alive < sp.max && now >= sp.nextAt) {
+        this.spawnMonster(sp.idx);
+        sp.nextAt = now + 15 + this.r.range(0, 20);
+      }
+    for (const n of this.world.nodes)
+      if (n.charges <= 0 && n.respawnAt && now >= n.respawnAt) {
+        n.charges = this.r.int(n.def.charges[0], n.def.charges[1]);
+        n.respawnAt = 0;
+      }
     this.sim.update(dt);
+    delveSimTick(this, dt);
   }
 
   moveEntity(e: { x: number; y: number }, dx: number, dy: number) {
@@ -1122,6 +1137,7 @@ export class Game {
    */
   quietGround(x: number, y: number): boolean {
     const w = this.world;
+    if (this.delve && w === this.delve.floor.world) return false;
     if (!this.quietMask) {
       const mask = new Uint8Array(w.tiles.length);
       const mark = (cx: number, cy: number, r: number) => {
@@ -1137,7 +1153,7 @@ export class Game {
     return w.inBounds(tx, ty) && this.quietMask[w.idx(tx, ty)] === 1;
   }
 
-  private updateMonsters(dt: number) {
+  updateMonsters(dt: number) {
     const p = this.p;
     for (const m of this.monsters) {
       if (m.dead) continue;
@@ -1195,6 +1211,7 @@ export class Game {
   }
 
   zoneName(): string {
+    if (this.delve) return delveZoneLabel(this);
     return ZONES[this.world.zoneAt(this.p.x, this.p.y)].name;
   }
 

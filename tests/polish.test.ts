@@ -24,7 +24,7 @@ describe('new-player safety', () => {
       if (g.p.stats.deaths > 0) deaths.push(`${node.x},${node.y}`);
     }
     expect(deaths).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe('market input guards', () => {

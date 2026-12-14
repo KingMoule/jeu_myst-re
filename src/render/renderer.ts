@@ -6,6 +6,7 @@ import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type Station } from '../game/world';
 import { herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { BASE } from '../data/items';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
+import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveDrawables, drawDelveDark } from './delve';
 
 /** '#rrggbb' + alpha -> rgba() string. */
 function hexA(hex: string, a: number): string {
@@ -31,6 +32,7 @@ const TILE_COLORS: Record<number, string> = {
   [T.BRIDGE]: '#8a6a40',
   [T.ICE]: '#b5d8ec',
   [T.LAVA]: '#d5502a',
+  ...DELVE_TILE_COLORS,
 };
 
 const TREE_LOOK: Record<string, [string, string, string]> = {
@@ -65,6 +67,8 @@ export class Renderer {
   minimap: HTMLCanvasElement;
   private minimapBase: HTMLCanvasElement;
   private shake = 0;
+  private cacheWorld: object | null = null;
+  private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string }[]>; minimapBase: HTMLCanvasElement }>();
 
   constructor(
     public canvas: HTMLCanvasElement,
@@ -73,6 +77,7 @@ export class Renderer {
     this.ctx = canvas.getContext('2d')!;
     this.minimap = document.createElement('canvas');
     this.minimapBase = this.buildMinimapBase();
+    this.cacheWorld = g.world;
     g.on('hurt', () => (this.shake = Math.max(this.shake, 0.15)));
   }
 
@@ -100,7 +105,11 @@ export class Renderer {
       // cobblestones
       const bx = (px + (py >> 2) % 2 * 4) % 8;
       if (py % 4 === 0 || bx === 0) amt = -0.22;
-    } else if (t === T.WALL) {
+    } else if (t === DT_FLOOR) {
+      // worn flagstones
+      const bx = (px + ((py >> 3) % 2) * 8) % 16;
+      if (py % 8 === 0 || bx === 0) amt = -0.3;
+    } else if (t === T.WALL || t === DT_WALL) {
       const bx = (px + ((py >> 2) % 2) * 4) % 8;
       if (py % 4 === 0 || bx === 0) amt = -0.35;
       else amt += 0.05;
@@ -264,6 +273,21 @@ export class Renderer {
     }
   }
 
+  /** The Game swaps maps (Hollow Stair floors): keep one set of terrain caches per map. */
+  private syncWorld() {
+    const w = this.g.world;
+    if (w === this.cacheWorld) return;
+    if (this.cacheWorld) this.worldCaches.set(this.cacheWorld, { chunks: this.chunks, decorBins: this.decorBins, minimapBase: this.minimapBase });
+    const c = this.worldCaches.get(w);
+    if (c) ({ chunks: this.chunks, decorBins: this.decorBins, minimapBase: this.minimapBase } = c);
+    else {
+      this.chunks = new Map();
+      this.decorBins = new Map();
+      this.minimapBase = this.buildMinimapBase();
+    }
+    this.cacheWorld = w;
+  }
+
   private chunk(cx: number, cy: number) {
     const k = cy * 1000 + cx;
     let c = this.chunks.get(k);
@@ -300,6 +324,7 @@ export class Renderer {
   drawMinimap(target: HTMLCanvasElement, full = false) {
     const ctx = target.getContext('2d')!;
     const g = this.g;
+    this.syncWorld();
     ctx.imageSmoothingEnabled = false;
     const W = target.width;
     const H = target.height;
@@ -320,13 +345,13 @@ export class Renderer {
       ctx.fillStyle = col;
       ctx.fillRect((x - sx) * k - r / 2, (y - sy) * k - r / 2, r, r);
     };
-    for (const a of g.s.agents) if (a.online) dot(a.x, a.y, '#7fd0ff', full ? 3 : 3);
-    if (g.s.rift.active) {
+    if (!g.delve) for (const a of g.s.agents) if (a.online) dot(a.x, a.y, '#7fd0ff', full ? 3 : 3);
+    if (g.s.rift.active && !g.delve) {
       const pulse = 5 + Math.sin(this.t * 6) * 2;
       dot(g.s.rift.x, g.s.rift.y, '#ff4fd8', pulse * (full ? 1.5 : 1));
     }
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
-    if (full) {
+    if (full && !g.delve) {
       ctx.font = '12px sans-serif';
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center';
@@ -350,6 +375,7 @@ export class Renderer {
     const g = this.g;
     const ctx = this.ctx;
     this.t += dt;
+    this.syncWorld();
     this.binDecor();
     const cw = this.canvas.width;
     const ch = this.canvas.height;
@@ -396,7 +422,7 @@ export class Renderer {
       }
 
     // rift glow on the ground
-    if (g.s.rift.active) {
+    if (g.s.rift.active && !g.delve) {
       const [rx, ry] = this.worldToScreen(g.s.rift.x, g.s.rift.y);
       const rad = s * (3 + Math.sin(this.t * 3) * 0.3);
       const grd = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
@@ -488,10 +514,12 @@ export class Renderer {
       list.push({ y: n.y + 0.95, f: () => this.drawNode(n) });
     }
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
-    for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
+    if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
+    for (const d of delveDrawables(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t)) if (inView(d.x, d.y)) list.push(d);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
     list.sort((a, b) => a.y - b.y);
     for (const d of list) d.f();
+    if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
     // projectiles
     for (const p of g.projectiles) {
