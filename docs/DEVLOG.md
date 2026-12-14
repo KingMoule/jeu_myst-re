@@ -640,3 +640,10 @@
   to 36 fireflies wander over the grass, mostly within two tiles of water (blinking, unlit so they read in the dark).
 - debris.ts: particles gained grow / wob (lazy wander) / blink; a second, unlit Debris (MeshBasicMaterial) carries
   fireflies and level-up sparks. Skipped in delves and at quality 0. Tests extended in tests/debris.test.ts.
+
+## v0.66.0 — 2026-12-14 — Polish: lanterns after dusk (local session)
+- Owner priority 2 (graphics) and the living-realm pillar: after dusk (lanternGlow: from night 0.4, full at 0.75)
+  the player and 7 in 10 adventurers (stable per id) carry a small lantern in the off hand, swinging as they walk.
+  In 3D it is a held voxel model (World3D.held gained a tint: pushed past white so the glass glows) plus a warm disc
+  on the ground decal layer (one cached canvas, drawImage per lantern); in classic 2D a sprite plus a deferred glow.
+  The town square at night now reads as people moving through pools of light. Checked in 3D and 2D, no errors.
