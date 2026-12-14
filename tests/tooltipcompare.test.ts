@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../src/data/items';
-import { compareGear, deltaText, itemStatTotals } from '../src/ui/tooltipcompare';
+import { compareGear, deltaParts, deltaText, itemStatTotals, pickCompareTarget } from '../src/ui/tooltipcompare';
 
 const item = (over: Partial<Item>): Item => ({ uid: 'u' + Math.random(), base: 'x', tier: 1, ilvl: 5, rarity: 1, affixes: [], dmg: 0, armor: 0, hp: 0, name: 'Thing', ...over });
 
@@ -67,5 +67,36 @@ describe('tooltip gear comparison', () => {
     const c = compareGear(item({ armor: 5 }), item({ armor: 50, dur: 0 }));
     expect(c.verdict).toBe('upgrade');
     expect(c.deltas).toEqual([{ stat: 'armor', delta: 5, text: '+5 Armor' }]);
+  });
+});
+
+describe('tooltip comparison target (Tooltips 2)', () => {
+  const weak = item({ name: 'Weak', ilvl: 2, affixes: [{ stat: 'hp', value: 4 }] });
+  const strong = item({ name: 'Strong', ilvl: 30, rarity: 3, affixes: [{ stat: 'hp', value: 60 }, { stat: 'crit', value: 8 }] });
+  const cand = item({ name: 'Cand', ilvl: 10 });
+
+  it('single slot: compares with what is worn, no extra label', () => {
+    expect(pickCompareTarget(cand, [strong])).toMatchObject({ target: strong, index: 0, copies: 1, isEquipped: false, why: '' });
+    expect(pickCompareTarget(cand, [undefined])).toMatchObject({ target: undefined, index: -1, why: '' });
+  });
+
+  it('two copies: compares with the weaker one, whatever the order', () => {
+    expect(pickCompareTarget(cand, [strong, weak])).toMatchObject({ target: weak, index: 1, copies: 2, why: 'weaker of 2' });
+    expect(pickCompareTarget(cand, [weak, strong])).toMatchObject({ target: weak, index: 0 });
+  });
+
+  it('a free copy is a pure gain; broken gear counts as nothing', () => {
+    expect(pickCompareTarget(cand, [strong, undefined])).toMatchObject({ target: undefined, why: 'free slot' });
+    const broken = item({ ...strong, uid: 'b', dur: 0 });
+    expect(pickCompareTarget(cand, [weak, broken]).target).toBe(broken);
+  });
+
+  it('an equipped copy is recognised as itself', () => {
+    expect(pickCompareTarget(strong, [weak, strong])).toMatchObject({ target: strong, index: 1, isEquipped: true });
+  });
+
+  it('splits deltas into an aligned value and label, with a real minus sign', () => {
+    expect(deltaParts('armor', 4)).toEqual({ value: '+4', label: 'Armor' });
+    expect(deltaParts('crit', -2)).toEqual({ value: '−2%', label: 'Critical Chance' });
   });
 });

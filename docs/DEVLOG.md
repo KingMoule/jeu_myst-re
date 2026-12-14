@@ -837,3 +837,25 @@
   heads and bodies don't hide it), a fading crescent in classic 2D. Archers in a fight show the next arrow on the
   string; it vanishes when the shot flies and slides back. Fishers (player and adventurers) hold a pixel-art rod; the
   line hangs from the rod tip to a small bobbing float. Short hex tints are parsed right (axes were blue-tinted).
+
+## v0.82.0 — 2026-12-14 — Polish: tooltips 2 (serves: UI/UX)
+- Owner priority 2 (UI). Gear comparisons are compact by default (verdict + top 4 stat changes, "N more" hint); hold
+  Shift for every change plus the power swap, with the tooltip pinned (released on keyup/blur; touch shows it all).
+- Stat changes sit in an aligned arrow | value | stat grid with a real minus sign, readable without colour.
+- `pickCompareTarget` (ui/tooltipcompare.ts, unit-tested) picks a free copy, else the weaker of several equipped copies:
+  ready for a future multi-copy slot (today every slot holds one item).
+
+## v0.82.0 — 2026-12-14 — Adventurers help each other, Monsters 4.0, Perf 3d, QA20 (serves: adventurers, content, performance, QA)
+- Owner priority 4. Mutual aid: an adventurer losing a fight in the wilds (<50% HP) may get the nearest able, willing,
+  non-rival adventurer within 28 tiles to fight beside them (≤50 s, one per 240 s realm-wide); a win warms both bonds
+  and earns deeds and chat. Escorts: seasoned adventurers (10+ levels higher) walk a newcomer out to dangerous ground,
+  follow and fight for them, then say goodbye (one per 300 s). src/game/allies.ts, runtime-only; helpers (rescue, aid,
+  escort) are no longer pulled into parties mid-task. tests/allies.test.ts.
+- Owner priority 5. Monsters 4.0: 30% of camp leaders spawn elite (toned to ~×3.6 HP); clearing one may drop its
+  zone's camp trophy unique (4 new uniques, never in the ordinary pool). Crews focus menders first, shield-bearers last,
+  and walk round behind a guarding shield. Offline catch-up respawns camps and sends crews to clear them (own seeded
+  streams). tests/monsters4.test.ts.
+- Owner priority 3. Perf 3d: beliefs kept as hash-table objects (V8 reads them ~1.7× faster), no Object.entries in
+  tradeAtPost, per-listing gear facts cached. Bench 6 h catch-up ~1.15 → ~0.94 s, simhash unchanged.
+- QA20 (tests/qa20.test.ts, 11 scenarios). Fix: a player who died mid-rescue (respawned at full HP) counted as saved;
+  reaching town now ends a rescue quietly. knockCurve rests on NaN input.

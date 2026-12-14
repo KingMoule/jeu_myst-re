@@ -11,7 +11,7 @@ import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { snareTipHtml } from './trapping';
-import { compareGear } from './tooltipcompare';
+import { compareGear, deltaParts, pickCompareTarget } from './tooltipcompare';
 import { isTouchDevice } from './touch';
 import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
@@ -167,10 +167,11 @@ export class UI {
     // tooltips (delegated)
     this.root.addEventListener('mousemove', (e) => {
       const el = (e.target as HTMLElement).closest('[data-tip]') as HTMLElement | null;
-      if (!el) return this.hideTip();
+      // holding Shift pins the open tooltip (full comparison): leaving the item keeps it, another item replaces it
+      if (!el) return this.tipShift && this.tipShown ? undefined : this.hideTip();
       this.showTip(el.dataset.tip!, e.clientX, e.clientY);
     });
-    this.root.addEventListener('mouseleave', () => this.hideTip());
+    this.root.addEventListener('mouseleave', () => !this.tipShift && this.hideTip());
     // a scrolled panel keeps its header on top, with a backdrop once the content slides under it
     this.root.addEventListener(
       'scroll',
@@ -180,6 +181,14 @@ export class UI {
       },
       true,
     );
+    const shift = (e: KeyboardEvent) => {
+      if (e.key !== 'Shift' || this.tipShift === (e.type === 'keydown')) return;
+      this.tipShift = e.type === 'keydown';
+      if (this.tipShown) this.showTip(this.tipShown.id, this.tipShown.x, this.tipShown.y); // redraw expanded / compact
+    };
+    window.addEventListener('keydown', shift);
+    window.addEventListener('keyup', shift);
+    window.addEventListener('blur', () => (this.tipShift = false));
   }
 
   // ------------------------------------------------------------------ helpers
@@ -241,6 +250,9 @@ export class UI {
   // ------------------------------------------------------------------ tooltips
   private tipCache = new Map<string, () => string>();
   private tipId = 0;
+  /** Shift held: tooltips show the full comparison and stay pinned. */
+  private tipShift = false;
+  private tipShown: { id: string; x: number; y: number } | null = null;
   regTip(fn: () => string): string {
     const id = 't' + this.tipId++;
     this.tipCache.set(id, fn);
@@ -254,6 +266,7 @@ export class UI {
     const fn = this.tipCache.get(id);
     if (!fn) return;
     const tip = $('#tip');
+    this.tipShown = { id, x, y };
     tip.innerHTML = fn();
     tip.style.display = 'block';
     const w = tip.offsetWidth;
@@ -262,12 +275,13 @@ export class UI {
     tip.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y - h / 2)) + 'px';
   }
   hideTip() {
+    this.tipShown = null;
     $('#tip').style.display = 'none';
   }
 
   itemTip(it: Item, extra = ''): string {
     const b = BASE[it.base];
-    const eq = this.g.p.equip[b.slot];
+    const pick = pickCompareTarget(it, [this.g.p.equip[b.slot]]);
     const req = this.g.equipReq(it);
     const pw = itemPower(it);
     const rc = itemColor(it);
@@ -283,22 +297,34 @@ export class UI {
       <div class="${isBroken(it) ? 'bad' : durability(it) / maxDurability(it) < 0.25 ? 'bad' : 'dim'}">Durability ${Math.ceil(durability(it))}/${maxDurability(it)}</div>
       <div class="dim">Power ${pw} · Est. value ${fmtGold(itemValue(it))}</div>
       ${it.crafter ? `<div class="dim">Crafted by ${escapeHtml(it.crafter)}</div>` : ''}
-      ${eq?.uid === it.uid ? '<div class="dim">Equipped</div>' : this.compareTip(it, eq)}${extra ? `<div class="tip-keys">${keyHints(extra)}</div>` : ''}`;
+      ${pick.isEquipped ? '<div class="dim">Equipped</div>' : this.compareTip(it, pick.target, pick.why)}${extra ? `<div class="tip-keys">${keyHints(extra)}</div>` : ''}`;
   }
 
-  /** "vs equipped" block: one-line verdict, then the per-stat gains (green ▲) and losses (red ▼). */
-  private compareTip(it: Item, eq: Item | undefined): string {
+  /**
+   * "vs equipped" block: one-line verdict, then the per-stat gains (green +) and losses (red −) in an aligned
+   * value | stat grid. Compact by default; holding Shift (or any touch screen) shows every change and the power swap.
+   */
+  private compareTip(it: Item, eq: Item | undefined, why = ''): string {
     const c = compareGear(it, eq);
     const cls = c.verdict === 'upgrade' ? 'good' : c.verdict === 'downgrade' ? 'bad' : 'dim';
     const mark = c.verdict === 'upgrade' ? '▲' : c.verdict === 'downgrade' ? '▼' : '◆';
     const who = eq ? `<span style="color:${itemColor(eq)}">${escapeHtml(eq.name)}</span>` : `<span class="dim">nothing equipped</span>`;
-    const max = 8;
-    const lines = c.deltas
+    const touch = isTouchDevice();
+    const full = this.tipShift || touch;
+    const max = full ? Infinity : 4;
+    const rows = c.deltas
       .slice(0, max)
-      .map((d) => `<div class="${d.delta > 0 ? 'good' : 'bad'}">${d.delta > 0 ? '▲' : '▼'} ${escapeHtml(d.text)}</div>`)
+      .map((d) => {
+        const p = deltaParts(d.stat, d.delta);
+        const c = d.delta > 0 ? 'good' : 'bad';
+        return `<span class="${c}">${d.delta > 0 ? '▲' : '▼'}</span><span class="cv ${c}">${p.value}</span><span class="cl">${escapeHtml(p.label)}</span>`;
+      })
       .join('');
-    const more = c.deltas.length > max ? `<div class="dim">…and ${c.deltas.length - max} more</div>` : '';
-    return `<div class="tip-cmp"><div class="dim">vs ${who}</div><div class="${cls}"><b>${mark} ${escapeHtml(c.summary)}</b></div>${lines}${more}</div>`;
+    const hidden = c.deltas.length - Math.min(c.deltas.length, max);
+    const pw = full && eq ? `<div class="dim">Power ${Math.round(itemPower(eq))} → ${Math.round(itemPower(it))}</div>` : '';
+    const hint = touch ? '' : full ? '<div class="tip-hint">Shift held · tooltip pinned</div>' : `<div class="tip-hint">${hidden ? `…${hidden} more · ` : ''}Hold Shift: full comparison</div>`;
+    const tag = why ? ` <span class="dim">(${why})</span>` : '';
+    return `<div class="tip-cmp${full ? ' full' : ''}"><div class="dim">vs ${who}${tag}</div><div class="${cls}"><b>${mark} ${escapeHtml(c.summary)}</b></div>${rows ? `<div class="tip-deltas">${rows}</div>` : ''}${pw}${hint}</div>`;
   }
 
   /** Unique power + lore, or set pieces and bonuses. */

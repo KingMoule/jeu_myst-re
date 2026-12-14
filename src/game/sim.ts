@@ -12,7 +12,7 @@ import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
 import { avgPrice, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder } from './market';
-import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
+import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Listing, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
@@ -25,7 +25,7 @@ import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilC
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
-import { campCall } from './camps';
+import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
 import { huntersTick, riftRally } from './hunters';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
@@ -92,6 +92,32 @@ const CROP_DISHES = new Set(RECIPES.filter((r) => r.skill === 'cooking' && r.out
 /** Per adventurer: the recipes their levels and patron standing allow, with the levels and standings it was built from. */
 const knownCache = new WeakMap<AgentState, { key: number[]; list: Recipe[]; sorted: Recipe[] }>();
 /**
+ * Perf 3d: what gear shopping needs from a listed item, worked out once per listing (a listed item is not changed
+ * while it sits on the market; relisting makes a new listing). Not saved.
+ */
+const listingCache = new WeakMap<Listing, { item: Item; slot: Slot; minLvl: number; broken: boolean; power: number; wear: number }>();
+function listingFacts(l: Listing) {
+  let c = listingCache.get(l);
+  if (!c || c.item !== l.item) {
+    const it = l.item;
+    c = { item: it, slot: BASE[it.base].slot, minLvl: Math.max(1, it.ilvl - 4), broken: isBroken(it), power: itemPower(it), wear: 0.6 + 0.4 * (durability(it) / maxDurability(it)) };
+    listingCache.set(l, c);
+  }
+  return c;
+}
+/**
+ * Perf 3d: a loaded save's beliefs come out of JSON.parse as a 121-property "fast" object, which V8 reads by key
+ * about twice as slowly as the hash-table object a fresh adventurer gets. Rebuilding it by keyed stores (same keys,
+ * same order, same values) gives the faster kind; the saved state is unchanged.
+ */
+function rebuildBeliefs(a: AgentState) {
+  const b: Record<string, number> = { __: 0 };
+  for (const k in a.beliefs) b[k] = a.beliefs[k];
+  // deleting a property that is not the last one added turns the object into a hash table (V8)
+  delete b.__;
+  a.beliefs = b;
+}
+/**
  * The recipes an adventurer may craft (level reached and, for patron recipes, the secret earned), in RECIPES order, plus
  * the same list sorted best first. Perf 3c: rebuilt only when a crafting level or a patron secret changes. Shared
  * arrays: don't mutate them.
@@ -155,7 +181,10 @@ export class Sim {
     this.merchants = new Merchants(g, this, this.r);
     this.parties = new Parties(g, this, this.r);
     this.guilds = new Guilds(g, this, this.r);
-    for (const a of g.s.agents) this.index.set(a.id, a);
+    for (const a of g.s.agents) {
+      this.index.set(a.id, a);
+      rebuildBeliefs(a);
+    }
     if (!g.s.agents.length) this.seedPopulation();
     if (!g.s.rift.opensAt) g.s.rift.opensAt = g.now + 240;
   }
@@ -257,6 +286,7 @@ export class Sim {
       quitAt: this.g.now + r.range(86400 * 2, 86400 * 30),
     };
     for (const m of MATERIALS) a.beliefs[m.id] = m.baseValue * r.range(0.8, 1.25);
+    rebuildBeliefs(a);
     // starting gear
     const cl = levelForXp(a.xp.combat);
     const slots: { base: string; s: Slot }[] = [
@@ -1288,6 +1318,9 @@ export class Sim {
       }
       return;
     }
+    // camp crews get round a shield-bearer's guard instead of hammering it (camps.ts)
+    const fl = a.task.ref === CAMP_REF ? flankSpot(this.g, a, m, st.range) : null;
+    if (fl && (rt.path.length || this.walk(a, fl[0], fl[1]))) return;
     rt.path = [];
     if (rt.timer <= 0) {
       rt.timer = st.atkInterval;
@@ -1496,12 +1529,23 @@ export class Sim {
       sigilCarvedNews(g, a, carve, this.r);
       this.craftOnce(a, carve);
     }
-    for (const [id, w] of Object.entries(sigilCarverNeeds(g, a))) {
+    const carverNeeds = sigilCarverNeeds(g, a);
+    for (const id in carverNeeds) {
+      const w = carverNeeds[id];
       needs[id] = Math.max(needs[id] ?? 0, w.qty);
       maxPay[id] = Math.max(maxPay[id] ?? 0, w.pay);
     }
     // sell surplus
-    for (const [mat, q] of Object.entries(a.bag)) {
+    // (perf 3d: the bag as it was before selling, without Object.entries' array per material)
+    const bagMats: string[] = [];
+    const bagQty: number[] = [];
+    for (const mat in a.bag) {
+      bagMats.push(mat);
+      bagQty.push(a.bag[mat]);
+    }
+    for (let bi = 0; bi < bagMats.length; bi++) {
+      const mat = bagMats[bi];
+      const q = bagQty[bi];
       const keep = needs[mat] ?? 0;
       const surplus = q - keep;
       if (surplus <= 0) continue;
@@ -1532,7 +1576,8 @@ export class Sim {
       }
     }
     // buy needs
-    for (const [mat, want] of Object.entries(needs)) {
+    for (const mat in needs) {
+      const want = needs[mat];
       const have = a.bag[mat] ?? 0;
       const qty = want - have;
       if (qty <= 0) continue;
@@ -1569,15 +1614,16 @@ export class Sim {
       const worn = new Map<Slot, number>();
       for (const l of m.listings) {
         if (l.seller === a.id || l.price > budget) continue;
-        if (Math.max(1, l.item.ilvl - 4) > cl || isBroken(l.item)) continue;
-        const slot = BASE[l.item.base].slot;
+        const f = listingFacts(l);
+        if (f.minLvl > cl || f.broken) continue;
+        const slot = f.slot;
         let curP = worn.get(slot);
         if (curP === undefined) {
           const cur = a.gear[slot];
           worn.set(slot, (curP = cur ? itemPower(cur) : 0));
         }
         // worn gear is worth less to a buyer (repairs cost gold)
-        const gain = (itemPower(l.item) - curP) * (0.6 + 0.4 * (durability(l.item) / maxDurability(l.item)));
+        const gain = (f.power - curP) * f.wear;
         if (gain > 3 && (!best || gain / l.price > best.gain)) best = { id: l.id, gain: gain / l.price };
       }
       if (best) {
@@ -1776,6 +1822,7 @@ export class Sim {
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
       raidCoarse(g);
+      campCoarse(g, step);
       seasonCoarse(g);
       festivalCoarse(g);
       this.guilds.coarse(step);

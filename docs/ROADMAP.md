@@ -23,13 +23,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Population 2: next step (cap ~160) once catch-up is cheaper (Perf 3); watch gold per adventurer (wanderers).
 - [x] v0.73.0 — Adventurers × monsters 1: a nearby able adventurer comes to the aid of a wounded player in the wilds
   (bond + deed on success, rate-limited, never rivals); a fresh rift rallies up to 3 nearby adventurers at once.
-- [ ] Adventurers × monsters 2: helping each other (not only the player), escorting newcomers; × map: travel between
-  settlements/zones with visible purpose.
+- [x] v0.82.0 — Adventurers × monsters 2: adventurers losing a fight get help from a nearby friendly one; seasoned
+  adventurers escort newcomers to dangerous ground (allies.ts, runtime-only, realm-wide gaps).
+- [ ] Adventurers × map: travel between settlements/zones with visible purpose; aid/escort in offline catch-up.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
 - [x] v0.65.0 — Monsters 3.0: shield/mend/burrow behaviours, 3 new camp-only kinds.
-- [ ] Monsters 4.0: visual-check camps in classic 2D, ambushers and burrow mounds in 3D; camp events in offline
-  catch-up; elite camp leaders with uniques; agents flank shield-bearers and focus menders.
+- [x] v0.82.0 — Monsters 4.0: elite camp leaders (30%) with 4 camp-only trophy uniques, crews focus menders and flank
+  shield-bearers, camps cleared/respawned in the offline catch-up.
+- [ ] Monsters 5.0: visual-check camps in classic 2D, ambushers, burrow mounds and elite leaders in 3D; new behaviours.
 - [x] v0.62.0 — Catch-up perf: order-book index per material, avgPrice memo (~17% cheaper, identical results).
 - [x] v0.66.1 — Perf 3a: order book indexed by owner (re-pricing no longer scans ~2000 orders), belief drift with
   precomputed bounds, gear shopping prices worn gear once per slot. Same results (scripts/simhash.ts hash unchanged),
@@ -40,7 +42,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   page on return (2-day absence: no long task over ~250 ms in the browser pane).
 - [x] v0.73.1 — Perf 3c: one shared per-material price view per market instant (`priceView`, only touched materials
   recomputed), craftable recipes cached per adventurer (`knownRecipes`); identical results (simhash unchanged).
-- [ ] Perf 3d: beliefs read/write over 121 materials per visit (~4%), GC from Object.entries in tradeAtPost (~7%),
+- [x] v0.82.0 — Perf 3d (catch-up ~15-20% cheaper, simhash identical): beliefs read/write over 121 materials per visit (~4%), GC from Object.entries in tradeAtPost (~7%),
   gear shopping itemPower per listing (~2%). (The background-tab catch-up is sliced since v0.74.1.)
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
 - [x] v0.79.0 — Hover 3.0 (part): a model tinted past white also glows by the excess (`withTintGlow` on the sprite
@@ -137,7 +139,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   ui` shoots every panel, station and dialog. Icons: no Emoji 13+ (Windows 10 drew them as empty boxes: logs, ore,
   quills, snares, the gold coin…), guarded by tests/emoji.test.ts.
 - [x] v0.52.0 — Tooltips: compare with equipped gear (verdict + per-stat ▲/▼), rarity badge, key hints footer.
-- [ ] Tooltips 2: compare rings/trinkets against the weaker of two equipped; shift to hold the comparison open.
+- [x] v0.82.0 — Tooltips 2: compact comparison, Shift pins the full one; aligned deltas with real minus signs;
+  `pickCompareTarget` ready for multi-copy slots (a second ring slot would be a new idea).
 - [x] v0.47.0 — HUD feel: sliding HP bar with damage chip, smooth XP bar, low-health vignette pulse.
 - [x] v0.49.0 — HUD 2: rate-limited "+N Skill xp" popups (level-up popups already existed).
 - [x] v0.49.0 — Onboarding: the current goal points the way (ground ring, chevron, edge arrow with distance; setting).

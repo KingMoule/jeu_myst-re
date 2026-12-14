@@ -144,7 +144,7 @@ const RECOIL = 0.26;
  * first holds still at full recoil for HIT_STOP. The second value says whether the monster is frozen.
  */
 export function knockCurve(since: number, k: number): [number, boolean] {
-  if (since < 0 || k <= 0) return [0, false];
+  if (!(since >= 0) || !(k > 0)) return [0, false];
   const reach = 0.2 * k;
   const hold = k >= 1 ? HIT_STOP : 0;
   if (since < 0.04) return [reach * (since / 0.04), false];
