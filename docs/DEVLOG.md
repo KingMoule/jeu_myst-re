@@ -438,3 +438,11 @@
 - Party loot rolls: rare+ gear found in a party is rolled for (best of two for whoever it upgrades, +5 finder bonus);
   the winner announces it, a loser answers graciously or grumbles (small bond change); the player rolls too when in
   the party (chat summary + toast). Runtime-only. Tests: tests/parties2.test.ts; seasons3 generosity test de-lucked.
+
+## v0.46.0 — 2026-12-14 — Contracts 6.0: sponsored gatherings, prized gifts
+- With Trusted standing, pay 600g (ledger sink `sponsorship`) at the Contract Board to sponsor a patron's gathering:
+  announced at once, 4h cooldown, a few more guests; the sponsor earns +10 standing (+1 per guest, max +10) and
+  guests' bonds toward the player rise.
+- Each host prizes a crafted gift: Tallow Taper (Workbench), Sharing Pasty (Hearth), Hammered Toast-Cup (Forge),
+  worth 8 standing a unit; adventurers bring or buy it first, crafters make it while its gathering is announced or
+  buyers bid. Optional save fields repaired on load. Tests: tests/contracts6.test.ts.
