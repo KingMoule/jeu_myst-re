@@ -11,8 +11,8 @@ import { drawWorldBossGround } from './worldboss';
 import { drawGatheringGround } from './gathering';
 import { currentGathering } from '../game/gatherings';
 import { activeWorldBoss, telegraphs } from '../game/worldboss';
-import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveDrawables, drawDelveDark } from './delve';
-import { floorPalette } from '../game/dungeon';
+import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveAnchors, delveGround, delveLabels, delveProps, drawDelveDark, type PropHost } from './delve';
+import { floorPalette, nearAt } from '../game/dungeon';
 import { itemColor } from '../game/sets';
 import { drawFieldSoil, fieldDrawables } from './field';
 import { warrenDrawables } from './trapping';
@@ -230,6 +230,8 @@ export class Renderer implements Host3D {
   private cursor = '';
   /** Light glows, drawn after the world (and after the classic-2D night tint, so lamps shine through it). */
   private glows: { x: number; y: number; r: number; rgb: string; k: number }[] = [];
+  /** How the Hollow Stair's props draw (delve.ts): through drawSprite, the glow overlay and the 3D lamp lights. */
+  private propHost!: PropHost;
   private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string }[]>; minimapBase: HTMLCanvasElement }>();
 
   constructor(
@@ -248,6 +250,19 @@ export class Renderer implements Host3D {
       this.shake = Math.max(this.shake, 0.05);
     });
     if (!g.s.settings.classic2d && !/[?&]2d\b/.test(location.search)) this.three = World3D.create(this, canvas);
+    this.propHost = {
+      solid: !!this.three,
+      sprite: (spr, x, y, vox, at) => {
+        this.hl = at ? this.doorHl(at) : 0;
+        this.drawSprite(spr, x, y, 1, 1, undefined, vox);
+        this.hl = 0;
+      },
+      glow: (x, y, h, rgb, k, r) => {
+        const [sx, sy] = this.worldToScreen(x, y, h);
+        this.glows.push({ x: sx, y: sy, r: this.scale * r, rgb, k });
+      },
+      light: (x, y, h, rgb, k) => this.three?.lamp(x, y, h, `rgb(${rgb})`, k),
+    };
   }
 
   // ------------------------------------------------------------- 3D host
@@ -718,6 +733,7 @@ export class Renderer implements Host3D {
     const cy0 = Math.max(0, Math.floor(wy0 / CHUNK));
     const cx1 = Math.min(Math.ceil(MAP_W / CHUNK) - 1, Math.floor(wx1 / CHUNK));
     const cy1 = Math.min(Math.ceil(MAP_H / CHUNK) - 1, Math.floor(wy1 / CHUNK));
+    const inView = (x: number, y: number, pad = 2) => x > wx0 - pad && x < wx1 + pad && y > wy0 - pad && y < wy1 + pad + 1;
     if (three) three.ensureTerrain(wx0, wy0, wx1, wy1);
     else for (let cy = cy0; cy <= cy1; cy++)
       for (let cx = cx0; cx <= cx1; cx++) {
@@ -780,6 +796,8 @@ export class Renderer implements Host3D {
     // onboarding: a soft ring under the current goal's target
     const gm = this.updateGoalMarker(dt);
     if (gm) this.onGround((ctx, s) => this.goalRing(ctx, s, gm));
+    // the Hollow Stair's stairwells and pools of light (its standing props join the y-sorted drawables below)
+    if (delveAnchors(g).some(([x, y]) => inView(x, y))) this.onGround((ctx, s) => delveGround(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, !three, inView));
 
     this.hoverPick();
     // ground loot
@@ -844,7 +862,6 @@ export class Renderer implements Host3D {
     // ---- y-sorted drawables
     type D = { y: number; f: () => void };
     const list: D[] = [];
-    const inView = (x: number, y: number, pad = 2) => x > wx0 - pad && x < wx1 + pad && y > wy0 - pad && y < wy1 + pad + 1;
     // decor
     for (let cy = cy0; cy <= cy1; cy++)
       for (let cx = cx0; cx <= cx1; cx++) {
@@ -866,10 +883,7 @@ export class Renderer implements Host3D {
         const a = g.sim.byId(al.id);
         if (a && !al.down && inView(al.x, al.y)) list.push({ y: al.y, f: () => this.drawAgent(a, al) });
       }
-    if (three) {
-      // the stair's props lie on the ground: paint them there so they never cover anyone
-      for (const d of delveDrawables(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt, this.t)) if (inView(d.x, d.y)) three.useDecal(), d.f();
-    } else for (const d of delveDrawables(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t)) if (inView(d.x, d.y)) list.push(d);
+    for (const d of delveProps(g, this.t, this.propHost, inView)) list.push(d);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
     list.sort((a, b) => a.y - b.y);
     if (three && telegraphs(g).length) three.useDecal(), drawWorldBossGround(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt);
@@ -884,6 +898,7 @@ export class Renderer implements Host3D {
     }
     this.flushGlows();
     this.flushLabels(dt);
+    delveLabels(g, ctx, (x, y, h) => this.worldToScreen(x, y, h), s, inView);
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
     // projectiles (their path rides PROJ_LIFT tiles up the 2D screen: in 3D that is a height over the ground below,
@@ -1139,6 +1154,12 @@ export class Renderer implements Host3D {
     this.hl = 0;
   }
 
+  /** The highlight of a Hollow Stair prop whose tile `at` a click under the cursor would act on (as hlFor). */
+  private doorHl(at: readonly [number, number]): number {
+    const h = this.hover;
+    return h && this.pick.kind === 'door' && nearAt(h.wx, h.wy, at) ? 0.26 + Math.sin(this.t * 5) * 0.08 : 0;
+  }
+
   /** The highlight strength for `o` this frame: a gentle pulse when it is under the cursor. */
   private hlFor(o: object): number {
     return o === this.hot ? 0.26 + Math.sin(this.t * 5) * 0.08 : 0;
@@ -1185,7 +1206,7 @@ export class Renderer implements Host3D {
         const h = biome ? BRAZIER_LIGHT_H : LAMP_LIGHT_H;
         if (biome) this.drawSprite(brazierSprite(Math.floor(this.t * 6 + x * 3) & 1, flame), cx, by, 1, 1, undefined, THIN);
         else this.drawSprite(lampSprite(), cx, by, 1, 1, undefined, THIN);
-        if (this.three) this.three.lamp(cx, by - 0.1, h, biome ? `rgb(${flame})` : '#ffc27a');
+        if (this.three) this.three.lamp(cx, by - 0.1, h, biome ? `rgb(${flame})` : '#ffc27a', 1, !!biome);
         // the glow around the light (an effect: a 2D overlay at the lantern's height), brighter after dusk
         const [sx, sy] = this.worldToScreen(cx, by - 0.05, h);
         const r = this.scale * (biome ? 1.1 : 1.5 + 0.4 * this.night) * (1 + Math.sin(this.t * 3 + x) * 0.04);

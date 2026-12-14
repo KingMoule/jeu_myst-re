@@ -22,6 +22,18 @@ import { blockHeight, cornerHeight, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RE
 
 /** Lamps and braziers that get a real light (the nearest to the view centre); the rest only glow. */
 const LAMP_LIGHTS = 4;
+/** The carried torch's shadow light below ground: its height (world units) and the half-angle of its cone. */
+const TORCH_H = 2.2;
+const TORCH_CONE = 1.4;
+
+/**
+ * Whether the carried torch casts shadows: below ground, while the adaptive quality still allows shadows. It takes
+ * over from the sun's shadow there (no sun below), so the frame keeps a single shadow pass.
+ */
+export const torchShadows = (delve: boolean, quality: number) => delve && quality >= 1;
+
+/** Seconds between two embers rising from the `n` flames in view (about two a second each, a busy room capped). */
+export const emberEvery = (n: number) => (n <= 0 ? Infinity : Math.max(0.06, 0.5 / n));
 
 export interface Host3D {
   readonly world: World;
@@ -274,6 +286,12 @@ export class World3D {
   /** The torch carried below ground (and a dim lantern on the road at night). Always in the scene: a changing light
    * count recompiles every shader, so an unused light only goes dark. */
   private torch = new THREE.PointLight('#ffb070', 9, 11, 1.2);
+  /** Below ground the torch's light comes from this wide spot pointing down from it instead, so walls, props and
+   * monsters cast shadows away from the player (torchShadows). Always in the scene for the same reason as the torch;
+   * above ground it stays dark (no light reaches anything, so no shadow is sampled) and its map is never redrawn. */
+  private torchSpot = new THREE.SpotLight('#ffb070', 0, 11, TORCH_CONE, 0.3, 1.2);
+  /** Embers rising from the flames in view: the countdown to the next. */
+  private flameT = 0;
   /** Voxel particles (death bursts, gathering chips, sparks): one draw call. */
   private debris = new Debris();
   /** Unlit particles: sparks, fireflies. */
@@ -286,7 +304,7 @@ export class World3D {
   day: Daylight | null = null;
   /** Warm lights lent to the lamps nearest the view (a fixed pool: a changing light count recompiles shaders). */
   private lampLights: THREE.PointLight[] = [];
-  private lampQ: { x: number; y: number; h: number; c: THREE.Color; k: number; moths: boolean }[] = [];
+  private lampQ: { x: number; y: number; h: number; c: THREE.Color; k: number; moths: boolean; fire: boolean }[] = [];
   private lampN = 0;
   /** Lamps queued last frame (nearest first after placeLamps): moths find them at night. */
   private lampWas = 0;
@@ -394,6 +412,14 @@ export class World3D {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.025;
     this.scene.add(this.hemi, this.sun, this.sun.target, this.stations, this.torch);
+    const ts = this.torchSpot;
+    ts.castShadow = true;
+    ts.shadow.autoUpdate = false;
+    ts.shadow.mapSize.set(1024, 1024);
+    ts.shadow.bias = -0.0005;
+    ts.shadow.normalBias = 0.02;
+    ts.shadow.camera.near = 0.3;
+    this.scene.add(ts, ts.target);
     for (let i = 0; i < LAMP_LIGHTS; i++) {
       const l = new THREE.PointLight('#ffc27a', 0, 6, 1.4);
       this.lampLights.push(l);
@@ -532,17 +558,29 @@ export class World3D {
     this.sun.position.set(camX + (day ? day.sunX : -14), day ? day.sunY : 30, camY + 12);
     this.sun.target.position.set(camX, 0, camY);
     this.sun.target.updateMatrixWorld();
-    this.sun.intensity = delve ? 0.25 : day ? day.sun : 2.3;
+    // below ground the carried torch casts the shadows (torchShadows): no sun there, its shadow pass is skipped
+    const torchShade = torchShadows(delve, this.quality);
+    this.sun.shadow.autoUpdate = !torchShade;
+    this.sun.intensity = torchShade ? 0 : delve ? 0.25 : day ? day.sun : 2.3;
     this.setColor(this.sun.color, day?.sunColor ?? '#fff1dc');
-    this.hemi.intensity = delve ? 0.6 : day ? day.hemi : 1.15;
+    this.hemi.intensity = delve ? (torchShade ? 0.4 : 0.6) : day ? day.hemi : 1.15;
     this.setColor(this.hemi.color, day?.sky ?? '#dcecff');
     this.setColor(this.hemi.groundColor, day?.ground ?? '#4f4434');
     this.torch.position.set(camX + 0.3, 1.8, camY + 0.6);
     const flame = 0.92 + Math.sin(this.time * 9) * 0.04 + Math.sin(this.time * 23) * 0.04;
     // below ground the torch lights the way; above ground a dim lantern fades in after dusk
     const lantern = day ? Math.max(0, (day.night - 0.35) / 0.65) : 0;
-    this.torch.intensity = delve ? 9 * flame : 3.2 * lantern * flame;
+    // with torch shadows, a little of the torch stays a plain light (with the dimmer sky glow, the fill): shadows below
+    // are deep but never black
+    this.torch.intensity = delve ? (torchShade ? 2.5 : 9) * flame : 3.2 * lantern * flame;
     this.torch.distance = delve ? 11 : 7;
+    const ts = this.torchSpot;
+    ts.shadow.autoUpdate = torchShade;
+    ts.intensity = torchShade ? 8 * flame : 0;
+    // the flame sways a little in the hand: the shadows breathe with it
+    const sway = Math.sin(this.time * 2.3) * 0.04 + Math.sin(this.time * 5.1) * 0.02;
+    ts.position.set(camX + 0.3 + sway, TORCH_H, camY + 0.6);
+    ts.target.position.set(camX + 0.3, 0, camY + 0.6);
     this.water.visible = !delve;
     this.fadeOccluders(camX, camY, dt);
     this.lightWindows(day ? windowGlow(day.night) : 0);
@@ -560,17 +598,19 @@ export class World3D {
 
   /**
    * A lamp's light this frame: `h` its height in tiles (as on screen), `k` a strength multiplier. Only the lamps
-   * nearest the view centre get one of the pooled lights.
+   * nearest the view centre get one of the pooled lights. `fire`: an open flame (a brazier below ground): it
+   * flickers harder and sheds embers.
    */
-  lamp(x: number, y: number, h: number, color: string | THREE.Color = '#ffc27a', k = 1, moths = true) {
+  lamp(x: number, y: number, h: number, color: string | THREE.Color = '#ffc27a', k = 1, fire = false, moths = !fire) {
     let e = this.lampQ[this.lampN];
-    if (!e) this.lampQ.push((e = { x: 0, y: 0, h: 0, c: new THREE.Color(), k: 1, moths: true }));
+    if (!e) this.lampQ.push((e = { x: 0, y: 0, h: 0, c: new THREE.Color(), k: 1, moths: true, fire: false }));
     this.lampN++;
     e.x = x;
     e.y = y;
     e.h = h;
     e.k = k;
     e.moths = moths;
+    e.fire = fire;
     if (typeof color === 'string') e.c.set(color);
     else e.c.copy(color);
   }
@@ -608,13 +648,39 @@ export class World3D {
         continue;
       }
       const e = q[i];
-      const flick = 0.9 + Math.sin(this.time * 7.3 + e.x * 1.7) * 0.06 + Math.sin(this.time * 17.1 + e.y) * 0.04;
+      // an open flame gutters more than a lantern behind glass
+      const f = e.fire ? 1.6 : 1;
+      const flick = 1 - 0.1 * f + Math.sin(this.time * 7.3 + e.x * 1.7) * 0.06 * f + Math.sin(this.time * 17.1 + e.y) * 0.04 * f;
       // a bright noon needs a stronger lamp to show at all; below ground the flames do the lighting
       l.intensity = (delve ? 7 : 5) * e.k * flick * dusk;
       l.distance = delve ? 7 : 5 + 1.5 * (this.day?.night ?? 0);
       l.color.copy(e.c);
       // a little in front of the lantern, so its own glass is lit too
       l.position.set(e.x, this.groundAt(e.x, e.y) + e.h * VS, e.y + 0.35);
+    }
+  }
+
+  /** Embers rising from the open flames lit this frame (lamp(..., fire)), at a steady rate shared between them. */
+  private flameEmbers() {
+    if (this.quality < 2) return;
+    const q = this.lampQ;
+    let n = 0;
+    for (let i = 0; i < this.lampN; i++) if (q[i].fire) n++;
+    if ((this.flameT -= this.dt) > 0) return;
+    this.flameT = Math.min(1, emberEvery(n));
+    if (!n) return;
+    let k = Math.floor(Math.random() * n);
+    for (let i = 0; i < this.lampN; i++) {
+      const e = q[i];
+      if (!e.fire || k-- > 0) continue;
+      const c = e.c;
+      this.sparks.emit({
+        x: e.x + (Math.random() - 0.5) * 0.14, y: this.groundAt(e.x, e.y) + (e.h + 0.08) * VS, z: e.y + 0.1,
+        vx: (Math.random() - 0.5) * 0.12, vy: 0.45 + Math.random() * 0.35, vz: (Math.random() - 0.5) * 0.08,
+        t: 0, life: 0.7 + Math.random() * 0.7, size: 0.03 + Math.random() * 0.02, grav: -0.08, floor: -9, wob: 0.25,
+        blink: 8 + Math.random() * 6, spin: Math.random() * 6, r: 0.3 + c.r * 1.1, g: 0.15 + c.g * 1.1, b: 0.05 + c.b * 1.1,
+      });
+      return;
     }
   }
 
@@ -627,6 +693,7 @@ export class World3D {
   end() {
     if (!this.delve) this.lavaLamps();
     this.placeLamps();
+    this.flameEmbers();
     this.drawRipples();
     this.decalMesh.visible = this.decalUsed;
     if (this.decalUsed) this.decalTex.needsUpdate = true;
@@ -678,6 +745,14 @@ export class World3D {
       this.sun.shadow.map = null;
     }
     this.sun.castShadow = q >= 1;
+    const ts = this.torchSpot;
+    const tsize = q >= 2 ? 1024 : 512;
+    if (ts.shadow.mapSize.x !== tsize) {
+      ts.shadow.mapSize.set(tsize, tsize);
+      ts.shadow.map?.dispose();
+      ts.shadow.map = null;
+    }
+    ts.castShadow = q >= 1;
     // (shaders follow the shadow-casting light count on their own: three.js recompiles when the lights change)
     this.cw = 0; // re-apply the size
   }
@@ -1052,7 +1127,7 @@ export class World3D {
 
   /** Warm light over the lava pools near the view (they join the lamps' light pool). */
   private lavaLamps() {
-    for (const p of this.pools) if (this.nearView(p.x, p.y, 16, 12)) this.lamp(p.x, p.y, 0.7, this.lavaLight, Math.min(1, 0.45 + p.n * 0.05), false);
+    for (const p of this.pools) if (this.nearView(p.x, p.y, 16, 12)) this.lamp(p.x, p.y, 0.7, this.lavaLight, Math.min(1, 0.45 + p.n * 0.05), false, false);
   }
 
   private drawRipples() {
