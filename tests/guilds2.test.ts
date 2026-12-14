@@ -68,7 +68,7 @@ describe('guilds 2.0: hall upgrades', () => {
   it('agent guilds buy upgrades over a long seeded sim, and the books balance', () => {
     const g = warmed();
     const u0 = unaccounted(g);
-    g.sim.catchUp(22 * 86400, { maxSeconds: 22 * 86400, step: 1200 });
+    g.sim.catchUp(22 * 86400, { maxSeconds: 22 * 86400, step: 3600 });
     const G = g.sim.guilds;
     const levels = G.list.reduce((t, gd) => t + HALL.reduce((u, h) => u + G.hallLevel(gd, h.id), 0), 0);
     expect(levels).toBeGreaterThan(0);

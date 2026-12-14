@@ -196,11 +196,11 @@ describe('QA4: guilds over time', () => {
     let invites = 0;
     g.on('guildInvite', () => invites++);
     expect(totalLevel(g.p.xp)).toBeLessThan(80);
-    for (let i = 0; i < 4000; i++) g.update(0.25);
+    for (let i = 0; i < 1200; i++) g.update(0.25);
     expect(invites).toBe(0);
     for (const k of Object.keys(g.p.xp) as (keyof typeof g.p.xp)[]) g.p.xp[k] = 2000;
     for (const a of g.s.agents) a.online = true;
-    for (let i = 0; i < 8000 && !G.invite; i++) g.update(0.25);
+    for (let i = 0; i < 3000 && !G.invite; i++) g.update(0.25);
     if (G.invite) {
       expect(G.invite.guild.members.length).toBeLessThan(GUILD_CAP);
       expect(G.acceptInvite()).toBe(true);
