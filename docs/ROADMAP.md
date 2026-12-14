@@ -37,6 +37,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.22 — Guilds 2.0: hall upgrades (4 lines × 3, ledger `guildhall`), weekly Guild Contest with laurels, donations.
 - [x] v0.21 — Bonds: agent opinion maps (friends/rivals/player), greetings, gifts, rival undercuts, saving goals (ledger `commissions`).
 - [x] v0.20 — Attunements: per-weapon-family 3×2 trees (18 nodes), points from combat level, re-attune gold sink.
 - [x] v0.19.1 — QA on vault crafting, checkpoints, biomes, contracts 2.0; agents and broken gear.
@@ -66,5 +67,5 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.1 — world, town, 7 skills, combat with 4 techniques, loot with affixes/rarities, crafting, order-book market,
       gear listings, ~60–90 simulated adventurers with sessions/chat/trading, rifts, goals, offline catch-up,
       save/export.
-- [ ] Guilds 2.0: guild halls/upgrades bought from the bank (a real gold sink), guild vs guild contests, guild quests.
+- [ ] Guilds 3.0: guild quests, guild-vs-guild world-boss races, a visible guild hall building in town. Note: agent guild names can exceed the player's 24-char limit.
 - [x] Agents value durability (v0.19.1): skip broken listings, vendor broken gear, (broken) tag in market.
