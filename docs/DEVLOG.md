@@ -824,3 +824,18 @@
 - Tints past white now glow too: the sprite materials (instanced and batched) add the instance colour's excess over
   white as light of their own (`withTintGlow`, scaled 0.3 by day to 0.7 at night and below ground), so a hovered dark
   model, a hit flash at night and a lantern's glass stand out instead of only multiplying a dim lit colour.
+
+## v0.81.0 — 2026-12-14 — Adventurers help each other, Monsters 4.0, Perf 3d, QA20 (serves: adventurers, content, performance, QA)
+- Owner priority 4. Mutual aid: an adventurer losing a fight in the wilds (<50% HP) may get the nearest able, willing,
+  non-rival adventurer within 28 tiles to fight beside them (≤50 s, one per 240 s realm-wide); a win warms both bonds
+  and earns deeds and chat. Escorts: seasoned adventurers (10+ levels higher) walk a newcomer out to dangerous ground,
+  follow and fight for them, then say goodbye (one per 300 s). src/game/allies.ts, runtime-only; helpers (rescue, aid,
+  escort) are no longer pulled into parties mid-task. tests/allies.test.ts.
+- Owner priority 5. Monsters 4.0: 30% of camp leaders spawn elite (toned to ~×3.6 HP); clearing one may drop its
+  zone's camp trophy unique (4 new uniques, never in the ordinary pool). Crews focus menders first, shield-bearers last,
+  and walk round behind a guarding shield. Offline catch-up respawns camps and sends crews to clear them (own seeded
+  streams). tests/monsters4.test.ts.
+- Owner priority 3. Perf 3d: beliefs kept as hash-table objects (V8 reads them ~1.7× faster), no Object.entries in
+  tradeAtPost, per-listing gear facts cached. Bench 6 h catch-up ~1.15 → ~0.94 s, simhash unchanged.
+- QA20 (tests/qa20.test.ts, 11 scenarios). Fix: a player who died mid-rescue (respawned at full HP) counted as saved;
+  reaching town now ends a rescue quietly. knockCurve rests on NaN input.
