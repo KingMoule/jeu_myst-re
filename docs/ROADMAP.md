@@ -76,7 +76,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   tinted to glow in 3D, a sprite in 2D) with a warm pool of light on the ground (decal disc in 3D, deferred glow in 2D).
 - [x] v0.74.0 — Night 2.0c (part): pale moths flutter around the lamps nearest the view after dusk (3 per lamp, up to 6
   lamps, `pull` toward a home point in debris.ts; not around lava). Quality 2+.
-- [x] vNEXT — Night 2.0d (part): lanterns only outside the town walls (the lamp posts light the streets), fading in
+- [x] v0.76.0 — Night 2.0d (part): lanterns only outside the town walls (the lamp posts light the streets), fading in
   over 2 tiles past the wall (`lanternOutside`).
 - [ ] Night 2.0e: the lantern in the hand not holding a two-hander; other settlements' lamps.
 - [x] v0.68.0 — Contact shading (cheap AO): voxel models darken over their lowest 5 pixels (`aoAt`, off for held
@@ -99,7 +99,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.75.0 — Effects in 3D 3: adventurers' gathering chips (each tool landing, at most 6 bursts a second across the
   view), tiny white-gold sparks on normal hits (unlit, where the blow lands), sweep and quake rings drawn on the ground
   layer as true circles (feet, trees and walls cover them).
-- [x] vNEXT — Effects in 3D 4 (part): projectiles fly at a real height in 3D (the 2D path's lift), bolts and spits
+- [x] v0.76.0 — Effects in 3D 4 (part): projectiles fly at a real height in 3D (the 2D path's lift), bolts and spits
   trail unlit sparks and light the ground under them (a tinted ground disc, no extra lights), heal motes rise as
   green sparks. `World3D.burst(..., splash=false)` for things over the water.
 - [ ] Effects in 3D 5: mend/guard/howl as 3D shapes, arrows as thin voxel shafts.

@@ -783,7 +783,7 @@
   true circles on the ground (`groundRy` from the layer's own projection), covered by feet, trees and walls.
 - Checked headless (spark count via `--eval`, rings held on screen), classic 2D unchanged.
 
-## vNEXT — 2026-12-14 — Polish: projectiles with height, trails and glow (local session)
+## v0.76.0 — 2026-12-14 — Polish: projectiles with height, trails and glow (local session)
 - Owner priority 2 (graphics). In 3D, projectiles were drawn on the 2D path lifted up the screen, i.e. over the wrong
   ground spot: they now fly PROJ_LIFT over the ground point under them. Bolts and spits trail unlit sparks (about 50
   a second, white and their colour) and light the ground beneath them with a tinted disc on the ground layer — a
