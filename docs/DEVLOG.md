@@ -494,3 +494,11 @@
 - The trap-line sim test was luck-dependent (~2–3 lines start per 10 min, ~1 seed in 10 saw none): it now watches up
   to 40 min and stops at the first line. Trap start rate unchanged vs main (8.6% vs 8.4% per gathering pick).
 - Diag: gourd feast moves well (394 trades), pie ~3× base in one run (watch), starter draughts still cheap.
+
+## v0.51.0 — 2026-12-14 — Polish: weapons and tools in hand (local session)
+- The flat 2D weapon overlay is gone: swords, greataxes, bows, staffs and the gathering tools (axe for logging, pick for
+  mining, sickle for herbalism) are small pixel sprites (src/render/weapons.ts). In 3D they are thin voxel models
+  rotated around their grip (World3D.held: grip pivot, rotation in the sprite plane, then the usual VS stretch), held
+  at the side in front of the body; in classic 2D the same sprite is drawn rotated around the grip.
+- Checked in the browser: town crowd (staffs/axes with rarity tints), chopping a pine, classic 2D; no console errors.
+  Tests: tests/weapons.test.ts (grips on solid pixels, solid bottom rows, mirrored pivots, every weapon base mapped).

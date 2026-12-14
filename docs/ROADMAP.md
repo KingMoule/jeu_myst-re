@@ -9,7 +9,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Polish: graphics, UI/UX, general look (owner request: constant improvement, every session)
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.
-- [ ] Weapons in 3D (weaponOverlay is still a flat 2D overlay): a small voxel weapon in hand, swinging.
+- [x] v0.51.0 — Held items: weapons and gathering tools are pixel sprites (render/weapons.ts) shown as thin voxel models
+  rotated around the grip in 3D (World3D.held) and as the same rotated sprite in 2D; axe/pick/sickle per gathering
+  skill, the Greataxe shows an axe, rarity tints blades and orbs.
+- [ ] Held items 2.0: a short motion trail on big swings; bows draw an arrow; fishing rod as a model (line stays 2D).
 - [x] v0.48.0 — Lamps, braziers and banners as voxel props (both views); pooled warm point lights (4 nearest
   the view, off at quality 0) and additive glows; the gate banners wave and mirror.
 - [ ] Lit windows and lamp-lit streets at dusk (needs a day/night light cycle first: sun colour/intensity over time).
