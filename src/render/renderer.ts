@@ -12,6 +12,9 @@ import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveDrawables, drawDelveDark } f
 import { floorPalette } from '../game/dungeon';
 import { itemColor } from '../game/sets';
 import { drawFieldSoil, fieldDrawables } from './field';
+import { warrenDrawables } from './trapping';
+import { TRAP_TIER } from '../data/trapping';
+import { snareAt, snareCatches, snareNext } from '../game/trapping';
 
 /** '#rrggbb' + alpha -> rgba() string. */
 function hexA(hex: string, a: number): string {
@@ -380,6 +383,10 @@ export class Renderer {
     }
     const wb = g.delve ? null : activeWorldBoss(g);
     if (wb) dot(wb.boss.x, wb.boss.y, '#ffb347', (6 + Math.sin(this.t * 5) * 2) * (full ? 1.5 : 1));
+    if (!g.delve) for (const s of g.p.snares ?? []) {
+      const w = g.world.warrens[s.w];
+      if (w) dot(w.x + 0.5, w.y + 0.5, '#e8c890', full ? 4 : 3);
+    }
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
     if (full && !g.delve) {
       ctx.font = '12px sans-serif';
@@ -544,6 +551,7 @@ export class Renderer {
       list.push({ y: n.y + 0.95, f: () => this.drawNode(n) });
     }
     for (const d of fieldDrawables(g, (spr, x, y) => this.drawSprite(spr, x, y))) list.push(d);
+    for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
     if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
     for (const d of delveDrawables(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t)) if (inView(d.x, d.y)) list.push(d);
@@ -608,8 +616,24 @@ export class Renderer {
       const m = g.monsters.find((m) => !m.dead && Math.hypot(m.x - wx, m.y - 0.3 * m.size - wy) < 0.8 * m.size);
       if (m) this.canvas.style.cursor = 'crosshair';
       else {
-        const node = g.world.nodeAt.get(g.world.idx(Math.floor(wx), Math.floor(wy)));
-        this.canvas.style.cursor = node ? 'pointer' : 'default';
+        const ti = g.world.idx(Math.floor(wx), Math.floor(wy));
+        const node = g.world.nodeAt.get(ti);
+        const wr = g.delve ? undefined : g.world.warrenAt?.get(ti);
+        this.canvas.style.cursor = node || wr ? 'pointer' : 'default';
+        if (wr) {
+          const t = TRAP_TIER[wr.tier];
+          const s = snareAt(g, wr.i);
+          const now = Date.now();
+          let line = `Lv ${t.level} · click to set a snare`;
+          if (g.level('trapping') < t.level) line = `Needs Trapping ${t.level}`;
+          if (s) {
+            const n = snareCatches(s, t, now);
+            const nx = snareNext(s, t, now);
+            line = n > 0 ? `Your snare: ${n} catch${n > 1 ? 'es' : ''}${nx ? ` · next in ${Math.ceil(nx / 60)}m` : ' · full'} · click to collect` : `Your snare: next catch in ${Math.ceil(nx / 60)}m · click to lift`;
+          }
+          this.badge(t.name, wr.x + 0.5, wr.y - 0.7, '#e8d8a8');
+          this.badge(line, wr.x + 0.5, wr.y - 0.25, '#cfc6b0');
+        }
       }
     }
     // vignette
@@ -624,6 +648,21 @@ export class Renderer {
       ctx.fillStyle = `rgba(160,0,0,${(0.3 - hpPct) * (0.6 + Math.sin(this.t * 6) * 0.3)})`;
       ctx.fillRect(0, 0, cw, ch);
     }
+  }
+
+  /** A small label on a dark plate, centred on a world position. */
+  private badge(text: string, x: number, y: number, color: string) {
+    const ctx = this.ctx;
+    const [sx, sy] = this.worldToScreen(x, y);
+    ctx.save();
+    ctx.font = `${Math.round(9 + this.zoom * 1.2)}px sans-serif`;
+    ctx.textAlign = 'center';
+    const tw = ctx.measureText(text).width;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(Math.round(sx - tw / 2 - 3), Math.round(sy - 11), Math.round(tw + 6), 14);
+    ctx.fillStyle = color;
+    ctx.fillText(text, Math.round(sx), Math.round(sy));
+    ctx.restore();
   }
 
   private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1) {

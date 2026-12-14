@@ -112,6 +112,15 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'food_harvestpie', name: 'Harvest Pie', icon: '🥧', tier: 2, baseValue: 52, heal: 140, color: '#d8a058', desc: 'Root and barley under a golden crust. Restores health.' },
   { id: 'food_gourdfeast', name: 'Frostgourd Roast', icon: '🍲', tier: 4, baseValue: 260, heal: 560, color: '#a8d8f0', desc: 'Glowfin baked inside a hollowed gourd. Restores a great deal of health.' },
   { id: 'pot_pepperfire', name: 'Pepperfire Tonic', icon: '⚗', tier: 3, baseValue: 110, buff: { stat: 'dmgPct', value: 8, dur: 600 }, color: '#ff5a1a', desc: 'Long-burning heat. Weaker than wrathroot, but it lasts.' },
+  // critter goods (trapping) and what the Hearth and the Alembic make of them
+  { id: 'trap_quill', name: 'Thistlehog Quills', icon: '🪶', tier: 1, baseValue: 6, color: '#c8b080', desc: 'A bundle of fine quills. Thistlehogs shed them when startled, which is always.' },
+  { id: 'trap_mirevole', name: 'Mirevole Haunch', icon: '🍗', tier: 2, baseValue: 15, color: '#9a7a52', desc: 'Lean, dark meat from a marsh vole. Smells of peat until it is smoked.' },
+  { id: 'trap_emberpelt', name: 'Smoulderfox Pelt', icon: '🦊', tier: 3, baseValue: 35, color: '#e0642a', desc: 'The fur stays warm for days and singes careless fingers.' },
+  { id: 'trap_rimedown', name: 'Rimeowl Down', icon: '🤍', tier: 4, baseValue: 78, color: '#eef6ff', desc: 'Lighter than snow and colder. It drifts upward if you let go.' },
+  { id: 'pot_quillguard', name: 'Quillguard Tonic', icon: '⚗', tier: 1, baseValue: 34, buff: { stat: 'ward', value: 6, dur: 600 }, color: '#d8c890', desc: 'Your skin prickles. Blows seem to think twice.' },
+  { id: 'food_fenjerky', name: 'Fenland Jerky', icon: '🥓', tier: 2, baseValue: 48, heal: 130, color: '#8a5a3a', desc: 'Smoked mirevole with a rub of hearthroot. Chewy, salty, keeps for ever. Restores health.' },
+  { id: 'pot_emberhide', name: 'Emberhide Salve', icon: '⚗', tier: 3, baseValue: 118, buff: { stat: 'armorPct', value: 18, dur: 600 }, color: '#e07a3a', desc: 'Rubbed into the skin, it hardens like a fox pelt left by the fire.' },
+  { id: 'pot_owlsight', name: 'Owlsight Draught', icon: '⚗', tier: 4, baseValue: 240, buff: { stat: 'xpGain', value: 8, dur: 900 }, color: '#e4f0ff', desc: 'You notice everything, and remember most of it.' },
   // seasonal finds (only turn up while their season lasts, see data/seasons.ts) and the tonics brewed from them
   { id: 'sn_sapgold', name: 'Sapgold Bead', icon: '🟡', tier: 5, baseValue: 34, color: '#e8c24a', desc: 'A drop of Sapwake resin, hardened to amber. Only the waking woods weep it.' },
   { id: 'sn_kilnglass', name: 'Kilnglass Shard', icon: '🔶', tier: 5, baseValue: 38, color: '#ff9a52', desc: 'Rock the Cinderwane melted and let cool. Warm for weeks.' },

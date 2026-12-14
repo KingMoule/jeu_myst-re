@@ -24,6 +24,7 @@ import { worldBossCall, worldBossCoarse } from './worldboss';
 import { agentOffer, festivalCoarse, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
 import { agentTendYield } from './farming';
+import { agentTrapYield } from './trapping';
 import { Merchants } from './merchants';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
@@ -32,8 +33,8 @@ const SKIN = ['#f1c6a5', '#e0ac85', '#c68863', '#8d5a3b', '#5c3a24', '#f5d5b8'];
 
 const FOODS = ['food_minnow', 'food_trout', 'food_pike', 'food_glow'];
 /** Every gathering skill (data-driven: new gathering skills join automatically). */
-// cultivation is tended on the Tilled Field (doFarm), not gathered from nodes
-const GATHER_SKILLS: SkillId[] = SKILLS.filter((s) => s.kind === 'gathering' && s.id !== 'cultivation').map((s) => s.id);
+// cultivation is tended on the Tilled Field (doFarm) and trapping is done at warrens (doTrap), not from nodes
+const GATHER_SKILLS: SkillId[] = SKILLS.filter((s) => s.kind === 'gathering' && s.id !== 'cultivation' && s.id !== 'trapping').map((s) => s.id);
 /** Everything that heals when consumed, weakest first (food and draughts). */
 const HEALS: string[] = MATERIALS.filter((m) => m.heal).sort((x, y) => x.heal! - y.heal!).map((m) => m.id);
 const HEAL_POTIONS = ['pot_heal_1', 'pot_heal_2', 'pot_heal_3', 'pot_heal_4'];
@@ -126,8 +127,8 @@ export class Sim {
     const xp = emptyXp();
     const focus: Record<Personality, SkillId[]> = {
       grinder: ['combat'],
-      hunter: ['combat', 'cooking'],
-      gatherer: ['logging', 'mining', 'fishing', 'herbalism', 'cultivation'],
+      hunter: ['combat', 'cooking', 'trapping'],
+      gatherer: ['logging', 'mining', 'fishing', 'herbalism', 'cultivation', 'trapping'],
       crafter: ['smithing', 'woodcraft', 'cooking', 'alchemy', 'enchanting'],
       merchant: ['fishing', 'cooking', 'herbalism', 'alchemy', 'enchanting'],
       casual: ['combat', 'fishing', 'cultivation'],
@@ -771,6 +772,10 @@ export class Sim {
         a.task = { kind: 'farm', until: now + this.r.range(150, 420) };
         return;
       }
+      if (this.r.chance(p === 'gatherer' || p === 'hunter' ? 0.22 : 0.08) && g.world.warrens.length) {
+        a.task = { kind: 'trap', until: now + this.r.range(180, 480) };
+        return;
+      }
       a.task = { kind: 'gather', until: now + this.r.range(200, 600) };
       this.agentDrinkTonic(a, 'gather');
       return;
@@ -855,6 +860,9 @@ export class Sim {
       case 'farm':
         this.doFarm(a, rt, dt);
         break;
+      case 'trap':
+        this.doTrap(a, rt, dt);
+        break;
     }
   }
 
@@ -888,6 +896,46 @@ export class Sim {
     if (this.bagCount(a) > 60) a.task.until = 0;
     // shuffle to another row now and then
     if (this.r.chance(0.3)) this.walk(a, cx, f.by + this.r.int(0, 1));
+  }
+
+  /** Run a trap line around a warren of the best tier they can work: walk there, check snares a while, bag the catch. */
+  private doTrap(a: AgentState, rt: Runtime, dt: number) {
+    const w = this.g.world;
+    const tl = lv(a, 'trapping');
+    if (a.task.tx === undefined) {
+      const y0 = agentTrapYield(tl, 0, 0).tier;
+      const cands = w.warrens.filter((x) => x.tier === y0.tier);
+      if (!cands.length) {
+        a.task.until = 0;
+        return;
+      }
+      cands.sort((x, y) => dist(a.x, a.y, x.x, x.y) - dist(a.x, a.y, y.x, y.y));
+      const wr = cands[Math.min(cands.length - 1, this.r.int(0, 2))];
+      const ap = w.approachTile(wr.x, wr.y, a.x, a.y);
+      if (!ap || !this.walk(a, ap[0], ap[1])) {
+        a.task.until = 0;
+        return;
+      }
+      a.task.tx = wr.x;
+      a.task.ty = wr.y;
+      rt.timer = 0;
+      return;
+    }
+    if (rt.path.length) return;
+    rt.timer += dt;
+    if (rt.timer < 24) return;
+    const y = agentTrapYield(tl, rt.timer, this.r.next());
+    rt.timer = 0;
+    if (y.qty <= 0) return;
+    a.bag[y.tier.good] = (a.bag[y.tier.good] ?? 0) + y.qty;
+    this.addXp(a, 'trapping', y.xp);
+    if (this.r.chance(0.07)) this.chat(a, 'trapline', { qty: y.qty, good: MAT[y.tier.good].name, critter: y.tier.critter });
+    if (this.bagCount(a) > 60) a.task.until = 0;
+    // walk the line: move to another side of the warren now and then
+    if (this.r.chance(0.3) && a.task.ty !== undefined) {
+      const ap = w.approachTile(a.task.tx, a.task.ty, a.x + this.r.range(-3, 3), a.y + this.r.range(-3, 3));
+      if (ap) this.walk(a, ap[0], ap[1]);
+    }
   }
 
   private doGather(a: AgentState, rt: Runtime, dt: number) {
@@ -1070,12 +1118,19 @@ export class Sim {
       if (a.gold > 400 && cl >= 20) needs[cl >= 35 && a.gold > 900 ? 'pot_wrath' : 'pot_bark'] = 1;
       // veterans add a ward or a heartbeat cordial for the hardest fights
       if (cl >= 32 && a.gold > 1200) needs[cl >= 45 && a.gold > 2500 ? 'pot_heartbrew' : 'pot_ward'] = 1;
+      // goods from the trap lines: jerky for the road, a quillguard early on, an emberhide salve later
+      if (cl >= 22 && a.gold > 300) needs.food_fenjerky = 2;
+      // veterans pack a hearty roast too (otherwise only crafters' luck would ever move it)
+      if (cl >= 46 && a.gold > 2000) needs.food_gourdfeast = 2;
+      if (cl >= 10 && cl < 30 && a.gold > 200) needs.pot_quillguard = 1;
+      if (cl >= 36 && a.gold > 1000) needs.pot_emberhide = 1;
     } else if (a.personality === 'gatherer' && a.gold > 250) needs.pot_swift = 1;
     // the season's tonic is the thing to have while it lasts
     const st = seasonTonicWant(g, a, fighter);
     if (st) needs[st.id] = Math.max(needs[st.id] ?? 0, st.qty);
     // the well-off of every calling like a Clearsight Philter to speed their training
     if (a.gold > 1500 && totalLevel(a.xp) >= 60) needs.pot_sage = 1;
+    if (a.gold > 3000 && totalLevel(a.xp) >= 120) needs.pot_owlsight = 1;
     // the wealthy keep a world-boss heartstone on the mantel
     if (a.gold > 2000) needs[WB_TROPHY] = a.gold > 8000 ? 2 : 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
@@ -1468,6 +1523,10 @@ export class Sim {
       const y = agentTendYield(lv(a, 'cultivation'), dt * this.r.range(0.5, 0.9), this.r.next());
       a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
       this.addXp(a, 'cultivation', y.xp);
+    } else if ((p === 'gatherer' || p === 'hunter') && this.r.chance(0.08)) {
+      const y = agentTrapYield(lv(a, 'trapping'), dt * this.r.range(0.4, 0.8), this.r.next());
+      a.bag[y.tier.good] = (a.bag[y.tier.good] ?? 0) + y.qty;
+      this.addXp(a, 'trapping', y.xp);
     } else {
       const s = this.r.chance(0.45) ? seasonSkill(this.g) : this.r.pick(GATHER_SKILLS);
       const lvl = lv(a, s);

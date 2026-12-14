@@ -30,7 +30,7 @@ describe('cultivation', () => {
       expect(Math.floor(MAT[c.seed].baseValue * 0.35)).toBeLessThan(c.seedPrice);
     }
     const uses = RECIPES.filter((r) => r.inputs.some((i) => i.id.startsWith('crop_')));
-    expect(uses.length).toBe(3);
+    expect(uses.length).toBe(4); // + fenland jerky (trapping)
     for (const r of uses) for (const i of r.inputs) expect(MAT[i.id]).toBeTruthy();
   });
 

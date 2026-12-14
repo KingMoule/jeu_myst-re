@@ -51,6 +51,14 @@ export interface PlayerState {
   attune?: Partial<Record<'sword' | 'bow' | 'staff', string[]>>;
   /** Tilled Field plots (index = plot). Optional; filled by migrate(). */
   plots?: (PlotState | null)[];
+  /** Set snares (Trapping): warren index + real time (ms) the snare last started filling. Optional; filled by migrate(). */
+  snares?: SnareState[];
+}
+
+/** A set snare: warren index in World.warrens and the real time (ms) it started filling. */
+export interface SnareState {
+  w: number;
+  at: number;
 }
 
 /** A planted plot: crop id and the real time (ms) it was planted. */
@@ -65,7 +73,7 @@ export interface ActiveTonic {
   until: number;
 }
 
-export type AgentTaskKind = 'idle' | 'gather' | 'fight' | 'craft' | 'trade' | 'rift' | 'return' | 'farm';
+export type AgentTaskKind = 'idle' | 'gather' | 'fight' | 'craft' | 'trade' | 'rift' | 'return' | 'farm' | 'trap';
 export interface AgentTask {
   kind: AgentTaskKind;
   /** node idx / spawner idx / recipe id */

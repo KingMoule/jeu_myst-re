@@ -11,7 +11,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 - [ ] Contracts 3.0: gear contracts, patron-specific rewards (recipes/cosmetics), agents with their own patron standing.
 - [ ] Attunements 2.0: more tiers at higher combat levels, agents attune too, gathering-tool attunements.
-- [ ] New skills: Runecraft? Housing? (Cultivation shipped in v0.23.)
+- [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
+- [ ] Trapping 2.0: snare upgrades (crafted snares), rare critters, bait from crops, warren raids by monsters.
 - [ ] Cultivation 2.0: plot click should win over passive monsters on the field; more Hearthroot uses (it sits at vendor floor); crop-based quests.
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
@@ -37,6 +38,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.28 — Trapping: warrens in every zone, real-time snares, critter goods feeding alchemy/cooking, agent trap lines.
 - [x] v0.27 — Touch play: tap/drag/pinch/long-press, phone bottom-sheet panels, compact HUD.
 - [x] v0.26 — Seasons 2.0: season-opening festivals with realm offerings, seasonal tonic demand, restless gold tuned.
 - [x] v0.25 — Seasons: four 3-day world-time seasons (boosted harvest, restless monster family, seasonal finds + tonics), agent reactions.

@@ -231,3 +231,10 @@
 - Damaged plots (unknown crops, NaN or far-future timers, too many plots) are repaired on load instead of sticking.
 - Season and calling data saved ahead of the clock or negative is repaired; junk corner counters no longer log NaN
   profit. 10 seeded scenarios in tests/qa7.test.ts (offline harvest, season boundary, corners vs player, long absence).
+
+## v0.28.0 — 2026-12-14 — Trapping
+- New gathering skill: warren mounds in every zone (own critter per zone, 2 beginner warrens by the walls). Set 2→5
+  snares by level; they fill in real time, offline too, up to 10 catches, never lost; click to empty or lift.
+- Catches (Thistlehog Quills, Mirevole Haunch, Smoulderfox Pelt, Rimeowl Down) feed Quillguard Tonic, Emberhide Salve,
+  Owlsight Draught and Fenland Jerky. Adventurers run trap lines (`trap` task) and trade the goods; fighters stock
+  jerky, salves and roasts. Optional `player.snares`. Tests: tests/trapping.test.ts. Diag: gold ≈ +5% (within noise).

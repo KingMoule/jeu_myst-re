@@ -2,6 +2,7 @@ import { RNG, fbm, hash2 } from '../core/rng';
 import { NODE_DEFS, type GatherNodeDef } from '../data/items';
 import { MONSTERS, ZONES, type MonsterDef } from '../data/monsters';
 import type { StationId } from '../data/recipes';
+import { TRAP_TIERS } from '../data/trapping';
 
 export const MAP_W = 200;
 export const MAP_H = 200;
@@ -48,6 +49,14 @@ export interface Spawner {
   nextAt: number;
 }
 
+/** A warren in the wilds where a snare can be set (Trapping). Tier = the zone it sits in. */
+export interface Warren {
+  i: number;
+  x: number;
+  y: number;
+  tier: number;
+}
+
 export interface Station {
   id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field';
   name: string;
@@ -72,6 +81,9 @@ export class World {
   decor: Decor[] = [];
   /** node index by tile for click lookup */
   nodeAt = new Map<number, GatherNode>();
+  /** Trapping warrens and their lookup by tile. */
+  warrens: Warren[] = [];
+  warrenAt = new Map<number, Warren>();
 
   constructor(public seed: number) {
     this.generate();
@@ -210,6 +222,55 @@ export class World {
     this.placeHerbs(new RNG((this.seed ^ 0x4e7b51) >>> 0));
     // 9. the Tilled Field (cultivation), on open ground just outside the walls
     this.placeField();
+    // 10. trapping warrens (own RNG stream, placed last so nothing above moves)
+    this.placeWarrens(new RNG((this.seed ^ 0x7a3c91) >>> 0));
+  }
+
+  /** Can a warren sit on this tile? Open, reachable ground of zone `z`, clear of nodes, camps, the field and roads. */
+  private warrenOk(x: number, y: number, z: number) {
+    if (!this.inBounds(x, y)) return false;
+    const i = this.idx(x, y);
+    const t = this.tiles[i];
+    if (this.zone[i] !== z || !this.reach[i] || !this.walkable(x, y) || t === T.ROAD || t === T.BRIDGE || t === T.ICE || t === T.SAND) return false;
+    if (Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 4) return false;
+    if (this.nodeAt.has(i) || this.nodes.some((n) => Math.abs(n.x - x) < 2 && Math.abs(n.y - y) < 2)) return false;
+    if (this.spawners.some((s) => Math.abs(s.x - x) < 3 && Math.abs(s.y - y) < 3)) return false;
+    if (this.stations.some((s) => x >= s.bx - 1 && x <= s.bx + s.w && y >= s.by - 1 && y <= s.by + s.h)) return false;
+    return !this.warrens.some((w) => Math.hypot(w.x - x, w.y - y) < 9);
+  }
+
+  private addWarren(x: number, y: number, tier: number) {
+    const i = this.idx(x, y);
+    this.decor = this.decor.filter((d) => !(d.x === x && d.y === y));
+    const w: Warren = { i: this.warrens.length, x, y, tier };
+    this.warrens.push(w);
+    this.warrenAt.set(i, w);
+  }
+
+  /** A handful of warrens per zone (the zone's own critter), plus two beginner warrens close to the walls. */
+  private placeWarrens(r: RNG) {
+    for (const [sx, sy] of [
+      [TOWN_X - 16, TOWN_Y - 10],
+      [TOWN_X + 17, TOWN_Y + 10],
+    ])
+      for (let k = 0; k < 80; k++) {
+        const x = sx + r.int(-4, 4);
+        const y = sy + r.int(-4, 4);
+        if (!this.warrenOk(x, y, 1)) continue;
+        this.addWarren(x, y, 1);
+        break;
+      }
+    const want = [0, 6, 6, 6, 6];
+    for (const t of TRAP_TIERS) {
+      let placed = 0;
+      for (let k = 0; k < 6000 && placed < want[t.zone]; k++) {
+        const x = r.int(4, MAP_W - 5);
+        const y = r.int(4, MAP_H - 5);
+        if (!this.warrenOk(x, y, t.zone)) continue;
+        this.addWarren(x, y, t.tier);
+        placed++;
+      }
+    }
   }
 
   /** Find the nearest open 6x2 patch of grass outside the north wall for the Tilled Field (walkable, never solid). */

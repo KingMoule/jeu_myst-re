@@ -196,6 +196,8 @@ export function generateFloor(depth: number, runSeed: number): DelveFloor {
     stations: [],
     decor: [],
     nodeAt: new Map(),
+    warrens: [],
+    warrenAt: new Map(),
   });
   // instance overrides: only delve floor tiles are walkable; nothing down here is "town"
   w.walkable = (x: number, y: number) => w.inBounds(x, y) && w.tiles[w.idx(x, y)] === DT_FLOOR;

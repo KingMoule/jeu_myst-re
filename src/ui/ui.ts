@@ -8,6 +8,7 @@ import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, SLOTS, SLOT_NAMES, type Inv
 import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
+import { snareTipHtml } from './trapping';
 import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
 import { countMat, removeMat } from '../game/inventory';
@@ -70,6 +71,7 @@ export class UI {
     g.on('station', (st: Station | null) => this.openStation(st));
     g.on('contracts', () => (this.dirty.station = true));
     g.on('field', () => (this.dirty.station = true));
+    g.on('snares', () => (this.dirty.skills = true));
     g.on('delveChoice', (depths: number[]) => this.delveChoice(depths));
     for (const m of g.chat) this.appendChat(m);
   }
@@ -709,11 +711,11 @@ export class UI {
     const el = $('#skills');
     const rows = SKILLS.map((s) => {
       const lp = levelProgress(g.p.xp[s.id]);
-      const tip = this.regTip(() => `<div class="nm gold">${s.icon} ${s.name}</div><div>${s.desc}</div><hr><div>${fmtNum(lp.cur)} / ${fmtNum(lp.need)} xp</div><div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div>`);
+      const tip = this.regTip(() => `<div class="nm gold">${s.icon} ${s.name}</div><div>${s.desc}</div><hr><div>${fmtNum(lp.cur)} / ${fmtNum(lp.need)} xp</div><div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div>${s.id === 'trapping' ? snareTipHtml(g) : ''}`);
       return `<div class="skill" data-tip="${tip}"><span class="ic">${s.icon}</span><div style="flex:1"><div class="row"><span>${s.name}</span><span class="spacer"></span><b>${lp.level}</b></div><div class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></div></div></div>`;
     }).join('');
     el.innerHTML = `<h2 class="title">Skills <span class="dim" style="font-size:12px;margin-left:8px">Total level ${totalLevel(g.p.xp)}</span><button class="x" data-close>✕</button></h2>${rows}
-      <div class="dim" style="font-size:11px;margin-top:6px">Gathering: click trees, ore veins and fishing spots. Crafting: visit the Forge, Hearth and Workbench in town.</div>`;
+      <div class="dim" style="font-size:11px;margin-top:6px">Gathering: click trees, ore veins and fishing spots. Trapping: click a warren mound in the wilds. Crafting: visit the Forge, Hearth and Workbench in town.</div>`;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('skills', false);
   }
 
