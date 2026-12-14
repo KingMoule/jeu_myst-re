@@ -1,6 +1,7 @@
 import { dist } from '../core/util';
 import { HUNTER_LINES, TASK_WHAT } from '../data/hunters';
 import { ZONES } from '../data/monsters';
+import { alliesTick } from './allies';
 import { RIVAL, adjustBond, affinity } from './bonds';
 import type { Game, Monster } from './game';
 import type { AgentState } from './state';
@@ -75,7 +76,7 @@ function say(g: Game, a: AgentState, lines: string[], vars: Record<string, strin
 }
 
 /** Free enough to drop what they are doing: a plain chore, no system holding them, not crafting, not grouped. */
-function free(g: Game, a: AgentState): boolean {
+export function free(g: Game, a: AgentState): boolean {
   const k = a.task.kind;
   if (a.task.ref !== undefined) return false; // a ref marks a call (camp, raid, world boss, gathering...)
   if (k !== 'gather' && k !== 'fight' && k !== 'idle' && k !== 'trap' && k !== 'farm') return false;
@@ -98,6 +99,7 @@ function attackerNear(g: Game, self: string | null): Monster | null {
 
 /** Hook from Sim.update: rescues (checked once a second). */
 export function huntersTick(g: Game, dt: number) {
+  alliesTick(g, dt);
   const rt = hunterRuntime(g);
   rt.tick -= dt;
   if (rt.tick > 0) return;
