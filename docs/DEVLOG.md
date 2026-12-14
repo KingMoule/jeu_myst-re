@@ -663,3 +663,13 @@
   warrens, stations); the cursor is set only when it changes, cleared when the mouse leaves the canvas.
 - The hover path allocates nothing (reused pick and tint colour, cached 2D silhouettes). Headless shots: no page
   errors in 3D or 2D. Tests: tests/hover2.test.ts.
+
+## v0.66.1 — 2026-12-14 — Perf 3a: cheaper offline catch-up, same results (local session)
+- Owner priority 1 (performance; a returning player waits for the offline catch-up). Profiled a 48 h catch-up with
+  the Node CPU profiler: tradeAtPost ~55% (belief drift over all 121 materials, re-pricing scanning the whole order
+  book, gear shopping re-scoring worn gear per listing), abstractAct ~25%, pickRecipe ~10%.
+- market.ts: the order-book index also keeps orders by owner (`ordersBy`, a copy in book order); used by re-pricing
+  and by a leaving adventurer. sim.ts: belief bounds precomputed per material; worn gear power cached per slot.
+- New `scripts/simhash.ts` (npx vite-node scripts/simhash.ts): fixed clock and randomness, 6 h + 48 h catch-up and
+  2 min of play, hash of the saved state. The hash is unchanged by this release; 48 h catch-up ~5.0 s → ~4.6 s.
+  Modest: the cost is spread thin, so the next step is a chunked catch-up behind a progress bar (Perf 3b).

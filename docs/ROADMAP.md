@@ -26,7 +26,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Monsters 4.0: visual-check camps in classic 2D, ambushers and burrow mounds in 3D; camp events in offline
   catch-up; elite camp leaders with uniques; agents flank shield-bearers and focus menders.
 - [x] v0.62.0 — Catch-up perf: order-book index per material, avgPrice memo (~17% cheaper, identical results).
-- [ ] Perf 3: offline tradeAtPost/pickRecipe (~90% of catch-up), parties.canEngage in the live tick.
+- [x] v0.66.1 — Perf 3a: order book indexed by owner (re-pricing no longer scans ~2000 orders), belief drift with
+  precomputed bounds, gear shopping prices worn gear once per slot. Same results (scripts/simhash.ts hash unchanged),
+  48 h catch-up ~5.0 s → ~4.6 s on the dev laptop. Profile: tradeAtPost ~55% (beliefs drift over 121 materials alone
+  ~15%), abstractAct ~25%, pickRecipe ~10%.
+- [ ] Perf 3b: a long catch-up runs in chunks behind a progress bar instead of freezing the page; fewer belief-drift
+  passes (only materials traded since the agent's last visit); pickRecipe's recipe filter cached per agent level.
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
 - [ ] Hover 3.0: stronger tint on dark models (emissive instead of multiply), outline for station houses, hover
   adventurers once clicking one does something (inspect/trade/invite).
