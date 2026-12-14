@@ -30,6 +30,8 @@ import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite 
 const THIN: VoxelOpts = { maxHalf: 1 };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, stationTop, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
+import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, type Rect } from '../game/goalmarker';
+import { NODE_DEF } from '../data/items';
 
 /** '#rrggbb' + alpha -> rgba() string. */
 function hexA(hex: string, a: number): string {
@@ -649,6 +651,10 @@ export class Renderer implements Host3D {
       }
     });
 
+    // onboarding: a soft ring under the current goal's target
+    const gm = this.updateGoalMarker(dt);
+    if (gm) this.onGround((ctx, s) => this.goalRing(ctx, s, gm));
+
     // ground loot
     for (const l of g.loot) {
       if (l.x < wx0 - 1 || l.x > wx1 + 1 || l.y < wy0 - 1 || l.y > wy1 + 1) continue;
@@ -760,7 +766,8 @@ export class Renderer implements Host3D {
     for (const f of g.floaters) {
       const [sx, sy] = this.worldToScreen(f.x, f.y - f.t * 1.2);
       ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2);
-      ctx.font = `bold ${Math.round((f.big ? 16 : 12) + this.zoom * 1.5)}px sans-serif`;
+      ctx.font = f.small ? `${Math.round(10 + this.zoom * 1.2)}px sans-serif` : `bold ${Math.round((f.big ? 16 : 12) + this.zoom * 1.5)}px sans-serif`;
+      if (f.small) ctx.globalAlpha *= 0.85;
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(0,0,0,0.85)';
       ctx.strokeText(f.text, sx, sy);
@@ -768,6 +775,7 @@ export class Renderer implements Host3D {
       ctx.fillText(f.text, sx, sy);
     }
     ctx.globalAlpha = 1;
+    if (gm) this.goalPointer(gm, cw, ch);
     this.guildBanners();
     // station labels
     ctx.font = `bold ${Math.round(10 + this.zoom * 2)}px Georgia, serif`;
@@ -1003,6 +1011,148 @@ export class Renderer implements Host3D {
   }
 
   /** Draw queued labels: most important first, skipping any that would overlap one already placed; fades smoothly. */
+  // ------------------------------------------------------------- goal marker
+  private gm: { tgt: GoalTarget | null; at: number; x: number; y: number; a: number; key: string } = { tgt: null, at: 0, x: 0, y: 0, a: 0, key: '' };
+  /** Finds (a few times a second) and eases the current goal's target; null when there is nothing to show. */
+  private updateGoalMarker(dt: number): (GoalTarget & { a: number; h: number }) | null {
+    const g = this.g;
+    const m = this.gm;
+    const goal = !g.delve && g.s.settings.goalMarker !== false ? currentGoal(g.p.goalsDone) : undefined;
+    if (this.t >= m.at || (goal?.id ?? '') !== m.key) {
+      m.at = this.t + 0.4;
+      const key = goal?.id ?? '';
+      const tgt = goal ? findGoalTarget(goal.id, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      // a new target (or the first one) appears in place instead of gliding across the map
+      if (tgt && (!m.tgt || key !== m.key || Math.hypot(tgt.x - m.x, tgt.y - m.y) > 6)) (m.x = tgt.x), (m.y = tgt.y), (m.a = Math.min(m.a, 0.2));
+      m.tgt = tgt;
+      m.key = key;
+    }
+    const tgt = m.tgt;
+    // calm down once the player is there or already doing it
+    const act = g.action;
+    const busy = !tgt || (tgt.kind === 'monster' && act?.type === 'attack') || (tgt.kind === 'node' && act?.type === 'gather' && act.node.def.id === tgt.ref);
+    const near = tgt ? Math.hypot(tgt.x - g.p.x, tgt.y - g.p.y) < (tgt.kind === 'station' ? 2.6 : 1.8) : true;
+    const want = busy || near ? 0 : 1;
+    m.a += (want - m.a) * Math.min(1, dt * 4);
+    if (!tgt || m.a < 0.02) return null;
+    const k = Math.min(1, dt * 6);
+    m.x += (tgt.x - m.x) * k;
+    m.y += (tgt.y - m.y) * k;
+    // chevron height above the target (the 3D camera looks down more steeply, so things read shorter)
+    const flat = !this.three ? 1 : 0.6;
+    const h = tgt.kind === 'station' ? 1.1 : tgt.kind === 'monster' ? 0.9 : tgt.ref.startsWith('tree_') ? 2.1 * flat : tgt.ref.startsWith('rock_') ? 1.1 * flat : 0.75;
+    return { ...tgt, x: m.x, y: m.y, a: m.a, h };
+  }
+
+  private hudCache: { at: number; rects: Rect[] } = { at: -1, rects: [] };
+  /** Screen rectangles of the HUD panels, so the edge arrow never hides under them (refreshed twice a second). */
+  private hudRects(): Rect[] {
+    const c = this.hudCache;
+    if (this.t < c.at) return c.rects;
+    c.at = this.t + 0.5;
+    c.rects = [];
+    const cr = this.canvas.getBoundingClientRect();
+    for (const el of document.querySelectorAll<HTMLElement>('#pframe, #mapbox, #menubar, #goals, #hotbar, #actionbar, #chat, #rift, #wboss')) {
+      if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) c.rects.push({ x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height });
+    }
+    return c.rects;
+  }
+
+  private goalRing(ctx: CanvasRenderingContext2D, s: number, gm: { x: number; y: number; a: number; kind: string }) {
+    const [x, y] = this.worldToScreen(gm.x, gm.y);
+    const base = gm.kind === 'station' ? 0.55 : 0.42;
+    ctx.save();
+    ctx.lineWidth = Math.max(1.5, s * 0.05);
+    // a steady faint ring plus one slow ripple
+    ctx.strokeStyle = `rgba(255,226,150,${0.45 * gm.a})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, s * base, s * base * 0.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    const ph = (this.t * 0.6) % 1;
+    ctx.strokeStyle = `rgba(255,226,150,${0.6 * (1 - ph) * gm.a})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, s * base * (1 + ph * 0.6), s * base * 0.5 * (1 + ph * 0.6), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** A bobbing chevron over the target when on screen, a small edge arrow toward it when not. */
+  private goalPointer(gm: GoalTarget & { a: number; h: number }, cw: number, ch: number) {
+    const ctx = this.ctx;
+    const g = this.g;
+    const [gx, gy] = this.worldToScreen(gm.x, gm.y);
+    const pad = cw < 600 ? 30 : 44;
+    const onScreen = gx > pad && gx < cw - pad && gy > pad && gy < ch - pad;
+    const gold = '#ffe296';
+    ctx.save();
+    ctx.globalAlpha = 0.9 * gm.a;
+    ctx.lineJoin = 'round';
+    if (onScreen) {
+      const bob = Math.sin(this.t * 2.6) * 0.12;
+      const [x, y] = this.worldToScreen(gm.x, gm.y, gm.h + 0.35 + bob);
+      const r = Math.max(6, Math.min(11, 5 + this.zoom * 2));
+      ctx.beginPath();
+      ctx.moveTo(x - r, y - r * 0.9);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x + r, y - r * 0.9);
+      ctx.lineTo(x, y - r * 0.45);
+      ctx.closePath();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(20,14,6,0.75)';
+      ctx.stroke();
+      ctx.fillStyle = gold;
+      ctx.fill();
+    } else {
+      // direction on screen from the player toward the target (robust in 3D: project a short step, not the far point)
+      const d = Math.hypot(gm.x - g.p.x, gm.y - g.p.y) || 1;
+      const [ax, ay] = this.worldToScreen(g.p.x, g.p.y);
+      const [bx, by] = this.worldToScreen(g.p.x + ((gm.x - g.p.x) / d) * 3, g.p.y + ((gm.y - g.p.y) / d) * 3);
+      let e = edgePoint(ax, ay, bx - ax, by - ay, cw, ch, pad);
+      if (e) e = avoidRects(ax, ay, e[0], e[1], this.hudRects(), 18);
+      if (e) {
+        const ang = Math.atan2(by - ay, bx - ax);
+        const pulse = 1 + Math.sin(this.t * 2.6) * 0.06;
+        const [ex, ey] = e;
+        ctx.fillStyle = 'rgba(14,12,20,0.62)';
+        ctx.strokeStyle = 'rgba(255,226,150,0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 14 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.translate(ex, ey);
+        ctx.rotate(ang);
+        ctx.fillStyle = gold;
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.lineTo(-5, -6.5);
+        ctx.lineTo(-2.5, 0);
+        ctx.lineTo(-5, 6.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        // the target's name, on the inner side of the arrow
+        const label = `${gm.label} · ${Math.round(gm.dist)}m`;
+        ctx.font = '11px sans-serif';
+        const tw = ctx.measureText(label).width;
+        let lx = ex - Math.cos(ang) * 34;
+        let ly = ey - Math.sin(ang) * 26;
+        lx = Math.min(cw - tw / 2 - 6, Math.max(tw / 2 + 6, lx));
+        ly = Math.min(ch - 10, Math.max(14, ly));
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+        ctx.strokeText(label, lx, ly);
+        ctx.fillStyle = '#f3e6c4';
+        ctx.fillText(label, lx, ly);
+      }
+    }
+    ctx.restore();
+  }
+
   private flushLabels(dt: number) {
     const L = this.labels;
     if (!L.length && !this.labelAlpha.size) return;

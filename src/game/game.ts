@@ -85,6 +85,8 @@ export interface Floater {
   color: string;
   t: number;
   big?: boolean;
+  /** Quiet text (XP drops): smaller and softer. */
+  small?: boolean;
 }
 
 export interface Projectile {
@@ -262,8 +264,27 @@ export class Game {
   toast(text: string, color = '#ffd47a') {
     this.emit('toast', text, color);
   }
-  float(x: number, y: number, text: string, color: string, big = false) {
-    this.floaters.push({ x: x + this.r.range(-0.2, 0.2), y, text, color, t: 0, big });
+  float(x: number, y: number, text: string, color: string, big = false, small = false) {
+    this.floaters.push({ x: x + this.r.range(-0.2, 0.2), y, text, color, t: 0, big, small });
+  }
+  /** XP gained since the last XP drop, per skill (shown as small "+N Skill xp" floaters, at most about once a second). */
+  xpDrops: Partial<Record<SkillId, number>> = {};
+  private xpDropIn = 0;
+  private flushXpDrops(dt: number) {
+    this.xpDropIn -= dt;
+    if (this.xpDropIn > 0) return;
+    const ks = Object.keys(this.xpDrops) as SkillId[];
+    if (!ks.length) return;
+    ks.sort((a, b) => this.xpDrops[b]! - this.xpDrops[a]!);
+    ks.slice(0, 2).forEach((k, i) => {
+      const n = Math.round(this.xpDrops[k]!);
+      if (n < 1) return;
+      const kind = SKILL_BY_ID[k].kind;
+      const col = kind === 'combat' ? '#ffc490' : kind === 'gathering' ? '#a8ecb0' : '#b4ccff';
+      this.floaters.push({ x: this.p.x + 0.35, y: this.p.y - 1.55 - i * 0.5, text: `+${n} ${SKILL_BY_ID[k].name} xp`, color: col, t: 0, small: true });
+    });
+    this.xpDrops = {};
+    this.xpDropIn = 0.9;
   }
   addFx(kind: string, x: number, y: number) {
     this.fx.push({ kind, x, y, t: 0 });
@@ -310,7 +331,9 @@ export class Game {
   // ---------- skills ----------
   addXp(skill: SkillId, amount: number) {
     const before = this.level(skill);
-    this.p.xp[skill] += amount * (1 + this.stats.xpGain / 100) * (this.sim?.guilds.xpBoost('player', skill, amount) ?? 1);
+    const gained = amount * (1 + this.stats.xpGain / 100) * (this.sim?.guilds.xpBoost('player', skill, amount) ?? 1);
+    this.p.xp[skill] += gained;
+    if (gained > 0) this.xpDrops[skill] = (this.xpDrops[skill] ?? 0) + gained;
     const after = this.level(skill);
     this.emit('xp', skill, amount);
     if (after > before) {
@@ -1141,6 +1164,7 @@ export class Game {
     const regen = this.stats.regen + (outOfCombat ? this.stats.maxHp * 0.025 : this.stats.maxHp * 0.002);
     if (this.p.hp < this.stats.maxHp) this.p.hp = Math.min(this.stats.maxHp, this.p.hp + regen * dt);
     // visuals
+    this.flushXpDrops(dt);
     for (const f of this.floaters) f.t += dt;
     this.floaters = this.floaters.filter((f) => f.t < 1.2);
     for (const pr of this.projectiles) pr.t += dt;

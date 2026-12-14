@@ -11,6 +11,7 @@ import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { snareTipHtml } from './trapping';
 import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
+import { currentGoal } from '../game/goalmarker';
 import { countMat, removeMat } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { durability, isBroken, maxDurability, playerRepairAll, playerRepairCost, playerRepairables } from '../game/repair';
@@ -472,7 +473,7 @@ export class UI {
   private renderGoals() {
     this.dirty.goals = false;
     const g = this.g;
-    const next = GOALS.find((x) => !g.p.goalsDone.includes(x.id) && (!x.requires || g.p.goalsDone.includes(x.requires)));
+    const next = currentGoal(g.p.goalsDone);
     const el = $('#goals');
     if (!next) {
       el.style.display = 'none';
@@ -1559,6 +1560,7 @@ export class UI {
       `<h2 class="title">Settings</h2>
       <p><label><input type="checkbox" id="shownames" ${g.s.settings.showNames ? 'checked' : ''}> Show other adventurers' names</label></p>
       <p><label><input type="checkbox" id="sound" ${g.s.settings.sound !== false ? 'checked' : ''}> Sound</label> <input type="range" id="vol" min="0" max="100" value="${Math.round((g.s.settings.volume ?? 0.6) * 100)}" style="vertical-align:middle;width:120px"></p>
+      <p><label><input type="checkbox" id="goalmark" ${g.s.settings.goalMarker !== false ? 'checked' : ''}> Point the way to the current goal</label></p>
       <p><label><input type="checkbox" id="classic2d" ${g.s.settings.classic2d ? 'checked' : ''}> Classic 2D graphics</label> <span class="dim">(reloads the game)</span></p>
       <p class="dim">Your progress saves automatically every 20 seconds. You can copy a backup code to keep it safe or move to another browser.</p>
       <div class="row"><button id="exp">Copy backup code</button><button id="imp">Restore from code…</button></div>
@@ -1567,6 +1569,7 @@ export class UI {
       (m, close) => {
         ($('[data-ok]', m) as HTMLElement).onclick = close;
         ($('#shownames', m) as HTMLInputElement).onchange = (e) => (g.s.settings.showNames = (e.target as HTMLInputElement).checked);
+        ($('#goalmark', m) as HTMLInputElement).onchange = (e) => (g.s.settings.goalMarker = (e.target as HTMLInputElement).checked);
         ($('#sound', m) as HTMLInputElement).onchange = (e) => (g.s.settings.sound = (e.target as HTMLInputElement).checked);
         ($('#classic2d', m) as HTMLInputElement).onchange = (e) => {
           g.s.settings.classic2d = (e.target as HTMLInputElement).checked;
