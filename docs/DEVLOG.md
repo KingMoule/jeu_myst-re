@@ -741,3 +741,10 @@
   roofs share one shingle texture tinted by vertex colour; house fronts no longer cast (the wall behind does).
 - Town by day ~240 → ~57 calls (night ~59, wild ~52), render CPU per frame ~6.3 → ~2.4 ms (headless, software GL);
   pixel comparison of frozen frames old vs new within 1 px. `npm run shot --eval` prints the eval's result.
+## v0.73.0 — 2026-12-14 — Adventurers to the rescue, rift rallies (serves: adventurers, content)
+- Owner priority 4. A wounded player (<35% HP, hit in the last 3 s, in the wilds) may be rescued by the nearest able,
+  willing online adventurer: they drop their chore, fight the attackers up to 45 s, and on success gain bond +5 and a
+  deed (`src/game/hunters.ts`, runtime-only, 90 s realm-wide gap, rivals never come; chat lines in data/hunters.ts).
+- A fresh rift draws up to 3 nearby adventurers off their chores at once (chat from the real event).
+- Fix: camp clearers in a save are freed on the first camp tick instead of while loading (save/load/save identical).
+- Polish: adventurers' weapon swings follow their real attack timer (the blow lands with the swing). tests/hunters.test.ts.
