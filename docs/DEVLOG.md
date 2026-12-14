@@ -175,3 +175,10 @@
   technique variants, slows, on-kill effects, damage/crit multipliers. 1 point per 10 combat levels (max 3).
 - Picks kept per family (optional `player.attune`); re-attuning costs gold (ledger `attune`). Character panel section.
   Tests: tests/talents.test.ts.
+
+## v0.21.0 — 2026-12-14 — Bonds & long-term goals
+- Adventurers keep a bounded opinion map (≤8, −100..100) of agents and the player, moved only by real events
+  (parties, trades, undercuts, stolen elite kills, rift ranks, whispers). Friends group and greet, rivals sneer at
+  rare drops, fond agents gift the player cheap materials (6h cd), rivals undercut the player's asks.
+- Goals: save for a commissioned Rare piece (gold sink, ledger `commissions`) or stockpile a material; profiles show
+  friends, rivals, opinion of you and goal progress. Optional agent fields. Tests: tests/bonds.test.ts.
