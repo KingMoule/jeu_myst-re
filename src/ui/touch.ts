@@ -14,7 +14,7 @@ export function classifyGesture(dx: number, dy: number, ms: number, slop = TAP_S
 
 /** New zoom after a pinch from finger distance d0 to d1, clamped. */
 export function pinchZoom(zoom: number, d0: number, d1: number, min = 1.25, max = 4): number {
-  if (d0 <= 0 || d1 <= 0) return zoom;
+  if (!(d0 > 0 && d1 > 0) || !Number.isFinite(d0) || !Number.isFinite(d1)) return zoom;
   return Math.max(min, Math.min(max, zoom * (d1 / d0)));
 }
 
