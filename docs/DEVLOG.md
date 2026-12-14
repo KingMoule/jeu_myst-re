@@ -813,3 +813,14 @@
 - Below ground the torch casts shadows away from the player (a spotlight; the sun goes dark and skips its shadow pass
   there, so one pass per frame), stepping down with adaptive quality; braziers flicker and shed embers. Merged with
   this session's lamp moths (`lamp(..., fire, moths = !fire)`) and the quality step-up (`applyQuality` both ways).
+
+## v0.79.0 — 2026-12-14 — Polish: monsters keel over, the player reels (local session)
+- Owner priority 2 (graphics/feel). A monster drawn last frame that dies now falls instead of vanishing: it tips back
+  around its foot with a lean away from the last blow, bounces a little, lies a beat, then sinks and fades (1 s;
+  `toppleAt`, `World3D.topple` with a pooled see-through mesh for the fade; classic 2D folds the sprite down). Up to 24
+  at once, cleared when the map changes (overworld/delve).
+- The player reels away from the nearest monster on them when hurt (the knockback curve), bosses take a third of the
+  push and a crit on a boss shakes the camera. Checked headless with bodies held at set poses; tests in strike.test.ts.
+- Tints past white now glow too: the sprite materials (instanced and batched) add the instance colour's excess over
+  white as light of their own (`withTintGlow`, scaled 0.3 by day to 0.7 at night and below ground), so a hovered dark
+  model, a hit flash at night and a lantern's glass stand out instead of only multiplying a dim lit colour.

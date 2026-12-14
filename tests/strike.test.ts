@@ -30,3 +30,18 @@ describe('knockback', () => {
     expect(knockCurve(1, 0.5)).toEqual([0, false]);
   });
 });
+
+describe('death topple', () => {
+  it('tips over fast, lies still, then sinks and fades out by the end', async () => {
+    const { toppleAt, TOPPLE_FALL, TOPPLE_TIME } = await import('../src/render/renderer');
+    expect(toppleAt(0)).toEqual({ angle: 0, sink: 0, alpha: 1 });
+    const mid = toppleAt(TOPPLE_FALL / 2);
+    const down = toppleAt(TOPPLE_FALL + 0.2);
+    expect(mid.angle).toBeGreaterThan(0);
+    expect(mid.angle).toBeLessThan(down.angle); // still falling
+    expect(down.alpha).toBe(1);
+    const end = toppleAt(TOPPLE_TIME - 0.01);
+    expect(end.alpha).toBeLessThan(0.1);
+    expect(end.sink).toBeGreaterThan(0.2);
+  });
+});
