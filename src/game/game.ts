@@ -977,7 +977,8 @@ export class Game {
 
   /** The Vault's shelves are within reach of every town workbench (never from below ground). */
   vaultInReach(): boolean {
-    return !this.delve && this.world.inTown(this.p.x, this.p.y);
+    // any spot where a town station is usable counts too (stations near the edge reach past the town square)
+    return !this.delve && (this.world.inTown(this.p.x, this.p.y) || this.world.stations.some((st) => dist(this.p.x, this.p.y, st.x + 0.5, st.y + 0.5) <= 3.2));
   }
   /** Material available for crafting: bags, plus the Vault while in town. */
   craftHave(id: string): number {

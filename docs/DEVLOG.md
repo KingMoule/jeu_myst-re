@@ -164,3 +164,8 @@
   goods and draughts (separate RNG: the normal board is unchanged). Optional `rep`/`grand`/`grandsDone` fields.
 - Weekly Grand Contract from the Town Moot: 3 lines delivered piecemeal, pays gold + a Radiant Mote + standing with
   every patron. All gold in ledger `contracts` (<1% of incoming gold in diag). Tests: tests/contracts2.test.ts.
+
+## v0.19.1 — 2026-12-14 — QA: vault crafting, checkpoints, contracts
+- Fixed: edge stations (Alembic, Runestone Circle) lost Vault access a tile south of them; damaged saved checkpoints
+  are clamped to a band already reached; agents no longer buy or list broken gear (worn gear priced lower, broken
+  listings tagged). 13 seeded scenarios in tests/qa5.test.ts.

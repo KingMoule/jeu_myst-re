@@ -38,6 +38,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.19.1 — QA on vault crafting, checkpoints, biomes, contracts 2.0; agents and broken gear.
 - [x] v0.19 — Contracts 2.0: patron reputation tiers, personal commissions (T2–T4 goods, draughts), weekly Grand Contract.
 - [x] v0.18 — Hollow Stair biomes (7) + modifiers (7) every 5 depths, checkpoints and a start-depth choice.
 - [x] v0.17.1 — QA on guilds, potion quick-slot, long sims; damaged guild saves repaired.
@@ -65,4 +66,4 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
       gear listings, ~60–90 simulated adventurers with sessions/chat/trading, rifts, goals, offline catch-up,
       save/export.
 - [ ] Guilds 2.0: guild halls/upgrades bought from the bank (a real gold sink), guild vs guild contests, guild quests.
-- [ ] Agents value durability (avoid buying broken gear); block listing broken gear or show it in the listing.
+- [x] Agents value durability (v0.19.1): skip broken listings, vendor broken gear, (broken) tag in market.

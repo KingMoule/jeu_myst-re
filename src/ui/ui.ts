@@ -1176,7 +1176,7 @@ export class UI {
       .map((l) => {
         const req = g.equipReq(l.item);
         const tip = this.regTip(() => this.itemTip(l.item, `<div class="dim">Seller: ${escapeHtml(l.sellerName)}</div>`));
-        return `<tr data-tip="${tip}"><td style="color:${itemColor(l.item)}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td class="${req > cl ? 'bad' : 'dim'}">${req}</td><td>${itemPower(l.item)}</td><td class="dim">${escapeHtml(l.sellerName)}</td><td class="gold" style="text-align:right">${fmtGold(l.price)}</td><td>${l.seller === 'player' ? '<span class="dim">yours</span>' : `<button data-buyl="${l.id}" ${g.p.gold < l.price ? 'disabled' : ''}>Buy</button>`}</td></tr>`;
+        return `<tr data-tip="${tip}"><td style="color:${itemColor(l.item)}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}${isBroken(l.item) ? ' <span class="bad">(broken)</span>' : ''}</td><td class="${req > cl ? 'bad' : 'dim'}">${req}</td><td>${itemPower(l.item)}</td><td class="dim">${escapeHtml(l.sellerName)}</td><td class="gold" style="text-align:right">${fmtGold(l.price)}</td><td>${l.seller === 'player' ? '<span class="dim">yours</span>' : `<button data-buyl="${l.id}" ${g.p.gold < l.price ? 'disabled' : ''}>Buy</button>`}</td></tr>`;
       })
       .join('');
     return `${filters}<table><tr><th>Item</th><th>Req</th><th>Power</th><th>Seller</th><th style="text-align:right">Price</th><th></th></tr>${rows || '<tr><td colspan="6" class="dim">Nothing for sale.</td></tr>'}</table>`;
