@@ -1,8 +1,9 @@
 import { escapeHtml, fmtDuration } from '../core/util';
 import { MAT } from '../data/items';
+import { SEASONS } from '../data/seasons';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
-import { FEST_GOAL, FEST_MIN, activeFestival, currentSeason, ensureSeason, festivalAt, festivalGoods, festivalTop, offerValue, playerOffer, seasonDef, seasonMods } from '../game/seasons';
+import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, weaveFlourish, wearFlourish, currentSeason, ensureSeason, festivalAt, festivalGoods, festivalTop, offerValue, playerOffer, seasonDef, seasonMods } from '../game/seasons';
 
 /** One-line HUD label under the minimap (tooltip lists the modifiers). */
 export function updateSeasonHud(g: Game, el: HTMLElement) {
@@ -51,6 +52,26 @@ export function seasonRealmHtml(g: Game): string {
     <div style="font-size:11px">${seasonMods(def).map((m) => `• ${escapeHtml(m)}`).join('<br>')}</div>
     <div class="dim" style="font-size:11px">Seasonal find: <span style="color:${MAT[def.mat].color}">${MAT[def.mat].icon} ${escapeHtml(MAT[def.mat].name)}</span> (brewed at the Alembic into ${escapeHtml(MAT[def.tonic].name)})${ks ? ` · Festival keepsakes: ${ks}` : ''}</div>
     ${festivalHtml(g)}
+    ${flourishHtml(g)}
+  </div>`;
+}
+
+/** Festival flourishes: weave a spare keepsake into this season's cosmetic, and pick which one to wear. */
+function flourishHtml(g: Game): string {
+  const sv = ensureSeason(g.s);
+  const owned = sv.flair?.owned ?? [];
+  const free = keepsakesFree(g.s);
+  if (!owned.length && !free) return '';
+  const def = currentSeason(g).def;
+  const worn = sv.flair?.worn;
+  const canWeave = free > 0 && !owned.includes(def.id);
+  const chips = SEASONS.filter((d) => owned.includes(d.id))
+    .map((d) => `<button data-flourish="${d.id}" title="${escapeHtml(d.fest.flourish.desc)}" style="${worn === d.id ? `border-color:${d.color};color:${d.color}` : ''}">${d.icon} ${escapeHtml(d.fest.flourish.name)}${worn === d.id ? ' ✓' : ''}</button>`)
+    .join(' ');
+  return `<div class="flourishes" style="margin-top:6px;font-size:11px">
+    <b>Flourishes</b> <span class="dim">— keepsakes woven into something to wear${free ? ` · ${free} keepsake${free > 1 ? 's' : ''} to weave` : ''}</span>
+    <div style="margin-top:2px">${chips}${worn ? ' <button data-flourish="">Wear none</button>' : ''}</div>
+    ${canWeave ? `<div style="margin-top:3px"><button data-weave title="${escapeHtml(def.fest.flourish.desc)}">${def.icon} Weave the ${escapeHtml(def.fest.flourish.name)}</button> <span class="dim">(only while ${escapeHtml(def.name)} lasts)</span></div>` : free > 0 ? `<div class="dim">Keep your keepsake for another season's flourish.</div>` : ''}
   </div>`;
 }
 
@@ -60,6 +81,21 @@ export function bindSeason(el: HTMLElement, g: Game, rerender: () => void) {
     (b) =>
       (b.onclick = () => {
         const r = playerOffer(g, b.dataset.festOffer || undefined);
+        if (!r.ok) g.system(r.msg);
+        rerender();
+      }),
+  );
+  el.querySelectorAll<HTMLElement>('[data-flourish]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        wearFlourish(g, b.dataset.flourish || null);
+        rerender();
+      }),
+  );
+  el.querySelectorAll<HTMLElement>('[data-weave]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const r = weaveFlourish(g);
         if (!r.ok) g.system(r.msg);
         rerender();
       }),

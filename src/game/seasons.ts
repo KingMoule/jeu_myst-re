@@ -1,8 +1,10 @@
 import { MAT, NODE_DEFS } from '../data/items';
-import { SEASONS, SEASON_DEMAND_MUL, SEASON_GLUT_MUL, SEASON_GOLD_MUL, SEASON_HP_MUL, SEASON_REWARD_MUL, type SeasonDef } from '../data/seasons';
+import { FEST_LINES, SEASONS, SEASON_DEMAND_MUL, SEASON_GLUT_MUL, SEASON_GOLD_MUL, SEASON_HP_MUL, SEASON_REWARD_MUL, type SeasonDef } from '../data/seasons';
 import { SKILL_BY_ID, type SkillId } from '../data/skills';
+import { RECIPES, type Recipe } from '../data/recipes';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { ensureChronicle, type ChronicleIssue } from './chronicle';
+import { adjustBond } from './bonds';
 import type { Game, Monster } from './game';
 import type { AgentState, GameState } from './state';
 
@@ -20,6 +22,13 @@ import type { AgentState, GameState } from './state';
 export const SEASON_LEN = 3 * 86400;
 /** Weight multiplier adventurers give to the season's skill when they pick what to gather. */
 export const SEASON_SKILL_PULL = 3;
+/**
+ * Adventurers' share of the seasonal find chance. At the full rate ~90 adventurers dug up ~2700 finds a day against a
+ * few hundred brewed, so the find sat at its vendor floor (Sapgold Bead ~12g against a 34g base).
+ */
+export const AGENT_FIND_MUL = 0.8;
+/** Most an adventurer bids for the season's tonic, as a multiple of its base value. */
+export const SEASON_TONIC_CAP = 1.5;
 
 export interface SeasonSave {
   /** Absolute index (floor(time / SEASON_LEN)) of the last season turn handled. */
@@ -30,6 +39,15 @@ export interface SeasonSave {
   fest?: FestivalSave;
   /** Festival keepsakes the player has earned (optional). */
   keepsakes?: number;
+  /** Festival flourishes: cosmetics woven from keepsakes (optional). */
+  flair?: FlairSave;
+}
+
+export interface FlairSave {
+  /** Season ids whose flourish the player has woven. */
+  owned: string[];
+  /** The flourish worn now (a season id from `owned`), if any. */
+  worn?: string;
 }
 
 export interface FestivalSave {
@@ -43,6 +61,8 @@ export interface FestivalSave {
   done?: boolean;
   /** The goal was met. */
   ok?: boolean;
+  /** Times the player's generosity has warmed the town this festival (capped, see FEST_WARM_MAX). */
+  warm?: number;
 }
 
 export const seasonIndex = (t: number) => Math.floor(Math.max(0, t) / SEASON_LEN);
@@ -57,7 +77,16 @@ export function ensureSeason(s: GameState): SeasonSave {
   if (v.fest && !Number.isFinite(v.fest.pts)) v.fest.pts = 0;
   // contributor tallies must be plain numbers (a string would concatenate on the next offering)
   if (v.fest) for (const k of Object.keys(v.fest.by)) if (typeof v.fest.by[k] !== 'number' || !Number.isFinite(v.fest.by[k])) delete v.fest.by[k];
-  if (v.keepsakes !== undefined && !Number.isFinite(v.keepsakes)) v.keepsakes = 0;
+  if (v.keepsakes !== undefined && !(Number.isFinite(v.keepsakes) && v.keepsakes >= 0)) v.keepsakes = 0;
+  if (v.fest && v.fest.warm !== undefined && !(Number.isFinite(v.fest.warm) && v.fest.warm >= 0)) delete v.fest.warm;
+  if (v.flair !== undefined) {
+    const fl = v.flair;
+    if (!fl || typeof fl !== 'object' || !Array.isArray(fl.owned)) delete v.flair;
+    else {
+      fl.owned = [...new Set(fl.owned.filter((id) => typeof id === 'string' && SEASONS.some((d) => d.id === id)))];
+      if (fl.worn !== undefined && !fl.owned.includes(fl.worn)) delete fl.worn;
+    }
+  }
   return v;
 }
 
@@ -108,7 +137,8 @@ export function seasonalGather(g: Game, who: 'player' | AgentState, skill: Skill
     return Math.floor(actions * p * r.range(0.7, 1.3) + r.next());
   };
   const extra = roll(def.yieldBonus);
-  const finds = roll(def.matChance);
+  // the realm's many loggers share the woods: an adventurer turns up the find far less often than the player
+  const finds = roll(def.matChance * (who === 'player' ? 1 : AGENT_FIND_MUL));
   if (who === 'player') {
     if (extra && canAddMat(g.p.inv, yields, extra)) {
       addMat(g.p.inv, yields, extra);
@@ -149,13 +179,20 @@ const GATHER_BUFFS = new Set(['gatherSpeed', 'xpGain']);
  * How many of the season's tonic an adventurer wants to keep in the bag right now (0 = none). Fighters want the
  * combat tonics, gatherers the gathering one; only those with coin to spare bother.
  */
-export function seasonTonicWant(g: Game, a: AgentState, fighter: boolean): { id: string; qty: number } | null {
+export function seasonTonicWant(g: Game, a: AgentState, fighter: boolean): { id: string; qty: number; cap: number } | null {
   const def = currentSeason(g).def;
   const buff = MAT[def.tonic]?.buff;
   if (!buff) return null;
   const suits = fighter ? FIGHT_BUFFS.has(buff.stat) : (a.personality === 'gatherer' || a.personality === 'casual') && GATHER_BUFFS.has(buff.stat);
   if (!suits || a.gold < 160) return null;
-  return { id: def.tonic, qty: a.gold > 1500 ? 2 : 1 };
+  // a nice-to-have, not a need: nobody bids past a fair price for it (unchecked, the wealthy pinned it at 3x base)
+  return { id: def.tonic, qty: a.gold > 1500 ? 2 : 1, cap: MAT[def.tonic].baseValue * SEASON_TONIC_CAP };
+}
+
+/** The alembic recipe for the season's tonic (alchemists favour it while the season lasts). */
+export function seasonBrew(g: Game): Recipe | undefined {
+  const tonic = currentSeason(g).def.tonic;
+  return RECIPES.find((r) => r.outMat?.id === tonic);
 }
 
 // ------------------------------------------------------------------ turning
@@ -343,8 +380,132 @@ export function playerOffer(g: Game, mat?: string): { ok: boolean; pts: number; 
   addOffer(f, 'player', pts);
   g.emit('inv');
   g.say('', `${def.icon} You offered ${parts.join(', ')} to ${def.fest.name} (+${pts}).`, 'loot', def.color);
+  playerGenerous(g, f, def, pts);
   if (wasShort && f.pts >= FEST_GOAL) goalMet(g, def);
   return { ok: true, pts, msg: '' };
+}
+
+// ------------------------------------------------------------------ generosity (adventurers remember it)
+
+/** An offering at least this large is noticed by those around the festival board. */
+export const FEST_GENEROUS = 60;
+/** How many times per festival the player's offerings can warm the town (no farming bonds with crumbs). */
+export const FEST_WARM_MAX = 3;
+/** Opinion gained by each witness of a generous offering (grows with its size, up to FEST_WARM_BOND_MAX). */
+export const FEST_WARM_BOND = 3;
+export const FEST_WARM_BOND_MAX = 8;
+/** Opinion every fellow giver gains toward the most generous hand when a successful festival closes. */
+export const FEST_TOAST_BOND = 4;
+
+const warmBond = (pts: number) => Math.min(FEST_WARM_BOND_MAX, FEST_WARM_BOND + Math.floor(pts / 120));
+
+const fillFest = (tpl: string, who: string, def: SeasonDef) => tpl.split('{p}').join(who).split('{f}').join(who).split('{fest}').join(def.fest.name);
+
+/** Online adventurers who see an offering: fellow givers first, then anyone about. */
+function witnesses(g: Game, f: FestivalSave, not: string, n: number): AgentState[] {
+  const on = g.sim.online().filter((a) => a.id !== not);
+  const givers = on.filter((a) => (f.by[a.id] ?? 0) > 0);
+  const rest = on.filter((a) => !((f.by[a.id] ?? 0) > 0));
+  const out: AgentState[] = [];
+  for (const pool of [givers, rest]) {
+    const p = [...pool];
+    while (p.length && out.length < n) out.push(p.splice(g.sim.r.int(0, p.length - 1), 1)[0]);
+  }
+  return out;
+}
+
+/** The player gave a lot: a few adventurers warm to them and one says so. */
+function playerGenerous(g: Game, f: FestivalSave, def: SeasonDef, pts: number) {
+  if (pts < FEST_GENEROUS || (f.warm ?? 0) >= FEST_WARM_MAX) return;
+  f.warm = (f.warm ?? 0) + 1;
+  const seen = witnesses(g, f, 'player', pts >= 200 ? 5 : 3);
+  const d = warmBond(pts);
+  for (const a of seen) {
+    adjustBond(a, 'player', d);
+    g.sim.recordDeed(a, `Saw ${g.p.name} offer generously at ${def.fest.name}.`);
+  }
+  const voice = seen.find((a) => g.now - (a.lastChat ?? 0) > 30) ?? seen[0];
+  if (voice && !g.sim.isQuiet) {
+    voice.lastChat = g.now;
+    g.sim.queueLine(voice.name, fillFest(g.sim.r.pick(FEST_LINES.thankPlayer), g.p.name, def), g.sim.r.range(1.5, 4));
+  }
+}
+
+/** An adventurer gave a lot: a fellow giver or two warm to them (and, now and then, says so). */
+function agentGenerous(g: Game, f: FestivalSave, def: SeasonDef, giver: AgentState, pts: number) {
+  if (pts < FEST_GENEROUS) return;
+  const seen = witnesses(g, f, giver.id, 2);
+  for (const a of seen) adjustBond(a, giver.id, Math.min(4, 1 + Math.floor(pts / 60)));
+  const voice = seen[0];
+  if (voice && !g.sim.isQuiet && g.now - (voice.lastChat ?? 0) > 120 && g.sim.r.chance(0.25)) {
+    voice.lastChat = g.now;
+    g.sim.queueLine(voice.name, fillFest(g.sim.r.pick(FEST_LINES.thankAgent), giver.name, def), g.sim.r.range(3, 7));
+  }
+}
+
+/** A successful festival toasts its most generous hand; every fellow giver remembers it. */
+function toastGenerous(g: Game, f: FestivalSave, def: SeasonDef, quiet: boolean): string | null {
+  const ranked = Object.entries(f.by)
+    .filter(([id, p]) => p >= FEST_MIN && (id === 'player' || g.sim.byId(id)))
+    .sort((x, y) => y[1] - x[1]);
+  if (!ranked.length) return null;
+  const [topId] = ranked[0];
+  const name = topId === 'player' ? g.p.name : g.sim.byId(topId)!.name;
+  for (const [id] of ranked) {
+    if (id === topId || id === 'player') continue;
+    const a = g.sim.byId(id);
+    if (a) adjustBond(a, topId, FEST_TOAST_BOND);
+  }
+  if (!quiet) {
+    const on = g.sim.online().filter((a) => a.id !== topId);
+    const voice = on.find((a) => (f.by[a.id] ?? 0) > 0) ?? on[0];
+    if (voice) {
+      voice.lastChat = g.now;
+      g.sim.queueLine(voice.name, fillFest(g.sim.r.pick(FEST_LINES.toast), name, def), 5);
+    }
+  }
+  return name;
+}
+
+// ------------------------------------------------------------------ flourishes (keepsakes woven into cosmetics)
+
+/** Keepsakes not yet woven into a flourish. */
+export function keepsakesFree(s: GameState): number {
+  const sv = ensureSeason(s);
+  return Math.max(0, (sv.keepsakes ?? 0) - (sv.flair?.owned.length ?? 0));
+}
+
+/** The flourish the player wears, if any. */
+export function wornFlourish(s: GameState): SeasonDef | null {
+  const id = s.season?.flair?.worn;
+  return (id && SEASONS.find((d) => d.id === id)) || null;
+}
+
+/** Weave a spare keepsake into the current season's flourish (only while that season lasts) and wear it. */
+export function weaveFlourish(g: Game): { ok: boolean; msg: string } {
+  const sv = ensureSeason(g.s);
+  const def = currentSeason(g).def;
+  const fl = (sv.flair ??= { owned: [] });
+  if (fl.owned.includes(def.id)) return { ok: false, msg: `You already wear the ${def.fest.flourish.name} when you like.` };
+  if (keepsakesFree(g.s) <= 0) return { ok: false, msg: 'You need a festival keepsake to weave (give generously at a festival).' };
+  fl.owned.push(def.id);
+  fl.worn = def.id;
+  g.say('', `${def.icon} You weave a keepsake into the ${def.fest.flourish.name}. ${def.fest.flourish.desc}`, 'loot', def.color);
+  g.toast(`${def.icon} New flourish: ${def.fest.flourish.name}`, def.color);
+  g.emit('season', def.id);
+  return { ok: true, msg: '' };
+}
+
+/** Wear one of your flourishes (or none). */
+export function wearFlourish(g: Game, id: string | null): boolean {
+  const fl = ensureSeason(g.s).flair;
+  if (id === null) {
+    if (fl) delete fl.worn;
+    return true;
+  }
+  if (!fl?.owned.includes(id)) return false;
+  fl.worn = id;
+  return true;
 }
 
 function goalMet(g: Game, def: SeasonDef) {
@@ -380,6 +541,7 @@ export function agentOffer(g: Game, a: AgentState) {
   const wasShort = f.pts < FEST_GOAL;
   addOffer(f, a.id, pts);
   g.sim.recordDeed(a, `Offered ${best.q}x ${MAT[best.mat].name} to ${def.fest.name}.`);
+  agentGenerous(g, f, def, a, pts);
   if (!g.sim.isQuiet && a.online && pts >= 20 && g.now - (a.lastChat ?? 0) > 120 && r.chance(0.35)) {
     a.lastChat = g.now;
     const tpl = r.pick(def.fest.offerLines);
@@ -427,6 +589,8 @@ function closeFestival(g: Game, f: FestivalSave, quiet: boolean) {
       g.giveMat('player', def.tonic, 2);
       stories.push(`Thanks — ${g.p.name} gave ${Math.round(mine)} and was handed a ${def.fest.keepsake} and two ${MAT[def.tonic].name}s.`);
     }
+    const toasted = toastGenerous(g, f, def, quiet);
+    if (toasted) stories.push(`Toasted — ${toasted}, the most generous hand of all.`);
   } else stories.push(`Fell short — the town will try again next ${def.name.replace(/^The /, '')}.`);
   const c = ensureChronicle(g.s);
   const t = Math.round(g.now);
@@ -436,7 +600,7 @@ function closeFestival(g: Game, f: FestivalSave, quiet: boolean) {
     c.pending = (c.pending ?? 0) + 1;
     return;
   }
-  g.say('', `${def.icon} ${def.fest.name} ends: ${f.ok ? 'the offering was met' : 'the offering fell short'} (${Math.round(f.pts)}/${FEST_GOAL}).${f.ok && mine >= FEST_MIN ? ` You receive a ${def.fest.keepsake} and two ${MAT[def.tonic].name}s.` : ''}`, 'event', def.color);
+  g.say('', `${def.icon} ${def.fest.name} ends: ${f.ok ? 'the offering was met' : 'the offering fell short'} (${Math.round(f.pts)}/${FEST_GOAL}).${f.ok && mine >= FEST_MIN ? ` You receive a ${def.fest.keepsake} and two ${MAT[def.tonic].name}s — weave it into a flourish (Realm, R).` : ''}`, 'event', def.color);
   if (f.ok && top[0]) {
     const a = g.sim.byId(top[0].id);
     if (a?.online) g.sim.queueLine(a.name, `${def.fest.name} done and the goal met! Thank you all.`, 3);

@@ -1,3 +1,4 @@
+import { SEASONS } from '../data/seasons';
 import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gatherTuning, nextTierFind } from './attune';
 import { RNG } from '../core/rng';
 import { ELITE_KILL_LINES, ELITE_LOOT } from '../data/elites';
@@ -25,7 +26,7 @@ import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchantin
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { BAIT, TRAP_TIER } from '../data/trapping';
-import { agentOffer, festivalCoarse, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
+import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
 import { agentTendYield } from './farming';
 import { agentFillGranary, tickGranary } from './granary';
@@ -68,6 +69,8 @@ export interface Runtime {
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
 
 /** Vendor floor price for a material (what the General Goods store pays). */
+/** Seasonal finds and tonics (see tradeAtPost). */
+const SEASONAL_GOODS = new Set(SEASONS.flatMap((d) => [d.mat, d.tonic]));
 export const vendorFloor = (mat: string) => Math.max(1, Math.floor(MAT[mat].baseValue * 0.35));
 /** Beliefs stay between the vendor floor and a sane ceiling. */
 const clampBelief = (mat: string, v: number) => (Number.isFinite(v) ? Math.min(MAT[mat].baseValue * 3, Math.max(vendorFloor(mat) * 0.95, v)) : MAT[mat].baseValue);
@@ -819,6 +822,8 @@ export class Sim {
     if (!opts.length) return null;
     // prefer highest level recipe (most xp, most valuable)
     opts.sort((x, y) => y.level - x.level);
+    const sb = seasonBrew(this.g);
+    if (sb && opts.includes(sb) && this.r.chance(0.5)) return sb;
     return opts[Math.min(opts.length - 1, this.r.int(0, 2))];
   }
 
@@ -1178,7 +1183,9 @@ export class Sim {
     const cl = lv(a, 'combat');
     // beliefs drift toward the observed market
     for (const mat of MATERIALS) {
-      const avg = avgPrice(m, mat.id, now, 3600);
+      let avg = avgPrice(m, mat.id, now, 3600);
+      // seasonal goods: unfilled bids above the last trades are news too (else a glut's floor price stuck for good)
+      if (SEASONAL_GOODS.has(mat.id)) avg = Math.max(avg, bestBid(m, mat.id)?.price ?? 0);
       a.beliefs[mat.id] = clampBelief(mat.id, a.beliefs[mat.id] * 0.9 + avg * 0.1);
     }
     // a granary order they can fill from the bag beats selling those crops on the post
@@ -1198,6 +1205,8 @@ export class Sim {
     // needs
     const needs: Record<string, number> = {};
     const maxPay: Record<string, number> = {};
+    /** Seasonal goods (the tonic, and the finds bought to brew it): nice-to-haves nobody bids past a fair price for. */
+    const priceCap: Record<string, number> = {};
     const fighter = a.personality === 'grinder' || a.personality === 'hunter' || a.personality === 'casual';
     if (fighter) {
       const tier = Math.min(4, Math.max(1, tierForIlvl(cl)));
@@ -1242,7 +1251,10 @@ export class Sim {
     }
     // the season's tonic is the thing to have while it lasts
     const st = seasonTonicWant(g, a, fighter);
-    if (st) needs[st.id] = Math.max(needs[st.id] ?? 0, st.qty);
+    if (st) {
+      needs[st.id] = Math.max(needs[st.id] ?? 0, st.qty);
+      priceCap[st.id] = st.cap;
+    }
     // the well-off of every calling like a Clearsight Philter to speed their training
     if (a.gold > 1500 && totalLevel(a.xp) >= 60) needs.pot_sage = 1;
     if (a.gold > 3000 && totalLevel(a.xp) >= 120) needs.pot_owlsight = 1;
@@ -1257,6 +1269,13 @@ export class Sim {
         if (l.length < 2 || r.outMat) l.push(r);
         bySkill.set(r.skill, l);
       }
+      // the season's brew is worth stocking for, even for alchemists who have outgrown it (the tonic sells all season)
+      const sb = seasonBrew(g);
+      if (sb && lv(a, sb.skill) >= sb.level) {
+        const l = bySkill.get(sb.skill) ?? [];
+        if (!l.includes(sb)) l.unshift(sb);
+        bySkill.set(sb.skill, l);
+      }
       for (const [skill, list] of bySkill) {
         // only the crafts this agent actually practices
         if (lv(a, skill as SkillId) < 5 && a.personality !== 'crafter') continue;
@@ -1265,9 +1284,10 @@ export class Sim {
           const totalBase = r.inputs.reduce((s, i) => s + i.qty * MAT[i.id].baseValue, 0);
           const outVal = r.outMat ? avgPrice(m, r.outMat.id, now, 7200) * r.outMat.qty : totalBase * 1.8;
           for (const i of r.inputs) {
-            needs[i.id] = Math.max(needs[i.id] ?? 0, i.qty * (r.outMat ? (MAT[i.id].tier >= 5 ? 2 : 10) : 4));
+            needs[i.id] = Math.max(needs[i.id] ?? 0, i.qty * (r === sb ? 4 : r.outMat ? (MAT[i.id].tier >= 5 ? 2 : 10) : 4));
             const share = (i.qty * MAT[i.id].baseValue) / totalBase;
             maxPay[i.id] = Math.max(maxPay[i.id] ?? 0, (outVal * 0.8 * share) / i.qty);
+            if (r === sb && MAT[i.id].tier >= 5) priceCap[i.id] = (outVal * 0.8 * share) / i.qty;
           }
         }
       }
@@ -1345,6 +1365,10 @@ export class Sim {
       let price = belief * this.r.range(0.88, 1.05);
       if (ask && ask.price <= Math.max(belief * 1.15, maxPay[mat] ?? 0)) price = ask.price;
       else if (maxPay[mat] && maxPay[mat] > price) price = Math.min(maxPay[mat] * 0.9, price * 1.25);
+      if (priceCap[mat] && price > priceCap[mat]) {
+        if (!ask || ask.price > priceCap[mat]) price = priceCap[mat] * this.r.range(0.85, 1);
+        a.beliefs[mat] = clampBelief(mat, Math.min(a.beliefs[mat], priceCap[mat]));
+      }
       const budget = a.gold * 0.4;
       const q = Math.min(qty, Math.floor(budget / Math.max(0.1, price)));
       if (q <= 0) continue;
@@ -1679,6 +1703,11 @@ export class Sim {
       const def = defs[defs.length - 1];
       const actions = Math.floor((dt / (def.time + 1.2)) * this.r.range(0.5, 0.9));
       a.bag[def.yields] = (a.bag[def.yields] ?? 0) + actions;
+      // a long gathering session uses up a gathering tonic, like a live one does (they used to pile up unused)
+      if (actions > 6 && this.r.chance(0.35)) {
+        const tonic = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff && TONIC_USE.gather.includes(MAT[k].buff!.stat));
+        if (tonic && --a.bag[tonic] <= 0) delete a.bag[tonic];
+      }
       seasonalGather(this.g, a, s, def.yields, actions);
       this.addXp(a, s, def.xp * actions);
     }

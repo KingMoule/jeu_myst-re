@@ -17,6 +17,8 @@ import { warrenDrawables } from './trapping';
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
+import { wornFlourish } from '../game/seasons';
+import { drawFlourish } from './flourish';
 
 /** '#rrggbb' + alpha -> rgba() string. */
 function hexA(hex: string, a: number): string {
@@ -978,10 +980,17 @@ export class Renderer {
       this.ctx.quadraticCurveTo((ax + bx) / 2, Math.min(ay, by) - 10, bx, by);
       this.ctx.stroke();
     }
+    // a festival flourish, if one is worn (cosmetic)
+    const fl = wornFlourish(g.s);
+    if (fl) {
+      const [fx, fy] = this.worldToScreen(p.x, p.y + 0.05 - bob);
+      drawFlourish(this.ctx, fl.id, fx, fy, this.scale, this.t, g.moving);
+    }
     const ppc = g.sim.parties.colorOf('player');
     if (ppc) this.partyRing(p.x, p.y, ppc);
     const pgt = g.sim.guilds.playerGuild?.tag;
-    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${p.name}` : p.name, '#ffd75a', playerTitle(g.s) ?? undefined);
+    const pname = fl ? `${fl.icon} ${p.name} ${fl.icon}` : p.name;
+    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, '#ffd75a', playerTitle(g.s) ?? undefined);
     // action progress bar
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
