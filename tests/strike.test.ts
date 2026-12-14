@@ -15,3 +15,18 @@ describe('strike curve', () => {
     for (let t = 0.08; t < 0.4; t += 0.01) expect(strike(t + 0.01)).toBeLessThanOrEqual(strike(t));
   });
 });
+
+describe('knockback', () => {
+  it('pushes out fast, holds on a crit (hit-stop), then eases back to rest', async () => {
+    const { knockCurve, HIT_STOP } = await import('../src/render/renderer');
+    expect(knockCurve(-1, 1)).toEqual([0, false]);
+    expect(knockCurve(0.02, 0.5)[0]).toBeGreaterThan(0);
+    const [peak, frozen] = knockCurve(0.04 + HIT_STOP / 2, 1);
+    expect(frozen).toBe(true);
+    expect(peak).toBeCloseTo(0.2);
+    expect(knockCurve(0.04 + HIT_STOP / 2, 0.5)[1]).toBe(false); // only crits freeze
+    expect(knockCurve(0.2, 1)[0]).toBeLessThan(peak);
+    expect(knockCurve(1, 1)).toEqual([0, false]);
+    expect(knockCurve(1, 0.5)).toEqual([0, false]);
+  });
+});
