@@ -25,6 +25,14 @@ import { World3D, type Host3D } from './three/world3d';
 import type { VoxelOpts } from './three/voxel';
 import { heldAngle, heldSprite, toolKind, weaponKind, type HeldKind } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
+import { BASE } from '../data/items';
+
+/** 0 → 1 → 0 strike curve, `since` seconds after a blow landed: a fast strike, then an eased return. */
+export function strike(since: number): number {
+  if (!(since >= 0)) return 0;
+  if (since < 0.08) return since / 0.08;
+  return Math.max(0, 1 - (since - 0.08) / 0.32);
+}
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite } from './props';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
@@ -121,6 +129,10 @@ export class Renderer implements Host3D {
   /** Pin the day/night cycle to a phase in [0, 1) (testing, screenshots); null follows the clock. */
   dayOverride: number | null = null;
   private night = 0;
+  /** Highlight applied by drawSprite to the thing under the cursor (0 = none). */
+  private hl = 0;
+  /** What a click would hit right now (a monster or a gathering node), for the hover highlight. */
+  private hot: object | null = null;
   /** Light glows, drawn after the world (and after the classic-2D night tint, so lamps shine through it). */
   private glows: { x: number; y: number; r: number; rgb: string; k: number }[] = [];
   private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string }[]>; minimapBase: HTMLCanvasElement }>();
@@ -712,6 +724,7 @@ export class Renderer implements Host3D {
       }
     }
 
+    this.hot = this.hoverPick();
     // ---- y-sorted drawables
     type D = { y: number; f: () => void };
     const list: D[] = [];
@@ -924,7 +937,10 @@ export class Renderer implements Host3D {
 
   /** `tint` (3D only) multiplies the model's colours: above 1 it glows (hit flash). */
   private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color, vox?: VoxelOpts) {
-    if (this.three) return this.three.sprite(spr, x, y, scaleMul, alpha, tint, vox);
+    if (this.three) {
+      if (this.hl > 0) tint = (tint ? tint.clone() : new Color(1, 1, 1)).multiplyScalar(1 + this.hl);
+      return this.three.sprite(spr, x, y, scaleMul, alpha, tint, vox);
+    }
     const ctx = this.ctx;
     const z = this.zoom * scaleMul;
     const [sx, sy] = this.worldToScreen(x, y);
@@ -932,7 +948,35 @@ export class Renderer implements Host3D {
     const h = spr.height * z;
     if (alpha !== 1) ctx.globalAlpha = alpha;
     ctx.drawImage(spr, Math.round(sx - w / 2), Math.round(sy - h), w, h);
-    if (alpha !== 1) ctx.globalAlpha = 1;
+    if (this.hl > 0) {
+      // the same sprite again, added on top: a soft brightening
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(1, this.hl * 0.8) * alpha;
+      ctx.drawImage(spr, Math.round(sx - w / 2), Math.round(sy - h), w, h);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (alpha !== 1 || this.hl > 0) ctx.globalAlpha = 1;
+  }
+
+  /** What a click would hit right now (mirrors Game.clickWorld): a monster first, else the gathering node there. */
+  private hoverPick(): object | null {
+    const h = this.hover;
+    if (!h) return null;
+    const g = this.g;
+    let best: Monster | null = null;
+    let bd = 0.9;
+    for (const m of g.monsters) {
+      if (m.dead) continue;
+      const d = Math.hypot(m.x - h.wx, m.y - 0.3 * m.size - h.wy) / m.size;
+      if (d < bd) ((bd = d), (best = m));
+    }
+    if (best || g.delve) return best;
+    return g.world.nodeAt.get(g.world.idx(Math.floor(h.wx), Math.floor(h.wy))) ?? null;
+  }
+
+  /** The highlight strength for `o` this frame: a gentle pulse when it is under the cursor. */
+  private hlFor(o: object): number {
+    return o === this.hot ? 0.26 + Math.sin(this.t * 5) * 0.08 : 0;
   }
 
   private shadow(x: number, y: number, r: number) {
@@ -989,6 +1033,15 @@ export class Renderer implements Host3D {
   }
 
   private drawNode(n: { def: { id: string; skill: string }; x: number; y: number; charges: number }) {
+    this.hl = n.charges > 0 ? this.hlFor(n) : 0;
+    try {
+      this.drawNodeModel(n);
+    } finally {
+      this.hl = 0;
+    }
+  }
+
+  private drawNodeModel(n: { def: { id: string; skill: string }; x: number; y: number; charges: number }) {
     const cx = n.x + 0.5;
     const by = n.y + 1;
     const dep = n.charges <= 0;
@@ -1315,18 +1368,32 @@ export class Renderer implements Host3D {
     this.ctx.beginPath();
     this.ctx.ellipse(sx, sy, this.scale * 0.36, this.scale * 0.14, 0, 0, Math.PI * 2);
     this.ctx.stroke();
+    // a crisp strike (and a step into it, for melee) right when a blow lands, instead of an endless wave
+    let lx = 0;
+    let ly = 0;
+    let strikeK = 0;
+    const act = g.action;
+    if (act?.type === 'attack' && !act.monster.dead) {
+      const spd = g.buffs.trance > g.now ? 1.5 : 1;
+      strikeK = strike(g.stats.atkInterval / spd - g.atkTimer);
+      const dx = act.monster.x - p.x;
+      const dy = act.monster.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const melee = (p.equip.weapon ? (BASE[p.equip.weapon.base]?.range ?? 1.3) : 1.3) < 2;
+      const push = (melee ? 0.1 : -0.04) * strikeK;
+      if (!melee || d < 2.4) ((lx = (dx / d) * push), (ly = (dy / d) * push));
+    }
     const helm = p.equip.head ? '#9aa0a8' : undefined;
     const tunic = p.equip.chest ? shade(['#8a6a3a', '#b87333', '#8d8d95', '#3f6fd1', '#d8d2ff'][p.equip.chest.tier] ?? '#2e5a8b', -0.1) : '#2e5a8b';
     const bob = g.moving ? Math.abs(Math.sin(this.t * 10)) * 0.05 : 0;
     const spr = humanSprite(tunic, '#6b4423', '#f1c6a5', frame, g.face < 0, helm);
-    this.drawSprite(spr, p.x, p.y + 0.05 - bob, 1, g.invuln > 0 ? 0.5 + Math.sin(this.t * 20) * 0.3 : 1);
+    this.drawSprite(spr, p.x + lx, p.y + 0.05 - bob + ly, 1, g.invuln > 0 ? 0.5 + Math.sin(this.t * 20) * 0.3 : 1);
     const wk = weaponKind(p.equip.weapon?.base);
-    const attacking = g.action?.type === 'attack' || g.action?.type === 'gather';
-    const swing = attacking ? Math.max(0, Math.sin(this.t * 9)) : 0;
+    const swing = act?.type === 'attack' ? strikeK : act?.type === 'gather' ? Math.max(0, Math.sin(this.t * 9)) : 0;
     const gathering = g.action?.type === 'gather' ? g.action.node.def.skill : undefined;
     const held = gathering ? toolKind(gathering, wk) : wk;
     const tint = p.equip.weapon && held === wk ? RARITY_COLORS[p.equip.weapon.rarity] : '#ccc';
-    this.weaponOverlay(p.x, p.y, g.face, held, swing, tint);
+    this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint);
     if (g.action?.type === 'gather' && g.action.node.def.skill === 'fishing') {
       const n = g.action.node;
       const [ax, ay] = this.worldToScreen(p.x + g.face * 0.3, p.y - 0.8);
@@ -1410,7 +1477,10 @@ export class Renderer implements Host3D {
     }
     if (m.elite) this.eliteAura(m, spr, bob);
     const tint = !this.three ? undefined : m.flash > 0 ? FLASH : m.elite ? new Color(1, 1, 1).lerp(new Color(m.elite.color), 0.3).multiplyScalar(1.25) : undefined;
-    this.drawSprite(spr, m.x, m.y + 0.05 + bob, m.size * (m.boss ? 1 : 1), 1, tint);
+    const [lx, ly] = this.monsterLunge(m);
+    this.hl = this.hlFor(m);
+    this.drawSprite(spr, m.x + lx, m.y + 0.05 + bob + ly, m.size * (m.boss ? 1 : 1), 1, tint);
+    this.hl = 0;
     if (m.flash > 0 && !this.three) {
       const z = this.zoom * m.size;
       const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob);
@@ -1438,6 +1508,21 @@ export class Renderer implements Host3D {
     const pl = this.g.level('combat');
     const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
     if (m.boss || this.zoom > 2.0) this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m));
+  }
+
+  /** A melee monster's hop toward its target right after it strikes. */
+  private monsterLunge(m: Monster): [number, number] {
+    if (!m.target || m.def.ranged) return [0, 0];
+    const k = strike((m.boss ? 1.3 : 1.6) * (m.elite?.atkMul ?? 1) - m.atkTimer);
+    if (k <= 0) return [0, 0];
+    const t = m.target === 'player' ? this.g.p : this.g.sim.byId(m.target);
+    if (!t) return [0, 0];
+    const dx = t.x - m.x;
+    const dy = t.y - m.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 0.05 || d > 1.2 + m.size * 0.5) return [0, 0];
+    const push = 0.12 * m.size * k;
+    return [(dx / d) * push, (dy / d) * push];
   }
 
   /** Label priority boost for the player's current target and for monsters fighting them. */
