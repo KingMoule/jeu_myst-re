@@ -994,24 +994,41 @@ export class World3D {
     this.v.set(x, this.groundAt(x, y), y);
     this.sc.set(scale, scale * VS, scale);
     this.m4.compose(this.v, this.q, this.sc);
-    if (alpha < 0.98) {
-      let g = this.ghosts[this.ghostN];
-      if (!g) {
-        g = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }));
-        this.ghosts.push(g);
-        this.scene.add(g);
-      }
-      this.ghostN++;
-      g.geometry = geo;
-      g.visible = true;
-      (g.material as THREE.MeshLambertMaterial).opacity = Math.max(0, alpha);
-      (g.material as THREE.MeshLambertMaterial).color.copy(tint ?? this.col.setRGB(1, 1, 1));
-      g.matrixAutoUpdate = false;
-      g.matrix.copy(this.m4);
-      g.matrixWorldNeedsUpdate = true;
-      return;
-    }
+    if (alpha < 0.98) return this.ghost(geo, alpha, tint);
     this.instance(geo, tint);
+  }
+
+  /**
+   * A model keeling over (a monster's death): tipped `back` radians backwards around its foot (it falls flat, away from
+   * the camera), leaning `side` radians in the sprite plane, sunk `sink` tiles into the ground and faded to `alpha`.
+   */
+  topple(spr: HTMLCanvasElement, x: number, y: number, scale: number, back: number, side: number, sink: number, alpha: number, opts?: VoxelOpts) {
+    if (!spr.width || !spr.height || alpha <= 0.01) return;
+    const geo = voxelGeometry(spr, opts);
+    this.m4.makeRotationZ(side);
+    this.m4.premultiply(this.m4b.makeRotationX(-back));
+    this.m4.premultiply(this.m4b.makeScale(scale, scale * VS, scale));
+    this.m4.premultiply(this.m4b.makeTranslation(x, this.groundAt(x, y) - sink, y));
+    if (alpha < 0.98) return this.ghost(geo, alpha);
+    this.instance(geo);
+  }
+
+  /** A see-through model at this.m4 this frame (pooled meshes: transparency cannot share an instanced batch). */
+  private ghost(geo: THREE.BufferGeometry, alpha: number, tint?: THREE.Color) {
+    let g = this.ghosts[this.ghostN];
+    if (!g) {
+      g = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }));
+      this.ghosts.push(g);
+      this.scene.add(g);
+    }
+    this.ghostN++;
+    g.geometry = geo;
+    g.visible = true;
+    (g.material as THREE.MeshLambertMaterial).opacity = Math.max(0, alpha);
+    (g.material as THREE.MeshLambertMaterial).color.copy(tint ?? this.col.setRGB(1, 1, 1));
+    g.matrixAutoUpdate = false;
+    g.matrix.copy(this.m4);
+    g.matrixWorldNeedsUpdate = true;
   }
 
   /** A burst of voxel particles from world (x, y), `h` tiles above the ground (`unlit`: sparks that glow). */
