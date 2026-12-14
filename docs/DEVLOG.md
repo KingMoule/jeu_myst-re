@@ -95,3 +95,7 @@
   (add an affix, lv25) or Ascend (chance-based rarity upgrade up to Legendary, lv40; Epic→Legendary costs a Rift Ember).
 - Agents disenchant junk instead of vendoring it, trade motes and enchant their own gear (chat/deeds on real ascends).
   No gold changes hands. Tests: tests/enchanting.test.ts; diag shows all motes trading.
+
+## v0.11.1 — 2026-12-14 — Test stability
+- The 30-day economy test pins Date.now (which seeds the sim/game RNGs) so it is reproducible; it flaked on CI when
+  rare top-tier goods happened not to trade in an unlucky realm. Follow-ups added to the roadmap.
