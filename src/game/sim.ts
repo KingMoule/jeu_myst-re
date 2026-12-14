@@ -79,6 +79,10 @@ const clampBelief = (mat: string, v: number) => (Number.isFinite(v) ? Math.min(M
 /** Profile memory size and the trade value that counts as a notable deed. */
 const DEED_CAP = 8;
 const BIG_TRADE = 400;
+/** Cultivation level of a homesteader arrival: enough to raise Frostgourd. */
+const HOMESTEAD_LEVEL = 45;
+/** Days an arrival counts as a newcomer who still shops for a starter kit. */
+const NEWCOMER_DAYS = 3;
 const VENDOR_FOOD: Record<string, number> = { food_minnow: 14, food_trout: 38 };
 
 export class Sim {
@@ -211,6 +215,22 @@ export class Sim {
     if (!initial) this.g.ledger('in', 'new players', a.gold);
     this.agents.push(a);
     this.index.set(a.id, a);
+    return a;
+  }
+
+  /**
+   * New blood. Arrivals start fresh, so once the realm's old growers retire nobody can raise Frostgourd any more:
+   * while fewer than a few adventurers can, an arrival may be a seasoned grower from the outlying farms (a field hand
+   * who has worked the cold rows for years, green at everything else).
+   */
+  newcomer(): AgentState {
+    const growers = this.agents.filter((x) => lv(x, 'cultivation') >= HOMESTEAD_LEVEL).length;
+    const a = this.addAgent(1);
+    if (growers >= 3 || !this.r.chance(0.3)) return a;
+    a.personality = this.r.chance(0.7) ? 'gatherer' : 'casual';
+    a.xp.cultivation = xpForLevel(this.r.int(HOMESTEAD_LEVEL, HOMESTEAD_LEVEL + 8)) + this.r.int(0, 50);
+    for (const s of ['herbalism', 'cooking', 'fishing'] as SkillId[]) a.xp[s] = Math.max(a.xp[s], xpForLevel(this.r.int(8, 20)));
+    this.recordDeed(a, 'Left the outlying farms to settle in the realm.');
     return a;
   }
 
@@ -656,12 +676,13 @@ export class Sim {
     if (now > g.s.nextAgentAt) {
       g.s.nextAgentAt = now + this.r.range(600, 1500);
       if (this.agents.length < 90) {
-        const a = this.addAgent(1);
+        const a = this.newcomer();
         a.online = true;
         a.toggleAt = now + a.sessionLen;
         a.x = TOWN_X;
         a.y = TOWN_Y + 3;
-        g.say('', `${a.name} has entered the realm for the first time.`, 'event', '#9fd0ff');
+        if (lv(a, 'cultivation') >= HOMESTEAD_LEVEL) g.say('', `${a.name}, a grower from the outlying farms, has settled in the realm.`, 'event', '#c8e07a');
+        else g.say('', `${a.name} has entered the realm for the first time.`, 'event', '#9fd0ff');
         if (this.r.chance(0.6)) {
           this.chat(a, 'newPlayer', {}, true);
           const vet = this.r.pick(this.online().filter((x) => x !== a));
@@ -829,7 +850,7 @@ export class Sim {
   }
 
   private pickRecipe(a: AgentState): Recipe | null {
-    const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && agentKnowsRecipe(a, r) && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty) && !this.baitGlut(a, r));
+    const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && agentKnowsRecipe(a, r) && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty) && !this.baitGlut(a, r) && !this.lossDish(r));
     if (!opts.length) return null;
     // prefer highest level recipe (most xp, most valuable)
     opts.sort((x, y) => y.level - x.level);
@@ -844,6 +865,18 @@ export class Sim {
    * Cooks stop mashing bait the post is already drowning in (it was the cheapest Hearth xp, so every young cook made
    * it): skip a bait recipe while its price sits well under its worth, unless they run trap lines themselves.
    */
+  /**
+   * Cooks mostly stop baking crop dishes that sell for little more than their crops fetch (the pie used to trade far under
+   * its worth because every mid cook baked it for the xp); some still do, for the practice.
+   */
+  private lossDish(r: Recipe): boolean {
+    if (r.skill !== 'cooking' || !r.outMat || !r.inputs.some((i) => CROPS.some((c) => c.id === i.id))) return false;
+    const m = this.g.s.market;
+    const now = this.g.now;
+    const cost = r.inputs.reduce((s, i) => s + avgPrice(m, i.id, now, 7200) * i.qty, 0);
+    return avgPrice(m, r.outMat.id, now, 7200) * r.outMat.qty < cost * 1.15 && this.r.chance(0.75);
+  }
+
   private baitGlut(a: AgentState, r: Recipe): boolean {
     const out = r.outMat?.id;
     if (!out || !BAIT[out]) return false;
@@ -973,6 +1006,8 @@ export class Sim {
     }
     a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
     this.addXp(a, 'cultivation', y.xp);
+    // now and then a break for the packed pie
+    if ((a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.03) && --a.bag.food_harvestpie <= 0) delete a.bag.food_harvestpie;
     if (this.r.chance(0.08)) this.chat(a, 'harvest', { qty: y.qty, crop: y.crop.name });
     if (this.bagCount(a) > 60) a.task.until = 0;
     // shuffle to another row now and then
@@ -1258,9 +1293,10 @@ export class Sim {
       // a pot of hearthroot stew is the beginner's comfort (the Hearth turns cheap roots into it)
       if (cl < 22 && a.gold > 80) needs.food_rootstew = 3;
       // veterans pack a hearty roast too (otherwise only crafters' luck would ever move it)
-      if (cl >= 46 && a.gold > 2000) needs.food_gourdfeast = 2;
+      if (cl >= 40 && a.gold > 1500) needs.food_gourdfeast = cl >= 46 && a.gold > 4000 ? 2 : 1;
       // mid-levels with coin to spare buy a harvest pie or two (cooks otherwise had no steady buyer for it)
-      if (cl >= 18 && cl < 40 && a.gold > 500) needs.food_harvestpie = 1;
+      // (now eaten on long hunts offline too, so the demand keeps coming back instead of sitting in full bags)
+      if (cl >= 15 && cl < 45 && a.gold > 300) needs.food_harvestpie = a.gold > 900 ? 2 : 1;
       if (cl >= 10 && cl < 30 && a.gold > 200) needs.pot_quillguard = 1;
       if (cl >= 36 && a.gold > 1000) needs.pot_emberhide = 1;
       // a pepperfire tonic for the long fights in the Ashen Reach (the trappers' lures compete for the peppers)
@@ -1268,6 +1304,15 @@ export class Sim {
       // delvers keep a sigil for their next descent down the Hollow Stair (the Forge carves them from warden splinters)
       for (const sig of agentSigilWants(a, cl)) needs[sig] = 1;
     } else if (a.personality === 'gatherer' && a.gold > 250) needs.pot_swift = 1;
+    // newcomers spend their first coins on a starter kit: a couple of small draughts and a pot of stew (the cheap
+    // goods the young crafters make; they used to pile up at the vendor floor with nobody to buy them)
+    if (now - a.joined < NEWCOMER_DAYS * 86400 && cl < 15 && a.gold > 25) {
+      needs.pot_heal_1 = Math.max(needs.pot_heal_1 ?? 0, 2);
+      needs.food_rootstew = Math.max(needs.food_rootstew ?? 0, 2);
+      if (a.personality === 'gatherer' || a.personality === 'casual') needs.pot_swift = Math.max(needs.pot_swift ?? 0, 1);
+    }
+    // field hands pack a harvest pie for a long day in the rows (eaten there, see abstractAct/doFarm)
+    if ((a.personality === 'gatherer' || a.personality === 'casual') && lv(a, 'cultivation') >= 10 && a.gold > 250) needs.food_harvestpie = Math.max(needs.food_harvestpie ?? 0, 1);
     // trappers keep a snare kit and some bait on hand (the Workbench and the Hearth supply them)
     const tl = lv(a, 'trapping');
     if ((a.personality === 'gatherer' || a.personality === 'hunter') && tl >= 6 && a.gold > 150) {
@@ -1336,8 +1381,9 @@ export class Sim {
       const el = lv(a, 'enchanting');
       const want = (id: string, q: number) => (needs[id] = Math.max(needs[id] ?? 0, Math.round(q * Math.min(3, Math.max(0.5, MAT[id].baseValue / a.beliefs[id])))));
       want('mote_faint', 5);
-      if (el >= 12 && a.gold > 400) want('mote_bright', 2);
-      if (el >= 20 && a.gold > 1000) want('mote_radiant', 1);
+      if (el >= 10 && a.gold > 300) want('mote_bright', 2);
+      // a radiant mote or two for the next ascension (they were vendored for want of buyers)
+      if (el >= 16 && a.gold > 600) want('mote_radiant', el >= 30 && a.gold > 2500 ? 2 : 1);
     }
     // growers hold back the crop an open granary order wants; merchants buy the goods to deliver
     const gw = agentGranaryWant(g, a, lv(a, 'cultivation'));
@@ -1611,7 +1657,7 @@ export class Sim {
       this.ties.coarseStep();
       if (now > g.s.nextAgentAt) {
         g.s.nextAgentAt = now + this.r.range(600, 1500);
-        if (this.agents.length < 90) this.addAgent(1);
+        if (this.agents.length < 90) this.newcomer();
       }
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
@@ -1701,6 +1747,9 @@ export class Sim {
       };
       if (food) use(food, Math.ceil(kills / 6));
       if (kills > 2 && (a.bag.food_rootstew ?? 0) > 0) use('food_rootstew', 1);
+      if (kills > 3 && (a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.6)) use('food_harvestpie', 1);
+      // a roast before the cold fights (the frostgourd growers' best buyer, through the Hearth)
+      if (kills > 5 && (a.bag.food_gourdfeast ?? 0) > 0 && this.r.chance(0.25)) use('food_gourdfeast', 1);
       // hard sessions use up draughts and tonics too
       if (kills > 4) {
         const pot = HEAL_POTIONS.find((f) => (a.bag[f] ?? 0) > 0);
@@ -1735,6 +1784,8 @@ export class Sim {
       }
       a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
       this.addXp(a, 'cultivation', y.xp);
+      // a long day in the rows: the packed pie is lunch
+      if ((a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.5) && --a.bag.food_harvestpie <= 0) delete a.bag.food_harvestpie;
     } else if ((p === 'gatherer' || p === 'hunter') && this.r.chance(0.08)) {
       // a few trap lines over the step: each may spend the lucky charm, as on a live line
       const rg = bestTrapTierFor(lv(a, 'trapping')).rareGood;
