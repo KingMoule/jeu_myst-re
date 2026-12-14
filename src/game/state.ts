@@ -8,6 +8,7 @@ import type { ContractsState } from './contracts';
 import type { EconHistory } from './history';
 import type { ChronicleState } from './chronicle';
 import type { WorldBossSave } from './worldboss';
+import type { AgentSpec, CornersSave } from './merchants';
 
 export const SAVE_VERSION = 1;
 export const INV_SIZE = 40;
@@ -111,6 +112,8 @@ export interface AgentState {
   goal?: AgentGoal;
   /** World time before which this adventurer won't send the player another gift. */
   giftAt?: number;
+  /** Where this adventurer's gold really comes from, and any change of calling (merchants.ts). */
+  spec?: AgentSpec;
 }
 
 /** A long-term goal: save gold for a commissioned piece of gear, or stockpile a material. */
@@ -207,6 +210,8 @@ export interface GameState {
   worldBoss?: WorldBossSave;
   /** Adventurer guilds (optional; filled by migrate() for older saves). */
   guilds?: GuildsSave;
+  /** Merchant market corners: the one running, cooldown and recent outcomes (optional; merchants.ts). */
+  corners?: CornersSave;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }

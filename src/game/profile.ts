@@ -8,6 +8,7 @@ import { WHISPER_GOSSIP, WHISPER_JUST_DIED, WHISPER_PERSONA, WHISPER_RECENT_DEED
 import type { Game } from './game';
 import type { AgentState } from './state';
 import { affinity, goalProgress, opinionLabel } from './bonds';
+import { callingHistory } from './merchants';
 
 /** "5m ago" style relative time (world seconds). */
 export function fmtAgo(sec: number): string {
@@ -80,6 +81,8 @@ export interface AgentProfile {
   /** What they think of the player. */
   opinion: { label: string; value: number };
   goal: { text: string; pct: number } | null;
+  /** "Once a miner, now a trader" if they changed calling. */
+  calling: string | null;
 }
 
 /** Everything the profile panel shows, computed from real agent state. */
@@ -102,6 +105,7 @@ export function agentProfile(g: Game, a: AgentState): AgentProfile {
     friends: g.sim.bonds.friendsOf(a).slice(0, 4).map((x) => ({ id: x.id, name: x.name })),
     rivals: g.sim.bonds.rivalsOf(a).slice(0, 3).map((x) => ({ id: x.id, name: x.name })),
     opinion: { label: opinionLabel(affinity(a, 'player')), value: Math.round(affinity(a, 'player')) },
+    calling: callingHistory(a),
     goal: a.goal ? { text: `Saving for ${a.goal.label}`, pct: Math.round(goalProgress(a) * 100) } : null,
   };
 }

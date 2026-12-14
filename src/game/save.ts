@@ -9,6 +9,7 @@ import { newGuilds } from './guilds';
 import { newInventory, addMat } from './inventory';
 import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState } from './state';
 import { TOWN_X, TOWN_Y } from './world';
+import { sanitizeMerchants } from './merchants';
 
 export const SAVE_KEY = 'hollowmarch.save';
 const BACKUP_KEY = 'hollowmarch.save.backup';
@@ -104,6 +105,7 @@ export function migrate(raw: any): GameState {
     if (a.bonds) for (const k of Object.keys(a.bonds)) if (!Number.isFinite(a.bonds[k])) delete a.bonds[k];
     if (a.goal && (typeof a.goal !== 'object' || !(a.goal.kind === 'gear' ? a.goal.gold > 0 : a.goal.qty > 0))) delete a.goal;
   }
+  sanitizeMerchants(raw);
   return raw as GameState;
 }
 
