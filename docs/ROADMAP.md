@@ -65,7 +65,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.51.0 — Held items: weapons and gathering tools are pixel sprites (render/weapons.ts) shown as thin voxel models
   rotated around the grip in 3D (World3D.held) and as the same rotated sprite in 2D; axe/pick/sickle per gathering
   skill, the Greataxe shows an axe, rarity tints blades and orbs.
-- [x] vNEXT — Held items 2.0: motion trails on big swings (one pooled additive ribbon in 3D, trails.ts; a fading
+- [x] v0.81.0 — Held items 2.0: motion trails on big swings (one pooled additive ribbon in 3D, trails.ts; a fading
   crescent in classic 2D), a nocked arrow on bows (loosed with the shot), a fishing rod with its line from the tip to a
   bobber (both views); short hex tints (`#ccc`) read right (gathering axes lost a stray blue tint).
 - [x] v0.48.0 — Lamps, braziers and banners as voxel props (both views); pooled warm point lights (4 nearest
