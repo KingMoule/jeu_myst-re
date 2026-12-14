@@ -540,3 +540,10 @@
 - Below ground nothing changes. `window.__renderer.dayOverride = 0.8` pins the cycle (night) for testing; `npm run shot`
   has a `night` view. Tests: tests/daylight.test.ts (wrap, continuity, readable nights, night share).
 - Roadmap: the owner chose a server-hosted shared world for playing with friends, parked until they say go ("Parked").
+
+## v0.56.0 — 2026-12-14 — Bonds 4.0: feud wagers and truces
+- Guild feuds now carry wagers: each bank stakes 20% of the poorer bank (40–2,500g, held in the feud); the winner takes
+  the pot minus a 5% house cut (ledger sink `feud wager`), a draw refunds both, a dissolved guild forfeits.
+- A player-led guild gets a challenge to accept from the Guild panel (first hour); the panel shows stakes, pots, truces.
+- Truces: a lost wager may end the rivalry (50%), a pair's third feud always does; 24h, no feuding, grudges cool.
+  Optional save fields repaired on load. Tests: tests/bonds4.test.ts. Friends lending items left for Bonds 5.0.
