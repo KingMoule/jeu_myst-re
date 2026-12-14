@@ -110,3 +110,10 @@
 - Fixed: an offline catch-up while delving ran the sim on the dungeon floor (agents stacked on one tile); catchUp now
   swaps the overworld in. New QA scenarios in tests/qa2.test.ts (enchant edges, delve lifecycle, history/chronicle
   bounds, parties, ledger balance, save round trip).
+
+## v0.13.0 — 2026-12-14 — Uniques & item sets
+- 9 hand-made Uniques (fixed affixes, lore, one special power: nova, lifesteal-on-kill, haste, thorns, extra yield,
+  execute, last stand, double strike, gold spill) and 3 sets (Wayfarer's Patchwork, The Ashen Vigil, Gloamthread
+  Trinkets) with 2-piece and full bonuses. Optional `uniqueId`/`setId` item fields (Legendary/Epic internally).
+- Very rare drops from elites, delve chests/wardens and rift bosses (ilvl-gated); Reforge/Inscribe/Ascend blocked on
+  them. Agents announce finds, wear them, list spares. Tests: tests/sets.test.ts.

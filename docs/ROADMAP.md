@@ -13,7 +13,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Contracts 2.0: higher-tier/gear contracts, reputation with patrons, weekly grand contract.
 - [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
 - [ ] New skills: Runecraft? Farming/housing (plot outside town)?
-- [ ] Item sets and unique legendaries with special powers.
+
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [ ] World bosses on a schedule; seasonal events that change the realm.
 
@@ -37,6 +37,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.13 — Uniques (9, one power each) and 3 item sets with 2-piece/full bonuses; rare drops from elites, delves, rifts.
 - [x] v0.12 — Gear durability (wear on death/hits/kills, Broken = no stats) and Repair all at General Goods; agents repair too (ledger `repair`).
 - [x] v0.11 — Enchanting: Runestone Circle, disenchant into motes, temper/reforge/inscribe/ascend; agents enchant.
 - [x] v0.10 — Economy history charts (Realm › Economy) and the Realm Chronicle news feed.
