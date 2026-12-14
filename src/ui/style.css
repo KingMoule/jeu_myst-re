@@ -136,6 +136,12 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 #tip { position: fixed; z-index: 50; pointer-events: none; padding: 8px 10px; min-width: 190px; max-width: 300px; display: none; font-size: 12px; line-height: 1.4; }
 #tip .nm { font-size: 14px; font-weight: bold; }
 #tip .aff { color: #8fb8ff; }
+#tip .base { color: #ece6d6; }
+#tip .tip-sub { color: var(--dim, #9a9a9a); }
+#tip .tip-rar { display: inline-block; font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding: 0 4px; border: 1px solid; border-radius: 3px; line-height: 14px; margin-right: 2px; }
+#tip .tip-cmp { margin-top: 4px; padding: 3px 6px; border-left: 2px solid var(--border); background: rgba(255, 255, 255, 0.04); }
+#tip .tip-keys { margin-top: 4px; padding-top: 3px; border-top: 1px dashed var(--border); }
+#tip .tip-keys > div { margin-top: 0 !important; }
 #tip hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
 #ctx { position: fixed; z-index: 60; padding: 3px; display: none; min-width: 140px; }
 #ctx div { padding: 4px 10px; cursor: pointer; border-radius: 3px; }

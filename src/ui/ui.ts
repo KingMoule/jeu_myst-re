@@ -9,6 +9,8 @@ import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { snareTipHtml } from './trapping';
+import { compareGear } from './tooltipcompare';
+import { isTouchDevice } from './touch';
 import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
 import { currentGoal } from '../game/goalmarker';
@@ -38,6 +40,12 @@ const STAT_LABEL: Record<string, string> = Object.fromEntries(AFFIXES.map((a) =>
 
 export function affixText(stat: string, v: number) {
   return (STAT_LABEL[stat] ?? stat).replace('{v}', String(v));
+}
+
+/** Key hints in tooltips: on touch screens "Click" reads "Tap" and "Right-click" reads "Long-press". */
+function keyHints(html: string): string {
+  if (!isTouchDevice()) return html;
+  return html.replace(/Right-click/g, 'Long-press').replace(/Click(?=[:\s])/g, 'Tap');
 }
 
 export class UI {
@@ -250,16 +258,12 @@ export class UI {
     const eq = this.g.p.equip[b.slot];
     const req = this.g.equipReq(it);
     const pw = itemPower(it);
-    let cmp = '';
-    if (eq && eq !== it) {
-      const d = pw - itemPower(eq);
-      cmp = `<div class="${d >= 0 ? 'good' : 'bad'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)} power vs equipped</div>`;
-    }
-    return `<div class="nm" style="color:${itemColor(it)}">${escapeHtml(it.name)}</div>
-      <div class="dim">${itemRarityName(it)} ${SLOT_NAMES[b.slot]}${b.weapon ? ' · ' + b.weapon : ''} · iLvl ${it.ilvl}</div><hr>
-      ${it.dmg ? `<div>${it.dmg} Damage${b.speed ? ` · ${b.speed}s` : ''}${b.range && b.range > 2 ? ` · range ${b.range}` : ''}</div>` : ''}
-      ${it.armor ? `<div>${it.armor} Armor</div>` : ''}
-      ${it.hp ? `<div>+${it.hp} Max Health</div>` : ''}
+    const rc = itemColor(it);
+    return `<div class="nm" style="color:${rc}">${escapeHtml(it.name)}</div>
+      <div class="tip-sub"><span class="tip-rar" style="color:${rc};border-color:${rc}">${itemRarityName(it)}</span> ${SLOT_NAMES[b.slot]}${b.weapon ? ' · ' + b.weapon : ''} · iLvl ${it.ilvl}</div><hr>
+      ${it.dmg ? `<div class="base">${it.dmg} Damage${b.speed ? ` · ${b.speed}s` : ''}${b.range && b.range > 2 ? ` · range ${b.range}` : ''}</div>` : ''}
+      ${it.armor ? `<div class="base">${it.armor} Armor</div>` : ''}
+      ${it.hp ? `<div class="base">+${it.hp} Max Health</div>` : ''}
       ${it.affixes.map((a) => `<div class="aff">${affixText(a.stat, a.value)}</div>`).join('')}
       ${isBroken(it) ? '<div class="bad">Broken — gives no stats until repaired</div>' : ''}
       ${this.specialTip(it)}
@@ -267,7 +271,22 @@ export class UI {
       <div class="${isBroken(it) ? 'bad' : durability(it) / maxDurability(it) < 0.25 ? 'bad' : 'dim'}">Durability ${Math.ceil(durability(it))}/${maxDurability(it)}</div>
       <div class="dim">Power ${pw} · Est. value ${fmtGold(itemValue(it))}</div>
       ${it.crafter ? `<div class="dim">Crafted by ${escapeHtml(it.crafter)}</div>` : ''}
-      ${cmp}${extra}`;
+      ${eq?.uid === it.uid ? '<div class="dim">Equipped</div>' : this.compareTip(it, eq)}${extra ? `<div class="tip-keys">${keyHints(extra)}</div>` : ''}`;
+  }
+
+  /** "vs equipped" block: one-line verdict, then the per-stat gains (green ▲) and losses (red ▼). */
+  private compareTip(it: Item, eq: Item | undefined): string {
+    const c = compareGear(it, eq);
+    const cls = c.verdict === 'upgrade' ? 'good' : c.verdict === 'downgrade' ? 'bad' : 'dim';
+    const mark = c.verdict === 'upgrade' ? '▲' : c.verdict === 'downgrade' ? '▼' : '◆';
+    const who = eq ? `<span style="color:${itemColor(eq)}">${escapeHtml(eq.name)}</span>` : `<span class="dim">nothing equipped</span>`;
+    const max = 8;
+    const lines = c.deltas
+      .slice(0, max)
+      .map((d) => `<div class="${d.delta > 0 ? 'good' : 'bad'}">${d.delta > 0 ? '▲' : '▼'} ${escapeHtml(d.text)}</div>`)
+      .join('');
+    const more = c.deltas.length > max ? `<div class="dim">…and ${c.deltas.length - max} more</div>` : '';
+    return `<div class="tip-cmp"><div class="dim">vs ${who}</div><div class="${cls}"><b>${mark} ${escapeHtml(c.summary)}</b></div>${lines}${more}</div>`;
   }
 
   /** Unique power + lore, or set pieces and bonuses. */
@@ -1454,7 +1473,7 @@ export class UI {
       .slice(0, 150)
       .map((l) => {
         const req = g.equipReq(l.item);
-        const tip = this.regTip(() => this.itemTip(l.item, `<div class="dim">Seller: ${escapeHtml(l.sellerName)}</div>`));
+        const tip = this.regTip(() => this.itemTip(l.item, `<div class="dim">Seller: ${escapeHtml(l.sellerName)}</div>${l.seller === 'player' ? '' : '<div class="dim">Buy: purchase to your bags</div>'}`));
         return `<tr data-tip="${tip}"><td style="color:${itemColor(l.item)}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}${isBroken(l.item) ? ' <span class="bad">(broken)</span>' : ''}</td><td class="${req > cl ? 'bad' : 'dim'}">${req}</td><td>${itemPower(l.item)}</td><td class="dim">${escapeHtml(l.sellerName)}</td><td class="gold" style="text-align:right">${fmtGold(l.price)}</td><td>${l.seller === 'player' ? '<span class="dim">yours</span>' : `<button data-buyl="${l.id}" ${g.p.gold < l.price ? 'disabled' : ''}>Buy</button>`}</td></tr>`;
       })
       .join('');
