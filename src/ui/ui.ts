@@ -15,7 +15,7 @@ import { durability, isBroken, maxDurability, playerRepairAll, playerRepairables
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
-import { contractTitle, playerHandIn } from '../game/contracts';
+import { GRAND_PATRON, PATRONS, REP_TIERS, contractTitle, grandDeliver, grandEndsAt, patronTier, playerHandIn, playerReward, repOf, repTier } from '../game/contracts';
 import { DELVE_NAME, biomeFor, beginDelve, biomeLabel } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
@@ -41,6 +41,7 @@ export class UI {
   private mk = { tab: 'commodities' as 'commodities' | 'gear' | 'mine', mat: 'log_pine', slot: 'all' as Slot | 'all', buyQ: 1, sellQ: 1, buyP: 0, sellP: 0 };
   private realmTab: 'online' | 'top' | 'guilds' | 'economy' | 'chronicle' = 'online';
   private vaultTab = 0;
+  private patronsOpen = false;
   private lastSkill = 'combat';
   chatFocused = false;
   profile: ProfilePanel;
@@ -865,6 +866,42 @@ export class UI {
     if (vb) vb.onclick = () => g.buyStashTab() && ((this.vaultTab = p.stashTabs - 1), (this.dirty.station = true));
   }
 
+  private grandHtml(): string {
+    const g = this.g;
+    const gc = g.s.contracts.grand;
+    if (!gc) return '';
+    const left = Math.max(0, grandEndsAt(gc) - g.now);
+    const lines = gc.lines
+      .map((l) => {
+        const have = countMat(g.p.inv, l.mat);
+        const full = l.got >= l.qty;
+        const tip = this.regTip(() => this.matTip(l.mat));
+        return `<div class="row" data-tip="${tip}" style="gap:6px;font-size:12px;margin:2px 0"><span>${MAT[l.mat].icon}</span><span style="flex:1">${escapeHtml(MAT[l.mat].name)} <span class="${full ? 'good' : 'dim'}">${fmtNum(l.got)} / ${fmtNum(l.qty)}</span> <span class="dim" style="font-size:11px">(in bags: ${fmtNum(have)})</span></span>
+          ${gc.done || full ? '' : `<button data-gd="${l.mat}" ${have > 0 ? '' : 'disabled'}>Deliver</button>`}</div>`;
+      })
+      .join('');
+    const reward = `${fmtGold(gc.gold)} + ${gc.reward.map((r) => `${r.qty} ${MAT[r.mat].icon} ${escapeHtml(MAT[r.mat].name)}`).join(', ')} + standing with every patron`;
+    return `<div style="border:1px solid #c9a24a66;background:#c9a24a14;border-radius:6px;padding:6px 8px;margin:6px 0 10px">
+      <div class="row" style="justify-content:space-between"><b style="color:#ffd47a">Grand Contract of ${escapeHtml(GRAND_PATRON)}</b><span class="dim" style="font-size:11px">${gc.done ? 'Completed — a new order next week, in' : 'Closes in'} ${fmtDuration(left)}</span></div>
+      <div class="dim" style="font-size:11px;margin:2px 0 4px">A standing weekly order. Deliver piece by piece; the reward is paid when every line is full.</div>
+      ${lines}
+      <div style="font-size:11px;margin-top:4px">Reward: <span class="gold">${reward}</span></div></div>`;
+  }
+
+  private patronsHtml(): string {
+    const g = this.g;
+    const rows = PATRONS.map((p) => {
+      const pts = repOf(g.s, p.id);
+      const t = repTier(pts);
+      const T = REP_TIERS[t];
+      const next = REP_TIERS[t + 1];
+      const prog = next ? `${fmtNum(pts)} / ${fmtNum(next.at)}` : `${fmtNum(pts)}`;
+      return `<div class="row" style="font-size:11px;gap:6px"><span style="flex:1">${escapeHtml(p.name)}</span><span style="color:${T.color};width:70px">${T.name}</span><span class="dim" style="width:70px;text-align:right">${prog}</span><span class="dim" style="width:40px;text-align:right">${T.bonus ? `+${Math.round(T.bonus * 100)}%` : ''}</span></div>`;
+    }).join('');
+    return `<details id="cpat" style="margin-top:10px" ${this.patronsOpen ? 'open' : ''}><summary class="dim" style="cursor:pointer">Patron standing</summary>
+      <div class="dim" style="font-size:11px;margin:4px 0">Deliveries earn a patron's regard. Regard raises their rewards to you, and trusted patrons send personal commissions for finer goods.</div>${rows}</details>`;
+  }
+
   private renderContracts() {
     const g = this.g;
     const C = g.s.contracts;
@@ -876,16 +913,33 @@ export class UI {
         const ok = have >= c.qty;
         const left = Math.max(0, c.expiresAt - g.now);
         const tip = this.regTip(() => this.matTip(c.mat));
-        return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))} <span class="dim" style="font-size:11px">for ${escapeHtml(c.patron)}</span></div>
+        const pt = REP_TIERS[patronTier(g.s, c.patron)];
+        const gold = playerReward(g.s, c);
+        const tag = c.forYou ? ` <span style="font-size:10px;color:#ffcf6a;border:1px solid #ffcf6a55;border-radius:3px;padding:0 3px">Commission</span>` : '';
+        return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))}${tag} <span class="dim" style="font-size:11px">for ${escapeHtml(c.patron)}</span> <span style="font-size:10px;color:${pt.color}">${pt.name}</span></div>
           <div style="font-size:11px"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span></div></div>
-          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(c.gold)}</div><div class="dim" style="font-size:11px">+${fmtNum(c.xp)} ${SKILL_BY_ID[c.skill].name} xp</div></div>
+          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(gold)}</div><div class="dim" style="font-size:11px">+${fmtNum(c.xp)} ${SKILL_BY_ID[c.skill].name} xp</div></div>
           <button data-ct="${c.id}" ${ok ? '' : 'disabled'}>Deliver</button></div>`;
       })
       .join('');
     const el = this.stationShell(
       `Contract Board <span class="dim" style="font-size:12px;margin-left:10px">${C.byPlayer} delivered by you · ${C.fulfilled} in all</span>`,
       `<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
-       ${rows || '<p class="dim">The board is bare. New notices go up every few minutes.</p>'}`,
+       ${this.grandHtml()}
+       ${rows || '<p class="dim">The board is bare. New notices go up every few minutes.</p>'}
+       ${this.patronsHtml()}`,
+    );
+    const det = el.querySelector<HTMLDetailsElement>('#cpat');
+    if (det) det.ontoggle = () => (this.patronsOpen = det.open);
+    el.querySelectorAll<HTMLElement>('[data-gd]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const r = grandDeliver(g, b.dataset.gd!);
+          if (r === 'missing') g.toast('You carry none of that.', '#ff8080');
+          else if (r === 'none') g.toast('That part of the order is closed.', '#cccccc');
+          this.hideTip();
+          this.dirty.station = true;
+        }),
     );
     el.querySelectorAll<HTMLElement>('[data-ct]').forEach(
       (b) =>
