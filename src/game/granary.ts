@@ -2,7 +2,7 @@ import { RNG } from '../core/rng';
 import { CROP } from '../data/crops';
 import { MAT } from '../data/items';
 import type { Game } from './game';
-import { addMat, canAddMat, countMat, removeMat } from './inventory';
+import { countMat, removeMat } from './inventory';
 import type { AgentState, GameState } from './state';
 
 /**
@@ -80,9 +80,18 @@ export function repairGranary(s: GameState): GranaryState {
   b.open = b.open
     .filter((o: any) => o && typeof o === 'object' && GOOD(o.mat) && MAT[o.mat] && Number.isInteger(o.qty) && o.qty > 0 && Number.isFinite(o.gold) && o.gold >= 0 && Number.isFinite(o.postedAt))
     .slice(0, GRANARY_MAX)
-    .map((o) => ({ ...o, xp: Number.isFinite(o.xp) ? o.xp : 0, seeds: o.seeds && MAT[o.seeds.id] && o.seeds.qty > 0 ? o.seeds : { id: CROP[GOOD(o.mat)!.crop].seed, qty: 1 }, patron: typeof o.patron === 'string' ? o.patron : GRANARY_PATRONS[0] }));
+    .map((o) => ({
+      ...o,
+      xp: Number.isFinite(o.xp) ? o.xp : 0,
+      // a damaged seed count (string, huge, fractional) falls back to what an order normally pays
+      seeds: o.seeds && MAT[o.seeds.id] && Number.isInteger(o.seeds.qty) && o.seeds.qty > 0 && o.seeds.qty <= 10 ? o.seeds : { id: CROP[GOOD(o.mat)!.crop].seed, qty: 1 },
+      patron: typeof o.patron === 'string' ? o.patron : GRANARY_PATRONS[0],
+    }));
   for (const k of ['nextId', 'nextAt', 'filled', 'byPlayer'] as const) if (!Number.isFinite(b[k])) b[k] = k === 'nextId' ? 1 : 0;
-  b.nextId = Math.max(b.nextId, 1 + Math.max(0, ...b.open.map((o) => o.id)));
+  // ids must be unique positive integers (a NaN id made the order impossible to fill and broke the next id)
+  const valid = (o: CropOrder, i: number) => Number.isInteger(o.id) && o.id > 0 && b.open.findIndex((x) => x.id === o.id) === i;
+  b.nextId = Math.max(Math.floor(b.nextId), 1 + Math.max(0, ...b.open.filter(valid).map((o) => o.id)));
+  b.open = b.open.map((o, i) => (valid(o, i) ? o : { ...o, id: b.nextId++ }));
   return b;
 }
 
@@ -132,11 +141,12 @@ export function fillOrder(g: Game, id: number): boolean {
   b.open.splice(b.open.indexOf(o), 1);
   b.filled++;
   b.byPlayer++;
-  g.p.gold += o.gold;
+  g.credit('player', o.gold, 'granary');
   g.ledger('in', 'granary', o.gold);
   g.addXp('cultivation', o.xp);
-  const seeds = canAddMat(g.p.inv, o.seeds.id, o.seeds.qty) ? o.seeds.qty : 0;
-  if (seeds) addMat(g.p.inv, o.seeds.id, seeds);
+  // seeds that do not fit in the bags go to the market mailbox (never lost)
+  const seeds = o.seeds.qty;
+  g.giveMat('player', o.seeds.id, seeds);
   // the next order follows soon after one is filled
   b.nextAt = Math.min(b.nextAt, g.now + 120);
   g.toast(`Order filled: +${o.gold}g${seeds ? `, +${seeds} ${MAT[o.seeds.id].name}` : ''}`, '#ffd700');
