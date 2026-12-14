@@ -22,3 +22,9 @@
 - Saved as `player.stash` + `player.stashTabs`; `migrate()` fills them for old saves (no SAVE_VERSION bump needed).
 - Agents standing on a tile that becomes solid after a world change are moved to town on load.
 - Tests: tests/vault.test.ts (deposit/withdraw/merge, full vault, tab purchase + ledger, old-save migration).
+
+## v0.3.0 — 2026-12-14 — Sound & new-age banner
+- Tiny procedural WebAudio sfx module (src/audio/sfx.ts, no files): combat, loot chimes by rarity, gathering variants,
+  crafting, coins, rift swell, UI clicks; throttled, lazily unlocked on first gesture; Sound toggle + volume in Settings.
+- Returning players see a cryptic in-world banner when the build version changes (`lastVersion` in the save; never
+  for new characters). Hooks are additive `emit('sfx', …)` lines in game/sim. Tests: tests/sfx.test.ts.
