@@ -165,6 +165,7 @@ export class World3D {
   private ch = 0;
   private shadowSpan = 0;
   private m4 = new THREE.Matrix4();
+  private m4b = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private v = new THREE.Vector3();
   private sc = new THREE.Vector3();
@@ -614,6 +615,25 @@ export class World3D {
       g.matrixWorldNeedsUpdate = true;
       return;
     }
+    this.instance(geo, tint);
+  }
+
+  /**
+   * A held item (weapon, tool) as a thin voxel model rotated by `angle` (counter-clockwise, in the sprite plane)
+   * around its grip (`pivX`, `pivY` in model units), with the grip at height `h` tiles over (x, y), `dz` in front.
+   */
+  held(spr: HTMLCanvasElement, x: number, y: number, h: number, angle: number, pivX: number, pivY: number, dz: number) {
+    if (!spr.width || !spr.height) return;
+    const geo = voxelGeometry(spr, { maxHalf: 1 });
+    // rotate around the grip in sprite space, then stretch like every standing model, then place
+    this.m4.makeTranslation(-pivX, -pivY, 0);
+    this.m4.premultiply(this.m4b.makeRotationZ(angle));
+    this.m4.premultiply(this.m4b.makeScale(1, VS, 1));
+    this.m4.premultiply(this.m4b.makeTranslation(x, this.groundAt(x, y) + h * VS, y + dz));
+    this.instance(geo);
+  }
+
+  private instance(geo: THREE.BufferGeometry, tint?: THREE.Color) {
     let b = this.batches.get(geo);
     if (!b || b.n >= b.mesh.instanceMatrix.count) b = this.grow(geo, b);
     b.mesh.setMatrixAt(b.n, this.m4);

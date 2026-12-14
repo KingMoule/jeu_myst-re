@@ -5,7 +5,6 @@ import type { Game, Monster } from '../game/game';
 import type { AgentState } from '../game/state';
 import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type Station } from '../game/world';
 import { herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
-import { BASE } from '../data/items';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
 import { drawGatheringGround } from './gathering';
@@ -24,6 +23,7 @@ import { drawFlourish } from './flourish';
 import { Color } from 'three';
 import { World3D, type Host3D } from './three/world3d';
 import type { VoxelOpts } from './three/voxel';
+import { heldAngle, heldSprite, toolKind, weaponKind, type HeldKind } from './weapons';
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite } from './props';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
@@ -1223,34 +1223,20 @@ export class Renderer implements Host3D {
     ctx.fillRect(sx - (s * w) / 2, sy, s * w * Math.max(0, pct), 3);
   }
 
-  private weaponOverlay(x: number, y: number, face: number, kind: string | undefined, swing: number, tint: string) {
+  /** The weapon or tool in a character's hand: a voxel model in 3D, the same pixel sprite rotated in 2D. */
+  private weaponOverlay(x: number, y: number, face: number, kind: HeldKind | undefined, swing: number, tint: string) {
     if (!kind) return;
+    const held = heldSprite(kind, tint, face < 0);
+    const ang = heldAngle(held, face, swing);
+    const hx = x + face * 0.3;
+    if (this.three) return this.three.held(held.spr, hx, y + 0.05, 0.3, ang, held.pivX, held.pivY, 0.12);
     const ctx = this.ctx;
-    const s = this.scale;
-    const [sx, sy] = this.worldToScreen(x + face * 0.28, y - 0.45);
+    const z = this.zoom;
+    const [sx, sy] = this.worldToScreen(hx, y + 0.05 - 0.3);
     ctx.save();
-    ctx.translate(sx, sy);
-    ctx.scale(face, 1);
-    ctx.rotate(-0.6 + swing * 1.6);
-    ctx.fillStyle = tint;
-    if (kind === 'sword') {
-      ctx.fillRect(-s * 0.03, -s * 0.5, s * 0.07, s * 0.5);
-      ctx.fillStyle = '#5a3a22';
-      ctx.fillRect(-s * 0.1, -s * 0.02, s * 0.2, s * 0.05);
-    } else if (kind === 'bow') {
-      ctx.strokeStyle = tint;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(0, -s * 0.2, s * 0.3, -1.2, 1.2);
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = '#6b4423';
-      ctx.fillRect(-s * 0.03, -s * 0.6, s * 0.06, s * 0.75);
-      ctx.fillStyle = tint;
-      ctx.beginPath();
-      ctx.arc(0, -s * 0.62, s * 0.08, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.translate(Math.round(sx), Math.round(sy));
+    ctx.rotate(-ang);
+    ctx.drawImage(held.spr, -held.gripX * z, -held.gripY * z, held.spr.width * z, held.spr.height * z);
     ctx.restore();
   }
 
@@ -1271,11 +1257,13 @@ export class Renderer implements Host3D {
     const bob = g.moving ? Math.abs(Math.sin(this.t * 10)) * 0.05 : 0;
     const spr = humanSprite(tunic, '#6b4423', '#f1c6a5', frame, g.face < 0, helm);
     this.drawSprite(spr, p.x, p.y + 0.05 - bob, 1, g.invuln > 0 ? 0.5 + Math.sin(this.t * 20) * 0.3 : 1);
-    const wk = p.equip.weapon ? BASE[p.equip.weapon.base].weapon : undefined;
+    const wk = weaponKind(p.equip.weapon?.base);
     const attacking = g.action?.type === 'attack' || g.action?.type === 'gather';
     const swing = attacking ? Math.max(0, Math.sin(this.t * 9)) : 0;
-    const gatherTool = g.action?.type === 'gather' ? (g.action.node.def.skill === 'fishing' ? undefined : 'sword') : undefined;
-    this.weaponOverlay(p.x, p.y, g.face, gatherTool ?? wk, swing, p.equip.weapon ? RARITY_COLORS[p.equip.weapon.rarity] : '#ccc');
+    const gathering = g.action?.type === 'gather' ? g.action.node.def.skill : undefined;
+    const held = gathering ? toolKind(gathering, wk) : wk;
+    const tint = p.equip.weapon && held === wk ? RARITY_COLORS[p.equip.weapon.rarity] : '#ccc';
+    this.weaponOverlay(p.x, p.y, g.face, held, swing, tint);
     if (g.action?.type === 'gather' && g.action.node.def.skill === 'fishing') {
       const n = g.action.node;
       const [ax, ay] = this.worldToScreen(p.x + g.face * 0.3, p.y - 0.8);
@@ -1322,10 +1310,11 @@ export class Renderer implements Host3D {
     if (pc) this.partyRing(a.x, a.y, pc);
     const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
     this.drawSprite(humanSprite(a.look.tunic, a.look.hair, a.look.skin, frame, face < 0, helm), a.x, a.y + 0.05);
-    const wk = a.gear.weapon ? BASE[a.gear.weapon.base].weapon : undefined;
+    const wk = weaponKind(a.gear.weapon?.base);
     const busy = al ? !!al.target : rt?.target || (rt?.node && !rt.path.length);
     const swing = busy ? Math.max(0, Math.sin(this.t * 8 + a.x * 3)) : 0;
-    this.weaponOverlay(a.x, a.y, face, rt?.node ? (rt.node.def.skill === 'fishing' ? undefined : 'sword') : wk, swing, a.gear.weapon ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
+    const aHeld = rt?.node ? toolKind(rt.node.def.skill, wk) : wk;
+    this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
     if (g.s.settings.showNames) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
