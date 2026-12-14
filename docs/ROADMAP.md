@@ -23,13 +23,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Friendship/rivalry memory from whispers and shared fights (builds on deeds + whisper replies).
 - [ ] Guilds: agents form guilds with tags, guild chat, guild leaderboards; the player can join/found one.
 - [ ] Agents with long-term goals and memory (e.g., "saving for X", rivalries, friendships with the player).
-- [ ] Realm news feed (weekly recap: richest, top killers, market crashes).
 - [ ] Agents that specialize over time and change personality (gatherer → merchant).
 - [ ] Market manipulation by merchant agents (cornering a material) and player-visible consequences.
 - [ ] Low-tier demand: new agents keep arriving and buy starter goods; tune T1 prices.
 
 ## Economy health
-- [ ] Track money supply over time (ledger snapshots) and show charts in Realm › Economy.
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1).
 
 ## Quality / tech
@@ -38,6 +36,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.10 — Economy history charts (Realm › Economy) and the Realm Chronicle news feed.
 - [x] v0.9 — The Hollow Stair: endless instanced dungeon floors, wardens, depth-scaled chests, delve leaderboard.
 - [x] v0.8 — Adventurer parties: group hunting, elite judgement, [Party] chat, player invites + party frame.
 - [x] v0.7 — Herbalism + Alchemy: herb patches per zone, Alembic, healing draughts and timed tonics; agents use them.
