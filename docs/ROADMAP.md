@@ -94,7 +94,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   pulses brighter, in 3D (instance tint) and 2D (additive redraw).
 - [x] v0.60.0 — Combat feel: the player's weapon strikes when a blow actually lands (strike curve from the attack
   timer) and melee steps into it (ranged recoils); melee monsters hop at their target as they hit.
-- [ ] Combat feel 2: hit-stop (a 40 ms freeze on crits), knockback on big hits, agents' swings synced to their hits.
+- [x] v0.71.0 — Combat feel 2: monsters recoil from every blow (away from whoever they fight, adventurers' blows too) and
+  spring back (`knockCurve`); a crit hits harder and freezes the monster mid-recoil for 70 ms (hit-stop) with a tiny
+  camera kick. Purely visual, both views.
+- [ ] Combat feel 3: agents' swings synced to their hits, the player's own recoil when hurt, heavier bosses (less
+  knockback, more shake), death topple instead of vanishing.
 - [ ] UI pass: one type scale, consistent panel headers, spacing and buttons across panels.
 - [x] v0.52.0 — Tooltips: compare with equipped gear (verdict + per-stat ▲/▼), rarity badge, key hints footer.
 - [ ] Tooltips 2: compare rings/trinkets against the weaker of two equipped; shift to hold the comparison open.

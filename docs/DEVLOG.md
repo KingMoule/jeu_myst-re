@@ -723,3 +723,10 @@
 - Lava (zone 3) glows: emissive pulse and drifting hot veins in the ground shader, pools near the view borrow lamp
   lights, embers rise. The water reflects less sky after dark. Height helpers moved to water.ts (lava dips 0.06).
 - All extras drop at low adaptive quality; classic 2D unchanged. tests/water.test.ts (6 tests).
+
+## v0.71.0 — 2026-12-14 — Polish: knockback and hit-stop (local session)
+- Owner priority 2 (graphics/feel). Blows had no weight: a monster only flashed. The renderer now notices each new
+  hit (its flash timer jumps) and knocks the monster back from whoever it is fighting, then eases it back
+  (`knockCurve`: 0.1 tile on a normal blow, 0.2 on a crit, scaled down for big monsters). A crit (the 'crit' sfx
+  event) also freezes the monster's pose for 70 ms at full recoil and kicks the camera a hair. Purely visual: no
+  gameplay timing changes. Checked headless (recoil state over time) and in both views; tests in strike.test.ts.
