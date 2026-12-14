@@ -485,6 +485,7 @@ export function sponsorBlock(g: Game, patronId: string): string {
   const s = g.s;
   const P = PATRON_BY_ID[patronId];
   if (!P || !GATHER_KINDS[patronId]) return 'Nobody to host it.';
+  if (g.delve) return 'Climb back up to the Contract Board first.';
   if (repTier(repOf(s, patronId)) < SPONSOR_TIER) return `Reach ${REP_TIERS[SPONSOR_TIER].name} standing with ${P.name} first.`;
   if (currentGathering(s)) return 'A gathering is already announced.';
   const wait = sponsorWait(s);

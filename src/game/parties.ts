@@ -482,7 +482,8 @@ export class Parties {
     if (!p) return finder.id;
     const rollers = p.members.filter((id) => {
       if (id === finder.id) return true;
-      if (id === 'player') return dist(this.g.p.x, this.g.p.y, finder.x, finder.y) < SHARE_RANGE && this.g.p.hp > 0;
+      // below ground the player only "stands" at the stair for the overworld's upkeep: they are not there to roll
+      if (id === 'player') return !this.g.delve && dist(this.g.p.x, this.g.p.y, finder.x, finder.y) < SHARE_RANGE && this.g.p.hp > 0;
       const a = this.sim.byId(id);
       return !!a && a.online && a.hp > 0 && dist(a.x, a.y, finder.x, finder.y) < SHARE_RANGE;
     });
@@ -520,7 +521,7 @@ export class Parties {
   // ------------------------------------------------------------ the player
   private tryInvite() {
     const g = this.g;
-    if (this.invite || this.playerParty || g.world.inTown(g.p.x, g.p.y)) return;
+    if (this.invite || this.playerParty || g.delve || g.world.inTown(g.p.x, g.p.y)) return;
     const pl = g.level('combat');
     const cands = this.list.filter((p) => {
       if (p.members.length >= 4 || p.goal === 'rift') return false;
