@@ -17,6 +17,7 @@ import { agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
+import { Bonds, fadeBonds } from './bonds';
 import { withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
@@ -76,9 +77,12 @@ export class Sim {
   parties: Parties;
   /** Persistent adventurer guilds (see guilds.ts). */
   guilds: Guilds;
+  /** Friendships, rivalries and long-term goals (see bonds.ts). */
+  bonds: Bonds;
 
   constructor(private g: Game, seed?: number) {
     if (seed !== undefined) this.r = new RNG((seed ^ 0x5bd1e995) >>> 0);
+    this.bonds = new Bonds(g, this, this.r);
     this.parties = new Parties(g, this, this.r);
     this.guilds = new Guilds(g, this, this.r);
     for (const a of g.s.agents) this.index.set(a.id, a);
@@ -251,6 +255,12 @@ export class Sim {
     this.g.say(a.name, text, channel);
   }
 
+  /** Queue a line said by an adventurer after a short delay (used by systems reacting to real events). */
+  queueLine(from: string, text: string, delay: number, kind: 'world' | 'whisper' = 'world') {
+    if (this.quiet || !text) return;
+    this.replyQueue.push({ at: this.g.now + delay, from, text, kind });
+  }
+
   /** Remember a notable real event in the agent's short memory (shown on its profile). */
   recordDeed(a: AgentState, text: string) {
     const d = (a.deeds ??= []);
@@ -271,6 +281,7 @@ export class Sim {
       return;
     }
     const now = g.now;
+    this.bonds.onWhisper(a, text);
     this.replyQueue.push({ at: now + this.r.range(2, 6), from: a.name, text: whisperReply(g, a, text, this.r), kind: 'whisper' });
     // sometimes the whisper becomes public gossip (driven by this real event)
     if (this.r.chance(0.2)) this.replyQueue.push({ at: now + this.r.range(15, 40), from: a.name, text: whisperGossip(g, a, this.r), kind: 'world' });
@@ -320,6 +331,7 @@ export class Sim {
     if (b) b.beliefs[mat] = clampBelief(mat, b.beliefs[mat] * 0.85 + price * 0.97 * 0.15);
     // seller sold: maybe ask more next time
     if (s) s.beliefs[mat] = clampBelief(mat, s.beliefs[mat] * 0.85 + price * 1.04 * 0.15);
+    this.bonds.onTrade(buyer, seller);
     if (price * _q >= BIG_TRADE) {
       if (b) this.recordDeed(b, `Bought ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
       if (s) this.recordDeed(s, `Sold ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
@@ -387,6 +399,7 @@ export class Sim {
       if (it.rarity >= 3 && a.online && !this.quiet) {
         this.chat(a, 'rareDrop', { item: `[${it.name}]`, mob: mobName }, true);
         this.g.say('', `${a.name} found ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
+        this.bonds.onRareFind(a, `[${it.name}]`);
       }
       this.receiveItem(a, it);
     }
@@ -399,7 +412,10 @@ export class Sim {
     if (!sp) return;
     if (sp.rarity > a.bestDrop) a.bestDrop = sp.rarity;
     this.recordDeed(a, `Found the ${itemRarityName(sp)} item [${sp.name}] on ${mobName}.`);
-    if (a.online && !this.quiet) this.g.say('', `${a.name} found ${itemRarityName(sp)} [${sp.name}]!`, 'loot', itemColor(sp));
+    if (a.online && !this.quiet) {
+      this.g.say('', `${a.name} found ${itemRarityName(sp)} [${sp.name}]!`, 'loot', itemColor(sp));
+      this.bonds.onRareFind(a, `[${sp.name}]`);
+    }
     this.receiveItem(a, sp);
   }
 
@@ -531,6 +547,7 @@ export class Sim {
         .join(', ');
       this.g.say('', `Top damage: ${top}`, 'event', '#ffb0ee');
     }
+    this.bonds.onRiftRanking(ranked);
     for (const [id, v] of ranked) {
       const share = v / total;
       if (id === 'player') {
@@ -585,6 +602,7 @@ export class Sim {
         a.hp = this.stats(a).maxHp;
         a.task = { kind: 'idle', until: 0 };
         if (this.r.chance(0.3)) this.chat(a, 'greet');
+        this.bonds.onLogin(a);
       }
     }
     // new blood
@@ -620,6 +638,7 @@ export class Sim {
       for (const a of this.agents) {
         if (!a.online) continue;
         this.upkeep(a, 5);
+        this.bonds.tick(a);
         if (Math.abs(a.x - TOWN_X) < 12 && Math.abs(a.y - TOWN_Y) < 12) this.repairGear(a, 0.75);
       }
       this.marketChatter();
@@ -1034,6 +1053,8 @@ export class Sim {
       if (el >= 12 && a.gold > 400) want('mote_bright', 2);
       if (el >= 20 && a.gold > 1000) want('mote_radiant', 1);
     }
+    // a long-term stockpile goal: keep it, and buy toward it
+    if (a.goal?.kind === 'mat' && a.goal.mat && MAT[a.goal.mat]) needs[a.goal.mat] = Math.max(needs[a.goal.mat] ?? 0, a.goal.qty ?? 0);
     // sell surplus
     for (const [mat, q] of Object.entries(a.bag)) {
       const keep = needs[mat] ?? 0;
@@ -1051,11 +1072,19 @@ export class Sim {
         continue;
       }
       let price = belief * this.r.range(0.95, 1.12);
+      const ask = bestAsk(m, mat);
+      // a rival of the player shaves just under the player's ask
+      price = this.bonds.rivalPrice(a, mat, price, ask, vendorFloor(mat));
       // impatient sellers hit the bid if it is close to their belief
       if (bid && bid.price >= belief * 0.88) price = bid.price;
       a.bag[mat] -= surplus;
       if (a.bag[mat] <= 0) delete a.bag[mat];
-      placeOrder(m, S, now, a.id, 'sell', mat, price, surplus);
+      const filled = placeOrder(m, S, now, a.id, 'sell', mat, price, surplus);
+      // undercutting someone's resting ask (or seeing the player do it) is noticed
+      if (ask && ask.owner !== a.id && filled < surplus) {
+        if (ask.owner === 'player' && ask.price < belief * 0.9) this.bonds.onPlayerUndercut(a);
+        else if (ask.owner !== 'player' && price < ask.price * 0.97) this.bonds.onUndercut(ask.owner, a);
+      }
     }
     // buy needs
     for (const [mat, want] of Object.entries(needs)) {
@@ -1257,6 +1286,7 @@ export class Sim {
             }
             a.online = true;
             a.toggleAt = now + a.sessionLen * this.r.range(0.5, 1.5);
+            fadeBonds(a);
           }
         }
         if (!a.online) continue;
@@ -1264,6 +1294,7 @@ export class Sim {
         this.upkeep(a, step);
         this.repairGear(a, 0.6);
         if (this.r.chance(0.5)) this.tradeAtPost(a);
+        this.bonds.coarse(a);
       }
       if (now > g.s.nextAgentAt) {
         g.s.nextAgentAt = now + this.r.range(600, 1500);

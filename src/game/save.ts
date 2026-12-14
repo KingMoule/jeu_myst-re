@@ -98,6 +98,9 @@ export function migrate(raw: any): GameState {
     a.beliefs ??= {};
     for (const m of MATERIALS) if (!(a.beliefs[m.id] > 0)) a.beliefs[m.id] = m.baseValue;
     a.bag ??= {};
+    // bonds/goals (optional): drop anything malformed rather than letting NaN spread
+    if (a.bonds) for (const k of Object.keys(a.bonds)) if (!Number.isFinite(a.bonds[k])) delete a.bonds[k];
+    if (a.goal && (typeof a.goal !== 'object' || !(a.goal.kind === 'gear' ? a.goal.gold > 0 : a.goal.qty > 0))) delete a.goal;
   }
   return raw as GameState;
 }

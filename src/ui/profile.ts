@@ -23,7 +23,7 @@ export class ProfilePanel {
     ui.root.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
       const link = t.closest<HTMLElement>('[data-agent]');
-      if (link && !this.el.contains(link)) return this.open(link.dataset.agent!);
+      if (link && (!this.el.contains(link) || link.classList.contains('pf-link'))) return this.open(link.dataset.agent!);
       const nm = t.closest<HTMLElement>('#chatlog [data-name]');
       if (nm) {
         const a = this.g.s.agents.find((x) => x.name === nm.dataset.name);
@@ -100,12 +100,20 @@ export class ProfilePanel {
     const deeds = p.deeds.length
       ? p.deeds.map((d) => `<li><span class="t">${d.ago}</span> ${escapeHtml(d.text).replace(/\[([^\]]+)\]/g, '<b>[$1]</b>')}</li>`).join('')
       : `<li class="dim">Nothing worth telling yet.</li>`;
+    const who = (l: { id: string; name: string }[]) => (l.length ? l.map((x) => `<a class="pf-link" data-agent="${x.id}">${escapeHtml(x.name)}</a>`).join(', ') : '<span class="dim">none</span>');
+    const opCls = p.opinion.value >= 25 ? 'good' : p.opinion.value <= -20 ? 'bad' : 'dim';
+    const goal = p.goal
+      ? `<div class="row pf-head"><span class="dim">Goal:</span> <span>${escapeHtml(p.goal.text)}</span><span class="spacer"></span><span>${p.goal.pct}%</span></div><div class="pf-goalbar"><div style="width:${p.goal.pct}%"></div></div>`
+      : '';
+    const bonds = `<div class="row pf-head"><span class="dim">Friends:</span> <span>${who(p.friends)}</span></div>
+      <div class="row pf-head"><span class="dim">Rivals:</span> <span>${who(p.rivals)}</span><span class="spacer"></span><span class="dim">Thinks of you:</span> <span class="${opCls}">${p.opinion.label}</span></div>${goal}`;
     const body = this.el.querySelector('[data-pbody]') as HTMLElement;
     body.innerHTML = `<div class="row pf-head"><span>${guildTagHtml(this.g, a.name)}${p.role}${this.g.sim.guilds.guildOf(a.id) ? ` <span class="dim">of ${escapeHtml(this.g.sim.guilds.guildOf(a.id)!.name)}</span>` : ''}</span><span class="${p.online ? 'good' : 'dim'}">● ${p.online ? 'Online' : 'Offline'}</span><span class="spacer"></span><span>Combat <b>${p.combat}</b> · Total <b>${p.total}</b></span></div>
       <div class="row pf-head"><span class="dim">Doing:</span> <span>${escapeHtml(p.activity)}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${p.wealth}</span></div>
       <div class="pf-skills">${skills}</div>
       <div class="title pf-sub">Equipped</div><div class="pf-gear">${gear}</div>
       <div class="dim" style="font-size:11px">${p.kills.toLocaleString()} kills · ${p.deaths} deaths</div>
+      ${bonds}
       <div class="title pf-sub">Recent deeds</div><ul class="pf-deeds">${deeds}</ul>`;
   }
 }

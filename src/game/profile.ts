@@ -7,6 +7,7 @@ import { SKILLS, levelForXp, type SkillId } from '../data/skills';
 import { WHISPER_GOSSIP, WHISPER_JUST_DIED, WHISPER_PERSONA, WHISPER_RECENT_DEED, WHISPER_STATE, WHISPER_TOPIC } from '../data/whispers';
 import type { Game } from './game';
 import type { AgentState } from './state';
+import { affinity, goalProgress, opinionLabel } from './bonds';
 
 /** "5m ago" style relative time (world seconds). */
 export function fmtAgo(sec: number): string {
@@ -74,6 +75,11 @@ export interface AgentProfile {
   kills: number;
   deaths: number;
   deeds: { ago: string; text: string }[];
+  friends: { id: string; name: string }[];
+  rivals: { id: string; name: string }[];
+  /** What they think of the player. */
+  opinion: { label: string; value: number };
+  goal: { text: string; pct: number } | null;
 }
 
 /** Everything the profile panel shows, computed from real agent state. */
@@ -93,6 +99,10 @@ export function agentProfile(g: Game, a: AgentState): AgentProfile {
     kills: a.kills,
     deaths: a.deaths,
     deeds: [...(a.deeds ?? [])].reverse().map((d) => ({ ago: fmtAgo(g.now - d.t), text: d.text })),
+    friends: g.sim.bonds.friendsOf(a).slice(0, 4).map((x) => ({ id: x.id, name: x.name })),
+    rivals: g.sim.bonds.rivalsOf(a).slice(0, 3).map((x) => ({ id: x.id, name: x.name })),
+    opinion: { label: opinionLabel(affinity(a, 'player')), value: Math.round(affinity(a, 'player')) },
+    goal: a.goal ? { text: `Saving for ${a.goal.label}`, pct: Math.round(goalProgress(a) * 100) } : null,
   };
 }
 
