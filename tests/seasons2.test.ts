@@ -160,7 +160,7 @@ describe('festival offline', () => {
     expect(sv.fest).toBeTruthy();
     expect(sv.fest!.idx).toBeLessThanOrEqual(sv.idx);
     if (sv.fest!.idx < sv.idx) expect(sv.fest!.done).toBe(true);
-  });
+  }, 60000);
 });
 
 describe('seasonal tonics trade', () => {

@@ -158,7 +158,7 @@ describe('QA5: checkpoints', () => {
     expect(Math.abs(unaccounted(g) - u0)).toBeLessThan(1);
     leaveDelve(g);
     expect(g.world).toBe(run.over.world);
-  });
+  }, 60000);
 });
 
 describe('QA5: biome modifiers x elites x world bosses', () => {

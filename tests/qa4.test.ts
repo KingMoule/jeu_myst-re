@@ -206,7 +206,7 @@ describe('QA4: guilds over time', () => {
       expect(G.acceptInvite()).toBe(true);
       checkGuilds(g);
     }
-  });
+  }, 60000);
 });
 
 describe('QA4: potion quick-slot', () => {

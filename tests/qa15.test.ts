@@ -11,6 +11,7 @@ import { GOAL_TARGETS, avoidRects, currentGoal, edgePoint, findGoalTarget, type 
 import { bannerRows } from '../src/render/props';
 import { enterDelve, leaveDelve } from '../src/game/dungeon';
 import { INV_SIZE, type AgentState } from '../src/game/state';
+import { REALM_CAP } from '../src/game/sim';
 
 const SEED = 1515;
 
@@ -338,7 +339,7 @@ describe('QA15: props and the realm', () => {
     }
     expect(g.p.gold).toBe(gold0);
     expect(g.s.agents.length).toBeGreaterThan(20);
-    expect(g.s.agents.length).toBeLessThanOrEqual(90);
+    expect(g.s.agents.length).toBeLessThanOrEqual(REALM_CAP);
     // after the catch-up everyone stands somewhere walkable in town, idle, at full health
     for (const a of g.s.agents) {
       expect(g.world.walkable(Math.floor(a.x), Math.floor(a.y)), a.name).toBe(true);
