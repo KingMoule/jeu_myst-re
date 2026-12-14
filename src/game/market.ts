@@ -18,15 +18,89 @@ export function newMarket(): MarketState {
   return { orders: [], listings: [], history: {}, nextId: 1, taxCollected: 0, mailbox: { gold: 0, mats: {}, items: [] } };
 }
 
+/**
+ * Perf: a per-material view of the order book (same Order objects, same relative order as `m.orders`), so best
+ * bid/ask lookups scan a handful of orders instead of the whole book. Not saved. It is rebuilt whenever the book was
+ * changed outside this module (a new array, a different length, or different end elements) and kept in step by
+ * this module's own pushes and removals, so results are exactly those of a full scan.
+ */
+interface BookIndex {
+  arr: Order[];
+  len: number;
+  first: Order | undefined;
+  last: Order | undefined;
+  byMat: Map<string, Order[]>;
+}
+const books = new WeakMap<MarketState, BookIndex>();
+
+function seal(b: BookIndex) {
+  b.len = b.arr.length;
+  b.first = b.arr[0];
+  b.last = b.arr[b.len - 1];
+}
+function fresh(m: MarketState, b: BookIndex | undefined): b is BookIndex {
+  return !!b && b.arr === m.orders && b.len === m.orders.length && b.first === m.orders[0] && b.last === m.orders[b.len - 1];
+}
+function ordersOf(m: MarketState, mat: string): readonly Order[] {
+  let b = books.get(m);
+  if (!fresh(m, b)) {
+    const byMat = new Map<string, Order[]>();
+    for (const o of m.orders) {
+      const l = byMat.get(o.mat);
+      if (l) l.push(o);
+      else byMat.set(o.mat, [o]);
+    }
+    b = { arr: m.orders, len: 0, first: undefined, last: undefined, byMat };
+    seal(b);
+    books.set(m, b);
+  }
+  return b.byMat.get(mat) ?? [];
+}
+/** Remove `o` (at index `i`) from the book, keeping the index in step. */
+function removeOrder(m: MarketState, i: number, o: Order) {
+  const b = books.get(m);
+  const ok = fresh(m, b);
+  m.orders.splice(i, 1);
+  if (!ok) return;
+  const l = b!.byMat.get(o.mat);
+  const j = l ? l.indexOf(o) : -1;
+  if (j < 0) books.delete(m);
+  else {
+    l!.splice(j, 1);
+    seal(b!);
+  }
+}
+/** Take a resting order off the book (no refund: the caller settles it). */
+export function takeOrder(m: MarketState, o: Order) {
+  removeOrder(m, m.orders.indexOf(o), o);
+}
+function addOrder(m: MarketState, o: Order) {
+  const b = books.get(m);
+  const ok = fresh(m, b);
+  m.orders.push(o);
+  if (!ok) return;
+  const l = b!.byMat.get(o.mat);
+  if (l) l.push(o);
+  else b!.byMat.set(o.mat, [o]);
+  seal(b!);
+}
+
 export function bestBid(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
   let b: Order | undefined;
-  for (const o of m.orders) if (o.mat === mat && o.side === 'buy' && o.owner !== skipOwner && (!b || o.price > b.price)) b = o;
+  for (const o of ordersOf(m, mat)) if (o.mat === mat && o.side === 'buy' && o.owner !== skipOwner && (!b || o.price > b.price)) b = o;
   return b;
 }
 export function bestAsk(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
   let b: Order | undefined;
-  for (const o of m.orders) if (o.mat === mat && o.side === 'sell' && o.owner !== skipOwner && (!b || o.price < b.price)) b = o;
+  for (const o of ordersOf(m, mat)) if (o.mat === mat && o.side === 'sell' && o.owner !== skipOwner && (!b || o.price < b.price)) b = o;
   return b;
+}
+
+/** Total quantity resting on one side of the book for a material. */
+export function bookDepth(m: MarketState, mat: string, side: 'buy' | 'sell'): number {
+  let q = 0;
+  for (const o of ordersOf(m, mat)) if (o.side === side && o.mat === mat) q += o.qty;
+  return q;
 }
 
 export function lastPrice(m: MarketState, mat: string): number {
@@ -34,17 +108,41 @@ export function lastPrice(m: MarketState, mat: string): number {
   return h && h.length ? h[h.length - 1].p : MAT[mat]?.baseValue ?? 1;
 }
 
+/**
+ * Perf: the last average computed per history series. Every adventurer at the post asks for the same averages in the
+ * same instant; the history only changes through `record` (a merge raises the last bucket's qty, a new trade adds a
+ * new last bucket), so a matching time, window, length and last bucket means the same answer.
+ */
+interface AvgMemo {
+  now: number;
+  window: number;
+  len: number;
+  last: Trade;
+  p: number;
+  q: number;
+  v: number;
+}
+const avgMemo = new WeakMap<Trade[], AvgMemo[]>();
+
 /** Volume-weighted average over the last `window` seconds; falls back to last price. */
 export function avgPrice(m: MarketState, mat: string, now: number, window = 3600): number {
   const h = m.history[mat];
   if (!h || !h.length) return MAT[mat]?.baseValue ?? 1;
+  const last = h[h.length - 1];
+  let memos = avgMemo.get(h);
+  if (!memos) avgMemo.set(h, (memos = []));
+  const c = memos.find((x) => x.window === window);
+  if (c && c.now === now && c.len === h.length && c.last === last && c.p === last.p && c.q === last.q) return c.v;
   let pq = 0;
   let q = 0;
   for (let i = h.length - 1; i >= 0 && h[i].t >= now - window; i--) {
     pq += h[i].p * h[i].q;
     q += h[i].q;
   }
-  return q ? pq / q : h[h.length - 1].p;
+  const v = q ? pq / q : last.p;
+  if (c) Object.assign(c, { now, window, len: h.length, last, p: last.p, q: last.q, v });
+  else memos.push({ now, window, len: h.length, last, p: last.p, q: last.q, v });
+  return v;
 }
 
 function record(m: MarketState, mat: string, t: Trade) {
@@ -96,10 +194,10 @@ export function placeOrder(m: MarketState, s: Settlement, now: number, owner: st
     s.onTrade?.(mat, tp, q, buyer, seller);
     opp.qty -= q;
     left -= q;
-    if (opp.qty <= 0) m.orders.splice(m.orders.indexOf(opp), 1);
+    if (opp.qty <= 0) removeOrder(m, m.orders.indexOf(opp), opp);
   }
   if (left > 0) {
-    if (rest) m.orders.push({ id: m.nextId++, owner, side, mat, price, qty: left, created: now });
+    if (rest) addOrder(m, { id: m.nextId++, owner, side, mat, price, qty: left, created: now });
     else refund(s, owner, side, mat, price, left);
   }
   return qty - left;
@@ -114,7 +212,7 @@ export function cancelOrder(m: MarketState, s: Settlement, id: number): boolean 
   const i = m.orders.findIndex((o) => o.id === id);
   if (i < 0) return false;
   const o = m.orders[i];
-  m.orders.splice(i, 1);
+  removeOrder(m, i, o);
   refund(s, o.owner, o.side, o.mat, o.price, o.qty);
   return true;
 }

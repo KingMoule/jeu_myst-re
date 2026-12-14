@@ -606,3 +606,10 @@
   realm with balanced books and unique, sequenced item ids).
 - Fix: a wager challenge to a player-led guild stuck forever if the player stopped leading it; the new leader now
   takes it within the wager window, otherwise it lapses.
+
+## v0.62.0 — 2026-12-14 — Perf 2a: cheaper offline catch-up (serves: performance)
+- Profiling: the live tick is cheap (~0.11 ms with 10 online, 466 monsters); offline catch-up is the hot spot
+  (tradeAtPost ~60%: full-book scans for best bid/ask, avgPrice recomputed per material per visit; pickRecipe ~30%).
+- The order book keeps a per-material index (same orders, same order; rebuilt if the book changes outside market.ts)
+  and price averages are remembered per instant: catch-up ~17% cheaper, byte-identical realm afterwards.
+  tests/perf1.test.ts: live ticks and a 12h catch-up against generous budgets.

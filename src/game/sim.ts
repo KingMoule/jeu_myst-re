@@ -11,7 +11,7 @@ import { SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../da
 import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
-import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOrder } from './market';
+import { avgPrice, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, placeOrder, takeOrder } from './market';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
@@ -254,7 +254,7 @@ export class Sim {
     const m = this.g.s.market;
     let escrow = 0;
     for (const o of m.orders.filter((o) => o.owner === a.id)) {
-      m.orders.splice(m.orders.indexOf(o), 1);
+      takeOrder(m, o);
       if (o.side === 'buy') escrow += o.price * o.qty;
     }
     m.listings = m.listings.filter((l) => l.seller !== a.id);
@@ -858,7 +858,9 @@ export class Sim {
   }
 
   private pickRecipe(a: AgentState): Recipe | null {
-    const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && agentKnowsRecipe(a, r) && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty) && !this.baitGlut(a, r) && !this.lossDish(r));
+    // each skill's level looked up once (lv is a binary search; this runs for every recipe on every craft)
+    const lvl: Partial<Record<SkillId, number>> = {};
+    const opts = RECIPES.filter((r) => (lvl[r.skill] ??= lv(a, r.skill)) >= r.level && agentKnowsRecipe(a, r) && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty) && !this.baitGlut(a, r) && !this.lossDish(r));
     if (!opts.length) return null;
     // prefer highest level recipe (most xp, most valuable)
     opts.sort((x, y) => y.level - x.level);
@@ -891,7 +893,7 @@ export class Sim {
     if (lv(a, 'trapping') >= 6 && (a.bag[out] ?? 0) < 3) return false;
     const m = this.g.s.market;
     const avg = avgPrice(m, out, this.g.now, 3600);
-    const glut = m.orders.filter((o) => o.side === 'sell' && o.mat === out).reduce((s, o) => s + o.qty, 0);
+    const glut = bookDepth(m, out, 'sell');
     return avg < MAT[out].baseValue * 0.8 || glut > 30;
   }
 
@@ -1277,7 +1279,7 @@ export class Sim {
     }
     // cancel own stale orders (re-price)
     for (const o of m.orders.filter((o) => o.owner === a.id && now - o.created > 600)) {
-      m.orders.splice(m.orders.indexOf(o), 1);
+      takeOrder(m, o);
       if (o.side === 'buy') a.gold += o.price * o.qty;
       else a.bag[o.mat] = (a.bag[o.mat] ?? 0) + o.qty;
       a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.94 : 1.06));
@@ -1354,7 +1356,8 @@ export class Sim {
     if (a.gold > 2000) needs[WB_TROPHY] = a.gold > 8000 ? 2 : 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
-      const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && agentKnowsRecipe(a, r)).sort((x, y) => y.level - x.level);
+      const lvl: Partial<Record<SkillId, number>> = {};
+      const opts = RECIPES.filter((r) => (lvl[r.skill] ??= lv(a, r.skill)) >= r.level && agentKnowsRecipe(a, r)).sort((x, y) => y.level - x.level);
       const bySkill = new Map<string, Recipe[]>();
       for (const r of opts) {
         const l = bySkill.get(r.skill) ?? [];
