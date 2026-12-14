@@ -28,3 +28,9 @@
   crafting, coins, rift swell, UI clicks; throttled, lazily unlocked on first gesture; Sound toggle + volume in Settings.
 - Returning players see a cryptic in-world banner when the build version changes (`lastVersion` in the save; never
   for new characters). Hooks are additive `emit('sfx', …)` lines in game/sim. Tests: tests/sfx.test.ts.
+
+## v0.4.0 — 2026-12-14 — Contract Board
+- New town station **Contract Board** (below the Realm Board): 3–5 deterministic requests from 7 townsfolk patrons for
+  tier 1–2 goods, paying 1.2–1.45× clamped market value in gold plus skill XP; contracts expire after 30–60 min.
+- Online agents holding the goods fulfil contracts (announced), also during offline catch-up. Ledger `contracts`
+  ≈1.3% of gold in (diag). State in `GameState.contracts`, default-filled by migrate(). Tests: tests/contracts.test.ts.
