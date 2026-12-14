@@ -2,7 +2,7 @@ import { ProfilePanel } from './profile';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
-import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, RARITY_COLORS, RARITY_NAMES, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
+import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
@@ -13,11 +13,14 @@ import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { durability, isBroken, maxDurability, playerRepairAll, playerRepairables, repairAllCost } from '../game/repair';
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_TAB_SIZE, totalLevel } from '../game/state';
+import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
 import { contractTitle, playerHandIn } from '../game/contracts';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
+
+const cellX = (it: Item) => (it.uniqueId ? ' uq' : it.setId ? ' st' : '');
 
 const STAT_LABEL: Record<string, string> = Object.fromEntries(AFFIXES.map((a) => [a.stat, a.name]));
 
@@ -235,18 +238,33 @@ export class UI {
       const d = pw - itemPower(eq);
       cmp = `<div class="${d >= 0 ? 'good' : 'bad'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)} power vs equipped</div>`;
     }
-    return `<div class="nm" style="color:${RARITY_COLORS[it.rarity]}">${escapeHtml(it.name)}</div>
-      <div class="dim">${RARITY_NAMES[it.rarity]} ${SLOT_NAMES[b.slot]}${b.weapon ? ' · ' + b.weapon : ''} · iLvl ${it.ilvl}</div><hr>
+    return `<div class="nm" style="color:${itemColor(it)}">${escapeHtml(it.name)}</div>
+      <div class="dim">${itemRarityName(it)} ${SLOT_NAMES[b.slot]}${b.weapon ? ' · ' + b.weapon : ''} · iLvl ${it.ilvl}</div><hr>
       ${it.dmg ? `<div>${it.dmg} Damage${b.speed ? ` · ${b.speed}s` : ''}${b.range && b.range > 2 ? ` · range ${b.range}` : ''}</div>` : ''}
       ${it.armor ? `<div>${it.armor} Armor</div>` : ''}
       ${it.hp ? `<div>+${it.hp} Max Health</div>` : ''}
       ${it.affixes.map((a) => `<div class="aff">${affixText(a.stat, a.value)}</div>`).join('')}
       ${isBroken(it) ? '<div class="bad">Broken — gives no stats until repaired</div>' : ''}
+      ${this.specialTip(it)}
       <hr><div class="${this.g.level('combat') >= req ? 'dim' : 'bad'}">Requires Combat ${req}</div>
       <div class="${isBroken(it) ? 'bad' : durability(it) / maxDurability(it) < 0.25 ? 'bad' : 'dim'}">Durability ${Math.ceil(durability(it))}/${maxDurability(it)}</div>
       <div class="dim">Power ${pw} · Est. value ${fmtGold(itemValue(it))}</div>
       ${it.crafter ? `<div class="dim">Crafted by ${escapeHtml(it.crafter)}</div>` : ''}
       ${cmp}${extra}`;
+  }
+
+  /** Unique power + lore, or set pieces and bonuses. */
+  private specialTip(it: Item): string {
+    const u = uniqueTip(it);
+    if (u) return `<div class="good" style="color:#f5d76e">✦ ${escapeHtml(u.power)}</div><div class="dim" style="font-style:italic">${escapeHtml(u.lore)}</div>`;
+    const owned = [...this.g.p.inv, ...this.g.p.stash].flatMap((e) => (e && e.kind === 'item' ? [e.item] : []));
+    const st = setTip(it, this.g.p.equip, owned);
+    if (!st) return '';
+    const mark = { equipped: ['✔', '#a6f04a'], owned: ['◇', '#d8d8d8'], missing: ['·', '#777'] } as const;
+    return `<hr><div style="color:#a6f04a">${escapeHtml(st.name)}</div>
+      ${st.pieces.map((p) => `<div style="color:${mark[p.state][1]}">${mark[p.state][0]} ${escapeHtml(p.name)}${p.state === 'owned' ? ' <span class="dim">(in bags/vault)</span>' : ''}</div>`).join('')}
+      ${st.bonuses.map((b) => `<div style="color:${b.active ? '#a6f04a' : '#777'}">(${b.n}) ${b.lines.map(escapeHtml).join(', ')}</div>`).join('')}
+      <div class="dim" style="font-style:italic">${escapeHtml(setLore(it))}</div>`;
   }
 
   matTip(id: string, extra = ''): string {
@@ -434,7 +452,7 @@ export class UI {
           return `<div class="cell" data-i="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
         }
         const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: equip · Right-click: options</div>`));
-        return `<div class="cell r${e.item.rarity}" data-i="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
+        return `<div class="cell r${e.item.rarity}${cellX(e.item)}" data-i="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
       })
       .join('');
     el.innerHTML = `<h2 class="title">Bags <span class="dim" style="font-size:12px;margin-left:8px">${g.freeSlots()} free</span><button class="x" data-close>✕</button></h2>
@@ -521,7 +539,7 @@ export class UI {
     const similar = this.g.s.market.listings.filter((l) => l.item.base === it.base && l.item.rarity === it.rarity && Math.abs(l.item.ilvl - it.ilvl) <= 5).map((l) => l.price);
     const sug = similar.length ? Math.round(similar.sort((a, b) => a - b)[Math.floor(similar.length / 2)]) : itemValue(it);
     this.modal(
-      `<h2 class="title">List on the Trading Post</h2><p style="color:${RARITY_COLORS[it.rarity]}">${escapeHtml(it.name)}</p>
+      `<h2 class="title">List on the Trading Post</h2><p style="color:${itemColor(it)}">${escapeHtml(it.name)}</p>
       <p class="dim">Similar listings: ${similar.length ? `${similar.length}, median ${fmtGold(sug)}` : 'none'} · Estimated value ${fmtGold(itemValue(it))}<br>A ${Math.round(LISTING_TAX * 100)}% fee is taken when it sells.</p>
       <div class="row">Price <input type="number" id="lp" value="${sug}" min="1" style="width:120px"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-yes>List</button></div>`,
       (m, close) => {
@@ -553,7 +571,7 @@ export class UI {
         const it = g.p.equip[s];
         if (!it) return `<div class="cell"><span class="lbl">${SLOT_NAMES[s]}</span></div>`;
         const tip = this.regTip(() => this.itemTip(it, '<div class="dim" style="margin-top:4px">Click: unequip</div>'));
-        return `<div class="cell r${it.rarity}" data-s="${s}" data-tip="${tip}">${BASE[it.base].icon}<span class="lbl">${SLOT_NAMES[s]}</span></div>`;
+        return `<div class="cell r${it.rarity}${cellX(it)}" data-s="${s}" data-tip="${tip}">${BASE[it.base].icon}<span class="lbl">${SLOT_NAMES[s]}</span></div>`;
       })
       .join('');
     const rows: [string, string][] = [
@@ -772,7 +790,7 @@ export class UI {
           return `<div class="cell" data-s="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
         }
         const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: take to bags</div>`));
-        return `<div class="cell r${e.item.rarity}" data-s="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
+        return `<div class="cell r${e.item.rarity}${cellX(e.item)}" data-s="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
       })
       .join('');
     const tabs = Array.from({ length: p.stashTabs }, (_, t) => `<button data-vt="${t}" class="${t === this.vaultTab ? 'on' : ''}">${['I', 'II', 'III', 'IV', 'V'][t] ?? t + 1}</button>`).join('');
@@ -844,7 +862,7 @@ export class UI {
       body = `<div class="title">Buy & sell orders</div><table><tr><th>Side</th><th>Material</th><th>Qty left</th><th>Price</th><th></th></tr>${
         myOrders.map((o) => `<tr><td class="${o.side === 'buy' ? 'good' : 'bad'}">${o.side.toUpperCase()}</td><td>${MAT[o.mat].icon} ${MAT[o.mat].name}</td><td>${o.qty}</td><td>${o.price}g</td><td><button data-cancel="${o.id}">Cancel</button></td></tr>`).join('') || '<tr><td colspan="5" class="dim">No open orders.</td></tr>'
       }</table><div class="title" style="margin-top:10px">Equipment listings</div><table><tr><th>Item</th><th>Price</th><th>Listed</th><th></th></tr>${
-        myListings.map((l) => `<tr><td style="color:${RARITY_COLORS[l.item.rarity]}" data-tip="${this.regTip(() => this.itemTip(l.item))}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td>${fmtGold(l.price)}</td><td class="dim">${fmtDuration(g.now - l.created)} ago</td><td><button data-delist="${l.id}">Remove</button></td></tr>`).join('') || '<tr><td colspan="4" class="dim">Nothing listed. Right-click gear in your bags to list it.</td></tr>'
+        myListings.map((l) => `<tr><td style="color:${itemColor(l.item)}" data-tip="${this.regTip(() => this.itemTip(l.item))}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td>${fmtGold(l.price)}</td><td class="dim">${fmtDuration(g.now - l.created)} ago</td><td><button data-delist="${l.id}">Remove</button></td></tr>`).join('') || '<tr><td colspan="4" class="dim">Nothing listed. Right-click gear in your bags to list it.</td></tr>'
       }</table>`;
     }
     const el = this.stationShell(`Trading Post <span class="dim" style="font-size:12px;margin-left:10px">${Math.round(MARKET_TAX * 100)}% fee on material sales · ${Math.round(LISTING_TAX * 100)}% on gear</span>`, tabs + body);
@@ -864,7 +882,7 @@ export class UI {
           if (g.freeSlots() < 1) return this.toast('Your bags are full!', '#ff8080');
           g.p.gold -= l.price;
           buyListing(m, g.settlement, l.id, 'player');
-          this.toast(`Bought ${l.item.name}`, RARITY_COLORS[l.item.rarity]);
+          this.toast(`Bought ${l.item.name}`, itemColor(l.item));
           this.hideTip();
           this.renderMarket();
         }),
@@ -1050,7 +1068,7 @@ export class UI {
       .map((l) => {
         const req = g.equipReq(l.item);
         const tip = this.regTip(() => this.itemTip(l.item, `<div class="dim">Seller: ${escapeHtml(l.sellerName)}</div>`));
-        return `<tr data-tip="${tip}"><td style="color:${RARITY_COLORS[l.item.rarity]}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td class="${req > cl ? 'bad' : 'dim'}">${req}</td><td>${itemPower(l.item)}</td><td class="dim">${escapeHtml(l.sellerName)}</td><td class="gold" style="text-align:right">${fmtGold(l.price)}</td><td>${l.seller === 'player' ? '<span class="dim">yours</span>' : `<button data-buyl="${l.id}" ${g.p.gold < l.price ? 'disabled' : ''}>Buy</button>`}</td></tr>`;
+        return `<tr data-tip="${tip}"><td style="color:${itemColor(l.item)}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td class="${req > cl ? 'bad' : 'dim'}">${req}</td><td>${itemPower(l.item)}</td><td class="dim">${escapeHtml(l.sellerName)}</td><td class="gold" style="text-align:right">${fmtGold(l.price)}</td><td>${l.seller === 'player' ? '<span class="dim">yours</span>' : `<button data-buyl="${l.id}" ${g.p.gold < l.price ? 'disabled' : ''}>Buy</button>`}</td></tr>`;
       })
       .join('');
     return `${filters}<table><tr><th>Item</th><th>Req</th><th>Power</th><th>Seller</th><th style="text-align:right">Price</th><th></th></tr>${rows || '<tr><td colspan="6" class="dim">Nothing for sale.</td></tr>'}</table>`;

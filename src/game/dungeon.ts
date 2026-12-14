@@ -10,6 +10,7 @@ import { RNG } from '../core/rng';
 import { clamp, dist } from '../core/util';
 import { MONSTERS, monsterStats, type MonsterDef } from '../data/monsters';
 import { randomDrop } from './loot';
+import { rollSpecialDrop } from './sets';
 import { maybeElite } from './elites';
 import type { Fx, Floater, Game, GroundLoot, Monster, Projectile } from './game';
 import type { AgentState } from './state';
@@ -375,6 +376,8 @@ export function onDelveKill(g: Game, m: Monster, credited: boolean) {
   if (credited) {
     const it = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth) + 0.5);
     g.dropLoot(m.x, m.y, { kind: 'item', item: it }, 0);
+    const sp = rollSpecialDrop(g.r, depthIlvl(run.depth), 'warden', g.stats.magicFind);
+    if (sp) g.dropLoot(m.x + 0.4, m.y + 0.4, { kind: 'item', item: sp }, 0);
   }
 }
 
@@ -388,6 +391,8 @@ export function openChest(g: Game) {
     const it = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth));
     g.dropLoot(cx + 0.5 + g.r.range(-0.8, 0.8), cy + 1.2 + g.r.range(-0.3, 0.5), { kind: 'item', item: it }, 0);
   }
+  const sp = rollSpecialDrop(g.r, depthIlvl(run.depth), 'chest', g.stats.magicFind);
+  if (sp) g.dropLoot(cx + 0.5, cy + 1.6, { kind: 'item', item: sp }, 0);
   g.dropLoot(cx + 0.5, cy + 1.3, null, Math.round(depthLevel(run.depth) * 4 * g.r.range(0.8, 1.3)));
   g.addFx('death', cx + 0.5, cy + 0.5);
   g.emit('sfx', 'loot', 2);

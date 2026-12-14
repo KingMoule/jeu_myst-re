@@ -192,3 +192,5 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 .alink { cursor: pointer; text-decoration: underline dotted; }
 .alink:hover { color: var(--gold); }
 #chat .log .wh, #chat .log .wh .n { color: #e59cff; }
+.cell.uq { border-color: #c9a640; box-shadow: inset 0 0 14px rgba(245,215,110,0.8); }
+.cell.st { border-color: #6fae2a; box-shadow: inset 0 0 12px rgba(166,240,74,0.7); }

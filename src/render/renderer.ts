@@ -7,6 +7,7 @@ import { herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, 
 import { BASE } from '../data/items';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveDrawables, drawDelveDark } from './delve';
+import { itemColor } from '../game/sets';
 
 /** '#rrggbb' + alpha -> rgba() string. */
 function hexA(hex: string, a: number): string {
@@ -485,7 +486,7 @@ export class Renderer {
       let rarity = -1;
       if (l.entry?.kind === 'item') {
         rarity = l.entry.item.rarity;
-        color = RARITY_COLORS[rarity];
+        color = itemColor(l.entry.item);
       } else if (l.entry?.kind === 'mat') color = MAT[l.entry.id].color;
       if (rarity >= 2) {
         // loot beam
