@@ -70,6 +70,10 @@ for (const B of BREWS) {
   RECIPES.push({ id: `brew_tonic_${B.t}`, station: 'alembic', skill: 'alchemy', level: B.lvl + 5, xp: Math.round(26 * xpMul), time: 2.6, inputs: [{ id: B.herb, qty: 2 }, B.extra], outMat: { id: B.tonic, qty: 1 }, name: `Brew tonic ${B.t}` });
 }
 
+// Rarer brews: a warding draught from two bog-and-ember herbs, and a cordial that needs a colossus' heartstone.
+RECIPES.push({ id: 'brew_ward', station: 'alembic', skill: 'alchemy', level: 34, xp: 150, time: 2.8, inputs: [{ id: 'herb_mirewort', qty: 2 }, { id: 'herb_emberthistle', qty: 1 }], outMat: { id: 'pot_ward', qty: 1 }, name: 'Brew ward' });
+RECIPES.push({ id: 'brew_heartbrew', station: 'alembic', skill: 'alchemy', level: 48, xp: 420, time: 3.4, inputs: [{ id: 'herb_rimebell', qty: 2 }, { id: 'wb_heartstone', qty: 1 }], outMat: { id: 'pot_heartbrew', qty: 2 }, name: 'Brew heartbeat cordial' });
+
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 
 /** Item level for crafted gear depends on tier and crafter skill. */

@@ -28,7 +28,7 @@ export interface PlayerState {
   equip: Partial<Record<Slot, Item>>;
   /** Kills since the last Rare-or-better drop (bad luck protection). */
   pity: number;
-  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number };
+  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number; quaffs?: number; repairs?: number; worldBosses?: number };
   goalsDone: string[];
   created: number;
   /** Town Vault storage; length = stashTabs * STASH_TAB_SIZE. */
@@ -191,6 +191,8 @@ export interface Stats {
   gatherSpeed: number;
   gatherYield: number;
   craftSave: number;
+  /** Damage-taken reduction in percent (warding tonics). */
+  ward?: number;
   /** Special powers from uniques and full sets (see sets.ts). */
   powers?: Powers;
 }
@@ -245,6 +247,8 @@ export function applyTonics(st: Stats, tonics: ActiveTonic[] | undefined, now: n
     else if (b.stat === 'armorPct') st.armor = st.armor * (1 + b.value / 100) + b.value / 5;
     else if (b.stat === 'gatherSpeed') st.gatherSpeed += b.value;
     else if (b.stat === 'xpGain') st.xpGain += b.value;
+    else if (b.stat === 'ward') st.ward = (st.ward ?? 0) + b.value;
+    else if (b.stat === 'regen') st.regen += b.value;
   }
   return st;
 }

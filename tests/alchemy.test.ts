@@ -25,7 +25,7 @@ describe('herbalism & alchemy', () => {
     expect(HERBS.map((h) => h.tier).sort()).toEqual([1, 2, 3, 4]);
     for (const h of HERBS) expect(MAT[h.yields]).toBeTruthy();
     const brews = RECIPES.filter((r) => r.station === 'alembic');
-    expect(brews.length).toBe(8);
+    expect(brews.length).toBe(10);
     for (const r of brews) {
       expect(r.skill).toBe('alchemy');
       for (const i of r.inputs) expect(MAT[i.id]).toBeTruthy();

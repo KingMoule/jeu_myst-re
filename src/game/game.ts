@@ -128,6 +128,25 @@ export const ABILITIES: Ability[] = [
 
 type Listener = (...a: any[]) => void;
 
+/** Potion slot cooldown in seconds. */
+export const POTION_CD = 12;
+
+/** Bag slot of the draught to drink: the weakest one that covers the missing health, else the strongest. -1 if none. */
+export function pickDraught(inv: (InvEntry | null)[], missing: number): number {
+  let best = -1;
+  let bestHeal = 0;
+  let cover = -1;
+  let coverHeal = Infinity;
+  inv.forEach((e, i) => {
+    if (!e || e.kind !== 'mat' || !e.id.startsWith('pot_')) return;
+    const h = MAT[e.id]?.heal;
+    if (!h) return;
+    if (h > bestHeal) (bestHeal = h), (best = i);
+    if (h >= missing && h < coverHeal) (coverHeal = h), (cover = i);
+  });
+  return cover >= 0 ? cover : best;
+}
+
 export class Game {
   world: World;
   monsters: Monster[] = [];
@@ -140,6 +159,8 @@ export class Game {
   action: PlayerAction = null;
   cooldowns: Record<string, number> = {};
   buffs: { trance: number } = { trance: 0 };
+  /** World time when the potion slot is ready again (not saved). */
+  potionCdUntil = 0;
   stats!: Stats;
   atkTimer = 0;
   eatTimer = 0;
@@ -499,7 +520,7 @@ export class Game {
 
   hurtPlayer(amount: number, srcLevel: number, src: string) {
     if (this.invuln > 0) return;
-    const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)) * powerDamageTakenMul(this));
+    const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)) * powerDamageTakenMul(this) * (1 - Math.min(60, this.stats.ward ?? 0) / 100));
     this.p.hp -= dmg;
     this.lastHurt = this.now;
     this.float(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
@@ -720,6 +741,24 @@ export class Game {
   }
 
   /** Eat the best food available (hotkey). */
+  /** Potion slot: drink a healing draught (own cooldown, separate from eating). */
+  quickDrink() {
+    if (this.potionCdUntil > this.now) return;
+    const missing = this.stats.maxHp - this.p.hp;
+    if (missing <= 0) return this.toast('You are at full health.', '#cccccc');
+    const pick = pickDraught(this.p.inv, missing);
+    if (pick < 0) return this.toast('You have no healing draughts.', '#ff8080');
+    const e = this.p.inv[pick] as { kind: 'mat'; id: string };
+    removeMat(this.p.inv, e.id, 1);
+    this.healPlayer(MAT[e.id].heal!);
+    this.potionCdUntil = this.now + POTION_CD;
+    this.p.stats.quaffs = (this.p.stats.quaffs ?? 0) + 1;
+    this.addFx('heal', this.p.x, this.p.y);
+    this.emit('sfx', 'drink');
+    this.emit('inv');
+    this.checkGoals();
+  }
+
   quickEat() {
     let bestSlot = -1;
     let bestHeal = 0;
