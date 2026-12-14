@@ -487,3 +487,10 @@
 - Fix: below ground, the player rolled for (and could win) partymates' overworld finds and could get party invites;
   both now wait until they climb out. Sponsoring is refused from below.
 - Under heavy machine load some long catch-up tests (guilds2, qa4, economy, qa7) hit their 30–90s timeouts.
+
+## v0.50.0 — 2026-12-14 — Economy 5: homesteaders, eaten food, starter kits
+- Homesteader arrivals keep a few Frostgourd growers; pies and roasts are eaten (offline too); cooks skip crop dishes
+  that lose money; newcomers buy starter kits; enchanters stock radiant motes. Tests: tests/econ5.test.ts.
+- The trap-line sim test was luck-dependent (~2–3 lines start per 10 min, ~1 seed in 10 saw none): it now watches up
+  to 40 min and stops at the first line. Trap start rate unchanged vs main (8.6% vs 8.4% per gathering pick).
+- Diag: gourd feast moves well (394 trades), pie ~3× base in one run (watch), starter draughts still cheap.
