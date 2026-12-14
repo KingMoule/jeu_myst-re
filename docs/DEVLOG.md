@@ -830,3 +830,10 @@
   their death count rising; the sim still sends them back to town at once), with the monsters' topple. A boss goes
   down at 0.55× speed in a burst of 40 sparks of its own colour, under a light shaft that fades with the body.
 - Checked headless (an adventurer and a forced boss struck down next to the player); classic 2D unchanged.
+
+## vNEXT — 2026-12-14 — Polish: held items 2.0 (local session, built by a subagent)
+- Owner priority 2 (graphics). Big swings (sword, greataxe, axe, pick) leave a short fading trail along the tip's arc
+  (~0.16 s): one pooled additive ribbon mesh for all trails in 3D (render/three/trails.ts, pulled toward the camera so
+  heads and bodies don't hide it), a fading crescent in classic 2D. Archers in a fight show the next arrow on the
+  string; it vanishes when the shot flies and slides back. Fishers (player and adventurers) hold a pixel-art rod; the
+  line hangs from the rod tip to a small bobbing float. Short hex tints are parsed right (axes were blue-tinted).
