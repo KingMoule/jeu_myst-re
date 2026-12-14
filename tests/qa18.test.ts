@@ -290,6 +290,8 @@ describe('QA18: camps', () => {
     for (let i = 0; i < 50; i++) campCall(g, crew[3]);
     expect(g.s.agents.filter((a) => a.task.ref === CAMP_REF && a.task.tx === c.i).length).toBe(on.length);
     const h = roundTrip(g);
+    // freed on the first tick (loading alone leaves the saved state byte-identical)
+    h.update(0.25);
     expect(h.s.agents.some((a) => a.task.ref === CAMP_REF)).toBe(false);
     for (let i = 0; i < 40; i++) h.update(0.25);
     sane(h);

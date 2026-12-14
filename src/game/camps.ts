@@ -40,6 +40,8 @@ interface CampRuntime {
   cleared: number;
   /** Realm-wide pause between two crews setting out (keeps the chatter rare). */
   nextCallAt: number;
+  /** Stale clearers from a save were freed (done on the first tick, so loading alone leaves the state untouched). */
+  freed?: boolean;
 }
 
 const RUNTIME = new WeakMap<Game, CampRuntime>();
@@ -57,8 +59,6 @@ export function campRuntime(g: Game): CampRuntime {
   if (!rt) {
     rt = { live: new Map(), retask: 0, cleared: 0, nextCallAt: g.now + CALL_GAP / 2 };
     RUNTIME.set(g, rt);
-    // a save made mid-clear comes back without its (runtime-only) camp: free the clearers
-    for (const a of g.s.agents) if (a.task.ref === CAMP_REF) a.task = { kind: 'idle', until: 0 };
   }
   return rt;
 }
@@ -113,9 +113,17 @@ export function initCamps(g: Game) {
   for (const c of camps(g)) if (g.now >= campBackAt(g.s, c.i) && !rt.live.has(c.i)) spawnCamp(g, c);
 }
 
+/** A save made mid-clear comes back without its (runtime-only) camp: free the clearers (once, before any new call). */
+function freeStale(g: Game, rt: CampRuntime) {
+  if (rt.freed) return;
+  rt.freed = true;
+  for (const a of g.s.agents) if (a.task.ref === CAMP_REF) a.task = { kind: 'idle', until: 0 };
+}
+
 /** Hook from Game.worldTick: respawns and keeping clearers on their camp. */
 export function campTick(g: Game, dt: number) {
   const rt = campRuntime(g);
+  freeStale(g, rt);
   for (const c of camps(g)) {
     if (rt.live.has(c.i)) continue;
     if (g.now < campBackAt(g.s, c.i)) continue;
@@ -154,6 +162,7 @@ const fitFor = (g: Game, a: AgentState, level: number) =>
 export function campCall(g: Game, a: AgentState): boolean {
   const rt = RUNTIME.get(g);
   if (!rt || g.now < rt.nextCallAt || !g.sim.r.chance(JOIN[a.personality] ?? 0.02)) return false;
+  freeStale(g, rt);
   let best: Camp | null = null;
   let bd = CALL_RANGE;
   for (const c of camps(g)) {

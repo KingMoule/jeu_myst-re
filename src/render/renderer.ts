@@ -1579,7 +1579,8 @@ export class Renderer implements Host3D {
     this.drawSprite(humanSprite(a.look.tunic, a.look.hair, a.look.skin, frame, face < 0, helm), a.x, a.y + 0.05);
     const wk = weaponKind(a.gear.weapon?.base);
     const busy = al ? !!al.target : rt?.target || (rt?.node && !rt.path.length);
-    const swing = busy ? Math.max(0, Math.sin(this.t * 8 + a.x * 3)) : 0;
+    // fighting: the weapon strikes when the blow lands (the sim's attack timer); gathering keeps its rhythm
+    const swing = rt?.target ? strike(rt.stats.atkInterval - rt.timer) : busy ? Math.max(0, Math.sin(this.t * 8 + a.x * 3)) : 0;
     const aHeld = rt?.node ? toolKind(rt.node.def.skill, wk) : wk;
     this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
     if (!al && hash01(a.id) < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10);

@@ -26,6 +26,7 @@ import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchantin
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { campCall } from './camps';
+import { huntersTick, riftRally } from './hunters';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
@@ -641,7 +642,7 @@ export class Sim {
       this.g.toast(`A Rift opened in ${ZONES[z].name}!`, '#ff4fd8');
       this.g.emit('sfx', 'rift');
       const a = this.r.pick(this.online());
-      if (a) this.chat(a, 'riftOpen', { zone: ZONES[z].name }, true);
+      if (!riftRally(this.g, R.x, R.y, R.level, z) && a) this.chat(a, 'riftOpen', { zone: ZONES[z].name }, true);
     } else if (R.active) {
       if (!this.riftBoss || this.riftBoss.dead) {
         if (!this.riftBoss) this.closeRift(false); // lost after reload
@@ -753,6 +754,7 @@ export class Sim {
     this.updateRift();
     this.parties.update(dt);
     this.guilds.update(dt);
+    huntersTick(g, dt);
     // market
     this.marketTick -= dt;
     if (this.marketTick <= 0) {

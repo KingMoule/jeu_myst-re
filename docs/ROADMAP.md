@@ -21,8 +21,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   check WebGL without multi-draw (BatchedMesh falls back to one call per model).
 - [x] v0.67.0 — Population 1: 84 seeded / cap 120, arrivals in level-suited wild zones, seasoned wanderers.
 - [ ] Population 2: next step (cap ~160) once catch-up is cheaper (Perf 3); watch gold per adventurer (wanderers).
-- [ ] Adventurers × monsters: hunting groups that clear monster camps together, adventurers answering world events
-  and helping a player in trouble; × map: travel between settlements/zones with visible purpose.
+- [x] v0.73.0 — Adventurers × monsters 1: a nearby able adventurer comes to the aid of a wounded player in the wilds
+  (bond + deed on success, rate-limited, never rivals); a fresh rift rallies up to 3 nearby adventurers at once.
+- [ ] Adventurers × monsters 2: helping each other (not only the player), escorting newcomers; × map: travel between
+  settlements/zones with visible purpose.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
 - [x] v0.65.0 — Monsters 3.0: shield/mend/burrow behaviours, 3 new camp-only kinds.
@@ -100,7 +102,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.71.0 — Combat feel 2: monsters recoil from every blow (away from whoever they fight, adventurers' blows too) and
   spring back (`knockCurve`); a crit hits harder and freezes the monster mid-recoil for 70 ms (hit-stop) with a tiny
   camera kick. Purely visual, both views.
-- [ ] Combat feel 3: agents' swings synced to their hits, the player's own recoil when hurt, heavier bosses (less
+- [ ] Combat feel 3 (agents' swings synced to their hits: done in v0.73.0): the player's own recoil when hurt, heavier bosses (less
   knockback, more shake), death topple instead of vanishing.
 - [ ] UI pass: one type scale, consistent panel headers, spacing and buttons across panels.
 - [x] v0.52.0 — Tooltips: compare with equipped gear (verdict + per-stat ▲/▼), rarity badge, key hints footer.
