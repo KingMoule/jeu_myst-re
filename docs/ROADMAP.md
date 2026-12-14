@@ -9,7 +9,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Content
 - [ ] Dungeon 3.0: delve keys as a market good, party delves, agents use checkpoints, more biomes/modifiers.
 
-- [ ] Contracts 2.0: higher-tier/gear contracts, reputation with patrons, weekly grand contract.
+- [ ] Contracts 3.0: gear contracts, patron-specific rewards (recipes/cosmetics), agents with their own patron standing.
 - [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
 - [ ] New skills: Runecraft? Farming/housing (plot outside town)?
 
@@ -38,6 +38,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.19 — Contracts 2.0: patron reputation tiers, personal commissions (T2–T4 goods, draughts), weekly Grand Contract.
 - [x] v0.18 — Hollow Stair biomes (7) + modifiers (7) every 5 depths, checkpoints and a start-depth choice.
 - [x] v0.17.1 — QA on guilds, potion quick-slot, long sims; damaged guild saves repaired.
 - [x] v0.17 — Vault QoL: town stations draw inputs from the Vault, renamable chambers, drag & drop.

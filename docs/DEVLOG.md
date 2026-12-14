@@ -158,3 +158,9 @@
   Buried Hoard, Lightless, Knitting Flesh, Quickened, Teeming Halls, Wardens' Omen); depths 1–4 unchanged.
 - Depth 5/10/15… unlocks a checkpoint (optional `player.checkpoint`, old saves derive it from their depth record); the
   entrance asks depth 1 or checkpoint (`beginDelve`). Tests: tests/delve2.test.ts.
+
+## v0.19.0 — 2026-12-14 — Contracts 2.0
+- Patron reputation (Stranger → Familiar → Trusted → Honoured, +0–15% gold) unlocks player-only commissions for T2–T4
+  goods and draughts (separate RNG: the normal board is unchanged). Optional `rep`/`grand`/`grandsDone` fields.
+- Weekly Grand Contract from the Town Moot: 3 lines delivered piecemeal, pays gold + a Radiant Mote + standing with
+  every patron. All gold in ledger `contracts` (<1% of incoming gold in diag). Tests: tests/contracts2.test.ts.
