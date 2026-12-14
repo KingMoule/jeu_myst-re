@@ -25,7 +25,7 @@ import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, a
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
 import { ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, burrowed, initBehavior } from './behaviors';
-import { campTick, initCamps, onCampDeath } from './camps';
+import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -227,6 +227,7 @@ export class Game {
     this.world = new World(s.seed);
     // snares whose warren no longer exists (the map can change across versions) free their slot
     if (s.player.snares) s.player.snares = s.player.snares.filter((n) => n.w < this.world.warrens.length);
+    pruneCampTimers(s, this.world.camps.length); // timers of camps the map no longer has
     this.recalc();
     restoreDelveSave(this);
     // Validate position (the map may change across versions)
@@ -513,9 +514,11 @@ export class Game {
     amount *= this.sim?.parties?.dmgMul(src, m) ?? 1; // party strikers hit a little harder; balanced groups on their elite too
     const dealt = Math.max(1, eliteAbsorb(m, amount * (1 - armorReduction(m.armor, srcLvl))));
     if (!Number.isFinite(dealt)) return; // a NaN/Infinity hit would poison hp and contribution
+    // contribution counts the health actually taken: a huge overkill finisher does not steal the shares
+    const taken = Math.min(dealt, Math.max(0, m.hp));
     m.hp -= dealt;
     m.flash = 0.12;
-    m.contrib.set(src, (m.contrib.get(src) ?? 0) + dealt);
+    m.contrib.set(src, (m.contrib.get(src) ?? 0) + taken);
     const fresh = !m.target;
     if (!m.target) m.target = src;
     if (m.def.behavior || m.lurk) behaviorOnHit(this, m, src, fresh);
@@ -526,7 +529,7 @@ export class Game {
       this.emit('sfx', crit ? 'crit' : 'hit');
     }
     if (m.boss && !m.worldBoss && this.s.rift.active) {
-      this.s.rift.contrib[src] = (this.s.rift.contrib[src] ?? 0) + dealt;
+      this.s.rift.contrib[src] = (this.s.rift.contrib[src] ?? 0) + taken;
       this.s.rift.bossHp = Math.max(0, m.hp);
     }
     if (m.hp <= 0) this.killMonster(m, src);
