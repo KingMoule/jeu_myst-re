@@ -15,6 +15,7 @@ import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, lowestDurFrac, wearAll, w
 import { agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
+import { withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
@@ -70,7 +71,8 @@ export class Sim {
   /** Runtime-only adventurer parties (see parties.ts). */
   parties: Parties;
 
-  constructor(private g: Game) {
+  constructor(private g: Game, seed?: number) {
+    if (seed !== undefined) this.r = new RNG((seed ^ 0x5bd1e995) >>> 0);
     this.parties = new Parties(g, this, this.r);
     for (const a of g.s.agents) this.index.set(a.id, a);
     if (!g.s.agents.length) this.seedPopulation();
@@ -1203,6 +1205,8 @@ export class Sim {
    */
   catchUp(seconds: number, opts: { maxSeconds?: number; step?: number } = {}): { steps: number } {
     const g = this.g;
+    // the player may be below in the Hollow Stair: the coarse sim works on the overworld
+    if (g.delve) return withOverworld(g, () => this.catchUp(seconds, opts));
     seconds = Math.min(seconds, opts.maxSeconds ?? 86400 * 2);
     this.quiet = true;
     for (const p of [...this.parties.list]) this.parties.disband(p);

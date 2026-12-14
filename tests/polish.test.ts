@@ -3,14 +3,17 @@ import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { newMarket, placeOrder, type Settlement } from '../src/game/market';
 
+/** Seed for the game + sim RNGs so these long runs are reproducible. */
+const SEED = 1103;
+
 describe('new-player safety', () => {
   it('a level-1 player gathering at every T1 copper vein survives 30s', () => {
-    const g0 = new Game(newGame('Probe'));
+    const g0 = new Game(newGame('Probe', SEED), SEED);
     const veins = g0.world.nodes.filter((n) => n.def.id === 'rock_copper' && g0.world.approachTile(n.x, n.y, n.x, n.y + 1));
     expect(veins.length).toBeGreaterThan(0);
     const deaths: string[] = [];
     for (const v of veins) {
-      const g = new Game(newGame('Newbie'));
+      const g = new Game(newGame('Newbie', SEED), SEED);
       const node = g.world.nodes[v.idx];
       const a = g.world.approachTile(node.x, node.y, node.x, node.y + 1)!;
       g.p.x = a[0] + 0.5;
@@ -46,7 +49,7 @@ describe('market input guards', () => {
 
 describe('offline rifts', () => {
   it('catch-up runs coarse rifts that hand out embers', () => {
-    const g = new Game(newGame('Away'));
+    const g = new Game(newGame('Away', SEED), SEED);
     g.sim.catchUp(4 * 86400, { maxSeconds: 4 * 86400, step: 600 });
     const held = g.s.agents.reduce((s, a) => s + (a.bag['rift_ember'] ?? 0), 0);
     const listed = g.s.market.orders.filter((o) => o.mat === 'rift_ember').reduce((s, o) => s + o.qty, 0);

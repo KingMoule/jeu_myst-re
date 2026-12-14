@@ -11,6 +11,9 @@ import { RNG } from '../src/core/rng';
 import { xpForLevel } from '../src/data/skills';
 import { makeItem } from '../src/game/loot';
 
+/** Seed for the game + sim RNGs so these long runs are reproducible. */
+const SEED = 1101;
+
 // ------------------------------------------------------------------ helpers
 
 /** Every number reachable from `o` is finite. Returns the offending paths. */
@@ -86,7 +89,7 @@ function isValidItem(it: any) {
 
 describe('new player flow', () => {
   it('spawns in town with a weapon, food and no goals done', () => {
-    const g = new Game(newGame('Newbie'));
+    const g = new Game(newGame('Newbie', SEED), SEED);
     expect(g.world.walkable(Math.floor(g.p.x), Math.floor(g.p.y))).toBe(true);
     expect(g.world.inTown(g.p.x, g.p.y)).toBe(true);
     expect(g.p.equip.weapon).toBeTruthy();
@@ -99,7 +102,7 @@ describe('new player flow', () => {
   });
 
   it('completes the first goal by chopping a pine and gets paid once', () => {
-    const g = new Game(newGame('Newbie'));
+    const g = new Game(newGame('Newbie', SEED), SEED);
     const node = g.world.nodes.find((n) => n.def.id === 'tree_pine' && g.world.approachTile(n.x, n.y, n.x, n.y + 1))!;
     standNear(g, node.x, node.y);
     const gold0 = g.p.gold;
@@ -123,7 +126,7 @@ describe('new player flow', () => {
 
 describe('combat', () => {
   it('kills monsters, drops valid loot, picks it up and tracks kills', () => {
-    const g = new Game(newGame('Fighter'));
+    const g = new Game(newGame('Fighter', SEED), SEED);
     g.r = new RNG(7);
     const gold0 = g.p.gold;
     let kills = 0;
@@ -155,7 +158,7 @@ describe('combat', () => {
   });
 
   it('respawns monsters after kills', () => {
-    const g = new Game(newGame('Fighter'));
+    const g = new Game(newGame('Fighter', SEED), SEED);
     const sp = g.world.spawners[0];
     const before = sp.alive;
     for (const m of g.monsters.filter((m) => m.spawner === sp.idx)) g.hitMonster(m, 1e9, 'player');
@@ -166,7 +169,7 @@ describe('combat', () => {
   });
 
   it('player death costs 10% gold and respawns in town at full health', () => {
-    const g = new Game(newGame('Doomed'));
+    const g = new Game(newGame('Doomed', SEED), SEED);
     g.p.gold = 1000;
     g.p.x = 30.5;
     g.p.y = 30.5;
@@ -183,7 +186,7 @@ describe('combat', () => {
   });
 
   it('a real fight in the field resolves without NaN', () => {
-    const g = new Game(newGame('Brawler'));
+    const g = new Game(newGame('Brawler', SEED), SEED);
     const m = g.monsters.find((x) => x.level <= 2)!;
     g.p.x = m.x;
     g.p.y = m.y + 0.8;
@@ -199,7 +202,7 @@ describe('combat', () => {
 
 describe('gathering', () => {
   it('depletes a node, then it respawns', () => {
-    const g = new Game(newGame('Miner'));
+    const g = new Game(newGame('Miner', SEED), SEED);
     const node = g.world.nodes.find((n) => n.def.id === 'rock_copper' && g.world.approachTile(n.x, n.y, n.x, n.y + 1))!;
     // keep the sim from touching our node
     g.s.agents.forEach((a) => (a.toggleAt = 1e12));
@@ -219,7 +222,7 @@ describe('gathering', () => {
   });
 
   it('refuses nodes above the player level', () => {
-    const g = new Game(newGame('Miner'));
+    const g = new Game(newGame('Miner', SEED), SEED);
     const node = g.world.nodes.find((n) => n.def.level > 1)!;
     g.startGather(node);
     expect(g.action).toBeNull();
@@ -236,7 +239,7 @@ describe('crafting', () => {
   }
 
   it('consumes inputs and produces outputs', () => {
-    const g = new Game(newGame('Smith'));
+    const g = new Game(newGame('Smith', SEED), SEED);
     g.p.inv[10] = { kind: 'mat', id: 'ore_copper', qty: 6 };
     atStation(g, 'forge');
     const rcp = RECIPE['smelt_1'];
@@ -251,7 +254,7 @@ describe('crafting', () => {
   });
 
   it('cannot craft without materials, away from the station or below level', () => {
-    const g = new Game(newGame('Smith'));
+    const g = new Game(newGame('Smith', SEED), SEED);
     atStation(g, 'forge');
     g.craftStart('smelt_1', 1);
     expect(g.action).toBeNull();
@@ -268,7 +271,7 @@ describe('crafting', () => {
   });
 
   it('stops a batch cleanly when materials run out', () => {
-    const g = new Game(newGame('Smith'));
+    const g = new Game(newGame('Smith', SEED), SEED);
     g.p.inv[10] = { kind: 'mat', id: 'ore_copper', qty: 3 };
     atStation(g, 'forge');
     g.craftStart('smelt_1', 5);
@@ -279,7 +282,7 @@ describe('crafting', () => {
   });
 
   it('forges gear with valid stats', () => {
-    const g = new Game(newGame('Smith'));
+    const g = new Game(newGame('Smith', SEED), SEED);
     const gearRcp = RECIPE['smith_sword_1'];
     g.p.xp.smithing = xpForLevel(gearRcp.level + 1);
     for (const i of gearRcp.inputs) g.p.inv.splice(20 + gearRcp.inputs.indexOf(i), 1, { kind: 'mat', id: i.id, qty: i.qty * 4 });
@@ -296,7 +299,7 @@ describe('crafting', () => {
 
 describe('market', () => {
   it('conserves gold minus tax and never goes negative', () => {
-    const g = new Game(newGame('Trader'));
+    const g = new Game(newGame('Trader', SEED), SEED);
     const m = g.s.market;
     m.orders = [];
     const [a, b] = g.s.agents;
@@ -348,7 +351,7 @@ describe('market', () => {
   });
 
   it('gear listings: buy, delist, tax', () => {
-    const g = new Game(newGame('Trader'));
+    const g = new Game(newGame('Trader', SEED), SEED);
     const m = g.s.market;
     const it = makeItem(new RNG(3), 'sword', 1, 5, 1);
     const l = listItem(m, g.now, 'player', g.p.name, it, 100);
@@ -366,7 +369,7 @@ describe('market', () => {
   });
 
   it('full bags send market goods to the mailbox instead of losing them', () => {
-    const g = new Game(newGame('Hoarder'));
+    const g = new Game(newGame('Hoarder', SEED), SEED);
     for (let i = 0; i < g.p.inv.length; i++) g.p.inv[i] = { kind: 'mat', id: 'hide', qty: 1000 };
     g.giveMat('player', 'log_oak', 7);
     expect(g.s.market.mailbox.mats.log_oak).toBe(7);
@@ -380,7 +383,7 @@ describe('market', () => {
 
 describe('save round trip', () => {
   it('JSON and export/import preserve the state exactly', () => {
-    const g = new Game(newGame('Saver'));
+    const g = new Game(newGame('Saver', SEED), SEED);
     g.sim.catchUp(3600);
     tick(g, 20, 0.1);
     g.p.inv[15] = { kind: 'mat', id: 'ore_iron', qty: 12 };
@@ -396,7 +399,7 @@ describe('save round trip', () => {
   });
 
   it('old saves missing newer fields (stash, beliefs for new materials) still load and play', () => {
-    const g = new Game(newGame('Old'));
+    const g = new Game(newGame('Old', SEED), SEED);
     const raw: any = JSON.parse(JSON.stringify(g.s));
     delete raw.player.stash;
     delete raw.player.stashTabs;
@@ -421,7 +424,7 @@ describe('offline catch-up', () => {
     ['7d', 7 * 86400],
   ] as const) {
     it(`${label} away keeps the realm sane`, () => {
-      const g = new Game(newGame('Away'));
+      const g = new Game(newGame('Away', SEED), SEED);
       g.p.gold = 500;
       const gold0 = totalGold(g);
       g.sim.catchUp(secs);
@@ -447,7 +450,7 @@ describe('offline catch-up', () => {
 
 describe('long real-time simulation', () => {
   it('keeps every invariant over half an hour of live world time', () => {
-    const g = new Game(newGame('Watcher'));
+    const g = new Game(newGame('Watcher', SEED), SEED);
     g.sim.catchUp(4 * 3600);
     // park the player in town so they are not part of fights
     g.p.x = TOWN_X + 0.5;

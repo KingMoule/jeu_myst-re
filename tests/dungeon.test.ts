@@ -17,6 +17,9 @@ import {
   simulateDelve,
 } from '../src/game/dungeon';
 
+/** Seed for the game + sim RNGs so these runs are reproducible. */
+const SEED = 1110;
+
 function killWarden(g: Game) {
   const w = g.monsters.find((m) => m.id === g.delve!.wardenId)!;
   g.p.x = w.x;
@@ -66,7 +69,7 @@ describe('Hollow Stair floors', () => {
 
 describe('delving', () => {
   it('enters, unlocks the stair on the warden kill, descends and records depth, then leaves to the entrance', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const over = g.world;
     const overMonsters = g.monsters.length;
     const run = enterDelve(g, 1, 4242);
@@ -95,7 +98,7 @@ describe('delving', () => {
   });
 
   it('clicking the entrance walks there and enters', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const [ex, ey] = delveEntrance(g.world);
     g.p.x = ex + 0.5;
     g.p.y = ey + 2.5;
@@ -105,7 +108,7 @@ describe('delving', () => {
   });
 
   it('the chest drops depth-scaled loot once', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     enterDelve(g, 10, 99);
     openChest(g);
     const items = g.loot.filter((l) => l.entry?.kind === 'item');
@@ -116,7 +119,7 @@ describe('delving', () => {
   });
 
   it('dying below returns to the overworld with the normal penalty only', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const over = g.world;
     g.p.gold = 1000;
     enterDelve(g, 3, 1);
@@ -128,7 +131,7 @@ describe('delving', () => {
   });
 
   it('a save made inside loads at the entrance, with deepest kept', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     enterDelve(g, 1, 5);
     killWarden(g);
     descend(g);
@@ -150,7 +153,7 @@ describe('delving', () => {
   });
 
   it('no NaN anywhere after a long fight below', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     g.p.xp.combat = 5e6;
     g.recalc();
     g.p.hp = g.stats.maxHp;
@@ -178,7 +181,7 @@ describe('simulated delvers', () => {
   });
 
   it('an agent delve posts a chat line and records their best depth', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     g.sim.catchUp(3600);
     const a = g.s.agents[0];
     a.xp.combat = 2e5;

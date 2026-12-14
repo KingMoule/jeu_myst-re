@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { MATERIALS } from '../src/data/items';
@@ -16,12 +16,11 @@ const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s +
 const LIVE_ONLY = new Set<string>([]);
 
 describe('economy balance', () => {
-  afterEach(() => vi.restoreAllMocks());
   it('stays bounded and consistent over ~30 simulated days', () => {
-    // The sim and game RNGs are seeded from Date.now(): pin it so this long run is reproducible (CI flaked on rare
-    // top-tier goods that happened not to trade in an unlucky realm).
-    vi.spyOn(Date, 'now').mockReturnValue(1_765_000_000_000);
-    const g = new Game(newGame('Economist'));
+    // Seed the game + sim RNGs so this long run is reproducible (CI flaked on rare top-tier goods that happened not
+    // to trade in an unlucky realm). Override with ECON_SEED=<n> to explore other realms.
+    const seed = Number((globalThis as any).process?.env?.ECON_SEED ?? 1_765_000_000);
+    const g = new Game(newGame('Economist', seed), seed);
     const supply: number[] = [goldSupply(g)];
     let tax0 = g.s.market.taxCollected;
     let ledger0 = sum(g.s.ledger.goldIn) - sum(g.s.ledger.goldOut);

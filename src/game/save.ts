@@ -13,8 +13,8 @@ export const SAVE_KEY = 'hollowmarch.save';
 const BACKUP_KEY = 'hollowmarch.save.backup';
 export const WORLD_SEED = 1337;
 
-export function newGame(name: string): GameState {
-  const r = new RNG(Date.now() >>> 0);
+export function newGame(name: string, seed?: number): GameState {
+  const r = new RNG((seed ?? Date.now()) >>> 0);
   const inv = newInventory();
   addMat(inv, 'food_minnow', 5);
   const sword = makeItem(r, 'sword', 1, 1, 0);

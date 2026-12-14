@@ -6,9 +6,12 @@ import { MAT } from '../src/data/items';
 import { RNG } from '../src/core/rng';
 import { CONTRACT_GOODS, MAX_CONTRACTS, agentHandIn, agentsTakeContracts, makeContract, playerHandIn, tickContracts } from '../src/game/contracts';
 
+/** Seed for the game + sim RNGs so these runs are reproducible. */
+const SEED = 1109;
+
 describe('contracts', () => {
   it('has a reachable Contract Board in town', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const st = g.world.station('contracts');
     expect(st).toBeTruthy();
     expect(g.world.walkable(st.x, st.y)).toBe(true);
@@ -41,7 +44,7 @@ describe('contracts', () => {
   });
 
   it('player hand-in pays gold + xp, removes items and records the ledger', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     tickContracts(g.s);
     const c = g.s.contracts.open[0];
     expect(playerHandIn(g, c.id)).toBe('missing');
@@ -59,7 +62,7 @@ describe('contracts', () => {
   });
 
   it('simulated adventurers fulfil requests they can cover, with an announcement', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     tickContracts(g.s);
     const c = g.s.contracts.open[0];
     const a = g.sim.addAgent(5);
@@ -90,7 +93,7 @@ describe('contracts', () => {
   });
 
   it('keeps running during offline catch-up', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     g.sim.catchUp(6 * 3600);
     expect(g.s.contracts.open.length).toBeGreaterThan(0);
     expect(g.s.contracts.nextId).toBeGreaterThan(MAX_CONTRACTS);

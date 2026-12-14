@@ -1,4 +1,4 @@
-import { RNG, rng } from '../core/rng';
+import { RNG } from '../core/rng';
 import { clamp, dist, fmtGold } from '../core/util';
 import { BASE, MAT, RARITY_COLORS, RARITY_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { MONSTER, ZONES, monsterStats, type MonsterDef } from '../data/monsters';
@@ -155,7 +155,9 @@ export class Game {
   /** Active Hollow Stair run (runtime only; the overworld is stashed inside it). */
   delve: DelveRun | null = null;
 
-  constructor(public s: GameState) {
+  /** `seed` (optional) makes the game + sim RNGs reproducible (tests); the real game seeds from the clock. */
+  constructor(public s: GameState, seed?: number) {
+    if (seed !== undefined) this.r = new RNG(Math.imul(seed >>> 0, 7) >>> 0);
     this.world = new World(s.seed);
     this.recalc();
     restoreDelveSave(this);
@@ -176,7 +178,7 @@ export class Game {
       giveItem: (o, it) => this.giveItem(o, it),
       onTrade: (mat, p, q, buyer, seller) => this.sim.onTrade(mat, p, q, buyer, seller),
     };
-    this.sim = new Sim(this);
+    this.sim = new Sim(this, seed);
     this.history = new History(this);
   }
 
@@ -286,7 +288,7 @@ export class Game {
   spawnMonster(spIdx: number) {
     const sp = this.world.spawners[spIdx];
     const st = monsterStats(sp.level, sp.def);
-    const tile = this.world.randomTileInZone(rng, this.world.zoneAt(sp.x, sp.y), { x: sp.x, y: sp.y, rad: 2 }) ?? [sp.x, sp.y];
+    const tile = this.world.randomTileInZone(this.r, this.world.zoneAt(sp.x, sp.y), { x: sp.x, y: sp.y, rad: 2 }) ?? [sp.x, sp.y];
     const m: Monster = {
       id: this.nextMonsterId++,
       def: sp.def,

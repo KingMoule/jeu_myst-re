@@ -8,6 +8,9 @@ import { makeItem } from '../src/game/loot';
 import { RNG } from '../src/core/rng';
 import { ENCHANT_OP, ENCHANT_OPS, MOTES, affixPool, applyOp, ascendChance, disenchantYield, opCost, playerDisenchant, playerEnchant, type EnchantOp } from '../src/game/enchanting';
 
+/** Seed for the game + sim RNGs so these runs are reproducible. */
+const SEED = 1107;
+
 function atCircle(g: Game) {
   const st = g.world.station('runestone');
   g.p.x = st.x + 0.5;
@@ -43,7 +46,7 @@ describe('enchanting', () => {
   it('defines the skill, motes and a reachable Runestone Circle', () => {
     expect(SKILL_BY_ID.enchanting.kind).toBe('crafting');
     for (const id of MOTES) expect(MAT[id]).toBeTruthy();
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const w = g.world;
     const st = w.station('runestone');
     expect(w.inTown(st.x, st.y)).toBe(true);
@@ -69,7 +72,7 @@ describe('enchanting', () => {
       if (rar >= 4) expect(y.mats.mote_radiant).toBeGreaterThan(0);
       if (rar <= 1) expect(y.mats.mote_bright ?? 0).toBe(0);
     }
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     atCircle(g);
     const slot = give(g, 2);
     const uid = (g.p.inv[slot] as any).item.uid;
@@ -81,7 +84,7 @@ describe('enchanting', () => {
   });
 
   it('must stand at the circle', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     g.p.x = 30;
     g.p.y = 30;
     const slot = give(g, 1);
@@ -90,7 +93,7 @@ describe('enchanting', () => {
   });
 
   it('operations consume their costs and keep items valid', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     atCircle(g);
     g.p.xp.enchanting = xpForLevel(99);
     richPlayer(g);
@@ -135,7 +138,7 @@ describe('enchanting', () => {
   });
 
   it('enforces level gates', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     atCircle(g);
     richPlayer(g);
     for (const o of ENCHANT_OPS.filter((o) => o.level > 1)) {
@@ -168,7 +171,7 @@ describe('enchanting', () => {
   it('loads an old save without enchanting', () => {
     const old: any = JSON.parse(JSON.stringify(newGame('Old')));
     delete old.player.xp.enchanting;
-    const g0 = new Game(newGame('X'));
+    const g0 = new Game(newGame('X', SEED), SEED);
     const a: any = JSON.parse(JSON.stringify(g0.s.agents[0]));
     delete a.xp.enchanting;
     for (const m of MATERIALS) if (m.id.startsWith('mote_')) delete a.beliefs[m.id];
@@ -183,7 +186,7 @@ describe('enchanting', () => {
   });
 
   it('agents disenchant junk, trade motes and enchant their gear', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     g.sim.catchUp(24 * 3600);
     for (let i = 0; i < 20 * 600; i++) g.update(0.05);
     const agents = g.s.agents;
