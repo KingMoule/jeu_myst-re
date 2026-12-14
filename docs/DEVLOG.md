@@ -324,3 +324,11 @@
   pays a ledgered purse (`guildquest`) split by contribution plus a bank cut; agents lean towards their quest.
 - World boss kills crown the guild that did the most damage; long guild names get an ellipsis. Optional save fields
   only. Tests: tests/guilds3.test.ts. Diag: guild quests ≈ 3.6k gold/run.
+
+## v0.37.0 — 2026-12-14 — Dungeon 4.0: party delves, checkpoints, sigil carvers
+- Adventurers sometimes delve the Hollow Stair in parties of 2–3 (friends and guildmates first), sharing the danger and
+  splitting splinters, gold and finds; veterans resume from their deepest safe checkpoint.
+- Smiths carve Thornwake and Gilded Sigils when the post runs short, and bargain hunters buy them when cheap.
+- No save changes (checkpoints derive from the saved `deepest`; parties are runtime-only). Tests: tests/delve4.test.ts;
+  worldboss test relaxed (a poor contributor may sell a fresh heartstone). Diag: delve ≈ 1.1% of gold in; Thornwake
+  134 trades ~202g, Gilded 99 trades ~175g (before 103 ~115g, and 0).

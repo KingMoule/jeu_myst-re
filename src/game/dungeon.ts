@@ -16,6 +16,9 @@ import type { Fx, Floater, Game, GroundLoot, Monster, Projectile } from './game'
 import type { AgentState } from './state';
 import { MAT } from '../data/items';
 import { countMat, removeMat } from './inventory';
+import { affinity, FRIEND, RIVAL } from './bonds';
+import { RECIPES, type Recipe } from '../data/recipes';
+import { levelForXp } from '../data/skills';
 import { MAP_H, MAP_W, TOWN_R, TOWN_X, TOWN_Y, World } from './world';
 
 export const DELVE_NAME = 'the Hollow Stair';
@@ -698,15 +701,64 @@ export function floorSurvival(combatLevel: number, depth: number): number {
   return clamp(0.97 - (depthLevel(depth) - combatLevel) * 0.035, 0.05, 0.97);
 }
 
-/** Abstract delve for an agent: returns the depth reached and whether they died there. `risk` lowers each floor's odds. */
-export function simulateDelve(r: RNG, combatLevel: number, risk = 0): { depth: number; died: boolean } {
+/**
+ * Abstract delve for an agent (or a party, at its combined strength): returns the depth reached and whether they died
+ * there. `risk` lowers each floor's odds; `start` is the checkpoint they begin at (1 = the top of the Stair).
+ */
+export function simulateDelve(r: RNG, combatLevel: number, risk = 0, start = 1): { depth: number; died: boolean } {
   const goal = Math.max(1, Math.round(((combatLevel - 2) / 3) * r.range(0.7, 1.4)) + r.int(0, 2));
-  let depth = 1;
+  let depth = Math.max(1, Math.floor(start) || 1);
   for (;;) {
     if (!r.chance(Math.max(0.05, floorSurvival(combatLevel, depth) - risk))) return { depth, died: true };
     if (depth >= goal) return { depth, died: false };
     depth++;
   }
+}
+
+// ------------------------------------------------------------------ Dungeon 4.0: checkpoints + delve parties (sim)
+/** An adventurer's deepest checkpoint (from their depth record; damaged values count as none). */
+export function agentCheckpoint(a: AgentState): number {
+  const d = Number.isFinite(a.deepest) ? Math.max(0, a.deepest as number) : 0;
+  return Math.floor(d / BAND) * BAND;
+}
+/** Safe start: the deepest unlocked checkpoint whose first floor still gives at least 80% odds, else depth 1 (pure). */
+export function agentStartDepth(checkpoint: number, combatLevel: number, risk = 0): number {
+  for (let d = Math.floor(checkpoint / BAND) * BAND; d >= BAND; d -= BAND) if (floorSurvival(combatLevel, d) - risk >= 0.8) return d;
+  return 1;
+}
+/** Share of runs that go down as a party, and the largest party. */
+export const DELVE_PARTY_CHANCE = 0.35;
+export const DELVE_PARTY_MAX = 3;
+/** Each companion adds this much to the party's effective combat level (strength in numbers). */
+export const PARTY_LEVEL_BONUS = 3;
+const PARTY_SPREAD = 12;
+
+/**
+ * Companions an adventurer asks along (0-2): friends and guildmates first, a stranger of similar strength only now and
+ * then. Never someone in a rift, already in an overworld party, or out of their depth.
+ */
+export function pickDelveCompanions(g: Game, lead: AgentState, r: RNG): AgentState[] {
+  const cl = g.sim.combatLevel(lead);
+  const gd = g.sim.guilds?.guildOf(lead.id) ?? null;
+  const scored: { b: AgentState; s: number; close: boolean }[] = [];
+  for (const b of g.s.agents) {
+    if (b === lead || !b.online || !(b.hp > 0) || b.task.kind === 'rift' || g.sim.parties?.partyOf(b.id)) continue;
+    const bl = g.sim.combatLevel(b);
+    if (bl < 8 || Math.abs(bl - cl) > PARTY_SPREAD) continue;
+    const kin = !!gd && gd.members.includes(b.id);
+    const bond = affinity(lead, b.id) + affinity(b, lead.id) * 0.5;
+    if (bond <= RIVAL) continue;
+    const close = kin || bond >= FRIEND;
+    scored.push({ b, s: bond + (kin ? 30 : 0) + r.range(0, 10), close });
+  }
+  scored.sort((x, y) => y.s - x.s);
+  const want = r.int(1, DELVE_PARTY_MAX - 1);
+  const out: AgentState[] = [];
+  for (const c of scored) {
+    if (out.length >= want) break;
+    if (c.close || r.chance(0.3)) out.push(c.b);
+  }
+  return out;
 }
 
 const DELVE_LINES_OK = [
@@ -731,8 +783,20 @@ const SIGIL_LINES_DIED = [
   'wasted a {s}. the {b} had me on depth {d}',
   'the {b} is no joke. died on depth {d}, sigil and all',
 ];
+/** Party runs: {p} = companions ("A and B"; {pc} = "A, B" before "and I"), {d} = depth, {r} = the split, {w} = where they went ("the Stair" or a sigil biome). */
+const PARTY_LINES_OK = [
+  'went down {w} with {p}. depth {d}, and we split {r}',
+  '{pc} and I took {w} to depth {d}. fair split: {r}',
+  'good run with {p}: depth {d} in {w}. {r} for the bags',
+];
+const PARTY_LINES_DIED = [
+  '{pc} and I all went down on depth {d} of {w}. at least we fell together',
+  'wiped on depth {d} with {p}. {w} does not care how many of you there are',
+];
+/** Suffix when a run began at a checkpoint: {c} = checkpoint depth. */
+const CHECKPOINT_TAILS = [' (started from the depth {c} checkpoint)', ' (picked up at depth {c})'];
 
-/** Every minute or so an online adventurer may make an abstract run down the Stair. */
+/** Every minute or so an online adventurer may make an abstract run down the Stair, sometimes with company. */
 export function delveSimTick(g: Game, dt: number) {
   const t = (simClock.get(g) ?? 30) - dt;
   if (t > 0) return void simClock.set(g, t);
@@ -740,13 +804,15 @@ export function delveSimTick(g: Game, dt: number) {
   if (!g.r.chance(0.35)) return;
   const cands = g.s.agents.filter((a) => a.online && a.hp > 0 && g.sim.combatLevel(a) >= 8 && a.task.kind !== 'rift');
   if (!cands.length) return;
-  agentDelve(g, g.r.pick(cands), g.r);
+  const lead = g.r.pick(cands);
+  agentDelve(g, lead, g.r, g.r.chance(DELVE_PARTY_CHANCE) ? pickDelveCompanions(g, lead, g.r) : []);
 }
 
 /** Offline catch-up: an online adventurer may make a run during a coarse step of `step` seconds (about the live rate). */
 export function delveCoarse(g: Game, a: AgentState, r: RNG, step: number) {
   if (g.sim.combatLevel(a) < 8 || !r.chance(Math.min(0.4, step / 9000))) return;
-  agentDelve(g, a, r);
+  // a party run counts for everyone in it, so the leader's odds are spread over the companions' turns too
+  agentDelve(g, a, r, r.chance(DELVE_PARTY_CHANCE * 0.6) ? pickDelveCompanions(g, a, r) : []);
 }
 
 /**
@@ -760,61 +826,178 @@ export function agentSigilWants(a: AgentState, cl: number): SigilId[] {
   for (let i = 0; i < a.id.length; i++) h = (h * 31 + a.id.charCodeAt(i)) >>> 0;
   const fav = ok[h % ok.length].id;
   const cheap = (a.beliefs.sigil_gloam ?? MAT.sigil_gloam.baseValue) < MAT.sigil_gloam.baseValue * 0.75;
-  return fav !== 'sigil_gloam' && cheap ? [fav, 'sigil_gloam'] : [fav];
+  const out: SigilId[] = fav !== 'sigil_gloam' && cheap ? [fav, 'sigil_gloam'] : [fav];
+  // bargain hunters: a rarer sigil they qualify for goes in the bag too when it sells far under its worth
+  for (const d of ok) {
+    if (d.id === 'sigil_gloam' || out.includes(d.id)) continue;
+    if ((a.beliefs[d.id] ?? MAT[d.id].baseValue) < MAT[d.id].baseValue * 0.6) out.push(d.id);
+  }
+  return out;
 }
 
 export interface AgentDelveResult {
   depth: number;
   died: boolean;
   sigil?: SigilId;
+  /** Splinters / gold brought back (party runs: the whole haul, before the split). */
   shards: number;
   gold: number;
   item?: string;
+  /** Depth the run began at (a checkpoint, or 1). */
+  start: number;
+  /** Everyone on the run, leader first. */
+  party: string[];
 }
 
-export function agentDelve(g: Game, a: AgentState, r: RNG): AgentDelveResult {
-  const cl = g.sim.combatLevel(a);
-  // a sigil in the bag is spent on the run (strongest first)
-  const sd = SIGILS.find((d) => (a.bag[d.id] ?? 0) > 0);
-  if (sd) {
-    a.bag[sd.id]--;
-    if (a.bag[sd.id] <= 0) delete a.bag[sd.id];
+const joinNames = (n: string[]) => (n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
+
+/**
+ * One abstract run down the Stair. With `companions` it is a party run: the strongest sigil any member carries is
+ * broken, the party delves at its combined strength from the shallowest checkpoint they all hold, shares the risk
+ * (a fall takes everyone) and splits the haul (more wardens are searched, so a party brings back a little more).
+ */
+export function agentDelve(g: Game, a: AgentState, r: RNG, companions: AgentState[] = []): AgentDelveResult {
+  const party = [a, ...companions.filter((b, i) => b !== a && companions.indexOf(b) === i)].slice(0, DELVE_PARTY_MAX);
+  const n = party.length;
+  const levels = party.map((m) => g.sim.combatLevel(m));
+  const cl = n === 1 ? levels[0] : Math.round(levels.reduce((s, l) => s + l, 0) / n) + PARTY_LEVEL_BONUS * (n - 1);
+  // a sigil in a bag is spent on the run (strongest first; the leader's own before a companion's)
+  let sd: SigilDef | undefined;
+  for (const d of SIGILS) {
+    const owner = party.find((m) => (m.bag[d.id] ?? 0) > 0);
+    if (!owner) continue;
+    sd = d;
+    owner.bag[d.id]--;
+    if (owner.bag[d.id] <= 0) delete owner.bag[d.id];
+    break;
   }
-  const res = simulateDelve(r, cl, sd?.risk ?? 0);
-  const out: AgentDelveResult = { ...res, shards: 0, gold: 0 };
-  const prev = a.deepest ?? 0;
-  const record = res.depth > prev;
-  if (record) a.deepest = res.depth;
-  if (res.died) a.deaths++;
-  // every warden they felled may leave a splinter behind
+  const risk = sd?.risk ?? 0;
+  const start = agentStartDepth(Math.min(...party.map(agentCheckpoint)), cl, risk);
+  const res = simulateDelve(r, cl, risk, start);
+  const out: AgentDelveResult = { ...res, shards: 0, gold: 0, start, party: party.map((m) => m.id) };
+  const prevs = party.map((m) => m.deepest ?? 0);
+  // every warden they felled may leave a splinter behind; a party searches more thoroughly
   const wardens = res.died ? res.depth - 1 : res.depth;
   const mod = sd?.mod ?? 'none';
-  for (let d = 1; d <= wardens; d++) if (r.chance(0.18)) out.shards += 1 + (d >= 10 ? 1 : 0);
+  const find = Math.min(0.4, 0.18 * (1 + 0.5 * (n - 1)));
+  for (let d = start; d <= wardens; d++) if (r.chance(find)) out.shards += 1 + (d >= 10 ? 1 : 0);
+  let itemFor: AgentState | undefined;
+  let item: ReturnType<typeof randomDrop> | undefined;
   if (sd) {
     out.sigil = sd.id;
-    if (mod === 'wrathward') out.shards += wardens;
-    if (mod === 'gildtithe') for (let d = 1; d <= wardens; d++) out.gold += depthLevel(d) * 3;
-    if (mod === 'hoarddark' && wardens > 0) {
-      const it = randomDrop(r, depthIlvl(wardens), 0, depthRarity(wardens) + 0.25);
-      g.sim.receiveItem(a, it);
-      out.item = it.name;
+    if (mod === 'wrathward') out.shards += Math.max(0, wardens - start + 1);
+    if (mod === 'gildtithe') for (let d = start; d <= wardens; d++) out.gold += depthLevel(d) * 3 * (1 + 0.4 * (n - 1));
+    if (mod === 'hoarddark' && wardens >= start) {
+      item = randomDrop(r, depthIlvl(wardens), 0, depthRarity(wardens) + 0.25);
+      itemFor = n === 1 ? a : r.pick(party);
+      out.item = item.name;
     }
   }
-  if (out.shards) a.bag.warden_shard = (a.bag.warden_shard ?? 0) + out.shards;
-  if (out.gold > 0) {
-    out.gold = Math.round(out.gold);
-    a.gold += out.gold;
-    g.ledger('in', 'delve', out.gold);
-  }
+  // the split: splinters dealt round the table, gold shared evenly (the leader keeps the odd coin)
+  const shardsOf = party.map(() => 0);
+  for (let i = 0, k = n === 1 ? 0 : r.int(0, n - 1); i < out.shards; i++, k = (k + 1) % n) shardsOf[k]++;
+  out.gold = Math.max(0, Math.round(out.gold));
+  const each = Math.floor(out.gold / n);
+  party.forEach((m, i) => {
+    if (res.depth > (m.deepest ?? 0)) m.deepest = res.depth;
+    if (res.died) m.deaths++;
+    if (shardsOf[i]) m.bag.warden_shard = (m.bag.warden_shard ?? 0) + shardsOf[i];
+    const gold = i === 0 ? out.gold - each * (n - 1) : each;
+    if (gold > 0) m.gold += gold;
+  });
+  if (out.gold > 0) g.ledger('in', 'delve', out.gold);
+  if (item && itemFor) g.sim.receiveItem(itemFor, item);
+  const record = res.depth > prevs[0];
   if (!g.sim.isQuiet) {
     let line: string;
-    if (sd) {
-      const reward = out.item ? `[${out.item}]` : out.gold ? `${out.gold} gold` : out.shards ? `${out.shards} warden's splinter${out.shards > 1 ? 's' : ''}` : 'my life';
-      line = r.pick(res.died ? SIGIL_LINES_DIED : SIGIL_LINES_OK).replace('{s}', MAT[sd.id].name).replace('{b}', sd.biome.name).replace('{r}', reward);
-    } else line = r.pick(record && !res.died && prev > 0 ? DELVE_LINES_RECORD : res.died ? DELVE_LINES_DIED : DELVE_LINES_OK);
+    const reward = (solo: boolean) =>
+      out.item ? `[${out.item}]` : out.gold ? `${out.gold} gold` : out.shards ? `${out.shards} warden's splinter${out.shards > 1 ? 's' : ''}` : solo ? 'my life' : 'nothing but bruises';
+    if (n > 1) {
+      const names = party.slice(1).map((m) => m.name);
+      const where = sd ? `the ${sd.biome.name}` : 'the Stair';
+      line = r.pick(res.died ? PARTY_LINES_DIED : PARTY_LINES_OK).replace('{pc}', names.join(', ')).replace('{p}', joinNames(names)).replace('{w}', where).replace('{r}', reward(false));
+    } else if (sd) {
+      line = r.pick(res.died ? SIGIL_LINES_DIED : SIGIL_LINES_OK).replace('{s}', MAT[sd.id].name).replace('{b}', sd.biome.name).replace('{r}', reward(true));
+    } else line = r.pick(record && !res.died && prevs[0] > 0 ? DELVE_LINES_RECORD : res.died ? DELVE_LINES_DIED : DELVE_LINES_OK);
+    if (start > 1) line += r.pick(CHECKPOINT_TAILS).replace('{c}', String(start));
     g.say(a.name, line.replace('{d}', String(res.depth)), 'world');
   }
-  if (record && res.depth >= 5) g.sim.recordDeed(a, `Reached depth ${res.depth} of the Hollow Stair`);
-  else if (sd && !res.died && res.depth >= 5) g.sim.recordDeed(a, `Walked the ${sd.biome.name} to depth ${res.depth}`);
+  party.forEach((m, i) => {
+    const rec = res.depth > prevs[i];
+    if (rec && res.depth >= 5) g.sim.recordDeed(m, n > 1 ? `Reached depth ${res.depth} of the Hollow Stair in a party of ${n}` : `Reached depth ${res.depth} of the Hollow Stair`);
+    else if (sd && !res.died && res.depth >= 5) g.sim.recordDeed(m, `Walked the ${sd.biome.name} to depth ${res.depth}`);
+    else if (n > 1 && !res.died && i === 0 && res.depth >= 10) g.sim.recordDeed(m, `Led a party of ${n} to depth ${res.depth} of the Hollow Stair`);
+  });
   return out;
+}
+
+// ------------------------------------------------------------------ Dungeon 4.0: sigil carvers (market supply)
+/** Carvings a smith makes for the post when it runs short: the two rarer sigils (gloam sigils already flow from every forge). */
+export const SIGIL_RECIPES: Recipe[] = SIGILS.filter((d) => d.id !== 'sigil_gloam').map((d) => RECIPES.find((x) => x.outMat?.id === d.id)!).filter(Boolean);
+/** Sigils on the post's sell side. */
+export const sigilSupply = (g: Game, id: SigilId) => g.s.market.orders.reduce((s, o) => s + (o.side === 'sell' && o.mat === id ? o.qty : 0), 0);
+/** The post is short of this sigil: none for sale (and not a glut the carver remembers), or it sells well above its worth. */
+export function sigilShort(g: Game, a: AgentState, id: SigilId): boolean {
+  const belief = a.beliefs[id] ?? MAT[id].baseValue;
+  return belief > MAT[id].baseValue * 1.15 || (belief >= MAT[id].baseValue * 0.7 && sigilSupply(g, id) === 0);
+}
+const smithOk = (a: AgentState, rcp: Recipe) => (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') && levelForXp(a.xp[rcp.skill] ?? 0) >= rcp.level;
+const has = (a: AgentState, rcp: Recipe) => rcp.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty);
+/** The plain smelt for a carving input (bars), if this smith can do it. */
+function smeltFor(a: AgentState, mat: string): Recipe | undefined {
+  return RECIPES.find((x) => x.outMat?.id === mat && !x.patron && x.inputs.every((i) => i.id !== 'warden_shard') && smithOk(a, x));
+}
+
+/**
+ * A smith standing at the post works toward a sigil the post is short of: carves it when the bag holds everything,
+ * or first smelts the missing bar from ore they hold. The sim crafts the returned recipe (a sigil is listed below).
+ */
+export function sigilCarveRecipe(g: Game, a: AgentState): Recipe | null {
+  for (const rcp of SIGIL_RECIPES) {
+    if (!smithOk(a, rcp) || !sigilShort(g, a, rcp.outMat!.id as SigilId)) continue;
+    if (has(a, rcp)) return rcp;
+    if ((a.bag.warden_shard ?? 0) < 2) continue;
+    for (const i of rcp.inputs) {
+      if ((a.bag[i.id] ?? 0) >= i.qty) continue;
+      const sm = smeltFor(a, i.id);
+      if (sm && has(a, sm)) return sm;
+    }
+  }
+  return null;
+}
+/** Carving pays at most this much over a sigil's base worth (a scarce sigil must not price its inputs to the moon). */
+const CARVE_WORTH_CAP = 1.5;
+/** What a smith buys to carve the scarce sigils (qty, and the most they would pay per unit from the sigil's worth). */
+export function sigilCarverNeeds(g: Game, a: AgentState): Record<string, { qty: number; pay: number }> {
+  const out: Record<string, { qty: number; pay: number }> = {};
+  if (a.gold < 300) return out;
+  const add = (id: string, qty: number, pay: number) => {
+    const cur = out[id];
+    out[id] = { qty: Math.max(cur?.qty ?? 0, qty), pay: Math.max(cur?.pay ?? 0, pay) };
+  };
+  for (const rcp of SIGIL_RECIPES) {
+    const id = rcp.outMat!.id as SigilId;
+    if (!smithOk(a, rcp) || !sigilShort(g, a, id)) continue;
+    const worth = clamp(a.beliefs[id] ?? 0, MAT[id].baseValue, MAT[id].baseValue * CARVE_WORTH_CAP);
+    const base = rcp.inputs.reduce((s, i) => s + i.qty * MAT[i.id].baseValue, 0);
+    for (const i of rcp.inputs) {
+      const pay = (worth * 0.85 * MAT[i.id].baseValue) / base;
+      add(i.id, i.qty * 2, pay);
+      // the bar can come from ore at the smith's own forge
+      const sm = smeltFor(a, i.id);
+      if (sm) for (const j of sm.inputs) add(j.id, j.qty * 2, (pay * (sm.outMat?.qty ?? 1) * MAT[j.id].baseValue) / sm.inputs.reduce((s, k) => s + k.qty * MAT[k.id].baseValue, 0));
+    }
+  }
+  return out;
+}
+const CARVE_LINES = [
+  'carved a {s} at the forge. the post had none, so it is up now',
+  'fresh {s} on the post, still warm from the forge',
+  'nobody was selling a {s}, so I carved one. it is listed',
+];
+/** Chat about a carving (only when the post really had none, so the line is true). */
+export function sigilCarvedNews(g: Game, a: AgentState, rcp: Recipe, r: RNG) {
+  const id = rcp.outMat!.id as SigilId;
+  if (!isSigil(id) || g.sim.isQuiet || !a.online || sigilSupply(g, id) > 0 || !r.chance(0.35)) return;
+  g.say(a.name, r.pick(CARVE_LINES).replace('{s}', MAT[id].name), 'trade');
 }

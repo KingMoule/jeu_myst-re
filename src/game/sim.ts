@@ -20,7 +20,7 @@ import { Parties } from './parties';
 import { Guilds } from './guilds';
 import { Bonds, fadeBonds } from './bonds';
 import { Ties } from './ties';
-import { agentSigilWants, delveCoarse, withOverworld } from './dungeon';
+import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { agentOffer, festivalCoarse, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
@@ -1228,6 +1228,16 @@ export class Sim {
     if (a.goal?.kind === 'mat' && a.goal.mat && MAT[a.goal.mat]) needs[a.goal.mat] = Math.max(needs[a.goal.mat] ?? 0, a.goal.qty ?? 0);
     // a festival in town: offer some of the season's goods before selling the rest
     agentOffer(g, a);
+    // smiths carve a sigil the post is short of (then list it below), and buy splinters and bars to carve the next
+    const carve = sigilCarveRecipe(g, a);
+    if (carve) {
+      sigilCarvedNews(g, a, carve, this.r);
+      this.craftOnce(a, carve);
+    }
+    for (const [id, w] of Object.entries(sigilCarverNeeds(g, a))) {
+      needs[id] = Math.max(needs[id] ?? 0, w.qty);
+      maxPay[id] = Math.max(maxPay[id] ?? 0, w.pay);
+    }
     // sell surplus
     for (const [mat, q] of Object.entries(a.bag)) {
       const keep = needs[mat] ?? 0;
