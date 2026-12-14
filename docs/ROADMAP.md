@@ -74,12 +74,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (unlit blinking particles over the grass, mostly near water); level-up sparks are unlit too.
 - [x] v0.66.0 — Night 2.0b: after dusk the player and 7 in 10 adventurers carry a swinging lantern (a voxel model
   tinted to glow in 3D, a sprite in 2D) with a warm pool of light on the ground (decal disc in 3D, deferred glow in 2D).
-- [ ] Night 2.0c: moths around town lamps; lanterns only outside town walls or in the hand not holding a two-hander.
+- [x] v0.74.0 — Night 2.0c (part): pale moths flutter around the lamps nearest the view after dusk (3 per lamp, up to 6
+  lamps, `pull` toward a home point in debris.ts; not around lava). Quality 2+.
+- [ ] Night 2.0d: lanterns only outside town walls or in the hand not holding a two-hander.
 - [x] v0.68.0 — Contact shading (cheap AO): voxel models darken over their lowest 5 pixels (`aoAt`, off for held
   items); ground corners darken by how many of their 4 tiles are walls/rocks/house footprints (`contactShaders`),
   wall faces darken at the foot. Vertex colours only: no extra draw calls, works at every quality level and at night.
-- [ ] Ambient occlusion 2: crease AO inside voxel models (where a column steps in), contact shade under trees and rocks
-  (decor), a soft dark ring under hovering monsters.
+- [x] v0.74.0 — Ambient occlusion 2 (part): trees, big rocks and crystals (decor) shade the ground around them at half a
+  wall's weight (`contactShaders` weights 2/1, `cornerShade` interpolates).
+- [ ] Ambient occlusion 3: crease AO inside voxel models (where a column steps in), a soft dark ring under hovering
+  monsters, shade under resource trees (nodes come and go: decal, not baked).
 - [x] v0.70.0 — Water polish: shore foam in the water shader (per-world shore depth field, water.ts, no extra draw
   call), ripples as pixel rings (one instanced mesh: fishing spots, catches, fish rising), emissive lava with veins,
   warm lights and embers (zone 3), less sky reflection at night. Extras drop at low adaptive quality.

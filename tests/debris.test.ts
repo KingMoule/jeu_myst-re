@@ -74,3 +74,17 @@ describe('lanterns', () => {
     expect(lanternGlow(1)).toBe(1);
   });
 });
+
+describe('moths', () => {
+  it('a homed particle keeps circling its home instead of drifting off', () => {
+    const p: Particle = { x: 0.4, y: 1, z: 0, vx: 0, vy: 0, vz: 0.8, t: 0, life: 60, size: 0.04, grav: 0, floor: -9, spin: 1, r: 1, g: 1, b: 1, wob: 2.4, pull: 5, hx: 0, hy: 1, hz: 0 };
+    const ps = [p];
+    let far = 0;
+    for (let i = 0; i < 600; i++) {
+      stepParticles(ps, 1 / 60);
+      far = Math.max(far, Math.hypot(p.x, p.y - 1, p.z));
+    }
+    expect(ps.length).toBe(1);
+    expect(far).toBeLessThan(1.2);
+  });
+});

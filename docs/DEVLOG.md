@@ -757,3 +757,11 @@
 - Perf 3c (owner priority 3): catch-up traders share one per-material price view per instant (market.ts `priceView`,
   recomputing only materials whose trades or book changed); craftable recipes cached per adventurer (`knownRecipes`).
   Simulation hash unchanged; avgPrice 4% → 1.7% of catch-up CPU, ~10% faster (noisy timings under load).
+
+## v0.74.0 — 2026-12-14 — Polish: moths at the lamps, shade under the trees (local session)
+- Owner priority 2 (graphics). After dusk a few pale moths circle the lamps nearest the view: unlit voxel sparks with a
+  new `pull` toward a home point (debris.ts `stepParticles`), wandering with the firefly wobble; lamps flag whether
+  they draw moths (lava pools borrowing lamp lights do not). Quality 2 and up.
+- Contact shading now includes decor: trees, big rocks and crystals shade the ground corners around them at half a
+  wall's weight (baked in the terrain vertex colours, like walls and houses).
+- Checked with headless night and wild shots (moth count via `--eval`), classic 2D unchanged; tests in ao/debris.

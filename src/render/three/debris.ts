@@ -32,6 +32,11 @@ export interface Particle {
   blink?: number;
   /** A firefly (counted to keep a steady swarm). */
   fly?: boolean;
+  /** Pull toward a home point (hx, hy, hz), per second²: moths circling a lamp. */
+  pull?: number;
+  hx?: number;
+  hy?: number;
+  hz?: number;
 }
 
 export interface BurstOpts {
@@ -66,6 +71,12 @@ export function stepParticles(ps: Particle[], dt: number): void {
       p.vx = p.vx * (1 - dt) + Math.cos(a) * p.wob * dt;
       p.vz = p.vz * (1 - dt) + Math.sin(a * 0.8) * p.wob * dt;
       p.vy = p.vy * (1 - dt) + Math.sin(a * 1.7) * p.wob * 0.4 * dt;
+    }
+    if (p.pull) {
+      // drawn back toward home, damped: a flutter that keeps circling it
+      p.vx += ((p.hx ?? p.x) - p.x) * p.pull * dt - p.vx * 0.6 * dt;
+      p.vy += ((p.hy ?? p.y) - p.y) * p.pull * dt - p.vy * 0.6 * dt;
+      p.vz += ((p.hz ?? p.z) - p.z) * p.pull * dt - p.vz * 0.6 * dt;
     }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -145,6 +156,13 @@ export class Debris {
   }
 
   /** How many fireflies are alive. */
+  /** Particles drawn toward a home point (moths). */
+  homed(): number {
+    let n = 0;
+    for (const p of this.ps) if (p.pull) n++;
+    return n;
+  }
+
   flies(): number {
     let n = 0;
     for (const p of this.ps) if (p.fly) n++;

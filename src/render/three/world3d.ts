@@ -43,19 +43,29 @@ const HELD: VoxelOpts = { maxHalf: 1, ao: false };
 
 /** Ground-corner shading by how many of the 4 tiles around a corner stand up (walls, rocks, houses). */
 const CORNER_AO = [1, 0.74, 0.62, 0.58, 0.58];
+/** Decor that shades the ground under it, at half a wall's weight: trees, big rocks, crystals. */
+const SHADY_DECOR = new Set(['tree', 'pine', 'deadtree', 'snowpine', 'rock', 'crystal']);
+/** Corner shade from the summed weights of its 4 tiles (2 per wall/house tile, 1 per shady decor tile). */
+export function cornerShade(sum: number): number {
+  const n = Math.min(4, sum / 2);
+  const i = Math.floor(n);
+  return i >= 4 ? CORNER_AO[4] : CORNER_AO[i] + (CORNER_AO[i + 1] - CORNER_AO[i]) * (n - i);
+}
 /** The foot of a wall face. */
 const WALL_FOOT_AO = 0.7;
-/** Per world: 1 where a tile shades the ground around it (a wall or rock block, a house footprint). */
+/** Per world: how much a tile shades the ground around it: 2 for a wall or rock block or a house footprint, 1 under a
+ * tree, a big rock or a crystal (decor), else 0. */
 const shaders = new WeakMap<World, Uint8Array>();
 export function contactShaders(w: World): Uint8Array {
   let g = shaders.get(w);
   if (g) return g;
   g = new Uint8Array(MAP_W * MAP_H);
-  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (blockHeight(w.tile(x, y)) >= 0.2) g[y * MAP_W + x] = 1;
+  for (const d of w.decor ?? []) if (SHADY_DECOR.has(d.kind) && d.x >= 0 && d.y >= 0 && d.x < MAP_W && d.y < MAP_H) g[d.y * MAP_W + d.x] = 1;
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (blockHeight(w.tile(x, y)) >= 0.2) g[y * MAP_W + x] = 2;
   for (const st of w.stations) {
     if (!castsContactShade(st)) continue;
     for (let y = st.by; y < st.by + st.h; y++)
-      for (let x = st.bx; x < st.bx + st.w; x++) if (x >= 0 && y >= 0 && x < MAP_W && y < MAP_H) g[y * MAP_W + x] = 1;
+      for (let x = st.bx; x < st.bx + st.w; x++) if (x >= 0 && y >= 0 && x < MAP_W && y < MAP_H) g[y * MAP_W + x] = 2;
   }
   shaders.set(w, g);
   return g;
@@ -275,8 +285,10 @@ export class World3D {
   day: Daylight | null = null;
   /** Warm lights lent to the lamps nearest the view (a fixed pool: a changing light count recompiles shaders). */
   private lampLights: THREE.PointLight[] = [];
-  private lampQ: { x: number; y: number; h: number; c: THREE.Color; k: number }[] = [];
+  private lampQ: { x: number; y: number; h: number; c: THREE.Color; k: number; moths: boolean }[] = [];
   private lampN = 0;
+  /** Lamps queued last frame (nearest first after placeLamps): moths find them at night. */
+  private lampWas = 0;
   private camX = 0;
   private camY = 0;
   private water: THREE.Mesh;
@@ -545,14 +557,15 @@ export class World3D {
    * A lamp's light this frame: `h` its height in tiles (as on screen), `k` a strength multiplier. Only the lamps
    * nearest the view centre get one of the pooled lights.
    */
-  lamp(x: number, y: number, h: number, color: string | THREE.Color = '#ffc27a', k = 1) {
+  lamp(x: number, y: number, h: number, color: string | THREE.Color = '#ffc27a', k = 1, moths = true) {
     let e = this.lampQ[this.lampN];
-    if (!e) this.lampQ.push((e = { x: 0, y: 0, h: 0, c: new THREE.Color(), k: 1 }));
+    if (!e) this.lampQ.push((e = { x: 0, y: 0, h: 0, c: new THREE.Color(), k: 1, moths: true }));
     this.lampN++;
     e.x = x;
     e.y = y;
     e.h = h;
     e.k = k;
+    e.moths = moths;
     if (typeof color === 'string') e.c.set(color);
     else e.c.copy(color);
   }
@@ -567,6 +580,7 @@ export class World3D {
   private placeLamps() {
     const q = this.lampQ;
     const n = this.lampN;
+    this.lampWas = n;
     const cx = this.camX;
     const cy = this.camY;
     // partial selection sort: n is small (a few lamps in view)
@@ -806,7 +820,7 @@ export class World3D {
     const shade = contactShaders(w);
     const sh = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? 0 : shade[y * MAP_W + x]);
     // contact shading of a ground corner: darker where walls, rocks and houses stand around it
-    const cao = (x: number, y: number) => CORNER_AO[sh(x - 1, y - 1) + sh(x, y - 1) + sh(x - 1, y) + sh(x, y)];
+    const cao = (x: number, y: number) => cornerShade(sh(x - 1, y - 1) + sh(x, y - 1) + sh(x - 1, y) + sh(x, y));
     const tileAt = (x: number, y: number) => w.tile(x, y);
     const corner = (x: number, y: number) => cornerHeight(tileAt, x, y);
     // 1 on lava tiles (their shader glows), only kept for chunks with lava
@@ -1027,7 +1041,7 @@ export class World3D {
 
   /** Warm light over the lava pools near the view (they join the lamps' light pool). */
   private lavaLamps() {
-    for (const p of this.pools) if (this.nearView(p.x, p.y, 16, 12)) this.lamp(p.x, p.y, 0.7, this.lavaLight, Math.min(1, 0.45 + p.n * 0.05));
+    for (const p of this.pools) if (this.nearView(p.x, p.y, 16, 12)) this.lamp(p.x, p.y, 0.7, this.lavaLight, Math.min(1, 0.45 + p.n * 0.05), false);
   }
 
   private drawRipples() {
@@ -1056,6 +1070,25 @@ export class World3D {
     this.ripAttr.needsUpdate = true;
   }
 
+  /** After dusk, a few pale moths flutter around the lamps nearest the view (3 each, up to 6 lamps). */
+  private moths(night: number) {
+    if (night < 0.4 || this.quality < 2) return;
+    const lamps = Math.min(this.lampWas, 6);
+    if (!lamps || this.sparks.homed() >= lamps * 3) return;
+    const e = this.lampQ[Math.floor(Math.random() * lamps)];
+    if (!e.moths) return;
+    const hy = this.groundAt(e.x, e.y) + e.h * VS;
+    const a = Math.random() * Math.PI * 2;
+    const pale = 0.82 + Math.random() * 0.15;
+    this.sparks.emit({
+      x: e.x + Math.cos(a) * 0.35, y: hy + (Math.random() - 0.3) * 0.3, z: e.y + 0.1 + Math.sin(a) * 0.35,
+      vx: -Math.sin(a) * 0.8, vy: 0, vz: Math.cos(a) * 0.8,
+      t: 0, life: 3 + Math.random() * 3, size: 0.065, grav: 0, floor: -9, wob: 2.4, spin: Math.random() * 6,
+      pull: 6, hx: e.x, hy, hz: e.y + 0.1,
+      r: pale, g: pale * 0.95, b: pale * 0.78,
+    });
+  }
+
   /** Living touches: smoke from chimneys, fish rising, embers over the lava, fireflies over the grass near water at night. */
   private ambience(dt: number) {
     if (this.quality <= 0) return;
@@ -1074,6 +1107,7 @@ export class World3D {
       });
     }
     const night = this.day?.night ?? 0;
+    this.moths(night);
     const want = night > 0.35 ? Math.round(36 * Math.min(1, (night - 0.35) / 0.4)) : 0;
     const w = this.world;
     if (!w || this.sparks.flies() >= want) return;
