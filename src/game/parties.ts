@@ -10,6 +10,8 @@ import type { Game, Monster, Ref } from './game';
 import type { Runtime, Sim } from './sim';
 import { armorReduction, type AgentState } from './state';
 import { ZONES } from '../data/monsters';
+/** Adventurers already helping someone (rescue, aid, escort) finish that before joining a party. */
+const HELP_REFS = new Set<string>(['rescue', 'aid', 'escort']);
 
 /**
  * Agent parties (runtime only, never saved). Combat-minded adventurers band together
@@ -506,6 +508,8 @@ export class Parties {
         a.hp > 0 &&
         levelForXp(a.xp.combat) >= 4 &&
         (a.task.kind === 'fight' || a.task.kind === 'rift' || a.task.kind === 'idle') &&
+        // someone already helping (rescue, aid, escort) finishes that first
+        !(a.task.kind === 'fight' && HELP_REFS.has(a.task.ref as string)) &&
         Math.abs(levelForXp(a.xp.combat) - cl) <= 8 &&
         dist(a.x, a.y, leader.x, leader.y) < RECRUIT_RANGE,
     );
