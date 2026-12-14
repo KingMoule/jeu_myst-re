@@ -11,7 +11,7 @@ import { SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../da
 import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
-import { avgPrice, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, takeOrder } from './market';
+import { avgPrice, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder } from './market';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
@@ -81,6 +81,33 @@ const clampBelief = (mat: string, v: number) => (Number.isFinite(v) ? Math.min(M
 /** clampBelief's bounds per material, in MATERIALS order (perf 3: the belief drift visits every material). */
 const BELIEF_LO = MATERIALS.map((m) => vendorFloor(m.id) * 0.95);
 const BELIEF_HI = MATERIALS.map((m) => m.baseValue * 3);
+/** The belief drift's material list and which of them also heed the best bid (perf 3c: see market priceView). */
+const MAT_IDS = MATERIALS.map((m) => m.id);
+const MAT_SEASONAL = MATERIALS.map((m) => SEASONAL_GOODS.has(m.id));
+/** The skills recipes use, and the patron-taught recipes (perf 3c: see knownRecipes). */
+const RECIPE_SKILLS = [...new Set(RECIPES.map((r) => r.skill))];
+const PATRON_RECIPES = RECIPES.filter((r) => r.patron);
+/** Cooking recipes that turn crops into a dish (see lossDish). */
+const CROP_DISHES = new Set(RECIPES.filter((r) => r.skill === 'cooking' && r.outMat && r.inputs.some((i) => CROPS.some((c) => c.id === i.id))));
+/** Per adventurer: the recipes their levels and patron standing allow, with the levels and standings it was built from. */
+const knownCache = new WeakMap<AgentState, { key: number[]; list: Recipe[]; sorted: Recipe[] }>();
+/**
+ * The recipes an adventurer may craft (level reached and, for patron recipes, the secret earned), in RECIPES order, plus
+ * the same list sorted best first. Perf 3c: rebuilt only when a crafting level or a patron secret changes. Shared
+ * arrays: don't mutate them.
+ */
+export function knownRecipes(a: AgentState): { list: Recipe[]; sorted: Recipe[] } {
+  const key: number[] = [];
+  for (const sk of RECIPE_SKILLS) key.push(lv(a, sk));
+  for (const r of PATRON_RECIPES) key.push(agentKnowsRecipe(a, r) ? 1 : 0);
+  const c = knownCache.get(a);
+  if (c && c.key.length === key.length && c.key.every((v, i) => v === key[i])) return c;
+  const lvl: Partial<Record<SkillId, number>> = {};
+  const list = RECIPES.filter((r) => (lvl[r.skill] ??= lv(a, r.skill)) >= r.level && agentKnowsRecipe(a, r));
+  const e = { key, list, sorted: [...list].sort((x, y) => y.level - x.level) };
+  knownCache.set(a, e);
+  return e;
+}
 /** Profile memory size and the trade value that counts as a notable deed. */
 const DEED_CAP = 8;
 const BIG_TRADE = 400;
@@ -913,9 +940,9 @@ export class Sim {
   }
 
   private pickRecipe(a: AgentState): Recipe | null {
-    // each skill's level looked up once (lv is a binary search; this runs for every recipe on every craft)
-    const lvl: Partial<Record<SkillId, number>> = {};
-    const opts = RECIPES.filter((r) => (lvl[r.skill] ??= lv(a, r.skill)) >= r.level && agentKnowsRecipe(a, r) && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty) && !this.baitGlut(a, r) && !this.lossDish(r));
+    // only the recipes their levels and standing allow (cached per adventurer, perf 3c), in RECIPES order: the checks
+    // below roll dice, so they run on the same recipes in the same order as a full scan would
+    const opts = knownRecipes(a).list.filter((r) => r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty) && !this.baitGlut(a, r) && !this.lossDish(r));
     if (!opts.length) return null;
     // prefer highest level recipe (most xp, most valuable)
     opts.sort((x, y) => y.level - x.level);
@@ -931,7 +958,7 @@ export class Sim {
    * its worth because every mid cook baked it for the xp); some still do, for the practice.
    */
   private lossDish(r: Recipe): boolean {
-    if (r.skill !== 'cooking' || !r.outMat || !r.inputs.some((i) => CROPS.some((c) => c.id === i.id))) return false;
+    if (!r.outMat || !CROP_DISHES.has(r)) return false;
     const m = this.g.s.market;
     const now = this.g.now;
     const cost = r.inputs.reduce((s, i) => s + avgPrice(m, i.id, now, 7200) * i.qty, 0);
@@ -1313,13 +1340,13 @@ export class Sim {
     const S = g.settlement;
     const cl = lv(a, 'combat');
     // beliefs drift toward the observed market
+    // (seasonal goods: unfilled bids above the last trades are news too, else a glut's floor price stuck for good;
+    // perf 3c: the targets are shared by everyone at the post in the same instant, see priceView)
+    const target = priceView(m, now, 3600, MAT_IDS, MAT_SEASONAL);
     for (let i = 0; i < MATERIALS.length; i++) {
-      const id = MATERIALS[i].id;
-      let avg = avgPrice(m, id, now, 3600);
-      // seasonal goods: unfilled bids above the last trades are news too (else a glut's floor price stuck for good)
-      if (SEASONAL_GOODS.has(id)) avg = Math.max(avg, bestBid(m, id)?.price ?? 0);
+      const id = MAT_IDS[i];
       // clampBelief, inlined with its bounds precomputed (same result)
-      const v = a.beliefs[id] * 0.9 + avg * 0.1;
+      const v = a.beliefs[id] * 0.9 + target[i] * 0.1;
       a.beliefs[id] = Number.isFinite(v) ? Math.min(BELIEF_HI[i], Math.max(BELIEF_LO[i], v)) : MATERIALS[i].baseValue;
     }
     // a granary order they can fill from the bag beats selling those crops on the post
@@ -1414,8 +1441,7 @@ export class Sim {
     if (a.gold > 2000) needs[WB_TROPHY] = a.gold > 8000 ? 2 : 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
-      const lvl: Partial<Record<SkillId, number>> = {};
-      const opts = RECIPES.filter((r) => (lvl[r.skill] ??= lv(a, r.skill)) >= r.level && agentKnowsRecipe(a, r)).sort((x, y) => y.level - x.level);
+      const opts = knownRecipes(a).sorted;
       const bySkill = new Map<string, Recipe[]>();
       for (const r of opts) {
         const l = bySkill.get(r.skill) ?? [];
