@@ -43,8 +43,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Perf 3d: beliefs read/write over 121 materials per visit (~4%), GC from Object.entries in tradeAtPost (~7%),
   gear shopping itemPower per listing (~2%). (The background-tab catch-up is sliced since v0.74.1.)
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
-- [ ] Hover 3.0: stronger tint on dark models (emissive instead of multiply), outline for station houses, hover
-  adventurers once clicking one does something (inspect/trade/invite).
+- [x] vNEXT — Hover 3.0 (part): a model tinted past white also glows by the excess (`withTintGlow` on the sprite
+  materials, instanced and batched): hover tints show on dark models, a hit flash reads at night, lantern glass glows;
+  stronger after dark and below ground (`uGlowK` 0.3 → 0.7).
+- [ ] Hover 4.0: outline for station houses, hover adventurers once clicking one does something (inspect/trade/invite).
 - [x] v0.73.1 — QA follow-ups: overkill no longer counts toward shares; stale camp timers pruned on load.
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
 

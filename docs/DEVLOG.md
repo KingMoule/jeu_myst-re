@@ -821,3 +821,6 @@
   at once, cleared when the map changes (overworld/delve).
 - The player reels away from the nearest monster on them when hurt (the knockback curve), bosses take a third of the
   push and a crit on a boss shakes the camera. Checked headless with bodies held at set poses; tests in strike.test.ts.
+- Tints past white now glow too: the sprite materials (instanced and batched) add the instance colour's excess over
+  white as light of their own (`withTintGlow`, scaled 0.3 by day to 0.7 at night and below ground), so a hovered dark
+  model, a hit flash at night and a lantern's glass stand out instead of only multiplying a dim lit colour.

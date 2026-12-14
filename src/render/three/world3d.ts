@@ -56,6 +56,40 @@ const HELD: VoxelOpts = { maxHalf: 1, ao: false };
 
 /** Ground-corner shading by how many of the 4 tiles around a corner stand up (walls, rocks, houses). */
 const CORNER_AO = [1, 0.74, 0.62, 0.58, 0.58];
+/**
+ * Models tinted past white (an instance colour above 1: the hover brightening, a hit flash, a lantern's glass) also
+ * glow by that excess times `uGlowK`, so the tint shows on dark models and at night instead of only multiplying the
+ * lit colour. Works for instanced and batched meshes.
+ */
+export function withTintGlow<M extends THREE.Material>(mat: M, u: { uGlowK: { value: number } }): M {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGlowK = u.uGlowK;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTintGlow;')
+      .replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
+        vec3 tintBase = vec3(1.0);
+        #ifdef USE_COLOR
+          tintBase = color.rgb;
+        #endif
+        vec3 tintK = vec3(1.0);
+        #ifdef USE_INSTANCING_COLOR
+          tintK = instanceColor.rgb;
+        #endif
+        #ifdef USE_BATCHING_COLOR
+          tintK = getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb;
+        #endif
+        vTintGlow = tintBase * max(tintK - 1.0, vec3(0.0));`,
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTintGlow;\nuniform float uGlowK;')
+      .replace('#include <opaque_fragment>', 'outgoingLight += vTintGlow * uGlowK;\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'tint-glow';
+  return mat;
+}
+
 /** Decor that shades the ground under it, at half a wall's weight: trees, big rocks, crystals. */
 const SHADY_DECOR = new Set(['tree', 'pine', 'deadtree', 'snowpine', 'rock', 'crystal']);
 /** Corner shade from the summed weights of its 4 tiles (2 per wall/house tile, 1 per shady decor tile). */
@@ -345,10 +379,12 @@ export class World3D {
   private beamN = 0;
   private beamGeo: THREE.BufferGeometry | null = null;
   private beamFade: THREE.Texture | null = null;
-  private spriteMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  /** How much of a model's tint above white glows on its own (hover, hit flash, lantern glass): more after dark. */
+  private glowU = { uGlowK: { value: 0.3 } };
+  private spriteMat = withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU);
   /** The few-of-a-kind models of the frame, in one draw call (and one for their shadows). Its own copy of the sprite
    * material: a material shared by instanced and batched meshes would switch shader programs back and forth. */
-  private mixed = new MixedBatch(this.spriteMat.clone());
+  private mixed = new MixedBatch(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU));
   private frameNo = 0;
   // ground layer: a canvas over the view, laid on the ground, for 2D ground marks (rings, telegraphs, stair props)
   readonly decalCtx: CanvasRenderingContext2D;
@@ -590,6 +626,7 @@ export class World3D {
     this.foamU.uFoam.value.set(this.shore && this.quality >= 1 ? 1 - 0.45 * night : 0, this.time); // softer by moonlight
     (this.water.material as THREE.MeshStandardMaterial).envMapIntensity = 0.9 * (1 - 0.7 * night);
     this.lavaU.uLava.value.set(this.time, 0.7 + 0.8 * night);
+    this.glowU.uGlowK.value = this.delve ? 0.6 : 0.3 + 0.4 * night;
     for (const b of this.batches.values()) b.n = 0;
     this.ghostN = 0;
     this.beamN = 0;
