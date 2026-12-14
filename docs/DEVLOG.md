@@ -422,3 +422,12 @@
 - Every patron title carries a perk (reward +10% gold, xp +20%, calm: no rival cooling, host: gathering bonuses).
 - New `gatherings.ts` (own RNG), optional ContractsState fields repaired on load. Contracts ≈1.1% of gold in (diag).
 - Fix: the Bonds 3.0 feud test seeded its realm through the Game constructor (it flaked ~1 run in 3).
+
+## v0.44.0 — 2026-12-14 — Dungeon 5.0: delve companions, steadier sigil prices
+- From the descent dialog, invite up to two adventurers (friends/guildmates anywhere, others within 40 tiles, ±12
+  combat levels); they accept or decline by bond, guild, busyness, health and depth, whispering back.
+- Companions walk your footsteps below, fight beside you (75% damage), can fall and limp up the Stair, take a 12% cut
+  of gold picked up below, may pocket warden splinters, and talk about the run when they climb out (bond + deeds).
+  Runtime-only (`delveallies.ts`); a mid-delve save repairs itself. Tests: tests/dungeon5.test.ts.
+- Sigils: delvers pass over sigils far above worth (ceiling 2.2×) and any able smith carves a dear one (>1.6×).
+  Diag 6 seeds: Thornwake 152–908 → 196–658, Gilded 232–969 → 238–793. Root cause left: few level-36+ smiths.
