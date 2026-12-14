@@ -522,7 +522,7 @@ export class World3D {
     this.waterTex.offset.set(this.time * 0.012, this.time * 0.007);
     // shore foam (off at the lowest quality); the sky in the water dims after dark; lava glows brighter at night
     const night = day?.night ?? 0;
-    this.foamU.uFoam.value.set(this.shore && this.quality >= 1 ? 1 : 0, this.time);
+    this.foamU.uFoam.value.set(this.shore && this.quality >= 1 ? 1 - 0.45 * night : 0, this.time); // softer by moonlight
     (this.water.material as THREE.MeshStandardMaterial).envMapIntensity = 0.9 * (1 - 0.7 * night);
     this.lavaU.uLava.value.set(this.time, 0.7 + 0.8 * night);
     for (const b of this.batches.values()) b.n = 0;
