@@ -9,7 +9,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Content
 - [ ] Dungeon 3.0: delve keys as a market good, party delves, agents use checkpoints, more biomes/modifiers.
 
-- [ ] Contracts 3.0: gear contracts, patron-specific rewards (recipes/cosmetics), agents with their own patron standing.
+- [x] v0.32.0 — Contracts 3.0: gear orders, patron trade-secret recipes, adventurers' own patron standing.
+- [ ] Contracts 4.0: patron cosmetics/titles, ring/amulet orders for adventurers, patron rivalries.
 - [x] v0.31.0 — Attunements 2.0: tiers 4–5 (combat 45/60), gathering trees (Hewer's Lore, Wildwise), adventurers attune.
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)

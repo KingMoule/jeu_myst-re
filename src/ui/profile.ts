@@ -130,6 +130,7 @@ export class ProfilePanel {
     const body = this.el.querySelector('[data-pbody]') as HTMLElement;
     body.innerHTML = `<div class="row pf-head"><span>${guildTagHtml(this.g, a.name, a.id)}${p.role}${this.g.sim.guilds.guildOf(a.id) ? ` <span class="dim">of ${escapeHtml(this.g.sim.guilds.guildOf(a.id)!.name)}</span>` : ''}</span><span class="${p.online ? 'good' : 'dim'}">● ${p.online ? 'Online' : 'Offline'}</span><span class="spacer"></span><span>Combat <b>${p.combat}</b> · Total <b>${p.total}</b></span></div>
 ${p.calling ? `<div class="row pf-head dim"><i>${escapeHtml(p.calling)}</i></div>` : ''}
+${p.standing ? `<div class="row pf-head"><span class="dim">Patrons:</span> <span>${escapeHtml(p.standing)}</span></div>` : ''}
       <div class="row pf-head"><span class="dim">Doing:</span> <span>${escapeHtml(p.activity)}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${p.wealth}</span></div>
       <div class="pf-skills">${skills}</div>
       ${p.attune.length ? `<div class="row pf-head" style="flex-wrap:wrap;gap:4px"><span class="dim">Attuned:</span> ${p.attune.map((n) => `<span data-tip="${this.ui.regTip(() => `<div class="nm">${n.icon} ${escapeHtml(n.name)}</div><div>${escapeHtml(n.desc)}</div>`)}">${n.icon} ${escapeHtml(n.name)}</span>`).join(' · ')}</div>` : ''}

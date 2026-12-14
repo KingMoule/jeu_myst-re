@@ -24,7 +24,7 @@ describe('herbalism & alchemy', () => {
     expect(SKILL_BY_ID.alchemy.kind).toBe('crafting');
     expect(HERBS.map((h) => h.tier).sort()).toEqual([1, 2, 3, 4]);
     for (const h of HERBS) expect(MAT[h.yields]).toBeTruthy();
-    const brews = RECIPES.filter((r) => r.station === 'alembic');
+    const brews = RECIPES.filter((r) => r.station === 'alembic' && !r.patron);
     expect(brews.filter((r) => !r.id.startsWith('brew_sn_')).length).toBe(16); // + pepperfire (cultivation), quillguard/emberhide/owlsight/tracker/hushwing (trapping); seasonal brews in seasons.test.ts
     for (const r of brews) {
       expect(r.skill).toBe('alchemy');

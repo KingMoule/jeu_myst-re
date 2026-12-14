@@ -308,6 +308,23 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
     add('Town — {n} Contract Board request{s} filled for the townsfolk.', { n: cn, s: cn > 1 ? 's were' : ' was' });
     if (cn >= 3) leads.push({ score: 9 + cn + r.range(0, 12), kind: 'contracts', vars: { n: cn } });
   }
+  // --- patron standing won and gear orders forged (deeds written by contracts.ts)
+  const regard: { name: string; text: string }[] = [];
+  let forged = 0;
+  for (const a of s.agents)
+    for (const d of a.deeds ?? []) {
+      if (d.t < b.t) continue;
+      if (d.text.startsWith('Won the regard of ') && !/now Familiar\.$/.test(d.text)) regard.push({ name: a.name, text: d.text.slice('Won the regard of '.length).replace(/\.$/, '') });
+      else if (d.text.startsWith('Forged a') && / for /.test(d.text)) forged++;
+    }
+  if (regard.length || forged) {
+    const top = regard[regard.length - 1];
+    const parts: string[] = [];
+    if (top) parts.push(`${top.name} won the regard of ${top.text.replace(': now', ' and is now')}`);
+    if (regard.length > 1) parts.push(`${regard.length - 1} more rose in a patron's esteem`);
+    if (forged) parts.push(`${forged} made-to-order piece${forged > 1 ? 's were' : ' was'} delivered by adventurers`);
+    add(`Patrons — ${parts.join('; ')}.`, {});
+  }
 
   // --- treasury (snapshots inside the period)
   let fa = 0;

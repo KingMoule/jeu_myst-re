@@ -14,7 +14,7 @@ import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOr
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
-import { agentsTakeContracts, tickContracts } from './contracts';
+import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
@@ -808,7 +808,7 @@ export class Sim {
   }
 
   private pickRecipe(a: AgentState): Recipe | null {
-    const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty));
+    const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && agentKnowsRecipe(a, r) && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty));
     if (!opts.length) return null;
     // prefer highest level recipe (most xp, most valuable)
     opts.sort((x, y) => y.level - x.level);
@@ -1152,6 +1152,8 @@ export class Sim {
       if (cl >= 22 && a.gold > 300) needs.food_fenjerky = 2;
       // veterans pack a hearty roast too (otherwise only crafters' luck would ever move it)
       if (cl >= 46 && a.gold > 2000) needs.food_gourdfeast = 2;
+      // mid-levels with coin to spare buy a harvest pie or two (cooks otherwise had no steady buyer for it)
+      if (cl >= 18 && cl < 40 && a.gold > 500) needs.food_harvestpie = 1;
       if (cl >= 10 && cl < 30 && a.gold > 200) needs.pot_quillguard = 1;
       if (cl >= 36 && a.gold > 1000) needs.pot_emberhide = 1;
       // a pepperfire tonic for the long fights in the Ashen Reach (the trappers' lures compete for the peppers)
@@ -1175,7 +1177,7 @@ export class Sim {
     if (a.gold > 2000) needs[WB_TROPHY] = a.gold > 8000 ? 2 : 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
-      const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level).sort((x, y) => y.level - x.level);
+      const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && agentKnowsRecipe(a, r)).sort((x, y) => y.level - x.level);
       const bySkill = new Map<string, Recipe[]>();
       for (const r of opts) {
         const l = bySkill.get(r.skill) ?? [];

@@ -14,6 +14,8 @@ export interface Recipe {
   outMat?: { id: string; qty: number };
   outGear?: { base: string; tier: number };
   name: string;
+  /** A patron's trade secret (contracts.ts): only those Trusted by this patron (patron id) may use it. */
+  patron?: string;
 }
 
 export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic' };
@@ -99,6 +101,15 @@ for (const [id, mat, herb, out, name] of [
   ['brew_sn_frost', 'sn_frostcap', 'herb_mirewort', 'pot_sn_frost', 'Brew Stillwhite cordial'],
 ] as const)
   RECIPES.push({ id, station: 'alembic', skill: 'alchemy', level: 12, xp: 110, time: 2.6, inputs: [{ id: mat, qty: 2 }, { id: herb, qty: 1 }], outMat: { id: out, qty: 1 }, name });
+
+// Patron trade secrets (Contracts 3.0): each townsfolk patron teaches one thrifty method to those they trust.
+RECIPES.push({ id: 'patron_qm_rations', station: 'hearth', skill: 'cooking', level: 18, xp: 70, time: 2.0, inputs: [{ id: 'fish_trout', qty: 2 }, { id: 'log_pine', qty: 2 }], outMat: { id: 'food_trout', qty: 3 }, name: "Quartermaster's field rations", patron: 'quartermaster' });
+RECIPES.push({ id: 'patron_wynna_lampward', station: 'alembic', skill: 'alchemy', level: 26, xp: 130, time: 2.6, inputs: [{ id: 'essence', qty: 2 }, { id: 'herb_mirewort', qty: 1 }], outMat: { id: 'pot_ward', qty: 1 }, name: 'Lamp-House warding', patron: 'wynna' });
+RECIPES.push({ id: 'patron_haldric_cooperage', station: 'workbench', skill: 'woodcraft', level: 20, xp: 80, time: 2.0, inputs: [{ id: 'log_oak', qty: 3 }], outMat: { id: 'plank_oak', qty: 2 }, name: "Haldric's close-grain planing", patron: 'haldric' });
+RECIPES.push({ id: 'patron_wardens_cuirass', station: 'forge', skill: 'smithing', level: 24, xp: 260, time: 3.0, inputs: [{ id: 'bar_iron', qty: 3 }, { id: 'hide', qty: 2 }], outGear: { base: 'cuirass', tier: 2 }, name: "Wardens' pattern cuirass", patron: 'wardens' });
+RECIPES.push({ id: 'patron_ressa_stew', station: 'hearth', skill: 'cooking', level: 32, xp: 150, time: 2.2, inputs: [{ id: 'fish_pike', qty: 1 }, { id: 'herb_mirewort', qty: 1 }], outMat: { id: 'food_pike', qty: 2 }, name: "Mother Ressa's long stew", patron: 'ressa' });
+RECIPES.push({ id: 'patron_bell_smelt', station: 'forge', skill: 'smithing', level: 33, xp: 180, time: 2.4, inputs: [{ id: 'ore_cobalt', qty: 3 }], outMat: { id: 'bar_cobalt', qty: 2 }, name: "Bellfounders' slow pour", patron: 'bellfounders' });
+RECIPES.push({ id: 'patron_pell_tincture', station: 'alembic', skill: 'alchemy', level: 36, xp: 240, time: 3.0, inputs: [{ id: 'herb_emberthistle', qty: 3 }, { id: 'cinder', qty: 1 }, { id: 'essence', qty: 1 }], outMat: { id: 'pot_wrath', qty: 2 }, name: "Pell's archived tincture", patron: 'pell' });
 
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 
