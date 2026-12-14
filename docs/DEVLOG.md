@@ -226,3 +226,8 @@
   tooltips (src/ui/touch.ts). Map and chat-fold buttons on touch screens.
 - At ≤700px panels become full-width bottom sheets, HUD compacts, controls ≥40px. Desktop unchanged.
   Gesture logic tested in tests/touch.test.ts; checked in Chromium (iPhone 13 emulation + desktop).
+
+## v0.27.1 — 2026-12-14 — QA: damaged saves for fields, seasons, corners
+- Damaged plots (unknown crops, NaN or far-future timers, too many plots) are repaired on load instead of sticking.
+- Season and calling data saved ahead of the clock or negative is repaired; junk corner counters no longer log NaN
+  profit. 10 seeded scenarios in tests/qa7.test.ts (offline harvest, season boundary, corners vs player, long absence).
