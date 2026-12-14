@@ -344,7 +344,7 @@ export function bfs(w: World, sx: number, sy: number): Int32Array {
 /** Monster pool for a depth: the deeper, the further-out the zone the creatures hail from. */
 function poolFor(depth: number): MonsterDef[] {
   const z = clamp(1 + Math.floor((depth - 1) / 4), 1, 4);
-  return MONSTERS.filter((m) => m.zone === z || m.zone === z - 1 || (z === 1 && m.zone === 2)).filter((m) => m.zone >= 1);
+  return MONSTERS.filter((m) => m.zone === z || m.zone === z - 1 || (z === 1 && m.zone === 2)).filter((m) => m.zone >= 1 && !m.campOnly);
 }
 
 export function makeDelveMonster(def: MonsterDef, level: number, x: number, y: number, warden = false): Monster {

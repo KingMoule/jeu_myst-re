@@ -24,6 +24,8 @@ import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
+import { ambushMul, behaviorOnHit, behaviorTick, initBehavior } from './behaviors';
+import { campTick, initCamps, onCampDeath } from './camps';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -67,6 +69,14 @@ export interface Monster {
   markUntil?: number;
   /** Index of the warren this monster is raiding (see raids.ts; runtime only). */
   raid?: number;
+  /** Monster camp index (camps.ts) and whether this is its leader (runtime only). */
+  camp?: number;
+  leader?: boolean;
+  /** Behaviour state (behaviors.ts; runtime only): hidden ambusher, its opening blow, a skittish one's flight. */
+  lurk?: boolean;
+  ambushHit?: boolean;
+  fleeUntil?: number;
+  fled?: boolean;
 }
 
 export interface GroundLoot {
@@ -221,6 +231,7 @@ export class Game {
         a.y = TOWN_Y + 0.5;
       }
     for (const sp of this.world.spawners) for (let i = 0; i < sp.max; i++) this.spawnMonster(sp.idx);
+    initCamps(this);
     this.settlement = {
       credit: (o, g, reason) => this.credit(o, g, reason),
       giveMat: (o, mat, q) => this.giveMat(o, mat, q),
@@ -394,6 +405,7 @@ export class Game {
     };
     maybeElite(this.r, m);
     seasonalMonster(this, m);
+    initBehavior(m);
     sp.alive++;
     this.monsters.push(m);
     return m;
@@ -490,7 +502,9 @@ export class Game {
     m.hp -= dealt;
     m.flash = 0.12;
     m.contrib.set(src, (m.contrib.get(src) ?? 0) + dealt);
+    const fresh = !m.target;
     if (!m.target) m.target = src;
+    if (m.def.behavior || m.lurk) behaviorOnHit(this, m, src, fresh);
     if (src === 'player') {
       this.float(m.x, m.y - 0.8 * m.size, (crit ? '✦' : '') + Math.round(dealt), crit ? '#ffdd55' : '#ffffff', crit);
       if (this.stats.lifeOnHit > 0) this.healPlayer(this.stats.lifeOnHit, false);
@@ -526,6 +540,7 @@ export class Game {
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, credited);
     if (m.raid !== undefined) onRaiderDeath(this, m);
+    if (m.camp !== undefined) onCampDeath(this, m);
     if (killer !== 'player' && !allyKill) this.sim.onAgentKill(killer, m);
     this.sim.parties.onKill(killer, m);
   }
@@ -1196,6 +1211,7 @@ export class Game {
     this.sim.update(dt);
     worldBossTick(this, dt);
     raidTick(this, dt);
+    campTick(this, dt);
     seasonTick(this);
     delveSimTick(this, dt);
     this.history.tick();
@@ -1392,8 +1408,10 @@ export class Game {
       if (m.flash > 0) m.flash -= dt;
       m.atkTimer -= dt;
       if (m.elite) eliteTick(m, dt);
+      const canEngage = () => this.invuln <= 0 && !this.world.inTown(p.x, p.y) && m.level <= this.level('combat') + 12 && !this.quietGround(p.x, p.y);
+      if (m.def.behavior && behaviorTick(this, m, dt, canEngage)) continue;
       if (!m.target && m.def.aggro > 0) {
-        if (this.invuln <= 0 && dist(m.x, m.y, p.x, p.y) < m.def.aggro && !this.world.inTown(p.x, p.y) && m.level <= this.level('combat') + 12 && !this.quietGround(p.x, p.y)) m.target = 'player';
+        if (dist(m.x, m.y, p.x, p.y) < m.def.aggro && canEngage()) m.target = 'player';
       }
       let tgt = m.target ? this.posOf(m.target) : null;
       if (m.target && !tgt) m.target = null;
@@ -1414,7 +1432,7 @@ export class Game {
           m.face = Math.sign(tgt.x - m.x) || m.face;
         } else if (m.atkTimer <= 0) {
           m.atkTimer = (m.boss ? 1.3 : 1.6) * (m.elite?.atkMul ?? 1);
-          const dmg = m.dmg * this.r.range(0.8, 1.2);
+          const dmg = m.dmg * this.r.range(0.8, 1.2) * ambushMul(m);
           if (m.elite) eliteOnHit(m, dmg);
           if (m.def.ranged) this.projectiles.push({ x: m.x, y: m.y - 0.4, tx: tgt.x, ty: tgt.y - 0.4, t: 0, dur: 0.3, color: m.accent, kind: 'spit' });
           if (m.target === 'player') {

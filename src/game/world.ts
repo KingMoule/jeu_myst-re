@@ -49,6 +49,15 @@ export interface Spawner {
   nextAt: number;
 }
 
+/** A monster camp site (see camps.ts): a small group and a leader holding a patch of wild ground. */
+export interface Camp {
+  i: number;
+  x: number;
+  y: number;
+  zone: number;
+  level: number;
+}
+
 /** A warren in the wilds where a snare can be set (Trapping). Tier = the zone it sits in. */
 export interface Warren {
   i: number;
@@ -87,6 +96,8 @@ export class World {
   /** Trapping warrens and their lookup by tile. */
   warrens: Warren[] = [];
   warrenAt = new Map<number, Warren>();
+  /** Monster camps (camps.ts); none in a Hollow Stair floor. */
+  camps: Camp[] = [];
 
   constructor(public seed: number) {
     const tpl = WORLD_CACHE.get(seed);
@@ -118,6 +129,7 @@ export class World {
     const byWarren = new Map(o.warrens.map((w, i) => [w, this.warrens[i]]));
     this.warrenAt = new Map();
     for (const [k, w] of o.warrenAt) this.warrenAt.set(k, byWarren.get(w) ?? { ...w });
+    this.camps = (o.camps ?? []).map((c) => ({ ...c }));
   }
 
   idx(x: number, y: number) {
@@ -257,6 +269,42 @@ export class World {
     this.placeWarrens(new RNG((this.seed ^ 0x7a3c91) >>> 0));
     // 11. the Guild Hall, on open ground just outside the walls (placed last: nothing above moves)
     this.placeGuildHall();
+    // 12. monster camps (own RNG stream, placed last so nothing above moves)
+    this.placeCamps(new RNG((this.seed ^ 0x5c4a7e) >>> 0));
+  }
+
+  /** A few camp sites per wild zone, on open reachable ground well apart from each other and the town. */
+  private placeCamps(r: RNG) {
+    const PER_ZONE = 3;
+    for (let z = 1; z <= 4; z++) {
+      const zd = ZONES[z];
+      let placed = 0;
+      for (let k = 0; k < 6000 && placed < PER_ZONE; k++) {
+        const x = r.int(6, MAP_W - 7);
+        const y = r.int(6, MAP_H - 7);
+        const i = this.idx(x, y);
+        if (this.zone[i] !== z || !this.reach[i] || !this.walkable(x, y)) continue;
+        if (Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 16) continue;
+        let open = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (this.walkable(x + dx, y + dy) && this.zone[this.idx(x + dx, y + dy)] === z) open++;
+        if (open < 20) continue;
+        if (this.camps.some((c) => Math.hypot(c.x - x, c.y - y) < 22)) continue;
+        if (this.nodes.some((n) => Math.abs(n.x - x) < 4 && Math.abs(n.y - y) < 4)) continue;
+        if (this.warrens.some((w) => Math.abs(w.x - x) < 5 && Math.abs(w.y - y) < 5)) continue;
+        if (this.stations.some((st) => Math.abs(st.x - x) < 8 && Math.abs(st.y - y) < 8)) continue;
+        // as tough as the ordinary camps around it, a little more
+        let near = -1;
+        let nd = Infinity;
+        for (const sp of this.spawners) {
+          if (this.zoneAt(sp.x, sp.y) !== z) continue;
+          const d = Math.hypot(sp.x - x, sp.y - y);
+          if (d < nd) (nd = d), (near = sp.level);
+        }
+        const level = Math.max(zd.minLevel, Math.min(zd.maxLevel, (near < 0 ? Math.round((zd.minLevel + zd.maxLevel) / 2) : near) + 2));
+        this.camps.push({ i: this.camps.length, x, y, zone: z, level });
+        placed++;
+      }
+    }
   }
 
   /** Nearest open 5x4 patch outside the walls for the Guild Hall. Solid; entered from below. */
@@ -634,7 +682,7 @@ export class World {
     ];
     const add = (z: number, x: number, y: number, d: number) => {
       const zd = ZONES[z];
-      const defs = MONSTERS.filter((m) => m.zone === z);
+      const defs = MONSTERS.filter((m) => m.zone === z && !m.campOnly);
       const [r0, r1] = ring[z];
       const t = Math.min(1, Math.max(0, (d - r0) / (r1 - r0)));
       const level = Math.max(1, Math.min(zd.maxLevel, Math.round(zd.minLevel + (zd.maxLevel - zd.minLevel) * t + r.range(-1.5, 1.5))));

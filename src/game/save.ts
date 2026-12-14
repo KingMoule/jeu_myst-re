@@ -18,6 +18,7 @@ import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState 
 import { TOWN_X, TOWN_Y } from './world';
 import { sanitizeMerchants } from './merchants';
 import { CROP, PLOT_COUNT } from '../data/crops';
+import { repairCamps } from './camps';
 import { SNARE_MAX } from '../data/trapping';
 
 export const SAVE_KEY = 'hollowmarch.save';
@@ -103,6 +104,8 @@ export function migrate(raw: any): GameState {
   if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
   // granary crop orders (optional): created or repaired here so a damaged board never breaks the field panel
   if (raw.granary !== undefined) repairGranary(raw);
+  // monster camp timers (optional): broken entries dropped, far-future timers pulled in
+  repairCamps(raw);
   if (!Array.isArray(raw.player.plots)) raw.player.plots = [];
   // damaged plots: unknown crops / broken timers are cleared; a timestamp far in the future starts now
   raw.player.plots = raw.player.plots
