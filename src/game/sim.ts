@@ -85,6 +85,13 @@ const DEED_CAP = 8;
 const BIG_TRADE = 400;
 /** Cultivation level of a homesteader arrival: enough to raise Frostgourd. */
 const HOMESTEAD_LEVEL = 45;
+/** Adventurers in a brand new realm (Population 1: was 64). */
+export const SEED_POPULATION = 84;
+/** Most adventurers the realm holds; arrivals stop at this size (Population 1: was 90). */
+export const REALM_CAP = 120;
+/** Share of ordinary arrivals who are seasoned wanderers rather than fresh level-1 hands. */
+export const WANDERER_CHANCE = 0.3;
+
 /** Days an arrival counts as a newcomer who still shops for a starter kit. */
 const NEWCOMER_DAYS = 3;
 const VENDOR_FOOD: Record<string, number> = { food_minnow: 14, food_trout: 38 };
@@ -137,15 +144,45 @@ export class Sim {
 
   // ---------------------------------------------------------------- population
   private seedPopulation() {
-    const n = 64;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < SEED_POPULATION; i++) {
       const roll = this.r.next();
       const level = roll < 0.2 ? this.r.int(1, 8) : roll < 0.6 ? this.r.int(9, 28) : roll < 0.9 ? this.r.int(28, 48) : this.r.int(48, 68);
       this.addAgent(level, true);
     }
   }
 
-  addAgent(level: number, initial = false): AgentState {
+  /** Is there room for one more arrival? Older, smaller realms simply fill up over time, one arrival at a time. */
+  roomForArrival(): boolean {
+    return this.agents.length < REALM_CAP;
+  }
+
+  /** The wild zones an adventurer of this combat level would head out to (never the town). */
+  zonesFor(level: number): number[] {
+    const out = ZONES.filter((z) => z.id > 0 && z.minLevel <= level + 2 && z.maxLevel >= level - 12).map((z) => z.id);
+    if (out.length) return out;
+    // past every zone's range: the deepest zone they can stand in
+    return [ZONES.filter((z) => z.id > 0 && z.minLevel <= level + 2).pop()?.id ?? 1];
+  }
+
+  /**
+   * Where a live arrival first appears: somewhere in a wild zone suited to their level, so new faces turn up all over
+   * the realm rather than queueing at the gate. Fresh level-1 hands stay on the Greenwood paths near the walls.
+   */
+  placeArrival(a: AgentState) {
+    const cl = this.combatLevel(a);
+    const z = this.r.pick(this.zonesFor(cl));
+    const t = cl < 5 ? this.g.world.randomTileInZone(this.r, z, { x: TOWN_X, y: TOWN_Y, rad: 26 }) : this.g.world.randomTileInZone(this.r, z);
+    if (t) {
+      a.x = t[0] + 0.5;
+      a.y = t[1] + 0.5;
+    } else {
+      a.x = TOWN_X;
+      a.y = TOWN_Y + 3;
+    }
+    return z;
+  }
+
+  addAgent(level: number, initial = false, goldMul = 1): AgentState {
     const r = this.r;
     const personality = r.weighted(PERSONALITIES, (p) => p.weight).id as Personality;
     const id = 'a' + this.g.s.agentCounter++;
@@ -174,7 +211,7 @@ export class Sim {
       x: TOWN_X + r.range(-6, 6),
       y: TOWN_Y + r.range(-6, 6),
       hp: 100,
-      gold: Math.round(20 + Math.pow(level, 1.8) * r.range(2, 8)),
+      gold: Math.round(20 + Math.pow(level, 1.8) * r.range(2, 8) * goldMul),
       xp,
       gear: {},
       bag: {},
@@ -229,6 +266,17 @@ export class Sim {
    */
   newcomer(): AgentState {
     const growers = this.agents.filter((x) => lv(x, 'cultivation') >= HOMESTEAD_LEVEL).length;
+    // some arrivals are seasoned wanderers from beyond the map's edge: they bring their skills and a light purse
+    // (most of their wealth stayed behind), so the higher zones keep seeing new faces too (once the farms are covered)
+    if (growers >= 3 && this.r.chance(WANDERER_CHANCE)) {
+      const roll = this.r.next();
+      const level = roll < 0.55 ? this.r.int(9, 28) : roll < 0.9 ? this.r.int(28, 46) : this.r.int(46, 62);
+      const w = this.addAgent(level, false, 0.3);
+      // the cold rows are a local craft: growers only ever come from the outlying farms (above)
+      w.xp.cultivation = Math.min(w.xp.cultivation, xpForLevel(HOMESTEAD_LEVEL - 1));
+      this.recordDeed(w, 'Crossed into the realm from distant lands.');
+      return w;
+    }
     const a = this.addAgent(1);
     if (growers >= 3 || !this.r.chance(0.3)) return a;
     a.personality = this.r.chance(0.7) ? 'gatherer' : 'casual';
@@ -687,13 +735,13 @@ export class Sim {
     // new blood
     if (now > g.s.nextAgentAt) {
       g.s.nextAgentAt = now + this.r.range(600, 1500);
-      if (this.agents.length < 90) {
+      if (this.roomForArrival()) {
         const a = this.newcomer();
         a.online = true;
         a.toggleAt = now + a.sessionLen;
-        a.x = TOWN_X;
-        a.y = TOWN_Y + 3;
+        const z = this.placeArrival(a);
         if (lv(a, 'cultivation') >= HOMESTEAD_LEVEL) g.say('', `${a.name}, a grower from the outlying farms, has settled in the realm.`, 'event', '#c8e07a');
+        else if (this.combatLevel(a) >= 9) g.say('', `${a.name} has entered the realm for the first time, a seasoned wanderer sighted in ${ZONES[z].name}.`, 'event', '#9fd0ff');
         else g.say('', `${a.name} has entered the realm for the first time.`, 'event', '#9fd0ff');
         if (this.r.chance(0.6)) {
           this.chat(a, 'newPlayer', {}, true);
@@ -1695,7 +1743,7 @@ export class Sim {
       this.ties.coarseStep();
       if (now > g.s.nextAgentAt) {
         g.s.nextAgentAt = now + this.r.range(600, 1500);
-        if (this.agents.length < 90) this.newcomer();
+        if (this.roomForArrival()) this.newcomer();
       }
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
