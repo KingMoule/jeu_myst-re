@@ -1148,6 +1148,7 @@ export class Sim {
     seconds = Math.min(seconds, opts.maxSeconds ?? 86400 * 2);
     this.quiet = true;
     for (const p of [...this.parties.list]) this.parties.disband(p);
+    g.history?.beginCatchUp();
     const step = opts.step ?? Math.max(120, seconds / 1200);
     let steps = 0;
     for (let t = 0; t < seconds; t += step) {
@@ -1181,6 +1182,7 @@ export class Sim {
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
+      g.history?.tick(true);
     }
     for (const a of this.agents) {
       this.placeInTown(a, 6);
@@ -1192,6 +1194,7 @@ export class Sim {
     if (this.riftBoss) this.riftBoss.dead = true;
     this.riftBoss = null;
     this.quiet = false;
+    g.history?.endCatchUp(seconds);
     return { steps };
   }
 
