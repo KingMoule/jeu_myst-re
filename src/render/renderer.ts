@@ -1,4 +1,5 @@
 import { hash2 } from '../core/rng';
+import { agentTitle, playerTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import type { Game, Monster } from '../game/game';
 import type { AgentState } from '../game/state';
@@ -902,7 +903,7 @@ export class Renderer {
     const ppc = g.sim.parties.colorOf('player');
     if (ppc) this.partyRing(p.x, p.y, ppc);
     const pgt = g.sim.guilds.playerGuild?.tag;
-    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${p.name}` : p.name, '#ffd75a');
+    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${p.name}` : p.name, '#ffd75a', playerTitle(g.s) ?? undefined);
     // action progress bar
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
@@ -932,7 +933,8 @@ export class Renderer {
     if (g.s.settings.showNames) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
-      this.nameTag(a.x, a.y - 1.25, (pc ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}` : undefined);
+      let at: string | null = null;
+      this.nameTag(a.x, a.y - 1.25, (pc ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined);
     }
     const st = g.sim.stats(a);
     if (a.hp < st.maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / st.maxHp, 0.7, '#4c4');

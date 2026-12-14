@@ -10,7 +10,7 @@ import type { Game } from './game';
 import type { AgentState } from './state';
 import { affinity, goalProgress, opinionLabel } from './bonds';
 import { callingHistory } from './merchants';
-import { agentStandingText } from './contracts';
+import { agentStandingText, agentTitle } from './contracts';
 
 /** "5m ago" style relative time (world seconds). */
 export function fmtAgo(sec: number): string {
@@ -89,6 +89,8 @@ export interface AgentProfile {
   calling: string | null;
   /** Best standings with the town patrons ("Trusted with Cooper Haldric"), from contracts they filled. */
   standing: string | null;
+  /** Title bestowed by a patron who holds them Honoured (Contracts 4.0), or null. */
+  title: string | null;
   /** Gold owed to a friend, and friends who owe them (ties.ts). */
   owes: { id: string; name: string; gold: number } | null;
   owedBy: { id: string; name: string; gold: number }[];
@@ -120,6 +122,7 @@ export function agentProfile(g: Game, a: AgentState): AgentProfile {
     opinion: { label: opinionLabel(affinity(a, 'player')), value: Math.round(affinity(a, 'player')) },
     calling: callingHistory(a),
     standing: agentStandingText(a),
+    title: agentTitle(a),
     owes: owesOf(g, a),
     owedBy: g.sim.ties.debtorsOf(a).map((x) => ({ id: x.a.id, name: x.a.name, gold: Math.ceil(x.gold) })),
     duels: [...(a.duels ?? [])].reverse().map((d) => ({ ago: fmtAgo(g.now - d.t), res: d.res, text: duelText(d) })),
