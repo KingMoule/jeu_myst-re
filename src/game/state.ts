@@ -33,7 +33,7 @@ export interface PlayerState {
   equip: Partial<Record<Slot, Item>>;
   /** Kills since the last Rare-or-better drop (bad luck protection). */
   pity: number;
-  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number; quaffs?: number; repairs?: number; worldBosses?: number; raids?: number };
+  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number; quaffs?: number; repairs?: number; worldBosses?: number; raids?: number; camps?: number };
   goalsDone: string[];
   created: number;
   /** Town Vault storage; length = stashTabs * STASH_TAB_SIZE. */
@@ -292,6 +292,8 @@ export interface GameState {
   favor?: FavorSave;
   /** Granary crop orders on the post by the Tilled Field (optional; granary.ts ensureGranary). */
   granary?: GranaryState;
+  /** Monster camps on their respawn timer: camp index -> world time it is held again (optional; camps.ts). */
+  camps?: Record<string, number>;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }

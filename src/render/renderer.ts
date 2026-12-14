@@ -51,6 +51,7 @@ import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, type Rect } from '../game/goalmarker';
 import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
+import { campDrawables } from './camps';
 
 /** Plain text glyphs (not emoji) so they take the role colour over name tags. */
 const ROLE_GLYPH: Record<PartyRole, string> = { warden: '⬢', mender: '✚', striker: '⚔' };
@@ -63,6 +64,8 @@ function hexA(hex: string, a: number): string {
 
 const TS = 16; // native tile size in pixels
 const FLASH = new Color(2.4, 2.4, 2.4);
+/** Hidden ambushers in 3D: darkened into the ground. */
+const LURK = new Color(0.45, 0.45, 0.5);
 const CHUNK = 16; // tiles per chunk
 
 const TILE_COLORS: Record<number, string> = {
@@ -753,6 +756,7 @@ export class Renderer implements Host3D {
     }
     for (const d of fieldDrawables(g, (spr, x, y) => this.drawSprite(spr, x, y))) list.push(d);
     for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
+    for (const d of campDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y, 1, 1, undefined, THIN), (text, x, y, col) => this.badge(text, x, y, col), this.t)) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
     if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
     else
@@ -1487,6 +1491,11 @@ export class Renderer implements Host3D {
     this.shadow(m.x, m.y, m.size);
     const bob = m.def.shape === 'wraith' ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     const spr = monsterSprite(m.def.shape, m.color, m.accent, frame, m.face < 0);
+    if (m.lurk) {
+      // a hidden ambusher: half sunk, dim and still, no name or bar
+      this.drawSprite(monsterSprite(m.def.shape, m.color, m.accent, 0, m.face < 0), m.x, m.y + 0.05, m.size * 0.7, this.three ? 1 : 0.5, this.three ? LURK : undefined);
+      return;
+    }
     if (m.boss) {
       const [sx, sy] = this.worldToScreen(m.x, m.y - 0.8);
       const gl = this.ctx.createRadialGradient(sx, sy, 0, sx, sy, this.scale * 2);
@@ -1522,6 +1531,11 @@ export class Renderer implements Host3D {
       if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff');
       const mods = m.elite.mods.map((id) => ELITE_MOD[id].label).join(' · ');
       this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ELITE_COLOR, `Lv ${m.level} ${mods}`, 'm' + m.id, -200 + this.targetPrio(m));
+      return;
+    }
+    if (m.leader) {
+      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, '#ffb35a');
+      this.nameTag(m.x, top - 0.15, m.name, '#ffb35a', `Camp leader · Lv ${m.level}`, 'm' + m.id, -150 + this.targetPrio(m));
       return;
     }
     if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33');
@@ -1671,6 +1685,18 @@ export class Renderer implements Host3D {
         ctx.globalAlpha = 1;
         break;
       }
+
+      case 'howl':
+        // a pack's call: two thin arcs of sound rising off the caller
+        ctx.strokeStyle = `rgba(255,204,102,${0.7 * (1 - k)})`;
+        ctx.lineWidth = 2;
+        for (const o of [0, 0.35]) {
+          const kk = Math.min(1, k + o);
+          ctx.beginPath();
+          ctx.arc(sx, sy - s * 0.9, s * (0.3 + kk * 1.2), Math.PI * 1.1, Math.PI * 1.9);
+          ctx.stroke();
+        }
+        break;
       case 'death':
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * Math.PI * 2;

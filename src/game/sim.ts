@@ -25,6 +25,7 @@ import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilC
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
+import { campCall } from './camps';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
@@ -772,6 +773,7 @@ export class Sim {
     const p = a.personality;
     if (worldBossCall(g, a)) return;
     if (raidCall(g, a)) return;
+    if (campCall(g, a)) return;
     if (gatheringCall(g, a)) return;
     // rift?
     if (R.active && cl >= R.level - 10 && (p === 'grinder' || p === 'hunter' || this.r.chance(0.35))) {
@@ -1743,7 +1745,7 @@ export class Sim {
     if (roll < fightW) {
       const cl = lv(a, 'combat');
       const st = this.stats(a);
-      const zoneMonsters = MONSTERS.filter((m) => ZONES[m.zone].minLevel <= cl + 2);
+      const zoneMonsters = MONSTERS.filter((m) => !m.campOnly && ZONES[m.zone].minLevel <= cl + 2);
       const def = zoneMonsters.length ? zoneMonsters[zoneMonsters.length - 1 - this.r.int(0, Math.min(2, zoneMonsters.length - 1))] : MONSTERS[0];
       const ml = Math.max(1, Math.min(cl + 1, ZONES[def.zone].maxLevel));
       const ms = monsterStats(ml, def);
