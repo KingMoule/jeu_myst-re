@@ -869,3 +869,17 @@
   49 → 44; captures identical within 2 levels. A test checks the sun never drops below the steepest slope.
 - Perf 3d rest (the cloud session did most of it in v0.82.0 at the same time): recipe base values memoised,
   adjustBond counts bonds in place instead of building two key lists per call; simhash unchanged.
+
+## v0.84.0 — 2026-12-14 — Polish: monster behaviours in 3D, wind in the foliage (local session)
+- Owner priority 2 (graphics). Effects in 3D 5 (built by a subagent): a shield-bearer's block raises a short curved
+  wall of voxel shield-plates on the struck side (middle first, a flash, then they sink back), a pack's howl sends a
+  ring of amber sparks out at head height with a lower echo ring, a mender's channel glows on the ground with a ring
+  closing in while green motes rise and arc over to the kin it tends (heals leave a soft ground glow). Arrows fly as
+  thin voxel shafts turned along their flight (`World3D.turned`, one instanced model with a yaw; `World3D.mote` for
+  aimed sparks); classic 2D draws the same little arrow rotated and a file of motes from mender to patient. No new
+  draw calls; spark counts follow the adaptive quality. render/behaviorfx.ts, tests/behaviorfx.test.ts.
+- Wind: foliage bends in the wind in 3D. `VoxelOpts.sway` marks a model (its geometry carries `userData.sway`);
+  World3D draws such batches with `withSway` materials (chained onto the tint glow; one program for all strengths)
+  and a matching depth material so shadows sway too. Bend = sway × height² × gust, phase from the instance's place,
+  gusts from `windAt` (0.55..1). Trees ~1 px at the crown, small plants more; swaying models stay out of the shared
+  batch. tests/wind.test.ts.

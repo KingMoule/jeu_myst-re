@@ -1,8 +1,9 @@
 import { hash2 } from '../core/rng';
 import { agentTitle, playerTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
-import type { Game, Monster } from '../game/game';
-import { burrowed } from '../game/behaviors';
+import type { Fx, Game, Monster } from '../game/game';
+import { burrowed, MEND_CAST, mendTarget } from '../game/behaviors';
+import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type Station } from '../game/world';
 import { fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
@@ -98,6 +99,14 @@ interface Fallen {
   deaths: number;
 }
 const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0, slow: 1, light: '', deaths: 0 });
+/**
+ * Foliage in the wind (3D): tiles of sideways bend per (tile of height)², so a tree's crown moves a few pixels at
+ * most and its trunk stays planted; small plants are lighter and bend more for their size.
+ */
+const SWAY_TREE: VoxelOpts = { sway: 0.03 };
+const SWAY_PINE: VoxelOpts = { sway: 0.015 };
+const SWAY_BUSH: VoxelOpts = { sway: 0.1 };
+const SWAY_REED: VoxelOpts = { sway: 0.2 };
 /** A boss falls at this fraction of the normal speed, with a burst of sparks in its colour. */
 const BOSS_FALL_SLOW = 0.55;
 const BOSS_BURST = { n: 40, speed: 2.2, up: 3, life: 1.4, size: 0.08, grav: 1, glow: 1.8 };
@@ -180,6 +189,20 @@ const TS = 16; // native tile size in pixels
 const FLASH = new Color(2.4, 2.4, 2.4);
 /** Hidden ambushers in 3D: darkened into the ground. */
 const LURK = new Color(0.45, 0.45, 0.5);
+/** Behaviour effects in 3D: a mender's green motes, a howl's amber sparks, an arrow's thin shaft (held-item voxels). */
+const MEND_MOTES = [new Color('#5dff7a'), new Color('#b8ffc8'), new Color('#2fd25a')];
+const HOWL_SPARKS = [new Color('#ffcc66'), new Color('#ffe08a'), new Color('#ff9a3a')];
+const MEND_GREEN = '#5dff7a';
+/** A mender's motes: the column's and the thread's rates (per second, at full quality), a thread mote's flight. */
+const MEND_COLUMN = 26;
+const MEND_THREAD = 18;
+const MEND_FLIGHT = 0.55;
+const MEND_GRAV = 6;
+const MEND_THREAD_2D = 6;
+/** The sparks a guard's plates throw when a blow glances off them. */
+const GUARD_SPARKS = { n: 9, speed: 2.4, up: 1.4, life: 0.3, size: 0.045, grav: 4, glow: 1.6 };
+const GUARD_SPARK_COLS = ['#ffffff', '#d4ebff', '#9cc4f0'];
+const ARROW_VOX: VoxelOpts = { maxHalf: 1, ao: false };
 const CHUNK = 16; // tiles per chunk
 
 const TILE_COLORS: Record<number, string> = {
@@ -278,6 +301,13 @@ export class Renderer implements Host3D {
   private glowDisc: HTMLCanvasElement | null = null;
   /** Effects already turned into 3D particles. */
   private fxSeen = new WeakSet<object>();
+  /** The monster a behaviour effect belongs to (looked up once: a guard's plates follow their bearer). */
+  private fxOwner = new WeakMap<object, Monster | null>();
+  /** Howls whose echo ring has gone out (3D). */
+  private fxEcho = new WeakSet<object>();
+  private plateTint = new Color();
+  /** This frame's dt (emitters in the drawables run at a steady rate). */
+  private frameDt = 0;
   /** What a click would hit right now (filled in place by pickHover), for the hover highlight and the cursor. */
   private pick: HoverHit = newHoverHit();
   private hot: object | null = null;
@@ -764,6 +794,7 @@ export class Renderer implements Host3D {
     const g = this.g;
     const ctx = this.ctx;
     this.t += dt;
+    this.frameDt = dt;
     this.syncWorld();
     this.binDecor();
     const cw = this.canvas.width;
@@ -975,14 +1006,29 @@ export class Renderer implements Host3D {
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
     // projectiles (their path rides PROJ_LIFT tiles up the 2D screen: in 3D that is a height over the ground below,
-    // and a bolt or a spit trails sparks and lights the ground under it)
+    // a bolt or a spit trails sparks and lights the ground under it, an arrow flies as a thin voxel shaft)
     for (const p of g.projectiles) {
       const k = p.t / p.dur;
       const x = p.x + (p.tx - p.x) * k;
       const y = p.y + (p.ty - p.y) * k;
       const lift = three ? PROJ_LIFT : 0;
       const [sx, sy] = this.worldToScreen(x, y + lift, lift);
-      if (three && p.kind !== 'arrow') {
+      if (p.kind === 'arrow') {
+        // a little arrow turned along its flight: in 3D a thin voxel shaft, its middle on the path
+        const spr = this.flyingArrow(p.color);
+        const yaw = flightYaw(p.x, p.y, p.tx, p.ty);
+        if (three) three.turned(spr, x, y + lift, lift - ARROW_MID, yaw, 1, ARROW_THIN, undefined, ARROW_VOX);
+        else {
+          const z = this.zoom;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(yaw);
+          ctx.drawImage(spr, (-spr.width * z) / 2, (-spr.height * z) / 2, spr.width * z, spr.height * z);
+          ctx.restore();
+        }
+        continue;
+      }
+      if (three) {
         if (three.quality >= 1 && Math.random() < dt * 50) three.burst(x, y + lift, lift, [p.color, '#ffffff'], PROJ_TRAIL, true, false);
         this.onGround((gc, gs) => {
           const [qx, qy] = this.worldToScreen(x, y + lift);
@@ -993,28 +1039,20 @@ export class Renderer implements Host3D {
         });
       }
       ctx.fillStyle = p.color;
-      if (p.kind === 'arrow') {
-        const [ex, ey] = this.worldToScreen(x - (p.tx - p.x) * 0.08, y + lift - (p.ty - p.y) * 0.08, lift);
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(ex, ey);
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.arc(sx, sy, s * (p.kind === 'bolt' ? 0.14 : 0.1), 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.beginPath();
+      ctx.arc(sx, sy, s * (p.kind === 'bolt' ? 0.14 : 0.1), 0, Math.PI * 2);
+      ctx.fill();
     }
     // effects (in 3D, bursts become voxel particles once, when they appear)
     for (const f of g.fx) {
       if (this.three) {
-        if (!this.fxSeen.has(f)) {
+        const fresh = !this.fxSeen.has(f);
+        if (fresh) {
           this.fxSeen.add(f);
           this.burst3d(f.kind, f.x, f.y, f.tag);
         }
-        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit' || f.kind === 'heal') continue;
+        if (this.behaviorFx3d(f, fresh, inView(f.x, f.y))) continue;
+        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit') continue;
         // rings that run along the ground are ground marks: feet and walls cover them
         if (f.kind === 'sweep' || f.kind === 'quake') {
           this.onGround(() => this.drawFx(f.kind, f.x, f.y, f.t, f.tag));
@@ -1254,23 +1292,23 @@ export class Renderer implements Host3D {
     switch (kind) {
       case 'tree':
         this.shadow(cx, by - 0.1, 1.4);
-        return this.drawSprite(treeSprite('oak', '#3a7a2e', '#5a3a22'), cx, by);
+        return this.drawSprite(treeSprite('oak', '#3a7a2e', '#5a3a22'), cx, by, 1, 1, undefined, SWAY_TREE);
       case 'pine':
         this.shadow(cx, by - 0.1, 1.2);
-        return this.drawSprite(treeSprite('pine', '#2a5e30', '#4a3020'), cx, by);
+        return this.drawSprite(treeSprite('pine', '#2a5e30', '#4a3020'), cx, by, 1, 1, undefined, SWAY_PINE);
       case 'snowpine':
         this.shadow(cx, by - 0.1, 1.2);
-        return this.drawSprite(treeSprite('snowpine', '#3a6a5a', '#4a3020'), cx, by);
+        return this.drawSprite(treeSprite('snowpine', '#3a6a5a', '#4a3020'), cx, by, 1, 1, undefined, SWAY_PINE);
       case 'deadtree':
         return this.drawSprite(treeSprite('dead', '#000', '#4a3a2a'), cx, by);
       case 'rock':
         return this.drawSprite(rockSprite('#6a625c', '#6a625c', false), cx, by);
       case 'bush':
-        return this.drawSprite(smallSprite('bush', '#3f7a35'), cx, by);
+        return this.drawSprite(smallSprite('bush', '#3f7a35'), cx, by, 1, 1, undefined, SWAY_BUSH);
       case 'reed':
-        return this.drawSprite(smallSprite('reed', '#7a8a3a'), cx, by);
+        return this.drawSprite(smallSprite('reed', '#7a8a3a'), cx, by, 1, 1, undefined, SWAY_REED);
       case 'flower':
-        return this.drawSprite(smallSprite('flower', '#3f7a35'), cx, by - 0.2);
+        return this.drawSprite(smallSprite('flower', '#3f7a35'), cx, by - 0.2, 1, 1, undefined, SWAY_REED);
       case 'crystal':
         return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff'), cx, by - 0.1);
       case 'lamp': {
@@ -1308,11 +1346,12 @@ export class Renderer implements Host3D {
       const [kind, leaf, trunk] = TREE_LOOK[n.def.id];
       this.shadow(cx, by - 0.1, 1.3);
       if (dep) this.drawSprite(treeSprite('stump', leaf, trunk), cx, by);
-      else this.drawSprite(treeSprite(kind, leaf, trunk), cx, by, 1.15);
+      else this.drawSprite(treeSprite(kind, leaf, trunk), cx, by, 1.15, 1, undefined, kind === 'oak' ? SWAY_TREE : SWAY_PINE);
     } else if (n.def.skill === 'herbalism') {
       const [shape, leaf, flower] = HERB_LOOK[n.def.id] ?? HERB_LOOK.herb_dawnpetal;
-      const sway = dep ? 0 : Math.sin(this.t * 1.6 + n.x * 1.7 + n.y) * 0.03;
-      this.drawSprite(herbSprite(shape, leaf, flower, dep), cx + sway, by - 0.05);
+      // in 3D the herb bends in the wind (vertex sway); classic 2D nudges the whole sprite
+      const sway = dep || this.three ? 0 : Math.sin(this.t * 1.6 + n.x * 1.7 + n.y) * 0.03;
+      this.drawSprite(herbSprite(shape, leaf, flower, dep), cx + sway, by - 0.05, 1, 1, undefined, dep ? undefined : SWAY_REED);
       if (!dep && n.def.id === 'herb_emberthistle' && Math.sin(this.t * 3 + n.y) > 0.9) {
         const [sx, sy] = this.worldToScreen(cx + 0.1, by - 0.6);
         this.ctx.fillStyle = '#ffb060';
@@ -1869,6 +1908,7 @@ export class Renderer implements Host3D {
     this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, m.size, 1, tint);
     this.seen(m, spr, kx);
     this.hl = 0;
+    if (m.mendCast !== undefined) this.mendChannel(m);
     if (m.flash > 0 && !this.three) {
       const z = this.zoom * m.size;
       const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob);
@@ -2156,6 +2196,173 @@ export class Renderer implements Host3D {
     const o = Math.max(1, Math.round(z * 0.8));
     ctx.globalAlpha = 0.55 + 0.45 * pulse;
     for (const [dx, dy] of [[o, 0], [-o, 0], [0, o], [0, -o]]) ctx.drawImage(tinted.c, sx - w / 2 + dx, sy - h + dy, w, h);
+    ctx.globalAlpha = 1;
+  }
+
+  private arrowSprs = new Map<string, HTMLCanvasElement>();
+  /** An arrow in flight (the nocked arrow's art, fletched in the shot's colour), cached per colour. */
+  private flyingArrow(color: string): HTMLCanvasElement {
+    let c = this.arrowSprs.get(color);
+    if (!c) this.arrowSprs.set(color, (c = arrowSprite(color).spr));
+    return c;
+  }
+
+  /** The monster an effect belongs to: the nearest living one where it appeared (looked up once), null once gone. */
+  private ownerOf(f: Fx): Monster | null {
+    let m = this.fxOwner.get(f);
+    if (m === undefined) {
+      m = null;
+      let best = 0.36; // squared: within 0.6 tiles
+      for (const o of this.g.monsters) {
+        if (o.dead) continue;
+        const d = (o.x - f.x) ** 2 + (o.y - f.y) ** 2;
+        if (d < best) {
+          best = d;
+          m = o;
+        }
+      }
+      this.fxOwner.set(f, m);
+    }
+    return m && !m.dead ? m : null;
+  }
+
+  /**
+   * Monster behaviours in 3D, each frame while their effect lasts: true when drawn here (instead of a 2D stroke).
+   * A guard raises shield-plates, a howl sends out rings of sparks, a heal leaves a glow on the ground; a mender's
+   * channel is drawn from the mender itself (mendChannel), so its 'mendcast' needs nothing more.
+   */
+  private behaviorFx3d(f: Fx, fresh: boolean, seen: boolean): boolean {
+    const t3 = this.three!;
+    switch (f.kind) {
+      case 'guard': {
+        if (!seen) return true;
+        const m = this.ownerOf(f);
+        const x = m ? m.x : f.x;
+        const y = m ? m.y : f.y;
+        const size = m ? m.size : 1;
+        const dir = f.tag === 'L' ? -1 : 1;
+        // the blow glances off: pale steel sparks where it meets the plates
+        if (fresh) t3.burst(x + dir * PLATE_R * size, y + 0.05, 0.45 * size, GUARD_SPARK_COLS, GUARD_SPARKS, true);
+        this.guardPlates(x, y, size, dir, f.t);
+        return true;
+      }
+      case 'howl':
+        if (!seen) return true;
+        if (fresh) this.howlRing(f, false);
+        if (f.t >= HOWL_ECHO && !this.fxEcho.has(f)) {
+          this.fxEcho.add(f);
+          this.howlRing(f, true);
+        }
+        return true;
+      case 'mendcast':
+        return true;
+      case 'heal': {
+        // a soft green glow on the ground under whoever was healed (the motes rise from burst3d)
+        if (!seen) return true;
+        const k = 1 - f.t / 0.8;
+        this.onGround((gc, gs) => {
+          const [gx, gy] = this.worldToScreen(f.x, f.y);
+          const r = gs * 0.85;
+          gc.globalAlpha = 0.75 * k;
+          gc.drawImage(this.tintDisc(MEND_GREEN), gx - r, gy - r * 0.8, r * 2, r * 1.6);
+          gc.globalAlpha = 1;
+        });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** A guard's shield-plates (3D): a short curved wall springing up on the struck side `dir`, then sinking back. */
+  private guardPlates(x: number, y: number, size: number, dir: number, t: number) {
+    const t3 = this.three!;
+    const spr = plateSprite();
+    const k = plateGlow(t);
+    const tint = this.plateTint.setRGB(k * 0.92, k, k * 1.1);
+    for (let i = 0; i < PLATE_ANGLES.length; i++) {
+      const up = plateRise(t - plateDelay(i));
+      if (up <= 0) continue;
+      const a = plateAngle(i, dir);
+      const r = PLATE_R * size;
+      t3.turned(spr, x + Math.cos(a) * r, y + Math.sin(a) * r, -(1 - up) * PLATE_TALL * size, plateYaw(a), PLATE_SCALE * size, 1, tint, THIN);
+    }
+  }
+
+  /** A ring of amber sparks flung out level from a howling monster's head (3D); the echo ring is lower and slower. */
+  private howlRing(f: Fx, echo: boolean) {
+    const t3 = this.three!;
+    const m = this.ownerOf(f);
+    const x = m ? m.x : f.x;
+    const y = m ? m.y : f.y;
+    const size = m ? m.size : 1;
+    const n = howlSparks(t3.quality);
+    const sp = echo ? 2.1 : 2.9;
+    const h = (echo ? 0.55 : 0.68) * size;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + (echo ? 0.5 : 0)) / n) * Math.PI * 2;
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      t3.mote(x + c * 0.22 * size, y + sn * 0.22 * size, h, c * sp, 0.3, sn * sp, HOWL_SPARKS[i % HOWL_SPARKS.length], 0.6, 0.06, 0, 1.1);
+    }
+  }
+
+  /**
+   * A mender channelling its heal. In 3D: a green glow and a ring closing in on the ground, motes rising around it
+   * and arcing over to the kin it tends. In classic 2D (where the 'mendcast' ring shows the channel): a file of motes
+   * running from the mender to that kin.
+   */
+  private mendChannel(m: Monster) {
+    const g = this.g;
+    const o = mendTarget(g, m);
+    const three = this.three;
+    if (three) {
+      const u = mendProgress(g.now, m.mendCast!, MEND_CAST);
+      this.onGround((gc, gs) => {
+        const [gx, gy] = this.worldToScreen(m.x, m.y);
+        const r = gs * (0.7 + 0.25 * u) * m.size;
+        gc.globalAlpha = 0.35 + 0.5 * u;
+        gc.drawImage(this.tintDisc(MEND_GREEN), gx - r, gy - r * 0.8, r * 2, r * 1.6);
+        const rr = (1.3 - 0.85 * u) * m.size;
+        gc.globalAlpha = 0.9 - 0.4 * u;
+        gc.strokeStyle = '#8fe08a';
+        gc.lineWidth = Math.max(2, gs * 0.07);
+        gc.beginPath();
+        gc.ellipse(gx, gy, gs * rr, this.groundRy(m.x, m.y, gy, rr), 0, 0, Math.PI * 2);
+        gc.stroke();
+        gc.globalAlpha = 1;
+      });
+      const rate = moteRate(three.quality) * this.frameDt;
+      if (Math.random() < MEND_COLUMN * rate) {
+        // the column: motes drifting up around the mender, gathering speed
+        const a = Math.random() * Math.PI * 2;
+        const r = (0.22 + Math.random() * 0.18) * m.size;
+        const c = MEND_MOTES[Math.floor(Math.random() * MEND_MOTES.length)];
+        three.mote(m.x + Math.cos(a) * r, m.y + Math.sin(a) * r, 0.05, -Math.cos(a) * 0.12, 0.75 + Math.random() * 0.5, -Math.sin(a) * 0.12, c, 1, 0.05, -0.7, 1.1);
+      }
+      if (o && Math.random() < MEND_THREAD * rate) {
+        // the thread: a mote thrown from the mender's hands, landing on its patient as it fades
+        const h0 = 0.7 * m.size;
+        const h1 = 0.45 * o.size;
+        const x0 = m.x + (Math.random() - 0.5) * 0.15;
+        const y0 = m.y + (Math.random() - 0.5) * 0.1;
+        const c = MEND_MOTES[Math.floor(Math.random() * MEND_MOTES.length)];
+        three.mote(x0, y0, h0, (o.x - x0) / MEND_FLIGHT, arcVy((h1 - h0) * VS, MEND_FLIGHT, MEND_GRAV), (o.y - y0) / MEND_FLIGHT, c, MEND_FLIGHT, 0.06, MEND_GRAV, 1.1);
+      }
+      return;
+    }
+    if (!o) return;
+    const ctx = this.ctx;
+    const d = Math.max(2, Math.round(this.scale * 0.09));
+    const h0 = 0.7 * m.size;
+    const h1 = 0.45 * o.size;
+    for (let i = 0; i < MEND_THREAD_2D; i++) {
+      const p = threadPhase(this.t, i, MEND_THREAD_2D);
+      const b = bump(p);
+      const [sx, sy] = this.worldToScreen(m.x + (o.x - m.x) * p, m.y + (o.y - m.y) * p, h0 + (h1 - h0) * p + 0.35 * b);
+      ctx.globalAlpha = Math.min(1, b * 2.5);
+      ctx.fillStyle = i % 2 ? '#b8ffc8' : MEND_GREEN;
+      ctx.fillRect(Math.round(sx - d / 2), Math.round(sy - d / 2), d, d);
+    }
     ctx.globalAlpha = 1;
   }
 

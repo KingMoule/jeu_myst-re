@@ -15,6 +15,11 @@ export interface VoxelOpts {
   flat?: boolean;
   /** Contact shading: the lowest rows darken toward the ground (default on; off for things held in a hand). */
   ao?: boolean;
+  /**
+   * Foliage that bends in the wind (3D only): how far a point moves per (height above the base)², in tiles. 0/absent:
+   * rigid. The model's geometry carries it as `userData.sway`; World3D draws such models with a swaying material.
+   */
+  sway?: number;
 }
 
 /** Contact shading: rows within AO_ROWS pixels of a model's base fade from AO_MIN up to full brightness. */
@@ -44,12 +49,13 @@ const cache = new WeakMap<HTMLCanvasElement, Map<string, THREE.BufferGeometry>>(
 const tmp = new THREE.Color();
 
 export function voxelGeometry(spr: HTMLCanvasElement, opts: VoxelOpts = {}): THREE.BufferGeometry {
-  const key = `${opts.maxHalf ?? ''}:${opts.flat ? 1 : 0}:${opts.ao === false ? 0 : 1}`;
+  const key = `${opts.maxHalf ?? ''}:${opts.flat ? 1 : 0}:${opts.ao === false ? 0 : 1}:${opts.sway ?? 0}`;
   let per = cache.get(spr);
   if (!per) cache.set(spr, (per = new Map()));
   const hit = per.get(key);
   if (hit) return hit;
   const g = build(spr, opts);
+  if (opts.sway) g.userData.sway = opts.sway;
   per.set(key, g);
   return g;
 }
