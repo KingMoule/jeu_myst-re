@@ -16,6 +16,7 @@ import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, lowestDurFrac, wearAll, w
 import { agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
+import { Guilds } from './guilds';
 import { withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
@@ -73,10 +74,13 @@ export class Sim {
   }
   /** Runtime-only adventurer parties (see parties.ts). */
   parties: Parties;
+  /** Persistent adventurer guilds (see guilds.ts). */
+  guilds: Guilds;
 
   constructor(private g: Game, seed?: number) {
     if (seed !== undefined) this.r = new RNG((seed ^ 0x5bd1e995) >>> 0);
     this.parties = new Parties(g, this, this.r);
+    this.guilds = new Guilds(g, this, this.r);
     for (const a of g.s.agents) this.index.set(a.id, a);
     if (!g.s.agents.length) this.seedPopulation();
     if (!g.s.rift.opensAt) g.s.rift.opensAt = g.now + 240;
@@ -252,6 +256,7 @@ export class Sim {
     const d = (a.deeds ??= []);
     d.push({ t: this.g.now, text });
     if (d.length > DEED_CAP) d.splice(0, d.length - DEED_CAP);
+    this.guilds?.onDeed(a, text);
   }
 
   /** The player whispers an adventurer: a contextual reply arrives after a short delay. */
@@ -600,6 +605,7 @@ export class Sim {
     }
     this.updateRift();
     this.parties.update(dt);
+    this.guilds.update(dt);
     // market
     this.marketTick -= dt;
     if (this.marketTick <= 0) {
@@ -1263,6 +1269,7 @@ export class Sim {
       }
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
+      this.guilds.coarse(step);
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);

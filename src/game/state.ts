@@ -1,3 +1,4 @@
+import type { GuildsSave } from './guilds';
 import type { InvEntry, Item, Slot, StatId } from '../data/items';
 import { MAT } from '../data/items';
 import type { Personality } from '../data/names';
@@ -169,6 +170,8 @@ export interface GameState {
   chronicle?: ChronicleState;
   /** World boss schedule cursor and kill log (optional; filled lazily by ensureWorldBoss). */
   worldBoss?: WorldBossSave;
+  /** Adventurer guilds (optional; filled by migrate() for older saves). */
+  guilds?: GuildsSave;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }

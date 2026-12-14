@@ -1,6 +1,7 @@
 import { MAT, MATERIALS } from '../data/items';
 import type { Game } from './game';
 import type { GameState } from './state';
+import { guildBankTotal } from './guilds';
 import { lastPrice } from './market';
 import { tickChronicle, noteTrade, chronicleAfterCatchUp } from './chronicle';
 
@@ -41,7 +42,7 @@ export function moneySupply(s: GameState): number {
   let escrow = 0;
   for (const o of s.market.orders) if (o.side === 'buy') escrow += o.price * o.qty;
   const agents = s.agents.reduce((t, a) => t + fin(a.gold), 0);
-  return fin(s.player.gold) + agents + fin(escrow) + fin(s.market.mailbox?.gold ?? 0);
+  return fin(s.player.gold) + agents + fin(escrow) + fin(s.market.mailbox?.gold ?? 0) + guildBankTotal(s);
 }
 
 export function ledgerTotals(s: GameState): { gin: number; gout: number } {

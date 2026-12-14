@@ -1,3 +1,4 @@
+import { guildBankTotal } from '../src/game/guilds';
 import { describe, expect, it } from 'vitest';
 import { Game, type Monster } from '../src/game/game';
 import { newGame, migrate, exportSave, importSave } from '../src/game/save';
@@ -30,7 +31,7 @@ function nonFinite(o: unknown, path = 's', out: string[] = [], seen = new Set<un
 function totalGold(g: Game) {
   const m = g.s.market;
   const escrow = m.orders.filter((o) => o.side === 'buy').reduce((s, o) => s + o.price * o.qty, 0);
-  return g.s.agents.reduce((s, a) => s + a.gold, 0) + g.p.gold + escrow + m.mailbox.gold;
+  return g.s.agents.reduce((s, a) => s + a.gold, 0) + g.p.gold + escrow + m.mailbox.gold + guildBankTotal(g.s);
 }
 
 function checkInvariants(g: Game) {

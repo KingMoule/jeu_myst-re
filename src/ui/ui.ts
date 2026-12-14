@@ -18,6 +18,7 @@ import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/s
 import { contractTitle, playerHandIn } from '../game/contracts';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
+import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 
@@ -37,7 +38,7 @@ export class UI {
   private panelTimer = 0;
   private stationKind: Station['id'] | null = null;
   private mk = { tab: 'commodities' as 'commodities' | 'gear' | 'mine', mat: 'log_pine', slot: 'all' as Slot | 'all', buyQ: 1, sellQ: 1, buyP: 0, sellP: 0 };
-  private realmTab: 'online' | 'top' | 'economy' | 'chronicle' = 'online';
+  private realmTab: 'online' | 'top' | 'guilds' | 'economy' | 'chronicle' = 'online';
   private vaultTab = 0;
   private lastSkill = 'combat';
   chatFocused = false;
@@ -308,8 +309,9 @@ export class UI {
     if (m.kind === 'system' || m.kind === 'event' || m.kind === 'loot') return `<div class="sys" style="${m.color ? `color:${m.color};font-style:normal` : ''}">${ts}${txt}</div>`;
     if (m.kind === 'whisper') return `<div class="wh">${ts}${m.out ? `To <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>` : `<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span> whispers`}: ${txt}</div>`;
     if (m.kind === 'me') return `<div>${ts}<span class="me">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
-    if (m.kind === 'party') return `<div class="party" style="color:${m.color ?? '#8fe3c8'}">${ts}[Party] <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
-    return `<div class="${m.kind === 'trade' ? 'trade' : ''}">${ts}<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
+    if (m.kind === 'guild') return `<div class="guild" style="color:${m.color ?? '#9fe07a'}">${ts}[Guild] <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
+    if (m.kind === 'party') return `<div class="party" style="color:${m.color ?? '#8fe3c8'}">${ts}[Party] ${guildTagHtml(this.g, m.from)}<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
+    return `<div class="${m.kind === 'trade' ? 'trade' : ''}">${ts}${guildTagHtml(this.g, m.from)}<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
   }
   private passes(m: ChatMsg) {
     if (this.chatFilter === 'all' || m.kind === 'whisper') return true;
@@ -651,7 +653,7 @@ export class UI {
       const on = agents.filter((a) => a.online).sort((a, b) => g.sim.combatLevel(b) - g.sim.combatLevel(a));
       body = `${worldBossRealmHtml(g)}<table><tr><th>Name</th><th>Combat</th><th>Total</th><th>Style</th><th>Doing</th><th>Where</th></tr>
         <tr class="me"><td>${escapeHtml(g.p.name)}</td><td>${g.level('combat')}</td><td>${totalLevel(g.p.xp)}</td><td>—</td><td>—</td><td>${ZONES[g.world.zoneAt(g.p.x, g.p.y)].name}</td></tr>
-        ${on.map((a) => `<tr><td><span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span title="In a party" style="color:${g.sim.parties.colorOf(a.id)}">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
+        ${on.map((a) => `<tr><td>${guildTagHtml(g, a.name)}<span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span title="In a party" style="color:${g.sim.parties.colorOf(a.id)}">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
     } else if (this.realmTab === 'top') {
       const all = [
         ...agents.map((a) => ({ id: a.id, name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, deep: a.deepest ?? 0, me: false, online: a.online })),
@@ -666,6 +668,8 @@ export class UI {
           .join('')}${rank > 10 ? `<tr class="me"><td>${rank}</td><td>${escapeHtml(g.p.name)}</td><td style="text-align:right">${fmt((all.find((x) => x.me) as any)[key])}</td></tr>` : ''}</table></div>`;
       };
       body = `<div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap">${board('Total level', 'tl', String)}${board('Combat', 'cl', String)}${board('Wealth', 'gold', (v) => fmtGold(v))}${board('Slayers', 'kills', fmtNum)}${board('Deepest delve', 'deep', (v) => (v ? String(v) : '—'))}</div>`;
+    } else if (this.realmTab === 'guilds') {
+      body = guildsTabHtml(g);
     } else if (this.realmTab === 'chronicle') {
       body = chronicleHtml(g);
     } else {
@@ -675,8 +679,9 @@ export class UI {
       body = econHtml(g, `<p class="dim">Gold held by all adventurers: ${fmtGold(totalGold)}</p><table>${rows}</table>`);
     }
     el.innerHTML = `<h2 class="title">The Realm of Hollowmarch<button class="x" data-close>✕</button></h2>
-      <div class="tabs2"><button data-rt="online" class="${this.realmTab === 'online' ? 'on' : ''}">Online (${agents.filter((a) => a.online).length + 1})</button><button data-rt="top" class="${this.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="economy" class="${this.realmTab === 'economy' ? 'on' : ''}">Economy</button><button data-rt="chronicle" class="${this.realmTab === 'chronicle' ? 'on' : ''}">Chronicle</button></div>${body}`;
+      <div class="tabs2"><button data-rt="online" class="${this.realmTab === 'online' ? 'on' : ''}">Online (${agents.filter((a) => a.online).length + 1})</button><button data-rt="top" class="${this.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="guilds" class="${this.realmTab === 'guilds' ? 'on' : ''}">Guilds</button><button data-rt="economy" class="${this.realmTab === 'economy' ? 'on' : ''}">Economy</button><button data-rt="chronicle" class="${this.realmTab === 'chronicle' ? 'on' : ''}">Chronicle</button></div>${body}`;
     if (this.realmTab === 'economy') bindEcon(el, g, () => this.renderRealm());
+    if (this.realmTab === 'guilds') bindGuilds(el, g, () => this.renderRealm(), (f) => (this.chatFocused = f));
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('realm', false);
     el.querySelectorAll<HTMLElement>('[data-rt]').forEach((b) => (b.onclick = () => ((this.realmTab = b.dataset.rt as any), this.renderRealm())));
   }

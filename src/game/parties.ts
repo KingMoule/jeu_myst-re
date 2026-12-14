@@ -311,7 +311,10 @@ export class Parties {
         dist(a.x, a.y, leader.x, leader.y) < 20,
     );
     if (!near.length) return;
-    near.sort((x, y) => dist(x.x, x.y, leader.x, leader.y) - dist(y.x, y.y, leader.x, leader.y));
+    // guildmates prefer to group together
+    const lg = this.sim.guilds?.guildOf(leader.id);
+    const key = (a: AgentState) => dist(a.x, a.y, leader.x, leader.y) - (lg && this.sim.guilds.guildOf(a.id) === lg ? 12 : 0);
+    near.sort((x, y) => key(x) - key(y));
     const want = this.r.int(1, 3);
     this.form([leader, ...near.slice(0, want)]);
   }

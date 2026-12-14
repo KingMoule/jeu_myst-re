@@ -5,6 +5,7 @@ import { newMarket } from './market';
 import { newContracts } from './contracts';
 import { newHistory } from './history';
 import { newChronicle } from './chronicle';
+import { newGuilds } from './guilds';
 import { newInventory, addMat } from './inventory';
 import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, type GameState } from './state';
 import { TOWN_X, TOWN_Y } from './world';
@@ -48,6 +49,7 @@ export function newGame(name: string, seed?: number): GameState {
     contracts: newContracts(),
     history: newHistory(),
     chronicle: newChronicle(),
+    guilds: newGuilds(),
     nextAgentAt: 600,
     agentCounter: 1,
     settings: { sound: true, showNames: true },
