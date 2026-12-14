@@ -3,6 +3,8 @@ import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
 import { updateWorldBossHud, worldBossRealmHtml } from './worldboss';
 import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
+import { updateDayHud } from './dayhud';
+import { dayPhase } from '../render/daylight';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
@@ -99,7 +101,7 @@ export class UI {
     </div>
     <div id="rift" class="frame" style="display:none"></div>
     <div id="wboss" class="frame" style="display:none"></div>
-    <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><div class="zone title" id="zone"></div><div class="dim" id="online" style="text-align:center;font-size:11px"></div><div id="season" style="text-align:center;font-size:11px;cursor:help"></div></div>
+    <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim" id="online" style="text-align:center;font-size:11px"></div><div id="season" style="text-align:center;font-size:11px;cursor:help"></div></div>
     <div id="menubar">
       <button data-open="inv" title="Bags (B)">🎒<span class="k">B</span></button>
       <button data-open="char" title="Character (C)">🛡<span class="k">C</span></button>
@@ -426,6 +428,7 @@ export class UI {
     if (this.mapTimer <= 0) {
       this.mapTimer = 0.25;
       this.r.drawMinimap($<HTMLCanvasElement>('#minimap'));
+      updateDayHud($<HTMLCanvasElement>('#daysky'), g.delve ? null : this.r.dayOverride ?? dayPhase());
       if ($('#bigmap').classList.contains('open')) this.r.drawMinimap($<HTMLCanvasElement>('#bigmapc'), true);
     }
     // rift

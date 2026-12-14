@@ -49,6 +49,7 @@ input:focus { outline: 1px solid var(--border-hi); }
 #mapbox { position: absolute; right: 10px; top: 10px; width: 196px; padding: 6px; }
 #mapbox canvas { width: 184px; height: 184px; display: block; border: 1px solid #000; image-rendering: pixelated; cursor: pointer; }
 #mapbox .zone { text-align: center; margin-top: 4px; font-size: 13px; }
+#mapbox #daysky { position: absolute; left: 10px; top: 10px; width: 22px; height: 22px; border: 0; image-rendering: auto; pointer-events: auto; cursor: help; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
 #menubar { position: absolute; right: 214px; top: 10px; display: flex; flex-direction: column; gap: 4px; }
 #menubar button { width: 40px; height: 36px; padding: 0; font-size: 18px; position: relative; }
 #menubar button .k { position: absolute; right: 2px; bottom: 0; font-size: 9px; color: var(--dim); }
@@ -244,6 +245,7 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #pframe .name { font-size: 14px; }
   #mapbox { right: 8px; top: 8px; width: 124px; padding: 4px; }
   #mapbox canvas { width: 114px; height: 114px; }
+  #mapbox #daysky { left: 7px; top: 7px; width: 16px; height: 16px; }
   #mapbox .zone { font-size: 11px; }
   #menubar { left: 8px; right: auto; top: 96px; flex-direction: row; flex-wrap: wrap; max-width: calc(100vw - 150px); }
   #goals { right: 8px; top: 196px; width: 124px; padding: 6px; font-size: 11px; max-height: 30vh; overflow-y: auto; }

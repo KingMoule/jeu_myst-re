@@ -19,6 +19,25 @@ export function houseDims(st: Station) {
   return { wall: Math.max(0.7, st.h * 0.45), rise: Math.max(0.5, st.h * 0.34) };
 }
 
+export type Rect = { x: number; y: number; w: number; h: number };
+
+/**
+ * The window panes on a house's front wall, in facade pixels from the building's top-left (as drawBuilding paints
+ * them). They glow warm after dusk. Empty for anything that is not a house.
+ */
+export function houseWindows(st: Station): Rect[] {
+  if (st.id === 'field' || st.id === 'runestone' || BOARDS.has(st.id)) return [];
+  const W = st.w * TS;
+  const roofH = Math.floor(st.h * TS * 0.55);
+  // the market's striped awning hangs over the top row of its panes
+  const y = roofH + (st.id === 'market' ? 5 : 4);
+  const h = st.id === 'market' ? 4 : 5;
+  return [
+    { x: 6, y, w: 6, h },
+    { x: W - 12, y, w: 6, h },
+  ];
+}
+
 /** Height (screen tiles) of the top of a station's model: where its name label goes. */
 export function stationTop(st: Station): number {
   if (st.id === 'field') return 0.3;
@@ -191,7 +210,47 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
     o3.castShadow = true;
     o3.receiveShadow = true;
   });
+  // lit windows: an additive pane over each window and a soft halo around it, dark (invisible) by day; World3D
+  // drives their opacity with the night (materials tagged `glow`, kept out of the occluder fade)
+  const wallTopPx = roofH - 2;
+  const wallPx = Hpx - roofH + 2;
+  const pane = new THREE.MeshBasicMaterial({ color: '#e0902e', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const halo = new THREE.MeshBasicMaterial({ color: '#ff9a3c', map: haloTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  pane.userData.glow = 1;
+  halo.userData.glow = 1;
+  pane.visible = halo.visible = false;
+  for (const w of houseWindows(st)) {
+    const ww = w.w / TS;
+    const wh = ((w.h / wallPx) * Hw);
+    const x = x0 + (w.x + w.w / 2) / TS;
+    const y = Hw - ((w.y + w.h / 2 - wallTopPx) / wallPx) * Hw;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), pane);
+    p.position.set(x, y, z1 + 0.006);
+    p.renderOrder = 2;
+    g.add(p);
+    const h = new THREE.Mesh(new THREE.PlaneGeometry(ww * 3.2, wh * 3.6), halo);
+    h.position.set(x, y, z1 + 0.012);
+    h.renderOrder = 3;
+    g.add(h);
+  }
   return g;
+}
+
+let haloTex: THREE.CanvasTexture | null = null;
+/** A soft round falloff (white; the material tints it). */
+function haloTexture(): THREE.CanvasTexture {
+  if (haloTex) return haloTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d')!;
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.3, 'rgba(255,255,255,0.45)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 64, 64);
+  haloTex = new THREE.CanvasTexture(c);
+  return haloTex;
 }
 
 function board(st: Station, facade: HTMLCanvasElement): THREE.Object3D {

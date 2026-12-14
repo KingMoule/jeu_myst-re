@@ -126,6 +126,12 @@ try {
   if (views.includes('classic')) {
     const c = await openGame({ query: '?2d' });
     await shot(c.page, 'classic-2d');
+    if (views.includes('night')) {
+      // classic 2D after dark: the night tint, with lamps and windows shining through it
+      await c.page.evaluate(() => (window.__renderer.dayOverride = 0.8));
+      await c.page.waitForTimeout(1500);
+      await shot(c.page, 'classic-2d-night');
+    }
   }
 } finally {
   await browser.close();

@@ -69,3 +69,41 @@ export function daylight(phase: number): Daylight {
     night: n(a.night, b.night),
   };
 }
+
+/**
+ * How brightly house windows glow for a `night` amount: dark by day, a first warm hint at dusk, full after dark.
+ * Smoothstep-eased so it follows the cycle without a pop.
+ */
+export function windowGlow(night: number): number {
+  const u = Math.min(1, Math.max(0, (night - 0.18) / 0.62));
+  return u * u * (3 - 2 * u);
+}
+
+export type DayPart = 'Dawn' | 'Day' | 'Dusk' | 'Night';
+/** Where each part of the day starts (phase), matching the keyframes above. */
+const PARTS: [number, DayPart][] = [
+  [0, 'Dawn'],
+  [0.06, 'Day'],
+  [0.55, 'Dusk'],
+  [0.7, 'Night'],
+  [0.93, 'Dawn'],
+];
+/** The sun is up from sunrise to sunset; the moon has the rest. */
+export const SUNSET = 0.62;
+
+/**
+ * The time of day for the HUD hint: the part of the day, the next part and the real ms until it, whether the sun
+ * (or the moon) is in the sky, and `arc` in [0, 1]: how far that body has crossed the sky.
+ */
+export function timeOfDay(phase: number): { part: DayPart; next: DayPart; msLeft: number; sun: boolean; arc: number } {
+  const t = ((phase % 1) + 1) % 1;
+  let i = PARTS.length - 1;
+  while (i > 0 && PARTS[i][0] > t) i--;
+  let j = i + 1;
+  // dawn wraps across the end of the cycle: after the late dawn comes day
+  if (j >= PARTS.length) j = 1;
+  const nextAt = j > i ? PARTS[j][0] : 1 + PARTS[j][0];
+  const sun = t < SUNSET;
+  const arc = sun ? t / SUNSET : (t - SUNSET) / (1 - SUNSET);
+  return { part: PARTS[i][1], next: PARTS[j][1], msLeft: (nextAt - t) * DAY_CYCLE_MS, sun, arc };
+}
