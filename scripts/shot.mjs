@@ -1,6 +1,7 @@
 // Screenshots of the running game, for visual QA (a cloud session has no screen: take shots, then Read the PNGs).
 // Usage: npm run shot -- [--views town,wild,panels,mobile,classic] [--eval "<js run in the page>"] [--out shots]
-//   --eval: set up any state through window.__game / window.__renderer, then a `custom.png` is taken.
+//   --eval: set up any state through window.__game / window.__renderer, then a `custom.png` is taken
+//   (and `custom-mobile.png` too when the mobile view is in the set).
 // Needs a Chromium: an installed Chrome/Edge works, else `npx playwright-core install --with-deps chromium`.
 // Each run starts a fresh character in a fresh browser profile (nothing touches anyone's save).
 import { mkdirSync } from 'node:fs';
@@ -108,6 +109,12 @@ try {
   if (views.includes('mobile')) {
     const m = await openGame({ width: 390, height: 844, mobile: true });
     await shot(m.page, 'mobile');
+    if (evalJs) {
+      // the same staged scene on a phone
+      await m.page.evaluate(evalJs);
+      await m.page.waitForTimeout(2500);
+      await shot(m.page, 'custom-mobile');
+    }
   }
   if (views.includes('classic')) {
     const c = await openGame({ query: '?2d' });
