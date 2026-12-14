@@ -1,0 +1,179 @@
+import type { StatId } from './items';
+
+/**
+ * Hand-made gear: Uniques (one-of-a-kind items with a special power) and Sets
+ * (pieces that grow stronger together). IDs are immutable once released.
+ */
+
+export type PowerId =
+  | 'nova' // every Nth hit releases a burst around the target
+  | 'killMend' // kills heal a % of max health
+  | 'killHaste' // move faster for a moment after a kill
+  | 'thorns' // reflect a % of damage taken to the attacker
+  | 'harvestEcho' // gathering has a chance to yield one more
+  | 'executioner' // bonus damage against badly hurt enemies
+  | 'lastStand' // take less damage while low on health
+  | 'echoStrike' // hits have a chance to strike a second time
+  | 'goldShower'; // kills have a chance to spill extra gold
+
+export interface PowerDef {
+  id: PowerId;
+  /** Display text; {v} is the power's value. */
+  text: string;
+}
+
+export const POWERS: Record<PowerId, PowerDef> = {
+  nova: { id: 'nova', text: 'Every 5th hit releases a shockwave dealing {v}% of your damage to nearby foes' },
+  killMend: { id: 'killMend', text: 'Kills restore {v}% of your maximum health' },
+  killHaste: { id: 'killHaste', text: 'After a kill, move {v}% faster for 4 seconds' },
+  thorns: { id: 'thorns', text: 'Melee attackers suffer {v}% of the damage they deal to you' },
+  harvestEcho: { id: 'harvestEcho', text: '{v}% chance for a gathering action to yield one more' },
+  executioner: { id: 'executioner', text: '+{v}% damage against enemies below 30% health' },
+  lastStand: { id: 'lastStand', text: 'Take {v}% less damage while below 35% health' },
+  echoStrike: { id: 'echoStrike', text: '{v}% chance for a hit to strike again at half strength' },
+  goldShower: { id: 'goldShower', text: '{v}% chance for a kill to spill a purse of extra gold' },
+};
+
+export interface UniqueDef {
+  id: string;
+  name: string;
+  base: string;
+  /** Material tier used for implicit stats (0 for jewelry). */
+  tier: number;
+  /** Lowest item level this can drop at. */
+  minIlvl: number;
+  /** Fixed affixes; value scales with item level. `q` = quality of the roll (0..1). */
+  affixes: { stat: StatId; q: number }[];
+  power: PowerId;
+  value: number;
+  lore: string;
+}
+
+export const UNIQUES: UniqueDef[] = [
+  {
+    id: 'u_mournspike', name: 'Mournspike', base: 'sword', tier: 2, minIlvl: 18,
+    affixes: [{ stat: 'dmgPct', q: 0.9 }, { stat: 'atkSpeed', q: 0.7 }, { stat: 'lifeOnHit', q: 0.8 }],
+    power: 'nova', value: 60,
+    lore: 'Forged for a funeral that never ended. It still keeps the beat.',
+  },
+  {
+    id: 'u_grieving_lantern', name: 'The Grieving Lantern', base: 'amulet', tier: 0, minIlvl: 12,
+    affixes: [{ stat: 'hp', q: 0.9 }, { stat: 'regen', q: 0.8 }, { stat: 'xpGain', q: 0.6 }],
+    power: 'killMend', value: 6,
+    lore: 'Its flame leans toward whatever has just died, and drinks.',
+  },
+  {
+    id: 'u_hearthstride', name: 'Hearthstride', base: 'boots', tier: 1, minIlvl: 8,
+    affixes: [{ stat: 'moveSpeed', q: 0.9 }, { stat: 'hp', q: 0.6 }, { stat: 'magicFind', q: 0.6 }],
+    power: 'killHaste', value: 35,
+    lore: 'Whoever wore these last was always in a hurry to get home.',
+  },
+  {
+    id: 'u_bramblecoat', name: 'Bramblecoat', base: 'cuirass', tier: 2, minIlvl: 20,
+    affixes: [{ stat: 'armor', q: 0.9 }, { stat: 'hp', q: 0.8 }, { stat: 'regen', q: 0.7 }],
+    power: 'thorns', value: 30,
+    lore: 'Grown, not stitched. It does not like being touched.',
+  },
+  {
+    id: 'u_old_wren', name: "Old Wren's Patient Hands", base: 'gauntlets', tier: 1, minIlvl: 6,
+    affixes: [{ stat: 'gatherSpeed', q: 0.9 }, { stat: 'gatherYield', q: 0.7 }, { stat: 'craftSave', q: 0.6 }],
+    power: 'harvestEcho', value: 20,
+    lore: 'Old Wren never rushed a root, and the roots remembered.',
+  },
+  {
+    id: 'u_pale_sliver', name: 'Sliver of the Pale Moon', base: 'ring', tier: 0, minIlvl: 28,
+    affixes: [{ stat: 'crit', q: 0.9 }, { stat: 'dmgFlat', q: 0.8 }, { stat: 'dmgPct', q: 0.6 }],
+    power: 'executioner', value: 50,
+    lore: 'A shard of cold light that only shines on the dying.',
+  },
+  {
+    id: 'u_cairnward', name: 'Cairnward', base: 'shield', tier: 3, minIlvl: 32,
+    affixes: [{ stat: 'armor', q: 1 }, { stat: 'hp', q: 0.9 }],
+    power: 'lastStand', value: 30,
+    lore: 'Each stone on its face was laid by someone who refused to fall.',
+  },
+  {
+    id: 'u_whisperwillow', name: 'Whisperwillow', base: 'bow', tier: 3, minIlvl: 30,
+    affixes: [{ stat: 'dmgPct', q: 0.8 }, { stat: 'crit', q: 0.7 }, { stat: 'gatherSpeed', q: 0.5 }],
+    power: 'echoStrike', value: 18,
+    lore: 'Every arrow it looses is followed by a softer one, like a rumour.',
+  },
+  {
+    id: 'u_tallow_crown', name: 'Crown of the Tallow King', base: 'helm', tier: 3, minIlvl: 36,
+    affixes: [{ stat: 'goldFind', q: 1 }, { stat: 'magicFind', q: 0.8 }, { stat: 'hp', q: 0.6 }],
+    power: 'goldShower', value: 12,
+    lore: 'He ruled a kingdom of candles and melted with it. The gold stayed.',
+  },
+];
+export const UNIQUE: Record<string, UniqueDef> = Object.fromEntries(UNIQUES.map((u) => [u.id, u]));
+
+export interface SetBonus {
+  /** Pieces needed. */
+  n: number;
+  stats: Partial<Record<StatId, number>>;
+  power?: { id: PowerId; value: number };
+}
+
+export interface SetPieceDef {
+  base: string;
+  name: string;
+  affixes: { stat: StatId; q: number }[];
+}
+
+export interface SetDef {
+  id: string;
+  name: string;
+  /** Lowest item level pieces can drop at. */
+  minIlvl: number;
+  pieces: SetPieceDef[];
+  bonuses: SetBonus[];
+  lore: string;
+}
+
+export const SETS: SetDef[] = [
+  {
+    id: 's_wayfarer', name: "Wayfarer's Patchwork", minIlvl: 8,
+    lore: 'Mended so many times that none of the original cloth remains.',
+    pieces: [
+      { base: 'helm', name: "Wayfarer's Brimmed Cap", affixes: [{ stat: 'gatherSpeed', q: 0.6 }, { stat: 'xpGain', q: 0.6 }] },
+      { base: 'cuirass', name: "Wayfarer's Quilted Coat", affixes: [{ stat: 'hp', q: 0.7 }, { stat: 'gatherSpeed', q: 0.6 }] },
+      { base: 'gauntlets', name: "Wayfarer's Knotted Mitts", affixes: [{ stat: 'gatherYield', q: 0.6 }, { stat: 'craftSave', q: 0.6 }] },
+      { base: 'boots', name: "Wayfarer's Road-Worn Boots", affixes: [{ stat: 'moveSpeed', q: 0.7 }, { stat: 'gatherSpeed', q: 0.5 }] },
+    ],
+    bonuses: [
+      { n: 2, stats: { gatherSpeed: 12, moveSpeed: 5 } },
+      { n: 4, stats: { gatherYield: 15, xpGain: 8 }, power: { id: 'harvestEcho', value: 10 } },
+    ],
+  },
+  {
+    id: 's_ashen_vigil', name: 'The Ashen Vigil', minIlvl: 16,
+    lore: 'Worn by the watch that guarded a fire long after the town around it burned.',
+    pieces: [
+      { base: 'helm', name: 'Vigil Ashhelm', affixes: [{ stat: 'armor', q: 0.7 }, { stat: 'crit', q: 0.6 }] },
+      { base: 'cuirass', name: 'Vigil Cinderplate', affixes: [{ stat: 'armor', q: 0.8 }, { stat: 'hp', q: 0.7 }] },
+      { base: 'greaves', name: 'Vigil Emberlegs', affixes: [{ stat: 'hp', q: 0.7 }, { stat: 'regen', q: 0.6 }] },
+      { base: 'gauntlets', name: 'Vigil Sootgrips', affixes: [{ stat: 'dmgFlat', q: 0.7 }, { stat: 'atkSpeed', q: 0.6 }] },
+    ],
+    bonuses: [
+      { n: 2, stats: { hp: 60, armor: 20 } },
+      { n: 4, stats: { dmgPct: 15, crit: 4 }, power: { id: 'killMend', value: 3 } },
+    ],
+  },
+  {
+    id: 's_gloamthread', name: 'Gloamthread Trinkets', minIlvl: 22,
+    lore: 'Strung on a thread spun at dusk, when luck changes hands.',
+    pieces: [
+      { base: 'ring', name: 'Gloamthread Loop', affixes: [{ stat: 'magicFind', q: 0.7 }, { stat: 'goldFind', q: 0.6 }] },
+      { base: 'amulet', name: 'Gloamthread Pendant', affixes: [{ stat: 'magicFind', q: 0.7 }, { stat: 'xpGain', q: 0.6 }] },
+      { base: 'boots', name: 'Gloamthread Slippers', affixes: [{ stat: 'magicFind', q: 0.6 }, { stat: 'moveSpeed', q: 0.6 }] },
+    ],
+    bonuses: [
+      { n: 2, stats: { magicFind: 15 } },
+      { n: 3, stats: { goldFind: 20, xpGain: 8 }, power: { id: 'goldShower', value: 6 } },
+    ],
+  },
+];
+export const SET: Record<string, SetDef> = Object.fromEntries(SETS.map((s) => [s.id, s]));
+
+export const UNIQUE_COLOR = '#f5d76e';
+export const SET_COLOR = '#a6f04a';

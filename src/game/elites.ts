@@ -4,6 +4,7 @@ import type { Item } from '../data/items';
 import { ELITE_BASE, ELITE_CHANCE, ELITE_COLOR, ELITE_LOOT, ELITE_MIN_LEVEL, ELITE_MOD, ELITE_MODS, eliteFirstName, type EliteModId } from '../data/elites';
 import type { MonsterDef } from '../data/monsters';
 import { makeItem, randomDrop } from './loot';
+import { rollSpecialDrop } from './sets';
 import type { Game, Monster, Ref } from './game';
 
 /** Runtime elite data attached to a Monster (monsters are not saved, so neither is this). */
@@ -146,6 +147,8 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, playerCredited: b
   }
   if (playerCredited) {
     for (const it of eliteLoot(g.r, m.level, g.stats.magicFind)) g.dropLoot(m.x + g.r.range(-0.7, 0.7), m.y + g.r.range(-0.7, 0.7), { kind: 'item', item: it }, 0);
+    const sp = rollSpecialDrop(g.r, clamp(m.level + 1, 1, 999), 'elite', g.stats.magicFind);
+    if (sp) g.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
     for (const d of m.def.drops) g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: d.id, qty: d.max * ELITE_LOOT.matMul }, 0);
     const who = killer === 'player' ? 'You slew' : 'You helped slay';
     g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR);

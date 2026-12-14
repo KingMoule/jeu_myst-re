@@ -108,6 +108,9 @@ export function itemPower(it: Item): number {
     const w: Partial<Record<StatId, number>> = { dmgFlat: 2.5, dmgPct: 1.6, hp: 0.35, armor: 1.2, atkSpeed: 2, crit: 2, critDmg: 0.6, lifeOnHit: 2, moveSpeed: 1, regen: 2.5, goldFind: 0.4, magicFind: 0.5, xpGain: 0.8, gatherSpeed: 0.6, gatherYield: 0.6, craftSave: 0.5 };
     p += a.value * (w[a.stat] ?? 1);
   }
+  // hand-made gear carries a power or a set bonus on top of its numbers
+  if (it.uniqueId) p *= 1.35;
+  else if (it.setId) p *= 1.2;
   return Math.round(p);
 }
 

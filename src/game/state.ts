@@ -188,9 +188,12 @@ export interface Stats {
   gatherSpeed: number;
   gatherYield: number;
   craftSave: number;
+  /** Special powers from uniques and full sets (see sets.ts). */
+  powers?: Powers;
 }
 
 import { BASE } from '../data/items';
+import { applySetBonuses, computePowers, type Powers } from './sets';
 
 export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): Stats {
   const lvl = levelForXp(xp.combat);
@@ -205,6 +208,7 @@ export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): S
     hp += it.hp;
     for (const a of it.affixes) add[a.stat] += a.value;
   }
+  applySetBonuses(add, equip);
   const w = equip.weapon ? BASE[equip.weapon.base] : undefined;
   const baseDmg = 2 + lvl * 2 + dmg + add.dmgFlat;
   return {
@@ -225,6 +229,7 @@ export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): S
     gatherSpeed: add.gatherSpeed,
     gatherYield: add.gatherYield,
     craftSave: add.craftSave,
+    powers: computePowers(equip),
   };
 }
 

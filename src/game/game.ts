@@ -14,6 +14,7 @@ import { History } from './history';
 import { GOALS } from './goals';
 import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
 import { playerWear } from './repair';
+import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 
 export type Ref = 'player' | string; // 'player' or agent id
@@ -371,6 +372,7 @@ export class Game {
   hitMonster(m: Monster, amount: number, src: Ref, crit = false) {
     if (m.dead) return;
     const srcLvl = src === 'player' ? this.level('combat') : levelForXp(this.sim.byId(src)?.xp.combat ?? 0);
+    if (src === 'player') amount *= powerDamageMul(this, m);
     const dealt = Math.max(1, eliteAbsorb(m, amount * (1 - armorReduction(m.armor, srcLvl))));
     m.hp -= dealt;
     m.flash = 0.12;
@@ -386,6 +388,7 @@ export class Game {
       this.s.rift.bossHp = Math.max(0, m.hp);
     }
     if (m.hp <= 0) this.killMonster(m, src);
+    else if (src === 'player') powerOnHit(this, m, amount);
   }
 
   killMonster(m: Monster, killer: Ref) {
@@ -403,7 +406,7 @@ export class Game {
     }
     const playerDmg = m.contrib.get('player') ?? 0;
     const credited = killer === 'player' || playerDmg > m.maxHp * 0.3;
-    if (credited) this.rewardPlayerKill(m);
+    if (credited) (this.rewardPlayerKill(m), powerOnKill(this, m));
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, credited);
     if (killer !== 'player') this.sim.onAgentKill(killer, m);
@@ -428,6 +431,8 @@ export class Game {
       if (it.rarity >= 2) this.p.pity = 0;
       this.dropLoot(m.x + this.r.range(-0.6, 0.6), m.y + this.r.range(-0.6, 0.6), { kind: 'item', item: it }, 0);
     }
+    const sp = m.boss ? rollSpecialDrop(this.r, clamp(m.level + 2, 1, 999), 'rift', this.stats.magicFind) : null;
+    if (sp) this.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
     this.p.pity++;
     playerWear(this, 'kill');
     this.checkGoals();
@@ -467,9 +472,9 @@ export class Game {
           return false;
         }
         const it = l.entry.item;
-        this.float(this.p.x, this.p.y - 1.5, it.name, RARITY_COLORS[it.rarity], it.rarity >= 3);
+        this.float(this.p.x, this.p.y - 1.5, it.name, itemColor(it), it.rarity >= 3);
         if (it.rarity >= 3) {
-          this.say('', `You found ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
+          this.say('', `You found ${isSpecial(it) ? 'a ' + itemRarityName(it) + ' item' : RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', itemColor(it));
           this.sim.reactToPlayerDrop(it);
         }
         this.p.stats.bestDrop = Math.max(this.p.stats.bestDrop, it.rarity);
@@ -490,7 +495,7 @@ export class Game {
 
   hurtPlayer(amount: number, srcLevel: number, src: string) {
     if (this.invuln > 0) return;
-    const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)));
+    const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)) * powerDamageTakenMul(this));
     this.p.hp -= dmg;
     this.lastHurt = this.now;
     this.float(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
@@ -1006,7 +1011,7 @@ export class Game {
 
   private updatePlayer(dt: number) {
     const p = this.p;
-    const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1);
+    const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1) * powerMoveMul(this);
     this.moving = false;
     if (this.keys.x || this.keys.y) {
       const l = Math.hypot(this.keys.x, this.keys.y);
@@ -1077,7 +1082,7 @@ export class Game {
         const need = this.gatherTime(n, this.level(n.def.skill), this.stats.gatherSpeed);
         if (a.timer >= need) {
           a.timer = 0;
-          const dbl = this.r.chance(this.stats.gatherYield / 100) ? 2 : 1;
+          const dbl = (this.r.chance(this.stats.gatherYield / 100) ? 2 : 1) + powerHarvestBonus(this);
           addMat(p.inv, n.def.yields, dbl);
           this.p.stats.gathered += dbl;
           this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[n.def.yields].name}`, MAT[n.def.yields].color);
@@ -1197,6 +1202,7 @@ export class Game {
           if (m.def.ranged) this.projectiles.push({ x: m.x, y: m.y - 0.4, tx: tgt.x, ty: tgt.y - 0.4, t: 0, dur: 0.3, color: m.accent, kind: 'spit' });
           if (m.target === 'player') {
             this.hurtPlayer(dmg, m.level, m.name);
+            powerOnHurt(this, m, dmg);
             if (m.boss && this.r.chance(0.3)) {
               this.addFx('quake', m.x, m.y);
               if (dist(m.x, m.y, p.x, p.y) < 3) this.hurtPlayer(dmg * 0.6, m.level, m.name);

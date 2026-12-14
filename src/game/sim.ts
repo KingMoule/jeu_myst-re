@@ -8,6 +8,7 @@ import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
 import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
+import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
 import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOrder } from './market';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
@@ -355,6 +356,7 @@ export class Sim {
     if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
     this.recordDeed(a, `Slew the elite ${m.name}.`);
     this.receiveItem(a, it);
+    this.maybeSpecial(a, m.level + 1, 'elite', m.name);
     if (!a.online || this.quiet) return;
     const line = this.r.pick(ELITE_KILL_LINES).split('{mob}').join(m.name).split('{kind}').join(m.def.name.toLowerCase());
     a.lastChat = this.g.now;
@@ -380,6 +382,17 @@ export class Sim {
       }
       this.receiveItem(a, it);
     }
+    if (boss) this.maybeSpecial(a, level + 2, 'rift', mobName);
+  }
+
+  /** A rare roll for a unique / set piece; announced in chat when it really happens. */
+  private maybeSpecial(a: AgentState, ilvl: number, src: SpecialSource, mobName: string) {
+    const sp = rollSpecialDrop(this.r, ilvl, src, this.stats(a).magicFind);
+    if (!sp) return;
+    if (sp.rarity > a.bestDrop) a.bestDrop = sp.rarity;
+    this.recordDeed(a, `Found the ${itemRarityName(sp)} item [${sp.name}] on ${mobName}.`);
+    if (a.online && !this.quiet) this.g.say('', `${a.name} found ${itemRarityName(sp)} [${sp.name}]!`, 'loot', itemColor(sp));
+    this.receiveItem(a, sp);
   }
 
   /** Public entry for systems outside the sim (e.g. contract rewards). */

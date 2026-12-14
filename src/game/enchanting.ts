@@ -112,6 +112,7 @@ export function opXp(op: EnchantOp, it: Item): number {
 /** Why an operation can't be done on this item at this level (ignoring costs), or null. */
 export function opBlocked(op: EnchantOp, it: Item, level: number): string | null {
   if (level < ENCHANT_OP[op].level) return `Requires Enchanting ${ENCHANT_OP[op].level}`;
+  if (op !== 'temper' && (it.uniqueId || it.setId)) return `${it.uniqueId ? 'Unique' : 'Set'} items resist reshaping; only Temper takes hold`;
   if ((op === 'temper' || op === 'reforge') && it.affixes.length === 0) return 'No affixes to work with';
   if (op === 'inscribe') {
     if (it.affixes.length >= RARITY_AFFIXES[it.rarity][1]) return `${RARITY_NAMES[it.rarity]} items hold at most ${RARITY_AFFIXES[it.rarity][1]} affixes`;
@@ -224,6 +225,7 @@ const alv = (a: AgentState) => levelForXp(a.xp.enchanting ?? 0);
 /** Agents that practise enchanting break down junk instead of vendoring it (sometimes). */
 export function agentWouldDisenchant(r: RNG, a: AgentState, it: Item): boolean {
   if (a.personality !== 'crafter' && a.personality !== 'merchant') return false;
+  if (it.uniqueId || it.setId) return false;
   return r.chance([0.3, 0.25, 0.15, 0.12][it.rarity] ?? 0);
 }
 
