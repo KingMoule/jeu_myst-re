@@ -4,7 +4,9 @@ import { MAT } from '../data/items';
 import { SKILL_BY_ID } from '../data/skills';
 import { countMat, removeMat } from './inventory';
 import { bestAsk, placeOrder } from './market';
-import { CONTRACT_GOODS, PATRON_BY_ID, PATRONS, agentRep, agentRepOf, hasPerk, playerRep, qtyName, type Patron } from './contracts';
+import { CONTRACT_GOODS, PATRON_BY_ID, PATRONS, REP_TIERS, agentRep, agentRepOf, hasPerk, playerRep, qtyName, repOf, repTier, type Patron } from './contracts';
+import { adjustBond } from './bonds';
+import { RECIPE, type Recipe } from '../data/recipes';
 import type { AgentState, GameState } from './state';
 import type { Game } from './game';
 
@@ -32,6 +34,8 @@ export interface Gathering {
   /** Gift standing the player earned here so far (before the host perk), toward GATHER_REP_CAP. */
   repGiven?: number;
   done?: boolean;
+  /** Called early and paid for by this guest (Contracts 6.0: only 'player' so far). */
+  sponsor?: string;
 }
 
 /** A gathering that took place (newest first, capped), for the board and the Chronicle. */
@@ -44,6 +48,8 @@ export interface GatheringLog {
   top?: string;
   /** The player came. */
   you?: boolean;
+  /** Sponsored by (a name). */
+  sponsor?: string;
 }
 
 export interface GatheringKind {
@@ -52,18 +58,20 @@ export interface GatheringKind {
   icon: string;
   color: string;
   purpose: string;
-  /** Goods the host welcomes as gifts (tier 1-2, so everyone can bring something). */
+  /** Goods the host welcomes as gifts (tier 1-2, so everyone can bring something). The last is `special`. */
   wants: string[];
+  /** The crafted gift this host prizes most (Contracts 6.0): worth more standing, and guests bring it first. */
+  special: string;
 }
 
 export const GATHER_KINDS: Record<string, GatheringKind> = {
-  quartermaster: { name: 'Muster Supper', icon: '🍖', color: '#e0b070', purpose: 'The Watch is fed before the long night shift.', wants: ['food_minnow', 'food_trout', 'hide', 'log_pine'] },
-  wynna: { name: 'Lamp-Lighting', icon: '🏮', color: '#ffb060', purpose: 'Every lamp of the Lamp-House is lit at once.', wants: ['log_pine', 'plank_pine', 'essence', 'fish_minnow'] },
-  haldric: { name: 'Barrel-Raising', icon: '🛢️', color: '#c89a6a', purpose: 'A new cooperage store is raised, hoop by hoop.', wants: ['plank_pine', 'plank_oak', 'log_oak', 'bar_iron'] },
-  wardens: { name: 'Parapet Vigil', icon: '🛡️', color: '#9ab8d8', purpose: 'The Wardens keep watch on the walls till dawn, and anyone may stand with them.', wants: ['bar_copper', 'bar_iron', 'hide', 'food_trout'] },
-  ressa: { name: 'Long-Table Feast', icon: '🍲', color: '#f0a080', purpose: 'Mother Ressa sets the long table for the whole town.', wants: ['fish_minnow', 'fish_trout', 'food_minnow', 'food_trout'] },
-  bellfounders: { name: 'Bell-Raising', icon: '🔔', color: '#e8c060', purpose: 'A newly cast bell is hauled up into the tower.', wants: ['ore_copper', 'bar_copper', 'ore_iron', 'bar_iron'] },
-  pell: { name: 'Hall Dedication', icon: '📜', color: '#c8b0f0', purpose: 'Archivist Pell dedicates a new wing of the Hall of Records.', wants: ['essence', 'hide', 'plank_oak', 'log_oak'] },
+  quartermaster: { name: 'Muster Supper', icon: '🍖', color: '#e0b070', purpose: 'The Watch is fed before the long night shift.', wants: ['food_minnow', 'food_trout', 'hide', 'log_pine', 'gift_pasty'], special: 'gift_pasty' },
+  wynna: { name: 'Lamp-Lighting', icon: '🏮', color: '#ffb060', purpose: 'Every lamp of the Lamp-House is lit at once.', wants: ['log_pine', 'plank_pine', 'essence', 'fish_minnow', 'gift_taper'], special: 'gift_taper' },
+  haldric: { name: 'Barrel-Raising', icon: '🛢️', color: '#c89a6a', purpose: 'A new cooperage store is raised, hoop by hoop.', wants: ['plank_pine', 'plank_oak', 'log_oak', 'bar_iron', 'gift_toastcup'], special: 'gift_toastcup' },
+  wardens: { name: 'Parapet Vigil', icon: '🛡️', color: '#9ab8d8', purpose: 'The Wardens keep watch on the walls till dawn, and anyone may stand with them.', wants: ['bar_copper', 'bar_iron', 'hide', 'food_trout', 'gift_taper'], special: 'gift_taper' },
+  ressa: { name: 'Long-Table Feast', icon: '🍲', color: '#f0a080', purpose: 'Mother Ressa sets the long table for the whole town.', wants: ['fish_minnow', 'fish_trout', 'food_minnow', 'food_trout', 'gift_pasty'], special: 'gift_pasty' },
+  bellfounders: { name: 'Bell-Raising', icon: '🔔', color: '#e8c060', purpose: 'A newly cast bell is hauled up into the tower.', wants: ['ore_copper', 'bar_copper', 'ore_iron', 'bar_iron', 'gift_toastcup'], special: 'gift_toastcup' },
+  pell: { name: 'Hall Dedication', icon: '📜', color: '#c8b0f0', purpose: 'Archivist Pell dedicates a new wing of the Hall of Records.', wants: ['essence', 'hide', 'plank_oak', 'log_oak', 'gift_taper'], special: 'gift_taper' },
 };
 
 /** Task ref of an adventurer on their way to (or at) a gathering. */
@@ -89,6 +97,19 @@ export const GATHER_HONOUR_REP = 6;
 /** How close the player must be to the gathering to give (tiles). */
 export const GATHER_REACH = 8;
 const LOG_CAP = 6;
+/** Gift standing per unit: the host's prized crafted gift / tier-2 goods / tier-1 goods. */
+const SPECIAL_REP = 8;
+
+/** Sponsoring (Contracts 6.0): the player pays to have a patron call a gathering early. */
+export const SPONSOR_TIER = 2;
+export const SPONSOR_FEE = 600;
+/** World seconds between two sponsored gatherings. */
+export const SPONSOR_COOLDOWN = 4 * 3600;
+/** Standing the sponsor earns when it ends, plus one per guest up to SPONSOR_GUEST_REP. */
+export const SPONSOR_REP = 10;
+const SPONSOR_GUEST_REP = 10;
+/** Bond an adventurer feels toward the sponsor for a gathering they enjoyed. */
+export const SPONSOR_BOND = 2;
 
 /** Gatherings roll their own dice, so they never shift the rest of the simulation's random stream. */
 const RNGS = new WeakMap<Game, RNG>();
@@ -149,6 +170,15 @@ function newGathering(g: Game, id: number, opens: number): Gathering {
 
 const wantsText = (k: GatheringKind) => k.wants.map((m) => MAT[m].name).join(', ');
 
+function announce(g: Game, H: Gathering) {
+  const P = PATRON_BY_ID[H.patron];
+  const k = GATHER_KINDS[H.patron];
+  const mins = Math.max(1, Math.round((H.at - g.s.time) / 60));
+  const by = H.sponsor ? `, sponsored by ${H.sponsor === 'player' ? g.p.name : H.sponsor},` : '';
+  g.say('', `${k.icon} ${cap(P.name)} will host the ${k.name}${by} by the Contract Board in ${mins} minute${mins > 1 ? 's' : ''}. ${k.purpose} Guests are welcome; gifts of ${wantsText(k)} win their regard (${MAT[k.special].name} most of all).`, 'event', k.color);
+  g.toast(`${k.icon} ${cap(P.name)}: the ${k.name} soon`, k.color);
+}
+
 /** Schedules, opens and closes gatherings; offline (`quiet`), adventurers arrive abstractly. Called every few seconds. */
 export function tickGatherings(g: Game, dt: number, quiet: boolean) {
   const s = g.s;
@@ -166,13 +196,7 @@ export function tickGatherings(g: Game, dt: number, quiet: boolean) {
     }
     C.gathering = H;
     C.gatherNextAt = H.ends + new RNG((s.seed ^ (H.id * 7919)) >>> 0).range(...GATHER_GAP);
-    if (!quiet) {
-      const P = PATRON_BY_ID[H.patron];
-      const k = GATHER_KINDS[H.patron];
-      const mins = Math.max(1, Math.round((H.at - now) / 60));
-      g.say('', `${k.icon} ${cap(P.name)} will host the ${k.name} by the Contract Board in ${mins} minute${mins > 1 ? 's' : ''}. ${k.purpose} Guests are welcome; gifts of ${wantsText(k)} win their regard.`, 'event', k.color);
-      g.toast(`${k.icon} ${cap(P.name)}: the ${k.name} soon`, k.color);
-    }
+    if (!quiet) announce(g, H);
     g.emit('contracts');
   }
   const O = openGathering(s);
@@ -188,7 +212,7 @@ export function tickGatherings(g: Game, dt: number, quiet: boolean) {
 function keenness(a: AgentState, G: Gathering): number {
   const rep = agentRepOf(a, G.patron);
   const base = rep > 0 ? 0.3 + Math.min(0.3, rep / 1000) : 0.04;
-  return base + (a.personality === 'casual' ? 0.1 : 0);
+  return base + (a.personality === 'casual' ? 0.1 : 0) + (G.sponsor ? 0.08 : 0);
 }
 
 function closeGathering(g: Game, G: Gathering, quiet: boolean) {
@@ -212,10 +236,16 @@ function closeGathering(g: Game, G: Gathering, quiet: boolean) {
       g.sim.recordDeed(a, `Was guest of honour at ${P.name}'s ${k.name}.`);
     }
   }
-  C.gatherLog!.unshift({ t: Math.round(g.now), patron: G.patron, guests: G.came.length, gifts, ...(top ? { top } : {}), ...(G.came.includes('player') ? { you: true } : {}) });
+  const sponsor = G.sponsor === 'player' ? g.p.name : undefined;
+  if (G.sponsor === 'player' && P) {
+    const pts = SPONSOR_REP + Math.min(SPONSOR_GUEST_REP, G.came.filter((x) => x !== 'player').length);
+    playerRep(g, P.name, pts);
+    if (!quiet) g.toast(`${k.icon} ${cap(P.name)} thanks you for sponsoring the ${k.name} (+${pts} standing)`, k.color);
+  }
+  C.gatherLog!.unshift({ t: Math.round(g.now), patron: G.patron, guests: G.came.length, gifts, ...(top ? { top } : {}), ...(G.came.includes('player') ? { you: true } : {}), ...(sponsor ? { sponsor } : {}) });
   if (C.gatherLog!.length > LOG_CAP) C.gatherLog!.length = LOG_CAP;
   if (!quiet && P) {
-    g.say('', `${k.icon} The ${k.name} ends: ${G.came.length} guest${G.came.length === 1 ? '' : 's'}, ${gifts} gift${gifts === 1 ? '' : 's'}.${top ? ` A toast from ${P.name}: to ${top === g.p.name ? 'you' : top}, the most generous guest.` : ''}`, 'event', k.color);
+    g.say('', `${k.icon} The ${k.name} ends: ${G.came.length} guest${G.came.length === 1 ? '' : 's'}, ${gifts} gift${gifts === 1 ? '' : 's'}.${sponsor ? ` Raise a cup to ${sponsor}, who paid for it all.` : ''}${top ? ` A toast from ${P.name}: to ${top === g.p.name ? 'you' : top}, the most generous guest.` : ''}`, 'event', k.color);
     if (top && top !== g.p.name) {
       const a = g.s.agents.find((x) => x.name === top);
       if (a?.online && rng(g).chance(0.6)) g.sim.queueLine(a.name, rng(g).pick([`Guest of honour at the ${k.name}? I only brought what I had!`, `Thank you, ${P.name}. Same time next year.`]), 3);
@@ -225,7 +255,8 @@ function closeGathering(g: Game, G: Gathering, quiet: boolean) {
 }
 
 /** Gift standing for `q` units of `mat` (before the cap). */
-function giftRep(mat: string, q: number): number {
+function giftRep(mat: string, q: number, G?: Gathering): number {
+  if (G && GATHER_KINDS[G.patron]?.special === mat) return q * SPECIAL_REP;
   return q * (MAT[mat].tier >= 2 ? 5 : 3);
 }
 
@@ -247,7 +278,7 @@ export function playerGiftRoom(G: Gathering): number {
 /** Standing the player's next `q` units would earn (per-gathering cap and host perk included). */
 export function playerGiftRep(s: GameState, G: Gathering, mat: string, q: number): number {
   const left = Math.max(0, GATHER_REP_CAP - (G.repGiven ?? 0));
-  return Math.min(left, giftRep(mat, q)) * (hasPerk(s, G.patron, 'host') ? 2 : 1);
+  return Math.min(left, giftRep(mat, q, G)) * (hasPerk(s, G.patron, 'host') ? 2 : 1);
 }
 
 /** Gold thanks for `q` units (host perk: +50%). */
@@ -272,7 +303,7 @@ export function playerGive(g: Game, mat: string): GiveResult {
   const gold = playerGiftThanks(s, G, mat, q);
   removeMat(g.p.inv, mat, q);
   G.by.player = (G.by.player ?? 0) + q;
-  G.repGiven = (G.repGiven ?? 0) + giftRep(mat, q);
+  G.repGiven = (G.repGiven ?? 0) + giftRep(mat, q, G);
   s.contracts.gatherGifts = (s.contracts.gatherGifts ?? 0) + q;
   const P = PATRON_BY_ID[G.patron];
   if (rep > 0) playerRep(g, P.name, rep);
@@ -307,12 +338,14 @@ export function agentArrives(g: Game, a: AgentState, G: Gathering, live: boolean
   const r = rng(g);
   let mat: string | null = null;
   let bought = false;
-  const inBag = k.wants.filter((m) => (a.bag[m] ?? 0) > 0).sort((x, y) => (a.bag[y] ?? 0) - (a.bag[x] ?? 0));
+  // the host's prized crafted gift first, then whatever they carry most of
+  const inBag = k.wants.filter((m) => (a.bag[m] ?? 0) > 0).sort((x, y) => +(y === k.special) - +(x === k.special) || (a.bag[y] ?? 0) - (a.bag[x] ?? 0));
   if (inBag.length) mat = inBag[0];
   else if (r.chance(0.7)) {
     const m = g.s.market;
     const o = r.int(0, k.wants.length - 1);
-    for (const w of k.wants.map((_, i) => k.wants[(i + o) % k.wants.length])) {
+    const plain = k.wants.filter((w) => w !== k.special);
+    for (const w of [k.special, ...plain.map((_, i) => plain[(i + o) % plain.length])]) {
       const ask = bestAsk(m, w);
       if (!ask || ask.owner === a.id || ask.price > MAT[w].baseValue * 1.8) continue;
       const q = Math.min(ask.qty, r.int(1, 3));
@@ -334,8 +367,10 @@ export function agentArrives(g: Game, a: AgentState, G: Gathering, live: boolean
     if (a.bag[mat] <= 0) delete a.bag[mat];
     G.by[a.id] = (G.by[a.id] ?? 0) + q;
   }
-  const rep = AGENT_ATTEND_REP + (mat && q > 0 ? Math.min(AGENT_REP_CAP, giftRep(mat, q)) : 0);
+  const rep = AGENT_ATTEND_REP + (mat && q > 0 ? Math.min(AGENT_REP_CAP, giftRep(mat, q, G)) : 0);
   agentRep(g, a, P.name, rep, live);
+  // a good evening out: guests think a little better of whoever paid for it
+  if (G.sponsor === 'player') adjustBond(a, 'player', SPONSOR_BOND);
   g.sim.recordDeed(a, `Attended ${P.name}'s ${k.name}${mat && q > 0 ? `, bringing ${qtyName(mat, q)}` : ''}.`);
   if (!live || g.sim.isQuiet || !a.online || g.now - (a.lastChat ?? 0) < 40 || !r.chance(0.55)) return;
   a.lastChat = g.now;
@@ -406,7 +441,7 @@ export function gatheringStories(s: GameState, since: number): { stories: string
   for (const l of done.slice(0, 2)) {
     const P = PATRON_BY_ID[l.patron];
     const k = GATHER_KINDS[l.patron];
-    stories.push(`Gatherings — ${cap(P.name)} hosted the ${k.name}: ${l.guests} guest${l.guests === 1 ? '' : 's'} brought ${l.gifts} gift${l.gifts === 1 ? '' : 's'}${l.top ? `, and ${l.top} was toasted as the most generous` : ''}.`);
+    stories.push(`Gatherings — ${cap(P.name)} hosted the ${k.name}${l.sponsor ? ` (sponsored by ${l.sponsor})` : ''}: ${l.guests} guest${l.guests === 1 ? '' : 's'} brought ${l.gifts} gift${l.gifts === 1 ? '' : 's'}${l.top ? `, and ${l.top} was toasted as the most generous` : ''}.`);
     if (!lead || l.guests > (lead.vars.n as number)) lead = { score: 8 + Math.min(24, l.guests * 1.5 + l.gifts * 0.3), kind: 'gathering', vars: { Event: k.name, Patron: cap(P.name), n: l.guests, Name: l.top ?? cap(P.name) } };
   }
   return { stories, lead };
@@ -426,6 +461,7 @@ export function sanitizeContracts5(raw: any) {
       G.came = G.came.filter((x: any, i: number, arr: any[]) => typeof x === 'string' && arr.indexOf(x) === i);
       for (const id of Object.keys(G.by)) if (!(Number.isFinite(G.by[id]) && G.by[id] >= 0)) delete G.by[id];
       if (G.repGiven !== undefined && !(Number.isFinite(G.repGiven) && G.repGiven >= 0)) G.repGiven = 0;
+      if (G.sponsor !== undefined && typeof G.sponsor !== 'string') delete G.sponsor;
     }
   }
   if (C.gatherNextAt !== undefined && !Number.isFinite(C.gatherNextAt)) delete C.gatherNextAt;
@@ -435,5 +471,91 @@ export function sanitizeContracts5(raw: any) {
     C.gatherLog = Array.isArray(C.gatherLog)
       ? C.gatherLog.filter((l: any) => l && PATRON_BY_ID[l.patron] && [l.t, l.guests, l.gifts].every(Number.isFinite)).slice(0, LOG_CAP)
       : [];
+  for (const l of C.gatherLog ?? []) if (l.sponsor !== undefined && typeof l.sponsor !== 'string') delete l.sponsor;
+  // Contracts 6.0: sponsoring
+  if (C.sponsorAt !== undefined && !Number.isFinite(C.sponsorAt)) delete C.sponsorAt;
+  if (C.sponsored !== undefined && !(Number.isFinite(C.sponsored) && C.sponsored >= 0)) C.sponsored = 0;
   for (const f of ['gatherings', 'gatherGifts']) if (C[f] !== undefined && !(Number.isFinite(C[f]) && C[f] >= 0)) C[f] = 0;
+}
+
+// ---------- Contracts 6.0: sponsoring, and the hosts' prized gifts ----------
+
+/** Why the player cannot sponsor this patron's gathering now ('' = they can). */
+export function sponsorBlock(g: Game, patronId: string): string {
+  const s = g.s;
+  const P = PATRON_BY_ID[patronId];
+  if (!P || !GATHER_KINDS[patronId]) return 'Nobody to host it.';
+  if (repTier(repOf(s, patronId)) < SPONSOR_TIER) return `Reach ${REP_TIERS[SPONSOR_TIER].name} standing with ${P.name} first.`;
+  if (currentGathering(s)) return 'A gathering is already announced.';
+  const wait = sponsorWait(s);
+  if (wait > 0) return 'The patrons need time before another sponsored gathering.';
+  if (g.p.gold < SPONSOR_FEE) return `Sponsoring costs ${SPONSOR_FEE}g.`;
+  return '';
+}
+
+/** World seconds left before the player may sponsor again. */
+export function sponsorWait(s: GameState): number {
+  const at = s.contracts.sponsorAt;
+  return Number.isFinite(at) ? Math.max(0, at! + SPONSOR_COOLDOWN - s.time) : 0;
+}
+
+/** The player pays a patron to host their gathering soon (a gold sink). It is announced at once, opens after the usual lead. */
+export function sponsorGathering(g: Game, patronId: string): { ok: boolean; msg: string } {
+  const why = sponsorBlock(g, patronId);
+  if (why) return { ok: false, msg: why };
+  const s = g.s;
+  const C = ensure(s);
+  const now = s.time;
+  g.p.gold -= SPONSOR_FEE;
+  g.ledger('out', 'sponsorship', SPONSOR_FEE);
+  const [x, y] = spot(g);
+  const id = C.gatherNextId!++;
+  const H: Gathering = { id, patron: patronId, x, y, at: now + GATHER_LEAD, ends: now + GATHER_LEAD + GATHER_LEN, by: {}, came: [], sponsor: 'player' };
+  C.gathering = H;
+  C.sponsorAt = now;
+  C.sponsored = (C.sponsored ?? 0) + 1;
+  C.gatherNextAt = Math.max(C.gatherNextAt ?? 0, H.ends + new RNG((s.seed ^ (id * 7919)) >>> 0).range(...GATHER_GAP));
+  announce(g, H);
+  g.system(`You paid ${SPONSOR_FEE}g to sponsor ${PATRON_BY_ID[patronId].name}'s ${GATHER_KINDS[patronId].name}. Its host will thank you when it ends.`, GATHER_KINDS[patronId].color);
+  g.emit('gold');
+  g.emit('contracts');
+  return { ok: true, msg: '' };
+}
+
+/** Hook from the sim's shopping list: a guest-to-be with coin wants a gift the host will prize. */
+export function gatheringWants(g: Game, a: AgentState, needs: Record<string, number>) {
+  const G = currentGathering(g.s);
+  if (!G || G.came.includes(a.id) || a.gold < 150 || agentRepOf(a, G.patron) <= 0) return;
+  const sp = GATHER_KINDS[G.patron].special;
+  needs[sp] = Math.max(needs[sp] ?? 0, 2);
+}
+
+const SPECIAL_RECIPES: Recipe[] = Object.values(RECIPE).filter((r) => r.outMat && Object.values(GATHER_KINDS).some((k) => k.special === r.outMat!.id));
+
+/** Prized gifts someone is bidding for on the order book (cached per world tick: offline crafting asks often). */
+const BIDS = new WeakMap<Game, { t: number; mats: Set<string> }>();
+function bidsFor(g: Game): Set<string> {
+  let c = BIDS.get(g);
+  if (!c || c.t !== g.now) {
+    const mats = new Set<string>();
+    for (const o of g.s.market.orders) if (o.side === 'buy' && o.mat.startsWith('gift_')) mats.add(o.mat);
+    BIDS.set(g, (c = { t: g.now, mats }));
+  }
+  return c.mats;
+}
+
+/**
+ * Hook from the sim's recipe choice: while a gathering is announced, crafters who can make its host's prized gift
+ * often do; between gatherings, they make one when buyers are bidding for it. Own dice (no shift of the sim stream).
+ */
+export function gatheringRecipe(g: Game, opts: Recipe[]): Recipe | null {
+  const can = SPECIAL_RECIPES.filter((r) => opts.includes(r));
+  if (!can.length) return null;
+  const G = currentGathering(g.s);
+  const want = G ? can.find((r) => r.outMat!.id === GATHER_KINDS[G.patron].special) : undefined;
+  if (want && rng(g).chance(0.45)) return want;
+  const bids = bidsFor(g);
+  const bid = can.filter((r) => bids.has(r.outMat!.id));
+  if (bid.length && rng(g).chance(0.3)) return rng(g).pick(bid);
+  return rng(g).chance(0.04) ? rng(g).pick(can) : null;
 }

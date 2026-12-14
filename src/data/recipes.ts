@@ -117,6 +117,10 @@ RECIPES.push({ id: 'patron_pell_tincture', station: 'alembic', skill: 'alchemy',
 RECIPES.push({ id: 'forge_sigil_gloam', station: 'forge', skill: 'smithing', level: 18, xp: 95, time: 3.0, inputs: [{ id: 'warden_shard', qty: 2 }, { id: 'bar_iron', qty: 1 }, { id: 'essence', qty: 1 }], outMat: { id: 'sigil_gloam', qty: 1 }, name: 'Carve a gloam sigil' });
 RECIPES.push({ id: 'forge_sigil_thorn', station: 'forge', skill: 'smithing', level: 36, xp: 210, time: 3.2, inputs: [{ id: 'warden_shard', qty: 3 }, { id: 'bar_cobalt', qty: 1 }], outMat: { id: 'sigil_thorn', qty: 1 }, name: 'Carve a thornwake sigil' });
 RECIPES.push({ id: 'forge_sigil_gilt', station: 'forge', skill: 'smithing', level: 42, xp: 360, time: 3.4, inputs: [{ id: 'warden_shard', qty: 3 }, { id: 'bar_star', qty: 1 }], outMat: { id: 'sigil_gilt', qty: 1 }, name: 'Carve a gilded sigil' });
+// Patron gatherings (Contracts 6.0): gifts made for the hosts (gatherings.ts GATHER_KINDS[...].special).
+RECIPES.push({ id: 'wood_gift_taper', station: 'workbench', skill: 'woodcraft', level: 8, xp: 40, time: 1.8, inputs: [{ id: 'log_pine', qty: 2 }, { id: 'hide', qty: 1 }], outMat: { id: 'gift_taper', qty: 1 }, name: 'Roll tallow tapers' });
+RECIPES.push({ id: 'cook_gift_pasty', station: 'hearth', skill: 'cooking', level: 10, xp: 45, time: 2.0, inputs: [{ id: 'fish_minnow', qty: 2 }, { id: 'crop_hearthroot', qty: 1 }], outMat: { id: 'gift_pasty', qty: 1 }, name: 'Bake a sharing pasty' });
+RECIPES.push({ id: 'forge_gift_toastcup', station: 'forge', skill: 'smithing', level: 12, xp: 70, time: 2.4, inputs: [{ id: 'bar_copper', qty: 2 }], outMat: { id: 'gift_toastcup', qty: 1 }, name: 'Hammer a toast-cup' });
 
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 

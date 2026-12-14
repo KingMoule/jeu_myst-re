@@ -33,7 +33,7 @@ import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
 import { agentKitWant, agentTrapLine, agentTrapYield, bestTrapTierFor } from './trapping';
 import { Merchants } from './merchants';
-import { GATHER_REF, gatheringAct, gatheringCall, tickGatherings } from './gatherings';
+import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, tickGatherings } from './gatherings';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -835,6 +835,8 @@ export class Sim {
     opts.sort((x, y) => y.level - x.level);
     const sb = seasonBrew(this.g);
     if (sb && opts.includes(sb) && this.r.chance(0.5)) return sb;
+    const gr = gatheringRecipe(this.g, opts);
+    if (gr) return gr;
     return opts[Math.min(opts.length - 1, this.r.int(0, 2))];
   }
 
@@ -1290,6 +1292,8 @@ export class Sim {
       needs[st.id] = Math.max(needs[st.id] ?? 0, st.qty);
       priceCap[st.id] = st.cap;
     }
+    // a gift for the host of an upcoming gathering (gatherings.ts)
+    gatheringWants(g, a, needs);
     // the well-off of every calling like a Clearsight Philter to speed their training
     if (a.gold > 1500 && totalLevel(a.xp) >= 60) needs.pot_sage = 1;
     if (a.gold > 3000 && totalLevel(a.xp) >= 120) needs.pot_owlsight = 1;
