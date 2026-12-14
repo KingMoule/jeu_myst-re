@@ -98,6 +98,14 @@ interface Fallen {
   deaths: number;
 }
 const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0, slow: 1, light: '', deaths: 0 });
+/**
+ * Foliage in the wind (3D): tiles of sideways bend per (tile of height)², so a tree's crown moves a few pixels at
+ * most and its trunk stays planted; small plants are lighter and bend more for their size.
+ */
+const SWAY_TREE: VoxelOpts = { sway: 0.03 };
+const SWAY_PINE: VoxelOpts = { sway: 0.015 };
+const SWAY_BUSH: VoxelOpts = { sway: 0.1 };
+const SWAY_REED: VoxelOpts = { sway: 0.2 };
 /** A boss falls at this fraction of the normal speed, with a burst of sparks in its colour. */
 const BOSS_FALL_SLOW = 0.55;
 const BOSS_BURST = { n: 40, speed: 2.2, up: 3, life: 1.4, size: 0.08, grav: 1, glow: 1.8 };
@@ -1254,23 +1262,23 @@ export class Renderer implements Host3D {
     switch (kind) {
       case 'tree':
         this.shadow(cx, by - 0.1, 1.4);
-        return this.drawSprite(treeSprite('oak', '#3a7a2e', '#5a3a22'), cx, by);
+        return this.drawSprite(treeSprite('oak', '#3a7a2e', '#5a3a22'), cx, by, 1, 1, undefined, SWAY_TREE);
       case 'pine':
         this.shadow(cx, by - 0.1, 1.2);
-        return this.drawSprite(treeSprite('pine', '#2a5e30', '#4a3020'), cx, by);
+        return this.drawSprite(treeSprite('pine', '#2a5e30', '#4a3020'), cx, by, 1, 1, undefined, SWAY_PINE);
       case 'snowpine':
         this.shadow(cx, by - 0.1, 1.2);
-        return this.drawSprite(treeSprite('snowpine', '#3a6a5a', '#4a3020'), cx, by);
+        return this.drawSprite(treeSprite('snowpine', '#3a6a5a', '#4a3020'), cx, by, 1, 1, undefined, SWAY_PINE);
       case 'deadtree':
         return this.drawSprite(treeSprite('dead', '#000', '#4a3a2a'), cx, by);
       case 'rock':
         return this.drawSprite(rockSprite('#6a625c', '#6a625c', false), cx, by);
       case 'bush':
-        return this.drawSprite(smallSprite('bush', '#3f7a35'), cx, by);
+        return this.drawSprite(smallSprite('bush', '#3f7a35'), cx, by, 1, 1, undefined, SWAY_BUSH);
       case 'reed':
-        return this.drawSprite(smallSprite('reed', '#7a8a3a'), cx, by);
+        return this.drawSprite(smallSprite('reed', '#7a8a3a'), cx, by, 1, 1, undefined, SWAY_REED);
       case 'flower':
-        return this.drawSprite(smallSprite('flower', '#3f7a35'), cx, by - 0.2);
+        return this.drawSprite(smallSprite('flower', '#3f7a35'), cx, by - 0.2, 1, 1, undefined, SWAY_REED);
       case 'crystal':
         return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff'), cx, by - 0.1);
       case 'lamp': {
@@ -1308,11 +1316,12 @@ export class Renderer implements Host3D {
       const [kind, leaf, trunk] = TREE_LOOK[n.def.id];
       this.shadow(cx, by - 0.1, 1.3);
       if (dep) this.drawSprite(treeSprite('stump', leaf, trunk), cx, by);
-      else this.drawSprite(treeSprite(kind, leaf, trunk), cx, by, 1.15);
+      else this.drawSprite(treeSprite(kind, leaf, trunk), cx, by, 1.15, 1, undefined, kind === 'oak' ? SWAY_TREE : SWAY_PINE);
     } else if (n.def.skill === 'herbalism') {
       const [shape, leaf, flower] = HERB_LOOK[n.def.id] ?? HERB_LOOK.herb_dawnpetal;
-      const sway = dep ? 0 : Math.sin(this.t * 1.6 + n.x * 1.7 + n.y) * 0.03;
-      this.drawSprite(herbSprite(shape, leaf, flower, dep), cx + sway, by - 0.05);
+      // in 3D the herb bends in the wind (vertex sway); classic 2D nudges the whole sprite
+      const sway = dep || this.three ? 0 : Math.sin(this.t * 1.6 + n.x * 1.7 + n.y) * 0.03;
+      this.drawSprite(herbSprite(shape, leaf, flower, dep), cx + sway, by - 0.05, 1, 1, undefined, dep ? undefined : SWAY_REED);
       if (!dep && n.def.id === 'herb_emberthistle' && Math.sin(this.t * 3 + n.y) > 0.9) {
         const [sx, sy] = this.worldToScreen(cx + 0.1, by - 0.6);
         this.ctx.fillStyle = '#ffb060';

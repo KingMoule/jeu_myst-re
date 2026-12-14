@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { windAt, withSway, withTintGlow } from '../src/render/three/world3d';
+
+describe('wind in the foliage', () => {
+  it('blows between a calm base and full gusts, never still', () => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let t = 0; t < 600; t += 0.25) {
+      const w = windAt(t);
+      lo = Math.min(lo, w);
+      hi = Math.max(hi, w);
+    }
+    expect(lo).toBeGreaterThanOrEqual(0.55);
+    expect(hi).toBeLessThanOrEqual(1);
+    expect(hi - lo).toBeGreaterThan(0.3); // gusts come and go
+  });
+
+  it('bends from the base up and keeps the tint glow it was given', () => {
+    const glow = { uGlowK: { value: 0.3 } };
+    const u = { uSway: { value: 0.03 }, uWind: { value: new THREE.Vector2(0, 1) } };
+    const mat = withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), glow), u);
+    expect(mat.customProgramCacheKey()).toBe('tint-glow|sway');
+    const sh = {
+      uniforms: {} as Record<string, unknown>,
+      vertexShader: '#include <common>\n#include <begin_vertex>\n#include <color_vertex>\n',
+      fragmentShader: '#include <common>\n#include <opaque_fragment>\n',
+    };
+    mat.onBeforeCompile(sh as never, {} as never);
+    expect(sh.uniforms.uSway).toBe(u.uSway);
+    expect(sh.uniforms.uGlowK).toBe(glow.uGlowK);
+    expect(sh.vertexShader).toContain('uSway * hy * hy');
+    expect(sh.vertexShader).toContain('vTintGlow');
+  });
+
+  it('casts swaying shadows too (a depth material takes the same bend)', () => {
+    const u = { uSway: { value: 0.1 }, uWind: { value: new THREE.Vector2(0, 1) } };
+    const depth = withSway(new THREE.MeshDepthMaterial(), u);
+    const sh = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <begin_vertex>\n', fragmentShader: '' };
+    depth.onBeforeCompile(sh as never, {} as never);
+    expect(sh.vertexShader).toContain('transformed.x += bend');
+  });
+});

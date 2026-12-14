@@ -62,6 +62,49 @@ const TRAIL_PULL = 0.45;
 /** Ground-corner shading by how many of the 4 tiles around a corner stand up (walls, rocks, houses). */
 const CORNER_AO = [1, 0.74, 0.62, 0.58, 0.58];
 /**
+ * The wind's strength at time `t` (seconds): a calm base with slow gusts, never still and never a gale. Pure, so the
+ * gusts are the same in every view and testable.
+ */
+export function windAt(t: number): number {
+  const g = Math.sin(t * 0.21) * 0.5 + Math.sin(t * 0.537 + 1.3) * 0.3 + Math.sin(t * 1.31 + 0.4) * 0.2;
+  return 0.55 + 0.45 * Math.max(0, g);
+}
+
+/**
+ * Foliage bending in the wind: each vertex moves sideways by `uSway` × (its height above the model's base)², with a
+ * phase from the instance's place (neighbouring trees don't move in lockstep) and the shared gusts of `uWind`. Chains
+ * after any `onBeforeCompile` the material already has (the tint glow), so both apply.
+ */
+export function withSway<M extends THREE.Material>(mat: M, u: { uSway: { value: number }; uWind: { value: THREE.Vector2 } }): M {
+  const prev = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.uniforms.uSway = u.uSway;
+    sh.uniforms.uWind = u.uWind;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uSway;\nuniform vec2 uWind;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        {
+          vec2 ip = vec2(0.0);
+          #ifdef USE_INSTANCING
+            ip = instanceMatrix[3].xz;
+          #endif
+          float hy = max(position.y, 0.0);
+          float bend = uSway * hy * hy * uWind.y;
+          float ph = uWind.x * 1.7 + ip.x * 0.71 + ip.y * 0.43;
+          transformed.x += bend * (sin(ph) * 0.75 + sin(ph * 2.31 + 0.6) * 0.25);
+          transformed.z += bend * 0.35 * sin(ph * 0.83 + 1.1);
+        }`,
+      );
+  };
+  mat.customProgramCacheKey = () => prevKey + '|sway';
+  return mat;
+}
+
+/**
  * Models tinted past white (an instance colour above 1: the hover brightening, a hit flash, a lantern's glass) also
  * glow by that excess times `uGlowK`, so the tint shows on dark models and at night instead of only multiplying the
  * lit colour. Works for instanced and batched meshes.
@@ -394,6 +437,10 @@ export class World3D {
   /** How much of a model's tint above white glows on its own (hover, hit flash, lantern glass): more after dark. */
   private glowU = { uGlowK: { value: 0.3 } };
   private spriteMat = withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU);
+  /** The wind's clock and strength (x: time, y: strength 0..1), shared by every swaying material. */
+  private windU = { uWind: { value: new THREE.Vector2(0, 1) } };
+  /** Swaying materials (and their shadow depth materials) by sway strength: one shader program for all of them. */
+  private swayMats = new Map<number, { mat: THREE.Material; depth: THREE.Material }>();
   /** The few-of-a-kind models of the frame, in one draw call (and one for their shadows). Its own copy of the sprite
    * material: a material shared by instanced and batched meshes would switch shader programs back and forth. */
   private mixed = new MixedBatch(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU));
@@ -652,6 +699,7 @@ export class World3D {
     (this.water.material as THREE.MeshStandardMaterial).envMapIntensity = 0.9 * (1 - 0.7 * night);
     this.lavaU.uLava.value.set(this.time, 0.7 + 0.8 * night);
     this.glowU.uGlowK.value = this.delve ? 0.6 : 0.3 + 0.4 * night;
+    this.windU.uWind.value.set(this.time, windAt(this.time));
     for (const b of this.batches.values()) b.n = 0;
     this.ghostN = 0;
     this.beamN = 0;
@@ -763,7 +811,8 @@ export class World3D {
     this.decalWas = this.decalUsed;
     for (const [geo, b] of this.batches) {
       // a model drawn only a few times goes in the shared batch: one draw call for all of them, not one each
-      const few = b.n > 0 && b.n <= this.fewMax;
+      // (swaying foliage keeps its own instanced call: the shared batch has no wind)
+      const few = b.n > 0 && b.n <= this.fewMax && !geo.userData.sway;
       if (few) for (let i = 0; i < b.n; i++) this.mixed.add(geo, b.mesh.instanceMatrix.array, b.mesh.instanceColor!.array, i);
       b.mesh.count = few ? 0 : b.n;
       // an empty batch stays out of both passes (no draw call either way, but no per-object work)
@@ -1365,6 +1414,20 @@ export class World3D {
     this.trails.add(x + (c.x - x) * k2, cy + (c.y - cy) * k2, cz + (c.z - cz) * k2, r, a0, a1, VS, k, color);
   }
 
+  /** The swaying sprite material (and its shadow pass) for a sway strength, made once. */
+  private swayMat(k: number) {
+    let m = this.swayMats.get(k);
+    if (!m) {
+      const u = { uSway: { value: k }, uWind: this.windU.uWind };
+      m = {
+        mat: withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU), u),
+        depth: withSway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), u),
+      };
+      this.swayMats.set(k, m);
+    }
+    return m;
+  }
+
   private instance(geo: THREE.BufferGeometry, tint?: THREE.Color) {
     let b = this.batches.get(geo);
     if (!b || b.n >= b.mesh.instanceMatrix.count) b = this.grow(geo, b);
@@ -1375,7 +1438,10 @@ export class World3D {
 
   private grow(geo: THREE.BufferGeometry, old?: Batch): Batch {
     const cap = old ? old.mesh.instanceMatrix.count * 2 : 4;
-    const mesh = new THREE.InstancedMesh(geo, this.spriteMat, cap);
+    const sway: number = geo.userData.sway ?? 0;
+    const sm = sway ? this.swayMat(sway) : null;
+    const mesh = new THREE.InstancedMesh(geo, sm ? sm.mat : this.spriteMat, cap);
+    if (sm) mesh.customDepthMaterial = sm.depth;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
