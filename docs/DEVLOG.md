@@ -308,3 +308,12 @@
 - Granary orders repair damaged ids and seed counts on load, seeds that don't fit in the bags go to the mailbox, and
   granary gold counts as earned. Gear orders can no longer share an id after a damaged load; broken adventurer bag
   counts and depth records are dropped on load. 10 seeded scenarios in tests/qa10.test.ts.
+
+## v0.35.0 — 2026-12-14 — Contracts 4.0: titles, jewellery orders, rivalries
+- Patron rivalries: each patron has a rival who cools a little (25% of the standing earned) when you work for the
+  other; never below a tier already reached, and the board shows the cost beforehand.
+- Titles: patrons who hold you Honoured name you; wear one from the Contract Board, shown under your nameplate.
+  Adventurers earn titles too (profiles, nameplates, deeds).
+- Jewellery orders: the Bellfounders order rings too; adventurers fill ring/amulet orders through the market (player
+  listings included). Optional `contracts.title`/`rivalLost`, repaired by sanitizeContracts4. Tests:
+  tests/contracts4.test.ts. Diag: contracts ≈ 1.1% of gold in.
