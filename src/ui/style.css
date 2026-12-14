@@ -38,7 +38,10 @@ input:focus { outline: 1px solid var(--border-hi); }
 /* player frame */
 #pframe { position: absolute; left: 10px; top: 10px; width: 250px; padding: 8px 10px; }
 #pframe .name { font-size: 15px; }
-#pframe .hp > i { background: linear-gradient(#e04848, #8a1e1e); }
+#pframe .hp > i { background: linear-gradient(#e04848, #8a1e1e); transition: width 0.18s ease-out; }
+#pframe .hp > i.chip { background: linear-gradient(#ffe2b0, #c98a4a); opacity: 0.85; transition: width 0.45s ease-in 0.35s; }
+#pframe .hp > i.chip.snap, #pframe .xp > i.snap { transition: none; }
+#pframe .xp > i { transition: width 0.35s ease-out; }
 #pframe .xp { height: 6px; margin-top: 4px; }
 #pframe .xp > i { background: linear-gradient(#b48cff, #5a3a9a); }
 

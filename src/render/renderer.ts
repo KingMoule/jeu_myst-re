@@ -97,6 +97,9 @@ export class Renderer implements Host3D {
   private t = 0;
   private eliteTint = new WeakMap<HTMLCanvasElement, { key: string; c: HTMLCanvasElement }>();
   hover: { wx: number; wy: number } | null = null;
+  private labels: { sx: number; sy: number; text: string; color: string; sub?: string; key: string; prio: number; d: number }[] = [];
+  private labelAlpha = new Map<string, number>();
+  private lowHp = 0;
   minimap: HTMLCanvasElement;
   private minimapBase: HTMLCanvasElement;
   private shake = 0;
@@ -719,7 +722,9 @@ export class Renderer implements Host3D {
     else if (!three) drawWorldBossGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
     if (three && currentGathering(g.s) && !g.delve) three.useDecal(), drawGatheringGround(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt);
     else if (!three) drawGatheringGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
+    this.labels.length = 0;
     for (const d of list) d.f();
+    this.flushLabels(dt);
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
     // projectiles
@@ -808,10 +813,19 @@ export class Renderer implements Host3D {
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, cw, ch);
     three?.end();
-    // low health pulse
-    const hpPct = g.p.hp / g.stats.maxHp;
-    if (hpPct < 0.3) {
-      ctx.fillStyle = `rgba(160,0,0,${(0.3 - hpPct) * (0.6 + Math.sin(this.t * 6) * 0.3)})`;
+    // low health: a slow red heartbeat creeping in from the screen edges (eased in, never a hard flash)
+    const hpPct = Math.max(0, g.p.hp / g.stats.maxHp);
+    this.lowHp += ((hpPct < 0.3 && g.p.hp > 0 ? 1 : 0) - this.lowHp) * Math.min(1, dt * 3);
+    if (this.lowHp > 0.01) {
+      const danger = Math.min(1, 0.55 + ((0.3 - Math.min(0.3, hpPct)) / 0.3) * 0.45);
+      const beat = 0.5 + 0.5 * Math.sin(this.t * (3.2 + danger * 1.6)) ** 2;
+      const a = this.lowHp * danger * (0.42 + 0.24 * beat);
+      const inner = Math.min(cw, ch) * (0.42 - 0.06 * beat);
+      const lg = ctx.createRadialGradient(cw / 2, ch / 2, inner, cw / 2, ch / 2, Math.hypot(cw, ch) * 0.55);
+      lg.addColorStop(0, 'rgba(150,0,0,0)');
+      lg.addColorStop(0.6, `rgba(150,0,0,${(a * 0.45).toFixed(3)})`);
+      lg.addColorStop(1, `rgba(120,0,0,${a.toFixed(3)})`);
+      ctx.fillStyle = lg;
       ctx.fillRect(0, 0, cw, ch);
     }
   }
@@ -974,23 +988,77 @@ export class Renderer implements Host3D {
     ctx.restore();
   }
 
-  private nameTag(x: number, y: number, text: string, color: string, sub?: string) {
+  /** Queue a name label; `flushLabels` places them by priority so busy spots stay readable. */
+  private nameTag(x: number, y: number, text: string, color: string, sub?: string, key = text, prio = 0) {
     if (this.zoom < 1.6) return;
     const [sx, sy] = this.worldToScreen(x, y);
+    const p = this.g.p;
+    const d = Math.hypot(x - p.x, y - p.y);
+    const h = this.hover;
+    // hovered things jump the queue, then nearer ones
+    const hov = h && Math.hypot(x - h.wx, y + 1 - h.wy) < 1.2 ? -400 : 0;
+    this.labels.push({ sx, sy, text, color, sub, key, prio: prio + hov + d, d });
+  }
+
+  /** Draw queued labels: most important first, skipping any that would overlap one already placed; fades smoothly. */
+  private flushLabels(dt: number) {
+    const L = this.labels;
+    if (!L.length && !this.labelAlpha.size) return;
     const ctx = this.ctx;
-    ctx.font = `${Math.round(9 + this.zoom * 1.4)}px sans-serif`;
+    L.sort((a, b) => a.prio - b.prio);
+    const big = `${Math.round(9 + this.zoom * 1.4)}px sans-serif`;
+    const small = `${Math.round(8 + this.zoom)}px sans-serif`;
+    const lh = 11 + this.zoom;
+    const placed: number[] = [];
+    const seen = new Set<string>();
+    const k = Math.min(1, dt * 8);
+    ctx.save();
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-    ctx.strokeText(text, sx, sy);
-    ctx.fillStyle = color;
-    ctx.fillText(text, sx, sy);
-    if (sub) {
-      ctx.font = `${Math.round(8 + this.zoom)}px sans-serif`;
-      ctx.strokeText(sub, sx, sy + 11 + this.zoom);
-      ctx.fillStyle = '#c8c8c8';
-      ctx.fillText(sub, sx, sy + 11 + this.zoom);
+    for (const l of L) {
+      seen.add(l.key);
+      ctx.font = big;
+      let w = ctx.measureText(l.text).width;
+      if (l.sub) {
+        ctx.font = small;
+        w = Math.max(w, ctx.measureText(l.sub).width);
+      }
+      const x0 = l.sx - w / 2 - 2;
+      const x1 = l.sx + w / 2 + 2;
+      const y0 = l.sy - lh;
+      const y1 = l.sy + (l.sub ? lh : 0) + 3;
+      let free = true;
+      for (let i = 0; i < placed.length; i += 4)
+        if (x0 < placed[i + 2] && x1 > placed[i] && y0 < placed[i + 3] && y1 > placed[i + 1]) {
+          free = false;
+          break;
+        }
+      // the player's own tag and pinned ones always show
+      if (l.prio < -900) free = true;
+      if (free) placed.push(x0, y0, x1, y1);
+      const prev = this.labelAlpha.get(l.key) ?? 0;
+      const a = prev + ((free ? 1 : 0) - prev) * k;
+      this.labelAlpha.set(l.key, a);
+      // distant labels recede a little
+      const far = l.prio < -100 ? 1 : Math.max(0.5, Math.min(1, 1 - (l.d - 9) / 10));
+      const alpha = a * far;
+      if (alpha < 0.03) continue;
+      ctx.globalAlpha = alpha;
+      ctx.font = big;
+      ctx.strokeText(l.text, l.sx, l.sy);
+      ctx.fillStyle = l.color;
+      ctx.fillText(l.text, l.sx, l.sy);
+      if (l.sub) {
+        ctx.font = small;
+        ctx.strokeText(l.sub, l.sx, l.sy + lh);
+        ctx.fillStyle = '#c8c8c8';
+        ctx.fillText(l.sub, l.sx, l.sy + lh);
+      }
     }
+    ctx.restore();
+    for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key);
+    L.length = 0;
   }
 
   private hpBar(x: number, y: number, pct: number, w = 0.9, color = '#d33') {
@@ -1077,7 +1145,7 @@ export class Renderer implements Host3D {
     if (ppc) this.partyRing(p.x, p.y, ppc);
     const pgt = g.sim.guilds.playerGuild?.tag;
     const pname = fl ? `${fl.icon} ${p.name} ${fl.icon}` : p.name;
-    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, '#ffd75a', playerTitle(g.s) ?? undefined);
+    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, '#ffd75a', playerTitle(g.s) ?? undefined, 'p', -1000);
     // action progress bar
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
@@ -1110,7 +1178,7 @@ export class Renderer implements Host3D {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
-      this.nameTag(a.x, a.y - 1.25, (pc ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined);
+      this.nameTag(a.x, a.y - 1.25, (pc ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined, 'a' + a.id, pc ? -150 : 0);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4');
@@ -1144,7 +1212,7 @@ export class Renderer implements Host3D {
     if (m.worldBoss) {
       const wtop = m.y - (spr.height * m.size) / TS - 0.05;
       this.hpBar(m.x, wtop, m.hp / m.maxHp, 2.2, m.accent);
-      this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`);
+      this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`, 'm' + m.id, -950);
       return;
     }
     const top = m.y - (m.size * 0.95 + 0.1);
@@ -1152,13 +1220,19 @@ export class Renderer implements Host3D {
       this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ELITE_COLOR);
       if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff');
       const mods = m.elite.mods.map((id) => ELITE_MOD[id].label).join(' · ');
-      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ELITE_COLOR, `Lv ${m.level} ${mods}`);
+      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ELITE_COLOR, `Lv ${m.level} ${mods}`, 'm' + m.id, -200 + this.targetPrio(m));
       return;
     }
     if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33');
     const pl = this.g.level('combat');
     const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
-    if (m.boss || this.zoom > 2.0) this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined);
+    if (m.boss || this.zoom > 2.0) this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m));
+  }
+
+  /** Label priority boost for the player's current target and for monsters fighting them. */
+  private targetPrio(m: Monster) {
+    const a = this.g.action;
+    return a?.type === 'attack' && a.monster === m ? -500 : m.target === 'player' ? -120 : 0;
   }
 
   /** Pulsing glow + coloured outline for elite champions. */
