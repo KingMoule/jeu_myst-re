@@ -294,3 +294,10 @@
   Barrow, Gilded Sepulchre), each with its own risk and reward.
 - Adventurers buy and use sigils, delve offline too, and bring back splinters, gear or gold (ledger `delve`); their
   chat lines and deeds come only from those runs. No save changes. Tests: tests/delve3.test.ts. Diag: delve ≤ ~2% of gold in.
+
+## v0.34.1 — 2026-12-14 — Fix: welcome-screen name field
+- The name field on the welcome screen ignored every key: its `onkeydown` arrow handler returned `false` for any key
+  but Enter, which cancels the keypress. Since v0.1.0, so a fresh player could not start. Browser automation that
+  inserts text directly never caught it. Fixed, and another key handler moved to a block body as well.
+- New tests/inputs.test.ts scans src/ and fails on any `onkey*` handler with an expression body.
+- Lesson for QA: test text fields with real key events, not direct text insertion.
