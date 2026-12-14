@@ -4,7 +4,7 @@ import { EnchantPanel } from './enchant';
 import { updateWorldBossHud, worldBossRealmHtml } from './worldboss';
 import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
-import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
+import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
@@ -17,7 +17,7 @@ import { durability, isBroken, maxDurability, playerRepairAll, playerRepairCost,
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
-import { GRAND_PATRON, PATRONS, REP_TIERS, contractTitle, grandDeliver, grandEndsAt, patronTier, playerHandIn, playerReward, repOf, repTier } from '../game/contracts';
+import { GRAND_PATRON, PATRONS, REP_TIERS, SECRET_TIER, bestGearCandidate, contractTitle, gearTitle, grandDeliver, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerReward, repOf, repTier } from '../game/contracts';
 import { DELVE_NAME, biomeFor, beginDelve, biomeLabel } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
@@ -863,12 +863,16 @@ export class UI {
     const busy = g.action?.type === 'craft' ? g.action : null;
     const rows = list
       .map((r) => {
-        const locked = lvl < r.level;
+        const secret = !playerKnowsRecipe(g.s, r);
+        // a patron's trade secret is only listed once that patron knows your name
+        if (secret && repTier(repOf(g.s, r.patron!)) < 1) return '';
+        const locked = lvl < r.level || secret;
         if (locked && r.level > lvl + 15) return '';
         const max = g.maxCraftable(r);
         const out = r.outMat ? MAT[r.outMat.id] : null;
         const icon = out ? out.icon : BASE[r.outGear!.base].icon;
-        const name = out ? out.name : r.name.replace(/(\w+)$/, (w) => BASE[w]?.name ?? w);
+        const pname = r.patron ? PATRONS.find((p) => p.id === r.patron)?.name ?? '' : '';
+        const name = (r.patron && out ? `${r.name} → ${r.outMat!.qty} ${out.name}` : out ? out.name : r.name.replace(/(\w+)$/, (w) => BASE[w]?.name ?? w)) + (r.patron ? ` <span style="font-size:10px;color:#ffcf6a" title="A trade secret of ${escapeHtml(pname)}">✦ ${secret ? `needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(pname)}` : 'patron secret'}</span>` : '');
         const inputs = r.inputs
           .map((i) => {
             const have = g.craftHave(i.id);
@@ -878,7 +882,7 @@ export class UI {
           .join(', ');
         const tip = r.outGear ? this.regTip(() => `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`) : out ? this.regTip(() => this.matTip(out.id)) : '';
         return `<div class="recipe ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div style="flex:1"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div style="font-size:11px">${inputs}</div></div>
-          <span class="dim" style="width:70px;text-align:right">${locked ? `Lv ${r.level}` : `${r.xp} xp`}</span>
+          <span class="dim" style="width:70px;text-align:right">${lvl < r.level ? `Lv ${r.level}` : secret ? 'Secret' : `${r.xp} xp`}</span>
           <button data-c="${r.id}" data-n="1" ${locked || max < 1 ? 'disabled' : ''}>1</button><button data-c="${r.id}" data-n="5" ${locked || max < 5 ? 'disabled' : ''}>5</button><button data-c="${r.id}" data-n="${max}" ${locked || max < 1 ? 'disabled' : ''}>All (${max})</button></div>`;
       })
       .join('');
@@ -994,6 +998,25 @@ export class UI {
       <div style="font-size:11px;margin-top:4px">Reward: <span class="gold">${reward}</span></div></div>`;
   }
 
+  private gearOrdersHtml(): string {
+    const g = this.g;
+    const list = (g.s.contracts.gear ?? []).slice().sort((a, b) => a.expiresAt - b.expiresAt);
+    if (!list.length) return '';
+    const rows = list
+      .map((gc) => {
+        const cand = bestGearCandidate(g, gc);
+        const pt = REP_TIERS[patronTier(g.s, gc.patron)];
+        const tip = cand ? this.regTip(() => this.itemTip(cand.item, `<div class="dim" style="margin-top:4px">This is what you would hand in (the least valuable match in your bags).</div>`)) : '';
+        const left = Math.max(0, gc.expiresAt - g.now);
+        return `<div class="recipe" ${tip ? `data-tip="${tip}"` : ''}><span class="ic">${BASE[gc.base].icon}</span><div style="flex:1"><div><span style="color:${RARITY_COLORS[gc.minRarity]}">${escapeHtml(gearTitle(gc))}</span> <span class="dim" style="font-size:11px">for ${escapeHtml(gc.patron)}</span> <span style="font-size:10px;color:${pt.color}">${pt.name}</span></div>
+          <div style="font-size:11px">${cand ? `<span class="good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></span>` : '<span class="bad">Nothing suitable in your bags</span>'} · <span class="dim">expires in ${fmtDuration(left)}</span></div></div>
+          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(playerGearReward(g.s, gc))}</div><div class="dim" style="font-size:11px">+${fmtNum(gc.xp)} ${SKILL_BY_ID[gc.skill].name} xp</div></div>
+          <button data-gco="${gc.id}" ${cand ? '' : 'disabled'}>Hand in</button></div>`;
+      })
+      .join('');
+    return `<div class="title" style="margin-top:8px">Gear orders</div><div class="dim" style="font-size:11px;margin-bottom:4px">Patrons want equipment, crafted or found. Hand in a piece from your bags; it earns more standing than a delivery of goods.</div>${rows}`;
+  }
+
   private patronsHtml(): string {
     const g = this.g;
     const rows = PATRONS.map((p) => {
@@ -1002,10 +1025,16 @@ export class UI {
       const T = REP_TIERS[t];
       const next = REP_TIERS[t + 1];
       const prog = next ? `${fmtNum(pts)} / ${fmtNum(next.at)}` : `${fmtNum(pts)}`;
-      return `<div class="row" style="font-size:11px;gap:6px"><span style="flex:1">${escapeHtml(p.name)}</span><span style="color:${T.color};width:70px">${T.name}</span><span class="dim" style="width:70px;text-align:right">${prog}</span><span class="dim" style="width:40px;text-align:right">${T.bonus ? `+${Math.round(T.bonus * 100)}%` : ''}</span></div>`;
+      const sec = patronSecret(p.id);
+      const fav = patronFavourite(g.s, p.id);
+      const extra = [
+        sec ? `${t >= SECRET_TIER ? '✦' : '🔒'} Secret: ${escapeHtml(sec.name)}${t >= SECRET_TIER ? '' : ` (${REP_TIERS[SECRET_TIER].name})`}` : '',
+        fav ? `Favourite: ${escapeHtml(fav.a.name)} <span style="color:${REP_TIERS[fav.tier].color}">(${REP_TIERS[fav.tier].name})</span>` : '',
+      ].filter(Boolean).join(' · ');
+      return `<div class="row" style="font-size:11px;gap:6px"><span style="flex:1">${escapeHtml(p.name)}</span><span style="color:${T.color};width:70px">${T.name}</span><span class="dim" style="width:70px;text-align:right">${prog}</span><span class="dim" style="width:40px;text-align:right">${T.bonus ? `+${Math.round(T.bonus * 100)}%` : ''}</span></div>${extra ? `<div class="dim" style="font-size:10px;margin:0 0 3px 8px">${extra}</div>` : ''}`;
     }).join('');
     return `<details id="cpat" style="margin-top:10px" ${this.patronsOpen ? 'open' : ''}><summary class="dim" style="cursor:pointer">Patron standing</summary>
-      <div class="dim" style="font-size:11px;margin:4px 0">Deliveries earn a patron's regard. Regard raises their rewards to you, and trusted patrons send personal commissions for finer goods.</div>${rows}</details>`;
+      <div class="dim" style="font-size:11px;margin:4px 0">Deliveries earn a patron's regard. Regard raises their rewards to you, trusted patrons send personal commissions for finer goods and share a trade secret. Other adventurers court them too.</div>${rows}</details>`;
   }
 
   private renderContracts() {
@@ -1033,6 +1062,7 @@ export class UI {
       `<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
        ${this.grandHtml()}
        ${rows || '<p class="dim">The board is bare. New notices go up every few minutes.</p>'}
+       ${this.gearOrdersHtml()}
        ${this.patronsHtml()}`,
     );
     const det = el.querySelector<HTMLDetailsElement>('#cpat');
@@ -1043,6 +1073,16 @@ export class UI {
           const r = grandDeliver(g, b.dataset.gd!);
           if (r === 'missing') g.toast('You carry none of that.', '#ff8080');
           else if (r === 'none') g.toast('That part of the order is closed.', '#cccccc');
+          this.hideTip();
+          this.dirty.station = true;
+        }),
+    );
+    el.querySelectorAll<HTMLElement>('[data-gco]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const r = playerGearHandIn(g, +b.dataset.gco!);
+          if (r === 'missing') g.toast('Nothing in your bags meets that order.', '#ff8080');
+          else if (r === 'gone') g.toast('That order has already been filled.', '#cccccc');
           this.hideTip();
           this.dirty.station = true;
         }),

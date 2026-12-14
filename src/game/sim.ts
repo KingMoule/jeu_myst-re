@@ -14,7 +14,7 @@ import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOr
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
-import { agentsTakeContracts, tickContracts } from './contracts';
+import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
@@ -808,7 +808,7 @@ export class Sim {
   }
 
   private pickRecipe(a: AgentState): Recipe | null {
-    const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty));
+    const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && agentKnowsRecipe(a, r) && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty));
     if (!opts.length) return null;
     // prefer highest level recipe (most xp, most valuable)
     opts.sort((x, y) => y.level - x.level);
@@ -1175,7 +1175,7 @@ export class Sim {
     if (a.gold > 2000) needs[WB_TROPHY] = a.gold > 8000 ? 2 : 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
-      const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level).sort((x, y) => y.level - x.level);
+      const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && agentKnowsRecipe(a, r)).sort((x, y) => y.level - x.level);
       const bySkill = new Map<string, Recipe[]>();
       for (const r of opts) {
         const l = bySkill.get(r.skill) ?? [];

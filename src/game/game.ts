@@ -3,6 +3,7 @@ import { clamp, dist, fmtGold } from '../core/util';
 import { BASE, MAT, RARITY_COLORS, RARITY_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { MONSTER, ZONES, monsterStats, type MonsterDef } from '../data/monsters';
 import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
+import { playerKnowsRecipe } from './contracts';
 import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
 import { makeItem, randomDrop, vendorPrice } from './loot';
@@ -996,6 +997,7 @@ export class Game {
     const rcp = RECIPE[recipeId];
     if (!rcp) return;
     if (this.level(rcp.skill) < rcp.level) return this.toast(`Requires ${SKILL_BY_ID[rcp.skill].name} ${rcp.level}`, '#ff8080');
+    if (!playerKnowsRecipe(this.s, rcp)) return this.toast('A patron\'s trade secret: earn their trust on the Contract Board.', '#ff8080');
     if (!this.nearStation(rcp.station)) return this.toast('You must stand at the station.', '#ff8080');
     if (!this.hasInputs(rcp)) return this.toast('Missing materials.', '#ff8080');
     this.action = { type: 'craft', recipe: rcp, left: count, timer: 0 };

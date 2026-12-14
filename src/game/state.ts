@@ -140,6 +140,8 @@ export interface AgentState {
   duels?: DuelRecord[];
   /** World time before which this adventurer won't issue or take another challenge (ties.ts). */
   duelAt?: number;
+  /** Standing points with each town patron (patron id), earned by filling contracts (contracts.ts). Optional. */
+  patronRep?: Record<string, number>;
 }
 
 /** A friendly loan: `gold` still owed to adventurer `to` (of `lent` borrowed at world time `t`). */
