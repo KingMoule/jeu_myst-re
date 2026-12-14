@@ -23,7 +23,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.33.0 — Cultivation 2.0: plot clicks beat calm critters, Hearthroot stew/rootmend, Granary Orders.
 - [x] v0.40.0 — Cultivation 3.0: seasonal Granary calls, Granary in the Chronicle, steadier crop prices.
 - [ ] Cultivation 4.0: Harvest pie trades well under value; Frostgourd scarce (few high growers).
-- [ ] Tests: seasons3 Sapgold test failed once in a full run (passes alone) — check for flakiness.
+- [x] v0.40.1 — seasons3 Sapgold test seeded (sim RNG is time-seeded; it flaked in CI). Sapgold can still dip early in some realms.
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [x] v0.39.0 — Seasons 3.0: festival flourishes, remembered generosity, Sapgold Bead market fix.
