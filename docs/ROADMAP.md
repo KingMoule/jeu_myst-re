@@ -78,7 +78,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.61.0 — Effects in 3D: voxel particles (one draw call, render/three/debris.ts) for monster deaths (in the
   monster's color, also kills by adventurers), gathering chips (wood, stone and ore, petals, splashes) and level-up
   sparks; classic 2D gets matching chips. Attack lunge shipped in v0.60.0.
-- [ ] Effects in 3D 2: hit sparks on crits, loot beams as light shafts, adventurers' gathering chips (rate-limited).
+- [x] v0.69.0 — Effects in 3D 2: crit sparks (a 'crit' fx from `hitMonster`, unlit voxel sparks in 3D, a star of rays in
+  classic 2D); loot beams are real light shafts in 3D (`World3D.beam`, pooled additive tapered tubes with a vertical
+  fade, height by rarity) with a pool of their colour on the ground.
+- [ ] Effects in 3D 3: adventurers' gathering chips (rate-limited), hit sparks on normal hits (tiny), spell effects as
+  3D shapes (sweep rings, bolts with a light).
 - [ ] Dungeon: stairs, chests and props as 3D models (now painted on the ground layer); torch shadows.
 - [ ] Phones: check 3D performance (adaptive quality steps down) and pinch zoom.
 - [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).

@@ -69,6 +69,21 @@ export function contactShaders(w: World): Uint8Array {
   return g;
 }
 
+/** A vertical fade for loot beams (alpha map: bright at the foot, gone at the top). */
+function beamFadeTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 64;
+  const x = c.getContext('2d')!;
+  const g = x.createLinearGradient(0, 64, 0, 0);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(0.45, '#a0a0a0');
+  g.addColorStop(1, '#000000');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 4, 64);
+  return new THREE.CanvasTexture(c);
+}
+
 interface Batch {
   mesh: THREE.InstancedMesh;
   n: number;
@@ -182,6 +197,11 @@ export class World3D {
   private batches = new Map<THREE.BufferGeometry, Batch>();
   private ghosts: THREE.Mesh[] = [];
   private ghostN = 0;
+  // loot beams: pooled additive light shafts, one material each (for its colour)
+  private beams: THREE.Mesh[] = [];
+  private beamN = 0;
+  private beamGeo: THREE.BufferGeometry | null = null;
+  private beamFade: THREE.Texture | null = null;
   private spriteMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   private frameNo = 0;
   // ground layer: a canvas over the view, laid on the ground, for 2D ground marks (rings, telegraphs, stair props)
@@ -379,6 +399,7 @@ export class World3D {
     this.waterTex.offset.set(this.time * 0.012, this.time * 0.007);
     for (const b of this.batches.values()) b.n = 0;
     this.ghostN = 0;
+    this.beamN = 0;
     this.beginDecal();
   }
 
@@ -465,6 +486,7 @@ export class World3D {
       }
     }
     for (let i = this.ghostN; i < this.ghosts.length; i++) this.ghosts[i].visible = false;
+    for (let i = this.beamN; i < this.beams.length; i++) this.beams[i].visible = false;
     if (this.terrain.size > MAX_CHUNKS) {
       const old = [...this.terrain.entries()].sort((a, b) => a[1].used - b[1].used).slice(0, this.terrain.size - MAX_CHUNKS);
       for (const [k, t] of old) this.dropChunk(k, t.mesh);
@@ -712,6 +734,33 @@ export class World3D {
   }
 
   /** A burst of voxel particles from world (x, y), `h` tiles above the ground (`unlit`: sparks that glow). */
+  /**
+   * A shaft of light rising from the ground at (x, y), this frame (rare loot). `k` its strength (0..1), `tall` its
+   * height in tiles. Additive and unlit: it glows the same by day and night, and never writes depth.
+   */
+  beam(x: number, y: number, color: string, k: number, tall: number) {
+    if (!this.beamGeo) {
+      // an open tapered tube standing on its base; the fade texture runs bright at the foot to nothing at the top
+      this.beamGeo = new THREE.CylinderGeometry(0.07, 0.15, 1, 10, 1, true).translate(0, 0.5, 0);
+      this.beamFade = beamFadeTexture();
+    }
+    let m = this.beams[this.beamN];
+    if (!m) {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, alphaMap: this.beamFade, fog: false });
+      m = new THREE.Mesh(this.beamGeo, mat);
+      m.renderOrder = 3;
+      this.beams.push(m);
+      this.scene.add(m);
+    }
+    this.beamN++;
+    m.visible = true;
+    m.position.set(x, this.groundAt(x, y), y);
+    m.scale.set(1, tall * VS, 1);
+    const mat = m.material as THREE.MeshBasicMaterial;
+    this.setColor(mat.color, color);
+    mat.opacity = Math.max(0, Math.min(1, k));
+  }
+
   burst(x: number, y: number, h: number, colors: string[], o: BurstOpts, unlit = false) {
     const floor = this.groundAt(x, y);
     const d = unlit ? this.sparks : this.debris;

@@ -521,6 +521,7 @@ export class Game {
     if (m.def.behavior || m.lurk) behaviorOnHit(this, m, src, fresh);
     if (src === 'player') {
       this.float(m.x, m.y - 0.8 * m.size, (crit ? '✦' : '') + Math.round(dealt), crit ? '#ffdd55' : '#ffffff', crit);
+      if (crit) this.addFx('crit', m.x, m.y, String(m.size)); // sparks fly (the renderer reads the size from the tag)
       if (this.stats.lifeOnHit > 0) this.healPlayer(this.stats.lifeOnHit, false);
       this.emit('sfx', crit ? 'crit' : 'hit');
     }
