@@ -27,7 +27,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.55.0 — Day/night cycle (cosmetic, wall clock, 36 min; render/daylight.ts): the sun's colour, strength and
   direction move over the day (long shadows at dawn/dusk), moonlit nights, lamps and their glows grow after dusk, a
   dim lantern around the player at night; classic 2D gets a warm/blue tint with lamps shining through it.
-- [ ] Lit windows at night (facades: window pixels glow, emissive in 3D); a sun/moon hint on the HUD.
+- [x] v0.58.0 — Lit windows at night (additive panes + halo in 3D, glow through the tint in 2D); a sun/moon sky dial on the minimap.
+- [ ] Night 2.0: agents carry lanterns at night, chimney smoke, fireflies near water.
 - [ ] Ambient occlusion: vertex AO on voxels, darker ground at the foot of walls and houses.
 - [ ] Water polish: shore foam, lava glow (emissive), ripples as 3D rings.
 - [ ] Effects in 3D (hits, level-ups, gathering chips) instead of 2D fx; idle bob / attack lunge for models.

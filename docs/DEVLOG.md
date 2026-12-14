@@ -563,3 +563,11 @@
 - Item ids come from a per-realm counter (optional `idSeq`, `it_<n>`): same-seed realms are fully identical; old ids
   can't collide; a lost counter is rebuilt from the ids in the realm.
 - Fix: a sponsor cooldown stamped after the realm clock (damaged save) blocked sponsoring forever; it restarts on load.
+
+## v0.58.0 — 2026-12-14 — Polish: lit windows at night and a sun/moon dial
+- After dusk, house windows glow warm and fade in with the day/night cycle (`windowGlow`, `houseWindows`). In 3D they
+  are additive panes plus a soft halo that dims with the house fade; in classic 2D they shine through the night tint
+  like the lamps. Below ground nothing changes.
+- A small sky dial on the minimap's corner (ui/dayhud.ts) shows the sun or moon crossing the sky, tooltip like
+  "Night: dawn in ~6m". `npm run shot` adds `classic-2d-night`. Shots checked: town, night, classic 2D, mobile; no
+  page errors. Tests: tests/nightlights.test.ts.
