@@ -494,3 +494,11 @@
 - The trap-line sim test was luck-dependent (~2–3 lines start per 10 min, ~1 seed in 10 saw none): it now watches up
   to 40 min and stops at the first line. Trap start rate unchanged vs main (8.6% vs 8.4% per gathering pick).
 - Diag: gourd feast moves well (394 trades), pie ~3× base in one run (watch), starter draughts still cheap.
+
+## v0.51.0 — 2026-12-14 — Guilds 4.0: quest chains and guild races
+- Guilds take on themed 3-step quest chains (The Kindling Oath, Salt and Rivets…); finishing pays a bonus purse
+  (ledger `guildchain`, 40% to the bank) and +6 renown; a lapsed step breaks the chain.
+- Every ~3h two similar-sized guilds race 90 min for one objective from members' real deeds (yours too): first to the
+  mark wins renown and a bank prize (`guildrace`), else the leader wins at the bell. Offline catch-up resolves them.
+- New `questchains.ts` (own RNG), optional GuildsSave fields repaired on load, Guild Race frame and chain pips in
+  Realm › Guilds, Chronicle stories. Diag: both flows negligible. Tests: tests/guilds4.test.ts.

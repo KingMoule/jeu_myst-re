@@ -127,7 +127,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
       gear listings, ~60–90 simulated adventurers with sessions/chat/trading, rifts, goals, offline catch-up,
       save/export.
 - [x] v0.36.0 — Guilds 3.0: Guild Hall, shared guild quests, world boss crowns, long-name ellipsis.
-- [ ] Guilds 4.0: guild quest chains, inter-guild quest races, Guild Hall interior.
+- [x] v0.51.0 — Guilds 4.0: themed 3-step quest chains, inter-guild quest races (Guild Race frame, Chronicle).
+- [ ] Guilds 5.0: Guild Hall interior; the player starting a race challenge; chain themes for agents' professions.
 - [x] Agents value durability (v0.19.1): skip broken listings, vendor broken gear, (broken) tag in market.
 - [ ] Test speed: long catch-up tests (guilds2 old saves, qa4 guilds over time, economy 30 days, qa7 40 days) time
   out under load; shorten their simulated spans or speed up catchUp.
