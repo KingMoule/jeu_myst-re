@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { MAP_H, MAP_W, T, type Station, type World } from '../../game/world';
 import { DT_ROCK, DT_WALL } from '../../game/dungeon';
-import { buildStation, type Look } from './buildings3d';
+import { buildStation, chimneyOf, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
@@ -135,6 +135,10 @@ export class World3D {
   private torch = new THREE.PointLight('#ffb070', 9, 11, 1.2);
   /** Voxel particles (death bursts, gathering chips, sparks): one draw call. */
   private debris = new Debris();
+  /** Unlit particles: sparks, fireflies. */
+  private sparks = new Debris(true);
+  /** Chimney tops of the built houses (smoke), with their emit timers. */
+  private smoke: { x: number; y: number; z: number; t: number; dark: boolean }[] = [];
   private delve = false;
   private haze = new THREE.Fog('#a9bccc', 60, 160);
   /** The light of the day above ground (render/daylight.ts); set by the renderer before begin(). */
@@ -250,7 +254,7 @@ export class World3D {
     this.decalMesh.rotation.x = -Math.PI / 2;
     this.decalMesh.renderOrder = 2;
     this.scene.add(this.decalMesh);
-    this.scene.add(this.debris.mesh);
+    this.scene.add(this.debris.mesh, this.sparks.mesh);
   }
 
   /** Ground-layer canvas point for a world point. Its rows are squeezed like the view, so 2D ellipses keep their look. */
@@ -291,6 +295,8 @@ export class World3D {
     this.camY = camY;
     this.lampN = 0;
     this.debris.update(dt);
+    this.sparks.update(dt);
+    if (!delve) this.ambience(dt);
     this.adapt(dt);
     if (this.host.world !== this.world) this.resetWorld();
     const cw = this.overlay.width;
@@ -555,6 +561,7 @@ export class World3D {
     }
     this.world = this.host.world;
     this.built = [];
+    this.smoke = [];
     for (const st of this.world.stations) {
       const o = buildStation(st, this.host.look(st), this.host.facade(st));
       if (!o) continue;
@@ -566,6 +573,8 @@ export class World3D {
         if (m) for (const mm of Array.isArray(m) ? m : [m]) (mm.userData.glow ? glow : mats).add(mm);
       });
       this.built.push({ st, mats: [...mats], glow: [...glow], k: 1 });
+      const ch = chimneyOf(st);
+      if (ch) this.smoke.push({ x: ch.x, y: ch.top, z: ch.z, t: Math.random(), dark: st.id === 'forge' });
     }
   }
 
@@ -671,11 +680,53 @@ export class World3D {
     this.instance(geo, tint);
   }
 
-  /** A burst of voxel particles from world (x, y), `h` tiles above the ground. */
-  burst(x: number, y: number, h: number, colors: string[], o: BurstOpts) {
+  /** A burst of voxel particles from world (x, y), `h` tiles above the ground (`unlit`: sparks that glow). */
+  burst(x: number, y: number, h: number, colors: string[], o: BurstOpts, unlit = false) {
     const floor = this.groundAt(x, y);
-    this.debris.burst(x, floor + h * VS, y, colors, o);
-    this.debris.floorLast(o.n, floor);
+    const d = unlit ? this.sparks : this.debris;
+    d.burst(x, floor + h * VS, y, colors, o);
+    d.floorLast(o.n, floor);
+  }
+
+  /** Living touches: smoke from chimneys, fireflies over the grass near water at night. */
+  private ambience(dt: number) {
+    if (this.quality <= 0) return;
+    for (const c of this.smoke) {
+      c.t -= dt;
+      if (c.t > 0 || Math.abs(c.x - this.camX) > 22 || Math.abs(c.z - this.camY) > 18) continue;
+      c.t = 0.3 + Math.random() * 0.25;
+      const g = c.dark ? 0.2 + Math.random() * 0.08 : 0.42 + Math.random() * 0.12;
+      this.debris.emit({
+        x: c.x + (Math.random() - 0.5) * 0.1, y: c.y, z: c.z + (Math.random() - 0.5) * 0.1,
+        vx: 0.12 + Math.random() * 0.08, vy: 0.45 + Math.random() * 0.2, vz: -0.04,
+        t: 0, life: 2.4 + Math.random() * 0.8, size: 0.11, grow: 1.6, grav: -0.05, floor: -9,
+        spin: (Math.random() - 0.5) * 1.5, r: g, g: g, b: g * 1.04,
+      });
+    }
+    const night = this.day?.night ?? 0;
+    const want = night > 0.35 ? Math.round(36 * Math.min(1, (night - 0.35) / 0.4)) : 0;
+    const w = this.world;
+    if (!w || this.sparks.flies() >= want) return;
+    for (let tries = 0; tries < 6; tries++) {
+      const tx = Math.floor(this.camX + (Math.random() - 0.5) * 26);
+      const ty = Math.floor(this.camY + (Math.random() - 0.5) * 18);
+      if (tx < 2 || ty < 2 || tx >= MAP_W - 2 || ty >= MAP_H - 2) continue;
+      const t = w.tiles[w.idx(tx, ty)];
+      if (t !== T.GRASS && t !== T.DARKGRASS && t !== T.SWAMP) continue;
+      let wet = false;
+      for (let dy = -2; dy <= 2 && !wet; dy++) for (let dx = -2; dx <= 2 && !wet; dx++) wet = w.tiles[w.idx(tx + dx, ty + dy)] === T.WATER;
+      if (!wet && Math.random() > 0.15) continue; // mostly by the water, a few anywhere in the grass
+      const x = tx + Math.random();
+      const z = ty + Math.random();
+      const floor = this.groundAt(x, z);
+      const warm = Math.random() < 0.25;
+      this.sparks.emit({
+        x, y: floor + 0.25 + Math.random() * 0.6, z, vx: 0, vy: 0, vz: 0,
+        t: 0, life: 4 + Math.random() * 4, size: 0.065, grav: 0, floor, wob: 0.9, blink: 3 + Math.random() * 3, fly: true,
+        spin: Math.random() * 6, r: warm ? 1 : 0.55, g: warm ? 0.72 : 1, b: warm ? 0.18 : 0.12,
+      });
+      return;
+    }
   }
 
   /**

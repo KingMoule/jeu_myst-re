@@ -22,6 +22,24 @@ export function houseDims(st: Station) {
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
+/** Chimneys by station: x offset from the left (positive) or right (negative) wall, extra height, color. */
+const CHIMNEYS: Record<string, { dx: number; h: number; color: string }> = {
+  forge: { dx: -0.65, h: 0.75, color: '#3a3634' },
+  hearth: { dx: 0.55, h: 0.55, color: '#5a4030' },
+};
+
+/** The chimney of a house, with its top in three.js space (smoke rises from there), or null. */
+export function chimneyOf(st: Station): { x: number; z: number; top: number; h: number; color: string } | null {
+  const c = CHIMNEYS[st.id];
+  if (!c) return null;
+  const { wall, rise } = houseDims(st);
+  const Hw = wall * VS;
+  const R = rise * VS;
+  const x = c.dx < 0 ? st.bx + st.w + c.dx : st.bx + c.dx;
+  const z = (st.by + 0.2 + st.by + st.h) / 2 - 0.25;
+  return { x, z, top: Hw + R * 0.7 + c.h + 0.05, h: c.h, color: c.color };
+}
+
 /**
  * The window panes on a house's front wall, in facade pixels from the building's top-left (as drawBuilding paints
  * them). They glow warm after dusk. Empty for anything that is not a house.
@@ -246,9 +264,8 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   solid.box(W + 2 * o + 0.04, 0.07, 0.12, shadeHex(L.roof, -0.45), cx, ridge + 0.02, zm);
   solid.box(W + 2 * o, 0.05, 0.06, shadeHex(L.roof, -0.45), cx, eave - 0.01, z1 + o);
   // details by station
-  const chimney = (x: number, color: string, h = 0.55) => solid.box(0.32, R * 0.7 + h, 0.32, color, x, Hw + R * 0.35 + h / 2 + 0.05, zm - 0.25);
-  if (st.id === 'forge') chimney(x1 - 0.65, '#3a3634', 0.75);
-  if (st.id === 'hearth') chimney(x0 + 0.55, '#5a4030');
+  const ch = chimneyOf(st);
+  if (ch) solid.box(0.32, R * 0.7 + ch.h, 0.32, ch.color, ch.x, Hw + R * 0.35 + ch.h / 2 + 0.05, ch.z);
   if (st.id === 'alembic') solid.add(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 10), '#b8703a', x1 - 0.7, ridge + 0.1, zm + 0.1);
   const merged = solid.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
   if (merged) g.add(merged);

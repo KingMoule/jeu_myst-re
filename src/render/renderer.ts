@@ -1612,7 +1612,7 @@ export class Renderer implements Host3D {
     } else if (kind === 'chip') {
       t3.burst(x, y, 0.45, chipColors(tag), { n: 5, speed: 1.1, up: 2.2, life: 0.6, size: 0.06 });
     } else if (kind === 'levelup') {
-      t3.burst(x, y, 0.3, ['#ffe27a', '#fff4c0', '#ffb84a'], { n: 28, speed: 1.1, up: 3.2, life: 1.2, size: 0.07, grav: 2, glow: 1.5 });
+      t3.burst(x, y, 0.3, ['#ffe27a', '#fff4c0', '#ffb84a'], { n: 28, speed: 1.1, up: 3.2, life: 1.2, size: 0.07, grav: 2 }, true);
     }
   }
 

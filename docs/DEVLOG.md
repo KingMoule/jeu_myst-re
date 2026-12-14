@@ -633,3 +633,10 @@
   same (checked day and night, occluder fade still works). Tests: tests/parts.test.ts.
 - The QA4 "guild survives a week offline" test got a 120 s timeout: ~15 s alone, it passed the 30 s default when
   the whole suite ran in parallel on a busy machine. Offline catch-up cost grows with the population: watch it.
+
+## v0.65.0 — 2026-12-14 — Polish: chimney smoke and fireflies (local session)
+- Owner priority 2 (graphics). World3D.ambience: houses with a chimney (buildings3d `chimneyOf`, shared with the
+  model) puff voxel smoke (grows, drifts with a light wind, darker over the forge) while near the camera; at night up
+  to 36 fireflies wander over the grass, mostly within two tiles of water (blinking, unlit so they read in the dark).
+- debris.ts: particles gained grow / wob (lazy wander) / blink; a second, unlit Debris (MeshBasicMaterial) carries
+  fireflies and level-up sparks. Skipped in delves and at quality 0. Tests extended in tests/debris.test.ts.
