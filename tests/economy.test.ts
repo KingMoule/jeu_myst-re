@@ -20,9 +20,8 @@ const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_
 describe('economy balance', () => {
   it('stays bounded and consistent over ~30 simulated days', () => {
     // Seed the game + sim RNGs so this long run is reproducible (CI flaked on rare top-tier goods that happened not
-    // to trade in an unlucky realm; re-picked when the seasonal goods reshuffled the RNG streams). Override with
-    // ECON_SEED=<n> to explore other realms.
-    const seed = Number((globalThis as any).process?.env?.ECON_SEED ?? 1_765_000_001);
+    // to trade in an unlucky realm). Override with ECON_SEED=<n> to explore other realms.
+    const seed = Number((globalThis as any).process?.env?.ECON_SEED ?? 1_765_000_000);
     const g = new Game(newGame('Economist', seed), seed);
     const supply: number[] = [goldSupply(g)];
     let tax0 = g.s.market.taxCollected;

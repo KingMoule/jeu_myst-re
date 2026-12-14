@@ -15,7 +15,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Cultivation 2.0: plot click should win over passive monsters on the field; more Hearthroot uses (it sits at vendor floor); crop-based quests.
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
-- [ ] Seasonal events that change the realm.
+- [ ] Seasons 2.0: demand for seasonal tonics (agents seek them), festival events at season turns, tune restless gold (+12% total gold in one diag run); top-tier alchemy goods are seed-fragile in the 30-day economy test.
 
 
 ## Simulation / MMO feel
@@ -36,6 +36,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.25 — Seasons: four 3-day world-time seasons (boosted harvest, restless monster family, seasonal finds + tonics), agent reactions.
 - [x] v0.24 — Callings drift (agents change calling from where their gold comes from) and merchant corners on T1–T3 materials.
 - [x] v0.23 — Cultivation: Tilled Field (player + shared plots), 4 real-time crops, seeds at General Goods, 3 crop recipes; agents farm.
 - [x] v0.22.1 — QA on attunements, bonds, guild halls/contest; guild tags resolved per adventurer (name clash fixed).
