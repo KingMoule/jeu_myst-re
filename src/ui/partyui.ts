@@ -1,6 +1,6 @@
 import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
-import { PARTY_CHAT_COLOR, ROLE_INFO } from '../game/parties';
+import { COMP_TUNE, PARTY_CHAT_COLOR, ROLE_INFO, type PartyRole } from '../game/parties';
 
 /** Party invite prompt + a small party frame (members, health, leave). */
 export function mountPartyUI(g: Game) {
@@ -32,8 +32,10 @@ export function mountPartyUI(g: Game) {
 
   const P = () => g.sim.parties;
   (frame.querySelector('[data-leave]') as HTMLElement).onclick = () => P().leave();
-  g.on('partyInvite', (leader: string, size: number) => {
+  g.on('partyInvite', (leader: string, size: number, role?: PartyRole | null) => {
+    const ri = role ? ROLE_INFO[role] : null;
     inv.innerHTML = `<div style="color:${PARTY_CHAT_COLOR}"><b>${escapeHtml(leader)}</b> invites you to their party (${size}/4).</div>
+      ${ri ? `<div style="font-size:11px">They need a <b style="color:${ri.color}">${ri.icon} ${ri.name}</b>, and you fit.</div>` : ''}
       <div class="dim" style="font-size:11px">Members share kill XP nearby and fight at your side.</div>
       <div class="row"><button class="primary" data-a>Accept</button><button data-d>Decline</button></div>`;
     inv.style.display = 'block';
@@ -68,7 +70,13 @@ export function mountPartyUI(g: Game) {
         return `<div class="pm">${badge}<span style="color:${id === 'player' ? '#ffd75a' : p.color}">${id === p.members[0] ? '★ ' : ''}${nm}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, pct * 100)).toFixed(0)}%"></i></span></div>`;
       })
       .join('');
-    head.innerHTML = `<div style="color:${p.color};margin-bottom:3px">◆ Party (${p.members.length}/4)</div>`;
+    const nr = p.need ? ROLE_INFO[p.need] : null;
+    const comp = p.balanced
+      ? ` <span class="dim" style="font-size:11px;color:#ffe08a" title="A true Warden, a true Mender and a Striker: +${Math.round((COMP_TUNE.balancedFocusDmg - 1) * 100)}% damage on the elite you hunt.">· Balanced</span>`
+      : nr && p.members.length < 4
+        ? ` <span class="dim" style="font-size:11px" title="The group is looking for one.">· seeking a <span style="color:${nr.color}">${nr.name}</span></span>`
+        : '';
+    head.innerHTML = `<div style="color:${p.color};margin-bottom:3px">◆ Party (${p.members.length}/4)${comp}</div>`;
     const mine = p.roles.get('player');
     const mi = mine ? ROLE_INFO[mine] : null;
     rowsEl.innerHTML = rows + (mi ? `<div class="myrole dim">You are the <b style="color:${mi.color}">${mi.name}</b>: ${escapeHtml(mi.desc)}${g.delve ? ' (not below ground)' : ''}</div>` : '');

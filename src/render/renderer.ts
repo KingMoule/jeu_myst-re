@@ -33,6 +33,10 @@ import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, stationTo
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, type Rect } from '../game/goalmarker';
 import { NODE_DEF } from '../data/items';
+import { ROLE_INFO, type PartyRole } from '../game/parties';
+
+/** Plain text glyphs (not emoji) so they take the role colour over name tags. */
+const ROLE_GLYPH: Record<PartyRole, string> = { warden: '⬢', mender: '✚', striker: '⚔' };
 
 /** '#rrggbb' + alpha -> rgba() string. */
 function hexA(hex: string, a: number): string {
@@ -105,7 +109,7 @@ export class Renderer implements Host3D {
   private t = 0;
   private eliteTint = new WeakMap<HTMLCanvasElement, { key: string; c: HTMLCanvasElement }>();
   hover: { wx: number; wy: number } | null = null;
-  private labels: { sx: number; sy: number; text: string; color: string; sub?: string; key: string; prio: number; d: number }[] = [];
+  private labels: { sx: number; sy: number; text: string; color: string; sub?: string; key: string; prio: number; d: number; glyph?: { t: string; c: string } }[] = [];
   private labelAlpha = new Map<string, number>();
   private lowHp = 0;
   minimap: HTMLCanvasElement;
@@ -1026,7 +1030,7 @@ export class Renderer implements Host3D {
   }
 
   /** Queue a name label; `flushLabels` places them by priority so busy spots stay readable. */
-  private nameTag(x: number, y: number, text: string, color: string, sub?: string, key = text, prio = 0) {
+  private nameTag(x: number, y: number, text: string, color: string, sub?: string, key = text, prio = 0, glyph?: { t: string; c: string }) {
     if (this.zoom < 1.6) return;
     const [sx, sy] = this.worldToScreen(x, y);
     const p = this.g.p;
@@ -1034,7 +1038,7 @@ export class Renderer implements Host3D {
     const h = this.hover;
     // hovered things jump the queue, then nearer ones
     const hov = h && Math.hypot(x - h.wx, y + 1 - h.wy) < 1.2 ? -400 : 0;
-    this.labels.push({ sx, sy, text, color, sub, key, prio: prio + hov + d, d });
+    this.labels.push({ sx, sy, text, color, sub, key, prio: prio + hov + d, d, glyph });
   }
 
   /** Draw queued labels: most important first, skipping any that would overlap one already placed; fades smoothly. */
@@ -1198,7 +1202,9 @@ export class Renderer implements Host3D {
     for (const l of L) {
       seen.add(l.key);
       ctx.font = big;
-      let w = ctx.measureText(l.text).width;
+      // a role glyph (party members) sits just left of the name, in its own colour
+      const gw = l.glyph ? ctx.measureText(l.glyph.t + ' ').width : 0;
+      let w = ctx.measureText(l.text).width + gw;
       if (l.sub) {
         ctx.font = small;
         w = Math.max(w, ctx.measureText(l.sub).width);
@@ -1225,9 +1231,16 @@ export class Renderer implements Host3D {
       if (alpha < 0.03) continue;
       ctx.globalAlpha = alpha;
       ctx.font = big;
-      ctx.strokeText(l.text, l.sx, l.sy);
+      const tx = l.sx + gw / 2;
+      if (l.glyph) {
+        const gx = tx - ctx.measureText(l.text).width / 2 - gw / 2;
+        ctx.strokeText(l.glyph.t, gx, l.sy);
+        ctx.fillStyle = l.glyph.c;
+        ctx.fillText(l.glyph.t, gx, l.sy);
+      }
+      ctx.strokeText(l.text, tx, l.sy);
       ctx.fillStyle = l.color;
-      ctx.fillText(l.text, l.sx, l.sy);
+      ctx.fillText(l.text, tx, l.sy);
       if (l.sub) {
         ctx.font = small;
         ctx.strokeText(l.sub, l.sx, l.sy + lh);
@@ -1312,13 +1325,19 @@ export class Renderer implements Host3D {
     if (ppc) this.partyRing(p.x, p.y, ppc);
     const pgt = g.sim.guilds.playerGuild?.tag;
     const pname = fl ? `${fl.icon} ${p.name} ${fl.icon}` : p.name;
-    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, '#ffd75a', playerTitle(g.s) ?? undefined, 'p', -1000);
+    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, '#ffd75a', playerTitle(g.s) ?? undefined, 'p', -1000, ppc ? this.roleGlyph('player') : undefined);
     // action progress bar
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
       const need = a.type === 'gather' ? g.gatherTime(a.node, g.level(a.node.def.skill), g.stats.gatherSpeed) : a.recipe.time;
       this.hpBar(p.x, p.y + 0.15, a.timer / need, 0.8, '#e8c860');
     }
+  }
+
+  /** The party role glyph shown before a member's name tag (none outside a party). */
+  private roleGlyph(ref: string): { t: string; c: string } | undefined {
+    const r = this.g.sim.parties.roleOf(ref);
+    return r ? { t: ROLE_GLYPH[r], c: ROLE_INFO[r].color } : undefined;
   }
 
   /** An adventurer; `al` draws them as the player's companion on a delve floor instead of at their overworld spot. */
@@ -1346,7 +1365,8 @@ export class Renderer implements Host3D {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
-      this.nameTag(a.x, a.y - 1.25, (pc ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined, 'a' + a.id, pc ? -150 : 0);
+      const rg = al ? undefined : this.roleGlyph(a.id);
+      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined, 'a' + a.id, pc ? -150 : 0, rg);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4');

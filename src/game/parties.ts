@@ -9,6 +9,7 @@ import { adjustBond, affinity } from './bonds';
 import type { Game, Monster, Ref } from './game';
 import type { Runtime, Sim } from './sim';
 import { armorReduction, type AgentState } from './state';
+import { ZONES } from '../data/monsters';
 
 /**
  * Agent parties (runtime only, never saved). Combat-minded adventurers band together
@@ -42,6 +43,23 @@ export const ROLE_TUNE = {
   /** Share of the patient's max health restored per mend. */
   mendPct: 0.05,
 };
+/**
+ * Parties 4.0: composition. A "true" Mender brews well or carries a staff; a true Warden carries a sword
+ * or is clearly the sturdiest. Groups missing one go looking for it (agents first, the player when they fit),
+ * and a balanced group (true Warden + true Mender + a Striker) fights its elite a little more in step.
+ */
+export const COMP_TUNE = {
+  /** Mend score (alchemy + herbalism/2, +20 with a staff) that makes a real healer. */
+  trueMender: 20,
+  /** Leaders look for a missing role at most this often (seconds), and say so in world chat. */
+  seekEvery: 90,
+  /** Damage bonus of a balanced group's members against the elite they hunt. */
+  balancedFocusDmg: 1.06,
+  /** Recruit sort bonus (tiles) for a candidate who fills the gap. */
+  fillPull: 18,
+  /** A player who fills a gap is invited from further away. */
+  fillInviteRange: 24,
+};
 /** Rare materials: tier 3+ drops worth this much are rolled for in a party (boss spoils are per contributor). */
 export const RARE_MAT_VALUE = 90;
 /** A party rolls for materials at most this often (seconds); in between, finders keep them. */
@@ -66,11 +84,17 @@ export interface Party {
   tauntAt: number;
   mendAt: number;
   matRollAt: number;
+  /** Parties 4.0: the role the group lacks (refreshed with roles), when it last called for one, and balance. */
+  need: PartyRole | null;
+  seekAt: number;
+  balanced: boolean;
 }
 
 export interface PartyInvite {
   party: Party;
   expires: number;
+  /** The role the group hopes the player fills (Parties 4.0). */
+  role?: PartyRole | null;
 }
 
 const PARTY_COLORS = ['#7dffb0', '#ffb347', '#c89bff', '#6fe3ff', '#ff8fb8', '#e6ff6f', '#ffd36f', '#8fb8ff'];
@@ -104,6 +128,10 @@ const LINES = {
   matWin: ['Rolled {n} for {q}[{item}]. Into my bag it goes.', '{n} on {q}[{item}]! Mine.', '{q}[{item}] with a {n}. I\'ll put it to use.'],
   roles: ['{w} holds them, {m} keeps us standing, the rest of us hit hard.', 'Roles: {w} up front, {m} on mending. Let\'s go.', '{w}, you tank. {m}, keep us alive. Everyone else, swing.'],
   rolesNoMend: ['{w} holds them, everyone else hits hard.', '{w} up front, rest of us on damage.', '{w}, you take the hits. We\'ll do the rest.'],
+  lfm: ['LFM: a {role} for the {target} hunt. Anyone?', 'Looking for a {role} for {target}, we have a spot.', 'Need a {role}! Heading for {target}, /w {name}.', '{role} wanted for {target}. Friendly group, fair rolls.'],
+  filled: ['Found our {role}: {name}. Welcome!', 'Finally, a {role}! Glad to have you, {name}.', '{name} is our {role} now. We\'re complete.'],
+  inviteRole: ['{p}, we need a {role} and you look the part. Join us?', 'hey {p}, short a {role}. want in?', '{p}! You\'d make a fine {role}. We have a spot.'],
+  balancedKill: ['Textbook. That\'s how a full group takes {mob}.', '{mob} down. Wall, mender, blades: it works.', 'Clean kill on {mob}. Good roles, everyone.'],
   taunt: ['Over here, {mob}!', 'Eyes on me, {mob}!', 'I\'ve got {mob}, back off it.'],
 };
 
@@ -166,8 +194,12 @@ export class Parties {
     return this.byMember.get(ref)?.roles.get(ref) ?? null;
   }
   /** Damage dealt multiplier from the party role (strikers hit harder). */
-  dmgMul(ref: Ref): number {
-    return this.roleOf(ref) === 'striker' && this.roleActive(ref) ? ROLE_TUNE.strikerDmg : 1;
+  dmgMul(ref: Ref, m?: Monster): number {
+    let mul = this.roleOf(ref) === 'striker' && this.roleActive(ref) ? ROLE_TUNE.strikerDmg : 1;
+    // a balanced group fights its hunted elite a little more in step
+    const p = m ? this.byMember.get(ref) : null;
+    if (p && p.balanced && p.focus === m && this.roleActive(ref)) mul *= COMP_TUNE.balancedFocusDmg;
+    return mul;
   }
   /** Damage taken multiplier from the party role (wardens shrug off a little). */
   takenMul(ref: Ref): number {
@@ -178,28 +210,37 @@ export class Parties {
     return ref !== 'player' || !this.g.delve;
   }
 
-  /** Recompute roles from gear and skills: the toughest guards, the best brewer/staff mends (3+), the rest strike. */
-  assignRoles(p: Party) {
-    const info = p.members.map((ref) => {
-      let armor = 0, maxHp = 0, weapon = 'sword', brew = 0;
-      if (ref === 'player') {
-        const st = this.g.stats;
+  /** How well `ref` would guard and mend (the role scores). */
+  roleScores(ref: Ref): { ref: Ref; guard: number; mend: number; sword: boolean } {
+    let armor = 0, maxHp = 0, weapon = 'sword', brew = 0;
+    if (ref === 'player') {
+      const st = this.g.stats;
+      armor = st.armor;
+      maxHp = st.maxHp;
+      weapon = st.weapon;
+      brew = this.g.level('alchemy') + this.g.level('herbalism') * 0.5;
+    } else {
+      const a = this.sim.byId(ref);
+      if (a) {
+        const st = this.sim.stats(a);
         armor = st.armor;
         maxHp = st.maxHp;
         weapon = st.weapon;
-        brew = this.g.level('alchemy') + this.g.level('herbalism') * 0.5;
-      } else {
-        const a = this.sim.byId(ref);
-        if (a) {
-          const st = this.sim.stats(a);
-          armor = st.armor;
-          maxHp = st.maxHp;
-          weapon = st.weapon;
-          brew = levelForXp(a.xp.alchemy) + levelForXp(a.xp.herbalism) * 0.5;
-        }
+        brew = levelForXp(a.xp.alchemy) + levelForXp(a.xp.herbalism) * 0.5;
       }
-      return { ref, guard: armor + maxHp * 0.15 + (weapon === 'sword' ? 15 : 0), mend: brew + (weapon === 'staff' ? 20 : 0) };
-    });
+    }
+    return { ref, guard: armor + maxHp * 0.15 + (weapon === 'sword' ? 15 : 0), mend: brew + (weapon === 'staff' ? 20 : 0), sword: weapon === 'sword' };
+  }
+
+  /** Would `ref` fill this missing role? */
+  fills(ref: Ref, role: PartyRole): boolean {
+    const s = this.roleScores(ref);
+    return role === 'mender' ? s.mend >= COMP_TUNE.trueMender : role === 'warden' ? s.sword : true;
+  }
+
+  /** Recompute roles from gear and skills: the toughest guards, the best brewer/staff mends (3+), the rest strike. */
+  assignRoles(p: Party) {
+    const info = p.members.map((ref) => this.roleScores(ref));
     const roles = new Map<Ref, PartyRole>();
     const byGuard = [...info].sort((x, y) => y.guard - x.guard || (x.ref < y.ref ? -1 : 1));
     if (byGuard.length) roles.set(byGuard[0].ref, 'warden');
@@ -209,6 +250,13 @@ export class Parties {
     for (const x of info) if (!roles.has(x.ref)) roles.set(x.ref, 'striker');
     const before = p.roles;
     p.roles = roles;
+    // what the group lacks: a real healer first, then someone with a sword up front
+    const w = byGuard[0];
+    const mender = [...roles].find(([, r]) => r === 'mender')?.[0];
+    const mendOk = !!mender && info.find((x) => x.ref === mender)!.mend >= COMP_TUNE.trueMender;
+    const wardOk = !!w && w.sword;
+    p.need = !mendOk ? 'mender' : !wardOk ? 'warden' : null;
+    p.balanced = info.length >= 3 && mendOk && wardOk && [...roles.values()].includes('striker');
     if (p.members.includes('player') && before.get('player') !== roles.get('player')) {
       const r = ROLE_INFO[roles.get('player')!];
       this.g.toast(`Party role: ${r.icon} ${r.name}`, r.color);
@@ -470,14 +518,46 @@ export class Parties {
   private recruit(p: Party) {
     const l = this.leaderAgent(p);
     if (!l || p.goal === 'rift') return;
-    const a = this.candidates(l)[0];
+    const need = p.members.length >= 2 ? p.need : null;
+    let cands = this.candidates(l);
+    if (need) {
+      // prefer whoever fills the gap (a stable sort keeps the guild/friend/distance order otherwise)
+      const pull = (a: AgentState) => (this.fills(a.id, need) ? -1 : 0);
+      cands = [...cands].sort((x, y) => pull(x) - pull(y));
+      if (!cands.length || !this.fills(cands[0].id, need)) {
+        this.callForRole(p, l, need);
+        // the last spot is kept for the missing role
+        if (p.members.length >= 3) return;
+      }
+    }
+    const a = cands[0];
     if (!a) return;
+    const filled = !!need && this.fills(a.id, need);
     p.members.push(a.id);
     this.byMember.set(a.id, p);
     this.sim.bonds?.onParty(this.agentsOf(p));
     this.assignRoles(p);
     a.task = { kind: 'fight', until: p.until };
-    this.partyChat(p, l, this.pick(LINES.recruit, { name: a.name }), true);
+    if (filled && need) {
+      this.partyChat(p, l, this.pick(LINES.filled, { name: a.name, role: ROLE_INFO[need].name }));
+      this.g.emit('partyFilled', p.id, a.id, need);
+    } else this.partyChat(p, l, this.pick(LINES.recruit, { name: a.name }), true);
+  }
+
+  /** What a group is out for, in a few words (an elite's name, else the leader's zone). */
+  private targetLabel(p: Party, l: AgentState) {
+    return p.focus && !p.focus.dead ? p.focus.name : ZONES[this.g.world.zoneAt(l.x, l.y)]?.name ?? 'the wilds';
+  }
+
+  /** No one nearby fills the gap: the leader asks the realm (world chat, throttled per party). */
+  private callForRole(p: Party, l: AgentState, need: PartyRole) {
+    const now = this.g.now;
+    if (now < p.seekAt) return;
+    p.seekAt = now + COMP_TUNE.seekEvery * this.r.range(0.9, 1.3);
+    this.g.emit('partyLfm', p.id, need);
+    if (this.sim.isQuiet) return;
+    l.lastChat = now;
+    this.g.say(l.name, this.pick(LINES.lfm, { role: ROLE_INFO[need].name, target: this.targetLabel(p, l), name: l.name }), 'world');
   }
 
   /** Parties look for a known elite they can take. */
@@ -531,7 +611,7 @@ export class Parties {
     const goal: PartyGoal = leader.task.kind === 'rift' && R.active ? 'rift' : 'hunt';
     const used = new Set(this.list.map((p) => p.color));
     const color = PARTY_COLORS.find((c) => !used.has(c)) ?? this.r.pick(PARTY_COLORS);
-    const p: Party = { id: this.nextId++, members: members.map((a) => a.id), color, goal, formedAt: g.now, until: g.now + this.r.range(300, 720), focus: null, engaged: false, lastChat: -999, roles: new Map(), tauntAt: 0, mendAt: 0, matRollAt: -999 };
+    const p: Party = { id: this.nextId++, members: members.map((a) => a.id), color, goal, formedAt: g.now, until: g.now + this.r.range(300, 720), focus: null, engaged: false, lastChat: -999, roles: new Map(), tauntAt: 0, mendAt: 0, matRollAt: -999, need: null, seekAt: 0, balanced: false };
     this.list.push(p);
     this.sim.bonds?.onParty(members);
     for (const a of members) {
@@ -610,6 +690,11 @@ export class Parties {
       }
     }
     if (p.focus === m) {
+      if (p.balanced) {
+        const l = this.leaderAgent(p);
+        if (l) this.partyChat(p, l, this.pick(LINES.balancedKill, { mob: m.name }), true);
+        this.g.emit('partyBalancedKill', p.id, m.name);
+      }
       p.focus = null;
       p.goal = 'hunt';
     }
@@ -725,22 +810,27 @@ export class Parties {
     const g = this.g;
     if (this.invite || this.playerParty || g.delve || g.world.inTown(g.p.x, g.p.y)) return;
     const pl = g.level('combat');
+    const fit = (p: Party) => !!p.need && this.fills('player', p.need);
     const cands = this.list.filter((p) => {
       if (p.members.length >= 4 || p.goal === 'rift') return false;
       const l = this.leaderAgent(p);
-      return !!l && dist(l.x, l.y, g.p.x, g.p.y) < 16 && Math.abs(levelForXp(l.xp.combat) - pl) <= 10;
+      // a group short a role the player fills reaches a little further for them
+      return !!l && dist(l.x, l.y, g.p.x, g.p.y) < (fit(p) ? COMP_TUNE.fillInviteRange : 16) && Math.abs(levelForXp(l.xp.combat) - pl) <= 10;
     });
     if (!cands.length) return;
-    this.sendInvite(this.r.pick(cands));
+    const wanted = cands.filter(fit);
+    this.sendInvite(this.r.pick(wanted.length ? wanted : cands));
   }
 
   /** Offer the player a spot in party `p` (exposed for tests). */
   sendInvite(p: Party) {
     const l = this.leaderAgent(p);
     if (!l || this.playerParty) return;
-    this.invite = { party: p, expires: this.g.now + 25 };
-    this.partyChat({ ...p, members: [...p.members, 'player'] }, l, this.pick(LINES.invite, { p: this.g.p.name }));
-    this.g.emit('partyInvite', l.name, p.members.length);
+    const role = p.need && this.fills('player', p.need) ? p.need : null;
+    this.invite = { party: p, expires: this.g.now + 25, role };
+    const line = role ? this.pick(LINES.inviteRole, { p: this.g.p.name, role: ROLE_INFO[role].name }) : this.pick(LINES.invite, { p: this.g.p.name });
+    this.partyChat({ ...p, members: [...p.members, 'player'] }, l, line);
+    this.g.emit('partyInvite', l.name, p.members.length, role);
     this.g.emit('sfx', 'coin');
   }
 
