@@ -16,6 +16,7 @@ import { floorPalette } from '../game/dungeon';
 import { itemColor } from '../game/sets';
 import { drawFieldSoil, fieldDrawables } from './field';
 import { warrenDrawables } from './trapping';
+import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, type HoverHit, type HoverKind } from './hover';
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
@@ -167,8 +168,16 @@ export class Renderer implements Host3D {
   private glowDisc: HTMLCanvasElement | null = null;
   /** Effects already turned into 3D particles. */
   private fxSeen = new WeakSet<object>();
-  /** What a click would hit right now (a monster or a gathering node), for the hover highlight. */
+  /** What a click would hit right now (filled in place by pickHover), for the hover highlight and the cursor. */
+  private pick: HoverHit = newHoverHit();
   private hot: object | null = null;
+  /** The kind of the thing being highlighted while drawSprite runs (its tint). */
+  private hlKind: HoverKind = 'foe';
+  private hlCol = new Color();
+  /** Classic 2D: each sprite's silhouette in a hover colour, built once. */
+  private hlSil = new WeakMap<HTMLCanvasElement, Partial<Record<HoverKind, HTMLCanvasElement>>>();
+  /** The CSS cursor last set on the canvas (changed only when it differs). */
+  private cursor = '';
   /** Light glows, drawn after the world (and after the classic-2D night tint, so lamps shine through it). */
   private glows: { x: number; y: number; r: number; rgb: string; k: number }[] = [];
   private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string }[]>; minimapBase: HTMLCanvasElement }>();
@@ -716,6 +725,7 @@ export class Renderer implements Host3D {
     const gm = this.updateGoalMarker(dt);
     if (gm) this.onGround((ctx, s) => this.goalRing(ctx, s, gm));
 
+    this.hoverPick();
     // ground loot
     for (const l of g.loot) {
       if (l.x < wx0 - 1 || l.x > wx1 + 1 || l.y < wy0 - 1 || l.y > wy1 + 1) continue;
@@ -742,7 +752,11 @@ export class Renderer implements Host3D {
         ctx.arc(sx, sy, s * 0.1, 0, Math.PI * 2);
         ctx.arc(sx + s * 0.12, sy + s * 0.04, s * 0.08, 0, Math.PI * 2);
         ctx.fill();
-      } else if (three) this.drawSprite(lootSprite(color), l.x, l.y + 0.3);
+      } else if (three) {
+        this.hl = this.hlFor(l);
+        this.drawSprite(lootSprite(color), l.x, l.y + 0.3);
+        this.hl = 0;
+      }
       else {
         const spr = lootSprite(color);
         const bw = spr.width * this.zoom;
@@ -760,7 +774,6 @@ export class Renderer implements Host3D {
       }
     }
 
-    this.hot = this.hoverPick();
     // ---- y-sorted drawables
     type D = { y: number; f: () => void };
     const list: D[] = [];
@@ -777,7 +790,7 @@ export class Renderer implements Host3D {
       list.push({ y: n.y + 0.95, f: () => this.drawNode(n) });
     }
     for (const d of fieldDrawables(g, (spr, x, y) => this.drawSprite(spr, x, y))) list.push(d);
-    for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
+    for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawWarrenPart(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     for (const d of campDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y, 1, 1, undefined, THIN), (text, x, y, col) => this.badge(text, x, y, col), this.t)) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
     if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
@@ -867,33 +880,25 @@ export class Renderer implements Host3D {
     }
     ctx.restore();
 
-    // hover tooltip for monsters
-    if (this.hover) {
-      const { wx, wy } = this.hover;
-      const m = g.monsters.find((m) => !m.dead && Math.hypot(m.x - wx, m.y - 0.3 * m.size - wy) < 0.8 * m.size);
-      if (m) this.canvas.style.cursor = 'crosshair';
-      else {
-        const ti = g.world.idx(Math.floor(wx), Math.floor(wy));
-        const node = g.world.nodeAt.get(ti);
-        const wr = g.delve ? undefined : g.world.warrenAt?.get(ti);
-        this.canvas.style.cursor = node || wr ? 'pointer' : 'default';
-        if (wr) {
-          const t = TRAP_TIER[wr.tier];
-          const s = snareAt(g, wr.i);
-          const now = Date.now();
-          let line = `Lv ${t.level} · click to set a snare`;
-          if (g.level('trapping') < t.level) line = `Needs Trapping ${t.level}`;
-          if (s) {
-            const n = snareCatches(s, t, now);
-            const nx = snareNext(s, t, now);
-            const nm = s.k ? MAT[s.k].name : 'Your snare';
-            line = n > 0 ? `${nm}: ${n} catch${n > 1 ? 'es' : ''}${nx ? ` · next in ${Math.ceil(nx / 60)}m` : ' · full'} · click to collect` : `${nm}: next catch in ${Math.ceil(nx / 60)}m · click to lift`;
-          }
-          this.badge(t.name, wr.x + 0.5, wr.y - 0.7, '#e8d8a8');
-          this.badge(line, wr.x + 0.5, wr.y - 0.25, '#cfc6b0');
-          const rl = raidLabel(g, wr.i);
-          if (rl) this.badge(`${rl} · drive them off for the spoils`, wr.x + 0.5, wr.y - 1.15, RAID_COLOR);
+    // hover badge for trapping warrens (the cursor is set by hoverPick, only when it changes)
+    if (this.hover && !g.delve && this.pick.kind === 'gather') {
+      const wr = g.world.warrenAt?.get(g.world.idx(Math.floor(this.hover.wx), Math.floor(this.hover.wy)));
+      if (wr && wr === this.hot) {
+        const t = TRAP_TIER[wr.tier];
+        const s = snareAt(g, wr.i);
+        const now = Date.now();
+        let line = `Lv ${t.level} · click to set a snare`;
+        if (g.level('trapping') < t.level) line = `Needs Trapping ${t.level}`;
+        if (s) {
+          const n = snareCatches(s, t, now);
+          const nx = snareNext(s, t, now);
+          const nm = s.k ? MAT[s.k].name : 'Your snare';
+          line = n > 0 ? `${nm}: ${n} catch${n > 1 ? 'es' : ''}${nx ? ` · next in ${Math.ceil(nx / 60)}m` : ' · full'} · click to collect` : `${nm}: next catch in ${Math.ceil(nx / 60)}m · click to lift`;
         }
+        this.badge(t.name, wr.x + 0.5, wr.y - 0.7, '#e8d8a8');
+        this.badge(line, wr.x + 0.5, wr.y - 0.25, '#cfc6b0');
+        const rl = raidLabel(g, wr.i);
+        if (rl) this.badge(`${rl} · drive them off for the spoils`, wr.x + 0.5, wr.y - 1.15, RAID_COLOR);
       }
     }
     // vignette
@@ -984,7 +989,13 @@ export class Renderer implements Host3D {
   /** `tint` (3D only) multiplies the model's colours: above 1 it glows (hit flash). */
   private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color, vox?: VoxelOpts) {
     if (this.three) {
-      if (this.hl > 0) tint = (tint ? tint.clone() : new Color(1, 1, 1)).multiplyScalar(1 + this.hl);
+      if (this.hl > 0) {
+        // brighten towards the kind's hue (reused colour: no allocation per frame)
+        const k = HOVER_RGB[this.hlKind];
+        const c = this.hlCol.setRGB(1 + this.hl * k[0], 1 + this.hl * k[1], 1 + this.hl * k[2]);
+        if (tint) c.multiply(tint);
+        tint = c;
+      }
       return this.three.sprite(spr, x, y, scaleMul, alpha, tint, vox);
     }
     const ctx = this.ctx;
@@ -995,29 +1006,53 @@ export class Renderer implements Host3D {
     if (alpha !== 1) ctx.globalAlpha = alpha;
     ctx.drawImage(spr, Math.round(sx - w / 2), Math.round(sy - h), w, h);
     if (this.hl > 0) {
-      // the same sprite again, added on top: a soft brightening
+      // the sprite's silhouette in the kind's colour, added on top: a soft tinted brightening
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(1, this.hl * 0.8) * alpha;
-      ctx.drawImage(spr, Math.round(sx - w / 2), Math.round(sy - h), w, h);
+      ctx.globalAlpha = Math.min(1, this.hl * 1.05) * alpha;
+      ctx.drawImage(this.silhouette(spr, this.hlKind), Math.round(sx - w / 2), Math.round(sy - h), w, h);
       ctx.globalCompositeOperation = 'source-over';
     }
     if (alpha !== 1 || this.hl > 0) ctx.globalAlpha = 1;
   }
 
-  /** What a click would hit right now (mirrors Game.clickWorld): a monster first, else the gathering node there. */
-  private hoverPick(): object | null {
+  /** What a click would hit right now (mirrors Game.clickWorld via pickHover); also sets the canvas cursor. */
+  private hoverPick() {
     const h = this.hover;
-    if (!h) return null;
-    const g = this.g;
-    let best: Monster | null = null;
-    let bd = 0.9;
-    for (const m of g.monsters) {
-      if (m.dead) continue;
-      const d = Math.hypot(m.x - h.wx, m.y - 0.3 * m.size - h.wy) / m.size;
-      if (d < bd) ((bd = d), (best = m));
+    const p = h ? pickHover(this.g, h.wx, h.wy, this.pick) : ((this.pick.kind = null), (this.pick.obj = null), this.pick);
+    this.hot = p.obj;
+    if (p.kind) this.hlKind = p.kind;
+    const cur = p.kind ? HOVER_CURSOR[p.kind] : '';
+    if (cur !== this.cursor) {
+      this.cursor = cur;
+      this.canvas.style.cursor = cur;
     }
-    if (best || g.delve) return best;
-    return g.world.nodeAt.get(g.world.idx(Math.floor(h.wx), Math.floor(h.wy))) ?? null;
+  }
+
+  /** A sprite's shape filled with a hover colour (cached per sprite and kind). */
+  private silhouette(spr: HTMLCanvasElement, kind: HoverKind): HTMLCanvasElement {
+    let e = this.hlSil.get(spr);
+    if (!e) this.hlSil.set(spr, (e = {}));
+    let c = e[kind];
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = spr.width;
+      c.height = spr.height;
+      const x = c.getContext('2d')!;
+      x.drawImage(spr, 0, 0);
+      x.globalCompositeOperation = 'source-in';
+      x.fillStyle = HOVER_CSS[kind];
+      x.fillRect(0, 0, c.width, c.height);
+      e[kind] = c;
+    }
+    return c;
+  }
+
+  /** A warren's mound or snare: highlighted when that warren (the tile it stands on) is under the cursor. */
+  private drawWarrenPart(spr: HTMLCanvasElement, x: number, y: number) {
+    const w = this.hot;
+    if (w && this.pick.kind === 'gather' && this.g.world.warrenAt?.get(this.g.world.idx(Math.floor(x), Math.floor(y))) === w) this.hl = this.hlFor(w);
+    this.drawSprite(spr, x, y);
+    this.hl = 0;
   }
 
   /** The highlight strength for `o` this frame: a gentle pulse when it is under the cursor. */

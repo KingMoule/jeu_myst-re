@@ -1,0 +1,74 @@
+import type { Game } from '../game/game';
+import { delveInteractAt } from '../game/dungeon';
+
+/** What sort of thing sits under the cursor: drives the hover tint and the mouse cursor. */
+export type HoverKind = 'foe' | 'gather' | 'loot' | 'friend' | 'door';
+
+/** A reusable pick result (filled in place: no per-frame allocation). `obj` is null for doors (no entity). */
+export interface HoverHit {
+  kind: HoverKind | null;
+  obj: object | null;
+}
+
+export const newHoverHit = (): HoverHit => ({ kind: null, obj: null });
+
+/** CSS cursor over the game canvas for each kind ('' = the page default). */
+export const HOVER_CURSOR: Record<HoverKind, string> = {
+  foe: 'crosshair',
+  gather: 'pointer',
+  loot: 'pointer',
+  friend: 'pointer',
+  door: 'pointer',
+};
+
+/** Additive tint per kind, as RGB weights: a warm red for foes, gold for resources, a cool blue for friendly places. */
+export const HOVER_RGB: Record<HoverKind, readonly [number, number, number]> = {
+  foe: [1.5, 0.45, 0.36],
+  gather: [1.35, 1.1, 0.42],
+  loot: [1.25, 1.15, 0.65],
+  friend: [0.6, 0.9, 1.45],
+  door: [0.6, 0.9, 1.45],
+};
+
+/** The same tints as CSS colours, for the classic-2D additive glow. */
+export const HOVER_CSS: Record<HoverKind, string> = {
+  foe: '#c8463c',
+  gather: '#c8a848',
+  loot: '#b8a870',
+  friend: '#4a7ac8',
+  door: '#4a7ac8',
+};
+
+const set = (out: HoverHit, kind: HoverKind | null, obj: object | null) => ((out.kind = kind), (out.obj = obj), out);
+
+/**
+ * What a click at (wx, wy) would act on, in Game.clickWorld's order: a delve door, a monster, ground loot,
+ * a gathering node, a trapping warren, then a station. Keep the two in step.
+ */
+export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): HoverHit {
+  if (delveInteractAt(g, wx, wy)) return set(out, 'door', null);
+  const tx = Math.floor(wx);
+  const ty = Math.floor(wy);
+  let best: Game['monsters'][number] | null = null;
+  let bd = 0.9;
+  for (const m of g.monsters) {
+    if (m.dead) continue;
+    const d = Math.hypot(m.x - wx, m.y - 0.3 * m.size - wy) / m.size;
+    if (d < bd) ((bd = d), (best = m));
+  }
+  // a calm creature over the Tilled Field does not take the click (see clickWorld)
+  if (best && !best.boss && best.def.aggro <= 0 && best.target !== 'player') {
+    for (const s of g.world.stations)
+      if (s.id === 'field' && tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h) best = null;
+  }
+  if (best) return set(out, 'foe', best);
+  for (const l of g.loot) if (Math.hypot(l.x - wx, l.y - wy) < 0.7) return set(out, 'loot', l);
+  if (g.delve) return set(out, null, null);
+  const i = g.world.idx(tx, ty);
+  const node = g.world.nodeAt.get(i);
+  if (node) return set(out, node.charges > 0 ? 'gather' : null, node.charges > 0 ? node : null);
+  const wr = g.world.warrenAt?.get(i);
+  if (wr) return set(out, 'gather', wr);
+  for (const s of g.world.stations) if (tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h) return set(out, 'friend', s);
+  return set(out, null, null);
+}

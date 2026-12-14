@@ -604,6 +604,15 @@ function interactAt(g: Game, wx: number, wy: number): { kind: Interact; x: numbe
   return null;
 }
 
+/** Whether a click at (wx, wy) would hit a delve door/stair/chest (no allocation: the renderer's hover asks every frame). */
+export function delveInteractAt(g: Game, wx: number, wy: number): boolean {
+  const run = g.delve;
+  if (!run) return nearAt(wx, wy, delveEntrance(g.world));
+  const f = run.floor;
+  return nearAt(wx, wy, f.start) || nearAt(wx, wy, f.stairs) || (!run.chestOpened && nearAt(wx, wy, f.chest));
+}
+const nearAt = (wx: number, wy: number, t: readonly [number, number] | number[]) => Math.abs(wx - (t[0] + 0.5)) < 1 && wy > t[1] - 1.2 && wy < t[1] + 1.2;
+
 /** Hook from Game.clickWorld. Returns true when the click was consumed. */
 export function delveClick(g: Game, wx: number, wy: number): boolean {
   pending.delete(g);

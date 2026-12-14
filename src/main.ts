@@ -294,6 +294,7 @@ async function boot() {
     const [wx, wy] = renderer.screenToWorld(e.clientX, e.clientY);
     renderer.hover = { wx, wy };
   });
+  canvas.addEventListener('mouseleave', () => (renderer.hover = null));
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener(
     'wheel',
