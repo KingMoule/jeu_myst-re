@@ -223,7 +223,7 @@ export class UI {
     }
     return id;
   }
-  private showTip(id: string, x: number, y: number) {
+  showTip(id: string, x: number, y: number) {
     const fn = this.tipCache.get(id);
     if (!fn) return;
     const tip = $('#tip');
@@ -1280,7 +1280,9 @@ export class UI {
   help() {
     this.modal(
       `<h1 class="title">How to play</h1>
-      <p><span class="kbd">Left click</span> move, attack, gather, talk to buildings · <span class="kbd">WASD</span> / arrows move<br>
+      <p class="touch-help"><span class="kbd">Tap</span> move, attack, gather, talk to buildings · <span class="kbd">Drag</span> walk · <span class="kbd">Pinch</span> zoom<br>
+      <span class="kbd">Long-press</span> an item for its menu · <span class="kbd">Tap</span> any icon to see its details · bottom bar: techniques, eat, draught</p>
+      <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to buildings · <span class="kbd">WASD</span> / arrows move<br>
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
       <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close</p>
       <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
