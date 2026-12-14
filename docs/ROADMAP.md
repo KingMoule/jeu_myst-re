@@ -57,7 +57,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Tune parties: more 3–4 member groups, fewer elite engagements per minute; party loot rolls.
 
 - [x] v0.29.0 — Bonds 2.0: grudge challenges (bouts, gathering races, wagers), loans between friends, player hunting contests.
-- [ ] Bonds 3.0: friends lending to the player, grudge feuds between guilds, goals for houses/guild halls.
+- [x] v0.42.0 — Bonds 3.0: friends' interest-free loans to the player, guild feuds from cross-guild grudges.
+- [ ] Bonds 4.0: friends lending items, goals for houses/guild halls, feud wagers/truces.
 - [ ] Merchants 2.0: player-run corners, a Realm panel listing past corners, rivals breaking each other's corners.
 - [ ] Low-tier demand: new agents keep arriving and buy starter goods; tune T1 prices.
 
