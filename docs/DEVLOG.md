@@ -421,3 +421,4 @@
   (≤1.8× base); the player attends (+4) and gives (capped) for standing and a small thank-you. Chronicle stories.
 - Every patron title carries a perk (reward +10% gold, xp +20%, calm: no rival cooling, host: gathering bonuses).
 - New `gatherings.ts` (own RNG), optional ContractsState fields repaired on load. Contracts ≈1.1% of gold in (diag).
+- Fix: the Bonds 3.0 feud test seeded its realm through the Game constructor (it flaked ~1 run in 3).

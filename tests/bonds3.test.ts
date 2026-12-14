@@ -13,7 +13,7 @@ import type { AgentState } from '../src/game/state';
 const SEED = 7319;
 
 function game(): Game {
-  const g = new Game(newGame('Tester', SEED));
+  const g = new Game(newGame('Tester', SEED), SEED);
   const r = new RNG(SEED);
   g.sim.r = r;
   for (const k of ['ties', 'bonds', 'parties', 'guilds', 'merchants']) (g.sim as any)[k].r = r;
