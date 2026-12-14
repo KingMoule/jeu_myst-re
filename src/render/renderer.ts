@@ -24,7 +24,7 @@ import { snareAt, snareCatches, snareNext } from '../game/trapping';
 import { wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { Color } from 'three';
-import { World3D, type Host3D } from './three/world3d';
+import { World3D, windAt, type Host3D } from './three/world3d';
 import { PX, type VoxelOpts } from './three/voxel';
 import { VS } from './three/consts';
 import { WATER_Y } from './three/water';
@@ -285,6 +285,8 @@ export class Renderer implements Host3D {
   /** Monsters drawn last frame (their look, kept to topple them when they die) and the falling dead. */
   private drawnMons = new Map<Monster, Fallen>();
   private drawnAgents = new Map<string, Fallen>();
+  /** Banner cloth phase: advances faster in the gusts. */
+  private flap = 0;
   private corpses: Fallen[] = [];
   private frameNo = 0;
   private corpseDelve = false;
@@ -794,6 +796,7 @@ export class Renderer implements Host3D {
     const g = this.g;
     const ctx = this.ctx;
     this.t += dt;
+    this.flap += dt * (1.2 + 2.6 * windAt(this.t));
     this.frameDt = dt;
     this.syncWorld();
     this.binDecor();
@@ -1325,7 +1328,8 @@ export class Renderer implements Host3D {
         return;
       }
       case 'banner':
-        return this.drawSprite(bannerSprite(Math.floor(this.t * 2.5 + x * 1.3), x < TOWN_X), cx, by, 1, 1, undefined, THIN);
+        // the cloth flaps faster in the gusts (the same wind the trees bend in)
+        return this.drawSprite(bannerSprite(Math.floor(this.flap + x * 1.3), x < TOWN_X), cx, by, 1, 1, undefined, THIN);
     }
   }
 

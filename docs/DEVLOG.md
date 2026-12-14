@@ -883,3 +883,9 @@
   and a matching depth material so shadows sway too. Bend = sway × height² × gust, phase from the instance's place,
   gusts from `windAt` (0.55..1). Trees ~1 px at the crown, small plants more; swaying models stay out of the shared
   batch. tests/wind.test.ts.
+
+## vNEXT — 2026-12-14 — Polish: leaves in the gusts (local session)
+- Owner priority 2 (graphics). In strong gusts (`windAt` > 0.78) oaks near the view shed leaves: 5 greens/yellowed
+  tones, debris particles that drift with the wind, flutter (wob) and settle on the ground (`leafRate`: up to ~5 a
+  second at quality 2, half at 1, none at 0; oaks bucketed per 8×8-tile cell once per world). Banners' cloth flaps
+  faster in the gusts (a phase advanced by the same wind), in both views. tests/wind.test.ts.
