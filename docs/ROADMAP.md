@@ -62,6 +62,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
 - [x] v0.31.2 — QA on purses, ties timers, re-attune guards, trap lines (tests/qa9.test.ts).
+- [x] v0.41.1 — QA on granary calls, seasons, raids, season-turn catch-up (tests/qa12.test.ts).
+- [ ] Sapgold Bead still slides to its vendor floor within a day for some seeds (7, 42): seasonal-goods sinks.
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done

@@ -382,3 +382,10 @@
 - Adaptive quality (pixel ratio, shadow map, then shadows off) when frames stay slow; WebGL missing -> classic 2D.
   Settings: "Classic 2D graphics". Picking unprojects onto the ground plane (checked: clicking a tree starts chopping).
 - The 7-day catch-up test got a 60s timeout (it takes ~25s when the whole suite runs in parallel).
+
+## v0.41.1 — 2026-12-14 — QA12: granary calls, seasons, raids, offline across a season turn
+- tests/qa12.test.ts: 8 seeded scenarios (old saves missing granary/season fields, repairs, 3.5 days offline across a
+  season turn, stale seasonal call taken down, forced warren raids + mid-raid save, determinism, player answers a call,
+  Chronicle never prints NaN). No src bugs found.
+- The Sapgold market test is now really deterministic: seeded through the Game constructor (swapping `sim.r` later left
+  bonds/ties/merchants/parties/guilds time-seeded). Some seeds still slide Sapgold Bead to its floor (roadmap).
