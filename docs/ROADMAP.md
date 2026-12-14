@@ -24,8 +24,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] UI pass: one type scale, consistent panel headers, spacing and buttons across panels.
 - [ ] Tooltips: compare with equipped gear, clearer stat colours, key hints.
 - [x] v0.47.0 — HUD feel: sliding HP bar with damage chip, smooth XP bar, low-health vignette pulse.
-- [ ] HUD 2: XP/level popups.
-- [ ] Onboarding: point at the current goal's target in the world (marker/arrow).
+- [x] v0.49.0 — HUD 2: rate-limited "+N Skill xp" popups (level-up popups already existed).
+- [x] v0.49.0 — Onboarding: the current goal points the way (ground ring, chevron, edge arrow with distance; setting).
 - [ ] Phone layout: bigger touch targets, panels that fit 390px wide.
 - [ ] Accessibility: UI scale setting, rarity readable without colour.
 - [ ] Sound polish: soft UI clicks, ambient loops per zone.
