@@ -599,3 +599,10 @@
   monster deaths burst in the monster's colors (kills by adventurers too, so fights around you read better), every
   gathering yield throws chips (chipColors: wood, stone/ore, leaves/petals, water), level-ups throw glowing sparks.
   In 3D those replace the flat 2D drawings; classic 2D gets small chips too. Tests: tests/debris.test.ts.
+
+## v0.61.1 — 2026-12-14 — QA17: feud wagers, truces, party roles, long realms (serves: QA)
+- tests/qa17.test.ts: 11 seeded scenarios (feud wager books, forfeits, escrow across reloads and damaged saves; truces
+  across reloads and catch-up; party roles, LFM throttling, role invites, dead or offline members; 4 days of a feuding
+  realm with balanced books and unique, sequenced item ids).
+- Fix: a wager challenge to a player-led guild stuck forever if the player stopped leading it; the new leader now
+  takes it within the wager window, otherwise it lapses.
