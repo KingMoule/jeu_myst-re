@@ -24,7 +24,7 @@ import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
-import { ambushMul, behaviorOnHit, behaviorTick, initBehavior } from './behaviors';
+import { ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, burrowed, initBehavior } from './behaviors';
 import { campTick, initCamps, onCampDeath } from './camps';
 
 export type Ref = 'player' | string; // 'player' or agent id
@@ -77,6 +77,15 @@ export interface Monster {
   ambushHit?: boolean;
   fleeUntil?: number;
   fled?: boolean;
+  /** Monsters 3.0 (runtime only): a shield-bearer's open guard, a mender's channel and count, a burrower's dive. */
+  guardOpenUntil?: number;
+  guardFxAt?: number;
+  mendAt?: number;
+  mendCast?: number;
+  mends?: number;
+  burrowUntil?: number;
+  burrowAt?: number;
+  dug?: boolean;
 }
 
 export interface GroundLoot {
@@ -495,6 +504,11 @@ export class Game {
   hitMonster(m: Monster, amount: number, src: Ref, crit = false) {
     if (m.dead) return;
     const srcLvl = src === 'player' ? this.level('combat') : levelForXp(this.sim.byId(src)?.xp.combat ?? 0);
+    if (m.def.behavior) {
+      const k = behaviorTakenMul(this, m, src);
+      if (k <= 0) return; // underground: the blow finds only dirt
+      amount *= k;
+    }
     if (src === 'player') amount *= powerDamageMul(this, m);
     amount *= this.sim?.parties?.dmgMul(src, m) ?? 1; // party strikers hit a little harder; balanced groups on their elite too
     const dealt = Math.max(1, eliteAbsorb(m, amount * (1 - armorReduction(m.armor, srcLvl))));
@@ -801,7 +815,7 @@ export class Game {
     let best: Monster | null = null;
     let bd = range;
     for (const m of this.monsters) {
-      if (m.dead) continue;
+      if (m.dead || burrowed(m)) continue;
       const d = dist(this.p.x, this.p.y, m.x, m.y);
       if (d < bd) {
         bd = d;
@@ -812,6 +826,7 @@ export class Game {
   }
 
   playerHit(m: Monster, mult: number, basic = false) {
+    if (burrowed(m)) return;
     mult *= attuneHitMul(this, m, basic);
     const crit = this.r.chance(this.stats.crit / 100);
     const dmg = this.stats.dmg * mult * this.r.range(0.85, 1.15) * (crit ? 1 + this.stats.critDmg / 100 : 1);
@@ -1433,6 +1448,7 @@ export class Game {
         } else if (m.atkTimer <= 0) {
           m.atkTimer = (m.boss ? 1.3 : 1.6) * (m.elite?.atkMul ?? 1);
           const dmg = m.dmg * this.r.range(0.8, 1.2) * ambushMul(m);
+          if (m.def.behavior) behaviorOnAttack(this, m);
           if (m.elite) eliteOnHit(m, dmg);
           if (m.def.ranged) this.projectiles.push({ x: m.x, y: m.y - 0.4, tx: tgt.x, ty: tgt.y - 0.4, t: 0, dur: 0.3, color: m.accent, kind: 'spit' });
           if (m.target === 'player') {

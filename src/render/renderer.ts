@@ -2,6 +2,7 @@ import { hash2 } from '../core/rng';
 import { agentTitle, playerTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import type { Game, Monster } from '../game/game';
+import { burrowed } from '../game/behaviors';
 import type { AgentState } from '../game/state';
 import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type Station } from '../game/world';
 import { fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
@@ -833,7 +834,7 @@ export class Renderer implements Host3D {
           this.fxSeen.add(f);
           this.burst3d(f.kind, f.x, f.y, f.tag);
         }
-        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip') continue;
+        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig') continue;
       }
       this.drawFx(f.kind, f.x, f.y, f.t, f.tag);
     }
@@ -1514,6 +1515,11 @@ export class Renderer implements Host3D {
     this.shadow(m.x, m.y, m.size);
     const bob = m.def.shape === 'wraith' ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     const spr = monsterSprite(m.def.shape, m.color, m.accent, frame, m.face < 0);
+    if (burrowed(m)) {
+      // underground: only a small, dark mound of churned earth moving after its quarry
+      this.drawSprite(monsterSprite('slime', '#6b5536', '#4a3a26', frame, m.face < 0), m.x, m.y + 0.05, m.size * 0.45, this.three ? 1 : 0.7, this.three ? LURK : undefined);
+      return;
+    }
     if (m.lurk) {
       // a hidden ambusher: half sunk, dim and still, no name or bar
       this.drawSprite(monsterSprite(m.def.shape, m.color, m.accent, 0, m.face < 0), m.x, m.y + 0.05, m.size * 0.7, this.three ? 1 : 0.5, this.three ? LURK : undefined);
@@ -1680,6 +1686,8 @@ export class Renderer implements Host3D {
       t3.burst(x, y, 0.45, [c, lerpHex(c, '#000000', 0.35), lerpHex(c, '#ffffff', 0.3)], { n: 16, speed: 1.7, up: 2.6, life: 0.95, size: 0.09 });
     } else if (kind === 'chip') {
       t3.burst(x, y, 0.45, chipColors(tag), { n: 5, speed: 1.1, up: 2.2, life: 0.6, size: 0.06 });
+    } else if (kind === 'dig') {
+      t3.burst(x, y, 0.1, ['#6b5536', '#8a6d45', '#4a3a26'], { n: 12, speed: 1.3, up: 2.2, life: 0.7, size: 0.08 });
     } else if (kind === 'levelup') {
       t3.burst(x, y, 0.3, ['#ffe27a', '#fff4c0', '#ffb84a'], { n: 28, speed: 1.1, up: 3.2, life: 1.2, size: 0.07, grav: 2 }, true);
     }
@@ -1755,6 +1763,31 @@ export class Renderer implements Host3D {
         break;
       }
 
+      case 'guard': {
+        // a shield-bearer's raised guard: a bright arc on the struck side
+        const dir = tag === 'L' ? -1 : 1;
+        ctx.strokeStyle = `rgba(200,225,255,${0.9 * (1 - k)})`;
+        ctx.lineWidth = Math.max(2, s * 0.08);
+        ctx.beginPath();
+        ctx.arc(sx + dir * s * 0.25, sy - s * 0.5, s * (0.45 + k * 0.15), dir > 0 ? -Math.PI * 0.4 : Math.PI * 0.6, dir > 0 ? Math.PI * 0.4 : Math.PI * 1.4);
+        ctx.stroke();
+        break;
+      }
+      case 'mendcast':
+        // a mender gathering its heal: a soft green ring closing in
+        ctx.strokeStyle = `rgba(143,224,138,${0.8 * (1 - k)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - s * 0.5, s * (1 - k * 0.7), s * (0.5 - k * 0.35), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      case 'dig':
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI + Math.PI;
+          ctx.fillStyle = `rgba(${i % 2 ? '120,92,58' : '160,128,86'},${1 - k})`;
+          ctx.fillRect(sx + Math.cos(a) * s * (0.2 + k * 0.7), sy + Math.sin(a) * s * k * 0.6 - s * 0.1, 3, 3);
+        }
+        break;
       case 'howl':
         // a pack's call: two thin arcs of sound rising off the caller
         ctx.strokeStyle = `rgba(255,204,102,${0.7 * (1 - k)})`;
