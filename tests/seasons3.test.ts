@@ -103,6 +103,7 @@ describe('festival generosity is remembered', () => {
     const on = g.sim.online();
     expect(on.length).toBeGreaterThan(3);
     const giver = on[0];
+    for (const k of Object.keys(f.by)) delete f.by[k]; // witnesses come from these three only (not seed luck)
     for (const a of on.slice(1, 4)) f.by[a.id] = 30; // fellow givers stand at the board
     const before = on.slice(1, 4).map((a) => affinity(a, giver.id));
     giver.bag[def.mat] = 400;

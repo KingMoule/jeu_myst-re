@@ -411,7 +411,7 @@ export class Sim {
     const it = randomDrop(this.r, m.level + 1, this.stats(a).magicFind, ELITE_LOOT.rarityBonus);
     if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
     this.recordDeed(a, `Slew the elite ${m.name}.`);
-    this.receiveItem(a, it);
+    this.partyLoot(a, it);
     this.maybeSpecial(a, m.level + 1, 'elite', m.name);
     if (!a.online || this.quiet) return;
     const line = this.r.pick(ELITE_KILL_LINES).split('{mob}').join(m.name).split('{kind}').join(m.def.name.toLowerCase());
@@ -439,7 +439,7 @@ export class Sim {
         this.g.say('', `${a.name} found ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
         this.bonds.onRareFind(a, `[${it.name}]`);
       }
-      this.receiveItem(a, it);
+      this.partyLoot(a, it);
     }
     if (boss) this.maybeSpecial(a, level + 2, 'rift', mobName);
   }
@@ -454,7 +454,14 @@ export class Sim {
       this.g.say('', `${a.name} found ${itemRarityName(sp)} [${sp.name}]!`, 'loot', itemColor(sp));
       this.bonds.onRareFind(a, `[${sp.name}]`);
     }
-    this.receiveItem(a, sp);
+    this.partyLoot(a, sp);
+  }
+
+  /** Notable gear (rare+) found while in a party is rolled for among the members close by (parties.ts). */
+  private partyLoot(a: AgentState, it: Item) {
+    const win = it.rarity >= 2 && this.parties ? this.parties.lootRoll(a, it) : a.id;
+    if (win === a.id) this.receiveItem(a, it);
+    else this.g.giveItem(win, it);
   }
 
   /** Public entry for systems outside the sim (e.g. contract rewards). */
