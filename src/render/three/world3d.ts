@@ -967,14 +967,14 @@ export class World3D {
     mat.opacity = Math.max(0, Math.min(1, k));
   }
 
-  burst(x: number, y: number, h: number, colors: string[], o: BurstOpts, unlit = false) {
-    // over the water (a fish caught) the burst starts at the surface, with a ripple
+  burst(x: number, y: number, h: number, colors: string[], o: BurstOpts, unlit = false, splash = true) {
+    // over the water (a fish caught) the burst starts at the surface, with a ripple (not for things flying over it)
     const wet = this.wet(x, y);
     const floor = wet ? WATER_Y : this.groundAt(x, y);
     const d = unlit ? this.sparks : this.debris;
     d.burst(x, floor + h * VS, y, colors, o);
     d.floorLast(o.n, floor);
-    if (wet) this.ripple(x, y, 1, 0.8, 1.3);
+    if (wet && splash) this.ripple(x, y, 1, 0.8, 1.3);
   }
 
   // ------------------------------------------------------------------ water and lava

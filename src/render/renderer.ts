@@ -74,6 +74,10 @@ const HIT_BURST = { n: 4, speed: 2.2, up: 1, life: 0.2, size: 0.035, grav: 3, gl
 /** Adventurers' gathering chips: at most this many bursts a second across the view. */
 export const AGENT_CHIPS_PER_S = 6;
 
+/** In 3D, how high projectiles fly (the 2D path is drawn this far up the screen), and a bolt's spark trail. */
+const PROJ_LIFT = 0.45;
+const PROJ_TRAIL = { n: 1, speed: 0.25, up: 0.2, life: 0.18, size: 0.05, grav: 0, glow: 1.6 };
+
 export const HIT_STOP = 0.07;
 const RECOIL = 0.26;
 /**
@@ -876,15 +880,27 @@ export class Renderer implements Host3D {
     this.flushLabels(dt);
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
-    // projectiles
+    // projectiles (their path rides PROJ_LIFT tiles up the 2D screen: in 3D that is a height over the ground below,
+    // and a bolt or a spit trails sparks and lights the ground under it)
     for (const p of g.projectiles) {
       const k = p.t / p.dur;
       const x = p.x + (p.tx - p.x) * k;
       const y = p.y + (p.ty - p.y) * k;
-      const [sx, sy] = this.worldToScreen(x, y);
+      const lift = three ? PROJ_LIFT : 0;
+      const [sx, sy] = this.worldToScreen(x, y + lift, lift);
+      if (three && p.kind !== 'arrow') {
+        if (three.quality >= 1 && Math.random() < dt * 50) three.burst(x, y + lift, lift, [p.color, '#ffffff'], PROJ_TRAIL, true, false);
+        this.onGround((gc, gs) => {
+          const [qx, qy] = this.worldToScreen(x, y + lift);
+          const r = gs * 0.6;
+          gc.globalAlpha = 0.6;
+          gc.drawImage(this.tintDisc(p.color), qx - r, qy - r * 0.8, r * 2, r * 1.6);
+          gc.globalAlpha = 1;
+        });
+      }
       ctx.fillStyle = p.color;
       if (p.kind === 'arrow') {
-        const [ex, ey] = this.worldToScreen(x - (p.tx - p.x) * 0.08, y - (p.ty - p.y) * 0.08);
+        const [ex, ey] = this.worldToScreen(x - (p.tx - p.x) * 0.08, y + lift - (p.ty - p.y) * 0.08, lift);
         ctx.strokeStyle = p.color;
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -904,7 +920,7 @@ export class Renderer implements Host3D {
           this.fxSeen.add(f);
           this.burst3d(f.kind, f.x, f.y, f.tag);
         }
-        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit') continue;
+        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit' || f.kind === 'heal') continue;
         // rings that run along the ground are ground marks: feet and walls cover them
         if (f.kind === 'sweep' || f.kind === 'quake') {
           this.onGround(() => this.drawFx(f.kind, f.x, f.y, f.t, f.tag));
@@ -1776,7 +1792,7 @@ export class Renderer implements Host3D {
       // a few tiny sparks where the blow landed (a crit throws its own spray)
       if (this.three && e.k < 1 && this.three.quality >= 1) {
         const r = 0.3 * Math.max(1, m.size);
-        this.three.burst(m.x - dx * r, m.y - dy * r * 0.5, 0.45 * Math.max(1, m.size), HIT_SPARKS, HIT_BURST, true);
+        this.three.burst(m.x - dx * r, m.y - dy * r * 0.5, 0.45 * Math.max(1, m.size), HIT_SPARKS, HIT_BURST, true, false);
       }
     }
     e.flash = m.flash;
@@ -1857,6 +1873,9 @@ export class Renderer implements Host3D {
       // a spray of bright sparks at the blow's height (tag: the monster's size)
       const sz = Number(tag) || 1;
       t3.burst(x, y, 0.5 * sz, ['#fffbe0', '#ffe066', '#ffb02e'], { n: 12, speed: 3.2, up: 1.2, life: 0.3, size: 0.05, grav: 3, glow: 1.6 }, true);
+    } else if (kind === 'heal') {
+      // soft green motes drifting up around whoever was healed
+      t3.burst(x, y, 0.35, ['#5dff7a', '#b8ffc8', '#2fd25a'], { n: 12, speed: 0.6, up: 1.4, life: 0.9, size: 0.075, grav: -1.2, glow: 1.3 }, true, false);
     } else if (kind === 'levelup') {
       t3.burst(x, y, 0.3, ['#ffe27a', '#fff4c0', '#ffb84a'], { n: 28, speed: 1.1, up: 3.2, life: 1.2, size: 0.07, grav: 2 }, true);
     }
