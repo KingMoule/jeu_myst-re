@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { MAP_H, MAP_W, T, type Station, type World } from '../../game/world';
 import { DT_ROCK, DT_WALL } from '../../game/dungeon';
-import { buildStation, chimneyOf, type Look } from './buildings3d';
+import { buildStation, castsContactShade, chimneyOf, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
@@ -44,6 +44,29 @@ function blockHeight(t: number): number {
   if (t === DT_WALL || t === DT_ROCK) return 0.55 * VS;
   if (t === T.BRIDGE) return 0.07;
   return 0;
+}
+
+/** Things held in a hand: thin, and no contact shading (their lowest pixel is not on the ground). */
+const HELD: VoxelOpts = { maxHalf: 1, ao: false };
+
+/** Ground-corner shading by how many of the 4 tiles around a corner stand up (walls, rocks, houses). */
+const CORNER_AO = [1, 0.74, 0.62, 0.58, 0.58];
+/** The foot of a wall face. */
+const WALL_FOOT_AO = 0.7;
+/** Per world: 1 where a tile shades the ground around it (a wall or rock block, a house footprint). */
+const shaders = new WeakMap<World, Uint8Array>();
+export function contactShaders(w: World): Uint8Array {
+  let g = shaders.get(w);
+  if (g) return g;
+  g = new Uint8Array(MAP_W * MAP_H);
+  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (blockHeight(w.tile(x, y)) >= 0.2) g[y * MAP_W + x] = 1;
+  for (const st of w.stations) {
+    if (!castsContactShade(st)) continue;
+    for (let y = st.by; y < st.by + st.h; y++)
+      for (let x = st.bx; x < st.bx + st.w; x++) if (x >= 0 && y >= 0 && x < MAP_W && y < MAP_H) g[y * MAP_W + x] = 1;
+  }
+  shaders.set(w, g);
+  return g;
 }
 
 interface Batch {
@@ -585,6 +608,11 @@ export class World3D {
     map.anisotropy = Math.min(8, this.gl.capabilities.getMaxAnisotropy());
     const pos: number[] = [];
     const uv: number[] = [];
+    const col: number[] = [];
+    const shade = contactShaders(w);
+    const sh = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? 0 : shade[y * MAP_W + x]);
+    // contact shading of a ground corner: darker where walls, rocks and houses stand around it
+    const cao = (x: number, y: number) => CORNER_AO[sh(x - 1, y - 1) + sh(x, y - 1) + sh(x - 1, y) + sh(x, y)];
     const th = (x: number, y: number) => {
       const t = w.tile(x, y);
       return blockHeight(t) ? 0 : groundHeight(t);
@@ -592,9 +620,9 @@ export class World3D {
     const corner = (x: number, y: number) => (th(x - 1, y - 1) + th(x, y - 1) + th(x - 1, y) + th(x, y)) / 4;
     const U = (x: number) => (x - cx * CHUNK) / CHUNK;
     const V = (y: number) => 1 - (y - cy * CHUNK) / CHUNK;
-    const P = (x: number, h: number, y: number, u: number, v: number) => (pos.push(x, h, y), uv.push(u, v));
+    const P = (x: number, h: number, y: number, u: number, v: number, k: number) => (pos.push(x, h, y), uv.push(u, v), col.push(k, k, k));
     const tri = (a: number[], b: number[], c: number[]) => {
-      for (const p of [a, b, c]) P(p[0], p[1], p[2], p[3], p[4]);
+      for (const p of [a, b, c]) P(p[0], p[1], p[2], p[3], p[4], p[5] ?? 1);
     };
     let blocks = false;
     for (let y = cy * CHUNK; y < (cy + 1) * CHUNK; y++)
@@ -603,10 +631,10 @@ export class World3D {
         const bh = blockHeight(t);
         const [u0, u1, v0, v1] = [U(x), U(x + 1), V(y), V(y + 1)];
         if (!bh) {
-          const a = [x, corner(x, y), y, u0, v0];
-          const b = [x + 1, corner(x + 1, y), y, u1, v0];
-          const c = [x + 1, corner(x + 1, y + 1), y + 1, u1, v1];
-          const d = [x, corner(x, y + 1), y + 1, u0, v1];
+          const a = [x, corner(x, y), y, u0, v0, cao(x, y)];
+          const b = [x + 1, corner(x + 1, y), y, u1, v0, cao(x + 1, y)];
+          const c = [x + 1, corner(x + 1, y + 1), y + 1, u1, v1, cao(x + 1, y + 1)];
+          const d = [x, corner(x, y + 1), y + 1, u0, v1, cao(x, y + 1)];
           tri(a, d, c);
           tri(a, c, b);
           continue;
@@ -620,8 +648,10 @@ export class World3D {
         tri(a, c, b);
         // a side, seen from outside left->right
         const side = (ax: number, az: number, bx: number, bz: number, lo: number) => {
-          const p = [ax, lo, az, u0, v1];
-          const q = [bx, lo, bz, u1, v1];
+          // the foot of a wall that meets the ground is in its contact shade
+          const foot = lo > -0.05 && bh >= 0.2 ? WALL_FOOT_AO : 1;
+          const p = [ax, lo, az, u0, v1, foot];
+          const q = [bx, lo, bz, u1, v1, foot];
           const r = [bx, bh, bz, u1, v0];
           const s = [ax, bh, az, u0, v0];
           tri(p, q, r);
@@ -636,9 +666,10 @@ export class World3D {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map }));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map, vertexColors: true }));
     mesh.receiveShadow = true;
     mesh.castShadow = blocks;
     return mesh;
@@ -735,7 +766,7 @@ export class World3D {
    */
   held(spr: HTMLCanvasElement, x: number, y: number, h: number, angle: number, pivX: number, pivY: number, dz: number, tint?: THREE.Color) {
     if (!spr.width || !spr.height) return;
-    const geo = voxelGeometry(spr, { maxHalf: 1 });
+    const geo = voxelGeometry(spr, HELD);
     // rotate around the grip in sprite space, then stretch like every standing model, then place
     this.m4.makeTranslation(-pivX, -pivY, 0);
     this.m4.premultiply(this.m4b.makeRotationZ(angle));

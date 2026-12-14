@@ -696,3 +696,12 @@
 - Bench: live 0.25 ms/step (5.4 µs per online adventurer, was 7.1), catch-up ~10 ms per adventurer for 6 h. Diag:
   prices within run-to-run noise, gold per adventurer +15–20% (higher-level mix). Tests: tests/pop1.test.ts; four
   heavy catch-up tests got 60 s timeouts.
+
+## v0.68.0 — 2026-12-14 — Polish: contact shading in 3D (local session)
+- Owner priority (graphics). Things looked pasted on the ground, most of all at night and at low quality when the
+  sun shadow is gone. Cheap ambient occlusion through vertex colours, no extra draw calls:
+  - voxel.ts: models fade from 60% to full brightness over their lowest 5 pixels (`aoAt`); those rows keep their own
+    quads so greedy merging does not smear the gradient up the model. `ao: false` for things held in a hand.
+  - world3d.ts: terrain chunks get a colour attribute: each ground corner darkens by how many of its 4 tiles shade it
+    (walls, dungeon walls and rocks, house footprints: `contactShaders`, cached per world); wall faces darken at the foot.
+- Checked in the browser pane (town by day and night, classic 2D unaffected, no console errors); tests/ao.test.ts.

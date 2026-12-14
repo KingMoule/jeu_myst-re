@@ -13,7 +13,15 @@ export interface VoxelOpts {
   maxHalf?: number;
   /** Uniform thickness instead of the rounded profile (boards, facades). */
   flat?: boolean;
+  /** Contact shading: the lowest rows darken toward the ground (default on; off for things held in a hand). */
+  ao?: boolean;
 }
+
+/** Contact shading: rows within AO_ROWS pixels of a model's base fade from AO_MIN up to full brightness. */
+export const AO_ROWS = 5;
+export const AO_MIN = 0.6;
+/** The contact-shading factor at height `y` (world tiles, before the vertical stretch) above a model's base. */
+export const aoAt = (y: number) => AO_MIN + (1 - AO_MIN) * Math.min(1, Math.max(0, y / (AO_ROWS * PX)));
 
 /** A unit strip of surface, merged with its neighbours along `a` when everything else matches. */
 interface Face {
@@ -36,7 +44,7 @@ const cache = new WeakMap<HTMLCanvasElement, Map<string, THREE.BufferGeometry>>(
 const tmp = new THREE.Color();
 
 export function voxelGeometry(spr: HTMLCanvasElement, opts: VoxelOpts = {}): THREE.BufferGeometry {
-  const key = `${opts.maxHalf ?? ''}:${opts.flat ? 1 : 0}`;
+  const key = `${opts.maxHalf ?? ''}:${opts.flat ? 1 : 0}:${opts.ao === false ? 0 : 1}`;
   let per = cache.get(spr);
   if (!per) cache.set(spr, (per = new Map()));
   const hit = per.get(key);
@@ -103,8 +111,12 @@ export function voxelFromPixels(data: Uint8ClampedArray, w: number, h: number, o
   // Collect every visible face as a unit strip, then merge strips that line up (same plane, depth range and colour)
   // into longer quads: the same surfaces with far fewer triangles (greedy meshing).
   const faces: Face[] = [];
+  // with contact shading, rows near the base keep their own quads (no merging up the column), so the shading
+  // gradient lands on the right rows; higher up everything is fully lit and merges as before
+  const ao = opts.ao !== false;
+  const band = (kind: number, a: number) => (ao && kind <= 2 ? Math.min(AO_ROWS + 1, base - a) : 0);
   const add = (kind: number, plane: number, za: number, zb: number, a: number, x0: number, x1: number, rgb: number) =>
-    faces.push({ key: `${kind}:${plane}:${za}:${zb}:${x0}:${x1}:${rgb}`, kind, plane, za, zb, a0: a, a1: a + 1, x0, x1, rgb });
+    faces.push({ key: `${kind}:${plane}:${za}:${zb}:${x0}:${x1}:${rgb}:${band(kind, a)}`, kind, plane, za, zb, a0: a, a1: a + 1, x0, x1, rgb });
   for (let y = 0; y < h; y++) {
     // front and back: runs of equal colour and depth along the row
     for (let x = 0; x < w; ) {
@@ -151,7 +163,8 @@ export function voxelFromPixels(data: Uint8ClampedArray, w: number, h: number, o
     for (const v of [a, b2, c, a, c, d]) {
       pos.push(v[0], v[1], v[2]);
       nrm.push(n[0], n[1], n[2]);
-      col.push(r * dim, gg * dim, b * dim);
+      const k = ao ? dim * aoAt(v[1]) : dim;
+      col.push(r * k, gg * k, b * k);
     }
   };
   const emit = (f: Face, a0: number, a1: number) => {
