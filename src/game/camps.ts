@@ -265,6 +265,12 @@ export function repairCamps(raw: any) {
   }
 }
 
+/** Drop respawn timers of camps the (overworld) map no longer has: camp indexes are 0..n-1. */
+export function pruneCampTimers(s: GameState, n: number) {
+  if (!s.camps) return;
+  for (const key of Object.keys(s.camps)) if (!(Number(key) < n)) delete s.camps[key];
+}
+
 /** One line for the camp badge. */
 export function campLabel(g: Game, c: Camp): string {
   const k = campKind(c);

@@ -748,3 +748,12 @@
 - A fresh rift draws up to 3 nearby adventurers off their chores at once (chat from the real event).
 - Fix: camp clearers in a save are freed on the first camp tick instead of while loading (save/load/save identical).
 - Polish: adventurers' weapon swings follow their real attack timer (the blow lands with the swing). tests/hunters.test.ts.
+
+## v0.73.1 — 2026-12-14 — QA19 + Perf 3c (serves: QA, performance)
+- tests/qa19.test.ts: 11 seeded scenarios (overkill shares, vanished camp timers, chunked catch-up equal to catchUp
+  and safe to save mid-drain, realm cap and arrivals on open ground, burrow/mend/shield edges, new-player minutes,
+  two-day realm). Fix: camp-cache, rift and world-boss shares count only health actually removed (a huge finishing
+  blow no longer steals the cache). Fix: respawn timers of camps the map no longer has are pruned on load.
+- Perf 3c (owner priority 3): catch-up traders share one per-material price view per instant (market.ts `priceView`,
+  recomputing only materials whose trades or book changed); craftable recipes cached per adventurer (`knownRecipes`).
+  Simulation hash unchanged; avgPrice 4% → 1.7% of catch-up CPU, ~10% faster (noisy timings under load).

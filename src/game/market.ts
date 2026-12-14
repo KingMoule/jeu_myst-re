@@ -77,6 +77,7 @@ function removeOrder(m: MarketState, i: number, o: Order) {
   const b = books.get(m);
   const ok = fresh(m, b);
   m.orders.splice(i, 1);
+  touch(m, o.mat);
   if (!ok) return;
   const l = b!.byMat.get(o.mat);
   const j = l ? l.indexOf(o) : -1;
@@ -99,6 +100,7 @@ function addOrder(m: MarketState, o: Order) {
   const b = books.get(m);
   const ok = fresh(m, b);
   m.orders.push(o);
+  touch(m, o.mat);
   if (!ok) return;
   const l = b!.byMat.get(o.mat);
   if (l) l.push(o);
@@ -169,7 +171,68 @@ export function avgPrice(m: MarketState, mat: string, now: number, window = 3600
   return v;
 }
 
+/**
+ * Perf 3c: a shared per-material price view for the belief drift (every adventurer at the post reads all materials).
+ * Each entry is `avgPrice(window)`, or for flagged materials the max of that and the best bid, exactly as computed
+ * fresh. Not saved. Entries are recomputed when the clock, the material list, the market or its book/history objects
+ * change, and one by one when this module touches that material's history or book (`touch`), so values always equal a
+ * fresh computation.
+ */
+interface PriceView {
+  mats: readonly string[];
+  withBid: readonly boolean[];
+  window: number;
+  now: number;
+  orders: Order[];
+  history: MarketState['history'];
+  idx: Map<string, number>;
+  v: Float64Array;
+  dirty: Uint8Array;
+  anyDirty: boolean;
+}
+const views = new WeakMap<MarketState, PriceView>();
+function touch(m: MarketState, mat: string) {
+  const pv = views.get(m);
+  if (!pv) return;
+  const i = pv.idx.get(mat);
+  if (i !== undefined) {
+    pv.dirty[i] = 1;
+    pv.anyDirty = true;
+  }
+}
+function viewPrice(m: MarketState, pv: PriceView, i: number): number {
+  const id = pv.mats[i];
+  let avg = avgPrice(m, id, pv.now, pv.window);
+  if (pv.withBid[i]) avg = Math.max(avg, bestBid(m, id)?.price ?? 0);
+  return avg;
+}
+/** Every material's drift target at `now` (see PriceView). The returned array is shared: read it, don't keep it. */
+export function priceView(m: MarketState, now: number, window: number, mats: readonly string[], withBid: readonly boolean[]): Float64Array {
+  let pv = views.get(m);
+  if (!pv || pv.mats !== mats || pv.withBid !== withBid || pv.window !== window) {
+    pv = { mats, withBid, window, now: NaN, orders: m.orders, history: m.history, idx: new Map(mats.map((id, i) => [id, i])), v: new Float64Array(mats.length), dirty: new Uint8Array(mats.length), anyDirty: false };
+    views.set(m, pv);
+  }
+  if (pv.now !== now || pv.orders !== m.orders || pv.history !== m.history) {
+    pv.now = now;
+    pv.orders = m.orders;
+    pv.history = m.history;
+    for (let i = 0; i < mats.length; i++) pv.v[i] = viewPrice(m, pv, i);
+    pv.dirty.fill(0);
+    pv.anyDirty = false;
+  } else if (pv.anyDirty) {
+    for (let i = 0; i < mats.length; i++) {
+      if (!pv.dirty[i]) continue;
+      pv.v[i] = viewPrice(m, pv, i);
+      pv.dirty[i] = 0;
+    }
+    pv.anyDirty = false;
+  }
+  return pv.v;
+}
+
 function record(m: MarketState, mat: string, t: Trade) {
+  touch(m, mat);
   const h = (m.history[mat] ??= []);
   // merge trades in the same 30s bucket to keep saves small
   const last = h[h.length - 1];

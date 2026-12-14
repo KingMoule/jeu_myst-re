@@ -38,13 +38,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.66.3 — Perf 3b: the offline catch-up is a generator (`Sim.catchUpSteps`, yields progress per coarse step;
   `catchUp` drains it, identical results). Boot runs it in ~40 ms slices behind a gold progress bar: no more frozen
   page on return (2-day absence: no long task over ~250 ms in the browser pane).
-- [ ] Perf 3c: fewer belief-drift passes (only materials traded since the agent's last visit); pickRecipe's recipe
-  filter cached per agent level; the background-tab catch-up in the frame loop could also be sliced.
+- [x] v0.73.1 — Perf 3c: one shared per-material price view per market instant (`priceView`, only touched materials
+  recomputed), craftable recipes cached per adventurer (`knownRecipes`); identical results (simhash unchanged).
+- [ ] Perf 3d: beliefs read/write over 121 materials per visit (~4%), GC from Object.entries in tradeAtPost (~7%),
+  gear shopping itemPower per listing (~2%); slice the background-tab catch-up in the frame loop.
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
 - [ ] Hover 3.0: stronger tint on dark models (emissive instead of multiply), outline for station houses, hover
   adventurers once clicking one does something (inspect/trade/invite).
-- [ ] QA follow-ups: overkill damage counts toward the camp-cache share; prune camp timers for camps that no
-  longer exist.
+- [x] v0.73.1 — QA follow-ups: overkill no longer counts toward shares; stale camp timers pruned on load.
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
 
 ## Parked (owner decision: do NOT start until the owner says so)
