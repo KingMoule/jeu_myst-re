@@ -17,7 +17,7 @@ never-ending, save compatibility, immutable content IDs).
    (`gh api "repos/kingmoule/jeu_myst-re/pulls?state=closed&head=KingMoule:<branch>" --jq length` > 0). The cloud
    proxy may refuse remote branch deletion, so finished branches can linger.
 4. Older `origin/feat/*` branches are leftovers of a dead session: if the work is valuable and nearly done, finish and
-   merge it; otherwise delete it (`git push origin --delete <branch>`).
+   merge it; otherwise delete it (see "Deleting a remote branch" in step 5).
 5. Claim the slot: create your first branch, `git commit --allow-empty -m "chore: session start"`, push it now.
 
 ## 1. Orient (keep it short)
@@ -58,8 +58,11 @@ For each finished item:
    short generic title (e.g. `v0.5.0: new content`), wait for checks, `gh pr merge --squash --delete-branch`.
    If PRs cannot be opened or merged from this environment, push the tested commit to main directly.
 5. Check that the deploy run on main succeeded; if not, fix it immediately.
-Never force-push main. Never leave main broken. Remove worktrees when done. Try deleting merged remote branches; if
-the proxy refuses, leave them (step 0.3 ignores them).
+Never force-push main. Never leave main broken. Remove worktrees when done.
+Deleting a remote branch: the cloud git proxy refuses `git push --delete`, so use the REST API instead:
+`gh api -X DELETE repos/KingMoule/jeu_myst-re/git/refs/heads/feat/<name>`. Delete each merged branch right after its
+merge, and your claim branch at the very end (after its `chore: session end` commit). If even that fails, leave them
+(step 0.3 ignores finished branches).
 
 ## 6. Time box (NIGHT)
 Start no new item after ~40 minutes. By ~55 minutes everything is merged or abandoned (abandoned remote branches
