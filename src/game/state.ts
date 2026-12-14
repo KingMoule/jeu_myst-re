@@ -139,7 +139,9 @@ export interface GameState {
   ledger: Ledger;
   nextAgentAt: number;
   agentCounter: number;
-  settings: { sound: boolean; showNames: boolean };
+  settings: { sound: boolean; showNames: boolean; volume?: number };
+  /** Last game build version this save has seen (for the in-world "new age" notice). */
+  lastVersion?: string;
 }
 
 export interface Stats {

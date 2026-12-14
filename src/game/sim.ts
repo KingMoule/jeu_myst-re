@@ -360,6 +360,7 @@ export class Sim {
       R.bossHp = R.bossMaxHp = this.riftBoss.maxHp;
       this.g.say('', `A Rift has torn open in ${ZONES[z].name}! ${boss.name} emerges. (Level ${R.level})`, 'event', '#ff4fd8');
       this.g.toast(`A Rift opened in ${ZONES[z].name}!`, '#ff4fd8');
+      this.g.emit('sfx', 'rift');
       const a = this.r.pick(this.online());
       if (a) this.chat(a, 'riftOpen', { zone: ZONES[z].name }, true);
     } else if (R.active) {

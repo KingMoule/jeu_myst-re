@@ -152,3 +152,27 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-thumb { background: #4a3a26; border-radius: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* in-world "new age" notice */
+.age-banner {
+  position: fixed;
+  left: 50%;
+  top: 28%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 50;
+  font-size: 26px;
+  letter-spacing: 2px;
+  color: #f3dfa8;
+  text-shadow: 0 0 12px #000, 0 0 24px #7a4cff;
+  white-space: nowrap;
+  animation: age-fade 7s ease-in-out forwards;
+}
+@media (max-width: 600px) {
+  .age-banner { font-size: 17px; white-space: normal; text-align: center; width: 90vw; }
+}
+@keyframes age-fade {
+  0% { opacity: 0; transform: translate(-50%, -40%); }
+  15%, 70% { opacity: 1; transform: translate(-50%, -50%); }
+  100% { opacity: 0; transform: translate(-50%, -55%); }
+}

@@ -363,6 +363,7 @@ export class Game {
     if (src === 'player') {
       this.float(m.x, m.y - 0.8 * m.size, (crit ? '✦' : '') + Math.round(dealt), crit ? '#ffdd55' : '#ffffff', crit);
       if (this.stats.lifeOnHit > 0) this.healPlayer(this.stats.lifeOnHit, false);
+      this.emit('sfx', crit ? 'crit' : 'hit');
     }
     if (m.boss && this.s.rift.active) {
       this.s.rift.contrib[src] = (this.s.rift.contrib[src] ?? 0) + dealt;
@@ -374,6 +375,7 @@ export class Game {
   killMonster(m: Monster, killer: Ref) {
     m.dead = true;
     this.addFx('death', m.x, m.y);
+    if (m.contrib.has('player')) this.emit('sfx', 'kill');
     if (m.spawner >= 0) {
       const sp = this.world.spawners[m.spawner];
       sp.alive--;
@@ -450,6 +452,7 @@ export class Game {
           this.sim.reactToPlayerDrop(it);
         }
         this.p.stats.bestDrop = Math.max(this.p.stats.bestDrop, it.rarity);
+        this.emit('sfx', 'loot', it.rarity);
       }
       l.entry = null;
       this.emit('inv');
@@ -863,6 +866,7 @@ export class Game {
     }
     this.addXp(rcp.skill, rcp.xp);
     this.p.stats.crafted++;
+    this.emit('sfx', 'craft');
     this.emit('inv');
     this.checkGoals();
   }
@@ -1003,6 +1007,7 @@ export class Game {
           this.p.stats.gathered += dbl;
           this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[n.def.yields].name}`, MAT[n.def.yields].color);
           this.addXp(n.def.skill, n.def.xp);
+          this.emit('sfx', 'gather', n.def.skill);
           n.charges--;
           if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3);
           this.emit('inv');
