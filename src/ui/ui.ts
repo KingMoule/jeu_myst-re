@@ -1,3 +1,4 @@
+import { ProfilePanel } from './profile';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AFFIXES, BASE, MAT, MATERIALS, RARITY_COLORS, RARITY_NAMES, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
@@ -33,6 +34,7 @@ export class UI {
   private vaultTab = 0;
   private lastSkill = 'combat';
   chatFocused = false;
+  profile: ProfilePanel;
 
   constructor(
     public g: Game,
@@ -41,6 +43,7 @@ export class UI {
     this.root = $('#ui');
     this.root.innerHTML = this.layout();
     this.bind();
+    this.profile = new ProfilePanel(this, g);
     g.on('chat', (m: ChatMsg) => this.appendChat(m));
     g.on('toast', (t: string, c: string) => this.toast(t, c));
     g.on('inv', () => ((this.dirty.inv = true), (this.dirty.station = true), (this.dirty.goals = true)));
@@ -109,7 +112,11 @@ export class UI {
       e.stopPropagation();
       if (e.key === 'Enter') {
         const t = input.value.trim();
-        if (t) {
+        const w = /^\/w(?:hisper)?\s+(\S+)\s+(.+)$/i.exec(t);
+        const wa = w && this.g.s.agents.find((a) => a.name.toLowerCase() === w[1].toLowerCase());
+        if (w && wa) this.g.sim.whisper(wa, w[2]);
+        else if (w) this.g.system(`Nobody called ${w[1]} is in the realm.`);
+        else if (t) {
           this.g.say(this.g.p.name, t, 'me');
           this.g.sim.onPlayerChat(t);
         }
@@ -144,6 +151,10 @@ export class UI {
 
   closeAll(): boolean {
     let any = false;
+    if (this.profile.isOpen) {
+      any = true;
+      this.profile.close();
+    }
     for (const id of ['inv', 'char', 'skills', 'realm', 'station']) {
       const el = $('#' + id);
       if (el.classList.contains('open')) {
@@ -185,7 +196,7 @@ export class UI {
   // ------------------------------------------------------------------ tooltips
   private tipCache = new Map<string, () => string>();
   private tipId = 0;
-  private regTip(fn: () => string): string {
+  regTip(fn: () => string): string {
     const id = 't' + this.tipId++;
     this.tipCache.set(id, fn);
     if (this.tipCache.size > 3000) {
@@ -268,11 +279,12 @@ export class UI {
     const ts = `<span class="t">${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}</span>`;
     const txt = escapeHtml(m.text).replace(/\[([^\]]+)\]/g, `<b style="color:${m.color ?? '#fff'}">[$1]</b>`);
     if (m.kind === 'system' || m.kind === 'event' || m.kind === 'loot') return `<div class="sys" style="${m.color ? `color:${m.color};font-style:normal` : ''}">${ts}${txt}</div>`;
+    if (m.kind === 'whisper') return `<div class="wh">${ts}${m.out ? `To <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>` : `<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span> whispers`}: ${txt}</div>`;
     if (m.kind === 'me') return `<div>${ts}<span class="me">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
-    return `<div class="${m.kind === 'trade' ? 'trade' : ''}">${ts}<span class="n">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
+    return `<div class="${m.kind === 'trade' ? 'trade' : ''}">${ts}<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
   }
   private passes(m: ChatMsg) {
-    if (this.chatFilter === 'all') return true;
+    if (this.chatFilter === 'all' || m.kind === 'whisper') return true;
     if (this.chatFilter === 'trade') return m.kind === 'trade';
     return m.kind === 'loot' || m.kind === 'event';
   }
@@ -293,6 +305,7 @@ export class UI {
   // ------------------------------------------------------------------ per-frame
   update(dt: number) {
     this.hudTimer -= dt;
+    this.profile.update(dt);
     this.panelTimer -= dt;
     if (this.hudTimer <= 0) {
       this.hudTimer = 0.1;
@@ -591,18 +604,18 @@ export class UI {
       const on = agents.filter((a) => a.online).sort((a, b) => g.sim.combatLevel(b) - g.sim.combatLevel(a));
       body = `<table><tr><th>Name</th><th>Combat</th><th>Total</th><th>Style</th><th>Doing</th><th>Where</th></tr>
         <tr class="me"><td>${escapeHtml(g.p.name)}</td><td>${g.level('combat')}</td><td>${totalLevel(g.p.xp)}</td><td>—</td><td>—</td><td>${ZONES[g.world.zoneAt(g.p.x, g.p.y)].name}</td></tr>
-        ${on.map((a) => `<tr><td>${escapeHtml(a.name)}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
+        ${on.map((a) => `<tr><td><span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span></td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
     } else if (this.realmTab === 'top') {
       const all = [
-        ...agents.map((a) => ({ name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, me: false, online: a.online })),
-        { name: g.p.name, cl: g.level('combat'), tl: totalLevel(g.p.xp), gold: g.p.gold, kills: g.p.stats.kills, me: true, online: true },
+        ...agents.map((a) => ({ id: a.id, name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, me: false, online: a.online })),
+        { id: '', name: g.p.name, cl: g.level('combat'), tl: totalLevel(g.p.xp), gold: g.p.gold, kills: g.p.stats.kills, me: true, online: true },
       ];
       const board = (title: string, key: 'tl' | 'cl' | 'gold' | 'kills', fmt: (v: number) => string) => {
         const sorted = [...all].sort((a, b) => b[key] - a[key]);
         const rank = sorted.findIndex((x) => x.me) + 1;
         return `<div style="flex:1;min-width:140px"><div class="title" style="margin-bottom:4px">${title}</div><table>${sorted
           .slice(0, 10)
-          .map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="dim">${i + 1}</td><td>${escapeHtml(x.name)}${x.online ? '' : ' <span class="dim">·</span>'}</td><td style="text-align:right">${fmt(x[key])}</td></tr>`)
+          .map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="dim">${i + 1}</td><td>${x.id ? `<span class="alink" data-agent="${x.id}">${escapeHtml(x.name)}</span>` : escapeHtml(x.name)}${x.online ? '' : ' <span class="dim">·</span>'}</td><td style="text-align:right">${fmt(x[key])}</td></tr>`)
           .join('')}${rank > 10 ? `<tr class="me"><td>${rank}</td><td>${escapeHtml(g.p.name)}</td><td style="text-align:right">${fmt((all.find((x) => x.me) as any)[key])}</td></tr>` : ''}</table></div>`;
       };
       body = `<div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap">${board('Total level', 'tl', String)}${board('Combat', 'cl', String)}${board('Wealth', 'gold', (v) => fmtGold(v))}${board('Slayers', 'kills', fmtNum)}</div>`;

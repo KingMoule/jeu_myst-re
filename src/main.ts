@@ -7,6 +7,7 @@ import { UI } from './ui/ui';
 import { escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
+import { pickAgent } from './game/profile';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -259,6 +260,8 @@ async function boot() {
     if (e.button !== 0) return;
     ui.hideCtx();
     const [wx, wy] = renderer.screenToWorld(e.clientX, e.clientY);
+    const ag = pickAgent(g, wx, wy);
+    if (ag) return ui.profile.open(ag.id);
     g.clickWorld(wx, wy);
   });
   canvas.addEventListener('mousemove', (e) => {

@@ -12,6 +12,7 @@ import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOr
 import { computeStats, emptyXp, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { agentsTakeContracts, tickContracts } from './contracts';
+import { whisperReply, whisperGossip } from './profile';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -36,6 +37,9 @@ const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
 export const vendorFloor = (mat: string) => Math.max(1, Math.floor(MAT[mat].baseValue * 0.35));
 /** Beliefs stay between the vendor floor and a sane ceiling. */
 const clampBelief = (mat: string, v: number) => (Number.isFinite(v) ? Math.min(MAT[mat].baseValue * 3, Math.max(vendorFloor(mat) * 0.95, v)) : MAT[mat].baseValue);
+/** Profile memory size and the trade value that counts as a notable deed. */
+const DEED_CAP = 8;
+const BIG_TRADE = 400;
 const VENDOR_FOOD: Record<string, number> = { food_minnow: 14, food_trout: 38 };
 
 export class Sim {
@@ -44,7 +48,7 @@ export class Sim {
   private index = new Map<string, AgentState>();
   private lastGlobalChat = 0;
   private marketTick = 0;
-  private replyQueue: { at: number; from: string; text: string }[] = [];
+  private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' }[] = [];
   private riftBoss: Monster | null = null;
   /** True during coarse catch-up: nobody "says" anything. */
   private quiet = false;
@@ -220,6 +224,30 @@ export class Sim {
     this.g.say(a.name, text, channel);
   }
 
+  /** Remember a notable real event in the agent's short memory (shown on its profile). */
+  recordDeed(a: AgentState, text: string) {
+    const d = (a.deeds ??= []);
+    d.push({ t: this.g.now, text });
+    if (d.length > DEED_CAP) d.splice(0, d.length - DEED_CAP);
+  }
+
+  /** The player whispers an adventurer: a contextual reply arrives after a short delay. */
+  whisper(a: AgentState, text: string) {
+    const g = this.g;
+    const out = { t: g.now, from: a.name, text, kind: 'whisper' as const, out: true };
+    g.chat.push(out);
+    if (g.chat.length > 200) g.chat.shift();
+    g.emit('chat', out);
+    if (!a.online) {
+      g.system(`${a.name} is not online.`);
+      return;
+    }
+    const now = g.now;
+    this.replyQueue.push({ at: now + this.r.range(2, 6), from: a.name, text: whisperReply(g, a, text, this.r), kind: 'whisper' });
+    // sometimes the whisper becomes public gossip (driven by this real event)
+    if (this.r.chance(0.2)) this.replyQueue.push({ at: now + this.r.range(15, 40), from: a.name, text: whisperGossip(g, a, this.r), kind: 'world' });
+  }
+
   onPlayerChat(text: string) {
     const t = text.toLowerCase();
     const on = this.online();
@@ -264,6 +292,10 @@ export class Sim {
     if (b) b.beliefs[mat] = clampBelief(mat, b.beliefs[mat] * 0.85 + price * 0.97 * 0.15);
     // seller sold: maybe ask more next time
     if (s) s.beliefs[mat] = clampBelief(mat, s.beliefs[mat] * 0.85 + price * 1.04 * 0.15);
+    if (price * _q >= BIG_TRADE) {
+      if (b) this.recordDeed(b, `Bought ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
+      if (s) this.recordDeed(s, `Sold ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
+    }
   }
 
   receiveItem(a: AgentState, it: Item) {
@@ -300,6 +332,7 @@ export class Sim {
   private onAgentEliteKill(a: AgentState, m: Monster) {
     const it = randomDrop(this.r, m.level + 1, this.stats(a).magicFind, ELITE_LOOT.rarityBonus);
     if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
+    this.recordDeed(a, `Slew the elite ${m.name}.`);
     this.receiveItem(a, it);
     if (!a.online || this.quiet) return;
     const line = this.r.pick(ELITE_KILL_LINES).split('{mob}').join(m.name).split('{kind}').join(m.def.name.toLowerCase());
@@ -317,6 +350,8 @@ export class Sim {
       const st = this.stats(a);
       const it = randomDrop(this.r, level, st.magicFind, boss ? 1.5 : 0);
       if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
+      if (boss) this.recordDeed(a, `Helped bring down ${mobName}.`);
+      if (it.rarity >= 2) this.recordDeed(a, `Found ${RARITY_NAMES[it.rarity]} [${it.name}] on a ${mobName}.`);
       if (it.rarity >= 3 && a.online && !this.quiet) {
         this.chat(a, 'rareDrop', { item: `[${it.name}]`, mob: mobName }, true);
         this.g.say('', `${a.name} found ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
@@ -336,6 +371,7 @@ export class Sim {
     const after = lv(a, s);
     if (after > before) {
       if (s === 'combat') this.restat(a);
+      if (after % 5 === 0 || after >= 40 || s === 'combat') this.recordDeed(a, `Reached ${SKILL_BY_ID[s].name} ${after}.`);
       if (a.online && (after % 5 === 0 || after >= 30) && this.r.chance(0.5)) this.chat(a, 'levelUp', { skill: SKILL_BY_ID[s].name.toLowerCase(), lvl: after });
     }
   }
@@ -362,6 +398,7 @@ export class Sim {
 
   private agentDie(a: AgentState, by: string) {
     a.deaths++;
+    this.recordDeed(a, `Was slain by a ${by}.`);
     const lost = Math.floor(a.gold * 0.1);
     a.gold -= lost;
     this.g.ledger('out', 'death', lost);
@@ -459,7 +496,7 @@ export class Sim {
     for (let i = this.replyQueue.length - 1; i >= 0; i--) {
       const q = this.replyQueue[i];
       if (now >= q.at) {
-        g.say(q.from, q.text, 'world');
+        g.say(q.from, q.text, q.kind ?? 'world');
         this.replyQueue.splice(i, 1);
       }
     }
@@ -1045,6 +1082,7 @@ export class Sim {
       const rr = this.r.next();
       const rarity = rr < 0.006 ? 3 : rr < 0.06 ? 2 : rr < 0.32 ? 1 : 0;
       const it = makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
+      if (rarity >= 2) this.recordDeed(a, `Crafted ${RARITY_NAMES[rarity]} [${it.name}].`);
       if (rarity >= 3 && a.online && !this.quiet) this.g.say('', `${a.name} crafted ${RARITY_NAMES[3]}: [${it.name}]`, 'loot', RARITY_COLORS[3]);
       this.receiveItem(a, it);
     }
@@ -1126,6 +1164,7 @@ export class Sim {
       if (food) a.bag[food] = Math.max(0, a.bag[food] - Math.ceil(kills / 6));
       if (this.r.chance(0.04)) {
         a.deaths++;
+        this.recordDeed(a, `Was slain by a ${def.name}.`);
         const lost = Math.floor(a.gold * 0.1);
         a.gold -= lost;
         this.g.ledger('out', 'death', lost);
