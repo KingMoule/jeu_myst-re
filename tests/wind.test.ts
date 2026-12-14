@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { windAt, withSway, withTintGlow } from '../src/render/three/world3d';
+import { leafRate, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
 
 describe('wind in the foliage', () => {
   it('blows between a calm base and full gusts, never still', () => {
@@ -39,5 +39,23 @@ describe('wind in the foliage', () => {
     const sh = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <begin_vertex>\n', fragmentShader: '' };
     depth.onBeforeCompile(sh as never, {} as never);
     expect(sh.vertexShader).toContain('transformed.x += bend');
+  });
+});
+
+describe('leaves in the gusts', () => {
+  it('fall only in strong gusts, and not at the lowest quality', () => {
+    expect(leafRate(0.6, 2)).toBe(0);
+    expect(leafRate(0.78, 2)).toBe(0);
+    expect(leafRate(1, 2)).toBeGreaterThan(4);
+    expect(leafRate(1, 2)).toBeLessThan(6);
+    expect(leafRate(1, 1)).toBeCloseTo(leafRate(1, 2) / 2);
+    expect(leafRate(1, 0)).toBe(0);
+  });
+  it('a calm spell sheds nothing over a long stretch of the clock', () => {
+    // the wind spends most of its time below the leaf threshold: leaves are an occasional sight, not a snowfall
+    let gusty = 0;
+    for (let t = 0; t < 1200; t += 0.5) if (leafRate(windAt(t), 2) > 0) gusty++;
+    expect(gusty / 2400).toBeLessThan(0.4);
+    expect(gusty).toBeGreaterThan(0);
   });
 });

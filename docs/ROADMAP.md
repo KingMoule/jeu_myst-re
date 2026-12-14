@@ -120,7 +120,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.84.0 — Wind: trees, pines, bushes, reeds, flowers, herbs and the logging trees bend in the wind in 3D (a vertex
   sway ∝ height², phase by place, shared gusts `windAt`; `withSway` chains onto the tint glow, shadows sway too via a
   depth material). Rigid in classic 2D (herbs keep their nudge).
-- [ ] Wind 2: grass tufts on the ground layer, falling leaves near oaks in gusts, banners/flags following the gusts.
+- [x] v0.85.0 — Wind 2 (part): in strong gusts oaks near the view shed a leaf now and then (debris particles that
+  flutter down with the wind and settle; `leafRate`, oaks bucketed per 8×8 cell), banners flap faster in the gusts
+  (both views).
+- [ ] Wind 3: grass tufts on the ground layer that lean with the gusts; leaves tinted by the season.
 - [x] v0.78.0 — Dungeon props in 3D: strapped chests whose lid flips open, stone steps for the way up, a round rune
   gate over the way down (glows once the warden falls), the entrance's standing stones (render/delveprops.ts; holes
   and the seal stay on the ground layer, labels are 2D text). Below ground the carried torch casts the shadows (a

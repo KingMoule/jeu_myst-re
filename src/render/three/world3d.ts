@@ -70,6 +70,16 @@ export function windAt(t: number): number {
   return 0.55 + 0.45 * Math.max(0, g);
 }
 
+/** Leaves the gusts shake loose per second near the view: none in calm air, up to ~5 in the strongest gusts. */
+export function leafRate(wind: number, quality: number): number {
+  if (quality < 1) return 0;
+  return Math.max(0, wind - 0.78) * 22 * (quality >= 2 ? 1 : 0.5);
+}
+/** Oak leaves: greens with the odd yellowed one. */
+const LEAF_COLORS: readonly (readonly [number, number, number])[] = [
+  [0.24, 0.5, 0.18], [0.3, 0.58, 0.2], [0.2, 0.42, 0.15], [0.62, 0.6, 0.2], [0.5, 0.36, 0.14],
+];
+
 /**
  * Foliage bending in the wind: each vertex moves sideways by `uSway` × (its height above the model's base)², with a
  * phase from the instance's place (neighbouring trees don't move in lockstep) and the shared gusts of `uWind`. Chains
@@ -393,6 +403,10 @@ export class World3D {
   private trails = new SwingTrails();
   /** Chimney tops of the built houses (smoke), with their emit timers. */
   private smoke: { x: number; y: number; z: number; t: number; dark: boolean }[] = [];
+  /** Oak crowns (decor 'tree') by 8×8-tile cell, for the leaves the gusts shake loose; built per world. */
+  private oaks: Map<number, number[]> | null = null;
+  /** Leaves owed to the gusts (fractional spawns carried over between frames). */
+  private leafDebt = 0;
   private delve = false;
   private haze = new THREE.Fog('#a9bccc', 60, 160);
   /** The light of the day above ground (render/daylight.ts); set by the renderer before begin(). */
@@ -1010,6 +1024,7 @@ export class World3D {
     this.world = this.host.world;
     this.built = [];
     this.smoke = [];
+    this.oaks = null;
     this.ripples.clear();
     const w = this.world;
     this.pools = lavaPools((x, y) => w.tile(x, y), MAP_W, MAP_H);
@@ -1379,10 +1394,49 @@ export class World3D {
   }
 
   /** Living touches: smoke from chimneys, fish rising, embers over the lava, fireflies over the grass near water at night. */
+  /** In a gust, oaks near the view shed a leaf now and then; it flutters down with the wind and settles. */
+  private leaves(dt: number) {
+    const w = this.world;
+    if (!w) return;
+    const rate = leafRate(windAt(this.time), this.quality);
+    if (rate <= 0) return void (this.leafDebt = 0);
+    if (!this.oaks) {
+      this.oaks = new Map();
+      for (const d of w.decor ?? []) {
+        if (d.kind !== 'tree') continue;
+        const k = (d.x >> 3) * 1024 + (d.y >> 3);
+        let l = this.oaks.get(k);
+        if (!l) this.oaks.set(k, (l = []));
+        l.push(d.x + 0.5, d.y + 1);
+      }
+    }
+    this.leafDebt = Math.min(3, this.leafDebt + rate * dt);
+    const wind = windAt(this.time);
+    for (let tries = 0; this.leafDebt >= 1 && tries < 6; tries++) {
+      const cx = Math.floor((this.camX + (Math.random() - 0.5) * 30) / 8);
+      const cy = Math.floor((this.camY + (Math.random() - 0.5) * 20) / 8);
+      const l = this.oaks.get(cx * 1024 + cy);
+      if (!l) continue;
+      const i = Math.floor(Math.random() * (l.length / 2)) * 2;
+      const x = l[i] + (Math.random() - 0.5) * 0.9;
+      const z = l[i + 1] - 0.1 + (Math.random() - 0.5) * 0.4;
+      const floor = this.groundAt(x, z);
+      const c = LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)];
+      this.debris.emit({
+        x, y: floor + 1.1 + Math.random() * 0.6, z,
+        vx: 0.35 + 0.5 * wind, vy: -0.1, vz: (Math.random() - 0.5) * 0.2,
+        t: 0, life: 3.5 + Math.random() * 1.5, size: 0.07, grav: 0.4, floor, wob: 1.4,
+        spin: (Math.random() - 0.5) * 8, r: c[0], g: c[1], b: c[2],
+      });
+      this.leafDebt -= 1;
+    }
+  }
+
   private ambience(dt: number) {
     if (this.quality <= 0) return;
     this.plops(dt);
     this.embers(dt);
+    this.leaves(dt);
     for (const c of this.smoke) {
       c.t -= dt;
       if (c.t > 0 || Math.abs(c.x - this.camX) > 22 || Math.abs(c.z - this.camY) > 18) continue;
