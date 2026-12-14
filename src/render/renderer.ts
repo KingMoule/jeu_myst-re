@@ -24,12 +24,12 @@ import { Color } from 'three';
 import { World3D, type Host3D } from './three/world3d';
 import type { VoxelOpts } from './three/voxel';
 import { heldAngle, heldSprite, toolKind, weaponKind, type HeldKind } from './weapons';
-import { dayPhase, daylight, lerpHex, type Daylight } from './daylight';
+import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite } from './props';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
 const THIN: VoxelOpts = { maxHalf: 1 };
-import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, stationTop, wallTop } from './three/buildings3d';
+import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationTop, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, type Rect } from '../game/goalmarker';
 import { NODE_DEF } from '../data/items';
@@ -330,8 +330,7 @@ export class Renderer implements Host3D {
     ctx.fillRect(ox + W / 2 - 6, oy + H - 13, 12, 1);
     // windows
     ctx.fillStyle = '#ffd890';
-    ctx.fillRect(ox + 6, oy + roofH + 4, 6, 5);
-    ctx.fillRect(ox + W - 12, oy + roofH + 4, 6, 5);
+    for (const w of houseWindows(st)) ctx.fillRect(ox + w.x, oy + roofH + 4, w.w, 5);
     // roof
     for (let y = 0; y < roofH; y++) {
       const inset = Math.floor((roofH - y) * 0.25);
@@ -749,7 +748,10 @@ export class Renderer implements Host3D {
     else if (!three) drawGatheringGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
     this.labels.length = 0;
     for (const d of list) d.f();
-    if (!three && day && day.night > 0.01) this.nightTint(day, cw, ch);
+    if (!three && day && day.night > 0.01) {
+      this.nightTint(day, cw, ch);
+      this.litWindows(windowGlow(day.night), wx0, wy0, wx1, wy1);
+    }
     this.flushGlows();
     this.flushLabels(dt);
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
@@ -868,6 +870,27 @@ export class Renderer implements Host3D {
     ctx.fillRect(-20, -20, cw + 40, ch + 40);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** Classic 2D: after dusk the house windows shine through the night tint (the 3D view lights its own panes). */
+  private litWindows(k: number, wx0: number, wy0: number, wx1: number, wy1: number) {
+    if (k <= 0.01) return;
+    const ctx = this.ctx;
+    const p = this.scale / TS;
+    for (const st of this.g.world.stations) {
+      if (st.bx + st.w < wx0 - 1 || st.bx > wx1 + 1 || st.by + st.h < wy0 - 1 || st.by > wy1 + 1) continue;
+      for (const w of houseWindows(st)) {
+        const [sx, sy] = this.worldToScreen(st.bx + w.x / TS, st.by + w.y / TS);
+        const flick = 0.94 + Math.sin(this.t * 2.1 + st.bx + w.x) * 0.04;
+        ctx.globalAlpha = Math.min(1, k * flick);
+        ctx.fillStyle = '#ffc463';
+        ctx.fillRect(sx, sy, w.w * p, w.h * p);
+        ctx.fillStyle = '#fff0b8';
+        ctx.fillRect(sx + p, sy + p, (w.w - 2) * p, Math.max(1, w.h - 3) * p);
+        this.glows.push({ x: sx + (w.w * p) / 2, y: sy + (w.h * p) / 2, r: this.scale * 0.55, rgb: '255,170,80', k: 0.9 * k });
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   private flushGlows() {

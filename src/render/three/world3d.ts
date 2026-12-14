@@ -12,7 +12,7 @@ import { DT_ROCK, DT_WALL } from '../../game/dungeon';
 import { buildStation, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
-import type { Daylight } from '../daylight';
+import { windowGlow, type Daylight } from '../daylight';
 
 /** Lamps and braziers that get a real light (the nearest to the view centre); the rest only glow. */
 const LAMP_LIGHTS = 4;
@@ -146,7 +146,7 @@ export class World3D {
   private terrain = new Map<number, { mesh: THREE.Mesh; used: number }>();
   private stations = new THREE.Group();
   /** Built stations, with their fade (buildings turn see-through while the player is behind them). */
-  private built: { st: Station; mats: THREE.Material[]; k: number }[] = [];
+  private built: { st: Station; mats: THREE.Material[]; glow: THREE.Material[]; k: number }[] = [];
   private world: World | null = null;
   private batches = new Map<THREE.BufferGeometry, Batch>();
   private ghosts: THREE.Mesh[] = [];
@@ -334,6 +334,7 @@ export class World3D {
     this.torch.distance = delve ? 11 : 7;
     this.water.visible = !delve;
     this.fadeOccluders(camX, camY, dt);
+    this.lightWindows(day ? windowGlow(day.night) : 0);
     this.waterTex.offset.set(this.time * 0.012, this.time * 0.007);
     for (const b of this.batches.values()) b.n = 0;
     this.ghostN = 0;
@@ -440,6 +441,17 @@ export class World3D {
     this.cw = 0; // re-apply the size
   }
 
+  /** House windows glow after dusk (`k` from render/daylight windowGlow), dimmed with a faded house. */
+  private lightWindows(k: number) {
+    for (const b of this.built) {
+      const flick = 0.94 + Math.sin(this.time * 2.1 + b.st.bx) * 0.04;
+      for (const m of b.glow) {
+        m.visible = k > 0.01;
+        m.opacity = k * flick * b.k * (m.userData.glow as number);
+      }
+    }
+  }
+
   private fadeOccluders(px: number, py: number, dt: number) {
     for (const b of this.built) {
       const st = b.st;
@@ -530,11 +542,12 @@ export class World3D {
       if (!o) continue;
       this.stations.add(o);
       const mats = new Set<THREE.Material>();
+      const glow = new Set<THREE.Material>();
       o.traverse((x) => {
         const m = (x as THREE.Mesh).material;
-        if (m) for (const mm of Array.isArray(m) ? m : [m]) mats.add(mm);
+        if (m) for (const mm of Array.isArray(m) ? m : [m]) (mm.userData.glow ? glow : mats).add(mm);
       });
-      this.built.push({ st, mats: [...mats], k: 1 });
+      this.built.push({ st, mats: [...mats], glow: [...glow], k: 1 });
     }
   }
 
