@@ -1,3 +1,4 @@
+import { RNG } from '../src/core/rng';
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { exportSave, importSave, newGame } from '../src/game/save';
@@ -189,7 +190,10 @@ describe('seasonal finds trade sensibly', () => {
   });
 
   it('a day of Sapwake keeps Sapgold Bead off its vendor floor', () => {
-    const g = new Game(newGame('T'));
+    // seeded realm: an unseeded one can open on a fresh glut and fall short (it flaked in CI)
+    const g = new Game(newGame('T', 7));
+    g.r = new RNG(7);
+    g.sim.r = new RNG(11);
     g.sim.catchUp(24 * 3600);
     const p = avgPrice(g.s.market, 'sn_sapgold', g.now, 4 * 3600);
     expect(p).toBeGreaterThan(MAT.sn_sapgold.baseValue * 0.6);

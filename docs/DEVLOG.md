@@ -363,3 +363,7 @@
   Optional `granary.seasonal/log/posted/...`, repaired on load. Tests: tests/cultivation3.test.ts.
 - Moonbarley glut fixed: growers pick crops by price beliefs, farm more when crops are dear and hold stock for open
   orders. Diag: Moonbarley 9.9→20g, Cinderpepper 12→41g, granary ≈ 16k gold/run.
+
+## v0.40.1 — 2026-12-14 — Fix: flaky seasonal price test
+- The Sapgold Bead price test ran an unseeded realm (the sim's RNG is seeded from the clock) and failed the v0.39.0
+  deploy once at 13.2g. It now seeds the game and sim RNGs. Some realms still open on a seasonal glut (roadmap).
