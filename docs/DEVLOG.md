@@ -523,3 +523,10 @@
   hurt partymate 5% every 4s), Striker (+8% damage); shown in the party frame, toasted, called out by groups of 3+.
 - Market: matching skips one's own resting orders instead of stopping at them (a book could stay crossed at equal
   prices between different owners). Tests: tests/parties3.test.ts.
+
+## v0.54.0 — 2026-12-14 — Contracts 7.0: adventurers sponsor gatherings
+- Rich adventurers Trusted with a patron sponsor its gathering themselves (600g, ledger sink
+  `sponsorship (adventurers)`), live and offline, about once per ~12h of eligible time realm-wide.
+- The 4h sponsorship cooldown is shared with the player. Sponsors earn standing per guest, guests' bonds toward them
+  rise; announcement, toast, log, Chronicle and the gathering panel name them. Optional save fields, repaired on load.
+- Tests: tests/contracts7.test.ts.

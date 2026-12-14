@@ -46,7 +46,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.35.0 — Contracts 4.0: patron titles, jewellery orders brokered by adventurers, patron rivalries.
 - [x] v0.43.0 — Contracts 5.0: patron gatherings adventurers attend with gifts, title perks.
 - [x] v0.46.0 — Contracts 6.0: player-sponsored gatherings, prized crafted gifts.
-- [ ] Contracts 7.0: agents sponsor gatherings too (rich patrons' favourites); visual-check the sponsor row on mobile.
+- [x] v0.54.0 — Contracts 7.0: adventurers sponsor gatherings (shared cooldown, own ledger sink).
+- [ ] Contracts 8.0: rivals' gatherings compete for guests; visual-check the sponsor row on mobile; tune agent sponsor rate.
 - [x] v0.31.0 — Attunements 2.0: tiers 4–5 (combat 45/60), gathering trees (Hewer's Lore, Wildwise), adventurers attune.
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
