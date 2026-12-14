@@ -86,5 +86,6 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.1 — world, town, 7 skills, combat with 4 techniques, loot with affixes/rarities, crafting, order-book market,
       gear listings, ~60–90 simulated adventurers with sessions/chat/trading, rifts, goals, offline catch-up,
       save/export.
-- [ ] Guilds 3.0: guild quests, guild-vs-guild world-boss races, a visible guild hall building in town. Note: agent guild names can exceed the player's 24-char limit.
+- [x] v0.36.0 — Guilds 3.0: Guild Hall, shared guild quests, world boss crowns, long-name ellipsis.
+- [ ] Guilds 4.0: hall upgrades funded by the guild bank, guild quest chains, inter-guild quest races.
 - [x] Agents value durability (v0.19.1): skip broken listings, vendor broken gear, (broken) tag in market.

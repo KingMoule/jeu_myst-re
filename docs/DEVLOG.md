@@ -317,3 +317,10 @@
 - Jewellery orders: the Bellfounders order rings too; adventurers fill ring/amulet orders through the market (player
   listings included). Optional `contracts.title`/`rivalLost`, repaired by sanitizeContracts4. Tests:
   tests/contracts4.test.ts. Diag: contracts ≈ 1.1% of gold in.
+
+## v0.36.0 — 2026-12-14 — Guilds 3.0: Guild Hall, guild quests, boss crowns
+- A Guild Hall stands just outside the walls (banners of the most renowned guilds; click opens Realm › Guilds).
+- Guilds post shared quests (gather, slay in a zone, craft); members' and the player's real deeds count; completion
+  pays a ledgered purse (`guildquest`) split by contribution plus a bank cut; agents lean towards their quest.
+- World boss kills crown the guild that did the most damage; long guild names get an ellipsis. Optional save fields
+  only. Tests: tests/guilds3.test.ts. Diag: guild quests ≈ 3.6k gold/run.
