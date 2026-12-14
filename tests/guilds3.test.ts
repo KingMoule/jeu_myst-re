@@ -69,7 +69,8 @@ describe('guilds 3.0: guild quests', () => {
     expect(G.list.length).toBeGreaterThan(0);
     g.s.time += 3600;
     G.tick(20);
-    g.s.time += 1;
+    // quests that just lapsed repost after QUEST_GAP (≤ 2400s): wait past it instead of relying on one being due
+    g.s.time += 2401;
     G.tick(20);
     for (const gd of G.list) expect(G.questOf(gd)).not.toBeNull();
     const open = G.list.map((gd) => G.questOf(gd)!).filter((q) => q.state === 'open');
