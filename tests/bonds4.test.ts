@@ -43,7 +43,6 @@ function twoGuilds(g: Game): { ga: Guild; gb: Guild; A: AgentState[]; B: AgentSt
   return { ga, gb, A: ag.slice(0, 3), B: ag.slice(3) };
 }
 
-const banks = (ga: Guild, gb: Guild) => ga.bank + gb.bank;
 const out = (g: Game, k: string) => g.s.ledger.goldOut[k] ?? 0;
 
 describe('bonds 4.0: feud wagers', () => {
