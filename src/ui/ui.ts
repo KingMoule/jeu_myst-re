@@ -20,6 +20,7 @@ import { DELVE_NAME, biomeFor, beginDelve, biomeLabel } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
+import { ATTUNE_LEVEL_STEP, ATTUNE_TREES, attunePicks, attunePoints, attuneResetCost, pickAttunement, resetAttunements } from '../game/attune';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 
@@ -627,6 +628,7 @@ export class UI {
     el.innerHTML = `<h2 class="title">${escapeHtml(g.p.name)}<button class="x" data-close>✕</button></h2>
       <div class="equip">${cells}</div>
       <div class="statlist">${rows.map(([k, v]) => `<span class="dim">${k}</span><span>${v}</span>`).join('')}</div>
+      ${this.attuneHtml()}
       <hr style="border:0;border-top:1px solid var(--border)">
       <div class="statlist">
         <span class="dim">Monsters slain</span><span>${fmtNum(s.kills)}</span>
@@ -641,6 +643,53 @@ export class UI {
       </div>`;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('char', false);
     el.querySelectorAll<HTMLElement>('[data-s]').forEach((c) => (c.onclick = () => (g.unequip(c.dataset.s as Slot), this.hideTip())));
+    el.querySelectorAll<HTMLElement>('[data-attune]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (pickAttunement(g, st.weapon, b.dataset.attune!) === 'ok') g.toast('Attunement chosen.', '#c9a0ff');
+          this.hideTip();
+          this.renderChar();
+        }),
+    );
+    const rb = el.querySelector<HTMLElement>('[data-attune-reset]');
+    if (rb)
+      rb.onclick = () => {
+        if (!resetAttunements(g, st.weapon)) g.toast('Not enough gold.', '#ff8080');
+        else g.toast('Attunements cleared.', '#c9a0ff');
+        this.renderChar();
+      };
+  }
+
+  /** Attunement tree for the wielded weapon family. */
+  private attuneHtml(): string {
+    const g = this.g;
+    const fam = g.stats.weapon;
+    const tree = ATTUNE_TREES[fam];
+    const lvl = g.level('combat');
+    const pts = attunePoints(lvl);
+    const picks = attunePicks(g.p, fam);
+    const rows = tree.tiers
+      .map((pair, t) => {
+        const need = (t + 1) * ATTUNE_LEVEL_STEP;
+        const open = pts > t && picks.length === t;
+        const nodes = pair
+          .map((n) => {
+            const chosen = picks[t] === n.id;
+            const tip = this.regTip(() => `<div class="nm" style="color:#c9a0ff">${n.icon} ${n.name}</div><div>${n.desc}</div>${chosen ? '<div class="dim">Chosen</div>' : open ? '<div class="dim">Click to attune</div>' : ''}`);
+            const style = chosen ? 'border-color:#c9a0ff;color:#e6d4ff' : picks[t] ? 'opacity:0.45' : '';
+            return `<button style="flex:1;font-size:11px;padding:3px 4px;${style}" data-tip="${tip}" ${open ? `data-attune="${n.id}"` : 'disabled'}>${n.icon} ${n.name}</button>`;
+          })
+          .join('');
+        return `<div class="row" style="gap:4px;margin:3px 0"><span class="dim" style="width:34px;font-size:11px">${pts > t ? 'T' + (t + 1) : 'Lv' + need}</span>${nodes}</div>`;
+      })
+      .join('');
+    const cost = attuneResetCost(lvl);
+    const reset = picks.length ? `<button style="font-size:11px;padding:2px 8px" data-attune-reset ${g.p.gold < cost ? 'disabled' : ''}>Re-attune (${fmtGold(cost)})</button>` : '';
+    return `<hr style="border:0;border-top:1px solid var(--border)">
+      <div class="row" style="font-size:12px"><b style="color:#c9a0ff">Attunement: ${tree.name}</b><span class="spacer"></span><span class="dim">${picks.length}/${pts} points</span></div>
+      <div class="dim" style="font-size:11px">Your ${fam} answers to a path. One point every ${ATTUNE_LEVEL_STEP} combat levels; each weapon kind keeps its own choices.</div>
+      ${rows}
+      <div class="row">${reset}</div>`;
   }
 
   // ------------------------------------------------------------------ skills
