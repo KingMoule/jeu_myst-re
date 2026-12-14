@@ -8,7 +8,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 ## Content
 - [x] v0.34.0 — Dungeon 3.0: warden splinters, sigils as market goods, three sigil biomes, adventurers delve with sigils.
-- [ ] Dungeon 4.0: party delves, agents use checkpoints, steadier Thornwake/Gilded sigil prices (thin supply).
+- [x] v0.37.0 — Dungeon 4.0: party delves, agent checkpoints, smiths carve short sigils.
+- [ ] Dungeon 5.0: player can invite adventurers to delve; sigil prices still swing with few smiths (900–1200g seeds).
 
 - [x] v0.32.0 — Contracts 3.0: gear orders, patron trade-secret recipes, adventurers' own patron standing.
 - [x] v0.35.0 — Contracts 4.0: patron titles, jewellery orders brokered by adventurers, patron rivalries.
@@ -87,5 +88,5 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
       gear listings, ~60–90 simulated adventurers with sessions/chat/trading, rifts, goals, offline catch-up,
       save/export.
 - [x] v0.36.0 — Guilds 3.0: Guild Hall, shared guild quests, world boss crowns, long-name ellipsis.
-- [ ] Guilds 4.0: hall upgrades funded by the guild bank, guild quest chains, inter-guild quest races.
+- [ ] Guilds 4.0: guild quest chains, inter-guild quest races, Guild Hall interior.
 - [x] Agents value durability (v0.19.1): skip broken listings, vendor broken gear, (broken) tag in market.
