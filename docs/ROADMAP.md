@@ -10,7 +10,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.
 - [ ] Weapons in 3D (weaponOverlay is still a flat 2D overlay): a small voxel weapon in hand, swinging.
-- [ ] Lamps and banners (decor) as 3D props with a warm light; lit windows at dusk.
+- [x] v0.48.0 — Lamps, braziers and banners as voxel props (both views); pooled warm point lights (4 nearest
+  the view, off at quality 0) and additive glows; the gate banners wave and mirror.
+- [ ] Lit windows and lamp-lit streets at dusk (needs a day/night light cycle first: sun colour/intensity over time).
 - [ ] Ambient occlusion: vertex AO on voxels, darker ground at the foot of walls and houses.
 - [ ] Water polish: shore foam, lava glow (emissive), ripples as 3D rings.
 - [ ] Effects in 3D (hits, level-ups, gathering chips) instead of 2D fx; idle bob / attack lunge for models.

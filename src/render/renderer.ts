@@ -23,6 +23,11 @@ import { wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { Color } from 'three';
 import { World3D, type Host3D } from './three/world3d';
+import type { VoxelOpts } from './three/voxel';
+import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite } from './props';
+
+/** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
+const THIN: VoxelOpts = { maxHalf: 1 };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, stationTop, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 
@@ -846,8 +851,8 @@ export class Renderer implements Host3D {
   }
 
   /** `tint` (3D only) multiplies the model's colours: above 1 it glows (hit flash). */
-  private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color) {
-    if (this.three) return this.three.sprite(spr, x, y, scaleMul, alpha, tint);
+  private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color, vox?: VoxelOpts) {
+    if (this.three) return this.three.sprite(spr, x, y, scaleMul, alpha, tint, vox);
     const ctx = this.ctx;
     const z = this.zoom * scaleMul;
     const [sx, sy] = this.worldToScreen(x, y);
@@ -894,33 +899,30 @@ export class Renderer implements Host3D {
       case 'crystal':
         return this.drawSprite(smallSprite('crystal', this.g.world.zoneAt(x, y) === 3 ? '#ff7a3d' : '#a6e4ff'), cx, by - 0.1);
       case 'lamp': {
-        const [sx, sy] = this.worldToScreen(cx, by);
+        const biome = this.g.delve?.floor.biome;
+        const flame = biome?.def.torch ?? '255,150,60';
+        const h = biome ? BRAZIER_LIGHT_H : LAMP_LIGHT_H;
+        if (biome) this.drawSprite(brazierSprite(Math.floor(this.t * 6 + x * 3) & 1, flame), cx, by, 1, 1, undefined, THIN);
+        else this.drawSprite(lampSprite(), cx, by, 1, 1, undefined, THIN);
+        if (this.three) this.three.lamp(cx, by - 0.1, h, biome ? `rgb(${flame})` : '#ffc27a');
+        // the glow around the light (an effect: a 2D overlay at the lantern's height)
+        const [sx, sy] = this.worldToScreen(cx, by - 0.05, h);
         const ctx = this.ctx;
         const s = this.scale;
-        ctx.fillStyle = '#2a2420';
-        ctx.fillRect(sx - s * 0.05, sy - s * 1.4, s * 0.1, s * 1.4);
-        const gl = ctx.createRadialGradient(sx, sy - s * 1.45, 0, sx, sy - s * 1.45, s * 1.6);
-        gl.addColorStop(0, 'rgba(255,210,120,0.35)');
-        gl.addColorStop(1, 'rgba(255,210,120,0)');
+        const r = s * (biome ? 1.1 : 1.5) * (1 + Math.sin(this.t * 3 + x) * 0.04);
+        const gl = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+        const rgb = biome ? flame : '255,210,120';
+        gl.addColorStop(0, `rgba(${rgb},0.42)`);
+        gl.addColorStop(0.18, `rgba(${rgb},0.16)`);
+        gl.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = gl;
-        ctx.fillRect(sx - s * 1.6, sy - s * 3.1, s * 3.2, s * 3.2);
-        ctx.fillStyle = '#ffd890';
-        ctx.fillRect(sx - s * 0.12, sy - s * 1.6, s * 0.24, s * 0.24);
+        ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+        ctx.globalCompositeOperation = 'source-over';
         return;
       }
-      case 'banner': {
-        const [sx, sy] = this.worldToScreen(cx, by);
-        const ctx = this.ctx;
-        const s = this.scale;
-        ctx.fillStyle = '#3a2a1a';
-        ctx.fillRect(sx - s * 0.04, sy - s * 1.8, s * 0.08, s * 1.8);
-        ctx.fillStyle = '#8b1e2e';
-        const wave = Math.sin(this.t * 2 + x) * s * 0.05;
-        ctx.fillRect(sx, sy - s * 1.75, s * 0.45 + wave, s * 0.7);
-        ctx.fillStyle = '#e8c860';
-        ctx.fillRect(sx + s * 0.15, sy - s * 1.5, s * 0.12, s * 0.12);
-        return;
-      }
+      case 'banner':
+        return this.drawSprite(bannerSprite(Math.floor(this.t * 2.5 + x * 1.3), x < TOWN_X), cx, by, 1, 1, undefined, THIN);
     }
   }
 

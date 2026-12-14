@@ -11,7 +11,10 @@ import { MAP_H, MAP_W, T, type Station, type World } from '../../game/world';
 import { DT_ROCK, DT_WALL } from '../../game/dungeon';
 import { buildStation, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
-import { voxelGeometry } from './voxel';
+import { voxelGeometry, type VoxelOpts } from './voxel';
+
+/** Lamps and braziers that get a real light (the nearest to the view centre); the rest only glow. */
+const LAMP_LIGHTS = 4;
 
 export interface Host3D {
   readonly world: World;
@@ -127,6 +130,12 @@ export class World3D {
   private hemi = new THREE.HemisphereLight('#dcecff', '#4f4434', 1.15);
   /** The torch carried below ground. */
   private torch = new THREE.PointLight('#ffb070', 9, 11, 1.2);
+  /** Warm lights lent to the lamps nearest the view (a fixed pool: a changing light count recompiles shaders). */
+  private lampLights: THREE.PointLight[] = [];
+  private lampQ: { x: number; y: number; h: number; c: THREE.Color; k: number }[] = [];
+  private lampN = 0;
+  private camX = 0;
+  private camY = 0;
   private water: THREE.Mesh;
   private waterTex: THREE.CanvasTexture;
   private terrain = new Map<number, { mesh: THREE.Mesh; used: number }>();
@@ -196,6 +205,11 @@ export class World3D {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.025;
     this.scene.add(this.hemi, this.sun, this.sun.target, this.stations, this.torch);
+    for (let i = 0; i < LAMP_LIGHTS; i++) {
+      const l = new THREE.PointLight('#ffc27a', 0, 6, 1.4);
+      this.lampLights.push(l);
+      this.scene.add(l);
+    }
     this.waterTex = waterNormals();
     const wm = new THREE.MeshStandardMaterial({
       color: '#2a6aa2',
@@ -261,6 +275,9 @@ export class World3D {
   begin(dt: number, camX: number, camY: number, zoom: number, delve: boolean) {
     this.frameNo++;
     this.time += dt;
+    this.camX = camX;
+    this.camY = camY;
+    this.lampN = 0;
     this.adapt(dt);
     if (this.host.world !== this.world) this.resetWorld();
     const cw = this.overlay.width;
@@ -309,7 +326,57 @@ export class World3D {
     this.beginDecal();
   }
 
+  /**
+   * A lamp's light this frame: `h` its height in tiles (as on screen), `k` a strength multiplier. Only the lamps
+   * nearest the view centre get one of the pooled lights.
+   */
+  lamp(x: number, y: number, h: number, color: string | THREE.Color = '#ffc27a', k = 1) {
+    let e = this.lampQ[this.lampN];
+    if (!e) this.lampQ.push((e = { x: 0, y: 0, h: 0, c: new THREE.Color(), k: 1 }));
+    this.lampN++;
+    e.x = x;
+    e.y = y;
+    e.h = h;
+    e.k = k;
+    if (typeof color === 'string') e.c.set(color);
+    else e.c.copy(color);
+  }
+
+  private placeLamps() {
+    const q = this.lampQ;
+    const n = this.lampN;
+    const cx = this.camX;
+    const cy = this.camY;
+    // partial selection sort: n is small (a few lamps in view)
+    for (let i = 0; i < Math.min(n, LAMP_LIGHTS); i++) {
+      let best = i;
+      let bd = Infinity;
+      for (let j = i; j < n; j++) {
+        const d = (q[j].x - cx) ** 2 + (q[j].y - cy) ** 2;
+        if (d < bd) ((bd = d), (best = j));
+      }
+      if (best !== i) [q[i], q[best]] = [q[best], q[i]];
+    }
+    const delve = this.torch.visible;
+    for (let i = 0; i < LAMP_LIGHTS; i++) {
+      const l = this.lampLights[i];
+      if (i >= n || this.quality <= 0) {
+        l.intensity = 0;
+        continue;
+      }
+      const e = q[i];
+      const flick = 0.9 + Math.sin(this.time * 7.3 + e.x * 1.7) * 0.06 + Math.sin(this.time * 17.1 + e.y) * 0.04;
+      // a bright noon needs a stronger lamp to show at all; below ground the flames do the lighting
+      l.intensity = (delve ? 7 : 5) * e.k * flick;
+      l.distance = delve ? 7 : 5;
+      l.color.copy(e.c);
+      // a little in front of the lantern, so its own glass is lit too
+      l.position.set(e.x, this.groundAt(e.x, e.y) + e.h * VS, e.y + 0.35);
+    }
+  }
+
   end() {
+    this.placeLamps();
     this.decalMesh.visible = this.decalUsed;
     if (this.decalUsed) this.decalTex.needsUpdate = true;
     this.decalWas = this.decalUsed;
@@ -524,9 +591,9 @@ export class World3D {
    * A sprite standing at (x, y) (its feet), as a voxel model. `tint` multiplies its colours (values > 1 brighten:
    * hit flashes, elite glows).
    */
-  sprite(spr: HTMLCanvasElement, x: number, y: number, scale = 1, alpha = 1, tint?: THREE.Color) {
+  sprite(spr: HTMLCanvasElement, x: number, y: number, scale = 1, alpha = 1, tint?: THREE.Color, opts?: VoxelOpts) {
     if (!spr.width || !spr.height) return;
-    const geo = voxelGeometry(spr);
+    const geo = voxelGeometry(spr, opts);
     this.v.set(x, this.groundAt(x, y), y);
     this.sc.set(scale, scale * VS, scale);
     this.m4.compose(this.v, this.q, this.sc);
