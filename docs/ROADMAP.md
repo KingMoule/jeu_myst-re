@@ -14,8 +14,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   catch-up 13 ms per adventurer for 6 h away. The sim has lots of headroom for a bigger population.
 - [x] v0.64.0 — Perf 2b: each building is a few meshes (solid parts merged with vertex colors, all window panes in one
   mesh, all halos in another): town view 229 → 185 draw calls by day, fewer still at night.
-- [ ] Perf 2c: 3D draw calls (~320 in town, shadow pass doubles them): merge static decor per chunk, skip far/occluded
-  instances, fewer per-frame allocations in the 2D overlay (gradients, labels).
+- [x] v0.72.0 — Perf 2c: ~240 → ~57 draw calls in town (render CPU ~6.3 → ~2.4 ms headless): few-of-a-kind models
+  (each adventurer's look, held tools) share one `BatchedMesh` (mixed.ts), the town merges into a few meshes
+  (townmerge.ts; a fading house gets its own meshes back), roofs share one shingle texture tinted per house.
+- [ ] Perf 2d: the 8 house fronts (one texture each: an atlas), terrain chunk shadows (static: bake or skip far ones),
+  check WebGL without multi-draw (BatchedMesh falls back to one call per model).
 - [x] v0.67.0 — Population 1: 84 seeded / cap 120, arrivals in level-suited wild zones, seasoned wanderers.
 - [ ] Population 2: next step (cap ~160) once catch-up is cheaper (Perf 3); watch gold per adventurer (wanderers).
 - [ ] Adventurers × monsters: hunting groups that clear monster camps together, adventurers answering world events
