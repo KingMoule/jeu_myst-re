@@ -4,6 +4,7 @@
  * 2D art; the runestone is a dais with standing stones. Heights are in screen tiles (x VS for world units).
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Station } from '../../game/world';
 import { TS, VS } from './consts';
 import { voxelGeometry } from './voxel';
@@ -124,10 +125,58 @@ function roofTexture(roof: string): THREE.CanvasTexture {
   return t;
 }
 
-function box(w: number, h: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
-  m.position.set(x, y, z);
-  return m;
+/**
+ * Collects solid-colored pieces of one building into a single geometry (vertex colors), so a house is a few draw
+ * calls instead of one per plank. Pieces are baked at their position; `twoSided` adds the reversed faces.
+ */
+export class Parts {
+  private list: THREE.BufferGeometry[] = [];
+  private c = new THREE.Color();
+
+  add(geo: THREE.BufferGeometry, color: THREE.ColorRepresentation | null, x = 0, y = 0, z = 0, twoSided = false) {
+    let g = geo.index ? geo.toNonIndexed() : geo;
+    g.deleteAttribute('uv');
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    g.translate(x, y, z);
+    if (color !== null) {
+      this.c.set(color);
+      const n = g.getAttribute('position').count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([this.c.r, this.c.g, this.c.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    }
+    this.list.push(g);
+    if (twoSided) {
+      const pos = g.getAttribute('position').array as Float32Array;
+      const r = new Float32Array(pos.length);
+      // swap the 2nd and 3rd vertex of every triangle: the same faces, seen from the other side
+      for (let t = 0; t < pos.length; t += 9) {
+        r.set(pos.subarray(t, t + 3), t);
+        r.set(pos.subarray(t + 6, t + 9), t + 3);
+        r.set(pos.subarray(t + 3, t + 6), t + 6);
+      }
+      const back = new THREE.BufferGeometry();
+      back.setAttribute('position', new THREE.BufferAttribute(r, 3));
+      back.computeVertexNormals();
+      const colA = g.getAttribute('color');
+      if (colA) back.setAttribute('color', colA.clone());
+      this.list.push(back);
+    }
+    if (g !== geo) geo.dispose();
+  }
+
+  box(w: number, h: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number) {
+    this.add(new THREE.BoxGeometry(w, h, d), color, x, y, z);
+  }
+
+  /** One mesh for everything added (null when empty). */
+  mesh(mat: THREE.Material): THREE.Mesh | null {
+    if (!this.list.length) return null;
+    const geo = mergeGeometries(this.list);
+    for (const g of this.list) g.dispose();
+    this.list = [];
+    return geo ? new THREE.Mesh(geo, mat) : null;
+  }
 }
 
 function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
@@ -143,9 +192,9 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   const z1 = st.by + D;
   const cx = (x0 + x1) / 2;
   const zm = (z0 + z1) / 2;
+  const solid = new Parts();
   // body
-  const body = box(W - 0.02, Hw, z1 - z0 - 0.02, shadeHex(L.wall, -0.08), cx, Hw / 2, zm);
-  g.add(body);
+  solid.box(W - 0.02, Hw, z1 - z0 - 0.02, shadeHex(L.wall, -0.08), cx, Hw / 2, zm);
   // facade: the 2D wall band (door, windows, awning...) on the front wall
   const Hpx = D * TS;
   const roofH = Math.floor(Hpx * 0.55);
@@ -155,7 +204,7 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   front.position.set(cx, Hw / 2, z1 + 0.003);
   g.add(front);
   // a stone plinth along the base
-  g.add(box(W + 0.06, 0.12, z1 - z0 + 0.06, shadeHex(L.wall, -0.4), cx, 0.06, zm));
+  solid.box(W + 0.06, 0.12, z1 - z0 + 0.06, shadeHex(L.wall, -0.4), cx, 0.06, zm);
   // gabled roof, ridge along x
   const o = 0.18;
   const eave = Hw - 0.04;
@@ -192,20 +241,17 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
     'position',
     new THREE.Float32BufferAttribute([x0 + 0.01, Hw, z0, x0 + 0.01, Hw, z1, x0 + 0.01, ridge - 0.02, zm, x1 - 0.01, Hw, z1, x1 - 0.01, Hw, z0, x1 - 0.01, ridge - 0.02, zm], 3),
   );
-  gab.computeVertexNormals();
-  g.add(new THREE.Mesh(gab, new THREE.MeshLambertMaterial({ color: shadeHex(L.wall, -0.15), side: THREE.DoubleSide })));
+  solid.add(gab, shadeHex(L.wall, -0.15), 0, 0, 0, true);
   // ridge cap and eave trim
-  g.add(box(W + 2 * o + 0.04, 0.07, 0.12, shadeHex(L.roof, -0.45), cx, ridge + 0.02, zm));
-  g.add(box(W + 2 * o, 0.05, 0.06, shadeHex(L.roof, -0.45), cx, eave - 0.01, z1 + o));
+  solid.box(W + 2 * o + 0.04, 0.07, 0.12, shadeHex(L.roof, -0.45), cx, ridge + 0.02, zm);
+  solid.box(W + 2 * o, 0.05, 0.06, shadeHex(L.roof, -0.45), cx, eave - 0.01, z1 + o);
   // details by station
-  const chimney = (x: number, color: string, h = 0.55) => g.add(box(0.32, R * 0.7 + h, 0.32, color, x, Hw + R * 0.35 + h / 2 + 0.05, zm - 0.25));
+  const chimney = (x: number, color: string, h = 0.55) => solid.box(0.32, R * 0.7 + h, 0.32, color, x, Hw + R * 0.35 + h / 2 + 0.05, zm - 0.25);
   if (st.id === 'forge') chimney(x1 - 0.65, '#3a3634', 0.75);
   if (st.id === 'hearth') chimney(x0 + 0.55, '#5a4030');
-  if (st.id === 'alembic') {
-    const still = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 10), new THREE.MeshLambertMaterial({ color: '#b8703a' }));
-    still.position.set(x1 - 0.7, ridge + 0.1, zm + 0.1);
-    g.add(still);
-  }
+  if (st.id === 'alembic') solid.add(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 10), '#b8703a', x1 - 0.7, ridge + 0.1, zm + 0.1);
+  const merged = solid.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  if (merged) g.add(merged);
   g.traverse((o3) => {
     o3.castShadow = true;
     o3.receiveShadow = true;
@@ -219,19 +265,24 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   pane.userData.glow = 1;
   halo.userData.glow = 1;
   pane.visible = halo.visible = false;
+  // every pane of the house in one mesh, every halo in another
+  const panes: THREE.BufferGeometry[] = [];
+  const halos: THREE.BufferGeometry[] = [];
   for (const w of houseWindows(st)) {
     const ww = w.w / TS;
     const wh = ((w.h / wallPx) * Hw);
     const x = x0 + (w.x + w.w / 2) / TS;
     const y = Hw - ((w.y + w.h / 2 - wallTopPx) / wallPx) * Hw;
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), pane);
-    p.position.set(x, y, z1 + 0.006);
+    panes.push(new THREE.PlaneGeometry(ww, wh).translate(x, y, z1 + 0.006));
+    halos.push(new THREE.PlaneGeometry(ww * 3.2, wh * 3.6).translate(x, y, z1 + 0.012));
+  }
+  if (panes.length) {
+    const p = new THREE.Mesh(mergeGeometries(panes), pane);
     p.renderOrder = 2;
-    g.add(p);
-    const h = new THREE.Mesh(new THREE.PlaneGeometry(ww * 3.2, wh * 3.6), halo);
-    h.position.set(x, y, z1 + 0.012);
+    const h = new THREE.Mesh(mergeGeometries(halos), halo);
     h.renderOrder = 3;
-    g.add(h);
+    g.add(p, h);
+    for (const geo of [...panes, ...halos]) geo.dispose();
   }
   return g;
 }
@@ -268,18 +319,22 @@ function runestone(st: Station): THREE.Group {
   const W = st.w * TS;
   const H = st.h * TS;
   const stones: [number, number][] = [[3, -4], [W / 2 - 3, -8], [W - 9, -4], [1, H - 12], [W - 7, H - 12]];
-  const rune = new THREE.MeshBasicMaterial({ color: '#c9a8ff' });
+  const rock = new Parts();
+  const runes = new Parts();
   for (const [sx, sy] of stones) {
     const h = (14 / TS) * VS;
     const x = st.bx + (sx + 3) / TS;
     const z = st.by + (sy + 14) / TS - 0.12;
-    const s = box(6 / TS, h, 4 / TS, '#8a889a', x, h / 2, z);
+    rock.box(6 / TS, h, 4 / TS, '#8a889a', x, h / 2, z);
+    runes.add(new THREE.PlaneGeometry(2 / TS, (5 / TS) * VS), null, x, h * 0.6, z + 2 / TS + 0.003);
+  }
+  const s = rock.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  if (s) {
     s.castShadow = s.receiveShadow = true;
     g.add(s);
-    const r = new THREE.Mesh(new THREE.PlaneGeometry(2 / TS, (5 / TS) * VS), rune);
-    r.position.set(x, h * 0.6, z + 2 / TS + 0.003);
-    g.add(r);
   }
+  const r = runes.mesh(new THREE.MeshBasicMaterial({ color: '#c9a8ff' }));
+  if (r) g.add(r);
   return g;
 }
 

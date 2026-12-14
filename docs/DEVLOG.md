@@ -623,3 +623,13 @@
   get a cache (gold, zone materials, 60% gear); camps return after 600-900s. Banner/fire props, badge when near.
 - Adventurers form crews of up to 3 to clear camps (150s realm-wide gap) and talk about it. Optional save field
   `camps` (respawn timers) repaired on load. Diag: camp caches ~2.2k g vs 1.25M monster gold. tests/monsters2.test.ts.
+
+## v0.64.0 — 2026-12-14 — Perf 2b: fewer draw calls for buildings (local session)
+- Owner priority 1 (FPS). Measured in the town view: 229 draw calls by day, 103 of them building pieces (one mesh per
+  wall, trim, chimney, window pane and halo; each also drawn again into the shadow map).
+- `buildings3d.ts` `Parts` bakes a building's solid-colored pieces (body, plinth, gables made two-sided, ridge, eave,
+  chimneys, still, runestones) into one vertex-colored mesh; a house's window panes and halos are one mesh each.
+  Building pieces 103 → 44, draw calls 229 → 185 by day (night saves more: it was two meshes per window). Looks the
+  same (checked day and night, occluder fade still works). Tests: tests/parts.test.ts.
+- The QA4 "guild survives a week offline" test got a 120 s timeout: ~15 s alone, it passed the 30 s default when
+  the whole suite ran in parallel on a busy machine. Offline catch-up cost grows with the population: watch it.
