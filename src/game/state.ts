@@ -45,6 +45,8 @@ export interface PlayerState {
   checkpoint?: number;
   /** Set while below ground; a save loaded with it resumes at the Stair entrance. */
   inDelve?: boolean;
+  /** Attunement picks per weapon family (index = tier). Optional; missing = none. */
+  attune?: Partial<Record<'sword' | 'bow' | 'staff', string[]>>;
 }
 
 export interface ActiveTonic {

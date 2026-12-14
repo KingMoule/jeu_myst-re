@@ -84,6 +84,7 @@ export function migrate(raw: any): GameState {
     else raw.player.stashNames = raw.player.stashNames.slice(0, raw.player.stashTabs).map(sanitizeTabName);
   }
   if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
+  if (raw.player.attune !== undefined && (typeof raw.player.attune !== 'object' || raw.player.attune === null || Array.isArray(raw.player.attune))) delete raw.player.attune;
   if (!(raw.player.deepest >= 0)) raw.player.deepest = 0;
   // checkpoints arrived after depth records: grant the ones an older save already earned
   if (!(raw.player.checkpoint >= 0)) raw.player.checkpoint = Math.floor(raw.player.deepest / 5) * 5;

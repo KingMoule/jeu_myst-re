@@ -17,6 +17,7 @@ import { playerWear } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
+import { applyAttunements, attuneDamageTakenMul, attuneHitMul, attuneOnKill, monsterSlowMul, onTechnique, techniqueTuning } from './attune';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -53,6 +54,9 @@ export interface Monster {
   elite?: EliteInfo;
   /** World boss def id (see worldboss.ts). */
   worldBoss?: string;
+  /** Attunement slow (runtime only). */
+  slowUntil?: number;
+  slowPct?: number;
 }
 
 export interface GroundLoot {
@@ -228,7 +232,7 @@ export class Game {
     return levelForXp(this.p.xp[skill]);
   }
   recalc() {
-    this.stats = applyTonics(computeStats(this.p.xp, this.p.equip), this.p.tonics, this.now);
+    this.stats = applyAttunements(applyTonics(computeStats(this.p.xp, this.p.equip), this.p.tonics, this.now), this.p);
     this.p.hp = Math.min(this.p.hp, this.stats.maxHp);
   }
 
@@ -435,7 +439,7 @@ export class Game {
     }
     const playerDmg = m.contrib.get('player') ?? 0;
     const credited = killer === 'player' || playerDmg > m.maxHp * 0.3;
-    if (credited) (this.rewardPlayerKill(m), powerOnKill(this, m));
+    if (credited) (this.rewardPlayerKill(m), powerOnKill(this, m), attuneOnKill(this, m));
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, credited);
     if (killer !== 'player') this.sim.onAgentKill(killer, m);
@@ -524,7 +528,7 @@ export class Game {
 
   hurtPlayer(amount: number, srcLevel: number, src: string) {
     if (this.invuln > 0) return;
-    const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)) * powerDamageTakenMul(this) * (1 - Math.min(60, this.stats.ward ?? 0) / 100));
+    const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)) * powerDamageTakenMul(this) * attuneDamageTakenMul(this) * (1 - Math.min(60, this.stats.ward ?? 0) / 100));
     this.p.hp -= dmg;
     this.lastHurt = this.now;
     this.float(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
@@ -638,10 +642,12 @@ export class Game {
     if ((this.cooldowns[ab.id] ?? 0) > this.now) return;
     const target = this.action?.type === 'attack' ? this.action.monster : this.nearestMonster(this.stats.range + 0.6);
     const inRange = (m: Monster) => dist(this.p.x, this.p.y, m.x, m.y) <= this.stats.range + 0.5 + m.size * 0.3;
+    const tune = techniqueTuning(this);
+    const hit: Monster[] = [];
     switch (ab.id) {
       case 'rend':
         if (!target || target.dead || !inRange(target)) return this.toast('No target in range', '#ff8080');
-        this.playerHit(target, 2.2);
+        this.playerHit(target, tune.rendMul);
         this.addFx('rend', target.x, target.y);
         break;
       case 'sweep': {
@@ -650,8 +656,9 @@ export class Game {
         const cy = ok ? target!.y : this.p.y;
         let n = 0;
         for (const m of this.monsters)
-          if (!m.dead && dist(cx, cy, m.x, m.y) < 2.6) {
-            this.playerHit(m, 1.4);
+          if (!m.dead && dist(cx, cy, m.x, m.y) < tune.sweepRad) {
+            this.playerHit(m, tune.sweepMul);
+            hit.push(m);
             n++;
           }
         if (!n) return this.toast('No enemies nearby', '#ff8080');
@@ -659,15 +666,16 @@ export class Game {
         break;
       }
       case 'wind':
-        this.healPlayer(this.stats.maxHp * 0.35);
+        this.healPlayer(this.stats.maxHp * tune.windHeal);
         this.addFx('heal', this.p.x, this.p.y);
         break;
       case 'trance':
-        this.buffs.trance = this.now + 6;
+        this.buffs.trance = this.now + tune.tranceDur;
         this.addFx('trance', this.p.x, this.p.y);
         break;
     }
-    this.cooldowns[ab.id] = this.now + ab.cd;
+    this.cooldowns[ab.id] = this.now + ab.cd * tune.cdMul;
+    onTechnique(this, ab.id, target, hit);
   }
 
   nearestMonster(range: number): Monster | null {
@@ -684,7 +692,8 @@ export class Game {
     return best;
   }
 
-  playerHit(m: Monster, mult: number) {
+  playerHit(m: Monster, mult: number, basic = false) {
+    mult *= attuneHitMul(this, m, basic);
     const crit = this.r.chance(this.stats.crit / 100);
     const dmg = this.stats.dmg * mult * this.r.range(0.85, 1.15) * (crit ? 1 + this.stats.critDmg / 100 : 1);
     if (this.stats.weapon !== 'sword') {
@@ -1216,7 +1225,7 @@ export class Game {
           if (this.atkTimer <= 0) {
             const spd = this.buffs.trance > this.now ? 1.5 : 1;
             this.atkTimer = this.stats.atkInterval / spd;
-            this.playerHit(m, 1);
+            this.playerHit(m, 1, true);
           }
         }
         break;
@@ -1271,7 +1280,7 @@ export class Game {
         const d = dist(m.x, m.y, tgt.x, tgt.y);
         const reach = m.def.ranged ? 5 : 0.9 + m.size * 0.35;
         if (d > reach) {
-          const sp = m.def.speed * dt;
+          const sp = m.def.speed * monsterSlowMul(this, m) * dt;
           this.moveEntity(m, ((tgt.x - m.x) / d) * sp, ((tgt.y - m.y) / d) * sp);
           m.face = Math.sign(tgt.x - m.x) || m.face;
         } else if (m.atkTimer <= 0) {
