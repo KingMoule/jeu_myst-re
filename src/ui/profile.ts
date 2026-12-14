@@ -78,6 +78,26 @@ export class ProfilePanel {
     }
   }
 
+  private tiesHtml(p: ReturnType<typeof agentProfile>): string {
+    const link = (x: { id: string; name: string }) => `<a class="pf-link" data-agent="${x.id}">${escapeHtml(x.name)}</a>`;
+    let out = '';
+    const c = p.challenge;
+    if (c?.offered)
+      out += `<div class="row pf-head pf-challenge"><span class="bad">Challenges you:</span> <span>most kills in 30 minutes${c.wager ? `, <span class="gold">${c.wager}g</span> at stake` : ', for bragging rights'}</span><span class="spacer"></span><button data-ch-accept>Accept</button><button data-ch-decline>Decline</button></div>`;
+    else if (c)
+      out += `<div class="row pf-head pf-challenge"><span class="dim">Contest:</span> <span>you <b>${c.you}</b> · them <b>${c.them}</b></span><span class="spacer"></span><span class="dim">${Math.ceil((c.left ?? 0) / 60)}m left${c.wager ? ` · ${c.wager}g` : ''}</span></div>`;
+    const loans: string[] = [];
+    if (p.owes) loans.push(`owes ${link(p.owes)} <span class="gold">${p.owes.gold}g</span>`);
+    for (const x of p.owedBy.slice(0, 3)) loans.push(`${link(x)} owes them <span class="gold">${x.gold}g</span>`);
+    if (loans.length) out += `<div class="row pf-head"><span class="dim">Loans:</span> <span>${loans.join('; ')}</span></div>`;
+    if (p.duels.length)
+      out += `<div class="title pf-sub">Challenges</div><ul class="pf-deeds">${p.duels
+        .slice(0, 3)
+        .map((d) => `<li><span class="t">${d.ago}</span> <span class="${d.res > 0 ? 'good' : d.res < 0 ? 'bad' : 'dim'}">${escapeHtml(d.text)}</span></li>`)
+        .join('')}</ul>`;
+    return out;
+  }
+
   render() {
     const a = this.agentId ? this.g.sim.byId(this.agentId) : undefined;
     if (!a) {
@@ -106,7 +126,7 @@ export class ProfilePanel {
       ? `<div class="row pf-head"><span class="dim">Goal:</span> <span>${escapeHtml(p.goal.text)}</span><span class="spacer"></span><span>${p.goal.pct}%</span></div><div class="pf-goalbar"><div style="width:${p.goal.pct}%"></div></div>`
       : '';
     const bonds = `<div class="row pf-head"><span class="dim">Friends:</span> <span>${who(p.friends)}</span></div>
-      <div class="row pf-head"><span class="dim">Rivals:</span> <span>${who(p.rivals)}</span><span class="spacer"></span><span class="dim">Thinks of you:</span> <span class="${opCls}">${p.opinion.label}</span></div>${goal}`;
+      <div class="row pf-head"><span class="dim">Grudges:</span> <span>${who(p.rivals)}</span><span class="spacer"></span><span class="dim">Thinks of you:</span> <span class="${opCls}">${p.opinion.label}</span></div>${goal}${this.tiesHtml(p)}`;
     const body = this.el.querySelector('[data-pbody]') as HTMLElement;
     body.innerHTML = `<div class="row pf-head"><span>${guildTagHtml(this.g, a.name, a.id)}${p.role}${this.g.sim.guilds.guildOf(a.id) ? ` <span class="dim">of ${escapeHtml(this.g.sim.guilds.guildOf(a.id)!.name)}</span>` : ''}</span><span class="${p.online ? 'good' : 'dim'}">● ${p.online ? 'Online' : 'Offline'}</span><span class="spacer"></span><span>Combat <b>${p.combat}</b> · Total <b>${p.total}</b></span></div>
 ${p.calling ? `<div class="row pf-head dim"><i>${escapeHtml(p.calling)}</i></div>` : ''}
@@ -116,5 +136,9 @@ ${p.calling ? `<div class="row pf-head dim"><i>${escapeHtml(p.calling)}</i></div
       <div class="dim" style="font-size:11px">${p.kills.toLocaleString()} kills · ${p.deaths} deaths</div>
       ${bonds}
       <div class="title pf-sub">Recent deeds</div><ul class="pf-deeds">${deeds}</ul>`;
+    const acc = body.querySelector<HTMLElement>('[data-ch-accept]');
+    const dec = body.querySelector<HTMLElement>('[data-ch-decline]');
+    if (acc) acc.onclick = () => (this.g.sim.ties.acceptChallenge(), this.render());
+    if (dec) dec.onclick = () => (this.g.sim.ties.declineChallenge(), this.render());
   }
 }

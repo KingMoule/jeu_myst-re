@@ -19,6 +19,8 @@ import type { AgentGoal, AgentState } from './state';
 export const BOND_CAP = 8;
 export const FRIEND = 25;
 export const RIVAL = -20;
+/** A grudge: cold enough to settle it with a challenge (ties.ts); a lopsided loss deepens it into rivalry. */
+export const GRUDGE = -8;
 /** How fond of the player an adventurer must be before gifting, and the cooldown between gifts. */
 export const GIFT_MIN = 30;
 export const GIFT_COOLDOWN = 6 * 3600;
@@ -120,6 +122,10 @@ export class Bonds {
   }
   rivalsOf(a: AgentState): AgentState[] {
     return this.listBy(a, (v) => v <= RIVAL, (x, y) => x - y);
+  }
+  /** Rivals and lesser grudges, coldest first. */
+  grudgesOf(a: AgentState): AgentState[] {
+    return this.listBy(a, (v) => v <= GRUDGE, (x, y) => x - y);
   }
   private listBy(a: AgentState, keep: (v: number) => boolean, order: (x: number, y: number) => number): AgentState[] {
     const b = a.bonds ?? {};

@@ -154,6 +154,7 @@ const HEAD: Record<string, string[]> = {
   worldboss: ['{Boss} Falls in {Zone}!', 'The Earth Stills: {Boss} Slain', '{Name} Leads the Charge Against {Boss}', 'Heartstones for All: {Boss} Brought Down'],
   corner: ['{Name} Corners the {Mat} Market', 'Cornered! {Name} Clears {gold} on {Mat}', 'All the {Mat} in One Purse'],
   cornerFail: ['{Name}\'s {Mat} Gambit Collapses', 'Flood Breaks the {Mat} Corner', '{Name} Loses {gold} Hoarding {Mat}'],
+  duel: ['{Name} Humbles {Foe} in {What}', 'Grudge Settled: {Name} Takes {gold} From {Foe}', '{Foe} Bested by Old Rival {Name}'],
   quiet: ['A Quiet Turn of the Hourglass', 'Calm Roads, Steady Prices', 'Little Stirs in Hollowmarch'],
 };
 
@@ -230,6 +231,18 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
   if (eliteTotal) {
     add('Champions — {n} titled elites were brought down; {Name} claimed {k}.', { n: eliteTotal, Name: eliteBy[0].name, k: eliteBy[0].n });
     leads.push({ score: 30 + eliteBy[0].n * 8 + r.range(0, 12), kind: 'elite', vars: { Name: eliteBy[0].name, n: eliteBy[0].n } });
+  }
+
+  // --- grudges settled (challenge records written by ties.ts; each told by its winner, or once for a draw)
+  const bouts: { name: string; foe: string; kind: string; wager: number }[] = [];
+  for (const a of s.agents)
+    for (const d of a.duels ?? []) if (d.t >= b.t && d.res > 0 && d.vs !== 'player') bouts.push({ name: a.name, foe: d.name, kind: d.kind, wager: d.wager });
+  if (bouts.length) {
+    bouts.sort((x, y) => y.wager - x.wager);
+    const top = bouts[0];
+    const what = top.kind === 'race' ? 'a gathering race' : 'a sparring bout';
+    add(`Grudges — {n} challenge{s} between rivals; {Name} bested {Foe} in {what}{w}.`, { n: bouts.length, s: bouts.length > 1 ? 's were settled' : ' was settled', Name: top.name, Foe: top.foe, what, w: top.wager ? ` for ${top.wager}g` : '' });
+    if (top.wager >= 50) leads.push({ score: 16 + top.wager / 8 + r.range(0, 12), kind: 'duel', vars: { Name: top.name, Foe: top.foe, What: top.kind === 'race' ? 'a Gathering Race' : 'a Sparring Bout', gold: g0(top.wager) } });
   }
 
   // --- weekly guild contest (champions written by guilds.ts)
