@@ -6,6 +6,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.41.2 — Flaky seasons3 Sapgold test pinned (Math.random + Date.now mocked). Watch for other tests that
   build a realm without pinning both.
 
+## Parked (owner decision: do NOT start until the owner says so)
+- [ ] Shared world with a few friends. The owner picked this option on 2026-12-14, for later: one authoritative world
+  on a small server (Cloudflare Workers + a Durable Object running the sim, agents and market server-side, catch-up on
+  wake, WebSocket clients, invite link with a secret code); the solo game stays; the owner's solo save can be imported.
+  Needs the owner's setup first (free Cloudflare account, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as GitHub
+  secrets). Rejected: browser-hosted peer-to-peer (the host tab must stay visible, NAT issues) and Supabase (free
+  projects pause after a week idle). Until then, cheap groundwork only: keep game/ free of DOM access, deterministic,
+  and its state serializable.
+
 ## Polish: graphics, UI/UX, general look (owner request: constant improvement, every session)
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.
@@ -15,7 +24,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Held items 2.0: a short motion trail on big swings; bows draw an arrow; fishing rod as a model (line stays 2D).
 - [x] v0.48.0 — Lamps, braziers and banners as voxel props (both views); pooled warm point lights (4 nearest
   the view, off at quality 0) and additive glows; the gate banners wave and mirror.
-- [ ] Lit windows and lamp-lit streets at dusk (needs a day/night light cycle first: sun colour/intensity over time).
+- [x] v0.55.0 — Day/night cycle (cosmetic, wall clock, 36 min; render/daylight.ts): the sun's colour, strength and
+  direction move over the day (long shadows at dawn/dusk), moonlit nights, lamps and their glows grow after dusk, a
+  dim lantern around the player at night; classic 2D gets a warm/blue tint with lamps shining through it.
+- [ ] Lit windows at night (facades: window pixels glow, emissive in 3D); a sun/moon hint on the HUD.
 - [ ] Ambient occlusion: vertex AO on voxels, darker ground at the foot of walls and houses.
 - [ ] Water polish: shore foam, lava glow (emissive), ripples as 3D rings.
 - [ ] Effects in 3D (hits, level-ups, gathering chips) instead of 2D fx; idle bob / attack lunge for models.

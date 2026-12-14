@@ -12,6 +12,7 @@ import { DT_ROCK, DT_WALL } from '../../game/dungeon';
 import { buildStation, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
+import type { Daylight } from '../daylight';
 
 /** Lamps and braziers that get a real light (the nearest to the view centre); the rest only glow. */
 const LAMP_LIGHTS = 4;
@@ -128,8 +129,12 @@ export class World3D {
   private scene = new THREE.Scene();
   private sun = new THREE.DirectionalLight('#fff1dc', 2.3);
   private hemi = new THREE.HemisphereLight('#dcecff', '#4f4434', 1.15);
-  /** The torch carried below ground. */
+  /** The torch carried below ground (and a dim lantern on the road at night). Always in the scene: a changing light
+   * count recompiles every shader, so an unused light only goes dark. */
   private torch = new THREE.PointLight('#ffb070', 9, 11, 1.2);
+  private delve = false;
+  /** The light of the day above ground (render/daylight.ts); set by the renderer before begin(). */
+  day: Daylight | null = null;
   /** Warm lights lent to the lamps nearest the view (a fixed pool: a changing light count recompiles shaders). */
   private lampLights: THREE.PointLight[] = [];
   private lampQ: { x: number; y: number; h: number; c: THREE.Color; k: number }[] = [];
@@ -274,6 +279,7 @@ export class World3D {
 
   // ------------------------------------------------------------------ frame
   begin(dt: number, camX: number, camY: number, zoom: number, delve: boolean) {
+    this.delve = delve;
     this.frameNo++;
     this.time += dt;
     this.camX = camX;
@@ -297,7 +303,8 @@ export class World3D {
     this.camera.lookAt(camX, 0, camY);
     this.camera.updateMatrixWorld();
     this.pxPerTile = ppt;
-    this.scene.fog = delve ? null : new THREE.Fog('#a9bccc', d * 1.25, d * 3.2);
+    const day = delve ? null : this.day;
+    this.scene.fog = delve ? null : new THREE.Fog(day?.fog ?? '#a9bccc', d * 1.25, d * 3.2);
     // the sun follows the camera, shadows cover the view
     const span = Math.ceil(Math.max(cw, ch) / ppt / 2 + 6);
     if (span !== this.shadowSpan) {
@@ -311,14 +318,20 @@ export class World3D {
       c.far = 120;
       c.updateProjectionMatrix();
     }
-    this.sun.position.set(camX - 14, 30, camY + 12);
+    this.sun.position.set(camX + (day ? day.sunX : -14), day ? day.sunY : 30, camY + 12);
     this.sun.target.position.set(camX, 0, camY);
     this.sun.target.updateMatrixWorld();
-    this.sun.intensity = delve ? 0.25 : 2.3;
-    this.hemi.intensity = delve ? 0.6 : 1.15;
-    this.torch.visible = delve;
+    this.sun.intensity = delve ? 0.25 : day ? day.sun : 2.3;
+    this.setColor(this.sun.color, day?.sunColor ?? '#fff1dc');
+    this.hemi.intensity = delve ? 0.6 : day ? day.hemi : 1.15;
+    this.setColor(this.hemi.color, day?.sky ?? '#dcecff');
+    this.setColor(this.hemi.groundColor, day?.ground ?? '#4f4434');
     this.torch.position.set(camX + 0.3, 1.8, camY + 0.6);
-    this.torch.intensity = 9 * (0.92 + Math.sin(this.time * 9) * 0.04 + Math.sin(this.time * 23) * 0.04);
+    const flame = 0.92 + Math.sin(this.time * 9) * 0.04 + Math.sin(this.time * 23) * 0.04;
+    // below ground the torch lights the way; above ground a dim lantern fades in after dusk
+    const lantern = day ? Math.max(0, (day.night - 0.35) / 0.65) : 0;
+    this.torch.intensity = delve ? 9 * flame : 3.2 * lantern * flame;
+    this.torch.distance = delve ? 11 : 7;
     this.water.visible = !delve;
     this.fadeOccluders(camX, camY, dt);
     this.waterTex.offset.set(this.time * 0.012, this.time * 0.007);
@@ -343,6 +356,13 @@ export class World3D {
     else e.c.copy(color);
   }
 
+  private colorKeys = new WeakMap<THREE.Color, string>();
+  private setColor(c: THREE.Color, hex: string) {
+    if (this.colorKeys.get(c) === hex) return;
+    this.colorKeys.set(c, hex);
+    c.set(hex);
+  }
+
   private placeLamps() {
     const q = this.lampQ;
     const n = this.lampN;
@@ -358,7 +378,9 @@ export class World3D {
       }
       if (best !== i) [q[i], q[best]] = [q[best], q[i]];
     }
-    const delve = this.torch.visible;
+    const delve = this.delve;
+    // lamps glow faintly by day and come into their own after dusk
+    const dusk = delve ? 1 : 0.45 + 0.75 * (this.day?.night ?? 0);
     for (let i = 0; i < LAMP_LIGHTS; i++) {
       const l = this.lampLights[i];
       if (i >= n || this.quality <= 0) {
@@ -368,8 +390,8 @@ export class World3D {
       const e = q[i];
       const flick = 0.9 + Math.sin(this.time * 7.3 + e.x * 1.7) * 0.06 + Math.sin(this.time * 17.1 + e.y) * 0.04;
       // a bright noon needs a stronger lamp to show at all; below ground the flames do the lighting
-      l.intensity = (delve ? 7 : 5) * e.k * flick;
-      l.distance = delve ? 7 : 5;
+      l.intensity = (delve ? 7 : 5) * e.k * flick * dusk;
+      l.distance = delve ? 7 : 5 + 1.5 * (this.day?.night ?? 0);
       l.color.copy(e.c);
       // a little in front of the lantern, so its own glass is lit too
       l.position.set(e.x, this.groundAt(e.x, e.y) + e.h * VS, e.y + 0.35);

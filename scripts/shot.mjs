@@ -1,5 +1,5 @@
 // Screenshots of the running game, for visual QA (a cloud session has no screen: take shots, then Read the PNGs).
-// Usage: npm run shot -- [--views town,wild,panels,mobile,classic] [--eval "<js run in the page>"] [--out shots]
+// Usage: npm run shot -- [--views town,night,wild,panels,mobile,classic] [--eval "<js run in the page>"] [--out shots]
 //   --eval: set up any state through window.__game / window.__renderer, then a `custom.png` is taken
 //   (and `custom-mobile.png` too when the mobile view is in the set).
 // Needs a Chromium: an installed Chrome/Edge works, else `npx playwright-core install --with-deps chromium`.
@@ -14,7 +14,7 @@ const opt = (k, d) => {
   const i = args.indexOf('--' + k);
   return i >= 0 ? args[i + 1] : d;
 };
-const views = opt('views', 'town,wild,panels,mobile,classic').split(',');
+const views = opt('views', 'town,night,wild,panels,mobile,classic').split(',');
 const out = resolve(opt('out', 'shots'));
 const evalJs = opt('eval', '');
 mkdirSync(out, { recursive: true });
@@ -73,6 +73,13 @@ async function shot(page, name) {
 try {
   const { page } = await openGame();
   if (views.includes('town')) await shot(page, 'town');
+  if (views.includes('night')) {
+    // the same place after dark (the day/night cycle pinned to deep night), then back to the clock
+    await page.evaluate(() => (window.__renderer.dayOverride = 0.8));
+    await page.waitForTimeout(800);
+    await shot(page, 'night');
+    await page.evaluate(() => (window.__renderer.dayOverride = null));
+  }
   if (views.includes('panels')) {
     for (const [key, name] of [['c', 'panel-character'], ['b', 'panel-bags'], ['k', 'panel-skills'], ['r', 'panel-realm']]) {
       await page.keyboard.press(key);

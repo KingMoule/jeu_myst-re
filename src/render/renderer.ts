@@ -24,6 +24,7 @@ import { Color } from 'three';
 import { World3D, type Host3D } from './three/world3d';
 import type { VoxelOpts } from './three/voxel';
 import { heldAngle, heldSprite, toolKind, weaponKind, type HeldKind } from './weapons';
+import { dayPhase, daylight, lerpHex, type Daylight } from './daylight';
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite } from './props';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
@@ -113,6 +114,11 @@ export class Renderer implements Host3D {
   private cacheWorld: object | null = null;
   /** The 3D view (null: classic 2D, by choice or when WebGL is missing). */
   three: World3D | null = null;
+  /** Pin the day/night cycle to a phase in [0, 1) (testing, screenshots); null follows the clock. */
+  dayOverride: number | null = null;
+  private night = 0;
+  /** Light glows, drawn after the world (and after the classic-2D night tint, so lamps shine through it). */
+  private glows: { x: number; y: number; r: number; rgb: string; k: number }[] = [];
   private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string }[]>; minimapBase: HTMLCanvasElement }>();
 
   constructor(
@@ -571,6 +577,10 @@ export class Renderer implements Host3D {
     }
     const s = this.scale;
     const three = this.three;
+    const day = g.delve ? null : daylight(this.dayOverride ?? dayPhase());
+    this.night = day?.night ?? 0;
+    if (three) three.day = day;
+    this.glows.length = 0;
     // a frame that threw may have left the context mid-save: start clean
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
@@ -735,6 +745,8 @@ export class Renderer implements Host3D {
     else if (!three) drawGatheringGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
     this.labels.length = 0;
     for (const d of list) d.f();
+    if (!three && day && day.night > 0.01) this.nightTint(day, cw, ch);
+    this.flushGlows();
     this.flushLabels(dt);
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
@@ -843,6 +855,31 @@ export class Renderer implements Host3D {
     }
   }
 
+  /** Classic 2D has no lights: dusk and night tint the world instead (warm, then moonlit blue). */
+  private nightTint(day: Daylight, cw: number, ch: number) {
+    const ctx = this.ctx;
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = Math.min(1, 0.5 * day.night);
+    ctx.fillStyle = lerpHex('#ffb07a', '#4a5596', Math.min(1, Math.max(0, (day.night - 0.2) / 0.6)));
+    ctx.fillRect(-20, -20, cw + 40, ch + 40);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  private flushGlows() {
+    const ctx = this.ctx;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const o of this.glows) {
+      const gl = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
+      gl.addColorStop(0, `rgba(${o.rgb},${(0.42 * o.k).toFixed(3)})`);
+      gl.addColorStop(0.18, `rgba(${o.rgb},${(0.16 * o.k).toFixed(3)})`);
+      gl.addColorStop(1, `rgba(${o.rgb},0)`);
+      ctx.fillStyle = gl;
+      ctx.fillRect(o.x - o.r, o.y - o.r, o.r * 2, o.r * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   /** A small label on a dark plate, centred on a world position. */
   private badge(text: string, x: number, y: number, color: string) {
     const ctx = this.ctx;
@@ -913,20 +950,10 @@ export class Renderer implements Host3D {
         if (biome) this.drawSprite(brazierSprite(Math.floor(this.t * 6 + x * 3) & 1, flame), cx, by, 1, 1, undefined, THIN);
         else this.drawSprite(lampSprite(), cx, by, 1, 1, undefined, THIN);
         if (this.three) this.three.lamp(cx, by - 0.1, h, biome ? `rgb(${flame})` : '#ffc27a');
-        // the glow around the light (an effect: a 2D overlay at the lantern's height)
+        // the glow around the light (an effect: a 2D overlay at the lantern's height), brighter after dusk
         const [sx, sy] = this.worldToScreen(cx, by - 0.05, h);
-        const ctx = this.ctx;
-        const s = this.scale;
-        const r = s * (biome ? 1.1 : 1.5) * (1 + Math.sin(this.t * 3 + x) * 0.04);
-        const gl = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
-        const rgb = biome ? flame : '255,210,120';
-        gl.addColorStop(0, `rgba(${rgb},0.42)`);
-        gl.addColorStop(0.18, `rgba(${rgb},0.16)`);
-        gl.addColorStop(1, `rgba(${rgb},0)`);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = gl;
-        ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
-        ctx.globalCompositeOperation = 'source-over';
+        const r = this.scale * (biome ? 1.1 : 1.5 + 0.4 * this.night) * (1 + Math.sin(this.t * 3 + x) * 0.04);
+        this.glows.push({ x: sx, y: sy, r, rgb: biome ? flame : '255,210,120', k: biome ? 1 : 0.8 + 0.45 * this.night });
         return;
       }
       case 'banner':
