@@ -337,7 +337,7 @@ export class UI {
     $('#pf-xpt').textContent = `${SKILL_BY_ID[this.lastSkill as keyof typeof SKILL_BY_ID].name} ${lp.level} · ${Math.floor(lp.pct * 100)}%`;
     $('#pf-gold').textContent = '🪙 ' + fmtGold(Math.floor(p.gold));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
-    $('#zone').innerHTML = `${z.name}${z.id ? ` <span class="dim" style="font-size:11px">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
+    $('#zone').innerHTML = g.delve ? g.zoneName() : `${z.name}${z.id ? ` <span class="dim" style="font-size:11px">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
     const on = g.s.agents.filter((a) => a.online).length;
     $('#online').textContent = `${on + 1} adventurers online`;
     this.mapTimer -= 0.1;
@@ -582,6 +582,7 @@ export class UI {
         <span class="dim">Resources gathered</span><span>${fmtNum(s.gathered)}</span>
         <span class="dim">Items crafted</span><span>${fmtNum(s.crafted)}</span>
         <span class="dim">Rifts sealed</span><span>${s.rifts}</span>
+        <span class="dim">Deepest descent</span><span>${g.p.deepest ? `depth ${g.p.deepest}` : '—'}</span>
         <span class="dim">Gold earned</span><span>${fmtGold(s.goldEarned)}</span>
         <span class="dim">Time played</span><span>${fmtDuration(s.playSeconds)}</span>
       </div>`;
@@ -619,10 +620,10 @@ export class UI {
         ${on.map((a) => `<tr><td><span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span title="In a party" style="color:${g.sim.parties.colorOf(a.id)}">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
     } else if (this.realmTab === 'top') {
       const all = [
-        ...agents.map((a) => ({ id: a.id, name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, me: false, online: a.online })),
-        { id: '', name: g.p.name, cl: g.level('combat'), tl: totalLevel(g.p.xp), gold: g.p.gold, kills: g.p.stats.kills, me: true, online: true },
+        ...agents.map((a) => ({ id: a.id, name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, deep: a.deepest ?? 0, me: false, online: a.online })),
+        { id: '', name: g.p.name, cl: g.level('combat'), tl: totalLevel(g.p.xp), gold: g.p.gold, kills: g.p.stats.kills, deep: g.p.deepest ?? 0, me: true, online: true },
       ];
-      const board = (title: string, key: 'tl' | 'cl' | 'gold' | 'kills', fmt: (v: number) => string) => {
+      const board = (title: string, key: 'tl' | 'cl' | 'gold' | 'kills' | 'deep', fmt: (v: number) => string) => {
         const sorted = [...all].sort((a, b) => b[key] - a[key]);
         const rank = sorted.findIndex((x) => x.me) + 1;
         return `<div style="flex:1;min-width:140px"><div class="title" style="margin-bottom:4px">${title}</div><table>${sorted
@@ -630,7 +631,7 @@ export class UI {
           .map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="dim">${i + 1}</td><td>${x.id ? `<span class="alink" data-agent="${x.id}">${escapeHtml(x.name)}</span>` : escapeHtml(x.name)}${x.online ? '' : ' <span class="dim">·</span>'}</td><td style="text-align:right">${fmt(x[key])}</td></tr>`)
           .join('')}${rank > 10 ? `<tr class="me"><td>${rank}</td><td>${escapeHtml(g.p.name)}</td><td style="text-align:right">${fmt((all.find((x) => x.me) as any)[key])}</td></tr>` : ''}</table></div>`;
       };
-      body = `<div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap">${board('Total level', 'tl', String)}${board('Combat', 'cl', String)}${board('Wealth', 'gold', (v) => fmtGold(v))}${board('Slayers', 'kills', fmtNum)}</div>`;
+      body = `<div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap">${board('Total level', 'tl', String)}${board('Combat', 'cl', String)}${board('Wealth', 'gold', (v) => fmtGold(v))}${board('Slayers', 'kills', fmtNum)}${board('Deepest delve', 'deep', (v) => (v ? String(v) : '—'))}</div>`;
     } else {
       const L = g.s.ledger;
       const totalGold = agents.reduce((s, a) => s + a.gold, 0) + g.p.gold;
