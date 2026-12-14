@@ -1,5 +1,6 @@
 import { ProfilePanel } from './profile';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
+import { EnchantPanel } from './enchant';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, RARITY_COLORS, RARITY_NAMES, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
@@ -36,6 +37,7 @@ export class UI {
   private lastSkill = 'combat';
   chatFocused = false;
   profile: ProfilePanel;
+  enchant!: EnchantPanel;
 
   constructor(
     public g: Game,
@@ -45,6 +47,7 @@ export class UI {
     this.root.innerHTML = this.layout();
     this.bind();
     this.profile = new ProfilePanel(this, g);
+    this.enchant = new EnchantPanel(this, g);
     g.on('chat', (m: ChatMsg) => this.appendChat(m));
     g.on('toast', (t: string, c: string) => this.toast(t, c));
     g.on('inv', () => ((this.dirty.inv = true), (this.dirty.station = true), (this.dirty.goals = true)));
@@ -453,6 +456,7 @@ export class UI {
         if (!e) return;
         if (ev.shiftKey && this.stationKind === 'vendor') return g.sellToVendor(i);
         if (this.stationKind === 'vault') return (g.stashDeposit(i), this.hideTip());
+        if (this.stationKind === 'runestone' && e.kind === 'item') return (this.enchant.select(i), this.hideTip());
         if (e.kind === 'item') g.equip(i);
         else if (MAT[e.id].heal || MAT[e.id].buff) g.useConsumable(i);
         this.hideTip();
@@ -683,6 +687,7 @@ export class UI {
     if (kind === 'vendor') return this.renderVendor();
     if (kind === 'vault') return this.renderVault();
     if (kind === 'contracts') return this.renderContracts();
+    if (kind === 'runestone') return this.enchant.render();
     this.renderCrafting(kind as StationId);
   }
 

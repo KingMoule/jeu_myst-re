@@ -188,6 +188,28 @@ export class Renderer {
       for (let i = 0; i < 4; i++) ctx.fillRect(ox + 4 + i * 7, oy + 3 + (i % 2) * 3, 5, 6);
       return;
     }
+    if (st.id === 'runestone') {
+      // open-air ring of standing stones on a flagstone dais, runes glowing violet
+      ctx.fillStyle = '#5a5866';
+      ctx.fillRect(ox + 2, oy + 6, W - 4, H - 4);
+      ctx.fillStyle = '#6e6c7c';
+      ctx.fillRect(ox + 4, oy + 8, W - 8, H - 8);
+      ctx.fillStyle = '#a98cff';
+      ctx.fillRect(ox + W / 2 - 3, oy + H / 2 + 1, 6, 6);
+      ctx.fillStyle = '#e8dcff';
+      ctx.fillRect(ox + W / 2 - 1, oy + H / 2 + 3, 2, 2);
+      const stones: [number, number][] = [[3, -4], [W / 2 - 3, -8], [W - 9, -4], [1, H - 12], [W - 7, H - 12]];
+      for (const [sx, sy] of stones) {
+        ctx.fillStyle = '#3a3846';
+        ctx.fillRect(ox + sx, oy + sy, 6, 14);
+        ctx.fillStyle = '#8a889a';
+        ctx.fillRect(ox + sx + 1, oy + sy, 4, 13);
+        ctx.fillStyle = '#c9a8ff';
+        ctx.fillRect(ox + sx + 2, oy + sy + 3, 2, 2);
+        ctx.fillRect(ox + sx + 2, oy + sy + 7, 2, 3);
+      }
+      return;
+    }
     if (st.id === 'contracts') {
       // darker board with a brass trim and wax-sealed notices
       ctx.fillStyle = '#3a2416';
