@@ -19,14 +19,17 @@ If the owner passed an argument (a wish like "plus de contenu" or "corrige les b
 ## Steps
 1. `git checkout main && git pull`. `npm ci` if `node_modules` is missing or package-lock changed.
 2. Pick ONE valuable, small vertical slice (top unchecked roadmap item unless something is broken or the hint says
-   otherwise). Create branch `feat/<short-name>`.
+   otherwise). The owner wants constant polish of the graphics, UI/UX and general look: if the latest DEVLOG entry is
+   not a `Polish:` entry, pick a polish item (roadmap Polish section, or what looks off when you play) — a local
+   session with a browser is the best place for it. Create branch `feat/<short-name>`.
 3. Implement it. Keep saves backward compatible; never rename content IDs.
 4. Add/extend vitest tests. `npm test` and `npm run build` must pass.
    If the economy/simulation changed: `DIAG=1 npx vitest run tests/diag.test.ts` and sanity-check.
 5. Look at it running: start the `game` preview from `.claude/launch.json`, play the changed part (use
    `window.__game` from the browser JS tool to fast-forward or set up state), check the console for errors. Before
    testing with a fresh character, block saving first (`Storage.prototype.setItem = () => {}`) so a test never
-   overwrites a real save. Stop the preview when done.
+   overwrites a real save. Stop the preview when done. `npm run shot` also gives headless screenshots of the usual views
+   (town, wild, panels, phone, classic 2D) and lists page errors.
 6. Update `docs/ROADMAP.md` + append to `docs/DEVLOG.md`; bump `version` in package.json.
 7. Commit (end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`), push, `gh pr create` with a short
    generic title (e.g. `v0.3.0: new content`), wait for the checks (`gh pr checks --watch`), then

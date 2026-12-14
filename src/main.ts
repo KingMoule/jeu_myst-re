@@ -318,8 +318,12 @@ async function boot() {
   (window as any).__perf = perf;
   let last = performance.now();
   let acc = 0;
+  let frameError = '';
   const frame = (now: number) => {
-    let dt = (now - last) / 1000;
+    // schedule first: a frame that throws must never freeze the game
+    requestAnimationFrame(frame);
+    // the first rAF timestamp can precede the `last` taken at boot: never let time run backwards
+    let dt = Math.max(0, (now - last) / 1000);
     last = now;
     if (dt > 0.25) {
       // tab was in background: simulate the gap coarsely
@@ -333,13 +337,21 @@ async function boot() {
       acc -= FIXED_DT;
     }
     const t0 = performance.now();
-    renderer.render(dt);
-    const t1 = performance.now();
-    ui.update(dt);
-    const t2 = performance.now();
+    const t1 = guarded(() => renderer.render(dt));
+    const t2 = guarded(() => ui.update(dt));
     perf.render = perf.render * 0.9 + (t1 - t0) * 0.1;
     perf.ui = perf.ui * 0.9 + (t2 - t1) * 0.1;
-    requestAnimationFrame(frame);
+  };
+  /** Run one part of a frame; report an error once (not every frame) and carry on. Returns the end time. */
+  const guarded = (f: () => void) => {
+    try {
+      f();
+    } catch (e) {
+      const msg = String((e as Error)?.stack ?? e);
+      if (msg !== frameError) console.error(e);
+      frameError = msg;
+    }
+    return performance.now();
   };
   requestAnimationFrame(frame);
   (window as any).__game = g; // handy for debugging
