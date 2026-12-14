@@ -343,6 +343,7 @@ async function boot() {
   };
   requestAnimationFrame(frame);
   (window as any).__game = g; // handy for debugging
+  (window as any).__renderer = renderer;
 }
 
 boot();

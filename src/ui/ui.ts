@@ -1443,6 +1443,7 @@ export class UI {
       `<h2 class="title">Settings</h2>
       <p><label><input type="checkbox" id="shownames" ${g.s.settings.showNames ? 'checked' : ''}> Show other adventurers' names</label></p>
       <p><label><input type="checkbox" id="sound" ${g.s.settings.sound !== false ? 'checked' : ''}> Sound</label> <input type="range" id="vol" min="0" max="100" value="${Math.round((g.s.settings.volume ?? 0.6) * 100)}" style="vertical-align:middle;width:120px"></p>
+      <p><label><input type="checkbox" id="classic2d" ${g.s.settings.classic2d ? 'checked' : ''}> Classic 2D graphics</label> <span class="dim">(reloads the game)</span></p>
       <p class="dim">Your progress saves automatically every 20 seconds. You can copy a backup code to keep it safe or move to another browser.</p>
       <div class="row"><button id="exp">Copy backup code</button><button id="imp">Restore from code…</button></div>
       <p class="dim" style="margin-top:14px">Game version ${__APP_VERSION__}</p>
@@ -1451,6 +1452,10 @@ export class UI {
         ($('[data-ok]', m) as HTMLElement).onclick = close;
         ($('#shownames', m) as HTMLInputElement).onchange = (e) => (g.s.settings.showNames = (e.target as HTMLInputElement).checked);
         ($('#sound', m) as HTMLInputElement).onchange = (e) => (g.s.settings.sound = (e.target as HTMLInputElement).checked);
+        ($('#classic2d', m) as HTMLInputElement).onchange = (e) => {
+          g.s.settings.classic2d = (e.target as HTMLInputElement).checked;
+          location.reload(); // the page saves on unload
+        };
         ($('#vol', m) as HTMLInputElement).oninput = (e) => (g.s.settings.volume = +(e.target as HTMLInputElement).value / 100);
         ($('#exp', m) as HTMLElement).onclick = () => this.emit('export');
         ($('#imp', m) as HTMLElement).onclick = () => (close(), this.emit('import'));

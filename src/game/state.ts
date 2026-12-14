@@ -270,7 +270,7 @@ export interface GameState {
   contracts: ContractsState;
   nextAgentAt: number;
   agentCounter: number;
-  settings: { sound: boolean; showNames: boolean; volume?: number };
+  settings: { sound: boolean; showNames: boolean; volume?: number; classic2d?: boolean };
   /** Economy snapshots (optional; filled by migrate()/History for older saves). */
   history?: EconHistory;
   /** Realm Chronicle issues (optional; filled by migrate() for older saves). */
