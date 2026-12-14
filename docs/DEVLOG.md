@@ -355,3 +355,11 @@
   and a successful festival toasts its most generous hand in chat and the Chronicle.
 - Sapgold Bead left its vendor floor (12g → ~24–46g; tonic 34g → ~63–135g): fewer agent finds, tonics used offline,
   alchemists favour the season brew, fair-price bid caps, bids inform beliefs. Tests: tests/seasons3.test.ts.
+
+## v0.40.0 — 2026-12-14 — Cultivation 3.0: seasonal Granary calls, Chronicle, crop prices
+- Each season the Granary posts a call (seed-bread, kiln-watch peppers, mistloaves, cold cellars) for bulk crops at
+  ~2.2× value; held 1h for the player, then adventurers answer it; it comes down when the season turns.
+- Granary orders and seasonal calls appear in the Chronicle (counts, top deliverer, calls answered, headlines).
+  Optional `granary.seasonal/log/posted/...`, repaired on load. Tests: tests/cultivation3.test.ts.
+- Moonbarley glut fixed: growers pick crops by price beliefs, farm more when crops are dear and hold stock for open
+  orders. Diag: Moonbarley 9.9→20g, Cinderpepper 12→41g, granary ≈ 16k gold/run.
