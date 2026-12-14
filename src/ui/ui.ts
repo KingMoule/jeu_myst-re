@@ -17,7 +17,7 @@ import { durability, isBroken, maxDurability, playerRepairAll, playerRepairCost,
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
-import { GRAND_PATRON, PATRONS, REP_TIERS, SECRET_TIER, bestGearCandidate, contractTitle, gearTitle, grandDeliver, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerReward, repOf, repTier } from '../game/contracts';
+import { GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, setPlayerTitle, contractTitle, gearTitle, grandDeliver, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerReward, repOf, repTier, type GearContract } from '../game/contracts';
 import { DELVE_MODS, DELVE_NAME, SIGIL, biomeFor, beginDelve, biomeLabel, isSigil, ownedSigils, sigilBiome } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
@@ -637,7 +637,8 @@ export class UI {
     ];
     for (const [k, v, u] of opt) if (v) rows.push([k, '+' + (Math.round(v * 10) / 10) + u]);
     const s = g.p.stats;
-    el.innerHTML = `<h2 class="title">${escapeHtml(g.p.name)}<button class="x" data-close>✕</button></h2>
+    const ttl = playerTitle(g.s);
+    el.innerHTML = `<h2 class="title">${escapeHtml(g.p.name)}${ttl ? ` <span style="font-size:12px;color:#ffcf6a">✦ ${escapeHtml(ttl)}</span>` : ''}<button class="x" data-close>✕</button></h2>
       <div class="equip">${cells}</div>
       <div class="statlist">${rows.map(([k, v]) => `<span class="dim">${k}</span><span>${v}</span>`).join('')}</div>
       ${this.attuneHtml()}
@@ -1009,12 +1010,27 @@ export class UI {
         const tip = cand ? this.regTip(() => this.itemTip(cand.item, `<div class="dim" style="margin-top:4px">This is what you would hand in (the least valuable match in your bags).</div>`)) : '';
         const left = Math.max(0, gc.expiresAt - g.now);
         return `<div class="recipe" ${tip ? `data-tip="${tip}"` : ''}><span class="ic">${BASE[gc.base].icon}</span><div style="flex:1"><div><span style="color:${RARITY_COLORS[gc.minRarity]}">${escapeHtml(gearTitle(gc))}</span> <span class="dim" style="font-size:11px">for ${escapeHtml(gc.patron)}</span> <span style="font-size:10px;color:${pt.color}">${pt.name}</span></div>
-          <div style="font-size:11px">${cand ? `<span class="good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></span>` : '<span class="bad">Nothing suitable in your bags</span>'} · <span class="dim">expires in ${fmtDuration(left)}</span></div></div>
+          <div style="font-size:11px">${cand ? `<span class="good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></span>` : `<span class="bad">Nothing suitable in your bags</span>${this.marketHint(gc)}`} · <span class="dim">expires in ${fmtDuration(left)}</span>${this.rivalHtml(gc.patron, REP_GEAR)}</div></div>
           <div style="text-align:right;width:110px"><div class="gold">${fmtGold(playerGearReward(g.s, gc))}</div><div class="dim" style="font-size:11px">+${fmtNum(gc.xp)} ${SKILL_BY_ID[gc.skill].name} xp</div></div>
           <button data-gco="${gc.id}" ${cand ? '' : 'disabled'}>Hand in</button></div>`;
       })
       .join('');
-    return `<div class="title" style="margin-top:8px">Gear orders</div><div class="dim" style="font-size:11px;margin-bottom:4px">Patrons want equipment, crafted or found. Hand in a piece from your bags; it earns more standing than a delivery of goods.</div>${rows}`;
+    return `<div class="title" style="margin-top:8px">Gear orders</div><div class="dim" style="font-size:11px;margin-bottom:4px">Patrons want equipment, crafted or found. Hand in a piece from your bags; it earns more standing than a delivery of goods. Rings and amulets cannot be forged: find them, or buy one on the market.</div>${rows}`;
+  }
+
+  /** " · Pell −3" when a delivery for this patron would cool their rival. */
+  private rivalHtml(patron: string, pts: number): string {
+    const rc = rivalCost(this.g.s, patron, pts);
+    return rc && rc.pts > 0 ? ` · <span style="color:#b8a0c8" title="Their rival cools a little; you never drop below a rank you have reached.">${escapeHtml(rc.name)} −${rc.pts}</span>` : '';
+  }
+
+  /** For jewellery orders: how many matching pieces are for sale. */
+  private marketHint(gc: GearContract): string {
+    if (!isJewel(gc.base)) return '';
+    const ls = matchingListings(this.g.s, gc).filter((l) => l.seller !== 'player');
+    if (!ls.length) return '';
+    const cheapest = Math.min(...ls.map((l) => l.price));
+    return ` <span class="dim">(${ls.length} on the market, from ${fmtGold(cheapest)})</span>`;
   }
 
   private patronsHtml(): string {
@@ -1027,14 +1043,21 @@ export class UI {
       const prog = next ? `${fmtNum(pts)} / ${fmtNum(next.at)}` : `${fmtNum(pts)}`;
       const sec = patronSecret(p.id);
       const fav = patronFavourite(g.s, p.id);
+      const worn = g.s.contracts.title === p.id && t >= TITLE_TIER;
       const extra = [
+        `Rival: ${escapeHtml(PATRON_BY_ID[p.rival]?.name ?? '?')}`,
+        t >= TITLE_TIER
+          ? `<span style="color:#ffcf6a">✦ Title: ${escapeHtml(p.title)}</span> <button data-title="${worn ? '' : p.id}" style="font-size:10px;padding:0 4px">${worn ? 'Take off' : 'Wear'}</button>`
+          : `🔒 Title: ${escapeHtml(p.title)} (${REP_TIERS[TITLE_TIER].name})`,
         sec ? `${t >= SECRET_TIER ? '✦' : '🔒'} Secret: ${escapeHtml(sec.name)}${t >= SECRET_TIER ? '' : ` (${REP_TIERS[SECRET_TIER].name})`}` : '',
         fav ? `Favourite: ${escapeHtml(fav.a.name)} <span style="color:${REP_TIERS[fav.tier].color}">(${REP_TIERS[fav.tier].name})</span>` : '',
       ].filter(Boolean).join(' · ');
       return `<div class="row" style="font-size:11px;gap:6px"><span style="flex:1">${escapeHtml(p.name)}</span><span style="color:${T.color};width:70px">${T.name}</span><span class="dim" style="width:70px;text-align:right">${prog}</span><span class="dim" style="width:40px;text-align:right">${T.bonus ? `+${Math.round(T.bonus * 100)}%` : ''}</span></div>${extra ? `<div class="dim" style="font-size:10px;margin:0 0 3px 8px">${extra}</div>` : ''}`;
     }).join('');
-    return `<details id="cpat" style="margin-top:10px" ${this.patronsOpen ? 'open' : ''}><summary class="dim" style="cursor:pointer">Patron standing</summary>
-      <div class="dim" style="font-size:11px;margin:4px 0">Deliveries earn a patron's regard. Regard raises their rewards to you, trusted patrons send personal commissions for finer goods and share a trade secret. Other adventurers court them too.</div>${rows}</details>`;
+    const ttl = playerTitle(g.s);
+    const lost = g.s.contracts.rivalLost ?? 0;
+    return `<details id="cpat" style="margin-top:10px" ${this.patronsOpen ? 'open' : ''}><summary class="dim" style="cursor:pointer">Patron standing${ttl ? ` · <span style="color:#ffcf6a">✦ ${escapeHtml(ttl)}</span>` : ''}</summary>
+      <div class="dim" style="font-size:11px;margin:4px 0">Deliveries earn a patron's regard. Regard raises their rewards to you, trusted patrons send personal commissions for finer goods and share a trade secret, and those who hold you ${REP_TIERS[TITLE_TIER].name} grant a title you may wear. Every patron has a rival who cools a little when you work for the other — never below a rank you have already reached. Other adventurers court them too.${lost ? ` Standing lost to rivalries so far: ${fmtNum(lost)}.` : ''}</div>${rows}</details>`;
   }
 
   private renderContracts() {
@@ -1052,7 +1075,7 @@ export class UI {
         const gold = playerReward(g.s, c);
         const tag = c.forYou ? ` <span style="font-size:10px;color:#ffcf6a;border:1px solid #ffcf6a55;border-radius:3px;padding:0 3px">Commission</span>` : '';
         return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))}${tag} <span class="dim" style="font-size:11px">for ${escapeHtml(c.patron)}</span> <span style="font-size:10px;color:${pt.color}">${pt.name}</span></div>
-          <div style="font-size:11px"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span></div></div>
+          <div style="font-size:11px"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span>${this.rivalHtml(c.patron, contractRep(c))}</div></div>
           <div style="text-align:right;width:110px"><div class="gold">${fmtGold(gold)}</div><div class="dim" style="font-size:11px">+${fmtNum(c.xp)} ${SKILL_BY_ID[c.skill].name} xp</div></div>
           <button data-ct="${c.id}" ${ok ? '' : 'disabled'}>Deliver</button></div>`;
       })
@@ -1067,6 +1090,13 @@ export class UI {
     );
     const det = el.querySelector<HTMLDetailsElement>('#cpat');
     if (det) det.ontoggle = () => (this.patronsOpen = det.open);
+    el.querySelectorAll<HTMLElement>('[data-title]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          setPlayerTitle(g, b.dataset.title!);
+          this.dirty.station = true;
+        }),
+    );
     el.querySelectorAll<HTMLElement>('[data-gd]').forEach(
       (b) =>
         (b.onclick = () => {

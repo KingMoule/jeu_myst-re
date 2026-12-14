@@ -4,8 +4,8 @@ import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { countMat, removeMat } from './inventory';
 import { itemValue, makeItem, tierForIlvl } from './loot';
-import { avgPrice } from './market';
-import type { AgentState, GameState } from './state';
+import { LISTING_TAX, avgPrice } from './market';
+import type { AgentState, GameState, Listing } from './state';
 import type { Game } from './game';
 
 /**
@@ -70,6 +70,10 @@ export interface ContractsState {
   gearNextAt?: number;
   /** Gear orders the player delivered. */
   gearDone?: number;
+  /** Patron id whose title the player wears ('' = chose none; missing = never chose, the first earned is worn). */
+  title?: string;
+  /** Standing the player has lost to patron rivalries, lifetime (shown on the board). */
+  rivalLost?: number;
 }
 
 /** A patron's order for a piece of equipment: any item of `base`, at least `minIlvl` and `minRarity`. */
@@ -141,19 +145,24 @@ export interface Patron {
   special: string[];
   /** Equipment bases this patron orders (gear contracts). */
   gear: string[];
+  /** The patron whose favour this one competes for: work for this patron cools the rival a little (Contracts 4.0). */
+  rival: string;
+  /** Title this patron bestows on those they hold in the highest regard (Contracts 4.0). */
+  title: string;
 }
 
 export const PATRONS: Patron[] = [
-  { id: 'quartermaster', name: 'the Quartermaster', wants: ['log_pine', 'log_oak', 'hide', 'bar_copper', 'food_minnow', 'food_trout'], special: ['pot_heal_2', 'food_pike', 'log_ash', 'pot_heal_3', 'food_glow', 'log_iron', 'pot_heal_4'], gear: ['sword', 'bow', 'boots', 'greaves'] },
-  { id: 'wynna', name: 'Wynna of the Lamp-House', wants: ['log_pine', 'plank_pine', 'fish_minnow', 'essence'], special: ['pot_bark', 'herb_emberthistle', 'cinder', 'herb_rimebell', 'frost_shard', 'pot_sage'], gear: ['staff', 'amulet', 'ring'] },
-  { id: 'haldric', name: 'Cooper Haldric', wants: ['plank_pine', 'plank_oak', 'log_oak', 'bar_iron'], special: ['pot_bark', 'plank_ash', 'log_ash', 'plank_iron', 'log_iron'], gear: ['bow', 'shield', 'staff'] },
-  { id: 'wardens', name: 'the Wall Wardens', wants: ['ore_copper', 'ore_iron', 'bar_copper', 'bar_iron', 'hide'], special: ['pot_heal_2', 'ore_cobalt', 'bar_cobalt', 'pot_ward', 'ore_star', 'bar_star', 'pot_heal_4'], gear: ['cuirass', 'helm', 'shield', 'greaves'] },
-  { id: 'ressa', name: 'Mother Ressa\'s Kitchen', wants: ['fish_minnow', 'fish_trout', 'food_minnow', 'food_trout'], special: ['pot_heal_2', 'fish_pike', 'food_pike', 'fish_glow', 'food_glow'], gear: ['gauntlets', 'boots'] },
-  { id: 'bellfounders', name: 'the Bellfounders', wants: ['ore_copper', 'bar_copper', 'ore_iron'], special: ['pot_bark', 'ore_cobalt', 'bar_cobalt', 'ore_star', 'bar_star'], gear: ['axe', 'helm', 'gauntlets'] },
-  { id: 'pell', name: 'Archivist Pell', wants: ['essence', 'hide', 'plank_oak'], special: ['pot_bark', 'cinder', 'pot_wrath', 'herb_emberthistle', 'frost_shard', 'pot_sage'], gear: ['staff', 'ring', 'amulet'] },
+  { id: 'quartermaster', name: 'the Quartermaster', wants: ['log_pine', 'log_oak', 'hide', 'bar_copper', 'food_minnow', 'food_trout'], special: ['pot_heal_2', 'food_pike', 'log_ash', 'pot_heal_3', 'food_glow', 'log_iron', 'pot_heal_4'], gear: ['sword', 'bow', 'boots', 'greaves'], rival: 'wardens', title: 'Provisioner of the Watch' },
+  { id: 'wynna', name: 'Wynna of the Lamp-House', wants: ['log_pine', 'plank_pine', 'fish_minnow', 'essence'], special: ['pot_bark', 'herb_emberthistle', 'cinder', 'herb_rimebell', 'frost_shard', 'pot_sage'], gear: ['staff', 'amulet', 'ring'], rival: 'pell', title: 'Lampbearer' },
+  { id: 'haldric', name: 'Cooper Haldric', wants: ['plank_pine', 'plank_oak', 'log_oak', 'bar_iron'], special: ['pot_bark', 'plank_ash', 'log_ash', 'plank_iron', 'log_iron'], gear: ['bow', 'shield', 'staff'], rival: 'bellfounders', title: 'Hoop-and-Stave' },
+  { id: 'wardens', name: 'the Wall Wardens', wants: ['ore_copper', 'ore_iron', 'bar_copper', 'bar_iron', 'hide'], special: ['pot_heal_2', 'ore_cobalt', 'bar_cobalt', 'pot_ward', 'ore_star', 'bar_star', 'pot_heal_4'], gear: ['cuirass', 'helm', 'shield', 'greaves'], rival: 'quartermaster', title: 'Shield of the Parapet' },
+  { id: 'ressa', name: 'Mother Ressa\'s Kitchen', wants: ['fish_minnow', 'fish_trout', 'food_minnow', 'food_trout'], special: ['pot_heal_2', 'fish_pike', 'food_pike', 'fish_glow', 'food_glow'], gear: ['gauntlets', 'boots'], rival: 'quartermaster', title: 'Keeper of the Long Table' },
+  { id: 'bellfounders', name: 'the Bellfounders', wants: ['ore_copper', 'bar_copper', 'ore_iron'], special: ['pot_bark', 'ore_cobalt', 'bar_cobalt', 'ore_star', 'bar_star'], gear: ['axe', 'helm', 'gauntlets', 'ring'], rival: 'haldric', title: 'Bell-Tongued' },
+  { id: 'pell', name: 'Archivist Pell', wants: ['essence', 'hide', 'plank_oak'], special: ['pot_bark', 'cinder', 'pot_wrath', 'herb_emberthistle', 'frost_shard', 'pot_sage'], gear: ['staff', 'ring', 'amulet'], rival: 'wynna', title: 'Annotator of Deeds' },
 ];
 
 export const PATRON_BY_NAME: Record<string, Patron> = Object.fromEntries(PATRONS.map((p) => [p.name, p]));
+export const PATRON_BY_ID: Record<string, Patron> = Object.fromEntries(PATRONS.map((p) => [p.id, p]));
 
 /** Reputation tiers: points needed, reward bonus for the player, highest commission tier unlocked. */
 export const REP_TIERS: { name: string; at: number; bonus: number; maxGoodTier: number; color: string }[] = [
@@ -385,6 +394,11 @@ export function agentsTakeContracts(g: Game, r: RNG, p: number, announce: boolea
   }
   for (const gc of [...(g.s.contracts.gear ?? [])]) {
     if (!r.chance(p * 0.5)) continue;
+    if (isJewel(gc.base)) {
+      const able = g.s.agents.filter((a) => a.online && agentJewelSource(g.s, a, gc));
+      if (able.length && agentJewelHandIn(g, r.pick(able), gc.id, announce)) n++;
+      continue;
+    }
     const able = g.s.agents.filter((a) => a.online && agentGearRecipe(a, gc));
     if (!able.length) continue;
     if (agentGearHandIn(g, r.pick(able), gc.id, announce)) n++;
@@ -466,12 +480,24 @@ export function playerRep(g: Game, patronName: string, pts: number) {
   const patron = PATRON_BY_NAME[patronName];
   if (!patron) return;
   const up = addRep(g.s, patron.id, pts);
+  const rival = PATRON_BY_ID[patron.rival];
+  const lost = rival ? coolRival(g.s.contracts.rep ?? {}, rival.id, pts) : 0;
+  if (lost > 0) {
+    g.s.contracts.rivalLost = (g.s.contracts.rivalLost ?? 0) + lost;
+    g.system(`${capital(rival.name)} hears you have been working for ${patron.name} and cools a little (−${lost} standing).`, '#b8a0c8');
+  }
   if (up <= 0) return;
   const t = REP_TIERS[up];
   g.toast(`${capital(patron.name)} now regards you as ${t.name}.`, t.color);
   g.system(`${capital(patron.name)} now regards you as ${t.name}: +${Math.round(t.bonus * 100)}% contract rewards from them${t.maxGoodTier ? `, commissions up to tier ${t.maxGoodTier}` : ''}.`, t.color);
   const secret = patronSecret(patron.id);
   if (secret && up === SECRET_TIER) g.system(`${capital(patron.name)} shares a trade secret with you: "${secret.name}" (${SKILL_BY_ID[secret.skill].name} ${secret.level}).`, '#ffcf6a');
+  if (up === TITLE_TIER) {
+    const C = g.s.contracts;
+    if (C.title === undefined) C.title = patron.id;
+    g.system(`${capital(patron.name)} names you "${patron.title}". ${C.title === patron.id ? 'You now bear the title' : 'Wear it from the Contract Board'}.`, t.color);
+    g.say('', `${g.p.name} is named "${patron.title}" by ${patron.name}.`, 'event', t.color);
+  }
 }
 
 /** Reputation for a simulated adventurer; a new tier is remembered as a deed (and announced live from Trusted up). */
@@ -481,9 +507,15 @@ export function agentRep(g: Game, a: AgentState, patronName: string, pts: number
   const rep = (a.patronRep ??= {});
   const before = repTier(agentRepOf(a, patron.id));
   rep[patron.id] = agentRepOf(a, patron.id) + pts;
+  if (PATRON_BY_ID[patron.rival] && rep[patron.rival] !== undefined) coolRival(rep, patron.rival, pts);
   const after = repTier(rep[patron.id]);
   if (after <= before) return;
   const t = REP_TIERS[after];
+  if (after === TITLE_TIER) {
+    g.sim.recordDeed?.(a, `Named "${patron.title}" by ${patron.name}.`);
+    if (announce) g.say('', `${a.name} is named "${patron.title}" by ${patron.name}.`, 'event', t.color);
+    return;
+  }
   g.sim.recordDeed?.(a, `Won the regard of ${patron.name}: now ${t.name}.`);
   if (announce && after >= SECRET_TIER) g.say('', `${a.name} is now ${t.name} with ${patron.name}.`, 'event', t.color);
 }
@@ -647,4 +679,128 @@ export function sanitizeContracts3(raw: any) {
     }
     for (const k of Object.keys(a.patronRep)) if (!PATRONS.some((p) => p.id === k) || !(Number.isFinite(a.patronRep[k]) && a.patronRep[k] >= 0)) delete a.patronRep[k];
   }
+}
+
+// ------------------------------------------------------------------ Contracts 4.0
+// Patron titles, jewellery orders adventurers broker through the market, and patron rivalries.
+
+/** Standing tier at which a patron bestows their title. */
+export const TITLE_TIER = 3;
+/** Share of the standing earned with a patron that their rival loses. */
+export const RIVAL_SHARE = 0.25;
+
+/**
+ * Cools a rival patron after work for their competitor. Never punishing: standing never drops below the
+ * threshold of the tier already reached (so no tier, secret, bonus or title is ever lost). Returns points lost.
+ */
+export function coolRival(rep: Record<string, number>, rivalId: string, pts: number): number {
+  const cur = Number.isFinite(rep[rivalId]) ? rep[rivalId] : 0;
+  const floor = REP_TIERS[repTier(cur)].at;
+  const lost = Math.max(0, Math.min(Math.round(pts * RIVAL_SHARE), cur - floor));
+  if (lost > 0) rep[rivalId] = cur - lost;
+  return lost;
+}
+
+/** What the player's next delivery for this patron would cost with the rival: { rival name, points } (0 if at a floor). */
+export function rivalCost(s: GameState, patronName: string, pts: number): { name: string; pts: number } | null {
+  const rival = PATRON_BY_ID[PATRON_BY_NAME[patronName]?.rival];
+  if (!rival) return null;
+  return { name: rival.name, pts: coolRival({ x: repOf(s, rival.id) }, 'x', pts) };
+}
+
+/** Standing a delivery of this contract earns (for previews). */
+export function contractRep(c: Contract): number {
+  return REP_BY_GOOD_TIER[Math.min(4, MAT[c.mat].tier)] ?? 10;
+}
+
+/** Patrons whose title the player has earned. */
+export function earnedTitles(s: GameState): Patron[] {
+  return PATRONS.filter((p) => repTier(repOf(s, p.id)) >= TITLE_TIER);
+}
+
+/** The title the player wears, if any (only an earned one). */
+export function playerTitle(s: GameState): string | null {
+  const id = s.contracts.title;
+  const p = id ? PATRON_BY_ID[id] : undefined;
+  return p && repTier(repOf(s, p.id)) >= TITLE_TIER ? p.title : null;
+}
+
+/** Wear an earned title ('' takes it off). Returns false if not earned. */
+export function setPlayerTitle(g: Game, patronId: string): boolean {
+  if (patronId && !earnedTitles(g.s).some((p) => p.id === patronId)) return false;
+  g.s.contracts.title = patronId;
+  g.emit('contracts');
+  return true;
+}
+
+/** An adventurer's title: from the patron who thinks most of them, once Honoured. */
+export function agentTitle(a: AgentState): string | null {
+  let best: Patron | null = null;
+  for (const p of PATRONS) if (repTier(agentRepOf(a, p.id)) >= TITLE_TIER && (!best || agentRepOf(a, p.id) > agentRepOf(a, best.id))) best = p;
+  return best ? best.title : null;
+}
+
+export function isJewel(base: string): boolean {
+  const sl = BASE[base]?.slot;
+  return sl === 'ring' || sl === 'amulet';
+}
+
+/** Market listings that would satisfy a gear order. */
+export function matchingListings(s: GameState, gc: GearContract): Listing[] {
+  return s.market.listings.filter((l) => gearMatches(l.item, gc));
+}
+
+/**
+ * Where an adventurer could get a piece of jewellery for an order: one they already have on the market,
+ * or (with gold to spare) the cheapest matching listing that still leaves them a margin on the order.
+ */
+export function agentJewelSource(s: GameState, a: AgentState, gc: GearContract): { l: Listing; cost: number } | null {
+  let own: Listing | null = null;
+  let cheap: Listing | null = null;
+  for (const l of s.market.listings) {
+    if (!gearMatches(l.item, gc)) continue;
+    if (l.seller === a.id) {
+      if (!own || l.price < own.price) own = l;
+    } else if (l.price <= gc.gold * 0.8 && a.gold >= l.price * 2 && (!cheap || l.price < cheap.price)) cheap = l;
+  }
+  if (own) return { l: own, cost: 0 };
+  return cheap ? { l: cheap, cost: cheap.price } : null;
+}
+
+/** An adventurer fills a jewellery order with a piece from the market (their own listing, or one they buy). */
+export function agentJewelHandIn(g: Game, a: AgentState, id: number, announce: boolean): boolean {
+  const s = g.s;
+  const gc = (s.contracts.gear ?? []).find((x) => x.id === id);
+  const src = gc && isJewel(gc.base) ? agentJewelSource(s, a, gc) : null;
+  if (!gc || !src) return false;
+  const l = src.l;
+  s.market.listings = s.market.listings.filter((x) => x.id !== l.id);
+  if (src.cost > 0) {
+    const tax = l.price * LISTING_TAX;
+    s.market.taxCollected += tax;
+    a.gold -= l.price;
+    g.settlement.credit(l.seller, l.price - tax, 'gear sale');
+    if (l.seller === 'player') {
+      g.say('', `${a.name} bought your [${l.item.name}] for ${l.price}g to fill an order for ${gc.patron}.`, 'trade', '#ffd700');
+      g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * (1 - LISTING_TAX))}g)`, '#ffd700');
+    }
+  }
+  s.contracts.gear = s.contracts.gear!.filter((x) => x.id !== id);
+  s.contracts.fulfilled++;
+  a.gold += gc.gold;
+  g.ledger('in', 'contracts', gc.gold);
+  g.sim.grantXp(a, 'combat', Math.round(gc.xp * 0.4));
+  g.sim.recordDeed?.(a, `${src.cost > 0 ? 'Bought' : 'Took'} [${l.item.name}] ${src.cost > 0 ? 'off' : 'back from'} the market for ${gc.patron}'s order.`);
+  if (announce) g.say('', `${a.name} brought ${gc.patron} the ${BASE[gc.base].name.toLowerCase()} they asked for: [${l.item.name}].`, 'event', '#e8c87a');
+  agentRep(g, a, gc.patron, REP_GEAR, announce);
+  g.emit('contracts');
+  return true;
+}
+
+/** Repair Contracts 4.0 fields on load (all optional). */
+export function sanitizeContracts4(raw: any) {
+  const C = raw?.contracts;
+  if (!C || typeof C !== 'object') return;
+  if (C.title !== undefined && !(C.title === '' || (typeof C.title === 'string' && PATRON_BY_ID[C.title]))) C.title = '';
+  if (C.rivalLost !== undefined && !(Number.isFinite(C.rivalLost) && C.rivalLost >= 0)) C.rivalLost = 0;
 }
