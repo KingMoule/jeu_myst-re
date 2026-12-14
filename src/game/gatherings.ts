@@ -34,8 +34,10 @@ export interface Gathering {
   /** Gift standing the player earned here so far (before the host perk), toward GATHER_REP_CAP. */
   repGiven?: number;
   done?: boolean;
-  /** Called early and paid for by this guest (Contracts 6.0: only 'player' so far). */
+  /** Called early and paid for by this guest: 'player', or an adventurer's id (Contracts 7.0). */
   sponsor?: string;
+  /** An adventurer sponsor's name, kept so the toast still names them if they leave the realm (Contracts 7.0). */
+  sponsorName?: string;
 }
 
 /** A gathering that took place (newest first, capped), for the board and the Chronicle. */
@@ -111,6 +113,15 @@ const SPONSOR_GUEST_REP = 10;
 /** Bond an adventurer feels toward the sponsor for a gathering they enjoyed. */
 export const SPONSOR_BOND = 2;
 
+/**
+ * Adventurers sponsor too (Contracts 7.0): a rich one who stands Trusted with a patron now and then pays the same fee.
+ * The cooldown is shared with the player's; on average one tries every AGENT_SPONSOR_MEAN seconds of eligible time.
+ */
+export const AGENT_SPONSOR_GOLD = 4 * SPONSOR_FEE;
+const AGENT_SPONSOR_MEAN = 6 * 3600;
+/** Ledger sink for fees paid by adventurers (the player's stay under `sponsorship`). */
+export const AGENT_SPONSOR_SINK = 'sponsorship (adventurers)';
+
 /** Gatherings roll their own dice, so they never shift the rest of the simulation's random stream. */
 const RNGS = new WeakMap<Game, RNG>();
 function rng(g: Game): RNG {
@@ -174,7 +185,8 @@ function announce(g: Game, H: Gathering) {
   const P = PATRON_BY_ID[H.patron];
   const k = GATHER_KINDS[H.patron];
   const mins = Math.max(1, Math.round((H.at - g.s.time) / 60));
-  const by = H.sponsor ? `, sponsored by ${H.sponsor === 'player' ? g.p.name : H.sponsor},` : '';
+  const who = sponsorName(g, H);
+  const by = who ? `, sponsored by ${who},` : '';
   g.say('', `${k.icon} ${cap(P.name)} will host the ${k.name}${by} by the Contract Board in ${mins} minute${mins > 1 ? 's' : ''}. ${k.purpose} Guests are welcome; gifts of ${wantsText(k)} win their regard (${MAT[k.special].name} most of all).`, 'event', k.color);
   g.toast(`${k.icon} ${cap(P.name)}: the ${k.name} soon`, k.color);
 }
@@ -186,6 +198,7 @@ export function tickGatherings(g: Game, dt: number, quiet: boolean) {
   const now = s.time;
   const G = C.gathering;
   if (G && !G.done && now >= G.ends) closeGathering(g, G, quiet);
+  maybeAgentSponsor(g, dt, quiet);
   if (!Number.isFinite(C.gatherNextAt)) C.gatherNextAt = now + new RNG((s.seed ^ 0x6a7e) >>> 0).range(600, 1800);
   if (!currentGathering(s) && now >= C.gatherNextAt! - GATHER_LEAD) {
     const H = newGathering(g, C.gatherNextId!++, Math.max(now, C.gatherNextAt!));
@@ -209,7 +222,15 @@ export function tickGatherings(g: Game, dt: number, quiet: boolean) {
   }
 }
 
+/** Who paid for this gathering, by name (the player's or an adventurer's), or undefined. */
+export function sponsorName(g: Game, G: Gathering): string | undefined {
+  if (!G.sponsor) return undefined;
+  if (G.sponsor === 'player') return g.p.name;
+  return g.sim.byId(G.sponsor)?.name ?? G.sponsorName;
+}
+
 function keenness(a: AgentState, G: Gathering): number {
+  if (G.sponsor === a.id) return 1;
   const rep = agentRepOf(a, G.patron);
   const base = rep > 0 ? 0.3 + Math.min(0.3, rep / 1000) : 0.04;
   return base + (a.personality === 'casual' ? 0.1 : 0) + (G.sponsor ? 0.08 : 0);
@@ -236,11 +257,18 @@ function closeGathering(g: Game, G: Gathering, quiet: boolean) {
       g.sim.recordDeed(a, `Was guest of honour at ${P.name}'s ${k.name}.`);
     }
   }
-  const sponsor = G.sponsor === 'player' ? g.p.name : undefined;
+  const sponsor = sponsorName(g, G);
   if (G.sponsor === 'player' && P) {
     const pts = SPONSOR_REP + Math.min(SPONSOR_GUEST_REP, G.came.filter((x) => x !== 'player').length);
     playerRep(g, P.name, pts);
     if (!quiet) g.toast(`${k.icon} ${cap(P.name)} thanks you for sponsoring the ${k.name} (+${pts} standing)`, k.color);
+  } else if (G.sponsor && P) {
+    const a = g.sim.byId(G.sponsor);
+    if (a) {
+      const pts = SPONSOR_REP + Math.min(SPONSOR_GUEST_REP, G.came.filter((x) => x !== a.id).length);
+      agentRep(g, a, P.name, pts, !quiet);
+      g.sim.recordDeed(a, `Sponsored ${P.name}'s ${k.name} (${G.came.length} guest${G.came.length === 1 ? '' : 's'}).`);
+    }
   }
   C.gatherLog!.unshift({ t: Math.round(g.now), patron: G.patron, guests: G.came.length, gifts, ...(top ? { top } : {}), ...(G.came.includes('player') ? { you: true } : {}), ...(sponsor ? { sponsor } : {}) });
   if (C.gatherLog!.length > LOG_CAP) C.gatherLog!.length = LOG_CAP;
@@ -370,7 +398,7 @@ export function agentArrives(g: Game, a: AgentState, G: Gathering, live: boolean
   const rep = AGENT_ATTEND_REP + (mat && q > 0 ? Math.min(AGENT_REP_CAP, giftRep(mat, q, G)) : 0);
   agentRep(g, a, P.name, rep, live);
   // a good evening out: guests think a little better of whoever paid for it
-  if (G.sponsor === 'player') adjustBond(a, 'player', SPONSOR_BOND);
+  if (G.sponsor && G.sponsor !== a.id) adjustBond(a, G.sponsor, SPONSOR_BOND);
   g.sim.recordDeed(a, `Attended ${P.name}'s ${k.name}${mat && q > 0 ? `, bringing ${qtyName(mat, q)}` : ''}.`);
   if (!live || g.sim.isQuiet || !a.online || g.now - (a.lastChat ?? 0) < 40 || !r.chance(0.55)) return;
   a.lastChat = g.now;
@@ -462,6 +490,7 @@ export function sanitizeContracts5(raw: any) {
       for (const id of Object.keys(G.by)) if (!(Number.isFinite(G.by[id]) && G.by[id] >= 0)) delete G.by[id];
       if (G.repGiven !== undefined && !(Number.isFinite(G.repGiven) && G.repGiven >= 0)) G.repGiven = 0;
       if (G.sponsor !== undefined && typeof G.sponsor !== 'string') delete G.sponsor;
+      if (G.sponsorName !== undefined && typeof G.sponsorName !== 'string') delete G.sponsorName;
     }
   }
   if (C.gatherNextAt !== undefined && !Number.isFinite(C.gatherNextAt)) delete C.gatherNextAt;
@@ -475,6 +504,9 @@ export function sanitizeContracts5(raw: any) {
   // Contracts 6.0: sponsoring
   if (C.sponsorAt !== undefined && !Number.isFinite(C.sponsorAt)) delete C.sponsorAt;
   if (C.sponsored !== undefined && !(Number.isFinite(C.sponsored) && C.sponsored >= 0)) C.sponsored = 0;
+  // Contracts 7.0: adventurers sponsor too
+  if (C.agentSponsorAt !== undefined && !Number.isFinite(C.agentSponsorAt)) delete C.agentSponsorAt;
+  if (C.agentSponsored !== undefined && !(Number.isFinite(C.agentSponsored) && C.agentSponsored >= 0)) C.agentSponsored = 0;
   for (const f of ['gatherings', 'gatherGifts']) if (C[f] !== undefined && !(Number.isFinite(C[f]) && C[f] >= 0)) C[f] = 0;
 }
 
@@ -494,10 +526,11 @@ export function sponsorBlock(g: Game, patronId: string): string {
   return '';
 }
 
-/** World seconds left before the player may sponsor again. */
+/** World seconds left before anyone (the player or an adventurer) may sponsor again: the cooldown is shared. */
 export function sponsorWait(s: GameState): number {
-  const at = s.contracts.sponsorAt;
-  return Number.isFinite(at) ? Math.max(0, at! + SPONSOR_COOLDOWN - s.time) : 0;
+  const C = s.contracts;
+  const at = Math.max(Number.isFinite(C.sponsorAt) ? C.sponsorAt! : -Infinity, Number.isFinite(C.agentSponsorAt) ? C.agentSponsorAt! : -Infinity);
+  return Number.isFinite(at) ? Math.max(0, at + SPONSOR_COOLDOWN - s.time) : 0;
 }
 
 /** The player pays a patron to host their gathering soon (a gold sink). It is announced at once, opens after the usual lead. */
@@ -559,4 +592,72 @@ export function gatheringRecipe(g: Game, opts: Recipe[]): Recipe | null {
   const bid = can.filter((r) => bids.has(r.outMat!.id));
   if (bid.length && rng(g).chance(0.3)) return rng(g).pick(bid);
   return rng(g).chance(0.04) ? rng(g).pick(can) : null;
+}
+
+// ---------- Contracts 7.0: adventurers sponsor gatherings too ----------
+
+/** Adventurer sponsoring rolls its own dice too, so it never shifts the gatherings' stream. */
+const SRNGS = new WeakMap<Game, RNG>();
+function srng(g: Game): RNG {
+  let r = SRNGS.get(g);
+  if (!r) SRNGS.set(g, (r = new RNG((g.s.seed * 2246822519 + 0x5b0a7) >>> 0)));
+  return r;
+}
+
+/** The patron an adventurer would sponsor (their best standing at Trusted or above, with a gathering), if any. */
+export function agentSponsorPatron(a: AgentState): string | null {
+  let best: string | null = null;
+  for (const p of PATRONS) {
+    if (!GATHER_KINDS[p.id] || repTier(agentRepOf(a, p.id)) < SPONSOR_TIER) continue;
+    if (!best || agentRepOf(a, p.id) > agentRepOf(a, best)) best = p.id;
+  }
+  return best;
+}
+
+/** Online adventurers rich and well-regarded enough to sponsor a gathering. */
+export function agentSponsorCandidates(g: Game): AgentState[] {
+  return g.s.agents.filter((a) => a.online && a.gold >= AGENT_SPONSOR_GOLD && agentSponsorPatron(a) !== null);
+}
+
+/**
+ * Now and then (own dice, rate scaled by `dt`) a rich adventurer pays a patron to host their gathering, exactly as the
+ * player can: same fee, shared cooldown, announced at once (live). Offline (`quiet`) it happens silently and the fee
+ * still leaves through the ledger. Returns the sponsor, if one paid.
+ */
+export function maybeAgentSponsor(g: Game, dt: number, quiet: boolean): AgentState | null {
+  const s = g.s;
+  if (currentGathering(s) || sponsorWait(s) > 0) return null;
+  if (!srng(g).chance(Math.min(1, dt / AGENT_SPONSOR_MEAN))) return null;
+  const pool = agentSponsorCandidates(g);
+  if (!pool.length) return null;
+  const a = srng(g).pick(pool);
+  agentSponsor(g, a, agentSponsorPatron(a)!, quiet);
+  return a;
+}
+
+/** An adventurer pays the fee and the host announces the gathering (the agent's counterpart of `sponsorGathering`). */
+export function agentSponsor(g: Game, a: AgentState, patronId: string, quiet: boolean) {
+  const s = g.s;
+  const C = ensure(s);
+  const now = s.time;
+  const P = PATRON_BY_ID[patronId];
+  const k = GATHER_KINDS[patronId];
+  a.gold -= SPONSOR_FEE;
+  g.ledger('out', AGENT_SPONSOR_SINK, SPONSOR_FEE);
+  const [x, y] = spot(g);
+  const id = C.gatherNextId!++;
+  const H: Gathering = { id, patron: patronId, x, y, at: now + GATHER_LEAD, ends: now + GATHER_LEAD + GATHER_LEN, by: {}, came: [], sponsor: a.id, sponsorName: a.name };
+  C.gathering = H;
+  C.agentSponsorAt = now;
+  C.agentSponsored = (C.agentSponsored ?? 0) + 1;
+  C.gatherNextAt = Math.max(C.gatherNextAt ?? 0, H.ends + new RNG((s.seed ^ (id * 7919)) >>> 0).range(...GATHER_GAP));
+  g.sim.recordDeed(a, `Paid ${SPONSOR_FEE}g for ${P.name} to host the ${k.name}.`);
+  if (!quiet) {
+    announce(g, H);
+    if (!g.sim.isQuiet) {
+      a.lastChat = g.now;
+      g.sim.queueLine(a.name, srng(g).pick([`The ${k.name} is on me tonight. Come one, come all!`, `I've paid for ${P.name}'s ${k.name}. Bring a gift and a good appetite.`, `${cap(P.name)} has been good to me. Least I can do is fund the ${k.name}.`]), srng(g).range(1.5, 4));
+    }
+  }
+  g.emit('contracts');
 }
