@@ -273,3 +273,10 @@
   NaN or be paid for free. Ties load repair caps far-future cooldowns, offers and contest ends; wagers are whole gold.
 - Adventurer trap lines ignore zero or negative time. 11 seeded scenarios in tests/qa9.test.ts (duels, loans, contests,
   damaged saves, long catch-up, re-attune ledger, snare kit wear).
+
+## v0.32.0 — 2026-12-14 — Contracts 3.0: gear orders & trade secrets
+- Patrons post gear orders (base, item level band, minimum rarity); hand in a crafted or found piece for gold, xp and
+  extra standing. Higher standing unlocks higher bands. Ledger `contracts`; at most 2 orders on the board.
+- Each patron teaches one trade-secret recipe at Trusted (gated in craftStart and the sim). Adventurers earn their own
+  patron standing, unlock the same secrets, forge gear orders from their own stock; profiles, board and Chronicle show it.
+- Optional fields repaired by sanitizeContracts3. Tests: tests/contracts3.test.ts. Diag: contracts < 1% of gold in.
