@@ -128,6 +128,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
       save/export.
 - [x] v0.36.0 — Guilds 3.0: Guild Hall, shared guild quests, world boss crowns, long-name ellipsis.
 - [ ] Guilds 4.0: guild quest chains, inter-guild quest races, Guild Hall interior.
+  Nearly done on branch feat/guilds4 (quest chains + guild races, tests/guilds4.test.ts green alone): rebased on
+  v0.50.0 it breaks qa14 "offline catch-up with the player in a party" and econ5 "9-day realm" — find why, then ship.
 - [x] Agents value durability (v0.19.1): skip broken listings, vendor broken gear, (broken) tag in market.
 - [ ] Test speed: long catch-up tests (guilds2 old saves, qa4 guilds over time, economy 30 days, qa7 40 days) time
   out under load; shorten their simulated spans or speed up catchUp.
