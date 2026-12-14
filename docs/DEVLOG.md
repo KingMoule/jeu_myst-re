@@ -688,3 +688,11 @@
 - main.ts `catchUpWithBar`: the boot screen ("Forging the realm" / "Welcome back") runs the generator in ~40 ms
   slices with a gold progress bar between them. Checked in the browser pane with a 2-day absence: the bar fills, the
   report appears, no long task over ~250 ms, no console errors.
+## v0.67.0 — 2026-12-14 — Population 1: a bigger realm, arrivals spread over the wilds (serves: adventurers, perf)
+- A new realm seeds 84 adventurers (was 64) and holds up to 120 (was 90); older realms fill up one arrival at a time
+  (live or offline). Peak online rises with it (~29 → ~53 in diag).
+- Live arrivals appear in a wild zone suited to their level instead of the gate (newcomers and growers stay near
+  Greenwood); once the realm is mature, 30% are seasoned wanderers (level 9–62, light purse).
+- Bench: live 0.25 ms/step (5.4 µs per online adventurer, was 7.1), catch-up ~10 ms per adventurer for 6 h. Diag:
+  prices within run-to-run noise, gold per adventurer +15–20% (higher-level mix). Tests: tests/pop1.test.ts; four
+  heavy catch-up tests got 60 s timeouts.

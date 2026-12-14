@@ -16,8 +16,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   mesh, all halos in another): town view 229 → 185 draw calls by day, fewer still at night.
 - [ ] Perf 2c: 3D draw calls (~320 in town, shadow pass doubles them): merge static decor per chunk, skip far/occluded
   instances, fewer per-frame allocations in the 2D overlay (gradients, labels).
-- [ ] Population 1: raise the realm's adventurer count and peak online count in steps (with Perf 1 budgets and a diag
-  run each step); new arrivals spread over all zones.
+- [x] v0.67.0 — Population 1: 84 seeded / cap 120, arrivals in level-suited wild zones, seasoned wanderers.
+- [ ] Population 2: next step (cap ~160) once catch-up is cheaper (Perf 3); watch gold per adventurer (wanderers).
 - [ ] Adventurers × monsters: hunting groups that clear monster camps together, adventurers answering world events
   and helping a player in trouble; × map: travel between settlements/zones with visible purpose.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
