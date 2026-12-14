@@ -804,3 +804,12 @@
   the staff, Trapping/Woodcraft and the gold coin as empty boxes. Swapped for older emoji (tree, mountain, pen, dove,
   loop, amphora, crystal ball, web, bow, money bag) after checking each renders there; tests/emoji.test.ts keeps
   newer ones out.
+
+## v0.78.0 — 2026-12-14 — Polish: the Hollow Stair's props stand up in 3D (local session, built by a subagent)
+- Owner priority 2 (graphics). Chests are strapped chests whose lid flips open; the way up is a flight of stone steps
+  lit from above; the way down sits under a round stone gate whose rune glows once the warden falls; the entrance's
+  standing stones are real models (render/delveprops.ts, drawn through drawSprite so 3D voxelizes them; classic 2D
+  uses the same sprites). Labels float above them instead of lying on the floor.
+- Below ground the torch casts shadows away from the player (a spotlight; the sun goes dark and skips its shadow pass
+  there, so one pass per frame), stepping down with adaptive quality; braziers flicker and shed embers. Merged with
+  this session's lamp moths (`lamp(..., fire, moths = !fire)`) and the quality step-up (`applyQuality` both ways).

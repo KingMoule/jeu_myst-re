@@ -611,7 +611,8 @@ export function delveInteractAt(g: Game, wx: number, wy: number): boolean {
   const f = run.floor;
   return nearAt(wx, wy, f.start) || nearAt(wx, wy, f.stairs) || (!run.chestOpened && nearAt(wx, wy, f.chest));
 }
-const nearAt = (wx: number, wy: number, t: readonly [number, number] | number[]) => Math.abs(wx - (t[0] + 0.5)) < 1 && wy > t[1] - 1.2 && wy < t[1] + 1.2;
+/** Whether world point (wx, wy) is close enough to a stair/chest tile `t` for a click there to act on it. */
+export const nearAt = (wx: number, wy: number, t: readonly [number, number] | number[]) => Math.abs(wx - (t[0] + 0.5)) < 1 && wy > t[1] - 1.2 && wy < t[1] + 1.2;
 
 /** Hook from Game.clickWorld. Returns true when the click was consumed. */
 export function delveClick(g: Game, wx: number, wy: number): boolean {
