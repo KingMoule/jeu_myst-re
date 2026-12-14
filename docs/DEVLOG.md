@@ -142,3 +142,8 @@
   makes grants to members and a members-only [Guild] chat driven by real deeds; guildmates prefer partying together.
 - Player: invited from total level 80, or founds one (750g sink, ledger `guild`, typed name) from Realm › Guilds.
   Guild banks count in the money supply. Optional saved `guilds` (no version bump). Tests: tests/guilds.test.ts.
+
+## v0.17.0 — 2026-12-14 — Vault QoL
+- Town crafting stations and the Runestone Circle draw missing materials from the Vault (bags first); recipe counts
+  show bags + vault. Vault chambers can be renamed (double-click a tab; sanitized, max 16 chars, optional `stashNames`).
+- Items drag and drop between bags and the Vault grid. Tests: tests/vaultqol.test.ts.
