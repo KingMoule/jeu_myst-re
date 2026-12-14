@@ -4,6 +4,9 @@ import { newGame, migrate } from '../src/game/save';
 import { SNAP_CAP, SNAP_EVERY, takeSnapshot } from '../src/game/history';
 import { ISSUE_CAP, fill, printIssue } from '../src/game/chronicle';
 
+/** Seed for the game + sim RNGs so these long runs are reproducible. */
+const SEED = 1105;
+
 const BAD = /\{|\}|NaN|undefined|Infinity|null/;
 
 function checkSnaps(g: Game) {
@@ -18,7 +21,7 @@ function checkSnaps(g: Game) {
 
 describe('economy history & realm chronicle', () => {
   it('catch-up produces finite snapshots and chronicle issues', () => {
-    const g = new Game(newGame('Tester'));
+    const g = new Game(newGame('Tester', SEED), SEED);
     g.sim.catchUp(6 * 3600);
     const h = g.s.history!;
     expect(h.snaps.length).toBeGreaterThanOrEqual(30);
@@ -41,7 +44,7 @@ describe('economy history & realm chronicle', () => {
   });
 
   it('caps snapshots and issues', () => {
-    const g = new Game(newGame('Tester'));
+    const g = new Game(newGame('Tester', SEED), SEED);
     g.sim.catchUp(3600);
     for (let i = 0; i < SNAP_CAP + 30; i++) (g.s.time += 60), takeSnapshot(g.s);
     expect(g.s.history!.snaps.length).toBe(SNAP_CAP);
@@ -52,7 +55,7 @@ describe('economy history & realm chronicle', () => {
   });
 
   it('live play takes snapshots every 10 minutes and prints an issue', () => {
-    const g = new Game(newGame('Tester'));
+    const g = new Game(newGame('Tester', SEED), SEED);
     g.sim.catchUp(3600);
     const before = g.s.history!.snaps.length;
     const issues = g.s.chronicle!.issues.length;
@@ -69,7 +72,7 @@ describe('economy history & realm chronicle', () => {
   });
 
   it('old saves without history/chronicle load and start tracking', () => {
-    const g0 = new Game(newGame('Old'));
+    const g0 = new Game(newGame('Old', SEED), SEED);
     g0.sim.catchUp(3600);
     const raw = JSON.parse(JSON.stringify(g0.s));
     delete raw.history;

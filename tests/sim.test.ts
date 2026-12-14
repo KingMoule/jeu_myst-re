@@ -7,6 +7,9 @@ import { RNG } from '../src/core/rng';
 import { randomDrop, makeItem } from '../src/game/loot';
 import { TOWN_X, TOWN_Y } from '../src/game/world';
 
+/** Seed for the game + sim RNGs so these long runs are reproducible. */
+const SEED = 1102;
+
 function totalGold(g: Game) {
   const m = g.s.market;
   const escrow = m.orders.filter((o) => o.side === 'buy').reduce((s, o) => s + o.price * o.qty, 0);
@@ -68,7 +71,7 @@ describe('loot', () => {
 });
 
 describe('world + simulation', () => {
-  const g = new Game(newGame('Tester'));
+  const g = new Game(newGame('Tester', SEED), SEED);
 
   it('generates a reachable town with nodes and spawners', () => {
     expect(g.world.walkable(TOWN_X, TOWN_Y)).toBe(true);

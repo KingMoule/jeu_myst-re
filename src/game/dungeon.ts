@@ -470,6 +470,32 @@ export function delveTick(g: Game, dt: number) {
   }
 }
 
+/**
+ * Run `fn` with the overworld swapped in (and the player "standing" at the entrance), e.g. an offline catch-up that
+ * happens while the player is below: the sim must place agents and clear targets on the real map.
+ */
+export function withOverworld<T>(g: Game, fn: () => T): T {
+  const run = g.delve;
+  if (!run) return fn();
+  const below = { world: g.world, monsters: g.monsters, loot: g.loot, projectiles: g.projectiles, floaters: g.floaters, fx: g.fx };
+  const px = g.p.x;
+  const py = g.p.y;
+  const [ex, ey] = delveEntrance(run.over.world);
+  Object.assign(g, run.over);
+  g.delve = null;
+  g.p.x = ex + 0.5;
+  g.p.y = ey + 0.5;
+  try {
+    return fn();
+  } finally {
+    run.over = { world: g.world, monsters: g.monsters, loot: g.loot, projectiles: g.projectiles, floaters: g.floaters, fx: g.fx };
+    Object.assign(g, below);
+    g.delve = run;
+    g.p.x = px;
+    g.p.y = py;
+  }
+}
+
 export function delveZoneLabel(g: Game): string {
   return g.delve ? `${DELVE_NAME[0].toUpperCase()}${DELVE_NAME.slice(1)} — depth ${g.delve.depth}` : '';
 }

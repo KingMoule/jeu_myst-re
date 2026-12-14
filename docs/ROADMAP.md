@@ -28,7 +28,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 ## Economy health
 - [ ] Rare top-tier goods (Clearsight Philter, some motes) go untraded in some 30-day realms: add steadier demand.
-- [ ] Seedable Sim/Game RNG (instead of Date.now) so every long test is reproducible.
+- [x] Seedable Sim/Game RNG (v0.12.1).
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1).
 
 ## Quality / tech

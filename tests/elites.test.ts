@@ -5,6 +5,9 @@ import { applyElite, eliteAbsorb, eliteLoot, eliteOnHit, eliteTick, rollEliteMod
 import { Game, type Monster } from '../src/game/game';
 import { newGame } from '../src/game/save';
 
+/** Seed for the game + sim RNGs so these runs are reproducible. */
+const SEED = 1108;
+
 function freshMonster(g: Game): Monster {
   const sp = g.world.spawners.find((s) => s.level >= 5)!;
   const m = g.spawnMonster(sp.idx);
@@ -35,7 +38,7 @@ describe('elite monsters', () => {
   });
 
   it('applies stat modifiers without touching shared monster data', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const m = freshMonster(g);
     const base = { hp: m.maxHp, dmg: m.dmg, armor: m.armor, xp: m.xp, speed: m.def.speed };
     const defRef = m.def;
@@ -52,7 +55,7 @@ describe('elite monsters', () => {
   });
 
   it('frenzied elites enrage below 40% HP', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const m = freshMonster(g);
     applyElite(m, ['frenzied'], 'X the Raving');
     const dmg = m.dmg;
@@ -66,7 +69,7 @@ describe('elite monsters', () => {
   });
 
   it('vampiric elites heal when they hit', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const m = freshMonster(g);
     applyElite(m, ['vampiric'], 'X the Thirsting');
     m.hp = m.maxHp / 2;
@@ -75,7 +78,7 @@ describe('elite monsters', () => {
   });
 
   it('warded shield absorbs damage and comes back', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const m = freshMonster(g);
     applyElite(m, ['warded'], 'X the Veiled');
     const sh = m.elite!.shield;
@@ -87,7 +90,7 @@ describe('elite monsters', () => {
   });
 
   it('elite kills by the player give more XP, magic+ loot and an announcement', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const m1 = freshMonster(g);
     const xpBefore = g.p.xp.combat;
     g.loot = [];
@@ -120,7 +123,7 @@ describe('elite monsters', () => {
   });
 
   it('spawns some elites across the world', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     for (let i = 0; i < 30; i++) for (const sp of g.world.spawners) if (sp.level >= 3) g.spawnMonster(sp.idx);
     const elites = g.monsters.filter((m) => m.elite);
     const eligible = g.monsters.filter((m) => m.level >= 3);
@@ -131,7 +134,7 @@ describe('elite monsters', () => {
 
 describe('elite kills by simulated adventurers', () => {
   it('produce a chat line from the real kill', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const a = g.sim.agents[0];
     a.online = true;
     const m = freshMonster(g);

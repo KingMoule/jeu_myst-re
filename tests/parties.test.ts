@@ -6,6 +6,9 @@ import { xpForLevel } from '../src/data/skills';
 import type { AgentState } from '../src/game/state';
 import { dist } from '../src/core/util';
 
+/** Seed for the game + sim RNGs so these long runs are reproducible. */
+const SEED = 1104;
+
 function onlineFighters(g: Game, n: number): AgentState[] {
   const out: AgentState[] = [];
   for (const a of g.s.agents) {
@@ -38,7 +41,7 @@ function eliteNear(g: Game, x: number, y: number, level: number): Monster {
 
 describe('agent parties', () => {
   it('form during a sim run with 2-4 members, and stay together', () => {
-    const g = new Game(newGame('Tester'));
+    const g = new Game(newGame('Tester', SEED), SEED);
     g.sim.catchUp(3600);
     for (const a of g.s.agents) if (a.personality === 'grinder' || a.personality === 'hunter') {
       a.online = true;
@@ -73,7 +76,7 @@ describe('agent parties', () => {
   }, 30000);
 
   it('a member logging off leaves; a party of one disbands', () => {
-    const g = new Game(newGame('Tester'));
+    const g = new Game(newGame('Tester', SEED), SEED);
     const [a, b] = onlineFighters(g, 2);
     const p = g.sim.parties.form([a, b])!;
     expect(p).toBeTruthy();
@@ -87,7 +90,7 @@ describe('agent parties', () => {
   });
 
   it('solo agents avoid elites above their power, a party seeks them out', () => {
-    const g = new Game(newGame('Tester'));
+    const g = new Game(newGame('Tester', SEED), SEED);
     const P = g.sim.parties;
     const group = onlineFighters(g, 4);
     const lead = group[0];
@@ -123,7 +126,7 @@ describe('agent parties', () => {
   });
 
   it('player invite: decline then accept, shared XP, leave', () => {
-    const g = new Game(newGame('Tester'));
+    const g = new Game(newGame('Tester', SEED), SEED);
     const [a, b] = onlineFighters(g, 2);
     const P = g.sim.parties;
     const p = P.form([a, b])!;
@@ -154,7 +157,7 @@ describe('agent parties', () => {
   });
 
   it('long sim with parties produces no NaN and keeps gold sane', () => {
-    const g = new Game(newGame('Tester'));
+    const g = new Game(newGame('Tester', SEED), SEED);
     for (const a of g.s.agents) if (a.personality !== 'gatherer') {
       a.online = true;
       a.toggleAt = g.now + 1500;

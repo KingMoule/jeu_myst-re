@@ -7,6 +7,9 @@ import { SKILL_BY_ID, xpForLevel } from '../src/data/skills';
 import { addMat, countMat } from '../src/game/inventory';
 import { avgPrice } from '../src/game/market';
 
+/** Seed for the game + sim RNGs so these runs are reproducible. */
+const SEED = 1106;
+
 const HERBS = NODE_DEFS.filter((n) => n.skill === 'herbalism');
 
 function standAt(g: Game, x: number, y: number) {
@@ -31,7 +34,7 @@ describe('herbalism & alchemy', () => {
   });
 
   it('places reachable herb patches in every zone', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const w = g.world;
     const herbs = w.nodes.filter((n) => n.def.skill === 'herbalism');
     for (let z = 1; z <= 4; z++) {
@@ -54,7 +57,7 @@ describe('herbalism & alchemy', () => {
   });
 
   it('gathering a herb gives herbs and xp', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const node = g.world.nodes.find((n) => n.def.id === 'herb_dawnpetal')!;
     standAt(g, node.x, node.y);
     g.startGather(node);
@@ -67,14 +70,14 @@ describe('herbalism & alchemy', () => {
   });
 
   it('herb level requirements are enforced', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const node = g.world.nodes.find((n) => n.def.id === 'herb_rimebell')!;
     g.startGather(node);
     expect(g.action).toBeNull();
   });
 
   it('brewing consumes inputs and makes a potion', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     const st = g.world.station('alembic');
     standAt(g, st.x, st.y);
     addMat(g.p.inv, 'herb_dawnpetal', 4);
@@ -86,7 +89,7 @@ describe('herbalism & alchemy', () => {
   });
 
   it('healing draughts heal', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     addMat(g.p.inv, 'pot_heal_1', 1);
     g.p.hp = 5;
     const slot = g.p.inv.findIndex((e) => e?.kind === 'mat' && e.id === 'pot_heal_1');
@@ -96,7 +99,7 @@ describe('herbalism & alchemy', () => {
   });
 
   it('tonic buffs apply, persist through save and expire', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     g.p.xp.combat = xpForLevel(40);
     g.recalc();
     const dmg0 = g.stats.dmg;
@@ -124,7 +127,7 @@ describe('herbalism & alchemy', () => {
     delete old.player.xp.herbalism;
     delete old.player.xp.alchemy;
     // an agent from before herbs existed
-    const g0 = new Game(newGame('X'));
+    const g0 = new Game(newGame('X', SEED), SEED);
     const a: any = JSON.parse(JSON.stringify(g0.s.agents[0]));
     delete a.xp.herbalism;
     delete a.xp.alchemy;
@@ -141,7 +144,7 @@ describe('herbalism & alchemy', () => {
   });
 
   it('agents gather herbs, brew and trade potions', () => {
-    const g = new Game(newGame('T'));
+    const g = new Game(newGame('T', SEED), SEED);
     g.sim.catchUp(12 * 3600);
     for (let i = 0; i < 20 * 600; i++) g.update(0.05);
     const agents = g.s.agents;
