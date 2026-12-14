@@ -60,3 +60,10 @@
   the town walls (they still retaliate / keep chasing). A level-1 gatherer survives at every copper vein.
 - Coarse offline rifts in catchUp() via the live reward path → rift embers now trade offline (~3–5/day, ~165g).
 - placeOrder and the market/gear dialogs reject NaN, infinite and non-positive inputs. Tests: tests/polish.test.ts.
+
+## v0.7.0 — 2026-12-14 — Herbalism & Alchemy
+- New skills Herbalism (herb patches in all 4 zones, one herb per tier, own RNG stream so existing world indices are
+  unchanged) and Alchemy (new town station **Alembic**: 4 healing draughts + 4 timed tonics: gather speed, armor,
+  damage, XP). Tonics are drunk from the bags, shown as timed icons on the hotbar, and saved (`player.tonics`).
+- Agents pick herbs, brew, buy and drink potions before fights; herbs and potions trade on the order book (diag: all
+  trade, prices sane). Tests: tests/alchemy.test.ts.

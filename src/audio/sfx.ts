@@ -15,6 +15,7 @@ export type SfxKind =
   | 'coin'
   | 'rift'
   | 'click'
+  | 'drink'
   | 'death';
 
 /** Minimum seconds between two plays of the same sound key. */
@@ -30,6 +31,7 @@ const GAP: Record<SfxKind, number> = {
   coin: 0.12,
   rift: 2,
   click: 0.05,
+  drink: 0.3,
   death: 1,
 };
 
@@ -176,6 +178,9 @@ class Sfx {
         if (arg === 'mining') {
           this.tone('square', 1400 * jit, 900, t, 0.06, 0.08);
           this.noise(t, 0.05, 0.18, 'highpass', 3000);
+        } else if (arg === 'herbalism') {
+          this.noise(t, 0.14, 0.14, 'highpass', 2200 * jit);
+          this.tone('sine', 520 * jit, 780, t + 0.02, 0.08, 0.05);
         } else if (arg === 'fishing') {
           this.noise(t, 0.18, 0.12, 'lowpass', 900);
           this.tone('sine', 380 * jit, 640, t, 0.12, 0.08);
@@ -200,6 +205,10 @@ class Sfx {
         break;
       case 'click':
         this.tone('square', 900, 700, t, 0.03, 0.04);
+        break;
+      case 'drink':
+        // three rising bubbles
+        for (let i = 0; i < 3; i++) this.tone('sine', (300 + i * 140) * jit, (520 + i * 180) * jit, t + i * 0.07, 0.07, 0.07);
         break;
     }
   }

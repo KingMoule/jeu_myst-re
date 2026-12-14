@@ -206,6 +206,8 @@ export class World {
     this.placeNodes(r);
     // 7. spawners
     this.placeSpawners(r);
+    // 8. herb patches (own RNG stream so the rest of the world stays as it was)
+    this.placeHerbs(new RNG((this.seed ^ 0x4e7b51) >>> 0));
   }
 
   private inTownRect(x: number, y: number) {
@@ -234,6 +236,7 @@ export class World {
     b('board', 'Realm Board', TOWN_X + 6, TOWN_Y - 3, 2, 1);
     b('vault', 'Vault', TOWN_X - 5, TOWN_Y - 3, 3, 2);
     b('contracts', 'Contract Board', TOWN_X + 6, TOWN_Y + 2, 2, 1);
+    b('alembic', 'Alembic', TOWN_X + 4, TOWN_Y + 8, 4, 2);
     this.decor.push({ x: TOWN_X - 2, y: TOWN_Y - 2, kind: 'lamp' }, { x: TOWN_X + 2, y: TOWN_Y + 2, kind: 'lamp' }, { x: TOWN_X + 2, y: TOWN_Y - 2, kind: 'lamp' }, { x: TOWN_X - 2, y: TOWN_Y + 2, kind: 'lamp' });
     this.decor.push({ x: TOWN_X - 1, y: TOWN_Y - TOWN_R + 1, kind: 'banner' }, { x: TOWN_X + 1, y: TOWN_Y - TOWN_R + 1, kind: 'banner' });
   }
@@ -356,6 +359,60 @@ export class World {
     const node: GatherNode = { idx: this.nodes.length, def, x, y, charges: def.charges[1], respawnAt: 0, users: 0 };
     this.nodes.push(node);
     this.nodeAt.set(i, node);
+  }
+
+  /** Can a (non-solid) herb patch grow on this tile? */
+  private herbOk(x: number, y: number, z: number) {
+    if (!this.inBounds(x, y)) return false;
+    const i = this.idx(x, y);
+    const t = this.tiles[i];
+    if (this.zone[i] !== z || !this.reach[i] || !this.walkable(x, y) || t === T.ROAD || t === T.BRIDGE || t === T.ICE) return false;
+    if (Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 3) return false;
+    if (this.spawners.some((s) => s.x === x && s.y === y)) return false;
+    return !this.nodes.some((n) => Math.abs(n.x - x) < 3 && Math.abs(n.y - y) < 3);
+  }
+
+  private addHerb(def: GatherNodeDef, x: number, y: number, r: RNG) {
+    const i = this.idx(x, y);
+    this.decor = this.decor.filter((d) => !(d.x === x && d.y === y));
+    const node: GatherNode = { idx: this.nodes.length, def, x, y, charges: r.int(def.charges[0], def.charges[1]), respawnAt: 0, users: 0 };
+    this.nodes.push(node);
+    this.nodeAt.set(i, node);
+  }
+
+  /** Herbs grow on open ground in every zone (one herb per tier). They never block paths. */
+  private placeHerbs(r: RNG) {
+    const herbs = NODE_DEFS.filter((n) => n.skill === 'herbalism');
+    const want = [0, 24, 22, 20, 20];
+    for (let z = 1; z <= 4; z++) {
+      let placed = 0;
+      for (let k = 0; k < 12000 && placed < want[z]; k++) {
+        const x = r.int(4, MAP_W - 5);
+        const y = r.int(4, MAP_H - 5);
+        if (!this.herbOk(x, y, z)) continue;
+        // the zone's own herb, sometimes the one below; always at least a few of the zone's own
+        const tier = Math.max(1, z - (placed >= 6 && r.chance(0.25) ? 1 : 0));
+        const def = herbs.find((h) => h.tier === tier);
+        if (!def) continue;
+        this.addHerb(def, x, y, r);
+        placed++;
+      }
+    }
+    // a couple of beginner patches right outside the walls
+    const starts: [number, number][] = [
+      [TOWN_X + 14, TOWN_Y - 13],
+      [TOWN_X - 13, TOWN_Y - 14],
+      [TOWN_X + 13, TOWN_Y + 14],
+    ];
+    for (const [sx, sy] of starts) {
+      for (let k = 0; k < 60; k++) {
+        const x = sx + r.int(-3, 3);
+        const y = sy + r.int(-3, 3);
+        if (!this.herbOk(x, y, 1)) continue;
+        this.addHerb(herbs[0], x, y, r);
+        break;
+      }
+    }
   }
 
   private placeSpawners(r: RNG) {

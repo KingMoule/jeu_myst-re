@@ -7,7 +7,7 @@ import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
-import { computeStats, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, type GameState, type Stats } from './state';
+import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, type GameState, type Stats } from './state';
 import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type Station } from './world';
 import { Sim } from './sim';
 import { GOALS } from './goals';
@@ -190,7 +190,7 @@ export class Game {
     return levelForXp(this.p.xp[skill]);
   }
   recalc() {
-    this.stats = computeStats(this.p.xp, this.p.equip);
+    this.stats = applyTonics(computeStats(this.p.xp, this.p.equip), this.p.tonics, this.now);
     this.p.hp = Math.min(this.p.hp, this.stats.maxHp);
   }
 
@@ -653,6 +653,46 @@ export class Game {
     this.emit('inv');
   }
 
+  /** Drink an alchemy tonic: a timed buff. Same effect refreshes; a stronger one replaces. */
+  drink(slot: number) {
+    const e = this.p.inv[slot];
+    if (!e || e.kind !== 'mat') return;
+    const def = MAT[e.id];
+    if (!def.buff) return;
+    const list = (this.p.tonics ??= []);
+    const same = list.find((t) => MAT[t.id]?.buff?.stat === def.buff!.stat && t.until > this.now);
+    if (same && MAT[same.id].buff!.value > def.buff.value) return this.toast(`A stronger ${MAT[same.id].name} is still working.`, '#cccccc');
+    removeMat(this.p.inv, e.id, 1);
+    this.p.tonics = list.filter((t) => t !== same);
+    this.p.tonics.push({ id: def.id, until: this.now + def.buff.dur });
+    this.recalc();
+    this.addFx('heal', this.p.x, this.p.y);
+    this.float(this.p.x, this.p.y - 1, def.name, def.color);
+    this.emit('sfx', 'drink');
+    this.emit('inv');
+    this.emit('equip');
+  }
+
+  /** Use a consumable from the bags: food/draughts heal, tonics buff. */
+  useConsumable(slot: number) {
+    const e = this.p.inv[slot];
+    if (!e || e.kind !== 'mat') return;
+    if (MAT[e.id].buff) this.drink(slot);
+    else if (MAT[e.id].heal) this.eat(slot);
+  }
+
+  /** Expire finished tonics (called from update). */
+  private tickTonics() {
+    const list = this.p.tonics;
+    if (!list || !list.length) return;
+    const left = list.filter((t) => t.until > this.now && MAT[t.id]?.buff);
+    if (left.length === list.length) return;
+    for (const t of list) if (!left.includes(t) && MAT[t.id]) this.toast(`${MAT[t.id].name} wore off.`, '#cccccc');
+    this.p.tonics = left;
+    this.recalc();
+    this.emit('equip');
+  }
+
   /** Eat the best food available (hotkey). */
   quickEat() {
     let bestSlot = -1;
@@ -901,6 +941,7 @@ export class Game {
     const now = this.now;
     if (this.invuln > 0) this.invuln -= dt;
     if (this.eatTimer > 0) this.eatTimer -= dt;
+    this.tickTonics();
     this.updatePlayer(dt);
     this.updateMonsters(dt);
     // respawns

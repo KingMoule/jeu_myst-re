@@ -1,6 +1,6 @@
 import { ProfilePanel } from './profile';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
-import { AFFIXES, BASE, MAT, MATERIALS, RARITY_COLORS, RARITY_NAMES, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
+import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, RARITY_COLORS, RARITY_NAMES, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
@@ -245,7 +245,7 @@ export class UI {
   matTip(id: string, extra = ''): string {
     const m = MAT[id];
     const mk = this.g.s.market;
-    const heal = m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '';
+    const heal = (m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '') + (m.buff ? `<div class="good">${BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))} for ${fmtDuration(m.buff.dur)}</div>` : '');
     return `<div class="nm" style="color:${m.color}">${m.icon} ${m.name}</div><div class="dim">Tier ${m.tier} material</div><hr>
       <div>${m.desc}</div>${heal}<hr>
       <div class="dim">Market: ~${fmtGold(Math.round(avgPrice(mk, id, this.g.now) * 10) / 10)} · Vendor: ${this.g.matVendorPrice(id)}g</div>${extra}`;
@@ -385,6 +385,14 @@ export class UI {
     const food = MATERIALS.filter((m) => m.heal).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
     const ftip = this.regTip(() => `<div class="nm gold">Eat</div><div>Eat your best food.</div><div class="dim">Hotkey: Q</div>`);
     html += `<div class="slot-ab" data-eat="1" data-tip="${ftip}" style="margin-left:8px"><span class="key">Q</span>🍖<span class="q">${food}</span></div>`;
+    // active tonics: icon + time left
+    for (const t of g.p.tonics ?? []) {
+      const m = MAT[t.id];
+      if (!m?.buff || t.until <= g.now) continue;
+      const left = t.until - g.now;
+      const btip = this.regTip(() => `<div class="nm" style="color:${m.color}">${m.name}</div><div class="good">${BUFF_LABELS[m.buff!.stat].replace('{v}', String(m.buff!.value))}</div><div class="dim">${fmtDuration(t.until - g.now)} left</div>`);
+      html += `<div class="slot-ab buff" data-tip="${btip}" style="margin-left:4px;border-color:${m.color}">${m.icon}<span class="q">${left >= 60 ? Math.ceil(left / 60) + 'm' : Math.ceil(left) + 's'}</span></div>`;
+    }
     const hb = $('#hotbar');
     hb.innerHTML = html;
     hb.querySelectorAll<HTMLElement>('[data-ab]').forEach((el) => (el.onclick = () => g.useAbility(+el.dataset.ab!)));
@@ -414,7 +422,7 @@ export class UI {
       .map((e, i) => {
         if (!e) return `<div class="cell" data-i="${i}"></div>`;
         if (e.kind === 'mat') {
-          const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">${MAT[e.id].heal ? 'Click: eat · ' : ''}Right-click: options</div>`));
+          const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">${MAT[e.id].buff ? 'Click: drink · ' : MAT[e.id].heal ? (e.id.startsWith('pot_') ? 'Click: drink · ' : 'Click: eat · ') : ''}Right-click: options</div>`));
           return `<div class="cell" data-i="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
         }
         const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: equip · Right-click: options</div>`));
@@ -444,7 +452,7 @@ export class UI {
         if (ev.shiftKey && this.stationKind === 'vendor') return g.sellToVendor(i);
         if (this.stationKind === 'vault') return (g.stashDeposit(i), this.hideTip());
         if (e.kind === 'item') g.equip(i);
-        else if (MAT[e.id].heal) g.eat(i);
+        else if (MAT[e.id].heal || MAT[e.id].buff) g.useConsumable(i);
         this.hideTip();
       };
       c.oncontextmenu = (ev) => {
@@ -456,6 +464,7 @@ export class UI {
         const opts: [string, () => void][] = [];
         if (e.kind === 'item') opts.push(['Equip', () => g.equip(i)]);
         if (e.kind === 'mat' && MAT[e.id].heal) opts.push(['Eat', () => g.eat(i)]);
+        if (e.kind === 'mat' && MAT[e.id].buff) opts.push(['Drink', () => g.drink(i)]);
         if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => g.stashDeposit(i)]);
         if (g.nearStation('vendor', 3.5)) {
           if (e.kind === 'item') opts.push([`Sell to vendor (${vendorPrice(e.item)}g)`, () => g.sellToVendor(i)]);

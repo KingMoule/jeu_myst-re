@@ -1,7 +1,7 @@
 import { RNG } from '../core/rng';
 import { ELITE_KILL_LINES, ELITE_LOOT } from '../data/elites';
 import { dist } from '../core/util';
-import { BASE, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type Item, type Slot } from '../data/items';
+import { BASE, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { MONSTERS, RIFT_BOSSES, ZONES, monsterStats } from '../data/monsters';
 import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
@@ -9,7 +9,7 @@ import { SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../da
 import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOrder } from './market';
-import { computeStats, emptyXp, type AgentState, type Stats } from './state';
+import { applyTonics, computeStats, emptyXp, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
@@ -19,6 +19,13 @@ const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#5
 const SKIN = ['#f1c6a5', '#e0ac85', '#c68863', '#8d5a3b', '#5c3a24', '#f5d5b8'];
 
 const FOODS = ['food_minnow', 'food_trout', 'food_pike', 'food_glow'];
+/** Every gathering skill (data-driven: new gathering skills join automatically). */
+const GATHER_SKILLS: SkillId[] = SKILLS.filter((s) => s.kind === 'gathering').map((s) => s.id);
+/** Everything that heals when consumed, weakest first (food and draughts). */
+const HEALS: string[] = MATERIALS.filter((m) => m.heal).sort((x, y) => x.heal! - y.heal!).map((m) => m.id);
+const HEAL_POTIONS = ['pot_heal_1', 'pot_heal_2', 'pot_heal_3', 'pot_heal_4'];
+/** Tonics agents like to drink before a task, by task kind. */
+const TONIC_USE: Record<'fight' | 'gather', BuffStat[]> = { fight: ['dmgPct', 'armorPct', 'xpGain'], gather: ['gatherSpeed', 'xpGain'] };
 
 export interface Runtime {
   path: [number, number][];
@@ -29,6 +36,8 @@ export interface Runtime {
   stats: Stats;
   crafting: Recipe | null;
   craftLeft: number;
+  /** World time when a drunk tonic wears off (stats are recomputed then). */
+  tonicUntil?: number;
 }
 
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
@@ -89,9 +98,9 @@ export class Sim {
     const focus: Record<Personality, SkillId[]> = {
       grinder: ['combat'],
       hunter: ['combat', 'cooking'],
-      gatherer: ['logging', 'mining', 'fishing'],
-      crafter: ['smithing', 'woodcraft', 'cooking'],
-      merchant: ['fishing', 'cooking'],
+      gatherer: ['logging', 'mining', 'fishing', 'herbalism'],
+      crafter: ['smithing', 'woodcraft', 'cooking', 'alchemy'],
+      merchant: ['fishing', 'cooking', 'herbalism', 'alchemy'],
       casual: ['combat', 'fishing'],
     };
     for (const s of SKILLS) {
@@ -386,15 +395,31 @@ export class Sim {
   }
 
   private agentEat(a: AgentState) {
-    for (let i = FOODS.length - 1; i >= 0; i--) {
-      if ((a.bag[FOODS[i]] ?? 0) > 0) {
-        a.bag[FOODS[i]]--;
-        a.hp = Math.min(this.stats(a).maxHp, a.hp + MAT[FOODS[i]].heal!);
+    for (let i = HEALS.length - 1; i >= 0; i--) {
+      if ((a.bag[HEALS[i]] ?? 0) > 0) {
+        a.bag[HEALS[i]]--;
+        if (a.bag[HEALS[i]] <= 0) delete a.bag[HEALS[i]];
+        a.hp = Math.min(this.stats(a).maxHp, a.hp + MAT[HEALS[i]].heal!);
         return true;
       }
     }
     return false;
   }
+
+  /** Maybe drink a tonic from the bag that suits the coming task. */
+  private agentDrinkTonic(a: AgentState, use: 'fight' | 'gather', chance = 0.6): boolean {
+    const rt = this.runtime(a);
+    if ((rt.tonicUntil ?? 0) > this.g.now || !this.r.chance(chance)) return false;
+    const id = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff && TONIC_USE[use].includes(MAT[k].buff!.stat));
+    if (!id) return false;
+    a.bag[id]--;
+    if (a.bag[id] <= 0) delete a.bag[id];
+    const until = this.g.now + MAT[id].buff!.dur;
+    rt.stats = applyTonics(computeStats(a.xp, a.gear), [{ id, until }], this.g.now);
+    rt.tonicUntil = until;
+    return true;
+  }
+
 
   private agentDie(a: AgentState, by: string) {
     a.deaths++;
@@ -593,6 +618,11 @@ export class Sim {
   }
 
   private chooseTask(a: AgentState) {
+    const rtt = this.runtime(a);
+    if (rtt.tonicUntil && this.g.now > rtt.tonicUntil) {
+      rtt.tonicUntil = 0;
+      this.restat(a);
+    }
     const g = this.g;
     const now = g.now;
     const R = g.s.rift;
@@ -662,10 +692,12 @@ export class Sim {
     }
     if (pick === 'gather') {
       a.task = { kind: 'gather', until: now + this.r.range(200, 600) };
+      this.agentDrinkTonic(a, 'gather');
       return;
     }
     if (pick === 'grinder') {
       a.task = { kind: 'fight', until: now + this.r.range(240, 700) };
+      this.agentDrinkTonic(a, 'fight');
       return;
     }
     const t = g.world.randomTileInZone(this.r, 0) ?? [TOWN_X, TOWN_Y];
@@ -749,8 +781,7 @@ export class Sim {
       if (rt.think > 0) return;
       rt.think = 2;
       // choose a skill and a good node near-ish
-      const skills: SkillId[] = ['logging', 'mining', 'fishing'];
-      const s = this.r.weighted(skills, (k) => 1 + lv(a, k));
+      const s = this.r.weighted(GATHER_SKILLS, (k) => 1 + lv(a, k));
       const lvl = lv(a, s);
       const bestTier = Math.max(...NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl).map((n) => n.tier));
       const cands = g.world.nodes.filter((n) => n.def.skill === s && n.charges > 0 && n.def.tier >= bestTier - 1 && n.def.level <= lvl);
@@ -914,7 +945,10 @@ export class Sim {
     if (fighter) {
       const tier = Math.min(4, Math.max(1, tierForIlvl(cl)));
       needs[FOODS[tier - 1]] = 8;
-    }
+      // the better-off also keep a few draughts and a tonic for hard fights
+      if (a.gold > 150) needs[HEAL_POTIONS[tier - 1]] = 2;
+      if (a.gold > 400 && cl >= 20) needs[cl >= 35 && a.gold > 900 ? 'pot_wrath' : 'pot_bark'] = 1;
+    } else if (a.personality === 'gatherer' && a.gold > 250) needs.pot_swift = 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
       const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level).sort((x, y) => y.level - x.level);
@@ -1199,6 +1233,13 @@ export class Sim {
       // food use
       const food = FOODS.find((f) => (a.bag[f] ?? 0) > 0);
       if (food) a.bag[food] = Math.max(0, a.bag[food] - Math.ceil(kills / 6));
+      // hard sessions use up draughts and tonics too
+      if (kills > 4) {
+        const pot = HEAL_POTIONS.find((f) => (a.bag[f] ?? 0) > 0);
+        if (pot && this.r.chance(0.5)) a.bag[pot]--;
+        const tonic = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff);
+        if (tonic && this.r.chance(0.3)) a.bag[tonic]--;
+      }
       if (this.r.chance(0.04)) {
         a.deaths++;
         this.recordDeed(a, `Was slain by a ${def.name}.`);
@@ -1214,8 +1255,7 @@ export class Sim {
         this.craftOnce(a, rcp);
       }
     } else {
-      const skills: SkillId[] = ['logging', 'mining', 'fishing'];
-      const s = this.r.pick(skills);
+      const s = this.r.pick(GATHER_SKILLS);
       const lvl = lv(a, s);
       const defs = NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl);
       const def = defs[defs.length - 1];
