@@ -815,7 +815,8 @@
   this session's lamp moths (`lamp(..., fire, moths = !fire)`) and the quality step-up (`applyQuality` both ways).
 
 ## v0.79.0 — 2026-12-14 — Polish: tooltips 2 (serves: UI/UX)
-- Owner priority 2 (UI). Gear in a slot with two copies (rings) is compared with a free copy (pure gain) or the weaker
-  equipped one, and the tooltip says which (`pickCompareTarget` in ui/tooltipcompare.ts, unit-tested).
-- Holding Shift pins the tooltip open with the full comparison (released on keyup or window blur; touch unaffected);
-  a quiet hint says so. Stat deltas sit in an aligned value | stat grid with real minus signs, readable without colour.
+- Owner priority 2 (UI). Gear comparisons are compact by default (verdict + top 4 stat changes, "N more" hint); hold
+  Shift for every change plus the power swap, with the tooltip pinned (released on keyup/blur; touch shows it all).
+- Stat changes sit in an aligned arrow | value | stat grid with a real minus sign, readable without colour.
+- `pickCompareTarget` (ui/tooltipcompare.ts, unit-tested) picks a free copy, else the weaker of several equipped copies:
+  ready for a future multi-copy slot (today every slot holds one item).
