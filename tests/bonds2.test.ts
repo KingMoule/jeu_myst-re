@@ -10,7 +10,16 @@ import { xpForLevel } from '../src/data/skills';
 import type { AgentState } from '../src/game/state';
 
 const SEED = 4411;
-const game = () => new Game(newGame('Tester', SEED));
+import { RNG } from '../src/core/rng';
+
+/** A fresh world whose adventurer dice are seeded too (the sim's RNG is time-seeded by default). */
+function game(): Game {
+  const g = new Game(newGame('Tester', SEED));
+  const r = new RNG(SEED);
+  g.sim.r = r;
+  for (const k of ['ties', 'bonds', 'parties', 'guilds', 'merchants']) (g.sim as any)[k].r = r;
+  return g;
+}
 
 function pick(g: Game, n: number): AgentState[] {
   const out = g.s.agents.slice(0, n);
@@ -45,6 +54,8 @@ describe('bonds 2.0: challenges, loans, contests', () => {
     const supply = moneySupply(g.s);
     const chat: ChatMsg[] = [];
     g.on('chat', (m: ChatMsg) => chat.push(m));
+    (g.sim as any).restat(a); // stats are cached per adventurer; refresh after editing xp
+    (g.sim as any).restat(b);
     const w = g.sim.ties.duel(a, b, 'spar');
     expect(purses(g)).toBe(total);
     expect(moneySupply(g.s)).toBe(supply);
@@ -89,7 +100,7 @@ describe('bonds 2.0: challenges, loans, contests', () => {
     // goal completes thanks to the loan
     g.sim.bonds.tick(a);
     expect(a.goal).toBeUndefined();
-    expect(a.gold).toBe(0);
+    expect(a.debt?.gold).toBe(100); // the loan stays owed after spending it
     // no second loan while one is open
     a.goal = { kind: 'gear', label: 'x', set: g.now, gold: 10, base: 'sword' };
     expect(g.sim.ties.maybeBorrow(a, true, true)).toBe(false);
