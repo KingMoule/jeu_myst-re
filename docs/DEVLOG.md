@@ -125,3 +125,9 @@
 - Agents and their parties answer the call; contributors get boosted loot + a tradeable Colossus Heartstone
   (`wb_heartstone`, trades near vendor floor for now). Offline catch-up resolves missed bosses (no player loot).
   Optional saved `worldBoss` schedule. The enchanting agent test now exempts hand-made unique/set affixes.
+
+## v0.15.0 — 2026-12-14 — Goals, potion slot, new tonics
+- Onboarding gains herbalism/alchemy, disenchant/repair and world-boss goals (7 new, chained off existing ones;
+  optional `p.stats.quaffs/repairs/worldBosses`). Potion quick-slot (E) drinks the best-fitting draught (12s cd).
+- New tonics Thornveil Draught (ward: less damage taken, cap 60%) and Heartbeat Cordial (regen, uses a Colossus
+  Heartstone): heartstone avg 53 → 119. Tier-5 recipe inputs are wanted at 2× (not 10×) so philters still trade.
