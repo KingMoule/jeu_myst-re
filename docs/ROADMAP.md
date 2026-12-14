@@ -32,7 +32,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Content
 - [x] v0.34.0 — Dungeon 3.0: warden splinters, sigils as market goods, three sigil biomes, adventurers delve with sigils.
 - [x] v0.37.0 — Dungeon 4.0: party delves, agent checkpoints, smiths carve short sigils.
-- [ ] Dungeon 5.0: player can invite adventurers to delve; sigil prices still swing with few smiths (900–1200g seeds).
+- [x] v0.44.0 — Dungeon 5.0: invite adventurers as delve companions; sigil demand/supply follow price.
+- [ ] Dungeon 6.0: more high-smithing agents or another cobalt/star bar source (sigils still swing); visual-check companions in 3D.
 
 - [x] v0.32.0 — Contracts 3.0: gear orders, patron trade-secret recipes, adventurers' own patron standing.
 - [x] v0.35.0 — Contracts 4.0: patron titles, jewellery orders brokered by adventurers, patron rivalries.
