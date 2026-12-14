@@ -51,10 +51,10 @@
 8. Never break the live game: if unsure, keep the change behind a small flag or leave it for next session.
 
 ## Ways a dev iteration starts
-- Nightly cloud scheduled task (03:00 America/Toronto) — prompt points here.
+- Recurring cloud scheduled task "Mystery game - nightly dev sessions": every night, hourly at :30 from 23:30 to 07:30
+  America/Toronto, NIGHT mode (the owner chose an intensive rhythm every night).
 - `/dev [hint]` in a local session in this folder — `.claude/skills/dev/SKILL.md` (local, can test in the browser).
 - `/dev-cloud` — starts the cloud scheduled task immediately (`.claude/skills/dev-cloud/SKILL.md`).
-- Extra one-shot "night session" cloud tasks (hourly) when the owner asks for an all-night push.
 Cloud sessions follow `docs/SESSION_PROTOCOL.md` (concurrency guard, SINGLE/NIGHT modes, parallel subagents).
 All of them follow the loop above and must stay spoiler-free toward the owner.
 

@@ -7,7 +7,8 @@ description: Start the mystery game's cloud development session right now (same 
 
 1. Load the tool: `ToolSearch` with `select:RemoteTrigger`.
 2. Call `RemoteTrigger` with `{action: "run", trigger_id: "trig_011SZhCWu2J2FPVtcbEg4Hsw"}`
-   (scheduled task "Mystery game - daily dev session"; its prompt tells the agent to follow CLAUDE.md).
+   (scheduled task "Mystery game - nightly dev sessions"; its prompt tells the agent to follow CLAUDE.md and
+   docs/SESSION_PROTOCOL.md in NIGHT mode).
 3. Tell the owner, in French and without any spoiler, that a session has started, that the update will appear on
    https://kingmoule.github.io/jeu_myst-re/ once it is published (usually within an hour), and that they can follow it
    at https://claude.ai/code/routines/trig_011SZhCWu2J2FPVtcbEg4Hsw
