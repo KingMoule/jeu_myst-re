@@ -30,8 +30,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   precomputed bounds, gear shopping prices worn gear once per slot. Same results (scripts/simhash.ts hash unchanged),
   48 h catch-up ~5.0 s → ~4.6 s on the dev laptop. Profile: tradeAtPost ~55% (beliefs drift over 121 materials alone
   ~15%), abstractAct ~25%, pickRecipe ~10%.
-- [ ] Perf 3b: a long catch-up runs in chunks behind a progress bar instead of freezing the page; fewer belief-drift
-  passes (only materials traded since the agent's last visit); pickRecipe's recipe filter cached per agent level.
+- [x] v0.66.3 — Perf 3b: the offline catch-up is a generator (`Sim.catchUpSteps`, yields progress per coarse step;
+  `catchUp` drains it, identical results). Boot runs it in ~40 ms slices behind a gold progress bar: no more frozen
+  page on return (2-day absence: no long task over ~250 ms in the browser pane).
+- [ ] Perf 3c: fewer belief-drift passes (only materials traded since the agent's last visit); pickRecipe's recipe
+  filter cached per agent level; the background-tab catch-up in the frame loop could also be sliced.
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
 - [ ] Hover 3.0: stronger tint on dark models (emissive instead of multiply), outline for station houses, hover
   adventurers once clicking one does something (inspect/trade/invite).

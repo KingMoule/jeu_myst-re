@@ -57,9 +57,27 @@ function nameModal(): Promise<string> {
 function loadingModal(text: string) {
   const back = document.createElement('div');
   back.className = 'modal-back';
-  back.innerHTML = `<div class="modal frame" style="text-align:center"><h2 class="title">${text}</h2><p class="dim">The realm is catching up…</p></div>`;
+  back.innerHTML = `<div class="modal frame" style="text-align:center;min-width:260px"><h2 class="title">${text}</h2><p class="dim">The realm is catching up…</p>
+    <div class="bar" style="margin-top:10px"><i style="width:0%;background:linear-gradient(#e8c060,#b08030);transition:width .15s"></i></div></div>`;
   document.body.appendChild(back);
-  return () => back.remove();
+  const fill = back.querySelector('.bar > i') as HTMLElement;
+  return { done: () => back.remove(), progress: (k: number) => (fill.style.width = `${Math.round(k * 100)}%`) };
+}
+
+/** Run the offline catch-up in slices of ~40 ms, letting the page breathe and the bar move between them. */
+async function catchUpWithBar(g: Game, seconds: number, title: string) {
+  const modal = loadingModal(title);
+  await new Promise((r) => setTimeout(r, 30));
+  const it = g.sim.catchUpSteps(seconds);
+  let t0 = performance.now();
+  for (let r = it.next(); !r.done; r = it.next()) {
+    if (performance.now() - t0 < 40) continue;
+    modal.progress(r.value);
+    await new Promise((res) => setTimeout(res, 0));
+    t0 = performance.now();
+  }
+  modal.progress(1);
+  modal.done();
 }
 
 async function boot() {
@@ -76,21 +94,15 @@ async function boot() {
   // ---- world catch-up
   let report = '';
   if (fresh) {
-    const done = loadingModal('Forging the realm');
-    await new Promise((r) => setTimeout(r, 30));
-    g.sim.catchUp(6 * 3600); // the realm existed before you arrived
-    done();
+    await catchUpWithBar(g, 6 * 3600, 'Forging the realm'); // the realm existed before you arrived
   } else if (away > 90) {
-    const done = loadingModal('Welcome back');
-    await new Promise((r) => setTimeout(r, 30));
     const goldBefore = g.p.gold;
     const pricesBefore = Object.fromEntries(MATERIALS.map((m) => [m.id, avgPrice(g.s.market, m.id, g.now, 3600)]));
     const agentsBefore = new Set(g.s.agents.map((a) => a.id));
     const mailBefore = g.s.market.mailbox.items.length + Object.keys(g.s.market.mailbox.mats).length;
     const ordersBefore = g.s.market.orders.filter((o) => o.owner === 'player').reduce((s, o) => s + o.qty, 0);
     const listingsBefore = g.s.market.listings.filter((l) => l.seller === 'player').length;
-    g.sim.catchUp(away);
-    done();
+    await catchUpWithBar(g, away, 'Welcome back');
     const joined = g.s.agents.filter((a) => !agentsBefore.has(a.id)).length;
     const left = [...agentsBefore].filter((id) => !g.sim.byId(id)).length;
     const movers = MATERIALS.map((m) => ({ m, before: pricesBefore[m.id], after: avgPrice(g.s.market, m.id, g.now, 3600) }))

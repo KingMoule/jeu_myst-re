@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { Game } from '../src/game/game';
 import { newMarket, ordersBy, placeOrder, takeOrder, type Settlement } from '../src/game/market';
+import { newGame } from '../src/game/save';
 
 const S: Settlement = { credit: () => {}, giveMat: () => {}, giveItem: () => {} };
 
@@ -30,4 +32,24 @@ describe('order book owner index', () => {
     m.orders = [];
     expect(ordersBy(m, 'a')).toEqual([]);
   });
+});
+
+describe('stepwise offline catch-up', () => {
+  it('yields rising progress up to 1 and returns the step count, like catchUp', () => {
+    const g = new Game(newGame('Steps'));
+    const t0 = g.s.time;
+    const it = g.sim.catchUpSteps(4 * 3600);
+    const seen: number[] = [];
+    let r = it.next();
+    while (!r.done) {
+      seen.push(r.value);
+      r = it.next();
+    }
+    expect(seen.length).toBe(r.value.steps);
+    expect(seen.every((k, i) => k > 0 && k <= 1 && (i === 0 || k >= seen[i - 1]))).toBe(true);
+    expect(seen[seen.length - 1]).toBe(1);
+    expect(g.s.time).toBeGreaterThanOrEqual(t0 + 4 * 3600);
+    // the realm is back in live shape afterwards
+    expect(g.s.agents.every((a) => a.task.kind === 'idle')).toBe(true);
+  }, 60_000);
 });
