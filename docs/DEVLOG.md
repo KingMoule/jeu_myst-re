@@ -859,3 +859,13 @@
   tradeAtPost, per-listing gear facts cached. Bench 6 h catch-up ~1.15 → ~0.94 s, simhash unchanged.
 - QA20 (tests/qa20.test.ts, 11 scenarios). Fix: a player who died mid-rescue (respawned at full HP) counted as saved;
   reaching town now ends a rescue quietly. knockCurve rests on NaN input.
+
+## v0.83.0 — 2026-12-14 — Performance: fewer draw calls (local session)
+- Owner priority 3 (FPS). Perf 2d (built by a subagent, measured headless on the real GPU): the 8 house fronts share
+  one 1024×560 facade atlas with 16-texel padded cells, so the town's fronts merge into one call; every house keeps its
+  own front material (fading, night window glow unchanged). The terrain's wall sides are one shadow-only mesh (1 shadow
+  call, 424 triangles instead of 7 calls and ~4,000; the ground never reached the shadow map). Without
+  WEBGL_multi_draw only models drawn once go in the mixed batch. Town 57 → 46 calls by day, 60 → 50 at night, wild
+  49 → 44; captures identical within 2 levels. A test checks the sun never drops below the steepest slope.
+- Perf 3d rest (the cloud session did most of it in v0.82.0 at the same time): recipe base values memoised,
+  adjustBond counts bonds in place instead of building two key lists per call; simhash unchanged.

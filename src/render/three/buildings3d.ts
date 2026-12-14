@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Station } from '../../game/world';
 import { TS, VS } from './consts';
 import { voxelGeometry } from './voxel';
+import { cellUV, packAtlas, paintAtlas } from './atlas';
 
 export type Look = { roof: string; wall: string; trim: string };
 export const FACADE_PAD_X = 4;
@@ -230,6 +231,8 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   const crop = upscale(facade, FACADE_PAD_X, top, W * TS, Hpx - roofH + 2);
   const front = new THREE.Mesh(new THREE.PlaneGeometry(W, Hw), new THREE.MeshLambertMaterial({ map: tex(crop) }));
   front.position.set(cx, Hw / 2, z1 + 0.003);
+  // its texture moves into the town's facade atlas (atlasFronts)
+  front.userData.facade = true;
   g.add(front);
   // a stone plinth along the base
   solid.box(W + 0.06, 0.12, z1 - z0 + 0.06, shadeHex(L.wall, -0.4), cx, 0.06, zm);
@@ -369,6 +372,36 @@ function runestone(st: Station): THREE.Group {
   const r = runes.mesh(new THREE.MeshBasicMaterial({ color: '#c9a8ff' }));
   if (r) g.add(r);
   return g;
+}
+
+/**
+ * Move the house fronts of the built stations into one facade atlas (atlas.ts): each front keeps its own material
+ * (a fading house fades alone) but they all wear the same texture, so the merged town draws them in one call.
+ * Returns the atlas texture (null when there are fewer than two fronts: nothing to gain).
+ */
+export function atlasFronts(objs: THREE.Object3D[]): THREE.Texture | null {
+  const fronts: THREE.Mesh[] = [];
+  for (const o of objs)
+    o.traverse((x) => {
+      const m = x as THREE.Mesh;
+      if (m.isMesh && m.userData.facade && (m.material as THREE.MeshLambertMaterial).map?.image) fronts.push(m);
+    });
+  if (fronts.length < 2) return null;
+  const images = fronts.map((f) => (f.material as THREE.MeshLambertMaterial).map!.image as HTMLCanvasElement);
+  const p = packAtlas(images.map((c) => ({ w: c.width, h: c.height })));
+  const atlas = tex(paintAtlas(images, p));
+  fronts.forEach((f, i) => {
+    const mat = f.material as THREE.MeshLambertMaterial;
+    mat.map!.dispose();
+    mat.map = atlas;
+    const uv = f.geometry.getAttribute('uv') as THREE.BufferAttribute;
+    for (let k = 0; k < uv.count; k++) {
+      const [u, v] = cellUV(p.cells[i], p.width, p.height, uv.getX(k), uv.getY(k));
+      uv.setXY(k, u, v);
+    }
+    uv.needsUpdate = true;
+  });
+  return atlas;
 }
 
 /** The 3D model of a station, or null when it lies flat in the ground texture. */

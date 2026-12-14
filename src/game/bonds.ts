@@ -55,9 +55,14 @@ export function adjustBond(a: AgentState, ref: Ref, d: number) {
   const v = clamp(affinity(a, ref) + d); // a damaged (NaN) memory restarts from neutral
   if (Math.abs(v) < 0.5) delete b[ref];
   else b[ref] = Math.round(v * 10) / 10;
-  for (const k of Object.keys(b)) if (!Number.isFinite(b[k])) delete b[k]; // damaged saves never hog a slot
-  const keys = Object.keys(b);
-  if (keys.length > BOND_CAP) {
+  // damaged saves never hog a slot (perf 3d: counted in place, the key list only built when over the cap)
+  let n = 0;
+  for (const k in b) {
+    if (!Number.isFinite(b[k])) delete b[k];
+    else n++;
+  }
+  if (n > BOND_CAP) {
+    const keys = Object.keys(b);
     keys.sort((x, y) => Math.abs(b[x]) - Math.abs(b[y]));
     for (const k of keys.slice(0, keys.length - BOND_CAP)) delete b[k];
   }

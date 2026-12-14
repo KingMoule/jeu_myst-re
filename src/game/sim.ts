@@ -73,6 +73,13 @@ export interface Runtime {
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
 
 /** Vendor floor price for a material (what the General Goods store pays). */
+/** Perf 3d: a recipe's inputs at base value (recipes are static data). */
+const RECIPE_BASE = new WeakMap<Recipe, number>();
+function recipeBase(r: Recipe): number {
+  let v = RECIPE_BASE.get(r);
+  if (v === undefined) RECIPE_BASE.set(r, (v = r.inputs.reduce((s, i) => s + i.qty * MAT[i.id].baseValue, 0)));
+  return v;
+}
 /** Seasonal finds and tonics (see tradeAtPost). */
 const SEASONAL_GOODS = new Set(SEASONS.flatMap((d) => [d.mat, d.tonic]));
 export const vendorFloor = (mat: string) => Math.max(1, Math.floor(MAT[mat].baseValue * 0.35));
@@ -1493,7 +1500,7 @@ export class Sim {
         if (lv(a, skill as SkillId) < 5 && a.personality !== 'crafter') continue;
         for (const r of list.slice(0, 4)) {
           // what is this recipe's output worth? that caps what the inputs are worth to us
-          const totalBase = r.inputs.reduce((s, i) => s + i.qty * MAT[i.id].baseValue, 0);
+          const totalBase = recipeBase(r);
           const outVal = r.outMat ? avgPrice(m, r.outMat.id, now, 7200) * r.outMat.qty : totalBase * 1.8;
           for (const i of r.inputs) {
             needs[i.id] = Math.max(needs[i.id] ?? 0, i.qty * (r === sb ? 4 : r.outMat ? (MAT[i.id].tier >= 5 ? 2 : 10) : 4));
