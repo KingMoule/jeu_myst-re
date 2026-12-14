@@ -40,3 +40,10 @@
   Frenzied, Volatile, Runewarded): HP ×2.6, XP ×4, gold ×3, 2 extra gear rolls (first ≥ magic), double materials.
 - Coloured aura/outline + teal label; player kills announced (`stats.eliteKills`); agents that kill one get a bonus
   item and chat about it. Runtime-only (monsters aren't saved). Diag gold flows looked sane. Tests: tests/elites.test.ts.
+
+## v0.5.1 — 2026-12-14 — QA pass
+- Headless scenario tests (tests/scenarios.test.ts: new player, combat, gathering, crafting, market, save round trip,
+  1h/24h/7d catch-up, 30-min live run) and a 30-day economy balance test (tests/economy.test.ts).
+- Fixed: NaN beliefs for materials added after a save (migrate + clampBelief fallback), agents placed on unwalkable town
+  tiles, buy-order price rounding leaking gold, ledger gaps (new/leaving agents, unpicked monster gold).
+- Money supply plateaus ~100k/agent over 30 days; vendor floor still the largest faucet; rift embers never trade offline.
