@@ -70,3 +70,42 @@ export function compareGear(cand: Item, equipped: Item | undefined): GearCompare
   const counts = equipped ? ` · ${gains} better, ${losses} worse` : '';
   return { emptySlot: !equipped, powerDelta, deltas, gains, losses, verdict, summary: `${head}: ${pw}${counts}` };
 }
+
+/** A signed delta split for an aligned two-column layout: "+4" | "Armor", "−2%" | "Critical Chance". */
+export function deltaParts(stat: CompareKey, delta: number): { value: string; label: string } {
+  const text = deltaText(stat, delta);
+  const m = /^([+-][\d.]+%?)\s*(.*)$/.exec(text);
+  if (!m) return { value: '', label: text };
+  // a real minus sign (U+2212): as wide as "+", so the column reads cleanly even without colour
+  return { value: m[1].replace('-', '−'), label: m[2] };
+}
+
+export interface CompareTarget {
+  /** The equipped copy the candidate is weighed against (undefined: a free slot, pure gain). */
+  target: Item | undefined;
+  /** Its index among the slot's copies (-1 for none). */
+  index: number;
+  /** How many copies the slot holds (rings/trinket-like slots can hold more than one). */
+  copies: number;
+  /** The candidate itself is one of the equipped copies. */
+  isEquipped: boolean;
+  /** Short reason shown in the tooltip: "" (single slot), "free slot", "weaker of 2". */
+  why: string;
+}
+
+const power = (it: Item) => (isBroken(it) ? 0 : itemPower(it));
+
+/**
+ * Which equipped item a candidate should be compared with. For a slot with several copies (e.g. two rings),
+ * a free copy wins (pure gain), otherwise the weakest one (the one you would replace); ties go to the first.
+ */
+export function pickCompareTarget(cand: Item, equipped: (Item | undefined)[]): CompareTarget {
+  const copies = Math.max(1, equipped.length);
+  const own = equipped.findIndex((e) => e?.uid === cand.uid);
+  if (own >= 0) return { target: equipped[own], index: own, copies, isEquipped: true, why: '' };
+  const free = equipped.findIndex((e) => !e);
+  if (free >= 0 || equipped.length === 0) return { target: undefined, index: -1, copies, isEquipped: false, why: copies > 1 ? 'free slot' : '' };
+  let best = 0;
+  for (let i = 1; i < equipped.length; i++) if (power(equipped[i]!) < power(equipped[best]!)) best = i;
+  return { target: equipped[best], index: best, copies, isEquipped: false, why: copies > 1 ? `weaker of ${copies}` : '' };
+}

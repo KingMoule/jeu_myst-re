@@ -135,7 +135,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   ui` shoots every panel, station and dialog. Icons: no Emoji 13+ (Windows 10 drew them as empty boxes: logs, ore,
   quills, snares, the gold coin…), guarded by tests/emoji.test.ts.
 - [x] v0.52.0 — Tooltips: compare with equipped gear (verdict + per-stat ▲/▼), rarity badge, key hints footer.
-- [ ] Tooltips 2: compare rings/trinkets against the weaker of two equipped; shift to hold the comparison open.
+- [x] v0.80.0 — Tooltips 2: compact comparison, Shift pins the full one; aligned deltas with real minus signs;
+  `pickCompareTarget` ready for multi-copy slots (a second ring slot would be a new idea).
 - [x] v0.47.0 — HUD feel: sliding HP bar with damage chip, smooth XP bar, low-health vignette pulse.
 - [x] v0.49.0 — HUD 2: rate-limited "+N Skill xp" popups (level-up popups already existed).
 - [x] v0.49.0 — Onboarding: the current goal points the way (ground ring, chevron, edge arrow with distance; setting).

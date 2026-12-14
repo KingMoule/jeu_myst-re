@@ -825,6 +825,13 @@
   white as light of their own (`withTintGlow`, scaled 0.3 by day to 0.7 at night and below ground), so a hovered dark
   model, a hit flash at night and a lantern's glass stand out instead of only multiplying a dim lit colour.
 
+## v0.80.0 — 2026-12-14 — Polish: tooltips 2 (serves: UI/UX)
+- Owner priority 2 (UI). Gear comparisons are compact by default (verdict + top 4 stat changes, "N more" hint); hold
+  Shift for every change plus the power swap, with the tooltip pinned (released on keyup/blur; touch shows it all).
+- Stat changes sit in an aligned arrow | value | stat grid with a real minus sign, readable without colour.
+- `pickCompareTarget` (ui/tooltipcompare.ts, unit-tested) picks a free copy, else the weaker of several equipped copies:
+  ready for a future multi-copy slot (today every slot holds one item).
+
 ## v0.81.0 — 2026-12-14 — Adventurers help each other, Monsters 4.0, Perf 3d, QA20 (serves: adventurers, content, performance, QA)
 - Owner priority 4. Mutual aid: an adventurer losing a fight in the wilds (<50% HP) may get the nearest able, willing,
   non-rival adventurer within 28 tiles to fight beside them (≤50 s, one per 240 s realm-wide); a win warms both bonds
