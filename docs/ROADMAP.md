@@ -3,8 +3,8 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
-- [ ] Flaky test: seasons3 "a day of Sapwake keeps Sapgold Bead off its vendor floor" still fails ~1 run in 3 of the
-  full parallel suite (passes alone, even seeded): find the remaining wall-clock/real-time dependency.
+- [x] v0.41.2 — Flaky seasons3 Sapgold test pinned (Math.random + Date.now mocked). Watch for other tests that
+  build a realm without pinning both.
 
 ## Polish: graphics, UI/UX, general look (owner request: constant improvement, every session)
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
