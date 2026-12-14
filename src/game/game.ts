@@ -1,5 +1,5 @@
 import { RNG } from '../core/rng';
-import { clamp, dist, fmtGold } from '../core/util';
+import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
 import { BASE, MAT, RARITY_COLORS, RARITY_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { MONSTER, ZONES, monsterStats, type MonsterDef } from '../data/monsters';
 import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
@@ -200,6 +200,9 @@ export class Game {
   /** `seed` (optional) makes the game + sim RNGs reproducible (tests); the real game seeds from the clock. */
   constructor(public s: GameState, seed?: number) {
     if (seed !== undefined) this.r = new RNG(Math.imul(seed >>> 0, 7) >>> 0);
+    // item ids count on in the realm (repaired from the ids already there if the counter was lost)
+    s.idSeq = nextIdSeq(s, s.idSeq);
+    bindIds(s);
     this.world = new World(s.seed);
     // snares whose warren no longer exists (the map can change across versions) free their slot
     if (s.player.snares) s.player.snares = s.player.snares.filter((n) => n.w < this.world.warrens.length);
@@ -1147,6 +1150,7 @@ export class Game {
 
   // ---------- main update ----------
   update(dt: number) {
+    bindIds(this.s);
     this.s.time += dt;
     this.p.stats.playSeconds += dt;
     const now = this.now;

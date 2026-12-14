@@ -107,7 +107,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.41.4 — QA on granary calls, seasons, raids, season-turn catch-up (tests/qa12.test.ts).
 - [ ] Sapgold Bead still slides to its vendor floor within a day for some seeds (7, 42): seasonal-goods sinks.
 - [x] v0.51.1 — QA on homesteaders, eaten food, starter kits, goal marker (tests/qa15.test.ts).
-- [ ] Seed the item-id counter (src/core/util.ts) so same-seed realms are fully identical.
+- [x] v0.57.1 — Seeded item-id counter (`GameState.idSeq`, `it_<n>` ids): same-seed realms are fully identical.
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done

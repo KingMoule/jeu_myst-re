@@ -555,3 +555,11 @@
 - Balanced groups (true Warden + Mender + Striker) deal +6% to the elite they hunt and cheer the kill; the party frame
   shows Balanced / seeking a role. Role glyphs (⬢ ✚ ⚔, role colours) sit before party members' name tags (3D and 2D).
 - Runtime only, no save change. Tests: tests/parties4.test.ts. Glyphs not yet visually checked.
+
+## v0.57.1 — 2026-12-14 — QA16: sponsoring, party rolls, order book fuzz, seeded item ids
+- tests/qa16.test.ts: 14 seeded scenarios (sponsor cooldown across reloads, a sponsor leaving the realm, spaced
+  sponsorships offline, fuzzed order book with 5 owners, rare-material rolls into a full bag, mender/warden edge cases,
+  daylight, two days of realm byte-identical).
+- Item ids come from a per-realm counter (optional `idSeq`, `it_<n>`): same-seed realms are fully identical; old ids
+  can't collide; a lost counter is rebuilt from the ids in the realm.
+- Fix: a sponsor cooldown stamped after the realm clock (damaged save) blocked sponsoring forever; it restarts on load.

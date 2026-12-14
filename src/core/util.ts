@@ -31,4 +31,43 @@ export function escapeHtml(s: string): string {
 }
 
 let uid = Date.now() % 100000;
-export const newId = (prefix = 'i') => `${prefix}${(uid++).toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+/** Where item ids are counted: the realm's state (`GameState.idSeq`), bound by `newGame` and the Game. */
+let idSrc: { idSeq?: number } | null = null;
+export function bindIds(src: { idSeq?: number } | null) {
+  const prev = idSrc;
+  idSrc = src;
+  return prev;
+}
+/**
+ * A new item id. In a realm it is `<prefix>_<seq>` from the realm's own counter, so same-seed realms are identical;
+ * older ids (wall clock + Math.random, no `_`) can never collide with these. Unbound, the old scheme is used.
+ */
+export const newId = (prefix = 'i') => {
+  if (idSrc) {
+    const n = Number.isInteger(idSrc.idSeq) && idSrc.idSeq! >= 1 ? idSrc.idSeq! : 1;
+    idSrc.idSeq = n + 1;
+    return `${prefix}_${n.toString(36)}`;
+  }
+  return `${prefix}${(uid++).toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+};
+/** The next free sequence number for `<prefix>_<seq>` ids found anywhere in `root` (repairs a lost counter). */
+export function nextIdSeq(root: unknown, start = 1): number {
+  let next = Number.isInteger(start) && start >= 1 ? start : 1;
+  const seen = new Set<unknown>();
+  const walk = (v: unknown) => {
+    if (!v || typeof v !== 'object' || seen.has(v)) return;
+    seen.add(v);
+    if (Array.isArray(v)) {
+      for (const x of v) walk(x);
+      return;
+    }
+    const o = v as Record<string, unknown>;
+    if (typeof o.uid === 'string') {
+      const m = /^[a-z]*_([0-9a-z]+)$/.exec(o.uid);
+      if (m) next = Math.max(next, parseInt(m[1], 36) + 1);
+    }
+    for (const k in o) walk(o[k]);
+  };
+  walk(root);
+  return next;
+}
