@@ -428,7 +428,7 @@ export class UI {
     this.hudXp = lp.pct;
     this.hudXpKey = xpKey;
     $('#pf-xpt').textContent = `${SKILL_BY_ID[this.lastSkill as keyof typeof SKILL_BY_ID].name} ${lp.level} · ${Math.floor(lp.pct * 100)}%`;
-    $('#pf-gold').textContent = '🪙 ' + fmtGold(Math.floor(p.gold));
+    $('#pf-gold').textContent = '💰 ' + fmtGold(Math.floor(p.gold));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
     $('#zone').innerHTML = g.delve ? g.zoneName() : `${z.name}${z.id ? ` <span class="dim fs-xs">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
     const on = g.s.agents.filter((a) => a.online).length;
@@ -533,7 +533,7 @@ export class UI {
       .join('');
     el.innerHTML = `<h2 class="title">Bags <span class="sub">${g.freeSlots()} free</span><button class="x" data-close>✕</button></h2>
       <div class="grid" id="bgrid">${cells}</div>
-      <div class="row" style="margin-top:8px"><span class="gold">🪙 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
+      <div class="row" style="margin-top:8px"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('inv', false);
     ($('#sortinv', el) as HTMLElement).onclick = () => {
       const items = g.p.inv.filter(Boolean) as InvEntry[];
