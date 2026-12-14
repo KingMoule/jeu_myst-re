@@ -571,3 +571,15 @@
 - A small sky dial on the minimap's corner (ui/dayhud.ts) shows the sun or moon crossing the sky, tooltip like
   "Night: dawn in ~6m". `npm run shot` adds `classic-2d-night`. Shots checked: town, night, classic 2D, mobile; no
   page errors. Tests: tests/nightlights.test.ts.
+
+## v0.59.0 — 2026-12-14 — Perf 1: frame-cost probe, sim benchmark, greedy voxel meshing (local session)
+- Owner priority 3 (performance). `?perf` in the URL or F8 shows fps, the worst recent frame, the per-frame cost of
+  simulation steps, world render and UI, 3D draw calls/triangles/quality and entity counts (src/ui/perf.ts;
+  `window.__perf` holds the same numbers).
+- tests/bench.test.ts (BENCH=1): live sim 0.125 ms/step with 33 of 84 adventurers online, catch-up 13 ms per adventurer
+  for 6 h away: the sim is cheap, the population can grow (priority 4).
+- voxel.ts merges faces that line up (same plane, depth range and colour) into bigger quads: identical surfaces
+  (tests/voxel.test.ts checks areas per direction), town view 456k → 193k triangles. The pane's software GPU stays
+  slow either way (its frame time is not CPU: render JS ~2–3 ms, gl.render ~17 ms there), so real-GPU gains are
+  estimated, not measured.
+- The haze (fog) object is reused instead of allocated every frame.

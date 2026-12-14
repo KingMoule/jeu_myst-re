@@ -12,6 +12,7 @@ import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
 import { pickAgent } from './game/profile';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
+import { mountPerf, newPerf, recordFrame } from './ui/perf';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -314,8 +315,9 @@ async function boot() {
   save();
 
   // ---- main loop: fixed timestep simulation, render every frame
-  const perf = { render: 0, ui: 0 };
+  const perf = newPerf();
   (window as any).__perf = perf;
+  mountPerf(g, renderer, perf);
   let last = performance.now();
   let acc = 0;
   let frameError = '';
@@ -332,15 +334,17 @@ async function boot() {
       if (gap > 30) g.sim.catchUp(gap);
     }
     acc += dt;
+    const tu = performance.now();
+    let steps = 0;
     while (acc >= FIXED_DT) {
       g.update(FIXED_DT);
       acc -= FIXED_DT;
+      steps++;
     }
     const t0 = performance.now();
     const t1 = guarded(() => renderer.render(dt));
     const t2 = guarded(() => ui.update(dt));
-    perf.render = perf.render * 0.9 + (t1 - t0) * 0.1;
-    perf.ui = perf.ui * 0.9 + (t2 - t1) * 0.1;
+    recordFrame(perf, dt * 1000, t0 - tu, steps, t1 - t0, t2 - t1);
   };
   /** Run one part of a frame; report an error once (not every frame) and carry on. Returns the end time. */
   const guarded = (f: () => void) => {
