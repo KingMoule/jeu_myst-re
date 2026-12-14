@@ -13,6 +13,7 @@ import { Sim } from './sim';
 import { History } from './history';
 import { GOALS } from './goals';
 import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
+import { playerWear } from './repair';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 
 export type Ref = 'player' | string; // 'player' or agent id
@@ -426,6 +427,7 @@ export class Game {
       this.dropLoot(m.x + this.r.range(-0.6, 0.6), m.y + this.r.range(-0.6, 0.6), { kind: 'item', item: it }, 0);
     }
     this.p.pity++;
+    playerWear(this, 'kill');
     this.checkGoals();
   }
 
@@ -492,6 +494,7 @@ export class Game {
     this.float(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
     this.emit('hurt');
     if (this.p.hp <= 0) this.playerDie(src);
+    else playerWear(this, 'hit');
   }
 
   playerDie(src: string) {
@@ -499,6 +502,7 @@ export class Game {
     const lost = Math.floor(this.p.gold * 0.1);
     this.p.gold -= lost;
     this.ledger('out', 'death', lost);
+    playerWear(this, 'death');
     this.p.stats.deaths++;
     this.p.x = TOWN_X + 0.5;
     this.p.y = TOWN_Y + 0.5;
@@ -508,7 +512,7 @@ export class Game {
     this.action = null;
     this.invuln = 4;
     for (const m of this.monsters) if (m.target === 'player') m.target = null;
-    this.system(`You were slain by ${src}. You lost ${fmtGold(lost)} and woke up in Brindlehollow.`, '#ff7070');
+    this.system(`You were slain by ${src}. You lost ${fmtGold(lost)} and woke up in Brindlehollow. Your gear took a beating.`, '#ff7070');
     this.toast('You died', '#ff5555');
     this.emit('death');
   }

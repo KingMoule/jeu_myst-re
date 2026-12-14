@@ -99,3 +99,8 @@
 ## v0.11.1 — 2026-12-14 — Test stability
 - The 30-day economy test pins Date.now (which seeds the sim/game RNGs) so it is reproducible; it flaked on CI when
   rare top-tier goods happened not to trade in an unlucky realm. Follow-ups added to the roadmap.
+
+## v0.12.0 — 2026-12-14 — Durability & repairs
+- Gear has durability (optional `Item.dur`, missing = full): −10% on death, slow wear per hit taken and per kill. At 0
+  it is Broken (no stats, not destroyed). "Repair all" at General Goods scales with ilvl, rarity and missing durability;
+  gold is destroyed (ledger `repair`). Agents wear and repair too (live + catch-up, ≤30% of purse). Tests: tests/repair.test.ts.

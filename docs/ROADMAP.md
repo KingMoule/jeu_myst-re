@@ -3,7 +3,7 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
-- [ ] **Death/repair sink**: gear durability or repair costs (wealth-proportional sink also for the player).
+
 
 - [ ] Vault QoL: crafting stations pull missing inputs from the Vault; per-tab names; drag & drop between grids.
 
@@ -37,6 +37,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.12 — Gear durability (wear on death/hits/kills, Broken = no stats) and Repair all at General Goods; agents repair too (ledger `repair`).
 - [x] v0.11 — Enchanting: Runestone Circle, disenchant into motes, temper/reforge/inscribe/ascend; agents enchant.
 - [x] v0.10 — Economy history charts (Realm › Economy) and the Realm Chronicle news feed.
 - [x] v0.9 — The Hollow Stair: endless instanced dungeon floors, wardens, depth-scaled chests, delve leaderboard.

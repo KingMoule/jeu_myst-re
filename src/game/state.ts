@@ -199,7 +199,7 @@ export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): S
   let armor = 0;
   let hp = 0;
   for (const it of Object.values(equip)) {
-    if (!it) continue;
+    if (!it || (it.dur !== undefined && it.dur <= 0)) continue; // broken gear gives nothing
     dmg += it.dmg;
     armor += it.armor;
     hp += it.hp;
