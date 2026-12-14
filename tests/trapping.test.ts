@@ -27,8 +27,9 @@ describe('trapping', () => {
     expect(TRAP_TIERS.map((t) => t.tier)).toEqual([1, 2, 3, 4]);
     for (const t of TRAP_TIERS) expect(MAT[t.good]).toBeTruthy();
     const uses = RECIPES.filter((r) => r.inputs.some((i) => i.id.startsWith('trap_')));
-    expect(uses.length).toBe(4);
-    expect(new Set(uses.map((r) => r.skill))).toEqual(new Set(['alchemy', 'cooking']));
+    // the four v0.28 brews/meals, plus snare kits and rare-critter brews (Trapping 2.0)
+    expect(uses.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(uses.map((r) => r.skill))).toEqual(new Set(['alchemy', 'cooking', 'woodcraft']));
     for (const r of uses) {
       for (const i of r.inputs) expect(MAT[i.id]).toBeTruthy();
       expect(MAT[r.outMat!.id]).toBeTruthy();

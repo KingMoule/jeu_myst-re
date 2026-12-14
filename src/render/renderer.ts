@@ -629,7 +629,8 @@ export class Renderer {
           if (s) {
             const n = snareCatches(s, t, now);
             const nx = snareNext(s, t, now);
-            line = n > 0 ? `Your snare: ${n} catch${n > 1 ? 'es' : ''}${nx ? ` · next in ${Math.ceil(nx / 60)}m` : ' · full'} · click to collect` : `Your snare: next catch in ${Math.ceil(nx / 60)}m · click to lift`;
+            const nm = s.k ? MAT[s.k].name : 'Your snare';
+            line = n > 0 ? `${nm}: ${n} catch${n > 1 ? 'es' : ''}${nx ? ` · next in ${Math.ceil(nx / 60)}m` : ' · full'} · click to collect` : `${nm}: next catch in ${Math.ceil(nx / 60)}m · click to lift`;
           }
           this.badge(t.name, wr.x + 0.5, wr.y - 0.7, '#e8d8a8');
           this.badge(line, wr.x + 0.5, wr.y - 0.25, '#cfc6b0');

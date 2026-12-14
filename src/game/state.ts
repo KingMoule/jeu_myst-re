@@ -59,6 +59,13 @@ export interface PlayerState {
 export interface SnareState {
   w: number;
   at: number;
+  /** Snare kit material id (crafted snare; absent = plain snare). */
+  k?: string;
+  /** Catches left before the kit wears out. */
+  u?: number;
+  /** Bait material id and the baited catches it has left. */
+  b?: string;
+  bn?: number;
 }
 
 /** A planted plot: crop id and the real time (ms) it was planted. */

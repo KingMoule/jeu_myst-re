@@ -58,7 +58,7 @@ describe('specialization drift', () => {
   it('a gatherer who lives off reselling becomes a trader, after enough time, once per cooldown', () => {
     const g = game();
     const a = g.s.agents.find((x) => x.personality === 'gatherer')!;
-    for (const k of ['logging', 'fishing', 'herbalism', 'trapping'] as const) a.xp[k] = 0;
+    for (const k of ['logging', 'fishing', 'herbalism', 'trapping', 'cultivation'] as const) a.xp[k] = 0;
     a.xp.mining = xpForLevel(30);
     const sp = ensureSpec(a, g.now);
     sp.t = 2000;

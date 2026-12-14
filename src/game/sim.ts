@@ -25,7 +25,7 @@ import { worldBossCall, worldBossCoarse } from './worldboss';
 import { agentOffer, festivalCoarse, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
 import { agentTendYield } from './farming';
-import { agentTrapYield } from './trapping';
+import { agentKitWant, agentTrapLine, agentTrapYield } from './trapping';
 import { Merchants } from './merchants';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
@@ -931,12 +931,15 @@ export class Sim {
     if (rt.path.length) return;
     rt.timer += dt;
     if (rt.timer < 24) return;
-    const y = agentTrapYield(tl, rt.timer, this.r.next());
+    const y = agentTrapLine(a.bag, tl, rt.timer, this.r);
     rt.timer = 0;
-    if (y.qty <= 0) return;
-    a.bag[y.tier.good] = (a.bag[y.tier.good] ?? 0) + y.qty;
+    if (y.qty <= 0 && y.rare <= 0) return;
     this.addXp(a, 'trapping', y.xp);
-    if (this.r.chance(0.07)) this.chat(a, 'trapline', { qty: y.qty, good: MAT[y.tier.good].name, critter: y.tier.critter });
+    if (y.rare > 0) {
+      this.recordDeed(a, `Snared a ${y.tier.rareCritter}.`);
+      if (this.r.chance(0.5)) this.chat(a, 'traprare', { critter: y.tier.rareCritter, good: MAT[y.tier.rareGood].name });
+    } else if (y.kitWorn && this.r.chance(0.3)) this.chat(a, 'trapworn', { kit: MAT[y.kitWorn].name });
+    else if (this.r.chance(0.07)) this.chat(a, 'trapline', { qty: y.qty, good: MAT[y.tier.good].name, critter: y.tier.critter });
     if (this.bagCount(a) > 60) a.task.until = 0;
     // walk the line: move to another side of the warren now and then
     if (this.r.chance(0.3) && a.task.ty !== undefined) {
@@ -1131,7 +1134,17 @@ export class Sim {
       if (cl >= 46 && a.gold > 2000) needs.food_gourdfeast = 2;
       if (cl >= 10 && cl < 30 && a.gold > 200) needs.pot_quillguard = 1;
       if (cl >= 36 && a.gold > 1000) needs.pot_emberhide = 1;
+      // a pepperfire tonic for the long fights in the Ashen Reach (the trappers' lures compete for the peppers)
+      if (cl >= 30 && cl < 45 && a.gold > 700) needs.pot_pepperfire = 1;
     } else if (a.personality === 'gatherer' && a.gold > 250) needs.pot_swift = 1;
+    // trappers keep a snare kit and some bait on hand (the Workbench and the Hearth supply them)
+    const tl = lv(a, 'trapping');
+    if ((a.personality === 'gatherer' || a.personality === 'hunter') && tl >= 6 && a.gold > 150) {
+      needs[agentKitWant(tl).id] = 1;
+      needs[tl >= 30 && a.gold > 900 ? 'bait_pepperlure' : 'bait_rootmash'] = 3;
+      if (a.gold > 2500 && tl >= 20) needs.pot_tracker = 1;
+    }
+    if (a.gold > 9000 && totalLevel(a.xp) >= 180) needs.pot_hushwing = 1;
     // the season's tonic is the thing to have while it lasts
     const st = seasonTonicWant(g, a, fighter);
     if (st) needs[st.id] = Math.max(needs[st.id] ?? 0, st.qty);
@@ -1533,8 +1546,7 @@ export class Sim {
       a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
       this.addXp(a, 'cultivation', y.xp);
     } else if ((p === 'gatherer' || p === 'hunter') && this.r.chance(0.08)) {
-      const y = agentTrapYield(lv(a, 'trapping'), dt * this.r.range(0.4, 0.8), this.r.next());
-      a.bag[y.tier.good] = (a.bag[y.tier.good] ?? 0) + y.qty;
+      const y = agentTrapLine(a.bag, lv(a, 'trapping'), dt * this.r.range(0.4, 0.8), this.r);
       this.addXp(a, 'trapping', y.xp);
     } else {
       const s = this.r.chance(0.45) ? seasonSkill(this.g) : this.r.pick(GATHER_SKILLS);
