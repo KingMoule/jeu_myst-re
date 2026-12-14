@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { MAP_H, MAP_W, T, type Station, type World } from '../../game/world';
-import { buildStation, castsContactShade, chimneyOf, type Look } from './buildings3d';
+import { atlasFronts, buildStation, castsContactShade, chimneyOf, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
@@ -51,6 +51,8 @@ const MAX_CHUNKS = 64;
 const GROUND_RES = 2; // ground texture upscale: crisp tile art under linear filtering
 /** Ripples alive at once (one draw call). */
 const RIPPLES = 32;
+/** The layer of what only the sun's shadow camera sees (the terrain's shadow casters). */
+const CASTER_LAYER = 1;
 
 /** Things held in a hand: thin, and no contact shading (their lowest pixel is not on the ground). */
 const HELD: VoxelOpts = { maxHalf: 1, ao: false };
@@ -368,12 +370,17 @@ export class World3D {
   private ripGlow = new THREE.Color('#78ffe6');
   private plopT = 0;
   private dt = 0;
-  private terrain = new Map<number, { mesh: THREE.Mesh; used: number }>();
+  private terrain = new Map<number, { mesh: THREE.Mesh; used: number; caster: Float32Array | null }>();
+  /** The loaded terrain's shadow casters, merged (rebuildCasters): drawn in the sun's shadow pass only. */
+  private casters = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+  private castersDirty = false;
   private stations = new THREE.Group();
   /** Built stations, with their fade (buildings turn see-through while the player is behind them). */
   private built: { st: Station; mats: THREE.Material[]; k: number }[] = [];
   /** The built stations merged into a few meshes (same order as `built`). */
   private town: MergedTown | null = null;
+  /** The house fronts' shared texture (buildings3d atlasFronts). */
+  private facades: THREE.Texture | null = null;
   private world: World | null = null;
   /** Sprite instances by voxel model, gathered through the frame; drawn instanced, or in `mixed` when few. */
   private batches = new Map<THREE.BufferGeometry, Batch>();
@@ -390,6 +397,12 @@ export class World3D {
   /** The few-of-a-kind models of the frame, in one draw call (and one for their shadows). Its own copy of the sprite
    * material: a material shared by instanced and batched meshes would switch shader programs back and forth. */
   private mixed = new MixedBatch(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU));
+  /**
+   * Models drawn at most this many times in a frame go in the mixed batch. Without WEBGL_multi_draw three.js draws a
+   * batch one call per instance (a light call: no state changes between them), so there only models drawn once do:
+   * one call each either way, while a model drawn 2-4 times costs one instanced call instead of 2-4.
+   */
+  private fewMax = FEW;
   private frameNo = 0;
   // ground layer: a canvas over the view, laid on the ground, for 2D ground marks (rings, telegraphs, stair props)
   readonly decalCtx: CanvasRenderingContext2D;
@@ -445,6 +458,7 @@ export class World3D {
     this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
     this.gl.toneMappingExposure = 1.05;
+    if (!this.gl.extensions.has('WEBGL_multi_draw')) this.fewMax = 1;
     const bg = new THREE.Color('#0d1a2a');
     this.scene.background = bg;
     this.scene.fog = new THREE.Fog('#9fb3c4', 60, 160);
@@ -452,6 +466,12 @@ export class World3D {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.025;
+    // the terrain's shadow casters: seen by the sun's shadow camera only
+    this.sun.shadow.camera.layers.enable(CASTER_LAYER);
+    this.casters.layers.set(CASTER_LAYER);
+    this.casters.castShadow = true;
+    this.casters.visible = false;
+    this.scene.add(this.casters);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.stations, this.torch);
     const ts = this.torchSpot;
     ts.castShadow = true;
@@ -743,7 +763,7 @@ export class World3D {
     this.decalWas = this.decalUsed;
     for (const [geo, b] of this.batches) {
       // a model drawn only a few times goes in the shared batch: one draw call for all of them, not one each
-      const few = b.n > 0 && b.n <= FEW;
+      const few = b.n > 0 && b.n <= this.fewMax;
       if (few) for (let i = 0; i < b.n; i++) this.mixed.add(geo, b.mesh.instanceMatrix.array, b.mesh.instanceColor!.array, i);
       b.mesh.count = few ? 0 : b.n;
       // an empty batch stays out of both passes (no draw call either way, but no per-object work)
@@ -768,6 +788,7 @@ export class World3D {
       const old = [...this.terrain.entries()].sort((a, b) => a[1].used - b[1].used).slice(0, this.terrain.size - MAX_CHUNKS);
       for (const [k, t] of old) this.dropChunk(k, t.mesh);
     }
+    if (this.castersDirty) this.rebuildCasters();
     this.gl.render(this.scene, this.camera);
   }
 
@@ -876,9 +897,10 @@ export class World3D {
     want.sort((a, b) => a[2] - b[2]);
     for (const [cx, cy] of want) {
       if (built++ >= (this.terrain.size ? 2 : 99)) break;
-      const mesh = this.buildChunk(cx, cy);
+      const { mesh, caster } = this.buildChunk(cx, cy);
       this.scene.add(mesh);
-      this.terrain.set(cy * 1000 + cx, { mesh, used: this.frameNo });
+      this.terrain.set(cy * 1000 + cx, { mesh, used: this.frameNo, caster });
+      if (caster) this.castersDirty = true;
     }
   }
 
@@ -888,7 +910,32 @@ export class World3D {
     const mat = mesh.material as THREE.MeshLambertMaterial;
     mat.map?.dispose();
     mat.dispose();
+    if (this.terrain.get(k)?.caster) this.castersDirty = true;
     this.terrain.delete(k);
+  }
+
+  /**
+   * The sides of the loaded chunks' blocks (walls, rocks, bridges) as one shadow-casting mesh, rebuilt when chunks
+   * come or go. It lives on its own layer, which only the sun's shadow camera sees: one shadow draw call for all the
+   * terrain, instead of one per chunk with blocks, each with all its ground triangles (which drew nothing there).
+   */
+  private rebuildCasters() {
+    this.castersDirty = false;
+    let n = 0;
+    for (const t of this.terrain.values()) n += t.caster?.length ?? 0;
+    const pos = new Float32Array(n);
+    n = 0;
+    for (const t of this.terrain.values())
+      if (t.caster) {
+        pos.set(t.caster, n);
+        n += t.caster.length;
+      }
+    this.casters.geometry.dispose();
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.computeBoundingSphere();
+    this.casters.geometry = geo;
+    this.casters.visible = n > 0;
   }
 
   private resetWorld() {
@@ -922,6 +969,9 @@ export class World3D {
       const ch = chimneyOf(st);
       if (ch) this.smoke.push({ x: ch.x, y: ch.top, z: ch.z, t: Math.random(), dark: st.id === 'forge' });
     }
+    // the house fronts share one texture (an atlas), so they merge too
+    this.facades?.dispose();
+    this.facades = atlasFronts(objs);
     this.town = new MergedTown(objs);
     for (const m of this.town.meshes) this.stations.add(m);
   }
@@ -939,7 +989,8 @@ export class World3D {
     this.foamU.uShore.value = tex;
   }
 
-  private buildChunk(cx: number, cy: number): THREE.Mesh {
+  /** A terrain chunk's mesh, and its blocks' triangles (positions) for the shadow casters, if it has any. */
+  private buildChunk(cx: number, cy: number): { mesh: THREE.Mesh; caster: Float32Array | null } {
     const w = this.host.world;
     const map = new THREE.CanvasTexture(upscaled(this.host.ground(cx, cy), GROUND_RES));
     map.colorSpace = THREE.SRGBColorSpace;
@@ -960,10 +1011,15 @@ export class World3D {
     const U = (x: number) => (x - cx * CHUNK) / CHUNK;
     const V = (y: number) => 1 - (y - cy * CHUNK) / CHUNK;
     const P = (x: number, h: number, y: number, u: number, v: number, k: number) => (pos.push(x, h, y), uv.push(u, v), col.push(k, k, k), lava.push(hot));
-    const tri = (a: number[], b: number[], c: number[]) => {
-      for (const p of [a, b, c]) P(p[0], p[1], p[2], p[3], p[4], p[5] ?? 1);
+    // the blocks' sides again, as the chunk's shadow casters: the ground and the block tops face the sun, and the shadow
+    // pass draws back faces only (three.js shadowSide), so they never reach the shadow map anyway
+    const cast: number[] = [];
+    const tri = (a: number[], b: number[], c: number[], caster = false) => {
+      for (const p of [a, b, c]) {
+        P(p[0], p[1], p[2], p[3], p[4], p[5] ?? 1);
+        if (caster) cast.push(p[0], p[1], p[2]);
+      }
     };
-    let blocks = false;
     for (let y = cy * CHUNK; y < (cy + 1) * CHUNK; y++)
       for (let x = cx * CHUNK; x < (cx + 1) * CHUNK; x++) {
         const t = w.tile(x, y);
@@ -980,7 +1036,6 @@ export class World3D {
           tri(a, c, b);
           continue;
         }
-        blocks = true;
         const a = [x, bh, y, u0, v0];
         const b = [x + 1, bh, y, u1, v0];
         const c = [x + 1, bh, y + 1, u1, v1];
@@ -995,8 +1050,8 @@ export class World3D {
           const q = [bx, lo, bz, u1, v1, foot];
           const r = [bx, bh, bz, u1, v0];
           const s = [ax, bh, az, u0, v0];
-          tri(p, q, r);
-          tri(p, r, s);
+          tri(p, q, r, true);
+          tri(p, r, s, true);
         };
         const nb = (nx: number, ny: number) => blockHeight(w.tile(nx, ny));
         if (nb(x, y + 1) < bh) side(x, y + 1, x + 1, y + 1, Math.max(BOTTOM, nb(x, y + 1)));
@@ -1018,8 +1073,9 @@ export class World3D {
     }
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
-    mesh.castShadow = blocks;
-    return mesh;
+    // its blocks cast through the shared caster mesh (one shadow draw call for all the loaded terrain)
+    mesh.castShadow = false;
+    return { mesh, caster: cast.length ? new Float32Array(cast) : null };
   }
 
   // ------------------------------------------------------------------ sprites

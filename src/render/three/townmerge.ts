@@ -1,7 +1,7 @@
 /**
  * The town's buildings merged into a few meshes: one per kind of surface (vertex-coloured walls, boards and stones;
- * the roofs; the window panes; their halos) instead of a few per building, so the whole town is a handful of draw
- * calls. What stays apart is what cannot share: each house front wears its own facade texture.
+ * the roofs; the house fronts, which share one facade atlas (atlas.ts); the window panes; their halos) instead of a
+ * few per building, so the whole town is a handful of draw calls. What stays apart is what has no twin to share with.
  *
  * A building that turns see-through (the player behind it) gets its own meshes back for the while, and its share of
  * the merged meshes collapses to nothing. Window glows stay merged: each building's panes carry their brightness in
