@@ -3,8 +3,6 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
-- [ ] **Town Contracts board**: NPC requests for low-tier materials/gear with gold+XP rewards (adds demand for T1 goods,
-      gives new players income; agents also fulfil contracts → contracts visibly get taken).
 - [ ] **Agent parties**: agents group up (2–4) for rifts and harder zones; visible party chat; can invite the player.
 - [ ] **Agent profiles**: click an adventurer (world or Realm list) → inspect gear, levels, recent deeds; whisper.
 - [ ] **Death/repair sink**: gear durability or repair costs (wealth-proportional sink also for the player).
@@ -12,6 +10,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Vault QoL: crafting stations pull missing inputs from the Vault; per-tab names; drag & drop between grids.
 
 ## Content
+- [ ] Contracts 2.0: higher-tier/gear contracts, reputation with patrons, weekly grand contract.
 - [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
 - [ ] Elite monsters (affixed champions with extra loot) roaming each zone.
 - [ ] Dungeons: instanced procedural floors under the realm; endless depth with scaling (the vertical endgame).
@@ -41,6 +40,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.4 — Contract Board: townsfolk requests for T1–T2 goods (gold+XP), agents fulfil them too (ledger `contracts`).
 - [x] v0.3 — Procedural WebAudio sfx (toggle + volume in Settings) and cryptic new-version banner.
 - [x] v0.2 — Vault (town stash): 40-slot chambers, up to 5, unlocked with gold (sink: ledger `vault`).
 - [x] v0.1 — world, town, 7 skills, combat with 4 techniques, loot with affixes/rarities, crafting, order-book market,

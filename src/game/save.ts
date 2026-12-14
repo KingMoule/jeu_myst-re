@@ -1,6 +1,7 @@
 import { makeItem } from './loot';
 import { RNG } from '../core/rng';
 import { newMarket } from './market';
+import { newContracts } from './contracts';
 import { newInventory, addMat } from './inventory';
 import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, type GameState } from './state';
 import { TOWN_X, TOWN_Y } from './world';
@@ -39,6 +40,7 @@ export function newGame(name: string): GameState {
     market: newMarket(),
     rift: { active: false, x: 0, y: 0, zone: 1, level: 1, bossName: '', bossIdx: 0, opensAt: 0, closesAt: 0, contrib: {}, bossHp: 0, bossMaxHp: 0 },
     ledger: { goldIn: {}, goldOut: {} },
+    contracts: newContracts(),
     nextAgentAt: 600,
     agentCounter: 1,
     settings: { sound: true, showNames: true },
