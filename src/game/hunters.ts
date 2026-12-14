@@ -44,6 +44,8 @@ interface Rescue {
   /** Reached the player's side at least once. */
   engaged: boolean;
   mob: string;
+  /** The player's death count when the rescue began: a death respawns them in town at full health at once. */
+  deaths: number;
 }
 
 interface HunterRuntime {
@@ -139,7 +141,7 @@ function startRescue(g: Game, rt: HunterRuntime, a: AgentState, mob: Monster) {
   art.node = null;
   art.path = [];
   art.think = 0;
-  rt.rescues.set(a.id, { engaged: false, mob: mob.name });
+  rt.rescues.set(a.id, { engaged: false, mob: mob.name, deaths: g.p.stats.deaths });
   say(g, a, HUNTER_LINES.help, { p: g.p.name, mob: mob.name }, g.sim.r.range(0.3, 1.2));
 }
 
@@ -153,8 +155,10 @@ function keepRescuing(g: Game, rt: HunterRuntime) {
       continue;
     }
     if (!r.engaged && dist(a.x, a.y, p.x, p.y) < 6) r.engaged = true;
-    if (p.hp <= 0 || g.delve) {
-      if (r.engaged && p.hp <= 0) say(g, a, HUNTER_LINES.late, { p: p.name, mob: r.mob }, g.sim.r.range(1, 3));
+    // the player fell (playerDie respawns them in town at full health right away), went below or left the wilds
+    const fell = p.hp <= 0 || p.stats.deaths !== r.deaths;
+    if (fell || g.delve || g.world.zoneAt(p.x, p.y) === 0) {
+      if (r.engaged && fell) say(g, a, HUNTER_LINES.late, { p: p.name, mob: r.mob }, g.sim.r.range(1, 3));
       endRescue(a);
       rt.rescues.delete(id);
       continue;
