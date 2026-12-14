@@ -103,7 +103,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   trail unlit sparks and light the ground under them (a tinted ground disc, no extra lights), heal motes rise as
   green sparks. `World3D.burst(..., splash=false)` for things over the water.
 - [ ] Effects in 3D 5: mend/guard/howl as 3D shapes, arrows as thin voxel shafts.
-- [ ] Dungeon: stairs, chests and props as 3D models (now painted on the ground layer); torch shadows.
+- [x] vNEXT — Dungeon props in 3D: strapped chests whose lid flips open, stone steps for the way up, a round rune
+  gate over the way down (glows once the warden falls), the entrance's standing stones (render/delveprops.ts; holes
+  and the seal stay on the ground layer, labels are 2D text). Below ground the carried torch casts the shadows (a
+  spotlight; the sun's pass is skipped there, so still one shadow pass); braziers flicker harder and shed embers.
 - [x] v0.74.1 — Adaptive quality climbs back: after ~25 s of fast frames it steps up again (at most twice per session,
   so a device on the edge never seesaws; `three/quality.ts`). A tab back from a long background gap (> 10 min) catches
   up in slices behind the "Welcome back" bar instead of one frozen frame.
