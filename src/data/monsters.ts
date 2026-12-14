@@ -1,4 +1,4 @@
-export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss';
+export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror';
 
 export interface MonsterDef {
   id: string;

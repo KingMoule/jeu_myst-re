@@ -1,6 +1,7 @@
 import { ProfilePanel } from './profile';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
+import { updateWorldBossHud, worldBossRealmHtml } from './worldboss';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
@@ -74,6 +75,7 @@ export class UI {
       <div class="row" style="margin-top:5px"><span class="gold" id="pf-gold"></span><span class="spacer"></span><span class="dim" id="pf-xpt" style="font-size:11px"></span></div>
     </div>
     <div id="rift" class="frame" style="display:none"></div>
+    <div id="wboss" class="frame" style="display:none"></div>
     <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><div class="zone title" id="zone"></div><div class="dim" id="online" style="text-align:center;font-size:11px"></div></div>
     <div id="menubar">
       <button data-open="inv" title="Bags (B)">🎒<span class="k">B</span></button>
@@ -382,6 +384,7 @@ export class UI {
         <div class="bar" style="margin:4px 0"><i style="width:${(R.bossHp / R.bossMaxHp) * 100}%"></i><span>${fmtNum(R.bossHp)} / ${fmtNum(R.bossMaxHp)}</span></div>
         <div class="dim" style="font-size:11px">${ZONES[R.zone].name} · ${Math.round(d)} tiles ${dir} · closes in ${fmtDuration(R.closesAt - g.now)}</div>`;
     } else rb.style.display = 'none';
+    updateWorldBossHud(g, $('#wboss'), rb);
     // hotbar
     this.renderHotbar();
     // action text
@@ -641,9 +644,9 @@ export class UI {
     let body = '';
     if (this.realmTab === 'online') {
       const on = agents.filter((a) => a.online).sort((a, b) => g.sim.combatLevel(b) - g.sim.combatLevel(a));
-      body = `<table><tr><th>Name</th><th>Combat</th><th>Total</th><th>Style</th><th>Doing</th><th>Where</th></tr>
+      body = `${worldBossRealmHtml(g)}<table><tr><th>Name</th><th>Combat</th><th>Total</th><th>Style</th><th>Doing</th><th>Where</th></tr>
         <tr class="me"><td>${escapeHtml(g.p.name)}</td><td>${g.level('combat')}</td><td>${totalLevel(g.p.xp)}</td><td>—</td><td>—</td><td>${ZONES[g.world.zoneAt(g.p.x, g.p.y)].name}</td></tr>
-        ${on.map((a) => `<tr><td><span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span title="In a party" style="color:${g.sim.parties.colorOf(a.id)}">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
+        ${on.map((a) => `<tr><td><span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span title="In a party" style="color:${g.sim.parties.colorOf(a.id)}">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
     } else if (this.realmTab === 'top') {
       const all = [
         ...agents.map((a) => ({ id: a.id, name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, deep: a.deepest ?? 0, me: false, online: a.online })),

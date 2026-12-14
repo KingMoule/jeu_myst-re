@@ -18,6 +18,8 @@ import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
+import { worldBossCall, worldBossCoarse } from './worldboss';
+import { WB_TROPHY } from '../data/worldbosses';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -363,7 +365,7 @@ export class Sim {
     this.g.say(a.name, line, 'world');
   }
 
-  private rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false) {
+  rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false) {
     a.kills++;
     if ((a.gear.weapon && wearItem(a.gear.weapon, KILL_WEAR)) || wearRandom(this.r, a.gear, HIT_WEAR * 3)) this.restat(a);
     this.addXp(a, 'combat', xp);
@@ -661,6 +663,7 @@ export class Sim {
     const R = g.s.rift;
     const cl = lv(a, 'combat');
     const p = a.personality;
+    if (worldBossCall(g, a)) return;
     // rift?
     if (R.active && cl >= R.level - 10 && (p === 'grinder' || p === 'hunter' || this.r.chance(0.35))) {
       a.task = { kind: 'rift', until: R.closesAt };
@@ -988,6 +991,8 @@ export class Sim {
     } else if (a.personality === 'gatherer' && a.gold > 250) needs.pot_swift = 1;
     // the well-off of every calling like a Clearsight Philter to speed their training
     if (a.gold > 1500 && totalLevel(a.xp) >= 60) needs.pot_sage = 1;
+    // the wealthy keep a world-boss heartstone on the mantel
+    if (a.gold > 2000) needs[WB_TROPHY] = a.gold > 8000 ? 2 : 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
       const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level).sort((x, y) => y.level - x.level);
@@ -1255,6 +1260,7 @@ export class Sim {
         if (this.agents.length < 90) this.addAgent(1);
       }
       if (now >= g.s.rift.opensAt) this.coarseRift();
+      worldBossCoarse(g);
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);

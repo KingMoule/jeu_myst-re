@@ -28,8 +28,9 @@ function validItem(it: Item) {
   const stats = it.affixes.map((a) => a.stat);
   expect(new Set(stats).size).toBe(stats.length);
   const pool = affixPool(it).map((d) => d.stat);
+  const special = !!(it.uniqueId || it.setId); // hand-made affixes may sit outside the random pool
   for (const a of it.affixes) {
-    expect(pool).toContain(a.stat);
+    if (!special) expect(pool).toContain(a.stat);
     expect(Number.isFinite(a.value)).toBe(true);
     expect(a.value).toBeGreaterThan(0);
   }

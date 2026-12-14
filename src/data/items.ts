@@ -95,6 +95,7 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'mote_bright', name: 'Bright Mote', icon: '✦', tier: 2, baseValue: 32, color: '#a98cff', desc: 'Hums against your palm, eager to be bound to something.' },
   { id: 'mote_radiant', name: 'Radiant Mote', icon: '❂', tier: 3, baseValue: 150, color: '#ffd27a', desc: 'Too bright to look at directly. It remembers being a legend.' },
   { id: 'rift_ember', name: 'Rift Ember', icon: '🌀', tier: 5, baseValue: 400, color: '#ff4fd8', desc: 'A splinter of a world that tore open.' },
+  { id: 'wb_heartstone', name: 'Colossus Heartstone', icon: '💠', tier: 5, baseValue: 140, color: '#ffb347', desc: 'Still beating, slowly. Collectors pay well to hear it.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));

@@ -54,6 +54,8 @@ input:focus { outline: 1px solid var(--border-hi); }
 #goals .g-title { color: var(--gold); font-weight: bold; margin-bottom: 3px; }
 #rift { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #ff4fd8; min-width: 300px; }
 #rift .bar > i { background: linear-gradient(#ff4fd8, #8a1e7a); }
+#wboss { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #ffb347; min-width: 300px; }
+#wboss .bar > i { background: linear-gradient(#ffb347, #8a4a12); }
 
 /* hotbar */
 #hotbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px; display: flex; gap: 5px; align-items: flex-end; }
