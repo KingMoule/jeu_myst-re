@@ -446,3 +446,19 @@
 - Each host prizes a crafted gift: Tallow Taper (Workbench), Sharing Pasty (Hearth), Hammered Toast-Cup (Forge),
   worth 8 standing a unit; adventurers bring or buy it first, crafters make it while its gathering is announced or
   buyers bid. Optional save fields repaired on load. Tests: tests/contracts6.test.ts.
+
+## v0.47.0 — 2026-12-14 — QA13: loans, feuds, gatherings, delve companions
+- tests/qa13.test.ts: 10 seeded scenarios (loans across reloads and late repayment, feuds and gatherings across
+  offline catch-up, companions through catch-up/saves/a fall/the player's death, several floors, old saves,
+  determinism over ~12 game hours with a balanced ledger).
+- Fix: a companion's parked agent killing something in the overworld (whose upkeep runs during a delve) was credited
+  to the player as a party kill; `allyKilled` now only counts below ground. No other bugs in favors/feuds/gatherings.
+
+## v0.47.0 — 2026-12-14 — Polish: tidy name tags and a livelier HUD
+- Name labels are placed by priority (you, the world boss, your target, hovered, elites/bosses, attackers, party,
+  then nearest); overlapping ones fade out, far ones dim. Health bars always show. 3D and classic 2D.
+- Low health is a slow red heartbeat vignette at the screen edges instead of a flat tint; the HP bar slides and
+  leaves a fading damage chip, the XP bar fills smoothly (snaps on level-up).
+- Not shipped this session: Economy 5 (homesteaders, eaten pies, starter kits; branch feat/econ-goods, commit
+  f1b38a1) broke tests/trapping "adventurers run trap lines" deterministically (no online trapper in the window).
+  Investigate why before merging it.

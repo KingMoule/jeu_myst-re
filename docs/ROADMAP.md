@@ -17,11 +17,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Dungeon: stairs, chests and props as 3D models (now painted on the ground layer); torch shadows.
 - [ ] Phones: check 3D performance (adaptive quality steps down) and pinch zoom.
 - [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).
-- [ ] Name-tag clutter: monster/adventurer labels overlap in busy spots (fade or hide far/duplicate ones, stack).
+- [x] v0.47.0 — Name-tag declutter: priority placement, overlap fade, far labels dim.
 - [ ] Hover feedback in 3D: highlight the model or node under the cursor (rim glow), clearer click targets.
 - [ ] UI pass: one type scale, consistent panel headers, spacing and buttons across panels.
 - [ ] Tooltips: compare with equipped gear, clearer stat colours, key hints.
-- [ ] HUD feel: animated bars, XP/level popups, clearer low-health feedback.
+- [x] v0.47.0 — HUD feel: sliding HP bar with damage chip, smooth XP bar, low-health vignette pulse.
+- [ ] HUD 2: XP/level popups.
 - [ ] Onboarding: point at the current goal's target in the world (marker/arrow).
 - [ ] Phone layout: bigger touch targets, panels that fit 390px wide.
 - [ ] Accessibility: UI scale setting, rarity readable without colour.
@@ -48,7 +49,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Trapping 4.0: Tracker's Draught & Hushwing still rarely trade; raids in offline catch-up?
 - [x] v0.33.0 — Cultivation 2.0: plot clicks beat calm critters, Hearthroot stew/rootmend, Granary Orders.
 - [x] v0.40.0 — Cultivation 3.0: seasonal Granary calls, Granary in the Chronicle, steadier crop prices.
-- [ ] Cultivation 4.0: Harvest pie trades well under value; Frostgourd scarce (few high growers).
+- [ ] Cultivation 4.0: Harvest pie trades well under value; Frostgourd scarce (few high growers). A fix is ready on
+  branch feat/econ-goods (f1b38a1: homesteaders, eaten pies, starter kits) but it stops online trapping (trapping test).
 - [x] v0.40.1 — seasons3 Sapgold test seeded (sim RNG is time-seeded; it flaked in CI). Sapgold can still dip early in some realms.
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.

@@ -84,7 +84,7 @@ export class UI {
     return `
     <div id="pframe" class="frame">
       <div class="row"><span class="name title" id="pf-name"></span><span class="spacer"></span><span id="pf-lvl" class="dim"></span></div>
-      <div class="bar hp" style="margin-top:5px"><i id="pf-hp"></i><span id="pf-hpt"></span></div>
+      <div class="bar hp" style="margin-top:5px"><i id="pf-hpc" class="chip"></i><i id="pf-hp"></i><span id="pf-hpt"></span></div>
       <div class="bar xp"><i id="pf-xp"></i></div>
       <div class="row" style="margin-top:5px"><span class="gold" id="pf-gold"></span><span class="spacer"></span><span class="dim" id="pf-xpt" style="font-size:11px"></span></div>
     </div>
@@ -370,6 +370,9 @@ export class UI {
   }
 
   private realmTimer = 0;
+  private hudHp = 1;
+  private hudXp = 0;
+  private hudXpKey = '';
   private fieldTimer = 0;
   private mapTimer = 0;
   private updateHud() {
@@ -379,9 +382,19 @@ export class UI {
     $('#pf-lvl').textContent = `Combat ${g.level('combat')}`;
     const hpPct = Math.max(0, p.hp / g.stats.maxHp);
     $('#pf-hp').style.width = hpPct * 100 + '%';
+    // the chip trails behind a hit, then drains; heals and level-ups snap without sliding backwards
+    const chip = $('#pf-hpc');
+    chip.classList.toggle('snap', hpPct >= this.hudHp);
+    chip.style.width = hpPct * 100 + '%';
+    this.hudHp = hpPct;
     $('#pf-hpt').textContent = `${Math.ceil(Math.max(0, p.hp))} / ${g.stats.maxHp}`;
     const lp = levelProgress(p.xp[this.lastSkill as keyof typeof p.xp]);
-    $('#pf-xp').style.width = lp.pct * 100 + '%';
+    const xpEl = $('#pf-xp');
+    const xpKey = this.lastSkill + ':' + lp.level;
+    xpEl.classList.toggle('snap', xpKey !== this.hudXpKey || lp.pct < this.hudXp);
+    xpEl.style.width = lp.pct * 100 + '%';
+    this.hudXp = lp.pct;
+    this.hudXpKey = xpKey;
     $('#pf-xpt').textContent = `${SKILL_BY_ID[this.lastSkill as keyof typeof SKILL_BY_ID].name} ${lp.level} · ${Math.floor(lp.pct * 100)}%`;
     $('#pf-gold').textContent = '🪙 ' + fmtGold(Math.floor(p.gold));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
