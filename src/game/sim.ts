@@ -1568,14 +1568,18 @@ export class Sim {
       for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp * sm.xp, Math.round(ms.gold * sm.gold), def.drops, def.name);
       // food use
       const food = FOODS.find((f) => (a.bag[f] ?? 0) > 0);
-      if (food) a.bag[food] = Math.max(0, a.bag[food] - Math.ceil(kills / 6));
-      if (kills > 2 && (a.bag.food_rootstew ?? 0) > 0) a.bag.food_rootstew--;
+      const use = (id: string, n: number) => {
+        a.bag[id] = (a.bag[id] ?? 0) - n;
+        if (!(a.bag[id] > 0)) delete a.bag[id];
+      };
+      if (food) use(food, Math.ceil(kills / 6));
+      if (kills > 2 && (a.bag.food_rootstew ?? 0) > 0) use('food_rootstew', 1);
       // hard sessions use up draughts and tonics too
       if (kills > 4) {
         const pot = HEAL_POTIONS.find((f) => (a.bag[f] ?? 0) > 0);
-        if (pot && this.r.chance(0.5)) a.bag[pot]--;
+        if (pot && this.r.chance(0.5)) use(pot, 1);
         const tonic = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff);
-        if (tonic && this.r.chance(0.3)) a.bag[tonic]--;
+        if (tonic && this.r.chance(0.3)) use(tonic, 1);
       }
       if (this.r.chance(0.04)) {
         a.deaths++;
