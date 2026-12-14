@@ -673,3 +673,10 @@
 - New `scripts/simhash.ts` (npx vite-node scripts/simhash.ts): fixed clock and randomness, 6 h + 48 h catch-up and
   2 min of play, hash of the saved state. The hash is unchanged by this release; 48 h catch-up ~5.0 s → ~4.6 s.
   Modest: the cost is spread thin, so the next step is a chunked catch-up behind a progress bar (Perf 3b).
+## v0.66.2 — 2026-12-14 — QA18: camps, order-book index fuzz, price memo, long realms (serves: QA)
+- tests/qa18.test.ts: 10 seeded scenarios (order-book index fuzz vs brute force, price-average memo, camp caches,
+  damaged camp timers, crews across reloads, behaviours, voxel meshing area fuzz, 3 days of realm: balanced books,
+  deterministic, unique ids).
+- Fix: cleared monster camps never came back (and crews never formed) while the player was down the Hollow Stair.
+- Fix: taking a resting order that was already gone silently removed the last order in the book (escrow lost).
+- The guilds2 old-save test got a 120 s timeout (passes in ~10 s alone; timed out under parallel load).

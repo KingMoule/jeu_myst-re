@@ -44,9 +44,12 @@ interface CampRuntime {
 
 const RUNTIME = new WeakMap<Game, CampRuntime>();
 
-/** The overworld's camps (none while the world is a Hollow Stair floor). */
+/**
+ * The overworld's camps (none while the world is a Hollow Stair floor, whose World has no camps). The overworld's
+ * upkeep runs while the player is below (world swapped in, g.delve still set): camps keep respawning then.
+ */
 function camps(g: Game): Camp[] {
-  return g.delve ? [] : g.world.camps ?? [];
+  return g.world.camps ?? [];
 }
 
 export function campRuntime(g: Game): CampRuntime {
@@ -117,7 +120,7 @@ export function campTick(g: Game, dt: number) {
     if (rt.live.has(c.i)) continue;
     if (g.now < campBackAt(g.s, c.i)) continue;
     spawnCamp(g, c);
-    if (dist(g.p.x, g.p.y, c.x, c.y) < 30) g.toast(`The ${campKind(c).name} is held again.`, CAMP_COLOR);
+    if (!g.delve && dist(g.p.x, g.p.y, c.x, c.y) < 30) g.toast(`The ${campKind(c).name} is held again.`, CAMP_COLOR);
   }
   rt.retask -= dt;
   if (rt.retask > 0) return;

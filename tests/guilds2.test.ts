@@ -146,5 +146,5 @@ describe('guilds 2.0: weekly contest', () => {
     expect(g3.sim.guilds.nextCost(gd, 'ring')).toBeNull();
     g3.sim.catchUp(86400, { step: 900 });
     expect(Number.isFinite(g3.sim.guilds.contest.week)).toBe(true);
-  });
+  }, 120000);
 });
