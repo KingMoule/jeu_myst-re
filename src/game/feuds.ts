@@ -229,6 +229,7 @@ export class Feuds {
     const now = this.g.now;
     const f = this.cur;
     if (f) {
+      if (f.offer && !f.stake) this.offerLeft(f);
       if (now >= f.ends) this.resolve(f);
       return;
     }
@@ -318,6 +319,21 @@ export class Feuds {
     const left = f.start + WAGER_WINDOW - this.g.now;
     if (left <= 0) return null;
     return { gold: f.offer, foe: this.byId(mine.id === f.a ? f.b : f.a)!, left };
+  }
+  /**
+   * The challenge was made to a player-led guild, but the player no longer leads either side (left the guild, handed
+   * it over): the new adventurer leader takes the wager like any guild would (still within the window), else it lapses.
+   */
+  private offerLeft(f: GuildFeud) {
+    const mine = this.guilds.playerGuild;
+    if (mine && mine.leader === 'player' && (mine.id === f.a || mine.id === f.b)) return;
+    const ga = this.byId(f.a);
+    const gb = this.byId(f.b);
+    const amt = ga && gb ? Math.min(f.offer ?? 0, Math.floor(Math.min(ga.bank, gb.bank))) : 0;
+    if (ga && gb && this.g.now < f.start + WAGER_WINDOW && amt >= WAGER_MIN) {
+      this.escrowIn(f, ga, gb, amt);
+      this.announceWager(f, ga, gb);
+    } else f.offer = undefined;
   }
   /** The player (as guild leader) accepts the wager. Returns an error, or null. */
   acceptWager(): string | null {
