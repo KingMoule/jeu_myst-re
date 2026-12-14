@@ -1,7 +1,9 @@
 import type { RNG } from '../core/rng';
 import { dist } from '../core/util';
 import { levelForXp } from '../data/skills';
-import { BASE, type Item } from '../data/items';
+import { BASE, MAT, type Item } from '../data/items';
+import { RECIPES } from '../data/recipes';
+import type { SkillId } from '../data/skills';
 import { itemPower } from './loot';
 import { adjustBond, affinity } from './bonds';
 import type { Game, Monster, Ref } from './game';
@@ -16,6 +18,35 @@ import { armorReduction, type AgentState } from './state';
 
 export type PartyGoal = 'rift' | 'elite' | 'hunt';
 
+/**
+ * Party roles (runtime only): picked from gear and skills whenever the roster changes.
+ * Warden: draws nearby foes off partymates and takes a little less damage. Mender: now and then
+ * patches up the most hurt partymate close by. Striker: hits a little harder.
+ */
+export type PartyRole = 'warden' | 'mender' | 'striker';
+export const ROLE_INFO: Record<PartyRole, { name: string; icon: string; color: string; desc: string }> = {
+  warden: { name: 'Warden', icon: '🛡', color: '#8fb8ff', desc: 'Draws foes off nearby partymates; takes 12% less damage.' },
+  mender: { name: 'Mender', icon: '✚', color: '#7dffb0', desc: 'Every few seconds, heals the most hurt partymate nearby a little.' },
+  striker: { name: 'Striker', icon: '⚔', color: '#ffb347', desc: 'Deals 8% more damage.' },
+};
+/** Role tuning: modest on purpose. */
+export const ROLE_TUNE = {
+  wardenTaken: 0.88,
+  strikerDmg: 1.08,
+  /** Foes attacking a partymate within this range of the warden may turn on the warden. */
+  tauntRange: 6,
+  tauntChance: 0.5,
+  tauntEvery: 1.5,
+  mendEvery: 4,
+  mendRange: 8,
+  /** Share of the patient's max health restored per mend. */
+  mendPct: 0.05,
+};
+/** Rare materials: tier 3+ drops worth this much are rolled for in a party (boss spoils are per contributor). */
+export const RARE_MAT_VALUE = 90;
+/** A party rolls for materials at most this often (seconds); in between, finders keep them. */
+export const MAT_ROLL_GAP = 30;
+
 export interface Party {
   id: number;
   /** Members: agent ids, plus 'player' when the player joined. First entry is the leader. */
@@ -29,6 +60,12 @@ export interface Party {
   engaged: boolean;
   /** Last time this party said something minor (engage/split lines are throttled). */
   lastChat: number;
+  /** Each member's role (see PartyRole), refreshed when the roster changes. */
+  roles: Map<Ref, PartyRole>;
+  /** Next role ticks (warden taunt, mender heal) and the last material roll. */
+  tauntAt: number;
+  mendAt: number;
+  matRollAt: number;
 }
 
 export interface PartyInvite {
@@ -64,6 +101,10 @@ const LINES = {
   rollGrace: ['gz {w}, it suits you.', 'Fair roll. Enjoy it, {w}.', 'gz! next one is mine though.', 'Well earned, {w}.'],
   rollGrumble: ['{n}... again. Of course.', 'Rigged. I needed that one.', 'Sure, {w}. Take it. Again.', 'Three runs and not a single win. Ugh.'],
   welcome: ['welcome {p}!', 'o/ {p}, stick close', 'nice, {p} joined'],
+  matWin: ['Rolled {n} for {q}[{item}]. Into my bag it goes.', '{n} on {q}[{item}]! Mine.', '{q}[{item}] with a {n}. I\'ll put it to use.'],
+  roles: ['{w} holds them, {m} keeps us standing, the rest of us hit hard.', 'Roles: {w} up front, {m} on mending. Let\'s go.', '{w}, you tank. {m}, keep us alive. Everyone else, swing.'],
+  rolesNoMend: ['{w} holds them, everyone else hits hard.', '{w} up front, rest of us on damage.', '{w}, you take the hits. We\'ll do the rest.'],
+  taunt: ['Over here, {mob}!', 'Eyes on me, {mob}!', 'I\'ve got {mob}, back off it.'],
 };
 
 export class Parties {
@@ -72,6 +113,7 @@ export class Parties {
   private byMember = new Map<Ref, Party>();
   private nextId = 1;
   private formTimer = 8;
+  private roleTick = 0;
   private inviteTimer = 90;
   private followAt = new Map<string, number>();
   /** Realm-wide cooldown on parties picking a new elite to hunt. */
@@ -118,6 +160,120 @@ export class Parties {
   }
   nameOf(ref: Ref) {
     return ref === 'player' ? this.g.p.name : this.sim.byId(ref)?.name ?? '?';
+  }
+
+  roleOf(ref: Ref): PartyRole | null {
+    return this.byMember.get(ref)?.roles.get(ref) ?? null;
+  }
+  /** Damage dealt multiplier from the party role (strikers hit harder). */
+  dmgMul(ref: Ref): number {
+    return this.roleOf(ref) === 'striker' && this.roleActive(ref) ? ROLE_TUNE.strikerDmg : 1;
+  }
+  /** Damage taken multiplier from the party role (wardens shrug off a little). */
+  takenMul(ref: Ref): number {
+    return this.roleOf(ref) === 'warden' && this.roleActive(ref) ? ROLE_TUNE.wardenTaken : 1;
+  }
+  /** Roles only matter in the overworld: below ground the player is not with their partymates. */
+  private roleActive(ref: Ref) {
+    return ref !== 'player' || !this.g.delve;
+  }
+
+  /** Recompute roles from gear and skills: the toughest guards, the best brewer/staff mends (3+), the rest strike. */
+  assignRoles(p: Party) {
+    const info = p.members.map((ref) => {
+      let armor = 0, maxHp = 0, weapon = 'sword', brew = 0;
+      if (ref === 'player') {
+        const st = this.g.stats;
+        armor = st.armor;
+        maxHp = st.maxHp;
+        weapon = st.weapon;
+        brew = this.g.level('alchemy') + this.g.level('herbalism') * 0.5;
+      } else {
+        const a = this.sim.byId(ref);
+        if (a) {
+          const st = this.sim.stats(a);
+          armor = st.armor;
+          maxHp = st.maxHp;
+          weapon = st.weapon;
+          brew = levelForXp(a.xp.alchemy) + levelForXp(a.xp.herbalism) * 0.5;
+        }
+      }
+      return { ref, guard: armor + maxHp * 0.15 + (weapon === 'sword' ? 15 : 0), mend: brew + (weapon === 'staff' ? 20 : 0) };
+    });
+    const roles = new Map<Ref, PartyRole>();
+    const byGuard = [...info].sort((x, y) => y.guard - x.guard || (x.ref < y.ref ? -1 : 1));
+    if (byGuard.length) roles.set(byGuard[0].ref, 'warden');
+    const rest = info.filter((x) => !roles.has(x.ref)).sort((x, y) => y.mend - x.mend || (x.ref < y.ref ? -1 : 1));
+    // a pair has no spare hands for mending unless one of them really is a healer
+    if (rest.length && (info.length >= 3 || rest[0].mend >= 20)) roles.set(rest[0].ref, 'mender');
+    for (const x of info) if (!roles.has(x.ref)) roles.set(x.ref, 'striker');
+    const before = p.roles;
+    p.roles = roles;
+    if (p.members.includes('player') && before.get('player') !== roles.get('player')) {
+      const r = ROLE_INFO[roles.get('player')!];
+      this.g.toast(`Party role: ${r.icon} ${r.name}`, r.color);
+      this.g.emit('party');
+    }
+  }
+  private memberWith(p: Party, role: PartyRole): Ref | null {
+    for (const [ref, r] of p.roles) if (r === role && p.members.includes(ref)) return ref;
+    return null;
+  }
+  /** Where a member stands, if they are here to act (alive, online, in the overworld). */
+  private here(ref: Ref): { x: number; y: number } | null {
+    if (ref === 'player') return this.g.delve || this.g.p.hp <= 0 ? null : this.g.p;
+    const a = this.sim.byId(ref);
+    return a && a.online && a.hp > 0 ? a : null;
+  }
+
+  /** Wardens pull foes off partymates; menders patch up the most hurt one nearby. */
+  private roleEffects(p: Party) {
+    const now = this.g.now;
+    if (now >= p.tauntAt) {
+      p.tauntAt = now + ROLE_TUNE.tauntEvery;
+      const w = this.memberWith(p, 'warden');
+      const wp = w ? this.here(w) : null;
+      if (w && wp && !(w === 'player' && this.g.world.inTown(wp.x, wp.y))) {
+        for (const m of this.g.monsters) {
+          if (m.dead || m.boss || !m.target || m.target === w || !p.members.includes(m.target)) continue;
+          if (dist(m.x, m.y, wp.x, wp.y) > ROLE_TUNE.tauntRange || !this.r.chance(ROLE_TUNE.tauntChance)) continue;
+          m.target = w;
+          if (w === 'player') this.g.float(m.x, m.y - 1, '!', ROLE_INFO.warden.color, false, true);
+          else if (m.elite) this.partyChat(p, this.sim.byId(w) ?? null, this.pick(LINES.taunt, { mob: m.name }), true);
+        }
+      }
+    }
+    if (now >= p.mendAt) {
+      p.mendAt = now + ROLE_TUNE.mendEvery;
+      const h = this.memberWith(p, 'mender');
+      const hp = h ? this.here(h) : null;
+      if (!h || !hp) return;
+      let best: { ref: Ref; pct: number; max: number } | null = null;
+      for (const ref of p.members) {
+        const pos = this.here(ref);
+        if (!pos || dist(pos.x, pos.y, hp.x, hp.y) > ROLE_TUNE.mendRange) continue;
+        const max = ref === 'player' ? this.g.stats.maxHp : this.sim.stats(this.sim.byId(ref)!).maxHp;
+        const cur = ref === 'player' ? this.g.p.hp : this.sim.byId(ref)!.hp;
+        const pct = cur / max;
+        if (pct < 0.85 && (!best || pct < best.pct)) best = { ref, pct, max };
+      }
+      if (!best) return;
+      const n = Math.max(1, Math.round(best.max * ROLE_TUNE.mendPct));
+      if (best.ref === 'player') this.g.healPlayer(n);
+      else {
+        const a = this.sim.byId(best.ref)!;
+        a.hp = Math.min(best.max, a.hp + n);
+        if (p.members.includes('player') || dist(a.x, a.y, this.g.p.x, this.g.p.y) < HEAR_RANGE) this.g.float(a.x, a.y - 1, `+${n}`, ROLE_INFO.mender.color, false, true);
+      }
+    }
+  }
+
+  private announceRoles(p: Party) {
+    const w = this.memberWith(p, 'warden');
+    const m = this.memberWith(p, 'mender');
+    if (!w) return;
+    const vars = { w: w === 'player' ? this.g.p.name : this.nameOf(w), m: m ? this.nameOf(m) : '' };
+    this.partyChat(p, this.leaderAgent(p), this.pick(m ? LINES.roles : LINES.rolesNoMend, vars));
   }
 
   private pick(lines: string[], vars: Record<string, string | number>) {
@@ -227,6 +383,11 @@ export class Parties {
     const g = this.g;
     const now = g.now;
     for (const p of [...this.list]) this.maintain(p, dt);
+    this.roleTick -= dt;
+    if (this.roleTick <= 0) {
+      this.roleTick = 0.5;
+      for (const p of this.list) if (p.members.length >= 2) this.roleEffects(p);
+    }
     this.formTimer -= dt;
     if (this.formTimer <= 0) {
       this.formTimer = this.r.range(6, 14);
@@ -314,6 +475,7 @@ export class Parties {
     p.members.push(a.id);
     this.byMember.set(a.id, p);
     this.sim.bonds?.onParty(this.agentsOf(p));
+    this.assignRoles(p);
     a.task = { kind: 'fight', until: p.until };
     this.partyChat(p, l, this.pick(LINES.recruit, { name: a.name }), true);
   }
@@ -369,7 +531,7 @@ export class Parties {
     const goal: PartyGoal = leader.task.kind === 'rift' && R.active ? 'rift' : 'hunt';
     const used = new Set(this.list.map((p) => p.color));
     const color = PARTY_COLORS.find((c) => !used.has(c)) ?? this.r.pick(PARTY_COLORS);
-    const p: Party = { id: this.nextId++, members: members.map((a) => a.id), color, goal, formedAt: g.now, until: g.now + this.r.range(300, 720), focus: null, engaged: false, lastChat: -999 };
+    const p: Party = { id: this.nextId++, members: members.map((a) => a.id), color, goal, formedAt: g.now, until: g.now + this.r.range(300, 720), focus: null, engaged: false, lastChat: -999, roles: new Map(), tauntAt: 0, mendAt: 0, matRollAt: -999 };
     this.list.push(p);
     this.sim.bonds?.onParty(members);
     for (const a of members) {
@@ -379,6 +541,9 @@ export class Parties {
     this.seekElite(p);
     const label = p.goal === 'rift' ? 'the Rift' : p.focus ? p.focus.name : 'tougher grounds';
     this.partyChat(p, leader, this.pick(LINES.formed, { goal: label }));
+    this.assignRoles(p);
+    // groups of three or more call out who does what
+    if (p.members.length >= 3) this.announceRoles(p);
     return p;
   }
 
@@ -388,6 +553,8 @@ export class Parties {
     p.members.splice(i, 1);
     this.byMember.delete(ref);
     if (ref !== 'player') this.followAt.delete(ref);
+    p.roles.delete(ref);
+    if (p.members.length >= 2 && this.list.includes(p)) this.assignRoles(p);
   }
 
   disband(p: Party, announce = false) {
@@ -397,8 +564,8 @@ export class Parties {
       if (l) this.partyChat(p, l, this.r.pick(LINES.disband));
     }
     const hadPlayer = p.members.includes('player');
-    for (const id of [...p.members]) this.removeMember(p, id);
     this.list.splice(this.list.indexOf(p), 1);
+    for (const id of [...p.members]) this.removeMember(p, id);
     if (this.invite?.party === p) this.invite = null;
     if (hadPlayer) {
       this.g.toast('Your party has disbanded.', PARTY_CHAT_COLOR);
@@ -480,6 +647,42 @@ export class Parties {
   lootRoll(finder: AgentState, it: Item): Ref {
     const p = this.partyOf(finder.id);
     if (!p) return finder.id;
+    const win = this.roll(p, finder, it.name, '', (ref) => this.isUpgrade(ref, it), LINES.rollWin);
+    if (win) this.g.emit('partyRoll', win.ref, it, win.rolls);
+    return win?.ref ?? finder.id;
+  }
+
+  /** Could `ref` craft with this material now (a recipe they have the level for uses it)? */
+  canUseMat(ref: Ref, mat: string): boolean {
+    const lvl = (s: SkillId) => (ref === 'player' ? this.g.level(s) : levelForXp(this.sim.byId(ref)?.xp[s] ?? 0));
+    return RECIPES.some((r) => !r.patron && r.inputs.some((i) => i.id === mat) && lvl(r.skill) >= r.level);
+  }
+
+  /** Is this material drop rare enough to roll for in a party? */
+  isRareMat(mat: string, qty: number): boolean {
+    const d = MAT[mat];
+    return !!d && d.tier >= 3 && d.baseValue * qty >= RARE_MAT_VALUE;
+  }
+
+  /**
+   * A partymate looted a rare material stack: those close by roll for it like gear. Members whose craft
+   * uses it claim (best of two); everyone else could still sell it. Parties roll at most every
+   * MAT_ROLL_GAP seconds (finders keep the rest). Returns the winner; the caller hands the stack over.
+   */
+  matRoll(finder: AgentState, mat: string, qty: number): Ref {
+    const p = this.partyOf(finder.id);
+    if (!p || !this.isRareMat(mat, qty) || this.g.now < p.matRollAt + MAT_ROLL_GAP) return finder.id;
+    const label = MAT[mat].name;
+    const q = qty > 1 ? `${qty}x ` : '';
+    const win = this.roll(p, finder, label, q, (ref) => this.canUseMat(ref, mat), LINES.matWin, 'can craft with it');
+    if (!win) return finder.id;
+    p.matRollAt = this.g.now;
+    this.g.emit('partyMatRoll', win.ref, mat, qty, win.rolls);
+    return win.ref;
+  }
+
+  /** The shared roll: who is close enough rolls 1-100, claims roll twice, the finder gets +5; talk about it. */
+  private roll(p: Party, finder: AgentState, label: string, q: string, claimOf: (ref: Ref) => boolean, winLines: string[], note = 'claim') {
     const rollers = p.members.filter((id) => {
       if (id === finder.id) return true;
       // below ground the player only "stands" at the stair for the overworld's upkeep: they are not there to roll
@@ -487,9 +690,9 @@ export class Parties {
       const a = this.sim.byId(id);
       return !!a && a.online && a.hp > 0 && dist(a.x, a.y, finder.x, finder.y) < SHARE_RANGE;
     });
-    if (rollers.length < 2) return finder.id;
+    if (rollers.length < 2) return null;
     const rolls = rollers.map((ref) => {
-      const claim = this.isUpgrade(ref, it);
+      const claim = claimOf(ref);
       let n = this.r.int(1, 100);
       if (claim) n = Math.max(n, this.r.int(1, 100));
       if (ref === finder.id) n = Math.min(100, n + 5);
@@ -500,7 +703,7 @@ export class Parties {
     const win = rolls[0];
     const winName = this.nameOf(win.ref);
     const w = win.ref === 'player' ? null : this.sim.byId(win.ref);
-    if (w) this.partyChat(p, w, this.pick(LINES.rollWin, { n: win.n, item: it.name }));
+    if (w) this.partyChat(p, w, this.pick(winLines, { n: win.n, item: label, q }));
     // the best loser answers: gracious if they like the winner, grumbling otherwise
     const runner = rolls.slice(1).find((x) => x.ref !== 'player');
     const loser = runner ? this.sim.byId(runner.ref) : null;
@@ -511,11 +714,10 @@ export class Parties {
     }
     if (p.members.includes('player') && rollers.includes('player') && !this.sim.isQuiet) {
       const list = rolls.map((x) => `${x.ref === 'player' ? 'You' : this.nameOf(x.ref)} ${x.n}${x.claim ? '*' : ''}`).join(', ');
-      this.g.say('', `Party roll for [${it.name}]: ${list} — ${win.ref === 'player' ? 'you win' : `${winName} wins`}. (* = claim)`, 'loot', PARTY_CHAT_COLOR);
-      this.g.toast(win.ref === 'player' ? `You won the roll for [${it.name}]!` : `${winName} won [${it.name}] (${win.n})`, PARTY_CHAT_COLOR);
+      this.g.say('', `Party roll for ${q}[${label}]: ${list} — ${win.ref === 'player' ? 'you win' : `${winName} wins`}. (* = ${note})`, 'loot', PARTY_CHAT_COLOR);
+      this.g.toast(win.ref === 'player' ? `You won the roll for ${q}[${label}]!` : `${winName} won ${q}[${label}] (${win.n})`, PARTY_CHAT_COLOR);
     }
-    this.g.emit('partyRoll', win.ref, it, rolls);
-    return win.ref;
+    return { ref: win.ref, rolls };
   }
 
   // ------------------------------------------------------------ the player
@@ -553,6 +755,7 @@ export class Parties {
     p.members.push('player');
     this.byMember.set('player', p);
     this.sim.bonds?.onPlayerJoined(this.agentsOf(p));
+    this.assignRoles(p);
     p.until = Math.max(p.until, this.g.now + 300);
     const mate = this.r.pick(this.agentsOf(p));
     this.g.toast(`You joined ${this.leaderAgent(p)?.name ?? 'a'}'s party`, PARTY_CHAT_COLOR);

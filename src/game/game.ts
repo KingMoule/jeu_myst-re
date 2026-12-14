@@ -479,6 +479,7 @@ export class Game {
     if (m.dead) return;
     const srcLvl = src === 'player' ? this.level('combat') : levelForXp(this.sim.byId(src)?.xp.combat ?? 0);
     if (src === 'player') amount *= powerDamageMul(this, m);
+    amount *= this.sim?.parties?.dmgMul(src) ?? 1; // party strikers hit a little harder
     const dealt = Math.max(1, eliteAbsorb(m, amount * (1 - armorReduction(m.armor, srcLvl))));
     if (!Number.isFinite(dealt)) return; // a NaN/Infinity hit would poison hp and contribution
     m.hp -= dealt;
@@ -1410,7 +1411,7 @@ export class Game {
           if (m.elite) eliteOnHit(m, dmg);
           if (m.def.ranged) this.projectiles.push({ x: m.x, y: m.y - 0.4, tx: tgt.x, ty: tgt.y - 0.4, t: 0, dur: 0.3, color: m.accent, kind: 'spit' });
           if (m.target === 'player') {
-            this.hurtPlayer(dmg, m.level, m.name);
+            this.hurtPlayer(dmg * (this.sim.parties?.takenMul('player') ?? 1), m.level, m.name);
             powerOnHurt(this, m, dmg);
             if (m.boss && this.r.chance(0.3)) {
               this.addFx('quake', m.x, m.y);

@@ -18,14 +18,14 @@ export function newMarket(): MarketState {
   return { orders: [], listings: [], history: {}, nextId: 1, taxCollected: 0, mailbox: { gold: 0, mats: {}, items: [] } };
 }
 
-export function bestBid(m: MarketState, mat: string): Order | undefined {
+export function bestBid(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
   let b: Order | undefined;
-  for (const o of m.orders) if (o.mat === mat && o.side === 'buy' && (!b || o.price > b.price)) b = o;
+  for (const o of m.orders) if (o.mat === mat && o.side === 'buy' && o.owner !== skipOwner && (!b || o.price > b.price)) b = o;
   return b;
 }
-export function bestAsk(m: MarketState, mat: string): Order | undefined {
+export function bestAsk(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
   let b: Order | undefined;
-  for (const o of m.orders) if (o.mat === mat && o.side === 'sell' && (!b || o.price < b.price)) b = o;
+  for (const o of m.orders) if (o.mat === mat && o.side === 'sell' && o.owner !== skipOwner && (!b || o.price < b.price)) b = o;
   return b;
 }
 
@@ -74,10 +74,10 @@ export function placeOrder(m: MarketState, s: Settlement, now: number, owner: st
   if (side === 'buy' && limit > price) s.credit(owner, (limit - price) * qty, 'refund');
   let left = qty;
   while (left > 0) {
-    const opp = side === 'buy' ? bestAsk(m, mat) : bestBid(m, mat);
+    // no self-trading: one's own resting orders are skipped, not a wall in front of everyone else's
+    const opp = side === 'buy' ? bestAsk(m, mat, owner) : bestBid(m, mat, owner);
     if (!opp) break;
     if (side === 'buy' ? opp.price > price : opp.price < price) break;
-    if (opp.owner === owner) break; // no self-trading
     const q = Math.min(left, opp.qty);
     const tp = opp.price; // resting order sets the price
     const buyer = side === 'buy' ? owner : opp.owner;

@@ -514,3 +514,12 @@
   red ▼ per-stat changes; rarity is a header badge (readable without colour); base stats and affixes use distinct
   colours; key hints sit in a footer ("Tap / Long-press" on touch). Bags, vault, market, enchanting, profiles.
 - Pure `ui/tooltipcompare.ts` (tests/tooltipcompare.test.ts). `npm run shot --eval` also takes `custom-mobile.png`.
+
+## v0.53.0 — 2026-12-14 — Parties 3.0: rare material rolls, party roles
+- Rare material stacks (tier 3+, ≥90g) found in a party are rolled for like gear; members who can craft with them
+  roll best of two; at most one material roll per party every 30s; the player rolls too (not from below ground);
+  boss spoils stay per contributor.
+- Party roles from gear and skills: Warden (draws foes off partymates, −12% damage taken), Mender (heals the most
+  hurt partymate 5% every 4s), Striker (+8% damage); shown in the party frame, toasted, called out by groups of 3+.
+- Market: matching skips one's own resting orders instead of stopping at them (a book could stay crossed at equal
+  prices between different owners). Tests: tests/parties3.test.ts.

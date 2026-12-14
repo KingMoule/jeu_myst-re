@@ -1,6 +1,6 @@
 import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
-import { PARTY_CHAT_COLOR } from '../game/parties';
+import { PARTY_CHAT_COLOR, ROLE_INFO } from '../game/parties';
 
 /** Party invite prompt + a small party frame (members, health, leave). */
 export function mountPartyUI(g: Game) {
@@ -12,6 +12,8 @@ export function mountPartyUI(g: Game) {
 #partyframe .pm { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
 #partyframe .bar { flex: 1; height: 4px; background: #2a1e14; border-radius: 2px; overflow: hidden; min-width: 50px; }
 #partyframe .bar i { display: block; height: 100%; background: #4c4; }
+#partyframe .role { width: 14px; text-align: center; font-size: 11px; cursor: help; }
+#partyframe .myrole { font-size: 10px; margin-top: 3px; max-width: 170px; line-height: 1.25; }
 #partyframe button { font-size: 11px; padding: 1px 8px; margin-top: 4px; }
 #chat .log .party .n { color: inherit; font-weight: bold; }`;
   document.head.appendChild(css);
@@ -60,11 +62,16 @@ export function mountPartyUI(g: Game) {
           if (a) pct = a.hp / g.sim.stats(a).maxHp;
         }
         const nm = escapeHtml(P().nameOf(id));
-        return `<div class="pm"><span style="color:${id === 'player' ? '#ffd75a' : p.color}">${id === p.members[0] ? '★ ' : ''}${nm}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, pct * 100)).toFixed(0)}%"></i></span></div>`;
+        const role = p.roles.get(id);
+        const ri = role ? ROLE_INFO[role] : null;
+        const badge = ri ? `<span class="role" style="color:${ri.color}" title="${ri.name}: ${escapeHtml(ri.desc)}">${ri.icon}</span>` : '<span class="role"></span>';
+        return `<div class="pm">${badge}<span style="color:${id === 'player' ? '#ffd75a' : p.color}">${id === p.members[0] ? '★ ' : ''}${nm}</span><span class="bar"><i style="width:${Math.max(0, Math.min(100, pct * 100)).toFixed(0)}%"></i></span></div>`;
       })
       .join('');
     head.innerHTML = `<div style="color:${p.color};margin-bottom:3px">◆ Party (${p.members.length}/4)</div>`;
-    rowsEl.innerHTML = rows;
+    const mine = p.roles.get('player');
+    const mi = mine ? ROLE_INFO[mine] : null;
+    rowsEl.innerHTML = rows + (mi ? `<div class="myrole dim">You are the <b style="color:${mi.color}">${mi.name}</b>: ${escapeHtml(mi.desc)}${g.delve ? ' (not below ground)' : ''}</div>` : '');
   };
   const loop = () => {
     timer++;
