@@ -78,6 +78,11 @@ RECIPES.push({ id: 'brew_heartbrew', station: 'alembic', skill: 'alchemy', level
 RECIPES.push({ id: 'cook_harvestpie', station: 'hearth', skill: 'cooking', level: 20, xp: 110, time: 2.2, inputs: [{ id: 'crop_moonbarley', qty: 2 }, { id: 'crop_hearthroot', qty: 2 }], outMat: { id: 'food_harvestpie', qty: 1 }, name: 'Bake harvest pie' });
 RECIPES.push({ id: 'brew_pepperfire', station: 'alembic', skill: 'alchemy', level: 32, xp: 170, time: 2.6, inputs: [{ id: 'crop_cinderpepper', qty: 2 }, { id: 'herb_emberthistle', qty: 1 }], outMat: { id: 'pot_pepperfire', qty: 1 }, name: 'Brew pepperfire' });
 RECIPES.push({ id: 'cook_gourdfeast', station: 'hearth', skill: 'cooking', level: 46, xp: 380, time: 3.0, inputs: [{ id: 'crop_frostgourd', qty: 2 }, { id: 'fish_glow', qty: 1 }], outMat: { id: 'food_gourdfeast', qty: 1 }, name: 'Roast frostgourd' });
+// Trapping catches feed the alembic and the hearth.
+RECIPES.push({ id: 'brew_quillguard', station: 'alembic', skill: 'alchemy', level: 10, xp: 60, time: 2.4, inputs: [{ id: 'trap_quill', qty: 3 }, { id: 'herb_dawnpetal', qty: 1 }], outMat: { id: 'pot_quillguard', qty: 1 }, name: 'Brew quillguard' });
+RECIPES.push({ id: 'cook_fenjerky', station: 'hearth', skill: 'cooking', level: 22, xp: 120, time: 2.2, inputs: [{ id: 'trap_mirevole', qty: 2 }, { id: 'crop_hearthroot', qty: 1 }], outMat: { id: 'food_fenjerky', qty: 1 }, name: 'Smoke fenland jerky' });
+RECIPES.push({ id: 'brew_emberhide', station: 'alembic', skill: 'alchemy', level: 36, xp: 190, time: 2.8, inputs: [{ id: 'trap_emberpelt', qty: 1 }, { id: 'herb_emberthistle', qty: 2 }], outMat: { id: 'pot_emberhide', qty: 1 }, name: 'Brew emberhide salve' });
+RECIPES.push({ id: 'brew_owlsight', station: 'alembic', skill: 'alchemy', level: 47, xp: 400, time: 3.2, inputs: [{ id: 'trap_rimedown', qty: 2 }, { id: 'herb_rimebell', qty: 1 }], outMat: { id: 'pot_owlsight', qty: 1 }, name: 'Brew owlsight draught' });
 // Seasonal brews: the seasonal finds keep after their season ends, so these can be brewed all year from stock.
 for (const [id, mat, herb, out, name] of [
   ['brew_sn_sap', 'sn_sapgold', 'herb_dawnpetal', 'pot_sn_sap', 'Brew Sapwake tonic'],

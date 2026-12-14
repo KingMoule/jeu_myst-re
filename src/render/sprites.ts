@@ -444,3 +444,18 @@ export function cropSprite(stage: number, leaf: string, fruit: string): HTMLCanv
   const st = Math.max(0, Math.min(3, stage));
   return fromMatrix(`crop:${st}:${leaf}:${fruit}`, CROP_STAGES[st], pal, 'rgba(20,14,10,0.7)');
 }
+
+// ---- trapping: a warren mound with its burrow mouth, and a set snare (stake + loop), optionally holding a catch
+const WARREN = ['............', '....mMMm....', '..mMMMMMMm..', '.mMMhhhhMMm.', '.MMhHHHHhMM.', 'mMMhHHHHhMMm'];
+const SNARE = ['.s....', '.s.ll.', '.sl..l', '.s.ll.', '.s....', 'sss...'];
+const SNARE_CAUGHT = ['.s.......', '.s.ll....', '.sl.cfc..', '.s.lfffc.', '.s..cffff', 'sss..ccc.'];
+
+export function warrenSprite(mound: string): HTMLCanvasElement {
+  const pal: Palette = { m: shade(mound, 0.15), M: mound, h: shade(mound, -0.55), H: '#120c08' };
+  return fromMatrix(`warren:${mound}`, WARREN, pal, 'rgba(20,14,10,0.6)');
+}
+
+export function snareSprite(fur: string, caught: boolean): HTMLCanvasElement {
+  const pal: Palette = { s: '#8a6a40', l: '#d8c8a0', f: fur, c: shade(fur, -0.3) };
+  return fromMatrix(`snare:${fur}:${caught}`, caught ? SNARE_CAUGHT : SNARE, pal, 'rgba(20,14,10,0.75)');
+}

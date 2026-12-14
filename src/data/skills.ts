@@ -1,4 +1,4 @@
-export type SkillId = 'combat' | 'logging' | 'mining' | 'fishing' | 'smithing' | 'cooking' | 'woodcraft' | 'herbalism' | 'alchemy' | 'enchanting' | 'cultivation';
+export type SkillId = 'combat' | 'logging' | 'mining' | 'fishing' | 'smithing' | 'cooking' | 'woodcraft' | 'herbalism' | 'alchemy' | 'enchanting' | 'cultivation' | 'trapping';
 
 export interface SkillDef {
   id: SkillId;
@@ -15,6 +15,7 @@ export const SKILLS: SkillDef[] = [
   { id: 'fishing', name: 'Fishing', icon: '🎣', kind: 'gathering', desc: 'Catch fish from shores and rivers.' },
   { id: 'herbalism', name: 'Herbalism', icon: '🌿', kind: 'gathering', desc: 'Pick wild herbs that grow across the realm.' },
   { id: 'cultivation', name: 'Cultivation', icon: '🌱', kind: 'gathering', desc: 'Plant seeds on the Tilled Field; crops ripen even while you are away.' },
+  { id: 'trapping', name: 'Trapping', icon: '🪤', kind: 'gathering', desc: 'Set snares at warrens in the wilds; they fill with catches even while you are away.' },
   { id: 'smithing', name: 'Smithing', icon: '🔨', kind: 'crafting', desc: 'Smelt ore and forge arms & armor at the Forge.' },
   { id: 'cooking', name: 'Cooking', icon: '🍳', kind: 'crafting', desc: 'Turn raw fish into healing meals at the Hearth.' },
   { id: 'woodcraft', name: 'Woodcraft', icon: '🪚', kind: 'crafting', desc: 'Shape bows, staves and shields at the Workbench.' },

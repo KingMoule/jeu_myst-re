@@ -1,3 +1,4 @@
+import { TRAP_TIERS } from '../data/trapping';
 import type { RNG } from '../core/rng';
 import { MAT, NODE_DEFS } from '../data/items';
 import type { Personality } from '../data/names';
@@ -47,13 +48,14 @@ const HELD_CAP = 10;
 
 const HOME: Record<Personality, Calling> = { grinder: 'f', hunter: 'f', casual: 'f', gatherer: 'g', crafter: 'c', merchant: 't' };
 const TARGET: Record<Calling, Personality> = { f: 'grinder', g: 'gatherer', c: 'crafter', t: 'merchant' };
-const GATHERED = new Set(NODE_DEFS.map((n) => n.yields));
+const GATHERED = new Set([...NODE_DEFS.map((n) => n.yields), ...TRAP_TIERS.map((t) => t.good)]);
 const CRAFTED = new Set(RECIPES.filter((r) => r.outMat).map((r) => r.outMat!.id));
 const SKILL_NOUN: Record<string, string> = {
   logging: 'woodcutter',
   mining: 'miner',
   fishing: 'fisher',
   herbalism: 'herbalist',
+  trapping: 'trapper',
   smithing: 'smith',
   cooking: 'cook',
   woodcraft: 'woodworker',

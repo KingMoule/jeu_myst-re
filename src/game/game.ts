@@ -8,7 +8,7 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type Stats } from './state';
-import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type Station } from './world';
+import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type Station, type Warren } from './world';
 import { Sim } from './sim';
 import { History } from './history';
 import { GOALS } from './goals';
@@ -20,6 +20,7 @@ import { onWorldBossDeath, worldBossTick } from './worldboss';
 import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { applyAttunements, attuneDamageTakenMul, attuneHitMul, attuneOnKill, monsterSlowMul, onTechnique, techniqueTuning } from './attune';
 import { seedStock } from './farming';
+import { tendWarren } from './trapping';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -113,6 +114,7 @@ export type PlayerAction =
   | { type: 'station'; station: Station }
   | { type: 'craft'; recipe: Recipe; left: number; timer: number }
   | { type: 'loot'; loot: GroundLoot }
+  | { type: 'snare'; warren: Warren }
   | null;
 
 export interface Ability {
@@ -190,6 +192,8 @@ export class Game {
   constructor(public s: GameState, seed?: number) {
     if (seed !== undefined) this.r = new RNG(Math.imul(seed >>> 0, 7) >>> 0);
     this.world = new World(s.seed);
+    // snares whose warren no longer exists (the map can change across versions) free their slot
+    if (s.player.snares) s.player.snares = s.player.snares.filter((n) => n.w < this.world.warrens.length);
     this.recalc();
     restoreDelveSave(this);
     // Validate position (the map may change across versions)
@@ -601,6 +605,20 @@ export class Game {
     // node?
     const node = this.world.nodeAt.get(this.world.idx(tx, ty));
     if (node) return this.startGather(node);
+    // trapping warren?
+    const wr = this.world.warrenAt.get(this.world.idx(tx, ty));
+    if (wr) {
+      this.action = { type: 'snare', warren: wr };
+      if (dist(this.p.x, this.p.y, wr.x + 0.5, wr.y + 0.5) <= 1.6) this.path = [];
+      else {
+        const ap = this.world.approachTile(wr.x, wr.y, this.p.x, this.p.y);
+        if (!(ap && this.walkTo(ap[0], ap[1])) && !this.walkTo(wr.x, wr.y)) {
+          this.toast("Can't reach that.", '#ff8080');
+          this.action = null;
+        }
+      }
+      return;
+    }
     // station?
     const st = this.world.stations.find((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h);
     if (st) {
@@ -1142,6 +1160,12 @@ export class Game {
       case 'loot':
         if (!a.loot.entry && !a.loot.gold) this.action = null;
         else if (!this.path.length) this.action = null;
+        break;
+      case 'snare':
+        if (!this.path.length) {
+          this.action = null;
+          tendWarren(this, a.warren.i);
+        }
         break;
       case 'station':
         if (!this.path.length) {
