@@ -32,11 +32,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1).
 
 ## Quality / tech
+- [ ] Guild chat tags looked up by display name: wrong tag if the player shares an adventurer's name.
 - [ ] Mobile/touch support (tap to move, responsive panels).
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.17.1 — QA on guilds, potion quick-slot, long sims; damaged guild saves repaired.
 - [x] v0.17 — Vault QoL: town stations draw inputs from the Vault, renamable chambers, drag & drop.
 - [x] v0.16 — Guilds: agent-founded guilds with tags, banks, [Guild] chat, Realm › Guilds board; the player can join or found one.
 - [x] v0.15.1 — QA on durability/uniques/world bosses (5 fixes).

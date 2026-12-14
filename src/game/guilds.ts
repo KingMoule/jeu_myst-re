@@ -285,8 +285,16 @@ export class Guilds {
 
   /** Drop members that left the realm; hand over leadership; dissolve empty guilds. */
   private prune() {
+    // also heals damaged saves: one guild per member, no duplicates, finite banks
+    const seen = new Set<string>();
     for (const gd of [...this.list]) {
-      gd.members = gd.members.filter((m) => m === 'player' || !!this.sim.byId(m));
+      if (!Array.isArray(gd.members)) gd.members = [];
+      if (!(Number.isFinite(gd.bank) && gd.bank >= 0)) gd.bank = 0;
+      gd.members = gd.members.filter((m) => {
+        if (seen.has(m) || (m !== 'player' && !this.sim.byId(m))) return false;
+        seen.add(m);
+        return true;
+      });
       if (!gd.members.length) {
         this.dissolve(gd);
         continue;

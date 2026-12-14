@@ -147,3 +147,8 @@
 - Town crafting stations and the Runestone Circle draw missing materials from the Vault (bags first); recipe counts
   show bags + vault. Vault chambers can be renamed (double-click a tab; sanitized, max 16 chars, optional `stashNames`).
 - Items drag and drop between bags and the Vault grid. Tests: tests/vaultqol.test.ts.
+
+## v0.17.1 — 2026-12-14 — QA: guilds, quick-slot, long sims
+- Fixed: a damaged guild list in a save (agent in two guilds, duplicate members, NaN bank) was never repaired; prune()
+  now cleans it every guild tick. 12 seeded scenarios in tests/qa4.test.ts (player guilds, invites/cap, dissolution,
+  a week offline, save round trip, potion quick-slot edges, 2h live sim with ledger balance).
