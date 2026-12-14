@@ -446,3 +446,10 @@
 - Each host prizes a crafted gift: Tallow Taper (Workbench), Sharing Pasty (Hearth), Hammered Toast-Cup (Forge),
   worth 8 standing a unit; adventurers bring or buy it first, crafters make it while its gathering is announced or
   buyers bid. Optional save fields repaired on load. Tests: tests/contracts6.test.ts.
+
+## v0.47.0 — 2026-12-14 — Economy 5: homesteaders, eaten pies, starter kits
+- Homesteaders: while fewer than 3 adventurers grow at cultivation 45+, some arrivals are seasoned growers from the
+  outlying farms (announced live). Growers 45+ on day 30: 0 → 3 in every seed; Frostgourd median 84–104 / 75.
+- Harvest pies and gourd feasts are eaten on long hunts and field days (offline too); cooks mostly stop baking crop
+  dishes at a loss. Pie: 155–169 trades @ ~40% value → 2200+ @ 65–100%. Newcomers buy a starter kit (minor heals,
+  stew, a swift potion); enchanters stock radiant motes earlier. Clearsight Philter now trades. Tests: econ5.

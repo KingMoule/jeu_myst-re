@@ -45,10 +45,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
 - [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.
 - [x] v0.38.0 — Trapping 3.0: warren raids, Hearthroot Mash sink, rare critter goods demand.
-- [ ] Trapping 4.0: Tracker's Draught & Hushwing still rarely trade; raids in offline catch-up?
+- [ ] Trapping 4.0: Hushwing needs more rare-trap supply (demand already caps price); raids in offline catch-up?
 - [x] v0.33.0 — Cultivation 2.0: plot clicks beat calm critters, Hearthroot stew/rootmend, Granary Orders.
 - [x] v0.40.0 — Cultivation 3.0: seasonal Granary calls, Granary in the Chronicle, steadier crop prices.
-- [ ] Cultivation 4.0: Harvest pie trades well under value; Frostgourd scarce (few high growers).
+- [x] v0.47.0 — Economy 5: homesteaders (high growers), pies/feasts eaten, loss-making dishes skipped.
 - [x] v0.40.1 — seasons3 Sapgold test seeded (sim RNG is time-seeded; it flaked in CI). Sapgold can still dip early in some realms.
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
@@ -64,7 +64,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.42.0 — Bonds 3.0: friends' interest-free loans to the player, guild feuds from cross-guild grudges.
 - [ ] Bonds 4.0: friends lending items, goals for houses/guild halls, feud wagers/truces.
 - [ ] Merchants 2.0: player-run corners, a Realm panel listing past corners, rivals breaking each other's corners.
-- [ ] Low-tier demand: new agents keep arriving and buy starter goods; tune T1 prices.
+- [x] v0.47.0 — Newcomers buy starter kits. Still open: T1 prices sit near the vendor floor (young crafters oversupply).
 
 ## Economy health
 - [ ] Rare top-tier goods (Clearsight Philter, some motes) go untraded in some 30-day realms: add steadier demand.
