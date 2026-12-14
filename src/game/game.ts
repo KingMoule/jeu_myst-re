@@ -10,6 +10,7 @@ import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, type GameState, type Stats } from './state';
 import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type Station } from './world';
 import { Sim } from './sim';
+import { History } from './history';
 import { GOALS } from './goals';
 import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
@@ -142,6 +143,7 @@ export class Game {
   moving = false;
   face = 1;
   sim: Sim;
+  history: History;
   r = new RNG((Date.now() * 7) >>> 0);
   private nextMonsterId = 1;
   private nextLootId = 1;
@@ -174,6 +176,7 @@ export class Game {
       onTrade: (mat, p, q, buyer, seller) => this.sim.onTrade(mat, p, q, buyer, seller),
     };
     this.sim = new Sim(this);
+    this.history = new History(this);
   }
 
   // ---------- events ----------
@@ -985,6 +988,7 @@ export class Game {
       }
     this.sim.update(dt);
     delveSimTick(this, dt);
+    this.history.tick();
   }
 
   moveEntity(e: { x: number; y: number }, dx: number, dy: number) {

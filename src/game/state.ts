@@ -4,6 +4,8 @@ import type { Personality } from '../data/names';
 import type { SkillId } from '../data/skills';
 import { SKILLS, levelForXp } from '../data/skills';
 import type { ContractsState } from './contracts';
+import type { EconHistory } from './history';
+import type { ChronicleState } from './chronicle';
 
 export const SAVE_VERSION = 1;
 export const INV_SIZE = 40;
@@ -160,6 +162,10 @@ export interface GameState {
   nextAgentAt: number;
   agentCounter: number;
   settings: { sound: boolean; showNames: boolean; volume?: number };
+  /** Economy snapshots (optional; filled by migrate()/History for older saves). */
+  history?: EconHistory;
+  /** Realm Chronicle issues (optional; filled by migrate() for older saves). */
+  chronicle?: ChronicleState;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }

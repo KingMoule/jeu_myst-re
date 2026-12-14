@@ -81,3 +81,10 @@
 - `player.deepest` saved (char panel + Realm "Deepest delve" board); saves made below resume at the entrance. Agents
   make abstract delves with real chat results and deeds. Well-off agents now also buy Clearsight Philters (it's
   never traded in some 30-day runs); vitest testTimeout raised to 30s for slow sim tests on busy CI.
+
+## v0.10.0 — 2026-12-14 — Economy history & Realm Chronicle
+- Economy snapshots every 10 min (money supply, gold created/destroyed, price index, last price per material; 200-point
+  buffer, also during catch-up). Realm › Economy shows hand-drawn canvas charts + clickable price sparklines.
+- Realm Chronicle: an issue every 2h of world time (plus a special edition after a long absence) built from real data
+  (wealth, slayers, market movers, deal of the day, deaths, contracts, elites, gold flows); last 10 kept, announced in
+  chat. Optional saved fields `history`/`chronicle`. Tests: tests/chronicle.test.ts.

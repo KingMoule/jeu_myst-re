@@ -1,4 +1,5 @@
 import { ProfilePanel } from './profile';
+import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, RARITY_COLORS, RARITY_NAMES, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
@@ -30,7 +31,7 @@ export class UI {
   private panelTimer = 0;
   private stationKind: Station['id'] | null = null;
   private mk = { tab: 'commodities' as 'commodities' | 'gear' | 'mine', mat: 'log_pine', slot: 'all' as Slot | 'all', buyQ: 1, sellQ: 1, buyP: 0, sellP: 0 };
-  private realmTab: 'online' | 'top' | 'economy' = 'online';
+  private realmTab: 'online' | 'top' | 'economy' | 'chronicle' = 'online';
   private vaultTab = 0;
   private lastSkill = 'combat';
   chatFocused = false;
@@ -632,15 +633,17 @@ export class UI {
           .join('')}${rank > 10 ? `<tr class="me"><td>${rank}</td><td>${escapeHtml(g.p.name)}</td><td style="text-align:right">${fmt((all.find((x) => x.me) as any)[key])}</td></tr>` : ''}</table></div>`;
       };
       body = `<div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap">${board('Total level', 'tl', String)}${board('Combat', 'cl', String)}${board('Wealth', 'gold', (v) => fmtGold(v))}${board('Slayers', 'kills', fmtNum)}${board('Deepest delve', 'deep', (v) => (v ? String(v) : '—'))}</div>`;
+    } else if (this.realmTab === 'chronicle') {
+      body = chronicleHtml(g);
     } else {
       const L = g.s.ledger;
       const totalGold = agents.reduce((s, a) => s + a.gold, 0) + g.p.gold;
       const rows = Object.entries(L.goldIn).map(([k, v]) => `<tr><td>${k}</td><td class="good" style="text-align:right">+${fmtGold(v)}</td></tr>`).join('') + Object.entries(L.goldOut).map(([k, v]) => `<tr><td>${k}</td><td class="bad" style="text-align:right">−${fmtGold(v)}</td></tr>`).join('') + `<tr><td>market fees</td><td class="bad" style="text-align:right">−${fmtGold(g.s.market.taxCollected)}</td></tr>`;
-      body = `<p>Gold held by all adventurers: <b class="gold">${fmtGold(totalGold)}</b> · Registered adventurers: <b>${agents.length + 1}</b> · Open orders: <b>${g.s.market.orders.length}</b> · Gear listings: <b>${g.s.market.listings.length}</b></p>
-        <div class="title">Gold created & destroyed (all time)</div><table>${rows}</table>`;
+      body = econHtml(g, `<p class="dim">Gold held by all adventurers: ${fmtGold(totalGold)}</p><table>${rows}</table>`);
     }
     el.innerHTML = `<h2 class="title">The Realm of Hollowmarch<button class="x" data-close>✕</button></h2>
-      <div class="tabs2"><button data-rt="online" class="${this.realmTab === 'online' ? 'on' : ''}">Online (${agents.filter((a) => a.online).length + 1})</button><button data-rt="top" class="${this.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="economy" class="${this.realmTab === 'economy' ? 'on' : ''}">Economy</button></div>${body}`;
+      <div class="tabs2"><button data-rt="online" class="${this.realmTab === 'online' ? 'on' : ''}">Online (${agents.filter((a) => a.online).length + 1})</button><button data-rt="top" class="${this.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="economy" class="${this.realmTab === 'economy' ? 'on' : ''}">Economy</button><button data-rt="chronicle" class="${this.realmTab === 'chronicle' ? 'on' : ''}">Chronicle</button></div>${body}`;
+    if (this.realmTab === 'economy') bindEcon(el, g, () => this.renderRealm());
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('realm', false);
     el.querySelectorAll<HTMLElement>('[data-rt]').forEach((b) => (b.onclick = () => ((this.realmTab = b.dataset.rt as any), this.renderRealm())));
   }

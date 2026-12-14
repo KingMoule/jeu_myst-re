@@ -1,0 +1,218 @@
+/** Tiny hand-drawn canvas charts (no deps) for the Realm panel. */
+
+export interface Series {
+  label: string;
+  color: string;
+  values: number[];
+  /** Draw as bars instead of a line. */
+  bars?: boolean;
+}
+
+export interface ChartOpts {
+  /** World times for each x index (same length as the series values). */
+  times: number[];
+  now: number;
+  yFmt?: (v: number) => string;
+  title?: string;
+  /** Include zero in the y range. */
+  zero?: boolean;
+  /** Dashed reference line (e.g. base value). */
+  ref?: { v: number; label: string };
+}
+
+const AXIS = '#6b5332';
+const GRID = 'rgba(184,146,90,0.14)';
+const TEXT = '#9a8c74';
+const FONT = '10px system-ui, sans-serif';
+
+function prep(cv: HTMLCanvasElement) {
+  const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  const w = cv.clientWidth || Number(cv.getAttribute('width')) || 300;
+  const h = cv.clientHeight || Number(cv.getAttribute('height')) || 120;
+  cv.width = Math.round(w * dpr);
+  cv.height = Math.round(h * dpr);
+  const c = cv.getContext('2d');
+  if (!c) return null;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
+  return { c, w, h };
+}
+
+/** "−6h", "−40m", "now" style relative label. */
+export function relTime(dt: number): string {
+  if (dt < 60) return 'now';
+  if (dt < 3600) return `−${Math.round(dt / 60)}m`;
+  if (dt < 86400 * 2) return `−${Math.round(dt / 3600)}h`;
+  return `−${Math.round(dt / 86400)}d`;
+}
+
+function niceStep(span: number, ticks: number): number {
+  const raw = span / Math.max(1, ticks);
+  const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+  const n = raw / p;
+  return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p;
+}
+
+/** Line (or bar) chart with labeled y axis, relative time x axis and a legend. */
+export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts) {
+  const P = prep(cv);
+  if (!P) return;
+  const { c, w, h } = P;
+  const fmt = o.yFmt ?? ((v: number) => String(Math.round(v)));
+  const n = o.times.length;
+  c.font = FONT;
+  if (n < 2) {
+    c.fillStyle = TEXT;
+    c.textAlign = 'center';
+    c.fillText('Not enough history yet — check back soon.', w / 2, h / 2);
+    return;
+  }
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const s of series) for (const v of s.values) if (Number.isFinite(v)) (lo = Math.min(lo, v)), (hi = Math.max(hi, v));
+  if (o.ref) (lo = Math.min(lo, o.ref.v)), (hi = Math.max(hi, o.ref.v));
+  if (o.zero || series.some((s) => s.bars)) lo = Math.min(0, lo);
+  if (!Number.isFinite(lo)) (lo = 0), (hi = 1);
+  if (hi - lo < 1e-9) (hi += 1), (lo = Math.max(0, lo - 1));
+  const step = niceStep(hi - lo, 4);
+  lo = Math.floor(lo / step) * step;
+  hi = Math.ceil(hi / step) * step;
+  // left margin from widest label
+  let lm = 0;
+  for (let v = lo; v <= hi + step / 2; v += step) lm = Math.max(lm, c.measureText(fmt(v)).width);
+  const L = Math.ceil(lm) + 8;
+  const R = 8;
+  const T = o.title || series.length > 1 ? 18 : 6;
+  const B = 16;
+  const pw = w - L - R;
+  const ph = h - T - B;
+  const t0 = o.times[0];
+  const t1 = o.times[n - 1];
+  const X = (t: number) => L + ((t - t0) / Math.max(1, t1 - t0)) * pw;
+  const Y = (v: number) => T + ph - ((v - lo) / (hi - lo)) * ph;
+  // grid + y labels
+  c.textAlign = 'right';
+  c.textBaseline = 'middle';
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    const y = Math.round(Y(v)) + 0.5;
+    c.strokeStyle = GRID;
+    c.beginPath();
+    c.moveTo(L, y);
+    c.lineTo(w - R, y);
+    c.stroke();
+    c.fillStyle = TEXT;
+    c.fillText(fmt(v), L - 4, y);
+  }
+  // axes
+  c.strokeStyle = AXIS;
+  c.beginPath();
+  c.moveTo(L + 0.5, T);
+  c.lineTo(L + 0.5, T + ph + 0.5);
+  c.lineTo(w - R, T + ph + 0.5);
+  c.stroke();
+  // x labels: start, middle, end
+  c.textBaseline = 'top';
+  c.fillStyle = TEXT;
+  const xl = [0, Math.floor((n - 1) / 2), n - 1];
+  xl.forEach((i, k) => {
+    c.textAlign = k === 0 ? 'left' : k === 2 ? 'right' : 'center';
+    c.fillText(relTime(o.now - o.times[i]), X(o.times[i]), T + ph + 3);
+  });
+  // reference line
+  if (o.ref) {
+    const y = Math.round(Y(o.ref.v)) + 0.5;
+    c.setLineDash([3, 3]);
+    c.strokeStyle = TEXT;
+    c.beginPath();
+    c.moveTo(L, y);
+    c.lineTo(w - R, y);
+    c.stroke();
+    c.setLineDash([]);
+    c.textAlign = 'right';
+    c.textBaseline = 'bottom';
+    c.fillText(o.ref.label, w - R, y - 1);
+  }
+  // series
+  const nb = series.filter((s) => s.bars).length;
+  let bi = 0;
+  const bw = Math.max(1, (pw / n) * 0.8);
+  for (const s of series) {
+    c.strokeStyle = c.fillStyle = s.color;
+    if (s.bars) {
+      const sub = bw / Math.max(1, nb);
+      s.values.forEach((v, i) => {
+        if (!Number.isFinite(v)) return;
+        const x = X(o.times[i]) - bw / 2 + bi * sub;
+        const y = Y(Math.max(lo, v));
+        c.fillRect(Math.max(L + 1, x), y, Math.max(1, sub - (nb > 1 ? 0.5 : 0)), Y(Math.max(lo, 0)) - y);
+      });
+      bi++;
+      continue;
+    }
+    c.lineWidth = 2;
+    c.lineJoin = 'round';
+    c.beginPath();
+    let started = false;
+    s.values.forEach((v, i) => {
+      if (!Number.isFinite(v)) return;
+      if (!started) c.moveTo(X(o.times[i]), Y(v));
+      else c.lineTo(X(o.times[i]), Y(v));
+      started = true;
+    });
+    c.stroke();
+    c.lineWidth = 1;
+    const lv = s.values[s.values.length - 1];
+    if (Number.isFinite(lv)) {
+      c.beginPath();
+      c.arc(X(t1), Y(lv), 2.5, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  // title + legend
+  c.textBaseline = 'top';
+  c.textAlign = 'left';
+  let lx = L;
+  if (o.title) {
+    c.fillStyle = '#e8dcc4';
+    c.fillText(o.title, lx, 2);
+    lx += c.measureText(o.title).width + 12;
+  }
+  if (series.length > 1)
+    for (const s of series) {
+      c.fillStyle = s.color;
+      c.fillRect(lx, 5, 8, 3);
+      c.fillStyle = TEXT;
+      c.fillText(s.label, lx + 11, 2);
+      lx += c.measureText(s.label).width + 24;
+    }
+}
+
+/** Minimal sparkline (no axes): line + end dot, green if up over the window, red if down. */
+export function sparkline(cv: HTMLCanvasElement, values: number[]) {
+  const P = prep(cv);
+  if (!P) return;
+  const { c, w, h } = P;
+  const v = values.filter((x) => Number.isFinite(x));
+  if (v.length < 2) {
+    c.strokeStyle = GRID;
+    c.beginPath();
+    c.moveTo(2, h / 2 + 0.5);
+    c.lineTo(w - 2, h / 2 + 0.5);
+    c.stroke();
+    return;
+  }
+  let lo = Math.min(...v);
+  let hi = Math.max(...v);
+  if (hi - lo < 1e-9) (hi += 0.5), (lo -= 0.5);
+  const X = (i: number) => 2 + (i / (v.length - 1)) * (w - 6);
+  const Y = (x: number) => 2 + (h - 4) - ((x - lo) / (hi - lo)) * (h - 4);
+  const col = v[v.length - 1] > v[0] * 1.02 ? '#5dd36a' : v[v.length - 1] < v[0] * 0.98 ? '#e06a5a' : '#c9b38a';
+  c.strokeStyle = c.fillStyle = col;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  v.forEach((x, i) => (i ? c.lineTo(X(i), Y(x)) : c.moveTo(X(i), Y(x))));
+  c.stroke();
+  c.beginPath();
+  c.arc(X(v.length - 1), Y(v[v.length - 1]), 2, 0, Math.PI * 2);
+  c.fill();
+}
