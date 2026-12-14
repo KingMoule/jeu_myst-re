@@ -9,10 +9,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Vault QoL: crafting stations pull missing inputs from the Vault; per-tab names; drag & drop between grids.
 
 ## Content
+- [ ] Herbalism/Alchemy goals in the onboarding chain; more tonic types (resist, regen) and potion hotbar slot.
 - [ ] Contracts 2.0: higher-tier/gear contracts, reputation with patrons, weekly grand contract.
 - [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
 - [ ] Dungeons: instanced procedural floors under the realm; endless depth with scaling (the vertical endgame).
-- [ ] New skills: Herbalism + Alchemy (potions/buffs), Enchanting (reroll affixes with Rift Embers / essences),
+- [ ] New skills: Enchanting (reroll affixes with Rift Embers / essences),
       Runecraft? Farming/housing (Stardew-ish plot outside town)?
 - [ ] Item sets and unique legendaries with special powers.
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
@@ -38,6 +39,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.7 — Herbalism + Alchemy: herb patches per zone, Alembic, healing draughts and timed tonics; agents use them.
 - [x] v0.6.1 — Quiet ground near T1 nodes/town gate, coarse offline rifts, market input guards.
 - [x] v0.6 — Adventurer profiles (levels, gear, purse bracket, activity, recent deeds) and whispers with replies.
 - [x] v0.5.1 — QA: scenario + 30-day economy tests; fixed NaN beliefs, agents in walls, buy rounding leak, ledger gaps.
