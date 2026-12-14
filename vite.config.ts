@@ -9,6 +9,6 @@ export default defineConfig({
   base: './',
   build: { target: 'es2022' },
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  // simulation-heavy tests can be slow on busy CI runners
-  test: { testTimeout: 30_000, setupFiles: ['tests/setup.ts'] },
+  // simulation-heavy tests can be slow on busy CI runners; agent worktrees under .claude/ are other checkouts
+  test: { testTimeout: 30_000, setupFiles: ['tests/setup.ts'], exclude: ['**/node_modules/**', '**/dist/**', '.claude/**'] },
 });
