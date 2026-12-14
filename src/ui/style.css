@@ -188,6 +188,9 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 #profile .pf-slot { border: 1px solid #3a3226; padding: 2px 4px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #profile .pf-slot.empty { color: #5a5040; }
 #profile .pf-deeds { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.4; }
+#profile .pf-link { color: #cfe3ff; cursor: pointer; text-decoration: underline dotted; }
+#profile .pf-goalbar { height: 4px; background: #2a2418; border-radius: 2px; margin: 2px 0 4px; overflow: hidden; }
+#profile .pf-goalbar > div { height: 100%; background: #d8b35a; }
 #profile .pf-deeds .t { color: #8a7c60; font-size: 10px; margin-right: 3px; }
 #profile .pf-whisper { margin-top: 8px; gap: 4px; }
 #profile .pf-whisper input { flex: 1; }

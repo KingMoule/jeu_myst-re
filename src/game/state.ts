@@ -97,6 +97,27 @@ export interface AgentState {
   deeds?: { t: number; text: string }[];
   /** Deepest Hollow Stair floor reached (abstract delves). */
   deepest?: number;
+  /** Opinion of other adventurers (agent id) and of the player ('player'), -100..100, small & bounded (bonds.ts). */
+  bonds?: Record<string, number>;
+  /** Long-term "saving for X" goal (bonds.ts). */
+  goal?: AgentGoal;
+  /** World time before which this adventurer won't send the player another gift. */
+  giftAt?: number;
+}
+
+/** A long-term goal: save gold for a commissioned piece of gear, or stockpile a material. */
+export interface AgentGoal {
+  kind: 'gear' | 'mat';
+  label: string;
+  set: number;
+  /** gear: gold to save, and what gets commissioned. */
+  gold?: number;
+  base?: string;
+  tier?: number;
+  ilvl?: number;
+  /** mat: material and quantity to hold. */
+  mat?: string;
+  qty?: number;
 }
 
 export interface Order {

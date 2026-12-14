@@ -313,7 +313,8 @@ export class Parties {
     if (!near.length) return;
     // guildmates prefer to group together
     const lg = this.sim.guilds?.guildOf(leader.id);
-    const key = (a: AgentState) => dist(a.x, a.y, leader.x, leader.y) - (lg && this.sim.guilds.guildOf(a.id) === lg ? 12 : 0);
+    // ... and friends reach further for each other
+    const key = (a: AgentState) => dist(a.x, a.y, leader.x, leader.y) - (lg && this.sim.guilds.guildOf(a.id) === lg ? 12 : 0) - this.sim.bonds.partyBonus(leader, a);
     near.sort((x, y) => key(x) - key(y));
     const want = this.r.int(1, 3);
     this.form([leader, ...near.slice(0, want)]);
@@ -331,6 +332,7 @@ export class Parties {
     const color = PARTY_COLORS.find((c) => !used.has(c)) ?? this.r.pick(PARTY_COLORS);
     const p: Party = { id: this.nextId++, members: members.map((a) => a.id), color, goal, formedAt: g.now, until: g.now + this.r.range(300, 720), focus: null, engaged: false, lastChat: -999 };
     this.list.push(p);
+    this.sim.bonds?.onParty(members);
     for (const a of members) {
       this.byMember.set(a.id, p);
       a.task = { kind: goal === 'rift' ? 'rift' : 'fight', until: goal === 'rift' ? R.closesAt : p.until };
@@ -368,6 +370,7 @@ export class Parties {
   // ------------------------------------------------------------ events from the sim / game
   /** A monster died: party members nearby get a share of the XP; elite gold is split. */
   onKill(killer: Ref, m: Monster) {
+    this.sim.bonds?.onKill(killer, m);
     const p = this.partyOf(killer);
     if (!p || m.boss) return;
     const kpos = this.g.posOf(killer) ?? { x: m.x, y: m.y };
@@ -450,6 +453,7 @@ export class Parties {
     const p = inv.party;
     p.members.push('player');
     this.byMember.set('player', p);
+    this.sim.bonds?.onPlayerJoined(this.agentsOf(p));
     p.until = Math.max(p.until, this.g.now + 300);
     const mate = this.r.pick(this.agentsOf(p));
     this.g.toast(`You joined ${this.leaderAgent(p)?.name ?? 'a'}'s party`, PARTY_CHAT_COLOR);

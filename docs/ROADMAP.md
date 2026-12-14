@@ -19,9 +19,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 ## Simulation / MMO feel
 - [ ] Tune parties: more 3–4 member groups, fewer elite engagements per minute; party loot rolls.
-- [ ] Friendship/rivalry memory from whispers and shared fights (builds on deeds + whisper replies).
 
-- [ ] Agents with long-term goals and memory (e.g., "saving for X", rivalries, friendships with the player).
+- [ ] Bonds 2.0: grudges that lead to duels/contests, friends lending gold, goals for houses/guild halls.
 - [ ] Agents that specialize over time and change personality (gatherer → merchant).
 - [ ] Market manipulation by merchant agents (cornering a material) and player-visible consequences.
 - [ ] Low-tier demand: new agents keep arriving and buy starter goods; tune T1 prices.
@@ -38,6 +37,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.21 — Bonds: agent opinion maps (friends/rivals/player), greetings, gifts, rival undercuts, saving goals (ledger `commissions`).
 - [x] v0.20 — Attunements: per-weapon-family 3×2 trees (18 nodes), points from combat level, re-attune gold sink.
 - [x] v0.19.1 — QA on vault crafting, checkpoints, biomes, contracts 2.0; agents and broken gear.
 - [x] v0.19 — Contracts 2.0: patron reputation tiers, personal commissions (T2–T4 goods, draughts), weekly Grand Contract.

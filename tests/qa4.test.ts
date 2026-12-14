@@ -42,7 +42,7 @@ describe('QA4: player-founded guilds', () => {
   it('refuses bad names, taken names and empty purses without touching gold or the ledger', () => {
     const g = warmed();
     const G = g.sim.guilds;
-    const taken = G.list[0].name;
+    const taken = (G.list.find((gd) => gd.name.length <= 24) ?? G.list[0]).name;
     g.p.gold = PLAYER_FOUND_FEE * 3;
     const u0 = unaccounted(g);
     expect(G.found('!!')).toMatch(/name/);
