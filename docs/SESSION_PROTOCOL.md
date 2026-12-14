@@ -22,16 +22,37 @@ never-ending, save compatibility, immutable content IDs).
 
 ## 1. Orient (keep it short)
 - Read CLAUDE.md, docs/ROADMAP.md, the last 3 entries of docs/DEVLOG.md. `npm ci`, then `npm test`.
+- Look at the game: `npm run shot` (see "Visual QA") and Read a few of the PNGs. Note what looks broken, ugly or
+  confusing: it feeds the Polish lane.
 - If main is red (tests, build or the last deploy run failed), fixing it is the first job.
 
 ## 2. Plan
-- SINGLE: the top unchecked roadmap item, or a more valuable fix/feature.
-- NIGHT: pick 2-4 independent items that touch mostly different files, plus one QA item (below). Prefer meaningful
+- SINGLE: the top unchecked roadmap item, or a more valuable fix/feature. If the latest docs/DEVLOG.md entry is not
+  a `Polish:` entry, make this session's item a Polish item instead (so polish ships at least every other session).
+- NIGHT: pick 2-4 independent items that touch mostly different files, plus one QA item and one Polish item (below). Prefer meaningful
   additions that make the game deeper and more fun (new systems, zones, skills, bosses, crafting tiers, events, richer
   simulated players, better feel/juice/UX) over tiny tweaks, but every PR must be complete and tested.
 - Nobody playtests the game but you: the QA item hunts bugs and regressions in recently merged code. It writes
   scenario tests that drive `Game`/`Sim` headlessly (new player flow, combat, gathering, crafting, market, save/load,
   offline catch-up, long simulations) and fixes what it finds.
+
+### Polish lane (owner request, 2026-12-14: constant improvement of the graphics, the UI/UX and the general look)
+- Every session ships polish. Graphics: 3D models, lighting, materials, effects, animation, camera feel. UI/UX: panel
+  layout, readability, typography, icons, tooltips, feedback on actions, onboarding, flows that take too many clicks,
+  mobile. Feel: juice, transitions, sound.
+- Sources: the roadmap's Polish section, and what you see in the shots. Fix one thing well, or a few small ones.
+- Refine, don't restyle wholesale: the owner likes the game's general look. English text, no new runtime deps.
+- Take shots before and after (`npm run shot`, `--eval` to stage the scene) and Read them; no page errors; the
+  classic 2D (`classic-2d.png`) and phone (`mobile.png`) views must still look right.
+- Its DEVLOG entry title starts with `Polish:`.
+
+### Visual QA (`npm run shot`)
+- Headless Chromium screenshots of a fresh character (fresh profile: no save is touched) into `shots/`: `town`,
+  `wild`, `panel-*` (character, bags, skills, realm), `mobile`, `classic-2d`, plus `custom` with
+  `--eval "<js>"` (stage anything through `window.__game` / `window.__renderer`). `--views town,wild` limits the set.
+  It also prints page errors: any error there is a bug to fix (a throwing frame once froze the game).
+- First run in a fresh environment: if no Chromium is found, `npx playwright-core install --with-deps chromium`. If
+  that is impossible here, carry on with tests only and say so in the DEVLOG entry.
 
 ## 3. Subagents (NIGHT mode; optional in SINGLE)
 - Use the Agent tool to run subagents **in parallel** (send several Agent calls in one message). Give each its own
@@ -40,7 +61,7 @@ never-ending, save compatibility, immutable content IDs).
   rules (save compat + migrations, immutable content IDs, English text, original design, no runtime deps), the tests to
   add, and: "run `npm test && npm run build` in your worktree, commit locally, do NOT push, do NOT edit package.json's
   version, docs/ROADMAP.md or docs/DEVLOG.md; report what changed and a 3-line devlog note".
-- Useful roles: feature implementer (one per item), QA/bug hunter, economy balancer (`DIAG=1 npx vitest run
+- Useful roles: feature implementer (one per item), polisher (graphics/UI/UX, uses `npm run shot`), QA/bug hunter, economy balancer (`DIAG=1 npx vitest run
   tests/diag.test.ts`), reviewer (reads a finished diff before you merge it and reports bugs).
 - You, the lead, own all remote git operations, version bumps, ROADMAP/DEVLOG, conflict resolution and merges.
 

@@ -558,6 +558,10 @@ export class Renderer implements Host3D {
     }
     const s = this.scale;
     const three = this.three;
+    // a frame that threw may have left the context mid-save: start clean
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = false;
     if (three) {
       // the camera shakes instead of the overlay
@@ -930,7 +934,7 @@ export class Renderer implements Host3D {
       ctx.strokeStyle = n.def.id === 'fish_glow' ? 'rgba(120,255,230,0.8)' : 'rgba(230,245,255,0.7)';
       ctx.lineWidth = 1.5;
       for (let i = 0; i < 2; i++) {
-        const ph = (this.t * 0.7 + i * 0.5) % 1;
+        const ph = (((this.t * 0.7 + i * 0.5) % 1) + 1) % 1;
         ctx.globalAlpha = 1 - ph;
         ctx.beginPath();
         ctx.ellipse(sx, sy, s * 0.15 + ph * s * 0.35, s * 0.07 + ph * s * 0.15, 0, 0, Math.PI * 2);

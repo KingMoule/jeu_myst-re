@@ -3,8 +3,10 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
+- [ ] Flaky test: seasons3 "a day of Sapwake keeps Sapgold Bead off its vendor floor" still fails ~1 run in 3 of the
+  full parallel suite (passes alone, even seeded): find the remaining wall-clock/real-time dependency.
 
-## Graphics (owner request: polished, modern 3D that keeps the general look)
+## Polish: graphics, UI/UX, general look (owner request: constant improvement, every session)
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.
 - [ ] Weapons in 3D (weaponOverlay is still a flat 2D overlay): a small voxel weapon in hand, swinging.
@@ -14,6 +16,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Effects in 3D (hits, level-ups, gathering chips) instead of 2D fx; idle bob / attack lunge for models.
 - [ ] Dungeon: stairs, chests and props as 3D models (now painted on the ground layer); torch shadows.
 - [ ] Phones: check 3D performance (adaptive quality steps down) and pinch zoom.
+- [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).
+- [ ] Name-tag clutter: monster/adventurer labels overlap in busy spots (fade or hide far/duplicate ones, stack).
+- [ ] Hover feedback in 3D: highlight the model or node under the cursor (rim glow), clearer click targets.
+- [ ] UI pass: one type scale, consistent panel headers, spacing and buttons across panels.
+- [ ] Tooltips: compare with equipped gear, clearer stat colours, key hints.
+- [ ] HUD feel: animated bars, XP/level popups, clearer low-health feedback.
+- [ ] Onboarding: point at the current goal's target in the world (marker/arrow).
+- [ ] Phone layout: bigger touch targets, panels that fit 390px wide.
+- [ ] Accessibility: UI scale setting, rarity readable without colour.
+- [ ] Sound polish: soft UI clicks, ambient loops per zone.
 
 
 

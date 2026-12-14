@@ -382,3 +382,14 @@
 - Adaptive quality (pixel ratio, shadow map, then shadows off) when frames stay slow; WebGL missing -> classic 2D.
   Settings: "Classic 2D graphics". Picking unprojects onto the ground plane (checked: clicking a tree starts chopping).
 - The 7-day catch-up test got a 60s timeout (it takes ~25s when the whole suite runs in parallel).
+
+## v0.41.1 — 2026-12-14 — Fix: first-frame freeze; visual QA tool; polish lane
+- The first animation frame could get a negative dt (its timestamp precedes the boot clock); with a fishing spot in
+  view, a negative ripple radius threw inside render() and the loop, which rescheduled itself last, stopped: frozen
+  game. dt is clamped, the loop schedules itself first, render/UI errors are caught and logged once, the 2D context is
+  reset each frame, and the ripple phase stays in [0, 1).
+- `npm run shot` (scripts/shot.mjs, playwright-core): headless screenshots of a fresh character (town, wild, panels,
+  phone, classic 2D, staged `--eval` scenes) and the page errors. Cloud sessions can now look at the game.
+- Owner request: constant polish of graphics, UI/UX and the general look. SESSION_PROTOCOL gets a Polish lane (every
+  NIGHT session, every other SINGLE session; `Polish:` devlog entries), CLAUDE.md pillar 7, the /dev skill too.
+

@@ -55,8 +55,10 @@
 1. `git pull`, read `docs/ROADMAP.md` (pick the top unchecked item, or the most valuable small one) and the latest
    entries of `docs/DEVLOG.md`.
 2. Create a branch `feat/<short-name>`. Implement a small vertical slice. Keep it fun, readable, original.
-3. `npm test` and `npm run build` must pass. For gameplay/visual changes, run the dev server and look at it in the
-   browser (preview tools) — check the console for errors.
+3. `npm test` and `npm run build` must pass. For gameplay/visual changes, look at the game: the dev server in the
+   browser (preview tools) locally, or `npm run shot` (headless screenshots into `shots/`, then Read the PNGs) —
+   check for console/page errors.
+   Every session also ships polish (graphics, UI/UX, general look): see "Polish lane" in docs/SESSION_PROTOCOL.md.
 4. If the economy changed, run `DIAG=1 npx vitest run tests/diag.test.ts` and sanity-check prices/gold flows.
 5. Update `docs/ROADMAP.md` (check off / add ideas) and append a short entry to `docs/DEVLOG.md`.
 6. Bump `version` in package.json (minor for features, patch for fixes).
@@ -81,3 +83,5 @@ All of them follow the loop above and must stay spoiler-free toward the owner.
 5. **Endless** — horizontal content first (new zones, skills, systems), then vertical (higher tiers, prestige-like
    loops) — never a final boss that "ends" the game.
 6. **Respect the player's time** — the world keeps living offline; no punishment for absence; clear goals.
+7. **Polished and modern** — constant improvement of the graphics, the UI/UX and the general look (owner request),
+   refining the game's own look rather than replacing it.
