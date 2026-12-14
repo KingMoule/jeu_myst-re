@@ -63,3 +63,14 @@ describe('ambient particles', () => {
     expect(particleScale(ps[0])).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe('lanterns', () => {
+  it('come out after dusk and reach full glow deep in the night', async () => {
+    const { lanternGlow } = await import('../src/render/renderer');
+    expect(lanternGlow(0)).toBe(0);
+    expect(lanternGlow(0.4)).toBe(0);
+    expect(lanternGlow(0.55)).toBeGreaterThan(0);
+    expect(lanternGlow(0.55)).toBeLessThan(1);
+    expect(lanternGlow(1)).toBe(1);
+  });
+});

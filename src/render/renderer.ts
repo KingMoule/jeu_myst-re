@@ -4,7 +4,7 @@ import { MAT, RARITY_COLORS } from '../data/items';
 import type { Game, Monster } from '../game/game';
 import type { AgentState } from '../game/state';
 import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type Station } from '../game/world';
-import { herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
+import { fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
 import { drawGatheringGround } from './gathering';
@@ -22,10 +22,29 @@ import { wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { Color } from 'three';
 import { World3D, type Host3D } from './three/world3d';
-import type { VoxelOpts } from './three/voxel';
+import { PX, type VoxelOpts } from './three/voxel';
 import { heldAngle, heldSprite, toolKind, weaponKind, type HeldKind } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
 import { BASE } from '../data/items';
+
+/** A hand lantern carried after dark: rows top (handle) to bottom, handle at row 0, column 1. */
+const LANTERN_ROWS = ['.k.', 'kyk', 'yYy', 'kyk', 'kkk'];
+const LANTERN_PAL = { k: '#3a3028', y: '#ffb347', Y: '#fff3b0' };
+/** How dark it must be before lanterns come out, and how quickly they reach full glow. */
+const LANTERN_FROM = 0.4;
+const LANTERN_RAMP = 0.35;
+
+/** Stable 0..1 from a string (who carries a lantern). */
+function hash01(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 1000) / 1000;
+}
+
+/** Lantern glow strength for a night factor (0 by day, 1 deep in the night). */
+export function lanternGlow(night: number): number {
+  return Math.max(0, Math.min(1, (night - LANTERN_FROM) / LANTERN_RAMP));
+}
 
 /** Chip colors for a gathering node id (wood, stone and ore, leaves and petals, water). */
 export function chipColors(id?: string): string[] {
@@ -143,6 +162,8 @@ export class Renderer implements Host3D {
   private night = 0;
   /** Highlight applied by drawSprite to the thing under the cursor (0 = none). */
   private hl = 0;
+  private lanternTint = new Color();
+  private glowDisc: HTMLCanvasElement | null = null;
   /** Effects already turned into 3D particles. */
   private fxSeen = new WeakSet<object>();
   /** What a click would hit right now (a monster or a gathering node), for the hover highlight. */
@@ -1418,6 +1439,7 @@ export class Renderer implements Host3D {
     const held = gathering ? toolKind(gathering, wk) : wk;
     const tint = p.equip.weapon && held === wk ? RARITY_COLORS[p.equip.weapon.rarity] : '#ccc';
     this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint);
+    this.lantern(p.x + lx, p.y + ly, g.face, 0);
     if (g.action?.type === 'gather' && g.action.node.def.skill === 'fishing') {
       const n = g.action.node;
       const [ax, ay] = this.worldToScreen(p.x + g.face * 0.3, p.y - 0.8);
@@ -1475,6 +1497,7 @@ export class Renderer implements Host3D {
     const swing = busy ? Math.max(0, Math.sin(this.t * 8 + a.x * 3)) : 0;
     const aHeld = rt?.node ? toolKind(rt.node.def.skill, wk) : wk;
     this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
+    if (!al && hash01(a.id) < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10);
     if (g.s.settings.showNames) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
@@ -1542,6 +1565,52 @@ export class Renderer implements Host3D {
     const pl = this.g.level('combat');
     const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
     if (m.boss || this.zoom > 2.0) this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m));
+  }
+
+  /** After dark, a lantern swinging in the off hand and a warm pool of light on the ground around it. */
+  private lantern(x: number, y: number, face: number, seed: number) {
+    const k = this.g.delve ? 0 : lanternGlow(this.night);
+    if (k <= 0) return;
+    const lx = x - face * 0.27;
+    const ly = y + 0.04;
+    const h = 0.4 + Math.sin(this.t * 4 + seed) * 0.015;
+    const sway = Math.sin(this.t * 2.3 + seed) * 0.16;
+    const spr = fromMatrix('lantern', LANTERN_ROWS, LANTERN_PAL);
+    if (this.three) {
+      // the handle (row 0, column 1) is the pivot; tinted past white so the glass glows in the dark
+      this.three.held(spr, lx, ly, h + 0.32, sway, 0, 4.5 * PX, 0.1, this.lanternTint.setScalar(1 + 1.6 * k));
+      this.onGround((ctx, s) => {
+        const [sx, sy] = this.worldToScreen(lx, ly);
+        const r = s * 1.5;
+        ctx.globalAlpha = 0.85 * k;
+        ctx.drawImage(this.glowDiscCanvas(), sx - r, sy - r * 0.8, r * 2, r * 1.6);
+        ctx.globalAlpha = 1;
+      });
+      return;
+    }
+    const z = this.zoom;
+    const [sx, sy] = this.worldToScreen(lx, ly, h + 0.32);
+    this.ctx.save();
+    this.ctx.translate(sx, sy);
+    this.ctx.rotate(-sway);
+    this.ctx.drawImage(spr, -(spr.width * z) / 2, -z, spr.width * z, spr.height * z);
+    this.ctx.restore();
+    this.glows.push({ x: sx, y: sy + 2.5 * z, r: this.scale * 1.2, rgb: '255,170,80', k: 0.75 * k });
+  }
+
+  /** A soft warm disc (cached) for lantern light on the ground. */
+  private glowDiscCanvas(): HTMLCanvasElement {
+    if (this.glowDisc) return this.glowDisc;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d')!;
+    const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,190,110,0.85)');
+    gr.addColorStop(0.35, 'rgba(255,160,70,0.35)');
+    gr.addColorStop(1, 'rgba(255,140,60,0)');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 64, 64);
+    return (this.glowDisc = c);
   }
 
   /** A melee monster's hop toward its target right after it strikes. */

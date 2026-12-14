@@ -733,7 +733,7 @@ export class World3D {
    * A held item (weapon, tool) as a thin voxel model rotated by `angle` (counter-clockwise, in the sprite plane)
    * around its grip (`pivX`, `pivY` in model units), with the grip at height `h` tiles over (x, y), `dz` in front.
    */
-  held(spr: HTMLCanvasElement, x: number, y: number, h: number, angle: number, pivX: number, pivY: number, dz: number) {
+  held(spr: HTMLCanvasElement, x: number, y: number, h: number, angle: number, pivX: number, pivY: number, dz: number, tint?: THREE.Color) {
     if (!spr.width || !spr.height) return;
     const geo = voxelGeometry(spr, { maxHalf: 1 });
     // rotate around the grip in sprite space, then stretch like every standing model, then place
@@ -741,7 +741,7 @@ export class World3D {
     this.m4.premultiply(this.m4b.makeRotationZ(angle));
     this.m4.premultiply(this.m4b.makeScale(1, VS, 1));
     this.m4.premultiply(this.m4b.makeTranslation(x, this.groundAt(x, y) + h * VS, y + dz));
-    this.instance(geo);
+    this.instance(geo, tint);
   }
 
   private instance(geo: THREE.BufferGeometry, tint?: THREE.Color) {
