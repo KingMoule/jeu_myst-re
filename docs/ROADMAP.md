@@ -74,7 +74,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   wall faces darken at the foot. Vertex colours only: no extra draw calls, works at every quality level and at night.
 - [ ] Ambient occlusion 2: crease AO inside voxel models (where a column steps in), contact shade under trees and rocks
   (decor), a soft dark ring under hovering monsters.
-- [ ] Water polish: shore foam, lava glow (emissive), ripples as 3D rings.
+- [x] v0.70.0 — Water polish: shore foam in the water shader (per-world shore depth field, water.ts, no extra draw
+  call), ripples as pixel rings (one instanced mesh: fishing spots, catches, fish rising), emissive lava with veins,
+  warm lights and embers (zone 3), less sky reflection at night. Extras drop at low adaptive quality.
+- [ ] Water polish 2: wakes behind adventurers wading/ferrying, rain rings when weather exists, lava in the dungeon?
 - [x] v0.61.0 — Effects in 3D: voxel particles (one draw call, render/three/debris.ts) for monster deaths (in the
   monster's color, also kills by adventurers), gathering chips (wood, stone and ore, petals, splashes) and level-up
   sparks; classic 2D gets matching chips. Attack lunge shipped in v0.60.0.

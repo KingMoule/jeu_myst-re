@@ -2,18 +2,18 @@
  * The 3D view (WebGL, Three.js). It sits under the 2D canvas, which keeps drawing the overlays (names, bars, text,
  * effects) at positions projected through this camera. What it draws:
  *  - terrain chunks: a height-shaped mesh (shores slope into water, walls stand up) wearing the 2D tile art;
- *  - a glossy water sheet, town buildings (buildings3d.ts), and
+ *  - a glossy water sheet (shore foam, ripples: water.ts), glowing lava, town buildings (buildings3d.ts), and
  *  - every sprite the 2D code draws through Renderer.drawSprite, turned into a voxel model (voxel.ts) and instanced.
  * So anything new drawn with drawSprite shows up in 3D with no extra work.
  */
 import * as THREE from 'three';
 import { MAP_H, MAP_W, T, type Station, type World } from '../../game/world';
-import { DT_ROCK, DT_WALL } from '../../game/dungeon';
 import { buildStation, castsContactShade, chimneyOf, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
 import { windowGlow, type Daylight } from '../daylight';
+import { blockHeight, cornerHeight, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, shoreField, ticks, WATER_Y, type LavaPool } from './water';
 
 /** Lamps and braziers that get a real light (the nearest to the view centre); the rest only glow. */
 const LAMP_LIGHTS = 4;
@@ -29,22 +29,10 @@ export interface Host3D {
 
 const FOV = 30;
 const BOTTOM = -0.5;
-const WATER_Y = -0.13; // corners with 3+ water tiles around them dip under: shores follow the tiles
 const MAX_CHUNKS = 64;
 const GROUND_RES = 2; // ground texture upscale: crisp tile art under linear filtering
-
-function groundHeight(t: number): number {
-  if (t === T.WATER) return -0.24;
-  if (t === T.DEEP) return -0.5;
-  return 0;
-}
-/** Tiles that stand up as blocks: their top height in world units (0 = flat ground). */
-function blockHeight(t: number): number {
-  if (t === T.WALL) return 0.7 * VS;
-  if (t === DT_WALL || t === DT_ROCK) return 0.55 * VS;
-  if (t === T.BRIDGE) return 0.07;
-  return 0;
-}
+/** Ripples alive at once (one draw call). */
+const RIPPLES = 32;
 
 /** Things held in a hand: thin, and no contact shading (their lowest pixel is not on the ground). */
 const HELD: VoxelOpts = { maxHalf: 1, ao: false };
@@ -119,6 +107,106 @@ function waterNormals(): THREE.CanvasTexture {
   return t;
 }
 
+/**
+ * Shore foam, drawn by the water's own shader from the shore field (water.ts: water depth over the ground per texel):
+ * a soft line where the water meets the land that laps in and out, and a thin wave washing in from further out.
+ * Sampled on the art's pixel grid (16 per tile) so it reads as pixels like the rest of the world. No extra draw call.
+ */
+const FOAM_DECL = `
+uniform sampler2D uShore;
+uniform vec2 uShoreSize;
+uniform vec2 uFoam; // strength (0 = off), time
+varying vec2 vShoreP;
+`;
+const FOAM_FRAG = `
+float shoreFoam = 0.0;
+if (uFoam.x > 0.0) {
+  vec2 sp = (floor(vShoreP * 16.0) + 0.5) / 16.0;
+  float depth = texture2D(uShore, sp / uShoreSize).r * ${SHORE_DEPTH.toFixed(3)};
+  float ft = uFoam.y;
+  float n = (sin(sp.x * 1.7 + sp.y * 1.3 + ft * 0.7) + sin(sp.x * 4.3 - sp.y * 3.7 - ft * 1.1) * 0.5) / 1.5;
+  float reach = 0.025 + 0.01 * sin(ft * 1.3 + n * 1.5);
+  float edge = 1.0 - smoothstep(reach * 0.45, reach, depth);
+  float ph = fract(ft * 0.2 + n * 0.08);
+  float line = (1.0 - smoothstep(0.004, 0.012, abs(depth - (1.0 - ph) * 0.085))) * sin(ph * 3.14159) * 0.55;
+  shoreFoam = clamp(max(edge, line) * (0.8 + 0.2 * n), 0.0, 1.0) * uFoam.x;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.94, 1.0), shoreFoam * 0.8);
+  diffuseColor.a = mix(diffuseColor.a, 0.9, shoreFoam);
+}
+`;
+function addFoam(mat: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vShoreP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShoreP = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\n' + FOAM_DECL)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + FOAM_FRAG)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, shoreFoam);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - shoreFoam;');
+  };
+}
+
+/**
+ * Lava glows: the ground shader of a chunk with lava adds its own light (unlit-looking at night), with a slow pulse and
+ * hot veins drifting across it on the ground art's pixel grid. `lava` (vertex attribute) is 1 on lava tiles.
+ */
+function lavaShader(u: Record<string, THREE.IUniform>) {
+  return (sh: THREE.WebGLProgramParametersWithUniforms) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float lava;\nvarying float vLava;\nvarying vec2 vLavaP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLava = lava;\nvLavaP = position.xz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 uLava; // time, glow\nvarying float vLava;\nvarying vec2 vLavaP;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+if (vLava > 0.0) {
+  vec2 lp = (floor(vLavaP * 8.0) + 0.5) / 8.0;
+  float lt = uLava.x;
+  float f = sin(lp.x * 1.9 + lt * 0.5 + sin(lp.y * 1.3 + lt * 0.3) * 1.6) * sin(lp.y * 2.2 - lt * 0.4 + sin(lp.x * 1.1) * 1.3);
+  float hot = smoothstep(0.4, 0.85, f);
+  float pulse = 0.85 + 0.15 * sin(lt * 1.3 + lp.x * 0.35 + lp.y * 0.25);
+  totalEmissiveRadiance += vLava * uLava.y * (diffuseColor.rgb * pulse + vec3(1.0, 0.55, 0.12) * hot * 0.6);
+  diffuseColor.rgb *= 1.0 - 0.5 * vLava;
+}`,
+      );
+  };
+}
+
+/**
+ * Ripples: flat quads on the water drawing an expanding ring (and a smaller one trailing it), snapped to the art's pixel
+ * grid. Per instance `aRip`: age 0..1, strength, pixels across the radius.
+ */
+function rippleShader(sh: THREE.WebGLProgramParametersWithUniforms) {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec3 aRip;\nvarying vec3 vRip;\nvarying vec2 vRipP;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRip = aRip;\nvRipP = position.xz * 2.0;');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vRip;\nvarying vec2 vRipP;')
+    .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+{
+  vec2 rp = (floor(vRipP * vRip.z) + 0.5) / vRip.z;
+  float d = length(rp);
+  float age = vRip.x;
+  float r = 0.15 + 0.85 * (1.0 - (1.0 - age) * (1.0 - age));
+  float px = 1.0 / vRip.z;
+  float ring = 1.0 - smoothstep(px * 0.6, px * 1.6, abs(d - r));
+  float r2 = r - 0.32;
+  if (r2 > 0.05) ring = max(ring, (1.0 - smoothstep(px * 0.6, px * 1.6, abs(d - r2))) * 0.55);
+  diffuseColor.a *= ring * (1.0 - age) * vRip.y;
+  if (diffuseColor.a < 0.02) discard;
+}`,
+    );
+}
+
+/** A fish's splash. */
+const SPLASH = ['#d8ecff', '#ffffff', '#9cc8ec'];
+
 /** A soft sky for the water to mirror (only the water uses an environment). */
 function skyEnvironment(gl: THREE.WebGLRenderer): THREE.Texture {
   const c = document.createElement('canvas');
@@ -189,6 +277,23 @@ export class World3D {
   private camY = 0;
   private water: THREE.Mesh;
   private waterTex: THREE.CanvasTexture;
+  /** The shore field of the world the foam was built for (water.ts), and the water shader's foam uniforms. */
+  private shore: { world: World; tex: THREE.DataTexture } | null = null;
+  private foamU = { uShore: { value: null as THREE.Texture | null }, uShoreSize: { value: new THREE.Vector2(MAP_W, MAP_H) }, uFoam: { value: new THREE.Vector2() } };
+  /** Lava: glowing ground (shared by every lava chunk's shader), warm lights over the pools near the view, embers. */
+  private lavaU = { uLava: { value: new THREE.Vector2(0, 1) } };
+  private lavaCompile = lavaShader(this.lavaU);
+  private pools: LavaPool[] = [];
+  private lavaLight = new THREE.Color('#ff7a33');
+  private emberT = 0;
+  /** Ripples on the water: a fixed pool drawn as one instanced mesh. */
+  private ripples = new RipplePool(RIPPLES);
+  private ripMesh: THREE.InstancedMesh;
+  private ripAttr: THREE.InstancedBufferAttribute;
+  private ripTint = new THREE.Color();
+  private ripGlow = new THREE.Color('#78ffe6');
+  private plopT = 0;
+  private dt = 0;
   private terrain = new Map<number, { mesh: THREE.Mesh; used: number }>();
   private stations = new THREE.Group();
   /** Built stations, with their fade (buildings turn see-through while the player is behind them). */
@@ -286,6 +391,21 @@ export class World3D {
     this.water.receiveShadow = true;
     this.water.renderOrder = 1;
     this.scene.add(this.water);
+    addFoam(wm, this.foamU);
+    const rg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.ripAttr = new THREE.InstancedBufferAttribute(new Float32Array(RIPPLES * 3), 3);
+    this.ripAttr.setUsage(THREE.DynamicDrawUsage);
+    rg.setAttribute('aRip', this.ripAttr);
+    const rm = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+    rm.onBeforeCompile = rippleShader;
+    this.ripMesh = new THREE.InstancedMesh(rg, rm, RIPPLES);
+    this.ripMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.ripMesh.setColorAt(0, this.col.setRGB(1, 1, 1));
+    this.ripMesh.frustumCulled = false;
+    this.ripMesh.count = 0;
+    this.ripMesh.visible = false;
+    this.ripMesh.renderOrder = 1.5; // over the water, under the ground marks
+    this.scene.add(this.ripMesh);
     const dc = document.createElement('canvas');
     this.decalCtx = dc.getContext('2d')!;
     this.decalTex = new THREE.CanvasTexture(dc);
@@ -334,6 +454,8 @@ export class World3D {
     this.delve = delve;
     this.frameNo++;
     this.time += dt;
+    this.dt = dt;
+    this.ripples.step(dt);
     this.camX = camX;
     this.camY = camY;
     this.lampN = 0;
@@ -342,6 +464,7 @@ export class World3D {
     if (!delve) this.ambience(dt);
     this.adapt(dt);
     if (this.host.world !== this.world) this.resetWorld();
+    if (!delve && this.shore?.world !== this.world) this.buildShore();
     const cw = this.overlay.width;
     const ch = this.overlay.height;
     if (cw !== this.cw || ch !== this.ch) {
@@ -397,6 +520,11 @@ export class World3D {
     this.fadeOccluders(camX, camY, dt);
     this.lightWindows(day ? windowGlow(day.night) : 0);
     this.waterTex.offset.set(this.time * 0.012, this.time * 0.007);
+    // shore foam (off at the lowest quality); the sky in the water dims after dark; lava glows brighter at night
+    const night = day?.night ?? 0;
+    this.foamU.uFoam.value.set(this.shore && this.quality >= 1 ? 1 - 0.45 * night : 0, this.time); // softer by moonlight
+    (this.water.material as THREE.MeshStandardMaterial).envMapIntensity = 0.9 * (1 - 0.7 * night);
+    this.lavaU.uLava.value.set(this.time, 0.7 + 0.8 * night);
     for (const b of this.batches.values()) b.n = 0;
     this.ghostN = 0;
     this.beamN = 0;
@@ -468,7 +596,9 @@ export class World3D {
   }
 
   end() {
+    if (!this.delve) this.lavaLamps();
     this.placeLamps();
+    this.drawRipples();
     this.decalMesh.visible = this.decalUsed;
     if (this.decalUsed) this.decalTex.needsUpdate = true;
     this.decalWas = this.decalUsed;
@@ -607,6 +737,9 @@ export class World3D {
     this.world = this.host.world;
     this.built = [];
     this.smoke = [];
+    this.ripples.clear();
+    const w = this.world;
+    this.pools = lavaPools((x, y) => w.tile(x, y), MAP_W, MAP_H);
     for (const st of this.world.stations) {
       const o = buildStation(st, this.host.look(st), this.host.facade(st));
       if (!o) continue;
@@ -623,6 +756,19 @@ export class World3D {
     }
   }
 
+  /** The shore field the foam is drawn from, for the current world (kept while below ground: the water is hidden). */
+  private buildShore() {
+    const w = this.world;
+    if (!w) return;
+    this.shore?.tex.dispose();
+    const tex = new THREE.DataTexture(shoreField((x, y) => w.tile(x, y), MAP_W, MAP_H), MAP_W * SHORE_RES, MAP_H * SHORE_RES, THREE.RedFormat);
+    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    tex.unpackAlignment = 1;
+    tex.needsUpdate = true;
+    this.shore = { world: w, tex };
+    this.foamU.uShore.value = tex;
+  }
+
   private buildChunk(cx: number, cy: number): THREE.Mesh {
     const w = this.host.world;
     const map = new THREE.CanvasTexture(upscaled(this.host.ground(cx, cy), GROUND_RES));
@@ -635,14 +781,15 @@ export class World3D {
     const sh = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? 0 : shade[y * MAP_W + x]);
     // contact shading of a ground corner: darker where walls, rocks and houses stand around it
     const cao = (x: number, y: number) => CORNER_AO[sh(x - 1, y - 1) + sh(x, y - 1) + sh(x - 1, y) + sh(x, y)];
-    const th = (x: number, y: number) => {
-      const t = w.tile(x, y);
-      return blockHeight(t) ? 0 : groundHeight(t);
-    };
-    const corner = (x: number, y: number) => (th(x - 1, y - 1) + th(x, y - 1) + th(x - 1, y) + th(x, y)) / 4;
+    const tileAt = (x: number, y: number) => w.tile(x, y);
+    const corner = (x: number, y: number) => cornerHeight(tileAt, x, y);
+    // 1 on lava tiles (their shader glows), only kept for chunks with lava
+    const lava: number[] = [];
+    let hot = 0;
+    let anyLava = false;
     const U = (x: number) => (x - cx * CHUNK) / CHUNK;
     const V = (y: number) => 1 - (y - cy * CHUNK) / CHUNK;
-    const P = (x: number, h: number, y: number, u: number, v: number, k: number) => (pos.push(x, h, y), uv.push(u, v), col.push(k, k, k));
+    const P = (x: number, h: number, y: number, u: number, v: number, k: number) => (pos.push(x, h, y), uv.push(u, v), col.push(k, k, k), lava.push(hot));
     const tri = (a: number[], b: number[], c: number[]) => {
       for (const p of [a, b, c]) P(p[0], p[1], p[2], p[3], p[4], p[5] ?? 1);
     };
@@ -652,6 +799,8 @@ export class World3D {
         const t = w.tile(x, y);
         const bh = blockHeight(t);
         const [u0, u1, v0, v1] = [U(x), U(x + 1), V(y), V(y + 1)];
+        hot = t === T.LAVA ? 1 : 0;
+        if (hot) anyLava = true;
         if (!bh) {
           const a = [x, corner(x, y), y, u0, v0, cao(x, y)];
           const b = [x + 1, corner(x + 1, y), y, u1, v0, cao(x + 1, y)];
@@ -691,7 +840,13 @@ export class World3D {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map, vertexColors: true }));
+    const mat = new THREE.MeshLambertMaterial({ map, vertexColors: true });
+    if (anyLava) {
+      geo.setAttribute('lava', new THREE.Float32BufferAttribute(lava, 1));
+      mat.onBeforeCompile = this.lavaCompile;
+      mat.customProgramCacheKey = () => 'lava-ground';
+    }
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = blocks;
     return mesh;
@@ -762,15 +917,124 @@ export class World3D {
   }
 
   burst(x: number, y: number, h: number, colors: string[], o: BurstOpts, unlit = false) {
-    const floor = this.groundAt(x, y);
+    // over the water (a fish caught) the burst starts at the surface, with a ripple
+    const wet = this.wet(x, y);
+    const floor = wet ? WATER_Y : this.groundAt(x, y);
     const d = unlit ? this.sparks : this.debris;
     d.burst(x, floor + h * VS, y, colors, o);
     d.floorLast(o.n, floor);
+    if (wet) this.ripple(x, y, 1, 0.8, 1.3);
   }
 
-  /** Living touches: smoke from chimneys, fireflies over the grass near water at night. */
+  // ------------------------------------------------------------------ water and lava
+  /** Open water under world (x, y) (beyond the map edge too). */
+  private wet(x: number, y: number): boolean {
+    const t = this.host.world.tile(Math.floor(x), Math.floor(y));
+    return t === T.WATER || t === T.DEEP;
+  }
+
+  /**
+   * A ripple spreading on the water at world (x, y): `size` its diameter in tiles, `a` its strength, `life` seconds.
+   * Ignored off the water, far from the view, below ground and at the lowest quality.
+   */
+  ripple(x: number, y: number, size = 1, a = 0.7, life = 1.5, glow = false): boolean {
+    if (this.delve || this.quality < 1 || !this.wet(x, y)) return false;
+    if (Math.abs(x - this.camX) > 22 || Math.abs(y - this.camY) > 16) return false;
+    this.ripples.spawn(x, y, size, a, life, glow);
+    return true;
+  }
+
+  /**
+   * A fishing spot at world (x, y): rings spread from it steadily (`glow`: a shining spot). False when the 3D view
+   * cannot show them (a hole in the ice, the lowest quality): the caller then draws its 2D rings.
+   */
+  fishSpot(x: number, y: number, glow: boolean): boolean {
+    if (this.delve || this.quality < 1 || !this.wet(x, y)) return false;
+    if (ticks(this.time, this.dt, 1.1, (x * 0.37 + y * 0.61) % 1)) this.ripples.spawn(x, y, 1.25, glow ? 1 : 0.8, 1.8, glow);
+    return true;
+  }
+
+  /** Fish rising here and there on the water near the view: a ring, sometimes a little splash. */
+  private plops(dt: number) {
+    if (this.quality < 2 || (this.plopT -= dt) > 0) return;
+    this.plopT = 0.35 + Math.random() * 0.6;
+    for (let tries = 0; tries < 4; tries++) {
+      const x = this.camX + (Math.random() - 0.5) * 24;
+      const y = this.camY + (Math.random() - 0.5) * 16;
+      if (!this.wet(x, y)) continue;
+      const big = Math.random() < 0.2;
+      this.ripples.spawn(x, y, big ? 1.3 : 0.6 + Math.random() * 0.4, big ? 0.65 : 0.45, big ? 2 : 1.4);
+      if (big) {
+        this.debris.burst(x, WATER_Y + 0.02, y, SPLASH, { n: 4, speed: 0.45, up: 1.5, life: 0.55, size: 0.05 });
+        this.debris.floorLast(4, WATER_Y);
+      }
+      return;
+    }
+  }
+
+  private nearView(x: number, y: number, rx: number, ry: number): boolean {
+    return Math.abs(x - this.camX) < rx && Math.abs(y - this.camY) < ry;
+  }
+
+  /** Embers rising from the lava near the view. */
+  private embers(dt: number) {
+    if (this.quality < 2 || !this.pools.length || (this.emberT -= dt) > 0) return;
+    this.emberT = 0.06 + Math.random() * 0.12;
+    // a lava tile near the view, bigger pools more often (two passes: no allocation)
+    let tot = 0;
+    for (const p of this.pools) if (this.nearView(p.x, p.y, 16, 12)) tot += p.n;
+    if (!tot) return;
+    let k = Math.random() * tot;
+    for (const p of this.pools) {
+      if (!this.nearView(p.x, p.y, 16, 12) || (k -= p.n) > 0) continue;
+      const i = p.tiles[Math.floor(Math.random() * p.n)];
+      const x = (i % MAP_W) + Math.random();
+      const z = Math.floor(i / MAP_W) + Math.random();
+      this.sparks.emit({
+        x, y: -0.02, z, vx: (Math.random() - 0.5) * 0.15, vy: 0.35 + Math.random() * 0.35, vz: (Math.random() - 0.5) * 0.15,
+        t: 0, life: 1 + Math.random() * 1.2, size: 0.04 + Math.random() * 0.03, grav: -0.1, floor: -9, wob: 0.35,
+        blink: 7 + Math.random() * 5, spin: Math.random() * 6, r: 1.3, g: 0.45 + Math.random() * 0.3, b: 0.1,
+      });
+      return;
+    }
+  }
+
+  /** Warm light over the lava pools near the view (they join the lamps' light pool). */
+  private lavaLamps() {
+    for (const p of this.pools) if (this.nearView(p.x, p.y, 16, 12)) this.lamp(p.x, p.y, 0.7, this.lavaLight, Math.min(1, 0.45 + p.n * 0.05));
+  }
+
+  private drawRipples() {
+    const R = this.ripples;
+    const show = R.n > 0 && !this.delve && this.quality >= 1;
+    this.ripMesh.visible = show;
+    if (!show) return;
+    // they catch the light of the day (dim blue at night); a shining fishing spot keeps its glow
+    const night = this.day?.night ?? 0;
+    this.ripTint.setRGB(0.95 - 0.55 * night, 0.98 - 0.5 * night, 1 - 0.35 * night);
+    const a = this.ripAttr.array as Float32Array;
+    for (let i = 0; i < R.n; i++) {
+      const r = R.items[i];
+      this.v.set(r.x, WATER_Y + 0.004, r.z);
+      this.sc.set(r.size, 1, r.size);
+      this.m4.compose(this.v, this.q, this.sc);
+      this.ripMesh.setMatrixAt(i, this.m4);
+      this.ripMesh.setColorAt(i, r.glow ? this.ripGlow : this.ripTint);
+      a[i * 3] = r.t / r.life;
+      a[i * 3 + 1] = r.a;
+      a[i * 3 + 2] = r.size * 8; // art pixels (16 per tile) across the radius
+    }
+    this.ripMesh.count = R.n;
+    this.ripMesh.instanceMatrix.needsUpdate = true;
+    if (this.ripMesh.instanceColor) this.ripMesh.instanceColor.needsUpdate = true;
+    this.ripAttr.needsUpdate = true;
+  }
+
+  /** Living touches: smoke from chimneys, fish rising, embers over the lava, fireflies over the grass near water at night. */
   private ambience(dt: number) {
     if (this.quality <= 0) return;
+    this.plops(dt);
+    this.embers(dt);
     for (const c of this.smoke) {
       c.t -= dt;
       if (c.t > 0 || Math.abs(c.x - this.camX) > 22 || Math.abs(c.z - this.camY) > 18) continue;

@@ -714,3 +714,12 @@
   height, classic 2D draws a short star of rays.
 - vite.config.ts: vitest skips `.claude/**` (agent worktrees of a local session are other checkouts).
 - Checked with `npm run shot --eval` (rare loot + repeated crits) and the browser pane; tests/fx2.test.ts.
+
+## v0.70.0 — 2026-12-14 — Polish: water, foam, ripples and glowing lava (local session, built by a subagent)
+- Owner priority 2 (graphics). Shores get a soft foam line that laps in and out with a thin wave washing in, drawn by
+  the water shader from a per-world shore depth field (`water.ts` `shoreField`, R8 texture, no extra draw call);
+  softer by moonlight. Ripples spread as pixel rings on the water (`RipplePool`, one instanced mesh): fishing spots
+  (3D rings replace the 2D ones where possible), catches that splash at the surface, fish rising here and there.
+- Lava (zone 3) glows: emissive pulse and drifting hot veins in the ground shader, pools near the view borrow lamp
+  lights, embers rise. The water reflects less sky after dark. Height helpers moved to water.ts (lava dips 0.06).
+- All extras drop at low adaptive quality; classic 2D unchanged. tests/water.test.ts (6 tests).
