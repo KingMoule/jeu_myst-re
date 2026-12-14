@@ -54,7 +54,9 @@
 - Nightly cloud scheduled task (03:00 America/Toronto) — prompt points here.
 - `/dev [hint]` in a local session in this folder — `.claude/skills/dev/SKILL.md` (local, can test in the browser).
 - `/dev-cloud` — starts the cloud scheduled task immediately (`.claude/skills/dev-cloud/SKILL.md`).
-All three follow the loop above and must stay spoiler-free toward the owner.
+- Extra one-shot "night session" cloud tasks (hourly) when the owner asks for an all-night push.
+Cloud sessions follow `docs/SESSION_PROTOCOL.md` (concurrency guard, SINGLE/NIGHT modes, parallel subagents).
+All of them follow the loop above and must stay spoiler-free toward the owner.
 
 ## Design pillars
 1. **A living realm** — simulated adventurers are the heart: they must visibly gather, fight, trade, craft, chat and
