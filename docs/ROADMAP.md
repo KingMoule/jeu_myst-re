@@ -5,7 +5,6 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Next up (high value)
 
 
-- [ ] Vault QoL: crafting stations pull missing inputs from the Vault; per-tab names; drag & drop between grids.
 
 ## Content
 - [ ] Dungeon depth 2.0: floor modifiers/biomes every 5 floors, checkpoints, delve keys as a market good, party delves.
@@ -38,6 +37,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.17 — Vault QoL: town stations draw inputs from the Vault, renamable chambers, drag & drop.
 - [x] v0.16 — Guilds: agent-founded guilds with tags, banks, [Guild] chat, Realm › Guilds board; the player can join or found one.
 - [x] v0.15.1 — QA on durability/uniques/world bosses (5 fixes).
 - [x] v0.12.1 — QA + seedable RNG; catch-up while delving fixed.

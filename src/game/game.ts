@@ -7,7 +7,7 @@ import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
-import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, type GameState, type Stats } from './state';
+import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type Stats } from './state';
 import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type Station } from './world';
 import { Sim } from './sim';
 import { History } from './history';
@@ -912,6 +912,18 @@ export class Game {
     return true;
   }
 
+  /** Rename a vault chamber; an empty name restores the default. */
+  renameStashTab(t: number, name: string): boolean {
+    if (!(t >= 0 && t < this.p.stashTabs)) return false;
+    const clean = sanitizeTabName(name);
+    const names = (this.p.stashNames ??= []);
+    while (names.length < this.p.stashTabs) names.push('');
+    names[t] = clean;
+    if (names.every((n) => !n)) delete this.p.stashNames;
+    this.emit('inv');
+    return true;
+  }
+
   stashTabCost(): number | null {
     return STASH_TAB_COST[this.p.stashTabs] ?? null;
   }
@@ -954,15 +966,32 @@ export class Game {
   }
 
   hasInputs(rcp: Recipe, times = 1) {
-    return rcp.inputs.every((i) => countMat(this.p.inv, i.id) >= i.qty * times);
+    return rcp.inputs.every((i) => this.craftHave(i.id) >= i.qty * times);
   }
   maxCraftable(rcp: Recipe) {
-    return Math.min(...rcp.inputs.map((i) => Math.floor(countMat(this.p.inv, i.id) / i.qty)));
+    return Math.min(...rcp.inputs.map((i) => Math.floor(this.craftHave(i.id) / i.qty)));
+  }
+
+  /** The Vault's shelves are within reach of every town workbench (never from below ground). */
+  vaultInReach(): boolean {
+    return !this.delve && this.world.inTown(this.p.x, this.p.y);
+  }
+  /** Material available for crafting: bags, plus the Vault while in town. */
+  craftHave(id: string): number {
+    return countMat(this.p.inv, id) + (this.vaultInReach() ? countMat(this.p.stash, id) : 0);
+  }
+  /** Consume crafting inputs: bags first, then the Vault (in town). False (nothing taken) if short. */
+  takeCraftMat(id: string, qty: number): boolean {
+    if (this.craftHave(id) < qty) return false;
+    const fromBag = Math.min(qty, countMat(this.p.inv, id));
+    if (fromBag > 0) removeMat(this.p.inv, id, fromBag);
+    if (qty > fromBag) removeMat(this.p.stash, id, qty - fromBag);
+    return true;
   }
 
   private finishCraft(rcp: Recipe) {
     const save = this.r.chance(this.stats.craftSave / 100);
-    if (!save) for (const i of rcp.inputs) removeMat(this.p.inv, i.id, i.qty);
+    if (!save) for (const i of rcp.inputs) this.takeCraftMat(i.id, i.qty);
     else this.float(this.p.x, this.p.y - 1.6, 'Materials saved!', '#9fe0ff');
     if (rcp.outMat) {
       const left = addMat(this.p.inv, rcp.outMat.id, rcp.outMat.qty);
@@ -1281,3 +1310,4 @@ export class Game {
     return freeSlots(this.p.inv);
   }
 }
+

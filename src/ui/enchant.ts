@@ -2,7 +2,6 @@ import { escapeHtml } from '../core/util';
 import { AFFIXES, BASE, MAT, RARITY_AFFIXES, RARITY_COLORS, RARITY_NAMES, type Item } from '../data/items';
 import { levelProgress } from '../data/skills';
 import type { Game } from '../game/game';
-import { countMat } from '../game/inventory';
 import { affixValue } from '../game/loot';
 import { ENCHANT_OPS, MOTES, affixPool, ascendChance, canAfford, disenchantYield, opBlocked, opCost, opXp, playerDisenchant, playerEnchant, type EnchantOp } from '../game/enchanting';
 import { RNG } from '../core/rng';
@@ -53,7 +52,7 @@ export class EnchantPanel {
     const lp = levelProgress(g.p.xp.enchanting);
     const it = this.item();
     if (!it) this.uid = null;
-    const motes = MOTES.map((id) => `<span style="color:${MAT[id].color}">${MAT[id].icon} ${countMat(g.p.inv, id)}</span>`).join(' · ') + ` · <span style="color:${MAT.rift_ember.color}">${MAT.rift_ember.icon} ${countMat(g.p.inv, 'rift_ember')}</span>`;
+    const motes = MOTES.map((id) => `<span style="color:${MAT[id].color}">${MAT[id].icon} ${g.craftHave(id)}</span>`).join(' · ') + ` · <span style="color:${MAT.rift_ember.color}">${MAT.rift_ember.icon} ${g.craftHave('rift_ember')}</span>`;
     const cells = g.p.inv
       .map((e, i) => {
         if (!e || e.kind !== 'item') return '';
@@ -78,8 +77,8 @@ export class EnchantPanel {
       const ops = ENCHANT_OPS.map((o) => {
         const why = opBlocked(o.id, it, lvl);
         const cost = opCost(o.id, it);
-        const afford = canAfford((id) => countMat(g.p.inv, id), cost);
-        const costTxt = cost.map((c) => `<span class="${countMat(g.p.inv, c.id) >= c.qty ? '' : 'bad'}">${c.qty}× ${MAT[c.id].name}</span>`).join(', ');
+        const afford = canAfford((id) => g.craftHave(id), cost);
+        const costTxt = cost.map((c) => `<span class="${g.craftHave(c.id) >= c.qty ? '' : 'bad'}">${c.qty}× ${MAT[c.id].name}</span>`).join(', ');
         let extra = '';
         if (o.id === 'ascend' && !why) extra = ` · <span class="gold">${Math.round(ascendChance(it, lvl) * 100)}% chance</span> → ${RARITY_NAMES[it.rarity + 1]}`;
         if (o.id === 'inscribe' && !why) extra = ` · ${affixPool(it).length - it.affixes.length} possible affixes · ${it.affixes.length}/${RARITY_AFFIXES[it.rarity][1]}`;
