@@ -119,7 +119,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   camera kick. Purely visual, both views.
 - [ ] Combat feel 3 (agents' swings synced to their hits: done in v0.73.0): the player's own recoil when hurt, heavier bosses (less
   knockback, more shake), death topple instead of vanishing.
-- [ ] UI pass: one type scale, consistent panel headers, spacing and buttons across panels.
+- [x] v0.77.0 — UI pass: one type scale and spacing scale (tokens in style.css, no inline px sizes in the TS markup),
+  one panel/dialog header (sticky), square close buttons, one button family (primary/danger/small/on), 28px targets
+  (40px on touch); fixed the Character panel running off-screen at 720p, the bag grid overflow, station windows over
+  the bags, station lists losing their scroll on refresh, the phone market clipping prices. `npm run shot -- --views
+  ui` shoots every panel, station and dialog. Icons: no Emoji 13+ (Windows 10 drew them as empty boxes: logs, ore,
+  quills, snares, the gold coin…), guarded by tests/emoji.test.ts.
 - [x] v0.52.0 — Tooltips: compare with equipped gear (verdict + per-stat ▲/▼), rarity badge, key hints footer.
 - [ ] Tooltips 2: compare rings/trinkets against the weaker of two equipped; shift to hold the comparison open.
 - [x] v0.47.0 — HUD feel: sliding HP bar with damage chip, smooth XP bar, low-health vignette pulse.
@@ -180,6 +185,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1).
 
 ## Quality / tech
+- [ ] Flaky: tests/bonds2 "rivals settle a grudge…" failed once in a full parallel run (passes alone, 5 reruns
+  green); the 30-min scenario test once hit its 30 s limit under full load. Pin their randomness / raise the limit.
 - [x] Mobile/touch support (v0.27).
 - [ ] Touch 2.0: verify on real devices; touch-friendly market order entry; haptics-free sound cues.
 - [x] v0.34.2 — Tests: generated world cached per seed (deep copies). Keep each test file well under 60s.

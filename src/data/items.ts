@@ -44,15 +44,15 @@ export const BUFF_LABELS: Record<BuffStat, string> = {
 
 export const MATERIALS: MaterialDef[] = [
   // logs
-  { id: 'log_pine', name: 'Pine Log', icon: '🪵', tier: 1, baseValue: 4, color: '#b08a5a', desc: 'Soft, sappy timber.' },
-  { id: 'log_oak', name: 'Oak Log', icon: '🪵', tier: 2, baseValue: 11, color: '#8a6038', desc: 'Sturdy hardwood.' },
-  { id: 'log_ash', name: 'Ashwood Log', icon: '🪵', tier: 3, baseValue: 26, color: '#9b9b8f', desc: 'Pale wood that never quite cools.' },
-  { id: 'log_iron', name: 'Ironbark Log', icon: '🪵', tier: 4, baseValue: 58, color: '#4f5560', desc: 'Bark as hard as plate.' },
+  { id: 'log_pine', name: 'Pine Log', icon: '🌲', tier: 1, baseValue: 4, color: '#b08a5a', desc: 'Soft, sappy timber.' },
+  { id: 'log_oak', name: 'Oak Log', icon: '🌲', tier: 2, baseValue: 11, color: '#8a6038', desc: 'Sturdy hardwood.' },
+  { id: 'log_ash', name: 'Ashwood Log', icon: '🌲', tier: 3, baseValue: 26, color: '#9b9b8f', desc: 'Pale wood that never quite cools.' },
+  { id: 'log_iron', name: 'Ironbark Log', icon: '🌲', tier: 4, baseValue: 58, color: '#4f5560', desc: 'Bark as hard as plate.' },
   // ores
-  { id: 'ore_copper', name: 'Copper Ore', icon: '🪨', tier: 1, baseValue: 5, color: '#c47a45', desc: 'Greenish-orange rock.' },
-  { id: 'ore_iron', name: 'Iron Ore', icon: '🪨', tier: 2, baseValue: 13, color: '#8d8d95', desc: 'Heavy and rust-streaked.' },
-  { id: 'ore_cobalt', name: 'Cobalt Ore', icon: '🪨', tier: 3, baseValue: 30, color: '#3f6fd1', desc: 'Faintly humming blue ore.' },
-  { id: 'ore_star', name: 'Starmetal Ore', icon: '🪨', tier: 4, baseValue: 66, color: '#d8d2ff', desc: 'Fell from somewhere very far away.' },
+  { id: 'ore_copper', name: 'Copper Ore', icon: '⛰️', tier: 1, baseValue: 5, color: '#c47a45', desc: 'Greenish-orange rock.' },
+  { id: 'ore_iron', name: 'Iron Ore', icon: '⛰️', tier: 2, baseValue: 13, color: '#8d8d95', desc: 'Heavy and rust-streaked.' },
+  { id: 'ore_cobalt', name: 'Cobalt Ore', icon: '⛰️', tier: 3, baseValue: 30, color: '#3f6fd1', desc: 'Faintly humming blue ore.' },
+  { id: 'ore_star', name: 'Starmetal Ore', icon: '⛰️', tier: 4, baseValue: 66, color: '#d8d2ff', desc: 'Fell from somewhere very far away.' },
   // fish
   { id: 'fish_minnow', name: 'Raw Minnow', icon: '🐟', tier: 1, baseValue: 3, color: '#9fc6d6', desc: 'Tiny. Cook it first.' },
   { id: 'fish_trout', name: 'Raw Trout', icon: '🐟', tier: 2, baseValue: 9, color: '#c99c7e', desc: 'A decent catch.' },
@@ -82,7 +82,7 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'herb_dawnpetal', name: 'Dawnpetal', icon: '🌼', tier: 1, baseValue: 5, color: '#f2d36b', desc: 'Opens at first light, closes at the first raised voice.' },
   { id: 'herb_mirewort', name: 'Mirewort', icon: '🌿', tier: 2, baseValue: 12, color: '#6fae5a', desc: 'A bitter bog leaf that drinks the damp out of the air.' },
   { id: 'herb_emberthistle', name: 'Emberthistle', icon: '🥀', tier: 3, baseValue: 28, color: '#e0603a', desc: 'Its thorns glow faintly, like coals under ash.' },
-  { id: 'herb_rimebell', name: 'Rimebell', icon: '🪻', tier: 4, baseValue: 62, color: '#a9c8ff', desc: 'Rings softly when the wind is cold enough.' },
+  { id: 'herb_rimebell', name: 'Rimebell', icon: '🌷', tier: 4, baseValue: 62, color: '#a9c8ff', desc: 'Rings softly when the wind is cold enough.' },
   // potions (alchemy)
   { id: 'pot_heal_1', name: 'Mending Tonic', icon: '🧪', tier: 1, baseValue: 16, heal: 60, color: '#e86a6a', desc: 'A sweet red tonic that knits small wounds.' },
   { id: 'pot_heal_2', name: 'Mending Draught', icon: '🧪', tier: 2, baseValue: 38, heal: 160, color: '#e04848', desc: 'Thick and warm. Closes cuts as you watch.' },
@@ -114,7 +114,7 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'food_gourdfeast', name: 'Frostgourd Roast', icon: '🍲', tier: 4, baseValue: 260, heal: 560, color: '#a8d8f0', desc: 'Glowfin baked inside a hollowed gourd. Restores a great deal of health.' },
   { id: 'pot_pepperfire', name: 'Pepperfire Tonic', icon: '⚗', tier: 3, baseValue: 110, buff: { stat: 'dmgPct', value: 8, dur: 600 }, color: '#ff5a1a', desc: 'Long-burning heat. Weaker than wrathroot, but it lasts.' },
   // critter goods (trapping) and what the Hearth and the Alembic make of them
-  { id: 'trap_quill', name: 'Thistlehog Quills', icon: '🪶', tier: 1, baseValue: 6, color: '#c8b080', desc: 'A bundle of fine quills. Thistlehogs shed them when startled, which is always.' },
+  { id: 'trap_quill', name: 'Thistlehog Quills', icon: '🖋️', tier: 1, baseValue: 6, color: '#c8b080', desc: 'A bundle of fine quills. Thistlehogs shed them when startled, which is always.' },
   { id: 'trap_mirevole', name: 'Mirevole Haunch', icon: '🍗', tier: 2, baseValue: 15, color: '#9a7a52', desc: 'Lean, dark meat from a marsh vole. Smells of peat until it is smoked.' },
   { id: 'trap_emberpelt', name: 'Smoulderfox Pelt', icon: '🦊', tier: 3, baseValue: 35, color: '#e0642a', desc: 'The fur stays warm for days and singes careless fingers.' },
   { id: 'trap_rimedown', name: 'Rimeowl Down', icon: '🤍', tier: 4, baseValue: 78, color: '#eef6ff', desc: 'Lighter than snow and colder. It drifts upward if you let go.' },
@@ -123,15 +123,15 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'pot_emberhide', name: 'Emberhide Salve', icon: '⚗', tier: 3, baseValue: 118, buff: { stat: 'armorPct', value: 18, dur: 600 }, color: '#e07a3a', desc: 'Rubbed into the skin, it hardens like a fox pelt left by the fire.' },
   { id: 'pot_owlsight', name: 'Owlsight Draught', icon: '⚗', tier: 4, baseValue: 240, buff: { stat: 'xpGain', value: 8, dur: 900 }, color: '#e4f0ff', desc: 'You notice everything, and remember most of it.' },
   // trapping 2: snare kits (Workbench), bait (Hearth), rare critter goods and what the Alembic makes of them
-  { id: 'snare_braided', name: 'Braided Snare', icon: '🪢', tier: 1, baseValue: 36, color: '#c8a870', desc: 'Quill-stiffened cord on a pine stake. Set it at a warren: fills a fifth faster and holds 12 catches. Wears out after 40.' },
-  { id: 'snare_sinew', name: 'Sinew-Bound Snare', icon: '🪢', tier: 2, baseValue: 82, color: '#9a7a52', desc: 'Oak frame, hide loops, mirevole sinew. Fills 40% faster, holds 14 catches, rare critters a little likelier. Wears out after 50.' },
-  { id: 'snare_emberwire', name: 'Emberwire Snare', icon: '🪢', tier: 3, baseValue: 230, color: '#e0642a', desc: 'Cobalt wire warmed with fox fur so nothing feels it close. Fills 60% faster, holds 16 catches, rare critters likelier. Wears out after 60.' },
+  { id: 'snare_braided', name: 'Braided Snare', icon: '➰', tier: 1, baseValue: 36, color: '#c8a870', desc: 'Quill-stiffened cord on a pine stake. Set it at a warren: fills a fifth faster and holds 12 catches. Wears out after 40.' },
+  { id: 'snare_sinew', name: 'Sinew-Bound Snare', icon: '➰', tier: 2, baseValue: 82, color: '#9a7a52', desc: 'Oak frame, hide loops, mirevole sinew. Fills 40% faster, holds 14 catches, rare critters a little likelier. Wears out after 50.' },
+  { id: 'snare_emberwire', name: 'Emberwire Snare', icon: '➰', tier: 3, baseValue: 230, color: '#e0642a', desc: 'Cobalt wire warmed with fox fur so nothing feels it close. Fills 60% faster, holds 16 catches, rare critters likelier. Wears out after 60.' },
   { id: 'bait_rootmash', name: 'Hearthroot Mash', icon: '🥣', tier: 1, baseValue: 7, color: '#c0603a', desc: 'Warm, sweet and pungent. Baits a snare for 4 catches: sometimes an extra good, and rare critters come far more often.' },
   { id: 'bait_pepperlure', name: 'Cinderpepper Lure', icon: '🥣', tier: 3, baseValue: 30, color: '#ff6a2a', desc: 'Nothing with a nose can ignore it. Baits a snare for 6 catches: often an extra good, and rare critters come very often.' },
-  { id: 'trap_silverquill', name: 'Silverspine Quill', icon: '🪶', tier: 2, baseValue: 46, color: '#e8eef8', desc: 'From a thistlehog born with a silver back. The quill rings faintly when flicked.' },
-  { id: 'trap_lanternmusk', name: 'Lanternvole Musk', icon: '🫙', tier: 3, baseValue: 95, color: '#d8e070', desc: 'A lantern vole glows when frightened. Its musk keeps the glow, and the nerve.' },
+  { id: 'trap_silverquill', name: 'Silverspine Quill', icon: '🖋️', tier: 2, baseValue: 46, color: '#e8eef8', desc: 'From a thistlehog born with a silver back. The quill rings faintly when flicked.' },
+  { id: 'trap_lanternmusk', name: 'Lanternvole Musk', icon: '🏺', tier: 3, baseValue: 95, color: '#d8e070', desc: 'A lantern vole glows when frightened. Its musk keeps the glow, and the nerve.' },
   { id: 'trap_ashtail', name: 'Ashveil Tail', icon: '🦊', tier: 4, baseValue: 210, color: '#b8b0b0', desc: 'Grey as cold cinders, and it never quite stops smoking.' },
-  { id: 'trap_hushfeather', name: 'Hushwing Feather', icon: '🪶', tier: 5, baseValue: 430, color: '#b8a8ff', desc: 'Falls without a sound and lands without a shadow.' },
+  { id: 'trap_hushfeather', name: 'Hushwing Feather', icon: '🕊️', tier: 5, baseValue: 430, color: '#b8a8ff', desc: 'Falls without a sound and lands without a shadow.' },
   { id: 'pot_tracker', name: "Tracker's Draught", icon: '⚗', tier: 3, baseValue: 260, buff: { stat: 'gatherSpeed', value: 30, dur: 900 }, color: '#e8eac0', desc: 'Every trail in the grass lights up like a lantern vole.' },
   { id: 'pot_hushwing', name: 'Hushwing Elixir', icon: '⚗', tier: 5, baseValue: 900, buff: { stat: 'xpGain', value: 15, dur: 900 }, color: '#b8a8ff', desc: 'The world goes quiet, and every lesson in it lands.' },
   // seasonal finds (only turn up while their season lasts, see data/seasons.ts) and the tonics brewed from them
@@ -179,7 +179,7 @@ export const BASES: BaseDef[] = [
   { id: 'sword', slot: 'weapon', weapon: 'sword', name: 'Sword', icon: '🗡', dmg: 1.0, speed: 0.9, range: 1.3 },
   { id: 'axe', slot: 'weapon', weapon: 'sword', name: 'Greataxe', icon: '🪓', dmg: 1.45, speed: 1.3, range: 1.4 },
   { id: 'bow', slot: 'weapon', weapon: 'bow', name: 'Bow', icon: '🏹', wood: true, dmg: 0.85, speed: 1.0, range: 6 },
-  { id: 'staff', slot: 'weapon', weapon: 'staff', name: 'Staff', icon: '🪄', wood: true, dmg: 1.2, speed: 1.25, range: 5 },
+  { id: 'staff', slot: 'weapon', weapon: 'staff', name: 'Staff', icon: '🔮', wood: true, dmg: 1.2, speed: 1.25, range: 5 },
   { id: 'shield', slot: 'offhand', name: 'Shield', icon: '🛡', wood: true, armor: 1.4, hp: 0.4 },
   { id: 'helm', slot: 'head', name: 'Helm', icon: '⛑', armor: 0.8, hp: 0.6 },
   { id: 'cuirass', slot: 'chest', name: 'Cuirass', icon: '🦺', armor: 1.5, hp: 1.0 },

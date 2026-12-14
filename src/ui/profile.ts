@@ -101,7 +101,7 @@ export class ProfilePanel {
     for (const x of p.owedBy.slice(0, 3)) loans.push(`${link(x)} owes them <span class="gold">${x.gold}g</span>`);
     if (loans.length) out += `<div class="row pf-head"><span class="dim">Loans:</span> <span>${loans.join('; ')}</span></div>`;
     if (p.duels.length)
-      out += `<div class="title pf-sub">Challenges</div><ul class="pf-deeds">${p.duels
+      out += `<div class="title sect">Challenges</div><ul class="pf-deeds">${p.duels
         .slice(0, 3)
         .map((d) => `<li><span class="t">${d.ago}</span> <span class="${d.res > 0 ? 'good' : d.res < 0 ? 'bad' : 'dim'}">${escapeHtml(d.text)}</span></li>`)
         .join('')}</ul>`;
@@ -144,10 +144,10 @@ ${p.standing ? `<div class="row pf-head"><span class="dim">Patrons:</span> <span
       <div class="row pf-head"><span class="dim">Doing:</span> <span>${escapeHtml(p.activity)}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${p.wealth}</span></div>
       <div class="pf-skills">${skills}</div>
       ${p.attune.length ? `<div class="row pf-head" style="flex-wrap:wrap;gap:4px"><span class="dim">Attuned:</span> ${p.attune.map((n) => `<span data-tip="${this.ui.regTip(() => `<div class="nm">${n.icon} ${escapeHtml(n.name)}</div><div>${escapeHtml(n.desc)}</div>`)}">${n.icon} ${escapeHtml(n.name)}</span>`).join(' · ')}</div>` : ''}
-      <div class="title pf-sub">Equipped</div><div class="pf-gear">${gear}</div>
-      <div class="dim" style="font-size:11px">${p.kills.toLocaleString()} kills · ${p.deaths} deaths</div>
+      <div class="title sect">Equipped</div><div class="pf-gear">${gear}</div>
+      <div class="dim fs-xs">${p.kills.toLocaleString()} kills · ${p.deaths} deaths</div>
       ${bonds}
-      <div class="title pf-sub">Recent deeds</div><ul class="pf-deeds">${deeds}</ul>`;
+      <div class="title sect">Recent deeds</div><ul class="pf-deeds">${deeds}</ul>`;
     const acc = body.querySelector<HTMLElement>('[data-ch-accept]');
     const dec = body.querySelector<HTMLElement>('[data-ch-decline]');
     if (acc) acc.onclick = () => (this.g.sim.ties.acceptChallenge(), this.render());

@@ -792,3 +792,15 @@
   `splash=false` so trails, hit sparks and motes over water do not ripple it.
 - Lanterns (player and adventurers) are only lit outside the town walls now, fading in over 2 tiles past the wall:
   inside, the lamp posts light the streets.
+
+## v0.77.0 — 2026-12-14 — Polish: UI consistency pass, icons that show on Windows 10 (local session, UI pass by a subagent)
+- Owner priority 2 (UI/UX). Every UI text size and spacing now comes from one type scale and spacing scale in
+  style.css, with no inline px sizes left in the TS markup. Panels, station windows and dialogs share one header
+  (sticky while scrolling), one square close button and one button family (primary/danger/small/selected), with 28px
+  minimum targets (40px on touch). Fixed: the Character panel running off-screen at 720p, the bag grid overflow,
+  station windows covering the bags, station lists losing their scroll on refresh, the phone market clipping prices.
+  `npm run shot -- --views ui` now shoots every panel, station and dialog (desktop and phone).
+- Found in those shots: Windows 10 (the owner's OS) has no Emoji 13+ and drew logs, ore, quills, snares, the jar,
+  the staff, Trapping/Woodcraft and the gold coin as empty boxes. Swapped for older emoji (tree, mountain, pen, dove,
+  loop, amphora, crystal ball, web, bow, money bag) after checking each renders there; tests/emoji.test.ts keeps
+  newer ones out.

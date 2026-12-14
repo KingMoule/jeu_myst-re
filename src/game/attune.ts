@@ -352,7 +352,7 @@ export const GATHER_TREES: Record<GatherGroup, GatherTree> = {
         { id: 'hew_split', name: 'Clean Split', icon: '✂', desc: '+10% chance of a double harvest at trees and veins.' },
       ],
       [
-        { id: 'hew_spare', name: 'Light Touch', icon: '🪶', desc: 'Each harvest has a 25% chance not to wear down the tree or vein.' },
+        { id: 'hew_spare', name: 'Light Touch', icon: '🕊️', desc: 'Each harvest has a 25% chance not to wear down the tree or vein.' },
         { id: 'hew_seam', name: 'Seam Sense', icon: '💎', desc: 'Each harvest has a 5% chance to also turn up one material of the next tier.' },
       ],
       [
@@ -375,7 +375,7 @@ export const GATHER_TREES: Record<GatherGroup, GatherTree> = {
         { id: 'wild_trove', name: 'Hidden Trove', icon: '🧺', desc: 'Each harvest has a 5% chance to also turn up one material of the next tier.' },
       ],
       [
-        { id: 'wild_snare', name: 'Warren Lore', icon: '🪤', desc: 'Emptied snares hand over 25% more catches (always at least one more).' },
+        { id: 'wild_snare', name: 'Warren Lore', icon: '🕸️', desc: 'Emptied snares hand over 25% more catches (always at least one more).' },
         { id: 'wild_lore', name: 'Field Notes', icon: '📓', desc: '+20% experience from fishing, herbalism and trapping.' },
       ],
     ],
