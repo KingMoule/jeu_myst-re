@@ -195,3 +195,9 @@
   adventurers are dropped from opinion maps; damaged bond values are discarded.
 - Hall builds fail correctly on a broken bank; a contest week saved ahead of world time restarts instead of freezing.
   13 seeded scenarios in tests/qa6.test.ts.
+
+## v0.23.0 — 2026-12-14 — Cultivation
+- New skill: a Tilled Field outside the north wall (3→6 player plots by level, shared rows for adventurers). Four crops
+  (Hearthroot, Moonbarley, Cinderpepper, Frostgourd) grow in real time, offline too, never wither; seeds at General Goods.
+- Crops feed Harvest Pie, Frostgourd Roast and Pepperfire Tonic. Agents get a `farm` task and trade crops. Optional
+  `player.plots`. Tests: tests/farming.test.ts. Diag: total gold slightly below baseline.

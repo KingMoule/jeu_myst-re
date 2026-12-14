@@ -11,7 +11,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 - [ ] Contracts 3.0: gear contracts, patron-specific rewards (recipes/cosmetics), agents with their own patron standing.
 - [ ] Attunements 2.0: more tiers at higher combat levels, agents attune too, gathering-tool attunements.
-- [ ] New skills: Runecraft? Farming/housing (plot outside town)?
+- [ ] New skills: Runecraft? Housing? (Cultivation shipped in v0.23.)
+- [ ] Cultivation 2.0: plot click should win over passive monsters on the field; more Hearthroot uses (it sits at vendor floor); crop-based quests.
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [ ] Seasonal events that change the realm.
@@ -36,6 +37,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.23 — Cultivation: Tilled Field (player + shared plots), 4 real-time crops, seeds at General Goods, 3 crop recipes; agents farm.
 - [x] v0.22.1 — QA on attunements, bonds, guild halls/contest; guild tags resolved per adventurer (name clash fixed).
 - [x] v0.22 — Guilds 2.0: hall upgrades (4 lines × 3, ledger `guildhall`), weekly Guild Contest with laurels, donations.
 - [x] v0.21 — Bonds: agent opinion maps (friends/rivals/player), greetings, gifts, rival undercuts, saving goals (ledger `commissions`).
