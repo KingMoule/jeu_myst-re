@@ -9,14 +9,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 ## Content
 - [ ] Dungeon depth 2.0: floor modifiers/biomes every 5 floors, checkpoints, delve keys as a market good, party delves.
-- [ ] Herbalism/Alchemy goals in the onboarding chain; more tonic types (resist, regen) and potion hotbar slot.
+
 - [ ] Contracts 2.0: higher-tier/gear contracts, reputation with patrons, weekly grand contract.
 - [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
 - [ ] New skills: Runecraft? Farming/housing (plot outside town)?
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [ ] Seasonal events that change the realm.
-- [ ] Colossus Heartstone uses (recipe or enchant input) so it trades above the vendor floor.
+
 
 ## Simulation / MMO feel
 - [ ] Tune parties: more 3–4 member groups, fewer elite engagements per minute; party loot rolls.
@@ -38,6 +38,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.15 — 7 new onboarding goals, potion quick-slot (E), Thornveil Draught + Heartbeat Cordial (heartstone reagent).
 - [x] v0.14 — Scheduled world bosses (4 colossi, telegraphed attacks, agents + parties converge, contributor loot + Heartstone).
 - [x] v0.13 — Uniques (9, one power each) and 3 item sets with 2-piece/full bonuses; rare drops from elites, delves, rifts.
 - [x] v0.12 — Gear durability (wear on death/hits/kills, Broken = no stats) and Repair all at General Goods; agents repair too (ledger `repair`).

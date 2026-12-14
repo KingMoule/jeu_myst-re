@@ -7,7 +7,7 @@ import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, SLOTS, SLOT_NAMES, type Inv
 import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
-import { ABILITIES, type ChatMsg, type Game } from '../game/game';
+import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
 import { countMat, removeMat } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
@@ -414,6 +414,10 @@ export class UI {
     const food = MATERIALS.filter((m) => m.heal).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
     const ftip = this.regTip(() => `<div class="nm gold">Eat</div><div>Eat your best food.</div><div class="dim">Hotkey: Q</div>`);
     html += `<div class="slot-ab" data-eat="1" data-tip="${ftip}" style="margin-left:8px"><span class="key">Q</span>🍖<span class="q">${food}</span></div>`;
+    const pots = MATERIALS.filter((m) => m.heal && m.id.startsWith('pot_')).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
+    const pcd = Math.max(0, g.potionCdUntil - g.now);
+    const ptip = this.regTip(() => `<div class="nm gold">Draught</div><div>Drink the healing draught that best fits your wounds.</div><div class="dim">Hotkey: E · Cooldown ${POTION_CD}s</div>`);
+    html += `<div class="slot-ab ${pots ? '' : 'locked'}" data-pot="1" data-tip="${ptip}" style="margin-left:4px"><span class="key">E</span>🧪<span class="q">${pots}</span>${pcd > 0 ? `<div class="cd">${pcd.toFixed(pcd < 3 ? 1 : 0)}</div>` : ''}</div>`;
     // active tonics: icon + time left
     for (const t of g.p.tonics ?? []) {
       const m = MAT[t.id];
@@ -426,6 +430,7 @@ export class UI {
     hb.innerHTML = html;
     hb.querySelectorAll<HTMLElement>('[data-ab]').forEach((el) => (el.onclick = () => g.useAbility(+el.dataset.ab!)));
     ($('[data-eat]', hb) as HTMLElement).onclick = () => g.quickEat();
+    ($('[data-pot]', hb) as HTMLElement).onclick = () => g.quickDrink();
   }
 
   // ------------------------------------------------------------------ goals
@@ -1093,7 +1098,7 @@ export class UI {
     this.modal(
       `<h1 class="title">How to play</h1>
       <p><span class="kbd">Left click</span> move, attack, gather, talk to buildings · <span class="kbd">WASD</span> / arrows move<br>
-      <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">Mouse wheel</span> zoom<br>
+      <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
       <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close</p>
       <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
       Bags full? Store your hoard in the town Vault.

@@ -221,6 +221,9 @@ async function boot() {
       case 'q':
         g.quickEat();
         break;
+      case 'e':
+        g.quickDrink();
+        break;
       case 'b':
       case 'i':
         ui.toggle('inv');

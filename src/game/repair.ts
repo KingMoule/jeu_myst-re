@@ -153,6 +153,7 @@ export function playerRepairAll(g: Game): number {
   g.p.gold -= cost;
   g.ledger('out', 'repair', cost);
   for (const it of items) restore(it);
+  g.p.stats.repairs = (g.p.stats.repairs ?? 0) + 1;
   g.recalc();
   g.float(g.p.x, g.p.y - 1, `-${cost}g`, '#ffb347');
   g.emit('gold');

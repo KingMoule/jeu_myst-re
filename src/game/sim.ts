@@ -32,7 +32,7 @@ const GATHER_SKILLS: SkillId[] = SKILLS.filter((s) => s.kind === 'gathering').ma
 const HEALS: string[] = MATERIALS.filter((m) => m.heal).sort((x, y) => x.heal! - y.heal!).map((m) => m.id);
 const HEAL_POTIONS = ['pot_heal_1', 'pot_heal_2', 'pot_heal_3', 'pot_heal_4'];
 /** Tonics agents like to drink before a task, by task kind. */
-const TONIC_USE: Record<'fight' | 'gather', BuffStat[]> = { fight: ['dmgPct', 'armorPct', 'xpGain'], gather: ['gatherSpeed', 'xpGain'] };
+const TONIC_USE: Record<'fight' | 'gather', BuffStat[]> = { fight: ['dmgPct', 'armorPct', 'xpGain', 'ward', 'regen'], gather: ['gatherSpeed', 'xpGain'] };
 
 export interface Runtime {
   path: [number, number][];
@@ -417,7 +417,7 @@ export class Sim {
     const a = this.byId(id);
     if (!a || !a.online) return;
     const st = this.stats(a);
-    a.hp -= Math.max(1, dmg * (1 - st.armor / (st.armor + 40 + m.level * 8)));
+    a.hp -= Math.max(1, dmg * (1 - st.armor / (st.armor + 40 + m.level * 8)) * (1 - Math.min(60, st.ward ?? 0) / 100));
     if (a.hp < st.maxHp * 0.45) this.agentEat(a);
     if (a.hp <= 0) this.agentDie(a, m.name);
   }
@@ -988,6 +988,8 @@ export class Sim {
       // the better-off also keep a few draughts and a tonic for hard fights
       if (a.gold > 150) needs[HEAL_POTIONS[tier - 1]] = 2;
       if (a.gold > 400 && cl >= 20) needs[cl >= 35 && a.gold > 900 ? 'pot_wrath' : 'pot_bark'] = 1;
+      // veterans add a ward or a heartbeat cordial for the hardest fights
+      if (cl >= 32 && a.gold > 1200) needs[cl >= 45 && a.gold > 2500 ? 'pot_heartbrew' : 'pot_ward'] = 1;
     } else if (a.personality === 'gatherer' && a.gold > 250) needs.pot_swift = 1;
     // the well-off of every calling like a Clearsight Philter to speed their training
     if (a.gold > 1500 && totalLevel(a.xp) >= 60) needs.pot_sage = 1;
@@ -1010,7 +1012,7 @@ export class Sim {
           const totalBase = r.inputs.reduce((s, i) => s + i.qty * MAT[i.id].baseValue, 0);
           const outVal = r.outMat ? avgPrice(m, r.outMat.id, now, 7200) * r.outMat.qty : totalBase * 1.8;
           for (const i of r.inputs) {
-            needs[i.id] = Math.max(needs[i.id] ?? 0, i.qty * (r.outMat ? 10 : 4));
+            needs[i.id] = Math.max(needs[i.id] ?? 0, i.qty * (r.outMat ? (MAT[i.id].tier >= 5 ? 2 : 10) : 4));
             const share = (i.qty * MAT[i.id].baseValue) / totalBase;
             maxPay[i.id] = Math.max(maxPay[i.id] ?? 0, (outVal * 0.8 * share) / i.qty);
           }

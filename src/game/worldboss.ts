@@ -373,6 +373,7 @@ export function onWorldBossDeath(g: Game, m: Monster, _killer: Ref) {
     const share = v / total;
     if (id === 'player') {
       g.rewardPlayerKill(m, 0.5);
+      g.p.stats.worldBosses = (g.p.stats.worldBosses ?? 0) + 1;
       // guaranteed Rare-or-better spoil, plus extra heartstones for the top three
       let it = randomDrop(g.r, m.level + 2, g.stats.magicFind, 2.5);
       if (it.rarity < 2) it = makeItem(g.r, it.base, it.tier, it.ilvl, 2);
