@@ -113,6 +113,10 @@ RECIPES.push({ id: 'patron_wardens_cuirass', station: 'forge', skill: 'smithing'
 RECIPES.push({ id: 'patron_ressa_stew', station: 'hearth', skill: 'cooking', level: 32, xp: 150, time: 2.2, inputs: [{ id: 'fish_pike', qty: 1 }, { id: 'herb_mirewort', qty: 1 }], outMat: { id: 'food_pike', qty: 2 }, name: "Mother Ressa's long stew", patron: 'ressa' });
 RECIPES.push({ id: 'patron_bell_smelt', station: 'forge', skill: 'smithing', level: 33, xp: 180, time: 2.4, inputs: [{ id: 'ore_cobalt', qty: 3 }], outMat: { id: 'bar_cobalt', qty: 2 }, name: "Bellfounders' slow pour", patron: 'bellfounders' });
 RECIPES.push({ id: 'patron_pell_tincture', station: 'alembic', skill: 'alchemy', level: 36, xp: 240, time: 3.0, inputs: [{ id: 'herb_emberthistle', qty: 3 }, { id: 'cinder', qty: 1 }, { id: 'essence', qty: 1 }], outMat: { id: 'pot_wrath', qty: 2 }, name: "Pell's archived tincture", patron: 'pell' });
+// The Hollow Stair: the Forge carves warden splinters into sigils that open a stranger descent.
+RECIPES.push({ id: 'forge_sigil_gloam', station: 'forge', skill: 'smithing', level: 18, xp: 95, time: 3.0, inputs: [{ id: 'warden_shard', qty: 2 }, { id: 'bar_iron', qty: 1 }, { id: 'essence', qty: 1 }], outMat: { id: 'sigil_gloam', qty: 1 }, name: 'Carve a gloam sigil' });
+RECIPES.push({ id: 'forge_sigil_thorn', station: 'forge', skill: 'smithing', level: 36, xp: 210, time: 3.2, inputs: [{ id: 'warden_shard', qty: 3 }, { id: 'bar_cobalt', qty: 1 }], outMat: { id: 'sigil_thorn', qty: 1 }, name: 'Carve a thornwake sigil' });
+RECIPES.push({ id: 'forge_sigil_gilt', station: 'forge', skill: 'smithing', level: 42, xp: 360, time: 3.4, inputs: [{ id: 'warden_shard', qty: 3 }, { id: 'bar_star', qty: 1 }], outMat: { id: 'sigil_gilt', qty: 1 }, name: 'Carve a gilded sigil' });
 
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 

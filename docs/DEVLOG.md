@@ -287,3 +287,10 @@
 - Granary Orders: up to 3 crop orders by the field for gold (ledger `granary`), Cultivation xp and seeds. They never
   expire, are held 30 minutes for the player, then adventurers may fill them. Optional `granary`, repaired on load.
   Tests: tests/crops2.test.ts. Diag: granary ≈ 12k gold/run, Hearthroot ~19g, stew ~43g.
+
+## v0.34.0 — 2026-12-14 — Dungeon 3.0: sigils
+- Slain wardens shed Warden's Splinters; the Forge carves them into Gloam, Thornwake and Gilded Sigils, traded on the
+  market. Breaking one at the Hollow Stair turns the whole descent into its own biome (Gloamwell Deeps, Thornwake
+  Barrow, Gilded Sepulchre), each with its own risk and reward.
+- Adventurers buy and use sigils, delve offline too, and bring back splinters, gear or gold (ledger `delve`); their
+  chat lines and deeds come only from those runs. No save changes. Tests: tests/delve3.test.ts. Diag: delve ≤ ~2% of gold in.

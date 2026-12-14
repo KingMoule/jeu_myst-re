@@ -20,7 +20,7 @@ import { Parties } from './parties';
 import { Guilds } from './guilds';
 import { Bonds, fadeBonds } from './bonds';
 import { Ties } from './ties';
-import { withOverworld } from './dungeon';
+import { agentSigilWants, delveCoarse, withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { agentOffer, festivalCoarse, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
@@ -1169,6 +1169,8 @@ export class Sim {
       if (cl >= 36 && a.gold > 1000) needs.pot_emberhide = 1;
       // a pepperfire tonic for the long fights in the Ashen Reach (the trappers' lures compete for the peppers)
       if (cl >= 30 && cl < 45 && a.gold > 700) needs.pot_pepperfire = 1;
+      // delvers keep a sigil for their next descent down the Hollow Stair (the Forge carves them from warden splinters)
+      for (const sig of agentSigilWants(a, cl)) needs[sig] = 1;
     } else if (a.personality === 'gatherer' && a.gold > 250) needs.pot_swift = 1;
     // trappers keep a snare kit and some bait on hand (the Workbench and the Hearth supply them)
     const tl = lv(a, 'trapping');
@@ -1460,6 +1462,7 @@ export class Sim {
         }
         if (!a.online) continue;
         this.abstractAct(a, step);
+        delveCoarse(g, a, this.r, step);
         this.upkeep(a, step);
         this.repairGear(a, 0.6);
         if (this.r.chance(0.5)) this.tradeAtPost(a);

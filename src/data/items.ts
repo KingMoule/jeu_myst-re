@@ -143,6 +143,11 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'pot_sn_kiln', name: 'Kilnheart Draught', icon: '⚗', tier: 3, baseValue: 105, buff: { stat: 'dmgPct', value: 12, dur: 600 }, color: '#ff8040', desc: 'A slow heat settles behind your ribs and stays there.' },
   { id: 'pot_sn_mist', name: 'Greyrun Veil', icon: '⚗', tier: 3, baseValue: 108, buff: { stat: 'ward', value: 14, dur: 600 }, color: '#b8ccd8', desc: 'Blows find you a half-step later than they meant to.' },
   { id: 'pot_sn_frost', name: 'Stillwhite Cordial', icon: '⚗', tier: 3, baseValue: 98, buff: { stat: 'regen', value: 22, dur: 600 }, color: '#e6f4ff', desc: 'Cold and clean. Wounds close as quietly as falling frost.' },
+  // the Hollow Stair: splinters shed by slain wardens, and the sigils the Forge carves from them to open stranger descents
+  { id: 'warden_shard', name: "Warden's Splinter", icon: '🦴', tier: 5, baseValue: 38, color: '#c9a0ff', desc: 'A sliver of whatever held a warden of the Hollow Stair together. It still leans toward the dark. Smiths carve sigils from it.' },
+  { id: 'sigil_gloam', name: 'Gloam Sigil', icon: '🔹', tier: 2, baseValue: 165, color: '#8f9cff', desc: 'Break it at the Hollow Stair to open the Gloamwell Deeps for one descent: creatures are a quarter hardier, but every chest holds two extra treasures and all loot is richer.' },
+  { id: 'sigil_thorn', name: 'Thornwake Sigil', icon: '🔺', tier: 3, baseValue: 290, color: '#ff6a6a', desc: 'Break it at the Hollow Stair to open the Thornwake Barrow for one descent: wardens are far fiercer, but each sheds extra splinters and an extra treasure.' },
+  { id: 'sigil_gilt', name: 'Gilded Sigil', icon: '🔶', tier: 4, baseValue: 380, color: '#ffd76e', desc: 'Break it at the Hollow Stair to open the Gilded Sepulchre for one descent: creatures strike a fifth harder, but drop twice the gold, and chests spill over with coin.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));

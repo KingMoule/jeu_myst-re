@@ -7,7 +7,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 
 ## Content
-- [ ] Dungeon 3.0: delve keys as a market good, party delves, agents use checkpoints, more biomes/modifiers.
+- [x] v0.34.0 — Dungeon 3.0: warden splinters, sigils as market goods, three sigil biomes, adventurers delve with sigils.
+- [ ] Dungeon 4.0: party delves, agents use checkpoints, steadier Thornwake/Gilded sigil prices (thin supply).
 
 - [x] v0.32.0 — Contracts 3.0: gear orders, patron trade-secret recipes, adventurers' own patron standing.
 - [ ] Contracts 4.0: patron cosmetics/titles, ring/amulet orders for adventurers, patron rivalries.
