@@ -27,6 +27,15 @@ import { heldAngle, heldSprite, toolKind, weaponKind, type HeldKind } from './we
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
 import { BASE } from '../data/items';
 
+/** Chip colors for a gathering node id (wood, stone and ore, leaves and petals, water). */
+export function chipColors(id?: string): string[] {
+  if (id && TREE_LOOK[id]) return ['#c89a62', TREE_LOOK[id][2], TREE_LOOK[id][1]];
+  if (id && ROCK_LOOK[id]) return [ROCK_LOOK[id][0], ROCK_LOOK[id][1], ROCK_LOOK[id][0]];
+  if (id && HERB_LOOK[id]) return [HERB_LOOK[id][1], HERB_LOOK[id][2]];
+  if (id?.startsWith('fish')) return ['#d8f0ff', '#ffffff', '#7fbfe8'];
+  return ['#c8b89a', '#9a8a6a'];
+}
+
 /** 0 → 1 → 0 strike curve, `since` seconds after a blow landed: a fast strike, then an eased return. */
 export function strike(since: number): number {
   if (!(since >= 0)) return 0;
@@ -131,6 +140,8 @@ export class Renderer implements Host3D {
   private night = 0;
   /** Highlight applied by drawSprite to the thing under the cursor (0 = none). */
   private hl = 0;
+  /** Effects already turned into 3D particles. */
+  private fxSeen = new WeakSet<object>();
   /** What a click would hit right now (a monster or a gathering node), for the hover highlight. */
   private hot: object | null = null;
   /** Light glows, drawn after the world (and after the classic-2D night tint, so lamps shine through it). */
@@ -790,8 +801,17 @@ export class Renderer implements Host3D {
         ctx.fill();
       }
     }
-    // effects
-    for (const f of g.fx) this.drawFx(f.kind, f.x, f.y, f.t);
+    // effects (in 3D, bursts become voxel particles once, when they appear)
+    for (const f of g.fx) {
+      if (this.three) {
+        if (!this.fxSeen.has(f)) {
+          this.fxSeen.add(f);
+          this.burst3d(f.kind, f.x, f.y, f.tag);
+        }
+        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip') continue;
+      }
+      this.drawFx(f.kind, f.x, f.y, f.t, f.tag);
+    }
     // floaters
     ctx.textAlign = 'center';
     for (const f of g.floaters) {
@@ -1569,7 +1589,20 @@ export class Renderer implements Host3D {
     ctx.globalAlpha = 1;
   }
 
-  private drawFx(kind: string, x: number, y: number, t: number) {
+  /** Voxel particles for an effect that just appeared (3D view). */
+  private burst3d(kind: string, x: number, y: number, tag?: string) {
+    const t3 = this.three!;
+    if (kind === 'death') {
+      const c = tag ?? '#cfcfcf';
+      t3.burst(x, y, 0.45, [c, lerpHex(c, '#000000', 0.35), lerpHex(c, '#ffffff', 0.3)], { n: 16, speed: 1.7, up: 2.6, life: 0.95, size: 0.09 });
+    } else if (kind === 'chip') {
+      t3.burst(x, y, 0.45, chipColors(tag), { n: 5, speed: 1.1, up: 2.2, life: 0.6, size: 0.06 });
+    } else if (kind === 'levelup') {
+      t3.burst(x, y, 0.3, ['#ffe27a', '#fff4c0', '#ffb84a'], { n: 28, speed: 1.1, up: 3.2, life: 1.2, size: 0.07, grav: 2, glow: 1.5 });
+    }
+  }
+
+  private drawFx(kind: string, x: number, y: number, t: number, tag?: string) {
     const ctx = this.ctx;
     const s = this.scale;
     const [sx, sy] = this.worldToScreen(x, y);
@@ -1623,6 +1656,21 @@ export class Renderer implements Host3D {
         ctx.ellipse(sx, sy, s * 3 * k, s * 1.4 * k, 0, 0, Math.PI * 2);
         ctx.stroke();
         break;
+      case 'chip': {
+        // a few chips thrown up and falling back (classic 2D)
+        const cols = chipColors(tag);
+        const k2 = t / 0.6;
+        if (k2 >= 1) break;
+        for (let i = 0; i < 5; i++) {
+          const a = i * 1.3 + x * 7;
+          const vx = Math.cos(a) * 0.6;
+          ctx.fillStyle = cols[i % cols.length];
+          ctx.globalAlpha = 1 - k2;
+          ctx.fillRect(sx + vx * s * t * 1.6, sy - s * 0.4 - s * (2.2 * t - 4.5 * t * t) * (0.7 + (i % 3) * 0.2), 3, 3);
+        }
+        ctx.globalAlpha = 1;
+        break;
+      }
       case 'death':
         for (let i = 0; i < 8; i++) {
           const a = (i / 8) * Math.PI * 2;

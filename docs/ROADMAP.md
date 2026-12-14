@@ -46,7 +46,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Night 2.0: agents carry lanterns at night, chimney smoke, fireflies near water.
 - [ ] Ambient occlusion: vertex AO on voxels, darker ground at the foot of walls and houses.
 - [ ] Water polish: shore foam, lava glow (emissive), ripples as 3D rings.
-- [ ] Effects in 3D (hits, level-ups, gathering chips) instead of 2D fx; idle bob / attack lunge for models.
+- [x] v0.61.0 — Effects in 3D: voxel particles (one draw call, render/three/debris.ts) for monster deaths (in the
+  monster's color, also kills by adventurers), gathering chips (wood, stone and ore, petals, splashes) and level-up
+  sparks; classic 2D gets matching chips. Attack lunge shipped in v0.60.0.
+- [ ] Effects in 3D 2: hit sparks on crits, loot beams as light shafts, adventurers' gathering chips (rate-limited).
 - [ ] Dungeon: stairs, chests and props as 3D models (now painted on the ground layer); torch shadows.
 - [ ] Phones: check 3D performance (adaptive quality steps down) and pinch zoom.
 - [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).

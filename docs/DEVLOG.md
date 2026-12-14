@@ -591,3 +591,11 @@
   attack timer: 80 ms out, 320 ms back) and melee steps 0.1 tile into the blow (ranged weapons recoil a little).
   Melee monsters hop toward their target as they hit (from their attack timer, renderer only). Gathering keeps its
   steady rhythm. Tests: tests/strike.test.ts. Checked in the browser in 3D and classic 2D, no console errors.
+
+## v0.61.0 — 2026-12-14 — Polish: voxel particles in 3D (local session)
+- Owner priority 2 (graphics). New `render/three/debris.ts`: one InstancedMesh of cubes with simple physics (gravity,
+  a damped bounce on the ground, spin, shrink at end of life), capped at 600 particles, updated in World3D.begin.
+- Fx gained an optional `tag` (monster color, node id). The renderer turns each new fx into particles once (WeakSet):
+  monster deaths burst in the monster's colors (kills by adventurers too, so fights around you read better), every
+  gathering yield throws chips (chipColors: wood, stone/ore, leaves/petals, water), level-ups throw glowing sparks.
+  In 3D those replace the flat 2D drawings; classic 2D gets small chips too. Tests: tests/debris.test.ts.

@@ -12,6 +12,7 @@ import { DT_ROCK, DT_WALL } from '../../game/dungeon';
 import { buildStation, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
+import { Debris, type BurstOpts } from './debris';
 import { windowGlow, type Daylight } from '../daylight';
 
 /** Lamps and braziers that get a real light (the nearest to the view centre); the rest only glow. */
@@ -132,6 +133,8 @@ export class World3D {
   /** The torch carried below ground (and a dim lantern on the road at night). Always in the scene: a changing light
    * count recompiles every shader, so an unused light only goes dark. */
   private torch = new THREE.PointLight('#ffb070', 9, 11, 1.2);
+  /** Voxel particles (death bursts, gathering chips, sparks): one draw call. */
+  private debris = new Debris();
   private delve = false;
   private haze = new THREE.Fog('#a9bccc', 60, 160);
   /** The light of the day above ground (render/daylight.ts); set by the renderer before begin(). */
@@ -247,6 +250,7 @@ export class World3D {
     this.decalMesh.rotation.x = -Math.PI / 2;
     this.decalMesh.renderOrder = 2;
     this.scene.add(this.decalMesh);
+    this.scene.add(this.debris.mesh);
   }
 
   /** Ground-layer canvas point for a world point. Its rows are squeezed like the view, so 2D ellipses keep their look. */
@@ -286,6 +290,7 @@ export class World3D {
     this.camX = camX;
     this.camY = camY;
     this.lampN = 0;
+    this.debris.update(dt);
     this.adapt(dt);
     if (this.host.world !== this.world) this.resetWorld();
     const cw = this.overlay.width;
@@ -664,6 +669,13 @@ export class World3D {
       return;
     }
     this.instance(geo, tint);
+  }
+
+  /** A burst of voxel particles from world (x, y), `h` tiles above the ground. */
+  burst(x: number, y: number, h: number, colors: string[], o: BurstOpts) {
+    const floor = this.groundAt(x, y);
+    this.debris.burst(x, floor + h * VS, y, colors, o);
+    this.debris.floorLast(o.n, floor);
   }
 
   /**

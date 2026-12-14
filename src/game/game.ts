@@ -105,6 +105,8 @@ export interface Fx {
   x: number;
   y: number;
   t: number;
+  /** Optional detail for the renderer (a color, a node id). */
+  tag?: string;
 }
 
 export interface ChatMsg {
@@ -289,8 +291,8 @@ export class Game {
     this.xpDrops = {};
     this.xpDropIn = 0.9;
   }
-  addFx(kind: string, x: number, y: number) {
-    this.fx.push({ kind, x, y, t: 0 });
+  addFx(kind: string, x: number, y: number, tag?: string) {
+    this.fx.push({ kind, x, y, t: 0, tag });
   }
 
   // ---------- economy plumbing ----------
@@ -504,7 +506,7 @@ export class Game {
 
   killMonster(m: Monster, killer: Ref) {
     m.dead = true;
-    this.addFx('death', m.x, m.y);
+    this.addFx('death', m.x, m.y, m.color);
     if (m.contrib.has('player')) this.emit('sfx', 'kill');
     if (m.spawner >= 0) {
       const sp = this.world.spawners[m.spawner];
@@ -1302,6 +1304,7 @@ export class Game {
           }
           this.addXp(n.def.skill, Math.round(n.def.xp * gt.xpMul));
           this.emit('sfx', 'gather', n.def.skill);
+          this.addFx('chip', n.x + 0.5, n.y + 0.9, n.def.id);
           if (!(gt.spare && this.r.chance(gt.spare))) n.charges--;
           if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3);
           this.emit('inv');
