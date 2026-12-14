@@ -125,7 +125,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.79.0 — Combat feel 3: monsters keel over when they die instead of vanishing (tip back with a lean away from
   the last blow, a small bounce, then sink and fade over 1 s; 3D `World3D.topple`, classic 2D folds the sprite down),
   the player reels away from the striker when hurt, bosses take a third of the push and a crit on one shakes the camera.
-- [x] vNEXT — Combat feel 4: adventurers keel over too when struck down (their death count rises; the sim sends them
+- [x] v0.80.0 — Combat feel 4: adventurers keel over too when struck down (their death count rises; the sim sends them
   to town, the body falls where they stood), a boss falls at 0.55× speed in a burst of sparks of its colour with a
   fading light shaft.
 - [x] v0.77.0 — UI pass: one type scale and spacing scale (tokens in style.css, no inline px sizes in the TS markup),
