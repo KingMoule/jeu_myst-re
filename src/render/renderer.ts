@@ -89,7 +89,17 @@ interface Fallen {
   dir: number;
   t0: number;
   frame: number;
+  /** Time scale of the fall (bosses go down slower). */
+  slow: number;
+  /** A boss's light colour: a burst and a fading shaft as it falls ('' for none). */
+  light: string;
+  /** An adventurer's death count when last drawn. */
+  deaths: number;
 }
+const newFallen = (spr: HTMLCanvasElement): Fallen => ({ spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0, slow: 1, light: '', deaths: 0 });
+/** A boss falls at this fraction of the normal speed, with a burst of sparks in its colour. */
+const BOSS_FALL_SLOW = 0.55;
+const BOSS_BURST = { n: 40, speed: 2.2, up: 3, life: 1.4, size: 0.08, grav: 1, glow: 1.8 };
 
 /** A fallen body's pose `since` seconds after death: how far it has tipped back (radians), sink (tiles), opacity. */
 export function toppleAt(since: number): { angle: number; sink: number; alpha: number } {
@@ -244,6 +254,7 @@ export class Renderer implements Host3D {
   private hurtDy = 1;
   /** Monsters drawn last frame (their look, kept to topple them when they die) and the falling dead. */
   private drawnMons = new Map<Monster, Fallen>();
+  private drawnAgents = new Map<string, Fallen>();
   private corpses: Fallen[] = [];
   private frameNo = 0;
   private corpseDelve = false;
@@ -1692,7 +1703,9 @@ export class Renderer implements Host3D {
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     if (pc) this.partyRing(a.x, a.y, pc);
     const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
-    this.drawSprite(humanSprite(a.look.tunic, a.look.hair, a.look.skin, frame, face < 0, helm), a.x, a.y + 0.05);
+    const body = humanSprite(a.look.tunic, a.look.hair, a.look.skin, frame, face < 0, helm);
+    this.drawSprite(body, a.x, a.y + 0.05);
+    if (!al) this.seenAgent(a, body, face);
     const wk = weaponKind(a.gear.weapon?.base);
     const busy = al ? !!al.target : rt?.target || (rt?.node && !rt.path.length);
     // fighting: the weapon strikes when the blow lands (the sim's attack timer); gathering keeps its rhythm
@@ -1863,11 +1876,14 @@ export class Renderer implements Host3D {
   /** Remember how a monster looked this frame: if it dies, it topples from there. */
   private seen(m: Monster, spr: HTMLCanvasElement, kx: number) {
     let c = this.drawnMons.get(m);
-    if (!c) this.drawnMons.set(m, (c = { spr, x: 0, y: 0, scale: 1, dir: 1, t0: 0, frame: 0 }));
+    if (!c) this.drawnMons.set(m, (c = newFallen(spr)));
     c.spr = spr;
     c.x = m.x;
     c.y = m.y + 0.05;
     c.scale = m.size;
+    // a boss goes down slowly, in a burst of its own light
+    c.slow = m.boss ? BOSS_FALL_SLOW : 1;
+    c.light = m.boss ? m.accent : '';
     // fall away from the last blow (the knockback's way), else backwards from where it faced
     c.dir = Math.abs(kx) > 1e-4 ? Math.sign(kx) : -(m.face || 1);
     c.frame = this.frameNo;
@@ -1881,24 +1897,53 @@ export class Renderer implements Host3D {
       this.corpseDelve = !!g.delve;
       this.corpses.length = 0;
       this.drawnMons.clear();
+      this.drawnAgents.clear();
     }
     for (const [m, c] of this.drawnMons) {
       if (m.dead) {
-        c.t0 = this.t;
-        if (this.corpses.length < MAX_CORPSES) this.corpses.push(c);
+        this.fall(c);
         this.drawnMons.delete(m);
       } else if (c.frame !== this.frameNo) this.drawnMons.delete(m);
     }
+    // an adventurer whose death count went up since last frame was struck down (the sim sends them back to town)
+    for (const [id, c] of this.drawnAgents) {
+      const a = g.sim.byId(id);
+      if (a && a.deaths > c.deaths) {
+        this.fall(c);
+        this.drawnAgents.delete(id);
+      } else if (!a || c.frame !== this.frameNo) this.drawnAgents.delete(id);
+    }
     this.frameNo++;
     let n = 0;
-    for (const c of this.corpses) if (this.t - c.t0 < TOPPLE_TIME) this.corpses[n++] = c;
+    for (const c of this.corpses) if ((this.t - c.t0) * c.slow < TOPPLE_TIME) this.corpses[n++] = c;
     this.corpses.length = n;
     for (const c of this.corpses) if (inView(c.x, c.y)) list.push({ y: c.y, f: () => this.drawFallen(c) });
   }
 
+  /** A body starts falling now (a fallen boss also bursts with its light). */
+  private fall(c: Fallen) {
+    c.t0 = this.t;
+    if (this.corpses.length < MAX_CORPSES) this.corpses.push(c);
+    if (c.light && this.three) this.three.burst(c.x, c.y, 0.8 * c.scale, [c.light, '#fff4c0', '#ffffff'], BOSS_BURST, true, false);
+  }
+
+  /** Remember how an adventurer looked this frame: if they are struck down, they fall from there. */
+  private seenAgent(a: AgentState, spr: HTMLCanvasElement, face: number) {
+    let c = this.drawnAgents.get(a.id);
+    if (!c) this.drawnAgents.set(a.id, (c = newFallen(spr)));
+    c.spr = spr;
+    c.x = a.x;
+    c.y = a.y + 0.05;
+    c.dir = -face;
+    c.deaths = a.deaths;
+    c.frame = this.frameNo;
+  }
+
   private drawFallen(c: Fallen) {
-    const { angle, sink, alpha } = toppleAt(this.t - c.t0);
+    const since = (this.t - c.t0) * c.slow;
+    const { angle, sink, alpha } = toppleAt(since);
     const lean = -c.dir * angle * 0.25;
+    if (c.light && this.three && since < TOPPLE_TIME) this.three.beam(c.x, c.y, c.light, 0.9 * alpha, 3.2 * c.scale);
     if (this.three) return this.three.topple(c.spr, c.x, c.y, c.scale, angle, lean, sink, alpha);
     // classic 2D: the body folds down onto its foot (a vertical squash) with a little lean
     const ctx = this.ctx;

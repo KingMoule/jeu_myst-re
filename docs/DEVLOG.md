@@ -824,3 +824,9 @@
 - Tints past white now glow too: the sprite materials (instanced and batched) add the instance colour's excess over
   white as light of their own (`withTintGlow`, scaled 0.3 by day to 0.7 at night and below ground), so a hovered dark
   model, a hit flash at night and a lantern's glass stand out instead of only multiplying a dim lit colour.
+
+## vNEXT — 2026-12-14 — Polish: fallen adventurers, slow boss deaths (local session)
+- Owner priority 2 (graphics/feel). Adventurers struck down in view now fall where they stood (the renderer notices
+  their death count rising; the sim still sends them back to town at once), with the monsters' topple. A boss goes
+  down at 0.55× speed in a burst of 40 sparks of its own colour, under a light shaft that fades with the body.
+- Checked headless (an adventurer and a forced boss struck down next to the player); classic 2D unchanged.
