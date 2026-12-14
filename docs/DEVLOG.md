@@ -831,14 +831,21 @@
   down at 0.55× speed in a burst of 40 sparks of its own colour, under a light shaft that fades with the body.
 - Checked headless (an adventurer and a forced boss struck down next to the player); classic 2D unchanged.
 
-## v0.81.0 — 2026-12-14 — Polish: tooltips 2 (serves: UI/UX)
+## v0.81.0 — 2026-12-14 — Polish: held items 2.0 (local session, built by a subagent)
+- Owner priority 2 (graphics). Big swings (sword, greataxe, axe, pick) leave a short fading trail along the tip's arc
+  (~0.16 s): one pooled additive ribbon mesh for all trails in 3D (render/three/trails.ts, pulled toward the camera so
+  heads and bodies don't hide it), a fading crescent in classic 2D. Archers in a fight show the next arrow on the
+  string; it vanishes when the shot flies and slides back. Fishers (player and adventurers) hold a pixel-art rod; the
+  line hangs from the rod tip to a small bobbing float. Short hex tints are parsed right (axes were blue-tinted).
+
+## v0.82.0 — 2026-12-14 — Polish: tooltips 2 (serves: UI/UX)
 - Owner priority 2 (UI). Gear comparisons are compact by default (verdict + top 4 stat changes, "N more" hint); hold
   Shift for every change plus the power swap, with the tooltip pinned (released on keyup/blur; touch shows it all).
 - Stat changes sit in an aligned arrow | value | stat grid with a real minus sign, readable without colour.
 - `pickCompareTarget` (ui/tooltipcompare.ts, unit-tested) picks a free copy, else the weaker of several equipped copies:
   ready for a future multi-copy slot (today every slot holds one item).
 
-## v0.81.0 — 2026-12-14 — Adventurers help each other, Monsters 4.0, Perf 3d, QA20 (serves: adventurers, content, performance, QA)
+## v0.82.0 — 2026-12-14 — Adventurers help each other, Monsters 4.0, Perf 3d, QA20 (serves: adventurers, content, performance, QA)
 - Owner priority 4. Mutual aid: an adventurer losing a fight in the wilds (<50% HP) may get the nearest able, willing,
   non-rival adventurer within 28 tiles to fight beside them (≤50 s, one per 240 s realm-wide); a win warms both bonds
   and earns deeds and chat. Escorts: seasoned adventurers (10+ levels higher) walk a newcomer out to dangerous ground,

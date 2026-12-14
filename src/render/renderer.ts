@@ -25,7 +25,9 @@ import { drawFlourish } from './flourish';
 import { Color } from 'three';
 import { World3D, type Host3D } from './three/world3d';
 import { PX, type VoxelOpts } from './three/voxel';
-import { heldAngle, heldSprite, toolKind, weaponKind, type HeldKind } from './weapons';
+import { VS } from './three/consts';
+import { WATER_Y } from './three/water';
+import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
 import { BASE } from '../data/items';
 
@@ -63,7 +65,6 @@ export function chipColors(id?: string): string[] {
   return ['#c8b89a', '#9a8a6a'];
 }
 
-/** 0 → 1 → 0 strike curve, `since` seconds after a blow landed: a fast strike, then an eased return. */
 /** A monster's knockback state (renderer only). */
 interface Kick {
   t: number;
@@ -127,6 +128,15 @@ export const AGENT_CHIPS_PER_S = 6;
 const PROJ_LIFT = 0.45;
 const PROJ_TRAIL = { n: 1, speed: 0.25, up: 0.2, life: 0.18, size: 0.05, grav: 0, glow: 1.6 };
 
+/** Where a held item's grip sits: this far ahead of the body, this high (tiles), and in 3D this far in front. */
+const HELD_X = 0.3;
+const HELD_H = 0.3;
+const HELD_DZ = 0.12;
+/** Motion trails: strength in 3D (additive), opacity in 2D, segments of the 2D crescent. */
+const TRAIL_3D = 1.15;
+const TRAIL_2D = 0.9;
+const TRAIL_2D_SEGS = 6;
+
 export const HIT_STOP = 0.07;
 const RECOIL = 0.26;
 /**
@@ -144,11 +154,8 @@ export function knockCurve(since: number, k: number): [number, boolean] {
   return [reach * (1 - u) * (1 - u), false];
 }
 
-export function strike(since: number): number {
-  if (!(since >= 0)) return 0;
-  if (since < 0.08) return since / 0.08;
-  return Math.max(0, 1 - (since - 0.08) / 0.32);
-}
+/** 0 → 1 → 0 strike curve, `since` seconds after a blow landed (render/weapons.ts: its timing drives the trails). */
+export { strike };
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite } from './props';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
@@ -1593,21 +1600,123 @@ export class Renderer implements Host3D {
     ctx.fillRect(sx - (s * w) / 2, sy, s * w * Math.max(0, pct), 3);
   }
 
-  /** The weapon or tool in a character's hand: a voxel model in 3D, the same pixel sprite rotated in 2D. */
-  private weaponOverlay(x: number, y: number, face: number, kind: HeldKind | undefined, swing: number, tint: string) {
+  private tipOff = { x: 0, y: 0 };
+  private arc = { r: 0, a0: 0, a1: 0 };
+  /** Screen point of the tip of the last item drawn by weaponOverlay (a fishing line hangs from it). */
+  private tipX = 0;
+  private tipY = 0;
+  /** A trail span for callers to fill (one at a time: weaponOverlay uses it at once). */
+  private span: TrailSpan = { from: 0, to: 0, a: 0 };
+  private trailCols = new Map<string, Color>();
+
+  /**
+   * The weapon or tool in a character's hand: a voxel model in 3D, the same pixel sprite rotated in 2D. A big blade
+   * leaves `trail` behind it (when its strength is above 0); a bow in a fight shows its next arrow, `nock` of the way
+   * onto the string (0 none).
+   */
+  private weaponOverlay(x: number, y: number, face: number, kind: HeldKind | undefined, swing: number, tint: string, trail: TrailSpan | null = null, nock = 0) {
     if (!kind) return;
-    const held = heldSprite(kind, tint, face < 0);
+    const flip = face < 0;
+    const held = heldSprite(kind, tint, flip);
     const ang = heldAngle(held, face, swing);
-    const hx = x + face * 0.3;
-    if (this.three) return this.three.held(held.spr, hx, y + 0.05, 0.3, ang, held.pivX, held.pivY, 0.12);
+    const hx = x + face * HELD_X;
+    const gy = y + 0.05;
+    const three = this.three;
+    if (kind === 'rod') {
+      const t = tipOffset(kind, flip, ang, this.tipOff);
+      [this.tipX, this.tipY] = this.worldToScreen(hx + t.x * PX, gy + (three ? HELD_DZ : 0), HELD_H + t.y * PX);
+    }
+    const arrow = kind === 'bow' && nock > 0 ? arrowSprite(tint, flip) : null;
+    // a sliding arrow starts a few pixels back along the shaft (backward is -x facing right)
+    const back = (1 - nock) * NOCK_BACK * (flip ? -1 : 1);
+    const tr = trail && trail.a > 0 && HELD_DEFS[kind].trail ? trailArc(kind, face, trail, this.arc) : null;
+    if (three) {
+      three.held(held.spr, hx, gy, HELD_H, ang, held.pivX, held.pivY, HELD_DZ);
+      if (arrow) three.held(arrow.spr, hx, gy, HELD_H, ang, arrow.pivX + back * PX, arrow.pivY, HELD_DZ + 0.01);
+      if (tr) three.trail(hx, gy, HELD_H, HELD_DZ + 0.05, tr.r * PX, tr.a0, tr.a1, trail!.a * TRAIL_3D, this.trailCol(tint));
+      return;
+    }
     const ctx = this.ctx;
     const z = this.zoom;
-    const [sx, sy] = this.worldToScreen(hx, y + 0.05 - 0.3);
+    let [sx, sy] = this.worldToScreen(hx, gy - HELD_H);
+    sx = Math.round(sx);
+    sy = Math.round(sy);
+    // the trail behind the blade that made it
+    if (tr) this.trail2d(sx, sy, tr.r * z, tr.a0, tr.a1, trail!.a, trailColor(tint));
     ctx.save();
-    ctx.translate(Math.round(sx), Math.round(sy));
+    ctx.translate(sx, sy);
     ctx.rotate(-ang);
     ctx.drawImage(held.spr, -held.gripX * z, -held.gripY * z, held.spr.width * z, held.spr.height * z);
+    if (arrow) ctx.drawImage(arrow.spr, -(arrow.gripX + back) * z, -arrow.gripY * z, arrow.spr.width * z, arrow.spr.height * z);
     ctx.restore();
+  }
+
+  private trailCol(tint: string): Color {
+    let c = this.trailCols.get(tint);
+    if (!c) this.trailCols.set(tint, (c = new Color(trailColor(tint))));
+    return c;
+  }
+
+  /** Classic 2D: a motion trail as a fading crescent of a few additive segments around the grip at (sx, sy). */
+  private trail2d(sx: number, sy: number, r: number, a0: number, a1: number, k: number, color: string) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = color;
+    const n = TRAIL_2D_SEGS;
+    let ca = Math.cos(a0);
+    let sa = Math.sin(a0);
+    let ri = r * trailInner(0);
+    for (let i = 1; i <= n; i++) {
+      const u = i / n;
+      const a = a0 + (a1 - a0) * u;
+      const cb = Math.cos(a);
+      const sb = Math.sin(a);
+      const rj = r * trailInner(u);
+      ctx.globalAlpha = Math.min(1, k * TRAIL_2D * trailGlow(u));
+      ctx.beginPath();
+      ctx.moveTo(sx + ca * r, sy - sa * r);
+      ctx.lineTo(sx + cb * r, sy - sb * r);
+      ctx.lineTo(sx + cb * rj, sy - sb * rj);
+      ctx.lineTo(sx + ca * ri, sy - sa * ri);
+      ctx.closePath();
+      ctx.fill();
+      ca = cb;
+      sa = sb;
+      ri = rj;
+    }
+    ctx.restore();
+  }
+
+  /**
+   * A fishing line from the rod tip (the last weaponOverlay of a rod) down to a bobber on the fishing spot, sagging a
+   * little; the bobber rides the water (in 3D at the water's surface).
+   */
+  private fishLine(node: { x: number; y: number }, seed: number) {
+    const bx = node.x + 0.5;
+    const by = node.y + 0.5;
+    const t = this.g.world.tile(node.x, node.y);
+    const surface = this.three && (t === T.WATER || t === T.DEEP) ? WATER_Y / VS : 0;
+    const [ex, ey] = this.worldToScreen(bx, by, surface + Math.sin(this.t * 3.1 + seed) * 0.02);
+    const ax = this.tipX;
+    const ay = this.tipY;
+    const ctx = this.ctx;
+    ctx.strokeStyle = 'rgba(232,228,216,0.75)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.quadraticCurveTo((ax + ex) / 2, (ay + ey) / 2 + Math.abs(ex - ax) * 0.25, ex, ey);
+    ctx.stroke();
+    // the bobber: a pixel block, red over white, outlined
+    const s = Math.max(1, Math.round(this.zoom * 0.6));
+    const x0 = Math.round(ex) - s;
+    const y0 = Math.round(ey) - s * 2 + 1;
+    ctx.fillStyle = 'rgba(20,14,10,0.85)';
+    ctx.fillRect(x0 - 1, y0 - 1, s * 2 + 2, s * 2 + 2);
+    ctx.fillStyle = '#e04a3a';
+    ctx.fillRect(x0, y0, s * 2, s);
+    ctx.fillStyle = '#f4f0e6';
+    ctx.fillRect(x0, y0 + s, s * 2, s);
   }
 
   private drawPlayer() {
@@ -1626,10 +1735,12 @@ export class Renderer implements Host3D {
     let lx = 0;
     let ly = 0;
     let strikeK = 0;
+    let since = -1;
     const act = g.action;
+    const interval = g.stats.atkInterval / (g.buffs.trance > g.now ? 1.5 : 1);
     if (act?.type === 'attack' && !act.monster.dead) {
-      const spd = g.buffs.trance > g.now ? 1.5 : 1;
-      strikeK = strike(g.stats.atkInterval / spd - g.atkTimer);
+      since = interval - g.atkTimer;
+      strikeK = strike(since);
       const dx = act.monster.x - p.x;
       const dy = act.monster.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -1646,23 +1757,17 @@ export class Renderer implements Host3D {
     const spr = humanSprite(tunic, '#6b4423', '#f1c6a5', frame, g.face < 0, helm);
     this.drawSprite(spr, p.x + lx, p.y + 0.05 - bob + ly, 1, g.invuln > 0 ? 0.5 + Math.sin(this.t * 20) * 0.3 : 1);
     const wk = weaponKind(p.equip.weapon?.base);
-    const swing = act?.type === 'attack' ? strikeK : act?.type === 'gather' ? Math.max(0, Math.sin(this.t * 9)) : 0;
-    const gathering = g.action?.type === 'gather' ? g.action.node.def.skill : undefined;
+    const gathering = act?.type === 'gather' ? act.node.def.skill : undefined;
     const held = gathering ? toolKind(gathering, wk) : wk;
+    const swing = act?.type === 'attack' ? strikeK : act?.type === 'gather' ? workSwing(held, this.t * 9) : 0;
     const tint = p.equip.weapon && held === wk ? RARITY_COLORS[p.equip.weapon.rarity] : '#ccc';
-    this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint);
+    // a blow (or a tool landing at the node) leaves a short trail; a bow in a fight holds its next arrow
+    const atNode = act?.type === 'gather' && !g.path.length;
+    const trail = act?.type === 'attack' ? blowTrail(since, this.span) : atNode ? rhythmTrail(this.t * 9, 9, this.span) : null;
+    const nock = held === 'bow' && act?.type === 'attack' ? nockedArrow(since, interval) : 0;
+    this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock);
     this.lantern(p.x + lx, p.y + ly, g.face, 0);
-    if (g.action?.type === 'gather' && g.action.node.def.skill === 'fishing') {
-      const n = g.action.node;
-      const [ax, ay] = this.worldToScreen(p.x + g.face * 0.3, p.y - 0.8);
-      const [bx, by] = this.worldToScreen(n.x + 0.5, n.y + 0.5);
-      this.ctx.strokeStyle = 'rgba(230,230,230,0.7)';
-      this.ctx.lineWidth = 1;
-      this.ctx.beginPath();
-      this.ctx.moveTo(ax, ay);
-      this.ctx.quadraticCurveTo((ax + bx) / 2, Math.min(ay, by) - 10, bx, by);
-      this.ctx.stroke();
-    }
+    if (held === 'rod' && atNode) this.fishLine(act.node, 0);
     // a festival flourish, if one is worn (cosmetic)
     const fl = wornFlourish(g.s);
     if (fl) {
@@ -1709,10 +1814,17 @@ export class Renderer implements Host3D {
     const wk = weaponKind(a.gear.weapon?.base);
     const busy = al ? !!al.target : rt?.target || (rt?.node && !rt.path.length);
     // fighting: the weapon strikes when the blow lands (the sim's attack timer); gathering keeps its rhythm
-    const swing = rt?.target ? strike(rt.stats.atkInterval - rt.timer) : busy ? Math.max(0, Math.sin(this.t * 8 + a.x * 3)) : 0;
     const aHeld = rt?.node ? toolKind(rt.node.def.skill, wk) : wk;
-    if (this.three && rt?.node && busy && !rt.target) this.agentChips(a.id, a.x, rt.node);
-    this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
+    const since = rt?.target ? rt.stats.atkInterval - rt.timer : -1;
+    const ph = this.t * 8 + a.x * 3;
+    const swing = rt?.target ? strike(since) : busy ? workSwing(aHeld, ph) : 0;
+    const working = !!rt?.node && !!busy && !rt.target;
+    if (this.three && working) this.agentChips(a.id, a.x, rt!.node!);
+    // their blows leave a trail too, and an archer holds the next arrow (always ready on a delve)
+    const trail = rt?.target ? blowTrail(since, this.span) : working || al?.target ? rhythmTrail(ph, 8, this.span) : null;
+    const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
+    this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock);
+    if (aHeld === 'rod' && working) this.fishLine(rt!.node!, a.x * 3);
     if (!al && hash01(a.id) < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10);
     if (g.s.settings.showNames) {
       const lvl = g.sim.combatLevel(a);
