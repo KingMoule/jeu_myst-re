@@ -431,3 +431,10 @@
   Runtime-only (`delveallies.ts`); a mid-delve save repairs itself. Tests: tests/dungeon5.test.ts.
 - Sigils: delvers pass over sigils far above worth (ceiling 2.2×) and any able smith carves a dear one (>1.6×).
   Diag 6 seeds: Thornwake 152–908 → 196–658, Gilded 232–969 → 238–793. Root cause left: few level-36+ smiths.
+
+## v0.45.0 — 2026-12-14 — Parties 2.0: bigger groups, paced elite hunts, party loot rolls
+- Groups of 3–4 are now the norm (leaders aim bigger, small parties recruit nearby free fighters); parties commit to a
+  new elite hunt at most every ~40s realm-wide (seeded 15 min: 54 → 20 elite engagements; groups of four 2 → 9).
+- Party loot rolls: rare+ gear found in a party is rolled for (best of two for whoever it upgrades, +5 finder bonus);
+  the winner announces it, a loser answers graciously or grumbles (small bond change); the player rolls too when in
+  the party (chat summary + toast). Runtime-only. Tests: tests/parties2.test.ts; seasons3 generosity test de-lucked.
