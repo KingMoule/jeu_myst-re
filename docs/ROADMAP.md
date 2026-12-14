@@ -35,6 +35,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] Mobile/touch support (v0.27).
 - [ ] Touch 2.0: verify on real devices; touch-friendly market order entry; haptics-free sound cues.
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
+- [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
