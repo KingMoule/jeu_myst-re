@@ -79,4 +79,5 @@
   room-and-corridor floors seeded by depth + run seed; monsters at level 2+3×depth (elites possible); a warden opens
   the stair down; chests/warden loot scale ilvl and rarity with depth, uncapped. The overworld keeps ticking below.
 - `player.deepest` saved (char panel + Realm "Deepest delve" board); saves made below resume at the entrance. Agents
-  make abstract delves with real chat results and deeds. Raised a slow polish test's timeout (CI load flake).
+  make abstract delves with real chat results and deeds. Well-off agents now also buy Clearsight Philters (it's
+  never traded in some 30-day runs); vitest testTimeout raised to 30s for slow sim tests on busy CI.

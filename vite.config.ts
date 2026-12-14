@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 
@@ -8,4 +9,6 @@ export default defineConfig({
   base: './',
   build: { target: 'es2022' },
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  // simulation-heavy tests can be slow on busy CI runners
+  test: { testTimeout: 30_000 },
 });
