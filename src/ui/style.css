@@ -330,3 +330,9 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   .modal { padding: var(--sp-6); }
   #bigmap canvas { width: 96vw; height: 96vw; }
 }
+/* Tooltips 2: aligned value | stat grid for comparisons, a quiet key hint, a pinned (Shift) state */
+#tip .tip-deltas { display: grid; grid-template-columns: auto auto 1fr; column-gap: 5px; font-variant-numeric: tabular-nums; }
+#tip .tip-deltas .cv { text-align: right; white-space: nowrap; }
+#tip .tip-deltas .cl { color: #d8d2c4; }
+#tip .tip-hint { margin-top: 2px; font-size: 10px; color: var(--dim); font-style: italic; }
+#tip .tip-cmp.full { border-left-color: var(--gold, #e8c66a); }
