@@ -97,7 +97,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Effects in 3D 3: adventurers' gathering chips (rate-limited), hit sparks on normal hits (tiny), spell effects as
   3D shapes (sweep rings, bolts with a light).
 - [ ] Dungeon: stairs, chests and props as 3D models (now painted on the ground layer); torch shadows.
-- [ ] Phones: check 3D performance (adaptive quality steps down) and pinch zoom.
+- [x] v0.74.1 — Adaptive quality climbs back: after ~25 s of fast frames it steps up again (at most twice per session,
+  so a device on the edge never seesaws; `three/quality.ts`). A tab back from a long background gap (> 10 min) catches
+  up in slices behind the "Welcome back" bar instead of one frozen frame.
+- [ ] Phones: check 3D performance on a real phone (adaptive quality both ways) and pinch zoom.
 - [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).
 - [x] v0.47.0 — Name-tag declutter: priority placement, overlap fade, far labels dim.
 - [x] v0.60.0 — Hover feedback: the monster or gathering node a click would hit (same rule as Game.clickWorld)

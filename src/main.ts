@@ -64,6 +64,9 @@ function loadingModal(text: string) {
   return { done: () => back.remove(), progress: (k: number) => (fill.style.width = `${Math.round(k * 100)}%`) };
 }
 
+/** Background gaps longer than this (seconds) catch up in slices behind a bar instead of in one frame. */
+const LONG_GAP = 600;
+
 /** Run the offline catch-up in slices of ~40 ms, letting the page breathe and the bar move between them. */
 async function catchUpWithBar(g: Game, seconds: number, title: string) {
   const modal = loadingModal(title);
@@ -334,6 +337,8 @@ async function boot() {
   let last = performance.now();
   let acc = 0;
   let frameError = '';
+  /** A long background gap is being caught up in slices: the world waits for it. */
+  let catching = false;
   const frame = (now: number) => {
     // schedule first: a frame that throws must never freeze the game
     requestAnimationFrame(frame);
@@ -341,12 +346,18 @@ async function boot() {
     let dt = Math.max(0, (now - last) / 1000);
     last = now;
     if (dt > 0.25) {
-      // tab was in background: simulate the gap coarsely
+      // tab was in background: simulate the gap coarsely (a long one in slices behind a bar, the world paused)
       const gap = dt;
       dt = 0.25;
-      if (gap > 30) g.sim.catchUp(gap);
+      if (gap > LONG_GAP && !catching) {
+        catching = true;
+        void catchUpWithBar(g, gap, 'Welcome back').finally(() => {
+          catching = false;
+          last = performance.now();
+        });
+      } else if (gap > 30 && !catching) g.sim.catchUp(gap);
     }
-    acc += dt;
+    acc = catching ? 0 : acc + dt;
     const tu = performance.now();
     let steps = 0;
     while (acc >= FIXED_DT) {

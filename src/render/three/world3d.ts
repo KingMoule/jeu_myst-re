@@ -14,6 +14,7 @@ import { buildStation, castsContactShade, chimneyOf, type Look } from './buildin
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
+import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
@@ -340,9 +341,13 @@ export class World3D {
   private decalWas = false;
   private dx0 = 0;
   private dy0 = 0;
-  /** Adaptive quality: steps down (sharpness, then shadow detail, then shadows) while frames stay slow. */
+  /** Adaptive quality: steps down (sharpness, then shadow detail, then shadows) while frames stay slow, and back up
+   * after a long run of fast ones (quality.ts). */
   quality = 3;
-  private slow = 0;
+  slow = 0;
+  /** Fast frames in a row and step-ups so far (quality.ts). */
+  fast = 0;
+  ups = 0;
   private time = 0;
   private cw = 0;
   private ch = 0;
@@ -656,18 +661,24 @@ export class World3D {
   }
 
   private adapt(dt: number) {
-    if (this.quality <= 0 || document.visibilityState !== 'visible' || dt > 0.2) return;
-    this.slow = dt > 1 / 38 ? this.slow + dt : Math.max(0, this.slow - dt * 0.5);
-    if (this.slow < 4) return;
-    this.slow = 0;
-    this.quality--;
-    if (this.quality === 2) this.gl.setPixelRatio(1);
-    if (this.quality === 1) {
-      this.sun.shadow.mapSize.set(1024, 1024);
+    if (document.visibilityState !== 'visible') return;
+    const before = this.quality;
+    if (!qualityStep(this, dt)) return;
+    this.applyQuality(before);
+  }
+
+  /** Make the renderer match `quality` after a change from `before` (both ways). */
+  private applyQuality(_before: number) {
+    const q = this.quality;
+    this.gl.setPixelRatio(q >= 3 ? Math.min(window.devicePixelRatio || 1, 1.5) : 1);
+    const size = q >= 2 ? 2048 : 1024;
+    if (this.sun.shadow.mapSize.x !== size) {
+      this.sun.shadow.mapSize.set(size, size);
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
-    if (this.quality === 0) this.sun.castShadow = false;
+    this.sun.castShadow = q >= 1;
+    // (shaders follow the shadow-casting light count on their own: three.js recompiles when the lights change)
     this.cw = 0; // re-apply the size
   }
 
