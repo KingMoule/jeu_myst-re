@@ -5,6 +5,7 @@ import type { GameState } from './game/state';
 import { Renderer } from './render/renderer';
 import { UI } from './ui/ui';
 import { mountPartyUI } from './ui/partyui';
+import { mountGuildUI } from './ui/guildui';
 import { escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
@@ -114,6 +115,7 @@ async function boot() {
   const renderer = new Renderer(canvas, g);
   const ui = new UI(g, renderer);
   mountPartyUI(g);
+  mountGuildUI(g);
 
   ui.onAction('export', async () => {
     saveGame(g.s);

@@ -21,7 +21,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Simulation / MMO feel
 - [ ] Tune parties: more 3–4 member groups, fewer elite engagements per minute; party loot rolls.
 - [ ] Friendship/rivalry memory from whispers and shared fights (builds on deeds + whisper replies).
-- [ ] Guilds: agents form guilds with tags, guild chat, guild leaderboards; the player can join/found one.
+
 - [ ] Agents with long-term goals and memory (e.g., "saving for X", rivalries, friendships with the player).
 - [ ] Agents that specialize over time and change personality (gatherer → merchant).
 - [ ] Market manipulation by merchant agents (cornering a material) and player-visible consequences.
@@ -38,6 +38,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.16 — Guilds: agent-founded guilds with tags, banks, [Guild] chat, Realm › Guilds board; the player can join or found one.
+- [x] v0.15.1 — QA on durability/uniques/world bosses (5 fixes).
+- [x] v0.12.1 — QA + seedable RNG; catch-up while delving fixed.
 - [x] v0.15 — 7 new onboarding goals, potion quick-slot (E), Thornveil Draught + Heartbeat Cordial (heartstone reagent).
 - [x] v0.14 — Scheduled world bosses (4 colossi, telegraphed attacks, agents + parties converge, contributor loot + Heartstone).
 - [x] v0.13 — Uniques (9, one power each) and 3 item sets with 2-piece/full bonuses; rare drops from elites, delves, rifts.
@@ -57,3 +60,5 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.1 — world, town, 7 skills, combat with 4 techniques, loot with affixes/rarities, crafting, order-book market,
       gear listings, ~60–90 simulated adventurers with sessions/chat/trading, rifts, goals, offline catch-up,
       save/export.
+- [ ] Guilds 2.0: guild halls/upgrades bought from the bank (a real gold sink), guild vs guild contests, guild quests.
+- [ ] Agents value durability (avoid buying broken gear); block listing broken gear or show it in the listing.

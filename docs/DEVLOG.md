@@ -136,3 +136,9 @@
 - Fixed: broken uniques/set pieces still gave powers and set bonuses; repairing (or any station check) inside the
   Hollow Stair threw. Hardened: non-finite hits ignored, boss HP never NaN, offline world-boss catch-up bounded to
   100 missed slots per step. 12 seeded scenarios in tests/qa3.test.ts.
+
+## v0.16.0 — 2026-12-14 — Guilds
+- Adventurers found and join 4–8 lasting guilds (generated names + `<TAG>`s, cap 16), with a dues-funded bank that
+  makes grants to members and a members-only [Guild] chat driven by real deeds; guildmates prefer partying together.
+- Player: invited from total level 80, or founds one (750g sink, ledger `guild`, typed name) from Realm › Guilds.
+  Guild banks count in the money supply. Optional saved `guilds` (no version bump). Tests: tests/guilds.test.ts.

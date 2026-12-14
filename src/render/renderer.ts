@@ -857,7 +857,8 @@ export class Renderer {
     }
     const ppc = g.sim.parties.colorOf('player');
     if (ppc) this.partyRing(p.x, p.y, ppc);
-    this.nameTag(p.x, p.y - 1.25, p.name, '#ffd75a');
+    const pgt = g.sim.guilds.playerGuild?.tag;
+    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${p.name}` : p.name, '#ffd75a');
     // action progress bar
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
@@ -886,7 +887,8 @@ export class Renderer {
     this.weaponOverlay(a.x, a.y, face, rt?.node ? (rt.node.def.skill === 'fishing' ? undefined : 'sword') : wk, swing, a.gear.weapon ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
     if (g.s.settings.showNames) {
       const lvl = g.sim.combatLevel(a);
-      this.nameTag(a.x, a.y - 1.25, pc ? `◆ ${a.name}` : a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}` : undefined);
+      const gt = g.sim.guilds.guildOf(a.id)?.tag;
+      this.nameTag(a.x, a.y - 1.25, (pc ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}` : undefined);
     }
     const st = g.sim.stats(a);
     if (a.hp < st.maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / st.maxHp, 0.7, '#4c4');

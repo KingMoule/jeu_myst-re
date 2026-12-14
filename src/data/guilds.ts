@@ -1,0 +1,22 @@
+/** Word lists for procedurally named adventurer guilds (original). */
+export const GUILD_ADJ = ['Ashen', 'Gilded', 'Hollow', 'Lantern', 'Mossbound', 'Quiet', 'Rusted', 'Saltworn', 'Thornlit', 'Ember', 'Wandering', 'Iron', 'Driftwood', 'Moonlit', 'Brackish', 'Copper', 'Last', 'Sleepless', 'Tidebound', 'Crooked'];
+export const GUILD_NOUN = ['Lantern', 'Anvil', 'Kettle', 'Banner', 'Oath', 'Compass', 'Hearth', 'Ledger', 'Antler', 'Lockbox', 'Spade', 'Candle', 'Gauntlet', 'Rowan', 'Furnace', 'Keystone', 'Quill', 'Hook', 'Thistle', 'Crown'];
+export const GUILD_GROUP = ['Order', 'Company', 'Fellowship', 'Circle', 'Society', 'Lodge', 'Covenant', 'Brigade', 'Guild', 'Wardens', 'Crew', 'Consortium'];
+export const GUILD_PLACE = ['the Deep Stair', 'the Marsh Road', 'Low Hollow', 'the Ninth Bell', 'the Pale Ford', 'the Old Kiln', 'Greywater', 'the Long Night', 'the Ember Gate'];
+export const GUILD_COLORS = ['#f0a35e', '#7fc8ff', '#b89cff', '#8be08b', '#ff8f8f', '#ffd36f', '#6fe3d0', '#e08fd8', '#c8d870', '#a0b4ff'];
+
+/** Guild chat lines, always triggered by a real event. */
+export const GUILD_LINES = {
+  founded: ['{name} is open for business. Welcome, everyone!', 'We are {name} now. Banner is up.', 'Founded {name}. Recruiting good folk.'],
+  join: ['hi all o/', 'glad to be here', 'hello {tag}!', 'thanks for the invite'],
+  welcome: ['welcome {name}!', 'o/ {name}', 'welcome aboard {name}', 'another one! hi {name}'],
+  leave: ['{name} left the guild.', '{name} has moved on.'],
+  bye: ['take care {name}', 'rip, gl out there {name}'],
+  level: ['gz {name}! {skill} {lvl}', 'grats on {skill} {lvl}, {name}', 'nice, {skill} {lvl}! gz'],
+  loot: ['nice drop {name}! {item}', 'ooh {item}, gz', '{item}?! jealous'],
+  ownLoot: ['look what dropped: {item}', 'guys. {item}.', 'finally, {item}'],
+  elite: ['{name} took down {mob}! {tag} represent', 'gz on {mob}, {name}', '{mob} down, well played {name}'],
+  grant: ['Sent {gold}g from the guild bank to {name}, gear up!', 'Bank is healthy, {name} gets {gold}g for repairs.'],
+  leader: ['{name} now leads {guild}.'],
+  playerJoin: ['welcome {name}! dues are optional for you, just have fun', 'o/ {name}, glad to have you', 'hey {name}! ask if you need anything'],
+};

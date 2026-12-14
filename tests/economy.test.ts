@@ -1,3 +1,4 @@
+import { guildBankTotal } from '../src/game/guilds';
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
@@ -8,7 +9,7 @@ import { avgPrice } from '../src/game/market';
 function goldSupply(g: Game) {
   const m = g.s.market;
   const escrow = m.orders.filter((o) => o.side === 'buy').reduce((s, o) => s + o.price * o.qty, 0);
-  return g.s.agents.reduce((s, a) => s + a.gold, 0) + g.p.gold + escrow + m.mailbox.gold;
+  return g.s.agents.reduce((s, a) => s + a.gold, 0) + g.p.gold + escrow + m.mailbox.gold + guildBankTotal(g.s);
 }
 const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s + v, 0);
 

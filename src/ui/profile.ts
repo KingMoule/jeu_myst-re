@@ -3,6 +3,7 @@ import { RARITY_COLORS } from '../data/items';
 import type { Game } from '../game/game';
 import { agentProfile } from '../game/profile';
 import type { UI } from './ui';
+import { guildTagHtml } from './guildui';
 
 /** Adventurer profile panel: opened by clicking an adventurer in the world, the Realm list or chat. */
 export class ProfilePanel {
@@ -100,7 +101,7 @@ export class ProfilePanel {
       ? p.deeds.map((d) => `<li><span class="t">${d.ago}</span> ${escapeHtml(d.text).replace(/\[([^\]]+)\]/g, '<b>[$1]</b>')}</li>`).join('')
       : `<li class="dim">Nothing worth telling yet.</li>`;
     const body = this.el.querySelector('[data-pbody]') as HTMLElement;
-    body.innerHTML = `<div class="row pf-head"><span>${p.role}</span><span class="${p.online ? 'good' : 'dim'}">● ${p.online ? 'Online' : 'Offline'}</span><span class="spacer"></span><span>Combat <b>${p.combat}</b> · Total <b>${p.total}</b></span></div>
+    body.innerHTML = `<div class="row pf-head"><span>${guildTagHtml(this.g, a.name)}${p.role}${this.g.sim.guilds.guildOf(a.id) ? ` <span class="dim">of ${escapeHtml(this.g.sim.guilds.guildOf(a.id)!.name)}</span>` : ''}</span><span class="${p.online ? 'good' : 'dim'}">● ${p.online ? 'Online' : 'Offline'}</span><span class="spacer"></span><span>Combat <b>${p.combat}</b> · Total <b>${p.total}</b></span></div>
       <div class="row pf-head"><span class="dim">Doing:</span> <span>${escapeHtml(p.activity)}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${p.wealth}</span></div>
       <div class="pf-skills">${skills}</div>
       <div class="title pf-sub">Equipped</div><div class="pf-gear">${gear}</div>

@@ -1,0 +1,430 @@
+import type { RNG } from '../core/rng';
+import { levelForXp } from '../data/skills';
+import { GUILD_ADJ, GUILD_COLORS, GUILD_GROUP, GUILD_LINES, GUILD_NOUN, GUILD_PLACE } from '../data/guilds';
+import type { Game } from './game';
+import type { Sim } from './sim';
+import { totalLevel, type AgentState, type GameState } from './state';
+
+/**
+ * Guilds: persistent adventurer organisations (saved in GameState.guilds).
+ * Agents found and join them over time by affinity; members pay small dues into the guild bank
+ * (a transfer between holders: never a faucet/sink); the bank sends grants back to members.
+ * Only a dissolving guild's leftover bank or the player's founding fee leave the realm (ledger `guild`).
+ */
+
+export type GuildEthos = 'warband' | 'artisans' | 'traders' | 'wayfarers';
+
+export interface Guild {
+  id: string;
+  name: string;
+  tag: string;
+  color: string;
+  ethos: GuildEthos;
+  founded: number;
+  founder: string;
+  /** Agent id or 'player'. */
+  leader: string;
+  /** Agent ids, plus 'player' when the player is a member. */
+  members: string[];
+  bank: number;
+  /** Notable member deeds since founding (levels, rare loot, elites). */
+  renown: number;
+}
+
+export interface GuildsSave {
+  list: Guild[];
+  nextId: number;
+}
+
+export const newGuilds = (): GuildsSave => ({ list: [], nextId: 1 });
+
+export const GUILD_CHAT_COLOR = '#9fe07a';
+/** Gold the player pays to register a new guild (a sink). */
+export const PLAYER_FOUND_FEE = 750;
+/** Total level the player needs before guilds come recruiting. */
+export const INVITE_TOTAL_LEVEL = 80;
+export const GUILD_CAP = 16;
+const MIN_GUILDS = 4;
+const MAX_GUILDS = 8;
+/** Agents seed their new guild's bank with this (transfer). */
+const FOUND_STAKE = 200;
+const FOUND_TOTAL_LEVEL = 170;
+const TICK = 20;
+
+const ETHOS_OF: Record<string, GuildEthos> = { grinder: 'warband', hunter: 'warband', gatherer: 'artisans', crafter: 'artisans', merchant: 'traders', casual: 'wayfarers' };
+
+/** Strip a typed guild name to safe characters. Returns '' when unusable. */
+export function sanitizeGuildName(raw: string): string {
+  const s = String(raw ?? '')
+    .replace(/[^A-Za-z0-9 '\-]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 24)
+    .trim();
+  return s.replace(/[^A-Za-z]/g, '').length >= 3 ? s : '';
+}
+
+/** Stable per-agent quirk: some adventurers never join a guild. */
+function loner(a: AgentState): boolean {
+  let h = 0;
+  for (let i = 0; i < a.id.length; i++) h = (h * 31 + a.id.charCodeAt(i)) >>> 0;
+  return h % 10 < 3;
+}
+
+export function guildBankTotal(s: GameState): number {
+  let t = 0;
+  for (const gd of s.guilds?.list ?? []) t += Number.isFinite(gd.bank) ? gd.bank : 0;
+  return t;
+}
+
+export class Guilds {
+  /** Pending invite to the player (runtime only). */
+  invite: { guild: Guild; expires: number } | null = null;
+  private acc = 0;
+  private inviteTimer = 300;
+  private declined = new Set<string>();
+  private byMember = new Map<string, Guild>();
+  private tagByName = new Map<string, Guild>();
+  private lastChat = new Map<string, number>();
+
+  constructor(
+    private g: Game,
+    private sim: Sim,
+    private r: RNG,
+  ) {}
+
+  get S(): GuildsSave {
+    return (this.g.s.guilds ??= newGuilds());
+  }
+  get list(): Guild[] {
+    return this.S.list;
+  }
+  guildOf(ref: string): Guild | null {
+    if (!this.byMember.size && this.list.length) this.reindex();
+    return this.byMember.get(ref) ?? null;
+  }
+  get playerGuild(): Guild | null {
+    return this.list.find((gd) => gd.members.includes('player')) ?? null;
+  }
+  /** Tag for a chat speaker name (agents and the player). */
+  tagForName(name: string): Guild | null {
+    if (!this.tagByName.size && this.list.length) this.reindex();
+    return this.tagByName.get(name) ?? null;
+  }
+  nameOf(ref: string) {
+    return ref === 'player' ? this.g.p.name : this.sim.byId(ref)?.name ?? '?';
+  }
+  totalLevels(gd: Guild): number {
+    let t = 0;
+    for (const m of gd.members) {
+      if (m === 'player') t += totalLevel(this.g.p.xp);
+      else {
+        const a = this.sim.byId(m);
+        if (a) t += totalLevel(a.xp);
+      }
+    }
+    return t;
+  }
+
+  private reindex() {
+    this.byMember.clear();
+    this.tagByName.clear();
+    for (const gd of this.list)
+      for (const m of gd.members) {
+        this.byMember.set(m, gd);
+        this.tagByName.set(this.nameOf(m), gd);
+      }
+  }
+
+  private fill(t: string, vars: Record<string, string | number>) {
+    for (const [k, v] of Object.entries(vars)) t = t.split(`{${k}}`).join(String(v));
+    return t;
+  }
+
+  /** [Guild] channel: only heard by the player when they are a member. */
+  private say(gd: Guild, from: AgentState | null, lines: string[], vars: Record<string, string | number> = {}, minor = false) {
+    if (!from || this.sim.isQuiet || !gd.members.includes('player')) return;
+    const now = this.g.now;
+    if (minor && now - (this.lastChat.get(gd.id) ?? -999) < 15) return;
+    this.lastChat.set(gd.id, now);
+    this.g.say(from.name, this.fill(this.r.pick(lines), { tag: gd.tag, guild: gd.name, ...vars }), 'guild', gd.color);
+  }
+  /** A random online agent member other than `not`. */
+  private mate(gd: Guild, not?: string): AgentState | null {
+    const on = gd.members.filter((m) => m !== not && m !== 'player').map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a && a.online);
+    return on.length ? this.r.pick(on) : null;
+  }
+
+  // ------------------------------------------------------------------ naming
+  private makeName(): { name: string; tag: string } {
+    for (let i = 0; i < 20; i++) {
+      const roll = this.r.next();
+      const name =
+        roll < 0.35
+          ? `${this.r.pick(GUILD_GROUP)} of the ${this.r.pick(GUILD_ADJ)} ${this.r.pick(GUILD_NOUN)}`
+          : roll < 0.65
+            ? `The ${this.r.pick(GUILD_ADJ)} ${this.r.pick(GUILD_NOUN)}`
+            : roll < 0.85
+              ? `${this.r.pick(GUILD_NOUN)} ${this.r.pick(GUILD_GROUP)}`
+              : `${this.r.pick(GUILD_GROUP)} of ${this.r.pick(GUILD_PLACE)}`;
+      if (this.list.some((gd) => gd.name === name)) continue;
+      return { name, tag: this.makeTag(name) };
+    }
+    return { name: `Company ${this.S.nextId}`, tag: this.makeTag(`C${this.S.nextId}X`) };
+  }
+  private makeTag(name: string): string {
+    const words = name.split(' ').filter((w) => w && !/^(of|the)$/i.test(w));
+    let tag = words.map((w) => w[0]).join('').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 4);
+    const last = (words[words.length - 1] ?? 'GLD').replace(/[^A-Za-z]/g, '').toUpperCase();
+    for (let i = 1; tag.length < 3 && i < last.length; i++) tag += last[i];
+    while (tag.length < 3) tag += 'X';
+    const taken = (t: string) => this.list.some((gd) => gd.tag === t);
+    for (let i = 0; taken(tag) && i < 30; i++) tag = tag.slice(0, 2) + String.fromCharCode(65 + this.r.int(0, 25)) + (i > 10 ? String.fromCharCode(65 + this.r.int(0, 25)) : '');
+    return tag;
+  }
+
+  private create(founder: string, ethos: GuildEthos, name: string, tag: string): Guild {
+    const used = new Set(this.list.map((gd) => gd.color));
+    const gd: Guild = {
+      id: 'g' + this.S.nextId++,
+      name,
+      tag,
+      color: GUILD_COLORS.find((c) => !used.has(c)) ?? this.r.pick(GUILD_COLORS),
+      ethos,
+      founded: this.g.now,
+      founder: this.nameOf(founder),
+      leader: founder,
+      members: [founder],
+      bank: 0,
+      renown: 0,
+    };
+    this.list.push(gd);
+    this.reindex();
+    return gd;
+  }
+
+  // ------------------------------------------------------------------ simulation
+  update(dt: number) {
+    this.acc += dt;
+    if (this.invite && this.g.now > this.invite.expires) this.declineInvite();
+    this.inviteTimer -= dt;
+    if (this.inviteTimer <= 0) {
+      this.inviteTimer = this.r.range(400, 900);
+      this.maybeInvitePlayer();
+    }
+    if (this.acc < TICK) return;
+    this.tick(this.acc);
+    this.acc = 0;
+  }
+
+  /** Coarse offline step (called from Sim.catchUp). */
+  coarse(dt: number) {
+    this.tick(dt);
+  }
+
+  /** Advance guild life by `dt` seconds: prune, found, recruit, leave, dues, grants. */
+  tick(dt: number) {
+    const r = this.r;
+    this.prune();
+    const online = this.sim.online();
+    // founding
+    const rate = this.list.length < MIN_GUILDS ? 1 / 900 : this.list.length < MAX_GUILDS ? 1 / 14400 : 0;
+    if (rate && r.chance(1 - Math.exp(-rate * dt))) {
+      const cands = online.filter((a) => !this.byMember.has(a.id) && !loner(a) && a.gold >= FOUND_STAKE * 2 && totalLevel(a.xp) >= FOUND_TOTAL_LEVEL);
+      if (cands.length) {
+        cands.sort((a, b) => totalLevel(b.xp) + b.gold / 50 - (totalLevel(a.xp) + a.gold / 50));
+        const f = cands[r.int(0, Math.min(2, cands.length - 1))];
+        const { name, tag } = this.makeName();
+        const gd = this.create(f.id, ETHOS_OF[f.personality] ?? 'wayfarers', name, tag);
+        f.gold -= FOUND_STAKE;
+        gd.bank += FOUND_STAKE;
+        this.sim.recordDeed(f, `Founded the guild <${gd.tag}> ${gd.name}.`);
+        if (!this.sim.isQuiet) this.g.say('', `${f.name} founded a new guild: <${gd.tag}> ${gd.name}.`, 'event', gd.color);
+      }
+    }
+    // recruitment
+    if (this.list.length) {
+      const pJoin = 1 - Math.exp(-dt / 2400);
+      for (const a of online) {
+        if (this.byMember.has(a.id) || loner(a) || !r.chance(pJoin)) continue;
+        const gd = this.bestGuildFor(a);
+        if (gd) this.join(gd, a);
+      }
+    }
+    // members drift away, dues, grants
+    const pLeave = 1 - Math.exp(-dt / (86400 * 5));
+    for (const gd of [...this.list]) {
+      for (const id of [...gd.members]) {
+        if (id === 'player' || id === gd.leader) continue;
+        const a = this.sim.byId(id);
+        if (a && r.chance(pLeave)) this.leaveAgent(gd, a);
+      }
+      for (const id of gd.members) {
+        const a = id === 'player' ? null : this.sim.byId(id);
+        if (!a || !a.online || !(a.gold > 60)) continue;
+        const due = Math.min(a.gold * 0.01, 3) * (dt / 3600);
+        if (!(due > 0)) continue;
+        a.gold -= due;
+        gd.bank += due;
+      }
+      const reserve = 150 + 60 * gd.members.length;
+      if (gd.bank > reserve * 1.5) {
+        const needy = gd.members.map((m) => (m === 'player' ? null : this.sim.byId(m))).filter((a): a is AgentState => !!a);
+        if (needy.length) {
+          needy.sort((a, b) => levelForXp(a.xp.combat) - levelForXp(b.xp.combat));
+          const to = needy[0];
+          const amt = Math.round((gd.bank - reserve) * 0.5);
+          gd.bank -= amt;
+          to.gold += amt;
+          const lead = this.sim.byId(gd.leader) ?? this.mate(gd, to.id);
+          this.say(gd, lead && lead.online ? lead : this.mate(gd), GUILD_LINES.grant, { name: to.name, gold: amt });
+        }
+      }
+    }
+  }
+
+  /** Drop members that left the realm; hand over leadership; dissolve empty guilds. */
+  private prune() {
+    for (const gd of [...this.list]) {
+      gd.members = gd.members.filter((m) => m === 'player' || !!this.sim.byId(m));
+      if (!gd.members.length) {
+        this.dissolve(gd);
+        continue;
+      }
+      if (!gd.members.includes(gd.leader)) {
+        const next = gd.members.map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a).sort((a, b) => totalLevel(b.xp) - totalLevel(a.xp))[0];
+        gd.leader = next ? next.id : gd.members[0];
+        if (next) this.say(gd, next, GUILD_LINES.leader, { name: next.name });
+      }
+    }
+    this.reindex();
+  }
+
+  private dissolve(gd: Guild) {
+    // the leftover bank has nobody to go to: it leaves the realm
+    if (gd.bank > 0) this.g.ledger('out', 'guild', gd.bank);
+    gd.bank = 0;
+    this.list.splice(this.list.indexOf(gd), 1);
+    this.reindex();
+  }
+
+  /** Affinity: shared ethos, similar levels, a bit of room. */
+  private bestGuildFor(a: AgentState): Guild | null {
+    let best: Guild | null = null;
+    let bs = 0;
+    const tl = totalLevel(a.xp);
+    for (const gd of this.list) {
+      if (gd.members.length >= GUILD_CAP) continue;
+      const avg = this.totalLevels(gd) / Math.max(1, gd.members.length);
+      let s = 1 + (gd.ethos === ETHOS_OF[a.personality] ? 2 : 0) + (gd.ethos === 'wayfarers' ? 0.5 : 0);
+      s *= Math.max(0.15, 1 - Math.abs(avg - tl) / 300);
+      s *= 1 - gd.members.length / (GUILD_CAP + 4);
+      s *= this.r.range(0.6, 1.4);
+      if (s > bs) {
+        bs = s;
+        best = gd;
+      }
+    }
+    return bs > 0.8 ? best : null;
+  }
+
+  /** Put an agent in a guild (exposed for tests). */
+  join(gd: Guild, a: AgentState) {
+    if (this.byMember.has(a.id) || gd.members.length >= GUILD_CAP) return;
+    gd.members.push(a.id);
+    this.reindex();
+    this.sim.recordDeed(a, `Joined <${gd.tag}> ${gd.name}.`);
+    if (a.online) {
+      this.say(gd, a, GUILD_LINES.join);
+      this.say(gd, this.mate(gd, a.id), GUILD_LINES.welcome, { name: a.name });
+    }
+  }
+
+  private leaveAgent(gd: Guild, a: AgentState) {
+    gd.members = gd.members.filter((m) => m !== a.id);
+    this.reindex();
+    this.sim.recordDeed(a, `Left <${gd.tag}> ${gd.name}.`);
+    const m = this.mate(gd);
+    this.say(gd, m, GUILD_LINES.leave, { name: a.name });
+  }
+
+  /** Called by Sim.recordDeed: guildmates react to real deeds on the [Guild] channel. */
+  onDeed(a: AgentState, text: string) {
+    const gd = this.guildOf(a.id);
+    if (!gd) return;
+    let m: RegExpMatchArray | null;
+    if ((m = text.match(/^Reached (.+) (\d+)\.$/))) {
+      const lvl = Number(m[2]);
+      if (lvl % 5 !== 0 && lvl < 40) return;
+      gd.renown++;
+      if (a.online) this.say(gd, this.mate(gd, a.id), GUILD_LINES.level, { name: a.name, skill: m[1].toLowerCase(), lvl }, true);
+    } else if ((m = text.match(/^Found .*(\[[^\]]+\])/))) {
+      gd.renown += 2;
+      if (!a.online) return;
+      if (this.r.chance(0.5)) this.say(gd, a, GUILD_LINES.ownLoot, { item: m[1] }, true);
+      else this.say(gd, this.mate(gd, a.id), GUILD_LINES.loot, { name: a.name, item: m[1] }, true);
+    } else if ((m = text.match(/^Slew the elite (.+)\.$/))) {
+      gd.renown += 2;
+      if (a.online) this.say(gd, this.mate(gd, a.id), GUILD_LINES.elite, { name: a.name, mob: m[1] }, true);
+    }
+  }
+
+  // ------------------------------------------------------------------ the player
+  private maybeInvitePlayer() {
+    if (this.invite || this.playerGuild || this.sim.isQuiet) return;
+    if (totalLevel(this.g.p.xp) < INVITE_TOTAL_LEVEL) return;
+    const open = this.list.filter((gd) => gd.members.length < GUILD_CAP && !this.declined.has(gd.id) && this.sim.byId(gd.leader)?.online);
+    if (!open.length) return;
+    const gd = this.r.pick(open);
+    this.invite = { guild: gd, expires: this.g.now + 90 };
+    this.g.emit('guildInvite', gd, this.nameOf(gd.leader));
+  }
+
+  acceptInvite(): boolean {
+    const inv = this.invite;
+    this.invite = null;
+    if (!inv || this.playerGuild || !this.list.includes(inv.guild) || inv.guild.members.length >= GUILD_CAP) return (this.g.emit('guild'), false);
+    this.playerJoin(inv.guild);
+    return true;
+  }
+  declineInvite() {
+    if (this.invite) this.declined.add(this.invite.guild.id);
+    this.invite = null;
+    this.g.emit('guild');
+  }
+
+  private playerJoin(gd: Guild) {
+    gd.members.push('player');
+    this.reindex();
+    this.g.system(`You joined <${gd.tag}> ${gd.name}.`);
+    this.say(gd, this.mate(gd), GUILD_LINES.playerJoin, { name: this.g.p.name });
+    this.g.emit('guild');
+  }
+
+  /** Register a new guild led by the player. Returns an error message, or null on success. */
+  found(rawName: string): string | null {
+    if (this.playerGuild) return 'You are already in a guild.';
+    const name = sanitizeGuildName(rawName);
+    if (!name) return 'Pick a name of 3-24 letters, digits, spaces, apostrophes or dashes.';
+    if (this.list.some((gd) => gd.name.toLowerCase() === name.toLowerCase())) return 'That name is taken.';
+    if (this.g.p.gold < PLAYER_FOUND_FEE) return `Founding a guild costs ${PLAYER_FOUND_FEE}g.`;
+    this.g.p.gold -= PLAYER_FOUND_FEE;
+    this.g.ledger('out', 'guild', PLAYER_FOUND_FEE);
+    this.invite = null;
+    const gd = this.create('player', 'wayfarers', name, this.makeTag(name));
+    this.g.system(`You founded <${gd.tag}> ${gd.name}. Adventurers may ask to join.`);
+    if (!this.sim.isQuiet) this.g.say('', `${this.g.p.name} founded a new guild: <${gd.tag}> ${gd.name}.`, 'event', gd.color);
+    this.g.emit('gold');
+    this.g.emit('guild');
+    return null;
+  }
+
+  leave() {
+    const gd = this.playerGuild;
+    if (!gd) return;
+    gd.members = gd.members.filter((m) => m !== 'player');
+    this.g.system(`You left <${gd.tag}> ${gd.name}.`);
+    this.prune();
+    this.g.emit('guild');
+  }
+}

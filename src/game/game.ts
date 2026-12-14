@@ -95,7 +95,7 @@ export interface ChatMsg {
   t: number;
   from: string;
   text: string;
-  kind: 'world' | 'trade' | 'system' | 'loot' | 'me' | 'event' | 'whisper' | 'party';
+  kind: 'world' | 'trade' | 'system' | 'loot' | 'me' | 'event' | 'whisper' | 'party' | 'guild';
   /** For whispers: true when the player sent it (from = recipient name). */
   out?: boolean;
   color?: string;
