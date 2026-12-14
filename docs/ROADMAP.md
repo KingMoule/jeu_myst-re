@@ -35,6 +35,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
 - [ ] Hover 3.0: stronger tint on dark models (emissive instead of multiply), outline for station houses, hover
   adventurers once clicking one does something (inspect/trade/invite).
+- [ ] QA follow-ups: overkill damage counts toward the camp-cache share; prune camp timers for camps that no
+  longer exist.
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
 
 ## Parked (owner decision: do NOT start until the owner says so)
