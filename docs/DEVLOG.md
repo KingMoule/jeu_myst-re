@@ -655,3 +655,11 @@
 - Given to Hedge Bandit (shield), Mire Toad (burrow), Frost Wraith (mend), plus 3 camp-only kinds taking a camp slot:
   Fen Tender, Cinder Mole, Rime Bulwark. Earth-mound sprite for burrowed monsters; fx guard/mendcast/dig.
 - No save change. Tests: tests/monsters3.test.ts. Not visually checked (no browser in this cloud session).
+
+## v0.66.0 — 2026-12-14 — Polish: Hover 2.0, glow by kind and a cursor that tells (serves: graphics/UI)
+- The thing under the cursor glows by kind (foes reddish, resources golden, loot pale gold, places and doors bluish)
+  in 3D and classic 2D; the canvas cursor shows what a click will do (crosshair on foes, pointer elsewhere).
+- `render/hover.ts` `pickHover` follows the click order exactly (delve doors/stairs/chests, monsters, loot, nodes,
+  warrens, stations); the cursor is set only when it changes, cleared when the mouse leaves the canvas.
+- The hover path allocates nothing (reused pick and tint colour, cached 2D silhouettes). Headless shots: no page
+  errors in 3D or 2D. Tests: tests/hover2.test.ts.

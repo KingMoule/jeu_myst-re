@@ -27,8 +27,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   catch-up; elite camp leaders with uniques; agents flank shield-bearers and focus menders.
 - [x] v0.62.0 — Catch-up perf: order-book index per material, avgPrice memo (~17% cheaper, identical results).
 - [ ] Perf 3: offline tradeAtPost/pickRecipe (~90% of catch-up), parties.canEngage in the live tick.
-- [ ] Hover 2.0: tint the hover by kind (hostile red, resource gold, friendly blue), crosshair cursor on enemies,
-  hover adventurers and station doors too (a branch did this in parallel with v0.60.0 and was dropped).
+- [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
+- [ ] Hover 3.0: stronger tint on dark models (emissive instead of multiply), outline for station houses, hover
+  adventurers once clicking one does something (inspect/trade/invite).
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
 
 ## Parked (owner decision: do NOT start until the owner says so)
