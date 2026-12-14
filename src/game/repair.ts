@@ -135,13 +135,19 @@ export function playerRepairables(g: Game): Item[] {
   return out;
 }
 
+/** What the player pays to mend `items` (guild hall discounts included). */
+export function playerRepairCost(g: Game, items: Iterable<Item>): number {
+  const c = repairAllCost(items);
+  return c > 0 ? Math.max(1, Math.ceil(c * (g.sim?.guilds.repairMult('player') ?? 1))) : 0;
+}
+
 export function playerRepairAll(g: Game): number {
   if (!g.nearStation('vendor', 3.5)) {
     g.toast('Repairs are done at General Goods in town.', '#ff8080');
     return 0;
   }
   const items = playerRepairables(g);
-  const cost = repairAllCost(items);
+  const cost = playerRepairCost(g, items);
   if (cost <= 0) {
     g.toast('Nothing needs repairing.');
     return 0;
