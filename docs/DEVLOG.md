@@ -805,7 +805,7 @@
   loop, amphora, crystal ball, web, bow, money bag) after checking each renders there; tests/emoji.test.ts keeps
   newer ones out.
 
-## vNEXT — 2026-12-14 — Polish: the Hollow Stair's props stand up in 3D (local session, built by a subagent)
+## v0.78.0 — 2026-12-14 — Polish: the Hollow Stair's props stand up in 3D (local session, built by a subagent)
 - Owner priority 2 (graphics). Chests are strapped chests whose lid flips open; the way up is a flight of stone steps
   lit from above; the way down sits under a round stone gate whose rune glows once the warden falls; the entrance's
   standing stones are real models (render/delveprops.ts, drawn through drawSprite so 3D voxelizes them; classic 2D

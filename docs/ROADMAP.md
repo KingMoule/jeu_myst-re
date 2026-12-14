@@ -103,7 +103,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   trail unlit sparks and light the ground under them (a tinted ground disc, no extra lights), heal motes rise as
   green sparks. `World3D.burst(..., splash=false)` for things over the water.
 - [ ] Effects in 3D 5: mend/guard/howl as 3D shapes, arrows as thin voxel shafts.
-- [x] vNEXT — Dungeon props in 3D: strapped chests whose lid flips open, stone steps for the way up, a round rune
+- [x] v0.78.0 — Dungeon props in 3D: strapped chests whose lid flips open, stone steps for the way up, a round rune
   gate over the way down (glows once the warden falls), the entrance's standing stones (render/delveprops.ts; holes
   and the seal stay on the ground layer, labels are 2D text). Below ground the carried torch casts the shadows (a
   spotlight; the sun's pass is skipped there, so still one shadow pass); braziers flicker harder and shed embers.
