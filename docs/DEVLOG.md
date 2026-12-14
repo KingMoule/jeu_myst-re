@@ -730,3 +730,14 @@
   (`knockCurve`: 0.1 tile on a normal blow, 0.2 on a crit, scaled down for big monsters). A crit (the 'crit' sfx
   event) also freezes the monster's pose for 70 ms at full recoil and kicks the camera a hair. Purely visual: no
   gameplay timing changes. Checked headless (recoil state over time) and in both views; tests in strike.test.ts.
+
+## v0.72.0 — 2026-12-14 — Perf 2c: a quarter of the draw calls (local session, built by a subagent)
+- Owner priority 3 (FPS). Measured first: ~240 calls a frame in town by day, the shadow pass about half of them;
+  most came from models drawn once or twice (every adventurer wears their own colours, so does their tool).
+- mixed.ts: models drawn at most 4 times in a frame go in one shared `BatchedMesh` (one call per pass), copied in on
+  first use, dropped when stale, buffers grow as needed (~9 MB at most in a busy town).
+- townmerge.ts: the town's buildings merge into a few meshes (walls/boards/stones, roofs, panes, halos); a house that
+  fades (player behind it) gets its own meshes back meanwhile; window glow goes through vertex alpha. buildings3d.ts:
+  roofs share one shingle texture tinted by vertex colour; house fronts no longer cast (the wall behind does).
+- Town by day ~240 → ~57 calls (night ~59, wild ~52), render CPU per frame ~6.3 → ~2.4 ms (headless, software GL);
+  pixel comparison of frozen frames old vs new within 1 px. `npm run shot --eval` prints the eval's result.
