@@ -56,4 +56,12 @@ export const FEUD_LINES = {
   win: ['gg <{foe}>. the banner stays with {tag}', 'feud won! <{foe}> can try again any time', 'and that\'s the feud. well fought, <{foe}>'],
   lose: ['<{foe}> took it. fair, we\'ll be back', 'gg <{foe}>... next feud is ours', 'lost to <{foe}>. back to the grind'],
   draw: ['dead even with <{foe}>. respect', 'a draw with <{foe}>? huh. gg'],
+  /** World chat: a member of a guild that just put its bank on the line. */
+  wager: ['{gold}g from our bank says {tag} wins. matched, <{foe}>?', 'put {gold}g on it. <{foe}> matched. no backing out now', 'the pot is {pot}g. <{foe}> will be paying for our next hall'],
+  /** World chat: a member of the guild that took the pot. */
+  pot: ['thanks for the {pot}g, <{foe}>. it\'s going on the hall', '{pot}g pot is ours. pleasure doing business <{foe}>', 'wager paid out. drinks on <{foe}> tonight'],
+  /** World chat: the guild that sues for peace. */
+  truce: ['enough. truce with <{foe}>, for a day at least', 'we\'re done fighting <{foe}>. shake hands, everyone', 'truce signed with <{foe}>. no hard feelings... mostly'],
+  /** World chat: the other side answering the truce. */
+  truceReply: ['fine by us. truce, <{foe}>', 'truce accepted. see you at the market <{foe}>', 'peace it is. good scrap, <{foe}>'],
 };

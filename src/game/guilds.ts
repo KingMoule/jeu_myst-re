@@ -2,7 +2,7 @@ import type { RNG } from '../core/rng';
 import { levelForXp, SKILL_BY_ID, xpToNext, type SkillId } from '../data/skills';
 import { GUILD_ADJ, GUILD_COLORS, GUILD_GROUP, GUILD_LINES, GUILD_NOUN, GUILD_PLACE, GUILD_QUEST_TEXT } from '../data/guilds';
 import { ZONES } from '../data/monsters';
-import { Feuds, type FeudResult, type GuildFeud } from './feuds';
+import { Feuds, type FeudResult, type GuildFeud, type GuildTruce } from './feuds';
 import type { Game } from './game';
 import type { Sim } from './sim';
 import { totalLevel, type AgentState, type GameState } from './state';
@@ -94,6 +94,8 @@ export interface GuildsSave {
   feuds?: FeudResult[];
   /** World time before which no new feud breaks out. */
   feudNext?: number;
+  /** Bonds 4.0: guild pairs under a truce (optional; feuds.ts). */
+  truces?: GuildTruce[];
 }
 
 /** How long a guild quest stays open (world seconds). */
@@ -187,6 +189,9 @@ function loner(a: AgentState): boolean {
 export function guildBankTotal(s: GameState): number {
   let t = 0;
   for (const gd of s.guilds?.list ?? []) t += Number.isFinite(gd.bank) ? gd.bank : 0;
+  // gold staked on a running feud is still in the realm (escrow between two banks)
+  const st = s.guilds?.feud?.stake;
+  if (typeof st === 'number' && Number.isFinite(st) && st > 0) t += st * 2;
   return t;
 }
 

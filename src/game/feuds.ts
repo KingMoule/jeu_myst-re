@@ -11,7 +11,13 @@ import type { AgentState } from './state';
  * escalate into a feud: a limited-time rivalry between the two guilds, scored from every member's real deeds
  * (hunting, gathering, crafting — the same level-relative points as the weekly contest). Taking the lead brings
  * banter in world chat; at the end a winner is announced (chat + Chronicle) and earns renown and a feud banner.
- * The player's guild can be drawn in: the player's own deeds score for it. No gold moves.
+ * The player's guild can be drawn in: the player's own deeds score for it.
+ *
+ * Bonds 4.0 — wagers and truces. Guilds with gold in the bank stake part of it on the feud (escrowed in the feud:
+ * a transfer between banks). The winner takes the pot minus a small house cut (a sink, ledger `feud wager`); a draw
+ * refunds both. A player-led guild is challenged instead and the leader accepts (or ignores) the wager in the Guild
+ * panel. Rivalries burn out: after a lost wager the loser may sue for peace, and a pair that keeps feuding signs a
+ * truce on its third bout — no feuds between them for a day, and the members' grudges cool.
  */
 
 /** Feud length (world seconds). */
@@ -24,6 +30,20 @@ export const FEUD_HEAT = 30;
 const DRAW_MARGIN = 0.02;
 const HISTORY_CAP = 6;
 const GUILD_CHAT_COLOR_FEUD = '#ff9f7a';
+/** Share of the poorer bank each side stakes, the cap, and the smallest wager worth making. */
+export const WAGER_SHARE = 0.2;
+export const WAGER_MAX = 2500;
+export const WAGER_MIN = 40;
+/** The house cut on a won pot (leaves the realm). */
+export const WAGER_TAX = 0.05;
+/** A player-led guild can accept the challenge during the first half of the feud. */
+export const WAGER_WINDOW = FEUD_LEN / 2;
+/** Truce length (world seconds) and how many feuds a pair fights (in the recent record) before it burns out. */
+export const TRUCE_LEN = 24 * 3600;
+export const TRUCE_AFTER = 3;
+/** Chance the loser of a wager sues for peace. */
+const TRUCE_ON_LOSS = 0.5;
+const TRUCE_CAP = 8;
 
 export interface GuildFeud {
   /** Guild ids. */
@@ -40,6 +60,18 @@ export interface GuildFeud {
   spark: string;
   /** Guild id currently ahead (for lead-change banter). */
   lead?: string;
+  /** Bonds 4.0: gold each side has in escrow (optional). */
+  stake?: number;
+  /** A wager offered to the player-led guild, not yet accepted (gold a side). */
+  offer?: number;
+}
+/** A pair of guilds that won't feud until `until`. */
+export interface GuildTruce {
+  a: string;
+  b: string;
+  tagA: string;
+  tagB: string;
+  until: number;
 }
 export interface FeudResult {
   t: number;
@@ -53,6 +85,9 @@ export interface FeudResult {
   ptsB: number;
   /** 'a', 'b' or '' for a draw. */
   winner: 'a' | 'b' | '';
+  /** Bonds 4.0: the pot that was at stake (both sides), and whether the feud ended in a truce. */
+  pot?: number;
+  truce?: boolean;
 }
 
 const fin = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
@@ -60,6 +95,7 @@ const total = (p: ContestPts | undefined) => (p ? p[0] + p[1] + p[2] : 0);
 
 export class Feuds {
   private lastBanter = -1e9;
+  private drawRefund = false;
 
   constructor(
     private g: Game,
@@ -91,6 +127,13 @@ export class Feuds {
       this.byId(f.a) &&
       this.byId(f.b);
     if (!ok) {
+      // a damaged feud is dropped; any escrow goes back to a bank that still exists, or leaves the realm
+      const st = f && typeof f === 'object' && fin(f.stake) && (f.stake as number) > 0 ? (f.stake as number) : 0;
+      if (st) {
+        const back = [f.a, f.b].map((id) => (typeof id === 'string' ? this.byId(id) : undefined)).filter((x): x is Guild => !!x);
+        for (const gd of back) gd.bank += st;
+        if (back.length < 2) this.g.ledger('out', 'guild', st * (2 - back.length));
+      }
       this.S.feud = undefined;
       return null;
     }
@@ -102,13 +145,38 @@ export class Feuds {
     }
     for (const k of Object.keys(f.pts)) if (k !== f.a && k !== f.b) delete f.pts[k];
     if (typeof f.spark !== 'string') f.spark = '';
+    for (const k of ['stake', 'offer'] as const) if (f[k] !== undefined && !(fin(f[k]) && (f[k] as number) > 0)) f[k] = undefined;
+    if (f.stake) f.stake = Math.round(f.stake);
+    if (f.offer) f.offer = Math.round(f.offer);
     return f;
   }
   get history(): FeudResult[] {
     const S = this.S;
     if (!Array.isArray(S.feuds)) S.feuds = [];
     S.feuds = S.feuds.filter((x) => x && typeof x === 'object' && fin(x.t) && fin(x.ptsA) && fin(x.ptsB) && typeof x.tagA === 'string' && typeof x.tagB === 'string');
+    for (const x of S.feuds) if (x.pot !== undefined && !(fin(x.pot) && x.pot >= 0)) x.pot = undefined;
     return S.feuds;
+  }
+  /** Truces in force (expired or damaged ones dropped). */
+  get truces(): GuildTruce[] {
+    const S = this.S;
+    if (!Array.isArray(S.truces)) S.truces = [];
+    const now = this.g.now;
+    S.truces = S.truces.filter((t) => t && typeof t === 'object' && typeof t.a === 'string' && typeof t.b === 'string' && fin(t.until) && t.until > now && t.until <= now + TRUCE_LEN + 1 && this.byId(t.a) && this.byId(t.b));
+    for (const t of S.truces) {
+      if (typeof t.tagA !== 'string') t.tagA = this.byId(t.a)!.tag;
+      if (typeof t.tagB !== 'string') t.tagB = this.byId(t.b)!.tag;
+    }
+    return S.truces;
+  }
+  /** Are these two guilds under a truce? */
+  truceOf(a: string, b: string): GuildTruce | undefined {
+    return this.truces.find((t) => (t.a === a && t.b === b) || (t.a === b && t.b === a));
+  }
+  /** Gold held in the running feud's escrow (counted in the money supply). */
+  get escrow(): number {
+    const f = this.S.feud;
+    return f && fin(f.stake) && (f.stake as number) > 0 ? (f.stake as number) * 2 : 0;
   }
   private byId(id: string): Guild | undefined {
     return this.guilds.list.find((gd) => gd.id === id);
@@ -137,6 +205,7 @@ export class Feuds {
           const gb = this.guilds.guildOf(ref);
           const y = this.sim.byId(ref);
           if (!gb || gb === ga || !y) continue;
+          if (this.truceOf(ga.id, gb.id)) continue;
           const key = ga.id < gb.id ? `${ga.id}|${gb.id}` : `${gb.id}|${ga.id}`;
           const e = heat.get(key) ?? { heat: 0, x, y, worst: 0 };
           e.heat += -v;
@@ -176,6 +245,14 @@ export class Feuds {
     const now = g.now;
     const f: GuildFeud = { a: ga.id, b: gb.id, tagA: ga.tag, tagB: gb.tag, start: now, ends: now + FEUD_LEN, pts: { [ga.id]: [0, 0, 0], [gb.id]: [0, 0, 0] }, sparkA: x.id, sparkB: y.id, spark: `${x.name} and ${y.name}` };
     this.S.feud = f;
+    // Bonds 4.0: the banks go on the line (the poorer bank sets the stake)
+    const want = Math.min(WAGER_MAX, Math.floor(Math.min(ga.bank, gb.bank) * WAGER_SHARE));
+    const mine0 = this.guilds.playerGuild;
+    const playerLed = mine0 && mine0.leader === 'player' && (mine0 === ga || mine0 === gb);
+    if (want >= WAGER_MIN) {
+      if (playerLed) f.offer = want;
+      else this.escrowIn(f, ga, gb, want);
+    }
     this.sim.recordDeed(x, `Sparked a feud between <${ga.tag}> and <${gb.tag}>.`);
     this.sim.recordDeed(y, `Answered <${ga.tag}>'s feud for <${gb.tag}>.`);
     if (!this.sim.isQuiet) {
@@ -186,7 +263,10 @@ export class Feuds {
         const foe = mine === ga ? gb : ga;
         g.system(`Your guild is in a feud with <${foe.tag}> ${foe.name} for ${FEUD_LEN / 3600} hours. Your hunting, gathering and crafting score for <${mine.tag}>.`, GUILD_CHAT_COLOR_FEUD);
         this.guildSay(mine, FEUD_LINES.rally, { foe: foe.tag });
+        if (f.offer) g.system(`<${foe.tag}> challenges your guild to a wager: ${f.offer.toLocaleString()}g a side from the guild banks, winner takes the pot. Accept it in the Guild panel within ${WAGER_WINDOW / 3600} hour.`, GUILD_CHAT_COLOR_FEUD);
+        else if (f.stake) g.system(`Your guild bank put ${f.stake.toLocaleString()}g on the feud. Win it and the pot comes home.`, GUILD_CHAT_COLOR_FEUD);
       }
+      if (f.stake) this.announceWager(f, ga, gb);
     }
     g.emit('guild');
     return f;
@@ -215,6 +295,109 @@ export class Feuds {
     this.say(who, FEUD_LINES.lead, { tag: `<${gl.tag}>`, foe: foe.tag }, [1, 4]);
   }
 
+  /** Move `amt` from each bank into the feud's escrow (a transfer: no ledger entry). */
+  private escrowIn(f: GuildFeud, ga: Guild, gb: Guild, amt: number) {
+    ga.bank -= amt;
+    gb.bank -= amt;
+    f.stake = amt;
+    f.offer = undefined;
+  }
+  private announceWager(f: GuildFeud, ga: Guild, gb: Guild) {
+    if (this.sim.isQuiet || !f.stake) return;
+    const pot = f.stake * 2;
+    this.g.say('', `💰 <${ga.tag}> and <${gb.tag}> each stake ${f.stake.toLocaleString()}g from their banks on the feud. Winner takes the ${pot.toLocaleString()}g pot.`, 'event', GUILD_CHAT_COLOR_FEUD);
+    const side = this.r.chance(0.5) ? [ga, gb] : [gb, ga];
+    const who = this.onlineMember(side[0]);
+    if (who) this.say(who, FEUD_LINES.wager, { tag: `<${side[0].tag}>`, foe: side[1].tag, gold: f.stake.toLocaleString(), pot: pot.toLocaleString() }, [3, 8]);
+  }
+  /** The player's guild wager offer still open, if any (the player must lead the guild). */
+  wagerOffer(): { gold: number; foe: Guild; left: number } | null {
+    const f = this.cur;
+    const mine = this.guilds.playerGuild;
+    if (!f || !f.offer || f.stake || !mine || mine.leader !== 'player' || (mine.id !== f.a && mine.id !== f.b)) return null;
+    const left = f.start + WAGER_WINDOW - this.g.now;
+    if (left <= 0) return null;
+    return { gold: f.offer, foe: this.byId(mine.id === f.a ? f.b : f.a)!, left };
+  }
+  /** The player (as guild leader) accepts the wager. Returns an error, or null. */
+  acceptWager(): string | null {
+    const o = this.wagerOffer();
+    const f = this.cur;
+    const mine = this.guilds.playerGuild;
+    if (!o || !f || !mine) return 'No wager to accept.';
+    if (mine.bank < o.gold) return `The guild bank needs ${o.gold.toLocaleString()}g.`;
+    // the challenger may have spent its bank since: the stake shrinks to what both can still cover
+    const amt = Math.min(o.gold, Math.floor(o.foe.bank));
+    if (amt < WAGER_MIN) {
+      f.offer = undefined;
+      return `<${o.foe.tag}> can no longer cover the wager.`;
+    }
+    const [ga, gb] = f.a === mine.id ? [mine, o.foe] : [o.foe, mine];
+    this.escrowIn(f, ga, gb, amt);
+    this.g.system(`Wager accepted: ${amt.toLocaleString()}g a side. The ${(amt * 2).toLocaleString()}g pot goes to the feud's winner.`, GUILD_CHAT_COLOR_FEUD);
+    this.announceWager(f, ga, gb);
+    this.g.emit('guild');
+    return null;
+  }
+  /** Pay out the escrow: winner takes the pot minus the house cut; a draw refunds both. Returns the paid pot. */
+  private settle(f: GuildFeud, ga: Guild, gb: Guild, winner: Guild | null): number {
+    const st = fin(f.stake) && (f.stake as number) > 0 ? (f.stake as number) : 0;
+    f.stake = undefined;
+    f.offer = undefined;
+    if (!st) return 0;
+    if (!winner) {
+      ga.bank += st;
+      gb.bank += st;
+      this.drawRefund = true;
+      return 0;
+    }
+    const pot = st * 2;
+    const tax = Math.round(pot * WAGER_TAX);
+    winner.bank += pot - tax;
+    if (tax > 0) this.g.ledger('out', 'feud wager', tax);
+    return pot;
+  }
+  /** Feuds the pair fought in the recent record (by tag) since their last truce. */
+  private bouts(ta: string, tb: string): number {
+    let n = 0;
+    for (const h of [...this.history].reverse()) {
+      if (!((h.tagA === ta && h.tagB === tb) || (h.tagA === tb && h.tagB === ta))) continue;
+      if (h.truce) break;
+      n++;
+    }
+    return n;
+  }
+  /** Two guilds lay down their arms for a day; the members' grudges cool. */
+  private makeTruce(ga: Guild, gb: Guild, asker: Guild) {
+    const until = this.g.now + TRUCE_LEN;
+    const old = this.truceOf(ga.id, gb.id);
+    const T = this.S.truces!;
+    if (old) old.until = until;
+    else T.push({ a: ga.id, b: gb.id, tagA: ga.tag, tagB: gb.tag, until });
+    if (T.length > TRUCE_CAP) T.splice(0, T.length - TRUCE_CAP);
+    for (const [x, y] of [
+      [ga, gb],
+      [gb, ga],
+    ]) {
+      for (const m of x.members) {
+        const a = m === 'player' ? undefined : this.sim.byId(m);
+        if (!a?.bonds) continue;
+        for (const ref of y.members) if (ref !== 'player' && (a.bonds[ref] ?? 0) < 0) adjustBond(a, ref, 6);
+      }
+    }
+    const other = asker === ga ? gb : ga;
+    const lead = this.sim.byId(asker.leader);
+    if (lead) this.sim.recordDeed(lead, `Sued for peace with <${other.tag}>.`);
+    if (this.sim.isQuiet) return;
+    this.g.say('', `🕊 Truce: <${asker.tag}> ${asker.name} and <${other.tag}> ${other.name} lay down their banners. No feuds between them for a day.`, 'event', GUILD_CHAT_COLOR_FEUD);
+    const a = this.onlineMember(asker);
+    const b = this.onlineMember(other);
+    if (a) this.say(a, FEUD_LINES.truce, { foe: other.tag }, [8, 14]);
+    if (b && this.r.chance(0.6)) this.say(b, FEUD_LINES.truceReply, { foe: asker.tag }, [16, 24]);
+    const mine = this.guilds.playerGuild;
+    if (mine === ga || mine === gb) this.g.system(`Your guild is under a truce with <${(mine === ga ? gb : ga).tag}> for a day.`, GUILD_CHAT_COLOR_FEUD);
+  }
+
   private resolve(f: GuildFeud) {
     const g = this.g;
     const S = this.S;
@@ -227,6 +410,10 @@ export class Feuds {
     const draw = Math.abs(pa - pb) <= Math.max(pa, pb) * DRAW_MARGIN;
     const winner: FeudResult['winner'] = draw ? '' : pa > pb ? 'a' : 'b';
     const res: FeudResult = { t: Math.round(g.now), tagA: ga.tag, nameA: ga.name, colorA: ga.color, tagB: gb.tag, nameB: gb.name, colorB: gb.color, ptsA: Math.round(pa), ptsB: Math.round(pb), winner };
+    this.drawRefund = false;
+    const pot = this.settle(f, ga, gb, draw ? null : winner === 'b' ? gb : ga);
+    if (pot) res.pot = pot;
+    const bouts = this.bouts(ga.tag, gb.tag) + 1;
     const hist = this.history;
     hist.push(res);
     if (hist.length > HISTORY_CAP) hist.splice(0, hist.length - HISTORY_CAP);
@@ -252,21 +439,30 @@ export class Feuds {
       const lead = this.sim.byId(gd.leader);
       if (lead) this.sim.recordDeed(lead, draw ? `Led <${gd.tag}> to a drawn feud.` : gd === w ? `Led <${gd.tag}> to victory in a feud with <${l.tag}>.` : `Led <${gd.tag}> in a lost feud with <${w.tag}>.`);
     }
+    if (pot) {
+      const lead = this.sim.byId(w.leader);
+      if (lead) this.sim.recordDeed(lead, `Won a ${pot.toLocaleString()}g feud wager from <${l.tag}>.`);
+    }
     if (!this.sim.isQuiet) {
-      g.say('', draw ? `🏳 The feud between <${ga.tag}> and <${gb.tag}> ends dead even, ${score}.` : `🏳 Feud over: <${w.tag}> ${w.name} beat <${l.tag}> ${l.name}, ${score}. Feud banners: ${w.feudsWon}.`, 'event', GUILD_CHAT_COLOR_FEUD);
+      g.say('', draw ? `🏳 The feud between <${ga.tag}> and <${gb.tag}> ends dead even, ${score}.${this.drawRefund ? ' Both wagers are returned.' : ''}` : `🏳 Feud over: <${w.tag}> ${w.name} beat <${l.tag}> ${l.name}, ${score}. Feud banners: ${w.feudsWon}.${pot ? ` The ${pot.toLocaleString()}g pot goes to <${w.tag}>'s bank.` : ''}`, 'event', GUILD_CHAT_COLOR_FEUD);
       const ww = this.onlineMember(w);
       const lw = this.onlineMember(l);
       if (draw) {
         if (ww) this.say(ww, FEUD_LINES.draw, { foe: l.tag }, [2, 5]);
       } else {
-        if (ww) this.say(ww, FEUD_LINES.win, { tag: `<${w.tag}>`, foe: l.tag }, [2, 5]);
+        if (ww) this.say(ww, pot ? FEUD_LINES.pot : FEUD_LINES.win, { tag: `<${w.tag}>`, foe: l.tag, pot: pot.toLocaleString() }, [2, 5]);
         if (lw && this.r.chance(0.7)) this.say(lw, FEUD_LINES.lose, { foe: w.tag }, [6, 10]);
       }
       const mine = this.guilds.playerGuild;
       if (mine === ga || mine === gb) {
         const won = !draw && mine === w;
-        g.system(draw ? `Your guild's feud ended in a draw, ${score}.` : won ? `Your guild won the feud, ${score}!` : `Your guild lost the feud, ${score}.`, GUILD_CHAT_COLOR_FEUD);
+        g.system((draw ? `Your guild's feud ended in a draw, ${score}.` : won ? `Your guild won the feud, ${score}!` : `Your guild lost the feud, ${score}.`) + (pot ? (won ? ` The ${pot.toLocaleString()}g pot (less a ${Math.round(WAGER_TAX * 100)}% cut) goes to the guild bank.` : ` The ${pot.toLocaleString()}g wager is lost.`) : ''), GUILD_CHAT_COLOR_FEUD);
       }
+    }
+    // rivalries burn out: a lost wager may bring the loser to the table; the third bout in a row ends in a truce
+    if (bouts >= TRUCE_AFTER || (pot && this.r.chance(TRUCE_ON_LOSS))) {
+      res.truce = true;
+      this.makeTruce(ga, gb, draw ? (this.r.chance(0.5) ? ga : gb) : l);
     }
     g.emit('guild');
   }
@@ -275,6 +471,11 @@ export class Feuds {
   onDissolve(gd: Guild) {
     const f = this.S.feud;
     if (f && (f.a === gd.id || f.b === gd.id)) {
+      // the survivor wins the wager by forfeit (no house cut); the dissolved guild's stake goes with it
+      const other = this.byId(f.a === gd.id ? f.b : f.a);
+      const st = fin(f.stake) && (f.stake as number) > 0 ? (f.stake as number) : 0;
+      if (st && other) other.bank += st * 2;
+      else if (st) this.g.ledger('out', 'guild', st * 2);
       this.S.feud = undefined;
       this.S.feudNext = this.g.now + FEUD_GAP;
     }

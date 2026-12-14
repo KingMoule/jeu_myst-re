@@ -1,6 +1,7 @@
 import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
 import { GUILD_CHAT_COLOR, HALL, HALL_MAX, hallPerkText, INVITE_TOTAL_LEVEL, PLAYER_FOUND_FEE, QUEST_BANK_CUT, questPurse, questText, type Guild, type HallLine } from '../game/guilds';
+import { WAGER_TAX } from '../game/feuds';
 import { totalLevel } from '../game/state';
 
 const fmtG = (v: number) => `${Math.floor(v).toLocaleString()}g`;
@@ -117,18 +118,36 @@ function feudHtml(g: Game): string {
   const live = sc
     ? `<div class="row"><b>Guild Feud</b> <span class="dim" style="font-size:11px">${escapeHtml(F.cur?.spark ?? '')}</span><span class="spacer"></span><span class="dim" style="font-size:11px">ends in ${fmtLeft(sc.left)}</span></div>
     ${mine === sc.a || mine === sc.b ? `<div style="font-size:10px;color:#ff9f7a">Your guild is in this feud: your hunting, gathering and crafting score for it.</div>` : ''}
-    <table><tr><th>Guild</th><th>Hunt</th><th>Harvest</th><th>Craft</th><th>Total</th></tr>${row(sc.a, sc.pa)}${row(sc.b, sc.pb)}</table>`
+    <table><tr><th>Guild</th><th>Hunt</th><th>Harvest</th><th>Craft</th><th>Total</th></tr>${row(sc.a, sc.pa)}${row(sc.b, sc.pb)}</table>${wagerHtml(g)}`
     : `<div class="row"><b>Guild Feuds</b></div>`;
   const hist = past.length
     ? `<div class="dim" style="font-size:10px">Recent feuds: ${past
         .map((r) => {
           const a = `<span style="color:${r.colorA}">&lt;${escapeHtml(r.tagA)}&gt;</span>`;
           const b = `<span style="color:${r.colorB}">&lt;${escapeHtml(r.tagB)}&gt;</span>`;
-          return r.winner === '' ? `${a} = ${b}` : r.winner === 'a' ? `${a} beat ${b}` : `${b} beat ${a}`;
+          const res = r.winner === '' ? `${a} = ${b}` : r.winner === 'a' ? `${a} beat ${b}` : `${b} beat ${a}`;
+          return res + (r.pot ? ` <span class="gold">(${n(r.pot)}g pot)</span>` : '') + (r.truce ? ' 🕊' : '');
         })
         .join(' · ')}</div>`
     : '';
-  return `<div class="frame" style="padding:6px 8px;margin-bottom:8px">${live}${hist}</div>`;
+  const truces = F.truces.length
+    ? `<div class="dim" style="font-size:10px">Truces: ${F.truces
+        .map((t) => `&lt;${escapeHtml(t.tagA)}&gt; 🕊 &lt;${escapeHtml(t.tagB)}&gt; (${fmtLeft(t.until - g.now)})`)
+        .join(' · ')}</div>`
+    : '';
+  return `<div class="frame" style="padding:6px 8px;margin-bottom:8px">${live}${hist}${truces}</div>`;
+}
+
+/** The feud's wager: the pot, or the challenge waiting on the player (as guild leader). */
+function wagerHtml(g: Game): string {
+  const F = g.sim.guilds.feuds;
+  const f = F.cur;
+  if (!f) return '';
+  if (f.stake) return `<div style="font-size:11px">Wager: <span class="gold">${f.stake.toLocaleString()}g</span> a side · winner takes the <span class="gold">${(f.stake * 2).toLocaleString()}g</span> pot (${Math.round(WAGER_TAX * 100)}% house cut).</div>`;
+  const o = F.wagerOffer();
+  if (!o) return '';
+  const mine = g.sim.guilds.playerGuild!;
+  return `<div class="row" style="font-size:11px;gap:6px"><span>&lt;${escapeHtml(o.foe.tag)}&gt; challenges you to a wager of <span class="gold">${o.gold.toLocaleString()}g</span> a side (${fmtLeft(o.left)} to accept).</span><span class="spacer"></span><button data-gwager${mine.bank >= o.gold ? '' : ' disabled'}>Accept from bank</button></div><div data-gwerr class="bad" style="font-size:11px"></div>`;
 }
 
 /** Weekly contest standings (points from members' kills, gathering and crafting). */
@@ -160,7 +179,17 @@ export function bindGuilds(el: HTMLElement, g: Game, rerender: () => void, setFo
         else rerender();
       }),
   );
-  el.querySelectorAll<HTMLElement>('[data-gdon]').forEach((b) => (b.onclick = () => (G.donate(Number(b.dataset.gdon)), rerender())));
+  el.querySelectorAll<HTMLElement>('[data-gwager]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const err = G.feuds.acceptWager();
+        if (err) {
+          const e = el.querySelector<HTMLElement>('[data-gwerr]');
+          if (e) e.textContent = err;
+        } else rerender();
+      }),
+  );
+    el.querySelectorAll<HTMLElement>('[data-gdon]').forEach((b) => (b.onclick = () => (G.donate(Number(b.dataset.gdon)), rerender())));
   const input = el.querySelector<HTMLInputElement>('[data-gname]');
   const btn = el.querySelector<HTMLElement>('[data-gfound]');
   if (!input || !btn) return;

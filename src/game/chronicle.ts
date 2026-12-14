@@ -261,7 +261,9 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
   const feud = (s.guilds?.feuds ?? []).filter((f) => f && f.t >= b.t).pop();
   if (feud) {
     const [w, l, pw, pl] = feud.winner === 'b' ? [feud.tagB, feud.tagA, feud.ptsB, feud.ptsA] : [feud.tagA, feud.tagB, feud.ptsA, feud.ptsB];
-    if (feud.winner) add('Feuds — <{w}> got the better of <{l}> in a guild feud, {pw} points to {pl}.', { w, l, pw: pw.toLocaleString(), pl: pl.toLocaleString() });
+    if (feud.winner && feud.truce) add('Feuds — <{w}> got the better of <{l}> in a guild feud, {pw} points to {pl}, and the two guilds then signed a truce.', { w, l, pw: pw.toLocaleString(), pl: pl.toLocaleString() });
+    else if (feud.winner && feud.pot) add('Feuds — <{w}> beat <{l}> in a guild feud, {pw} points to {pl}, and took home a {pot}g wager.', { w, l, pw: pw.toLocaleString(), pl: pl.toLocaleString(), pot: feud.pot.toLocaleString() });
+    else if (feud.winner) add('Feuds — <{w}> got the better of <{l}> in a guild feud, {pw} points to {pl}.', { w, l, pw: pw.toLocaleString(), pl: pl.toLocaleString() });
     else add('Feuds — the feud between <{w}> and <{l}> ended dead even, {pw} points apiece.', { w, l, pw: pw.toLocaleString() });
   }
 
