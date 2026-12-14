@@ -169,3 +169,9 @@
 - Fixed: edge stations (Alembic, Runestone Circle) lost Vault access a tile south of them; damaged saved checkpoints
   are clamped to a band already reached; agents no longer buy or list broken gear (worn gear priced lower, broken
   listings tagged). 13 seeded scenarios in tests/qa5.test.ts.
+
+## v0.20.0 — 2026-12-14 — Attunements
+- Each weapon family (Tempered Edge / Taut String / Kindled Rod) has a 3-tier × 2-choice tree (src/game/attune.ts):
+  technique variants, slows, on-kill effects, damage/crit multipliers. 1 point per 10 combat levels (max 3).
+- Picks kept per family (optional `player.attune`); re-attuning costs gold (ledger `attune`). Character panel section.
+  Tests: tests/talents.test.ts.

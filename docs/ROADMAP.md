@@ -10,7 +10,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Dungeon 3.0: delve keys as a market good, party delves, agents use checkpoints, more biomes/modifiers.
 
 - [ ] Contracts 3.0: gear contracts, patron-specific rewards (recipes/cosmetics), agents with their own patron standing.
-- [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
+- [ ] Attunements 2.0: more tiers at higher combat levels, agents attune too, gathering-tool attunements.
 - [ ] New skills: Runecraft? Farming/housing (plot outside town)?
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
@@ -38,6 +38,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.20 — Attunements: per-weapon-family 3×2 trees (18 nodes), points from combat level, re-attune gold sink.
 - [x] v0.19.1 — QA on vault crafting, checkpoints, biomes, contracts 2.0; agents and broken gear.
 - [x] v0.19 — Contracts 2.0: patron reputation tiers, personal commissions (T2–T4 goods, draughts), weekly Grand Contract.
 - [x] v0.18 — Hollow Stair biomes (7) + modifiers (7) every 5 depths, checkpoints and a start-depth choice.
