@@ -127,7 +127,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.79.0 — Combat feel 3: monsters keel over when they die instead of vanishing (tip back with a lean away from
   the last blow, a small bounce, then sink and fade over 1 s; 3D `World3D.topple`, classic 2D folds the sprite down),
   the player reels away from the striker when hurt, bosses take a third of the push and a crit on one shakes the camera.
-- [ ] Combat feel 4: adventurers keel over too when downed; a boss's death lasts longer with a burst of light.
+- [x] v0.80.0 — Combat feel 4: adventurers keel over too when struck down (their death count rises; the sim sends them
+  to town, the body falls where they stood), a boss falls at 0.55× speed in a burst of sparks of its colour with a
+  fading light shaft.
 - [x] v0.77.0 — UI pass: one type scale and spacing scale (tokens in style.css, no inline px sizes in the TS markup),
   one panel/dialog header (sticky), square close buttons, one button family (primary/danger/small/on), 28px targets
   (40px on touch); fixed the Character panel running off-screen at 720p, the bag grid overflow, station windows over
@@ -135,7 +137,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   ui` shoots every panel, station and dialog. Icons: no Emoji 13+ (Windows 10 drew them as empty boxes: logs, ore,
   quills, snares, the gold coin…), guarded by tests/emoji.test.ts.
 - [x] v0.52.0 — Tooltips: compare with equipped gear (verdict + per-stat ▲/▼), rarity badge, key hints footer.
-- [x] v0.80.0 — Tooltips 2: compact comparison, Shift pins the full one; aligned deltas with real minus signs;
+- [x] v0.81.0 — Tooltips 2: compact comparison, Shift pins the full one; aligned deltas with real minus signs;
   `pickCompareTarget` ready for multi-copy slots (a second ring slot would be a new idea).
 - [x] v0.47.0 — HUD feel: sliding HP bar with damage chip, smooth XP bar, low-health vignette pulse.
 - [x] v0.49.0 — HUD 2: rate-limited "+N Skill xp" popups (level-up popups already existed).
