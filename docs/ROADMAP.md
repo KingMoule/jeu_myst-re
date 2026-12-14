@@ -36,11 +36,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Mobile/touch support (tap to move, responsive panels).
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
-- [ ] Coarse rift events in catchUp() so rift embers trade offline too.
-- [ ] New-player safety: aggressive roamers near some T1 copper veins kill level-1 players quickly.
-- [ ] Guard NaN in the player buy dialog (ui.ts).
 
 ## Done
+- [x] v0.6.1 — Quiet ground near T1 nodes/town gate, coarse offline rifts, market input guards.
 - [x] v0.6 — Adventurer profiles (levels, gear, purse bracket, activity, recent deeds) and whispers with replies.
 - [x] v0.5.1 — QA: scenario + 30-day economy tests; fixed NaN beliefs, agents in walls, buy rounding leak, ledger gaps.
 - [x] v0.5 — Elite monsters: 4% titled champions with 1–2 of 6 modifiers, aura, better loot, announcements.

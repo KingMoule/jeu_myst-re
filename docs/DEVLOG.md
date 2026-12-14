@@ -54,3 +54,9 @@
   big trades, contracts). Saved as optional `deeds` on agents (no migration).
 - Whispers (panel or `/w Name msg`): delayed replies from personality/state/recent deeds; occasional gossip about the
   player afterwards. Tests: tests/profiles.test.ts.
+
+## v0.6.1 — 2026-12-14 — Polish
+- Quiet ground: aggressive monsters don't start fights with the player within 4 tiles of T1 nodes or 6 tiles outside
+  the town walls (they still retaliate / keep chasing). A level-1 gatherer survives at every copper vein.
+- Coarse offline rifts in catchUp() via the live reward path → rift embers now trade offline (~3–5/day, ~165g).
+- placeOrder and the market/gear dialogs reject NaN, infinite and non-positive inputs. Tests: tests/polish.test.ts.

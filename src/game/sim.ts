@@ -1127,6 +1127,7 @@ export class Sim {
         g.s.nextAgentAt = now + this.r.range(600, 1500);
         if (this.agents.length < 90) this.addAgent(1);
       }
+      if (now >= g.s.rift.opensAt) this.coarseRift();
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
@@ -1142,6 +1143,42 @@ export class Sim {
     this.riftBoss = null;
     this.quiet = false;
     return { steps };
+  }
+
+  /**
+   * Offline (coarse) rift: one guardian appears in a random zone; the strongest online adventurers who can reach that
+   * zone fight it with the same 8-minute window as a live rift. If their combined damage is enough, they share the
+   * kill exactly like a live rift (same xp/gold/ember/loot rules via rewardAgentKill, so the ledger stays consistent).
+   */
+  private coarseRift() {
+    const g = this.g;
+    const R = g.s.rift;
+    if (R.active) {
+      R.active = false;
+      if (this.riftBoss) this.riftBoss.dead = true;
+      this.riftBoss = null;
+    }
+    R.opensAt = g.now + this.r.range(900, 1500) + this.r.range(120, 480);
+    const z = this.r.int(1, 4);
+    const level = ZONES[z].maxLevel;
+    const boss = this.r.pick(RIFT_BOSSES);
+    const st = monsterStats(level, { hpMul: 16, dmgMul: 1.5 });
+    const fighters = this.online()
+      .filter((a) => lv(a, 'combat') >= ZONES[z].minLevel)
+      .sort((x, y) => lv(y, 'combat') - lv(x, 'combat'))
+      .slice(0, 6)
+      .map((a) => {
+        const s = this.stats(a);
+        return { a, dps: (s.dmg / s.atkInterval) * this.r.range(0.5, 1) };
+      });
+    const total = fighters.reduce((s, f) => s + f.dps, 0);
+    // they have ~8 minutes, but spend much of it walking and dodging
+    if (!fighters.length || total * 480 * this.r.range(0.3, 0.7) < st.hp) return;
+    const drops = [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }];
+    for (const f of fighters) {
+      const share = f.dps / total;
+      if (share >= 0.03) this.rewardAgentKill(f.a, level, st.xp * 12 * share * 2, Math.round(st.gold * 15 * share), drops, boss.name, true);
+    }
   }
 
   private abstractAct(a: AgentState, dt: number) {

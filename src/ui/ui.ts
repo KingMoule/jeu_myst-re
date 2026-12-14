@@ -509,7 +509,9 @@ export class UI {
       (m, close) => {
         ($('[data-no]', m) as HTMLElement).onclick = close;
         ($('[data-yes]', m) as HTMLElement).onclick = () => {
-          const price = Math.max(1, Math.round(+($('#lp', m) as HTMLInputElement).value));
+          const raw = +($('#lp', m) as HTMLInputElement).value;
+          if (!Number.isFinite(raw) || raw <= 0) return this.toast('Enter a valid price', '#ff8080');
+          const price = Math.max(1, Math.round(raw));
           if (this.g.p.inv[i] !== e) return close();
           this.g.p.inv[i] = null;
           listItem(this.g.s.market, this.g.now, 'player', this.g.p.name, it, price);
@@ -927,11 +929,20 @@ export class UI {
     const bp = $<HTMLInputElement>('#bp', el);
     const sq = $<HTMLInputElement>('#sq', el);
     const sp = $<HTMLInputElement>('#sp', el);
+    // NaN guard: empty / garbage / non-positive inputs keep the last valid value instead of poisoning the order
+    const num = (v: string, min: number, prev: number, int = false) => {
+      const n = int ? Math.floor(+v) : +v;
+      return Number.isFinite(n) && n > 0 ? Math.max(min, n) : prev;
+    };
+    const valid = (raw: string, int = false) => {
+      const n = int ? Math.floor(+raw) : +raw;
+      return Number.isFinite(n) && n > 0;
+    };
     const upd = () => {
-      mk.buyQ = Math.max(1, Math.floor(+bq.value));
-      mk.buyP = Math.max(0.1, +bp.value);
-      mk.sellQ = Math.max(1, Math.floor(+sq.value));
-      mk.sellP = Math.max(0.1, +sp.value);
+      mk.buyQ = num(bq.value, 1, mk.buyQ || 1, true);
+      mk.buyP = num(bp.value, 0.1, mk.buyP || 0.1);
+      mk.sellQ = num(sq.value, 1, mk.sellQ || 1, true);
+      mk.sellP = num(sp.value, 0.1, mk.sellP || 0.1);
       $('#bcost', el).textContent = `= ${fmtGold(Math.ceil(mk.buyQ * mk.buyP))}`;
     };
     [bq, bp, sq, sp].forEach((i) => {
@@ -942,6 +953,7 @@ export class UI {
     ($('#sall', el) as HTMLElement).onclick = () => ((sq.value = String(countMat(g.p.inv, id))), upd());
     ($('#dobuy', el) as HTMLElement).onclick = () => {
       upd();
+      if (!valid(bq.value, true) || !valid(bp.value)) return this.toast('Enter a valid quantity and price', '#ff8080');
       const cost = mk.buyQ * mk.buyP;
       if (g.p.gold < cost) return this.toast('Not enough gold', '#ff8080');
       g.p.gold -= cost;
@@ -951,6 +963,7 @@ export class UI {
     };
     ($('#dosell', el) as HTMLElement).onclick = () => {
       upd();
+      if (!valid(sq.value, true) || !valid(sp.value)) return this.toast('Enter a valid quantity and price', '#ff8080');
       const q = Math.min(mk.sellQ, countMat(g.p.inv, id));
       if (q <= 0) return;
       removeMat(g.p.inv, id, q);
