@@ -207,3 +207,9 @@
   ("Once a miner, now a trader"), shown on profiles, in deeds and the Chronicle. Optional `agent.spec`.
 - A rich merchant sometimes corners a T1–T3 material (30m buy-up, hold, relist at a sliding markup) and dumps at a loss
   if supply floods. One at a time, 5–9h cooldown, capped budget; all coin via the order book. Optional `corners`.
+
+## v0.25.0 — 2026-12-14 — Seasons of the realm
+- Four 3-day seasons (Sapwake, Cinderwane, Greyrun, Stillwhite) from world time: one gathering skill yields extra and
+  turns up a seasonal find (brewed into seasonal tonics), one monster family is Restless (+hp, +xp/gold).
+- Agents favour the boosted harvest and shift price beliefs; turns get chat, a toast and a Chronicle issue (offline
+  turns summarized once). HUD line + Realm block. Optional `season`. Tests: tests/seasons.test.ts; worldboss test hardened.

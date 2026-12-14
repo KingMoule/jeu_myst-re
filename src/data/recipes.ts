@@ -78,6 +78,14 @@ RECIPES.push({ id: 'brew_heartbrew', station: 'alembic', skill: 'alchemy', level
 RECIPES.push({ id: 'cook_harvestpie', station: 'hearth', skill: 'cooking', level: 20, xp: 110, time: 2.2, inputs: [{ id: 'crop_moonbarley', qty: 2 }, { id: 'crop_hearthroot', qty: 2 }], outMat: { id: 'food_harvestpie', qty: 1 }, name: 'Bake harvest pie' });
 RECIPES.push({ id: 'brew_pepperfire', station: 'alembic', skill: 'alchemy', level: 32, xp: 170, time: 2.6, inputs: [{ id: 'crop_cinderpepper', qty: 2 }, { id: 'herb_emberthistle', qty: 1 }], outMat: { id: 'pot_pepperfire', qty: 1 }, name: 'Brew pepperfire' });
 RECIPES.push({ id: 'cook_gourdfeast', station: 'hearth', skill: 'cooking', level: 46, xp: 380, time: 3.0, inputs: [{ id: 'crop_frostgourd', qty: 2 }, { id: 'fish_glow', qty: 1 }], outMat: { id: 'food_gourdfeast', qty: 1 }, name: 'Roast frostgourd' });
+// Seasonal brews: the seasonal finds keep after their season ends, so these can be brewed all year from stock.
+for (const [id, mat, herb, out, name] of [
+  ['brew_sn_sap', 'sn_sapgold', 'herb_dawnpetal', 'pot_sn_sap', 'Brew Sapwake tonic'],
+  ['brew_sn_kiln', 'sn_kilnglass', 'herb_mirewort', 'pot_sn_kiln', 'Brew Kilnheart draught'],
+  ['brew_sn_mist', 'sn_mistpearl', 'herb_dawnpetal', 'pot_sn_mist', 'Brew Greyrun veil'],
+  ['brew_sn_frost', 'sn_frostcap', 'herb_mirewort', 'pot_sn_frost', 'Brew Stillwhite cordial'],
+] as const)
+  RECIPES.push({ id, station: 'alembic', skill: 'alchemy', level: 12, xp: 110, time: 2.6, inputs: [{ id: mat, qty: 2 }, { id: herb, qty: 1 }], outMat: { id: out, qty: 1 }, name });
 
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 

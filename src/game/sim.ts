@@ -21,6 +21,7 @@ import { Bonds, fadeBonds } from './bonds';
 import { withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
+import { seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
 import { agentTendYield } from './farming';
 import { Merchants } from './merchants';
@@ -895,7 +896,7 @@ export class Sim {
       if (rt.think > 0) return;
       rt.think = 2;
       // choose a skill and a good node near-ish
-      const s = this.r.weighted(GATHER_SKILLS, (k) => 1 + lv(a, k));
+      const s = this.r.weighted(GATHER_SKILLS, (k) => (1 + lv(a, k)) * seasonSkillWeight(g, k));
       const lvl = lv(a, s);
       const bestTier = Math.max(...NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl).map((n) => n.tier));
       const cands = g.world.nodes.filter((n) => n.def.skill === s && n.charges > 0 && n.def.tier >= bestTier - 1 && n.def.level <= lvl);
@@ -925,6 +926,7 @@ export class Sim {
       rt.timer = 0;
       const q = this.r.chance(rt.stats.gatherYield / 100) ? 2 : 1;
       a.bag[n.def.yields] = (a.bag[n.def.yields] ?? 0) + q;
+      seasonalGather(g, a, n.def.skill, n.def.yields);
       this.addXp(a, n.def.skill, n.def.xp);
       n.charges--;
       if (n.charges <= 0) {
@@ -1356,6 +1358,7 @@ export class Sim {
       }
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
+      seasonCoarse(g);
       this.guilds.coarse(step);
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
@@ -1427,7 +1430,8 @@ export class Sim {
       const ms = monsterStats(ml, def);
       const ttk = ms.hp / Math.max(1, st.dmg / st.atkInterval) + 6; // + walking
       const kills = Math.max(0, Math.floor((dt / ttk) * this.r.range(0.6, 1)));
-      for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp, ms.gold, def.drops, def.name);
+      const sm = seasonRewardMul(this.g, def.shape);
+      for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp * sm, Math.round(ms.gold * sm), def.drops, def.name);
       // food use
       const food = FOODS.find((f) => (a.bag[f] ?? 0) > 0);
       if (food) a.bag[food] = Math.max(0, a.bag[food] - Math.ceil(kills / 6));
@@ -1459,12 +1463,13 @@ export class Sim {
       a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
       this.addXp(a, 'cultivation', y.xp);
     } else {
-      const s = this.r.pick(GATHER_SKILLS);
+      const s = this.r.chance(0.45) ? seasonSkill(this.g) : this.r.pick(GATHER_SKILLS);
       const lvl = lv(a, s);
       const defs = NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl);
       const def = defs[defs.length - 1];
       const actions = Math.floor((dt / (def.time + 1.2)) * this.r.range(0.5, 0.9));
       a.bag[def.yields] = (a.bag[def.yields] ?? 0) + actions;
+      seasonalGather(this.g, a, s, def.yields, actions);
       this.addXp(a, s, def.xp * actions);
     }
   }

@@ -112,6 +112,15 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'food_harvestpie', name: 'Harvest Pie', icon: '🥧', tier: 2, baseValue: 52, heal: 140, color: '#d8a058', desc: 'Root and barley under a golden crust. Restores health.' },
   { id: 'food_gourdfeast', name: 'Frostgourd Roast', icon: '🍲', tier: 4, baseValue: 260, heal: 560, color: '#a8d8f0', desc: 'Glowfin baked inside a hollowed gourd. Restores a great deal of health.' },
   { id: 'pot_pepperfire', name: 'Pepperfire Tonic', icon: '⚗', tier: 3, baseValue: 110, buff: { stat: 'dmgPct', value: 8, dur: 600 }, color: '#ff5a1a', desc: 'Long-burning heat. Weaker than wrathroot, but it lasts.' },
+  // seasonal finds (only turn up while their season lasts, see data/seasons.ts) and the tonics brewed from them
+  { id: 'sn_sapgold', name: 'Sapgold Bead', icon: '🟡', tier: 5, baseValue: 34, color: '#e8c24a', desc: 'A drop of Sapwake resin, hardened to amber. Only the waking woods weep it.' },
+  { id: 'sn_kilnglass', name: 'Kilnglass Shard', icon: '🔶', tier: 5, baseValue: 38, color: '#ff9a52', desc: 'Rock the Cinderwane melted and let cool. Warm for weeks.' },
+  { id: 'sn_mistpearl', name: 'Mistpearl', icon: '⚪', tier: 5, baseValue: 40, color: '#d4e2ec', desc: 'Grows in the throats of Greyrun fish. Cloudy, and always slightly damp.' },
+  { id: 'sn_frostcap', name: 'Frostcap Bloom', icon: '❀', tier: 5, baseValue: 36, color: '#dff0ff', desc: 'Opens only under a windless Stillwhite frost, and wilts in a warm hand.' },
+  { id: 'pot_sn_sap', name: 'Sapwake Tonic', icon: '⚗', tier: 3, baseValue: 92, buff: { stat: 'gatherSpeed', value: 25, dur: 600 }, color: '#c8e060', desc: 'Your hands move like the season is short. It is.' },
+  { id: 'pot_sn_kiln', name: 'Kilnheart Draught', icon: '⚗', tier: 3, baseValue: 105, buff: { stat: 'dmgPct', value: 12, dur: 600 }, color: '#ff8040', desc: 'A slow heat settles behind your ribs and stays there.' },
+  { id: 'pot_sn_mist', name: 'Greyrun Veil', icon: '⚗', tier: 3, baseValue: 108, buff: { stat: 'ward', value: 14, dur: 600 }, color: '#b8ccd8', desc: 'Blows find you a half-step later than they meant to.' },
+  { id: 'pot_sn_frost', name: 'Stillwhite Cordial', icon: '⚗', tier: 3, baseValue: 98, buff: { stat: 'regen', value: 22, dur: 600 }, color: '#e6f4ff', desc: 'Cold and clean. Wounds close as quietly as falling frost.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
