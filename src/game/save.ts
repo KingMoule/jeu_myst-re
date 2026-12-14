@@ -102,7 +102,7 @@ export function migrate(raw: any): GameState {
     ? raw.player.snares
         .filter((s: any, i: number, arr: any[]) => s && Number.isInteger(s.w) && s.w >= 0 && Number.isFinite(s.at) && arr.findIndex((o: any) => o?.w === s.w) === i)
         .slice(0, SNARE_MAX)
-        .map((s: any) => ({ w: s.w, at: s.at > Date.now() + 86400_000 ? Date.now() : s.at }))
+        .map((s: any) => ({ ...s, at: s.at > Date.now() + 86400_000 ? Date.now() : s.at }))
     : [];
   // snare kits and bait (optional): unknown ids or broken counts fall back to a plain, unbaited snare
   for (const s of raw.player.snares) {
