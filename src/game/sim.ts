@@ -447,7 +447,14 @@ export class Sim {
     a.gold += gold;
     this.g.ledger('in', 'monster gold', gold);
     this.merchants.earn(a, 'f', gold);
-    for (const d of drops) if (this.r.chance(d.chance)) a.bag[d.id] = (a.bag[d.id] ?? 0) + this.r.int(d.min, d.max);
+    for (const d of drops) {
+      if (!this.r.chance(d.chance)) continue;
+      const q = this.r.int(d.min, d.max);
+      // rare materials found in a party are rolled for like notable gear (parties.ts)
+      const win = this.parties && !this.quiet && this.parties.partyOf(a.id) ? this.parties.matRoll(a, d.id, q, boss) : a.id;
+      if (win === a.id) a.bag[d.id] = (a.bag[d.id] ?? 0) + q;
+      else this.g.giveMat(win, d.id, q);
+    }
     if (this.r.chance(boss ? 1 : 0.18)) {
       const st = this.stats(a);
       const it = randomDrop(this.r, level, st.magicFind, boss ? 1.5 : 0);
@@ -504,7 +511,7 @@ export class Sim {
     const a = this.byId(id);
     if (!a || !a.online) return;
     const st = this.stats(a);
-    const bulwark = this.runtime(a).attune?.has('edge_bulwark') ? 0.88 : 1;
+    const bulwark = (this.runtime(a).attune?.has('edge_bulwark') ? 0.88 : 1) * (this.parties?.takenMul(id) ?? 1);
     a.hp -= Math.max(1, dmg * bulwark * (1 - st.armor / (st.armor + 40 + m.level * 8)) * (1 - Math.min(60, st.ward ?? 0) / 100));
     if (a.hp < st.maxHp * 0.45) this.agentEat(a);
     if (a.hp <= 0) this.agentDie(a, m.name);
