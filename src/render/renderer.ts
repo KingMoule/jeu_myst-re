@@ -151,6 +151,7 @@ export class Renderer {
       vendor: { roof: '#2d6b4a', wall: '#c4b08a', trim: '#e8d8a8' },
       vault: { roof: '#3a4a6b', wall: '#8a8a94', trim: '#d8c070' },
       board: { roof: '#5a3a22', wall: '#8a6a40', trim: '#e8d8a8' },
+      contracts: { roof: '#3a2a1a', wall: '#6a4a2a', trim: '#d8b060' },
     };
     const L = looks[st.id] ?? looks.market;
     if (st.id === 'board') {
@@ -161,6 +162,25 @@ export class Renderer {
       ctx.fillRect(ox + 1, oy, W - 2, H + 4);
       ctx.fillStyle = '#f0e6c8';
       for (let i = 0; i < 4; i++) ctx.fillRect(ox + 4 + i * 7, oy + 3 + (i % 2) * 3, 5, 6);
+      return;
+    }
+    if (st.id === 'contracts') {
+      // darker board with a brass trim and wax-sealed notices
+      ctx.fillStyle = '#3a2416';
+      ctx.fillRect(ox + 3, oy + 8, 2, H + 8);
+      ctx.fillRect(ox + W - 5, oy + 8, 2, H + 8);
+      ctx.fillStyle = L.trim;
+      ctx.fillRect(ox, oy - 1, W, H + 6);
+      ctx.fillStyle = L.wall;
+      ctx.fillRect(ox + 1, oy, W - 2, H + 4);
+      for (let i = 0; i < 4; i++) {
+        const nx = ox + 3 + i * 7;
+        const ny = oy + 2 + ((i + 1) % 2) * 4;
+        ctx.fillStyle = '#e8dcb8';
+        ctx.fillRect(nx, ny, 6, 8);
+        ctx.fillStyle = '#b03a2a';
+        ctx.fillRect(nx + 2, ny + 5, 2, 2);
+      }
       return;
     }
     const roofH = Math.floor(H * 0.55);

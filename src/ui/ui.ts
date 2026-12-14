@@ -9,6 +9,7 @@ import { countMat, removeMat } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_TAB_SIZE, totalLevel } from '../game/state';
+import { contractTitle, playerHandIn } from '../game/contracts';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 
@@ -49,6 +50,7 @@ export class UI {
     g.on('levelup', () => ((this.dirty.char = true), (this.dirty.skills = true)));
     g.on('goals', () => (this.dirty.goals = true));
     g.on('station', (st: Station | null) => this.openStation(st));
+    g.on('contracts', () => (this.dirty.station = true));
     for (const m of g.chat) this.appendChat(m);
   }
 
@@ -651,6 +653,7 @@ export class UI {
     if (kind === 'market') return this.renderMarket();
     if (kind === 'vendor') return this.renderVendor();
     if (kind === 'vault') return this.renderVault();
+    if (kind === 'contracts') return this.renderContracts();
     this.renderCrafting(kind as StationId);
   }
 
@@ -746,6 +749,40 @@ export class UI {
     ($('#vsort', el) as HTMLElement).onclick = () => g.stashSort();
     const vb = $('#vbuy', el);
     if (vb) vb.onclick = () => g.buyStashTab() && ((this.vaultTab = p.stashTabs - 1), (this.dirty.station = true));
+  }
+
+  private renderContracts() {
+    const g = this.g;
+    const C = g.s.contracts;
+    const rows = C.open
+      .slice()
+      .sort((a, b) => a.expiresAt - b.expiresAt)
+      .map((c) => {
+        const have = countMat(g.p.inv, c.mat);
+        const ok = have >= c.qty;
+        const left = Math.max(0, c.expiresAt - g.now);
+        const tip = this.regTip(() => this.matTip(c.mat));
+        return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))} <span class="dim" style="font-size:11px">for ${escapeHtml(c.patron)}</span></div>
+          <div style="font-size:11px"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span></div></div>
+          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(c.gold)}</div><div class="dim" style="font-size:11px">+${fmtNum(c.xp)} ${SKILL_BY_ID[c.skill].name} xp</div></div>
+          <button data-ct="${c.id}" ${ok ? '' : 'disabled'}>Deliver</button></div>`;
+      })
+      .join('');
+    const el = this.stationShell(
+      `Contract Board <span class="dim" style="font-size:12px;margin-left:10px">${C.byPlayer} delivered by you · ${C.fulfilled} in all</span>`,
+      `<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
+       ${rows || '<p class="dim">The board is bare. New notices go up every few minutes.</p>'}`,
+    );
+    el.querySelectorAll<HTMLElement>('[data-ct]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const r = playerHandIn(g, +b.dataset.ct!);
+          if (r === 'missing') g.toast('You do not carry enough.', '#ff8080');
+          else if (r === 'gone') g.toast('That notice has already come down.', '#cccccc');
+          this.hideTip();
+          this.dirty.station = true;
+        }),
+    );
   }
 
   // ------------------------------------------------------------------ market

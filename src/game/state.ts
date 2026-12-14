@@ -2,6 +2,7 @@ import type { InvEntry, Item, Slot, StatId } from '../data/items';
 import type { Personality } from '../data/names';
 import type { SkillId } from '../data/skills';
 import { SKILLS, levelForXp } from '../data/skills';
+import type { ContractsState } from './contracts';
 
 export const SAVE_VERSION = 1;
 export const INV_SIZE = 40;
@@ -137,6 +138,8 @@ export interface GameState {
   market: MarketState;
   rift: RiftState;
   ledger: Ledger;
+  /** Town Contract Board requests (filled by migrate() for older saves). */
+  contracts: ContractsState;
   nextAgentAt: number;
   agentCounter: number;
   settings: { sound: boolean; showNames: boolean; volume?: number };

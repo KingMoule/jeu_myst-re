@@ -10,6 +10,7 @@ import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } 
 import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOrder } from './market';
 import { computeStats, emptyXp, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
+import { agentsTakeContracts, tickContracts } from './contracts';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -290,6 +291,11 @@ export class Sim {
     }
   }
 
+  /** Public entry for systems outside the sim (e.g. contract rewards). */
+  grantXp(a: AgentState, s: SkillId, amount: number) {
+    this.addXp(a, s, amount);
+  }
+
   private addXp(a: AgentState, s: SkillId, amount: number) {
     const before = lv(a, s);
     a.xp[s] += amount;
@@ -481,6 +487,9 @@ export class Sim {
       }
       for (const a of this.agents) if (a.online) this.upkeep(a, 5);
       this.marketChatter();
+      const posted = g.s.contracts.nextId;
+      if (tickContracts(g.s).length || posted !== g.s.contracts.nextId) g.emit('contracts');
+      agentsTakeContracts(g, this.r, 0.006, true);
     }
     // idle chatter
     if (this.r.chance(dt / 40)) {
@@ -1049,6 +1058,8 @@ export class Sim {
         if (this.agents.length < 90) this.addAgent(1);
       }
       expireOrders(g.s.market, g.settlement, now);
+      tickContracts(g.s);
+      agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
     }
     for (const a of this.agents) {
       a.x = TOWN_X + this.r.range(-6, 6);
