@@ -736,7 +736,18 @@ export class Renderer implements Host3D {
         rarity = l.entry.item.rarity;
         color = itemColor(l.entry.item);
       } else if (l.entry?.kind === 'mat') color = MAT[l.entry.id].color;
-      if (rarity >= 2) {
+      if (rarity >= 2 && three) {
+        // loot beam: a shaft of light in 3D, and a pool of its colour on the ground
+        const pulse = 0.68 + Math.sin(this.t * 4 + l.x) * 0.12;
+        three.beam(l.x, l.y + 0.3, color, pulse, 2 + rarity * 0.4);
+        this.onGround((gc, gs) => {
+          const [gx, gy] = this.worldToScreen(l.x, l.y + 0.3);
+          const r = gs * 0.7;
+          gc.globalAlpha = pulse;
+          gc.drawImage(this.tintDisc(color), gx - r, gy - r * 0.8, r * 2, r * 1.6);
+          gc.globalAlpha = 1;
+        });
+      } else if (rarity >= 2) {
         // loot beam
         const grd = ctx.createLinearGradient(sx, sy - s * 3, sx, sy);
         grd.addColorStop(0, 'rgba(0,0,0,0)');
@@ -847,7 +858,7 @@ export class Renderer implements Host3D {
           this.fxSeen.add(f);
           this.burst3d(f.kind, f.x, f.y, f.tag);
         }
-        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig') continue;
+        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit') continue;
       }
       this.drawFx(f.kind, f.x, f.y, f.t, f.tag);
     }
@@ -1639,6 +1650,24 @@ export class Renderer implements Host3D {
     this.glows.push({ x: sx, y: sy + 2.5 * z, r: this.scale * 1.2, rgb: '255,170,80', k: 0.75 * k });
   }
 
+  private discs = new Map<string, HTMLCanvasElement>();
+  /** A soft disc of one colour (cached per colour), for light pools on the ground. */
+  private tintDisc(hex: string): HTMLCanvasElement {
+    let c = this.discs.get(hex);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = c.height = 48;
+    const x = c.getContext('2d')!;
+    const gr = x.createRadialGradient(24, 24, 0, 24, 24, 24);
+    gr.addColorStop(0, hex);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.globalAlpha = 0.7;
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 48, 48);
+    this.discs.set(hex, c);
+    return c;
+  }
+
   /** A soft warm disc (cached) for lantern light on the ground. */
   private glowDiscCanvas(): HTMLCanvasElement {
     if (this.glowDisc) return this.glowDisc;
@@ -1723,6 +1752,10 @@ export class Renderer implements Host3D {
       t3.burst(x, y, 0.45, chipColors(tag), { n: 5, speed: 1.1, up: 2.2, life: 0.6, size: 0.06 });
     } else if (kind === 'dig') {
       t3.burst(x, y, 0.1, ['#6b5536', '#8a6d45', '#4a3a26'], { n: 12, speed: 1.3, up: 2.2, life: 0.7, size: 0.08 });
+    } else if (kind === 'crit') {
+      // a spray of bright sparks at the blow's height (tag: the monster's size)
+      const sz = Number(tag) || 1;
+      t3.burst(x, y, 0.5 * sz, ['#fffbe0', '#ffe066', '#ffb02e'], { n: 12, speed: 3.2, up: 1.2, life: 0.3, size: 0.05, grav: 3, glow: 1.6 }, true);
     } else if (kind === 'levelup') {
       t3.burst(x, y, 0.3, ['#ffe27a', '#fff4c0', '#ffb84a'], { n: 28, speed: 1.1, up: 3.2, life: 1.2, size: 0.07, grav: 2 }, true);
     }
@@ -1782,6 +1815,26 @@ export class Renderer implements Host3D {
         ctx.ellipse(sx, sy, s * 3 * k, s * 1.4 * k, 0, 0, Math.PI * 2);
         ctx.stroke();
         break;
+      case 'crit': {
+        // a star of short sparks bursting out from the blow (classic 2D)
+        const k2 = t / 0.3;
+        if (k2 >= 1) break;
+        const h = s * 0.5 * (Number(tag) || 1);
+        ctx.strokeStyle = '#ffe066';
+        ctx.globalAlpha = 1 - k2;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + x;
+          const r0 = s * (0.15 + k2 * 0.5);
+          const r1 = r0 + s * 0.22 * (1 - k2);
+          ctx.moveTo(sx + Math.cos(a) * r0, sy - h + Math.sin(a) * r0 * 0.7);
+          ctx.lineTo(sx + Math.cos(a) * r1, sy - h + Math.sin(a) * r1 * 0.7);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        break;
+      }
       case 'chip': {
         // a few chips thrown up and falling back (classic 2D)
         const cols = chipColors(tag);
