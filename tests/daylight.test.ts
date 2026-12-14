@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { DAY_CYCLE_MS, DAY_KEYS, dayPhase, daylight } from '../src/render/daylight';
+
+const close = (a: ReturnType<typeof daylight>, b: ReturnType<typeof daylight>) => {
+  for (const k of ['sun', 'sunX', 'sunY', 'hemi', 'night'] as const) expect(Math.abs(a[k] - b[k]), k).toBeLessThan(0.05);
+  for (const k of ['sunColor', 'sky', 'ground', 'fog'] as const) expect(a[k], k).toBe(b[k]);
+};
+
+describe('day/night cycle', () => {
+  it('runs on the wall clock and wraps', () => {
+    expect(dayPhase(0)).toBe(0);
+    expect(dayPhase(DAY_CYCLE_MS / 2)).toBeCloseTo(0.5);
+    expect(dayPhase(DAY_CYCLE_MS * 7 + 1000)).toBeCloseTo(dayPhase(1000));
+    expect(dayPhase(-1000)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('is continuous: across keyframes and from the last night back to sunrise', () => {
+    close(daylight(1 - 1e-7), daylight(0));
+    for (const [t] of DAY_KEYS) if (t > 0) close(daylight(t - 1e-7), daylight(t + 1e-7));
+    for (let t = 0; t < 1; t += 0.001) {
+      const a = daylight(t);
+      const b = daylight(t + 0.001);
+      expect(Math.abs(a.sun - b.sun)).toBeLessThan(0.1);
+      expect(Math.abs(a.night - b.night)).toBeLessThan(0.05);
+    }
+  });
+
+  it('has a bright noon and a moonlit, still readable night', () => {
+    const noon = daylight(0.3);
+    const night = daylight(0.8);
+    expect(noon.night).toBe(0);
+    expect(night.night).toBe(1);
+    expect(noon.sun).toBeGreaterThan(2);
+    expect(night.sun + night.hemi).toBeGreaterThan(1.5);
+    // night lasts a fair share of the day, but the day is longer
+    let dark = 0;
+    for (let t = 0; t < 1; t += 0.01) if (daylight(t).night > 0.9) dark++;
+    expect(dark).toBeGreaterThan(15);
+    expect(dark).toBeLessThan(40);
+  });
+});

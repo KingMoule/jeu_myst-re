@@ -530,3 +530,13 @@
 - The 4h sponsorship cooldown is shared with the player. Sponsors earn standing per guest, guests' bonds toward them
   rise; announcement, toast, log, Chronicle and the gathering panel name them. Optional save fields, repaired on load.
 - Tests: tests/contracts7.test.ts.
+
+## v0.55.0 — 2026-12-14 — Polish: a day/night cycle (local session)
+- render/daylight.ts: a cosmetic cycle on the wall clock (36 real minutes: ~60% day, dusk, ~25% moonlit night, dawn),
+  keyframes eased with smoothstep. 3D: sun colour/intensity/direction (east at dawn, overhead at noon, west at dusk:
+  long shadows), sky/ground fill, haze colour; lamps and their glows grow after dusk; the delve torch light doubles as a
+  dim lantern above ground at night (always in the scene now, so no shader recompile on entering a delve).
+  Classic 2D: a multiply tint (warm at dusk, blue at night) with the lamp glows drawn after it.
+- Below ground nothing changes. `window.__renderer.dayOverride = 0.8` pins the cycle (night) for testing; `npm run shot`
+  has a `night` view. Tests: tests/daylight.test.ts (wrap, continuity, readable nights, night share).
+- Roadmap: the owner chose a server-hosted shared world for playing with friends, parked until they say go ("Parked").
