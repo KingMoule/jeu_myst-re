@@ -11,6 +11,7 @@ import { computeStats, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, type Game
 import { World, TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
 import { Sim } from './sim';
 import { GOALS } from './goals';
+import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -43,6 +44,8 @@ export interface Monster {
   size: number;
   color: string;
   accent: string;
+  /** Set when this spawn rolled as an elite champion (see elites.ts). */
+  elite?: EliteInfo;
 }
 
 export interface GroundLoot {
@@ -304,6 +307,7 @@ export class Game {
       color: sp.def.color,
       accent: sp.def.accent,
     };
+    maybeElite(this.r, m);
     sp.alive++;
     this.monsters.push(m);
     return m;
@@ -355,7 +359,7 @@ export class Game {
   hitMonster(m: Monster, amount: number, src: Ref, crit = false) {
     if (m.dead) return;
     const srcLvl = src === 'player' ? this.level('combat') : levelForXp(this.sim.byId(src)?.xp.combat ?? 0);
-    const dealt = Math.max(1, amount * (1 - armorReduction(m.armor, srcLvl)));
+    const dealt = Math.max(1, eliteAbsorb(m, amount * (1 - armorReduction(m.armor, srcLvl))));
     m.hp -= dealt;
     m.flash = 0.12;
     m.contrib.set(src, (m.contrib.get(src) ?? 0) + dealt);
@@ -386,7 +390,9 @@ export class Game {
       return;
     }
     const playerDmg = m.contrib.get('player') ?? 0;
-    if (killer === 'player' || playerDmg > m.maxHp * 0.3) this.rewardPlayerKill(m);
+    const credited = killer === 'player' || playerDmg > m.maxHp * 0.3;
+    if (credited) this.rewardPlayerKill(m);
+    if (m.elite) onEliteDeath(this, m, killer, credited);
     if (killer !== 'player') this.sim.onAgentKill(killer, m);
   }
 
@@ -1071,6 +1077,7 @@ export class Game {
       if (m.dead) continue;
       if (m.flash > 0) m.flash -= dt;
       m.atkTimer -= dt;
+      if (m.elite) eliteTick(m, dt);
       if (!m.target && m.def.aggro > 0) {
         if (this.invuln <= 0 && dist(m.x, m.y, p.x, p.y) < m.def.aggro && !this.world.inTown(p.x, p.y) && m.level <= this.level('combat') + 12) m.target = 'player';
       }
@@ -1092,8 +1099,9 @@ export class Game {
           this.moveEntity(m, ((tgt.x - m.x) / d) * sp, ((tgt.y - m.y) / d) * sp);
           m.face = Math.sign(tgt.x - m.x) || m.face;
         } else if (m.atkTimer <= 0) {
-          m.atkTimer = m.boss ? 1.3 : 1.6;
+          m.atkTimer = (m.boss ? 1.3 : 1.6) * (m.elite?.atkMul ?? 1);
           const dmg = m.dmg * this.r.range(0.8, 1.2);
+          if (m.elite) eliteOnHit(m, dmg);
           if (m.def.ranged) this.projectiles.push({ x: m.x, y: m.y - 0.4, tx: tgt.x, ty: tgt.y - 0.4, t: 0, dur: 0.3, color: m.accent, kind: 'spit' });
           if (m.target === 'player') {
             this.hurtPlayer(dmg, m.level, m.name);

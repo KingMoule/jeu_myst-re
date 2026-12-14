@@ -5,6 +5,13 @@ import type { AgentState } from '../game/state';
 import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type Station } from '../game/world';
 import { humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { BASE } from '../data/items';
+import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
+
+/** '#rrggbb' + alpha -> rgba() string. */
+function hexA(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
 const TS = 16; // native tile size in pixels
 const CHUNK = 16; // tiles per chunk
@@ -47,6 +54,7 @@ export class Renderer {
   private chunks = new Map<number, HTMLCanvasElement>();
   private decorBins = new Map<number, { x: number; y: number; draw: () => void; kind: string }[]>();
   private t = 0;
+  private eliteTint = new WeakMap<HTMLCanvasElement, { key: string; c: HTMLCanvasElement }>();
   hover: { wx: number; wy: number } | null = null;
   minimap: HTMLCanvasElement;
   private minimapBase: HTMLCanvasElement;
@@ -789,6 +797,7 @@ export class Renderer {
       this.ctx.fillStyle = gl;
       this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
     }
+    if (m.elite) this.eliteAura(m, spr, bob);
     this.drawSprite(spr, m.x, m.y + 0.05 + bob, m.size * (m.boss ? 1 : 1), 1);
     if (m.flash > 0) {
       const z = this.zoom * m.size;
@@ -800,10 +809,54 @@ export class Renderer {
       this.ctx.globalCompositeOperation = 'source-over';
     }
     const top = m.y - (m.size * 0.95 + 0.1);
+    if (m.elite) {
+      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ELITE_COLOR);
+      if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff');
+      const mods = m.elite.mods.map((id) => ELITE_MOD[id].label).join(' · ');
+      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ELITE_COLOR, `Lv ${m.level} ${mods}`);
+      return;
+    }
     if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33');
     const pl = this.g.level('combat');
     const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
     if (m.boss || this.zoom > 2.0) this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined);
+  }
+
+  /** Pulsing glow + coloured outline for elite champions. */
+  private eliteAura(m: Monster, spr: HTMLCanvasElement, bob: number) {
+    const e = m.elite!;
+    const ctx = this.ctx;
+    const pulse = 0.75 + Math.sin(this.t * 4 + m.id) * 0.25;
+    const [gx, gy] = this.worldToScreen(m.x, m.y - 0.45 * m.size);
+    const rad = this.scale * 1.1 * m.size;
+    const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, rad);
+    gl.addColorStop(0, hexA(e.color, 0.38 * pulse));
+    gl.addColorStop(1, hexA(e.color, 0));
+    ctx.fillStyle = gl;
+    ctx.fillRect(gx - rad, gy - rad, rad * 2, rad * 2);
+    // outline: draw the sprite tinted, offset in 4 directions
+    const key = e.color;
+    let tinted = this.eliteTint.get(spr);
+    if (!tinted || tinted.key !== key) {
+      const c = document.createElement('canvas');
+      c.width = spr.width;
+      c.height = spr.height;
+      const cx = c.getContext('2d')!;
+      cx.drawImage(spr, 0, 0);
+      cx.globalCompositeOperation = 'source-in';
+      cx.fillStyle = key;
+      cx.fillRect(0, 0, c.width, c.height);
+      tinted = { key, c };
+      this.eliteTint.set(spr, tinted);
+    }
+    const z = this.zoom * m.size;
+    const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob);
+    const w = spr.width * z;
+    const h = spr.height * z;
+    const o = Math.max(1, Math.round(z * 0.8));
+    ctx.globalAlpha = 0.55 + 0.45 * pulse;
+    for (const [dx, dy] of [[o, 0], [-o, 0], [0, o], [0, -o]]) ctx.drawImage(tinted.c, sx - w / 2 + dx, sy - h + dy, w, h);
+    ctx.globalAlpha = 1;
   }
 
   private drawFx(kind: string, x: number, y: number, t: number) {

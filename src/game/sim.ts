@@ -1,4 +1,5 @@
 import { RNG } from '../core/rng';
+import { ELITE_KILL_LINES, ELITE_LOOT } from '../data/elites';
 import { dist } from '../core/util';
 import { BASE, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
@@ -271,6 +272,18 @@ export class Sim {
     const a = this.byId(id);
     if (!a) return;
     this.rewardAgentKill(a, m.level, m.xp, m.gold, m.def.drops, m.name, m.boss);
+    if (m.elite) this.onAgentEliteKill(a, m);
+  }
+
+  /** An agent really killed an elite: a bonus gear roll and a chat line about it. */
+  private onAgentEliteKill(a: AgentState, m: Monster) {
+    const it = randomDrop(this.r, m.level + 1, this.stats(a).magicFind, ELITE_LOOT.rarityBonus);
+    if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
+    this.receiveItem(a, it);
+    if (!a.online || this.quiet) return;
+    const line = this.r.pick(ELITE_KILL_LINES).split('{mob}').join(m.name).split('{kind}').join(m.def.name.toLowerCase());
+    a.lastChat = this.g.now;
+    this.g.say(a.name, line, 'world');
   }
 
   private rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false) {
