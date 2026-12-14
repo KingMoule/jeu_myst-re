@@ -813,3 +813,9 @@
 - Below ground the torch casts shadows away from the player (a spotlight; the sun goes dark and skips its shadow pass
   there, so one pass per frame), stepping down with adaptive quality; braziers flicker and shed embers. Merged with
   this session's lamp moths (`lamp(..., fire, moths = !fire)`) and the quality step-up (`applyQuality` both ways).
+
+## v0.79.0 — 2026-12-14 — Polish: tooltips 2 (serves: UI/UX)
+- Owner priority 2 (UI). Gear in a slot with two copies (rings) is compared with a free copy (pure gain) or the weaker
+  equipped one, and the tooltip says which (`pickCompareTarget` in ui/tooltipcompare.ts, unit-tested).
+- Holding Shift pins the tooltip open with the full comparison (released on keyup or window blur; touch unaffected);
+  a quiet hint says so. Stat deltas sit in an aligned value | stat grid with real minus signs, readable without colour.
