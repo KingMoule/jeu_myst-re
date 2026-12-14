@@ -870,7 +870,7 @@
 - Perf 3d rest (the cloud session did most of it in v0.82.0 at the same time): recipe base values memoised,
   adjustBond counts bonds in place instead of building two key lists per call; simhash unchanged.
 
-## vNEXT — 2026-12-14 — Polish: monster behaviours in 3D, wind in the foliage (local session)
+## v0.84.0 — 2026-12-14 — Polish: monster behaviours in 3D, wind in the foliage (local session)
 - Owner priority 2 (graphics). Effects in 3D 5 (built by a subagent): a shield-bearer's block raises a short curved
   wall of voxel shield-plates on the struck side (middle first, a flash, then they sink back), a pack's howl sends a
   ring of amber sparks out at head height with a lower echo ring, a mender's channel glows on the ground with a ring

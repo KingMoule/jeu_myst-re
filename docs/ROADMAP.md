@@ -113,11 +113,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.76.0 — Effects in 3D 4 (part): projectiles fly at a real height in 3D (the 2D path's lift), bolts and spits
   trail unlit sparks and light the ground under them (a tinted ground disc, no extra lights), heal motes rise as
   green sparks. `World3D.burst(..., splash=false)` for things over the water.
-- [x] vNEXT — Effects in 3D 5: guard plates spring up on the struck side and sink back, howls ring out as rings of
+- [x] v0.84.0 — Effects in 3D 5: guard plates spring up on the struck side and sink back, howls ring out as rings of
   amber sparks (with an echo), menders glow and throw arcs of green motes to their patient (heals glow on the ground),
   arrows fly as thin voxel shafts along their flight (`World3D.turned` / `World3D.mote`, render/behaviorfx.ts);
   classic 2D gets rotated arrows and a mend thread. No new draw calls.
-- [x] vNEXT — Wind: trees, pines, bushes, reeds, flowers, herbs and the logging trees bend in the wind in 3D (a vertex
+- [x] v0.84.0 — Wind: trees, pines, bushes, reeds, flowers, herbs and the logging trees bend in the wind in 3D (a vertex
   sway ∝ height², phase by place, shared gusts `windAt`; `withSway` chains onto the tint glow, shadows sway too via a
   depth material). Rigid in classic 2D (herbs keep their nudge).
 - [ ] Wind 2: grass tufts on the ground layer, falling leaves near oaks in gusts, banners/flags following the gusts.
