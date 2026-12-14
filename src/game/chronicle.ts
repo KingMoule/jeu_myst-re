@@ -229,6 +229,10 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
     leads.push({ score: 30 + eliteBy[0].n * 8 + r.range(0, 12), kind: 'elite', vars: { Name: eliteBy[0].name, n: eliteBy[0].n } });
   }
 
+  // --- weekly guild contest (champions written by guilds.ts)
+  const champ = (s.guilds?.champions ?? []).filter((c) => c && c.t >= b.t).pop();
+  if (champ) add('Guilds — <{tag}> {Guild} won the weekly Guild Contest with {pts} points.', { tag: champ.tag, Guild: champ.name, pts: Math.round(champ.pts).toLocaleString() });
+
   // --- world bosses (kill log written by worldboss.ts)
   const wbKills = (s.worldBoss?.kills ?? []).filter((k) => k.t >= b.t && WORLD_BOSS[k.boss]);
   if (wbKills.length) {

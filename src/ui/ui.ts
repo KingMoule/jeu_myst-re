@@ -11,7 +11,7 @@ import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
 import { countMat, removeMat } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
-import { durability, isBroken, maxDurability, playerRepairAll, playerRepairables, repairAllCost } from '../game/repair';
+import { durability, isBroken, maxDurability, playerRepairAll, playerRepairCost, playerRepairables } from '../game/repair';
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
@@ -842,7 +842,7 @@ export class UI {
       .map((s) => `<div class="recipe"><span class="ic">${MAT[s.id].icon}</span><div style="flex:1">${MAT[s.id].name} <span class="dim">(heals ${MAT[s.id].heal})</span></div><span class="gold">${s.price}g</span><button data-b="${s.id}" data-n="1">Buy 1</button><button data-b="${s.id}" data-n="10">Buy 10</button></div>`)
       .join('');
     const rItems = playerRepairables(g);
-    const rcost = repairAllCost(rItems);
+    const rcost = playerRepairCost(g, rItems);
     const el = this.stationShell(
       'General Goods',
       `<p class="dim">"I'll buy anything you drag in here. Not for much, mind." — Shift-click or right-click items in your bags to sell them.</p>${stock}

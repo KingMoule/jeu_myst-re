@@ -387,6 +387,7 @@ export class Sim {
     a.kills++;
     if ((a.gear.weapon && wearItem(a.gear.weapon, KILL_WEAR)) || wearRandom(this.r, a.gear, HIT_WEAR * 3)) this.restat(a);
     this.addXp(a, 'combat', xp);
+    gold *= this.guilds.goldMult(a.id);
     a.gold += gold;
     this.g.ledger('in', 'monster gold', gold);
     for (const d of drops) if (this.r.chance(d.chance)) a.bag[d.id] = (a.bag[d.id] ?? 0) + this.r.int(d.min, d.max);
@@ -426,7 +427,7 @@ export class Sim {
 
   private addXp(a: AgentState, s: SkillId, amount: number) {
     const before = lv(a, s);
-    a.xp[s] += amount;
+    a.xp[s] += amount * (this.guilds?.xpBoost(a.id, s, amount) ?? 1);
     const after = lv(a, s);
     if (after > before) {
       if (s === 'combat') this.restat(a);
@@ -1195,7 +1196,8 @@ export class Sim {
   /** Mend worn gear at the smith when anything drops below `below` of its max (gold destroyed: `repair`). */
   private repairGear(a: AgentState, below: number) {
     if (lowestDurFrac(a.gear) >= below) return;
-    const cost = agentRepair(a.gear, a.gold);
+    const disc = this.guilds.repairMult(a.id);
+    const cost = agentRepair(a.gear, a.gold / disc) * disc;
     if (cost <= 0) return;
     a.gold -= cost;
     this.g.ledger('out', 'repair', cost);

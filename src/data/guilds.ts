@@ -18,5 +18,9 @@ export const GUILD_LINES = {
   elite: ['{name} took down {mob}! {tag} represent', 'gz on {mob}, {name}', '{mob} down, well played {name}'],
   grant: ['Sent {gold}g from the guild bank to {name}, gear up!', 'Bank is healthy, {name} gets {gold}g for repairs.'],
   leader: ['{name} now leads {guild}.'],
+  hall: ['The {hall} is now level {lvl}: {perk} for all of us!', 'Bank paid for {hall} {lvl}. Enjoy, {tag}.', 'Workers just finished the {hall} (lvl {lvl}). {perk}!'],
+  donate: ['thanks for the {gold}g, {name}!', 'generous! ty {name}', '{name} chipped in {gold}g, nice'],
+  contestWin: ['WE WON THE WEEK! gg everyone', 'Contest is ours again. Proud of you all.', 'laurels for us! well earned'],
+  contestLose: ['{winner} took the contest this week. Next one is ours.', 'gg {winner}. we go again', '{winner} won it... time to grind harder'],
   playerJoin: ['welcome {name}! dues are optional for you, just have fun', 'o/ {name}, glad to have you', 'hey {name}! ask if you need anything'],
 };

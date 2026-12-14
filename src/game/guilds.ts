@@ -1,5 +1,5 @@
 import type { RNG } from '../core/rng';
-import { levelForXp } from '../data/skills';
+import { levelForXp, SKILL_BY_ID, xpToNext, type SkillId } from '../data/skills';
 import { GUILD_ADJ, GUILD_COLORS, GUILD_GROUP, GUILD_LINES, GUILD_NOUN, GUILD_PLACE } from '../data/guilds';
 import type { Game } from './game';
 import type { Sim } from './sim';
@@ -29,12 +29,65 @@ export interface Guild {
   bank: number;
   /** Notable member deeds since founding (levels, rare loot, elites). */
   renown: number;
+  /** Guild hall upgrade levels (optional: older saves have none). */
+  hall?: Partial<Record<HallLine, number>>;
+  /** Weekly contests won (prestige). */
+  laurels?: number;
+}
+
+/** Contest points per guild: [hunt, harvest, craft]. */
+export type ContestPts = [number, number, number];
+export interface GuildContest {
+  /** World-time week index (floor(time / CONTEST_WEEK)). */
+  week: number;
+  pts: Record<string, ContestPts>;
+}
+export interface ContestChampion {
+  week: number;
+  t: number;
+  tag: string;
+  name: string;
+  color: string;
+  pts: number;
 }
 
 export interface GuildsSave {
   list: Guild[];
   nextId: number;
+  /** Weekly guild contest (optional: filled lazily). */
+  contest?: GuildContest;
+  /** Recent contest winners, newest last (capped). */
+  champions?: ContestChampion[];
 }
+
+// ------------------------------------------------------------------ guild hall
+export type HallLine = 'ring' | 'loft' | 'bench' | 'coffer';
+export interface HallDef {
+  id: HallLine;
+  name: string;
+  /** Perk per level, in percent. */
+  per: number;
+  perk: string;
+  /** Gold from the guild bank for levels 1..3 (destroyed: ledger `guildhall`). */
+  costs: number[];
+}
+export const HALL: HallDef[] = [
+  { id: 'ring', name: 'Sparring Ring', per: 3, perk: '+{v}% Combat XP', costs: [400, 1100, 2600] },
+  { id: 'loft', name: 'Lantern Loft', per: 3, perk: '+{v}% gathering & crafting XP', costs: [400, 1100, 2600] },
+  { id: 'bench', name: 'Mending Bench', per: 6, perk: 'Repairs cost {v}% less', costs: [350, 950, 2200] },
+  { id: 'coffer', name: 'Counting Room', per: 3, perk: '+{v}% gold from monsters', costs: [450, 1250, 2900] },
+];
+export const HALL_BY_ID = Object.fromEntries(HALL.map((h) => [h.id, h])) as Record<HallLine, HallDef>;
+export const HALL_MAX = 3;
+export const hallPerkText = (h: HallDef, lvl: number) => h.perk.replace('{v}', String(h.per * lvl));
+const ETHOS_HALL: Record<GuildEthos, HallLine> = { warband: 'ring', artisans: 'loft', traders: 'coffer', wayfarers: 'bench' };
+
+/** One world-time week. */
+export const CONTEST_WEEK = 7 * 86400;
+/** Contest points for a full level's worth of (unboosted) XP: deeds count relative to the doer's level. */
+export const CONTEST_PER_LEVEL = 10;
+/** Contest points for `amount` XP earned at `level`. */
+export const contestPoints = (amount: number, level: number) => (amount * CONTEST_PER_LEVEL) / Math.max(1, xpToNext(Math.max(1, level)));
 
 export const newGuilds = (): GuildsSave => ({ list: [], nextId: 1 });
 
@@ -124,6 +177,147 @@ export class Guilds {
       }
     }
     return t;
+  }
+
+  // ------------------------------------------------------------------ hall perks
+  hallLevel(gd: Guild | null, line: HallLine): number {
+    const v = gd?.hall?.[line] ?? 0;
+    return Number.isFinite(v) ? Math.max(0, Math.min(HALL_MAX, Math.floor(v))) : 0;
+  }
+  /** Perk value (percent) a member of `ref`'s guild enjoys from one hall line. */
+  perk(ref: string, line: HallLine): number {
+    return this.hallLevel(this.guildOf(ref), line) * HALL_BY_ID[line].per;
+  }
+  /**
+   * Hook for every XP gain (player and agents): scores contest points for the member's guild
+   * and returns the hall's XP multiplier.
+   */
+  xpBoost(ref: string, skill: SkillId, amount: number): number {
+    const gd = this.guildOf(ref);
+    if (!gd || !(amount > 0)) return 1;
+    const kind = SKILL_BY_ID[skill]?.kind ?? 'crafting';
+    const p = this.contestPts(gd);
+    const xp = ref === 'player' ? this.g.p.xp[skill] : this.sim.byId(ref)?.xp[skill];
+    const pts = contestPoints(amount, levelForXp(Number.isFinite(xp) ? (xp as number) : 0));
+    if (Number.isFinite(pts)) p[kind === 'combat' ? 0 : kind === 'gathering' ? 1 : 2] += pts;
+    return 1 + this.hallLevel(gd, kind === 'combat' ? 'ring' : 'loft') * HALL_BY_ID[kind === 'combat' ? 'ring' : 'loft'].per / 100;
+  }
+  repairMult(ref: string): number {
+    return 1 - this.perk(ref, 'bench') / 100;
+  }
+  goldMult(ref: string): number {
+    return 1 + this.perk(ref, 'coffer') / 100;
+  }
+  /** Gold for the next level of a hall line, or null when maxed. */
+  nextCost(gd: Guild, line: HallLine): number | null {
+    const l = this.hallLevel(gd, line);
+    return l >= HALL_MAX ? null : HALL_BY_ID[line].costs[l];
+  }
+  /** Cheapest affordable-someday upgrade, ethos line first on ties. */
+  private wantedUpgrade(gd: Guild): { line: HallLine; cost: number } | null {
+    let best: { line: HallLine; cost: number } | null = null;
+    const fav = ETHOS_HALL[gd.ethos];
+    for (const h of HALL) {
+      const c = this.nextCost(gd, h.id);
+      if (c == null) continue;
+      const eff = h.id === fav ? c * 0.6 : c;
+      if (!best || eff < (best.line === fav ? best.cost * 0.6 : best.cost)) best = { line: h.id, cost: c };
+    }
+    return best;
+  }
+  /** Spend the bank on a hall level. The gold leaves the realm (ledger `guildhall`). */
+  buildHall(gd: Guild, line: HallLine): boolean {
+    const cost = this.nextCost(gd, line);
+    if (cost == null || !(gd.bank >= cost)) return false;
+    gd.bank -= cost;
+    this.g.ledger('out', 'guildhall', cost);
+    const lvl = this.hallLevel(gd, line) + 1;
+    (gd.hall ??= {})[line] = lvl;
+    const h = HALL_BY_ID[line];
+    const by = this.nameOf(gd.leader);
+    if (gd.leader !== 'player') {
+      const a = this.sim.byId(gd.leader);
+      if (a) this.sim.recordDeed(a, `Raised the ${h.name} of <${gd.tag}> to level ${lvl}.`);
+    }
+    if (!this.sim.isQuiet) this.g.say('', `<${gd.tag}> ${gd.name} raised its ${h.name} to level ${lvl} (${hallPerkText(h, lvl)} for members).`, 'event', gd.color);
+    const lead = this.sim.byId(gd.leader);
+    this.say(gd, lead?.online ? lead : this.mate(gd), GUILD_LINES.hall, { hall: h.name, lvl, perk: hallPerkText(h, lvl).toLowerCase(), name: by });
+    this.g.emit('guild');
+    return true;
+  }
+  /** Player-led guild: the leader spends the bank. Returns an error, or null. */
+  playerBuild(line: HallLine): string | null {
+    const gd = this.playerGuild;
+    if (!gd) return 'You are not in a guild.';
+    if (gd.leader !== 'player') return 'Only the guild leader can order hall upgrades.';
+    const cost = this.nextCost(gd, line);
+    if (cost == null) return 'That part of the hall is fully built.';
+    if (gd.bank < cost) return `The guild bank needs ${cost}g.`;
+    this.buildHall(gd, line);
+    return null;
+  }
+  /** Player chips in to the guild bank (a transfer: no ledger entry). */
+  donate(amount: number): boolean {
+    const gd = this.playerGuild;
+    amount = Math.floor(amount);
+    if (!gd || !(amount > 0) || this.g.p.gold < amount) return false;
+    this.g.p.gold -= amount;
+    gd.bank += amount;
+    this.say(gd, this.mate(gd), GUILD_LINES.donate, { name: this.g.p.name, gold: amount }, true);
+    this.g.emit('gold');
+    this.g.emit('guild');
+    return true;
+  }
+
+  // ------------------------------------------------------------------ weekly contest
+  get contest(): GuildContest {
+    const S = this.S;
+    const wk = Math.floor(this.g.s.time / CONTEST_WEEK);
+    if (!S.contest || typeof S.contest !== 'object' || !Number.isFinite(S.contest.week) || !S.contest.pts || typeof S.contest.pts !== 'object') S.contest = { week: wk, pts: {} };
+    return S.contest;
+  }
+  private contestPts(gd: Guild): ContestPts {
+    const c = this.contest;
+    let p = c.pts[gd.id];
+    if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) p = c.pts[gd.id] = [0, 0, 0];
+    return p;
+  }
+  /** Current standings (best first). */
+  standings(): { gd: Guild; pts: ContestPts; total: number }[] {
+    const c = this.contest;
+    return this.list
+      .map((gd) => {
+        const p = c.pts[gd.id];
+        const pts: ContestPts = Array.isArray(p) && p.length === 3 ? [p[0] || 0, p[1] || 0, p[2] || 0] : [0, 0, 0];
+        return { gd, pts, total: pts[0] + pts[1] + pts[2] };
+      })
+      .sort((a, b) => b.total - a.total);
+  }
+  /** Seconds of world time left in the current contest week. */
+  get contestLeft(): number {
+    return (this.contest.week + 1) * CONTEST_WEEK - this.g.s.time;
+  }
+  /** Close the week when world time has moved past it: crown the winner, start fresh. */
+  private contestRollover() {
+    const wk = Math.floor(this.g.s.time / CONTEST_WEEK);
+    const c = this.contest;
+    if (wk <= c.week) return;
+    const top = this.standings()[0];
+    if (top && top.total >= 1) {
+      const gd = top.gd;
+      gd.laurels = (gd.laurels ?? 0) + 1;
+      const champ: ContestChampion = { week: c.week, t: Math.round(this.g.s.time), tag: gd.tag, name: gd.name, color: gd.color, pts: Math.round(top.total) };
+      const list = (this.S.champions = Array.isArray(this.S.champions) ? this.S.champions : []);
+      list.push(champ);
+      if (list.length > 8) list.splice(0, list.length - 8);
+      const runner = this.standings()[1];
+      if (!this.sim.isQuiet)
+        this.g.say('', `🏆 Weekly Guild Contest: <${gd.tag}> ${gd.name} wins with ${champ.pts.toLocaleString()} points${runner && runner.total >= 1 ? `, ahead of <${runner.gd.tag}> (${Math.round(runner.total).toLocaleString()})` : ''}. Laurels: ${gd.laurels}.`, 'event', gd.color);
+      const pg = this.playerGuild;
+      if (pg) this.say(pg, this.mate(pg), pg === gd ? GUILD_LINES.contestWin : GUILD_LINES.contestLose, { winner: `<${gd.tag}>` });
+    }
+    this.S.contest = { week: wk, pts: {} };
+    this.g.emit('guild');
   }
 
   private reindex() {
@@ -226,6 +420,7 @@ export class Guilds {
   tick(dt: number) {
     const r = this.r;
     this.prune();
+    this.contestRollover();
     const online = this.sim.online();
     // founding
     const rate = this.list.length < MIN_GUILDS ? 1 / 900 : this.list.length < MAX_GUILDS ? 1 / 14400 : 0;
@@ -268,7 +463,11 @@ export class Guilds {
         gd.bank += due;
       }
       const reserve = 150 + 60 * gd.members.length;
-      if (gd.bank > reserve * 1.5) {
+      // the hall comes first: agent-led guilds save up for their next upgrade
+      const want = this.wantedUpgrade(gd);
+      if (want && gd.leader !== 'player' && gd.bank >= want.cost + reserve * 0.5) this.buildHall(gd, want.line);
+      const saving = want ? want.cost : 0;
+      if (gd.bank > reserve * 1.5 + saving) {
         const needy = gd.members.map((m) => (m === 'player' ? null : this.sim.byId(m))).filter((a): a is AgentState => !!a);
         if (needy.length) {
           needy.sort((a, b) => levelForXp(a.xp.combat) - levelForXp(b.xp.combat));
@@ -312,6 +511,7 @@ export class Guilds {
     // the leftover bank has nobody to go to: it leaves the realm
     if (gd.bank > 0) this.g.ledger('out', 'guild', gd.bank);
     gd.bank = 0;
+    if (this.S.contest?.pts) delete this.S.contest.pts[gd.id];
     this.list.splice(this.list.indexOf(gd), 1);
     this.reindex();
   }

@@ -182,3 +182,10 @@
   rare drops, fond agents gift the player cheap materials (6h cd), rivals undercut the player's asks.
 - Goals: save for a commissioned Rare piece (gold sink, ledger `commissions`) or stockpile a material; profiles show
   friends, rivals, opinion of you and goal progress. Optional agent fields. Tests: tests/bonds.test.ts.
+
+## v0.22.0 — 2026-12-14 — Guilds 2.0
+- Guild banks fund hall upgrades (Sparring Ring, Lantern Loft, Mending Bench, Counting Room; 3 levels): gold sink
+  `guildhall`, small member perks (XP, repair cost, monster gold). Agent guilds save up (grants pause meanwhile);
+  player leaders build, any member can donate.
+- Weekly Guild Contest: level-relative points from members' real XP gains; winner gets a laurel, chat + Chronicle
+  story; standings in Realm › Guilds. Optional save fields only. Tests: tests/guilds2.test.ts.

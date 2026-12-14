@@ -297,7 +297,7 @@ export class Game {
   // ---------- skills ----------
   addXp(skill: SkillId, amount: number) {
     const before = this.level(skill);
-    this.p.xp[skill] += amount * (1 + this.stats.xpGain / 100);
+    this.p.xp[skill] += amount * (1 + this.stats.xpGain / 100) * (this.sim?.guilds.xpBoost('player', skill, amount) ?? 1);
     const after = this.level(skill);
     this.emit('xp', skill, amount);
     if (after > before) {
@@ -449,7 +449,7 @@ export class Game {
   rewardPlayerKill(m: Monster, bonus = 0) {
     this.p.stats.kills++;
     this.addXp('combat', m.xp);
-    const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus));
+    const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus) * this.sim.guilds.goldMult('player'));
     this.dropLoot(m.x, m.y, null, gold); // counted in the ledger when picked up
     for (const d of m.def.drops) if (this.r.chance(d.chance)) this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
     // gear drops
