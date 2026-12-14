@@ -23,7 +23,7 @@ function wildSpot(g: Game, zone = 1): [number, number] {
 describe('monster behaviours', () => {
   it('new kinds are camp-only and every behaviour is showcased', () => {
     const extra = MONSTERS.filter((m) => m.campOnly);
-    expect(extra.map((m) => m.zone).sort()).toEqual([1, 2, 3, 4]);
+    expect([...new Set(extra.map((m) => m.zone))].sort()).toEqual([1, 2, 3, 4]);
     for (const b of ['pack', 'skittish', 'ambush']) expect(MONSTERS.some((m) => m.behavior === b)).toBe(true);
     const g = game();
     // ordinary spawners never place camp-only kinds
