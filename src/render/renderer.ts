@@ -24,6 +24,7 @@ import { drawFlourish } from './flourish';
 import { Color } from 'three';
 import { World3D, type Host3D } from './three/world3d';
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, stationTop, wallTop } from './three/buildings3d';
+import { delveAllies, type DelveAlly } from '../game/delveallies';
 
 /** '#rrggbb' + alpha -> rgba() string. */
 function hexA(hex: string, a: number): string {
@@ -703,6 +704,11 @@ export class Renderer implements Host3D {
     for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
     if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
+    else
+      for (const al of delveAllies(g)) {
+        const a = g.sim.byId(al.id);
+        if (a && !al.down && inView(al.x, al.y)) list.push({ y: al.y, f: () => this.drawAgent(a, al) });
+      }
     if (three) {
       // the stair's props lie on the ground: paint them there so they never cover anyone
       for (const d of delveDrawables(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt, this.t)) if (inView(d.x, d.y)) three.useDecal(), d.f();
@@ -1080,22 +1086,24 @@ export class Renderer implements Host3D {
     }
   }
 
-  private drawAgent(a: AgentState) {
+  /** An adventurer; `al` draws them as the player's companion on a delve floor instead of at their overworld spot. */
+  private drawAgent(ag: AgentState, al?: DelveAlly) {
     const g = this.g;
-    const rt = g.sim.rt.get(a.id);
-    const moving = !!rt && rt.path.length > 0;
+    const rt = al ? undefined : g.sim.rt.get(ag.id);
+    const a = al ? { ...ag, x: al.x, y: al.y, hp: al.hp } : ag;
+    const moving = al ? al.moving : !!rt && rt.path.length > 0;
     const frame = moving ? Math.floor(this.t * 8 + a.x) % 2 : 0;
-    let face = 1;
+    let face = al ? al.face : 1;
     if (rt?.path?.length) face = rt.path[0][0] + 0.5 < a.x ? -1 : 1;
     else if (rt?.target) face = rt.target.x < a.x ? -1 : 1;
     else if (rt?.node) face = rt.node.x + 0.5 < a.x ? -1 : 1;
     this.shadow(a.x, a.y, 1);
-    const pc = g.sim.parties.colorOf(a.id);
+    const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     if (pc) this.partyRing(a.x, a.y, pc);
     const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
     this.drawSprite(humanSprite(a.look.tunic, a.look.hair, a.look.skin, frame, face < 0, helm), a.x, a.y + 0.05);
     const wk = a.gear.weapon ? BASE[a.gear.weapon.base].weapon : undefined;
-    const busy = rt?.target || (rt?.node && !rt.path.length);
+    const busy = al ? !!al.target : rt?.target || (rt?.node && !rt.path.length);
     const swing = busy ? Math.max(0, Math.sin(this.t * 8 + a.x * 3)) : 0;
     this.weaponOverlay(a.x, a.y, face, rt?.node ? (rt.node.def.skill === 'fishing' ? undefined : 'sword') : wk, swing, a.gear.weapon ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
     if (g.s.settings.showNames) {
@@ -1104,8 +1112,8 @@ export class Renderer implements Host3D {
       let at: string | null = null;
       this.nameTag(a.x, a.y - 1.25, (pc ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined);
     }
-    const st = g.sim.stats(a);
-    if (a.hp < st.maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / st.maxHp, 0.7, '#4c4');
+    const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
+    if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4');
   }
 
   private drawMonster(m: Monster) {

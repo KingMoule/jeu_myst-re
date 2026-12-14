@@ -13,6 +13,7 @@ import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type Station, type Warr
 import { Sim } from './sim';
 import { History } from './history';
 import { GOALS } from './goals';
+import { allyGoldCut, allyKilled, allyPos, hurtAlly } from './delveallies';
 import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
 import { playerWear } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
@@ -445,6 +446,7 @@ export class Game {
 
   posOf(ref: Ref): { x: number; y: number } | null {
     if (ref === 'player') return this.p;
+    if (this.delve?.allies?.length && this.world === this.delve.floor.world) return allyPos(this, ref);
     const a = this.sim.byId(ref);
     return a && a.online && a.hp > 0 ? a : null;
   }
@@ -488,12 +490,14 @@ export class Game {
       return;
     }
     const playerDmg = m.contrib.get('player') ?? 0;
-    const credited = killer === 'player' || playerDmg > m.maxHp * 0.3;
+    // a companion's blow below counts for the party (the player)
+    const allyKill = !!this.delve && allyKilled(this, killer, m);
+    const credited = killer === 'player' || playerDmg > m.maxHp * 0.3 || allyKill;
     if (credited) (this.rewardPlayerKill(m), powerOnKill(this, m), attuneOnKill(this, m));
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, credited);
     if (m.raid !== undefined) onRaiderDeath(this, m);
-    if (killer !== 'player') this.sim.onAgentKill(killer, m);
+    if (killer !== 'player' && !allyKill) this.sim.onAgentKill(killer, m);
     this.sim.parties.onKill(killer, m);
   }
 
@@ -533,9 +537,10 @@ export class Game {
 
   pickUp(l: GroundLoot): boolean {
     if (l.gold > 0) {
-      this.credit('player', l.gold, 'loot');
+      const cut = this.delve ? allyGoldCut(this, l.gold) : 0;
+      this.credit('player', l.gold - cut, 'loot');
       this.ledger('in', 'monster gold', l.gold);
-      this.float(this.p.x, this.p.y - 1, `+${l.gold}g`, '#ffd700');
+      this.float(this.p.x, this.p.y - 1, `+${l.gold - cut}g${cut ? ` (${cut}g to companions)` : ''}`, '#ffd700');
       l.gold = 0;
     }
     if (l.entry) {
@@ -1387,7 +1392,7 @@ export class Game {
               this.addFx('quake', m.x, m.y);
               if (dist(m.x, m.y, p.x, p.y) < 3) this.hurtPlayer(dmg * 0.6, m.level, m.name);
             }
-          } else this.sim.hurtAgent(m.target, dmg, m);
+          } else if (!(this.delve && hurtAlly(this, m.target, dmg, m))) this.sim.hurtAgent(m.target, dmg, m);
         }
       } else {
         if (this.now > m.wanderAt) {

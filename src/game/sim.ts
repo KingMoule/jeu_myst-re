@@ -462,7 +462,7 @@ export class Sim {
     this.addXp(a, s, amount);
   }
 
-  private addXp(a: AgentState, s: SkillId, amount: number) {
+  addXp(a: AgentState, s: SkillId, amount: number) {
     const before = lv(a, s);
     a.xp[s] += amount * (this.guilds?.xpBoost(a.id, s, amount) ?? 1);
     const after = lv(a, s);

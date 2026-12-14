@@ -19,6 +19,9 @@ import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
 import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, playerGive } from '../game/gatherings';
 import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, setPlayerTitle, contractTitle, gearTitle, grandDeliver, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerReward, repOf, repTier, type GearContract } from '../game/contracts';
+import { affinity, opinionLabel } from '../game/bonds';
+import type { AgentState } from '../game/state';
+import { ALLY_CUT, ALLY_MAX, inviteAlly, inviteCandidates, invitedAllies } from '../game/delveallies';
 import { DELVE_MODS, DELVE_NAME, SIGIL, biomeFor, beginDelve, biomeLabel, isSigil, ownedSigils, sigilBiome } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
@@ -1445,13 +1448,36 @@ export class UI {
         ${sig('', 'No sigil — the Stair as it is', '#cccccc', '')}
         ${sigils.map((x) => sig(x.id, `${MAT[x.id].icon} ${escapeHtml(MAT[x.id].name)} ×${x.qty} — ${escapeHtml(SIGIL[x.id].biome.name)} · ${escapeHtml(DELVE_MODS[SIGIL[x.id].mod].name)}`, MAT[x.id].color, MAT[x.id].desc)).join('')}`
       : '';
+    // Dungeon 5.0: ask adventurers along (friends and guildmates from anywhere, others nearby)
+    const going = invitedAllies(g);
+    const cands = inviteCandidates(g);
+    const who = (a: AgentState, state: string) =>
+      `<div class="row" style="gap:6px;margin:2px 0" data-ally="${a.id}"><span style="color:#9fd8ff">${escapeHtml(a.name)}</span><span class="dim" style="font-size:11px">Lv ${g.sim.combatLevel(a)} · ${escapeHtml(opinionLabel(affinity(a, 'player')))}</span><span class="spacer"></span>${state}</div>`;
+    const allyHtml =
+      going.length || cands.length
+        ? `<p class="dim" style="margin:8px 0 4px">Companions (up to ${ALLY_MAX}) — they fight at your side and take a ${Math.round(ALLY_CUT * 100)}% cut of the gold you pick up.</p>
+        <div data-allies>${going.map((a) => who(a, '<span style="color:#7dffb0">Coming</span>')).join('')}${cands.map((a) => who(a, '<button data-invite>Invite</button>')).join('')}</div>`
+        : '';
     this.modal(
       `<h2 class="title delve-choice">Descend into ${DELVE_NAME}</h2>
       ${depths.length > 1 ? '<p class="dim">Where do you begin? Checkpoints are unlocked every five depths.</p>' : ''}
       ${sigilHtml}
+      ${allyHtml}
       <div class="row" style="gap:8px;margin-top:8px">${depths.map(btn).join('')}<span class="spacer"></span><button data-no>Not now</button></div>`,
       (m, close) => {
         ($('[data-no]', m) as HTMLElement).onclick = close;
+        m.querySelectorAll<HTMLElement>('[data-ally]').forEach((row) => {
+          const b = row.querySelector<HTMLButtonElement>('[data-invite]');
+          const a = g.sim.byId(row.dataset.ally!);
+          if (!b || !a) return;
+          b.onclick = () => {
+            const ans = inviteAlly(g, a, 1);
+            const span = document.createElement('span');
+            span.style.color = ans.ok ? '#7dffb0' : '#ff9f6f';
+            span.textContent = ans.ok ? 'Coming' : ans.why === 'full' ? 'Party full' : 'Declined';
+            b.replaceWith(span);
+          };
+        });
         m.querySelectorAll<HTMLInputElement>('input[name="dsig"]').forEach(
           (r) =>
             (r.onchange = () => {

@@ -20,6 +20,7 @@ import { affinity, FRIEND, RIVAL } from './bonds';
 import { RECIPES, type Recipe } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import { MAP_H, MAP_W, TOWN_R, TOWN_X, TOWN_Y, World } from './world';
+import { alliesJoin, alliesLeave, alliesOnWarden, alliesTick, inviteCandidates, invitedAllies, placeAllies, type DelveAlly } from './delveallies';
 
 export const DELVE_NAME = 'the Hollow Stair';
 /** Tile ids used only on delve floors (overworld tiles stop at 13). */
@@ -62,6 +63,8 @@ export interface DelveRun {
   chestOpened: boolean;
   /** A sigil broken at the threshold: every floor of the run is its biome + modifier instead of the band's. */
   sigil?: SigilId;
+  /** Dungeon 5.0: adventurers the player invited along (runtime only). */
+  allies?: DelveAlly[];
   /** The overworld, stashed while the player is below. */
   over: { world: World; monsters: Monster[]; loot: GroundLoot[]; projectiles: Projectile[]; floaters: Floater[]; fx: Fx[] };
 }
@@ -445,6 +448,7 @@ function setFloor(g: Game, run: DelveRun) {
   g.action = null;
   g.invuln = Math.max(g.invuln, 1.5);
   pending.delete(g);
+  placeAllies(g);
 }
 
 function recordDepth(g: Game, depth: number) {
@@ -477,6 +481,7 @@ export function enterDelve(g: Game, depth = 1, runSeed = (g.r.next() * 2 ** 31) 
   setFloor(g, run);
   if (sigil) g.system(`You break the ${MAT[sigil].name} at the threshold. The stair bends somewhere it should not go.`, MAT[sigil].color);
   g.system(`You descend into ${DELVE_NAME}. Depth ${depth}. Slay the warden to open the way down.`, '#c9a0ff');
+  alliesJoin(g, run);
   announceBiome(g, run.floor.biome);
   recordDepth(g, depth);
   g.emit('sfx', 'rift');
@@ -530,6 +535,7 @@ export function leaveDelve(g: Game, reason: 'stairs' | 'death' = 'stairs') {
   g.action = null;
   delete g.p.inDelve;
   pending.delete(g);
+  alliesLeave(g, run, reason);
   if (reason === 'stairs') g.system(`You climb back out of ${DELVE_NAME} (deepest this run: ${run.depth}).`, '#c9a0ff');
   g.emit('delve', 0);
 }
@@ -550,6 +556,7 @@ export function onDelveKill(g: Game, m: Monster, credited: boolean) {
   run.stairsOpen = true;
   g.system(`The warden of depth ${run.depth} falls. The stair below lies open.`, '#c9a0ff');
   g.toast('The way down is open', '#c9a0ff');
+  alliesOnWarden(g, run.depth);
   if (credited) {
     const it = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth) + 0.5 + modRarity(run.floor.biome));
     g.dropLoot(m.x, m.y, { kind: 'item', item: it }, 0);
@@ -629,7 +636,7 @@ export function delveTick(g: Game, dt: number) {
       pending.delete(g);
       if (k === 'entrance') {
         // with a checkpoint unlocked the UI asks where to begin; headless (no listener) starts at depth 1
-        if ((startDepths(g).length > 1 || ownedSigils(g).length) && g.hasListener('delveChoice')) g.emit('delveChoice', startDepths(g));
+        if ((startDepths(g).length > 1 || ownedSigils(g).length || inviteCandidates(g).length || invitedAllies(g).length) && g.hasListener('delveChoice')) g.emit('delveChoice', startDepths(g));
         else enterDelve(g);
       }
       else if (k === 'up') leaveDelve(g);
@@ -639,6 +646,7 @@ export function delveTick(g: Game, dt: number) {
   }
   const run = g.delve;
   if (!run) return;
+  alliesTick(g, dt);
   if (run.floor.biome.mod.id === 'mending')
     for (const m of g.monsters) if (!m.dead && m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.03 * dt);
   // swap the overworld in for its upkeep; the player "stands" at the entrance, untouchable
@@ -824,15 +832,33 @@ export function agentSigilWants(a: AgentState, cl: number): SigilId[] {
   if (!ok.length) return [];
   let h = 0;
   for (let i = 0; i < a.id.length; i++) h = (h * 31 + a.id.charCodeAt(i)) >>> 0;
-  const fav = ok[h % ok.length].id;
+  let fav = ok[h % ok.length].id;
+  // Dungeon 5.0: a sigil selling far over its worth is passed over unless the purse is deep (demand bends with price);
+  // the delver settles for a gloam sigil instead when that one is still sane
+  if (sigilDear(a, fav)) {
+    if (fav === 'sigil_gloam' || !ok.some((d) => d.id === 'sigil_gloam') || sigilDear(a, 'sigil_gloam')) return [];
+    fav = 'sigil_gloam';
+  }
   const cheap = (a.beliefs.sigil_gloam ?? MAT.sigil_gloam.baseValue) < MAT.sigil_gloam.baseValue * 0.75;
   const out: SigilId[] = fav !== 'sigil_gloam' && cheap ? [fav, 'sigil_gloam'] : [fav];
   // bargain hunters: a rarer sigil they qualify for goes in the bag too when it sells far under its worth
   for (const d of ok) {
     if (d.id === 'sigil_gloam' || out.includes(d.id)) continue;
-    if ((a.beliefs[d.id] ?? MAT[d.id].baseValue) < MAT[d.id].baseValue * 0.6) out.push(d.id);
+    if ((a.beliefs[d.id] ?? MAT[d.id].baseValue) < MAT[d.id].baseValue * SIGIL_BARGAIN) out.push(d.id);
   }
   return out;
+}
+
+/** Over this multiple of its worth a sigil is "dear": only a purse this many times its price still buys it. */
+export const SIGIL_DEAR = 1.8;
+const DEAR_PURSE = 5;
+export const SIGIL_CEIL = 2.2;
+/** Under this multiple of its worth a rarer sigil is a bargain worth hoarding. */
+export const SIGIL_BARGAIN = 0.7;
+export function sigilDear(a: AgentState, id: SigilId): boolean {
+  const b = a.beliefs[id] ?? MAT[id].baseValue;
+  // nobody pays more than this multiple, however deep the purse
+  return Number.isFinite(b) && b > MAT[id].baseValue * SIGIL_DEAR && (a.gold < b * DEAR_PURSE || b > MAT[id].baseValue * SIGIL_CEIL);
 }
 
 export interface AgentDelveResult {
@@ -941,7 +967,15 @@ export function sigilShort(g: Game, a: AgentState, id: SigilId): boolean {
   const belief = a.beliefs[id] ?? MAT[id].baseValue;
   return belief > MAT[id].baseValue * 1.15 || (belief >= MAT[id].baseValue * 0.7 && sigilSupply(g, id) === 0);
 }
-const smithOk = (a: AgentState, rcp: Recipe) => (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') && levelForXp(a.xp[rcp.skill] ?? 0) >= rcp.level;
+/** Over this multiple of its worth any able smith (not only the trade-minded) takes up carving a sigil. */
+export const SIGIL_EAGER = 1.6;
+const smithOk = (a: AgentState, rcp: Recipe) => {
+  if (levelForXp(a.xp[rcp.skill] ?? 0) < rcp.level) return false;
+  if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') return true;
+  // Dungeon 5.0: a dear sigil draws other smiths to the forge too (supply follows price)
+  const id = rcp.outMat?.id;
+  return isSigil(id) && (a.beliefs[id] ?? MAT[id].baseValue) > MAT[id].baseValue * SIGIL_EAGER;
+};
 const has = (a: AgentState, rcp: Recipe) => rcp.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty);
 /** The plain smelt for a carving input (bars), if this smith can do it. */
 function smeltFor(a: AgentState, mat: string): Recipe | undefined {
