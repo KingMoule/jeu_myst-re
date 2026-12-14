@@ -12,8 +12,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Herbalism/Alchemy goals in the onboarding chain; more tonic types (resist, regen) and potion hotbar slot.
 - [ ] Contracts 2.0: higher-tier/gear contracts, reputation with patrons, weekly grand contract.
 - [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
-- [ ] New skills: Enchanting (reroll affixes with Rift Embers / essences),
-      Runecraft? Farming/housing (Stardew-ish plot outside town)?
+- [ ] New skills: Runecraft? Farming/housing (plot outside town)?
 - [ ] Item sets and unique legendaries with special powers.
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [ ] World bosses on a schedule; seasonal events that change the realm.
@@ -36,6 +35,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.11 — Enchanting: Runestone Circle, disenchant into motes, temper/reforge/inscribe/ascend; agents enchant.
 - [x] v0.10 — Economy history charts (Realm › Economy) and the Realm Chronicle news feed.
 - [x] v0.9 — The Hollow Stair: endless instanced dungeon floors, wardens, depth-scaled chests, delve leaderboard.
 - [x] v0.8 — Adventurer parties: group hunting, elite judgement, [Party] chat, player invites + party frame.

@@ -88,3 +88,10 @@
 - Realm Chronicle: an issue every 2h of world time (plus a special edition after a long absence) built from real data
   (wealth, slayers, market movers, deal of the day, deaths, contracts, elites, gold flows); last 10 kept, announced in
   chat. Optional saved fields `history`/`chronicle`. Tests: tests/chronicle.test.ts.
+
+## v0.11.0 — 2026-12-14 — Enchanting
+- New crafting skill Enchanting at the **Runestone Circle** (town, below the Hearth): disenchant gear into Faint/Bright/
+  Radiant Motes (new tradeable materials), then Temper (re-roll one affix, lv1), Reforge (all affixes, lv12), Inscribe
+  (add an affix, lv25) or Ascend (chance-based rarity upgrade up to Legendary, lv40; Epic→Legendary costs a Rift Ember).
+- Agents disenchant junk instead of vendoring it, trade motes and enchant their own gear (chat/deeds on real ascends).
+  No gold changes hands. Tests: tests/enchanting.test.ts; diag shows all motes trading.
