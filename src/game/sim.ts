@@ -12,7 +12,7 @@ import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from '
 import { avgPrice, bestAsk, bestBid, buyListing, expireOrders, listItem, placeOrder } from './market';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
-import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, lowestDurFrac, wearAll, wearItem, wearRandom } from './repair';
+import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
@@ -340,8 +340,9 @@ export class Sim {
   private disposeItem(a: AgentState, it: Item) {
     const m = this.g.s.market;
     if (agentWouldDisenchant(this.r, a, it)) return this.agentDisenchantItem(a, it);
-    if (it.rarity >= 1 && m.listings.length < 160) {
-      const price = itemValue(it) * this.r.range(0.75, 1.35);
+    // broken gear is never listed (nobody would buy it); worn gear is priced down by its wear
+    if (it.rarity >= 1 && m.listings.length < 160 && !isBroken(it)) {
+      const price = itemValue(it) * this.r.range(0.75, 1.35) * (0.5 + 0.5 * (durability(it) / maxDurability(it)));
       listItem(m, this.g.now, a.id, a.name, it, price);
     } else {
       const v = vendorPrice(it);
@@ -1088,10 +1089,11 @@ export class Sim {
       let best: { id: number; gain: number } | null = null;
       for (const l of m.listings) {
         if (l.seller === a.id || l.price > budget) continue;
-        if (Math.max(1, l.item.ilvl - 4) > cl) continue;
+        if (Math.max(1, l.item.ilvl - 4) > cl || isBroken(l.item)) continue;
         const slot = BASE[l.item.base].slot;
         const cur = a.gear[slot];
-        const gain = itemPower(l.item) - (cur ? itemPower(cur) : 0);
+        // worn gear is worth less to a buyer (repairs cost gold)
+        const gain = (itemPower(l.item) - (cur ? itemPower(cur) : 0)) * (0.6 + 0.4 * (durability(l.item) / maxDurability(l.item)));
         if (gain > 3 && (!best || gain / l.price > best.gain)) best = { id: l.id, gain: gain / l.price };
       }
       if (best) {

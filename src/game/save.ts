@@ -87,6 +87,8 @@ export function migrate(raw: any): GameState {
   if (!(raw.player.deepest >= 0)) raw.player.deepest = 0;
   // checkpoints arrived after depth records: grant the ones an older save already earned
   if (!(raw.player.checkpoint >= 0)) raw.player.checkpoint = Math.floor(raw.player.deepest / 5) * 5;
+  // a checkpoint is always an earned band boundary (a damaged value could start a run at any depth)
+  raw.player.checkpoint = Math.min(Math.floor(raw.player.checkpoint / 5) * 5, Math.floor(raw.player.deepest / 5) * 5);
   for (const k of Object.keys(fresh.player.stats)) if (raw.player.stats[k] === undefined) raw.player.stats[k] = 0;
   for (const k of Object.keys(fresh.player.xp)) if (raw.player.xp[k] === undefined) raw.player.xp[k] = 0;
   for (const a of raw.agents) {
