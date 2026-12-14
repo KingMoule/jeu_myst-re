@@ -5,6 +5,7 @@ import { sanitizeAttuneSave } from './attune';
 import { makeItem } from './loot';
 import { MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
+import { bindIds } from '../core/util';
 import { newMarket } from './market';
 import { newContracts, sanitizeContracts3, sanitizeContracts4 } from './contracts';
 import { sanitizeContracts5 } from './gatherings';
@@ -27,8 +28,13 @@ export function newGame(name: string, seed?: number): GameState {
   const r = new RNG((seed ?? Date.now()) >>> 0);
   const inv = newInventory();
   addMat(inv, 'food_minnow', 5);
+  // the starter sword takes the realm's first item id; whatever was bound before is bound again after
+  const ids = { idSeq: 1 };
+  const prev = bindIds(ids);
   const sword = makeItem(r, 'sword', 1, 1, 0);
+  bindIds(prev);
   return {
+    idSeq: ids.idSeq,
     version: SAVE_VERSION,
     seed: WORLD_SEED,
     time: 0,

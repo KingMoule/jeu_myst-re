@@ -503,6 +503,9 @@ export function sanitizeContracts5(raw: any) {
   for (const l of C.gatherLog ?? []) if (l.sponsor !== undefined && typeof l.sponsor !== 'string') delete l.sponsor;
   // Contracts 6.0: sponsoring
   if (C.sponsorAt !== undefined && !Number.isFinite(C.sponsorAt)) delete C.sponsorAt;
+  // a cooldown stamped after the realm's own clock (a damaged save) would block sponsoring for ever: it restarts now
+  const clock = Number.isFinite(raw.time) ? raw.time : 0;
+  for (const f of ['sponsorAt', 'agentSponsorAt']) if (Number.isFinite(C[f]) && C[f] > clock) C[f] = clock;
   if (C.sponsored !== undefined && !(Number.isFinite(C.sponsored) && C.sponsored >= 0)) C.sponsored = 0;
   // Contracts 7.0: adventurers sponsor too
   if (C.agentSponsorAt !== undefined && !Number.isFinite(C.agentSponsorAt)) delete C.agentSponsorAt;

@@ -271,6 +271,8 @@ export interface GameState {
   contracts: ContractsState;
   nextAgentAt: number;
   agentCounter: number;
+  /** Next item id number (`it_<seq>`, src/core/util.ts newId): realms with the same seed make the same ids. */
+  idSeq?: number;
   settings: { sound: boolean; showNames: boolean; volume?: number; classic2d?: boolean; goalMarker?: boolean };
   /** Economy snapshots (optional; filled by migrate()/History for older saves). */
   history?: EconHistory;

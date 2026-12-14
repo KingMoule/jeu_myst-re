@@ -2,7 +2,7 @@ import { SEASONS } from '../data/seasons';
 import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gatherTuning, nextTierFind } from './attune';
 import { RNG } from '../core/rng';
 import { ELITE_KILL_LINES, ELITE_LOOT } from '../data/elites';
-import { dist } from '../core/util';
+import { bindIds, dist } from '../core/util';
 import { BASE, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { MONSTERS, RIFT_BOSSES, ZONES, monsterStats } from '../data/monsters';
@@ -1625,6 +1625,7 @@ export class Sim {
    */
   catchUp(seconds: number, opts: { maxSeconds?: number; step?: number } = {}): { steps: number } {
     const g = this.g;
+    bindIds(g.s);
     // the player may be below in the Hollow Stair: the coarse sim works on the overworld
     if (g.delve) return withOverworld(g, () => this.catchUp(seconds, opts));
     seconds = Math.min(seconds, opts.maxSeconds ?? 86400 * 2);
