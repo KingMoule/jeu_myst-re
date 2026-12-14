@@ -1,0 +1,229 @@
+/**
+ * Tiny procedural sound effects (WebAudio synth, no audio files).
+ * Every call is a safe no-op when there is no AudioContext (tests / node) or before the first user gesture.
+ */
+
+export type SfxKind =
+  | 'hit'
+  | 'crit'
+  | 'hurt'
+  | 'kill'
+  | 'levelup'
+  | 'loot'
+  | 'gather'
+  | 'craft'
+  | 'coin'
+  | 'rift'
+  | 'click'
+  | 'death';
+
+/** Minimum seconds between two plays of the same sound key. */
+const GAP: Record<SfxKind, number> = {
+  hit: 0.07,
+  crit: 0.07,
+  hurt: 0.12,
+  kill: 0.08,
+  levelup: 0.5,
+  loot: 0.09,
+  gather: 0.1,
+  craft: 0.15,
+  coin: 0.12,
+  rift: 2,
+  click: 0.05,
+  death: 1,
+};
+
+/** Pure throttle: remembers the last time each key fired. */
+export class Throttle {
+  private last = new Map<string, number>();
+  constructor(private gaps: Record<string, number> = GAP) {}
+  /** true if `key` may fire at time `t` (seconds); records it when allowed. */
+  allow(key: string, t: number, gap = this.gaps[key] ?? 0.05): boolean {
+    const prev = this.last.get(key);
+    if (prev !== undefined && t - prev < gap) return false;
+    this.last.set(key, t);
+    return true;
+  }
+}
+
+type Ctx = AudioContext;
+
+class Sfx {
+  enabled = true;
+  volume = 0.6;
+  private ctx: Ctx | null = null;
+  private master: GainNode | null = null;
+  private throttle = new Throttle();
+
+  /** Is WebAudio available at all in this environment? */
+  get supported(): boolean {
+    return typeof window !== 'undefined' && !!((window as any).AudioContext || (window as any).webkitAudioContext);
+  }
+
+  /** Create / resume the context. Call from a user gesture. */
+  unlock() {
+    if (!this.supported) return;
+    try {
+      if (!this.ctx) {
+        const C = (window as any).AudioContext || (window as any).webkitAudioContext;
+        this.ctx = new C() as Ctx;
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.volume;
+        this.master.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+    } catch {
+      this.ctx = null;
+    }
+  }
+
+  setVolume(v: number) {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (this.master) this.master.gain.value = this.volume;
+  }
+
+  /** Play a sound. `arg` = rarity for loot, gathering skill for gather. Returns true if it was scheduled. */
+  play(kind: SfxKind, arg?: string | number | boolean): boolean {
+    if (!this.enabled || this.volume <= 0 || !this.ctx || !this.master || this.ctx.state !== 'running') return false;
+    const t = this.ctx.currentTime;
+    if (!this.throttle.allow(kind, t)) return false;
+    try {
+      this.synth(kind, arg, t);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ------------------------------------------------------------ voices
+  private tone(type: OscillatorType, f0: number, f1: number, at: number, dur: number, vol: number, attack = 0.005) {
+    const c = this.ctx!;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, at);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), at + dur);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(this.master!);
+    o.start(at);
+    o.stop(at + dur + 0.02);
+  }
+
+  private noise(at: number, dur: number, vol: number, filter: BiquadFilterType, freq: number, q = 1) {
+    const c = this.ctx!;
+    const len = Math.max(1, Math.floor(c.sampleRate * dur));
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const f = c.createBiquadFilter();
+    f.type = filter;
+    f.frequency.value = freq;
+    f.Q.value = q;
+    const g = c.createGain();
+    g.gain.setValueAtTime(vol, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    src.connect(f).connect(g).connect(this.master!);
+    src.start(at);
+  }
+
+  private synth(kind: SfxKind, arg: unknown, t: number) {
+    const jit = 1 + (Math.random() - 0.5) * 0.08;
+    switch (kind) {
+      case 'hit':
+        this.noise(t, 0.07, 0.25, 'bandpass', 1800 * jit, 1.2);
+        this.tone('triangle', 220 * jit, 110, t, 0.08, 0.15);
+        break;
+      case 'crit':
+        this.noise(t, 0.1, 0.3, 'bandpass', 2600 * jit, 1.5);
+        this.tone('square', 440 * jit, 160, t, 0.12, 0.12);
+        break;
+      case 'hurt':
+        this.tone('sawtooth', 180 * jit, 70, t, 0.16, 0.18);
+        this.noise(t, 0.08, 0.15, 'lowpass', 700);
+        break;
+      case 'kill':
+        this.tone('square', 300 * jit, 60, t, 0.25, 0.12);
+        this.noise(t + 0.02, 0.2, 0.15, 'lowpass', 1200);
+        break;
+      case 'death':
+        this.tone('sawtooth', 220, 40, t, 1.1, 0.18, 0.02);
+        this.tone('sine', 110, 30, t + 0.1, 1.2, 0.2, 0.05);
+        break;
+      case 'levelup': {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((f, i) => this.tone('triangle', f, f, t + i * 0.08, 0.28, 0.16));
+        this.tone('sine', 1567.98, 1567.98, t + 0.32, 0.5, 0.08);
+        break;
+      }
+      case 'loot': {
+        const r = Math.max(0, Math.min(5, Number(arg) || 0));
+        if (r === 0) {
+          this.tone('triangle', 660 * jit, 660 * jit, t, 0.07, 0.08);
+          break;
+        }
+        // higher rarity: brighter, more notes, longer tail
+        const base = 520 + r * 90;
+        const steps = [1, 1.25, 1.5, 2, 2.5, 3].slice(0, 1 + r);
+        steps.forEach((m, i) => this.tone(r >= 3 ? 'sine' : 'triangle', base * m, base * m, t + i * 0.06, 0.15 + r * 0.12, 0.08 + r * 0.015));
+        if (r >= 4) this.tone('sine', base * 4, base * 4, t + steps.length * 0.06, 0.9, 0.05, 0.05);
+        break;
+      }
+      case 'gather':
+        if (arg === 'mining') {
+          this.tone('square', 1400 * jit, 900, t, 0.06, 0.08);
+          this.noise(t, 0.05, 0.18, 'highpass', 3000);
+        } else if (arg === 'fishing') {
+          this.noise(t, 0.18, 0.12, 'lowpass', 900);
+          this.tone('sine', 380 * jit, 640, t, 0.12, 0.08);
+        } else {
+          this.noise(t, 0.09, 0.22, 'bandpass', 600 * jit, 2);
+          this.tone('triangle', 140 * jit, 90, t, 0.08, 0.12);
+        }
+        break;
+      case 'craft':
+        this.tone('square', 880, 880, t, 0.05, 0.08);
+        this.tone('triangle', 660, 660, t + 0.06, 0.12, 0.1);
+        this.tone('triangle', 990, 990, t + 0.12, 0.2, 0.08);
+        break;
+      case 'coin':
+        this.tone('square', 1318.5 * jit, 1318.5 * jit, t, 0.05, 0.05);
+        this.tone('square', 1975.5 * jit, 1975.5 * jit, t + 0.05, 0.12, 0.05);
+        break;
+      case 'rift':
+        this.tone('sawtooth', 48, 70, t, 2.2, 0.16, 0.9);
+        this.tone('sine', 97, 62, t, 2.4, 0.2, 1.1);
+        this.noise(t + 0.3, 1.6, 0.06, 'lowpass', 300);
+        break;
+      case 'click':
+        this.tone('square', 900, 700, t, 0.03, 0.04);
+        break;
+    }
+  }
+}
+
+export const sfx = new Sfx();
+
+// ------------------------------------------------------------ version notice
+const AGE_LINES = [
+  'A new age dawns over Hollowmarch…',
+  'The winds over Hollowmarch have shifted…',
+  'Something stirred while you were away…',
+  'The old stones hum a different tune…',
+  'The realm remembers, and the realm changes…',
+];
+
+/** Current build version (injected by Vite; fallback for odd environments). */
+export const APP_VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0';
+
+/**
+ * Decide whether to show the "new age" banner. Returns the line to show, or null.
+ * `fresh` = brand-new character (never shows a notice).
+ */
+export function versionNotice(lastSeen: string | undefined, current: string, fresh = false, pick = Math.random): string | null {
+  if (fresh || lastSeen === current) return null;
+  return AGE_LINES[Math.floor(pick() * AGE_LINES.length) % AGE_LINES.length];
+}

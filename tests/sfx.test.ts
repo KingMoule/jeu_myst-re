@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { APP_VERSION, Throttle, sfx, versionNotice } from '../src/audio/sfx';
+import { Game } from '../src/game/game';
+import { migrate, newGame } from '../src/game/save';
+
+describe('sfx', () => {
+  it('is a safe no-op without an AudioContext', () => {
+    expect(sfx.supported).toBe(false);
+    expect(() => sfx.unlock()).not.toThrow();
+    for (const k of ['hit', 'crit', 'hurt', 'kill', 'levelup', 'loot', 'gather', 'craft', 'coin', 'rift', 'click', 'death'] as const)
+      expect(sfx.play(k, 3)).toBe(false);
+    sfx.setVolume(2);
+    expect(sfx.volume).toBe(1);
+  });
+
+  it('throttles repeated sounds per key', () => {
+    const th = new Throttle({ hit: 0.1 });
+    expect(th.allow('hit', 0)).toBe(true);
+    expect(th.allow('hit', 0.05)).toBe(false);
+    expect(th.allow('coin', 0.05)).toBe(true);
+    expect(th.allow('hit', 0.11)).toBe(true);
+    expect(th.allow('hit', 0.15)).toBe(false);
+  });
+
+  it('game sfx events fire without listeners breaking anything', () => {
+    const g = new Game(newGame('T'));
+    const got: unknown[][] = [];
+    g.on('sfx', (...a: unknown[]) => got.push(a));
+    g.emit('sfx', 'hit');
+    expect(got).toEqual([['hit']]);
+  });
+});
+
+describe('version notice', () => {
+  it('shows only when the stored version differs', () => {
+    expect(versionNotice('1.0.0', '1.0.0')).toBeNull();
+    expect(typeof versionNotice('0.9.0', '1.0.0')).toBe('string');
+    expect(typeof versionNotice(undefined, '1.0.0')).toBe('string');
+    expect(versionNotice(undefined, '1.0.0', true)).toBeNull();
+  });
+
+  it('has a build version and old saves load without lastVersion', () => {
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+/);
+    const old: any = JSON.parse(JSON.stringify(newGame('Old')));
+    delete old.lastVersion;
+    old.settings = { sound: true, showNames: true };
+    const s = migrate(old);
+    expect(s.lastVersion).toBeUndefined();
+    expect(s.settings.volume ?? 0.6).toBe(0.6);
+    expect(versionNotice(s.lastVersion, APP_VERSION)).not.toBeNull();
+  });
+});

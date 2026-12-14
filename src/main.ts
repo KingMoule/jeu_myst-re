@@ -7,6 +7,7 @@ import { UI } from './ui/ui';
 import { escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
+import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -153,6 +154,40 @@ async function boot() {
     ui.help();
   } else g.system(`Welcome back, ${g.p.name}.`, '#ffd47a');
   g.checkGoals();
+
+  // ---- sound (lazy AudioContext on first gesture; respects settings)
+  const syncSound = () => {
+    sfx.enabled = g.s.settings.sound !== false;
+    sfx.setVolume(g.s.settings.volume ?? 0.6);
+  };
+  syncSound();
+  const unlock = () => {
+    syncSound();
+    sfx.unlock();
+  };
+  window.addEventListener('pointerdown', unlock, { capture: true });
+  window.addEventListener('keydown', unlock, { capture: true });
+  const play = (kind: SfxKind, arg?: string | number | boolean) => {
+    syncSound();
+    sfx.play(kind, arg);
+  };
+  document.addEventListener('click', (e) => (e.target as HTMLElement)?.closest?.('button') && play('click'));
+  g.on('sfx', (kind: SfxKind, arg?: string | number | boolean) => play(kind, arg));
+  g.on('hurt', () => play('hurt'));
+  g.on('death', () => play('death'));
+  g.on('levelup', () => play('levelup'));
+  g.on('gold', () => play('coin'));
+
+  // ---- "new age" notice when the build changed since this save last ran
+  const notice = versionNotice(g.s.lastVersion, APP_VERSION, fresh);
+  g.s.lastVersion = APP_VERSION;
+  if (notice) {
+    const el = document.createElement('div');
+    el.className = 'age-banner';
+    el.textContent = notice;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 7000);
+  }
 
   // ---- input
   const keys = new Set<string>();
