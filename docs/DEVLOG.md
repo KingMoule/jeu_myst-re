@@ -860,7 +860,7 @@
 - QA20 (tests/qa20.test.ts, 11 scenarios). Fix: a player who died mid-rescue (respawned at full HP) counted as saved;
   reaching town now ends a rescue quietly. knockCurve rests on NaN input.
 
-## vNEXT — 2026-12-14 — Performance: fewer draw calls (local session)
+## v0.83.0 — 2026-12-14 — Performance: fewer draw calls (local session)
 - Owner priority 3 (FPS). Perf 2d (built by a subagent, measured headless on the real GPU): the 8 house fronts share
   one 1024×560 facade atlas with 16-texel padded cells, so the town's fronts merge into one call; every house keeps its
   own front material (fading, night window glow unchanged). The terrain's wall sides are one shadow-only mesh (1 shadow

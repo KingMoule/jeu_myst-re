@@ -17,7 +17,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.72.0 — Perf 2c: ~240 → ~57 draw calls in town (render CPU ~6.3 → ~2.4 ms headless): few-of-a-kind models
   (each adventurer's look, held tools) share one `BatchedMesh` (mixed.ts), the town merges into a few meshes
   (townmerge.ts; a fading house gets its own meshes back), roofs share one shingle texture tinted per house.
-- [x] vNEXT — Perf 2d: house fronts in one padded atlas (atlas.ts; each house keeps its own material for fading and
+- [x] v0.83.0 — Perf 2d: house fronts in one padded atlas (atlas.ts; each house keeps its own material for fading and
   window glow), the terrain's wall sides as one shadow-only mesh (1 shadow call, 424 triangles instead of ~4,000),
   without WEBGL_multi_draw only models drawn once go in the mixed batch. Town 57 → 46 calls by day, wild 49 → 44;
   captures pixel-identical (±2 levels).
@@ -46,7 +46,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   recomputed), craftable recipes cached per adventurer (`knownRecipes`); identical results (simhash unchanged).
 - [x] v0.82.0 — Perf 3d (catch-up ~15-20% cheaper, simhash identical): beliefs read/write over 121 materials per visit (~4%), GC from Object.entries in tradeAtPost (~7%),
   gear shopping itemPower per listing (~2%). (The background-tab catch-up is sliced since v0.74.1.)
-- [x] vNEXT — Perf 3d (rest): recipe base values memoised, adjustBond counts bonds in place instead of building two
+- [x] v0.83.0 — Perf 3d (rest): recipe base values memoised, adjustBond counts bonds in place instead of building two
   key lists per call (simhash unchanged).
 - [ ] Perf 3e: placeOrder/onTrade chain (~10% of catch-up), abstractAct (~22%), pickRecipe (~8%).
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
