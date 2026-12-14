@@ -94,8 +94,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.69.0 — Effects in 3D 2: crit sparks (a 'crit' fx from `hitMonster`, unlit voxel sparks in 3D, a star of rays in
   classic 2D); loot beams are real light shafts in 3D (`World3D.beam`, pooled additive tapered tubes with a vertical
   fade, height by rarity) with a pool of their colour on the ground.
-- [ ] Effects in 3D 3: adventurers' gathering chips (rate-limited), hit sparks on normal hits (tiny), spell effects as
-  3D shapes (sweep rings, bolts with a light).
+- [x] v0.75.0 — Effects in 3D 3: adventurers' gathering chips (each tool landing, at most 6 bursts a second across the
+  view), tiny white-gold sparks on normal hits (unlit, where the blow lands), sweep and quake rings drawn on the ground
+  layer as true circles (feet, trees and walls cover them).
+- [ ] Effects in 3D 4: bolts and projectiles with a moving light, mend/guard/howl as 3D shapes, heal motes as sparks.
 - [ ] Dungeon: stairs, chests and props as 3D models (now painted on the ground layer); torch shadows.
 - [x] v0.74.1 — Adaptive quality climbs back: after ~25 s of fast frames it steps up again (at most twice per session,
   so a device on the edge never seesaws; `three/quality.ts`). A tab back from a long background gap (> 10 min) catches

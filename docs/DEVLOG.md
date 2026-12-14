@@ -774,3 +774,11 @@
 - A tab coming back after more than 10 minutes in the background ran the whole catch-up in one frame (seconds for
   many hours away). It now runs in ~40 ms slices behind the "Welcome back" bar while the world waits (headless: a
   4 h gap took 0.4 s, longest slice 60 ms). Shorter gaps keep the instant catch-up.
+
+## v0.75.0 — 2026-12-14 — Polish: hit sparks, adventurers' chips, rings on the ground (local session)
+- Owner priority 2 (graphics). In 3D a normal hit now throws 4 tiny unlit sparks where the blow lands (detected with
+  the knockback's flash jump; crits keep their own spray), and adventurers gathering throw chips off their node each
+  time their tool lands (the renderer's swing cycle), at most 6 bursts a second across the view.
+- Sweep and quake rings were screen overlays floating over everything in 3D: they are ground marks now (onGround),
+  true circles on the ground (`groundRy` from the layer's own projection), covered by feet, trees and walls.
+- Checked headless (spark count via `--eval`, rings held on screen), classic 2D unchanged.
