@@ -90,6 +90,10 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'pot_bark', name: 'Barkskin Brew', icon: '⚗', tier: 2, baseValue: 52, buff: { stat: 'armorPct', value: 25, dur: 300 }, color: '#7a9a4a', desc: 'Your skin creaks pleasantly for a while.' },
   { id: 'pot_wrath', name: 'Wrathroot Elixir', icon: '⚗', tier: 3, baseValue: 120, buff: { stat: 'dmgPct', value: 15, dur: 300 }, color: '#ff6a2a', desc: 'Every swing feels like a grudge settled.' },
   { id: 'pot_sage', name: 'Clearsight Philter', icon: '⚗', tier: 4, baseValue: 260, buff: { stat: 'xpGain', value: 12, dur: 600 }, color: '#9ad8ff', desc: 'Lessons land the first time.' },
+  // motes (enchanting: from disenchanted gear)
+  { id: 'mote_faint', name: 'Faint Mote', icon: '✧', tier: 1, baseValue: 10, color: '#c9b8e8', desc: 'A flicker of the craft that once held a piece of gear together.' },
+  { id: 'mote_bright', name: 'Bright Mote', icon: '✦', tier: 2, baseValue: 32, color: '#a98cff', desc: 'Hums against your palm, eager to be bound to something.' },
+  { id: 'mote_radiant', name: 'Radiant Mote', icon: '❂', tier: 3, baseValue: 150, color: '#ffd27a', desc: 'Too bright to look at directly. It remembers being a legend.' },
   { id: 'rift_ember', name: 'Rift Ember', icon: '🌀', tier: 5, baseValue: 400, color: '#ff4fd8', desc: 'A splinter of a world that tore open.' },
 ];
 

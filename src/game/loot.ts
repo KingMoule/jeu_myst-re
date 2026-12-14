@@ -84,7 +84,7 @@ export function makeItem(r: RNG, baseId: string, tier: number, ilvl: number, rar
   return item;
 }
 
-function itemName(r: RNG, item: Item): string {
+export function itemName(r: RNG, item: Item): string {
   const base = BASE[item.base];
   const mat = base.slot === 'ring' || base.slot === 'amulet' ? '' : (base.wood ? WOOD_TIER_NAMES : TIER_NAMES)[item.tier] + ' ';
   if (item.rarity >= 4) return r.pick(LEGEND_NAMES) + ', ' + mat + base.name;

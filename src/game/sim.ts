@@ -14,6 +14,7 @@ import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
+import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -106,8 +107,8 @@ export class Sim {
       grinder: ['combat'],
       hunter: ['combat', 'cooking'],
       gatherer: ['logging', 'mining', 'fishing', 'herbalism'],
-      crafter: ['smithing', 'woodcraft', 'cooking', 'alchemy'],
-      merchant: ['fishing', 'cooking', 'herbalism', 'alchemy'],
+      crafter: ['smithing', 'woodcraft', 'cooking', 'alchemy', 'enchanting'],
+      merchant: ['fishing', 'cooking', 'herbalism', 'alchemy', 'enchanting'],
       casual: ['combat', 'fishing'],
     };
     for (const s of SKILLS) {
@@ -327,6 +328,7 @@ export class Sim {
   /** Sell junk to the vendor, list the good stuff on the market. */
   private disposeItem(a: AgentState, it: Item) {
     const m = this.g.s.market;
+    if (agentWouldDisenchant(this.r, a, it)) return this.agentDisenchantItem(a, it);
     if (it.rarity >= 1 && m.listings.length < 160) {
       const price = itemValue(it) * this.r.range(0.75, 1.35);
       listItem(m, this.g.now, a.id, a.name, it, price);
@@ -988,6 +990,14 @@ export class Sim {
         }
       }
     }
+    if ((a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') && a.gold > 120) {
+      // enchanters keep motes on hand for their own gear; they stock up more when motes are cheap
+      const el = lv(a, 'enchanting');
+      const want = (id: string, q: number) => (needs[id] = Math.max(needs[id] ?? 0, Math.round(q * Math.min(3, Math.max(0.5, MAT[id].baseValue / a.beliefs[id])))));
+      want('mote_faint', 5);
+      if (el >= 12 && a.gold > 400) want('mote_bright', 2);
+      if (el >= 20 && a.gold > 1000) want('mote_radiant', 1);
+    }
     // sell surplus
     for (const [mat, q] of Object.entries(a.bag)) {
       const keep = needs[mat] ?? 0;
@@ -1074,6 +1084,7 @@ export class Sim {
         }
       }
     }
+    this.agentEnchantTick(a);
     // clean up old agent listings that never sold: reprice or vendor
     for (const l of m.listings.filter((l) => l.seller === a.id && now - l.created > 3600)) {
       m.listings.splice(m.listings.indexOf(l), 1);
@@ -1084,6 +1095,35 @@ export class Sim {
         g.ledger('in', 'vendor', v);
       }
     }
+  }
+
+  /** Enchanters break junk down into motes (they sell the surplus at the post). */
+  private agentDisenchantItem(a: AgentState, it: Item) {
+    const y = agentDisenchant(this.r, a, it);
+    this.addXp(a, 'enchanting', y.xp);
+    const qty = Object.values(y.mats).reduce((s, q) => s + q, 0);
+    if (a.online && this.r.chance(0.15)) this.chat(a, 'disenchant', { item: it.name, qty });
+  }
+
+  /** Enchanters occasionally spend motes on their own worn gear. */
+  private agentEnchantTick(a: AgentState) {
+    if ((a.personality !== 'crafter' && a.personality !== 'merchant' && a.personality !== 'hunter') || !this.r.chance(0.45)) return;
+    for (let k = 0; k < 4; k++) {
+      if (k > 0 && !this.r.chance(0.6)) break;
+      const res = agentEnchant(this.r, a);
+      if (!res) break;
+      this.addXp(a, 'enchanting', res.xp);
+      this.restat(a);
+      if (res.op === 'ascend') this.agentAscendNews(a, res.ok, res.item);
+    }
+  }
+
+  private agentAscendNews(a: AgentState, ok: boolean, item: Item) {
+    const rarity = RARITY_NAMES[item.rarity];
+    if (ok) {
+      this.recordDeed(a, `Ascended [${item.name}] to ${rarity}.`);
+      this.chat(a, 'enchantWin', { rarity, item: item.name }, item.rarity >= 3);
+    } else this.chat(a, 'enchantFail', { op: 'ascend' });
   }
 
   /** Wealth-proportional sink: repairs, rent, consumables. Rich adventurers spend more. */
@@ -1267,6 +1307,7 @@ export class Sim {
         this.g.ledger('out', 'death', lost);
       }
     } else if (roll < fightW + craftW) {
+      this.agentEnchantTick(a);
       let n = Math.floor(dt / 3);
       while (n-- > 0) {
         const rcp = this.pickRecipe(a);
