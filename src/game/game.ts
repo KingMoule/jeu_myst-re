@@ -16,6 +16,7 @@ import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelv
 import { playerWear } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
+import { onWorldBossDeath, worldBossTick } from './worldboss';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -50,6 +51,8 @@ export interface Monster {
   accent: string;
   /** Set when this spawn rolled as an elite champion (see elites.ts). */
   elite?: EliteInfo;
+  /** World boss def id (see worldboss.ts). */
+  worldBoss?: string;
 }
 
 export interface GroundLoot {
@@ -383,7 +386,7 @@ export class Game {
       if (this.stats.lifeOnHit > 0) this.healPlayer(this.stats.lifeOnHit, false);
       this.emit('sfx', crit ? 'crit' : 'hit');
     }
-    if (m.boss && this.s.rift.active) {
+    if (m.boss && !m.worldBoss && this.s.rift.active) {
       this.s.rift.contrib[src] = (this.s.rift.contrib[src] ?? 0) + dealt;
       this.s.rift.bossHp = Math.max(0, m.hp);
     }
@@ -400,6 +403,7 @@ export class Game {
       sp.alive--;
       sp.nextAt = Math.max(sp.nextAt, this.now + 20 + this.r.range(0, 25));
     }
+    if (m.worldBoss) return onWorldBossDeath(this, m, killer);
     if (m.boss) {
       this.sim.onRiftBossKilled(m);
       return;
@@ -998,6 +1002,7 @@ export class Game {
         n.respawnAt = 0;
       }
     this.sim.update(dt);
+    worldBossTick(this, dt);
     delveSimTick(this, dt);
     this.history.tick();
   }

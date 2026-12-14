@@ -4,6 +4,8 @@ import { MAT, MATERIALS } from '../data/items';
 import type { Game } from './game';
 import type { GameState } from './state';
 import { ensureHistory, matName, moneySupply, priceAt } from './history';
+import { WORLD_BOSS } from '../data/worldbosses';
+import { ZONES } from '../data/monsters';
 
 /**
  * The Realm Chronicle: a small news feed printed every "realm day" from real tracked data
@@ -148,6 +150,7 @@ const HEAD: Record<string, string[]> = {
   deaths: ['Grim Tidings: {n} Adventurers Fall', 'A Hard Day for the Brave: {n} Deaths', 'The Healers Are Busy: {n} Fall in the Wilds'],
   contracts: ['Townsfolk Cheer as {n} Requests Are Filled', 'Contract Board Cleared {n} Times Over'],
   rich: ['{Name} Counts {gold} in the Vault', 'Coffers Swell for {Name}', 'Richest in the Realm: {Name}'],
+  worldboss: ['{Boss} Falls in {Zone}!', 'The Earth Stills: {Boss} Slain', '{Name} Leads the Charge Against {Boss}', 'Heartstones for All: {Boss} Brought Down'],
   quiet: ['A Quiet Turn of the Hourglass', 'Calm Roads, Steady Prices', 'Little Stirs in Hollowmarch'],
 };
 
@@ -224,6 +227,15 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
   if (eliteTotal) {
     add('Champions — {n} titled elites were brought down; {Name} claimed {k}.', { n: eliteTotal, Name: eliteBy[0].name, k: eliteBy[0].n });
     leads.push({ score: 30 + eliteBy[0].n * 8 + r.range(0, 12), kind: 'elite', vars: { Name: eliteBy[0].name, n: eliteBy[0].n } });
+  }
+
+  // --- world bosses (kill log written by worldboss.ts)
+  const wbKills = (s.worldBoss?.kills ?? []).filter((k) => k.t >= b.t && WORLD_BOSS[k.boss]);
+  if (wbKills.length) {
+    const k = wbKills[0];
+    const more = wbKills.length > 1 ? ` ${wbKills.length - 1} more colossi fell this edition.` : '';
+    add(`Colossi — {Boss} fell in {Zone} to {n} adventurers{top}.${more}`, { Boss: WORLD_BOSS[k.boss].name, Zone: ZONES[k.zone]?.name ?? 'the wilds', n: k.n, top: k.top.length ? `; ${k.top[0]} struck hardest` : '' });
+    leads.push({ score: 34 + wbKills.length * 6 + r.range(0, 12), kind: 'worldboss', vars: { Boss: WORLD_BOSS[k.boss].name, Zone: ZONES[k.zone]?.name ?? 'the Wilds', Name: k.top[0] ?? 'the Realm' } });
   }
 
   // --- market movers (snapshot prices at the start of the period vs now)

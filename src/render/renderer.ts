@@ -6,6 +6,8 @@ import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type Station } from '../game/world';
 import { herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { BASE } from '../data/items';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
+import { drawWorldBossGround } from './worldboss';
+import { activeWorldBoss } from '../game/worldboss';
 import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveDrawables, drawDelveDark } from './delve';
 import { itemColor } from '../game/sets';
 
@@ -373,6 +375,8 @@ export class Renderer {
       const pulse = 5 + Math.sin(this.t * 6) * 2;
       dot(g.s.rift.x, g.s.rift.y, '#ff4fd8', pulse * (full ? 1.5 : 1));
     }
+    const wb = g.delve ? null : activeWorldBoss(g);
+    if (wb) dot(wb.boss.x, wb.boss.y, '#ffb347', (6 + Math.sin(this.t * 5) * 2) * (full ? 1.5 : 1));
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
     if (full && !g.delve) {
       ctx.font = '12px sans-serif';
@@ -541,6 +545,7 @@ export class Renderer {
     for (const d of delveDrawables(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t)) if (inView(d.x, d.y)) list.push(d);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
     list.sort((a, b) => a.y - b.y);
+    drawWorldBossGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
     for (const d of list) d.f();
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
@@ -895,8 +900,8 @@ export class Renderer {
     if (m.boss) {
       const [sx, sy] = this.worldToScreen(m.x, m.y - 0.8);
       const gl = this.ctx.createRadialGradient(sx, sy, 0, sx, sy, this.scale * 2);
-      gl.addColorStop(0, 'rgba(255,79,216,0.35)');
-      gl.addColorStop(1, 'rgba(255,79,216,0)');
+      gl.addColorStop(0, m.worldBoss ? hexA(m.accent, 0.3) : 'rgba(255,79,216,0.35)');
+      gl.addColorStop(1, m.worldBoss ? hexA(m.accent, 0) : 'rgba(255,79,216,0)');
       this.ctx.fillStyle = gl;
       this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
     }
@@ -910,6 +915,12 @@ export class Renderer {
       this.ctx.drawImage(spr, sx - (spr.width * z) / 2, sy - spr.height * z, spr.width * z, spr.height * z);
       this.ctx.globalAlpha = 1;
       this.ctx.globalCompositeOperation = 'source-over';
+    }
+    if (m.worldBoss) {
+      const wtop = m.y - (spr.height * m.size) / TS - 0.05;
+      this.hpBar(m.x, wtop, m.hp / m.maxHp, 2.2, m.accent);
+      this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`);
+      return;
     }
     const top = m.y - (m.size * 0.95 + 0.1);
     if (m.elite) {

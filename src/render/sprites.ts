@@ -216,6 +216,49 @@ const BOSS = [
   '...ccccc....ccccc...',
 ];
 
+/** World bosses (see data/worldbosses.ts): a hulking moss/stone colossus and a floating many-limbed horror. */
+const COLOSSUS = [
+  '.........aHaaHa.........',
+  '......aaaaaaaaaaaa......',
+  '....aaHaaaaaaaaaaHaa....',
+  '...aaaaaccccccccaaaaa...',
+  '..aaaacccCccccCcccaaaa..',
+  '..aaccccceaccaecccccaa..',
+  '.aaccccccccccccccccccaa.',
+  '.acccCccccccccccccCccca.',
+  'cccccCcccCCCCCCcccCccccc',
+  'cc..cccccccccccccccc..cc',
+  'cc..ccccCccccccCcccc..cc',
+  'cC..cccccccaaccccccc..Cc',
+  'cC..ccccccaaaacccccc..Cc',
+  'CC..cccccccccccccccc..CC',
+  'CC...cccccc..cccccc...CC',
+  '.....cccccc..cccccc.....',
+  '.....cCccc....cccCc.....',
+  '....ccCccc....cccCcc....',
+  '...aaccccc....cccccaa...',
+];
+const COLOSSUS_B = [...COLOSSUS.slice(0, 15), '.....cccccc..cccccc.....', '....ccCccc....cccCc.....', '...aaCccc.....cccCcc....', '...aaccc......ccccaa....'];
+const HORROR = [
+  '........cccccccc........',
+  '.....cccccHHccccccc.....',
+  '...ccccHccccccccccccc...',
+  '..cccccccaaaaaaccccccc..',
+  '..ccccccaaeeeeaacccccc..',
+  '.cccccccaeeHHeeaccccccc.',
+  '.cccccccaeeeeeeaccccccc.',
+  '.ccCccccaaeeeeaaccccCcc.',
+  'cccCcccccaaaaaacccccCccc',
+  'ccccCcccccccccccccccCccc',
+  '.cccccCccaaaaaaccCccccc.',
+  '..cccccccccccccccccccc..',
+  '..cc.cc.ccc..ccc.cc.cc..',
+  '.cc..cc.cc....cc.cc..cc.',
+  '.c...cc..c....c..cc...c.',
+  '.a....c..a....a..c....a.',
+];
+const HORROR_B = [...HORROR.slice(0, 14), 'c....cc...c..c...cc....c', 'a.....c...a..a...c.....a'];
+
 export function monsterSprite(shape: string, color: string, accent: string, frame: number, flip: boolean): HTMLCanvasElement {
   const pal: Palette = { c: color, C: shade(color, -0.3), a: accent, e: '#111', n: '#222', l: shade(color, -0.4), H: shade(color, 0.45), w: shade(accent, -0.2) };
   let rows: string[];
@@ -240,6 +283,12 @@ export function monsterSprite(shape: string, color: string, accent: string, fram
       break;
     case 'boss':
       rows = BOSS;
+      break;
+    case 'colossus':
+      rows = frame ? COLOSSUS_B : COLOSSUS;
+      break;
+    case 'horror':
+      rows = frame ? HORROR_B : HORROR;
       break;
     default: {
       // humanoid monsters reuse the human body

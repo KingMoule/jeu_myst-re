@@ -6,6 +6,7 @@ import { SKILLS, levelForXp } from '../data/skills';
 import type { ContractsState } from './contracts';
 import type { EconHistory } from './history';
 import type { ChronicleState } from './chronicle';
+import type { WorldBossSave } from './worldboss';
 
 export const SAVE_VERSION = 1;
 export const INV_SIZE = 40;
@@ -166,6 +167,8 @@ export interface GameState {
   history?: EconHistory;
   /** Realm Chronicle issues (optional; filled by migrate() for older saves). */
   chronicle?: ChronicleState;
+  /** World boss schedule cursor and kill log (optional; filled lazily by ensureWorldBoss). */
+  worldBoss?: WorldBossSave;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }
