@@ -199,3 +199,73 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 #chat .log .wh, #chat .log .wh .n { color: #e59cff; }
 .cell.uq { border-color: #c9a640; box-shadow: inset 0 0 14px rgba(245,215,110,0.8); }
 .cell.st { border-color: #6fae2a; box-shadow: inset 0 0 12px rgba(166,240,74,0.7); }
+
+/* ---------------------------------------------------------------- touch & small screens */
+canvas#game { touch-action: none; -webkit-touch-callout: none; }
+#ui { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.touch-only, .touch-help { display: none; }
+.chat-fold { display: none; margin-left: auto; }
+#stick { position: fixed; z-index: 15; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; border: 2px solid rgba(255,215,90,0.35); background: rgba(0,0,0,0.18); pointer-events: none; display: none; }
+#stick i { position: absolute; left: 30px; top: 30px; width: 32px; height: 32px; border-radius: 50%; background: rgba(255,215,90,0.45); }
+#chat.folded { height: auto; }
+#chat.folded .log, #chat.folded input { display: none; }
+#chat.folded .tabs { margin-bottom: 0; }
+
+@media (pointer: coarse) {
+  .touch-only { display: inline-block; }
+  .touch-help { display: block; }
+  .desk-help { display: none; }
+  #menubar button.touch-only { display: block; }
+  .chat-fold { display: inline-block; }
+  #menubar button { width: 44px; height: 44px; }
+  #menubar button .k { display: none; }
+  .slot-ab .key { display: none; }
+  .panel h2 .x { min-width: 40px; min-height: 40px; font-size: 16px; }
+  .panel button, .modal button, #chat .tabs button { min-height: 40px; }
+  #chat .tabs button { padding: 0 12px; font-size: 13px; }
+  #ctx div { padding: 11px 14px; font-size: 14px; }
+  input, select, textarea { font-size: 16px; }
+  .cell:hover { border-color: #3a2c1c; }
+}
+
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #ui { font-size: 14px; }
+  #pframe { left: 8px; top: 8px; width: min(230px, calc(100vw - 150px)); padding: 6px 8px; }
+  #pframe .name { font-size: 14px; }
+  #mapbox { right: 8px; top: 8px; width: 124px; padding: 4px; }
+  #mapbox canvas { width: 114px; height: 114px; }
+  #mapbox .zone { font-size: 11px; }
+  #menubar { left: 8px; right: auto; top: 96px; flex-direction: row; flex-wrap: wrap; max-width: calc(100vw - 150px); }
+  #goals { right: 8px; top: 196px; width: 124px; padding: 6px; font-size: 11px; max-height: 30vh; overflow-y: auto; }
+  #rift, #wboss { top: auto; bottom: 120px; min-width: 0; width: calc(100vw - 16px); padding: 4px 8px; }
+  #hotbar { left: 0; right: 0; margin: 0 auto; width: max-content; transform: none; bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); overflow-x: auto; padding: 4px; gap: 4px; }
+  .slot-ab { width: 42px; height: 42px; flex: none; }
+  #actionbar { bottom: 116px; width: 90vw; text-align: center; }
+  #chat { left: 8px; right: 8px; width: auto; bottom: 68px; height: 34vh; z-index: 5; }
+  #chat.folded .tabs [data-cf] { display: none; }
+  #chat.folded { left: 8px; right: auto; height: auto; }
+  #toasts { top: 30%; }
+  .toast { font-size: 15px; white-space: normal; text-align: center; max-width: 90vw; }
+  #tip { max-width: calc(100vw - 16px); }
+
+  /* panels become full-width bottom sheets */
+  .panel, #profile, #realm, #station, #inv, #char, #skills {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none;
+    max-height: 86vh; overflow-y: auto; transform: none; z-index: 20;
+    border-radius: 10px 10px 0 0; padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+  }
+  #station { max-height: 90vh; }
+  /* a station next to the bags: station on top, bags below */
+  #inv.open ~ #station.open { top: 0; bottom: auto; max-height: 54vh; border-radius: 0 0 10px 10px; z-index: 21; }
+  #ui:has(#station.open) #inv.open { max-height: 46vh; }
+  .panel h2 { position: sticky; top: -10px; z-index: 2; background: var(--bg2); margin: -10px -12px 8px; padding: 8px 12px; }
+  .panel h2 .x { min-width: 40px; min-height: 40px; font-size: 16px; }
+  .grid { grid-template-columns: repeat(8, minmax(0, 52px)); justify-content: center; }
+  .grid .cell { width: auto; height: auto; aspect-ratio: 1; }
+  .mk { grid-template-columns: 1fr; min-height: 0; }
+  .tabs2 { flex-wrap: wrap; }
+  .mk .list { max-height: 34vh; }
+  .book { grid-template-columns: 1fr; }
+  .modal { padding: 16px; }
+  #bigmap canvas { width: 96vw; height: 96vw; }
+}

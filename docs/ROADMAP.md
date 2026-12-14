@@ -31,11 +31,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1).
 
 ## Quality / tech
-- [ ] Mobile/touch support (tap to move, responsive panels).
+- [x] Mobile/touch support (v0.27).
+- [ ] Touch 2.0: verify on real devices; touch-friendly market order entry; haptics-free sound cues.
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.27 — Touch play: tap/drag/pinch/long-press, phone bottom-sheet panels, compact HUD.
 - [x] v0.26 — Seasons 2.0: season-opening festivals with realm offerings, seasonal tonic demand, restless gold tuned.
 - [x] v0.25 — Seasons: four 3-day world-time seasons (boosted harvest, restless monster family, seasonal finds + tonics), agent reactions.
 - [x] v0.24 — Callings drift (agents change calling from where their gold comes from) and merchant corners on T1–T3 materials.

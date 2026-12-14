@@ -6,6 +6,7 @@ import { Renderer } from './render/renderer';
 import { UI } from './ui/ui';
 import { mountPartyUI } from './ui/partyui';
 import { mountGuildUI } from './ui/guildui';
+import { mountTouch } from './ui/touch';
 import { escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
@@ -263,13 +264,27 @@ async function boot() {
     keys.clear();
     updateKeys();
   });
-  canvas.addEventListener('mousedown', (e) => {
-    if (e.button !== 0) return;
+  const tapWorld = (x: number, y: number) => {
     ui.hideCtx();
-    const [wx, wy] = renderer.screenToWorld(e.clientX, e.clientY);
+    const [wx, wy] = renderer.screenToWorld(x, y);
     const ag = pickAgent(g, wx, wy);
     if (ag) return ui.profile.open(ag.id);
     g.clickWorld(wx, wy);
+  };
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    tapWorld(e.clientX, e.clientY);
+  });
+  mountTouch({
+    canvas,
+    root: ui.root,
+    tapWorld,
+    setMove: (x, y) => ((g.keys.x = x), (g.keys.y = y)),
+    getZoom: () => renderer.zoom,
+    setZoom: (z) => (renderer.zoom = z),
+    showTip: (id, x, y) => ui.showTip(id, x, y),
+    hideTip: () => ui.hideTip(),
+    toggleMap: () => ui.toggleMap(),
   });
   canvas.addEventListener('mousemove', (e) => {
     const [wx, wy] = renderer.screenToWorld(e.clientX, e.clientY);
