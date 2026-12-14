@@ -398,3 +398,10 @@
   parts of the sim read Math.random and the wall clock. The test now pins both; the run is identical every time.
 - v0.41.3: the test's debug line used `process` (no Node types in tsc): removed; that red build is why v0.41.2 never
   deployed. Always run `npm run build` too, even for test-only changes.
+
+## v0.41.4 — 2026-12-14 — QA12: granary calls, seasons, raids, offline across a season turn
+- tests/qa12.test.ts: 8 seeded scenarios (old saves missing granary/season fields, repairs, 3.5 days offline across a
+  season turn, stale seasonal call taken down, forced warren raids + mid-raid save, determinism, player answers a call,
+  Chronicle never prints NaN). No src bugs found.
+- Note: subsystems (bonds/ties/merchants/parties/guilds) capture the RNG at construction; seed via `new Game(s, seed)`.
+  Some seeds (7, 42) still slide Sapgold Bead to its vendor floor within a day (roadmap).
