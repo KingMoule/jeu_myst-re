@@ -25,7 +25,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.47.0 — Name-tag declutter: priority placement, overlap fade, far labels dim.
 - [ ] Hover feedback in 3D: highlight the model or node under the cursor (rim glow), clearer click targets.
 - [ ] UI pass: one type scale, consistent panel headers, spacing and buttons across panels.
-- [ ] Tooltips: compare with equipped gear, clearer stat colours, key hints.
+- [x] v0.52.0 — Tooltips: compare with equipped gear (verdict + per-stat ▲/▼), rarity badge, key hints footer.
+- [ ] Tooltips 2: compare rings/trinkets against the weaker of two equipped; shift to hold the comparison open.
 - [x] v0.47.0 — HUD feel: sliding HP bar with damage chip, smooth XP bar, low-health vignette pulse.
 - [x] v0.49.0 — HUD 2: rate-limited "+N Skill xp" popups (level-up popups already existed).
 - [x] v0.49.0 — Onboarding: the current goal points the way (ground ring, chevron, edge arrow with distance; setting).

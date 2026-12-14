@@ -508,3 +508,9 @@
   kits, radiant mote bids, loss-dish skip, the whole goal-marker chain and edge arrows, banner frames, first session,
   3 days away, catch-up from the Hollow Stair).
 - No bugs found. Item ids come from a wall-clock counter (unique but not seeded): determinism checks ignore them.
+
+## v0.52.0 — 2026-12-14 — Polish: gear tooltips compare with what you wear
+- Gear tooltips show a verdict against the equipped item ("Upgrade: +30 power · 4 better, 1 worse") and green ▲ /
+  red ▼ per-stat changes; rarity is a header badge (readable without colour); base stats and affixes use distinct
+  colours; key hints sit in a footer ("Tap / Long-press" on touch). Bags, vault, market, enchanting, profiles.
+- Pure `ui/tooltipcompare.ts` (tests/tooltipcompare.test.ts). `npm run shot --eval` also takes `custom-mobile.png`.
