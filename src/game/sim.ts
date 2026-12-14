@@ -25,7 +25,7 @@ import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilC
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
-import { campCall } from './camps';
+import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
 import { huntersTick, riftRally } from './hunters';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
@@ -1288,6 +1288,9 @@ export class Sim {
       }
       return;
     }
+    // camp crews get round a shield-bearer's guard instead of hammering it (camps.ts)
+    const fl = a.task.ref === CAMP_REF ? flankSpot(this.g, a, m, st.range) : null;
+    if (fl && (rt.path.length || this.walk(a, fl[0], fl[1]))) return;
     rt.path = [];
     if (rt.timer <= 0) {
       rt.timer = st.atkInterval;
@@ -1776,6 +1779,7 @@ export class Sim {
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
       raidCoarse(g);
+      campCoarse(g, step);
       seasonCoarse(g);
       festivalCoarse(g);
       this.guilds.coarse(step);

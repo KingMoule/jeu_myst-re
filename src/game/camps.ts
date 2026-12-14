@@ -1,7 +1,13 @@
+import { RNG } from '../core/rng';
 import { dist } from '../core/util';
-import { MAT } from '../data/items';
+import { ELITE_MIN_LEVEL } from '../data/elites';
+import { MAT, type Item } from '../data/items';
 import { CAMP_KIND, CAMP_LINES, MONSTER, ZONES, type CampKind } from '../data/monsters';
+import { UNIQUES } from '../data/uniques';
+import { burrowed, guarding } from './behaviors';
+import { applyElite, rollEliteMods } from './elites';
 import { randomDrop } from './loot';
+import { itemColor, makeUnique } from './sets';
 import type { Game, Monster, Ref } from './game';
 import type { AgentState, GameState } from './state';
 import type { Camp } from './world';
@@ -27,6 +33,9 @@ const MAX_CLEARERS = 3;
 const CALL_RANGE = 70;
 /** World seconds between two crews setting out for a camp, realm-wide. */
 export const CALL_GAP = 150;
+/** Chance a camp's leader comes back as an elite (Monsters 4.0), and that an elite leader leaves its trophy. */
+export const CAMP_ELITE_CHANCE = 0.3;
+export const CAMP_TROPHY_CHANCE = 0.25;
 const JOIN: Record<string, number> = { grinder: 0.25, hunter: 0.3, casual: 0.08, gatherer: 0.03, merchant: 0.02, crafter: 0.02 };
 
 interface CampLive {
@@ -101,10 +110,61 @@ export function spawnCamp(g: Game, c: Camp): CampLive {
   lead.xp = Math.round(lead.xp * 2.5);
   lead.gold = Math.round(lead.gold * 3);
   lead.size = (lead.size || 1) * 1.25;
+  // Some leaders come back as elites carrying their camp's trophy. Own seeded stream: the game's RNG is untouched.
+  const er = campRng(g, c.i, 0);
+  if (lead.level >= ELITE_MIN_LEVEL && er.chance(CAMP_ELITE_CHANCE)) {
+    const { mods, title } = rollEliteMods(er);
+    applyElite(lead, mods, title);
+    // the leader buffs and the elite ones stack: tone the stack down (~x3.6 HP before modifiers)
+    lead.hp = lead.maxHp = Math.round(lead.maxHp * 0.55);
+    lead.dmg /= 1.15;
+    lead.xp = Math.round(lead.xp / 2);
+    lead.gold = Math.round(lead.gold / 2);
+  }
   if (g.s.camps) delete g.s.camps[c.i];
   const live: CampLive = { members, credit: new Map() };
   rt.live.set(c.i, live);
   return live;
+}
+
+/** A small RNG stream per camp and moment (keeps the game's and the sim's streams where they were). */
+function campRng(g: Game, i: number, salt: number): RNG {
+  return new RNG((Math.imul(Math.floor(g.now * 10) + 1, 2654435761) ^ Math.imul(i + 1, 40503) ^ Math.imul(salt + 1, 97) ^ g.s.seed) >>> 0);
+}
+
+/** The camp trophy unique for a zone, if any. */
+export const campTrophy = (zone: number) => UNIQUES.find((u) => u.campZone === zone);
+
+/**
+ * Crew tactics (Monsters 4.0): menders die first (their heals undo the crew's work), shield-bearers last (they are
+ * flanked rather than faced). Keeps a fitting current target; one rng pick at most.
+ */
+export function campTarget(g: Game, alive: Monster[], cur: Monster | null): Monster | null {
+  const open = alive.filter((m) => !burrowed(m));
+  const pool = open.length ? open : alive;
+  if (!pool.length) return null;
+  const menders = pool.filter((m) => m.def.behavior === 'mend');
+  if (menders.length) return cur && menders.includes(cur) ? cur : g.sim.r.pick(menders);
+  if (cur && !cur.dead && alive.includes(cur)) return cur;
+  const soft = pool.filter((m) => m.def.behavior !== 'shield');
+  return g.sim.r.pick(soft.length ? soft : pool);
+}
+
+/**
+ * Where a camp clearer should stand to strike a shield-bearer that is guarding against it (behind its guard), or
+ * null when the blow would land anyway. The shield's own quarry cannot get round it: the others flank.
+ */
+export function flankSpot(g: Game, a: AgentState, m: Monster, range: number): [number, number] | null {
+  if (m.def.behavior !== 'shield' || m.dead || m.target === a.id || !guarding(g, m, a.id)) return null;
+  const t = m.target ? g.posOf(m.target) : null;
+  const front = t ? Math.sign(t.x - m.x) || m.face || 1 : m.face || 1;
+  const off = Math.max(1, Math.min(3, range - 0.5));
+  const bx = Math.floor(m.x - front * off);
+  for (const dy of [0, -1, 1]) {
+    const by = Math.floor(m.y) + dy;
+    if (g.world.walkable(bx, by)) return [bx, by];
+  }
+  return null;
 }
 
 /** Hook from the Game constructor: fill every camp that is not on its respawn timer. */
@@ -143,7 +203,7 @@ export function campTick(g: Game, dt: number) {
       continue;
     }
     const art = g.sim.rt.get(a.id);
-    if (art && (!art.target || art.target.dead || art.target.camp !== a.task.tx)) art.target = g.sim.r.pick(alive);
+    if (art) art.target = campTarget(g, alive, art.target && !art.target.dead && art.target.camp === a.task.tx ? art.target : null);
   }
 }
 
@@ -185,7 +245,7 @@ export function campCall(g: Game, a: AgentState): boolean {
     b.task = { kind: 'fight', ref: CAMP_REF, tx: c.i, until: g.now + 300 };
     const art = g.sim.rt.get(b.id);
     if (art) {
-      art.target = g.sim.r.pick(live);
+      art.target = campTarget(g, live, null);
       art.node = null;
       art.path = [];
     }
@@ -222,8 +282,10 @@ function clearCamp(g: Game, i: number, l: CampLive) {
   const winners = [...l.credit.entries()].filter(([, v]) => v / total >= MIN_SHARE).sort((a, b) => b[1] - a[1]);
   const nameOf = (id: Ref) => (id === 'player' ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
   const zn = ZONES[c.zone].name;
-  g.say('', `The ${k.name} in ${zn} has been cleared${winners.length ? ` by ${winners.slice(0, 3).map(([id]) => nameOf(id)).join(', ')}` : ''}. ${k.leaderName} has fallen.`, 'event', CAMP_COLOR);
   const lead = l.members.find((m) => m.leader) ?? l.members[0];
+  const fallen = lead?.elite ? `${lead.name}, the elite ${k.leaderName},` : k.leaderName;
+  if (!g.sim.isQuiet) g.say('', `The ${k.name} in ${zn} has been cleared${winners.length ? ` by ${winners.slice(0, 3).map(([id]) => nameOf(id)).join(', ')}` : ''}. ${fallen} has fallen.`, 'event', CAMP_COLOR);
+  if (lead?.elite && winners.length) dropTrophy(g, c, k, lead, winners[0][0]);
   const talkers: AgentState[] = [];
   for (const [id] of winners) {
     const gold = Math.round((lead?.gold ?? 10) * g.r.range(1.5, 2.5));
@@ -248,6 +310,67 @@ function clearCamp(g: Game, i: number, l: CampLive) {
     }
   }
   if (talkers.length) agentSay(g, g.sim.r.pick(talkers), CAMP_LINES.clear, { camp: k.name, zone: zn, leader: k.leaderName });
+}
+
+/** An elite leader may leave its camp's trophy to the crew's top fighter (one roll per clear). */
+function dropTrophy(g: Game, c: Camp, k: CampKind, lead: Monster, top: Ref): Item | null {
+  const def = campTrophy(c.zone);
+  const r = campRng(g, c.i, 1);
+  if (!def || !r.chance(CAMP_TROPHY_CHANCE)) return null;
+  const it = makeUnique(r, def, Math.max(def.minIlvl, lead.level + 1));
+  if (top === 'player') {
+    g.dropLoot(c.x + 0.5, c.y + 1.6, { kind: 'item', item: it }, 0);
+    g.toast(`${k.leaderName}'s trophy: ${it.name}!`, itemColor(it));
+    g.say('', `${lead.name} dropped its camp's trophy: [${it.name}].`, 'loot', itemColor(it));
+    return it;
+  }
+  const a = g.sim.byId(top);
+  if (!a) return null;
+  g.sim.recordDeed(a, `Took [${it.name}] from ${lead.name}, the elite ${k.leaderName}.`);
+  if (a.online && !g.sim.isQuiet) g.say('', `${a.name} took the trophy of the ${k.name}: [${it.name}]!`, 'loot', itemColor(it));
+  g.giveItem(a.id, it);
+  return it;
+}
+
+/** World seconds of absence per expected crew setting out, realm-wide, in the offline catch-up. */
+export const COARSE_CLEAR_EVERY = 1200;
+
+/**
+ * Offline catch-up step (Sim.catchUpSteps): camps come back on their timers and, now and then, a crew of fitting
+ * adventurers clears one (gold, cache, combat XP, deeds, an elite leader's trophy). Coarse and silent; its own rng.
+ */
+export function campCoarse(g: Game, step: number) {
+  const list = camps(g);
+  if (!list.length) return;
+  const rt = campRuntime(g);
+  rt.freed = true; // the catch-up resets every task itself
+  for (const c of list) if (!rt.live.has(c.i) && g.now >= campBackAt(g.s, c.i)) spawnCamp(g, c);
+  if (g.now < rt.nextCallAt) return;
+  const r = campRng(g, list.length, 2);
+  if (!r.chance(Math.min(1, step / COARSE_CLEAR_EVERY))) return;
+  const held = list.filter((c) => campHeld(g, c.i));
+  if (!held.length) return;
+  const c = r.pick(held);
+  const crew: AgentState[] = [];
+  for (const a of g.sim.agents) {
+    if (crew.length >= MAX_CLEARERS) break;
+    if (a.online && a.hp > 0 && g.sim.combatLevel(a) >= c.level + 2 && r.chance(0.5)) crew.push(a);
+  }
+  if (!crew.length) return;
+  rt.nextCallAt = g.now + CALL_GAP;
+  const l = rt.live.get(c.i)!;
+  let xp = 0;
+  for (const m of l.members) {
+    if (!m.dead) xp += m.xp;
+    m.dead = true;
+  }
+  g.monsters = g.monsters.filter((m) => !m.dead);
+  l.credit.clear();
+  for (const a of crew) {
+    l.credit.set(a.id, 1);
+    g.sim.grantXp(a, 'combat', xp / crew.length);
+  }
+  clearCamp(g, c.i, l);
 }
 
 /** Load-time repair of GameState.camps: finite timers only, none absurdly far in the future. */
@@ -277,5 +400,6 @@ export function campLabel(g: Game, c: Camp): string {
   const l = RUNTIME.get(g)?.live.get(c.i);
   if (!l) return `${k.name} (cleared)`;
   const n = l.members.filter((m) => !m.dead).length;
-  return `${k.name} · Lv ${c.level} · ${n} left`;
+  const elite = l.members.some((m) => m.leader && m.elite && !m.dead);
+  return `${k.name} · Lv ${c.level} · ${n} left${elite ? ' · elite leader' : ''}`;
 }

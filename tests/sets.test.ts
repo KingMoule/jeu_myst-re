@@ -32,8 +32,9 @@ function plainMonster(g: Game): Monster {
 
 describe('uniques & sets: data', () => {
   it('has 8-10 uniques and 2-3 sets with valid bases and distinct slots', () => {
-    expect(UNIQUES.length).toBeGreaterThanOrEqual(8);
-    expect(UNIQUES.length).toBeLessThanOrEqual(10);
+    const dropped = UNIQUES.filter((u) => u.campZone === undefined); // camp trophies are counted in monsters4
+    expect(dropped.length).toBeGreaterThanOrEqual(8);
+    expect(dropped.length).toBeLessThanOrEqual(10);
     expect(new Set(UNIQUES.map((u) => u.id)).size).toBe(UNIQUES.length);
     for (const u of UNIQUES) expect(BASE[u.base]).toBeTruthy();
     expect(SETS.length).toBeGreaterThanOrEqual(2);

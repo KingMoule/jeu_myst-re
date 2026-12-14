@@ -47,6 +47,8 @@ export interface UniqueDef {
   power: PowerId;
   value: number;
   lore: string;
+  /** Camp trophy: only an elite leader of that zone's camp carries it (never in the general drop pool). */
+  campZone?: number;
 }
 
 export const UNIQUES: UniqueDef[] = [
@@ -103,6 +105,31 @@ export const UNIQUES: UniqueDef[] = [
     affixes: [{ stat: 'goldFind', q: 1 }, { stat: 'magicFind', q: 0.8 }, { stat: 'hp', q: 0.6 }],
     power: 'goldShower', value: 12,
     lore: 'He ruled a kingdom of candles and melted with it. The gold stayed.',
+  },
+  // Camp trophies (Monsters 4.0): carried only by elite camp leaders (camps.ts).
+  {
+    id: 'u_briar_oath', name: 'The Briar Oath', base: 'shield', tier: 1, minIlvl: 6, campZone: 1,
+    affixes: [{ stat: 'armor', q: 0.85 }, { stat: 'hp', q: 0.8 }, { stat: 'regen', q: 0.5 }],
+    power: 'thorns', value: 18,
+    lore: 'Every captain of the hideout swore on it. None of them kept the oath, but the thorns did.',
+  },
+  {
+    id: 'u_wardens_moss', name: "Warden's Moss Grips", base: 'gauntlets', tier: 2, minIlvl: 14, campZone: 2,
+    affixes: [{ stat: 'lifeOnHit', q: 0.85 }, { stat: 'hp', q: 0.7 }, { stat: 'regen', q: 0.8 }],
+    power: 'killMend', value: 4,
+    lore: 'Still damp. Whatever grows in them feeds on the fight, and shares.',
+  },
+  {
+    id: 'u_warlords_coal', name: "Warlord's Last Coal", base: 'axe', tier: 3, minIlvl: 26, campZone: 3,
+    affixes: [{ stat: 'dmgPct', q: 0.85 }, { stat: 'dmgFlat', q: 0.8 }, { stat: 'crit', q: 0.6 }],
+    power: 'executioner', value: 35,
+    lore: 'The blade never cooled after its first owner fell. It finishes what it starts.',
+  },
+  {
+    id: 'u_rimeback_hide', name: 'Rimeback Hide', base: 'cuirass', tier: 4, minIlvl: 42, campZone: 4,
+    affixes: [{ stat: 'armor', q: 0.95 }, { stat: 'hp', q: 0.9 }, { stat: 'regen', q: 0.6 }],
+    power: 'lastStand', value: 28,
+    lore: 'Frost still creeps across it at night, as if the old beast were trying to grow it back.',
   },
 ];
 export const UNIQUE: Record<string, UniqueDef> = Object.fromEntries(UNIQUES.map((u) => [u.id, u]));
