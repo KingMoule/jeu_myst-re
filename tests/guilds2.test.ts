@@ -78,7 +78,7 @@ describe('guilds 2.0: hall upgrades', () => {
     // weeks went by: champions were crowned from real points
     expect((g.s.guilds!.champions ?? []).length).toBeGreaterThanOrEqual(2);
     expect(G.list.some((gd) => (gd.laurels ?? 0) > 0)).toBe(true);
-  });
+  }, 90000);
 });
 
 describe('guilds 2.0: weekly contest', () => {

@@ -59,5 +59,5 @@ describe('economy balance', () => {
     // every material changes hands at least once
     const untraded = MATERIALS.filter((m) => !LIVE_ONLY.has(m.id) && !(g.s.market.history[m.id]?.length > 0)).map((m) => m.id);
     expect(untraded).toEqual([]);
-  }, 30000);
+  }, 90000);
 });

@@ -213,3 +213,10 @@
   turns up a seasonal find (brewed into seasonal tonics), one monster family is Restless (+hp, +xp/gold).
 - Agents favour the boosted harvest and shift price beliefs; turns get chat, a toast and a Chronicle issue (offline
   turns summarized once). HUD line + Realm block. Optional `season`. Tests: tests/seasons.test.ts; worldboss test hardened.
+
+## v0.26.0 — 2026-12-14 — Seasons 2.0: festivals
+- Each season opens with a 6-hour festival (The Tapping, Banking of Coals, Lantern Wake, Quiet Weaving): player and
+  adventurers offer the season's harvest toward a realm goal; contributors get seasonal tonics, the player a keepsake;
+  the Chronicle records the outcome (offline too). No gold paid out.
+- Agents seek and buy the season's tonic (Sapwake tonic trades went 2 → 72 in diag). Restless monsters keep +35% XP but
+  only +6% gold. Optional `season.fest`/`season.keepsakes`. Tests: tests/seasons2.test.ts.

@@ -21,7 +21,7 @@ import { Bonds, fadeBonds } from './bonds';
 import { withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
-import { seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonalGather } from './seasons';
+import { agentOffer, festivalCoarse, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
 import { agentTendYield } from './farming';
 import { Merchants } from './merchants';
@@ -1071,6 +1071,9 @@ export class Sim {
       // veterans add a ward or a heartbeat cordial for the hardest fights
       if (cl >= 32 && a.gold > 1200) needs[cl >= 45 && a.gold > 2500 ? 'pot_heartbrew' : 'pot_ward'] = 1;
     } else if (a.personality === 'gatherer' && a.gold > 250) needs.pot_swift = 1;
+    // the season's tonic is the thing to have while it lasts
+    const st = seasonTonicWant(g, a, fighter);
+    if (st) needs[st.id] = Math.max(needs[st.id] ?? 0, st.qty);
     // the well-off of every calling like a Clearsight Philter to speed their training
     if (a.gold > 1500 && totalLevel(a.xp) >= 60) needs.pot_sage = 1;
     // the wealthy keep a world-boss heartstone on the mantel
@@ -1109,6 +1112,8 @@ export class Sim {
     }
     // a long-term stockpile goal: keep it, and buy toward it
     if (a.goal?.kind === 'mat' && a.goal.mat && MAT[a.goal.mat]) needs[a.goal.mat] = Math.max(needs[a.goal.mat] ?? 0, a.goal.qty ?? 0);
+    // a festival in town: offer some of the season's goods before selling the rest
+    agentOffer(g, a);
     // sell surplus
     for (const [mat, q] of Object.entries(a.bag)) {
       const keep = needs[mat] ?? 0;
@@ -1359,6 +1364,7 @@ export class Sim {
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
       seasonCoarse(g);
+      festivalCoarse(g);
       this.guilds.coarse(step);
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
@@ -1431,7 +1437,7 @@ export class Sim {
       const ttk = ms.hp / Math.max(1, st.dmg / st.atkInterval) + 6; // + walking
       const kills = Math.max(0, Math.floor((dt / ttk) * this.r.range(0.6, 1)));
       const sm = seasonRewardMul(this.g, def.shape);
-      for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp * sm, Math.round(ms.gold * sm), def.drops, def.name);
+      for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp * sm.xp, Math.round(ms.gold * sm.gold), def.drops, def.name);
       // food use
       const food = FOODS.find((f) => (a.bag[f] ?? 0) > 0);
       if (food) a.bag[food] = Math.max(0, a.bag[food] - Math.ceil(kills / 6));

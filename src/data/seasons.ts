@@ -26,10 +26,28 @@ export interface SeasonDef {
   demand: string[];
   /** Adventurer lines when the season turns ({season}, {mat}, {skill}, {family}). */
   lines: string[];
+  /** The seasonal tonic brewed from `mat` (adventurers seek it while the season lasts). */
+  tonic: string;
+  /** The festival that opens each turn of this season (see game/seasons.ts). */
+  fest: FestivalDef;
+}
+
+/** A short communal festival at the start of a season: everyone offers the season's harvest toward a shared goal. */
+export interface FestivalDef {
+  name: string;
+  /** What the offering is for (shown on the board). */
+  purpose: string;
+  /** Name of the keepsake given to the player when the offering is met. */
+  keepsake: string;
+  /** Adventurer lines when they make an offering ({qty}, {mat}, {fest}). */
+  offerLines: string[];
 }
 
 export const SEASON_HP_MUL = 1.25;
+/** Restless monsters: xp bonus. */
 export const SEASON_REWARD_MUL = 1.35;
+/** Restless monsters: gold bonus (kept small, a full xp-sized bonus inflated the realm's gold by ~12%). */
+export const SEASON_GOLD_MUL = 1.06;
 export const SEASON_DEMAND_MUL = 1.12;
 export const SEASON_GLUT_MUL = 0.92;
 
@@ -53,6 +71,17 @@ export const SEASONS: SeasonDef[] = [
       'Who is buying {mat}? I plan to fell half the forest this season.',
       'Smell that? {season}. Best logging of the year.',
     ],
+    tonic: 'pot_sn_sap',
+    fest: {
+      name: 'The Tapping',
+      purpose: 'Sap and timber stacked at the town well, to raise the new Sapwake pole.',
+      keepsake: 'Sapwake Garland',
+      offerLines: [
+        'Hung {qty} {mat} on the {fest} pile. The pole will stand this year.',
+        'There, {qty} {mat} for {fest}. Smells like spring already.',
+        'Dropped off {qty} {mat}. Who is carving the pole?',
+      ],
+    },
   },
   {
     id: 'cinderwane',
@@ -73,6 +102,17 @@ export const SEASONS: SeasonDef[] = [
       'Found {mat} last time this came round. Going back for more.',
       'Forges will be busy. Ore is about to get cheap.',
     ],
+    tonic: 'pot_sn_kiln',
+    fest: {
+      name: 'The Banking of Coals',
+      purpose: 'Ore and stone heaped into the town kiln, so it burns through the Cinderwane.',
+      keepsake: 'Kiln-Ash Token',
+      offerLines: [
+        '{qty} {mat} into the kiln for {fest}. Keep it warm, smiths.',
+        'Gave {qty} {mat} to the coals. That is my share.',
+        'Kiln is hungry! Fed it {qty} {mat}.',
+      ],
+    },
   },
   {
     id: 'greyrun',
@@ -93,6 +133,17 @@ export const SEASONS: SeasonDef[] = [
       'If anyone pulls up a {mat}, I am buying.',
       '{season} again? My rod has been waiting all year.',
     ],
+    tonic: 'pot_sn_mist',
+    fest: {
+      name: 'The Lantern Wake',
+      purpose: 'Fish and pearls set on reed rafts with lanterns, floated down the Greyrun mist.',
+      keepsake: 'Reed Lantern',
+      offerLines: [
+        'Floated {qty} {mat} down the river for {fest}. Pretty sight.',
+        '{qty} {mat} on the rafts. May the mist go easy on us.',
+        'Put {qty} {mat} on a lantern raft. Your turn.',
+      ],
+    },
   },
   {
     id: 'stillwhite',
@@ -113,6 +164,17 @@ export const SEASONS: SeasonDef[] = [
       'Paying well for {mat}, the alembics need them.',
       'Quiet frost, loud markets. I love {season}.',
     ],
+    tonic: 'pot_sn_frost',
+    fest: {
+      name: 'The Quiet Weaving',
+      purpose: 'Herbs woven into frost-wreaths for every door in town, to keep the long cold gentle.',
+      keepsake: 'Frost Wreath',
+      offerLines: [
+        'Wove {qty} {mat} into the {fest} wreaths. Fingers are numb.',
+        '{qty} {mat} for the wreaths. The south gate still needs one.',
+        'Gave {qty} {mat} to {fest}. Smells like snow and sage.',
+      ],
+    },
   },
 ];
 
