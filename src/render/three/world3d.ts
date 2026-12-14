@@ -138,6 +138,17 @@ export function withTintGlow<M extends THREE.Material>(mat: M, u: { uGlowK: { va
   return mat;
 }
 
+/**
+ * The placement of a model turned `yaw` radians about the vertical (World3D.turned), into `out` (`tmp` is scratch):
+ * stretched like every standing model, scaled (its depth by `thin` more), turned so its +x axis runs along world
+ * (cos yaw, sin yaw), its base at three.js (x, y, z).
+ */
+export function turnMatrix(out: THREE.Matrix4, tmp: THREE.Matrix4, x: number, y: number, z: number, yaw: number, scale: number, thin: number): THREE.Matrix4 {
+  out.makeScale(scale, scale * VS, scale * thin);
+  out.premultiply(tmp.makeRotationY(-yaw));
+  return out.premultiply(tmp.makeTranslation(x, y, z));
+}
+
 /** Decor that shades the ground under it, at half a wall's weight: trees, big rocks, crystals. */
 const SHADY_DECOR = new Set(['tree', 'pine', 'deadtree', 'snowpine', 'rock', 'crystal']);
 /** Corner shade from the summed weights of its 4 tiles (2 per wall/house tile, 1 per shady decor tile). */
@@ -1160,6 +1171,32 @@ export class World3D {
     this.m4.premultiply(this.m4b.makeTranslation(x, this.groundAt(x, y) - sink, y));
     if (alpha < 0.98) return this.ghost(geo, alpha);
     this.instance(geo);
+  }
+
+  /**
+   * A model turned `yaw` radians about the vertical, this frame: its sprite's +x axis points along the ground
+   * direction (cos yaw, sin yaw) instead of across the view like a standing model (yaw 0), so its face looks along
+   * (-sin yaw, cos yaw). Its base `h` tiles (as on screen) over (x, y), negative to sink it; `thin` scales its depth.
+   * Arrows in flight, a guard's shield-plates.
+   */
+  turned(spr: HTMLCanvasElement, x: number, y: number, h: number, yaw: number, scale = 1, thin = 1, tint?: THREE.Color, opts?: VoxelOpts) {
+    if (!spr.width || !spr.height) return;
+    const geo = voxelGeometry(spr, opts);
+    turnMatrix(this.m4, this.m4b, x, this.groundAt(x, y) + h * VS, y, yaw, scale, thin);
+    this.instance(geo, tint);
+  }
+
+  /**
+   * One glowing mote (unlit spark) from world (x, y), `h` tiles over the ground, flying at (vx, vy, vz) units/s
+   * (three.js axes: vz along world y) under gravity `grav` (negative floats up). For effects that aim their sparks:
+   * a mender's motes, a howl's rings.
+   */
+  mote(x: number, y: number, h: number, vx: number, vy: number, vz: number, c: THREE.Color, life: number, size: number, grav = 0, glow = 1.4) {
+    const floor = this.groundAt(x, y);
+    this.sparks.emit({
+      x, y: floor + h * VS, z: y, vx, vy, vz, t: 0, life, size, grav, floor: floor - 9,
+      spin: (Math.random() - 0.5) * 10, r: c.r * glow, g: c.g * glow, b: c.b * glow,
+    });
   }
 
   /** A see-through model at this.m4 this frame (pooled meshes: transparency cannot share an instanced batch). */
