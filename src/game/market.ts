@@ -91,7 +91,9 @@ function removeOrder(m: MarketState, i: number, o: Order) {
 }
 /** Take a resting order off the book (no refund: the caller settles it). */
 export function takeOrder(m: MarketState, o: Order) {
-  removeOrder(m, m.orders.indexOf(o), o);
+  const i = m.orders.indexOf(o);
+  // a stale reference (already filled, cancelled or expired) is a no-op: splice(-1) would drop the last order
+  if (i >= 0) removeOrder(m, i, o);
 }
 function addOrder(m: MarketState, o: Order) {
   const b = books.get(m);
