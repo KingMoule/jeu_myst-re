@@ -18,6 +18,7 @@ import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
 import { Bonds, fadeBonds } from './bonds';
+import { Ties } from './ties';
 import { withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
@@ -71,7 +72,7 @@ export class Sim {
   private index = new Map<string, AgentState>();
   private lastGlobalChat = 0;
   private marketTick = 0;
-  private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' }[] = [];
+  private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' | 'event' }[] = [];
   private riftBoss: Monster | null = null;
   /** True during coarse catch-up: nobody "says" anything. */
   private quiet = false;
@@ -84,12 +85,15 @@ export class Sim {
   guilds: Guilds;
   /** Friendships, rivalries and long-term goals (see bonds.ts). */
   bonds: Bonds;
+  /** Rival challenges, friendly loans and contests with the player (see ties.ts). */
+  ties: Ties;
   /** Callings drift and merchant market corners (see merchants.ts). */
   merchants: Merchants;
 
   constructor(private g: Game, seed?: number) {
     if (seed !== undefined) this.r = new RNG((seed ^ 0x5bd1e995) >>> 0);
     this.bonds = new Bonds(g, this, this.r);
+    this.ties = new Ties(g, this, this.r);
     this.merchants = new Merchants(g, this, this.r);
     this.parties = new Parties(g, this, this.r);
     this.guilds = new Guilds(g, this, this.r);
@@ -225,6 +229,7 @@ export class Sim {
     this.rt.delete(a.id);
     // nobody keeps a slot of their bounded opinion map for someone who left the realm
     for (const o of this.g.s.agents) if (o.bonds && a.id in o.bonds) delete o.bonds[a.id];
+    this.ties.onLeave(a);
   }
 
   private runtime(a: AgentState): Runtime {
@@ -266,7 +271,7 @@ export class Sim {
   }
 
   /** Queue a line said by an adventurer after a short delay (used by systems reacting to real events). */
-  queueLine(from: string, text: string, delay: number, kind: 'world' | 'whisper' = 'world') {
+  queueLine(from: string, text: string, delay: number, kind: 'world' | 'whisper' | 'event' = 'world') {
     if (this.quiet || !text) return;
     this.replyQueue.push({ at: this.g.now + delay, from, text, kind });
   }
@@ -652,10 +657,12 @@ export class Sim {
       for (const a of this.agents) {
         if (!a.online) continue;
         this.upkeep(a, 5);
+        this.ties.tick(a);
         this.bonds.tick(a);
         if (Math.abs(a.x - TOWN_X) < 12 && Math.abs(a.y - TOWN_Y) < 12) this.repairGear(a, 0.75);
       }
       this.marketChatter();
+      this.ties.update();
       this.merchants.tick();
       const posted = g.s.contracts.nextId;
       if (tickContracts(g.s).length || posted !== g.s.contracts.nextId) g.emit('contracts');
@@ -1410,8 +1417,10 @@ export class Sim {
         this.upkeep(a, step);
         this.repairGear(a, 0.6);
         if (this.r.chance(0.5)) this.tradeAtPost(a);
+        this.ties.coarse(a);
         this.bonds.coarse(a);
       }
+      this.ties.coarseStep();
       if (now > g.s.nextAgentAt) {
         g.s.nextAgentAt = now + this.r.range(600, 1500);
         if (this.agents.length < 90) this.addAgent(1);

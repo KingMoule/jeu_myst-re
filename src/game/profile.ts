@@ -83,6 +83,13 @@ export interface AgentProfile {
   goal: { text: string; pct: number } | null;
   /** "Once a miner, now a trader" if they changed calling. */
   calling: string | null;
+  /** Gold owed to a friend, and friends who owe them (ties.ts). */
+  owes: { id: string; name: string; gold: number } | null;
+  owedBy: { id: string; name: string; gold: number }[];
+  /** Recent challenges, newest first. */
+  duels: { ago: string; text: string; res: number }[];
+  /** A contest with the player: offered (answer it) or running (live score). */
+  challenge: { offered: boolean; wager: number; you?: number; them?: number; left?: number } | null;
 }
 
 /** Everything the profile panel shows, computed from real agent state. */
@@ -103,11 +110,35 @@ export function agentProfile(g: Game, a: AgentState): AgentProfile {
     deaths: a.deaths,
     deeds: [...(a.deeds ?? [])].reverse().map((d) => ({ ago: fmtAgo(g.now - d.t), text: d.text })),
     friends: g.sim.bonds.friendsOf(a).slice(0, 4).map((x) => ({ id: x.id, name: x.name })),
-    rivals: g.sim.bonds.rivalsOf(a).slice(0, 3).map((x) => ({ id: x.id, name: x.name })),
+    rivals: g.sim.bonds.grudgesOf(a).slice(0, 3).map((x) => ({ id: x.id, name: x.name })),
     opinion: { label: opinionLabel(affinity(a, 'player')), value: Math.round(affinity(a, 'player')) },
     calling: callingHistory(a),
+    owes: owesOf(g, a),
+    owedBy: g.sim.ties.debtorsOf(a).map((x) => ({ id: x.a.id, name: x.a.name, gold: Math.ceil(x.gold) })),
+    duels: [...(a.duels ?? [])].reverse().map((d) => ({ ago: fmtAgo(g.now - d.t), res: d.res, text: duelText(d) })),
+    challenge: challengeOf(g, a),
     goal: a.goal ? { text: `Saving for ${a.goal.label}`, pct: Math.round(goalProgress(a) * 100) } : null,
   };
+}
+
+const DUEL_KIND: Record<string, string> = { spar: 'sparring bout', race: 'gathering race', hunt: 'hunting contest' };
+function duelText(d: { name: string; kind: string; res: number; wager: number }): string {
+  const what = DUEL_KIND[d.kind] ?? 'challenge';
+  const w = d.wager > 0 ? ` (${d.res > 0 ? '+' : '−'}${d.wager}g)` : '';
+  return d.res > 0 ? `Won a ${what} vs ${d.name}${w}` : d.res < 0 ? `Lost a ${what} to ${d.name}${w}` : `Drew a ${what} with ${d.name}`;
+}
+
+function owesOf(g: Game, a: AgentState): AgentProfile['owes'] {
+  const d = a.debt;
+  const l = d && g.sim.byId(d.to);
+  return d && l ? { id: l.id, name: l.name, gold: Math.ceil(d.gold) } : null;
+}
+
+function challengeOf(g: Game, a: AgentState): AgentProfile['challenge'] {
+  const c = g.sim.ties.challenge;
+  if (!c || c.from !== a.id) return null;
+  const sc = g.sim.ties.contestScore();
+  return sc ? { offered: false, wager: c.wager, you: sc.p, them: sc.a, left: sc.left } : { offered: true, wager: c.wager };
 }
 
 function bestSkill(a: AgentState): { name: string; lvl: number } {

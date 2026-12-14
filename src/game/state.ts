@@ -123,6 +123,54 @@ export interface AgentState {
   giftAt?: number;
   /** Where this adventurer's gold really comes from, and any change of calling (merchants.ts). */
   spec?: AgentSpec;
+  /** Gold borrowed from a friend, still owed (ties.ts). Optional. */
+  debt?: AgentDebt;
+  /** World time before which this adventurer won't borrow again (ties.ts). */
+  loanAt?: number;
+  /** Recent challenges (duels / contests), newest last, capped (ties.ts). Optional. */
+  duels?: DuelRecord[];
+  /** World time before which this adventurer won't issue or take another challenge (ties.ts). */
+  duelAt?: number;
+}
+
+/** A friendly loan: `gold` still owed to adventurer `to` (of `lent` borrowed at world time `t`). */
+export interface AgentDebt {
+  to: string;
+  gold: number;
+  lent: number;
+  t: number;
+}
+
+/** One settled challenge, as remembered by one side. `vs` is an agent id or 'player'. */
+export interface DuelRecord {
+  t: number;
+  vs: string;
+  name: string;
+  kind: 'spar' | 'race' | 'hunt';
+  /** 1 = won, 0 = draw, -1 = lost. */
+  res: number;
+  /** Gold that changed hands (0 for a draw or a bragging-rights bout). */
+  wager: number;
+}
+
+/** A rival's hunting contest offered to (or accepted by) the player (ties.ts). */
+export interface PlayerChallenge {
+  from: string;
+  name: string;
+  wager: number;
+  /** Offer expiry (world time); once accepted, `until` is the contest end. */
+  expires: number;
+  start?: number;
+  until?: number;
+  /** Kill counters when the contest started. */
+  baseP?: number;
+  baseA?: number;
+}
+
+export interface RivalrySave {
+  /** Earliest world time a rival may challenge the player again. */
+  next: number;
+  cur?: PlayerChallenge;
 }
 
 /** A long-term goal: save gold for a commissioned piece of gear, or stockpile a material. */
@@ -223,6 +271,8 @@ export interface GameState {
   guilds?: GuildsSave;
   /** Merchant market corners: the one running, cooldown and recent outcomes (optional; merchants.ts). */
   corners?: CornersSave;
+  /** Player challenges from rival adventurers (optional; ties.ts). */
+  rivalry?: RivalrySave;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }

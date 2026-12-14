@@ -243,3 +243,9 @@
 - Damaged snares are repaired on load: timers saved far in the future restart, snares beyond the 5-snare maximum are dropped.
 - Festival contributor tallies drop junk values (no string concatenation or NaN); pinch zoom ignores bad finger distances.
 - 11 seeded scenarios in tests/qa8.test.ts (snares across save and long catch-up, trap lines, trap goods on the market, festivals offline).
+
+## v0.29.0 — 2026-12-14 — Bonds 2.0: grudges & loans
+- Grudge-holders settle scores with sparring bouts or gathering races; small wagers move between purses (gold
+  conserved) and the Chronicle reports grudges settled. Friends lend gold toward goals or to broke adventurers; loans
+  are repaid, forgiven or soured. A rival may offer the player an optional 30-minute hunting contest (src/game/ties.ts).
+- Optional agent/state fields, sanitized on load. Tests: tests/bonds2.test.ts.

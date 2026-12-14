@@ -1,3 +1,4 @@
+import { sanitizeTies } from './ties';
 import { makeItem } from './loot';
 import { MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
@@ -121,6 +122,7 @@ export function migrate(raw: any): GameState {
     if (a.goal && (typeof a.goal !== 'object' || !(a.goal.kind === 'gear' ? a.goal.gold > 0 : a.goal.qty > 0))) delete a.goal;
   }
   sanitizeMerchants(raw);
+  sanitizeTies(raw);
   return raw as GameState;
 }
 
