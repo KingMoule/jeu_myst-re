@@ -83,3 +83,21 @@ export const BAITS: BaitDef[] = [
   { id: 'bait_pepperlure', catches: 6, extra: 0.5, rare: 5 },
 ];
 export const BAIT: Record<string, BaitDef> = Object.fromEntries(BAITS.map((b) => [b.id, b]));
+
+/**
+ * Warren raids: now and then a pack from the nearest monster camp tears into a warren. While they dig, the critters
+ * go to ground (adventurers' trap lines there come up empty; the player's staked snares are out of reach and keep
+ * filling). Whoever drives the pack off picks through the larder the raiders tore open.
+ */
+export const RAID_GAP: [number, number] = [900, 1500];
+/** Seconds a pack stays at the warren before slinking off on its own. */
+export const RAID_STAY = 300;
+/** Raiders in a pack. */
+export const RAID_PACK = 3;
+export const RAID_COLOR = '#e8a060';
+/** Spoils for each defender who did a fair share: warren goods [min, max] and the chance of the rare critter's good. */
+export const RAID_SPOILS: { goods: [number, number]; rare: number } = { goods: [2, 4], rare: 0.3 };
+export const RAID_LINES = {
+  call: ['{mob}s are digging up the {warren}! anyone close?', 'raiders at the {warren}, my snares are wrecked. help', 'a {mob} pack just hit the {warren} in {zone}, heading over', 'the {warren} is under attack, {mob}s everywhere'],
+  clear: ['chased the {mob}s off the {warren}. they left the larder wide open', 'the {warren} is safe again. got some {good} out of the mess', 'raiders gone from the {warren}. critters are peeking out already', 'that {mob} pack will think twice before digging at the {warren} again'],
+};

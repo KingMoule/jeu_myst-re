@@ -18,6 +18,7 @@ import { playerWear } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
+import { onRaiderDeath, raidTick } from './raids';
 import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
@@ -63,6 +64,8 @@ export interface Monster {
   slowPct?: number;
   /** Hunter's Mark (runtime only). */
   markUntil?: number;
+  /** Index of the warren this monster is raiding (see raids.ts; runtime only). */
+  raid?: number;
 }
 
 export interface GroundLoot {
@@ -367,6 +370,43 @@ export class Game {
     return m;
   }
 
+  /** A camp-less monster at (x, y) that wanders around that spot (warren raiders). Never an elite. */
+  spawnLoose(def: MonsterDef, level: number, x: number, y: number): Monster {
+    const st = monsterStats(level, def);
+    const m: Monster = {
+      id: this.nextMonsterId++,
+      def,
+      name: def.name,
+      level,
+      x,
+      y,
+      hp: st.hp,
+      maxHp: st.hp,
+      dmg: st.dmg,
+      armor: st.armor,
+      xp: st.xp,
+      gold: st.gold,
+      spawner: -1,
+      target: null,
+      atkTimer: 1,
+      homeX: x,
+      homeY: y,
+      wanderAt: 0,
+      wx: x,
+      wy: y,
+      boss: false,
+      flash: 0,
+      face: 1,
+      contrib: new Map(),
+      dead: false,
+      size: def.size ?? 1,
+      color: def.color,
+      accent: def.accent,
+    };
+    this.monsters.push(m);
+    return m;
+  }
+
   spawnBoss(x: number, y: number, level: number, name: string, color: string, accent: string): Monster {
     const st = monsterStats(level, { hpMul: 16, dmgMul: 1.5 });
     const m: Monster = {
@@ -452,6 +492,7 @@ export class Game {
     if (credited) (this.rewardPlayerKill(m), powerOnKill(this, m), attuneOnKill(this, m));
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, credited);
+    if (m.raid !== undefined) onRaiderDeath(this, m);
     if (killer !== 'player') this.sim.onAgentKill(killer, m);
     this.sim.parties.onKill(killer, m);
   }
@@ -1118,6 +1159,7 @@ export class Game {
       }
     this.sim.update(dt);
     worldBossTick(this, dt);
+    raidTick(this, dt);
     seasonTick(this);
     delveSimTick(this, dt);
     this.history.tick();

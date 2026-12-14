@@ -23,11 +23,13 @@ import { Ties } from './ties';
 import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
+import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
+import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
 import { agentTendYield } from './farming';
 import { agentFillGranary, tickGranary } from './granary';
-import { agentKitWant, agentTrapLine, agentTrapYield } from './trapping';
+import { agentKitWant, agentTrapLine, agentTrapYield, bestTrapTierFor } from './trapping';
 import { Merchants } from './merchants';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
@@ -53,6 +55,8 @@ export interface Runtime {
   stats: Stats;
   crafting: Recipe | null;
   craftLeft: number;
+  /** A rare critter good pinned to the current trap line for luck (doTrap). */
+  charm?: boolean;
   /** World time when a drunk tonic wears off (stats are recomputed then). */
   tonicUntil?: number;
   /** Active combat attunements (refreshed on restat). */
@@ -725,6 +729,7 @@ export class Sim {
     const cl = lv(a, 'combat');
     const p = a.personality;
     if (worldBossCall(g, a)) return;
+    if (raidCall(g, a)) return;
     // rift?
     if (R.active && cl >= R.level - 10 && (p === 'grinder' || p === 'hunter' || this.r.chance(0.35))) {
       a.task = { kind: 'rift', until: R.closesAt };
@@ -810,11 +815,25 @@ export class Sim {
   }
 
   private pickRecipe(a: AgentState): Recipe | null {
-    const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && agentKnowsRecipe(a, r) && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty));
+    const opts = RECIPES.filter((r) => lv(a, r.skill) >= r.level && agentKnowsRecipe(a, r) && r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty) && !this.baitGlut(a, r));
     if (!opts.length) return null;
     // prefer highest level recipe (most xp, most valuable)
     opts.sort((x, y) => y.level - x.level);
     return opts[Math.min(opts.length - 1, this.r.int(0, 2))];
+  }
+
+  /**
+   * Cooks stop mashing bait the post is already drowning in (it was the cheapest Hearth xp, so every young cook made
+   * it): skip a bait recipe while its price sits well under its worth, unless they run trap lines themselves.
+   */
+  private baitGlut(a: AgentState, r: Recipe): boolean {
+    const out = r.outMat?.id;
+    if (!out || !BAIT[out]) return false;
+    if (lv(a, 'trapping') >= 6 && (a.bag[out] ?? 0) < 3) return false;
+    const m = this.g.s.market;
+    const avg = avgPrice(m, out, this.g.now, 3600);
+    const glut = m.orders.filter((o) => o.side === 'sell' && o.mat === out).reduce((s, o) => s + o.qty, 0);
+    return avg < MAT[out].baseValue * 0.8 || glut > 30;
   }
 
   walk(a: AgentState, tx: number, ty: number): boolean {
@@ -910,6 +929,12 @@ export class Sim {
     const y = agentTendYield(lv(a, 'cultivation'), rt.timer, this.r.next());
     rt.timer = 0;
     if (y.qty <= 0) return;
+    // a scoop of hearthroot mash worked into the commons rows: the soil gives a little more
+    if ((a.bag.bait_rootmash ?? 0) > 0 && this.r.chance(0.5)) {
+      a.bag.bait_rootmash--;
+      if (a.bag.bait_rootmash <= 0) delete a.bag.bait_rootmash;
+      y.qty++;
+    }
     a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
     this.addXp(a, 'cultivation', y.xp);
     if (this.r.chance(0.08)) this.chat(a, 'harvest', { qty: y.qty, crop: y.crop.name });
@@ -924,7 +949,8 @@ export class Sim {
     const tl = lv(a, 'trapping');
     if (a.task.tx === undefined) {
       const y0 = agentTrapYield(tl, 0, 0).tier;
-      const cands = w.warrens.filter((x) => x.tier === y0.tier);
+      const raided = raidedWarren(this.g);
+      const cands = w.warrens.filter((x) => x.tier === y0.tier && x.i !== raided);
       if (!cands.length) {
         a.task.until = 0;
         return;
@@ -939,12 +965,32 @@ export class Sim {
       a.task.tx = wr.x;
       a.task.ty = wr.y;
       rt.timer = 0;
+      // a lucky charm pinned to the line: the critters come a little readier (the charm is spent)
+      rt.charm = false;
+      const rg = y0.rareGood;
+      if ((a.bag[rg] ?? 0) > 0 && this.r.chance(0.2)) {
+        a.bag[rg]--;
+        if (a.bag[rg] <= 0) delete a.bag[rg];
+        rt.charm = true;
+      }
+      // a gathering draught helps on the line too
+      this.agentDrinkTonic(a, 'gather', 0.4);
       return;
     }
     if (rt.path.length) return;
     rt.timer += dt;
     if (rt.timer < 24) return;
-    const y = agentTrapLine(a.bag, tl, rt.timer, this.r);
+    if (warrenScarce(this.g, a.task.tx, a.task.ty!)) {
+      // raiders are digging here and the critters have gone to ground: move the line to another warren
+      rt.timer = 0;
+      const tier = TRAP_TIER[w.warrenAt.get(w.idx(a.task.tx, a.task.ty!))?.tier ?? 1];
+      const mob = this.g.monsters.find((m) => m.raid !== undefined && !m.dead)?.def.name ?? 'raider';
+      if (this.r.chance(0.4)) this.chat(a, 'trapraid', { mob, warren: tier?.name ?? 'warren' });
+      a.task.tx = undefined;
+      a.task.ty = undefined;
+      return;
+    }
+    const y = agentTrapLine(a.bag, tl, rt.timer * (rt.charm ? 1.25 : 1), this.r);
     rt.timer = 0;
     if (y.qty <= 0 && y.rare <= 0) return;
     this.addXp(a, 'trapping', y.xp);
@@ -1181,9 +1227,19 @@ export class Sim {
     if ((a.personality === 'gatherer' || a.personality === 'hunter') && tl >= 6 && a.gold > 150) {
       needs[agentKitWant(tl).id] = 1;
       needs[tl >= 30 && a.gold > 900 ? 'bait_pepperlure' : 'bait_rootmash'] = 3;
-      if (a.gold > 2500 && tl >= 20) needs.pot_tracker = 1;
+      if (a.gold > 1500 && tl >= 20) needs.pot_tracker = 1;
+    } else if (tl >= 3 && a.gold > 60) needs.bait_rootmash = 2; // the odd trap line still wants a sweetener
+    // field hands work a scoop of mash into the commons rows for a better harvest (doFarm): the mash's other buyer
+    if ((a.personality === 'gatherer' || a.personality === 'casual') && lv(a, 'cultivation') >= 5 && a.gold > 80) needs.bait_rootmash = Math.max(needs.bait_rootmash ?? 0, 4);
+    // gatherers of every stripe with coin to spare like a Tracker's Draught for a long gathering run
+    if (a.personality === 'gatherer' && a.gold > 1200 && totalLevel(a.xp) >= 60) needs.pot_tracker = 1;
+    if (a.gold > 5000 && totalLevel(a.xp) >= 150) needs.pot_hushwing = 1;
+    // a trapper who can work a den keeps one of its rare critter's goods as a lucky charm, and now and then pins it
+    // to a trap line, where it is used up (steady demand for the rare goods between brews; see doTrap)
+    if ((a.personality === 'gatherer' || a.personality === 'hunter') && tl >= 10 && a.gold > 400) {
+      const rg = bestTrapTierFor(tl).rareGood;
+      needs[rg] = Math.max(needs[rg] ?? 0, 1);
     }
-    if (a.gold > 9000 && totalLevel(a.xp) >= 180) needs.pot_hushwing = 1;
     // the season's tonic is the thing to have while it lasts
     const st = seasonTonicWant(g, a, fighter);
     if (st) needs[st.id] = Math.max(needs[st.id] ?? 0, st.qty);
@@ -1490,6 +1546,7 @@ export class Sim {
       }
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
+      raidCoarse(g);
       seasonCoarse(g);
       festivalCoarse(g);
       this.guilds.coarse(step);
@@ -1599,10 +1656,21 @@ export class Sim {
       }
     } else if ((p === 'gatherer' || p === 'casual') && this.r.chance(0.12)) {
       const y = agentTendYield(lv(a, 'cultivation'), dt * this.r.range(0.5, 0.9), this.r.next());
+      // mash worked into the rows, as on a live visit (about a scoop a minute)
+      const mash = Math.min(a.bag.bait_rootmash ?? 0, Math.floor(dt / 60));
+      if (mash > 0) {
+        a.bag.bait_rootmash -= mash;
+        if (a.bag.bait_rootmash <= 0) delete a.bag.bait_rootmash;
+        y.qty += mash;
+      }
       a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
       this.addXp(a, 'cultivation', y.xp);
     } else if ((p === 'gatherer' || p === 'hunter') && this.r.chance(0.08)) {
-      const y = agentTrapLine(a.bag, lv(a, 'trapping'), dt * this.r.range(0.4, 0.8), this.r);
+      // a few trap lines over the step: each may spend the lucky charm, as on a live line
+      const rg = bestTrapTierFor(lv(a, 'trapping')).rareGood;
+      const charm = (a.bag[rg] ?? 0) > 0 && this.r.chance(Math.min(0.8, dt / 1500));
+      if (charm) (a.bag[rg]--, a.bag[rg] <= 0 && delete a.bag[rg]);
+      const y = agentTrapLine(a.bag, lv(a, 'trapping'), dt * this.r.range(0.4, 0.8) * (charm ? 1.1 : 1), this.r);
       this.addXp(a, 'trapping', y.xp);
     } else {
       const s = this.r.chance(0.45) ? seasonSkill(this.g) : this.r.pick(GATHER_SKILLS);

@@ -14,7 +14,8 @@ import { floorPalette } from '../game/dungeon';
 import { itemColor } from '../game/sets';
 import { drawFieldSoil, fieldDrawables } from './field';
 import { warrenDrawables } from './trapping';
-import { TRAP_TIER } from '../data/trapping';
+import { raidLabel, raidedWarren } from '../game/raids';
+import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
 
 /** '#rrggbb' + alpha -> rgba() string. */
@@ -455,6 +456,9 @@ export class Renderer {
     }
     const wb = g.delve ? null : activeWorldBoss(g);
     if (wb) dot(wb.boss.x, wb.boss.y, '#ffb347', (6 + Math.sin(this.t * 5) * 2) * (full ? 1.5 : 1));
+    const rw = g.delve ? undefined : raidedWarren(g);
+    const rwr = rw === undefined ? undefined : g.world.warrens[rw];
+    if (rwr) dot(rwr.x + 0.5, rwr.y + 0.5, RAID_COLOR, (4 + Math.sin(this.t * 7) * 1.5) * (full ? 1.5 : 1));
     if (!g.delve) for (const s of g.p.snares ?? []) {
       const w = g.world.warrens[s.w];
       if (w) dot(w.x + 0.5, w.y + 0.5, '#e8c890', full ? 4 : 3);
@@ -707,6 +711,8 @@ export class Renderer {
           }
           this.badge(t.name, wr.x + 0.5, wr.y - 0.7, '#e8d8a8');
           this.badge(line, wr.x + 0.5, wr.y - 0.25, '#cfc6b0');
+          const rl = raidLabel(g, wr.i);
+          if (rl) this.badge(`${rl} · drive them off for the spoils`, wr.x + 0.5, wr.y - 1.15, RAID_COLOR);
         }
       }
     }
