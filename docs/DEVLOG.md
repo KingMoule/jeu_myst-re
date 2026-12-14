@@ -347,3 +347,11 @@
 - Hearthroot Mash glut fixed: cooks stop mashing while the post is flooded; field hands work mash into the commons
   rows for +1 crop (diag 3.2g → 16g). Trappers keep a rare critter good as a lucky charm; draughts wanted more widely.
   Tests: tests/trapping3.test.ts.
+
+## v0.39.0 — 2026-12-14 — Seasons 3.0: flourishes, remembered generosity, seasonal market fix
+- Festival keepsakes weave into seasonal flourishes (Garland Crown, Kiln Embers, Reed Lantern, Frost Halo): small
+  animated pixel accents and a nameplate glyph, woven and worn from the Realm panel. Optional `season.flair`.
+- Generous festival offerings are remembered: witnesses warm to the giver and say so (max 3 per festival, `fest.warm`),
+  and a successful festival toasts its most generous hand in chat and the Chronicle.
+- Sapgold Bead left its vendor floor (12g → ~24–46g; tonic 34g → ~63–135g): fewer agent finds, tonics used offline,
+  alchemists favour the season brew, fair-price bid caps, bids inform beliefs. Tests: tests/seasons3.test.ts.
