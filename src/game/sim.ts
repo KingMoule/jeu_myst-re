@@ -1152,6 +1152,8 @@ export class Sim {
       if (cl >= 22 && a.gold > 300) needs.food_fenjerky = 2;
       // veterans pack a hearty roast too (otherwise only crafters' luck would ever move it)
       if (cl >= 46 && a.gold > 2000) needs.food_gourdfeast = 2;
+      // mid-levels with coin to spare buy a harvest pie or two (cooks otherwise had no steady buyer for it)
+      if (cl >= 18 && cl < 40 && a.gold > 500) needs.food_harvestpie = 1;
       if (cl >= 10 && cl < 30 && a.gold > 200) needs.pot_quillguard = 1;
       if (cl >= 36 && a.gold > 1000) needs.pot_emberhide = 1;
       // a pepperfire tonic for the long fights in the Ashen Reach (the trappers' lures compete for the peppers)
