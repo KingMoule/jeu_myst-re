@@ -473,3 +473,9 @@
 - Banners: 4 wave frames (columns ripple and shade), swallow tail, gold emblem; the left one of a pair is mirrored.
 - Tests: tests/props.test.ts (banner frames keep the pole at the anchor; the light height matches the lantern).
 
+
+## v0.49.0 — 2026-12-14 — Polish: the current goal points the way
+- A calm gold ground ring and bobbing chevron mark the onboarding goal's target (tree, vein, pond, herbs, monster or
+  town station); off screen, an edge arrow with name and distance points to it and stays clear of the HUD. 3D,
+  classic 2D and phones; Settings toggle (optional `settings.goalMarker`, default on). Pure `goalmarker.ts`.
+- Small, rate-limited "+N Skill xp" popups for XP gains. Tests: tests/goalmarker.test.ts.
