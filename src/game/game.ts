@@ -17,6 +17,7 @@ import { playerWear } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
+import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { applyAttunements, attuneDamageTakenMul, attuneHitMul, attuneOnKill, monsterSlowMul, onTechnique, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 
@@ -353,6 +354,7 @@ export class Game {
       accent: sp.def.accent,
     };
     maybeElite(this.r, m);
+    seasonalMonster(this, m);
     sp.alive++;
     this.monsters.push(m);
     return m;
@@ -1088,6 +1090,7 @@ export class Game {
       }
     this.sim.update(dt);
     worldBossTick(this, dt);
+    seasonTick(this);
     delveSimTick(this, dt);
     this.history.tick();
   }
@@ -1174,6 +1177,7 @@ export class Game {
           a.timer = 0;
           const dbl = (this.r.chance(this.stats.gatherYield / 100) ? 2 : 1) + powerHarvestBonus(this);
           addMat(p.inv, n.def.yields, dbl);
+          seasonalGather(this, 'player', n.def.skill, n.def.yields, 1, { x: n.x + 0.5, y: n.y - 0.2 });
           this.p.stats.gathered += dbl;
           this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[n.def.yields].name}`, MAT[n.def.yields].color);
           this.addXp(n.def.skill, n.def.xp);

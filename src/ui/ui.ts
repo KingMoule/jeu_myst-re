@@ -2,6 +2,7 @@ import { ProfilePanel } from './profile';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
 import { updateWorldBossHud, worldBossRealmHtml } from './worldboss';
+import { seasonRealmHtml, updateSeasonHud } from './seasons';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
@@ -83,7 +84,7 @@ export class UI {
     </div>
     <div id="rift" class="frame" style="display:none"></div>
     <div id="wboss" class="frame" style="display:none"></div>
-    <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><div class="zone title" id="zone"></div><div class="dim" id="online" style="text-align:center;font-size:11px"></div></div>
+    <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><div class="zone title" id="zone"></div><div class="dim" id="online" style="text-align:center;font-size:11px"></div><div id="season" style="text-align:center;font-size:11px;cursor:help"></div></div>
     <div id="menubar">
       <button data-open="inv" title="Bags (B)">🎒<span class="k">B</span></button>
       <button data-open="char" title="Character (C)">🛡<span class="k">C</span></button>
@@ -381,6 +382,7 @@ export class UI {
     $('#zone').innerHTML = g.delve ? g.zoneName() : `${z.name}${z.id ? ` <span class="dim" style="font-size:11px">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
     const on = g.s.agents.filter((a) => a.online).length;
     $('#online').textContent = `${on + 1} adventurers online`;
+    updateSeasonHud(g, $('#season'));
     this.mapTimer -= 0.1;
     if (this.mapTimer <= 0) {
       this.mapTimer = 0.25;
@@ -725,7 +727,7 @@ export class UI {
     let body = '';
     if (this.realmTab === 'online') {
       const on = agents.filter((a) => a.online).sort((a, b) => g.sim.combatLevel(b) - g.sim.combatLevel(a));
-      body = `${worldBossRealmHtml(g)}<table><tr><th>Name</th><th>Combat</th><th>Total</th><th>Style</th><th>Doing</th><th>Where</th></tr>
+      body = `${seasonRealmHtml(g)}${worldBossRealmHtml(g)}<table><tr><th>Name</th><th>Combat</th><th>Total</th><th>Style</th><th>Doing</th><th>Where</th></tr>
         <tr class="me"><td>${escapeHtml(g.p.name)}</td><td>${g.level('combat')}</td><td>${totalLevel(g.p.xp)}</td><td>—</td><td>—</td><td>${ZONES[g.world.zoneAt(g.p.x, g.p.y)].name}</td></tr>
         ${on.map((a) => `<tr><td>${guildTagHtml(g, a.name, a.id)}<span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span title="In a party" style="color:${g.sim.parties.colorOf(a.id)}">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
     } else if (this.realmTab === 'top') {

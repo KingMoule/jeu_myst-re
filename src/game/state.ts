@@ -9,6 +9,7 @@ import type { EconHistory } from './history';
 import type { ChronicleState } from './chronicle';
 import type { WorldBossSave } from './worldboss';
 import type { AgentSpec, CornersSave } from './merchants';
+import type { SeasonSave } from './seasons';
 
 export const SAVE_VERSION = 1;
 export const INV_SIZE = 40;
@@ -208,6 +209,8 @@ export interface GameState {
   chronicle?: ChronicleState;
   /** World boss schedule cursor and kill log (optional; filled lazily by ensureWorldBoss). */
   worldBoss?: WorldBossSave;
+  /** Last season turn the realm has handled (optional; filled lazily by ensureSeason). */
+  season?: SeasonSave;
   /** Adventurer guilds (optional; filled by migrate() for older saves). */
   guilds?: GuildsSave;
   /** Merchant market corners: the one running, cooldown and recent outcomes (optional; merchants.ts). */
