@@ -613,3 +613,13 @@
 - The order book keeps a per-material index (same orders, same order; rebuilt if the book changes outside market.ts)
   and price averages are remembered per instant: catch-up ~17% cheaper, byte-identical realm afterwards.
   tests/perf1.test.ts: live ticks and a 12h catch-up against generous budgets.
+
+## v0.63.0 — 2026-12-14 — Monsters 2.0: behaviours and respawning camps (serves: monsters/map, adventurers)
+- Behaviours (runtime only): `pack` kin within 7 tiles join when one is hit (howl fx); `skittish` bolt once under 30%
+  HP and come back mended; `ambush` lie hidden (shrunk, dimmed, no tag) and strike first ×1.6. Given to wolf, husk,
+  raider / boar, imp / lurker, golem, stalker.
+- ~3 camps per wild zone (own seeded stream, nothing else moves): 3 members + a leader (+2 lv, ×2.5 HP); 4 new
+  camp-only kinds (Thicket Whelp, Mud Gulper, Ember Skulk, Drift Lurker). A clear is announced, contributors (≥15%)
+  get a cache (gold, zone materials, 60% gear); camps return after 600-900s. Banner/fire props, badge when near.
+- Adventurers form crews of up to 3 to clear camps (150s realm-wide gap) and talk about it. Optional save field
+  `camps` (respawn timers) repaired on load. Diag: camp caches ~2.2k g vs 1.25M monster gold. tests/monsters2.test.ts.
