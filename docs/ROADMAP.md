@@ -6,6 +6,17 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.41.2 — Flaky seasons3 Sapgold test pinned (Math.random + Date.now mocked). Watch for other tests that
   build a realm without pinning both.
 
+## Owner priorities (2026-12-14): see docs/SESSION_PROTOCOL.md "Owner priorities"
+- [ ] Perf 1: a frame-cost probe (`?perf` overlay: update/sim/render ms, draw calls, entities) and a headless sim
+  benchmark test with a budget per agent; fix the top hot spots it shows.
+- [ ] Perf 2: 3D draw calls (merge static decor per chunk, skip far/occluded instances), fewer per-frame allocations.
+- [ ] Population 1: raise the realm's adventurer count and peak online count in steps (with Perf 1 budgets and a diag
+  run each step); new arrivals spread over all zones.
+- [ ] Adventurers × monsters: hunting groups that clear monster camps together, adventurers answering world events
+  and helping a player in trouble; × map: travel between settlements/zones with visible purpose.
+- [ ] Monsters: new kinds and behaviours per zone (packs, ranged, fleeing, ambush), camps that respawn.
+- [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
+
 ## Parked (owner decision: do NOT start until the owner says so)
 - [ ] Shared world with a few friends. The owner picked this option on 2026-12-14, for later: one authoritative world
   on a small server (Cloudflare Workers + a Durable Object running the sim, agents and market server-side, catch-up on

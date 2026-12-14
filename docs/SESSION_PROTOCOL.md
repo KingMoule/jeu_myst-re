@@ -36,6 +36,23 @@ never-ending, save compatibility, immutable content IDs).
   scenario tests that drive `Game`/`Sim` headlessly (new player flow, combat, gathering, crafting, market, save/load,
   offline catch-up, long simulations) and fixes what it finds.
 
+### Owner priorities (2026-12-14, standing until the owner changes them)
+The owner asked for non-stop development (cloud sessions now run every hour, around the clock) across all of these.
+Spread each session's items over them, and say in the DEVLOG which one each item serves:
+1. **Content and features**: new systems, zones, skills, items, events, bosses (horizontal first).
+2. **Graphics and the general look**: the Polish lane below.
+3. **Performance / FPS**: measure before and after (per-frame cost of `Game.update`, `Sim` and `Renderer.render`;
+   sim tick budgets in tests). Cut draw calls, allocations and per-frame work in the 3D view; spatial hashing;
+   cheaper offline catch-up. Never trade away correctness or the look.
+4. **More simulated adventurers, interacting more with the game**: more of them online, doing more with the map, the
+   monsters and the economy (hunting together, clearing camps, escorting, defending, exploring, trading, reacting to
+   the player and to events). Grow the population only as fast as performance (3) and the economy (diag) allow.
+5. **Economy, map and monsters**: deeper economy loops, a larger and more varied world, more monster kinds and
+   behaviours.
+NIGHT mode: every session includes at least one item from 3 or 4 (alternate them), plus QA and Polish.
+A local `/dev` session may run at the same time (it usually takes the graphics/FPS work that needs a real browser):
+rebase before merging; version and docs conflicts are expected and easy.
+
 ### Polish lane (owner request, 2026-12-14: constant improvement of the graphics, the UI/UX and the general look)
 - Every session ships polish. Graphics: 3D models, lighting, materials, effects, animation, camera feel. UI/UX: panel
   layout, readability, typography, icons, tooltips, feedback on actions, onboarding, flows that take too many clicks,
