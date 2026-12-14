@@ -118,7 +118,7 @@ export const SPONSOR_BOND = 2;
  * The cooldown is shared with the player's; on average one tries every AGENT_SPONSOR_MEAN seconds of eligible time.
  */
 export const AGENT_SPONSOR_GOLD = 4 * SPONSOR_FEE;
-const AGENT_SPONSOR_MEAN = 6 * 3600;
+const AGENT_SPONSOR_MEAN = 12 * 3600;
 /** Ledger sink for fees paid by adventurers (the player's stay under `sponsorship`). */
 export const AGENT_SPONSOR_SINK = 'sponsorship (adventurers)';
 
