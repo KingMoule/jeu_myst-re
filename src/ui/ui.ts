@@ -18,7 +18,7 @@ import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancel
 import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
 import { GRAND_PATRON, PATRONS, REP_TIERS, SECRET_TIER, bestGearCandidate, contractTitle, gearTitle, grandDeliver, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerReward, repOf, repTier } from '../game/contracts';
-import { DELVE_NAME, biomeFor, beginDelve, biomeLabel } from '../game/dungeon';
+import { DELVE_MODS, DELVE_NAME, SIGIL, biomeFor, beginDelve, biomeLabel, isSigil, ownedSigils, sigilBiome } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
@@ -1177,6 +1177,7 @@ export class UI {
       ['Planks', ['plank_pine', 'plank_oak', 'plank_ash', 'plank_iron']],
       ['Food', ['food_minnow', 'food_trout', 'food_pike', 'food_glow']],
       ['Monster parts', ['hide', 'essence', 'cinder', 'frost_shard', 'rift_ember']],
+      ['The Hollow Stair', ['warden_shard', 'sigil_gloam', 'sigil_thorn', 'sigil_gilt']],
     ];
     const list = groups
       .map(
@@ -1340,22 +1341,42 @@ export class UI {
     return close;
   }
 
-  /** Entering the Hollow Stair with a checkpoint unlocked: pick where to begin. */
+  /** Entering the Hollow Stair with a checkpoint unlocked or a sigil in the bags: pick where to begin, and how. */
   delveChoice(depths: number[]) {
     const g = this.g;
     if (g.delve || document.querySelector('.delve-choice')) return;
-    const btn = (d: number) => `<button data-depth="${d}" ${d > 1 ? 'class="primary"' : ''}>Depth ${d}<br><span class="dim" style="font-size:11px">${escapeHtml(biomeLabel(biomeFor(d)))}</span></button>`;
+    const sigils = ownedSigils(g);
+    let pick = '';
+    const btn = (d: number) => `<button data-depth="${d}" ${d > 1 ? 'class="primary"' : ''}>Depth ${d}<br><span class="dim" style="font-size:11px" data-biome="${d}">${escapeHtml(biomeLabel(biomeFor(d)))}</span></button>`;
+    const sig = (id: string, label: string, color: string, tip: string) =>
+      `<label class="row" style="gap:6px;align-items:flex-start;margin:3px 0" title="${escapeHtml(tip)}"><input type="radio" name="dsig" value="${id}" ${id === '' ? 'checked' : ''}><span style="color:${color}">${label}</span></label>`;
+    const sigilHtml = sigils.length
+      ? `<p class="dim" style="margin-bottom:4px">Break a sigil at the threshold? It is spent, and the whole descent bends into its biome.</p>
+        ${sig('', 'No sigil — the Stair as it is', '#cccccc', '')}
+        ${sigils.map((x) => sig(x.id, `${MAT[x.id].icon} ${escapeHtml(MAT[x.id].name)} ×${x.qty} — ${escapeHtml(SIGIL[x.id].biome.name)} · ${escapeHtml(DELVE_MODS[SIGIL[x.id].mod].name)}`, MAT[x.id].color, MAT[x.id].desc)).join('')}`
+      : '';
     this.modal(
       `<h2 class="title delve-choice">Descend into ${DELVE_NAME}</h2>
-      <p class="dim">Where do you begin? Checkpoints are unlocked every five depths.</p>
-      <div class="row" style="gap:8px">${depths.map(btn).join('')}<span class="spacer"></span><button data-no>Not now</button></div>`,
+      ${depths.length > 1 ? '<p class="dim">Where do you begin? Checkpoints are unlocked every five depths.</p>' : ''}
+      ${sigilHtml}
+      <div class="row" style="gap:8px;margin-top:8px">${depths.map(btn).join('')}<span class="spacer"></span><button data-no>Not now</button></div>`,
       (m, close) => {
         ($('[data-no]', m) as HTMLElement).onclick = close;
+        m.querySelectorAll<HTMLInputElement>('input[name="dsig"]').forEach(
+          (r) =>
+            (r.onchange = () => {
+              pick = r.value;
+              m.querySelectorAll<HTMLElement>('[data-biome]').forEach((el) => {
+                const d = +el.dataset.biome!;
+                el.textContent = biomeLabel(isSigil(pick) ? sigilBiome(d, pick) : biomeFor(d));
+              });
+            }),
+        );
         m.querySelectorAll<HTMLElement>('[data-depth]').forEach(
           (b) =>
             (b.onclick = () => {
               close();
-              beginDelve(g, +b.dataset.depth!);
+              beginDelve(g, +b.dataset.depth!, pick || undefined);
             }),
         );
       },

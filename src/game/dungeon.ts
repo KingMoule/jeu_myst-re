@@ -14,6 +14,8 @@ import { rollSpecialDrop } from './sets';
 import { maybeElite } from './elites';
 import type { Fx, Floater, Game, GroundLoot, Monster, Projectile } from './game';
 import type { AgentState } from './state';
+import { MAT } from '../data/items';
+import { countMat, removeMat } from './inventory';
 import { MAP_H, MAP_W, TOWN_R, TOWN_X, TOWN_Y, World } from './world';
 
 export const DELVE_NAME = 'the Hollow Stair';
@@ -55,6 +57,8 @@ export interface DelveRun {
   wardenId: number;
   stairsOpen: boolean;
   chestOpened: boolean;
+  /** A sigil broken at the threshold: every floor of the run is its biome + modifier instead of the band's. */
+  sigil?: SigilId;
   /** The overworld, stashed while the player is below. */
   over: { world: World; monsters: Monster[]; loot: GroundLoot[]; projectiles: Projectile[]; floaters: Floater[]; fx: Fx[] };
 }
@@ -74,7 +78,7 @@ export const depthIlvl = (depth: number) => depthLevel(depth) + 2 + Math.floor(d
 // ------------------------------------------------------------------ biomes + modifiers (every 5 floors)
 /** Floors per band; every band boundary (5, 10, 15...) is also a checkpoint. */
 export const BAND = 5;
-export type DelveModId = 'none' | 'bloodtithe' | 'hoard' | 'lightless' | 'mending' | 'quickened' | 'teeming' | 'omen';
+export type DelveModId = 'none' | 'bloodtithe' | 'hoard' | 'lightless' | 'mending' | 'quickened' | 'teeming' | 'omen' | 'hoarddark' | 'wrathward' | 'gildtithe';
 export interface DelveMod {
   id: DelveModId;
   name: string;
@@ -89,6 +93,10 @@ export const DELVE_MODS: Record<DelveModId, DelveMod> = {
   quickened: { id: 'quickened', name: 'Quickened', desc: 'Creatures move a third faster.' },
   teeming: { id: 'teeming', name: 'Teeming Halls', desc: 'More creatures haunt every hall, each worth a little more experience.' },
   omen: { id: 'omen', name: 'Wardens\' Omen', desc: 'Wardens are far tougher, and their spoils far finer.' },
+  // sigil-only modifiers (never rolled for a band)
+  hoarddark: { id: 'hoarddark', name: 'Hoarded Dark', desc: 'Creatures are a quarter hardier, but every chest holds two extra treasures and all loot is richer.' },
+  wrathward: { id: 'wrathward', name: 'Wrathful Wardens', desc: 'Wardens are far fiercer, but each sheds extra splinters and an extra treasure.' },
+  gildtithe: { id: 'gildtithe', name: 'Gilded Tithe', desc: 'Creatures strike a fifth harder, but drop twice the gold, and chests spill over with coin.' },
 };
 const MOD_ROLL: DelveModId[] = ['bloodtithe', 'hoard', 'lightless', 'mending', 'quickened', 'teeming', 'omen'];
 
@@ -141,7 +149,36 @@ export const biomeLabel = (b: Biome) => (b.mod.id === 'none' ? b.def.name : `${b
 const palettes = new WeakMap<World, Record<number, string>>();
 /** Tile colour overrides of a delve floor world (renderer). */
 export const floorPalette = (w: World) => palettes.get(w);
-const modRarity = (b: Biome) => (b.mod.id === 'lightless' ? 0.3 : b.mod.id === 'omen' ? 0.2 : 0);
+const modRarity = (b: Biome) => (b.mod.id === 'lightless' ? 0.3 : b.mod.id === 'omen' ? 0.2 : b.mod.id === 'hoarddark' ? 0.25 : b.mod.id === 'wrathward' ? 0.15 : 0);
+
+// ------------------------------------------------------------------ sigils (keys to a stranger descent)
+export type SigilId = 'sigil_gloam' | 'sigil_thorn' | 'sigil_gilt';
+export interface SigilDef {
+  id: SigilId;
+  biome: BiomeDef;
+  mod: DelveModId;
+  /** Per-floor survival penalty for simulated delvers. */
+  risk: number;
+}
+/** Strongest first. Each sigil opens its own biome, found nowhere else on the Stair. */
+export const SIGILS: SigilDef[] = [
+  { id: 'sigil_gilt', mod: 'gildtithe', risk: 0.03, biome: { id: 'gildsepulchre', name: 'Gilded Sepulchre', floor: '#4a4230', wall: '#2e2818', rock: '#0c0a04', torch: '255,215,110' } },
+  { id: 'sigil_thorn', mod: 'wrathward', risk: 0.04, biome: { id: 'thornwake', name: 'Thornwake Barrow', floor: '#3e2f2f', wall: '#261a1a', rock: '#0a0505', torch: '255,90,90' } },
+  { id: 'sigil_gloam', mod: 'hoarddark', risk: 0.025, biome: { id: 'gloamwell', name: 'Gloamwell Deeps', floor: '#2a2f3e', wall: '#171b28', rock: '#05060a', torch: '120,140,255' } },
+];
+export const SIGIL: Record<SigilId, SigilDef> = Object.fromEntries(SIGILS.map((d) => [d.id, d])) as Record<SigilId, SigilDef>;
+export const isSigil = (id: string | undefined): id is SigilId => !!id && id in SIGIL;
+/** The biome of a sigiled floor: the sigil's own, whatever the band. */
+export function sigilBiome(depth: number, sigil: SigilId): Biome {
+  const d = SIGIL[sigil];
+  return { band: depthBand(depth), def: d.biome, mod: DELVE_MODS[d.mod] };
+}
+/** Sigils in the player's bags (strongest first). */
+export function ownedSigils(g: Game): { id: SigilId; qty: number }[] {
+  return SIGILS.map((d) => ({ id: d.id, qty: countMat(g.p.inv, d.id) })).filter((x) => x.qty > 0);
+}
+/** Splinters a slain warden sheds. */
+export const wardenShards = (depth: number, mod: DelveModId) => 1 + (depth >= 10 ? 1 : 0) + (mod === 'wrathward' ? 2 : 0);
 
 // ------------------------------------------------------------------ checkpoints
 /** Deepest checkpoint unlocked (a multiple of BAND, 0 = none). */
@@ -180,7 +217,7 @@ export function delveEntrance(w: World): [number, number] {
 
 // ------------------------------------------------------------------ floor generation
 /** Build one floor. Pure and deterministic for (depth, runSeed). */
-export function generateFloor(depth: number, runSeed: number): DelveFloor {
+export function generateFloor(depth: number, runSeed: number, sigil?: SigilId): DelveFloor {
   const seed = (Math.imul(runSeed ^ 0x5bd1e995, 31) + depth * 7919) >>> 0;
   const r = new RNG(seed);
   const N = MAP_W * MAP_H;
@@ -270,7 +307,7 @@ export function generateFloor(depth: number, runSeed: number): DelveFloor {
     const n = rm.w >= 9 ? 2 : 1;
     for (let k = 0; k < n; k++) w.decor.push({ x: rm.x + Math.round(((k + 1) * rm.w) / (n + 1)) - 0.5, y: rm.y - 0.6, kind: 'lamp' });
   }
-  const biome = biomeFor(depth);
+  const biome = sigil && SIGIL[sigil] ? sigilBiome(depth, sigil) : biomeFor(depth);
   palettes.set(w, { [DT_FLOOR]: biome.def.floor, [DT_WALL]: biome.def.wall, [DT_ROCK]: biome.def.rock });
   return { depth, seed, world: w, rooms, start, stairs, chest, wardenRoom, biome };
 }
@@ -375,6 +412,14 @@ function applyMod(m: Monster, mod: DelveModId, warden: boolean) {
   else if (mod === 'omen' && warden) {
     m.hp = m.maxHp = Math.round(m.maxHp * 1.6);
     m.xp = Math.round(m.xp * 1.5);
+  } else if (mod === 'hoarddark') m.hp = m.maxHp = Math.round(m.maxHp * 1.25);
+  else if (mod === 'wrathward' && warden) {
+    m.hp = m.maxHp = Math.round(m.maxHp * 1.8);
+    m.dmg *= 1.25;
+    m.xp = Math.round(m.xp * 1.5);
+  } else if (mod === 'gildtithe') {
+    m.dmg *= 1.2;
+    m.gold = Math.round(m.gold * 2);
   }
 }
 
@@ -416,16 +461,18 @@ function recordDepth(g: Game, depth: number) {
   }
 }
 
-export function enterDelve(g: Game, depth = 1, runSeed = (g.r.next() * 2 ** 31) >>> 0): DelveRun {
+export function enterDelve(g: Game, depth = 1, runSeed = (g.r.next() * 2 ** 31) >>> 0, sigil?: SigilId): DelveRun {
   if (g.delve) return g.delve;
   const over = { world: g.world, monsters: g.monsters, loot: g.loot, projectiles: g.projectiles, floaters: g.floaters, fx: g.fx };
   for (const m of over.monsters) if (m.target === 'player') m.target = null;
-  const run: DelveRun = { depth, runSeed, floor: generateFloor(depth, runSeed), wardenId: -1, stairsOpen: false, chestOpened: false, over };
+  const run: DelveRun = { depth, runSeed, floor: generateFloor(depth, runSeed, sigil), wardenId: -1, stairsOpen: false, chestOpened: false, over };
+  if (sigil) run.sigil = sigil;
   g.delve = run;
   g.p.inDelve = true;
   g.openStation = null;
   g.emit('station', null);
   setFloor(g, run);
+  if (sigil) g.system(`You break the ${MAT[sigil].name} at the threshold. The stair bends somewhere it should not go.`, MAT[sigil].color);
   g.system(`You descend into ${DELVE_NAME}. Depth ${depth}. Slay the warden to open the way down.`, '#c9a0ff');
   announceBiome(g, run.floor.biome);
   recordDepth(g, depth);
@@ -433,9 +480,15 @@ export function enterDelve(g: Game, depth = 1, runSeed = (g.r.next() * 2 ** 31) 
   return run;
 }
 
-/** Player-facing entry: begin at depth 1 or at an unlocked checkpoint (anything else falls back to depth 1). */
-export function beginDelve(g: Game, depth: number): DelveRun {
-  return enterDelve(g, startDepths(g).includes(depth) ? depth : 1);
+/**
+ * Player-facing entry: begin at depth 1 or at an unlocked checkpoint (anything else falls back to depth 1). A sigil
+ * from the bags is spent at the threshold and bends the whole run into its biome; without one in the bags it is ignored.
+ */
+export function beginDelve(g: Game, depth: number, sigil?: string): DelveRun {
+  if (g.delve) return g.delve;
+  const use = isSigil(sigil) && removeMat(g.p.inv, sigil, 1) ? sigil : undefined;
+  if (use) g.emit('inv');
+  return enterDelve(g, startDepths(g).includes(depth) ? depth : 1, undefined, use);
 }
 
 export function descend(g: Game): boolean {
@@ -443,16 +496,16 @@ export function descend(g: Game): boolean {
   if (!run || !run.stairsOpen) return false;
   run.depth++;
   const prevBand = run.floor.biome.band;
-  run.floor = generateFloor(run.depth, run.runSeed);
+  run.floor = generateFloor(run.depth, run.runSeed, run.sigil);
   setFloor(g, run);
   g.system(`Depth ${run.depth}. The air grows colder.`, '#c9a0ff');
-  if (run.floor.biome.band !== prevBand) announceBiome(g, run.floor.biome);
+  if (run.floor.biome.band !== prevBand && !run.sigil) announceBiome(g, run.floor.biome);
   recordDepth(g, run.depth);
   return true;
 }
 
 function announceBiome(g: Game, b: Biome) {
-  if (b.band === 0) return;
+  if (b.band === 0 && b.mod.id === 'none') return;
   g.system(`You enter the ${b.def.name}. ${b.mod.name}: ${b.mod.desc}`, '#c9a0ff');
   g.toast(biomeLabel(b), '#c9a0ff');
 }
@@ -499,6 +552,12 @@ export function onDelveKill(g: Game, m: Monster, credited: boolean) {
     g.dropLoot(m.x, m.y, { kind: 'item', item: it }, 0);
     const sp = rollSpecialDrop(g.r, depthIlvl(run.depth), 'warden', g.stats.magicFind);
     if (sp) g.dropLoot(m.x + 0.4, m.y + 0.4, { kind: 'item', item: sp }, 0);
+    const mod = run.floor.biome.mod.id;
+    g.dropLoot(m.x - 0.4, m.y + 0.3, { kind: 'mat', id: 'warden_shard', qty: wardenShards(run.depth, mod) }, 0);
+    if (mod === 'wrathward') {
+      const extra = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth) + 0.5 + modRarity(run.floor.biome));
+      g.dropLoot(m.x - 0.4, m.y - 0.4, { kind: 'item', item: extra }, 0);
+    }
   }
 }
 
@@ -507,14 +566,15 @@ export function openChest(g: Game) {
   if (!run || run.chestOpened) return;
   run.chestOpened = true;
   const [cx, cy] = run.floor.chest;
-  const n = Math.min(5, 2 + Math.floor(run.depth / 5)) + (run.floor.biome.mod.id === 'hoard' ? 2 : 0);
+  const cmod = run.floor.biome.mod.id;
+  const n = Math.min(5, 2 + Math.floor(run.depth / 5)) + (cmod === 'hoard' || cmod === 'hoarddark' ? 2 : 0);
   for (let i = 0; i < n; i++) {
     const it = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth) + modRarity(run.floor.biome));
     g.dropLoot(cx + 0.5 + g.r.range(-0.8, 0.8), cy + 1.2 + g.r.range(-0.3, 0.5), { kind: 'item', item: it }, 0);
   }
   const sp = rollSpecialDrop(g.r, depthIlvl(run.depth), 'chest', g.stats.magicFind);
   if (sp) g.dropLoot(cx + 0.5, cy + 1.6, { kind: 'item', item: sp }, 0);
-  g.dropLoot(cx + 0.5, cy + 1.3, null, Math.round(depthLevel(run.depth) * 4 * g.r.range(0.8, 1.3)));
+  g.dropLoot(cx + 0.5, cy + 1.3, null, Math.round(depthLevel(run.depth) * 4 * g.r.range(0.8, 1.3) * (cmod === 'gildtithe' ? 3 : 1)));
   g.addFx('death', cx + 0.5, cy + 0.5);
   g.emit('sfx', 'loot', 2);
 }
@@ -566,7 +626,7 @@ export function delveTick(g: Game, dt: number) {
       pending.delete(g);
       if (k === 'entrance') {
         // with a checkpoint unlocked the UI asks where to begin; headless (no listener) starts at depth 1
-        if (startDepths(g).length > 1 && g.hasListener('delveChoice')) g.emit('delveChoice', startDepths(g));
+        if ((startDepths(g).length > 1 || ownedSigils(g).length) && g.hasListener('delveChoice')) g.emit('delveChoice', startDepths(g));
         else enterDelve(g);
       }
       else if (k === 'up') leaveDelve(g);
@@ -638,12 +698,12 @@ export function floorSurvival(combatLevel: number, depth: number): number {
   return clamp(0.97 - (depthLevel(depth) - combatLevel) * 0.035, 0.05, 0.97);
 }
 
-/** Abstract delve for an agent: returns the depth reached and whether they died there. */
-export function simulateDelve(r: RNG, combatLevel: number): { depth: number; died: boolean } {
+/** Abstract delve for an agent: returns the depth reached and whether they died there. `risk` lowers each floor's odds. */
+export function simulateDelve(r: RNG, combatLevel: number, risk = 0): { depth: number; died: boolean } {
   const goal = Math.max(1, Math.round(((combatLevel - 2) / 3) * r.range(0.7, 1.4)) + r.int(0, 2));
   let depth = 1;
   for (;;) {
-    if (!r.chance(floorSurvival(combatLevel, depth))) return { depth, died: true };
+    if (!r.chance(Math.max(0.05, floorSurvival(combatLevel, depth) - risk))) return { depth, died: true };
     if (depth >= goal) return { depth, died: false };
     depth++;
   }
@@ -661,6 +721,16 @@ const DELVE_LINES_DIED = [
   'depth {d} ate me alive. the torches lie, it is darker than it looks',
 ];
 const DELVE_LINES_RECORD = ['new personal best on the Hollow Stair: depth {d}!', 'depth {d}! deepest I have ever been'];
+/** Sigil runs: {s} = sigil, {b} = its biome, {d} = depth, {r} = what they brought back. */
+const SIGIL_LINES_OK = [
+  'broke a {s} at the Stair. {b}, down to depth {d}. came back with {r}',
+  'the {b} is real. depth {d}, and I walked out with {r}',
+  'that {s} was worth every coin: depth {d} in the {b}, {r}',
+];
+const SIGIL_LINES_DIED = [
+  'wasted a {s}. the {b} had me on depth {d}',
+  'the {b} is no joke. died on depth {d}, sigil and all',
+];
 
 /** Every minute or so an online adventurer may make an abstract run down the Stair. */
 export function delveSimTick(g: Game, dt: number) {
@@ -673,14 +743,78 @@ export function delveSimTick(g: Game, dt: number) {
   agentDelve(g, g.r.pick(cands), g.r);
 }
 
-export function agentDelve(g: Game, a: AgentState, r: RNG): { depth: number; died: boolean } {
-  const res = simulateDelve(r, g.sim.combatLevel(a));
+/** Offline catch-up: an online adventurer may make a run during a coarse step of `step` seconds (about the live rate). */
+export function delveCoarse(g: Game, a: AgentState, r: RNG, step: number) {
+  if (g.sim.combatLevel(a) < 8 || !r.chance(Math.min(0.4, step / 9000))) return;
+  agentDelve(g, a, r);
+}
+
+/**
+ * The sigils an adventurer of this level and purse keeps for their next descents (fighters only): a favourite among
+ * those they can afford (stable per adventurer), plus a cheap Gloam Sigil on the side when the market undervalues it.
+ */
+export function agentSigilWants(a: AgentState, cl: number): SigilId[] {
+  const ok = SIGILS.filter((d) => (d.id === 'sigil_gilt' ? cl >= 40 && a.gold > 2200 : d.id === 'sigil_thorn' ? cl >= 28 && a.gold > 1200 : cl >= 14 && a.gold > 500));
+  if (!ok.length) return [];
+  let h = 0;
+  for (let i = 0; i < a.id.length; i++) h = (h * 31 + a.id.charCodeAt(i)) >>> 0;
+  const fav = ok[h % ok.length].id;
+  const cheap = (a.beliefs.sigil_gloam ?? MAT.sigil_gloam.baseValue) < MAT.sigil_gloam.baseValue * 0.75;
+  return fav !== 'sigil_gloam' && cheap ? [fav, 'sigil_gloam'] : [fav];
+}
+
+export interface AgentDelveResult {
+  depth: number;
+  died: boolean;
+  sigil?: SigilId;
+  shards: number;
+  gold: number;
+  item?: string;
+}
+
+export function agentDelve(g: Game, a: AgentState, r: RNG): AgentDelveResult {
+  const cl = g.sim.combatLevel(a);
+  // a sigil in the bag is spent on the run (strongest first)
+  const sd = SIGILS.find((d) => (a.bag[d.id] ?? 0) > 0);
+  if (sd) {
+    a.bag[sd.id]--;
+    if (a.bag[sd.id] <= 0) delete a.bag[sd.id];
+  }
+  const res = simulateDelve(r, cl, sd?.risk ?? 0);
+  const out: AgentDelveResult = { ...res, shards: 0, gold: 0 };
   const prev = a.deepest ?? 0;
   const record = res.depth > prev;
   if (record) a.deepest = res.depth;
   if (res.died) a.deaths++;
-  const lines = record && !res.died && prev > 0 ? DELVE_LINES_RECORD : res.died ? DELVE_LINES_DIED : DELVE_LINES_OK;
-  g.say(a.name, r.pick(lines).replace('{d}', String(res.depth)), 'world');
+  // every warden they felled may leave a splinter behind
+  const wardens = res.died ? res.depth - 1 : res.depth;
+  const mod = sd?.mod ?? 'none';
+  for (let d = 1; d <= wardens; d++) if (r.chance(0.18)) out.shards += 1 + (d >= 10 ? 1 : 0);
+  if (sd) {
+    out.sigil = sd.id;
+    if (mod === 'wrathward') out.shards += wardens;
+    if (mod === 'gildtithe') for (let d = 1; d <= wardens; d++) out.gold += depthLevel(d) * 3;
+    if (mod === 'hoarddark' && wardens > 0) {
+      const it = randomDrop(r, depthIlvl(wardens), 0, depthRarity(wardens) + 0.25);
+      g.sim.receiveItem(a, it);
+      out.item = it.name;
+    }
+  }
+  if (out.shards) a.bag.warden_shard = (a.bag.warden_shard ?? 0) + out.shards;
+  if (out.gold > 0) {
+    out.gold = Math.round(out.gold);
+    a.gold += out.gold;
+    g.ledger('in', 'delve', out.gold);
+  }
+  if (!g.sim.isQuiet) {
+    let line: string;
+    if (sd) {
+      const reward = out.item ? `[${out.item}]` : out.gold ? `${out.gold} gold` : out.shards ? `${out.shards} warden's splinter${out.shards > 1 ? 's' : ''}` : 'my life';
+      line = r.pick(res.died ? SIGIL_LINES_DIED : SIGIL_LINES_OK).replace('{s}', MAT[sd.id].name).replace('{b}', sd.biome.name).replace('{r}', reward);
+    } else line = r.pick(record && !res.died && prev > 0 ? DELVE_LINES_RECORD : res.died ? DELVE_LINES_DIED : DELVE_LINES_OK);
+    g.say(a.name, line.replace('{d}', String(res.depth)), 'world');
+  }
   if (record && res.depth >= 5) g.sim.recordDeed(a, `Reached depth ${res.depth} of the Hollow Stair`);
-  return res;
+  else if (sd && !res.died && res.depth >= 5) g.sim.recordDeed(a, `Walked the ${sd.biome.name} to depth ${res.depth}`);
+  return out;
 }
