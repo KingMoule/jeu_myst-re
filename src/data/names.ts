@@ -45,6 +45,7 @@ export const CHAT = {
   replyHi: ['hey {p}', 'hi {p}!', 'o/ {p}', 'welcome {p}', 'sup {p}'],
   replyQ: ['no idea tbh', 'try the trading post', 'just grind it out', 'depends on your build', 'ask in a rift lol', 'check the leaderboard', 'yes', 'nah', 'probably?'],
   newPlayer: ['new here, any tips?', 'hello! just started', 'first day, where do I go?'],
+  harvest: ['pulled {qty} {crop} out of the field, not bad', 'the field gave me {qty} {crop} today', 'anyone need {crop}? just harvested {qty}', 'back from the field with {qty} {crop}, my back hurts', '{qty} {crop}, all mine. the soil out there is good'],
   disenchant: ['broke down a {item} at the circle, {qty} motes', 'anyone else just disenchant every common drop?', '{item} -> motes. no regrets', 'the runestones ate my {item} lol'],
   enchantWin: ['finally got that {rarity} upgrade to stick!!', 'ascended my {item}, {rarity} now :D', 'the runes actually liked me today. {rarity} {item}', 'cost me a fortune in motes but {item} is {rarity} now'],
   enchantFail: ['ascend failed again. there go my motes', 'runestones hate me', 'another {op} fizzled... ugh'],

@@ -20,6 +20,7 @@ import { DELVE_NAME, biomeFor, beginDelve, biomeLabel } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
+import { bindField, fieldHtml, fieldTitle } from './field';
 import { ATTUNE_LEVEL_STEP, ATTUNE_TREES, attunePicks, attunePoints, attuneResetCost, pickAttunement, resetAttunements } from '../game/attune';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -67,6 +68,7 @@ export class UI {
     g.on('goals', () => (this.dirty.goals = true));
     g.on('station', (st: Station | null) => this.openStation(st));
     g.on('contracts', () => (this.dirty.station = true));
+    g.on('field', () => (this.dirty.station = true));
     g.on('delveChoice', (depths: number[]) => this.delveChoice(depths));
     for (const m of g.chat) this.appendChat(m);
   }
@@ -353,9 +355,15 @@ export class UI {
       if (this.dirty.goals) this.renderGoals();
       if (this.dirty.station && this.stationKind) this.renderStation();
     }
+    // growth timers tick on the Tilled Field panel
+    if (this.stationKind === 'field') {
+      this.fieldTimer -= dt;
+      if (this.fieldTimer <= 0) ((this.fieldTimer = 1), (this.dirty.station = true));
+    }
   }
 
   private realmTimer = 0;
+  private fieldTimer = 0;
   private mapTimer = 0;
   private updateHud() {
     const g = this.g;
@@ -788,6 +796,7 @@ export class UI {
     if (kind === 'vault') return this.renderVault();
     if (kind === 'contracts') return this.renderContracts();
     if (kind === 'runestone') return this.enchant.render();
+    if (kind === 'field') return bindField(this.stationShell(fieldTitle(g), fieldHtml(g)), g, () => (this.dirty.station = true));
     this.renderCrafting(kind as StationId);
   }
 
@@ -839,7 +848,7 @@ export class UI {
   private renderVendor() {
     const g = this.g;
     const stock = g.vendorStock()
-      .map((s) => `<div class="recipe"><span class="ic">${MAT[s.id].icon}</span><div style="flex:1">${MAT[s.id].name} <span class="dim">(heals ${MAT[s.id].heal})</span></div><span class="gold">${s.price}g</span><button data-b="${s.id}" data-n="1">Buy 1</button><button data-b="${s.id}" data-n="10">Buy 10</button></div>`)
+      .map((s) => `<div class="recipe"><span class="ic">${MAT[s.id].icon}</span><div style="flex:1">${MAT[s.id].name} <span class="dim">${MAT[s.id].heal ? `(heals ${MAT[s.id].heal})` : `(${MAT[s.id].desc})`}</span></div><span class="gold">${s.price}g</span><button data-b="${s.id}" data-n="1">Buy 1</button><button data-b="${s.id}" data-n="10">Buy 10</button></div>`)
       .join('');
     const rItems = playerRepairables(g);
     const rcost = playerRepairCost(g, rItems);

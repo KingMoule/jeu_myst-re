@@ -40,6 +40,7 @@ export function newGame(name: string, seed?: number): GameState {
       stash: new Array(STASH_TAB_SIZE).fill(null),
       stashTabs: 1,
       tonics: [],
+      plots: [],
       deepest: 0,
       checkpoint: 0,
     },
@@ -84,6 +85,7 @@ export function migrate(raw: any): GameState {
     else raw.player.stashNames = raw.player.stashNames.slice(0, raw.player.stashTabs).map(sanitizeTabName);
   }
   if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
+  if (!Array.isArray(raw.player.plots)) raw.player.plots = [];
   if (raw.player.attune !== undefined && (typeof raw.player.attune !== 'object' || raw.player.attune === null || Array.isArray(raw.player.attune))) delete raw.player.attune;
   if (!(raw.player.deepest >= 0)) raw.player.deepest = 0;
   // checkpoints arrived after depth records: grant the ones an older save already earned

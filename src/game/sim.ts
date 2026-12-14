@@ -22,6 +22,7 @@ import { withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { WB_TROPHY } from '../data/worldbosses';
+import { agentTendYield } from './farming';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -29,7 +30,8 @@ const SKIN = ['#f1c6a5', '#e0ac85', '#c68863', '#8d5a3b', '#5c3a24', '#f5d5b8'];
 
 const FOODS = ['food_minnow', 'food_trout', 'food_pike', 'food_glow'];
 /** Every gathering skill (data-driven: new gathering skills join automatically). */
-const GATHER_SKILLS: SkillId[] = SKILLS.filter((s) => s.kind === 'gathering').map((s) => s.id);
+// cultivation is tended on the Tilled Field (doFarm), not gathered from nodes
+const GATHER_SKILLS: SkillId[] = SKILLS.filter((s) => s.kind === 'gathering' && s.id !== 'cultivation').map((s) => s.id);
 /** Everything that heals when consumed, weakest first (food and draughts). */
 const HEALS: string[] = MATERIALS.filter((m) => m.heal).sort((x, y) => x.heal! - y.heal!).map((m) => m.id);
 const HEAL_POTIONS = ['pot_heal_1', 'pot_heal_2', 'pot_heal_3', 'pot_heal_4'];
@@ -120,10 +122,10 @@ export class Sim {
     const focus: Record<Personality, SkillId[]> = {
       grinder: ['combat'],
       hunter: ['combat', 'cooking'],
-      gatherer: ['logging', 'mining', 'fishing', 'herbalism'],
+      gatherer: ['logging', 'mining', 'fishing', 'herbalism', 'cultivation'],
       crafter: ['smithing', 'woodcraft', 'cooking', 'alchemy', 'enchanting'],
       merchant: ['fishing', 'cooking', 'herbalism', 'alchemy', 'enchanting'],
-      casual: ['combat', 'fishing'],
+      casual: ['combat', 'fishing', 'cultivation'],
     };
     for (const s of SKILLS) {
       const main = focus[personality].includes(s.id);
@@ -756,6 +758,10 @@ export class Sim {
       return;
     }
     if (pick === 'gather') {
+      if (this.r.chance(p === 'gatherer' || p === 'casual' ? 0.3 : 0.12) && g.world.stations.some((s) => s.id === 'field')) {
+        a.task = { kind: 'farm', until: now + this.r.range(150, 420) };
+        return;
+      }
       a.task = { kind: 'gather', until: now + this.r.range(200, 600) };
       this.agentDrinkTonic(a, 'gather');
       return;
@@ -837,7 +843,42 @@ export class Sim {
       case 'craft':
         this.doCraft(a, rt, dt);
         break;
+      case 'farm':
+        this.doFarm(a, rt, dt);
+        break;
     }
+  }
+
+  /** Tend the commons rows of the Tilled Field: walk there, work a while, then bag the harvest. */
+  private doFarm(a: AgentState, rt: Runtime, dt: number) {
+    const f = this.g.world.stations.find((s) => s.id === 'field');
+    if (!f) {
+      a.task.until = 0;
+      return;
+    }
+    const cx = f.bx + 3 + this.r.int(0, 2);
+    if (a.task.tx === undefined) {
+      // the commons rows are the right half of the field; stand among them
+      if (!this.walk(a, cx, f.by + this.r.int(0, 1))) {
+        a.task.until = 0;
+        return;
+      }
+      a.task.tx = cx;
+      rt.timer = 0;
+      return;
+    }
+    if (rt.path.length) return;
+    rt.timer += dt;
+    if (rt.timer < 20) return;
+    const y = agentTendYield(lv(a, 'cultivation'), rt.timer, this.r.next());
+    rt.timer = 0;
+    if (y.qty <= 0) return;
+    a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
+    this.addXp(a, 'cultivation', y.xp);
+    if (this.r.chance(0.08)) this.chat(a, 'harvest', { qty: y.qty, crop: y.crop.name });
+    if (this.bagCount(a) > 60) a.task.until = 0;
+    // shuffle to another row now and then
+    if (this.r.chance(0.3)) this.walk(a, cx, f.by + this.r.int(0, 1));
   }
 
   private doGather(a: AgentState, rt: Runtime, dt: number) {
@@ -1403,6 +1444,10 @@ export class Sim {
         if (!rcp) break;
         this.craftOnce(a, rcp);
       }
+    } else if ((p === 'gatherer' || p === 'casual') && this.r.chance(0.12)) {
+      const y = agentTendYield(lv(a, 'cultivation'), dt * this.r.range(0.5, 0.9), this.r.next());
+      a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
+      this.addXp(a, 'cultivation', y.xp);
     } else {
       const s = this.r.pick(GATHER_SKILLS);
       const lvl = lv(a, s);

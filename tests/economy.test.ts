@@ -13,8 +13,9 @@ function goldSupply(g: Game) {
 }
 const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s + v, 0);
 
-// Materials that legitimately never trade during offline catch-up (none: rifts now also happen coarsely offline).
-const LIVE_ONLY = new Set<string>([]);
+// Materials that legitimately never trade during offline catch-up (rifts now also happen coarsely offline).
+// seeds are bought from General Goods and planted by the player; adventurers tend the commons rows without them
+const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_')).map((m) => m.id));
 
 describe('economy balance', () => {
   it('stays bounded and consistent over ~30 simulated days', () => {
