@@ -40,7 +40,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Quality / tech
 - [x] Mobile/touch support (v0.27).
 - [ ] Touch 2.0: verify on real devices; touch-friendly market order entry; haptics-free sound cues.
-- [ ] Tests: per-test world setup costs ~3s on CI (cache the generated world across tests); keep each test file well under 60s.
+- [x] v0.34.2 — Tests: generated world cached per seed (deep copies). Keep each test file well under 60s.
+- [x] v0.34.2 — QA on granary orders, gear-order ids, adventurer bags (tests/qa10.test.ts).
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
 - [x] v0.31.2 — QA on purses, ties timers, re-attune guards, trap lines (tests/qa9.test.ts).

@@ -629,9 +629,13 @@ export function sanitizeContracts3(raw: any) {
   if (C && typeof C === 'object') {
     if (C.gear !== undefined)
       C.gear = Array.isArray(C.gear)
-        ? C.gear.filter((x: any) => x && BASE[x.base] && PATRON_BY_NAME[x.patron] && SKILL_BY_ID[x.skill as SkillId] && [x.id, x.minIlvl, x.minRarity, x.gold, x.xp, x.expiresAt].every(Number.isFinite)).slice(0, MAX_GEAR_ORDERS)
+        ? C.gear
+            .filter((x: any, i: number, arr: any[]) => x && BASE[x.base] && PATRON_BY_NAME[x.patron] && SKILL_BY_ID[x.skill as SkillId] && [x.id, x.minIlvl, x.minRarity, x.gold, x.xp, x.expiresAt].every(Number.isFinite) && arr.findIndex((o: any) => o?.id === x.id) === i)
+            .slice(0, MAX_GEAR_ORDERS)
         : [];
-    if (C.gearNextId !== undefined && !(Number.isInteger(C.gearNextId) && C.gearNextId >= 1)) C.gearNextId = 1 + Math.max(0, ...(C.gear ?? []).map((x: any) => x.id));
+    // the next id must stay above every posted order (a shared id would let one hand-in clear two orders)
+    const top = 1 + Math.max(0, ...(Array.isArray(C.gear) ? C.gear : []).map((x: any) => x.id));
+    if (C.gearNextId !== undefined || top > 1) C.gearNextId = Number.isInteger(C.gearNextId) && C.gearNextId >= top ? C.gearNextId : top;
     if (C.gearNextAt !== undefined && !Number.isFinite(C.gearNextAt)) C.gearNextAt = 0;
     if (C.gearDone !== undefined && !(C.gearDone >= 0)) C.gearDone = 0;
   }

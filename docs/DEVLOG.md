@@ -301,3 +301,10 @@
   inserts text directly never caught it. Fixed, and another key handler moved to a block body as well.
 - New tests/inputs.test.ts scans src/ and fails on any `onkey*` handler with an expression body.
 - Lesson for QA: test text fields with real key events, not direct text insertion.
+
+## v0.34.2 — 2026-12-14 — QA: world cache, granary & gear-order repairs
+- Tests: the generated world is cached per seed and deep-copied, so a new Game is ~10x cheaper to set up; tests check
+  copies stay deterministic and never share state.
+- Granary orders repair damaged ids and seed counts on load, seeds that don't fit in the bags go to the mailbox, and
+  granary gold counts as earned. Gear orders can no longer share an id after a damaged load; broken adventurer bag
+  counts and depth records are dropped on load. 10 seeded scenarios in tests/qa10.test.ts.

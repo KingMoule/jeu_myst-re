@@ -135,6 +135,10 @@ export function migrate(raw: any): GameState {
     a.beliefs ??= {};
     for (const m of MATERIALS) if (!(a.beliefs[m.id] > 0)) a.beliefs[m.id] = m.baseValue;
     a.bag ??= {};
+    // damaged bag counts (negative, NaN, strings) would be sold, spent or carved: drop them
+    for (const k of Object.keys(a.bag)) if (!(typeof a.bag[k] === 'number' && a.bag[k] >= 0 && Number.isFinite(a.bag[k]))) delete a.bag[k];
+    // a damaged depth record would block every future record (and their deeds)
+    if (a.deepest !== undefined && !(typeof a.deepest === 'number' && a.deepest >= 0 && Number.isFinite(a.deepest))) delete a.deepest;
     // bonds/goals (optional): drop anything malformed rather than letting NaN spread
     if (a.bonds) for (const k of Object.keys(a.bonds)) if (!Number.isFinite(a.bonds[k])) delete a.bonds[k];
     if (a.goal && (typeof a.goal !== 'object' || !(a.goal.kind === 'gear' ? a.goal.gold > 0 : a.goal.qty > 0))) delete a.goal;

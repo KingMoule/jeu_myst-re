@@ -70,6 +70,9 @@ export interface Station {
 
 export type Decor = { x: number; y: number; kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' };
 
+/** Generated worlds by seed (templates only, never handed out). */
+const WORLD_CACHE = new Map<number, World>();
+
 export class World {
   tiles = new Uint8Array(MAP_W * MAP_H);
   solid = new Uint8Array(MAP_W * MAP_H);
@@ -86,7 +89,35 @@ export class World {
   warrenAt = new Map<number, Warren>();
 
   constructor(public seed: number) {
-    this.generate();
+    const tpl = WORLD_CACHE.get(seed);
+    if (tpl) this.copyFrom(tpl);
+    else {
+      this.generate();
+      // keep a pristine template: later worlds with the same seed copy it instead of regenerating (pure, deterministic)
+      const t = Object.create(World.prototype) as World;
+      t.seed = seed;
+      t.copyFrom(this);
+      WORLD_CACHE.set(seed, t);
+    }
+  }
+
+  /** Deep-copy everything generation produced; nodes and spawners carry runtime state, so each world owns its own. */
+  private copyFrom(o: World) {
+    this.tiles = o.tiles.slice();
+    this.solid = o.solid.slice();
+    this.zone = o.zone.slice();
+    this.reach = o.reach.slice();
+    this.nodes = o.nodes.map((n) => ({ ...n }));
+    this.nodeAt = new Map();
+    const byNode = new Map(o.nodes.map((n, i) => [n, this.nodes[i]]));
+    for (const [k, n] of o.nodeAt) this.nodeAt.set(k, byNode.get(n) ?? { ...n });
+    this.spawners = o.spawners.map((sp) => ({ ...sp }));
+    this.stations = o.stations.map((st) => ({ ...st }));
+    this.decor = o.decor.map((d) => ({ ...d }));
+    this.warrens = o.warrens.map((w) => ({ ...w }));
+    const byWarren = new Map(o.warrens.map((w, i) => [w, this.warrens[i]]));
+    this.warrenAt = new Map();
+    for (const [k, w] of o.warrenAt) this.warrenAt.set(k, byWarren.get(w) ?? { ...w });
   }
 
   idx(x: number, y: number) {
