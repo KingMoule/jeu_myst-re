@@ -211,6 +211,9 @@ export class Game {
   on(ev: string, fn: Listener) {
     (this.listeners[ev] ??= []).push(fn);
   }
+  hasListener(ev: string) {
+    return !!this.listeners[ev]?.length;
+  }
   emit(ev: string, ...a: any[]) {
     for (const fn of this.listeners[ev] ?? []) fn(...a);
   }

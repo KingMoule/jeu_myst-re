@@ -16,6 +16,7 @@ import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancel
 import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
 import { contractTitle, playerHandIn } from '../game/contracts';
+import { DELVE_NAME, biomeFor, beginDelve, biomeLabel } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
@@ -64,6 +65,7 @@ export class UI {
     g.on('goals', () => (this.dirty.goals = true));
     g.on('station', (st: Station | null) => this.openStation(st));
     g.on('contracts', () => (this.dirty.station = true));
+    g.on('delveChoice', (depths: number[]) => this.delveChoice(depths));
     for (const m of g.chat) this.appendChat(m);
   }
 
@@ -632,6 +634,7 @@ export class UI {
         <span class="dim">Items crafted</span><span>${fmtNum(s.crafted)}</span>
         <span class="dim">Rifts sealed</span><span>${s.rifts}</span>
         <span class="dim">Deepest descent</span><span>${g.p.deepest ? `depth ${g.p.deepest}` : '—'}</span>
+        <span class="dim">Stair checkpoint</span><span>${g.p.checkpoint ? `depth ${g.p.checkpoint}` : '—'}</span>
         <span class="dim">Gold earned</span><span>${fmtGold(s.goldEarned)}</span>
         <span class="dim">Time played</span><span>${fmtDuration(s.playSeconds)}</span>
       </div>`;
@@ -1135,6 +1138,28 @@ export class UI {
     back.addEventListener('keydown', (e) => e.stopPropagation());
     bind?.(back.querySelector('.modal')!, close);
     return close;
+  }
+
+  /** Entering the Hollow Stair with a checkpoint unlocked: pick where to begin. */
+  delveChoice(depths: number[]) {
+    const g = this.g;
+    if (g.delve || document.querySelector('.delve-choice')) return;
+    const btn = (d: number) => `<button data-depth="${d}" ${d > 1 ? 'class="primary"' : ''}>Depth ${d}<br><span class="dim" style="font-size:11px">${escapeHtml(biomeLabel(biomeFor(d)))}</span></button>`;
+    this.modal(
+      `<h2 class="title delve-choice">Descend into ${DELVE_NAME}</h2>
+      <p class="dim">Where do you begin? Checkpoints are unlocked every five depths.</p>
+      <div class="row" style="gap:8px">${depths.map(btn).join('')}<span class="spacer"></span><button data-no>Not now</button></div>`,
+      (m, close) => {
+        ($('[data-no]', m) as HTMLElement).onclick = close;
+        m.querySelectorAll<HTMLElement>('[data-depth]').forEach(
+          (b) =>
+            (b.onclick = () => {
+              close();
+              beginDelve(g, +b.dataset.depth!);
+            }),
+        );
+      },
+    );
   }
 
   help() {

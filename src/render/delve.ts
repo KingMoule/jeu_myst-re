@@ -1,6 +1,6 @@
 /** Drawing for the Hollow Stair: the entrance structure, floor props (stairs, chest) and the darkness below. */
 import type { Game } from '../game/game';
-import { DELVE_NAME, DT_FLOOR, DT_ROCK, DT_WALL, delveEntrance } from '../game/dungeon';
+import { DELVE_NAME, DT_FLOOR, DT_ROCK, DT_WALL, biomeLabel, delveEntrance } from '../game/dungeon';
 
 export { DT_FLOOR, DT_WALL };
 export const DELVE_TILE_COLORS: Record<number, string> = {
@@ -144,10 +144,11 @@ export function delveDrawables(g: Game, ctx: CanvasRenderingContext2D, w2s: W2S,
 /** Darkness below: a pool of light around the player, torches punching warm holes. */
 export function drawDelveDark(g: Game, ctx: CanvasRenderingContext2D, w2s: W2S, s: number, t: number, cw: number, ch: number) {
   const [px, py] = w2s(g.p.x, g.p.y - 0.4);
-  const rad = s * (7.5 + Math.sin(t * 5) * 0.08);
+  const biome = g.delve?.floor.biome;
+  const rad = s * ((biome?.mod.id === 'lightless' ? 4.2 : 7.5) + Math.sin(t * 5) * 0.08);
   const gr = ctx.createRadialGradient(px, py, s * 1.5, px, py, rad);
   gr.addColorStop(0, 'rgba(4,3,8,0)');
-  gr.addColorStop(1, 'rgba(4,3,8,0.78)');
+  gr.addColorStop(1, `rgba(4,3,8,${biome?.mod.id === 'lightless' ? 0.92 : 0.78})`);
   ctx.fillStyle = gr;
   ctx.fillRect(px - cw * 2, py - ch * 2, cw * 4, ch * 4);
   ctx.save();
@@ -158,11 +159,13 @@ export function drawDelveDark(g: Game, ctx: CanvasRenderingContext2D, w2s: W2S, 
     if (sx < -200 || sy < -200 || sx > cw + 200 || sy > ch + 200) continue;
     const r = s * (2.4 + Math.sin(t * 7 + d.x) * 0.12);
     const tg = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
-    tg.addColorStop(0, 'rgba(255,150,60,0.28)');
-    tg.addColorStop(1, 'rgba(255,150,60,0)');
+    const tc = biome?.def.torch ?? '255,150,60';
+    tg.addColorStop(0, `rgba(${tc},0.28)`);
+    tg.addColorStop(1, `rgba(${tc},0)`);
     ctx.fillStyle = tg;
     ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
   }
   ctx.restore();
   label(ctx, `${DELVE_NAME[0].toUpperCase()}${DELVE_NAME.slice(1)} · depth ${g.delve?.depth ?? 0}`, cw / 2, 64, s * 1.4);
+  if (biome) label(ctx, biomeLabel(biome), cw / 2, 64 + Math.round(10 + s * 0.45), s * 0.95, biome.mod.id === 'none' ? '#b9a8d8' : '#ffcf8a');
 }
