@@ -238,3 +238,8 @@
 - Catches (Thistlehog Quills, Mirevole Haunch, Smoulderfox Pelt, Rimeowl Down) feed Quillguard Tonic, Emberhide Salve,
   Owlsight Draught and Fenland Jerky. Adventurers run trap lines (`trap` task) and trade the goods; fighters stock
   jerky, salves and roasts. Optional `player.snares`. Tests: tests/trapping.test.ts. Diag: gold ≈ +5% (within noise).
+
+## v0.28.1 — 2026-12-14 — QA: snares, festival tallies, pinch
+- Damaged snares are repaired on load: timers saved far in the future restart, snares beyond the 5-snare maximum are dropped.
+- Festival contributor tallies drop junk values (no string concatenation or NaN); pinch zoom ignores bad finger distances.
+- 11 seeded scenarios in tests/qa8.test.ts (snares across save and long catch-up, trap lines, trap goods on the market, festivals offline).

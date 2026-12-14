@@ -55,6 +55,8 @@ export function ensureSeason(s: GameState): SeasonSave {
   if (!(v.turns >= 0) || !Number.isFinite(v.turns)) v.turns = 0;
   if (v.fest && (!Number.isFinite(v.fest.idx) || typeof v.fest.by !== 'object' || !v.fest.by)) delete v.fest;
   if (v.fest && !Number.isFinite(v.fest.pts)) v.fest.pts = 0;
+  // contributor tallies must be plain numbers (a string would concatenate on the next offering)
+  if (v.fest) for (const k of Object.keys(v.fest.by)) if (typeof v.fest.by[k] !== 'number' || !Number.isFinite(v.fest.by[k])) delete v.fest.by[k];
   if (v.keepsakes !== undefined && !Number.isFinite(v.keepsakes)) v.keepsakes = 0;
   return v;
 }

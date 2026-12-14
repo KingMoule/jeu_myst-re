@@ -11,6 +11,7 @@ import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState 
 import { TOWN_X, TOWN_Y } from './world';
 import { sanitizeMerchants } from './merchants';
 import { CROP, PLOT_COUNT } from '../data/crops';
+import { SNARE_MAX } from '../data/trapping';
 
 export const SAVE_KEY = 'hollowmarch.save';
 const BACKUP_KEY = 'hollowmarch.save.backup';
@@ -93,9 +94,13 @@ export function migrate(raw: any): GameState {
   raw.player.plots = raw.player.plots
     .slice(0, PLOT_COUNT)
     .map((p: any) => (p && typeof p === 'object' && CROP[p.crop] && Number.isFinite(p.at) ? { crop: p.crop, at: p.at > Date.now() + 86400_000 ? Date.now() : p.at } : null));
-  // snares: drop malformed or duplicate entries (a warren holds one of your snares at most)
+  // snares: drop malformed or duplicate entries (a warren holds one of your snares at most), keep at most SNARE_MAX,
+  // and restart a timer saved far in the future (it would never fill while showing a countdown)
   raw.player.snares = Array.isArray(raw.player.snares)
-    ? raw.player.snares.filter((s: any, i: number, arr: any[]) => s && Number.isInteger(s.w) && s.w >= 0 && Number.isFinite(s.at) && arr.findIndex((o: any) => o?.w === s.w) === i)
+    ? raw.player.snares
+        .filter((s: any, i: number, arr: any[]) => s && Number.isInteger(s.w) && s.w >= 0 && Number.isFinite(s.at) && arr.findIndex((o: any) => o?.w === s.w) === i)
+        .slice(0, SNARE_MAX)
+        .map((s: any) => ({ w: s.w, at: s.at > Date.now() + 86400_000 ? Date.now() : s.at }))
     : [];
   if (raw.player.attune !== undefined && (typeof raw.player.attune !== 'object' || raw.player.attune === null || Array.isArray(raw.player.attune))) delete raw.player.attune;
   if (!(raw.player.deepest >= 0)) raw.player.deepest = 0;
