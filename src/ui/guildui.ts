@@ -40,7 +40,7 @@ export function guildsTabHtml(g: Game): string {
     me = `<div class="frame" style="padding:6px 8px;margin-bottom:8px"><div class="dim" style="font-size:11px">${tl >= INVITE_TOTAL_LEVEL ? 'Guild leaders may invite you while you adventure.' : `Guilds start recruiting adventurers at total level ${INVITE_TOTAL_LEVEL}.`}</div>
       <div class="row" style="margin-top:4px;gap:6px"><input data-gname maxlength="24" placeholder="Guild name" style="flex:1" /><button data-gfound>Found (${PLAYER_FOUND_FEE}g)</button></div><div data-gerr class="bad" style="font-size:11px"></div></div>`;
   }
-  return me + contestHtml(g) + questBoardHtml(g) + `<div class="title" style="margin-top:8px">Guilds</div>` + table;
+  return me + feudHtml(g) + contestHtml(g) + questBoardHtml(g) + `<div class="title" style="margin-top:8px">Guilds</div>` + table;
 }
 
 /** The player's guild hall: levels, perks and (for the leader) build buttons; anyone can donate. */
@@ -101,6 +101,34 @@ function fmtLeft(sec: number): string {
   const d = Math.floor(sec / 86400);
   const h = Math.floor((sec % 86400) / 3600);
   return d > 0 ? `${d}d ${h}h` : `${h}h ${Math.floor((sec % 3600) / 60)}m`;
+}
+
+/** The running guild feud's scoreboard, and the last outcomes. */
+function feudHtml(g: Game): string {
+  const F = g.sim.guilds.feuds;
+  const sc = F.score();
+  const past = F.history.slice(-3).reverse();
+  if (!sc && !past.length) return '';
+  const n = (v: number) => Math.round(v).toLocaleString();
+  const mine = g.sim.guilds.playerGuild;
+  const tag = (gd: Guild) => `<span style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt;</span>`;
+  const row = (gd: Guild, p: [number, number, number]) =>
+    `<tr class="${gd === mine ? 'me' : ''}"><td>${tag(gd)}</td><td style="text-align:right">${n(p[0])}</td><td style="text-align:right">${n(p[1])}</td><td style="text-align:right">${n(p[2])}</td><td style="text-align:right"><b>${n(p[0] + p[1] + p[2])}</b></td></tr>`;
+  const live = sc
+    ? `<div class="row"><b>Guild Feud</b> <span class="dim" style="font-size:11px">${escapeHtml(F.cur?.spark ?? '')}</span><span class="spacer"></span><span class="dim" style="font-size:11px">ends in ${fmtLeft(sc.left)}</span></div>
+    ${mine === sc.a || mine === sc.b ? `<div style="font-size:10px;color:#ff9f7a">Your guild is in this feud: your hunting, gathering and crafting score for it.</div>` : ''}
+    <table><tr><th>Guild</th><th>Hunt</th><th>Harvest</th><th>Craft</th><th>Total</th></tr>${row(sc.a, sc.pa)}${row(sc.b, sc.pb)}</table>`
+    : `<div class="row"><b>Guild Feuds</b></div>`;
+  const hist = past.length
+    ? `<div class="dim" style="font-size:10px">Recent feuds: ${past
+        .map((r) => {
+          const a = `<span style="color:${r.colorA}">&lt;${escapeHtml(r.tagA)}&gt;</span>`;
+          const b = `<span style="color:${r.colorB}">&lt;${escapeHtml(r.tagB)}&gt;</span>`;
+          return r.winner === '' ? `${a} = ${b}` : r.winner === 'a' ? `${a} beat ${b}` : `${b} beat ${a}`;
+        })
+        .join(' · ')}</div>`
+    : '';
+  return `<div class="frame" style="padding:6px 8px;margin-bottom:8px">${live}${hist}</div>`;
 }
 
 /** Weekly contest standings (points from members' kills, gathering and crafting). */

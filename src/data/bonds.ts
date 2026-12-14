@@ -65,3 +65,23 @@ export const TIE_LINES = {
   playerLost: ['ha! better luck next time', 'that\'s what I thought', 'easy. keep practising'],
   playerDraw: ['a draw? huh. not bad', 'dead even. respect'],
 };
+
+/** Bonds 3.0 — a close friend lending the player gold (favors.ts). Whispered; real events only. {gold}, {mins}. */
+export const FAVOR_LINES = {
+  /** The offer, when the player is running low. */
+  offer: [
+    'you look a bit light on coin. want {gold}g? pay me back within {mins} minutes of adventuring, no interest',
+    'friends help friends. I can lend you {gold}g, just pay it back in the next {mins} minutes or so',
+    'saw your purse. {gold}g is yours on loan if you want it. my profile, whenever',
+  ],
+  accepted: ['there you go. spend it well', 'sent. no rush, just don\'t forget me :)', 'done. go get \'em'],
+  declined: ['no worries, offer stands another time', 'fair enough, proud one', 'ok! shout if you change your mind'],
+  /** Paid back before the due time. */
+  onTime: ['right on time. you\'re good people', 'paid back early, wow. lend you anything, anytime', 'thanks! knew I could count on you'],
+  /** Paid back after the due time. */
+  lateRepaid: ['ah, there it is. took a while but thanks', 'better late than never, friend', 'got it. we\'re square'],
+  /** The due time passed (gentle). {gold} = still owed. */
+  reminder: ['hey, about those {gold}g... no stress, just when you can', 'friendly nudge: still {gold}g on my tab', 'not chasing you, but {gold}g is still out there :)'],
+  /** Long overdue: the friend lets it go, a little cooler. */
+  forgive: ['forget the loan. but next time, talk to me, ok?', 'keep the gold. I just miss the old days', 'let\'s call it a gift and move on'],
+};

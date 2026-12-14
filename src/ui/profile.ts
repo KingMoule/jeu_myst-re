@@ -86,6 +86,16 @@ export class ProfilePanel {
       out += `<div class="row pf-head pf-challenge"><span class="bad">Challenges you:</span> <span>most kills in 30 minutes${c.wager ? `, <span class="gold">${c.wager}g</span> at stake` : ', for bragging rights'}</span><span class="spacer"></span><button data-ch-accept>Accept</button><button data-ch-decline>Decline</button></div>`;
     else if (c)
       out += `<div class="row pf-head pf-challenge"><span class="dim">Contest:</span> <span>you <b>${c.you}</b> · them <b>${c.them}</b></span><span class="spacer"></span><span class="dim">${Math.ceil((c.left ?? 0) / 60)}m left${c.wager ? ` · ${c.wager}g` : ''}</span></div>`;
+    const fl = this.g.sim.ties.favors.loan;
+    if (fl && fl.from === p.id) {
+      if (!fl.accepted)
+        out += `<div class="row pf-head pf-challenge"><span class="good">Offers you a loan:</span> <span><span class="gold">${fl.gold}g</span>, no interest</span><span class="spacer"></span><button data-fv-accept>Accept</button><button data-fv-decline>Decline</button></div>`;
+      else {
+        const left = fl.left ?? 0;
+        const due = left > 0 ? `due in ${Math.ceil(left / 60)}m of play` : '<span class="bad">overdue</span>';
+        out += `<div class="row pf-head pf-challenge"><span class="dim">You owe them:</span> <span class="gold">${fl.gold}g</span> <span class="dim">${due}</span><span class="spacer"></span><button data-fv-repay ${this.g.p.gold >= 1 ? '' : 'disabled'}>Repay${this.g.p.gold < fl.gold ? ` ${Math.floor(this.g.p.gold)}g` : ''}</button></div>`;
+      }
+    }
     const loans: string[] = [];
     if (p.owes) loans.push(`owes ${link(p.owes)} <span class="gold">${p.owes.gold}g</span>`);
     for (const x of p.owedBy.slice(0, 3)) loans.push(`${link(x)} owes them <span class="gold">${x.gold}g</span>`);
@@ -142,5 +152,12 @@ ${p.standing ? `<div class="row pf-head"><span class="dim">Patrons:</span> <span
     const dec = body.querySelector<HTMLElement>('[data-ch-decline]');
     if (acc) acc.onclick = () => (this.g.sim.ties.acceptChallenge(), this.render());
     if (dec) dec.onclick = () => (this.g.sim.ties.declineChallenge(), this.render());
+    const fv = this.g.sim.ties.favors;
+    const fa = body.querySelector<HTMLElement>('[data-fv-accept]');
+    const fd = body.querySelector<HTMLElement>('[data-fv-decline]');
+    const fr = body.querySelector<HTMLElement>('[data-fv-repay]');
+    if (fa) fa.onclick = () => (fv.accept(), this.render());
+    if (fd) fd.onclick = () => (fv.decline(), this.render());
+    if (fr) fr.onclick = () => (fv.repay(), this.render());
   }
 }
