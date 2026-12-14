@@ -6,6 +6,7 @@ import { MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
 import { newMarket } from './market';
 import { newContracts, sanitizeContracts3 } from './contracts';
+import { repairGranary } from './granary';
 import { newHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
@@ -92,6 +93,8 @@ export function migrate(raw: any): GameState {
     else raw.player.stashNames = raw.player.stashNames.slice(0, raw.player.stashTabs).map(sanitizeTabName);
   }
   if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
+  // granary crop orders (optional): created or repaired here so a damaged board never breaks the field panel
+  if (raw.granary !== undefined) repairGranary(raw);
   if (!Array.isArray(raw.player.plots)) raw.player.plots = [];
   // damaged plots: unknown crops / broken timers are cleared; a timestamp far in the future starts now
   raw.player.plots = raw.player.plots

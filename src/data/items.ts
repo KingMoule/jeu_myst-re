@@ -109,6 +109,7 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'crop_moonbarley', name: 'Moonbarley', icon: '🌾', tier: 2, baseValue: 15, color: '#e8e0b8', desc: 'Pale grain that ripens fastest on clear nights.' },
   { id: 'crop_cinderpepper', name: 'Cinderpepper', icon: '🌶', tier: 3, baseValue: 34, color: '#ff6a2a', desc: 'Handle with gloves. Eat with regret.' },
   { id: 'crop_frostgourd', name: 'Frostgourd', icon: '🎃', tier: 4, baseValue: 75, color: '#a8e0ff', desc: 'Its rind is cold to the touch even in summer.' },
+  { id: 'food_rootstew', name: 'Hearthroot Stew', icon: '🍲', tier: 1, baseValue: 14, heal: 55, color: '#b8603a', desc: 'Chunks of hearthroot and minnow, simmered until the whole pot glows. Restores health.' },
   { id: 'food_harvestpie', name: 'Harvest Pie', icon: '🥧', tier: 2, baseValue: 52, heal: 140, color: '#d8a058', desc: 'Root and barley under a golden crust. Restores health.' },
   { id: 'food_gourdfeast', name: 'Frostgourd Roast', icon: '🍲', tier: 4, baseValue: 260, heal: 560, color: '#a8d8f0', desc: 'Glowfin baked inside a hollowed gourd. Restores a great deal of health.' },
   { id: 'pot_pepperfire', name: 'Pepperfire Tonic', icon: '⚗', tier: 3, baseValue: 110, buff: { stat: 'dmgPct', value: 8, dur: 600 }, color: '#ff5a1a', desc: 'Long-burning heat. Weaker than wrathroot, but it lasts.' },

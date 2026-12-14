@@ -16,7 +16,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
 - [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.
 - [ ] Trapping 3.0: warren raids by monsters (never punishing), Hearthroot Mash oversupply, rare goods demand.
-- [ ] Cultivation 2.0: plot click should win over passive monsters on the field; more Hearthroot uses (it sits at vendor floor); crop-based quests.
+- [x] v0.33.0 — Cultivation 2.0: plot clicks beat calm critters, Hearthroot stew/rootmend, Granary Orders.
+- [ ] Cultivation 3.0: Granary orders in the Chronicle, seasonal crop orders, watch Moonbarley price (6g in one diag run).
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [ ] Seasons 3.0: Sapgold Bead trades far under base value; festival cosmetics for keepsakes; agents remember festival generosity (bonds).

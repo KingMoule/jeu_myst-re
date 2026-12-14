@@ -26,6 +26,7 @@ import { worldBossCall, worldBossCoarse } from './worldboss';
 import { agentOffer, festivalCoarse, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
 import { agentTendYield } from './farming';
+import { agentFillGranary, tickGranary } from './granary';
 import { agentKitWant, agentTrapLine, agentTrapYield } from './trapping';
 import { Merchants } from './merchants';
 
@@ -678,6 +679,7 @@ export class Sim {
       const posted = g.s.contracts.nextId;
       if (tickContracts(g.s).length || posted !== g.s.contracts.nextId) g.emit('contracts');
       agentsTakeContracts(g, this.r, 0.006, true);
+      if (tickGranary(g, this.r)) g.emit('field');
     }
     // idle chatter
     if (this.r.chance(dt / 40)) {
@@ -1129,6 +1131,13 @@ export class Sim {
       const avg = avgPrice(m, mat.id, now, 3600);
       a.beliefs[mat.id] = clampBelief(mat.id, a.beliefs[mat.id] * 0.9 + avg * 0.1);
     }
+    // a granary order they can fill from the bag beats selling those crops on the post
+    const order = agentFillGranary(g, a);
+    if (order) {
+      this.recordDeed(a, `filled a granary order: ${order.qty} ${MAT[order.mat].name}`);
+      if (this.r.chance(0.5)) this.chat(a, 'granary', { qty: order.qty, mat: MAT[order.mat].name, patron: order.patron, gold: order.gold });
+      g.emit('field');
+    }
     // cancel own stale orders (re-price)
     for (const o of m.orders.filter((o) => o.owner === a.id && now - o.created > 600)) {
       m.orders.splice(m.orders.indexOf(o), 1);
@@ -1150,6 +1159,8 @@ export class Sim {
       if (cl >= 32 && a.gold > 1200) needs[cl >= 45 && a.gold > 2500 ? 'pot_heartbrew' : 'pot_ward'] = 1;
       // goods from the trap lines: jerky for the road, a quillguard early on, an emberhide salve later
       if (cl >= 22 && a.gold > 300) needs.food_fenjerky = 2;
+      // a pot of hearthroot stew is the beginner's comfort (the Hearth turns cheap roots into it)
+      if (cl < 22 && a.gold > 80) needs.food_rootstew = 3;
       // veterans pack a hearty roast too (otherwise only crafters' luck would ever move it)
       if (cl >= 46 && a.gold > 2000) needs.food_gourdfeast = 2;
       // mid-levels with coin to spare buy a harvest pie or two (cooks otherwise had no steady buyer for it)
@@ -1469,6 +1480,7 @@ export class Sim {
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
+      tickGranary(g, this.r);
       g.history?.tick(true);
     }
     for (const a of this.agents) {
@@ -1540,6 +1552,7 @@ export class Sim {
       // food use
       const food = FOODS.find((f) => (a.bag[f] ?? 0) > 0);
       if (food) a.bag[food] = Math.max(0, a.bag[food] - Math.ceil(kills / 6));
+      if (kills > 2 && (a.bag.food_rootstew ?? 0) > 0) a.bag.food_rootstew--;
       // hard sessions use up draughts and tonics too
       if (kills > 4) {
         const pot = HEAL_POTIONS.find((f) => (a.bag[f] ?? 0) > 0);

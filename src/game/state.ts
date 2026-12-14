@@ -5,6 +5,7 @@ import type { Personality } from '../data/names';
 import type { SkillId } from '../data/skills';
 import { SKILLS, levelForXp } from '../data/skills';
 import type { ContractsState } from './contracts';
+import type { GranaryState } from './granary';
 import type { EconHistory } from './history';
 import type { ChronicleState } from './chronicle';
 import type { WorldBossSave } from './worldboss';
@@ -284,6 +285,8 @@ export interface GameState {
   corners?: CornersSave;
   /** Player challenges from rival adventurers (optional; ties.ts). */
   rivalry?: RivalrySave;
+  /** Granary crop orders on the post by the Tilled Field (optional; granary.ts ensureGranary). */
+  granary?: GranaryState;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }
