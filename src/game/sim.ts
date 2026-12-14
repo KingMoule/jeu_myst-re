@@ -450,8 +450,9 @@ export class Sim {
     for (const d of drops) {
       if (!this.r.chance(d.chance)) continue;
       const q = this.r.int(d.min, d.max);
-      // rare materials found in a party are rolled for like notable gear (parties.ts)
-      const win = this.parties && !this.quiet && this.parties.partyOf(a.id) ? this.parties.matRoll(a, d.id, q, boss) : a.id;
+      // rare materials found in a party are rolled for like notable gear (parties.ts); boss spoils are
+      // already shared out per contributor (rifts, world bosses), so those stay with their finder
+      const win = !boss && this.parties && !this.quiet && this.parties.partyOf(a.id) ? this.parties.matRoll(a, d.id, q) : a.id;
       if (win === a.id) a.bag[d.id] = (a.bag[d.id] ?? 0) + q;
       else this.g.giveMat(win, d.id, q);
     }

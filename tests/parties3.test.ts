@@ -159,6 +159,12 @@ describe('parties 3: rare material rolls', () => {
     g.sim.rewardAgentKill(group[0], 30, 10, 5, [{ id: 'frost_shard', chance: 1, min: 2, max: 2 }], 'Rime Troll');
     expect(spy).toHaveBeenCalledTimes(1);
     expect(total()).toBe(before + 2);
+    // boss spoils are already shared per contributor: the finder keeps them
+    spy.mockClear();
+    const own = group[1].bag.frost_shard ?? 0;
+    g.sim.rewardAgentKill(group[1], 30, 10, 5, [{ id: 'frost_shard', chance: 1, min: 3, max: 3 }], 'Rift Lord', true);
+    expect(spy).not.toHaveBeenCalled();
+    expect(group[1].bag.frost_shard).toBe(own + 3);
   });
 
   it('the player rolls for rare materials when in the party, but not from below ground', () => {

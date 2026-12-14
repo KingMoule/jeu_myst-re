@@ -42,7 +42,7 @@ export const ROLE_TUNE = {
   /** Share of the patient's max health restored per mend. */
   mendPct: 0.05,
 };
-/** Rare materials: tier 3+ drops worth this much (any quantity from a boss) are rolled for in a party. */
+/** Rare materials: tier 3+ drops worth this much are rolled for in a party (boss spoils are per contributor). */
 export const RARE_MAT_VALUE = 90;
 /** A party rolls for materials at most this often (seconds); in between, finders keep them. */
 export const MAT_ROLL_GAP = 30;
@@ -659,9 +659,9 @@ export class Parties {
   }
 
   /** Is this material drop rare enough to roll for in a party? */
-  isRareMat(mat: string, qty: number, boss = false): boolean {
+  isRareMat(mat: string, qty: number): boolean {
     const d = MAT[mat];
-    return !!d && d.tier >= 3 && (boss || d.baseValue * qty >= RARE_MAT_VALUE);
+    return !!d && d.tier >= 3 && d.baseValue * qty >= RARE_MAT_VALUE;
   }
 
   /**
@@ -669,9 +669,9 @@ export class Parties {
    * uses it claim (best of two); everyone else could still sell it. Parties roll at most every
    * MAT_ROLL_GAP seconds (finders keep the rest). Returns the winner; the caller hands the stack over.
    */
-  matRoll(finder: AgentState, mat: string, qty: number, boss = false): Ref {
+  matRoll(finder: AgentState, mat: string, qty: number): Ref {
     const p = this.partyOf(finder.id);
-    if (!p || !this.isRareMat(mat, qty, boss) || this.g.now < p.matRollAt + MAT_ROLL_GAP) return finder.id;
+    if (!p || !this.isRareMat(mat, qty) || this.g.now < p.matRollAt + MAT_ROLL_GAP) return finder.id;
     const label = MAT[mat].name;
     const q = qty > 1 ? `${qty}x ` : '';
     const win = this.roll(p, finder, label, q, (ref) => this.canUseMat(ref, mat), LINES.matWin, 'can craft with it');
