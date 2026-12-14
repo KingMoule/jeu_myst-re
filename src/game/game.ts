@@ -18,7 +18,7 @@ import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenM
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
 import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
-import { applyAttunements, attuneDamageTakenMul, attuneHitMul, attuneOnKill, monsterSlowMul, onTechnique, techniqueTuning } from './attune';
+import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
 
@@ -60,6 +60,8 @@ export interface Monster {
   /** Attunement slow (runtime only). */
   slowUntil?: number;
   slowPct?: number;
+  /** Hunter's Mark (runtime only). */
+  markUntil?: number;
 }
 
 export interface GroundLoot {
@@ -541,7 +543,7 @@ export class Game {
     this.float(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
     this.emit('hurt');
     if (this.p.hp <= 0) this.playerDie(src);
-    else playerWear(this, 'hit');
+    else (playerWear(this, 'hit'), attuneOnHurt(this));
   }
 
   playerDie(src: string) {
@@ -721,6 +723,7 @@ export class Game {
       this.projectiles.push({ x: this.p.x, y: this.p.y - 0.5, tx: m.x, ty: m.y - 0.4, t: 0, dur: 0.18, color: this.stats.weapon === 'bow' ? '#e8d8a0' : '#9fd0ff', kind: this.stats.weapon === 'bow' ? 'arrow' : 'bolt' });
     } else this.addFx('slash', m.x, m.y);
     this.hitMonster(m, dmg, 'player', crit);
+    attuneAfterHit(this, m, dmg, basic);
   }
 
   eat(slot: number) {
@@ -1196,17 +1199,27 @@ export class Game {
         }
         this.face = Math.sign(n.x + 0.5 - p.x) || this.face;
         a.timer += dt;
-        const need = this.gatherTime(n, this.level(n.def.skill), this.stats.gatherSpeed);
+        const gt = gatherTuning(playerGatherSet(this.p), n.def.skill);
+        const need = this.gatherTime(n, this.level(n.def.skill), this.stats.gatherSpeed + gt.speed);
         if (a.timer >= need) {
           a.timer = 0;
-          const dbl = (this.r.chance(this.stats.gatherYield / 100) ? 2 : 1) + powerHarvestBonus(this);
+          let dbl = (this.r.chance((this.stats.gatherYield + gt.yieldPct) / 100) ? 2 : 1) + powerHarvestBonus(this);
+          if (gt.heart && this.r.chance(gt.heart)) dbl += 3;
           addMat(p.inv, n.def.yields, dbl);
           seasonalGather(this, 'player', n.def.skill, n.def.yields, 1, { x: n.x + 0.5, y: n.y - 0.2 });
           this.p.stats.gathered += dbl;
           this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[n.def.yields].name}`, MAT[n.def.yields].color);
-          this.addXp(n.def.skill, n.def.xp);
+          if (gt.find && this.r.chance(gt.find)) {
+            const f = nextTierFind(n);
+            if (canAddMat(p.inv, f, 1)) {
+              addMat(p.inv, f, 1);
+              this.p.stats.gathered++;
+              this.float(n.x + 0.5, n.y - 0.7, `Found ${MAT[f].name}!`, '#ffd27a');
+            }
+          }
+          this.addXp(n.def.skill, Math.round(n.def.xp * gt.xpMul));
           this.emit('sfx', 'gather', n.def.skill);
-          n.charges--;
+          if (!(gt.spare && this.r.chance(gt.spare))) n.charges--;
           if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3);
           this.emit('inv');
           this.checkGoals();

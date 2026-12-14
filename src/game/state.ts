@@ -49,6 +49,8 @@ export interface PlayerState {
   inDelve?: boolean;
   /** Attunement picks per weapon family (index = tier). Optional; missing = none. */
   attune?: Partial<Record<'sword' | 'bow' | 'staff', string[]>>;
+  /** Gathering attunement picks per craft group (index = tier). Optional; missing = none. */
+  gattune?: Partial<Record<'hew' | 'wild', string[]>>;
   /** Tilled Field plots (index = plot). Optional; filled by migrate(). */
   plots?: (PlotState | null)[];
   /** Set snares (Trapping): warren index + real time (ms) the snare last started filling. Optional; filled by migrate(). */
