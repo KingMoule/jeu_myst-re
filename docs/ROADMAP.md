@@ -12,7 +12,6 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Content
 - [ ] Contracts 2.0: higher-tier/gear contracts, reputation with patrons, weekly grand contract.
 - [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
-- [ ] Elite monsters (affixed champions with extra loot) roaming each zone.
 - [ ] Dungeons: instanced procedural floors under the realm; endless depth with scaling (the vertical endgame).
 - [ ] New skills: Herbalism + Alchemy (potions/buffs), Enchanting (reroll affixes with Rift Embers / essences),
       Runecraft? Farming/housing (Stardew-ish plot outside town)?
@@ -21,6 +20,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] World bosses on a schedule; seasonal events that change the realm.
 
 ## Simulation / MMO feel
+- [ ] Agents judge elites (avoid or group up for them) instead of using the normal level check.
 - [ ] Guilds: agents form guilds with tags, guild chat, guild leaderboards; the player can join/found one.
 - [ ] Agents with long-term goals and memory (e.g., "saving for X", rivalries, friendships with the player).
 - [ ] Realm news feed (weekly recap: richest, top killers, market crashes).
@@ -40,6 +40,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.5 — Elite monsters: 4% titled champions with 1–2 of 6 modifiers, aura, better loot, announcements.
 - [x] v0.4 — Contract Board: townsfolk requests for T1–T2 goods (gold+XP), agents fulfil them too (ledger `contracts`).
 - [x] v0.3 — Procedural WebAudio sfx (toggle + volume in Settings) and cryptic new-version banner.
 - [x] v0.2 — Vault (town stash): 40-slot chambers, up to 5, unlocked with gold (sink: ledger `vault`).

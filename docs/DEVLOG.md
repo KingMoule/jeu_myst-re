@@ -34,3 +34,9 @@
   tier 1–2 goods, paying 1.2–1.45× clamped market value in gold plus skill XP; contracts expire after 30–60 min.
 - Online agents holding the goods fulfil contracts (announced), also during offline catch-up. Ledger `contracts`
   ≈1.3% of gold in (diag). State in `GameState.contracts`, default-filled by migrate(). Tests: tests/contracts.test.ts.
+
+## v0.5.0 — 2026-12-14 — Elite monsters
+- ~4% of spawns (spawner level 3+) become titled champions with 1–2 of 6 modifiers (Ironhide, Quickened, Bloodbound,
+  Frenzied, Volatile, Runewarded): HP ×2.6, XP ×4, gold ×3, 2 extra gear rolls (first ≥ magic), double materials.
+- Coloured aura/outline + teal label; player kills announced (`stats.eliteKills`); agents that kill one get a bonus
+  item and chat about it. Runtime-only (monsters aren't saved). Diag gold flows looked sane. Tests: tests/elites.test.ts.
