@@ -4,6 +4,17 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 ## Next up (high value)
 
+## Graphics (owner request: polished, modern 3D that keeps the general look)
+- [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
+  fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.
+- [ ] Weapons in 3D (weaponOverlay is still a flat 2D overlay): a small voxel weapon in hand, swinging.
+- [ ] Lamps and banners (decor) as 3D props with a warm light; lit windows at dusk.
+- [ ] Ambient occlusion: vertex AO on voxels, darker ground at the foot of walls and houses.
+- [ ] Water polish: shore foam, lava glow (emissive), ripples as 3D rings.
+- [ ] Effects in 3D (hits, level-ups, gathering chips) instead of 2D fx; idle bob / attack lunge for models.
+- [ ] Dungeon: stairs, chests and props as 3D models (now painted on the ground layer); torch shadows.
+- [ ] Phones: check 3D performance (adaptive quality steps down) and pinch zoom.
+
 
 
 ## Content

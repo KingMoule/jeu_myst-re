@@ -1,0 +1,575 @@
+/**
+ * The 3D view (WebGL, Three.js). It sits under the 2D canvas, which keeps drawing the overlays (names, bars, text,
+ * effects) at positions projected through this camera. What it draws:
+ *  - terrain chunks: a height-shaped mesh (shores slope into water, walls stand up) wearing the 2D tile art;
+ *  - a glossy water sheet, town buildings (buildings3d.ts), and
+ *  - every sprite the 2D code draws through Renderer.drawSprite, turned into a voxel model (voxel.ts) and instanced.
+ * So anything new drawn with drawSprite shows up in 3D with no extra work.
+ */
+import * as THREE from 'three';
+import { MAP_H, MAP_W, T, type Station, type World } from '../../game/world';
+import { DT_ROCK, DT_WALL } from '../../game/dungeon';
+import { buildStation, type Look } from './buildings3d';
+import { CHUNK, PITCH, TS, VS } from './consts';
+import { voxelGeometry } from './voxel';
+
+export interface Host3D {
+  readonly world: World;
+  /** Ground texture of a chunk (tiles + what lies flat under stations). */
+  ground(cx: number, cy: number): HTMLCanvasElement;
+  /** A station's 2D art, padded (see buildings3d FACADE_PAD_*). */
+  facade(st: Station): HTMLCanvasElement;
+  look(st: Station): Look;
+}
+
+const FOV = 30;
+const BOTTOM = -0.5;
+const WATER_Y = -0.13; // corners with 3+ water tiles around them dip under: shores follow the tiles
+const MAX_CHUNKS = 64;
+const GROUND_RES = 2; // ground texture upscale: crisp tile art under linear filtering
+
+function groundHeight(t: number): number {
+  if (t === T.WATER) return -0.24;
+  if (t === T.DEEP) return -0.5;
+  return 0;
+}
+/** Tiles that stand up as blocks: their top height in world units (0 = flat ground). */
+function blockHeight(t: number): number {
+  if (t === T.WALL) return 0.7 * VS;
+  if (t === DT_WALL || t === DT_ROCK) return 0.55 * VS;
+  if (t === T.BRIDGE) return 0.07;
+  return 0;
+}
+
+interface Batch {
+  mesh: THREE.InstancedMesh;
+  n: number;
+  idle: number;
+}
+
+function waterNormals(): THREE.CanvasTexture {
+  const N = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const x = c.getContext('2d')!;
+  const img = x.createImageData(N, N);
+  const h = (i: number, j: number) => {
+    const a = (i / N) * Math.PI * 2;
+    const b = (j / N) * Math.PI * 2;
+    return Math.sin(a * 3 + Math.sin(b * 2) * 1.5) + Math.sin(b * 4 + a) * 0.6 + Math.sin((a - b) * 5) * 0.35;
+  };
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const dx = h(i + 1, j) - h(i - 1, j);
+      const dy = h(i, j + 1) - h(i, j - 1);
+      const v = new THREE.Vector3(-dx * 2, -dy * 2, 1).normalize();
+      const k = (j * N + i) * 4;
+      img.data[k] = (v.x * 0.5 + 0.5) * 255;
+      img.data[k + 1] = (v.y * 0.5 + 0.5) * 255;
+      img.data[k + 2] = (v.z * 0.5 + 0.5) * 255;
+      img.data[k + 3] = 255;
+    }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(70, 70);
+  return t;
+}
+
+/** A soft sky for the water to mirror (only the water uses an environment). */
+function skyEnvironment(gl: THREE.WebGLRenderer): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const x = c.getContext('2d')!;
+  const gr = x.createLinearGradient(0, 0, 0, 64);
+  gr.addColorStop(0, '#5f8fc8');
+  gr.addColorStop(0.45, '#b9d4ee');
+  gr.addColorStop(0.5, '#e8eef2');
+  gr.addColorStop(1, '#3a4a3a');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 128, 64);
+  x.fillStyle = 'rgba(255,255,255,0.55)';
+  for (let i = 0; i < 14; i++) {
+    x.beginPath();
+    x.ellipse((i * 37) % 128, 8 + ((i * 13) % 20), 10 + (i % 4) * 4, 3 + (i % 3), 0, 0, Math.PI * 2);
+    x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(gl);
+  const env = pm.fromEquirectangular(t).texture;
+  pm.dispose();
+  t.dispose();
+  return env;
+}
+
+function upscaled(src: HTMLCanvasElement, k: number): HTMLCanvasElement {
+  if (k === 1) return src;
+  const c = document.createElement('canvas');
+  c.width = src.width * k;
+  c.height = src.height * k;
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = false;
+  x.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+
+export class World3D {
+  readonly canvas: HTMLCanvasElement;
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400);
+  /** Screen pixels per tile at the camera target (the 2D overlays' scale). */
+  pxPerTile = 40;
+  private gl: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private sun = new THREE.DirectionalLight('#fff1dc', 2.3);
+  private hemi = new THREE.HemisphereLight('#dcecff', '#4f4434', 1.15);
+  /** The torch carried below ground. */
+  private torch = new THREE.PointLight('#ffb070', 9, 11, 1.2);
+  private water: THREE.Mesh;
+  private waterTex: THREE.CanvasTexture;
+  private terrain = new Map<number, { mesh: THREE.Mesh; used: number }>();
+  private stations = new THREE.Group();
+  /** Built stations, with their fade (buildings turn see-through while the player is behind them). */
+  private built: { st: Station; mats: THREE.Material[]; k: number }[] = [];
+  private world: World | null = null;
+  private batches = new Map<THREE.BufferGeometry, Batch>();
+  private ghosts: THREE.Mesh[] = [];
+  private ghostN = 0;
+  private spriteMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private frameNo = 0;
+  // ground layer: a canvas over the view, laid on the ground, for 2D ground marks (rings, telegraphs, stair props)
+  readonly decalCtx: CanvasRenderingContext2D;
+  readonly decalPpt = 22;
+  private decalTex: THREE.CanvasTexture;
+  private decalMesh: THREE.Mesh;
+  private decalUsed = false;
+  private decalWas = false;
+  private dx0 = 0;
+  private dy0 = 0;
+  /** Adaptive quality: steps down (sharpness, then shadow detail, then shadows) while frames stay slow. */
+  quality = 3;
+  private slow = 0;
+  private time = 0;
+  private cw = 0;
+  private ch = 0;
+  private shadowSpan = 0;
+  private m4 = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private v = new THREE.Vector3();
+  private sc = new THREE.Vector3();
+  private col = new THREE.Color();
+  private ray = new THREE.Raycaster();
+  private ground0 = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private ndc = new THREE.Vector2();
+
+  /** Null when WebGL is unavailable (the game then stays in 2D). */
+  static create(host: Host3D, overlay: HTMLCanvasElement): World3D | null {
+    try {
+      return new World3D(host, overlay);
+    } catch (e) {
+      console.warn('3D view unavailable, staying in 2D', e);
+      document.getElementById('game3d')?.remove();
+      return null;
+    }
+  }
+
+  private constructor(
+    private host: Host3D,
+    private overlay: HTMLCanvasElement,
+  ) {
+    this.canvas = document.createElement('canvas');
+    this.canvas.id = 'game3d';
+    overlay.parentElement!.insertBefore(this.canvas, overlay);
+    this.gl = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.gl.toneMapping = THREE.ACESFilmicToneMapping;
+    this.gl.toneMappingExposure = 1.05;
+    const bg = new THREE.Color('#0d1a2a');
+    this.scene.background = bg;
+    this.scene.fog = new THREE.Fog('#9fb3c4', 60, 160);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.025;
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.stations, this.torch);
+    this.waterTex = waterNormals();
+    const wm = new THREE.MeshStandardMaterial({
+      color: '#2a6aa2',
+      transparent: true,
+      opacity: 0.62,
+      roughness: 0.08,
+      metalness: 0.15,
+      envMap: skyEnvironment(this.gl),
+      envMapIntensity: 0.9,
+      normalMap: this.waterTex,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      depthWrite: false,
+    });
+    this.water = new THREE.Mesh(new THREE.PlaneGeometry(MAP_W + 300, MAP_H + 300), wm);
+    this.water.rotation.x = -Math.PI / 2;
+    this.water.position.set(MAP_W / 2, WATER_Y, MAP_H / 2);
+    this.water.receiveShadow = true;
+    this.water.renderOrder = 1;
+    this.scene.add(this.water);
+    const dc = document.createElement('canvas');
+    this.decalCtx = dc.getContext('2d')!;
+    this.decalTex = new THREE.CanvasTexture(dc);
+    this.decalTex.colorSpace = THREE.SRGBColorSpace;
+    this.decalMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: this.decalTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }),
+    );
+    this.decalMesh.rotation.x = -Math.PI / 2;
+    this.decalMesh.renderOrder = 2;
+    this.scene.add(this.decalMesh);
+  }
+
+  /** Ground-layer canvas point for a world point. Its rows are squeezed like the view, so 2D ellipses keep their look. */
+  decalPoint(wx: number, wy: number): [number, number] {
+    return [(wx - this.dx0) * this.decalPpt, (wy - this.dy0) * this.decalPpt * Math.sin(PITCH)];
+  }
+  useDecal() {
+    this.decalUsed = true;
+  }
+  private beginDecal() {
+    const [a, b, c, d] = this.viewBounds();
+    const x0 = Math.floor(a) - 1;
+    const y0 = Math.floor(b) - 1;
+    const x1 = Math.ceil(c) + 1;
+    const y1 = Math.ceil(d) + 1;
+    this.dx0 = x0;
+    this.dy0 = y0;
+    const W = Math.min(4096, (x1 - x0) * this.decalPpt);
+    const H = Math.min(4096, Math.ceil((y1 - y0) * this.decalPpt * Math.sin(PITCH)));
+    const cv = this.decalCtx.canvas;
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
+      this.decalTex.dispose();
+    } else if (this.decalWas) this.decalCtx.clearRect(0, 0, W, H);
+    this.decalCtx.setTransform(1, 0, 0, 1, 0, 0);
+    this.decalMesh.scale.set(W / this.decalPpt, H / (this.decalPpt * Math.sin(PITCH)), 1);
+    this.decalMesh.position.set(x0 + this.decalMesh.scale.x / 2, 0.03, y0 + this.decalMesh.scale.y / 2);
+    this.decalUsed = false;
+  }
+
+  // ------------------------------------------------------------------ frame
+  begin(dt: number, camX: number, camY: number, zoom: number, delve: boolean) {
+    this.frameNo++;
+    this.time += dt;
+    this.adapt(dt);
+    if (this.host.world !== this.world) this.resetWorld();
+    const cw = this.overlay.width;
+    const ch = this.overlay.height;
+    if (cw !== this.cw || ch !== this.ch) {
+      this.cw = cw;
+      this.ch = ch;
+      this.gl.setSize(cw, ch, false);
+      this.camera.aspect = cw / Math.max(1, ch);
+      this.camera.updateProjectionMatrix();
+    }
+    // distance so that one tile at the target spans TS * zoom pixels across, like the 2D view
+    const ppt = TS * zoom;
+    const d = ch / (2 * Math.tan((FOV * Math.PI) / 360) * ppt);
+    this.camera.position.set(camX, Math.sin(PITCH) * d, camY + Math.cos(PITCH) * d);
+    this.camera.lookAt(camX, 0, camY);
+    this.camera.updateMatrixWorld();
+    this.pxPerTile = ppt;
+    this.scene.fog = delve ? null : new THREE.Fog('#a9bccc', d * 1.25, d * 3.2);
+    // the sun follows the camera, shadows cover the view
+    const span = Math.ceil(Math.max(cw, ch) / ppt / 2 + 6);
+    if (span !== this.shadowSpan) {
+      this.shadowSpan = span;
+      const c = this.sun.shadow.camera;
+      c.left = -span;
+      c.right = span;
+      c.top = span;
+      c.bottom = -span;
+      c.near = 1;
+      c.far = 120;
+      c.updateProjectionMatrix();
+    }
+    this.sun.position.set(camX - 14, 30, camY + 12);
+    this.sun.target.position.set(camX, 0, camY);
+    this.sun.target.updateMatrixWorld();
+    this.sun.intensity = delve ? 0.25 : 2.3;
+    this.hemi.intensity = delve ? 0.6 : 1.15;
+    this.torch.visible = delve;
+    this.torch.position.set(camX + 0.3, 1.8, camY + 0.6);
+    this.torch.intensity = 9 * (0.92 + Math.sin(this.time * 9) * 0.04 + Math.sin(this.time * 23) * 0.04);
+    this.water.visible = !delve;
+    this.fadeOccluders(camX, camY, dt);
+    this.waterTex.offset.set(this.time * 0.012, this.time * 0.007);
+    for (const b of this.batches.values()) b.n = 0;
+    this.ghostN = 0;
+    this.beginDecal();
+  }
+
+  end() {
+    this.decalMesh.visible = this.decalUsed;
+    if (this.decalUsed) this.decalTex.needsUpdate = true;
+    this.decalWas = this.decalUsed;
+    for (const [geo, b] of this.batches) {
+      b.mesh.count = b.n;
+      if (b.n) {
+        b.idle = 0;
+        b.mesh.instanceMatrix.needsUpdate = true;
+        if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate = true;
+      } else if (++b.idle > 600) {
+        this.scene.remove(b.mesh);
+        b.mesh.dispose();
+        geo.dispose();
+        this.batches.delete(geo);
+      }
+    }
+    for (let i = this.ghostN; i < this.ghosts.length; i++) this.ghosts[i].visible = false;
+    if (this.terrain.size > MAX_CHUNKS) {
+      const old = [...this.terrain.entries()].sort((a, b) => a[1].used - b[1].used).slice(0, this.terrain.size - MAX_CHUNKS);
+      for (const [k, t] of old) this.dropChunk(k, t.mesh);
+    }
+    this.gl.render(this.scene, this.camera);
+  }
+
+  private adapt(dt: number) {
+    if (this.quality <= 0 || document.visibilityState !== 'visible' || dt > 0.2) return;
+    this.slow = dt > 1 / 38 ? this.slow + dt : Math.max(0, this.slow - dt * 0.5);
+    if (this.slow < 4) return;
+    this.slow = 0;
+    this.quality--;
+    if (this.quality === 2) this.gl.setPixelRatio(1);
+    if (this.quality === 1) {
+      this.sun.shadow.mapSize.set(1024, 1024);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+    if (this.quality === 0) this.sun.castShadow = false;
+    this.cw = 0; // re-apply the size
+  }
+
+  private fadeOccluders(px: number, py: number, dt: number) {
+    for (const b of this.built) {
+      const st = b.st;
+      const behind = px > st.bx - 0.4 && px < st.bx + st.w + 0.4 && py > st.by - 2.4 && py < st.by + st.h - 0.1;
+      const target = behind ? 0.3 : 1;
+      if (Math.abs(b.k - target) < 0.001) continue;
+      b.k += (target - b.k) * Math.min(1, dt * 8);
+      if (Math.abs(b.k - target) < 0.01) b.k = target;
+      for (const m of b.mats) {
+        const see = b.k < 0.999;
+        if (m.transparent !== see) {
+          m.transparent = see;
+          m.needsUpdate = true;
+        }
+        m.opacity = b.k;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ projection
+  project(wx: number, wy: number, h = 0): [number, number] {
+    this.v.set(wx, h * VS, wy).project(this.camera);
+    return [((this.v.x + 1) / 2) * this.cw, ((1 - this.v.y) / 2) * this.ch];
+  }
+  /** Screen -> the ground point under it. */
+  unproject(sx: number, sy: number): [number, number] {
+    this.ndc.set((sx / Math.max(1, this.cw)) * 2 - 1, -((sy / Math.max(1, this.ch)) * 2 - 1));
+    this.ray.setFromCamera(this.ndc, this.camera);
+    const hit = this.ray.ray.intersectPlane(this.ground0, this.v);
+    return hit ? [hit.x, hit.z] : [this.camera.position.x, this.camera.position.z];
+  }
+  /** World rectangle covering the whole (trapezoid) view, padded for tall things near the bottom edge. */
+  viewBounds(): [number, number, number, number] {
+    const pts = [this.unproject(0, 0), this.unproject(this.cw, 0), this.unproject(0, this.ch), this.unproject(this.cw, this.ch)];
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys) + 1.5];
+  }
+
+  // ------------------------------------------------------------------ terrain
+  ensureTerrain(wx0: number, wy0: number, wx1: number, wy1: number) {
+    const cx0 = Math.max(0, Math.floor(wx0 / CHUNK));
+    const cy0 = Math.max(0, Math.floor(wy0 / CHUNK));
+    const cx1 = Math.min(Math.ceil(MAP_W / CHUNK) - 1, Math.floor(wx1 / CHUNK));
+    const cy1 = Math.min(Math.ceil(MAP_H / CHUNK) - 1, Math.floor(wy1 / CHUNK));
+    let built = 0;
+    const want: [number, number, number][] = [];
+    const mx = (wx0 + wx1) / 2 / CHUNK;
+    const my = (wy0 + wy1) / 2 / CHUNK;
+    for (let cy = cy0; cy <= cy1; cy++)
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const k = cy * 1000 + cx;
+        const t = this.terrain.get(k);
+        if (t) t.used = this.frameNo;
+        else want.push([cx, cy, Math.hypot(cx + 0.5 - mx, cy + 0.5 - my)]);
+      }
+    want.sort((a, b) => a[2] - b[2]);
+    for (const [cx, cy] of want) {
+      if (built++ >= (this.terrain.size ? 2 : 99)) break;
+      const mesh = this.buildChunk(cx, cy);
+      this.scene.add(mesh);
+      this.terrain.set(cy * 1000 + cx, { mesh, used: this.frameNo });
+    }
+  }
+
+  private dropChunk(k: number, mesh: THREE.Mesh) {
+    this.scene.remove(mesh);
+    mesh.geometry.dispose();
+    const mat = mesh.material as THREE.MeshLambertMaterial;
+    mat.map?.dispose();
+    mat.dispose();
+    this.terrain.delete(k);
+  }
+
+  private resetWorld() {
+    for (const [k, t] of [...this.terrain]) this.dropChunk(k, t.mesh);
+    for (const c of [...this.stations.children]) {
+      this.stations.remove(c);
+      c.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+      });
+    }
+    this.world = this.host.world;
+    this.built = [];
+    for (const st of this.world.stations) {
+      const o = buildStation(st, this.host.look(st), this.host.facade(st));
+      if (!o) continue;
+      this.stations.add(o);
+      const mats = new Set<THREE.Material>();
+      o.traverse((x) => {
+        const m = (x as THREE.Mesh).material;
+        if (m) for (const mm of Array.isArray(m) ? m : [m]) mats.add(mm);
+      });
+      this.built.push({ st, mats: [...mats], k: 1 });
+    }
+  }
+
+  private buildChunk(cx: number, cy: number): THREE.Mesh {
+    const w = this.host.world;
+    const map = new THREE.CanvasTexture(upscaled(this.host.ground(cx, cy), GROUND_RES));
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = Math.min(8, this.gl.capabilities.getMaxAnisotropy());
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const th = (x: number, y: number) => {
+      const t = w.tile(x, y);
+      return blockHeight(t) ? 0 : groundHeight(t);
+    };
+    const corner = (x: number, y: number) => (th(x - 1, y - 1) + th(x, y - 1) + th(x - 1, y) + th(x, y)) / 4;
+    const U = (x: number) => (x - cx * CHUNK) / CHUNK;
+    const V = (y: number) => 1 - (y - cy * CHUNK) / CHUNK;
+    const P = (x: number, h: number, y: number, u: number, v: number) => (pos.push(x, h, y), uv.push(u, v));
+    const tri = (a: number[], b: number[], c: number[]) => {
+      for (const p of [a, b, c]) P(p[0], p[1], p[2], p[3], p[4]);
+    };
+    let blocks = false;
+    for (let y = cy * CHUNK; y < (cy + 1) * CHUNK; y++)
+      for (let x = cx * CHUNK; x < (cx + 1) * CHUNK; x++) {
+        const t = w.tile(x, y);
+        const bh = blockHeight(t);
+        const [u0, u1, v0, v1] = [U(x), U(x + 1), V(y), V(y + 1)];
+        if (!bh) {
+          const a = [x, corner(x, y), y, u0, v0];
+          const b = [x + 1, corner(x + 1, y), y, u1, v0];
+          const c = [x + 1, corner(x + 1, y + 1), y + 1, u1, v1];
+          const d = [x, corner(x, y + 1), y + 1, u0, v1];
+          tri(a, d, c);
+          tri(a, c, b);
+          continue;
+        }
+        blocks = true;
+        const a = [x, bh, y, u0, v0];
+        const b = [x + 1, bh, y, u1, v0];
+        const c = [x + 1, bh, y + 1, u1, v1];
+        const d = [x, bh, y + 1, u0, v1];
+        tri(a, d, c);
+        tri(a, c, b);
+        // a side, seen from outside left->right
+        const side = (ax: number, az: number, bx: number, bz: number, lo: number) => {
+          const p = [ax, lo, az, u0, v1];
+          const q = [bx, lo, bz, u1, v1];
+          const r = [bx, bh, bz, u1, v0];
+          const s = [ax, bh, az, u0, v0];
+          tri(p, q, r);
+          tri(p, r, s);
+        };
+        const nb = (nx: number, ny: number) => blockHeight(w.tile(nx, ny));
+        if (nb(x, y + 1) < bh) side(x, y + 1, x + 1, y + 1, Math.max(BOTTOM, nb(x, y + 1)));
+        if (nb(x + 1, y) < bh) side(x + 1, y + 1, x + 1, y, Math.max(BOTTOM, nb(x + 1, y)));
+        if (nb(x - 1, y) < bh) side(x, y, x, y + 1, Math.max(BOTTOM, nb(x - 1, y)));
+        if (nb(x, y - 1) < bh) side(x + 1, y, x, y, Math.max(BOTTOM, nb(x, y - 1)));
+      }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map }));
+    mesh.receiveShadow = true;
+    mesh.castShadow = blocks;
+    return mesh;
+  }
+
+  // ------------------------------------------------------------------ sprites
+  private groundAt(x: number, y: number): number {
+    const w = this.host.world;
+    return w.tile(Math.floor(x), Math.floor(y - 0.05)) === T.BRIDGE ? 0.07 : 0;
+  }
+
+  /**
+   * A sprite standing at (x, y) (its feet), as a voxel model. `tint` multiplies its colours (values > 1 brighten:
+   * hit flashes, elite glows).
+   */
+  sprite(spr: HTMLCanvasElement, x: number, y: number, scale = 1, alpha = 1, tint?: THREE.Color) {
+    if (!spr.width || !spr.height) return;
+    const geo = voxelGeometry(spr);
+    this.v.set(x, this.groundAt(x, y), y);
+    this.sc.set(scale, scale * VS, scale);
+    this.m4.compose(this.v, this.q, this.sc);
+    if (alpha < 0.98) {
+      let g = this.ghosts[this.ghostN];
+      if (!g) {
+        g = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }));
+        this.ghosts.push(g);
+        this.scene.add(g);
+      }
+      this.ghostN++;
+      g.geometry = geo;
+      g.visible = true;
+      (g.material as THREE.MeshLambertMaterial).opacity = Math.max(0, alpha);
+      (g.material as THREE.MeshLambertMaterial).color.copy(tint ?? this.col.setRGB(1, 1, 1));
+      g.matrixAutoUpdate = false;
+      g.matrix.copy(this.m4);
+      g.matrixWorldNeedsUpdate = true;
+      return;
+    }
+    let b = this.batches.get(geo);
+    if (!b || b.n >= b.mesh.instanceMatrix.count) b = this.grow(geo, b);
+    b.mesh.setMatrixAt(b.n, this.m4);
+    b.mesh.setColorAt(b.n, tint ?? this.col.setRGB(1, 1, 1));
+    b.n++;
+  }
+
+  private grow(geo: THREE.BufferGeometry, old?: Batch): Batch {
+    const cap = old ? old.mesh.instanceMatrix.count * 2 : 4;
+    const mesh = new THREE.InstancedMesh(geo, this.spriteMat, cap);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    mesh.setColorAt(0, this.col.setRGB(1, 1, 1));
+    if (old) {
+      mesh.instanceMatrix.array.set(old.mesh.instanceMatrix.array);
+      if (old.mesh.instanceColor) mesh.instanceColor!.array.set(old.mesh.instanceColor.array);
+      this.scene.remove(old.mesh);
+      old.mesh.dispose();
+    }
+    this.scene.add(mesh);
+    const b: Batch = { mesh, n: old?.n ?? 0, idle: 0 };
+    this.batches.set(geo, b);
+    return b;
+  }
+}

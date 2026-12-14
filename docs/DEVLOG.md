@@ -367,3 +367,18 @@
 ## v0.40.1 — 2026-12-14 — Fix: flaky seasonal price test
 - The Sapgold Bead price test ran an unseeded realm (the sim's RNG is seeded from the clock) and failed the v0.39.0
   deploy once at 13.2g. It now seeds the game and sim RNGs. Some realms still open on a seasonal glut (roadmap).
+
+## v0.41.0 — 2026-12-14 — The realm in 3D
+- Owner request: a more polished, modern 3D look that keeps the general look. New default view in `render/three/`
+  (Three.js under the 2D canvas, which keeps the overlays). Tilted perspective camera; `VS = tan(pitch)` stretches
+  heights so "(x, y - h)" overlay positions still land on heads and roofs.
+- Every sprite drawn through `drawSprite` becomes an instanced voxel model with a rounded "pillow" depth (outlines are
+  dropped, light does the shading): characters, monsters, trees, rocks, herbs, crops, warrens, loot.
+- Terrain chunks are height meshes wearing the 2D tile art (2x upscaled); shores dip under a glossy water sheet that
+  mirrors a soft sky; walls stand up; houses are boxes with gabled roofs wearing their 2D facade; boards are voxelized;
+  the runestone has standing stones. Soft sun shadows, fog, ACES tone mapping.
+- Buildings fade while the player is behind them; ground marks (target/destination rings, rift glow, world-boss
+  telegraphs, the stair's props) are painted on a ground layer so feet and walls cover them. Torch light below ground.
+- Adaptive quality (pixel ratio, shadow map, then shadows off) when frames stay slow; WebGL missing -> classic 2D.
+  Settings: "Classic 2D graphics". Picking unprojects onto the ground plane (checked: clicking a tree starts chopping).
+- The 7-day catch-up test got a 60s timeout (it takes ~25s when the whole suite runs in parallel).

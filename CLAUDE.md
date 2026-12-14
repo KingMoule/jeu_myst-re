@@ -12,7 +12,7 @@
 - Token budget is limited: prefer small, high-value vertical slices per session. Don't rewrite what works.
 
 ## Stack
-- TypeScript + Vite, Canvas 2D, no runtime deps. `npm run dev`, `npm test` (vitest), `npm run build`.
+- TypeScript + Vite, Canvas 2D + Three.js (the 3D view; the only runtime dep). `npm run dev`, `npm test` (vitest), `npm run build`.
 - Deployed to GitHub Pages by `.github/workflows/deploy.yml` on every push to `main` (tests must pass).
 - Live URL: https://kingmoule.github.io/jeu_myst-re/
 
@@ -28,7 +28,21 @@
 - `game/market.ts` order book (price-time priority, resting price, tax) + gear listings.
 - `game/save.ts` save/load/migrations/export. `game/goals.ts` guided onboarding goals.
 - `render/` procedural pixel-art sprites (string matrices) + renderer (chunk-cached terrain, y-sorted entities).
+  `render/three/` the 3D view (default): voxel models built from the sprites, height-shaped terrain, water, 3D houses.
+  See "Graphics" below.
 - `ui/` DOM UI (panels, market, crafting, tooltips, chat).
+
+## Graphics (owner request, 2026-12-14: a polished, modern 3D look that keeps the game's general look)
+- The game renders in 3D by default (`render/three/world3d.ts`, WebGL under the 2D canvas). Classic 2D stays available
+  (`settings.classic2d`, `?2d` in the URL) and is the automatic fallback without WebGL: **both must keep working**.
+- Anything standing in the world must be drawn with `Renderer.drawSprite`: in 3D every sprite canvas becomes an instanced
+  voxel model automatically (`three/voxel.ts`). Raw `ctx` drawing of standing things floats as a flat overlay in 3D.
+- Ground marks (rings, telegraphs, stair props) go through `Renderer.onGround` (or the 3D decal ctx for modules), so
+  feet and walls cover them. Names, bars, text and effects stay 2D overlays placed with `worldToScreen(x, y, h)`.
+- New stations get a 3D house wearing their 2D facade; anything that is not a house needs a case in
+  `three/buildings3d.ts`. Buildings fade while the player is behind them.
+- Cloud sessions cannot look at the screen: keep visual changes small and safe there; bigger visual work is best done
+  in a local `/dev` session (browser preview). Ideas are in the roadmap's Graphics section.
 
 ## Save compatibility (players keep playing during development!)
 - Bump `SAVE_VERSION` in `state.ts` and add a migration in `save.ts` `migrations[oldVersion]` whenever the saved

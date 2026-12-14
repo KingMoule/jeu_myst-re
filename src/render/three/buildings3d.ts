@@ -1,0 +1,233 @@
+/**
+ * Town buildings in 3D. Houses are real boxes with gabled roofs; their front wall wears the 2D facade (door, windows,
+ * awnings: whatever drawBuilding paints), so a new station gets a 3D house for free. Boards are voxelized from their
+ * 2D art; the runestone is a dais with standing stones. Heights are in screen tiles (x VS for world units).
+ */
+import * as THREE from 'three';
+import type { Station } from '../../game/world';
+import { TS, VS } from './consts';
+import { voxelGeometry } from './voxel';
+
+export type Look = { roof: string; wall: string; trim: string };
+export const FACADE_PAD_X = 4;
+export const FACADE_PAD_TOP = 14;
+export const FACADE_PAD_BOTTOM = 12;
+
+const BOARDS = new Set(['board', 'contracts']);
+
+export function houseDims(st: Station) {
+  return { wall: Math.max(0.7, st.h * 0.45), rise: Math.max(0.5, st.h * 0.34) };
+}
+
+/** Height (screen tiles) of the top of a station's model: where its name label goes. */
+export function stationTop(st: Station): number {
+  if (st.id === 'field') return 0.3;
+  if (st.id === 'runestone') return 1.1;
+  if (BOARDS.has(st.id)) return (st.h * TS + 12) / TS;
+  const d = houseDims(st);
+  return d.wall + d.rise;
+}
+
+/** Where a house's front wall tops out (guild banners hang there). Null for non-houses. */
+export function wallTop(st: Station): number | null {
+  if (st.id === 'field' || st.id === 'runestone' || BOARDS.has(st.id)) return null;
+  return houseDims(st).wall;
+}
+
+/**
+ * Paint what lies flat on the ground under a station in the 3D view. Returns false when the 2D art itself should be
+ * painted flat (tilled soil).
+ */
+export function groundUnder(ctx: CanvasRenderingContext2D, st: Station, ox: number, oy: number): boolean {
+  const W = st.w * TS;
+  const H = st.h * TS;
+  if (st.id === 'field') return false;
+  if (st.id === 'runestone') {
+    ctx.fillStyle = '#5a5866';
+    ctx.fillRect(ox + 2, oy + 6, W - 4, H - 4);
+    ctx.fillStyle = '#6e6c7c';
+    ctx.fillRect(ox + 4, oy + 8, W - 8, H - 8);
+    ctx.fillStyle = '#a98cff';
+    ctx.fillRect(ox + W / 2 - 3, oy + H / 2 + 1, 6, 6);
+    ctx.fillStyle = '#e8dcff';
+    ctx.fillRect(ox + W / 2 - 1, oy + H / 2 + 3, 2, 2);
+    return true;
+  }
+  // trodden earth around the footprint
+  ctx.fillStyle = 'rgba(70,52,34,0.35)';
+  ctx.fillRect(ox - 3, oy + 2, W + 6, H + 3);
+  return true;
+}
+
+function upscale(src: HTMLCanvasElement, sx: number, sy: number, w: number, h: number, k = 4): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, w * k);
+  c.height = Math.max(1, h * k);
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = false;
+  x.drawImage(src, sx, sy, w, h, 0, 0, w * k, h * k);
+  return c;
+}
+
+function tex(c: HTMLCanvasElement): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+function shadeHex(hex: string, amt: number): THREE.Color {
+  const c = new THREE.Color(hex);
+  return amt < 0 ? c.multiplyScalar(1 + amt) : c.lerp(new THREE.Color(1, 1, 1), amt);
+}
+
+const roofTexCache = new Map<string, THREE.CanvasTexture>();
+function roofTexture(roof: string): THREE.CanvasTexture {
+  let t = roofTexCache.get(roof);
+  if (t) return t;
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 16;
+  const x = c.getContext('2d')!;
+  const base = new THREE.Color(roof);
+  for (let y = 0; y < 16; y++) {
+    const k = y % 4 === 0 ? 0.72 : 0.95 + (y % 4) * 0.03;
+    x.fillStyle = '#' + base.clone().multiplyScalar(k).getHexString();
+    x.fillRect(0, y, 16, 1);
+    // staggered shingle seams
+    x.fillStyle = '#' + base.clone().multiplyScalar(0.8).getHexString();
+    if (y % 4 !== 0) x.fillRect(((y >> 2) % 2) * 4 + 2, y, 1, 1), x.fillRect(((y >> 2) % 2) * 4 + 10, y, 1, 1);
+  }
+  t = tex(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter;
+  roofTexCache.set(roof, t);
+  return t;
+}
+
+function box(w: number, h: number, d: number, color: THREE.ColorRepresentation, x: number, y: number, z: number): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+  m.position.set(x, y, z);
+  return m;
+}
+
+function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
+  const g = new THREE.Group();
+  const W = st.w;
+  const D = st.h;
+  const dims = houseDims(st);
+  const Hw = dims.wall * VS;
+  const R = dims.rise * VS;
+  const x0 = st.bx;
+  const x1 = st.bx + W;
+  const z0 = st.by + 0.2;
+  const z1 = st.by + D;
+  const cx = (x0 + x1) / 2;
+  const zm = (z0 + z1) / 2;
+  // body
+  const body = box(W - 0.02, Hw, z1 - z0 - 0.02, shadeHex(L.wall, -0.08), cx, Hw / 2, zm);
+  g.add(body);
+  // facade: the 2D wall band (door, windows, awning...) on the front wall
+  const Hpx = D * TS;
+  const roofH = Math.floor(Hpx * 0.55);
+  const top = FACADE_PAD_TOP + roofH - 2;
+  const crop = upscale(facade, FACADE_PAD_X, top, W * TS, Hpx - roofH + 2);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(W, Hw), new THREE.MeshLambertMaterial({ map: tex(crop) }));
+  front.position.set(cx, Hw / 2, z1 + 0.003);
+  g.add(front);
+  // a stone plinth along the base
+  g.add(box(W + 0.06, 0.12, z1 - z0 + 0.06, shadeHex(L.wall, -0.4), cx, 0.06, zm));
+  // gabled roof, ridge along x
+  const o = 0.18;
+  const eave = Hw - 0.04;
+  const ridge = Hw + R;
+  const slope = Math.hypot(R + 0.04, zm - z0 + o);
+  const rt = roofTexture(L.roof);
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const quad = (a: number[], b: number[], c: number[], d: number[], len: number) => {
+    const u = W + 2 * o;
+    const v = len * 4;
+    const pts = [a, b, c, a, c, d];
+    const uvs = [
+      [0, 0],
+      [u, 0],
+      [u, v],
+      [0, 0],
+      [u, v],
+      [0, v],
+    ];
+    pts.forEach((p, i) => (pos.push(p[0], p[1], p[2]), uv.push(uvs[i][0], uvs[i][1])));
+  };
+  quad([x0 - o, eave, z1 + o], [x1 + o, eave, z1 + o], [x1 + o, ridge, zm], [x0 - o, ridge, zm], slope);
+  quad([x1 + o, eave, z0 - o], [x0 - o, eave, z0 - o], [x0 - o, ridge, zm], [x1 + o, ridge, zm], slope);
+  const rg = new THREE.BufferGeometry();
+  rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  rg.computeVertexNormals();
+  const roof = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide }));
+  g.add(roof);
+  // gable ends
+  const gab = new THREE.BufferGeometry();
+  gab.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([x0 + 0.01, Hw, z0, x0 + 0.01, Hw, z1, x0 + 0.01, ridge - 0.02, zm, x1 - 0.01, Hw, z1, x1 - 0.01, Hw, z0, x1 - 0.01, ridge - 0.02, zm], 3),
+  );
+  gab.computeVertexNormals();
+  g.add(new THREE.Mesh(gab, new THREE.MeshLambertMaterial({ color: shadeHex(L.wall, -0.15), side: THREE.DoubleSide })));
+  // ridge cap and eave trim
+  g.add(box(W + 2 * o + 0.04, 0.07, 0.12, shadeHex(L.roof, -0.45), cx, ridge + 0.02, zm));
+  g.add(box(W + 2 * o, 0.05, 0.06, shadeHex(L.roof, -0.45), cx, eave - 0.01, z1 + o));
+  // details by station
+  const chimney = (x: number, color: string, h = 0.55) => g.add(box(0.32, R * 0.7 + h, 0.32, color, x, Hw + R * 0.35 + h / 2 + 0.05, zm - 0.25));
+  if (st.id === 'forge') chimney(x1 - 0.65, '#3a3634', 0.75);
+  if (st.id === 'hearth') chimney(x0 + 0.55, '#5a4030');
+  if (st.id === 'alembic') {
+    const still = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 10), new THREE.MeshLambertMaterial({ color: '#b8703a' }));
+    still.position.set(x1 - 0.7, ridge + 0.1, zm + 0.1);
+    g.add(still);
+  }
+  g.traverse((o3) => {
+    o3.castShadow = true;
+    o3.receiveShadow = true;
+  });
+  return g;
+}
+
+function board(st: Station, facade: HTMLCanvasElement): THREE.Object3D {
+  const geo = voxelGeometry(facade, { maxHalf: 1, flat: true });
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  // the 2D posts reach half a tile below the footprint: stand the board there
+  m.position.set(st.bx + st.w / 2, 0, st.by + st.h + 0.45);
+  m.scale.set(1, VS, 1);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+function runestone(st: Station): THREE.Group {
+  const g = new THREE.Group();
+  const W = st.w * TS;
+  const H = st.h * TS;
+  const stones: [number, number][] = [[3, -4], [W / 2 - 3, -8], [W - 9, -4], [1, H - 12], [W - 7, H - 12]];
+  const rune = new THREE.MeshBasicMaterial({ color: '#c9a8ff' });
+  for (const [sx, sy] of stones) {
+    const h = (14 / TS) * VS;
+    const x = st.bx + (sx + 3) / TS;
+    const z = st.by + (sy + 14) / TS - 0.12;
+    const s = box(6 / TS, h, 4 / TS, '#8a889a', x, h / 2, z);
+    s.castShadow = s.receiveShadow = true;
+    g.add(s);
+    const r = new THREE.Mesh(new THREE.PlaneGeometry(2 / TS, (5 / TS) * VS), rune);
+    r.position.set(x, h * 0.6, z + 2 / TS + 0.003);
+    g.add(r);
+  }
+  return g;
+}
+
+/** The 3D model of a station, or null when it lies flat in the ground texture. */
+export function buildStation(st: Station, look: Look, facade: HTMLCanvasElement): THREE.Object3D | null {
+  if (st.id === 'field') return null;
+  if (st.id === 'runestone') return runestone(st);
+  if (BOARDS.has(st.id)) return board(st, facade);
+  return house(st, look, facade);
+}

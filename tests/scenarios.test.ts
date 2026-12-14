@@ -443,7 +443,7 @@ describe('offline catch-up', () => {
       // the world still runs afterwards
       tick(g, 10, 0.1);
       checkInvariants(g);
-    }, 20000);
+    }, 60000); // a week of catch-up takes ~25s when the whole suite runs in parallel
   }
 });
 

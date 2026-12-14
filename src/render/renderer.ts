@@ -8,7 +8,7 @@ import { herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, 
 import { BASE } from '../data/items';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
-import { activeWorldBoss } from '../game/worldboss';
+import { activeWorldBoss, telegraphs } from '../game/worldboss';
 import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveDrawables, drawDelveDark } from './delve';
 import { floorPalette } from '../game/dungeon';
 import { itemColor } from '../game/sets';
@@ -19,6 +19,9 @@ import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
 import { wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
+import { Color } from 'three';
+import { World3D, type Host3D } from './three/world3d';
+import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, stationTop, wallTop } from './three/buildings3d';
 
 /** '#rrggbb' + alpha -> rgba() string. */
 function hexA(hex: string, a: number): string {
@@ -27,6 +30,7 @@ function hexA(hex: string, a: number): string {
 }
 
 const TS = 16; // native tile size in pixels
+const FLASH = new Color(2.4, 2.4, 2.4);
 const CHUNK = 16; // tiles per chunk
 
 const TILE_COLORS: Record<number, string> = {
@@ -66,7 +70,21 @@ const HERB_LOOK: Record<string, [string, string, string]> = {
   herb_rimebell: ['bell', '#6a8aa0', '#d8e8ff'],
 };
 
-export class Renderer {
+/** Building colours by station id (2D art and 3D houses). */
+const BUILDING_LOOKS: Record<string, { roof: string; wall: string; trim: string }> = {
+  market: { roof: '#9b2d2d', wall: '#c9b48a', trim: '#e8d8a8' },
+  forge: { roof: '#3a3634', wall: '#6a625a', trim: '#ff8a3d' },
+  hearth: { roof: '#7a4a2a', wall: '#b89a72', trim: '#ffc070' },
+  workbench: { roof: '#5a6b3a', wall: '#a88a5a', trim: '#e0c890' },
+  vendor: { roof: '#2d6b4a', wall: '#c4b08a', trim: '#e8d8a8' },
+  vault: { roof: '#3a4a6b', wall: '#8a8a94', trim: '#d8c070' },
+  board: { roof: '#5a3a22', wall: '#8a6a40', trim: '#e8d8a8' },
+  contracts: { roof: '#3a2a1a', wall: '#6a4a2a', trim: '#d8b060' },
+  alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
+  guildhall: { roof: '#4a3a66', wall: '#9a9080', trim: '#e8c860' },
+};
+
+export class Renderer implements Host3D {
   ctx: CanvasRenderingContext2D;
   zoom = 2.5;
   camX = TOWN_X;
@@ -80,6 +98,8 @@ export class Renderer {
   private minimapBase: HTMLCanvasElement;
   private shake = 0;
   private cacheWorld: object | null = null;
+  /** The 3D view (null: classic 2D, by choice or when WebGL is missing). */
+  three: World3D | null = null;
   private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string }[]>; minimapBase: HTMLCanvasElement }>();
 
   constructor(
@@ -91,19 +111,58 @@ export class Renderer {
     this.minimapBase = this.buildMinimapBase();
     this.cacheWorld = g.world;
     g.on('hurt', () => (this.shake = Math.max(this.shake, 0.15)));
+    if (!g.s.settings.classic2d && !/[?&]2d\b/.test(location.search)) this.three = World3D.create(this, canvas);
+  }
+
+  // ------------------------------------------------------------- 3D host
+  get world() {
+    return this.g.world;
+  }
+  ground(cx: number, cy: number): HTMLCanvasElement {
+    return this.buildChunk(cx, cy, true);
+  }
+  look(st: Station) {
+    return BUILDING_LOOKS[st.id] ?? BUILDING_LOOKS.market;
+  }
+  facade(st: Station): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = st.w * TS + FACADE_PAD_X * 2;
+    c.height = st.h * TS + FACADE_PAD_TOP + FACADE_PAD_BOTTOM;
+    this.drawBuilding(c.getContext('2d')!, st, FACADE_PAD_X, FACADE_PAD_TOP);
+    return c;
   }
 
   get scale() {
-    return TS * this.zoom;
+    return this.decalMode && this.three ? this.three.decalPpt : TS * this.zoom;
+  }
+
+  private decalMode = false;
+  /** Draw ground marks: in 3D onto the ground layer (so feet and walls cover them), in 2D straight on screen. */
+  private onGround(f: (ctx: CanvasRenderingContext2D, s: number) => void) {
+    const three = this.three;
+    if (!three) return f(this.ctx, this.scale);
+    const prev = this.ctx;
+    this.ctx = three.decalCtx;
+    this.decalMode = true;
+    three.useDecal();
+    try {
+      f(this.ctx, this.scale);
+    } finally {
+      this.ctx = prev;
+      this.decalMode = false;
+    }
   }
 
   screenToWorld(sx: number, sy: number): [number, number] {
+    if (this.three) return this.three.unproject(sx, sy);
     const s = this.scale;
     return [(sx - this.canvas.width / 2) / s + this.camX, (sy - this.canvas.height / 2) / s + this.camY];
   }
-  worldToScreen(wx: number, wy: number): [number, number] {
+  /** `h`: height above the ground, in tiles as seen on screen (the 2D view just shifts it up). */
+  worldToScreen(wx: number, wy: number, h = 0): [number, number] {
+    if (this.three) return this.decalMode ? this.three.decalPoint(wx, wy - h) : this.three.project(wx, wy, h);
     const s = this.scale;
-    return [(wx - this.camX) * s + this.canvas.width / 2, (wy - this.camY) * s + this.canvas.height / 2];
+    return [(wx - this.camX) * s + this.canvas.width / 2, (wy - h - this.camY) * s + this.canvas.height / 2];
   }
 
   // ------------------------------------------------------------- static layers
@@ -139,7 +198,8 @@ export class Renderer {
     return amt === 0 ? base : shade(base, amt);
   }
 
-  private buildChunk(cx: number, cy: number): HTMLCanvasElement {
+  /** `ground3d`: the 3D view's ground texture (buildings are modelled in 3D, only what lies flat is painted). */
+  private buildChunk(cx: number, cy: number, ground3d = false): HTMLCanvasElement {
     const c = document.createElement('canvas');
     c.width = CHUNK * TS;
     c.height = CHUNK * TS;
@@ -170,28 +230,19 @@ export class Renderer {
     // buildings intersecting this chunk
     for (const st of w.stations) {
       if (st.bx + st.w < cx * CHUNK || st.bx > (cx + 1) * CHUNK || st.by + st.h < cy * CHUNK || st.by > (cy + 1) * CHUNK) continue;
-      this.drawBuilding(ctx, st, (st.bx - cx * CHUNK) * TS, (st.by - cy * CHUNK) * TS);
+      const ox = (st.bx - cx * CHUNK) * TS;
+      const oy = (st.by - cy * CHUNK) * TS;
+      if (ground3d && groundUnder(ctx, st, ox, oy)) continue;
+      this.drawBuilding(ctx, st, ox, oy);
     }
     return c;
   }
 
-  private drawBuilding(ctx: CanvasRenderingContext2D, st: Station, ox: number, oy: number) {
+  drawBuilding(ctx: CanvasRenderingContext2D, st: Station, ox: number, oy: number) {
     const W = st.w * TS;
     const H = st.h * TS;
-    const looks: Record<string, { roof: string; wall: string; trim: string }> = {
-      market: { roof: '#9b2d2d', wall: '#c9b48a', trim: '#e8d8a8' },
-      forge: { roof: '#3a3634', wall: '#6a625a', trim: '#ff8a3d' },
-      hearth: { roof: '#7a4a2a', wall: '#b89a72', trim: '#ffc070' },
-      workbench: { roof: '#5a6b3a', wall: '#a88a5a', trim: '#e0c890' },
-      vendor: { roof: '#2d6b4a', wall: '#c4b08a', trim: '#e8d8a8' },
-      vault: { roof: '#3a4a6b', wall: '#8a8a94', trim: '#d8c070' },
-      board: { roof: '#5a3a22', wall: '#8a6a40', trim: '#e8d8a8' },
-      contracts: { roof: '#3a2a1a', wall: '#6a4a2a', trim: '#d8b060' },
-      alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
-      guildhall: { roof: '#4a3a66', wall: '#9a9080', trim: '#e8c860' },
-    };
     if (st.id === 'field') return drawFieldSoil(ctx, st, ox, oy, TS);
-    const L = looks[st.id] ?? looks.market;
+    const L = BUILDING_LOOKS[st.id] ?? BUILDING_LOOKS.market;
     if (st.id === 'board') {
       ctx.fillStyle = '#4a3020';
       ctx.fillRect(ox + 3, oy + 8, 2, H + 8);
@@ -355,7 +406,8 @@ export class Renderer {
     if (!st) return;
     const top = [...g.sim.guilds.list].sort((a, b) => b.renown - a.renown).slice(0, 4);
     if (!top.length) return;
-    const [sx, sy] = this.worldToScreen(st.bx, st.by);
+    const wt = this.three ? wallTop(st) : null;
+    const [sx, sy] = wt !== null ? this.worldToScreen(st.bx, st.by + st.h, wt) : this.worldToScreen(st.bx, st.by);
     const s = this.scale / TS;
     if (sx < -200 || sy < -200 || sx > this.canvas.width + 200 || sy > this.canvas.height + 200) return;
     const ctx = this.ctx;
@@ -363,7 +415,7 @@ export class Renderer {
     const wave = (i: number) => Math.round(Math.sin(this.t * 2 + i * 1.7) * 1.2);
     top.forEach((gd, i) => {
       const bx = sx + slots[i] * s;
-      const by = sy + (Math.floor(st.h * TS * 0.55) + 2) * s;
+      const by = wt !== null ? sy + 2 * s : sy + (Math.floor(st.h * TS * 0.55) + 2) * s;
       const w = 9 * s;
       const h = (13 + wave(i)) * s;
       ctx.fillStyle = '#3a2a1a';
@@ -505,25 +557,33 @@ export class Renderer {
       shy = (Math.random() - 0.5) * 4;
     }
     const s = this.scale;
+    const three = this.three;
     ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#0d1a2a';
-    ctx.fillRect(0, 0, cw, ch);
+    if (three) {
+      // the camera shakes instead of the overlay
+      three.begin(dt, this.camX - shx / s, this.camY - shy / s, this.zoom, !!g.delve);
+      shx = shy = 0;
+      ctx.clearRect(0, 0, cw, ch);
+    } else {
+      ctx.fillStyle = '#0d1a2a';
+      ctx.fillRect(0, 0, cw, ch);
+    }
     ctx.save();
     ctx.translate(shx, shy);
-    const [wx0, wy0] = this.screenToWorld(0, 0);
-    const [wx1, wy1] = this.screenToWorld(cw, ch);
+    const [wx0, wy0, wx1, wy1] = three ? three.viewBounds() : [...this.screenToWorld(0, 0), ...this.screenToWorld(cw, ch)];
     const cx0 = Math.max(0, Math.floor(wx0 / CHUNK));
     const cy0 = Math.max(0, Math.floor(wy0 / CHUNK));
     const cx1 = Math.min(Math.ceil(MAP_W / CHUNK) - 1, Math.floor(wx1 / CHUNK));
     const cy1 = Math.min(Math.ceil(MAP_H / CHUNK) - 1, Math.floor(wy1 / CHUNK));
-    for (let cy = cy0; cy <= cy1; cy++)
+    if (three) three.ensureTerrain(wx0, wy0, wx1, wy1);
+    else for (let cy = cy0; cy <= cy1; cy++)
       for (let cx = cx0; cx <= cx1; cx++) {
         const [sx, sy] = this.worldToScreen(cx * CHUNK, cy * CHUNK);
         ctx.drawImage(this.chunk(cx, cy), Math.floor(sx), Math.floor(sy), Math.ceil(CHUNK * s) + 1, Math.ceil(CHUNK * s) + 1);
       }
-    // animated water sparkles
+    // animated water sparkles (the 3D water has its own)
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    for (let y = Math.floor(wy0); y <= wy1; y++)
+    if (!three) for (let y = Math.floor(wy0); y <= wy1; y++)
       for (let x = Math.floor(wx0); x <= wx1; x++) {
         const t = g.world.tile(x, y);
         if (t !== T.WATER && t !== T.DEEP && t !== T.LAVA) continue;
@@ -536,39 +596,43 @@ export class Renderer {
         }
       }
 
-    // rift glow on the ground
-    if (g.s.rift.active && !g.delve) {
-      const [rx, ry] = this.worldToScreen(g.s.rift.x, g.s.rift.y);
-      const rad = s * (3 + Math.sin(this.t * 3) * 0.3);
-      const grd = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
-      grd.addColorStop(0, 'rgba(255,79,216,0.45)');
-      grd.addColorStop(1, 'rgba(255,79,216,0)');
-      ctx.fillStyle = grd;
-      ctx.beginPath();
-      ctx.arc(rx, ry, rad, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // ground marks (3D: painted on the ground, under feet and behind walls)
+    const marks = (g.s.rift.active && !g.delve) || (g.action?.type === 'attack' && !g.action.monster.dead) || g.path.length > 0;
+    if (marks) this.onGround((ctx, s) => {
+      // rift glow on the ground
+      if (g.s.rift.active && !g.delve) {
+        const [rx, ry] = this.worldToScreen(g.s.rift.x, g.s.rift.y);
+        const rad = s * (3 + Math.sin(this.t * 3) * 0.3);
+        const grd = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
+        grd.addColorStop(0, 'rgba(255,79,216,0.45)');
+        grd.addColorStop(1, 'rgba(255,79,216,0)');
+        ctx.fillStyle = grd;
+        ctx.beginPath();
+        ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-    // target ring
-    if (g.action?.type === 'attack' && !g.action.monster.dead) {
-      const m = g.action.monster;
-      const [mx, my] = this.worldToScreen(m.x, m.y);
-      ctx.strokeStyle = 'rgba(255,80,80,0.8)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(mx, my, s * 0.45 * m.size, s * 0.2 * m.size, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    // destination marker
-    if (g.path.length) {
-      const [px, py] = g.path[g.path.length - 1];
-      const [sx, sy] = this.worldToScreen(px + 0.5, py + 0.5);
-      ctx.strokeStyle = 'rgba(255,230,120,0.7)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, s * 0.25, s * 0.12, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+      // target ring
+      if (g.action?.type === 'attack' && !g.action.monster.dead) {
+        const m = g.action.monster;
+        const [mx, my] = this.worldToScreen(m.x, m.y);
+        ctx.strokeStyle = 'rgba(255,80,80,0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(mx, my, s * 0.45 * m.size, s * 0.2 * m.size, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // destination marker
+      if (g.path.length) {
+        const [px, py] = g.path[g.path.length - 1];
+        const [sx, sy] = this.worldToScreen(px + 0.5, py + 0.5);
+        ctx.strokeStyle = 'rgba(255,230,120,0.7)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, s * 0.25, s * 0.12, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    });
 
     // ground loot
     for (const l of g.loot) {
@@ -596,7 +660,8 @@ export class Renderer {
         ctx.arc(sx, sy, s * 0.1, 0, Math.PI * 2);
         ctx.arc(sx + s * 0.12, sy + s * 0.04, s * 0.08, 0, Math.PI * 2);
         ctx.fill();
-      } else {
+      } else if (three) this.drawSprite(lootSprite(color), l.x, l.y + 0.3);
+      else {
         const spr = lootSprite(color);
         const bw = spr.width * this.zoom;
         ctx.drawImage(spr, sx - bw / 2, sy - bw / 2, bw, spr.height * this.zoom);
@@ -632,10 +697,14 @@ export class Renderer {
     for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
     if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
-    for (const d of delveDrawables(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t)) if (inView(d.x, d.y)) list.push(d);
+    if (three) {
+      // the stair's props lie on the ground: paint them there so they never cover anyone
+      for (const d of delveDrawables(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt, this.t)) if (inView(d.x, d.y)) three.useDecal(), d.f();
+    } else for (const d of delveDrawables(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t)) if (inView(d.x, d.y)) list.push(d);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
     list.sort((a, b) => a.y - b.y);
-    drawWorldBossGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
+    if (three && telegraphs(g).length) three.useDecal(), drawWorldBossGround(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt);
+    else if (!three) drawWorldBossGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
     for (const d of list) d.f();
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
 
@@ -679,7 +748,7 @@ export class Renderer {
     // station labels
     ctx.font = `bold ${Math.round(10 + this.zoom * 2)}px Georgia, serif`;
     for (const st of g.world.stations) {
-      const [sx, sy] = this.worldToScreen(st.bx + st.w / 2, st.by - 0.3);
+      const [sx, sy] = three ? this.worldToScreen(st.bx + st.w / 2, st.by + st.h / 2, stationTop(st) + 0.35) : this.worldToScreen(st.bx + st.w / 2, st.by - 0.3);
       if (sx < -100 || sx > cw + 100 || sy < -50 || sy > ch + 50) continue;
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(0,0,0,0.8)';
@@ -724,6 +793,7 @@ export class Renderer {
     vg.addColorStop(1, 'rgba(0,0,0,0.45)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, cw, ch);
+    three?.end();
     // low health pulse
     const hpPct = g.p.hp / g.stats.maxHp;
     if (hpPct < 0.3) {
@@ -747,7 +817,9 @@ export class Renderer {
     ctx.restore();
   }
 
-  private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1) {
+  /** `tint` (3D only) multiplies the model's colours: above 1 it glows (hit flash). */
+  private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color) {
+    if (this.three) return this.three.sprite(spr, x, y, scaleMul, alpha, tint);
     const ctx = this.ctx;
     const z = this.zoom * scaleMul;
     const [sx, sy] = this.worldToScreen(x, y);
@@ -759,6 +831,7 @@ export class Renderer {
   }
 
   private shadow(x: number, y: number, r: number) {
+    if (this.three) return; // real shadows
     const [sx, sy] = this.worldToScreen(x, y);
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -1041,8 +1114,9 @@ export class Renderer {
       this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
     }
     if (m.elite) this.eliteAura(m, spr, bob);
-    this.drawSprite(spr, m.x, m.y + 0.05 + bob, m.size * (m.boss ? 1 : 1), 1);
-    if (m.flash > 0) {
+    const tint = !this.three ? undefined : m.flash > 0 ? FLASH : m.elite ? new Color(1, 1, 1).lerp(new Color(m.elite.color), 0.3).multiplyScalar(1.25) : undefined;
+    this.drawSprite(spr, m.x, m.y + 0.05 + bob, m.size * (m.boss ? 1 : 1), 1, tint);
+    if (m.flash > 0 && !this.three) {
       const z = this.zoom * m.size;
       const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob);
       this.ctx.globalCompositeOperation = 'lighter';
@@ -1083,6 +1157,7 @@ export class Renderer {
     gl.addColorStop(1, hexA(e.color, 0));
     ctx.fillStyle = gl;
     ctx.fillRect(gx - rad, gy - rad, rad * 2, rad * 2);
+    if (this.three) return; // the 3D model glows instead (tint)
     // outline: draw the sprite tinted, offset in 4 directions
     const key = e.color;
     let tinted = this.eliteTint.get(spr);
