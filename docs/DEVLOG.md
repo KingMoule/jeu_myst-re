@@ -502,3 +502,9 @@
   at the side in front of the body; in classic 2D the same sprite is drawn rotated around the grip.
 - Checked in the browser: town crowd (staffs/axes with rarity tints), chopping a pine, classic 2D; no console errors.
   Tests: tests/weapons.test.ts (grips on solid pixels, solid bottom rows, mirrored pivots, every weapon base mapped).
+
+## v0.51.1 — 2026-12-14 — QA15: homesteaders, eaten food, starter kits, goal marker
+- tests/qa15.test.ts: 13 seeded scenarios (homesteaders refill the growers, pies and roasts eaten offline, starter
+  kits, radiant mote bids, loss-dish skip, the whole goal-marker chain and edge arrows, banner frames, first session,
+  3 days away, catch-up from the Hollow Stair).
+- No bugs found. Item ids come from a wall-clock counter (unique but not seeded): determinism checks ignore them.
