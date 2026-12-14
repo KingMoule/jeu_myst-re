@@ -201,7 +201,6 @@ describe('seasonal finds trade sensibly', () => {
       g.sim.r = new RNG(11);
       g.sim.catchUp(24 * 3600);
       const p = avgPrice(g.s.market, 'sn_sapgold', g.now, 4 * 3600);
-      if (process.env.DIAG) console.log('sapgold avg', p);
       expect(p).toBeGreaterThan(MAT.sn_sapgold.baseValue * 0.6);
       expect(p).toBeLessThan(MAT.sn_sapgold.baseValue * 3);
     } finally {

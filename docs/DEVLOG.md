@@ -396,4 +396,5 @@
 ## v0.41.2 — 2026-12-14 — Fix: flaky seasonal price test blocked deploys
 - The Sapgold Bead test still failed ~1 run in 3 (12.99g, blocking the v0.41.1 deploy): seeded RNGs were not enough,
   parts of the sim read Math.random and the wall clock. The test now pins both; the run is identical every time.
-
+- v0.41.3: the test's debug line used `process` (no Node types in tsc): removed; that red build is why v0.41.2 never
+  deployed. Always run `npm run build` too, even for test-only changes.
