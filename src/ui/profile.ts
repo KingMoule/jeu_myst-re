@@ -108,7 +108,7 @@ export class ProfilePanel {
     const bonds = `<div class="row pf-head"><span class="dim">Friends:</span> <span>${who(p.friends)}</span></div>
       <div class="row pf-head"><span class="dim">Rivals:</span> <span>${who(p.rivals)}</span><span class="spacer"></span><span class="dim">Thinks of you:</span> <span class="${opCls}">${p.opinion.label}</span></div>${goal}`;
     const body = this.el.querySelector('[data-pbody]') as HTMLElement;
-    body.innerHTML = `<div class="row pf-head"><span>${guildTagHtml(this.g, a.name)}${p.role}${this.g.sim.guilds.guildOf(a.id) ? ` <span class="dim">of ${escapeHtml(this.g.sim.guilds.guildOf(a.id)!.name)}</span>` : ''}</span><span class="${p.online ? 'good' : 'dim'}">● ${p.online ? 'Online' : 'Offline'}</span><span class="spacer"></span><span>Combat <b>${p.combat}</b> · Total <b>${p.total}</b></span></div>
+    body.innerHTML = `<div class="row pf-head"><span>${guildTagHtml(this.g, a.name, a.id)}${p.role}${this.g.sim.guilds.guildOf(a.id) ? ` <span class="dim">of ${escapeHtml(this.g.sim.guilds.guildOf(a.id)!.name)}</span>` : ''}</span><span class="${p.online ? 'good' : 'dim'}">● ${p.online ? 'Online' : 'Offline'}</span><span class="spacer"></span><span>Combat <b>${p.combat}</b> · Total <b>${p.total}</b></span></div>
       <div class="row pf-head"><span class="dim">Doing:</span> <span>${escapeHtml(p.activity)}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${p.wealth}</span></div>
       <div class="pf-skills">${skills}</div>
       <div class="title pf-sub">Equipped</div><div class="pf-gear">${gear}</div>

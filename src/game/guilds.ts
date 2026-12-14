@@ -159,7 +159,8 @@ export class Guilds {
   get playerGuild(): Guild | null {
     return this.list.find((gd) => gd.members.includes('player')) ?? null;
   }
-  /** Tag for a chat speaker name (agents and the player). */
+  /** Tag for a chat speaker name. Adventurers win a name clash: a player sharing an adventurer's name must not
+   *  lend that adventurer the player's guild tag (UI passes ids where it has them). */
   tagForName(name: string): Guild | null {
     if (!this.tagByName.size && this.list.length) this.reindex();
     return this.tagByName.get(name) ?? null;
@@ -252,9 +253,8 @@ export class Guilds {
     if (gd.leader !== 'player') return 'Only the guild leader can order hall upgrades.';
     const cost = this.nextCost(gd, line);
     if (cost == null) return 'That part of the hall is fully built.';
-    if (gd.bank < cost) return `The guild bank needs ${cost}g.`;
-    this.buildHall(gd, line);
-    return null;
+    if (!(gd.bank >= cost)) return `The guild bank needs ${cost}g.`;
+    return this.buildHall(gd, line) ? null : `The guild bank needs ${cost}g.`;
   }
   /** Player chips in to the guild bank (a transfer: no ledger entry). */
   donate(amount: number): boolean {
@@ -273,7 +273,7 @@ export class Guilds {
   get contest(): GuildContest {
     const S = this.S;
     const wk = Math.floor(this.g.s.time / CONTEST_WEEK);
-    if (!S.contest || typeof S.contest !== 'object' || !Number.isFinite(S.contest.week) || !S.contest.pts || typeof S.contest.pts !== 'object') S.contest = { week: wk, pts: {} };
+    if (!S.contest || typeof S.contest !== 'object' || !Number.isFinite(S.contest.week) || S.contest.week > wk || !S.contest.pts || typeof S.contest.pts !== 'object') S.contest = { week: wk, pts: {} };
     return S.contest;
   }
   private contestPts(gd: Guild): ContestPts {
@@ -326,8 +326,11 @@ export class Guilds {
     for (const gd of this.list)
       for (const m of gd.members) {
         this.byMember.set(m, gd);
-        this.tagByName.set(this.nameOf(m), gd);
+        if (m !== 'player') this.tagByName.set(this.nameOf(m), gd);
       }
+    // the player's name only maps to their guild when no adventurer goes by the same name
+    const pg = this.byMember.get('player');
+    if (pg && !this.tagByName.has(this.g.p.name)) this.tagByName.set(this.g.p.name, pg);
   }
 
   private fill(t: string, vars: Record<string, string | number>) {

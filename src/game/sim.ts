@@ -215,6 +215,8 @@ export class Sim {
     this.g.s.agents.splice(this.g.s.agents.indexOf(a), 1);
     this.index.delete(a.id);
     this.rt.delete(a.id);
+    // nobody keeps a slot of their bounded opinion map for someone who left the realm
+    for (const o of this.g.s.agents) if (o.bonds && a.id in o.bonds) delete o.bonds[a.id];
   }
 
   private runtime(a: AgentState): Runtime {

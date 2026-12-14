@@ -6,8 +6,8 @@ import { totalLevel } from '../game/state';
 const fmtG = (v: number) => `${Math.floor(v).toLocaleString()}g`;
 
 /** `<TAG>` badge for a speaker / adventurer name (empty when guildless). */
-export function guildTagHtml(g: Game, name: string): string {
-  const gd = g.sim.guilds.tagForName(name);
+export function guildTagHtml(g: Game, name: string, ref?: string): string {
+  const gd = ref ? g.sim.guilds.guildOf(ref) : g.sim.guilds.tagForName(name);
   return gd ? `<span class="gtag" title="${escapeHtml(gd.name)}" style="color:${gd.color}">&lt;${escapeHtml(gd.tag)}&gt;</span> ` : '';
 }
 

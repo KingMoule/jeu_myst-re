@@ -50,9 +50,10 @@ export function affinity(a: AgentState, ref: Ref): number {
 export function adjustBond(a: AgentState, ref: Ref, d: number) {
   if (ref === a.id || !Number.isFinite(d) || d === 0) return;
   const b = (a.bonds ??= {});
-  const v = clamp((b[ref] ?? 0) + d);
+  const v = clamp(affinity(a, ref) + d); // a damaged (NaN) memory restarts from neutral
   if (Math.abs(v) < 0.5) delete b[ref];
   else b[ref] = Math.round(v * 10) / 10;
+  for (const k of Object.keys(b)) if (!Number.isFinite(b[k])) delete b[k]; // damaged saves never hog a slot
   const keys = Object.keys(b);
   if (keys.length > BOND_CAP) {
     keys.sort((x, y) => Math.abs(b[x]) - Math.abs(b[y]));
