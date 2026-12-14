@@ -88,7 +88,7 @@ export interface ChatMsg {
   t: number;
   from: string;
   text: string;
-  kind: 'world' | 'trade' | 'system' | 'loot' | 'me' | 'event' | 'whisper';
+  kind: 'world' | 'trade' | 'system' | 'loot' | 'me' | 'event' | 'whisper' | 'party';
   /** For whispers: true when the player sent it (from = recipient name). */
   out?: boolean;
   color?: string;
@@ -396,6 +396,7 @@ export class Game {
     if (credited) this.rewardPlayerKill(m);
     if (m.elite) onEliteDeath(this, m, killer, credited);
     if (killer !== 'player') this.sim.onAgentKill(killer, m);
+    this.sim.parties.onKill(killer, m);
   }
 
   rewardPlayerKill(m: Monster, bonus = 0) {
