@@ -15,7 +15,7 @@ const STAGE_NAMES = ['Sprouting', 'Growing', 'Flowering', 'Ripe'];
 
 export function fieldTitle(g: Game): string {
   const lp = levelProgress(g.p.xp.cultivation ?? 0);
-  return `Tilled Field <span class="dim" style="font-size:12px;margin-left:10px">Cultivation ${lp.level} · ${Math.floor(lp.pct * 100)}%</span>`;
+  return `Tilled Field <span class="sub">Cultivation ${lp.level} · ${Math.floor(lp.pct * 100)}%</span>`;
 }
 
 export function fieldHtml(g: Game): string {
@@ -39,7 +39,7 @@ export function fieldHtml(g: Game): string {
     const n = countMat(g.p.inv, c.seed);
     const locked = c.level > lvl;
     if (locked && c.level > lvl + 15) return '';
-    return `<button data-seed="${c.seed}" ${locked || n < 1 ? 'disabled' : ''} style="${chosen === c.seed ? 'outline:1px solid #ffd47a' : ''}" title="Ripens in ${fmtDuration(c.grow)}">${MAT[c.id].icon} ${c.name} (${n})${locked ? ` · Lv ${c.level}` : ''}</button>`;
+    return `<button data-seed="${c.seed}" ${locked || n < 1 ? 'disabled' : ''} class="${chosen === c.seed ? 'on' : ''}" title="Ripens in ${fmtDuration(c.grow)}">${MAT[c.id].icon} ${c.name} (${n})${locked ? ` · Lv ${c.level}` : ''}</button>`;
   }).join(' ');
   const ripe = views.filter((v) => v.ripe).length;
   const empty = views.filter((v) => v.unlocked && !v.plot).length;
@@ -47,7 +47,7 @@ export function fieldHtml(g: Game): string {
     <div class="row" style="margin-bottom:6px"><button id="harvestall" ${ripe ? '' : 'disabled'}>Harvest all (${ripe})</button><button id="plantall" ${chosen && empty ? '' : 'disabled'}>Plant all empty (${empty})</button></div>
     ${plots}
     ${ordersHtml(g)}
-    <p class="dim" style="font-size:11px">Crops keep growing while you are away, and ripe crops wait for you. Seeds are sold at General Goods; harvests sometimes return a seed. The rows on the right belong to the realm's other growers.</p>`;
+    <p class="dim fs-xs">Crops keep growing while you are away, and ripe crops wait for you. Seeds are sold at General Goods; harvests sometimes return a seed. The rows on the right belong to the realm's other growers.</p>`;
 }
 
 function orderRow(g: Game, o: CropOrder, extra = ''): string {
@@ -55,29 +55,29 @@ function orderRow(g: Game, o: CropOrder, extra = ''): string {
   const have = countMat(g.p.inv, o.mat);
   const held = headStart(o) - (g.now - o.postedAt);
   const note = held > 0 ? `held for you ${fmtDuration(held)}` : 'open to all growers';
-  return `<div class="recipe"><span class="ic">${m.icon}</span><div style="flex:1">${o.qty} × ${m.name} <span class="dim">for ${o.patron}</span><div class="dim" style="font-size:11px">Pays <span style="color:#ffd700">${o.gold}g</span> · ${o.xp} Cultivation xp · ${o.seeds.qty} ${MAT[o.seeds.id].name} · you have ${have} · ${note}${extra}</div></div><button data-order="${o.id}" ${canFill(g, o) ? '' : 'disabled'}>Deliver</button></div>`;
+  return `<div class="recipe"><span class="ic">${m.icon}</span><div style="flex:1">${o.qty} × ${m.name} <span class="dim">for ${o.patron}</span><div class="dim fs-xs">Pays <span style="color:#ffd700">${o.gold}g</span> · ${o.xp} Cultivation xp · ${o.seeds.qty} ${MAT[o.seeds.id].name} · you have ${have} · ${note}${extra}</div></div><button data-order="${o.id}" ${canFill(g, o) ? '' : 'disabled'}>Deliver</button></div>`;
 }
 
 function seasonalHtml(g: Game): string {
   const b = ensureGranary(g.s);
   const sz = seasonAt(g.now);
   const call = SEASONAL_CALLS[sz.def.id];
-  const head = `<div style="margin:8px 0 4px;color:${sz.def.color}">${sz.def.icon} ${sz.def.name} call${b.seasonal?.title ? `: ${b.seasonal.title}` : ''} <span class="dim" style="font-size:11px">· answered: ${b.seasonalFilled ?? 0}</span></div>`;
+  const head = `<div style="margin:8px 0 4px;color:${sz.def.color}">${sz.def.icon} ${sz.def.name} call${b.seasonal?.title ? `: ${b.seasonal.title}` : ''} <span class="dim fs-xs">· answered: ${b.seasonalFilled ?? 0}</span></div>`;
   if (!b.seasonal) {
     const wait = (b.nextSeasonalAt ?? 0) - g.now;
     const fits = sz.end - Math.max(g.now, b.nextSeasonalAt ?? 0) > 3 * 3600;
     const soon = !fits ? 'No new call this season; the next season brings its own.' : wait > 0 ? `The next call goes up in about ${fmtDuration(wait)}.` : 'A new call goes up shortly.';
-    return `${head}<p class="dim" style="font-size:11px">${soon}</p>`;
+    return `${head}<p class="dim fs-xs">${soon}</p>`;
   }
-  return `${head}${call ? `<p class="dim" style="font-size:11px;font-style:italic;margin:0 0 4px">${call.flavor}</p>` : ''}${orderRow(g, b.seasonal, ` · until the season turns (${fmtDuration(sz.end - g.now)})`)}`;
+  return `${head}${call ? `<p class="dim fs-xs" style="font-style:italic;margin:0 0 4px">${call.flavor}</p>` : ''}${orderRow(g, b.seasonal, ` · until the season turns (${fmtDuration(sz.end - g.now)})`)}`;
 }
 
 function ordersHtml(g: Game): string {
   const b = ensureGranary(g.s);
   const rows = b.open.map((o) => orderRow(g, o)).join('');
-  return `${seasonalHtml(g)}<div style="margin:8px 0 4px;color:#e8c87a">Granary orders <span class="dim" style="font-size:11px">· filled by you: ${b.byPlayer}</span></div>
-    ${rows || '<p class="dim" style="font-size:11px">The order post is bare. The town\'s kitchens pin new orders here every so often.</p>'}
-    <p class="dim" style="font-size:11px">Orders never expire. Each fresh order is held for you a while; after that any adventurer with the goods may fill it, and a new one goes up. The season's call pays best, but comes down when the season turns.</p>`;
+  return `${seasonalHtml(g)}<div style="margin:8px 0 4px;color:#e8c87a">Granary orders <span class="dim fs-xs">· filled by you: ${b.byPlayer}</span></div>
+    ${rows || '<p class="dim fs-xs">The order post is bare. The town\'s kitchens pin new orders here every so often.</p>'}
+    <p class="dim fs-xs">Orders never expire. Each fresh order is held for you a while; after that any adventurer with the goods may fill it, and a new one goes up. The season's call pays best, but comes down when the season turns.</p>`;
 }
 
 export function bindField(el: HTMLElement, g: Game, refresh: () => void) {

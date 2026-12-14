@@ -68,7 +68,7 @@ export class EnchantPanel {
           const def = AFFIXES.find((d) => d.stat === a.stat)!;
           const lo = affixValue(def, it.ilvl, it.rarity >= 4 ? 0.4 : 0) * (it.rarity === 5 ? 1.25 : 1);
           const hi = affixValue(def, it.ilvl, 1) * (it.rarity === 5 ? 1.25 : 1);
-          return `<label class="row" style="gap:6px;cursor:pointer"><input type="radio" name="eaff" data-ea="${k}" ${k === this.affixIdx ? 'checked' : ''}/> <span class="aff">${affLine(a.stat, fmtV(a.value))}</span> <span class="dim" style="font-size:11px">(${fmtV(lo)}–${fmtV(hi)})</span></label>`;
+          return `<label class="row" style="gap:6px;cursor:pointer"><input type="radio" name="eaff" data-ea="${k}" ${k === this.affixIdx ? 'checked' : ''}/> <span class="aff">${affLine(a.stat, fmtV(a.value))}</span> <span class="dim fs-xs">(${fmtV(lo)}–${fmtV(hi)})</span></label>`;
         })
         .join('');
       // expected disenchant outcome (deterministic preview from a throwaway RNG; real rolls vary)
@@ -83,25 +83,27 @@ export class EnchantPanel {
         if (o.id === 'ascend' && !why) extra = ` · <span class="gold">${Math.round(ascendChance(it, lvl) * 100)}% chance</span> → ${RARITY_NAMES[it.rarity + 1]}`;
         if (o.id === 'inscribe' && !why) extra = ` · ${affixPool(it).length - it.affixes.length} possible affixes · ${it.affixes.length}/${RARITY_AFFIXES[it.rarity][1]}`;
         if (o.id === 'temper' && !why) extra = ` · selected affix`;
-        return `<div class="recipe ${why && lvl < o.level ? 'locked' : ''}"><div style="flex:1"><div>${o.name} <span class="dim" style="font-size:11px">${o.desc}</span></div>
-          <div style="font-size:11px">${costTxt}${extra}${why ? ` · <span class="bad">${escapeHtml(why)}</span>` : ''}</div></div>
+        return `<div class="recipe ${why && lvl < o.level ? 'locked' : ''}"><div style="flex:1"><div>${o.name} <span class="dim fs-xs">${o.desc}</span></div>
+          <div class="fs-xs">${costTxt}${extra}${why ? ` · <span class="bad">${escapeHtml(why)}</span>` : ''}</div></div>
           <span class="dim" style="width:60px;text-align:right">${lvl < o.level ? `Lv ${o.level}` : `${opXp(o.id, it)} xp`}</span>
           <button data-eo="${o.id}" ${why || !afford ? 'disabled' : ''}>${o.name}</button></div>`;
       }).join('');
       detail = `<div class="nm" style="color:${RARITY_COLORS[it.rarity]};font-weight:bold">${escapeHtml(it.name)}</div>
-        <div class="dim" style="font-size:11px">${RARITY_NAMES[it.rarity]} · iLvl ${it.ilvl}${it.crafter ? ` · crafted by ${escapeHtml(it.crafter)}` : ''}</div>
+        <div class="dim fs-xs">${RARITY_NAMES[it.rarity]} · iLvl ${it.ilvl}${it.crafter ? ` · crafted by ${escapeHtml(it.crafter)}` : ''}</div>
         <div style="margin:4px 0">${aff || '<span class="dim">No affixes.</span>'}</div>
         ${ops}
-        <div class="recipe"><div style="flex:1"><div>Disenchant <span class="dim" style="font-size:11px">Destroy the item for motes.</span></div><div style="font-size:11px">Yields ${dyText}</div></div>
-          <span class="dim" style="width:60px;text-align:right">${dy.xp} xp</span><button data-ed="1">${this.armed ? 'Really?' : 'Disenchant'}</button></div>`;
+        <div class="recipe"><div style="flex:1"><div>Disenchant <span class="dim fs-xs">Destroy the item for motes.</span></div><div class="fs-xs">Yields ${dyText}</div></div>
+          <span class="dim" style="width:60px;text-align:right">${dy.xp} xp</span><button data-ed="1" class="${this.armed ? 'danger' : ''}">${this.armed ? 'Really?' : 'Disenchant'}</button></div>`;
     }
     const res = this.last ? `<div style="margin:4px 0;color:${this.last.ok ? '#c9a8ff' : '#cccccc'}">${escapeHtml(this.last.text)}</div>` : '';
     const el = document.querySelector<HTMLElement>('#station')!;
-    el.innerHTML = `<h2 class="title">Runestone Circle <span class="dim" style="font-size:12px;margin-left:10px">Enchanting ${lvl} · ${Math.floor(lp.pct * 100)}%</span><button class="x" data-close>✕</button></h2>
-      <div class="body"><div class="row" style="margin-bottom:6px;font-size:12px">${motes}</div>
+    ui.keepScroll(el, 'runestone', () => {
+      el.innerHTML = `<h2 class="title">Runestone Circle <span class="sub">Enchanting ${lvl} · ${Math.floor(lp.pct * 100)}%</span><button class="x" data-close>✕</button></h2>
+      <div class="body"><div class="row fs-sm" style="margin-bottom:6px">${motes}</div>
       <div class="row" style="align-items:flex-start;gap:12px"><div class="grid" style="grid-template-columns:repeat(5,38px);flex:none">${cells || '<span class="dim">No gear in bags.</span>'}</div>
       <div style="flex:1">${res}${detail}</div></div>
-      <p class="dim" style="font-size:11px">Motes come from disenchanting gear, or from other adventurers at the Trading Post.</p></div>`;
+      <p class="dim fs-xs">Motes come from disenchanting gear, or from other adventurers at the Trading Post.</p></div>`;
+    });
     (el.querySelector('[data-close]') as HTMLElement).onclick = () => ui.openStation(null);
     el.querySelectorAll<HTMLElement>('[data-es]').forEach((c) => (c.onclick = () => (this.select(+c.dataset.es!), ui.hideTip())));
     el.querySelectorAll<HTMLInputElement>('[data-ea]').forEach((r) => (r.onchange = () => (this.affixIdx = +r.dataset.ea!)));

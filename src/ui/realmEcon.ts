@@ -28,11 +28,11 @@ export function econHtml(g: Game, ledgerTable: string): string {
     .join('');
   const span = h.snaps.length > 1 ? fmtDuration(h.snaps[h.snaps.length - 1].t - h.snaps[0].t) : '';
   return `<p>Coin in circulation: <b class="gold">${fmtGold(Math.round(moneySupply(g.s)))}</b> · Price index: <b>${last ? last.index.toFixed(2) : '—'}</b>× base · Adventurers: <b>${g.s.agents.length + 1}</b> · Open orders: <b>${g.s.market.orders.length}</b> · Gear listings: <b>${g.s.market.listings.length}</b></p>
-    <div class="dim" style="font-size:11px;margin-bottom:4px">${h.snaps.length} snapshots${span ? ` over ${span}` : ''}, one every 10 minutes.</div>
+    <div class="dim fs-xs" style="margin-bottom:4px">${h.snaps.length} snapshots${span ? ` over ${span}` : ''}, one every 10 minutes.</div>
     <canvas id="ch-supply" style="width:100%;height:130px;display:block;margin-bottom:8px"></canvas>
     <canvas id="ch-flow" style="width:100%;height:120px;display:block;margin-bottom:8px"></canvas>
     <canvas id="ch-index" style="width:100%;height:100px;display:block;margin-bottom:8px"></canvas>
-    <div class="title" style="margin:6px 0 4px">Material prices <span class="dim" style="font-size:11px">— click one for its chart</span></div>
+    <div class="title sect">Material prices <span class="dim fs-xs">— click one for its chart</span></div>
     ${selMat ? `<canvas id="ch-mat" style="width:100%;height:130px;display:block;margin-bottom:6px"></canvas>` : ''}
     <table>${rows || '<tr><td class="dim">No trades recorded yet.</td></tr>'}</table>
     <details id="econ-ledger" style="margin-top:8px"${ledgerOpen ? ' open' : ''}><summary class="title" style="cursor:pointer">Gold created & destroyed (all time)</summary>${ledgerTable}</details>`;
@@ -80,15 +80,15 @@ export function chronicleHtml(g: Game): string {
   const c = ensureChronicle(g.s);
   if (!c.issues.length)
     return `<p class="dim">The scribes of the Realm Chronicle are still gathering news. The first issue goes to press ${c.nextAt > g.now ? `in about ${fmtDuration(c.nextAt - g.now)}` : 'soon'}.</p>`;
-  const next = c.nextAt > g.now ? `<div class="dim" style="font-size:11px;margin-bottom:6px">Next issue in about ${fmtDuration(c.nextAt - g.now)}.</div>` : '';
+  const next = c.nextAt > g.now ? `<div class="dim fs-xs" style="margin-bottom:6px">Next issue in about ${fmtDuration(c.nextAt - g.now)}.</div>` : '';
   return (
     next +
     c.issues
       .map(
-        (iss, i) => `<div class="chron${i === 0 ? ' latest' : ''}" style="border:1px solid #6b5332;border-radius:4px;padding:8px 10px;margin-bottom:8px;background:rgba(0,0,0,${i === 0 ? 0.25 : 0.12})">
-        <div class="dim" style="font-size:11px;display:flex;justify-content:space-between"><span>THE REALM CHRONICLE · No. ${iss.no}${iss.away ? ' · Special edition' : ''}</span><span>${fmtDuration(Math.max(0, g.now - iss.t))} ago · covers ${fmtDuration(Math.max(60, iss.t - iss.from))}</span></div>
-        <div class="title" style="font-size:${i === 0 ? 18 : 15}px;margin:3px 0 5px">${escapeHtml(iss.headline)}</div>
-        ${iss.stories.map((s) => `<div style="margin:2px 0;font-size:12px">${escapeHtml(s)}</div>`).join('')}
+        (iss, i) => `<div class="card chron${i === 0 ? ' latest' : ''}" style="padding:var(--sp-4) 10px;background:rgba(0,0,0,${i === 0 ? 0.25 : 0.12})">
+        <div class="dim fs-xs" style="display:flex;justify-content:space-between"><span>THE REALM CHRONICLE · No. ${iss.no}${iss.away ? ' · Special edition' : ''}</span><span>${fmtDuration(Math.max(0, g.now - iss.t))} ago · covers ${fmtDuration(Math.max(60, iss.t - iss.from))}</span></div>
+        <div class="title" style="font-size:var(${i === 0 ? '--fs-xl' : '--fs-lg'});margin:var(--sp-1) 0 var(--sp-2)">${escapeHtml(iss.headline)}</div>
+        ${iss.stories.map((s) => `<div class="fs-sm" style="margin:2px 0">${escapeHtml(s)}</div>`).join('')}
       </div>`,
       )
       .join('')

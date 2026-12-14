@@ -24,10 +24,10 @@ export function updateWorldBossHud(g: Game, el: HTMLElement, rift: HTMLElement) 
     const fighters = g.s.agents.filter((a) => a.online && a.task.ref === WB_REF).length;
     el.innerHTML = `<div class="title" style="color:${WB_COLOR}">World boss: ${escapeHtml(wb.def.name)} <span class="dim">Lv ${m.level}</span></div>
       <div class="bar" style="margin:4px 0"><i style="width:${(Math.max(0, m.hp) / m.maxHp) * 100}%"></i><span>${fmtNum(Math.max(0, m.hp))} / ${fmtNum(m.maxHp)}</span></div>
-      <div class="dim" style="font-size:11px">${where} · ${fighters} answering · leaves in ${fmtDuration(wb.leavesAt - g.now)}</div>`;
+      <div class="dim fs-xs">${where} · ${fighters} answering · leaves in ${fmtDuration(wb.leavesAt - g.now)}</div>`;
   } else if (nx) {
     el.innerHTML = `<div class="title" style="color:${WB_COLOR}">Something stirs in ${ZONES[nx.def.zone].name}</div>
-      <div class="dim" style="font-size:11px">${escapeHtml(nx.def.name)} wakes in ${fmtDuration(nx.at - g.now)}</div>`;
+      <div class="dim fs-xs">${escapeHtml(nx.def.name)} wakes in ${fmtDuration(nx.at - g.now)}</div>`;
   }
 }
 
@@ -42,7 +42,7 @@ export function worldBossRealmHtml(g: Game): string {
   }
   const kills = ensureWorldBoss(g.s).kills.slice(0, 3);
   const log = kills
-    .map((k) => `<div class="dim" style="font-size:11px">${fmtDuration(g.now - k.t)} ago — ${escapeHtml(WORLD_BOSS[k.boss]?.name ?? '?')} fell in ${ZONES[k.zone]?.name ?? '?'}${k.top.length ? `; top: ${k.top.map(escapeHtml).join(', ')}` : ''}</div>`)
+    .map((k) => `<div class="dim fs-xs">${fmtDuration(g.now - k.t)} ago — ${escapeHtml(WORLD_BOSS[k.boss]?.name ?? '?')} fell in ${ZONES[k.zone]?.name ?? '?'}${k.top.length ? `; top: ${k.top.map(escapeHtml).join(', ')}` : ''}</div>`)
     .join('');
   return `<div class="wb-realm" style="margin:4px 0 8px">${head}${log}</div>`;
 }

@@ -97,11 +97,11 @@ export class UI {
       <div class="row"><span class="name title" id="pf-name"></span><span class="spacer"></span><span id="pf-lvl" class="dim"></span></div>
       <div class="bar hp" style="margin-top:5px"><i id="pf-hpc" class="chip"></i><i id="pf-hp"></i><span id="pf-hpt"></span></div>
       <div class="bar xp"><i id="pf-xp"></i></div>
-      <div class="row" style="margin-top:5px"><span class="gold" id="pf-gold"></span><span class="spacer"></span><span class="dim" id="pf-xpt" style="font-size:11px"></span></div>
+      <div class="row" style="margin-top:5px"><span class="gold" id="pf-gold"></span><span class="spacer"></span><span class="dim fs-xs" id="pf-xpt"></span></div>
     </div>
     <div id="rift" class="frame" style="display:none"></div>
     <div id="wboss" class="frame" style="display:none"></div>
-    <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim" id="online" style="text-align:center;font-size:11px"></div><div id="season" style="text-align:center;font-size:11px;cursor:help"></div></div>
+    <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim fs-xs" id="online" style="text-align:center"></div><div id="season" class="fs-xs" style="text-align:center;cursor:help"></div></div>
     <div id="menubar">
       <button data-open="inv" title="Bags (B)">🎒<span class="k">B</span></button>
       <button data-open="char" title="Character (C)">🛡<span class="k">C</span></button>
@@ -171,6 +171,15 @@ export class UI {
       this.showTip(el.dataset.tip!, e.clientX, e.clientY);
     });
     this.root.addEventListener('mouseleave', () => this.hideTip());
+    // a scrolled panel keeps its header on top, with a backdrop once the content slides under it
+    this.root.addEventListener(
+      'scroll',
+      (e) => {
+        const el = e.target as HTMLElement;
+        if (el.classList?.contains('panel')) el.classList.toggle('scrolled', el.scrollTop > 0);
+      },
+      true,
+    );
   }
 
   // ------------------------------------------------------------------ helpers
@@ -180,6 +189,7 @@ export class UI {
     if (id === 'char' && open) $('#skills').classList.remove('open');
     if (id === 'skills' && open) $('#char').classList.remove('open');
     el.classList.toggle('open', open);
+    if (open) el.classList.toggle('scrolled', el.scrollTop > 0);
     (this.dirty as any)[id] = true;
     this.hideTip();
   }
@@ -420,7 +430,7 @@ export class UI {
     $('#pf-xpt').textContent = `${SKILL_BY_ID[this.lastSkill as keyof typeof SKILL_BY_ID].name} ${lp.level} · ${Math.floor(lp.pct * 100)}%`;
     $('#pf-gold').textContent = '🪙 ' + fmtGold(Math.floor(p.gold));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
-    $('#zone').innerHTML = g.delve ? g.zoneName() : `${z.name}${z.id ? ` <span class="dim" style="font-size:11px">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
+    $('#zone').innerHTML = g.delve ? g.zoneName() : `${z.name}${z.id ? ` <span class="dim fs-xs">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
     const on = g.s.agents.filter((a) => a.online).length;
     $('#online').textContent = `${on + 1} adventurers online`;
     updateSeasonHud(g, $('#season'));
@@ -440,7 +450,7 @@ export class UI {
       const dir = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][Math.round((Math.atan2(R.y - p.y, R.x - p.x) / (Math.PI * 2)) * 8 + 8) % 8];
       rb.innerHTML = `<div class="title" style="color:#ff8fe8">Rift: ${escapeHtml(R.bossName)} <span class="dim">Lv ${R.level}</span></div>
         <div class="bar" style="margin:4px 0"><i style="width:${(R.bossHp / R.bossMaxHp) * 100}%"></i><span>${fmtNum(R.bossHp)} / ${fmtNum(R.bossMaxHp)}</span></div>
-        <div class="dim" style="font-size:11px">${ZONES[R.zone].name} · ${Math.round(d)} tiles ${dir} · closes in ${fmtDuration(R.closesAt - g.now)}</div>`;
+        <div class="dim fs-xs">${ZONES[R.zone].name} · ${Math.round(d)} tiles ${dir} · closes in ${fmtDuration(R.closesAt - g.now)}</div>`;
     } else rb.style.display = 'none';
     updateWorldBossHud(g, $('#wboss'), rb);
     // hotbar
@@ -521,7 +531,7 @@ export class UI {
         return `<div class="cell r${e.item.rarity}${cellX(e.item)}" draggable="true" data-i="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
       })
       .join('');
-    el.innerHTML = `<h2 class="title">Bags <span class="dim" style="font-size:12px;margin-left:8px">${g.freeSlots()} free</span><button class="x" data-close>✕</button></h2>
+    el.innerHTML = `<h2 class="title">Bags <span class="sub">${g.freeSlots()} free</span><button class="x" data-close>✕</button></h2>
       <div class="grid" id="bgrid">${cells}</div>
       <div class="row" style="margin-top:8px"><span class="gold">🪙 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('inv', false);
@@ -601,7 +611,7 @@ export class UI {
     const e = this.g.p.inv[i];
     if (!e) return;
     const name = e.kind === 'item' ? e.item.name : `${e.qty}x ${MAT[e.id].name}`;
-    this.modal(`<h2 class="title">Destroy?</h2><p>Permanently destroy <b>${escapeHtml(name)}</b>?</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-yes>Destroy</button></div>`, (m, close) => {
+    this.modal(`<h2 class="title">Destroy?</h2><p>Permanently destroy <b>${escapeHtml(name)}</b>?</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="danger" data-yes>Destroy</button></div>`, (m, close) => {
       ($('[data-no]', m) as HTMLElement).onclick = close;
       ($('[data-yes]', m) as HTMLElement).onclick = () => {
         this.g.p.inv[i] = null;
@@ -678,11 +688,11 @@ export class UI {
     for (const [k, v, u] of opt) if (v) rows.push([k, '+' + (Math.round(v * 10) / 10) + u]);
     const s = g.p.stats;
     const ttl = playerTitle(g.s);
-    el.innerHTML = `<h2 class="title">${escapeHtml(g.p.name)}${ttl ? ` <span style="font-size:12px;color:#ffcf6a">✦ ${escapeHtml(ttl)}</span>` : ''}<button class="x" data-close>✕</button></h2>
+    el.innerHTML = `<h2 class="title">${escapeHtml(g.p.name)}${ttl ? ` <span class="sub" style="color:#ffcf6a">✦ ${escapeHtml(ttl)}</span>` : ''}<button class="x" data-close>✕</button></h2>
       <div class="equip">${cells}</div>
       <div class="statlist">${rows.map(([k, v]) => `<span class="dim">${k}</span><span>${v}</span>`).join('')}</div>
       ${this.attuneHtml()}
-      <hr style="border:0;border-top:1px solid var(--border)">
+      <hr>
       <div class="statlist">
         <span class="dim">Monsters slain</span><span>${fmtNum(s.kills)}</span>
         <span class="dim">Deaths</span><span>${s.deaths}</span>
@@ -740,10 +750,10 @@ export class UI {
             const chosen = picks[t] === n.id;
             const tip = this.regTip(() => `<div class="nm" style="color:${color}">${n.icon} ${n.name}</div><div>${n.desc}</div>${chosen ? '<div class="dim">Chosen</div>' : open ? '<div class="dim">Click to attune</div>' : ''}`);
             const style = chosen ? `border-color:${color};color:${color}` : picks[t] ? 'opacity:0.45' : '';
-            return `<button style="flex:1;font-size:11px;padding:3px 4px;${style}" data-tip="${tip}" ${open ? attr(n) : 'disabled'}>${n.icon} ${n.name}</button>`;
+            return `<button class="small" style="flex:1;${style}" data-tip="${tip}" ${open ? attr(n) : 'disabled'}>${n.icon} ${n.name}</button>`;
           })
           .join('');
-        return `<div class="row" style="gap:4px;margin:3px 0"><span class="dim" style="width:34px;font-size:11px">${pts > t ? 'T' + (t + 1) : 'Lv' + levels[t]}</span>${nodes}</div>`;
+        return `<div class="row" style="gap:4px;margin:3px 0"><span class="dim fs-xs" style="width:34px">${pts > t ? 'T' + (t + 1) : 'Lv' + levels[t]}</span>${nodes}</div>`;
       })
       .join('');
   }
@@ -758,9 +768,9 @@ export class UI {
         const pts = gatherPoints(lvl);
         const picks = gatherPicks(g.p, grp);
         const cost = gatherResetCost(lvl);
-        const reset = picks.length ? `<button style="font-size:11px;padding:2px 8px" data-gattune-reset="${grp}" ${g.p.gold < cost ? 'disabled' : ''}>Re-attune (${fmtGold(cost)})</button>` : '';
+        const reset = picks.length ? `<button class="small" data-gattune-reset="${grp}" ${g.p.gold < cost ? 'disabled' : ''}>Re-attune (${fmtGold(cost)})</button>` : '';
         const skills = tree.skills.map((s) => SKILL_BY_ID[s].name).join(', ');
-        return `<div class="row" style="font-size:12px;margin-top:4px"><b style="color:#9fe0a0">${tree.name}</b><span class="dim" style="font-size:11px;margin-left:6px">${skills}</span><span class="spacer"></span><span class="dim">${picks.length}/${pts} points</span></div>
+        return `<div class="row fs-sm" style="margin-top:4px"><b style="color:#9fe0a0">${tree.name}</b><span class="dim fs-xs" style="margin-left:6px">${skills}</span><span class="spacer"></span><span class="dim">${picks.length}/${pts} points</span></div>
           ${this.treeRows(tree.tiers, GATHER_TIER_LEVELS, pts, picks, '#9fe0a0', (n) => `data-gattune="${grp}:${n.id}"`)}
           <div class="row">${reset}</div>`;
       })
@@ -777,14 +787,14 @@ export class UI {
     const picks = attunePicks(g.p, fam);
     const rows = this.treeRows(tree.tiers, ATTUNE_TIER_LEVELS, pts, picks, '#c9a0ff', (n) => `data-attune="${n.id}"`);
     const cost = attuneResetCost(lvl);
-    const reset = picks.length ? `<button style="font-size:11px;padding:2px 8px" data-attune-reset ${g.p.gold < cost ? 'disabled' : ''}>Re-attune (${fmtGold(cost)})</button>` : '';
-    return `<hr style="border:0;border-top:1px solid var(--border)">
-      <div class="row" style="font-size:12px"><b style="color:#c9a0ff">Attunement: ${tree.name}</b><span class="spacer"></span><span class="dim">${picks.length}/${pts} points</span></div>
-      <div class="dim" style="font-size:11px">Your ${fam} answers to a path. Points come with combat levels (${ATTUNE_TIER_LEVELS.join(', ')}); each weapon kind keeps its own choices.</div>
+    const reset = picks.length ? `<button class="small" data-attune-reset ${g.p.gold < cost ? 'disabled' : ''}>Re-attune (${fmtGold(cost)})</button>` : '';
+    return `<hr>
+      <div class="row fs-sm"><b style="color:#c9a0ff">Attunement: ${tree.name}</b><span class="spacer"></span><span class="dim">${picks.length}/${pts} points</span></div>
+      <div class="dim fs-xs">Your ${fam} answers to a path. Points come with combat levels (${ATTUNE_TIER_LEVELS.join(', ')}); each weapon kind keeps its own choices.</div>
       ${rows}
       <div class="row">${reset}</div>
-      <hr style="border:0;border-top:1px solid var(--border)">
-      <div class="dim" style="font-size:11px">Gathering attunements: points come with your best level in each group (${GATHER_TIER_LEVELS.join(', ')}).</div>
+      <hr>
+      <div class="dim fs-xs">Gathering attunements: points come with your best level in each group (${GATHER_TIER_LEVELS.join(', ')}).</div>
       ${this.gatherAttuneHtml()}`;
   }
 
@@ -798,8 +808,8 @@ export class UI {
       const tip = this.regTip(() => `<div class="nm gold">${s.icon} ${s.name}</div><div>${s.desc}</div><hr><div>${fmtNum(lp.cur)} / ${fmtNum(lp.need)} xp</div><div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div>${s.id === 'trapping' ? snareTipHtml(g) : ''}`);
       return `<div class="skill" data-tip="${tip}"><span class="ic">${s.icon}</span><div style="flex:1"><div class="row"><span>${s.name}</span><span class="spacer"></span><b>${lp.level}</b></div><div class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></div></div></div>`;
     }).join('');
-    el.innerHTML = `<h2 class="title">Skills <span class="dim" style="font-size:12px;margin-left:8px">Total level ${totalLevel(g.p.xp)}</span><button class="x" data-close>✕</button></h2>${rows}
-      <div class="dim" style="font-size:11px;margin-top:6px">Gathering: click trees, ore veins and fishing spots. Trapping: click a warren mound in the wilds. Crafting: visit the Forge, Hearth and Workbench in town.</div>`;
+    el.innerHTML = `<h2 class="title">Skills <span class="sub">Total level ${totalLevel(g.p.xp)}</span><button class="x" data-close>✕</button></h2>${rows}
+      <div class="dim fs-xs" style="margin-top:6px">Gathering: click trees, ore veins and fishing spots. Trapping: click a warren mound in the wilds. Crafting: visit the Forge, Hearth and Workbench in town.</div>`;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('skills', false);
   }
 
@@ -824,12 +834,12 @@ export class UI {
       const board = (title: string, key: 'tl' | 'cl' | 'gold' | 'kills' | 'deep', fmt: (v: number) => string) => {
         const sorted = [...all].sort((a, b) => b[key] - a[key]);
         const rank = sorted.findIndex((x) => x.me) + 1;
-        return `<div style="flex:1;min-width:140px"><div class="title" style="margin-bottom:4px">${title}</div><table>${sorted
+        return `<div><div class="title sect">${title}</div><table>${sorted
           .slice(0, 10)
           .map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="dim">${i + 1}</td><td>${x.id ? `<span class="alink" data-agent="${x.id}">${escapeHtml(x.name)}</span>` : escapeHtml(x.name)}${x.online ? '' : ' <span class="dim">·</span>'}</td><td style="text-align:right">${fmt(x[key])}</td></tr>`)
           .join('')}${rank > 10 ? `<tr class="me"><td>${rank}</td><td>${escapeHtml(g.p.name)}</td><td style="text-align:right">${fmt((all.find((x) => x.me) as any)[key])}</td></tr>` : ''}</table></div>`;
       };
-      body = `<div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap">${board('Total level', 'tl', String)}${board('Combat', 'cl', String)}${board('Wealth', 'gold', (v) => fmtGold(v))}${board('Slayers', 'kills', fmtNum)}${board('Deepest delve', 'deep', (v) => (v ? String(v) : '—'))}</div>`;
+      body = `<div class="boards">${board('Total level', 'tl', String)}${board('Combat', 'cl', String)}${board('Wealth', 'gold', (v) => fmtGold(v))}${board('Slayers', 'kills', fmtNum)}${board('Deepest delve', 'deep', (v) => (v ? String(v) : '—'))}</div>`;
     } else if (this.realmTab === 'guilds') {
       body = guildsTabHtml(g);
     } else if (this.realmTab === 'chronicle') {
@@ -897,9 +907,24 @@ export class UI {
 
   private stationShell(title: string, body: string) {
     const el = $('#station');
-    el.innerHTML = `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${body}</div>`;
+    this.keepScroll(el, `${this.stationKind}:${this.stationKind === 'market' ? this.mk.tab : ''}`, () => {
+      el.innerHTML = `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${body}</div>`;
+    });
     ($('[data-close]', el) as HTMLElement).onclick = () => this.openStation(null);
     return el;
+  }
+
+  private scrollKey = '';
+  /** Re-render a station window without losing how far its lists were scrolled (while the same view stays up). */
+  keepScroll(el: HTMLElement, key: string, render: () => void) {
+    const areas = ['.body', '.mk .list'];
+    const prev = key === this.scrollKey ? areas.map((s) => el.querySelector(s)?.scrollTop ?? 0) : [];
+    this.scrollKey = key;
+    render();
+    prev.forEach((top, i) => {
+      const area = top > 0 ? el.querySelector(areas[i]) : null;
+      if (area) area.scrollTop = top;
+    });
   }
 
   private renderCrafting(st: StationId) {
@@ -919,7 +944,7 @@ export class UI {
         const out = r.outMat ? MAT[r.outMat.id] : null;
         const icon = out ? out.icon : BASE[r.outGear!.base].icon;
         const pname = r.patron ? PATRONS.find((p) => p.id === r.patron)?.name ?? '' : '';
-        const name = (r.patron && out ? `${r.name} → ${r.outMat!.qty} ${out.name}` : out ? out.name : r.name.replace(/(\w+)$/, (w) => BASE[w]?.name ?? w)) + (r.patron ? ` <span style="font-size:10px;color:#ffcf6a" title="A trade secret of ${escapeHtml(pname)}">✦ ${secret ? `needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(pname)}` : 'patron secret'}</span>` : '');
+        const name = (r.patron && out ? `${r.name} → ${r.outMat!.qty} ${out.name}` : out ? out.name : r.name.replace(/(\w+)$/, (w) => BASE[w]?.name ?? w)) + (r.patron ? ` <span class="fs-xs" style="color:#ffcf6a" title="A trade secret of ${escapeHtml(pname)}">✦ ${secret ? `needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(pname)}` : 'patron secret'}</span>` : '');
         const inputs = r.inputs
           .map((i) => {
             const have = g.craftHave(i.id);
@@ -928,16 +953,16 @@ export class UI {
           })
           .join(', ');
         const tip = r.outGear ? this.regTip(() => `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`) : out ? this.regTip(() => this.matTip(out.id)) : '';
-        return `<div class="recipe ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div style="flex:1"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div style="font-size:11px">${inputs}</div></div>
+        return `<div class="recipe ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div style="flex:1"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div class="fs-xs">${inputs}</div></div>
           <span class="dim" style="width:70px;text-align:right">${lvl < r.level ? `Lv ${r.level}` : secret ? 'Secret' : `${r.xp} xp`}</span>
           <button data-c="${r.id}" data-n="1" ${locked || max < 1 ? 'disabled' : ''}>1</button><button data-c="${r.id}" data-n="5" ${locked || max < 5 ? 'disabled' : ''}>5</button><button data-c="${r.id}" data-n="${max}" ${locked || max < 1 ? 'disabled' : ''}>All (${max})</button></div>`;
       })
       .join('');
     const lp = levelProgress(g.p.xp[skill]);
     const el = this.stationShell(
-      `${STATION_NAMES[st]} <span class="dim" style="font-size:12px;margin-left:10px">${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%</span>`,
+      `${STATION_NAMES[st]} <span class="sub">${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%</span>`,
       `${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${busy.recipe.name} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}
-      <p class="dim" style="font-size:11px">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
+      <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));
     const stop = $('#stopc', el);
@@ -954,8 +979,8 @@ export class UI {
     const el = this.stationShell(
       'General Goods',
       `<p class="dim">"I'll buy anything you drag in here. Not for much, mind." — Shift-click or right-click items in your bags to sell them.</p>${stock}
-       <div class="row" style="margin-top:10px"><button id="selljunk">Sell all Common gear</button><span class="dim" style="font-size:11px">Rarer gear usually sells for far more at the Trading Post.</span></div>
-       <div class="row" style="margin-top:10px"><button id="repairall"${rcost > 0 && g.p.gold >= rcost ? '' : ' disabled'}>Repair all${rcost > 0 ? ` (${fmtGold(rcost)})` : ''}</button><span class="dim" style="font-size:11px">${rcost > 0 ? `${rItems.length} worn item${rItems.length > 1 ? 's' : ''}. Broken gear gives no stats.` : 'Your gear is in good shape.'}</span></div>`,
+       <div class="row" style="margin-top:10px"><button id="selljunk">Sell all Common gear</button><span class="dim fs-xs">Rarer gear usually sells for far more at the Trading Post.</span></div>
+       <div class="row" style="margin-top:10px"><button id="repairall"${rcost > 0 && g.p.gold >= rcost ? '' : ' disabled'}>Repair all${rcost > 0 ? ` (${fmtGold(rcost)})` : ''}</button><span class="dim fs-xs">${rcost > 0 ? `${rItems.length} worn item${rItems.length > 1 ? 's' : ''}. Broken gear gives no stats.` : 'Your gear is in good shape.'}</span></div>`,
     );
     const rb = $('#repairall', el) as HTMLElement | null;
     if (rb) rb.onclick = () => playerRepairAll(g);
@@ -990,11 +1015,11 @@ export class UI {
     const cost = g.stashTabCost();
     const buy = cost !== null ? `<span class="spacer"></span><button id="vbuy" ${p.gold < cost ? 'disabled' : ''}>Open chamber ${['I', 'II', 'III', 'IV', 'V'][p.stashTabs]} — ${fmtGold(cost)}</button>` : '';
     const el = this.stationShell(
-      `Vault <span class="dim" style="font-size:12px;margin-left:10px">${used} / ${p.stash.length} slots used</span>`,
+      `Vault <span class="sub">${used} / ${p.stash.length} slots used</span>`,
       `<p class="dim">"What's stored here stays here. Even when you don't." — Click or drag items between your bags and the Vault. Town crafting stations draw on these shelves.</p>
        <div class="tabs2">${tabs}${buy}</div>
        <div class="grid" id="vgrid">${cells}</div>
-       <div class="row" style="margin-top:8px"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button><span class="dim" style="font-size:11px">Food stays in your bags.</span></div>`,
+       <div class="row" style="margin-top:8px"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button><span class="dim fs-xs">Food stays in your bags.</span></div>`,
     );
     const rename = (t: number) => {
       const name = window.prompt(`Name this chamber (max ${STASH_NAME_MAX} characters, empty = default):`, p.stashNames?.[t] ?? '');
@@ -1033,16 +1058,16 @@ export class UI {
         const have = countMat(g.p.inv, l.mat);
         const full = l.got >= l.qty;
         const tip = this.regTip(() => this.matTip(l.mat));
-        return `<div class="row" data-tip="${tip}" style="gap:6px;font-size:12px;margin:2px 0"><span>${MAT[l.mat].icon}</span><span style="flex:1">${escapeHtml(MAT[l.mat].name)} <span class="${full ? 'good' : 'dim'}">${fmtNum(l.got)} / ${fmtNum(l.qty)}</span> <span class="dim" style="font-size:11px">(in bags: ${fmtNum(have)})</span></span>
+        return `<div class="row fs-sm" data-tip="${tip}" style="gap:6px;margin:2px 0"><span>${MAT[l.mat].icon}</span><span style="flex:1">${escapeHtml(MAT[l.mat].name)} <span class="${full ? 'good' : 'dim'}">${fmtNum(l.got)} / ${fmtNum(l.qty)}</span> <span class="dim fs-xs">(in bags: ${fmtNum(have)})</span></span>
           ${gc.done || full ? '' : `<button data-gd="${l.mat}" ${have > 0 ? '' : 'disabled'}>Deliver</button>`}</div>`;
       })
       .join('');
     const reward = `${fmtGold(gc.gold)} + ${gc.reward.map((r) => `${r.qty} ${MAT[r.mat].icon} ${escapeHtml(MAT[r.mat].name)}`).join(', ')} + standing with every patron`;
-    return `<div style="border:1px solid #c9a24a66;background:#c9a24a14;border-radius:6px;padding:6px 8px;margin:6px 0 10px">
-      <div class="row" style="justify-content:space-between"><b style="color:#ffd47a">Grand Contract of ${escapeHtml(GRAND_PATRON)}</b><span class="dim" style="font-size:11px">${gc.done ? 'Completed — a new order next week, in' : 'Closes in'} ${fmtDuration(left)}</span></div>
-      <div class="dim" style="font-size:11px;margin:2px 0 4px">A standing weekly order. Deliver piece by piece; the reward is paid when every line is full.</div>
+    return `<div class="card" style="border-color:#c9a24a66;background:#c9a24a14;margin-top:var(--sp-3)">
+      <div class="row" style="justify-content:space-between"><b style="color:#ffd47a">Grand Contract of ${escapeHtml(GRAND_PATRON)}</b><span class="dim fs-xs">${gc.done ? 'Completed — a new order next week, in' : 'Closes in'} ${fmtDuration(left)}</span></div>
+      <div class="dim fs-xs" style="margin:2px 0 4px">A standing weekly order. Deliver piece by piece; the reward is paid when every line is full.</div>
       ${lines}
-      <div style="font-size:11px;margin-top:4px">Reward: <span class="gold">${reward}</span></div></div>`;
+      <div class="fs-xs" style="margin-top:4px">Reward: <span class="gold">${reward}</span></div></div>`;
   }
 
   /** The patron gathering announced or under way, with gift buttons. */
@@ -1054,7 +1079,7 @@ export class UI {
       const last = C.gatherLog?.[0];
       const next = C.gatherNextAt !== undefined ? Math.max(0, C.gatherNextAt - g.now) : 0;
       const lk = last ? GATHER_KINDS[last.patron] : null;
-      const info = !last && !next ? '' : `<div class="dim" style="font-size:11px;margin:4px 0 4px">${lk && last ? `Last gathering: ${lk.icon} the ${escapeHtml(lk.name)} (${last.guests} guests${last.top ? `, ${escapeHtml(last.top)} toasted` : ''}${last.sponsor ? `, sponsored by ${escapeHtml(last.sponsor)}` : ''}). ` : ''}${next ? `The next patron gathering is due in about ${fmtDuration(next)}.` : ''}</div>`;
+      const info = !last && !next ? '' : `<div class="dim fs-xs" style="margin:4px 0 4px">${lk && last ? `Last gathering: ${lk.icon} the ${escapeHtml(lk.name)} (${last.guests} guests${last.top ? `, ${escapeHtml(last.top)} toasted` : ''}${last.sponsor ? `, sponsored by ${escapeHtml(last.sponsor)}` : ''}). ` : ''}${next ? `The next patron gathering is due in about ${fmtDuration(next)}.` : ''}</div>`;
       return info + this.sponsorHtml();
     }
     const k = GATHER_KINDS[G.patron];
@@ -1069,15 +1094,15 @@ export class UI {
         const q = Math.min(have, room);
         const tip = this.regTip(() => this.matTip(m));
         const prev = q > 0 ? `+${playerGiftRep(g.s, G, m, q)} standing, +${fmtGold(playerGiftThanks(g.s, G, m, q))}` : '';
-        return `<div class="row" data-tip="${tip}" style="gap:6px;font-size:12px;margin:2px 0"><span>${MAT[m].icon}</span><span style="flex:1">${escapeHtml(MAT[m].name)}${m === k.special ? ' <span style="color:#ffd47a;font-size:10px">prized</span>' : ''} <span class="dim" style="font-size:11px">(in bags: ${fmtNum(have)})</span> <span class="good" style="font-size:11px">${prev}</span></span>
+        return `<div class="row fs-sm" data-tip="${tip}" style="gap:6px;margin:2px 0"><span>${MAT[m].icon}</span><span style="flex:1">${escapeHtml(MAT[m].name)}${m === k.special ? ' <span class="fs-xs" style="color:#ffd47a">prized</span>' : ''} <span class="dim fs-xs">(in bags: ${fmtNum(have)})</span> <span class="good fs-xs">${prev}</span></span>
           <button data-gg="${m}" ${open && near && q > 0 ? '' : 'disabled'}>Give${q > 0 ? ` ${q}` : ''}</button></div>`;
       })
       .join('');
     const when = open ? `Ends in ${fmtDuration(Math.max(0, G.ends - g.now))}` : `Begins in ${fmtDuration(Math.max(0, G.at - g.now))}`;
-    return `<div style="border:1px solid ${k.color}66;background:${k.color}14;border-radius:6px;padding:6px 8px;margin:6px 0 10px">
-      <div class="row" style="justify-content:space-between"><b style="color:${k.color}">${k.icon} The ${escapeHtml(k.name)} — hosted by ${escapeHtml(P.name)}${G.sponsor ? `<span class="dim" style="font-weight:normal;font-size:11px"> · sponsored by ${escapeHtml(G.sponsor === 'player' ? 'you' : sponsorName(g, G) ?? 'an adventurer')}</span>` : ''}</b><span class="dim" style="font-size:11px">${when}</span></div>
-      <div class="dim" style="font-size:11px;margin:2px 0 4px">${escapeHtml(k.purpose)} Guests gather beside this board. Coming earns a little standing; gifts earn more and a small thank-you (up to ${GATHER_PLAYER_CAP} gifts each). The most generous guest is toasted at the end.</div>
-      <div style="font-size:11px;margin-bottom:2px">${G.came.length} guest${G.came.length === 1 ? '' : 's'} so far${here ? ` · <span class="good">you are here</span>` : ''}${G.by.player ? ` · you gave ${G.by.player}` : ''}${open && !near ? ' · <span class="bad">come closer to give</span>' : ''}</div>
+    return `<div class="card" style="border-color:${k.color}66;background:${k.color}14;margin-top:var(--sp-3)">
+      <div class="row" style="justify-content:space-between"><b style="color:${k.color}">${k.icon} The ${escapeHtml(k.name)} — hosted by ${escapeHtml(P.name)}${G.sponsor ? `<span class="dim fs-xs" style="font-weight:normal"> · sponsored by ${escapeHtml(G.sponsor === 'player' ? 'you' : sponsorName(g, G) ?? 'an adventurer')}</span>` : ''}</b><span class="dim fs-xs">${when}</span></div>
+      <div class="dim fs-xs" style="margin:2px 0 4px">${escapeHtml(k.purpose)} Guests gather beside this board. Coming earns a little standing; gifts earn more and a small thank-you (up to ${GATHER_PLAYER_CAP} gifts each). The most generous guest is toasted at the end.</div>
+      <div class="fs-xs" style="margin-bottom:2px">${G.came.length} guest${G.came.length === 1 ? '' : 's'} so far${here ? ` · <span class="good">you are here</span>` : ''}${G.by.player ? ` · you gave ${G.by.player}` : ''}${open && !near ? ' · <span class="bad">come closer to give</span>' : ''}</div>
       ${lines}</div>`;
   }
 
@@ -1085,16 +1110,16 @@ export class UI {
   private sponsorHtml(): string {
     const g = this.g;
     const able = PATRONS.filter((p) => repTier(repOf(g.s, p.id)) >= SPONSOR_TIER && GATHER_KINDS[p.id]);
-    if (!able.length) return `<div class="dim" style="font-size:11px;margin:0 0 8px">Reach ${REP_TIERS[SPONSOR_TIER].name} standing with a patron to sponsor one of their gatherings.</div>`;
+    if (!able.length) return `<div class="dim fs-xs" style="margin:0 0 8px">Reach ${REP_TIERS[SPONSOR_TIER].name} standing with a patron to sponsor one of their gatherings.</div>`;
     const wait = sponsorWait(g.s);
     const btns = able
       .map((p) => {
         const k = GATHER_KINDS[p.id];
         const why = sponsorBlock(g, p.id);
-        return `<button data-gsp="${p.id}" ${why ? `disabled title="${escapeHtml(why)}"` : ''} style="font-size:11px;margin:2px 4px 2px 0">${k.icon} ${escapeHtml(k.name)}</button>`;
+        return `<button data-gsp="${p.id}" ${why ? `disabled title="${escapeHtml(why)}"` : ''} class="small" style="margin:2px 4px 2px 0">${k.icon} ${escapeHtml(k.name)}</button>`;
       })
       .join('');
-    return `<div style="margin:2px 0 8px"><div class="dim" style="font-size:11px">Sponsor a gathering: pay <span class="gold">${fmtGold(SPONSOR_FEE)}</span> and the host calls it within minutes. Sponsors earn standing, and guests remember who paid.${wait > 0 ? ` <span class="bad">Again in ${fmtDuration(wait)}.</span>` : ''}</div>${btns}</div>`;
+    return `<div style="margin:2px 0 8px"><div class="dim fs-xs">Sponsor a gathering: pay <span class="gold">${fmtGold(SPONSOR_FEE)}</span> and the host calls it within minutes. Sponsors earn standing, and guests remember who paid.${wait > 0 ? ` <span class="bad">Again in ${fmtDuration(wait)}.</span>` : ''}</div>${btns}</div>`;
   }
 
   private gearOrdersHtml(): string {
@@ -1107,13 +1132,13 @@ export class UI {
         const pt = REP_TIERS[patronTier(g.s, gc.patron)];
         const tip = cand ? this.regTip(() => this.itemTip(cand.item, `<div class="dim" style="margin-top:4px">This is what you would hand in (the least valuable match in your bags).</div>`)) : '';
         const left = Math.max(0, gc.expiresAt - g.now);
-        return `<div class="recipe" ${tip ? `data-tip="${tip}"` : ''}><span class="ic">${BASE[gc.base].icon}</span><div style="flex:1"><div><span style="color:${RARITY_COLORS[gc.minRarity]}">${escapeHtml(gearTitle(gc))}</span> <span class="dim" style="font-size:11px">for ${escapeHtml(gc.patron)}</span> <span style="font-size:10px;color:${pt.color}">${pt.name}</span></div>
-          <div style="font-size:11px">${cand ? `<span class="good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></span>` : `<span class="bad">Nothing suitable in your bags</span>${this.marketHint(gc)}`} · <span class="dim">expires in ${fmtDuration(left)}</span>${this.rivalHtml(gc.patron, REP_GEAR)}</div></div>
-          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(playerGearReward(g.s, gc))}</div><div class="dim" style="font-size:11px">+${fmtNum(playerXp(g.s, gc.patron, gc.xp))} ${SKILL_BY_ID[gc.skill].name} xp</div></div>
+        return `<div class="recipe" ${tip ? `data-tip="${tip}"` : ''}><span class="ic">${BASE[gc.base].icon}</span><div style="flex:1"><div><span style="color:${RARITY_COLORS[gc.minRarity]}">${escapeHtml(gearTitle(gc))}</span> <span class="dim fs-xs">for ${escapeHtml(gc.patron)}</span> <span class="fs-xs" style="color:${pt.color}">${pt.name}</span></div>
+          <div class="fs-xs">${cand ? `<span class="good">Will hand in: <span style="color:${RARITY_COLORS[cand.item.rarity]}">${escapeHtml(cand.item.name)}</span></span>` : `<span class="bad">Nothing suitable in your bags</span>${this.marketHint(gc)}`} · <span class="dim">expires in ${fmtDuration(left)}</span>${this.rivalHtml(gc.patron, REP_GEAR)}</div></div>
+          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(playerGearReward(g.s, gc))}</div><div class="dim fs-xs">+${fmtNum(playerXp(g.s, gc.patron, gc.xp))} ${SKILL_BY_ID[gc.skill].name} xp</div></div>
           <button data-gco="${gc.id}" ${cand ? '' : 'disabled'}>Hand in</button></div>`;
       })
       .join('');
-    return `<div class="title" style="margin-top:8px">Gear orders</div><div class="dim" style="font-size:11px;margin-bottom:4px">Patrons want equipment, crafted or found. Hand in a piece from your bags; it earns more standing than a delivery of goods. Rings and amulets cannot be forged: find them, or buy one on the market.</div>${rows}`;
+    return `<div class="title sect">Gear orders</div><div class="dim fs-xs" style="margin-bottom:4px">Patrons want equipment, crafted or found. Hand in a piece from your bags; it earns more standing than a delivery of goods. Rings and amulets cannot be forged: find them, or buy one on the market.</div>${rows}`;
   }
 
   /** " · Pell −3" when a delivery for this patron would cool their rival. */
@@ -1149,18 +1174,18 @@ export class UI {
       const extra = [
         `Rival: ${escapeHtml(PATRON_BY_ID[p.rival]?.name ?? '?')}`,
         t >= TITLE_TIER
-          ? `<span style="color:#ffcf6a">✦ Title: ${escapeHtml(p.title)}</span> <button data-title="${worn ? '' : p.id}" style="font-size:10px;padding:0 4px">${worn ? 'Take off' : 'Wear'}</button>`
+          ? `<span style="color:#ffcf6a">✦ Title: ${escapeHtml(p.title)}</span> <button class="small" data-title="${worn ? '' : p.id}">${worn ? 'Take off' : 'Wear'}</button>`
           : `🔒 Title: ${escapeHtml(p.title)} (${REP_TIERS[TITLE_TIER].name})`,
         perk ? `<span data-tip="${ptip}" style="${t >= TITLE_TIER ? 'color:#ffcf6a' : ''};border-bottom:1px dotted">${t >= TITLE_TIER ? '✦' : '🔒'} Perk</span>` : '',
         sec ? `${t >= SECRET_TIER ? '✦' : '🔒'} Secret: ${escapeHtml(sec.name)}${t >= SECRET_TIER ? '' : ` (${REP_TIERS[SECRET_TIER].name})`}` : '',
         fav ? `Favourite: ${escapeHtml(fav.a.name)} <span style="color:${REP_TIERS[fav.tier].color}">(${REP_TIERS[fav.tier].name})</span>` : '',
       ].filter(Boolean).join(' · ');
-      return `<div class="row" style="font-size:11px;gap:6px"><span style="flex:1">${escapeHtml(p.name)}</span><span style="color:${T.color};width:70px">${T.name}</span><span class="dim" style="width:70px;text-align:right">${prog}</span><span class="dim" style="width:40px;text-align:right">${T.bonus ? `+${Math.round(T.bonus * 100)}%` : ''}</span></div>${extra ? `<div class="dim" style="font-size:10px;margin:0 0 3px 8px">${extra}</div>` : ''}`;
+      return `<div class="row fs-xs" style="gap:6px"><span style="flex:1">${escapeHtml(p.name)}</span><span style="color:${T.color};width:70px">${T.name}</span><span class="dim" style="width:70px;text-align:right">${prog}</span><span class="dim" style="width:40px;text-align:right">${T.bonus ? `+${Math.round(T.bonus * 100)}%` : ''}</span></div>${extra ? `<div class="dim fs-xs" style="margin:0 0 3px 8px">${extra}</div>` : ''}`;
     }).join('');
     const ttl = playerTitle(g.s);
     const lost = g.s.contracts.rivalLost ?? 0;
     return `<details id="cpat" style="margin-top:10px" ${this.patronsOpen ? 'open' : ''}><summary class="dim" style="cursor:pointer">Patron standing${ttl ? ` · <span style="color:#ffcf6a">✦ ${escapeHtml(ttl)}</span>` : ''}</summary>
-      <div class="dim" style="font-size:11px;margin:4px 0">Deliveries earn a patron's regard. Regard raises their rewards to you, trusted patrons send personal commissions for finer goods and share a trade secret, and those who hold you ${REP_TIERS[TITLE_TIER].name} grant a title you may wear. Every patron has a rival who cools a little when you work for the other — never below a rank you have already reached. Other adventurers court them too.${lost ? ` Standing lost to rivalries so far: ${fmtNum(lost)}.` : ''}</div>${rows}</details>`;
+      <div class="dim fs-xs" style="margin:4px 0">Deliveries earn a patron's regard. Regard raises their rewards to you, trusted patrons send personal commissions for finer goods and share a trade secret, and those who hold you ${REP_TIERS[TITLE_TIER].name} grant a title you may wear. Every patron has a rival who cools a little when you work for the other — never below a rank you have already reached. Other adventurers court them too.${lost ? ` Standing lost to rivalries so far: ${fmtNum(lost)}.` : ''}</div>${rows}</details>`;
   }
 
   private renderContracts() {
@@ -1176,15 +1201,15 @@ export class UI {
         const tip = this.regTip(() => this.matTip(c.mat));
         const pt = REP_TIERS[patronTier(g.s, c.patron)];
         const gold = playerReward(g.s, c);
-        const tag = c.forYou ? ` <span style="font-size:10px;color:#ffcf6a;border:1px solid #ffcf6a55;border-radius:3px;padding:0 3px">Commission</span>` : '';
-        return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))}${tag} <span class="dim" style="font-size:11px">for ${escapeHtml(c.patron)}</span> <span style="font-size:10px;color:${pt.color}">${pt.name}</span></div>
-          <div style="font-size:11px"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span>${this.rivalHtml(c.patron, contractRep(c))}</div></div>
-          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(gold)}</div><div class="dim" style="font-size:11px">+${fmtNum(playerXp(g.s, c.patron, c.xp))} ${SKILL_BY_ID[c.skill].name} xp</div></div>
+        const tag = c.forYou ? ` <span class="fs-xs" style="color:#ffcf6a;border:1px solid #ffcf6a55;border-radius:3px;padding:0 3px">Commission</span>` : '';
+        return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))}${tag} <span class="dim fs-xs">for ${escapeHtml(c.patron)}</span> <span class="fs-xs" style="color:${pt.color}">${pt.name}</span></div>
+          <div class="fs-xs"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span>${this.rivalHtml(c.patron, contractRep(c))}</div></div>
+          <div style="text-align:right;width:110px"><div class="gold">${fmtGold(gold)}</div><div class="dim fs-xs">+${fmtNum(playerXp(g.s, c.patron, c.xp))} ${SKILL_BY_ID[c.skill].name} xp</div></div>
           <button data-ct="${c.id}" ${ok ? '' : 'disabled'}>Deliver</button></div>`;
       })
       .join('');
     const el = this.stationShell(
-      `Contract Board <span class="dim" style="font-size:12px;margin-left:10px">${C.byPlayer} delivered by you · ${C.fulfilled} in all</span>`,
+      `Contract Board <span class="sub">${C.byPlayer} delivered by you · ${C.fulfilled} in all</span>`,
       `<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
        ${this.gatheringHtml()}
        ${this.grandHtml()}
@@ -1265,13 +1290,13 @@ export class UI {
     if (mk.tab === 'commodities') body = this.marketCommodities();
     else if (mk.tab === 'gear') body = this.marketGear();
     else {
-      body = `<div class="title">Buy & sell orders</div><table><tr><th>Side</th><th>Material</th><th>Qty left</th><th>Price</th><th></th></tr>${
+      body = `<div class="title sect">Buy & sell orders</div><table><tr><th>Side</th><th>Material</th><th>Qty left</th><th>Price</th><th></th></tr>${
         myOrders.map((o) => `<tr><td class="${o.side === 'buy' ? 'good' : 'bad'}">${o.side.toUpperCase()}</td><td>${MAT[o.mat].icon} ${MAT[o.mat].name}</td><td>${o.qty}</td><td>${o.price}g</td><td><button data-cancel="${o.id}">Cancel</button></td></tr>`).join('') || '<tr><td colspan="5" class="dim">No open orders.</td></tr>'
-      }</table><div class="title" style="margin-top:10px">Equipment listings</div><table><tr><th>Item</th><th>Price</th><th>Listed</th><th></th></tr>${
+      }</table><div class="title sect">Equipment listings</div><table><tr><th>Item</th><th>Price</th><th>Listed</th><th></th></tr>${
         myListings.map((l) => `<tr><td style="color:${itemColor(l.item)}" data-tip="${this.regTip(() => this.itemTip(l.item))}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td>${fmtGold(l.price)}</td><td class="dim">${fmtDuration(g.now - l.created)} ago</td><td><button data-delist="${l.id}">Remove</button></td></tr>`).join('') || '<tr><td colspan="4" class="dim">Nothing listed. Right-click gear in your bags to list it.</td></tr>'
       }</table>`;
     }
-    const el = this.stationShell(`Trading Post <span class="dim" style="font-size:12px;margin-left:10px">${Math.round(MARKET_TAX * 100)}% fee on material sales · ${Math.round(LISTING_TAX * 100)}% on gear</span>`, tabs + body);
+    const el = this.stationShell(`Trading Post <span class="sub">${Math.round(MARKET_TAX * 100)}% fee on material sales · ${Math.round(LISTING_TAX * 100)}% on gear</span>`, tabs + body);
     el.querySelectorAll<HTMLElement>('[data-mt]').forEach((b) => (b.onclick = () => ((mk.tab = b.dataset.mt as any), this.renderMarket())));
     const claim = $('#claim', el);
     if (claim) claim.onclick = () => this.claimMailbox();
@@ -1360,13 +1385,13 @@ export class UI {
     if (!mk.sellP) mk.sellP = bb ? bb.price : Math.round(avgPrice(m, id, g.now) * 10) / 10;
     const have = countMat(g.p.inv, id);
     const vol = (m.history[id] ?? []).filter((t) => t.t > g.now - 3600).reduce((s, t) => s + t.q, 0);
-    const detail = `<div class="row"><span style="font-size:22px">${MAT[id].icon}</span><div><div class="title" style="font-size:16px" data-tip="${this.regTip(() => this.matTip(id))}">${MAT[id].name}</div><div class="dim" style="font-size:11px">Avg (1h) ${avgPrice(m, id, g.now).toFixed(1)}g · traded last hour: ${vol} · you have ${have}</div></div></div>
+    const detail = `<div class="row"><span style="font-size:22px">${MAT[id].icon}</span><div><div class="title fs-lg" data-tip="${this.regTip(() => this.matTip(id))}">${MAT[id].name}</div><div class="dim fs-xs">Avg (1h) ${avgPrice(m, id, g.now).toFixed(1)}g · traded last hour: ${vol} · you have ${have}</div></div></div>
       <canvas class="chart" id="chart" width="420" height="120"></canvas>
       <div class="book"><div><div class="bad">Sellers (asks)</div><table>${agg(asks).map(([p, q]) => `<tr><td>${p}g</td><td style="text-align:right">${q}</td></tr>`).join('') || '<tr><td class="dim">none</td></tr>'}</table></div>
       <div><div class="good">Buyers (bids)</div><table>${agg(bids).map(([p, q]) => `<tr><td>${p}g</td><td style="text-align:right">${q}</td></tr>`).join('') || '<tr><td class="dim">none</td></tr>'}</table></div></div>
       <div style="margin-top:10px" class="row"><b class="good" style="width:40px">Buy</b> qty <input id="bq" type="number" min="1" value="${mk.buyQ}" style="width:70px"> at <input id="bp" type="number" min="0.1" step="0.1" value="${mk.buyP}" style="width:80px">g <span class="dim" id="bcost"></span><span class="spacer"></span><button class="primary" id="dobuy">Place buy</button></div>
       <div style="margin-top:6px" class="row"><b class="bad" style="width:40px">Sell</b> qty <input id="sq" type="number" min="1" value="${Math.min(mk.sellQ, Math.max(1, have))}" style="width:70px"> at <input id="sp" type="number" min="0.1" step="0.1" value="${mk.sellP}" style="width:80px">g <button id="sall" ${have ? '' : 'disabled'}>max</button><span class="spacer"></span><button class="primary" id="dosell" ${have ? '' : 'disabled'}>Place sell</button></div>
-      <p class="dim" style="font-size:11px">Orders that match fill instantly at the best available price. The rest waits on the book until another adventurer accepts it. Unfilled buy orders keep your gold reserved.</p>`;
+      <p class="dim fs-xs">Orders that match fill instantly at the best available price. The rest waits on the book until another adventurer accepts it. Unfilled buy orders keep your gold reserved.</p>`;
     return `<div class="mk"><div class="list"><table>${list}</table></div><div class="detail">${detail}</div></div>`;
   }
 
@@ -1470,7 +1495,7 @@ export class UI {
     const m = g.s.market;
     const mk = this.mk;
     const cl = g.level('combat');
-    const filters = `<div class="row" style="flex-wrap:wrap;margin-bottom:6px"><button data-slot="all" class="${mk.slot === 'all' ? 'primary' : ''}">All</button>${SLOTS.map((s) => `<button data-slot="${s}" class="${mk.slot === s ? 'primary' : ''}">${SLOT_NAMES[s]}</button>`).join('')}</div>`;
+    const filters = `<div class="row" style="flex-wrap:wrap;margin-bottom:6px"><button data-slot="all" class="${mk.slot === 'all' ? 'on' : ''}">All</button>${SLOTS.map((s) => `<button data-slot="${s}" class="${mk.slot === s ? 'on' : ''}">${SLOT_NAMES[s]}</button>`).join('')}</div>`;
     const list = m.listings.filter((l) => mk.slot === 'all' || BASE[l.item.base].slot === mk.slot).sort((a, b) => a.item.ilvl - b.item.ilvl || a.price - b.price);
     const rows = list
       .slice(0, 150)
@@ -1501,7 +1526,7 @@ export class UI {
     if (g.delve || document.querySelector('.delve-choice')) return;
     const sigils = ownedSigils(g);
     let pick = '';
-    const btn = (d: number) => `<button data-depth="${d}" ${d > 1 ? 'class="primary"' : ''}>Depth ${d}<br><span class="dim" style="font-size:11px" data-biome="${d}">${escapeHtml(biomeLabel(biomeFor(d)))}</span></button>`;
+    const btn = (d: number) => `<button data-depth="${d}" ${d > 1 ? 'class="primary"' : ''}>Depth ${d}<br><span class="dim fs-xs" data-biome="${d}">${escapeHtml(biomeLabel(biomeFor(d)))}</span></button>`;
     const sig = (id: string, label: string, color: string, tip: string) =>
       `<label class="row" style="gap:6px;align-items:flex-start;margin:3px 0" title="${escapeHtml(tip)}"><input type="radio" name="dsig" value="${id}" ${id === '' ? 'checked' : ''}><span style="color:${color}">${label}</span></label>`;
     const sigilHtml = sigils.length
@@ -1513,7 +1538,7 @@ export class UI {
     const going = invitedAllies(g);
     const cands = inviteCandidates(g);
     const who = (a: AgentState, state: string) =>
-      `<div class="row" style="gap:6px;margin:2px 0" data-ally="${a.id}"><span style="color:#9fd8ff">${escapeHtml(a.name)}</span><span class="dim" style="font-size:11px">Lv ${g.sim.combatLevel(a)} · ${escapeHtml(opinionLabel(affinity(a, 'player')))}</span><span class="spacer"></span>${state}</div>`;
+      `<div class="row" style="gap:6px;margin:2px 0" data-ally="${a.id}"><span style="color:#9fd8ff">${escapeHtml(a.name)}</span><span class="dim fs-xs">Lv ${g.sim.combatLevel(a)} · ${escapeHtml(opinionLabel(affinity(a, 'player')))}</span><span class="spacer"></span>${state}</div>`;
     const allyHtml =
       going.length || cands.length
         ? `<p class="dim" style="margin:8px 0 4px">Companions (up to ${ALLY_MAX}) — they fight at your side and take a ${Math.round(ALLY_CUT * 100)}% cut of the gold you pick up.</p>
@@ -1587,7 +1612,7 @@ export class UI {
       <p class="dim">Your progress saves automatically every 20 seconds. You can copy a backup code to keep it safe or move to another browser.</p>
       <div class="row"><button id="exp">Copy backup code</button><button id="imp">Restore from code…</button></div>
       <p class="dim" style="margin-top:14px">Game version ${__APP_VERSION__}</p>
-      <div class="row"><button id="wipe" style="border-color:#a33">Delete character…</button><span class="spacer"></span><button class="primary" data-ok>Close</button></div>`,
+      <div class="row"><button id="wipe" class="danger">Delete character…</button><span class="spacer"></span><button class="primary" data-ok>Close</button></div>`,
       (m, close) => {
         ($('[data-ok]', m) as HTMLElement).onclick = close;
         ($('#shownames', m) as HTMLInputElement).onchange = (e) => (g.s.settings.showNames = (e.target as HTMLInputElement).checked);

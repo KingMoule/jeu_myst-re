@@ -32,8 +32,8 @@ function nameModal(): Promise<string> {
       <h1 class="title">Hollowmarch</h1>
       <p style="text-align:center" class="dim">A living realm. Its people gather, craft, fight and trade — with or without you.</p>
       <p style="text-align:center">What do they call you, adventurer?</p>
-      <div class="row" style="justify-content:center"><input id="nm" maxlength="16" placeholder="Your name" style="width:200px;font-size:15px"><button class="primary" id="go">Enter the realm</button></div>
-      <p class="dim" style="text-align:center;font-size:11px;margin-top:14px">Your progress is saved in this browser.</p></div>`;
+      <div class="row" style="justify-content:center"><input id="nm" maxlength="16" placeholder="Your name" style="width:200px;font-size:var(--fs-lg)"><button class="primary" id="go">Enter the realm</button></div>
+      <p class="dim fs-xs" style="text-align:center;margin-top:14px">Your progress is saved in this browser.</p></div>`;
     document.body.appendChild(back);
     const input = back.querySelector('#nm') as HTMLInputElement;
     input.focus();
@@ -127,7 +127,7 @@ async function boot() {
         ${gained > 0 ? `<li class="gold">You earned ${fmtGold(Math.round(gained))} from trading.</li>` : ''}
         ${mailAfter > mailBefore ? `<li>New items wait in your Trading Post mailbox.</li>` : ''}
       </ul>
-      <div class="title" style="margin-top:8px">Market movers</div>
+      <div class="title sect" style="margin-top:var(--sp-4)">Market movers</div>
       <table>${movers.map((x) => `<tr><td>${x.m.icon} ${x.m.name}</td><td>${x.before.toFixed(1)}g → ${x.after.toFixed(1)}g</td><td class="${x.ch > 0 ? 'good' : 'bad'}">${x.ch > 0 ? '+' : ''}${(x.ch * 100).toFixed(0)}%</td></tr>`).join('')}</table>
       <div class="row" style="margin-top:12px"><span class="spacer"></span><button class="primary" data-ok>Continue</button></div>`;
   }
@@ -144,11 +144,11 @@ async function boot() {
       await navigator.clipboard.writeText(code);
       ui.toast('Backup code copied to clipboard');
     } catch {
-      ui.modal(`<h2 class="title">Backup code</h2><textarea style="width:100%;height:160px">${code}</textarea><div class="row"><span class="spacer"></span><button data-ok>Close</button></div>`, (m, c) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = c));
+      ui.modal(`<h2 class="title">Backup code</h2><textarea style="height:160px">${code}</textarea><div class="row"><span class="spacer"></span><button data-ok>Close</button></div>`, (m, c) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = c));
     }
   });
   ui.onAction('import', () => {
-    ui.modal(`<h2 class="title">Restore from backup code</h2><p class="dim">This replaces your current character.</p><textarea id="code" style="width:100%;height:140px;background:#120e0a;color:#e8dcc4"></textarea><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-ok>Restore</button></div>`, (m, close) => {
+    ui.modal(`<h2 class="title">Restore from backup code</h2><p class="dim">This replaces your current character.</p><textarea id="code" style="height:140px"></textarea><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-ok>Restore</button></div>`, (m, close) => {
       (m.querySelector('[data-no]') as HTMLElement).onclick = close;
       (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
         try {
@@ -163,7 +163,7 @@ async function boot() {
     });
   });
   ui.onAction('wipe', () => {
-    ui.modal(`<h2 class="title">Delete character?</h2><p>This permanently deletes <b>${escapeHtml(g.p.name)}</b> and the realm around them. There is no undo (unless you saved a backup code).</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-ok style="border-color:#e04848">Delete forever</button></div>`, (m, close) => {
+    ui.modal(`<h2 class="title">Delete character?</h2><p>This permanently deletes <b>${escapeHtml(g.p.name)}</b> and the realm around them. There is no undo (unless you saved a backup code).</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="danger" data-ok>Delete forever</button></div>`, (m, close) => {
       (m.querySelector('[data-no]') as HTMLElement).onclick = close;
       (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
         stopSaving = true;
@@ -384,6 +384,7 @@ async function boot() {
   requestAnimationFrame(frame);
   (window as any).__game = g; // handy for debugging
   (window as any).__renderer = renderer;
+  (window as any).__ui = ui;
 }
 
 boot();
