@@ -27,6 +27,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Low-tier demand: new agents keep arriving and buy starter goods; tune T1 prices.
 
 ## Economy health
+- [ ] Rare top-tier goods (Clearsight Philter, some motes) go untraded in some 30-day realms: add steadier demand.
+- [ ] Seedable Sim/Game RNG (instead of Date.now) so every long test is reproducible.
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1).
 
 ## Quality / tech
