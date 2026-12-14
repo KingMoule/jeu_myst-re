@@ -31,12 +31,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1).
 
 ## Quality / tech
-- [ ] Guild chat tags looked up by display name: wrong tag if the player shares an adventurer's name.
 - [ ] Mobile/touch support (tap to move, responsive panels).
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.22.1 — QA on attunements, bonds, guild halls/contest; guild tags resolved per adventurer (name clash fixed).
 - [x] v0.22 — Guilds 2.0: hall upgrades (4 lines × 3, ledger `guildhall`), weekly Guild Contest with laurels, donations.
 - [x] v0.21 — Bonds: agent opinion maps (friends/rivals/player), greetings, gifts, rival undercuts, saving goals (ledger `commissions`).
 - [x] v0.20 — Attunements: per-weapon-family 3×2 trees (18 nodes), points from combat level, re-attune gold sink.

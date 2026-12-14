@@ -189,3 +189,9 @@
   player leaders build, any member can donate.
 - Weekly Guild Contest: level-relative points from members' real XP gains; winner gets a laurel, chat + Chronicle
   story; standings in Realm › Guilds. Optional save fields only. Tests: tests/guilds2.test.ts.
+
+## v0.22.1 — 2026-12-14 — QA: bonds, guild halls, tags
+- Guild chat tags resolve per adventurer (a player sharing an adventurer's name no longer lends them a tag); departed
+  adventurers are dropped from opinion maps; damaged bond values are discarded.
+- Hall builds fail correctly on a broken bank; a contest week saved ahead of world time restarts instead of freezing.
+  13 seeded scenarios in tests/qa6.test.ts.
