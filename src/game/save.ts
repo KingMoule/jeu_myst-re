@@ -2,7 +2,7 @@ import { makeItem } from './loot';
 import { RNG } from '../core/rng';
 import { newMarket } from './market';
 import { newInventory, addMat } from './inventory';
-import { SAVE_VERSION, emptyXp, type GameState } from './state';
+import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, type GameState } from './state';
 import { TOWN_X, TOWN_Y } from './world';
 
 export const SAVE_KEY = 'hollowmarch.save';
@@ -32,6 +32,8 @@ export function newGame(name: string): GameState {
       stats: { kills: 0, deaths: 0, goldEarned: 0, bestDrop: 0, playSeconds: 0, crafted: 0, gathered: 0, rifts: 0 },
       goalsDone: [],
       created: Date.now(),
+      stash: new Array(STASH_TAB_SIZE).fill(null),
+      stashTabs: 1,
     },
     agents: [],
     market: newMarket(),
@@ -62,6 +64,9 @@ export function migrate(raw: any): GameState {
   // defensive defaults for any missing field (forward-compatible)
   const fresh = newGame(raw.player?.name ?? 'Adventurer');
   for (const k of Object.keys(fresh) as (keyof GameState)[]) if (raw[k] === undefined) raw[k] = fresh[k];
+  if (!Array.isArray(raw.player.stash)) raw.player.stash = fresh.player.stash;
+  if (!(raw.player.stashTabs >= 1)) raw.player.stashTabs = 1;
+  while (raw.player.stash.length < raw.player.stashTabs * STASH_TAB_SIZE) raw.player.stash.push(null);
   for (const k of Object.keys(fresh.player.stats)) if (raw.player.stats[k] === undefined) raw.player.stats[k] = 0;
   for (const k of Object.keys(fresh.player.xp)) if (raw.player.xp[k] === undefined) raw.player.xp[k] = 0;
   for (const a of raw.agents) for (const k of Object.keys(fresh.player.xp)) if (a.xp[k] === undefined) a.xp[k] = 0;

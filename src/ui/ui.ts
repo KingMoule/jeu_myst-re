@@ -8,7 +8,7 @@ import { GOALS } from '../game/goals';
 import { countMat, removeMat } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
-import { totalLevel } from '../game/state';
+import { STASH_TAB_SIZE, totalLevel } from '../game/state';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 
@@ -29,6 +29,7 @@ export class UI {
   private stationKind: Station['id'] | null = null;
   private mk = { tab: 'commodities' as 'commodities' | 'gear' | 'mine', mat: 'log_pine', slot: 'all' as Slot | 'all', buyQ: 1, sellQ: 1, buyP: 0, sellP: 0 };
   private realmTab: 'online' | 'top' | 'economy' = 'online';
+  private vaultTab = 0;
   private lastSkill = 'combat';
   chatFocused = false;
 
@@ -426,6 +427,7 @@ export class UI {
         const e = g.p.inv[i];
         if (!e) return;
         if (ev.shiftKey && this.stationKind === 'vendor') return g.sellToVendor(i);
+        if (this.stationKind === 'vault') return (g.stashDeposit(i), this.hideTip());
         if (e.kind === 'item') g.equip(i);
         else if (MAT[e.id].heal) g.eat(i);
         this.hideTip();
@@ -439,6 +441,7 @@ export class UI {
         const opts: [string, () => void][] = [];
         if (e.kind === 'item') opts.push(['Equip', () => g.equip(i)]);
         if (e.kind === 'mat' && MAT[e.id].heal) opts.push(['Eat', () => g.eat(i)]);
+        if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => g.stashDeposit(i)]);
         if (g.nearStation('vendor', 3.5)) {
           if (e.kind === 'item') opts.push([`Sell to vendor (${vendorPrice(e.item)}g)`, () => g.sellToVendor(i)]);
           else {
@@ -647,6 +650,7 @@ export class UI {
     }
     if (kind === 'market') return this.renderMarket();
     if (kind === 'vendor') return this.renderVendor();
+    if (kind === 'vault') return this.renderVault();
     this.renderCrafting(kind as StationId);
   }
 
@@ -705,6 +709,43 @@ export class UI {
         if (e && e.kind === 'item' && e.item.rarity === 0) g.sellToVendor(i);
       });
     };
+  }
+
+  private renderVault() {
+    const g = this.g;
+    const p = g.p;
+    if (this.vaultTab >= p.stashTabs) this.vaultTab = 0;
+    const start = this.vaultTab * STASH_TAB_SIZE;
+    const used = p.stash.filter(Boolean).length;
+    const cells = p.stash
+      .slice(start, start + STASH_TAB_SIZE)
+      .map((e, k) => {
+        const i = start + k;
+        if (!e) return `<div class="cell"></div>`;
+        if (e.kind === 'mat') {
+          const tip = this.regTip(() => this.matTip(e.id, `<div class="dim" style="margin-top:4px">Click: take to bags</div>`));
+          return `<div class="cell" data-s="${i}" data-tip="${tip}">${MAT[e.id].icon}<span class="q">${fmtNum(e.qty)}</span><span class="tier">${MAT[e.id].tier}</span></div>`;
+        }
+        const tip = this.regTip(() => this.itemTip(e.item, `<div class="dim" style="margin-top:4px">Click: take to bags</div>`));
+        return `<div class="cell r${e.item.rarity}" data-s="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
+      })
+      .join('');
+    const tabs = Array.from({ length: p.stashTabs }, (_, t) => `<button data-vt="${t}" class="${t === this.vaultTab ? 'on' : ''}">${['I', 'II', 'III', 'IV', 'V'][t] ?? t + 1}</button>`).join('');
+    const cost = g.stashTabCost();
+    const buy = cost !== null ? `<span class="spacer"></span><button id="vbuy" ${p.gold < cost ? 'disabled' : ''}>Open chamber ${['I', 'II', 'III', 'IV', 'V'][p.stashTabs]} — ${fmtGold(cost)}</button>` : '';
+    const el = this.stationShell(
+      `Vault <span class="dim" style="font-size:12px;margin-left:10px">${used} / ${p.stash.length} slots used</span>`,
+      `<p class="dim">"What's stored here stays here. Even when you don't." — Click items in your bags to store them; click stored items to take them back.</p>
+       <div class="tabs2">${tabs}${buy}</div>
+       <div class="grid">${cells}</div>
+       <div class="row" style="margin-top:8px"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><span class="dim" style="font-size:11px">Food stays in your bags.</span></div>`,
+    );
+    el.querySelectorAll<HTMLElement>('[data-vt]').forEach((b) => (b.onclick = () => ((this.vaultTab = +b.dataset.vt!), this.renderVault())));
+    el.querySelectorAll<HTMLElement>('.cell[data-s]').forEach((c) => (c.onclick = () => (g.stashWithdraw(+c.dataset.s!), this.hideTip())));
+    ($('#vmats', el) as HTMLElement).onclick = () => g.stashDepositMats();
+    ($('#vsort', el) as HTMLElement).onclick = () => g.stashSort();
+    const vb = $('#vbuy', el);
+    if (vb) vb.onclick = () => g.buyStashTab() && ((this.vaultTab = p.stashTabs - 1), (this.dirty.station = true));
   }
 
   // ------------------------------------------------------------------ market
@@ -944,6 +985,7 @@ export class UI {
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">Mouse wheel</span> zoom<br>
       <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close</p>
       <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
+      Bags full? Store your hoard in the town Vault.
       The world keeps living while you are away. Your progress is saved automatically in this browser.</p>
       <div class="row"><span class="spacer"></span><button class="primary" data-ok>Got it</button></div>`,
       (m, close) => (($('[data-ok]', m) as HTMLElement).onclick = close),

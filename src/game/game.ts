@@ -7,7 +7,7 @@ import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
-import { computeStats, armorReduction, type GameState, type Stats } from './state';
+import { computeStats, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, type GameState, type Stats } from './state';
 import { World, TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
 import { Sim } from './sim';
 import { GOALS } from './goals';
@@ -152,6 +152,11 @@ export class Game {
       s.player.x = TOWN_X + 0.5;
       s.player.y = TOWN_Y + 0.5;
     }
+    for (const a of s.agents)
+      if (!this.world.walkable(Math.floor(a.x), Math.floor(a.y))) {
+        a.x = TOWN_X + 0.5;
+        a.y = TOWN_Y + 0.5;
+      }
     for (const sp of this.world.spawners) for (let i = 0; i < sp.max; i++) this.spawnMonster(sp.idx);
     this.settlement = {
       credit: (o, g, reason) => this.credit(o, g, reason),
@@ -728,6 +733,96 @@ export class Game {
     addMat(this.p.inv, id, qty);
     this.emit('inv');
     this.emit('gold');
+  }
+
+  // ---------- vault (stash) ----------
+  get stash() {
+    return this.p.stash;
+  }
+
+  /** Move a bag slot into the vault. Materials merge into existing stacks. */
+  stashDeposit(slot: number): boolean {
+    const e = this.p.inv[slot];
+    if (!e) return false;
+    if (e.kind === 'item') {
+      if (!addItem(this.p.stash, e.item)) return (this.toast('The Vault is full.', '#ff8080'), false);
+      this.p.inv[slot] = null;
+    } else {
+      const left = addMat(this.p.stash, e.id, e.qty);
+      if (left === e.qty) return (this.toast('The Vault is full.', '#ff8080'), false);
+      if (left > 0) e.qty = left;
+      else this.p.inv[slot] = null;
+    }
+    this.emit('inv');
+    return true;
+  }
+
+  /** Move a vault slot back into the bags (partial for materials if bags are nearly full). */
+  stashWithdraw(slot: number): boolean {
+    const e = this.p.stash[slot];
+    if (!e) return false;
+    if (e.kind === 'item') {
+      if (!addItem(this.p.inv, e.item)) return (this.toast('Your bags are full!', '#ff7070'), false);
+      this.p.stash[slot] = null;
+    } else {
+      const left = addMat(this.p.inv, e.id, e.qty);
+      if (left === e.qty) return (this.toast('Your bags are full!', '#ff7070'), false);
+      if (left > 0) e.qty = left;
+      else this.p.stash[slot] = null;
+    }
+    this.emit('inv');
+    return true;
+  }
+
+  /** Deposit every non-food material from the bags. Returns stacks moved. */
+  stashDepositMats(): number {
+    let n = 0;
+    this.p.inv.forEach((e, i) => {
+      if (e && e.kind === 'mat' && !MAT[e.id].heal && this.stashDepositQuiet(i)) n++;
+    });
+    if (n) this.emit('inv');
+    return n;
+  }
+
+  private stashDepositQuiet(slot: number): boolean {
+    const e = this.p.inv[slot];
+    if (!e || e.kind !== 'mat') return false;
+    const left = addMat(this.p.stash, e.id, e.qty);
+    if (left === e.qty) return false;
+    if (left > 0) e.qty = left;
+    else this.p.inv[slot] = null;
+    return true;
+  }
+
+  stashTabCost(): number | null {
+    return STASH_TAB_COST[this.p.stashTabs] ?? null;
+  }
+
+  /** Unlock one more vault tab (gold sink). */
+  buyStashTab(): boolean {
+    const cost = this.stashTabCost();
+    if (cost === null) return false;
+    if (this.p.gold < cost) return (this.toast('Not enough gold', '#ff8080'), false);
+    this.p.gold -= cost;
+    this.ledger('out', 'vault', cost);
+    this.p.stashTabs++;
+    while (this.p.stash.length < this.p.stashTabs * STASH_TAB_SIZE) this.p.stash.push(null);
+    this.toast(`A new vault chamber is yours.`, '#ffd700');
+    this.emit('gold');
+    this.emit('inv');
+    return true;
+  }
+
+  stashSort() {
+    const all = this.p.stash.filter(Boolean) as InvEntry[];
+    all.sort((a, b) => {
+      if (a.kind !== b.kind) return a.kind === 'mat' ? -1 : 1;
+      if (a.kind === 'mat' && b.kind === 'mat') return MAT[a.id].tier - MAT[b.id].tier || a.id.localeCompare(b.id);
+      if (a.kind === 'item' && b.kind === 'item') return b.item.rarity - a.item.rarity || b.item.ilvl - a.item.ilvl;
+      return 0;
+    });
+    this.p.stash = [...all, ...new Array(this.p.stash.length - all.length).fill(null)];
+    this.emit('inv');
   }
 
   craftStart(recipeId: string, count: number) {
