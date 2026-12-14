@@ -22,8 +22,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Tune parties: more 3–4 member groups, fewer elite engagements per minute; party loot rolls.
 
 - [ ] Bonds 2.0: grudges that lead to duels/contests, friends lending gold, goals for houses/guild halls.
-- [ ] Agents that specialize over time and change personality (gatherer → merchant).
-- [ ] Market manipulation by merchant agents (cornering a material) and player-visible consequences.
+- [ ] Merchants 2.0: player-run corners, a Realm panel listing past corners, rivals breaking each other's corners.
 - [ ] Low-tier demand: new agents keep arriving and buy starter goods; tune T1 prices.
 
 ## Economy health
@@ -37,6 +36,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.24 — Callings drift (agents change calling from where their gold comes from) and merchant corners on T1–T3 materials.
 - [x] v0.23 — Cultivation: Tilled Field (player + shared plots), 4 real-time crops, seeds at General Goods, 3 crop recipes; agents farm.
 - [x] v0.22.1 — QA on attunements, bonds, guild halls/contest; guild tags resolved per adventurer (name clash fixed).
 - [x] v0.22 — Guilds 2.0: hall upgrades (4 lines × 3, ledger `guildhall`), weekly Guild Contest with laurels, donations.
