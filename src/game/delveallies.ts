@@ -243,6 +243,8 @@ export function hurtAlly(g: Game, ref: Ref, dmg: number, m: Monster): boolean {
 
 /** A companion landed the killing blow: the party is credited, they learn from it. */
 export function allyKilled(g: Game, ref: Ref, m: Monster): boolean {
+  // only below: the overworld's upkeep runs while the run is still set, and a parked companion's kill up there is theirs
+  if (!g.delve || g.world !== g.delve.floor.world) return false;
   const al = allyOf(g, ref);
   if (!al) return false;
   al.kills++;
