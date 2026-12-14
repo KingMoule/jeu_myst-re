@@ -8,6 +8,7 @@ import { WORLD_BOSS } from '../data/worldbosses';
 import { ZONES } from '../data/monsters';
 import { merchantStories } from './merchants';
 import { granaryCounts, granaryStories } from './granary';
+import { gatheringStories } from './gatherings';
 
 /**
  * The Realm Chronicle: a small news feed printed every "realm day" from real tracked data
@@ -161,6 +162,7 @@ const HEAD: Record<string, string[]> = {
   duel: ['{Name} Humbles {Foe} in {What}', 'Grudge Settled: {Name} Takes {gold} From {Foe}', '{Foe} Bested by Old Rival {Name}'],
   granary: ['{Name} Answers the {Season} Call', '{q} {Mat} for {Patron}: {Name} Delivers', 'Granary Pays {gold} for {Season} {Mat}'],
   granaryCall: ['Granary Calls for {Mat} This {Season}', '{Season} Call: {Patron} Want {Mat}', 'Wanted at the Field: {Mat}, by the Cartload'],
+  gathering: ['{n} Guests at {Patron}\'s {Event}', '{Patron} Hosts the {Event}; {Name} Toasted', 'Town Turns Out for the {Event}'],
   quiet: ['A Quiet Turn of the Hourglass', 'Calm Roads, Steady Prices', 'Little Stirs in Hollowmarch'],
 };
 
@@ -344,6 +346,11 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
     if (forged) parts.push(`${forged} made-to-order piece${forged > 1 ? 's were' : ' was'} delivered by adventurers`);
     add(`Patrons — ${parts.join('; ')}.`, {});
   }
+
+  // --- patron gatherings (gatherings.ts)
+  const gt = gatheringStories(s, b.t);
+  stories.push(...gt.stories);
+  if (gt.lead) leads.push({ ...gt.lead, score: gt.lead.score + r.range(0, 12) });
 
   // --- treasury (snapshots inside the period)
   let fa = 0;

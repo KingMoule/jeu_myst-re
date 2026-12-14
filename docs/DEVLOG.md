@@ -413,3 +413,12 @@
 - Grudges across guilds (sum ≥ 30) boil over into a 2h guild feud scored from members' real XP (hunt/harvest/craft,
   yours too): lead-change banter, winner in chat + Chronicle, +3 renown, feud banners, Guild panel scoreboard.
   New `feuds.ts`, optional `GuildsSave.feud/feuds/feudNext`, `Guild.feudsWon`. Tests: tests/bonds3.test.ts.
+
+## v0.43.0 — 2026-12-14 — Contracts 5.0: patron gatherings, title perks
+- Patrons host gatherings by the Contract Board (Muster Supper, Lamp-Lighting, Barrel-Raising, Parapet Vigil,
+  Long-Table Feast, Bell-Raising, Hall Dedication) every 1.5–3h: announced 5 min ahead, 20 min long, a ground ring
+  (2D and 3D decal layer). Adventurers with standing walk over with gifts from their bags or bought at the Trading Post
+  (≤1.8× base); the player attends (+4) and gives (capped) for standing and a small thank-you. Chronicle stories.
+- Every patron title carries a perk (reward +10% gold, xp +20%, calm: no rival cooling, host: gathering bonuses).
+- New `gatherings.ts` (own RNG), optional ContractsState fields repaired on load. Contracts ≈1.1% of gold in (diag).
+- Fix: the Bonds 3.0 feud test seeded its realm through the Game constructor (it flaked ~1 run in 3).

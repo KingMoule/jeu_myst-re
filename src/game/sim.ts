@@ -33,6 +33,7 @@ import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
 import { agentKitWant, agentTrapLine, agentTrapYield, bestTrapTierFor } from './trapping';
 import { Merchants } from './merchants';
+import { GATHER_REF, gatheringAct, gatheringCall, tickGatherings } from './gatherings';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -687,6 +688,7 @@ export class Sim {
       const posted = g.s.contracts.nextId;
       if (tickContracts(g.s).length || posted !== g.s.contracts.nextId) g.emit('contracts');
       agentsTakeContracts(g, this.r, 0.006, true);
+      tickGatherings(g, 5, false);
       if (tickGranary(g, this.r)) g.emit('field');
     }
     // idle chatter
@@ -734,6 +736,7 @@ export class Sim {
     const p = a.personality;
     if (worldBossCall(g, a)) return;
     if (raidCall(g, a)) return;
+    if (gatheringCall(g, a)) return;
     // rift?
     if (R.active && cl >= R.level - 10 && (p === 'grinder' || p === 'hunter' || this.r.chance(0.35))) {
       a.task = { kind: 'rift', until: R.closesAt };
@@ -881,6 +884,10 @@ export class Sim {
     }
     switch (a.task.kind) {
       case 'idle':
+        if (a.task.ref === GATHER_REF) {
+          gatheringAct(g, a);
+          break;
+        }
         if (!rt.path.length && rt.think <= 0) {
           rt.think = this.r.range(4, 12);
           const t = g.world.randomTileInZone(this.r, 0) ?? [TOWN_X, TOWN_Y];
@@ -1605,6 +1612,7 @@ export class Sim {
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
+      tickGatherings(g, step, true);
       tickGranary(g, this.r, false);
       g.history?.tick(true);
     }
