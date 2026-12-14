@@ -1,6 +1,9 @@
 import type { RNG } from '../core/rng';
 import { dist } from '../core/util';
 import { levelForXp } from '../data/skills';
+import { BASE, type Item } from '../data/items';
+import { itemPower } from './loot';
+import { adjustBond, affinity } from './bonds';
 import type { Game, Monster, Ref } from './game';
 import type { Runtime, Sim } from './sim';
 import { armorReduction, type AgentState } from './state';
@@ -43,6 +46,10 @@ const SHARE_RANGE = 14;
 const XP_SHARE = 0.5;
 /** Party chat is only overheard this close to the player. */
 const HEAR_RANGE = 22;
+/** Realm-wide: at most one party commits to a new elite hunt this often (seconds). */
+export const ELITE_ENGAGE_GAP = 40;
+/** Leaders look this far for partymates when forming / recruiting. */
+const RECRUIT_RANGE = 26;
 
 const LINES = {
   formed: ['Group up, heading to {goal}.', 'Party formed. {goal}, let\'s go.', 'Welcome aboard! Target: {goal}.', 'Full squad-ish. Off to {goal}.'],
@@ -52,6 +59,10 @@ const LINES = {
   disband: ['Good run, disbanding. o/', 'That\'s it for me, party over. ty all', 'Disbanding, gg everyone.', 'Calling it here. gg'],
   logoff: ['{name} logged off.', '{name} had to go.'],
   invite: ['{p}, want to join us?', 'hey {p}, we have room. join?', '{p} inv? we are hunting nearby'],
+  recruit: ['{name}, hop in, we have a spot.', 'Picked up {name}. Welcome!', '+1: {name} is with us now.', 'o/ {name}, stick close.'],
+  rollWin: ['Rolled {n} for [{item}] — mine!', '{n}! [{item}] is coming with me.', 'Ha, {n}. Sorry all, [{item}] is mine.', '[{item}] for me with a {n}. Thanks, team!'],
+  rollGrace: ['gz {w}, it suits you.', 'Fair roll. Enjoy it, {w}.', 'gz! next one is mine though.', 'Well earned, {w}.'],
+  rollGrumble: ['{n}... again. Of course.', 'Rigged. I needed that one.', 'Sure, {w}. Take it. Again.', 'Three runs and not a single win. Ugh.'],
   welcome: ['welcome {p}!', 'o/ {p}, stick close', 'nice, {p} joined'],
 };
 
@@ -63,6 +74,8 @@ export class Parties {
   private formTimer = 8;
   private inviteTimer = 90;
   private followAt = new Map<string, number>();
+  /** Realm-wide cooldown on parties picking a new elite to hunt. */
+  private nextEliteAt = 0;
 
   constructor(
     private g: Game,
@@ -269,12 +282,46 @@ export class Parties {
         this.partyChat(p, this.leaderAgent(p), this.pick(LINES.elite, { mob: p.focus.name }), true);
       }
     } else if (p.goal !== 'rift' && this.r.chance(dt / 20)) this.seekElite(p);
+    // small groups pick up a nearby free fighter now and then (pairs keep looking for a third)
+    if (p.members.length < 4 && this.r.chance(dt / (p.members.length < 3 ? 25 : 70))) this.recruit(p);
+  }
+
+  /** Free fighters near the leader who could join, best candidates first (guildmates, friends, close by). */
+  private candidates(leader: AgentState): AgentState[] {
+    const cl = levelForXp(leader.xp.combat);
+    const near = this.sim.online().filter(
+      (a) =>
+        a !== leader &&
+        !this.byMember.has(a.id) &&
+        FIGHTERS.has(a.personality) &&
+        a.hp > 0 &&
+        levelForXp(a.xp.combat) >= 4 &&
+        (a.task.kind === 'fight' || a.task.kind === 'rift' || a.task.kind === 'idle') &&
+        Math.abs(levelForXp(a.xp.combat) - cl) <= 8 &&
+        dist(a.x, a.y, leader.x, leader.y) < RECRUIT_RANGE,
+    );
+    // guildmates prefer to group together, and friends reach further for each other
+    const lg = this.sim.guilds?.guildOf(leader.id);
+    const key = (a: AgentState) => dist(a.x, a.y, leader.x, leader.y) - (lg && this.sim.guilds.guildOf(a.id) === lg ? 12 : 0) - (this.sim.bonds?.partyBonus(leader, a) ?? 0);
+    return near.sort((x, y) => key(x) - key(y));
+  }
+
+  private recruit(p: Party) {
+    const l = this.leaderAgent(p);
+    if (!l || p.goal === 'rift') return;
+    const a = this.candidates(l)[0];
+    if (!a) return;
+    p.members.push(a.id);
+    this.byMember.set(a.id, p);
+    this.sim.bonds?.onParty(this.agentsOf(p));
+    a.task = { kind: 'fight', until: p.until };
+    this.partyChat(p, l, this.pick(LINES.recruit, { name: a.name }), true);
   }
 
   /** Parties look for a known elite they can take. */
   private seekElite(p: Party) {
     const l = this.leaderAgent(p);
-    if (!l) return;
+    if (!l || this.g.now < this.nextEliteAt) return;
     const group = this.agentsOf(p);
     const cl = Math.max(...group.map((a) => levelForXp(a.xp.combat)));
     let best: Monster | null = null;
@@ -289,6 +336,7 @@ export class Parties {
       }
     }
     if (best) {
+      this.nextEliteAt = this.g.now + ELITE_ENGAGE_GAP * this.r.range(0.8, 1.25);
       p.focus = best;
       p.engaged = false;
       p.goal = 'elite';
@@ -298,25 +346,16 @@ export class Parties {
   private tryForm() {
     const on = this.sim.online();
     if (this.list.length >= Math.max(1, Math.floor(on.length / 7))) return;
-    const free = on.filter((a) => !this.byMember.has(a.id) && FIGHTERS.has(a.personality) && levelForXp(a.xp.combat) >= 4 && a.hp > 0);
-    const leaders = free.filter((a) => a.task.kind === 'fight' || a.task.kind === 'rift');
+    const leaders = on.filter(
+      (a) => !this.byMember.has(a.id) && FIGHTERS.has(a.personality) && levelForXp(a.xp.combat) >= 4 && a.hp > 0 && (a.task.kind === 'fight' || a.task.kind === 'rift'),
+    );
     if (!leaders.length) return;
     const leader = this.r.pick(leaders);
-    const cl = levelForXp(leader.xp.combat);
-    const near = free.filter(
-      (a) =>
-        a !== leader &&
-        (a.task.kind === 'fight' || a.task.kind === 'rift' || a.task.kind === 'idle') &&
-        Math.abs(levelForXp(a.xp.combat) - cl) <= 8 &&
-        dist(a.x, a.y, leader.x, leader.y) < 20,
-    );
+    const near = this.candidates(leader);
     if (!near.length) return;
-    // guildmates prefer to group together
-    const lg = this.sim.guilds?.guildOf(leader.id);
-    // ... and friends reach further for each other
-    const key = (a: AgentState) => dist(a.x, a.y, leader.x, leader.y) - (lg && this.sim.guilds.guildOf(a.id) === lg ? 12 : 0) - this.sim.bonds.partyBonus(leader, a);
-    near.sort((x, y) => key(x) - key(y));
-    const want = this.r.int(1, 3);
+    // most groups aim for three or four
+    const roll = this.r.next();
+    const want = roll < 0.2 ? 1 : roll < 0.65 ? 2 : 3;
     this.form([leader, ...near.slice(0, want)]);
   }
 
@@ -417,6 +456,65 @@ export class Parties {
     const l = this.leaderAgent(p);
     this.partyChat(p, l, this.pick(LINES.down, { name: a.name, mob: by }));
     if (p.members.length < 2) this.disband(p, true);
+  }
+
+  // ------------------------------------------------------------ loot rolls
+  /** Would this item replace what `ref` wears in that slot? */
+  private isUpgrade(ref: Ref, it: Item): boolean {
+    const slot = BASE[it.base].slot;
+    if (ref === 'player') {
+      const cur = this.g.p.equip[slot];
+      return this.g.level('combat') >= Math.max(1, it.ilvl - 4) && (!cur || itemPower(it) > itemPower(cur) * 1.05);
+    }
+    const a = this.sim.byId(ref);
+    if (!a) return false;
+    const cur = a.gear[slot];
+    return levelForXp(a.xp.combat) >= Math.max(1, it.ilvl - 4) && (!cur || itemPower(it) > itemPower(cur) * 1.05);
+  }
+
+  /**
+   * A partymate found a notable item: everyone close by rolls 1-100 for it. Whoever would actually wear it
+   * rolls twice and keeps the better ("a claim"); the finder gets a small nudge. Returns the winner's ref
+   * (the finder when they are not in a party or alone). The caller hands the item over.
+   */
+  lootRoll(finder: AgentState, it: Item): Ref {
+    const p = this.partyOf(finder.id);
+    if (!p) return finder.id;
+    const rollers = p.members.filter((id) => {
+      if (id === finder.id) return true;
+      if (id === 'player') return dist(this.g.p.x, this.g.p.y, finder.x, finder.y) < SHARE_RANGE && this.g.p.hp > 0;
+      const a = this.sim.byId(id);
+      return !!a && a.online && a.hp > 0 && dist(a.x, a.y, finder.x, finder.y) < SHARE_RANGE;
+    });
+    if (rollers.length < 2) return finder.id;
+    const rolls = rollers.map((ref) => {
+      const claim = this.isUpgrade(ref, it);
+      let n = this.r.int(1, 100);
+      if (claim) n = Math.max(n, this.r.int(1, 100));
+      if (ref === finder.id) n = Math.min(100, n + 5);
+      return { ref, n, claim };
+    });
+    // claims beat plain rolls on ties; otherwise the higher roll wins, then the finder
+    rolls.sort((x, y) => y.n - x.n || Number(y.claim) - Number(x.claim) || Number(y.ref === finder.id) - Number(x.ref === finder.id));
+    const win = rolls[0];
+    const winName = this.nameOf(win.ref);
+    const w = win.ref === 'player' ? null : this.sim.byId(win.ref);
+    if (w) this.partyChat(p, w, this.pick(LINES.rollWin, { n: win.n, item: it.name }));
+    // the best loser answers: gracious if they like the winner, grumbling otherwise
+    const runner = rolls.slice(1).find((x) => x.ref !== 'player');
+    const loser = runner ? this.sim.byId(runner.ref) : null;
+    if (loser && runner) {
+      const fond = affinity(loser, win.ref) >= 0 && !(runner.claim && win.n - runner.n <= 3);
+      adjustBond(loser, win.ref, fond ? 1 : -2);
+      if (this.r.chance(0.7)) this.partyChat(p, loser, this.pick(fond ? LINES.rollGrace : LINES.rollGrumble, { w: winName, n: runner.n }));
+    }
+    if (p.members.includes('player') && rollers.includes('player') && !this.sim.isQuiet) {
+      const list = rolls.map((x) => `${x.ref === 'player' ? 'You' : this.nameOf(x.ref)} ${x.n}${x.claim ? '*' : ''}`).join(', ');
+      this.g.say('', `Party roll for [${it.name}]: ${list} — ${win.ref === 'player' ? 'you win' : `${winName} wins`}. (* = claim)`, 'loot', PARTY_CHAT_COLOR);
+      this.g.toast(win.ref === 'player' ? `You won the roll for [${it.name}]!` : `${winName} won [${it.name}] (${win.n})`, PARTY_CHAT_COLOR);
+    }
+    this.g.emit('partyRoll', win.ref, it, rolls);
+    return win.ref;
   }
 
   // ------------------------------------------------------------ the player
