@@ -20,7 +20,7 @@ import { durability, isBroken, maxDurability, playerRepairAll, playerRepairCost,
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
-import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, SPONSOR_FEE, SPONSOR_TIER, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, playerGive, sponsorBlock, sponsorGathering, sponsorWait } from '../game/gatherings';
+import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, SPONSOR_FEE, SPONSOR_TIER, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, playerGive, sponsorBlock, sponsorGathering, sponsorName, sponsorWait } from '../game/gatherings';
 import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, setPlayerTitle, contractTitle, gearTitle, grandDeliver, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerReward, repOf, repTier, type GearContract } from '../game/contracts';
 import { affinity, opinionLabel } from '../game/bonds';
 import type { AgentState } from '../game/state';
@@ -1072,7 +1072,7 @@ export class UI {
       .join('');
     const when = open ? `Ends in ${fmtDuration(Math.max(0, G.ends - g.now))}` : `Begins in ${fmtDuration(Math.max(0, G.at - g.now))}`;
     return `<div style="border:1px solid ${k.color}66;background:${k.color}14;border-radius:6px;padding:6px 8px;margin:6px 0 10px">
-      <div class="row" style="justify-content:space-between"><b style="color:${k.color}">${k.icon} The ${escapeHtml(k.name)} — hosted by ${escapeHtml(P.name)}</b><span class="dim" style="font-size:11px">${when}</span></div>
+      <div class="row" style="justify-content:space-between"><b style="color:${k.color}">${k.icon} The ${escapeHtml(k.name)} — hosted by ${escapeHtml(P.name)}${G.sponsor ? `<span class="dim" style="font-weight:normal;font-size:11px"> · sponsored by ${escapeHtml(G.sponsor === 'player' ? 'you' : sponsorName(g, G) ?? 'an adventurer')}</span>` : ''}</b><span class="dim" style="font-size:11px">${when}</span></div>
       <div class="dim" style="font-size:11px;margin:2px 0 4px">${escapeHtml(k.purpose)} Guests gather beside this board. Coming earns a little standing; gifts earn more and a small thank-you (up to ${GATHER_PLAYER_CAP} gifts each). The most generous guest is toasted at the end.</div>
       <div style="font-size:11px;margin-bottom:2px">${G.came.length} guest${G.came.length === 1 ? '' : 's'} so far${here ? ` · <span class="good">you are here</span>` : ''}${G.by.player ? ` · you gave ${G.by.player}` : ''}${open && !near ? ' · <span class="bad">come closer to give</span>' : ''}</div>
       ${lines}</div>`;

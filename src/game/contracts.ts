@@ -86,6 +86,9 @@ export interface ContractsState {
   /** Contracts 6.0: when the player last sponsored a gathering (world time), and how many they sponsored. */
   sponsorAt?: number;
   sponsored?: number;
+  /** Contracts 7.0: when an adventurer last sponsored one (shares the cooldown), and how many they sponsored. */
+  agentSponsorAt?: number;
+  agentSponsored?: number;
 }
 
 /** A patron's order for a piece of equipment: any item of `base`, at least `minIlvl` and `minRarity`. */
