@@ -479,7 +479,7 @@ export class Game {
     if (m.dead) return;
     const srcLvl = src === 'player' ? this.level('combat') : levelForXp(this.sim.byId(src)?.xp.combat ?? 0);
     if (src === 'player') amount *= powerDamageMul(this, m);
-    amount *= this.sim?.parties?.dmgMul(src) ?? 1; // party strikers hit a little harder
+    amount *= this.sim?.parties?.dmgMul(src, m) ?? 1; // party strikers hit a little harder; balanced groups on their elite too
     const dealt = Math.max(1, eliteAbsorb(m, amount * (1 - armorReduction(m.armor, srcLvl))));
     if (!Number.isFinite(dealt)) return; // a NaN/Infinity hit would poison hp and contribution
     m.hp -= dealt;

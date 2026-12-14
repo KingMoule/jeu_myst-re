@@ -547,3 +547,11 @@
 - A player-led guild gets a challenge to accept from the Guild panel (first hour); the panel shows stakes, pots, truces.
 - Truces: a lost wager may end the rivalry (50%), a pair's third feud always does; 24h, no feuding, grudges cool.
   Optional save fields repaired on load. Tests: tests/bonds4.test.ts. Friends lending items left for Bonds 5.0.
+
+## v0.57.0 — 2026-12-14 — Parties 4.0: groups seek the role they lack
+- Groups know the role they lack (no true healer → Mender, no sword up front → Warden), prefer recruits who fill it,
+  call for one in world chat ("LFM: a Mender for the Rime Troll hunt", throttled) and hold their last spot for it;
+  a player who fits gets a role invite from further away ("They need a Mender, and you fit").
+- Balanced groups (true Warden + Mender + Striker) deal +6% to the elite they hunt and cheer the kill; the party frame
+  shows Balanced / seeking a role. Role glyphs (⬢ ✚ ⚔, role colours) sit before party members' name tags (3D and 2D).
+- Runtime only, no save change. Tests: tests/parties4.test.ts. Glyphs not yet visually checked.
