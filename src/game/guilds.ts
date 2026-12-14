@@ -419,7 +419,11 @@ export class Guilds {
       delete this.quests[gd.id];
       return null;
     }
-    if (!q.by || typeof q.by !== 'object') q.by = {};
+    if (!q.by || typeof q.by !== 'object' || Array.isArray(q.by)) q.by = {};
+    // damaged contributions ('12' would concatenate, NaN would poison the split): drop them
+    for (const k of Object.keys(q.by)) if (!(typeof q.by[k] === 'number' && Number.isFinite(q.by[k]) && q.by[k] > 0)) delete q.by[k];
+    // progress stays within [0, need] (an open quest over the line completes on the next deed)
+    q.have = Math.max(0, Math.min(q.have, q.need));
     return q;
   }
 
@@ -748,6 +752,9 @@ export class Guilds {
     for (const gd of [...this.list]) {
       if (!Array.isArray(gd.members)) gd.members = [];
       if (!(Number.isFinite(gd.bank) && gd.bank >= 0)) gd.bank = 0;
+      // prestige counters (renown, quests, crowns, laurels) only ever grow: a damaged one would stay NaN forever
+      if (!(Number.isFinite(gd.renown) && gd.renown >= 0)) gd.renown = 0;
+      for (const k of ['questsDone', 'crowns', 'laurels'] as const) if (gd[k] !== undefined && !(Number.isFinite(gd[k]) && (gd[k] as number) >= 0)) gd[k] = 0;
       gd.members = gd.members.filter((m) => {
         if (seen.has(m) || (m !== 'player' && !this.sim.byId(m))) return false;
         seen.add(m);

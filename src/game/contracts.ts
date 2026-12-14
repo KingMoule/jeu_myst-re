@@ -369,6 +369,7 @@ export function agentHandIn(g: Game, a: AgentState, id: number, announce: boolea
   const c = s.contracts.open.find((x) => x.id === id);
   if (!c || c.forYou || (a.bag[c.mat] ?? 0) < c.qty) return false;
   a.bag[c.mat] -= c.qty;
+  if (a.bag[c.mat] <= 0) delete a.bag[c.mat];
   take(s, id);
   a.gold += c.gold;
   g.sim.grantXp(a, c.skill, c.xp);
@@ -641,7 +642,10 @@ export function agentGearHandIn(g: Game, a: AgentState, id: number, announce: bo
   const gc = (s.contracts.gear ?? []).find((x) => x.id === id);
   const r = gc && agentGearRecipe(a, gc);
   if (!gc || !r) return false;
-  for (const i of r.inputs) a.bag[i.id] -= i.qty;
+  for (const i of r.inputs) {
+    a.bag[i.id] -= i.qty;
+    if (a.bag[i.id] <= 0) delete a.bag[i.id];
+  }
   s.contracts.gear = s.contracts.gear!.filter((x) => x.id !== id);
   s.contracts.fulfilled++;
   a.gold += gc.gold;
@@ -803,4 +807,13 @@ export function sanitizeContracts4(raw: any) {
   if (!C || typeof C !== 'object') return;
   if (C.title !== undefined && !(C.title === '' || (typeof C.title === 'string' && PATRON_BY_ID[C.title]))) C.title = '';
   if (C.rivalLost !== undefined && !(Number.isFinite(C.rivalLost) && C.rivalLost >= 0)) C.rivalLost = 0;
+  // the player's standing: a string ('40') would concatenate on the next delivery ('4025' = Exalted), NaN would stick
+  if (C.rep !== undefined) {
+    if (!C.rep || typeof C.rep !== 'object' || Array.isArray(C.rep)) C.rep = {};
+    for (const k of Object.keys(C.rep)) {
+      const v = typeof C.rep[k] === 'string' && C.rep[k].trim() !== '' ? Number(C.rep[k]) : C.rep[k];
+      if (PATRON_BY_ID[k] && typeof v === 'number' && Number.isFinite(v) && v >= 0) C.rep[k] = v;
+      else delete C.rep[k];
+    }
+  }
 }

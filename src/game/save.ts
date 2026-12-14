@@ -122,21 +122,29 @@ export function migrate(raw: any): GameState {
   if (!(raw.player.checkpoint >= 0)) raw.player.checkpoint = Math.floor(raw.player.deepest / 5) * 5;
   // a checkpoint is always an earned band boundary (a damaged value could start a run at any depth)
   raw.player.checkpoint = Math.min(Math.floor(raw.player.checkpoint / 5) * 5, Math.floor(raw.player.deepest / 5) * 5);
-  for (const k of Object.keys(fresh.player.stats)) if (raw.player.stats[k] === undefined) raw.player.stats[k] = 0;
-  for (const k of Object.keys(fresh.player.xp)) if (raw.player.xp[k] === undefined) raw.player.xp[k] = 0;
+  if (!raw.player.stats || typeof raw.player.stats !== 'object') raw.player.stats = { ...fresh.player.stats };
+  for (const k of Object.keys(fresh.player.stats)) if (!Number.isFinite(raw.player.stats[k])) raw.player.stats[k] = 0;
+  for (const k of Object.keys(fresh.player.xp)) if (!(Number.isFinite(raw.player.xp[k]) && raw.player.xp[k] >= 0)) raw.player.xp[k] = 0;
   sanitizeAttuneSave(raw.player);
   // a damaged purse (NaN / negative / not a number) would spread through wagers, loans and resets: start it at zero
   const purse = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
   raw.player.gold = purse(raw.player.gold);
+  // a damaged roster: drop entries that are not adventurers (or repeat an id), never crash the load
+  if (!Array.isArray(raw.agents)) raw.agents = [];
+  raw.agents = raw.agents.filter((a: any, i: number, arr: any[]) => a && typeof a === 'object' && typeof a.id === 'string' && a.xp && typeof a.xp === 'object' && arr.findIndex((o: any) => o?.id === a.id) === i);
   for (const a of raw.agents) {
     a.gold = purse(a.gold);
-    for (const k of Object.keys(fresh.player.xp)) if (a.xp[k] === undefined) a.xp[k] = 0;
+    for (const k of Object.keys(fresh.player.xp)) if (!(Number.isFinite(a.xp[k]) && a.xp[k] >= 0)) a.xp[k] = 0;
     // materials added after the save was made: agents need a price belief or the market goes NaN
     a.beliefs ??= {};
     for (const m of MATERIALS) if (!(a.beliefs[m.id] > 0)) a.beliefs[m.id] = m.baseValue;
     a.bag ??= {};
     // damaged bag counts (negative, NaN, strings) would be sold, spent or carved: drop them
-    for (const k of Object.keys(a.bag)) if (!(typeof a.bag[k] === 'number' && a.bag[k] >= 0 && Number.isFinite(a.bag[k]))) delete a.bag[k];
+    // (empty stacks too: a 0 left in the bag is offered, picked and decremented below zero by some paths)
+    for (const k of Object.keys(a.bag)) if (!(typeof a.bag[k] === 'number' && a.bag[k] > 0 && Number.isFinite(a.bag[k]))) delete a.bag[k];
+    // counters that only ever go up (damaged: NaN would spread into profiles and the Chronicle)
+    for (const k of ['kills', 'deaths', 'bestDrop'] as const) if (!(typeof a[k] === 'number' && Number.isFinite(a[k]) && a[k] >= 0)) a[k] = 0;
+    if (!(typeof a.hp === 'number' && Number.isFinite(a.hp))) a.hp = 1;
     // a damaged depth record would block every future record (and their deeds)
     if (a.deepest !== undefined && !(typeof a.deepest === 'number' && a.deepest >= 0 && Number.isFinite(a.deepest))) delete a.deepest;
     // bonds/goals (optional): drop anything malformed rather than letting NaN spread
