@@ -1,0 +1,104 @@
+/**
+ * Standing props (street lamps, braziers, banners) as pixel-art sprites, so they become voxel models in 3D and stay
+ * crisp sprites in classic 2D. One sprite pixel is 1/16 tile; the anchor is the bottom centre of the canvas, so every
+ * prop is drawn symmetric around its post.
+ */
+import { fromMatrix, shade } from './sprites';
+
+/** Height of the light above the ground, in tiles (for glows and 3D lights). */
+export const LAMP_LIGHT_H = 1.0;
+export const BRAZIER_LIGHT_H = 0.65;
+
+export const LAMP = [
+  '...k...',
+  '..kkk..',
+  '.kkkkk.',
+  '.kLWLk.',
+  '.kWWWk.',
+  '.kLWLk.',
+  '.kkkkk.',
+  '..kpk..',
+  '...p...',
+  '...p...',
+  '...p...',
+  '...p...',
+  '...p...',
+  '...p...',
+  '...p...',
+  '...p...',
+  '...p...',
+  '...p...',
+  '...p...',
+  '..ppp..',
+  '.ppppp.',
+];
+
+/** A town street lamp: iron post, glass lantern. */
+export function lampSprite(): HTMLCanvasElement {
+  return fromMatrix('prop:lamp', LAMP, { k: '#3a322c', p: '#2a2420', L: '#ffd27a', W: '#fff4cf' });
+}
+
+const BRAZIER = [
+  ['...f.f...', '..fFfFf..', '..fFWFf..', '...fWf...'],
+  ['..f...f..', '..fFfFf..', '..FfWfF..', '...fWf...'],
+];
+const BRAZIER_BASE = ['.bbbbbbb.', '..bBBBb..', '...bbb...', '....p....', '....p....', '....p....', '....p....', '...ppp...', '..ppppp..'];
+
+/** A standing brazier (below ground), two flicker frames; `flame` is the biome's torch colour as "r,g,b". */
+export function brazierSprite(frame: number, flame = '255,150,60'): HTMLCanvasElement {
+  const [r, g, b] = flame.split(',').map(Number);
+  const hex = '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
+  const rows = [...BRAZIER[frame & 1], ...BRAZIER_BASE];
+  return fromMatrix(`prop:brazier:${frame & 1}:${flame}`, rows, { f: hex, F: shade(hex, 0.45), W: '#fff2c8', b: '#3a322c', B: '#5a4a3a', p: '#2a2420' });
+}
+
+/** Cloth columns to the right of the pole; the pole sits in the middle column so the anchor is the pole's foot. */
+const CLOTH_W = 8;
+const BANNER_H = 29;
+
+/**
+ * A town banner on its pole, `frame` 0..3 of a slow wave (the cloth's columns ripple and catch the light); `flip`
+ * hangs the cloth on the left of the pole (a pair framing a gate).
+ */
+export function bannerSprite(frame: number, flip = false, cloth = '#8b1e2e', trim = '#e8c860'): HTMLCanvasElement {
+  const f = ((frame % 4) + 4) % 4;
+  return fromMatrix(`prop:banner:${f}:${cloth}:${trim}`, bannerRows(f), {
+    q: '#3a2a1a',
+    y: trim,
+    t: shade(trim, -0.25),
+    r: cloth,
+    R: shade(cloth, -0.3),
+    h: shade(cloth, 0.18),
+  }, 'rgba(20,14,10,0.9)', flip);
+}
+
+/** The banner's pixel rows for wave frame `f` (0..3): pure, so it can be tested without a canvas. */
+export function bannerRows(f: number): string[] {
+  const W = CLOTH_W * 2 + 1;
+  const grid: string[][] = Array.from({ length: BANNER_H }, () => Array(W).fill('.'));
+  const pole = CLOTH_W;
+  grid[0][pole] = 'y';
+  for (let y = 1; y < BANNER_H; y++) grid[y][pole] = 'q';
+  grid[BANNER_H - 1][pole - 1] = 'q';
+  grid[BANNER_H - 1][pole + 1] = 'q';
+  // the crossbar and the cloth hanging from it
+  for (let c = 1; c <= CLOTH_W; c++) grid[2][pole + c] = 'q';
+  const top = 3;
+  const len = 11;
+  for (let c = 1; c <= CLOTH_W; c++) {
+    const ph = (f * Math.PI) / 2 + c * 0.75;
+    const dy = Math.round(Math.sin(ph) * 0.9 * (c / CLOTH_W));
+    const lit = Math.cos(ph);
+    const body = lit > 0.45 ? 'h' : lit < -0.45 ? 'R' : 'r';
+    // a swallow-tail end: the middle columns are a little shorter
+    const tail = c > 2 && c < CLOTH_W - 1 ? (c === 4 || c === 5 ? -2 : -1) : 0;
+    for (let y = top; y < top + len + tail; y++) {
+      const yy = y + Math.max(0, dy);
+      if (yy >= BANNER_H) continue;
+      grid[yy][pole + c] = y === top || y === top + len + tail - 1 ? 't' : body;
+    }
+    // the emblem
+    if (c === 4 || c === 5) for (const ey of [top + 4, top + 5]) grid[ey + Math.max(0, dy)][pole + c] = 'y';
+  }
+  return grid.map((r) => r.join(''));
+}

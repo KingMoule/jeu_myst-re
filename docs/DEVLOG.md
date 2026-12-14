@@ -462,3 +462,14 @@
 - Not shipped this session: Economy 5 (homesteaders, eaten pies, starter kits; branch feat/econ-goods, commit
   f1b38a1) broke tests/trapping "adventurers run trap lines" deterministically (no online trapper in the window).
   Investigate why before merging it.
+
+## v0.48.0 — 2026-12-14 — Polish: lamps, braziers and banners in 3D (local session)
+- Town lamps, delve braziers and the gate banners were raw 2D drawing (flat overlays floating in the 3D view): they
+  are now pixel-art props (`src/render/props.ts`) drawn with `drawSprite`, so they become thin voxel models
+  (`drawSprite` takes VoxelOpts; `THIN` = maxHalf 1) and crisp sprites in classic 2D.
+- `World3D.lamp(x, y, h, colour)` queues a light each frame; a fixed pool of 4 PointLights (fixed count: no shader
+  recompiles) goes to the lamps nearest the view centre, flickering; off at quality 0. Braziers use the biome's
+  torch colour and flicker between two flame frames. Additive glow overlay at the light's height.
+- Banners: 4 wave frames (columns ripple and shade), swallow tail, gold emblem; the left one of a pair is mirrored.
+- Tests: tests/props.test.ts (banner frames keep the pole at the anchor; the light height matches the lantern).
+
