@@ -40,6 +40,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Tests: per-test world setup costs ~3s on CI (cache the generated world across tests); keep each test file well under 60s.
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
+- [x] v0.31.2 — QA on purses, ties timers, re-attune guards, trap lines (tests/qa9.test.ts).
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done

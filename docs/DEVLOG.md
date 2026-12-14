@@ -267,3 +267,9 @@
 - main's deploy failed twice although every test passed: a long synchronous test file (qa4, 61s on CI) kept the
   vitest worker from reading RPC replies ("Timeout calling onTaskUpdate"). tests/setup.ts yields a macrotask after
   every test. Also fixed during merges: the snare load repair kept dropping kit/bait fields (caught by trapping2 tests).
+
+## v0.31.2 — 2026-12-14 — QA: purses, ties timers, trap lines
+- Damaged gold values (NaN, negative, strings) load as 0, so wagers, loans and re-attune costs can no longer spread
+  NaN or be paid for free. Ties load repair caps far-future cooldowns, offers and contest ends; wagers are whole gold.
+- Adventurer trap lines ignore zero or negative time. 11 seeded scenarios in tests/qa9.test.ts (duels, loans, contests,
+  damaged saves, long catch-up, re-attune ledger, snare kit wear).
