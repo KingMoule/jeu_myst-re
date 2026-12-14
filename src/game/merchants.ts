@@ -109,7 +109,12 @@ export function sanitizeMerchants(raw: any) {
       delete a.spec;
       continue;
     }
-    ensureSpec(a, fin(raw.time));
+    const now = fin(raw.time);
+    const sp = ensureSpec(a, now);
+    // times saved ahead of the world clock would freeze decay and drift for good
+    sp.since = Math.min(sp.since, now);
+    sp.d = Math.min(sp.d, now);
+    if (sp.at !== undefined) sp.at = Number.isFinite(sp.at) ? Math.min(sp.at, now) : undefined;
     if (a.spec.held && typeof a.spec.held === 'object') {
       for (const k of Object.keys(a.spec.held)) if (!MAT[k] || !(a.spec.held[k] > 0)) delete a.spec.held[k];
     } else delete a.spec.held;
@@ -121,6 +126,8 @@ export function sanitizeMerchants(raw: any) {
   if (!Array.isArray(c.log)) c.log = [];
   const k = c.active;
   if (k && (typeof k !== 'object' || !MAT[k.mat] || !['buy', 'hold', 'sell'].includes(k.phase) || ![k.stock, k.spent, k.bought, k.base, k.budget, k.until].every(Number.isFinite))) delete c.active;
+  // secondary counters: reset rather than drop the corner (its stock is held off the bag)
+  else if (k) for (const f of ['listed', 'listPrice', 'listAt', 'sold', 'revenue', 'start']) if (!Number.isFinite(k[f])) k[f] = f === 'start' ? fin(raw.time) : 0;
 }
 
 // ---------------------------------------------------------------- corners
