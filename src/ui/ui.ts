@@ -2,7 +2,7 @@ import { ProfilePanel } from './profile';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
 import { updateWorldBossHud, worldBossRealmHtml } from './worldboss';
-import { seasonRealmHtml, updateSeasonHud } from './seasons';
+import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
@@ -757,6 +757,7 @@ export class UI {
     el.innerHTML = `<h2 class="title">The Realm of Hollowmarch<button class="x" data-close>✕</button></h2>
       <div class="tabs2"><button data-rt="online" class="${this.realmTab === 'online' ? 'on' : ''}">Online (${agents.filter((a) => a.online).length + 1})</button><button data-rt="top" class="${this.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="guilds" class="${this.realmTab === 'guilds' ? 'on' : ''}">Guilds</button><button data-rt="economy" class="${this.realmTab === 'economy' ? 'on' : ''}">Economy</button><button data-rt="chronicle" class="${this.realmTab === 'chronicle' ? 'on' : ''}">Chronicle</button></div>${body}`;
     if (this.realmTab === 'economy') bindEcon(el, g, () => this.renderRealm());
+    if (this.realmTab === 'online') bindSeason(el, g, () => this.renderRealm());
     if (this.realmTab === 'guilds') bindGuilds(el, g, () => this.renderRealm(), (f) => (this.chatFocused = f));
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('realm', false);
     el.querySelectorAll<HTMLElement>('[data-rt]').forEach((b) => (b.onclick = () => ((this.realmTab = b.dataset.rt as any), this.renderRealm())));
