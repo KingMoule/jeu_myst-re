@@ -479,3 +479,11 @@
   town station); off screen, an edge arrow with name and distance points to it and stays clear of the HUD. 3D,
   classic 2D and phones; Settings toggle (optional `settings.goalMarker`, default on). Pure `goalmarker.ts`.
 - Small, rate-limited "+N Skill xp" popups for XP gains. Tests: tests/goalmarker.test.ts.
+
+## v0.49.1 — 2026-12-14 — QA14: sponsoring, prized gifts, party rolls, long realm invariants
+- tests/qa14.test.ts: 9 seeded scenarios (sponsoring refusals, cooldown and ledger across reloads and catch-up,
+  prized gifts crafted and given, party rolls with full bags, a fresh player's first half hour, a day of realm with
+  order-book and ledger invariants, byte-identical save/load/save).
+- Fix: below ground, the player rolled for (and could win) partymates' overworld finds and could get party invites;
+  both now wait until they climb out. Sponsoring is refused from below.
+- Under heavy machine load some long catch-up tests (guilds2, qa4, economy, qa7) hit their 30–90s timeouts.
