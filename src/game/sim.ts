@@ -28,8 +28,9 @@ import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
-import { agentTendYield } from './farming';
-import { agentFillGranary, tickGranary } from './granary';
+import { agentPickCrop, agentTendYield } from './farming';
+import { CROPS } from '../data/crops';
+import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
 import { agentKitWant, agentTrapLine, agentTrapYield, bestTrapTierFor } from './trapping';
 import { Merchants } from './merchants';
 
@@ -796,7 +797,7 @@ export class Sim {
       return;
     }
     if (pick === 'gather') {
-      if (this.r.chance(p === 'gatherer' || p === 'casual' ? 0.3 : 0.12) && g.world.stations.some((s) => s.id === 'field')) {
+      if (this.r.chance((p === 'gatherer' || p === 'casual' ? 0.3 : 0.12) * this.farmPull(a)) && g.world.stations.some((s) => s.id === 'field')) {
         a.task = { kind: 'farm', until: now + this.r.range(150, 420) };
         return;
       }
@@ -910,6 +911,20 @@ export class Sim {
     }
   }
 
+  /** Dear crops draw more gatherers to the field, cheap ones send them back to the wilds (x0.6 .. x2). */
+  farmPull(a: AgentState) {
+    const l = lv(a, 'cultivation');
+    const own = CROPS.filter((c) => c.level <= l);
+    const ratio = own.reduce((t, c) => t + (a.beliefs[c.id] ?? MAT[c.id].baseValue) / MAT[c.id].baseValue, 0) / Math.max(1, own.length);
+    return Number.isFinite(ratio) ? Math.min(2, Math.max(0.6, ratio)) : 1;
+  }
+
+  /** Which crop an adventurer tends: weighted by their price beliefs, nudged toward the season's granary call. */
+  cropFor(a: AgentState) {
+    const call = ensureGranary(this.g.s).seasonal?.mat;
+    return agentPickCrop(lv(a, 'cultivation'), (id) => Math.max(a.beliefs[id] ?? MAT[id].baseValue, vendorFloor(id)), call, this.r.next());
+  }
+
   /** Tend the commons rows of the Tilled Field: walk there, work a while, then bag the harvest. */
   private doFarm(a: AgentState, rt: Runtime, dt: number) {
     const f = this.g.world.stations.find((s) => s.id === 'field');
@@ -931,7 +946,7 @@ export class Sim {
     if (rt.path.length) return;
     rt.timer += dt;
     if (rt.timer < 20) return;
-    const y = agentTendYield(lv(a, 'cultivation'), rt.timer, this.r.next());
+    const y = agentTendYield(lv(a, 'cultivation'), rt.timer, this.r.next(), this.cropFor(a));
     rt.timer = 0;
     if (y.qty <= 0) return;
     // a scoop of hearthroot mash worked into the commons rows: the soil gives a little more
@@ -1190,7 +1205,13 @@ export class Sim {
     }
     // a granary order they can fill from the bag beats selling those crops on the post
     const order = agentFillGranary(g, a);
-    if (order) {
+    if (order?.title) {
+      // the season's call is news: the realm hears who answered it
+      this.recordDeed(a, `Answered the Granary's call "${order.title}": ${order.qty} ${MAT[order.mat].name}.`);
+      if (!this.quiet) g.say('', `🌾 ${a.name} answered the Granary's call, "${order.title}": ${order.qty} ${MAT[order.mat].name} for ${order.patron}.`, 'system', '#c8e07a');
+      this.chat(a, 'granaryseason', { qty: order.qty, mat: MAT[order.mat].name, patron: order.patron, gold: order.gold }, true);
+      g.emit('field');
+    } else if (order) {
       this.recordDeed(a, `filled a granary order: ${order.qty} ${MAT[order.mat].name}`);
       if (this.r.chance(0.5)) this.chat(a, 'granary', { qty: order.qty, mat: MAT[order.mat].name, patron: order.patron, gold: order.gold });
       g.emit('field');
@@ -1299,6 +1320,12 @@ export class Sim {
       want('mote_faint', 5);
       if (el >= 12 && a.gold > 400) want('mote_bright', 2);
       if (el >= 20 && a.gold > 1000) want('mote_radiant', 1);
+    }
+    // growers hold back the crop an open granary order wants; merchants buy the goods to deliver
+    const gw = agentGranaryWant(g, a, lv(a, 'cultivation'));
+    if (gw) {
+      needs[gw.mat] = Math.max(needs[gw.mat] ?? 0, gw.qty);
+      maxPay[gw.mat] = Math.max(maxPay[gw.mat] ?? 0, gw.pay);
     }
     // a long-term stockpile goal: keep it, and buy toward it
     if (a.goal?.kind === 'mat' && a.goal.mat && MAT[a.goal.mat]) needs[a.goal.mat] = Math.max(needs[a.goal.mat] ?? 0, a.goal.qty ?? 0);
@@ -1578,7 +1605,7 @@ export class Sim {
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
-      tickGranary(g, this.r);
+      tickGranary(g, this.r, false);
       g.history?.tick(true);
     }
     for (const a of this.agents) {
@@ -1678,8 +1705,8 @@ export class Sim {
         if (!rcp) break;
         this.craftOnce(a, rcp);
       }
-    } else if ((p === 'gatherer' || p === 'casual') && this.r.chance(0.12)) {
-      const y = agentTendYield(lv(a, 'cultivation'), dt * this.r.range(0.5, 0.9), this.r.next());
+    } else if ((p === 'gatherer' || p === 'casual') && this.r.chance(0.12 * this.farmPull(a))) {
+      const y = agentTendYield(lv(a, 'cultivation'), dt * this.r.range(0.5, 0.9), this.r.next(), this.cropFor(a));
       // mash worked into the rows, as on a live visit (about a scoop a minute)
       const mash = Math.min(a.bag.bait_rootmash ?? 0, Math.floor(dt / 60));
       if (mash > 0) {

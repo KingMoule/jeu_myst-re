@@ -7,6 +7,7 @@ import { ensureHistory, matName, moneySupply, priceAt } from './history';
 import { WORLD_BOSS } from '../data/worldbosses';
 import { ZONES } from '../data/monsters';
 import { merchantStories } from './merchants';
+import { granaryCounts, granaryStories } from './granary';
 
 /**
  * The Realm Chronicle: a small news feed printed every "realm day" from real tracked data
@@ -39,6 +40,8 @@ interface Baseline {
   pElite: number;
   pGold: number;
   supply: number;
+  /** Granary counters (optional: older baselines had none). */
+  gran?: { filled: number; posted: number };
 }
 
 export interface BigTrade {
@@ -91,6 +94,7 @@ function baseline(s: GameState): Baseline {
     pElite: s.player.stats.eliteKills ?? 0,
     pGold: Math.round(s.player.gold),
     supply: Math.round(moneySupply(s)),
+    gran: granaryCounts(s),
   };
 }
 
@@ -155,6 +159,8 @@ const HEAD: Record<string, string[]> = {
   corner: ['{Name} Corners the {Mat} Market', 'Cornered! {Name} Clears {gold} on {Mat}', 'All the {Mat} in One Purse'],
   cornerFail: ['{Name}\'s {Mat} Gambit Collapses', 'Flood Breaks the {Mat} Corner', '{Name} Loses {gold} Hoarding {Mat}'],
   duel: ['{Name} Humbles {Foe} in {What}', 'Grudge Settled: {Name} Takes {gold} From {Foe}', '{Foe} Bested by Old Rival {Name}'],
+  granary: ['{Name} Answers the {Season} Call', '{q} {Mat} for {Patron}: {Name} Delivers', 'Granary Pays {gold} for {Season} {Mat}'],
+  granaryCall: ['Granary Calls for {Mat} This {Season}', '{Season} Call: {Patron} Want {Mat}', 'Wanted at the Field: {Mat}, by the Cartload'],
   quiet: ['A Quiet Turn of the Hourglass', 'Calm Roads, Steady Prices', 'Little Stirs in Hollowmarch'],
 };
 
@@ -290,6 +296,11 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
   const ms = merchantStories(s, b.t);
   stories.push(...ms.stories);
   if (ms.lead) leads.push({ ...ms.lead, score: ms.lead.score + r.range(0, 12) });
+
+  // --- the Granary's order post (granary.ts)
+  const gs = granaryStories(s, b.t, b.gran);
+  stories.push(...gs.stories);
+  if (gs.lead) leads.push({ ...gs.lead, score: gs.lead.score + r.range(0, 12) });
 
   // --- deaths
   const fallen = folk.filter((f) => f.deaths > 0).sort((x, y) => y.deaths - x.deaths);

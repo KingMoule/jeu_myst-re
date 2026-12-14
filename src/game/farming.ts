@@ -131,11 +131,36 @@ export function bestCropFor(level: number): CropDef {
 }
 
 /**
+ * How much an adventurer leans toward each crop they can grow: value per tending second by their price `value`
+ * (squared, so a clearly better crop wins most of the time but not always), with a pull toward the newest crop (it
+ * teaches the most) and toward `favour` (a crop the Granary's seasonal call wants). Growers spread across crops in
+ * proportion, so a glutted crop is partly left fallow and a scarce one partly replanted, without everyone stampeding.
+ */
+export function cropWeights(level: number, value: (id: string) => number, favour?: string): { crop: CropDef; w: number }[] {
+  const top = bestCropFor(level);
+  return CROPS.filter((c) => c.level <= level).map((c) => {
+    const rate = 1 + Math.min(0.4, (level - c.level) * 0.01);
+    const v = value(c.id) * rate * (c === top ? 1.15 : 1) * (c.id === favour ? 1.3 : 1);
+    return { crop: c, w: Number.isFinite(v) && v > 0 ? v * v : 0 };
+  });
+}
+
+/** Pick a crop by cropWeights; `roll` in [0, 1). */
+export function agentPickCrop(level: number, value: (id: string) => number, favour: string | undefined, roll: number): CropDef {
+  const ws = cropWeights(level, value, favour);
+  const tot = ws.reduce((t, x) => t + x.w, 0);
+  if (!(tot > 0)) return bestCropFor(level);
+  let r = roll * tot;
+  for (const x of ws) if ((r -= x.w) < 0) return x.crop;
+  return ws[ws.length - 1].crop;
+}
+
+/**
  * One tending cycle on the commons rows (live and offline): adventurers tend shared rows rather than owning plots,
  * so a cycle of `seconds` gives crops at a pace comparable to wild gathering.
  */
-export function agentTendYield(level: number, seconds: number, roll: number): { crop: CropDef; qty: number; xp: number } {
-  const c = bestCropFor(level);
+export function agentTendYield(level: number, seconds: number, roll: number, crop?: CropDef): { crop: CropDef; qty: number; xp: number } {
+  const c = crop && crop.level <= level ? crop : bestCropFor(level);
   // ~one crop per 10 s of tending at the crop's tier, a bit faster with skill
   const rate = (1 / 10) * (1 + Math.min(0.4, (level - c.level) * 0.01));
   const qty = Math.floor(seconds * rate * (0.6 + roll * 0.4));

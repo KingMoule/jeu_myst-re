@@ -21,7 +21,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.38.0 — Trapping 3.0: warren raids, Hearthroot Mash sink, rare critter goods demand.
 - [ ] Trapping 4.0: Tracker's Draught & Hushwing still rarely trade; raids in offline catch-up?
 - [x] v0.33.0 — Cultivation 2.0: plot clicks beat calm critters, Hearthroot stew/rootmend, Granary Orders.
-- [ ] Cultivation 3.0: Granary orders in the Chronicle, seasonal crop orders, watch Moonbarley price (6g in one diag run).
+- [x] v0.40.0 — Cultivation 3.0: seasonal Granary calls, Granary in the Chronicle, steadier crop prices.
+- [ ] Cultivation 4.0: Harvest pie trades well under value; Frostgourd scarce (few high growers).
+- [ ] Tests: seasons3 Sapgold test failed once in a full run (passes alone) — check for flakiness.
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [x] v0.39.0 — Seasons 3.0: festival flourishes, remembered generosity, Sapgold Bead market fix.

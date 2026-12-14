@@ -5,7 +5,8 @@ import { levelProgress } from '../data/skills';
 import { harvest, harvestAll, plant, plantAll, plotViews } from '../game/farming';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
-import { canFill, ensureGranary, fillOrder, PLAYER_HEAD_START } from '../game/granary';
+import { canFill, ensureGranary, fillOrder, headStart, SEASONAL_CALLS, type CropOrder } from '../game/granary';
+import { seasonAt } from '../game/seasons';
 
 /** Seed the player last chose for planting (UI only). */
 let chosen: string | null = null;
@@ -49,20 +50,34 @@ export function fieldHtml(g: Game): string {
     <p class="dim" style="font-size:11px">Crops keep growing while you are away, and ripe crops wait for you. Seeds are sold at General Goods; harvests sometimes return a seed. The rows on the right belong to the realm's other growers.</p>`;
 }
 
+function orderRow(g: Game, o: CropOrder, extra = ''): string {
+  const m = MAT[o.mat];
+  const have = countMat(g.p.inv, o.mat);
+  const held = headStart(o) - (g.now - o.postedAt);
+  const note = held > 0 ? `held for you ${fmtDuration(held)}` : 'open to all growers';
+  return `<div class="recipe"><span class="ic">${m.icon}</span><div style="flex:1">${o.qty} × ${m.name} <span class="dim">for ${o.patron}</span><div class="dim" style="font-size:11px">Pays <span style="color:#ffd700">${o.gold}g</span> · ${o.xp} Cultivation xp · ${o.seeds.qty} ${MAT[o.seeds.id].name} · you have ${have} · ${note}${extra}</div></div><button data-order="${o.id}" ${canFill(g, o) ? '' : 'disabled'}>Deliver</button></div>`;
+}
+
+function seasonalHtml(g: Game): string {
+  const b = ensureGranary(g.s);
+  const sz = seasonAt(g.now);
+  const call = SEASONAL_CALLS[sz.def.id];
+  const head = `<div style="margin:8px 0 4px;color:${sz.def.color}">${sz.def.icon} ${sz.def.name} call${b.seasonal?.title ? `: ${b.seasonal.title}` : ''} <span class="dim" style="font-size:11px">· answered: ${b.seasonalFilled ?? 0}</span></div>`;
+  if (!b.seasonal) {
+    const wait = (b.nextSeasonalAt ?? 0) - g.now;
+    const fits = sz.end - Math.max(g.now, b.nextSeasonalAt ?? 0) > 3 * 3600;
+    const soon = !fits ? 'No new call this season; the next season brings its own.' : wait > 0 ? `The next call goes up in about ${fmtDuration(wait)}.` : 'A new call goes up shortly.';
+    return `${head}<p class="dim" style="font-size:11px">${soon}</p>`;
+  }
+  return `${head}${call ? `<p class="dim" style="font-size:11px;font-style:italic;margin:0 0 4px">${call.flavor}</p>` : ''}${orderRow(g, b.seasonal, ` · until the season turns (${fmtDuration(sz.end - g.now)})`)}`;
+}
+
 function ordersHtml(g: Game): string {
   const b = ensureGranary(g.s);
-  const rows = b.open
-    .map((o) => {
-      const m = MAT[o.mat];
-      const have = countMat(g.p.inv, o.mat);
-      const held = PLAYER_HEAD_START - (g.now - o.postedAt);
-      const note = held > 0 ? `held for you ${fmtDuration(held)}` : 'open to all growers';
-      return `<div class="recipe"><span class="ic">${m.icon}</span><div style="flex:1">${o.qty} × ${m.name} <span class="dim">for ${o.patron}</span><div class="dim" style="font-size:11px">Pays <span style="color:#ffd700">${o.gold}g</span> · ${o.xp} Cultivation xp · ${o.seeds.qty} ${MAT[o.seeds.id].name} · you have ${have} · ${note}</div></div><button data-order="${o.id}" ${canFill(g, o) ? '' : 'disabled'}>Deliver</button></div>`;
-    })
-    .join('');
-  return `<div style="margin:8px 0 4px;color:#e8c87a">Granary orders <span class="dim" style="font-size:11px">· filled by you: ${b.byPlayer}</span></div>
+  const rows = b.open.map((o) => orderRow(g, o)).join('');
+  return `${seasonalHtml(g)}<div style="margin:8px 0 4px;color:#e8c87a">Granary orders <span class="dim" style="font-size:11px">· filled by you: ${b.byPlayer}</span></div>
     ${rows || '<p class="dim" style="font-size:11px">The order post is bare. The town\'s kitchens pin new orders here every so often.</p>'}
-    <p class="dim" style="font-size:11px">Orders never expire. Each fresh order is held for you a while; after that any adventurer with the goods may fill it, and a new one goes up.</p>`;
+    <p class="dim" style="font-size:11px">Orders never expire. Each fresh order is held for you a while; after that any adventurer with the goods may fill it, and a new one goes up. The season's call pays best, but comes down when the season turns.</p>`;
 }
 
 export function bindField(el: HTMLElement, g: Game, refresh: () => void) {
