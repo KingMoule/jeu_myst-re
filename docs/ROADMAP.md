@@ -22,8 +22,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   and helping a player in trouble; × map: travel between settlements/zones with visible purpose.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
-- [ ] Monsters 3.0: visual-check camps in classic 2D and ambushers in 3D; camp events in offline catch-up; more
-  behaviours (shield-bearers, healers, burrowers); elite camp leaders with uniques.
+- [x] v0.65.0 — Monsters 3.0: shield/mend/burrow behaviours, 3 new camp-only kinds.
+- [ ] Monsters 4.0: visual-check camps in classic 2D, ambushers and burrow mounds in 3D; camp events in offline
+  catch-up; elite camp leaders with uniques; agents flank shield-bearers and focus menders.
 - [x] v0.62.0 — Catch-up perf: order-book index per material, avgPrice memo (~17% cheaper, identical results).
 - [ ] Perf 3: offline tradeAtPost/pickRecipe (~90% of catch-up), parties.canEngage in the live tick.
 - [ ] Hover 2.0: tint the hover by kind (hostile red, resource gold, friendly blue), crosshair cursor on enemies,

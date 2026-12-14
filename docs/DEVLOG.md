@@ -647,3 +647,11 @@
   In 3D it is a held voxel model (World3D.held gained a tint: pushed past white so the glass glows) plus a warm disc
   on the ground decal layer (one cached canvas, drawImage per lantern); in classic 2D a sprite plus a deferred glow.
   The town square at night now reads as people moving through pools of light. Checked in 3D and 2D, no errors.
+
+## v0.65.0 — 2026-12-14 — Monsters 3.0: shield-bearers, menders, burrowers (serves: monsters/map, content)
+- Runtime-only behaviours: `shield` guards its front except right after it swings (×0.35, guard arc fx; flanking
+  pays), `mend` channels interruptible heals on wounded kin (15% HP, at most 6 per life), `burrow` dives when its
+  quarry stands off or once when hurt, can't be struck, surfaces within 1.4 s with a ×1.4 strike.
+- Given to Hedge Bandit (shield), Mire Toad (burrow), Frost Wraith (mend), plus 3 camp-only kinds taking a camp slot:
+  Fen Tender, Cinder Mole, Rime Bulwark. Earth-mound sprite for burrowed monsters; fx guard/mendcast/dig.
+- No save change. Tests: tests/monsters3.test.ts. Not visually checked (no browser in this cloud session).
