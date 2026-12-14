@@ -862,10 +862,6 @@ export class Sim {
   }
 
   /**
-   * Cooks stop mashing bait the post is already drowning in (it was the cheapest Hearth xp, so every young cook made
-   * it): skip a bait recipe while its price sits well under its worth, unless they run trap lines themselves.
-   */
-  /**
    * Cooks mostly stop baking crop dishes that sell for little more than their crops fetch (the pie used to trade far under
    * its worth because every mid cook baked it for the xp); some still do, for the practice.
    */
@@ -877,6 +873,10 @@ export class Sim {
     return avgPrice(m, r.outMat.id, now, 7200) * r.outMat.qty < cost * 1.15 && this.r.chance(0.75);
   }
 
+  /**
+   * Cooks stop mashing bait the post is already drowning in (it was the cheapest Hearth xp, so every young cook made
+   * it): skip a bait recipe while its price sits well under its worth, unless they run trap lines themselves.
+   */
   private baitGlut(a: AgentState, r: Recipe): boolean {
     const out = r.outMat?.id;
     if (!out || !BAIT[out]) return false;

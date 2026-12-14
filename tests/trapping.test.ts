@@ -171,8 +171,11 @@ describe('trapping', () => {
     const g = new Game(newGame('T', SEED), SEED);
     g.sim.catchUp(12 * 3600);
     expect(g.s.agents.some((a) => a.xp.trapping > xpForLevel(5))).toBe(true);
+    // A trap line is a 22% roll on a gatherer's or hunter's "gather" pick, so the realm starts only ~2-3 lines per
+    // ten minutes: a fixed 10-minute window missed them all ~1 seed in 10 (pure RNG luck). Watch up to 40 minutes
+    // and stop at the first line seen (P(no line) < 0.1%), so the check is about the behaviour, not the stream.
     let trapping = 0;
-    for (let i = 0; i < 20 * 600; i++) {
+    for (let i = 0; i < 20 * 2400 && !trapping; i++) {
       g.update(0.05);
       if (i % 200 === 0) trapping = Math.max(trapping, g.s.agents.filter((a) => a.online && a.task.kind === 'trap').length);
     }
