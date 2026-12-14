@@ -3,7 +3,6 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
-- [ ] **Agent parties**: agents group up (2–4) for rifts and harder zones; visible party chat; can invite the player.
 - [ ] **Death/repair sink**: gear durability or repair costs (wealth-proportional sink also for the player).
 
 - [ ] Vault QoL: crafting stations pull missing inputs from the Vault; per-tab names; drag & drop between grids.
@@ -20,8 +19,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] World bosses on a schedule; seasonal events that change the realm.
 
 ## Simulation / MMO feel
+- [ ] Tune parties: more 3–4 member groups, fewer elite engagements per minute; party loot rolls.
 - [ ] Friendship/rivalry memory from whispers and shared fights (builds on deeds + whisper replies).
-- [ ] Agents judge elites (avoid or group up for them) instead of using the normal level check.
 - [ ] Guilds: agents form guilds with tags, guild chat, guild leaderboards; the player can join/found one.
 - [ ] Agents with long-term goals and memory (e.g., "saving for X", rivalries, friendships with the player).
 - [ ] Realm news feed (weekly recap: richest, top killers, market crashes).
@@ -39,6 +38,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.8 — Adventurer parties: group hunting, elite judgement, [Party] chat, player invites + party frame.
 - [x] v0.7 — Herbalism + Alchemy: herb patches per zone, Alembic, healing draughts and timed tonics; agents use them.
 - [x] v0.6.1 — Quiet ground near T1 nodes/town gate, coarse offline rifts, market input guards.
 - [x] v0.6 — Adventurer profiles (levels, gear, purse bracket, activity, recent deeds) and whispers with replies.

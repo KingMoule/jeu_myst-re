@@ -13,6 +13,7 @@ import { applyTonics, computeStats, emptyXp, type AgentState, type Stats } from 
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { agentsTakeContracts, tickContracts } from './contracts';
 import { whisperReply, whisperGossip } from './profile';
+import { Parties } from './parties';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -61,8 +62,14 @@ export class Sim {
   private riftBoss: Monster | null = null;
   /** True during coarse catch-up: nobody "says" anything. */
   private quiet = false;
+  get isQuiet() {
+    return this.quiet;
+  }
+  /** Runtime-only adventurer parties (see parties.ts). */
+  parties: Parties;
 
   constructor(private g: Game) {
+    this.parties = new Parties(g, this, this.r);
     for (const a of g.s.agents) this.index.set(a.id, a);
     if (!g.s.agents.length) this.seedPopulation();
     if (!g.s.rift.opensAt) g.s.rift.opensAt = g.now + 240;
@@ -434,6 +441,7 @@ export class Sim {
     rt.target = null;
     a.task = { kind: 'idle', until: 0 };
     for (const m of this.g.monsters) if (m.target === a.id) m.target = null;
+    this.parties.onDeath(a, by);
     if (this.r.chance(0.5)) this.chat(a, 'death', { mob: by });
   }
 
@@ -569,6 +577,7 @@ export class Sim {
       }
     }
     this.updateRift();
+    this.parties.update(dt);
     // market
     this.marketTick -= dt;
     if (this.marketTick <= 0) {
@@ -712,7 +721,7 @@ export class Sim {
     return opts[Math.min(opts.length - 1, this.r.int(0, 2))];
   }
 
-  private walk(a: AgentState, tx: number, ty: number): boolean {
+  walk(a: AgentState, tx: number, ty: number): boolean {
     const rt = this.runtime(a);
     const p = this.g.world.findPath(a.x, a.y, tx, ty, 6000);
     if (!p) return false;
@@ -833,13 +842,15 @@ export class Sim {
     }
     if (!rt.target || rt.target.dead) {
       rt.target = null;
+      const pa = this.parties.assist(a, rt);
+      if (pa === 1) return;
       if (rt.think > 0) return;
       rt.think = 1.5;
       // look for a fitting monster near us first, else head to a fitting spawner
       let best: Monster | null = null;
       let bd = 9;
       for (const m of g.monsters) {
-        if (m.dead || m.boss || m.level > cl + 2 || m.level < cl - 8) continue;
+        if (m.dead || m.boss || !this.parties.canEngage(a, m, cl)) continue;
         if (m.target && m.target !== a.id) continue;
         const d = dist(a.x, a.y, m.x, m.y);
         if (d < bd) {
@@ -851,8 +862,10 @@ export class Sim {
         rt.target = best;
         return;
       }
+      if (pa === 2) return; // party follower: stay with the group
+      const hl = cl + (pa === 0 && this.parties.partyOf(a.id) ? 3 : 0); // party leaders push harder zones
       if (!rt.path.length) {
-        const sps = g.world.spawners.filter((s) => s.level <= cl + 1 && s.level >= cl - 8);
+        const sps = g.world.spawners.filter((s) => s.level <= hl + 1 && s.level >= hl - 8);
         const sp = sps.length ? this.r.pick(sps) : g.world.spawners.reduce((x, y) => (Math.abs(y.level - cl) < Math.abs(x.level - cl) ? y : x));
         const t = g.world.randomTileInZone(this.r, g.world.zoneAt(sp.x, sp.y), { x: sp.x, y: sp.y, rad: 2 });
         if (!t || !this.walk(a, t[0], t[1])) a.task.until = 0;
@@ -1132,6 +1145,7 @@ export class Sim {
     const g = this.g;
     seconds = Math.min(seconds, opts.maxSeconds ?? 86400 * 2);
     this.quiet = true;
+    for (const p of [...this.parties.list]) this.parties.disband(p);
     const step = opts.step ?? Math.max(120, seconds / 1200);
     let steps = 0;
     for (let t = 0; t < seconds; t += step) {

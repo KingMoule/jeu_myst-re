@@ -691,6 +691,21 @@ export class Renderer {
     }
   }
 
+  /** Coloured ring under a party member's feet (shared per party). */
+  private partyRing(x: number, y: number, color: string) {
+    const [sx, sy] = this.worldToScreen(x, y);
+    const ctx = this.ctx;
+    const t = this.scale;
+    ctx.save();
+    ctx.globalAlpha = 0.75;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, this.zoom * 0.6);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, t * 0.42, t * 0.18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   private nameTag(x: number, y: number, text: string, color: string, sub?: string) {
     if (this.zoom < 1.6) return;
     const [sx, sy] = this.worldToScreen(x, y);
@@ -784,6 +799,8 @@ export class Renderer {
       this.ctx.quadraticCurveTo((ax + bx) / 2, Math.min(ay, by) - 10, bx, by);
       this.ctx.stroke();
     }
+    const ppc = g.sim.parties.colorOf('player');
+    if (ppc) this.partyRing(p.x, p.y, ppc);
     this.nameTag(p.x, p.y - 1.25, p.name, '#ffd75a');
     // action progress bar
     const a = g.action;
@@ -803,6 +820,8 @@ export class Renderer {
     else if (rt?.target) face = rt.target.x < a.x ? -1 : 1;
     else if (rt?.node) face = rt.node.x + 0.5 < a.x ? -1 : 1;
     this.shadow(a.x, a.y, 1);
+    const pc = g.sim.parties.colorOf(a.id);
+    if (pc) this.partyRing(a.x, a.y, pc);
     const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
     this.drawSprite(humanSprite(a.look.tunic, a.look.hair, a.look.skin, frame, face < 0, helm), a.x, a.y + 0.05);
     const wk = a.gear.weapon ? BASE[a.gear.weapon.base].weapon : undefined;
@@ -811,7 +830,7 @@ export class Renderer {
     this.weaponOverlay(a.x, a.y, face, rt?.node ? (rt.node.def.skill === 'fishing' ? undefined : 'sword') : wk, swing, a.gear.weapon ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb');
     if (g.s.settings.showNames) {
       const lvl = g.sim.combatLevel(a);
-      this.nameTag(a.x, a.y - 1.25, a.name, '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}` : undefined);
+      this.nameTag(a.x, a.y - 1.25, pc ? `◆ ${a.name}` : a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}` : undefined);
     }
     const st = g.sim.stats(a);
     if (a.hp < st.maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / st.maxHp, 0.7, '#4c4');
