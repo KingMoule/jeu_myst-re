@@ -30,6 +30,8 @@ interface BookIndex {
   first: Order | undefined;
   last: Order | undefined;
   byMat: Map<string, Order[]>;
+  /** The same orders by owner (perf 3: an adventurer re-pricing their own orders no longer scans the whole book). */
+  byOwner: Map<string, Order[]>;
 }
 const books = new WeakMap<MarketState, BookIndex>();
 
@@ -44,17 +46,31 @@ function fresh(m: MarketState, b: BookIndex | undefined): b is BookIndex {
 function ordersOf(m: MarketState, mat: string): readonly Order[] {
   let b = books.get(m);
   if (!fresh(m, b)) {
-    const byMat = new Map<string, Order[]>();
-    for (const o of m.orders) {
-      const l = byMat.get(o.mat);
-      if (l) l.push(o);
-      else byMat.set(o.mat, [o]);
-    }
-    b = { arr: m.orders, len: 0, first: undefined, last: undefined, byMat };
-    seal(b);
-    books.set(m, b);
+    b = buildIndex(m);
   }
   return b.byMat.get(mat) ?? [];
+}
+function buildIndex(m: MarketState): BookIndex {
+  const byMat = new Map<string, Order[]>();
+  const byOwner = new Map<string, Order[]>();
+  for (const o of m.orders) {
+    const l = byMat.get(o.mat);
+    if (l) l.push(o);
+    else byMat.set(o.mat, [o]);
+    const w = byOwner.get(o.owner);
+    if (w) w.push(o);
+    else byOwner.set(o.owner, [o]);
+  }
+  const b: BookIndex = { arr: m.orders, len: 0, first: undefined, last: undefined, byMat, byOwner };
+  seal(b);
+  books.set(m, b);
+  return b;
+}
+/** An owner's resting orders, in book order (a copy: safe to take orders while iterating it). */
+export function ordersBy(m: MarketState, owner: string): Order[] {
+  let b = books.get(m);
+  if (!fresh(m, b)) b = buildIndex(m);
+  return [...(b.byOwner.get(owner) ?? [])];
 }
 /** Remove `o` (at index `i`) from the book, keeping the index in step. */
 function removeOrder(m: MarketState, i: number, o: Order) {
@@ -64,9 +80,12 @@ function removeOrder(m: MarketState, i: number, o: Order) {
   if (!ok) return;
   const l = b!.byMat.get(o.mat);
   const j = l ? l.indexOf(o) : -1;
-  if (j < 0) books.delete(m);
+  const w = b!.byOwner.get(o.owner);
+  const k = w ? w.indexOf(o) : -1;
+  if (j < 0 || k < 0) books.delete(m);
   else {
     l!.splice(j, 1);
+    w!.splice(k, 1);
     seal(b!);
   }
 }
@@ -82,6 +101,9 @@ function addOrder(m: MarketState, o: Order) {
   const l = b!.byMat.get(o.mat);
   if (l) l.push(o);
   else b!.byMat.set(o.mat, [o]);
+  const w = b!.byOwner.get(o.owner);
+  if (w) w.push(o);
+  else b!.byOwner.set(o.owner, [o]);
   seal(b!);
 }
 

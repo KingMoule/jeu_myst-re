@@ -11,7 +11,7 @@ import { SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../da
 import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
-import { avgPrice, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, placeOrder, takeOrder } from './market';
+import { avgPrice, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, takeOrder } from './market';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
@@ -77,6 +77,9 @@ const SEASONAL_GOODS = new Set(SEASONS.flatMap((d) => [d.mat, d.tonic]));
 export const vendorFloor = (mat: string) => Math.max(1, Math.floor(MAT[mat].baseValue * 0.35));
 /** Beliefs stay between the vendor floor and a sane ceiling. */
 const clampBelief = (mat: string, v: number) => (Number.isFinite(v) ? Math.min(MAT[mat].baseValue * 3, Math.max(vendorFloor(mat) * 0.95, v)) : MAT[mat].baseValue);
+/** clampBelief's bounds per material, in MATERIALS order (perf 3: the belief drift visits every material). */
+const BELIEF_LO = MATERIALS.map((m) => vendorFloor(m.id) * 0.95);
+const BELIEF_HI = MATERIALS.map((m) => m.baseValue * 3);
 /** Profile memory size and the trade value that counts as a notable deed. */
 const DEED_CAP = 8;
 const BIG_TRADE = 400;
@@ -254,7 +257,7 @@ export class Sim {
     // their orders and listings vanish with them (their wealth leaves the realm)
     const m = this.g.s.market;
     let escrow = 0;
-    for (const o of m.orders.filter((o) => o.owner === a.id)) {
+    for (const o of ordersBy(m, a.id)) {
       takeOrder(m, o);
       if (o.side === 'buy') escrow += o.price * o.qty;
     }
@@ -1260,11 +1263,14 @@ export class Sim {
     const S = g.settlement;
     const cl = lv(a, 'combat');
     // beliefs drift toward the observed market
-    for (const mat of MATERIALS) {
-      let avg = avgPrice(m, mat.id, now, 3600);
+    for (let i = 0; i < MATERIALS.length; i++) {
+      const id = MATERIALS[i].id;
+      let avg = avgPrice(m, id, now, 3600);
       // seasonal goods: unfilled bids above the last trades are news too (else a glut's floor price stuck for good)
-      if (SEASONAL_GOODS.has(mat.id)) avg = Math.max(avg, bestBid(m, mat.id)?.price ?? 0);
-      a.beliefs[mat.id] = clampBelief(mat.id, a.beliefs[mat.id] * 0.9 + avg * 0.1);
+      if (SEASONAL_GOODS.has(id)) avg = Math.max(avg, bestBid(m, id)?.price ?? 0);
+      // clampBelief, inlined with its bounds precomputed (same result)
+      const v = a.beliefs[id] * 0.9 + avg * 0.1;
+      a.beliefs[id] = Number.isFinite(v) ? Math.min(BELIEF_HI[i], Math.max(BELIEF_LO[i], v)) : MATERIALS[i].baseValue;
     }
     // a granary order they can fill from the bag beats selling those crops on the post
     const order = agentFillGranary(g, a);
@@ -1280,7 +1286,7 @@ export class Sim {
       g.emit('field');
     }
     // cancel own stale orders (re-price)
-    for (const o of m.orders.filter((o) => o.owner === a.id && now - o.created > 600)) {
+    for (const o of ordersBy(m, a.id).filter((o) => now - o.created > 600)) {
       takeOrder(m, o);
       if (o.side === 'buy') a.gold += o.price * o.qty;
       else a.bag[o.mat] = (a.bag[o.mat] ?? 0) + o.qty;
@@ -1483,13 +1489,19 @@ export class Sim {
     if (a.gold > 100 && this.r.chance(0.6)) {
       const budget = a.gold * 0.45;
       let best: { id: number; gain: number } | null = null;
+      // the power of what they wear, per slot, worked out once (perf 3)
+      const worn = new Map<Slot, number>();
       for (const l of m.listings) {
         if (l.seller === a.id || l.price > budget) continue;
         if (Math.max(1, l.item.ilvl - 4) > cl || isBroken(l.item)) continue;
         const slot = BASE[l.item.base].slot;
-        const cur = a.gear[slot];
+        let curP = worn.get(slot);
+        if (curP === undefined) {
+          const cur = a.gear[slot];
+          worn.set(slot, (curP = cur ? itemPower(cur) : 0));
+        }
         // worn gear is worth less to a buyer (repairs cost gold)
-        const gain = (itemPower(l.item) - (cur ? itemPower(cur) : 0)) * (0.6 + 0.4 * (durability(l.item) / maxDurability(l.item)));
+        const gain = (itemPower(l.item) - curP) * (0.6 + 0.4 * (durability(l.item) / maxDurability(l.item)));
         if (gain > 3 && (!best || gain / l.price > best.gain)) best = { id: l.id, gain: gain / l.price };
       }
       if (best) {
