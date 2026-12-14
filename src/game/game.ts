@@ -8,7 +8,7 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, type GameState, type Stats } from './state';
-import { World, TOWN_X, TOWN_Y, type GatherNode, type Station } from './world';
+import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type Station } from './world';
 import { Sim } from './sim';
 import { GOALS } from './goals';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
@@ -1073,6 +1073,28 @@ export class Game {
     }
   }
 
+  private quietMask: Uint8Array | null = null;
+  /**
+   * New-player safety: the trodden ground around tier-1 gathering nodes and just outside the town gates is "quiet" —
+   * aggressive monsters never *start* a fight with the player there (they still fight back if attacked).
+   */
+  quietGround(x: number, y: number): boolean {
+    const w = this.world;
+    if (!this.quietMask) {
+      const mask = new Uint8Array(w.tiles.length);
+      const mark = (cx: number, cy: number, r: number) => {
+        for (let yy = Math.floor(cy - r); yy <= Math.ceil(cy + r); yy++)
+          for (let xx = Math.floor(cx - r); xx <= Math.ceil(cx + r); xx++)
+            if (w.inBounds(xx, yy) && Math.hypot(xx - cx, yy - cy) <= r) mask[w.idx(xx, yy)] = 1;
+      };
+      for (const n of w.nodes) if (n.def.tier === 1) mark(n.x, n.y, 4);
+      mark(TOWN_X, TOWN_Y, TOWN_R + 6);
+      this.quietMask = mask;
+    }
+    const tx = Math.floor(x), ty = Math.floor(y);
+    return w.inBounds(tx, ty) && this.quietMask[w.idx(tx, ty)] === 1;
+  }
+
   private updateMonsters(dt: number) {
     const p = this.p;
     for (const m of this.monsters) {
@@ -1081,7 +1103,7 @@ export class Game {
       m.atkTimer -= dt;
       if (m.elite) eliteTick(m, dt);
       if (!m.target && m.def.aggro > 0) {
-        if (this.invuln <= 0 && dist(m.x, m.y, p.x, p.y) < m.def.aggro && !this.world.inTown(p.x, p.y) && m.level <= this.level('combat') + 12) m.target = 'player';
+        if (this.invuln <= 0 && dist(m.x, m.y, p.x, p.y) < m.def.aggro && !this.world.inTown(p.x, p.y) && m.level <= this.level('combat') + 12 && !this.quietGround(p.x, p.y)) m.target = 'player';
       }
       let tgt = m.target ? this.posOf(m.target) : null;
       if (m.target && !tgt) m.target = null;

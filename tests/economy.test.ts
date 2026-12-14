@@ -12,9 +12,8 @@ function goldSupply(g: Game) {
 }
 const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s + v, 0);
 
-// Materials that legitimately never trade during offline catch-up:
-// rift embers only drop from Rift guardians, and rifts only happen in the live world.
-const LIVE_ONLY = new Set(['rift_ember']);
+// Materials that legitimately never trade during offline catch-up (none: rifts now also happen coarsely offline).
+const LIVE_ONLY = new Set<string>([]);
 
 describe('economy balance', () => {
   it('stays bounded and consistent over ~30 simulated days', () => {
