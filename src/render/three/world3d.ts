@@ -2,8 +2,10 @@
  * The 3D view (WebGL, Three.js). It sits under the 2D canvas, which keeps drawing the overlays (names, bars, text,
  * effects) at positions projected through this camera. What it draws:
  *  - terrain chunks: a height-shaped mesh (shores slope into water, walls stand up) wearing the 2D tile art;
- *  - a glossy water sheet (shore foam, ripples: water.ts), glowing lava, town buildings (buildings3d.ts), and
- *  - every sprite the 2D code draws through Renderer.drawSprite, turned into a voxel model (voxel.ts) and instanced.
+ *  - a glossy water sheet (shore foam, ripples: water.ts), glowing lava, town buildings (buildings3d.ts, merged into
+ *    a few meshes by townmerge.ts), and
+ *  - every sprite the 2D code draws through Renderer.drawSprite, turned into a voxel model (voxel.ts) and instanced;
+ *    models drawn only a few times in a frame (adventurers, held tools) share one batched draw call (mixed.ts).
  * So anything new drawn with drawSprite shows up in 3D with no extra work.
  */
 import * as THREE from 'three';
@@ -12,6 +14,8 @@ import { buildStation, castsContactShade, chimneyOf, type Look } from './buildin
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
+import { FEW, MixedBatch } from './mixed';
+import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
 import { blockHeight, cornerHeight, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, shoreField, ticks, WATER_Y, type LavaPool } from './water';
 
@@ -297,8 +301,11 @@ export class World3D {
   private terrain = new Map<number, { mesh: THREE.Mesh; used: number }>();
   private stations = new THREE.Group();
   /** Built stations, with their fade (buildings turn see-through while the player is behind them). */
-  private built: { st: Station; mats: THREE.Material[]; glow: THREE.Material[]; k: number }[] = [];
+  private built: { st: Station; mats: THREE.Material[]; k: number }[] = [];
+  /** The built stations merged into a few meshes (same order as `built`). */
+  private town: MergedTown | null = null;
   private world: World | null = null;
+  /** Sprite instances by voxel model, gathered through the frame; drawn instanced, or in `mixed` when few. */
   private batches = new Map<THREE.BufferGeometry, Batch>();
   private ghosts: THREE.Mesh[] = [];
   private ghostN = 0;
@@ -308,6 +315,9 @@ export class World3D {
   private beamGeo: THREE.BufferGeometry | null = null;
   private beamFade: THREE.Texture | null = null;
   private spriteMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  /** The few-of-a-kind models of the frame, in one draw call (and one for their shadows). Its own copy of the sprite
+   * material: a material shared by instanced and batched meshes would switch shader programs back and forth. */
+  private mixed = new MixedBatch(this.spriteMat.clone());
   private frameNo = 0;
   // ground layer: a canvas over the view, laid on the ground, for 2D ground marks (rings, telegraphs, stair props)
   readonly decalCtx: CanvasRenderingContext2D;
@@ -417,7 +427,7 @@ export class World3D {
     this.decalMesh.rotation.x = -Math.PI / 2;
     this.decalMesh.renderOrder = 2;
     this.scene.add(this.decalMesh);
-    this.scene.add(this.debris.mesh, this.sparks.mesh);
+    this.scene.add(this.debris.mesh, this.sparks.mesh, this.mixed.mesh);
   }
 
   /** Ground-layer canvas point for a world point. Its rows are squeezed like the view, so 2D ellipses keep their look. */
@@ -592,7 +602,7 @@ export class World3D {
   /** Last frame's draw calls and triangles, for the perf overlay. */
   stats() {
     const r = this.gl.info.render;
-    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size };
+    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn };
   }
 
   end() {
@@ -603,9 +613,15 @@ export class World3D {
     if (this.decalUsed) this.decalTex.needsUpdate = true;
     this.decalWas = this.decalUsed;
     for (const [geo, b] of this.batches) {
-      b.mesh.count = b.n;
+      // a model drawn only a few times goes in the shared batch: one draw call for all of them, not one each
+      const few = b.n > 0 && b.n <= FEW;
+      if (few) for (let i = 0; i < b.n; i++) this.mixed.add(geo, b.mesh.instanceMatrix.array, b.mesh.instanceColor!.array, i);
+      b.mesh.count = few ? 0 : b.n;
+      // an empty batch stays out of both passes (no draw call either way, but no per-object work)
+      b.mesh.visible = b.mesh.count > 0;
       if (b.n) {
         b.idle = 0;
+        if (few) continue;
         b.mesh.instanceMatrix.needsUpdate = true;
         if (b.mesh.instanceColor) b.mesh.instanceColor.needsUpdate = true;
       } else if (++b.idle > 600) {
@@ -615,6 +631,7 @@ export class World3D {
         this.batches.delete(geo);
       }
     }
+    this.mixed.end();
     for (let i = this.ghostN; i < this.ghosts.length; i++) this.ghosts[i].visible = false;
     for (let i = this.beamN; i < this.beams.length; i++) this.beams[i].visible = false;
     if (this.terrain.size > MAX_CHUNKS) {
@@ -642,23 +659,28 @@ export class World3D {
 
   /** House windows glow after dusk (`k` from render/daylight windowGlow), dimmed with a faded house. */
   private lightWindows(k: number) {
-    for (const b of this.built) {
+    const town = this.town;
+    if (!town) return;
+    town.showGlow(k > 0.01);
+    if (k <= 0.01) return;
+    for (let i = 0; i < this.built.length; i++) {
+      const b = this.built[i];
       const flick = 0.94 + Math.sin(this.time * 2.1 + b.st.bx) * 0.04;
-      for (const m of b.glow) {
-        m.visible = k > 0.01;
-        m.opacity = k * flick * b.k * (m.userData.glow as number);
-      }
+      town.setGlow(i, k * flick * b.k);
     }
   }
 
   private fadeOccluders(px: number, py: number, dt: number) {
-    for (const b of this.built) {
+    for (let i = 0; i < this.built.length; i++) {
+      const b = this.built[i];
       const st = b.st;
       const behind = px > st.bx - 0.4 && px < st.bx + st.w + 0.4 && py > st.by - 2.4 && py < st.by + st.h - 0.1;
       const target = behind ? 0.3 : 1;
       if (Math.abs(b.k - target) < 0.001) continue;
       b.k += (target - b.k) * Math.min(1, dt * 8);
       if (Math.abs(b.k - target) < 0.01) b.k = target;
+      // a fading building is drawn from its own meshes (its own materials fade), not from the merged town
+      this.town?.setOwn(i, b.k < 0.999);
       for (const m of b.mats) {
         const see = b.k < 0.999;
         if (m.transparent !== see) {
@@ -740,20 +762,24 @@ export class World3D {
     this.ripples.clear();
     const w = this.world;
     this.pools = lavaPools((x, y) => w.tile(x, y), MAP_W, MAP_H);
+    const objs: THREE.Object3D[] = [];
     for (const st of this.world.stations) {
       const o = buildStation(st, this.host.look(st), this.host.facade(st));
       if (!o) continue;
       this.stations.add(o);
+      objs.push(o);
       const mats = new Set<THREE.Material>();
-      const glow = new Set<THREE.Material>();
       o.traverse((x) => {
         const m = (x as THREE.Mesh).material;
-        if (m) for (const mm of Array.isArray(m) ? m : [m]) (mm.userData.glow ? glow : mats).add(mm);
+        // window glows are not faded with the house's materials (lightWindows dims them by the fade)
+        if (m) for (const mm of Array.isArray(m) ? m : [m]) if (!mm.userData.glow) mats.add(mm);
       });
-      this.built.push({ st, mats: [...mats], glow: [...glow], k: 1 });
+      this.built.push({ st, mats: [...mats], k: 1 });
       const ch = chimneyOf(st);
       if (ch) this.smoke.push({ x: ch.x, y: ch.top, z: ch.z, t: Math.random(), dark: st.id === 'forge' });
     }
+    this.town = new MergedTown(objs);
+    for (const m of this.town.meshes) this.stations.add(m);
   }
 
   /** The shore field the foam is drawn from, for the current world (kept while below ground: the water is hidden). */

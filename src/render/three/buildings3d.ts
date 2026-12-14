@@ -121,28 +121,36 @@ function shadeHex(hex: string, amt: number): THREE.Color {
   return amt < 0 ? c.multiplyScalar(1 + amt) : c.lerp(new THREE.Color(1, 1, 1), amt);
 }
 
-const roofTexCache = new Map<string, THREE.CanvasTexture>();
-function roofTexture(roof: string): THREE.CanvasTexture {
-  let t = roofTexCache.get(roof);
-  if (t) return t;
+/** The shingle shade of row `y` of the roof pattern (times the roof colour). */
+export const shingleShade = (y: number) => (y % 4 === 0 ? 0.72 : 0.95 + (y % 4) * 0.03);
+/** The brightest shingle row: the shared pattern stores shades over this, the roof's vertex colour brings it back. */
+export const SHINGLE_TOP = shingleShade(3);
+/** The colour (linear) every vertex of a roof carries: its roof colour, times the pattern's brightest shade. */
+export const roofTint = (roof: string) => new THREE.Color(roof).multiplyScalar(SHINGLE_TOP);
+
+let roofTex: THREE.CanvasTexture | null = null;
+/**
+ * The shingle pattern every roof wears, in grey: a roof's colour comes from its vertex colours (roofTint), so all the
+ * roofs share one texture and the merged town draws them in one call. Texel × tint = the roof colour × the shade.
+ */
+function roofPattern(): THREE.CanvasTexture {
+  if (roofTex) return roofTex;
   const c = document.createElement('canvas');
   c.width = 16;
   c.height = 16;
   const x = c.getContext('2d')!;
-  const base = new THREE.Color(roof);
+  const grey = (k: number) => '#' + new THREE.Color(1, 1, 1).multiplyScalar(k / SHINGLE_TOP).getHexString();
   for (let y = 0; y < 16; y++) {
-    const k = y % 4 === 0 ? 0.72 : 0.95 + (y % 4) * 0.03;
-    x.fillStyle = '#' + base.clone().multiplyScalar(k).getHexString();
+    x.fillStyle = grey(shingleShade(y));
     x.fillRect(0, y, 16, 1);
     // staggered shingle seams
-    x.fillStyle = '#' + base.clone().multiplyScalar(0.8).getHexString();
+    x.fillStyle = grey(0.8);
     if (y % 4 !== 0) x.fillRect(((y >> 2) % 2) * 4 + 2, y, 1, 1), x.fillRect(((y >> 2) % 2) * 4 + 10, y, 1, 1);
   }
-  t = tex(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.NearestFilter;
-  roofTexCache.set(roof, t);
-  return t;
+  roofTex = tex(c);
+  roofTex.wrapS = roofTex.wrapT = THREE.RepeatWrapping;
+  roofTex.magFilter = THREE.NearestFilter;
+  return roofTex;
 }
 
 /**
@@ -230,7 +238,6 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   const eave = Hw - 0.04;
   const ridge = Hw + R;
   const slope = Math.hypot(R + 0.04, zm - z0 + o);
-  const rt = roofTexture(L.roof);
   const pos: number[] = [];
   const uv: number[] = [];
   const quad = (a: number[], b: number[], c: number[], d: number[], len: number) => {
@@ -252,8 +259,13 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   const rg = new THREE.BufferGeometry();
   rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  // the roof's colour, on every vertex (the shingle texture is grey, shared by all roofs)
+  const tint = roofTint(L.roof);
+  const col = new Float32Array(pos.length);
+  for (let i = 0; i < col.length; i += 3) col.set([tint.r, tint.g, tint.b], i);
+  rg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   rg.computeVertexNormals();
-  const roof = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: rt, side: THREE.DoubleSide }));
+  const roof = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: roofPattern(), vertexColors: true, side: THREE.DoubleSide }));
   g.add(roof);
   // gable ends
   const gab = new THREE.BufferGeometry();
@@ -275,6 +287,8 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
     o3.castShadow = true;
     o3.receiveShadow = true;
   });
+  // the body's front face, just behind it, casts the very same shadow
+  front.castShadow = false;
   // lit windows: an additive pane over each window and a soft halo around it, dark (invisible) by day; World3D
   // drives their opacity with the night (materials tagged `glow`, kept out of the occluder fade)
   const wallTopPx = roofH - 2;
