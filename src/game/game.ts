@@ -593,6 +593,11 @@ export class Game {
         best = m;
       }
     }
+    // a calm creature wandering over the Tilled Field never steals a click meant for your plots
+    if (best && !best.boss && best.def.aggro <= 0 && best.target !== 'player') {
+      const f = this.world.stations.find((s) => s.id === 'field');
+      if (f && tx >= f.bx && tx < f.bx + f.w && ty >= f.by && ty <= f.by + f.h) best = null;
+    }
     if (best) {
       this.action = { type: 'attack', monster: best };
       this.path = [];
