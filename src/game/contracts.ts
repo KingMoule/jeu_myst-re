@@ -83,6 +83,9 @@ export interface ContractsState {
   /** Gatherings held (lifetime) and units the player gave at them. */
   gatherings?: number;
   gatherGifts?: number;
+  /** Contracts 6.0: when the player last sponsored a gathering (world time), and how many they sponsored. */
+  sponsorAt?: number;
+  sponsored?: number;
 }
 
 /** A patron's order for a piece of equipment: any item of `base`, at least `minIlvl` and `minRarity`. */

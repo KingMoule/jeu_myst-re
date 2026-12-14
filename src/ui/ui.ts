@@ -17,7 +17,7 @@ import { durability, isBroken, maxDurability, playerRepairAll, playerRepairCost,
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
 import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
-import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, playerGive } from '../game/gatherings';
+import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, SPONSOR_FEE, SPONSOR_TIER, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, playerGive, sponsorBlock, sponsorGathering, sponsorWait } from '../game/gatherings';
 import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, setPlayerTitle, contractTitle, gearTitle, grandDeliver, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerReward, repOf, repTier, type GearContract } from '../game/contracts';
 import { affinity, opinionLabel } from '../game/bonds';
 import type { AgentState } from '../game/state';
@@ -1017,9 +1017,9 @@ export class UI {
     if (!G) {
       const last = C.gatherLog?.[0];
       const next = C.gatherNextAt !== undefined ? Math.max(0, C.gatherNextAt - g.now) : 0;
-      if (!last && !next) return '';
       const lk = last ? GATHER_KINDS[last.patron] : null;
-      return `<div class="dim" style="font-size:11px;margin:4px 0 8px">${lk && last ? `Last gathering: ${lk.icon} the ${escapeHtml(lk.name)} (${last.guests} guests${last.top ? `, ${escapeHtml(last.top)} toasted` : ''}). ` : ''}${next ? `The next patron gathering is due in about ${fmtDuration(next)}.` : ''}</div>`;
+      const info = !last && !next ? '' : `<div class="dim" style="font-size:11px;margin:4px 0 4px">${lk && last ? `Last gathering: ${lk.icon} the ${escapeHtml(lk.name)} (${last.guests} guests${last.top ? `, ${escapeHtml(last.top)} toasted` : ''}${last.sponsor ? `, sponsored by ${escapeHtml(last.sponsor)}` : ''}). ` : ''}${next ? `The next patron gathering is due in about ${fmtDuration(next)}.` : ''}</div>`;
+      return info + this.sponsorHtml();
     }
     const k = GATHER_KINDS[G.patron];
     const P = PATRON_BY_ID[G.patron];
@@ -1033,7 +1033,7 @@ export class UI {
         const q = Math.min(have, room);
         const tip = this.regTip(() => this.matTip(m));
         const prev = q > 0 ? `+${playerGiftRep(g.s, G, m, q)} standing, +${fmtGold(playerGiftThanks(g.s, G, m, q))}` : '';
-        return `<div class="row" data-tip="${tip}" style="gap:6px;font-size:12px;margin:2px 0"><span>${MAT[m].icon}</span><span style="flex:1">${escapeHtml(MAT[m].name)} <span class="dim" style="font-size:11px">(in bags: ${fmtNum(have)})</span> <span class="good" style="font-size:11px">${prev}</span></span>
+        return `<div class="row" data-tip="${tip}" style="gap:6px;font-size:12px;margin:2px 0"><span>${MAT[m].icon}</span><span style="flex:1">${escapeHtml(MAT[m].name)}${m === k.special ? ' <span style="color:#ffd47a;font-size:10px">prized</span>' : ''} <span class="dim" style="font-size:11px">(in bags: ${fmtNum(have)})</span> <span class="good" style="font-size:11px">${prev}</span></span>
           <button data-gg="${m}" ${open && near && q > 0 ? '' : 'disabled'}>Give${q > 0 ? ` ${q}` : ''}</button></div>`;
       })
       .join('');
@@ -1043,6 +1043,22 @@ export class UI {
       <div class="dim" style="font-size:11px;margin:2px 0 4px">${escapeHtml(k.purpose)} Guests gather beside this board. Coming earns a little standing; gifts earn more and a small thank-you (up to ${GATHER_PLAYER_CAP} gifts each). The most generous guest is toasted at the end.</div>
       <div style="font-size:11px;margin-bottom:2px">${G.came.length} guest${G.came.length === 1 ? '' : 's'} so far${here ? ` · <span class="good">you are here</span>` : ''}${G.by.player ? ` · you gave ${G.by.player}` : ''}${open && !near ? ' · <span class="bad">come closer to give</span>' : ''}</div>
       ${lines}</div>`;
+  }
+
+  /** Sponsor a gathering: one button per patron the player stands well enough with. */
+  private sponsorHtml(): string {
+    const g = this.g;
+    const able = PATRONS.filter((p) => repTier(repOf(g.s, p.id)) >= SPONSOR_TIER && GATHER_KINDS[p.id]);
+    if (!able.length) return `<div class="dim" style="font-size:11px;margin:0 0 8px">Reach ${REP_TIERS[SPONSOR_TIER].name} standing with a patron to sponsor one of their gatherings.</div>`;
+    const wait = sponsorWait(g.s);
+    const btns = able
+      .map((p) => {
+        const k = GATHER_KINDS[p.id];
+        const why = sponsorBlock(g, p.id);
+        return `<button data-gsp="${p.id}" ${why ? `disabled title="${escapeHtml(why)}"` : ''} style="font-size:11px;margin:2px 4px 2px 0">${k.icon} ${escapeHtml(k.name)}</button>`;
+      })
+      .join('');
+    return `<div style="margin:2px 0 8px"><div class="dim" style="font-size:11px">Sponsor a gathering: pay <span class="gold">${fmtGold(SPONSOR_FEE)}</span> and the host calls it within minutes. Sponsors earn standing, and guests remember who paid.${wait > 0 ? ` <span class="bad">Again in ${fmtDuration(wait)}.</span>` : ''}</div>${btns}</div>`;
   }
 
   private gearOrdersHtml(): string {
@@ -1146,6 +1162,15 @@ export class UI {
       (b) =>
         (b.onclick = () => {
           setPlayerTitle(g, b.dataset.title!);
+          this.dirty.station = true;
+        }),
+    );
+    el.querySelectorAll<HTMLElement>('[data-gsp]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const r = sponsorGathering(g, b.dataset.gsp!);
+          if (!r.ok) g.toast(r.msg, '#ff8080');
+          this.hideTip();
           this.dirty.station = true;
         }),
     );
