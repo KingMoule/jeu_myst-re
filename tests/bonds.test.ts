@@ -170,13 +170,14 @@ describe('bonds', () => {
     adjustBond(a, 'player', -25);
     a.goal = { kind: 'mat', label: 'a stockpile of 40 Copper Ore', set: g.now, mat: 'ore_copper', qty: 40 };
     a.giftAt = 123;
-    (g.s.agents[5] as AgentState).bonds = { bad: NaN } as never;
+    const bi = g.s.agents.findIndex((x) => x.id !== a.id && x.id !== b.id);
+    (g.s.agents[bi] as AgentState).bonds = { bad: NaN } as never;
     const s2 = migrate(JSON.parse(JSON.stringify(g.s)));
     const a2 = s2.agents.find((x) => x.id === a.id)!;
     expect(a2.bonds).toEqual(a.bonds);
     expect(a2.goal).toEqual(a.goal);
     expect(a2.giftAt).toBe(123);
-    expect(s2.agents[5].bonds).toEqual({});
+    expect(s2.agents[bi].bonds).toEqual({});
     const g2 = new Game(s2);
     g2.sim.catchUp(86400, { step: 600 });
     let goals = 0;
