@@ -132,6 +132,7 @@ export class ProfilePanel {
 ${p.calling ? `<div class="row pf-head dim"><i>${escapeHtml(p.calling)}</i></div>` : ''}
       <div class="row pf-head"><span class="dim">Doing:</span> <span>${escapeHtml(p.activity)}</span><span class="spacer"></span><span class="dim">Purse:</span> <span class="gold">${p.wealth}</span></div>
       <div class="pf-skills">${skills}</div>
+      ${p.attune.length ? `<div class="row pf-head" style="flex-wrap:wrap;gap:4px"><span class="dim">Attuned:</span> ${p.attune.map((n) => `<span data-tip="${this.ui.regTip(() => `<div class="nm">${n.icon} ${escapeHtml(n.name)}</div><div>${escapeHtml(n.desc)}</div>`)}">${n.icon} ${escapeHtml(n.name)}</span>`).join(' · ')}</div>` : ''}
       <div class="title pf-sub">Equipped</div><div class="pf-gear">${gear}</div>
       <div class="dim" style="font-size:11px">${p.kills.toLocaleString()} kills · ${p.deaths} deaths</div>
       ${bonds}

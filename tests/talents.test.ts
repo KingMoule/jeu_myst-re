@@ -35,22 +35,22 @@ function plainMonster(g: Game): Monster {
 }
 
 describe('attunements', () => {
-  it('has 3 trees of 3 tiers x 2 unique nodes', () => {
+  it('has 3 trees of 5 tiers x 2 unique nodes', () => {
     const ids = new Set<string>();
     for (const t of Object.values(ATTUNE_TREES)) {
-      expect(t.tiers.length).toBe(3);
+      expect(t.tiers.length).toBe(5);
       for (const pair of t.tiers) for (const n of pair) ids.add(n.id);
     }
-    expect(ids.size).toBe(18);
+    expect(ids.size).toBe(30);
   });
 
-  it('earns one point per 10 combat levels, max 3', () => {
+  it('earns a point at combat 10/20/30 (later tiers: see attune2)', () => {
     expect(attunePoints(1)).toBe(0);
     expect(attunePoints(9)).toBe(0);
     expect(attunePoints(10)).toBe(1);
     expect(attunePoints(25)).toBe(2);
     expect(attunePoints(30)).toBe(3);
-    expect(attunePoints(99)).toBe(3);
+    expect(attunePoints(44)).toBe(3);
   });
 
   it('picks one node per tier, in order, limited by points', () => {

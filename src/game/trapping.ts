@@ -3,6 +3,7 @@ import { levelForXp } from '../data/skills';
 import { BAIT, BAITS, RARE_CATCH, SNARE_CAP, SNARE_KIT, SNARE_KITS, SNARE_UNLOCKS, TRAP_TIER, TRAP_TIERS, type SnareKitDef, type TrapTierDef } from '../data/trapping';
 import { dist } from '../core/util';
 import type { Game } from './game';
+import { activeGatherAttunements } from './attune';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import type { SnareState } from './state';
 import type { Warren } from './world';
@@ -181,6 +182,11 @@ export function tendWarren(g: Game, wi: number, nowMs = Date.now()): 'set' | 'co
   let qty = r.qty;
   // a better trapper wastes less of the catch
   if (g.r.chance(Math.min(0.5, (g.level('trapping') - tier.level) * 0.02))) qty++;
+  const wild = activeGatherAttunements(g.p, 'wild');
+  if (wild.has('wild_snare') && qty > 0) {
+    const extra = Math.max(1, Math.floor(qty * 0.25));
+    if (canAddMat(g.p.inv, tier.good, qty + extra)) qty += extra;
+  }
   if (qty > 0) addMat(g.p.inv, tier.good, qty);
   if (r.rare > 0) {
     addMat(g.p.inv, tier.rareGood, r.rare);
@@ -198,7 +204,7 @@ export function tendWarren(g: Game, wi: number, nowMs = Date.now()): 'set' | 'co
   if (bait) g.toast(`Snare re-baited with ${MAT[bait].name}.`, '#e8d8a8');
   g.p.stats.gathered += qty + r.rare;
   if (qty > 0) g.float(w.x + 0.5, w.y - 0.2, `+${qty} ${MAT[tier.good].name}`, MAT[tier.good].color);
-  g.addXp('trapping', tier.xp * n + r.rare * tier.xp * 3);
+  g.addXp('trapping', Math.round((tier.xp * n + r.rare * tier.xp * 3) * (wild.has('wild_lore') ? 1.2 : 1)));
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('snares');

@@ -1,5 +1,6 @@
 import { sanitizeTies } from './ties';
 import { BAIT, SNARE_KIT } from '../data/trapping';
+import { sanitizeAttuneSave } from './attune';
 import { makeItem } from './loot';
 import { MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
@@ -113,7 +114,6 @@ export function migrate(raw: any): GameState {
     if (s.b === undefined) delete s.bn;
     else s.bn = Math.min(Math.ceil(s.bn), BAIT[s.b].catches);
   }
-  if (raw.player.attune !== undefined && (typeof raw.player.attune !== 'object' || raw.player.attune === null || Array.isArray(raw.player.attune))) delete raw.player.attune;
   if (!(raw.player.deepest >= 0)) raw.player.deepest = 0;
   // checkpoints arrived after depth records: grant the ones an older save already earned
   if (!(raw.player.checkpoint >= 0)) raw.player.checkpoint = Math.floor(raw.player.deepest / 5) * 5;
@@ -121,6 +121,7 @@ export function migrate(raw: any): GameState {
   raw.player.checkpoint = Math.min(Math.floor(raw.player.checkpoint / 5) * 5, Math.floor(raw.player.deepest / 5) * 5);
   for (const k of Object.keys(fresh.player.stats)) if (raw.player.stats[k] === undefined) raw.player.stats[k] = 0;
   for (const k of Object.keys(fresh.player.xp)) if (raw.player.xp[k] === undefined) raw.player.xp[k] = 0;
+  sanitizeAttuneSave(raw.player);
   for (const a of raw.agents) {
     for (const k of Object.keys(fresh.player.xp)) if (a.xp[k] === undefined) a.xp[k] = 0;
     // materials added after the save was made: agents need a price belief or the market goes NaN

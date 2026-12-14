@@ -1,3 +1,4 @@
+import { agentAttunePicks, agentGatherPicks, attuneNode } from './attune';
 import type { RNG } from '../core/rng';
 import { BASE, MAT, SLOTS, SLOT_NAMES, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
@@ -81,6 +82,8 @@ export interface AgentProfile {
   /** What they think of the player. */
   opinion: { label: string; value: number };
   goal: { text: string; pct: number } | null;
+  /** Attunements they follow (combat for their weapon, then gathering). */
+  attune: { icon: string; name: string; desc: string }[];
   /** "Once a miner, now a trader" if they changed calling. */
   calling: string | null;
   /** Gold owed to a friend, and friends who owe them (ties.ts). */
@@ -117,6 +120,10 @@ export function agentProfile(g: Game, a: AgentState): AgentProfile {
     owedBy: g.sim.ties.debtorsOf(a).map((x) => ({ id: x.a.id, name: x.a.name, gold: Math.ceil(x.gold) })),
     duels: [...(a.duels ?? [])].reverse().map((d) => ({ ago: fmtAgo(g.now - d.t), res: d.res, text: duelText(d) })),
     challenge: challengeOf(g, a),
+    attune: [...agentAttunePicks(a, BASE[a.gear.weapon?.base ?? 'sword']?.weapon ?? 'sword'), ...agentGatherPicks(a, 'hew'), ...agentGatherPicks(a, 'wild')]
+      .map((id) => attuneNode(id))
+      .filter((n): n is NonNullable<typeof n> => !!n)
+      .map((n) => ({ icon: n.icon, name: n.name, desc: n.desc })),
     goal: a.goal ? { text: `Saving for ${a.goal.label}`, pct: Math.round(goalProgress(a) * 100) } : null,
   };
 }

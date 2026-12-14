@@ -1,3 +1,4 @@
+import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gatherTuning, nextTierFind } from './attune';
 import { RNG } from '../core/rng';
 import { ELITE_KILL_LINES, ELITE_LOOT } from '../data/elites';
 import { dist } from '../core/util';
@@ -53,6 +54,10 @@ export interface Runtime {
   craftLeft: number;
   /** World time when a drunk tonic wears off (stats are recomputed then). */
   tonicUntil?: number;
+  /** Active combat attunements (refreshed on restat). */
+  attune?: Set<string>;
+  /** Active gathering attunements, keyed by the gathering XP they were computed from. */
+  gattune?: { key: number; set: Set<string> };
 }
 
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
@@ -235,7 +240,9 @@ export class Sim {
   private runtime(a: AgentState): Runtime {
     let r = this.rt.get(a.id);
     if (!r) {
-      r = { path: [], timer: 0, think: this.r.range(0, 1), target: null, node: null, stats: computeStats(a.xp, a.gear), crafting: null, craftLeft: 0 };
+      const st = computeStats(a.xp, a.gear);
+      const attune = new Set(agentAttunePicks(a, st.weapon));
+      r = { path: [], timer: 0, think: this.r.range(0, 1), target: null, node: null, stats: applyAttuneSet(st, attune), attune, crafting: null, craftLeft: 0 };
       this.rt.set(a.id, r);
     }
     return r;
@@ -247,7 +254,10 @@ export class Sim {
     return this.runtime(a).stats;
   }
   private restat(a: AgentState) {
-    this.runtime(a).stats = computeStats(a.xp, a.gear);
+    const st = computeStats(a.xp, a.gear);
+    const rt = this.runtime(a);
+    rt.attune = new Set(agentAttunePicks(a, st.weapon));
+    rt.stats = applyAttuneSet(st, rt.attune);
   }
 
   /** How busy the realm is: varies with the player's real local time. */
@@ -457,7 +467,8 @@ export class Sim {
     const a = this.byId(id);
     if (!a || !a.online) return;
     const st = this.stats(a);
-    a.hp -= Math.max(1, dmg * (1 - st.armor / (st.armor + 40 + m.level * 8)) * (1 - Math.min(60, st.ward ?? 0) / 100));
+    const bulwark = this.runtime(a).attune?.has('edge_bulwark') ? 0.88 : 1;
+    a.hp -= Math.max(1, dmg * bulwark * (1 - st.armor / (st.armor + 40 + m.level * 8)) * (1 - Math.min(60, st.ward ?? 0) / 100));
     if (a.hp < st.maxHp * 0.45) this.agentEat(a);
     if (a.hp <= 0) this.agentDie(a, m.name);
   }
@@ -483,7 +494,7 @@ export class Sim {
     a.bag[id]--;
     if (a.bag[id] <= 0) delete a.bag[id];
     const until = this.g.now + MAT[id].buff!.dur;
-    rt.stats = applyTonics(computeStats(a.xp, a.gear), [{ id, until }], this.g.now);
+    rt.stats = applyTonics(applyAttuneSet(computeStats(a.xp, a.gear), rt.attune ?? new Set()), [{ id, until }], this.g.now);
     rt.tonicUntil = until;
     return true;
   }
@@ -980,13 +991,21 @@ export class Sim {
       return;
     }
     rt.timer += dt;
-    if (rt.timer >= g.gatherTime(n, lv(a, n.def.skill), rt.stats.gatherSpeed)) {
+    const key = a.xp.logging + a.xp.mining + a.xp.fishing + a.xp.herbalism + a.xp.trapping;
+    if (rt.gattune?.key !== key) rt.gattune = { key, set: agentGatherSet(a) };
+    const gt = gatherTuning(rt.gattune.set, n.def.skill);
+    if (rt.timer >= g.gatherTime(n, lv(a, n.def.skill), rt.stats.gatherSpeed + gt.speed)) {
       rt.timer = 0;
-      const q = this.r.chance(rt.stats.gatherYield / 100) ? 2 : 1;
+      let q = this.r.chance((rt.stats.gatherYield + gt.yieldPct) / 100) ? 2 : 1;
+      if (gt.heart && this.r.chance(gt.heart)) q += 3;
       a.bag[n.def.yields] = (a.bag[n.def.yields] ?? 0) + q;
+      if (gt.find && this.r.chance(gt.find)) {
+        const f = nextTierFind(n);
+        a.bag[f] = (a.bag[f] ?? 0) + 1;
+      }
       seasonalGather(g, a, n.def.skill, n.def.yields);
-      this.addXp(a, n.def.skill, n.def.xp);
-      n.charges--;
+      this.addXp(a, n.def.skill, Math.round(n.def.xp * gt.xpMul));
+      if (!(gt.spare && this.r.chance(gt.spare))) n.charges--;
       if (n.charges <= 0) {
         n.respawnAt = g.now + n.def.respawn * this.r.range(0.8, 1.3);
         rt.node = null;
@@ -1058,7 +1077,8 @@ export class Sim {
     if (rt.timer <= 0) {
       rt.timer = st.atkInterval;
       const crit = this.r.chance(st.crit / 100);
-      const dmg = st.dmg * this.r.range(0.85, 1.15) * (crit ? 1 + st.critDmg / 100 : 1);
+      const mul = rt.attune?.size ? attuneSetHitMul(rt.attune, m, a.hp, st.maxHp, true) : 1;
+      const dmg = st.dmg * mul * this.r.range(0.85, 1.15) * (crit ? 1 + st.critDmg / 100 : 1);
       if (st.weapon !== 'sword') this.g.projectiles.push({ x: a.x, y: a.y - 0.5, tx: m.x, ty: m.y - 0.4, t: 0, dur: 0.18, color: st.weapon === 'bow' ? '#e8d8a0' : '#9fd0ff', kind: st.weapon === 'bow' ? 'arrow' : 'bolt' });
       if (st.lifeOnHit) a.hp = Math.min(st.maxHp, a.hp + st.lifeOnHit);
       this.g.hitMonster(m, dmg, a.id, crit);

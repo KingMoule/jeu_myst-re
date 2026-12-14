@@ -23,7 +23,7 @@ import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
 import { bindField, fieldHtml, fieldTitle } from './field';
-import { ATTUNE_LEVEL_STEP, ATTUNE_TREES, attunePicks, attunePoints, attuneResetCost, pickAttunement, resetAttunements } from '../game/attune';
+import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, pickAttunement, pickGatherAttunement, resetAttunements, resetGatherAttunements, type AttuneNode, type GatherGroup } from '../game/attune';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 
@@ -670,6 +670,60 @@ export class UI {
         else g.toast('Attunements cleared.', '#c9a0ff');
         this.renderChar();
       };
+    el.querySelectorAll<HTMLElement>('[data-gattune]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const [grp, id] = b.dataset.gattune!.split(':');
+          if (pickGatherAttunement(g, grp as GatherGroup, id) === 'ok') g.toast('Attunement chosen.', '#9fe0a0');
+          this.hideTip();
+          this.renderChar();
+        }),
+    );
+    el.querySelectorAll<HTMLElement>('[data-gattune-reset]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (!resetGatherAttunements(g, b.dataset.gattuneReset as GatherGroup)) g.toast('Not enough gold.', '#ff8080');
+          else g.toast('Attunements cleared.', '#9fe0a0');
+          this.renderChar();
+        }),
+    );
+  }
+
+  /** Rows of a tier tree (shared by combat and gathering attunements). */
+  private treeRows(tiers: [AttuneNode, AttuneNode][], levels: number[], pts: number, picks: string[], color: string, attr: (n: AttuneNode) => string): string {
+    return tiers
+      .map((pair, t) => {
+        const open = pts > t && picks.length === t;
+        const nodes = pair
+          .map((n) => {
+            const chosen = picks[t] === n.id;
+            const tip = this.regTip(() => `<div class="nm" style="color:${color}">${n.icon} ${n.name}</div><div>${n.desc}</div>${chosen ? '<div class="dim">Chosen</div>' : open ? '<div class="dim">Click to attune</div>' : ''}`);
+            const style = chosen ? `border-color:${color};color:${color}` : picks[t] ? 'opacity:0.45' : '';
+            return `<button style="flex:1;font-size:11px;padding:3px 4px;${style}" data-tip="${tip}" ${open ? attr(n) : 'disabled'}>${n.icon} ${n.name}</button>`;
+          })
+          .join('');
+        return `<div class="row" style="gap:4px;margin:3px 0"><span class="dim" style="width:34px;font-size:11px">${pts > t ? 'T' + (t + 1) : 'Lv' + levels[t]}</span>${nodes}</div>`;
+      })
+      .join('');
+  }
+
+  /** Gathering attunement trees (one per craft group). */
+  private gatherAttuneHtml(): string {
+    const g = this.g;
+    return (Object.keys(GATHER_TREES) as GatherGroup[])
+      .map((grp) => {
+        const tree = GATHER_TREES[grp];
+        const lvl = gatherGroupLevel(g.p.xp, grp);
+        const pts = gatherPoints(lvl);
+        const picks = gatherPicks(g.p, grp);
+        const cost = gatherResetCost(lvl);
+        const reset = picks.length ? `<button style="font-size:11px;padding:2px 8px" data-gattune-reset="${grp}" ${g.p.gold < cost ? 'disabled' : ''}>Re-attune (${fmtGold(cost)})</button>` : '';
+        const skills = tree.skills.map((s) => SKILL_BY_ID[s].name).join(', ');
+        return `<div class="row" style="font-size:12px;margin-top:4px"><b style="color:#9fe0a0">${tree.name}</b><span class="dim" style="font-size:11px;margin-left:6px">${skills}</span><span class="spacer"></span><span class="dim">${picks.length}/${pts} points</span></div>
+          ${this.treeRows(tree.tiers, GATHER_TIER_LEVELS, pts, picks, '#9fe0a0', (n) => `data-gattune="${grp}:${n.id}"`)}
+          <div class="row">${reset}</div>`;
+      })
+      .join('');
   }
 
   /** Attunement tree for the wielded weapon family. */
@@ -680,28 +734,17 @@ export class UI {
     const lvl = g.level('combat');
     const pts = attunePoints(lvl);
     const picks = attunePicks(g.p, fam);
-    const rows = tree.tiers
-      .map((pair, t) => {
-        const need = (t + 1) * ATTUNE_LEVEL_STEP;
-        const open = pts > t && picks.length === t;
-        const nodes = pair
-          .map((n) => {
-            const chosen = picks[t] === n.id;
-            const tip = this.regTip(() => `<div class="nm" style="color:#c9a0ff">${n.icon} ${n.name}</div><div>${n.desc}</div>${chosen ? '<div class="dim">Chosen</div>' : open ? '<div class="dim">Click to attune</div>' : ''}`);
-            const style = chosen ? 'border-color:#c9a0ff;color:#e6d4ff' : picks[t] ? 'opacity:0.45' : '';
-            return `<button style="flex:1;font-size:11px;padding:3px 4px;${style}" data-tip="${tip}" ${open ? `data-attune="${n.id}"` : 'disabled'}>${n.icon} ${n.name}</button>`;
-          })
-          .join('');
-        return `<div class="row" style="gap:4px;margin:3px 0"><span class="dim" style="width:34px;font-size:11px">${pts > t ? 'T' + (t + 1) : 'Lv' + need}</span>${nodes}</div>`;
-      })
-      .join('');
+    const rows = this.treeRows(tree.tiers, ATTUNE_TIER_LEVELS, pts, picks, '#c9a0ff', (n) => `data-attune="${n.id}"`);
     const cost = attuneResetCost(lvl);
     const reset = picks.length ? `<button style="font-size:11px;padding:2px 8px" data-attune-reset ${g.p.gold < cost ? 'disabled' : ''}>Re-attune (${fmtGold(cost)})</button>` : '';
     return `<hr style="border:0;border-top:1px solid var(--border)">
       <div class="row" style="font-size:12px"><b style="color:#c9a0ff">Attunement: ${tree.name}</b><span class="spacer"></span><span class="dim">${picks.length}/${pts} points</span></div>
-      <div class="dim" style="font-size:11px">Your ${fam} answers to a path. One point every ${ATTUNE_LEVEL_STEP} combat levels; each weapon kind keeps its own choices.</div>
+      <div class="dim" style="font-size:11px">Your ${fam} answers to a path. Points come with combat levels (${ATTUNE_TIER_LEVELS.join(', ')}); each weapon kind keeps its own choices.</div>
       ${rows}
-      <div class="row">${reset}</div>`;
+      <div class="row">${reset}</div>
+      <hr style="border:0;border-top:1px solid var(--border)">
+      <div class="dim" style="font-size:11px">Gathering attunements: points come with your best level in each group (${GATHER_TIER_LEVELS.join(', ')}).</div>
+      ${this.gatherAttuneHtml()}`;
   }
 
   // ------------------------------------------------------------------ skills
