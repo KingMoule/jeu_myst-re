@@ -255,3 +255,10 @@
 - Hearthroot Mash and Cinderpepper Lure bait from the Hearth add extra goods and lure rare critters, whose goods brew
   Tracker's Draught and Hushwing Elixir. Adventurers buy, use and trade kits, bait and rare goods. Optional snare
   fields repaired on load. Tests: tests/trapping2.test.ts. Diag: gold in range; Hearthroot now ~18g.
+
+## v0.31.0 — 2026-12-14 — Attunements 2.0
+- Weapon trees gain tiers 4–5 (combat 45/60): Riposte, Headsman, Split Arrow, Hunter's Mark, Gathering Storm, Everflame…
+- New gathering trees (Hewer's Lore: logging/mining; Wildwise: fishing/herbalism/trapping) add speed, double
+  harvests, spared node charges, next-tier finds, XP and snare bonuses; re-attuning costs gold (ledger `attune`).
+- Adventurers attune by id and personality, use it in fights and gathering, and show picks on profiles. Optional
+  `player.gattune`; damaged picks repaired on load. Tests: tests/attune2.test.ts.
