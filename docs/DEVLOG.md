@@ -765,3 +765,12 @@
 - Contact shading now includes decor: trees, big rocks and crystals shade the ground corners around them at half a
   wall's weight (baked in the terrain vertex colours, like walls and houses).
 - Checked with headless night and wild shots (moth count via `--eval`), classic 2D unchanged; tests in ao/debris.
+
+## v0.74.1 — 2026-12-14 — Perf: quality that comes back, no freeze after a long background gap (local session)
+- Owner priority 1 (FPS). Adaptive quality only ever stepped down: one slow spell (a load, a busy machine) cost the
+  sharpness and shadows for the whole session. `three/quality.ts` now also steps back up after ~25 s of fast frames
+  (< 1/52 s), at most twice per session; `World3D.applyQuality` re-applies pixel ratio, shadow map size and the sun's
+  shadows both ways. Tests in quality.test.ts.
+- A tab coming back after more than 10 minutes in the background ran the whole catch-up in one frame (seconds for
+  many hours away). It now runs in ~40 ms slices behind the "Welcome back" bar while the world waits (headless: a
+  4 h gap took 0.4 s, longest slice 60 ms). Shorter gaps keep the instant catch-up.
