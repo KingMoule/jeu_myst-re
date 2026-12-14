@@ -1,5 +1,5 @@
 import { RNG } from '../src/core/rng';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Game } from '../src/game/game';
 import { exportSave, importSave, newGame } from '../src/game/save';
 import { MAT } from '../src/data/items';
@@ -190,13 +190,22 @@ describe('seasonal finds trade sensibly', () => {
   });
 
   it('a day of Sapwake keeps Sapgold Bead off its vendor floor', () => {
-    // seeded realm: an unseeded one can open on a fresh glut and fall short (it flaked in CI)
-    const g = new Game(newGame('T', 7));
-    g.r = new RNG(7);
-    g.sim.r = new RNG(11);
-    g.sim.catchUp(24 * 3600);
-    const p = avgPrice(g.s.market, 'sn_sapgold', g.now, 4 * 3600);
-    expect(p).toBeGreaterThan(MAT.sn_sapgold.baseValue * 0.6);
-    expect(p).toBeLessThan(MAT.sn_sapgold.baseValue * 3);
+    // fully pinned realm: seeded RNGs alone still flaked (~1 run in 3) because parts of the sim read Math.random and
+    // the wall clock; pin both so the run is the same every time
+    const rr = new RNG(5);
+    vi.spyOn(Math, 'random').mockImplementation(() => rr.next());
+    vi.spyOn(Date, 'now').mockReturnValue(1_765_000_000_000);
+    try {
+      const g = new Game(newGame('T', 7));
+      g.r = new RNG(7);
+      g.sim.r = new RNG(11);
+      g.sim.catchUp(24 * 3600);
+      const p = avgPrice(g.s.market, 'sn_sapgold', g.now, 4 * 3600);
+      if (process.env.DIAG) console.log('sapgold avg', p);
+      expect(p).toBeGreaterThan(MAT.sn_sapgold.baseValue * 0.6);
+      expect(p).toBeLessThan(MAT.sn_sapgold.baseValue * 3);
+    } finally {
+      vi.restoreAllMocks();
+    }
   }, 60000);
 });
