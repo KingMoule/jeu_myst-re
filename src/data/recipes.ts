@@ -74,6 +74,11 @@ for (const B of BREWS) {
 RECIPES.push({ id: 'brew_ward', station: 'alembic', skill: 'alchemy', level: 34, xp: 150, time: 2.8, inputs: [{ id: 'herb_mirewort', qty: 2 }, { id: 'herb_emberthistle', qty: 1 }], outMat: { id: 'pot_ward', qty: 1 }, name: 'Brew ward' });
 RECIPES.push({ id: 'brew_heartbrew', station: 'alembic', skill: 'alchemy', level: 48, xp: 420, time: 3.4, inputs: [{ id: 'herb_rimebell', qty: 2 }, { id: 'wb_heartstone', qty: 1 }], outMat: { id: 'pot_heartbrew', qty: 2 }, name: 'Brew heartbeat cordial' });
 
+// Cultivation crops feed the hearth and the alembic.
+RECIPES.push({ id: 'cook_harvestpie', station: 'hearth', skill: 'cooking', level: 20, xp: 110, time: 2.2, inputs: [{ id: 'crop_moonbarley', qty: 2 }, { id: 'crop_hearthroot', qty: 2 }], outMat: { id: 'food_harvestpie', qty: 1 }, name: 'Bake harvest pie' });
+RECIPES.push({ id: 'brew_pepperfire', station: 'alembic', skill: 'alchemy', level: 32, xp: 170, time: 2.6, inputs: [{ id: 'crop_cinderpepper', qty: 2 }, { id: 'herb_emberthistle', qty: 1 }], outMat: { id: 'pot_pepperfire', qty: 1 }, name: 'Brew pepperfire' });
+RECIPES.push({ id: 'cook_gourdfeast', station: 'hearth', skill: 'cooking', level: 46, xp: 380, time: 3.0, inputs: [{ id: 'crop_frostgourd', qty: 2 }, { id: 'fish_glow', qty: 1 }], outMat: { id: 'food_gourdfeast', qty: 1 }, name: 'Roast frostgourd' });
+
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 
 /** Item level for crafted gear depends on tier and crafter skill. */

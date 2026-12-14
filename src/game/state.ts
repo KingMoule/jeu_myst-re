@@ -47,6 +47,14 @@ export interface PlayerState {
   inDelve?: boolean;
   /** Attunement picks per weapon family (index = tier). Optional; missing = none. */
   attune?: Partial<Record<'sword' | 'bow' | 'staff', string[]>>;
+  /** Tilled Field plots (index = plot). Optional; filled by migrate(). */
+  plots?: (PlotState | null)[];
+}
+
+/** A planted plot: crop id and the real time (ms) it was planted. */
+export interface PlotState {
+  crop: string;
+  at: number;
 }
 
 export interface ActiveTonic {
@@ -55,7 +63,7 @@ export interface ActiveTonic {
   until: number;
 }
 
-export type AgentTaskKind = 'idle' | 'gather' | 'fight' | 'craft' | 'trade' | 'rift' | 'return';
+export type AgentTaskKind = 'idle' | 'gather' | 'fight' | 'craft' | 'trade' | 'rift' | 'return' | 'farm';
 export interface AgentTask {
   kind: AgentTaskKind;
   /** node idx / spawner idx / recipe id */

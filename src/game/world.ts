@@ -49,7 +49,7 @@ export interface Spawner {
 }
 
 export interface Station {
-  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone';
+  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field';
   name: string;
   x: number; // tile coords of the interaction point
   y: number;
@@ -208,6 +208,69 @@ export class World {
     this.placeSpawners(r);
     // 8. herb patches (own RNG stream so the rest of the world stays as it was)
     this.placeHerbs(new RNG((this.seed ^ 0x4e7b51) >>> 0));
+    // 9. the Tilled Field (cultivation), on open ground just outside the walls
+    this.placeField();
+  }
+
+  /** Find the nearest open 6x2 patch of grass outside the north wall for the Tilled Field (walkable, never solid). */
+  private placeField() {
+    const W = 6;
+    const H = 2;
+    const decorAt = new Set(this.decor.map((d) => this.idx(d.x, d.y)));
+    const ok = (bx: number, by: number, camp: number) => {
+      // the spot where you stand to tend it must already be reachable
+      const si = this.idx(bx + 1, by + H);
+      if (!this.inBounds(bx + 1, by + H) || !this.reach[si] || !this.walkable(bx + 1, by + H)) return false;
+      for (let y = by - 1; y <= by + H; y++)
+        for (let x = bx - 1; x <= bx + W; x++) {
+          if (!this.inBounds(x, y) || this.inTownRect(x, y)) return false;
+          const i = this.idx(x, y);
+          const t = this.tiles[i];
+          if (this.zone[i] !== 1 || (t !== T.GRASS && t !== T.DARKGRASS)) return false;
+          // trees and bushes can be cleared; gathering nodes and monster camps can't
+          if (this.solid[i] && !decorAt.has(i)) return false;
+          if (this.nodeAt.has(i) || this.nodes.some((n) => Math.abs(n.x - x) <= 1 && Math.abs(n.y - y) <= 1)) return false;
+          if (this.spawners.some((s) => Math.abs(s.x - x) <= camp && Math.abs(s.y - y) <= camp)) return false;
+        }
+      return true;
+    };
+    const cands: [number, number, number][] = [];
+    for (let by = TOWN_Y - TOWN_R - 16; by <= TOWN_Y + TOWN_R + 14; by++)
+      for (let bx = TOWN_X - TOWN_R - 18; bx <= TOWN_X + TOWN_R + 12; bx++) cands.push([bx, by, Math.hypot(bx + W / 2 - (TOWN_X + 6), by + 1 - (TOWN_Y - TOWN_R - 4))]);
+    cands.sort((a, b) => a[2] - b[2]);
+    // prefer a spot away from monster camps (wandering beasts steal clicks), but stay close to the walls
+    let c: [number, number, number] | undefined;
+    for (const camp of [4, 3, 2]) if (!c) c = cands.find(([bx, by]) => Math.hypot(bx + W / 2 - TOWN_X, by + 1 - TOWN_Y) < 24 && ok(bx, by, camp));
+    c ??= cands.find(([bx, by]) => ok(bx, by, 1));
+    if (!c) return;
+    const [bx, by] = c;
+    const inRect = (x: number, y: number) => x >= bx - 1 && x <= bx + W && y >= by - 1 && y <= by + H;
+    this.decor = this.decor.filter((d) => !inRect(d.x, d.y));
+    const cleared: number[] = [];
+    for (let y = by - 1; y <= by + H; y++)
+      for (let x = bx - 1; x <= bx + W; x++) {
+        const i = this.idx(x, y);
+        if (y >= by && y < by + H && x >= bx && x < bx + W) this.tiles[i] = T.GRASS;
+        this.solid[i] = 0;
+        if (!this.reach[i]) cleared.push(i);
+      }
+    // newly opened tiles join the reachable area
+    for (let pass = 0; pass < 12 && cleared.length; pass++)
+      for (let k = cleared.length - 1; k >= 0; k--) {
+        const i = cleared[k];
+        if (this.hasReachableNeighbor(i % MAP_W, (i / MAP_W) | 0)) {
+          this.reach[i] = 1;
+          cleared.splice(k, 1);
+        }
+      }
+    this.stations.push({ id: 'field', name: 'Tilled Field', bx, by, w: W, h: H, x: bx + 1, y: by + H });
+  }
+
+  /** Tile of plot `i` on the Tilled Field (player plots are the 3 left columns, 2 rows). */
+  plotTile(i: number): [number, number] | null {
+    const f = this.stations.find((s) => s.id === 'field');
+    if (!f) return null;
+    return [f.bx + (i % 3), f.by + Math.floor(i / 3)];
   }
 
   private inTownRect(x: number, y: number) {

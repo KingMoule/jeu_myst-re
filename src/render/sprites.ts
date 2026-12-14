@@ -429,3 +429,18 @@ export function herbSprite(shape: string, leaf: string, flower: string, picked: 
   const pal: Palette = { g: leaf, G: shade(leaf, -0.25), f: flower, F: shade(flower, 0.45) };
   return fromMatrix(`herb:${shape}:${leaf}:${flower}:${picked}`, picked ? HERB_PICKED : HERB_SHAPE[shape] ?? HERB_BLOOM, pal, 'rgba(20,14,10,0.75)');
 }
+
+// ---- cultivation crops: four growth stages (sprout, leafy, flowering, ripe with fruit)
+const CROP_STAGES = [
+  ['............', '............', '............', '.....g......', '....gG.g....', '.....gGg....', '......g.....'],
+  ['............', '....g..g....', '...gGg.Gg...', '..g.gGgg.g..', '...GggGgG...', '....gGgg....', '.....gg.....'],
+  ['.....w......', '...g.w.gw...', '..gGgw.Gg...', '.g.gGgggGg..', '..GggGgGgG..', '...gGgggG...', '....GggG....'],
+  ['....f..F....', '..fFg.gfF...', '.gFfGggFfg..', '.g.gGfFgGg..', '..GffGgFfG..', '...gGgggG...', '....GggG....'],
+];
+
+/** A crop on a field plot at growth stage 0..3. */
+export function cropSprite(stage: number, leaf: string, fruit: string): HTMLCanvasElement {
+  const pal: Palette = { g: leaf, G: shade(leaf, -0.3), f: fruit, F: shade(fruit, 0.4), w: '#f4f0d8' };
+  const st = Math.max(0, Math.min(3, stage));
+  return fromMatrix(`crop:${st}:${leaf}:${fruit}`, CROP_STAGES[st], pal, 'rgba(20,14,10,0.7)');
+}

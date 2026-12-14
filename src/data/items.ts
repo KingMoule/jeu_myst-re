@@ -100,6 +100,18 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'mote_radiant', name: 'Radiant Mote', icon: '❂', tier: 3, baseValue: 150, color: '#ffd27a', desc: 'Too bright to look at directly. It remembers being a legend.' },
   { id: 'rift_ember', name: 'Rift Ember', icon: '🌀', tier: 5, baseValue: 400, color: '#ff4fd8', desc: 'A splinter of a world that tore open.' },
   { id: 'wb_heartstone', name: 'Colossus Heartstone', icon: '💠', tier: 5, baseValue: 140, color: '#ffb347', desc: 'Still beating, slowly. Collectors pay well to hear it.' },
+  // seeds & crops (cultivation)
+  { id: 'seed_hearthroot', name: 'Hearthroot Seeds', icon: '🌰', tier: 1, baseValue: 2, color: '#a0703a', desc: 'Plant on the Tilled Field outside town.' },
+  { id: 'seed_moonbarley', name: 'Moonbarley Seeds', icon: '🌰', tier: 2, baseValue: 5, color: '#d8d0a0', desc: 'Plant on the Tilled Field. Needs Cultivation 15.' },
+  { id: 'seed_cinderpepper', name: 'Cinderpepper Seeds', icon: '🌰', tier: 3, baseValue: 14, color: '#e05a2a', desc: 'Plant on the Tilled Field. Needs Cultivation 30.' },
+  { id: 'seed_frostgourd', name: 'Frostgourd Seeds', icon: '🌰', tier: 4, baseValue: 32, color: '#98c8e8', desc: 'Plant on the Tilled Field. Needs Cultivation 45.' },
+  { id: 'crop_hearthroot', name: 'Hearthroot', icon: '🥕', tier: 1, baseValue: 6, color: '#c0503a', desc: 'A ruddy tuber that stays warm for an hour after it is pulled.' },
+  { id: 'crop_moonbarley', name: 'Moonbarley', icon: '🌾', tier: 2, baseValue: 15, color: '#e8e0b8', desc: 'Pale grain that ripens fastest on clear nights.' },
+  { id: 'crop_cinderpepper', name: 'Cinderpepper', icon: '🌶', tier: 3, baseValue: 34, color: '#ff6a2a', desc: 'Handle with gloves. Eat with regret.' },
+  { id: 'crop_frostgourd', name: 'Frostgourd', icon: '🎃', tier: 4, baseValue: 75, color: '#a8e0ff', desc: 'Its rind is cold to the touch even in summer.' },
+  { id: 'food_harvestpie', name: 'Harvest Pie', icon: '🥧', tier: 2, baseValue: 52, heal: 140, color: '#d8a058', desc: 'Root and barley under a golden crust. Restores health.' },
+  { id: 'food_gourdfeast', name: 'Frostgourd Roast', icon: '🍲', tier: 4, baseValue: 260, heal: 560, color: '#a8d8f0', desc: 'Glowfin baked inside a hollowed gourd. Restores a great deal of health.' },
+  { id: 'pot_pepperfire', name: 'Pepperfire Tonic', icon: '⚗', tier: 3, baseValue: 110, buff: { stat: 'dmgPct', value: 8, dur: 600 }, color: '#ff5a1a', desc: 'Long-burning heat. Weaker than wrathroot, but it lasts.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));

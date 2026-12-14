@@ -11,6 +11,7 @@ import { activeWorldBoss } from '../game/worldboss';
 import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveDrawables, drawDelveDark } from './delve';
 import { floorPalette } from '../game/dungeon';
 import { itemColor } from '../game/sets';
+import { drawFieldSoil, fieldDrawables } from './field';
 
 /** '#rrggbb' + alpha -> rgba() string. */
 function hexA(hex: string, a: number): string {
@@ -181,6 +182,7 @@ export class Renderer {
       contracts: { roof: '#3a2a1a', wall: '#6a4a2a', trim: '#d8b060' },
       alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
     };
+    if (st.id === 'field') return drawFieldSoil(ctx, st, ox, oy, TS);
     const L = looks[st.id] ?? looks.market;
     if (st.id === 'board') {
       ctx.fillStyle = '#4a3020';
@@ -541,6 +543,7 @@ export class Renderer {
       if (!inView(n.x, n.y)) continue;
       list.push({ y: n.y + 0.95, f: () => this.drawNode(n) });
     }
+    for (const d of fieldDrawables(g, (spr, x, y) => this.drawSprite(spr, x, y))) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
     if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
     for (const d of delveDrawables(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t)) if (inView(d.x, d.y)) list.push(d);

@@ -18,6 +18,7 @@ import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenM
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
 import { applyAttunements, attuneDamageTakenMul, attuneHitMul, attuneOnKill, monsterSlowMul, onTechnique, techniqueTuning } from './attune';
+import { seedStock } from './farming';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -849,6 +850,7 @@ export class Game {
     return [
       { id: 'food_minnow', price: 14 },
       { id: 'food_trout', price: 38 },
+      ...seedStock(),
     ];
   }
 
