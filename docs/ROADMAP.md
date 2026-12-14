@@ -8,10 +8,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Vault QoL: crafting stations pull missing inputs from the Vault; per-tab names; drag & drop between grids.
 
 ## Content
+- [ ] Dungeon depth 2.0: floor modifiers/biomes every 5 floors, checkpoints, delve keys as a market good, party delves.
 - [ ] Herbalism/Alchemy goals in the onboarding chain; more tonic types (resist, regen) and potion hotbar slot.
 - [ ] Contracts 2.0: higher-tier/gear contracts, reputation with patrons, weekly grand contract.
 - [ ] More abilities, chosen through a small talent/attunement system (weapon-type specific techniques).
-- [ ] Dungeons: instanced procedural floors under the realm; endless depth with scaling (the vertical endgame).
 - [ ] New skills: Enchanting (reroll affixes with Rift Embers / essences),
       Runecraft? Farming/housing (Stardew-ish plot outside town)?
 - [ ] Item sets and unique legendaries with special powers.
@@ -38,6 +38,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
 
 ## Done
+- [x] v0.9 — The Hollow Stair: endless instanced dungeon floors, wardens, depth-scaled chests, delve leaderboard.
 - [x] v0.8 — Adventurer parties: group hunting, elite judgement, [Party] chat, player invites + party frame.
 - [x] v0.7 — Herbalism + Alchemy: herb patches per zone, Alembic, healing draughts and timed tonics; agents use them.
 - [x] v0.6.1 — Quiet ground near T1 nodes/town gate, coarse offline rifts, market input guards.
