@@ -51,8 +51,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Trapping 4.0: Tracker's Draught & Hushwing still rarely trade; raids in offline catch-up?
 - [x] v0.33.0 — Cultivation 2.0: plot clicks beat calm critters, Hearthroot stew/rootmend, Granary Orders.
 - [x] v0.40.0 — Cultivation 3.0: seasonal Granary calls, Granary in the Chronicle, steadier crop prices.
-- [ ] Cultivation 4.0: Harvest pie trades well under value; Frostgourd scarce (few high growers). A fix is ready on
-  branch feat/econ-goods (f1b38a1: homesteaders, eaten pies, starter kits) but it stops online trapping (trapping test).
+- [x] v0.50.0 — Economy 5: homesteader arrivals (Frostgourd growers), eaten pies/roasts, loss-dish check, starter
+  kits, radiant mote demand; the trap-line test no longer depends on a lucky 10-minute window.
+- [ ] Economy 6: Harvest pie may now trade ~3× base (one diag run); starter draughts still ~1/3 of base.
 - [x] v0.40.1 — seasons3 Sapgold test seeded (sim RNG is time-seeded; it flaked in CI). Sapgold can still dip early in some realms.
 
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
