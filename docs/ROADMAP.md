@@ -120,7 +120,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.84.0 — Wind: trees, pines, bushes, reeds, flowers, herbs and the logging trees bend in the wind in 3D (a vertex
   sway ∝ height², phase by place, shared gusts `windAt`; `withSway` chains onto the tint glow, shadows sway too via a
   depth material). Rigid in classic 2D (herbs keep their nudge).
-- [x] vNEXT — Wind 2 (part): in strong gusts oaks near the view shed a leaf now and then (debris particles that
+- [x] v0.85.0 — Wind 2 (part): in strong gusts oaks near the view shed a leaf now and then (debris particles that
   flutter down with the wind and settle; `leafRate`, oaks bucketed per 8×8 cell), banners flap faster in the gusts
   (both views).
 - [ ] Wind 3: grass tufts on the ground layer that lean with the gusts; leaves tinted by the season.
