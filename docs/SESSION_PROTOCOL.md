@@ -12,7 +12,10 @@ never-ending, save compatibility, immutable content IDs).
 2. `git fetch origin --prune` then
    `git for-each-ref refs/remotes/origin/feat --format='%(committerdate:unix) %(refname:short)'`.
 3. If any `origin/feat/*` branch has a commit less than 60 minutes old, another session is working: stop at once and
-   end with the single line `Another session is active - skipped.`
+   end with the single line `Another session is active - skipped.` **Ignore** branches that are finished: the branch's
+   latest commit message is `chore: session end`, or the branch is the head of a merged/closed PR
+   (`gh api "repos/kingmoule/jeu_myst-re/pulls?state=closed&head=KingMoule:<branch>" --jq length` > 0). The cloud
+   proxy may refuse remote branch deletion, so finished branches can linger.
 4. Older `origin/feat/*` branches are leftovers of a dead session: if the work is valuable and nearly done, finish and
    merge it; otherwise delete it (`git push origin --delete <branch>`).
 5. Claim the slot: create your first branch, `git commit --allow-empty -m "chore: session start"`, push it now.
@@ -55,11 +58,15 @@ For each finished item:
    short generic title (e.g. `v0.5.0: new content`), wait for checks, `gh pr merge --squash --delete-branch`.
    If PRs cannot be opened or merged from this environment, push the tested commit to main directly.
 5. Check that the deploy run on main succeeded; if not, fix it immediately.
-Never force-push main. Never leave main broken. Remove worktrees when done.
+Never force-push main. Never leave main broken. Remove worktrees when done. Try deleting merged remote branches; if
+the proxy refuses, leave them (step 0.3 ignores them).
 
 ## 6. Time box (NIGHT)
 Start no new item after ~40 minutes. By ~55 minutes everything is merged or abandoned (abandoned remote branches
 deleted). A smaller finished feature beats a big half-done one.
 
 ## 7. Final message
+Last git action: push an empty `chore: session end` commit to your claim branch (or merge it in a PR whose last
+commit is that), so the next session's guard does not wait on you.
+
 A short summary: versions shipped.
