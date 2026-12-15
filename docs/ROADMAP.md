@@ -23,7 +23,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   captures pixel-identical (±2 levels).
 - [x] v0.67.0 — Population 1: 84 seeded / cap 120, arrivals in level-suited wild zones, seasoned wanderers.
 - [x] v0.100.0 — Population 2: cap 120 → 132 (paid for by Perf 3e).
-- [ ] Population 3: cap ~160 after more catch-up savings; watch gold per adventurer.
+- [ ] (claimed: local 2026-12-14) Population 3: cap ~160 after more catch-up savings; watch gold per adventurer.
 - [x] v0.73.0 — Adventurers × monsters 1: a nearby able adventurer comes to the aid of a wounded player in the wilds
   (bond + deed on success, rate-limited, never rivals); a fresh rift rallies up to 3 nearby adventurers at once.
 - [x] v0.82.0 — Adventurers × monsters 2: adventurers losing a fight get help from a nearby friendly one; seasoned
@@ -50,7 +50,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.83.0 — Perf 3d (rest): recipe base values memoised, adjustBond counts bonds in place instead of building two
   key lists per call (simhash unchanged).
 - [x] v0.100.0 — Perf 3e: bonds/merchants one-pass caps, recipe key, memoised offline choices (~8%, simhash same).
-- [ ] Perf 3f: placeOrder chain, abstractAct still the bulk of catch-up.
+- [ ] (claimed: local 2026-12-14) Perf 3f: placeOrder chain, abstractAct still the bulk of catch-up.
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
 - [x] v0.79.0 — Hover 3.0 (part): a model tinted past white also glows by the excess (`withTintGlow` on the sprite
   materials, instanced and batched): hover tints show on dark models, a hit flash reads at night, lantern glass glows;
@@ -117,7 +117,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   warm lights and embers (zone 3), less sky reflection at night. Extras drop at low adaptive quality.
 - [x] v0.93.0 — Lava shores: a lake beside a lava pool no longer floods it (corners touching lava stay `LAVA_RIM` above
   the water sheet; the shore foam follows). Names keep clear of badges drawn in the same frame (a camp's name).
-- [ ] Water polish 2: wakes behind adventurers wading/ferrying, rain rings when weather exists, lava in the dungeon?
+- [ ] (claimed: local 2026-12-14) Water polish 2: wakes behind adventurers wading/ferrying, rain rings when weather exists, lava in the dungeon?
 - [x] v0.61.0 — Effects in 3D: voxel particles (one draw call, render/three/debris.ts) for monster deaths (in the
   monster's color, also kills by adventurers), gathering chips (wood, stone and ore, petals, splashes) and level-up
   sparks; classic 2D gets matching chips. Attack lunge shipped in v0.60.0.
@@ -151,7 +151,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.101.0 — Wind 7: the season in the air (3D, `seasonAir`, `SEASON_AIR`): sap-gold motes over the grass in the
   Sapwake, ash flakes drifting down in the Cinderwane, a fine wind-slanted drizzle in the Greyrun, a light windless
   snowfall in the Stillwhite; half as much below high quality, none at quality 0.
-- [ ] Wind 8: puddle ripples on roads in the Greyrun drizzle, a thin frost tint on the grass in the Stillwhite.
+- [ ] (claimed: local 2026-12-14) Wind 8: puddle ripples on roads in the Greyrun drizzle, a thin frost tint on the grass in the Stillwhite.
 - [x] v0.78.0 — Dungeon props in 3D: strapped chests whose lid flips open, stone steps for the way up, a round rune
   gate over the way down (glows once the warden falls), the entrance's standing stones (render/delveprops.ts; holes
   and the seal stay on the ground layer, labels are 2D text). Below ground the carried torch casts the shadows (a

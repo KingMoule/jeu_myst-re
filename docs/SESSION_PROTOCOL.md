@@ -52,6 +52,9 @@ Spread each session's items over them, and say in the DEVLOG which one each item
 NIGHT mode: every session includes at least one item from 3 or 4 (alternate them), plus QA and Polish.
 A local `/dev` session may run at the same time (it usually takes the graphics/FPS work that needs a real browser):
 rebase before merging; version and docs conflicts are expected and easy.
+Claims: a roadmap item starting with `(claimed: local <date>)` is being built by the local session or its subagents.
+Skip it (pick another item) unless the claim is more than 24 hours old; the local session removes the mark when it
+ships. Two sessions doing the same item cost the owner's plan twice (it happened with Perf 3e).
 
 ### Polish lane (owner request, 2026-12-14: constant improvement of the graphics, the UI/UX and the general look)
 - Every session ships polish. Graphics: 3D models, lighting, materials, effects, animation, camera feel. UI/UX: panel
