@@ -88,6 +88,13 @@ export function decodeSrgbMap(sh: { fragmentShader: string }) {
   );
 }
 
+/** The water's light dashes: a cool white by day that takes the sun's warmth at dusk and dawn (`out` is set). */
+export function glintColor(out: THREE.Color, sun: THREE.Color): THREE.Color {
+  const m = Math.max(sun.r, sun.g, sun.b, 1e-3);
+  // the sun's hue at full brightness, then halfway toward the cool day glint
+  return out.setRGB(0.75 + (sun.r / m - 0.75) * 0.6, 0.86 + (sun.g / m - 0.86) * 0.6, 1.0 + (sun.b / m - 1.0) * 0.6);
+}
+
 /**
  * Marks an object (and with `deep` all of its children) as never moving again: its matrix is composed once now instead
  * of by three.js every frame. Only for things whose position, rotation and scale are set before this call and kept.
@@ -355,6 +362,7 @@ uniform vec3 uMurkDeep;
 uniform vec3 uColdShallow;
 uniform vec3 uColdDeep;
 uniform vec2 uWaterOn; // 1 once the shore field is built, night (0..1)
+uniform vec3 uGlint; // the light dashes' colour: the sun's (warm at dusk)
 varying vec2 vShoreP;
 `;
 /**
@@ -392,8 +400,10 @@ if (uWaterOn.x > 0.5) {
   float seed = fract(sin(dot(dash, vec2(12.9898, 78.233))) * 43758.5453);
   float ph = fract(wt * 0.15 + seed * 7.0);
   float glint = step(0.975, seed) * smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.22, 0.36, ph)) * smoothstep(0.3, 0.7, wDeep) * (1.0 - 0.7 * wMurk);
-  diffuseColor.rgb = mix(wc, vec3(0.75, 0.86, 1.0), glint * 0.5) * (1.0 - 0.5 * uWaterOn.y); // the moon's blue light would light it up
+  diffuseColor.rgb = mix(wc, uGlint, glint * 0.5) * (1.0 - 0.5 * uWaterOn.y); // the moon's blue light would light it up
   diffuseColor.a = mix(0.55 + 0.2 * wMurk, 0.9, wDeep);
+  // past the map's edge there is no lakebed under the sheet: open water there is opaque (no seam at the edge)
+  if (any(lessThan(vShoreP, vec2(0.0))) || any(greaterThan(vShoreP, uShoreSize))) diffuseColor.a = 1.0;
 }
 `;
 const FOAM_FRAG = `
@@ -605,6 +615,7 @@ export class World3D {
     uMurkDeep: { value: new THREE.Color('#24463c') },
     uColdShallow: { value: new THREE.Color('#86aebb') },
     uColdDeep: { value: new THREE.Color('#1d3550') },
+    uGlint: { value: new THREE.Color(0.75, 0.86, 1.0) },
     uWaterOn: { value: new THREE.Vector2() },
   };
   /** Lava: glowing ground (shared by every lava chunk's shader), warm lights over the pools near the view, embers. */
@@ -919,6 +930,7 @@ export class World3D {
     this.sun.shadow.autoUpdate = !torchShade;
     this.sun.intensity = torchShade ? 0 : delve ? 0.25 : day ? day.sun : 2.3;
     this.setColor(this.sun.color, day?.sunColor ?? '#fff1dc');
+    glintColor(this.foamU.uGlint.value, this.sun.color);
     this.hemi.intensity = delve ? (torchShade ? 0.4 : 0.6) : day ? day.hemi : 1.15;
     this.setColor(this.hemi.color, day?.sky ?? '#dcecff');
     this.setColor(this.hemi.groundColor, day?.ground ?? '#4f4434');
