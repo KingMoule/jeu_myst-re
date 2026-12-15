@@ -1,0 +1,213 @@
+import { MAT } from '../data/items';
+import { BOONS } from '../data/items';
+import { RNG } from '../core/rng';
+import { dist, fmtGold } from '../core/util';
+import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
+import type { Game } from './game';
+import type { GameState } from './state';
+import type { LandmarkSite } from './world';
+
+/**
+ * Landmarks 3: the old realm's ruins and the moon over the standing stones.
+ *
+ * Ruins: each broken-pillar site (World.ruins) may be searched once per realm day (world time). The roll is a pure
+ * function of the realm seed, the site and the day (its own RNG stream), so reloading never rerolls a search and the
+ * sim's streams are untouched. Most days turn up a little coin and goods of the zone's tier; now and then a Graven
+ * Lintel-Shard (ruin_relic), and the odds of that climb with every dry search.
+ *
+ * The moon: a deterministic cycle on the same wall clock as the day/night light (render/daylight.ts): one night in
+ * MOON_CYCLE is a full moon. On a full-moon night the stone rings (World.rings) glow brighter, and the player who
+ * stands within one receives the Moonlit Vigil boon, once per full moon.
+ */
+
+/** One realm day of world time: each ruin can be searched once per day. */
+export const RUIN_DAY = 86400;
+/** Base chance of the rare find, plus RELIC_PITY per dry search before it (capped at RELIC_MAX). */
+export const RELIC_BASE = 0.06;
+export const RELIC_PITY = 0.035;
+export const RELIC_MAX = 0.5;
+/** How close (tiles) the player must stand to a ruin's centre to search it. */
+export const RUIN_REACH = 2.3;
+/** Wall-clock days (DAY_CYCLE_MS each) in one cycle of the moon; the moon is full on day FULL_AGE of the cycle. */
+export const MOON_CYCLE = 6;
+export const FULL_AGE = 3;
+/** The part of the day the full moon is up (dusk to the edge of dawn, see daylight.ts DAY_KEYS). */
+export const MOON_RISE = 0.64;
+export const MOON_SET = 0.98;
+/** Within this many tiles of a ring's centre counts as standing in the ring (the stones stand ~2.6 out). */
+export const RING_REACH = 3.2;
+export const MOON_BOON = 'boon_moonvigil';
+
+export interface RuinsSave {
+  /** Ruin index (World.ruins) -> realm day it was last searched. */
+  d: Record<string, number>;
+  /** Searches since the last rare find (bad-luck protection). */
+  dry: number;
+  /** Total searches and rare finds. */
+  n: number;
+  relics: number;
+  /** Index of the last full moon whose boon the player received. */
+  moon?: number;
+}
+
+export function ensureRuins(s: GameState): RuinsSave {
+  if (!s.ruins || typeof s.ruins !== 'object') s.ruins = { d: {}, dry: 0, n: 0, relics: 0 };
+  const r = s.ruins;
+  if (!r.d || typeof r.d !== 'object') r.d = {};
+  for (const k in r.d) if (!Number.isFinite(r.d[k])) delete r.d[k];
+  if (!(r.dry >= 0)) r.dry = 0;
+  if (!(r.n >= 0)) r.n = 0;
+  if (!(r.relics >= 0)) r.relics = 0;
+  if (r.moon !== undefined && !Number.isFinite(r.moon)) delete r.moon;
+  return r;
+}
+
+export const realmDay = (t: number) => Math.floor(Math.max(0, t) / RUIN_DAY);
+
+/** World seconds until the next realm day starts. */
+export const untilNextDay = (t: number) => RUIN_DAY - (Math.max(0, t) % RUIN_DAY);
+
+export function ruinSearched(g: Game, i: number): boolean {
+  return g.s.ruins?.d[i] === realmDay(g.now);
+}
+
+/** The ruin whose pillars or centre are at tile (tx, ty), if any (index into World.ruins). */
+export function ruinAt(g: Game, tx: number, ty: number): number {
+  const list = g.world.ruins ?? [];
+  for (let i = 0; i < list.length; i++) if (Math.abs(list[i].x - tx) <= 1 && Math.abs(list[i].y - ty) <= 1) return i;
+  return -1;
+}
+
+/** What a search of ruin `i` on `day` turns up: a pure roll (seed, site, day) with the given dry streak. */
+export function rollRuin(seed: number, i: number, day: number, z: number, dry: number) {
+  const r = new RNG((seed ^ 0x7a11c3 ^ Math.imul(i + 1, 0x9e3779b1) ^ Math.imul(day + 1, 0x85ebca6b)) >>> 0);
+  r.next();
+  const tier = Math.max(2, Math.min(4, z));
+  const chance = Math.min(RELIC_MAX, RELIC_BASE + RELIC_PITY * dry);
+  const relic = r.next() < chance;
+  const gold = tier * r.int(12, 28);
+  const pool = RUIN_GOODS[tier] ?? RUIN_GOODS[2];
+  const pick = pool[Math.floor(r.next() * pool.length)];
+  const qty = r.int(pick.q[0], pick.q[1]);
+  return { relic, gold, mat: pick.id, qty };
+}
+
+/** Modest finds by tier: the goods an older realm's cellar might still hold. */
+const RUIN_GOODS: Record<number, { id: string; q: [number, number] }[]> = {
+  2: [
+    { id: 'ore_iron', q: [2, 4] },
+    { id: 'essence', q: [1, 2] },
+    { id: 'herb_mirewort', q: [2, 4] },
+    { id: 'bar_iron', q: [1, 1] },
+  ],
+  3: [
+    { id: 'ore_cobalt', q: [2, 3] },
+    { id: 'essence', q: [2, 3] },
+    { id: 'herb_emberthistle', q: [2, 3] },
+    { id: 'bar_cobalt', q: [1, 1] },
+  ],
+  4: [
+    { id: 'ore_star', q: [1, 3] },
+    { id: 'essence', q: [2, 4] },
+    { id: 'herb_rimebell', q: [1, 3] },
+  ],
+};
+
+/** Search ruin `i` (the player must be standing by it). */
+export function searchRuin(g: Game, i: number): 'found' | 'relic' | 'done' | 'far' | 'none' {
+  const site = g.world.ruins?.[i];
+  if (!site || g.delve) return 'none';
+  if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > RUIN_REACH) return 'far';
+  const save = ensureRuins(g.s);
+  const day = realmDay(g.now);
+  if (save.d[i] === day) {
+    const h = Math.ceil(untilNextDay(g.now) / 3600);
+    g.toast(`You have already searched these ruins today. Come back in ${h}h.`, '#cccccc');
+    return 'done';
+  }
+  const res = rollRuin(g.s.seed, i, day, site.z, save.dry);
+  save.d[i] = day;
+  save.n++;
+  g.p.gold += res.gold;
+  g.ledger('in', 'ruins', res.gold);
+  g.giveMat('player', res.mat, res.qty);
+  g.addFx('levelup', site.x + 0.5, site.y + 0.5);
+  g.float(site.x + 0.5, site.y - 0.4, `+${res.gold}g`, '#ffd47a');
+  if (res.relic) {
+    save.dry = 0;
+    save.relics++;
+    g.giveMat('player', 'ruin_relic', 1);
+    g.toast(`Under a fallen lintel: a ${MAT.ruin_relic.name}!`, '#ffcf6a');
+    g.say('', `You unearth a [${MAT.ruin_relic.name}] in the old-realm ruins.`, 'loot', '#ffcf6a');
+    g.emit('sfx', 'rare');
+  } else {
+    save.dry++;
+    g.toast(`You search the ruins: ${fmtGold(res.gold)} and ${res.qty} ${MAT[res.mat].name}.`, '#e8d8a8');
+    g.emit('sfx', 'pickup');
+  }
+  g.emit('inv');
+  return res.relic ? 'relic' : 'found';
+}
+
+// ------------------------------------------------------------------ the moon
+
+const moonDay = (nowMs: number) => Math.floor(nowMs / DAY_CYCLE_MS);
+/** Day of the moon's cycle (0..MOON_CYCLE-1); FULL_AGE is the full moon. */
+export const moonAge = (nowMs = Date.now()) => ((moonDay(nowMs) % MOON_CYCLE) + MOON_CYCLE) % MOON_CYCLE;
+/** Which full moon this is (one per cycle). */
+export const moonIndex = (nowMs = Date.now()) => Math.floor(moonDay(nowMs) / MOON_CYCLE);
+export const isFullMoon = (nowMs = Date.now()) => moonAge(nowMs) === FULL_AGE;
+/** A full moon is up: the full-moon day, between moonrise and moonset. */
+export function isFullMoonNight(nowMs = Date.now()): boolean {
+  if (!isFullMoon(nowMs)) return false;
+  const ph = dayPhase(nowMs);
+  return ph >= MOON_RISE && ph < MOON_SET;
+}
+/** Nights until the next full moon (0 = tonight). */
+export const nightsToFull = (nowMs = Date.now()) => (FULL_AGE - moonAge(nowMs) + MOON_CYCLE) % MOON_CYCLE;
+
+/** A short line about the moon, for the standing stones' hover badge. */
+export function moonLine(nowMs = Date.now()): string {
+  if (isFullMoonNight(nowMs)) return 'The moon is full: stand within the ring';
+  const n = nightsToFull(nowMs);
+  if (n === 0) return 'The moon will rise full tonight';
+  return `Full moon in ${n} night${n > 1 ? 's' : ''}`;
+}
+
+/** The ring the player stands in, if any. */
+export function ringAt(g: Game, x: number, y: number): LandmarkSite | undefined {
+  return (g.world.rings ?? []).find((r) => dist(x, y, r.x + 0.5, r.y + 0.5) <= RING_REACH);
+}
+
+/** Per game (two games in one page must not share these): the last check time and the last moon announced. */
+const moonSeen = new WeakMap<Game, { check: number; announced: number }>();
+
+/** Per-frame (throttled): the full moon's announcement and the boon for standing within a ring. */
+export function moonTick(g: Game, nowMs = Date.now(), force = false): boolean {
+  if (g.delve) return false;
+  let seen = moonSeen.get(g);
+  if (!seen) moonSeen.set(g, (seen = { check: -1, announced: -1 }));
+  if (!force && Math.abs(g.now - seen.check) < 1) return false;
+  seen.check = g.now;
+  if (!isFullMoonNight(nowMs)) return false;
+  const idx = moonIndex(nowMs);
+  if (seen.announced !== idx) {
+    seen.announced = idx;
+    g.system('The moon rises full. Out in the wilds, the standing stones are singing.', '#cfe6ff');
+  }
+  const save = ensureRuins(g.s);
+  if (save.moon === idx || !ringAt(g, g.p.x, g.p.y)) return false;
+  save.moon = idx;
+  const b = BOONS[MOON_BOON];
+  const list = (g.p.tonics ??= []).filter((t) => t.id !== MOON_BOON);
+  list.push({ id: MOON_BOON, until: g.now + b.buff.dur });
+  g.p.tonics = list;
+  g.recalc();
+  g.addFx('heal', g.p.x, g.p.y);
+  g.float(g.p.x, g.p.y - 1, b.name, b.color, true);
+  g.toast(`${b.name}: +${b.buff.value}% experience for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
+  g.system('Moonlight pools within the ring of stones and settles on your shoulders.', '#cfe6ff');
+  g.emit('sfx', 'levelup');
+  g.emit('equip');
+  return true;
+}

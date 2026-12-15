@@ -1,7 +1,8 @@
+import type { RuinsSave } from './ruins';
 import type { FavorSave } from './favors';
 import type { GuildsSave } from './guilds';
 import type { InvEntry, Item, Slot, StatId } from '../data/items';
-import { MAT } from '../data/items';
+import { tonicDef } from '../data/items';
 import type { Personality } from '../data/names';
 import type { SkillId } from '../data/skills';
 import { SKILLS, levelForXp } from '../data/skills';
@@ -294,6 +295,8 @@ export interface GameState {
   granary?: GranaryState;
   /** Monster camps on their respawn timer: camp index -> world time it is held again (optional; camps.ts). */
   camps?: Record<string, number>;
+  /** Old-realm ruin searches and the stone rings' full-moon boon (optional; ruins.ts ensureRuins). */
+  ruins?: RuinsSave;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }
@@ -366,7 +369,7 @@ export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): S
 /** Apply active tonics on top of computed stats (mutates and returns `st`). */
 export function applyTonics(st: Stats, tonics: ActiveTonic[] | undefined, now: number): Stats {
   for (const t of tonics ?? []) {
-    const b = MAT[t.id]?.buff;
+    const b = tonicDef(t.id)?.buff;
     if (!b || t.until <= now) continue;
     if (b.stat === 'dmgPct') st.dmg *= 1 + b.value / 100;
     else if (b.stat === 'armorPct') st.armor = st.armor * (1 + b.value / 100) + b.value / 5;

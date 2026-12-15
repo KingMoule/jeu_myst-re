@@ -7,7 +7,7 @@ import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
 import { dayPhase } from '../render/daylight';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
-import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
+import { AFFIXES, BASE, BUFF_LABELS, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
@@ -517,7 +517,7 @@ export class UI {
     html += `<div class="slot-ab ${pots ? '' : 'locked'}" data-pot="1" data-tip="${ptip}" style="margin-left:4px"><span class="key">E</span>🧪<span class="q">${pots}</span>${pcd > 0 ? `<div class="cd">${pcd.toFixed(pcd < 3 ? 1 : 0)}</div>` : ''}</div>`;
     // active tonics: icon + time left
     for (const t of g.p.tonics ?? []) {
-      const m = MAT[t.id];
+      const m = tonicDef(t.id);
       if (!m?.buff || t.until <= g.now) continue;
       const left = t.until - g.now;
       const btip = this.regTip(() => `<div class="nm" style="color:${m.color}">${m.name}</div><div class="good">${BUFF_LABELS[m.buff!.stat].replace('{v}', String(m.buff!.value))}</div><div class="dim">${fmtDuration(t.until - g.now)} left</div>`);
@@ -1384,6 +1384,7 @@ export class UI {
       ['Food', ['food_minnow', 'food_trout', 'food_pike', 'food_glow']],
       ['Monster parts', ['hide', 'essence', 'cinder', 'frost_shard', 'rift_ember']],
       ['The Hollow Stair', ['warden_shard', 'sigil_gloam', 'sigil_thorn', 'sigil_gilt']],
+      ['Old-realm ruins', ['ruin_relic']],
     ];
     const list = groups
       .map(

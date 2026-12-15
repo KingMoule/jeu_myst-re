@@ -1,6 +1,6 @@
 import { RNG } from '../core/rng';
 import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
-import { BASE, MAT, RARITY_COLORS, RARITY_NAMES, type InvEntry, type Item, type Slot } from '../data/items';
+import { BASE, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
 import { MONSTER, ZONES, monsterStats, type MonsterDef } from '../data/monsters';
 import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
 import { playerKnowsRecipe } from './contracts';
@@ -21,6 +21,7 @@ import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type Elit
 import { onWorldBossDeath, worldBossTick } from './worldboss';
 import { onRaiderDeath, raidTick } from './raids';
 import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
+import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
@@ -145,6 +146,7 @@ export type PlayerAction =
   | { type: 'craft'; recipe: Recipe; left: number; timer: number }
   | { type: 'loot'; loot: GroundLoot }
   | { type: 'snare'; warren: Warren }
+  | { type: 'ruin'; ruin: number }
   | null;
 
 export interface Ability {
@@ -735,6 +737,18 @@ export class Game {
       }
       return;
     }
+    // old-realm ruins? (a day's search among the pillars)
+    const ri = ruinAt(this, tx, ty);
+    if (ri >= 0) {
+      const site = this.world.ruins[ri];
+      this.action = { type: 'ruin', ruin: ri };
+      if (dist(this.p.x, this.p.y, site.x + 0.5, site.y + 0.5) <= RUIN_REACH) this.path = [];
+      else if (!this.walkTo(site.x, site.y)) {
+        this.toast("Can't reach that.", '#ff8080');
+        this.action = null;
+      }
+      return;
+    }
     // station?
     const st = this.world.stations.find((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h);
     if (st) {
@@ -884,9 +898,9 @@ export class Game {
   private tickTonics() {
     const list = this.p.tonics;
     if (!list || !list.length) return;
-    const left = list.filter((t) => t.until > this.now && MAT[t.id]?.buff);
+    const left = list.filter((t) => t.until > this.now && tonicDef(t.id)?.buff);
     if (left.length === list.length) return;
-    for (const t of list) if (!left.includes(t) && MAT[t.id]) this.toast(`${MAT[t.id].name} wore off.`, '#cccccc');
+    for (const t of list) if (!left.includes(t) && tonicDef(t.id)) this.toast(`${tonicDef(t.id)!.name} wore off.`, '#cccccc');
     this.p.tonics = left;
     this.recalc();
     this.emit('equip');
@@ -1232,6 +1246,7 @@ export class Game {
     raidTick(this, dt);
     campTick(this, dt);
     seasonTick(this);
+    moonTick(this);
     delveSimTick(this, dt);
     this.history.tick();
   }
@@ -1288,6 +1303,12 @@ export class Game {
         if (!this.path.length) {
           this.action = null;
           tendWarren(this, a.warren.i);
+        }
+        break;
+      case 'ruin':
+        if (!this.path.length) {
+          this.action = null;
+          searchRuin(this, a.ruin);
         }
         break;
       case 'station':

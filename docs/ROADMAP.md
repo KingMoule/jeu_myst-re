@@ -70,7 +70,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   hovering a signpost names its ways (back to town, out to the next zone with its level range; `render/signposts.ts`).
   Zone 4's display name became "The Whitewold" (the old one was too close to another game's; the id is unchanged).
 - [x] v0.97.1 — QA: signposts kept off nodes/spawners/camps/stations; warded elite shield fix.
-- [ ] Landmarks 3: ruins with a rare find (a once-a-day search), a stone ring that does something on a full moon.
+- [x] v0.112.0 — Landmarks 3: searchable old-realm ruins (once a realm day per site, rare Graven Lintel-Shard), a
+  deterministic moon; on full-moon nights the stone rings glow and grant Moonlit Vigil (+20% XP, 30 min) once per moon.
+- [ ] Landmarks 4: adventurers visit ruins and full-moon rings (chat from real events); visual-check the full-moon
+  glow (`__renderer.moonOverride = true`) in 3D and classic 2D; more relic uses.
 
 ## Parked (owner decision: do NOT start until the owner says so)
 - [ ] Shared world with a few friends. The owner picked this option on 2026-12-14, for later: one authoritative world
