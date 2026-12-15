@@ -175,7 +175,7 @@ import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite,
 import { signpostAt, signpostWays } from './signposts';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { PLACE } from '../data/places';
-import { beaconLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
+import { beaconLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
 import { FIRE_LIGHT_H, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
 import { OUTPOST_NAME } from '../data/outpost';
@@ -190,9 +190,9 @@ const LOOKOUT_FACE: VoxelOpts = { maxHalf: 1, flat: true };
 const LOOKOUT_SLAB: VoxelOpts = { maxHalf: 7, flat: true };
 const LOOKOUT_ROOF_VOX: VoxelOpts = { maxHalf: 9, flat: true };
 /** Deeper voxel models for the places that are more than a board: a boat's hull, a forge's hearth, a boulder. */
-const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true } };
+const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true }, lantern: { maxHalf: 2 } };
 /** The size of a place's ground shadow. */
-const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3 };
+const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9 };
 /** A landmark's omen motes (3D): per second while its threat is abroad (before the quality scale), and their colours. */
 const OMEN_MOTES = 3;
 const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), new Color('#9a5aff')], boss: [new Color('#ff7846'), new Color('#ffc070'), new Color('#ff4a2a')] };
@@ -1865,6 +1865,7 @@ export class Renderer implements Host3D {
       case 'page':
       case 'beacon':
       case 'harp':
+      case 'lantern':
         return this.drawPlace(kind, x, y);
       case 'stake': {
         // the stockade's palisade (outpost.ts): in 3D a side wall is the same run of trunks turned along it
@@ -1905,7 +1906,20 @@ export class Renderer implements Host3D {
     }
     if (kind === 'forge') this.forgeLight(site, x, y);
     if (kind === 'beacon') this.beaconLight(site, x, y);
+    if (kind === 'lantern') this.lanternLight(site, x, y);
     this.omenLight(site, x, y);
+  }
+
+  /** The Stilt Lantern once lit: a small green-gold light at its crook (a real light in 3D), stronger at night. */
+  private lanternLight(site: PlaceSite, x: number, y: number) {
+    if (!lanternLit(this.g)) return;
+    const cx = x + 0.5 + 0.2;
+    const by = y + 0.95;
+    const h = 1.45;
+    const flick = 0.9 + Math.sin(this.t * 5.3 + x) * 0.07;
+    if (this.three) this.three.lamp(cx, by - 0.05, h, '#e8f08a', 0.9 * flick, true);
+    const [sx, sy] = this.worldToScreen(cx, by - 0.05, h);
+    this.glows.push({ x: sx, y: sy, r: this.scale * (1.1 + 0.7 * this.night) * flick, rgb: '220,240,140', k: 0.5 + 0.6 * this.night });
   }
 
   /** The Old Beacon's fire once lit (or flaring for an omen): a real fire light and a column of smoke in 3D, a glow. */

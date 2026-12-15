@@ -1602,3 +1602,10 @@
 ## v0.146.2 — 2026-12-15 — Polish: the HUD XP bar (cloud session, built by a subagent)
 - Owner priority 2 (UI/UX, feedback on actions). The HUD XP bar glints when xp lands, its label carries the skill's
   icon, and its tooltip gives the exact xp to the next level.
+
+## v0.147.0 — 2026-12-15 — Content: First hours 5, the Stilt Lantern and lasting omens (cloud session, built by a subagent)
+- Owner priority 1 (map, landmarks, first hours). A new landmark in the Mirefen's far reaches (world gen step 22, own
+  random stream): the Stilt Lantern, scraped, filled with Mirewort and lit over three real days (a lampwright's tale; its
+  light points to the Drowned Shrine), then trimmed daily for "Lampwright's Path" (+8% xp, 20 min) and a read on what is
+  abroad. Adventurers visit it; it reacts to omens. Goal "A Light in the Fen" after the ferryman.
+- Unread omens now survive a reload (optional `places.om`, repaired on load, no version bump). tests/firsthours5.test.ts.

@@ -1,6 +1,6 @@
 import type { Game } from './game';
 import { countMat } from './inventory';
-import { beaconLit, placeFound } from './places';
+import { beaconLit, lanternLit, placeFound } from './places';
 import { outpostFound } from './outpost';
 import { CLAIM_COST } from '../data/homestead';
 import { INV_SIZE } from './state';
@@ -63,6 +63,8 @@ export const GOALS: Goal[] = [
   { id: 'virtue', title: 'Worn Virtue', hint: "Wear a talisman you carved yourself: each one keeps its trophy's virtue. Rings and amulets have their own slots.", reward: 60, requires: 'talisman', after: 'talisman', check: (g) => TALISMAN_SLOTS.some((s) => !!g.p.equip[s]?.virtue && g.p.equip[s]!.crafter === g.p.name) },
   // First hours 3: the outer zones' places, slotted in where a mid-level character first walks into those zones
   { id: 'ferryman', title: "The Ferryman's Satchel", hint: 'A half-sunk skiff lies by the water somewhere in the Mirefen. See what its ferryman left aboard.', reward: 60, requires: 'mire', after: 'mire', check: (g) => placeFound(g, 'mf_skiff') },
+  // First hours 5: the Stilt Lantern, out in the fen's far reaches, after the ferryman's satchel
+  { id: 'lantern', title: 'A Light in the Fen', hint: 'A dead lantern stands on stilts in the far reaches of the Mirefen. Find it and light it again: it takes three days of work and a few handfuls of Mirewort.', reward: 120, requires: 'mire', after: 'ferryman', check: (g) => lanternLit(g) },
   { id: 'embers', title: 'Reading the Embers', hint: 'Somewhere in the Ashen Reach a smith\'s forge still smoulders. Find it and read its embers (Combat 27+ advised).', reward: 120, requires: 'mire', after: 'colossus', check: (g) => placeFound(g, 'ar_forge') },
   { id: 'beacon', title: 'The Last Beacon', hint: 'A cold signal beacon stands on a hill somewhere in the Ashen Reach. Find it and light it again: it will want Ashwood Logs, and a live Cinder Core from the beasts of the Reach.', reward: 150, requires: 'mire', after: 'embers', check: (g) => beaconLit(g) },
   // Outpost 1: the stockade out in the Mirefen, once the fen is open to the player

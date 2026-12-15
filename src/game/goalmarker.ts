@@ -32,6 +32,7 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   tan: { station: 'tannery' },
   satchel: { station: 'tannery' },
   ferryman: { spot: 'mf_skiff' },
+  lantern: { spot: 'mf_lantern' },
   embers: { spot: 'ar_forge' },
   beacon: { spot: 'ar_beacon' },
   outpost: { spot: 'outpost' },

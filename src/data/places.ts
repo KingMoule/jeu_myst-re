@@ -8,7 +8,7 @@
 import type { MonsterDef } from './monsters';
 
 /** The decor piece standing at a place (drawn by render/places.ts). */
-export type PlaceKind = 'lookout' | 'cairn' | 'stump' | 'den' | 'shrine' | 'skiff' | 'forge' | 'frozen' | 'page' | 'beacon' | 'harp';
+export type PlaceKind = 'lookout' | 'cairn' | 'stump' | 'den' | 'shrine' | 'skiff' | 'forge' | 'frozen' | 'page' | 'beacon' | 'harp' | 'lantern';
 
 export interface PlaceDef {
   id: string;
@@ -32,6 +32,11 @@ export interface PlaceDef {
    * lodge, the stockade, the croft, the tannery, the haunts, the road campsites) moves for it.
    */
   late?: boolean;
+  /**
+   * First hours 5: placed by world gen step 22 (its own stream, after the outer haunts), by the same rules as the late
+   * places, so that nothing before it moves.
+   */
+  last?: boolean;
 }
 
 export const PLACES: PlaceDef[] = [
@@ -50,6 +55,8 @@ export const PLACES: PlaceDef[] = [
   // First hours 4: a second landmark in the Ashen Reach, another in the Whitewold (placed last: world gen step 20)
   { id: 'ar_beacon', kind: 'beacon', name: 'The Old Beacon', zone: 3, ring: [68, 85], late: true, hint: 'A cold signal beacon, choked with ash. Click to look closer', spent: 'The beacon burns. Tend it again tomorrow' },
   { id: 'ww_harp', kind: 'harp', name: 'The Windharp', zone: 4, ring: [90, 120], late: true, hint: 'Snapped strings rattle in the wind. Click to look closer', spent: 'The strings hum on without you. Listen again tomorrow' },
+  // First hours 5: a landmark in the Mirefen's far reaches (placed after everything: world gen step 22)
+  { id: 'mf_lantern', kind: 'lantern', name: 'The Stilt Lantern', zone: 2, ring: [58, 72], last: true, hint: 'A dark lantern on a stilted pole. Click to look closer', spent: 'The lantern burns low and steady. Trim it again tomorrow' },
 ];
 
 /** The wild zone a place stands in. */
@@ -74,6 +81,37 @@ export const PLACE_LORE: Record<string, string> = {
     'The Old Beacon: an iron fire-basket on a stone plinth, the last of a chain that once ran hill to hill across the Reach. When raiders came down from the ridges, each warden lit the next, and the valleys had an hour of warning.',
   ww_harp:
     'The Windharp: two antler-crowned posts on a bare ridge with a sounding-board between them, strung with hide. The herders of the Whitewold built it so that anyone lost in a whiteout could walk toward its note. Three of its six strings hang snapped.',
+  mf_lantern:
+    "The Stilt Lantern: a tin lantern hung from a crooked pole, the pole sunk on three stilts into the far mud of the fen. The reed-cutters' lampwright set it here so that anyone caught out in the fog could find the dry path home. Its panes are green with moss, its well long dry.",
+};
+
+/**
+ * The Stilt Lantern (First hours 5): scraped, filled and lit on three different realm days (the fen's damp must
+ * leave the wick between each). Lit, it gives up the lampwright's tin and points across the water at the Drowned
+ * Shrine; from then on its wick may be trimmed once a day for Lampwright's Path, and its light shows what is really
+ * abroad in the Mirefen.
+ */
+export const LANTERN_STAGES = 3;
+/** What the second day's work wants: Mirewort burns slow and smokeless once dried. */
+export const LANTERN_OIL = { id: 'herb_mirewort', qty: 4 };
+export const LANTERN_GOLD = 110;
+export const LANTERN_GOODS: { id: string; qty: number }[] = [
+  { id: 'essence', qty: 2 },
+  { id: 'pot_heal_2', qty: 2 },
+];
+export const LANTERN_BOON = 'boon_lantern';
+/** Each day's work ({dir}: toward the Drowned Shrine, on the last). */
+export const LANTERN_TALE = [
+  "You scrape the moss off the panes with your thumbnail. Scratched into the tin frame, in a cramped hand: 'HESK MADE ME. HESK KEEPS ME. IF HESK IS LATE, KEEP ME YOURSELF.' The wick is black and sodden; it will want a day to dry before it takes oil.",
+  "You pack the well with dried Mirewort the way the cutters did, leaf over leaf. Wedged under the well you find a tally of notches, one for every cutter the lantern brought home. The last notch is only half cut. The wick must drink the oil overnight.",
+  "The wick takes the flame on the first try and the panes throw a green-gold light over the water. Far off, the fog thins in a line, as if the light were laying a path, and at the end of it something answers: the old shrine's bell, {dir}. Under the lantern's foot, where Hesk's tally ends, a little tin box has waited for whoever finished the count.",
+];
+/** What the lit lantern shows when trimmed (real things only; {dir} a compass word from the lantern). */
+export const LANTERN_VIEW = {
+  rift: 'The flame leans hard and burns violet at the edges: a rift is open, to the {dir}.',
+  boss: 'The panes rattle in their frame. {boss} is abroad, to the {dir}.',
+  camp: 'The light catches on spear-tips in the reeds: the {camp} still holds the fen, to the {dir}.',
+  calm: "The light lies flat and steady on the water. Nobody is lost out there tonight.",
 };
 
 /** The Ferryman's Skiff: a one-off per character (Mirefen goods, and his note points out the shrine). */
@@ -235,6 +273,7 @@ export const PLACE_VISIT: Record<string, string> = {
   ww_sleeper: 'Paying respects to the Sleeper in the Snow',
   ar_beacon: 'Keeping watch by the Old Beacon',
   ww_harp: 'Listening to the Windharp',
+  mf_lantern: 'Trimming the Stilt Lantern',
 };
 /** Said from the lookout when there is something real to see. */
 export const LOOKOUT_LINES = {
@@ -367,7 +406,7 @@ export const FORGE_SEASON_BOON = { season: 'cinderwane', boon: 'boon_forge_cw' }
  * close, it reacts (a glow, a line of lore); once the threat has passed it can be read once for a boon, a stronger
  * one if you helped beat it.
  */
-export const OMEN_SITES = ['gw_cairn', 'mf_shrine', 'ar_forge', 'ar_beacon', 'ww_sleeper', 'ww_harp'];
+export const OMEN_SITES = ['gw_cairn', 'mf_shrine', 'ar_forge', 'ar_beacon', 'ww_sleeper', 'ww_harp', 'mf_lantern'];
 export const OMEN_RANGE = 24;
 /** How long (world seconds) a passed omen can still be read. */
 export const OMEN_AFTER = 1200;
@@ -399,6 +438,10 @@ export const OMEN_LORE: Record<string, { rift: string; boss: string }> = {
     rift: 'The Windharp shrieks on all its strings at once, violet light running up them like frost: a rift, near.',
     boss: 'The Windharp booms, low and long, as {boss} crosses the ridge near it.',
   },
+  mf_lantern: {
+    rift: 'The Stilt Lantern swings on its pole with no wind to move it, and its panes go violet: a rift has opened nearby.',
+    boss: 'The Stilt Lantern gutters and flares as {boss} wades the fen nearby. The water around its stilts shivers in rings.',
+  },
 };
 /** Reading a passed omen ({place}, {threat}). */
 export const OMEN_READ = {
@@ -420,6 +463,10 @@ export const HARP_LINES = {
   whole: ['Stood by the windharp in the Whitewold. You can hear it halfway down the ridge.', 'Somebody restrung the old windharp. Never thought I would hear it play.', 'The windharp sounds different every season. Went up to hear it again.'],
   broken: ['That windharp up in the Whitewold is missing strings. It sounds like a wolf with a cough.', 'Tied a rag on the windharp post for luck. Herders used to do that.'],
 };
+export const LANTERN_LINES = {
+  lit: ['Somebody lit the stilt lantern out at the far end of the fen. You can see it from the stockade.', 'Trimmed the old stilt lantern. Green light, smells of mirewort.', 'Walked out to the stilt lantern. There is a path through the fog where it shines.'],
+  dark: ['There is a dead lantern on stilts way out in the Mirefen. Moss on every pane.', "Found a lantern on a pole out past the reeds. Someone called Hesk scratched their name on it."],
+};
 /** An adventurer's deed after a visit to an outer place (profile; the Chronicle counts them). */
 export const PLACE_DEEDS: Record<string, string> = {
   mf_shrine: 'Cleared reeds at the Drowned Shrine.',
@@ -427,4 +474,5 @@ export const PLACE_DEEDS: Record<string, string> = {
   ww_sleeper: 'Paid respects to the Sleeper in the Snow.',
   ar_beacon: 'Kept watch by the Old Beacon.',
   ww_harp: 'Listened to the Windharp.',
+  mf_lantern: 'Trimmed the Stilt Lantern.',
 };

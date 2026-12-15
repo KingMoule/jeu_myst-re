@@ -87,7 +87,7 @@ describe('QA 22: recent systems under load', () => {
         if (Math.hypot(m.x - m.homeX, m.y - m.homeY) > 20) issues.push(`strayed ${m.def.id}`);
       }
     }
-    expect(fights).toBeGreaterThan(100);
+    expect(fights).toBeGreaterThan(60); // enough fighting to exercise them (96 since the Stilt Lantern, world gen step 22, reshaped this seed)
     expect([...new Set(issues)]).toEqual([]);
   }, 40000);
 

@@ -241,6 +241,8 @@ export const BOONS: Record<string, BoonDef> = {
   boon_harp_grey: { id: 'boon_harp_grey', name: 'Greyrun Lament', icon: '🎐', color: '#a8c4d8', buff: { stat: 'xpGain', value: 10, dur: 1200 } },
   boon_harp_still: { id: 'boon_harp_still', name: 'Stillwhite Hush', icon: '🎐', color: '#cfe8ff', buff: { stat: 'armorPct', value: 12, dur: 1200 } },
   // a landmark's omen (places.ts), read once the rift or the colossus near it has passed; stronger if you helped beat it
+  // the Stilt Lantern (places.ts, First hours 5): its wick trimmed once a realm day
+  boon_lantern: { id: 'boon_lantern', name: "Lampwright's Path", icon: '🏮', color: '#c8e08a', buff: { stat: 'xpGain', value: 8, dur: 1200 } },
   boon_omen: { id: 'boon_omen', name: 'Heeded Omen', icon: '🕯', color: '#d8b0ff', buff: { stat: 'ward', value: 6, dur: 900 } },
   boon_omen_kept: { id: 'boon_omen_kept', name: 'Kept Watch', icon: '🕯', color: '#ffd890', buff: { stat: 'xpGain', value: 15, dur: 1800 } },
 };

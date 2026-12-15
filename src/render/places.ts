@@ -7,7 +7,7 @@
  * the beacon fills with Ashwood and burns once lit (or flares on its own for an omen), the harp's strings come back.
  */
 import { MAT } from '../data/items';
-import { BEACON_FLAME, BEACON_FUEL, BEACON_LIT, HARP_STAGES, HARP_STRING, PLACE, SHRINE_STAGES, SLEEPER_PAGES } from '../data/places';
+import { BEACON_FLAME, BEACON_FUEL, BEACON_LIT, HARP_STAGES, HARP_STRING, LANTERN_OIL, LANTERN_STAGES, PLACE, SHRINE_STAGES, SLEEPER_PAGES } from '../data/places';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { CAIRN_TIERS, cairnDoneToday, cairnStones, omenReady, pagesFound, placeFound, placeOmen, placeStage, rootgrubber, usedToday, type Omen } from '../game/places';
@@ -507,6 +507,66 @@ export function harpSprite(strung: number, hum: 'rift' | 'boss' | '' = ''): HTML
   });
 }
 
+/**
+ * The Stilt Lantern: a crooked pole on three splayed stilts in fen water, a tin lantern hanging from its crook
+ * (16 x 30 px). `stage` 0: panes green with moss; 1: scraped clean (dark glass); 2: its well full of Mirewort; 3: lit.
+ * `flick` 0/1: the flame's two frames when lit (or glowing for an omen).
+ */
+const LANTERN_BOX = ['..h..', '.fFf.', 'fpppf', 'fpppf', 'fpppf', 'fwwwf', '.fff.'];
+export function lanternRows(stage: number, flick: number): string[] {
+  const W = 16;
+  const H = 30;
+  const g = grid(W, H);
+  // the pole, leaning a little, and its crook over to the right
+  for (let y = 2; y <= 23; y++) {
+    const x = y < 12 ? 4 : 3;
+    g[y][x] = 'P';
+    g[y][x + 1] = 'p';
+  }
+  for (let x = 4; x <= 12; x++) g[2][x] = x === 12 ? 'p' : 'P';
+  g[1][5] = 'P';
+  g[3][6] = 'p';
+  // a strip of red cloth knotted under the crook (the cutters' mark)
+  g[4][6] = 'r';
+  g[5][6] = 'r';
+  // the lantern
+  const lx = 9;
+  const ly = 3;
+  for (let y = 0; y < LANTERN_BOX.length; y++)
+    for (let x = 0; x < 5; x++) {
+      let c = LANTERN_BOX[y][x];
+      if (c === '.') continue;
+      if (c === 'p') c = stage === 0 ? ((x + y) % 2 ? 'm' : 'M') : stage >= LANTERN_STAGES ? (x === 2 && y === 3 ? (flick ? 'Y' : 'W') : 'L') : x === 2 && y === 3 ? 'k' : 'q';
+      if (c === 'w') c = stage >= 2 ? 'o' : 'f';
+      g[ly + y][lx + x] = c;
+    }
+  // stilts: three legs splayed into the mud, a cross-brace
+  for (let k = 0; k <= 5; k++) {
+    g[23 + k][Math.max(0, 3 - Math.floor(k / 2))] = 'P';
+    g[23 + k][4] = 'p';
+    g[23 + k][Math.min(W - 1, 5 + Math.floor(k / 2))] = 'P';
+  }
+  for (let x = 2; x <= 6; x++) g[25][x] = 'p';
+  // fen water around its feet, a few reeds
+  for (let x = 0; x < W; x++) g[H - 1][x] = x % 4 === 1 ? 'v' : 'V';
+  for (let x = 0; x < W; x++) if (x < 1 || x > 7) g[H - 2][x] = x % 3 === 0 ? 'v' : '.';
+  for (const [x, h] of [[11, 5], [13, 3], [14, 6], [9, 2]] as const) for (let y = H - 2 - h; y < H - 1; y++) g[y][x] = y === H - 2 - h ? 'R' : 'e';
+  return rowsOf(g);
+}
+export const LANTERNS = [0, 1, 2, 3].map((st) => lanternRows(st, 0));
+
+export function lanternSprite(stage: number, flick = 0, hum: 'rift' | 'boss' | '' = ''): HTMLCanvasElement {
+  const k = Math.max(0, Math.min(LANTERN_STAGES, stage | 0));
+  const f = k >= LANTERN_STAGES || hum ? flick & 1 : 0;
+  // an omen lights even a dark lantern's glass, in the threat's colour
+  const lit = k >= LANTERN_STAGES ? ['#e8f0a0', '#fff6c8', '#ffe070'] : ['#d8ecb0', '#fff6d0', '#f0e080'];
+  const pane = hum === 'rift' ? ['#c070ff', '#f0d0ff', '#e0a8ff'] : hum === 'boss' ? ['#ff6a3a', '#ffd0a0', '#ffa060'] : lit;
+  return fromMatrix(`place:lantern:${k}:${f}:${hum}`, () => (hum && k < LANTERN_STAGES ? lanternRows(LANTERN_STAGES, f) : lanternRows(k, f)), () => ({
+    P: '#4a3c2a', p: '#6a5638', r: '#a8402a', h: '#2a2a28', f: '#5a5e5a', F: '#7a807a', m: '#4a6a32', M: '#5e8040',
+    q: '#2a3a3e', k: '#3a4a4e', o: '#6fae5a', L: pane[0], W: pane[1], Y: pane[2], V: '#2e4a44', v: '#3e5e54', R: '#8a9a5a', e: '#5a7a3a',
+  }));
+}
+
 /** How tall the cairn stands for this many stones. */
 export const cairnTier = (stones: number) => (stones >= CAIRN_TIERS[1] ? 2 : stones >= CAIRN_TIERS[0] ? 1 : 0);
 
@@ -538,6 +598,8 @@ export function placeSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement 
     }
     case 'harp':
       return harpSprite(placeStage(g, site.id), liveOmen(g, site.id)?.kind ?? '');
+    case 'lantern':
+      return lanternSprite(placeStage(g, site.id), Math.floor(t * 5 + site.x) & 1, liveOmen(g, site.id)?.kind ?? '');
     default:
       return denSprite(placeFound(g, site.id));
   }
@@ -586,6 +648,14 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
       if (!placeFound(g, site.id)) return [def.name, def.hint, '#cfc6b0'];
       return [def.name, `${stage}/${HARP_STAGES} restrung · a string wants ${HARP_STRING.qty} ${MAT[HARP_STRING.id].name} (you have ${countMat(g.p.inv, HARP_STRING.id)})`, '#cfc6b0'];
     }
+    case 'lantern': {
+      const stage = placeStage(g, site.id);
+      if (stage >= LANTERN_STAGES) return usedToday(g, site.id) ? [def.name, `${def.spent}${back()}`, spent] : [def.name, "Click to trim the wick for Lampwright's Path", '#cfc6b0'];
+      if (usedToday(g, site.id)) return [def.name, `The wick is still drinking${back()}`, spent];
+      if (stage === 0) return [def.name, def.hint, '#cfc6b0'];
+      if (stage === 1) return [def.name, `1/${LANTERN_STAGES} · its well wants ${LANTERN_OIL.qty} ${MAT[LANTERN_OIL.id].name} (you have ${countMat(g.p.inv, LANTERN_OIL.id)})`, '#cfc6b0'];
+      return [def.name, `2/${LANTERN_STAGES} · the wick is ready. Click to light it`, '#cfc6b0'];
+    }
     case 'cairn': {
       const title = `${def.name} · ${cairnStones(g)} stones`;
       if (cairnDoneToday(g)) return [title, `${def.spent} · back in ${Math.ceil(untilNextDay(g.now) / 3600)}h`, spent];
@@ -621,5 +691,5 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
 }
 
 /** How high (tiles) a place's piece stands: badges go above it, the goal chevron over it. */
-const HEIGHT: Record<string, number> = { lookout: 2, den: 0.6, cairn: 0.7, stump: 0.55, shrine: 1.05, skiff: 0.55, forge: 0.95, frozen: 1.05, page: 0.4, beacon: 1.75, harp: 1.65 };
+const HEIGHT: Record<string, number> = { lookout: 2, den: 0.6, cairn: 0.7, stump: 0.55, shrine: 1.05, skiff: 0.55, forge: 0.95, frozen: 1.05, page: 0.4, beacon: 1.75, harp: 1.65, lantern: 1.8 };
 export const placeHeight = (id: string) => HEIGHT[PLACE[id]?.kind ?? ''] ?? 0.55;

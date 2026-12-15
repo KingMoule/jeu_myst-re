@@ -367,7 +367,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   cairn, Greyrun shrine); omens when a rift or colossus comes near (coloured glow, pulsing pin, a lore line, witnesses'
   deeds; read after for a boon, a better one if you helped); adventurers' landmark deeds feed the Chronicle; goal "The
   Last Beacon" after Reading the Embers.
-- [ ] First hours 5: omens survive a reload; a landmark in the Mirefen's far reaches. (The green tree by the Old Beacon is
+- [x] v0.147.0 — First hours 5: lasting omens; the Stilt Lantern in the far Mirefen. (The green tree by the Old Beacon is
   an Oak Tree gathering node, by design.)
 - [x] v0.118.0 — Water 2 (owner feedback): the water sheet colours itself by depth from the shore field (clear teal
   shallows → deep, nearly opaque blue), pixel-grid swell bands and twinkling light dashes, darker by night, murky green
