@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { T } from '../src/game/world';
-import { cornerHeight, groundHeight, lavaPools, RipplePool, SHORE_RES, shoreField, ticks, WATER_Y } from '../src/render/three/water';
+import { cornerHeight, groundHeight, LAVA_RIM, lavaPools, RipplePool, SHORE_RES, shoreField, ticks, WATER_Y } from '../src/render/three/water';
 
 /** A small map from rows of characters: '.' grass, '~' water, '#' deep, 'L' lava, '=' bridge. */
 function grid(rows: string[]) {
@@ -96,5 +96,16 @@ describe('ripple pool', () => {
     }
     expect(n).toBe(Math.floor(t * 1.1 + 0.3) - Math.floor(0.3));
     expect(n).toBeGreaterThan(10);
+  });
+});
+
+describe('lava beside a lake', () => {
+  it('lava corners stay above the water sheet; plain shores still dip under it', () => {
+    // a 4x1 strip: water, water, lava, ash
+    const row = [T.WATER, T.WATER, T.LAVA, T.ASH];
+    const tile = (x: number, y: number) => (y === 0 && x >= 0 && x < 4 ? row[x] : y === 0 ? T.WATER : row[Math.max(0, Math.min(3, x))]);
+    for (const x of [2, 3]) expect(cornerHeight(tile, x, 0)).toBeGreaterThan(WATER_Y);
+    expect(cornerHeight(tile, 1, 0)).toBeLessThan(WATER_Y);
+    expect(cornerHeight(tile, 2, 0)).toBeCloseTo(WATER_Y + LAVA_RIM);
   });
 });
