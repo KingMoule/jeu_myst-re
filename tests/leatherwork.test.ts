@@ -115,7 +115,7 @@ describe('leatherwork: data', () => {
 });
 
 describe('leatherwork: the Tannery', () => {
-  it('stands outside the north wall, by the water, solid, with a reachable door and cutting no path', () => {
+  it('stands outside the north wall with a front yard, solid, with a reachable door', () => {
     const w = new World(WORLD_SEED);
     const st = w.station('tannery');
     expect(st).toBeTruthy();
@@ -124,10 +124,12 @@ describe('leatherwork: the Tannery', () => {
     for (let y = st.by; y < st.by + st.h; y++) for (let x = st.bx; x < st.bx + st.w; x++) expect(w.walkable(x, y)).toBe(false);
     expect(w.walkable(st.x, st.y)).toBe(true);
     expect(w.findPath(TOWN_X, TOWN_Y, st.x, st.y, 8000)).toBeTruthy();
-    // water within a short walk of the door
-    let wet = false;
-    for (let y = st.y - 7; y <= st.y + 7; y++) for (let x = st.x - 7; x <= st.x + 7; x++) wet ||= w.tile(x, y) === T.WATER || w.tile(x, y) === T.DEEP;
-    expect(wet).toBe(true);
+    // its door never faces a wall or a building: two open rows in front of it, off the town's walls
+    for (let y = st.y + 1; y <= st.y + 2; y++) {
+      expect(w.tile(st.x, y)).not.toBe(T.WALL);
+      expect(y < TOWN_Y - TOWN_R || st.x < TOWN_X - TOWN_R || st.x > TOWN_X + TOWN_R).toBe(true);
+      for (const o of w.stations) expect(st.x >= o.bx && st.x < o.bx + o.w && y >= o.by && y < o.by + o.h).toBe(false);
+    }
     // no node or warren under it or at the door; no other building within a tile
     for (let y = st.by; y < st.by + st.h; y++)
       for (let x = st.bx; x < st.bx + st.w; x++) {

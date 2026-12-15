@@ -999,7 +999,7 @@ export class UI {
         const icon = out ? out.icon : pack ? '🎒' : BASE[r.outGear!.base].icon;
         const pname = r.patron ? PATRONS.find((p) => p.id === r.patron)?.name ?? '' : '';
         const tal = talismanOf(r.id);
-        const name = (r.patron && out ? `${r.name} → ${r.outMat!.qty} ${out.name}` : out ? out.name : tal ? tal.name : r.name.replace(/(\w+)$/, (w) => BASE[w]?.name ?? w)) + (r.patron ? ` <span class="fs-xs" style="color:#ffcf6a" title="A trade secret of ${escapeHtml(pname)}">✦ ${secret ? `needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(pname)}` : 'patron secret'}</span>` : '');
+        const name = (r.patron && out ? `${r.name} → ${r.outMat!.qty} ${out.name}` : out ? out.name + (r.outMat!.qty > 1 ? ` <span class="dim">×${r.outMat!.qty}</span>` : '') : tal ? tal.name : r.name.replace(/(\w+)$/, (w) => BASE[w]?.name ?? w)) + (r.patron ? ` <span class="fs-xs" style="color:#ffcf6a" title="A trade secret of ${escapeHtml(pname)}">✦ ${secret ? `needs ${REP_TIERS[SECRET_TIER].name} with ${escapeHtml(pname)}` : 'patron secret'}</span>` : '');
         const inputs = r.inputs
           .map((i) => {
             const have = g.craftHave(i.id);

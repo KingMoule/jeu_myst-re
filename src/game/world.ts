@@ -401,7 +401,8 @@ export class World {
    * of the town, close to water when there is any (the tanner rinses the hides): the open patch of Greenwood nearest a
    * spot off the north wall's west half (the Tilled Field keeps the east half), a few tiles' grace for water. Like the
    * Trophy Lodge it keeps clear of warrens, landmarks, the other buildings (the croft and the stockade too), the places,
-   * camps and the Hollow Stair's dig site, and monster haunts keep a few tiles off (fewer if the north is crowded). Its
+   * camps and the Hollow Stair's dig site, and monster haunts keep a few tiles off (fewer if the north is crowded); a
+   * two-row front yard keeps its door well off the town wall and the other buildings. Its
    * ground and the ring around it are cleared of trees and bushes (a gathering node may stand in the ring, never under
    * it or at the door), and it is only built where it cuts no path (`blockKeepsLinked`). If the north has no room,
    * the nearest such patch anywhere around the town. Solid; entered from below. Deterministic, no RNG.
@@ -435,6 +436,14 @@ export class World {
           if ((!this.reach[i] || this.solid[i]) && !decorAt.has(i)) return false;
           if (this.inCroft(x, y) || this.inOutpost(x, y)) return false;
           if (this.stations.some((s) => x >= s.bx - 1 && x <= s.bx + s.w && y >= s.by - 1 && y <= s.by + s.h)) return false;
+        }
+      // a front yard: two more rows below the ring, open ground off the town's walls (the door never faces a wall)
+      for (let y = by + H + 1; y <= by + H + 2; y++)
+        for (let x = bx - 1; x <= bx + W; x++) {
+          if (!this.inBounds(x, y) || this.inTownRect(x, y)) return false;
+          const t = this.tiles[this.idx(x, y)];
+          if (t === T.WALL || t === T.LAVA || ((t === T.WATER || t === T.DEEP) && x === dx)) return false;
+          if (this.inCroft(x, y) || this.stations.some((o) => x >= o.bx && x < o.bx + o.w && y >= o.by && y < o.by + o.h)) return false;
         }
       // a croft's fence a step away would crowd the door
       const c = this.croft;
