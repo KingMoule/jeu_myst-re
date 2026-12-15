@@ -1280,3 +1280,10 @@
 - On phones the vault's action row (Store all, Sort, Rename) stays stuck under the grid instead of falling out of view,
   and bottom-sheet windows are more opaque so the HUD no longer shows through; on desktop the vault window is narrowed
   to its 8-column grid (`data-kind` on the station window).
+## v0.126.0 — 2026-12-15 — Content: adventurers at the old ruins (cloud session)
+- Owner priorities 1 and 4. Adventurers now walk out to the old-realm ruins (at most 2 searches a realm day between
+  them, safe sites for their level) and share each site's daily search with the player ("Already picked over today by
+  <name>"); on full-moon nights a few keep vigil in the stone rings until moonset (`game/ruinwalks.ts`, own RNG).
+- The Graven Lintel-Shard gets a second use: Alembic → Gravenscript Draught (+10% XP, 30 min). Adventurers sell found
+  relics; able crafters bid for them. Relic recipes stay off crafters' shopping lists. Chat only from real events.
+- monsters5's "burns > 0" followed the realm's RNG stream; it now checks that scorchers laid embers.

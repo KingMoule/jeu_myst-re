@@ -90,8 +90,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.97.1 — QA: signposts kept off nodes/spawners/camps/stations; warded elite shield fix.
 - [x] v0.112.0 — Landmarks 3: searchable old-realm ruins (once a realm day per site, rare Graven Lintel-Shard), a
   deterministic moon; on full-moon nights the stone rings glow and grant Moonlit Vigil (+20% XP, 30 min) once per moon.
-- [ ] Landmarks 4: adventurers visit ruins and full-moon rings (chat from real events); visual-check the full-moon
-  glow (`__renderer.moonOverride = true`) in 3D and classic 2D; more relic uses.
+- [x] v0.126.0 — Landmarks 4: adventurers search the old ruins (≤2 a realm day, sharing each site's daily search with
+  the player: "picked over by <name>"), keep vigil in the stone rings on full-moon nights; the Graven Lintel-Shard
+  brews a Gravenscript Draught (+10% XP) at the Alembic, adventurers sell found relics and able crafters bid for them.
+- [ ] Landmarks 5: visual-check the full-moon glow (`__renderer.moonOverride = true`) and vigil-keepers in 3D/2D;
+  ruin walks in the offline catch-up.
 
 ## Parked (owner decision: do NOT start until the owner says so)
 - [ ] Shared world with a few friends. The owner picked this option on 2026-12-14, for later: one authoritative world
