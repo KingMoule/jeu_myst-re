@@ -257,7 +257,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   matrix sprites are painted from pixel data that the voxel builder reuses (no GPU readback stall when a new look
   appears), palettes are worked out only on a cache miss, voxel lookups skip their key string (identity fast path),
   label widths are measured once. New `npm run prof` (CDP profile of a staged scene) and `custom-2d.png` shots.
-- [x] vNEXT — Render perf 5a: the per-frame sprite builders (humans, trees, rocks, small decor, monsters, held items)
+- [x] v0.103.0 — Render perf 5a: the per-frame sprite builders (humans, trees, rocks, small decor, monsters, held items)
   are memoized on their arguments through nested maps (`memoArgs`): no key string per call. Fixes the snow pines'
   white tips, lost in v0.94.0 when palettes became lazy (`treePalette`). `npm run prof -- --who <fn>` lists callers.
 - [ ] Render perf 5b: flushLabels' overlap loop and strokeText (~5% of a busy frame together).

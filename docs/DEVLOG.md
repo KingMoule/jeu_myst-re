@@ -1030,7 +1030,7 @@
 - On touch screens the settings checkboxes, the volume slider and the dialog labels are bigger to tap. Desktop and
   classic 2D unchanged (before/after `npm run shot`, no page errors).
 
-## vNEXT — 2026-12-14 — Performance: sprite memo + snow pine fix (local session)
+## v0.103.0 — 2026-12-14 — Performance: sprite memo + snow pine fix (local session)
 - Render perf 5a. `npm run prof` gained `--who <fn>` (callers of a function, weighted by its samples). It showed the
   sprite lookups the renderer makes for every agent, tree and monster each frame (`fromMatrix` ~1.6%, mostly building
   key strings). Those builders are now memoized on their arguments through nested maps (`memoArgs` in sprites.ts);
