@@ -370,7 +370,7 @@ describe('leatherwork: the realm', () => {
     }
     // leather itself changes hands too: in bags or on the book
     const held = g.s.agents.reduce((s, a) => s + LEATHERS.reduce((t, id) => t + (a.bag[id] ?? 0), 0), 0);
-    const booked = g.s.market.orders.filter((o) => LEATHERS.includes(o.item)).length;
+    const booked = g.s.market.orders.filter((o) => LEATHERS.includes(o.mat)).length;
     expect(held + booked + pieces.length).toBeGreaterThan(0);
     for (const v of [...Object.values(g.s.ledger.goldIn), ...Object.values(g.s.ledger.goldOut)]) expect(Number.isFinite(v)).toBe(true);
     for (const a of g.s.agents) expect(Number.isFinite(a.gold)).toBe(true);
