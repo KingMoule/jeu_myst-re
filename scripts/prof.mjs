@@ -1,5 +1,5 @@
 // Profile the running game's frame (local sessions with a GPU): headless Chrome, a staged scene, the CDP CPU profiler.
-// Usage: npm run prof -- [--zoom 1.25] [--secs 6] [--warm 2.5] [--scene town|wild|night|busy] [--top 30] [--2d] [--who fnName]
+// Usage: npm run prof -- [--cpu 4] [--zoom 1.25] [--secs 6] [--warm 2.5] [--scene town|wild|night|busy] [--top 30] [--2d] [--who fnName]
 // --who: also print who calls fnName (callers' chains, weighted by fnName's samples).
 // Prints the smoothed frame stats (window.__perf) and the functions with the most self time while it ran.
 import { chromium } from 'playwright-core';
@@ -17,6 +17,8 @@ const who = opt('who', '');
 const classic = args.includes('--2d');
 const warm = +opt('warm', '2.5');
 const zoom = opt('zoom', '');
+// --cpu 4: slow the page's CPU down 4× (CDP throttling), roughly a mid laptop next to a fast desktop
+const cpu = +opt('cpu', '1');
 
 const server = await createServer({ server: { port: 5198 }, logLevel: 'error' });
 await server.listen();
@@ -58,6 +60,7 @@ try {
   }, [scene, zoom]);
   await page.waitForTimeout(warm * 1000);
   const cdp = await ctx.newCDPSession(page);
+  if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   await cdp.send('Profiler.enable');
   await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
   await cdp.send('Profiler.start');

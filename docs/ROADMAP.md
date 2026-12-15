@@ -25,6 +25,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.100.0 — Population 2: cap 120 → 132 (paid for by Perf 3e).
 - [x] v0.116.0 — Population 3: realm cap 132 → 160 (paid for by Perf 3f; diag sane, catch-up cost back to the old level).
 - [ ] Population 4: cap ~200 once a 3D busy view with 160 online holds 60 fps on a mid laptop (spatial hash, Perf 3g).
+  Measure it with `npm run prof -- --scene busy --cpu 4` (CDP 4× CPU throttle, ~a mid laptop): v0.121 gives 41.7 fps,
+  render 18.3 ms, update 1.9 ms (102 online, quality 3). The render cost is spread thin (2D label overlay ~25%:
+  drawImage, flushLabels, outlinedText, textW; sprite memo lookups; instance upkeep; three's setProgram): cap the names
+  drawn in a crowd, skip memo lookups for agents whose look did not change, fewer program switches.
 - [x] v0.73.0 — Adventurers × monsters 1: a nearby able adventurer comes to the aid of a wounded player in the wilds
   (bond + deed on success, rate-limited, never rivals); a fresh rift rallies up to 3 nearby adventurers at once.
 - [x] v0.82.0 — Adventurers × monsters 2: adventurers losing a fight get help from a nearby friendly one; seasoned
