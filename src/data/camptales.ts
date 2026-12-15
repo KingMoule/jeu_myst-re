@@ -47,3 +47,32 @@ export const TALE_PIN_NOTE = "{a}'s tale: you mark {label} on your map.";
 export const TALE_COLOR = '#e8d29a';
 /** The minimap label of a tale's mark (full map). */
 export const TALE_PIN_PREFIX = 'Rumour: ';
+
+/**
+ * Adventurers × map 4: tales that send adventurers (game/camptales.ts). At dawn, campers who heard a rumour by the
+ * fire may set off to see for themselves; lines are said only on a real departure or arrival.
+ */
+export const RUMOUR_LINES = {
+  /** Setting off at dawn ({label}, {zone}). */
+  go: [
+    "Can't stop thinking about {label} in {zone}. I'm going to see it for myself.",
+    'Fireside talk or not, I want a look at {label}. {zone}, here I come.',
+    'Slept on it. Off to {label} in {zone} before anyone else gets there.',
+  ],
+  /** Arrived and it was true ({label}). */
+  true: ['It was true. {label}, right where they said.', "Well, the tale didn't lie. Here's {label}."],
+  /** Arrived and it is over ({label}). */
+  gone: ['Walked all the way to {label} for nothing. Gone already.', 'Nothing left at {label}. Should have left before dawn.'],
+  /** A price spike sends someone back to town to sell ({mat}). */
+  sell: ['Heard {mat} is dear on the post. I have a bag of it. Back to town.', '{mat} up on the post, they said by the fire. Time to sell.'],
+};
+
+/** The purpose shown on hover / on the profile while walking after a rumour ({label}, {zone}). */
+export const RUMOUR_DOING = 'Following a fireside rumour to {label} in {zone}';
+
+/** Two campers strike a bargain by the fire ({b}: buyer, {s}: seller, {q}, {mat}, {gold}). */
+export const FIRE_TRADE_LINES = [
+  'Fine, {q} {mat} for {gold}g. Only because the fire is warm, {s}.',
+  "{s}, I'll take {q} {mat} off your hands. {gold}g, and not a copper more.",
+  'Deal. {q} {mat} for {gold}g. Cheaper than the post, {s}.',
+];

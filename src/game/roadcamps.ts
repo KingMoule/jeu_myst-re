@@ -6,7 +6,7 @@ import { OUTPOST_NAME, OUTPOST_SHORT } from '../data/outpost';
 import { CAMP_COLOR, CAMP_DOING, CAMP_LINES, CAMP_MEAL_NOTE, CAMP_REST_NOTE, ROAD_NAME, STOCKADE_ROAD } from '../data/roadcamps';
 import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
 import { campAid } from './allies';
-import { TALE_AFTER, TALE_RANGE, campTale } from './camptales';
+import { TALE_AFTER, TALE_RANGE, TRADE_AFTER, campTale, campTrade, followRumour, type Tale } from './camptales';
 import { RIVAL, adjustBond, affinity } from './bonds';
 import type { Game, Monster } from './game';
 import { addMat, canAddMat } from './inventory';
@@ -229,6 +229,9 @@ export interface RoadCamp {
   /** Camp tales (camptales.ts): seconds the player has stood close to this fire, and whether a tale was told here. */
   nearT?: number;
   told?: boolean;
+  /** The tale told aloud here (campers may follow it at dawn), and whether the fireside bargain was weighed. */
+  tale?: Tale;
+  traded?: boolean;
 }
 
 interface Group {
@@ -619,6 +622,11 @@ function keepCamps(g: Game, rt: CampRuntime, night: boolean) {
     if (camp.lit) {
       if (!camp.raid && g.now >= camp.raidAt) raid(g, rt, camp, members);
       withPlayer(g, rt, camp, members);
+      // a bargain struck by the fire (camptales.ts), once, while they are still sitting up
+      if (!camp.traded && g.now - camp.lit >= TRADE_AFTER && !camp.raid) {
+        camp.traded = true;
+        campTrade(g, members.filter((a) => a.task.kind === 'idle' && !g.sim.rt.get(a.id)?.path.length));
+      }
     }
   }
 }
@@ -734,7 +742,8 @@ function withPlayer(g: Game, rt: CampRuntime, camp: RoadCamp, members: AgentStat
     camp.nearT = (camp.nearT ?? 0) + 1;
     if (camp.nearT >= TALE_AFTER) {
       const awake = settled.filter((a) => campPose(g, a)?.kind === 'sit');
-      if (awake.length && campTale(g, camp.x, camp.y, awake)) camp.told = true;
+      const tale = awake.length ? campTale(g, camp.x, camp.y, awake) : null;
+      if (tale) (camp.told = true), (camp.tale = tale);
     }
   }
   if (!camp.greeted && settled.length) {
@@ -797,6 +806,7 @@ function strikeCamp(g: Game, rt: CampRuntime, camp: RoadCamp) {
   if (members.length && camp.lit) say(g, rt, members[0], CAMP_LINES.dawn, { road: camp.road });
   const out: AgentState[] = [];
   const home: AgentState[] = [];
+  const free: AgentState[] = [];
   for (const a of members) {
     const art = g.sim.rt.get(a.id)!;
     art.target = null;
@@ -811,7 +821,10 @@ function strikeCamp(g: Game, rt: CampRuntime, camp: RoadCamp) {
       continue;
     }
     a.task = { kind: 'idle', until: 0 };
+    free.push(a);
   }
+  // the night's rumour may send some of the others off to see for themselves (camptales.ts)
+  followRumour(g, camp, free);
   // those walking the same way walk on together
   for (const list of [out, home]) if (list.length > 1) startGroup(g, rt, list[0], list.slice(1), list === home);
   endCamp(g, rt, camp);

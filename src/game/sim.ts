@@ -34,6 +34,7 @@ import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places'
 import { OUTPOST_REF, outpostCoarse, outpostHaunts, outpostSimTick, outpostTrade, outpostTradeAct, outpostVisitAct } from './outpost';
 import { HOME_REF, homeVisitAct, homesteadCoarse, homesteadSimTick } from './homestead';
 import { ROADCAMP_REF, roadCampAct, roadCampCoarse, roadCampTick } from './roadcamps';
+import { RUMOUR_REF, rumourAct } from './camptales';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
@@ -1528,6 +1529,10 @@ export class Sim {
         }
         if (a.task.ref === ROADCAMP_REF) {
           roadCampAct(g, a, dt);
+          break;
+        }
+        if (a.task.ref === RUMOUR_REF) {
+          rumourAct(g, a);
           break;
         }
         if (!rt.path.length && rt.think <= 0) {

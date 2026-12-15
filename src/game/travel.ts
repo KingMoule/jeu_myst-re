@@ -70,6 +70,8 @@ export interface Trip {
   /** For a trip back to town: what they carry most of, and the zone they come from. */
   haul?: string;
   from?: string;
+  /** World time the trip is given up whatever happens (default since + TRIP_MAX): long rumour walks (camptales.ts). */
+  until?: number;
 }
 
 interface TravelRuntime {
@@ -109,6 +111,20 @@ export function tripOf(g: Game, id: string): Trip | undefined {
 /** The purpose shown for an adventurer on the road, or null. */
 export function travelPurpose(g: Game, id: string): string | null {
   return RUNTIME.get(g)?.trips.get(id)?.text ?? null;
+}
+
+/**
+ * Name a walk someone was just sent on by another system (a fireside rumour, camptales.ts): the purpose shows on the
+ * profile and on hover like any trip, and ends on arrival, a change of task or at `until`.
+ */
+export function startTrip(g: Game, a: AgentState, text: string, dx: number, dy: number, until: number): boolean {
+  const rt = travelRuntime(g);
+  const art = g.sim.rt.get(a.id);
+  if (!art || rt.trips.has(a.id)) return false;
+  const zone = g.world.zoneAt(dx, dy);
+  rt.seen.add(art.path);
+  rt.trips.set(a.id, { zone, zoneName: ZONES[zone]?.name ?? 'the wilds', what: '', text, kind: a.task.kind, ref: a.task.ref, since: g.now, dx, dy, until });
+  return true;
 }
 
 function plural(name: string): string {
@@ -277,7 +293,7 @@ function keepTravelling(g: Game, rt: TravelRuntime) {
     }
     const a = g.sim.byId(id);
     const art = g.sim.rt.get(id);
-    if (!a || !art || !a.online || a.task.kind !== t.kind || a.task.ref !== t.ref || g.now - t.since > TRIP_MAX) {
+    if (!a || !art || !a.online || a.task.kind !== t.kind || a.task.ref !== t.ref || g.now > (t.until ?? t.since + TRIP_MAX)) {
       endTrip(g, rt, id, t, false);
       continue;
     }
