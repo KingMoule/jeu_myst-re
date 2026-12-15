@@ -933,3 +933,8 @@
   arrow out to the next zone with its level range; in the last zone it names the zone you are in. Pure helpers in
   `render/signposts.ts` (`arrowFor`, `signpostWays`, `signpostAt`), tested.
 - Zone 4's display name is now "The Whitewold" (the previous name echoed another game's; zone ids are unchanged).
+
+## vNEXT — 2026-12-14 — Polish: the belt lantern (local session)
+- Night 2.0e. A lantern no longer floats beside a bow or a staff: when both hands are busy (bow, staff, pick, rod,
+  axe — `weapons.ts` `twoHanded`) it hangs from the belt, lower (0.27 tile), closer in and swinging less, for the
+  player and the adventurers, in 3D and classic 2D. Checked at night with a sword and with a bow.
