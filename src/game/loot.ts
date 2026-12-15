@@ -10,6 +10,7 @@ import {
   type AffixDef,
   type Item,
   type Rarity,
+  type Slot,
   type StatId,
 } from '../data/items';
 import { newId } from '../core/util';
@@ -58,6 +59,14 @@ export function tierForIlvl(ilvl: number): number {
   return ilvl < 16 ? 1 : ilvl < 31 ? 2 : ilvl < 46 ? 3 : 4;
 }
 
+/** Perf 3f: the affixes a slot can roll, in AFFIXES order (static data; the same list for every item of the slot). */
+const POOLS = new Map<string, AffixDef[]>();
+export function affixPool(slot: string): AffixDef[] {
+  let p = POOLS.get(slot);
+  if (!p) POOLS.set(slot, (p = AFFIXES.filter((a) => !a.slots || a.slots.includes(slot as Slot))));
+  return p;
+}
+
 export function makeItem(r: RNG, baseId: string, tier: number, ilvl: number, rarity: Rarity, crafter?: string): Item {
   const base = BASE[baseId];
   const mul = 1 + ilvl * 0.18 + Math.pow(ilvl, 1.35) * 0.02;
@@ -67,7 +76,7 @@ export function makeItem(r: RNG, baseId: string, tier: number, ilvl: number, rar
   const hp = base.hp ? Math.round(base.hp * 10 * mul * rarityMul) : 0;
   const [mn, mx] = RARITY_AFFIXES[rarity];
   const count = r.int(mn, mx);
-  const pool = AFFIXES.filter((a) => !a.slots || a.slots.includes(base.slot));
+  const pool = affixPool(base.slot);
   const affixes: Affix[] = [];
   const used = new Set<StatId>();
   for (let i = 0; i < count && used.size < pool.length; i++) {

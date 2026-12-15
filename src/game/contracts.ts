@@ -487,9 +487,16 @@ export function agentRepOf(a: AgentState, patronId: string): number {
   return Number.isFinite(v) ? (v as number) : 0;
 }
 
+/**
+ * Perf 3f: the least standing at which repTier reaches SECRET_TIER: repTier(p) >= SECRET_TIER exactly when p is at least
+ * one of those tiers' thresholds, that is at least the smallest of them (asked for every patron recipe on every offline
+ * recipe pick).
+ */
+const SECRET_AT = Math.min(...REP_TIERS.slice(SECRET_TIER).map((t) => t.at));
+
 /** May this adventurer use this recipe? Adventurers earn patron secrets the same way the player does. */
 export function agentKnowsRecipe(a: AgentState, r: Recipe): boolean {
-  return !r.patron || repTier(agentRepOf(a, r.patron)) >= SECRET_TIER;
+  return !r.patron || agentRepOf(a, r.patron) >= SECRET_AT;
 }
 
 /** Reputation for the player with a patron (by display name), with tier-up messages. */

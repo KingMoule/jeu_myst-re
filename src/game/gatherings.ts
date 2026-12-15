@@ -568,6 +568,9 @@ export function gatheringWants(g: Game, a: AgentState, needs: Record<string, num
 }
 
 const SPECIAL_RECIPES: Recipe[] = Object.values(RECIPE).filter((r) => r.outMat && Object.values(GATHER_KINDS).some((k) => k.special === r.outMat!.id));
+/** Perf 3f: is this one of the gift recipes gatheringRecipe looks for (without one among the options it answers null)? */
+const SPECIAL_SET = new Set(SPECIAL_RECIPES);
+export const isGatheringGift = (r: Recipe) => SPECIAL_SET.has(r);
 
 /** Prized gifts someone is bidding for on the order book (cached per world tick: offline crafting asks often). */
 const BIDS = new WeakMap<Game, { t: number; mats: Set<string> }>();

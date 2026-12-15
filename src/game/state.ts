@@ -5,7 +5,7 @@ import type { InvEntry, Item, Slot, StatId } from '../data/items';
 import { tonicDef } from '../data/items';
 import type { Personality } from '../data/names';
 import type { SkillId } from '../data/skills';
-import { SKILLS, levelForXp } from '../data/skills';
+import { MAX_LEVEL, SKILLS, levelForXp, xpForLevel } from '../data/skills';
 import type { ContractsState } from './contracts';
 import type { GranaryState } from './granary';
 import type { EconHistory } from './history';
@@ -212,6 +212,10 @@ export interface Order {
   created: number;
 }
 
+/**
+ * A gear listing. Never changed in place once on the board (a new price is a new listing): the sim's offline shopping
+ * keeps facts per listing object (sim.ts listingFacts and the board snapshot).
+ */
 export interface Listing {
   id: number;
   seller: string;
@@ -381,8 +385,34 @@ export function applyTonics(st: Stats, tonics: ActiveTonic[] | undefined, now: n
   return st;
 }
 
+/**
+ * Perf 3f: each xp record's last total level, with each skill's xp band [lo, hi) that its level held for: while every
+ * skill's xp is still inside its band the levels, and so the total, are the same (guild recruiting and the shopping list
+ * ask often, and xp moves far more often than levels).
+ */
+const TOTALS = new WeakMap<SkillXp, { lo: Float64Array; hi: Float64Array; t: number }>();
+const SKILL_IDS = SKILLS.map((k) => k.id);
 export function totalLevel(xp: SkillXp): number {
-  return SKILLS.reduce((s, k) => s + levelForXp(xp[k.id]), 0);
+  let c = TOTALS.get(xp);
+  if (c) {
+    let i = 0;
+    for (; i < SKILL_IDS.length; i++) {
+      const x = xp[SKILL_IDS[i]];
+      if (!(x >= c.lo[i] && x < c.hi[i])) break;
+    }
+    if (i === SKILL_IDS.length) return c.t;
+  } else TOTALS.set(xp, (c = { lo: new Float64Array(SKILL_IDS.length), hi: new Float64Array(SKILL_IDS.length), t: 0 }));
+  // the sum levelForXp gives, skill by skill (whole numbers: the order does not matter)
+  let t = 0;
+  for (let i = 0; i < SKILL_IDS.length; i++) {
+    const l = levelForXp(xp[SKILL_IDS[i]]);
+    t += l;
+    // level 1 is every xp under level 2's; NaN or a non-number never passes the band test and is worked out again
+    c.lo[i] = l <= 1 ? -Infinity : xpForLevel(l);
+    c.hi[i] = l >= MAX_LEVEL ? Infinity : xpForLevel(l + 1);
+  }
+  c.t = t;
+  return t;
 }
 
 /** Damage reduction from armor against an attacker of a given level. */

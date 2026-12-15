@@ -247,11 +247,10 @@ export class Merchants {
     sp[k] += gold;
   }
 
-  /** Every order-book trade (live and offline). */
-  onTrade(mat: string, price: number, q: number, buyer: string, seller: string) {
+  /** Every order-book trade (live and offline). (Perf 3f: the sim passes the two adventurers it already looked up.) */
+  onTrade(mat: string, price: number, q: number, buyer: string, seller: string, b = this.sim.byId(buyer), s = this.sim.byId(seller)) {
     const gross = price * q;
     if (!(gross > 0) || !Number.isFinite(gross)) return;
-    const b = this.sim.byId(buyer);
     if (b) {
       const h = (ensureSpec(b, this.g.now).held ??= {});
       h[mat] = (h[mat] ?? 0) + q;
@@ -261,7 +260,10 @@ export class Merchants {
       let low: string | undefined;
       let lv = Infinity;
       let odd = false;
-      for (const k in h) {
+      // (perf 3f: the key list rather than for-in, as in adjustBond)
+      const ks = Object.keys(h);
+      for (let i = 0; i < ks.length; i++) {
+        const k = ks[i];
         n++;
         const x = h[k];
         if (!Number.isFinite(x)) odd = true;
@@ -277,7 +279,6 @@ export class Merchants {
         for (const k of keys.slice(0, keys.length - HELD_CAP)) delete h[k];
       }
     }
-    const s = this.sim.byId(seller);
     if (s) {
       const sp = ensureSpec(s, this.g.now);
       const resold = Math.min(q, sp.held?.[mat] ?? 0);

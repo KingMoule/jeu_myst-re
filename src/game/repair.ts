@@ -83,8 +83,13 @@ export function repairAllCost(items: Iterable<Item>): number {
   return c;
 }
 
+/**
+ * Back to full: no durability stored (perf 3f: cleared rather than deleted. Deleting the field turned every repaired
+ * item into a slow dictionary-mode object in V8, and the sim reads items everywhere; JSON leaves an undefined field
+ * out, so saves are byte for byte the same).
+ */
 export function restore(it: Item) {
-  delete it.dur;
+  if (it.dur !== undefined) it.dur = undefined;
 }
 
 export function lowestDurFrac(equip: Partial<Record<Slot, Item>>): number {

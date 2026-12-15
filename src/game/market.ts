@@ -29,17 +29,43 @@ interface BookIndex {
   len: number;
   first: Order | undefined;
   last: Order | undefined;
-  byMat: Map<string, Order[]>;
+  /** Per material: its orders, and (perf 3e) its cached best bid / ask (perf 3f: one entry, one lookup). */
+  byMat: Map<string, MatBook>;
   /** The same orders by owner (perf 3: an adventurer re-pricing their own orders no longer scans the whole book). */
   byOwner: Map<string, Order[]>;
-  /**
-   * Perf 3e: each material's best bid / ask among all owners (see bestOfAll), worked out on demand and forgotten
-   * whenever an order of that material is added or removed (prices, sides and materials of resting orders never change).
-   */
-  bid: Map<string, Order | null | false>;
-  ask: Map<string, Order | null | false>;
+}
+/**
+ * One material's orders in book order. Perf 3e: `bid` / `ask` are its best bid / ask among all owners (see bestOfAll),
+ * worked out on demand (undefined: not yet) and forgotten whenever an order of that material is added or removed
+ * (prices, sides and materials of resting orders never change).
+ */
+interface MatBook {
+  orders: Order[];
+  bid: Order | null | false | undefined;
+  ask: Order | null | false | undefined;
 }
 const books = new WeakMap<MarketState, BookIndex>();
+/** Perf 3f: the last market whose index was looked up, and that index (nearly every lookup is for the realm's one market). */
+let lastBookOf: MarketState | undefined;
+let lastBook: BookIndex | undefined;
+function bookOf(m: MarketState): BookIndex | undefined {
+  if (m !== lastBookOf) {
+    lastBookOf = m;
+    lastBook = books.get(m);
+  }
+  return lastBook;
+}
+function setBook(m: MarketState, b: BookIndex) {
+  books.set(m, b);
+  lastBookOf = m;
+  lastBook = b;
+}
+function dropBook(m: MarketState) {
+  books.delete(m);
+  if (lastBookOf === m) lastBook = undefined;
+}
+/** Orders added to or removed from any book by this module (perf 3f: expireOrders checks its refunds changed nothing). */
+let bookEdits = 0;
 
 function seal(b: BookIndex) {
   b.len = b.arr.length;
@@ -50,53 +76,57 @@ function fresh(m: MarketState, b: BookIndex | undefined): b is BookIndex {
   return !!b && b.arr === m.orders && b.len === m.orders.length && b.first === m.orders[0] && b.last === m.orders[b.len - 1];
 }
 function ordersOf(m: MarketState, mat: string): readonly Order[] {
-  let b = books.get(m);
+  let b = bookOf(m);
   if (!fresh(m, b)) {
     b = buildIndex(m);
   }
-  return b.byMat.get(mat) ?? [];
+  return b.byMat.get(mat)?.orders ?? [];
 }
 function buildIndex(m: MarketState): BookIndex {
-  const byMat = new Map<string, Order[]>();
+  const byMat = new Map<string, MatBook>();
   const byOwner = new Map<string, Order[]>();
   for (const o of m.orders) {
     const l = byMat.get(o.mat);
-    if (l) l.push(o);
-    else byMat.set(o.mat, [o]);
+    if (l) l.orders.push(o);
+    else byMat.set(o.mat, { orders: [o], bid: undefined, ask: undefined });
     const w = byOwner.get(o.owner);
     if (w) w.push(o);
     else byOwner.set(o.owner, [o]);
   }
-  const b: BookIndex = { arr: m.orders, len: 0, first: undefined, last: undefined, byMat, byOwner, bid: new Map(), ask: new Map() };
+  const b: BookIndex = { arr: m.orders, len: 0, first: undefined, last: undefined, byMat, byOwner };
   seal(b);
-  books.set(m, b);
+  setBook(m, b);
   return b;
 }
 /** An owner's resting orders, in book order (a copy: safe to take orders while iterating it). */
 export function ordersBy(m: MarketState, owner: string): Order[] {
-  let b = books.get(m);
+  let b = bookOf(m);
   if (!fresh(m, b)) b = buildIndex(m);
   return [...(b.byOwner.get(owner) ?? [])];
 }
+/** Take `o` out of the index's lists (false if it is not where it should be). */
+function unindex(b: BookIndex, o: Order): boolean {
+  const e = b.byMat.get(o.mat);
+  const j = e ? e.orders.indexOf(o) : -1;
+  const w = b.byOwner.get(o.owner);
+  const k = w ? w.indexOf(o) : -1;
+  if (j < 0 || k < 0) return false;
+  e!.orders.splice(j, 1);
+  w!.splice(k, 1);
+  e!.bid = undefined;
+  e!.ask = undefined;
+  return true;
+}
 /** Remove `o` (at index `i`) from the book, keeping the index in step. */
 function removeOrder(m: MarketState, i: number, o: Order) {
-  const b = books.get(m);
+  const b = bookOf(m);
   const ok = fresh(m, b);
   m.orders.splice(i, 1);
+  bookEdits++;
   touch(m, o.mat);
   if (!ok) return;
-  const l = b!.byMat.get(o.mat);
-  const j = l ? l.indexOf(o) : -1;
-  const w = b!.byOwner.get(o.owner);
-  const k = w ? w.indexOf(o) : -1;
-  if (j < 0 || k < 0) books.delete(m);
-  else {
-    l!.splice(j, 1);
-    w!.splice(k, 1);
-    b!.bid.delete(o.mat);
-    b!.ask.delete(o.mat);
-    seal(b!);
-  }
+  if (!unindex(b!, o)) dropBook(m);
+  else seal(b!);
 }
 /** Take a resting order off the book (no refund: the caller settles it). */
 export function takeOrder(m: MarketState, o: Order) {
@@ -105,19 +135,21 @@ export function takeOrder(m: MarketState, o: Order) {
   if (i >= 0) removeOrder(m, i, o);
 }
 function addOrder(m: MarketState, o: Order) {
-  const b = books.get(m);
+  const b = bookOf(m);
   const ok = fresh(m, b);
   m.orders.push(o);
+  bookEdits++;
   touch(m, o.mat);
   if (!ok) return;
-  const l = b!.byMat.get(o.mat);
-  if (l) l.push(o);
-  else b!.byMat.set(o.mat, [o]);
+  const e = b!.byMat.get(o.mat);
+  if (e) {
+    e.orders.push(o);
+    e.bid = undefined;
+    e.ask = undefined;
+  } else b!.byMat.set(o.mat, { orders: [o], bid: undefined, ask: undefined });
   const w = b!.byOwner.get(o.owner);
   if (w) w.push(o);
   else b!.byOwner.set(o.owner, [o]);
-  b!.bid.delete(o.mat);
-  b!.ask.delete(o.mat);
   seal(b!);
 }
 
@@ -147,26 +179,24 @@ function bestOfAll(l: readonly Order[], mat: string, side: 'buy' | 'sell'): Orde
   return b ?? null;
 }
 function freshIndex(m: MarketState): BookIndex {
-  const b = books.get(m);
+  const b = bookOf(m);
   return fresh(m, b) ? b : buildIndex(m);
 }
 export function bestBid(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
-  const ix = freshIndex(m);
-  const l = ix.byMat.get(mat);
-  if (!l) return undefined;
-  let c = ix.bid.get(mat);
-  if (c === undefined) ix.bid.set(mat, (c = bestOfAll(l, mat, 'buy')));
+  const e = freshIndex(m).byMat.get(mat);
+  if (!e) return undefined;
+  let c = e.bid;
+  if (c === undefined) e.bid = c = bestOfAll(e.orders, mat, 'buy');
   if (c === null) return undefined;
-  return c && c.owner !== skipOwner ? c : scanBid(l, mat, skipOwner);
+  return c && c.owner !== skipOwner ? c : scanBid(e.orders, mat, skipOwner);
 }
 export function bestAsk(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
-  const ix = freshIndex(m);
-  const l = ix.byMat.get(mat);
-  if (!l) return undefined;
-  let c = ix.ask.get(mat);
-  if (c === undefined) ix.ask.set(mat, (c = bestOfAll(l, mat, 'sell')));
+  const e = freshIndex(m).byMat.get(mat);
+  if (!e) return undefined;
+  let c = e.ask;
+  if (c === undefined) e.ask = c = bestOfAll(e.orders, mat, 'sell');
   if (c === null) return undefined;
-  return c && c.owner !== skipOwner ? c : scanAsk(l, mat, skipOwner);
+  return c && c.owner !== skipOwner ? c : scanAsk(e.orders, mat, skipOwner);
 }
 
 /** Total quantity resting on one side of the book for a material. */
@@ -269,8 +299,18 @@ interface PriceView {
   anyDirty: boolean;
 }
 const views = new WeakMap<MarketState, PriceView>();
+/** Perf 3f: the last market whose price view was looked up, and that view (every order and trade touches it). */
+let lastViewOf: MarketState | undefined;
+let lastView: PriceView | undefined;
+function viewOf(m: MarketState): PriceView | undefined {
+  if (m !== lastViewOf) {
+    lastViewOf = m;
+    lastView = views.get(m);
+  }
+  return lastView;
+}
 function touch(m: MarketState, mat: string) {
-  const pv = views.get(m);
+  const pv = viewOf(m);
   if (!pv) return;
   const i = pv.idx.get(mat);
   if (i !== undefined) {
@@ -286,10 +326,12 @@ function viewPrice(m: MarketState, pv: PriceView, i: number): number {
 }
 /** Every material's drift target at `now` (see PriceView). The returned array is shared: read it, don't keep it. */
 export function priceView(m: MarketState, now: number, window: number, mats: readonly string[], withBid: readonly boolean[]): Float64Array {
-  let pv = views.get(m);
+  let pv = viewOf(m);
   if (!pv || pv.mats !== mats || pv.withBid !== withBid || pv.window !== window) {
     pv = { mats, withBid, window, now: NaN, orders: m.orders, history: m.history, idx: new Map(mats.map((id, i) => [id, i])), v: new Float64Array(mats.length), dirty: new Uint8Array(mats.length), anyDirty: false };
     views.set(m, pv);
+    lastViewOf = m;
+    lastView = pv;
   }
   if (pv.now !== now || pv.orders !== m.orders || pv.history !== m.history) {
     pv.now = now;
@@ -395,6 +437,11 @@ export function expireOrders(m: MarketState, s: Settlement, now: number): Order[
     }
   }
   if (!any) return expired;
+  const b = bookOf(m);
+  const keep = fresh(m, b) ? b : undefined;
+  const old = m.orders;
+  const n0 = old.length;
+  const edits = bookEdits;
   m.orders = m.orders.filter((o) => {
     if (o.owner !== 'player' && now - o.created > AGENT_ORDER_TTL) {
       expired.push(o);
@@ -403,6 +450,16 @@ export function expireOrders(m: MarketState, s: Settlement, now: number): Order[
     }
     return true;
   });
+  // perf 3f: a fresh index follows the new book (the expired orders taken out of its lists, the others keep their
+  // order: what a rebuild would give) rather than being rebuilt on the next lookup; not if the refunds changed the book
+  if (keep && edits === bookEdits && old.length === n0) {
+    let all = true;
+    for (const o of expired) if (!(all = unindex(keep, o))) break;
+    if (all) {
+      keep.arr = m.orders;
+      seal(keep);
+    } else dropBook(m);
+  }
   return expired;
 }
 

@@ -61,7 +61,11 @@ export function adjustBond(a: AgentState, ref: Ref, d: number) {
   let n = 0;
   let weakest: string | undefined;
   let wv = Infinity;
-  for (const k in b) {
+  // (perf 3f: the key list rather than for-in, which re-checks every key of these dictionary-mode records; only the key
+  // in hand is ever deleted, so the walk is the same)
+  const ks = Object.keys(b);
+  for (let i = 0; i < ks.length; i++) {
+    const k = ks[i];
     const x = b[k];
     if (!Number.isFinite(x)) delete b[k];
     else {
@@ -167,9 +171,8 @@ export class Bonds {
     for (const a of members) adjustBond(a, 'player', BOND.partyPlayer);
   }
 
-  onTrade(buyer: Ref, seller: Ref) {
-    const b = this.agent(buyer);
-    const s = this.agent(seller);
+  /** (perf 3f: the sim passes the two adventurers it already looked up) */
+  onTrade(buyer: Ref, seller: Ref, b = this.agent(buyer), s = this.agent(seller)) {
     if (b && s) this.mutual(b, s, BOND.trade);
     else if (b && seller === 'player') adjustBond(b, 'player', BOND.trade);
     else if (s && buyer === 'player') adjustBond(s, 'player', BOND.trade);

@@ -1,5 +1,5 @@
 import type { RNG } from '../core/rng';
-import { levelForXp, SKILL_BY_ID, xpToNext, type SkillId } from '../data/skills';
+import { levelForXp, MAX_LEVEL, SKILL_BY_ID, xpToNext, type SkillId } from '../data/skills';
 import { GUILD_ADJ, GUILD_COLORS, GUILD_GROUP, GUILD_LINES, GUILD_NOUN, GUILD_PLACE, GUILD_QUEST_TEXT } from '../data/guilds';
 import { ZONES } from '../data/monsters';
 import { Charters, type GuildCharter } from './charters';
@@ -154,8 +154,14 @@ const ETHOS_HALL: Record<GuildEthos, HallLine> = { warband: 'ring', artisans: 'l
 export const CONTEST_WEEK = 7 * 86400;
 /** Contest points for a full level's worth of (unboosted) XP: deeds count relative to the doer's level. */
 export const CONTEST_PER_LEVEL = 10;
+/** Perf 3f: xpToNext of each whole level 0..MAX_LEVEL (every xp gain of a guild member scores contest points). */
+const XP_TO_NEXT = Array.from({ length: MAX_LEVEL + 1 }, (_, l) => xpToNext(l));
 /** Contest points for `amount` XP earned at `level`. */
-export const contestPoints = (amount: number, level: number) => (amount * CONTEST_PER_LEVEL) / Math.max(1, xpToNext(Math.max(1, level)));
+export const contestPoints = (amount: number, level: number) => {
+  const l = Math.max(1, level);
+  // whole levels in the table (levelForXp's are), anything else worked out
+  return (amount * CONTEST_PER_LEVEL) / Math.max(1, Number.isInteger(l) && l <= MAX_LEVEL ? XP_TO_NEXT[l] : xpToNext(l));
+};
 
 export const newGuilds = (): GuildsSave => ({ list: [], nextId: 1 });
 
