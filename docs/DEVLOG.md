@@ -1078,7 +1078,7 @@
   hunting, gathering, crafting what, trading, travelling back) in a small badge under their feet, with a hint that a
   click opens their profile. 3D and classic 2D shots checked.
 
-## vNEXT — 2026-12-14 — Polish: wakes, rain rings and frost (local session, built by a subagent)
+## v0.110.0 — 2026-12-14 — Polish: wakes, rain rings and frost (local session, built by a subagent)
 - Water polish 2. In 3D, walkers (the player, adventurers, monsters) leave a trail of small rings where their feet
   reach the water sheet (the shallows along deep shores and spits, the very waterline; `wadeKind`), spreading behind
   into a V; standing in the water gives a few slow wide rings. The marsh's sodden ground gets fainter ones (high
