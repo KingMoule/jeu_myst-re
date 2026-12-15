@@ -1686,6 +1686,8 @@ export class Renderer implements Host3D {
           const [sx, sy] = this.worldToScreen(cx, by - 0.1, 0.55);
           this.glows.push({ x: sx, y: sy, r: this.scale * (full ? 1.45 : 1.0), rgb: full ? '200,230,255' : '140,235,215', k: (full ? 1.15 : 0.75) * k * pulse });
           const three = this.three;
+          // (3D) under a full moon each stone also sheds a pale light on the ring's ground and on its neighbours
+          if (three && full) three.lamp(cx, by - 0.1, 0.9, '#bcd8ff', 0.6 * k * pulse, false, false);
           if (three && Math.random() < STONE_MOTES * (full ? 2.5 : 1) * k * moteRate(three.quality) * this.frameDt) {
             const c = STONE_MOTE_COLORS[(Math.random() * STONE_MOTE_COLORS.length) | 0];
             three.mote(cx + (Math.random() - 0.5) * 0.5, by - 0.2 + (Math.random() - 0.5) * 0.3, 0.1, (Math.random() - 0.5) * 0.08, 0.3 + Math.random() * 0.25, (Math.random() - 0.5) * 0.08, c, 2.4, 0.045, -0.04, 1.3);
