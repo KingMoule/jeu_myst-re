@@ -72,3 +72,12 @@ export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): Hover
   for (const s of g.world.stations) if (tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h) return set(out, 'friend', s);
   return set(out, null, null);
 }
+
+/**
+ * The ground rectangle (tiles) traced around a hovered station's house: its footprint plus a margin. A 3D house
+ * stands on that ground and hides what is under it, so there the ring steps out further, mostly in front.
+ */
+export function stationRingRect(st: { bx: number; by: number; w: number; h: number }, three = false) {
+  const side = three ? 0.4 : 0.2;
+  return { x0: st.bx - side, y0: st.by + 0.1, x1: st.bx + st.w + side, y1: st.by + st.h + (three ? 0.75 : 0.35) };
+}
