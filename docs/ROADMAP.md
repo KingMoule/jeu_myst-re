@@ -57,7 +57,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   stronger after dark and below ground (`uGlowK` 0.3 → 0.7).
 - [x] v0.95.0 — Hover 4.0 (part): a hovered station traces a soft pulsing blue ring on the ground around its house
   (`stationRingRect`, wider in 3D where the house hides its own footprint), in 3D and classic 2D.
-- [x] vNEXT — Hover 4.1: an online adventurer under the cursor glows a soft green and takes the pointer cursor (a
+- [x] v0.108.0 — Hover 4.1: an online adventurer under the cursor glows a soft green and takes the pointer cursor (a
   click opens their profile); `pickHover` checks adventurers first, like main.ts' tapWorld. 3D and classic 2D.
 - [ ] Hover 4.2: a small hover card for adventurers (name, level, what they are doing) before the click.
 - [x] v0.73.1 — QA follow-ups: overkill no longer counts toward shares; stale camp timers pruned on load.
