@@ -1357,7 +1357,7 @@
   pale blue pooled lamp (`#bcd8ff`, pulsing with the glow, no moths): the stones and the ring's ground are moonlit.
   Classic 2D unchanged (its overlay glow reads well).
 
-## vNEXT — 2026-12-15 — Polish: Roofs 2 (local session)
+## v0.130.2 — 2026-12-15 — Polish: Roofs 2 (local session)
 - Owner priority 2. The 3D roofs' shared shingle texture repeated 4 times per pixel of the game's grid, so the town's
   roofs read as flat slabs of colour with faint stripes. It now maps one texel per sprite pixel (16 a tile) like the
   facades, and the pattern is redrawn: courses 4 rows tall, shingles 4 wide staggered course to course, dark seams,
