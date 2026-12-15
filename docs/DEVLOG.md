@@ -1054,3 +1054,8 @@
   lookups return early outside festival hours.
 - Simhash unchanged against main (90067db0…); tests/perf3e.test.ts checks every rewrite against the old formulation.
   Catch-up ~18% faster than v0.102.0 (median 4.87 s → 3.97 s on the simhash run, 132 adventurers).
+
+## vNEXT — 2026-12-14 — Performance: more text from the atlas (local session)
+- Render perf 5c. The floating numbers of fights and xp drops and the station names over the houses are copied from
+  the name-tag atlas too instead of being outlined and filled every frame (`outlinedText` takes the outline colour).
+  Checked in 3D shots (bold and small floaters, serif station names).
