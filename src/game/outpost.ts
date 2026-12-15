@@ -36,7 +36,7 @@ export interface OutpostSave {
 /** Tiles from the palisade's centre within which it is pinned on the map. */
 export const SEE_RANGE = 12;
 /** Out of combat this close to the watchfire, the player heals this many times faster. */
-export const REST_RANGE = 3.5;
+export const REST_RANGE = 2.5;
 export const REST_MUL = 2;
 /** Adventurers walk out for a stay from this Combat level (the Mirefen's band). */
 export const STAY_LEVEL = 12;

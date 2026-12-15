@@ -10,7 +10,7 @@ export const OUTPOST_SHORT = 'Sallowmere';
 
 /** Said (system chat) when the player first walks in through the gate. */
 export const OUTPOST_LORE =
-  "Sallowmere Stockade: the reed-cutters raised a ring of sharpened willow trunks here, where the marsh gives way to the ash, and nobody has let the watchfire go out since. The factor sends orders up to Brindlehollow's Trading Post with the supply carts; the sutler sells what keeps you walking, and buys what you can't carry.";
+  "Sallowmere Stockade: the reed-cutters raised a ring of sharpened willow trunks here, out on the open fen, and nobody has let the watchfire go out since. The factor sends orders up to Brindlehollow's Trading Post with the supply carts; the sutler sells what keeps you walking, and buys what you can't carry.";
 
 /** The toast that goes with it: what the place is for. */
 export const OUTPOST_TIP = 'Rest by the watchfire to heal fast. Fall in the wilds nearer here than town and you wake by its fire.';

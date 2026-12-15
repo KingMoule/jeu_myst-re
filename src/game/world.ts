@@ -397,6 +397,7 @@ export class World {
     const landmark = this.decor.filter((d) => d.kind === 'signpost' || d.kind === 'menhir' || d.kind === 'pillar');
     const sites = [...this.rings, ...this.ruins, ...this.places];
     const bad = (t: number) => t === T.WATER || t === T.DEEP || t === T.LAVA || t === T.WALL || t === T.BRIDGE || t === T.ICE;
+    const siteAt = [...sites, ...landmark];
     const near = (bx: number, by: number, px: number, py: number, m: number) => px >= bx - m && px < bx + W + m && py >= by - m && py < by + H + m;
     // first out in the Mirefen proper; failing that (a crowded or drowned marsh), where it meets the Ashen Reach
     let zoneOk = (z: number): boolean => z === 2;
@@ -415,12 +416,14 @@ export class World {
         }
       if (this.warrens.some((w) => near(bx, by, w.x, w.y, 3))) return false;
       if (this.camps.some((c) => Math.hypot(c.x - (bx + W / 2), c.y - (by + H / 2)) < 18)) return false;
-      if (sites.some((p) => near(bx, by, p.x, p.y, 4)) || landmark.some((d) => near(bx, by, d.x, d.y, 2))) return false;
+      // the places (step 14) keep their own ground: 6+ tiles from the stakes
+      if (sites.some((p) => near(bx, by, p.x, p.y, 6)) || landmark.some((d) => near(bx, by, d.x, d.y, 2))) return false;
       if (this.stations.some((s) => s.bx < bx + W + 3 && bx - 3 < s.bx + s.w && s.by < by + H + 3 && by - 3 < s.by + s.h)) return false;
       // a gather node may stay in the yard, but not under a stake, a house, the watchfire, or in a doorway or the gate
       const L = lay(bx, by);
       const keep = blockedOf(bx, by);
-      keep.add(this.idx(L.gx, L.gy)).add(this.idx(L.gx, L.gy - 1)).add(this.idx(L.gx, L.gy + 1)).add(this.idx(L.fx, L.fy + 1));
+      for (let dx = -OUTPOST_GATE; dx <= OUTPOST_GATE; dx++) keep.add(this.idx(L.gx + dx, L.gy)).add(this.idx(L.gx + dx, L.gy - 1));
+      keep.add(this.idx(L.fx, L.fy + 1));
       for (const h of L.houses) keep.add(this.idx(h.bx + (h.w >> 1), h.by + h.h));
       for (const i of keep) if (this.nodeAt.has(i)) return false;
       for (let dx = -OUTPOST_GATE - 1; dx <= OUTPOST_GATE + 1; dx++) if (this.nodeAt.has(this.idx(L.gx + dx, L.gy + 1))) return false;
@@ -448,6 +451,8 @@ export class World {
             const ni = this.idx(nx, ny);
             // (around the lamps that flank the gate)
             if (prev.has(ni) || near(bx, by, nx, ny, 0) || !this.walkable(nx, ny) || (ny === L.gy + 1 && Math.abs(nx - L.gx) === OUTPOST_GATE + 1)) continue;
+            // (and the new road keeps 3+ tiles off a place or a landmark)
+            if (siteAt.some((q) => Math.abs(q.x - nx) <= 3 && Math.abs(q.y - ny) <= 3)) continue;
             prev.set(ni, i);
             next.push(ni);
           }
@@ -456,7 +461,7 @@ export class World {
       }
       return null;
     };
-    const candidates = (d0: number, d1: number) => {
+    const candidates = (d0: number, d1: number, strict: boolean) => {
       const cands: { bx: number; by: number; score: number; spur: number[] }[] = [];
       for (let by = 5; by + H <= MAP_H - 5; by++)
         for (let bx = 5; bx + W <= MAP_W - 5; bx++) {
@@ -465,8 +470,16 @@ export class World {
           const spur = spurOf(bx, by);
           if (!spur) continue;
           // monsters about: the haunts at its foot move off a little (below), fewer is better
+          // (a harder zone's haunts at the gate are worse: a guest of the fen should not meet the ash's monsters there)
           let foes = 0;
-          for (const s of this.spawners) if (near(bx, by, s.x, s.y, 8)) foes += near(bx, by, s.x, s.y, 3) ? 3 : 1;
+          let strange = false;
+          for (const s of this.spawners) {
+            if (!near(bx, by, s.x, s.y, 8)) continue;
+            const other = !zoneOk(this.zone[this.idx(s.x, s.y)]);
+            foes += (near(bx, by, s.x, s.y, 3) ? 3 : 1) * (other ? 4 : 1);
+            strange ||= other;
+          }
+          if (strange && strict) continue;
           cands.push({ bx, by, spur, score: spur.length * 2 + foes * 2 + Math.abs(d - (d0 + d1) / 2) * 0.5 });
         }
       cands.sort((a, b) => a.score - b.score || a.by - b.by || a.bx - b.bx);
@@ -524,9 +537,9 @@ export class World {
       return seen;
     };
     const before = flood((i) => this.walkable(i % MAP_W, (i / MAP_W) | 0));
-    for (const [zs, d0, d1] of [[[2], 48, 64], [[2, 3], 44, 74]] as const) {
+    for (const [zs, d0, d1, strict] of [[[2], 48, 64, true], [[2], 48, 64, false], [[2, 3], 44, 74, false]] as const) {
       zoneOk = (z) => (zs as readonly number[]).includes(z);
-      for (const c of candidates(d0, d1).slice(0, 40)) {
+      for (const c of candidates(d0, d1, strict).slice(0, 40)) {
         const { bx, by } = c;
         const blocked = blockedOf(bx, by);
         // what it clears (its ground and the ring around it) is open ground once it stands

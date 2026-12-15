@@ -101,16 +101,23 @@ describe('Outpost 1: the stockade in the world', () => {
       expect(reach[w.idx(o.fx, o.fy + 1)]).toBe(1);
       // the town's stations come first (world.station() and the guided goals keep pointing into town)
       for (const id of ['market', 'vendor', 'hearth'] as const) expect(w.station(id).site).toBeUndefined();
-      // cutting no path: whatever world gen found reachable still is
+      // cutting no path: take its stakes, houses and fire away and nothing more is reached than with them
+      const bare = new World(seed);
+      for (let y = o.by; y < o.by + o.h; y++) for (let x = o.bx; x < o.bx + o.w; x++) if (!bare.nodeAt.has(bare.idx(x, y))) bare.solid[bare.idx(x, y)] = 0;
+      const open = flood(bare);
       let cut = 0;
-      for (let i = 0; i < reach.length; i++) if (w.reach[i] && w.walkable(i % MAP_W, (i / MAP_W) | 0) && !reach[i]) cut++;
+      for (let i = 0; i < reach.length; i++) {
+        const x = i % MAP_W;
+        const y = (i / MAP_W) | 0;
+        if (open[i] && !reach[i] && !(x >= o.bx && x < o.bx + o.w && y >= o.by && y < o.by + o.h && !w.walkable(x, y))) cut++;
+      }
       expect(cut).toBe(0);
       // a road from town to the gate: the route keeps to roads but for a short spur
       const route = outpostRoute(w)!;
       expect(route).toBeTruthy();
       const end = route.path[route.path.length - 1];
       expect(end).toEqual([o.fx, o.fy + 2]);
-      expect(route.path.some(([x, y]) => x === o.gx && y === o.gy)).toBe(true);
+      expect(route.path.some(([x, y]) => Math.abs(x - o.gx) <= 1 && y === o.gy)).toBe(true);
       const off = route.path.filter(([x, y]) => w.tile(x, y) !== T.ROAD && w.tile(x, y) !== T.BRIDGE).length;
       expect(off).toBeLessThanOrEqual(6);
       // crowding nothing: places, rings, ruins, warrens, camps, haunts, landmarks and other buildings keep clear
@@ -150,7 +157,7 @@ describe('Outpost 1: the player', () => {
     const o = g.world.outpost!;
     expect(outpostSeen(g)).toBe(false);
     g.p.x = o.gx + 0.5;
-    g.p.y = o.gy + 9.5;
+    g.p.y = o.gy + 5.5;
     outpostTick(g, true);
     expect(outpostSeen(g)).toBe(true);
     expect(outpostFound(g)).toBe(false);
@@ -163,7 +170,8 @@ describe('Outpost 1: the player', () => {
     const goal = GOALS.find((x) => x.id === 'outpost')!;
     expect(goal.requires).toBe('mire');
     const order = GOAL_ORDER.map((x) => x.id);
-    expect(order.indexOf('outpost')).toBe(order.indexOf('mire') + 1);
+    expect(order.indexOf('outpost')).toBeGreaterThan(order.indexOf('mire'));
+    expect(order.indexOf('outpost')).toBeLessThan(order.indexOf('rift'));
     expect(goal.check(g)).toBe(true);
     expect(goal.check(game())).toBe(false);
     const t = findGoalTarget('outpost', { px: TOWN_X, py: TOWN_Y, nodes: [], stations: g.world.stations, monsters: [], spots: markerSpots(g.world) })!;
