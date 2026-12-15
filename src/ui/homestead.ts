@@ -25,9 +25,13 @@ import {
   takeMat,
   trophyEarned,
 } from '../game/homestead';
+import { LORE_BY_CURIO, LORE_COLOR, LORE_SKILLS, SET_NAMES, SHELF_SLOTS } from '../data/lore';
+import { SKILL_BY_ID } from '../data/skills';
+import { countMat } from '../game/inventory';
+import { setBonusLine, setComplete, setCurios, setOnShelf, shelfBlock, shelfOf, shelfSlots, takeFromShelf } from '../game/lore';
 
 /** The croft's window: which part of it is shown (UI only). */
-let tab: 'build' | 'smoke' | 'store' | 'trophies' = 'build';
+let tab: 'build' | 'smoke' | 'store' | 'trophies' | 'curios' = 'build';
 
 export function homesteadTitle(g: Game): string {
   const h = g.s.homestead;
@@ -143,6 +147,40 @@ function trophyHtml(g: Game): string {
   return `<div class="dim fs-xs" style="margin-bottom:6px">${mounted.size}/${slots} mounted · each trophy on the wall: +${TROPHY_XP}% xp (now +${mounted.size * TROPHY_XP}%). Deeds earn them; the wall hangs the first it has room for.</div>${rows}`;
 }
 
+/** Gathering 2: the curio shelf under the trophy wall (lore.ts): a row per trade, a full row a small lasting bonus. */
+function curiosHtml(g: Game): string {
+  const lv = g.s.homestead?.lv.trophywall ?? 0;
+  if (!lv) return '<p class="dim">Raise a trophy post first (Build tab): the curio shelf hangs under it.</p>';
+  const shelf = shelfOf(g.s);
+  const slots = shelfSlots(g.s);
+  const found = new Set(g.p.lore?.found ?? []);
+  const rows = LORE_SKILLS.map((skill) => {
+    const done = setComplete(g.s, skill);
+    const head = `<div style="margin:8px 0 2px;color:${done ? LORE_COLOR : '#cfc6b0'}">${SKILL_BY_ID[skill].icon} ${SET_NAMES[skill]} <span class="${done ? '' : 'dim '}fs-xs">· ${done ? `complete: ${setBonusLine(skill)}` : `all four: ${setBonusLine(skill)}`}</span></div>`;
+    const items = setCurios(skill)
+      .map((id) => {
+        const c = MAT[id];
+        const l = LORE_BY_CURIO[id];
+        const on = shelf.includes(id);
+        const have = countMat(g.p.inv, id) + (g.s.homestead?.store[id] ?? 0);
+        const known = on || have > 0 || found.has(id);
+        const why = on ? '' : shelfBlock(g, id);
+        const state = on
+          ? '<span style="color:#ffcf6a">on the shelf</span>'
+          : have
+            ? `<span class="good">you have ${have}</span>`
+            : known
+              ? '<span class="dim">found before: none in your bags</span>'
+              : `<span class="dim">not found yet: it turns up ${l.at}</span>`;
+        const btn = on ? `<button data-unshelf="${id}">Take down</button>` : have ? `<button data-shelf="${id}" ${why ? `disabled title="${why}"` : ''}>Set on shelf</button>` : '';
+        return `<div class="recipe ${known ? '' : 'locked'}"><span class="ic">${known ? c.icon : `<span class="lore-unk">${c.icon}</span>`}</span><div style="flex:1">${known ? c.name : 'An unknown curio'}<div class="fs-xs">${state}</div></div>${btn}</div>`;
+      })
+      .join('');
+    return head + items;
+  }).join('');
+  return `<div class="dim fs-xs" style="margin-bottom:6px">${shelf.length}/${slots} on the shelf${slots < SHELF_SLOTS[STRUCT_MAX] ? ` (${SHELF_SLOTS[lv + 1]} with the next stage of the wall)` : ''}. Curios turn up while gathering; each trade's four curios on the shelf make its gathering a little faster and its lessons land a little better. Visitors notice them.</div>${rows}`;
+}
+
 export function homesteadHtml(g: Game): string {
   if (!g.s.homestead) return unclaimedHtml(g);
   const lv = (id: HomeStructId) => g.s.homestead!.lv[id] ?? 0;
@@ -151,10 +189,11 @@ export function homesteadHtml(g: Game): string {
     ['smoke', `${STRUCT.smokehouse.icon} Smokehouse`, lv('smokehouse') > 0],
     ['store', `${STRUCT.storehouse.icon} Storehouse`, lv('storehouse') > 0],
     ['trophies', `${STRUCT.trophywall.icon} Trophies`, lv('trophywall') > 0],
+    ['curios', '🔮 Curio shelf', lv('trophywall') > 0],
   ];
   if (!tabs.find((t) => t[0] === tab)![2]) tab = 'build';
   const bar = tabs.map(([id, label, on]) => `<button data-hstab="${id}" class="${tab === id ? 'on' : ''}" ${on ? '' : 'disabled'}>${label}</button>`).join(' ');
-  const body = tab === 'smoke' ? smokeHtml(g) : tab === 'store' ? storeHtml(g) : tab === 'trophies' ? trophyHtml(g) : buildHtml(g);
+  const body = tab === 'smoke' ? smokeHtml(g) : tab === 'store' ? storeHtml(g) : tab === 'trophies' ? trophyHtml(g) : tab === 'curios' ? curiosHtml(g) : buildHtml(g);
   return `<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:8px">${bar}</div>${body}`;
 }
 
@@ -172,4 +211,6 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
   el.querySelectorAll<HTMLElement>('[data-build]').forEach((b) => (b.onclick = () => (build(g, b.dataset.build as HomeStructId), refresh())));
   el.querySelectorAll<HTMLElement>('[data-hang]').forEach((b) => (b.onclick = () => (hangRack(g, b.dataset.hang!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-take]').forEach((b) => (b.onclick = () => (takeMat(g, b.dataset.take!, b.dataset.n ? +b.dataset.n : Infinity), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-shelf]').forEach((b) => (b.onclick = () => (setOnShelf(g, b.dataset.shelf!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-unshelf]').forEach((b) => (b.onclick = () => (takeFromShelf(g, b.dataset.unshelf!), refresh())));
 }

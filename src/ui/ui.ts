@@ -8,11 +8,14 @@ import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
 import { dayPhase } from '../render/daylight';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
-import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
+import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, MATERIALS, NODE_DEF, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { snareTipHtml } from './trapping';
+import { loreTabHtml } from './lore';
+import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
+import { collectorPrice, nearCollector, sellToCollector, setOnShelf, shelfBlock } from '../game/lore';
 import { lodgeIntroHtml, talismanRowHtml, talismanTipHtml } from './lodge';
 import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroHtml } from './tannery';
 import { leatherOf, packOf } from '../game/leatherwork';
@@ -64,6 +67,8 @@ export class UI {
   private stationKind: Station['id'] | null = null;
   private mk = { tab: 'commodities' as 'commodities' | 'gear' | 'mine', mat: 'log_pine', slot: 'all' as Slot | 'all', buyQ: 1, sellQ: 1, buyP: 0, sellP: 0 };
   private realmTab: 'online' | 'top' | 'guilds' | 'economy' | 'chronicle' = 'online';
+  /** The skills panel's tab: the skills, or the lore of the gathering nodes (Gathering 2). */
+  private skillsTab: 'skills' | 'lore' = 'skills';
   private vaultTab = 0;
   private patronsOpen = false;
   private lastSkill = 'combat';
@@ -95,6 +100,7 @@ export class UI {
     g.on('field', () => (this.dirty.station = true));
     g.on('homestead', () => (this.dirty.station = true));
     g.on('snares', () => (this.dirty.skills = true));
+    g.on('lore', () => (this.dirty.skills = true));
     g.on('delveChoice', (depths: number[]) => this.delveChoice(depths));
     for (const m of g.chat) this.appendChat(m);
   }
@@ -356,8 +362,12 @@ export class UI {
     const m = MAT[id];
     const mk = this.g.s.market;
     const heal = (m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '') + (m.buff ? `<div class="good">${BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))} for ${fmtDuration(m.buff.dur)}</div>` : '');
-    return `<div class="nm" style="color:${m.color}">${m.icon} ${m.name}</div><div class="dim">Tier ${m.tier} material</div><hr>
-      <div>${m.desc}</div>${heal}<hr>
+    const lore = LORE_BY_CURIO[id];
+    const curio = lore
+      ? `<div class="fs-xs" style="color:${LORE_COLOR};margin-top:4px">A curio from ${lore.from}. Set it on the curio shelf under your croft's trophy wall, or sell it to the collector at General Goods (${collectorPrice(id)}g).</div>`
+      : '';
+    return `<div class="nm" style="color:${m.color}">${m.icon} ${m.name}</div><div class="dim">${lore ? `Curio · ${SKILL_BY_ID[NODE_DEF[lore.node].skill].name}` : `Tier ${m.tier} material`}</div><hr>
+      <div>${m.desc}</div>${heal}${curio}<hr>
       <div class="dim">Market: ~${fmtGold(Math.round(avgPrice(mk, id, this.g.now) * 10) / 10)} · Vendor: ${this.g.matVendorPrice(id)}g</div>${keyHints(extra)}`;
   }
 
@@ -605,6 +615,7 @@ export class UI {
         if (!e) return;
         if (ev.shiftKey && this.stationKind === 'vendor') return g.sellToVendor(i);
         if (this.stationKind === 'vault') return (g.stashDeposit(i), this.hideTip());
+        if (this.stationKind === 'homestead' && e.kind === 'mat' && isCurio(e.id) && !shelfBlock(g, e.id)) return (setOnShelf(g, e.id), this.hideTip());
         if (this.stationKind === 'homestead' && e.kind === 'mat' && storeRoom(g, e.id) > 0) return (storeMat(g, e.id), this.hideTip());
         if (this.stationKind === 'runestone' && e.kind === 'item') return (this.enchant.select(i), this.hideTip());
         if (e.kind === 'item') g.equip(i);
@@ -622,7 +633,9 @@ export class UI {
         if (e.kind === 'mat' && MAT[e.id].heal) opts.push(['Eat', () => g.eat(i)]);
         if (e.kind === 'mat' && MAT[e.id].buff) opts.push(['Drink', () => g.drink(i)]);
         if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => g.stashDeposit(i)]);
+        if (e.kind === 'mat' && isCurio(e.id) && nearCroft(g) && !shelfBlock(g, e.id)) opts.push(['Set on the curio shelf', () => setOnShelf(g, e.id)]);
         if (e.kind === 'mat' && nearCroft(g) && storeRoom(g, e.id) > 0) opts.push(['Store in storehouse', () => storeMat(g, e.id)]);
+        if (e.kind === 'mat' && isCurio(e.id) && nearCollector(g)) opts.push([`Sell to the collector (${collectorPrice(e.id)}g)`, () => sellToCollector(g, e.id, 1)]);
         if (g.nearStation('vendor', 3.5)) {
           if (e.kind === 'item') opts.push([`Sell to vendor (${vendorPrice(e.item)}g)`, () => g.sellToVendor(i)]);
           else {
@@ -850,9 +863,18 @@ export class UI {
       const tip = this.regTip(() => `<div class="nm gold">${s.icon} ${s.name}</div><div>${s.desc}</div><hr><div>${fmtNum(lp.cur)} / ${fmtNum(lp.need)} xp</div><div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div>${s.id === 'trapping' ? snareTipHtml(g) : ''}`);
       return `<div class="skill" data-tip="${tip}"><span class="ic">${s.icon}</span><div style="flex:1"><div class="row"><span>${s.name}</span><span class="spacer"></span><b>${lp.level}</b></div><div class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></div></div></div>`;
     }).join('');
-    el.innerHTML = `<h2 class="title">Skills <span class="sub">Total level ${totalLevel(g.p.xp)}</span><button class="x" data-close>✕</button></h2>${rows}
+    const tabs = `<div class="tabs2"><button data-sk="skills" class="${this.skillsTab === 'skills' ? 'on' : ''}">Skills</button><button data-sk="lore" class="${this.skillsTab === 'lore' ? 'on' : ''}">📜 Lore</button></div>`;
+    const body =
+      this.skillsTab === 'lore'
+        ? loreTabHtml(g, (fn) => this.regTip(fn))
+        : `${rows}
       <div class="dim fs-xs" style="margin-top:6px">${keyHints('Gathering: click trees, ore veins and fishing spots. Trapping: click a warren mound in the wilds. Crafting: visit the Forge, Hearth and Workbench in town. Talismanry: carve monster trophies into rings and amulets at the Trophy Lodge outside the west gate. Leatherwork: cure hides and stitch them at the Tannery outside the north wall.')}</div>`;
+    // (the lore list is long: a re-render on every harvest keeps the panel where it was scrolled to)
+    const top = el.scrollTop;
+    el.innerHTML = `<h2 class="title">Skills <span class="sub">Total level ${totalLevel(g.p.xp)}</span><button class="x" data-close>✕</button></h2>${tabs}${body}`;
+    el.scrollTop = top;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('skills', false);
+    el.querySelectorAll<HTMLElement>('[data-sk]').forEach((b) => (b.onclick = () => ((this.skillsTab = b.dataset.sk as 'skills' | 'lore'), this.hideTip(), this.renderSkills())));
   }
 
   // ------------------------------------------------------------------ realm
@@ -1035,17 +1057,34 @@ export class UI {
     const el = this.stationShell(
       sutler?.name ?? 'General Goods',
       `<p class="dim">${sutler ? '"Out here I buy what you can\'t carry home. Don\'t expect town prices."' : '"I\'ll buy anything you drag in here. Not for much, mind."'} — ${keyHints('Shift-click or right-click items in your bags to sell them.')}</p>${stock}
-       <div class="row" style="margin-top:10px"><button id="selljunk">Sell all Common gear</button><span class="dim fs-xs">Rarer gear usually sells for far more at the Trading Post.</span></div>
+       <div class="row" style="margin-top:10px"><button id="selljunk">Sell all Common gear</button><span class="dim fs-xs">Rarer gear usually sells for far more at the Trading Post.</span></div>${sutler ? '' : this.collectorHtml()}
        <div class="row" style="margin-top:10px"><button id="repairall"${rcost > 0 && g.p.gold >= rcost ? '' : ' disabled'}>Repair all${rcost > 0 ? ` (${fmtGold(rcost)})` : ''}</button><span class="dim fs-xs">${rcost > 0 ? `${rItems.length} worn item${rItems.length > 1 ? 's' : ''}. Broken gear gives no stats.` : 'Your gear is in good shape.'}</span></div>`,
     );
     const rb = $('#repairall', el) as HTMLElement | null;
     if (rb) rb.onclick = () => playerRepairAll(g);
     el.querySelectorAll<HTMLElement>('[data-b]').forEach((b) => (b.onclick = () => g.buyFromVendor(b.dataset.b!, +b.dataset.n!)));
+    el.querySelectorAll<HTMLElement>('[data-coll]').forEach((b) => (b.onclick = () => sellToCollector(g, b.dataset.coll!, b.dataset.n ? +b.dataset.n : Infinity)));
     ($('#selljunk', el) as HTMLElement).onclick = () => {
       g.p.inv.forEach((e, i) => {
         if (e && e.kind === 'item' && e.item.rarity === 0) g.sellToVendor(i);
       });
     };
+  }
+
+  /** Gathering 2: the curio collector at the town's General Goods, buying the curios in the bags (lore.ts). */
+  private collectorHtml(): string {
+    const g = this.g;
+    const have = CURIO_IDS.filter((id) => countMat(g.p.inv, id) > 0);
+    const rows = have
+      .map((id) => {
+        const n = countMat(g.p.inv, id);
+        const tip = this.regTip(() => this.matTip(id));
+        return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[id].icon}</span><div style="flex:1">${MAT[id].name} <span class="dim">× ${n}</span></div><span class="gold">${collectorPrice(id)}g</span><button data-coll="${id}" data-n="1">Sell 1</button>${n > 1 ? `<button data-coll="${id}">Sell all</button>` : ''}</div>`;
+      })
+      .join('');
+    return `<div style="margin:12px 0 4px;color:${LORE_COLOR}">🔍 ${COLLECTOR_NAME}, collector of oddments</div>
+      <p class="dim fs-xs" style="margin:0 0 4px">"Curios from the wilds: beetles in amber, coins grown into rock, anything the water gave back. I pay better than the counter does." (${Math.round(COLLECTOR_SHARE * 100)}% of a curio's worth; the Trading Post may pay more, or nothing.)</p>
+      ${rows || '<p class="dim fs-xs">You carry no curios. They turn up now and then while gathering.</p>'}`;
   }
 
   private renderVault() {
@@ -1416,6 +1455,7 @@ export class UI {
       ['Monster parts', ['hide', 'essence', 'cinder', 'frost_shard', 'rift_ember']],
       ['The Hollow Stair', ['warden_shard', 'sigil_gloam', 'sigil_thorn', 'sigil_gilt']],
       ['Old-realm ruins', ['ruin_relic', 'pot_graven']],
+      ['Curios', CURIO_IDS],
     ];
     const list = groups
       .map(

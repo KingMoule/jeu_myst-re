@@ -33,6 +33,7 @@ import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
 import { PLACE_REACH, onPlaceFoeDeath, placeAt, placesTick, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, homeRestMul } from './homestead';
+import { loreTuning, playerHarvest } from './lore';
 import { campRestMul } from './roadcamps';
 
 export type Ref = 'player' | string; // 'player' or agent id
@@ -917,6 +918,11 @@ export class Game {
   gatherTime(node: GatherNode, lvl: number, speedPct: number) {
     return (node.def.time * (1 - Math.min(0.45, (lvl - node.def.level) * 0.012))) / (1 + speedPct / 100);
   }
+  /** The player's time for one harvest of a node: gear, tonics, gathering attunements and lore (the action bar's pace). */
+  playerGatherTime(node: GatherNode) {
+    const gt = gatherTuning(playerGatherSet(this.p), node.def.skill);
+    return this.gatherTime(node, this.level(node.def.skill), this.stats.gatherSpeed + gt.speed + loreTuning(this.s, node.def).speed);
+  }
 
   useAbility(i: number) {
     const ab = ABILITIES[i];
@@ -1522,10 +1528,12 @@ export class Game {
         this.face = Math.sign(n.x + 0.5 - p.x) || this.face;
         a.timer += dt;
         const gt = gatherTuning(playerGatherSet(this.p), n.def.skill);
-        const need = this.gatherTime(n, this.level(n.def.skill), this.stats.gatherSpeed + gt.speed);
+        // Gathering 2: what the player knows of this kind of node, and the curio shelf's row for its trade (lore.ts)
+        const lt = loreTuning(this.s, n.def);
+        const need = this.gatherTime(n, this.level(n.def.skill), this.stats.gatherSpeed + gt.speed + lt.speed);
         if (a.timer >= need) {
           a.timer = 0;
-          let dbl = (this.r.chance((this.stats.gatherYield + gt.yieldPct) / 100) ? 2 : 1) + powerHarvestBonus(this);
+          let dbl = (this.r.chance((this.stats.gatherYield + gt.yieldPct + lt.yieldPct) / 100) ? 2 : 1) + powerHarvestBonus(this);
           if (gt.heart && this.r.chance(gt.heart)) dbl += 3;
           addMat(p.inv, n.def.yields, dbl);
           seasonalGather(this, 'player', n.def.skill, n.def.yields, 1, { x: n.x + 0.5, y: n.y - 0.2 });
@@ -1539,11 +1547,13 @@ export class Game {
               this.float(n.x + 0.5, n.y - 0.7, `Found ${MAT[f].name}!`, '#ffd27a');
             }
           }
-          this.addXp(n.def.skill, Math.round(n.def.xp * gt.xpMul));
+          this.addXp(n.def.skill, Math.round(n.def.xp * gt.xpMul * lt.xpMul));
           this.emit('sfx', 'gather', n.def.skill);
           this.addFx('chip', n.x + 0.5, n.y + 0.9, n.def.id);
-          if (!(gt.spare && this.r.chance(gt.spare))) n.charges--;
-          if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3);
+          const spare = lt.spare ? 1 - (1 - gt.spare) * (1 - lt.spare) : gt.spare;
+          if (!(spare && this.r.chance(spare))) n.charges--;
+          if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3) * lt.respawnMul;
+          playerHarvest(this, n);
           this.emit('inv');
           this.checkGoals();
         }

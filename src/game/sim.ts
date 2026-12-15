@@ -37,6 +37,8 @@ import { ROADCAMP_REF, roadCampAct, roadCampCoarse, roadCampTick } from './roadc
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
+import { COLLECTOR_SHARE, CURIO_IDS, isCurio } from '../data/lore';
+import { agentHarvest, curioWants } from './lore';
 import { agentPickCrop, agentTendYield } from './farming';
 import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
@@ -97,7 +99,8 @@ function recipeBase(r: Recipe): number {
 }
 /** Seasonal finds and tonics (see tradeAtPost). */
 const SEASONAL_GOODS = new Set(SEASONS.flatMap((d) => [d.mat, d.tonic]));
-const floorOf = (mat: string) => Math.max(1, Math.floor(MAT[mat].baseValue * 0.35));
+// (a curio's floor is what the collector at General Goods pays for it: nobody hands one over the counter for less)
+const floorOf = (mat: string) => Math.max(1, isCurio(mat) ? Math.round(MAT[mat].baseValue * COLLECTOR_SHARE) : Math.floor(MAT[mat].baseValue * 0.35));
 /** Perf 3e: worked out once per material (a sale asks several times); an unknown id goes the long way (and throws). */
 const FLOOR = new Map(MATERIALS.map((m) => [m.id, floorOf(m.id)]));
 export const vendorFloor = (mat: string) => FLOOR.get(mat) ?? floorOf(mat);
@@ -119,7 +122,8 @@ const MAT_IDS = MATERIALS.map((m) => m.id);
  * Materials the sim's random picks and starting-belief rolls range over. Goods adventurers never come by (the
  * old-realm ruins' relic and what is brewed from it, ruins.ts) stay out, so adding them leaves every realm's sim streams as they were.
  */
-const NO_ROLL = new Set(['ruin_relic', 'pot_graven']);
+// (Gathering 2's curios too: they come from harvests on their own stream, and only collectors bid for them, lore.ts)
+const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS]);
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
 /**
  * Goods a new adventurer starts with no rolled opinion of (believed at base value, the market's drift soon moves it):
@@ -1713,6 +1717,7 @@ export class Sim {
         a.bag[f] = (a.bag[f] ?? 0) + 1;
       }
       seasonalGather(g, a, n.def.skill, n.def.yields);
+      agentHarvest(g, a, n.def, 1, true);
       this.addXp(a, n.def.skill, Math.round(n.def.xp * gt.xpMul));
       if (!(gt.spare && this.r.chance(gt.spare))) n.charges--;
       if (n.charges <= 0) {
@@ -1998,6 +2003,8 @@ export class Sim {
       needs[id] = Math.max(needs[id] ?? 0, w.qty);
       maxPay[id] = Math.max(maxPay[id] ?? 0, w.pay);
     }
+    // a curio or two of their own, after every real need (gatherers the one from the node they know best; lore.ts)
+    curioWants(a, needs);
     // sell surplus
     // (perf 3d: the bag as it was before selling, without Object.entries' array per material)
     const bagMats: string[] = [];
@@ -2018,7 +2025,7 @@ export class Sim {
         // not worth the market: dump to the vendor
         const v = vendorFloor(mat) * surplus;
         a.gold += v;
-        g.ledger('in', 'vendor', v);
+        g.ledger('in', isCurio(mat) ? 'collector' : 'vendor', v);
         a.bag[mat] -= surplus;
         if (a.bag[mat] <= 0) delete a.bag[mat];
         continue;
@@ -2476,6 +2483,7 @@ export class Sim {
         if (tonic && --a.bag[tonic] <= 0) delete a.bag[tonic];
       }
       seasonalGather(this.g, a, s, def.yields, actions);
+      agentHarvest(this.g, a, def, actions, false);
       this.addXp(a, s, def.xp * actions);
     }
   }

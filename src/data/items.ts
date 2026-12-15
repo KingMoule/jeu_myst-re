@@ -165,6 +165,24 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'kite_pinion', name: 'Kite Pinion', icon: '🦅', tier: 1, baseValue: 6, color: '#c98a4a', desc: 'A stiff flight feather from a Bramblekite, barred rust and cream. It still wants to be in the air.' },
   { id: 'weaver_silk', name: 'Mossweaver Silk', icon: '🕸️', tier: 1, baseValue: 8, color: '#e6e8d6', desc: 'A skein of grey-green silk, tacky until it is steeped. Holds a cut closed better than any bandage.' },
   { id: 'pot_webmend', name: 'Webmend Salve', icon: '⚗', tier: 1, baseValue: 30, buff: { stat: 'regen', value: 3, dur: 600 }, color: '#d8e0b8', desc: 'Mossweaver silk steeped with dawnpetal and smeared on thick. Small wounds knit while you fight.' },
+  // Gathering 2: curios, the rare finds of each kind of node (data/lore.ts). Set on the curio shelf under the croft's
+  // trophy wall, sold to the collector at General Goods, or traded on the order book. Never an ingredient.
+  { id: 'cur_sapbeetle', name: 'Sapbound Beetle', icon: '🐞', tier: 1, baseValue: 24, color: '#e8a838', desc: 'A bead of pine resin gone hard as glass, a small green beetle asleep inside. It has been asleep since long before the town.' },
+  { id: 'cur_gall', name: 'Whispering Gall', icon: '🥜', tier: 2, baseValue: 48, color: '#c09a62', desc: 'A papery oak gall, round as a marble, with a tiny door in its side. Hold it to your ear and the wind inside it talks.' },
+  { id: 'cur_glowring', name: 'Glowring Heartwood', icon: '⭕', tier: 3, baseValue: 90, color: '#ff9a4a', desc: 'A slice from the heart of an ashwood. One growth ring, the year of some great fire, still glows like a banked coal.' },
+  { id: 'cur_bellnut', name: 'Ironbark Bellnut', icon: '🔔', tier: 4, baseValue: 170, color: '#9aa4b8', desc: 'A nut grown inside a shell of iron-hard bark. Flick it and it rings for a full minute.' },
+  { id: 'cur_coin', name: 'Veingrown Coin', icon: '🟢', tier: 1, baseValue: 24, color: '#5ab08a', desc: 'An old coin the copper grew around, green with age. The face on it belongs to no ruler anyone remembers.' },
+  { id: 'cur_lodestone', name: 'Northseeking Knuckle', icon: '🧲', tier: 2, baseValue: 48, color: '#7a7a8a', desc: 'A knuckle of lodestone that rolls, slowly and stubbornly, to face the north. Iron filings cling to it like fur.' },
+  { id: 'cur_geode', name: 'Bluehollow Geode', icon: '🔮', tier: 3, baseValue: 90, color: '#4a7aff', desc: 'A plain grey stone, split open: inside, a cave of blue cobalt crystal that hums when the room is quiet.' },
+  { id: 'cur_skyglass', name: 'Skyglass Tear', icon: '💧', tier: 4, baseValue: 170, color: '#e0d8ff', desc: 'A droplet of glass that fell with the starmetal. Look through it and the stars are in the wrong places.' },
+  { id: 'cur_holestone', name: 'Holed Riverstone', icon: '🔘', tier: 1, baseValue: 24, color: '#a8c4cc', desc: 'A smooth pebble the water bored straight through. Look through the hole at the shallows and the fish look back.' },
+  { id: 'cur_lure', name: "Grandsire's Lure", icon: '🎣', tier: 2, baseValue: 48, color: '#d86a4a', desc: 'A hand-carved wooden lure, its paint all but gone, still on a scrap of old line. Someone fished the Trout Run long before the town.' },
+  { id: 'cur_signet', name: 'Drowned Signet', icon: '💍', tier: 3, baseValue: 90, color: '#e0c050', desc: "A heavy gold ring out of a pike's belly, its seal worn smooth. The pool keeps what falls into it, mostly." },
+  { id: 'cur_lanternscale', name: 'Lanternfin Scale', icon: '🏮', tier: 4, baseValue: 170, color: '#7ff0e0', desc: 'A glowfin scale as broad as a palm. Weeks out of the water, it still lights a dark room.' },
+  { id: 'cur_twinbloom', name: 'Twinbloom Dawnpetal', icon: '🌻', tier: 1, baseValue: 24, color: '#ffd84a', desc: 'A dawnpetal that grew two heads on one stem, one opening at dawn and the other at dusk. Pressed, both stay open.' },
+  { id: 'cur_mireshell', name: 'Spiral Mireshell', icon: '🐌', tier: 2, baseValue: 48, color: '#8ac07a', desc: 'A snail shell no bigger than a fingernail, wound three times tighter than any snail should manage, grown into mirewort roots.' },
+  { id: 'cur_smoulderdown', name: 'Smoulderdown Seedhead', icon: '🎇', tier: 3, baseValue: 90, color: '#ff6a3a', desc: 'An emberthistle seedhead that never stopped smouldering. It is warm in the hand and has not burnt anything yet.' },
+  { id: 'cur_glassbell', name: 'Glass Rimebell', icon: '🎐', tier: 4, baseValue: 170, color: '#bcd8ff', desc: 'A rimebell flower frozen through and never thawed. Tap it with a fingernail and it rings a clear, cold note.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));

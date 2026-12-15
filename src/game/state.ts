@@ -2,6 +2,7 @@ import type { RuinsSave } from './ruins';
 import type { PlacesSave } from './places';
 import type { OutpostSave } from './outpost';
 import type { HomesteadSave } from './homestead';
+import type { LoreSave } from './lore';
 import type { FavorSave } from './favors';
 import type { GuildsSave } from './guilds';
 import type { InvEntry, Item, Slot, StatId } from '../data/items';
@@ -61,6 +62,8 @@ export interface PlayerState {
   plots?: (PlotState | null)[];
   /** Set snares (Trapping): warren index + real time (ms) the snare last started filling. Optional; filled by migrate(). */
   snares?: SnareState[];
+  /** Lore of each kind of gathering node and the curios found (lore.ts). Optional; created by the first harvest. */
+  lore?: LoreSave;
 }
 
 /** A set snare: warren index in World.warrens and the real time (ms) it started filling. */

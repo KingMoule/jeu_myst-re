@@ -14,6 +14,7 @@ import { ensureRuins } from './ruins';
 import { ensurePlaces } from './places';
 import { ensureOutpost } from './outpost';
 import { ensureHomestead } from './homestead';
+import { sanitizeLore } from './lore';
 import { newHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
@@ -149,6 +150,8 @@ export function migrate(raw: any): GameState {
   for (const k of Object.keys(fresh.player.stats)) if (!Number.isFinite(raw.player.stats[k])) raw.player.stats[k] = 0;
   for (const k of Object.keys(fresh.player.xp)) if (!(Number.isFinite(raw.player.xp[k]) && raw.player.xp[k] >= 0)) raw.player.xp[k] = 0;
   sanitizeAttuneSave(raw.player);
+  // lore of the gathering nodes and the curios found (optional): repaired here, created by the first harvest
+  if (raw.player.lore !== undefined) sanitizeLore(raw.player);
   // a damaged purse (NaN / negative / not a number) would spread through wagers, loans and resets: start it at zero
   const purse = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
   raw.player.gold = purse(raw.player.gold);

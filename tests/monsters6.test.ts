@@ -150,7 +150,10 @@ describe('Monsters 6: the Greenwood bestiary', () => {
     }
     // the new goods come last (the realm's starting rolls stay as they were) and each has a use
     const ids = MATERIALS.map((m) => m.id);
-    expect(ids.slice(-3)).toEqual(['kite_pinion', 'weaver_silk', 'pot_webmend']);
+    // (only Gathering 2's curios came after them, and they never take part in the starting rolls either)
+    const at = ids.indexOf('kite_pinion');
+    expect(ids.slice(at, at + 3)).toEqual(['kite_pinion', 'weaver_silk', 'pot_webmend']);
+    expect(ids.slice(at + 3).every((id) => id.startsWith('cur_'))).toBe(true);
     const used = (id: string) => RECIPES.some((r) => r.inputs.some((i) => i.id === id)) || TALISMANS.some((t) => t.inputs.some((i) => i.id === id));
     expect(used('kite_pinion')).toBe(true);
     expect(used('weaver_silk')).toBe(true);

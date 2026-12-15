@@ -1437,3 +1437,17 @@
   buy) and Talismanry (Kitewing Charm, a move-speed amulet); goal "Feathers in the Wind" after the Old Boar goal.
 - Adventurers hunt them, step out of rings they notice, wait out a flight, and say so in chat when caught. Catch-up
   sends about a fifth of Greenwood kills their way. No save change; tests/monsters6.test.ts (18); diag within noise.
+
+## v0.135.0 — 2026-12-15 — Content: Gathering 2, lore and curios (local session, built by a subagent)
+- Owner priority 1 (deeper skills). Gathering gets a second track beside skill XP: every node kind keeps its own lore,
+  ranked at 30/150/500/1500 harvests, each rank a small perk for that kind only (faster, double harvests, spared
+  charges, then more curios and quicker regrowth). Each kind hides a curio (16 new `cur_*` materials, appended last,
+  kept out of the sim's starting rolls); the roll is a stateless hash of the character, kind and harvest count, with a
+  pity of 800.
+- Curios go on a new shelf under the croft's trophy wall (8/12/16 slots; a full row of a trade's four gives +5% speed
+  and XP), to the collector at General Goods (60% of value, ledger `collector`), or to the order book. Adventurers find
+  them on their own stream, keep the one they care about, sell the rest (a curio's vendor floor is the collector's
+  price, so nobody buys low on the book to sell to her).
+- Lore tab in Skills, node hover badges, Curio shelf tab at the croft, goal "Knowing the Grain" after the planks.
+  Optional save fields only. Two tests that depended on sampling luck made robust (monsters in flight in the long sim;
+  the two top leathers in the 30-day economy run). Catch-up ~7% slower (16 more materials). tests/gathering2.test.ts.

@@ -27,6 +27,7 @@ import {
   type TrophyDef,
   type TrophyId,
 } from '../data/homestead';
+import { CURIO_IDS, SHELF_SLOTS } from '../data/lore';
 import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import { FRIEND, GIFT_COOLDOWN, GIFT_MIN, affinity } from './bonds';
@@ -75,6 +76,8 @@ export interface HomesteadSave {
   visits: number;
   /** The last adventurer who walked out to visit (world time). */
   last?: { name: string; t: number };
+  /** Curios set on the shelf under the trophy wall (lore.ts; one of each at most, in shelf order). Optional. */
+  shelf?: string[];
 }
 
 /** Task ref of an adventurer visiting the croft (sim.ts hands their idle steps to homeVisitAct). */
@@ -129,6 +132,13 @@ export function ensureHomestead(s: GameState): HomesteadSave | undefined {
   if (!(fin(h.visits) && h.visits >= 0)) h.visits = 0;
   h.visits = Math.floor(h.visits);
   if (h.last !== undefined && !(h.last && typeof h.last.name === 'string' && fin(h.last.t))) delete h.last;
+  // the curio shelf: known curios once each, in shelf order, no more than the wall's shelf holds (only a damaged save
+  // could hold more: the wall never shrinks)
+  if (h.shelf !== undefined) {
+    const raw: unknown[] = Array.isArray(h.shelf) ? h.shelf : [];
+    h.shelf = CURIO_IDS.filter((id) => raw.includes(id)).slice(0, SHELF_SLOTS[h.lv.trophywall ?? 0] ?? 0);
+    if (!h.shelf.length) delete h.shelf;
+  }
   return h;
 }
 
@@ -648,6 +658,11 @@ export function visitLine(g: Game, r: RNG): string | null {
   if (mounts.length) {
     const tr = mounts[Math.floor(r.next() * mounts.length)];
     opts.push(...HOME_LINES.trophywall.map((t) => fill(t, { p, s: name('trophywall'), t: tr.name, n: mounts.length })));
+  }
+  const shelf = h.lv.trophywall ? h.shelf ?? [] : [];
+  if (shelf.length) {
+    const c = MAT[shelf[Math.floor(r.next() * shelf.length)]];
+    if (c) opts.push(...HOME_LINES.shelf.map((t) => fill(t, { p, c: c.name, n: shelf.length })));
   }
   opts.push(...HOME_LINES.plain.map((t) => fill(t, { p })));
   return opts[Math.floor(r.next() * opts.length)] ?? null;

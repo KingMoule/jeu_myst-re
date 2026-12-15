@@ -167,6 +167,11 @@ button.x { width: var(--hit); height: var(--hit); min-height: 0; padding: 0; fon
 .skill { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-3); }
 .skill .ic { font-size: 20px; width: 26px; text-align: center; }
 .skill .bar > i { background: linear-gradient(#5dd36a, #2a7a32); }
+/* Gathering 2: the Lore tab (ui/lore.ts): a gold bar, and an unfound curio as a dark silhouette of its icon */
+.skill.lore { margin-bottom: var(--sp-2); }
+.skill.lore .bar > i { background: linear-gradient(#e8d898, #8a7a3a); }
+.skill.lore .lore-next { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lore-unk { filter: brightness(0) invert(0.4); opacity: 0.7; }
 #realm { left: 50%; top: 60px; transform: translateX(-50%); width: 640px; max-height: calc(78 * var(--vh)); overflow-y: auto; }
 table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
 th { text-align: left; color: var(--gold); font-weight: normal; border-bottom: 1px solid var(--border); padding: 3px var(--sp-2); position: sticky; top: 0; background: var(--bg2); }

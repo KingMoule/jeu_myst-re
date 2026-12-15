@@ -282,8 +282,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.31.0 — Attunements 2.0: tiers 4–5 (combat 45/60), gathering trees (Hewer's Lore, Wildwise), adventurers attune.
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
-- [ ] (claimed: local 2026-12-15) Gathering 2: a per-node "lore" that deepens with each gather (ranks with small perks)
-  and rare curios found while gathering (a collection, a shelf at the croft, a collector).
+- [x] v0.135.0 — Gathering 2: every gathering node kind keeps its own lore (4 ranks: speed, double harvests, spared
+  charges, curio odds and faster regrowth for that kind only); 16 original curios with bad-luck protection, a curio
+  shelf under the croft's trophy wall (a full row of four = +5% speed/xp for that trade), the collector Odile Marrow at
+  General Goods (60%, ledger `collector`, the sim's floor for curios); adventurers find, keep and trade curios; Lore
+  tab, Curio shelf tab, goal "Knowing the Grain".
+- [ ] Gathering 3: lore for Cultivation and Trapping; catch-up is ~7% slower with 16 more materials (per-material
+  belief loops): trim them; curio sets shown in adventurers' profiles.
 - [x] v0.132.0 — Skills 14 Leatherwork: a Tannery outside the north wall cures hides into four tannages (bark, oak and
   mirewort, smoulderfox pelt in ashwood smoke, rime meltwater under ironbark); light hoods, gloves, treads and jerkins
   keep their cut's grain (crit, double harvest, move speed, and evasion, a new stat only jerkins give); packs grow the

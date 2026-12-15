@@ -24,6 +24,7 @@ import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRing
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
+import { loreBadge } from '../game/lore';
 import { seasonAt, wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { Color } from 'three';
@@ -1428,6 +1429,12 @@ export class Renderer implements Host3D {
         if (rl) this.badge(`${rl} · drive them off for the spoils`, wr.x + 0.5, wr.y - 1.15, RAID_COLOR);
       }
     }
+    // a hovered gathering node: what the player knows of its kind (Gathering 2), on the ground at its foot
+    if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot) {
+      const nd = g.world.nodeAt.get(g.world.idx(Math.floor(this.hover.wx), Math.floor(this.hover.wy)));
+      const line = nd && nd === this.hot ? loreBadge(g, nd.def) : null;
+      if (line) this.badge(line, nd!.x + 0.5, nd!.y + 1.3, '#e0d4a8');
+    }
     // a hovered adventurer: what they are up to, under their feet (their name is already above them)
     if (this.pick.kind === 'ally' && this.hot) {
       const a = this.hot as AgentState;
@@ -2476,7 +2483,7 @@ export class Renderer implements Host3D {
     // action progress bar
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
-      const need = a.type === 'gather' ? g.gatherTime(a.node, g.level(a.node.def.skill), g.stats.gatherSpeed) : a.recipe.time;
+      const need = a.type === 'gather' ? g.playerGatherTime(a.node) : a.recipe.time;
       this.hpBar(p.x, p.y + 0.15, a.timer / need, 0.8, '#e8c860');
     }
   }

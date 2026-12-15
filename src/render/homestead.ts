@@ -10,6 +10,8 @@ import { hash2 } from '../core/rng';
 import { STRUCT, STRUCTS, type HomeStructId, type TrophyId } from '../data/homestead';
 import type { Game } from '../game/game';
 import { mountedTrophies, readyCount } from '../game/homestead';
+import { MAT } from '../data/items';
+import { CURIO_IDS } from '../data/lore';
 import { CROFT_GATE, type CroftSite, type Station } from '../game/world';
 import type { VoxelOpts } from './three/voxel';
 import { fromMatrix } from './sprites';
@@ -65,6 +67,9 @@ const PAL: Record<string, string> = {
   C: '#e86a6a',
   c: '#f0d060',
 };
+/** Gathering 2: each curio's own colour on the shelf (one palette letter per curio, in shelf order). */
+const CURIO_CH = '0123456789aijnuv';
+CURIO_IDS.forEach((id, i) => (PAL[CURIO_CH[i]] = MAT[id].color));
 const spr = (key: string, rows: () => string[]) => fromMatrix(`croft:${key}`, rows, PAL);
 
 type Gr = string[][];
@@ -491,10 +496,31 @@ function plaque(g: Gr, x: number, y: number, id: TrophyId | null) {
   ICON[id].forEach((row, j) => [...row].forEach((c, i) => c !== '.' && put(g, x + 1 + i, y + 1 + j, c)));
 }
 
-export function trophyRows(lv: number, mounts: TrophyId[]): string[] {
+/**
+ * The curio shelf (Gathering 2, lore.ts) between the wall's posts at (x0, y0): two planks `w` px wide, each holding
+ * eight curios (wood and stone on the top one, water and herbs below), each in its own place, 2 x 3 px. 10 px tall.
+ */
+function curioShelf(g: Gr, x0: number, y0: number, placed: readonly string[], w = 24) {
+  for (let k = 0; k < 2; k++) {
+    const y = y0 + k * 5;
+    for (let x = x0 - ((w - 24) >> 1); x < x0 + 24 + ((w - 24) >> 1); x++) ((put(g, x, y + 3, 'W')), put(g, x, y + 4, 'w'));
+    for (let i = 0; i < 8; i++) {
+      const n = k * 8 + i;
+      if (!placed.includes(CURIO_IDS[n])) continue;
+      const ch = CURIO_CH[n];
+      const cx = x0 + 1 + i * 3;
+      // a little rounded lump: a knob on top (left or right by its place), the body under it
+      put(g, cx + (n & 1), y, ch);
+      box(g, cx, y + 1, 2, 2, ch);
+    }
+  }
+}
+
+/** The trophy wall at a level with its plaques; with `shelf` (curio ids on it) the curio shelf under them too. */
+export function trophyRows(lv: number, mounts: TrophyId[], shelf?: readonly string[]): string[] {
   const at = (i: number) => mounts[i] ?? null;
   if (lv === 1) {
-    // Trophy Post: two posts and a crossbar, three plaques hung from it
+    // Trophy Post: two posts and a crossbar, three plaques hung from it (and the shelf between the posts below them)
     const g = grid(32, 22);
     for (let y = 0; y < 22; y++) for (const px of [2, 28]) ((put(g, px, y, 'O')), put(g, px + 1, y, 'o'));
     for (let x = 0; x < 32; x++) ((put(g, x, 2, 'W')), put(g, x, 3, 'w'));
@@ -502,11 +528,13 @@ export function trophyRows(lv: number, mounts: TrophyId[]): string[] {
       put(g, 7 + i * 8, 4, 'H');
       plaque(g, 5 + i * 8, 5, at(i));
     }
+    if (shelf) curioShelf(g, 4, 12, shelf);
     return out(g);
   }
   // Trophy Wall: a plank board between posts; Hall of Trophies: two rows of plaques under a little roof
   const tall = lv >= 3;
-  const g = grid(32, tall ? 28 : 22);
+  // the shelf, when there is one, hangs between the posts under the board (the posts grow to carry it)
+  const g = grid(32, (tall ? 28 : 22) + (shelf ? (tall ? 8 : 2) : 0));
   const top = tall ? 5 : 1;
   if (tall)
     for (let y = 0; y < 5; y++)
@@ -521,6 +549,7 @@ export function trophyRows(lv: number, mounts: TrophyId[]): string[] {
       const cols = tall ? 4 : 5;
       plaque(g, 4 + Math.round((i * 19) / (cols - 1)), top + 2 + r * 8, n < (tall ? 8 : 5) ? at(n) : null);
     }
+  if (shelf) curioShelf(g, 4, top + boardH + 2, shelf, 26);
   return out(g);
 }
 
@@ -539,7 +568,7 @@ export const pegSprite = (w: number) => spr(`pegs:${w}`, () => pegRows(w));
 export const lumberSprite = () => spr('lumber', () => lumberRows());
 export const woodpileSprite = () => spr('woodpile', () => woodpileRows());
 export const fireSprite = (f: number) => spr(`fire:${f & 1}`, () => fireRows(f & 1));
-export function structSprite(id: HomeStructId, lv: number, stocked: boolean, frame: number, mounts: TrophyId[]): HTMLCanvasElement {
+export function structSprite(id: HomeStructId, lv: number, stocked: boolean, frame: number, mounts: TrophyId[], shelf: readonly string[] = []): HTMLCanvasElement {
   switch (id) {
     case 'storehouse':
       return spr(`store:${lv}`, () => storehouseRows(lv));
@@ -548,7 +577,7 @@ export function structSprite(id: HomeStructId, lv: number, stocked: boolean, fra
     case 'smokehouse':
       return spr(`smoke:${lv}:${+stocked}:${lv === 1 ? frame & 1 : 0}`, () => smokehouseRows(lv, stocked, frame));
     case 'trophywall':
-      return spr(`trophy:${lv}:${mounts.join(',')}`, () => trophyRows(lv, mounts));
+      return spr(`trophy:${lv}:${mounts.join(',')}:${shelf.join(',')}`, () => trophyRows(lv, mounts, shelf));
   }
 }
 
@@ -703,7 +732,7 @@ export function croftDrawables(g: Game, host: CroftHost, inView: (x: number, y: 
     }
     const vox = STRUCT_VOX[s.id](lv);
     const half = (vox.maxHalf ?? 8) / 16;
-    const spr = structSprite(s.id, lv, stocked, frame, mounts);
+    const spr = structSprite(s.id, lv, stocked, frame, mounts, h.shelf ?? []);
     // 2D: the sprite's foot on the slot's front edge; 3D: the model's front face there
     const ay = three ? front - half - 0.04 : front - 0.02;
     out.push({
