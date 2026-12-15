@@ -232,6 +232,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.31.0 — Attunements 2.0: tiers 4–5 (combat 45/60), gathering trees (Hewer's Lore, Wildwise), adventurers attune.
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
+- [ ] (claimed: local 2026-12-14) Skills 13: a new original skill, fully wired (gathering/crafting loop, station,
+  recipes, adventurers training and trading it, goals, 3D/2D look).
+- [ ] (claimed: local 2026-12-14) First hours 2: richer start (early goals through every skill, small early-area
+  places and secrets near town, early rewards); owner asked for more content at the start.
+- [ ] (claimed: local 2026-12-14) Water 2: rework the 3D water look (owner feedback).
 - [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.
 - [x] v0.38.0 — Trapping 3.0: warren raids, Hearthroot Mash sink, rare critter goods demand.
 - [ ] Trapping 4.0: Tracker's Draught & Hushwing still rarely trade; raids in offline catch-up?
