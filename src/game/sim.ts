@@ -493,8 +493,8 @@ const BIG_TRADE = 400;
 const HOMESTEAD_LEVEL = 45;
 /** Adventurers in a brand new realm (Population 1: was 64). */
 export const SEED_POPULATION = 84;
-/** Most adventurers the realm holds; arrivals stop at this size (Population 1: was 90; Population 2: was 120). */
-export const REALM_CAP = 132;
+/** Most adventurers the realm holds; arrivals stop at this size (Population 1: was 90; Population 2: was 120; Population 3: was 132). */
+export const REALM_CAP = 160;
 /** Share of ordinary arrivals who are seasoned wanderers rather than fresh level-1 hands. */
 export const WANDERER_CHANCE = 0.3;
 
