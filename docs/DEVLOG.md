@@ -1182,3 +1182,8 @@
   - under the 3D water the ground art paints a wet, sandy lakebed instead of the blue 2D water art: it shows through
     the shallows and reads as wet sand on the slopes. Classic 2D unchanged.
 - tests/water2.test.ts. Checked in shots: a Greenwood lake by day and night, the Mirefen, an Ashen Reach lake by lava.
+
+## vNEXT — 2026-12-14 — Polish: Water 2b (local session)
+- More of the water rework (owner priority 2): caustics, a stepped network of light on the lakebed under clear
+  shallows by day (not in murky water, not at night), and cold water in the Whitewold (pale icy shallows, a dark
+  slate deep). The water field became RGBA (R depth, G murk, B cold; `COLD_ZONES`, `tintChannel`).

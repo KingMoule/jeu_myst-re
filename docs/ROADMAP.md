@@ -240,8 +240,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   shallows → deep, nearly opaque blue), pixel-grid swell bands and twinkling light dashes, darker by night, murky green
   in the Mirefen (RG water field, tint blurred over 3 tiles at zone edges); a wet sandy lakebed under the 3D water
   instead of the 2D blue art (no more blue squares on shore slopes); calmer, less mirror-like surface.
-- [ ] Water 2b: shallows could show caustic light on the lakebed by day; cold dark water in the Whitewold; a lake's
-  far side catching the sunset (warm glints at dusk); check the delve's underground pools.
+- [x] vNEXT — Water 2b: caustic light on the lakebed under clear shallows by day (pixel-grid steps); cold water in the
+  Whitewold (pale icy shallows, dark slate deep): the water field is RGBA (B = cold).
+- [ ] Water 2c: warm glints at dusk; check the delve's underground pools; the water past the map's edge (no lakebed
+  there: a faint seam at the very edge).
 - [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.
 - [x] v0.38.0 — Trapping 3.0: warren raids, Hearthroot Mash sink, rare critter goods demand.
 - [ ] Trapping 4.0: Tracker's Draught & Hushwing still rarely trade; raids in offline catch-up?

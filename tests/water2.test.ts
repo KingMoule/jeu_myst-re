@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { T } from '../src/game/world';
-import { MURK_BLUR, MURKY_ZONES, SHORE_RES, shoreField, waterField } from '../src/render/three/water';
+import { COLD_ZONES, MURK_BLUR, MURKY_ZONES, SHORE_RES, shoreField, waterField } from '../src/render/three/water';
 
 describe('Water 2: the water field', () => {
   // a 24×8 map: water everywhere but a strip of grass at the top; the right half is a murky zone
@@ -10,12 +10,12 @@ describe('Water 2: the water field', () => {
   const zone = (x: number) => (x < 12 ? 1 : MURKY_ZONES[0]);
   const f = waterField(tile, (x) => zone(x), w, h);
   const W = w * SHORE_RES;
-  const at = (x: number, y: number, ch: number) => f[((y * SHORE_RES + 1) * W + x * SHORE_RES + 1) * 2 + ch];
+  const at = (x: number, y: number, ch: number) => f[((y * SHORE_RES + 1) * W + x * SHORE_RES + 1) * 4 + ch];
 
   it('carries the shore field in its red channel', () => {
     const d = shoreField(tile, w, h);
-    expect(f.length).toBe(d.length * 2);
-    for (let i = 0; i < d.length; i += 97) expect(f[i * 2]).toBe(d[i]);
+    expect(f.length).toBe(d.length * 4);
+    for (let i = 0; i < d.length; i += 97) expect(f[i * 4]).toBe(d[i]);
     expect(at(5, 0, 0)).toBe(0); // dry
     expect(at(5, 7, 0)).toBe(255); // deep
   });
@@ -29,5 +29,12 @@ describe('Water 2: the water field', () => {
     expect(a).toBeGreaterThan(0);
     expect(b).toBeGreaterThan(a);
     expect(b).toBeLessThan(255);
+  });
+
+  it('is cold in a cold zone only', () => {
+    expect(at(23, 5, 2)).toBe(0);
+    const g = waterField(tile, () => COLD_ZONES[0], w, h);
+    expect(g[((5 * SHORE_RES + 1) * W + 3 * SHORE_RES + 1) * 4 + 2]).toBe(255);
+    expect(g[((5 * SHORE_RES + 1) * W + 3 * SHORE_RES + 1) * 4 + 1]).toBe(0);
   });
 });

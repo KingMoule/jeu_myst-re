@@ -352,6 +352,8 @@ uniform vec3 uShallow;
 uniform vec3 uDeep;
 uniform vec3 uMurkShallow;
 uniform vec3 uMurkDeep;
+uniform vec3 uColdShallow;
+uniform vec3 uColdDeep;
 uniform vec2 uWaterOn; // 1 once the shore field is built, night (0..1)
 varying vec2 vShoreP;
 `;
@@ -363,15 +365,27 @@ varying vec2 vShoreP;
 const WATER_FRAG = `
 float wDeep = 1.0;
 float wMurk = 0.0;
+float wCold = 0.0;
 vec2 wp = (floor(vShoreP * 16.0) + 0.5) / 16.0;
 if (uWaterOn.x > 0.5) {
-  vec2 wf = texture2D(uShore, wp / uShoreSize).rg;
+  vec3 wf = texture2D(uShore, wp / uShoreSize).rgb;
   wDeep = smoothstep(0.0, 1.0, wf.r);
   wMurk = wf.g;
+  wCold = wf.b;
 }
 {
   float wt = uFoam.y;
-  vec3 wc = mix(mix(uShallow, uMurkShallow, wMurk), mix(uDeep, uMurkDeep, wMurk), wDeep);
+  vec3 wShallow = mix(mix(uShallow, uMurkShallow, wMurk), uColdShallow, wCold);
+  vec3 wc = mix(wShallow, mix(mix(uDeep, uMurkDeep, wMurk), uColdDeep, wCold), wDeep);
+  // caustics: light dancing on the lakebed under clear shallows by day, in steps on the pixel grid
+  float wClear = (1.0 - smoothstep(0.15, 0.6, wDeep)) * (1.0 - wMurk) * (1.0 - uWaterOn.y);
+  if (wClear > 0.01) {
+    vec2 cp = wp * 1.6;
+    float c1 = sin(cp.x * 3.1 + wt * 0.8 + sin(cp.y * 2.3 + wt * 0.55) * 1.3);
+    float c2 = sin(cp.y * 3.7 - wt * 0.65 + sin(cp.x * 2.9 - wt * 0.45) * 1.3);
+    float caust = floor(pow(1.0 - abs(c1 * c2), 8.0) * 3.0) / 3.0;
+    wc += vec3(0.55, 0.62, 0.5) * caust * 0.22 * wClear;
+  }
   float swell = sin(wp.y * 2.3 + sin(wp.x * 0.7 + wt * 0.35) * 1.4 + wt * 0.5);
   wc *= 1.0 + 0.07 * floor(swell * 1.5 + 0.5) / 1.5 * wDeep;
   vec2 dash = floor(vec2(wp.x * 16.0 / 3.0, wp.y * 16.0));
@@ -589,6 +603,8 @@ export class World3D {
     uDeep: { value: new THREE.Color('#1b4678') },
     uMurkShallow: { value: new THREE.Color('#62794a') },
     uMurkDeep: { value: new THREE.Color('#24463c') },
+    uColdShallow: { value: new THREE.Color('#86aebb') },
+    uColdDeep: { value: new THREE.Color('#1d3550') },
     uWaterOn: { value: new THREE.Vector2() },
   };
   /** Lava: glowing ground (shared by every lava chunk's shader), warm lights over the pools near the view, embers. */
@@ -1271,7 +1287,7 @@ export class World3D {
     if (!w) return;
     this.shore?.tex.dispose();
     const field = waterField((x, y) => w.tile(x, y), (x, y) => w.zoneAt(x, y), MAP_W, MAP_H);
-    const tex = new THREE.DataTexture(field, MAP_W * SHORE_RES, MAP_H * SHORE_RES, THREE.RGFormat);
+    const tex = new THREE.DataTexture(field, MAP_W * SHORE_RES, MAP_H * SHORE_RES, THREE.RGBAFormat);
     tex.minFilter = tex.magFilter = THREE.LinearFilter;
     tex.unpackAlignment = 1;
     tex.needsUpdate = true;
