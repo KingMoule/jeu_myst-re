@@ -240,6 +240,20 @@ const PART_NEAR = 9;
 /** Tiles around the cursor that pick a signpost (its board stands a little above its own tile). */
 /** Side of the name-tag atlas canvas, in pixels. */
 const ATLAS = 1024;
+/** A pre-drawn text on the label atlas: its rectangle there and its baseline's offset from the top. */
+interface AtlasText {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  base: number;
+}
+/** The map under `k` in `m`, made on first use (keys of the atlas caches, one level per argument). */
+function level<V>(m: Map<string, Map<string, V>>, k: string): Map<string, V> {
+  let n = m.get(k);
+  if (!n) m.set(k, (n = new Map()));
+  return n;
+}
 const SIGN_PICK: readonly (readonly [number, number])[] = [[0, 0], [0, 1]];
 const STONE_MOTE_COLORS = [new Color('#8ff0d8'), new Color('#b8fff0'), new Color('#7ad0ff')];
 const MEND_GREEN = '#5dff7a';
@@ -2085,16 +2099,22 @@ export class Renderer implements Host3D {
     ctx.restore();
   }
 
-  private textWidths = new Map<string, number>();
+  private textWidths = new Map<string, Map<string, number>>();
+  private textWidthN = 0;
   /** Text width in `font`, measured once (names repeat every frame); a zoom change brings new fonts, so it is capped. */
   private textW(ctx: CanvasRenderingContext2D, font: string, text: string): number {
-    const k = font + '\u0001' + text;
-    let w = this.textWidths.get(k);
+    let m = this.textWidths.get(font);
+    if (!m) this.textWidths.set(font, (m = new Map()));
+    let w = m.get(text);
     if (w === undefined) {
-      if (this.textWidths.size > 4000) this.textWidths.clear();
+      if (++this.textWidthN > 4000) {
+        this.textWidths.clear();
+        this.textWidths.set(font, (m = new Map()));
+        this.textWidthN = 1;
+      }
       ctx.font = font;
       w = ctx.measureText(text).width;
-      this.textWidths.set(k, w);
+      m.set(text, w);
     }
     return w;
   }
@@ -2275,14 +2295,19 @@ export class Renderer implements Host3D {
    * Name tags pre-drawn with their dark outline into one atlas canvas (shelf-packed rows), by font, colour and text.
    * One big source keeps drawImage on the GPU (small canvases each cost an upload); full or zoomed: start over.
    */
-  private textSprites = new Map<string, { x: number; y: number; w: number; h: number; base: number }>();
+  /** Pre-drawn outlined texts in the atlas, by font, colour, outline colour and text (maps: no key string per call). */
+  private textSprites = new Map<string, Map<string, Map<string, Map<string, AtlasText>>>>();
+  /** Pre-drawn name tags with their second line (a level), by colour, name and line: one copy per tag, not two. */
+  private tagSprites = new Map<string, Map<string, Map<string, AtlasText>>>();
   private labelFont = '';
+  private tagKey = '';
   private atlas: HTMLCanvasElement | null = null;
   private atlasCtx: CanvasRenderingContext2D | null = null;
   private shelf = { x: 0, y: 0, h: 0 };
 
   private resetAtlas() {
     this.textSprites.clear();
+    this.tagSprites.clear();
     this.shelf.x = this.shelf.y = this.shelf.h = 0;
     this.atlasCtx?.clearRect(0, 0, ATLAS, ATLAS);
   }
@@ -2292,40 +2317,84 @@ export class Renderer implements Host3D {
    * atlas: a busy view redraws a hundred name tags every frame.
    */
   private outlinedText(font: string, px: number, color: string, text: string, x: number, y: number, stroke = 'rgba(0,0,0,0.75)') {
-    const key = font + '|' + color + '|' + stroke + '|' + text;
-    let t = this.textSprites.get(key);
+    const m = level(level(level(this.textSprites, font), color), stroke);
+    let t = m.get(text);
     if (!t) {
-      if (!this.atlas) {
-        this.atlas = document.createElement('canvas');
-        this.atlas.width = this.atlas.height = ATLAS;
-        this.atlasCtx = this.atlas.getContext('2d')!;
-      }
       const pad = 3;
       const w = Math.min(ATLAS, Math.ceil(this.textW(this.ctx, font, text)) + pad * 2);
-      const h = Math.ceil(px * 1.45) + pad * 2;
-      const sh = this.shelf;
-      if (sh.x + w > ATLAS) {
-        sh.x = 0;
-        sh.y += sh.h;
-        sh.h = 0;
-      }
-      if (sh.y + h > ATLAS) this.resetAtlas();
       const base = pad + px;
-      const o = this.atlasCtx!;
+      const o = this.atlasRoom(w, Math.ceil(px * 1.45) + pad * 2);
       o.font = font;
       o.textAlign = 'center';
       o.textBaseline = 'alphabetic';
       o.lineWidth = 3;
       o.strokeStyle = stroke;
-      o.strokeText(text, sh.x + w / 2, sh.y + base);
+      o.strokeText(text, this.shelf.x + w / 2, this.shelf.y + base);
       o.fillStyle = color;
-      o.fillText(text, sh.x + w / 2, sh.y + base);
-      t = { x: sh.x, y: sh.y, w, h, base };
-      sh.x += w;
-      sh.h = Math.max(sh.h, h);
-      this.textSprites.set(key, t);
+      o.fillText(text, this.shelf.x + w / 2, this.shelf.y + base);
+      t = this.atlasTake(w, Math.ceil(px * 1.45) + pad * 2, base);
+      // a reset while making room dropped the maps: file it in the live ones
+      level(level(level(this.textSprites, font), color), stroke).set(text, t);
     }
     this.ctx.drawImage(this.atlas!, t.x, t.y, t.w, t.h, Math.round(x - t.w / 2), Math.round(y - t.base), t.w, t.h);
+  }
+
+  /**
+   * A name tag and its second line in the label fonts (`big` over `small`, `lh` apart) as one copy from the atlas,
+   * centred on x with the name's baseline at y: exactly what two outlinedText calls would draw.
+   */
+  private tagText(big: string, bigPx: number, small: string, smallPx: number, lh: number, color: string, text: string, sub: string, x: number, y: number) {
+    const m = level(level(this.tagSprites, color), text);
+    let t = m.get(sub);
+    if (!t) {
+      const pad = 3;
+      const w = Math.min(ATLAS, Math.ceil(Math.max(this.textW(this.ctx, big, text), this.textW(this.ctx, small, sub))) + pad * 2);
+      const base = pad + bigPx;
+      const h = base + lh + Math.ceil(smallPx * 0.45) + pad;
+      const o = this.atlasRoom(w, h);
+      const cx = this.shelf.x + w / 2;
+      const cy = this.shelf.y + base;
+      o.textAlign = 'center';
+      o.textBaseline = 'alphabetic';
+      o.lineWidth = 3;
+      o.strokeStyle = 'rgba(0,0,0,0.75)';
+      o.font = big;
+      o.strokeText(text, cx, cy);
+      o.fillStyle = color;
+      o.fillText(text, cx, cy);
+      o.font = small;
+      o.strokeText(sub, cx, cy + lh);
+      o.fillStyle = '#c8c8c8';
+      o.fillText(sub, cx, cy + lh);
+      t = this.atlasTake(w, h, base);
+      level(level(this.tagSprites, color), text).set(sub, t);
+    }
+    this.ctx.drawImage(this.atlas!, t.x, t.y, t.w, t.h, Math.round(x - t.w / 2), Math.round(y - t.base), t.w, t.h);
+  }
+
+  /** Room for a w × h text on the atlas shelf (`shelf.x/y` is where it goes; a full atlas starts over). */
+  private atlasRoom(w: number, h: number): CanvasRenderingContext2D {
+    if (!this.atlas) {
+      this.atlas = document.createElement('canvas');
+      this.atlas.width = this.atlas.height = ATLAS;
+      this.atlasCtx = this.atlas.getContext('2d')!;
+    }
+    const sh = this.shelf;
+    if (sh.x + w > ATLAS) {
+      sh.x = 0;
+      sh.y += sh.h;
+      sh.h = 0;
+    }
+    if (sh.y + h > ATLAS) this.resetAtlas();
+    return this.atlasCtx!;
+  }
+  /** Book the w × h text just drawn at the shelf's spot. */
+  private atlasTake(w: number, h: number, base: number): AtlasText {
+    const sh = this.shelf;
+    const t = { x: sh.x, y: sh.y, w, h, base };
+    sh.x += w;
+    sh.h = Math.max(sh.h, h);
+    return t;
   }
 
   private flushLabels(dt: number) {
@@ -2342,7 +2411,13 @@ export class Renderer implements Host3D {
       this.labelFont = big;
       this.resetAtlas();
     }
-    const lh = 11 + this.zoom;
+    const lh = Math.round(11 + this.zoom);
+    // the tags drawn with their second line depend on its font and spacing too
+    const tagKey = `${small}|${lh}`;
+    if (tagKey !== this.tagKey) {
+      this.tagKey = tagKey;
+      this.resetAtlas();
+    }
     // badges (a camp's name) were drawn first: names that would cover one step aside, unless hovered or pinned
     const placed: number[] = this.badgeRoom.slice();
     const room = placed.length;
@@ -2384,8 +2459,11 @@ export class Renderer implements Host3D {
         const gx = tx - this.textW(ctx, big, l.text) / 2 - gw / 2;
         this.outlinedText(big, bigPx, l.glyph.c, l.glyph.t, gx, l.sy);
       }
-      this.outlinedText(big, bigPx, l.color, l.text, tx, l.sy);
-      if (l.sub) this.outlinedText(small, smallPx, '#c8c8c8', l.sub, l.sx, l.sy + lh);
+      if (l.sub && !l.glyph) this.tagText(big, bigPx, small, smallPx, lh, l.color, l.text, l.sub, l.sx, l.sy);
+      else {
+        this.outlinedText(big, bigPx, l.color, l.text, tx, l.sy);
+        if (l.sub) this.outlinedText(small, smallPx, '#c8c8c8', l.sub, l.sx, l.sy + lh);
+      }
     }
     ctx.restore();
     for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key);
@@ -2598,6 +2676,19 @@ export class Renderer implements Host3D {
   }
 
   /** An adventurer; `al` draws them as the player's companion on a delve floor instead of at their overworld spot. */
+  private bodies = new WeakMap<object, { t: string; h: string; s: string; m: boolean; c: HTMLCanvasElement[] }>();
+  /**
+   * An adventurer's body sprite (a walk frame, facing), kept on the adventurer: a busy view asks for a hundred every
+   * frame, and the shared memo's walk through six maps (plus a helm colour string) cost more than the drawing.
+   */
+  private agentBody(key: object, look: { tunic: string; hair: string; skin: string }, helm: boolean, frame: number, flip: boolean): HTMLCanvasElement {
+    let e = this.bodies.get(key);
+    if (!e || e.t !== look.tunic || e.h !== look.hair || e.s !== look.skin || e.m !== helm)
+      this.bodies.set(key, (e = { t: look.tunic, h: look.hair, s: look.skin, m: helm, c: [] }));
+    const i = (frame & 1) * 2 + (flip ? 1 : 0);
+    return (e.c[i] ??= humanSprite(look.tunic, look.hair, look.skin, frame & 1, flip, helm ? shade(look.tunic, 0.4) : undefined));
+  }
+
   private drawAgent(ag: AgentState, al?: DelveAlly) {
     const g = this.g;
     const rt = al ? undefined : g.sim.rt.get(ag.id);
@@ -2614,8 +2705,7 @@ export class Renderer implements Host3D {
     this.shadow(a.x, a.y, 1);
     const pc = al ? '#9fd8ff' : g.sim.parties.colorOf(a.id);
     if (pc) this.partyRing(a.x, a.y, pc);
-    const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
-    const body = humanSprite(a.look.tunic, a.look.hair, a.look.skin, frame, face < 0, helm);
+    const body = this.agentBody(ag, a.look, !!a.gear.head, frame, face < 0);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
     this.drawSprite(body, a.x, a.y + 0.05);
