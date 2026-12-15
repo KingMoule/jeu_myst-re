@@ -2,10 +2,13 @@ import { RNG } from '../core/rng';
 import { dist } from '../core/util';
 import { MAT, MATERIALS } from '../data/items';
 import { CAMP_KIND, ZONES } from '../data/monsters';
-import { TALE_COLOR, TALE_LINES, TALE_PIN_NOTE } from '../data/camptales';
+import { FIRE_TRADE_LINES, RUMOUR_DOING, RUMOUR_LINES, TALE_COLOR, TALE_LINES, TALE_PIN_NOTE } from '../data/camptales';
 import { WORLD_BOSS } from '../data/worldbosses';
+import { RIVAL, affinity } from './bonds';
 import type { Game } from './game';
+import type { RoadCamp } from './roadcamps';
 import type { AgentState } from './state';
+import { startTrip } from './travel';
 
 /**
  * Adventurers × map 3: traveller's tales by the roadside fires.
@@ -17,6 +20,14 @@ import type { AgentState } from './state';
  * One tale per camp, and a realm-wide pause between two tales; the same news is not told twice.
  *
  * Saved: nothing. Told tales, the pause and the pin are runtime only.
+ *
+ * Adventurers × map 4: tales that send adventurers. At dawn, campers who heard a rumour by the fire (the one told
+ * aloud there, else the best real news from that fire) may set off to see for themselves: an open rift, a cleared
+ * camp, ruins that gave up a relic, a quiet-night spot; a price spike sends those carrying the good back to sell.
+ * Their walk shows its purpose like any trip (travel.ts); a crowd per rumour and a realm-wide count are capped.
+ * Campers also strike bargains by the fire: one sells a few of a good to another who believes it is worth more, at
+ * the middle of their beliefs (gold moves agent to agent through Sim.onTrade, nothing is created).
+ * Saved: nothing new. Walkers carry task.ref RUMOUR_REF (released when the runtime is missing).
  */
 
 /** The player must stand this close (tiles) to the fire for a while before a tale. */
@@ -47,6 +58,8 @@ export interface Tale {
   who?: string;
   /** Where it points (marks the player's map). */
   pin?: { x: number; y: number; label: string };
+  /** A price spike: the material. */
+  mat?: string;
 }
 
 export interface TalePin {
@@ -148,7 +161,7 @@ export function gatherTales(g: Game, fx: number, fy: number): Tale[] {
       const r = p / q;
       if (r >= SPIKE && (!best || r > best.r)) best = { m: m.id, r };
     }
-    if (best) out.push({ key: `mk:${best.m}:${now.t}`, kind: 'market', score: 4, vars: { mat: MAT[best.m].name, now: Math.round(now.prices[best.m]), was: Math.round(was.prices[best.m]) } });
+    if (best) out.push({ key: `mk:${best.m}:${now.t}`, kind: 'market', mat: best.m, score: 4, vars: { mat: MAT[best.m].name, now: Math.round(now.prices[best.m]), was: Math.round(was.prices[best.m]) } });
   }
   // no news at all: a real spot nearby
   const ring = nearest(w.rings, fx, fy);
@@ -215,4 +228,213 @@ export function campTale(g: Game, fx: number, fy: number, awake: AgentState[]): 
     g.system(tell(TALE_PIN_NOTE, { a: a.name, label: tale.pin.label }), TALE_COLOR);
   }
   return tale;
+}
+
+// ------------------------------------------------------------------ Adventurers × map 4: rumours that send people
+
+export const RUMOUR_REF = 'rumour';
+/** Chance each free camper sets off at dawn: on the tale told aloud at their fire, on other news, on a quiet spot. */
+export const FOLLOW = { heard: 0.7, news: 0.45, place: 0.2, sell: 0.6 };
+/** At most this many follow one rumour, and this many walk after rumours realm-wide at once. */
+export const RUMOUR_CROWD = 5;
+export const RUMOUR_ACTIVE = 8;
+/** A rumour walk is given up after this long (world seconds); on arrival they look around this long. */
+export const RUMOUR_FOR = 900;
+const RUMOUR_LINGER = 25;
+const RUMOUR_CHAT_GAP = 60;
+/** Fire trades: seconds after the fire is lit, the chance, the belief gap that makes a deal, its size. */
+export const TRADE_AFTER = 12;
+export const TRADE_CHANCE = 0.6;
+export const TRADE_GAP = 1.15;
+const TRADE_MAX_QTY = 8;
+/** A buyer spends at most this share of their purse on one fireside deal. */
+const TRADE_PURSE = 0.25;
+
+interface Follow {
+  key: string;
+  kind: TaleKind;
+  label: string;
+  zone: string;
+}
+
+interface RumourRuntime {
+  r: RNG;
+  walkers: Map<string, Follow>;
+  crowd: Map<string, number>;
+  nextChatAt: number;
+  /** Counters (tests / curiosity). */
+  sent: number;
+  sellers: number;
+  arrived: number;
+  trades: number;
+  tradeGold: number;
+}
+
+const RUMOURS = new WeakMap<Game, RumourRuntime>();
+
+export function rumourRuntime(g: Game): RumourRuntime {
+  let rt = RUMOURS.get(g);
+  if (!rt) RUMOURS.set(g, (rt = { r: new RNG((Math.floor(g.s.time) ^ 0x5e7b31) >>> 0), walkers: new Map(), crowd: new Map(), nextChatAt: 0, sent: 0, sellers: 0, arrived: 0, trades: 0, tradeGold: 0 }));
+  return rt;
+}
+
+function rumourSay(g: Game, rt: RumourRuntime, a: AgentState, lines: string[], vars: Record<string, string | number>) {
+  if (g.sim.isQuiet || !a.online || g.now < rt.nextChatAt) return;
+  rt.nextChatAt = g.now + RUMOUR_CHAT_GAP;
+  a.lastChat = g.now;
+  g.sim.queueLine(a.name, tell(rt.r.pick(lines), vars), rt.r.range(1, 3));
+}
+
+/** Is this tale something one can walk to (or sell into) right now? */
+function actionable(g: Game, t: Tale): boolean {
+  if (t.kind === 'market') return !!t.mat;
+  if (!t.pin || (t.kind !== 'rift' && t.kind !== 'camp' && t.kind !== 'relic' && t.kind !== 'place')) return false;
+  return t.kind !== 'rift' || (!!g.s.rift.active && t.key === `rift:${g.s.rift.opensAt}`);
+}
+
+/** Drop walkers who went on to something else (a new task, logged off). */
+function prune(g: Game, rt: RumourRuntime) {
+  for (const id of rt.walkers.keys()) {
+    const a = g.sim.byId(id);
+    if (!a || !a.online || a.task.ref !== RUMOUR_REF) rt.walkers.delete(id);
+  }
+  if (rt.crowd.size > 64) rt.crowd.clear();
+}
+
+/**
+ * Dawn at a camp (roadcamps.ts strikeCamp): `free` campers (those with no road of their own to walk on) may set off
+ * after the rumour of the night. Returns how many went.
+ */
+export function followRumour(g: Game, camp: RoadCamp, free: AgentState[]): number {
+  if (!free.length || g.sim.isQuiet || !camp.lit) return 0;
+  const rt = rumourRuntime(g);
+  prune(g, rt);
+  let t: Tale | null = camp.tale && actionable(g, camp.tale) ? camp.tale : null;
+  const heard = !!t;
+  if (!t) for (const c of gatherTales(g, camp.x, camp.y)) if (actionable(g, c) && (!t || c.score > t.score)) t = c;
+  if (!t) return 0;
+  let went = 0;
+  if (t.kind === 'market') {
+    const mat = t.mat!;
+    for (const a of free) {
+      if ((a.bag[mat] ?? 0) < 3 || !rt.r.chance(FOLLOW.sell)) continue;
+      a.task = { kind: 'trade', until: g.now + 300 };
+      rt.sellers++;
+      if (!went++) rumourSay(g, rt, a, RUMOUR_LINES.sell, { mat: MAT[mat].name });
+    }
+    return went;
+  }
+  const pin = t.pin!;
+  const px = Math.floor(pin.x);
+  const py = Math.floor(pin.y);
+  const z = g.world.zoneAt(px, py);
+  const zone = zn(z);
+  const danger = g.world.dangerAt(px, py);
+  const chance = heard ? FOLLOW.heard : t.kind === 'place' ? FOLLOW.place : FOLLOW.news;
+  for (const a of free) {
+    if (rt.walkers.size >= RUMOUR_ACTIVE || (rt.crowd.get(t.key) ?? 0) >= RUMOUR_CROWD) break;
+    if (!a.online || a.hp <= 0 || !rt.r.chance(chance)) continue;
+    const cl = g.sim.combatLevel(a);
+    if (cl < danger - 4 || (t.kind === 'rift' && cl < g.s.rift.level - 10)) continue;
+    if (dist(a.x, a.y, pin.x, pin.y) < 6) continue;
+    const [tx, ty] = g.world.randomTileInZone(rt.r, z, { x: px, y: py, rad: 2 }) ?? [px, py];
+    a.task = { kind: 'idle', ref: RUMOUR_REF, until: g.now + RUMOUR_FOR, tx, ty };
+    if (!g.sim.walk(a, tx, ty)) {
+      a.task = { kind: 'idle', until: 0 };
+      continue;
+    }
+    const art = g.sim.rt.get(a.id)!;
+    art.target = null;
+    art.node = null;
+    rt.walkers.set(a.id, { key: t.key, kind: t.kind, label: pin.label, zone });
+    rt.crowd.set(t.key, (rt.crowd.get(t.key) ?? 0) + 1);
+    rt.sent++;
+    startTrip(g, a, tell(RUMOUR_DOING, { label: pin.label, zone }).replace(/^./, (c) => c.toUpperCase()), tx, ty, g.now + RUMOUR_FOR);
+    if (!went++) rumourSay(g, rt, a, RUMOUR_LINES.go, { label: pin.label, zone });
+  }
+  return went;
+}
+
+/** A rumour walker's idle step (task.ref RUMOUR_REF, from Sim.updateAgent): walk there, then see what is left. */
+export function rumourAct(g: Game, a: AgentState) {
+  const rt = RUMOURS.get(g);
+  const f = rt?.walkers.get(a.id);
+  const art = g.sim.rt.get(a.id);
+  if (!rt || !f || !art || a.task.tx === undefined || a.task.ty === undefined) {
+    a.task = { kind: 'idle', until: 0 };
+    return;
+  }
+  if (art.path.length) return;
+  const tx = a.task.tx;
+  const ty = a.task.ty;
+  if (dist(a.x, a.y, tx + 0.5, ty + 0.5) > 2.5) {
+    if (art.think > 0) return;
+    art.think = 3;
+    if (!g.sim.walk(a, tx, ty)) {
+      rt.walkers.delete(a.id);
+      a.task = { kind: 'idle', until: 0 };
+    }
+    return;
+  }
+  // there: was it true?
+  rt.walkers.delete(a.id);
+  rt.arrived++;
+  const live = f.kind !== 'rift' || (!!g.s.rift.active && f.key === `rift:${g.s.rift.opensAt}`);
+  g.sim.recordDeed(a, `Followed a fireside rumour to ${f.label} in ${f.zone}.`);
+  if (rt.r.chance(0.5)) rumourSay(g, rt, a, live ? RUMOUR_LINES.true : RUMOUR_LINES.gone, { label: f.label });
+  if (f.kind === 'rift' && live) a.task = { kind: 'rift', until: g.s.rift.closesAt };
+  else if (f.kind === 'camp') a.task = { kind: 'fight', until: g.now + 150 };
+  else {
+    a.task = { kind: 'idle', until: g.now + RUMOUR_LINGER };
+    art.think = RUMOUR_LINGER;
+  }
+}
+
+/** How many walk after rumours right now (tests / curiosity). */
+export function rumourWalkers(g: Game): number {
+  return RUMOURS.get(g)?.walkers.size ?? 0;
+}
+
+/**
+ * Once per lit camp, a little after the fire is lit: two of the `settled` campers may strike a bargain. The seller
+ * parts with a few of a good the buyer believes is worth clearly more, at the middle of their two beliefs; at most
+ * a quarter of the buyer's purse. Returns the deal, or null.
+ */
+export function campTrade(g: Game, settled: AgentState[]): { s: AgentState; b: AgentState; mat: string; q: number; unit: number } | null {
+  if (settled.length < 2 || g.sim.isQuiet) return null;
+  const rt = rumourRuntime(g);
+  if (!rt.r.chance(TRADE_CHANCE)) return null;
+  let best: { s: AgentState; b: AgentState; mat: string; q: number; unit: number } | null = null;
+  let bs = 0;
+  for (const s of settled)
+    for (const m in s.bag) {
+      const have = s.bag[m];
+      const sb = s.beliefs[m];
+      if (have < 3 || !MAT[m] || !(sb > 0)) continue;
+      for (const b of settled) {
+        if (b === s) continue;
+        const bb = b.beliefs[m];
+        if (!(bb >= sb * TRADE_GAP)) continue;
+        const unit = Math.max(1, Math.round((sb + bb) / 2));
+        const q = Math.min(Math.floor(have / 2), TRADE_MAX_QTY, Math.floor((b.gold * TRADE_PURSE) / unit));
+        if (q < 1) continue;
+        const score = (bb - sb) * q;
+        if (score <= bs || affinity(s, b.id) <= RIVAL || affinity(b, s.id) <= RIVAL) continue;
+        bs = score;
+        best = { s, b, mat: m, q, unit };
+      }
+    }
+  if (!best) return null;
+  const { s, b, mat, q, unit } = best;
+  const total = unit * q;
+  s.bag[mat] -= q;
+  if (s.bag[mat] <= 0) delete s.bag[mat];
+  b.bag[mat] = (b.bag[mat] ?? 0) + q;
+  b.gold -= total;
+  s.gold += total;
+  g.sim.onTrade(mat, unit, q, b.id, s.id);
+  rt.trades++;
+  rt.tradeGold += total;
+  if (rt.r.chance(0.5)) rumourSay(g, rt, b, FIRE_TRADE_LINES, { s: s.name, q, mat: MAT[mat].name, gold: total });
+  return best;
 }

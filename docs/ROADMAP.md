@@ -45,8 +45,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   Runtime-only; offline catch-up counts nights out coarsely.
 - [x] v0.136.0 — Adventurers × map 3: camp tales from real realm events by the fire, a Rumour map pin, sleepers'
   name tags folded into "N asleep by the fire".
-- [ ] Adventurers × map 4: a road to the croft (with camps); tales that send adventurers too (a rumour draws a crowd);
-  campers trading at the fire.
+- [x] v0.141.0 — Adventurers × map 4: tales send campers toward the place at dawn; campers trade at the fire.
+- [ ] Adventurers × map 5: a road to the croft (with camps); the player trading with campers at the fire.
 - [ ] Seasons3 Sapgold run is bimodal (~0.4× or ~1.35× base) over pins: steadier seasonal demand.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
