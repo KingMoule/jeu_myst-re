@@ -54,6 +54,23 @@ function niceStep(span: number, ticks: number): number {
 }
 
 /** Line (or bar) chart with labeled y axis, relative time x axis and a legend. */
+/**
+ * Whether a chart's reference-line label (at screen row `y`) goes under the line: on the side where fewer of the
+ * series' points under the label (their screen rows `ys`) would cross it, above when tied, and never out of the plot
+ * (`top`..`bottom`, where the time labels start).
+ */
+export function refLabelBelow(ys: number[], y: number, top: number, bottom: number): boolean {
+  if (y - 13 < top) return true;
+  if (y + 13 > bottom) return false;
+  let above = 0;
+  let below = 0;
+  for (const py of ys) {
+    if (py >= y - 14 && py <= y) above++;
+    if (py >= y && py <= y + 14) below++;
+  }
+  return below < above;
+}
+
 export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts) {
   const P = prep(cv);
   if (!P) return;
@@ -128,9 +145,14 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
     c.lineTo(w - R, y);
     c.stroke();
     c.setLineDash([]);
+    // the label sits on the side of the line the series does not cross under it (never over the time labels)
+    const lw = c.measureText(o.ref.label).width + 4;
+    const ys: number[] = [];
+    for (const s of series) s.values.forEach((v, i) => Number.isFinite(v) && X(o.times[i]) >= w - R - lw && ys.push(Y(v)));
+    const below = refLabelBelow(ys, y, T, T + ph);
     c.textAlign = 'right';
-    c.textBaseline = 'bottom';
-    c.fillText(o.ref.label, w - R, y - 1);
+    c.textBaseline = below ? 'top' : 'bottom';
+    c.fillText(o.ref.label, w - R, below ? y + 2 : y - 1);
   }
   // series
   const nb = series.filter((s) => s.bars).length;

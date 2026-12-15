@@ -1383,3 +1383,10 @@
   monsters are now named only within 7 tiles of the player (`TAG_NEAR`), when hurt, when after the player, or with the
   view zoomed past 2.8; bosses, elites and camp leaders keep their tags, and hovering still shows a monster's card.
   tests/tags.test.ts.
+
+## v0.131.2 — 2026-12-15 — Polish: Phone layout 4 (local session)
+- Owner priority 2 (UI). The Realm economy charts' dashed reference line ("base", "base 4g") always had its label
+  just above the line at the right edge, where the price-index line often ran through it. `refLabelBelow` now picks
+  the side the series' points under the label don't cross (above when tied), and keeps it inside the plot (under the
+  line at the top, over it at the bottom, clear of the time labels). Forge recipe rows checked on a 390px phone: fine.
+  tests/charts.test.ts.
