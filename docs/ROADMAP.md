@@ -83,8 +83,6 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (Factor's Post on the town's order book, Sutler's Stall, Cookhouse, watchfire, gate lamps). Safe ground: faster rest
   by the fire, and the place you wake once found if it is nearer. Adventurers walk the road out for stays, hunt nearby,
   trade and rest there, and walk home. Map pin and a "Stakes in the Fen" goal.
-- [ ] (claimed: local 2026-12-15) Caravans 1: a caravan event on the road between town and Sallowmere Stockade
-  (ambushes, escorting adventurers, the player joining in, goods it carries reaching the factor's book).
 - [ ] Outpost 2: a second outpost (Ashen Reach or Whitewold edge); caravans between settlements (escort events);
   outpost-only goods or a notice board; the factor's prices drifting from town's (haulers profit).
 - [x] v0.88.0 — Landmarks 1: signposts at road forks, a ring of standing stones in every wild zone (two in the first),
@@ -316,7 +314,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.127.0 — Trade caravans: an ox wagon musters at the gate every ~30 world-minutes, rolls a road to a wild
   zone's far end and back, local raider packs ambush it; adventurers rally as guards, guards share zone-scaled pay and
   goods on arrival, a plundered wagon spills crates (`game/caravans.ts`, runtime-only).
-- [ ] Caravans 2: the player can call or sponsor a caravan; cargo choice from the market; visual-check on phones;
+- [ ] (claimed: local 2026-12-15) Caravans 2: stockade runs, player share, catch-up; the player can call or sponsor a caravan; cargo choice from the market; visual-check on phones;
   caravans in the offline catch-up (coarse arrivals and plunders).
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [x] v0.39.0 — Seasons 3.0: festival flourishes, remembered generosity, Sapgold Bead market fix.
