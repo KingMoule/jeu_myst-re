@@ -22,7 +22,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   without WEBGL_multi_draw only models drawn once go in the mixed batch. Town 57 → 46 calls by day, wild 49 → 44;
   captures pixel-identical (±2 levels).
 - [x] v0.67.0 — Population 1: 84 seeded / cap 120, arrivals in level-suited wild zones, seasoned wanderers.
-- [ ] Population 2: next step (cap ~160) once catch-up is cheaper (Perf 3); watch gold per adventurer (wanderers).
+- [x] v0.100.0 — Population 2: cap 120 → 132 (paid for by Perf 3e).
+- [ ] Population 3: cap ~160 after more catch-up savings; watch gold per adventurer.
 - [x] v0.73.0 — Adventurers × monsters 1: a nearby able adventurer comes to the aid of a wounded player in the wilds
   (bond + deed on success, rate-limited, never rivals); a fresh rift rallies up to 3 nearby adventurers at once.
 - [x] v0.82.0 — Adventurers × monsters 2: adventurers losing a fight get help from a nearby friendly one; seasoned
@@ -48,7 +49,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   gear shopping itemPower per listing (~2%). (The background-tab catch-up is sliced since v0.74.1.)
 - [x] v0.83.0 — Perf 3d (rest): recipe base values memoised, adjustBond counts bonds in place instead of building two
   key lists per call (simhash unchanged).
-- [ ] Perf 3e: placeOrder/onTrade chain (~10% of catch-up), abstractAct (~22%), pickRecipe (~8%).
+- [x] v0.100.0 — Perf 3e: bonds/merchants one-pass caps, recipe key, memoised offline choices (~8%, simhash same).
+- [ ] Perf 3f: placeOrder chain, abstractAct still the bulk of catch-up.
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
 - [x] v0.79.0 — Hover 3.0 (part): a model tinted past white also glows by the excess (`withTintGlow` on the sprite
   materials, instanced and batched): hover tints show on dark models, a hit flash reads at night, lantern glass glows;
