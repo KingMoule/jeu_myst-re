@@ -1,8 +1,9 @@
 import type { Game } from '../game/game';
 import { delveInteractAt } from '../game/dungeon';
+import { pickAgent } from '../game/profile';
 
 /** What sort of thing sits under the cursor: drives the hover tint and the mouse cursor. */
-export type HoverKind = 'foe' | 'gather' | 'loot' | 'friend' | 'door';
+export type HoverKind = 'foe' | 'gather' | 'loot' | 'friend' | 'door' | 'ally';
 
 /** A reusable pick result (filled in place: no per-frame allocation). `obj` is null for doors (no entity). */
 export interface HoverHit {
@@ -19,6 +20,7 @@ export const HOVER_CURSOR: Record<HoverKind, string> = {
   loot: 'pointer',
   friend: 'pointer',
   door: 'pointer',
+  ally: 'pointer',
 };
 
 /** Additive tint per kind, as RGB weights: a warm red for foes, gold for resources, a cool blue for friendly places. */
@@ -28,6 +30,7 @@ export const HOVER_RGB: Record<HoverKind, readonly [number, number, number]> = {
   loot: [1.25, 1.15, 0.65],
   friend: [0.6, 0.9, 1.45],
   door: [0.6, 0.9, 1.45],
+  ally: [0.75, 1.35, 1.0],
 };
 
 /** The same tints as CSS colours, for the classic-2D additive glow. */
@@ -37,15 +40,19 @@ export const HOVER_CSS: Record<HoverKind, string> = {
   loot: '#b8a870',
   friend: '#4a7ac8',
   door: '#4a7ac8',
+  ally: '#58b880',
 };
 
 const set = (out: HoverHit, kind: HoverKind | null, obj: object | null) => ((out.kind = kind), (out.obj = obj), out);
 
 /**
- * What a click at (wx, wy) would act on, in Game.clickWorld's order: a delve door, a monster, ground loot,
- * a gathering node, a trapping warren, then a station. Keep the two in step.
+ * What a click at (wx, wy) would act on, in the order of main.ts' tapWorld then Game.clickWorld: an adventurer (its
+ * profile; not over a monster), a delve door, a monster, ground loot, a gathering node, a trapping warren, then a
+ * station. Keep them in step.
  */
 export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): HoverHit {
+  const ag = pickAgent(g, wx, wy);
+  if (ag) return set(out, 'ally', ag);
   if (delveInteractAt(g, wx, wy)) return set(out, 'door', null);
   const tx = Math.floor(wx);
   const ty = Math.floor(wy);

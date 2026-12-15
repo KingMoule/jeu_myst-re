@@ -1066,3 +1066,9 @@
   them once and turns `matrixAutoUpdate` off (the scene too, so nothing forces a full pass); lights, light targets,
   the moving decal plane and the beams keep updating. updateMatrixWorld (~14 ms/s in a busy view) left the profile's
   top list. Checked town, wild and night shots.
+
+## v0.108.0 — 2026-12-14 — Polish: hovering adventurers (local session)
+- Hover 4.1. Clicking an adventurer already opened their profile, but nothing said so: an online adventurer under the
+  cursor now glows (a soft green, `HOVER_RGB.ally`) and the cursor turns to a pointer, in 3D and classic 2D.
+  `pickHover` checks adventurers first (not over a monster), as main.ts' tapWorld does. Visual check of monster camps
+  in classic 2D (badge, elite leader glow, banner) done.

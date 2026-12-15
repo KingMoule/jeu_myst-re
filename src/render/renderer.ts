@@ -2016,7 +2016,10 @@ export class Renderer implements Host3D {
     if (pc) this.partyRing(a.x, a.y, pc);
     const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
     const body = humanSprite(a.look.tunic, a.look.hair, a.look.skin, frame, face < 0, helm);
+    // hovered: a click opens their profile
+    this.hl = this.hlFor(a);
     this.drawSprite(body, a.x, a.y + 0.05);
+    this.hl = 0;
     if (!al) this.seenAgent(a, body, face);
     const wk = weaponKind(a.gear.weapon?.base);
     const busy = al ? !!al.target : rt?.target || (rt?.node && !rt.path.length);
