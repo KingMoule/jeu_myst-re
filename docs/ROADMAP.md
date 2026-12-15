@@ -120,7 +120,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   warm lights and embers (zone 3), less sky reflection at night. Extras drop at low adaptive quality.
 - [x] v0.93.0 — Lava shores: a lake beside a lava pool no longer floods it (corners touching lava stay `LAVA_RIM` above
   the water sheet; the shore foam follows). Names keep clear of badges drawn in the same frame (a camp's name).
-- [ ] (claimed: local 2026-12-14) Water polish 2: wakes behind adventurers wading/ferrying, rain rings when weather exists, lava in the dungeon?
+- [x] vNEXT — Water polish 2: wakes of small rings behind walkers in the shallows and (fainter, high quality) the
+  marsh; Greyrun rain rings on the water and puddle rings on roads and paving (`three/weather.ts`; one ripple pool,
+  no new draw calls). Still open: lava in the dungeon.
 - [x] v0.61.0 — Effects in 3D: voxel particles (one draw call, render/three/debris.ts) for monster deaths (in the
   monster's color, also kills by adventurers), gathering chips (wood, stone and ore, petals, splashes) and level-up
   sparks; classic 2D gets matching chips. Attack lunge shipped in v0.60.0.
@@ -154,7 +156,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.101.0 — Wind 7: the season in the air (3D, `seasonAir`, `SEASON_AIR`): sap-gold motes over the grass in the
   Sapwake, ash flakes drifting down in the Cinderwane, a fine wind-slanted drizzle in the Greyrun, a light windless
   snowfall in the Stillwhite; half as much below high quality, none at quality 0.
-- [ ] (claimed: local 2026-12-14) Wind 8: puddle ripples on roads in the Greyrun drizzle, a thin frost tint on the grass in the Stillwhite.
+- [x] vNEXT — Wind 8: a thin rime on grass tiles and tuft tips in the Stillwhite (per-tile `frost` in a shared ground
+  shader, `uFrost` in the sway shader), fading over 4 s when the season turns; puddle rings in the Greyrun (above).
 - [x] v0.78.0 — Dungeon props in 3D: strapped chests whose lid flips open, stone steps for the way up, a round rune
   gate over the way down (glows once the warden falls), the entrance's standing stones (render/delveprops.ts; holes
   and the seal stay on the ground layer, labels are 2D text). Below ground the carried torch casts the shadows (a
