@@ -2,6 +2,18 @@ import { RNG } from '../core/rng';
 import { dist, fmtGold } from '../core/util';
 import { BOONS, MAT, RARITY_NAMES, type Rarity } from '../data/items';
 import {
+  BEACON_ANSWER,
+  BEACON_BOON,
+  BEACON_FLAME,
+  BEACON_FUEL,
+  BEACON_GOLD,
+  BEACON_ILVL,
+  BEACON_LINES,
+  BEACON_LIT,
+  BEACON_NEED,
+  BEACON_TALE,
+  BEACON_UNIQUE,
+  BEACON_VIEW,
   CACHE_GOLD,
   CACHE_GOODS,
   CAIRN_BOON,
@@ -11,18 +23,41 @@ import {
   FORGE_GOLD,
   FORGE_GOODS,
   FORGE_ILVL,
+  FORGE_SEASON_BOON,
   FORGE_TALE,
+  HARP_BOON,
+  HARP_ECHO,
+  HARP_FOUND,
+  HARP_GOLD,
+  HARP_GOODS,
+  HARP_ILVL,
+  HARP_LINES,
+  HARP_STAGES,
+  HARP_STRING,
+  HARP_TALE,
+  HARP_UNIQUE,
   LOOKOUT_LINES,
   LOOKOUT_VIEW,
+  OMEN_AFTER,
+  OMEN_BOON,
+  OMEN_BOON_KEPT,
+  OMEN_LINES,
+  OMEN_LORE,
+  OMEN_RANGE,
+  OMEN_READ,
+  OMEN_SITES,
   PAGE_TALE,
   PLACE,
   PLACES,
+  PLACE_DEEDS,
   PLACE_LINES,
   PLACE_LORE,
   ROOTGRUBBER,
   ROOTGRUBBER_GOLD,
   ROOTGRUBBER_ILVL,
   ROOTGRUBBER_LEVEL,
+  SEASON_GIFTS,
+  SEASON_LORE,
   SHRINE_BOON,
   SHRINE_GOLD,
   SHRINE_GOODS,
@@ -52,8 +87,12 @@ import type { PlaceSite, World } from './world';
 import type { MarkerSpot } from './goalmarker';
 import { delveEntrance } from './dungeon';
 import { TRAP_TIER } from '../data/trapping';
-import { activeWorldBoss } from './worldboss';
+import { activeWorldBoss, nextWorldBoss } from './worldboss';
 import { outpostSpots } from './outpost';
+import { countMat, removeMat } from './inventory';
+import { currentSeason } from './seasons';
+import { UNIQUE } from '../data/uniques';
+import { makeUnique } from './sets';
 
 /**
  * Places (World.places, data/places.ts). First hours 2: small places near Brindlehollow, in the Greenwood.
@@ -79,7 +118,22 @@ import { outpostSpots } from './outpost';
  * Adventurers strong enough for the zone walk out to the shrine, the forge and the sleeper now and then; their
  * lines only follow those visits.
  *
- * Saved (optional, repaired by migrate): `GameState.places`. The rest (the awake boar, visit timers) is runtime.
+ * First hours 4: a second landmark in the Ashen Reach and one more in the Whitewold (world gen step 20), seasons and
+ * omens.
+ * - The Old Beacon (Ashen Reach): rake out its ash, fill it with Ashwood, put a live Cinder Core to it. Lit again it
+ *   gives up its warden's ember (a keepsake unique) and answers the Banked Forge; then it may be tended once a day for
+ *   Beaconwatch, and its smoke tells when and where the next colossus wakes (and of an open rift).
+ * - The Windharp (Whitewold): restring it from hide on three different realm days; with all six strings it sings the
+ *   home-call (the wind falls quiet around the Sleeper), gives up a herder's ring (a keepsake unique), and from then on
+ *   plays its season's tune once a day, with that season's boon.
+ * - Seasons: most landmarks read differently each season (SEASON_LORE); some give a little of the season's material
+ *   once a turn of their season (SEASON_GIFTS, `PlacesSave.ss`), the forge burns hotter in the Cinderwane.
+ * - Omens: a rift opening near a landmark, or a colossus walking near it, makes it react (a glow, a line of lore, an
+ *   adventurer close by remembers it); once the threat has passed the omen can be read once for a boon, a stronger
+ *   one if you helped beat it. Runtime only: read from the live rift and boss, nothing random.
+ * Adventurers walk out to the beacon and the harp too, and keep a deed of every far visit (the Chronicle counts them).
+ *
+ * Saved (optional, repaired by migrate): `GameState.places`. The rest (the awake boar, visit timers, omens) is runtime.
  */
 
 export interface PlacesSave {
@@ -93,13 +147,18 @@ export interface PlacesSave {
   stones: number;
   /**
    * Place id -> how far its story has gone (optional: created on first use). The shrine's clearings (0-3), the forge's
-   * readings (0-3), the sleeper (1: his page read, 2: laid to rest).
+   * readings (0-3), the sleeper (1: his page read, 2: laid to rest), the beacon (1 raked, 2 fuelled, 3 lit), the
+   * harp's new strings (0-3).
    */
   n?: Record<string, number>;
+  /** Place id -> the season (index) whose seasonal offering was taken there (optional: created on first gift). */
+  ss?: Record<string, number>;
 }
 
 /** What a click on a place did. */
-export type PlaceUse = 'climb' | 'stone' | 'found' | 'wake' | 'warn' | 'done' | 'far' | 'none' | 'clear' | 'reveal' | 'bless' | 'read' | 'page' | 'rest';
+export type PlaceUse =
+  | 'climb' | 'stone' | 'found' | 'wake' | 'warn' | 'done' | 'far' | 'none' | 'clear' | 'reveal' | 'bless' | 'read' | 'page' | 'rest'
+  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen';
 
 /** How close (tiles from the place's centre) the player must stand to use it, and to pin it on the map. */
 export const PLACE_REACH = 2.1;
@@ -116,7 +175,7 @@ export const VISIT_GAP: [number, number] = [70, 160];
 /** Realm-wide seconds between two adventurers setting off for an outer zone's place (the shrine, forge, sleeper). */
 export const WILD_VISIT_GAP: [number, number] = [150, 330];
 /** The outer places adventurers walk out to, and the Combat levels above the zone's floor they want first. */
-export const WILD_VISITS = ['mf_shrine', 'ar_forge', 'ww_sleeper'];
+export const WILD_VISITS = ['mf_shrine', 'ar_forge', 'ww_sleeper', 'ar_beacon', 'ww_harp'];
 export const WILD_MARGIN = 4;
 const CHAT_GAP = 60;
 /** Offline: one stone on the cairn per this many world seconds. */
@@ -134,10 +193,12 @@ export function ensurePlaces(s: GameState): PlacesSave {
   for (const k in p.d) if (!PLACE[k] || !Number.isFinite(p.d[k])) delete p.d[k];
   if (!(Number.isFinite(p.stones) && p.stones >= 0)) p.stones = 0;
   p.stones = Math.floor(p.stones);
-  if (p.n !== undefined) {
-    if (!p.n || typeof p.n !== 'object' || Array.isArray(p.n)) delete p.n;
-    else for (const k in p.n) if (!PLACE[k] || !(Number.isFinite(p.n[k]) && p.n[k] >= 0)) delete p.n[k];
-      else p.n[k] = Math.floor(p.n[k]);
+  for (const key of ['n', 'ss'] as const) {
+    const m = p[key];
+    if (m === undefined) continue;
+    if (!m || typeof m !== 'object' || Array.isArray(m)) delete p[key];
+    else for (const k in m) if (!PLACE[k] || !(Number.isFinite(m[k]) && m[k] >= 0)) delete m[k];
+      else m[k] = Math.floor(m[k]);
   }
   return p;
 }
@@ -157,9 +218,13 @@ export const cairnDoneToday = (g: Game): boolean => g.s.places?.d.gw_cairn === r
 export const usedToday = (g: Game, id: string): boolean => g.s.places?.d[id] === realmDay(g.now);
 /** The sleeper's scattered pages the player has read. */
 export const pagesFound = (g: Game): number => SLEEPER_PAGES.filter((id) => placeFound(g, id)).length;
+/** Has the player lit the Old Beacon again? */
+export const beaconLit = (g: Game): boolean => placeStage(g, 'ar_beacon') >= BEACON_LIT;
+/** Has the player restrung the Windharp (all six strings)? */
+export const harpWhole = (g: Game): boolean => placeStage(g, 'ww_harp') >= HARP_STAGES;
 
 /** How many tiles above its own a place's piece stands (a click there picks it too). */
-const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1 };
+const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1 };
 
 /** The place whose piece stands at tile (tx, ty), if any (the lookout is tall: its upper tiles count too). */
 export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined {
@@ -172,7 +237,9 @@ export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined 
 
 /** Does the place still have something for the player (drives the hover line and the map pin)? */
 export function placeSpent(g: Game, id: string): boolean {
-  if (id === 'gw_cairn' || id === 'mf_shrine' || id === 'ar_forge') return usedToday(g, id);
+  if (omenReady(g, id)) return false;
+  if (id === 'gw_cairn' || id === 'mf_shrine' || id === 'ar_forge' || id === 'ww_harp') return usedToday(g, id);
+  if (id === 'ar_beacon') return beaconLit(g) && usedToday(g, id);
   if (id === 'ww_sleeper') return placeStage(g, id) >= 2;
   if (id === 'gw_cache' || id === 'gw_den' || id === 'mf_skiff' || PLACE[id]?.kind === 'page') return placeFound(g, id);
   return false;
@@ -269,6 +336,30 @@ function giveGoods(g: Game, gold: number, goods: readonly { id: string; qty: num
   g.emit('inv');
 }
 
+const BOON_WORDS: Partial<Record<string, string>> = { gatherSpeed: '% gathering speed', dmgPct: '% damage', armorPct: '% armor', xpGain: '% experience' };
+
+/** This season's line for a place, said when it is used (SEASON_LORE), if it has one. */
+function seasonNote(g: Game, id: string) {
+  const se = currentSeason(g).def;
+  const line = SEASON_LORE[id]?.[se.id];
+  if (line) g.system(`${se.icon} ${line}`, se.color);
+}
+
+/** A place's seasonal offering (SEASON_GIFTS): once in each turn of its season. True if one was given. */
+function seasonGift(g: Game, save: PlacesSave, id: string): boolean {
+  const gift = SEASON_GIFTS[id];
+  const se = currentSeason(g);
+  if (!gift || se.def.id !== gift.season) return false;
+  const ss = (save.ss ??= {});
+  if (ss[id] === se.idx) return false;
+  ss[id] = se.idx;
+  g.giveMat('player', gift.id, gift.qty);
+  g.system(gift.text, se.def.color);
+  g.toast(`A ${se.def.name.replace(/^The /, '')} offering: ${gift.qty} ${MAT[gift.id].name}.`, se.def.color);
+  g.emit('inv');
+  return true;
+}
+
 /** A timed boon from a place (it rides in the tonic list; a fresh one replaces the old). */
 function grantBoon(g: Game, id: string, lead: string) {
   const b = BOONS[id];
@@ -277,8 +368,9 @@ function grantBoon(g: Game, id: string, lead: string) {
   g.p.tonics = list;
   g.recalc();
   g.float(g.p.x, g.p.y - 1, b.name, b.color, true);
-  const pct = b.buff.stat === 'gatherSpeed' ? '% gathering speed' : b.buff.stat === 'dmgPct' ? '% damage' : '%';
-  g.toast(`${lead} ${b.name}: +${b.buff.value}${pct} for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
+  const v = b.buff.value;
+  const what = b.buff.stat === 'ward' ? `-${v}% damage taken` : `+${v}${BOON_WORDS[b.buff.stat] ?? '%'}`;
+  g.toast(`${lead} ${b.name}: ${what} for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
   g.emit('equip');
 }
 
@@ -289,6 +381,9 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
   const def = PLACE[site.id];
   if (!def || g.delve) return 'none';
   if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > PLACE_REACH) return 'far';
+  // a passed omen waits to be read first (one click, one thing); the place's own use is the next click
+  const om = RUNTIME.get(g)?.omens.get(site.id);
+  if (om && om.endAt > 0 && !om.claimed) return readOmen(g, site, om);
   const save = ensurePlaces(g.s);
   const first = !save.found.includes(site.id);
   switch (def.kind) {
@@ -300,6 +395,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
         g.toast('From the top you can see the Greenwood for miles. Its hidden corners are now marked on your map (M).', '#e8d8a8');
       }
       for (const line of lookoutView(g, site)) g.system(line, '#cfe0f0');
+      seasonNote(g, site.id);
       g.addFx('levelup', site.x + 0.5, site.y + 0.5);
       g.emit('sfx', 'pickup');
       g.emit('places');
@@ -323,6 +419,8 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       g.addFx('heal', site.x + 0.5, site.y + 0.5);
       g.float(g.p.x, g.p.y - 1, b.name, b.color, true);
       g.toast(`You lay a stone on the cairn (${save.stones} now). ${b.name}: +${b.buff.value}% armor for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
+      seasonNote(g, site.id);
+      seasonGift(g, save, site.id);
       g.emit('sfx', 'pickup');
       g.emit('equip');
       g.emit('places');
@@ -397,6 +495,8 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       if (mark(save, site.id, true)) g.system(PLACE_LORE[site.id], '#e8d8a8');
       g.addFx('heal', site.x + 0.5, site.y + 0.5);
       g.emit('places');
+      seasonNote(g, site.id);
+      seasonGift(g, save, site.id);
       if (stage >= SHRINE_STAGES) {
         g.system('You ring the bell once, for the living. The sound goes out over the water and something, far off, rings back.', '#cfe0d0');
         grantBoon(g, SHRINE_BOON, 'You ring the bell.');
@@ -438,7 +538,10 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
         g.system(FORGE_TALE[stage], '#ffd0a0');
       }
       for (const line of embersView(g, site)) g.system(line, '#ffc890');
-      grantBoon(g, FORGE_BOON, 'The heat soaks into your hands.');
+      seasonNote(g, site.id);
+      // in the Cinderwane the old fires under the hills breathe, and the coals burn hotter
+      const hot = currentSeason(g).def.id === FORGE_SEASON_BOON.season;
+      grantBoon(g, hot ? FORGE_SEASON_BOON.boon : FORGE_BOON, hot ? 'The coals roar up and the heat floods into your hands.' : 'The heat soaks into your hands.');
       g.addFx('heal', site.x + 0.5, site.y + 0.5);
       g.emit('places');
       if (stage + 1 !== FORGE_TALE.length) {
@@ -461,6 +564,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       const stage = placeStage(g, site.id);
       if (stage >= 2) {
         g.toast('He rests under his own cloak now. The wind is quiet here.', '#cccccc');
+        seasonNote(g, site.id);
         return 'done';
       }
       mark(save, site.id, true);
@@ -512,8 +616,174 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       g.checkGoals();
       return 'page';
     }
+    case 'beacon':
+      return useBeacon(g, site, save);
+    case 'harp':
+      return useHarp(g, site, save);
   }
   return 'none';
+}
+
+const matList = (it: { id: string; qty: number }) => `${it.qty} ${MAT[it.id].name}`;
+
+/** The Old Beacon: raked, fuelled, lit (a stage a click, the last two wanting Ashwood and a Cinder Core), then tended daily. */
+function useBeacon(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
+  const stage = placeStage(g, site.id);
+  const fx = () => g.addFx('heal', site.x + 0.5, site.y + 0.5);
+  if (mark(save, site.id, true)) g.system(PLACE_LORE[site.id], '#e8d8a8');
+  g.emit('places');
+  if (stage === 0) {
+    setStage(save, site.id, 1);
+    g.system(BEACON_TALE[0], '#ffd0a0');
+    g.toast(fill(BEACON_NEED[0], { qty: BEACON_FUEL.qty, mat: MAT[BEACON_FUEL.id].name }), '#ffc890');
+    fx();
+    g.emit('sfx', 'pickup');
+    g.checkGoals();
+    return 'rake';
+  }
+  if (stage < BEACON_LIT) {
+    const want = stage === 1 ? BEACON_FUEL : BEACON_FLAME;
+    const have = countMat(g.p.inv, want.id);
+    if (have < want.qty) {
+      const need = stage === 1 ? fill(BEACON_NEED[0], { qty: want.qty, mat: MAT[want.id].name }) : fill(BEACON_NEED[1], { mat: MAT[want.id].name });
+      g.toast(`${need} (You have ${have}.)`, '#ffc890');
+      return 'need';
+    }
+    removeMat(g.p.inv, want.id, want.qty);
+    g.emit('inv');
+    if (stage === 1) {
+      setStage(save, site.id, 2);
+      g.system(BEACON_TALE[1], '#ffd0a0');
+      g.toast(`${matList(want)} stacked in the basket. ${fill(BEACON_NEED[1], { mat: MAT[BEACON_FLAME.id].name })}`, '#ffc890');
+      fx();
+      g.emit('sfx', 'pickup');
+      g.checkGoals();
+      return 'fuel';
+    }
+    // lit again: the warden's ember, a little coin, Beaconwatch; and far off the Banked Forge seems to answer
+    setStage(save, site.id, BEACON_LIT);
+    save.d[site.id] = realmDay(g.now);
+    g.system(BEACON_TALE[2], '#ffd0a0');
+    const forge = placeSite(g, 'ar_forge');
+    if (forge) {
+      mark(save, forge.id, false);
+      g.system(fill(BEACON_ANSWER, { dir: compass(site.x + 0.5, site.y + 0.5, forge.x + 0.5, forge.y + 0.5) }), '#ffc890');
+    }
+    const it = makeUnique(g.r, UNIQUE[BEACON_UNIQUE], BEACON_ILVL);
+    g.dropLoot(site.x + 0.5, site.y + 1.3, { kind: 'item', item: it }, 0);
+    g.credit('player', BEACON_GOLD, 'places');
+    g.ledger('in', 'places', BEACON_GOLD);
+    g.float(site.x + 0.5, site.y - 0.8, `+${BEACON_GOLD}g`, '#ffd47a');
+    g.system(`The warden's ember lies at your feet: ${it.name}. And in the niche beside it, ${fmtGold(BEACON_GOLD)} in old coin.`, '#ffcf6a');
+    grantBoon(g, BEACON_BOON, 'The beacon burns.');
+    g.addFx('levelup', site.x + 0.5, site.y + 0.5);
+    g.emit('sfx', 'rare');
+    g.checkGoals();
+    return 'light';
+  }
+  const day = realmDay(g.now);
+  if (save.d[site.id] === day) {
+    g.toast(`The beacon burns well. It will want tending again in ${hoursLeft(g)}h.`, '#cccccc');
+    return 'done';
+  }
+  save.d[site.id] = day;
+  for (const line of beaconView(g, site)) g.system(line, '#ffc890');
+  seasonNote(g, site.id);
+  seasonGift(g, save, site.id);
+  grantBoon(g, BEACON_BOON, 'You feed the beacon and keep watch a while.');
+  fx();
+  g.emit('sfx', 'pickup');
+  g.checkGoals();
+  return 'tend';
+}
+
+/** What the tended beacon's smoke shows: an open rift, and the realm's next (or present) colossus. Real things only. */
+export function beaconView(g: Game, site: PlaceSite): string[] {
+  // (a zone's name mid-sentence: "in the Greenwood", "toward the Ashen Reach")
+  const zn = (z: number) => (ZONES[z]?.name ?? 'the wilds').replace(/^The /, 'the ');
+  const out: string[] = [];
+  const cx = site.x + 0.5;
+  const cy = site.y + 0.5;
+  const R = g.s.rift;
+  if (R.active) out.push(fill(BEACON_VIEW.rift, { zone: zn(R.zone), dir: compass(cx, cy, R.x, R.y) }));
+  const wb = activeWorldBoss(g);
+  if (wb) out.push(fill(BEACON_VIEW.live, { boss: wb.boss.name, zone: zn(wb.def.zone), dir: compass(cx, cy, wb.boss.x, wb.boss.y) }));
+  else {
+    const nx = nextWorldBoss(g);
+    const m = Math.max(1, Math.ceil((nx.at - g.now) / 60));
+    out.push(fill(m <= 20 ? BEACON_VIEW.soon : BEACON_VIEW.later, { zone: zn(nx.def.zone), m: m === 1 ? '1 minute' : `${m} minutes` }));
+  }
+  return out;
+}
+
+/** The Windharp: a new string from hide on three different realm days; then its season's tune once a day. */
+function useHarp(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
+  const day = realmDay(g.now);
+  const stage = placeStage(g, site.id);
+  if (save.d[site.id] === day) {
+    g.toast(stage >= HARP_STAGES ? `The strings hum on without you. Listen again in ${hoursLeft(g)}h.` : `Your new string is still settling in the cold. Tie on the next in ${hoursLeft(g)}h.`, '#cccccc');
+    return 'done';
+  }
+  if (mark(save, site.id, true)) g.system(PLACE_LORE[site.id], '#e8d8a8');
+  g.emit('places');
+  const se = currentSeason(g).def;
+  const tune = () => {
+    seasonNote(g, site.id);
+    grantBoon(g, HARP_BOON[se.id] ?? HARP_BOON.stillwhite, 'You listen until the tune is in your bones.');
+  };
+  if (stage >= HARP_STAGES) {
+    save.d[site.id] = day;
+    tune();
+    g.addFx('heal', site.x + 0.5, site.y + 0.5);
+    g.emit('sfx', 'pickup');
+    g.checkGoals();
+    return 'listen';
+  }
+  const have = countMat(g.p.inv, HARP_STRING.id);
+  if (have < HARP_STRING.qty) {
+    g.toast(`A new string wants ${matList(HARP_STRING)} to twist it from (you have ${have}). ${HARP_STAGES - stage} strings still hang snapped.`, '#cfe0f0');
+    return 'need';
+  }
+  removeMat(g.p.inv, HARP_STRING.id, HARP_STRING.qty);
+  g.emit('inv');
+  save.d[site.id] = day;
+  setStage(save, site.id, stage + 1);
+  g.system(HARP_TALE[stage], '#e0eaf4');
+  g.addFx('heal', site.x + 0.5, site.y + 0.5);
+  if (stage + 1 < HARP_STAGES) {
+    g.toast(`You restring the harp (${stage + 1}/${HARP_STAGES}). The new string must settle in the cold for a day before the next.`, '#cfe0f0');
+    g.emit('sfx', 'pickup');
+    g.checkGoals();
+    return 'string';
+  }
+  // all six strings: the home-call carries down the ridge to the sleeper, and the hollow behind the post gives up its ring
+  const sl = placeSite(g, 'ww_sleeper');
+  if (sl) {
+    mark(save, sl.id, false);
+    g.system(fill(HARP_ECHO, { dir: compass(site.x + 0.5, site.y + 0.5, sl.x + 0.5, sl.y + 0.5) }), '#cfe0f0');
+  }
+  g.system(HARP_FOUND, '#e0eaf4');
+  const it = makeUnique(g.r, UNIQUE[HARP_UNIQUE], HARP_ILVL);
+  g.dropLoot(site.x + 0.5, site.y + 1.3, { kind: 'item', item: it }, 0);
+  giveGoods(g, HARP_GOLD, HARP_GOODS, "In the herder's purse", site);
+  tune();
+  g.addFx('levelup', site.x + 0.5, site.y + 0.5);
+  g.emit('sfx', 'rare');
+  g.checkGoals();
+  return 'sing';
+}
+
+/** Read a passed omen (once): a line of lore and a boon, Kept Watch if the player helped beat what it warned of. */
+function readOmen(g: Game, site: PlaceSite, om: Omen): PlaceUse {
+  om.claimed = true;
+  mark(ensurePlaces(g.s), site.id, false);
+  const threat = om.kind === 'rift' ? `a rift and ${om.threat}` : om.threat;
+  g.system(fill(om.kept ? OMEN_READ.kept : OMEN_READ.heeded, { place: PLACE[site.id]?.name ?? 'The place', threat }), om.kept ? '#ffe0a0' : '#e0c8ff');
+  grantBoon(g, om.kept ? OMEN_BOON_KEPT : OMEN_BOON, om.kept ? 'You kept watch with it.' : 'You heed the omen.');
+  g.addFx('levelup', site.x + 0.5, site.y + 0.5);
+  g.emit('sfx', 'pickup');
+  g.emit('places');
+  return 'omen';
 }
 
 /** Goal marker spots of an overworld (goalmarker.ts, built once per world): the places by id, the first-tier
@@ -536,6 +806,23 @@ export function markerSpots(w: World): MarkerSpot[] {
 
 // ------------------------------------------------------------------ runtime
 
+/** A landmark's omen (runtime): a rift or a colossus came within OMEN_RANGE of it. */
+export interface Omen {
+  site: string;
+  kind: 'rift' | 'boss';
+  /** Which event it answers (the rift's close time, the colossus's leave time): one omen per event and place. */
+  key: string;
+  /** The rift's boss or the colossus, by name. */
+  threat: string;
+  at: number;
+  /** When the threat passed (0 while it is still abroad). */
+  endAt: number;
+  /** The player's rifts / colossi beaten when it began: more by the end means they helped beat it. */
+  mark: number;
+  kept: boolean;
+  claimed: boolean;
+}
+
 interface PlacesRuntime {
   r: RNG;
   check: number;
@@ -553,6 +840,12 @@ interface PlacesRuntime {
   visits: number;
   wildVisits: number;
   wakes: number;
+  /** Omens by place id, the last omen check, and a short log of them (the Chronicle reads it). */
+  omens: Map<string, Omen>;
+  omenCheck: number;
+  omenLog: { t: number; site: string; kind: 'rift' | 'boss'; threat: string }[];
+  /** No two omen lines in the player's chat closer than this. */
+  nextOmenNote: number;
 }
 
 const RUNTIME = new WeakMap<Game, PlacesRuntime>();
@@ -560,7 +853,10 @@ const RUNTIME = new WeakMap<Game, PlacesRuntime>();
 export function placesRuntime(g: Game): PlacesRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x3c51a7) >>> 0), check: -1, boar: null, warnAt: -1e9, nextVisitAt: g.now + 40, nextWildAt: -1, nextChatAt: 0, done: new Map(), coarse: 0, visits: 0, wildVisits: 0, wakes: 0 };
+    rt = {
+      r: new RNG((Math.floor(g.s.time) ^ 0x3c51a7) >>> 0), check: -1, boar: null, warnAt: -1e9, nextVisitAt: g.now + 40, nextWildAt: -1, nextChatAt: 0, done: new Map(), coarse: 0, visits: 0, wildVisits: 0, wakes: 0,
+      omens: new Map(), omenCheck: -1e9, omenLog: [], nextOmenNote: 0,
+    };
     RUNTIME.set(g, rt);
   }
   return rt;
@@ -586,6 +882,7 @@ export function placesTick(g: Game, force = false) {
     mark(ensurePlaces(g.s), s.id, false);
     g.emit('places');
   }
+  omensTick(g, rt, force);
   const den = placeSite(g, 'gw_den');
   if (!den) return;
   if (rt.boar?.dead) rt.boar = null;
@@ -598,6 +895,76 @@ export function placesTick(g: Game, force = false) {
       g.system('Old Rootgrubber lumbers back into the wallow, still grumbling.', '#d8cfb0');
     }
   }
+}
+
+/** The omen at a place right now (live or passed and still readable), if any. */
+export const placeOmen = (g: Game, id: string): Omen | undefined => RUNTIME.get(g)?.omens.get(id);
+/** Is there a passed, unread omen at this place (a click reads it)? */
+export const omenReady = (g: Game, id: string): boolean => {
+  const om = placeOmen(g, id);
+  return !!om && om.endAt > 0 && !om.claimed;
+};
+const omenCount = (g: Game, kind: Omen['kind']) => (kind === 'rift' ? g.p.stats.rifts : g.p.stats.worldBosses ?? 0);
+
+/**
+ * Once a second (live, overworld): the landmarks feel the realm's rift and colossus. A threat within OMEN_RANGE of one
+ * starts its omen; when the threat is gone (beaten, collapsed, or walked off) the omen has passed and lingers for
+ * OMEN_AFTER, readable once. Read from the live rift and boss only: deterministic, a handful of distance checks.
+ */
+function omensTick(g: Game, rt: PlacesRuntime, force = false) {
+  if (!force && g.now - rt.omenCheck < 1 && g.now >= rt.omenCheck) return;
+  rt.omenCheck = g.now;
+  const R = g.s.rift;
+  const wb = activeWorldBoss(g);
+  const riftKey = R.active ? `rift:${R.closesAt}` : '';
+  const bossKey = wb ? `boss:${wb.leavesAt}` : '';
+  for (const om of [...rt.omens.values()]) {
+    if (om.endAt === 0) {
+      if (om.key === riftKey || om.key === bossKey) continue;
+      om.endAt = g.now;
+      om.kept = omenCount(g, om.kind) > om.mark;
+      g.emit('places');
+    } else if (g.now - om.endAt > OMEN_AFTER || g.now < om.endAt) {
+      rt.omens.delete(om.site);
+      g.emit('places');
+    }
+  }
+  if (!riftKey && !bossKey) return;
+  for (const id of OMEN_SITES) {
+    const site = placeSite(g, id);
+    if (!site) continue;
+    const cur = rt.omens.get(id);
+    if (cur && cur.endAt === 0) continue;
+    const cx = site.x + 0.5;
+    const cy = site.y + 0.5;
+    if (riftKey && cur?.key !== riftKey && dist(cx, cy, R.x, R.y) <= OMEN_RANGE) startOmen(g, rt, site, 'rift', riftKey, R.bossName);
+    else if (wb && cur?.key !== bossKey && dist(cx, cy, wb.boss.x, wb.boss.y) <= OMEN_RANGE) startOmen(g, rt, site, 'boss', bossKey, wb.boss.name);
+  }
+}
+
+function startOmen(g: Game, rt: PlacesRuntime, site: PlaceSite, kind: Omen['kind'], key: string, threat: string) {
+  rt.omens.set(site.id, { site: site.id, kind, key, threat, at: g.now, endAt: 0, mark: omenCount(g, kind), kept: false, claimed: false });
+  rt.omenLog.push({ t: g.now, site: site.id, kind, threat });
+  if (rt.omenLog.length > 24) rt.omenLog.shift();
+  g.emit('places');
+  // a line of lore, when the player knows the place or is out near it
+  const near = !g.delve && dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) < 40;
+  if ((placeSeen(g, site.id) || near) && g.now >= rt.nextOmenNote) {
+    rt.nextOmenNote = g.now + 20;
+    g.system(fill(OMEN_LORE[site.id]?.[kind] ?? '', { boss: threat }), kind === 'rift' ? '#d8a8ff' : '#ffb090');
+  }
+  // an adventurer close by saw it happen: they remember it, and may say so
+  let who: AgentState | null = null;
+  let bd = 18;
+  for (const a of g.s.agents) {
+    if (!a.online || a.hp <= 0) continue;
+    const d = dist(a.x, a.y, site.x + 0.5, site.y + 0.5);
+    if (d < bd) ((bd = d), (who = a));
+  }
+  if (!who) return;
+  const name = PLACE[site.id]?.name ?? 'the old place';
+  g.sim.recordDeed(who, kind === 'rift' ? `Saw ${name} flare for a rift.` : `Saw ${name} stir as ${threat} passed.`);
+  say(g, rt, who, fill(rt.r.pick(OMEN_LINES[kind]), { place: name, boss: threat }));
 }
 
 /** A click on the wallow: Old Rootgrubber heaves out of the bracken next to the player. */
@@ -739,6 +1106,35 @@ export function placeVisitAct(g: Game, a: AgentState) {
       say(g, rt, a, fill(rt.r.pick(EMBER_LINES.camp), { camp: campKind(c).name, dir: dir(c.x + 0.5, c.y + 0.5) }));
     } else say(g, rt, a, rt.r.pick(PLACE_LINES.ar_forge));
   } else if ((site.id === 'mf_shrine' || site.id === 'ww_sleeper') && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
+  else if (site.id === 'ar_beacon' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(beaconLit(g) ? BEACON_LINES.lit : BEACON_LINES.cold));
+  else if (site.id === 'ww_harp' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(harpWhole(g) ? HARP_LINES.whole : HARP_LINES.broken));
+  // the far places stay in their memory (the profile; the Chronicle counts them)
+  if (PLACE_DEEDS[site.id]) g.sim.recordDeed(a, PLACE_DEEDS[site.id]);
+}
+
+/** The Chronicle's line on the landmarks: adventurers' far visits (their deeds) and the omens seen since `since`. */
+export function placeStories(g: Game, since: number): string[] {
+  const visits = new Map<string, number>();
+  for (const a of g.s.agents)
+    for (const d of a.deeds ?? []) {
+      if (d.t < since) continue;
+      for (const id in PLACE_DEEDS) if (d.text === PLACE_DEEDS[id]) visits.set(id, (visits.get(id) ?? 0) + 1);
+    }
+  const parts: string[] = [];
+  const total = [...visits.values()].reduce((s, n) => s + n, 0);
+  if (total) {
+    const top = [...visits.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0][0];
+    parts.push(`adventurers made ${total} visit${total === 1 ? '' : 's'} to the far landmarks, most of them to ${PLACE[top].name}`);
+  }
+  const seen = new Set<string>();
+  for (const o of [...(RUNTIME.get(g)?.omenLog ?? [])].reverse()) {
+    if (o.t < since || seen.has(o.site) || seen.size >= 2) continue;
+    seen.add(o.site);
+    parts.push(`${PLACE[o.site]?.name ?? 'an old place'} ${o.kind === 'rift' ? `flared for a rift and ${o.threat}` : `stirred as ${o.threat} passed`}`);
+  }
+  if (!parts.length) return [];
+  const line = parts.join('; ');
+  return [`Landmarks — ${line[0].toUpperCase()}${line.slice(1)}.`];
 }
 
 /** Offline catch-up: the realm's travellers keep laying stones on the cairn. */

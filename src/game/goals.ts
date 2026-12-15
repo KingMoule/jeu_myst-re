@@ -1,6 +1,6 @@
 import type { Game } from './game';
 import { countMat } from './inventory';
-import { placeFound } from './places';
+import { beaconLit, placeFound } from './places';
 import { outpostFound } from './outpost';
 import { CLAIM_COST } from '../data/homestead';
 import { INV_SIZE } from './state';
@@ -64,6 +64,7 @@ export const GOALS: Goal[] = [
   // First hours 3: the outer zones' places, slotted in where a mid-level character first walks into those zones
   { id: 'ferryman', title: "The Ferryman's Satchel", hint: 'A half-sunk skiff lies by the water somewhere in the Mirefen. See what its ferryman left aboard.', reward: 60, requires: 'mire', after: 'mire', check: (g) => placeFound(g, 'mf_skiff') },
   { id: 'embers', title: 'Reading the Embers', hint: 'Somewhere in the Ashen Reach a smith\'s forge still smoulders. Find it and read its embers (Combat 27+ advised).', reward: 120, requires: 'mire', after: 'colossus', check: (g) => placeFound(g, 'ar_forge') },
+  { id: 'beacon', title: 'The Last Beacon', hint: 'A cold signal beacon stands on a hill somewhere in the Ashen Reach. Find it and light it again: it will want Ashwood Logs, and a live Cinder Core from the beasts of the Reach.', reward: 150, requires: 'mire', after: 'embers', check: (g) => beaconLit(g) },
   // Outpost 1: the stockade out in the Mirefen, once the fen is open to the player
   { id: 'outpost', title: 'Stakes in the Fen', hint: 'Adventurers keep a stockade out in the Mirefen, at the end of a road from town. Find Sallowmere Stockade and walk in through its gate.', reward: 80, requires: 'mire', after: 'mire', check: (g) => outpostFound(g) },
   // Caravans 2: the trade caravans also run the stockade's road; walk with one (or fight off its raiders) all the way home

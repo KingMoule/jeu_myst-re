@@ -3,11 +3,15 @@
  * voxel model and in classic 2D a crisp sprite. One sprite pixel is 1/16 tile, anchored at the bottom centre.
  * The look follows the place's state: the cairn grows with the realm's stones, the stump loses its sack once searched,
  * the wallow's bracken lies flat once Old Rootgrubber is beaten, the shrine's reeds thin with each clearing, the
- * forge's coals dim once read for the day, the sleeper's page leaves his hand and his cloak is drawn over his face.
+ * forge's coals dim once read for the day, the sleeper's page leaves his hand and his cloak is drawn over his face,
+ * the beacon fills with Ashwood and burns once lit (or flares on its own for an omen), the harp's strings come back.
  */
-import { PLACE, SHRINE_STAGES, SLEEPER_PAGES } from '../data/places';
+import { MAT } from '../data/items';
+import { BEACON_FLAME, BEACON_FUEL, BEACON_LIT, HARP_STAGES, HARP_STRING, PLACE, SHRINE_STAGES, SLEEPER_PAGES } from '../data/places';
 import type { Game } from '../game/game';
-import { CAIRN_TIERS, cairnDoneToday, cairnStones, pagesFound, placeFound, placeStage, rootgrubber, usedToday } from '../game/places';
+import { countMat } from '../game/inventory';
+import { CAIRN_TIERS, cairnDoneToday, cairnStones, omenReady, pagesFound, placeFound, placeOmen, placeStage, rootgrubber, usedToday, type Omen } from '../game/places';
+import { currentSeason } from '../game/seasons';
 import { untilNextDay } from '../game/ruins';
 import type { PlaceSite } from '../game/world';
 import { fromMatrix } from './sprites';
@@ -375,6 +379,134 @@ export function pageSprite(frame: number): HTMLCanvasElement {
   return fromMatrix(`place:page:${k}`, PAGES[k], { p: '#c8b07a', P: '#efdfae', i: '#5a4a3a', k: '#5e6a76', K: '#8a96a2', W: '#eef4fa' });
 }
 
+/**
+ * The Old Beacon: an iron fire-basket on a post over a stone plinth with the warden's tally (15 x 28 px). Stage 0: ash
+ * and an old nest in the basket; 1: raked out; 2: Ashwood stacked in it; 3: lit (embers among the logs). `flame` 1/2:
+ * a flicker frame of flames over the rim (lit, or flaring on its own for an omen), 0: none.
+ */
+const BEACON_FLAMES = [
+  ['.......y.......', '......yOy...y..', '...y.yOWOy..y..', '...yOOWWWOOy...', '..yOOWWWWWOOy..'],
+  ['......y........', '..y..yOy.......', '..y.yOWOy.y....', '...yOOWWWOyy...', '..yOOWWWWWOOy..'],
+];
+const BEACON_BASKET = ['..IiIiIiIiIiI..', '..i.........i..', '...i.......i...', '...i.......i...', '....i.....i....', '.....iIIIi.....'];
+const BEACON_POST = ['.....iiIii.....', ...new Array<string>(8).fill('......iIi......')];
+const BEACON_PLINTH = ['....sSSSSSd....', '...ddddddddd...', '...sStStStSd...', '...sSSSSSSSd...', '...stStStSSd...', '..ddddddddddd..', '.sSSSSSSSSSSSd.', 'ccccccccccccccc'];
+export function beaconRows(stage: number, flame: number): string[] {
+  const W = 15;
+  const top = BEACON_FLAMES[0].length;
+  const rows = [...new Array<string>(top).fill('.'.repeat(W)), ...BEACON_BASKET, ...BEACON_POST, ...BEACON_PLINTH];
+  const g = rows.map((r) => r.split(''));
+  const rim = top;
+  // the basket's inside, row by row (below the rim): the columns between its sides
+  for (let k = 1; k <= 4; k++) {
+    const row = g[rim + k];
+    const l = row.indexOf('i');
+    const r = row.lastIndexOf('i');
+    for (let x = l + 1; x < r; x++) {
+      let c = '.';
+      if (stage === 0) c = k >= 3 ? 'a' : k === 2 ? (x >= 5 && x <= 9 ? 'A' : '.') : x >= 6 && x <= 8 ? 'n' : '.';
+      else if (stage === 1) c = k === 4 ? 'h' : '.';
+      else {
+        const log = (x + k * 2) % 3 === 0 ? 'L' : 'l';
+        c = stage >= BEACON_LIT ? (log === 'L' ? 'E' : (x + k) % 4 === 0 ? 'e' : 'l') : log;
+      }
+      // the cage's front bars
+      if (x === 5 || x === 9) c = 'i';
+      row[x] = c;
+    }
+  }
+  if (stage === 0) for (const x of [6, 8]) g[rim - 1][x] = 'n';
+  if (stage >= 2) {
+    for (const x of [4, 7, 10]) g[rim - 1][x] = stage >= BEACON_LIT ? 'e' : 'L';
+    g[rim - 2][7] = 'l';
+  }
+  if (flame > 0) {
+    const f = BEACON_FLAMES[(flame - 1) & 1];
+    for (let y = 0; y < f.length; y++) for (let x = 0; x < W; x++) if (f[y][x] !== '.') g[y][x] = f[y][x];
+  }
+  return rowsOf(g);
+}
+
+/** Flame colours: the beacon's own fire, and the colours it flares in for an omen (a rift, a colossus). */
+const FLAME_PAL: Record<string, { y: string; O: string; W: string }> = {
+  fire: { y: '#e0501a', O: '#ff9a3a', W: '#ffe08a' },
+  rift: { y: '#8a3ad8', O: '#c070ff', W: '#f0d0ff' },
+  boss: { y: '#c02010', O: '#ff5a2a', W: '#ffc070' },
+};
+export function beaconSprite(stage: number, flame: number, tint: 'fire' | 'rift' | 'boss' = 'fire'): HTMLCanvasElement {
+  const k = Math.max(0, Math.min(BEACON_LIT, stage | 0));
+  const f = flame > 0 ? 1 + ((flame - 1) & 1) : 0;
+  return fromMatrix(`place:beacon:${k}:${f}:${f ? tint : ''}`, () => beaconRows(k, f), () => ({
+    s: '#5a524c', S: '#7a706a', d: '#3a3430', t: '#c8b8a0', c: '#4a4440', i: '#2e2c2c', I: '#4a4644',
+    a: '#8a8680', A: '#b0aca4', n: '#6a5a3a', h: '#1a1412', l: '#a8a296', L: '#8a8478', e: '#c0401a', E: '#ff8a3a',
+    ...FLAME_PAL[tint],
+  }));
+}
+
+/**
+ * The Windharp: two posts crowned with antlers, a beam across, a weathered sounding-board between them with six hide
+ * strings over it (the board keeps the strings readable: bare gaps would fill with the sprite's outline), snow at
+ * their feet (20 x 27 px). `strung` (0-3): how many of the three snapped strings are restrung (the new ones paler).
+ * `hum`: the strings shimmer in an omen's colour.
+ */
+const HARP_ANTLER = ['a..a..', 'a..a.a', '.a.aa.', '.aaA..', '..aA..', '..AA..'];
+const HARP_SNAPPED = [7, 11, 15];
+export function harpRows(strung: number): string[] {
+  const W = 20;
+  const H = 27;
+  const g = grid(W, H);
+  for (let y = 0; y < HARP_ANTLER.length; y++)
+    for (let x = 0; x < 6; x++) {
+      const c = HARP_ANTLER[y][x];
+      if (c === '.') continue;
+      g[y][x] = c;
+      g[y][W - 1 - x] = c;
+    }
+  const beam = HARP_ANTLER.length;
+  for (let x = 1; x <= W - 2; x++) g[beam][x] = x === 1 || x === W - 2 ? 'b' : 'B';
+  for (let x = 4; x <= W - 5; x++) g[beam + 1][x] = 'b';
+  const bar = H - 4;
+  for (let y = beam + 1; y <= H - 2; y++) {
+    g[y][2] = 'P';
+    g[y][3] = 'p';
+    g[y][W - 4] = 'p';
+    g[y][W - 3] = 'P';
+  }
+  for (let x = 4; x <= W - 5; x++) g[bar][x] = 'b';
+  // the sounding-board, darker at its edges and in a few weathered streaks
+  for (let y = beam + 2; y < bar; y++) for (let x = 4; x <= W - 5; x++) g[y][x] = x === 4 || x === W - 5 || y === beam + 2 || (x * 7 + y * 3) % 11 === 0 ? 'K' : 'k';
+  // a herder's rag knotted on the left post
+  g[beam + 6][1] = 'r';
+  g[beam + 7][1] = 'r';
+  g[beam + 8][1] = 'r';
+  for (const x of [5, 7, 9, 11, 13, 15]) {
+    const k = HARP_SNAPPED.indexOf(x);
+    if (k < 0 || k < strung) {
+      for (let y = beam + 2; y < bar; y++) g[y][x] = k < 0 ? 'g' : 'G';
+      continue;
+    }
+    // snapped: a curl hanging from the beam, a stub standing up from the bar
+    for (let y = beam + 2; y < beam + 5; y++) g[y][x] = 'g';
+    g[beam + 5][x === 15 ? x - 1 : x + 1] = 'g';
+    g[bar - 1][x] = 'g';
+    g[bar - 2][x - 1] = 'g';
+  }
+  // snow drifted at its feet
+  for (let x = 0; x < W; x++) if (x % 7 !== 6) g[H - 1][x] = x % 3 === 0 ? 'w' : 'W';
+  for (const x of [1, 4, 15, 18]) g[H - 2][x] = 'W';
+  return rowsOf(g);
+}
+export const HARPS = [0, 1, 2, 3].map(harpRows);
+
+export function harpSprite(strung: number, hum: 'rift' | 'boss' | '' = ''): HTMLCanvasElement {
+  const k = Math.max(0, Math.min(HARP_STAGES, strung | 0));
+  const str = hum === 'rift' ? ['#d8a0ff', '#f0d0ff'] : hum === 'boss' ? ['#ff8a5a', '#ffc090'] : ['#d8ccaa', '#fff2d0'];
+  return fromMatrix(`place:harp:${k}:${hum}`, HARPS[k], {
+    a: '#ece4cc', A: '#b8ae94', b: '#5a4630', B: '#7a6044', P: '#4a3a2a', p: '#6a5238', r: '#a83a2a', W: '#eef4fa', w: '#c8d6e4', g: str[0], G: str[1],
+    k: '#6e604c', K: '#5a4e3e',
+  });
+}
+
 /** How tall the cairn stands for this many stones. */
 export const cairnTier = (stones: number) => (stones >= CAIRN_TIERS[1] ? 2 : stones >= CAIRN_TIERS[0] ? 1 : 0);
 
@@ -397,9 +529,34 @@ export function placeSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement 
       return sleeperSprite(placeStage(g, site.id));
     case 'page':
       return pageSprite(placeFound(g, site.id) ? 2 : Math.floor(t * 2.5 + site.x * 0.7) & 1);
+    case 'beacon': {
+      // lit, it burns; cold, it still flares on its own while an omen is live (in the omen's colour)
+      const stage = placeStage(g, site.id);
+      const om = liveOmen(g, site.id);
+      const burning = stage >= BEACON_LIT || !!om;
+      return beaconSprite(stage, burning ? 1 + (Math.floor(t * 6 + site.x) & 1) : 0, om ? om.kind : 'fire');
+    }
+    case 'harp':
+      return harpSprite(placeStage(g, site.id), liveOmen(g, site.id)?.kind ?? '');
     default:
       return denSprite(placeFound(g, site.id));
   }
+}
+
+/** The omen at a place while its threat is still abroad (the glow, the flaring beacon, the humming harp). */
+export const liveOmen = (g: Game, id: string): Omen | undefined => {
+  const om = placeOmen(g, id);
+  return om && om.endAt === 0 ? om : undefined;
+};
+
+/** An omen's glow colour (r,g,b), and how strong it is now: full while the threat is abroad, fading once it passed. */
+export function omenGlow(g: Game, id: string): { rgb: string; css: string; k: number } | null {
+  const om = placeOmen(g, id);
+  if (!om) return null;
+  const rift = om.kind === 'rift';
+  const k = om.endAt === 0 ? 1 : om.claimed ? 0 : 0.45;
+  if (k <= 0) return null;
+  return { rgb: rift ? '200,120,255' : '255,120,70', css: rift ? '#c878ff' : '#ff7846', k };
 }
 
 /** Is Old Rootgrubber asleep in this wallow (the z's drift up)? */
@@ -410,7 +567,25 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
   const def = PLACE[site.id];
   if (!def) return ['', '', '#cfc6b0'];
   const spent = '#a8a090';
+  const om = placeOmen(g, site.id);
+  if (om && om.endAt === 0) return [def.name, `Restless: ${om.threat} is near`, om.kind === 'rift' ? '#d8a8ff' : '#ffb090'];
+  if (omenReady(g, site.id)) return [def.name, 'The omen has passed. Click to read what it left', '#e0c8ff'];
+  const back = () => ` · back in ${Math.ceil(untilNextDay(g.now) / 3600)}h`;
   switch (def.kind) {
+    case 'beacon': {
+      const stage = placeStage(g, site.id);
+      if (stage === 0) return [def.name, def.hint, '#cfc6b0'];
+      if (stage === 1) return [def.name, `Raked clean · wants ${BEACON_FUEL.qty} ${MAT[BEACON_FUEL.id].name} (you have ${countMat(g.p.inv, BEACON_FUEL.id)})`, '#cfc6b0'];
+      if (stage === 2) return [def.name, `Stacked with Ashwood · wants a live ${MAT[BEACON_FLAME.id].name} to light it`, '#cfc6b0'];
+      return usedToday(g, site.id) ? [def.name, `${def.spent}${back()}`, spent] : [def.name, 'Click to tend the beacon for Beaconwatch', '#cfc6b0'];
+    }
+    case 'harp': {
+      const stage = placeStage(g, site.id);
+      if (stage >= HARP_STAGES) return usedToday(g, site.id) ? [def.name, `${def.spent}${back()}`, spent] : [def.name, `Click to listen: the harp's ${currentSeason(g).def.name.replace(/^The /, '')} tune`, '#cfc6b0'];
+      if (usedToday(g, site.id)) return [def.name, `Your new string is settling in the cold${back()}`, spent];
+      if (!placeFound(g, site.id)) return [def.name, def.hint, '#cfc6b0'];
+      return [def.name, `${stage}/${HARP_STAGES} restrung · a string wants ${HARP_STRING.qty} ${MAT[HARP_STRING.id].name} (you have ${countMat(g.p.inv, HARP_STRING.id)})`, '#cfc6b0'];
+    }
     case 'cairn': {
       const title = `${def.name} · ${cairnStones(g)} stones`;
       if (cairnDoneToday(g)) return [title, `${def.spent} · back in ${Math.ceil(untilNextDay(g.now) / 3600)}h`, spent];
@@ -446,5 +621,5 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
 }
 
 /** How high (tiles) a place's piece stands: badges go above it, the goal chevron over it. */
-const HEIGHT: Record<string, number> = { lookout: 2, den: 0.6, cairn: 0.7, stump: 0.55, shrine: 1.05, skiff: 0.55, forge: 0.95, frozen: 1.05, page: 0.4 };
+const HEIGHT: Record<string, number> = { lookout: 2, den: 0.6, cairn: 0.7, stump: 0.55, shrine: 1.05, skiff: 0.55, forge: 0.95, frozen: 1.05, page: 0.4, beacon: 1.75, harp: 1.65 };
 export const placeHeight = (id: string) => HEIGHT[PLACE[id]?.kind ?? ''] ?? 0.55;

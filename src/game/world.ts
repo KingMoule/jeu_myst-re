@@ -396,6 +396,9 @@ export class World {
     this.placeTannery();
     // 19. Monsters 6: the haunts of the Greenwood's nesting kinds (own RNG stream, placed last: nothing above moves)
     this.placeNests(new RNG((this.seed ^ 0x6e57a1) >>> 0));
+    // 20. First hours 4: the late landmarks (the Old Beacon, the Windharp), on their own stream, placed last: nothing
+    // above moves, and they keep clear of all of it (the road campsites, the stockade, the croft, the haunts)
+    this.placeLatePlaces(new RNG((this.seed ^ 0x4f3b2d) >>> 0));
   }
 
   /**
@@ -1346,7 +1349,7 @@ export class World {
     };
     for (const def of PLACES) {
       const z = placeZone(def);
-      if (z === 1) continue;
+      if (z === 1 || def.late) continue;
       const anchor = def.near ? this.places.find((p) => p.id === def.near) : undefined;
       if (def.near && !anchor) continue;
       const ox = anchor ? anchor.x : TOWN_X;
@@ -1365,6 +1368,54 @@ export class World {
         // the boat wants water close by (relaxed late on, so a dry seed still gets its skiff)
         if (def.water && k < 4500 && !water(x, y, def.water)) continue;
         if (!this.keepsLinked(x, y)) continue;
+        const i = this.idx(x, y);
+        this.solid[i] = 1;
+        this.reach[i] = 0;
+        this.decor.push({ x, y, kind: def.kind });
+        this.places.push({ id: def.id, x, y });
+        break;
+      }
+    }
+  }
+
+  /**
+   * First hours 4 (step 20): the late places, each on open ground of its own zone within its distance band from town.
+   * Placed after everything else, so they move nothing; they keep clear of it instead: LATE_ROAD tiles from any road
+   * or bridge (every spot a road camp could be pitched on lies within 4 of a road and keeps 8 from a place, so the
+   * realm's campsites stay where they are), the other places, camps, the old ruins and the stone rings, the haunts
+   * (the Greenwood's nests too), the stockade, the croft and the stations. The piece is solid and cuts no path.
+   * Finding no room is fine (other seeds): the place is simply absent.
+   */
+  private placeLatePlaces(r: RNG) {
+    const LATE_ROAD = 12;
+    const roadNear = (x: number, y: number) => {
+      for (let dy = -LATE_ROAD; dy <= LATE_ROAD; dy++)
+        for (let dx = -LATE_ROAD; dx <= LATE_ROAD; dx++) {
+          const t = this.tile(x + dx, y + dy);
+          if (t === T.ROAD || t === T.BRIDGE) return true;
+        }
+      return false;
+    };
+    const nearRect = (x: number, y: number, bx: number, by: number, bw: number, bh: number, m: number) => x >= bx - m && x < bx + bw + m && y >= by - m && y < by + bh + m;
+    for (const def of PLACES) {
+      if (!def.late) continue;
+      const z = placeZone(def);
+      for (let k = 0; k < 8000; k++) {
+        const a = r.range(0, Math.PI * 2);
+        const d = r.range(def.ring[0], def.ring[1]);
+        const x = Math.round(TOWN_X + Math.cos(a) * d);
+        const y = Math.round(TOWN_Y + Math.sin(a) * d);
+        // (not hard against the map's edge, where the view runs out)
+        if (x < 10 || y < 10 || x > MAP_W - 11 || y > MAP_H - 11) continue;
+        if (!this.placeOk(x, y, z) || !this.openAround(x, y, 2)) continue;
+        if (this.places.some((p) => Math.hypot(p.x - x, p.y - y) < 20)) continue;
+        if (this.camps.some((c) => Math.hypot(c.x - x, c.y - y) < 10)) continue;
+        if ([...this.rings, ...this.ruins].some((c) => Math.hypot(c.x - x, c.y - y) < 9)) continue;
+        if (this.spawners.some((sp) => Math.hypot(sp.x - x, sp.y - y) < 6)) continue;
+        const o = this.outpost;
+        const c = this.croft;
+        if ((o && nearRect(x, y, o.bx, o.by, o.w, o.h, 8)) || (c && nearRect(x, y, c.bx, c.by, c.w, c.h, 8))) continue;
+        if (roadNear(x, y) || !this.keepsLinked(x, y)) continue;
         const i = this.idx(x, y);
         this.solid[i] = 1;
         this.reach[i] = 0;

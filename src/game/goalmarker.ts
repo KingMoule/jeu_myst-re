@@ -33,6 +33,7 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   satchel: { station: 'tannery' },
   ferryman: { spot: 'mf_skiff' },
   embers: { spot: 'ar_forge' },
+  beacon: { spot: 'ar_beacon' },
   outpost: { spot: 'outpost' },
   claim: { station: 'homestead' },
   raise: { station: 'homestead' },
