@@ -200,6 +200,8 @@ import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
 import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
+import { drawRoadCampGround, poseSprite, roadCampDrawables } from './roadcamps';
+import { campPose, coldRings, roadCampDoing, roadCamps, type CampPose } from '../game/roadcamps';
 import { CROFT_NAME } from '../data/homestead';
 import { travelPurpose } from '../game/travel';
 import { activeCaravan, caravanLabel, caravanTelegraph, type Caravan } from '../game/caravans';
@@ -976,6 +978,8 @@ export class Renderer implements Host3D {
     }
     const cvm = g.delve ? null : activeCaravan(g);
     if (cvm) dot(cvm.x, cvm.y, CARAVAN_COLOR, (5 + Math.sin(this.t * 4) * 1.5) * (full ? 1.5 : 1));
+    // road camps' fires at night: small flickering points of firelight beside the roads
+    if (!g.delve) for (const c of roadCamps(g)) if (c.lit) dot(c.x, c.y, '#ffb050', (full ? 4 : 3) * (0.85 + 0.15 * Math.sin(this.t * 7 + c.x)));
     const wb = g.delve ? null : activeWorldBoss(g);
     if (wb) dot(wb.boss.x, wb.boss.y, '#ffb347', (6 + Math.sin(this.t * 5) * 2) * (full ? 1.5 : 1));
     const rw = g.delve ? undefined : raidedWarren(g);
@@ -1201,6 +1205,8 @@ export class Renderer implements Host3D {
       this.onGround((gc, gs) =>
         drawCaravanGround(gc, (x, y) => this.worldToScreen(x, y), (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : gs * r * 0.46), gs, cvt, this.t, AMBUSH_COLOR),
       );
+    // road camps: scorched ground under their fires, bedrolls round the lit ones (game/roadcamps.ts)
+    if (!g.delve && (roadCamps(g).length || coldRings(g).length)) this.onGround((gc) => drawRoadCampGround(gc, (x, y) => this.worldToScreen(x, y), g, inView));
 
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
@@ -1284,6 +1290,7 @@ export class Renderer implements Host3D {
     }
     for (const d of fieldDrawables(g, (spr, x, y) => this.drawSprite(spr, x, y))) list.push(d);
     for (const d of croftDrawables(g, this.croftHost, inView)) list.push(d);
+    for (const d of roadCampDrawables(g, this.croftHost, inView, (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawWarrenPart(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     for (const d of campDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y, 1, 1, undefined, THIN), (text, x, y, col) => this.badge(text, x, y, col), this.t)) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
@@ -2485,6 +2492,9 @@ export class Renderer implements Host3D {
     const g = this.g;
     const rt = al ? undefined : g.sim.rt.get(ag.id);
     const a = al ? { ...ag, x: al.x, y: al.y, hp: al.hp } : ag;
+    // settled by a roadside fire (game/roadcamps.ts): sitting up or asleep on a bedroll
+    const pose = al ? null : campPose(g, ag);
+    if (pose) return this.drawCamper(ag, pose);
     const moving = al ? al.moving : !!rt && rt.path.length > 0;
     const frame = moving ? Math.floor(this.t * 8 + a.x) % 2 : 0;
     let face = al ? al.face : 1;
@@ -2526,11 +2536,33 @@ export class Renderer implements Host3D {
       const rg = al ? undefined : this.roleGlyph(a.id);
       // a hovered adventurer on the road says where they are going and why (travel.ts)
       const hv = this.hover;
-      const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) : null;
+      const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) ?? roadCampDoing(g, a) : null;
       this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', trip ?? (this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc ? -150 : 0, rg);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4');
+  }
+
+  /** A camper settled by a road camp's fire: sitting up, or asleep under a blanket with their feet to the fire. */
+  private drawCamper(a: AgentState, pose: CampPose) {
+    const g = this.g;
+    const lie = pose.kind === 'lie';
+    this.shadow(a.x, a.y, lie ? 1.1 : 0.85);
+    const pc = g.sim.parties.colorOf(a.id);
+    const helm = a.gear.head ? shade(a.look.tunic, 0.4) : undefined;
+    const body = poseSprite(pose.kind, a.look.tunic, a.look.hair, a.look.skin, pose.face < 0, helm);
+    this.hl = this.hlFor(a);
+    this.drawSprite(body, a.x, a.y + 0.05);
+    this.hl = 0;
+    this.seenAgent(a, body, pose.face);
+    if (g.s.settings.showNames) {
+      const gt = g.sim.guilds.guildOf(a.id)?.tag;
+      const hv = this.hover;
+      const doing = hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.3 - hv.wy) < 0.8 ? roadCampDoing(g, a) : null;
+      this.nameTag(a.x, a.y - (lie ? 0.6 : 1.0), (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', doing ?? undefined, 'a' + a.id, 0, this.roleGlyph(a.id));
+    }
+    const maxHp = g.sim.stats(a).maxHp;
+    if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - (lie ? 0.48 : 0.86), a.hp / maxHp, 0.7, '#4c4');
   }
 
   private drawMonster(m: Monster) {

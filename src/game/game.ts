@@ -33,6 +33,7 @@ import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
 import { PLACE_REACH, onPlaceFoeDeath, placeAt, placesTick, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, homeRestMul } from './homestead';
+import { campRestMul } from './roadcamps';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -1352,8 +1353,9 @@ export class Game {
     this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // regen
     const outOfCombat = now - this.lastHurt > 6;
-    // (twice as fast by the stockade's watchfire; faster still inside your own croft's fence, by its cottage)
-    const regen = this.stats.regen + (outOfCombat ? this.stats.maxHp * 0.025 * Math.max(restMul(this), homeRestMul(this)) : this.stats.maxHp * 0.002);
+    // (twice as fast by the stockade's watchfire; faster still inside your own croft's fence, by its cottage; a little
+    // faster by a road camp's fire)
+    const regen = this.stats.regen + (outOfCombat ? this.stats.maxHp * 0.025 * Math.max(restMul(this), homeRestMul(this), campRestMul(this)) : this.stats.maxHp * 0.002);
     if (this.p.hp < this.stats.maxHp) this.p.hp = Math.min(this.stats.maxHp, this.p.hp + regen * dt);
     // visuals
     this.flushXpDrops(dt);

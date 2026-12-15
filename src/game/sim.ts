@@ -33,6 +33,7 @@ import { travelCoarse, travelTick } from './travel';
 import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
 import { OUTPOST_REF, outpostCoarse, outpostHaunts, outpostSimTick, outpostTrade, outpostTradeAct, outpostVisitAct } from './outpost';
 import { HOME_REF, homeVisitAct, homesteadCoarse, homesteadSimTick } from './homestead';
+import { ROADCAMP_REF, roadCampAct, roadCampCoarse, roadCampTick } from './roadcamps';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
@@ -1188,6 +1189,7 @@ export class Sim {
     placesSimTick(g);
     outpostSimTick(g);
     homesteadSimTick(g);
+    roadCampTick(g, dt);
     // market
     this.marketTick -= dt;
     if (this.marketTick <= 0) {
@@ -1486,6 +1488,10 @@ export class Sim {
         }
         if (a.task.ref === HOME_REF) {
           homeVisitAct(g, a);
+          break;
+        }
+        if (a.task.ref === ROADCAMP_REF) {
+          roadCampAct(g, a, dt);
           break;
         }
         if (!rt.path.length && rt.think <= 0) {
@@ -2292,6 +2298,7 @@ export class Sim {
       placesCoarse(g, step);
       outpostCoarse(g, step);
       homesteadCoarse(g, step);
+      roadCampCoarse(g, step);
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
