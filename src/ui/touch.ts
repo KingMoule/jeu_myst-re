@@ -38,6 +38,25 @@ export interface TouchHooks {
   toggleMap(): void;
 }
 
+/**
+ * Action hints written for mouse + keyboard, reworded for touch screens: keyboard shortcuts are dropped in favour
+ * of their on-screen button, Shift-click / right-click become long-press, click becomes tap, hover becomes tap.
+ * Pure (pass `touch` explicitly in tests); returns the text unchanged on desktop.
+ */
+export function touchWords(text: string, touch = isTouchDevice()): string {
+  if (!touch) return text;
+  return text
+    .replace(/\bpress [A-Z0-9] \(or (?:click|tap) ([^)]*)\)/g, 'tap $1')
+    .replace(/\bShift-click or right-click\b/g, 'Long-press')
+    .replace(/\bshift-click or right-click\b/g, 'long-press')
+    .replace(/\bRight-click\b/g, 'Long-press')
+    .replace(/\bright-click\b/g, 'long-press')
+    .replace(/\bClick or drag\b/g, 'Tap')
+    .replace(/\bClick(?=[:\s])/g, 'Tap')
+    .replace(/\bclick(?=[:\s])/g, 'tap')
+    .replace(/\bon hover\b/g, 'on tap');
+}
+
 export function isTouchDevice() {
   return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || matchMedia('(pointer: coarse)').matches;
 }

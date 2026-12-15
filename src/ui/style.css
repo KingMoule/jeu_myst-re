@@ -184,6 +184,7 @@ tr.click:hover td { background: rgba(255,215,90,0.08); cursor: pointer; }
 #station .body { overflow-y: auto; flex: 1; }
 .recipe { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid rgba(107,83,50,0.3); }
 .recipe .ic { font-size: 22px; width: 30px; text-align: center; }
+.recipe .rc-req { width: 70px; text-align: right; flex: none; }
 .recipe.locked { opacity: 0.55; }
 .mk { display: grid; grid-template-columns: 300px 1fr; gap: 10px; min-height: 420px; }
 .mk .list { overflow-y: auto; max-height: calc(60 * var(--vh)); }
@@ -301,6 +302,8 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   input[type=range] { height: 28px; }
   .modal label { display: inline-block; padding: var(--sp-2) 0; }
   .cell:hover { border-color: #3a2c1c; }
+  /* rows you tap to pick (market materials, realm lists) get a finger-sized height */
+  tr.click td { padding-top: 6px; padding-bottom: 6px; }
 }
 
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
@@ -349,6 +352,14 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   .nx { display: none; }
   .tscroll { overflow-x: auto; }
   .tscroll th { position: static; white-space: nowrap; }
+  /* Phone layout 2 (360px): a header's sub line drops under the title instead of squeezing into two tiny lines */
+  .panel h2:has(.sub) { flex-wrap: wrap; row-gap: 0; }
+  .panel h2 .sub { order: 2; flex: 1 0 100%; font-family: 'Segoe UI', Tahoma, sans-serif; font-size: var(--fs-xs); line-height: 1.3; }
+  .panel h2 .x { order: 1; }
+  /* crafting rows: the level / xp note shrinks to its text, so the name keeps its width */
+  .recipe { gap: var(--sp-3); }
+  .recipe .rc-req { width: auto; font-size: var(--fs-xs); }
+  .recipe button { padding-left: var(--sp-3); padding-right: var(--sp-3); }
 }
 /* Tooltips 2: aligned value | stat grid for comparisons, a quiet key hint, a pinned (Shift) state */
 #tip .tip-deltas { display: grid; grid-template-columns: auto auto 1fr; column-gap: 5px; font-variant-numeric: tabular-nums; }

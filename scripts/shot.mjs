@@ -1,5 +1,6 @@
 // Screenshots of the running game, for visual QA (a cloud session has no screen: take shots, then Read the PNGs).
 // Usage: npm run shot -- [--views town,night,wild,panels,mobile,classic,ui] [--eval "<js run in the page>"] [--out shots]
+//   [--phone 360] (phone viewport width for the mobile / ui-m views; default 390, 360 = the narrowest common phone)
 //   ui (not in the default set): every panel, station window and modal, on desktop (`ui-*.png`) and phone
 //   (`ui-m-*.png`), with a few items in the bags. Use it for UI/UX polish (compare before/after).
 //   --eval: set up any state through window.__game / window.__renderer, then a `custom.png` is taken (and
@@ -21,6 +22,7 @@ const opt = (k, d) => {
 const views = opt('views', 'town,night,wild,panels,mobile,classic').split(',');
 const out = resolve(opt('out', 'shots'));
 const evalJs = opt('eval', '');
+const phoneW = +opt('phone', '390') || 390;
 mkdirSync(out, { recursive: true });
 
 const server = await createServer({ server: { port: 5199 }, logLevel: 'error' });
@@ -187,7 +189,7 @@ try {
     await shot(page, 'custom');
   }
   if (views.includes('mobile')) {
-    const m = await openGame({ width: 390, height: 844, mobile: true });
+    const m = await openGame({ width: phoneW, height: 844, mobile: true });
     await shot(m.page, 'mobile');
     if (evalJs) {
       // the same staged scene on a phone
@@ -198,7 +200,7 @@ try {
   }
   if (views.includes('ui')) {
     await shootUi(page, 'ui');
-    const m = await openGame({ width: 390, height: 844, mobile: true });
+    const m = await openGame({ width: phoneW, height: 844, mobile: true });
     await shootUi(m.page, 'ui-m');
   }
   if (views.includes('classic')) {
