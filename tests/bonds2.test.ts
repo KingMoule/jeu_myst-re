@@ -12,9 +12,10 @@ import type { AgentState } from '../src/game/state';
 const SEED = 4411;
 import { RNG } from '../src/core/rng';
 
-/** A fresh world whose adventurer dice are seeded too (the sim's RNG is time-seeded by default). */
+/** A fresh world whose dice are all seeded (unseeded, the game and sim RNGs follow the clock: a lopsided duel could
+ *  roll a dead-even draw about once in 300 runs, the old flaky failure). */
 function game(): Game {
-  const g = new Game(newGame('Tester', SEED));
+  const g = new Game(newGame('Tester', SEED), SEED);
   const r = new RNG(SEED);
   g.sim.r = r;
   for (const k of ['ties', 'bonds', 'parties', 'guilds', 'merchants']) (g.sim as any)[k].r = r;
