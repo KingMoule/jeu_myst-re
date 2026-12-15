@@ -1350,3 +1350,9 @@
 - Two guided goals after Combat 10, a map pin, a croft window; voxel structures in 3D, the same sprites in classic 2D,
   chimney smoke and firelight. No save version bump (optional field, repaired on load). tests/homestead.test.ts (23).
   Gold: a real sink (claim plus 16,200 gold of stages, plus materials); nothing creates gold.
+
+## v0.130.1 — 2026-12-15 — Polish: moonlit stones (local session)
+- Owner priority 2. Checked the standing stones by night in 3D and 2D (`__renderer.moonOverride`). In 3D the full-moon
+  glow (a screen overlay) barely showed on the dark ground, so under a full moon each ring stone now also asks for a
+  pale blue pooled lamp (`#bcd8ff`, pulsing with the glow, no moths): the stones and the ring's ground are moonlit.
+  Classic 2D unchanged (its overlay glow reads well).
