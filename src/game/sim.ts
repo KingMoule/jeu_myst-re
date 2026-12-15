@@ -759,9 +759,10 @@ export class Sim {
     rt.stats = applyAttuneSet(st, rt.attune);
   }
 
-  /** How busy the realm is: varies with the player's real local time. */
+  /** How busy the realm is: varies with the player's real local time (read through the game's wall clock). */
   private onlineTarget(): number {
-    const h = new Date().getHours() + new Date().getMinutes() / 60;
+    const d = new Date(this.g.wallClock());
+    const h = d.getHours() + d.getMinutes() / 60;
     // peak in the evening, trough early morning
     const wave = 0.5 + 0.5 * Math.cos(((h - 20) / 24) * Math.PI * 2);
     return 0.28 + wave * 0.32;

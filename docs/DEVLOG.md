@@ -1267,3 +1267,9 @@
 - Small ponds of shallow tiles looked pale and icy after Water 2 (55% teal over a sandy lakebed, a wide white rim).
   The depth curve now reaches the deep colours sooner (a shallow tile's middle reads as water), the lakebed under 3D
   water is darker and the shore foam whitens less. Owner priority 2.
+## v0.124.2 — 2026-12-15 — QA: wall-clock determinism (cloud session)
+- Fixed the rare CI flake in qa15 "two runs of one seed agree": the realm's busy-hours curve (`Sim.onlineTarget`) read
+  `new Date()`, which slips past a pinned `Date.now`, so the two runs diverged when the minute changed between them.
+- Real time now comes from one per-game clock (`Game.wallClock`) for the online wave and the moon; live play unchanged.
+- tests/qa22.test.ts: wall-clock determinism, the moon on the game clock, invariants for leapers/scorchers under load
+  and for travelling groups (no new bugs found there).
