@@ -34,7 +34,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.65.0 — Monsters 3.0: shield/mend/burrow behaviours, 3 new camp-only kinds.
 - [x] v0.82.0 — Monsters 4.0: elite camp leaders (30%) with 4 camp-only trophy uniques, crews focus menders and flank
   shield-bearers, camps cleared/respawned in the offline catch-up.
-- [ ] Monsters 5.0: new behaviours. (Visual checks done: camps, badges and elite leaders in 3D and classic 2D.)
+- [ ] (claimed: local 2026-12-14) Monsters 5.0: new behaviours. (Visual checks done: camps, badges and elite leaders in 3D and classic 2D.)
 - [x] v0.62.0 — Catch-up perf: order-book index per material, avgPrice memo (~17% cheaper, identical results).
 - [x] v0.66.1 — Perf 3a: order book indexed by owner (re-pricing no longer scans ~2000 orders), belief drift with
   precomputed bounds, gear shopping prices worn gear once per slot. Same results (scripts/simhash.ts hash unchanged),
