@@ -1492,7 +1492,7 @@
 - Optional `Item.recarves`, no version bump; new goods start beliefs unrolled (`NO_START_ROLL`) so the seeded realm
   holds. tests/talismanry2.test.ts (7). Diag: monster gold unchanged, fang ~⅓ of base, horn ~0.4×, sink ~10k.
 
-## vNEXT — 2026-12-15 — Content: First hours 4 (local session, built by a subagent)
+## v0.139.0 — 2026-12-15 — Content: First hours 4 (local session, built by a subagent)
 - Owner priorities 1 and 5 (the map: places, secrets). Two more landmarks in a final world gen step (20) far from every
   road, so nothing earlier moves and road camps stay put. The Old Beacon in the Ashen Reach takes three steps to relight;
   afterwards its smoke reports what is really happening (open rifts, a colossus abroad, or the time until the next one).

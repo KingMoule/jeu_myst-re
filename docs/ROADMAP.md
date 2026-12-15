@@ -328,7 +328,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   Blessing) and the Ferryman's Skiff in the Mirefen; the Banked Forge in the Ashen Reach (daily embers: a smith's tale,
   real hints, Forgewarmth, her last blade); the Sleeper in the Snow and his three pages in the Whitewold. Two goals;
   adventurer visits; the 3D Old Lookout is now a real tower.
-- [x] vNEXT — First hours 4: the Old Beacon (Ashen Reach: rake, Ashwood, a Cinder Core → Ember of the Last Beacon,
+- [x] v0.139.0 — First hours 4: the Old Beacon (Ashen Reach: rake, Ashwood, a Cinder Core → Ember of the Last Beacon,
   then daily watch-smoke that reads real rifts/colossi) and the Windharp (Whitewold: restring over three days → The
   Homeward Note, then a seasonal tune); seasonal lore/offerings/boons at the landmarks (Cinderwane forge, Stillwhite
   cairn, Greyrun shrine); omens when a rift or colossus comes near (coloured glow, pulsing pin, a lore line, witnesses'
