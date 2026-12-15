@@ -1002,3 +1002,11 @@
   the frame's ground marks (groundshade.ts). Classic 2D unchanged.
 - Cost: triangles +7–12% per scene (pines +32%, big monsters +26%, characters +2%), no measurable change in a synced
   frame bench; shades +0.1–0.3 ms, no extra draw calls. tests/ao3.test.ts.
+## v0.99.0 — 2026-12-15 — Guilds 4.0: guild charters (cloud night session)
+- Owner priority 1 (content) and 4 (adventurers interacting). The player's guild gets a charter: a chain of 3 linked
+  tasks (gather, slay in a level-suited zone, craft, deliver a material by hand); every member's real deeds count, and
+  each task pays a purse (ledger `charter`, 25% to the guild bank, the rest by contribution).
+- Sealing the chain pays a seal purse and renown. A rival guild of similar strength races the same charter; the first
+  to seal gets +50% on the seal, a 🏁 announcement and a race win; a new charter follows after a rest. Offline too.
+- New `charters.ts` with its own RNG (realms without the player in a guild are unchanged), optional save fields
+  repaired on load (no SAVE_VERSION bump), a charter card in the Guild panel. tests/guildquests.test.ts.

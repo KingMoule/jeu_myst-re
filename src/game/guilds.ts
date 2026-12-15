@@ -2,6 +2,7 @@ import type { RNG } from '../core/rng';
 import { levelForXp, SKILL_BY_ID, xpToNext, type SkillId } from '../data/skills';
 import { GUILD_ADJ, GUILD_COLORS, GUILD_GROUP, GUILD_LINES, GUILD_NOUN, GUILD_PLACE, GUILD_QUEST_TEXT } from '../data/guilds';
 import { ZONES } from '../data/monsters';
+import { Charters, type GuildCharter } from './charters';
 import { Feuds, type FeudResult, type GuildFeud, type GuildTruce } from './feuds';
 import type { Game } from './game';
 import type { Sim } from './sim';
@@ -41,6 +42,9 @@ export interface Guild {
   crowns?: number;
   /** Guild feuds won (optional; feuds.ts). */
   feudsWon?: number;
+  /** Guild charters sealed, and charter races won (optional; charters.ts). */
+  charters?: number;
+  chartersWon?: number;
 }
 
 /**
@@ -96,6 +100,8 @@ export interface GuildsSave {
   feudNext?: number;
   /** Bonds 4.0: guild pairs under a truce (optional; feuds.ts). */
   truces?: GuildTruce[];
+  /** Guilds 4.0: the player's guild's charter (optional; charters.ts). */
+  charter?: GuildCharter;
 }
 
 /** How long a guild quest stays open (world seconds). */
@@ -206,6 +212,8 @@ export class Guilds {
   private lastChat = new Map<string, number>();
   /** Bonds 3.0: feuds between guilds whose members hold grudges (feuds.ts). */
   feuds: Feuds;
+  /** Guilds 4.0: quest chains for the player's guild, raced by a rival (charters.ts). */
+  charters: Charters;
 
   constructor(
     private g: Game,
@@ -213,6 +221,7 @@ export class Guilds {
     private r: RNG,
   ) {
     this.feuds = new Feuds(g, sim, this, () => this.r);
+    this.charters = new Charters(g, sim, this);
   }
 
   get S(): GuildsSave {
@@ -274,7 +283,10 @@ export class Guilds {
       p[k] += pts;
       this.feuds.credit(gd, k, pts);
     }
-    if (!this.sim.isQuiet) this.questCredit(gd, ref, skill);
+    if (!this.sim.isQuiet) {
+      this.questCredit(gd, ref, skill);
+      this.charters.credit(gd, ref, skill);
+    }
     return 1 + this.hallLevel(gd, kind === 'combat' ? 'ring' : 'loft') * HALL_BY_ID[kind === 'combat' ? 'ring' : 'loft'].per / 100;
   }
   repairMult(ref: string): number {
@@ -697,6 +709,7 @@ export class Guilds {
   /** Coarse offline step (called from Sim.catchUp). */
   coarse(dt: number) {
     this.questCoarse(dt);
+    this.charters.coarse(dt);
     this.tick(dt);
   }
 
@@ -707,6 +720,7 @@ export class Guilds {
     this.contestRollover();
     this.questTick();
     this.feuds.tick(dt);
+    this.charters.tick();
     const online = this.sim.online();
     // founding
     const rate = this.list.length < MIN_GUILDS ? 1 / 900 : this.list.length < MAX_GUILDS ? 1 / 14400 : 0;
@@ -777,7 +791,7 @@ export class Guilds {
       if (!(Number.isFinite(gd.bank) && gd.bank >= 0)) gd.bank = 0;
       // prestige counters (renown, quests, crowns, laurels) only ever grow: a damaged one would stay NaN forever
       if (!(Number.isFinite(gd.renown) && gd.renown >= 0)) gd.renown = 0;
-      for (const k of ['questsDone', 'crowns', 'laurels', 'feudsWon'] as const) if (gd[k] !== undefined && !(Number.isFinite(gd[k]) && (gd[k] as number) >= 0)) gd[k] = 0;
+      for (const k of ['questsDone', 'crowns', 'laurels', 'feudsWon', 'charters', 'chartersWon'] as const) if (gd[k] !== undefined && !(Number.isFinite(gd[k]) && (gd[k] as number) >= 0)) gd[k] = 0;
       gd.members = gd.members.filter((m) => {
         if (seen.has(m) || (m !== 'player' && !this.sim.byId(m))) return false;
         seen.add(m);

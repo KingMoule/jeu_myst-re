@@ -2,6 +2,8 @@ import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
 import { GUILD_CHAT_COLOR, HALL, HALL_MAX, hallPerkText, INVITE_TOTAL_LEVEL, PLAYER_FOUND_FEE, QUEST_BANK_CUT, questPurse, questText, type Guild, type HallLine } from '../game/guilds';
 import { WAGER_TAX } from '../game/feuds';
+import { CHARTER_BANK_CUT, charterName, RACE_BONUS, sealPurse, stepPurse, stepText, stepTitle } from '../game/charters';
+import { MAT } from '../data/items';
 import { totalLevel } from '../game/state';
 
 const fmtG = (v: number) => `${Math.floor(v).toLocaleString()}g`;
@@ -35,7 +37,7 @@ export function guildsTabHtml(g: Game): string {
     me = `<div class="card"><div style="color:${mine.color}"><b>&lt;${escapeHtml(mine.tag)}&gt; ${gName(mine, 300)}</b></div>
       <div class="dim fs-xs">Members: ${names}</div>
       <div class="row" style="margin-top:4px"><span class="dim fs-xs">Your guild's chat appears as [Guild].</span><span class="spacer"></span><button data-gleave>Leave guild</button></div>
-      ${questHtml(g, mine)}${hallHtml(g, mine)}</div>`;
+      ${charterHtml(g, mine)}${questHtml(g, mine)}${hallHtml(g, mine)}</div>`;
   } else {
     const tl = totalLevel(g.p.xp);
     me = `<div class="card"><div class="dim fs-xs">${tl >= INVITE_TOTAL_LEVEL ? 'Guild leaders may invite you while you adventure.' : `Guilds start recruiting adventurers at total level ${INVITE_TOTAL_LEVEL}.`}</div>
@@ -59,6 +61,48 @@ function hallHtml(g: Game, gd: Guild): string {
   return `<div class="fs-sm" style="margin-top:6px"><div class="row"><b>Guild hall</b><span class="spacer"></span><span>Bank <span class="gold">${fmtG(gd.bank)}</span></span><button data-gdon="100"${g.p.gold >= 100 ? '' : ' disabled'}>Donate 100g</button><button data-gdon="1000"${g.p.gold >= 1000 ? '' : ' disabled'}>1,000g</button></div>
     <table style="margin-top:2px">${rows}</table>
     <div class="dim fs-xs">${lead ? 'As leader you decide what the bank builds. Upgrades are paid from the guild bank.' : 'The leader spends the bank on upgrades; donations help.'}</div><div data-gherr class="bad fs-xs"></div></div>`;
+}
+
+/** Guilds 4.0: the player's guild charter (a chain of three tasks), the rival racing it, and the hand-in button. */
+export function charterHtml(g: Game, gd: Guild): string {
+  const C = g.sim.guilds.charters;
+  const c = C.cur;
+  if (!c) return '';
+  const seals = `<span class="dim fs-xs" title="Charters sealed · charter races won">📜 ${gd.charters ?? 0} · 🏁 ${gd.chartersWon ?? 0}</span>`;
+  if (c.state !== 'open') {
+    const next = Math.max(0, (c.next ?? g.now) - g.now);
+    const last = c.last
+      ? `Last charter, ${escapeHtml(charterName(c))}: ${c.last === 'won' ? '<span class="good">sealed first</span>' : c.last === 'lost' ? `sealed first by &lt;${escapeHtml(c.winner ?? '?')}&gt;` : c.last === 'sealed' ? '<span class="good">sealed</span>' : 'ran out of time'}. `
+      : '';
+    return `<div class="fs-sm gcharter" style="margin-top:6px"><div class="row"><b>Guild charter</b><span class="spacer"></span>${seals}</div><div class="dim fs-xs">${last}The hall sends a new charter in ${fmtLeft(next)}.</div></div>`;
+  }
+  const me = c.sides[0];
+  const steps = c.steps
+    .map((st, i) => {
+      const done = i < me.step;
+      const cur = i === me.step;
+      const pct = cur ? Math.min(100, Math.floor((me.have / st.need) * 100)) : done ? 100 : 0;
+      return `<li class="${done ? 'done' : cur ? 'cur' : 'dim'}"><div class="row"><span>${done ? '✔' : cur ? '▸' : '·'} <b>${escapeHtml(stepTitle(c, i))}</b></span><span class="spacer"></span><span class="gold fs-xs">${fmtG(stepPurse(st))}</span></div>
+        <div class="fs-xs${cur ? '' : ' dim'}">${escapeHtml(stepText(st))}${cur ? ` — ${me.have}/${st.need}` : ''}</div>${cur ? `<div class="gqbar"><div style="width:${pct}%;background:${gd.color}"></div></div>` : ''}</li>`;
+    })
+    .join('');
+  const rival = c.sides[1];
+  const rg = rival ? g.sim.guilds.list.find((x) => x.id === rival.guild) : null;
+  const race = rival
+    ? `<div class="fs-xs">Racing <span style="color:${rg?.color ?? '#ccc'}">&lt;${escapeHtml(rival.tag)}&gt;</span>: ${rival.step >= 3 ? '<b>sealed it first</b>' : `task ${rival.step + 1}/3, ${Math.floor((rival.have / c.steps[rival.step].need) * 100)}%`}${c.winner ? '' : ` · first to seal earns +${Math.round(RACE_BONUS * 100)}% on the seal`}</div>`
+    : '';
+  const d = C.canDeliver();
+  const hand = d
+    ? `<div class="row fs-xs" style="gap:6px"><span class="dim">In your bags: ${d.have} ${escapeHtml(MAT[d.mat]?.name ?? d.mat)}.</span><span class="spacer"></span><button data-gcdeliver${d.have > 0 ? '' : ' disabled'}>Hand in ${Math.min(d.have, d.want)}</button></div>`
+    : '';
+  const top = Object.entries(me.by)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([ref, v]) => `${escapeHtml(g.sim.guilds.nameOf(ref))} ${v}`)
+    .join(' · ');
+  return `<div class="fs-sm gcharter" style="margin-top:6px"><div class="row"><b>Guild charter</b>&nbsp;<span style="color:${gd.color}">${escapeHtml(charterName(c))}</span><span class="spacer"></span><span class="dim fs-xs">ends in ${fmtLeft(Math.max(0, c.ends - g.now))}</span></div>
+    <ol class="gcsteps">${steps}</ol>${hand}${race}
+    <div class="dim fs-xs">Each task pays its purse (${Math.round(CHARTER_BANK_CUT * 100)}% to the bank, the rest by contribution); sealing all three pays <span class="gold">${fmtG(sealPurse(c))}</span> more. ${seals}${top ? ` Hands on this task: ${top}.` : ''}</div></div>`;
 }
 
 /** The player's guild quest: goal, progress, time left, purse and the top hands. */
@@ -179,6 +223,8 @@ export function bindGuilds(el: HTMLElement, g: Game, rerender: () => void, setFo
         else rerender();
       }),
   );
+  const dl = el.querySelector<HTMLElement>('[data-gcdeliver]');
+  if (dl) dl.onclick = () => (G.charters.deliver(), rerender());
   el.querySelectorAll<HTMLElement>('[data-gwager]').forEach(
     (b) =>
       (b.onclick = () => {
@@ -217,7 +263,11 @@ export function mountGuildUI(g: Game) {
 .gtag { font-weight: bold; font-size: 0.92em; }
 .gname { display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .gqbar { height: 6px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; margin: 3px 0; }
-.gqbar > div { height: 100%; }`;
+.gqbar > div { height: 100%; }
+.gcsteps { list-style: none; margin: 3px 0; padding: 0; }
+.gcsteps li { padding: 2px 6px; border-left: 2px solid rgba(255,255,255,0.12); margin: 2px 0; }
+.gcsteps li.cur { border-left-color: currentColor; background: rgba(255,255,255,0.04); }
+.gcsteps li.done { opacity: 0.7; }`;
   document.head.appendChild(css);
   const inv = document.createElement('div');
   inv.id = 'guildinv';
