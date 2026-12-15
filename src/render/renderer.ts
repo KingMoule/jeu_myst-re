@@ -1453,6 +1453,20 @@ export class Renderer implements Host3D {
     ctx.restore();
   }
 
+  private textWidths = new Map<string, number>();
+  /** Text width in `font`, measured once (names repeat every frame); a zoom change brings new fonts, so it is capped. */
+  private textW(ctx: CanvasRenderingContext2D, font: string, text: string): number {
+    const k = font + '\u0001' + text;
+    let w = this.textWidths.get(k);
+    if (w === undefined) {
+      if (this.textWidths.size > 4000) this.textWidths.clear();
+      ctx.font = font;
+      w = ctx.measureText(text).width;
+      this.textWidths.set(k, w);
+    }
+    return w;
+  }
+
   /** Queue a name label; `flushLabels` places them by priority so busy spots stay readable. */
   private nameTag(x: number, y: number, text: string, color: string, sub?: string, key = text, prio = 0, glyph?: { t: string; c: string }) {
     if (this.zoom < 1.6) return;
@@ -1627,14 +1641,10 @@ export class Renderer implements Host3D {
     ctx.strokeStyle = 'rgba(0,0,0,0.75)';
     for (const l of L) {
       seen.add(l.key);
-      ctx.font = big;
       // a role glyph (party members) sits just left of the name, in its own colour
-      const gw = l.glyph ? ctx.measureText(l.glyph.t + ' ').width : 0;
-      let w = ctx.measureText(l.text).width + gw;
-      if (l.sub) {
-        ctx.font = small;
-        w = Math.max(w, ctx.measureText(l.sub).width);
-      }
+      const gw = l.glyph ? this.textW(ctx, big, l.glyph.t + ' ') : 0;
+      let w = this.textW(ctx, big, l.text) + gw;
+      if (l.sub) w = Math.max(w, this.textW(ctx, small, l.sub));
       const x0 = l.sx - w / 2 - 2;
       const x1 = l.sx + w / 2 + 2;
       const y0 = l.sy - lh;
@@ -1659,7 +1669,7 @@ export class Renderer implements Host3D {
       ctx.font = big;
       const tx = l.sx + gw / 2;
       if (l.glyph) {
-        const gx = tx - ctx.measureText(l.text).width / 2 - gw / 2;
+        const gx = tx - this.textW(ctx, big, l.text) / 2 - gw / 2;
         ctx.strokeText(l.glyph.t, gx, l.sy);
         ctx.fillStyle = l.glyph.c;
         ctx.fillText(l.glyph.t, gx, l.sy);

@@ -5,6 +5,7 @@
  * sprites stay cheap. Geometries are cached per canvas: sprites are cached canvases, so this runs once per look.
  */
 import * as THREE from 'three';
+import { spritePixels } from '../sprites';
 
 export const PX = 1 / 16; // one sprite pixel in world tiles
 
@@ -46,24 +47,35 @@ interface Face {
 const rgbAt = (d: Uint8ClampedArray, i: number) => (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
 
 const cache = new WeakMap<HTMLCanvasElement, Map<string, THREE.BufferGeometry>>();
+/** Per sprite, the geometry last returned for an options object (identity), so the per-frame lookups skip the key. */
+const byOpts = new WeakMap<HTMLCanvasElement, WeakMap<object, THREE.BufferGeometry>>();
+const NO_OPTS: VoxelOpts = {};
 const tmp = new THREE.Color();
 
-export function voxelGeometry(spr: HTMLCanvasElement, opts: VoxelOpts = {}): THREE.BufferGeometry {
+export function voxelGeometry(spr: HTMLCanvasElement, opts: VoxelOpts = NO_OPTS): THREE.BufferGeometry {
+  // fast path: the same sprite with the same options object as last time (asked for every frame), no key string
+  let seen = byOpts.get(spr);
+  if (!seen) byOpts.set(spr, (seen = new WeakMap()));
+  const quick = seen.get(opts);
+  if (quick) return quick;
   const key = `${opts.maxHalf ?? ''}:${opts.flat ? 1 : 0}:${opts.ao === false ? 0 : 1}:${opts.sway ?? 0}`;
   let per = cache.get(spr);
   if (!per) cache.set(spr, (per = new Map()));
-  const hit = per.get(key);
-  if (hit) return hit;
-  const g = build(spr, opts);
-  if (opts.sway) g.userData.sway = opts.sway;
-  per.set(key, g);
+  let g = per.get(key);
+  if (!g) {
+    g = build(spr, opts);
+    if (opts.sway) g.userData.sway = opts.sway;
+    per.set(key, g);
+  }
+  seen.set(opts, g);
   return g;
 }
 
 function build(spr: HTMLCanvasElement, opts: VoxelOpts): THREE.BufferGeometry {
   const w = spr.width;
   const h = spr.height;
-  const data = w && h ? spr.getContext('2d')!.getImageData(0, 0, w, h).data : new Uint8ClampedArray(0);
+  // matrix sprites keep the pixels they were painted from: reading the canvas back from the GPU stalls a frame
+  const data = !w || !h ? new Uint8ClampedArray(0) : (spritePixels(spr)?.data ?? spr.getContext('2d')!.getImageData(0, 0, w, h).data);
   return voxelFromPixels(data, w, h, opts);
 }
 

@@ -952,3 +952,16 @@
   with foam, the lava shows whole. (2) A camp's badge was drawn in the world pass and monster names could print over
   it: badges now reserve their box (`badgeRoom`) and names that would cover one fade aside (hovered/pinned ones still
   show).
+
+## vNEXT — 2026-12-14 — Performance: render perf 4 (local session)
+- New `npm run prof -- [--scene town|wild|night|busy] [--secs 6] [--warm 2.5] [--2d]`: headless Chrome on the real
+  GPU, a staged scene (busy: every adventurer online in the square), the CDP CPU profiler, top self-time functions.
+  `npm run shot -- --eval` now also shoots the staged scene in classic 2D (`custom-2d.png`).
+- Busy square, steady state: render CPU 3.68 → 3.00 ms a frame, worst frame 20 → 14.5 ms.
+  - `fromMatrix` paints sprites with `putImageData` from an RGBA array (`parseRgba`, cached) and keeps it
+    (`spritePixels`): the voxel builder reads those pixels instead of `getImageData` on a GPU canvas, which stalled
+    a frame each time a new look appeared (7.5 ms/s). Unparseable colours fall back to the old per-pixel painting.
+  - Palettes may be functions: their `shade()` calls only run on a cache miss (humans, monsters, trees, rocks,
+    herbs, crops, loot, warrens, snares, held items, banners, braziers).
+  - `voxelGeometry` returns the last geometry for the same (sprite, options object) without building a key string.
+  - `flushLabels` measures each text once per font (`textW`, capped at 4000 entries).

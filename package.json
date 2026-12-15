@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "shot": "node scripts/shot.mjs",
+    "prof": "node scripts/prof.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
