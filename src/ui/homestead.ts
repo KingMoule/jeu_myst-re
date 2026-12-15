@@ -1,0 +1,175 @@
+import { fmtDuration } from '../core/util';
+import { BOONS, MAT } from '../data/items';
+import { CLAIM_COST, CROFT_NAME, HOMEFIRE, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, type HomeStructId } from '../data/homestead';
+import type { Game } from '../game/game';
+import {
+  buildBlock,
+  claimCroft,
+  build,
+  carterPrice,
+  hangBlock,
+  hangRack,
+  haveForBuild,
+  homeLevel,
+  homefire,
+  homefireBoon,
+  homefireIn,
+  homefireToday,
+  mountedTrophies,
+  nextLevel,
+  rackView,
+  sendToPost,
+  storeAll,
+  storeKinds,
+  takeDown,
+  takeMat,
+  trophyEarned,
+} from '../game/homestead';
+
+/** The croft's window: which part of it is shown (UI only). */
+let tab: 'build' | 'smoke' | 'store' | 'trophies' = 'build';
+
+export function homesteadTitle(g: Game): string {
+  const h = g.s.homestead;
+  if (!h) return `${CROFT_NAME} <span class="sub">unclaimed</span>`;
+  return `${CROFT_NAME} <span class="sub">Homestead ${homeLevel(g.s)}/${STRUCTS.length * STRUCT_MAX} · ${h.visits} visit${h.visits === 1 ? '' : 's'}</span>`;
+}
+
+
+function costHtml(g: Game, id: HomeStructId): string {
+  const nx = nextLevel(g, id);
+  if (!nx) return '';
+  const parts = [`<span style="color:${g.p.gold >= nx.gold ? '#ffd700' : '#ff8080'}">${nx.gold}g</span>`];
+  for (const m of nx.mats) {
+    const have = haveForBuild(g, m.id);
+    parts.push(`<span style="color:${have >= m.qty ? '#cfe8b0' : '#ff8080'}" title="${MAT[m.id].name}: you have ${have} (bags and storehouse)">${MAT[m.id].icon} ${m.qty} ${MAT[m.id].name}</span>`);
+  }
+  return parts.join(' · ');
+}
+
+function unclaimedHtml(g: Game): string {
+  const can = g.p.gold >= CLAIM_COST;
+  const list = STRUCTS.map((s) => `<li>${s.icon} <b>${s.levels[0].name}</b> <span class="dim">— ${s.blurb}</span></li>`).join('');
+  return `<p style="font-style:italic;margin:0 0 8px">A square of thistle and bramble inside an old split-rail fence, a short walk from the walls. A weathered stake by the gate reads: <b>for claim, ${CLAIM_COST} gold, apply at the stake</b>.</p>
+    <div class="row" style="margin-bottom:8px"><button id="hs-claim" ${can ? '' : 'disabled'}>Buy the claim (${CLAIM_COST}g)</button>${can ? '' : `<span class="dim fs-xs" style="margin-left:6px">You have ${Math.floor(g.p.gold)}g.</span>`}</div>
+    <div class="dim fs-xs">Once it is yours, clear it and build, in three stages each, from planks, bars and hides:</div>
+    <ul class="fs-xs" style="margin:4px 0 0 16px;padding:0">${list}</ul>`;
+}
+
+function buildHtml(g: Game): string {
+  const h = g.s.homestead!;
+  const rows = STRUCTS.map((s) => {
+    const lv = h.lv[s.id] ?? 0;
+    const cur = lv ? s.levels[lv - 1] : null;
+    const nx = nextLevel(g, s.id);
+    const why = buildBlock(g, s.id);
+    const pips = Array.from({ length: STRUCT_MAX }, (_, i) => `<span style="color:${i < lv ? '#ffcf6a' : '#4a4030'}">◆</span>`).join('');
+    const now = cur ? `<div class="fs-xs">${cur.does}</div>` : `<div class="dim fs-xs">${s.blurb}</div>`;
+    const next = nx
+      ? `<div class="fs-xs" style="margin-top:3px"><span class="dim">Next: <b>${nx.name}</b> — ${nx.does}</span><br>${costHtml(g, s.id)}</div>`
+      : '<div class="fs-xs" style="color:#ffcf6a;margin-top:3px">Fully built.</div>';
+    const btn = nx ? `<button data-build="${s.id}" ${why ? `disabled title="${why}"` : ''}>${lv ? 'Upgrade' : 'Build'}</button>` : '';
+    return `<div class="recipe" style="align-items:flex-start"><span class="ic">${s.icon}</span><div style="flex:1"><b>${cur ? cur.name : `${s.levels[0].name}`}</b> ${pips}${cur ? '' : ' <span class="dim">— staked out</span>'}${now}${next}</div>${btn}</div>`;
+  }).join('');
+  return `${rows}<p class="dim fs-xs">Materials come from your bags first, then from the storehouse. The homestead's level is the sum of its structures' stages.</p>${hearthHtml(g)}${visitsHtml(g)}`;
+}
+
+function hearthHtml(g: Game): string {
+  const lv = g.s.homestead?.lv.cottage ?? 0;
+  if (!lv) return '';
+  const id = homefireBoon(homeLevel(g.s))!;
+  const b = BOONS[id];
+  const nextTier = HOMEFIRE.find((t) => t.from > homeLevel(g.s));
+  const done = homefireToday(g);
+  return `<div style="margin:8px 0 4px;color:#ffc890">${b.icon} The hearth</div>
+    <div class="recipe"><span class="ic">🔥</span><div style="flex:1">${b.name}: <b>+${b.buff.value}% xp</b> for ${Math.round(b.buff.dur / 60)} min, once a day. Resting inside the fence heals ${['', 'twice', 'three times', 'four times'][lv]} as fast.<div class="dim fs-xs">${done ? `Rested today. The fire is laid again in ${fmtDuration(homefireIn(g))}.` : 'The fire is laid.'}${nextTier ? ` A homestead of level ${nextTier.from} burns warmer.` : ''}</div></div><button id="hs-rest" ${done ? 'disabled' : ''}>Rest</button></div>`;
+}
+
+function visitsHtml(g: Game): string {
+  const h = g.s.homestead!;
+  if (!h.visits) return '<p class="dim fs-xs">No one has come calling yet. Friends among the adventurers stop by a place with something built on it.</p>';
+  const last = h.last ? ` The last to call was <b>${h.last.name}</b>, ${fmtDuration(Math.max(0, g.now - h.last.t))} ago.` : '';
+  return `<p class="dim fs-xs">Adventurers have called ${h.visits} time${h.visits === 1 ? '' : 's'}.${last}</p>`;
+}
+
+function smokeHtml(g: Game): string {
+  const v = rackView(g);
+  if (!v) return '<p class="dim">Build a drying rack first (Build tab).</p>';
+  const ready = v.ready.reduce((t, r) => t + r.qty, 0);
+  const hanging = v.rec
+    ? `<div class="recipe"><span class="ic">${MAT[v.rec.raw].icon}</span><div style="flex:1">${v.hanging} × ${MAT[v.rec.out].name} smoking <span class="dim">— next in ${fmtDuration(Math.ceil(v.nextIn))}, all in ${fmtDuration(Math.ceil(v.nextIn + (v.hanging - 1) * v.secs))}</span></div></div>`
+    : '<p class="dim fs-xs">Nothing hangs over the fire.</p>';
+  const readyRows = v.ready.length
+    ? v.ready.map((r) => `<div class="recipe"><span class="ic">${MAT[r.id].icon}</span><div style="flex:1">${r.qty} × ${MAT[r.id].name} <span class="dim">ready · about ${carterPrice(g, r.id)}g each at the Trading Post</span></div></div>`).join('')
+    : '';
+  const hangs = SMOKE_RECIPES.map((r) => {
+    const why = hangBlock(g, r.raw);
+    const have = haveForBuild(g, r.raw);
+    const locked = v.lv < r.lvl || g.level('cooking') < r.cook;
+    return `<div class="recipe ${locked ? 'locked' : ''}"><span class="ic">${MAT[r.raw].icon}</span><div style="flex:1">${r.per > 1 ? `${r.per} ` : ''}${MAT[r.raw].name} → ${MAT[r.out].name}<div class="dim fs-xs">${locked ? why : `you have ${have}`}</div></div><button data-hang="${r.raw}" ${why ? `disabled title="${why}"` : ''}>Hang all</button></div>`;
+  }).join('');
+  return `<div class="dim fs-xs" style="margin-bottom:6px">The rack holds ${v.size} portions (${v.room} free) and smokes one every ${fmtDuration(v.secs)}, while you are away too. What is smoked waits on the rack.</div>
+    ${hanging}${readyRows}
+    <div class="row" style="margin:6px 0"><button id="hs-take" ${ready ? '' : 'disabled'}>Take down (${ready})</button><button id="hs-cart" ${ready ? '' : 'disabled'} title="A carter takes it to the Trading Post and lists it at the going price">Send to the Trading Post</button></div>
+    ${hangs}
+    <p class="dim fs-xs">One kind hangs at a time. Raw catches come from your bags first, then from the storehouse. Taking food down teaches a little Cooking.</p>`;
+}
+
+function storeHtml(g: Game): string {
+  const h = g.s.homestead!;
+  const cap = storeKinds(g);
+  if (!cap) return '<p class="dim">Build a timber shed first (Build tab).</p>';
+  const ids = Object.keys(h.store).sort((a, b) => MAT[a].name.localeCompare(MAT[b].name));
+  const rows = ids
+    .map((id) => `<div class="recipe"><span class="ic">${MAT[id].icon}</span><div style="flex:1">${MAT[id].name} <span class="dim">× ${h.store[id]}</span></div><button data-take="${id}" data-n="10">Take 10</button><button data-take="${id}">Take all</button></div>`)
+    .join('');
+  const more = STORE_KINDS.findIndex((k) => k > cap);
+  return `<div class="row" style="margin-bottom:6px"><span class="dim fs-xs" style="flex:1">${ids.length}/${cap} kinds${more > 0 ? ` (${STORE_KINDS[more]} at the next stage)` : ''} · no stack limit to speak of</span><button id="hs-storeall">Store all goods</button></div>
+    ${rows || '<p class="dim fs-xs">Empty. Click a material in your bags to store it here.</p>'}
+    <p class="dim fs-xs">Kept apart from the Vault. Building and the smokehouse draw on it directly.</p>`;
+}
+
+function trophyHtml(g: Game): string {
+  const lv = g.s.homestead?.lv.trophywall ?? 0;
+  if (!lv) return '<p class="dim">Raise a trophy post first (Build tab).</p>';
+  const mounted = new Set(mountedTrophies(g.s).map((t) => t.id));
+  const slots = TROPHY_SLOTS[lv];
+  const rows = TROPHIES.map((t) => {
+    const earned = trophyEarned(g.s, t.id);
+    const on = mounted.has(t.id);
+    const state = on ? '<span style="color:#ffcf6a">on the wall</span>' : earned ? '<span class="dim">no room on the wall</span>' : `<span class="dim">${t.how}</span>`;
+    return `<div class="recipe ${earned ? '' : 'locked'}"><span class="ic">${earned ? t.icon : '❔'}</span><div style="flex:1">${earned ? t.name : 'An empty hook'}<div class="fs-xs">${state}</div></div></div>`;
+  }).join('');
+  return `<div class="dim fs-xs" style="margin-bottom:6px">${mounted.size}/${slots} mounted · each trophy on the wall: +${TROPHY_XP}% xp (now +${mounted.size * TROPHY_XP}%). Deeds earn them; the wall hangs the first it has room for.</div>${rows}`;
+}
+
+export function homesteadHtml(g: Game): string {
+  if (!g.s.homestead) return unclaimedHtml(g);
+  const lv = (id: HomeStructId) => g.s.homestead!.lv[id] ?? 0;
+  const tabs: [typeof tab, string, boolean][] = [
+    ['build', '🔨 Build', true],
+    ['smoke', `${STRUCT.smokehouse.icon} Smokehouse`, lv('smokehouse') > 0],
+    ['store', `${STRUCT.storehouse.icon} Storehouse`, lv('storehouse') > 0],
+    ['trophies', `${STRUCT.trophywall.icon} Trophies`, lv('trophywall') > 0],
+  ];
+  if (!tabs.find((t) => t[0] === tab)![2]) tab = 'build';
+  const bar = tabs.map(([id, label, on]) => `<button data-hstab="${id}" class="${tab === id ? 'on' : ''}" ${on ? '' : 'disabled'}>${label}</button>`).join(' ');
+  const body = tab === 'smoke' ? smokeHtml(g) : tab === 'store' ? storeHtml(g) : tab === 'trophies' ? trophyHtml(g) : buildHtml(g);
+  return `<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:8px">${bar}</div>${body}`;
+}
+
+export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
+  const on = (sel: string, f: () => unknown) => {
+    const b = el.querySelector<HTMLElement>(sel);
+    if (b) b.onclick = () => (f(), refresh());
+  };
+  on('#hs-claim', () => claimCroft(g));
+  on('#hs-rest', () => homefire(g));
+  on('#hs-take', () => takeDown(g));
+  on('#hs-cart', () => sendToPost(g));
+  on('#hs-storeall', () => storeAll(g));
+  el.querySelectorAll<HTMLElement>('[data-hstab]').forEach((b) => (b.onclick = () => ((tab = b.dataset.hstab as typeof tab), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-build]').forEach((b) => (b.onclick = () => (build(g, b.dataset.build as HomeStructId), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-hang]').forEach((b) => (b.onclick = () => (hangRack(g, b.dataset.hang!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-take]').forEach((b) => (b.onclick = () => (takeMat(g, b.dataset.take!, b.dataset.n ? +b.dataset.n : Infinity), refresh())));
+}

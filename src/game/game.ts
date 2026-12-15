@@ -31,6 +31,7 @@ import { ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorT
 import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
 import { PLACE_REACH, onPlaceFoeDeath, placeAt, placesTick, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
+import { applyHomestead, homeRestMul } from './homestead';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -334,7 +335,7 @@ export class Game {
     return levelForXp(this.p.xp[skill]);
   }
   recalc() {
-    this.stats = applyAttunements(applyTonics(computeStats(this.p.xp, this.p.equip), this.p.tonics, this.now), this.p);
+    this.stats = applyHomestead(applyAttunements(applyTonics(computeStats(this.p.xp, this.p.equip), this.p.tonics, this.now), this.p), this.s);
     this.p.hp = Math.min(this.p.hp, this.stats.maxHp);
   }
 
@@ -840,8 +841,8 @@ export class Game {
       }
       return;
     }
-    // station?
-    const st = this.world.stations.find((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h);
+    // station? (the croft's yard is walked on: only its fence and its structures open its window)
+    const st = this.world.stations.find((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !this.world.walkable(tx, ty)));
     if (st) {
       this.action = { type: 'station', station: st };
       this.walkTo(st.x, st.y);
@@ -1323,8 +1324,8 @@ export class Game {
     this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // regen
     const outOfCombat = now - this.lastHurt > 6;
-    // (twice as fast by the stockade's watchfire)
-    const regen = this.stats.regen + (outOfCombat ? this.stats.maxHp * 0.025 * restMul(this) : this.stats.maxHp * 0.002);
+    // (twice as fast by the stockade's watchfire; faster still inside your own croft's fence, by its cottage)
+    const regen = this.stats.regen + (outOfCombat ? this.stats.maxHp * 0.025 * Math.max(restMul(this), homeRestMul(this)) : this.stats.maxHp * 0.002);
     if (this.p.hp < this.stats.maxHp) this.p.hp = Math.min(this.stats.maxHp, this.p.hp + regen * dt);
     // visuals
     this.flushXpDrops(dt);

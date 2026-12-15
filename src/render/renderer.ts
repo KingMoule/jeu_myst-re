@@ -199,6 +199,8 @@ import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, ty
 import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
+import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
+import { CROFT_NAME } from '../data/homestead';
 import { travelPurpose } from '../game/travel';
 import { activeCaravan, caravanLabel, type Caravan } from '../game/caravans';
 import { CARAVAN_COLOR, CARAVAN_NAME, DROVERS } from '../data/caravans';
@@ -438,6 +440,8 @@ export class Renderer implements Host3D {
   private glows: { x: number; y: number; r: number; rgb: string; k: number }[] = [];
   /** How the Hollow Stair's props draw (delve.ts): through drawSprite, the glow overlay and the 3D lamp lights. */
   private propHost!: PropHost;
+  /** How Thistledown Croft's pieces draw (render/homestead.ts). */
+  private croftHost!: CroftHost;
   private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string; v?: number }[]>; minimapBase: HTMLCanvasElement }>();
 
   constructor(
@@ -480,6 +484,25 @@ export class Renderer implements Host3D {
         this.glows.push({ x: sx, y: sy, r: this.scale * r, rgb, k });
       },
       light: (x, y, h, rgb, k) => this.three?.lamp(x, y, h, `rgb(${rgb})`, k),
+    };
+    const r = this;
+    this.croftHost = {
+      three: !!this.three,
+      get t() {
+        return r.t;
+      },
+      get night() {
+        return r.night;
+      },
+      draw: (spr, x, y, vox) => this.drawSprite(spr, x, y, 1, 1, undefined, vox),
+      turned: (spr, x, y, vox) => this.three?.turned(spr, x, y, 0, Math.PI / 2, 1, 1, undefined, vox),
+      shadow: (x, y, rr) => this.shadow(x, y, rr),
+      light: (x, y, h, k, fire) => {
+        if (this.three) this.three.lamp(x, y, h, fire ? '#ffa04a' : '#ffc27a', fire ? 1.1 * k : 0.7 * k, fire, !fire);
+        const [sx, sy] = this.worldToScreen(x, y, h);
+        this.glows.push({ x: sx, y: sy, r: this.scale * (fire ? 1.3 + 0.5 * this.night : 1.6), rgb: fire ? '255,170,80' : '255,200,120', k: fire ? 0.6 + 0.5 * this.night : 0.6 * k });
+      },
+      smoke: (x, y, h) => this.three?.chimney(x, y, h),
     };
   }
 
@@ -623,6 +646,7 @@ export class Renderer implements Host3D {
     const W = st.w * TS;
     const H = st.h * TS;
     if (st.id === 'field') return drawFieldSoil(ctx, st, ox, oy, TS);
+    if (st.id === 'homestead') return drawCroftGround(ctx, st, ox, oy, TS);
     const L = lookOf(st);
     if (st.id === 'board') {
       ctx.fillStyle = '#4a3020';
@@ -957,6 +981,25 @@ export class Renderer implements Host3D {
         ctx.fillText(OUTPOST_NAME, px, py - r - 4);
       }
     }
+    // Thistledown Croft: a little fenced square (green once it is the player's; named on the full map)
+    const cr = g.delve ? null : g.world.croft;
+    if (cr) {
+      const px = (cr.bx + cr.w / 2 - sx) * k;
+      const py = (cr.by + cr.h / 2 - sy) * k;
+      const r = full ? 5 : 3.5;
+      ctx.fillStyle = 'rgba(20,14,10,0.9)';
+      ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2);
+      ctx.fillStyle = g.s.homestead ? '#9ccf6a' : '#a89a78';
+      ctx.fillRect(px - r, py - r, 2 * r, 2 * r);
+      ctx.fillStyle = g.s.homestead ? '#e8d8a8' : '#6e6452';
+      ctx.fillRect(px - r / 2, py - r / 2, r, r * 0.9);
+      if (full) {
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f0e6c8';
+        ctx.fillText(CROFT_NAME, px, py - r - 4);
+      }
+    }
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
     if (full && !g.delve) {
       ctx.font = '12px sans-serif';
@@ -1177,6 +1220,7 @@ export class Renderer implements Host3D {
       list.push({ y: n.y + 0.95, f: () => this.drawNode(n) });
     }
     for (const d of fieldDrawables(g, (spr, x, y) => this.drawSprite(spr, x, y))) list.push(d);
+    for (const d of croftDrawables(g, this.croftHost, inView)) list.push(d);
     for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawWarrenPart(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     for (const d of campDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y, 1, 1, undefined, THIN), (text, x, y, col) => this.badge(text, x, y, col), this.t)) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });

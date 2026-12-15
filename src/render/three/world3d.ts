@@ -587,6 +587,8 @@ export class World3D {
   private trails = new SwingTrails();
   /** Chimney tops of the built houses (smoke), with their emit timers. */
   private smoke: { x: number; y: number; z: number; t: number; dark: boolean }[] = [];
+  /** Smoke that is not a station's chimney (the croft's): kept while chimney() is called for it each frame. */
+  private looseSmoke = new Map<string, { x: number; y: number; z: number; t: number; dark: boolean; seen: number }>();
   /** Oak crowns (decor 'tree') by 8×8-tile cell, for the leaves the gusts shake loose; built per world. */
   private oaks: Map<number, number[]> | null = null;
   /** Leaves owed to the gusts (fractional spawns carried over between frames). */
@@ -992,6 +994,15 @@ export class World3D {
     e.fire = fire;
     if (typeof color === 'string') e.c.set(color);
     else e.c.copy(color);
+  }
+
+  /** A plume of chimney smoke at (x, z), `h` tiles over the ground there: call it each frame while it smokes. */
+  chimney(x: number, z: number, h: number) {
+    const k = `${Math.round(x * 16)},${Math.round(z * 16)}`;
+    let c = this.looseSmoke.get(k);
+    if (!c) this.looseSmoke.set(k, (c = { x, y: 0, z, t: Math.random() * 0.4, dark: false, seen: 0 }));
+    c.y = this.groundAt(x, z) + h;
+    c.seen = this.time;
   }
 
   private colorKeys = new WeakMap<THREE.Color, string>();
@@ -1780,6 +1791,20 @@ export class World3D {
     }
   }
 
+  /** A chimney's next puff of smoke, when its time comes (only near the view). */
+  private puff(c: { x: number; y: number; z: number; t: number; dark: boolean }, dt: number) {
+    c.t -= dt;
+    if (c.t > 0 || Math.abs(c.x - this.camX) > 22 || Math.abs(c.z - this.camY) > 18) return;
+    c.t = 0.3 + Math.random() * 0.25;
+    const g = c.dark ? 0.2 + Math.random() * 0.08 : 0.42 + Math.random() * 0.12;
+    this.debris.emit({
+      x: c.x + (Math.random() - 0.5) * 0.1, y: c.y, z: c.z + (Math.random() - 0.5) * 0.1,
+      vx: 0.12 + Math.random() * 0.08, vy: 0.45 + Math.random() * 0.2, vz: -0.04,
+      t: 0, life: 2.4 + Math.random() * 0.8, size: 0.11, grow: 1.6, grav: -0.05, floor: -9,
+      spin: (Math.random() - 0.5) * 1.5, r: g, g: g, b: g * 1.04,
+    });
+  }
+
   private ambience(dt: number) {
     if (this.quality <= 0) return;
     this.plops(dt);
@@ -1787,18 +1812,9 @@ export class World3D {
     this.leaves(dt);
     this.seasonAir(dt);
     this.rain(dt);
-    for (const c of this.smoke) {
-      c.t -= dt;
-      if (c.t > 0 || Math.abs(c.x - this.camX) > 22 || Math.abs(c.z - this.camY) > 18) continue;
-      c.t = 0.3 + Math.random() * 0.25;
-      const g = c.dark ? 0.2 + Math.random() * 0.08 : 0.42 + Math.random() * 0.12;
-      this.debris.emit({
-        x: c.x + (Math.random() - 0.5) * 0.1, y: c.y, z: c.z + (Math.random() - 0.5) * 0.1,
-        vx: 0.12 + Math.random() * 0.08, vy: 0.45 + Math.random() * 0.2, vz: -0.04,
-        t: 0, life: 2.4 + Math.random() * 0.8, size: 0.11, grow: 1.6, grav: -0.05, floor: -9,
-        spin: (Math.random() - 0.5) * 1.5, r: g, g: g, b: g * 1.04,
-      });
-    }
+    for (const [k, c] of this.looseSmoke) if (this.time - c.seen > 0.5) this.looseSmoke.delete(k);
+    for (const c of this.smoke) this.puff(c, dt);
+    for (const c of this.looseSmoke.values()) this.puff(c, dt);
     const night = this.day?.night ?? 0;
     this.moths(night);
     const want = night > 0.35 ? Math.round(36 * Math.min(1, (night - 0.35) / 0.4)) : 0;

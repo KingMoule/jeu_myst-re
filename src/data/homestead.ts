@@ -1,0 +1,183 @@
+/**
+ * Homestead 1 (game/homestead.ts, World.croft): Thistledown Croft, a fenced plot just outside Brindlehollow that the
+ * player claims and builds up over time. Structure ids, trophy ids and smoke recipes are content ids (saved in
+ * `GameState.homestead`): never rename them once released.
+ */
+
+export const CROFT_NAME = 'Thistledown Croft';
+/** Gold to buy the claim on the croft (a one-off sink). */
+export const CLAIM_COST = 500;
+
+export type HomeStructId = 'storehouse' | 'smokehouse' | 'cottage' | 'trophywall';
+
+export interface StructLevel {
+  /** What it is called at this level. */
+  name: string;
+  gold: number;
+  mats: { id: string; qty: number }[];
+  /** One line: what this level does. */
+  does: string;
+}
+
+export interface StructDef {
+  id: HomeStructId;
+  icon: string;
+  /** Where it stands in the croft: tiles from the fence's top-left corner (x, y) and its footprint (w, h). */
+  slot: { x: number; y: number; w: number; h: number };
+  blurb: string;
+  levels: StructLevel[];
+}
+
+export const STRUCTS: StructDef[] = [
+  {
+    id: 'storehouse',
+    icon: '📦',
+    slot: { x: 1, y: 1, w: 2, h: 2 },
+    blurb: 'Shelves and bins for materials, kept by kind. No stack limits like the Vault, and building here draws on it.',
+    levels: [
+      { name: 'Timber Shed', gold: 150, mats: [{ id: 'plank_pine', qty: 12 }, { id: 'bar_copper', qty: 4 }], does: 'Holds 8 kinds of materials.' },
+      { name: 'Storehouse', gold: 900, mats: [{ id: 'plank_oak', qty: 16 }, { id: 'bar_iron', qty: 6 }], does: 'Holds 16 kinds of materials.' },
+      { name: 'Great Barn', gold: 3000, mats: [{ id: 'plank_ash', qty: 20 }, { id: 'bar_cobalt', qty: 8 }], does: 'Holds 28 kinds of materials.' },
+    ],
+  },
+  {
+    id: 'cottage',
+    icon: '🏡',
+    slot: { x: 4, y: 1, w: 3, h: 2 },
+    blurb: 'Somewhere to sit by your own fire. Rest heals faster inside the fence, and once a realm day the hearth sends you out with Homefire.',
+    levels: [
+      { name: 'Firepit and Lean-to', gold: 150, mats: [{ id: 'plank_pine', qty: 8 }, { id: 'bar_copper', qty: 2 }], does: 'Rest inside the fence heals twice as fast. Homefire once a realm day.' },
+      { name: 'Log Cabin', gold: 900, mats: [{ id: 'plank_oak', qty: 16 }, { id: 'bar_iron', qty: 4 }, { id: 'hide', qty: 6 }], does: 'Rest inside the fence heals three times as fast.' },
+      { name: 'Hearthstone Cottage', gold: 3000, mats: [{ id: 'plank_ash', qty: 24 }, { id: 'bar_cobalt', qty: 6 }], does: 'Rest inside the fence heals four times as fast.' },
+    ],
+  },
+  {
+    id: 'smokehouse',
+    icon: '🔥',
+    slot: { x: 6, y: 4, w: 2, h: 2 },
+    blurb: 'Hang raw catches over a slow fire and walk away: they smoke one by one while you are gone, and wait on the rack.',
+    levels: [
+      { name: 'Drying Rack', gold: 150, mats: [{ id: 'plank_pine', qty: 10 }, { id: 'bar_copper', qty: 2 }, { id: 'hide', qty: 4 }], does: 'Smokes minnows and trout. Holds 20 portions, one every 2 minutes.' },
+      { name: 'Smoke Shed', gold: 900, mats: [{ id: 'plank_oak', qty: 14 }, { id: 'bar_iron', qty: 4 }, { id: 'hide', qty: 8 }], does: 'Adds pike and mirevole haunch. Holds 40 portions, one every 90 seconds.' },
+      { name: 'Smokehouse', gold: 3000, mats: [{ id: 'plank_ash', qty: 18 }, { id: 'bar_cobalt', qty: 6 }, { id: 'trap_emberpelt', qty: 2 }], does: 'Adds glowfin. Holds 80 portions, one a minute.' },
+    ],
+  },
+  {
+    id: 'trophywall',
+    icon: '🦌',
+    slot: { x: 1, y: 4, w: 2, h: 1 },
+    blurb: 'Your deeds, nailed up where visitors can see them. Every trophy on it makes every lesson land a little easier (+1% XP each).',
+    levels: [
+      { name: 'Trophy Post', gold: 150, mats: [{ id: 'plank_pine', qty: 6 }, { id: 'hide', qty: 4 }], does: 'Mounts 3 trophies.' },
+      { name: 'Trophy Wall', gold: 900, mats: [{ id: 'plank_oak', qty: 10 }, { id: 'bar_iron', qty: 2 }, { id: 'essence', qty: 4 }], does: 'Mounts 5 trophies.' },
+      { name: 'Hall of Trophies', gold: 3000, mats: [{ id: 'plank_ash', qty: 14 }, { id: 'bar_cobalt', qty: 2 }, { id: 'cinder', qty: 3 }], does: 'Mounts 8 trophies.' },
+    ],
+  },
+];
+export const STRUCT: Record<HomeStructId, StructDef> = Object.fromEntries(STRUCTS.map((s) => [s.id, s])) as Record<HomeStructId, StructDef>;
+export const STRUCT_MAX = 3;
+
+/** Storehouse: kinds of materials held, by level (index = level). Each kind holds up to STORE_STACK. */
+export const STORE_KINDS = [0, 8, 16, 28];
+export const STORE_STACK = 9999;
+
+/** Smokehouse: portions the rack holds and seconds (real time) per portion, by level (index = level). */
+export const RACK_SIZE = [0, 20, 40, 80];
+export const RACK_SECS = [0, 120, 90, 60];
+/** Smokehouse Cooking xp: this share of the Hearth recipe's xp per portion, granted when it is taken down. */
+export const SMOKE_XP = 0.5;
+
+/** What the rack smokes: `per` raw goods make one portion of `out`. `cook`: the Cooking level it needs; `lvl`: the smokehouse's. */
+export interface SmokeRecipe {
+  raw: string;
+  per: number;
+  out: string;
+  cook: number;
+  lvl: number;
+}
+export const SMOKE_RECIPES: SmokeRecipe[] = [
+  { raw: 'fish_minnow', per: 1, out: 'food_minnow', cook: 1, lvl: 1 },
+  { raw: 'fish_trout', per: 1, out: 'food_trout', cook: 15, lvl: 1 },
+  { raw: 'fish_pike', per: 1, out: 'food_pike', cook: 30, lvl: 2 },
+  { raw: 'trap_mirevole', per: 2, out: 'food_fenjerky', cook: 22, lvl: 2 },
+  { raw: 'fish_glow', per: 1, out: 'food_glow', cook: 45, lvl: 3 },
+];
+export const SMOKE_BY_RAW: Record<string, SmokeRecipe> = Object.fromEntries(SMOKE_RECIPES.map((r) => [r.raw, r]));
+export const SMOKE_BY_OUT: Record<string, SmokeRecipe> = Object.fromEntries(SMOKE_RECIPES.map((r) => [r.out, r]));
+
+/** Rest out of combat inside the fence heals this many times faster, by cottage level (index = level). */
+export const REST_MULS = [1, 2, 3, 4];
+
+/** Homefire: the cottage's daily boon, by homestead level (the sum of its structures' levels). */
+export const HOMEFIRE: { from: number; boon: string }[] = [
+  { from: 1, boon: 'boon_home1' },
+  { from: 5, boon: 'boon_home2' },
+  { from: 9, boon: 'boon_home3' },
+];
+
+/** Trophy wall: trophies mounted, by level (index = level), and the XP each mounted trophy gives (percent). */
+export const TROPHY_SLOTS = [0, 3, 5, 8];
+export const TROPHY_XP = 1;
+
+export type TrophyId = 'tusk' | 'riftshard' | 'horn' | 'pelts' | 'keystone' | 'banner' | 'relic' | 'virtue' | 'skulls';
+export interface TrophyDef {
+  id: TrophyId;
+  name: string;
+  icon: string;
+  /** How it is earned (shown on the wall's list). */
+  how: string;
+}
+/** In the order they are hung (the first earned fill the wall first). */
+export const TROPHIES: TrophyDef[] = [
+  { id: 'tusk', name: "Old Rootgrubber's Tusk", icon: '🐗', how: 'Beat Old Rootgrubber in his wallow.' },
+  { id: 'riftshard', name: 'Rift Shard', icon: '🌀', how: 'Help bring down a Rift guardian.' },
+  { id: 'horn', name: 'Colossus Horn', icon: '📯', how: 'Share in a colossus kill.' },
+  { id: 'banner', name: 'Torn Camp Banner', icon: '🚩', how: 'Clear 3 monster camps.' },
+  { id: 'pelts', name: 'Elite Pelts', icon: '🐺', how: 'Slay 10 elite monsters.' },
+  { id: 'keystone', name: 'Stair Keystone', icon: '🗝️', how: 'Reach depth 10 of the Hollow Stair.' },
+  { id: 'relic', name: 'Gilded Find', icon: '💎', how: 'Find an Epic (or better) piece of gear.' },
+  { id: 'virtue', name: 'Carved Virtue', icon: '🧿', how: 'Reach Talismanry 10.' },
+  { id: 'skulls', name: 'A Thousand Notches', icon: '💀', how: 'Defeat 1,000 monsters.' },
+];
+
+/** Visits: realm-wide seconds between two adventurers setting off for the croft (live play only). */
+export const VISIT_GAP: [number, number] = [150, 360];
+
+/** Adventurers' lines on real visits ({p} the player, {s} a structure, {food} smoked food, {t} a trophy, {n} a count). */
+export const HOME_LINES: Record<'storehouse' | 'smokehouse' | 'cottage' | 'trophywall' | 'plain' | 'gift', string[]> = {
+  storehouse: [
+    "Stopped by {p}'s croft. That {s} is better built than half the houses in town.",
+    "{p}, your {s} smells of fresh-cut timber. I didn't touch anything. Much.",
+    "Had a look round {p}'s {s}. Someone is planning for a long winter.",
+  ],
+  smokehouse: [
+    "Something smells wonderful out at {p}'s croft. {food}, if my nose is right.",
+    "{p}'s rack is hung with {food}. I counted. I did not take one. Probably.",
+    "Walked past {p}'s {s}. The smoke follows you all the way back to town.",
+  ],
+  cottage: [
+    "Warmed my hands at {p}'s hearth. Felt like home for a minute.",
+    "{p} has a proper {s} at Thistledown now. The croft looks lived-in.",
+    "Sat by {p}'s fire a while. Best seat outside the walls.",
+  ],
+  trophywall: [
+    "Is that a {t} on {p}'s wall? I'm impressed, and a little scared.",
+    "Counted {n} trophies on {p}'s wall. I need to get out more.",
+    "{p}'s {s} has a {t} on it. Stories in every nail.",
+  ],
+  plain: [
+    "Walked out to Thistledown Croft. {p} picked a quiet spot.",
+    "Nice plot, {p}. You can hear the whole Greenwood from your fence.",
+  ],
+  gift: [
+    'Left a little something in your storehouse, {p}. Call it rent.',
+    "Dropped some spare {mat} in your storehouse, {p}. Don't mention it.",
+  ],
+};
+
+/** What a hovered adventurer is up to on a visit (profile, hover tag). */
+export const HOME_DOING = 'Visiting a friend at Thistledown Croft';
+
+/** Said (system chat) when the claim is bought. */
+export const CLAIM_LORE =
+  "Thistledown Croft is yours: a fenced square of thistle and bramble that someone once meant to farm. The claim-stake comes up, the brambles come down, and the ground waits for whatever you build on it.";
