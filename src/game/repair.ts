@@ -20,7 +20,10 @@ export function maxDurability(it: Item): number {
 }
 
 export function durability(it: Item): number {
-  const max = maxDurability(it);
+  return durabilityOf(it, maxDurability(it));
+}
+/** An item's durability, its max already known. */
+function durabilityOf(it: Item, max: number): number {
   const d = it.dur;
   if (d === undefined || !Number.isFinite(d)) return max;
   return Math.max(0, Math.min(max, d));
@@ -86,9 +89,13 @@ export function restore(it: Item) {
 
 export function lowestDurFrac(equip: Partial<Record<Slot, Item>>): number {
   let m = 1;
+  // (perf 3e: for-in rather than Object.values, and each piece's max worked out once: asked for every online
+  // adventurer on every offline step)
   for (const k in equip) {
     const it = equip[k as Slot];
-    if (it) m = Math.min(m, durability(it) / maxDurability(it));
+    if (!it) continue;
+    const max = maxDurability(it);
+    m = Math.min(m, durabilityOf(it, max) / max);
   }
   return m;
 }
