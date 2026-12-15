@@ -32,6 +32,11 @@ export interface MonsterDef {
   campOnly?: boolean;
   /** A camp-only kind that also prowls the Hollow Stair (dungeon.ts; Monsters 5.1). */
   stair?: boolean;
+  /**
+   * Monsters 5.2: a camp-only kind that also roams the open wilds of its zone: this share (0..1) of the zone's
+   * ordinary spawners deep enough for it field it instead (world.ts placeSpawners, a stable roll per spot).
+   */
+  wilds?: number;
 }
 
 export interface ZoneDef {
@@ -74,7 +79,7 @@ export const MONSTERS: MonsterDef[] = [
   // Monsters 5.0: drops and strength mirror the Cinder Imp it replaced in the Cinder Den
   { id: 'kindlehound', name: 'Kindlehound', shape: 'beast', color: '#4a2a22', accent: '#ff8a3d', zone: 3, levelOffset: 3, hpMul: 0.9, dmgMul: 1.3, speed: 2.8, aggro: 6, behavior: 'scorch', campOnly: true, drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }], size: 0.9 },
   // Monsters 5.1: drops and strength mirror the Ember Skulk whose place it takes in some of the Cinder Den's musters
-  { id: 'slagheaver', name: 'Slagheaver', shape: 'brute', color: '#4b3b33', accent: '#ff9a3d', zone: 3, levelOffset: 4, hpMul: 0.85, dmgMul: 1.2, speed: 2.1, aggro: 6, behavior: 'hurl', campOnly: true, drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }], size: 1.1 },
+  { id: 'slagheaver', name: 'Slagheaver', shape: 'brute', color: '#4b3b33', accent: '#ff9a3d', zone: 3, levelOffset: 4, hpMul: 0.85, dmgMul: 1.2, speed: 2.1, aggro: 6, behavior: 'hurl', campOnly: true, wilds: 0.12, drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }], size: 1.1 },
   { id: 'cinder_mole', name: 'Cinder Mole', shape: 'beast', color: '#4a3a34', accent: '#ff8a3d', zone: 3, levelOffset: 5, hpMul: 1.1, dmgMul: 1.2, speed: 2.6, aggro: 5, behavior: 'burrow', campOnly: true, drops: [{ id: 'cinder', chance: 0.35, min: 1, max: 1 }, { id: 'hide', chance: 0.3, min: 1, max: 1 }], size: 0.85 },
   // The Whitewold
   { id: 'wraith', name: 'Frost Wraith', shape: 'wraith', color: '#bfe6ff', accent: '#5a8fd1', zone: 4, levelOffset: 0, hpMul: 1.0, dmgMul: 1.4, speed: 2.8, aggro: 6, ranged: true, behavior: 'mend', drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }] },
@@ -82,7 +87,7 @@ export const MONSTERS: MonsterDef[] = [
   { id: 'stalker', name: 'Snow Stalker', shape: 'beast', color: '#e8eef2', accent: '#6a7d8a', zone: 4, levelOffset: 13, hpMul: 1.2, dmgMul: 1.5, speed: 3.4, aggro: 7, behavior: 'ambush', drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }, { id: 'hide', chance: 0.5, min: 1, max: 3 }] },
   { id: 'drift_lurker', name: 'Drift Lurker', shape: 'beast', color: '#c9d6e3', accent: '#3d5a78', zone: 4, levelOffset: 8, hpMul: 1.2, dmgMul: 1.5, speed: 3.2, aggro: 5, behavior: 'ambush', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }, { id: 'hide', chance: 0.4, min: 1, max: 2 }] },
   // Monsters 5.1: drops and strength mirror the Drift Lurker whose place it takes in some of the Rime Lair's musters
-  { id: 'snowheaver', name: 'Snowheaver', shape: 'brute', color: '#dfe8ee', accent: '#6f93b3', zone: 4, levelOffset: 8, hpMul: 1.2, dmgMul: 1.5, speed: 2.3, aggro: 5, behavior: 'hurl', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }, { id: 'hide', chance: 0.4, min: 1, max: 2 }], size: 1.15 },
+  { id: 'snowheaver', name: 'Snowheaver', shape: 'brute', color: '#dfe8ee', accent: '#6f93b3', zone: 4, levelOffset: 8, hpMul: 1.2, dmgMul: 1.5, speed: 2.3, aggro: 5, behavior: 'hurl', campOnly: true, wilds: 0.12, drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }, { id: 'hide', chance: 0.4, min: 1, max: 2 }], size: 1.15 },
   { id: 'rime_bulwark', name: 'Rime Bulwark', shape: 'golem', color: '#7d97a8', accent: '#d8f0ff', zone: 4, levelOffset: 9, hpMul: 1.7, dmgMul: 1.1, speed: 1.7, aggro: 5, behavior: 'shield', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.45, min: 1, max: 2 }], size: 1.15 },
 ];
 

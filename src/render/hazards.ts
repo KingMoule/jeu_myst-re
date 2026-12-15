@@ -67,6 +67,13 @@ export function laneFill(now: number, m: Monster): number {
   return u < 0 ? 1 : u;
 }
 
+/** How far a throw reaches from the hurler's feet (tiles): its lane, plus the longer fork of a split boulder. */
+export function throwLength(L: Lane): number {
+  let f = 0;
+  for (const k of L.forks ?? []) f = Math.max(f, k.len);
+  return L.len + f;
+}
+
 /** Which of its 4 frames a boulder `at` tiles down its lane shows (a quarter turn every BOULDER_TURN tiles). */
 export const BOULDER_TURN = 0.4;
 export const boulderFrame = (at: number) => (Number.isFinite(at) && at > 0 ? Math.floor(at / BOULDER_TURN) % 4 : 0);
@@ -79,9 +86,15 @@ const DROP = 0.8;
  * it heaves, rising a little; falling to the lane as it is thrown), its scale on the sprite and its roll frame.
  * Null when it has none.
  */
-export function boulderAt(now: number, m: Monster): { x: number; y: number; lift: number; scale: number; frame: number } | null {
-  const L = m.hurl;
-  if (!L) return null;
+export function boulderAt(now: number, m: Monster, lane?: Lane): { x: number; y: number; lift: number; scale: number; frame: number } | null {
+  const T = m.hurl;
+  if (!T) return null;
+  if (lane && lane !== T) {
+    // one half of a split boulder (Monsters 5.2): a little smaller, bouncing on from the split
+    const at = lane.at;
+    return { x: lane.x0 + lane.ux * at, y: lane.y0 + lane.uy * at, lift: Math.abs(Math.sin(((at + T.len) / BOULDER_TURN) * Math.PI)) * 0.04, scale: 0.95, frame: boulderFrame(at + T.len) };
+  }
+  const L = T;
   const top = m.size * 0.95;
   const u = heaveWindup(now, m);
   if (u >= 0) {
@@ -145,7 +158,14 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
         }
       }
     }
-    if (m.hurl) drawLane(ctx, s, t, laneFill(now, m), m.hurl, host);
+    const L = m.hurl;
+    if (L) {
+      // it fills from the hurler's feet down the lane, then on down both forks of an elite's split boulder at once
+      const fill = laneFill(now, m);
+      const reach = fill < 1 ? fill * throwLength(L) : Infinity;
+      drawLane(ctx, s, t, fill, reach, L, host, !L.forks);
+      if (L.forks) for (const f of L.forks) drawLane(ctx, s, t, fill, reach - L.len, f, host, true);
+    }
     if (m.leapOff !== undefined && m.leapX !== undefined && host.inView(m.leapX, m.leapY!)) {
       const fill = markFill(now, m);
       const pulse = markPulse(t, fill);
@@ -185,7 +205,7 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
  * A boulder's lane: a stripe from the hurler's feet to the lane's end, filling from its feet as it heaves, with a
  * dashed rim and chevrons marching the way it will roll; once thrown, only the stretch still ahead of it shows.
  */
-function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: number, L: Lane, host: GroundHost) {
+function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: number, reach: number, L: Lane, host: GroundHost, end: boolean) {
   const ex = L.x0 + L.ux * L.len;
   const ey = L.y0 + L.uy * L.len;
   if (!host.inView(L.x0, L.y0) && !host.inView(ex, ey) && !host.inView((L.x0 + ex) / 2, (L.y0 + ey) / 2)) return;
@@ -211,7 +231,7 @@ function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: num
   ctx.fillStyle = rgba(MARK_FILL, 0.1 + 0.08 * pulse);
   quad(head, L.len, W);
   ctx.fill();
-  const to = fill < 1 ? Math.max(head, L.len * fill) : L.len;
+  const to = Math.max(head, Math.min(L.len, reach));
   if (to > head) {
     ctx.fillStyle = rgba(MARK_FILL, 0.2 + 0.16 * fill);
     quad(head, to, W);
@@ -245,6 +265,7 @@ function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: num
     ctx.lineTo(x3, y3);
     ctx.stroke();
   }
+  if (!end) return; // it splits here: the forks go on
   const [x1, y1] = P(L.len, W);
   const [x2, y2] = P(L.len, -W);
   ctx.strokeStyle = rgba(MARK_RIM, 0.75 + 0.25 * pulse);

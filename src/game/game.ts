@@ -131,6 +131,11 @@ export interface Lane {
   off: number;
   at: number;
   hit: Ref[];
+  /**
+   * Monsters 5.2: an elite's boulder splits in two where this lane ends; each fork is a lane of its own from that
+   * spot (its `off`: when the boulder reaches the split; its `hit` is this lane's, so a throw strikes each once).
+   */
+  forks?: Lane[];
 }
 
 /** A scorcher's ember on the ground (behaviors.ts): harmless while it kindles, then it burns until it dies out. */

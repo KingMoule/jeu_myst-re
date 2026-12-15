@@ -1508,8 +1508,19 @@ export class World {
       const t = Math.min(1, Math.max(0, (d - r0) / (r1 - r0)));
       const level = Math.max(1, Math.min(zd.maxLevel, Math.round(zd.minLevel + (zd.maxLevel - zd.minLevel) * t + r.range(-1.5, 1.5))));
       const fit = defs.filter((m) => m.levelOffset <= level - zd.minLevel + 1);
-      const def = fit.length ? fit[Math.max(0, fit.length - 1 - (r.chance(0.35) ? 1 : 0))] : defs[0];
-      this.spawners.push({ idx: this.spawners.length, def, x, y, level, max: def.aggro === 0 ? 3 : r.int(1, 3), alive: 0, nextAt: 0 });
+      let def = fit.length ? fit[Math.max(0, fit.length - 1 - (r.chance(0.35) ? 1 : 0))] : defs[0];
+      let max = def.aggro === 0 ? 3 : r.int(1, 3);
+      // Monsters 5.2: a few spots deep enough for a camp kind that roams (hurlers) field it instead, one or two of
+      // them. A stable roll per spot (no draw from `r`, so the rest of the world stays as it was).
+      for (const wd of MONSTERS) {
+        if (wd.zone !== z || !wd.wilds || wd.levelOffset > level - zd.minLevel + 1) continue;
+        if (hash2(x, y, 5207 + wd.levelOffset) < wd.wilds) {
+          def = wd;
+          max = Math.min(2, max);
+          break;
+        }
+      }
+      this.spawners.push({ idx: this.spawners.length, def, x, y, level, max, alive: 0, nextAt: 0 });
     };
     const ok = (x: number, y: number, z: number, minD: number) => {
       const i = this.idx(x, y);

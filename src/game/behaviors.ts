@@ -26,6 +26,8 @@ import type { Ember, Game, Lane, Monster, Ref } from './game';
  *   into town, never down a lane its quarry has no room to step out of). Then the boulder rolls down the lane at
  *   HURL_SPEED: whoever is still in it is struck once for HURL_MUL of a blow. Step out to the side (backing away along
  *   the lane does not help). It stands still while it heaves and follows through for HURL_REST after the throw.
+ *   An elite hurler's boulder splits in two FORK_BEFORE short of its quarry's spot (Monsters 5.2): two forks fan out
+ *   at ±FORK_ANGLE, both lit on the ground from the heave. Step well out to the side, or on into the gap between them.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
@@ -90,6 +92,11 @@ export const HURL_HALF = 0.55;
 export const HURL_MUL = 1.5;
 /** The follow-through after the throw: no step, no swing (seconds). */
 export const HURL_REST = 0.5;
+/** Monsters 5.2, an elite's split boulder: it splits this far short of its quarry's spot (tiles)... */
+export const FORK_BEFORE = 1.2;
+/** ...into two forks this far either side of the lane (radians), each at least FORK_MIN tiles long. */
+export const FORK_ANGLE = 0.45;
+export const FORK_MIN = 1.5;
 /** Share of the marks and embers an adventurer notices in time (they step out); the rest catch them. */
 export const SIDESTEP_WITS = 0.75;
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
@@ -610,10 +617,47 @@ export function laneDist(L: Lane, x: number, y: number): number {
   return Math.hypot(px - L.ux * c, py - L.uy * c);
 }
 
-/** Is (x, y) in a boulder's lane, ahead of the boulder (within `pad` more of it)? */
+/** Distance from (x, y) to the parts of a throw still ahead of its boulder(s): its lane and its forks, if any. */
+export function hurlDist(L: Lane, x: number, y: number): number {
+  let d = laneDist(L, x, y);
+  if (L.forks) for (const f of L.forks) d = Math.min(d, laneDist(f, x, y));
+  return d;
+}
+
+/** The lanes of a throw with a boulder on them `now` (the lane, then its forks once it has split); none while heaved. */
+export function rollingLanes(now: number, L: Lane): Lane[] {
+  if (now < L.off) return [];
+  if (L.at < L.len || !L.forks) return L.at < L.len ? [L] : [];
+  return L.forks.filter((f) => f.at < f.len);
+}
+
+/** Is (x, y) in a boulder's lane (or one of its forks), ahead of the boulder (within `pad` more of it)? */
 export function inHurlLane(g: Game, x: number, y: number, pad = 0): boolean {
-  for (const m of hazardMonsters(g)) if (m.hurl && laneDist(m.hurl, x, y) <= HURL_HALF + pad) return true;
+  for (const m of hazardMonsters(g)) if (m.hurl && hurlDist(m.hurl, x, y) <= HURL_HALF + pad) return true;
   return false;
+}
+
+/**
+ * How far a boulder rolls from (x, y) along (ux, uy), up to `want` tiles, in quarter-tile steps: it stops short of a
+ * wall or the town, and of a wall corner it would scrape on a diagonal (both tiles beside a diagonal step must be open).
+ */
+function rollRoom(g: Game, x: number, y: number, ux: number, uy: number, want: number): number {
+  const w = g.world;
+  let len = 0;
+  let tx = Math.floor(x);
+  let ty = Math.floor(y);
+  for (let k = 1; k * 0.25 <= want + 1e-9; k++) {
+    const px = x + ux * k * 0.25;
+    const py = y + uy * k * 0.25;
+    const nx = Math.floor(px);
+    const ny = Math.floor(py);
+    if (!w.walkable(nx, ny) || w.safeAt(px, py)) break;
+    if (nx !== tx && ny !== ty && (!w.walkable(nx, ty) || !w.walkable(tx, ny))) break;
+    tx = nx;
+    ty = ny;
+    len = k * 0.25;
+  }
+  return len;
 }
 
 /**
@@ -635,18 +679,33 @@ export function aimLane(g: Game, m: Monster, tx: number, ty: number): Lane | nul
   const ux = dx / n;
   const uy = dy / n;
   const want = Math.min(HURL_LEN, d + HURL_PAST);
-  let len = 0;
-  for (let k = 1; k * 0.25 <= want + 1e-9; k++) {
-    const x = m.x + ux * k * 0.25;
-    const y = m.y + uy * k * 0.25;
-    if (!w.walkable(Math.floor(x), Math.floor(y)) || w.safeAt(x, y)) break;
-    len = k * 0.25;
-  }
+  const len = rollRoom(g, m.x, m.y, ux, uy, want);
   if (len < HURL_MIN || len < d - 0.3) return null;
   const side = HURL_HALF + 0.5;
   const open = (k: number) => w.walkable(Math.floor(tx - uy * side * k), Math.floor(ty + ux * side * k));
   if (!open(1) && !open(-1)) return null;
-  return { x0: m.x, y0: m.y, ux, uy, len, off: g.now + HURL_WIND, at: 0, hit: [] };
+  const lane: Lane = { x0: m.x, y0: m.y, ux, uy, len, off: g.now + HURL_WIND, at: 0, hit: [] };
+  if (m.elite) forkLane(g, lane, Math.max(HURL_MIN, d - FORK_BEFORE), want);
+  return lane;
+}
+
+/** Split a lane in two at `at` tiles (an elite's boulder): forks at ±FORK_ANGLE, as far as it would have rolled. */
+function forkLane(g: Game, L: Lane, at: number, want: number) {
+  if (at >= L.len - 0.25) return;
+  const x0 = L.x0 + L.ux * at;
+  const y0 = L.y0 + L.uy * at;
+  const forks: Lane[] = [];
+  for (const s of [1, -1]) {
+    const c = Math.cos(FORK_ANGLE);
+    const sn = Math.sin(FORK_ANGLE) * s;
+    const ux = L.ux * c - L.uy * sn;
+    const uy = L.uy * c + L.ux * sn;
+    const len = rollRoom(g, x0, y0, ux, uy, Math.max(FORK_MIN, want - at));
+    if (len >= FORK_MIN) forks.push({ x0, y0, ux, uy, len, off: L.off + at / HURL_SPEED, at: 0, hit: L.hit });
+  }
+  if (!forks.length) return; // no room for either fork: it rolls on straight
+  L.len = at;
+  L.forks = forks;
 }
 
 function hurlTick(g: Game, m: Monster): boolean {
@@ -685,8 +744,28 @@ function hurlTick(g: Game, m: Monster): boolean {
   return true;
 }
 
-/** The boulder rolls on: whoever stands by the stretch it covered this frame is struck (once per throw). */
+/** The boulder (or, once split, both halves) rolls on; its lane is gone once every boulder has broken up. */
 function roll(g: Game, m: Monster, L: Lane) {
+  if (L.at < L.len) {
+    rollOne(g, m, L);
+    if (L.at < L.len) return;
+    if (L.forks) g.addFx('crumble', L.x0 + L.ux * L.len, L.y0 + L.uy * L.len, m.color + m.accent);
+  }
+  let left = false;
+  for (const f of L.forks ?? []) {
+    if (f.at >= f.len) continue;
+    rollOne(g, m, f);
+    if (f.at < f.len) left = true;
+    else g.addFx('crumble', f.x0 + f.ux * f.len, f.y0 + f.uy * f.len, m.color + m.accent);
+  }
+  if (left) return;
+  m.hurl = undefined;
+  m.hurlAt = g.now + HURL_CD * (m.elite?.atkMul ?? 1);
+  if (!L.forks) g.addFx('crumble', L.x0 + L.ux * L.len, L.y0 + L.uy * L.len, m.color + m.accent);
+}
+
+/** One boulder rolls on down its lane: whoever stands by the stretch it covered this frame is struck (once per throw). */
+function rollOne(g: Game, m: Monster, L: Lane) {
   const a0 = L.at;
   const a1 = Math.min(L.len, Math.max(a0, (g.now - L.off) * HURL_SPEED));
   L.at = a1;
@@ -716,11 +795,6 @@ function roll(g: Game, m: Monster, L: Lane) {
     struck = true;
   }
   if (struck && m.elite) eliteOnHit(m, dmg);
-  if (a1 >= L.len) {
-    m.hurl = undefined;
-    m.hurlAt = g.now + HURL_CD * (m.elite?.atkMul ?? 1);
-    g.addFx('crumble', bx, by, m.color + m.accent);
-  }
 }
 
 /** Its boulder breaks up where it is (overhead or on its way) and its lane is gone: hook for a hurler's death. */
@@ -729,7 +803,7 @@ export function dropBoulder(g: Game, m: Monster) {
   if (!L) return;
   m.hurl = undefined;
   if (g.now < L.off) g.addFx('crumble', m.x, m.y, m.color + m.accent);
-  else g.addFx('crumble', L.x0 + L.ux * L.at, L.y0 + L.uy * L.at, m.color + m.accent);
+  else for (const b of rollingLanes(g.now, L)) g.addFx('crumble', b.x0 + b.ux * b.at, b.y0 + b.uy * b.at, m.color + m.accent);
 }
 
 // ---- reading the ground (adventurers and companions)
@@ -778,10 +852,12 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
       }
     }
     // a boulder's lane, ahead of the boulder: out to the side, away from its middle line
-    const L = m.hurl;
-    if (L) {
+    // (and an elite's forks: in both at once, the pulls add up to a step on into the gap between them)
+    const T = m.hurl;
+    if (T && noticed(who.id, m.id, T.off, wits)) {
       const r = HURL_HALF + 0.3;
-      if (laneDist(L, who.x, who.y) < r && noticed(who.id, m.id, L.off, wits)) {
+      for (const L of T.forks ? [T, ...T.forks] : [T]) {
+        if (!(laneDist(L, who.x, who.y) < r)) continue;
         const c = Math.max(L.at, Math.min(L.len, (who.x - L.x0) * L.ux + (who.y - L.y0) * L.uy));
         push(L.x0 + L.ux * c, L.y0 + L.uy * c, r);
         near = m;
