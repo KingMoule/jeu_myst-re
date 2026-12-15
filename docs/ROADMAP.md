@@ -213,7 +213,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   `--vh`/`--vw`, which undo the zoom; tooltips and the context menu place themselves in the zoomed units.
 - [x] v0.87.0 — Rarity without colour: item cells show one pip per rarity step above Common in their top-right corner
   (CSS only; tooltips already name the rarity).
-- [x] vNEXT — Sound 2: procedural ambience per place (audio/ambience.ts): a gusting bed of filtered brown noise per
+- [x] v0.120.0 — Sound 2: procedural ambience per place (audio/ambience.ts): a gusting bed of filtered brown noise per
   zone (town murmur, Greenwood wind, marsh hush, ash rumble, frost wind, cave hum) and small panned sounds (birds by
   day, crickets/owls at night, frogs, embers, drips below ground, water lapping by shores, a far anvil in town);
   "Ambient sounds of the land" setting; fades out in a hidden tab.

@@ -1193,7 +1193,7 @@
   they warm up at dusk and dawn; past the map's edge, where there is no lakebed under the sheet, open water is opaque
   (no seam at the edge). Owner priority 2.
 
-## vNEXT — 2026-12-14 — Polish: Sound 2, the land's ambience (local session)
+## v0.120.0 — 2026-12-14 — Polish: Sound 2, the land's ambience (local session)
 - Owner priority 2 (feel). `audio/ambience.ts`: each place has its own quiet sound, synthesized (no files). A looped
   brown-noise bed through a band-pass filter, tuned per zone (town 420 Hz, Greenwood 650, Mirefen 320, Ashen Reach
   170, Whitewold 950 with strong gusts, below ground 140), swelling in gusts on two slow waves; and small sounds at
