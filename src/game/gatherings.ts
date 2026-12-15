@@ -586,8 +586,10 @@ function bidsFor(g: Game): Set<string> {
  * often do; between gatherings, they make one when buyers are bidding for it. Own dice (no shift of the sim stream).
  */
 export function gatheringRecipe(g: Game, opts: Recipe[]): Recipe | null {
-  const can = SPECIAL_RECIPES.filter((r) => opts.includes(r));
-  if (!can.length) return null;
+  // (perf 3e: asked on every offline recipe pick, and mostly nobody can make a gift: no list is built then)
+  let can: Recipe[] | undefined;
+  for (const r of SPECIAL_RECIPES) if (opts.includes(r)) (can ??= []).push(r);
+  if (!can) return null;
   const G = currentGathering(g.s);
   const want = G ? can.find((r) => r.outMat!.id === GATHER_KINDS[G.patron].special) : undefined;
   if (want && rng(g).chance(0.45)) return want;

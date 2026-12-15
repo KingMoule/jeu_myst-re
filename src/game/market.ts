@@ -32,6 +32,12 @@ interface BookIndex {
   byMat: Map<string, Order[]>;
   /** The same orders by owner (perf 3: an adventurer re-pricing their own orders no longer scans the whole book). */
   byOwner: Map<string, Order[]>;
+  /**
+   * Perf 3e: each material's best bid / ask among all owners (see bestOfAll), worked out on demand and forgotten
+   * whenever an order of that material is added or removed (prices, sides and materials of resting orders never change).
+   */
+  bid: Map<string, Order | null | false>;
+  ask: Map<string, Order | null | false>;
 }
 const books = new WeakMap<MarketState, BookIndex>();
 
@@ -61,7 +67,7 @@ function buildIndex(m: MarketState): BookIndex {
     if (w) w.push(o);
     else byOwner.set(o.owner, [o]);
   }
-  const b: BookIndex = { arr: m.orders, len: 0, first: undefined, last: undefined, byMat, byOwner };
+  const b: BookIndex = { arr: m.orders, len: 0, first: undefined, last: undefined, byMat, byOwner, bid: new Map(), ask: new Map() };
   seal(b);
   books.set(m, b);
   return b;
@@ -87,6 +93,8 @@ function removeOrder(m: MarketState, i: number, o: Order) {
   else {
     l!.splice(j, 1);
     w!.splice(k, 1);
+    b!.bid.delete(o.mat);
+    b!.ask.delete(o.mat);
     seal(b!);
   }
 }
@@ -108,18 +116,57 @@ function addOrder(m: MarketState, o: Order) {
   const w = b!.byOwner.get(o.owner);
   if (w) w.push(o);
   else b!.byOwner.set(o.owner, [o]);
+  b!.bid.delete(o.mat);
+  b!.ask.delete(o.mat);
   seal(b!);
 }
 
-export function bestBid(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
+function scanBid(l: readonly Order[], mat: string, skipOwner?: string): Order | undefined {
   let b: Order | undefined;
-  for (const o of ordersOf(m, mat)) if (o.mat === mat && o.side === 'buy' && o.owner !== skipOwner && (!b || o.price > b.price)) b = o;
+  for (const o of l) if (o.mat === mat && o.side === 'buy' && o.owner !== skipOwner && (!b || o.price > b.price)) b = o;
   return b;
 }
-export function bestAsk(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
+function scanAsk(l: readonly Order[], mat: string, skipOwner?: string): Order | undefined {
   let b: Order | undefined;
-  for (const o of ordersOf(m, mat)) if (o.mat === mat && o.side === 'sell' && o.owner !== skipOwner && (!b || o.price < b.price)) b = o;
+  for (const o of l) if (o.mat === mat && o.side === 'sell' && o.owner !== skipOwner && (!b || o.price < b.price)) b = o;
   return b;
+}
+/**
+ * The scans' answer with no owner skipped at all: the first order (in book order) with the best price, or null when
+ * that side is empty, or false when a price is not a finite number. The first best among everyone is also the answer
+ * when any other owner is skipped (it is still there, and nobody before it matches its price); with odd prices the
+ * scans' order matters, so those always scan.
+ */
+function bestOfAll(l: readonly Order[], mat: string, side: 'buy' | 'sell'): Order | null | false {
+  let b: Order | undefined;
+  for (const o of l) {
+    if (o.mat !== mat || o.side !== side) continue;
+    if (typeof o.price !== 'number' || !Number.isFinite(o.price)) return false;
+    if (!b || (side === 'buy' ? o.price > b.price : o.price < b.price)) b = o;
+  }
+  return b ?? null;
+}
+function freshIndex(m: MarketState): BookIndex {
+  const b = books.get(m);
+  return fresh(m, b) ? b : buildIndex(m);
+}
+export function bestBid(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
+  const ix = freshIndex(m);
+  const l = ix.byMat.get(mat);
+  if (!l) return undefined;
+  let c = ix.bid.get(mat);
+  if (c === undefined) ix.bid.set(mat, (c = bestOfAll(l, mat, 'buy')));
+  if (c === null) return undefined;
+  return c && c.owner !== skipOwner ? c : scanBid(l, mat, skipOwner);
+}
+export function bestAsk(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
+  const ix = freshIndex(m);
+  const l = ix.byMat.get(mat);
+  if (!l) return undefined;
+  let c = ix.ask.get(mat);
+  if (c === undefined) ix.ask.set(mat, (c = bestOfAll(l, mat, 'sell')));
+  if (c === null) return undefined;
+  return c && c.owner !== skipOwner ? c : scanAsk(l, mat, skipOwner);
 }
 
 /** Total quantity resting on one side of the book for a material. */
@@ -137,7 +184,9 @@ export function lastPrice(m: MarketState, mat: string): number {
 /**
  * Perf: the last average computed per history series. Every adventurer at the post asks for the same averages in the
  * same instant; the history only changes through `record` (a merge raises the last bucket's qty, a new trade adds a
- * new last bucket), so a matching time, window, length and last bucket means the same answer.
+ * new last bucket), so a matching time, window, length and last bucket means the same answer. Perf 3e: at another time
+ * too, when the window still holds exactly the same buckets (`from` is the oldest one summed, `minT` the earliest time
+ * among those summed): the same sum in the same order.
  */
 interface AvgMemo {
   now: number;
@@ -147,6 +196,8 @@ interface AvgMemo {
   p: number;
   q: number;
   v: number;
+  from: number;
+  minT: number;
 }
 const avgMemo = new WeakMap<Trade[], AvgMemo[]>();
 
@@ -157,30 +208,44 @@ export function avgPrice(m: MarketState, mat: string, now: number, window = 3600
   const last = h[h.length - 1];
   let memos = avgMemo.get(h);
   if (!memos) avgMemo.set(h, (memos = []));
+  // (perf 3e: a plain loop and field stores, no closure or temporary object per call)
   let c: AvgMemo | undefined;
-  for (let i = 0; i < memos.length; i++)
+  for (let i = 0; i < memos.length; i++) {
     if (memos[i].window === window) {
       c = memos[i];
       break;
     }
-  if (c && c.now === now && c.len === h.length && c.last === last && c.p === last.p && c.q === last.q) return c.v;
+  }
+  if (c && c.len === h.length && c.last === last && c.p === last.p && c.q === last.q) {
+    if (c.now === now) return c.v;
+    // every bucket summed is still inside the window and the one before it still outside: the loop below would stop
+    // at the same place (the coarse catch-up moves the clock on every step; rarely traded goods keep their buckets)
+    const start = now - window;
+    if (c.minT >= start && (c.from === 0 || h[c.from - 1].t < start)) {
+      c.now = now;
+      return c.v;
+    }
+  }
   let pq = 0;
   let q = 0;
-  for (let i = h.length - 1; i >= 0 && h[i].t >= now - window; i--) {
+  let i = h.length - 1;
+  let minT = Infinity;
+  for (; i >= 0 && h[i].t >= now - window; i--) {
     pq += h[i].p * h[i].q;
     q += h[i].q;
+    if (h[i].t < minT) minT = h[i].t;
   }
   const v = q ? pq / q : last.p;
   if (c) {
-    // (perf 3e: updated in place, no throwaway object)
     c.now = now;
     c.len = h.length;
     c.last = last;
     c.p = last.p;
     c.q = last.q;
     c.v = v;
-  }
-  else memos.push({ now, window, len: h.length, last, p: last.p, q: last.q, v });
+    c.from = i + 1;
+    c.minT = minT;
+  } else memos.push({ now, window, len: h.length, last, p: last.p, q: last.q, v, from: i + 1, minT });
   return v;
 }
 
@@ -320,6 +385,16 @@ export function cancelOrder(m: MarketState, s: Settlement, id: number): boolean 
 /** Remove stale agent orders. Returns the expired orders (so agents can update beliefs). */
 export function expireOrders(m: MarketState, s: Settlement, now: number): Order[] {
   const expired: Order[] = [];
+  // perf 3e: the book is replaced only when something expired. A new array makes the order index rebuild from scratch
+  // (see fresh) and on most offline steps nothing is old enough yet
+  let any = false;
+  for (const o of m.orders) {
+    if (o.owner !== 'player' && now - o.created > AGENT_ORDER_TTL) {
+      any = true;
+      break;
+    }
+  }
+  if (!any) return expired;
   m.orders = m.orders.filter((o) => {
     if (o.owner !== 'player' && now - o.created > AGENT_ORDER_TTL) {
       expired.push(o);

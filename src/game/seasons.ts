@@ -346,9 +346,13 @@ export function festivalAt(t: number): { def: SeasonDef; idx: number; start: num
 
 /** The live festival's saved state (opened lazily), or null when none runs. */
 export function activeFestival(g: Game): FestivalSave | null {
+  // perf 3e: outside the festival hours none can be live; adventurers at the post ask all the time, and ensureSeason
+  // re-checks every giver's tally (its repairs still run on every season tick)
+  const at = festivalAt(g.now);
+  if (!at) return null;
   const sv = ensureSeason(g.s);
   const f = sv.fest;
-  return f && !f.done && festivalAt(g.now)?.idx === f.idx ? f : null;
+  return f && !f.done && at.idx === f.idx ? f : null;
 }
 
 /** Goods accepted as offerings this season: the boosted harvest and the seasonal find. */
