@@ -34,7 +34,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.65.0 — Monsters 3.0: shield/mend/burrow behaviours, 3 new camp-only kinds.
 - [x] v0.82.0 — Monsters 4.0: elite camp leaders (30%) with 4 camp-only trophy uniques, crews focus menders and flank
   shield-bearers, camps cleared/respawned in the offline catch-up.
-- [ ] Monsters 5.0: visual-check camps in classic 2D, ambushers, burrow mounds and elite leaders in 3D; new behaviours.
+- [ ] Monsters 5.0: new behaviours. (Visual checks done: camps, badges and elite leaders in 3D and classic 2D.)
 - [x] v0.62.0 — Catch-up perf: order-book index per material, avgPrice memo (~17% cheaper, identical results).
 - [x] v0.66.1 — Perf 3a: order book indexed by owner (re-pricing no longer scans ~2000 orders), belief drift with
   precomputed bounds, gear shopping prices worn gear once per slot. Same results (scripts/simhash.ts hash unchanged),
@@ -57,7 +57,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   stronger after dark and below ground (`uGlowK` 0.3 → 0.7).
 - [x] v0.95.0 — Hover 4.0 (part): a hovered station traces a soft pulsing blue ring on the ground around its house
   (`stationRingRect`, wider in 3D where the house hides its own footprint), in 3D and classic 2D.
-- [ ] Hover 4.1: hover adventurers once clicking one does something (inspect/trade/invite).
+- [x] vNEXT — Hover 4.1: an online adventurer under the cursor glows a soft green and takes the pointer cursor (a
+  click opens their profile); `pickHover` checks adventurers first, like main.ts' tapWorld. 3D and classic 2D.
+- [ ] Hover 4.2: a small hover card for adventurers (name, level, what they are doing) before the click.
 - [x] v0.73.1 — QA follow-ups: overkill no longer counts toward shares; stale camp timers pruned on load.
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
 - [x] v0.88.0 — Landmarks 1: signposts at road forks, a ring of standing stones in every wild zone (two in the first),
