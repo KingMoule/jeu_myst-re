@@ -401,6 +401,8 @@ export class World {
     this.placeLatePlaces(new RNG((this.seed ^ 0x4f3b2d) >>> 0));
     // 21. Monsters 7: the haunts of the outer zones' nesting kinds (own RNG stream, placed last: nothing above moves)
     this.placeOuterNests(new RNG((this.seed ^ 0x3d71c9) >>> 0));
+    // 22. First hours 5: the last landmarks (the Stilt Lantern), by step 20's rules on their own stream: nothing moves
+    this.placeLatePlaces(new RNG((this.seed ^ 0x2e9a57) >>> 0), true);
   }
 
   /**
@@ -1425,7 +1427,7 @@ export class World {
     };
     for (const def of PLACES) {
       const z = placeZone(def);
-      if (z === 1 || def.late) continue;
+      if (z === 1 || def.late || def.last) continue;
       const anchor = def.near ? this.places.find((p) => p.id === def.near) : undefined;
       if (def.near && !anchor) continue;
       const ox = anchor ? anchor.x : TOWN_X;
@@ -1462,7 +1464,7 @@ export class World {
    * (the Greenwood's nests too), the stockade, the croft and the stations. The piece is solid and cuts no path.
    * Finding no room is fine (other seeds): the place is simply absent.
    */
-  private placeLatePlaces(r: RNG) {
+  private placeLatePlaces(r: RNG, last = false) {
     const LATE_ROAD = 12;
     const roadNear = (x: number, y: number) => {
       for (let dy = -LATE_ROAD; dy <= LATE_ROAD; dy++)
@@ -1474,7 +1476,7 @@ export class World {
     };
     const nearRect = (x: number, y: number, bx: number, by: number, bw: number, bh: number, m: number) => x >= bx - m && x < bx + bw + m && y >= by - m && y < by + bh + m;
     for (const def of PLACES) {
-      if (!def.late) continue;
+      if (last ? !def.last : !def.late) continue;
       const z = placeZone(def);
       for (let k = 0; k < 8000; k++) {
         const a = r.range(0, Math.PI * 2);

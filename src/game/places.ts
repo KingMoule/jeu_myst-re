@@ -36,6 +36,14 @@ import {
   HARP_STRING,
   HARP_TALE,
   HARP_UNIQUE,
+  LANTERN_BOON,
+  LANTERN_GOLD,
+  LANTERN_GOODS,
+  LANTERN_LINES,
+  LANTERN_OIL,
+  LANTERN_STAGES,
+  LANTERN_TALE,
+  LANTERN_VIEW,
   LOOKOUT_LINES,
   LOOKOUT_VIEW,
   OMEN_AFTER,
@@ -133,7 +141,13 @@ import { makeUnique } from './sets';
  *   one if you helped beat it. Runtime only: read from the live rift and boss, nothing random.
  * Adventurers walk out to the beacon and the harp too, and keep a deed of every far visit (the Chronicle counts them).
  *
- * Saved (optional, repaired by migrate): `GameState.places`. The rest (the awake boar, visit timers, omens) is runtime.
+ * First hours 5: omens survive a reload (the unread ones ride in `PlacesSave.om`), and a landmark in the Mirefen's
+ * far reaches (world gen step 22):
+ * - The Stilt Lantern: scrape its panes, fill its well with Mirewort, light it, on three different realm days. Lit, it
+ *   gives up the lampwright's tin and lays a path through the fog to the Drowned Shrine; then its wick may be trimmed
+ *   once a day for Lampwright's Path, and its light shows what is really abroad in the fen.
+ *
+ * Saved (optional, repaired by migrate): `GameState.places`. The rest (the awake boar, visit timers) is runtime.
  */
 
 export interface PlacesSave {
@@ -153,6 +167,21 @@ export interface PlacesSave {
   n?: Record<string, number>;
   /** Place id -> the season (index) whose seasonal offering was taken there (optional: created on first gift). */
   ss?: Record<string, number>;
+  /** Omens not yet read (optional): a reload keeps them glowing and readable. */
+  om?: OmenSave[];
+}
+
+/** An omen as saved (the Omen fields that matter after a reload). */
+export type OmenSave = Pick<Omen, 'site' | 'kind' | 'key' | 'threat' | 'at' | 'endAt' | 'mark' | 'kept'>;
+
+/** A saved omen, checked field by field (null: drop it). */
+function cleanOmen(o: unknown): OmenSave | null {
+  if (!o || typeof o !== 'object') return null;
+  const v = o as Record<string, unknown>;
+  const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+  if (typeof v.site !== 'string' || !PLACE[v.site] || (v.kind !== 'rift' && v.kind !== 'boss')) return null;
+  if (typeof v.key !== 'string' || typeof v.threat !== 'string' || !num(v.at) || !num(v.endAt) || !num(v.mark)) return null;
+  return { site: v.site, kind: v.kind, key: v.key, threat: v.threat, at: v.at as number, endAt: v.endAt as number, mark: v.mark as number, kept: v.kept === true };
 }
 
 /** What a click on a place did. */
@@ -175,7 +204,7 @@ export const VISIT_GAP: [number, number] = [70, 160];
 /** Realm-wide seconds between two adventurers setting off for an outer zone's place (the shrine, forge, sleeper). */
 export const WILD_VISIT_GAP: [number, number] = [150, 330];
 /** The outer places adventurers walk out to, and the Combat levels above the zone's floor they want first. */
-export const WILD_VISITS = ['mf_shrine', 'ar_forge', 'ww_sleeper', 'ar_beacon', 'ww_harp'];
+export const WILD_VISITS = ['mf_shrine', 'ar_forge', 'ww_sleeper', 'ar_beacon', 'ww_harp', 'mf_lantern'];
 export const WILD_MARGIN = 4;
 const CHAT_GAP = 60;
 /** Offline: one stone on the cairn per this many world seconds. */
@@ -200,6 +229,12 @@ export function ensurePlaces(s: GameState): PlacesSave {
     else for (const k in m) if (!PLACE[k] || !(Number.isFinite(m[k]) && m[k] >= 0)) delete m[k];
       else m[k] = Math.floor(m[k]);
   }
+  if (p.om !== undefined) {
+    const seen = new Set<string>();
+    const list = Array.isArray(p.om) ? p.om.map(cleanOmen).filter((o): o is OmenSave => !!o && !seen.has(o.site) && !!seen.add(o.site)) : [];
+    if (list.length) p.om = list;
+    else delete p.om;
+  }
   return p;
 }
 
@@ -222,9 +257,11 @@ export const pagesFound = (g: Game): number => SLEEPER_PAGES.filter((id) => plac
 export const beaconLit = (g: Game): boolean => placeStage(g, 'ar_beacon') >= BEACON_LIT;
 /** Has the player restrung the Windharp (all six strings)? */
 export const harpWhole = (g: Game): boolean => placeStage(g, 'ww_harp') >= HARP_STAGES;
+/** Has the player lit the Stilt Lantern? */
+export const lanternLit = (g: Game): boolean => placeStage(g, 'mf_lantern') >= LANTERN_STAGES;
 
 /** How many tiles above its own a place's piece stands (a click there picks it too). */
-const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1 };
+const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2 };
 
 /** The place whose piece stands at tile (tx, ty), if any (the lookout is tall: its upper tiles count too). */
 export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined {
@@ -238,7 +275,7 @@ export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined 
 /** Does the place still have something for the player (drives the hover line and the map pin)? */
 export function placeSpent(g: Game, id: string): boolean {
   if (omenReady(g, id)) return false;
-  if (id === 'gw_cairn' || id === 'mf_shrine' || id === 'ar_forge' || id === 'ww_harp') return usedToday(g, id);
+  if (id === 'gw_cairn' || id === 'mf_shrine' || id === 'ar_forge' || id === 'ww_harp' || id === 'mf_lantern') return usedToday(g, id);
   if (id === 'ar_beacon') return beaconLit(g) && usedToday(g, id);
   if (id === 'ww_sleeper') return placeStage(g, id) >= 2;
   if (id === 'gw_cache' || id === 'gw_den' || id === 'mf_skiff' || PLACE[id]?.kind === 'page') return placeFound(g, id);
@@ -620,6 +657,8 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       return useBeacon(g, site, save);
     case 'harp':
       return useHarp(g, site, save);
+    case 'lantern':
+      return useLantern(g, site, save);
   }
   return 'none';
 }
@@ -773,9 +812,77 @@ function useHarp(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
   return 'sing';
 }
 
+/** The Stilt Lantern: scraped, filled with Mirewort, lit, on three different realm days; then trimmed once a day. */
+function useLantern(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
+  const day = realmDay(g.now);
+  const stage = placeStage(g, site.id);
+  if (save.d[site.id] === day) {
+    g.toast(stage >= LANTERN_STAGES ? `The lantern burns low and steady. Trim it again in ${hoursLeft(g)}h.` : `The wick is still drinking. Come back in ${hoursLeft(g)}h.`, '#cccccc');
+    return 'done';
+  }
+  if (mark(save, site.id, true)) g.system(PLACE_LORE[site.id], '#e8d8a8');
+  g.emit('places');
+  const fx = () => g.addFx('heal', site.x + 0.5, site.y + 0.5);
+  if (stage >= LANTERN_STAGES) {
+    save.d[site.id] = day;
+    for (const line of lanternView(g, site)) g.system(line, '#d8e8a0');
+    seasonNote(g, site.id);
+    grantBoon(g, LANTERN_BOON, 'You trim the wick and watch the light lie out over the water.');
+    fx();
+    g.emit('sfx', 'pickup');
+    g.checkGoals();
+    return 'tend';
+  }
+  if (stage === 1) {
+    const have = countMat(g.p.inv, LANTERN_OIL.id);
+    if (have < LANTERN_OIL.qty) {
+      g.toast(`Its well wants ${matList(LANTERN_OIL)}, dried, to burn (you have ${have}).`, '#d8e8a0');
+      return 'need';
+    }
+    removeMat(g.p.inv, LANTERN_OIL.id, LANTERN_OIL.qty);
+    g.emit('inv');
+  }
+  save.d[site.id] = day;
+  setStage(save, site.id, stage + 1);
+  if (stage < 2) {
+    g.system(LANTERN_TALE[stage], '#d8e8a0');
+    g.toast(stage === 0 ? `The panes are clean (1/${LANTERN_STAGES}). Tomorrow its well will want ${matList(LANTERN_OIL)}.` : `The well is full (2/${LANTERN_STAGES}). Tomorrow the wick will take a flame.`, '#d8e8a0');
+    fx();
+    g.emit('sfx', 'pickup');
+    g.checkGoals();
+    return stage === 0 ? 'clear' : 'fuel';
+  }
+  // lit: the path through the fog to the shrine, Hesk's tin, Lampwright's Path
+  const shrine = placeSite(g, 'mf_shrine');
+  const dir = shrine ? `to the ${compass(site.x + 0.5, site.y + 0.5, shrine.x + 0.5, shrine.y + 0.5)}` : 'somewhere out in the fog';
+  if (shrine) mark(save, shrine.id, false);
+  g.system(fill(LANTERN_TALE[2], { dir }), '#d8e8a0');
+  giveGoods(g, LANTERN_GOLD, LANTERN_GOODS, "In Hesk's tin", site);
+  grantBoon(g, LANTERN_BOON, 'The lantern burns again.');
+  g.addFx('levelup', site.x + 0.5, site.y + 0.5);
+  g.emit('sfx', 'rare');
+  g.checkGoals();
+  return 'light';
+}
+
+/** What the lit lantern shows: an open rift, a colossus abroad, a held camp in the Mirefen. Real things only, up to 3. */
+export function lanternView(g: Game, site: PlaceSite): string[] {
+  const cx = site.x + 0.5;
+  const cy = site.y + 0.5;
+  const out: string[] = [];
+  const R = g.s.rift;
+  if (R.active) out.push(fill(LANTERN_VIEW.rift, { dir: compass(cx, cy, R.x, R.y) }));
+  const wb = activeWorldBoss(g);
+  if (wb) out.push(fill(LANTERN_VIEW.boss, { boss: wb.boss.name, dir: compass(cx, cy, wb.boss.x, wb.boss.y) }));
+  const held = nearest((g.world.camps ?? []).filter((c) => c.zone === 2 && campHeld(g, c.i)), cx, cy);
+  if (held) out.push(fill(LANTERN_VIEW.camp, { camp: campKind(held).name, dir: compass(cx, cy, held.x + 0.5, held.y + 0.5) }));
+  return out.length ? out : [LANTERN_VIEW.calm];
+}
+
 /** Read a passed omen (once): a line of lore and a boon, Kept Watch if the player helped beat what it warned of. */
 function readOmen(g: Game, site: PlaceSite, om: Omen): PlaceUse {
   om.claimed = true;
+  saveOmens(g);
   mark(ensurePlaces(g.s), site.id, false);
   const threat = om.kind === 'rift' ? `a rift and ${om.threat}` : om.threat;
   g.system(fill(om.kept ? OMEN_READ.kept : OMEN_READ.heeded, { place: PLACE[site.id]?.name ?? 'The place', threat }), om.kept ? '#ffe0a0' : '#e0c8ff');
@@ -857,6 +964,8 @@ export function placesRuntime(g: Game): PlacesRuntime {
       r: new RNG((Math.floor(g.s.time) ^ 0x3c51a7) >>> 0), check: -1, boar: null, warnAt: -1e9, nextVisitAt: g.now + 40, nextWildAt: -1, nextChatAt: 0, done: new Map(), coarse: 0, visits: 0, wildVisits: 0, wakes: 0,
       omens: new Map(), omenCheck: -1e9, omenLog: [], nextOmenNote: 0,
     };
+    // omens left unread when the game was last saved: back, glowing and readable as before
+    for (const o of g.s.places?.om ?? []) if (!rt.omens.has(o.site)) rt.omens.set(o.site, { ...o, claimed: false });
     RUNTIME.set(g, rt);
   }
   return rt;
@@ -897,8 +1006,20 @@ export function placesTick(g: Game, force = false) {
   }
 }
 
-/** The omen at a place right now (live or passed and still readable), if any. */
-export const placeOmen = (g: Game, id: string): Omen | undefined => RUNTIME.get(g)?.omens.get(id);
+/** The omen at a place right now (live or passed and still readable), if any (a reloaded game's too). */
+export const placeOmen = (g: Game, id: string): Omen | undefined => (RUNTIME.get(g) ?? (g.s.places?.om?.length ? placesRuntime(g) : undefined))?.omens.get(id);
+
+/** Keep the unread omens in the save (PlacesSave.om), so a reload finds them where they were. */
+function saveOmens(g: Game) {
+  const rt = RUNTIME.get(g);
+  if (!rt) return;
+  const list: OmenSave[] = [];
+  for (const o of rt.omens.values()) if (!o.claimed) list.push({ site: o.site, kind: o.kind, key: o.key, threat: o.threat, at: o.at, endAt: o.endAt, mark: o.mark, kept: o.kept });
+  if (!list.length && !g.s.places?.om) return;
+  const save = ensurePlaces(g.s);
+  if (list.length) save.om = list;
+  else delete save.om;
+}
 /** Is there a passed, unread omen at this place (a click reads it)? */
 export const omenReady = (g: Game, id: string): boolean => {
   const om = placeOmen(g, id);
@@ -923,9 +1044,11 @@ function omensTick(g: Game, rt: PlacesRuntime, force = false) {
       if (om.key === riftKey || om.key === bossKey) continue;
       om.endAt = g.now;
       om.kept = omenCount(g, om.kind) > om.mark;
+      saveOmens(g);
       g.emit('places');
     } else if (g.now - om.endAt > OMEN_AFTER || g.now < om.endAt) {
       rt.omens.delete(om.site);
+      saveOmens(g);
       g.emit('places');
     }
   }
@@ -944,6 +1067,7 @@ function omensTick(g: Game, rt: PlacesRuntime, force = false) {
 
 function startOmen(g: Game, rt: PlacesRuntime, site: PlaceSite, kind: Omen['kind'], key: string, threat: string) {
   rt.omens.set(site.id, { site: site.id, kind, key, threat, at: g.now, endAt: 0, mark: omenCount(g, kind), kept: false, claimed: false });
+  saveOmens(g);
   rt.omenLog.push({ t: g.now, site: site.id, kind, threat });
   if (rt.omenLog.length > 24) rt.omenLog.shift();
   g.emit('places');
@@ -1108,6 +1232,7 @@ export function placeVisitAct(g: Game, a: AgentState) {
   } else if ((site.id === 'mf_shrine' || site.id === 'ww_sleeper') && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
   else if (site.id === 'ar_beacon' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(beaconLit(g) ? BEACON_LINES.lit : BEACON_LINES.cold));
   else if (site.id === 'ww_harp' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(harpWhole(g) ? HARP_LINES.whole : HARP_LINES.broken));
+  else if (site.id === 'mf_lantern' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(lanternLit(g) ? LANTERN_LINES.lit : LANTERN_LINES.dark));
   // the far places stay in their memory (the profile; the Chronicle counts them)
   if (PLACE_DEEDS[site.id]) g.sim.recordDeed(a, PLACE_DEEDS[site.id]);
 }
