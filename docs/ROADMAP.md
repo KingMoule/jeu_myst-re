@@ -300,7 +300,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   shelf under the croft's trophy wall (a full row of four = +5% speed/xp for that trade), the collector Odile Marrow at
   General Goods (60%, ledger `collector`, the sim's floor for curios); adventurers find, keep and trade curios; Lore
   tab, Curio shelf tab, goal "Knowing the Grain".
-- [x] vNEXT — Gathering 3: crop and warren lore (ranks tuned to the slower trades, per-kind perks: head start, extra
+- [x] v0.144.0 — Gathering 3: crop and warren lore (ranks tuned to the slower trades, per-kind perks: head start, extra
   crop, seeds back; rarer critters, extra goods, xp), 8 new curios on a third shelf plank with two new set bonuses
   ("Furrow and Sheaf", "Burrow and Roost"); adventurers who farm and trap find and trade them on their own stream.
   Cheaper offline catch-up (exact: partial price-view refresh, cheaper repeat recipe picks, key-list walks; ~3–4%
