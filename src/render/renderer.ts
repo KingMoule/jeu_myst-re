@@ -2921,13 +2921,8 @@ export class Renderer implements Host3D {
     if (this.three) {
       // the handle (row 0, column 1) is the pivot; tinted past white so the glass glows in the dark
       this.three.held(spr, lx, ly, h + 0.32, sway, 0, 4.5 * PX, 0.1, this.lanternTint.setScalar(1 + 1.6 * k));
-      this.onGround((ctx, s) => {
-        const [sx, sy] = this.worldToScreen(lx, ly);
-        const r = s * 1.5;
-        ctx.globalAlpha = 0.85 * k;
-        ctx.drawImage(this.glowDiscCanvas(), sx - r, sy - r * 0.8, r * 2, r * 1.6);
-        ctx.globalAlpha = 1;
-      });
+      // its pool of light: 3 tiles across, 2.4 deep on the ground layer (an instanced quad, not painted on the layer)
+      this.three.lightPool(lx, ly, 3, 2.4, 0.85 * k, this.glowDiscCanvas());
       return;
     }
     const z = this.zoom;
