@@ -1532,7 +1532,7 @@
   stall, the garden across saves, re-carving with Reforge and reloads, Windharp strings; long runs on 3 seeds (live,
   3-day catch-up, reload, live) find no NaN, money drift, bad bags or over-capped talismans. No page errors in shots.
 
-## v0.142.0 — 2026-12-15 — Content: Adventurers × map 4, rumours that send campers (cloud session)
+## v0.141.0 — 2026-12-15 — Content: Adventurers × map 4, rumours that send campers (cloud session)
 - Owner priority 4 (adventurers interacting with the map). A tale told by a road camp now sends some of its campers
   off at dawn toward the place it names (shown as their trip's purpose): a rumour draws a crowd. Rate-limited realm-wide.
 - Campers at the same lit fire strike bargains with each other at their own beliefs (gold moves between adventurers,
