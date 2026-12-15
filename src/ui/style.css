@@ -100,6 +100,8 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 #rift .bar > i { background: linear-gradient(#ff4fd8, #8a1e7a); }
 #wboss { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #ffb347; min-width: 300px; }
 #wboss .bar > i { background: linear-gradient(#ffb347, #8a4a12); }
+#cvhud { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #e8b86a; min-width: 300px; }
+#cvhud .bar > i { background: linear-gradient(#e8b86a, #7a5226); }
 
 /* hotbar */
 #hotbar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 6px; display: flex; gap: 5px; align-items: flex-end; }
@@ -322,6 +324,7 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #menubar { left: 8px; right: auto; top: 96px; flex-direction: row; flex-wrap: wrap; max-width: calc(calc(100 * var(--vw)) - 150px); }
   #goals { right: 8px; top: 196px; width: 124px; padding: var(--sp-3); font-size: var(--fs-xs); max-height: calc(30 * var(--vh)); overflow-y: auto; }
   #rift, #wboss { top: auto; bottom: 120px; min-width: 0; width: calc(calc(100 * var(--vw)) - 16px); padding: 4px 8px; }
+  #cvhud { top: auto !important; bottom: 168px; min-width: 0; width: calc(calc(100 * var(--vw)) - 16px); padding: 4px 8px; }
   #hotbar { left: 0; right: 0; margin: 0 auto; width: max-content; transform: none; bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(calc(100 * var(--vw)) - 16px); overflow-x: auto; padding: 4px; gap: 4px; }
   .slot-ab { width: 42px; height: 42px; flex: none; }
   #actionbar { bottom: 116px; width: calc(90 * var(--vw)); text-align: center; }

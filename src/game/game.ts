@@ -20,7 +20,7 @@ import { playerWear } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
-import { CARAVAN_REF, caravanPos, caravanTick, hurtCaravan } from './caravans';
+import { CARAVAN_REF, caravanPos, caravanSale, caravanTick, hurtCaravan } from './caravans';
 import { onRaiderDeath, raidTick } from './raids';
 import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
@@ -389,6 +389,9 @@ export class Game {
       if (gold > 0 && _reason !== 'refund') this.p.stats.goldEarned += gold;
       if (gold > 0 && (_reason === 'vendor' || _reason === 'market sale' || _reason === 'gear sale')) this.p.stats.sales = (this.p.stats.sales ?? 0) + 1;
       this.emit('gold');
+    } else if (owner === CARAVAN_REF) {
+      // the caravan's goods sold off the order book: the money goes home with the factor (caravans.ts)
+      caravanSale(this, gold);
     } else {
       const a = this.sim.byId(owner);
       if (a) a.gold += gold;

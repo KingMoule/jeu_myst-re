@@ -1,10 +1,13 @@
 import { RNG } from '../core/rng';
 import { dist } from '../core/util';
-import { CARAVAN_COLOR, CARAVAN_LINES, CARAVAN_NAME, CARAVAN_ROUTE, plural } from '../data/caravans';
-import { MAT } from '../data/items';
-import { ZONES, monsterStats } from '../data/monsters';
-import { bestAsk, placeOrder, type Settlement } from './market';
+import { AMBUSH_COLOR, CARAVAN_COLOR, CARAVAN_LINES, CARAVAN_NAME, CARAVAN_ROUTE, plural } from '../data/caravans';
+import { BASES, MAT, type Item, type Rarity } from '../data/items';
+import { ZONES, monsterStats, type MonsterDef } from '../data/monsters';
+import { OUTPOST_NAME, OUTPOST_SHORT } from '../data/outpost';
+import { avgPrice, bestAsk, placeOrder, type Settlement } from './market';
+import { makeItem, rollRarity, tierForIlvl } from './loot';
 import { free } from './hunters';
+import { outpostRoute } from './outpost';
 import type { Game, Monster } from './game';
 import type { AgentState } from './state';
 import { MAP_W, T, type World } from './world';
@@ -17,8 +20,22 @@ import { MAP_W, T, type World } from './world';
  * plus a few goods of that zone). If its health runs out it is plundered: crates of goods spill on the road.
  *
  * Runtime only: nothing is saved (a save made mid-trip simply has no caravan; the schedule cursor restarts from the
- * current slot). Offline catch-up skips the trips. Gold: guards' pay is a faucet (ledger `caravan`), the cargo bought
- * at the gate pays sellers new gold (ledger `caravan trade`) and the goods leave the realm with the wagon.
+ * current slot). Gold: guards' pay is a faucet (ledger `caravan`), the cargo bought at the gate pays sellers new gold
+ * (ledger `caravan trade`) and the goods leave the realm with the wagon.
+ *
+ * Caravans 2:
+ * - The Mirefen's turn of the rotation runs the outpost's road to Sallowmere Stockade instead of the fen's far end
+ *   (when the world has one). The town cargo it bought at the gate goes up on the factor's book there (the town's
+ *   book: one order book) as the caravan's sell orders, and the fen goods it loads go up on the Trading Post's book
+ *   when it rolls home. Whoever buys them pays the caravan: that money leaves the realm (ledger out `caravan goods`).
+ * - Ambushes are telegraphed: the oxen balk a few tiles short, the brush stirs where the pack will rise (ground marks)
+ *   and it rises a few seconds later. Never on safe ground, nor close to the stockade or the croft.
+ * - Hard pressed on the way out (under TURN_AT health with raiders on it) the drovers turn for home: half pay, no goods.
+ * - The player's part counts fairly: time walked beside the rolling wagon plus their share of the damage dealt to its
+ *   raiders (playerShare). A safe arrival pays them by that share (nothing below MIN_SHARE), wherever they stand, and
+ *   may add a rare piece of gear; guards beside it are paid as before.
+ * - Offline, each missed muster (and a trip under way) resolves coarsely: arrived (guards paid, stockade goods on the
+ *   book) or plundered, by how many fit adventurers would have answered.
  */
 
 /** One caravan per slot of world time; the muster is jittered inside the slot. */
@@ -44,7 +61,31 @@ const LINGER = 40;
 
 const JOIN: Record<string, number> = { hunter: 0.7, grinder: 0.55, casual: 0.55, merchant: 0.35, gatherer: 0.25, crafter: 0.2 };
 
+/** Caravans 2: the stockade road's ambush points (out, back): short of the stockade, past the town. */
+const STOCK_OUT = [0.42, 0.72];
+const STOCK_BACK = [0.55];
+/** Route tiles short of an ambush point at which it is telegraphed, and seconds before the pack rises. */
+export const TELE_LEAD = 4;
+export const TELE_TIME = 3.5;
+/** On the way out, under this share of its health with raiders on it, the drovers turn for home. */
+export const TURN_AT = 0.3;
+/** The player's share of a trip below which a safe arrival pays them nothing. */
+export const MIN_SHARE = 0.15;
+/** Ambushes keep this far (tiles) from the stockade's centre and from Thistledown Croft's fence. */
+const KEEP_OUTPOST = 12;
+const KEEP_CROFT = 6;
+
 export type CaravanPhase = 'muster' | 'out' | 'trade' | 'back';
+
+/** A telegraphed ambush: the brush stirs at `spots` from `from`, and the pack rises there at `at`. */
+export interface Telegraph {
+  from: number;
+  at: number;
+  spots: [number, number][];
+  def: MonsterDef;
+  level: number;
+  zone: number;
+}
 
 export interface Caravan {
   slot: number;
@@ -71,6 +112,20 @@ export interface Caravan {
   lastHit: number;
   /** Escorts' last raider seen (for the chat). */
   mob: string;
+  /** Caravans 2: 'stockade' runs the outpost road to Sallowmere Stockade and back; 'far' a zone's far end. */
+  dest: 'far' | 'stockade';
+  /** Town goods bought at the gate (a stockade trip unloads them at the factor), and the fen load it brings home. */
+  cargo: { mat: string; qty: number } | null;
+  load: { mat: string; qty: number }[];
+  /** Turned back for town on the way out. */
+  turned: boolean;
+  /** The ambush the brush is telegraphing, if any (the wagon halts meanwhile). */
+  tele: Telegraph | null;
+  /** Seconds on the road, the player's seconds beside it, and damage dealt to its fallen raiders (the player's, all). */
+  rolled: number;
+  pNear: number;
+  pDmg: number;
+  raidDmg: number;
 }
 
 interface CaravanRuntime {
@@ -78,9 +133,13 @@ interface CaravanRuntime {
   cv: Caravan | null;
   tick: number;
   stragglers: { m: Monster; until: number }[];
-  /** Trips that arrived / were plundered since load (tests and curiosity). */
+  /** Live trips that arrived / were plundered since load (tests and curiosity); Caravans 2: unloads at the stockade, turns. */
   arrived: number;
   plundered: number;
+  unloaded: number;
+  turned: number;
+  /** Caravans 2: trips resolved by the offline catch-up (arrived, plundered). */
+  coarse: { arrived: number; plundered: number };
 }
 
 const RUNTIME = new WeakMap<Game, CaravanRuntime>();
@@ -88,7 +147,7 @@ const RUNTIME = new WeakMap<Game, CaravanRuntime>();
 export function caravanRuntime(g: Game): CaravanRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { done: Math.floor(g.now / CV_SLOT) - 1, cv: null, tick: 0, stragglers: [], arrived: 0, plundered: 0 };
+    rt = { done: Math.floor(g.now / CV_SLOT) - 1, cv: null, tick: 0, stragglers: [], arrived: 0, plundered: 0, unloaded: 0, turned: 0, coarse: { arrived: 0, plundered: 0 } };
     // a slot whose muster is already well past is not replayed after a load
     if (g.now > slotStart(g.s.seed, rt.done + 1) + CV_MUSTER) rt.done++;
     RUNTIME.set(g, rt);
@@ -112,12 +171,18 @@ export function activeCaravan(g: Game): Caravan | null {
 }
 
 /** The next caravan's muster time and destination (for the UI). */
-export function nextCaravan(g: Game): { zone: number; at: number } {
+export function nextCaravan(g: Game): { zone: number; at: number; stockade: boolean } {
   const rt = caravanRuntime(g);
   let slot = Math.max(rt.done + 1, Math.floor(g.now / CV_SLOT));
   while (slotStart(g.s.seed, slot) + CV_MUSTER < g.now) slot++;
-  return { zone: slotZone(slot), at: slotStart(g.s.seed, slot) };
+  return { zone: slotZone(slot), at: slotStart(g.s.seed, slot), stockade: toStockade(g.world, slot) };
 }
+
+/** Caravans 2: the Mirefen's turn of the rotation runs the road to Sallowmere Stockade (when the world has one). */
+export const toStockade = (w: World, slot: number): boolean => slotZone(slot) === 2 && !!stockadeRoute(w);
+
+/** Where a caravan is bound, for the chat and its tag. */
+export const caravanDest = (cv: Caravan): string => (cv.dest === 'stockade' ? OUTPOST_NAME : ZONES[cv.zone].name);
 
 // ------------------------------------------------------------------ roads
 
@@ -189,6 +254,51 @@ export function caravanRoute(w: World, zone: number, r: RNG): [number, number][]
   return path.reverse();
 }
 
+const STOCK_ROUTES = new WeakMap<World, [number, number][] | null>();
+/**
+ * Caravans 2: the outpost's road (outpost.ts, road-preferring) from the town's edge to the stockade's gate: it starts
+ * on the last tile inside the walls, like the other trips at the gate, and stops in the gateway (the wagon unloads
+ * there for the factor). Null without an outpost. Cached per world.
+ */
+export function stockadeRoute(w: World): [number, number][] | null {
+  if (STOCK_ROUTES.has(w)) return STOCK_ROUTES.get(w)!;
+  const r = outpostRoute(w);
+  let out: [number, number][] | null = null;
+  if (r && r.path.length) {
+    const all: [number, number][] = [r.from, ...r.path];
+    let s = 0;
+    for (let k = 0; k < all.length; k++) if (w.zoneAt(all[k][0], all[k][1]) === 0) s = k;
+    let e = all.length - 1;
+    for (let k = s; k < all.length; k++)
+      if (w.inOutpost(all[k][0] + 0.5, all[k][1] + 0.5)) {
+        e = k;
+        break;
+      }
+    out = e - s >= 12 ? all.slice(s, e + 1) : null;
+  }
+  STOCK_ROUTES.set(w, out);
+  return out;
+}
+
+/** Wild ground an ambush may come from: not the town, the stockade or the croft, nor near the last two. */
+function wildSpot(g: Game, x: number, y: number): boolean {
+  const w = g.world;
+  if (w.zoneAt(x, y) === 0 || w.safeAt(x, y)) return false;
+  const o = w.outpost;
+  if (o && Math.hypot(x - (o.bx + o.w / 2), y - (o.by + o.h / 2)) < KEEP_OUTPOST) return false;
+  const c = w.croft;
+  return !(c && x > c.bx - KEEP_CROFT && x < c.bx + c.w + KEEP_CROFT && y > c.by - KEEP_CROFT && y < c.by + c.h + KEEP_CROFT);
+}
+
+/** The route index nearest to `f` of its length that lies on wild ground (an ambush point). */
+export function ambushIndex(g: Game, route: [number, number][], f: number): number {
+  const n = route.length;
+  const i0 = Math.max(1, Math.min(n - 2, Math.floor(n * f)));
+  for (let k = 0; k < n; k++)
+    for (const i of k ? [i0 - k, i0 + k] : [i0]) if (i >= 1 && i <= n - 2 && wildSpot(g, route[i][0] + 0.5, route[i][1] + 0.5)) return i;
+  return i0;
+}
+
 // ------------------------------------------------------------------ live
 
 /** Hook from Game.worldTick. */
@@ -219,14 +329,16 @@ export function startCaravan(g: Game, slot: number): Caravan | null {
   if (rt.cv) return null;
   const r = slotRng(g.s.seed ^ 0x51ed, slot);
   let zone = slotZone(slot);
-  let route = caravanRoute(g.world, zone, r);
+  const stock = toStockade(g.world, slot);
+  let route = stock ? stockadeRoute(g.world) : caravanRoute(g.world, zone, r);
   if (!route || route.length < 12) (zone = 1), (route = caravanRoute(g.world, 1, r));
   if (!route || route.length < 12) return null;
-  const z = ZONES[zone];
-  const level = Math.round((z.minLevel + z.maxLevel) / 2);
+  const level = zoneLevel(zone);
   const st = monsterStats(level, { hpMul: 1, dmgMul: 1 });
   const [x, y] = route[0];
   const goods = zoneGoods(g, zone);
+  const dest = stock && zone === 2 ? 'stockade' : 'far';
+  const [outF, backF] = dest === 'stockade' ? [STOCK_OUT, STOCK_BACK] : [AMBUSH_OUT, AMBUSH_BACK];
   const cv: Caravan = {
     slot,
     zone,
@@ -242,18 +354,58 @@ export function startCaravan(g: Game, slot: number): Caravan | null {
     face: 1,
     goods,
     raiders: [],
-    ambushes: [...AMBUSH_OUT.map((f) => Math.floor(route!.length * f)), ...AMBUSH_BACK.map((f) => -Math.max(1, Math.floor(route!.length * f)))],
+    ambushes: [...outF.map((f) => ambushIndex(g, route!, f)), ...backF.map((f) => -ambushIndex(g, route!, f))],
     sprung: 0,
     droverAt: 0,
     lastHit: -99,
     mob: 'raider',
+    dest,
+    cargo: null,
+    load: dest === 'stockade' ? fenLoad(goods, r) : [],
+    turned: false,
+    tele: null,
+    rolled: 0,
+    pNear: 0,
+    pDmg: 0,
+    raidDmg: 0,
   };
   rt.cv = cv;
-  g.say('', `A ${CARAVAN_NAME} is mustering at the gate, bound for ${z.name}. Guards wanted! (Level ${level})`, 'event', CARAVAN_COLOR);
-  g.toast(`A caravan musters at the gate, bound for ${z.name}.`, CARAVAN_COLOR);
+  const where = caravanDest(cv);
+  g.say('', `A ${CARAVAN_NAME} is mustering at the gate, bound for ${where}. Guards wanted! (Level ${level})`, 'event', CARAVAN_COLOR);
+  g.toast(`A caravan musters at the gate, bound for ${where}.`, CARAVAN_COLOR);
   buyCargo(g, cv);
   callEscorts(g, cv);
   return cv;
+}
+
+/** A caravan's level: the middle of its zone's band. */
+const zoneLevel = (zone: number) => Math.round((ZONES[zone].minLevel + ZONES[zone].maxLevel) / 2);
+
+/** What the stockade's reed-cutters and trappers send home with a wagon: two fen goods, a few of each. */
+function fenLoad(goods: string[], r: RNG): { mat: string; qty: number }[] {
+  const out: { mat: string; qty: number }[] = [];
+  const pool = [...goods];
+  for (let k = 0; k < 2 && pool.length; k++) out.push({ mat: pool.splice(r.int(0, pool.length - 1), 1)[0], qty: 4 + r.int(0, 3) });
+  return out;
+}
+
+/**
+ * Caravans 2: goods put up on the order book as the caravan's sell orders (the factor's book and the post's are one), at
+ * their going price (never under 85% of their worth, nor over 2.5x). Bids at or over it fill at once; the rest rests
+ * until it sells or expires (an unsold crate goes back to the factor's stores). Returns the units put up.
+ */
+export function listGoods(g: Game, mat: string, qty: number): number {
+  const def = MAT[mat];
+  if (!def || !(qty > 0)) return 0;
+  const going = avgPrice(g.s.market, mat, g.now, 3600);
+  const price = Math.round(Math.max(def.baseValue * 0.85, Math.min(def.baseValue * 2.5, going)) * 10) / 10;
+  placeOrder(g.s.market, g.settlement, g.now, CARAVAN_REF, 'sell', mat, price, qty);
+  return qty;
+}
+
+/** Game.credit hook: a buyer paid for the caravan's goods; the money goes home with the factor (a sink). */
+export function caravanSale(g: Game, gold: number) {
+  if (gold > 0 && Number.isFinite(gold)) g.ledger('out', 'caravan goods', gold);
 }
 
 /** Materials gathered in a zone (its gathering nodes' yields). */
@@ -286,6 +438,7 @@ function buyCargo(g: Game, cv: Caravan) {
   const got = placeOrder(g.s.market, s, g.now, CARAVAN_REF, 'buy', mat, limit, qty, false);
   const spent = limit * qty - refunded;
   if (got > 0 && spent > 0) g.ledger('in', 'caravan trade', spent);
+  if (got > 0) cv.cargo = { mat, qty: got };
 }
 
 function agentSay(g: Game, a: AgentState, lines: string[], vars: Record<string, string>, delay = 0) {
@@ -326,7 +479,7 @@ function callEscorts(g: Game, cv: Caravan) {
     if (joined.length >= MAX_ESCORTS - 1) break;
     if (g.sim.r.chance(JOIN[a.personality] ?? 0.3)) (assign(g, a), joined.push(a));
   }
-  if (joined.length) agentSay(g, joined[0], CARAVAN_LINES.call, { zone: ZONES[cv.zone].name }, g.sim.r.range(0.5, 2));
+  if (joined.length) agentSay(g, joined[0], CARAVAN_LINES.call, { zone: caravanDest(cv) }, g.sim.r.range(0.5, 2));
 }
 
 /** Hook from Sim.chooseTask: an adventurer picking a new task may join the guards while the wagon is near. */
@@ -339,25 +492,55 @@ export function caravanCall(g: Game, a: AgentState): boolean {
   return true;
 }
 
+/** Bank a fallen (or leftover) raider's damage taken: the player's and everyone's (playerShare). */
+function bank(cv: Caravan, m: Monster) {
+  for (const [k, v] of m.contrib) {
+    cv.raidDmg += v;
+    if (k === 'player') cv.pDmg += v;
+  }
+}
+
+/**
+ * The player's share of a trip, 0..1: the part of its time on the road they walked beside it, plus their part of the
+ * damage dealt to its raiders (those still up included).
+ */
+export function playerShare(cv: Caravan): number {
+  let pd = cv.pDmg;
+  let all = cv.raidDmg;
+  for (const m of cv.raiders)
+    for (const [k, v] of m.contrib) {
+      all += v;
+      if (k === 'player') pd += v;
+    }
+  const near = cv.rolled > 0 ? cv.pNear / cv.rolled : 0;
+  return Math.max(0, Math.min(1, near + (all > 0 ? pd / all : 0)));
+}
+
 function liveCaravan(g: Game, rt: CaravanRuntime, cv: Caravan, dt: number) {
   const now = g.now;
-  for (let k = cv.raiders.length - 1; k >= 0; k--) if (cv.raiders[k].dead) cv.raiders.splice(k, 1);
+  for (let k = cv.raiders.length - 1; k >= 0; k--) if (cv.raiders[k].dead) bank(cv, cv.raiders.splice(k, 1)[0]);
   if (cv.hp <= 0) return plunder(g, rt, cv);
+  if (cv.phase !== 'muster' && dt > 0) {
+    cv.rolled += dt;
+    const p = g.p;
+    if (!g.delve && p.hp > 0 && dist(p.x, p.y, cv.x, cv.y) <= ESCORT_RANGE) cv.pNear += dt;
+  }
   // move along the road
   if (cv.phase === 'muster' || cv.phase === 'trade') {
     if (now >= cv.until) {
       if (cv.phase === 'muster') {
         cv.phase = 'out';
-        g.say('', `The caravan rolls out of the gate toward ${ZONES[cv.zone].name}.`, 'event', CARAVAN_COLOR);
+        g.say('', `The caravan rolls out of the gate toward ${caravanDest(cv)}.`, 'event', CARAVAN_COLOR);
       } else {
         cv.phase = 'back';
         cv.i = cv.route.length - 2;
-        g.say('', `The caravan has traded in ${ZONES[cv.zone].name} and turns for home.`, 'event', CARAVAN_COLOR);
+        if (cv.dest === 'stockade') g.say('', `The caravan leaves ${OUTPOST_NAME} for home, loaded with fen goods.`, 'event', CARAVAN_COLOR);
+        else g.say('', `The caravan has traded in ${ZONES[cv.zone].name} and turns for home.`, 'event', CARAVAN_COLOR);
       }
     }
   } else {
-    // the oxen won't walk into a fight: the wagon halts while raiders are on it
-    const held = cv.raiders.some((m) => !m.dead && m.target === CARAVAN_REF && dist(m.x, m.y, cv.x, cv.y) < 2.2);
+    // the oxen won't walk into a fight: the wagon halts while raiders are on it, or while the brush ahead stirs
+    const held = !!cv.tele || cv.raiders.some((m) => !m.dead && m.target === CARAVAN_REF && dist(m.x, m.y, cv.x, cv.y) < 2.2);
     let step = held ? 0 : CV_SPEED * dt;
     while (step > 0) {
       const t = cv.route[cv.i];
@@ -378,15 +561,25 @@ function liveCaravan(g: Game, rt: CaravanRuntime, cv: Caravan, dt: number) {
       if (cv.phase === 'out' && cv.i >= cv.route.length) {
         cv.phase = 'trade';
         cv.until = now + CV_TRADE;
+        if (cv.dest === 'stockade') unload(g, rt, cv);
         break;
       }
       if (cv.phase === 'back' && cv.i < 0) return arrive(g, rt, cv);
     }
-    // a raider pack springs from the brush at the next ambush point
-    while (cv.sprung < cv.ambushes.length && (cv.ambushes[cv.sprung] > 0 ? cv.phase === 'out' && cv.i >= cv.ambushes[cv.sprung] : cv.phase === 'back' && cv.i <= -cv.ambushes[cv.sprung])) {
-      cv.sprung++;
-      ambush(g, cv);
+    // a few tiles short of the next ambush point the brush stirs (telegraphed); the pack rises a moment later
+    if (cv.tele) {
+      if (now >= cv.tele.at) {
+        const t = cv.tele;
+        cv.tele = null;
+        cv.sprung++;
+        ambush(g, cv, t);
+      }
+    } else if (cv.sprung < cv.ambushes.length) {
+      const a = cv.ambushes[cv.sprung];
+      if (a > 0 ? cv.phase === 'out' && cv.i >= a - TELE_LEAD : cv.phase === 'back' && cv.i <= -a + TELE_LEAD) telegraph(g, cv, Math.abs(a));
     }
+    // hard pressed on the way out: the drovers turn for home
+    if (cv.phase === 'out' && cv.hp < cv.maxHp * TURN_AT && cv.raiders.some((m) => !m.dead && m.target === CARAVAN_REF)) turnBack(g, rt, cv);
   }
   if (now < rt.tick) return;
   rt.tick = now + 1;
@@ -395,29 +588,53 @@ function liveCaravan(g: Game, rt: CaravanRuntime, cv: Caravan, dt: number) {
   drovers(g, cv);
 }
 
-/** Sprinkle a raider pack of the local monsters just off the road ahead. */
-function ambush(g: Game, cv: Caravan) {
+/**
+ * The brush stirs ahead: pick the local pack (the zone's nearest haunt to the ambush point, a little above its usual
+ * strength: the far ambushes are the dangerous ones) and the tiles off the road it will rise from; the wagon halts
+ * until it does. No wild ground there: no ambush.
+ */
+function telegraph(g: Game, cv: Caravan, at: number) {
   const w = g.world;
-  const z = w.zoneAt(cv.x, cv.y);
-  if (z === 0) return;
-  const sps = w.spawners.filter((s) => w.zoneAt(s.x, s.y) === z && !s.def.campOnly);
-  if (!sps.length) return;
-  const sp = sps.reduce((a, b) => (dist(a.x, a.y, cv.x, cv.y) <= dist(b.x, b.y, cv.x, cv.y) ? a : b));
-  const n = 2 + (cv.zone >= 3 ? 1 : 0) + (g.r.chance(0.4) ? 1 : 0);
-  // the local monsters, a little above their usual strength: the far ambushes are the dangerous ones
-  const level = sp.level + 2;
-  for (let k = 0; k < n; k++) {
-    const t = w.randomTileInZone(g.r, z, { x: cv.x, y: cv.y, rad: 5 }) ?? [Math.floor(cv.x), Math.floor(cv.y)];
-    const m = g.spawnLoose({ ...sp.def, behavior: undefined }, level, t[0] + 0.5, t[1] + 0.5);
+  const [ax, ay] = cv.route[Math.max(0, Math.min(cv.route.length - 1, at))];
+  const z = w.zoneAt(ax, ay);
+  const sps = z === 0 ? [] : w.spawners.filter((s) => w.zoneAt(s.x, s.y) === z && !s.def.campOnly);
+  const spots: [number, number][] = [];
+  if (sps.length) {
+    const n = 2 + (cv.zone >= 3 ? 1 : 0) + (g.r.chance(0.4) ? 1 : 0);
+    for (let k = 0; k < 60 && spots.length < n; k++) {
+      const ang = g.r.range(0, Math.PI * 2);
+      const d = g.r.range(2, 4.5);
+      const x = Math.floor(ax + 0.5 + Math.cos(ang) * d);
+      const y = Math.floor(ay + 0.5 + Math.sin(ang) * d);
+      if (!w.inBounds(x, y) || !w.walkable(x, y) || w.zoneAt(x, y) !== z || !w.reach[w.idx(x, y)] || !wildSpot(g, x + 0.5, y + 0.5)) continue;
+      if (dist(x + 0.5, y + 0.5, cv.x, cv.y) < 2.5 || spots.some(([sx, sy]) => sx === x && sy === y)) continue;
+      spots.push([x, y]);
+    }
+  }
+  if (!spots.length) {
+    cv.sprung++;
+    return;
+  }
+  const sp = sps.reduce((a, b) => (dist(a.x, a.y, ax, ay) <= dist(b.x, b.y, ax, ay) ? a : b));
+  cv.tele = { from: g.now, at: g.now + TELE_TIME, spots, def: sp.def, level: sp.level + 2, zone: z };
+  const p = g.p;
+  if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 20) g.toast('The oxen balk: something moves in the brush ahead of the caravan!', AMBUSH_COLOR);
+}
+
+/** The telegraphed pack rises from the brush and falls on the wagon. */
+function ambush(g: Game, cv: Caravan, t: Telegraph) {
+  const { def, level, zone: z } = t;
+  for (const [x, y] of t.spots) {
+    const m = g.spawnLoose({ ...def, behavior: undefined }, level, x + 0.5, y + 0.5);
     m.target = CARAVAN_REF;
     cv.raiders.push(m);
   }
-  cv.mob = sp.def.name;
-  g.say('', `${/^[aeiou]/i.test(sp.def.name) ? 'An' : 'A'} ${sp.def.name} pack falls on the caravan in ${ZONES[z].name}!`, 'event', '#ff9a6a');
+  cv.mob = def.name;
+  g.say('', `${/^[aeiou]/i.test(def.name) ? 'An' : 'A'} ${def.name} pack falls on the caravan in ${ZONES[z].name}!`, 'event', '#ff9a6a');
   const es = escorts(g);
-  if (es.length) agentSay(g, g.sim.r.pick(es), CARAVAN_LINES.ambush, { mobs: plural(sp.def.name) }, g.sim.r.range(0.3, 1));
+  if (es.length) agentSay(g, g.sim.r.pick(es), CARAVAN_LINES.ambush, { mobs: plural(def.name) }, g.sim.r.range(0.3, 1));
   const p = g.p;
-  if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 14) g.toast(`Raiders on the caravan! ${plural(sp.def.name)} from the brush.`, '#ff9a6a');
+  if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 14) g.toast(`Raiders on the caravan! ${plural(def.name)} from the brush.`, '#ff9a6a');
 }
 
 /** Local monsters wandering close to the wagon smell the cargo. */
@@ -490,8 +707,44 @@ export function caravanPos(g: Game): { x: number; y: number } | null {
   return cv && cv.hp > 0 && cv.phase !== 'muster' ? cv : null;
 }
 
+/** On the way out, hard pressed: the drovers turn the wagon for home (no more ambushes; half pay, no goods). */
+function turnBack(g: Game, rt: CaravanRuntime, cv: Caravan) {
+  rt.turned++;
+  cv.turned = true;
+  cv.phase = 'back';
+  cv.i = Math.max(0, cv.i - 1);
+  cv.tele = null;
+  cv.sprung = cv.ambushes.length;
+  const where = caravanDest(cv);
+  g.say('', `Hard pressed by ${plural(cv.mob)}, the caravan turns back for Brindlehollow short of ${where}!`, 'event', AMBUSH_COLOR);
+  const p = g.p;
+  if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 16) g.toast('The caravan turns back! Get it home.', AMBUSH_COLOR);
+  const es = escorts(g);
+  if (es.length) agentSay(g, g.sim.r.pick(es), CARAVAN_LINES.turn, { mobs: plural(cv.mob), zone: where }, g.sim.r.range(0.4, 1.2));
+}
+
+/** A stockade trip at the gate: the town cargo goes up on the factor's book (the realm's one book). */
+function unload(g: Game, rt: CaravanRuntime, cv: Caravan) {
+  rt.unloaded++;
+  const c = cv.cargo;
+  const n = c ? listGoods(g, c.mat, c.qty) : 0;
+  cv.cargo = null;
+  g.say('', n && c ? `The caravan has reached ${OUTPOST_NAME}: ${n} ${MAT[c.mat].name} go up on the factor's book.` : `The caravan has reached ${OUTPOST_NAME} and loads fen goods for home.`, 'event', CARAVAN_COLOR);
+  const es = escorts(g).filter((a) => dist(a.x, a.y, cv.x, cv.y) < ESCORT_RANGE + 3);
+  if (es.length) agentSay(g, g.sim.r.pick(es), CARAVAN_LINES.stockade, { zone: OUTPOST_SHORT }, g.sim.r.range(1, 2.5));
+}
+
+/** A rare piece of gear (rare at least): the caravan master's thanks now and then. */
+function rareFind(r: RNG, ilvl: number, mf: number): Item {
+  const base = r.weighted(BASES, (b) => (b.slot === 'ring' || b.slot === 'amulet' ? 0.5 : 1));
+  const rarity = Math.max(2, rollRarity(r, mf, 1)) as Rarity;
+  const tier = base.slot === 'ring' || base.slot === 'amulet' ? 0 : tierForIlvl(ilvl);
+  return makeItem(r, base.id, tier, ilvl, rarity);
+}
+
 function endTrip(g: Game, rt: CaravanRuntime, cv: Caravan) {
   rt.cv = null;
+  cv.tele = null;
   for (const m of g.monsters) if (!m.dead && m.target === CARAVAN_REF) m.target = null;
   for (const m of cv.raiders) if (!m.dead) rt.stragglers.push({ m, until: g.now + LINGER });
   for (const a of g.sim.agents)
@@ -506,38 +759,63 @@ export const guardPay = (level: number) => monsterStats(level, { hpMul: 1, dmgMu
 
 function arrive(g: Game, rt: CaravanRuntime, cv: Caravan) {
   rt.arrived++;
-  const zn = ZONES[cv.zone].name;
-  const pay = guardPay(cv.level);
+  const zn = caravanDest(cv);
+  // a turned-back wagon pays its guards half for bringing it home, and has no goods to share
+  const pay = guardPay(cv.level) * (cv.turned ? 0.5 : 1);
   const guards = escorts(g).filter((a) => a.hp > 0 && dist(a.x, a.y, cv.x, cv.y) <= ESCORT_RANGE);
   const p = g.p;
   const playerHere = !g.delve && p.hp > 0 && dist(p.x, p.y, cv.x, cv.y) <= ESCORT_RANGE;
   const n = guards.length + (playerHere ? 1 : 0);
-  g.say('', `The caravan from ${zn} rolls through the gate${n ? `, ${n} guard${n === 1 ? '' : 's'} at its side` : ''}. ${zn} goods are in town.`, 'event', CARAVAN_COLOR);
+  const side = n ? `, ${n} guard${n === 1 ? '' : 's'} at its side` : '';
+  if (cv.turned) g.say('', `The caravan limps back through the gate${side}, turned back short of ${zn}.`, 'event', CARAVAN_COLOR);
+  else if (cv.dest === 'stockade') {
+    // the fen load goes up on the Trading Post's book
+    const put = cv.load.map((l) => ({ l, n: listGoods(g, l.mat, l.qty) })).filter((x) => x.n > 0);
+    const what = put.map((x) => `${x.n} ${MAT[x.l.mat].name}`).join(' and ');
+    g.say('', `The caravan from ${zn} rolls through the gate${side}.${what ? ` ${what} go up on the Trading Post's book.` : ''}`, 'event', CARAVAN_COLOR);
+  } else g.say('', `The caravan from ${zn} rolls through the gate${side}. ${zn} goods are in town.`, 'event', CARAVAN_COLOR);
   const good = cv.goods[cv.slot % cv.goods.length];
-  const qty = 2 + Math.min(3, cv.zone);
-  if (playerHere) {
-    const gold = Math.round(pay * g.r.range(0.9, 1.1));
+  const qty = cv.turned ? 0 : 2 + Math.min(3, cv.zone);
+  // the player's part: time beside it on the road and their share of the raiders' damage (wherever they stand now)
+  const share = playerShare(cv);
+  if (share >= MIN_SHARE) {
+    const gold = Math.max(1, Math.round(pay * (0.25 + 0.75 * share) * g.r.range(0.9, 1.1)));
     g.credit('player', gold, 'caravan');
     g.ledger('in', 'caravan', gold);
-    g.giveMat('player', good, qty);
-    g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1;
-    g.say('', `The caravan master pays you ${gold}g and ${qty} ${MAT[good].name} for your guard.`, 'loot', CARAVAN_COLOR);
-    g.toast(`Caravan home safe! +${gold}g`, CARAVAN_COLOR);
+    if (qty) g.giveMat('player', good, qty);
+    if (!cv.turned) g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1;
+    const pct = Math.round(share * 100);
+    g.say('', `The caravan master pays you ${gold}g${qty ? ` and ${qty} ${MAT[good].name}` : ''} for your guard (your share: ${pct}%).`, 'loot', CARAVAN_COLOR);
+    g.toast(cv.turned ? `Caravan brought home! +${gold}g` : `Caravan home safe! +${gold}g`, CARAVAN_COLOR);
+    if (!cv.turned && g.r.chance(0.03 + 0.07 * share)) {
+      const it = rareFind(g.r, cv.level + 2, g.stats.magicFind);
+      g.giveItem('player', it);
+      g.say('', `...and presses a ${it.name} into your hands: "Found it in a crate nobody claimed."`, 'loot', CARAVAN_COLOR);
+    }
     g.emit('gold');
   }
   for (const a of guards) {
     const gold = Math.round(pay * g.sim.r.range(0.9, 1.1));
     a.gold += gold;
     g.ledger('in', 'caravan', gold);
-    a.bag[good] = (a.bag[good] ?? 0) + qty;
-    g.sim.recordDeed(a, `Guarded the caravan to ${zn} and back.`);
+    if (qty) a.bag[good] = (a.bag[good] ?? 0) + qty;
+    if (!cv.turned && g.sim.r.chance(0.04)) g.giveItem(a.id, rareFind(g.sim.r, cv.level + 2, 0));
+    g.sim.recordDeed(a, cv.turned ? `Brought the caravan home, turned back short of ${zn}.` : `Guarded the caravan to ${zn} and back.`);
   }
-  if (guards.length) agentSay(g, g.sim.r.pick(guards), CARAVAN_LINES.arrive, { zone: zn }, g.sim.r.range(1, 3));
+  if (guards.length && !cv.turned) agentSay(g, g.sim.r.pick(guards), CARAVAN_LINES.arrive, { zone: zn }, g.sim.r.range(1, 3));
   endTrip(g, rt, cv);
+}
+
+/** What the wagon carries at the moment (its crates spill these): the town cargo out, the fen load (or zone goods) home. */
+function cargoNow(cv: Caravan): string[] {
+  if (cv.phase !== 'back' && cv.cargo) return [cv.cargo.mat];
+  if (cv.phase === 'back' && cv.load.length && !cv.turned) return cv.load.map((l) => l.mat);
+  return cv.goods;
 }
 
 function plunder(g: Game, rt: CaravanRuntime, cv: Caravan) {
   rt.plundered++;
+  const spill = cargoNow(cv);
   const zn = ZONES[g.world.zoneAt(cv.x, cv.y)]?.name ?? 'the wilds';
   g.say('', `The caravan has been plundered by ${plural(cv.mob)} in ${zn}! Its crates spill across the road.`, 'event', '#ff7a5a');
   g.addFx('death', cv.x, cv.y, '#8a6a40');
@@ -546,14 +824,14 @@ function plunder(g: Game, rt: CaravanRuntime, cv: Caravan) {
   const p = g.p;
   if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 16) {
     for (let k = 0; k < crates; k++) {
-      const id = cv.goods[k % cv.goods.length];
+      const id = spill[k % spill.length];
       g.dropLoot(cv.x + g.r.range(-1.2, 1.2), cv.y + g.r.range(-1, 1), { kind: 'mat', id, qty: g.r.int(1, 2) }, 0);
     }
     g.toast('The caravan is lost! Its crates lie on the road.', '#ff7a5a');
   }
   const near = g.sim.agents.filter((a) => a.online && a.hp > 0 && dist(a.x, a.y, cv.x, cv.y) < 10);
   for (const a of near) {
-    const id = cv.goods[g.sim.r.int(0, cv.goods.length - 1)];
+    const id = spill[g.sim.r.int(0, spill.length - 1)];
     a.bag[id] = (a.bag[id] ?? 0) + 1;
     if (a.task.ref === CARAVAN_REF) g.sim.recordDeed(a, `Lost the caravan to ${plural(cv.mob)} in ${zn}.`);
   }
@@ -563,17 +841,80 @@ function plunder(g: Game, rt: CaravanRuntime, cv: Caravan) {
   endTrip(g, rt, cv);
 }
 
-/** Hook from Sim.catchUp: a trip under way ends quietly and missed slots are skipped (no offline caravans). */
+/**
+ * Hook from Sim.catchUp (each coarse step): a trip under way, then each muster missed meanwhile, resolves coarsely:
+ * it arrives (guards paid as live, a stockade trip's goods put up on the book) or is plundered, the odds rising with
+ * the guards who would have walked with it (a trip under way keeps its own guards and its damage). Nothing is said.
+ */
 export function caravanCoarse(g: Game) {
   const rt = caravanRuntime(g);
-  if (rt.cv) {
-    for (const m of rt.cv.raiders) m.dead = true;
-    rt.cv.raiders = [];
-    endTrip(g, rt, rt.cv);
+  const cv = rt.cv;
+  if (cv) {
+    for (const m of cv.raiders) bank(cv, m);
+    for (const m of cv.raiders) m.dead = true;
+    cv.raiders = [];
+    coarseTrip(g, rt, cv.slot, cv);
+    endTrip(g, rt, cv);
   }
   for (const s of rt.stragglers) s.m.dead = true;
   rt.stragglers = [];
-  rt.done = Math.max(rt.done, Math.floor(g.now / CV_SLOT));
+  for (let k = 0; k < 400 && slotStart(g.s.seed, rt.done + 1) + CV_MUSTER <= g.now; k++) coarseTrip(g, rt, ++rt.done, null);
+}
+
+/** One trip, resolved coarsely (see caravanCoarse). */
+function coarseTrip(g: Game, rt: CaravanRuntime, slot: number, cv: Caravan | null) {
+  const sim = g.sim;
+  const zone = cv?.zone ?? slotZone(slot);
+  const stock = cv ? cv.dest === 'stockade' : toStockade(g.world, slot);
+  const level = cv?.level ?? zoneLevel(zone);
+  const zn = stock ? OUTPOST_NAME : ZONES[zone].name;
+  let guards: AgentState[];
+  if (cv) guards = escorts(g).filter((a) => a.hp > 0);
+  else {
+    guards = [];
+    const all = g.s.agents;
+    const n = all.length;
+    const at = n ? sim.r.int(0, n - 1) : 0;
+    for (let k = 0; k < n && guards.length < MAX_ESCORTS - 1; k++) {
+      const a = all[(at + k) % n];
+      if (a.online && sim.combatLevel(a) >= level - 6 && sim.r.chance((JOIN[a.personality] ?? 0.3) * 0.5)) guards.push(a);
+    }
+  }
+  const odds = Math.min(0.95, 0.3 + 0.16 * guards.length) * (cv ? Math.max(0.35, cv.hp / cv.maxHp) : 1);
+  if (!sim.r.chance(odds)) {
+    rt.coarse.plundered++;
+    const sps = g.world.spawners.filter((s) => g.world.zoneAt(s.x, s.y) === zone && !s.def.campOnly);
+    const mob = cv && cv.mob !== 'raider' ? cv.mob : sps.length ? sim.r.pick(sps).def.name : 'raider';
+    for (const a of guards) sim.recordDeed(a, `Lost the caravan to ${plural(mob)} in ${ZONES[zone].name}.`);
+    return;
+  }
+  rt.coarse.arrived++;
+  const turned = !!cv?.turned;
+  const pay = guardPay(level) * (turned ? 0.5 : 1);
+  const goods = cv?.goods ?? zoneGoods(g, zone);
+  const good = goods[slot % goods.length];
+  const qty = turned ? 0 : 2 + Math.min(3, zone);
+  for (const a of guards) {
+    const gold = Math.round(pay * sim.r.range(0.9, 1.1));
+    a.gold += gold;
+    g.ledger('in', 'caravan', gold);
+    if (qty) a.bag[good] = (a.bag[good] ?? 0) + qty;
+    sim.recordDeed(a, turned ? `Brought the caravan home, turned back short of ${zn}.` : `Guarded the caravan to ${zn} and back.`);
+  }
+  if (stock && !turned) {
+    // the town cargo at the factor (a trip still on its way out), then the fen load at the post
+    if (cv?.cargo && cv.phase !== 'back') listGoods(g, cv.cargo.mat, cv.cargo.qty);
+    for (const l of cv?.load ?? fenLoad(goods, slotRng(g.s.seed ^ 0x51ed, slot))) listGoods(g, l.mat, l.qty);
+  }
+  // a trip the player was guarding when they stepped away still pays their share
+  const share = cv ? playerShare(cv) : 0;
+  if (share >= MIN_SHARE) {
+    const gold = Math.max(1, Math.round(pay * (0.25 + 0.75 * share)));
+    g.credit('player', gold, 'caravan');
+    g.ledger('in', 'caravan', gold);
+    if (!turned) g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1;
+    g.system(`While you were away, the caravan you guarded made it home: the master left you ${gold}g (your share: ${Math.round(share * 100)}%).`, CARAVAN_COLOR);
+  }
 }
 
 /** Chronicle line from the guards' deeds (real events, saved with the adventurers). */
@@ -595,8 +936,26 @@ export function caravanStories(g: Game, since: number): string[] {
 
 /** One line for the wagon's name tag. */
 export function caravanLabel(g: Game, cv: Caravan): string {
-  const zn = ZONES[cv.zone].name;
-  const n = escorts(g).filter((a) => dist(a.x, a.y, cv.x, cv.y) < ESCORT_RANGE + 3).length + (!g.delve && dist(g.p.x, g.p.y, cv.x, cv.y) < ESCORT_RANGE ? 1 : 0);
-  const what = cv.phase === 'muster' ? `Mustering for ${zn}` : cv.phase === 'out' ? `Bound for ${zn}` : cv.phase === 'trade' ? `Trading in ${zn}` : 'Homeward';
+  const zn = caravanDest(cv);
+  const n = guardsNear(g, cv);
+  const what = cv.phase === 'muster' ? `Mustering for ${zn}` : cv.phase === 'out' ? `Bound for ${zn}` : cv.phase === 'trade' ? (cv.dest === 'stockade' ? `Unloading at ${OUTPOST_SHORT}` : `Trading in ${zn}`) : cv.turned ? 'Turned back' : 'Homeward';
   return `${what} · Lv ${cv.level} · ${n} guard${n === 1 ? '' : 's'}`;
+}
+
+/** Guards walking with the wagon (the player counted when beside it). */
+export function guardsNear(g: Game, cv: Caravan): number {
+  return escorts(g).filter((a) => dist(a.x, a.y, cv.x, cv.y) < ESCORT_RANGE + 3).length + (!g.delve && dist(g.p.x, g.p.y, cv.x, cv.y) < ESCORT_RANGE ? 1 : 0);
+}
+
+/** The ambush the brush is telegraphing around the live caravan, and how far along (0..1), or null. */
+export function caravanTelegraph(g: Game): { spots: [number, number][]; k: number } | null {
+  const t = RUNTIME.get(g)?.cv?.tele;
+  if (!t) return null;
+  return { spots: t.spots, k: Math.max(0, Math.min(1, (g.now - t.from) / Math.max(0.01, t.at - t.from))) };
+}
+
+/** What an adventurer guarding the caravan is doing (profile, hover tag), or null. */
+export function caravanDoing(g: Game, a: AgentState): string | null {
+  const cv = RUNTIME.get(g)?.cv;
+  return cv && a.task.ref === CARAVAN_REF ? `Guarding the caravan to ${caravanDest(cv)}` : null;
 }

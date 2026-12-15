@@ -56,3 +56,47 @@ export function caravanSprite(frame: number, flip: boolean, stripe = '#b84a3a'):
   const f = frame & 1;
   return fromMatrix(`caravan:${f}:${stripe}`, caravanRows(f), PAL(stripe), 'rgba(20,14,10,0.9)', flip);
 }
+
+/**
+ * Caravans 2: a telegraphed ambush on the ground (under feet; in 3D on the decal layer): where each raider will rise,
+ * the brush stirs in a dashed ring that fills as the moment comes, with a few blades of reed twitching in it.
+ */
+export function drawCaravanGround(ctx: CanvasRenderingContext2D, toScreen: (x: number, y: number) => [number, number], s: number, tele: { spots: [number, number][]; k: number }, t: number, color: string) {
+  const n = parseInt(color.slice(1), 16);
+  const rgb = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+  ctx.save();
+  tele.spots.forEach(([tx, ty], i) => {
+    const [sx, sy] = toScreen(tx + 0.5, ty + 0.5);
+    const rx = s * 0.62;
+    const ry = s * 0.34;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 10 + i * 1.7);
+    ctx.fillStyle = `rgba(${rgb},${0.1 + 0.08 * pulse})`;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(${rgb},0.32)`;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx * tele.k, ry * tele.k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${rgb},0.9)`;
+    ctx.lineWidth = Math.max(1.5, s * 0.06);
+    ctx.setLineDash([s * 0.18, s * 0.12]);
+    ctx.lineDashOffset = -t * s * 0.6;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // twitching reeds: three short strokes leaning one way then the other
+    ctx.setLineDash([]);
+    ctx.strokeStyle = `rgba(40,30,18,0.75)`;
+    ctx.lineWidth = Math.max(1, s * 0.05);
+    for (let k = -1; k <= 1; k++) {
+      const lean = Math.sin(t * 14 + i * 2 + k * 1.3) * s * 0.08;
+      const bx = sx + k * s * 0.16;
+      ctx.beginPath();
+      ctx.moveTo(bx, sy + ry * 0.2);
+      ctx.lineTo(bx + lean, sy - ry * 0.55);
+      ctx.stroke();
+    }
+  });
+  ctx.restore();
+}

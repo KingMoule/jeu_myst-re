@@ -17,7 +17,7 @@ import { seasonAt } from './game/seasons';
 import { T } from './game/world';
 import { dayPhase, daylight } from './render/daylight';
 import { mountPerf, newPerf, recordFrame } from './ui/perf';
-import { activeCaravan, startCaravan } from './game/caravans';
+import { activeCaravan, startCaravan, toStockade } from './game/caravans';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -434,7 +434,16 @@ async function boot() {
   (window as any).__ambience = ambience;
   (window as any).__ui = ui;
   // staging hook for headless screenshots (npm run shot --eval)
-  (window as any).__caravan = { start: (slot = Math.floor(g.now / 1800)) => !!startCaravan(g, slot), get: () => activeCaravan(g) };
+  (window as any).__caravan = {
+    start: (slot = Math.floor(g.now / 1800)) => !!startCaravan(g, slot),
+    get: () => activeCaravan(g),
+    // a trip down the stockade's road (the next slot in the rotation that runs it)
+    stockade: () => {
+      let s = Math.floor(g.now / 1800);
+      for (let k = 0; k < 9 && !toStockade(g.world, s); k++) s++;
+      return !!startCaravan(g, s);
+    },
+  };
 }
 
 boot();
