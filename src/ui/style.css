@@ -297,6 +297,9 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #chat .tabs button { min-height: 40px; padding: 0 var(--sp-5); font-size: var(--fs-md); }
   #ctx div { padding: 11px 14px; font-size: 14px; }
   input, select, textarea { font-size: 16px; }
+  input[type=checkbox] { width: 20px; height: 20px; vertical-align: -4px; margin-right: var(--sp-2); }
+  input[type=range] { height: 28px; }
+  .modal label { display: inline-block; padding: var(--sp-2) 0; }
   .cell:hover { border-color: #3a2c1c; }
 }
 
@@ -341,6 +344,11 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   .book { grid-template-columns: 1fr; }
   .modal { padding: var(--sp-6); }
   #bigmap canvas { width: calc(96 * var(--vw)); height: calc(96 * var(--vw)); }
+  /* tables fit 390px: tighter cells, secondary columns dropped (still in tooltips/profiles), wide ones scroll sideways */
+  td, th { padding-left: var(--sp-1); padding-right: var(--sp-1); }
+  .nx { display: none; }
+  .tscroll { overflow-x: auto; }
+  .tscroll th { position: static; white-space: nowrap; }
 }
 /* Tooltips 2: aligned value | stat grid for comparisons, a quiet key hint, a pinned (Shift) state */
 #tip .tip-deltas { display: grid; grid-template-columns: auto auto 1fr; column-gap: 5px; font-variant-numeric: tabular-nums; }
