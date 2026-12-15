@@ -1,12 +1,23 @@
 import { fmtDuration } from '../core/util';
 import { BOONS, MAT } from '../data/items';
-import { CLAIM_COST, CROFT_NAME, HOMEFIRE, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, type HomeStructId } from '../data/homestead';
+import { CLAIM_COST, CROFT_NAME, GARDEN_BEDS, HOMEFIRE, STALL_MAX, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, type HomeStructId } from '../data/homestead';
 import type { Game } from '../game/game';
 import {
   buildBlock,
   claimCroft,
   build,
   carterPrice,
+  clearStall,
+  gardenSeeds,
+  gardenView,
+  harvestBed,
+  harvestGarden,
+  setStallPrice,
+  sowAll,
+  sowBed,
+  STALL_GOODS,
+  stallSuggest,
+  stockStall,
   hangBlock,
   hangRack,
   haveForBuild,
@@ -31,7 +42,7 @@ import { countMat } from '../game/inventory';
 import { setBonusLine, setComplete, setCurios, setOnShelf, shelfBlock, shelfOf, shelfSlots, takeFromShelf } from '../game/lore';
 
 /** The croft's window: which part of it is shown (UI only). */
-let tab: 'build' | 'smoke' | 'store' | 'trophies' | 'curios' = 'build';
+let tab: 'build' | 'garden' | 'smoke' | 'store' | 'trophies' | 'curios' = 'build';
 
 export function homesteadTitle(g: Game): string {
   const h = g.s.homestead;
@@ -181,11 +192,53 @@ function curiosHtml(g: Game): string {
   return `<div class="dim fs-xs" style="margin-bottom:6px">${shelf.length}/${slots} on the shelf${slots < SHELF_SLOTS[STRUCT_MAX] ? ` (${SHELF_SLOTS[lv + 1]} with the next stage of the wall)` : ''}. Curios turn up while gathering; each trade's four curios on the shelf make its gathering a little faster and its lessons land a little better. Visitors notice them.</div>${rows}`;
 }
 
+function gardenHtml(g: Game): string {
+  const beds = gardenView(g) ?? [];
+  const seeds = gardenSeeds(g);
+  const empty = beds.filter((b) => !b.plot).length;
+  const ripe = beds.filter((b) => b.ripe).length;
+  const rows = beds
+    .map((b) => {
+      if (!b.plot || !b.crop) {
+        const sow = seeds.map((c) => `<button data-sow="${b.i}" data-seed="${c.seed}" title="Sow ${MAT[c.seed].name} (you have ${haveForBuild(g, c.seed)})">${MAT[c.id].icon}</button>`).join('');
+        return `<div class="recipe"><span class="ic">🟫</span><div style="flex:1">Bed ${b.i + 1} <span class="dim">— tilled and empty</span></div>${sow}</div>`;
+      }
+      const state = b.ripe ? '<span style="color:#cfe8b0">ripe</span>' : `<span class="dim">${Math.floor(b.pct * 100)}% · ripe in ${fmtDuration(Math.ceil(b.left))}</span>`;
+      return `<div class="recipe"><span class="ic">${MAT[b.crop.id].icon}</span><div style="flex:1">Bed ${b.i + 1}: ${b.crop.name} ${state}</div>${b.ripe ? `<button data-harvest="${b.i}">Harvest</button>` : ''}</div>`;
+    })
+    .join('');
+  const sowAllBtns = empty && seeds.length ? seeds.map((c) => `<button data-sowall="${c.seed}">Sow ${MAT[c.id].icon} in every empty bed</button>`).join('') : '';
+  return `<div class="dim fs-xs" style="margin-bottom:6px">${GARDEN_BEDS.length} beds in the yard. What you sow grows while you are away too, and waits ripe in the ground. Seeds come from your bags, then the storehouse.</div>
+    ${rows}
+    <div class="row" style="margin:6px 0;flex-wrap:wrap;gap:4px"><button id="hs-harvest" ${ripe ? '' : 'disabled'}>Harvest all (${ripe})</button>${sowAllBtns}</div>
+    ${empty && !seeds.length ? '<p class="dim fs-xs">You have no seeds you can sow. The General Goods sells them.</p>' : ''}
+    ${stallHtml(g)}`;
+}
+
+function stallHtml(g: Game): string {
+  const h = g.s.homestead!;
+  const st = h.stall;
+  const sold = h.sold ? ` It has sold ${h.sold.n} all told, for ${h.sold.gold}g.` : '';
+  const head = `<div style="margin:10px 0 4px;color:#e8d8a8">🧺 The gate stall</div>
+    <div class="dim fs-xs" style="margin-bottom:6px">Leave produce by the gate at your price. Adventurers passing by buy when it is no dearer than they think it is worth, and leave the coin in the box.${sold}</div>`;
+  if (st) {
+    const sug = stallSuggest(g, st.id);
+    const have = haveForBuild(g, st.id);
+    return `${head}<div class="recipe"><span class="ic">${MAT[st.id].icon}</span><div style="flex:1">${st.n}/${STALL_MAX} ${MAT[st.id].name} at <b style="color:#ffd700">${st.price}g</b> each<div class="dim fs-xs">Going rate at the Trading Post: about ${sug}g.</div></div>
+      <button data-price="-1" title="Lower the price">−</button><button data-price="1" title="Raise the price">+</button></div>
+      <div class="row" style="gap:4px"><button data-stock="${st.id}" ${have ? '' : 'disabled'}>Add all (${have})</button><button id="hs-unstall">Take it back</button></div>`;
+  }
+  const goods = STALL_GOODS.filter((id) => haveForBuild(g, id) > 0);
+  if (!goods.length) return `${head}<p class="dim fs-xs">The stall is bare. Grow some produce to set out.</p>`;
+  return `${head}${goods.map((id) => `<div class="recipe"><span class="ic">${MAT[id].icon}</span><div style="flex:1">${MAT[id].name} <span class="dim">× ${haveForBuild(g, id)} · going rate about ${stallSuggest(g, id)}g</span></div><button data-stock="${id}">Set out</button></div>`).join('')}`;
+}
+
 export function homesteadHtml(g: Game): string {
   if (!g.s.homestead) return unclaimedHtml(g);
   const lv = (id: HomeStructId) => g.s.homestead!.lv[id] ?? 0;
   const tabs: [typeof tab, string, boolean][] = [
     ['build', '🔨 Build', true],
+    ['garden', '🌱 Garden', true],
     ['smoke', `${STRUCT.smokehouse.icon} Smokehouse`, lv('smokehouse') > 0],
     ['store', `${STRUCT.storehouse.icon} Storehouse`, lv('storehouse') > 0],
     ['trophies', `${STRUCT.trophywall.icon} Trophies`, lv('trophywall') > 0],
@@ -193,7 +246,7 @@ export function homesteadHtml(g: Game): string {
   ];
   if (!tabs.find((t) => t[0] === tab)![2]) tab = 'build';
   const bar = tabs.map(([id, label, on]) => `<button data-hstab="${id}" class="${tab === id ? 'on' : ''}" ${on ? '' : 'disabled'}>${label}</button>`).join(' ');
-  const body = tab === 'smoke' ? smokeHtml(g) : tab === 'store' ? storeHtml(g) : tab === 'trophies' ? trophyHtml(g) : tab === 'curios' ? curiosHtml(g) : buildHtml(g);
+  const body = tab === 'garden' ? gardenHtml(g) : tab === 'smoke' ? smokeHtml(g) : tab === 'store' ? storeHtml(g) : tab === 'trophies' ? trophyHtml(g) : tab === 'curios' ? curiosHtml(g) : buildHtml(g);
   return `<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:8px">${bar}</div>${body}`;
 }
 
@@ -207,6 +260,20 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
   on('#hs-take', () => takeDown(g));
   on('#hs-cart', () => sendToPost(g));
   on('#hs-storeall', () => storeAll(g));
+  on('#hs-harvest', () => harvestGarden(g));
+  on('#hs-unstall', () => clearStall(g));
+  el.querySelectorAll<HTMLElement>('[data-sow]').forEach((b) => (b.onclick = () => (sowBed(g, +b.dataset.sow!, b.dataset.seed!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-sowall]').forEach((b) => (b.onclick = () => (sowAll(g, b.dataset.sowall!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-harvest]').forEach((b) => (b.onclick = () => (harvestBed(g, +b.dataset.harvest!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-stock]').forEach((b) => (b.onclick = () => (stockStall(g, b.dataset.stock!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-price]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const st = g.s.homestead?.stall;
+        if (st) setStallPrice(g, st.price + Math.sign(+b.dataset.price!) * Math.max(1, Math.round(st.price * 0.1)));
+        refresh();
+      }),
+  );
   el.querySelectorAll<HTMLElement>('[data-hstab]').forEach((b) => (b.onclick = () => ((tab = b.dataset.hstab as typeof tab), refresh())));
   el.querySelectorAll<HTMLElement>('[data-build]').forEach((b) => (b.onclick = () => (build(g, b.dataset.build as HomeStructId), refresh())));
   el.querySelectorAll<HTMLElement>('[data-hang]').forEach((b) => (b.onclick = () => (hangRack(g, b.dataset.hang!), refresh())));

@@ -4,6 +4,7 @@ import {
   CLAIM_COST,
   CLAIM_LORE,
   CROFT_NAME,
+  GARDEN_BEDS,
   HOMEFIRE,
   HOME_DOING,
   HOME_LINES,
@@ -13,6 +14,11 @@ import {
   SMOKE_BY_RAW,
   SMOKE_RECIPES,
   SMOKE_XP,
+  STALL_COARSE_EVERY,
+  STALL_GAP,
+  STALL_LINES,
+  STALL_MAX,
+  STALL_REACH,
   STORE_KINDS,
   STORE_STACK,
   STRUCT,
@@ -28,15 +34,17 @@ import {
   type TrophyId,
 } from '../data/homestead';
 import { CURIO_IDS, SHELF_SLOTS } from '../data/lore';
+import { CROP, CROP_BY_SEED, CROPS, type CropDef } from '../data/crops';
 import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import { FRIEND, GIFT_COOLDOWN, GIFT_MIN, affinity } from './bonds';
 import type { Game } from './game';
+import { growth } from './farming';
 import { free } from './hunters';
-import { addMat, countMat, removeMat } from './inventory';
+import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { avgPrice, bestBid, placeOrder } from './market';
 import { realmDay, untilNextDay } from './ruins';
-import type { AgentState, GameState, Stats } from './state';
+import type { AgentState, GameState, PlotState, Stats } from './state';
 import type { CroftSite } from './world';
 
 /**
@@ -55,6 +63,11 @@ import type { CroftSite } from './world';
  * - Adventurers fond of the player (bonds.ts) walk out to visit now and then (live play only), comment on what is
  *   really there, and a close friend may leave a few spare goods from their own bags in the storehouse. Offline the
  *   realm's visits are only counted.
+ *
+ * Homestead 2: the kitchen garden (GARDEN_BEDS in the yard: the player's own seeds grow there over real time, offline
+ * too, like the Tilled Field's plots, and are harvested for Cultivation xp) and the gate stall (produce left by the gate
+ * at the player's price; an adventurer passing by buys when the price is at or under what they believe it is worth: the
+ * gold moves from their purse to the player's, the produce into their bags; nothing is made).
  *
  * Saved (optional, created by the claim, repaired by migrate): `GameState.homestead`. The rest is runtime.
  */
@@ -78,6 +91,14 @@ export interface HomesteadSave {
   last?: { name: string; t: number };
   /** Curios set on the shelf under the trophy wall (lore.ts; one of each at most, in shelf order). Optional. */
   shelf?: string[];
+  /** Homestead 2 (optional): the garden beds (index = GARDEN_BEDS index; null or absent: empty). */
+  garden?: (PlotState | null)[];
+  /** Homestead 2 (optional): harvests taken from the garden beds. */
+  grown?: number;
+  /** Homestead 2 (optional): the gate stall's produce, how many, and the player's price (gold each). */
+  stall?: { id: string; n: number; price: number };
+  /** Homestead 2 (optional): what the stall has sold all told, and what it paid. */
+  sold?: { n: number; gold: number };
 }
 
 /** Task ref of an adventurer visiting the croft (sim.ts hands their idle steps to homeVisitAct). */
@@ -139,6 +160,20 @@ export function ensureHomestead(s: GameState): HomesteadSave | undefined {
     h.shelf = CURIO_IDS.filter((id) => raw.includes(id)).slice(0, SHELF_SLOTS[h.lv.trophywall ?? 0] ?? 0);
     if (!h.shelf.length) delete h.shelf;
   }
+  // Homestead 2 (all optional: older saves simply have none)
+  if (h.garden !== undefined) {
+    if (!Array.isArray(h.garden)) delete h.garden;
+    else {
+      h.garden = h.garden.slice(0, GARDEN_BEDS.length).map((b) => (b && typeof b === 'object' && CROP[b.crop] && fin(b.at) ? { crop: b.crop, at: b.at > Date.now() + 86400_000 ? Date.now() : b.at } : null));
+    }
+  }
+  if (h.grown !== undefined) h.grown = fin(h.grown) && h.grown > 0 ? Math.floor(h.grown) : 0;
+  if (h.stall !== undefined) {
+    const st = h.stall;
+    if (!st || typeof st !== 'object' || !CROP[st.id] || !fin(st.n) || st.n < 1 || !fin(st.price) || st.price <= 0) delete h.stall;
+    else ((st.n = Math.min(STALL_MAX, Math.floor(st.n))), (st.price = Math.max(1, Math.round(st.price))));
+  }
+  if (h.sold !== undefined && !(h.sold && fin(h.sold.n) && fin(h.sold.gold) && h.sold.n >= 0 && h.sold.gold >= 0)) delete h.sold;
   return h;
 }
 
@@ -567,6 +602,9 @@ export function applyHomestead(st: Stats, s: GameState): Stats {
 
 interface HomeRuntime {
   r: RNG;
+  /** The gate stall: the next live look (world time) and the offline seconds banked toward the next coarse one. */
+  stallAt: number;
+  stallCoarse: number;
   nextAt: number;
   nextChatAt: number;
   /** Visitors who already looked round this visit. */
@@ -582,7 +620,7 @@ const RUNTIME = new WeakMap<Game, HomeRuntime>();
 export function homeRuntime(g: Game): HomeRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x40e57d) >>> 0), nextAt: g.now + 90, nextChatAt: 0, done: new Set(), coarse: 0, sent: 0, arrivals: 0, gifts: 0 };
+    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x40e57d) >>> 0), nextAt: g.now + 90, stallAt: g.now + 20, stallCoarse: 0, nextChatAt: 0, done: new Set(), coarse: 0, sent: 0, arrivals: 0, gifts: 0 };
     RUNTIME.set(g, rt);
   }
   return rt;
@@ -593,6 +631,8 @@ function yardTile(g: Game, c: CroftSite, r: RNG): [number, number] | null {
   for (let k = 0; k < 10; k++) {
     const x = c.bx + 1 + r.int(0, c.w - 3);
     const y = c.by + 3 + r.int(0, c.h - 5);
+    // visitors keep off the garden beds
+    if (GARDEN_BEDS.some((b) => b.x === x - c.bx && b.y === y - c.by)) continue;
     if (g.world.walkable(x, y)) return [x, y];
   }
   return null;
@@ -604,7 +644,9 @@ function yardTile(g: Game, c: CroftSite, r: RNG): [number, number] | null {
  */
 export function homesteadSimTick(g: Game) {
   const c = croftOf(g);
-  if (!c || g.sim.isQuiet || !g.s.homestead || !homeLevel(g.s)) return;
+  if (!c || g.sim.isQuiet || !g.s.homestead) return;
+  stallTick(g, c);
+  if (!homeLevel(g.s)) return;
   const rt = homeRuntime(g);
   if (g.now < rt.nextAt) return;
   rt.nextAt = g.now + rt.r.range(VISIT_GAP[0], VISIT_GAP[1]);
@@ -654,6 +696,8 @@ export function visitLine(g: Game, r: RNG): string | null {
     if (food && MAT[food]) opts.push(...HOME_LINES.smokehouse.slice(0, 2).map((t) => fill(t, { p, food: MAT[food].name })));
     else opts.push(fill(HOME_LINES.smokehouse[2], { p, s: name('smokehouse') }));
   }
+  const growing = (h.garden ?? []).find((b) => b && CROP[b.crop]);
+  if (growing) opts.push(...HOME_LINES.garden.map((t) => fill(t, { p, crop: CROP[growing.crop].name })));
   const mounts = mountedTrophies(g.s);
   if (mounts.length) {
     const tr = mounts[Math.floor(r.next() * mounts.length)];
@@ -733,11 +777,229 @@ export function homeDoing(g: Game, a: AgentState): string | null {
 
 /** Offline catch-up: friends keep stopping by (counted only: no lines, no gifts). */
 export function homesteadCoarse(g: Game, step: number) {
-  if (!g.world.croft || !g.s.homestead || !homeLevel(g.s)) return;
+  if (!g.world.croft || !g.s.homestead) return;
+  stallCoarse(g, step);
+  if (!homeLevel(g.s)) return;
   const rt = homeRuntime(g);
   rt.coarse += step;
   if (rt.coarse < COARSE_VISIT_EVERY) return;
   const n = Math.floor(rt.coarse / COARSE_VISIT_EVERY);
   rt.coarse -= n * COARSE_VISIT_EVERY;
   g.s.homestead.visits += n;
+}
+
+// ------------------------------------------------------------------ Homestead 2: the kitchen garden
+
+export interface BedView {
+  i: number;
+  /** The bed's tile in the world. */
+  x: number;
+  y: number;
+  plot: PlotState | null;
+  crop?: CropDef;
+  pct: number;
+  ripe: boolean;
+  /** Seconds to ripe. */
+  left: number;
+}
+
+/** The garden beds and what grows in them (null before the claim or with no croft). */
+export function gardenView(g: Game, nowMs = g.wallClock()): BedView[] | null {
+  const c = croftOf(g);
+  const h = g.s.homestead;
+  if (!c || !h) return null;
+  return GARDEN_BEDS.map((b, i) => {
+    const plot = h.garden?.[i] ?? null;
+    const crop = plot ? CROP[plot.crop] : undefined;
+    const pct = plot ? growth(plot, nowMs) : 0;
+    return { i, x: c.bx + b.x, y: c.by + b.y, plot, crop, pct, ripe: !!plot && pct >= 1, left: plot && crop ? Math.max(0, crop.grow - (nowMs - plot.at) / 1000) : 0 };
+  });
+}
+
+/** Seeds the player could sow in the garden now (in the bags or the storehouse, level allowing). */
+export function gardenSeeds(g: Game): CropDef[] {
+  const l = g.level('cultivation');
+  return CROPS.filter((c) => c.level <= l && haveForBuild(g, c.seed) > 0);
+}
+
+/** Sow a seed (from the bags, then the storehouse) in an empty bed. */
+export function sowBed(g: Game, i: number, seedId: string, nowMs = g.wallClock()): boolean {
+  const h = g.s.homestead;
+  const c = CROP_BY_SEED[seedId];
+  if (!h || !c || i < 0 || i >= GARDEN_BEDS.length) return false;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
+  const beds = (h.garden ??= []);
+  if (beds[i]) return false;
+  if (g.level('cultivation') < c.level) return (g.toast(`Requires Cultivation level ${c.level}`, '#ff8080'), false);
+  if (haveForBuild(g, seedId) < 1) return (g.toast(`You have no ${MAT[seedId].name}.`, '#ff8080'), false);
+  takeForBuild(g, seedId, 1);
+  while (beds.length <= i) beds.push(null);
+  beds[i] = { crop: c.id, at: nowMs };
+  g.addXp('cultivation', Math.round(c.xp * 0.1));
+  g.emit('inv');
+  g.emit('homestead');
+  return true;
+}
+
+/** Sow the same seed in every empty bed. Returns how many were sown. */
+export function sowAll(g: Game, seedId: string, nowMs = g.wallClock()): number {
+  let n = 0;
+  for (const b of gardenView(g, nowMs) ?? []) if (!b.plot && haveForBuild(g, seedId) > 0 && sowBed(g, b.i, seedId, nowMs)) n++;
+  return n;
+}
+
+/** Harvest a ripe bed into the bags (Cultivation xp, sometimes a seed back). Returns the crops gathered. */
+export function harvestBed(g: Game, i: number, nowMs = g.wallClock()): number {
+  const h = g.s.homestead;
+  const p = h?.garden?.[i];
+  if (!h || !p) return 0;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), 0);
+  const c = CROP[p.crop];
+  if (!c) return ((h.garden![i] = null), 0);
+  if (growth(p, nowMs) < 1) return 0;
+  const bonus = g.r.chance(Math.min(0.5, (g.level('cultivation') - c.level) * 0.02)) ? 1 : 0;
+  const q = g.r.int(c.yield[0], c.yield[1]) + bonus;
+  if (!canAddMat(g.p.inv, c.id, q)) return (g.toast('Your bags are full!', '#ff7070'), 0);
+  addMat(g.p.inv, c.id, q);
+  h.garden![i] = null;
+  let seed = 0;
+  if (g.r.chance(c.seedBack) && canAddMat(g.p.inv, c.seed, 1)) {
+    addMat(g.p.inv, c.seed, 1);
+    seed = 1;
+  }
+  h.grown = (h.grown ?? 0) + 1;
+  g.p.stats.gathered += q;
+  const cr = croftOf(g);
+  const b = GARDEN_BEDS[i];
+  if (cr) g.float(cr.bx + b.x + 0.5, cr.by + b.y - 0.2, `+${q} ${c.name}${seed ? ' +1 seed' : ''}`, MAT[c.id].color);
+  g.addXp('cultivation', c.xp);
+  g.emit('sfx', 'gather', 'herbalism');
+  g.emit('inv');
+  g.emit('homestead');
+  g.checkGoals();
+  return q;
+}
+
+/** Harvest every ripe bed. Returns the crops gathered. */
+export function harvestGarden(g: Game, nowMs = g.wallClock()): number {
+  let n = 0;
+  for (const b of gardenView(g, nowMs) ?? []) if (b.ripe) n += harvestBed(g, b.i, nowMs);
+  return n;
+}
+
+// ------------------------------------------------------------------ Homestead 2: the gate stall
+
+/** Produce the stall takes: the crops. */
+export const STALL_GOODS: string[] = CROPS.map((c) => c.id);
+
+/** The price the stall suggests for a crop: the going rate at the Trading Post (whole gold, at least 1). */
+export function stallSuggest(g: Game, id: string): number {
+  const avg = avgPrice(g.s.market, id, g.now, 3600);
+  return Math.max(1, Math.round(avg > 0 ? avg : MAT[id]?.baseValue ?? 1));
+}
+
+/** Put up to `qty` of a crop on the stall (bags first, then the storehouse). Returns how many went up. */
+export function stockStall(g: Game, id: string, qty = Infinity, price?: number): number {
+  const h = g.s.homestead;
+  if (!h || !CROP[id]) return 0;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), 0);
+  if (h.stall && h.stall.id !== id) return (g.toast(`The stall is laid out with ${MAT[h.stall.id].name}.`, '#ff8080'), 0);
+  const n = Math.min(qty, haveForBuild(g, id), STALL_MAX - (h.stall?.n ?? 0));
+  if (!(n > 0)) return (g.toast(h.stall && h.stall.n >= STALL_MAX ? 'The stall is full.' : `You have no ${MAT[id].name}.`, '#cccccc'), 0);
+  takeForBuild(g, id, n);
+  if (h.stall) h.stall.n += n;
+  else h.stall = { id, n, price: Math.max(1, Math.round(price ?? stallSuggest(g, id))) };
+  g.toast(`${n} ${MAT[id].name} set out at the gate for ${h.stall.price}g each.`, '#cfe8b0');
+  g.emit('inv');
+  g.emit('homestead');
+  return n;
+}
+
+/** Change the stall's price (whole gold, at least 1). */
+export function setStallPrice(g: Game, price: number): boolean {
+  const st = g.s.homestead?.stall;
+  if (!st || !fin(price)) return false;
+  st.price = Math.max(1, Math.min(1e6, Math.round(price)));
+  g.emit('homestead');
+  return true;
+}
+
+/** Take what is left on the stall back into the bags. Returns how many came back. */
+export function clearStall(g: Game): number {
+  const h = g.s.homestead;
+  const st = h?.stall;
+  if (!h || !st || !nearCroft(g)) return 0;
+  const left = addMat(g.p.inv, st.id, st.n);
+  const n = st.n - left;
+  if (n <= 0) return (g.toast('Your bags are full!', '#ff7070'), 0);
+  if (left > 0) st.n = left;
+  else delete h.stall;
+  g.emit('inv');
+  g.emit('homestead');
+  return n;
+}
+
+/** Would this adventurer buy from the stall: the price at or under what they believe it is worth, and coin for one? */
+export function stallWants(a: AgentState, st: { id: string; price: number }): boolean {
+  const belief = a.beliefs[st.id] ?? MAT[st.id]?.baseValue ?? 0;
+  return a.hp > 0 && a.gold >= st.price && st.price <= belief;
+}
+
+/**
+ * A real purchase at the stall: the adventurer pays the player from their own purse and carries the produce off
+ * (a few for themselves, more the cheaper it is against their belief). Returns how many they took.
+ */
+export function stallSale(g: Game, a: AgentState, r: RNG, live: boolean): number {
+  const h = g.s.homestead;
+  const st = h?.stall;
+  if (!h || !st || !stallWants(a, st)) return 0;
+  const belief = a.beliefs[st.id] ?? MAT[st.id].baseValue;
+  const want = r.int(1, 3) + Math.floor(Math.min(1, belief / st.price - 1) * 6);
+  const n = Math.min(st.n, want, Math.floor(a.gold / st.price));
+  if (n <= 0) return 0;
+  const gold = n * st.price;
+  a.gold -= gold;
+  a.bag[st.id] = (a.bag[st.id] ?? 0) + n;
+  g.credit('player', gold, 'stall');
+  st.n -= n;
+  h.sold = { n: (h.sold?.n ?? 0) + n, gold: (h.sold?.gold ?? 0) + gold };
+  const id = st.id;
+  const price = st.price;
+  if (st.n <= 0) delete h.stall;
+  if (live && !g.sim.isQuiet) {
+    g.system(`${a.name} bought ${n} ${MAT[id].name} at your gate stall (+${gold}g).`, '#ffd700');
+    const rt = homeRuntime(g);
+    say(g, rt, a, fill(r.pick(STALL_LINES), { p: g.p.name, crop: MAT[id].name, n, price }));
+    const c = croftOf(g);
+    if (c) g.float(c.gx + 2.5, c.gy + 0.6, `+${gold}g`, '#ffd700');
+  }
+  g.emit('homestead');
+  return n;
+}
+
+/** Live: now and then someone passing near the gate (or visiting) looks over the stall. */
+function stallTick(g: Game, c: CroftSite) {
+  const st = g.s.homestead?.stall;
+  if (!st) return;
+  const rt = homeRuntime(g);
+  if (g.now < rt.stallAt) return;
+  rt.stallAt = g.now + rt.r.range(STALL_GAP[0], STALL_GAP[1]);
+  const gx = c.gx + 0.5;
+  const gy = c.gy + 1;
+  const cand = g.s.agents.filter((a) => a.online && a.task.kind !== 'fight' && a.task.kind !== 'rift' && Math.hypot(a.x - gx, a.y - gy) <= STALL_REACH && stallWants(a, st));
+  if (!cand.length || !rt.r.chance(0.6)) return;
+  stallSale(g, cand[Math.floor(rt.r.next() * cand.length)], rt.r, true);
+}
+
+/** Offline: the realm's passers-by keep stopping at the stall (counted on the save; no lines). */
+function stallCoarse(g: Game, step: number) {
+  const st = g.s.homestead?.stall;
+  if (!st || !g.s.agents.length) return;
+  const rt = homeRuntime(g);
+  rt.stallCoarse += step;
+  while (rt.stallCoarse >= STALL_COARSE_EVERY && g.s.homestead?.stall) {
+    rt.stallCoarse -= STALL_COARSE_EVERY;
+    const a = g.s.agents[Math.floor(rt.r.next() * g.s.agents.length)];
+    stallSale(g, a, rt.r, false);
+  }
 }

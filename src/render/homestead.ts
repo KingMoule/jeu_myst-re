@@ -7,14 +7,16 @@
  * the terrain.
  */
 import { hash2 } from '../core/rng';
-import { STRUCT, STRUCTS, type HomeStructId, type TrophyId } from '../data/homestead';
+import { CROP } from '../data/crops';
+import { GARDEN_BEDS, STRUCT, STRUCTS, type HomeStructId, type TrophyId } from '../data/homestead';
 import type { Game } from '../game/game';
+import { growthStage } from '../game/farming';
 import { mountedTrophies, readyCount } from '../game/homestead';
 import { MAT } from '../data/items';
 import { CURIO_IDS } from '../data/lore';
 import { CROFT_GATE, type CroftSite, type Station } from '../game/world';
 import type { VoxelOpts } from './three/voxel';
-import { fromMatrix } from './sprites';
+import { cropSprite, fromMatrix, shade } from './sprites';
 
 const PAL: Record<string, string> = {
   // timber and posts
@@ -257,6 +259,37 @@ export function lumberRows(): string[] {
   for (let y = 0; y < 6; y++) for (let x = (y < 2 ? 3 : y < 4 ? 1 : 0); x < (y < 2 ? 11 : y < 4 ? 13 : 14); x++) put(g, x, y, y % 2 ? 'w' : 'W');
   return out(g);
 }
+/**
+ * Homestead 2: the gate stall, a plank table under a little thatch awning on two posts, a basket on it (heaped with
+ * produce `J`/`j` when stocked) and an honesty box for the coin.
+ */
+export function stallRows(stocked: boolean): string[] {
+  const g = grid(20, 20);
+  // the awning: thatch, sloping a little to the front
+  box(g, 0, 0, 20, 2, 'T');
+  for (let x = 0; x < 20; x++) put(g, x, 2, x % 3 === 1 ? 'T' : 't');
+  // posts
+  for (let y = 3; y < 20; y++) ((put(g, 1, y, 'O')), put(g, 18, y, 'o'));
+  // the table top and its front board
+  box(g, 1, 12, 18, 1, 'W');
+  planks(g, 2, 13, 16, 3);
+  for (const x of [3, 16]) for (let y = 16; y < 20; y++) put(g, x, y, 'o');
+  // the basket
+  box(g, 3, 9, 8, 3, 'h');
+  for (let x = 3; x < 11; x += 2) put(g, x, 10, 't');
+  if (stocked)
+    for (let x = 4; x < 10; x++) {
+      put(g, x, 8, (x & 1) === 0 ? 'J' : 'j');
+      if (x > 4 && x < 9) put(g, x, 7, (x & 1) === 1 ? 'J' : 'j');
+    }
+  // the honesty box, a coin slot on its lid
+  box(g, 13, 8, 4, 4, 'D');
+  put(g, 14, 8, 'd');
+  put(g, 15, 8, 'd');
+  put(g, 14, 10, 'Q');
+  return out(g);
+}
+
 /** Split logs stacked by the cottage, a chopping block and its axe. */
 export function woodpileRows(): string[] {
   const g = grid(15, 10);
@@ -567,6 +600,8 @@ export const stakeSignSprite = () => spr('stakesign', () => stakeSignRows());
 export const pegSprite = (w: number) => spr(`pegs:${w}`, () => pegRows(w));
 export const lumberSprite = () => spr('lumber', () => lumberRows());
 export const woodpileSprite = () => spr('woodpile', () => woodpileRows());
+export const stallSprite = (fruit: string | null) =>
+  fromMatrix(`croft:stall:${fruit ?? '-'}`, () => stallRows(!!fruit), () => (fruit ? { ...PAL, J: fruit, j: shade(fruit, -0.3) } : PAL));
 export const fireSprite = (f: number) => spr(`fire:${f & 1}`, () => fireRows(f & 1));
 export function structSprite(id: HomeStructId, lv: number, stocked: boolean, frame: number, mounts: TrophyId[], shelf: readonly string[] = []): HTMLCanvasElement {
   switch (id) {
@@ -607,6 +642,17 @@ export function drawCroftGround(ctx: CanvasRenderingContext2D, st: Station, ox: 
     const py = oy + TS * 3 + hash2(k, st.by, 7) * (H - TS * 3);
     ctx.fillStyle = k % 2 ? '#6e5434' : '#b0905e';
     ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
+  }
+  // Homestead 2: the garden beds, dark tilled earth in rows with a plank edging
+  for (const b of GARDEN_BEDS) {
+    const x = ox + b.x * TS;
+    const y = oy + b.y * TS;
+    ctx.fillStyle = '#7c5a36';
+    ctx.fillRect(x + 1, y + 1, TS - 2, TS - 2);
+    ctx.fillStyle = '#4e3420';
+    ctx.fillRect(x + 2, y + 2, TS - 4, TS - 4);
+    ctx.fillStyle = '#3a2614';
+    for (let k = 0; k < 3; k++) ctx.fillRect(x + 3, y + 4 + k * Math.max(2, Math.floor((TS - 6) / 3)), TS - 6, 1);
   }
   // foundations: packed earth with a kerb of stones
   for (const s of STRUCTS) {
@@ -711,6 +757,28 @@ export function croftDrawables(g: Game, host: CroftHost, inView: (x: number, y: 
   }
   // ---- claimed: the woodpile, and each slot as built (or staked out)
   out.push({ y: c.by + 1.7, f: () => host.draw(woodpileSprite(), c.bx + 7.5, c.by + 1.7, { maxHalf: 4, flat: false }) });
+  // ---- Homestead 2: what grows in the garden beds, and the gate stall just outside the gate
+  const nowMs = Date.now();
+  GARDEN_BEDS.forEach((b, i) => {
+    const p = h.garden?.[i];
+    const cr = p ? CROP[p.crop] : undefined;
+    if (!p || !cr) return;
+    const x = c.bx + b.x + 0.5;
+    const y = c.by + b.y + 0.85;
+    const cs = cropSprite(growthStage(p, nowMs), cr.leaf, cr.fruit);
+    out.push({ y: y - 0.05, f: () => host.draw(cs, x, y, { maxHalf: 3 }) });
+  });
+  const stall = h.stall;
+  const sx = c.gx + 2.5;
+  const sy = ly + 1.55;
+  const ss = stallSprite(stall ? CROP[stall.id]?.fruit ?? null : null);
+  out.push({
+    y: sy,
+    f: () => {
+      host.shadow(sx, sy - 0.1, 0.55);
+      host.draw(ss, sx, sy, { maxHalf: 4, flat: false });
+    },
+  });
   const frame = Math.floor(host.t * 5);
   const stocked = !!h.rack || readyCount(h) > 0;
   const mounts = mountedTrophies(g.s).map((t) => t.id);
