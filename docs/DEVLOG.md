@@ -1244,7 +1244,7 @@
   `stairGuests`); wardens and the first floors are unchanged. The catch-up state is byte-identical (simhash changes
   in the live-play part only). tests/monsters51.test.ts (16 tests).
 
-## vNEXT — 2026-12-14 — Content: Skills 13, Talismanry (local session, built by a subagent)
+## v0.124.0 — 2026-12-14 — Content: Skills 13, Talismanry (local session, built by a subagent)
 - Owner request: more skills (owner priority 1). Rings and amulets could only drop, and monster trophies piled up
   unsold (essence and cinder cores at a third of their worth, rime shards barely traded). The new Trophy Lodge is a log
   house outside the west gate, in the boar meadow (world gen step 15, no RNG; kept clear of places, spawners and the
