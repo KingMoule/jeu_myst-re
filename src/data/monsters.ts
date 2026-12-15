@@ -42,7 +42,7 @@ export const ZONES: ZoneDef[] = [
   { id: 1, name: 'The Greenwood', minLevel: 1, maxLevel: 14, ground: 'grass', desc: 'Old forest around the town.' },
   { id: 2, name: 'Mirefen', minLevel: 13, maxLevel: 28, ground: 'swamp', desc: 'Reeking marsh. Things move under the water.' },
   { id: 3, name: 'The Ashen Reach', minLevel: 27, maxLevel: 44, ground: 'ash', desc: 'Burnt hills that still smoulder.' },
-  { id: 4, name: 'Frostmourn Wastes', minLevel: 43, maxLevel: 62, ground: 'snow', desc: 'A white silence at the edge of the map.' },
+  { id: 4, name: 'The Whitewold', minLevel: 43, maxLevel: 62, ground: 'snow', desc: 'A white silence at the edge of the map.' },
 ];
 
 export const MONSTERS: MonsterDef[] = [
@@ -64,7 +64,7 @@ export const MONSTERS: MonsterDef[] = [
   { id: 'raider', name: 'Ashen Raider', shape: 'humanoid', color: '#3a3330', accent: '#ff7a3d', zone: 3, levelOffset: 11, hpMul: 1.3, dmgMul: 1.3, speed: 2.6, aggro: 6, behavior: 'pack', drops: [{ id: 'cinder', chance: 0.25, min: 1, max: 1 }] },
   { id: 'ember_skulk', name: 'Ember Skulk', shape: 'imp', color: '#7a2e24', accent: '#ffb35a', zone: 3, levelOffset: 4, hpMul: 0.85, dmgMul: 1.2, speed: 3.3, aggro: 6, ranged: true, behavior: 'skittish', campOnly: true, drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }], size: 0.9 },
   { id: 'cinder_mole', name: 'Cinder Mole', shape: 'beast', color: '#4a3a34', accent: '#ff8a3d', zone: 3, levelOffset: 5, hpMul: 1.1, dmgMul: 1.2, speed: 2.6, aggro: 5, behavior: 'burrow', campOnly: true, drops: [{ id: 'cinder', chance: 0.35, min: 1, max: 1 }, { id: 'hide', chance: 0.3, min: 1, max: 1 }], size: 0.85 },
-  // Frostmourn
+  // The Whitewold
   { id: 'wraith', name: 'Frost Wraith', shape: 'wraith', color: '#bfe6ff', accent: '#5a8fd1', zone: 4, levelOffset: 0, hpMul: 1.0, dmgMul: 1.4, speed: 2.8, aggro: 6, ranged: true, behavior: 'mend', drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }] },
   { id: 'troll', name: 'Rime Troll', shape: 'golem', color: '#8fb6c9', accent: '#e8f6ff', zone: 4, levelOffset: 7, hpMul: 2.2, dmgMul: 1.3, speed: 1.8, aggro: 5, drops: [{ id: 'frost_shard', chance: 0.5, min: 1, max: 2 }], size: 1.4 },
   { id: 'stalker', name: 'Snow Stalker', shape: 'beast', color: '#e8eef2', accent: '#6a7d8a', zone: 4, levelOffset: 13, hpMul: 1.2, dmgMul: 1.5, speed: 3.4, aggro: 7, behavior: 'ambush', drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }, { id: 'hide', chance: 0.5, min: 1, max: 3 }] },
