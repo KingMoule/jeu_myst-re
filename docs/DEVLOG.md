@@ -1210,7 +1210,7 @@
   the land's bed; crossing into a zone plays its own soft three-note figure (`ZONE_STINGS`). All behind the ambience
   setting; tests in tests/ambience.test.ts.
 
-## vNEXT — 2026-12-14 — Content: First hours 2 (local session, built by a subagent)
+## v0.122.0 — 2026-12-14 — Content: First hours 2 (local session, built by a subagent)
 - Owner request: more content at the start (owner priority 1). The Greenwood had nothing but nodes and monsters, and
   the guided goals skipped selling, woodcraft, farming, trapping and the Hollow Stair.
 - World gen step 14 (its own RNG stream; solid pieces that cut no path) places four small places 15–31 tiles from

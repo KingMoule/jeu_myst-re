@@ -246,7 +246,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
 - [ ] (claimed: local 2026-12-14) Skills 13: a new original skill, fully wired (gathering/crafting loop, station,
   recipes, adventurers training and trading it, goals, 3D/2D look).
-- [x] vNEXT — First hours 2: four Greenwood places near town (the Old Lookout, Wayfarer's Cairn, a Hollow Stump,
+- [x] v0.122.0 — First hours 2: four Greenwood places near town (the Old Lookout, Wayfarer's Cairn, a Hollow Stump,
   Rootgrubber's Wallow), adventurers visiting them, nine new early goals slotted into the guided path (sell, plank,
   lookout, cache, seeds, snare, cairn, rootgrubber, stair) with a new `after` field / GOAL_ORDER, goal-marker spots,
   map pins.
