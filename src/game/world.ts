@@ -49,6 +49,13 @@ export interface Spawner {
   nextAt: number;
 }
 
+/** A landmark site: its centre tile (open ground) and its zone. */
+export interface LandmarkSite {
+  x: number;
+  y: number;
+  z: number;
+}
+
 /** A monster camp site (see camps.ts): a small group and a leader holding a patch of wild ground. */
 export interface Camp {
   i: number;
@@ -104,6 +111,9 @@ export class World {
   warrenAt = new Map<number, Warren>();
   /** Monster camps (camps.ts); none in a Hollow Stair floor. */
   camps: Camp[] = [];
+  /** Landmark sites (ruins.ts): the centres of the standing-stone rings and of the broken-pillar ruins. */
+  rings: LandmarkSite[] = [];
+  ruins: LandmarkSite[] = [];
 
   constructor(public seed: number) {
     const tpl = WORLD_CACHE.get(seed);
@@ -136,6 +146,8 @@ export class World {
     this.warrenAt = new Map();
     for (const [k, w] of o.warrenAt) this.warrenAt.set(k, byWarren.get(w) ?? { ...w });
     this.camps = (o.camps ?? []).map((c) => ({ ...c }));
+    this.rings = (o.rings ?? []).map((c) => ({ ...c }));
+    this.ruins = (o.ruins ?? []).map((c) => ({ ...c }));
   }
 
   idx(x: number, y: number) {
@@ -383,6 +395,7 @@ export class World {
           if (this.solid[this.idx(sx, sy)] || !solidify(sx, sy)) continue;
           this.decor.push({ x: sx, y: sy, kind: 'menhir', v: r.int(0, 2) });
         }
+        this.rings.push({ x, y, z });
         placed++;
       }
     }
@@ -402,6 +415,7 @@ export class World {
           if (!solidify(x + dx, y + dy)) continue;
           this.decor.push({ x: x + dx, y: y + dy, kind: 'pillar', v: r.int(0, 2) });
         }
+        this.ruins.push({ x, y, z });
         placed++;
       }
     }

@@ -10,6 +10,7 @@ import { newMarket } from './market';
 import { newContracts, sanitizeContracts3, sanitizeContracts4 } from './contracts';
 import { sanitizeContracts5 } from './gatherings';
 import { repairGranary } from './granary';
+import { ensureRuins } from './ruins';
 import { newHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
@@ -104,6 +105,8 @@ export function migrate(raw: any): GameState {
   if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
   // granary crop orders (optional): created or repaired here so a damaged board never breaks the field panel
   if (raw.granary !== undefined) repairGranary(raw);
+  // old-realm ruin searches and the moon boon (optional): repaired here, created on the first search
+  if (raw.ruins !== undefined) ensureRuins(raw);
   // monster camp timers (optional): broken entries dropped, far-future timers pulled in
   repairCamps(raw);
   if (!Array.isArray(raw.player.plots)) raw.player.plots = [];

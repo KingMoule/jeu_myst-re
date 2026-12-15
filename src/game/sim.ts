@@ -100,6 +100,11 @@ const clampBelief = (mat: string, v: number) => {
 };
 /** The belief drift's material list and which of them also heed the best bid (perf 3c: see market priceView). */
 const MAT_IDS = MATERIALS.map((m) => m.id);
+/**
+ * Materials the sim's random picks and starting-belief rolls range over. Goods adventurers never come by (the
+ * old-realm ruins' relic, ruins.ts) stay out, so adding them leaves every realm's sim streams as they were.
+ */
+const ROLL_MATS = MATERIALS.filter((m) => m.id !== 'ruin_relic');
 const MAT_SEASONAL = MATERIALS.map((m) => SEASONAL_GOODS.has(m.id));
 /**
  * Every belief drifts a tenth of the way toward its market target (tradeAtPost). clampBelief is inlined with its bounds
@@ -423,7 +428,7 @@ export class Sim {
       bestDrop: 0,
       quitAt: this.g.now + r.range(86400 * 2, 86400 * 30),
     };
-    for (const m of MATERIALS) a.beliefs[m.id] = m.baseValue * r.range(0.8, 1.25);
+    for (const m of MATERIALS) a.beliefs[m.id] = m.id === 'ruin_relic' ? m.baseValue : m.baseValue * r.range(0.8, 1.25);
     rebuildBeliefs(a);
     // starting gear
     const cl = levelForXp(a.xp.combat);
@@ -990,7 +995,7 @@ export class Sim {
     if (!on.length || !this.r.chance(0.12)) return;
     const a = this.r.pick(on);
     const m = this.g.s.market;
-    const mat = this.r.pick(MATERIALS);
+    const mat = this.r.pick(ROLL_MATS);
     const avgNow = avgPrice(m, mat.id, this.g.now, 1800);
     const avgOld = avgPrice(m, mat.id, this.g.now - 3600, 3600);
     if (avgNow > avgOld * 1.3 && avgNow > mat.baseValue * 1.2) return this.chat(a, 'priceUp', { mat: mat.name, price: Math.round(avgNow) }, false, 'trade');
@@ -1787,7 +1792,7 @@ export class Sim {
     // merchants: simple arbitrage — buy well under the mean
     if (a.personality === 'merchant' && a.gold > 200) {
       for (let k = 0; k < 3; k++) {
-        const mat = this.r.pick(MATERIALS).id;
+        const mat = this.r.pick(ROLL_MATS).id;
         const ask = bestAsk(m, mat);
         const avg = avgPrice(m, mat, now, 7200);
         if (ask && ask.price < avg * 0.8 && ask.owner !== a.id) {

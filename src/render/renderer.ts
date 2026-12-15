@@ -6,7 +6,8 @@ import { burrowed, MEND_CAST, mendTarget } from '../game/behaviors';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
-import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type Station } from '../game/world';
+import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type LandmarkSite, type Station } from '../game/world';
+import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinSearched, untilNextDay } from '../game/ruins';
 import { fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
@@ -327,6 +328,10 @@ export class Renderer implements Host3D {
   /** What a click would hit right now (filled in place by pickHover), for the hover highlight and the cursor. */
   private pick: HoverHit = newHoverHit();
   private hot: object | null = null;
+  /** The moon is full today (ruins.ts); the standing stones sing after dusk. */
+  fullMoon = false;
+  /** Pin the full moon on (true) or off (false) when testing; undefined follows the clock. */
+  moonOverride?: boolean;
   /** The kind of the thing being highlighted while drawSprite runs (its tint). */
   private hlKind: HoverKind = 'foe';
   private hlCol = new Color();
@@ -831,6 +836,7 @@ export class Renderer implements Host3D {
     const three = this.three;
     const day = g.delve ? null : daylight(this.dayOverride ?? dayPhase());
     this.night = day?.night ?? 0;
+    this.fullMoon = !g.delve && (this.moonOverride ?? isFullMoon());
     if (three) three.day = day;
     this.glows.length = 0;
     // a frame that threw may have left the context mid-save: start clean
@@ -1133,6 +1139,22 @@ export class Renderer implements Host3D {
       const a = this.hot as AgentState;
       this.badge(`${activityText(g, a)} · click for their profile`, a.x, a.y + 0.62, '#cfe8d8');
     }
+    // old-realm ruins: searchable once a realm day
+    if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.ruins ?? []).includes(this.hot as LandmarkSite)) {
+      const site = this.hot as LandmarkSite;
+      const i = g.world.ruins.indexOf(site);
+      const line = ruinSearched(g, i) ? `Searched today · back in ${Math.ceil(untilNextDay(g.now) / 3600)}h` : 'Click to search (once a day)';
+      this.badge('Old-realm ruins', site.x + 0.5, site.y - 1.6, '#e8d8a8');
+      this.badge(line, site.x + 0.5, site.y - 1.15, ruinSearched(g, i) ? '#a8a090' : '#cfc6b0');
+    }
+    // the standing stones under the cursor tell of the moon
+    if (this.hover && !g.delve && !this.pick.kind) {
+      const ring = ringAt(g, this.hover.wx, this.hover.wy);
+      if (ring) {
+        this.badge('Standing stones', ring.x + 0.5, ring.y - 3.2, '#e8d8a8');
+        this.badge(moonLine(), ring.x + 0.5, ring.y - 2.75, isFullMoonNight() ? '#cfe6ff' : '#cfc6b0');
+      }
+    }
     // a signpost under the cursor names its ways: back to town, and out to the next zone
     if (this.hover && !g.delve && !this.pick.kind) {
       const tx = Math.floor(this.hover.wx);
@@ -1394,13 +1416,15 @@ export class Renderer implements Host3D {
         this.shadow(cx, by - 0.1, 0.8);
         this.drawSprite(menhirSprite(v), cx, by - 0.05);
         // after dusk the old stones hum: a pale glow on each, and (3D) motes drifting up from their feet
+        // on a full-moon night they sing: a wider, paler, stronger glow and more motes
         const k = this.g.delve ? 0 : lanternGlow(this.night);
         if (k > 0) {
-          const pulse = 0.65 + 0.35 * Math.sin(this.t * 1.1 + x * 1.7 + y);
+          const full = this.fullMoon;
+          const pulse = 0.65 + 0.35 * Math.sin(this.t * (full ? 2.2 : 1.1) + x * 1.7 + y);
           const [sx, sy] = this.worldToScreen(cx, by - 0.1, 0.55);
-          this.glows.push({ x: sx, y: sy, r: this.scale * 1.0, rgb: '140,235,215', k: 0.75 * k * pulse });
+          this.glows.push({ x: sx, y: sy, r: this.scale * (full ? 1.45 : 1.0), rgb: full ? '200,230,255' : '140,235,215', k: (full ? 1.15 : 0.75) * k * pulse });
           const three = this.three;
-          if (three && Math.random() < STONE_MOTES * k * moteRate(three.quality) * this.frameDt) {
+          if (three && Math.random() < STONE_MOTES * (full ? 2.5 : 1) * k * moteRate(three.quality) * this.frameDt) {
             const c = STONE_MOTE_COLORS[(Math.random() * STONE_MOTE_COLORS.length) | 0];
             three.mote(cx + (Math.random() - 0.5) * 0.5, by - 0.2 + (Math.random() - 0.5) * 0.3, 0.1, (Math.random() - 0.5) * 0.08, 0.3 + Math.random() * 0.25, (Math.random() - 0.5) * 0.08, c, 2.4, 0.045, -0.04, 1.3);
           }

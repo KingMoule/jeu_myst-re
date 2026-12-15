@@ -1,6 +1,7 @@
 import type { Game } from '../game/game';
 import { delveInteractAt } from '../game/dungeon';
 import { pickAgent } from '../game/profile';
+import { ruinAt } from '../game/ruins';
 
 /** What sort of thing sits under the cursor: drives the hover tint and the mouse cursor. */
 export type HoverKind = 'foe' | 'gather' | 'loot' | 'friend' | 'door' | 'ally';
@@ -47,8 +48,8 @@ const set = (out: HoverHit, kind: HoverKind | null, obj: object | null) => ((out
 
 /**
  * What a click at (wx, wy) would act on, in the order of main.ts' tapWorld then Game.clickWorld: an adventurer (its
- * profile; not over a monster), a delve door, a monster, ground loot, a gathering node, a trapping warren, then a
- * station. Keep them in step.
+ * profile; not over a monster), a delve door, a monster, ground loot, a gathering node, a trapping warren, an old-realm
+ * ruin, then a station. Keep them in step.
  */
 export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): HoverHit {
   const ag = pickAgent(g, wx, wy);
@@ -76,6 +77,8 @@ export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): Hover
   if (node) return set(out, node.charges > 0 ? 'gather' : null, node.charges > 0 ? node : null);
   const wr = g.world.warrenAt?.get(i);
   if (wr) return set(out, 'gather', wr);
+  const ri = ruinAt(g, tx, ty);
+  if (ri >= 0) return set(out, 'gather', g.world.ruins[ri]);
   for (const s of g.world.stations) if (tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h) return set(out, 'friend', s);
   return set(out, null, null);
 }

@@ -149,12 +149,29 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'sigil_thorn', name: 'Thornwake Sigil', icon: '🔺', tier: 3, baseValue: 290, color: '#ff6a6a', desc: 'Break it at the Hollow Stair to open the Thornwake Barrow for one descent: wardens are far fiercer, but each sheds extra splinters and an extra treasure.' },
   { id: 'sigil_gilt', name: 'Gilded Sigil', icon: '🔶', tier: 4, baseValue: 380, color: '#ffd76e', desc: 'Break it at the Hollow Stair to open the Gilded Sepulchre for one descent: creatures strike a fifth harder, but drop twice the gold, and chests spill over with coin.' },
   // patron gatherings (Contracts 6.0): goods made to be given, prized by the hosts of their kind of gathering
+  // old-realm ruins (game/ruins.ts): the rare find of a day's search among the broken pillars
+  { id: 'ruin_relic', name: 'Graven Lintel-Shard', icon: '🏺', tier: 3, baseValue: 150, color: '#d6cdb8', desc: 'A carved fragment from the doorway of an older realm, its script still sharp. Smiths set it into gloam sigils in place of warden splinters.' },
   { id: 'gift_taper', name: 'Tallow Taper', icon: '🕯️', tier: 2, baseValue: 18, color: '#f0dca0', desc: 'A slow-burning taper rolled around a pine-pith wick. Hosts of lamp-lightings, vigils and dedications prize it above any other gift.' },
   { id: 'gift_pasty', name: 'Sharing Pasty', icon: '🥟', tier: 2, baseValue: 20, color: '#d8a868', desc: 'A long pasty of minnow and hearthroot, baked to be broken between neighbours. The best gift at any supper or feast.' },
   { id: 'gift_toastcup', name: 'Hammered Toast-Cup', icon: '🏺', tier: 2, baseValue: 42, color: '#e0a060', desc: 'A copper cup beaten thin, raised when a barrel is hooped or a bell is hung. Raising-hosts treasure them.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
+
+/** A timed boon that is not drunk from the bags (it rides in PlayerState.tonics like a tonic; see game/ruins.ts). */
+export interface BoonDef {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  buff: { stat: BuffStat; value: number; dur: number };
+}
+export const BOONS: Record<string, BoonDef> = {
+  // the standing stones' gift on a full-moon night (world seconds)
+  boon_moonvigil: { id: 'boon_moonvigil', name: 'Moonlit Vigil', icon: '🌕', color: '#cfe6ff', buff: { stat: 'xpGain', value: 20, dur: 1800 } },
+};
+/** What an active tonic entry is: a drunk material or a boon. */
+export const tonicDef = (id: string): { name: string; icon: string; color: string; buff?: { stat: BuffStat; value: number; dur: number } } | undefined => MAT[id] ?? BOONS[id];
 
 export const TIER_NAMES = ['', 'Copper', 'Iron', 'Cobalt', 'Starmetal'];
 export const WOOD_TIER_NAMES = ['', 'Pine', 'Oak', 'Ashwood', 'Ironbark'];
