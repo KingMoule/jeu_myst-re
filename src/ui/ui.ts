@@ -102,7 +102,11 @@ export class UI {
     g.on('inv', () => ((this.dirty.inv = true), (this.dirty.station = true), (this.dirty.goals = true)));
     g.on('equip', () => (this.dirty.char = true));
     g.on('gold', () => (this.dirty.station = true));
-    g.on('xp', (s: string) => ((this.dirty.skills = true), (this.lastSkill = s)));
+    g.on('xp', (s: string, amount: number) => {
+      this.dirty.skills = true;
+      this.lastSkill = s;
+      if (amount > 0) this.xpGain = true;
+    });
     g.on('levelup', () => ((this.dirty.char = true), (this.dirty.skills = true)));
     g.on('goals', () => (this.dirty.goals = true));
     g.on('station', (st: Station | null) => this.openStation(st));
@@ -123,8 +127,8 @@ export class UI {
     <div id="pframe" class="frame">
       <div class="row"><span class="name title" id="pf-name"></span><span class="spacer"></span><span id="pf-lvl" class="dim"></span></div>
       <div class="bar hp" style="margin-top:5px"><i id="pf-hpc" class="chip"></i><i id="pf-hp"></i><span id="pf-hpt"></span></div>
-      <div class="bar xp"><i id="pf-xp"></i></div>
-      <div class="row" style="margin-top:5px"><span class="gold" id="pf-gold"></span><span class="spacer"></span><span class="dim fs-xs" id="pf-xpt"></span></div>
+      <div class="bar xp" data-tip="${this.regTip(() => this.xpTip())}"><i id="pf-xp"></i></div>
+      <div class="row" style="margin-top:5px"><span class="gold" id="pf-gold"></span><span class="spacer"></span><span class="dim fs-xs" id="pf-xpt" data-tip="${this.regTip(() => this.xpTip())}"></span></div>
     </div>
     <div id="rift" class="frame" style="display:none"></div>
     <div id="wboss" class="frame" style="display:none"></div>
@@ -468,8 +472,22 @@ export class UI {
   private hudHp = 1;
   private hudXp = 0;
   private hudXpKey = '';
+  /** Set by an XP gain: the HUD's XP bar glints once on its next refresh. */
+  private xpGain = false;
   private fieldTimer = 0;
   private mapTimer = 0;
+  /** Hover text of the HUD's XP bar: the skill being trained and exactly how far its next level is. */
+  private xpTip(): string {
+    const id = this.lastSkill as keyof typeof SKILL_BY_ID;
+    const sk = SKILL_BY_ID[id];
+    const lp = levelProgress(this.g.p.xp[id]);
+    const fmt = (n: number) => Math.floor(n).toLocaleString('en-US');
+    const next = lp.need
+      ? `<div>${fmt(lp.cur)} / ${fmt(lp.need)} xp · <b>${fmt(lp.need - lp.cur)}</b> to level ${lp.level + 1}</div>`
+      : `<div>Highest level reached.</div>`;
+    return `<div class="nm gold">${sk.icon} ${sk.name} ${lp.level}</div>${next}<div class="dim">Shows the last skill you trained. Total level ${totalLevel(this.g.p.xp)}.</div>`;
+  }
+
   private updateHud() {
     const g = this.g;
     const p = g.p;
@@ -490,7 +508,16 @@ export class UI {
     xpEl.style.width = lp.pct * 100 + '%';
     this.hudXp = lp.pct;
     this.hudXpKey = xpKey;
-    $('#pf-xpt').textContent = `${SKILL_BY_ID[this.lastSkill as keyof typeof SKILL_BY_ID].name} ${lp.level} · ${Math.floor(lp.pct * 100)}%`;
+    if (this.xpGain) {
+      this.xpGain = false;
+      // restart the glint so a steady stream of gains keeps it alive
+      const bar = xpEl.parentElement!;
+      bar.classList.remove('gain');
+      void bar.offsetWidth;
+      bar.classList.add('gain');
+    }
+    const sk = SKILL_BY_ID[this.lastSkill as keyof typeof SKILL_BY_ID];
+    $('#pf-xpt').textContent = `${sk.icon} ${sk.name} ${lp.level} · ${lp.need ? `${Math.floor(lp.pct * 100)}%` : 'max'}`;
     $('#pf-gold').textContent = '💰 ' + fmtGold(Math.floor(p.gold));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
     $('#zone').innerHTML = g.delve ? g.zoneName() : `${z.name}${z.id ? ` <span class="dim fs-xs">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
