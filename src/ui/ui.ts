@@ -1,4 +1,5 @@
 import { ProfilePanel } from './profile';
+import { UI_SCALES, applyUiScale, uiScale, uiScaleLabel } from './uiscale';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
 import { updateWorldBossHud, worldBossRealmHtml } from './worldboss';
@@ -71,6 +72,8 @@ export class UI {
     public r: Renderer,
   ) {
     this.root = $('#ui');
+    applyUiScale(this.root, this.g.s.settings.uiScale);
+    window.addEventListener('resize', () => applyUiScale(this.root, this.g.s.settings.uiScale));
     this.root.innerHTML = this.layout();
     this.bind();
     this.profile = new ProfilePanel(this, g);
@@ -269,10 +272,12 @@ export class UI {
     this.tipShown = { id, x, y };
     tip.innerHTML = fn();
     tip.style.display = 'block';
+    // (positions inside #ui are in its own, zoomed units: window pixels divided by the interface size)
+    const z = uiScale();
     const w = tip.offsetWidth;
     const h = tip.offsetHeight;
-    tip.style.left = Math.min(window.innerWidth - w - 8, x + 16) + 'px';
-    tip.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, y - h / 2)) + 'px';
+    tip.style.left = Math.min(window.innerWidth / z - w - 8, x / z + 16) + 'px';
+    tip.style.top = Math.max(8, Math.min(window.innerHeight / z - h - 8, y / z - h / 2)) + 'px';
   }
   hideTip() {
     this.tipShown = null;
@@ -365,8 +370,9 @@ export class UI {
       el.appendChild(d);
     }
     el.style.display = 'block';
-    el.style.left = Math.min(window.innerWidth - 160, x) + 'px';
-    el.style.top = Math.min(window.innerHeight - items.length * 28 - 10, y) + 'px';
+    const z = uiScale();
+    el.style.left = Math.min(window.innerWidth / z - 160, x / z) + 'px';
+    el.style.top = Math.min(window.innerHeight / z - items.length * 28 - 10, y / z) + 'px';
   }
   hideCtx() {
     $('#ctx').style.display = 'none';
@@ -1635,6 +1641,7 @@ export class UI {
       <p><label><input type="checkbox" id="sound" ${g.s.settings.sound !== false ? 'checked' : ''}> Sound</label> <input type="range" id="vol" min="0" max="100" value="${Math.round((g.s.settings.volume ?? 0.6) * 100)}" style="vertical-align:middle;width:120px"></p>
       <p><label><input type="checkbox" id="goalmark" ${g.s.settings.goalMarker !== false ? 'checked' : ''}> Point the way to the current goal</label></p>
       <p><label><input type="checkbox" id="classic2d" ${g.s.settings.classic2d ? 'checked' : ''}> Classic 2D graphics</label> <span class="dim">(reloads the game)</span></p>
+      <p><label>Interface size <select id="uiscale">${UI_SCALES.map((s) => `<option value="${s}" ${(g.s.settings.uiScale ?? 0) === s ? 'selected' : ''}>${uiScaleLabel(s, window.innerWidth, window.innerHeight)}</option>`).join('')}</select></label></p>
       <p class="dim">Your progress saves automatically every 20 seconds. You can copy a backup code to keep it safe or move to another browser.</p>
       <div class="row"><button id="exp">Copy backup code</button><button id="imp">Restore from code…</button></div>
       <p class="dim" style="margin-top:14px">Game version ${__APP_VERSION__}</p>
@@ -1647,6 +1654,10 @@ export class UI {
         ($('#classic2d', m) as HTMLInputElement).onchange = (e) => {
           g.s.settings.classic2d = (e.target as HTMLInputElement).checked;
           location.reload(); // the page saves on unload
+        };
+        ($('#uiscale', m) as HTMLSelectElement).onchange = (e) => {
+          g.s.settings.uiScale = +(e.target as HTMLSelectElement).value || undefined;
+          applyUiScale(this.root, g.s.settings.uiScale);
         };
         ($('#vol', m) as HTMLInputElement).oninput = (e) => (g.s.settings.volume = +(e.target as HTMLInputElement).value / 100);
         ($('#exp', m) as HTMLElement).onclick = () => this.emit('export');

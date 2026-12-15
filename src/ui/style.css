@@ -28,6 +28,11 @@
   --radius: 4px;
   --radius-lg: 6px;
   --hit: 28px; /* smallest click target (the touch layout raises it) */
+  /* interface size (ui/uiscale.ts): #ui is zoomed by --uiz; viewport units inside it go through --vh / --vw, which
+     undo the zoom so a panel capped at 80% of the window stays at 80% */
+  --uiz: 1;
+  --vh: calc(1vh / var(--uiz));
+  --vw: calc(1vw / var(--uiz));
   --bags-w: calc(8 * 38px + 7 * 3px + 2 * var(--panel-pad) + 2px); /* the bag panel fits its 8 columns of cells */
   font-family: 'Segoe UI', Tahoma, sans-serif;
 }
@@ -134,7 +139,7 @@ button.x { width: var(--hit); height: var(--hit); min-height: 0; padding: 0; fon
 .panel hr, .modal hr { border: 0; border-top: 1px solid var(--border); margin: var(--sp-4) 0; }
 /* a boxed group inside a panel (guild hall, contests, the grand contract, chronicle issues) */
 .card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: rgba(0,0,0,0.18); box-shadow: inset 0 0 10px rgba(0,0,0,0.35); padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-4); }
-#inv { right: 10px; bottom: 10px; width: var(--bags-w); max-height: calc(100vh - 20px); overflow-y: auto; }
+#inv { right: 10px; bottom: 10px; width: var(--bags-w); max-height: calc(calc(100 * var(--vh)) - 20px); overflow-y: auto; }
 .grid { display: grid; grid-template-columns: repeat(8, 38px); gap: 3px; }
 .cell { width: 38px; height: 38px; background: #15100b; border: 1px solid #3a2c1c; border-radius: 3px; position: relative; display: flex; align-items: center; justify-content: center; font-size: 20px; cursor: pointer; }
 .cell:hover { border-color: var(--border-hi); }
@@ -145,7 +150,7 @@ button.x { width: var(--hit); height: var(--hit); min-height: 0; padding: 0; fon
 .cell.r3 { border-color: #7a3ab8; box-shadow: inset 0 0 10px rgba(181,96,255,0.6); }
 .cell.r4 { border-color: #c27a10; box-shadow: inset 0 0 12px rgba(255,159,26,0.7); }
 .cell.r5 { border-color: #c21e4a; box-shadow: inset 0 0 14px rgba(255,61,110,0.8); }
-#char, #skills { right: calc(20px + var(--bags-w)); bottom: 10px; width: 330px; max-height: calc(100vh - 20px); overflow-y: auto; }
+#char, #skills { right: calc(20px + var(--bags-w)); bottom: 10px; width: 330px; max-height: calc(calc(100 * var(--vh)) - 20px); overflow-y: auto; }
 .equip { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); margin-bottom: var(--sp-4); }
 .equip .cell { width: 100%; height: 46px; flex-direction: column; font-size: 18px; }
 .equip .cell .lbl { font-size: var(--fs-2xs); color: var(--dim); }
@@ -153,7 +158,7 @@ button.x { width: var(--hit); height: var(--hit); min-height: 0; padding: 0; fon
 .skill { display: flex; align-items: center; gap: var(--sp-4); margin-bottom: var(--sp-3); }
 .skill .ic { font-size: 20px; width: 26px; text-align: center; }
 .skill .bar > i { background: linear-gradient(#5dd36a, #2a7a32); }
-#realm { left: 50%; top: 60px; transform: translateX(-50%); width: 640px; max-height: 78vh; overflow-y: auto; }
+#realm { left: 50%; top: 60px; transform: translateX(-50%); width: 640px; max-height: calc(78 * var(--vh)); overflow-y: auto; }
 table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
 th { text-align: left; color: var(--gold); font-weight: normal; border-bottom: 1px solid var(--border); padding: 3px var(--sp-2); position: sticky; top: 0; background: var(--bg2); }
 td { padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid rgba(107,83,50,0.25); }
@@ -165,7 +170,7 @@ tr.click:hover td { background: rgba(255,215,90,0.08); cursor: pointer; }
 .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--sp-4) var(--sp-5); align-items: start; }
 
 /* station windows */
-#station { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 760px; max-height: 84vh; overflow: hidden; display: none; flex-direction: column; }
+#station { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 760px; max-height: calc(84 * var(--vh)); overflow: hidden; display: none; flex-direction: column; }
 #station.open { display: flex; }
 /* with the bags open beside it, the station window centres in the space left of them */
 #inv.open ~ #station.open { left: max(390px, calc((100% - 10px - var(--bags-w)) / 2)); }
@@ -174,7 +179,7 @@ tr.click:hover td { background: rgba(255,215,90,0.08); cursor: pointer; }
 .recipe .ic { font-size: 22px; width: 30px; text-align: center; }
 .recipe.locked { opacity: 0.55; }
 .mk { display: grid; grid-template-columns: 300px 1fr; gap: 10px; min-height: 420px; }
-.mk .list { overflow-y: auto; max-height: 60vh; }
+.mk .list { overflow-y: auto; max-height: calc(60 * var(--vh)); }
 .mk .detail { padding: var(--sp-2); }
 .book { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); font-size: var(--fs-sm); }
 .book td { padding: 1px var(--sp-2); }
@@ -203,14 +208,14 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 /* modal */
 .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 40; }
 /* dialogs: same title style as the panels, a little larger body text */
-.modal { padding: 22px 26px; width: 520px; max-width: 92vw; max-height: 88vh; overflow-y: auto; font-size: var(--fs-lg); }
+.modal { padding: 22px 26px; width: 520px; max-width: calc(92 * var(--vw)); max-height: calc(88 * var(--vh)); overflow-y: auto; font-size: var(--fs-lg); }
 .modal h1 { margin: 0 0 var(--sp-3); font-size: var(--fs-2xl); text-align: center; }
 .modal h2 { margin: 0 0 var(--sp-5); font-size: var(--fs-xl); line-height: 1.25; }
 .modal p { line-height: 1.5; }
 .modal .row { gap: var(--sp-4); }
 #bigmap { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 30; }
 #bigmap.open { display: flex; }
-#bigmap canvas { width: min(80vh, 80vw); height: min(80vh, 80vw); image-rendering: pixelated; border: 2px solid var(--border-hi); }
+#bigmap canvas { width: min(calc(80 * var(--vh)), calc(80 * var(--vw))); height: min(calc(80 * var(--vh)), calc(80 * var(--vw))); image-rendering: pixelated; border: 2px solid var(--border-hi); }
 .kbd { display: inline-block; border: 1px solid var(--border-hi); border-radius: 3px; padding: 0 5px; font-size: var(--fs-xs); background: #1a140e; }
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-thumb { background: #4a3a26; border-radius: 4px; }
@@ -232,7 +237,7 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
   animation: age-fade 7s ease-in-out forwards;
 }
 @media (max-width: 600px) {
-  .age-banner { font-size: 17px; white-space: normal; text-align: center; width: 90vw; }
+  .age-banner { font-size: 17px; white-space: normal; text-align: center; width: calc(90 * var(--vw)); }
 }
 @keyframes age-fade {
   0% { opacity: 0; transform: translate(-50%, -40%); }
@@ -241,7 +246,7 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 }
 
 /* adventurer profiles */
-#profile { right: 12px; top: 70px; width: 360px; max-height: 80vh; overflow-y: auto; }
+#profile { right: 12px; top: 70px; width: 360px; max-height: calc(80 * var(--vh)); overflow-y: auto; }
 #profile .pf-head { gap: var(--sp-4); font-size: var(--fs-md); margin-bottom: var(--sp-2); }
 #profile .pf-skills { display: flex; flex-wrap: wrap; gap: var(--sp-2) 10px; font-size: var(--fs-sm); }
 #profile .pf-gear { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: var(--sp-2); }
@@ -290,45 +295,45 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   :root { --fs-md: 14px; }
-  #pframe { left: 8px; top: 8px; width: min(230px, calc(100vw - 150px)); padding: var(--sp-3) var(--sp-4); }
+  #pframe { left: 8px; top: 8px; width: min(230px, calc(calc(100 * var(--vw)) - 150px)); padding: var(--sp-3) var(--sp-4); }
   #pframe .name { font-size: 14px; }
   #mapbox { right: 8px; top: 8px; width: 124px; padding: 4px; }
   #mapbox canvas { width: 114px; height: 114px; }
   #mapbox #daysky { left: 7px; top: 7px; width: 16px; height: 16px; }
   #mapbox .zone { font-size: var(--fs-xs); }
-  #menubar { left: 8px; right: auto; top: 96px; flex-direction: row; flex-wrap: wrap; max-width: calc(100vw - 150px); }
-  #goals { right: 8px; top: 196px; width: 124px; padding: var(--sp-3); font-size: var(--fs-xs); max-height: 30vh; overflow-y: auto; }
-  #rift, #wboss { top: auto; bottom: 120px; min-width: 0; width: calc(100vw - 16px); padding: 4px 8px; }
-  #hotbar { left: 0; right: 0; margin: 0 auto; width: max-content; transform: none; bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); overflow-x: auto; padding: 4px; gap: 4px; }
+  #menubar { left: 8px; right: auto; top: 96px; flex-direction: row; flex-wrap: wrap; max-width: calc(calc(100 * var(--vw)) - 150px); }
+  #goals { right: 8px; top: 196px; width: 124px; padding: var(--sp-3); font-size: var(--fs-xs); max-height: calc(30 * var(--vh)); overflow-y: auto; }
+  #rift, #wboss { top: auto; bottom: 120px; min-width: 0; width: calc(calc(100 * var(--vw)) - 16px); padding: 4px 8px; }
+  #hotbar { left: 0; right: 0; margin: 0 auto; width: max-content; transform: none; bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(calc(100 * var(--vw)) - 16px); overflow-x: auto; padding: 4px; gap: 4px; }
   .slot-ab { width: 42px; height: 42px; flex: none; }
-  #actionbar { bottom: 116px; width: 90vw; text-align: center; }
-  #chat { left: 8px; right: 8px; width: auto; bottom: 68px; height: 34vh; z-index: 5; }
+  #actionbar { bottom: 116px; width: calc(90 * var(--vw)); text-align: center; }
+  #chat { left: 8px; right: 8px; width: auto; bottom: 68px; height: calc(34 * var(--vh)); z-index: 5; }
   #chat.folded .tabs [data-cf] { display: none; }
   #chat.folded { left: 8px; right: auto; height: auto; }
   #toasts { top: 30%; }
-  .toast { font-size: 15px; white-space: normal; text-align: center; max-width: 90vw; }
-  #tip { max-width: calc(100vw - 16px); }
+  .toast { font-size: 15px; white-space: normal; text-align: center; max-width: calc(90 * var(--vw)); }
+  #tip { max-width: calc(calc(100 * var(--vw)) - 16px); }
 
   /* panels become full-width bottom sheets */
   .panel, #profile, #realm, #station, #inv, #char, #skills {
     position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none;
-    max-height: 86vh; overflow-y: auto; transform: none; z-index: 20;
+    max-height: calc(86 * var(--vh)); overflow-y: auto; transform: none; z-index: 20;
     border-radius: 10px 10px 0 0; padding: 10px 12px max(12px, env(safe-area-inset-bottom));
   }
-  #station { max-height: 90vh; }
+  #station { max-height: calc(90 * var(--vh)); }
   /* a station next to the bags: station on top, bags below */
-  #inv.open ~ #station.open { left: 0; top: 0; bottom: auto; max-height: 54vh; border-radius: 0 0 10px 10px; z-index: 21; }
-  #ui:has(#station.open) #inv.open { max-height: 46vh; }
+  #inv.open ~ #station.open { left: 0; top: 0; bottom: auto; max-height: calc(54 * var(--vh)); border-radius: 0 0 10px 10px; z-index: 21; }
+  #ui:has(#station.open) #inv.open { max-height: calc(46 * var(--vh)); }
   .panel h2 { position: sticky; top: -10px; z-index: 2; background: var(--bg2); margin: -10px -12px var(--sp-4); padding: var(--sp-4) 12px; border-radius: 10px 10px 0 0; }
   .grid { grid-template-columns: repeat(8, minmax(0, 52px)); justify-content: center; }
   .grid .cell { width: auto; height: auto; aspect-ratio: 1; }
   .mk { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .mk .detail .row { flex-wrap: wrap; row-gap: var(--sp-2); }
   .tabs2 { flex-wrap: wrap; }
-  .mk .list { max-height: 34vh; }
+  .mk .list { max-height: calc(34 * var(--vh)); }
   .book { grid-template-columns: 1fr; }
   .modal { padding: var(--sp-6); }
-  #bigmap canvas { width: 96vw; height: 96vw; }
+  #bigmap canvas { width: calc(96 * var(--vw)); height: calc(96 * var(--vw)); }
 }
 /* Tooltips 2: aligned value | stat grid for comparisons, a quiet key hint, a pinned (Shift) state */
 #tip .tip-deltas { display: grid; grid-template-columns: auto auto 1fr; column-gap: 5px; font-variant-numeric: tabular-nums; }
