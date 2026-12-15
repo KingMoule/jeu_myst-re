@@ -84,8 +84,10 @@ const LEAF_COLORS: readonly (readonly [number, number, number])[] = [
 /** No steady lean: trees and bushes only wave about their rest pose. */
 const NO_LEAN = { value: 0 };
 /** No one parts the blades (trees, bushes): strength 0. */
-const NO_PUSH = { value: new THREE.Vector4(0, 0, 1, 0) };
-/** How far (tiles) from the player's feet grass tufts part, and how hard. */
+/** How many feet part the grass at once (the player first, then the nearest adventurers drawn). */
+export const FEET = 4;
+const NO_PUSH = { value: Array.from({ length: FEET }, () => new THREE.Vector4(0, 0, 1, 0)) };
+/** How far (tiles) from a walker's feet grass tufts part. */
 export const PART_R = 0.6;
 
 /**
@@ -96,7 +98,7 @@ export const PART_R = 0.6;
  * vertical (a mirrored tuft leans the same way as its neighbours). Chains after any `onBeforeCompile` the material
  * already has (the tint glow), so both apply; every swaying material shares one shader program.
  */
-export function withSway<M extends THREE.Material>(mat: M, u: { uSway: { value: number }; uWind: { value: THREE.Vector2 }; uLean?: { value: number }; uPush?: { value: THREE.Vector4 } }): M {
+export function withSway<M extends THREE.Material>(mat: M, u: { uSway: { value: number }; uWind: { value: THREE.Vector2 }; uLean?: { value: number }; uPush?: { value: THREE.Vector4[] } }): M {
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {
@@ -106,7 +108,7 @@ export function withSway<M extends THREE.Material>(mat: M, u: { uSway: { value: 
     sh.uniforms.uLean = u.uLean ?? NO_LEAN;
     sh.uniforms.uPush = u.uPush ?? NO_PUSH;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uSway;\nuniform vec2 uWind;\nuniform float uLean;\nuniform vec4 uPush;')
+      .replace('#include <common>', '#include <common>\nuniform float uSway;\nuniform vec2 uWind;\nuniform float uLean;\nuniform vec4 uPush[' + FEET + '];')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -124,17 +126,23 @@ export function withSway<M extends THREE.Material>(mat: M, u: { uSway: { value: 
           float along = bend * (uLean + sin(ph) * 0.75 + sin(ph * 2.31 + 0.6) * 0.25);
           float across = bend * 0.35 * sin(ph * 0.83 + 1.1);
           transformed.xz += wd * along + vec2(-wd.y, wd.x) * across;
-          // blades part around feet (uPush: x, z of the feet, radius, strength): lean away and flatten a little
+          // blades part around feet (uPush[i]: x, z of the feet, radius, strength): lean away and flatten a little
           #ifdef USE_INSTANCING
-            vec2 away = ip - uPush.xy;
-            float dd = length(away);
-            float pk = uPush.w * clamp(1.0 - dd / uPush.z, 0.0, 1.0);
-            if (pk > 0.0) {
+            vec2 push = vec2(0.0);
+            float squash = 0.0;
+            for (int i = 0; i < ${FEET}; i++) {
+              vec4 f = uPush[i];
+              vec2 away = ip - f.xy;
+              float dd = length(away);
+              float pk = f.w * clamp(1.0 - dd / f.z, 0.0, 1.0);
+              push += away / max(dd, 1e-3) * pk;
+              squash = max(squash, pk);
+            }
+            if (squash > 0.0) {
               // the world's +z in the model's frame (third row of its turn), with wd for +x: mirrored tufts part right
               vec2 wz = normalize(vec2(instanceMatrix[0][2], instanceMatrix[2][2]) + vec2(0.0, 1e-6));
-              vec2 dir = away / max(dd, 1e-3);
-              transformed.xz += (wd * dir.x + wz * dir.y) * pk * hy * 1.2;
-              transformed.y *= 1.0 - 0.35 * pk;
+              transformed.xz += (wd * push.x + wz * push.y) * hy * 1.2;
+              transformed.y *= 1.0 - 0.35 * squash;
             }
           #endif
         }`,
@@ -497,7 +505,8 @@ export class World3D {
   /** Swaying materials (and their shadow depth materials) by sway strength: one shader program for all of them. */
   private swayMats = new Map<number, { mat: THREE.Material; depth: THREE.Material }>();
   /** Where the player's feet part the grass this frame (set by `parting`, cleared in `begin`). */
-  private pushU = { value: new THREE.Vector4(0, 0, PART_R, 0) };
+  private pushU = { value: Array.from({ length: FEET }, () => new THREE.Vector4(0, 0, PART_R, 0)) };
+  private feetN = 0;
   /** Grass tufts around the view (grass.ts): one instanced call, leaning with the gusts, lit like the ground. */
   private grass = new GrassTufts(
     withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU), {
@@ -682,16 +691,18 @@ export class World3D {
   }
 
   // ------------------------------------------------------------------ frame
-  /** The player's feet at world (x, y) part the grass tufts around them this frame. */
+  /** Feet at world (x, y) part the grass tufts around them this frame (the first FEET callers; the player goes first). */
   parting(x: number, y: number) {
-    const v = this.pushU.value;
+    if (this.feetN >= FEET) return;
+    const v = this.pushU.value[this.feetN++];
     v.x = x;
     v.y = y;
     v.w = 1;
   }
 
   begin(dt: number, camX: number, camY: number, zoom: number, delve: boolean) {
-    this.pushU.value.w = 0;
+    for (const v of this.pushU.value) v.w = 0;
+    this.feetN = 0;
     this.delve = delve;
     this.frameNo++;
     this.time += dt;

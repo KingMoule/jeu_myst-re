@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { leafRate, PART_R, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
+import { FEET, leafRate, PART_R, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
 
 describe('wind in the foliage', () => {
   it('blows between a calm base and full gusts, never still', () => {
@@ -45,7 +45,7 @@ describe('wind in the foliage', () => {
 describe('blades parting around feet', () => {
   it('tufts get the feet uniform; trees keep a strength-0 one', () => {
     const u = { uSway: { value: 0.2 }, uWind: { value: new THREE.Vector2(0, 1) } };
-    const feet = { value: new THREE.Vector4(3, 4, PART_R, 1) };
+    const feet = { value: Array.from({ length: FEET }, (_, i) => new THREE.Vector4(3, 4, PART_R, i ? 0 : 1)) };
     const tuft = withSway(new THREE.MeshLambertMaterial(), { ...u, uPush: feet });
     const tree = withSway(new THREE.MeshLambertMaterial(), u);
     const sh = () => ({ uniforms: {} as Record<string, { value: unknown }>, vertexShader: '#include <common>\n#include <begin_vertex>\n', fragmentShader: '' });
@@ -54,9 +54,12 @@ describe('blades parting around feet', () => {
     tuft.onBeforeCompile(a as never, {} as never);
     tree.onBeforeCompile(b as never, {} as never);
     expect(a.uniforms.uPush).toBe(feet);
-    expect((b.uniforms.uPush.value as THREE.Vector4).w).toBe(0);
-    expect(a.vertexShader).toContain('uniform vec4 uPush');
-    expect(a.vertexShader).toContain('transformed.y *= 1.0 - 0.35 * pk');
+    expect((b.uniforms.uPush.value as THREE.Vector4[]).every((v) => v.w === 0)).toBe(true);
+    expect(a.vertexShader).toContain(`uniform vec4 uPush[${FEET}]`);
+    expect(a.vertexShader).toContain(`for (int i = 0; i < ${FEET}; i++)`);
+    expect(a.vertexShader).toContain('transformed.y *= 1.0 - 0.35 * squash');
+    // GLSL keywords must not be used as names (`flat` is an interpolation qualifier)
+    expect(a.vertexShader).not.toMatch(/\b(float|vec2) (flat|smooth|out|in|centroid|sample|patch)\b/);
     // one shader program for both (the uniform differs, the source does not)
     expect(tuft.customProgramCacheKey()).toBe(tree.customProgramCacheKey());
     expect(a.vertexShader).toBe(b.vertexShader);
