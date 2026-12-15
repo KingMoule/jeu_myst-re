@@ -1404,3 +1404,16 @@
 - Saves: optional Item.grain; migrate fills the xp key and beliefs; SAVE_VERSION unchanged. Simhash changed (expected),
   catch-up about the same; diag shows no new faucet, leather at the ~3× belief cap at T1–T3 (Leatherwork 2 item).
   tests/leatherwork.test.ts (15).
+
+## v0.133.0 — 2026-12-15 — Content: Adventurers × map 2, road camps (local session, built by a subagent)
+- Owner priority 4 (adventurers interacting with the map). Each world has 15–22 fixed campsites beside its roads (off
+  the road on open ground, clear of town, the stockade, the croft, stations, haunts and nodes; the stockade's road
+  first). At dusk on the wall-clock day, stockade walkers, travellers and hunting parties may stop and make camp: a
+  campfire with real light, bedrolls, one on watch while the rest sleep, a minimap firelight dot, a scorch mark; at dawn
+  they put out the fire and walk on, leaving a cold ring.
+- Fires draw trouble: a monster living nearby may go for a camper, the camp wakes to fight, someone close comes to help
+  (`campAid`). The player rests ×1.5 by a lit fire (weaker than the stockade watchfire), is greeted by campers who know
+  them, and sometimes gets a cooked meal from a camper's own bag (a transfer). Friends set off down the stockade road
+  together and walk it in a column.
+- Runtime-only (no save change); offline catch-up is a cheap coarse count on its own RNG; simhash catch-up unchanged;
+  live cost ~0.2 ms a frame. tests/roadcamps.test.ts (23).

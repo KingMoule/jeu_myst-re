@@ -10,6 +10,7 @@ import type { Game, Monster, Ref } from './game';
 import type { Runtime, Sim } from './sim';
 import { armorReduction, type AgentState } from './state';
 import { ZONES } from '../data/monsters';
+import { ROADCAMP_REF } from './roadcamps';
 /** Adventurers already helping someone (rescue, aid, escort) finish that before joining a party. */
 const HELP_REFS = new Set<string>(['rescue', 'aid', 'escort']);
 
@@ -508,8 +509,9 @@ export class Parties {
         a.hp > 0 &&
         levelForXp(a.xp.combat) >= 4 &&
         (a.task.kind === 'fight' || a.task.kind === 'rift' || a.task.kind === 'idle') &&
-        // someone already helping (rescue, aid, escort) finishes that first
+        // someone already helping (rescue, aid, escort) finishes that first; campers stay by their fire for the night
         !(a.task.kind === 'fight' && HELP_REFS.has(a.task.ref as string)) &&
+        a.task.ref !== ROADCAMP_REF &&
         Math.abs(levelForXp(a.xp.combat) - cl) <= 8 &&
         dist(a.x, a.y, leader.x, leader.y) < RECRUIT_RANGE,
     );
@@ -593,7 +595,8 @@ export class Parties {
     const on = this.sim.online();
     if (this.list.length >= Math.max(1, Math.floor(on.length / 7))) return;
     const leaders = on.filter(
-      (a) => !this.byMember.has(a.id) && FIGHTERS.has(a.personality) && levelForXp(a.xp.combat) >= 4 && a.hp > 0 && (a.task.kind === 'fight' || a.task.kind === 'rift'),
+      // (not someone keeping a roadside camp: they stay by their fire)
+      (a) => !this.byMember.has(a.id) && FIGHTERS.has(a.personality) && levelForXp(a.xp.combat) >= 4 && a.hp > 0 && (a.task.kind === 'fight' || a.task.kind === 'rift') && a.task.ref !== ROADCAMP_REF,
     );
     if (!leaders.length) return;
     const leader = this.r.pick(leaders);

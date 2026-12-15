@@ -18,6 +18,7 @@ import { T } from './game/world';
 import { dayPhase, daylight } from './render/daylight';
 import { mountPerf, newPerf, recordFrame } from './ui/perf';
 import { activeCaravan, startCaravan, toStockade } from './game/caravans';
+import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -442,6 +443,26 @@ async function boot() {
       let s = Math.floor(g.now / 1800);
       for (let k = 0; k < 9 && !toStockade(g.world, s); k++) s++;
       return !!startCaravan(g, s);
+    },
+  };
+  // road camps (pin the night first: g.wallClock and __renderer.dayOverride)
+  (window as any).__roadcamp = {
+    sites: () => campSites(g.world),
+    camps: () => roadCamps(g),
+    /** A lit camp at site `i` with the `n` online adventurers nearest to it, settled on their bedrolls. */
+    stage: (i: number, n = 3) => {
+      const s = campSites(g.world)[i];
+      if (!s) return 0;
+      const d = (a: { x: number; y: number }) => Math.hypot(a.x - s.x, a.y - s.y);
+      const near = g.s.agents.filter((a) => a.online).sort((a, b) => d(a) - d(b)).slice(0, n);
+      const c = pitchCamp(g, i, near, true);
+      if (!c) return 0;
+      for (const a of near) {
+        const k = c.seats.get(a.id);
+        if (k !== undefined) [a.x, a.y] = seatPos(c, k);
+      }
+      c.lit = g.now - 60;
+      return c.members.length;
     },
   };
 }

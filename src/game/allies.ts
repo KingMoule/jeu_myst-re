@@ -198,6 +198,21 @@ function scanAid(g: Game, rt: AlliesRuntime) {
   say(g, h, ALLY_LINES.aid, { w: ward.name, mob: foe.name }, g.sim.r.range(0.3, 1.2));
 }
 
+/**
+ * Road camps (roadcamps.ts): a monster went for someone sleeping by a roadside fire. The nearest able, willing helper
+ * within `range` comes to their aid: the same aid as above (it stays on the camper's fight, and a won fight warms both).
+ */
+export function campAid(g: Game, ward: AgentState, foe: Monster, range = AID_RANGE): AgentState | null {
+  if (g.sim.isQuiet || !ward.online) return null;
+  const rt = alliesRuntime(g);
+  const h = helperFor(g, ward, foe.level - 3, range);
+  if (!h) return null;
+  take(g, h, AID_REF, AID_TIME, foe);
+  rt.aids.set(h.id, { ward: ward.id, engaged: false, mob: foe.name, deaths: ward.deaths });
+  say(g, h, ALLY_LINES.aid, { w: ward.name, mob: foe.name }, g.sim.r.range(0.3, 1.2));
+  return h;
+}
+
 function keepAiding(g: Game, rt: AlliesRuntime) {
   for (const [id, r] of rt.aids) {
     const a = g.sim.byId(id);

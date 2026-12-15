@@ -18,6 +18,7 @@ import { homeDoing } from './homestead';
 import { caravanDoing } from './caravans';
 import { PLACE_VISIT } from '../data/places';
 import { ruinWalkText } from './ruinwalks';
+import { roadCampDoing } from './roadcamps';
 
 /** "5m ago" style relative time (world seconds). */
 export function fmtAgo(sec: number): string {
@@ -54,6 +55,8 @@ export function activityText(g: Game, a: AgentState): string {
   if (!a.online) return 'Offline';
   const walk = ruinWalkText(g, a);
   if (walk) return walk;
+  const road = roadCampDoing(g, a);
+  if (road) return road;
   const trip = travelPurpose(g, a.id);
   if (trip) return trip;
   const guard = caravanDoing(g, a);
