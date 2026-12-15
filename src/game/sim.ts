@@ -1909,6 +1909,8 @@ export class Sim {
       // (now eaten on long hunts offline too, so the demand keeps coming back instead of sitting in full bags)
       if (cl >= 15 && cl < 45 && a.gold > 300) needs.food_harvestpie = a.gold > 900 ? 2 : 1;
       if (cl >= 10 && cl < 30 && a.gold > 200) needs.pot_quillguard = 1;
+      // the Greenwood's young hunters keep a webmend salve for the long days among the nests (Monsters 6)
+      if (cl >= 6 && cl < 20 && a.gold > 150) needs.pot_webmend = 1;
       if (cl >= 36 && a.gold > 1000) needs.pot_emberhide = 1;
       // a pepperfire tonic for the long fights in the Ashen Reach (the trappers' lures compete for the peppers)
       if (cl >= 30 && cl < 45 && a.gold > 700) needs.pot_pepperfire = 1;

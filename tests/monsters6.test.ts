@@ -42,6 +42,7 @@ import { Game, type Monster, type Ref } from '../src/game/game';
 import { migrate, newGame, WORLD_SEED } from '../src/game/save';
 import { TOWN_R, TOWN_X, TOWN_Y, World } from '../src/game/world';
 import { RNG } from '../src/core/rng';
+import { GOALS, GOAL_ORDER } from '../src/game/goals';
 import { rootCreep, swoopFill, webLook } from '../src/render/hazards';
 import { BIRD_ROWS, CRAWLER_ROWS, TREELING_ROWS } from '../src/render/sprites';
 
@@ -224,6 +225,32 @@ describe('Monsters 6: the Greenwood bestiary', () => {
     const { monsters } = populateFloor(fl, new RNG(3));
     expect(monsters.some((m) => m.def.nests)).toBe(false);
     for (const m of MONSTERS) if (m.nests) expect(m.campOnly).toBeFalsy();
+  });
+
+  it('their drops fall on the ground like any other loot, and a guided goal sends new players after the pinions', () => {
+    const g = game();
+    const [x, y] = wildSpot(g);
+    g.p.x = x;
+    g.p.y = y;
+    const got: Record<string, number> = {};
+    for (const id of NEW)
+      for (let i = 0; i < 40; i++) {
+        const m = g.spawnLoose(MONSTER[id], 8, x + 2, y);
+        g.loot = [];
+        g.hitMonster(m, 1e7, 'player');
+        expect(m.dead).toBe(true);
+        for (const l of g.loot) if (l.entry?.kind === 'mat') got[l.entry.id] = (got[l.entry.id] ?? 0) + l.entry.qty;
+      }
+    expect(got.kite_pinion).toBeGreaterThan(10);
+    expect(got.weaver_silk).toBeGreaterThan(10);
+    expect(got.log_pine).toBeGreaterThan(10);
+    const goal = GOALS.find((q) => q.id === 'pinion')!;
+    expect(goal.after).toBe('rootgrubber');
+    expect(GOAL_ORDER.indexOf(goal)).toBeGreaterThan(GOAL_ORDER.findIndex((q) => q.id === 'rootgrubber'));
+    expect(GOAL_ORDER.indexOf(goal)).toBeLessThan(GOAL_ORDER.findIndex((q) => q.id === 'stair'));
+    expect(goal.check(g)).toBe(false);
+    g.p.inv.push({ kind: 'mat', id: 'kite_pinion', qty: 3 });
+    expect(goal.check(g)).toBe(true);
   });
 
   it('spawned from their haunts: snagroots sleep as stumps, the others are about', () => {
