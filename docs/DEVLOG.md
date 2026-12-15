@@ -1580,3 +1580,9 @@
   (~17 ms/s at 4× throttle in the busy scene). In 3D they are now one instanced quad batch (`World3D.lightPool`, up to
   160 a frame) with the same disc texture, size (3 × 2.4 tiles as the ground layer draws it), per-pool opacity and
   blending, just over the ground layer. Compared up close before/after at night: the same pools. 2D is unchanged.
+
+## v0.145.0 — 2026-12-15 — Content: Homestead 4, the croft's hen coop (cloud session, built by a subagent)
+- Owner priorities 1 and 5. A hen coop at Thistledown Croft (Cultivation 10, 320g, planks and hearthroot: a sink): hens
+  lay Croft Eggs over real time, offline too, faster with the beds sown, up to 10 waiting. Eggs bake into a Hearthroot
+  Bake at the hearth and sell at the gate stall; visitors talk about the hens; goal "Straw and Feathers" after the Skep.
+- Optional save fields repaired on load, no version bump. tests/homestead4.test.ts.
