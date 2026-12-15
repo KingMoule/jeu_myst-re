@@ -23,6 +23,8 @@ export interface TalismanDef {
   virtue: StatId;
   /** The trophy the virtue comes from (flavour line in the Lodge). */
   trophy: string;
+  /** A trophy of the strong (an elite's fang, a boss's horn) carves a stronger virtue: its value is multiplied. */
+  mul?: number;
 }
 
 export const TALISMANS: TalismanDef[] = [
@@ -36,5 +38,16 @@ export const TALISMANS: TalismanDef[] = [
   { id: 'tal_featherhand', name: 'Featherhand Band', base: 'ring', level: 48, tier: 4, xp: 780, inputs: [{ id: 'trap_rimedown', qty: 2 }, { id: 'frost_shard', qty: 1 }, { id: 'ore_star', qty: 1 }], virtue: 'gatherSpeed', trophy: 'Rimeowl down bound to a rime shard: your hands go light and quick.' },
   // Monsters 6: Bramblekite pinions from the Greenwood (appended: pattern ids are content ids)
   { id: 'tal_kitewing', name: 'Kitewing Charm', base: 'amulet', level: 8, tier: 1, xp: 90, inputs: [{ id: 'kite_pinion', qty: 3 }, { id: 'ore_copper', qty: 1 }], virtue: 'moveSpeed', trophy: 'Three kite pinions fanned round a copper nugget: your feet remember the bird that dropped them.' },
+  // Talismanry 2: trophies of the strong carve a stronger virtue (elites drop the fang, bosses the horn)
+  { id: 'tal_fangsworn', name: 'Fangsworn Band', base: 'ring', level: 24, tier: 3, xp: 300, inputs: [{ id: 'champion_fang', qty: 1 }, { id: 'essence', qty: 2 }, { id: 'ore_iron', qty: 1 }], virtue: 'crit', mul: 1.3, trophy: 'A champion\'s fang sealed in dim essence: it remembers exactly where to bite.' },
+  { id: 'tal_tyrantstorc', name: "Tyrant's Torc", base: 'amulet', level: 40, tier: 4, xp: 640, inputs: [{ id: 'tyrant_horn', qty: 1 }, { id: 'champion_fang', qty: 1 }, { id: 'ore_star', qty: 1 }], virtue: 'magicFind', mul: 1.5, trophy: 'A tyrant\'s horn bent round a champion\'s fang: the world still offers it tribute.' },
 ];
+/** Trophies of the strong (Talismanry 2): an elite's fang, a boss's horn. Material ids are content ids. */
+export const ELITE_FANG = 'champion_fang';
+export const BOSS_HORN = 'tyrant_horn';
+/** Chance a fallen elite (camp leaders too) leaves its fang to whoever earned the kill. */
+export const FANG_CHANCE = 0.35;
+/** A boss's horn, on the boss's drop table (rift bosses; world bosses roll it too). */
+export const HORN_DROP = { id: BOSS_HORN, chance: 0.3, min: 1, max: 1 };
+
 export const TALISMAN: Record<string, TalismanDef> = Object.fromEntries(TALISMANS.map((t) => [t.id, t]));

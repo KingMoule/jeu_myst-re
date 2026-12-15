@@ -1,7 +1,8 @@
-import { AFFIXES, BASE, MAT, type StatId } from '../data/items';
+import { escapeHtml, fmtGold } from '../core/util';
+import { AFFIXES, BASE, MAT, type Item, type StatId } from '../data/items';
 import { craftedIlvl } from '../data/recipes';
 import { TALISMANS, type TalismanDef } from '../data/talismans';
-import { virtueRange, virtueStrength } from '../game/talismanry';
+import { RECARVE_MAX, RECARVE_TROPHIES, patternOf, recarveBlock, recarveCost, virtueCeiling, virtueRange, virtueStrength } from '../game/talismanry';
 
 /** The Trophy Lodge window's extra lines (Talismanry): virtues, mastery and a word on where trophies come from. */
 
@@ -24,11 +25,12 @@ export function talismanTipHtml(t: TalismanDef, lvl: number): string {
   const at = Math.max(lvl, t.level);
   const [lo, hi] = virtueRange(t, at);
   const pct = Math.round(virtueStrength(at, t.level) * 100);
+  const strong = t.mul ? `<div class="virtue">A trophy of the strong: its virtue carves ${Math.round((t.mul - 1) * 100)}% stronger.</div>` : '';
   const trophies = t.inputs.filter((i) => !i.id.startsWith('ore_')).map((i) => MAT[i.id].name).join(' and ');
   const ore = t.inputs.find((i) => i.id.startsWith('ore_'));
   return `<div class="nm">${t.name}</div><div class="dim">${BASE[t.base].name} · item level ${craftedIlvl(t.tier, at)} at ${lvl >= t.level ? 'your' : 'its'} skill</div>
     <div style="margin-top:4px">${t.trophy}</div><hr>
-    <div class="virtue">✦ Virtue: ${virtueText(t.virtue, lo, hi)}</div>
+    <div class="virtue">✦ Virtue: ${virtueText(t.virtue, lo, hi)}</div>${strong}
     <div class="dim">Every ${t.name} carries it as its first affix, so none is plain; rarer ones roll more beside it.</div>
     <div class="dim">Virtue strength ${pct}%${pct < 100 ? ` (full at Talismanry ${t.level + 20})` : ' (mastered)'}.</div>
     <div class="dim">Trophies: ${trophies}${ore ? `, rough-set in ${MAT[ore.id].name}` : ''}.</div>`;
@@ -38,5 +40,38 @@ export function talismanTipHtml(t: TalismanDef, lvl: number): string {
 export function lodgeIntroHtml(lvl: number): string {
   // the lowest pattern still out of reach (patterns are appended, so the list is not in level order)
   const next = TALISMANS.reduce<TalismanDef | undefined>((b, t) => (t.level > lvl && (!b || t.level < b.level) ? t : b), undefined);
-  return `<p class="dim">"Bring me what the beasts left behind." Hides, pinions, essence, cinder cores, rime shards and critter goods carve into rings and amulets. Each keeps its trophy's virtue, and the further your Talismanry outgrows a pattern, the more of it you draw out.${next ? ` Next pattern: ${next.name} at level ${next.level}.` : ''}</p>`;
+  return `<p class="dim">"Bring me what the beasts left behind." Hides, pinions, essence, cinder cores, rime shards and critter goods carve into rings and amulets. Each keeps its trophy's virtue, and the further your Talismanry outgrows a pattern, the more of it you draw out. An elite's fang or a boss's horn carves a stronger one.${next ? ` Next pattern: ${next.name} at level ${next.level}.` : ''}</p>`;
+}
+
+/** A talisman you hold, where it is: a worn slot or a bag index. */
+export interface HeldTalisman {
+  where: 'ring' | 'amulet' | number;
+  item: Item;
+}
+
+/**
+ * The Lodge's re-carving bench (Talismanry 2): each talisman you wear or carry, its virtue against its pattern's best,
+ * and a button per trophy of the strong you have. Buttons carry data-rc (where) and data-rt (trophy).
+ */
+export function recarveHtml(held: HeldTalisman[], lvl: number, gold: number, have: (id: string) => number): string {
+  if (!held.length) return '';
+  const rows = held
+    .map(({ where, item }) => {
+      const t = patternOf(item);
+      const v = t && item.affixes.find((a) => a.stat === t.virtue);
+      if (!t || !v) return '';
+      const best = virtueCeiling(t, item.ilvl);
+      const done = item.recarves ?? 0;
+      const btns = Object.keys(RECARVE_TROPHIES)
+        .map((id) => {
+          const why = recarveBlock(item, lvl, gold, have(id));
+          return `<button data-rc="${where}" data-rt="${id}"${why ? ` disabled title="${escapeHtml(why)}"` : ''}>${MAT[id].icon} ${MAT[id].name}</button>`;
+        })
+        .join('');
+      return `<div class="recipe"><span class="ic">${BASE[item.base].icon}</span><div style="flex:1"><div>${escapeHtml(item.name)} <span class="dim fs-xs">${typeof where === 'string' ? 'worn' : 'in bags'}</span></div>
+        <div class="fs-xs virtue">✦ ${virtueText(t.virtue, v.value, v.value)} <span class="dim">(best ${best} · re-carved ${done}/${RECARVE_MAX})</span></div>
+        <div class="fs-xs dim">Fee ${fmtGold(recarveCost(item))}</div></div>${btns}</div>`;
+    })
+    .join('');
+  return rows ? `<h3 style="margin:10px 0 4px">Re-carve a talisman</h3><p class="dim fs-xs">"Bring me a fang or a horn from something that should not have died, and I will cut deeper." A trophy of the strong and a fee push a talisman's virtue up toward its pattern's best; a horn pushes harder than a fang.</p>${rows}` : '';
 }

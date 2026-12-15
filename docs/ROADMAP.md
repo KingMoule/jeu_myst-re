@@ -316,8 +316,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (8 patterns, tiers 1–4). Every talisman keeps its trophy's virtue: a fixed first affix whose strength grows with
   mastery over the pattern. Never Common; Reforge keeps the virtue. Hunters and artisans train it, buy trophies, and
   wear or sell talismans, offline too. Goals: Trophy Carver and Worn Virtue, after the Old Boar.
-- [ ] Talismanry 2: elite and boss trophies carve a stronger virtue; Lodge contracts; re-carving a talisman to push
-  its virtue; patterns from rift embers or festival tokens. Watch monster gold in diag (adventurers wear more jewellery).
+- [x] v0.138.0 — Talismanry 2: Champion Fang (elites) and Tyrant Horn (bosses), two stronger patterns, re-carving
+  (gold sink, 3 at most).
+- [ ] Talismanry 3: Lodge contracts; patterns from rift embers or festival tokens; fang/horn prices sit near ⅓ of base.
 - [x] v0.122.0 — First hours 2: four Greenwood places near town (the Old Lookout, Wayfarer's Cairn, a Hollow Stump,
   Rootgrubber's Wallow), adventurers visiting them, nine new early goals slotted into the guided path (sell, plank,
   lookout, cache, seeds, snare, cairn, rootgrubber, stair) with a new `after` field / GOAL_ORDER, goal-marker spots,

@@ -1,7 +1,7 @@
 import { SEASONS } from '../data/seasons';
 import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gatherTuning, nextTierFind } from './attune';
 import { RNG } from '../core/rng';
-import { ELITE_KILL_LINES, ELITE_LOOT } from '../data/elites';
+import { ELITE_CHANCE, ELITE_KILL_LINES, ELITE_LOOT, ELITE_MIN_LEVEL } from '../data/elites';
 import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
@@ -43,7 +43,8 @@ import { agentPickCrop, agentTendYield } from './farming';
 import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
 import { agentKitWant, agentTrapLine, agentTrapYield, bestTrapTierFor } from './trapping';
-import { makeTalisman, talismanOf, virtueLabel } from './talismanry';
+import { RECARVE_TROPHIES, makeTalisman, recarve, recarveBlock, recarveCost, talismanOf, virtueLabel } from './talismanry';
+import { ELITE_FANG, FANG_CHANCE, HORN_DROP } from '../data/talismans';
 import { grainLabel, leatherOf, makeLeather } from './leatherwork';
 import { Merchants } from './merchants';
 import { RUIN_REF, VIGIL_REF, relicWant, ruinWalkAct, ruinWalkCall } from './ruinwalks';
@@ -127,9 +128,9 @@ const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS]);
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
 /**
  * Goods a new adventurer starts with no rolled opinion of (believed at base value, the market's drift soon moves it):
- * the above, and what came after (Monsters 6's pinions, silk and salve), so the realm's starting rolls stay as they were.
+ * the above, and what came after (Monsters 6's pinions, silk and salve; Talismanry 2's fang and horn), so the realm's starting rolls stay as they were.
  */
-const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend']);
+const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend', 'champion_fang', 'tyrant_horn']);
 const MAT_SEASONAL = MATERIALS.map((m) => SEASONAL_GOODS.has(m.id));
 /**
  * Every belief drifts a tenth of the way toward its market target (tradeAtPost). clampBelief is inlined with its bounds
@@ -941,6 +942,8 @@ export class Sim {
     this.recordDeed(a, `Slew the elite ${m.name}.`);
     this.partyLoot(a, it);
     this.maybeSpecial(a, m.level + 1, 'elite', m.name);
+    // its fang, for the Trophy Lodge (Talismanry 2)
+    if (this.r.chance(FANG_CHANCE)) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
     if (!a.online || this.quiet) return;
     const line = this.r.pick(ELITE_KILL_LINES).split('{mob}').join(m.name).split('{kind}').join(m.def.name.toLowerCase());
     a.lastChat = this.g.now;
@@ -2260,8 +2263,29 @@ export class Sim {
       else if (lea && a.online && !this.quiet && this.r.chance(0.15)) this.chat(a, 'leather', { item: it.name, leather: MAT[lea.inputs[0].id].name.toLowerCase(), grain: grainLabel(lea.grain) });
       if (rarity >= 3 && a.online && !this.quiet) this.g.say('', `${a.name} crafted ${RARITY_NAMES[3]}: [${it.name}]`, 'loot', RARITY_COLORS[3]);
       this.receiveItem(a, it);
+      if (tal) this.agentRecarve(a, l);
     }
     this.addXp(a, rcp.skill, rcp.xp);
+  }
+
+  /** At the Lodge bench, a carver with a spare trophy of the strong and gold to spare re-carves a worn talisman. */
+  private agentRecarve(a: AgentState, lvl: number) {
+    const trophy = Object.keys(RECARVE_TROPHIES).find((id) => (a.bag[id] ?? 0) > 0);
+    if (!trophy) return;
+    for (const slot of ['amulet', 'ring'] as const) {
+      const it = a.gear[slot];
+      if (!it?.virtue) continue;
+      const cost = recarveCost(it);
+      if (a.gold < cost * 4 || recarveBlock(it, lvl, a.gold, a.bag[trophy]) !== null) continue;
+      a.bag[trophy] -= 1;
+      if (a.bag[trophy] <= 0) delete a.bag[trophy];
+      a.gold -= cost;
+      this.g.ledger('out', 'recarve', cost);
+      recarve(this.r, it, lvl, trophy);
+      this.restat(a);
+      this.recordDeed(a, `Re-carved the virtue of [${it.name}] with a ${MAT[trophy].name}.`);
+      return;
+    }
   }
 
   // ---------------------------------------------------------------- off-screen / offline simulation
@@ -2399,7 +2423,7 @@ export class Sim {
     const total = fighters.reduce((s, f) => s + f.dps, 0);
     // they have ~8 minutes, but spend much of it walking and dodging
     if (!fighters.length || total * 480 * this.r.range(0.3, 0.7) < st.hp) return;
-    const drops = [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }];
+    const drops = [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }, HORN_DROP];
     for (const f of fighters) {
       const share = f.dps / total;
       if (share >= 0.03) this.rewardAgentKill(f.a, level, st.xp * 12 * share * 2, Math.round(st.gold * 15 * share), drops, boss.name, true);
@@ -2425,6 +2449,8 @@ export class Sim {
       const kills = Math.max(0, Math.floor((dt / ttk) * this.r.range(0.6, 1)));
       const sm = seasonRewardMul(this.g, def.shape);
       for (let k = 0; k < Math.min(kills, 40); k++) this.rewardAgentKill(a, ml, ms.xp * sm.xp, Math.round(ms.gold * sm.gold), def.drops, def.name);
+      // now and then one of them was an elite, and left its fang (Talismanry 2; no extra gold)
+      if (ml >= ELITE_MIN_LEVEL && kills > 0 && this.r.chance(Math.min(1, Math.min(kills, 40) * ELITE_CHANCE * FANG_CHANCE))) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
       // food use
       const food = FOODS.find((f) => (a.bag[f] ?? 0) > 0);
       const use = (id: string, n: number) => {

@@ -1482,3 +1482,12 @@
   while the player is away, coarsely) buy when it is no dearer than their belief, paying from their own purse (gold
   moves agent → player, nothing is created). Beds, crops by stage and the stall are sprites (voxels in 3D).
 - Optional save fields repaired by migrate, no version bump. tests/homestead2.test.ts (9); diag unchanged.
+
+## v0.138.0 — 2026-12-15 — Content: Talismanry 2, trophies of the strong and re-carving (cloud session)
+- Owner priorities 1 and 5. Elites (camp leaders included) drop a Champion Fang (35%, live and offline), rift and
+  world bosses a Tyrant Horn (30%). Two new Lodge patterns carve them into a stronger virtue: the Fangsworn Band
+  (crit ×1.3) and Tyrant's Torc (item rarity ×1.5), never past the affix's cap.
+- Re-carving at the Lodge: a fang or a horn plus a growing fee pushes a talisman's virtue up toward its pattern's best,
+  3 times at most; the fee is a new ledger sink (`recarve`). Adventurers find, trade, carve and re-carve too.
+- Optional `Item.recarves`, no version bump; new goods start beliefs unrolled (`NO_START_ROLL`) so the seeded realm
+  holds. tests/talismanry2.test.ts (7). Diag: monster gold unchanged, fang ~⅓ of base, horn ~0.4×, sink ~10k.

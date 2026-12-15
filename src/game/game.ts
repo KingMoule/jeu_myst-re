@@ -3,7 +3,8 @@ import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
 import { BASE, EVASION_CAP, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
 import { MONSTER, ZONES, monsterStats, type MonsterDef } from '../data/monsters';
 import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
-import { makeTalisman, talismanOf } from './talismanry';
+import { HORN_DROP } from '../data/talismans';
+import { RECARVE_TROPHIES, makeTalisman, recarve, recarveBlock, recarveCost, talismanOf } from './talismanry';
 import { leatherOf, makeLeather, packBlock, packOf, sewPack } from './leatherwork';
 import { playerKnowsRecipe } from './contracts';
 import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
@@ -562,7 +563,7 @@ export class Game {
     const st = monsterStats(level, { hpMul: 16, dmgMul: 1.5 });
     const m: Monster = {
       id: this.nextMonsterId++,
-      def: { ...MONSTER['golem'], id: 'rift_boss', name, shape: 'boss', aggro: 7, speed: 2.2, ranged: false, drops: [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }] },
+      def: { ...MONSTER['golem'], id: 'rift_boss', name, shape: 'boss', aggro: 7, speed: 2.2, ranged: false, drops: [{ id: 'rift_ember', chance: 1, min: 1, max: 3 }, HORN_DROP] },
       name,
       level,
       x,
@@ -1307,6 +1308,33 @@ export class Game {
     const fromBag = Math.min(qty, countMat(this.p.inv, id));
     if (fromBag > 0) removeMat(this.p.inv, id, fromBag);
     if (qty > fromBag) removeMat(this.p.stash, id, qty - fromBag);
+    return true;
+  }
+
+  /**
+   * Re-carve a talisman's virtue at the Trophy Lodge (Talismanry 2): a trophy of the strong and a fee (a gold sink)
+   * push it upward, capped. `where` is a worn slot ('ring', 'amulet') or a bag index.
+   */
+  recarveTalisman(where: 'ring' | 'amulet' | number, trophy: string): boolean {
+    const fail = (why: string) => (this.toast(why, '#ff8080'), false);
+    if (!(trophy in RECARVE_TROPHIES)) return fail('That will not carve in.');
+    if (!this.nearStation('lodge')) return fail('You must stand at the Trophy Lodge.');
+    const e = typeof where === 'number' ? this.p.inv[where] : null;
+    const it = typeof where === 'number' ? (e?.kind === 'item' ? e.item : undefined) : this.p.equip[where];
+    if (!it) return fail('Nothing to re-carve.');
+    const why = recarveBlock(it, this.level('talismanry'), this.p.gold, this.craftHave(trophy));
+    if (why) return fail(`${it.name}: ${why.toLowerCase()}.`);
+    const cost = recarveCost(it);
+    this.takeCraftMat(trophy, 1);
+    this.p.gold -= cost;
+    this.ledger('out', 'recarve', cost);
+    const [from, to] = recarve(this.r, it, this.level('talismanry'), trophy);
+    this.addXp('talismanry', Math.round(40 + it.ilvl * 4));
+    if (typeof where === 'string') this.recalc();
+    this.system(`You re-carve your ${it.name} with a ${MAT[trophy].name}: its virtue grows from ${from} to ${to}.`, '#e8cf8a');
+    this.float(this.p.x, this.p.y - 1.2, `Virtue ${from} → ${to}`, '#e8cf8a');
+    this.emit('sfx', 'craft');
+    this.emit('inv');
     return true;
   }
 
