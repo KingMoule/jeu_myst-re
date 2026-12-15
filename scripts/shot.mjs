@@ -2,7 +2,8 @@
 // Usage: npm run shot -- [--views town,night,wild,panels,mobile,classic,ui] [--eval "<js run in the page>"] [--out shots]
 //   ui (not in the default set): every panel, station window and modal, on desktop (`ui-*.png`) and phone
 //   (`ui-m-*.png`), with a few items in the bags. Use it for UI/UX polish (compare before/after).
-//   --eval: set up any state through window.__game / window.__renderer, then a `custom.png` is taken
+//   --eval: set up any state through window.__game / window.__renderer, then a `custom.png` is taken (and
+//     `custom-mobile.png` / `custom-2d.png` with the mobile / classic views)
 //   (and `custom-mobile.png` too when the mobile view is in the set). What it returns (or resolves to) is printed
 //   as JSON: handy for measurements (e.g. draw calls: window.__renderer.three.stats()).
 // Needs a Chromium: an installed Chrome/Edge works, else `npx playwright-core install --with-deps chromium`.
@@ -203,6 +204,14 @@ try {
   if (views.includes('classic')) {
     const c = await openGame({ query: '?2d' });
     await shot(c.page, 'classic-2d');
+    if (evalJs) {
+      // the same staged scene in classic 2D
+      const r = await c.page.evaluate(evalJs);
+      if (r !== undefined) console.log('eval-2d: ' + JSON.stringify(r, null, 1));
+      await c.page.waitForTimeout(1500);
+      await shot(c.page, 'custom-2d');
+      await c.page.evaluate(() => (window.__renderer.dayOverride = null));
+    }
     if (views.includes('night')) {
       // classic 2D after dark: the night tint, with lamps and windows shining through it
       await c.page.evaluate(() => (window.__renderer.dayOverride = 0.8));

@@ -158,7 +158,7 @@ export function heldPivot(kind: HeldKind, flip = false) {
 /** The held item's sprite and grip; `flip` mirrors it (facing left). */
 export function heldSprite(kind: HeldKind, tint: string, flip = false): Held {
   const d = HELD_DEFS[kind];
-  const spr = fromMatrix(`held:${kind}:${tint}`, d.rows, palette(kind, tint), 'rgba(20,14,10,0.9)', flip);
+  const spr = fromMatrix(`held:${kind}:${tint}`, d.rows, () => palette(kind, tint), 'rgba(20,14,10,0.9)', flip);
   return { spr, ...heldPivot(kind, flip), rest: d.rest, arc: d.arc };
 }
 

@@ -45,11 +45,14 @@ const BRAZIER = [
 const BRAZIER_BASE = ['.bbbbbbb.', '..bBBBb..', '...bbb...', '....p....', '....p....', '....p....', '....p....', '...ppp...', '..ppppp..'];
 
 /** A standing brazier (below ground), two flicker frames; `flame` is the biome's torch colour as "r,g,b". */
+const BRAZIER_ROWS = [0, 1].map((f) => [...BRAZIER[f], ...BRAZIER_BASE]);
 export function brazierSprite(frame: number, flame = '255,150,60'): HTMLCanvasElement {
-  const [r, g, b] = flame.split(',').map(Number);
-  const hex = '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
-  const rows = [...BRAZIER[frame & 1], ...BRAZIER_BASE];
-  return fromMatrix(`prop:brazier:${frame & 1}:${flame}`, rows, { f: hex, F: shade(hex, 0.45), W: '#fff2c8', b: '#3a322c', B: '#5a4a3a', p: '#2a2420' });
+  // the palette (and its parsing) only on a cache miss: braziers are asked for every frame
+  return fromMatrix(`prop:brazier:${frame & 1}:${flame}`, BRAZIER_ROWS[frame & 1], () => {
+    const [r, g, b] = flame.split(',').map(Number);
+    const hex = '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0')).join('');
+    return { f: hex, F: shade(hex, 0.45), W: '#fff2c8', b: '#3a322c', B: '#5a4a3a', p: '#2a2420' };
+  });
 }
 
 /** Cloth columns to the right of the pole; the pole sits in the middle column so the anchor is the pole's foot. */
@@ -62,14 +65,22 @@ const BANNER_H = 29;
  */
 export function bannerSprite(frame: number, flip = false, cloth = '#8b1e2e', trim = '#e8c860'): HTMLCanvasElement {
   const f = ((frame % 4) + 4) % 4;
-  return fromMatrix(`prop:banner:${f}:${cloth}:${trim}`, bannerRows(f), {
+  const k = `prop:banner:${f}:${cloth}:${trim}`;
+  // rows and shades only on a cache miss (banners are asked for every frame)
+  return fromMatrix(k, bannerRowsMemo(f), () => ({
     q: '#3a2a1a',
     y: trim,
     t: shade(trim, -0.25),
     r: cloth,
     R: shade(cloth, -0.3),
     h: shade(cloth, 0.18),
-  }, 'rgba(20,14,10,0.9)', flip);
+  }), 'rgba(20,14,10,0.9)', flip);
+}
+
+const BANNER_ROWS: string[][] = [];
+/** bannerRows, built once per frame of the wave. */
+function bannerRowsMemo(f: number): string[] {
+  return (BANNER_ROWS[f] ??= bannerRows(f));
 }
 
 /** The banner's pixel rows for wave frame `f` (0..3): pure, so it can be tested without a canvas. */

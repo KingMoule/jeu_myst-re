@@ -239,6 +239,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Touch 2.0: verify on real devices; touch-friendly market order entry; haptics-free sound cues.
 - [x] v0.34.2 — Tests: generated world cached per seed (deep copies). Keep each test file well under 60s.
 - [x] v0.34.2 — QA on granary orders, gear-order ids, adventurer bags (tests/qa10.test.ts).
+- [x] v0.94.0 — Render perf 4 (busy square, 100+ adventurers: render CPU 3.7 → 3.0 ms, worst frame 20 → 14.5 ms):
+  matrix sprites are painted from pixel data that the voxel builder reuses (no GPU readback stall when a new look
+  appears), palettes are worked out only on a cache miss, voxel lookups skip their key string (identity fast path),
+  label widths are measured once. New `npm run prof` (CDP profile of a staged scene) and `custom-2d.png` shots.
+- [ ] Render perf 5: sprite keys are long strings built every frame (fromMatrix ~2%); flushLabels' overlap loop.
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
 - [x] v0.31.2 — QA on purses, ties timers, re-attune guards, trap lines (tests/qa9.test.ts).

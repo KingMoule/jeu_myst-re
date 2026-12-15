@@ -1,0 +1,86 @@
+// Profile the running game's frame (local sessions with a GPU): headless Chrome, a staged scene, the CDP CPU profiler.
+// Usage: npm run prof -- [--secs 6] [--warm 2.5] [--scene town|wild|night|busy] [--top 30] [--2d]
+// Prints the smoothed frame stats (window.__perf) and the functions with the most self time while it ran.
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+
+const args = process.argv.slice(2);
+const opt = (k, d) => {
+  const i = args.indexOf('--' + k);
+  return i >= 0 ? args[i + 1] : d;
+};
+const secs = +opt('secs', '6');
+const scene = opt('scene', 'town');
+const top = +opt('top', '30');
+const classic = args.includes('--2d');
+const warm = +opt('warm', '2.5');
+
+const server = await createServer({ server: { port: 5198 }, logLevel: 'error' });
+await server.listen();
+const url = server.resolvedUrls.local[0];
+const flags = ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-webgl'];
+let browser;
+for (const t of [process.env.SHOT_CHANNEL && { channel: process.env.SHOT_CHANNEL }, {}, { channel: 'chrome' }, { channel: 'msedge' }].filter(Boolean)) {
+  try {
+    browser = await chromium.launch({ headless: true, args: flags, ...t });
+    break;
+  } catch {}
+}
+if (!browser) throw new Error('No Chromium found');
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(url + (classic ? '?2d' : ''));
+  await page.waitForSelector('#nm', { timeout: 30000 });
+  await page.click('#nm');
+  await page.keyboard.type('Profbot', { delay: 15 });
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
+  await page.waitForTimeout(2000);
+  await page.evaluate((scene) => {
+    const g = window.__game;
+    const R = window.__renderer;
+    g.invuln = 1e9;
+    for (const b of document.querySelectorAll('button')) if (/^(Got it|Continue|OK)$/.test(b.textContent || '')) b.click();
+    if (scene === 'wild' || scene === 'night') (g.p.x = 100.5), (g.p.y = 128.5);
+    if (scene === 'busy') {
+      // the market square with every adventurer online, the way a full realm looks
+      for (const a of g.s.agents) (a.online = true), (a.x = 96 + Math.random() * 8), (a.y = 96 + Math.random() * 8);
+    }
+    if (scene === 'night') R.dayOverride = 0.8;
+    g.path = [];
+  }, scene);
+  await page.waitForTimeout(warm * 1000);
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+  await cdp.send('Profiler.start');
+  await page.waitForTimeout(secs * 1000);
+  const { profile } = await cdp.send('Profiler.stop');
+  const perf = await page.evaluate(() => {
+    const p = window.__perf;
+    const s = window.__renderer.three?.stats?.();
+    return { fps: p.fps.toFixed(1), frame: p.frame.toFixed(2), update: p.update.toFixed(2), render: p.render.toFixed(2), ui: p.ui.toFixed(2), worst: p.worst.toFixed(1), three: s, online: window.__game.s.agents.filter((a) => a.online).length, monsters: window.__game.monsters.length };
+  });
+  console.log('perf', JSON.stringify(perf));
+  // self time per function (sample counts x interval)
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const self = new Map();
+  const dt = profile.timeDeltas;
+  for (let i = 0; i < profile.samples.length; i++) {
+    const n = byId.get(profile.samples[i]);
+    const cf = n.callFrame;
+    const file = (cf.url || '').replace(/^.*\/src\//, 'src/').replace(/\?.*$/, '');
+    const key = `${cf.functionName || '(anon)'} ${file ? file + ':' + (cf.lineNumber + 1) : ''}`.trim();
+    self.set(key, (self.get(key) || 0) + (dt[i] || 0));
+  }
+  const total = [...self.values()].reduce((a, b) => a + b, 0);
+  const rows = [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, top);
+  for (const [k, v] of rows) console.log(`${((100 * v) / total).toFixed(1).padStart(5)}%  ${(v / 1000 / secs).toFixed(2).padStart(6)} ms/s  ${k}`);
+  if (errors.length) console.log('page errors:\n' + errors.join('\n'));
+} finally {
+  await browser.close();
+  await server.close();
+}
