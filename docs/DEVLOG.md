@@ -1017,3 +1017,9 @@
   repair helpers and `pickRecipe` stop allocating.
 - Population 2: realm cap 120 → 132 (seeded population still 84, the realm fills through arrivals). Diag: gold per
   adventurer ~14.8k → ~12.6k, tax and flows in the same proportions, nothing runs away.
+
+## vNEXT — 2026-12-14 — Polish: the season in the air (local session)
+- Wind 7. Each season now shows in the air around the view (3D only, `World3D.seasonAir`): sap-gold motes over the
+  grass in the Sapwake, dark ash flakes drifting down in the Cinderwane, a fine drizzle slanted by the wind in the
+  Greyrun, a light windless snowfall in the Stillwhite. Rates in `SEASON_AIR` (per second, halved below high quality,
+  off at quality 0). A first try with mist puffs over the water read as floating white cubes and was dropped.

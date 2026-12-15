@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { FEET, leafRate, leavesFor, PART_R, SEASON_LEAVES, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
+import { FEET, leafRate, leavesFor, PART_R, SEASON_AIR, SEASON_LEAVES, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
 import { SEASONS } from '../src/data/seasons';
 
 describe('wind in the foliage', () => {
@@ -94,5 +94,13 @@ describe('leaves by the season', () => {
     for (const k of SEASON_LEAVES) for (const c of k.colors) for (const v of c) expect(v).toBeGreaterThanOrEqual(0), expect(v).toBeLessThanOrEqual(1);
     expect(leavesFor(SEASONS.length + 1)).toBe(leavesFor(1));
     expect(leavesFor(null).rate).toBe(1);
+  });
+});
+
+describe('the season in the air', () => {
+  it('every season has its own air, the Greyrun drizzle the densest', () => {
+    expect(SEASON_AIR.length).toBe(SEASONS.length);
+    for (const r of SEASON_AIR) expect(r).toBeGreaterThan(0);
+    expect(Math.max(...SEASON_AIR)).toBe(SEASON_AIR[SEASONS.findIndex((s) => s.id === 'greyrun')]);
   });
 });
