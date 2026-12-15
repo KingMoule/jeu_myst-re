@@ -1391,7 +1391,7 @@
   line at the top, over it at the bottom, clear of the time labels). Forge recipe rows checked on a 390px phone: fine.
   tests/charts.test.ts.
 
-## vNEXT — 2026-12-15 — Content: Skills 14 Leatherwork (local session, built by a subagent)
+## v0.132.0 — 2026-12-15 — Content: Skills 14 Leatherwork (local session, built by a subagent)
 - Owner priority 1 (new skills). A new crafting skill at the Tannery (world gen step 18, outside the north wall with a
   front yard, no RNG, cuts no path). Curing turns 3 Rough Hide plus an agent from another trade (pine bark; oak and
   mirewort; a smoulderfox pelt with ashwood; a rime shard with ironbark) into 2 leathers per tier.
