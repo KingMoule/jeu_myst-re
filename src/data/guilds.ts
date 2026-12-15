@@ -44,6 +44,7 @@ export const GUILD_QUEST_TEXT: Record<string, string> = {
   alchemy: 'Brew {n} batches',
   enchanting: 'Work {n} enchantments',
   talismanry: 'Carve {n} talismans at the Lodge',
+  leatherwork: 'Work {n} batches at the Tannery',
 };
 
 /** Guild feud lines (feuds.ts), always triggered by a real feud event. {foe} = the other guild's tag, {who} = the spark. */

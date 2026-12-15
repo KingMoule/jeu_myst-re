@@ -141,15 +141,15 @@ export function applyOp(r: RNG, op: EnchantOp, it: Item, level: number, affixIdx
   }
   if (op === 'reforge') {
     const n = it.affixes.length;
-    // a talisman's trophy virtue is carved in, not inscribed: the runes reroll everything else
-    it.affixes = it.affixes.filter((a) => a.stat === it.virtue);
+    // a talisman's trophy virtue is carved in, a leather piece's grain worked in, not inscribed: the runes reroll the rest
+    it.affixes = it.affixes.filter((a) => a.stat === it.virtue || a.stat === it.grain);
     while (it.affixes.length < n) {
       const a = newAffix(r, it);
       if (!a) break;
       it.affixes.push(a);
     }
     if (!it.virtue) it.name = itemName(r, it);
-    return { ok: true, text: it.virtue ? `Reforged ${it.name}: its virtue holds` : `Reforged into ${it.name}` };
+    return { ok: true, text: it.virtue ? `Reforged ${it.name}: its virtue holds` : it.grain ? `Reforged into ${it.name}: its grain holds` : `Reforged into ${it.name}` };
   }
   if (op === 'inscribe') {
     const a = newAffix(r, it);

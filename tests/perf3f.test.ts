@@ -18,7 +18,8 @@ import { totalLevel, type AgentState, type MarketState } from '../src/game/state
 // Perf 3f rewrote more of the offline catch-up's hot paths; each must behave exactly like the version it replaced
 // (kept here, or rebuilt from scratch).
 
-const oldKnows = (a: AgentState, r: Recipe) => !r.patron || repTier(agentRepOf(a, r.patron)) >= SECRET_TIER;
+// (a Tannery pack for the player's bags, added later, was never the adventurers' to sew: agentKnowsRecipe)
+const oldKnows = (a: AgentState, r: Recipe) => !r.outBags && (!r.patron || repTier(agentRepOf(a, r.patron)) >= SECRET_TIER);
 const oldLv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
 
 /** pickRecipe as it was before perf 3e/3f: every check on every known recipe, then filter-then-sort. */

@@ -2,7 +2,8 @@ import { RNG } from '../core/rng';
 import {
   AFFIXES,
   BASE,
-  BASES,
+  DROP_BASES,
+  LEATHER_TIER_NAMES,
   RARITY_AFFIXES,
   TIER_NAMES,
   WOOD_TIER_NAMES,
@@ -32,6 +33,7 @@ const PREFIX_WORDS: Partial<Record<StatId, string>> = {
   gatherSpeed: 'Busy',
   gatherYield: 'Bountiful',
   craftSave: 'Thrifty',
+  evasion: 'Elusive',
 };
 const SUFFIX_WORDS = ['of the Fox', 'of Embers', 'of the Deep', 'of Ruin', 'of the Bear', 'of Dawn', 'of Echoes', 'of the Hollow', 'of Thorns', 'of the Gale', 'of Ash', 'of Winter'];
 const LEGEND_NAMES = ['Dawnsplitter', 'The Quiet Oath', 'Hollowheart', 'Graveward', 'Emberwake', 'Thornmother', 'Starfall', 'Widowmaker', 'The Last Lantern', 'Ninefold', 'Mirebane', 'Kingsbreath', 'Gloomcaller', 'Saltfang'];
@@ -95,7 +97,7 @@ export function makeItem(r: RNG, baseId: string, tier: number, ilvl: number, rar
 
 export function itemName(r: RNG, item: Item): string {
   const base = BASE[item.base];
-  const mat = base.slot === 'ring' || base.slot === 'amulet' ? '' : (base.wood ? WOOD_TIER_NAMES : TIER_NAMES)[item.tier] + ' ';
+  const mat = base.slot === 'ring' || base.slot === 'amulet' ? '' : (base.wood ? WOOD_TIER_NAMES : base.leather ? LEATHER_TIER_NAMES : TIER_NAMES)[item.tier] + ' ';
   if (item.rarity >= 4) return r.pick(LEGEND_NAMES) + ', ' + mat + base.name;
   if (item.rarity === 0) return mat + base.name;
   const pre = item.affixes[0] ? PREFIX_WORDS[item.affixes[0].stat] + ' ' : '';
@@ -104,7 +106,8 @@ export function itemName(r: RNG, item: Item): string {
 }
 
 export function randomDrop(r: RNG, ilvl: number, magicFind: number, bonus = 0): Item {
-  const base = r.weighted(BASES, (b) => (b.slot === 'ring' || b.slot === 'amulet' ? 0.5 : 1));
+  // (leather is only ever stitched at the Tannery: monsters drop the other bases, as they always have)
+  const base = r.weighted(DROP_BASES, (b) => (b.slot === 'ring' || b.slot === 'amulet' ? 0.5 : 1));
   const rarity = rollRarity(r, magicFind, bonus);
   const tier = base.slot === 'ring' || base.slot === 'amulet' ? 0 : tierForIlvl(ilvl);
   return makeItem(r, base.id, tier, ilvl, rarity);
@@ -112,7 +115,7 @@ export function randomDrop(r: RNG, ilvl: number, magicFind: number, bonus = 0): 
 
 /** A single number summarizing an item's power; used for AI decisions and pricing. */
 /** How much one point of each affix stat is worth in item power (hoisted: itemPower runs in hot sim loops). */
-const POWER_WEIGHT: Partial<Record<StatId, number>> = { dmgFlat: 2.5, dmgPct: 1.6, hp: 0.35, armor: 1.2, atkSpeed: 2, crit: 2, critDmg: 0.6, lifeOnHit: 2, moveSpeed: 1, regen: 2.5, goldFind: 0.4, magicFind: 0.5, xpGain: 0.8, gatherSpeed: 0.6, gatherYield: 0.6, craftSave: 0.5 };
+const POWER_WEIGHT: Partial<Record<StatId, number>> = { dmgFlat: 2.5, dmgPct: 1.6, hp: 0.35, armor: 1.2, atkSpeed: 2, crit: 2, critDmg: 0.6, lifeOnHit: 2, moveSpeed: 1, regen: 2.5, goldFind: 0.4, magicFind: 0.5, xpGain: 0.8, gatherSpeed: 0.6, gatherYield: 0.6, craftSave: 0.5, evasion: 3 };
 
 export function itemPower(it: Item): number {
   let p = it.dmg * 2.2 + it.armor * 1.2 + it.hp * 0.35;

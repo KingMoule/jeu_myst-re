@@ -1,9 +1,10 @@
 import { RNG } from '../core/rng';
 import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
-import { BASE, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
+import { BASE, EVASION_CAP, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
 import { MONSTER, ZONES, monsterStats, type MonsterDef } from '../data/monsters';
 import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
 import { makeTalisman, talismanOf } from './talismanry';
+import { leatherOf, makeLeather, packBlock, packOf, sewPack } from './leatherwork';
 import { playerKnowsRecipe } from './contracts';
 import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
@@ -727,6 +728,12 @@ export class Game {
 
   hurtPlayer(amount: number, srcLevel: number, src: string) {
     if (this.invuln > 0) return;
+    // a leather jerkin's grain: now and then the blow finds only air (rolled only when something worn gives evasion)
+    const ev = this.stats.evasion ?? 0;
+    if (ev > 0 && this.r.chance(Math.min(EVASION_CAP, ev) / 100)) {
+      this.float(this.p.x, this.p.y - 0.9, 'Evaded', '#cfe6ff');
+      return;
+    }
     const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)) * powerDamageTakenMul(this) * attuneDamageTakenMul(this) * (1 - Math.min(60, this.stats.ward ?? 0) / 100));
     this.p.hp -= dmg;
     this.lastHurt = this.now;
@@ -1224,6 +1231,13 @@ export class Game {
     if (!playerKnowsRecipe(this.s, rcp)) return this.toast('A patron\'s trade secret: earn their trust on the Contract Board.', '#ff8080');
     if (!this.nearStation(rcp.station)) return this.toast('You must stand at the station.', '#ff8080');
     if (!this.hasInputs(rcp)) return this.toast('Missing materials.', '#ff8080');
+    // a pack is sewn on once, each onto the one before it (leatherwork.ts)
+    const pack = packOf(rcp.id);
+    if (pack) {
+      const why = packBlock(this.p.inv, pack);
+      if (why) return this.toast(`${pack.name}: ${why.toLowerCase()}.`, '#ff8080');
+      count = 1;
+    }
     this.action = { type: 'craft', recipe: rcp, left: count, timer: 0 };
     this.path = [];
   }
@@ -1232,7 +1246,10 @@ export class Game {
     return rcp.inputs.every((i) => this.craftHave(i.id) >= i.qty * times);
   }
   maxCraftable(rcp: Recipe) {
-    return Math.min(...rcp.inputs.map((i) => Math.floor(this.craftHave(i.id) / i.qty)));
+    const n = Math.min(...rcp.inputs.map((i) => Math.floor(this.craftHave(i.id) / i.qty)));
+    // a pack is sewn on once (and only onto the one before it)
+    const pack = packOf(rcp.id);
+    return pack ? (packBlock(this.p.inv, pack) ? 0 : Math.min(1, n)) : n;
   }
 
   /** The Vault's shelves are within reach of every town workbench (never from below ground). */
@@ -1258,7 +1275,13 @@ export class Game {
     const save = this.r.chance(this.stats.craftSave / 100);
     if (!save) for (const i of rcp.inputs) this.takeCraftMat(i.id, i.qty);
     else this.float(this.p.x, this.p.y - 1.6, 'Materials saved!', '#9fe0ff');
-    if (rcp.outMat) {
+    const pack = packOf(rcp.id);
+    if (pack) {
+      // sewn onto your own pack: the bags grow a row (leatherwork.ts)
+      const added = sewPack(this.p.inv, pack);
+      this.float(this.p.x, this.p.y - 1.2, `+${added} bag slots`, '#e0c890');
+      this.system(`You sew the ${pack.name} onto your pack: your bags now hold ${this.p.inv.length} slots.`, '#e0c890');
+    } else if (rcp.outMat) {
       const left = addMat(this.p.inv, rcp.outMat.id, rcp.outMat.qty);
       if (left) this.s.market.mailbox.mats[rcp.outMat.id] = (this.s.market.mailbox.mats[rcp.outMat.id] ?? 0) + left;
       this.float(this.p.x, this.p.y - 1.2, `+${rcp.outMat.qty} ${MAT[rcp.outMat.id].name}`, MAT[rcp.outMat.id].color);
@@ -1270,7 +1293,9 @@ export class Game {
       const rarity = rr < 0.004 + bonus * 0.02 ? 3 : rr < 0.05 + bonus * 0.2 ? 2 : rr < 0.3 + bonus ? 1 : 0;
       // a talisman (Trophy Lodge) keeps its trophy's virtue (talismanry.ts)
       const tal = talismanOf(rcp.id);
-      const it = tal ? makeTalisman(this.r, tal, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, ilvl, rarity as 0 | 1 | 2 | 3, this.p.name);
+      // and a leather piece (Tannery) its cut's grain (leatherwork.ts)
+      const lea = leatherOf(rcp.id);
+      const it = tal ? makeTalisman(this.r, tal, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : lea ? makeLeather(this.r, lea, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, ilvl, rarity as 0 | 1 | 2 | 3, this.p.name);
       this.giveItem('player', it);
       this.float(this.p.x, this.p.y - 1.2, it.name, RARITY_COLORS[it.rarity]);
       if (it.rarity >= 2) this.say('', `You crafted ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);

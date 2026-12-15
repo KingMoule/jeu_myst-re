@@ -3,6 +3,8 @@ import { countMat } from './inventory';
 import { placeFound } from './places';
 import { outpostFound } from './outpost';
 import { CLAIM_COST } from '../data/homestead';
+import { INV_SIZE } from './state';
+import { PACK_STEP } from '../data/leather';
 
 export interface Goal {
   id: string;
@@ -67,6 +69,9 @@ export const GOALS: Goal[] = [
   { id: 'caravan', title: 'Wagon Guard', hint: 'A trade caravan musters at the town gate about every half hour (watch the chat), some bound for Sallowmere Stockade. Walk beside it or fight off its raiders until it rolls home safe.', reward: 100, requires: 'outpost', after: 'outpost', check: (g) => (g.p.stats.caravans ?? 0) >= 1 },
   // Homestead 1: a plot of your own outside the walls, once you can saw planks, smelt bars and hold your own (Combat 10)
   { id: 'claim', title: 'A Place of Your Own', hint: `Thistledown Croft, an overgrown plot outside the walls, has no owner. Walk out to it and buy the claim (${CLAIM_COST} gold).`, reward: 60, requires: 'c10', after: 'c10', check: (g) => !!g.s.homestead },
+  // Leatherwork: the hides piling up from the hunt go to the Tannery, after the Lodge's first carvings
+  { id: 'tan', title: 'Hides to Leather', hint: 'Rough Hide cures into leather at the Tannery, outside the north wall by the water. Cure a Barktan Leather: 2 Rough Hide and a Pine Log for the bark.', reward: 40, requires: 'smelt', after: 'virtue', check: (g) => (g.p.xp.leatherwork ?? 0) > 0 },
+  { id: 'satchel', title: 'Room to Carry', hint: 'Sew a Hide Satchel onto your pack at the Tannery (6 Barktan Leather, 2 Pine Planks, Leatherwork 2): eight more slots in your bags.', reward: 60, requires: 'tan', after: 'tan', check: (g) => g.p.inv.length >= INV_SIZE + PACK_STEP },
   { id: 'raise', title: 'Raise the Rafters', hint: 'Build something on your croft: planks from the Workbench, bars from the Forge, hides from the hunt. A storehouse, a smokehouse, a cottage or a trophy wall.', reward: 80, requires: 'claim', after: 'claim', check: (g) => Object.values(g.s.homestead?.lv ?? {}).some((v) => (v ?? 0) > 0) },
 ];
 

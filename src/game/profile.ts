@@ -44,8 +44,8 @@ function recipeLabel(id: string | number | undefined): string {
   const r = RECIPES.find((x) => x.id === id);
   if (!r) return '';
   if (r.outMat) return MAT[r.outMat.id]?.name ?? '';
-  // a talisman goes by its pattern's name (Trophy Lodge)
-  if (r.station === 'lodge') return r.name;
+  // a talisman goes by its pattern's name (Trophy Lodge), a leather piece or a pack likewise (Tannery)
+  if (r.station === 'lodge' || r.station === 'tannery') return r.name;
   if (r.outGear) return BASE[r.outGear.base]?.name ?? '';
   return '';
 }

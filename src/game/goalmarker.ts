@@ -28,6 +28,8 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   rootgrubber: { spot: 'gw_den' },
   stair: { spot: 'stair' },
   talisman: { station: 'lodge' },
+  tan: { station: 'tannery' },
+  satchel: { station: 'tannery' },
   ferryman: { spot: 'mf_skiff' },
   embers: { spot: 'ar_forge' },
   outpost: { spot: 'outpost' },

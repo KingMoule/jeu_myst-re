@@ -30,7 +30,8 @@ describe('trapping', () => {
     const uses = RECIPES.filter((r) => r.outMat && r.inputs.some((i) => i.id.startsWith('trap_')));
     // the four v0.28 brews/meals, plus snare kits and rare-critter brews (Trapping 2.0)
     expect(uses.length).toBeGreaterThanOrEqual(4);
-    expect(new Set(uses.map((r) => r.skill))).toEqual(new Set(['alchemy', 'cooking', 'woodcraft']));
+    // (and the Tannery's smokecured leather, cured with a smoulderfox pelt: tests/leatherwork.test.ts)
+    expect(new Set(uses.map((r) => r.skill))).toEqual(new Set(['alchemy', 'cooking', 'woodcraft', 'leatherwork']));
     expect(RECIPES.some((r) => r.skill === 'talismanry' && r.inputs.some((i) => i.id.startsWith('trap_')))).toBe(true);
     for (const r of uses) {
       for (const i of r.inputs) expect(MAT[i.id]).toBeTruthy();

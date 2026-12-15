@@ -156,6 +156,11 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'gift_toastcup', name: 'Hammered Toast-Cup', icon: '🏺', tier: 2, baseValue: 42, color: '#e0a060', desc: 'A copper cup beaten thin, raised when a barrel is hooped or a bell is hung. Raising-hosts treasure them.' },
   // old-realm ruins, Landmarks 4: the lintel-shard's script, steeped out at the Alembic (game/ruinwalks.ts)
   { id: 'pot_graven', name: 'Gravenscript Draught', icon: '⚗', tier: 4, baseValue: 210, buff: { stat: 'xpGain', value: 10, dur: 1800 }, color: '#d6cdb8', desc: 'Bitter ink steeped from an old-realm lintel. For half an hour, every lesson reads like something carved.' },
+  // Leatherwork (the Tannery, data/leather.ts): hides cured into leather, one tannage per zone's woods and wilds
+  { id: 'leather_barktan', name: 'Barktan Leather', icon: '📜', tier: 1, baseValue: 22, color: '#a8784a', desc: 'Rough Hide soaked in a brew of pine bark until it stops smelling of boar. Mostly.' },
+  { id: 'leather_miretan', name: 'Miretan Leather', icon: '📜', tier: 2, baseValue: 46, color: '#6e7a4a', desc: 'Cured in oak liquor and bitter mirewort. Supple, dark, and it sheds water like a toad.' },
+  { id: 'leather_smoke', name: 'Smokecured Leather', icon: '📜', tier: 3, baseValue: 92, color: '#8a4a32', desc: 'Hung over smouldering ashwood with a fox pelt in the smoke. It stays warm, and it never quite stops smelling of the fire.' },
+  { id: 'leather_rime', name: 'Rimecured Leather', icon: '📜', tier: 4, baseValue: 190, color: '#b8d0dc', desc: 'Glazed in the meltwater of a rime shard and pressed under ironbark. Pale, hard as a frozen pond, and light as cloth.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
@@ -187,6 +192,8 @@ export const tonicDef = (id: string): { name: string; icon: string; color: strin
 
 export const TIER_NAMES = ['', 'Copper', 'Iron', 'Cobalt', 'Starmetal'];
 export const WOOD_TIER_NAMES = ['', 'Pine', 'Oak', 'Ashwood', 'Ironbark'];
+/** Leather gear goes by its tannage (the Tannery's four leathers). */
+export const LEATHER_TIER_NAMES = ['', 'Barktan', 'Miretan', 'Smokecured', 'Rimecured'];
 
 /** Gear base types. Item level determines numbers, tier determines materials. */
 export interface BaseDef {
@@ -196,6 +203,8 @@ export interface BaseDef {
   name: string; // e.g. "Sword"
   icon: string;
   wood?: boolean; // crafted with woodcraft instead of smithing
+  /** Stitched at the Tannery (leatherwork): never dropped by monsters, always carries its cut's grain. */
+  leather?: boolean;
   /** Relative stat weight. */
   dmg?: number;
   armor?: number;
@@ -217,7 +226,14 @@ export const BASES: BaseDef[] = [
   { id: 'boots', slot: 'feet', name: 'Boots', icon: '👢', armor: 0.6, hp: 0.3 },
   { id: 'ring', slot: 'ring', name: 'Ring', icon: '💍', hp: 0.2 },
   { id: 'amulet', slot: 'amulet', name: 'Amulet', icon: '📿', hp: 0.3 },
+  // Leatherwork (the Tannery): light pieces, about half a smith's armour, each with its cut's grain (data/leather.ts)
+  { id: 'lth_hood', slot: 'head', name: 'Hood', icon: '🧢', leather: true, armor: 0.45, hp: 0.5 },
+  { id: 'lth_jerkin', slot: 'chest', name: 'Jerkin', icon: '🧥', leather: true, armor: 0.85, hp: 0.9 },
+  { id: 'lth_gloves', slot: 'hands', name: 'Gloves', icon: '🧤', leather: true, armor: 0.35, hp: 0.3 },
+  { id: 'lth_boots', slot: 'feet', name: 'Treads', icon: '🥾', leather: true, armor: 0.35, hp: 0.3 },
 ];
+/** The bases monsters drop (leather is only ever stitched; the same list, order and weights as before it came). */
+export const DROP_BASES: BaseDef[] = BASES.filter((b) => !b.leather);
 export const BASE: Record<string, BaseDef> = Object.fromEntries(BASES.map((b) => [b.id, b]));
 
 export type Rarity = 0 | 1 | 2 | 3 | 4 | 5;
@@ -248,7 +264,8 @@ export type StatId =
   | 'xpGain'
   | 'gatherSpeed'
   | 'gatherYield'
-  | 'craftSave';
+  | 'craftSave'
+  | 'evasion';
 
 export interface AffixDef {
   stat: StatId;
@@ -278,7 +295,11 @@ export const AFFIXES: AffixDef[] = [
   { stat: 'gatherSpeed', name: '+{v}% Gathering Speed', base: 4, perIlvl: 0.15, pct: true, slots: ['hands', 'feet', 'chest', 'ring', 'weapon'], cap: 40 },
   { stat: 'gatherYield', name: '+{v}% Chance of Double Harvest', base: 3, perIlvl: 0.12, pct: true, slots: ['hands', 'amulet', 'legs', 'ring'], cap: 35 },
   { stat: 'craftSave', name: '+{v}% Chance to Save Materials', base: 3, perIlvl: 0.1, pct: true, slots: ['hands', 'chest', 'amulet'], cap: 30 },
+  // a chance to slip a blow entirely: only ever a leather jerkin's grain (Tannery), never rolled or inscribed
+  { stat: 'evasion', name: '+{v}% Evasion', base: 2, perIlvl: 0.1, pct: true, slots: [], cap: 12 },
 ];
+/** The most of the blows anyone can slip, whatever they wear (percent). */
+export const EVASION_CAP = 30;
 
 export interface Affix {
   stat: StatId;
@@ -306,6 +327,8 @@ export interface Item {
   setId?: string;
   /** A carved talisman's trophy virtue (data/talismans.ts): the affix stat it always carries. */
   virtue?: StatId;
+  /** A leather piece's grain (data/leather.ts): the affix stat its cut always carries. */
+  grain?: StatId;
 }
 
 /** A single inventory slot: either a stack of materials or a unique item. */

@@ -1,4 +1,4 @@
-export type SkillId = 'combat' | 'logging' | 'mining' | 'fishing' | 'smithing' | 'cooking' | 'woodcraft' | 'herbalism' | 'alchemy' | 'enchanting' | 'cultivation' | 'trapping' | 'talismanry';
+export type SkillId = 'combat' | 'logging' | 'mining' | 'fishing' | 'smithing' | 'cooking' | 'woodcraft' | 'herbalism' | 'alchemy' | 'enchanting' | 'cultivation' | 'trapping' | 'talismanry' | 'leatherwork';
 
 export interface SkillDef {
   id: SkillId;
@@ -22,6 +22,7 @@ export const SKILLS: SkillDef[] = [
   { id: 'alchemy', name: 'Alchemy', icon: '⚗', kind: 'crafting', desc: 'Brew healing draughts and timed tonics at the Alembic.' },
   { id: 'enchanting', name: 'Enchanting', icon: '✦', kind: 'crafting', desc: 'Break gear into motes and reshape affixes at the Runestone Circle.' },
   { id: 'talismanry', name: 'Talismanry', icon: '🧿', kind: 'crafting', desc: 'Carve monster trophies into rings and amulets at the Trophy Lodge outside the west gate. Every talisman keeps its trophy\'s virtue, stronger in a skilled hand.' },
+  { id: 'leatherwork', name: 'Leatherwork', icon: '🧵', kind: 'crafting', desc: 'Cure hides into leather at the Tannery outside the north wall, then stitch light gear from it. Every piece keeps the grain of its cut (evasion, a keen eye, a quick step or a skinner\'s touch), stronger in a skilled hand. Packs sewn there make room in your bags.' },
 ];
 
 export const SKILL_BY_ID: Record<SkillId, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<
