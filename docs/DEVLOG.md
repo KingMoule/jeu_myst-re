@@ -944,3 +944,11 @@
   uniform (feet x, z, radius 0.6 tile, strength), tufts within reach lean away from the feet and flatten a little,
   mirrored ones the right way (model-frame world axes). Trees and bushes share the same program with strength 0.
   `World3D.parting(x, y)` is called by the player's draw each frame and cleared in `begin`. No extra draw calls.
+
+## vNEXT — 2026-12-14 — Polish: lava shores, label room (local session)
+- Visual check of camps, leaders and ambushers in 3D found two things. (1) Where a lava pool meets a lake (about 30
+  lava tiles on the main seed), the averaged corner heights dipped under the global water sheet, so blue water lay
+  over the lava. `cornerHeight` now keeps any corner touching lava `LAVA_RIM` above the sheet: the lake ends at a rim
+  with foam, the lava shows whole. (2) A camp's badge was drawn in the world pass and monster names could print over
+  it: badges now reserve their box (`badgeRoom`) and names that would cover one fade aside (hovered/pinned ones still
+  show).

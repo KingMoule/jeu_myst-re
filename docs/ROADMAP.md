@@ -109,6 +109,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.70.0 — Water polish: shore foam in the water shader (per-world shore depth field, water.ts, no extra draw
   call), ripples as pixel rings (one instanced mesh: fishing spots, catches, fish rising), emissive lava with veins,
   warm lights and embers (zone 3), less sky reflection at night. Extras drop at low adaptive quality.
+- [x] vNEXT — Lava shores: a lake beside a lava pool no longer floods it (corners touching lava stay `LAVA_RIM` above
+  the water sheet; the shore foam follows). Names keep clear of badges drawn in the same frame (a camp's name).
 - [ ] Water polish 2: wakes behind adventurers wading/ferrying, rain rings when weather exists, lava in the dungeon?
 - [x] v0.61.0 — Effects in 3D: voxel particles (one draw call, render/three/debris.ts) for monster deaths (in the
   monster's color, also kills by adventurers), gathering chips (wood, stone and ore, petals, splashes) and level-up

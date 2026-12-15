@@ -30,10 +30,22 @@ export function blockHeight(t: number): number {
 
 type TileAt = (x: number, y: number) => number;
 
-/** A ground corner's height: the mean of the 4 tiles around it (blocks count as flat ground at their foot). */
+/** Lava's rim stands this far above the water sheet where a lava pool meets a lake: the water never covers lava. */
+export const LAVA_RIM = 0.03;
+
+/**
+ * A ground corner's height: the mean of the 4 tiles around it (blocks count as flat ground at their foot). A corner
+ * touching lava stays just above the water sheet, so a lake beside a lava pool ends at a rim instead of flooding it.
+ */
 export function cornerHeight(tile: TileAt, x: number, y: number): number {
   const th = (t: number) => (blockHeight(t) ? 0 : groundHeight(t));
-  return (th(tile(x - 1, y - 1)) + th(tile(x, y - 1)) + th(tile(x - 1, y)) + th(tile(x, y))) / 4;
+  const a = tile(x - 1, y - 1);
+  const b = tile(x, y - 1);
+  const c = tile(x - 1, y);
+  const d = tile(x, y);
+  const mean = (th(a) + th(b) + th(c) + th(d)) / 4;
+  if (a === T.LAVA || b === T.LAVA || c === T.LAVA || d === T.LAVA) return Math.max(mean, WATER_Y + LAVA_RIM);
+  return mean;
 }
 
 /**

@@ -273,6 +273,8 @@ export class Renderer implements Host3D {
   private eliteTint = new WeakMap<HTMLCanvasElement, { key: string; c: HTMLCanvasElement }>();
   hover: { wx: number; wy: number } | null = null;
   private labels: { sx: number; sy: number; text: string; color: string; sub?: string; key: string; prio: number; d: number; glyph?: { t: string; c: string } }[] = [];
+  /** Screen boxes (x0, y0, x1, y1) of badges drawn this frame before the names: names keep clear of them. */
+  private badgeRoom: number[] = [];
   private labelAlpha = new Map<string, number>();
   private lowHp = 0;
   minimap: HTMLCanvasElement;
@@ -1004,6 +1006,7 @@ export class Renderer implements Host3D {
     if (three && currentGathering(g.s) && !g.delve) three.useDecal(), drawGatheringGround(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt);
     else if (!three) drawGatheringGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
     this.labels.length = 0;
+    this.badgeRoom.length = 0;
     for (const d of list) d.f();
     if (!three && day && day.night > 0.01) {
       this.nightTint(day, cw, ch);
@@ -1212,6 +1215,7 @@ export class Renderer implements Host3D {
     const tw = ctx.measureText(text).width;
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(Math.round(sx - tw / 2 - 3), Math.round(sy - 11), Math.round(tw + 6), 14);
+    this.badgeRoom.push(sx - tw / 2 - 3, sy - 11, sx + tw / 2 + 3, sy + 3);
     ctx.fillStyle = color;
     ctx.fillText(text, Math.round(sx), Math.round(sy));
     ctx.restore();
@@ -1612,7 +1616,9 @@ export class Renderer implements Host3D {
     const big = `${Math.round(9 + this.zoom * 1.4)}px sans-serif`;
     const small = `${Math.round(8 + this.zoom)}px sans-serif`;
     const lh = 11 + this.zoom;
-    const placed: number[] = [];
+    // badges (a camp's name) were drawn first: names that would cover one step aside, unless hovered or pinned
+    const placed: number[] = this.badgeRoom.slice();
+    const room = placed.length;
     const seen = new Set<string>();
     const k = Math.min(1, dt * 8);
     ctx.save();
@@ -1634,7 +1640,7 @@ export class Renderer implements Host3D {
       const y0 = l.sy - lh;
       const y1 = l.sy + (l.sub ? lh : 0) + 3;
       let free = true;
-      for (let i = 0; i < placed.length; i += 4)
+      for (let i = l.prio < -300 ? room : 0; i < placed.length; i += 4)
         if (x0 < placed[i + 2] && x1 > placed[i] && y0 < placed[i + 3] && y1 > placed[i + 1]) {
           free = false;
           break;
