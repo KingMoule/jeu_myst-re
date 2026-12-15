@@ -991,7 +991,7 @@
   taken mid-aid, a fresh player → save/load → 6 hours offline. Known, harmless: one zone-4 spawner boxed in by nodes on
   seed 123456.
 
-## vNEXT — 2026-12-14 — Polish: ambient occlusion 3 (local session, built by a subagent)
+## v0.98.0 — 2026-12-14 — Polish: ambient occlusion 3 (local session, built by a subagent)
 - Crease shading inside the voxel models (voxel.ts, vertex colours only): each face corner darkens by how many of the
   4 voxels just outside it are solid (`CREASE` 0.91/0.84/0.79), so the pillow's depth steps, risers' feet and the
   silhouette's inner corners (shoulders under the neck, pine tiers, a colossus's terraces) read as carved. Strips
