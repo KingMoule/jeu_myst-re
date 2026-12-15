@@ -1140,7 +1140,10 @@ export class Renderer implements Host3D {
     if (hz.length) this.hazardGround(hz, inView);
     // Caravans 2: an ambush telegraphed ahead of the trade caravan (the brush stirs where its raiders will rise)
     const cvt = g.delve ? null : caravanTelegraph(g);
-    if (cvt) this.onGround((gc, gs) => drawCaravanGround(gc, (x, y) => this.worldToScreen(x, y), gs, cvt, this.t, AMBUSH_COLOR));
+    if (cvt)
+      this.onGround((gc, gs) =>
+        drawCaravanGround(gc, (x, y) => this.worldToScreen(x, y), (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : gs * r * 0.46), gs, cvt, this.t, AMBUSH_COLOR),
+      );
 
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
