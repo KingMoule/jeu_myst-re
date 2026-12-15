@@ -58,6 +58,15 @@ export function affixText(stat: string, v: number) {
 /** Key hints in tooltips and panels: on touch screens "Click" reads "Tap" and "Right-click" reads "Long-press". */
 const keyHints = (html: string) => touchWords(html);
 
+/** Where each kind of skill is trained, as a short scannable list under the skills panel. */
+const SKILL_HOWTO: readonly [string, string][] = [
+  ['Gathering', 'click trees, ore veins and fishing spots.'],
+  ['Trapping', 'click a warren mound in the wilds.'],
+  ['Crafting', 'visit the Forge, Hearth and Workbench in town.'],
+  ['Talismanry', 'carve monster trophies into rings and amulets at the Trophy Lodge outside the west gate.'],
+  ['Leatherwork', 'cure hides and stitch them at the Tannery outside the north wall.'],
+];
+
 export class UI {
   root: HTMLElement;
   private chatFilter: 'all' | 'trade' | 'loot' = 'all';
@@ -116,7 +125,6 @@ export class UI {
     <div id="rift" class="frame" style="display:none"></div>
     <div id="wboss" class="frame" style="display:none"></div>
     <div id="cvhud" class="frame" style="display:none"></div>
-    <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim fs-xs" id="online" style="text-align:center"></div><div id="season" class="fs-xs" style="text-align:center;cursor:help"></div></div>
     <div id="menubar">
       <button data-open="inv" title="Bags (B)">🎒<span class="k">B</span></button>
       <button data-open="char" title="Character (C)">🛡<span class="k">C</span></button>
@@ -125,7 +133,10 @@ export class UI {
       <button id="btn-settings" title="Settings">⚙</button>
       <button id="btn-help" title="Help (H)">❔<span class="k">H</span></button>
     </div>
-    <div id="goals" class="frame"></div>
+    <div id="hudright">
+      <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim fs-xs" id="online" style="text-align:center"></div><div id="season" class="fs-xs" style="text-align:center;cursor:help"></div></div>
+      <div id="goals" class="frame"></div>
+    </div>
     <div id="actionbar"></div>
     <div id="hotbar" class="frame"></div>
     <div id="chat" class="frame">
@@ -868,7 +879,7 @@ export class UI {
       this.skillsTab === 'lore'
         ? loreTabHtml(g, (fn) => this.regTip(fn))
         : `${rows}
-      <div class="dim fs-xs" style="margin-top:6px">${keyHints('Gathering: click trees, ore veins and fishing spots. Trapping: click a warren mound in the wilds. Crafting: visit the Forge, Hearth and Workbench in town. Talismanry: carve monster trophies into rings and amulets at the Trophy Lodge outside the west gate. Leatherwork: cure hides and stitch them at the Tannery outside the north wall.')}</div>`;
+      <ul class="sk-how fs-xs">${SKILL_HOWTO.map(([k, v]) => `<li><b>${k}</b> ${keyHints(v)}</li>`).join('')}</ul>`;
     // (the lore list is long: a re-render on every harvest keeps the panel where it was scrolled to)
     const top = el.scrollTop;
     el.innerHTML = `<h2 class="title">Skills <span class="sub">Total level ${totalLevel(g.p.xp)}</span><button class="x" data-close>✕</button></h2>${tabs}${body}`;
