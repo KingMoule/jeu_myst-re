@@ -1592,3 +1592,9 @@
   trade directly with the campers, each at their own belief (ask a bit over, bid a bit under, capped by their purse and
   half their stack). Gold moves hand to hand; trades update the camper's beliefs and bond like a market fill, and each
   camper speaks of their first trade at the fire. Hover badge on the fire. Runtime only. tests/campertrade.test.ts.
+
+## v0.146.1 — 2026-12-15 — Fix: QA of the recent features (cloud session, built by a subagent)
+- QA item. A sponsored caravan still on the road when the game closed lost its cargo: an optional save field
+  (`sponsorCargo`) now brings it home on the next load ("turned back while you were away"; the drovers keep the fee).
+- Camp bargains skip a buyer whose purse is not a number (no NaN goods in bags). tests/qa-1334.test.ts (9): sponsored
+  trips across reloads/offline, the hive over long absences, curio bad-luck protection, NaN checks after catch-ups.

@@ -313,6 +313,9 @@ export interface GameState {
   outpost?: OutpostSave;
   /** Thistledown Croft, the player's homestead: claimed once, built up over time (optional; homestead.ts). */
   homestead?: HomesteadSave;
+  /** Caravans 3: the cargo of the player's sponsored wagon while it is on the road, so a reload mid-trip gives it back
+   * (optional; caravans.ts, cleared when the trip delivers, turns back or is plundered). */
+  sponsorCargo?: { mat: string; qty: number } | null;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }

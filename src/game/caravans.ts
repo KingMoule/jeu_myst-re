@@ -167,6 +167,12 @@ export function caravanRuntime(g: Game): CaravanRuntime {
     if (g.now > slotStart(g.s.seed, rt.done + 1) + CV_MUSTER) rt.done++;
     RUNTIME.set(g, rt);
     for (const a of g.s.agents) if (a.task.ref === CARAVAN_REF) a.task = { kind: 'idle', until: 0 };
+    // a sponsored wagon still on the road when the game closed is not replayed: its cargo comes home (fee kept)
+    const sc = g.s.sponsorCargo;
+    if (sc !== undefined) {
+      delete g.s.sponsorCargo;
+      if (sc && typeof sc === 'object' && MAT[sc.mat] && Number.isFinite(sc.qty) && sc.qty >= 1) sponsorReturned(g, { mat: sc.mat, qty: Math.floor(sc.qty) }, true);
+    }
   }
   return rt;
 }
@@ -1136,6 +1142,7 @@ export function sponsorCaravan(g: Game, mat: string): SponsorResult {
     return 'blocked';
   }
   rt.sponsorAt = g.now;
+  g.s.sponsorCargo = { mat, qty: got };
   g.ledger('out', 'caravan fee', fee);
   g.system(`You paid the drovers ${fee}g and ${fmtG(cost)} for ${got} ${MAT[mat].name}. Walk with your wagon: if raiders take it before ${OUTPOST_SHORT}, the cargo is lost.`, CARAVAN_COLOR);
   g.emit('gold');
@@ -1147,6 +1154,7 @@ const fmtG = (n: number) => `${Math.round(n * 10) / 10}g`;
 
 /** The sponsored cargo went up on the factor's book. */
 function sponsorDelivered(g: Game, sp: Sponsorship, n: number, away = false) {
+  delete g.s.sponsorCargo;
   g.p.stats.sponsored = (g.p.stats.sponsored ?? 0) + 1;
   g.system(
     `${away ? 'While you were away, your' : 'Your'} caravan reached ${OUTPOST_SHORT}: ${n} ${MAT[sp.mat].name} go up on the factor's book at ${fmtG(sp.price)}. You get ${Math.round(SPONSOR_SHARE * 100)}% of each sale; unsold crates come back to your mailbox.`,
@@ -1157,12 +1165,14 @@ function sponsorDelivered(g: Game, sp: Sponsorship, n: number, away = false) {
 
 /** A sponsored wagon turned back with its cargo: the goods come home to the player. */
 function sponsorReturned(g: Game, c: { mat: string; qty: number }, away = false) {
+  delete g.s.sponsorCargo;
   g.giveMat('player', c.mat, c.qty);
   g.system(`${away ? 'While you were away, your' : 'Your'} caravan turned back short of ${OUTPOST_SHORT}: its ${c.qty} ${MAT[c.mat].name} are yours again (the drovers keep their fee).`, CARAVAN_COLOR);
 }
 
 /** A sponsored wagon was plundered. */
 function sponsorLost(g: Game, cargo: boolean, away: boolean) {
+  delete g.s.sponsorCargo;
   g.system(`${away ? 'While you were away, your' : 'Your'} caravan was plundered${cargo ? ': its cargo and the fee are lost.' : ". The fee is lost, but your goods were already on the factor's book."}`, AMBUSH_COLOR);
 }
 
