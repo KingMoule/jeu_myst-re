@@ -30,6 +30,9 @@ export function blockHeight(t: number): number {
 
 type TileAt = (x: number, y: number) => number;
 
+/** A tile's ground height at its foot (blocks count as flat ground). */
+const footHeight = (t: number) => (blockHeight(t) ? 0 : groundHeight(t));
+
 /** Lava's rim stands this far above the water sheet where a lava pool meets a lake: the water never covers lava. */
 export const LAVA_RIM = 0.03;
 
@@ -38,7 +41,7 @@ export const LAVA_RIM = 0.03;
  * touching lava stays just above the water sheet, so a lake beside a lava pool ends at a rim instead of flooding it.
  */
 export function cornerHeight(tile: TileAt, x: number, y: number): number {
-  const th = (t: number) => (blockHeight(t) ? 0 : groundHeight(t));
+  const th = footHeight;
   const a = tile(x - 1, y - 1);
   const b = tile(x, y - 1);
   const c = tile(x - 1, y);
@@ -46,6 +49,23 @@ export function cornerHeight(tile: TileAt, x: number, y: number): number {
   const mean = (th(a) + th(b) + th(c) + th(d)) / 4;
   if (a === T.LAVA || b === T.LAVA || c === T.LAVA || d === T.LAVA) return Math.max(mean, WATER_Y + LAVA_RIM);
   return mean;
+}
+
+/** The terrain's height at (px, py) on a flat tile: the terrain mesh's corner heights and its split of the tile into
+ * two triangles, so what stands or spreads on a shore's slope follows it (grass tufts, wakes, puddle rings). */
+export function groundOn(tile: TileAt, px: number, py: number): number {
+  const x = Math.floor(px);
+  const y = Math.floor(py);
+  const u = px - x;
+  const v = py - y;
+  const ha = cornerHeight(tile, x, y);
+  const hc = cornerHeight(tile, x + 1, y + 1);
+  if (u >= v) {
+    const hb = cornerHeight(tile, x + 1, y);
+    return ha + (hb - ha) * u + (hc - hb) * v;
+  }
+  const hd = cornerHeight(tile, x, y + 1);
+  return ha + (hd - ha) * v + (hc - hd) * u;
 }
 
 /**
@@ -127,6 +147,8 @@ export interface Ripple {
   x: number;
   /** World y (three.js z). */
   z: number;
+  /** Height of the surface it spreads on (three.js y): the water sheet, or the ground for a puddle or the marsh. */
+  y: number;
   /** Seconds lived / total. */
   t: number;
   life: number;
@@ -136,6 +158,8 @@ export interface Ripple {
   a: number;
   /** Glows (a shining fishing spot) instead of following the light. */
   glow: boolean;
+  /** One crisp ring (a raindrop) instead of a ring with a smaller one trailing it. Set after `spawn`. */
+  single: boolean;
 }
 
 /** A fixed pool of ripples: alive ones packed at the front, no allocation after construction. */
@@ -145,11 +169,12 @@ export class RipplePool {
   n = 0;
 
   constructor(readonly cap: number) {
-    for (let i = 0; i < cap; i++) this.items.push({ x: 0, z: 0, t: 0, life: 1, size: 1, a: 1, glow: false });
+    for (let i = 0; i < cap; i++) this.items.push({ x: 0, z: 0, y: WATER_Y, t: 0, life: 1, size: 1, a: 1, glow: false, single: false });
   }
 
-  /** Start a ripple; when the pool is full the one nearest its end makes room. */
-  spawn(x: number, z: number, size: number, a: number, life: number, glow = false): Ripple {
+  /** Start a ripple (on the water sheet unless `y` says otherwise); when the pool is full the one nearest its end
+   * makes room. */
+  spawn(x: number, z: number, size: number, a: number, life: number, glow = false, y = WATER_Y): Ripple {
     let r: Ripple;
     if (this.n < this.cap) r = this.items[this.n++];
     else {
@@ -158,11 +183,13 @@ export class RipplePool {
     }
     r.x = x;
     r.z = z;
+    r.y = y;
     r.t = 0;
     r.life = life;
     r.size = size;
     r.a = a;
     r.glow = glow;
+    r.single = false;
     return r;
   }
 

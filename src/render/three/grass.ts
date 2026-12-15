@@ -11,7 +11,7 @@ import { delveEntrance } from '../../game/dungeon';
 import { MAP_H, MAP_W, T, type World } from '../../game/world';
 import { VS } from './consts';
 import { voxelFromPixels } from './voxel';
-import { cornerHeight } from './water';
+import { groundOn } from './water';
 
 /** The tuft window snaps to cells of this many tiles (and keeps a cell of margin around the view). */
 export const TUFT_CELL = 4;
@@ -108,22 +108,8 @@ export function tuftPlace(x: number, y: number, k: number, out: TuftPlace): Tuft
   return out;
 }
 
-/** The terrain's height at (px, py) on a flat tile: the terrain mesh's corner heights and its split of the tile into
- * two triangles, so a tuft on a shore's slope stands on it. */
-export function groundOn(tile: (x: number, y: number) => number, px: number, py: number): number {
-  const x = Math.floor(px);
-  const y = Math.floor(py);
-  const u = px - x;
-  const v = py - y;
-  const ha = cornerHeight(tile, x, y);
-  const hc = cornerHeight(tile, x + 1, y + 1);
-  if (u >= v) {
-    const hb = cornerHeight(tile, x + 1, y);
-    return ha + (hb - ha) * u + (hc - hb) * v;
-  }
-  const hd = cornerHeight(tile, x, y + 1);
-  return ha + (hd - ha) * v + (hc - hd) * u;
-}
+/** The terrain's height at a point (water.ts; re-exported here, where it started). */
+export { groundOn };
 
 /** A tuft's pixel art: a few blades in three greys (the instance colour makes them green), light tips, dark roots. */
 export const TUFT_ART = [

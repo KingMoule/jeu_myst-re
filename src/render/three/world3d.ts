@@ -20,7 +20,8 @@ import { SwingTrails } from './trails';
 import { GrassTufts, TUFT_LEAN, TUFT_SWAY, tuftDensity } from './grass';
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
-import { blockHeight, cornerHeight, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, shoreField, ticks, WATER_Y, type LavaPool } from './water';
+import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, shoreField, ticks, WATER_Y, type LavaPool } from './water';
+import { frostOn, frostStep, frostTarget, GROUND_LIFT, RAIN_LIFE, RAIN_SPAN_X, RAIN_SPAN_Y, rainOn, rainRingRate, WADE_WATER, wadeKind, WAKES, wakeRate } from './weather';
 
 /** Lamps and braziers that get a real light (the nearest to the view centre); the rest only glow. */
 const LAMP_LIGHTS = 4;
@@ -50,8 +51,8 @@ const FOV = 30;
 const BOTTOM = -0.5;
 const MAX_CHUNKS = 64;
 const GROUND_RES = 2; // ground texture upscale: crisp tile art under linear filtering
-/** Ripples alive at once (one draw call). */
-const RIPPLES = 32;
+/** Ripples alive at once (one draw call): fishing spots, fish rising, wakes, rain rings and puddles. */
+export const RIPPLES = 128;
 /** The layer of what only the sun's shadow camera sees (the terrain's shadow casters). */
 const CASTER_LAYER = 1;
 
@@ -119,18 +120,36 @@ const NO_LEAN = { value: 0 };
 /** How many feet part the grass at once (the player first, then the nearest adventurers drawn). */
 export const FEET = 4;
 const NO_PUSH = { value: Array.from({ length: FEET }, () => new THREE.Vector4(0, 0, 1, 0)) };
+/** No frost (trees, bushes): only the grass tufts wear the Stillwhite's rime. */
+const NO_FROST = { value: 0 };
 /** How far (tiles) from a walker's feet grass tufts part. */
 export const PART_R = 0.6;
+
+/** A thin rime over a colour `c` (linear RGB): cooled and lifted a little, keeping its hue (a frosty green, not grey). */
+const rime = (c: string) => `(${c} * vec3(0.8, 0.92, 1.12) + vec3(0.05, 0.065, 0.09))`;
+/** Frost on a swaying model's vertex colours (uFrost 0..1): the light tips of the blades the most, the roots barely. */
+const FROST_VERTEX = `
+#if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
+  if (uFrost > 0.0) {
+    float tipK = smoothstep(0.45, 1.0, color.g);
+    vColor.rgb = mix(vColor.rgb, ${rime('vColor.rgb')} + vec3(0.06, 0.07, 0.08) * tipK, uFrost * (0.3 + 0.45 * tipK));
+  }
+#endif
+`;
 
 /**
  * Foliage bending in the wind: each vertex moves sideways by `uSway` × (its height above the model's base)², with a
  * phase from the instance's place (neighbouring trees don't move in lockstep) and the shared gusts of `uWind`.
  * `uLean` (optional, default 0) adds a steady lean downwind (+x), in units of the wave: grass tufts lean with the
  * gusts while trees only wave. The wind blows along the world's axes even through an instance turned about the
- * vertical (a mirrored tuft leans the same way as its neighbours). Chains after any `onBeforeCompile` the material
- * already has (the tint glow), so both apply; every swaying material shares one shader program.
+ * vertical (a mirrored tuft leans the same way as its neighbours). `uFrost` (optional, default 0) pales the colours
+ * toward a cool rime, the light tips the most (the grass tufts in the Stillwhite). Chains after any `onBeforeCompile`
+ * the material already has (the tint glow), so both apply; every swaying material shares one shader program.
  */
-export function withSway<M extends THREE.Material>(mat: M, u: { uSway: { value: number }; uWind: { value: THREE.Vector2 }; uLean?: { value: number }; uPush?: { value: THREE.Vector4[] } }): M {
+export function withSway<M extends THREE.Material>(
+  mat: M,
+  u: { uSway: { value: number }; uWind: { value: THREE.Vector2 }; uLean?: { value: number }; uPush?: { value: THREE.Vector4[] }; uFrost?: { value: number } },
+): M {
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {
@@ -139,8 +158,10 @@ export function withSway<M extends THREE.Material>(mat: M, u: { uSway: { value: 
     sh.uniforms.uWind = u.uWind;
     sh.uniforms.uLean = u.uLean ?? NO_LEAN;
     sh.uniforms.uPush = u.uPush ?? NO_PUSH;
+    sh.uniforms.uFrost = u.uFrost ?? NO_FROST;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uSway;\nuniform vec2 uWind;\nuniform float uLean;\nuniform vec4 uPush[' + FEET + '];')
+      .replace('#include <common>', '#include <common>\nuniform float uSway;\nuniform vec2 uWind;\nuniform float uLean;\nuniform vec4 uPush[' + FEET + '];\nuniform float uFrost;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\n' + FROST_VERTEX)
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -349,22 +370,46 @@ function addFoam(mat: THREE.MeshStandardMaterial, u: Record<string, THREE.IUnifo
 }
 
 /**
- * Lava glows: the ground shader of a chunk with lava adds its own light (unlit-looking at night), with a slow pulse and
- * hot veins drifting across it on the ground art's pixel grid. `lava` (vertex attribute) is 1 on lava tiles.
+ * The ground's shader (every terrain chunk): the Stillwhite's frost on the grass, and in a chunk with lava (`lava`) its
+ * glow. `frost` (vertex attribute) is how much frost a tile takes (weather.ts frostOn), `uFrost` the season's (0..1):
+ * a pale, cool film over the grass on the art's pixel grid (its 2-texel blocks, 8 per tile), thicker on some pixels
+ * like rime. Lava adds its own light (unlit-looking at night), with a slow pulse and hot veins drifting across it on the
+ * ground art's pixel grid; `lava` (vertex attribute) is 1 on lava tiles.
  */
-function lavaShader(u: Record<string, THREE.IUniform>) {
+export function groundShader(u: Record<string, THREE.IUniform>, lava: boolean) {
   return (sh: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lava;\nvarying float vLava;\nvarying vec2 vLavaP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLava = lava;\nvLavaP = position.xz;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec2 uLava; // time, glow\nvarying float vLava;\nvarying vec2 vLavaP;')
       .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
+        '#include <common>',
+        '#include <common>\nattribute float frost;\nvarying float vFrost;\nvarying vec2 vGroundP;' + (lava ? '\nattribute float lava;\nvarying float vLava;' : ''),
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFrost = frost;\nvGroundP = position.xz;' + (lava ? '\nvLava = lava;' : ''));
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform float uFrost;\nvarying float vFrost;\nvarying vec2 vGroundP;' + (lava ? '\nuniform vec2 uLava; // time, glow\nvarying float vLava;' : ''),
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+{
+  float frostK = uFrost * vFrost;
+  if (frostK > 0.0) {
+    vec2 fp = floor(vGroundP * 8.0);
+    vec3 p3 = fract(vec3(fp.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    float speck = step(0.72, fract((p3.x + p3.y) * p3.z));
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${rime('diffuseColor.rgb')} + vec3(0.04, 0.045, 0.055) * speck, frostK * (0.6 + 0.3 * speck));
+  }
+}`,
+      );
+    if (!lava) return;
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
 if (vLava > 0.0) {
-  vec2 lp = (floor(vLavaP * 8.0) + 0.5) / 8.0;
+  vec2 lp = (floor(vGroundP * 8.0) + 0.5) / 8.0;
   float lt = uLava.x;
   float f = sin(lp.x * 1.9 + lt * 0.5 + sin(lp.y * 1.3 + lt * 0.3) * 1.6) * sin(lp.y * 2.2 - lt * 0.4 + sin(lp.x * 1.1) * 1.3);
   float hot = smoothstep(0.4, 0.85, f);
@@ -372,13 +417,13 @@ if (vLava > 0.0) {
   totalEmissiveRadiance += vLava * uLava.y * (diffuseColor.rgb * pulse + vec3(1.0, 0.55, 0.12) * hot * 0.6);
   diffuseColor.rgb *= 1.0 - 0.5 * vLava;
 }`,
-      );
+    );
   };
 }
 
 /**
  * Ripples: flat quads on the water drawing an expanding ring (and a smaller one trailing it), snapped to the art's pixel
- * grid. Per instance `aRip`: age 0..1, strength, pixels across the radius.
+ * grid. Per instance `aRip`: age 0..1, strength (negative: a single ring, a raindrop's), pixels across the radius.
  */
 function rippleShader(sh: THREE.WebGLProgramParametersWithUniforms) {
   sh.vertexShader = sh.vertexShader
@@ -397,8 +442,8 @@ function rippleShader(sh: THREE.WebGLProgramParametersWithUniforms) {
   float px = 1.0 / vRip.z;
   float ring = 1.0 - smoothstep(px * 0.6, px * 1.6, abs(d - r));
   float r2 = r - 0.32;
-  if (r2 > 0.05) ring = max(ring, (1.0 - smoothstep(px * 0.6, px * 1.6, abs(d - r2))) * 0.55);
-  diffuseColor.a *= ring * (1.0 - age) * vRip.y;
+  if (vRip.y > 0.0 && r2 > 0.05) ring = max(ring, (1.0 - smoothstep(px * 0.6, px * 1.6, abs(d - r2))) * 0.55);
+  diffuseColor.a *= ring * (1.0 - age) * abs(vRip.y);
   if (diffuseColor.a < 0.02) discard;
 }`,
     );
@@ -496,7 +541,13 @@ export class World3D {
   private foamU = { uShore: { value: null as THREE.Texture | null }, uShoreSize: { value: new THREE.Vector2(MAP_W, MAP_H) }, uFoam: { value: new THREE.Vector2() } };
   /** Lava: glowing ground (shared by every lava chunk's shader), warm lights over the pools near the view, embers. */
   private lavaU = { uLava: { value: new THREE.Vector2(0, 1) } };
-  private lavaCompile = lavaShader(this.lavaU);
+  /** The Stillwhite's frost on the grass (0..1, fading with the season; -1 until a season is known), shared by the
+   * ground's shader and the grass tufts'. */
+  private frost = -1;
+  private frostU = { value: 0 };
+  private groundU = { uLava: this.lavaU.uLava, uFrost: this.frostU };
+  private groundCompile = groundShader(this.groundU, false);
+  private lavaCompile = groundShader(this.groundU, true);
   private pools: LavaPool[] = [];
   private lavaLight = new THREE.Color('#ff7a33');
   private emberT = 0;
@@ -548,6 +599,7 @@ export class World3D {
       uWind: this.windU.uWind,
       uLean: { value: TUFT_LEAN },
       uPush: this.pushU,
+      uFrost: this.frostU,
     }),
   );
   /** The few-of-a-kind models of the frame, in one draw call (and one for their shadows). Its own copy of the sprite
@@ -827,6 +879,9 @@ export class World3D {
     this.lavaU.uLava.value.set(this.time, 0.7 + 0.8 * night);
     this.glowU.uGlowK.value = this.delve ? 0.6 : 0.3 + 0.4 * night;
     this.windU.uWind.value.set(this.time, windAt(this.time));
+    // the Stillwhite's frost on the grass comes and goes over a few seconds when the season turns
+    if (this.season !== null) this.frost = frostStep(this.frost, frostTarget(this.season, this.quality), dt);
+    this.frostU.value = Math.max(0, this.frost);
     for (const b of this.batches.values()) b.n = 0;
     this.ghostN = 0;
     this.beamN = 0;
@@ -928,7 +983,7 @@ export class World3D {
   stats() {
     const r = this.gl.info.render;
     const t = this.grass.mesh;
-    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds };
+    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds, ripples: this.ripples.n, frost: this.frostU.value };
   }
 
   end() {
@@ -1188,9 +1243,12 @@ export class World3D {
     const lava: number[] = [];
     let hot = 0;
     let anyLava = false;
+    // how much of the Stillwhite's frost a tile takes (the grass), for every chunk's shader
+    const frost: number[] = [];
+    let rimeK = 0;
     const U = (x: number) => (x - cx * CHUNK) / CHUNK;
     const V = (y: number) => 1 - (y - cy * CHUNK) / CHUNK;
-    const P = (x: number, h: number, y: number, u: number, v: number, k: number) => (pos.push(x, h, y), uv.push(u, v), col.push(k, k, k), lava.push(hot));
+    const P = (x: number, h: number, y: number, u: number, v: number, k: number) => (pos.push(x, h, y), uv.push(u, v), col.push(k, k, k), lava.push(hot), frost.push(rimeK));
     // the blocks' sides again, as the chunk's shadow casters: the ground and the block tops face the sun, and the shadow
     // pass draws back faces only (three.js shadowSide), so they never reach the shadow map anyway
     const cast: number[] = [];
@@ -1207,6 +1265,7 @@ export class World3D {
         const [u0, u1, v0, v1] = [U(x), U(x + 1), V(y), V(y + 1)];
         hot = t === T.LAVA ? 1 : 0;
         if (hot) anyLava = true;
+        rimeK = bh ? 0 : frostOn(t);
         if (!bh) {
           const a = [x, corner(x, y), y, u0, v0, cao(x, y)];
           const b = [x + 1, corner(x + 1, y), y, u1, v0, cao(x + 1, y)];
@@ -1245,11 +1304,15 @@ export class World3D {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     geo.computeBoundingSphere();
+    geo.setAttribute('frost', new THREE.Float32BufferAttribute(frost, 1));
     const mat = new THREE.MeshLambertMaterial({ map, vertexColors: true });
     if (anyLava) {
       geo.setAttribute('lava', new THREE.Float32BufferAttribute(lava, 1));
       mat.onBeforeCompile = this.lavaCompile;
       mat.customProgramCacheKey = () => 'lava-ground';
+    } else {
+      mat.onBeforeCompile = this.groundCompile;
+      mat.customProgramCacheKey = () => 'ground';
     }
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
@@ -1421,6 +1484,53 @@ export class World3D {
     }
   }
 
+  /** The world's tile at (x, y), for the terrain-height helpers (one function for the view's life: no garbage). */
+  private tileAt = (x: number, y: number) => this.host.world.tile(x, y);
+
+  /**
+   * A walker's feet at world (x, y) this frame (the player, adventurers, monsters). In the shallows by a shore they
+   * leave a trail of small rings on the water that spread behind them into a V (a few slow, wide ones while they stand
+   * there); through the marsh fainter ones on the sodden ground (high quality only). `phase` (0..1, steady per walker)
+   * keeps walkers from ringing in step; `scale` widens a big monster's rings. Pooled: nothing is allocated.
+   */
+  wade(x: number, y: number, moving: boolean, phase: number, scale = 1) {
+    if (this.delve || this.quality < 1 || !this.world || !this.nearView(x, y, 22, 16)) return;
+    const kind = wadeKind(this.tileAt, x, y);
+    const rate = wakeRate(kind, moving, this.quality);
+    if (!rate || !ticks(this.time, this.dt, rate, phase)) return;
+    const k = WAKES[kind];
+    const h = kind === WADE_WATER ? WATER_Y : groundOn(this.tileAt, x, y) + GROUND_LIFT;
+    if (moving) this.ripples.spawn(x, y, k.size * scale, k.a, k.life, false, h);
+    else this.ripples.spawn(x, y, k.size * scale * 1.3, k.a * 0.6, k.life * 1.8, false, h);
+  }
+
+  private rainDebt = 0;
+  /**
+   * The Greyrun drizzle on the ground: small rings popping up at random on the water over the view, and fewer on the
+   * roads and the town's paving (puddles). Half as many below high quality, none at the lowest.
+   */
+  private rain(dt: number) {
+    const w = this.world;
+    const k = rainRingRate(this.season, this.quality);
+    if (!k || !w || this.dx1 <= this.dx0) return void (this.rainDebt = 0);
+    // the view's tile rectangle (beginDecal, last frame's), bounded so a far zoom stays cheap
+    const rx = Math.min(RAIN_SPAN_X, this.dx1 - this.dx0);
+    const ry = Math.min(RAIN_SPAN_Y, this.dy1 - this.dy0);
+    const cx = (this.dx0 + this.dx1) / 2;
+    const cy = (this.dy0 + this.dy1) / 2;
+    this.rainDebt = Math.min(6, this.rainDebt + k * rx * ry * dt);
+    for (let tries = 0; this.rainDebt >= 1 && tries < 12; tries++) {
+      this.rainDebt -= 1;
+      const x = cx + (Math.random() - 0.5) * rx;
+      const z = cy + (Math.random() - 0.5) * ry;
+      const on = rainOn(w.tile(Math.floor(x), Math.floor(z)));
+      if (!on || Math.random() >= on) continue;
+      // one crisp ring per drop (a fish's has a second one trailing it); a puddle's a little smaller and fainter
+      if (on >= 1) this.ripples.spawn(x, z, 0.55 + Math.random() * 0.25, 0.5, RAIN_LIFE).single = true;
+      else this.ripples.spawn(x, z, 0.5 + Math.random() * 0.2, 0.4, RAIN_LIFE * 0.9, false, groundOn(this.tileAt, x, z) + GROUND_LIFT).single = true;
+    }
+  }
+
   private nearView(x: number, y: number, rx: number, ry: number): boolean {
     return Math.abs(x - this.camX) < rx && Math.abs(y - this.camY) < ry;
   }
@@ -1510,13 +1620,13 @@ export class World3D {
     const a = this.ripAttr.array as Float32Array;
     for (let i = 0; i < R.n; i++) {
       const r = R.items[i];
-      this.v.set(r.x, WATER_Y + 0.004, r.z);
+      this.v.set(r.x, r.y + 0.004, r.z);
       this.sc.set(r.size, 1, r.size);
       this.m4.compose(this.v, this.q, this.sc);
       this.ripMesh.setMatrixAt(i, this.m4);
       this.ripMesh.setColorAt(i, r.glow ? this.ripGlow : this.ripTint);
       a[i * 3] = r.t / r.life;
-      a[i * 3 + 1] = r.a;
+      a[i * 3 + 1] = r.single ? -r.a : r.a;
       a[i * 3 + 2] = r.size * 8; // art pixels (16 per tile) across the radius
     }
     this.ripMesh.count = R.n;
@@ -1590,6 +1700,7 @@ export class World3D {
     this.embers(dt);
     this.leaves(dt);
     this.seasonAir(dt);
+    this.rain(dt);
     for (const c of this.smoke) {
       c.t -= dt;
       if (c.t > 0 || Math.abs(c.x - this.camX) > 22 || Math.abs(c.z - this.camY) > 18) continue;
