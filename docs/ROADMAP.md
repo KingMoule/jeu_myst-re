@@ -27,7 +27,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.133.1 — Perf 3g: matrix sprites build their rows only on a cache miss (`fromMatrix` takes a rows builder, like a
   palette builder): the croft's thickets, the stockade's stakes, the caravan, camp fires and Stair props rebuilt their
   pixel rows every frame (busy scene at 4× throttle: 41.4 → 46 fps, render 18.6 → 17.4 ms).
-- [x] vNEXT — Perf 3h: name tags with a second line are one atlas copy instead of two; the atlas and text-width caches
+- [x] v0.144.1 — Perf 3h: name tags with a second line are one atlas copy instead of two; the atlas and text-width caches
   are keyed through maps (no key string per label per frame); each adventurer keeps its own body sprites (no memo walk
   and helm colour string per frame). Busy scene at 4× throttle: ~43–45 → ~46–51 fps. `npm run prof -- --who` takes
   `"(anon):file.ts:line"` for anonymous functions.

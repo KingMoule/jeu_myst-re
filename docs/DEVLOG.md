@@ -1565,7 +1565,7 @@
 - Fix: a camper who logs off now lets go of the road camp. No save version bump. tests/gathering3.test.ts,
   tests/perf4.test.ts.
 
-## vNEXT — 2026-12-15 — Performance: Perf 3h, cheaper name tags and adventurer bodies (local session)
+## v0.144.1 — 2026-12-15 — Performance: Perf 3h, cheaper name tags and adventurer bodies (local session)
 - Owner priority 3 (FPS). Profiled the busy scene at 4× CPU throttle: the label pass (atlas blits, key strings, text
   widths) and the shared sprite memo walked for every adventurer were the largest pieces left in our own code.
 - A name tag with its level line is now one pre-drawn atlas copy (same fonts, outline and spacing; the spacing is
