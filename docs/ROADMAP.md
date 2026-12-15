@@ -97,7 +97,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.126.0 — Landmarks 4: adventurers search the old ruins (≤2 a realm day, sharing each site's daily search with
   the player: "picked over by <name>"), keep vigil in the stone rings on full-moon nights; the Graven Lintel-Shard
   brews a Gravenscript Draught (+10% XP) at the Alembic, adventurers sell found relics and able crafters bid for them.
-- [x] vNEXT — Landmarks 5a: full-moon glow checked in 3D and 2D; in 3D each ring stone now also sheds a pale light
+- [x] v0.130.1 — Landmarks 5a: full-moon glow checked in 3D and 2D; in 3D each ring stone now also sheds a pale light
   (a pooled lamp) on the ring's ground under a full moon (the overlay glow alone barely showed in 3D).
 - [ ] Landmarks 5: visual-check vigil-keepers at a ring in 3D/2D; ruin walks in the offline catch-up.
 
