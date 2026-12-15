@@ -232,6 +232,8 @@ export interface RoadCamp {
   /** The tale told aloud here (campers may follow it at dawn), and whether the fireside bargain was weighed. */
   tale?: Tale;
   traded?: boolean;
+  /** Campfire barter (campbarter.ts): campers who have traded with the player at this fire. */
+  bartered?: Set<string>;
 }
 
 interface Group {

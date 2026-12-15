@@ -206,7 +206,7 @@ import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
 import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
 import { drawRoadCampGround, poseSprite, roadCampDrawables } from './roadcamps';
-import { campPose, campSleepers, coldRings, roadCampDoing, roadCamps, type CampPose } from '../game/roadcamps';
+import { campPose, campSleepers, coldRings, roadCampDoing, roadCamps, type CampPose, type RoadCamp } from '../game/roadcamps';
 import { talePin } from '../game/camptales';
 import { TALE_COLOR, TALE_PIN_PREFIX } from '../data/camptales';
 import { CROFT_NAME } from '../data/homestead';
@@ -1530,6 +1530,12 @@ export class Renderer implements Host3D {
       const top = site.y + 0.2 - placeHeight(site.id);
       this.badge(title, site.x + 0.5, top - 0.45, '#e8d8a8');
       this.badge(line, site.x + 0.5, top, col);
+    }
+    // a lit road camp's fire: campfire barter with the campers
+    if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && roadCamps(g).includes(this.hot as RoadCamp)) {
+      const c = this.hot as RoadCamp;
+      this.badge('Campfire', c.x, c.y - 1.3, '#ffc27a');
+      this.badge('Click to barter with the campers', c.x, c.y - 0.85, '#cfc6b0');
     }
     // the standing stones under the cursor tell of the moon
     if (this.hover && !g.delve && !this.pick.kind) {

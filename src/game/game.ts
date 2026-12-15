@@ -1,3 +1,4 @@
+import { BARTER_RANGE, barterCamp, campFireAt } from './campbarter';
 import { RNG } from '../core/rng';
 import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
 import { BASE, EVASION_CAP, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
@@ -257,6 +258,7 @@ export type PlayerAction =
   | { type: 'snare'; warren: Warren }
   | { type: 'ruin'; ruin: number }
   | { type: 'place'; site: PlaceSite }
+  | { type: 'barter'; site: number }
   | null;
 
 export interface Ability {
@@ -916,6 +918,20 @@ export class Game {
       }
       return;
     }
+    // a lit road camp's fire? (campfire barter with the campers)
+    const fire = campFireAt(this, wx, wy);
+    if (fire) {
+      this.action = { type: 'barter', site: fire.site };
+      if (dist(this.p.x, this.p.y, fire.x, fire.y) <= BARTER_RANGE) this.path = [];
+      else {
+        const ap = this.world.approachTile(Math.floor(fire.x), Math.floor(fire.y), this.p.x, this.p.y);
+        if (!(ap && this.walkTo(ap[0], ap[1]))) {
+          this.toast("Can't reach that.", '#ff8080');
+          this.action = null;
+        }
+      }
+      return;
+    }
     // station? (the croft's yard is walked on: only its fence and its structures open its window)
     const st = this.world.stations.find((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !this.world.walkable(tx, ty)));
     if (st) {
@@ -1554,6 +1570,13 @@ export class Game {
         if (!this.path.length) {
           this.action = null;
           usePlace(this, a.site);
+        }
+        break;
+      case 'barter':
+        if (!this.path.length) {
+          this.action = null;
+          if (barterCamp(this, a.site)) this.emit('campBarter', a.site);
+          else this.toast('Nobody by this fire is in the mood to trade.', '#cccccc');
         }
         break;
       case 'station':

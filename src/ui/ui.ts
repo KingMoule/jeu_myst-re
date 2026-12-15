@@ -41,6 +41,7 @@ import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
 import { bindField, fieldHtml, fieldTitle } from './field';
+import { bindCampBarter } from './campbarter';
 import { bindHomestead, homesteadHtml, homesteadTitle } from './homestead';
 import { nearCroft, storeMat, storeRoom } from '../game/homestead';
 import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, pickAttunement, pickGatherAttunement, resetAttunements, resetGatherAttunements, type AttuneNode, type GatherGroup } from '../game/attune';
@@ -111,6 +112,9 @@ export class UI {
     g.on('snares', () => (this.dirty.skills = true));
     g.on('lore', () => (this.dirty.skills = true));
     g.on('delveChoice', (depths: number[]) => this.delveChoice(depths));
+    g.on('campBarter', (site: number) => {
+      if (!document.querySelector('.campbarter')) this.modal('', (m, close) => bindCampBarter(m, g, site, close));
+    });
     for (const m of g.chat) this.appendChat(m);
   }
 
