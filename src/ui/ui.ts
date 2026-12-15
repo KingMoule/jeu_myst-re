@@ -723,9 +723,10 @@ export class UI {
     const cells = order
       .map((s) => {
         const it = g.p.equip[s];
-        if (!it) return `<div class="cell"><span class="lbl">${SLOT_NAMES[s]}</span></div>`;
+        if (!it) return `<div class="cell empty"><span class="lbl">${SLOT_NAMES[s]}</span></div>`;
         const tip = this.regTip(() => this.itemTip(it, '<div class="dim" style="margin-top:4px">Click: unequip</div>'));
-        return `<div class="cell r${it.rarity}${cellX(it)}" data-s="${s}" data-tip="${tip}">${BASE[it.base].icon}<span class="lbl">${SLOT_NAMES[s]}</span></div>`;
+        // worn gear reads at a glance: its name (in its rarity's colour) under the icon; empty slots keep the slot's name
+        return `<div class="cell r${it.rarity}${cellX(it)}" data-s="${s}" data-tip="${tip}"><span class="ic">${BASE[it.base].icon}</span><span class="nm" style="color:${itemColor(it)}">${escapeHtml(it.name)}</span></div>`;
       })
       .join('');
     const rows: [string, string][] = [
