@@ -179,6 +179,7 @@ import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, ty
 import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
+import { travelPurpose } from '../game/travel';
 
 /** Plain text glyphs (not emoji) so they take the role colour over name tags. */
 const ROLE_GLYPH: Record<PartyRole, string> = { warden: '⬢', mender: '✚', striker: '⚔' };
@@ -2076,7 +2077,10 @@ export class Renderer implements Host3D {
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
       const rg = al ? undefined : this.roleGlyph(a.id);
-      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined, 'a' + a.id, pc ? -150 : 0, rg);
+      // a hovered adventurer on the road says where they are going and why (travel.ts)
+      const hv = this.hover;
+      const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) : null;
+      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', trip ?? (this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc ? -150 : 0, rg);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4');

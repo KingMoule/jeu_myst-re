@@ -232,10 +232,12 @@ describe('guilds 4.0: guild charters', () => {
     const { G, gd } = withCharter(g);
     for (const a of g.s.agents.filter((x) => !G.guildOf(x.id)).slice(0, 5)) G.join(gd, a);
     const u0 = unaccounted(g);
+    const t0 = g.now;
     g.sim.catchUp(6 * 3600, { maxSeconds: 6 * 3600, step: 600 });
     const c = G.charters.cur!;
     expect(c).not.toBeNull();
-    const moved = c.state === 'rest' || c.sides.some((s) => s.step > 0 || s.have > 0);
+    // done and rested, under way, or already finished and replaced by a fresh one during the absence
+    const moved = c.state === 'rest' || c.posted > t0 || c.sides.some((s) => s.step > 0 || s.have > 0);
     expect(moved).toBe(true);
     for (const s of c.sides) expect(Number.isFinite(s.have)).toBe(true);
     expect(Math.abs(unaccounted(g) - u0)).toBeLessThan(1);

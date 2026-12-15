@@ -11,6 +11,7 @@ import type { AgentState } from './state';
 import { affinity, goalProgress, opinionLabel } from './bonds';
 import { callingHistory } from './merchants';
 import { agentStandingText, agentTitle } from './contracts';
+import { travelPurpose } from './travel';
 
 /** "5m ago" style relative time (world seconds). */
 export function fmtAgo(sec: number): string {
@@ -43,6 +44,8 @@ function recipeLabel(id: string | number | undefined): string {
 
 export function activityText(g: Game, a: AgentState): string {
   if (!a.online) return 'Offline';
+  const trip = travelPurpose(g, a.id);
+  if (trip) return trip;
   const zone = ZONES[g.world.zoneAt(a.x, a.y)]?.name ?? 'the wilds';
   switch (a.task.kind) {
     case 'gather':
