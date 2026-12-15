@@ -338,7 +338,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.45.0 — Parties 2.0: 3–4 member groups, elite hunts paced realm-wide, party loot rolls.
 - [x] v0.53.0 — Parties 3.0: rare material rolls, party roles (Warden, Mender, Striker), market self-order fix.
 - [x] v0.57.0 — Parties 4.0: groups seek the role they lack (LFM calls, held spot, role invites), balanced groups, role glyphs on name tags.
-- [ ] Parties 5.0: visual-check role glyphs and roll toasts; agents respond to player LFM; dungeon groups with roles.
+- [x] v0.133.0 — Parties 5.0 (part): the player's group call (⚑ Group by the chat tabs, `/lfm [role]`, `/lfg`):
+  free, level-suited, non-rival fighters who fit the role whisper back and join a player-led party a few seconds later.
+- [ ] Parties 5.1: Hollow Stair groups with roles; visual-check the ⚑ Group popover, role glyphs and roll toasts.
 
 - [x] v0.29.0 — Bonds 2.0: grudge challenges (bouts, gathering races, wagers), loans between friends, player hunting contests.
 - [x] v0.42.0 — Bonds 3.0: friends' interest-free loans to the player, guild feuds from cross-guild grudges.
