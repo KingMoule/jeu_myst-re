@@ -1524,3 +1524,10 @@
 ## v0.140.1 — 2026-12-15 — Polish: worn gear by name (cloud session)
 - Owner priority 2 (the general look, UI/UX). The character panel's equipment slots show the worn item's name in its
   rarity colour under the icon (two lines, clamped); empty slots are dashed and dimmer; the grid columns no longer stretch.
+
+## v0.140.2 — 2026-12-15 — Fix: QA of the recent features (cloud session)
+- QA item. A gate stall first stocked with a non-finite price would have lost its produce on reload: the price now
+  falls back to the suggested one and is capped at 1e6 (like setStallPrice).
+- tests/qa-1134.test.ts (9): stall produce and gold balance over 2 offline days and a reload, silly prices, clearing the
+  stall, the garden across saves, re-carving with Reforge and reloads, Windharp strings; long runs on 3 seeds (live,
+  3-day catch-up, reload, live) find no NaN, money drift, bad bags or over-capped talismans. No page errors in shots.
