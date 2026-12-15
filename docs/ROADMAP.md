@@ -311,9 +311,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 
 ## Quality / tech
 - [x] v0.110.1 — Flaky bonds2 duel test seeded (its Game RNG followed the clock); seasons2's 30-min live test gets 60 s.
-- [ ] QA: tests/qa15 "two runs of one seed agree" failed once in CI (v0.113.0 deploy, 02:21 UTC, a full-moon night
-  by the wall clock; passed on rerun after moonset, never locally). Suspect the wall-clock moon (ruins.ts `moonTick`
-  reads Date.now) or travel.ts: reproduce with Date.now pinned inside a full-moon night and diff the two states.
+- [x] v0.124.2 — QA: the qa15 determinism flake was the busy-hours curve reading `new Date()` (ignores a pinned
+  `Date.now`): wall-clock reads now go through `Game.wallClock` (online wave, moon). tests/qa22.test.ts.
 - [x] Mobile/touch support (v0.27).
 - [ ] Touch 2.0: verify on real devices; touch-friendly market order entry; haptics-free sound cues.
 - [x] v0.34.2 — Tests: generated world cached per seed (deep copies). Keep each test file well under 60s.
