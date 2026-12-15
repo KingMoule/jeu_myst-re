@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { FEET, leafRate, leavesFor, PART_R, SEASON_AIR, SEASON_LEAVES, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
+import { decodeSrgbMap, FEET, leafRate, leavesFor, PART_R, SEASON_AIR, SEASON_LEAVES, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
 import { SEASONS } from '../src/data/seasons';
 
 describe('wind in the foliage', () => {
@@ -102,5 +102,14 @@ describe('the season in the air', () => {
     expect(SEASON_AIR.length).toBe(SEASONS.length);
     for (const r of SEASON_AIR) expect(r).toBeGreaterThan(0);
     expect(Math.max(...SEASON_AIR)).toBe(SEASON_AIR[SEASONS.findIndex((s) => s.id === 'greyrun')]);
+  });
+});
+
+describe('ground decal colours', () => {
+  it('the decal shader decodes its sRGB map itself (the texture stays untagged: a fast upload)', () => {
+    const sh = { fragmentShader: 'void main() {\n#include <map_fragment>\n}' };
+    decodeSrgbMap(sh);
+    expect(sh.fragmentShader).toContain('sRGBTransferEOTF( texture2D( map, vMapUv ) )');
+    expect(sh.fragmentShader).not.toContain('#include <map_fragment>');
   });
 });

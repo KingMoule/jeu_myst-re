@@ -78,6 +78,17 @@ export function leafRate(wind: number, quality: number): number {
   return Math.max(0, wind - 0.78) * 22 * (quality >= 2 ? 1 : 0.5);
 }
 /**
+ * A material whose (untagged) map holds sRGB colours: decode them in the shader, as three.js does for video. For a
+ * canvas texture uploaded every frame, an sRGB-tagged texture is far slower to upload.
+ */
+export function decodeSrgbMap(sh: { fragmentShader: string }) {
+  sh.fragmentShader = sh.fragmentShader.replace(
+    '#include <map_fragment>',
+    '#ifdef USE_MAP\n  diffuseColor *= sRGBTransferEOTF( texture2D( map, vMapUv ) );\n#endif',
+  );
+}
+
+/**
  * Marks an object (and with `deep` all of its children) as never moving again: its matrix is composed once now instead
  * of by three.js every frame. Only for things whose position, rotation and scale are set before this call and kept.
  */
@@ -736,11 +747,12 @@ export class World3D {
     const dc = document.createElement('canvas');
     this.decalCtx = dc.getContext('2d')!;
     this.decalTex = new THREE.CanvasTexture(dc);
-    this.decalTex.colorSpace = THREE.SRGBColorSpace;
-    this.decalMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ map: this.decalTex, transparent: true, depthWrite: false, fog: false, toneMapped: false }),
-    );
+    // uploaded every frame: tagged sRGB, the browser takes a slow conversion path for it (a far zoom ran at ~40 fps
+    // instead of ~140), so the texture stays untagged and its shader decodes the colours itself (decodeSrgbMap)
+    const decalMat = new THREE.MeshBasicMaterial({ map: this.decalTex, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+    decalMat.onBeforeCompile = decodeSrgbMap;
+    decalMat.customProgramCacheKey = () => 'decal-srgb';
+    this.decalMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), decalMat);
     this.decalMesh.rotation.x = -Math.PI / 2;
     this.decalMesh.renderOrder = 2;
     this.scene.add(this.decalMesh);

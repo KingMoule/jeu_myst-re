@@ -295,8 +295,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   ~300 objects every frame (updateMatrixWorld ~14 ms/s → out of the top list).
 - [x] v0.115.0 — Render perf 6a: grass tufts thin out in steps on wide views (`tuftZoomK`): at the farthest zoom ~766k →
   ~596k triangles (2226 → 754 tufts), unchanged at usual zooms. `npm run prof -- --zoom <z>`.
-- [ ] Render perf 6b: far zoom is still GPU-heavy (~600k triangles, ~40 fps headless): cheaper voxel models at a
-  distance (no crease AO / merged faces), fewer shadow casters when zoomed out.
+- [x] vNEXT — Render perf 6b: the ground-mark canvas (re-uploaded every frame) was tagged sRGB, which sends its upload
+  down the browser's slow conversion path: it was the frame-rate limit everywhere. Untagged, with the colours decoded
+  in its shader (`decodeSrgbMap`): headless far zoom 37 → 130 fps, wilds 61 → 138, busy town 98 → 129.
+- [ ] Render perf 6c: terrain chunk textures are sRGB-tagged too (uploaded once per chunk: check the hitch when chunks
+  stream in, `worst` frame); a dirty-rectangle upload for the ground-mark canvas.
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
 - [x] v0.31.2 — QA on purses, ties timers, re-attune guards, trap lines (tests/qa9.test.ts).
