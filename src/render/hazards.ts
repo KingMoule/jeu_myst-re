@@ -1,7 +1,8 @@
 /**
  * Monsters 5.0 made visible (game/behaviors.ts): a leaper's mark on the ground and a scorcher's embers; Monsters 5.1
  * adds a hurler's lane; Monsters 6 a swooper's mark, a weaver's glob mark and webs, a snagroot's ring of creeping
- * roots and the roots holding whoever it caught. All are ground marks (Renderer.onGround: painted on the 3D ground
+ * roots and the roots holding whoever it caught; Monsters 7 a siltcoil's whirl of silt round its jaws, a sootshell's breath
+ * and its bank of smoke. All are ground marks (Renderer.onGround: painted on the 3D ground
  * layer under feet and walls, or straight on the classic 2D view before anything stands on it). Timing curves and
  * colours are pure and unit-tested; the renderer adds the 3D motes, the leaper's crouch and arc, the slam, and the
  * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
@@ -12,9 +13,16 @@ import {
   EMBER_R,
   HURL_HALF,
   ROOT_HOLD,
+  SMOKE_LIFE,
   WEB_LIFE,
   WEB_R,
+  dragRadius,
+  dragWindup,
   emberBurning,
+  jawRadius,
+  smokeLive,
+  smokeRadius,
+  smokeWindup,
   heaveWindup,
   leapRadius,
   leapWindup,
@@ -25,7 +33,7 @@ import {
   webLive,
   webWindup,
 } from '../game/behaviors';
-import type { Game, Lane, Monster, Web } from '../game/game';
+import type { Game, Lane, Monster, Smoke, Web } from '../game/game';
 import { lerpHex } from './daylight';
 
 /** A leap's mark: the same warm warning on every ground (reads on grass, mud, ash and snow alike). */
@@ -155,6 +163,40 @@ export function rootGrip(now: number, m: Monster): number {
   return Math.max(0, Math.min(1, (m.rootUntil - now) / ROOT_HOLD));
 }
 
+/** How far a siltcoil's whirl has churned (0 it starts .. 1 its jaws snap). */
+export function whirlFill(now: number, m: Monster): number {
+  if (m.dragOff === undefined) return 0;
+  const u = dragWindup(now, m);
+  return u < 0 ? 1 : u;
+}
+
+/** How full a sootshell's breath is (0 it starts drawing .. 1 it belches). */
+export function breathFill(now: number, m: Monster): number {
+  if (m.smokeOff === undefined) return 0;
+  const u = smokeWindup(now, m);
+  return u < 0 ? 1 : u;
+}
+
+/** The last part of a bank of smoke's life, when it thins away (seconds). */
+export const SMOKE_FADE = 1.2;
+
+/**
+ * How a bank of smoke looks `age` seconds after it was belched: its size (share of its radius) and strength (0..1). It
+ * billows out quickly, hangs, then thins over its last SMOKE_FADE.
+ */
+export function smokeLook(age: number): { r: number; a: number } {
+  if (!(age >= 0) || age >= SMOKE_LIFE) return { r: 0, a: 0 };
+  const grow = Math.min(1, age / 0.35);
+  const left = SMOKE_LIFE - age;
+  return { r: 0.55 + 0.45 * grow, a: left < SMOKE_FADE ? left / SMOKE_FADE : 1 };
+}
+
+/** Silt in the whirl (pale mud) and its shadow; a bank's soot and its paler billows. */
+export const SILT = '#c8b884';
+export const SILT_DARK = '#5a5236';
+export const SOOT = '#3e3834';
+export const SMOKE_GREY = '#8c867e';
+
 /** Silk on every ground: pale and a touch green. */
 export const SILK = '#eef0e2';
 /** A root's bark and its moss. */
@@ -225,8 +267,119 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
         if (p && host.inView(p.x, p.y)) drawRootGrip(ctx, s, p.x, p.y, k, ref.length * 7 + m.id, host);
       }
     }
+    // Monsters 7: a bank of smoke, a breath about to be belched, a whirl of silt
+    if (m.smoke && smokeLive(now, m.smoke) && host.inView(m.smoke.x, m.smoke.y)) drawSmoke(ctx, s, t, now - m.smoke.at, m.smoke, host);
+    if (m.smokeOff !== undefined && host.inView(m.x, m.y)) drawMark(ctx, s, t, m.x, m.y, smokeRadius(m), breathFill(now, m), host);
+    if (m.dragOff !== undefined && host.inView(m.x, m.y)) drawWhirl(ctx, s, t, m, whirlFill(now, m), host);
   }
   ctx.restore();
+}
+
+/**
+ * A siltcoil's whirl: the silt churned all round it (arms spiralling in toward its jaws, turning), the warm rim of the
+ * whirl marching inward (step out), and the ring of its jaws filling as the snap comes (`fill` 0..1).
+ */
+function drawWhirl(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, fill: number, host: GroundHost) {
+  const R = dragRadius(m);
+  const J = jawRadius(m);
+  const pulse = markPulse(t, fill);
+  const [sx, sy] = host.toScreen(m.x, m.y);
+  const rx = R * s;
+  const ry = host.ry(m.x, m.y, sy, R);
+  const k = ry / rx;
+  // the churned silt, darker toward its jaws
+  ctx.fillStyle = rgba(SILT_DARK, 0.16 + 0.1 * fill);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = rgba(SILT_DARK, 0.22 + 0.12 * fill);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx * 0.62, ry * 0.62, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // arms of silt spiralling in, the whole whirl turning (quicker as the snap nears)
+  const arms = 6;
+  const spin = t * (1.6 + 1.6 * fill) * (m.id % 2 ? 1 : -1);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < arms; i++) {
+    const a0 = (i / arms) * Math.PI * 2 + spin;
+    ctx.beginPath();
+    for (let j = 0; j <= 10; j++) {
+      const u = j / 10;
+      const r = (R - (R - J * 0.8) * u) * s;
+      const a = a0 + u * 1.9 * (m.id % 2 ? 1 : -1);
+      const x = sx + Math.cos(a) * r;
+      const y = sy + Math.sin(a) * r * k;
+      if (j) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.strokeStyle = rgba(i % 2 ? SILT : lerpHex(SILT, SILT_DARK, 0.4), 0.55 + 0.25 * fill);
+    ctx.lineWidth = Math.max(1.5, s * (i % 2 ? 0.07 : 0.05));
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+  // the whirl's rim: warm, dashes marching inward
+  ctx.strokeStyle = rgba(MARK_RIM, 0.55 + 0.3 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.06);
+  ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
+  ctx.lineDashOffset = t * s * 1.4;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // its jaws: the ring that snaps, filling
+  const jx = J * s;
+  const jy = J * s * k;
+  ctx.fillStyle = rgba(MARK_FILL, 0.18 + 0.22 * fill);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, jx * Math.max(0.15, fill), jy * Math.max(0.15, fill), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(MARK_RIM, 0.75 + 0.25 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, jx, jy, 0, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/**
+ * A bank of smoke: soot pooled on the ground and billows of paler smoke over it, slowly churning, inside a faint warm
+ * rim (step out). It billows out, hangs, then thins away.
+ */
+function drawSmoke(ctx: CanvasRenderingContext2D, s: number, t: number, age: number, S: Smoke, host: GroundHost) {
+  const look = smokeLook(age);
+  if (look.a <= 0) return;
+  const [sx, sy] = host.toScreen(S.x, S.y);
+  const R = S.r * look.r;
+  const rx = R * s;
+  const ry = host.ry(S.x, S.y, sy, R);
+  const k = ry / rx;
+  ctx.fillStyle = rgba(SOOT, 0.34 * look.a);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // billows: a ring of puffs turning slowly round a thicker middle
+  const seed = (S.x * 7.3 + S.y * 3.1) % (Math.PI * 2);
+  const n = 7;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + t * 0.35 + seed;
+    const d = R * (i % 2 ? 0.55 : 0.36);
+    const pr = R * (0.34 + 0.06 * Math.sin(t * 1.7 + i * 2.1));
+    ctx.fillStyle = rgba(i % 3 ? SMOKE_GREY : lerpHex(SMOKE_GREY, SOOT, 0.4), 0.3 * look.a);
+    ctx.beginPath();
+    ctx.ellipse(sx + Math.cos(a) * d * s, sy + Math.sin(a) * d * s * k, pr * s, pr * s * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = rgba(SMOKE_GREY, 0.34 * look.a);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx * 0.45, ry * 0.45, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(MARK_RIM, 0.45 * look.a);
+  ctx.lineWidth = Math.max(1.5, s * 0.05);
+  ctx.setLineDash([Math.max(3, s * 0.22), Math.max(3, s * 0.22)]);
+  ctx.lineDashOffset = -t * s * 0.5;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 /**

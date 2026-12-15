@@ -142,8 +142,8 @@ describe('Monsters 6: the Greenwood bestiary', () => {
     expect(MONSTER.bramblekite.aggro).toBe(0);
     expect(MONSTER.snagroot.aggro).toBe(0);
     expect(MONSTER.mossweaver.aggro).toBeLessThanOrEqual(3);
-    // the haunts' levels sit inside the Greenwood's range and start gentle
-    for (const n of NESTS) {
+    // the haunts' levels sit inside the Greenwood's range and start gentle (the outer zones' nesters: monsters7.test.ts)
+    for (const n of NESTS.filter((q) => NEW.includes(q.id))) {
       expect(n.lo).toBeGreaterThanOrEqual(ZONES[1].minLevel);
       expect(n.hi).toBeLessThanOrEqual(ZONES[1].maxLevel);
       expect(n.lo).toBeLessThanOrEqual(n.hi);
@@ -193,7 +193,8 @@ describe('Monsters 6: the Greenwood bestiary', () => {
   it('their haunts are their own: placed after everything else, in the Greenwood, gentle near town, never in the way', () => {
     for (const seed of [WORLD_SEED, SEED, 4242, 7]) {
       const w = new World(seed);
-      const nests = w.spawners.filter((s) => s.def.nests);
+      // (the outer zones' nesters, appended after these by Monsters 7: monsters7.test.ts)
+      const nests = w.spawners.filter((s) => s.def.nests && NEW.includes(s.def.id));
       // the ordinary haunts come first, untouched; the nests are appended
       const first = w.spawners.findIndex((s) => s.def.nests);
       expect(first).toBeGreaterThan(0);

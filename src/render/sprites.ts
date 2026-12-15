@@ -467,6 +467,101 @@ export const TREELING_ROWS: string[][] = [
   ],
 ];
 
+/**
+ * Monsters 7, the outer zones' nesters. A siltcoil: a fen serpent coiled in stacked loops banded with its accent, its
+ * neck raised to a flat head with a flicking tongue; frame B dips the head toward the silt.
+ */
+export const SERPENT_ROWS: string[][] = [
+  [
+    '..........ccc...',
+    '.........cHHcc..',
+    '.........cHcecnw',
+    '..........cCcC..',
+    '...........cC...',
+    '.....ccaccacC...',
+    '....cHcaacHacC..',
+    '....CCcaaCCacC..',
+    '..ccaccHccaccHc.',
+    '.cHcaacHcaacHcaC',
+    '.CCcaaCCcaaCCcaC',
+    '..CCCCCCCCCCCCC.',
+  ],
+  [
+    '................',
+    '..........ccc...',
+    '.........cHHcc..',
+    '.........cHcecn.',
+    '..........cCcCw.',
+    '.....ccaccacC...',
+    '....cHcaacHacC..',
+    '....CCcaaCCacC..',
+    '..ccaccHccaccHc.',
+    '.cHcaacHcaacHcaC',
+    '.CCcaaCCcaaCCcaC',
+    '..CCCCCCCCCCCCC.',
+  ],
+];
+/** A sootshell: a squat tortoise under a domed shell of plates, two vents on its back glowing through the soot (accent),
+ * its head low at the front (two plodding frames). */
+export const SHELL_ROWS: string[][] = [
+  [
+    '...na....an.....',
+    '..CnaC..CanC....',
+    '.CHccCCCCccHC...',
+    'CHcccCccCcccHC..',
+    'CccccCccCccccC..',
+    'CCccCcccCcccCCcc',
+    'CCCCCCCCCCCCCcec',
+    '.lcccccccccccccn',
+    '.llc.llc.llc.ll.',
+    '.ll..ll..ll..ll.',
+  ],
+  [
+    '...na....an.....',
+    '..CnaC..CanC....',
+    '.CHccCCCCccHC...',
+    'CHcccCccCcccHC..',
+    'CccccCccCccccC..',
+    'CCccCcccCcccCCcc',
+    'CCCCCCCCCCCCCcec',
+    '.lcccccccccccccn',
+    '..llc.llc.llc.l.',
+    '..ll..ll..ll..l.',
+  ],
+];
+/**
+ * A hoarwisp: two lobes of rime crystal grown together, a cold core (accent) and an eye in each and a dark seam down
+ * the middle where it will split, trailing wisps of frost below it (frame B: they flicker).
+ */
+export const WISP_ROWS: string[][] = [
+  [
+    '.....H....H.....',
+    '....cHc..cHc....',
+    '...cHccc.cHccC..',
+    '..cHcaaccnaaccC.',
+    '..cccecccnccecC.',
+    '...cccccCnccccC.',
+    '....cccCCnCccC..',
+    '.....ccCC.Ccc...',
+    '......cw..wc....',
+    '.......w..w.....',
+    '......w....w....',
+  ],
+  [
+    '.....H....H.....',
+    '....cHc..cHc....',
+    '...cHccc.cHccC..',
+    '..cHcaaccnaaccC.',
+    '..cccecccnccecC.',
+    '...cccccCnccccC.',
+    '....cccCCnCccC..',
+    '.....ccCC.Ccc...',
+    '.....wc..cw.....',
+    '......w..w......',
+    '.......w..w.....',
+  ],
+];
+
 /** World bosses (see data/worldbosses.ts): a hulking moss/stone colossus and a floating many-limbed horror. */
 const COLOSSUS = [
   '.........aHaaHa.........',
@@ -553,6 +648,16 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     case 'treeling':
       rows = TREELING_ROWS[Math.min(2, frame)];
+      break;
+    // Monsters 7: two frames each
+    case 'serpent':
+      rows = SERPENT_ROWS[frame & 1];
+      break;
+    case 'shell':
+      rows = SHELL_ROWS[frame & 1];
+      break;
+    case 'wisp':
+      rows = WISP_ROWS[frame & 1];
       break;
     default: {
       // humanoid monsters reuse the human body

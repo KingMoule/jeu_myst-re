@@ -61,6 +61,10 @@ export const CHAT = {
   swooped: ['a {mob} just dropped out of the sky on me', 'watch the ground when a {mob} circles. learned that the hard way', 'that {mob} dove straight onto my head', 'ow. {mob}. from above. again'],
   webbed: ['stuck in {mob} silk, my boots are glued', 'who keeps leaving {mob} webs on the path', 'a {mob} spat a web right under me. walking like a snail now', 'tip: dont stand in the {mob} web, it bites harder when you do'],
   rooted: ['that stump just grabbed my ankles. it was a {mob}', 'pro tip: not every stump in the greenwood is a stump. {mob}s', 'got rooted by a {mob}, could not move an inch', '{mob} roots out of nowhere, step back when the ground starts crawling'],
+  // Monsters 7: said right after an outer zone's nester really caught them (behaviors.ts -> Sim.caught)
+  dragged: ['a {mob} just dragged me right into its jaws', 'when the silt starts spinning round a {mob}, walk out. do not stand there', 'got reeled in by a {mob}. boots full of fen mud', 'that {mob} whirl pulls harder than it looks'],
+  smoked: ['choking on {mob} smoke, cant see a thing in here', 'tip: back out of the {mob} smoke and let it waddle out to you', 'a {mob} belched right in my face. everything tastes of soot', 'never fight a {mob} inside its own cloud. learned that one'],
+  splitwisp: ['killed a {mob} and now there are two of them', 'that {mob} just cracked in half on me. both halves still bite', 'heads up: a {mob} splits in two when it dies', 'two little {mob}s for the price of one. great'],
   repairBill: ['{gold}g to mend my kit. the smith eats well tonight', 'repair bill was {gold}g... ouch', 'why does armor cost {gold}g to fix but nothing to break', 'note to self: dying is expensive. {gold}g in repairs'],
   welcomeNew: ['welcome {p}!', 'hi {p}, kill slimes first', '{p} go chop some pines and sell em', 'welcome! dont go to mirefen yet {p}'],
 };

@@ -1504,3 +1504,19 @@
   afterwards for a boon, a better one if you helped beat the threat.
 - Adventurer visits to the far landmarks become deeds and a Chronicle line. Goal "The Last Beacon" follows Reading the
   Embers. No save version bump (optional `places.ss`). Simhash unchanged. tests/firsthours4.test.ts (24).
+
+## v0.140.0 — 2026-12-15 — Content: Monsters 7, the outer zones' nesters (local session, built by a subagent)
+- Owner priorities 1 and 5 (more monster kinds and behaviours). Each outer zone gets a nesting kind with a new shape and
+  a telegraphed behaviour. Siltcoils (Mirefen) churn a whirl of silt that drags anyone in it toward their jaws (slower
+  than a walk), then snap for 1.6× a blow; a snap on nobody leaves the coil winded. Sootshells (Ashen Reach) draw a
+  marked breath, then belch a 6 s smoke bank that chokes whoever stays in it; blows on its maker land for half while it
+  sulks inside. Hoarwisps (Whitewold) crack under 40% health and shatter into two Lesser Hoarwisps when slain (they form
+  for 0.8 s, hunt the killer, drop no trophies, roll gear less often, melt away if left alone).
+- Haunts from a new world gen step (21) with its own stream: nothing placed before them moves; siltcoils keep to the
+  water's edge. Siltcoil Skins carve the Coilgrip Band (Talismanry's first attack-speed ring); Sootshell Scutes render a
+  second Emberhide Salve; Hoarwisps shed rime shards.
+- Adventurers step out of whirls, breaths and banks, wait for a sulking shell to come out, and chat when caught.
+  Catch-up sends about an eighth of outer-zone kills to these kinds. A Snagroot now stirs for a near pass even on quiet
+  ground (a fight only with whoever stays in the ring). Hovering a monster shows a one-line hint on its trick.
+- No save change. tests/monsters7.test.ts (21); econ5's seed moved (no level-50 alchemist at the old one under the
+  shifted dice). Diag: monster gold about +7% at equal seeds (Monsters 8 item).

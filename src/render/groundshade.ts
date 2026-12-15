@@ -5,7 +5,7 @@
  */
 
 /** Monster shapes that float over the ground. */
-export const HOVERING = new Set(['wraith']);
+export const HOVERING = new Set(['wraith', 'wisp']);
 /** How high a floating monster hovers (3D, tiles as seen on screen), and how far it bobs up and down. */
 export const HOVER_H = 0.15;
 export const HOVER_BOB = 0.06;

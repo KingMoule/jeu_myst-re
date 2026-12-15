@@ -40,7 +40,7 @@ export function talismanTipHtml(t: TalismanDef, lvl: number): string {
 export function lodgeIntroHtml(lvl: number): string {
   // the lowest pattern still out of reach (patterns are appended, so the list is not in level order)
   const next = TALISMANS.reduce<TalismanDef | undefined>((b, t) => (t.level > lvl && (!b || t.level < b.level) ? t : b), undefined);
-  return `<p class="dim">"Bring me what the beasts left behind." Hides, pinions, essence, cinder cores, rime shards and critter goods carve into rings and amulets. Each keeps its trophy's virtue, and the further your Talismanry outgrows a pattern, the more of it you draw out. An elite's fang or a boss's horn carves a stronger one.${next ? ` Next pattern: ${next.name} at level ${next.level}.` : ''}</p>`;
+  return `<p class="dim">"Bring me what the beasts left behind." Hides, pinions, serpent skins, essence, cinder cores, rime shards and critter goods carve into rings and amulets. Each keeps its trophy's virtue, and the further your Talismanry outgrows a pattern, the more of it you draw out. An elite's fang or a boss's horn carves a stronger one.${next ? ` Next pattern: ${next.name} at level ${next.level}.` : ''}</p>`;
 }
 
 /** A talisman you hold, where it is: a worn slot or a bag index. */

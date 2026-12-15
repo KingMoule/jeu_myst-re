@@ -164,6 +164,10 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'leather_miretan', name: 'Miretan Leather', icon: '📜', tier: 2, baseValue: 30, color: '#6e7a4a', desc: 'Cured in oak liquor and bitter mirewort. Supple, dark, and it sheds water like a toad.' },
   { id: 'leather_smoke', name: 'Smokecured Leather', icon: '📜', tier: 3, baseValue: 56, color: '#8a4a32', desc: 'Hung over smouldering ashwood with a fox pelt in the smoke. It stays warm, and it never quite stops smelling of the fire.' },
   { id: 'leather_rime', name: 'Rimecured Leather', icon: '📜', tier: 4, baseValue: 115, color: '#b8d0dc', desc: 'Glazed in the meltwater of a rime shard and pressed under ironbark. Pale, hard as a frozen pond, and light as cloth.' },
+  // Monsters 7: the outer zones' own kinds (the Trophy Lodge carves the skins, the Alembic renders the scutes); kept
+  // ahead of Monsters 6's goods, out of the realm's starting rolls (Sim NO_START_ROLL)
+  { id: 'coil_skin', name: 'Siltcoil Skin', icon: '🐍', tier: 2, baseValue: 22, color: '#a8a058', desc: 'A shed Siltcoil skin, banded olive and bile-yellow. Dried, it grips like a hand that will not let go.' },
+  { id: 'soot_scute', name: 'Sootshell Scute', icon: '🛡️', tier: 3, baseValue: 40, color: '#8a6a52', desc: 'A plate off a Sootshell\'s back, its vent still black with soot. Rendered down, it hardens skin like a shell.' },
   // Monsters 6: the Greenwood's nesting kinds (the Trophy Lodge carves the pinions, the Alembic steeps the silk)
   { id: 'kite_pinion', name: 'Kite Pinion', icon: '🦅', tier: 1, baseValue: 6, color: '#c98a4a', desc: 'A stiff flight feather from a Bramblekite, barred rust and cream. It still wants to be in the air.' },
   { id: 'weaver_silk', name: 'Mossweaver Silk', icon: '🕸️', tier: 1, baseValue: 8, color: '#e6e8d6', desc: 'A skein of grey-green silk, tacky until it is steeped. Holds a cut closed better than any bandage.' },
