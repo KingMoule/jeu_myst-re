@@ -77,7 +77,13 @@ export interface Station {
   by: number;
 }
 
-export type Decor = { x: number; y: number; kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' };
+export type Decor = {
+  x: number;
+  y: number;
+  kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' | 'signpost' | 'menhir' | 'pillar';
+  /** A small per-piece variant (landmark stones and pillars come in a few shapes). */
+  v?: number;
+};
 
 /** Generated worlds by seed (templates only, never handed out). */
 const WORLD_CACHE = new Map<number, World>();
@@ -271,6 +277,131 @@ export class World {
     this.placeGuildHall();
     // 12. monster camps (own RNG stream, placed last so nothing above moves)
     this.placeCamps(new RNG((this.seed ^ 0x5c4a7e) >>> 0));
+    // 13. landmarks: signposts at road forks, standing-stone circles, ruined pillars (placed last, open ground only)
+    this.placeLandmarks(new RNG((this.seed ^ 0x2b9e13) >>> 0));
+  }
+
+  /** Is (x, y) open ground for a landmark piece: walkable, reachable, in zone `z`, off the roads and clear of the rest? */
+  private landmarkOk(x: number, y: number, z: number, clear: number) {
+    if (x < 4 || y < 4 || x > MAP_W - 5 || y > MAP_H - 5) return false;
+    const i = this.idx(x, y);
+    const t = this.tiles[i];
+    if (this.zone[i] !== z || !this.reach[i] || !this.walkable(x, y)) return false;
+    if (t === T.ROAD || t === T.BRIDGE || t === T.ICE || t === T.SAND) return false;
+    if (Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 10) return false;
+    const near = (px: number, py: number) => Math.abs(px - x) <= clear && Math.abs(py - y) <= clear;
+    if (this.nodes.some((n) => near(n.x, n.y)) || this.spawners.some((sp) => near(sp.x, sp.y))) return false;
+    if (this.camps.some((c) => near(c.x, c.y)) || this.warrens.some((w) => near(w.x, w.y))) return false;
+    if (this.stations.some((st) => Math.abs(st.x - x) < clear + 6 && Math.abs(st.y - y) < clear + 6)) return false;
+    return !this.decor.some((d) => Math.abs(d.x - x) <= 1 && Math.abs(d.y - y) <= 1 && (d.kind === 'signpost' || d.kind === 'menhir' || d.kind === 'pillar'));
+  }
+
+  /** Every tile of the square of radius `r` around (x, y) is open walkable ground (a solid piece never cuts a path). */
+  private openAround(x: number, y: number, r: number) {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (!this.walkable(x + dx, y + dy)) return false;
+    return true;
+  }
+
+  /**
+   * Would making (x, y) solid keep its open orthogonal neighbours linked to each other within a few tiles? If so, no
+   * path anywhere is cut by it (any route through the tile can step around).
+   */
+  private keepsLinked(x: number, y: number) {
+    const R = 4;
+    const nb: number[] = [];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.walkable(x + dx, y + dy)) nb.push(this.idx(x + dx, y + dy));
+    if (nb.length <= 1) return true;
+    const seen = new Set<number>([nb[0]]);
+    const q = [nb[0]];
+    const blocked = this.idx(x, y);
+    while (q.length) {
+      const i = q.pop()!;
+      const cx = i % MAP_W;
+      const cy = (i / MAP_W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (Math.abs(nx - x) > R || Math.abs(ny - y) > R || !this.walkable(nx, ny)) continue;
+        const ni = this.idx(nx, ny);
+        if (ni === blocked || seen.has(ni)) continue;
+        seen.add(ni);
+        q.push(ni);
+      }
+    }
+    return nb.every((i) => seen.has(i));
+  }
+
+  private placeLandmarks(r: RNG) {
+    // signposts where roads fork, outside the walls, well apart
+    const signs: { x: number; y: number }[] = [];
+    const road = (x: number, y: number) => this.inBounds(x, y) && this.tiles[this.idx(x, y)] === T.ROAD;
+    for (let y = 4; y < MAP_H - 4; y++)
+      for (let x = 4; x < MAP_W - 4; x++) {
+        if (!road(x, y) || Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 6) continue;
+        const arms = +road(x + 1, y) + +road(x - 1, y) + +road(x, y + 1) + +road(x, y - 1);
+        if (arms < 3 || signs.some((s) => Math.hypot(s.x - x, s.y - y) < 12)) continue;
+        for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+          const sx = x + dx;
+          const sy = y + dy;
+          const i = this.idx(sx, sy);
+          if (road(sx, sy) || this.tiles[i] === T.BRIDGE || !this.walkable(sx, sy) || this.zone[i] === 0 || this.decor.some((d) => d.x === sx && d.y === sy)) continue;
+          this.decor.push({ x: sx, y: sy, kind: 'signpost', v: dx < 0 ? 1 : 0 });
+          signs.push({ x, y });
+          break;
+        }
+      }
+    // a piece only goes down if the open tiles around it stay linked to each other close by (it never cuts a path)
+    const solidify = (x: number, y: number) => {
+      const i = this.idx(x, y);
+      if (!this.keepsLinked(x, y)) return false;
+      this.solid[i] = 1;
+      this.reach[i] = 0;
+      return true;
+    };
+    // a ring of standing stones in each wild zone (two in the wide first ring)
+    for (let z = 1; z <= 4; z++) {
+      const want = z === 1 ? 2 : 1;
+      let placed = 0;
+      for (let k = 0; k < 4000 && placed < want; k++) {
+        const x = r.int(8, MAP_W - 9);
+        const y = r.int(8, MAP_H - 9);
+        if (!this.landmarkOk(x, y, z, 5) || !this.openAround(x, y, 3)) continue;
+        if (this.decor.some((d) => d.kind === 'menhir' && Math.hypot(d.x - x, d.y - y) < 30)) continue;
+        // the ring's open ground must be all one zone, off the roads
+        let ok = true;
+        for (let dy = -3; dy <= 3 && ok; dy++) for (let dx = -3; dx <= 3 && ok; dx++) ok = this.landmarkOk(x + dx, y + dy, z, 0) || (dx === 0 && dy === 0);
+        if (!ok) continue;
+        const n = 6;
+        const a0 = r.range(0, Math.PI);
+        for (let s = 0; s < n; s++) {
+          const a = a0 + (s / n) * Math.PI * 2;
+          const sx = Math.round(x + Math.cos(a) * 2.6);
+          const sy = Math.round(y + Math.sin(a) * 2.6);
+          if (this.solid[this.idx(sx, sy)] || !solidify(sx, sy)) continue;
+          this.decor.push({ x: sx, y: sy, kind: 'menhir', v: r.int(0, 2) });
+        }
+        placed++;
+      }
+    }
+    // ruins of an older realm in the marsh and the ashlands: a few broken pillars
+    for (const z of [2, 3]) {
+      let placed = 0;
+      for (let k = 0; k < 4000 && placed < 2; k++) {
+        const x = r.int(8, MAP_W - 9);
+        const y = r.int(8, MAP_H - 9);
+        if (!this.landmarkOk(x, y, z, 4) || !this.openAround(x, y, 2)) continue;
+        if (this.decor.some((d) => (d.kind === 'pillar' || d.kind === 'menhir') && Math.hypot(d.x - x, d.y - y) < 24)) continue;
+        const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+        for (let ci = 0; ci < corners.length; ci++) {
+          const [dx, dy] = corners[ci];
+          if (ci > 0 && r.chance(0.25)) continue; // some have fallen away entirely
+          if (!this.openAround(x + dx, y + dy, 1) || this.decor.some((d) => d.x === x + dx && d.y === y + dy)) continue;
+          if (!solidify(x + dx, y + dy)) continue;
+          this.decor.push({ x: x + dx, y: y + dy, kind: 'pillar', v: r.int(0, 2) });
+        }
+        placed++;
+      }
+    }
   }
 
   /** A few camp sites per wild zone, on open reachable ground well apart from each other and the town. */

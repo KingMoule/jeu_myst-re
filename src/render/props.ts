@@ -102,3 +102,48 @@ export function bannerRows(f: number): string[] {
   }
   return grid.map((r) => r.join(''));
 }
+
+/** A wooden signpost at a road fork: a post with two boards pointing either way (`flip` mirrors it). */
+const SIGNPOST = [
+  '.....p.....',
+  'bbbbbpbbbb.',
+  'bBBBBpBBBBb',
+  'bbbbbpbbbb.',
+  '.....p.....',
+  '.bbbbpbbbbb',
+  'bBBBBpBBBBb',
+  '.bbbbpbbbbb',
+  '.....p.....',
+  '.....p.....',
+  '.....p.....',
+  '.....p.....',
+  '.....p.....',
+  '.....p.....',
+  '.....p.....',
+  '....ppp....',
+];
+export function signpostSprite(flip = false): HTMLCanvasElement {
+  return fromMatrix('prop:signpost', SIGNPOST, { p: '#4a3422', b: '#7a5634', B: '#a8835a' }, 'rgba(20,14,10,0.9)', flip);
+}
+
+/** Standing stones (three shapes), weathered grey with moss low down; `v` picks the shape. */
+const MENHIRS = [
+  ['..sss..', '.sSSss.', '.sSSss.', 'sSSSsss', 'sSSssss', 'sSSssss', 'sSSssds', 'sSsssds', 'sSsssds', 'sSssdds', 'sSssdds', 'sssmdds', 'smsmdds', 'mmsmmdd', 'mmmmmdd'],
+  ['...ss..', '..sSs..', '..sSss.', '.sSSss.', '.sSSss.', '.sSsss.', '.sSssd.', '.sSssd.', '.sSssd.', 'ssSssds', 'ssSssds', 'sSsmsds', 'mmsmmdd', 'mmmmmdd'],
+  ['.sss...', 'sSSss..', 'sSSsss.', 'sSSssss', '.SSssss', '.SsssdS', '.Ssssds', '.ssssds', 'sssmdds', 'mmsmmdd', 'mmmmmdd'],
+];
+export function menhirSprite(v = 0): HTMLCanvasElement {
+  const k = ((v % 3) + 3) % 3;
+  return fromMatrix(`prop:menhir:${k}`, MENHIRS[k], { s: '#7d7a74', S: '#a29e96', d: '#5a5752', m: '#4f6a3a' });
+}
+
+/** A broken pillar of an older realm (three heights), pale stone with a capital or a jagged break. */
+const PILLARS = [
+  ['.c.cc..', 'ccccccc', '.SsssS.', '.Ssssd.', '.Ssssd.', '.Ssssd.', '.Ssssd.', '.Ssssd.', '.Ssssd.', '.Ssssd.', '.Ssssd.', '.Ssssd.', '.SssvD.', '.SsvvD.', 'ccccccc', 'ccccccc'],
+  ['..s.s..', '.Ss.sd.', '.Ssssd.', '.Ssssd.', '.Ssssd.', '.Ssvsd.', '.Ssvvd.', 'ccccccc', 'ccccccc'],
+  ['...s...', '.sSs.d.', '.Sssdd.', '.Ssssd.', '.Ssssd.', '.Ssssd.', '.Ssssd.', '.SsvsD.', '.Svvvd.', '.SvssD.', 'ccccccc', 'ccccccc'],
+];
+export function pillarSprite(v = 0): HTMLCanvasElement {
+  const k = ((v % 3) + 3) % 3;
+  return fromMatrix(`prop:pillar:${k}`, PILLARS[k], { S: '#d6cdb8', s: '#bdb29a', d: '#948a74', D: '#7a7060', c: '#a89c84', v: '#4f6a3a' });
+}

@@ -908,3 +908,11 @@
 - Vitest hands CSS imports an empty file unless `test.css.include` lists them, so the v0.86.0 viewport-unit guard
   passed vacuously and the v0.87.0 pip test failed in CI (its deploy stopped; the live game stayed on v0.85.0).
   vite.config's test section now includes style.css; the test asserts the stylesheet was really read.
+
+## v0.88.0 — 2026-12-14 — Map: landmarks (local session)
+- Owner priority (map). World gen step 13 (`placeLandmarks`, own RNG stream so nothing above moves): wooden
+  signposts beside road forks outside the walls, one ring of six standing stones per wild zone (two in the first),
+  and a few broken pillars in the marsh and the ashlands. New decor kinds `signpost`, `menhir`, `pillar` (+ `v`
+  variant), sprites in `render/props.ts`, voxel models in 3D automatically, shadows like rocks.
+- Safety: a stone or pillar is only made solid if its open neighbours stay linked within 4 tiles
+  (`World.keepsLinked`); `tests/landmarks.test.ts` floods each of 3 seeds with and without them and finds no cut.

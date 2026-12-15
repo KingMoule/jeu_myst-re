@@ -56,6 +56,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Hover 4.0: outline for station houses, hover adventurers once clicking one does something (inspect/trade/invite).
 - [x] v0.73.1 — QA follow-ups: overkill no longer counts toward shares; stale camp timers pruned on load.
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
+- [x] v0.88.0 — Landmarks 1: signposts at road forks, a ring of standing stones in every wild zone (two in the first),
+  broken pillars of an older realm in the marsh and the ashlands. Pure decor (own RNG stream, placed last); solid
+  pieces only go down where they keep the open tiles around them linked (`World.keepsLinked`), tested on 3 seeds.
+- [ ] Landmarks 2: give them meaning (a stone ring that hums at night, ruins with a rare find, signposts naming the
+  zone they point to on hover).
 
 ## Parked (owner decision: do NOT start until the owner says so)
 - [ ] Shared world with a few friends. The owner picked this option on 2026-12-14, for later: one authoritative world

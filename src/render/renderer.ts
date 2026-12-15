@@ -165,7 +165,7 @@ export function knockCurve(since: number, k: number): [number, boolean] {
 
 /** 0 → 1 → 0 strike curve, `since` seconds after a blow landed (render/weapons.ts: its timing drives the trails). */
 export { strike };
-import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite } from './props';
+import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
 const THIN: VoxelOpts = { maxHalf: 1 };
@@ -262,7 +262,7 @@ export class Renderer implements Host3D {
   camX = TOWN_X;
   camY = TOWN_Y;
   private chunks = new Map<number, HTMLCanvasElement>();
-  private decorBins = new Map<number, { x: number; y: number; draw: () => void; kind: string }[]>();
+  private decorBins = new Map<number, { x: number; y: number; draw: () => void; kind: string; v?: number }[]>();
   private t = 0;
   private eliteTint = new WeakMap<HTMLCanvasElement, { key: string; c: HTMLCanvasElement }>();
   hover: { wx: number; wy: number } | null = null;
@@ -324,7 +324,7 @@ export class Renderer implements Host3D {
   private glows: { x: number; y: number; r: number; rgb: string; k: number }[] = [];
   /** How the Hollow Stair's props draw (delve.ts): through drawSprite, the glow overlay and the 3D lamp lights. */
   private propHost!: PropHost;
-  private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string }[]>; minimapBase: HTMLCanvasElement }>();
+  private worldCaches = new WeakMap<object, { chunks: Map<number, HTMLCanvasElement>; decorBins: Map<number, { x: number; y: number; draw: () => void; kind: string; v?: number }[]>; minimapBase: HTMLCanvasElement }>();
 
   constructor(
     public canvas: HTMLCanvasElement,
@@ -782,13 +782,13 @@ export class Renderer implements Host3D {
 
   private binDecor() {
     if (this.decorBins.size) return;
-    const add = (x: number, y: number, kind: string, draw: () => void) => {
+    const add = (x: number, y: number, kind: string, draw: () => void, v?: number) => {
       const k = Math.floor(y / CHUNK) * 1000 + Math.floor(x / CHUNK);
       let b = this.decorBins.get(k);
       if (!b) this.decorBins.set(k, (b = []));
-      b.push({ x, y, draw, kind });
+      b.push({ x, y, draw, kind, v });
     };
-    for (const d of this.g.world.decor) add(d.x, d.y, d.kind, () => {});
+    for (const d of this.g.world.decor) add(d.x, d.y, d.kind, () => {}, d.v);
   }
 
   // ------------------------------------------------------------- frame
@@ -973,7 +973,7 @@ export class Renderer implements Host3D {
       for (let cx = cx0; cx <= cx1; cx++) {
         const b = this.decorBins.get(cy * 1000 + cx);
         if (!b) continue;
-        for (const d of b) list.push({ y: d.y + 0.9, f: () => this.drawDecor(d.kind, d.x, d.y) });
+        for (const d of b) list.push({ y: d.y + 0.9, f: () => this.drawDecor(d.kind, d.x, d.y, d.v) });
       }
     for (const n of g.world.nodes) {
       if (!inView(n.x, n.y)) continue;
@@ -1289,7 +1289,7 @@ export class Renderer implements Host3D {
     ctx.fill();
   }
 
-  private drawDecor(kind: string, x: number, y: number) {
+  private drawDecor(kind: string, x: number, y: number, v = 0) {
     const cx = x + 0.5;
     const by = y + 1;
     switch (kind) {
@@ -1327,6 +1327,14 @@ export class Renderer implements Host3D {
         this.glows.push({ x: sx, y: sy, r, rgb: biome ? flame : '255,210,120', k: biome ? 1 : 0.8 + 0.45 * this.night });
         return;
       }
+      case 'signpost':
+        return this.drawSprite(signpostSprite(v === 1), cx, by - 0.15, 1, 1, undefined, THIN);
+      case 'menhir':
+        this.shadow(cx, by - 0.1, 0.8);
+        return this.drawSprite(menhirSprite(v), cx, by - 0.05);
+      case 'pillar':
+        this.shadow(cx, by - 0.1, 0.8);
+        return this.drawSprite(pillarSprite(v), cx, by - 0.05);
       case 'banner':
         // the cloth flaps faster in the gusts (the same wind the trees bend in)
         return this.drawSprite(bannerSprite(Math.floor(this.flap + x * 1.3), x < TOWN_X), cx, by, 1, 1, undefined, THIN);
