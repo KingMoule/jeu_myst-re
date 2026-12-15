@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { FEET, leafRate, PART_R, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
+import { FEET, leafRate, leavesFor, PART_R, SEASON_LEAVES, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
+import { SEASONS } from '../src/data/seasons';
 
 describe('wind in the foliage', () => {
   it('blows between a calm base and full gusts, never still', () => {
@@ -81,5 +82,17 @@ describe('leaves in the gusts', () => {
     for (let t = 0; t < 1200; t += 0.5) if (leafRate(windAt(t), 2) > 0) gusty++;
     expect(gusty / 2400).toBeLessThan(0.4);
     expect(gusty).toBeGreaterThan(0);
+  });
+});
+
+describe('leaves by the season', () => {
+  it('each season has its own leaves; the Cinderwane sheds the most, the Stillwhite the fewest', () => {
+    expect(SEASON_LEAVES.length).toBe(SEASONS.length);
+    const rates = SEASONS.map((_, i) => leavesFor(i).rate);
+    expect(Math.max(...rates)).toBe(leavesFor(SEASONS.findIndex((s) => s.id === 'cinderwane')).rate);
+    expect(Math.min(...rates)).toBe(leavesFor(SEASONS.findIndex((s) => s.id === 'stillwhite')).rate);
+    for (const k of SEASON_LEAVES) for (const c of k.colors) for (const v of c) expect(v).toBeGreaterThanOrEqual(0), expect(v).toBeLessThanOrEqual(1);
+    expect(leavesFor(SEASONS.length + 1)).toBe(leavesFor(1));
+    expect(leavesFor(null).rate).toBe(1);
   });
 });
