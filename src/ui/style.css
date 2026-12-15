@@ -173,12 +173,14 @@ tr.me td { color: var(--gold); }
 #realm th { top: calc(var(--hit) + var(--sp-3)); } /* below the sticky panel header */
 tr.click:hover td { background: rgba(255,215,90,0.08); cursor: pointer; }
 .tabs2 { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.vault-acts { margin-top: var(--sp-4); flex-wrap: wrap; row-gap: var(--sp-2); }
 /* leaderboards: equal columns that wrap */
 .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--sp-4) var(--sp-5); align-items: start; }
 
 /* station windows */
 #station { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 760px; max-height: calc(84 * var(--vh)); overflow: hidden; display: none; flex-direction: column; }
 #station.open { display: flex; }
+#station[data-kind="vault"] { width: 470px; } /* the 8-wide shelf grid left half of the wide window empty */
 /* with the bags open beside it, the station window centres in the space left of them */
 #inv.open ~ #station.open { left: max(390px, calc((100% - 10px - var(--bags-w)) / 2)); }
 #station .body { overflow-y: auto; flex: 1; }
@@ -335,8 +337,9 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
     position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none;
     max-height: calc(86 * var(--vh)); overflow-y: auto; transform: none; z-index: 20;
     border-radius: 10px 10px 0 0; padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+    background: rgba(18, 14, 11, 0.97); /* sheets cover the HUD: keep its text from showing through */
   }
-  #station { max-height: calc(90 * var(--vh)); }
+  #station, #station[data-kind] { width: auto; max-height: calc(90 * var(--vh)); }
   /* a station next to the bags: station on top, bags below */
   #inv.open ~ #station.open { left: 0; top: 0; bottom: auto; max-height: calc(54 * var(--vh)); border-radius: 0 0 10px 10px; z-index: 21; }
   #ui:has(#station.open) #inv.open { max-height: calc(46 * var(--vh)); }
@@ -346,6 +349,8 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   .mk { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .mk .detail .row { flex-wrap: wrap; row-gap: var(--sp-2); }
   .tabs2 { flex-wrap: wrap; }
+  /* the vault's actions stay in reach under a grid taller than the half-height sheet */
+  .vault-acts { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; row-gap: var(--sp-2); margin: var(--sp-4) -12px 0; padding: var(--sp-3) 12px var(--sp-1); background: var(--bg2); box-shadow: 0 -4px 10px rgba(0,0,0,0.45); }
   .mk .list { max-height: calc(34 * var(--vh)); }
   .book { grid-template-columns: 1fr; }
   .modal { padding: var(--sp-6); }

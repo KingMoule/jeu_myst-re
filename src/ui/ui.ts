@@ -938,6 +938,7 @@ export class UI {
 
   private stationShell(title: string, body: string) {
     const el = $('#station');
+    el.dataset.kind = this.stationKind ?? '';
     this.keepScroll(el, `${this.stationKind}:${this.stationKind === 'market' ? this.mk.tab : ''}`, () => {
       el.innerHTML = `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${body}</div>`;
     });
@@ -1043,7 +1044,9 @@ export class UI {
         return `<div class="cell r${e.item.rarity}${cellX(e.item)}" draggable="true" data-s="${i}" data-tip="${tip}">${BASE[e.item.base].icon}<span class="tier">${e.item.ilvl}</span></div>`;
       })
       .join('');
-    const tabs = Array.from({ length: p.stashTabs }, (_, t) => `<button data-vt="${t}" class="${t === this.vaultTab ? 'on' : ''}" title="Double-click to rename">${escapeHtml(p.stashNames?.[t] || (['I', 'II', 'III', 'IV', 'V'][t] ?? String(t + 1)))}</button>`).join('');
+    // phones have no hover titles nor double-click: long-press renames (the touch layer turns it into a contextmenu)
+    const renameHint = isTouchDevice() ? 'Long-press to rename' : 'Double-click or right-click to rename';
+    const tabs = Array.from({ length: p.stashTabs }, (_, t) => `<button data-vt="${t}" class="${t === this.vaultTab ? 'on' : ''}" title="${renameHint}">${escapeHtml(p.stashNames?.[t] || (['I', 'II', 'III', 'IV', 'V'][t] ?? String(t + 1)))}</button>`).join('');
     const cost = g.stashTabCost();
     const buy = cost !== null ? `<span class="spacer"></span><button id="vbuy" ${p.gold < cost ? 'disabled' : ''}>Open chamber ${['I', 'II', 'III', 'IV', 'V'][p.stashTabs]} — ${fmtGold(cost)}</button>` : '';
     const el = this.stationShell(
@@ -1051,7 +1054,7 @@ export class UI {
       `<p class="dim">"What's stored here stays here. Even when you don't." — ${keyHints('Click or drag items between your bags and the Vault.')} Town crafting stations draw on these shelves.</p>
        <div class="tabs2">${tabs}${buy}</div>
        <div class="grid" id="vgrid">${cells}</div>
-       <div class="row" style="margin-top:8px"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button><span class="dim fs-xs">Food stays in your bags.</span></div>`,
+       <div class="row vault-acts"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button><span class="dim fs-xs">Food stays in your bags.</span></div>`,
     );
     const rename = (t: number) => {
       const name = window.prompt(`Name this chamber (max ${STASH_NAME_MAX} characters, empty = default):`, p.stashNames?.[t] ?? '');
@@ -1060,6 +1063,7 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-vt]').forEach((b) => {
       b.onclick = () => ((this.vaultTab = +b.dataset.vt!), this.renderVault());
       b.ondblclick = () => rename(+b.dataset.vt!);
+      b.oncontextmenu = (ev) => (ev.preventDefault(), rename(+b.dataset.vt!));
     });
     ($('#vren', el) as HTMLElement).onclick = () => rename(this.vaultTab);
     el.querySelectorAll<HTMLElement>('.cell[data-s]').forEach((c) => {
