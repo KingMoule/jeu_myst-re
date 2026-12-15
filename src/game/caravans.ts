@@ -597,7 +597,7 @@ function telegraph(g: Game, cv: Caravan, at: number) {
   const w = g.world;
   const [ax, ay] = cv.route[Math.max(0, Math.min(cv.route.length - 1, at))];
   const z = w.zoneAt(ax, ay);
-  const sps = z === 0 ? [] : w.spawners.filter((s) => w.zoneAt(s.x, s.y) === z && !s.def.campOnly);
+  const sps = z === 0 ? [] : w.spawners.filter((s) => w.zoneAt(s.x, s.y) === z && !s.def.campOnly && !s.def.nests);
   const spots: [number, number][] = [];
   if (sps.length) {
     const n = 2 + (cv.zone >= 3 ? 1 : 0) + (g.r.chance(0.4) ? 1 : 0);
@@ -883,7 +883,7 @@ function coarseTrip(g: Game, rt: CaravanRuntime, slot: number, cv: Caravan | nul
   const odds = Math.min(0.95, 0.3 + 0.16 * guards.length) * (cv ? Math.max(0.35, cv.hp / cv.maxHp) : 1);
   if (!sim.r.chance(odds)) {
     rt.coarse.plundered++;
-    const sps = g.world.spawners.filter((s) => g.world.zoneAt(s.x, s.y) === zone && !s.def.campOnly);
+    const sps = g.world.spawners.filter((s) => g.world.zoneAt(s.x, s.y) === zone && !s.def.campOnly && !s.def.nests);
     const mob = cv && cv.mob !== 'raider' ? cv.mob : sps.length ? sim.r.pick(sps).def.name : 'raider';
     for (const a of guards) sim.recordDeed(a, `Lost the caravan to ${plural(mob)} in ${ZONES[zone].name}.`);
     return;

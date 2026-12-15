@@ -33,6 +33,18 @@ export function hoverShade(lift: number, size: number, out: Shade): Shade {
   return out;
 }
 
+/**
+ * Under a flier up in the air (Monsters 6's kites, `sky` tiles up): a small firm shadow that stays readable however high
+ * it circles (it shows where it is, and where it would come down), a touch wider the higher it is.
+ */
+export function skyShade(sky: number, size: number, out: Shade): Shade {
+  const spread = 1 + Math.max(0, sky) * 0.25;
+  out.rx = 0.3 * size * spread;
+  out.ry = 0.16 * size * spread;
+  out.a = 0.38;
+  return out;
+}
+
 /** Under a standing resource tree: a wide soft pool around the trunk, where the crown keeps the sky off. */
 export const TREE_SHADE: Readonly<Shade> = { rx: 0.7, ry: 0.36, a: 0.3 };
 

@@ -3,6 +3,7 @@ import { delveInteractAt } from '../game/dungeon';
 import { pickAgent } from '../game/profile';
 import { ruinAt } from '../game/ruins';
 import { placeAt } from '../game/places';
+import { skyLift } from '../game/behaviors';
 
 /** What sort of thing sits under the cursor: drives the hover tint and the mouse cursor. */
 export type HoverKind = 'foe' | 'gather' | 'loot' | 'friend' | 'door' | 'ally';
@@ -62,7 +63,8 @@ export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): Hover
   let bd = 0.9;
   for (const m of g.monsters) {
     if (m.dead) continue;
-    const d = Math.hypot(m.x - wx, m.y - 0.3 * m.size - wy) / m.size;
+    // (a kite up in the air is where it is drawn, over its shadow)
+    const d = Math.hypot(m.x - wx, m.y - 0.3 * m.size - (m.skyAt !== undefined ? skyLift(g.now, m) : 0) - wy) / m.size;
     if (d < bd) ((bd = d), (best = m));
   }
   // a calm creature over the Tilled Field does not take the click (see clickWorld)

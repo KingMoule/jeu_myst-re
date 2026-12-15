@@ -28,7 +28,7 @@ import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
-import { ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, burrowed, darting, dropBoulder, initBehavior, inHurlLane, inLeapMark, leaping } from './behaviors';
+import { aloft, ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, biteMul, burrowed, darting, dropBoulder, initBehavior, inHurlLane, inLeapMark, leaping, moveMul, rootRadius, skyLift } from './behaviors';
 import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
 import { PLACE_REACH, onPlaceFoeDeath, placeAt, placesTick, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
@@ -118,6 +118,37 @@ export interface Monster {
   /** Monsters 5.1 (runtime only): a hurler's next hurl, and the lane of the boulder it is heaving or rolling. */
   hurlAt?: number;
   hurl?: Lane;
+  /**
+   * Monsters 6 (runtime only): a swooper's next take-off, when it took wing (aloft while set), its angle on its circle,
+   * the spot it marked, when it dives and where from; a weaver's next spit, the spot its glob is bound for and when it
+   * lands (and whether it is on its way), and its webs on the ground; a snagroot's next roots, when the ring it is
+   * drawing closes, and who its roots hold until when.
+   */
+  swoopAt?: number;
+  skyAt?: number;
+  skyA?: number;
+  swoopX?: number;
+  swoopY?: number;
+  swoopOff?: number;
+  swoopFromX?: number;
+  swoopFromY?: number;
+  webAt?: number;
+  webX?: number;
+  webY?: number;
+  webOff?: number;
+  webSpat?: boolean;
+  webs?: Web[];
+  rootAt?: number;
+  rootOff?: number;
+  rootHeld?: Ref[];
+  rootUntil?: number;
+}
+
+/** A weaver's web on the ground (behaviors.ts): it slows whoever stands in it until it blows away. */
+export interface Web {
+  x: number;
+  y: number;
+  at: number;
 }
 
 /**
@@ -786,7 +817,8 @@ export class Game {
     let bd = 0.9;
     for (const m of this.monsters) {
       if (m.dead) continue;
-      const d = dist(m.x, m.y - 0.3 * m.size, wx, wy) / m.size;
+      // (a kite up in the air is clicked where it is drawn, over its shadow: Renderer/pickHover agree)
+      const d = dist(m.x, m.y - 0.3 * m.size - (m.skyAt !== undefined ? skyLift(this.now, m) : 0), wx, wy) / m.size;
       if (d < bd) {
         bd = d;
         best = m;
@@ -936,7 +968,7 @@ export class Game {
     let best: Monster | null = null;
     let bd = range;
     for (const m of this.monsters) {
-      if (m.dead || burrowed(m)) continue;
+      if (m.dead || burrowed(m) || aloft(m)) continue;
       const d = dist(this.p.x, this.p.y, m.x, m.y);
       if (d < bd) {
         bd = d;
@@ -947,7 +979,7 @@ export class Game {
   }
 
   playerHit(m: Monster, mult: number, basic = false) {
-    if (burrowed(m)) return;
+    if (burrowed(m) || aloft(m)) return;
     mult *= attuneHitMul(this, m, basic);
     const crit = this.r.chance(this.stats.crit / 100);
     const dmg = this.stats.dmg * mult * this.r.range(0.85, 1.15) * (crit ? 1 + this.stats.critDmg / 100 : 1);
@@ -1402,7 +1434,8 @@ export class Game {
 
   private updatePlayer(dt: number) {
     const p = this.p;
-    const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1) * powerMoveMul(this);
+    // (held fast by a snagroot's roots, or wading through a mossweaver's web: behaviors.ts moveMul)
+    const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1) * powerMoveMul(this) * moveMul(this, 'player', p.x, p.y);
     this.moving = false;
     if (this.keys.x || this.keys.y) {
       const l = Math.hypot(this.keys.x, this.keys.y);
@@ -1545,7 +1578,10 @@ export class Game {
         const d = dist(p.x, p.y, m.x, m.y);
         const reach = this.stats.range + 0.3 + m.size * 0.3;
         this.atkTimer -= dt;
-        if (d > reach && (darting(m) || (leaping(m) && !inLeapMark(this, p.x, p.y)) || (m.hurl && m.hurl.at < 1.2 && !inHurlLane(this, p.x, p.y, 0.3)))) {
+        if (aloft(m)) {
+          // up in the air out of reach (Monsters 6): wait for it to come down rather than chase its shadow
+          if (!this.keys.x && !this.keys.y) this.path = [];
+        } else if (d > reach && (darting(m) || (leaping(m) && !inLeapMark(this, p.x, p.y)) || (m.hurl && m.hurl.at < 1.2 && !inHurlLane(this, p.x, p.y, 0.3)) || (m.rootOff !== undefined && d > rootRadius(m)))) {
           // it is coming down (or round) to us, or about to send a boulder from its feet: out of its mark or lane,
           // hold the ground rather than walk back in
           if (!this.keys.x && !this.keys.y) this.path = [];
@@ -1626,7 +1662,7 @@ export class Game {
           m.face = Math.sign(tgt.x - m.x) || m.face;
         } else if (m.atkTimer <= 0) {
           m.atkTimer = (m.boss ? 1.3 : 1.6) * (m.elite?.atkMul ?? 1);
-          const dmg = m.dmg * this.r.range(0.8, 1.2) * ambushMul(m);
+          const dmg = m.dmg * this.r.range(0.8, 1.2) * ambushMul(m) * biteMul(this, m, tgt.x, tgt.y);
           if (m.def.behavior) behaviorOnAttack(this, m);
           if (m.elite) eliteOnHit(m, dmg);
           if (m.def.ranged) this.projectiles.push({ x: m.x, y: m.y - 0.4, tx: tgt.x, ty: tgt.y - 0.4, t: 0, dur: 0.3, color: m.accent, kind: 'spit' });

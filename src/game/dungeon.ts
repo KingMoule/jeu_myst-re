@@ -347,7 +347,8 @@ const zoneForDepth = (depth: number) => clamp(1 + Math.floor((depth - 1) / 4), 1
 /** Monster pool for a depth: the deeper, the further-out the zone the creatures hail from. Its last is the warden. */
 function poolFor(depth: number): MonsterDef[] {
   const z = zoneForDepth(depth);
-  return MONSTERS.filter((m) => m.zone === z || m.zone === z - 1 || (z === 1 && m.zone === 2)).filter((m) => m.zone >= 1 && !m.campOnly);
+  // (the Greenwood's nesting kinds need open sky and ground: never below)
+  return MONSTERS.filter((m) => m.zone === z || m.zone === z - 1 || (z === 1 && m.zone === 2)).filter((m) => m.zone >= 1 && !m.campOnly && !m.nests);
 }
 
 /**

@@ -327,6 +327,146 @@ const BRUTE = [
 ];
 const BRUTE_B = [...BRUTE.slice(0, 10), '.cc..ccc.ccc.cc.', '.CC..ccc.ccc.CC.', '.ll..lll.lll.ll.'];
 
+/**
+ * Monsters 6, the Greenwood's nesters. A kite perched (two frames: a ruffle of the wing, a bob of the head) and in
+ * flight (wings up, wings down; the body on the same rows so the flap does not jump), its breast barred in the accent.
+ */
+export const BIRD_ROWS: string[][] = [
+  [
+    '..........ccc...',
+    '.........cHHce..',
+    '.........ccccww.',
+    '..........cc..w.',
+    '........aacc....',
+    '......ccaaac....',
+    '....cCHcaCac....',
+    '...cCHHcaaac....',
+    '..CcHHccaCa.....',
+    '.CC.cccccc......',
+    'CC....w..w......',
+    'C....ww.ww......',
+  ],
+  [
+    '................',
+    '..........ccc...',
+    '.........cHHce..',
+    '.........ccccww.',
+    '....H...aacc..w.',
+    '...cH.ccaaac....',
+    '...cHcHcaCac....',
+    '...cCHHcaaac....',
+    '..CcHHccaCa.....',
+    '.CC.cccccc......',
+    'CC....w..w......',
+    'C....ww.ww......',
+  ],
+  [
+    '....HH..........',
+    '....cHH.........',
+    '.....cHH........',
+    '......cHc...ccc.',
+    'CC.....ccc.ccecw',
+    '.CCccccccccccc..',
+    'CC..caaCaaac....',
+    '.......w..w.....',
+    '................',
+    '................',
+  ],
+  [
+    '................',
+    '................',
+    '................',
+    '............ccc.',
+    'CC....cccc.ccecw',
+    '.CCccccccccccc..',
+    'CC..caaCaHHc....',
+    '.......cHHc.....',
+    '......cHH.......',
+    '.....HH.........',
+  ],
+];
+/** A mossweaver: a round abdomen marked in silk (accent), a small head with fangs, legs arched high (two strides). */
+export const CRAWLER_ROWS: string[][] = [
+  [
+    '.....l....l.....',
+    '..cccl...l.l....',
+    '.cHHccl.l...l...',
+    'cHcaacccccc..l..',
+    'ccaccaccccccc.l.',
+    'cccaaccccccecn..',
+    '.ccccccCCccec...',
+    '..CCCClCCl.ll...',
+    '.l..l..l..l..l..',
+    'l...l..l...l..l.',
+  ],
+  [
+    '......l....l....',
+    '..cccl.l..l.l...',
+    '.cHHcc..l.l..l..',
+    'cHcaacccccc...l.',
+    'ccaccaccccccc.l.',
+    'cccaaccccccecn..',
+    '.ccccccCCccec...',
+    '..CCCClCClll....',
+    '..l..l..l..l.l..',
+    '.l...l..l..l..l.',
+  ],
+];
+/**
+ * A snagroot: a stump with a mossy crown (accent), twig arms, eye holes and root feet (two shuffling frames), and
+ * asleep (frame 2): arms in, eyes shut, roots dug flat, a row lower, so it rises as it wakes.
+ */
+export const TREELING_ROWS: string[][] = [
+  [
+    '.....a.aa.a.....',
+    '....aaaaaaaa....',
+    '....cHHcccCc....',
+    '.c..cHcccccC..c.',
+    '.cc.cHeccceC.cc.',
+    '..cccHcccccCcc..',
+    '....cHcnnncC....',
+    '....cHcccccC....',
+    '....cHcccCcC....',
+    '....cHccccCC....',
+    '...ccHcccccCc...',
+    '..lcc.lccl.ccl..',
+    '.l..l..ll..l..l.',
+    'l...l..l....l..l',
+  ],
+  [
+    '.....a.aa.a.....',
+    '....aaaaaaaa....',
+    'c...cHHcccCc...c',
+    '.c..cHcccccC..c.',
+    '..c.cHeccceC.c..',
+    '...ccHcccccCcc..',
+    '....cHcnnncC....',
+    '....cHcccccC....',
+    '....cHcccCcC....',
+    '....cHccccCC....',
+    '...ccHcccccCc...',
+    '..lcc.lccl.ccl..',
+    '..l.l..ll..l.l..',
+    '.l..l..l...l...l',
+  ],
+  [
+    '................',
+    '................',
+    '.....a.aa.a.....',
+    '....aaaaaaaa....',
+    '....cHHcccCc....',
+    '....cHcccccC....',
+    '....cHCCcCCC....',
+    '....cHcccccC....',
+    '....cHcccCcC....',
+    '....cHccccCC....',
+    '....cHcccccC....',
+    '...ccHcccccCc...',
+    '..lccllccllccl..',
+    '.ll..l....l..ll.',
+  ],
+];
+
 /** World bosses (see data/worldbosses.ts): a hulking moss/stone colossus and a floating many-limbed horror. */
 const COLOSSUS = [
   '.........aHaaHa.........',
@@ -403,6 +543,16 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     case 'horror':
       rows = frame ? HORROR_B : HORROR;
+      break;
+    // Monsters 6: frames 0-1 perched / walking; a kite's 2-3 are its flight, a snagroot's 2 its sleep
+    case 'bird':
+      rows = BIRD_ROWS[frame & 3];
+      break;
+    case 'crawler':
+      rows = CRAWLER_ROWS[frame & 1];
+      break;
+    case 'treeling':
+      rows = TREELING_ROWS[Math.min(2, frame)];
       break;
     default: {
       // humanoid monsters reuse the human body

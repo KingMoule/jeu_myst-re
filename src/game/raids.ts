@@ -90,7 +90,8 @@ export function startRaid(g: Game, warrenIdx?: number): RaidState | null {
   const tier = tierOf(w);
   const zone = tier.zone;
   // the nearest camp of the warren's zone sends the pack
-  const sps = g.world.spawners.filter((s) => g.world.zoneAt(s.x, s.y) === zone);
+  // (the kinds that nest keep to their haunts: never a raiding pack)
+  const sps = g.world.spawners.filter((s) => g.world.zoneAt(s.x, s.y) === zone && !s.def.nests);
   if (!sps.length) return null;
   const sp = sps.reduce((a, b) => (dist(a.x, a.y, w.x, w.y) <= dist(b.x, b.y, w.x, w.y) ? a : b));
   const pack: Monster[] = [];

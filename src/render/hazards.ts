@@ -1,11 +1,31 @@
 /**
  * Monsters 5.0 made visible (game/behaviors.ts): a leaper's mark on the ground and a scorcher's embers; Monsters 5.1
- * adds a hurler's lane. All are ground marks (Renderer.onGround: painted on the 3D ground layer under feet and walls,
- * or straight on the classic 2D view before anything stands on it). Timing curves and colours are pure and
- * unit-tested; the renderer adds the 3D motes, the leaper's crouch and arc, the slam, and the boulder itself.
+ * adds a hurler's lane; Monsters 6 a swooper's mark, a weaver's glob mark and webs, a snagroot's ring of creeping
+ * roots and the roots holding whoever it caught. All are ground marks (Renderer.onGround: painted on the 3D ground
+ * layer under feet and walls, or straight on the classic 2D view before anything stands on it). Timing curves and
+ * colours are pure and unit-tested; the renderer adds the 3D motes, the leaper's crouch and arc, the slam, and the
+ * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
  */
-import { EMBER_KINDLE, EMBER_LIFE, EMBER_R, HURL_HALF, emberBurning, heaveWindup, leapRadius, leapWindup } from '../game/behaviors';
-import type { Game, Lane, Monster } from '../game/game';
+import {
+  EMBER_KINDLE,
+  EMBER_LIFE,
+  EMBER_R,
+  HURL_HALF,
+  ROOT_HOLD,
+  WEB_LIFE,
+  WEB_R,
+  emberBurning,
+  heaveWindup,
+  leapRadius,
+  leapWindup,
+  rootRadius,
+  rootWindup,
+  swoopRadius,
+  swoopWindup,
+  webLive,
+  webWindup,
+} from '../game/behaviors';
+import type { Game, Lane, Monster, Web } from '../game/game';
 import { lerpHex } from './daylight';
 
 /** A leap's mark: the same warm warning on every ground (reads on grass, mud, ash and snow alike). */
@@ -94,6 +114,52 @@ export function boulderAt(now: number, m: Monster): { x: number; y: number; lift
   return { x: L.x0 + L.ux * at, y: L.y0 + L.uy * at, lift, scale: 1.18, frame: boulderFrame(at) };
 }
 
+/** How full a swooper's mark is (0 just marked .. 1 it dives), and 1 while it comes down. */
+export function swoopFill(now: number, m: Monster): number {
+  if (m.swoopOff === undefined) return 0;
+  const u = swoopWindup(now, m);
+  return u < 0 ? 1 : u;
+}
+
+/** How full a weaver's glob mark is (0 it rears .. 1 the glob lands). */
+export function webMarkFill(now: number, m: Monster): number {
+  if (m.webOff === undefined) return 0;
+  const u = webWindup(now, m);
+  return u < 0 ? 1 : u;
+}
+
+/** The last part of a web's life, when it frays and fades (seconds). */
+export const WEB_FADE = 1;
+
+/**
+ * How a web looks `age` seconds after it landed: its size (share of WEB_R) and strength (0..1). It splats out quickly
+ * to full size, holds, then frays over its last WEB_FADE.
+ */
+export function webLook(age: number): { r: number; a: number } {
+  if (!(age >= 0) || age >= WEB_LIFE) return { r: 0, a: 0 };
+  const grow = Math.min(1, age / 0.15);
+  const left = WEB_LIFE - age;
+  return { r: 0.7 + 0.3 * grow, a: left < WEB_FADE ? left / WEB_FADE : 1 };
+}
+
+/** How far a snagroot's roots have crept in from the rim (0 .. 1 at the centre), 1 as the ring closes. */
+export function rootCreep(now: number, m: Monster): number {
+  if (m.rootOff === undefined) return 0;
+  const u = rootWindup(now, m);
+  return u < 0 ? 1 : u;
+}
+
+/** How tight the roots still hold a victim (1 just caught .. 0 let go). */
+export function rootGrip(now: number, m: Monster): number {
+  if (!m.rootHeld || m.rootUntil === undefined) return 0;
+  return Math.max(0, Math.min(1, (m.rootUntil - now) / ROOT_HOLD));
+}
+
+/** Silk on every ground: pale and a touch green. */
+export const SILK = '#eef0e2';
+/** A root's bark and its moss. */
+export const ROOT_BARK = '#6b5034';
+
 /** '#rrggbb' + alpha -> rgba(). */
 function rgba(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -146,39 +212,168 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
       }
     }
     if (m.hurl) drawLane(ctx, s, t, laneFill(now, m), m.hurl, host);
-    if (m.leapOff !== undefined && m.leapX !== undefined && host.inView(m.leapX, m.leapY!)) {
-      const fill = markFill(now, m);
-      const pulse = markPulse(t, fill);
-      const r = leapRadius(m);
-      const [sx, sy] = host.toScreen(m.leapX, m.leapY!);
-      const rx = r * s;
-      const ry = host.ry(m.leapX, m.leapY!, sy, r);
-      // the whole ring, faintly; the part filled so far (it is full as it takes off); a dashed rim marching inward
-      ctx.fillStyle = rgba(MARK_FILL, 0.1 + 0.08 * pulse);
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = rgba(MARK_FILL, 0.22 + 0.16 * fill);
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, rx * fill, ry * fill, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = rgba(MARK_RIM, 0.75 + 0.25 * pulse);
-      ctx.lineWidth = Math.max(2, s * 0.08);
-      ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
-      ctx.lineDashOffset = -t * s * 1.2;
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      // the centre: where it will come down
-      ctx.strokeStyle = rgba(MARK_RIM, 0.6 + 0.4 * fill);
-      ctx.lineWidth = Math.max(1.5, s * 0.05);
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, rx * 0.18, ry * 0.18, 0, 0, Math.PI * 2);
-      ctx.stroke();
+    if (m.leapOff !== undefined && m.leapX !== undefined && host.inView(m.leapX, m.leapY!)) drawMark(ctx, s, t, m.leapX, m.leapY!, leapRadius(m), markFill(now, m), host);
+    // Monsters 6: a web on the ground, a swooper's mark, a glob's mark, roots creeping in and roots holding on
+    if (m.webs?.length) for (const w of m.webs) if (webLive(now, w) && host.inView(w.x, w.y)) drawWeb(ctx, s, now - w.at, w, host);
+    if (m.swoopOff !== undefined && m.swoopX !== undefined && host.inView(m.swoopX, m.swoopY!)) drawMark(ctx, s, t, m.swoopX, m.swoopY!, swoopRadius(m), swoopFill(now, m), host, true);
+    if (m.webOff !== undefined && m.webX !== undefined && host.inView(m.webX, m.webY!)) drawMark(ctx, s, t, m.webX, m.webY!, WEB_R, webMarkFill(now, m), host);
+    if (m.rootOff !== undefined && host.inView(m.x, m.y)) drawRootRing(ctx, s, t, m, rootCreep(now, m), host);
+    if (m.rootHeld) {
+      const k = rootGrip(now, m);
+      if (k > 0) for (const ref of m.rootHeld) {
+        const p = g.posOf(ref);
+        if (p && host.inView(p.x, p.y)) drawRootGrip(ctx, s, p.x, p.y, k, ref.length * 7 + m.id, host);
+      }
     }
   }
   ctx.restore();
+}
+
+/**
+ * A ring on the ground where something will come down (a leaper, a swooper's dive, a weaver's glob): the whole ring
+ * faintly, the part filled so far (`fill` 0..1, full as it comes), a dashed rim marching inward, the centre marked.
+ * `talons`: a swooper's mark also shows three claw slashes in its middle.
+ */
+function drawMark(ctx: CanvasRenderingContext2D, s: number, t: number, x: number, y: number, r: number, fill: number, host: GroundHost, talons = false) {
+  const pulse = markPulse(t, fill);
+  const [sx, sy] = host.toScreen(x, y);
+  const rx = r * s;
+  const ry = host.ry(x, y, sy, r);
+  ctx.fillStyle = rgba(MARK_FILL, 0.1 + 0.08 * pulse);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = rgba(MARK_FILL, 0.22 + 0.16 * fill);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx * fill, ry * fill, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(MARK_RIM, 0.75 + 0.25 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
+  ctx.lineDashOffset = -t * s * 1.2;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = rgba(MARK_RIM, 0.6 + 0.4 * fill);
+  ctx.lineWidth = Math.max(1.5, s * 0.05);
+  if (!talons) {
+    // the centre: where it will come down
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx * 0.18, ry * 0.18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    return;
+  }
+  // three talon slashes, raked across the middle
+  for (const o of [-0.22, 0, 0.22]) {
+    ctx.beginPath();
+    ctx.moveTo(sx + rx * (o - 0.12), sy - ry * 0.3);
+    ctx.lineTo(sx + rx * (o + 0.12), sy + ry * 0.3);
+    ctx.stroke();
+  }
+}
+
+/** A web: spokes out from its middle and a few rings of silk across them, splatted out, then fraying away. */
+function drawWeb(ctx: CanvasRenderingContext2D, s: number, age: number, w: Web, host: GroundHost) {
+  const look = webLook(age);
+  if (look.a <= 0) return;
+  const [sx, sy] = host.toScreen(w.x, w.y);
+  const r = WEB_R * look.r;
+  const rx = r * s;
+  const ry = host.ry(w.x, w.y, sy, r);
+  const spokes = 8;
+  const turn = (w.x * 7.3 + w.y * 3.1) % 1;
+  const P = (i: number, k: number): [number, number] => {
+    const a = ((i + turn) / spokes) * Math.PI * 2;
+    return [sx + Math.cos(a) * rx * k, sy + Math.sin(a) * ry * k];
+  };
+  // a pale sheen where it lies thickest
+  ctx.fillStyle = rgba(SILK, 0.16 * look.a);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(SILK, 0.85 * look.a);
+  ctx.lineWidth = Math.max(1, s * 0.035);
+  ctx.beginPath();
+  for (let i = 0; i < spokes; i++) {
+    const [x, y] = P(i, 1);
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  // the rings sag a little between the spokes (drawn as polygons)
+  for (const k of [0.35, 0.65, 0.95]) {
+    ctx.beginPath();
+    for (let i = 0; i <= spokes; i++) {
+      const [x, y] = P(i % spokes, k);
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  }
+}
+
+/**
+ * A snagroot's ring: the warm rim all round its feet and roots creeping in from it as it fills (`creep` 0..1), the
+ * ground inside darkening; it closes when they reach its feet.
+ */
+function drawRootRing(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, creep: number, host: GroundHost) {
+  const r = rootRadius(m);
+  const pulse = markPulse(t, creep);
+  const [sx, sy] = host.toScreen(m.x, m.y);
+  const rx = r * s;
+  const ry = host.ry(m.x, m.y, sy, r);
+  ctx.fillStyle = rgba(MARK_FILL, 0.08 + 0.12 * creep);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(MARK_RIM, 0.75 + 0.25 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
+  ctx.lineDashOffset = t * s * 1.2;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // the roots: each from the rim toward its feet, a little crooked, as far as they have crept
+  const n = 11;
+  const reach = 0.12 + 0.75 * creep;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + m.id * 0.7;
+    const bend = (i % 2 ? 1 : -1) * 0.18;
+    ctx.beginPath();
+    for (let k = 0; k <= 4; k++) {
+      const f = 1 - (reach * k) / 4;
+      const aa = a + bend * Math.sin((k / 4) * Math.PI);
+      const x = sx + Math.cos(aa) * rx * f;
+      const y = sy + Math.sin(aa) * ry * f;
+      if (k) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.strokeStyle = rgba(i % 3 ? ROOT_BARK : m.accent, 0.9);
+    ctx.lineWidth = Math.max(2, s * (i % 3 ? 0.07 : 0.05));
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+}
+
+/** Roots wrapped round a victim's feet (`k`: how tight they still hold, 1..0), loosening as they let go. */
+function drawRootGrip(ctx: CanvasRenderingContext2D, s: number, x: number, y: number, k: number, seed: number, host: GroundHost) {
+  const [sx, sy] = host.toScreen(x, y);
+  const r = 0.32 + 0.12 * (1 - k);
+  const rx = r * s;
+  const ry = host.ry(x, y, sy, r);
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const a0 = (i / 5) * Math.PI * 2 + seed;
+    ctx.strokeStyle = rgba(i % 2 ? ROOT_BARK : '#8a6a44', 0.95 * Math.min(1, k * 2));
+    ctx.lineWidth = Math.max(2, s * 0.08);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx, ry, 0, a0, a0 + 0.9 + 0.5 * k);
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
 }
 
 /**

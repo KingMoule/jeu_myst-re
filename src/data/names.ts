@@ -57,6 +57,10 @@ export const CHAT = {
   enchantFail: ['ascend failed again. there go my motes', 'runestones hate me', 'another {op} fizzled... ugh'],
   talisman: ['carved a {item} from {trophy} at the lodge. the {virtue} took', 'fresh {item} off the lodge bench', 'the lodge reeks of {trophy}, but the {item} came out nice', 'anyone selling {trophy}? just carved a {item} and want another', '{item} done. a little {virtue} for whoever wears it'],
   leather: ['stitched a {item} at the tannery. {grain} worked right into it', 'fresh {item} off the tannery bench', 'the tannery stinks but the {item} came out lovely', 'anyone selling {leather}? got another {item} to stitch', '{item} done. light as anything, {grain} for whoever wears it'],
+  // Monsters 6: said right after a Greenwood nester really caught them (behaviors.ts -> Sim.caught)
+  swooped: ['a {mob} just dropped out of the sky on me', 'watch the ground when a {mob} circles. learned that the hard way', 'that {mob} dove straight onto my head', 'ow. {mob}. from above. again'],
+  webbed: ['stuck in {mob} silk, my boots are glued', 'who keeps leaving {mob} webs on the path', 'a {mob} spat a web right under me. walking like a snail now', 'tip: dont stand in the {mob} web, it bites harder when you do'],
+  rooted: ['that stump just grabbed my ankles. it was a {mob}', 'pro tip: not every stump in the greenwood is a stump. {mob}s', 'got rooted by a {mob}, could not move an inch', '{mob} roots out of nowhere, step back when the ground starts crawling'],
   repairBill: ['{gold}g to mend my kit. the smith eats well tonight', 'repair bill was {gold}g... ouch', 'why does armor cost {gold}g to fix but nothing to break', 'note to self: dying is expensive. {gold}g in repairs'],
   welcomeNew: ['welcome {p}!', 'hi {p}, kill slimes first', '{p} go chop some pines and sell em', 'welcome! dont go to mirefen yet {p}'],
 };

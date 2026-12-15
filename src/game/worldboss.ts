@@ -130,7 +130,7 @@ export function telegraphs(g: Game): readonly Telegraph[] {
 function spotFor(g: Game, slot: number, def: WorldBossDef): [number, number] {
   const r = slotRng(g.s.seed ^ 0x51ed, slot);
   const w = g.world;
-  const sps = w.spawners.filter((s) => w.zoneAt(s.x, s.y) === def.zone);
+  const sps = w.spawners.filter((s) => w.zoneAt(s.x, s.y) === def.zone && !s.def.nests);
   const sp = sps.length ? r.pick(sps) : w.spawners[0];
   return w.randomTileInZone(r, def.zone, { x: sp.x, y: sp.y, rad: 3 }) ?? [sp.x, sp.y];
 }

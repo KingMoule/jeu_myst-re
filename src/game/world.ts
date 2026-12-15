@@ -1,6 +1,6 @@
 import { RNG, fbm, hash2 } from '../core/rng';
 import { NODE_DEFS, type GatherNodeDef } from '../data/items';
-import { MONSTERS, ZONES, type MonsterDef } from '../data/monsters';
+import { MONSTERS, NESTS, ZONES, type MonsterDef } from '../data/monsters';
 import type { StationId } from '../data/recipes';
 import { TRAP_TIERS } from '../data/trapping';
 import { PLACES, placeZone, type PlaceKind } from '../data/places';
@@ -394,6 +394,140 @@ export class World {
     this.placeCroft();
     // 18. the Tannery (leatherwork), outside the north wall, by water if it can (no RNG; placed last: nothing above moves)
     this.placeTannery();
+    // 19. Monsters 6: the haunts of the Greenwood's nesting kinds (own RNG stream, placed last: nothing above moves)
+    this.placeNests(new RNG((this.seed ^ 0x6e57a1) >>> 0));
+  }
+
+  /**
+   * Monsters 6: haunts for the kinds that nest (data/monsters.ts NESTS), appended to the spawners. Each lies on open,
+   * reachable ground of its zone at a level the distance from town gives (the same scale as the ordinary haunts), off
+   * the roads, 5+ tiles from any other haunt and well clear of what the earlier steps built: the stations, the stockade
+   * and the croft, the places, camps, warrens, landmarks, gathering nodes and the Hollow Stair's dig site. A passive
+   * kind may take a few spots in the gentle ring just outside the walls. Placing nothing is fine (other seeds).
+   */
+  /**
+   * Monsters 6 (placeNests): the tiles of zone `z` closer to a possible road-camp site than findSites allows a haunt
+   * (5 tiles from a site in zone `z`, 10 from one in another zone), marked 1.
+   */
+  private campClearance(z: number): Uint8Array {
+    const N = MAP_W * MAP_H;
+    const near = new Uint8Array(N);
+    for (let i = 0; i < N; i++) {
+      if (this.tiles[i] !== T.ROAD && this.tiles[i] !== T.BRIDGE) continue;
+      const rx = i % MAP_W;
+      const ry = (i / MAP_W) | 0;
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (this.inBounds(rx + dx, ry + dy)) near[this.idx(rx + dx, ry + dy)] = 1;
+    }
+    const decor = new Map<number, string>();
+    for (const d of this.decor) decor.set(this.idx(d.x, d.y), d.kind);
+    const cheb = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+    const nearRect = (x: number, y: number, bx: number, by: number, bw: number, bh: number, m: number) => x >= bx - m && x < bx + bw + m && y >= by - m && y < by + bh + m;
+    const offRoad = (t: number) => t !== T.ROAD && t !== T.BRIDGE && t !== T.ICE;
+    const site = (x: number, y: number, sz: number) => {
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const j = this.idx(x + dx, y + dy);
+          if (!this.walkable(x + dx, y + dy) || this.zone[j] === 0 || !offRoad(this.tiles[j])) return false;
+        }
+      for (let dy = -3; dy <= 3; dy++)
+        for (let dx = -3; dx <= 3; dx++) {
+          const k = decor.get(this.idx(x + dx, y + dy));
+          if (k && ((Math.abs(dx) <= 1 && dy >= -1 && dy <= 0) || k === 'signpost' || k === 'menhir' || k === 'pillar' || k === 'stake' || k === 'watchfire')) return false;
+        }
+      if (this.nodes.some((n) => cheb(n.x, n.y, x, y) <= 1)) return false;
+      if (this.spawners.some((sp) => Math.hypot(sp.x - x, sp.y - y) < (this.zoneAt(sp.x, sp.y) === sz ? 5 : 10))) return false;
+      if (this.warrens.some((wr) => cheb(wr.x, wr.y, x, y) <= 4)) return false;
+      if (this.camps.some((cp) => Math.hypot(cp.x - x, cp.y - y) < 12)) return false;
+      if (this.places.some((p) => Math.hypot(p.x - x, p.y - y) < 8)) return false;
+      if ([...this.rings, ...this.ruins].some((p) => Math.hypot(p.x - x, p.y - y) < 7)) return false;
+      if (this.stations.some((st) => nearRect(x, y, st.bx, st.by, st.w, st.h, 6))) return false;
+      const o = this.outpost;
+      if (o && nearRect(x, y, o.bx, o.by, o.w, o.h, 6)) return false;
+      const cr = this.croft;
+      return !(cr && nearRect(x, y, cr.bx, cr.by, cr.w, cr.h, 6));
+    };
+    const out = new Uint8Array(N);
+    for (let y = 6; y < MAP_H - 6; y++)
+      for (let x = 6; x < MAP_W - 6; x++) {
+        const i = this.idx(x, y);
+        const sz = this.zone[i];
+        if (sz < 1 || !near[i] || !this.reach[i] || Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 9 || !site(x, y, sz)) continue;
+        const R = sz === z ? 5 : 10;
+        for (let dy = -R; dy <= R; dy++)
+          for (let dx = -R; dx <= R; dx++)
+            if (Math.hypot(dx, dy) < R + 0.01 && this.inBounds(x + dx, y + dy) && this.zone[this.idx(x + dx, y + dy)] === z) out[this.idx(x + dx, y + dy)] = 1;
+      }
+    return out;
+  }
+
+  private placeNests(r: RNG) {
+    const z = 1;
+    const zd = ZONES[z];
+    const [r0, r1] = [TOWN_R + 3, 46];
+    const stairX = TOWN_X + TOWN_R + 6;
+    const stairY = TOWN_Y + 4;
+    const nearRect = (x: number, y: number, bx: number, by: number, bw: number, bh: number, m: number) => x >= bx - m && x < bx + bw + m && y >= by - m && y < by + bh + m;
+    const roadNear = (x: number, y: number) => {
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const t = this.tile(x + dx, y + dy);
+          if (t === T.ROAD || t === T.BRIDGE) return true;
+        }
+      return false;
+    };
+    // every spot a road camp could be pitched on: the ground and landmark checks of game/roadcamps.ts findSites (open,
+    // off-road ground within 4 tiles of a road, out of town, clear of decor, nodes, haunts, warrens, camps, places and
+    // buildings), all but its spacing between sites. A haunt keeps 5 tiles from those of its zone and 10 from the
+    // others', so the campsites the realm already has stay exactly where they are (tests/roadcamps.test.ts guards it)
+    const noNest = this.campClearance(z);
+    const ok = (x: number, y: number, minD: number) => {
+      if (!this.inBounds(x, y)) return false;
+      const i = this.idx(x, y);
+      if (this.zone[i] !== z || !this.reach[i] || !this.walkable(x, y) || this.safeAt(x, y)) return false;
+      if (Math.hypot(x - TOWN_X, y - TOWN_Y) < minD || Math.hypot(x - stairX, y - stairY) < 8 || roadNear(x, y)) return false;
+      // (the wood near town is full of haunts already: a nest squeezes in 4 tiles from the next one)
+      if (this.spawners.some((s) => Math.abs(s.x - x) < 4 && Math.abs(s.y - y) < 4)) return false;
+      if (this.nodes.some((n) => Math.abs(n.x - x) <= 1 && Math.abs(n.y - y) <= 1)) return false;
+      if (this.warrens.some((w) => Math.abs(w.x - x) <= 4 && Math.abs(w.y - y) <= 4)) return false;
+      if (this.camps.some((c) => Math.hypot(c.x - x, c.y - y) < 10)) return false;
+      if (this.places.some((p) => Math.hypot(p.x - x, p.y - y) < 7)) return false;
+      if ([...this.rings, ...this.ruins].some((p) => Math.hypot(p.x - x, p.y - y) < 6)) return false;
+      if (this.stations.some((st) => nearRect(x, y, st.bx, st.by, st.w, st.h, 5))) return false;
+      const o = this.outpost;
+      if (o && nearRect(x, y, o.bx, o.by, o.w, o.h, 6)) return false;
+      const c = this.croft;
+      if (c && nearRect(x, y, c.bx, c.by, c.w, c.h, 5)) return false;
+      return !noNest[i];
+    };
+    const levelAt = (d: number) => {
+      const t = Math.min(1, Math.max(0, (d - r0) / (r1 - r0)));
+      return Math.max(1, Math.min(zd.maxLevel, Math.round(zd.minLevel + (zd.maxLevel - zd.minLevel) * t + r.range(-1.5, 1.5))));
+    };
+    for (const nest of NESTS) {
+      const def = MONSTERS.find((m) => m.id === nest.id && m.nests && m.zone === z);
+      if (!def) continue;
+      let placed = 0;
+      // a few in the gentle ring just outside the walls (passive kinds only), the rest out in the wood
+      for (let k = 0, near = 0; k < 3000 && near < (def.aggro === 0 ? nest.near ?? 0 : 0); k++) {
+        const a = r.range(0, Math.PI * 2);
+        const d = r.range(TOWN_R + 5, TOWN_R + 12);
+        const x = Math.round(TOWN_X + Math.cos(a) * d);
+        const y = Math.round(TOWN_Y + Math.sin(a) * d);
+        if (!ok(x, y, TOWN_R + 5)) continue;
+        this.spawners.push({ idx: this.spawners.length, def, x, y, level: Math.max(1, Math.min(nest.lo, levelAt(d))), max: nest.max, alive: 0, nextAt: 0 });
+        near++;
+        placed++;
+      }
+      for (let k = 0; k < 8000 && placed < nest.n; k++) {
+        const x = r.int(4, MAP_W - 5);
+        const y = r.int(4, MAP_H - 5);
+        if (!ok(x, y, TOWN_R + 10)) continue;
+        const level = levelAt(Math.hypot(x - TOWN_X, y - TOWN_Y));
+        if (level < nest.lo || level > nest.hi) continue;
+        this.spawners.push({ idx: this.spawners.length, def, x, y, level, max: nest.max, alive: 0, nextAt: 0 });
+        placed++;
+      }
+    }
   }
 
   /**
@@ -1642,7 +1776,8 @@ export class World {
     ];
     const add = (z: number, x: number, y: number, d: number) => {
       const zd = ZONES[z];
-      const defs = MONSTERS.filter((m) => m.zone === z && !m.campOnly);
+      // (the kinds that nest have haunts of their own: placeNests, step 19)
+      const defs = MONSTERS.filter((m) => m.zone === z && !m.campOnly && !m.nests);
       const [r0, r1] = ring[z];
       const t = Math.min(1, Math.max(0, (d - r0) / (r1 - r0)));
       const level = Math.max(1, Math.min(zd.maxLevel, Math.round(zd.minLevel + (zd.maxLevel - zd.minLevel) * t + r.range(-1.5, 1.5))));

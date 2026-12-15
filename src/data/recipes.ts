@@ -143,6 +143,9 @@ for (const p of LEATHER_PATTERNS)
   RECIPES.push({ id: p.id, station: 'tannery', skill: 'leatherwork', level: p.level, xp: p.xp, time: 3.0, inputs: p.inputs, outGear: { base: p.base, tier: p.tier }, name: p.name });
 for (const p of PACKS) RECIPES.push({ id: p.id, station: 'tannery', skill: 'leatherwork', level: p.level, xp: p.xp, time: 4.0, inputs: p.inputs, outBags: p.bags, name: p.name });
 
+// Monsters 6: Mossweaver silk from the Greenwood's thickets, steeped with dawnpetal into a salve that knits wounds mid-fight.
+RECIPES.push({ id: 'brew_webmend', station: 'alembic', skill: 'alchemy', level: 8, xp: 50, time: 2.4, inputs: [{ id: 'weaver_silk', qty: 2 }, { id: 'herb_dawnpetal', qty: 1 }], outMat: { id: 'pot_webmend', qty: 1 }, name: 'Steep a webmend salve' });
+
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 
 /** Item level for crafted gear depends on tier and crafter skill. */
