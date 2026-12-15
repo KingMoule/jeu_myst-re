@@ -1,6 +1,6 @@
 import type { SkillId } from './skills';
 import { TALISMANS } from './talismans';
-import { LEATHER_PATTERNS, LEATHER_TIERS, PACKS, curingXp } from './leather';
+import { CURE_YIELD, LEATHER_PATTERNS, LEATHER_TIERS, PACKS, curingXp } from './leather';
 
 export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge' | 'tannery';
 
@@ -138,7 +138,7 @@ RECIPES.push({ id: 'brew_graven', station: 'alembic', skill: 'alchemy', level: 2
 // Leatherwork: the Tannery cures hides into leather and stitches it into light gear that keeps its cut's grain
 // (data/leather.ts; the item is made by game/leatherwork.ts makeLeather), and into packs for the player's bags.
 for (const T of LEATHER_TIERS)
-  RECIPES.push({ id: `tan_cure_${T.tier}`, station: 'tannery', skill: 'leatherwork', level: T.level, xp: curingXp(T.tier), time: 2.2, inputs: T.inputs, outMat: { id: T.leather, qty: 1 }, name: `Cure tier ${T.tier} leather` });
+  RECIPES.push({ id: `tan_cure_${T.tier}`, station: 'tannery', skill: 'leatherwork', level: T.level, xp: curingXp(T.tier), time: 2.2, inputs: T.inputs, outMat: { id: T.leather, qty: CURE_YIELD }, name: `Cure tier ${T.tier} leather` });
 for (const p of LEATHER_PATTERNS)
   RECIPES.push({ id: p.id, station: 'tannery', skill: 'leatherwork', level: p.level, xp: p.xp, time: 3.0, inputs: p.inputs, outGear: { base: p.base, tier: p.tier }, name: p.name });
 for (const p of PACKS) RECIPES.push({ id: p.id, station: 'tannery', skill: 'leatherwork', level: p.level, xp: p.xp, time: 4.0, inputs: p.inputs, outBags: p.bags, name: p.name });

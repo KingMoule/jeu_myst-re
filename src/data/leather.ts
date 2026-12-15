@@ -18,29 +18,23 @@ export interface LeatherTierDef {
   level: number;
   /** The leather (material id) this tier cures. */
   leather: string;
-  /** What one curing takes (it makes one leather). */
+  /** What one curing takes (it makes CURE_YIELD leathers). */
   inputs: { id: string; qty: number }[];
-  /** The bar a pair of treads is hobnailed with. */
-  bar: string;
 }
 
 export const LEATHER_TIERS: LeatherTierDef[] = [
-  { tier: 1, level: 1, leather: 'leather_barktan', inputs: [{ id: 'hide', qty: 2 }, { id: 'log_pine', qty: 1 }], bar: 'bar_copper' },
-  { tier: 2, level: 15, leather: 'leather_miretan', inputs: [{ id: 'hide', qty: 2 }, { id: 'log_oak', qty: 1 }, { id: 'herb_mirewort', qty: 1 }], bar: 'bar_iron' },
-  { tier: 3, level: 30, leather: 'leather_smoke', inputs: [{ id: 'hide', qty: 2 }, { id: 'trap_emberpelt', qty: 1 }, { id: 'log_ash', qty: 1 }], bar: 'bar_cobalt' },
-  { tier: 4, level: 45, leather: 'leather_rime', inputs: [{ id: 'hide', qty: 2 }, { id: 'frost_shard', qty: 1 }, { id: 'log_iron', qty: 1 }], bar: 'bar_star' },
+  { tier: 1, level: 1, leather: 'leather_barktan', inputs: [{ id: 'hide', qty: 3 }, { id: 'log_pine', qty: 1 }] },
+  { tier: 2, level: 15, leather: 'leather_miretan', inputs: [{ id: 'hide', qty: 3 }, { id: 'log_oak', qty: 1 }, { id: 'herb_mirewort', qty: 1 }] },
+  { tier: 3, level: 30, leather: 'leather_smoke', inputs: [{ id: 'hide', qty: 3 }, { id: 'trap_emberpelt', qty: 1 }, { id: 'log_ash', qty: 1 }] },
+  { tier: 4, level: 45, leather: 'leather_rime', inputs: [{ id: 'hide', qty: 3 }, { id: 'frost_shard', qty: 1 }, { id: 'log_iron', qty: 1 }] },
 ];
 
 /** A cut: a leather base and the grain it always carries. */
 export interface LeatherCutDef {
   base: string;
   grain: StatId;
-  /** Leathers of the tier it takes. */
+  /** Leathers of the tier it takes (nothing else: the curing is where the other trades come in). */
   leather: number;
-  /** Thistlehog quills used as needles (gloves' fine seams). */
-  quills?: number;
-  /** Hobnails: a bar of the tier's metal. */
-  bar?: boolean;
   /** Levels above the tier's curing level. */
   off: number;
   /** The grain in a word (chat lines, the Tannery's rows). */
@@ -50,8 +44,8 @@ export interface LeatherCutDef {
 
 export const LEATHER_CUTS: LeatherCutDef[] = [
   { base: 'lth_hood', grain: 'crit', leather: 2, off: 1, word: 'a keen eye', blurb: 'A deep hood that keeps the glare from your eyes: you see the opening first.' },
-  { base: 'lth_gloves', grain: 'gatherYield', leather: 2, quills: 1, off: 3, word: "a skinner's touch", blurb: "Thin at the fingertips: a skinner's touch finds a second of everything." },
-  { base: 'lth_boots', grain: 'moveSpeed', leather: 2, bar: true, off: 5, word: 'a quick step', blurb: 'Soft soles over hobnails: the road goes by quicker.' },
+  { base: 'lth_gloves', grain: 'gatherYield', leather: 2, off: 3, word: "a skinner's touch", blurb: "Thin at the fingertips: a skinner's touch finds a second of everything." },
+  { base: 'lth_boots', grain: 'moveSpeed', leather: 3, off: 5, word: 'a quick step', blurb: 'Soft soles, double-stitched: the road goes by quicker.' },
   { base: 'lth_jerkin', grain: 'evasion', leather: 4, off: 8, word: 'evasion', blurb: 'Light enough to twist in: now and then a blow finds only air.' },
 ];
 
@@ -75,13 +69,13 @@ export const LEATHER_PATTERNS: LeatherPatternDef[] = [];
 for (const T of LEATHER_TIERS)
   for (const c of LEATHER_CUTS) {
     const inputs = [{ id: T.leather, qty: c.leather }];
-    if (c.quills) inputs.push({ id: 'trap_quill', qty: c.quills });
-    if (c.bar) inputs.push({ id: T.bar, qty: 1 });
     LEATHER_PATTERNS.push({ id: `tan_${c.base.slice(4)}_${T.tier}`, name: `${LEATHER_TIER_NAMES[T.tier]} ${BASE[c.base].name}`, base: c.base, tier: T.tier, level: T.level + c.off, xp: Math.round(30 * XP_MUL[T.tier] * c.leather), grain: c.grain, inputs, cut: c });
   }
 export const LEATHER_PATTERN: Record<string, LeatherPatternDef> = Object.fromEntries(LEATHER_PATTERNS.map((p) => [p.id, p]));
 
-/** Curing recipes: one leather from hides and the tier's agent. */
+/** Leathers one curing makes (from three hides and the tier's agent). */
+export const CURE_YIELD = 2;
+/** Curing recipes' xp. */
 export const curingXp = (tier: number) => Math.round(20 * XP_MUL[tier]);
 
 /**

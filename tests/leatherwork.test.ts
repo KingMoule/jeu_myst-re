@@ -65,12 +65,12 @@ describe('leatherwork: data', () => {
     // curing: hides and one agent from another trade (bark, a fen herb, a pelt, a rime shard), worth more than its inputs
     for (const T of LEATHER_TIERS) {
       const r = RECIPE[`tan_cure_${T.tier}`];
-      expect(r.outMat).toEqual({ id: T.leather, qty: 1 });
+      expect(r.outMat).toEqual({ id: T.leather, qty: 2 });
       expect(r.level).toBe(T.level);
-      expect(r.inputs[0]).toEqual({ id: 'hide', qty: 2 });
+      expect(r.inputs[0]).toEqual({ id: 'hide', qty: 3 });
       expect(MAT[T.leather].tier).toBe(T.tier);
       const cost = r.inputs.reduce((s, i) => s + MAT[i.id].baseValue * i.qty, 0);
-      expect(MAT[T.leather].baseValue).toBeGreaterThan(cost);
+      expect(MAT[T.leather].baseValue * 2).toBeGreaterThan(cost);
       expect(r.inputs.some((i) => i.id.startsWith('log_'))).toBe(true);
     }
     expect(LEATHER_TIERS.map((t) => t.level)).toEqual([1, 15, 30, 45]);
@@ -170,18 +170,18 @@ describe('leatherwork: the Tannery', () => {
 describe('leatherwork: curing and stitching', () => {
   it('the player cures hides into Barktan Leather at the Tannery, and the goal follows', () => {
     const g = atTannery();
-    addMat(g.p.inv, 'hide', 5);
+    addMat(g.p.inv, 'hide', 7);
     addMat(g.p.inv, 'log_pine', 2);
     g.craftStart('tan_cure_1', 2);
     expect(g.action?.type).toBe('craft');
     finish(g);
-    expect(countMat(g.p.inv, 'leather_barktan')).toBe(2);
+    expect(countMat(g.p.inv, 'leather_barktan')).toBe(4);
     expect(countMat(g.p.inv, 'hide')).toBe(1);
     expect(countMat(g.p.inv, 'log_pine')).toBe(0);
     expect(g.p.xp.leatherwork).toBe(2 * RECIPE.tan_cure_1.xp);
     expect(g.p.goalsDone).toContain('tan');
     // tanning needs the Tannery: away from it, nothing starts
-    addMat(g.p.inv, 'hide', 2);
+    addMat(g.p.inv, 'hide', 3);
     addMat(g.p.inv, 'log_pine', 1);
     g.p.x = TOWN_X + 0.5;
     g.p.y = TOWN_Y + 0.5;

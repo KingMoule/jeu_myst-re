@@ -157,10 +157,10 @@ export const MATERIALS: MaterialDef[] = [
   // old-realm ruins, Landmarks 4: the lintel-shard's script, steeped out at the Alembic (game/ruinwalks.ts)
   { id: 'pot_graven', name: 'Gravenscript Draught', icon: '⚗', tier: 4, baseValue: 210, buff: { stat: 'xpGain', value: 10, dur: 1800 }, color: '#d6cdb8', desc: 'Bitter ink steeped from an old-realm lintel. For half an hour, every lesson reads like something carved.' },
   // Leatherwork (the Tannery, data/leather.ts): hides cured into leather, one tannage per zone's woods and wilds
-  { id: 'leather_barktan', name: 'Barktan Leather', icon: '📜', tier: 1, baseValue: 22, color: '#a8784a', desc: 'Rough Hide soaked in a brew of pine bark until it stops smelling of boar. Mostly.' },
-  { id: 'leather_miretan', name: 'Miretan Leather', icon: '📜', tier: 2, baseValue: 46, color: '#6e7a4a', desc: 'Cured in oak liquor and bitter mirewort. Supple, dark, and it sheds water like a toad.' },
-  { id: 'leather_smoke', name: 'Smokecured Leather', icon: '📜', tier: 3, baseValue: 92, color: '#8a4a32', desc: 'Hung over smouldering ashwood with a fox pelt in the smoke. It stays warm, and it never quite stops smelling of the fire.' },
-  { id: 'leather_rime', name: 'Rimecured Leather', icon: '📜', tier: 4, baseValue: 190, color: '#b8d0dc', desc: 'Glazed in the meltwater of a rime shard and pressed under ironbark. Pale, hard as a frozen pond, and light as cloth.' },
+  { id: 'leather_barktan', name: 'Barktan Leather', icon: '📜', tier: 1, baseValue: 16, color: '#a8784a', desc: 'Rough Hide soaked in a brew of pine bark until it stops smelling of boar. Mostly.' },
+  { id: 'leather_miretan', name: 'Miretan Leather', icon: '📜', tier: 2, baseValue: 30, color: '#6e7a4a', desc: 'Cured in oak liquor and bitter mirewort. Supple, dark, and it sheds water like a toad.' },
+  { id: 'leather_smoke', name: 'Smokecured Leather', icon: '📜', tier: 3, baseValue: 56, color: '#8a4a32', desc: 'Hung over smouldering ashwood with a fox pelt in the smoke. It stays warm, and it never quite stops smelling of the fire.' },
+  { id: 'leather_rime', name: 'Rimecured Leather', icon: '📜', tier: 4, baseValue: 115, color: '#b8d0dc', desc: 'Glazed in the meltwater of a rime shard and pressed under ironbark. Pale, hard as a frozen pond, and light as cloth.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
