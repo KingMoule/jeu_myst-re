@@ -41,7 +41,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.114.0 — Monsters 5.0: leap (Rime Troll, new Fen Leaper) and scorch (Moss Slime, new Kindlehound) behaviours;
   telegraphed ground marks and embers in 3D and 2D (`render/hazards.ts`); adventurers and companions sidestep; camp
   economy unchanged (seeded comparison).
-- [ ] Monsters 5.1: a third behaviour for zone 3–4 elites; leapers in the Hollow Stair.
+- [ ] (claimed: local 2026-12-14) Monsters 5.1: a third behaviour for zone 3–4 elites; leapers in the Hollow Stair.
 - [x] v0.62.0 — Catch-up perf: order-book index per material, avgPrice memo (~17% cheaper, identical results).
 - [x] v0.66.1 — Perf 3a: order book indexed by owner (re-pricing no longer scans ~2000 orders), belief drift with
   precomputed bounds, gear shopping prices worn gear once per slot. Same results (scripts/simhash.ts hash unchanged),
