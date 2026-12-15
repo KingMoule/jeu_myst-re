@@ -273,7 +273,7 @@ export interface GameState {
   agentCounter: number;
   /** Next item id number (`it_<seq>`, src/core/util.ts newId): realms with the same seed make the same ids. */
   idSeq?: number;
-  settings: { sound: boolean; showNames: boolean; volume?: number; classic2d?: boolean; goalMarker?: boolean };
+  settings: { sound: boolean; showNames: boolean; volume?: number; classic2d?: boolean; goalMarker?: boolean; /** Interface size (0/absent: auto; ui/uiscale.ts). */ uiScale?: number };
   /** Economy snapshots (optional; filled by migrate()/History for older saves). */
   history?: EconHistory;
   /** Realm Chronicle issues (optional; filled by migrate() for older saves). */

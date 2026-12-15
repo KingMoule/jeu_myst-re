@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { UI_SCALES, autoUiScale, uiScaleFor, uiScaleLabel } from '../src/ui/uiscale';
+
+const css = Object.values(import.meta.glob('../src/ui/style.css', { query: '?raw', import: 'default', eager: true }))[0] as string;
+
+describe('interface size', () => {
+  it('stays at 100% on common windows and grows on big ones', () => {
+    expect(autoUiScale(1280, 720)).toBe(1);
+    expect(autoUiScale(1920, 960)).toBe(1); // a 1080p screen with the browser's bars
+    expect(autoUiScale(2560, 1300)).toBe(1.25); // 1440p
+    expect(autoUiScale(3840, 2000)).toBeGreaterThanOrEqual(1.9); // 4K at 100%
+    expect(autoUiScale(390, 844)).toBe(1); // a phone
+    expect(autoUiScale(0, 0)).toBe(1);
+  });
+  it('uses the chosen size, clamped, and auto when unset', () => {
+    expect(uiScaleFor(1.3, 1280, 720)).toBe(1.3);
+    expect(uiScaleFor(undefined, 2560, 1300)).toBe(1.25);
+    expect(uiScaleFor(0, 1280, 720)).toBe(1);
+    expect(uiScaleFor(9, 1280, 720)).toBe(2);
+    expect(uiScaleFor(NaN, 1280, 720)).toBe(1);
+    expect(UI_SCALES[0]).toBe(0);
+    expect(uiScaleLabel(0, 2560, 1300)).toBe('Auto (125%)');
+    expect(uiScaleLabel(1.15, 1280, 720)).toBe('115%');
+  });
+  it('every viewport unit in the UI styles goes through --vh/--vw (they undo the zoom)', () => {
+    const raw = css.replace(/--v[hw]: calc\(1v[hw] \/ var\(--uiz\)\);/g, '');
+    expect(raw.match(/(?<![\w-])\d+(\.\d+)?v[hw]\b/g)).toBeNull();
+  });
+});

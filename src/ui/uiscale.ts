@@ -1,0 +1,38 @@
+/**
+ * Interface size: the whole DOM UI (#ui) is drawn larger or smaller with CSS `zoom`, so text, panels and click targets
+ * grow together on big screens. "Auto" (0, the default) follows the window: 100% up to about a 1080p window, larger
+ * on a 1440p or 4K one. Viewport units inside the UI go through `--vh`/`--vw` (style.css), which undo the zoom: a
+ * panel capped at 80% of the window stays at 80% whatever the size.
+ */
+
+/** The choices offered in the settings (0 = auto). */
+export const UI_SCALES: readonly number[] = [0, 0.9, 1, 1.15, 1.3, 1.5];
+
+/** The automatic size for a window of `w` × `h` CSS pixels: 1 on common screens, up to 2 on very large windows. */
+export function autoUiScale(w: number, h: number): number {
+  if (!(w > 0 && h > 0)) return 1;
+  const k = Math.min(h / 1040, w / 1850);
+  return Math.max(1, Math.min(2, Math.floor(k * 20) / 20));
+}
+
+/** The size actually used for a setting (`undefined`/0: auto); out-of-range settings are clamped. */
+export function uiScaleFor(setting: number | undefined, w: number, h: number): number {
+  if (!setting || !Number.isFinite(setting)) return autoUiScale(w, h);
+  return Math.max(0.75, Math.min(2, setting));
+}
+
+let current = 1;
+
+/** The size in use (for code that places UI elements at pointer positions: divide window pixels by it). */
+export const uiScale = () => current;
+
+/** Apply a setting to the page now (and remember it for `uiScale`). */
+export function applyUiScale(root: HTMLElement, setting: number | undefined) {
+  current = uiScaleFor(setting, window.innerWidth, window.innerHeight);
+  root.style.setProperty('zoom', String(current));
+  document.documentElement.style.setProperty('--uiz', String(current));
+}
+
+/** A label for a choice in the settings. */
+export const uiScaleLabel = (s: number, w: number, h: number) =>
+  s ? `${Math.round(s * 100)}%` : `Auto (${Math.round(autoUiScale(w, h) * 100)}%)`;
