@@ -1438,7 +1438,7 @@
 - Adventurers hunt them, step out of rings they notice, wait out a flight, and say so in chat when caught. Catch-up
   sends about a fifth of Greenwood kills their way. No save change; tests/monsters6.test.ts (18); diag within noise.
 
-## vNEXT — 2026-12-15 — Content: Gathering 2, lore and curios (local session, built by a subagent)
+## v0.135.0 — 2026-12-15 — Content: Gathering 2, lore and curios (local session, built by a subagent)
 - Owner priority 1 (deeper skills). Gathering gets a second track beside skill XP: every node kind keeps its own lore,
   ranked at 30/150/500/1500 harvests, each rank a small perk for that kind only (faster, double harvests, spared
   charges, then more curios and quicker regrowth). Each kind hides a curio (16 new `cur_*` materials, appended last,

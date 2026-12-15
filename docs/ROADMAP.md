@@ -282,7 +282,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.31.0 — Attunements 2.0: tiers 4–5 (combat 45/60), gathering trees (Hewer's Lore, Wildwise), adventurers attune.
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
-- [x] vNEXT — Gathering 2: every gathering node kind keeps its own lore (4 ranks: speed, double harvests, spared
+- [x] v0.135.0 — Gathering 2: every gathering node kind keeps its own lore (4 ranks: speed, double harvests, spared
   charges, curio odds and faster regrowth for that kind only); 16 original curios with bad-luck protection, a curio
   shelf under the croft's trophy wall (a full row of four = +5% speed/xp for that trade), the collector Odile Marrow at
   General Goods (60%, ledger `collector`, the sim's floor for curios); adventurers find, keep and trade curios; Lore
