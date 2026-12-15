@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Game } from '../src/game/game';
 import { migrate, newGame } from '../src/game/save';
 import { MAT, BOONS, tonicDef } from '../src/data/items';
@@ -155,9 +155,15 @@ describe('the full moon over the stones', () => {
     // the next full moon gives it again
     expect(moonTick(g, night + MOON_CYCLE * DAY_CYCLE_MS, true)).toBe(true);
     // it wears off like a tonic
-    g.s.time += 4000;
-    g.update(0.05);
-    expect((g.p.tonics ?? []).some((t) => t.id === MOON_BOON)).toBe(false);
+    // (the live tick reads the wall clock: pin it off the full moon, or a real full-moon night regrants it)
+    const off = vi.spyOn(Date, 'now').mockReturnValue(fullMoonAt(0.3) + 2 * DAY_CYCLE_MS);
+    try {
+      g.s.time += 4000;
+      g.update(0.05);
+      expect((g.p.tonics ?? []).some((t) => t.id === MOON_BOON)).toBe(false);
+    } finally {
+      off.mockRestore();
+    }
   });
 
   it('round-trips the ruins state through save/load (and repairs a damaged one)', () => {

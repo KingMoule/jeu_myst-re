@@ -179,18 +179,20 @@ export function ringAt(g: Game, x: number, y: number): LandmarkSite | undefined 
   return (g.world.rings ?? []).find((r) => dist(x, y, r.x + 0.5, r.y + 0.5) <= RING_REACH);
 }
 
-let lastMoonCheck = -1;
-let announced = -1;
+/** Per game (two games in one page must not share these): the last check time and the last moon announced. */
+const moonSeen = new WeakMap<Game, { check: number; announced: number }>();
 
 /** Per-frame (throttled): the full moon's announcement and the boon for standing within a ring. */
 export function moonTick(g: Game, nowMs = Date.now(), force = false): boolean {
   if (g.delve) return false;
-  if (!force && Math.abs(g.now - lastMoonCheck) < 1) return false;
-  lastMoonCheck = g.now;
+  let seen = moonSeen.get(g);
+  if (!seen) moonSeen.set(g, (seen = { check: -1, announced: -1 }));
+  if (!force && Math.abs(g.now - seen.check) < 1) return false;
+  seen.check = g.now;
   if (!isFullMoonNight(nowMs)) return false;
   const idx = moonIndex(nowMs);
-  if (announced !== idx) {
-    announced = idx;
+  if (seen.announced !== idx) {
+    seen.announced = idx;
     g.system('The moon rises full. Out in the wilds, the standing stones are singing.', '#cfe6ff');
   }
   const save = ensureRuins(g.s);
