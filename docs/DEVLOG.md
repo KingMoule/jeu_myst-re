@@ -1073,7 +1073,7 @@
   `pickHover` checks adventurers first (not over a monster), as main.ts' tapWorld does. Visual check of monster camps
   in classic 2D (badge, elite leader glow, banner) done.
 
-## vNEXT — 2026-12-14 — Polish: adventurer hover card (local session)
+## v0.109.0 — 2026-12-14 — Polish: adventurer hover card (local session)
 - Hover 4.2. The adventurer under the cursor now also says what they are doing (the profile's `activityText`:
   hunting, gathering, crafting what, trading, travelling back) in a small badge under their feet, with a hint that a
   click opens their profile. 3D and classic 2D shots checked.
