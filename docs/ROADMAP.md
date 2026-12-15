@@ -64,6 +64,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.90.0 — Landmarks 2 (part): standing stones hum after dusk (a pale pulsing glow, 3D motes drifting up);
   hovering a signpost names its ways (back to town, out to the next zone with its level range; `render/signposts.ts`).
   Zone 4's display name became "The Whitewold" (the old one was too close to another game's; the id is unchanged).
+- [x] v0.97.1 — QA: signposts kept off nodes/spawners/camps/stations; warded elite shield fix.
 - [ ] Landmarks 3: ruins with a rare find (a once-a-day search), a stone ring that does something on a full moon.
 
 ## Parked (owner decision: do NOT start until the owner says so)
