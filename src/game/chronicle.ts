@@ -9,6 +9,7 @@ import { ZONES } from '../data/monsters';
 import { merchantStories } from './merchants';
 import { granaryCounts, granaryStories } from './granary';
 import { gatheringStories } from './gatherings';
+import { caravanStories } from './caravans';
 
 /**
  * The Realm Chronicle: a small news feed printed every "realm day" from real tracked data
@@ -353,6 +354,9 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
   const gt = gatheringStories(s, b.t);
   stories.push(...gt.stories);
   if (gt.lead) leads.push({ ...gt.lead, score: gt.lead.score + r.range(0, 12) });
+
+  // --- trade caravans (guards' deeds, caravans.ts)
+  stories.push(...caravanStories(g, b.t));
 
   // --- treasury (snapshots inside the period)
   let fa = 0;

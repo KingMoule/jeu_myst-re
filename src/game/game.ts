@@ -20,6 +20,7 @@ import { playerWear } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
+import { CARAVAN_REF, caravanPos, caravanTick, hurtCaravan } from './caravans';
 import { onRaiderDeath, raidTick } from './raids';
 import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
@@ -556,6 +557,7 @@ export class Game {
 
   posOf(ref: Ref): { x: number; y: number } | null {
     if (ref === 'player') return this.p;
+    if (ref === CARAVAN_REF) return this.delve && this.world === this.delve.floor.world ? null : caravanPos(this);
     if (this.delve?.allies?.length && this.world === this.delve.floor.world) return allyPos(this, ref);
     const a = this.sim.byId(ref);
     return a && a.online && a.hp > 0 ? a : null;
@@ -569,7 +571,8 @@ export class Game {
     if (ref === 'player') {
       this.hurtPlayer(dmg * (this.sim.parties?.takenMul('player') ?? 1), m.level, m.name);
       if (melee) powerOnHurt(this, m, dmg);
-    } else if (!(this.delve && hurtAlly(this, ref, dmg, m))) this.sim.hurtAgent(ref, dmg, m);
+    } else if (ref === CARAVAN_REF) hurtCaravan(this, dmg);
+    else if (!(this.delve && hurtAlly(this, ref, dmg, m))) this.sim.hurtAgent(ref, dmg, m);
   }
 
   /** Damage to monster from a source. Handles death and rewards. */
@@ -1342,6 +1345,7 @@ export class Game {
       }
     this.sim.update(dt);
     worldBossTick(this, dt);
+    caravanTick(this, dt);
     raidTick(this, dt);
     campTick(this, dt);
     seasonTick(this);
@@ -1593,7 +1597,8 @@ export class Game {
               this.addFx('quake', m.x, m.y);
               if (dist(m.x, m.y, p.x, p.y) < 3) this.hurtPlayer(dmg * 0.6, m.level, m.name);
             }
-          } else if (!(this.delve && hurtAlly(this, m.target, dmg, m))) this.sim.hurtAgent(m.target, dmg, m);
+          } else if (m.target === CARAVAN_REF) hurtCaravan(this, dmg);
+          else if (!(this.delve && hurtAlly(this, m.target, dmg, m))) this.sim.hurtAgent(m.target, dmg, m);
         }
       } else {
         if (this.now > m.wanderAt) {
