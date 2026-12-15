@@ -953,7 +953,7 @@
   it: badges now reserve their box (`badgeRoom`) and names that would cover one fade aside (hovered/pinned ones still
   show).
 
-## vNEXT — 2026-12-14 — Performance: render perf 4 (local session)
+## v0.94.0 — 2026-12-14 — Performance: render perf 4 (local session)
 - New `npm run prof -- [--scene town|wild|night|busy] [--secs 6] [--warm 2.5] [--2d]`: headless Chrome on the real
   GPU, a staged scene (busy: every adventurer online in the square), the CDP CPU profiler, top self-time functions.
   `npm run shot -- --eval` now also shoots the staged scene in classic 2D (`custom-2d.png`).
