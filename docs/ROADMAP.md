@@ -64,8 +64,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   webbed prey), Snagroot (treeling, root: sleeps as a stump, wakes into a closing ring of roots that holds); own haunts
   (world gen step 19, nothing else moves); Kite Pinion → Kitewing Charm (talismanry), Mossweaver Silk → Webmend Salve
   (alchemy); goal "Feathers in the Wind".
-- [ ] (claimed: local 2026-12-15) Monsters 7: new kinds for the Mirefen/Ashen Reach/Whitewold with the same care; Snagroots rarely wake from a
-  passing player (quiet ground near beginner nodes covers most of the Greenwood): wake them on a near pass anyway?
+- [x] vNEXT — Monsters 7: a nesting kind for each outer zone: Siltcoil (Mirefen serpent, drag: a whirl of silt pulls
+  you to its jaws, then it snaps; walk out and it gulps silt, winded), Sootshell (Ashen Reach shell, smoke: a marked
+  breath, then a choking bank it hides in at half damage), Hoarwisp (Whitewold wisp, split: cracks when hurt, bursts
+  into two Lesser Hoarwisps that hunt the killer and melt if left alone). Haunts from world gen step 21 on their own
+  stream. Skins carve the Coilgrip Band (attack-speed ring), scutes render a second Emberhide Salve. Snagroots stir for
+  a near pass even on quiet ground. Hovering a monster shows how to read its trick.
+- [ ] Monsters 8: monster gold rose ~7% with the outer nesters (catch-up kills them fast): check the faucet; a second
+  sink for Siltcoil Skins (they trade at ~35% of base); the smoke bank decal reads pale at night.
 - [ ] Monsters 5.2: hurlers in the open wilds (not only camps) once players know them; a boulder that clips a wall
   corner on narrow diagonals (draw check); an elite variant whose lane splits in two.
 - [x] v0.62.0 — Catch-up perf: order-book index per material, avgPrice memo (~17% cheaper, identical results).
@@ -334,8 +340,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   cairn, Greyrun shrine); omens when a rift or colossus comes near (coloured glow, pulsing pin, a lore line, witnesses'
   deeds; read after for a boon, a better one if you helped); adventurers' landmark deeds feed the Chronicle; goal "The
   Last Beacon" after Reading the Embers.
-- [ ] First hours 5: omens survive a reload; a landmark in the Mirefen's far reaches; a lone green oak stands in the
-  Ashen Reach near the beacon (decor zone check).
+- [ ] First hours 5: omens survive a reload; a landmark in the Mirefen's far reaches. (The green tree by the Old Beacon is
+  an Oak Tree gathering node, by design.)
 - [x] v0.118.0 — Water 2 (owner feedback): the water sheet colours itself by depth from the shore field (clear teal
   shallows → deep, nearly opaque blue), pixel-grid swell bands and twinkling light dashes, darker by night, murky green
   in the Mirefen (RG water field, tint blurred over 3 tiles at zone edges); a wet sandy lakebed under the 3D water
