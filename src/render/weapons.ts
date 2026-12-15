@@ -175,6 +175,11 @@ export function weaponKind(baseId: string | undefined): HeldKind | undefined {
   return w === 'sword' || w === 'bow' || w === 'staff' ? w : undefined;
 }
 
+/** Items held in both hands (or worked with both): a lantern then hangs from the belt instead of the off hand. */
+export function twoHanded(kind: HeldKind | undefined): boolean {
+  return kind === 'bow' || kind === 'staff' || kind === 'pick' || kind === 'rod' || kind === 'axe';
+}
+
 /** The tool shown while gathering with a skill. */
 export function toolKind(skill: string, fallback: HeldKind | undefined): HeldKind | undefined {
   if (skill === 'fishing') return 'rod';

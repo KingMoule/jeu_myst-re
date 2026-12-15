@@ -28,7 +28,7 @@ import { World3D, windAt, type Host3D } from './three/world3d';
 import { PX, type VoxelOpts } from './three/voxel';
 import { VS } from './three/consts';
 import { WATER_Y } from './three/water';
-import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
+import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
 import { BASE } from '../data/items';
 
@@ -1849,7 +1849,7 @@ export class Renderer implements Host3D {
     const trail = act?.type === 'attack' ? blowTrail(since, this.span) : atNode ? rhythmTrail(this.t * 9, 9, this.span) : null;
     const nock = held === 'bow' && act?.type === 'attack' ? nockedArrow(since, interval) : 0;
     this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock);
-    this.lantern(p.x + lx, p.y + ly, g.face, 0);
+    this.lantern(p.x + lx, p.y + ly, g.face, 0, twoHanded(held));
     if (held === 'rod' && atNode) this.fishLine(act.node, 0);
     // a festival flourish, if one is worn (cosmetic)
     const fl = wornFlourish(g.s);
@@ -1908,7 +1908,7 @@ export class Renderer implements Host3D {
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
     this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock);
     if (aHeld === 'rod' && working) this.fishLine(rt!.node!, a.x * 3);
-    if (!al && hash01(a.id) < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10);
+    if (!al && hash01(a.id) < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
     if (g.s.settings.showNames) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
@@ -1987,14 +1987,17 @@ export class Renderer implements Host3D {
     if (m.boss || this.zoom > 2.0) this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m));
   }
 
-  /** After dark, a lantern swinging in the off hand and a warm pool of light on the ground around it. */
-  private lantern(x: number, y: number, face: number, seed: number) {
+  /**
+   * After dark, a lantern swinging in the off hand and a warm pool of light on the ground around it. With both hands
+   * busy (`belt`: a bow, a staff, a tool at work) it hangs lower from the belt, closer in, swinging less.
+   */
+  private lantern(x: number, y: number, face: number, seed: number, belt = false) {
     const k = this.g.delve ? 0 : lanternGlow(this.night) * lanternOutside(x, y);
     if (k <= 0) return;
-    const lx = x - face * 0.27;
-    const ly = y + 0.04;
-    const h = 0.4 + Math.sin(this.t * 4 + seed) * 0.015;
-    const sway = Math.sin(this.t * 2.3 + seed) * 0.16;
+    const lx = x - face * (belt ? 0.15 : 0.27);
+    const ly = y + (belt ? 0.07 : 0.04);
+    const h = (belt ? 0.27 : 0.4) + Math.sin(this.t * 4 + seed) * 0.015;
+    const sway = Math.sin(this.t * 2.3 + seed) * (belt ? 0.09 : 0.16);
     const spr = fromMatrix('lantern', LANTERN_ROWS, LANTERN_PAL);
     if (this.three) {
       // the handle (row 0, column 1) is the pivot; tinted past white so the glass glows in the dark

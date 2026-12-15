@@ -21,6 +21,7 @@ import {
   weaponKind,
   workSwing,
   type HeldKind,
+  twoHanded,
 } from '../src/render/weapons';
 import { PX } from '../src/render/three/voxel';
 
@@ -188,5 +189,12 @@ describe('the nocked arrow', () => {
     expect(ARROW_DEF.rows[ARROW_DEF.grip[1]][0]).toBe('n');
     // the point sticks out past the bow
     expect(w).toBeGreaterThan(bow.rows[0].length + 2);
+  });
+});
+
+describe('the lantern hand', () => {
+  it('hangs from the belt when both hands are busy', () => {
+    for (const k of ['bow', 'staff', 'pick', 'rod', 'axe'] as const) expect(twoHanded(k)).toBe(true);
+    for (const k of ['sword', 'sickle', undefined] as const) expect(twoHanded(k)).toBe(false);
   });
 });

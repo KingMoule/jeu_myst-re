@@ -96,7 +96,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   lamps, `pull` toward a home point in debris.ts; not around lava). Quality 2+.
 - [x] v0.76.0 — Night 2.0d (part): lanterns only outside the town walls (the lamp posts light the streets), fading in
   over 2 tiles past the wall (`lanternOutside`).
-- [ ] Night 2.0e: the lantern in the hand not holding a two-hander; other settlements' lamps.
+- [x] v0.91.0 — Night 2.0e (part): with both hands busy (bow, staff, or a tool at work) the lantern hangs from the belt,
+  lower and closer in, swinging less (`twoHanded`).
+- [ ] Night 2.0f: other settlements' lamps (when there are other settlements).
 - [x] v0.68.0 — Contact shading (cheap AO): voxel models darken over their lowest 5 pixels (`aoAt`, off for held
   items); ground corners darken by how many of their 4 tiles are walls/rocks/house footprints (`contactShaders`),
   wall faces darken at the foot. Vertex colours only: no extra draw calls, works at every quality level and at night.
