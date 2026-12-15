@@ -890,7 +890,7 @@
   second at quality 2, half at 1, none at 0; oaks bucketed per 8×8-tile cell once per world). Banners' cloth flaps
   faster in the gusts (a phase advanced by the same wind), in both views. tests/wind.test.ts.
 
-## vNEXT — 2026-12-14 — Polish: interface size (local session)
+## v0.86.0 — 2026-12-14 — Polish: interface size (local session)
 - Owner priority 2 (UI/UX). Settings → "Interface size": Auto (default), 90%, 100%, 115%, 130%, 150%. The whole DOM
   UI (#ui) is zoomed with CSS `zoom`, so text, panels and click targets grow together. Auto follows the window
   (min(h/1040, w/1850) in 5% steps, 100%..200%): 100% on 1080p, ~125% on a 1440p window, larger on 4K at 100%.
