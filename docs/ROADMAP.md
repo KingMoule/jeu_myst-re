@@ -43,8 +43,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   lit fire (×1.5), known campers greet them, one may share a meal from their own bag; monsters nearby may go for a fire
   at night (campers wake and fight, a passer-by comes to help); friends and guildmates walk the stockade road together.
   Runtime-only; offline catch-up counts nights out coarsely.
-- [ ] Adventurers × map 3: campers' name tags in a crowded 2D camp overlap the sleepers; camps on roads to the croft;
-  a traveller's tale told at the fire (rumours of real events).
+- [x] v0.136.0 — Adventurers × map 3: camp tales from real realm events by the fire, a Rumour map pin, sleepers'
+  name tags folded into "N asleep by the fire".
+- [ ] Adventurers × map 4: a road to the croft (with camps); tales that send adventurers too (a rumour draws a crowd);
+  campers trading at the fire.
 - [ ] Seasons3 Sapgold run is bimodal (~0.4× or ~1.35× base) over pins: steadier seasonal demand.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
@@ -93,6 +95,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   click opens their profile); `pickHover` checks adventurers first, like main.ts' tapWorld. 3D and classic 2D.
 - [x] v0.109.0 — Hover 4.2: a hovered adventurer shows what they are up to under their feet (`activityText` + "click for
   their profile"), 3D and classic 2D.
+- [x] v0.135.3 — QA recent 2: live walks cleared after a mid-session catch-up; scenario tests for Evasion, packs,
+  caravans and camps through long absences.
 - [x] v0.73.1 — QA follow-ups: overkill no longer counts toward shares; stale camp timers pruned on load.
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
 - [x] v0.129.0 — Outpost 1: Sallowmere Stockade, a palisaded camp out in the Mirefen at the end of a new road spur
@@ -214,6 +218,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.74.1 — Adaptive quality climbs back: after ~25 s of fast frames it steps up again (at most twice per session,
   so a device on the edge never seesaws; `three/quality.ts`). A tab back from a long background gap (> 10 min) catches
   up in slices behind the "Welcome back" bar instead of one frozen frame.
+- [x] v0.135.2 — HUD column: the goal card stacks under the minimap (the season line showed through no more), chat
+  top fade, skills how-to as a list.
 - [ ] Phones: check 3D performance on a real phone (adaptive quality both ways) and pinch zoom.
 - [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).
 - [x] v0.47.0 — Name-tag declutter: priority placement, overlap fade, far labels dim.

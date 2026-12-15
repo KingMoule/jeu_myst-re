@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+
+/** HUD layout guards: the goal card used to sit at a fixed `top` and covered the season line under the minimap. */
+const raw = (m: Record<string, unknown>) => Object.values(m)[0] as string;
+const css = raw(import.meta.glob('../src/ui/style.css', { query: '?raw', import: 'default', eager: true }));
+const ui = raw(import.meta.glob('../src/ui/ui.ts', { query: '?raw', import: 'default', eager: true }));
+/** Every declaration block for a selector that starts with `sel {` (desktop and media queries). */
+const blocks = (sel: string) => [...css.matchAll(new RegExp(`(^|\\n)\\s*${sel.replace('#', '\\#')} \\{([^}]*)\\}`, 'g'))].map((m) => m[2]);
+
+describe('right HUD column', () => {
+  it('the minimap box and the goal card share one stacking column, map first', () => {
+    const col = ui.slice(ui.indexOf('<div id="hudright">'));
+    expect(col.indexOf('id="mapbox"')).toBeGreaterThan(0);
+    expect(col.indexOf('id="goals"')).toBeGreaterThan(col.indexOf('id="mapbox"'));
+    expect(blocks('#hudright').some((b) => /flex-direction:\s*column/.test(b))).toBe(true);
+  });
+
+  it('neither box is pinned at a fixed top of its own (they follow the column)', () => {
+    for (const sel of ['#goals', '#mapbox']) {
+      const bs = blocks(sel);
+      expect(bs.length).toBeGreaterThan(0);
+      for (const b of bs) {
+        expect(b).not.toMatch(/(^|;)\s*top:/);
+        expect(b).not.toMatch(/position:\s*absolute/);
+      }
+    }
+  });
+});
