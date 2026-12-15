@@ -267,9 +267,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   Rootgrubber's Wallow), adventurers visiting them, nine new early goals slotted into the guided path (sell, plank,
   lookout, cache, seeds, snare, cairn, rootgrubber, stair) with a new `after` field / GOAL_ORDER, goal-marker spots,
   map pins.
-- [ ] (claimed: local 2026-12-15) First hours 3: places in the Mirefen and beyond (one landmark per zone with its own small story); the lookout as
-  a proper 3D tower (it is a flat slab seen from the side); veterans skip early-goal nags (the panel sends high-level
-  players to the lookout too).
+- [x] vNEXT — First hours 3: a landmark with a small story in each outer zone: the Drowned Shrine (three days of
+  reed-clearing → inscription, a pointer to the fen's standing stones, the keeper's box, then a daily Keeper's
+  Blessing) and the Ferryman's Skiff in the Mirefen; the Banked Forge in the Ashen Reach (daily embers: a smith's tale,
+  real hints, Forgewarmth, her last blade); the Sleeper in the Snow and his three pages in the Whitewold. Two goals;
+  adventurer visits; the 3D Old Lookout is now a real tower.
+- [ ] First hours 4: a second landmark in the Ashen Reach; stories that change with the seasons; landmarks that react
+  to the world boss or a rift nearby.
 - [x] v0.118.0 — Water 2 (owner feedback): the water sheet colours itself by depth from the shore field (clear teal
   shallows → deep, nearly opaque blue), pixel-grid swell bands and twinkling light dashes, darker by night, murky green
   in the Mirefen (RG water field, tint blurred over 3 tiles at zone edges); a wet sandy lakebed under the 3D water
