@@ -21,6 +21,14 @@ export const TUFT_SWAY = 0.8;
 export const TUFT_LEAN = 1;
 
 /** Tufts per grass tile at an adaptive quality (0..3): none at the lowest, fewer at 1. */
+/**
+ * Tufts kept when zoomed far out (`viewTiles`: tiles in view): they are a few pixels tall there, and a wide view holds
+ * thousands (~150 triangles each). Stepped, so a zoom in progress rebuilds them only at a few thresholds.
+ */
+export function tuftZoomK(viewTiles: number): number {
+  return viewTiles <= 1500 ? 1 : viewTiles <= 2600 ? 0.75 : viewTiles <= 4000 ? 0.5 : 0.35;
+}
+
 export function tuftDensity(quality: number): number {
   return quality <= 0 ? 0 : quality === 1 ? 0.25 : quality === 2 ? 0.45 : 0.55;
 }
