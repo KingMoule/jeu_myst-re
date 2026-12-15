@@ -1192,3 +1192,13 @@
 - The water's light dashes follow the sun's colour (`glintColor`: the sun's hue, halfway to the cool day glint), so
   they warm up at dusk and dawn; past the map's edge, where there is no lakebed under the sheet, open water is opaque
   (no seam at the edge). Owner priority 2.
+
+## v0.120.0 — 2026-12-14 — Polish: Sound 2, the land's ambience (local session)
+- Owner priority 2 (feel). `audio/ambience.ts`: each place has its own quiet sound, synthesized (no files). A looped
+  brown-noise bed through a band-pass filter, tuned per zone (town 420 Hz, Greenwood 650, Mirefen 320, Ashen Reach
+  170, Whitewold 950 with strong gusts, below ground 140), swelling in gusts on two slow waves; and small sounds at
+  random, panned left or right: birds by day, crickets and owls at night, frogs in the marsh (more at night), embers
+  crackling in the ash, drips below ground, water lapping within 4 tiles of a shore, a far anvil in town by day.
+  `ambienceFor(zone, night, delve, water)` is pure (tests/ambience.test.ts); the frame loop refreshes it twice a
+  second. It plays through the effects' master gain at a low level (Sound toggle and volume apply), has its own
+  setting ("Ambient sounds of the land", `settings.ambience`), and fades out while the tab is hidden.

@@ -79,6 +79,12 @@ class Sfx {
     }
   }
 
+  /** The running context and the master gain (other voices, like the ambience, play through it), else null. */
+  get output(): { ctx: AudioContext; master: GainNode } | null {
+    if (!this.enabled || !this.ctx || !this.master || this.ctx.state !== 'running') return null;
+    return { ctx: this.ctx, master: this.master };
+  }
+
   setVolume(v: number) {
     this.volume = Math.max(0, Math.min(1, v));
     if (this.master) this.master.gain.value = this.volume;

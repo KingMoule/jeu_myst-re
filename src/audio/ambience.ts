@@ -1,0 +1,175 @@
+/**
+ * The sound of the place you stand in (procedural WebAudio, no files): a soft bed of filtered noise (wind in the
+ * trees, the marsh's hush, the ash hills' rumble, the frost wind, the town's murmur, the cave's hum) that swells in
+ * gusts, and small sounds now and then (birds by day, crickets and owls at night, frogs in the marsh, embers
+ * crackling, drips underground, water lapping by a shore, a far anvil in town). Plays through the sound effects'
+ * master gain, so the Sound toggle and volume apply; its own toggle is `settings.ambience`.
+ */
+
+export type AmbientEvent = 'bird' | 'cricket' | 'owl' | 'frog' | 'crackle' | 'drip' | 'lap' | 'clank';
+
+export interface AmbienceSpec {
+  /** The bed: band-passed noise at `freq` Hz (`q`), at `gain` (0..1, relative to the ambience level). */
+  freq: number;
+  q: number;
+  gain: number;
+  /** How much the bed swells and falls in gusts (0..1). */
+  gust: number;
+  /** Small sounds: mean plays per second. */
+  events: Partial<Record<AmbientEvent, number>>;
+}
+
+/** The ambience of a place: `zone` (0 town … 4 Whitewold), `night` 0..1, below ground, beside water. */
+export function ambienceFor(zone: number, night: number, delve: boolean, water: boolean): AmbienceSpec {
+  const day = 1 - night;
+  let s: AmbienceSpec;
+  if (delve) s = { freq: 140, q: 0.6, gain: 0.5, gust: 0.15, events: { drip: 0.45 } };
+  else if (zone === 0) s = { freq: 420, q: 0.5, gain: 0.3, gust: 0.2, events: { clank: 0.06 * day, bird: 0.12 * day, cricket: 0.5 * night } };
+  else if (zone === 2) s = { freq: 320, q: 0.7, gain: 0.35, gust: 0.25, events: { frog: 0.35 + 0.5 * night, drip: 0.08, cricket: 0.4 * night } };
+  else if (zone === 3) s = { freq: 170, q: 0.8, gain: 0.45, gust: 0.35, events: { crackle: 0.9 } };
+  else if (zone === 4) s = { freq: 950, q: 0.9, gain: 0.42, gust: 1, events: {} };
+  else s = { freq: 650, q: 0.55, gain: 0.38, gust: 0.6, events: { bird: 0.4 * day, cricket: 1.1 * night, owl: 0.03 * night } };
+  if (water && !delve) s.events.lap = 0.35;
+  return s;
+}
+
+/** Ambience loudness against the effects (kept low: it should be felt more than heard). */
+export const AMBIENCE_LEVEL = 0.16;
+
+export class Ambience {
+  enabled = true;
+  private bed: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode; out: GainNode } | null = null;
+  private time = 0;
+  private hidden = false;
+
+  /** Fade out while the tab is hidden (frames stop, the loop would keep humming). */
+  setHidden(h: boolean, out: { ctx: AudioContext } | null) {
+    this.hidden = h;
+    if (h && this.bed && out) this.bed.out.gain.setTargetAtTime(0, out.ctx.currentTime, 0.2);
+  }
+
+  /** Each frame: `out` the effects' output (null while sound is off or locked). */
+  update(dt: number, spec: AmbienceSpec, out: { ctx: AudioContext; master: GainNode } | null) {
+    this.time += dt;
+    if (!out) return;
+    const { ctx } = out;
+    const t = ctx.currentTime;
+    const on = this.enabled && !this.hidden;
+    if (!this.bed) {
+      if (!on) return;
+      this.bed = this.makeBed(out.ctx, out.master);
+    }
+    const b = this.bed;
+    b.out.gain.setTargetAtTime(on ? AMBIENCE_LEVEL : 0, t, 0.8);
+    if (!on) return;
+    b.filter.frequency.setTargetAtTime(spec.freq, t, 1.5);
+    b.filter.Q.setTargetAtTime(spec.q, t, 1.5);
+    // gusts: two slow waves, so the swell never repeats exactly
+    const swell = 0.5 + 0.3 * Math.sin(this.time * 0.37) + 0.2 * Math.sin(this.time * 0.91 + 1.3);
+    b.gain.gain.setTargetAtTime(spec.gain * (1 - spec.gust * 0.6 + spec.gust * 0.6 * swell), t, 0.5);
+    for (const k in spec.events) {
+      const rate = spec.events[k as AmbientEvent] ?? 0;
+      if (rate > 0 && Math.random() < rate * Math.min(dt, 0.1)) this.event(k as AmbientEvent, ctx, b.out);
+    }
+  }
+
+  private makeBed(ctx: AudioContext, master: GainNode) {
+    const len = ctx.sampleRate * 3;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    // brownish noise (softer than white), its ends faded into each other so the loop has no click
+    let v = 0;
+    for (let i = 0; i < len; i++) d[i] = v = (v + (Math.random() * 2 - 1) * 0.08) * 0.985;
+    const fade = Math.floor(ctx.sampleRate * 0.1);
+    for (let i = 0; i < fade; i++) d[len - fade + i] = d[len - fade + i] * (1 - i / fade) + d[i] * (i / fade);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.loopStart = fade / ctx.sampleRate;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    src.connect(filter).connect(gain).connect(out).connect(master);
+    src.start();
+    return { src, filter, gain, out };
+  }
+
+  // ------------------------------------------------------------ small sounds
+  private event(k: AmbientEvent, ctx: AudioContext, dest: AudioNode) {
+    const t = ctx.currentTime + 0.01;
+    const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    if (pan) pan.pan.value = Math.random() * 1.6 - 0.8;
+    const to = pan ? (pan.connect(dest), pan) : dest;
+    const r = (a: number, b: number) => a + Math.random() * (b - a);
+    switch (k) {
+      case 'bird': {
+        const n = 2 + Math.floor(Math.random() * 3);
+        const f = r(2300, 3400);
+        for (let i = 0; i < n; i++) this.tone(ctx, to, 'sine', f * r(0.95, 1.1), f * r(1.15, 1.4), t + i * r(0.08, 0.12), 0.06, 0.05);
+        break;
+      }
+      case 'cricket':
+        for (let i = 0; i < 3; i++) this.tone(ctx, to, 'triangle', 4300, 4250, t + i * 0.035, 0.022, 0.02);
+        break;
+      case 'owl':
+        this.tone(ctx, to, 'sine', 430, 395, t, 0.32, 0.06, 0.06);
+        this.tone(ctx, to, 'sine', 420, 380, t + 0.5, 0.5, 0.05, 0.08);
+        break;
+      case 'frog':
+        for (let i = 0; i < 2; i++) this.tone(ctx, to, 'sawtooth', r(130, 160), 90, t + i * 0.22, 0.16, 0.03, 0.02);
+        break;
+      case 'crackle': {
+        const n = 1 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < n; i++) this.noise(ctx, to, t + i * r(0.03, 0.08), 0.025, 0.08, 'highpass', 2500);
+        break;
+      }
+      case 'drip':
+        this.tone(ctx, to, 'sine', r(1200, 1700), 550, t, 0.09, 0.05);
+        break;
+      case 'lap':
+        this.noise(ctx, to, t, 0.7, 0.07, 'lowpass', 520, 0.25);
+        break;
+      case 'clank':
+        this.tone(ctx, to, 'triangle', 880, 875, t, 0.35, 0.025);
+        this.tone(ctx, to, 'sine', 1320, 1310, t, 0.3, 0.015);
+        break;
+    }
+  }
+
+  private tone(ctx: AudioContext, dest: AudioNode, type: OscillatorType, f0: number, f1: number, at: number, dur: number, vol: number, attack = 0.005) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, at);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), at + dur);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(dest);
+    o.start(at);
+    o.stop(at + dur + 0.02);
+  }
+
+  private noise(ctx: AudioContext, dest: AudioNode, at: number, dur: number, vol: number, type: BiquadFilterType, freq: number, attack = 0.004) {
+    const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    src.connect(f).connect(g).connect(dest);
+    src.start(at);
+  }
+}
+
+export const ambience = new Ambience();
