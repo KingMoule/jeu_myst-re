@@ -53,6 +53,8 @@ const MAX_CHUNKS = 64;
 const GROUND_RES = 2; // ground texture upscale: crisp tile art under linear filtering
 /** Ripples alive at once (one draw call): fishing spots, fish rising, wakes, rain rings and puddles. */
 export const RIPPLES = 128;
+/** Light pools (lanterns at night) drawn per frame as instanced quads; more than this in view are left out. */
+export const LIGHT_POOLS = 160;
 /** The layer of what only the sun's shadow camera sees (the terrain's shadow casters). */
 const CASTER_LAYER = 1;
 
@@ -721,6 +723,10 @@ export class World3D {
   private m4 = new THREE.Matrix4();
   private m4b = new THREE.Matrix4();
   private q = new THREE.Quaternion();
+  /** Light pools on the ground this frame (`lightPool`): one instanced draw instead of painting the ground layer. */
+  private poolMesh: THREE.InstancedMesh | null = null;
+  private poolAlpha: THREE.InstancedBufferAttribute | null = null;
+  private poolN = 0;
   private v = new THREE.Vector3();
   private sc = new THREE.Vector3();
   private col = new THREE.Color();
@@ -1086,6 +1092,7 @@ export class World3D {
     this.placeLamps();
     this.flameEmbers();
     this.drawRipples();
+    this.drawPools();
     this.decalMesh.visible = this.decalUsed;
     if (this.decalUsed) this.decalTex.needsUpdate = true;
     this.decalWas = this.decalUsed;
@@ -1704,6 +1711,62 @@ export class World3D {
   /** Warm light over the lava pools near the view (they join the lamps' light pool). */
   private lavaLamps() {
     for (const p of this.pools) if (this.nearView(p.x, p.y, 16, 12)) this.lamp(p.x, p.y, 0.7, this.lavaLight, Math.min(1, 0.45 + p.n * 0.05), false, false);
+  }
+
+  /**
+   * A soft pool of light on the ground at (x, y) this frame, `w` tiles across and `h` deep as the ground layer draws its
+   * ellipses (rows squeezed like the view), `a` its opacity; `disc` (the same canvas every call) is its look. Drawn
+   * like a mark on the ground layer, but as one instanced quad: a busy night had a hundred lanterns painting the layer.
+   */
+  lightPool(x: number, y: number, w: number, h: number, a: number, disc: HTMLCanvasElement) {
+    if (!this.poolMesh) this.makePools(disc);
+    if (this.poolN >= LIGHT_POOLS || a <= 0.005) return;
+    const i = this.poolN++;
+    this.v.set(x, 0.03, y);
+    this.sc.set(w, 1, h / Math.sin(PITCH));
+    this.m4.compose(this.v, this.q, this.sc);
+    this.poolMesh!.setMatrixAt(i, this.m4);
+    (this.poolAlpha!.array as Float32Array)[i] = a;
+  }
+
+  private makePools(disc: HTMLCanvasElement) {
+    const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.poolAlpha = new THREE.InstancedBufferAttribute(new Float32Array(LIGHT_POOLS), 1);
+    this.poolAlpha.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aPool', this.poolAlpha);
+    const tex = new THREE.CanvasTexture(disc);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    // like the ground layer: no fog, no tone mapping, under nothing but what stands on it
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false });
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float aPool;\nvarying float vPool;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPool = aPool;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vPool;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vPool;');
+    };
+    mat.customProgramCacheKey = () => 'light-pool';
+    const m = new THREE.InstancedMesh(geo, mat, LIGHT_POOLS);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.frustumCulled = false;
+    m.count = 0;
+    m.visible = false;
+    m.renderOrder = 2.1; // over the ground layer's marks, like the pools painted on it last
+    this.scene.add(still(m));
+    this.poolMesh = m;
+  }
+
+  private drawPools() {
+    const m = this.poolMesh;
+    if (!m) return;
+    m.visible = this.poolN > 0;
+    m.count = this.poolN;
+    if (this.poolN) {
+      m.instanceMatrix.needsUpdate = true;
+      this.poolAlpha!.needsUpdate = true;
+    }
+    this.poolN = 0;
   }
 
   private drawRipples() {
