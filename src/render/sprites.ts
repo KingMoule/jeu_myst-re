@@ -307,6 +307,24 @@ const BOSS = [
   '...ccccc....ccccc...',
 ];
 
+/** Monsters 5.1: a hunched, knuckle-walking hurler with a crust of slag or rime along its back (accent). */
+const BRUTE = [
+  '....a.a.........',
+  '...aaaaa........',
+  '..acccccaa......',
+  '.acHHcccccc.....',
+  '.cHcccccccccc...',
+  'ccccccccccccccc.',
+  'cCcccccccccccecc',
+  'cCcccaaccccccccn',
+  '.ccCcccccccccww.',
+  '.cc.cccccccc.cc.',
+  '.cc.ccc..ccc.cc.',
+  '.CC.ccc..ccc.CC.',
+  '.ll.lll..lll.ll.',
+];
+const BRUTE_B = [...BRUTE.slice(0, 10), '.cc..ccc.ccc.cc.', '.CC..ccc.ccc.CC.', '.ll..lll.lll.ll.'];
+
 /** World bosses (see data/worldbosses.ts): a hulking moss/stone colossus and a floating many-limbed horror. */
 const COLOSSUS = [
   '.........aHaaHa.........',
@@ -377,6 +395,9 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     case 'colossus':
       rows = frame ? COLOSSUS_B : COLOSSUS;
+      break;
+    case 'brute':
+      rows = frame ? BRUTE_B : BRUTE;
       break;
     case 'horror':
       rows = frame ? HORROR_B : HORROR;
@@ -475,6 +496,43 @@ function smallSpriteRaw(kind: string, color: string): HTMLCanvasElement {
   const pal = (): Palette => ({ g: color, G: shade(color, 0.3), r: '#e05050', y: '#f0d040', c: color, C: shade(color, 0.5) });
   const rows = kind === 'bush' ? BUSH : kind === 'reed' ? REED : kind === 'flower' ? FLOWER : CRYSTAL;
   return fromMatrix(`small:${kind}:${color}`, rows, pal, kind === 'flower' ? '' : 'rgba(20,14,10,0.7)');
+}
+
+/**
+ * A hurler's boulder (Monsters 5.1): a round rock, lit from the top left, with streaks (cracks of slag, frost on a
+ * snowball) that turn a quarter at each `frame` (0..3) as it rolls. Pure rows: r body, H light, d shade, o streak.
+ */
+export function boulderRows(frame: number): string[] {
+  const N = 12;
+  const c = (N - 1) / 2;
+  const R = N / 2 - 0.05;
+  const a = ((((frame | 0) % 4) + 4) % 4) * (Math.PI / 2);
+  const ca = Math.round(Math.cos(a));
+  const sa = Math.round(Math.sin(a));
+  const streak = new Set<number>();
+  for (const [x, y] of BOULDER_STREAKS) streak.add(Math.round(c + x * ca - y * sa) * N + Math.round(c + x * sa + y * ca));
+  const rows: string[] = [];
+  for (let y = 0; y < N; y++) {
+    let row = '';
+    for (let x = 0; x < N; x++) {
+      const d = Math.hypot(x - c, y - c);
+      if (d > R) row += '.';
+      else if (streak.has(x * N + y) && d < R - 0.8) row += 'o';
+      else {
+        const k = (x - c + (y - c)) / (2 * R);
+        row += k < -0.32 && d < R - 1.2 ? 'H' : k > 0.42 || (d > R - 1.1 && y > c + 1) ? 'd' : 'r';
+      }
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+const BOULDER_STREAKS: [number, number][] = [[-2.5, -1.5], [-1.5, -2.5], [-0.5, -2.5], [1.5, 0.5], [2.5, 1.5], [2.5, 0.5], [-1.5, 2.5], [-0.5, 1.5], [0.5, 2.5]];
+const BOULDER_FRAMES = [0, 1, 2, 3].map(boulderRows);
+/** The boulder's sprite in a hurler's colours (body, streaks) at a roll frame (0..3). */
+export function boulderSprite(body: string, streak: string, frame: number): HTMLCanvasElement {
+  const f = ((frame % 4) + 4) % 4;
+  return fromMatrix(`boulder:${body}:${streak}:${f}`, BOULDER_FRAMES[f], () => ({ r: body, H: shade(body, 0.3), d: shade(body, -0.3), o: streak }), 'rgba(20,14,10,0.85)');
 }
 
 const BAG = ['..kk..', '.kbbk.', 'kbbbbk', 'kbBbbk', '.kkkk.'];

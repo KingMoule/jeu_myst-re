@@ -1,11 +1,11 @@
 /**
- * Monsters 5.0 made visible (game/behaviors.ts): a leaper's mark on the ground and a scorcher's embers. Both are ground
- * marks (Renderer.onGround: painted on the 3D ground layer under feet and walls, or straight on the classic 2D view
- * before anything stands on it). Timing curves and colours are pure and unit-tested; the renderer adds the 3D motes,
- * the leaper's crouch and arc, and the slam.
+ * Monsters 5.0 made visible (game/behaviors.ts): a leaper's mark on the ground and a scorcher's embers; Monsters 5.1
+ * adds a hurler's lane. All are ground marks (Renderer.onGround: painted on the 3D ground layer under feet and walls,
+ * or straight on the classic 2D view before anything stands on it). Timing curves and colours are pure and
+ * unit-tested; the renderer adds the 3D motes, the leaper's crouch and arc, the slam, and the boulder itself.
  */
-import { EMBER_KINDLE, EMBER_LIFE, EMBER_R, emberBurning, leapRadius, leapWindup } from '../game/behaviors';
-import type { Game, Monster } from '../game/game';
+import { EMBER_KINDLE, EMBER_LIFE, EMBER_R, HURL_HALF, emberBurning, heaveWindup, leapRadius, leapWindup } from '../game/behaviors';
+import type { Game, Lane, Monster } from '../game/game';
 import { lerpHex } from './daylight';
 
 /** A leap's mark: the same warm warning on every ground (reads on grass, mud, ash and snow alike). */
@@ -60,6 +60,40 @@ export const crouchGlow = (u: number) => (u < 0 ? 0 : Math.min(1, u) * 0.8);
 /** The leaper's shiver while crouched (tiles, sideways). */
 export const crouchShiver = (t: number, u: number) => (u < 0 ? 0 : Math.sin(t * 46) * 0.035 * Math.min(1, u + 0.3));
 
+/** How full a boulder's lane is: 0 as the hurler lifts it .. 1 as it throws, and 1 while the boulder rolls. */
+export function laneFill(now: number, m: Monster): number {
+  if (!m.hurl) return 0;
+  const u = heaveWindup(now, m);
+  return u < 0 ? 1 : u;
+}
+
+/** Which of its 4 frames a boulder `at` tiles down its lane shows (a quarter turn every BOULDER_TURN tiles). */
+export const BOULDER_TURN = 0.4;
+export const boulderFrame = (at: number) => (Number.isFinite(at) && at > 0 ? Math.floor(at / BOULDER_TURN) % 4 : 0);
+
+/** Thrown down from overhead, it reaches the lane within this many tiles of its hurler's feet. */
+const DROP = 0.8;
+
+/**
+ * Where a hurler's boulder is `now` and how it looks: (x, y) on the ground, `lift` tiles over it (held overhead while
+ * it heaves, rising a little; falling to the lane as it is thrown), its scale on the sprite and its roll frame.
+ * Null when it has none.
+ */
+export function boulderAt(now: number, m: Monster): { x: number; y: number; lift: number; scale: number; frame: number } | null {
+  const L = m.hurl;
+  if (!L) return null;
+  const top = m.size * 0.95;
+  const u = heaveWindup(now, m);
+  if (u >= 0) {
+    // lifted overhead and pressed up: it grows into its full size by the throw
+    const e = 1 - (1 - u) * (1 - u);
+    return { x: m.x + (m.face || 1) * 0.08 * m.size, y: m.y + 0.04, lift: top + 0.25 * e, scale: 0.85 + 0.3 * e, frame: 0 };
+  }
+  const at = L.at;
+  const lift = at < DROP ? (top + 0.25) * (1 - at / DROP) : Math.abs(Math.sin((at / BOULDER_TURN) * Math.PI)) * 0.04;
+  return { x: L.x0 + L.ux * at, y: L.y0 + L.uy * at, lift, scale: 1.18, frame: boulderFrame(at) };
+}
+
 /** '#rrggbb' + alpha -> rgba(). */
 function rgba(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
@@ -111,6 +145,7 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
         }
       }
     }
+    if (m.hurl) drawLane(ctx, s, t, laneFill(now, m), m.hurl, host);
     if (m.leapOff !== undefined && m.leapX !== undefined && host.inView(m.leapX, m.leapY!)) {
       const fill = markFill(now, m);
       const pulse = markPulse(t, fill);
@@ -144,4 +179,78 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
     }
   }
   ctx.restore();
+}
+
+/**
+ * A boulder's lane: a stripe from the hurler's feet to the lane's end, filling from its feet as it heaves, with a
+ * dashed rim and chevrons marching the way it will roll; once thrown, only the stretch still ahead of it shows.
+ */
+function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: number, L: Lane, host: GroundHost) {
+  const ex = L.x0 + L.ux * L.len;
+  const ey = L.y0 + L.uy * L.len;
+  if (!host.inView(L.x0, L.y0) && !host.inView(ex, ey) && !host.inView((L.x0 + ex) / 2, (L.y0 + ey) / 2)) return;
+  const head = Math.min(L.len, L.at);
+  if (L.len - head < 0.05) return;
+  const W = HURL_HALF;
+  // a point `a` tiles down the lane and `o` tiles to its side, on the ground layer
+  const P = (a: number, o: number) => host.toScreen(L.x0 + L.ux * a - L.uy * o, L.y0 + L.uy * a + L.ux * o);
+  const quad = (a0: number, a1: number, w: number) => {
+    const [x1, y1] = P(a0, w);
+    const [x2, y2] = P(a1, w);
+    const [x3, y3] = P(a1, -w);
+    const [x4, y4] = P(a0, -w);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x3, y3);
+    ctx.lineTo(x4, y4);
+    ctx.closePath();
+  };
+  const pulse = markPulse(t, fill);
+  // the whole lane ahead, faintly; the part filled so far (all of it once thrown)
+  ctx.fillStyle = rgba(MARK_FILL, 0.1 + 0.08 * pulse);
+  quad(head, L.len, W);
+  ctx.fill();
+  const to = fill < 1 ? Math.max(head, L.len * fill) : L.len;
+  if (to > head) {
+    ctx.fillStyle = rgba(MARK_FILL, 0.2 + 0.16 * fill);
+    quad(head, to, W);
+    ctx.fill();
+  }
+  // the rims, dashes marching down the lane
+  ctx.strokeStyle = rgba(MARK_RIM, 0.7 + 0.3 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.07);
+  ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
+  ctx.lineDashOffset = -t * s * 1.6;
+  for (const o of [W, -W]) {
+    const [ax, ay] = P(head, o);
+    const [bx, by] = P(L.len, o);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // chevrons pointing the way it rolls, sliding along; and a bar where it breaks up
+  ctx.strokeStyle = rgba(MARK_RIM, 0.45 + 0.45 * fill);
+  ctx.lineWidth = Math.max(1.5, s * 0.06);
+  const gap = 0.9;
+  for (let a = head + 0.35 + ((t * 1.8) % gap); a < L.len - 0.15; a += gap) {
+    const [x1, y1] = P(a - 0.22, W * 0.6);
+    const [x2, y2] = P(a + 0.08, 0);
+    const [x3, y3] = P(a - 0.22, -W * 0.6);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x3, y3);
+    ctx.stroke();
+  }
+  const [x1, y1] = P(L.len, W);
+  const [x2, y2] = P(L.len, -W);
+  ctx.strokeStyle = rgba(MARK_RIM, 0.75 + 0.25 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
 }

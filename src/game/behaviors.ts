@@ -1,6 +1,6 @@
 import { dist } from '../core/util';
 import { eliteOnHit } from './elites';
-import type { Ember, Game, Monster, Ref } from './game';
+import type { Ember, Game, Lane, Monster, Ref } from './game';
 
 /**
  * Monster behaviours (MonsterDef.behavior), all runtime only:
@@ -21,7 +21,12 @@ import type { Ember, Game, Monster, Ref } from './game';
  *   EMBER_KINDLE, then burns whoever stands in it (EMBER_MUL of a blow every EMBER_TICK) until EMBER_LIFE. Every
  *   DART_CD, right after a swing, it darts through its quarry to the far side, laying a line of embers under its feet:
  *   step off before they catch. Its embers go out when it dies.
- * Adventurers (and companions below) read the ground too: most step out of a mark or off embers (sidestep).
+ * - hurl (Monsters 5.1): every HURL_CD in a fight it heaves a boulder overhead for HURL_WIND while a lane lights up on
+ *   the ground, from its feet through the spot where its quarry stands and HURL_PAST beyond (never through a wall or
+ *   into town, never down a lane its quarry has no room to step out of). Then the boulder rolls down the lane at
+ *   HURL_SPEED: whoever is still in it is struck once for HURL_MUL of a blow. Step out to the side (backing away along
+ *   the lane does not help). It stands still while it heaves and follows through for HURL_REST after the throw.
+ * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
 export const PACK_RANGE = 7;
@@ -68,6 +73,23 @@ export const dartSpeed = (m: Monster) => Math.max(3.5, Math.min(6, m.def.speed *
 export const DART_MAX = 1.2;
 /** How far to the side of its quarry a dart passes (tiles): the embers still lie under its feet. */
 export const DART_SIDE = 0.25;
+export const HURL_CD = 8;
+export const HURL_FIRST = 2;
+/** The farthest quarry it hurls at (tiles). */
+export const HURL_RANGE = 7;
+/** Heaving the boulder overhead: the lane fills (seconds). */
+export const HURL_WIND = 1.2;
+/** The boulder's pace down the lane (tiles/s). */
+export const HURL_SPEED = 6.5;
+/** How far past its quarry's spot the lane runs, and the longest and shortest lanes (tiles). */
+export const HURL_PAST = 3;
+export const HURL_LEN = 9;
+export const HURL_MIN = 1.5;
+/** Half the lane's width: the boulder strikes whoever stands this close to its path (tiles). */
+export const HURL_HALF = 0.55;
+export const HURL_MUL = 1.5;
+/** The follow-through after the throw: no step, no swing (seconds). */
+export const HURL_REST = 0.5;
 /** Share of the marks and embers an adventurer notices in time (they step out); the rest catch them. */
 export const SIDESTEP_WITS = 0.75;
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
@@ -259,6 +281,7 @@ export function springAmbush(g: Game, m: Monster, ref: Ref) {
 export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): boolean {
   const b = m.def.behavior;
   if (b === 'leap') return leapTick(g, m);
+  if (b === 'hurl') return hurlTick(g, m);
   if (b === 'scorch') return scorchTick(g, m, dt);
   if (b === 'mend') return mendTick(g, m);
   if (b === 'burrow') return burrowTick(g, m, dt);
@@ -320,9 +343,9 @@ function markHazard(g: Game, m: Monster) {
   listed = null;
 }
 
-const hasHazard = (m: Monster) => !m.dead && (m.leapOff !== undefined || !!m.embers?.length);
+const hasHazard = (m: Monster) => !m.dead && (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined);
 
-/** The monsters of the current world with a leap mark or embers on the ground (cached for the moment). */
+/** The monsters of the current world with a leap mark, a boulder lane or embers on the ground (cached for the moment). */
 export function hazardMonsters(g: Game): readonly Monster[] {
   const s = HAZARDS.get(g.world);
   if (!s || !s.size) return NONE;
@@ -566,6 +589,149 @@ function scorchTick(g: Game, m: Monster, dt: number): boolean {
   return false;
 }
 
+// ---- hurl
+/** Heaving a boulder overhead, or its boulder still rolling down its lane. */
+export const hurling = (m: Monster) => m.hurl !== undefined;
+
+/** How far through its heave a hurler is (0 just lifted .. 1 it throws), or -1 when no boulder is overhead. */
+export function heaveWindup(now: number, m: Monster): number {
+  const L = m.hurl;
+  if (!L || now >= L.off) return -1;
+  return Math.max(0, Math.min(1, 1 - (L.off - now) / HURL_WIND));
+}
+
+/** Distance from (x, y) to the part of a lane still ahead of its boulder (Infinity once the boulder has passed). */
+export function laneDist(L: Lane, x: number, y: number): number {
+  const px = x - L.x0;
+  const py = y - L.y0;
+  const along = px * L.ux + py * L.uy;
+  if (along < L.at - HURL_HALF) return Infinity;
+  const c = Math.max(L.at, Math.min(L.len, along));
+  return Math.hypot(px - L.ux * c, py - L.uy * c);
+}
+
+/** Is (x, y) in a boulder's lane, ahead of the boulder (within `pad` more of it)? */
+export function inHurlLane(g: Game, x: number, y: number, pad = 0): boolean {
+  for (const m of hazardMonsters(g)) if (m.hurl && laneDist(m.hurl, x, y) <= HURL_HALF + pad) return true;
+  return false;
+}
+
+/**
+ * The lane a hurler at its spot would send a boulder down at a quarry standing at (tx, ty): from its feet, through
+ * that spot and HURL_PAST beyond, cut short by a wall or the town. Null when the quarry stands behind a wall, the lane
+ * is too short, or the quarry would have no room to step out of it to either side.
+ */
+export function aimLane(g: Game, m: Monster, tx: number, ty: number): Lane | null {
+  const w = g.world;
+  let dx = tx - m.x;
+  let dy = ty - m.y;
+  const d = Math.hypot(dx, dy);
+  if (!Number.isFinite(d)) return null;
+  if (d < 0.05) {
+    dx = m.face || 1;
+    dy = 0;
+  }
+  const n = Math.hypot(dx, dy);
+  const ux = dx / n;
+  const uy = dy / n;
+  const want = Math.min(HURL_LEN, d + HURL_PAST);
+  let len = 0;
+  for (let k = 1; k * 0.25 <= want + 1e-9; k++) {
+    const x = m.x + ux * k * 0.25;
+    const y = m.y + uy * k * 0.25;
+    if (!w.walkable(Math.floor(x), Math.floor(y)) || w.inTown(x, y)) break;
+    len = k * 0.25;
+  }
+  if (len < HURL_MIN || len < d - 0.3) return null;
+  const side = HURL_HALF + 0.5;
+  const open = (k: number) => w.walkable(Math.floor(tx - uy * side * k), Math.floor(ty + ux * side * k));
+  if (!open(1) && !open(-1)) return null;
+  return { x0: m.x, y0: m.y, ux, uy, len, off: g.now + HURL_WIND, at: 0, hit: [] };
+}
+
+function hurlTick(g: Game, m: Monster): boolean {
+  const now = g.now;
+  const L = m.hurl;
+  if (L) {
+    if (now < L.off) {
+      // the boulder overhead, eyes down the lane: no step, no swing
+      m.face = Math.sign(L.ux) || m.face;
+      return true;
+    }
+    roll(g, m, L);
+    return now < L.off + HURL_REST;
+  }
+  if (!m.target) {
+    m.hurlAt = undefined;
+    return false;
+  }
+  if (m.hurlAt === undefined) {
+    m.hurlAt = now + HURL_FIRST;
+    return false;
+  }
+  if (now < m.hurlAt) return false;
+  const t = g.posOf(m.target);
+  if (!t || dist(m.x, m.y, t.x, t.y) > HURL_RANGE || dist(t.x, t.y, m.homeX, m.homeY) > LEASH - 1 || g.world.inTown(t.x, t.y)) return false;
+  const lane = aimLane(g, m, t.x, t.y);
+  if (!lane) {
+    m.hurlAt = now + 1;
+    return false;
+  }
+  m.hurl = lane;
+  m.face = Math.sign(lane.ux) || m.face;
+  m.atkTimer = Math.max(m.atkTimer, HURL_WIND + HURL_REST + 0.3);
+  markHazard(g, m);
+  g.float(m.x, m.y - 1.9 * m.size, 'heaves…', '#ffb36a', false, true);
+  return true;
+}
+
+/** The boulder rolls on: whoever stands by the stretch it covered this frame is struck (once per throw). */
+function roll(g: Game, m: Monster, L: Lane) {
+  const a0 = L.at;
+  const a1 = Math.min(L.len, Math.max(a0, (g.now - L.off) * HURL_SPEED));
+  L.at = a1;
+  const ax = L.x0 + L.ux * a0;
+  const ay = L.y0 + L.uy * a0;
+  const bx = L.x0 + L.ux * a1;
+  const by = L.y0 + L.uy * a1;
+  const r = HURL_HALF;
+  const x0 = Math.min(ax, bx) - r;
+  const x1 = Math.max(ax, bx) + r;
+  const y0 = Math.min(ay, by) - r;
+  const y1 = Math.max(ay, by) + r;
+  const seg = a1 - a0;
+  const hit = victims(g, (x, y) => {
+    if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+    const c = Math.max(0, Math.min(seg, (x - ax) * L.ux + (y - ay) * L.uy));
+    return Math.hypot(x - ax - L.ux * c, y - ay - L.uy * c) <= r;
+  });
+  const dmg = m.dmg * HURL_MUL;
+  let struck = false;
+  for (const ref of hit) {
+    if (L.hit.includes(ref)) continue;
+    L.hit.push(ref);
+    const p = g.posOf(ref);
+    if (p) g.addFx('slam', p.x, p.y, '0.6');
+    g.monsterStrike(m, ref, dmg);
+    struck = true;
+  }
+  if (struck && m.elite) eliteOnHit(m, dmg);
+  if (a1 >= L.len) {
+    m.hurl = undefined;
+    m.hurlAt = g.now + HURL_CD * (m.elite?.atkMul ?? 1);
+    g.addFx('crumble', bx, by, m.color + m.accent);
+  }
+}
+
+/** Its boulder breaks up where it is (overhead or on its way) and its lane is gone: hook for a hurler's death. */
+export function dropBoulder(g: Game, m: Monster) {
+  const L = m.hurl;
+  if (!L) return;
+  m.hurl = undefined;
+  if (g.now < L.off) g.addFx('crumble', m.x, m.y, m.color + m.accent);
+  else g.addFx('crumble', L.x0 + L.ux * L.at, L.y0 + L.uy * L.at, m.color + m.accent);
+}
+
 // ---- reading the ground (adventurers and companions)
 /** A stable 0..1 roll per (who, monster, moment): does `who` notice this mark or ember in time? */
 function noticed(id: string, mid: number, at: number, wits: number): boolean {
@@ -575,7 +741,8 @@ function noticed(id: string, mid: number, at: number, wits: number): boolean {
 }
 
 /**
- * An adventurer (or companion) standing in a leap's mark or on embers it noticed steps out, at `speed` tiles/s.
+ * An adventurer (or companion) standing in a leap's mark, a boulder's lane or on embers it noticed steps out, at
+ * `speed` tiles/s.
  * Returns true when it spent the frame stepping (the caller skips its swing and its path).
  */
 export function sidestep(g: Game, who: { id: string; x: number; y: number }, speed: number, dt: number, wits = SIDESTEP_WITS): boolean {
@@ -585,6 +752,7 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
   let ex = 0;
   let ey = 0;
   let near: Monster | null = null;
+  let lane: Lane | null = null;
   const push = (cx: number, cy: number, r: number) => {
     const d = dist(who.x, who.y, cx, cy);
     const w = (r - d) / r;
@@ -609,23 +777,34 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
         near = m;
       }
     }
+    // a boulder's lane, ahead of the boulder: out to the side, away from its middle line
+    const L = m.hurl;
+    if (L) {
+      const r = HURL_HALF + 0.3;
+      if (laneDist(L, who.x, who.y) < r && noticed(who.id, m.id, L.off, wits)) {
+        const c = Math.max(L.at, Math.min(L.len, (who.x - L.x0) * L.ux + (who.y - L.y0) * L.uy));
+        push(L.x0 + L.ux * c, L.y0 + L.uy * c, r);
+        near = m;
+        lane = L;
+      }
+    }
   }
   if (!near) return false;
   let l = Math.hypot(ex, ey);
   if (l < 1e-3) {
-    // dead centre (or between two pulls): step to one side of the line to the monster
-    const dx = near.x - who.x;
-    const dy = near.y - who.y;
+    // dead centre (or between two pulls): step to one side of the lane, or of the line to the monster
+    const dx = lane ? lane.ux : near.x - who.x;
+    const dy = lane ? lane.uy : near.y - who.y;
     const s = noticed(who.id, near.id, 0, 0.5) ? 1 : -1;
     ex = -dy * s || s;
     ey = dx * s;
     l = Math.hypot(ex, ey);
   }
-  // a wall in the way: slide along it, to whichever side is open
+  // a wall in the way: slide along it, to whichever side is open (out of a lane: the other side)
   const step = speed * dt;
   const ux = ex / l;
   const uy = ey / l;
-  for (const [dx, dy] of [[ux, uy], [-uy, ux], [uy, -ux]]) {
+  for (const [dx, dy] of lane ? [[ux, uy], [-ux, -uy], [-uy, ux], [uy, -ux]] : [[ux, uy], [-uy, ux], [uy, -ux]]) {
     const ox = who.x;
     const oy = who.y;
     g.moveEntity(who, dx * step, dy * step);

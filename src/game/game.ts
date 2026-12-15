@@ -25,7 +25,7 @@ import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
-import { ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, burrowed, darting, initBehavior, inLeapMark, leaping } from './behaviors';
+import { ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, burrowed, darting, dropBoulder, initBehavior, inHurlLane, inLeapMark, leaping } from './behaviors';
 import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
 import { PLACE_REACH, onPlaceFoeDeath, placeAt, placesTick, usePlace } from './places';
 
@@ -109,6 +109,24 @@ export interface Monster {
   dartY?: number;
   dartUntil?: number;
   burnAt?: number;
+  /** Monsters 5.1 (runtime only): a hurler's next hurl, and the lane of the boulder it is heaving or rolling. */
+  hurlAt?: number;
+  hurl?: Lane;
+}
+
+/**
+ * A hurler's boulder (behaviors.ts): its lane runs from (x0, y0) along (ux, uy) for `len` tiles; it is heaved
+ * overhead until `off`, then rolls down the lane (`at`: tiles rolled so far), striking each of `hit` once.
+ */
+export interface Lane {
+  x0: number;
+  y0: number;
+  ux: number;
+  uy: number;
+  len: number;
+  off: number;
+  at: number;
+  hit: Ref[];
 }
 
 /** A scorcher's ember on the ground (behaviors.ts): harmless while it kindles, then it burns until it dies out. */
@@ -585,6 +603,7 @@ export class Game {
   killMonster(m: Monster, killer: Ref) {
     m.dead = true;
     this.addFx('death', m.x, m.y, m.color);
+    if (m.hurl) dropBoulder(this, m);
     if (m.contrib.has('player')) this.emit('sfx', 'kill');
     if (m.spawner >= 0) {
       const sp = this.world.spawners[m.spawner];
@@ -1475,8 +1494,9 @@ export class Game {
         const d = dist(p.x, p.y, m.x, m.y);
         const reach = this.stats.range + 0.3 + m.size * 0.3;
         this.atkTimer -= dt;
-        if (d > reach && (darting(m) || (leaping(m) && !inLeapMark(this, p.x, p.y)))) {
-          // it is coming down (or round) to us: out of its mark, hold the ground rather than walk back in
+        if (d > reach && (darting(m) || (leaping(m) && !inLeapMark(this, p.x, p.y)) || (m.hurl && m.hurl.at < 1.2 && !inHurlLane(this, p.x, p.y, 0.3)))) {
+          // it is coming down (or round) to us, or about to send a boulder from its feet: out of its mark or lane,
+          // hold the ground rather than walk back in
           if (!this.keys.x && !this.keys.y) this.path = [];
         } else if (d > reach) {
           if (!this.path.length || this.r.chance(0.08)) {
