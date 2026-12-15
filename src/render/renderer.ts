@@ -202,9 +202,9 @@ import { campDrawables } from './camps';
 import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
 import { CROFT_NAME } from '../data/homestead';
 import { travelPurpose } from '../game/travel';
-import { activeCaravan, caravanLabel, type Caravan } from '../game/caravans';
-import { CARAVAN_COLOR, CARAVAN_NAME, DROVERS } from '../data/caravans';
-import { caravanSprite } from './caravan';
+import { activeCaravan, caravanLabel, caravanTelegraph, type Caravan } from '../game/caravans';
+import { AMBUSH_COLOR, CARAVAN_COLOR, CARAVAN_NAME, DROVERS } from '../data/caravans';
+import { caravanSprite, drawCaravanGround } from './caravan';
 
 /** Plain text glyphs (not emoji) so they take the role colour over name tags. */
 const ROLE_GLYPH: Record<PartyRole, string> = { warden: '⬢', mender: '✚', striker: '⚔' };
@@ -1138,6 +1138,12 @@ export class Renderer implements Host3D {
     // Monsters 5.0: leap marks and embers (under feet, before anything stands on them)
     const hz = hazardMonsters(g);
     if (hz.length) this.hazardGround(hz, inView);
+    // Caravans 2: an ambush telegraphed ahead of the trade caravan (the brush stirs where its raiders will rise)
+    const cvt = g.delve ? null : caravanTelegraph(g);
+    if (cvt)
+      this.onGround((gc, gs) =>
+        drawCaravanGround(gc, (x, y) => this.worldToScreen(x, y), (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : gs * r * 0.46), gs, cvt, this.t, AMBUSH_COLOR),
+      );
 
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn

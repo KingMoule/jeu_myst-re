@@ -15,6 +15,7 @@ import { travelPurpose } from './travel';
 import { PLACE_REF } from './places';
 import { outpostDoing } from './outpost';
 import { homeDoing } from './homestead';
+import { caravanDoing } from './caravans';
 import { PLACE_VISIT } from '../data/places';
 import { ruinWalkText } from './ruinwalks';
 
@@ -55,6 +56,8 @@ export function activityText(g: Game, a: AgentState): string {
   if (walk) return walk;
   const trip = travelPurpose(g, a.id);
   if (trip) return trip;
+  const guard = caravanDoing(g, a);
+  if (guard) return guard;
   const stockade = outpostDoing(g, a);
   if (stockade) return stockade;
   const visit = homeDoing(g, a);

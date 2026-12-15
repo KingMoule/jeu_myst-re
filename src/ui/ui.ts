@@ -3,6 +3,7 @@ import { UI_SCALES, applyUiScale, uiScale, uiScaleLabel } from './uiscale';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
 import { updateWorldBossHud, worldBossRealmHtml } from './worldboss';
+import { updateCaravanHud } from './caravan';
 import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
 import { dayPhase } from '../render/daylight';
@@ -106,6 +107,7 @@ export class UI {
     </div>
     <div id="rift" class="frame" style="display:none"></div>
     <div id="wboss" class="frame" style="display:none"></div>
+    <div id="cvhud" class="frame" style="display:none"></div>
     <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim fs-xs" id="online" style="text-align:center"></div><div id="season" class="fs-xs" style="text-align:center;cursor:help"></div></div>
     <div id="menubar">
       <button data-open="inv" title="Bags (B)">🎒<span class="k">B</span></button>
@@ -487,6 +489,7 @@ export class UI {
         <div class="dim fs-xs">${ZONES[R.zone].name} · ${Math.round(d)} tiles ${dir} · closes in ${fmtDuration(R.closesAt - g.now)}</div>`;
     } else rb.style.display = 'none';
     updateWorldBossHud(g, $('#wboss'), rb);
+    updateCaravanHud(g, $('#cvhud'), [rb, $('#wboss')]);
     // hotbar
     this.renderHotbar();
     // action text

@@ -27,7 +27,15 @@ export const CARAVAN_LINES = {
   arrive: ['Caravan\'s home safe. Good work, all.', 'Made it back from {zone} with every crate.', 'Paid and fed. Best guard duty all week.', 'Not a crate lost. {zone} goods are in town.'],
   /** An escort (or bystander) when the wagon is plundered ({mobs}, {zone}). */
   plunder: ['We lost the caravan to {mobs}... grab what you can!', 'They tore the wagon apart in {zone}. Crates everywhere.', 'Caravan\'s gone. Should have brought more guards.', 'The {mobs} got the cargo. Next time we hold the line.'],
+  /** A guard when the drovers turn a hard-pressed wagon back for town (Caravans 2). */
+  turn: ['Drovers are turning back! Too many {mobs}.', 'Back to the gate! Keep them off the wheels!', 'We\'re not making {zone} today. Home, and keep together!'],
+  /** A guard when the wagon unloads at Sallowmere Stockade's factor (Caravans 2). */
+  stockade: ['Wagon\'s at {zone}. The factor\'s already counting crates.', 'Unloading at {zone}. Fen goods going on for the ride home.', 'Made the stockade. Half the job done.'],
 };
+
+/** Caravans 2: how near (tiles) the wagon must be for its banner to show, and the colour of a telegraphed ambush. */
+export const CARAVAN_HUD_RANGE = 45;
+export const AMBUSH_COLOR = '#ff8a5a';
 
 /** "Grey Wolf" -> "Grey Wolves", "Ash Golem" -> "Ash Golems" (for the chat). */
 export function plural(name: string): string {

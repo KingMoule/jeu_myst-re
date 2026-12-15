@@ -1363,3 +1363,16 @@
   facades, and the pattern is redrawn: courses 4 rows tall, shingles 4 wide staggered course to course, dark seams,
   each shingle a touch lighter or darker. Still one grey texture for every roof (tinted by vertex colour), no new
   draw calls. Night 2.0f checked off (the stockade's gate lamps, the croft's firelight).
+
+## v0.131.0 — 2026-12-15 — Content: Caravans 2 (local session, built by a subagent)
+- Owner priorities 1, 4 and 5. Extends the v0.127 trade caravans (no second system). Mirefen-bound slots now run the
+  outpost's own road to Sallowmere Stockade (trimmed from the town edge to the gateway, clear of the croft), unload town
+  cargo onto the book as `'caravan'` sell orders and bring fen goods home the same way; buyers' gold leaves through a
+  new `caravan goods` ledger sink. Ambush points stay on wild ground away from town, the stockade and the croft.
+- Each ambush is telegraphed: the wagon halts, rings stir on the ground (`onGround`, 3D and 2D), the zone's pack rises
+  3.5 s later. Below 30% HP on the way out the drovers turn back (half pay, no goods, no goal).
+- The player's pay follows a share: time beside the rolling wagon plus their part of the raiders' damage (15% floor;
+  a full share keeps the old pay). `caravanCoarse` now resolves trips under way and missed musters as arrivals or
+  plunders (pay, deeds, book listings) instead of ending them quietly.
+- A `#cvhud` banner (destination, HP, direction, guards, share, ambush warning) and an optional "Wagon Guard" goal
+  after the stockade goal. No save change; tests/caravans2.test.ts (16). Diag: caravan pay under 1% of faucets.
