@@ -107,8 +107,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   wall faces darken at the foot. Vertex colours only: no extra draw calls, works at every quality level and at night.
 - [x] v0.74.0 — Ambient occlusion 2 (part): trees, big rocks and crystals (decor) shade the ground around them at half a
   wall's weight (`contactShaders` weights 2/1, `cornerShade` interpolates).
-- [ ] Ambient occlusion 3: crease AO inside voxel models (where a column steps in), a soft dark ring under hovering
-  monsters, shade under resource trees (nodes come and go: decal, not baked).
+- [x] vNEXT — Ambient occlusion 3: crease shading inside voxel models (corner voxel counts, `CREASE`, exact greedy
+  merging), wraiths hover in 3D over a soft shade, resource trees shade the ground (decals queued beneath the ground
+  marks, `groundshade.ts`).
 - [x] v0.70.0 — Water polish: shore foam in the water shader (per-world shore depth field, water.ts, no extra draw
   call), ripples as pixel rings (one instanced mesh: fishing spots, catches, fish rising), emissive lava with veins,
   warm lights and embers (zone 3), less sky reflection at night. Extras drop at low adaptive quality.

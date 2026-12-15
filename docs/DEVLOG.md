@@ -990,3 +990,15 @@
 - tests/qa-recent.test.ts: world gen on 4 seeds, an elite camp fight, an hour of adventurers aiding each other, a save
   taken mid-aid, a fresh player → save/load → 6 hours offline. Known, harmless: one zone-4 spawner boxed in by nodes on
   seed 123456.
+
+## vNEXT — 2026-12-14 — Polish: ambient occlusion 3 (local session, built by a subagent)
+- Crease shading inside the voxel models (voxel.ts, vertex colours only): each face corner darkens by how many of the
+  4 voxels just outside it are solid (`CREASE` 0.91/0.84/0.79), so the pillow's depth steps, risers' feet and the
+  silhouette's inner corners (shoulders under the neck, pine tiers, a colossus's terraces) read as carved. Strips
+  merge only while the shading stays uniform (merged quads stay exact), quads split on the diagonal that keeps a lone
+  dark corner alone; grass tufts opt out. Built once per look (merged with the voxel identity fast path).
+- Wraiths really float in 3D (0.15 ± 0.06 tiles) over a soft shade that spreads and fades as they rise; resource trees
+  shade the ground around the trunk (gone with the tree). Both are ground decals queued and drawn in one pass beneath
+  the frame's ground marks (groundshade.ts). Classic 2D unchanged.
+- Cost: triangles +7–12% per scene (pines +32%, big monsters +26%, characters +2%), no measurable change in a synced
+  frame bench; shades +0.1–0.3 ms, no extra draw calls. tests/ao3.test.ts.
