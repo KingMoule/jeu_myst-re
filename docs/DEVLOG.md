@@ -1044,3 +1044,13 @@
   with drawImage (`Renderer.outlinedText`); the atlas starts over when it is full or the zoom changes the font. Busy
   scene profile: label work (flushLabels + text calls + copies) ~66 → ~49 ms/s. A first try with one small canvas per
   tag cost as much as the text itself (each small source is uploaded on its own).
+
+## vNEXT — 2026-12-14 — Performance: catch-up perf 3e, part 2 (local session, built by a subagent)
+- Follow-up to v0.100.0's pass: more of the offline catch-up stops allocating. Recipe picks use a cached best-first
+  order and check flags per adventurer (no sort, no market checks that cannot fail); known recipes are re-validated by
+  xp band; belief drift skips unchanged writes; `tradeAtPost` uses hash-table need records, finds stale listings once
+  per market instant and caches listing facts; the order book caches each material's best bid and ask and keeps its
+  index when no order expired; the average-price memo survives clock steps that leave the window unchanged; festival
+  lookups return early outside festival hours.
+- Simhash unchanged against main (90067db0…); tests/perf3e.test.ts checks every rewrite against the old formulation.
+  Catch-up ~18% faster than v0.102.0 (median 4.87 s → 3.97 s on the simhash run, 132 adventurers).

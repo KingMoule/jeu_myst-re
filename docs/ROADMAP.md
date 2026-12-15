@@ -263,6 +263,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.104.0 — Render perf 5b: name tags are drawn once into a shelf-packed atlas canvas (by font, colour and text) and
   copied with drawImage (`outlinedText`, `ATLAS`): label work in a busy view ~66 → ~49 ms/s. Separate small canvases
   were tried first and cost as much as the text itself (one upload per source).
+- [x] vNEXT — Perf 3e (follow-up to v0.100.0): recipe picks from a cached best-first order, known recipes by xp band,
+  allocation-free tradeAtPost (belief drift, need records, stale listings, listing facts), order book best bid/ask
+  cache and index kept on no expiry, avgPrice memo across steps, festival early-out: simhash unchanged, catch-up ~18%
+  faster than v0.102.0. Next (3f): the kill path (rewardAgentKill/addXp/makeItem), merchants.onTrade, guilds.coarse.
 - [ ] Render perf 5c: floating combat numbers and badges through the same atlas; updateMatrixWorld (~1.5%).
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
