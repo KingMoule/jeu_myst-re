@@ -898,3 +898,8 @@
   `--vh`/`--vw` (`calc(1vh / var(--uiz))`, set on :root): a panel capped at 80% of the window stays at 80%. Tooltips
   and the context menu convert pointer positions into the zoomed units (`uiScale()`). Checked headless at 130% with
   the bags and character open and a tooltip shown; tests guard the CSS (no raw viewport units left).
+
+## v0.87.0 — 2026-12-14 — Polish: rarity pips (local session)
+- Owner priority 2 (UI/UX, accessibility). Every item cell (bags, equipment, stash, market) shows its rarity as
+  pips in the top-right corner, one per step above Common (Uncommon • … Mythic •••••), tinted like the rarity but
+  readable by count alone; the ilvl stays top-left. CSS only (`.cell.rN::after`), tested against the stylesheet.
