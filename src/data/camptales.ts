@@ -76,3 +76,18 @@ export const FIRE_TRADE_LINES = [
   "{s}, I'll take {q} {mat} off your hands. {gold}g, and not a copper more.",
   'Deal. {q} {mat} for {gold}g. Cheaper than the post, {s}.',
 ];
+
+/**
+ * Campfire barter (game/campbarter.ts): a camper's word after the player bought from them ({mat}, {q}, {gold}, {p} the
+ * player) or sold to them. Said once per camper per fire, on the trade itself.
+ */
+export const BARTER_SOLD_LINES = [
+  'Sold {p} {q} {mat} by the fire, {gold}g. Lighter pack for the road.',
+  '{q} {mat} to {p} for {gold}g. Good trade, warm hands.',
+  '{p} bought {q} {mat} off me at the fire. {gold}g in my purse for the morning.',
+];
+export const BARTER_BOUGHT_LINES = [
+  'Took {q} {mat} off {p} at the fire for {gold}g. Saves me the walk to the post.',
+  '{p} had {mat} to spare. {q} for {gold}g, fair by firelight.',
+  'Bought {q} {mat} from {p} by the fire, {gold}g. Just what I was short of.',
+];
