@@ -194,6 +194,15 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'cur_mireshell', name: 'Spiral Mireshell', icon: '🐌', tier: 2, baseValue: 48, color: '#8ac07a', desc: 'A snail shell no bigger than a fingernail, wound three times tighter than any snail should manage, grown into mirewort roots.' },
   { id: 'cur_smoulderdown', name: 'Smoulderdown Seedhead', icon: '🎇', tier: 3, baseValue: 90, color: '#ff6a3a', desc: 'An emberthistle seedhead that never stopped smouldering. It is warm in the hand and has not burnt anything yet.' },
   { id: 'cur_glassbell', name: 'Glass Rimebell', icon: '🎐', tier: 4, baseValue: 170, color: '#bcd8ff', desc: 'A rimebell flower frozen through and never thawed. Tap it with a fingernail and it rings a clear, cold note.' },
+  // Gathering 3: the curios of the rows and the warrens (data/lore.ts FIELD_LORES)
+  { id: 'cur_rootdoll', name: 'Rootling Doll', icon: '🧸', tier: 1, baseValue: 24, color: '#d0704a', desc: 'A hearthroot that grew into the shape of a little person, arms folded. Field hands leave one on the sill for a good year.' },
+  { id: 'cur_silverear', name: 'Silver Ear', icon: '🌾', tier: 2, baseValue: 48, color: '#dcdcec', desc: 'An ear of moonbarley whose every grain came up silver. It rattles like coins and shines brightest at new moon.' },
+  { id: 'cur_warmpod', name: 'Hearthwarm Pod', icon: '🌶️', tier: 3, baseValue: 90, color: '#ff5a2a', desc: 'A cinderpepper pod that has never cooled. Kept in a pocket through winter, it keeps the hand that holds it warm.' },
+  { id: 'cur_iceheart', name: 'Iceheart Gourd', icon: '🧊', tier: 4, baseValue: 170, color: '#9ee0ff', desc: 'A frostgourd no bigger than a fist, clear as ice right through. Something small and blue turns slowly at its heart.' },
+  { id: 'cur_quillcrown', name: 'Quill Crown', icon: '👑', tier: 1, baseValue: 24, color: '#c8a86a', desc: 'Shed thistlehog quills woven into a tiny crown, far too neat for any paw. Nobody knows who makes them.' },
+  { id: 'cur_volehoard', name: "Mirevole's Hoard", icon: '👝', tier: 2, baseValue: 48, color: '#b0a060', desc: 'A moss pouch a mirevole filled with its treasures: a button, two bright beads, a bent nail and a tooth of something big.' },
+  { id: 'cur_cinderwhisker', name: 'Cinder Whisker', icon: '🔥', tier: 3, baseValue: 90, color: '#ff8a3a', desc: 'A smoulderfox whisker that still glows at the tip. Lay it on kindling and it will not light it: it only watches.' },
+  { id: 'cur_rimeegg', name: 'Rime Egg', icon: '🥚', tier: 4, baseValue: 170, color: '#e8f4ff', desc: 'A rimeowl egg turned wholly to frost and never hatched. Hold it to the light and a feathered shadow stirs inside.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));

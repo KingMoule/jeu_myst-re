@@ -55,7 +55,8 @@ import { levelForXp } from '../data/skills';
 import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
 import { FRIEND, GIFT_COOLDOWN, GIFT_MIN, affinity } from './bonds';
 import type { Game } from './game';
-import { growth } from './farming';
+import { growth, rollHarvest, sownAt } from './farming';
+import { cropLore, playerFieldLore } from './lore';
 import { free } from './hunters';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { avgPrice, bestBid, placeOrder } from './market';
@@ -888,7 +889,7 @@ export function sowBed(g: Game, i: number, seedId: string, nowMs = g.wallClock()
   settleHive(h, nowMs);
   takeForBuild(g, seedId, 1);
   while (beds.length <= i) beds.push(null);
-  beds[i] = { crop: c.id, at: nowMs };
+  beds[i] = { crop: c.id, at: sownAt(g, c, nowMs) };
   g.addXp('cultivation', Math.round(c.xp * 0.1));
   g.emit('inv');
   g.emit('homestead');
@@ -911,14 +912,14 @@ export function harvestBed(g: Game, i: number, nowMs = g.wallClock()): number {
   const c = CROP[p.crop];
   if (!c) return ((h.garden![i] = null), 0);
   if (growth(p, nowMs) < 1) return 0;
-  const bonus = g.r.chance(Math.min(0.5, (g.level('cultivation') - c.level) * 0.02)) ? 1 : 0;
-  const q = g.r.int(c.yield[0], c.yield[1]) + bonus;
+  const hv = rollHarvest(g, c);
+  const q = hv.q;
   if (!canAddMat(g.p.inv, c.id, q)) return (g.toast('Your bags are full!', '#ff7070'), 0);
   addMat(g.p.inv, c.id, q);
   settleHive(h, nowMs);
   h.garden![i] = null;
   let seed = 0;
-  if (g.r.chance(c.seedBack) && canAddMat(g.p.inv, c.seed, 1)) {
+  if (g.r.chance(hv.seedBack) && canAddMat(g.p.inv, c.seed, 1)) {
     addMat(g.p.inv, c.seed, 1);
     seed = 1;
   }
@@ -927,7 +928,8 @@ export function harvestBed(g: Game, i: number, nowMs = g.wallClock()): number {
   const cr = croftOf(g);
   const b = GARDEN_BEDS[i];
   if (cr) g.float(cr.bx + b.x + 0.5, cr.by + b.y - 0.2, `+${q} ${c.name}${seed ? ' +1 seed' : ''}`, MAT[c.id].color);
-  g.addXp('cultivation', c.xp);
+  g.addXp('cultivation', hv.xp);
+  playerFieldLore(g, cropLore(c.id), 1, cr ? cr.bx + b.x : g.p.x, cr ? cr.by + b.y : g.p.y);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('homestead');

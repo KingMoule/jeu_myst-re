@@ -40,7 +40,7 @@ import {
   takeMat,
   trophyEarned,
 } from '../game/homestead';
-import { LORE_BY_CURIO, LORE_COLOR, LORE_SKILLS, SET_NAMES, SHELF_SLOTS } from '../data/lore';
+import { LORE_BY_CURIO, LORE_COLOR, SET_NAMES, SHELF_SKILLS, SHELF_SLOTS } from '../data/lore';
 import { SKILL_BY_ID } from '../data/skills';
 import { countMat } from '../game/inventory';
 import { setBonusLine, setComplete, setCurios, setOnShelf, shelfBlock, shelfOf, shelfSlots, takeFromShelf } from '../game/lore';
@@ -169,7 +169,7 @@ function curiosHtml(g: Game): string {
   const shelf = shelfOf(g.s);
   const slots = shelfSlots(g.s);
   const found = new Set(g.p.lore?.found ?? []);
-  const rows = LORE_SKILLS.map((skill) => {
+  const rows = SHELF_SKILLS.map((skill) => {
     const done = setComplete(g.s, skill);
     const head = `<div style="margin:8px 0 2px;color:${done ? LORE_COLOR : '#cfc6b0'}">${SKILL_BY_ID[skill].icon} ${SET_NAMES[skill]} <span class="${done ? '' : 'dim '}fs-xs">· ${done ? `complete: ${setBonusLine(skill)}` : `all four: ${setBonusLine(skill)}`}</span></div>`;
     const items = setCurios(skill)
@@ -193,7 +193,7 @@ function curiosHtml(g: Game): string {
       .join('');
     return head + items;
   }).join('');
-  return `<div class="dim fs-xs" style="margin-bottom:6px">${shelf.length}/${slots} on the shelf${slots < SHELF_SLOTS[STRUCT_MAX] ? ` (${SHELF_SLOTS[lv + 1]} with the next stage of the wall)` : ''}. Curios turn up while gathering; each trade's four curios on the shelf make its gathering a little faster and its lessons land a little better. Visitors notice them.</div>${rows}`;
+  return `<div class="dim fs-xs" style="margin-bottom:6px">${shelf.length}/${slots} on the shelf${slots < SHELF_SLOTS[STRUCT_MAX] ? ` (${SHELF_SLOTS[lv + 1]} with the next stage of the wall)` : ''}. Curios turn up while gathering, in the crop rows and in your snares; each trade's four curios on the shelf give that trade a small lasting bonus. Visitors notice them.</div>${rows}`;
 }
 
 function gardenHtml(g: Game): string {

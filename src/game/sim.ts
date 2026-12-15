@@ -39,7 +39,7 @@ import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
 import { COLLECTOR_SHARE, CURIO_IDS, isCurio } from '../data/lore';
-import { agentHarvest, curioWants } from './lore';
+import { agentFieldFind, agentHarvest, cropLore, curioWants, warrenLore } from './lore';
 import { agentPickCrop, agentTendYield } from './farming';
 import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
@@ -180,6 +180,8 @@ export interface KnownRecipes {
   inStart: Int32Array;
   inMat: Int32Array;
   inQty: Float64Array;
+  /** Gathering 3 (perf): each of `mats`' position in it (see pickRecipe's `again`). */
+  matAt: Map<string, number>;
 }
 const knownCache = new WeakMap<AgentState, KnownRecipes>();
 /** The last adventurer asked about and their entry (perf 3e: the offline crafting loop asks for one many times running). */
@@ -192,6 +194,13 @@ const CHECK_DISH = 2;
 let recipePass = new Uint8Array(RECIPES.length);
 /** pickRecipe's bag quantities of the known recipes' input materials (perf 3f). */
 let bagHas = new Float64Array(64);
+/**
+ * Gathering 3 (perf): whose bag `bagHas` was last read for (the adventurer and their known list), and the material recipe
+ * they crafted since, if that is all that happened (the offline crafting loop: see pickRecipe's `again`).
+ */
+let bagHasOf: AgentState | undefined;
+let bagHasK: KnownRecipes | undefined;
+let craftedSince: Recipe | null = null;
 /**
  * Perf 3e: an empty record kept by V8 as a hash table (see rebuildBeliefs). tradeAtPost's needs and price limits get a
  * different mix of material keys on every visit; an ordinary `{}` walks a new hidden-class transition for each key
@@ -345,9 +354,11 @@ function rebuildBeliefs(a: AgentState) {
  * the same list sorted best first. Perf 3c: rebuilt only when a crafting level or a patron secret changes. Shared
  * arrays: don't mutate them.
  */
-export function knownRecipes(a: AgentState): KnownRecipes {
+export function knownRecipes(a: AgentState, again = false): KnownRecipes {
   const c = a === lastKnownAgent ? lastKnown : knownCache.get(a);
-  if (c && stillKnown(a, c)) {
+  // (Gathering 3, perf: `again`, the caller asked for this adventurer just before and has only crafted since, which
+  // never moves a patron's standing (only contract hand-ins do, contracts.ts agentRep): the standings are not re-read)
+  if (c && stillKnown(a, c, again && a === lastKnownAgent)) {
     lastKnownAgent = a;
     lastKnown = c;
     return c;
@@ -379,7 +390,7 @@ export function knownRecipes(a: AgentState): KnownRecipes {
     }
   }
   inStart[list.length] = inMat.length;
-  const e: KnownRecipes = { key, lo, hi, list, sorted: order.map((i) => list[i]), order, check, gifts, sbAt: -1, mats, inStart, inMat: Int32Array.from(inMat), inQty: Float64Array.from(inQty) };
+  const e: KnownRecipes = { key, lo, hi, list, sorted: order.map((i) => list[i]), order, check, gifts, sbAt: -1, mats, inStart, inMat: Int32Array.from(inMat), inQty: Float64Array.from(inQty), matAt };
   knownCache.set(a, e);
   lastKnownAgent = a;
   lastKnown = e;
@@ -484,13 +495,14 @@ function stockPlan(sorted: Recipe[], sb: Recipe | undefined, brew: boolean): Sto
   return p;
 }
 /** Are the levels and standings a cached entry was built from unchanged (perf 3e: without building a new key)? */
-function stillKnown(a: AgentState, c: KnownRecipes): boolean {
+function stillKnown(a: AgentState, c: KnownRecipes, levelsOnly = false): boolean {
   const n = RECIPE_SKILLS.length;
   for (let i = 0; i < n; i++) {
     const x = a.xp[RECIPE_SKILLS[i]];
     // inside the cached level's xp band the level is the same (cheaper than levelForXp's binary search)
     if (!(x >= c.lo[i] && x < c.hi[i]) && lv(a, RECIPE_SKILLS[i]) !== c.key[i]) return false;
   }
+  if (levelsOnly) return true;
   for (let j = 0; j < PATRON_RECIPES.length; j++) if ((agentKnowsRecipe(a, PATRON_RECIPES[j]) ? 1 : 0) !== c.key[n + j]) return false;
   return true;
 }
@@ -1388,17 +1400,31 @@ export class Sim {
     a.task = { kind: 'idle', until: now + this.r.range(30, 120), tx: t[0], ty: t[1] };
   }
 
-  private pickRecipe(a: AgentState): Recipe | null {
+  /** `again`: the offline crafting loop's next pick for the same adventurer (see knownRecipes). */
+  private pickRecipe(a: AgentState, again = false): Recipe | null {
     // only the recipes their levels and standing allow (cached per adventurer, perf 3c), in RECIPES order: the checks
     // below roll dice, so they run on the same recipes in the same order as a full scan would
-    const k = knownRecipes(a);
+    const k = knownRecipes(a, again);
     const list = k.list;
     if (recipePass.length < list.length) recipePass = new Uint8Array(list.length);
     // (perf 3f: what the bag holds of each input material, read once; the checks below change nothing in the bag)
     const mats = k.mats;
     if (bagHas.length < mats.length) bagHas = new Float64Array(mats.length * 2);
     const bag = a.bag;
-    for (let j = 0; j < mats.length; j++) bagHas[j] = bag[mats[j]] ?? 0;
+    const done = again ? craftedSince : null;
+    craftedSince = null;
+    if (done && bagHasOf === a && bagHasK === k) {
+      // Gathering 3 (perf): the same bag as the last pick but for one material craft (craftOnce: its inputs out, its
+      // output in, nothing else of the bag touched): only those are read again
+      for (const x of done.inputs) {
+        const j = k.matAt.get(x.id);
+        if (j !== undefined) bagHas[j] = bag[x.id] ?? 0;
+      }
+      const j = k.matAt.get(done.outMat!.id);
+      if (j !== undefined) bagHas[j] = bag[done.outMat!.id] ?? 0;
+    } else for (let j = 0; j < mats.length; j++) bagHas[j] = bag[mats[j]] ?? 0;
+    bagHasOf = a;
+    bagHasK = k;
     const { inStart, inMat, inQty } = k;
     let n = 0;
     for (let i = 0; i < list.length; i++) {
@@ -1612,6 +1638,7 @@ export class Sim {
     }
     a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
     this.addXp(a, 'cultivation', y.xp);
+    agentFieldFind(this.g, a, cropLore(y.crop.id), y.qty, true);
     // now and then a break for the packed pie
     if ((a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.03) && --a.bag.food_harvestpie <= 0) delete a.bag.food_harvestpie;
     if (this.r.chance(0.08)) this.chat(a, 'harvest', { qty: y.qty, crop: y.crop.name });
@@ -1671,6 +1698,7 @@ export class Sim {
     rt.timer = 0;
     if (y.qty <= 0 && y.rare <= 0) return;
     this.addXp(a, 'trapping', y.xp);
+    agentFieldFind(this.g, a, warrenLore(y.tier.tier), y.qty + y.rare, true);
     if (y.rare > 0) {
       this.recordDeed(a, `Snared a ${y.tier.rareCritter}.`);
       if (this.r.chance(0.5)) this.chat(a, 'traprare', { critter: y.tier.rareCritter, good: MAT[y.tier.rareGood].name });
@@ -2021,12 +2049,11 @@ export class Sim {
     curioWants(a, needs);
     // sell surplus
     // (perf 3d: the bag as it was before selling, without Object.entries' array per material)
-    const bagMats: string[] = [];
+    // (Gathering 3, perf: the key list rather than for-in, which re-checks every key of these dictionary-mode records;
+    // the same keys in the same order)
+    const bagMats = Object.keys(a.bag);
     const bagQty: number[] = [];
-    for (const mat in a.bag) {
-      bagMats.push(mat);
-      bagQty.push(a.bag[mat]);
-    }
+    for (let bi = 0; bi < bagMats.length; bi++) bagQty.push(a.bag[bagMats[bi]]);
     for (let bi = 0; bi < bagMats.length; bi++) {
       const mat = bagMats[bi];
       const q = bagQty[bi];
@@ -2059,8 +2086,10 @@ export class Sim {
         else if (ask.owner !== 'player' && price < ask.price * 0.97) this.bonds.onUndercut(ask.owner, a);
       }
     }
-    // buy needs
-    for (const mat in needs) {
+    // buy needs (Gathering 3, perf: the key list, as above; nothing below adds to or takes from `needs`)
+    const needMats = Object.keys(needs);
+    for (let ni = 0; ni < needMats.length; ni++) {
+      const mat = needMats[ni];
       const want = needs[mat];
       const have = a.bag[mat] ?? 0;
       const qty = want - have;
@@ -2492,10 +2521,14 @@ export class Sim {
     } else if (roll < fightW + craftW) {
       this.agentEnchantTick(a);
       let n = Math.floor(dt / 3);
+      let again = false;
       while (n-- > 0) {
-        const rcp = this.pickRecipe(a);
+        const rcp = this.pickRecipe(a, again);
         if (!rcp) break;
         this.craftOnce(a, rcp);
+        again = true;
+        // a material craft only moves its inputs and output in the bag; gear may be equipped, sold or broken down
+        craftedSince = rcp.outMat ? rcp : null;
       }
     } else if ((p === 'gatherer' || p === 'casual') && this.r.chance(0.12 * this.farmPull(a))) {
       const y = agentTendYield(lv(a, 'cultivation'), dt * this.r.range(0.5, 0.9), this.r.next(), this.cropFor(a));
@@ -2508,6 +2541,7 @@ export class Sim {
       }
       a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
       this.addXp(a, 'cultivation', y.xp);
+      agentFieldFind(this.g, a, cropLore(y.crop.id), y.qty, false);
       // a long day in the rows: the packed pie is lunch
       if ((a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.5) && --a.bag.food_harvestpie <= 0) delete a.bag.food_harvestpie;
     } else if ((p === 'gatherer' || p === 'hunter') && this.r.chance(0.08)) {
@@ -2517,6 +2551,7 @@ export class Sim {
       if (charm) (a.bag[rg]--, a.bag[rg] <= 0 && delete a.bag[rg]);
       const y = agentTrapLine(a.bag, lv(a, 'trapping'), dt * this.r.range(0.4, 0.8) * (charm ? 1.1 : 1), this.r);
       this.addXp(a, 'trapping', y.xp);
+      agentFieldFind(this.g, a, warrenLore(y.tier.tier), y.qty + y.rare, false);
     } else {
       const s = this.r.chance(0.45) ? seasonSkill(this.g) : this.r.pick(GATHER_SKILLS);
       const lvl = lv(a, s);

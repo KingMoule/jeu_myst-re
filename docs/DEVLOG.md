@@ -1551,3 +1551,16 @@
   "Keeper of the Skep" after the Kitchen Garden.
 - Gate stall sales are told at the post (from the real sale); a friendly adventurer may stay the night at the croft.
   Optional save fields repaired by migrate, no version bump. tests/homestead3.test.ts.
+
+## v0.144.0 — 2026-12-15 — Content: Gathering 3, lore for the field and the snares (local session, built by a subagent)
+- Owner priorities 1 and 3. Cultivation and Trapping keep lore like the gathering trades: each crop counts its harvests
+  (field and croft garden), each kind of warren its catches. Ranks come sooner than for gathering (8/30/90/240 harvests;
+  25/100/300/800 catches), each with a small perk for that kind: a head start for seeds (the plot timer starts partway,
+  no new saved field), an extra crop, seeds back; rarer critters, an extra good, more xp.
+- Eight new curios turn up in the rows and the snares with the same stateless roll and bad-luck protection. They hang
+  on a third plank of the curio shelf (24 slots at the biggest wall) with two new set bonuses; adventurers who farm and
+  trap find and trade them on their own RNG stream. The Lore tab, the shelf panel, warren hover and seed hints show it.
+- Performance: an exact pass on offline catch-up (price views refresh only what changed, repeat recipe picks skip work,
+  trade visits walk key lists): ~3–4% faster with an identical simhash. The ≤3.7 s goal is not reached (Perf 4b item).
+- Fix: a camper who logs off now lets go of the road camp. No save version bump. tests/gathering3.test.ts,
+  tests/perf4.test.ts.

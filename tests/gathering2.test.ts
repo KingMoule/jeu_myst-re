@@ -104,7 +104,9 @@ describe('Gathering 2: lore and curios', () => {
   it('gives every gathering node kind a lore and an original curio that is never an ingredient', () => {
     const gatherNodes = NODE_DEFS.filter((d) => LORE_SKILLS.includes(d.skill));
     expect(LORES.map((l) => l.node).sort()).toEqual(gatherNodes.map((d) => d.id).sort());
-    expect(new Set(CURIO_IDS).size).toBe(LORES.length);
+    // (Gathering 3 put the crops' and warrens' curios after these: tests/gathering3.test.ts)
+    expect(new Set(LORES.map((l) => l.curio)).size).toBe(LORES.length);
+    expect(CURIO_IDS.slice(0, LORES.length)).toEqual(LORES.map((l) => l.curio));
     for (const l of LORES) {
       const c = MAT[l.curio];
       expect(c, l.curio).toBeTruthy();
@@ -295,7 +297,7 @@ describe('Gathering 2: lore and curios', () => {
     g.s.homestead!.lv.trophywall = 3;
     for (const k of ['fishing', 'herbalism'] as const) for (const id of setCurios(k)) expect(setOnShelf(g, id)).toBe(true);
     expect(completeSets(g.s)).toEqual(LORE_SKILLS);
-    expect(g.s.homestead!.shelf).toEqual(CURIO_IDS);
+    expect(g.s.homestead!.shelf).toEqual(LORES.map((l) => l.curio));
     // taking one down breaks its row
     expect(takeFromShelf(g, 'cur_geode')).toBe(true);
     expect(setComplete(g.s, 'mining')).toBe(false);

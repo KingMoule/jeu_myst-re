@@ -69,8 +69,8 @@ const PAL: Record<string, string> = {
   C: '#e86a6a',
   c: '#f0d060',
 };
-/** Gathering 2: each curio's own colour on the shelf (one palette letter per curio, in shelf order). */
-const CURIO_CH = '0123456789aijnuv';
+/** Gathering 2: each curio's own colour on the shelf (one palette letter per curio, in shelf order; Gathering 3 added the last eight). */
+const CURIO_CH = '0123456789aijnuvyzIJNX%&';
 CURIO_IDS.forEach((id, i) => (PAL[CURIO_CH[i]] = MAT[id].color));
 const spr = (key: string, rows: () => string[]) => fromMatrix(`croft:${key}`, rows, PAL);
 
@@ -569,12 +569,16 @@ function plaque(g: Gr, x: number, y: number, id: TrophyId | null) {
   ICON[id].forEach((row, j) => [...row].forEach((c, i) => c !== '.' && put(g, x + 1 + i, y + 1 + j, c)));
 }
 
+/** Planks on the curio shelf (eight curios each) and its height in px. */
+const SHELF_PLANKS = Math.ceil(CURIO_IDS.length / 8);
+const SHELF_H = SHELF_PLANKS * 5;
 /**
- * The curio shelf (Gathering 2, lore.ts) between the wall's posts at (x0, y0): two planks `w` px wide, each holding
- * eight curios (wood and stone on the top one, water and herbs below), each in its own place, 2 x 3 px. 10 px tall.
+ * The curio shelf (Gathering 2, lore.ts) between the wall's posts at (x0, y0): planks `w` px wide, each holding eight
+ * curios (wood and stone on the top one, water and herbs below, then crops and warrens: Gathering 3), each in its own
+ * place, 2 x 3 px. SHELF_H px tall.
  */
 function curioShelf(g: Gr, x0: number, y0: number, placed: readonly string[], w = 24) {
-  for (let k = 0; k < 2; k++) {
+  for (let k = 0; k < SHELF_PLANKS; k++) {
     const y = y0 + k * 5;
     for (let x = x0 - ((w - 24) >> 1); x < x0 + 24 + ((w - 24) >> 1); x++) ((put(g, x, y + 3, 'W')), put(g, x, y + 4, 'w'));
     for (let i = 0; i < 8; i++) {
@@ -594,8 +598,8 @@ export function trophyRows(lv: number, mounts: TrophyId[], shelf?: readonly stri
   const at = (i: number) => mounts[i] ?? null;
   if (lv === 1) {
     // Trophy Post: two posts and a crossbar, three plaques hung from it (and the shelf between the posts below them)
-    const g = grid(32, 22);
-    for (let y = 0; y < 22; y++) for (const px of [2, 28]) ((put(g, px, y, 'O')), put(g, px + 1, y, 'o'));
+    const g = grid(32, shelf ? Math.max(22, 12 + SHELF_H) : 22);
+    for (let y = 0; y < g.length; y++) for (const px of [2, 28]) ((put(g, px, y, 'O')), put(g, px + 1, y, 'o'));
     for (let x = 0; x < 32; x++) ((put(g, x, 2, 'W')), put(g, x, 3, 'w'));
     for (let i = 0; i < 3; i++) {
       put(g, 7 + i * 8, 4, 'H');
@@ -607,14 +611,14 @@ export function trophyRows(lv: number, mounts: TrophyId[], shelf?: readonly stri
   // Trophy Wall: a plank board between posts; Hall of Trophies: two rows of plaques under a little roof
   const tall = lv >= 3;
   // the shelf, when there is one, hangs between the posts under the board (the posts grow to carry it)
-  const g = grid(32, (tall ? 28 : 22) + (shelf ? (tall ? 8 : 2) : 0));
   const top = tall ? 5 : 1;
+  const boardH = (tall ? 2 : 1) * 8 + 3;
+  const g = grid(32, shelf ? Math.max(tall ? 28 : 22, top + boardH + 2 + SHELF_H) : tall ? 28 : 22);
   if (tall)
     for (let y = 0; y < 5; y++)
       for (let x = Math.max(0, 3 - y); x < Math.min(32, 29 + y); x++) put(g, x, y, y === 4 ? 'r' : (x + y) % 3 ? 'R' : 'r');
   for (let y = top; y < g.length; y++) for (const px of [1, 29]) ((put(g, px, y, 'O')), put(g, px + 1, y, 'o'));
   const rowsN = tall ? 2 : 1;
-  const boardH = rowsN * 8 + 3;
   planks(g, 3, top + 1, 26, boardH, 'W', 'w');
   for (let r = 0; r < rowsN; r++)
     for (let i = 0; i < 4 + (tall ? 0 : 1); i++) {

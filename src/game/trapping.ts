@@ -5,6 +5,7 @@ import { dist } from '../core/util';
 import type { Game } from './game';
 import { activeGatherAttunements } from './attune';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
+import { playerFieldLore, warrenLore, warrenTuning } from './lore';
 import type { SnareState } from './state';
 import type { Warren } from './world';
 
@@ -75,16 +76,17 @@ function rebait(g: Game, s: SnareState): string | undefined {
 
 /**
  * Roll what `n` catches from a snare give: regular goods, plus the rare critter's good now and then. Kit wear and
- * bait are spent. `roll` is the rng. Shared by the player's snares (and tests).
+ * bait are spent. `roll` is the rng. Shared by the player's snares (and tests). `rareMul`: the warren's lore and the
+ * curio shelf (Gathering 3).
  */
-export function rollCatches(s: SnareState, tier: TrapTierDef, n: number, level: number, roll: { next(): number; int(a: number, b: number): number }) {
+export function rollCatches(s: SnareState, tier: TrapTierDef, n: number, level: number, roll: { next(): number; int(a: number, b: number): number }, rareMul = 1) {
   const kit = snareKit(s);
   const bait = s.b ? BAIT[s.b] : undefined;
   let qty = 0;
   let rare = 0;
   for (let k = 0; k < n; k++) {
     const baited = !!bait && (s.bn ?? 0) > 0;
-    const chance = RARE_CATCH * (kit?.rare ?? 1) * (baited ? bait!.rare : 1) * (1 + Math.min(0.5, (level - tier.level) * 0.01));
+    const chance = RARE_CATCH * (kit?.rare ?? 1) * (baited ? bait!.rare : 1) * (1 + Math.min(0.5, (level - tier.level) * 0.01)) * rareMul;
     if (roll.next() < chance) rare++;
     else {
       qty += roll.int(tier.yield[0], tier.yield[1]);
@@ -178,10 +180,17 @@ export function tendWarren(g: Game, wi: number, nowMs = Date.now()): 'set' | 'co
   const every = snareEvery(mine, tier);
   const full = n >= snareCap(mine);
   const kitName = mine.k ? MAT[mine.k].name : '';
-  const r = rollCatches(mine, tier, n, g.level('trapping'), g.r);
+  const lt = warrenTuning(g.s, tier.tier);
+  const r = rollCatches(mine, tier, n, g.level('trapping'), g.r, lt.rareMul);
   let qty = r.qty;
   // a better trapper wastes less of the catch
   if (g.r.chance(Math.min(0.5, (g.level('trapping') - tier.level) * 0.02))) qty++;
+  // Gathering 3: one who knows the warren gets a little more out of each catch (room allowing)
+  if (lt.extra > 0) {
+    let more = 0;
+    for (let k = 0; k < n; k++) if (g.r.chance(lt.extra)) more++;
+    if (more && canAddMat(g.p.inv, tier.good, qty + more)) qty += more;
+  }
   const wild = activeGatherAttunements(g.p, 'wild');
   if (wild.has('wild_snare') && qty > 0) {
     const extra = Math.max(1, Math.floor(qty * 0.25));
@@ -204,7 +213,8 @@ export function tendWarren(g: Game, wi: number, nowMs = Date.now()): 'set' | 'co
   if (bait) g.toast(`Snare re-baited with ${MAT[bait].name}.`, '#e8d8a8');
   g.p.stats.gathered += qty + r.rare;
   if (qty > 0) g.float(w.x + 0.5, w.y - 0.2, `+${qty} ${MAT[tier.good].name}`, MAT[tier.good].color);
-  g.addXp('trapping', Math.round((tier.xp * n + r.rare * tier.xp * 3) * (wild.has('wild_lore') ? 1.2 : 1)));
+  g.addXp('trapping', Math.round((tier.xp * n + r.rare * tier.xp * 3) * (wild.has('wild_lore') ? 1.2 : 1) * lt.xpMul));
+  playerFieldLore(g, warrenLore(tier.tier), n, w.x, w.y);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('snares');

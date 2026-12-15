@@ -600,6 +600,8 @@ function keepCamps(g: Game, rt: CampRuntime, night: boolean) {
     for (const id of [...camp.members]) {
       const a = g.sim.byId(id);
       if (a && a.online && a.hp > 0 && a.task.ref === ROADCAMP_REF && a.task.tx === camp.site) continue;
+      // one who leaves the ring (logged off, say) lets go of the camp's task too, as endCamp does for everyone
+      if (a && a.task.ref === ROADCAMP_REF && a.task.tx === camp.site) a.task = { kind: 'idle', until: 0 };
       camp.members.splice(camp.members.indexOf(id), 1);
       camp.seats.delete(id);
       camp.road2.delete(id);

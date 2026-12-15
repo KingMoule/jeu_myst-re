@@ -256,6 +256,25 @@ export function avgPrice(m: MarketState, mat: string, now: number, window = 3600
       return c.v;
     }
   }
+  const v = avgScan(h, now, window);
+  if (c) {
+    c.now = now;
+    c.len = h.length;
+    c.last = last;
+    c.p = last.p;
+    c.q = last.q;
+    c.v = v;
+    c.from = scanFrom;
+    c.minT = scanMinT;
+  } else memos.push({ now, window, len: h.length, last, p: last.p, q: last.q, v, from: scanFrom, minT: scanMinT });
+  return v;
+}
+
+/** avgScan's oldest bucket summed (the index) and the earliest time among those summed (Infinity: none). */
+let scanFrom = 0;
+let scanMinT = Infinity;
+/** The volume-weighted average of a non-empty history over the window, newest bucket first (see avgPrice). */
+function avgScan(h: Trade[], now: number, window: number): number {
   let pq = 0;
   let q = 0;
   let i = h.length - 1;
@@ -265,18 +284,9 @@ export function avgPrice(m: MarketState, mat: string, now: number, window = 3600
     q += h[i].q;
     if (h[i].t < minT) minT = h[i].t;
   }
-  const v = q ? pq / q : last.p;
-  if (c) {
-    c.now = now;
-    c.len = h.length;
-    c.last = last;
-    c.p = last.p;
-    c.q = last.q;
-    c.v = v;
-    c.from = i + 1;
-    c.minT = minT;
-  } else memos.push({ now, window, len: h.length, last, p: last.p, q: last.q, v, from: i + 1, minT });
-  return v;
+  scanFrom = i + 1;
+  scanMinT = minT;
+  return q ? pq / q : h[h.length - 1].p;
 }
 
 /**
@@ -297,6 +307,21 @@ interface PriceView {
   v: Float64Array;
   dirty: Uint8Array;
   anyDirty: boolean;
+  /**
+   * Gathering 3 (perf): what each entry was worked out from, so a new clock reworks only the entries that can have
+   * moved. The history series (`hist`: its array, length and last bucket with that bucket's price and quantity) and
+   * the window's span over it (`from` the oldest bucket summed, `minT` the earliest time among those summed). While
+   * the series is unchanged, every bucket summed is still inside the window and the one before it still outside,
+   * avgPrice's loop would sum the very same buckets in the same order: the same value (avgPrice's own memo test).
+   * The best bid of a flagged entry changes only with that material's book (`touch` marks it) or a new book array.
+   */
+  hist: (Trade[] | undefined)[];
+  hlen: Int32Array;
+  hlast: (Trade | undefined)[];
+  hp: Float64Array;
+  hq: Float64Array;
+  from: Int32Array;
+  minT: Float64Array;
 }
 const views = new WeakMap<MarketState, PriceView>();
 /** Perf 3f: the last market whose price view was looked up, and that view (every order and trade touches it). */
@@ -318,26 +343,89 @@ function touch(m: MarketState, mat: string) {
     pv.anyDirty = true;
   }
 }
+/** Work out entry `i` afresh: avgPrice(window) at the view's clock (with the best bid for flagged ones), and remember what from. */
 function viewPrice(m: MarketState, pv: PriceView, i: number): number {
   const id = pv.mats[i];
-  let avg = avgPrice(m, id, pv.now, pv.window);
+  const h = m.history[id];
+  pv.hist[i] = h;
+  let avg: number;
+  if (!h || !h.length) {
+    avg = MAT[id]?.baseValue ?? 1;
+    pv.hlen[i] = 0;
+    pv.hlast[i] = undefined;
+  } else {
+    avg = avgScan(h, pv.now, pv.window);
+    const last = h[h.length - 1];
+    pv.hlen[i] = h.length;
+    pv.hlast[i] = last;
+    pv.hp[i] = last.p;
+    pv.hq[i] = last.q;
+    pv.from[i] = scanFrom;
+    pv.minT[i] = scanMinT;
+  }
   if (pv.withBid[i]) avg = Math.max(avg, bestBid(m, id)?.price ?? 0);
   return avg;
+}
+/** Is entry `i` still what viewPrice would work out at the view's clock (see PriceView), its book untouched? */
+function viewStill(m: MarketState, pv: PriceView, i: number): boolean {
+  const h = m.history[pv.mats[i]];
+  if (h !== pv.hist[i]) return false;
+  if (!h) return true;
+  const n = h.length;
+  if (n !== pv.hlen[i]) return false;
+  if (!n) return true;
+  const last = h[n - 1];
+  if (last !== pv.hlast[i] || last.p !== pv.hp[i] || last.q !== pv.hq[i]) return false;
+  const start = pv.now - pv.window;
+  const from = pv.from[i];
+  return pv.minT[i] >= start && (from === 0 || h[from - 1].t < start);
 }
 /** Every material's drift target at `now` (see PriceView). The returned array is shared: read it, don't keep it. */
 export function priceView(m: MarketState, now: number, window: number, mats: readonly string[], withBid: readonly boolean[]): Float64Array {
   let pv = viewOf(m);
   if (!pv || pv.mats !== mats || pv.withBid !== withBid || pv.window !== window) {
-    pv = { mats, withBid, window, now: NaN, orders: m.orders, history: m.history, idx: new Map(mats.map((id, i) => [id, i])), v: new Float64Array(mats.length), dirty: new Uint8Array(mats.length), anyDirty: false };
+    const n = mats.length;
+    pv = {
+      mats,
+      withBid,
+      window,
+      now: NaN,
+      orders: m.orders,
+      history: m.history,
+      idx: new Map(mats.map((id, i) => [id, i])),
+      v: new Float64Array(n),
+      dirty: new Uint8Array(n),
+      anyDirty: false,
+      hist: new Array(n).fill(undefined),
+      hlen: new Int32Array(n),
+      hlast: new Array(n).fill(undefined),
+      hp: new Float64Array(n),
+      hq: new Float64Array(n),
+      from: new Int32Array(n),
+      minT: new Float64Array(n),
+    };
     views.set(m, pv);
     lastViewOf = m;
     lastView = pv;
   }
-  if (pv.now !== now || pv.orders !== m.orders || pv.history !== m.history) {
+  if (pv.now !== pv.now) {
+    // a new view: every entry worked out
     pv.now = now;
     pv.orders = m.orders;
     pv.history = m.history;
     for (let i = 0; i < mats.length; i++) pv.v[i] = viewPrice(m, pv, i);
+    pv.dirty.fill(0);
+    pv.anyDirty = false;
+  } else if (pv.now !== now || pv.orders !== m.orders || pv.history !== m.history) {
+    // Gathering 3 (perf): a new clock, book or history reworks only the entries that can have moved (see PriceView);
+    // a new book array can only move the flagged entries' best bids
+    const newBook = pv.orders !== m.orders;
+    pv.now = now;
+    pv.orders = m.orders;
+    pv.history = m.history;
+    for (let i = 0; i < mats.length; i++) {
+      if (pv.dirty[i] || (newBook && withBid[i]) || !viewStill(m, pv, i)) pv.v[i] = viewPrice(m, pv, i);
+    }
     pv.dirty.fill(0);
     pv.anyDirty = false;
   } else if (pv.anyDirty) {
