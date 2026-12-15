@@ -295,7 +295,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   ~300 objects every frame (updateMatrixWorld ~14 ms/s → out of the top list).
 - [x] v0.115.0 — Render perf 6a: grass tufts thin out in steps on wide views (`tuftZoomK`): at the farthest zoom ~766k →
   ~596k triangles (2226 → 754 tufts), unchanged at usual zooms. `npm run prof -- --zoom <z>`.
-- [x] vNEXT — Render perf 6b: the ground-mark canvas (re-uploaded every frame) was tagged sRGB, which sends its upload
+- [x] v0.117.0 — Render perf 6b: the ground-mark canvas (re-uploaded every frame) was tagged sRGB, which sends its upload
   down the browser's slow conversion path: it was the frame-rate limit everywhere. Untagged, with the colours decoded
   in its shader (`decodeSrgbMap`): headless far zoom 37 → 130 fps, wilds 61 → 138, busy town 98 → 129.
 - [ ] Render perf 6c: terrain chunk textures are sRGB-tagged too (uploaded once per chunk: check the hitch when chunks
