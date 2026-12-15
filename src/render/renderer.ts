@@ -199,6 +199,8 @@ const STONE_MOTES = 0.5;
 /** Adventurers within this many tiles of the player part the grass too (World3D has a few slots for feet). */
 const PART_NEAR = 9;
 /** Tiles around the cursor that pick a signpost (its board stands a little above its own tile). */
+/** Side of the name-tag atlas canvas, in pixels. */
+const ATLAS = 1024;
 const SIGN_PICK: readonly (readonly [number, number])[] = [[0, 0], [0, 1]];
 const STONE_MOTE_COLORS = [new Color('#8ff0d8'), new Color('#b8fff0'), new Color('#7ad0ff')];
 const MEND_GREEN = '#5dff7a';
@@ -1682,13 +1684,77 @@ export class Renderer implements Host3D {
     ctx.restore();
   }
 
+  /**
+   * Name tags pre-drawn with their dark outline into one atlas canvas (shelf-packed rows), by font, colour and text.
+   * One big source keeps drawImage on the GPU (small canvases each cost an upload); full or zoomed: start over.
+   */
+  private textSprites = new Map<string, { x: number; y: number; w: number; h: number; base: number }>();
+  private labelFont = '';
+  private atlas: HTMLCanvasElement | null = null;
+  private atlasCtx: CanvasRenderingContext2D | null = null;
+  private shelf = { x: 0, y: 0, h: 0 };
+
+  private resetAtlas() {
+    this.textSprites.clear();
+    this.shelf.x = this.shelf.y = this.shelf.h = 0;
+    this.atlasCtx?.clearRect(0, 0, ATLAS, ATLAS);
+  }
+
+  /**
+   * Outlined text centred on x with its baseline at y, as strokeText + fillText would draw it, but copied from the
+   * atlas: a busy view redraws a hundred name tags every frame.
+   */
+  private outlinedText(font: string, px: number, color: string, text: string, x: number, y: number) {
+    const key = font + '|' + color + '|' + text;
+    let t = this.textSprites.get(key);
+    if (!t) {
+      if (!this.atlas) {
+        this.atlas = document.createElement('canvas');
+        this.atlas.width = this.atlas.height = ATLAS;
+        this.atlasCtx = this.atlas.getContext('2d')!;
+      }
+      const pad = 3;
+      const w = Math.min(ATLAS, Math.ceil(this.textW(this.ctx, font, text)) + pad * 2);
+      const h = Math.ceil(px * 1.45) + pad * 2;
+      const sh = this.shelf;
+      if (sh.x + w > ATLAS) {
+        sh.x = 0;
+        sh.y += sh.h;
+        sh.h = 0;
+      }
+      if (sh.y + h > ATLAS) this.resetAtlas();
+      const base = pad + px;
+      const o = this.atlasCtx!;
+      o.font = font;
+      o.textAlign = 'center';
+      o.textBaseline = 'alphabetic';
+      o.lineWidth = 3;
+      o.strokeStyle = 'rgba(0,0,0,0.75)';
+      o.strokeText(text, sh.x + w / 2, sh.y + base);
+      o.fillStyle = color;
+      o.fillText(text, sh.x + w / 2, sh.y + base);
+      t = { x: sh.x, y: sh.y, w, h, base };
+      sh.x += w;
+      sh.h = Math.max(sh.h, h);
+      this.textSprites.set(key, t);
+    }
+    this.ctx.drawImage(this.atlas!, t.x, t.y, t.w, t.h, Math.round(x - t.w / 2), Math.round(y - t.base), t.w, t.h);
+  }
+
   private flushLabels(dt: number) {
     const L = this.labels;
     if (!L.length && !this.labelAlpha.size) return;
     const ctx = this.ctx;
     L.sort((a, b) => a.prio - b.prio);
-    const big = `${Math.round(9 + this.zoom * 1.4)}px sans-serif`;
-    const small = `${Math.round(8 + this.zoom)}px sans-serif`;
+    const bigPx = Math.round(9 + this.zoom * 1.4);
+    const smallPx = Math.round(8 + this.zoom);
+    const big = `${bigPx}px sans-serif`;
+    const small = `${smallPx}px sans-serif`;
+    // zooming changes the fonts: the pre-drawn texts of the old size are of no more use
+    if (big !== this.labelFont) {
+      this.labelFont = big;
+      this.resetAtlas();
+    }
     const lh = 11 + this.zoom;
     // badges (a camp's name) were drawn first: names that would cover one step aside, unless hovered or pinned
     const placed: number[] = this.badgeRoom.slice();
@@ -1726,23 +1792,13 @@ export class Renderer implements Host3D {
       const alpha = a * far;
       if (alpha < 0.03) continue;
       ctx.globalAlpha = alpha;
-      ctx.font = big;
       const tx = l.sx + gw / 2;
       if (l.glyph) {
         const gx = tx - this.textW(ctx, big, l.text) / 2 - gw / 2;
-        ctx.strokeText(l.glyph.t, gx, l.sy);
-        ctx.fillStyle = l.glyph.c;
-        ctx.fillText(l.glyph.t, gx, l.sy);
+        this.outlinedText(big, bigPx, l.glyph.c, l.glyph.t, gx, l.sy);
       }
-      ctx.strokeText(l.text, tx, l.sy);
-      ctx.fillStyle = l.color;
-      ctx.fillText(l.text, tx, l.sy);
-      if (l.sub) {
-        ctx.font = small;
-        ctx.strokeText(l.sub, l.sx, l.sy + lh);
-        ctx.fillStyle = '#c8c8c8';
-        ctx.fillText(l.sub, l.sx, l.sy + lh);
-      }
+      this.outlinedText(big, bigPx, l.color, l.text, tx, l.sy);
+      if (l.sub) this.outlinedText(small, smallPx, '#c8c8c8', l.sub, l.sx, l.sy + lh);
     }
     ctx.restore();
     for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key);
