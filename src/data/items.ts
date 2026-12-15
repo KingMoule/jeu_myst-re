@@ -168,6 +168,9 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'honeycomb', name: 'Croft Honeycomb', icon: '🍯', tier: 2, baseValue: 14, color: '#f0b030', desc: 'A frame of comb from the hive at Thistledown Croft, heavy and dripping. Tastes of whatever the garden grew that week.' },
   { id: 'beeswax', name: 'Beeswax', icon: '🕯', tier: 2, baseValue: 10, color: '#e8d27a', desc: 'Pale wax scraped from the comb. Alchemists melt it into salves that stay put on a wound.' },
   { id: 'food_honeycake', name: 'Honeycake', icon: '🍰', tier: 2, baseValue: 46, heal: 130, color: '#e0a848', desc: 'Moonbarley cake soaked in croft honey, sticky enough to hold a cloak shut. Restores health.' },
+  // Homestead 4: the croft's hen coop (homestead.ts) and what is made from it
+  { id: 'croft_egg', name: 'Croft Egg', icon: '🥚', tier: 1, baseValue: 8, color: '#f0e2c4', desc: 'A brown egg from the coop at Thistledown Croft, still warm from the straw.' },
+  { id: 'food_hearthbake', name: 'Hearthroot Bake', icon: '🥧', tier: 1, baseValue: 30, heal: 90, color: '#d8a05a', desc: 'Croft eggs beaten over sliced hearthroot and baked in the embers until the top cracks. Restores health.' },
   // Monsters 7: the outer zones' own kinds (the Trophy Lodge carves the skins, the Alembic renders the scutes); kept
   // ahead of Monsters 6's goods, out of the realm's starting rolls (Sim NO_START_ROLL)
   { id: 'coil_skin', name: 'Siltcoil Skin', icon: '🐍', tier: 2, baseValue: 22, color: '#a8a058', desc: 'A shed Siltcoil skin, banded olive and bile-yellow. Dried, it grips like a hand that will not let go.' },

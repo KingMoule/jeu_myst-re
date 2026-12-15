@@ -7,6 +7,14 @@ import {
   GARDEN_BEDS,
   GUEST_DOING,
   GUEST_LINES,
+  COOP_CAP,
+  COOP_COST,
+  COOP_LEVEL,
+  COOP_PECK,
+  COOP_SECS,
+  COOP_SPOT,
+  COOP_VISIT_LINES,
+  COOP_XP,
   HIVE_BLOOM,
   HIVE_CAP,
   HIVE_COST,
@@ -122,6 +130,10 @@ export interface HomesteadSave {
   honey?: number;
   /** Homestead 3 (optional): friends who stayed the night by the hearth. */
   guests?: number;
+  /** Homestead 4 (optional): the hen coop, once built: eggs waiting and the real time (ms) the current one started. */
+  coop?: { at: number; eggs: number };
+  /** Homestead 4 (optional): eggs collected from the coop all told. */
+  eggs?: number;
 }
 
 /** Task ref of an adventurer visiting the croft (sim.ts hands their idle steps to homeVisitAct). */
@@ -208,6 +220,16 @@ export function ensureHomestead(s: GameState): HomesteadSave | undefined {
   }
   if (h.honey !== undefined) h.honey = fin(h.honey) && h.honey > 0 ? Math.floor(h.honey) : 0;
   if (h.guests !== undefined) h.guests = fin(h.guests) && h.guests > 0 ? Math.floor(h.guests) : 0;
+  // Homestead 4 (all optional)
+  if (h.coop !== undefined) {
+    const co = h.coop;
+    if (!co || typeof co !== 'object' || !fin(co.at) || !fin(co.eggs)) delete h.coop;
+    else {
+      co.eggs = Math.max(0, Math.min(COOP_CAP, Math.floor(co.eggs)));
+      if (co.at > Date.now() + 86400_000) co.at = Date.now();
+    }
+  }
+  if (h.eggs !== undefined) h.eggs = fin(h.eggs) && h.eggs > 0 ? Math.floor(h.eggs) : 0;
   return h;
 }
 
@@ -672,6 +694,7 @@ function yardTile(g: Game, c: CroftSite, r: RNG): [number, number] | null {
     // visitors keep off the garden beds
     if (GARDEN_BEDS.some((b) => b.x === x - c.bx && b.y === y - c.by)) continue;
     if (HIVE_SPOT.x === x - c.bx && HIVE_SPOT.y === y - c.by) continue;
+    if (COOP_SPOT.x === x - c.bx && COOP_SPOT.y === y - c.by) continue;
     if (g.world.walkable(x, y)) return [x, y];
   }
   return null;
@@ -739,6 +762,7 @@ export function visitLine(g: Game, r: RNG): string | null {
   }
   const growing = (h.garden ?? []).find((b) => b && CROP[b.crop]);
   if (growing) opts.push(...HOME_LINES.garden.map((t) => fill(t, { p, crop: CROP[growing.crop].name })));
+  if (h.coop) opts.push(...COOP_VISIT_LINES.slice(0, h.coop.eggs ? 2 : 1).map((t) => fill(t, { p, n: h.coop!.eggs })));
   if (h.hive) opts.push(...HIVE_VISIT_LINES.slice(0, h.hive.combs ? 2 : 1).map((t) => fill(t, { p, n: h.hive!.combs })));
   const mounts = mountedTrophies(g.s);
   if (mounts.length) {
@@ -887,6 +911,7 @@ export function sowBed(g: Game, i: number, seedId: string, nowMs = g.wallClock()
   if (g.level('cultivation') < c.level) return (g.toast(`Requires Cultivation level ${c.level}`, '#ff8080'), false);
   if (haveForBuild(g, seedId) < 1) return (g.toast(`You have no ${MAT[seedId].name}.`, '#ff8080'), false);
   settleHive(h, nowMs);
+  settleCoop(h, nowMs);
   takeForBuild(g, seedId, 1);
   while (beds.length <= i) beds.push(null);
   beds[i] = { crop: c.id, at: sownAt(g, c, nowMs) };
@@ -917,6 +942,7 @@ export function harvestBed(g: Game, i: number, nowMs = g.wallClock()): number {
   if (!canAddMat(g.p.inv, c.id, q)) return (g.toast('Your bags are full!', '#ff7070'), 0);
   addMat(g.p.inv, c.id, q);
   settleHive(h, nowMs);
+  settleCoop(h, nowMs);
   h.garden![i] = null;
   let seed = 0;
   if (g.r.chance(hv.seedBack) && canAddMat(g.p.inv, c.seed, 1)) {
@@ -1234,6 +1260,106 @@ export function takeHoney(g: Game, nowMs = g.wallClock()): number {
   g.addXp('cultivation', n * HIVE_XP);
   const c = croftOf(g);
   if (c) g.float(c.bx + HIVE_SPOT.x + 0.5, c.by + HIVE_SPOT.y - 0.4, `+${n} honeycomb${wax ? ` +${wax} wax` : ''}`, MAT.honeycomb.color);
+  g.emit('sfx', 'gather', 'herbalism');
+  g.emit('inv');
+  g.emit('homestead');
+  g.checkGoals();
+  return n;
+}
+
+// ------------------------------------------------------------------ Homestead 4: the hen coop
+
+/** Real seconds the hens take per egg with this many beds sown. */
+export const coopSecs = (beds: number): number => COOP_SECS / (1 + COOP_PECK * beds);
+
+/** Move the eggs laid by real time `nowMs` into the straw (pure on the save). The hens stop while it is full. */
+export function settleCoop(h: HomesteadSave, nowMs: number) {
+  const co = h.coop;
+  if (!co) return;
+  if (nowMs < co.at || co.eggs >= COOP_CAP) return void (co.at = nowMs);
+  const per = coopSecs(sownBeds(h)) * 1000;
+  const k = Math.min(COOP_CAP - co.eggs, Math.floor((nowMs - co.at) / per));
+  if (k <= 0) return;
+  co.eggs += k;
+  co.at = co.eggs >= COOP_CAP ? nowMs : co.at + k * per;
+}
+
+export interface CoopView {
+  eggs: number;
+  cap: number;
+  /** Seconds to the next egg (0 when full), and per egg now. */
+  nextIn: number;
+  secs: number;
+  beds: number;
+}
+
+export function coopView(g: Game, nowMs = g.wallClock()): CoopView | null {
+  const h = g.s.homestead;
+  if (!h?.coop) return null;
+  settleCoop(h, nowMs);
+  const secs = coopSecs(sownBeds(h));
+  const full = h.coop.eggs >= COOP_CAP;
+  return { eggs: h.coop.eggs, cap: COOP_CAP, secs, beds: sownBeds(h), nextIn: full ? 0 : Math.max(0, secs - (nowMs - h.coop.at) / 1000) };
+}
+
+/** Why the coop can't be built now ('' when it can). */
+export function coopBlock(g: Game): string {
+  const h = g.s.homestead;
+  if (!h) return 'Claim the croft first.';
+  if (h.coop) return 'The coop is built.';
+  if (g.level('cultivation') < COOP_LEVEL) return `Needs Cultivation ${COOP_LEVEL}.`;
+  if (g.p.gold < COOP_COST.gold) return `Needs ${COOP_COST.gold} gold.`;
+  const short = COOP_COST.mats.find((m) => haveForBuild(g, m.id) < m.qty);
+  if (short) return `Needs ${short.qty} ${MAT[short.id].name}.`;
+  return '';
+}
+
+/** Build the coop in the yard's corner (gold and materials spent: sinks); the hearthroot tempts a few hens in. */
+export function buildCoop(g: Game, nowMs = g.wallClock()): boolean {
+  const h = g.s.homestead;
+  if (!h) return false;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
+  const why = coopBlock(g);
+  if (why) return (g.toast(why, '#ff8080'), false);
+  g.p.gold -= COOP_COST.gold;
+  g.ledger('out', 'homestead', COOP_COST.gold);
+  for (const m of COOP_COST.mats) takeForBuild(g, m.id, m.qty);
+  h.coop = { at: nowMs, eggs: 0 };
+  const c = croftOf(g);
+  if (c) {
+    g.addFx('levelup', c.bx + COOP_SPOT.x + 0.5, c.by + COOP_SPOT.y + 0.5);
+    g.float(c.bx + COOP_SPOT.x + 0.5, c.by + COOP_SPOT.y - 0.6, 'Hen coop!', '#f0e2c4', true);
+  }
+  g.system(`You knock a little coop together in the corner of the yard at ${CROFT_NAME} and scatter chopped hearthroot in front of it. Three speckled hens wander in from the meadow and stay.`, '#e8d8a8');
+  g.toast('Hen coop built!', '#f0e2c4');
+  g.emit('sfx', 'levelup');
+  g.emit('gold');
+  g.emit('inv');
+  g.emit('homestead');
+  g.checkGoals();
+  return true;
+}
+
+/** Collect the eggs into the bags (Cultivation xp each). Returns eggs collected. */
+export function collectEggs(g: Game, nowMs = g.wallClock()): number {
+  const h = g.s.homestead;
+  if (!h?.coop) return 0;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), 0);
+  settleCoop(h, nowMs);
+  const co = h.coop;
+  if (!co.eggs) return (g.toast('Nothing in the straw yet.', '#cccccc'), 0);
+  const wasFull = co.eggs >= COOP_CAP;
+  const left = addMat(g.p.inv, 'croft_egg', co.eggs);
+  const n = co.eggs - left;
+  if (n <= 0) return (g.toast('Your bags are full!', '#ff7070'), 0);
+  co.eggs = left;
+  // a full coop restarts its clock now; otherwise the egg on the way keeps its time
+  if (wasFull) co.at = nowMs;
+  h.eggs = (h.eggs ?? 0) + n;
+  g.p.stats.gathered += n;
+  g.addXp('cultivation', n * COOP_XP);
+  const c = croftOf(g);
+  if (c) g.float(c.bx + COOP_SPOT.x + 0.5, c.by + COOP_SPOT.y - 0.4, `+${n} egg${n === 1 ? '' : 's'}`, MAT.croft_egg.color);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('homestead');

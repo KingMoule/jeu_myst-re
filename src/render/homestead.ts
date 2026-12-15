@@ -8,7 +8,7 @@
  */
 import { hash2 } from '../core/rng';
 import { CROP } from '../data/crops';
-import { GARDEN_BEDS, HIVE_SPOT, STRUCT, STRUCTS, type HomeStructId, type TrophyId } from '../data/homestead';
+import { COOP_SPOT, GARDEN_BEDS, HIVE_SPOT, STRUCT, STRUCTS, type HomeStructId, type TrophyId } from '../data/homestead';
 import type { Game } from '../game/game';
 import { growthStage } from '../game/farming';
 import { GUEST_SPOT, croftGuest, mountedTrophies, readyCount } from '../game/homestead';
@@ -316,6 +316,36 @@ export function hiveRows(honey: boolean, frame: number): string[] {
   // the bees
   const bees = frame & 1 ? [[1, 2], [12, 5], [10, 1]] : [[2, 4], [11, 2], [4, 0]];
   for (const [x, y] of bees) ((put(g, x, y, 'k')), put(g, x, y - 1, 'x'));
+  return out(g);
+}
+
+/**
+ * Homestead 4: the hen coop, a plank house on short legs with a pitched straw roof, a round pop-hole and a ramp down
+ * to the ground; a hen pecks in front (two frames), and eggs show in the straw at the door when some wait.
+ */
+export function coopRows(eggs: boolean, frame: number): string[] {
+  const g = grid(18, 18);
+  // the roof: straw thatch, pitched
+  for (let i = 0; i < 5; i++) {
+    const x0 = 7 - i * 2;
+    box(g, Math.max(1, x0), 1 + i, Math.min(16, 4 + i * 4), 1, i % 2 ? 't' : 'T');
+  }
+  // the house: plank walls with darker seams, on legs
+  box(g, 2, 6, 14, 6, 'W');
+  for (const x of [5, 9, 13]) for (let y = 6; y < 12; y++) put(g, x, y, 'w');
+  // the pop-hole, and the ramp down to the yard
+  box(g, 7, 8, 3, 3, 'k');
+  for (let i = 0; i < 4; i++) put(g, 9 + i, 12 + i, 'O');
+  for (const x of [3, 14]) for (let y = 12; y < 16; y++) put(g, x, y, 'o');
+  if (eggs) ((put(g, 7, 10, 'x')), put(g, 9, 10, 'Y'));
+  // a hen pecking in front: body, red comb, yellow beak
+  const hx = frame & 1 ? 4 : 5;
+  const hy = frame & 1 ? 15 : 14;
+  box(g, hx, hy, 3, 2, 'x');
+  put(g, hx + 3, hy - 1, 'x');
+  put(g, hx + 3, hy - 2, 'C');
+  put(g, hx + 4, hy - 1, 'c');
+  put(g, hx + 1, hy + 2, 'c');
   return out(g);
 }
 
@@ -647,6 +677,7 @@ export const woodpileSprite = () => spr('woodpile', () => woodpileRows());
 export const stallSprite = (fruit: string | null) =>
   fromMatrix(`croft:stall:${fruit ?? '-'}`, () => stallRows(!!fruit), () => (fruit ? { ...PAL, J: fruit, j: shade(fruit, -0.3) } : PAL));
 export const hiveSprite = (honey: boolean, f: number) => spr(`hive:${+honey}:${f & 1}`, () => hiveRows(honey, f & 1));
+export const coopSprite = (eggs: boolean, f: number) => spr(`coop:${+eggs}:${f & 1}`, () => coopRows(eggs, f & 1));
 export const bedrollSprite = () => spr('bedroll', () => bedrollRows());
 export const fireSprite = (f: number) => spr(`fire:${f & 1}`, () => fireRows(f & 1));
 export function structSprite(id: HomeStructId, lv: number, stocked: boolean, frame: number, mounts: TrophyId[], shelf: readonly string[] = []): HTMLCanvasElement {
@@ -836,6 +867,19 @@ export function croftDrawables(g: Game, host: CroftHost, inView: (x: number, y: 
       f: () => {
         host.shadow(hx, hy - 0.1, 0.35);
         host.draw(hs, hx, hy, { maxHalf: 4 });
+      },
+    });
+  }
+  // ---- Homestead 4: the hen coop in the yard's corner
+  if (h.coop) {
+    const kx = c.bx + COOP_SPOT.x + 0.5;
+    const ky = c.by + COOP_SPOT.y + 0.85;
+    const ks = coopSprite(h.coop.eggs > 0, Math.floor(host.t * 2));
+    out.push({
+      y: ky,
+      f: () => {
+        host.shadow(kx, ky - 0.1, 0.42);
+        host.draw(ks, kx, ky, { maxHalf: 4 });
       },
     });
   }
