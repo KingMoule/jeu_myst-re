@@ -1575,7 +1575,7 @@
 - Busy scene: ~43–45 fps → ~46–51 fps (render 17.5 → 15–16 ms). Tags compared before/after: identical.
 - Tooling: `npm run prof -- --who "(anon):sprites.ts:5"` traces an anonymous function by the line the table shows.
 
-## vNEXT — 2026-12-15 — Performance: Perf 3i, lantern pools on the GPU (local session)
+## v0.144.2 — 2026-12-15 — Performance: Perf 3i, lantern pools on the GPU (local session)
 - Owner priority 3 (FPS). At night every adventurer's lantern painted a scaled glow image onto the ground-mark canvas
   (~17 ms/s at 4× throttle in the busy scene). In 3D they are now one instanced quad batch (`World3D.lightPool`, up to
   160 a frame) with the same disc texture, size (3 × 2.4 tiles as the ground layer draws it), per-pool opacity and

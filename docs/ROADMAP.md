@@ -31,7 +31,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   are keyed through maps (no key string per label per frame); each adventurer keeps its own body sprites (no memo walk
   and helm colour string per frame). Busy scene at 4× throttle: ~43–45 → ~46–51 fps. `npm run prof -- --who` takes
   `"(anon):file.ts:line"` for anonymous functions.
-- [x] vNEXT — Perf 3i: adventurers' lantern light pools at night are one instanced quad batch in 3D (`lightPool`)
+- [x] v0.144.2 — Perf 3i: adventurers' lantern light pools at night are one instanced quad batch in 3D (`lightPool`)
   instead of a scaled image painted on the ground-mark canvas each (~1.7% of a busy night frame, gone from the
   profile); same size, colours and blending.
 - [ ] Perf 3j: textW is still ~1.3% of a busy frame (widths could ride on the tag sprite); other `tintDisc` pools on the
