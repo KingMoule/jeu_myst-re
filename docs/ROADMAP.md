@@ -236,7 +236,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   recipes, adventurers training and trading it, goals, 3D/2D look).
 - [ ] (claimed: local 2026-12-14) First hours 2: richer start (early goals through every skill, small early-area
   places and secrets near town, early rewards); owner asked for more content at the start.
-- [x] vNEXT — Water 2 (owner feedback): the water sheet colours itself by depth from the shore field (clear teal
+- [x] v0.118.0 — Water 2 (owner feedback): the water sheet colours itself by depth from the shore field (clear teal
   shallows → deep, nearly opaque blue), pixel-grid swell bands and twinkling light dashes, darker by night, murky green
   in the Mirefen (RG water field, tint blurred over 3 tiles at zone edges); a wet sandy lakebed under the 3D water
   instead of the 2D blue art (no more blue squares on shore slopes); calmer, less mirror-like surface.

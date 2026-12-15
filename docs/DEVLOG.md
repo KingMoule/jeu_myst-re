@@ -1168,7 +1168,7 @@
   (`decodeSrgbMap`, the way three.js handles video): far zoom 37 → 130 fps, wilds 61 → 138, busy town 98 → 129
   (RTX headless, 1280×720). Colours of the marks unchanged in a side-by-side shot.
 
-## vNEXT — 2026-12-14 — Polish: Water 2 (local session, owner feedback)
+## v0.118.0 — 2026-12-14 — Polish: Water 2 (local session, owner feedback)
 - The owner said the water needed reworking. It was one flat, light, mirror-like blue sheet at 62% opacity: the 2D
   water art under it showed through as blocky squares, and where a shore's slope rose above the sheet the blue art
   stood dry. Now (owner priority 2):
