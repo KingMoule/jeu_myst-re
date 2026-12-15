@@ -35,7 +35,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   adventurers escort newcomers to dangerous ground (allies.ts, runtime-only, realm-wide gaps).
 - [x] v0.113.0 — Adventurers × map 1: long walks get a visible purpose (profile, hover), friends/guildmates set off
   together as a loose column, real-trip chat lines; escorts and aid counted coarsely in the offline catch-up.
-- [ ] Adventurers × map 2: travel between settlements (when there are others); groups that camp or rest on the road;
+- [ ] (claimed: local 2026-12-15) Adventurers × map 2: travel between settlements (when there are others); groups that camp or rest on the road;
   the seasons3 Sapgold run is bimodal (~0.4× or ~1.35× base) over pins: steadier seasonal demand.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
