@@ -300,8 +300,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   shelf under the croft's trophy wall (a full row of four = +5% speed/xp for that trade), the collector Odile Marrow at
   General Goods (60%, ledger `collector`, the sim's floor for curios); adventurers find, keep and trade curios; Lore
   tab, Curio shelf tab, goal "Knowing the Grain".
-- [ ] (claimed: local 2026-12-15) Gathering 3: lore for Cultivation and Trapping; catch-up is ~7% slower with 16 more materials (per-material
-  belief loops): trim them; curio sets shown in adventurers' profiles.
+- [x] vNEXT — Gathering 3: crop and warren lore (ranks tuned to the slower trades, per-kind perks: head start, extra
+  crop, seeds back; rarer critters, extra goods, xp), 8 new curios on a third shelf plank with two new set bonuses
+  ("Furrow and Sheaf", "Burrow and Roost"); adventurers who farm and trap find and trade them on their own stream.
+  Cheaper offline catch-up (exact: partial price-view refresh, cheaper repeat recipe picks, key-list walks; ~3–4%
+  faster, simhash unchanged). Fix: a camper who logs off lets go of the road camp.
+- [ ] Gathering 4 / Perf 4b: catch-up is still ~4 s in simhash (goal ≤3.7 s): the cost is the volume of trading and
+  crafting, not per-material loops: profile the offline trade/craft steps themselves. Three of the new curios had no
+  trades in a diag run (rich adventurers' wanted-curio bids on rare ones may sit forever: cap their age).
 - [x] v0.132.0 — Skills 14 Leatherwork: a Tannery outside the north wall cures hides into four tannages (bark, oak and
   mirewort, smoulderfox pelt in ashwood smoke, rime meltwater under ironbark); light hoods, gloves, treads and jerkins
   keep their cut's grain (crit, double harvest, move speed, and evasion, a new stat only jerkins give); packs grow the
