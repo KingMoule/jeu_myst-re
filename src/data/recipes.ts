@@ -158,4 +158,6 @@ export function craftedIlvl(tier: number, skillLevel: number): number {
 }
 // Homestead 3: the croft's honey and wax (only the player keeps bees: adventurers buy the goods, never stock for them)
 RECIPES.push({ id: 'cook_honeycake', station: 'hearth', skill: 'cooking', level: 14, xp: 70, time: 2.0, inputs: [{ id: 'honeycomb', qty: 2 }, { id: 'crop_moonbarley', qty: 1 }], outMat: { id: 'food_honeycake', qty: 1 }, name: 'Bake a honeycake' });
+// Homestead 4: the croft's eggs (only the player keeps hens)
+RECIPES.push({ id: 'cook_hearthbake', station: 'hearth', skill: 'cooking', level: 6, xp: 40, time: 2.0, inputs: [{ id: 'croft_egg', qty: 2 }, { id: 'crop_hearthroot', qty: 2 }], outMat: { id: 'food_hearthbake', qty: 1 }, name: 'Bake a hearthroot bake' });
 RECIPES.push({ id: 'brew_waxsalve', station: 'alembic', skill: 'alchemy', level: 6, xp: 26, time: 2.0, inputs: [{ id: 'beeswax', qty: 1 }, { id: 'herb_dawnpetal', qty: 2 }], outMat: { id: 'pot_heal_1', qty: 2 }, name: 'Melt a beeswax salve' });

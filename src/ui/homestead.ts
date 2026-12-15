@@ -1,6 +1,6 @@
 import { fmtDuration } from '../core/util';
 import { BOONS, MAT } from '../data/items';
-import { CLAIM_COST, CROFT_NAME, GARDEN_BEDS, HIVE_COST, HIVE_WAX, HOMEFIRE, STALL_MAX, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, type HomeStructId } from '../data/homestead';
+import { CLAIM_COST, COOP_COST, CROFT_NAME, GARDEN_BEDS, HIVE_COST, HIVE_WAX, HOMEFIRE, STALL_MAX, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, type HomeStructId } from '../data/homestead';
 import type { Game } from '../game/game';
 import {
   buildBlock,
@@ -12,6 +12,10 @@ import {
   gardenView,
   harvestBed,
   harvestGarden,
+  buildCoop,
+  collectEggs,
+  coopBlock,
+  coopView,
   hiveBlock,
   hiveView,
   setupHive,
@@ -217,6 +221,7 @@ function gardenHtml(g: Game): string {
     <div class="row" style="margin:6px 0;flex-wrap:wrap;gap:4px"><button id="hs-harvest" ${ripe ? '' : 'disabled'}>Harvest all (${ripe})</button>${sowAllBtns}</div>
     ${empty && !seeds.length ? '<p class="dim fs-xs">You have no seeds you can sow. The General Goods sells them.</p>' : ''}
     ${hiveHtml(g)}
+    ${coopHtml(g)}
     ${stallHtml(g)}`;
 }
 
@@ -230,6 +235,18 @@ function hiveHtml(g: Game): string {
   }
   const state = v.combs >= v.cap ? '<span style="color:#cfe8b0">full: the bees rest until you take some</span>' : `<span class="dim">next comb in ${fmtDuration(Math.ceil(v.nextIn))} · one every ${fmtDuration(Math.round(v.secs))}${v.beds ? ` (${v.beds} bed${v.beds === 1 ? '' : 's'} in bloom)` : ' (sow the beds to speed them)'}</span>`;
   return `${head}<div class="recipe"><span class="ic">🍯</span><div style="flex:1">${v.combs}/${v.cap} combs ${state}<div class="dim fs-xs">About ${Math.round(HIVE_WAX * 100)}% of combs come with beeswax. Teaches Cultivation.</div></div><button id="hs-honey" ${v.combs ? '' : 'disabled'}>Take honey</button></div>`;
+}
+
+function coopHtml(g: Game): string {
+  const head = '<div style="margin:10px 0 4px;color:#f0e2c4">🐔 The hen coop</div>';
+  const v = coopView(g);
+  if (!v) {
+    const why = coopBlock(g);
+    const cost = [`<span style="color:${g.p.gold >= COOP_COST.gold ? '#ffd700' : '#ff8080'}">${COOP_COST.gold}g</span>`, ...COOP_COST.mats.map((m) => `<span style="color:${haveForBuild(g, m.id) >= m.qty ? '#cfe8b0' : '#ff8080'}">${MAT[m.id].icon} ${m.qty} ${MAT[m.id].name}</span>`)].join(' · ');
+    return `${head}<div class="recipe"><span class="ic">🐔</span><div style="flex:1">A little plank coop in the yard's corner. Hens lay while you are away, faster with every bed sown for them to scratch through.<div class="fs-xs">${cost}</div></div><button id="hs-coop" ${why ? `disabled title="${why}"` : ''}>Build</button></div>`;
+  }
+  const state = v.eggs >= v.cap ? '<span style="color:#cfe8b0">full: the hens wait for you</span>' : `<span class="dim">next egg in ${fmtDuration(Math.ceil(v.nextIn))} · one every ${fmtDuration(Math.round(v.secs))}${v.beds ? ` (${v.beds} bed${v.beds === 1 ? '' : 's'} to scratch)` : ' (sow the beds to speed them)'}</span>`;
+  return `${head}<div class="recipe"><span class="ic">🥚</span><div style="flex:1">${v.eggs}/${v.cap} eggs ${state}<div class="dim fs-xs">Eggs bake well at the hearth. Teaches Cultivation.</div></div><button id="hs-eggs" ${v.eggs ? '' : 'disabled'}>Collect eggs</button></div>`;
 }
 
 function stallHtml(g: Game): string {
@@ -246,7 +263,7 @@ function stallHtml(g: Game): string {
       <div class="row" style="gap:4px"><button data-stock="${st.id}" ${have ? '' : 'disabled'}>Add all (${have})</button><button id="hs-unstall">Take it back</button></div>`;
   }
   const goods = STALL_GOODS.filter((id) => haveForBuild(g, id) > 0);
-  if (!goods.length) return `${head}<p class="dim fs-xs">The stall is bare. Grow some produce (or take some honey) to set out.</p>`;
+  if (!goods.length) return `${head}<p class="dim fs-xs">The stall is bare. Grow some produce (or take some honey or eggs) to set out.</p>`;
   return `${head}${goods.map((id) => `<div class="recipe"><span class="ic">${MAT[id].icon}</span><div style="flex:1">${MAT[id].name} <span class="dim">× ${haveForBuild(g, id)} · going rate about ${stallSuggest(g, id)}g</span></div><button data-stock="${id}">Set out</button></div>`).join('')}`;
 }
 
@@ -281,6 +298,8 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
   on('#hs-unstall', () => clearStall(g));
   on('#hs-hive', () => setupHive(g));
   on('#hs-honey', () => takeHoney(g));
+  on('#hs-coop', () => buildCoop(g));
+  on('#hs-eggs', () => collectEggs(g));
   el.querySelectorAll<HTMLElement>('[data-sow]').forEach((b) => (b.onclick = () => (sowBed(g, +b.dataset.sow!, b.dataset.seed!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-sowall]').forEach((b) => (b.onclick = () => (sowAll(g, b.dataset.sowall!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-harvest]').forEach((b) => (b.onclick = () => (harvestBed(g, +b.dataset.harvest!), refresh())));

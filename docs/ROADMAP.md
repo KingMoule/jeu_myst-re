@@ -341,7 +341,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.137.0 — Homestead 2: four garden beds (offline growth, Cultivation XP), a gate stall selling to passers-by at
   their belief, Kitchen Garden goal.
 - [x] v0.143.0 — Homestead 3: a beehive (honey, beeswax, salve), stall sales told at the post, a guest who stays the night.
-- [ ] Homestead 4: a coop, decorations, croft upgrades.
+- [x] v0.145.0 — Homestead 4: a hen coop (eggs over real time, Hearthroot Bake, goal).
+- [ ] Homestead 5: decorations, croft upgrades, a Hen Feather by-product.
 - [x] v0.124.0 — Skills 13: Talismanry 🧿, the 13th skill. At the new Trophy Lodge outside the west gate, monster trophies
   (hide, essence, cinder cores, rime shards) and trap-line goods, set in raw ore, are carved into rings and amulets
   (8 patterns, tiers 1–4). Every talisman keeps its trophy's virtue: a fixed first affix whose strength grows with

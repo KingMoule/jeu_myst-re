@@ -236,7 +236,7 @@ export const HIVE_CAP = 12;
 export const HIVE_XP = 30;
 export const HIVE_WAX = 0.35;
 /** The goods the gate stall takes besides the crops. */
-export const STALL_EXTRA = ['honeycomb'];
+export const STALL_EXTRA = ['honeycomb', 'croft_egg'];
 
 /** Trading Post notices of real stall sales ({p} the player, {who} the buyer, {crop}, {n}, {gold}). */
 export const POST_LINES = {
@@ -262,3 +262,21 @@ export const GUEST_LINES = {
 export const GUEST_DOING = 'Staying the night at Thistledown Croft';
 /** A visitor's lines about the beehive ({p} the player, {n} combs waiting). */
 export const HIVE_VISIT_LINES = ["Kept well back from {p}'s beehive. They were busy, and so was I.", "{p}'s bees have {n} combs filled out at Thistledown. The whole yard smells of honey."];
+
+/**
+ * Homestead 4: the hen coop, a little plank house on legs in the yard's top-right corner, behind the smokehouse (tiles
+ * from the fence's top-left). Built once (a sink); the hens lay one egg per COOP_SECS of real time (offline too), each
+ * sown garden bed makes them COOP_PECK faster (they scratch for grubs between the rows), and they stop when COOP_CAP
+ * eggs wait in the straw. Collected for Cultivation xp.
+ */
+export const COOP_SPOT = { x: 7, y: 2 };
+export const COOP_COST = { gold: 320, mats: [{ id: 'plank_pine', qty: 10 }, { id: 'crop_hearthroot', qty: 8 }] };
+/** Cultivation level to build the coop. */
+export const COOP_LEVEL = 10;
+export const COOP_SECS = 480;
+export const COOP_PECK = 0.2;
+export const COOP_CAP = 10;
+/** Cultivation xp per egg collected. */
+export const COOP_XP = 24;
+/** A visitor's lines about the coop ({p} the player, {n} eggs waiting). */
+export const COOP_VISIT_LINES = ["One of {p}'s hens followed me round the whole yard. I think she wanted my bootlaces.", "{n} eggs in the straw of {p}'s coop and nobody to fetch them. I left them be, honest."];
