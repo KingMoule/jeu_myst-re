@@ -217,7 +217,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.102.0 — Phone layout: tables fit 390px, guild list scrolls, bigger touch checkboxes.
 - [x] v0.111.0 — Phone layout 2: touch-aware hints (tap/long-press), 360px pass (header sub-lines, crafting rows,
   finger-sized rows), `npm run shot --phone <width>`.
-- [ ] Phone layout 3: the vault's "Double-click to rename" title is invisible on phones (Rename button exists).
+- [x] v0.125.0 — Phone layout 3: vault chambers rename by long-press (touch) or right-click/double-click, the hint
+  worded per device; the vault's action row sticks under its grid on phones; the desktop vault window fits its grid.
+- [ ] Phone layout 4: forge recipe rows are cramped at 390px; the Realm economy chart's "base" label overlaps the
+  price-index line.
 - [x] v0.86.0 — Interface size: a setting (Auto, 90–150%) zooms the whole DOM UI with CSS `zoom` (ui/uiscale.ts); Auto
   stays 100% up to a 1080p window and grows on 1440p/4K ones (`autoUiScale`). Viewport units in style.css go through
   `--vh`/`--vw`, which undo the zoom; tooltips and the context menu place themselves in the zoomed units.

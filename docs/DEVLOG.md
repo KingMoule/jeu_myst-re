@@ -1273,3 +1273,10 @@
 - Real time now comes from one per-game clock (`Game.wallClock`) for the online wave and the moon; live play unchanged.
 - tests/qa22.test.ts: wall-clock determinism, the moon on the game clock, invariants for leapers/scorchers under load
   and for travelling groups (no new bugs found there).
+
+## v0.125.0 — 2026-12-15 — Polish: the vault on phones and desktop (cloud session)
+- Owner priority 2 (UI/UX). Chamber tabs rename by long-press on touch and by right-click or double-click on desktop,
+  with the hint worded for each device (phones had no hover title and no double-click).
+- On phones the vault's action row (Store all, Sort, Rename) stays stuck under the grid instead of falling out of view,
+  and bottom-sheet windows are more opaque so the HUD no longer shows through; on desktop the vault window is narrowed
+  to its 8-column grid (`data-kind` on the station window).
