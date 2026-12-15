@@ -1243,3 +1243,22 @@
 - Leapers below: Fen Leapers now prowl the Hollow Stair's rooms from depth 5 to 12 (`MonsterDef.stair`,
   `stairGuests`); wardens and the first floors are unchanged. The catch-up state is byte-identical (simhash changes
   in the live-play part only). tests/monsters51.test.ts (16 tests).
+
+## vNEXT — 2026-12-14 — Content: Skills 13, Talismanry (local session, built by a subagent)
+- Owner request: more skills (owner priority 1). Rings and amulets could only drop, and monster trophies piled up
+  unsold (essence and cinder cores at a third of their worth, rime shards barely traded). The new Trophy Lodge is a log
+  house outside the west gate, in the boar meadow (world gen step 15, no RNG; kept clear of places, spawners and the
+  Stair), with antlers on the ridge, a hide on a frame and curing smoke. Trophies and critter goods, set in raw ore,
+  are carved there into talismans: 8 patterns, a ring and an amulet per tier, levels 1–48.
+- The twist is the virtue: each talisman always carries its trophy's fixed affix first (grit/hp, fury/damage,
+  bite/crit damage, mending/regen, insight/xp, plenty/yield, quickness/gather speed, thirst/life on hit), and its
+  strength comes from mastery (30% at the pattern's level, full 20 levels above it, ±10%), not luck. Never Common; the
+  virtue takes one of the rarity's affix slots. Reforge rerolls everything but the virtue; names survive Reforge,
+  Inscribe and Ascend.
+- Adventurers: hunters and crafters take it as a focus, stock trophies through `craftInputWants`, carve live and in
+  catch-up, then wear, list or vendor; chat only from real online carves; "carver" in profiles. Two goals, Trophy
+  Carver and Worn Virtue, slotted after the Old Boar (`after`).
+- Diag: cinder trades ~270 → 375, frost shards ~2 → 195, cobalt bars start trading; gold per adventurer in range;
+  vendoring a talisman pays less than its trophies on the market. Simhash changed (expected), catch-up about the same.
+  SAVE_VERSION unchanged (`Item.virtue` optional). tests/talismanry.test.ts (12 tests); four older tests adjusted for
+  the new RNG streams and recipe lists.

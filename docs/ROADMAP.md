@@ -248,8 +248,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.31.0 — Attunements 2.0: tiers 4–5 (combat 45/60), gathering trees (Hewer's Lore, Wildwise), adventurers attune.
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
-- [ ] (claimed: local 2026-12-14) Skills 13: a new original skill, fully wired (gathering/crafting loop, station,
-  recipes, adventurers training and trading it, goals, 3D/2D look).
+- [x] vNEXT — Skills 13: Talismanry 🧿, the 13th skill. At the new Trophy Lodge outside the west gate, monster trophies
+  (hide, essence, cinder cores, rime shards) and trap-line goods, set in raw ore, are carved into rings and amulets
+  (8 patterns, tiers 1–4). Every talisman keeps its trophy's virtue: a fixed first affix whose strength grows with
+  mastery over the pattern. Never Common; Reforge keeps the virtue. Hunters and artisans train it, buy trophies, and
+  wear or sell talismans, offline too. Goals: Trophy Carver and Worn Virtue, after the Old Boar.
+- [ ] Talismanry 2: elite and boss trophies carve a stronger virtue; Lodge contracts; re-carving a talisman to push
+  its virtue; patterns from rift embers or festival tokens. Watch monster gold in diag (adventurers wear more jewellery).
 - [x] v0.122.0 — First hours 2: four Greenwood places near town (the Old Lookout, Wayfarer's Cairn, a Hollow Stump,
   Rootgrubber's Wallow), adventurers visiting them, nine new early goals slotted into the guided path (sell, plank,
   lookout, cache, seeds, snare, cairn, rootgrubber, stair) with a new `after` field / GOAL_ORDER, goal-marker spots,
