@@ -100,6 +100,9 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'mote_radiant', name: 'Radiant Mote', icon: '❂', tier: 3, baseValue: 150, color: '#ffd27a', desc: 'Too bright to look at directly. It remembers being a legend.' },
   { id: 'rift_ember', name: 'Rift Ember', icon: '🌀', tier: 5, baseValue: 400, color: '#ff4fd8', desc: 'A splinter of a world that tore open.' },
   { id: 'wb_heartstone', name: 'Colossus Heartstone', icon: '💠', tier: 5, baseValue: 140, color: '#ffb347', desc: 'Still beating, slowly. Collectors pay well to hear it.' },
+  // trophies of the strong (Talismanry 2): elites leave a fang, bosses a horn, carved at the Trophy Lodge
+  { id: 'champion_fang', name: 'Champion Fang', icon: '🦷', tier: 3, baseValue: 110, color: '#e8cf8a', desc: 'Pulled from an elite that fell hard. Carvers pay for the grudge still in it.' },
+  { id: 'tyrant_horn', name: 'Tyrant Horn', icon: '🦴', tier: 5, baseValue: 320, color: '#d8643a', desc: 'Broken from a boss\'s brow. It still expects to be obeyed.' },
   // seeds & crops (cultivation)
   { id: 'seed_hearthroot', name: 'Hearthroot Seeds', icon: '🌰', tier: 1, baseValue: 2, color: '#a0703a', desc: 'Plant on the Tilled Field outside town.' },
   { id: 'seed_moonbarley', name: 'Moonbarley Seeds', icon: '🌰', tier: 2, baseValue: 5, color: '#d8d0a0', desc: 'Plant on the Tilled Field. Needs Cultivation 15.' },
@@ -349,6 +352,8 @@ export interface Item {
   setId?: string;
   /** A carved talisman's trophy virtue (data/talismans.ts): the affix stat it always carries. */
   virtue?: StatId;
+  /** Times a talisman's virtue was re-carved at the Lodge with a trophy (talismanry.ts recarve; capped). */
+  recarves?: number;
   /** A leather piece's grain (data/leather.ts): the affix stat its cut always carries. */
   grain?: StatId;
 }

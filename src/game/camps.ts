@@ -4,6 +4,7 @@ import { ELITE_MIN_LEVEL } from '../data/elites';
 import { MAT, type Item } from '../data/items';
 import { CAMP_KIND, CAMP_LINES, MONSTER, ZONES, type CampKind } from '../data/monsters';
 import { UNIQUES } from '../data/uniques';
+import { ELITE_FANG, FANG_CHANCE } from '../data/talismans';
 import { burrowed, guarding } from './behaviors';
 import { applyElite, rollEliteMods } from './elites';
 import { randomDrop } from './loot';
@@ -365,6 +366,8 @@ export function campCoarse(g: Game, step: number) {
   if (!crew.length) return;
   rt.nextCallAt = g.now + CALL_GAP;
   const l = rt.live.get(c.i)!;
+  // an elite leader may leave its fang for the Trophy Lodge (Talismanry 2), as a live kill would
+  if (l.members.some((m) => m.leader && m.elite && !m.dead) && r.chance(FANG_CHANCE)) crew[0].bag[ELITE_FANG] = (crew[0].bag[ELITE_FANG] ?? 0) + 1;
   let xp = 0;
   for (const m of l.members) {
     if (!m.dead) xp += m.xp;

@@ -16,7 +16,7 @@ import { snareTipHtml } from './trapping';
 import { loreTabHtml } from './lore';
 import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
 import { collectorPrice, nearCollector, sellToCollector, setOnShelf, shelfBlock } from '../game/lore';
-import { lodgeIntroHtml, talismanRowHtml, talismanTipHtml } from './lodge';
+import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
 import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroHtml } from './tannery';
 import { leatherOf, packOf } from '../game/leatherwork';
 import { talismanOf } from '../game/talismanry';
@@ -1010,6 +1010,17 @@ export class UI {
     });
   }
 
+  /** Talismans the player wears or carries (the Lodge's re-carving bench). */
+  private heldTalismans(): HeldTalisman[] {
+    const p = this.g.p;
+    const out: HeldTalisman[] = [];
+    for (const slot of ['ring', 'amulet'] as const) if (p.equip[slot]?.virtue) out.push({ where: slot, item: p.equip[slot]! });
+    p.inv.forEach((e, i) => {
+      if (e?.kind === 'item' && e.item.virtue) out.push({ where: i, item: e.item });
+    });
+    return out;
+  }
+
   private renderCrafting(st: StationId) {
     const g = this.g;
     const list = RECIPES.filter((r) => r.station === st);
@@ -1049,10 +1060,14 @@ export class UI {
     const lp = levelProgress(g.p.xp[skill]);
     const el = this.stationShell(
       `${this.outpostStation()?.name ?? STATION_NAMES[st]} <span class="sub">${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%</span>`,
-      `${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${busy.recipe.name} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}
+      `${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${busy.recipe.name} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}${st === 'lodge' ? recarveHtml(this.heldTalismans(), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}
       <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));
+    el.querySelectorAll<HTMLElement>('[data-rc]').forEach((b) => {
+      const w = b.dataset.rc!;
+      b.onclick = () => (g.recarveTalisman(w === 'ring' || w === 'amulet' ? w : +w, b.dataset.rt!), (this.dirty.station = true));
+    });
     const stop = $('#stopc', el);
     if (stop) stop.onclick = () => ((g.action = null), (this.dirty.station = true));
   }

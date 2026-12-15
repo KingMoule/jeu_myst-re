@@ -17,7 +17,7 @@ import { TOWN_R, TOWN_X, TOWN_Y, World } from '../src/game/world';
 import { lodgeIntroHtml, talismanRowHtml, talismanTipHtml } from '../src/ui/lodge';
 
 const SEED = 4411;
-const TROPHIES = new Set(['hide', 'essence', 'cinder', 'frost_shard', 'kite_pinion']); // + Monsters 6's pinion (the Kitewing Charm)
+const TROPHIES = new Set(['hide', 'essence', 'cinder', 'frost_shard', 'kite_pinion', 'champion_fang', 'tyrant_horn']); // + Monsters 6's pinion (the Kitewing Charm)
 
 /** Every talisman the realm holds: worn by adventurers, or listed on the post. */
 function realmTalismans(g: Game): Item[] {
@@ -34,7 +34,7 @@ describe('talismanry: data', () => {
     expect(new Set(TALISMANS.map((t) => t.id)).size).toBe(TALISMANS.length);
     for (const tier of [1, 2, 3, 4]) {
       // at least a ring and an amulet per tier (Monsters 6 adds a second tier-1 amulet: the Kitewing Charm)
-      const at = TALISMANS.filter((t) => t.tier === tier);
+      const at = TALISMANS.filter((t) => t.tier === tier && !t.mul); // trophies of the strong come on top
       expect([...new Set(at.map((t) => t.base))].sort()).toEqual(['amulet', 'ring']);
     }
     const lodge = RECIPES.filter((r) => r.station === 'lodge');

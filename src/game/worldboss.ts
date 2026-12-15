@@ -2,6 +2,7 @@ import { RNG } from '../core/rng';
 import { clamp, dist } from '../core/util';
 import { ZONES, monsterStats } from '../data/monsters';
 import { WB_COLOR, WB_LINES, WB_TROPHY, WORLD_BOSS, WORLD_BOSSES, type WorldBossDef } from '../data/worldbosses';
+import { HORN_DROP } from '../data/talismans';
 import { makeItem, randomDrop } from './loot';
 import type { Game, Monster, Ref } from './game';
 import type { AgentState, GameState } from './state';
@@ -203,7 +204,7 @@ export function spawnWorldBoss(g: Game, slot: number, leavesAt: number): Monster
   const [x, y] = spotFor(g, slot, def);
   const st = monsterStats(level, { hpMul: 1, dmgMul: 1.6 });
   const m = g.spawnBoss(x + 0.5, y + 0.5, level, def.name, def.color, def.accent);
-  m.def = { ...m.def, id: def.id, name: def.name, shape: def.shape, aggro: 6, speed: 1.4, drops: [{ id: WB_TROPHY, chance: 1, min: 1, max: 1 }] };
+  m.def = { ...m.def, id: def.id, name: def.name, shape: def.shape, aggro: 6, speed: 1.4, drops: [{ id: WB_TROPHY, chance: 1, min: 1, max: 1 }, HORN_DROP] };
   m.maxHp = m.hp = wbMaxHp(level, crowdDps(g, def));
   m.dmg = st.dmg;
   m.armor = Math.round(st.armor * 1.3);
@@ -347,7 +348,7 @@ interface BossKillInfo {
 
 function rewardAgent(g: Game, a: AgentState, k: BossKillInfo, share: number, top: boolean) {
   const sim = g.sim;
-  const drops = [{ id: WB_TROPHY, chance: 1, min: top ? 2 : 1, max: top ? 2 : 1 }];
+  const drops = [{ id: WB_TROPHY, chance: 1, min: top ? 2 : 1, max: top ? 2 : 1 }, { ...HORN_DROP, chance: top ? 0.6 : HORN_DROP.chance / 2 }];
   sim.rewardAgentKill(a, k.level, k.xp * clamp(0.25 + share * 2, 0.25, 1), Math.round(k.gold * clamp(0.3 + share * 2, 0.3, 1.5)), drops, k.def.name, true);
   // the boosted world-boss roll on top of the usual boss drop
   const it = randomDrop(sim.r, k.level + 2, sim.stats(a).magicFind, 2.5);
