@@ -1337,3 +1337,16 @@
   bluer (#3a86a8), shallows are more opaque (68% → 92% with depth) and the shore wash lines softer. The lakebed under
   3D water went back close to the sand colour: at night the dark wet tiles beside pale sand made a checkerboard around
   lakes. Owner priority 2.
+
+## vNEXT — 2026-12-15 — Content: Homestead 1 (local session, built by a subagent)
+- Owner priorities 1 and 5 (new mechanics, content everywhere). Thistledown Croft: a fenced plot a short walk from the
+  walls, deep in the Greenwood (world gen step 17), bought once for 500 gold; brambles and a claim stake until then.
+- Four structures, three stages each, built in place from Workbench planks, Forge bars and hunted hides plus gold: a
+  storehouse (kinds apart from the Vault), a smokehouse (smokes hung catches while you are away; only what was hung,
+  then it waits; a carter lists the food on the order book), a cottage (rest heals 2–4× inside the fence, a daily
+  Homefire xp boon that grows with the homestead) and a trophy wall (real deeds hung, +1% xp each).
+- Friends among the adventurers walk out to visit and talk about what is really there; close friends leave spare goods
+  in the storehouse (a transfer). Offline visits are only counted.
+- Two guided goals after Combat 10, a map pin, a croft window; voxel structures in 3D, the same sprites in classic 2D,
+  chimney smoke and firelight. No save version bump (optional field, repaired on load). tests/homestead.test.ts (23).
+  Gold: a real sink (claim plus 16,200 gold of stages, plus materials); nothing creates gold.

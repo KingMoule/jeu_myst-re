@@ -262,8 +262,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.31.0 — Attunements 2.0: tiers 4–5 (combat 45/60), gathering trees (Hewer's Lore, Wildwise), adventurers attune.
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
-- [ ] (claimed: local 2026-12-15) Homestead 1: a plot of the player's own outside town, built up over time from crafted
-  materials (structures that store, produce while away, show trophies), visited by friends among the adventurers.
+- [x] vNEXT — Homestead 1: Thistledown Croft, a fenced plot ~23 tiles from town (world gen step 17, nodes and haunts
+  moved out of its way), claimed once for 500g; four structures in three stages each from planks, bars and hides plus
+  gold (storehouse; smokehouse that smokes hung catch over real time, capped by its rack, with a carter to the Trading
+  Post; cottage with faster rest and a daily Homefire xp boon; trophy wall of real deeds at +1% xp each); friends among
+  the adventurers walk out to visit, comment and sometimes leave spare goods; two guided goals after Combat 10; map pin;
+  croft window.
+- [ ] Homestead 2: garden plots or a coop at the croft, decorations, adventurers buying produce at the gate, a guest who
+  stays the night. Check: a long-sim test once caught a troll and a fen leaper on unwalkable tiles (RNG-dependent).
 - [x] v0.124.0 — Skills 13: Talismanry 🧿, the 13th skill. At the new Trophy Lodge outside the west gate, monster trophies
   (hide, essence, cinder cores, rime shards) and trap-line goods, set in raw ore, are carved into rings and amulets
   (8 patterns, tiers 1–4). Every talisman keeps its trophy's virtue: a fixed first affix whose strength grows with
