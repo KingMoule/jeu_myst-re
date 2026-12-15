@@ -4,7 +4,7 @@ import { AMBUSH_COLOR, CARAVAN_COLOR, CARAVAN_LINES, CARAVAN_NAME, CARAVAN_ROUTE
 import { BASES, MAT, type Item, type Rarity } from '../data/items';
 import { ZONES, monsterStats, type MonsterDef } from '../data/monsters';
 import { OUTPOST_NAME, OUTPOST_SHORT } from '../data/outpost';
-import { avgPrice, bestAsk, placeOrder, type Settlement } from './market';
+import { MARKET_TAX, avgPrice, bestAsk, placeOrder, type Settlement } from './market';
 import { makeItem, rollRarity, tierForIlvl } from './loot';
 import { free } from './hunters';
 import { outpostRoute } from './outpost';
@@ -126,6 +126,19 @@ export interface Caravan {
   pNear: number;
   pDmg: number;
   raidDmg: number;
+  /** Caravans 3: a trip the player called and paid for, carrying the cargo they chose (null on the realm's own trips). */
+  sponsor?: Sponsorship | null;
+}
+
+/** Caravans 3: what the player put into a caravan they sponsored. */
+export interface Sponsorship {
+  mat: string;
+  qty: number;
+  /** The drovers' fee (gone for good) and what the cargo cost at the gate (paid to its sellers). */
+  fee: number;
+  cost: number;
+  /** The price it goes up at on the factor's book. */
+  price: number;
 }
 
 interface CaravanRuntime {
@@ -140,6 +153,8 @@ interface CaravanRuntime {
   turned: number;
   /** Caravans 2: trips resolved by the offline catch-up (arrived, plundered). */
   coarse: { arrived: number; plundered: number };
+  /** Caravans 3: world time of the player's last sponsorship (runtime: a reload lifts the wait). */
+  sponsorAt: number;
 }
 
 const RUNTIME = new WeakMap<Game, CaravanRuntime>();
@@ -147,7 +162,7 @@ const RUNTIME = new WeakMap<Game, CaravanRuntime>();
 export function caravanRuntime(g: Game): CaravanRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { done: Math.floor(g.now / CV_SLOT) - 1, cv: null, tick: 0, stragglers: [], arrived: 0, plundered: 0, unloaded: 0, turned: 0, coarse: { arrived: 0, plundered: 0 } };
+    rt = { done: Math.floor(g.now / CV_SLOT) - 1, cv: null, tick: 0, stragglers: [], arrived: 0, plundered: 0, unloaded: 0, turned: 0, coarse: { arrived: 0, plundered: 0 }, sponsorAt: -1e9 };
     // a slot whose muster is already well past is not replayed after a load
     if (g.now > slotStart(g.s.seed, rt.done + 1) + CV_MUSTER) rt.done++;
     RUNTIME.set(g, rt);
@@ -324,12 +339,14 @@ export function caravanTick(g: Game, dt: number) {
 }
 
 /** Muster a caravan for a slot at the gate. Returns it, or null if no road reaches its zone. */
-export function startCaravan(g: Game, slot: number): Caravan | null {
+export function startCaravan(g: Game, slot: number, sponsor: Sponsorship | null = null): Caravan | null {
   const rt = caravanRuntime(g);
   if (rt.cv) return null;
   const r = slotRng(g.s.seed ^ 0x51ed, slot);
-  let zone = slotZone(slot);
-  const stock = toStockade(g.world, slot);
+  // Caravans 3: a sponsored wagon always runs the stockade road
+  let zone = sponsor ? 2 : slotZone(slot);
+  const stock = sponsor ? !!stockadeRoute(g.world) : toStockade(g.world, slot);
+  if (sponsor && !stock) return null;
   let route = stock ? stockadeRoute(g.world) : caravanRoute(g.world, zone, r);
   if (!route || route.length < 12) (zone = 1), (route = caravanRoute(g.world, 1, r));
   if (!route || route.length < 12) return null;
@@ -368,12 +385,19 @@ export function startCaravan(g: Game, slot: number): Caravan | null {
     pNear: 0,
     pDmg: 0,
     raidDmg: 0,
+    sponsor,
   };
   rt.cv = cv;
   const where = caravanDest(cv);
-  g.say('', `A ${CARAVAN_NAME} is mustering at the gate, bound for ${where}. Guards wanted! (Level ${level})`, 'event', CARAVAN_COLOR);
-  g.toast(`A caravan musters at the gate, bound for ${where}.`, CARAVAN_COLOR);
-  buyCargo(g, cv);
+  if (sponsor) {
+    cv.cargo = { mat: sponsor.mat, qty: sponsor.qty };
+    g.say('', `A ${CARAVAN_NAME} is mustering at the gate on your coin, bound for ${where} with ${sponsor.qty} ${MAT[sponsor.mat].name}. Guards wanted! (Level ${level})`, 'event', CARAVAN_COLOR);
+    g.toast(`Your caravan musters at the gate, bound for ${where}.`, CARAVAN_COLOR);
+  } else {
+    g.say('', `A ${CARAVAN_NAME} is mustering at the gate, bound for ${where}. Guards wanted! (Level ${level})`, 'event', CARAVAN_COLOR);
+    g.toast(`A caravan musters at the gate, bound for ${where}.`, CARAVAN_COLOR);
+    buyCargo(g, cv);
+  }
   callEscorts(g, cv);
   return cv;
 }
@@ -394,12 +418,12 @@ function fenLoad(goods: string[], r: RNG): { mat: string; qty: number }[] {
  * their going price (never under 85% of their worth, nor over 2.5x). Bids at or over it fill at once; the rest rests
  * until it sells or expires (an unsold crate goes back to the factor's stores). Returns the units put up.
  */
-export function listGoods(g: Game, mat: string, qty: number): number {
+export function listGoods(g: Game, mat: string, qty: number, owner: string = CARAVAN_REF, at = 0): number {
   const def = MAT[mat];
   if (!def || !(qty > 0)) return 0;
   const going = avgPrice(g.s.market, mat, g.now, 3600);
-  const price = Math.round(Math.max(def.baseValue * 0.85, Math.min(def.baseValue * 2.5, going)) * 10) / 10;
-  placeOrder(g.s.market, g.settlement, g.now, CARAVAN_REF, 'sell', mat, price, qty);
+  const price = at > 0 ? at : Math.round(Math.max(def.baseValue * 0.85, Math.min(def.baseValue * 2.5, going)) * 10) / 10;
+  placeOrder(g.s.market, g.settlement, g.now, owner, 'sell', mat, price, qty);
   return qty;
 }
 
@@ -727,9 +751,11 @@ function turnBack(g: Game, rt: CaravanRuntime, cv: Caravan) {
 function unload(g: Game, rt: CaravanRuntime, cv: Caravan) {
   rt.unloaded++;
   const c = cv.cargo;
-  const n = c ? listGoods(g, c.mat, c.qty) : 0;
+  const sp = cv.sponsor;
+  const n = c ? (sp ? listGoods(g, c.mat, c.qty, SPONSOR_REF, sp.price) : listGoods(g, c.mat, c.qty)) : 0;
   cv.cargo = null;
-  g.say('', n && c ? `The caravan has reached ${OUTPOST_NAME}: ${n} ${MAT[c.mat].name} go up on the factor's book.` : `The caravan has reached ${OUTPOST_NAME} and loads fen goods for home.`, 'event', CARAVAN_COLOR);
+  g.say('', n && c ? `The caravan has reached ${OUTPOST_NAME}: ${n} ${MAT[c.mat].name} go up on the factor's book${sp ? ' for its sponsor' : ''}.` : `The caravan has reached ${OUTPOST_NAME} and loads fen goods for home.`, 'event', CARAVAN_COLOR);
+  if (sp && n) sponsorDelivered(g, sp, n);
   const es = escorts(g).filter((a) => dist(a.x, a.y, cv.x, cv.y) < ESCORT_RANGE + 3);
   if (es.length) agentSay(g, g.sim.r.pick(es), CARAVAN_LINES.stockade, { zone: OUTPOST_SHORT }, g.sim.r.range(1, 2.5));
 }
@@ -768,6 +794,7 @@ function arrive(g: Game, rt: CaravanRuntime, cv: Caravan) {
   const n = guards.length + (playerHere ? 1 : 0);
   const side = n ? `, ${n} guard${n === 1 ? '' : 's'} at its side` : '';
   if (cv.turned) g.say('', `The caravan limps back through the gate${side}, turned back short of ${zn}.`, 'event', CARAVAN_COLOR);
+  if (cv.sponsor && cv.cargo) sponsorReturned(g, cv.cargo);
   else if (cv.dest === 'stockade') {
     // the fen load goes up on the Trading Post's book
     const put = cv.load.map((l) => ({ l, n: listGoods(g, l.mat, l.qty) })).filter((x) => x.n > 0);
@@ -829,6 +856,7 @@ function plunder(g: Game, rt: CaravanRuntime, cv: Caravan) {
     }
     g.toast('The caravan is lost! Its crates lie on the road.', '#ff7a5a');
   }
+  if (cv.sponsor) sponsorLost(g, !!cv.cargo, false);
   const near = g.sim.agents.filter((a) => a.online && a.hp > 0 && dist(a.x, a.y, cv.x, cv.y) < 10);
   for (const a of near) {
     const id = spill[g.sim.r.int(0, spill.length - 1)];
@@ -886,6 +914,7 @@ function coarseTrip(g: Game, rt: CaravanRuntime, slot: number, cv: Caravan | nul
     const sps = g.world.spawners.filter((s) => g.world.zoneAt(s.x, s.y) === zone && !s.def.campOnly && !s.def.nests);
     const mob = cv && cv.mob !== 'raider' ? cv.mob : sps.length ? sim.r.pick(sps).def.name : 'raider';
     for (const a of guards) sim.recordDeed(a, `Lost the caravan to ${plural(mob)} in ${ZONES[zone].name}.`);
+    if (cv?.sponsor) sponsorLost(g, !!cv.cargo, true);
     return;
   }
   rt.coarse.arrived++;
@@ -903,9 +932,14 @@ function coarseTrip(g: Game, rt: CaravanRuntime, slot: number, cv: Caravan | nul
   }
   if (stock && !turned) {
     // the town cargo at the factor (a trip still on its way out), then the fen load at the post
-    if (cv?.cargo && cv.phase !== 'back') listGoods(g, cv.cargo.mat, cv.cargo.qty);
+    const sp = cv?.sponsor;
+    if (cv?.cargo && cv.phase !== 'back') {
+      const n = sp ? listGoods(g, cv.cargo.mat, cv.cargo.qty, SPONSOR_REF, sp.price) : listGoods(g, cv.cargo.mat, cv.cargo.qty);
+      if (sp && n) sponsorDelivered(g, sp, n, true);
+    }
     for (const l of cv?.load ?? fenLoad(goods, slotRng(g.s.seed ^ 0x51ed, slot))) listGoods(g, l.mat, l.qty);
   }
+  if (turned && cv?.sponsor && cv.cargo) sponsorReturned(g, cv.cargo, true);
   // a trip the player was guarding when they stepped away still pays their share
   const share = cv ? playerShare(cv) : 0;
   if (share >= MIN_SHARE) {
@@ -958,4 +992,197 @@ export function caravanTelegraph(g: Game): { spots: [number, number][]; k: numbe
 export function caravanDoing(g: Game, a: AgentState): string | null {
   const cv = RUNTIME.get(g)?.cv;
   return cv && a.task.ref === CARAVAN_REF ? `Guarding the caravan to ${caravanDest(cv)}` : null;
+}
+
+// ------------------------------------------------------------------ Caravans 3: sponsorship
+
+/** Owner ref of the sponsored cargo's sell orders on the book (Game.credit / giveMat route it to the player). */
+export const SPONSOR_REF = 'sponsor';
+/** The sponsor's part of each sale at the factor (the rest is the factor's and the drovers' cut: it leaves the realm). */
+export const SPONSOR_SHARE = 0.8;
+/** Most units a sponsored wagon carries, and how many cargo choices the board offers. */
+export const SPONSOR_QTY = 16;
+const SPONSOR_PICKS = 3;
+/** The wagon buys at or under this share of the realm's belief (so a full sale clears the cut). */
+const SPONSOR_CAP = 0.75;
+/** World seconds between two sponsorships (one wagon at a time in any case). */
+export const SPONSOR_WAIT = 900;
+/** Seconds before a scheduled muster during which the drovers are busy with it. */
+const SPONSOR_CLEAR = 90;
+
+/** The drovers' fee for a wagon to the stockade (a gold sink). */
+export function sponsorFee(): number {
+  return Math.round(guardPay(zoneLevel(2)) * 0.35);
+}
+
+/** What the realm thinks a material is worth: the adventurers' mean belief, else its going price. */
+function realmBelief(g: Game, mat: string): number {
+  let t = 0;
+  let n = 0;
+  for (const a of g.s.agents) {
+    const b = a.beliefs?.[mat];
+    if (b > 0 && Number.isFinite(b)) (t += b), n++;
+  }
+  return n ? t / n : avgPrice(g.s.market, mat, g.now, 3600);
+}
+
+export interface CargoChoice {
+  mat: string;
+  /** The cheapest ask on the book, the realm's belief, and the price the cargo goes up at by the factor. */
+  ask: number;
+  belief: number;
+  price: number;
+  /** Units the wagon can buy at or under `cap`, and that cap. */
+  qty: number;
+  cap: number;
+  /** Belief over ask: above 1, the realm wants it for more than it sells for. */
+  need: number;
+  /** What the cargo should cost off the cheapest asks, and the player's net if every crate sells (after fee and cut). */
+  cost: number;
+  net: number;
+}
+
+/**
+ * The cargo board: goods on offer at the Trading Post that the realm values well above their cheapest asks (not the
+ * fen's own goods, which go the other way), best expected returns first. The wagon buys at or under 3/4 of the realm's
+ * belief (never above 1.5x worth) and puts them up at the factor at the belief (within 0.85x..2.5x worth).
+ */
+export function cargoChoices(g: Game): CargoChoice[] {
+  const fen = new Set(zoneGoods(g, 2));
+  const fee = sponsorFee();
+  const m = g.s.market;
+  const seen = new Set<string>();
+  const out: CargoChoice[] = [];
+  for (const o of m.orders) {
+    if (o.side !== 'sell' || seen.has(o.mat) || fen.has(o.mat)) continue;
+    seen.add(o.mat);
+    const def = MAT[o.mat];
+    if (!def || !(def.baseValue > 0)) continue;
+    const ask = bestAsk(m, o.mat, SPONSOR_REF);
+    if (!ask) continue;
+    const belief = realmBelief(g, o.mat);
+    const cap = Math.floor(Math.min(def.baseValue * 1.5, belief * SPONSOR_CAP) * 10) / 10;
+    if (!(cap > 0) || ask.price > cap) continue;
+    // the cheapest asks first, up to a wagon's load
+    const asks = m.orders.filter((x) => x.side === 'sell' && x.mat === o.mat && x.price <= cap && x.owner !== SPONSOR_REF).sort((a, b) => a.price - b.price);
+    let qty = 0;
+    let cost = 0;
+    for (const x of asks) {
+      const q = Math.min(SPONSOR_QTY - qty, x.qty);
+      qty += q;
+      cost += q * x.price;
+      if (qty >= SPONSOR_QTY) break;
+    }
+    if (qty < 4) continue;
+    const price = Math.round(Math.max(def.baseValue * 0.85, Math.min(def.baseValue * 2.5, belief)) * 10) / 10;
+    const net = price * qty * (1 - MARKET_TAX) * SPONSOR_SHARE - cost - fee;
+    out.push({ mat: o.mat, ask: ask.price, belief, price, qty, cap, need: belief / ask.price, cost: Math.round(cost * 10) / 10, net: Math.round(net) });
+  }
+  return out.sort((a, b) => b.net - a.net || b.need - a.need || a.mat.localeCompare(b.mat)).slice(0, SPONSOR_PICKS);
+}
+
+/** Why the player cannot sponsor a caravan right now (a short sentence), or null when they can. */
+export function sponsorBlock(g: Game): string | null {
+  if (!stockadeRoute(g.world)) return 'No road reaches the stockade.';
+  if (!g.s.outpost?.found.length) return `Find ${OUTPOST_NAME} first.`;
+  if (g.delve) return 'Not from the Hollow Stair.';
+  const rt = caravanRuntime(g);
+  if (rt.cv) return rt.cv.sponsor ? 'Your caravan is still on the road.' : 'The drovers are out with a caravan already.';
+  if (g.now < rt.sponsorAt + SPONSOR_WAIT) return `The drovers are resting their oxen (${Math.ceil((rt.sponsorAt + SPONSOR_WAIT - g.now) / 60)} min).`;
+  const next = nextCaravan(g);
+  if (next.at - g.now < SPONSOR_CLEAR && next.at + CV_MUSTER > g.now) return 'A caravan is about to muster at the gate.';
+  return null;
+}
+
+export type SponsorResult = Caravan | 'blocked' | 'gold' | 'cargo';
+
+/**
+ * Sponsor a caravan to the stockade carrying `mat`: the player pays the drovers' fee (ledger out `caravan fee`) and the
+ * cargo, bought off the Trading Post's cheapest asks with their own gold (a trade: the sellers are paid, no new gold).
+ * It musters at once, with the realm's usual call for guards.
+ */
+export function sponsorCaravan(g: Game, mat: string): SponsorResult {
+  if (sponsorBlock(g)) return 'blocked';
+  const c = cargoChoices(g).find((x) => x.mat === mat);
+  if (!c) return 'cargo';
+  const fee = sponsorFee();
+  const escrow = Math.round(c.cap * c.qty * 10) / 10;
+  if (g.p.gold < fee + escrow) return 'gold';
+  g.p.gold -= fee + escrow;
+  let back = 0;
+  let got = 0;
+  const s: Settlement = {
+    credit: (o, gold, reason) => (o === SPONSOR_REF ? (back += gold) : g.settlement.credit(o, gold, reason)),
+    giveMat: (o, m, q) => (o === SPONSOR_REF ? void (got += q) : g.settlement.giveMat(o, m, q)),
+    giveItem: (o, it) => g.settlement.giveItem(o, it),
+    onTrade: (m, p, q, b, sl) => g.settlement.onTrade?.(m, p, q, b, sl),
+  };
+  placeOrder(g.s.market, s, g.now, SPONSOR_REF, 'buy', mat, c.cap, c.qty, false);
+  g.p.gold += back;
+  const cost = Math.round((escrow - back) * 10) / 10;
+  if (got <= 0) {
+    // nothing filled after all: the fee comes back too
+    g.p.gold += fee;
+    g.emit('gold');
+    return 'cargo';
+  }
+  const rt = caravanRuntime(g);
+  const cv = startCaravan(g, Math.floor(g.now / CV_SLOT), { mat, qty: got, fee, cost, price: c.price });
+  if (!cv) {
+    // no road after all: undo (the goods go to the player's mailbox, the fee comes back)
+    g.p.gold += fee;
+    g.giveMat('player', mat, got);
+    g.emit('gold');
+    return 'blocked';
+  }
+  rt.sponsorAt = g.now;
+  g.ledger('out', 'caravan fee', fee);
+  g.system(`You paid the drovers ${fee}g and ${fmtG(cost)} for ${got} ${MAT[mat].name}. Walk with your wagon: if raiders take it before ${OUTPOST_SHORT}, the cargo is lost.`, CARAVAN_COLOR);
+  g.emit('gold');
+  g.emit('inv');
+  return cv;
+}
+
+const fmtG = (n: number) => `${Math.round(n * 10) / 10}g`;
+
+/** The sponsored cargo went up on the factor's book. */
+function sponsorDelivered(g: Game, sp: Sponsorship, n: number, away = false) {
+  g.p.stats.sponsored = (g.p.stats.sponsored ?? 0) + 1;
+  g.system(
+    `${away ? 'While you were away, your' : 'Your'} caravan reached ${OUTPOST_SHORT}: ${n} ${MAT[sp.mat].name} go up on the factor's book at ${fmtG(sp.price)}. You get ${Math.round(SPONSOR_SHARE * 100)}% of each sale; unsold crates come back to your mailbox.`,
+    CARAVAN_COLOR,
+  );
+  g.toast(`Your cargo reached ${OUTPOST_SHORT}!`, CARAVAN_COLOR);
+}
+
+/** A sponsored wagon turned back with its cargo: the goods come home to the player. */
+function sponsorReturned(g: Game, c: { mat: string; qty: number }, away = false) {
+  g.giveMat('player', c.mat, c.qty);
+  g.system(`${away ? 'While you were away, your' : 'Your'} caravan turned back short of ${OUTPOST_SHORT}: its ${c.qty} ${MAT[c.mat].name} are yours again (the drovers keep their fee).`, CARAVAN_COLOR);
+}
+
+/** A sponsored wagon was plundered. */
+function sponsorLost(g: Game, cargo: boolean, away: boolean) {
+  g.system(`${away ? 'While you were away, your' : 'Your'} caravan was plundered${cargo ? ': its cargo and the fee are lost.' : ". The fee is lost, but your goods were already on the factor's book."}`, AMBUSH_COLOR);
+}
+
+/** Game.credit hook: a buyer paid for the sponsored cargo at the factor; the player gets their share, the cut leaves. */
+export function sponsorSale(g: Game, gold: number) {
+  if (!(gold > 0) || !Number.isFinite(gold)) return;
+  const mine = gold * SPONSOR_SHARE;
+  g.credit('player', mine, 'caravan sale');
+  g.ledger('out', 'caravan goods', gold - mine);
+  const k = (g.p.stats.sponsorGold ?? 0) + mine;
+  g.p.stats.sponsorGold = Math.round(k * 10) / 10;
+}
+
+/** Game.giveMat hook: unsold sponsored cargo (an expired order) comes back to the player's mailbox. */
+export function sponsorUnsold(g: Game, mat: string, qty: number) {
+  if (!(qty > 0) || !MAT[mat]) return;
+  g.s.market.mailbox.mats[mat] = (g.s.market.mailbox.mats[mat] ?? 0) + qty;
+}
+
+/** The player's sponsored goods still on the book (units, by material). */
+export function sponsorOnBook(g: Game): { mat: string; qty: number; price: number }[] {
+  return g.s.market.orders.filter((o) => o.owner === SPONSOR_REF && o.side === 'sell').map((o) => ({ mat: o.mat, qty: o.qty, price: o.price }));
 }
