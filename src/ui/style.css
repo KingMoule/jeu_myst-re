@@ -83,6 +83,15 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 #pframe .xp > i { transition: width 0.35s ease-out; }
 #pframe .xp { height: 6px; margin-top: var(--sp-2); }
 #pframe .xp > i { background: linear-gradient(#b48cff, #5a3a9a); }
+/* a soft violet glint on every XP gain: the bar answers the action that fed it */
+#pframe .xp.gain { animation: xp-gain 0.7s ease-out; }
+@keyframes xp-gain {
+  0% { box-shadow: 0 0 0 0 rgba(190, 150, 255, 0), inset 0 0 0 0 rgba(255, 255, 255, 0); }
+  20% { box-shadow: 0 0 7px 1px rgba(190, 150, 255, 0.75), inset 0 0 4px rgba(255, 255, 255, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(190, 150, 255, 0), inset 0 0 0 0 rgba(255, 255, 255, 0); }
+}
+#pframe #pf-xpt, #pframe .xp { cursor: help; }
+@media (prefers-reduced-motion: reduce) { #pframe .xp.gain { animation: none; } }
 
 /* minimap */
 /* the right column: the minimap box, then the goal card stacked under it at whatever height the box has
