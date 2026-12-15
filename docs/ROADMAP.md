@@ -291,7 +291,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.107.0 — Render perf 5d: the scene and everything in it that never moves (terrain chunks, model batches, houses,
   the merged town, water, particle and tuft meshes) keep their matrices (`still()`): three.js no longer recomposes
   ~300 objects every frame (updateMatrixWorld ~14 ms/s → out of the top list).
-- [x] vNEXT — Render perf 6a: grass tufts thin out in steps on wide views (`tuftZoomK`): at the farthest zoom ~766k →
+- [x] v0.115.0 — Render perf 6a: grass tufts thin out in steps on wide views (`tuftZoomK`): at the farthest zoom ~766k →
   ~596k triangles (2226 → 754 tufts), unchanged at usual zooms. `npm run prof -- --zoom <z>`.
 - [ ] Render perf 6b: far zoom is still GPU-heavy (~600k triangles, ~40 fps headless): cheaper voxel models at a
   distance (no crease AO / merged faces), fewer shadow casters when zoomed out.

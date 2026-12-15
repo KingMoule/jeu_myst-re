@@ -1141,7 +1141,7 @@
   ground outside a mark. Marks and embers are ground marks in 3D and classic 2D (`render/hazards.ts`), with a landing
   ring and dust, and ember motes in 3D. Tests in tests/monsters5.test.ts. The simhash changes (live-play part).
 
-## vNEXT — 2026-12-14 — Performance: fewer tufts far out (local session)
+## v0.115.0 — 2026-12-14 — Performance: fewer tufts far out (local session)
 - Render perf 6a. Zoomed all the way out, the view holds ~4600 tiles and drew ~2200 grass tufts (~150 triangles
   each, a third of the frame's triangles) a few pixels tall. Their density now steps down with the view's size
   (`tuftZoomK`: full up to ~1500 tiles, then 3/4, 1/2, 0.35): farthest zoom 766k → 596k triangles, usual zooms
