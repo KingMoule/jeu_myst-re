@@ -137,6 +137,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   and its state serializable.
 
 ## Polish: graphics, UI/UX, general look (owner request: constant improvement, every session)
+- [x] v0.140.1 — Character panel: worn gear shows its name in its rarity colour; empty slots dashed and dimmer.
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.
 - [x] v0.51.0 — Held items: weapons and gathering tools are pixel sprites (render/weapons.ts) shown as thin voxel models
