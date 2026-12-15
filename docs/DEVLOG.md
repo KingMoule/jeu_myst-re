@@ -1107,3 +1107,12 @@
 - At 360px, panel header sub-lines drop under the title, crafting rows keep their names on one line (`.rc-req`, still
   70px on desktop), tappable table rows are finger-sized. Desktop and classic 2D unchanged (before/after shots).
 - `npm run shot` gains `--phone <width>` (default 390) for the phone views.
+
+## v0.112.0 — 2026-12-15 — Landmarks 3: ruins and the full moon (cloud night session)
+- Owner priority 1 (content) and 5 (map). The marsh and ashland pillar ruins can be searched once a realm day per site
+  (seeded by realm, site and day: no rerolls) for zone-tier coin and goods; rarely a Graven Lintel-Shard (`ruin_relic`,
+  6% + 3.5% per dry search, cap 50%), forged with an iron bar into a gloam sigil (`forge_relic_gloam`).
+- A deterministic moon on the day/night clock (full one light-day in 6): on full-moon nights the standing stones glow
+  wider and brighter with more motes, and standing in a ring grants Moonlit Vigil (+20% XP, 30 min) once per moon.
+- The relic stays out of the sim's random draws (existing realms' adventurer results unchanged); new optional `ruins`
+  save state repaired by migrate(), no SAVE_VERSION bump. tests/ruins.test.ts.
