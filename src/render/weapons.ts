@@ -6,7 +6,7 @@
  * leans out over the water (its line is drawn from the rod tip by the renderer).
  */
 import { BASE } from '../data/items';
-import { fromMatrix, shade } from './sprites';
+import { fromMatrix, memoArgs, shade } from './sprites';
 import { PX } from './three/voxel';
 
 export type HeldKind = 'sword' | 'axe' | 'bow' | 'staff' | 'pick' | 'sickle' | 'rod';
@@ -157,10 +157,13 @@ export function heldPivot(kind: HeldKind, flip = false) {
 
 /** The held item's sprite and grip; `flip` mirrors it (facing left). */
 export function heldSprite(kind: HeldKind, tint: string, flip = false): Held {
+  return heldMemo(kind, tint, flip);
+}
+const heldMemo = memoArgs((kind: HeldKind, tint: string, flip: boolean): Held => {
   const d = HELD_DEFS[kind];
   const spr = fromMatrix(`held:${kind}:${tint}`, d.rows, () => palette(kind, tint), 'rgba(20,14,10,0.9)', flip);
   return { spr, ...heldPivot(kind, flip), rest: d.rest, arc: d.arc };
-}
+});
 
 /** Counter-clockwise angle of a held item for a swing phase in [0, 1] (mirrored when facing left). */
 export function heldAngle(h: { rest: number; arc: number }, face: number, swing: number): number {

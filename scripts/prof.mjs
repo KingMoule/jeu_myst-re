@@ -1,5 +1,6 @@
 // Profile the running game's frame (local sessions with a GPU): headless Chrome, a staged scene, the CDP CPU profiler.
-// Usage: npm run prof -- [--secs 6] [--warm 2.5] [--scene town|wild|night|busy] [--top 30] [--2d]
+// Usage: npm run prof -- [--secs 6] [--warm 2.5] [--scene town|wild|night|busy] [--top 30] [--2d] [--who fnName]
+// --who: also print who calls fnName (callers' chains, weighted by fnName's samples).
 // Prints the smoothed frame stats (window.__perf) and the functions with the most self time while it ran.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -12,6 +13,7 @@ const opt = (k, d) => {
 const secs = +opt('secs', '6');
 const scene = opt('scene', 'town');
 const top = +opt('top', '30');
+const who = opt('who', '');
 const classic = args.includes('--2d');
 const warm = +opt('warm', '2.5');
 
@@ -79,6 +81,31 @@ try {
   const total = [...self.values()].reduce((a, b) => a + b, 0);
   const rows = [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, top);
   for (const [k, v] of rows) console.log(`${((100 * v) / total).toFixed(1).padStart(5)}%  ${(v / 1000 / secs).toFixed(2).padStart(6)} ms/s  ${k}`);
+  if (who) {
+    // callers of `who`: up to 4 frames above it, weighted by the samples inside it (self and children)
+    const parent = new Map();
+    for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n.id);
+    const inside = new Map();
+    for (let i = 0; i < profile.samples.length; i++) {
+      let id = profile.samples[i];
+      let hit = null;
+      while (id !== undefined) {
+        const n = byId.get(id);
+        if (n.callFrame.functionName === who) hit = n;
+        id = parent.get(id);
+      }
+      if (!hit) continue;
+      const chain = [];
+      for (let id2 = parent.get(hit.id); id2 !== undefined && chain.length < 4; id2 = parent.get(id2)) {
+        const cf = byId.get(id2).callFrame;
+        chain.push(`${cf.functionName || '(anon)'}:${cf.lineNumber + 1}`);
+      }
+      const k = chain.join(' < ');
+      inside.set(k, (inside.get(k) || 0) + (dt[i] || 0));
+    }
+    console.log(`callers of ${who}:`);
+    for (const [k, v] of [...inside.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12)) console.log(`  ${(v / 1000 / secs).toFixed(2).padStart(6)} ms/s  ${k}`);
+  }
   if (errors.length) console.log('page errors:\n' + errors.join('\n'));
 } finally {
   await browser.close();

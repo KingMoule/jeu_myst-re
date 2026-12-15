@@ -7,6 +7,27 @@ export type Palette = Record<string, string>;
 
 const cache = new Map<string, HTMLCanvasElement>();
 
+const DONE = Symbol('sprite');
+/**
+ * A sprite builder memoized on its arguments through nested maps: asked for every frame, it then hands back the same
+ * canvas without building a key string (the arguments are strings, numbers, booleans and undefined).
+ */
+export function memoArgs<A extends (string | number | boolean | undefined)[], R>(f: (...a: A) => R): (...a: A) => R {
+  const root = new Map<unknown, unknown>();
+  return (...a: A): R => {
+    let m = root;
+    for (let i = 0; i < a.length; i++) {
+      let n = m.get(a[i]) as Map<unknown, unknown> | undefined;
+      if (!n) m.set(a[i], (n = new Map()));
+      m = n;
+    }
+    if (m.has(DONE)) return m.get(DONE) as R;
+    const r = f(...a);
+    m.set(DONE, r);
+    return r;
+  };
+}
+
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
@@ -164,7 +185,7 @@ const HUMAN_B = [
   '....BB....BB....',
 ];
 
-export function humanSprite(tunic: string, hair: string, skin: string, frame: number, flip: boolean, helm?: string): HTMLCanvasElement {
+function humanSpriteRaw(tunic: string, hair: string, skin: string, frame: number, flip: boolean, helm?: string): HTMLCanvasElement {
   const pal = (): Palette => ({
     h: helm ?? hair,
     s: skin,
@@ -329,7 +350,7 @@ const HORROR = [
 ];
 const HORROR_B = [...HORROR.slice(0, 14), 'c....cc...c..c...cc....c', 'a.....c...a..a...c.....a'];
 
-export function monsterSprite(shape: string, color: string, accent: string, frame: number, flip: boolean): HTMLCanvasElement {
+function monsterSpriteRaw(shape: string, color: string, accent: string, frame: number, flip: boolean): HTMLCanvasElement {
   const pal = (): Palette => ({ c: color, C: shade(color, -0.3), a: accent, e: '#111', n: '#222', l: shade(color, -0.4), H: shade(color, 0.45), w: shade(accent, -0.2) });
   let rows: string[];
   switch (shape) {
@@ -434,19 +455,23 @@ const REED = ['.g..g...', '.g.gg..g', '.gg.g.g.', '..g.gg..', '..gggg..'];
 const FLOWER = ['.r..y.', '.g.rg.', '..gg..'];
 const CRYSTAL = ['...c...', '..cCc..', '..cCc.c', '.ccCccC', '.cCcccc'];
 
-export function treeSprite(kind: string, leaf: string, trunk: string): HTMLCanvasElement {
-  const pal = (): Palette => ({ g: leaf, G: shade(leaf, 0.25), t: trunk, T: shade(trunk, 0.2) });
+/** A tree's colours: leaves, their light, trunk and its light (a snow pine's light needles are snow). */
+export function treePalette(kind: string, leaf: string, trunk: string): Palette {
+  return { g: leaf, G: kind === 'snowpine' ? '#f4f8ff' : shade(leaf, 0.25), t: trunk, T: shade(trunk, 0.2) };
+}
+
+function treeSpriteRaw(kind: string, leaf: string, trunk: string): HTMLCanvasElement {
+  const pal = () => treePalette(kind, leaf, trunk);
   const rows = kind === 'pine' || kind === 'snowpine' ? PINE : kind === 'dead' ? DEAD : kind === 'stump' ? STUMP : OAK;
-  if (kind === 'snowpine') pal.G = '#f4f8ff';
   return fromMatrix(`tree:${kind}:${leaf}:${trunk}`, rows, pal);
 }
 
-export function rockSprite(rock: string, ore: string, depleted: boolean): HTMLCanvasElement {
+function rockSpriteRaw(rock: string, ore: string, depleted: boolean): HTMLCanvasElement {
   const pal = (): Palette => ({ r: rock, R: shade(rock, 0.25), o: ore });
   return fromMatrix(`rock:${rock}:${ore}:${depleted}`, depleted ? RUBBLE : ROCK, pal);
 }
 
-export function smallSprite(kind: string, color: string): HTMLCanvasElement {
+function smallSpriteRaw(kind: string, color: string): HTMLCanvasElement {
   const pal = (): Palette => ({ g: color, G: shade(color, 0.3), r: '#e05050', y: '#f0d040', c: color, C: shade(color, 0.5) });
   const rows = kind === 'bush' ? BUSH : kind === 'reed' ? REED : kind === 'flower' ? FLOWER : CRYSTAL;
   return fromMatrix(`small:${kind}:${color}`, rows, pal, kind === 'flower' ? '' : 'rgba(20,14,10,0.7)');
@@ -529,3 +554,10 @@ export function snareSprite(fur: string, caught: boolean): HTMLCanvasElement {
   const pal = (): Palette => ({ s: '#8a6a40', l: '#d8c8a0', f: fur, c: shade(fur, -0.3) });
   return fromMatrix(`snare:${fur}:${caught}`, caught ? SNARE_CAUGHT : SNARE, pal, 'rgba(20,14,10,0.75)');
 }
+
+/** Memoized on their arguments (asked for every frame by the renderer). */
+export const humanSprite = memoArgs(humanSpriteRaw);
+export const treeSprite = memoArgs(treeSpriteRaw);
+export const rockSprite = memoArgs(rockSpriteRaw);
+export const smallSprite = memoArgs(smallSpriteRaw);
+export const monsterSprite = memoArgs(monsterSpriteRaw);
