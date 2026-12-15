@@ -54,7 +54,7 @@ const PAL = (stripe: string) => () => ({
 /** The wagon sprite: `frame` rolls the wheels, `flip` faces it left, `stripe` is the canvas's painted band. */
 export function caravanSprite(frame: number, flip: boolean, stripe = '#b84a3a'): HTMLCanvasElement {
   const f = frame & 1;
-  return fromMatrix(`caravan:${f}:${stripe}`, caravanRows(f), PAL(stripe), 'rgba(20,14,10,0.9)', flip);
+  return fromMatrix(`caravan:${f}:${stripe}`, () => caravanRows(f), PAL(stripe), 'rgba(20,14,10,0.9)', flip);
 }
 
 /**
