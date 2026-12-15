@@ -79,7 +79,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   their profile"), 3D and classic 2D.
 - [x] v0.73.1 — QA follow-ups: overkill no longer counts toward shares; stale camp timers pruned on load.
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
-- [x] vNEXT — Outpost 1: Sallowmere Stockade, a palisaded camp out in the Mirefen at the end of a new road spur
+- [x] v0.129.0 — Outpost 1: Sallowmere Stockade, a palisaded camp out in the Mirefen at the end of a new road spur
   (Factor's Post on the town's order book, Sutler's Stall, Cookhouse, watchfire, gate lamps). Safe ground: faster rest
   by the fire, and the place you wake once found if it is nearer. Adventurers walk the road out for stays, hunt nearby,
   trade and rest there, and walk home. Map pin and a "Stakes in the Fen" goal.

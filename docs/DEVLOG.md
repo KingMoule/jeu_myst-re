@@ -1316,7 +1316,7 @@
 - Saves gain optional `places.n` story counters (repaired by migrate; SAVE_VERSION unchanged). Simhash changed
   (expected). Diag sane: the only new gold is the player's, once per character. tests/firsthours3.test.ts (+20).
 
-## vNEXT — 2026-12-15 — Content: Outpost 1, Sallowmere Stockade (local session, built by a subagent)
+## v0.129.0 — 2026-12-15 — Content: Outpost 1, Sallowmere Stockade (local session, built by a subagent)
 - Owner priorities 1, 4 and 5 (map content, adventurers using the map). World gen step 16 places Sallowmere Stockade
   in the Mirefen, 48–64 tiles out: deterministic, never cuts a path, clear of places, camps, warrens and other zones'
   spawners, moving nearby Mirefen spawners a few tiles out; a new road spur links its gate to a road out of town.
