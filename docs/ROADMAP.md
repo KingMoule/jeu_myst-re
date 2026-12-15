@@ -236,7 +236,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   recipes, adventurers training and trading it, goals, 3D/2D look).
 - [ ] (claimed: local 2026-12-14) First hours 2: richer start (early goals through every skill, small early-area
   places and secrets near town, early rewards); owner asked for more content at the start.
-- [ ] (claimed: local 2026-12-14) Water 2: rework the 3D water look (owner feedback).
+- [x] vNEXT — Water 2 (owner feedback): the water sheet colours itself by depth from the shore field (clear teal
+  shallows → deep, nearly opaque blue), pixel-grid swell bands and twinkling light dashes, darker by night, murky green
+  in the Mirefen (RG water field, tint blurred over 3 tiles at zone edges); a wet sandy lakebed under the 3D water
+  instead of the 2D blue art (no more blue squares on shore slopes); calmer, less mirror-like surface.
+- [ ] Water 2b: shallows could show caustic light on the lakebed by day; cold dark water in the Whitewold; a lake's
+  far side catching the sunset (warm glints at dusk); check the delve's underground pools.
 - [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.
 - [x] v0.38.0 — Trapping 3.0: warren raids, Hearthroot Mash sink, rare critter goods demand.
 - [ ] Trapping 4.0: Tracker's Draught & Hushwing still rarely trade; raids in offline catch-up?

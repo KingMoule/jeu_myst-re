@@ -1167,3 +1167,18 @@
   which the browser converts on a slow path at every upload. It is now untagged and its shader decodes the colours
   (`decodeSrgbMap`, the way three.js handles video): far zoom 37 → 130 fps, wilds 61 → 138, busy town 98 → 129
   (RTX headless, 1280×720). Colours of the marks unchanged in a side-by-side shot.
+
+## vNEXT — 2026-12-14 — Polish: Water 2 (local session, owner feedback)
+- The owner said the water needed reworking. It was one flat, light, mirror-like blue sheet at 62% opacity: the 2D
+  water art under it showed through as blocky squares, and where a shore's slope rose above the sheet the blue art
+  stood dry. Now (owner priority 2):
+  - the water's shader colours it by depth (the shore field it already had for foam): clear teal over the shallows
+    to a deep, nearly opaque blue, so the ground under deep water no longer shows;
+  - on the art's pixel grid, slow swell bands in steps and short light dashes that glint here and there, echoing the
+    2D water's highlights;
+  - darker by night (the moon's blue light lit it up), a rougher, less mirror-like surface, a weaker sky reflection;
+  - murky water in the Mirefen: the shore texture became an RG water field (`waterField`, G = murk, blurred over
+    `MURK_BLUR` tiles so the tint fades across a zone's edge);
+  - under the 3D water the ground art paints a wet, sandy lakebed instead of the blue 2D water art: it shows through
+    the shallows and reads as wet sand on the slopes. Classic 2D unchanged.
+- tests/water2.test.ts. Checked in shots: a Greenwood lake by day and night, the Mirefen, an Ashen Reach lake by lava.

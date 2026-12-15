@@ -492,6 +492,18 @@ export class Renderer implements Host3D {
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
         const t = w.tile(x, y);
+        if (ground3d && (t === T.WATER || t === T.DEEP)) {
+          // under the 3D water sheet (which colours the water itself): a wet lakebed that shows through the shallows,
+          // and reads as wet sand where a shore's slope rises above the sheet
+          for (let py = 0; py < TS; py += 2)
+            for (let px = 0; px < TS; px += 2) {
+              ctx.fillStyle = this.tileColor(T.SAND, x, y, px, py);
+              ctx.fillRect(tx * TS + px, ty * TS + py, 2, 2);
+            }
+          ctx.fillStyle = 'rgba(58,44,26,0.4)';
+          ctx.fillRect(tx * TS, ty * TS, TS, TS);
+          continue;
+        }
         for (let py = 0; py < TS; py += 2)
           for (let px = 0; px < TS; px += 2) {
             ctx.fillStyle = this.tileColor(t, x, y, px, py);
