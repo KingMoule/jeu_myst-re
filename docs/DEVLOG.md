@@ -1099,3 +1099,11 @@
   it is now seeded. seasons2's 30-minute live test gets 60 s.
 - tests/qa21.test.ts: leave/re-found mid-charter, rival dissolving mid-race, save/load mid-chain, 2 days offline
   across charters, a realm at the 132 cap for 6 h, the season brew memo across turns.
+
+## v0.111.0 — 2026-12-15 — Polish: touch-aware hints and a 360px phone pass (cloud night session)
+- Owner priority 2 (UI/UX, mobile). On touch screens, mouse/keyboard hints read "tap" and "long-press" instead of
+  Shift-click, right-click or click (`touchWords` in touch.ts: vendor, vault, market, goals, skills, attunement and
+  material tooltips — the latter never got the touch wording before).
+- At 360px, panel header sub-lines drop under the title, crafting rows keep their names on one line (`.rc-req`, still
+  70px on desktop), tappable table rows are finger-sized. Desktop and classic 2D unchanged (before/after shots).
+- `npm run shot` gains `--phone <width>` (default 390) for the phone views.
