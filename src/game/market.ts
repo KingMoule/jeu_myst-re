@@ -157,7 +157,12 @@ export function avgPrice(m: MarketState, mat: string, now: number, window = 3600
   const last = h[h.length - 1];
   let memos = avgMemo.get(h);
   if (!memos) avgMemo.set(h, (memos = []));
-  const c = memos.find((x) => x.window === window);
+  let c: AvgMemo | undefined;
+  for (let i = 0; i < memos.length; i++)
+    if (memos[i].window === window) {
+      c = memos[i];
+      break;
+    }
   if (c && c.now === now && c.len === h.length && c.last === last && c.p === last.p && c.q === last.q) return c.v;
   let pq = 0;
   let q = 0;
@@ -166,7 +171,15 @@ export function avgPrice(m: MarketState, mat: string, now: number, window = 3600
     q += h[i].q;
   }
   const v = q ? pq / q : last.p;
-  if (c) Object.assign(c, { now, window, len: h.length, last, p: last.p, q: last.q, v });
+  if (c) {
+    // (perf 3e: updated in place, no throwaway object)
+    c.now = now;
+    c.len = h.length;
+    c.last = last;
+    c.p = last.p;
+    c.q = last.q;
+    c.v = v;
+  }
   else memos.push({ now, window, len: h.length, last, p: last.p, q: last.q, v });
   return v;
 }
