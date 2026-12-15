@@ -270,6 +270,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   Whitewold (pale icy shallows, dark slate deep): the water field is RGBA (B = cold).
 - [x] v0.119.1 — Water 2c: the water's light dashes take the sun's colour (warm at dusk and dawn, `glintColor`); open
   water past the map's edge is opaque (no seam where the lakebed ends).
+- [x] vNEXT — Water 2d: small shallow ponds read as water, not as a pale wash over sand (depth curve reaches deep
+  colours sooner, a darker lakebed, softer foam).
 - [ ] Water 3: underground pools in the Hollow Stair (the water sheet is hidden below ground); waterfalls where a
   river drops between heights, if the map ever gets them.
 - [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.

@@ -377,7 +377,7 @@ float wCold = 0.0;
 vec2 wp = (floor(vShoreP * 16.0) + 0.5) / 16.0;
 if (uWaterOn.x > 0.5) {
   vec3 wf = texture2D(uShore, wp / uShoreSize).rgb;
-  wDeep = smoothstep(0.0, 1.0, wf.r);
+  wDeep = smoothstep(0.0, 0.7, wf.r); // a shallow tile's middle already reads as water, not as a wash over sand
   wMurk = wf.g;
   wCold = wf.b;
 }
@@ -418,7 +418,7 @@ if (uFoam.x > 0.0) {
   float ph = fract(ft * 0.2 + n * 0.08);
   float line = (1.0 - smoothstep(0.004, 0.012, abs(depth - (1.0 - ph) * 0.085))) * sin(ph * 3.14159) * 0.55;
   shoreFoam = clamp(max(edge, line) * (0.8 + 0.2 * n), 0.0, 1.0) * uFoam.x;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.94, 1.0), shoreFoam * 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.94, 1.0), shoreFoam * 0.65);
   diffuseColor.a = mix(diffuseColor.a, 0.9, shoreFoam);
 }
 `;
