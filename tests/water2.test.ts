@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { glintColor } from '../src/render/three/world3d';
 import { T } from '../src/game/world';
 import { COLD_ZONES, MURK_BLUR, MURKY_ZONES, SHORE_RES, shoreField, waterField } from '../src/render/three/water';
 
@@ -36,5 +38,16 @@ describe('Water 2: the water field', () => {
     const g = waterField(tile, () => COLD_ZONES[0], w, h);
     expect(g[((5 * SHORE_RES + 1) * W + 3 * SHORE_RES + 1) * 4 + 2]).toBe(255);
     expect(g[((5 * SHORE_RES + 1) * W + 3 * SHORE_RES + 1) * 4 + 1]).toBe(0);
+  });
+});
+
+describe('Water 2c: glints', () => {
+  it('are cool white under a white sun and warm under a dusk sun', () => {
+    const c = new THREE.Color();
+    glintColor(c, new THREE.Color(1, 1, 1));
+    expect(c.b).toBeGreaterThanOrEqual(c.r);
+    glintColor(c, new THREE.Color(1, 0.5, 0.25));
+    expect(c.r).toBeGreaterThan(c.b);
+    expect(c.r).toBeLessThanOrEqual(1);
   });
 });
