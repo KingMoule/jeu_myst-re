@@ -1331,7 +1331,7 @@
 - Saves: one optional `outpost` field (no version bump). Simhash changed (expected); diag shows no new faucet.
   tests/outpost.test.ts (16 tests).
 
-## vNEXT — 2026-12-15 — Polish: Water 2e (local session)
+## v0.129.1 — 2026-12-15 — Polish: Water 2e (local session)
 - A small pond right above the player still looked pale and icy: it sat in the sun's specular hotspot, which washed the
   shallow teal out. The water's direct specular is now scaled to 35% (`lights_fragment_end`), the shallow colour is
   bluer (#3a86a8), shallows are more opaque (68% → 92% with depth) and the shore wash lines softer. The lakebed under
