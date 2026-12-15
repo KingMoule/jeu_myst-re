@@ -172,9 +172,9 @@ export function knockCurve(since: number, k: number): [number, boolean] {
 export { strike };
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
 import { signpostAt, signpostWays } from './signposts';
-import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, lookoutPart, placeBadge, placeHeight, placeSprite } from './places';
+import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { PLACE } from '../data/places';
-import { markerSpots, placeSeen, placeSpent, usedToday } from '../game/places';
+import { beaconLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
 import { FIRE_LIGHT_H, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
 import { OUTPOST_NAME } from '../data/outpost';
@@ -189,9 +189,12 @@ const LOOKOUT_FACE: VoxelOpts = { maxHalf: 1, flat: true };
 const LOOKOUT_SLAB: VoxelOpts = { maxHalf: 7, flat: true };
 const LOOKOUT_ROOF_VOX: VoxelOpts = { maxHalf: 9, flat: true };
 /** Deeper voxel models for the places that are more than a board: a boat's hull, a forge's hearth, a boulder. */
-const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 } };
+const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true } };
 /** The size of a place's ground shadow. */
-const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6 };
+const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3 };
+/** A landmark's omen motes (3D): per second while its threat is abroad (before the quality scale), and their colours. */
+const OMEN_MOTES = 3;
+const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), new Color('#9a5aff')], boss: [new Color('#ff7846'), new Color('#ffc070'), new Color('#ff4a2a')] };
 /** The stockade's trunks: round-ish logs, a quarter tile thick. */
 const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationTop, wallTop } from './three/buildings3d';
@@ -999,8 +1002,10 @@ export class Renderer implements Host3D {
         if (!placeSeen(g, site.id)) continue;
         const px = (site.x + 0.5 - sx) * k;
         const py = (site.y + 0.5 - sy) * k;
-        const r = full ? 5 : 3.5;
-        ctx.fillStyle = placeSpent(g, site.id) ? '#a89c80' : '#ffd47a';
+        // an omen: the pin takes the threat's colour (and pulses while it is abroad)
+        const om = placeOmen(g, site.id);
+        const r = (full ? 5 : 3.5) * (om && om.endAt === 0 ? 1 + 0.25 * Math.sin(this.t * 5) : 1);
+        ctx.fillStyle = om && !om.claimed ? (om.kind === 'rift' ? '#d890ff' : '#ff8a5a') : placeSpent(g, site.id) ? '#a89c80' : '#ffd47a';
         ctx.strokeStyle = 'rgba(20,14,10,0.9)';
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -1819,6 +1824,8 @@ export class Renderer implements Host3D {
       case 'forge':
       case 'frozen':
       case 'page':
+      case 'beacon':
+      case 'harp':
         return this.drawPlace(kind, x, y);
       case 'stake': {
         // the stockade's palisade (outpost.ts): in 3D a side wall is the same run of trunks turned along it
@@ -1858,6 +1865,48 @@ export class Renderer implements Host3D {
       this.hl = 0;
     }
     if (kind === 'forge') this.forgeLight(site, x, y);
+    if (kind === 'beacon') this.beaconLight(site, x, y);
+    this.omenLight(site, x, y);
+  }
+
+  /** The Old Beacon's fire once lit (or flaring for an omen): a real fire light and a column of smoke in 3D, a glow. */
+  private beaconLight(site: PlaceSite, x: number, y: number) {
+    const om = liveOmen(this.g, site.id);
+    if (!om && !beaconLit(this.g)) return;
+    const cx = x + 0.5;
+    const by = y + 0.95;
+    const h = 1.62;
+    const flick = 0.85 + Math.sin(this.t * 6.1 + x) * 0.09 + Math.sin(this.t * 14.3 + y) * 0.05;
+    const col = om ? (om.kind === 'rift' ? '#c070ff' : '#ff5a2a') : '#ffa04a';
+    if (this.three) {
+      this.three.lamp(cx, by - 0.05, h, col, 1.25 * flick, true);
+      if (!om) this.three.chimney(cx, by - 0.05, h + 0.3);
+    }
+    const [sx, sy] = this.worldToScreen(cx, by - 0.05, h);
+    this.glows.push({ x: sx, y: sy, r: this.scale * (1.5 + 0.6 * this.night) * flick, rgb: om ? (om.kind === 'rift' ? '200,120,255' : '255,110,60') : '255,170,80', k: 0.7 + 0.5 * this.night });
+  }
+
+  /** A landmark's omen (places.ts): a pulsing glow in the threat's colour, motes rising off it in 3D; fainter once it passed. */
+  private omenLight(site: PlaceSite, x: number, y: number) {
+    const glow = omenGlow(this.g, site.id);
+    if (!glow) return;
+    const live = glow.k >= 1;
+    const cx = x + 0.5;
+    const by = y + 0.95;
+    const h = placeHeight(site.id) * 0.6;
+    const pulse = 0.7 + 0.3 * Math.sin(this.t * (live ? 3.2 : 1.4) + x * 1.3);
+    const k = glow.k * pulse;
+    const three = this.three;
+    if (three) {
+      three.lamp(cx, by - 0.1, h, glow.css, 0.9 * k, false, false);
+      const om = liveOmen(this.g, site.id);
+      if (om && Math.random() < OMEN_MOTES * moteRate(three.quality) * this.frameDt) {
+        const cs = OMEN_MOTE_COLORS[om.kind];
+        three.mote(cx + (Math.random() - 0.5) * 0.8, by - 0.2 + (Math.random() - 0.5) * 0.4, 0.2, (Math.random() - 0.5) * 0.1, 0.45 + Math.random() * 0.35, (Math.random() - 0.5) * 0.1, cs[(Math.random() * cs.length) | 0], 2.2, 0.05, -0.04, 1.4);
+      }
+    }
+    const [sx, sy] = this.worldToScreen(cx, by - 0.1, h);
+    this.glows.push({ x: sx, y: sy, r: this.scale * (live ? 1.8 : 1.3), rgb: glow.rgb, k: k * (0.75 + 0.45 * this.night) });
   }
 
   /** The 3D tint of a hovered model (the kind's hue brightening it), or none. */

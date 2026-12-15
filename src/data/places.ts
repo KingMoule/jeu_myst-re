@@ -1,13 +1,14 @@
 /**
  * Places (game/places.ts): small spots off the road with a story of their own. First hours 2 put four in the
  * Greenwood near Brindlehollow; First hours 3 adds a landmark to each outer zone (the Mirefen's drowned shrine and
- * ferryman's skiff, the Ashen Reach's banked forge, the Whitewold's sleeper and his scattered pages). Ids are content
+ * ferryman's skiff, the Ashen Reach's banked forge, the Whitewold's sleeper and his scattered pages); First hours 4 a
+ * second in the Ashen Reach (the old beacon) and the Whitewold (the windharp), seasons and omens. Ids are content
  * ids (saved in `GameState.places`): never rename one once released, add new ones instead.
  */
 import type { MonsterDef } from './monsters';
 
 /** The decor piece standing at a place (drawn by render/places.ts). */
-export type PlaceKind = 'lookout' | 'cairn' | 'stump' | 'den' | 'shrine' | 'skiff' | 'forge' | 'frozen' | 'page';
+export type PlaceKind = 'lookout' | 'cairn' | 'stump' | 'den' | 'shrine' | 'skiff' | 'forge' | 'frozen' | 'page' | 'beacon' | 'harp';
 
 export interface PlaceDef {
   id: string;
@@ -26,6 +27,11 @@ export interface PlaceDef {
   /** What the hover badge says while the place still has something to give, and once it is spent. */
   hint: string;
   spent?: string;
+  /**
+   * Placed by world gen's last step (20, its own stream) instead of step 14, so that nothing placed in between (the
+   * lodge, the stockade, the croft, the tannery, the haunts, the road campsites) moves for it.
+   */
+  late?: boolean;
 }
 
 export const PLACES: PlaceDef[] = [
@@ -41,6 +47,9 @@ export const PLACES: PlaceDef[] = [
   { id: 'ww_page_a', kind: 'page', name: 'A Weighted Page', zone: 4, near: 'ww_sleeper', ring: [6, 13], hint: 'A page flutters under a stone. Click to read it', spent: 'Only the stone is left' },
   { id: 'ww_page_b', kind: 'page', name: 'A Weighted Page', zone: 4, near: 'ww_sleeper', ring: [6, 13], hint: 'A page flutters under a stone. Click to read it', spent: 'Only the stone is left' },
   { id: 'ww_page_c', kind: 'page', name: 'A Weighted Page', zone: 4, near: 'ww_sleeper', ring: [6, 13], hint: 'A page flutters under a stone. Click to read it', spent: 'Only the stone is left' },
+  // First hours 4: a second landmark in the Ashen Reach, another in the Whitewold (placed last: world gen step 20)
+  { id: 'ar_beacon', kind: 'beacon', name: 'The Old Beacon', zone: 3, ring: [68, 85], late: true, hint: 'A cold signal beacon, choked with ash. Click to look closer', spent: 'The beacon burns. Tend it again tomorrow' },
+  { id: 'ww_harp', kind: 'harp', name: 'The Windharp', zone: 4, ring: [90, 120], late: true, hint: 'Snapped strings rattle in the wind. Click to look closer', spent: 'The strings hum on without you. Listen again tomorrow' },
 ];
 
 /** The wild zone a place stands in. */
@@ -61,6 +70,10 @@ export const PLACE_LORE: Record<string, string> = {
     "Lashed under the thwart, wrapped in waxed cloth: a ferryman's satchel. Tucked in with his provisions, a note in a careful hand: \"Bell-stone choked again. If I'm not back by the thaw, somebody pull the reeds off her. She kept us all dry once.\"",
   ar_forge: 'The Banked Forge: a smithy burnt to its stones long ago. Its hearth was banked so high that the coals never went out, and the ash around it is still warm to stand on.',
   ww_sleeper: 'The Sleeper in the Snow: a traveller sitting against the rock as if resting, frost thick in his beard, a snare-pole across his knees.',
+  ar_beacon:
+    'The Old Beacon: an iron fire-basket on a stone plinth, the last of a chain that once ran hill to hill across the Reach. When raiders came down from the ridges, each warden lit the next, and the valleys had an hour of warning.',
+  ww_harp:
+    'The Windharp: two antler-crowned posts on a bare ridge with a sounding-board between them, strung with hide. The herders of the Whitewold built it so that anyone lost in a whiteout could walk toward its note. Three of its six strings hang snapped.',
 };
 
 /** The Ferryman's Skiff: a one-off per character (Mirefen goods, and his note points out the shrine). */
@@ -220,6 +233,8 @@ export const PLACE_VISIT: Record<string, string> = {
   mf_shrine: 'Clearing reeds at the Drowned Shrine',
   ar_forge: 'Reading the embers at the Banked Forge',
   ww_sleeper: 'Paying respects to the Sleeper in the Snow',
+  ar_beacon: 'Keeping watch by the Old Beacon',
+  ww_harp: 'Listening to the Windharp',
 };
 /** Said from the lookout when there is something real to see. */
 export const LOOKOUT_LINES = {
@@ -234,3 +249,182 @@ export const EMBER_LINES = {
 
 /** The cairn's daily gift (BOONS id in data/items.ts). */
 export const CAIRN_BOON = 'boon_cairn';
+
+// ------------------------------------------------------------------ First hours 4
+
+/**
+ * The Old Beacon (Ashen Reach): the last beacon of a chain that once ran hill to hill. Rake out its ash, fill it with
+ * Ashwood, then put a live Cinder Core to it: lit again, it gives up its warden's ember (a keepsake unique), and from
+ * then on it may be tended once a realm day for Beaconwatch, and its smoke tells when the next colossus wakes.
+ */
+export const BEACON_FUEL = { id: 'log_ash', qty: 6 };
+export const BEACON_FLAME = { id: 'cinder', qty: 1 };
+/** The beacon's story stages: 1 raked, 2 fuelled, 3 lit. */
+export const BEACON_LIT = 3;
+export const BEACON_TALE = [
+  "You rake the cold ash out of the basket, and an old nest with it. Scratched into the plinth under the soot: a warden's tally, rows of little flames, one for every lighting. The last row stops halfway.",
+  "You stack the Ashwood criss-cross in the basket, the way the tally's drawings show it. A name is scratched inside the rim: WENNA THRALE, WARDEN. Under it, smaller: 'Kept it dry. Kept it ready. Nobody came to light the next one.'",
+  'You crack the Cinder Core against the iron and the Ashwood catches with a roar. Smoke stands up off the hill like a tower. In a niche under the basket, wrapped in oilcloth, lies the warden\'s own ember in its little iron cage, still warm.',
+];
+/** What the beacon wants next ({qty}, {mat}). */
+export const BEACON_NEED = ['It will want fuel before it burns again: {qty} {mat}.', "Now it wants a live flame. A {mat} from the Reach's own beasts would take."];
+/** When it is lit: another light seems to answer ({dir}: the Banked Forge, from the beacon). */
+export const BEACON_ANSWER = 'For a heartbeat another light seems to answer, far to the {dir}: the coals of the Banked Forge, brightening.';
+export const BEACON_GOLD = 140;
+export const BEACON_UNIQUE = 'u_last_beacon';
+export const BEACON_ILVL = 38;
+export const BEACON_BOON = 'boon_beacon';
+/** What the tended beacon's smoke shows: real things only ({dir}, {zone}, {boss}, {m}: "1 minute", "12 minutes"). */
+export const BEACON_VIEW = {
+  live: 'The smoke leans hard to the {dir}: {boss} is abroad in {zone}.',
+  soon: 'The smoke curls toward {zone}: something enormous will wake there within {m}.',
+  later: 'The smoke stands straight. The next colossus will not wake for about {m}, in {zone}.',
+  rift: 'Violet sparks spit from the coals: a rift is open in {zone}, to the {dir}.',
+};
+
+/**
+ * The Windharp (Whitewold): the herders' harp on a bare ridge, three strings snapped. Twist a new one from hide on
+ * three different realm days; with all six strung it sings the home-call, gives up a herder's ring (a keepsake unique),
+ * and from then on plays its season's tune once a day, with a boon of that season.
+ */
+export const HARP_STAGES = 3;
+export const HARP_STRING = { id: 'hide', qty: 2 };
+export const HARP_TALE = [
+  "You twist a new string from hide and pull it taut. The harp gives one low note, and the wind carries it down the ridge. Carved on the post: 'STRUNG BY SEFA LOWRIE, WHO LOST TWO FLOCKS AND NO HERDERS.'",
+  "The second string. Two notes now, a step apart, and the snow seems to fall slower. Scratched under the carving: 'When you cannot see your feet, walk toward the low string.'",
+  "The last string. The wind finds all six at once and the harp sings the herders' home-call, a falling three-note phrase you feel you have always known.",
+];
+/** The home-call carries: the wind goes quiet around the Sleeper in the Snow ({dir}, from the harp). */
+export const HARP_ECHO = 'Far down the ridge to the {dir}, the wind goes quiet around a shape sitting in the snow.';
+export const HARP_FOUND = "Behind the post, under a cap of snow, a hollow in the rock: someone left a ring there, tied on with an old harp-string, and a herder's purse.";
+export const HARP_GOLD = 180;
+export const HARP_GOODS: { id: string; qty: number }[] = [
+  { id: 'trap_rimedown', qty: 1 },
+  { id: 'frost_shard', qty: 1 },
+];
+export const HARP_UNIQUE = 'u_homeward_note';
+export const HARP_ILVL = 48;
+/** The harp's boon in each season (season id -> BOONS id). */
+export const HARP_BOON: Record<string, string> = { sapwake: 'boon_harp_sap', cinderwane: 'boon_harp_cinder', greyrun: 'boon_harp_grey', stillwhite: 'boon_harp_still' };
+
+/** How the places read in each season (place id -> season id -> a line, said when the place is used). */
+export const SEASON_LORE: Record<string, Record<string, string>> = {
+  gw_cairn: {
+    sapwake: 'Someone has tucked a green sprig between the top stones. It is already putting out a leaf.',
+    cinderwane: 'The stones are warm to the touch, though the day is not. Somebody has left a lump of coal on top, for luck.',
+    greyrun: 'Mist beads on the carved stones at the bottom, and for a moment the looping script reads like running water.',
+    stillwhite: 'Frost picks out the carved script at the foot of the cairn in white. It is still no language anyone in town can read.',
+  },
+  gw_lookout: {
+    sapwake: 'Every crown in the Greenwood is in new leaf. The whole forest hums like a hive below you.',
+    cinderwane: 'Far past the Mirefen, a brown haze sits over the Ashen Reach: the old fires breathing under the hills.',
+    greyrun: 'A low mist fills the river valleys. Only the treetops and the town smoke stand above it.',
+    stillwhite: 'Frost on every bough and no wind at all. You can hear an axe in the woods from a mile off.',
+  },
+  mf_shrine: {
+    sapwake: 'Spring water runs clear through the basin, and the reeds are already sprouting back, greener than before.',
+    cinderwane: "The marsh is low and warm. Old offerings show in the dried mud around the basin: buttons, a bent spoon, a child's whistle.",
+    greyrun: 'The Greyrun mist stands over the fen like a wall. The bell sounds muffled, as if it rang from much further away.',
+    stillwhite: 'A skin of ice lies over the basin. The bell is rimed white, and its note rings higher and thinner in the cold.',
+  },
+  ar_forge: {
+    sapwake: 'Green shoots have pushed up through the ash around the hearth. Edda would have pulled them out.',
+    cinderwane: 'The Cinderwane wakes the old fires under the hills: the banked coals roar up on their own, hotter than you have ever felt them.',
+    greyrun: 'Mist hisses where it touches the coals. The forge sits in a ring of its own steam.',
+    stillwhite: 'Snow is falling all over the Reach, but none of it settles within ten strides of the hearth.',
+  },
+  ar_beacon: {
+    sapwake: "Ash-grass has crept up the plinth. You pull it away from the warden's tally so the marks stay clear.",
+    cinderwane: 'The hills themselves are smoking this season. The beacon burns as if it means to be seen over them.',
+    greyrun: 'The Greyrun mist rolls up the hill, and the beacon lights it from inside like a lantern in a paper shade.',
+    stillwhite: 'Frost silvers the iron basket. Snowflakes vanish a whole stride above the flames.',
+  },
+  ww_harp: {
+    sapwake: 'In the Sapwake the harp plays quick and light, a rising phrase like birds coming back over the ridge.',
+    cinderwane: 'In the Cinderwane the wind off the Reach blows warm, and the harp drones low and steady, like a bellows.',
+    greyrun: 'In the Greyrun the mist dampens the strings, and the harp plays a slow, falling lament for the herders it did not bring home.',
+    stillwhite: 'In the Stillwhite there is hardly any wind, and the harp only whispers. You have to stand very close to hear it.',
+  },
+  ww_sleeper: {
+    sapwake: 'Meltwater has opened a little channel past his boots. Someone has set a sprig of green in it.',
+    cinderwane: 'A warm wind from the Reach has bared the rock behind him. His cloak is dusted with fine grey ash.',
+    greyrun: 'Mist settles on his cloak and freezes there, so that he seems to wear a coat of tiny pearls.',
+    stillwhite: 'The snow lies perfectly still around him. Not one track but yours.',
+  },
+};
+
+/** Seasonal offerings: once in each turn of that season, a place gives a little of the season's own material. */
+export const SEASON_GIFTS: Record<string, { season: string; id: string; qty: number; text: string }> = {
+  gw_cairn: { season: 'stillwhite', id: 'sn_frostcap', qty: 1, text: 'Between the top stones someone has tucked a Frostcap Bloom for the long cold. Under it, a scrap of bark: "for the next one along".' },
+  mf_shrine: { season: 'greyrun', id: 'sn_mistpearl', qty: 1, text: "On the basin's lip someone has left a Mistpearl, an old Greyrun offering for the crossing. The bell seems to want you to have it." },
+  ar_beacon: { season: 'cinderwane', id: 'sn_kilnglass', qty: 1, text: "The Cinderwane heat has fused a shard of Kilnglass out of the plinth's mortar. It comes away warm in your hand." },
+};
+/** The forge's embers in the Cinderwane: a hotter Forgewarmth. */
+export const FORGE_SEASON_BOON = { season: 'cinderwane', boon: 'boon_forge_cw' };
+
+/**
+ * Omens: the landmarks feel the world. When a rift opens within OMEN_RANGE tiles of one, or a colossus walks that
+ * close, it reacts (a glow, a line of lore); once the threat has passed it can be read once for a boon, a stronger
+ * one if you helped beat it.
+ */
+export const OMEN_SITES = ['gw_cairn', 'mf_shrine', 'ar_forge', 'ar_beacon', 'ww_sleeper', 'ww_harp'];
+export const OMEN_RANGE = 24;
+/** How long (world seconds) a passed omen can still be read. */
+export const OMEN_AFTER = 1200;
+export const OMEN_BOON = 'boon_omen';
+export const OMEN_BOON_KEPT = 'boon_omen_kept';
+/** What each landmark does when a rift opens or a colossus ({boss}) comes near it. */
+export const OMEN_LORE: Record<string, { rift: string; boss: string }> = {
+  gw_cairn: {
+    rift: "The carved stones at the foot of Wayfarer's Cairn glow violet, the looping script lit from inside. A rift has opened close by.",
+    boss: "Wayfarer's Cairn chatters, stone against stone, as {boss} passes near. Someone's stone rolls off the top.",
+  },
+  mf_shrine: {
+    rift: 'The bell in the Drowned Shrine rings twice on its own: for the lost. Violet light moves under the water of its basin.',
+    boss: "The Drowned Shrine's basin shivers in rings. {boss} is walking the fen nearby, and the bell will not stop.",
+  },
+  ar_forge: {
+    rift: "The Banked Forge's coals flare violet and spit. A rift has torn the air nearby.",
+    boss: "The Banked Forge roars up white as {boss} passes. Edda's fire does not like being looked at.",
+  },
+  ar_beacon: {
+    rift: 'The Old Beacon catches on its own and burns violet: the old warning, for a rift torn open nearby.',
+    boss: 'The Old Beacon flares red on its own as {boss} comes near. For the first time in an age, the Reach has its warning.',
+  },
+  ww_sleeper: {
+    rift: "Frost blooms violet over the Sleeper's cloak. Something has torn the air near where he sits.",
+    boss: "Snow slides off the Sleeper's rock as {boss} walks by. He does not stir. The wind does.",
+  },
+  ww_harp: {
+    rift: 'The Windharp shrieks on all its strings at once, violet light running up them like frost: a rift, near.',
+    boss: 'The Windharp booms, low and long, as {boss} crosses the ridge near it.',
+  },
+};
+/** Reading a passed omen ({place}, {threat}). */
+export const OMEN_READ = {
+  kept: '{place} quiets. It was warning of {threat}, and you were there when it fell. Something of its old watchfulness stays with you.',
+  heeded: '{place} is settling, still warm with its warning of {threat}. You read what it left behind, and take the lesson.',
+};
+/** Adventurers who saw a landmark react ({place}, {boss}). */
+export const OMEN_LINES = {
+  rift: ['{place} just lit up on its own. There is a rift right by it.', 'Anyone else see {place} flare violet? Rift, close.'],
+  boss: ['{place} is going wild. {boss} must be right by it.', '{boss} walked right past {place}. The whole thing shook.'],
+};
+
+/** Adventurers at the Old Beacon and the Windharp: what they say depends on whether you lit it / restrung it. */
+export const BEACON_LINES = {
+  lit: ['Fed the old beacon in the Ashen Reach a log. Somebody lit it again!', 'Sat by the old beacon a while. You can see it from half the Reach now.', 'The old beacon is burning. First time in an age, they say.'],
+  cold: ['Walked past that cold beacon in the Reach. Somebody ought to light it.', 'There is an old beacon out in the Ashen Reach, stone cold. Tally marks all over the plinth.'],
+};
+export const HARP_LINES = {
+  whole: ['Stood by the windharp in the Whitewold. You can hear it halfway down the ridge.', 'Somebody restrung the old windharp. Never thought I would hear it play.', 'The windharp sounds different every season. Went up to hear it again.'],
+  broken: ['That windharp up in the Whitewold is missing strings. It sounds like a wolf with a cough.', 'Tied a rag on the windharp post for luck. Herders used to do that.'],
+};
+/** An adventurer's deed after a visit to an outer place (profile; the Chronicle counts them). */
+export const PLACE_DEEDS: Record<string, string> = {
+  mf_shrine: 'Cleared reeds at the Drowned Shrine.',
+  ar_forge: 'Read the embers at the Banked Forge.',
+  ww_sleeper: 'Paid respects to the Sleeper in the Snow.',
+  ar_beacon: 'Kept watch by the Old Beacon.',
+  ww_harp: 'Listened to the Windharp.',
+};

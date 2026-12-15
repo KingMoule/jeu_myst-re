@@ -1491,3 +1491,16 @@
   3 times at most; the fee is a new ledger sink (`recarve`). Adventurers find, trade, carve and re-carve too.
 - Optional `Item.recarves`, no version bump; new goods start beliefs unrolled (`NO_START_ROLL`) so the seeded realm
   holds. tests/talismanry2.test.ts (7). Diag: monster gold unchanged, fang ~⅓ of base, horn ~0.4×, sink ~10k.
+
+## v0.139.0 — 2026-12-15 — Content: First hours 4 (local session, built by a subagent)
+- Owner priorities 1 and 5 (the map: places, secrets). Two more landmarks in a final world gen step (20) far from every
+  road, so nothing earlier moves and road camps stay put. The Old Beacon in the Ashen Reach takes three steps to relight;
+  afterwards its smoke reports what is really happening (open rifts, a colossus abroad, or the time until the next one).
+  The Windharp in the Whitewold takes one restrung string a day; whole, it gives a herder's keepsake ring and plays a
+  tune that changes with the season. Both keepsakes are uniques that never drop.
+- Landmarks read differently each season, give small seasonal offerings once per turn of a season, and the forge burns
+  hotter in the Cinderwane. When a rift or a colossus comes within reach, nearby landmarks flare in its colour (3D lamp
+  and 2D glow, pulsing map pin), a lore line appears, and any adventurer nearby remembers it; the omen can be read
+  afterwards for a boon, a better one if you helped beat the threat.
+- Adventurer visits to the far landmarks become deeds and a Chronicle line. Goal "The Last Beacon" follows Reading the
+  Embers. No save version bump (optional `places.ss`). Simhash unchanged. tests/firsthours4.test.ts (24).

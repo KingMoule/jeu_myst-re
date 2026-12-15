@@ -211,6 +211,18 @@ export const BOONS: Record<string, BoonDef> = {
   boon_home1: { id: 'boon_home1', name: 'Homefire', icon: '🏡', color: '#ffc890', buff: { stat: 'xpGain', value: 5, dur: 1800 } },
   boon_home2: { id: 'boon_home2', name: 'Homefire', icon: '🏡', color: '#ffc890', buff: { stat: 'xpGain', value: 8, dur: 2400 } },
   boon_home3: { id: 'boon_home3', name: 'Homefire', icon: '🏡', color: '#ffc890', buff: { stat: 'xpGain', value: 12, dur: 3600 } },
+  // First hours 4 (places.ts): the Old Beacon tended once a realm day once it is lit again
+  boon_beacon: { id: 'boon_beacon', name: 'Beaconwatch', icon: '🔥', color: '#ffb060', buff: { stat: 'ward', value: 8, dur: 1200 } },
+  // the Banked Forge's embers in the Cinderwane, when the old fires under the hills breathe
+  boon_forge_cw: { id: 'boon_forge_cw', name: 'Roaring Forgewarmth', icon: '🔥', color: '#ff9a52', buff: { stat: 'dmgPct', value: 10, dur: 1200 } },
+  // the Windharp's song, once a realm day once restrung: each season plays its own tune
+  boon_harp_sap: { id: 'boon_harp_sap', name: 'Sapwake Air', icon: '🎐', color: '#8fdc6a', buff: { stat: 'gatherSpeed', value: 10, dur: 1200 } },
+  boon_harp_cinder: { id: 'boon_harp_cinder', name: 'Cinderwane Drone', icon: '🎐', color: '#ff8a4a', buff: { stat: 'dmgPct', value: 6, dur: 1200 } },
+  boon_harp_grey: { id: 'boon_harp_grey', name: 'Greyrun Lament', icon: '🎐', color: '#a8c4d8', buff: { stat: 'xpGain', value: 10, dur: 1200 } },
+  boon_harp_still: { id: 'boon_harp_still', name: 'Stillwhite Hush', icon: '🎐', color: '#cfe8ff', buff: { stat: 'armorPct', value: 12, dur: 1200 } },
+  // a landmark's omen (places.ts), read once the rift or the colossus near it has passed; stronger if you helped beat it
+  boon_omen: { id: 'boon_omen', name: 'Heeded Omen', icon: '🕯', color: '#d8b0ff', buff: { stat: 'ward', value: 6, dur: 900 } },
+  boon_omen_kept: { id: 'boon_omen_kept', name: 'Kept Watch', icon: '🕯', color: '#ffd890', buff: { stat: 'xpGain', value: 15, dur: 1800 } },
 };
 /** What an active tonic entry is: a drunk material or a boon. */
 export const tonicDef = (id: string): { name: string; icon: string; color: string; buff?: { stat: BuffStat; value: number; dur: number } } | undefined => MAT[id] ?? BOONS[id];

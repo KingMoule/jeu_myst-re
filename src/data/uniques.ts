@@ -49,6 +49,8 @@ export interface UniqueDef {
   lore: string;
   /** Camp trophy: only an elite leader of that zone's camp carries it (never in the general drop pool). */
   campZone?: number;
+  /** Landmark keepsake: given once by that place's story (game/places.ts), never in the general drop pool. */
+  place?: string;
 }
 
 export const UNIQUES: UniqueDef[] = [
@@ -130,6 +132,19 @@ export const UNIQUES: UniqueDef[] = [
     affixes: [{ stat: 'armor', q: 0.95 }, { stat: 'hp', q: 0.9 }, { stat: 'regen', q: 0.6 }],
     power: 'lastStand', value: 28,
     lore: 'Frost still creeps across it at night, as if the old beast were trying to grow it back.',
+  },
+  // Landmark keepsakes (First hours 4): each given once by its landmark's story (game/places.ts), never dropped.
+  {
+    id: 'u_last_beacon', name: 'Ember of the Last Beacon', base: 'amulet', tier: 0, minIlvl: 34, place: 'ar_beacon',
+    affixes: [{ stat: 'hp', q: 0.7 }, { stat: 'regen', q: 0.6 }, { stat: 'moveSpeed', q: 0.5 }],
+    power: 'killHaste', value: 12,
+    lore: "A beacon coal sealed in an iron cage, Warden Thrale's once. It runs warm when trouble is near.",
+  },
+  {
+    id: 'u_homeward_note', name: 'The Homeward Note', base: 'ring', tier: 0, minIlvl: 44, place: 'ww_harp',
+    affixes: [{ stat: 'hp', q: 0.7 }, { stat: 'xpGain', q: 0.6 }, { stat: 'gatherSpeed', q: 0.5 }],
+    power: 'lastStand', value: 12,
+    lore: 'A loop of harp-string bound in silver. In a whiteout it hums, very faintly, toward home.',
   },
 ];
 export const UNIQUE: Record<string, UniqueDef> = Object.fromEntries(UNIQUES.map((u) => [u.id, u]));
