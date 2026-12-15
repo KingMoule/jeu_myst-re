@@ -12,6 +12,9 @@ import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
 import { pickAgent } from './game/profile';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
+import { ambience, ambienceFor } from './audio/ambience';
+import { T } from './game/world';
+import { dayPhase, daylight } from './render/daylight';
 import { mountPerf, newPerf, recordFrame } from './ui/perf';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -198,6 +201,31 @@ async function boot() {
   };
   document.addEventListener('click', (e) => (e.target as HTMLElement)?.closest?.('button') && play('click'));
   g.on('sfx', (kind: SfxKind, arg?: string | number | boolean) => play(kind, arg));
+  // ---- ambience: the place's own sound, refreshed every half second (zone, night, below ground, beside water)
+  let ambT = 0;
+  let ambSpec = ambienceFor(0, 0, false, false);
+  const ambUpdate = (dt: number) => {
+    ambT -= dt;
+    if (ambT <= 0) {
+      ambT = 0.5;
+      const px = Math.floor(g.p.x);
+      const py = Math.floor(g.p.y);
+      let water = false;
+      for (let dy = -4; dy <= 4 && !water; dy++)
+        for (let dx = -4; dx <= 4; dx++) {
+          const t = g.world.tile(px + dx, py + dy);
+          if (t === T.WATER || t === T.DEEP) {
+            water = true;
+            break;
+          }
+        }
+      const night = daylight(renderer.dayOverride ?? dayPhase()).night;
+      ambSpec = ambienceFor(g.world.zoneAt(px, py), night, !!g.delve, water);
+    }
+    ambience.enabled = g.s.settings.ambience !== false;
+    ambience.update(dt, ambSpec, sfx.output);
+  };
+  document.addEventListener('visibilitychange', () => ambience.setHidden(document.hidden, sfx.output));
   g.on('hurt', () => play('hurt'));
   g.on('death', () => play('death'));
   g.on('levelup', () => play('levelup'));
@@ -368,6 +396,7 @@ async function boot() {
     const t0 = performance.now();
     const t1 = guarded(() => renderer.render(dt));
     const t2 = guarded(() => ui.update(dt));
+    guarded(() => ambUpdate(dt));
     recordFrame(perf, dt * 1000, t0 - tu, steps, t1 - t0, t2 - t1);
   };
   /** Run one part of a frame; report an error once (not every frame) and carry on. Returns the end time. */
@@ -384,6 +413,7 @@ async function boot() {
   requestAnimationFrame(frame);
   (window as any).__game = g; // handy for debugging
   (window as any).__renderer = renderer;
+  (window as any).__ambience = ambience;
   (window as any).__ui = ui;
 }
 

@@ -1637,6 +1637,7 @@ export class UI {
       `<h2 class="title">Settings</h2>
       <p><label><input type="checkbox" id="shownames" ${g.s.settings.showNames ? 'checked' : ''}> Show other adventurers' names</label></p>
       <p><label><input type="checkbox" id="sound" ${g.s.settings.sound !== false ? 'checked' : ''}> Sound</label> <input type="range" id="vol" min="0" max="100" value="${Math.round((g.s.settings.volume ?? 0.6) * 100)}" style="vertical-align:middle;width:120px"></p>
+      <p><label><input type="checkbox" id="ambience" ${g.s.settings.ambience !== false ? 'checked' : ''}> Ambient sounds of the land</label></p>
       <p><label><input type="checkbox" id="goalmark" ${g.s.settings.goalMarker !== false ? 'checked' : ''}> Point the way to the current goal</label></p>
       <p><label><input type="checkbox" id="classic2d" ${g.s.settings.classic2d ? 'checked' : ''}> Classic 2D graphics</label> <span class="dim">(reloads the game)</span></p>
       <p><label>Interface size <select id="uiscale">${UI_SCALES.map((s) => `<option value="${s}" ${(g.s.settings.uiScale ?? 0) === s ? 'selected' : ''}>${uiScaleLabel(s, window.innerWidth, window.innerHeight)}</option>`).join('')}</select></label></p>
@@ -1649,6 +1650,7 @@ export class UI {
         ($('#shownames', m) as HTMLInputElement).onchange = (e) => (g.s.settings.showNames = (e.target as HTMLInputElement).checked);
         ($('#goalmark', m) as HTMLInputElement).onchange = (e) => (g.s.settings.goalMarker = (e.target as HTMLInputElement).checked);
         ($('#sound', m) as HTMLInputElement).onchange = (e) => (g.s.settings.sound = (e.target as HTMLInputElement).checked);
+        ($('#ambience', m) as HTMLInputElement).onchange = (e) => (g.s.settings.ambience = (e.target as HTMLInputElement).checked);
         ($('#classic2d', m) as HTMLInputElement).onchange = (e) => {
           g.s.settings.classic2d = (e.target as HTMLInputElement).checked;
           location.reload(); // the page saves on unload
