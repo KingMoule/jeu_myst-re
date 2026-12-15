@@ -363,6 +363,14 @@ function drawLodgeDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number,
   for (const [lx, ly] of [[2, 1], [8, 1], [1, 3], [9, 3], [1, 8], [9, 8], [2, 10], [8, 10]]) ctx.fillRect(fx + lx, fy + ly, 1, 1);
 }
 
+/** Tiles from the player within which a plain monster wears its name tag (any distance once zoomed in past 2.8). */
+export const TAG_NEAR = 7;
+/** Whether a plain (not boss, elite or leader) monster shows its name tag. */
+export function plainTagged(m: { x: number; y: number; hp: number; maxHp: number; target?: unknown }, px: number, py: number, zoom: number): boolean {
+  if (zoom > 2.8 || m.target === 'player' || m.hp < m.maxHp) return true;
+  return (m.x - px) ** 2 + (m.y - py) ** 2 <= TAG_NEAR * TAG_NEAR;
+}
+
 export class Renderer implements Host3D {
   ctx: CanvasRenderingContext2D;
   zoom = 2.5;
@@ -2561,7 +2569,10 @@ export class Renderer implements Host3D {
     if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33');
     const pl = this.g.level('combat');
     const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
-    if (m.boss || this.zoom > 2.0) this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m));
+    // a plain monster is named when it matters: close by, after you, hurt, or with the view zoomed right in (a herd
+    // of boars across the screen no longer wears a forest of tags; hovering one still shows its card)
+    if (m.boss || (this.zoom > 2.0 && plainTagged(m, this.g.p.x, this.g.p.y, this.zoom)))
+      this.nameTag(m.x, top - 0.15, `${m.name}`, col, m.boss || this.zoom > 2.8 ? `Lv ${m.level}` : undefined, 'm' + m.id, (m.boss ? -200 : 0) + this.targetPrio(m));
   }
 
   /**
