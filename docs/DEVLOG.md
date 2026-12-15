@@ -1458,3 +1458,10 @@
   tall it gets. Phones keep their narrow column.
 - The chat log fades out its top edge instead of slicing a half-scrolled line; the skills panel's "where to train"
   paragraph is now a short list with gold names. tests/hudlayout.test.ts guards the column.
+## v0.135.3 — 2026-12-15 — Fix: QA recent 2 (cloud session)
+- QA item. A catch-up in the middle of a session (a tab back from the background) placed every adventurer in town but
+  kept their live walk, so their next straight-line step from the square cut through walls and water; the live path,
+  target and node are now cleared with the move.
+- tests/qa-recent2.test.ts: Evasion in combat (player and adventurers), bag packs to 72 slots across save/load,
+  a caravan and road camps through mid-session and 2-day catch-ups with gold still balanced, long runs on walkable
+  ground (leapers and swoopers in the air excepted). The old "troll on unwalkable tiles" note did not come back.

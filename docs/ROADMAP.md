@@ -93,6 +93,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   click opens their profile); `pickHover` checks adventurers first, like main.ts' tapWorld. 3D and classic 2D.
 - [x] v0.109.0 — Hover 4.2: a hovered adventurer shows what they are up to under their feet (`activityText` + "click for
   their profile"), 3D and classic 2D.
+- [x] v0.135.3 — QA recent 2: live walks cleared after a mid-session catch-up; scenario tests for Evasion, packs,
+  caravans and camps through long absences.
 - [x] v0.73.1 — QA follow-ups: overkill no longer counts toward shares; stale camp timers pruned on load.
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
 - [x] v0.129.0 — Outpost 1: Sallowmere Stockade, a palisaded camp out in the Mirefen at the end of a new road spur
