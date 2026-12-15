@@ -134,7 +134,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (both views).
 - [x] v0.89.0 — Wind 3: grass tufts on the ground layer that lean with the gusts (3D: voxel clumps per grass/marsh tile
   by hash, straw by the sand, one instanced call, steady lean `uLean` + gusts, by quality; `three/grass.ts`).
-- [x] vNEXT — Wind 4 (part): grass tufts part around the player's feet (3D: `uPush` in the shared sway shader, strength 0
+- [x] v0.92.0 — Wind 4 (part): grass tufts part around the player's feet (3D: `uPush` in the shared sway shader, strength 0
   for trees, `World3D.parting`; lean away and flatten within 0.6 tile).
 - [ ] Wind 5: leaves tinted by the season; adventurers' feet part the grass too (a few nearest ones).
 - [x] v0.78.0 — Dungeon props in 3D: strapped chests whose lid flips open, stone steps for the way up, a round rune

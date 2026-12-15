@@ -939,7 +939,7 @@
   axe — `weapons.ts` `twoHanded`) it hangs from the belt, lower (0.27 tile), closer in and swinging less, for the
   player and the adventurers, in 3D and classic 2D. Checked at night with a sword and with a bow.
 
-## vNEXT — 2026-12-14 — Polish: grass parting (local session)
+## v0.92.0 — 2026-12-14 — Polish: grass parting (local session)
 - Wind 4 (part). Tufts no longer stand through the player's feet and selection ring: the sway shader gained a `uPush`
   uniform (feet x, z, radius 0.6 tile, strength), tufts within reach lean away from the feet and flatten a little,
   mirrored ones the right way (model-frame world axes). Trees and bushes share the same program with strength 0.
