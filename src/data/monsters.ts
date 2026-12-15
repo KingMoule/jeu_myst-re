@@ -85,7 +85,7 @@ export const MONSTERS: MonsterDef[] = [
   // Monsters 5.0: drops and strength mirror the Bog Lurker it replaced in the Gulper Wallow (the camp's economy is unchanged)
   { id: 'fen_leaper', name: 'Fen Leaper', shape: 'toad', color: '#5e7a52', accent: '#e8d36a', zone: 2, levelOffset: 6, hpMul: 1.0, dmgMul: 1.2, speed: 2.2, aggro: 5, behavior: 'leap', campOnly: true, stair: true, drops: [{ id: 'essence', chance: 0.35, min: 1, max: 2 }], size: 0.9 },
   // Monsters 7: the Mirefen's own haunts (NESTS below), at the water's edge
-  { id: 'siltcoil', name: 'Siltcoil', shape: 'serpent', color: '#4f5a3a', accent: '#d8c46a', zone: 2, levelOffset: 4, hpMul: 1.15, dmgMul: 1.1, speed: 1.7, aggro: 4, behavior: 'drag', nests: true, drops: [{ id: 'coil_skin', chance: 0.5, min: 1, max: 1 }, { id: 'essence', chance: 0.3, min: 1, max: 2 }], size: 1.05 },
+  { id: 'siltcoil', name: 'Siltcoil', shape: 'serpent', color: '#6a5f34', accent: '#e0cf62', zone: 2, levelOffset: 4, hpMul: 1.15, dmgMul: 1.1, speed: 1.7, aggro: 4, behavior: 'drag', nests: true, drops: [{ id: 'coil_skin', chance: 0.5, min: 1, max: 1 }, { id: 'essence', chance: 0.3, min: 1, max: 2 }], size: 1.05 },
   { id: 'fen_tender', name: 'Fen Tender', shape: 'wraith', color: '#4f6b5a', accent: '#c8f0a0', zone: 2, levelOffset: 7, hpMul: 0.9, dmgMul: 0.8, speed: 2.0, aggro: 5, ranged: true, behavior: 'mend', campOnly: true, drops: [{ id: 'essence', chance: 0.4, min: 1, max: 2 }], size: 0.9 },
   // Ashen Reach
   { id: 'imp', name: 'Cinder Imp', shape: 'imp', color: '#d9502b', accent: '#ffd27a', zone: 3, levelOffset: 0, hpMul: 0.9, dmgMul: 1.3, speed: 3.0, aggro: 6, ranged: true, behavior: 'skittish', drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }] },
@@ -97,7 +97,7 @@ export const MONSTERS: MonsterDef[] = [
   // Monsters 5.1: drops and strength mirror the Ember Skulk whose place it takes in some of the Cinder Den's musters
   { id: 'slagheaver', name: 'Slagheaver', shape: 'brute', color: '#4b3b33', accent: '#ff9a3d', zone: 3, levelOffset: 4, hpMul: 0.85, dmgMul: 1.2, speed: 2.1, aggro: 6, behavior: 'hurl', campOnly: true, drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }], size: 1.1 },
   // Monsters 7: the Ashen Reach's own haunts (NESTS below)
-  { id: 'sootshell', name: 'Sootshell', shape: 'shell', color: '#54483f', accent: '#ff8a3d', zone: 3, levelOffset: 5, hpMul: 1.5, dmgMul: 1.05, speed: 1.4, aggro: 4, behavior: 'smoke', nests: true, drops: [{ id: 'soot_scute', chance: 0.4, min: 1, max: 1 }, { id: 'cinder', chance: 0.35, min: 1, max: 2 }], size: 1.1 },
+  { id: 'sootshell', name: 'Sootshell', shape: 'shell', color: '#71533f', accent: '#ff8a3d', zone: 3, levelOffset: 5, hpMul: 1.5, dmgMul: 1.05, speed: 1.4, aggro: 4, behavior: 'smoke', nests: true, drops: [{ id: 'soot_scute', chance: 0.4, min: 1, max: 1 }, { id: 'cinder', chance: 0.35, min: 1, max: 2 }], size: 1.1 },
   { id: 'cinder_mole', name: 'Cinder Mole', shape: 'beast', color: '#4a3a34', accent: '#ff8a3d', zone: 3, levelOffset: 5, hpMul: 1.1, dmgMul: 1.2, speed: 2.6, aggro: 5, behavior: 'burrow', campOnly: true, drops: [{ id: 'cinder', chance: 0.35, min: 1, max: 1 }, { id: 'hide', chance: 0.3, min: 1, max: 1 }], size: 0.85 },
   // The Whitewold
   { id: 'wraith', name: 'Frost Wraith', shape: 'wraith', color: '#bfe6ff', accent: '#5a8fd1', zone: 4, levelOffset: 0, hpMul: 1.0, dmgMul: 1.4, speed: 2.8, aggro: 6, ranged: true, behavior: 'mend', drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }] },
@@ -107,7 +107,7 @@ export const MONSTERS: MonsterDef[] = [
   // Monsters 5.1: drops and strength mirror the Drift Lurker whose place it takes in some of the Rime Lair's musters
   { id: 'snowheaver', name: 'Snowheaver', shape: 'brute', color: '#dfe8ee', accent: '#6f93b3', zone: 4, levelOffset: 8, hpMul: 1.2, dmgMul: 1.5, speed: 2.3, aggro: 5, behavior: 'hurl', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }, { id: 'hide', chance: 0.4, min: 1, max: 2 }], size: 1.15 },
   // Monsters 7: the Whitewold's own haunts (NESTS below); its halves are made from it when it dies (behaviors.ts halfDef)
-  { id: 'hoarwisp', name: 'Hoarwisp', shape: 'wisp', color: '#dceeff', accent: '#6fb0ff', zone: 4, levelOffset: 6, hpMul: 0.9, dmgMul: 1.25, speed: 2.4, aggro: 5, behavior: 'split', nests: true, drops: [{ id: 'frost_shard', chance: 0.35, min: 1, max: 2 }], size: 0.95 },
+  { id: 'hoarwisp', name: 'Hoarwisp', shape: 'wisp', color: '#7fb4e6', accent: '#effbff', zone: 4, levelOffset: 6, hpMul: 0.9, dmgMul: 1.25, speed: 2.4, aggro: 5, behavior: 'split', nests: true, drops: [{ id: 'frost_shard', chance: 0.35, min: 1, max: 2 }], size: 0.95 },
   { id: 'rime_bulwark', name: 'Rime Bulwark', shape: 'golem', color: '#7d97a8', accent: '#d8f0ff', zone: 4, levelOffset: 9, hpMul: 1.7, dmgMul: 1.1, speed: 1.7, aggro: 5, behavior: 'shield', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.45, min: 1, max: 2 }], size: 1.15 },
 ];
 
