@@ -76,10 +76,26 @@ export function leafRate(wind: number, quality: number): number {
   if (quality < 1) return 0;
   return Math.max(0, wind - 0.78) * 22 * (quality >= 2 ? 1 : 0.5);
 }
-/** Oak leaves: greens with the odd yellowed one. */
-const LEAF_COLORS: readonly (readonly [number, number, number])[] = [
+type Rgb = readonly [number, number, number];
+/** Oak leaves: greens with the odd yellowed one (no season known). */
+const LEAF_COLORS: readonly Rgb[] = [
   [0.24, 0.5, 0.18], [0.3, 0.58, 0.2], [0.2, 0.42, 0.15], [0.62, 0.6, 0.2], [0.5, 0.36, 0.14],
 ];
+/**
+ * Falling leaves by season (index into SEASONS): fresh greens with sap-gold in the Sapwake, embers in the Cinderwane,
+ * dull rain-browns in the Greyrun, and a few dry, pale ones in the Stillwhite; `rate` scales how many fall.
+ */
+export const SEASON_LEAVES: readonly { colors: readonly Rgb[]; rate: number }[] = [
+  { colors: [[0.3, 0.62, 0.2], [0.42, 0.7, 0.22], [0.24, 0.52, 0.17], [0.78, 0.66, 0.2], [0.36, 0.6, 0.18]], rate: 0.8 },
+  { colors: [[0.86, 0.42, 0.12], [0.74, 0.26, 0.1], [0.92, 0.62, 0.18], [0.55, 0.3, 0.12], [0.8, 0.5, 0.15]], rate: 1.6 },
+  { colors: [[0.46, 0.4, 0.2], [0.38, 0.34, 0.22], [0.52, 0.36, 0.18], [0.34, 0.42, 0.24], [0.6, 0.5, 0.28]], rate: 1.2 },
+  { colors: [[0.62, 0.54, 0.4], [0.7, 0.66, 0.56], [0.5, 0.42, 0.3], [0.82, 0.84, 0.86]], rate: 0.35 },
+];
+/** The leaves of season `idx` (any integer; null: none known). */
+export function leavesFor(idx: number | null): { colors: readonly Rgb[]; rate: number } {
+  if (idx === null) return { colors: LEAF_COLORS, rate: 1 };
+  return SEASON_LEAVES[((idx % SEASON_LEAVES.length) + SEASON_LEAVES.length) % SEASON_LEAVES.length];
+}
 
 /** No steady lean: trees and bushes only wave about their rest pose. */
 const NO_LEAN = { value: 0 };
@@ -507,6 +523,8 @@ export class World3D {
   /** Where the player's feet part the grass this frame (set by `parting`, cleared in `begin`). */
   private pushU = { value: Array.from({ length: FEET }, () => new THREE.Vector4(0, 0, PART_R, 0)) };
   private feetN = 0;
+  /** The realm's season (index into SEASONS) for the falling leaves; set by the renderer, null when unknown. */
+  season: number | null = null;
   /** Grass tufts around the view (grass.ts): one instanced call, leaning with the gusts, lit like the ground. */
   private grass = new GrassTufts(
     withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU), {
@@ -1467,7 +1485,8 @@ export class World3D {
   private leaves(dt: number) {
     const w = this.world;
     if (!w) return;
-    const rate = leafRate(windAt(this.time), this.quality);
+    const kind = leavesFor(this.season);
+    const rate = leafRate(windAt(this.time), this.quality) * kind.rate;
     if (rate <= 0) return void (this.leafDebt = 0);
     if (!this.oaks) {
       this.oaks = new Map();
@@ -1490,7 +1509,7 @@ export class World3D {
       const x = l[i] + (Math.random() - 0.5) * 0.9;
       const z = l[i + 1] - 0.1 + (Math.random() - 0.5) * 0.4;
       const floor = this.groundAt(x, z);
-      const c = LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)];
+      const c = kind.colors[Math.floor(Math.random() * kind.colors.length)];
       this.debris.emit({
         x, y: floor + 1.1 + Math.random() * 0.6, z,
         vx: 0.35 + 0.5 * wind, vy: -0.1, vz: (Math.random() - 0.5) * 0.2,

@@ -142,7 +142,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   for trees, `World3D.parting`; lean away and flatten within 0.6 tile).
 - [x] v0.96.0 — Wind 5 (part): adventurers near the player part the grass too (`uPush[FEET]`, 4 walkers: the player
   first, then adventurers within 9 tiles as they are drawn).
-- [ ] Wind 6: leaves tinted by the season.
+- [x] vNEXT — Wind 6: falling leaves follow the season (`SEASON_LEAVES`: fresh greens and sap-gold, embers, rain-browns,
+  a few pale dry ones) and how many fall (Cinderwane ×1.6 … Stillwhite ×0.35).
+- [ ] Wind 7: drifting mist motes along rivers in the Greyrun, frost glints in the Stillwhite (season ambience in 3D).
 - [x] v0.78.0 — Dungeon props in 3D: strapped chests whose lid flips open, stone steps for the way up, a round rune
   gate over the way down (glows once the warden falls), the entrance's standing stones (render/delveprops.ts; holes
   and the seal stay on the ground layer, labels are 2D text). Below ground the carried torch casts the shadows (a

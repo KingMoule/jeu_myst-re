@@ -21,7 +21,7 @@ import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRing
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
-import { wornFlourish } from '../game/seasons';
+import { seasonAt, wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { Color } from 'three';
 import { World3D, windAt, type Host3D } from './three/world3d';
@@ -918,6 +918,7 @@ export class Renderer implements Host3D {
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
     if (three && !g.delve) three.parting(g.p.x, g.p.y);
+    if (three) three.season = seasonAt(g.now).idx;
     // a station under the cursor: a soft ring traced on the ground around its house (the click walks there and opens it)
     const hs = !g.delve && this.pick.kind === 'friend' && this.hot && 'bx' in this.hot ? (this.hot as Station) : null;
     if (hs) this.onGround((ctx, s) => this.stationRing(ctx, s, hs));
