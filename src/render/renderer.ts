@@ -2,14 +2,14 @@ import { hash2 } from '../core/rng';
 import { agentTitle, playerTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import type { Fx, Game, Monster } from '../game/game';
-import { burrowed, emberBurning, hazardMonsters, leapHeight, leapWindup, MEND_CAST, mendTarget, winded } from '../game/behaviors';
-import { crouchGlow, crouchShiver, drawHazards, emberColor } from './hazards';
+import { burrowed, emberBurning, hazardMonsters, heaveWindup, leapHeight, leapWindup, MEND_CAST, mendTarget, winded } from '../game/behaviors';
+import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor } from './hazards';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinSearched, untilNextDay } from '../game/ruins';
-import { fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
+import { boulderSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
 import { drawGatheringGround } from './gathering';
@@ -226,6 +226,9 @@ const GUARD_SPARK_COLS = ['#ffffff', '#d4ebff', '#9cc4f0'];
 const EMBER_MOTES = 2.5;
 /** A leaper's landing: dust and chips flung out of the ground (3D). */
 const SLAM_DUST = { n: 18, speed: 2.4, up: 2.6, life: 0.7, size: 0.085 };
+/** A hurler's boulder breaking up (3D): chunks of it, and a little dust off the ground. */
+const CRUMBLE_CHUNKS = { n: 14, speed: 2.2, up: 2.8, life: 0.8, size: 0.11 };
+const CRUMBLE_DUST = { n: 8, speed: 1.4, up: 1.2, life: 0.55, size: 0.07 };
 const ARROW_VOX: VoxelOpts = { maxHalf: 1, ao: false };
 const CHUNK = 16; // tiles per chunk
 
@@ -336,6 +339,7 @@ export class Renderer implements Host3D {
   private plateTint = new Color();
   private crouchTint = new Color();
   private emberCols = new Map<string, Color[]>();
+  private dustCols = new Map<string, Color>();
   /** This frame's dt (emitters in the drawables run at a steady rate). */
   private frameDt = 0;
   /** What a click would hit right now (filled in place by pickHover), for the hover highlight and the cursor. */
@@ -1064,6 +1068,14 @@ export class Renderer implements Host3D {
     for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawWarrenPart(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     for (const d of campDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y, 1, 1, undefined, THIN), (text, x, y, col) => this.badge(text, x, y, col), this.t)) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
+    // Monsters 5.1: boulders rolling down their lanes stand in the world on their own
+    for (const m of hz) {
+      const L = m.hurl;
+      if (!L || g.now < L.off) continue;
+      const bx = L.x0 + L.ux * L.at;
+      const by = L.y0 + L.uy * L.at;
+      if (inView(bx, by)) list.push({ y: by + 0.01, f: () => this.drawBoulder(m) });
+    }
     if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
     else
       for (const al of delveAllies(g)) {
@@ -1137,7 +1149,7 @@ export class Renderer implements Host3D {
           this.burst3d(f.kind, f.x, f.y, f.tag);
         }
         if (this.behaviorFx3d(f, fresh, inView(f.x, f.y))) continue;
-        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit') continue;
+        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit' || f.kind === 'crumble') continue;
         // rings that run along the ground are ground marks: feet and walls cover them
         if (f.kind === 'sweep' || f.kind === 'quake') {
           this.onGround(() => this.drawFx(f.kind, f.x, f.y, f.t, f.tag));
@@ -2199,7 +2211,7 @@ export class Renderer implements Host3D {
     // a wraith floats: in 3D it hovers over a soft shade on the ground, classic 2D bobs it up and down the screen
     // a leaper in the air rides its arc (its shade stays on the ground); crouched over its mark, it shivers and glows
     const jump = m.leapOff !== undefined ? leapHeight(this.g.now, m) : 0;
-    const crouch = m.leapOff !== undefined ? leapWindup(this.g.now, m) : -1;
+    const crouch = m.leapOff !== undefined ? leapWindup(this.g.now, m) : m.hurl ? heaveWindup(this.g.now, m) : -1;
     const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump;
     const bob = !this.three && m.def.shape === 'wraith' && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     const spr = monsterSprite(m.def.shape, m.color, m.accent, frame, m.face < 0);
@@ -2238,6 +2250,8 @@ export class Renderer implements Host3D {
     if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, hoverShade(lift, m.size, this.shadeTmp));
     this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, m.size, 1, tint, undefined, lift);
     this.seen(m, spr, kx);
+    // a hurler heaving its boulder holds it overhead (once thrown, the boulder is drawn on its own: drawBoulder)
+    if (crouch >= 0 && m.hurl) this.drawBoulder(m, lx + kx);
     this.hl = 0;
     if (m.mendCast !== undefined) this.mendChannel(m);
     if (winded(this.g, m)) this.windedStars(m);
@@ -2256,7 +2270,9 @@ export class Renderer implements Host3D {
       this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`, 'm' + m.id, -950);
       return;
     }
-    const top = m.y - (m.size * 0.95 + 0.1) - jump;
+    // a boulder held overhead: the name and the bar ride above it
+    const held = crouch >= 0 && m.hurl ? boulderAt(this.g.now, m) : null;
+    const top = m.y - (m.size * 0.95 + 0.1) - jump - (held ? Math.max(0, held.lift + held.scale * 0.875 - m.size * 0.95) : 0);
     if (m.elite) {
       this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ELITE_COLOR);
       if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff');
@@ -2675,6 +2691,28 @@ export class Renderer implements Host3D {
     }
   }
 
+  /**
+   * A hurler's boulder (Monsters 5.1, a voxel model in 3D): held overhead while it heaves, then rolling down its lane,
+   * turning as it goes and kicking up a little dust in 3D. `dx`: the hurler's own sway, so the boulder stays in hand.
+   */
+  private drawBoulder(m: Monster, dx = 0) {
+    const b = boulderAt(this.g.now, m);
+    if (!b) return;
+    const held = m.hurl !== undefined && this.g.now < m.hurl.off;
+    this.drawSprite(boulderSprite(m.color, m.accent, b.frame), b.x + (held ? dx : 0), b.y, b.scale, 1, undefined, undefined, b.lift);
+    const three = this.three;
+    if (!three || held || b.lift > 0.2) return;
+    const L = m.hurl!;
+    if (Math.random() < 14 * moteRate(three.quality) * this.frameDt) {
+      const t = this.g.world.tile(Math.floor(b.x), Math.floor(b.y));
+      const c = floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#8a7552';
+      let col = this.dustCols.get(c);
+      if (!col) this.dustCols.set(c, (col = new Color(lerpHex(c, '#ffffff', 0.25))));
+      const side = Math.random() - 0.5;
+      three.mote(b.x - L.ux * 0.4 - L.uy * side * 0.6, b.y - L.uy * 0.4 + L.ux * side * 0.6, 0.05, -L.ux * 0.6 + (Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.5, -L.uy * 0.6 + (Math.random() - 0.5) * 0.4, col, 0.5, 0.07, 1.2, 1);
+    }
+  }
+
   /** A winded leaper: three little stars wheeling round its head, under its name (2D overlay in both views). */
   private windedStars(m: Monster) {
     const ctx = this.ctx;
@@ -2769,6 +2807,14 @@ export class Renderer implements Host3D {
       const t = this.g.world.tile(Math.floor(x), Math.floor(y));
       const c = floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#8a7552';
       t3.burst(x, y, 0.08, [c, lerpHex(c, '#ffffff', 0.35), lerpHex(c, '#000000', 0.3), '#ffb36a'], SLAM_DUST);
+    } else if (kind === 'crumble') {
+      // a hurler's boulder breaks up: chunks in its colours (tag: body then streak colour), and dust off the ground
+      const body = tag?.slice(0, 7) || '#8a7552';
+      const streak = tag?.slice(7, 14) || body;
+      t3.burst(x, y, 0.35, [body, shade(body, -0.3), shade(body, 0.25), streak], CRUMBLE_CHUNKS);
+      const t = this.g.world.tile(Math.floor(x), Math.floor(y));
+      const c = floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#8a7552';
+      t3.burst(x, y, 0.06, [c, lerpHex(c, '#ffffff', 0.35)], CRUMBLE_DUST);
     } else if (kind === 'crit') {
       // a spray of bright sparks at the blow's height (tag: the monster's size)
       const sz = Number(tag) || 1;
@@ -2911,6 +2957,21 @@ export class Renderer implements Host3D {
             ctx.fillStyle = `rgba(${i % 2 ? '170,150,120' : '120,104,84'},${1 - k})`;
             ctx.fillRect(sx + Math.cos(a) * s * r * (0.4 + k * 0.8), sy + Math.sin(a) * s * r * 0.46 * (0.4 + k * 0.8) - s * k * 0.4, 3, 3);
           }
+        break;
+      }
+      case 'crumble': {
+        // a boulder breaks up (classic 2D): chunks of it thrown out and falling, in its colours
+        const body = tag?.slice(0, 7) || '#8a7552';
+        const streak = tag?.slice(7, 14) || body;
+        const d = Math.max(2, Math.round(s * 0.11));
+        ctx.globalAlpha = Math.max(0, 1 - k);
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2 + 0.3;
+          const r = s * (0.15 + k * 0.75) * (i % 3 ? 1 : 0.7);
+          ctx.fillStyle = i % 4 === 0 ? streak : i % 2 ? body : shade(body, -0.3);
+          ctx.fillRect(Math.round(sx + Math.cos(a) * r - d / 2), Math.round(sy - s * 0.35 + Math.sin(a) * r * 0.6 + s * k * k * 0.6 - d / 2), d, d);
+        }
+        ctx.globalAlpha = 1;
         break;
       }
       case 'dig':

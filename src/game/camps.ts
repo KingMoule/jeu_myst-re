@@ -36,6 +36,8 @@ export const CALL_GAP = 150;
 /** Chance a camp's leader comes back as an elite (Monsters 4.0), and that an elite leader leaves its trophy. */
 export const CAMP_ELITE_CHANCE = 0.3;
 export const CAMP_TROPHY_CHANCE = 0.25;
+/** Chance a muster has its kind's alternate member (CampKind.alt, Monsters 5.1) in place of the usual one. */
+export const CAMP_ALT_CHANCE = 0.5;
 const JOIN: Record<string, number> = { grinder: 0.25, hunter: 0.3, casual: 0.08, gatherer: 0.03, merchant: 0.02, crafter: 0.02 };
 
 interface CampLive {
@@ -101,7 +103,9 @@ export function spawnCamp(g: Game, c: Camp): CampLive {
     members.push(m);
     return m;
   };
-  for (const id of k.members) place(id, c.level);
+  // Monsters 5.1: some musters swap one member for its alternate (same strength and drops). Own seeded stream.
+  const alt = k.alt && campRng(g, c.i, 3).chance(CAMP_ALT_CHANCE) ? k.alt : null;
+  for (const id of k.members) place(alt && id === alt.slot ? alt.id : id, c.level);
   const lead = place(k.leader, Math.min(ZONES[c.zone].maxLevel + 2, c.level + 2));
   lead.leader = true;
   lead.name = k.leaderName;

@@ -1226,3 +1226,20 @@
   the places, the nearest first-tier warren and the Stair's mouth; seen places get pins on the minimap and full map.
 - Saves gain an optional `places` field (repaired by migrate; SAVE_VERSION unchanged). Simhash changed (expected);
   diag sane: the only new gold is the player's, once per character. tests/firsthours2.test.ts (+25 tests).
+
+## v0.123.0 — 2026-12-14 — Content: Monsters 5.1, hurlers and leapers below (local session, built by a subagent)
+- Owner priority 5 (monsters). A ninth behaviour, **hurl**: in a fight the monster lifts a boulder overhead for 1.2 s
+  while a lane lights up on the ground from its feet through its quarry's spot and 3 tiles beyond (stopped by walls
+  and the town; never down a lane its quarry cannot step out of), then rolls it down the lane: whoever is still in it
+  is struck once for 1.5× a blow. Step out to the side; backing away down the lane does not help. It stands still
+  while it lifts and just after the throw, and its boulder breaks up when it dies.
+- Two new camp kinds with a new hunched `brute` shape: the Slagheaver (slag boulders with glowing cracks) and the
+  Snowheaver (snowballs). Each takes the place of the Ember Skulk or the Drift Lurker in half the Cinder Den and Rime
+  Lair musters (`CampKind.alt`, the camp's own seeded stream), with the same strength and drops.
+- Adventurers and companions step sideways out of the lanes they notice (`sidestep`); the player's auto-attack holds
+  the ground outside a lane while the boulder is lifted. Lanes are ground marks (`render/hazards.ts`: a filling
+  stripe, dashed rim, marching chevrons); the boulder is a voxel model held overhead, then rolling, with dust in 3D and
+  a crumble at the lane's end.
+- Leapers below: Fen Leapers now prowl the Hollow Stair's rooms from depth 5 to 12 (`MonsterDef.stair`,
+  `stairGuests`); wardens and the first floors are unchanged. The catch-up state is byte-identical (simhash changes
+  in the live-play part only). tests/monsters51.test.ts (16 tests).

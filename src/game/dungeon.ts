@@ -341,10 +341,22 @@ export function bfs(w: World, sx: number, sy: number): Int32Array {
 }
 
 // ------------------------------------------------------------------ monsters
-/** Monster pool for a depth: the deeper, the further-out the zone the creatures hail from. */
+/** The overworld zone a depth's creatures hail from (1 at the top, 4 from depth 13 down). */
+const zoneForDepth = (depth: number) => clamp(1 + Math.floor((depth - 1) / 4), 1, 4);
+
+/** Monster pool for a depth: the deeper, the further-out the zone the creatures hail from. Its last is the warden. */
 function poolFor(depth: number): MonsterDef[] {
-  const z = clamp(1 + Math.floor((depth - 1) / 4), 1, 4);
+  const z = zoneForDepth(depth);
   return MONSTERS.filter((m) => m.zone === z || m.zone === z - 1 || (z === 1 && m.zone === 2)).filter((m) => m.zone >= 1 && !m.campOnly);
+}
+
+/**
+ * Monsters 5.1: camp kinds that also prowl the Stair's rooms (MonsterDef.stair, e.g. the Fen Leaper), from the depths
+ * of their zone and the one after; never on the first floors (depths 1-4) and never a warden.
+ */
+export function stairGuests(depth: number): MonsterDef[] {
+  const z = zoneForDepth(depth);
+  return MONSTERS.filter((m) => m.stair && m.campOnly && (m.zone === z || m.zone === z - 1) && z >= 2);
 }
 
 export function makeDelveMonster(def: MonsterDef, level: number, x: number, y: number, warden = false): Monster {
@@ -386,6 +398,7 @@ export function makeDelveMonster(def: MonsterDef, level: number, x: number, y: n
 /** Populate a floor. Returns the monsters and the warden id. */
 export function populateFloor(floor: DelveFloor, r: RNG): { monsters: Monster[]; wardenId: number } {
   const pool = poolFor(floor.depth);
+  const rooms = [...pool, ...stairGuests(floor.depth)];
   const lvl = depthLevel(floor.depth);
   const mod = floor.biome?.mod.id ?? 'none';
   const monsters: Monster[] = [];
@@ -396,7 +409,7 @@ export function populateFloor(floor: DelveFloor, r: RNG): { monsters: Monster[];
     for (let k = 0; k < n; k++) {
       const x = rm.x + r.int(1, rm.w - 2);
       const y = rm.y + r.int(1, rm.h - 2);
-      const m = makeDelveMonster(r.pick(pool), lvl + r.int(-1, 1), x, y);
+      const m = makeDelveMonster(r.pick(rooms), lvl + r.int(-1, 1), x, y);
       maybeElite(r, m);
       monsters.push(m);
     }
