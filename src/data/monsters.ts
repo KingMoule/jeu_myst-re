@@ -4,9 +4,11 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * How a kind fights beyond "walk up and hit": `pack` kin within earshot join the fight when one is struck;
  * `skittish` ones bolt at low health and come back a little mended; `ambush` ones lie hidden until someone steps
  * close, then strike first and hard; `shield` ones guard their front except right after they swing; `mend` ones
- * channel heals on wounded kin; `burrow` ones dive underground and burst out next to their quarry.
+ * channel heals on wounded kin; `burrow` ones dive underground and burst out next to their quarry; `leap` ones mark
+ * their quarry's spot on the ground and crash down on it a moment later; `scorch` ones leave a trail of embers that
+ * catch after a breath and burn whoever stands in them, and dart through their quarry to lay one under its feet.
  */
-export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow';
+export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch';
 
 export interface MonsterDef {
   id: string;
@@ -47,7 +49,7 @@ export const ZONES: ZoneDef[] = [
 
 export const MONSTERS: MonsterDef[] = [
   // Greenwood
-  { id: 'moss_slime', name: 'Moss Slime', shape: 'slime', color: '#6fbf4a', accent: '#3d7a28', zone: 1, levelOffset: 0, hpMul: 0.8, dmgMul: 0.7, speed: 1.4, aggro: 0, drops: [{ id: 'essence', chance: 0.04, min: 1, max: 1 }] },
+  { id: 'moss_slime', name: 'Moss Slime', shape: 'slime', color: '#6fbf4a', accent: '#3d7a28', zone: 1, levelOffset: 0, hpMul: 0.8, dmgMul: 0.7, speed: 1.4, aggro: 0, behavior: 'scorch', drops: [{ id: 'essence', chance: 0.04, min: 1, max: 1 }] },
   { id: 'boar', name: 'Thornback Boar', shape: 'beast', color: '#7a5236', accent: '#d9d0b0', zone: 1, levelOffset: 3, hpMul: 1.1, dmgMul: 1.0, speed: 2.4, aggro: 0, behavior: 'skittish', drops: [{ id: 'hide', chance: 0.5, min: 1, max: 2 }] },
   { id: 'wolf', name: 'Grey Wolf', shape: 'beast', color: '#8a8a90', accent: '#efe9dc', zone: 1, levelOffset: 7, hpMul: 1.0, dmgMul: 1.2, speed: 3.0, aggro: 5, behavior: 'pack', drops: [{ id: 'hide', chance: 0.6, min: 1, max: 2 }] },
   { id: 'bandit', name: 'Hedge Bandit', shape: 'humanoid', color: '#5a4a3a', accent: '#a33', zone: 1, levelOffset: 10, hpMul: 1.2, dmgMul: 1.1, speed: 2.3, aggro: 5, behavior: 'shield', drops: [{ id: 'hide', chance: 0.2, min: 1, max: 1 }] },
@@ -57,16 +59,20 @@ export const MONSTERS: MonsterDef[] = [
   { id: 'lurker', name: 'Bog Lurker', shape: 'wraith', color: '#3f5a4a', accent: '#9fe0a0', zone: 2, levelOffset: 5, hpMul: 1.0, dmgMul: 1.2, speed: 2.4, aggro: 5, behavior: 'ambush', drops: [{ id: 'essence', chance: 0.35, min: 1, max: 2 }] },
   { id: 'husk', name: 'Rotting Husk', shape: 'humanoid', color: '#6b6f4a', accent: '#c9c08a', zone: 2, levelOffset: 10, hpMul: 1.4, dmgMul: 1.1, speed: 1.8, aggro: 4, behavior: 'pack', drops: [{ id: 'essence', chance: 0.45, min: 1, max: 2 }] },
   { id: 'mud_gulper', name: 'Mud Gulper', shape: 'toad', color: '#4b4a30', accent: '#9bd06a', zone: 2, levelOffset: 6, hpMul: 1.3, dmgMul: 1.1, speed: 1.8, aggro: 4, behavior: 'ambush', campOnly: true, drops: [{ id: 'hide', chance: 0.35, min: 1, max: 2 }, { id: 'essence', chance: 0.15, min: 1, max: 1 }], size: 1.1 },
+  // Monsters 5.0: drops and strength mirror the Bog Lurker it replaced in the Gulper Wallow (the camp's economy is unchanged)
+  { id: 'fen_leaper', name: 'Fen Leaper', shape: 'toad', color: '#5e7a52', accent: '#e8d36a', zone: 2, levelOffset: 6, hpMul: 1.0, dmgMul: 1.2, speed: 2.2, aggro: 5, behavior: 'leap', campOnly: true, drops: [{ id: 'essence', chance: 0.35, min: 1, max: 2 }], size: 0.9 },
   { id: 'fen_tender', name: 'Fen Tender', shape: 'wraith', color: '#4f6b5a', accent: '#c8f0a0', zone: 2, levelOffset: 7, hpMul: 0.9, dmgMul: 0.8, speed: 2.0, aggro: 5, ranged: true, behavior: 'mend', campOnly: true, drops: [{ id: 'essence', chance: 0.4, min: 1, max: 2 }], size: 0.9 },
   // Ashen Reach
   { id: 'imp', name: 'Cinder Imp', shape: 'imp', color: '#d9502b', accent: '#ffd27a', zone: 3, levelOffset: 0, hpMul: 0.9, dmgMul: 1.3, speed: 3.0, aggro: 6, ranged: true, behavior: 'skittish', drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }] },
   { id: 'golem', name: 'Ash Golem', shape: 'golem', color: '#5d5a57', accent: '#ff7a3d', zone: 3, levelOffset: 6, hpMul: 2.0, dmgMul: 1.2, speed: 1.5, aggro: 4, behavior: 'ambush', drops: [{ id: 'cinder', chance: 0.5, min: 1, max: 2 }], size: 1.3 },
   { id: 'raider', name: 'Ashen Raider', shape: 'humanoid', color: '#3a3330', accent: '#ff7a3d', zone: 3, levelOffset: 11, hpMul: 1.3, dmgMul: 1.3, speed: 2.6, aggro: 6, behavior: 'pack', drops: [{ id: 'cinder', chance: 0.25, min: 1, max: 1 }] },
   { id: 'ember_skulk', name: 'Ember Skulk', shape: 'imp', color: '#7a2e24', accent: '#ffb35a', zone: 3, levelOffset: 4, hpMul: 0.85, dmgMul: 1.2, speed: 3.3, aggro: 6, ranged: true, behavior: 'skittish', campOnly: true, drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }], size: 0.9 },
+  // Monsters 5.0: drops and strength mirror the Cinder Imp it replaced in the Cinder Den
+  { id: 'kindlehound', name: 'Kindlehound', shape: 'beast', color: '#4a2a22', accent: '#ff8a3d', zone: 3, levelOffset: 3, hpMul: 0.9, dmgMul: 1.3, speed: 2.8, aggro: 6, behavior: 'scorch', campOnly: true, drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }], size: 0.9 },
   { id: 'cinder_mole', name: 'Cinder Mole', shape: 'beast', color: '#4a3a34', accent: '#ff8a3d', zone: 3, levelOffset: 5, hpMul: 1.1, dmgMul: 1.2, speed: 2.6, aggro: 5, behavior: 'burrow', campOnly: true, drops: [{ id: 'cinder', chance: 0.35, min: 1, max: 1 }, { id: 'hide', chance: 0.3, min: 1, max: 1 }], size: 0.85 },
   // The Whitewold
   { id: 'wraith', name: 'Frost Wraith', shape: 'wraith', color: '#bfe6ff', accent: '#5a8fd1', zone: 4, levelOffset: 0, hpMul: 1.0, dmgMul: 1.4, speed: 2.8, aggro: 6, ranged: true, behavior: 'mend', drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }] },
-  { id: 'troll', name: 'Rime Troll', shape: 'golem', color: '#8fb6c9', accent: '#e8f6ff', zone: 4, levelOffset: 7, hpMul: 2.2, dmgMul: 1.3, speed: 1.8, aggro: 5, drops: [{ id: 'frost_shard', chance: 0.5, min: 1, max: 2 }], size: 1.4 },
+  { id: 'troll', name: 'Rime Troll', shape: 'golem', color: '#8fb6c9', accent: '#e8f6ff', zone: 4, levelOffset: 7, hpMul: 2.2, dmgMul: 1.3, speed: 1.8, aggro: 5, behavior: 'leap', drops: [{ id: 'frost_shard', chance: 0.5, min: 1, max: 2 }], size: 1.4 },
   { id: 'stalker', name: 'Snow Stalker', shape: 'beast', color: '#e8eef2', accent: '#6a7d8a', zone: 4, levelOffset: 13, hpMul: 1.2, dmgMul: 1.5, speed: 3.4, aggro: 7, behavior: 'ambush', drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }, { id: 'hide', chance: 0.5, min: 1, max: 3 }] },
   { id: 'drift_lurker', name: 'Drift Lurker', shape: 'beast', color: '#c9d6e3', accent: '#3d5a78', zone: 4, levelOffset: 8, hpMul: 1.2, dmgMul: 1.5, speed: 3.2, aggro: 5, behavior: 'ambush', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }, { id: 'hide', chance: 0.4, min: 1, max: 2 }] },
   { id: 'rime_bulwark', name: 'Rime Bulwark', shape: 'golem', color: '#7d97a8', accent: '#d8f0ff', zone: 4, levelOffset: 9, hpMul: 1.7, dmgMul: 1.1, speed: 1.7, aggro: 5, behavior: 'shield', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.45, min: 1, max: 2 }], size: 1.15 },
@@ -108,8 +114,8 @@ export interface CampKind {
 
 export const CAMP_KINDS: CampKind[] = [
   { zone: 1, name: 'Briar Hideout', members: ['thicket_whelp', 'thicket_whelp', 'bandit'], leader: 'bandit', leaderName: 'Briar Captain', cloth: '#4a6a2a', trim: '#d9c27a', cache: { mat: 'hide', min: 2, max: 4 } },
-  { zone: 2, name: 'Gulper Wallow', members: ['mud_gulper', 'fen_tender', 'lurker'], leader: 'husk', leaderName: 'Bog Warden', cloth: '#3f5a3a', trim: '#9fe0a0', cache: { mat: 'essence', min: 2, max: 4 } },
-  { zone: 3, name: 'Cinder Den', members: ['ember_skulk', 'cinder_mole', 'imp'], leader: 'raider', leaderName: 'Ash Warlord', cloth: '#7a2a1a', trim: '#ffb35a', cache: { mat: 'cinder', min: 2, max: 4 } },
+  { zone: 2, name: 'Gulper Wallow', members: ['mud_gulper', 'fen_tender', 'fen_leaper'], leader: 'husk', leaderName: 'Bog Warden', cloth: '#3f5a3a', trim: '#9fe0a0', cache: { mat: 'essence', min: 2, max: 4 } },
+  { zone: 3, name: 'Cinder Den', members: ['ember_skulk', 'cinder_mole', 'kindlehound'], leader: 'raider', leaderName: 'Ash Warlord', cloth: '#7a2a1a', trim: '#ffb35a', cache: { mat: 'cinder', min: 2, max: 4 } },
   { zone: 4, name: 'Rime Lair', members: ['drift_lurker', 'rime_bulwark', 'wraith'], leader: 'troll', leaderName: 'Old Rimeback', cloth: '#3d5a78', trim: '#e8f6ff', cache: { mat: 'frost_shard', min: 2, max: 4 } },
 ];
 export const CAMP_KIND: Record<number, CampKind> = Object.fromEntries(CAMP_KINDS.map((k) => [k.zone, k]));

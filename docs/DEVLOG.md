@@ -1127,3 +1127,16 @@
   of update time).
 - Tests: tests/travel.test.ts; guildquests' offline test accepts a charter posted during the absence; seasons3's
   Sapgold guard now checks the vendor floor its title promises (the pinned run is bimodal over pins).
+
+## v0.114.0 — 2026-12-14 — Monsters 5.0: leapers and scorchers (local session, built by a subagent)
+- Owner priority 5 (monsters). Two new behaviours. **Leap**: in a fight it marks its quarry's spot with a filling
+  ring, crouches for a second (shivering, glowing), then crashes down: everyone in the ring takes 1.6× a blow; a miss
+  leaves it winded (no swings, +35% damage taken, stars over its head). **Scorch**: it leaves embers as it moves that
+  glow harmlessly for 0.6 s, then burn whoever stands in them; every few seconds, after a swing, it darts through its
+  quarry, leaving a line under their feet; its embers go out when it dies.
+- Rime Trolls (and Old Rimeback) leap, and so does the new Fen Leaper in the Gulper Wallow (in place of the Bog
+  Lurker); Moss Slimes scorch, and so does the new Kindlehound in the Cinder Den (in place of the Cinder Imp). The new
+  kinds have the strength and drops of the ones they replace; a seeded economy comparison showed no change.
+- Adventurers and delve companions step out of most marks and embers they notice; the player's auto-attack holds its
+  ground outside a mark. Marks and embers are ground marks in 3D and classic 2D (`render/hazards.ts`), with a landing
+  ring and dust, and ember motes in 3D. Tests in tests/monsters5.test.ts. The simhash changes (live-play part).

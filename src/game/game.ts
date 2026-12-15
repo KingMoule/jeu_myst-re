@@ -25,7 +25,7 @@ import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
-import { ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, burrowed, initBehavior } from './behaviors';
+import { ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, burrowed, darting, initBehavior, inLeapMark, leaping } from './behaviors';
 import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
 
 export type Ref = 'player' | string; // 'player' or agent id
@@ -87,6 +87,32 @@ export interface Monster {
   burrowUntil?: number;
   burrowAt?: number;
   dug?: boolean;
+  /**
+   * Monsters 5.0 (runtime only): a leaper's next leap, the spot it marked, when it takes off and where from, and how
+   * long it stays winded after a miss; a scorcher's embers, its last ember spot, its dart and its next burn.
+   */
+  leapAt?: number;
+  leapX?: number;
+  leapY?: number;
+  leapOff?: number;
+  leapFromX?: number;
+  leapFromY?: number;
+  windedUntil?: number;
+  embers?: Ember[];
+  emberX?: number;
+  emberY?: number;
+  dartAt?: number;
+  dartX?: number;
+  dartY?: number;
+  dartUntil?: number;
+  burnAt?: number;
+}
+
+/** A scorcher's ember on the ground (behaviors.ts): harmless while it kindles, then it burns until it dies out. */
+export interface Ember {
+  x: number;
+  y: number;
+  at: number;
 }
 
 export interface GroundLoot {
@@ -501,6 +527,17 @@ export class Game {
     if (this.delve?.allies?.length && this.world === this.delve.floor.world) return allyPos(this, ref);
     const a = this.sim.byId(ref);
     return a && a.online && a.hp > 0 ? a : null;
+  }
+
+  /**
+   * A monster's blow (or its embers, `melee` false: no thorns) lands on `ref`: the player, a companion below or an
+   * adventurer. Monster behaviours that hurt more than their quarry use it (behaviors.ts).
+   */
+  monsterStrike(m: Monster, ref: Ref, dmg: number, melee = true) {
+    if (ref === 'player') {
+      this.hurtPlayer(dmg * (this.sim.parties?.takenMul('player') ?? 1), m.level, m.name);
+      if (melee) powerOnHurt(this, m, dmg);
+    } else if (!(this.delve && hurtAlly(this, ref, dmg, m))) this.sim.hurtAgent(ref, dmg, m);
   }
 
   /** Damage to monster from a source. Handles death and rewards. */
@@ -1397,7 +1434,10 @@ export class Game {
         const d = dist(p.x, p.y, m.x, m.y);
         const reach = this.stats.range + 0.3 + m.size * 0.3;
         this.atkTimer -= dt;
-        if (d > reach) {
+        if (d > reach && (darting(m) || (leaping(m) && !inLeapMark(this, p.x, p.y)))) {
+          // it is coming down (or round) to us: out of its mark, hold the ground rather than walk back in
+          if (!this.keys.x && !this.keys.y) this.path = [];
+        } else if (d > reach) {
           if (!this.path.length || this.r.chance(0.08)) {
             if (!this.walkTo(Math.floor(m.x), Math.floor(m.y))) {
               const ap = this.world.approachTile(Math.floor(m.x), Math.floor(m.y), p.x, p.y);

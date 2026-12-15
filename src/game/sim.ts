@@ -26,6 +26,7 @@ import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchantin
 import { worldBossCall, worldBossCoarse } from './worldboss';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
+import { sidestep } from './behaviors';
 import { huntersTick, riftRally } from './hunters';
 import { travelCoarse, travelTick } from './travel';
 import { BAIT, TRAP_TIER } from '../data/trapping';
@@ -1466,6 +1467,11 @@ export class Sim {
     const d = dist(a.x, a.y, m.x, m.y);
     const reach = st.range + 0.3 + m.size * 0.3;
     rt.timer -= dt;
+    // out of a leaper's mark, off a scorcher's embers (behaviors.ts)
+    if (sidestep(this.g, a, 4 * (1 + st.moveSpeed / 100), dt)) {
+      rt.path = [];
+      return;
+    }
     if (d > reach) {
       if (!rt.path.length || this.r.chance(0.05)) {
         if (!this.walk(a, Math.floor(m.x), Math.floor(m.y))) {
