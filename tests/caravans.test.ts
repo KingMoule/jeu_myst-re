@@ -77,7 +77,6 @@ describe('live caravan', () => {
     expect(cv).toBeTruthy();
     cv.hp = cv.maxHp = 1e9; // it makes it home
     const before = g.p.gold;
-    const guardGold = new Map(g.s.agents.map((a) => [a.id, a.gold]));
     // the player walks with it the whole way
     let arrived = false;
     for (let t = 0; t < 900 && !arrived; t += 0.25) {
@@ -95,7 +94,8 @@ describe('live caravan', () => {
     // escorts were released, and at least one guard was paid if any stayed beside it
     expect(g.s.agents.some((a) => a.task.ref === CARAVAN_REF)).toBe(false);
     const paid = g.s.agents.filter((a) => (a.deeds ?? []).some((d) => d.text.startsWith('Guarded the caravan')));
-    for (const a of paid) expect(a.gold).toBeGreaterThan(guardGold.get(a.id)! - 1);
+    // (a guard's purse also moves with their own trading on the way, so check the pay through the ledger)
+    if (paid.length) expect(g.s.ledger.goldIn['caravan']).toBeGreaterThan(g.p.gold - before);
   });
 
   it('raiders go for the wagon, and a plundered wagon spills goods', () => {
