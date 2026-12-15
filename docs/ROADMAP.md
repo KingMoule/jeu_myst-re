@@ -79,6 +79,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   their profile"), 3D and classic 2D.
 - [x] v0.73.1 — QA follow-ups: overkill no longer counts toward shares; stale camp timers pruned on load.
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
+- [ ] (claimed: local 2026-12-15) Outpost 1: a second, small settlement in the wilds (a few stations, a vendor, a
+  rest point), adventurers travelling between it and town; feeds Adventurers × map 2 and Night 2.0f.
 - [x] v0.88.0 — Landmarks 1: signposts at road forks, a ring of standing stones in every wild zone (two in the first),
   broken pillars of an older realm in the marsh and the ashlands. Pure decor (own RNG stream, placed last); solid
   pieces only go down where they keep the open tiles around them linked (`World.keepsLinked`), tested on 3 seeds.
@@ -259,7 +261,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   Rootgrubber's Wallow), adventurers visiting them, nine new early goals slotted into the guided path (sell, plank,
   lookout, cache, seeds, snare, cairn, rootgrubber, stair) with a new `after` field / GOAL_ORDER, goal-marker spots,
   map pins.
-- [ ] First hours 3: places in the Mirefen and beyond (one landmark per zone with its own small story); the lookout as
+- [ ] (claimed: local 2026-12-15) First hours 3: places in the Mirefen and beyond (one landmark per zone with its own small story); the lookout as
   a proper 3D tower (it is a flat slab seen from the side); veterans skip early-goal nags (the panel sends high-level
   players to the lookout too).
 - [x] v0.118.0 — Water 2 (owner feedback): the water sheet colours itself by depth from the shore field (clear teal
