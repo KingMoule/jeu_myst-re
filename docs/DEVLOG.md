@@ -1045,7 +1045,7 @@
   scene profile: label work (flushLabels + text calls + copies) ~66 → ~49 ms/s. A first try with one small canvas per
   tag cost as much as the text itself (each small source is uploaded on its own).
 
-## vNEXT — 2026-12-14 — Performance: catch-up perf 3e, part 2 (local session, built by a subagent)
+## v0.105.0 — 2026-12-14 — Performance: catch-up perf 3e, part 2 (local session, built by a subagent)
 - Follow-up to v0.100.0's pass: more of the offline catch-up stops allocating. Recipe picks use a cached best-first
   order and check flags per adventurer (no sort, no market checks that cannot fail); known recipes are re-validated by
   xp band; belief drift skips unchanged writes; `tradeAtPost` uses hash-table need records, finds stale listings once
