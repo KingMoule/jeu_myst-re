@@ -129,6 +129,9 @@ RECIPES.push({ id: 'forge_gift_toastcup', station: 'forge', skill: 'smithing', l
 for (const t of TALISMANS)
   RECIPES.push({ id: t.id, station: 'lodge', skill: 'talismanry', level: t.level, xp: t.xp, time: 3.0, inputs: t.inputs, outGear: { base: t.base, tier: t.tier }, name: t.name });
 
+// Landmarks 4 (game/ruinwalks.ts): alchemists steep a lintel-shard's script into a long, gentle study draught.
+RECIPES.push({ id: 'brew_graven', station: 'alembic', skill: 'alchemy', level: 28, xp: 180, time: 3.0, inputs: [{ id: 'ruin_relic', qty: 1 }, { id: 'essence', qty: 2 }, { id: 'herb_emberthistle', qty: 1 }], outMat: { id: 'pot_graven', qty: 2 }, name: 'Steep a gravenscript draught' });
+
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 
 /** Item level for crafted gear depends on tier and crafter skill. */

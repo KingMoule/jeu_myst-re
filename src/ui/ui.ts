@@ -1391,7 +1391,7 @@ export class UI {
       ['Food', ['food_minnow', 'food_trout', 'food_pike', 'food_glow']],
       ['Monster parts', ['hide', 'essence', 'cinder', 'frost_shard', 'rift_ember']],
       ['The Hollow Stair', ['warden_shard', 'sigil_gloam', 'sigil_thorn', 'sigil_gilt']],
-      ['Old-realm ruins', ['ruin_relic']],
+      ['Old-realm ruins', ['ruin_relic', 'pot_graven']],
     ];
     const list = groups
       .map(

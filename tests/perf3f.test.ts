@@ -40,6 +40,7 @@ function oldCraftInputWants(a: AgentState, m: MarketState, now: number, sb: Reci
   const opts = RECIPES.filter((r) => oldLv(a, r.skill) >= r.level && oldKnows(a, r)).sort((x, y) => y.level - x.level);
   const bySkill = new Map<string, Recipe[]>();
   for (const r of opts) {
+    if (r.inputs.some((i) => i.id === 'ruin_relic')) continue; // Landmarks 4: finds nobody can stock for stay off the list
     const l = bySkill.get(r.skill) ?? [];
     if (l.length < 2 || r.outMat) l.push(r);
     bySkill.set(r.skill, l);

@@ -14,6 +14,7 @@ import { agentStandingText, agentTitle } from './contracts';
 import { travelPurpose } from './travel';
 import { PLACE_REF } from './places';
 import { PLACE_VISIT } from '../data/places';
+import { ruinWalkText } from './ruinwalks';
 
 /** "5m ago" style relative time (world seconds). */
 export function fmtAgo(sec: number): string {
@@ -48,6 +49,8 @@ function recipeLabel(id: string | number | undefined): string {
 
 export function activityText(g: Game, a: AgentState): string {
   if (!a.online) return 'Offline';
+  const walk = ruinWalkText(g, a);
+  if (walk) return walk;
   const trip = travelPurpose(g, a.id);
   if (trip) return trip;
   if (a.task.ref === PLACE_REF) {

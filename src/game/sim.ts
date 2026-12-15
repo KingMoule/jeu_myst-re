@@ -39,6 +39,7 @@ import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from '
 import { agentKitWant, agentTrapLine, agentTrapYield, bestTrapTierFor } from './trapping';
 import { makeTalisman, talismanOf, virtueLabel } from './talismanry';
 import { Merchants } from './merchants';
+import { RUIN_REF, VIGIL_REF, relicWant, ruinWalkAct, ruinWalkCall } from './ruinwalks';
 import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, isGatheringGift, tickGatherings } from './gatherings';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
@@ -111,9 +112,10 @@ const clampBelief = (mat: string, v: number) => {
 const MAT_IDS = MATERIALS.map((m) => m.id);
 /**
  * Materials the sim's random picks and starting-belief rolls range over. Goods adventurers never come by (the
- * old-realm ruins' relic, ruins.ts) stay out, so adding them leaves every realm's sim streams as they were.
+ * old-realm ruins' relic and what is brewed from it, ruins.ts) stay out, so adding them leaves every realm's sim streams as they were.
  */
-const ROLL_MATS = MATERIALS.filter((m) => m.id !== 'ruin_relic');
+const NO_ROLL = new Set(['ruin_relic', 'pot_graven']);
+const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
 const MAT_SEASONAL = MATERIALS.map((m) => SEASONAL_GOODS.has(m.id));
 /**
  * Every belief drifts a tenth of the way toward its market target (tradeAtPost). clampBelief is inlined with its bounds
@@ -441,6 +443,8 @@ function stockPlan(sorted: Recipe[], sb: Recipe | undefined, brew: boolean): Sto
   if (p && p.sb === sb && p.brew === brew) return p;
   const bySkill = new Map<string, Recipe[]>();
   for (const r of sorted) {
+    // a find nobody can stock for (the ruins' lintel-shard) does not crowd the shortlist (relicWant bids for it)
+    if (r.inputs.some((i) => NO_ROLL.has(i.id))) continue;
     const l = bySkill.get(r.skill) ?? [];
     if (l.length < 2 || r.outMat) l.push(r);
     bySkill.set(r.skill, l);
@@ -644,7 +648,7 @@ export class Sim {
       bestDrop: 0,
       quitAt: this.g.now + r.range(86400 * 2, 86400 * 30),
     };
-    for (const m of MATERIALS) a.beliefs[m.id] = m.id === 'ruin_relic' ? m.baseValue : m.baseValue * r.range(0.8, 1.25);
+    for (const m of MATERIALS) a.beliefs[m.id] = NO_ROLL.has(m.id) ? m.baseValue : m.baseValue * r.range(0.8, 1.25);
     rebuildBeliefs(a);
     // starting gear
     const cl = levelForXp(a.xp.combat);
@@ -1248,6 +1252,7 @@ export class Sim {
     if (raidCall(g, a)) return;
     if (campCall(g, a)) return;
     if (gatheringCall(g, a)) return;
+    if (ruinWalkCall(g, a)) return;
     // rift?
     if (R.active && cl >= R.level - 10 && (p === 'grinder' || p === 'hunter' || this.r.chance(0.35))) {
       a.task = { kind: 'rift', until: R.closesAt };
@@ -1457,6 +1462,10 @@ export class Sim {
         }
         if (a.task.ref === PLACE_REF) {
           placeVisitAct(g, a);
+          break;
+        }
+        if (a.task.ref === RUIN_REF || a.task.ref === VIGIL_REF) {
+          ruinWalkAct(g, a);
           break;
         }
         if (!rt.path.length && rt.think <= 0) {
@@ -1900,6 +1909,12 @@ export class Sim {
     if (gw) {
       needs[gw.mat] = Math.max(needs[gw.mat] ?? 0, gw.qty);
       maxPay[gw.mat] = Math.max(maxPay[gw.mat] ?? 0, gw.pay);
+    }
+    // a lintel-shard from the old ruins, for those who can work one
+    const rw = relicWant(a, lv(a, 'alchemy'), lv(a, 'smithing'));
+    if (rw) {
+      needs.ruin_relic = Math.max(needs.ruin_relic ?? 0, rw.qty);
+      maxPay.ruin_relic = Math.max(maxPay.ruin_relic ?? 0, rw.pay);
     }
     // a long-term stockpile goal: keep it, and buy toward it
     if (a.goal?.kind === 'mat' && a.goal.mat && MAT[a.goal.mat]) needs[a.goal.mat] = Math.max(needs[a.goal.mat] ?? 0, a.goal.qty ?? 0);

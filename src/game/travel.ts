@@ -10,6 +10,7 @@ import type { Game, Monster } from './game';
 import { GATHER_REF } from './gatherings';
 import { free } from './hunters';
 import { RAID_REF } from './raids';
+import { RUIN_REF, VIGIL_REF } from './ruinwalks';
 import type { AgentState, AgentTaskKind } from './state';
 import { WB_REF } from './worldboss';
 
@@ -149,6 +150,8 @@ function purposeOf(g: Game, a: AgentState, dx: number, dy: number, dz: number, c
   if (ref === RAID_REF) return { what: 'to drive off a raid' };
   if (ref === WB_REF) return { what: 'to face the world boss' };
   if (ref === GATHER_REF) return { what: 'for a gathering' };
+  if (ref === RUIN_REF) return { what: 'to search the old ruins' };
+  if (ref === VIGIL_REF) return { what: 'to keep the moon vigil' };
   if (ref !== undefined && ref !== TRAVEL_REF) return null; // aid, escort, rescue...: they say so themselves
   if (k === 'rift') return { what: 'to answer the rift' };
   if (k === 'gather') {
