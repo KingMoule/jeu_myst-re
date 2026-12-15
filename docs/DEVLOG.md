@@ -1425,3 +1425,15 @@
   caravan, road-camp fires and rings, and the Hollow Stair's steps, arch and menhirs. `fromMatrix` now also takes a
   rows builder (as it already took a palette builder) that only runs on a miss, and those callers pass one.
   Busy scene: 46 fps, render 17.4 ms (was 18.6); identical pixels.
+
+## vNEXT — 2026-12-15 — Content: Monsters 6, a richer Greenwood bestiary (local session, built by a subagent)
+- Owner priorities 1 and 5 (first hours, more monster kinds and behaviours). The Greenwood had the fewest kinds: three
+  new ones with new shapes and telegraphed behaviours. Bramblekites take wing, circle out of reach and dive on a marked
+  ring (step out and they land winded, +35% damage taken). Mossweavers rear and spit webs that slow whoever stands in
+  them (45% speed, 5 s) and bite harder on webbed prey. Snagroots sleep as stumps and wake into a ring of roots that
+  holds anyone still inside when it closes.
+- Their haunts come from a new world gen step (19) with its own stream: every existing haunt, place and campsite stays
+  put; only passive level-2 kites nest near the walls. Drops feed Alchemy (Webmend Salve, which young adventurers now
+  buy) and Talismanry (Kitewing Charm, a move-speed amulet); goal "Feathers in the Wind" after the Old Boar goal.
+- Adventurers hunt them, step out of rings they notice, wait out a flight, and say so in chat when caught. Catch-up
+  sends about a fifth of Greenwood kills their way. No save change; tests/monsters6.test.ts (18); diag within noise.
