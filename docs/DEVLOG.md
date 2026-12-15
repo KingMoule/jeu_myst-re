@@ -1598,3 +1598,7 @@
   (`sponsorCargo`) now brings it home on the next load ("turned back while you were away"; the drovers keep the fee).
 - Camp bargains skip a buyer whose purse is not a number (no NaN goods in bags). tests/qa-1334.test.ts (9): sponsored
   trips across reloads/offline, the hive over long absences, curio bad-luck protection, NaN checks after catch-ups.
+
+## v0.146.2 — 2026-12-15 — Polish: the HUD XP bar (cloud session, built by a subagent)
+- Owner priority 2 (UI/UX, feedback on actions). The HUD XP bar glints when xp lands, its label carries the skill's
+  icon, and its tooltip gives the exact xp to the next level.
