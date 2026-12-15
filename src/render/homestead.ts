@@ -8,10 +8,10 @@
  */
 import { hash2 } from '../core/rng';
 import { CROP } from '../data/crops';
-import { GARDEN_BEDS, STRUCT, STRUCTS, type HomeStructId, type TrophyId } from '../data/homestead';
+import { GARDEN_BEDS, HIVE_SPOT, STRUCT, STRUCTS, type HomeStructId, type TrophyId } from '../data/homestead';
 import type { Game } from '../game/game';
 import { growthStage } from '../game/farming';
-import { mountedTrophies, readyCount } from '../game/homestead';
+import { GUEST_SPOT, croftGuest, mountedTrophies, readyCount } from '../game/homestead';
 import { MAT } from '../data/items';
 import { CURIO_IDS } from '../data/lore';
 import { CROFT_GATE, type CroftSite, type Station } from '../game/world';
@@ -287,6 +287,46 @@ export function stallRows(stocked: boolean): string[] {
   put(g, 14, 8, 'd');
   put(g, 15, 8, 'd');
   put(g, 14, 10, 'Q');
+  return out(g);
+}
+
+/**
+ * Homestead 3: the beehive, a coiled straw skep on a little plank stand, its dark doorway low on the front, a honey
+ * drip under it when combs wait, and a few bees (`k` bodies, `x` wings) that shift between the two frames.
+ */
+export function hiveRows(honey: boolean, frame: number): string[] {
+  const g = grid(14, 18);
+  // the skep: a dome of straw coils (alternating light and dark bands), widest at the bottom
+  const rows = [3, 5, 7, 8, 9, 9, 10, 10];
+  rows.forEach((w, i) => {
+    const y = 4 + i;
+    const x0 = 7 - (w >> 1);
+    for (let x = x0; x < x0 + w; x++) put(g, x, y, i % 2 ? 't' : 'T');
+    put(g, x0, y, 't');
+  });
+  put(g, 7, 3, 't');
+  // the doorway and the bees' landing board
+  box(g, 6, 10, 2, 2, 'k');
+  box(g, 4, 12, 7, 1, 'W');
+  // the stand: a plank top on two legs
+  box(g, 2, 12, 11, 1, 'W');
+  box(g, 2, 13, 11, 1, 'w');
+  for (const x of [3, 11]) for (let y = 14; y < 18; y++) put(g, x, y, 'o');
+  if (honey) ((put(g, 8, 13, 'Q')), put(g, 8, 14, 'A'));
+  // the bees
+  const bees = frame & 1 ? [[1, 2], [12, 5], [10, 1]] : [[2, 4], [11, 2], [4, 0]];
+  for (const [x, y] of bees) ((put(g, x, y, 'k')), put(g, x, y - 1, 'x'));
+  return out(g);
+}
+
+/** Homestead 3: a guest's blanket and pack, rolled out in front of the cottage for the night (seen from the front). */
+export function bedrollRows(): string[] {
+  const g = grid(16, 4);
+  box(g, 0, 1, 13, 3, 'K');
+  for (let x = 0; x < 13; x += 3) put(g, x, 2, 'q');
+  box(g, 0, 0, 4, 2, 'x');
+  box(g, 13, 1, 3, 3, 'L');
+  put(g, 14, 1, 'l');
   return out(g);
 }
 
@@ -602,6 +642,8 @@ export const lumberSprite = () => spr('lumber', () => lumberRows());
 export const woodpileSprite = () => spr('woodpile', () => woodpileRows());
 export const stallSprite = (fruit: string | null) =>
   fromMatrix(`croft:stall:${fruit ?? '-'}`, () => stallRows(!!fruit), () => (fruit ? { ...PAL, J: fruit, j: shade(fruit, -0.3) } : PAL));
+export const hiveSprite = (honey: boolean, f: number) => spr(`hive:${+honey}:${f & 1}`, () => hiveRows(honey, f & 1));
+export const bedrollSprite = () => spr('bedroll', () => bedrollRows());
 export const fireSprite = (f: number) => spr(`fire:${f & 1}`, () => fireRows(f & 1));
 export function structSprite(id: HomeStructId, lv: number, stocked: boolean, frame: number, mounts: TrophyId[], shelf: readonly string[] = []): HTMLCanvasElement {
   switch (id) {
@@ -771,7 +813,7 @@ export function croftDrawables(g: Game, host: CroftHost, inView: (x: number, y: 
   const stall = h.stall;
   const sx = c.gx + 2.5;
   const sy = ly + 1.55;
-  const ss = stallSprite(stall ? CROP[stall.id]?.fruit ?? null : null);
+  const ss = stallSprite(stall ? CROP[stall.id]?.fruit ?? MAT[stall.id]?.color ?? null : null);
   out.push({
     y: sy,
     f: () => {
@@ -780,6 +822,24 @@ export function croftDrawables(g: Game, host: CroftHost, inView: (x: number, y: 
     },
   });
   const frame = Math.floor(host.t * 5);
+  // ---- Homestead 3: the beehive beside the garden, and tonight's guest's blanket in front of the cottage
+  if (h.hive) {
+    const hx = c.bx + HIVE_SPOT.x + 0.5;
+    const hy = c.by + HIVE_SPOT.y + 0.8;
+    const hs = hiveSprite(h.hive.combs > 0, Math.floor(host.t * 3));
+    out.push({
+      y: hy,
+      f: () => {
+        host.shadow(hx, hy - 0.1, 0.35);
+        host.draw(hs, hx, hy, { maxHalf: 4 });
+      },
+    });
+  }
+  const guest = croftGuest(g);
+  if (guest) {
+    const by = c.by + GUEST_SPOT.y + 0.75;
+    out.push({ y: by - 0.3, f: () => host.draw(bedrollSprite(), c.bx + GUEST_SPOT.x + 0.5, by, { maxHalf: 4, flat: true }) });
+  }
   const stocked = !!h.rack || readyCount(h) > 0;
   const mounts = mountedTrophies(g.s).map((t) => t.id);
   for (const s of STRUCTS) {

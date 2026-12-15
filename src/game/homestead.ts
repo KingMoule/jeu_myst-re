@@ -5,9 +5,23 @@ import {
   CLAIM_LORE,
   CROFT_NAME,
   GARDEN_BEDS,
+  GUEST_DOING,
+  GUEST_LINES,
+  HIVE_BLOOM,
+  HIVE_CAP,
+  HIVE_COST,
+  HIVE_LEVEL,
+  HIVE_SECS,
+  HIVE_SPOT,
+  HIVE_VISIT_LINES,
+  HIVE_WAX,
+  HIVE_XP,
   HOMEFIRE,
   HOME_DOING,
   HOME_LINES,
+  POST_BIG,
+  POST_GAP,
+  POST_LINES,
   RACK_SECS,
   RACK_SIZE,
   REST_MULS,
@@ -15,6 +29,7 @@ import {
   SMOKE_RECIPES,
   SMOKE_XP,
   STALL_COARSE_EVERY,
+  STALL_EXTRA,
   STALL_GAP,
   STALL_LINES,
   STALL_MAX,
@@ -37,6 +52,7 @@ import { CURIO_IDS, SHELF_SLOTS } from '../data/lore';
 import { CROP, CROP_BY_SEED, CROPS, type CropDef } from '../data/crops';
 import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
+import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
 import { FRIEND, GIFT_COOLDOWN, GIFT_MIN, affinity } from './bonds';
 import type { Game } from './game';
 import { growth } from './farming';
@@ -99,6 +115,12 @@ export interface HomesteadSave {
   stall?: { id: string; n: number; price: number };
   /** Homestead 2 (optional): what the stall has sold all told, and what it paid. */
   sold?: { n: number; gold: number };
+  /** Homestead 3 (optional): the beehive, once set up: combs waiting and the real time (ms) the current one started. */
+  hive?: { at: number; combs: number };
+  /** Homestead 3 (optional): combs taken from the hive all told. */
+  honey?: number;
+  /** Homestead 3 (optional): friends who stayed the night by the hearth. */
+  guests?: number;
 }
 
 /** Task ref of an adventurer visiting the croft (sim.ts hands their idle steps to homeVisitAct). */
@@ -170,10 +192,21 @@ export function ensureHomestead(s: GameState): HomesteadSave | undefined {
   if (h.grown !== undefined) h.grown = fin(h.grown) && h.grown > 0 ? Math.floor(h.grown) : 0;
   if (h.stall !== undefined) {
     const st = h.stall;
-    if (!st || typeof st !== 'object' || !CROP[st.id] || !fin(st.n) || st.n < 1 || !fin(st.price) || st.price <= 0) delete h.stall;
+    if (!st || typeof st !== 'object' || !stallGood(st.id) || !fin(st.n) || st.n < 1 || !fin(st.price) || st.price <= 0) delete h.stall;
     else ((st.n = Math.min(STALL_MAX, Math.floor(st.n))), (st.price = Math.max(1, Math.round(st.price))));
   }
   if (h.sold !== undefined && !(h.sold && fin(h.sold.n) && fin(h.sold.gold) && h.sold.n >= 0 && h.sold.gold >= 0)) delete h.sold;
+  // Homestead 3 (all optional)
+  if (h.hive !== undefined) {
+    const hv = h.hive;
+    if (!hv || typeof hv !== 'object' || !fin(hv.at) || !fin(hv.combs)) delete h.hive;
+    else {
+      hv.combs = Math.max(0, Math.min(HIVE_CAP, Math.floor(hv.combs)));
+      if (hv.at > Date.now() + 86400_000) hv.at = Date.now();
+    }
+  }
+  if (h.honey !== undefined) h.honey = fin(h.honey) && h.honey > 0 ? Math.floor(h.honey) : 0;
+  if (h.guests !== undefined) h.guests = fin(h.guests) && h.guests > 0 ? Math.floor(h.guests) : 0;
   return h;
 }
 
@@ -605,6 +638,10 @@ interface HomeRuntime {
   /** The gate stall: the next live look (world time) and the offline seconds banked toward the next coarse one. */
   stallAt: number;
   stallCoarse: number;
+  /** Homestead 3: the last post notice (world time), stall sales made while away (told on return), tonight's guest. */
+  postAt: number;
+  away?: { id: string; n: number; gold: number };
+  guest?: { id: string; until: number };
   nextAt: number;
   nextChatAt: number;
   /** Visitors who already looked round this visit. */
@@ -620,7 +657,7 @@ const RUNTIME = new WeakMap<Game, HomeRuntime>();
 export function homeRuntime(g: Game): HomeRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x40e57d) >>> 0), nextAt: g.now + 90, stallAt: g.now + 20, stallCoarse: 0, nextChatAt: 0, done: new Set(), coarse: 0, sent: 0, arrivals: 0, gifts: 0 };
+    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x40e57d) >>> 0), nextAt: g.now + 90, stallAt: g.now + 20, stallCoarse: 0, postAt: 0, nextChatAt: 0, done: new Set(), coarse: 0, sent: 0, arrivals: 0, gifts: 0 };
     RUNTIME.set(g, rt);
   }
   return rt;
@@ -633,6 +670,7 @@ function yardTile(g: Game, c: CroftSite, r: RNG): [number, number] | null {
     const y = c.by + 3 + r.int(0, c.h - 5);
     // visitors keep off the garden beds
     if (GARDEN_BEDS.some((b) => b.x === x - c.bx && b.y === y - c.by)) continue;
+    if (HIVE_SPOT.x === x - c.bx && HIVE_SPOT.y === y - c.by) continue;
     if (g.world.walkable(x, y)) return [x, y];
   }
   return null;
@@ -646,8 +684,10 @@ export function homesteadSimTick(g: Game) {
   const c = croftOf(g);
   if (!c || g.sim.isQuiet || !g.s.homestead) return;
   stallTick(g, c);
+  awayReport(g);
   if (!homeLevel(g.s)) return;
   const rt = homeRuntime(g);
+  guestTick(g, rt);
   if (g.now < rt.nextAt) return;
   rt.nextAt = g.now + rt.r.range(VISIT_GAP[0], VISIT_GAP[1]);
   const cand: { a: AgentState; w: number }[] = [];
@@ -698,6 +738,7 @@ export function visitLine(g: Game, r: RNG): string | null {
   }
   const growing = (h.garden ?? []).find((b) => b && CROP[b.crop]);
   if (growing) opts.push(...HOME_LINES.garden.map((t) => fill(t, { p, crop: CROP[growing.crop].name })));
+  if (h.hive) opts.push(...HIVE_VISIT_LINES.slice(0, h.hive.combs ? 2 : 1).map((t) => fill(t, { p, n: h.hive!.combs })));
   const mounts = mountedTrophies(g.s);
   if (mounts.length) {
     const tr = mounts[Math.floor(r.next() * mounts.length)];
@@ -749,6 +790,16 @@ export function homeVisitAct(g: Game, a: AgentState) {
     if (!t || !g.sim.walk(a, t[0], t[1])) a.task.until = 0;
     return;
   }
+  if (rt.guest?.id === a.id) {
+    // tonight's guest settles on a blanket by the cottage and stays put till morning
+    const bx = c.bx + GUEST_SPOT.x;
+    const by = c.by + GUEST_SPOT.y;
+    if (art.think <= 0 && (Math.floor(a.x) !== bx || Math.floor(a.y) !== by)) {
+      art.think = 4;
+      g.sim.walk(a, bx, by);
+    }
+    return;
+  }
   if (rt.done.has(a.id)) {
     // amble about the yard until it is time to go
     if (art.think > 0) return;
@@ -763,6 +814,7 @@ export function homeVisitAct(g: Game, a: AgentState) {
   h.visits++;
   h.last = { name: a.name, t: g.now };
   a.task.until = g.now + rt.r.range(12, 30);
+  if (maybeGuest(g, rt, a)) return void g.emit('homestead');
   if (!leaveGift(g, rt, a)) {
     const line = visitLine(g, rt.r);
     if (line) say(g, rt, a, line);
@@ -772,7 +824,8 @@ export function homeVisitAct(g: Game, a: AgentState) {
 
 /** What the profile and the hover tag say a visitor is doing, or null. */
 export function homeDoing(g: Game, a: AgentState): string | null {
-  return a.task.ref === HOME_REF && g.world.croft ? HOME_DOING : null;
+  if (a.task.ref !== HOME_REF || !g.world.croft) return null;
+  return homeRuntime(g).guest?.id === a.id ? GUEST_DOING : HOME_DOING;
 }
 
 /** Offline catch-up: friends keep stopping by (counted only: no lines, no gifts). */
@@ -832,6 +885,7 @@ export function sowBed(g: Game, i: number, seedId: string, nowMs = g.wallClock()
   if (beds[i]) return false;
   if (g.level('cultivation') < c.level) return (g.toast(`Requires Cultivation level ${c.level}`, '#ff8080'), false);
   if (haveForBuild(g, seedId) < 1) return (g.toast(`You have no ${MAT[seedId].name}.`, '#ff8080'), false);
+  settleHive(h, nowMs);
   takeForBuild(g, seedId, 1);
   while (beds.length <= i) beds.push(null);
   beds[i] = { crop: c.id, at: nowMs };
@@ -861,6 +915,7 @@ export function harvestBed(g: Game, i: number, nowMs = g.wallClock()): number {
   const q = g.r.int(c.yield[0], c.yield[1]) + bonus;
   if (!canAddMat(g.p.inv, c.id, q)) return (g.toast('Your bags are full!', '#ff7070'), 0);
   addMat(g.p.inv, c.id, q);
+  settleHive(h, nowMs);
   h.garden![i] = null;
   let seed = 0;
   if (g.r.chance(c.seedBack) && canAddMat(g.p.inv, c.seed, 1)) {
@@ -890,7 +945,10 @@ export function harvestGarden(g: Game, nowMs = g.wallClock()): number {
 // ------------------------------------------------------------------ Homestead 2: the gate stall
 
 /** Produce the stall takes: the crops. */
-export const STALL_GOODS: string[] = CROPS.map((c) => c.id);
+export const STALL_GOODS: string[] = [...CROPS.map((c) => c.id), ...STALL_EXTRA];
+function stallGood(id: string): boolean {
+  return !!CROP[id] || STALL_EXTRA.includes(id);
+}
 
 /** The price the stall suggests for a crop: the going rate at the Trading Post (whole gold, at least 1). */
 export function stallSuggest(g: Game, id: string): number {
@@ -901,7 +959,7 @@ export function stallSuggest(g: Game, id: string): number {
 /** Put up to `qty` of a crop on the stall (bags first, then the storehouse). Returns how many went up. */
 export function stockStall(g: Game, id: string, qty = Infinity, price?: number): number {
   const h = g.s.homestead;
-  if (!h || !CROP[id]) return 0;
+  if (!h || !stallGood(id)) return 0;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), 0);
   if (h.stall && h.stall.id !== id) return (g.toast(`The stall is laid out with ${MAT[h.stall.id].name}.`, '#ff8080'), 0);
   const n = Math.min(qty, haveForBuild(g, id), STALL_MAX - (h.stall?.n ?? 0));
@@ -972,6 +1030,13 @@ export function stallSale(g: Game, a: AgentState, r: RNG, live: boolean): number
     say(g, rt, a, fill(r.pick(STALL_LINES), { p: g.p.name, crop: MAT[id].name, n, price }));
     const c = croftOf(g);
     if (c) g.float(c.gx + 2.5, c.gy + 0.6, `+${gold}g`, '#ffd700');
+    postNotice(g, rt, a, id, n, gold, !h.stall);
+  } else if (!live) {
+    // offline: the sales are told at the first live tick back (homesteadSimTick)
+    const aw = (homeRuntime(g).away ??= { id, n: 0, gold: 0 });
+    aw.id = id;
+    aw.n += n;
+    aw.gold += gold;
   }
   g.emit('homestead');
   return n;
@@ -1002,4 +1067,174 @@ function stallCoarse(g: Game, step: number) {
     const a = g.s.agents[Math.floor(rt.r.next() * g.s.agents.length)];
     stallSale(g, a, rt.r, false);
   }
+}
+
+// ------------------------------------------------------------------ Homestead 3: stall sales told at the post
+
+/**
+ * A real sale at the stall, told at the Trading Post: when the buyer cleared the basket, or carried off a good
+ * armful (no more than one notice every POST_GAP realm seconds).
+ */
+function postNotice(g: Game, rt: HomeRuntime, a: AgentState, id: string, n: number, gold: number, soldOut: boolean) {
+  if (g.sim.isQuiet || g.now < rt.postAt || (!soldOut && n < POST_BIG)) return;
+  rt.postAt = g.now + POST_GAP;
+  const t = fill(rt.r.pick(soldOut ? POST_LINES.soldout : POST_LINES.big), { p: g.p.name, who: a.name, crop: MAT[id].name, n, gold });
+  g.say('Trading Post', t, 'event', '#e8d8a8');
+}
+
+/** Back from away: what the stall sold meanwhile (real coarse sales), told once. */
+function awayReport(g: Game) {
+  const rt = homeRuntime(g);
+  const aw = rt.away;
+  if (!aw) return;
+  rt.away = undefined;
+  if (aw.n > 0 && MAT[aw.id]) g.system(fill(POST_LINES.away[0], { crop: MAT[aw.id].name, n: aw.n, gold: aw.gold }), '#ffd700');
+}
+
+// ------------------------------------------------------------------ Homestead 3: a guest who stays the night
+
+/** Where tonight's guest rolls out a blanket: the yard in front of the cottage (tiles from the fence's corner). */
+export const GUEST_SPOT = { x: 6, y: 3 };
+/** The night (wall clock, as the light of the day: render/daylight.ts) during which a friend may stay. */
+const NIGHT_FROM = 0.7;
+const NIGHT_TO = 0.96;
+export const isNight = (nowMs: number): boolean => {
+  const ph = dayPhase(nowMs);
+  return ph >= NIGHT_FROM && ph < NIGHT_TO;
+};
+/** Seconds of night left (0 by day). */
+const nightLeft = (nowMs: number): number => (isNight(nowMs) ? ((NIGHT_TO - dayPhase(nowMs)) * DAY_CYCLE_MS) / 1000 : 0);
+
+/** Tonight's guest at the croft (their agent id and the realm time they wake), or undefined. */
+export const croftGuest = (g: Game) => RUNTIME.get(g)?.guest;
+
+/** A friend who arrives after dark, with a hearth to sleep by, may stay till morning (one guest a night). */
+function maybeGuest(g: Game, rt: HomeRuntime, a: AgentState): boolean {
+  if (rt.guest || !structLevel(g, 'cottage') || affinity(a, 'player') < FRIEND) return false;
+  const left = nightLeft(g.wallClock());
+  if (left < 30 || !rt.r.chance(0.6)) return false;
+  rt.guest = { id: a.id, until: g.now + left };
+  a.task.until = g.now + left + 30;
+  say(g, rt, a, fill(rt.r.pick(GUEST_LINES.night), { p: g.p.name }));
+  return true;
+}
+
+/** The guest wakes at dawn (a thank-you, counted), or slips off if something called them away. */
+function guestTick(g: Game, rt: HomeRuntime) {
+  const gu = rt.guest;
+  if (!gu) return;
+  const a = g.s.agents.find((x) => x.id === gu.id);
+  if (!a || !a.online || a.hp <= 0 || a.task.ref !== HOME_REF) return void (rt.guest = undefined);
+  if (g.now < gu.until) return;
+  rt.guest = undefined;
+  const h = g.s.homestead!;
+  h.guests = (h.guests ?? 0) + 1;
+  a.task.until = g.now + rt.r.range(4, 10);
+  rt.nextChatAt = 0;
+  say(g, rt, a, fill(rt.r.pick(GUEST_LINES.morning), { p: g.p.name }));
+  g.emit('homestead');
+}
+
+// ------------------------------------------------------------------ Homestead 3: the beehive
+
+const sownBeds = (h: HomesteadSave): number => (h.garden ?? []).filter((b) => b && CROP[b.crop]).length;
+/** Real seconds the bees take per comb with this many beds sown. */
+export const hiveSecs = (beds: number): number => HIVE_SECS / (1 + HIVE_BLOOM * beds);
+
+/** Move the combs filled by real time `nowMs` into the hive (pure on the save). The bees rest while it is full. */
+export function settleHive(h: HomesteadSave, nowMs: number) {
+  const hv = h.hive;
+  if (!hv) return;
+  if (nowMs < hv.at || hv.combs >= HIVE_CAP) return void (hv.at = nowMs);
+  const per = hiveSecs(sownBeds(h)) * 1000;
+  const k = Math.min(HIVE_CAP - hv.combs, Math.floor((nowMs - hv.at) / per));
+  if (k <= 0) return;
+  hv.combs += k;
+  hv.at = hv.combs >= HIVE_CAP ? nowMs : hv.at + k * per;
+}
+
+export interface HiveView {
+  combs: number;
+  cap: number;
+  /** Seconds to the next comb (0 when full), and per comb now. */
+  nextIn: number;
+  secs: number;
+  beds: number;
+}
+
+export function hiveView(g: Game, nowMs = g.wallClock()): HiveView | null {
+  const h = g.s.homestead;
+  if (!h?.hive) return null;
+  settleHive(h, nowMs);
+  const secs = hiveSecs(sownBeds(h));
+  const full = h.hive.combs >= HIVE_CAP;
+  return { combs: h.hive.combs, cap: HIVE_CAP, secs, beds: sownBeds(h), nextIn: full ? 0 : Math.max(0, secs - (nowMs - h.hive.at) / 1000) };
+}
+
+/** Why the hive can't be set up now ('' when it can). */
+export function hiveBlock(g: Game): string {
+  const h = g.s.homestead;
+  if (!h) return 'Claim the croft first.';
+  if (h.hive) return 'The hive is set up.';
+  if (g.level('cultivation') < HIVE_LEVEL) return `Needs Cultivation ${HIVE_LEVEL}.`;
+  if (g.p.gold < HIVE_COST.gold) return `Needs ${HIVE_COST.gold} gold.`;
+  const short = HIVE_COST.mats.find((m) => haveForBuild(g, m.id) < m.qty);
+  if (short) return `Needs ${short.qty} ${MAT[short.id].name}.`;
+  return '';
+}
+
+/** Set up the hive beside the garden (gold and materials spent: sinks); the dawnpetals lure a swarm in. */
+export function setupHive(g: Game, nowMs = g.wallClock()): boolean {
+  const h = g.s.homestead;
+  if (!h) return false;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
+  const why = hiveBlock(g);
+  if (why) return (g.toast(why, '#ff8080'), false);
+  g.p.gold -= HIVE_COST.gold;
+  g.ledger('out', 'homestead', HIVE_COST.gold);
+  for (const m of HIVE_COST.mats) takeForBuild(g, m.id, m.qty);
+  h.hive = { at: nowMs, combs: 0 };
+  const c = croftOf(g);
+  if (c) {
+    g.addFx('levelup', c.bx + HIVE_SPOT.x + 0.5, c.by + HIVE_SPOT.y + 0.5);
+    g.float(c.bx + HIVE_SPOT.x + 0.5, c.by + HIVE_SPOT.y - 0.6, 'Beehive!', '#ffcf6a', true);
+  }
+  g.system(`You set a straw skep on a stand beside the garden at ${CROFT_NAME}, a few dawnpetals in its mouth. By evening a swarm has moved in.`, '#e8d8a8');
+  g.toast('Beehive set up!', '#ffcf6a');
+  g.emit('sfx', 'levelup');
+  g.emit('gold');
+  g.emit('inv');
+  g.emit('homestead');
+  g.checkGoals();
+  return true;
+}
+
+/** Take the combs into the bags (Cultivation xp each; some come with beeswax). Returns combs taken. */
+export function takeHoney(g: Game, nowMs = g.wallClock()): number {
+  const h = g.s.homestead;
+  if (!h?.hive) return 0;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), 0);
+  settleHive(h, nowMs);
+  const hv = h.hive;
+  if (!hv.combs) return (g.toast('The bees are still at work.', '#cccccc'), 0);
+  const wasFull = hv.combs >= HIVE_CAP;
+  const left = addMat(g.p.inv, 'honeycomb', hv.combs);
+  const n = hv.combs - left;
+  if (n <= 0) return (g.toast('Your bags are full!', '#ff7070'), 0);
+  let wax = 0;
+  for (let k = 0; k < n; k++) if (g.r.chance(HIVE_WAX)) wax++;
+  if (wax) wax -= addMat(g.p.inv, 'beeswax', wax);
+  hv.combs = left;
+  // a full hive restarts its clock now (the bees rested); otherwise the comb in progress keeps its time
+  if (wasFull) hv.at = nowMs;
+  h.honey = (h.honey ?? 0) + n;
+  g.p.stats.gathered += n;
+  g.addXp('cultivation', n * HIVE_XP);
+  const c = croftOf(g);
+  if (c) g.float(c.bx + HIVE_SPOT.x + 0.5, c.by + HIVE_SPOT.y - 0.4, `+${n} honeycomb${wax ? ` +${wax} wax` : ''}`, MAT.honeycomb.color);
+  g.emit('sfx', 'gather', 'herbalism');
+  g.emit('inv');
+  g.emit('homestead');
+  g.checkGoals();
+  return n;
 }

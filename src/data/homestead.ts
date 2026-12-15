@@ -219,3 +219,46 @@ export const STALL_LINES = [
   "{p}'s gate stall had {crop} going for {price}g. Cheaper than walking to the Trading Post.",
   'Left my coin in the box at Thistledown for {n} {crop}. Honest trade, {p}.',
 ];
+
+/**
+ * Homestead 3: the beehive, a straw skep on a stand in the yard beside the garden (tiles from the fence's top-left).
+ * Set up once (a sink); the bees fill one comb per HIVE_SECS of real time (offline too), each sown garden bed makes
+ * them HIVE_BLOOM faster, and they stop when HIVE_CAP combs wait. Taken for Cultivation xp, sometimes with wax.
+ */
+export const HIVE_SPOT = { x: 3, y: 5 };
+export const HIVE_COST = { gold: 250, mats: [{ id: 'plank_pine', qty: 8 }, { id: 'herb_dawnpetal', qty: 6 }] };
+/** Cultivation level to set the hive up. */
+export const HIVE_LEVEL = 8;
+export const HIVE_SECS = 600;
+export const HIVE_BLOOM = 0.25;
+export const HIVE_CAP = 12;
+/** Cultivation xp per comb taken, and the chance each comb also gives a lump of beeswax. */
+export const HIVE_XP = 30;
+export const HIVE_WAX = 0.35;
+/** The goods the gate stall takes besides the crops. */
+export const STALL_EXTRA = ['honeycomb'];
+
+/** Trading Post notices of real stall sales ({p} the player, {who} the buyer, {crop}, {n}, {gold}). */
+export const POST_LINES = {
+  soldout: [
+    "Word at the post: {p}'s gate stall at Thistledown is sold out of {crop}. {who} took the last {n}.",
+    "Notice pinned at the post: no more {crop} at Thistledown Croft today. {who} cleared the basket.",
+  ],
+  big: [
+    '{who} came back from Thistledown with {n} {crop} from the gate stall. {p} has a good thing going out there.',
+    "Talk at the post: {who} paid {p}'s honesty box {gold}g for {crop} rather than queue at the counter.",
+  ],
+  away: ["While you were away, passers-by bought {n} {crop} at your gate stall (+{gold}g in the honesty box)."],
+};
+/** Live: realm seconds between two post notices about the stall, and the sale size that earns one. */
+export const POST_GAP = 240;
+export const POST_BIG = 5;
+
+/** A friend who stays the night by the hearth: their lines on settling in and in the morning ({p} the player). */
+export const GUEST_LINES = {
+  night: ["It's dark already. Mind if I roll out my blanket by your fire, {p}?", "Too late to walk back to town. I'll sleep by the hearth at {p}'s croft."],
+  morning: ['Slept like a log at Thistledown. Thanks for the fire, {p}.', "Up with the bees at {p}'s croft. Best night's sleep I've had all season."],
+};
+export const GUEST_DOING = 'Staying the night at Thistledown Croft';
+/** A visitor's lines about the beehive ({p} the player, {n} combs waiting). */
+export const HIVE_VISIT_LINES = ["Kept well back from {p}'s beehive. They were busy, and so was I.", "{p}'s bees have {n} combs filled out at Thistledown. The whole yard smells of honey."];

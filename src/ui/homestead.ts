@@ -1,6 +1,6 @@
 import { fmtDuration } from '../core/util';
 import { BOONS, MAT } from '../data/items';
-import { CLAIM_COST, CROFT_NAME, GARDEN_BEDS, HOMEFIRE, STALL_MAX, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, type HomeStructId } from '../data/homestead';
+import { CLAIM_COST, CROFT_NAME, GARDEN_BEDS, HIVE_COST, HIVE_WAX, HOMEFIRE, STALL_MAX, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, type HomeStructId } from '../data/homestead';
 import type { Game } from '../game/game';
 import {
   buildBlock,
@@ -12,6 +12,10 @@ import {
   gardenView,
   harvestBed,
   harvestGarden,
+  hiveBlock,
+  hiveView,
+  setupHive,
+  takeHoney,
   setStallPrice,
   sowAll,
   sowBed,
@@ -212,7 +216,20 @@ function gardenHtml(g: Game): string {
     ${rows}
     <div class="row" style="margin:6px 0;flex-wrap:wrap;gap:4px"><button id="hs-harvest" ${ripe ? '' : 'disabled'}>Harvest all (${ripe})</button>${sowAllBtns}</div>
     ${empty && !seeds.length ? '<p class="dim fs-xs">You have no seeds you can sow. The General Goods sells them.</p>' : ''}
+    ${hiveHtml(g)}
     ${stallHtml(g)}`;
+}
+
+function hiveHtml(g: Game): string {
+  const head = '<div style="margin:10px 0 4px;color:#f0b030">🐝 The beehive</div>';
+  const v = hiveView(g);
+  if (!v) {
+    const why = hiveBlock(g);
+    const cost = [`<span style="color:${g.p.gold >= HIVE_COST.gold ? '#ffd700' : '#ff8080'}">${HIVE_COST.gold}g</span>`, ...HIVE_COST.mats.map((m) => `<span style="color:${haveForBuild(g, m.id) >= m.qty ? '#cfe8b0' : '#ff8080'}">${MAT[m.id].icon} ${m.qty} ${MAT[m.id].name}</span>`)].join(' · ');
+    return `${head}<div class="recipe"><span class="ic">🛖</span><div style="flex:1">A straw skep on a stand beside the beds. Bees fill combs while you are away, faster with every bed sown.<div class="fs-xs">${cost}</div></div><button id="hs-hive" ${why ? `disabled title="${why}"` : ''}>Set up</button></div>`;
+  }
+  const state = v.combs >= v.cap ? '<span style="color:#cfe8b0">full: the bees rest until you take some</span>' : `<span class="dim">next comb in ${fmtDuration(Math.ceil(v.nextIn))} · one every ${fmtDuration(Math.round(v.secs))}${v.beds ? ` (${v.beds} bed${v.beds === 1 ? '' : 's'} in bloom)` : ' (sow the beds to speed them)'}</span>`;
+  return `${head}<div class="recipe"><span class="ic">🍯</span><div style="flex:1">${v.combs}/${v.cap} combs ${state}<div class="dim fs-xs">About ${Math.round(HIVE_WAX * 100)}% of combs come with beeswax. Teaches Cultivation.</div></div><button id="hs-honey" ${v.combs ? '' : 'disabled'}>Take honey</button></div>`;
 }
 
 function stallHtml(g: Game): string {
@@ -229,7 +246,7 @@ function stallHtml(g: Game): string {
       <div class="row" style="gap:4px"><button data-stock="${st.id}" ${have ? '' : 'disabled'}>Add all (${have})</button><button id="hs-unstall">Take it back</button></div>`;
   }
   const goods = STALL_GOODS.filter((id) => haveForBuild(g, id) > 0);
-  if (!goods.length) return `${head}<p class="dim fs-xs">The stall is bare. Grow some produce to set out.</p>`;
+  if (!goods.length) return `${head}<p class="dim fs-xs">The stall is bare. Grow some produce (or take some honey) to set out.</p>`;
   return `${head}${goods.map((id) => `<div class="recipe"><span class="ic">${MAT[id].icon}</span><div style="flex:1">${MAT[id].name} <span class="dim">× ${haveForBuild(g, id)} · going rate about ${stallSuggest(g, id)}g</span></div><button data-stock="${id}">Set out</button></div>`).join('')}`;
 }
 
@@ -262,6 +279,8 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
   on('#hs-storeall', () => storeAll(g));
   on('#hs-harvest', () => harvestGarden(g));
   on('#hs-unstall', () => clearStall(g));
+  on('#hs-hive', () => setupHive(g));
+  on('#hs-honey', () => takeHoney(g));
   el.querySelectorAll<HTMLElement>('[data-sow]').forEach((b) => (b.onclick = () => (sowBed(g, +b.dataset.sow!, b.dataset.seed!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-sowall]').forEach((b) => (b.onclick = () => (sowAll(g, b.dataset.sowall!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-harvest]').forEach((b) => (b.onclick = () => (harvestBed(g, +b.dataset.harvest!), refresh())));

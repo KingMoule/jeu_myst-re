@@ -83,6 +83,8 @@ export const GOALS: Goal[] = [
   { id: 'lore', title: 'Knowing the Grain', hint: 'Every kind of tree, vein, water and herb keeps its own lore, apart from your skill. Harvest one kind 30 times (the Pine Trees outside town will do) to earn its first rank: see the Lore tab in Skills.', reward: 25, requires: 'chop', after: 'plank', check: (g) => bestLoreRank(g.p) >= 1 },
   // Homestead 2: the croft's kitchen garden, once something stands on it
   { id: 'kitchen', title: 'Kitchen Garden', hint: 'The old beds in your croft are tilled again. Sow seeds there (the General Goods sells them) and come back to harvest when they ripen. Spare produce can go on a stall by the gate.', reward: 60, requires: 'raise', after: 'raise', check: (g) => (g.s.homestead?.grown ?? 0) >= 1 },
+  // Homestead 3: a beehive beside the garden (the garden's blooms speed the bees)
+  { id: 'skep', title: 'Keeper of the Skep', hint: 'Set up a beehive beside your croft\'s garden (Garden tab: planks, dawnpetals and a little gold, Cultivation 8). The bees fill combs while you are away, faster when the beds are sown. Take the honey once.', reward: 80, requires: 'kitchen', after: 'kitchen', check: (g) => (g.s.homestead?.honey ?? 0) >= 1 },
 ];
 
 /** GOALS in the order the guided path shows them: each goal, then those slotted in `after` it (in list order). */
