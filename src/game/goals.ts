@@ -17,6 +17,7 @@ export interface Goal {
 }
 
 const HERBS = ['herb_dawnpetal', 'herb_mirewort', 'herb_emberthistle', 'herb_rimebell'];
+const TALISMAN_SLOTS = ['ring', 'amulet'] as const;
 const lvl = (g: Game, s: Parameters<Game['level']>[0]) => g.level(s);
 
 /** A light guided path for new players. Each goal unlocks the next in its chain. */
@@ -52,6 +53,9 @@ export const GOALS: Goal[] = [
   { id: 'cairn', title: 'Stones for the Road', hint: "Lay a stone on the Wayfarer's Cairn by the road. Travellers say it keeps the road safe, once a day.", reward: 15, requires: 'lookout', after: 'quaff', check: (g) => placeFound(g, 'gw_cairn') },
   { id: 'rootgrubber', title: 'The Old Boar', hint: 'Old Rootgrubber sleeps in a wallow in the Greenwood. Reach Combat 6, pack some food, then go and wake him.', reward: 40, requires: 'lookout', after: 'smelt', check: (g) => placeFound(g, 'gw_den') },
   { id: 'stair', title: 'Down the Hollow Stair', hint: 'The Hollow Stair winds down into the dark just east of town. Reach depth 2.', reward: 60, requires: 'gear', after: 'repair', check: (g) => (g.p.deepest ?? 0) >= 2 },
+  // Talismanry: Rough Hide drops from the Greenwood's boars, so the Trophy Lodge comes up beside the Old Boar's hunt
+  { id: 'talisman', title: 'Trophy Carver', hint: 'Thornback Boars drop Rough Hide. Carve 2 into a Hidebound Band at the Trophy Lodge, outside the west gate.', reward: 40, requires: 'smelt', after: 'rootgrubber', check: (g) => (g.p.xp.talismanry ?? 0) > 0 },
+  { id: 'virtue', title: 'Worn Virtue', hint: "Wear a talisman you carved yourself: each one keeps its trophy's virtue. Rings and amulets have their own slots.", reward: 60, requires: 'talisman', after: 'talisman', check: (g) => TALISMAN_SLOTS.some((s) => !!g.p.equip[s]?.virtue && g.p.equip[s]!.crafter === g.p.name) },
 ];
 
 /** GOALS in the order the guided path shows them: each goal, then those slotted in `after` it (in list order). */

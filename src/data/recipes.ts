@@ -1,6 +1,7 @@
 import type { SkillId } from './skills';
+import { TALISMANS } from './talismans';
 
-export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic';
+export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge';
 
 export interface Recipe {
   id: string;
@@ -18,7 +19,7 @@ export interface Recipe {
   patron?: string;
 }
 
-export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic' };
+export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic', lodge: 'Trophy Lodge' };
 
 const TIERS = [
   { t: 1, lvl: 1, ore: 'ore_copper', bar: 'bar_copper', log: 'log_pine', plank: 'plank_pine', fish: 'fish_minnow', food: 'food_minnow', metal: 'Copper', wood: 'Pine' },
@@ -123,6 +124,10 @@ RECIPES.push({ id: 'forge_relic_gloam', station: 'forge', skill: 'smithing', lev
 RECIPES.push({ id: 'wood_gift_taper', station: 'workbench', skill: 'woodcraft', level: 8, xp: 40, time: 1.8, inputs: [{ id: 'log_pine', qty: 2 }, { id: 'hide', qty: 1 }], outMat: { id: 'gift_taper', qty: 1 }, name: 'Roll tallow tapers' });
 RECIPES.push({ id: 'cook_gift_pasty', station: 'hearth', skill: 'cooking', level: 10, xp: 45, time: 2.0, inputs: [{ id: 'fish_minnow', qty: 2 }, { id: 'crop_hearthroot', qty: 1 }], outMat: { id: 'gift_pasty', qty: 1 }, name: 'Bake a sharing pasty' });
 RECIPES.push({ id: 'forge_gift_toastcup', station: 'forge', skill: 'smithing', level: 12, xp: 70, time: 2.4, inputs: [{ id: 'bar_copper', qty: 2 }], outMat: { id: 'gift_toastcup', qty: 1 }, name: 'Hammer a toast-cup' });
+// Talismanry: the Trophy Lodge carves monster trophies into rings and amulets that keep the trophy's virtue
+// (data/talismans.ts; the item is made by game/talismanry.ts makeTalisman).
+for (const t of TALISMANS)
+  RECIPES.push({ id: t.id, station: 'lodge', skill: 'talismanry', level: t.level, xp: t.xp, time: 3.0, inputs: t.inputs, outGear: { base: t.base, tier: t.tier }, name: t.name });
 
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 

@@ -37,6 +37,7 @@ import { agentPickCrop, agentTendYield } from './farming';
 import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
 import { agentKitWant, agentTrapLine, agentTrapYield, bestTrapTierFor } from './trapping';
+import { makeTalisman, talismanOf, virtueLabel } from './talismanry';
 import { Merchants } from './merchants';
 import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, isGatheringGift, tickGatherings } from './gatherings';
 
@@ -605,9 +606,10 @@ export class Sim {
     const xp = emptyXp();
     const focus: Record<Personality, SkillId[]> = {
       grinder: ['combat'],
-      hunter: ['combat', 'cooking', 'trapping'],
+      // hunters carve their own trophies into talismans (Trophy Lodge); artisans buy them in
+      hunter: ['combat', 'cooking', 'trapping', 'talismanry'],
       gatherer: ['logging', 'mining', 'fishing', 'herbalism', 'cultivation', 'trapping'],
-      crafter: ['smithing', 'woodcraft', 'cooking', 'alchemy', 'enchanting'],
+      crafter: ['smithing', 'woodcraft', 'cooking', 'alchemy', 'enchanting', 'talismanry'],
       merchant: ['fishing', 'cooking', 'herbalism', 'alchemy', 'enchanting'],
       casual: ['combat', 'fishing', 'cultivation'],
     };
@@ -2126,6 +2128,10 @@ export class Sim {
       return;
     }
     const st = g.world.station(rcp.station);
+    if (!st) {
+      a.task.until = 0;
+      return;
+    }
     if (dist(a.x, a.y, st.x + 0.5, st.y + 0.5) > 2.5) {
       if (!rt.path.length && !this.walk(a, st.x + this.r.int(-1, 1), st.y)) {
         if (!this.walk(a, st.x, st.y)) a.task.until = 0;
@@ -2153,8 +2159,12 @@ export class Sim {
       const l = lv(a, rcp.skill);
       const rr = this.r.next();
       const rarity = rr < 0.006 ? 3 : rr < 0.06 ? 2 : rr < 0.32 ? 1 : 0;
-      const it = makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
+      // a talisman keeps its trophy's virtue (talismanry.ts)
+      const tal = talismanOf(rcp.id);
+      const it = tal ? makeTalisman(this.r, tal, l, rarity as 0 | 1 | 2 | 3, a.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
       if (rarity >= 2) this.recordDeed(a, `Crafted ${RARITY_NAMES[rarity]} [${it.name}].`);
+      // a fresh carve at the Lodge is news worth a line now and then (only when it really happened, online)
+      if (tal && a.online && !this.quiet && this.r.chance(0.15)) this.chat(a, 'talisman', { item: it.name, trophy: MAT[tal.inputs[0].id].name.toLowerCase(), virtue: virtueLabel(tal.virtue) });
       if (rarity >= 3 && a.online && !this.quiet) this.g.say('', `${a.name} crafted ${RARITY_NAMES[3]}: [${it.name}]`, 'loot', RARITY_COLORS[3]);
       this.receiveItem(a, it);
     }

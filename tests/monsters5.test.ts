@@ -338,6 +338,7 @@ describe('Monsters 5.0: adventurers read the ground', () => {
     const foes: Monster[] = kinds.map((id, i) => g.spawnLoose(MONSTER[id], 22, x + (i % 2) * 2, y + (i % 4) - 1));
     const a = g.s.agents.find((q) => q.online) ?? g.s.agents[0];
     a.online = true;
+    a.toggleAt = g.now + 1e6; // no logging off mid-fight (which adventurer is picked follows the realm's RNG stream)
     a.x = x + 1;
     a.y = y;
     a.xp.combat = xpForLevel(34);

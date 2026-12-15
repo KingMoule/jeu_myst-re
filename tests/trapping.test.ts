@@ -26,10 +26,12 @@ describe('trapping', () => {
     expect(SKILL_BY_ID.trapping.kind).toBe('gathering');
     expect(TRAP_TIERS.map((t) => t.tier)).toEqual([1, 2, 3, 4]);
     for (const t of TRAP_TIERS) expect(MAT[t.good]).toBeTruthy();
-    const uses = RECIPES.filter((r) => r.inputs.some((i) => i.id.startsWith('trap_')));
+    // (talismans carved from critter goods are gear, not goods: tests/talismanry.test.ts covers them)
+    const uses = RECIPES.filter((r) => r.outMat && r.inputs.some((i) => i.id.startsWith('trap_')));
     // the four v0.28 brews/meals, plus snare kits and rare-critter brews (Trapping 2.0)
     expect(uses.length).toBeGreaterThanOrEqual(4);
     expect(new Set(uses.map((r) => r.skill))).toEqual(new Set(['alchemy', 'cooking', 'woodcraft']));
+    expect(RECIPES.some((r) => r.skill === 'talismanry' && r.inputs.some((i) => i.id.startsWith('trap_')))).toBe(true);
     for (const r of uses) {
       for (const i of r.inputs) expect(MAT[i.id]).toBeTruthy();
       expect(MAT[r.outMat!.id]).toBeTruthy();

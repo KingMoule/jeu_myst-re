@@ -61,6 +61,7 @@ const SKILL_NOUN: Record<string, string> = {
   woodcraft: 'woodworker',
   alchemy: 'alchemist',
   enchanting: 'enchanter',
+  talismanry: 'carver',
 };
 
 /** What an adventurer would be called in their current trade ("miner", "trader", ...). */
