@@ -1263,7 +1263,7 @@
   SAVE_VERSION unchanged (`Item.virtue` optional). tests/talismanry.test.ts (12 tests); four older tests adjusted for
   the new RNG streams and recipe lists.
 
-## vNEXT — 2026-12-15 — Polish: Water 2d (local session)
+## v0.124.1 — 2026-12-15 — Polish: Water 2d (local session)
 - Small ponds of shallow tiles looked pale and icy after Water 2 (55% teal over a sandy lakebed, a wide white rim).
   The depth curve now reaches the deep colours sooner (a shallow tile's middle reads as water), the lakebed under 3D
   water is darker and the shore foam whitens less. Owner priority 2.
