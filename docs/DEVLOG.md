@@ -1451,3 +1451,11 @@
 - Lore tab in Skills, node hover badges, Curio shelf tab at the croft, goal "Knowing the Grain" after the planks.
   Optional save fields only. Two tests that depended on sampling luck made robust (monsters in flight in the long sim;
   the two top leathers in the 30-day economy run). Catch-up ~7% slower (16 more materials). tests/gathering2.test.ts.
+
+## v0.135.1 — 2026-12-15 — Fix: QA recent 2 (cloud session)
+- QA item. A catch-up in the middle of a session (a tab back from the background) placed every adventurer in town but
+  kept their live walk, so their next straight-line step from the square cut through walls and water; the live path,
+  target and node are now cleared with the move.
+- tests/qa-recent2.test.ts: Evasion in combat (player and adventurers), bag packs to 72 slots across save/load,
+  a caravan and road camps through mid-session and 2-day catch-ups with gold still balanced, long runs on walkable
+  ground (leapers and swoopers in the air excepted). The old "troll on unwalkable tiles" note did not come back.
