@@ -1,4 +1,4 @@
-export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling';
+export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp';
 
 /**
  * How a kind fights beyond "walk up and hit": `pack` kin within earshot join the fight when one is struck;
@@ -14,8 +14,12 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * ones spit a glob at their quarry's spot that lands as a web: it slows whoever walks in it, and their bite is worse on
  * prey caught in their silk (walk out); `root` ones sleep as stumps until someone passes close, then wake with their
  * roots creeping in around them: whoever is still inside the ring when it closes is held fast for a moment.
+ * Monsters 7 (the outer zones): `drag` ones churn a whirl of silt round themselves that pulls everyone in it toward their
+ * jaws, then snap: walk out of the whirl (standing still, you are drawn in); `smoke` ones draw a breath and belch a bank
+ * of choking smoke round themselves, and blows find them poorly while they stand in it: back out and let them come;
+ * `split` ones crack when badly hurt and burst into two lesser halves when slain (the halves melt away if left alone).
  */
-export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root';
+export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split';
 
 export interface MonsterDef {
   id: string;
@@ -39,7 +43,8 @@ export interface MonsterDef {
   stair?: boolean;
   /**
    * Monsters 6: a kind with haunts of its own (NESTS, placed by World.placeNests on their own stream), never by the
-   * zone's ordinary spawners; it needs open sky and ground, so it never prowls the Hollow Stair either.
+   * zone's ordinary spawners; it needs open sky and ground, so it never prowls the Hollow Stair either. Monsters 7's
+   * outer kinds nest too (World.placeOuterNests, world gen step 21).
    */
   nests?: boolean;
 }
@@ -79,6 +84,8 @@ export const MONSTERS: MonsterDef[] = [
   { id: 'mud_gulper', name: 'Mud Gulper', shape: 'toad', color: '#4b4a30', accent: '#9bd06a', zone: 2, levelOffset: 6, hpMul: 1.3, dmgMul: 1.1, speed: 1.8, aggro: 4, behavior: 'ambush', campOnly: true, drops: [{ id: 'hide', chance: 0.35, min: 1, max: 2 }, { id: 'essence', chance: 0.15, min: 1, max: 1 }], size: 1.1 },
   // Monsters 5.0: drops and strength mirror the Bog Lurker it replaced in the Gulper Wallow (the camp's economy is unchanged)
   { id: 'fen_leaper', name: 'Fen Leaper', shape: 'toad', color: '#5e7a52', accent: '#e8d36a', zone: 2, levelOffset: 6, hpMul: 1.0, dmgMul: 1.2, speed: 2.2, aggro: 5, behavior: 'leap', campOnly: true, stair: true, drops: [{ id: 'essence', chance: 0.35, min: 1, max: 2 }], size: 0.9 },
+  // Monsters 7: the Mirefen's own haunts (NESTS below), at the water's edge
+  { id: 'siltcoil', name: 'Siltcoil', shape: 'serpent', color: '#4f5a3a', accent: '#d8c46a', zone: 2, levelOffset: 4, hpMul: 1.15, dmgMul: 1.1, speed: 1.7, aggro: 4, behavior: 'drag', nests: true, drops: [{ id: 'coil_skin', chance: 0.5, min: 1, max: 1 }, { id: 'essence', chance: 0.3, min: 1, max: 2 }], size: 1.05 },
   { id: 'fen_tender', name: 'Fen Tender', shape: 'wraith', color: '#4f6b5a', accent: '#c8f0a0', zone: 2, levelOffset: 7, hpMul: 0.9, dmgMul: 0.8, speed: 2.0, aggro: 5, ranged: true, behavior: 'mend', campOnly: true, drops: [{ id: 'essence', chance: 0.4, min: 1, max: 2 }], size: 0.9 },
   // Ashen Reach
   { id: 'imp', name: 'Cinder Imp', shape: 'imp', color: '#d9502b', accent: '#ffd27a', zone: 3, levelOffset: 0, hpMul: 0.9, dmgMul: 1.3, speed: 3.0, aggro: 6, ranged: true, behavior: 'skittish', drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }] },
@@ -89,6 +96,8 @@ export const MONSTERS: MonsterDef[] = [
   { id: 'kindlehound', name: 'Kindlehound', shape: 'beast', color: '#4a2a22', accent: '#ff8a3d', zone: 3, levelOffset: 3, hpMul: 0.9, dmgMul: 1.3, speed: 2.8, aggro: 6, behavior: 'scorch', campOnly: true, drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }], size: 0.9 },
   // Monsters 5.1: drops and strength mirror the Ember Skulk whose place it takes in some of the Cinder Den's musters
   { id: 'slagheaver', name: 'Slagheaver', shape: 'brute', color: '#4b3b33', accent: '#ff9a3d', zone: 3, levelOffset: 4, hpMul: 0.85, dmgMul: 1.2, speed: 2.1, aggro: 6, behavior: 'hurl', campOnly: true, drops: [{ id: 'cinder', chance: 0.3, min: 1, max: 1 }], size: 1.1 },
+  // Monsters 7: the Ashen Reach's own haunts (NESTS below)
+  { id: 'sootshell', name: 'Sootshell', shape: 'shell', color: '#54483f', accent: '#ff8a3d', zone: 3, levelOffset: 5, hpMul: 1.5, dmgMul: 1.05, speed: 1.4, aggro: 4, behavior: 'smoke', nests: true, drops: [{ id: 'soot_scute', chance: 0.4, min: 1, max: 1 }, { id: 'cinder', chance: 0.35, min: 1, max: 2 }], size: 1.1 },
   { id: 'cinder_mole', name: 'Cinder Mole', shape: 'beast', color: '#4a3a34', accent: '#ff8a3d', zone: 3, levelOffset: 5, hpMul: 1.1, dmgMul: 1.2, speed: 2.6, aggro: 5, behavior: 'burrow', campOnly: true, drops: [{ id: 'cinder', chance: 0.35, min: 1, max: 1 }, { id: 'hide', chance: 0.3, min: 1, max: 1 }], size: 0.85 },
   // The Whitewold
   { id: 'wraith', name: 'Frost Wraith', shape: 'wraith', color: '#bfe6ff', accent: '#5a8fd1', zone: 4, levelOffset: 0, hpMul: 1.0, dmgMul: 1.4, speed: 2.8, aggro: 6, ranged: true, behavior: 'mend', drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }] },
@@ -97,6 +106,8 @@ export const MONSTERS: MonsterDef[] = [
   { id: 'drift_lurker', name: 'Drift Lurker', shape: 'beast', color: '#c9d6e3', accent: '#3d5a78', zone: 4, levelOffset: 8, hpMul: 1.2, dmgMul: 1.5, speed: 3.2, aggro: 5, behavior: 'ambush', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }, { id: 'hide', chance: 0.4, min: 1, max: 2 }] },
   // Monsters 5.1: drops and strength mirror the Drift Lurker whose place it takes in some of the Rime Lair's musters
   { id: 'snowheaver', name: 'Snowheaver', shape: 'brute', color: '#dfe8ee', accent: '#6f93b3', zone: 4, levelOffset: 8, hpMul: 1.2, dmgMul: 1.5, speed: 2.3, aggro: 5, behavior: 'hurl', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.3, min: 1, max: 1 }, { id: 'hide', chance: 0.4, min: 1, max: 2 }], size: 1.15 },
+  // Monsters 7: the Whitewold's own haunts (NESTS below); its halves are made from it when it dies (behaviors.ts halfDef)
+  { id: 'hoarwisp', name: 'Hoarwisp', shape: 'wisp', color: '#dceeff', accent: '#6fb0ff', zone: 4, levelOffset: 6, hpMul: 0.9, dmgMul: 1.25, speed: 2.4, aggro: 5, behavior: 'split', nests: true, drops: [{ id: 'frost_shard', chance: 0.35, min: 1, max: 2 }], size: 0.95 },
   { id: 'rime_bulwark', name: 'Rime Bulwark', shape: 'golem', color: '#7d97a8', accent: '#d8f0ff', zone: 4, levelOffset: 9, hpMul: 1.7, dmgMul: 1.1, speed: 1.7, aggro: 5, behavior: 'shield', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.45, min: 1, max: 2 }], size: 1.15 },
 ];
 
@@ -119,9 +130,40 @@ export const NESTS: NestDef[] = [
   { id: 'bramblekite', lo: 2, hi: 8, n: 7, max: 2, near: 2 },
   { id: 'mossweaver', lo: 6, hi: 11, n: 6, max: 2 },
   { id: 'snagroot', lo: 9, hi: 14, n: 6, max: 2 },
+  // Monsters 7: the outer zones' kinds (World.placeOuterNests, step 21: the zone's own level scale)
+  { id: 'siltcoil', lo: 15, hi: 27, n: 6, max: 2 },
+  { id: 'sootshell', lo: 29, hi: 43, n: 6, max: 2 },
+  { id: 'hoarwisp', lo: 45, hi: 61, n: 6, max: 2 },
 ];
 /** Share of a low-level adventurer's offline kills in the Greenwood that fall on its nesting kinds (Sim catch-up). */
 export const NEST_SHARE = 0.2;
+/** The same out in the Mirefen, the Ashen Reach and the Whitewold, where the haunts are fewer among more (Monsters 7). */
+export const NEST_SHARE_OUTER = 0.12;
+/** The catch-up's share of offline kills for a zone's nesting kinds. */
+export const nestShare = (zone: number) => (zone === 1 ? NEST_SHARE : NEST_SHARE_OUTER);
+
+/**
+ * What a hovered monster's trick is, in a line (Renderer hover badge): how it fights, and how to answer it. Halves of
+ * a split kind say so instead.
+ */
+export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
+  pack: 'Hunts in packs: strike one and its kin come running',
+  skittish: 'Skittish: bolts when badly hurt, comes back mended',
+  ambush: 'Lies in wait and strikes first: scout ahead',
+  shield: 'Guards its front: strike from behind or after it swings',
+  mend: 'Mends its wounded kin: interrupt it, or fell it first',
+  burrow: 'Burrows, then bursts out beside its quarry',
+  leap: 'Leaps onto a marked ring: step out before it lands',
+  scorch: 'Leaves embers that catch after a breath: step off them',
+  hurl: 'Rolls boulders down a lit lane: step out to the side',
+  swoop: 'Dives on a marked ring from the air: step out, strike it grounded',
+  web: 'Spits slowing webs and bites harder in them: walk out',
+  root: 'Its roots close round its feet: step back while they creep',
+  drag: 'Its whirl drags you to its jaws: walk out of the silt',
+  smoke: 'Belches choking smoke and hides in it: back off, let it come',
+  split: 'Cracks when hurt, splits in two when slain',
+};
+export const HALF_HINT = 'Half of a whole: melts away if left alone';
 
 /** Rift bosses, scaled to the zone where the rift opens. */
 export const RIFT_BOSSES = [

@@ -1,6 +1,7 @@
 import { dist } from '../core/util';
+import { monsterStats, type MonsterDef } from '../data/monsters';
 import { eliteOnHit } from './elites';
-import type { Ember, Game, Lane, Monster, Ref, Web } from './game';
+import type { Ember, Game, Lane, Monster, Ref, Smoke, Web } from './game';
 
 /**
  * Monster behaviours (MonsterDef.behavior), all runtime only:
@@ -37,6 +38,19 @@ import type { Ember, Game, Lane, Monster, Ref, Web } from './game';
  *   roots creeping in round it, and every ROOT_CD after when its quarry is close: a ring round its feet that closes
  *   ROOT_WIND later. Whoever is still inside is held fast for ROOT_HOLD (no step) and struck for ROOT_MUL of a blow.
  *   Step back out while the roots creep, then go back in. Back home at full health it settles into a stump again.
+ *   (Monsters 7: a near pass, within NEAR_WAKE, wakes it even on the quiet ground round the beginners' nodes, with no
+ *   quarry: only whoever is still in the ring when it closes is caught, and the fight is on with them.)
+ * - drag (Monsters 7, the Mirefen): every DRAG_CD in a fight, with its quarry close, it churns a whirl of silt round
+ *   itself for DRAG_WIND: everyone in the whirl (dragRadius) is pulled toward its jaws at DRAG_PULL, slower than a walk;
+ *   then its jaws snap: everyone within jawRadius takes DRAG_MUL of a blow. Walk out of the whirl (standing still, you
+ *   are drawn in); if it snaps on nobody it is winded.
+ * - smoke (Monsters 7, the Ashen Reach): every SMOKE_CD in a fight, with its quarry close, it draws a breath for
+ *   SMOKE_WIND (a ring marks the bank to come), then belches a bank of smoke round itself that lasts SMOKE_LIFE: it
+ *   chokes whoever stands in it (SMOKE_MUL of a blow every SMOKE_TICK), and blows on its maker while it stands in its
+ *   own smoke land for SMOKE_SHROUD. Back out of the smoke and let it come to you. Its smoke thins when it dies.
+ * - split (Monsters 7, the Whitewold): under SPLIT_WARN of its health it cracks (a warning); slain, it bursts into two
+ *   lesser halves (SPLIT_HP of its health and SPLIT_DMG of its blow each, no trophies) that form for SPLIT_FORM and go
+ *   for its killer. A half with nobody left to fight melts away after SPLIT_MELT.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
@@ -145,6 +159,50 @@ export const ROOT_HOLD = 1.4;
 export const ROOT_MUL = 0.7;
 /** The radius of a snagroot's ring round its feet (tiles). */
 export const rootRadius = (m: Monster) => 1.5 + 0.5 * m.size;
+/** Monsters 6 follow-up (Monsters 7): a pass this close wakes a sleeper even on quiet ground (tiles), if the passer is
+ * no more than NEAR_LEAGUE levels under it. */
+export const NEAR_WAKE = 1.5;
+export const NEAR_LEAGUE = 5;
+/** Monsters 7, drag: the first whirl into a fight, and the time between whirls (seconds). */
+export const DRAG_FIRST = 2;
+export const DRAG_CD = 8;
+/** Churning the whirl (seconds): the pull runs all through it, then the jaws snap. */
+export const DRAG_WIND = 1.5;
+/** The whirl's pull toward its jaws (tiles/s): a walk out beats it, standing still does not. */
+export const DRAG_PULL = 1.4;
+export const DRAG_MUL = 1.6;
+/** It churns only for a quarry this close (tiles). */
+export const DRAG_RANGE = 2.6;
+/** The whirl's reach, and its jaws' (tiles). */
+export const dragRadius = (m: Monster) => 2.4 + 0.5 * m.size;
+export const jawRadius = (m: Monster) => 0.85 + 0.3 * m.size;
+/** Monsters 7, smoke: the first breath into a fight, and the time between breaths (seconds). */
+export const SMOKE_FIRST = 1.5;
+export const SMOKE_CD = 9;
+/** Drawing the breath (seconds): a ring marks the bank to come. */
+export const SMOKE_WIND = 1;
+/** A bank's life, its choke (share of a blow) every SMOKE_TICK, and blows on its maker standing in it. */
+export const SMOKE_LIFE = 6;
+export const SMOKE_TICK = 0.6;
+export const SMOKE_MUL = 0.22;
+export const SMOKE_SHROUD = 0.5;
+/** It belches only with its quarry this close (tiles). */
+export const SMOKE_RANGE = 3;
+/** A bank's radius (tiles). */
+export const smokeRadius = (m: Monster) => 1.5 + 0.4 * m.size;
+/** How far past a bank's edge a fighter who noticed it waits while its maker still sulks inside (tiles). */
+export const SMOKE_CLEAR = 1.6;
+/** Monsters 7, split: the share of health it cracks at; its halves' share of its health, blow, xp and gold, and size. */
+export const SPLIT_WARN = 0.4;
+export const SPLIT_HP = 0.32;
+export const SPLIT_DMG = 0.55;
+export const SPLIT_REWARD = 0.3;
+export const SPLIT_SIZE = 0.62;
+/** A half forming (seconds: it neither moves nor strikes), and melting away with nobody to fight. */
+export const SPLIT_FORM = 0.8;
+export const SPLIT_MELT = 6;
+/** A half's gear roll, against a whole kill's. */
+export const SPLIT_GEAR = 0.25;
 /** Share of the marks and embers an adventurer notices in time (they step out); the rest catch them. */
 export const SIDESTEP_WITS = 0.75;
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
@@ -168,6 +226,14 @@ export function guarding(g: Game, m: Monster, src?: Ref): boolean {
 export function behaviorTakenMul(g: Game, m: Monster, src: Ref): number {
   if (burrowed(m) || aloft(m)) return 0;
   if (winded(g, m)) return WINDED_MUL;
+  if (shrouded(g, m)) {
+    // lost in its own smoke (Monsters 7): the blow finds it only half the time
+    if (g.now >= (m.guardFxAt ?? 0)) {
+      m.guardFxAt = g.now + 1.2;
+      g.float(m.x, m.y - 1.1 * m.size, 'lost in the smoke', '#c8c0b8', false, true);
+    }
+    return SMOKE_SHROUD;
+  }
   if (guarding(g, m, src)) {
     if (g.now >= (m.guardFxAt ?? 0)) {
       m.guardFxAt = g.now + 0.7;
@@ -338,6 +404,9 @@ export function springAmbush(g: Game, m: Monster, ref: Ref) {
  */
 export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): boolean {
   const b = m.def.behavior;
+  if (b === 'drag') return dragTick(g, m, dt);
+  if (b === 'smoke') return smokeTick(g, m);
+  if (b === 'split') return splitTick(g, m);
   if (b === 'swoop') return swoopTick(g, m, dt);
   if (b === 'web') return webTick(g, m);
   if (b === 'root') return rootTick(g, m, dt, canSpring);
@@ -406,11 +475,11 @@ function markHazard(g: Game, m: Monster) {
 
 const hasHazard = (m: Monster) =>
   !m.dead &&
-  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined);
+  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined);
 
 /**
  * The monsters of the current world with a leap or swoop mark, a boulder lane, embers, a web (or one on its way), a
- * ring of roots or someone held in their roots (cached for the moment).
+ * ring of roots or someone held in their roots, a whirl of silt, a breath or a bank of smoke (cached for the moment).
  */
 export function hazardMonsters(g: Game): readonly Monster[] {
   const s = HAZARDS.get(g.world);
@@ -799,11 +868,21 @@ export function dropBoulder(g: Game, m: Monster) {
 }
 
 // ------------------------------------------------------------------ Monsters 6: the Greenwood's nesting kinds
-/** Tell the realm (an adventurer caught says so, now and then): hook for the Greenwood's nesters' catches. */
-function caught(g: Game, ref: Ref, m: Monster, how: 'swoop' | 'web' | 'root') {
+/** How a nesting kind caught someone (Sim.caught turns it into a chat line). */
+export type Catch = 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split';
+const CAUGHT_TEXT: Record<Catch, [string, string]> = {
+  swoop: ['Struck from above!', '#ffb36a'],
+  web: ['Webbed!', '#e6e8d6'],
+  root: ['Rooted!', '#c8a46a'],
+  drag: ['Dragged in!', '#d8c46a'],
+  smoke: ['Choking!', '#c8c0b8'],
+  split: ['It splits!', '#bfe0ff'],
+};
+/** Tell the realm (an adventurer caught says so, now and then): hook for the nesting kinds' catches. */
+function caught(g: Game, ref: Ref, m: Monster, how: Catch) {
   if (ref === 'player') {
-    const t = how === 'swoop' ? 'Struck from above!' : how === 'web' ? 'Webbed!' : 'Rooted!';
-    g.float(g.p.x, g.p.y - 1.3, t, how === 'web' ? '#e6e8d6' : how === 'root' ? '#c8a46a' : '#ffb36a', true);
+    const [t, c] = CAUGHT_TEXT[how];
+    g.float(g.p.x, g.p.y - 1.3, t, c, true);
   } else g.sim.caught?.(ref, m, how);
 }
 
@@ -1076,6 +1155,8 @@ function closeRoots(g: Game, m: Monster) {
   const hit = victims(g, (x, y) => dist(x, y, m.x, m.y) <= r);
   g.addFx('slam', m.x, m.y, r.toFixed(2));
   if (!hit.length) return;
+  // woken by a near pass with no quarry: whoever stayed in the ring is it
+  if (!m.target) m.target = hit[0];
   m.rootHeld = hit;
   m.rootUntil = g.now + ROOT_HOLD;
   markHazard(g, m);
@@ -1092,8 +1173,15 @@ function rootTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): bo
   if (m.rootHeld && now >= m.rootUntil!) m.rootHeld = m.rootUntil = undefined;
   if (m.lurk) {
     // asleep: a stump like any other, until someone walks right past
-    if (canSpring() && dist(m.x, m.y, g.p.x, g.p.y) < WAKE_R) {
+    const d = dist(m.x, m.y, g.p.x, g.p.y);
+    if (d < WAKE_R && canSpring()) {
       wake(g, m, 'player');
+      return true;
+    }
+    // (Monsters 7) brushing right past it wakes it even on quiet ground: its roots stir with no quarry, and only
+    // whoever stays in the ring is caught (a beginner far under it, or someone standing still at work, is let be)
+    if (d < NEAR_WAKE && g.moving && g.invuln <= 0 && !g.world.safeAt(g.p.x, g.p.y) && m.level <= g.level('combat') + NEAR_LEAGUE) {
+      wake(g, m);
       return true;
     }
     if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
@@ -1125,6 +1213,253 @@ function rootTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): bo
   if (!t || dist(m.x, m.y, t.x, t.y) > rootRadius(m) + 0.3 || g.world.safeAt(t.x, t.y)) return false;
   startRoots(g, m);
   return true;
+}
+
+// ------------------------------------------------------------------ Monsters 7: the outer zones' nesting kinds
+// ---- drag
+/** How far through its whirl a siltcoil is (0 it starts churning .. 1 its jaws snap), or -1 when it is not churning. */
+export function dragWindup(now: number, m: Monster): number {
+  if (m.dragOff === undefined || now >= m.dragOff) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.dragOff - now) / DRAG_WIND));
+}
+
+/** Is (x, y) in a siltcoil's whirl right now? */
+export function inWhirl(g: Game, x: number, y: number): boolean {
+  for (const m of hazardMonsters(g)) if (m.dragOff !== undefined && dist(x, y, m.x, m.y) <= dragRadius(m)) return true;
+  return false;
+}
+
+function dragTick(g: Game, m: Monster, dt: number): boolean {
+  const now = g.now;
+  if (m.dragOff !== undefined) {
+    if (now < m.dragOff) {
+      // coiled, churning: no step, no bite; the silt drags everyone in the whirl toward its jaws
+      pull(g, m, dt);
+      const t = m.target ? g.posOf(m.target) : null;
+      if (t) m.face = Math.sign(t.x - m.x) || m.face;
+      return true;
+    }
+    snap(g, m);
+    return true;
+  }
+  if (winded(g, m)) return true;
+  if (!m.target) {
+    m.dragAt = undefined;
+    return false;
+  }
+  if (m.dragAt === undefined) {
+    m.dragAt = now + DRAG_FIRST;
+    return false;
+  }
+  if (now < m.dragAt) return false;
+  const t = g.posOf(m.target);
+  if (!t || dist(m.x, m.y, t.x, t.y) > DRAG_RANGE || g.world.safeAt(t.x, t.y) || g.world.safeAt(m.x, m.y)) return false;
+  m.dragOff = now + DRAG_WIND;
+  m.face = Math.sign(t.x - m.x) || m.face;
+  markHazard(g, m);
+  g.float(m.x, m.y - 0.9 * m.size, 'churns the silt…', '#d8c46a', false, true);
+  return true;
+}
+
+/** The whirl pulls everyone in it toward its jaws (never into the water, nor out of safe ground). */
+function pull(g: Game, m: Monster, dt: number) {
+  const R = dragRadius(m);
+  // (drawn up to its jaws, not under it)
+  const stop = jawRadius(m) * 0.5;
+  for (const ref of victims(g, (x, y) => dist(x, y, m.x, m.y) <= R)) {
+    const p = g.posOf(ref);
+    if (!p || g.world.safeAt(p.x, p.y)) continue;
+    const d = dist(p.x, p.y, m.x, m.y);
+    if (d <= stop) continue;
+    const k = Math.min(DRAG_PULL * dt, d - stop) / d;
+    g.moveEntity(p, (m.x - p.x) * k, (m.y - p.y) * k);
+  }
+}
+
+/** Its jaws snap: everyone within reach of them is struck; nobody there and it is winded. */
+function snap(g: Game, m: Monster) {
+  m.dragOff = undefined;
+  m.dragAt = g.now + DRAG_CD * (m.elite?.atkMul ?? 1);
+  const r = jawRadius(m);
+  const dmg = m.dmg * DRAG_MUL;
+  const hit = victims(g, (x, y) => dist(x, y, m.x, m.y) <= r);
+  g.addFx('slam', m.x, m.y, r.toFixed(2));
+  for (const ref of hit) {
+    g.monsterStrike(m, ref, dmg);
+    caught(g, ref, m, 'drag');
+  }
+  if (hit.length) {
+    if (m.elite) eliteOnHit(m, dmg);
+    m.atkTimer = Math.max(m.atkTimer, 0.6);
+  } else {
+    m.windedUntil = g.now + WINDED_TIME;
+    m.atkTimer = Math.max(m.atkTimer, WINDED_TIME);
+    g.float(m.x, m.y - 0.9 * m.size, 'gulps silt!', '#c8e0ff', false, true);
+  }
+}
+
+// ---- smoke
+/** How far through its breath a sootshell is (0 it draws .. 1 it belches), or -1 when it is not drawing one. */
+export function smokeWindup(now: number, m: Monster): number {
+  if (m.smokeOff === undefined || now >= m.smokeOff) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.smokeOff - now) / SMOKE_WIND));
+}
+
+/** Is this bank of smoke still hanging `now`? */
+export const smokeLive = (now: number, S: Smoke) => now - S.at < SMOKE_LIFE;
+/** Is (x, y) inside this bank? */
+export const inSmoke = (S: Smoke, x: number, y: number) => dist(x, y, S.x, S.y) <= S.r;
+
+/** Its maker stands in its own smoke right now (blows find it poorly). */
+export function shrouded(g: Game, m: Monster): boolean {
+  const S = m.smoke;
+  return !!S && smokeLive(g.now, S) && inSmoke(S, m.x, m.y);
+}
+
+/** Is (x, y) in a bank of smoke right now? */
+export function inSmokeAt(g: Game, x: number, y: number): boolean {
+  for (const m of hazardMonsters(g)) if (m.smoke && smokeLive(g.now, m.smoke) && inSmoke(m.smoke, x, y)) return true;
+  return false;
+}
+
+function smokeTick(g: Game, m: Monster): boolean {
+  const now = g.now;
+  if (m.smoke && !smokeLive(now, m.smoke)) m.smoke = m.chokeAt = undefined;
+  if (m.smoke) choke(g, m, m.smoke);
+  if (m.smokeOff !== undefined) {
+    if (now < m.smokeOff) {
+      // drawing the breath, swelling: no step, no bite
+      const t = m.target ? g.posOf(m.target) : null;
+      if (t) m.face = Math.sign(t.x - m.x) || m.face;
+      return true;
+    }
+    belch(g, m);
+    return false;
+  }
+  if (!m.target) {
+    m.smokeAt = undefined;
+    return false;
+  }
+  if (m.smokeAt === undefined) {
+    m.smokeAt = now + SMOKE_FIRST;
+    return false;
+  }
+  if (now < m.smokeAt) return false;
+  const t = g.posOf(m.target);
+  if (!t || dist(m.x, m.y, t.x, t.y) > SMOKE_RANGE || g.world.safeAt(t.x, t.y) || g.world.safeAt(m.x, m.y)) return false;
+  m.smokeOff = now + SMOKE_WIND;
+  m.face = Math.sign(t.x - m.x) || m.face;
+  markHazard(g, m);
+  g.float(m.x, m.y - 0.9 * m.size, 'draws a breath…', '#c8c0b8', false, true);
+  return true;
+}
+
+/** Out comes the smoke: a bank round its feet (a fresh one blows the last away). */
+function belch(g: Game, m: Monster) {
+  const now = g.now;
+  const S = { x: m.x, y: m.y, at: now, r: smokeRadius(m) };
+  m.smoke = S;
+  m.smokeOff = undefined;
+  m.chokeAt = now + SMOKE_TICK;
+  m.smokeAt = now + SMOKE_CD * (m.elite?.atkMul ?? 1);
+  markHazard(g, m);
+  g.addFx('puff', m.x, m.y, S.r.toFixed(2));
+  g.float(m.x, m.y - 0.9 * m.size, 'belches smoke!', '#c8c0b8', false, true);
+  for (const ref of victims(g, (x, y) => inSmoke(S, x, y))) caught(g, ref, m, 'smoke');
+}
+
+/** The bank chokes whoever stands in it, every SMOKE_TICK. */
+function choke(g: Game, m: Monster, S: Smoke) {
+  if (g.now < (m.chokeAt ?? 0)) return;
+  m.chokeAt = g.now + SMOKE_TICK;
+  const dmg = m.dmg * SMOKE_MUL;
+  for (const ref of victims(g, (x, y) => inSmoke(S, x, y))) g.monsterStrike(m, ref, dmg, false);
+}
+
+// ---- split
+/** A split kind's halves (made once per kind): smaller, weaker, no trophies, never splitting again. */
+const HALVES = new WeakMap<MonsterDef, MonsterDef>();
+export function halfDef(def: MonsterDef): MonsterDef {
+  let h = HALVES.get(def);
+  if (!h) HALVES.set(def, (h = { ...def, name: `Lesser ${def.name}`, hpMul: def.hpMul * SPLIT_HP, dmgMul: def.dmgMul * SPLIT_DMG, size: (def.size ?? 1) * SPLIT_SIZE, drops: [] }));
+  return h;
+}
+
+function splitTick(g: Game, m: Monster): boolean {
+  if (m.half) {
+    if (m.formUntil !== undefined) {
+      // still forming out of the shards: no step, no blow
+      if (g.now < m.formUntil) return true;
+      m.formUntil = undefined;
+    }
+    if (m.target) {
+      m.meltAt = undefined;
+      return false;
+    }
+    // nobody left to fight: it melts away (no spoils: nobody slew it)
+    m.meltAt ??= g.now + SPLIT_MELT;
+    if (g.now < m.meltAt) return false;
+    m.dead = true;
+    g.addFx('shatter', m.x, m.y, m.color + m.accent);
+    return true;
+  }
+  const low = m.hp < m.maxHp * SPLIT_WARN;
+  if (low && !m.cracked && m.target && m.hp > 0) g.float(m.x, m.y - 1.1 * m.size, 'cracks…', '#bfe0ff', false, true);
+  m.cracked = low;
+  return false;
+}
+
+/**
+ * Slain, it bursts into two halves (hook from Game.killMonster): one to each side of the line to its killer, forming
+ * for SPLIT_FORM, then going for its killer (or whoever it was fighting). They answer to its haunt.
+ */
+export function splitApart(g: Game, m: Monster, killer: Ref) {
+  const quarry = g.posOf(killer) ? killer : m.target && g.posOf(m.target) ? m.target : null;
+  const t = quarry ? g.posOf(quarry) : null;
+  let ux = m.face || 1;
+  let uy = 0;
+  if (t) {
+    const d = dist(m.x, m.y, t.x, t.y);
+    if (d > 0.05) {
+      ux = (t.x - m.x) / d;
+      uy = (t.y - m.y) / d;
+    }
+  }
+  const def = halfDef(m.def);
+  const base = monsterStats(m.level, m.def);
+  g.addFx('shatter', m.x, m.y, m.color + m.accent);
+  for (const s of [1, -1]) {
+    let x = m.x - uy * s * 0.55;
+    let y = m.y + ux * s * 0.55;
+    if (!g.world.walkable(Math.floor(x), Math.floor(y)) || g.world.safeAt(x, y)) {
+      x = m.x;
+      y = m.y;
+    }
+    const h = g.spawnLoose(def, m.level, x, y);
+    h.half = true;
+    h.xp = Math.round(base.xp * SPLIT_REWARD);
+    h.gold = Math.round(base.gold * SPLIT_REWARD);
+    h.homeX = h.wx = m.homeX;
+    h.homeY = h.wy = m.homeY;
+    h.target = quarry;
+    h.formUntil = g.now + SPLIT_FORM;
+    h.atkTimer = SPLIT_FORM + 0.4;
+    h.face = s;
+  }
+  if (killer === 'player') g.float(m.x, m.y - 1.1 * m.size, 'It splits!', '#bfe0ff', true);
+  else caught(g, killer, m, 'split');
+}
+
+// ---- holding off (the player's auto-attack and adventurers)
+/**
+ * Should a fighter at (x, y), out of reach of `m`, hold its ground rather than close in? While a siltcoil churns (its
+ * whirl would drag them to its jaws), and while a sootshell sulks in its own smoke with the fighter outside the bank
+ * (it has to come out).
+ */
+export function holdOff(g: Game, m: Monster, x: number, y: number): boolean {
+  if (m.dragOff !== undefined) return true;
+  const S = m.smoke;
+  return !!S && smokeLive(g.now, S) && inSmoke(S, m.x, m.y) && !inSmoke(S, x, y);
 }
 
 // ---- reading the ground (adventurers and companions)
@@ -1201,6 +1536,30 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
       const r = rootRadius(m) + 0.3;
       if (dist(who.x, who.y, m.x, m.y) < r && noticed(who.id, m.id, m.rootOff, wits)) {
         push(m.x, m.y, r);
+        near = m;
+      }
+    }
+    // Monsters 7: a siltcoil's whirl (out, away from its jaws), a sootshell's breath and its bank of smoke (well clear
+    // of the bank while its maker still sulks inside: it has to come out)
+    if (m.dragOff !== undefined) {
+      const r = dragRadius(m) + 0.2;
+      if (dist(who.x, who.y, m.x, m.y) < r && noticed(who.id, m.id, m.dragOff, wits)) {
+        push(m.x, m.y, r);
+        near = m;
+      }
+    }
+    if (m.smokeOff !== undefined) {
+      const r = smokeRadius(m) + 0.25;
+      if (dist(who.x, who.y, m.x, m.y) < r && noticed(who.id, m.id, m.smokeOff, wits)) {
+        push(m.x, m.y, r);
+        near = m;
+      }
+    }
+    const S = m.smoke;
+    if (S && now - S.at < SMOKE_LIFE - 0.5) {
+      const r = S.r + 0.25 + (inSmoke(S, m.x, m.y) ? SMOKE_CLEAR : 0);
+      if (dist(who.x, who.y, S.x, S.y) < r && noticed(who.id, m.id, S.at, wits)) {
+        push(S.x, S.y, r);
         near = m;
       }
     }

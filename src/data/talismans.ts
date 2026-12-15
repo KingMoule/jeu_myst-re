@@ -41,6 +41,8 @@ export const TALISMANS: TalismanDef[] = [
   // Talismanry 2: trophies of the strong carve a stronger virtue (elites drop the fang, bosses the horn)
   { id: 'tal_fangsworn', name: 'Fangsworn Band', base: 'ring', level: 24, tier: 3, xp: 300, inputs: [{ id: 'champion_fang', qty: 1 }, { id: 'essence', qty: 2 }, { id: 'ore_iron', qty: 1 }], virtue: 'crit', mul: 1.3, trophy: 'A champion\'s fang sealed in dim essence: it remembers exactly where to bite.' },
   { id: 'tal_tyrantstorc', name: "Tyrant's Torc", base: 'amulet', level: 40, tier: 4, xp: 640, inputs: [{ id: 'tyrant_horn', qty: 1 }, { id: 'champion_fang', qty: 1 }, { id: 'ore_star', qty: 1 }], virtue: 'magicFind', mul: 1.5, trophy: 'A tyrant\'s horn bent round a champion\'s fang: the world still offers it tribute.' },
+  // Monsters 7: a Siltcoil's shed skin from the Mirefen (appended: pattern ids are content ids)
+  { id: 'tal_coilgrip', name: 'Coilgrip Band', base: 'ring', level: 18, tier: 2, xp: 190, inputs: [{ id: 'coil_skin', qty: 3 }, { id: 'ore_iron', qty: 1 }], virtue: 'atkSpeed', trophy: 'Siltcoil skin wound three times round raw iron: your hand strikes again before the last blow lands.' },
 ];
 /** Trophies of the strong (Talismanry 2): an elite's fang, a boss's horn. Material ids are content ids. */
 export const ELITE_FANG = 'champion_fang';

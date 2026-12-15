@@ -25,7 +25,7 @@ describe('herbalism & alchemy', () => {
     expect(HERBS.map((h) => h.tier).sort()).toEqual([1, 2, 3, 4]);
     for (const h of HERBS) expect(MAT[h.yields]).toBeTruthy();
     const brews = RECIPES.filter((r) => r.station === 'alembic' && !r.patron);
-    expect(brews.filter((r) => !r.id.startsWith('brew_sn_')).length).toBe(19); // + gravenscript (ruinwalks), pepperfire, rootmend (cultivation), quillguard/emberhide/owlsight/tracker/hushwing (trapping), webmend (monsters 6); seasonal brews in seasons.test.ts
+    expect(brews.filter((r) => !r.id.startsWith('brew_sn_')).length).toBe(20); // + gravenscript (ruinwalks), pepperfire, rootmend (cultivation), quillguard/emberhide/owlsight/tracker/hushwing (trapping), webmend (monsters 6), scutehide (monsters 7); seasonal brews in seasons.test.ts
     for (const r of brews) {
       expect(r.skill).toBe('alchemy');
       for (const i of r.inputs) expect(MAT[i.id]).toBeTruthy();

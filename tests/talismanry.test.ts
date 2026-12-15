@@ -17,7 +17,7 @@ import { TOWN_R, TOWN_X, TOWN_Y, World } from '../src/game/world';
 import { lodgeIntroHtml, talismanRowHtml, talismanTipHtml } from '../src/ui/lodge';
 
 const SEED = 4411;
-const TROPHIES = new Set(['hide', 'essence', 'cinder', 'frost_shard', 'kite_pinion', 'champion_fang', 'tyrant_horn']); // + Monsters 6's pinion (the Kitewing Charm)
+const TROPHIES = new Set(['hide', 'essence', 'cinder', 'frost_shard', 'kite_pinion', 'champion_fang', 'tyrant_horn', 'coil_skin']); // + Monsters 6's pinion (the Kitewing Charm), Monsters 7's siltcoil skin (the Coilgrip Band)
 
 /** Every talisman the realm holds: worn by adventurers, or listed on the post. */
 function realmTalismans(g: Game): Item[] {

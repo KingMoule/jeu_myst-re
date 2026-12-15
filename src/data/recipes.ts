@@ -145,6 +145,9 @@ for (const p of PACKS) RECIPES.push({ id: p.id, station: 'tannery', skill: 'leat
 
 // Monsters 6: Mossweaver silk from the Greenwood's thickets, steeped with dawnpetal into a salve that knits wounds mid-fight.
 RECIPES.push({ id: 'brew_webmend', station: 'alembic', skill: 'alchemy', level: 8, xp: 50, time: 2.4, inputs: [{ id: 'weaver_silk', qty: 2 }, { id: 'herb_dawnpetal', qty: 1 }], outMat: { id: 'pot_webmend', qty: 1 }, name: 'Steep a webmend salve' });
+// Monsters 7: Sootshell scutes from the Ashen Reach, rendered down with emberthistle: a second way to the emberhide salve
+// (the trappers' fox pelts stay the first; the hunters of the Reach bring the shells).
+RECIPES.push({ id: 'brew_scutehide', station: 'alembic', skill: 'alchemy', level: 34, xp: 175, time: 2.8, inputs: [{ id: 'soot_scute', qty: 2 }, { id: 'herb_emberthistle', qty: 1 }], outMat: { id: 'pot_emberhide', qty: 1 }, name: 'Render a scute emberhide salve' });
 
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 

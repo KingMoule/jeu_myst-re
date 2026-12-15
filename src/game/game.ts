@@ -29,7 +29,7 @@ import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
 import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, attuneOnHurt, attuneOnKill, gatherTuning, monsterSlowMul, nextTierFind, onTechnique, playerGatherSet, techniqueTuning } from './attune';
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
-import { aloft, ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, biteMul, burrowed, darting, dropBoulder, initBehavior, inHurlLane, inLeapMark, leaping, moveMul, rootRadius, skyLift } from './behaviors';
+import { SPLIT_GEAR, aloft, ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, biteMul, burrowed, darting, dropBoulder, holdOff, initBehavior, inHurlLane, inLeapMark, leaping, moveMul, rootRadius, skyLift, splitApart } from './behaviors';
 import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
 import { PLACE_REACH, onPlaceFoeDeath, placeAt, placesTick, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
@@ -144,6 +144,29 @@ export interface Monster {
   rootOff?: number;
   rootHeld?: Ref[];
   rootUntil?: number;
+  /**
+   * Monsters 7 (runtime only): a siltcoil's next whirl and when its jaws snap; a sootshell's next breath, when it
+   * belches, its bank of smoke and the bank's next choke; a hoarwisp cracked (badly hurt, about to split), and on one
+   * of its halves: that it is one, when it has formed, when it melts away with nobody left to fight.
+   */
+  dragAt?: number;
+  dragOff?: number;
+  smokeAt?: number;
+  smokeOff?: number;
+  smoke?: Smoke;
+  chokeAt?: number;
+  cracked?: boolean;
+  half?: boolean;
+  formUntil?: number;
+  meltAt?: number;
+}
+
+/** A sootshell's bank of smoke (behaviors.ts): it chokes whoever stands in it, and hides its maker, until it thins. */
+export interface Smoke {
+  x: number;
+  y: number;
+  at: number;
+  r: number;
 }
 
 /** A weaver's web on the ground (behaviors.ts): it slows whoever stands in it until it blows away. */
@@ -654,6 +677,8 @@ export class Game {
     m.dead = true;
     this.addFx('death', m.x, m.y, m.color);
     if (m.hurl) dropBoulder(this, m);
+    // a hoarwisp bursts into its two halves (Monsters 7); its own rewards go out as usual below
+    if (m.def.behavior === 'split' && !m.half) splitApart(this, m, killer);
     if (m.contrib.has('player')) this.emit('sfx', 'kill');
     if (m.spawner >= 0) {
       const sp = this.world.spawners[m.spawner];
@@ -686,7 +711,8 @@ export class Game {
     this.dropLoot(m.x, m.y, null, gold); // counted in the ledger when picked up
     for (const d of m.def.drops) if (this.r.chance(d.chance)) this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
     // gear drops
-    const dropChance = m.boss ? 1 : 0.16 + (m.def.aggro ? 0.04 : 0);
+    // (a hoarwisp's half rolls for gear less often: a whole one already did)
+    const dropChance = m.boss ? 1 : (0.16 + (m.def.aggro ? 0.04 : 0)) * (m.half ? SPLIT_GEAR : 1);
     const n = m.boss ? 3 : 1;
     for (let i = 0; i < n; i++) {
       if (!this.r.chance(dropChance)) continue;
@@ -1619,9 +1645,9 @@ export class Game {
         if (aloft(m)) {
           // up in the air out of reach (Monsters 6): wait for it to come down rather than chase its shadow
           if (!this.keys.x && !this.keys.y) this.path = [];
-        } else if (d > reach && (darting(m) || (leaping(m) && !inLeapMark(this, p.x, p.y)) || (m.hurl && m.hurl.at < 1.2 && !inHurlLane(this, p.x, p.y, 0.3)) || (m.rootOff !== undefined && d > rootRadius(m)))) {
+        } else if (d > reach && (darting(m) || (leaping(m) && !inLeapMark(this, p.x, p.y)) || (m.hurl && m.hurl.at < 1.2 && !inHurlLane(this, p.x, p.y, 0.3)) || (m.rootOff !== undefined && d > rootRadius(m)) || holdOff(this, m, p.x, p.y))) {
           // it is coming down (or round) to us, or about to send a boulder from its feet: out of its mark or lane,
-          // hold the ground rather than walk back in
+          // hold the ground rather than walk back in (Monsters 7: nor into a whirl of silt, nor into a bank of smoke)
           if (!this.keys.x && !this.keys.y) this.path = [];
         } else if (d > reach) {
           if (!this.path.length || this.r.chance(0.08)) {

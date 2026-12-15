@@ -5,7 +5,7 @@ import { ELITE_CHANCE, ELITE_KILL_LINES, ELITE_LOOT, ELITE_MIN_LEVEL } from '../
 import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
-import { MONSTER, MONSTERS, NESTS, NEST_SHARE, RIFT_BOSSES, ZONES, monsterStats } from '../data/monsters';
+import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
 import type { Game, Monster } from './game';
@@ -27,7 +27,7 @@ import { worldBossCall, worldBossCoarse } from './worldboss';
 import { caravanCall, caravanCoarse } from './caravans';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
-import { aloft, moveMul, rootRadius, sidestep } from './behaviors';
+import { SPLIT_GEAR, aloft, holdOff, moveMul, rootRadius, sidestep, type Catch } from './behaviors';
 import { huntersTick, riftRally } from './hunters';
 import { travelCoarse, travelTick } from './travel';
 import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
@@ -128,9 +128,10 @@ const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS]);
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
 /**
  * Goods a new adventurer starts with no rolled opinion of (believed at base value, the market's drift soon moves it):
- * the above, and what came after (Monsters 6's pinions, silk and salve; Talismanry 2's fang and horn), so the realm's starting rolls stay as they were.
+ * the above, and what came after (Monsters 6's pinions, silk and salve; Talismanry 2's fang and horn; Monsters 7's skin and
+ * scute), so the realm's starting rolls stay as they were.
  */
-const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend', 'champion_fang', 'tyrant_horn']);
+const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend', 'champion_fang', 'tyrant_horn', 'coil_skin', 'soot_scute']);
 const MAT_SEASONAL = MATERIALS.map((m) => SEASONAL_GOODS.has(m.id));
 /**
  * Every belief drifts a tenth of the way toward its market target (tradeAtPost). clampBelief is inlined with its bounds
@@ -491,6 +492,8 @@ function stillKnown(a: AgentState, c: KnownRecipes): boolean {
   for (let j = 0; j < PATRON_RECIPES.length; j++) if ((agentKnowsRecipe(a, PATRON_RECIPES[j]) ? 1 : 0) !== c.key[n + j]) return false;
   return true;
 }
+/** The chat line an adventurer caught by a nesting kind's trick says (Sim.caught; Monsters 6 and 7). */
+const CAUGHT_CHAT: Record<Catch, keyof typeof CHAT> = { swoop: 'swooped', web: 'webbed', root: 'rooted', drag: 'dragged', smoke: 'smoked', split: 'splitwisp' };
 /** Perf 3e: the monsters an offline fighter of a combat level picks from (static data, memoised per level). */
 const ZONE_MONSTERS: (typeof MONSTERS)[] = [];
 function zoneMonstersFor(cl: number): typeof MONSTERS {
@@ -801,10 +804,10 @@ export class Sim {
    * Monsters 6: a Greenwood nester really caught an online adventurer (a dive, a web, roots: behaviors.ts); now and
    * then they say so (the usual chat pacing keeps it rare).
    */
-  caught(id: string, m: Monster, how: 'swoop' | 'web' | 'root') {
+  caught(id: string, m: Monster, how: Catch) {
     const a = this.byId(id);
     if (!a || !a.online || this.quiet || !this.r.chance(0.3)) return;
-    this.chat(a, how === 'swoop' ? 'swooped' : how === 'web' ? 'webbed' : 'rooted', { mob: m.def.name });
+    this.chat(a, CAUGHT_CHAT[how], { mob: m.def.name });
   }
 
   // ---------------------------------------------------------------- chat
@@ -931,7 +934,8 @@ export class Sim {
   onAgentKill(id: string, m: Monster) {
     const a = this.byId(id);
     if (!a) return;
-    this.rewardAgentKill(a, m.level, m.xp, m.gold, m.def.drops, m.name, m.boss);
+    // (a hoarwisp's half rolls for gear less often: the whole one already did)
+    this.rewardAgentKill(a, m.level, m.xp, m.gold, m.def.drops, m.name, m.boss, m.half ? SPLIT_GEAR : 1);
     if (m.elite) this.onAgentEliteKill(a, m);
   }
 
@@ -950,7 +954,7 @@ export class Sim {
     this.g.say(a.name, line, 'world');
   }
 
-  rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false) {
+  rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false, gearMul = 1) {
     a.kills++;
     if ((a.gear.weapon && wearItem(a.gear.weapon, KILL_WEAR)) || wearRandom(this.r, a.gear, HIT_WEAR * 3)) this.restat(a);
     this.addXp(a, 'combat', xp);
@@ -967,7 +971,7 @@ export class Sim {
       if (win === a.id) a.bag[d.id] = (a.bag[d.id] ?? 0) + q;
       else this.g.giveMat(win, d.id, q);
     }
-    if (this.r.chance(boss ? 1 : 0.18)) {
+    if (this.r.chance(boss ? 1 : 0.18 * gearMul)) {
       const st = this.stats(a);
       const it = randomDrop(this.r, level, st.magicFind, boss ? 1.5 : 0);
       if (it.rarity > a.bestDrop) a.bestDrop = it.rarity;
@@ -1793,7 +1797,8 @@ export class Sim {
     }
     // Monsters 6: a swooper up in the air, or a snagroot's roots creeping in with them outside the ring: hold the
     // ground and wait (no chasing a shadow, no walking back into the ring)
-    if (aloft(m) || (m.rootOff !== undefined && d > reach && d > rootRadius(m))) {
+    // (Monsters 7: nor walk into a siltcoil's whirl, nor into the smoke a sootshell sulks in: it has to come out)
+    if (aloft(m) || (m.rootOff !== undefined && d > reach && d > rootRadius(m)) || (d > reach && holdOff(this.g, m, a.x, a.y))) {
       rt.path = [];
       return;
     }
@@ -2441,9 +2446,10 @@ export class Sim {
       const zoneMonsters = zoneMonstersFor(cl);
       let def = zoneMonsters.length ? zoneMonsters[zoneMonsters.length - 1 - this.r.int(0, Math.min(2, zoneMonsters.length - 1))] : MONSTERS[0];
       const ml = Math.max(1, Math.min(cl + 1, ZONES[def.zone].maxLevel));
-      // Monsters 6: some of the zone's kills fall on its nesting kinds (their own haunts, about a fifth of the wood's)
+      // Monsters 6: some of the zone's kills fall on its nesting kinds (their own haunts, about a fifth of the wood's;
+      // Monsters 7: an eighth or so out in the other zones, where their haunts are fewer among more)
       const nk = nestKindsFor(def.zone, ml);
-      if (nk.length && this.r.chance(NEST_SHARE)) def = nk[this.r.int(0, nk.length - 1)];
+      if (nk.length && this.r.chance(nestShare(def.zone))) def = nk[this.r.int(0, nk.length - 1)];
       const ms = monsterStats(ml, def);
       const ttk = ms.hp / Math.max(1, st.dmg / st.atkInterval) + 6; // + walking
       const kills = Math.max(0, Math.floor((dt / ttk) * this.r.range(0.6, 1)));

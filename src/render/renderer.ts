@@ -2,8 +2,9 @@ import { hash2 } from '../core/rng';
 import { agentTitle, playerTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import type { Fx, Game, Monster } from '../game/game';
-import { burrowed, emberBurning, hazardMonsters, heaveWindup, leapHeight, leapWindup, MEND_CAST, mendTarget, rootWindup, skyLift, swoopWindup, webWindup, winded } from '../game/behaviors';
-import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor } from './hazards';
+import { burrowed, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, swoopWindup, webWindup, winded } from '../game/behaviors';
+import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
+import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
@@ -258,6 +259,12 @@ const SLAM_DUST = { n: 18, speed: 2.4, up: 2.6, life: 0.7, size: 0.085 };
 /** A hurler's boulder breaking up (3D): chunks of it, and a little dust off the ground. */
 const CRUMBLE_CHUNKS = { n: 14, speed: 2.2, up: 2.8, life: 0.8, size: 0.11 };
 const CRUMBLE_DUST = { n: 8, speed: 1.4, up: 1.2, life: 0.55, size: 0.07 };
+/** Monsters 7 (3D): silt motes swirling in a siltcoil's whirl, and puffs rising off a bank of smoke, per second. */
+const WHIRL_MOTES = 16;
+const SMOKE_MOTES = 7;
+/** A hoarwisp splitting (3D): splinters of rime flung out; a sootshell's belch: a burst of soot. */
+const SHATTER_SHARDS = { n: 16, speed: 2.6, up: 2.4, life: 0.7, size: 0.07, glow: 1.3 };
+const PUFF_SOOT = { n: 14, speed: 1.6, up: 1.1, life: 0.9, size: 0.12, grav: -0.6 };
 const ARROW_VOX: VoxelOpts = { maxHalf: 1, ao: false };
 const CHUNK = 16; // tiles per chunk
 
@@ -482,6 +489,9 @@ export class Renderer implements Host3D {
   private fxEcho = new WeakSet<object>();
   private plateTint = new Color();
   private crouchTint = new Color();
+  /** Monsters 7 (3D): silt and smoke mote colours. */
+  private siltCols = [new Color(SILT), new Color(SILT_DARK), new Color(lerpHex(SILT, '#ffffff', 0.3))];
+  private smokeCols = [new Color(SOOT), new Color(SMOKE_GREY), new Color(lerpHex(SMOKE_GREY, SOOT, 0.5))];
   private emberCols = new Map<string, Color[]>();
   private dustCols = new Map<string, Color>();
   /** This frame's dt (emitters in the drawables run at a steady rate). */
@@ -1418,9 +1428,9 @@ export class Renderer implements Host3D {
           this.burst3d(f.kind, f.x, f.y, f.tag);
         }
         if (this.behaviorFx3d(f, fresh, inView(f.x, f.y))) continue;
-        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit' || f.kind === 'crumble') continue;
+        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit' || f.kind === 'crumble' || f.kind === 'shatter') continue;
         // rings that run along the ground are ground marks: feet and walls cover them
-        if (f.kind === 'sweep' || f.kind === 'quake') {
+        if (f.kind === 'sweep' || f.kind === 'quake' || f.kind === 'puff') {
           this.onGround(() => this.drawFx(f.kind, f.x, f.y, f.t, f.tag));
           continue;
         }
@@ -1479,6 +1489,12 @@ export class Renderer implements Host3D {
     if (this.pick.kind === 'ally' && this.hot) {
       const a = this.hot as AgentState;
       this.badge(`${activityText(g, a)} · click for their profile`, a.x, a.y + 0.62, '#cfe8d8');
+    }
+    // a hovered monster with a trick of its own: how to read it, under its feet (Monsters 7; not while it hides)
+    if (this.pick.kind === 'foe' && this.hot) {
+      const m = this.hot as Monster;
+      const hint = m.half ? HALF_HINT : m.def.behavior && !m.boss ? BEHAVIOR_HINTS[m.def.behavior] : undefined;
+      if (hint && !m.dead && !m.lurk && !burrowed(m)) this.badge(hint, m.x, m.y + 0.62, '#e8c8b8');
     }
     this.placeOverlays(inView);
     // old-realm ruins: searchable once a realm day
@@ -2676,10 +2692,28 @@ export class Renderer implements Host3D {
     // a leaper in the air rides its arc (its shade stays on the ground); crouched over its mark, it shivers and glows
     // (as does a kite hanging over its mark, a weaver rearing to spit and a snagroot drawing in its roots)
     const jump = (m.leapOff !== undefined ? leapHeight(now, m) : 0) + sky;
+    // (Monsters 7: a siltcoil churning its whirl and a sootshell drawing its breath glow and shiver too)
     const crouch =
-      m.leapOff !== undefined ? leapWindup(now, m) : m.hurl ? heaveWindup(now, m) : m.swoopOff !== undefined ? swoopWindup(now, m) : m.webOff !== undefined ? webWindup(now, m) : m.rootOff !== undefined ? rootWindup(now, m) : -1;
+      m.leapOff !== undefined
+        ? leapWindup(now, m)
+        : m.hurl
+          ? heaveWindup(now, m)
+          : m.swoopOff !== undefined
+            ? swoopWindup(now, m)
+            : m.webOff !== undefined
+              ? webWindup(now, m)
+              : m.rootOff !== undefined
+                ? rootWindup(now, m)
+                : m.dragOff !== undefined
+                  ? dragWindup(now, m)
+                  : m.smokeOff !== undefined
+                    ? smokeWindup(now, m)
+                    : -1;
     const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump + (sky > 0 && !diving ? Math.sin(this.t * 5 + m.id) * 0.05 : 0);
-    const bob = !this.three && m.def.shape === 'wraith' && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
+    const bob = !this.three && (m.def.shape === 'wraith' || m.def.shape === 'wisp') && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
+    // a hoarwisp's half still forming out of the shards: it grows into its size (Monsters 7)
+    const form = m.formUntil !== undefined ? Math.max(0, Math.min(1, 1 - (m.formUntil - now) / SPLIT_FORM)) : 1;
+    const size = m.size * (0.45 + 0.55 * form);
     // a sleeping snagroot is just a stump (frame 2): no tag, no bar, full colour; a careful eye may spot it
     const spr = monsterSprite(m.def.shape, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : frame, m.face < 0);
     if (m.lurk && m.def.behavior === 'root') {
@@ -2716,12 +2750,25 @@ export class Renderer implements Host3D {
       const k = crouchGlow(crouch);
       tint = this.crouchTint.setRGB(1 + k * 0.9, 1 + k * 0.45, 1 + k * 0.1);
     }
+    // a cracked hoarwisp flickers cold and bright: it is about to split (Monsters 7)
+    const crack = m.cracked && !m.half ? 0.5 + 0.5 * Math.sin(this.t * 9 + m.id) : 0;
+    if (this.three && crack > 0 && m.flash <= 0) tint = this.crouchTint.setRGB(1 + crack * 0.35, 1 + crack * 0.6, 1 + crack * 0.9);
     let [lx, ly] = frozen ? [0, 0] : this.monsterLunge(m);
     lx += crouchShiver(this.t, crouch);
     this.hl = this.hlFor(m);
-    if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, sky > 0 ? skyShade(sky, m.size, this.shadeTmp) : hoverShade(lift, m.size, this.shadeTmp));
-    this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, m.size, 1, tint, undefined, lift);
+    if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, sky > 0 ? skyShade(sky, m.size, this.shadeTmp) : hoverShade(lift, size, this.shadeTmp));
+    this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, size, form < 1 ? 0.55 + 0.45 * form : 1, tint, undefined, lift);
     this.seen(m, spr, kx);
+    if (crack > 0 && !this.three && m.flash <= 0) {
+      // classic 2D: the cold flicker added over the sprite
+      const z = this.zoom * size;
+      const [sx, sy] = this.worldToScreen(m.x + lx + kx, m.y + 0.05 + bob + ly + ky, lift);
+      this.ctx.globalCompositeOperation = 'lighter';
+      this.ctx.globalAlpha = 0.35 * crack;
+      this.ctx.drawImage(spr, sx - (spr.width * z) / 2, sy - spr.height * z, spr.width * z, spr.height * z);
+      this.ctx.globalAlpha = 1;
+      this.ctx.globalCompositeOperation = 'source-over';
+    }
     // a hurler heaving its boulder holds it overhead (once thrown, the boulder is drawn on its own: drawBoulder)
     if (crouch >= 0 && m.hurl) this.drawBoulder(m, lx + kx);
     this.hl = 0;
@@ -3164,6 +3211,34 @@ export class Renderer implements Host3D {
         three.mote(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r * 0.7, 0.04, (Math.random() - 0.5) * 0.25, 0.7 + Math.random() * 0.6, (Math.random() - 0.5) * 0.2, cols[Math.floor(Math.random() * 3)], 0.55 + Math.random() * 0.3, 0.05, -0.6, 1.5);
       }
     }
+    // Monsters 7: silt swirling in toward a siltcoil's jaws; puffs of smoke rising off a sootshell's bank
+    const q = moteRate(three.quality) * this.frameDt;
+    for (const m of list) {
+      if (m.dragOff !== undefined && inView(m.x, m.y)) {
+        const R = dragRadius(m);
+        const J = jawRadius(m);
+        for (let n = WHIRL_MOTES * q; n > 0; n--) {
+          if (n < 1 && Math.random() >= n) break;
+          const a = Math.random() * Math.PI * 2;
+          const r = J + Math.random() * (R - J);
+          const spin = m.id % 2 ? 1 : -1;
+          // tangent (the whirl turning) plus a pull inward
+          const vx = -Math.sin(a) * spin * 1.4 - Math.cos(a) * 0.9;
+          const vz = Math.cos(a) * spin * 1.4 - Math.sin(a) * 0.9;
+          three.mote(m.x + Math.cos(a) * r, m.y + Math.sin(a) * r, 0.05, vx, 0.25 + Math.random() * 0.3, vz, this.siltCols[Math.floor(Math.random() * 3)], 0.6, 0.06, 0.6, 1);
+        }
+      }
+      const S = m.smoke;
+      if (S && smokeLive(g.now, S) && inView(S.x, S.y)) {
+        const look = smokeLook(g.now - S.at);
+        for (let n = SMOKE_MOTES * q * look.a; n > 0; n--) {
+          if (n < 1 && Math.random() >= n) break;
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * S.r * look.r * 0.9;
+          three.mote(S.x + Math.cos(a) * r, S.y + Math.sin(a) * r, 0.15, (Math.random() - 0.5) * 0.3, 0.35 + Math.random() * 0.35, (Math.random() - 0.5) * 0.3, this.smokeCols[Math.floor(Math.random() * 3)], 1.2 + Math.random() * 0.6, 0.16, -0.15, 0.7);
+        }
+      }
+    }
   }
 
   /**
@@ -3290,6 +3365,14 @@ export class Renderer implements Host3D {
       const t = this.g.world.tile(Math.floor(x), Math.floor(y));
       const c = floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#8a7552';
       t3.burst(x, y, 0.06, [c, lerpHex(c, '#ffffff', 0.35)], CRUMBLE_DUST);
+    } else if (kind === 'shatter') {
+      // a hoarwisp splits (or a half melts): splinters of rime in its colours (tag: body then core colour)
+      const body = tag?.slice(0, 7) || '#dceeff';
+      const core = tag?.slice(7, 14) || body;
+      t3.burst(x, y, 0.55, [body, lerpHex(body, '#ffffff', 0.5), core, lerpHex(core, '#ffffff', 0.4)], SHATTER_SHARDS, true);
+    } else if (kind === 'puff') {
+      // a sootshell belches: a burst of soot rolling out low over the ground
+      t3.burst(x, y, 0.3, [SOOT, SMOKE_GREY, lerpHex(SMOKE_GREY, '#ffffff', 0.25), '#ff8a3d'], PUFF_SOOT, false, false);
     } else if (kind === 'crit') {
       // a spray of bright sparks at the blow's height (tag: the monster's size)
       const sz = Number(tag) || 1;
@@ -3447,6 +3530,30 @@ export class Renderer implements Host3D {
           ctx.fillRect(Math.round(sx + Math.cos(a) * r - d / 2), Math.round(sy - s * 0.35 + Math.sin(a) * r * 0.6 + s * k * k * 0.6 - d / 2), d, d);
         }
         ctx.globalAlpha = 1;
+        break;
+      }
+      case 'shatter': {
+        // a hoarwisp splits (classic 2D): splinters of rime flung out and falling (tag: body then core colour)
+        const body = tag?.slice(0, 7) || '#dceeff';
+        const core = tag?.slice(7, 14) || body;
+        const d = Math.max(2, Math.round(s * 0.08));
+        ctx.globalAlpha = Math.max(0, 1 - k);
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2 + 0.2;
+          const r = s * (0.2 + k * 0.9) * (i % 3 ? 1 : 0.6);
+          ctx.fillStyle = i % 3 === 0 ? core : i % 2 ? body : '#ffffff';
+          ctx.fillRect(Math.round(sx + Math.cos(a) * r - d / 2), Math.round(sy - s * 0.55 + Math.sin(a) * r * 0.7 + s * k * k * 0.5 - d / 2), d, d);
+        }
+        ctx.globalAlpha = 1;
+        break;
+      }
+      case 'puff': {
+        // a sootshell's belch: a ring of soot rolling out to the bank's edge (tag: its radius)
+        const r = (Number(tag) || 1.9) * (0.5 + 0.5 * k);
+        ctx.fillStyle = `rgba(62,56,52,${0.45 * (1 - k)})`;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, s * r, this.decalMode ? this.groundRy(x, y, sy, r) : s * r * 0.46, 0, 0, Math.PI * 2);
+        ctx.fill();
         break;
       }
       case 'dig':
