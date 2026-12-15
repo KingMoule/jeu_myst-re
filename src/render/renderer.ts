@@ -17,7 +17,7 @@ import { floorPalette, nearAt } from '../game/dungeon';
 import { itemColor } from '../game/sets';
 import { drawFieldSoil, fieldDrawables } from './field';
 import { warrenDrawables } from './trapping';
-import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, type HoverHit, type HoverKind } from './hover';
+import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRingRect, type HoverHit, type HoverKind } from './hover';
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
@@ -914,6 +914,9 @@ export class Renderer implements Host3D {
     if (delveAnchors(g).some(([x, y]) => inView(x, y))) this.onGround((ctx, s) => delveGround(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, !three, inView));
 
     this.hoverPick();
+    // a station under the cursor: a soft ring traced on the ground around its house (the click walks there and opens it)
+    const hs = !g.delve && this.pick.kind === 'friend' && this.hot && 'bx' in this.hot ? (this.hot as Station) : null;
+    if (hs) this.onGround((ctx, s) => this.stationRing(ctx, s, hs));
     // ground loot
     for (const l of g.loot) {
       if (l.x < wx0 - 1 || l.x > wx1 + 1 || l.y < wy0 - 1 || l.y > wy1 + 1) continue;
@@ -1527,6 +1530,23 @@ export class Renderer implements Host3D {
       if (r.width > 0 && r.height > 0) c.rects.push({ x: r.left - cr.left, y: r.top - cr.top, w: r.width, h: r.height });
     }
     return c.rects;
+  }
+
+  /** The hovered station's ground ring: a rounded outline around its footprint, gently pulsing, in the hover blue. */
+  private stationRing(ctx: CanvasRenderingContext2D, s: number, st: Station) {
+    const r = stationRingRect(st, !!this.three);
+    const [x0, y0] = this.worldToScreen(r.x0, r.y0);
+    const [x1, y1] = this.worldToScreen(r.x1, r.y1);
+    const pulse = 0.75 + 0.25 * Math.sin(this.t * 5);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x0, y0, x1 - x0, y1 - y0, s * 0.35);
+    ctx.fillStyle = `rgba(110,160,255,${(0.1 * pulse).toFixed(3)})`;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, s * 0.06);
+    ctx.strokeStyle = `rgba(150,190,255,${(0.75 * pulse).toFixed(3)})`;
+    ctx.stroke();
+    ctx.restore();
   }
 
   private goalRing(ctx: CanvasRenderingContext2D, s: number, gm: { x: number; y: number; a: number; kind: string }) {

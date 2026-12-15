@@ -53,7 +53,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.79.0 — Hover 3.0 (part): a model tinted past white also glows by the excess (`withTintGlow` on the sprite
   materials, instanced and batched): hover tints show on dark models, a hit flash reads at night, lantern glass glows;
   stronger after dark and below ground (`uGlowK` 0.3 → 0.7).
-- [ ] Hover 4.0: outline for station houses, hover adventurers once clicking one does something (inspect/trade/invite).
+- [x] v0.95.0 — Hover 4.0 (part): a hovered station traces a soft pulsing blue ring on the ground around its house
+  (`stationRingRect`, wider in 3D where the house hides its own footprint), in 3D and classic 2D.
+- [ ] Hover 4.1: hover adventurers once clicking one does something (inspect/trade/invite).
 - [x] v0.73.1 — QA follow-ups: overkill no longer counts toward shares; stale camp timers pruned on load.
 - [ ] Map: a larger world with new zones and landmarks (world gen may change; content IDs never).
 - [x] v0.88.0 — Landmarks 1: signposts at road forks, a ring of standing stones in every wild zone (two in the first),

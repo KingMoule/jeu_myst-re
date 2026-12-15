@@ -965,3 +965,8 @@
     herbs, crops, loot, warrens, snares, held items, banners, braziers).
   - `voxelGeometry` returns the last geometry for the same (sprite, options object) without building a key string.
   - `flushLabels` measures each text once per font (`textW`, capped at 4000 entries).
+
+## v0.95.0 — 2026-12-14 — Polish: station hover ring (local session)
+- Hover 4.0 (part). Stations were the one clickable thing with no hover feedback but the cursor. A hovered station now
+  traces a rounded, gently pulsing ring in the hover blue on the ground around its house (`Renderer.stationRing`
+  through `onGround`, so walls and feet cover it in 3D; `stationRingRect` steps out further in 3D, mostly in front).
