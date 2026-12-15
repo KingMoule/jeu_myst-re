@@ -76,6 +76,20 @@ export function leafRate(wind: number, quality: number): number {
   if (quality < 1) return 0;
   return Math.max(0, wind - 0.78) * 22 * (quality >= 2 ? 1 : 0.5);
 }
+/**
+ * Marks an object (and with `deep` all of its children) as never moving again: its matrix is composed once now instead
+ * of by three.js every frame. Only for things whose position, rotation and scale are set before this call and kept.
+ */
+export function still<T extends THREE.Object3D>(o: T, deep = false): T {
+  const f = (x: THREE.Object3D) => {
+    x.updateMatrix();
+    x.matrixAutoUpdate = false;
+  };
+  if (deep) o.traverse(f);
+  else f(o);
+  return o;
+}
+
 type Rgb = readonly [number, number, number];
 /** Oak leaves: greens with the odd yellowed one (no season known). */
 const LEAF_COLORS: readonly Rgb[] = [
@@ -616,8 +630,10 @@ export class World3D {
     this.casters.layers.set(CASTER_LAYER);
     this.casters.castShadow = true;
     this.casters.visible = false;
-    this.scene.add(this.casters);
-    this.scene.add(this.hemi, this.sun, this.sun.target, this.stations, this.torch);
+    // the scene and everything that never moves keep their matrices: three.js would recompose them every frame
+    still(this.scene);
+    this.scene.add(still(this.casters));
+    this.scene.add(this.hemi, this.sun, this.sun.target, still(this.stations), this.torch);
     const ts = this.torchSpot;
     ts.castShadow = true;
     ts.shadow.autoUpdate = false;
@@ -649,7 +665,7 @@ export class World3D {
     this.water.position.set(MAP_W / 2, WATER_Y, MAP_H / 2);
     this.water.receiveShadow = true;
     this.water.renderOrder = 1;
-    this.scene.add(this.water);
+    this.scene.add(still(this.water));
     addFoam(wm, this.foamU);
     const rg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.ripAttr = new THREE.InstancedBufferAttribute(new Float32Array(RIPPLES * 3), 3);
@@ -664,7 +680,7 @@ export class World3D {
     this.ripMesh.count = 0;
     this.ripMesh.visible = false;
     this.ripMesh.renderOrder = 1.5; // over the water, under the ground marks
-    this.scene.add(this.ripMesh);
+    this.scene.add(still(this.ripMesh));
     const dc = document.createElement('canvas');
     this.decalCtx = dc.getContext('2d')!;
     this.decalTex = new THREE.CanvasTexture(dc);
@@ -676,7 +692,7 @@ export class World3D {
     this.decalMesh.rotation.x = -Math.PI / 2;
     this.decalMesh.renderOrder = 2;
     this.scene.add(this.decalMesh);
-    this.scene.add(this.debris.mesh, this.sparks.mesh, this.mixed.mesh, this.trails.mesh, this.grass.mesh);
+    this.scene.add(still(this.debris.mesh), still(this.sparks.mesh), still(this.mixed.mesh), still(this.trails.mesh), this.grass.mesh);
   }
 
   /** Ground-layer canvas point for a world point. Its rows are squeezed like the view, so 2D ellipses keep their look. */
@@ -1061,7 +1077,7 @@ export class World3D {
     for (const [cx, cy] of want) {
       if (built++ >= (this.terrain.size ? 2 : 99)) break;
       const { mesh, caster } = this.buildChunk(cx, cy);
-      this.scene.add(mesh);
+      this.scene.add(still(mesh));
       this.terrain.set(cy * 1000 + cx, { mesh, used: this.frameNo, caster });
       if (caster) this.castersDirty = true;
     }
@@ -1121,7 +1137,7 @@ export class World3D {
     for (const st of this.world.stations) {
       const o = buildStation(st, this.host.look(st), this.host.facade(st));
       if (!o) continue;
-      this.stations.add(o);
+      this.stations.add(still(o, true));
       objs.push(o);
       const mats = new Set<THREE.Material>();
       o.traverse((x) => {
@@ -1137,7 +1153,7 @@ export class World3D {
     this.facades?.dispose();
     this.facades = atlasFronts(objs);
     this.town = new MergedTown(objs);
-    for (const m of this.town.meshes) this.stations.add(m);
+    for (const m of this.town.meshes) this.stations.add(still(m));
   }
 
   /** The shore field the foam is drawn from, for the current world (kept while below ground: the water is hidden). */
@@ -1680,7 +1696,7 @@ export class World3D {
       this.scene.remove(old.mesh);
       old.mesh.dispose();
     }
-    this.scene.add(mesh);
+    this.scene.add(still(mesh));
     const b: Batch = { mesh, n: old?.n ?? 0, idle: 0 };
     this.batches.set(geo, b);
     return b;
