@@ -27,6 +27,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.133.1 — Perf 3g: matrix sprites build their rows only on a cache miss (`fromMatrix` takes a rows builder, like a
   palette builder): the croft's thickets, the stockade's stakes, the caravan, camp fires and Stair props rebuilt their
   pixel rows every frame (busy scene at 4× throttle: 41.4 → 46 fps, render 18.6 → 17.4 ms).
+- [x] vNEXT — Perf 3h: name tags with a second line are one atlas copy instead of two; the atlas and text-width caches
+  are keyed through maps (no key string per label per frame); each adventurer keeps its own body sprites (no memo walk
+  and helm colour string per frame). Busy scene at 4× throttle: ~43–45 → ~46–51 fps. `npm run prof -- --who` takes
+  `"(anon):file.ts:line"` for anonymous functions.
+- [ ] Perf 3i: lantern light pools at night are drawn into the ground-mark canvas (~1.7% of a busy night frame): an
+  instanced glow quad in 3D instead; textW is still ~1.3% (widths could ride on the tag sprite).
 - [ ] Population 4: cap ~200 once a 3D busy view with 160 online holds 60 fps on a mid laptop (spatial hash, Perf 3g).
   Measure it with `npm run prof -- --scene busy --cpu 4` (CDP 4× CPU throttle, ~a mid laptop): v0.121 gives 41.7 fps,
   render 18.3 ms, update 1.9 ms (102 online, quality 3). The render cost is spread thin (2D label overlay ~25%:

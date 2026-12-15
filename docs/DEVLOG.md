@@ -1564,3 +1564,13 @@
   trade visits walk key lists): ~3–4% faster with an identical simhash. The ≤3.7 s goal is not reached (Perf 4b item).
 - Fix: a camper who logs off now lets go of the road camp. No save version bump. tests/gathering3.test.ts,
   tests/perf4.test.ts.
+
+## vNEXT — 2026-12-15 — Performance: Perf 3h, cheaper name tags and adventurer bodies (local session)
+- Owner priority 3 (FPS). Profiled the busy scene at 4× CPU throttle: the label pass (atlas blits, key strings, text
+  widths) and the shared sprite memo walked for every adventurer were the largest pieces left in our own code.
+- A name tag with its level line is now one pre-drawn atlas copy (same fonts, outline and spacing; the spacing is
+  rounded to whole pixels so the copies hold across a zoom). The atlas and the text widths are found through a map per
+  argument instead of a key string built per label per frame. Each adventurer keeps its four body sprites (walk frame ×
+  facing) and only asks the memo again when its colours or helm change.
+- Busy scene: ~43–45 fps → ~46–51 fps (render 17.5 → 15–16 ms). Tags compared before/after: identical.
+- Tooling: `npm run prof -- --who "(anon):sprites.ts:5"` traces an anonymous function by the line the table shows.

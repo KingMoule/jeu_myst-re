@@ -1,6 +1,7 @@
 // Profile the running game's frame (local sessions with a GPU): headless Chrome, a staged scene, the CDP CPU profiler.
 // Usage: npm run prof -- [--cpu 4] [--zoom 1.25] [--secs 6] [--warm 2.5] [--scene town|wild|night|busy] [--top 30] [--2d] [--who fnName]
-// --who: also print who calls fnName (callers' chains, weighted by fnName's samples).
+// --who: also print who calls fnName (callers' chains, weighted by fnName's samples). An anonymous function: --who "(anon):file.ts:line"
+// with the line the table shows.
 // Prints the smoothed frame stats (window.__perf) and the functions with the most self time while it ran.
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -96,7 +97,8 @@ try {
       let hit = null;
       while (id !== undefined) {
         const n = byId.get(id);
-        if (n.callFrame.functionName === who) hit = n;
+        const cf0 = n.callFrame;
+        if (cf0.functionName === who || `${cf0.functionName || '(anon)'}:${cf0.url.replace(/^.*\//, '').replace(/\?.*$/, '')}:${cf0.lineNumber + 1}` === who) hit = n;
         id = parent.get(id);
       }
       if (!hit) continue;
