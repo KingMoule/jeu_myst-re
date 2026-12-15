@@ -242,7 +242,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   instead of the 2D blue art (no more blue squares on shore slopes); calmer, less mirror-like surface.
 - [x] v0.119.0 — Water 2b: caustic light on the lakebed under clear shallows by day (pixel-grid steps); cold water in the
   Whitewold (pale icy shallows, dark slate deep): the water field is RGBA (B = cold).
-- [x] vNEXT — Water 2c: the water's light dashes take the sun's colour (warm at dusk and dawn, `glintColor`); open
+- [x] v0.119.1 — Water 2c: the water's light dashes take the sun's colour (warm at dusk and dawn, `glintColor`); open
   water past the map's edge is opaque (no seam where the lakebed ends).
 - [ ] Water 3: underground pools in the Hollow Stair (the water sheet is hidden below ground); waterfalls where a
   river drops between heights, if the map ever gets them.

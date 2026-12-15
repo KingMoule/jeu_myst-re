@@ -1188,7 +1188,7 @@
   shallows by day (not in murky water, not at night), and cold water in the Whitewold (pale icy shallows, a dark
   slate deep). The water field became RGBA (R depth, G murk, B cold; `COLD_ZONES`, `tintChannel`).
 
-## vNEXT — 2026-12-14 — Polish: Water 2c (local session)
+## v0.119.1 — 2026-12-14 — Polish: Water 2c (local session)
 - The water's light dashes follow the sun's colour (`glintColor`: the sun's hue, halfway to the cool day glint), so
   they warm up at dusk and dawn; past the map's edge, where there is no lakebed under the sheet, open water is opaque
   (no seam at the edge). Owner priority 2.
