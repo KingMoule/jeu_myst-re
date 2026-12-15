@@ -982,3 +982,11 @@
   renderer from `seasonAt(g.now)`, `leavesFor(idx)` gives each season its colours and a rate multiplier (fresh greens
   with sap-gold in the Sapwake, embers in the Cinderwane ×1.6, dull browns in the Greyrun ×1.2, a few pale dry ones
   in the Stillwhite ×0.35).
+## v0.97.1 — 2026-12-15 — QA: recent systems (cloud night session)
+- QA item. Signposts no longer land on herb patches, spawners, camps, warrens or station ground (world gen: only
+  those signposts move to their fork's next corner).
+- Warded elite camp leaders start with a shield of a fifth of their reduced health (it was ~36%, rolled before the
+  camp's health cut).
+- tests/qa-recent.test.ts: world gen on 4 seeds, an elite camp fight, an hour of adventurers aiding each other, a save
+  taken mid-aid, a fresh player → save/load → 6 hours offline. Known, harmless: one zone-4 spawner boxed in by nodes on
+  seed 123456.

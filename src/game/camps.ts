@@ -117,6 +117,8 @@ export function spawnCamp(g: Game, c: Camp): CampLive {
     applyElite(lead, mods, title);
     // the leader buffs and the elite ones stack: tone the stack down (~x3.6 HP before modifiers)
     lead.hp = lead.maxHp = Math.round(lead.maxHp * 0.55);
+    // a warded leader's shield follows the toned-down health (a fifth of it, as it regrows)
+    if (lead.elite!.shield > 0) lead.elite!.shield = Math.round(lead.maxHp * 0.2);
     lead.dmg /= 1.15;
     lead.xp = Math.round(lead.xp / 2);
     lead.gold = Math.round(lead.gold / 2);

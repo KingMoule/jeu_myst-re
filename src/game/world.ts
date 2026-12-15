@@ -345,6 +345,9 @@ export class World {
           const sy = y + dy;
           const i = this.idx(sx, sy);
           if (road(sx, sy) || this.tiles[i] === T.BRIDGE || !this.walkable(sx, sy) || this.zone[i] === 0 || this.decor.some((d) => d.x === sx && d.y === sy)) continue;
+          // never on a herb patch, a spawner, a camp, a warren or a station's ground
+          if (this.nodeAt.has(i) || this.spawners.some((p) => p.x === sx && p.y === sy) || this.camps.some((c) => c.x === sx && c.y === sy)) continue;
+          if (this.warrens.some((p) => p.x === sx && p.y === sy) || this.stations.some((st) => sx >= st.bx - 1 && sx <= st.bx + st.w && sy >= st.by - 1 && sy <= st.by + st.h + 1)) continue;
           this.decor.push({ x: sx, y: sy, kind: 'signpost', v: dx < 0 ? 1 : 0 });
           signs.push({ x, y });
           break;
