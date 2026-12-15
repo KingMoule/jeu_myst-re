@@ -136,8 +136,8 @@ export const TUFT_ART = [
 const GREYS: Record<string, number> = { a: 255, b: 204, c: 150 };
 
 /**
- * The tuft model: thin voxel blades (2 pixels deep, no contact shading: the roots are drawn dark). The bottoms are
- * dropped (the view never sees them and tufts are many); the backs stay, a mirrored tuft shows them.
+ * The tuft model: thin voxel blades (2 pixels deep, no contact or crease shading: the roots are drawn dark). The
+ * bottoms are dropped (the view never sees them and tufts are many); the backs stay, a mirrored tuft shows them.
  */
 export function tuftGeometry(): THREE.BufferGeometry {
   const h = TUFT_ART.length;
@@ -148,7 +148,7 @@ export function tuftGeometry(): THREE.BufferGeometry {
       const g = GREYS[TUFT_ART[y][x]];
       if (g !== undefined) d.set([g, g, g, 255], (y * w + x) * 4);
     }
-  const full = voxelFromPixels(d, w, h, { maxHalf: 1, ao: false });
+  const full = voxelFromPixels(d, w, h, { maxHalf: 1, ao: false, crease: false });
   const p = full.getAttribute('position');
   const n = full.getAttribute('normal');
   const c = full.getAttribute('color');
