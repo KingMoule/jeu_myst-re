@@ -156,3 +156,6 @@ export function craftedIlvl(tier: number, skillLevel: number): number {
   const base = [0, 4, 18, 33, 48][tier];
   return Math.max(1, Math.min(base + 14, base + Math.floor((skillLevel - [0, 1, 15, 30, 45][tier]) / 2)));
 }
+// Homestead 3: the croft's honey and wax (only the player keeps bees: adventurers buy the goods, never stock for them)
+RECIPES.push({ id: 'cook_honeycake', station: 'hearth', skill: 'cooking', level: 14, xp: 70, time: 2.0, inputs: [{ id: 'honeycomb', qty: 2 }, { id: 'crop_moonbarley', qty: 1 }], outMat: { id: 'food_honeycake', qty: 1 }, name: 'Bake a honeycake' });
+RECIPES.push({ id: 'brew_waxsalve', station: 'alembic', skill: 'alchemy', level: 6, xp: 26, time: 2.0, inputs: [{ id: 'beeswax', qty: 1 }, { id: 'herb_dawnpetal', qty: 2 }], outMat: { id: 'pot_heal_1', qty: 2 }, name: 'Melt a beeswax salve' });
