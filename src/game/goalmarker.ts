@@ -27,6 +27,7 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   cairn: { spot: 'gw_cairn' },
   rootgrubber: { spot: 'gw_den' },
   stair: { spot: 'stair' },
+  talisman: { station: 'lodge' },
 };
 
 /** A marked spot in the world for goals that point at no node, station or monster. */

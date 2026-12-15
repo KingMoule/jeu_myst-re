@@ -29,6 +29,8 @@ export type Rect = { x: number; y: number; w: number; h: number };
 const CHIMNEYS: Record<string, { dx: number; h: number; color: string }> = {
   forge: { dx: -0.65, h: 0.75, color: '#3a3634' },
   hearth: { dx: 0.55, h: 0.55, color: '#5a4030' },
+  // the Trophy Lodge's curing smoke
+  lodge: { dx: -0.69, h: 0.4, color: '#4a3a2a' },
 };
 
 /** The chimney of a house, with its top in three.js space (smoke rises from there), or null. */
@@ -54,10 +56,12 @@ export function houseWindows(st: Station): Rect[] {
   // the market's striped awning hangs over the top row of its panes
   const y = roofH + (st.id === 'market' ? 5 : 4);
   const h = st.id === 'market' ? 4 : 5;
-  return [
+  const panes = [
     { x: 6, y, w: 6, h },
     { x: W - 12, y, w: 6, h },
   ];
+  // the Trophy Lodge stretches a hide on a frame where its second window would be
+  return st.id === 'lodge' ? panes.slice(0, 1) : panes;
 }
 
 /** Height (screen tiles) of the top of a station's model: where its name label goes. */
@@ -284,6 +288,7 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   const ch = chimneyOf(st);
   if (ch) solid.box(0.32, R * 0.7 + ch.h, 0.32, ch.color, ch.x, Hw + R * 0.35 + ch.h / 2 + 0.05, ch.z);
   if (st.id === 'alembic') solid.add(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 10), '#b8703a', x1 - 0.7, ridge + 0.1, zm + 0.1);
+  if (st.id === 'lodge') lodgeAntlers(solid, cx, ridge, zm, L.trim);
   const merged = solid.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
   if (merged) g.add(merged);
   g.traverse((o3) => {
@@ -321,6 +326,19 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
     for (const geo of [...panes, ...halos]) geo.dispose();
   }
   return g;
+}
+
+/** A stag's skull and antlers mounted on the Trophy Lodge's ridge, facing the street. */
+function lodgeAntlers(solid: Parts, cx: number, ridge: number, zm: number, bone: string) {
+  const z = zm + 0.06;
+  solid.box(0.2, 0.15, 0.24, bone, cx, ridge + 0.1, z);
+  solid.box(0.1, 0.08, 0.14, bone, cx, ridge + 0.05, z + 0.16);
+  for (const side of [-1, 1]) {
+    // a beam sweeping out and up, a tine off it, and the tip
+    solid.add(new THREE.BoxGeometry(0.05, 0.36, 0.05).rotateZ(-side * 0.75), bone, cx + side * 0.2, ridge + 0.27, z);
+    solid.add(new THREE.BoxGeometry(0.04, 0.2, 0.04).rotateZ(side * 0.2), bone, cx + side * 0.25, ridge + 0.44, z);
+    solid.add(new THREE.BoxGeometry(0.04, 0.24, 0.04).rotateZ(-side * 0.35), bone, cx + side * 0.4, ridge + 0.47, z);
+  }
 }
 
 let haloTex: THREE.CanvasTexture | null = null;

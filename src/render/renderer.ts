@@ -280,8 +280,60 @@ const BUILDING_LOOKS: Record<string, { roof: string; wall: string; trim: string 
   board: { roof: '#5a3a22', wall: '#8a6a40', trim: '#e8d8a8' },
   contracts: { roof: '#3a2a1a', wall: '#6a4a2a', trim: '#d8b060' },
   alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
+  lodge: { roof: '#4a3a2c', wall: '#8a6844', trim: '#e8dcc0' },
   guildhall: { roof: '#4a3a66', wall: '#9a9080', trim: '#e8c860' },
 };
+
+/**
+ * The Trophy Lodge's own touches (Talismanry): a curing-smoke chimney and a stag's antlers on the roof, an antler
+ * trophy over the door, a string of carved charms beside it, and a hide stretched on a frame where the second window
+ * would be. The wall band (everything below the eaves) is also the 3D house's front.
+ */
+function drawLodgeDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number, W: number, roofH: number, bone: string) {
+  const cx = ox + W / 2;
+  const antlers = (y: number) => {
+    ctx.fillStyle = bone;
+    ctx.fillRect(cx - 2, y + 3, 4, 3);
+    ctx.fillRect(cx - 1, y + 6, 2, 1);
+    for (const [dx, dy] of [[-3, 2], [-4, 1], [-5, 0], [-6, -1], [-4, 0], [-4, -1]]) {
+      ctx.fillRect(cx + dx, y + dy, 1, 1);
+      ctx.fillRect(cx - 1 - dx, y + dy, 1, 1);
+    }
+    ctx.fillStyle = '#3a2a1a';
+    ctx.fillRect(cx - 2, y + 4, 1, 1);
+    ctx.fillRect(cx + 1, y + 4, 1, 1);
+  };
+  // roof: chimney (smoke rises from it in 3D) and the stag on the ridge
+  ctx.fillStyle = '#4a3a2a';
+  ctx.fillRect(ox + W - 14, oy - 6, 6, 10);
+  ctx.fillStyle = '#2e241a';
+  ctx.fillRect(ox + W - 15, oy - 7, 8, 2);
+  antlers(oy - 6);
+  // wall: the trophy over the door
+  antlers(oy + roofH + 2);
+  // a string of carved charms by the door
+  ctx.fillStyle = '#5a4030';
+  ctx.fillRect(cx - 9, oy + roofH + 1, 1, 9);
+  ctx.fillStyle = bone;
+  for (const y of [3, 5, 7]) ctx.fillRect(cx - 10, oy + roofH + y, 3, 1);
+  ctx.fillStyle = '#b48cff';
+  ctx.fillRect(cx - 9, oy + roofH + 10, 1, 2);
+  // a hide stretched on a frame of poles
+  const fx = ox + W - 15;
+  const fy = oy + roofH + 1;
+  ctx.fillStyle = '#4a3020';
+  ctx.fillRect(fx, fy, 11, 1);
+  ctx.fillRect(fx, fy + 11, 11, 1);
+  ctx.fillRect(fx, fy, 1, 12);
+  ctx.fillRect(fx + 10, fy, 1, 12);
+  ctx.fillStyle = '#a87a4e';
+  ctx.fillRect(fx + 2, fy + 2, 7, 8);
+  ctx.fillRect(fx + 1, fy + 4, 9, 4);
+  ctx.fillStyle = '#c89a68';
+  ctx.fillRect(fx + 4, fy + 4, 3, 4);
+  ctx.fillStyle = '#d8c8a8';
+  for (const [lx, ly] of [[2, 1], [8, 1], [1, 3], [9, 3], [1, 8], [9, 8], [2, 10], [8, 10]]) ctx.fillRect(fx + lx, fy + ly, 1, 1);
+}
 
 export class Renderer implements Host3D {
   ctx: CanvasRenderingContext2D;
@@ -602,7 +654,9 @@ export class Renderer implements Host3D {
     ctx.fillStyle = L.wall;
     ctx.fillRect(ox, oy + roofH - 2, W, H - roofH + 2);
     ctx.fillStyle = shade(L.wall, -0.25);
-    for (let x = 0; x < W; x += 8) ctx.fillRect(ox + x, oy + roofH - 2, 1, H - roofH + 2);
+    // the Trophy Lodge is built of stacked logs; the town's houses of upright planks
+    if (st.id === 'lodge') for (let y = roofH + 1; y < H; y += 4) ctx.fillRect(ox, oy + y, W, 1);
+    else for (let x = 0; x < W; x += 8) ctx.fillRect(ox + x, oy + roofH - 2, 1, H - roofH + 2);
     // door
     ctx.fillStyle = '#3a2414';
     ctx.fillRect(ox + W / 2 - 5, oy + H - 12, 10, 12);
@@ -682,6 +736,7 @@ export class Renderer implements Host3D {
       ctx.fillStyle = '#5a4030';
       ctx.fillRect(ox + 6, oy - 6, 6, 10);
     }
+    if (st.id === 'lodge') drawLodgeDetails(ctx, ox, oy, W, roofH, L.trim);
     if (st.id === 'alembic') {
       // copper still on the roof, and a row of coloured flasks by the door
       ctx.fillStyle = '#b8703a';

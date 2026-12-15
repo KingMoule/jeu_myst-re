@@ -55,6 +55,7 @@ export const CHAT = {
   disenchant: ['broke down a {item} at the circle, {qty} motes', 'anyone else just disenchant every common drop?', '{item} -> motes. no regrets', 'the runestones ate my {item} lol'],
   enchantWin: ['finally got that {rarity} upgrade to stick!!', 'ascended my {item}, {rarity} now :D', 'the runes actually liked me today. {rarity} {item}', 'cost me a fortune in motes but {item} is {rarity} now'],
   enchantFail: ['ascend failed again. there go my motes', 'runestones hate me', 'another {op} fizzled... ugh'],
+  talisman: ['carved a {item} from {trophy} at the lodge. the {virtue} took', 'fresh {item} off the lodge bench', 'the lodge reeks of {trophy}, but the {item} came out nice', 'anyone selling {trophy}? just carved a {item} and want another', '{item} done. a little {virtue} for whoever wears it'],
   repairBill: ['{gold}g to mend my kit. the smith eats well tonight', 'repair bill was {gold}g... ouch', 'why does armor cost {gold}g to fix but nothing to break', 'note to self: dying is expensive. {gold}g in repairs'],
   welcomeNew: ['welcome {p}!', 'hi {p}, kill slimes first', '{p} go chop some pines and sell em', 'welcome! dont go to mirefen yet {p}'],
 };

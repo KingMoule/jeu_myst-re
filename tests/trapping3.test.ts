@@ -87,7 +87,9 @@ describe('trapping 3.0: warren raids', () => {
     a.hp = 1e6;
     a.x = w.x + 2.5;
     a.y = w.y + 0.5;
-    a.task = { kind: 'idle', until: g.now + 999 };
+    // working that very warren: a trapper always turns on the raiders (an idle hunter only answers 90% of calls, so
+    // an idle one left the check to the RNG stream's luck)
+    a.task = { kind: 'trap', tx: w.x, ty: w.y, until: g.now + 999 };
     startRaid(g, w.i);
     expect(a.task.ref).toBe(RAID_REF);
     expect(a.task.kind).toBe('fight');

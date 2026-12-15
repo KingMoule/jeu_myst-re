@@ -304,6 +304,70 @@ export class World {
     this.placeLandmarks(new RNG((this.seed ^ 0x2b9e13) >>> 0));
     // 14. Greenwood places near town: a lookout, a cairn, a hollow stump, a den (own stream, placed last)
     this.placePlaces(new RNG((this.seed ^ 0x61d0c5) >>> 0));
+    // 15. the Trophy Lodge (talismanry), on open ground just outside the west gate (placed last: nothing above moves)
+    this.placeLodge();
+  }
+
+  /**
+   * The Trophy Lodge: a 4x3 house where trophies are carved into talismans. Hides are cured there, so it stands
+   * outside the walls, by the west gate: the nearest open patch of the Greenwood that is clear of nodes, warrens,
+   * landmarks, the Greenwood places, the Hollow Stair's ground and the monsters' haunts (a wider search around the
+   * town if the west is crowded). Solid; entered from below.
+   */
+  private placeLodge() {
+    const W = 4;
+    const H = 3;
+    const decorAt = new Set(this.decor.map((d) => this.idx(d.x, d.y)));
+    const landmark = new Set(this.decor.filter((d) => d.kind === 'signpost' || d.kind === 'menhir' || d.kind === 'pillar').map((d) => this.idx(d.x, d.y)));
+    const door = (bx: number, by: number) => {
+      const x = bx + Math.floor(W / 2);
+      const y = by + H;
+      if (!this.inBounds(x, y)) return false;
+      const i = this.idx(x, y);
+      return !!this.reach[i] && this.walkable(x, y) && !this.nodeAt.has(i) && !this.warrenAt.has(i);
+    };
+    const ok = (bx: number, by: number) => {
+      if (!door(bx, by)) return false;
+      for (let y = by - 1; y <= by + H; y++)
+        for (let x = bx - 1; x <= bx + W; x++) {
+          if (!this.inBounds(x, y) || this.inTownRect(x, y)) return false;
+          const i = this.idx(x, y);
+          const t = this.tiles[i];
+          const inside = y >= by && y < by + H && x >= bx && x < bx + W;
+          if (this.zone[i] !== 1) return false;
+          if (t === T.WATER || t === T.DEEP || t === T.LAVA || t === T.WALL || t === T.BRIDGE || t === T.ICE || t === T.SAND) return false;
+          if (inside && t === T.ROAD) return false;
+          // trees and bushes can be cleared; nodes, warrens and landmark pieces can't
+          if (landmark.has(i) || this.nodeAt.has(i) || this.warrenAt.has(i)) return false;
+          if ((!this.reach[i] || this.solid[i]) && !decorAt.has(i)) return false;
+          if (this.stations.some((s) => x >= s.bx - 1 && x <= s.bx + s.w && y >= s.by - 1 && y <= s.by + s.h)) return false;
+        }
+      // monsters keep their distance: a spawner or a camp at the door would make the bench a battlefield
+      if (this.spawners.some((s) => s.x >= bx - 3 && s.x <= bx + W + 2 && s.y >= by - 3 && s.y <= by + H + 2)) return false;
+      if (this.camps.some((c) => Math.hypot(c.x - bx, c.y - by) < 12)) return false;
+      // the Greenwood places near town (a lookout, a cairn, a stump, a den) and the Hollow Stair's dig site keep their ground
+      if (this.places.some((p) => Math.hypot(p.x - (bx + W / 2), p.y - (by + H / 2)) < 9)) return false;
+      if (Math.abs(bx + W / 2 - (TOWN_X + TOWN_R + 6)) <= 9 && Math.abs(by + H / 2 - (TOWN_Y + 4)) <= 9) return false;
+      return ![...this.rings, ...this.ruins].some((c) => Math.hypot(c.x - bx, c.y - by) < 8);
+    };
+    const tx = TOWN_X - TOWN_R - 5;
+    const ty = TOWN_Y - 4;
+    const cands: [number, number, number][] = [];
+    for (let by = TOWN_Y - TOWN_R - 14; by <= TOWN_Y + TOWN_R + 12; by++)
+      for (let bx = TOWN_X - TOWN_R - 16; bx <= TOWN_X + TOWN_R + 12; bx++) cands.push([bx, by, Math.hypot(bx + W / 2 - tx, by + H / 2 - ty)]);
+    cands.sort((a, b) => a[2] - b[2]);
+    const c = cands.find(([bx, by]) => ok(bx, by));
+    if (!c) return;
+    const [bx, by] = c;
+    this.decor = this.decor.filter((d) => !(d.x >= bx - 1 && d.x <= bx + W && d.y >= by - 1 && d.y <= by + H));
+    for (let y = by - 1; y <= by + H; y++)
+      for (let x = bx - 1; x <= bx + W; x++) {
+        const i = this.idx(x, y);
+        const inside = y >= by && y < by + H && x >= bx && x < bx + W;
+        if (inside) this.solid[i] = 1;
+        else ((this.solid[i] = 0), (this.reach[i] = 1));
+      }
+    this.stations.push({ id: 'lodge', name: 'Trophy Lodge', bx, by, w: W, h: H, x: bx + Math.floor(W / 2), y: by + H });
   }
 
   /** Is (x, y) open ground for a landmark piece: walkable, reachable, in zone `z`, off the roads and clear of the rest? */

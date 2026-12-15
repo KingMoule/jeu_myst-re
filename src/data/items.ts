@@ -294,6 +294,8 @@ export interface Item {
   uniqueId?: string;
   /** Set piece (see data/uniques.ts). */
   setId?: string;
+  /** A carved talisman's trophy virtue (data/talismans.ts): the affix stat it always carries. */
+  virtue?: StatId;
 }
 
 /** A single inventory slot: either a stack of materials or a unique item. */

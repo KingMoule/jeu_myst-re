@@ -141,19 +141,21 @@ export function applyOp(r: RNG, op: EnchantOp, it: Item, level: number, affixIdx
   }
   if (op === 'reforge') {
     const n = it.affixes.length;
-    it.affixes = [];
-    for (let k = 0; k < n; k++) {
+    // a talisman's trophy virtue is carved in, not inscribed: the runes reroll everything else
+    it.affixes = it.affixes.filter((a) => a.stat === it.virtue);
+    while (it.affixes.length < n) {
       const a = newAffix(r, it);
-      if (a) it.affixes.push(a);
+      if (!a) break;
+      it.affixes.push(a);
     }
-    it.name = itemName(r, it);
-    return { ok: true, text: `Reforged into ${it.name}` };
+    if (!it.virtue) it.name = itemName(r, it);
+    return { ok: true, text: it.virtue ? `Reforged ${it.name}: its virtue holds` : `Reforged into ${it.name}` };
   }
   if (op === 'inscribe') {
     const a = newAffix(r, it);
     if (!a) return { ok: false, text: 'Nothing would take' };
     it.affixes.push(a);
-    if (it.affixes.length === 1) it.name = itemName(r, it);
+    if (it.affixes.length === 1 && !it.virtue) it.name = itemName(r, it);
     const def = AFFIXES.find((d) => d.stat === a.stat)!;
     return { ok: true, text: `Inscribed ${def.name.replace('{v}', String(Math.round(a.value * 10) / 10))}` };
   }
@@ -171,7 +173,7 @@ export function applyOp(r: RNG, op: EnchantOp, it: Item, level: number, affixIdx
     if (!a) break;
     it.affixes.push(a);
   }
-  it.name = itemName(r, it);
+  if (!it.virtue) it.name = itemName(r, it); // a talisman keeps its pattern's name
   return { ok: true, text: `Ascended to ${RARITY_NAMES[to]}: ${it.name}` };
 }
 

@@ -3,6 +3,7 @@ import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
 import { BASE, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
 import { MONSTER, ZONES, monsterStats, type MonsterDef } from '../data/monsters';
 import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
+import { makeTalisman, talismanOf } from './talismanry';
 import { playerKnowsRecipe } from './contracts';
 import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
@@ -1249,7 +1250,9 @@ export class Game {
       const rr = this.r.next();
       const bonus = Math.min(0.25, (lvl - rcp.level) * 0.005);
       const rarity = rr < 0.004 + bonus * 0.02 ? 3 : rr < 0.05 + bonus * 0.2 ? 2 : rr < 0.3 + bonus ? 1 : 0;
-      const it = makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, ilvl, rarity as 0 | 1 | 2 | 3, this.p.name);
+      // a talisman (Trophy Lodge) keeps its trophy's virtue (talismanry.ts)
+      const tal = talismanOf(rcp.id);
+      const it = tal ? makeTalisman(this.r, tal, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, ilvl, rarity as 0 | 1 | 2 | 3, this.p.name);
       this.giveItem('player', it);
       this.float(this.p.x, this.p.y - 1.2, it.name, RARITY_COLORS[it.rarity]);
       if (it.rarity >= 2) this.say('', `You crafted ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
