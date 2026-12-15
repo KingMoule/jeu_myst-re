@@ -24,3 +24,27 @@ export const GATHER_PURPOSE: Record<string, string> = {
   fishing: 'to fish',
   herbalism: 'to pick herbs',
 };
+
+/** Lines for adventurers at the old-realm ruins and the stone rings (game/ruinwalks.ts). Each follows a real errand. */
+export const RUIN_LINES = {
+  /** A day's search turned up ordinary goods ({qty} {mat}). */
+  search: [
+    'Poked around the old ruins in {zone}. {qty} {mat} under the rubble, not bad.',
+    'Those pillars in {zone} still hide a thing or two. Found {qty} {mat}.',
+    'Searched the ruins in {zone}. Dusty work, {qty} {mat} for it.',
+  ],
+  /** The rare find ({item}). */
+  relic: [
+    'Found a {item} in the ruins out in {zone}. The carving is still sharp!',
+    'No way, a {item}. Those ruins in {zone} were worth the walk.',
+    'Turned over a fallen lintel in {zone} and there it was: a {item}.',
+  ],
+  /** Someone ({who}) had been there first today. */
+  beaten: [
+    'Walked all the way to the ruins in {zone} and {who} already picked them over. Tomorrow then.',
+    'The ruins in {zone} are turned over already. {who} beat me to it.',
+  ],
+  /** Standing within the stones on a full-moon night, alone or beside {other}. */
+  vigil: ['Standing in the stones in {zone}. The moon is huge tonight.', 'Keeping vigil out in {zone}. You can hear the stones hum.', 'Full moon. Out at the ring in {zone} till it sets.'],
+  vigilWith: ['Keeping vigil in {zone} with {other}. Quiet night.', '{other} and I are out at the stones in {zone}. Come stand with us.'],
+};

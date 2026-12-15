@@ -1265,7 +1265,8 @@ export class Renderer implements Host3D {
     if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.ruins ?? []).includes(this.hot as LandmarkSite)) {
       const site = this.hot as LandmarkSite;
       const i = g.world.ruins.indexOf(site);
-      const line = ruinSearched(g, i) ? `Searched today · back in ${Math.ceil(untilNextDay(g.now) / 3600)}h` : 'Click to search (once a day)';
+      const by = ruinSearched(g, i) ? g.s.ruins?.by?.[i] : undefined;
+      const line = ruinSearched(g, i) ? `${by ? `Picked over by ${by}` : 'Searched today'} · back in ${Math.ceil(untilNextDay(g.now) / 3600)}h` : 'Click to search (once a day)';
       this.badge('Old-realm ruins', site.x + 0.5, site.y - 1.6, '#e8d8a8');
       this.badge(line, site.x + 0.5, site.y - 1.15, ruinSearched(g, i) ? '#a8a090' : '#cfc6b0');
     }

@@ -46,6 +46,8 @@ export interface RuinsSave {
   /** Total searches and rare finds. */
   n: number;
   relics: number;
+  /** Ruin index -> the adventurer who picked it over on its day in `d` (ruinwalks.ts; the player's own search clears it). */
+  by?: Record<string, string>;
   /** Index of the last full moon whose boon the player received. */
   moon?: number;
 }
@@ -59,6 +61,10 @@ export function ensureRuins(s: GameState): RuinsSave {
   if (!(r.n >= 0)) r.n = 0;
   if (!(r.relics >= 0)) r.relics = 0;
   if (r.moon !== undefined && !Number.isFinite(r.moon)) delete r.moon;
+  if (r.by !== undefined) {
+    if (!r.by || typeof r.by !== 'object') delete r.by;
+    else for (const k in r.by) if (typeof r.by[k] !== 'string' || r.d[k] === undefined) delete r.by[k];
+  }
   return r;
 }
 
@@ -122,11 +128,13 @@ export function searchRuin(g: Game, i: number): 'found' | 'relic' | 'done' | 'fa
   const day = realmDay(g.now);
   if (save.d[i] === day) {
     const h = Math.ceil(untilNextDay(g.now) / 3600);
-    g.toast(`You have already searched these ruins today. Come back in ${h}h.`, '#cccccc');
+    const by = save.by?.[i];
+    g.toast(by ? `Already picked over today by ${by}. Come back in ${h}h.` : `You have already searched these ruins today. Come back in ${h}h.`, '#cccccc');
     return 'done';
   }
   const res = rollRuin(g.s.seed, i, day, site.z, save.dry);
   save.d[i] = day;
+  if (save.by) delete save.by[i];
   save.n++;
   g.p.gold += res.gold;
   g.ledger('in', 'ruins', res.gold);

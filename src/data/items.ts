@@ -150,10 +150,12 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'sigil_gilt', name: 'Gilded Sigil', icon: '🔶', tier: 4, baseValue: 380, color: '#ffd76e', desc: 'Break it at the Hollow Stair to open the Gilded Sepulchre for one descent: creatures strike a fifth harder, but drop twice the gold, and chests spill over with coin.' },
   // patron gatherings (Contracts 6.0): goods made to be given, prized by the hosts of their kind of gathering
   // old-realm ruins (game/ruins.ts): the rare find of a day's search among the broken pillars
-  { id: 'ruin_relic', name: 'Graven Lintel-Shard', icon: '🏺', tier: 3, baseValue: 150, color: '#d6cdb8', desc: 'A carved fragment from the doorway of an older realm, its script still sharp. Smiths set it into gloam sigils in place of warden splinters.' },
+  { id: 'ruin_relic', name: 'Graven Lintel-Shard', icon: '🏺', tier: 3, baseValue: 150, color: '#d6cdb8', desc: 'A carved fragment from the doorway of an older realm, its script still sharp. Smiths set it into gloam sigils in place of warden splinters; alchemists steep its script into a draught.' },
   { id: 'gift_taper', name: 'Tallow Taper', icon: '🕯️', tier: 2, baseValue: 18, color: '#f0dca0', desc: 'A slow-burning taper rolled around a pine-pith wick. Hosts of lamp-lightings, vigils and dedications prize it above any other gift.' },
   { id: 'gift_pasty', name: 'Sharing Pasty', icon: '🥟', tier: 2, baseValue: 20, color: '#d8a868', desc: 'A long pasty of minnow and hearthroot, baked to be broken between neighbours. The best gift at any supper or feast.' },
   { id: 'gift_toastcup', name: 'Hammered Toast-Cup', icon: '🏺', tier: 2, baseValue: 42, color: '#e0a060', desc: 'A copper cup beaten thin, raised when a barrel is hooped or a bell is hung. Raising-hosts treasure them.' },
+  // old-realm ruins, Landmarks 4: the lintel-shard's script, steeped out at the Alembic (game/ruinwalks.ts)
+  { id: 'pot_graven', name: 'Gravenscript Draught', icon: '⚗', tier: 4, baseValue: 210, buff: { stat: 'xpGain', value: 10, dur: 1800 }, color: '#d6cdb8', desc: 'Bitter ink steeped from an old-realm lintel. For half an hour, every lesson reads like something carved.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
