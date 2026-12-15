@@ -282,6 +282,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.31.0 — Attunements 2.0: tiers 4–5 (combat 45/60), gathering trees (Hewer's Lore, Wildwise), adventurers attune.
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
+- [ ] (claimed: local 2026-12-15) Gathering 2: a per-node "lore" that deepens with each gather (ranks with small perks)
+  and rare curios found while gathering (a collection, a shelf at the croft, a collector).
 - [x] v0.132.0 — Skills 14 Leatherwork: a Tannery outside the north wall cures hides into four tannages (bark, oak and
   mirewort, smoulderfox pelt in ashwood smoke, rime meltwater under ironbark); light hoods, gloves, treads and jerkins
   keep their cut's grain (crit, double harvest, move speed, and evasion, a new stat only jerkins give); packs grow the
