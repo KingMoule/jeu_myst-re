@@ -24,7 +24,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.67.0 — Population 1: 84 seeded / cap 120, arrivals in level-suited wild zones, seasoned wanderers.
 - [x] v0.100.0 — Population 2: cap 120 → 132 (paid for by Perf 3e).
 - [x] v0.116.0 — Population 3: realm cap 132 → 160 (paid for by Perf 3f; diag sane, catch-up cost back to the old level).
-- [x] vNEXT — Perf 3g: matrix sprites build their rows only on a cache miss (`fromMatrix` takes a rows builder, like a
+- [x] v0.133.1 — Perf 3g: matrix sprites build their rows only on a cache miss (`fromMatrix` takes a rows builder, like a
   palette builder): the croft's thickets, the stockade's stakes, the caravan, camp fires and Stair props rebuilt their
   pixel rows every frame (busy scene at 4× throttle: 41.4 → 46 fps, render 18.6 → 17.4 ms).
 - [ ] Population 4: cap ~200 once a 3D busy view with 160 online holds 60 fps on a mid laptop (spatial hash, Perf 3g).
