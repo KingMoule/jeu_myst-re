@@ -1,12 +1,20 @@
 import { RNG } from '../core/rng';
 import { dist, fmtGold } from '../core/util';
-import { BOONS, MAT, RARITY_NAMES } from '../data/items';
+import { BOONS, MAT, RARITY_NAMES, type Rarity } from '../data/items';
 import {
   CACHE_GOLD,
   CACHE_GOODS,
   CAIRN_BOON,
+  EMBER_LINES,
+  EMBER_VIEW,
+  FORGE_BOON,
+  FORGE_GOLD,
+  FORGE_GOODS,
+  FORGE_ILVL,
+  FORGE_TALE,
   LOOKOUT_LINES,
   LOOKOUT_VIEW,
+  PAGE_TALE,
   PLACE,
   PLACES,
   PLACE_LINES,
@@ -15,12 +23,30 @@ import {
   ROOTGRUBBER_GOLD,
   ROOTGRUBBER_ILVL,
   ROOTGRUBBER_LEVEL,
+  SHRINE_BOON,
+  SHRINE_GOLD,
+  SHRINE_GOODS,
+  SHRINE_HERBS,
+  SHRINE_REFLECT,
+  SHRINE_STAGES,
+  SHRINE_TALE,
+  SKIFF_GOLD,
+  SKIFF_GOODS,
+  SLEEPER_END,
+  SLEEPER_FIRST,
+  SLEEPER_GOLD,
+  SLEEPER_GOODS,
+  SLEEPER_PAGES,
+  SLEEPER_TRACKS,
+  placeZone,
 } from '../data/places';
+import { CAMP_KIND, ZONES } from '../data/monsters';
+import { levelForXp } from '../data/skills';
 import { campHeld, campKind } from './camps';
 import type { Game, Monster } from './game';
 import { free } from './hunters';
-import { makeItem, randomDrop } from './loot';
-import { realmDay, untilNextDay } from './ruins';
+import { makeItem, randomDrop, rollRarity, tierForIlvl } from './loot';
+import { realmDay, ruinSearched, untilNextDay } from './ruins';
 import type { AgentState, GameState } from './state';
 import type { PlaceSite, World } from './world';
 import type { MarkerSpot } from './goalmarker';
@@ -29,7 +55,7 @@ import { TRAP_TIER } from '../data/trapping';
 import { activeWorldBoss } from './worldboss';
 
 /**
- * First hours 2: small places near Brindlehollow, in the Greenwood (World.places, data/places.ts).
+ * Places (World.places, data/places.ts). First hours 2: small places near Brindlehollow, in the Greenwood.
  * - The Old Lookout: climb it to look out over the forest; the first climb marks the other places on your map, and
  *   every climb tells of what is really out there (a rift, a colossus, a held camp's smoke).
  * - Wayfarer's Cairn (by a road): lay a stone once a realm day for the Safe Road boon. Adventurers lay theirs too;
@@ -37,6 +63,20 @@ import { activeWorldBoss } from './worldboss';
  * - A hollow stump: a poacher's forgotten sack (a one-off per character: seeds, a snare, bait, a little coin).
  * - Rootgrubber's Wallow: click it to wake Old Rootgrubber (a one-off fight per character, a sure gear drop). Only a
  *   deliberate click wakes him, so nobody gathering nearby is ambushed; an under-levelled character is warned first.
+ *
+ *
+ * First hours 3: a landmark (or two) in each outer zone, each with a small story told over a few clicks or days.
+ * - The Drowned Shrine (Mirefen): cleared of reeds on three different realm days it shows its inscription (and, in
+ *   its still basin, the way to the fen's standing stones) and the keeper's offering box; then its bell may be rung
+ *   once a day for the Keeper's Blessing.
+ * - The Ferryman's Skiff (Mirefen, by the water): his satchel, once per character; his note marks the shrine.
+ * - The Banked Forge (Ashen Reach): its embers may be read once a day: the next part of the smith's tale, what is
+ *   really stirring in the Reach (a rift, a held camp, an unsearched ruin, a cobalt vein) and Forgewarmth. The third
+ *   reading gives up her last blade.
+ * - The Sleeper in the Snow (Whitewold): a frozen trapper with a page in his hand; three more lie around him, read in
+ *   the order they are found. With all of them, he is laid to rest and his pouch passes on.
+ * Adventurers strong enough for the zone walk out to the shrine, the forge and the sleeper now and then; their
+ * lines only follow those visits.
  *
  * Saved (optional, repaired by migrate): `GameState.places`. The rest (the awake boar, visit timers) is runtime.
  */
@@ -50,7 +90,15 @@ export interface PlacesSave {
   d: Record<string, number>;
   /** Stones laid on the cairn by everyone in the realm. */
   stones: number;
+  /**
+   * Place id -> how far its story has gone (optional: created on first use). The shrine's clearings (0-3), the forge's
+   * readings (0-3), the sleeper (1: his page read, 2: laid to rest).
+   */
+  n?: Record<string, number>;
 }
+
+/** What a click on a place did. */
+export type PlaceUse = 'climb' | 'stone' | 'found' | 'wake' | 'warn' | 'done' | 'far' | 'none' | 'clear' | 'reveal' | 'bless' | 'read' | 'page' | 'rest';
 
 /** How close (tiles from the place's centre) the player must stand to use it, and to pin it on the map. */
 export const PLACE_REACH = 2.1;
@@ -64,6 +112,11 @@ const WARN_FOR = 10;
 export const PLACE_REF = 'place';
 /** Realm-wide seconds between two adventurer visits starting, and between two of their lines about it. */
 export const VISIT_GAP: [number, number] = [70, 160];
+/** Realm-wide seconds between two adventurers setting off for an outer zone's place (the shrine, forge, sleeper). */
+export const WILD_VISIT_GAP: [number, number] = [150, 330];
+/** The outer places adventurers walk out to, and the Combat levels above the zone's floor they want first. */
+export const WILD_VISITS = ['mf_shrine', 'ar_forge', 'ww_sleeper'];
+export const WILD_MARGIN = 4;
 const CHAT_GAP = 60;
 /** Offline: one stone on the cairn per this many world seconds. */
 export const COARSE_STONE_EVERY = 600;
@@ -80,8 +133,17 @@ export function ensurePlaces(s: GameState): PlacesSave {
   for (const k in p.d) if (!PLACE[k] || !Number.isFinite(p.d[k])) delete p.d[k];
   if (!(Number.isFinite(p.stones) && p.stones >= 0)) p.stones = 0;
   p.stones = Math.floor(p.stones);
+  if (p.n !== undefined) {
+    if (!p.n || typeof p.n !== 'object' || Array.isArray(p.n)) delete p.n;
+    else for (const k in p.n) if (!PLACE[k] || !(Number.isFinite(p.n[k]) && p.n[k] >= 0)) delete p.n[k];
+      else p.n[k] = Math.floor(p.n[k]);
+  }
   return p;
 }
+
+/** How far a place's story has gone for the player (PlacesSave.n). */
+export const placeStage = (g: Game, id: string): number => g.s.places?.n?.[id] ?? 0;
+const setStage = (save: PlacesSave, id: string, v: number) => ((save.n ??= {})[id] = v);
 
 const sites = (g: Game): PlaceSite[] => (g.delve ? [] : g.world.places ?? []);
 export const placeSite = (g: Game, id: string): PlaceSite | undefined => (g.world.places ?? []).find((p) => p.id === id);
@@ -90,12 +152,18 @@ export const placeSeen = (g: Game, id: string): boolean => !!g.s.places?.seen.in
 export const cairnStones = (g: Game): number => g.s.places?.stones ?? 0;
 /** Has the player laid their stone on the cairn this realm day? */
 export const cairnDoneToday = (g: Game): boolean => g.s.places?.d.gw_cairn === realmDay(g.now);
+/** Has the player used this daily place (the cairn, the shrine, the forge) this realm day? */
+export const usedToday = (g: Game, id: string): boolean => g.s.places?.d[id] === realmDay(g.now);
+/** The sleeper's scattered pages the player has read. */
+export const pagesFound = (g: Game): number => SLEEPER_PAGES.filter((id) => placeFound(g, id)).length;
+
+/** How many tiles above its own a place's piece stands (a click there picks it too). */
+const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1 };
 
 /** The place whose piece stands at tile (tx, ty), if any (the lookout is tall: its upper tiles count too). */
 export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined {
   for (const p of sites(g)) {
-    const k = PLACE[p.id]?.kind;
-    const tall = k === 'lookout' ? 2 : k === 'cairn' ? 1 : 0;
+    const tall = TALL[PLACE[p.id]?.kind ?? ''] ?? 0;
     if (p.x === tx && ty <= p.y && ty >= p.y - tall) return p;
   }
   return undefined;
@@ -103,8 +171,9 @@ export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined 
 
 /** Does the place still have something for the player (drives the hover line and the map pin)? */
 export function placeSpent(g: Game, id: string): boolean {
-  if (id === 'gw_cairn') return cairnDoneToday(g);
-  if (id === 'gw_cache' || id === 'gw_den') return placeFound(g, id);
+  if (id === 'gw_cairn' || id === 'mf_shrine' || id === 'ar_forge') return usedToday(g, id);
+  if (id === 'ww_sleeper') return placeStage(g, id) >= 2;
+  if (id === 'gw_cache' || id === 'gw_den' || id === 'mf_skiff' || PLACE[id]?.kind === 'page') return placeFound(g, id);
   return false;
 }
 
@@ -154,8 +223,68 @@ export function lookoutView(g: Game, site: PlaceSite): string[] {
   return out;
 }
 
+/** The nearest of these spots to (x, y), if any. */
+function nearest<T extends { x: number; y: number }>(list: readonly T[], x: number, y: number): T | undefined {
+  let best: T | undefined;
+  let bd = Infinity;
+  for (const s of list) {
+    const d = dist(x, y, s.x, s.y);
+    if (d < bd) ((bd = d), (best = s));
+  }
+  return best;
+}
+
+/** What the banked forge's embers show right now: real things in the Ashen Reach (and the realm's rifts), up to 3. */
+export function embersView(g: Game, site: PlaceSite): string[] {
+  const out: string[] = [];
+  const cx = site.x + 0.5;
+  const cy = site.y + 0.5;
+  const dir = (x: number, y: number) => compass(cx, cy, x, y);
+  const R = g.s.rift;
+  if (R.active) out.push(fill(EMBER_VIEW.rift, { dir: dir(R.x, R.y) }));
+  else if (R.opensAt > g.now && R.opensAt - g.now <= 600) out.push(EMBER_VIEW.soon);
+  const wb = activeWorldBoss(g);
+  if (wb) out.push(fill(EMBER_VIEW.boss, { boss: wb.boss.name, dir: dir(wb.boss.x, wb.boss.y) }));
+  const camps = (g.world.camps ?? []).filter((c) => c.zone === 3);
+  const held = nearest(camps.filter((c) => campHeld(g, c.i)), cx, cy);
+  if (held) out.push(fill(EMBER_VIEW.camp, { camp: campKind(held).name, dir: dir(held.x + 0.5, held.y + 0.5) }));
+  else if (camps.length) out.push(fill(EMBER_VIEW.cleared, { camp: campKind(camps[0]).name }));
+  const ruins = (g.world.ruins ?? []).map((r, i) => ({ ...r, i })).filter((r) => r.z === 3 && !ruinSearched(g, r.i));
+  const ruin = nearest(ruins, cx, cy);
+  if (ruin) out.push(fill(EMBER_VIEW.ruin, { dir: dir(ruin.x + 0.5, ruin.y + 0.5) }));
+  const vein = nearest(g.world.nodes.filter((n) => n.def.id === 'rock_cobalt' && n.charges > 0 && g.world.zoneAt(n.x, n.y) === 3), cx, cy);
+  if (vein) out.push(fill(EMBER_VIEW.vein, { dir: dir(vein.x + 0.5, vein.y + 0.5) }));
+  return out.length ? out.slice(0, 3) : [EMBER_VIEW.calm];
+}
+
+/** Gold and goods into the player's bags (a place's one-off), and the toast listing them. */
+function giveGoods(g: Game, gold: number, goods: readonly { id: string; qty: number }[], what: string, site: PlaceSite) {
+  g.credit('player', gold, 'places');
+  g.ledger('in', 'places', gold);
+  for (const it of goods) g.giveMat('player', it.id, it.qty);
+  const list = goods.map((it) => `${it.qty} ${MAT[it.id].name}`).join(', ');
+  g.toast(`${what}: ${fmtGold(gold)}, ${list}.`, '#ffcf6a');
+  g.float(site.x + 0.5, site.y - 0.4, `+${gold}g`, '#ffd47a');
+  g.emit('inv');
+}
+
+/** A timed boon from a place (it rides in the tonic list; a fresh one replaces the old). */
+function grantBoon(g: Game, id: string, lead: string) {
+  const b = BOONS[id];
+  const list = (g.p.tonics ??= []).filter((t) => t.id !== id);
+  list.push({ id, until: g.now + b.buff.dur });
+  g.p.tonics = list;
+  g.recalc();
+  g.float(g.p.x, g.p.y - 1, b.name, b.color, true);
+  const pct = b.buff.stat === 'gatherSpeed' ? '% gathering speed' : b.buff.stat === 'dmgPct' ? '% damage' : '%';
+  g.toast(`${lead} ${b.name}: +${b.buff.value}${pct} for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
+  g.emit('equip');
+}
+
+const hoursLeft = (g: Game) => Math.ceil(untilNextDay(g.now) / 3600);
+
 /** Use the place (the player stands by it). */
-export function usePlace(g: Game, site: PlaceSite): 'climb' | 'stone' | 'found' | 'wake' | 'warn' | 'done' | 'far' | 'none' {
+export function usePlace(g: Game, site: PlaceSite): PlaceUse {
   const def = PLACE[site.id];
   if (!def || g.delve) return 'none';
   if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > PLACE_REACH) return 'far';
@@ -165,7 +294,7 @@ export function usePlace(g: Game, site: PlaceSite): 'climb' | 'stone' | 'found' 
     case 'lookout': {
       if (mark(save, site.id, true)) {
         // the first climb: the forest's corners show from up here, and stay marked on the map
-        for (const p of g.world.places ?? []) mark(save, p.id, false);
+        for (const p of g.world.places ?? []) if (placeZone(PLACE[p.id]) === 1) mark(save, p.id, false);
         g.system(PLACE_LORE[site.id], '#e8d8a8');
         g.toast('From the top you can see the Greenwood for miles. Its hidden corners are now marked on your map (M).', '#e8d8a8');
       }
@@ -235,6 +364,153 @@ export function usePlace(g: Game, site: PlaceSite): 'climb' | 'stone' | 'found' 
       wakeRootgrubber(g, site, rt);
       return 'wake';
     }
+    case 'skiff': {
+      if (!first) {
+        g.toast('Bare boards and black water. Nothing left aboard.', '#cccccc');
+        return 'done';
+      }
+      mark(save, site.id, true);
+      g.system(PLACE_LORE[site.id], '#e8d8a8');
+      giveGoods(g, SKIFF_GOLD, SKIFF_GOODS, "In the ferryman's satchel", site);
+      // the back of his note is a scratched map: the bell-stone he meant
+      const shrine = placeSite(g, 'mf_shrine');
+      if (shrine && !placeFound(g, shrine.id)) {
+        mark(save, shrine.id, false);
+        g.system(`On the back of the note, a map scratched with a knife-point: the bell-stone, to the ${compass(site.x + 0.5, site.y + 0.5, shrine.x + 0.5, shrine.y + 0.5)}. (Marked on your map.)`, '#cfe0d0');
+      }
+      g.addFx('levelup', site.x + 0.5, site.y + 0.5);
+      g.emit('sfx', 'rare');
+      g.emit('places');
+      g.checkGoals();
+      return 'found';
+    }
+    case 'shrine': {
+      const day = realmDay(g.now);
+      const stage = placeStage(g, site.id);
+      if (save.d[site.id] === day) {
+        if (stage >= SHRINE_STAGES) g.toast(`You rang the bell today. It will want ringing again in ${hoursLeft(g)}h.`, '#cccccc');
+        else g.toast(`The water has crept back over the basin. The reeds will come away again in ${hoursLeft(g)}h.`, '#cccccc');
+        return 'done';
+      }
+      save.d[site.id] = day;
+      if (mark(save, site.id, true)) g.system(PLACE_LORE[site.id], '#e8d8a8');
+      g.addFx('heal', site.x + 0.5, site.y + 0.5);
+      g.emit('places');
+      if (stage >= SHRINE_STAGES) {
+        g.system('You ring the bell once, for the living. The sound goes out over the water and something, far off, rings back.', '#cfe0d0');
+        grantBoon(g, SHRINE_BOON, 'You ring the bell.');
+        g.emit('sfx', 'pickup');
+        g.checkGoals();
+        return 'bless';
+      }
+      setStage(save, site.id, stage + 1);
+      g.system(SHRINE_TALE[stage], '#cfe0d0');
+      if (stage + 1 < SHRINE_STAGES) {
+        g.giveMat('player', SHRINE_HERBS.id, SHRINE_HERBS.qty);
+        g.toast(`You clear the reeds (${stage + 1}/${SHRINE_STAGES}). ${SHRINE_HERBS.qty} ${MAT[SHRINE_HERBS.id].name} came up tangled in the roots. The rest will have to wait for another day.`, '#9fd0c8');
+        g.emit('inv');
+        g.emit('sfx', 'pickup');
+        g.checkGoals();
+        return 'clear';
+      }
+      // the inscription whole: the still basin shows the fen's standing stones, and the keeper's box gives up its offerings
+      const ring = nearest((g.world.rings ?? []).filter((r) => r.z === placeZone(PLACE[site.id])), site.x, site.y);
+      if (ring) g.system(fill(SHRINE_REFLECT, { dir: compass(site.x + 0.5, site.y + 0.5, ring.x + 0.5, ring.y + 0.5) }), '#cfe6ff');
+      giveGoods(g, SHRINE_GOLD, SHRINE_GOODS, "In the keeper's offering box behind the bell", site);
+      grantBoon(g, SHRINE_BOON, 'The bell still hums.');
+      g.addFx('levelup', site.x + 0.5, site.y + 0.5);
+      g.emit('sfx', 'rare');
+      g.checkGoals();
+      return 'reveal';
+    }
+    case 'forge': {
+      const day = realmDay(g.now);
+      if (save.d[site.id] === day) {
+        g.toast(`The coals have shown you all they will today. They brighten again in ${hoursLeft(g)}h.`, '#cccccc');
+        return 'done';
+      }
+      save.d[site.id] = day;
+      if (mark(save, site.id, true)) g.system(PLACE_LORE[site.id], '#e8d8a8');
+      const stage = placeStage(g, site.id);
+      if (stage < FORGE_TALE.length) {
+        setStage(save, site.id, stage + 1);
+        g.system(FORGE_TALE[stage], '#ffd0a0');
+      }
+      for (const line of embersView(g, site)) g.system(line, '#ffc890');
+      grantBoon(g, FORGE_BOON, 'The heat soaks into your hands.');
+      g.addFx('heal', site.x + 0.5, site.y + 0.5);
+      g.emit('places');
+      if (stage + 1 !== FORGE_TALE.length) {
+        g.emit('sfx', 'pickup');
+        g.checkGoals();
+        return 'read';
+      }
+      // the tale told: Edda's last blade comes out of the coals (never plain), with a fist of hot cores
+      const rarity = Math.max(1, rollRarity(g.r, g.stats.magicFind, 1)) as Rarity;
+      const it = makeItem(g.r, g.r.chance(0.5) ? 'sword' : 'axe', tierForIlvl(FORGE_ILVL), FORGE_ILVL, rarity);
+      g.dropLoot(site.x + 0.5, site.y + 1.3, { kind: 'item', item: it }, 0);
+      giveGoods(g, FORGE_GOLD, FORGE_GOODS, 'Under the blade, still hot', site);
+      g.system(`Edda Coalhand's last blade lies in the ash at your feet: ${RARITY_NAMES[it.rarity]}.`, '#ffcf6a');
+      g.addFx('levelup', site.x + 0.5, site.y + 0.5);
+      g.emit('sfx', 'rare');
+      g.checkGoals();
+      return 'reveal';
+    }
+    case 'frozen': {
+      const stage = placeStage(g, site.id);
+      if (stage >= 2) {
+        g.toast('He rests under his own cloak now. The wind is quiet here.', '#cccccc');
+        return 'done';
+      }
+      mark(save, site.id, true);
+      if (stage === 0) {
+        setStage(save, site.id, 1);
+        g.system(PLACE_LORE[site.id], '#e8d8a8');
+        g.system(SLEEPER_FIRST, '#e0eaf4');
+      }
+      g.emit('places');
+      const left = SLEEPER_PAGES.map((id) => placeSite(g, id)).filter((p): p is PlaceSite => !!p && !placeFound(g, p.id));
+      if (left.length) {
+        // his tracks lead toward the nearest page still out there (finding it is the walk: it is not pinned)
+        const pg = nearest(left, site.x, site.y)!;
+        g.system(fill(SLEEPER_TRACKS, { dir: compass(site.x + 0.5, site.y + 0.5, pg.x + 0.5, pg.y + 0.5), n: left.length }), '#cfe0f0');
+        g.toast(`${pagesFound(g)} of his ${SLEEPER_PAGES.length} scattered pages found.`, '#cfe0f0');
+        g.emit('sfx', 'pickup');
+        g.checkGoals();
+        return stage === 0 ? 'read' : 'done';
+      }
+      // every page read: they go back to him, and his pouch to whoever brought them
+      setStage(save, site.id, 2);
+      g.system(SLEEPER_END, '#e0eaf4');
+      giveGoods(g, SLEEPER_GOLD, SLEEPER_GOODS, "In the trapper's pouch", site);
+      g.addFx('levelup', site.x + 0.5, site.y + 0.5);
+      g.emit('sfx', 'rare');
+      g.checkGoals();
+      return 'rest';
+    }
+    case 'page': {
+      if (!first) {
+        g.toast('Only the stone is left. You have read this page.', '#cccccc');
+        return 'done';
+      }
+      mark(save, site.id, true);
+      // the pages tell his last days in the order they are found
+      const k = Math.min(PAGE_TALE.length - 1, pagesFound(g) - 1);
+      let text = PAGE_TALE[k];
+      const lair = nearest((g.world.camps ?? []).filter((c) => c.zone === 4), site.x, site.y);
+      text = lair ? fill(text, { leader: CAMP_KIND[4]?.leaderName ?? 'the Old One', dir: compass(site.x + 0.5, site.y + 0.5, lair.x + 0.5, lair.y + 0.5) }) : fill(text.replace(/ A corner of the page[^.]*\./, ''), { leader: CAMP_KIND[4]?.leaderName ?? 'the Old One' });
+      g.system(`A page of a trapper's journal, weighted under a stone: ${text}`, '#e0eaf4');
+      const n = pagesFound(g);
+      const sleeper = placeSite(g, 'ww_sleeper');
+      if (n < SLEEPER_PAGES.length) g.toast(`A journal page (${n}/${SLEEPER_PAGES.length}). It is signed A. Fenn.`, '#cfe0f0');
+      else g.toast(sleeper && placeStage(g, sleeper.id) < 2 ? 'The last of his pages. Someone out here may want them back.' : 'The last of his pages.', '#cfe0f0');
+      if (sleeper) mark(save, sleeper.id, false);
+      g.addFx('heal', site.x + 0.5, site.y + 0.5);
+      g.emit('sfx', 'pickup');
+      g.emit('places');
+      g.checkGoals();
+      return 'page';
+    }
   }
   return 'none';
 }
@@ -265,12 +541,15 @@ interface PlacesRuntime {
   /** When the last under-levelled click on the wallow warned. */
   warnAt: number;
   nextVisitAt: number;
+  /** Next outer-zone visit (-1: not scheduled yet; the first live tick schedules it). */
+  nextWildAt: number;
   nextChatAt: number;
   /** Adventurers who already did their thing at the place they walked to (id -> place id). */
   done: Map<string, string>;
   coarse: number;
   /** Counters (tests / curiosity). */
   visits: number;
+  wildVisits: number;
   wakes: number;
 }
 
@@ -279,7 +558,7 @@ const RUNTIME = new WeakMap<Game, PlacesRuntime>();
 export function placesRuntime(g: Game): PlacesRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x3c51a7) >>> 0), check: -1, boar: null, warnAt: -1e9, nextVisitAt: g.now + 40, nextChatAt: 0, done: new Map(), coarse: 0, visits: 0, wakes: 0 };
+    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x3c51a7) >>> 0), check: -1, boar: null, warnAt: -1e9, nextVisitAt: g.now + 40, nextWildAt: -1, nextChatAt: 0, done: new Map(), coarse: 0, visits: 0, wildVisits: 0, wakes: 0 };
     RUNTIME.set(g, rt);
   }
   return rt;
@@ -368,10 +647,18 @@ function say(g: Game, rt: PlacesRuntime, a: AgentState, text: string) {
   g.sim.queueLine(a.name, text, rt.r.range(0.5, 2));
 }
 
-/** From sim.update (live only): now and then an adventurer idling in town walks out to the cairn or the lookout. */
+/**
+ * From sim.update (live only): now and then an adventurer idling in town walks out to the cairn or the lookout, and
+ * (on its own, slower clock) one strong enough for the zone sets off for the shrine, the forge or the sleeper.
+ */
 export function placesSimTick(g: Game) {
   if (g.sim.isQuiet || g.delve) return;
   const rt = placesRuntime(g);
+  if (rt.nextWildAt < 0) rt.nextWildAt = g.now + rt.r.range(60, 180);
+  else if (g.now >= rt.nextWildAt) {
+    rt.nextWildAt = g.now + rt.r.range(WILD_VISIT_GAP[0], WILD_VISIT_GAP[1]);
+    wildVisit(g, rt);
+  }
   if (g.now < rt.nextVisitAt) return;
   rt.nextVisitAt = g.now + rt.r.range(VISIT_GAP[0], VISIT_GAP[1]);
   const cand = g.s.agents.filter((a) => a.online && a.hp > 0 && a.task.kind === 'idle' && free(g, a) && g.world.inTown(a.x, a.y));
@@ -384,6 +671,24 @@ export function placesSimTick(g: Game) {
   a.task = { kind: 'idle', ref: PLACE_REF, until: g.now + 240, tx: site.x, ty: site.y };
   rt.done.delete(a.id);
   rt.visits++;
+}
+
+/** An idle adventurer in town, strong enough for the zone, sets off for one of the outer places. */
+function wildVisit(g: Game, rt: PlacesRuntime) {
+  const sites = (g.world.places ?? []).filter((p) => WILD_VISITS.includes(p.id));
+  if (!sites.length) return;
+  const cand = g.s.agents.filter((a) => a.online && a.hp > 0 && a.task.kind === 'idle' && free(g, a) && g.world.inTown(a.x, a.y));
+  if (!cand.length) return;
+  const a = cand[Math.floor(rt.r.next() * cand.length)];
+  const cl = levelForXp(a.xp.combat);
+  const ok = sites.filter((s) => cl >= (ZONES[placeZone(PLACE[s.id])]?.minLevel ?? 99) + WILD_MARGIN);
+  if (!ok.length) return;
+  const site = ok[Math.floor(rt.r.next() * ok.length)];
+  const ap = g.world.approachTile(site.x, site.y, a.x, a.y);
+  if (!ap || !g.sim.walk(a, ap[0], ap[1])) return;
+  a.task = { kind: 'idle', ref: PLACE_REF, until: g.now + 480, tx: site.x, ty: site.y };
+  rt.done.delete(a.id);
+  rt.wildVisits++;
 }
 
 /** An adventurer's idle step while on a visit (task.ref PLACE_REF): walk there, do the thing once, linger, move on. */
@@ -421,7 +726,17 @@ export function placeVisitAct(g: Game, a: AgentState) {
       const c = held[Math.floor(rt.r.next() * held.length)];
       say(g, rt, a, fill(rt.r.pick(LOOKOUT_LINES.camp), { camp: campKind(c).name }));
     } else say(g, rt, a, rt.r.pick(PLACE_LINES.gw_lookout));
-  }
+  } else if (site.id === 'ar_forge' && rt.r.chance(0.6)) {
+    // the embers show them something real (a rift, a held camp's banners), else a plain line
+    const R = g.s.rift;
+    const dir = (x: number, y: number) => compass(site.x + 0.5, site.y + 0.5, x, y);
+    const held = (g.world.camps ?? []).filter((c) => c.zone === 3 && campHeld(g, c.i));
+    if (R.active) say(g, rt, a, fill(rt.r.pick(EMBER_LINES.rift), { dir: dir(R.x, R.y) }));
+    else if (held.length && rt.r.chance(0.6)) {
+      const c = held[Math.floor(rt.r.next() * held.length)];
+      say(g, rt, a, fill(rt.r.pick(EMBER_LINES.camp), { camp: campKind(c).name, dir: dir(c.x + 0.5, c.y + 0.5) }));
+    } else say(g, rt, a, rt.r.pick(PLACE_LINES.ar_forge));
+  } else if ((site.id === 'mf_shrine' || site.id === 'ww_sleeper') && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
 }
 
 /** Offline catch-up: the realm's travellers keep laying stones on the cairn. */

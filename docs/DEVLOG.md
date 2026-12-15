@@ -1295,3 +1295,23 @@
 - Adventurers rally as guards (real chat lines, deeds, a Chronicle story); guards within 9 tiles on arrival share
   zone-scaled gold (ledger `caravan`) and zone goods; a plundered wagon spills crates. Voxel/2D sprite, HP bar, tag,
   minimap dot. Runtime-only (only an optional `stats.caravans`); the offline catch-up ends a trip quietly.
+
+## v0.128.0 — 2026-12-15 — Content: First hours 3 (local session, built by a subagent)
+- Owner priority 1 (more content everywhere on the map). The places step (14) now also sets a landmark or two in each
+  outer zone, on the same stream after the Greenwood's (so those don't move), off the roads, clear of camps and
+  landmarks, cutting no path.
+- **Mirefen:** the Drowned Shrine: clear its reeds on three realm days (Mirewort from the roots) to read Ossa of the
+  Reeds' inscription, see the fen's standing stones in the basin and open the keeper's box (Fenlight Locket inputs);
+  then ring its bell daily for Keeper's Blessing (+12% gathering, 20 min). The Ferryman's Skiff by the water holds a
+  one-off satchel whose note marks the shrine.
+- **Ashen Reach:** the Banked Forge's embers can be read once a day: the next part of Edda Coalhand's tale, real hints
+  (rift, world boss, held or cleared Cinder Den, unsearched ruin, cobalt vein) and Forgewarmth (+6% damage, 20 min).
+  The third reading gives her blade (item level 36, magic or better) and Cinderheart Band inputs.
+- **Whitewold:** the Sleeper in the Snow holds a page, and three more lie around him, read in the order found (one
+  names Old Rimeback and points at the lair). Bring them back and he is laid to rest; his pouch holds Featherhand Band
+  inputs.
+- Adventurers strong enough for a zone walk out to the shrine, forge and sleeper; their lines only follow real visits.
+  Two goals (`ferryman` after `mire`, `embers` after `colossus`). Full-map names get a dark rim. In 3D the Old Lookout
+  is now four braced faces, a deck and a gabled roof instead of one slab.
+- Saves gain optional `places.n` story counters (repaired by migrate; SAVE_VERSION unchanged). Simhash changed
+  (expected). Diag sane: the only new gold is the player's, once per character. tests/firsthours3.test.ts (+20).
