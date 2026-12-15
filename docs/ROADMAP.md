@@ -64,7 +64,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   webbed prey), Snagroot (treeling, root: sleeps as a stump, wakes into a closing ring of roots that holds); own haunts
   (world gen step 19, nothing else moves); Kite Pinion → Kitewing Charm (talismanry), Mossweaver Silk → Webmend Salve
   (alchemy); goal "Feathers in the Wind".
-- [ ] Monsters 7: new kinds for the Mirefen/Ashen Reach/Whitewold with the same care; Snagroots rarely wake from a
+- [ ] (claimed: local 2026-12-15) Monsters 7: new kinds for the Mirefen/Ashen Reach/Whitewold with the same care; Snagroots rarely wake from a
   passing player (quiet ground near beginner nodes covers most of the Greenwood): wake them on a near pass anyway?
 - [ ] Monsters 5.2: hurlers in the open wilds (not only camps) once players know them; a boulder that clips a wall
   corner on narrow diagonals (draw check); an elite variant whose lane splits in two.
