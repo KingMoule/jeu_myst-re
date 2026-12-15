@@ -136,6 +136,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.91.0 — Night 2.0e (part): with both hands busy (bow, staff, or a tool at work) the lantern hangs from the belt,
   lower and closer in, swinging less (`twoHanded`).
 - [x] v0.129.0 — Night 2.0f: other settlements' lamps (Sallowmere Stockade's gate lamps; the croft's firelight, v0.130).
+- [x] v0.131.1 — Calm tags: a plain monster wears its name tag only within 7 tiles of the player, when hurt, when after
+  the player, or zoomed right in (bosses, elites and leaders unchanged): no more forests of tags over a herd.
 - [x] v0.130.2 — Roofs 2: the shared shingle pattern on the game's pixel grid (one texel per sprite pixel; it was 4×
   finer and read as fine stripes), small staggered shingles with seams, each a touch lighter or darker (weathering).
 - [x] v0.68.0 — Contact shading (cheap AO): voxel models darken over their lowest 5 pixels (`aoAt`, off for held

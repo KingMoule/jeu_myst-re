@@ -1376,3 +1376,10 @@
   plunders (pay, deeds, book listings) instead of ending them quietly.
 - A `#cvhud` banner (destination, HP, direction, guards, share, ambush warning) and an optional "Wagon Guard" goal
   after the stockade goal. No save change; tests/caravans2.test.ts (16). Diag: caravan pay under 1% of faucets.
+
+## v0.131.1 — 2026-12-15 — Polish: calm tags (local session)
+- Owner priorities 2 and 3. In the wilds at the default zoom every plain monster in view wore a name tag, so a herd of
+  boars covered the screen in red and orange text (and fed the label overlay, a large part of a busy frame). Plain
+  monsters are now named only within 7 tiles of the player (`TAG_NEAR`), when hurt, when after the player, or with the
+  view zoomed past 2.8; bosses, elites and camp leaders keep their tags, and hovering still shows a monster's card.
+  tests/tags.test.ts.
