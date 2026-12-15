@@ -1085,32 +1085,24 @@ export class Renderer implements Host3D {
       }
       this.drawFx(f.kind, f.x, f.y, f.t, f.tag);
     }
-    // floaters
-    ctx.textAlign = 'center';
+    // floaters (outlined texts copied from the name-tag atlas)
     for (const f of g.floaters) {
       const [sx, sy] = this.worldToScreen(f.x, f.y - f.t * 1.2);
       ctx.globalAlpha = Math.max(0, 1 - f.t / 1.2);
-      ctx.font = f.small ? `${Math.round(10 + this.zoom * 1.2)}px sans-serif` : `bold ${Math.round((f.big ? 16 : 12) + this.zoom * 1.5)}px sans-serif`;
+      const px = f.small ? Math.round(10 + this.zoom * 1.2) : Math.round((f.big ? 16 : 12) + this.zoom * 1.5);
       if (f.small) ctx.globalAlpha *= 0.85;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-      ctx.strokeText(f.text, sx, sy);
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.text, sx, sy);
+      this.outlinedText(f.small ? `${px}px sans-serif` : `bold ${px}px sans-serif`, px, f.color, f.text, sx, sy, 'rgba(0,0,0,0.85)');
     }
     ctx.globalAlpha = 1;
     if (gm) this.goalPointer(gm, cw, ch);
     this.guildBanners();
     // station labels
-    ctx.font = `bold ${Math.round(10 + this.zoom * 2)}px Georgia, serif`;
+    const stPx = Math.round(10 + this.zoom * 2);
+    const stFont = `bold ${stPx}px Georgia, serif`;
     for (const st of g.world.stations) {
       const [sx, sy] = three ? this.worldToScreen(st.bx + st.w / 2, st.by + st.h / 2, stationTop(st) + 0.35) : this.worldToScreen(st.bx + st.w / 2, st.by - 0.3);
       if (sx < -100 || sx > cw + 100 || sy < -50 || sy > ch + 50) continue;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-      ctx.strokeText(st.name, sx, sy);
-      ctx.fillStyle = '#ffe6a8';
-      ctx.fillText(st.name, sx, sy);
+      this.outlinedText(stFont, stPx, '#ffe6a8', st.name, sx, sy, 'rgba(0,0,0,0.8)');
     }
     ctx.restore();
 
@@ -1704,8 +1696,8 @@ export class Renderer implements Host3D {
    * Outlined text centred on x with its baseline at y, as strokeText + fillText would draw it, but copied from the
    * atlas: a busy view redraws a hundred name tags every frame.
    */
-  private outlinedText(font: string, px: number, color: string, text: string, x: number, y: number) {
-    const key = font + '|' + color + '|' + text;
+  private outlinedText(font: string, px: number, color: string, text: string, x: number, y: number, stroke = 'rgba(0,0,0,0.75)') {
+    const key = font + '|' + color + '|' + stroke + '|' + text;
     let t = this.textSprites.get(key);
     if (!t) {
       if (!this.atlas) {
@@ -1729,7 +1721,7 @@ export class Renderer implements Host3D {
       o.textAlign = 'center';
       o.textBaseline = 'alphabetic';
       o.lineWidth = 3;
-      o.strokeStyle = 'rgba(0,0,0,0.75)';
+      o.strokeStyle = stroke;
       o.strokeText(text, sh.x + w / 2, sh.y + base);
       o.fillStyle = color;
       o.fillText(text, sh.x + w / 2, sh.y + base);

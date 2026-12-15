@@ -267,7 +267,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   allocation-free tradeAtPost (belief drift, need records, stale listings, listing facts), order book best bid/ask
   cache and index kept on no expiry, avgPrice memo across steps, festival early-out: simhash unchanged, catch-up ~18%
   faster than v0.102.0. Next (3f): the kill path (rewardAgentKill/addXp/makeItem), merchants.onTrade, guilds.coarse.
-- [ ] Render perf 5c: floating combat numbers and badges through the same atlas; updateMatrixWorld (~1.5%).
+- [x] v0.106.0 — Render perf 5c: floating combat/xp numbers and station names come from the name-tag atlas too
+  (`outlinedText` gained the outline colour).
+- [ ] Render perf 5d: three.js updateMatrixWorld (~1.5% of a busy frame): static meshes `matrixAutoUpdate = false`.
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
 - [x] v0.31.2 — QA on purses, ties timers, re-attune guards, trap lines (tests/qa9.test.ts).
