@@ -43,8 +43,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   lit fire (×1.5), known campers greet them, one may share a meal from their own bag; monsters nearby may go for a fire
   at night (campers wake and fight, a passer-by comes to help); friends and guildmates walk the stockade road together.
   Runtime-only; offline catch-up counts nights out coarsely.
-- [ ] Adventurers × map 3: campers' name tags in a crowded 2D camp overlap the sleepers; camps on roads to the croft;
-  a traveller's tale told at the fire (rumours of real events).
+- [x] v0.136.0 — Adventurers × map 3: camp tales from real realm events by the fire, a Rumour map pin, sleepers'
+  name tags folded into "N asleep by the fire".
+- [ ] Adventurers × map 4: a road to the croft (with camps); tales that send adventurers too (a rumour draws a crowd);
+  campers trading at the fire.
 - [ ] Seasons3 Sapgold run is bimodal (~0.4× or ~1.35× base) over pins: steadier seasonal demand.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
