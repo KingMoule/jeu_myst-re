@@ -186,6 +186,9 @@ import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
 import { travelPurpose } from '../game/travel';
+import { activeCaravan, caravanLabel, type Caravan } from '../game/caravans';
+import { CARAVAN_COLOR, CARAVAN_NAME, DROVERS } from '../data/caravans';
+import { caravanSprite } from './caravan';
 
 /** Plain text glyphs (not emoji) so they take the role colour over name tags. */
 const ROLE_GLYPH: Record<PartyRole, string> = { warden: '⬢', mender: '✚', striker: '⚔' };
@@ -197,6 +200,8 @@ function hexA(hex: string, a: number): string {
 }
 
 const TS = 16; // native tile size in pixels
+/** The caravan's wagon is drawn a little larger than a 1:1 sprite (an ox and a wagon dwarf a walker). */
+const CARAVAN_SCALE = 1.3;
 const FLASH = new Color(2.4, 2.4, 2.4);
 /** Hidden ambushers in 3D: darkened into the ground. */
 const LURK = new Color(0.45, 0.45, 0.5);
@@ -865,6 +870,8 @@ export class Renderer implements Host3D {
       const pulse = 5 + Math.sin(this.t * 6) * 2;
       dot(g.s.rift.x, g.s.rift.y, '#ff4fd8', pulse * (full ? 1.5 : 1));
     }
+    const cvm = g.delve ? null : activeCaravan(g);
+    if (cvm) dot(cvm.x, cvm.y, CARAVAN_COLOR, (5 + Math.sin(this.t * 4) * 1.5) * (full ? 1.5 : 1));
     const wb = g.delve ? null : activeWorldBoss(g);
     if (wb) dot(wb.boss.x, wb.boss.y, '#ffb347', (6 + Math.sin(this.t * 5) * 2) * (full ? 1.5 : 1));
     const rw = g.delve ? undefined : raidedWarren(g);
@@ -1131,6 +1138,8 @@ export class Renderer implements Host3D {
       const by = L.y0 + L.uy * L.at;
       if (inView(bx, by)) list.push({ y: by + 0.01, f: () => this.drawBoulder(m) });
     }
+    const cv = g.delve ? null : activeCaravan(g);
+    if (cv && inView(cv.x, cv.y)) this.caravanDrawables(cv, list);
     if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
     else
       for (const al of delveAllies(g)) {
@@ -1491,6 +1500,34 @@ export class Renderer implements Host3D {
       ctx.globalCompositeOperation = 'source-over';
     });
     q.length = 0;
+  }
+
+  /** The trade caravan: the ox-drawn wagon, its two drovers walking beside it, its health bar and name tag. */
+  private caravanDrawables(cv: Caravan, list: { y: number; f: () => void }[]) {
+    const moving = cv.phase === 'out' || cv.phase === 'back';
+    const frame = moving ? Math.floor(this.t * 5) & 1 : 0;
+    const flip = cv.face < 0;
+    const hit = this.g.now - cv.lastHit < 0.15;
+    list.push({
+      y: cv.y,
+      f: () => {
+        this.shadow(cv.x, cv.y, 2.6);
+        const spr = caravanSprite(frame, flip);
+        this.drawSprite(spr, cv.x, cv.y + 0.05, CARAVAN_SCALE, 1, this.three && hit ? FLASH : undefined);
+        const top = cv.y - (spr.height * CARAVAN_SCALE) / TS - 0.25;
+        this.hpBar(cv.x, top, cv.hp / cv.maxHp, 1.8, CARAVAN_COLOR);
+        this.nameTag(cv.x, top - 0.15, CARAVAN_NAME, CARAVAN_COLOR, caravanLabel(this.g, cv), 'caravan', -950);
+      },
+    });
+    // the drovers: one leads the ox, one walks behind the tailgate (y-sorted on their own)
+    DROVERS.forEach((d, k) => {
+      const dx = (k === 0 ? 1.45 : -1.4) * (flip ? -1 : 1);
+      const dy = k === 0 ? 0.45 : -0.35;
+      const x = cv.x + dx;
+      const y = cv.y + dy;
+      const step = moving ? Math.floor(this.t * 8 + k) & 1 : 0;
+      list.push({ y, f: () => (this.shadow(x, y, 1), this.drawSprite(humanSprite(d.tunic, d.hair, d.skin, step, flip), x, y + 0.05)) });
+    });
   }
 
   private shadow(x: number, y: number, r: number) {

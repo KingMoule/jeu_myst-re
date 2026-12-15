@@ -292,6 +292,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Economy 6: Harvest pie may now trade ~3× base (one diag run); starter draughts still ~1/3 of base.
 - [x] v0.40.1 — seasons3 Sapgold test seeded (sim RNG is time-seeded; it flaked in CI). Sapgold can still dip early in some realms.
 
+- [x] v0.127.0 — Trade caravans: an ox wagon musters at the gate every ~30 world-minutes, rolls a road to a wild
+  zone's far end and back, local raider packs ambush it; adventurers rally as guards, guards share zone-scaled pay and
+  goods on arrival, a plundered wagon spills crates (`game/caravans.ts`, runtime-only).
+- [ ] Caravans 2: the player can call or sponsor a caravan; cargo choice from the market; visual-check on phones;
+  caravans in the offline catch-up (coarse arrivals and plunders).
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [x] v0.39.0 — Seasons 3.0: festival flourishes, remembered generosity, Sapgold Bead market fix.
 - [ ] Seasons 4.0: Sapgold still near floor for the first ~6h of a season; more flourish styles; visual-check flourishes on mobile.

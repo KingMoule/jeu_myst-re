@@ -17,6 +17,7 @@ import { seasonAt } from './game/seasons';
 import { T } from './game/world';
 import { dayPhase, daylight } from './render/daylight';
 import { mountPerf, newPerf, recordFrame } from './ui/perf';
+import { activeCaravan, startCaravan } from './game/caravans';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -432,6 +433,8 @@ async function boot() {
   (window as any).__renderer = renderer;
   (window as any).__ambience = ambience;
   (window as any).__ui = ui;
+  // staging hook for headless screenshots (npm run shot --eval)
+  (window as any).__caravan = { start: (slot = Math.floor(g.now / 1800)) => !!startCaravan(g, slot), get: () => activeCaravan(g) };
 }
 
 boot();

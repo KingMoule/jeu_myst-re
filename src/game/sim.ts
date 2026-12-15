@@ -24,6 +24,7 @@ import { Ties } from './ties';
 import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
 import { worldBossCall, worldBossCoarse } from './worldboss';
+import { caravanCall, caravanCoarse } from './caravans';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
 import { sidestep } from './behaviors';
@@ -1249,6 +1250,7 @@ export class Sim {
     const cl = lv(a, 'combat');
     const p = a.personality;
     if (worldBossCall(g, a)) return;
+    if (caravanCall(g, a)) return;
     if (raidCall(g, a)) return;
     if (campCall(g, a)) return;
     if (gatheringCall(g, a)) return;
@@ -2251,6 +2253,7 @@ export class Sim {
       }
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
+      caravanCoarse(g);
       raidCoarse(g);
       campCoarse(g, step);
       seasonCoarse(g);

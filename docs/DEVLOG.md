@@ -1287,3 +1287,11 @@
 - The Graven Lintel-Shard gets a second use: Alembic → Gravenscript Draught (+10% XP, 30 min). Adventurers sell found
   relics; able crafters bid for them. Relic recipes stay off crafters' shopping lists. Chat only from real events.
 - monsters5's "burns > 0" followed the realm's RNG stream; it now checks that scorchers laid embers.
+
+## v0.127.0 — 2026-12-15 — Content: trade caravans (cloud session)
+- Owner priorities 1, 4 and 5. Every ~30 world-minutes (seeded, jittered) an ox-drawn wagon musters at the gate,
+  buys a little cargo off the post (ledger `caravan trade`) and rolls a road to a wild zone's far end and back; packs
+  of local raiders ambush it on the way and nearby aggressive monsters go for it, its two drovers hit back slowly.
+- Adventurers rally as guards (real chat lines, deeds, a Chronicle story); guards within 9 tiles on arrival share
+  zone-scaled gold (ledger `caravan`) and zone goods; a plundered wagon spills crates. Voxel/2D sprite, HP bar, tag,
+  minimap dot. Runtime-only (only an optional `stats.caravans`); the offline catch-up ends a trip quietly.
