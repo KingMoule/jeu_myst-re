@@ -909,7 +909,7 @@
   passed vacuously and the v0.87.0 pip test failed in CI (its deploy stopped; the live game stayed on v0.85.0).
   vite.config's test section now includes style.css; the test asserts the stylesheet was really read.
 
-## vNEXT — 2026-12-14 — Map: landmarks (local session)
+## v0.88.0 — 2026-12-14 — Map: landmarks (local session)
 - Owner priority (map). World gen step 13 (`placeLandmarks`, own RNG stream so nothing above moves): wooden
   signposts beside road forks outside the walls, one ring of six standing stones per wild zone (two in the first),
   and a few broken pillars in the marsh and the ashlands. New decor kinds `signpost`, `menhir`, `pillar` (+ `v`
