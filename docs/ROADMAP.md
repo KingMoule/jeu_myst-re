@@ -35,8 +35,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   adventurers escort newcomers to dangerous ground (allies.ts, runtime-only, realm-wide gaps).
 - [x] v0.113.0 — Adventurers × map 1: long walks get a visible purpose (profile, hover), friends/guildmates set off
   together as a loose column, real-trip chat lines; escorts and aid counted coarsely in the offline catch-up.
-- [ ] (claimed: local 2026-12-15) Adventurers × map 2: travel between settlements (when there are others); groups that camp or rest on the road;
-  the seasons3 Sapgold run is bimodal (~0.4× or ~1.35× base) over pins: steadier seasonal demand.
+- [x] vNEXT — Adventurers × map 2: at dusk, adventurers on long roads make camp at fixed campsites beside them
+  (campfire with light, bedrolls, sitting and sleeping poses, a cold ring left at dawn); the player rests faster by a
+  lit fire (×1.5), known campers greet them, one may share a meal from their own bag; monsters nearby may go for a fire
+  at night (campers wake and fight, a passer-by comes to help); friends and guildmates walk the stockade road together.
+  Runtime-only; offline catch-up counts nights out coarsely.
+- [ ] Adventurers × map 3: campers' name tags in a crowded 2D camp overlap the sleepers; camps on roads to the croft;
+  a traveller's tale told at the fire (rumours of real events).
+- [ ] Seasons3 Sapgold run is bimodal (~0.4× or ~1.35× base) over pins: steadier seasonal demand.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
 - [x] v0.65.0 — Monsters 3.0: shield/mend/burrow behaviours, 3 new camp-only kinds.
