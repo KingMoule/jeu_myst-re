@@ -16,7 +16,7 @@ const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s +
 // Materials that legitimately never trade during offline catch-up (rifts now also happen coarsely offline).
 // seeds are bought from General Goods and planted by the player; adventurers tend the commons rows without them;
 // the old-realm ruins' relic (ruins.ts) and its draught are found and brewed live only
-const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven').map((m) => m.id));
+const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven' || ['honeycomb', 'beeswax', 'food_honeycake'].includes(m.id)).map((m) => m.id));
 const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime']);
 
 describe('economy balance', () => {

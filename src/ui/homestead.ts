@@ -226,7 +226,7 @@ function hiveHtml(g: Game): string {
   if (!v) {
     const why = hiveBlock(g);
     const cost = [`<span style="color:${g.p.gold >= HIVE_COST.gold ? '#ffd700' : '#ff8080'}">${HIVE_COST.gold}g</span>`, ...HIVE_COST.mats.map((m) => `<span style="color:${haveForBuild(g, m.id) >= m.qty ? '#cfe8b0' : '#ff8080'}">${MAT[m.id].icon} ${m.qty} ${MAT[m.id].name}</span>`)].join(' · ');
-    return `${head}<div class="recipe"><span class="ic">🛖</span><div style="flex:1">A straw skep on a stand beside the beds. Bees fill combs while you are away, faster with every bed sown.<div class="fs-xs">${cost}</div></div><button id="hs-hive" ${why ? `disabled title="${why}"` : ''}>Set up</button></div>`;
+    return `${head}<div class="recipe"><span class="ic">🐝</span><div style="flex:1">A straw skep on a stand beside the beds. Bees fill combs while you are away, faster with every bed sown.<div class="fs-xs">${cost}</div></div><button id="hs-hive" ${why ? `disabled title="${why}"` : ''}>Set up</button></div>`;
   }
   const state = v.combs >= v.cap ? '<span style="color:#cfe8b0">full: the bees rest until you take some</span>' : `<span class="dim">next comb in ${fmtDuration(Math.ceil(v.nextIn))} · one every ${fmtDuration(Math.round(v.secs))}${v.beds ? ` (${v.beds} bed${v.beds === 1 ? '' : 's'} in bloom)` : ' (sow the beds to speed them)'}</span>`;
   return `${head}<div class="recipe"><span class="ic">🍯</span><div style="flex:1">${v.combs}/${v.cap} combs ${state}<div class="dim fs-xs">About ${Math.round(HIVE_WAX * 100)}% of combs come with beeswax. Teaches Cultivation.</div></div><button id="hs-honey" ${v.combs ? '' : 'disabled'}>Take honey</button></div>`;

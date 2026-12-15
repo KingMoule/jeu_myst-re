@@ -164,6 +164,10 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'leather_miretan', name: 'Miretan Leather', icon: '📜', tier: 2, baseValue: 30, color: '#6e7a4a', desc: 'Cured in oak liquor and bitter mirewort. Supple, dark, and it sheds water like a toad.' },
   { id: 'leather_smoke', name: 'Smokecured Leather', icon: '📜', tier: 3, baseValue: 56, color: '#8a4a32', desc: 'Hung over smouldering ashwood with a fox pelt in the smoke. It stays warm, and it never quite stops smelling of the fire.' },
   { id: 'leather_rime', name: 'Rimecured Leather', icon: '📜', tier: 4, baseValue: 115, color: '#b8d0dc', desc: 'Glazed in the meltwater of a rime shard and pressed under ironbark. Pale, hard as a frozen pond, and light as cloth.' },
+  // Homestead 3: the croft's beehive (homestead.ts) and what is made from it
+  { id: 'honeycomb', name: 'Croft Honeycomb', icon: '🍯', tier: 2, baseValue: 14, color: '#f0b030', desc: 'A frame of comb from the hive at Thistledown Croft, heavy and dripping. Tastes of whatever the garden grew that week.' },
+  { id: 'beeswax', name: 'Beeswax', icon: '🕯', tier: 2, baseValue: 10, color: '#e8d27a', desc: 'Pale wax scraped from the comb. Alchemists melt it into salves that stay put on a wound.' },
+  { id: 'food_honeycake', name: 'Honeycake', icon: '🍰', tier: 2, baseValue: 46, heal: 130, color: '#e0a848', desc: 'Moonbarley cake soaked in croft honey, sticky enough to hold a cloak shut. Restores health.' },
   // Monsters 7: the outer zones' own kinds (the Trophy Lodge carves the skins, the Alembic renders the scutes); kept
   // ahead of Monsters 6's goods, out of the realm's starting rolls (Sim NO_START_ROLL)
   { id: 'coil_skin', name: 'Siltcoil Skin', icon: '🐍', tier: 2, baseValue: 22, color: '#a8a058', desc: 'A shed Siltcoil skin, banded olive and bile-yellow. Dried, it grips like a hand that will not let go.' },
@@ -190,10 +194,6 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'cur_mireshell', name: 'Spiral Mireshell', icon: '🐌', tier: 2, baseValue: 48, color: '#8ac07a', desc: 'A snail shell no bigger than a fingernail, wound three times tighter than any snail should manage, grown into mirewort roots.' },
   { id: 'cur_smoulderdown', name: 'Smoulderdown Seedhead', icon: '🎇', tier: 3, baseValue: 90, color: '#ff6a3a', desc: 'An emberthistle seedhead that never stopped smouldering. It is warm in the hand and has not burnt anything yet.' },
   { id: 'cur_glassbell', name: 'Glass Rimebell', icon: '🎐', tier: 4, baseValue: 170, color: '#bcd8ff', desc: 'A rimebell flower frozen through and never thawed. Tap it with a fingernail and it rings a clear, cold note.' },
-  // Homestead 3: the croft's beehive (homestead.ts) and what is made from it
-  { id: 'honeycomb', name: 'Croft Honeycomb', icon: '🍯', tier: 2, baseValue: 14, color: '#f0b030', desc: 'A frame of comb from the hive at Thistledown Croft, heavy and dripping. Tastes of whatever the garden grew that week.' },
-  { id: 'beeswax', name: 'Beeswax', icon: '🕯', tier: 2, baseValue: 10, color: '#e8d27a', desc: 'Pale wax scraped from the comb. Alchemists melt it into salves that stay put on a wound.' },
-  { id: 'food_honeycake', name: 'Honeycake', icon: '🍰', tier: 2, baseValue: 46, heal: 130, color: '#e0a848', desc: 'Moonbarley cake soaked in croft honey, sticky enough to hold a cloak shut. Restores health.' },
 ];
 
 export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
