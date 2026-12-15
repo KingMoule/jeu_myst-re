@@ -144,7 +144,7 @@ export const TROPHIES: TrophyDef[] = [
 export const VISIT_GAP: [number, number] = [150, 360];
 
 /** Adventurers' lines on real visits ({p} the player, {s} a structure, {food} smoked food, {t} a trophy, {n} a count). */
-export const HOME_LINES: Record<'storehouse' | 'smokehouse' | 'cottage' | 'trophywall' | 'shelf' | 'plain' | 'gift', string[]> = {
+export const HOME_LINES: Record<'storehouse' | 'smokehouse' | 'cottage' | 'trophywall' | 'shelf' | 'plain' | 'gift' | 'garden', string[]> = {
   storehouse: [
     "Stopped by {p}'s croft. That {s} is better built than half the houses in town.",
     "{p}, your {s} smells of fresh-cut timber. I didn't touch anything. Much.",
@@ -175,6 +175,10 @@ export const HOME_LINES: Record<'storehouse' | 'smokehouse' | 'cottage' | 'troph
     "Walked out to Thistledown Croft. {p} picked a quiet spot.",
     "Nice plot, {p}. You can hear the whole Greenwood from your fence.",
   ],
+  garden: [
+    "{p}'s beds are coming up {crop}. Neat rows, too. Someone weeds.",
+    'Saw {crop} sprouting at Thistledown. {p} has the knack for it.',
+  ],
   gift: [
     'Left a little something in your storehouse, {p}. Call it rent.',
     "Dropped some spare {mat} in your storehouse, {p}. Don't mention it.",
@@ -187,3 +191,31 @@ export const HOME_DOING = 'Visiting a friend at Thistledown Croft';
 /** Said (system chat) when the claim is bought. */
 export const CLAIM_LORE =
   "Thistledown Croft is yours: a fenced square of thistle and bramble that someone once meant to farm. The claim-stake comes up, the brambles come down, and the ground waits for whatever you build on it.";
+
+// ------------------------------------------------------------------ Homestead 2: the kitchen garden and the gate stall
+
+/**
+ * Garden beds in the croft's yard (tiles from the fence's top-left corner): the old rows "someone once meant to farm",
+ * tilled again once the claim is bought. Walkable ground (the crops stand in them). Index = bed id (saved): add only.
+ */
+export const GARDEN_BEDS: { x: number; y: number }[] = [
+  { x: 1, y: 3 },
+  { x: 2, y: 3 },
+  { x: 1, y: 5 },
+  { x: 2, y: 5 },
+];
+
+/** The gate stall: how much produce it holds, and how near the gate (tiles) an adventurer passes to take a look. */
+export const STALL_MAX = 60;
+export const STALL_REACH = 14;
+/** Live: realm seconds between two looks at the stall by whoever is passing. */
+export const STALL_GAP: [number, number] = [20, 45];
+/** Offline: one passer-by's look per this many world seconds. */
+export const STALL_COARSE_EVERY = 900;
+
+/** A passer-by's lines on a real purchase at the stall ({p} the player, {crop} the produce, {n} how many, {price}). */
+export const STALL_LINES = [
+  "Picked up {n} {crop} at {p}'s gate on the way past. {price}g each, fresh out of the ground.",
+  "{p}'s gate stall had {crop} going for {price}g. Cheaper than walking to the Trading Post.",
+  'Left my coin in the box at Thistledown for {n} {crop}. Honest trade, {p}.',
+];

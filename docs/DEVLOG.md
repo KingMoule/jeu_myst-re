@@ -1474,3 +1474,11 @@
   nights a camper points at the nearest ruins or stone ring. Sleeping campers no longer wear name tags (hover shows
   them); the one on watch shows "N asleep by the fire". No croft campsites: no road reaches it and the ground is inside
   the town's no-camp ring. Runtime-only, no save change. tests/camptales.test.ts (7).
+## v0.137.0 — 2026-12-15 — Content: Homestead 2, kitchen garden and gate stall (cloud session)
+- Owner priority 1 (content) and 5 (economy). Thistledown Croft's old garden rows are tilled again: four beds grow the
+  player's own seeds over real time (offline too, reusing the field's growth), sowing and harvesting give Cultivation
+  XP with the field's yields; a new "Kitchen Garden" goal and a Garden tab in the croft's window.
+- A gate stall by the croft's gate sells one kind of produce at the player's price: passing adventurers (and the realm
+  while the player is away, coarsely) buy when it is no dearer than their belief, paying from their own purse (gold
+  moves agent → player, nothing is created). Beds, crops by stage and the stall are sprites (voxels in 3D).
+- Optional save fields repaired by migrate, no version bump. tests/homestead2.test.ts (9); diag unchanged.

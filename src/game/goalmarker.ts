@@ -36,6 +36,7 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   outpost: { spot: 'outpost' },
   claim: { station: 'homestead' },
   raise: { station: 'homestead' },
+  kitchen: { station: 'homestead' },
 };
 
 /** A marked spot in the world for goals that point at no node, station or monster. */
