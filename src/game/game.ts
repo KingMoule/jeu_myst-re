@@ -260,6 +260,12 @@ export class Game {
   sim: Sim;
   history: History;
   r = new RNG((Date.now() * 7) >>> 0);
+  /**
+   * The real (wall) clock, in ms, for the systems that follow it on purpose (the realm's busy hours, the moon). Every
+   * wall-clock read that changes state goes through here (never `new Date()`, which ignores a pinned `Date.now`), so a
+   * seeded realm replays identically when the clock is pinned. Not saved.
+   */
+  wallClock: () => number = () => Date.now();
   private nextMonsterId = 1;
   /** Seconds until the goals are looked at again (some finish away from any action: a market fill, a snare). */
   private goalTick = 2;
@@ -1339,7 +1345,7 @@ export class Game {
     raidTick(this, dt);
     campTick(this, dt);
     seasonTick(this);
-    moonTick(this);
+    moonTick(this, this.wallClock());
     placesTick(this);
     delveSimTick(this, dt);
     this.history.tick();
