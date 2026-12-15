@@ -163,7 +163,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.86.0 — Interface size: a setting (Auto, 90–150%) zooms the whole DOM UI with CSS `zoom` (ui/uiscale.ts); Auto
   stays 100% up to a 1080p window and grows on 1440p/4K ones (`autoUiScale`). Viewport units in style.css go through
   `--vh`/`--vw`, which undo the zoom; tooltips and the context menu place themselves in the zoomed units.
-- [x] vNEXT — Rarity without colour: item cells show one pip per rarity step above Common in their top-right corner
+- [x] v0.87.0 — Rarity without colour: item cells show one pip per rarity step above Common in their top-right corner
   (CSS only; tooltips already name the rarity).
 - [ ] Sound polish: soft UI clicks, ambient loops per zone.
 
