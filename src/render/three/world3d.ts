@@ -401,7 +401,7 @@ if (uWaterOn.x > 0.5) {
   float ph = fract(wt * 0.15 + seed * 7.0);
   float glint = step(0.975, seed) * smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.22, 0.36, ph)) * smoothstep(0.3, 0.7, wDeep) * (1.0 - 0.7 * wMurk);
   diffuseColor.rgb = mix(wc, uGlint, glint * 0.5) * (1.0 - 0.5 * uWaterOn.y); // the moon's blue light would light it up
-  diffuseColor.a = mix(0.55 + 0.2 * wMurk, 0.9, wDeep);
+  diffuseColor.a = mix(0.68 + 0.12 * wMurk, 0.92, wDeep);
   // past the map's edge there is no lakebed under the sheet: open water there is opaque (no seam at the edge)
   if (any(lessThan(vShoreP, vec2(0.0))) || any(greaterThan(vShoreP, uShoreSize))) diffuseColor.a = 1.0;
 }
@@ -416,7 +416,7 @@ if (uFoam.x > 0.0) {
   float reach = 0.025 + 0.01 * sin(ft * 1.3 + n * 1.5);
   float edge = 1.0 - smoothstep(reach * 0.45, reach, depth);
   float ph = fract(ft * 0.2 + n * 0.08);
-  float line = (1.0 - smoothstep(0.004, 0.012, abs(depth - (1.0 - ph) * 0.085))) * sin(ph * 3.14159) * 0.55;
+  float line = (1.0 - smoothstep(0.004, 0.012, abs(depth - (1.0 - ph) * 0.085))) * sin(ph * 3.14159) * 0.4;
   shoreFoam = clamp(max(edge, line) * (0.8 + 0.2 * n), 0.0, 1.0) * uFoam.x;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.94, 1.0), shoreFoam * 0.65);
   diffuseColor.a = mix(diffuseColor.a, 0.9, shoreFoam);
@@ -432,7 +432,9 @@ function addFoam(mat: THREE.MeshStandardMaterial, u: Record<string, THREE.IUnifo
       .replace('#include <common>', '#include <common>\n' + FOAM_DECL)
       .replace('#include <color_fragment>', '#include <color_fragment>\n' + WATER_FRAG + FOAM_FRAG)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, shoreFoam);')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - shoreFoam;');
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - shoreFoam;')
+      // the sun's glare on the water, dimmed: at full strength it washed a pond under it out to a pale, icy sheet
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.35;');
   };
 }
 
@@ -609,7 +611,7 @@ export class World3D {
     uShore: { value: null as THREE.Texture | null },
     uShoreSize: { value: new THREE.Vector2(MAP_W, MAP_H) },
     uFoam: { value: new THREE.Vector2() },
-    uShallow: { value: new THREE.Color('#4f9ea6') },
+    uShallow: { value: new THREE.Color('#3a86a8') },
     uDeep: { value: new THREE.Color('#1b4678') },
     uMurkShallow: { value: new THREE.Color('#62794a') },
     uMurkDeep: { value: new THREE.Color('#24463c') },

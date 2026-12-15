@@ -587,7 +587,7 @@ export class Renderer implements Host3D {
               ctx.fillStyle = this.tileColor(T.SAND, x, y, px, py);
               ctx.fillRect(tx * TS + px, ty * TS + py, 2, 2);
             }
-          ctx.fillStyle = 'rgba(48,40,26,0.52)';
+          ctx.fillStyle = 'rgba(48,40,26,0.2)';
           ctx.fillRect(tx * TS, ty * TS, TS, TS);
           continue;
         }

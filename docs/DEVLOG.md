@@ -1330,3 +1330,10 @@
   arrivals, trades and walks home (at most one a 70 s realm-wide); catch-up keeps counting visits.
 - Saves: one optional `outpost` field (no version bump). Simhash changed (expected); diag shows no new faucet.
   tests/outpost.test.ts (16 tests).
+
+## v0.129.1 — 2026-12-15 — Polish: Water 2e (local session)
+- A small pond right above the player still looked pale and icy: it sat in the sun's specular hotspot, which washed the
+  shallow teal out. The water's direct specular is now scaled to 35% (`lights_fragment_end`), the shallow colour is
+  bluer (#3a86a8), shallows are more opaque (68% → 92% with depth) and the shore wash lines softer. The lakebed under
+  3D water went back close to the sand colour: at night the dark wet tiles beside pale sand made a checkerboard around
+  lakes. Owner priority 2.
