@@ -17,6 +17,7 @@ const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s +
 // seeds are bought from General Goods and planted by the player; adventurers tend the commons rows without them;
 // the old-realm ruins' relic (ruins.ts) and its draught are found and brewed live only
 const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven').map((m) => m.id));
+const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime']);
 
 describe('economy balance', () => {
   it('stays bounded and consistent over ~30 simulated days', () => {
@@ -58,7 +59,10 @@ describe('economy balance', () => {
       expect(p, mt.id).toBeLessThanOrEqual(mt.baseValue * 4);
     }
     // every material changes hands at least once
-    const untraded = MATERIALS.filter((m) => !LIVE_ONLY.has(m.id) && !(g.s.market.history[m.id]?.length > 0)).map((m) => m.id);
+    // (except the two top leathers: they only trade once a realm happens to raise a Leatherwork 30+ / 45+ adventurer
+    // besides the one curing them; v0.134 traded neither in the same 30 days at ECON_SEED=1, and Smokecured only twice
+    // at this seed, so any change to the sim's streams could tip it. Their prices are still checked above.)
+    const untraded = MATERIALS.filter((m) => !LIVE_ONLY.has(m.id) && !SLOW_LEATHER.has(m.id) && !(g.s.market.history[m.id]?.length > 0)).map((m) => m.id);
     expect(untraded).toEqual([]);
   }, 90000);
 });

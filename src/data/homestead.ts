@@ -144,7 +144,7 @@ export const TROPHIES: TrophyDef[] = [
 export const VISIT_GAP: [number, number] = [150, 360];
 
 /** Adventurers' lines on real visits ({p} the player, {s} a structure, {food} smoked food, {t} a trophy, {n} a count). */
-export const HOME_LINES: Record<'storehouse' | 'smokehouse' | 'cottage' | 'trophywall' | 'plain' | 'gift', string[]> = {
+export const HOME_LINES: Record<'storehouse' | 'smokehouse' | 'cottage' | 'trophywall' | 'shelf' | 'plain' | 'gift', string[]> = {
   storehouse: [
     "Stopped by {p}'s croft. That {s} is better built than half the houses in town.",
     "{p}, your {s} smells of fresh-cut timber. I didn't touch anything. Much.",
@@ -164,6 +164,12 @@ export const HOME_LINES: Record<'storehouse' | 'smokehouse' | 'cottage' | 'troph
     "Is that a {t} on {p}'s wall? I'm impressed, and a little scared.",
     "Counted {n} trophies on {p}'s wall. I need to get out more.",
     "{p}'s {s} has a {t} on it. Stories in every nail.",
+  ],
+  // the curio shelf under the trophy wall (lore.ts): {c} a curio on it, {n} how many
+  shelf: [
+    "{p} has a {c} on the shelf under the trophies. I have looked for one of those for a year.",
+    "Counted {n} curios on {p}'s shelf. The {c} is my favourite. Don't tell the others.",
+    "Is that a real {c} at {p}'s croft? The collector in town would weep.",
   ],
   plain: [
     "Walked out to Thistledown Croft. {p} picked a quiet spot.",

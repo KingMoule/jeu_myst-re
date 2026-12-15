@@ -460,7 +460,9 @@ describe('long real-time simulation', () => {
       tick(g, 60, 0.1);
       for (const a of g.s.agents)
         if (a.online) expect(g.world.walkable(Math.floor(a.x), Math.floor(a.y)), `${a.name} ${a.task.kind} @${a.x.toFixed(1)},${a.y.toFixed(1)}`).toBe(true);
-      for (const m of g.monsters) expect(g.world.walkable(Math.floor(m.x), Math.floor(m.y))).toBe(true);
+      // (a kite on the wing or a troll in mid-leap passes over walls and water: both always come down on open ground)
+      const aloft = (m: Monster) => m.skyAt !== undefined || (m.leapOff !== undefined && g.now >= m.leapOff);
+      for (const m of g.monsters) if (!aloft(m)) expect(g.world.walkable(Math.floor(m.x), Math.floor(m.y)), `${m.def.id} @${m.x.toFixed(1)},${m.y.toFixed(1)}`).toBe(true);
       if (minute % 10 === 9) checkInvariants(g);
     }
     expect(g.s.agents.some((a) => a.online)).toBe(true);
