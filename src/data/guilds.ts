@@ -65,3 +65,35 @@ export const FEUD_LINES = {
   /** World chat: the other side answering the truce. */
   truceReply: ['fine by us. truce, <{foe}>', 'truce accepted. see you at the market <{foe}>', 'peace it is. good scrap, <{foe}>'],
 };
+
+/**
+ * Guilds 4.0 — guild charters (charters.ts): a chain of three linked tasks handed down by the Guild Hall.
+ * Index = theme id (saved): append only, never reorder. `kinds` is the step order; `steps` the flavour titles.
+ */
+export type CharterKind = 'gather' | 'slay' | 'craft' | 'deliver';
+export const CHARTER_THEMES: { name: string; kinds: CharterKind[]; steps: string[] }[] = [
+  { name: 'The Lamplighter\'s Charter', kinds: ['gather', 'craft', 'slay'], steps: ['Cut wicks and fuel', 'Fit the lamps', 'Light the dark road'] },
+  { name: 'The Cellar Writ', kinds: ['gather', 'deliver', 'craft'], steps: ['Fill the baskets', 'Stock the cellar', 'Put up the stores'] },
+  { name: 'The Boundary Walk', kinds: ['slay', 'deliver', 'slay'], steps: ['Walk the near stones', 'Mend the cairns', 'Walk the far stones'] },
+  { name: 'The Founders\' Table', kinds: ['deliver', 'craft', 'gather'], steps: ['Haul the timber', 'Build the long table', 'Gather for the feast'] },
+  { name: 'The Bellwarden Oath', kinds: ['slay', 'gather', 'craft'], steps: ['Silence the howlers', 'Dig for bell-metal', 'Recast the bell'] },
+  { name: 'The Quiet Ledger', kinds: ['craft', 'deliver', 'slay'], steps: ['Make goods to trade', 'Fill the strongroom', 'Run off the cutpurses'] },
+];
+
+/** Charter chat lines, always triggered by a real charter event. */
+export const CHARTER_LINES = {
+  /** [Guild]: the leader (or a mate) reads out a new charter. */
+  post: ['The hall sent us a charter: {chain}. First task: {step}.', 'New charter on the wall, {tag}! {chain}. Let\'s start with: {step}.', '{chain} is ours to seal. Step one: {step}.'],
+  /** [Guild]: a mate puts in their first share on the current step. */
+  pitch: ['putting my share into "{title}"', 'on it, {title}', 'doing my bit for the charter', 'count me in on {title}'],
+  /** [Guild]: a step was finished. */
+  step: ['"{title}" done! next up: {next}', 'step {n} of 3 sealed. now: {next}', 'nice work all. on to {next}'],
+  /** [Guild]: the chain is sealed. */
+  sealed: ['CHARTER SEALED! {chain}. proud of you {tag}', 'that\'s {chain} done. the hall will hear of this', 'sealed it! gg {tag}'],
+  /** World chat: a member of the rival guild after their guild finished a step of the race. */
+  rivalStep: ['step {n} of {chain} done. <{foe}>, keep up', '<{foe}> racing us for {chain}? cute. step {n} sealed', 'we\'re on step {n2} of {chain} already, <{foe}>'],
+  /** [Guild]: the rival sealed first. */
+  lost: ['<{foe}> sealed {chain} before us... we finish it anyway', 'beaten to it by <{foe}>. still, the rewards are ours if we finish'],
+  /** World chat: a member of the race winner. */
+  won: ['{chain} sealed first! better luck next time <{foe}>', 'first to seal {chain}. gg <{foe}>'],
+};
