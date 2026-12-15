@@ -417,7 +417,7 @@ export function campTrade(g: Game, settled: AgentState[]): { s: AgentState; b: A
         if (!(bb >= sb * TRADE_GAP)) continue;
         const unit = Math.max(1, Math.round((sb + bb) / 2));
         const q = Math.min(Math.floor(have / 2), TRADE_MAX_QTY, Math.floor((b.gold * TRADE_PURSE) / unit));
-        if (q < 1) continue;
+        if (!(q >= 1)) continue;
         const score = (bb - sb) * q;
         if (score <= bs || affinity(s, b.id) <= RIVAL || affinity(b, s.id) <= RIVAL) continue;
         bs = score;
