@@ -4,6 +4,7 @@ import type { Game } from '../game/game';
 import { ensureHistory, moneySupply, priceSeries } from '../game/history';
 import { ensureChronicle } from '../game/chronicle';
 import { lineChart, sparkline } from './charts';
+import { touchWords } from './touch';
 
 /** Realm › Economy charts and Realm › Chronicle feed. Kept out of ui.ts so it stays small. */
 
@@ -32,7 +33,7 @@ export function econHtml(g: Game, ledgerTable: string): string {
     <canvas id="ch-supply" style="width:100%;height:130px;display:block;margin-bottom:8px"></canvas>
     <canvas id="ch-flow" style="width:100%;height:120px;display:block;margin-bottom:8px"></canvas>
     <canvas id="ch-index" style="width:100%;height:100px;display:block;margin-bottom:8px"></canvas>
-    <div class="title sect">Material prices <span class="dim fs-xs">— click one for its chart</span></div>
+    <div class="title sect">Material prices <span class="dim fs-xs">— ${touchWords('click one for its chart')}</span></div>
     ${selMat ? `<canvas id="ch-mat" style="width:100%;height:130px;display:block;margin-bottom:6px"></canvas>` : ''}
     <table>${rows || '<tr><td class="dim">No trades recorded yet.</td></tr>'}</table>
     <details id="econ-ledger" style="margin-top:8px"${ledgerOpen ? ' open' : ''}><summary class="title" style="cursor:pointer">Gold created & destroyed (all time)</summary>${ledgerTable}</details>`;

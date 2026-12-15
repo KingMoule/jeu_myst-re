@@ -13,7 +13,7 @@ import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/rec
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { snareTipHtml } from './trapping';
 import { compareGear, deltaParts, pickCompareTarget } from './tooltipcompare';
-import { isTouchDevice } from './touch';
+import { isTouchDevice, touchWords } from './touch';
 import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
 import { currentGoal } from '../game/goalmarker';
@@ -45,11 +45,8 @@ export function affixText(stat: string, v: number) {
   return (STAT_LABEL[stat] ?? stat).replace('{v}', String(v));
 }
 
-/** Key hints in tooltips: on touch screens "Click" reads "Tap" and "Right-click" reads "Long-press". */
-function keyHints(html: string): string {
-  if (!isTouchDevice()) return html;
-  return html.replace(/Right-click/g, 'Long-press').replace(/Click(?=[:\s])/g, 'Tap');
-}
+/** Key hints in tooltips and panels: on touch screens "Click" reads "Tap" and "Right-click" reads "Long-press". */
+const keyHints = (html: string) => touchWords(html);
 
 export class UI {
   root: HTMLElement;
@@ -352,7 +349,7 @@ export class UI {
     const heal = (m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '') + (m.buff ? `<div class="good">${BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))} for ${fmtDuration(m.buff.dur)}</div>` : '');
     return `<div class="nm" style="color:${m.color}">${m.icon} ${m.name}</div><div class="dim">Tier ${m.tier} material</div><hr>
       <div>${m.desc}</div>${heal}<hr>
-      <div class="dim">Market: ~${fmtGold(Math.round(avgPrice(mk, id, this.g.now) * 10) / 10)} · Vendor: ${this.g.matVendorPrice(id)}g</div>${extra}`;
+      <div class="dim">Market: ~${fmtGold(Math.round(avgPrice(mk, id, this.g.now) * 10) / 10)} · Vendor: ${this.g.matVendorPrice(id)}g</div>${keyHints(extra)}`;
   }
 
   // ------------------------------------------------------------------ context menu
@@ -544,7 +541,7 @@ export class UI {
       return;
     }
     el.style.display = 'block';
-    el.innerHTML = `<div class="g-title">🎯 ${next.title}</div><div>${next.hint}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${g.p.goalsDone.length}/${GOALS.length} done</div>`;
+    el.innerHTML = `<div class="g-title">🎯 ${next.title}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${g.p.goalsDone.length}/${GOALS.length} done</div>`;
   }
 
   // ------------------------------------------------------------------ inventory
@@ -780,7 +777,7 @@ export class UI {
         const nodes = pair
           .map((n) => {
             const chosen = picks[t] === n.id;
-            const tip = this.regTip(() => `<div class="nm" style="color:${color}">${n.icon} ${n.name}</div><div>${n.desc}</div>${chosen ? '<div class="dim">Chosen</div>' : open ? '<div class="dim">Click to attune</div>' : ''}`);
+            const tip = this.regTip(() => `<div class="nm" style="color:${color}">${n.icon} ${n.name}</div><div>${n.desc}</div>${chosen ? '<div class="dim">Chosen</div>' : open ? `<div class="dim">${keyHints('Click to attune')}</div>` : ''}`);
             const style = chosen ? `border-color:${color};color:${color}` : picks[t] ? 'opacity:0.45' : '';
             return `<button class="small" style="flex:1;${style}" data-tip="${tip}" ${open ? attr(n) : 'disabled'}>${n.icon} ${n.name}</button>`;
           })
@@ -841,7 +838,7 @@ export class UI {
       return `<div class="skill" data-tip="${tip}"><span class="ic">${s.icon}</span><div style="flex:1"><div class="row"><span>${s.name}</span><span class="spacer"></span><b>${lp.level}</b></div><div class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></div></div></div>`;
     }).join('');
     el.innerHTML = `<h2 class="title">Skills <span class="sub">Total level ${totalLevel(g.p.xp)}</span><button class="x" data-close>✕</button></h2>${rows}
-      <div class="dim fs-xs" style="margin-top:6px">Gathering: click trees, ore veins and fishing spots. Trapping: click a warren mound in the wilds. Crafting: visit the Forge, Hearth and Workbench in town.</div>`;
+      <div class="dim fs-xs" style="margin-top:6px">${keyHints('Gathering: click trees, ore veins and fishing spots. Trapping: click a warren mound in the wilds. Crafting: visit the Forge, Hearth and Workbench in town.')}</div>`;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('skills', false);
   }
 
@@ -986,7 +983,7 @@ export class UI {
           .join(', ');
         const tip = r.outGear ? this.regTip(() => `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`) : out ? this.regTip(() => this.matTip(out.id)) : '';
         return `<div class="recipe ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div style="flex:1"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div class="fs-xs">${inputs}</div></div>
-          <span class="dim" style="width:70px;text-align:right">${lvl < r.level ? `Lv ${r.level}` : secret ? 'Secret' : `${r.xp} xp`}</span>
+          <span class="dim rc-req">${lvl < r.level ? `Lv ${r.level}` : secret ? 'Secret' : `${r.xp} xp`}</span>
           <button data-c="${r.id}" data-n="1" ${locked || max < 1 ? 'disabled' : ''}>1</button><button data-c="${r.id}" data-n="5" ${locked || max < 5 ? 'disabled' : ''}>5</button><button data-c="${r.id}" data-n="${max}" ${locked || max < 1 ? 'disabled' : ''}>All (${max})</button></div>`;
       })
       .join('');
@@ -1010,7 +1007,7 @@ export class UI {
     const rcost = playerRepairCost(g, rItems);
     const el = this.stationShell(
       'General Goods',
-      `<p class="dim">"I'll buy anything you drag in here. Not for much, mind." — Shift-click or right-click items in your bags to sell them.</p>${stock}
+      `<p class="dim">"I'll buy anything you drag in here. Not for much, mind." — ${keyHints('Shift-click or right-click items in your bags to sell them.')}</p>${stock}
        <div class="row" style="margin-top:10px"><button id="selljunk">Sell all Common gear</button><span class="dim fs-xs">Rarer gear usually sells for far more at the Trading Post.</span></div>
        <div class="row" style="margin-top:10px"><button id="repairall"${rcost > 0 && g.p.gold >= rcost ? '' : ' disabled'}>Repair all${rcost > 0 ? ` (${fmtGold(rcost)})` : ''}</button><span class="dim fs-xs">${rcost > 0 ? `${rItems.length} worn item${rItems.length > 1 ? 's' : ''}. Broken gear gives no stats.` : 'Your gear is in good shape.'}</span></div>`,
     );
@@ -1048,7 +1045,7 @@ export class UI {
     const buy = cost !== null ? `<span class="spacer"></span><button id="vbuy" ${p.gold < cost ? 'disabled' : ''}>Open chamber ${['I', 'II', 'III', 'IV', 'V'][p.stashTabs]} — ${fmtGold(cost)}</button>` : '';
     const el = this.stationShell(
       `Vault <span class="sub">${used} / ${p.stash.length} slots used</span>`,
-      `<p class="dim">"What's stored here stays here. Even when you don't." — Click or drag items between your bags and the Vault. Town crafting stations draw on these shelves.</p>
+      `<p class="dim">"What's stored here stays here. Even when you don't." — ${keyHints('Click or drag items between your bags and the Vault.')} Town crafting stations draw on these shelves.</p>
        <div class="tabs2">${tabs}${buy}</div>
        <div class="grid" id="vgrid">${cells}</div>
        <div class="row" style="margin-top:8px"><button id="vmats">Store all materials</button><button id="vsort">Sort</button><button id="vren">Rename chamber</button><span class="dim fs-xs">Food stays in your bags.</span></div>`,
@@ -1325,7 +1322,7 @@ export class UI {
       body = `<div class="title sect">Buy & sell orders</div><table><tr><th>Side</th><th>Material</th><th>Qty left</th><th>Price</th><th></th></tr>${
         myOrders.map((o) => `<tr><td class="${o.side === 'buy' ? 'good' : 'bad'}">${o.side.toUpperCase()}</td><td>${MAT[o.mat].icon} ${MAT[o.mat].name}</td><td>${o.qty}</td><td>${o.price}g</td><td><button data-cancel="${o.id}">Cancel</button></td></tr>`).join('') || '<tr><td colspan="5" class="dim">No open orders.</td></tr>'
       }</table><div class="title sect">Equipment listings</div><table><tr><th>Item</th><th>Price</th><th>Listed</th><th></th></tr>${
-        myListings.map((l) => `<tr><td style="color:${itemColor(l.item)}" data-tip="${this.regTip(() => this.itemTip(l.item))}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td>${fmtGold(l.price)}</td><td class="dim">${fmtDuration(g.now - l.created)} ago</td><td><button data-delist="${l.id}">Remove</button></td></tr>`).join('') || '<tr><td colspan="4" class="dim">Nothing listed. Right-click gear in your bags to list it.</td></tr>'
+        myListings.map((l) => `<tr><td style="color:${itemColor(l.item)}" data-tip="${this.regTip(() => this.itemTip(l.item))}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td>${fmtGold(l.price)}</td><td class="dim">${fmtDuration(g.now - l.created)} ago</td><td><button data-delist="${l.id}">Remove</button></td></tr>`).join('') || `<tr><td colspan="4" class="dim">${keyHints('Nothing listed. Right-click gear in your bags to list it.')}</td></tr>`
       }</table>`;
     }
     const el = this.stationShell(`Trading Post <span class="sub">${Math.round(MARKET_TAX * 100)}% fee on material sales · ${Math.round(LISTING_TAX * 100)}% on gear</span>`, tabs + body);

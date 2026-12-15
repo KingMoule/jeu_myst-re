@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyGesture, LONG_PRESS_MS, pinchZoom, stickDir, TAP_SLOP } from '../src/ui/touch';
+import { classifyGesture, LONG_PRESS_MS, pinchZoom, stickDir, TAP_SLOP, touchWords } from '../src/ui/touch';
 
 describe('touch gestures', () => {
   it('classifies tap, long-press and drag', () => {
@@ -20,5 +20,21 @@ describe('touch gestures', () => {
     const d = stickDir(30, -40);
     expect(d.x).toBeCloseTo(0.6);
     expect(d.y).toBeCloseTo(-0.8);
+  });
+});
+
+describe('touch-aware action hints', () => {
+  it('leaves desktop text unchanged', () => {
+    const s = 'Shift-click or right-click items. Click: equip · Right-click: options';
+    expect(touchWords(s, false)).toBe(s);
+  });
+  it('rewords mouse and keyboard hints for touch', () => {
+    expect(touchWords('Shift-click or right-click items in your bags to sell them.', true)).toBe('Long-press items in your bags to sell them.');
+    expect(touchWords('Click: equip · Right-click: options', true)).toBe('Tap: equip · Long-press: options');
+    expect(touchWords('When hurt, press E (or click the 🧪 slot) to drink.', true)).toBe('When hurt, tap the 🧪 slot to drink.');
+    expect(touchWords('Click a monster to attack it.', true)).toBe('Tap a monster to attack it.');
+    expect(touchWords('Gathering: click trees', true)).toBe('Gathering: tap trees');
+    expect(touchWords('Click or drag items between your bags', true)).toBe('Tap items between your bags');
+    expect(touchWords('Nothing listed. Right-click gear in your bags to list it.', true)).toBe('Nothing listed. Long-press gear in your bags to list it.');
   });
 });
