@@ -320,7 +320,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   Blessing) and the Ferryman's Skiff in the Mirefen; the Banked Forge in the Ashen Reach (daily embers: a smith's tale,
   real hints, Forgewarmth, her last blade); the Sleeper in the Snow and his three pages in the Whitewold. Two goals;
   adventurer visits; the 3D Old Lookout is now a real tower.
-- [ ] First hours 4: a second landmark in the Ashen Reach; stories that change with the seasons; landmarks that react
+- [ ] (claimed: local 2026-12-15) First hours 4: a second landmark in the Ashen Reach; stories that change with the seasons; landmarks that react
   to the world boss or a rift nearby.
 - [x] v0.118.0 — Water 2 (owner feedback): the water sheet colours itself by depth from the shore field (clear teal
   shallows → deep, nearly opaque blue), pixel-grid swell bands and twinkling light dashes, darker by night, murky green
