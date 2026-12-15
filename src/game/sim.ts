@@ -3,7 +3,7 @@ import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gath
 import { RNG } from '../core/rng';
 import { ELITE_KILL_LINES, ELITE_LOOT } from '../data/elites';
 import { bindIds, dist } from '../core/util';
-import { BASE, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
+import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { MONSTERS, RIFT_BOSSES, ZONES, monsterStats } from '../data/monsters';
 import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
@@ -41,6 +41,7 @@ import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
 import { agentKitWant, agentTrapLine, agentTrapYield, bestTrapTierFor } from './trapping';
 import { makeTalisman, talismanOf, virtueLabel } from './talismanry';
+import { grainLabel, leatherOf, makeLeather } from './leatherwork';
 import { Merchants } from './merchants';
 import { RUIN_REF, VIGIL_REF, relicWant, ruinWalkAct, ruinWalkCall } from './ruinwalks';
 import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, isGatheringGift, tickGatherings } from './gatherings';
@@ -614,9 +615,10 @@ export class Sim {
     const focus: Record<Personality, SkillId[]> = {
       grinder: ['combat'],
       // hunters carve their own trophies into talismans (Trophy Lodge); artisans buy them in
-      hunter: ['combat', 'cooking', 'trapping', 'talismanry'],
+      // ...and tan their hides at the Tannery (artisans stitch the leather into light gear)
+      hunter: ['combat', 'cooking', 'trapping', 'talismanry', 'leatherwork'],
       gatherer: ['logging', 'mining', 'fishing', 'herbalism', 'cultivation', 'trapping'],
-      crafter: ['smithing', 'woodcraft', 'cooking', 'alchemy', 'enchanting', 'talismanry'],
+      crafter: ['smithing', 'woodcraft', 'cooking', 'alchemy', 'enchanting', 'talismanry', 'leatherwork'],
       merchant: ['fishing', 'cooking', 'herbalism', 'alchemy', 'enchanting'],
       casual: ['combat', 'fishing', 'cultivation'],
     };
@@ -990,6 +992,8 @@ export class Sim {
     const a = this.byId(id);
     if (!a || !a.online) return;
     const st = this.stats(a);
+    // a leather jerkin's grain: now and then the blow finds only air (rolled only for those wearing one)
+    if ((st.evasion ?? 0) > 0 && this.r.chance(Math.min(EVASION_CAP, st.evasion!) / 100)) return;
     const bulwark = (this.runtime(a).attune?.has('edge_bulwark') ? 0.88 : 1) * (this.parties?.takenMul(id) ?? 1);
     a.hp -= Math.max(1, dmg * bulwark * (1 - st.armor / (st.armor + 40 + m.level * 8)) * (1 - Math.min(60, st.ward ?? 0) / 100));
     if (a.hp < st.maxHp * 0.45) this.agentEat(a);
@@ -2200,10 +2204,14 @@ export class Sim {
       const rarity = rr < 0.006 ? 3 : rr < 0.06 ? 2 : rr < 0.32 ? 1 : 0;
       // a talisman keeps its trophy's virtue (talismanry.ts)
       const tal = talismanOf(rcp.id);
-      const it = tal ? makeTalisman(this.r, tal, l, rarity as 0 | 1 | 2 | 3, a.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
+      // ...and a leather piece its cut's grain (leatherwork.ts)
+      const lea = leatherOf(rcp.id);
+      const it = tal ? makeTalisman(this.r, tal, l, rarity as 0 | 1 | 2 | 3, a.name) : lea ? makeLeather(this.r, lea, l, rarity as 0 | 1 | 2 | 3, a.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, craftedIlvl(rcp.outGear.tier, l), rarity as 0 | 1 | 2 | 3, a.name);
       if (rarity >= 2) this.recordDeed(a, `Crafted ${RARITY_NAMES[rarity]} [${it.name}].`);
       // a fresh carve at the Lodge is news worth a line now and then (only when it really happened, online)
       if (tal && a.online && !this.quiet && this.r.chance(0.15)) this.chat(a, 'talisman', { item: it.name, trophy: MAT[tal.inputs[0].id].name.toLowerCase(), virtue: virtueLabel(tal.virtue) });
+      // a fresh stitch off the Tannery bench, likewise
+      else if (lea && a.online && !this.quiet && this.r.chance(0.15)) this.chat(a, 'leather', { item: it.name, leather: MAT[lea.inputs[0].id].name.toLowerCase(), grain: grainLabel(lea.grain) });
       if (rarity >= 3 && a.online && !this.quiet) this.g.say('', `${a.name} crafted ${RARITY_NAMES[3]}: [${it.name}]`, 'loot', RARITY_COLORS[3]);
       this.receiveItem(a, it);
     }

@@ -66,7 +66,9 @@ describe('parties 3: roles', () => {
 
   it('pairs have a warden and a striker; roles follow the roster', () => {
     const { p, P, group } = setup(2);
-    expect([...p.roles.values()].sort()).toEqual(['striker', 'warden']);
+    // (unless the other one really is a healer: a staff wielder mends even in a pair)
+    const other = p.members.find((id) => p.roles.get(id) !== 'warden')!;
+    expect([...p.roles.values()].sort()).toEqual(P.roleScores(other).mend >= 20 ? ['mender', 'warden'] : ['striker', 'warden']);
     // the party breaks up: no stale roles
     P.disband(p);
     for (const a of group) expect(P.roleOf(a.id)).toBeNull();

@@ -494,8 +494,12 @@ export function agentRepOf(a: AgentState, patronId: string): number {
  */
 const SECRET_AT = Math.min(...REP_TIERS.slice(SECRET_TIER).map((t) => t.at));
 
-/** May this adventurer use this recipe? Adventurers earn patron secrets the same way the player does. */
+/**
+ * May this adventurer use this recipe? Adventurers earn patron secrets the same way the player does. A pack for the
+ * player's bags (Tannery) is never theirs to sew: they keep their goods by the sack.
+ */
 export function agentKnowsRecipe(a: AgentState, r: Recipe): boolean {
+  if (r.outBags) return false;
   return !r.patron || agentRepOf(a, r.patron) >= SECRET_AT;
 }
 

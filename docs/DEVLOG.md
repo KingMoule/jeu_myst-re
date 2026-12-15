@@ -1390,3 +1390,17 @@
   the side the series' points under the label don't cross (above when tied), and keeps it inside the plot (under the
   line at the top, over it at the bottom, clear of the time labels). Forge recipe rows checked on a 390px phone: fine.
   tests/charts.test.ts.
+
+## v0.132.0 — 2026-12-15 — Content: Skills 14 Leatherwork (local session, built by a subagent)
+- Owner priority 1 (new skills). A new crafting skill at the Tannery (world gen step 18, outside the north wall with a
+  front yard, no RNG, cuts no path). Curing turns 3 Rough Hide plus an agent from another trade (pine bark; oak and
+  mirewort; a smoulderfox pelt with ashwood; a rime shard with ironbark) into 2 leathers per tier.
+- Four cuts per tier (Hood, Gloves, Treads, Jerkin; new bases, never dropped) carry a fixed "grain" affix whose strength
+  grows with mastery like a talisman's virtue; Reforge keeps it. The Jerkin's grain is Evasion, a new stat (never rolled
+  or inscribed, capped at 30%) checked in hurtPlayer/hurtAgent only when above 0.
+- Hide Satchel → Haversack packs grow the player's bags a row at a time (40→72); adventurers never sew them. Hunters and
+  artisans take up the skill, cure, stitch, wear or list the pieces and trade leather; chat only on real online
+  stitches. Goals "Hides to Leather" and "Room to Carry". Station rows show "×N" for multi-output recipes.
+- Saves: optional Item.grain; migrate fills the xp key and beliefs; SAVE_VERSION unchanged. Simhash changed (expected),
+  catch-up about the same; diag shows no new faucet, leather at the ~3× belief cap at T1–T3 (Leatherwork 2 item).
+  tests/leatherwork.test.ts (15).

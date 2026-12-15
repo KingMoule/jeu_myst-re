@@ -392,7 +392,146 @@ export class World {
     this.placeOutpost();
     // 17. Thistledown Croft, the player's homestead plot, on open ground just outside the walls (no RNG; placed last)
     this.placeCroft();
+    // 18. the Tannery (leatherwork), outside the north wall, by water if it can (no RNG; placed last: nothing above moves)
+    this.placeTannery();
   }
+
+  /**
+   * The Tannery: a 4x3 house where hides are cured into leather. Tanning stinks, so it stands outside the walls, north
+   * of the town, close to water when there is any (the tanner rinses the hides): the open patch of Greenwood nearest a
+   * spot off the north wall's west half (the Tilled Field keeps the east half), a few tiles' grace for water. Like the
+   * Trophy Lodge it keeps clear of warrens, landmarks, the other buildings (the croft and the stockade too), the places,
+   * camps and the Hollow Stair's dig site, and monster haunts keep a few tiles off (fewer if the north is crowded); a
+   * two-row front yard keeps its door well off the town wall and the other buildings. Its
+   * ground and the ring around it are cleared of trees and bushes (a gathering node may stand in the ring, never under
+   * it or at the door), and it is only built where it cuts no path (`blockKeepsLinked`). If the north has no room,
+   * the nearest such patch anywhere around the town. Solid; entered from below. Deterministic, no RNG.
+   */
+  private placeTannery() {
+    const W = 4;
+    const H = 3;
+    const decorAt = new Set(this.decor.map((d) => this.idx(d.x, d.y)));
+    const landmark = new Set(this.decor.filter((d) => d.kind === 'signpost' || d.kind === 'menhir' || d.kind === 'pillar').map((d) => this.idx(d.x, d.y)));
+    // the Hollow Stair's dig site (dungeon.ts delveEntrance searches around it)
+    const sx = TOWN_X + TOWN_R + 6;
+    const sy = TOWN_Y + 4;
+    const ok = (bx: number, by: number, haunt: number) => {
+      const dx = bx + Math.floor(W / 2);
+      const dy = by + H;
+      for (let y = by - 1; y <= by + H; y++)
+        for (let x = bx - 1; x <= bx + W; x++) {
+          if (!this.inBounds(x, y) || this.inTownRect(x, y)) return false;
+          const i = this.idx(x, y);
+          const t = this.tiles[i];
+          const inside = y >= by && y < by + H && x >= bx && x < bx + W;
+          if (this.zone[i] !== 1) return false;
+          if (t === T.WATER || t === T.DEEP || t === T.LAVA || t === T.WALL || t === T.BRIDGE || t === T.ICE || t === T.SAND) return false;
+          if (inside && t === T.ROAD) return false;
+          // trees and bushes can be cleared; warrens and landmark pieces can't; a node may stand beside it
+          if (landmark.has(i) || this.warrenAt.has(i)) return false;
+          if (this.nodeAt.has(i)) {
+            if (inside || (x === dx && y === dy)) return false;
+            continue;
+          }
+          if ((!this.reach[i] || this.solid[i]) && !decorAt.has(i)) return false;
+          if (this.inCroft(x, y) || this.inOutpost(x, y)) return false;
+          if (this.stations.some((s) => x >= s.bx - 1 && x <= s.bx + s.w && y >= s.by - 1 && y <= s.by + s.h)) return false;
+        }
+      // a front yard: two more rows below the ring, open ground off the town's walls (the door never faces a wall)
+      for (let y = by + H + 1; y <= by + H + 2; y++)
+        for (let x = bx - 1; x <= bx + W; x++) {
+          if (!this.inBounds(x, y) || this.inTownRect(x, y)) return false;
+          const t = this.tiles[this.idx(x, y)];
+          if (t === T.WALL || t === T.LAVA || ((t === T.WATER || t === T.DEEP) && x === dx)) return false;
+          if (this.inCroft(x, y) || this.stations.some((o) => x >= o.bx && x < o.bx + o.w && y >= o.by && y < o.by + o.h)) return false;
+        }
+      // a croft's fence a step away would crowd the door
+      const c = this.croft;
+      if (c && bx - 2 < c.bx + c.w && bx + W + 2 > c.bx && by - 2 < c.by + c.h && by + H + 2 > c.by) return false;
+      // monsters keep their distance: a haunt at the door would make the vats a battlefield
+      if (this.spawners.some((sp) => sp.x >= bx - haunt && sp.x < bx + W + haunt && sp.y >= by - haunt && sp.y < by + H + haunt)) return false;
+      if (this.camps.some((cp) => Math.hypot(cp.x - bx, cp.y - by) < 12)) return false;
+      if (this.places.some((pl) => Math.hypot(pl.x - (bx + W / 2), pl.y - (by + H / 2)) < 9)) return false;
+      if (Math.abs(bx + W / 2 - sx) <= 9 && Math.abs(by + H / 2 - sy) <= 9) return false;
+      if ([...this.rings, ...this.ruins].some((r) => Math.hypot(r.x - bx, r.y - by) < 8)) return false;
+      return this.blockKeepsLinked(bx, by, W, H);
+    };
+    /** Water within 7 tiles of the door (the tanner rinses the hides). */
+    const wet = (bx: number, by: number) => {
+      const dx = bx + Math.floor(W / 2);
+      const dy = by + H;
+      for (let y = dy - 7; y <= dy + 7; y++)
+        for (let x = dx - 7; x <= dx + 7; x++) {
+          const t = this.tile(x, y);
+          if ((t === T.WATER || t === T.DEEP) && Math.hypot(x - dx, y - dy) <= 7) return true;
+        }
+      return false;
+    };
+    const tx = TOWN_X - 6;
+    const ty = TOWN_Y - TOWN_R - 5;
+    const score = (bx: number, by: number) => Math.hypot(bx + W / 2 - tx, by + H / 2 - ty) - (wet(bx, by) ? 6 : 0);
+    const north: [number, number, number][] = [];
+    for (let by = TOWN_Y - TOWN_R - 16; by <= TOWN_Y - TOWN_R - H - 1; by++)
+      for (let bx = TOWN_X - TOWN_R - 8; bx <= TOWN_X + TOWN_R + 4; bx++) north.push([bx, by, score(bx, by)]);
+    north.sort((p, q) => p[2] - q[2]);
+    let c: [number, number, number] | undefined;
+    for (const haunt of [3, 2, 1]) c ??= north.find(([bx, by]) => ok(bx, by, haunt));
+    if (!c) {
+      const all: [number, number, number][] = [];
+      for (let by = TOWN_Y - TOWN_R - 16; by <= TOWN_Y + TOWN_R + 12; by++)
+        for (let bx = TOWN_X - TOWN_R - 16; bx <= TOWN_X + TOWN_R + 12; bx++) all.push([bx, by, Math.hypot(bx + W / 2 - tx, by + H / 2 - ty)]);
+      all.sort((p, q) => p[2] - q[2]);
+      for (const haunt of [3, 2]) c ??= all.find(([bx, by]) => ok(bx, by, haunt));
+    }
+    if (!c) return;
+    const [bx, by] = c;
+    this.decor = this.decor.filter((d) => !(d.x >= bx - 1 && d.x <= bx + W && d.y >= by - 1 && d.y <= by + H));
+    for (let y = by - 1; y <= by + H; y++)
+      for (let x = bx - 1; x <= bx + W; x++) {
+        const i = this.idx(x, y);
+        const inside = y >= by && y < by + H && x >= bx && x < bx + W;
+        if (inside) this.solid[i] = 1;
+        else if (!this.nodeAt.has(i)) ((this.solid[i] = 0), (this.reach[i] = 1));
+      }
+    this.stations.push({ id: 'tannery', name: 'Tannery', bx, by, w: W, h: H, x: bx + Math.floor(W / 2), y: by + H });
+  }
+
+  /**
+   * Would a solid W x H block at (bx, by), with the ring around it cleared of trees (gathering nodes stay), cut no path?
+   * Every tile open after it, in its ring and the band around that, must link to the others within a few tiles, and
+   * one of them must already be reachable: any route that crossed the block's ground steps around it, and its door
+   * (in the ring) is reachable.
+   */
+  private blockKeepsLinked(bx: number, by: number, W: number, H: number) {
+    const R = 6;
+    const inRect = (x: number, y: number, m: number) => x >= bx - m && x < bx + W + m && y >= by - m && y < by + H + m;
+    const open = (x: number, y: number) => {
+      if (!this.inBounds(x, y) || inRect(x, y, 0)) return false;
+      if (inRect(x, y, 1)) return !this.nodeAt.has(this.idx(x, y));
+      return this.walkable(x, y);
+    };
+    const frame: number[] = [];
+    for (let y = by - 2; y < by + H + 2; y++) for (let x = bx - 2; x < bx + W + 2; x++) if (open(x, y)) frame.push(this.idx(x, y));
+    if (!frame.length || !frame.some((i) => this.reach[i] && !this.solid[i])) return false;
+    const seen = new Set<number>([frame[0]]);
+    const q = [frame[0]];
+    while (q.length) {
+      const i = q.pop()!;
+      const cx = i % MAP_W;
+      const cy = (i / MAP_W) | 0;
+      for (const [ddx, ddy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cx + ddx;
+        const ny = cy + ddy;
+        if (!inRect(nx, ny, R) || !open(nx, ny)) continue;
+        const ni = this.idx(nx, ny);
+        if (seen.has(ni)) continue;
+        seen.add(ni);
+        q.push(ni);
+      }
+    }
+    return frame.every((i) => seen.has(i));
+  }
+
 
   /**
    * Thistledown Croft (homestead.ts): a 9x7 fenced plot in the Greenwood a short walk outside the walls. Its ground and

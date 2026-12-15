@@ -334,6 +334,8 @@ export interface Stats {
   craftSave: number;
   /** Damage-taken reduction in percent (warding tonics). */
   ward?: number;
+  /** Chance in percent to slip a blow entirely (leather jerkins' grain; capped at EVASION_CAP where it is rolled). */
+  evasion?: number;
   /** Special powers from uniques and full sets (see sets.ts). */
   powers?: Powers;
 }
@@ -343,7 +345,7 @@ import { applySetBonuses, computePowers, type Powers } from './sets';
 
 export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): Stats {
   const lvl = levelForXp(xp.combat);
-  const add: Record<StatId, number> = { dmgFlat: 0, dmgPct: 0, hp: 0, armor: 0, atkSpeed: 0, crit: 0, critDmg: 0, lifeOnHit: 0, moveSpeed: 0, regen: 0, goldFind: 0, magicFind: 0, xpGain: 0, gatherSpeed: 0, gatherYield: 0, craftSave: 0 };
+  const add: Record<StatId, number> = { dmgFlat: 0, dmgPct: 0, hp: 0, armor: 0, atkSpeed: 0, crit: 0, critDmg: 0, lifeOnHit: 0, moveSpeed: 0, regen: 0, goldFind: 0, magicFind: 0, xpGain: 0, gatherSpeed: 0, gatherYield: 0, craftSave: 0, evasion: 0 };
   let dmg = 0;
   let armor = 0;
   let hp = 0;
@@ -375,6 +377,7 @@ export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): S
     gatherSpeed: add.gatherSpeed,
     gatherYield: add.gatherYield,
     craftSave: add.craftSave,
+    evasion: add.evasion,
     powers: computePowers(equip),
   };
 }

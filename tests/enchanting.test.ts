@@ -30,7 +30,8 @@ function validItem(it: Item) {
   const pool = affixPool(it).map((d) => d.stat);
   const special = !!(it.uniqueId || it.setId); // hand-made affixes may sit outside the random pool
   for (const a of it.affixes) {
-    if (!special) expect(pool).toContain(a.stat);
+    // (so may a leather piece's grain: a jerkin's evasion is never rolled or inscribed, only stitched in)
+    if (!special && a.stat !== it.grain) expect(pool).toContain(a.stat);
     expect(Number.isFinite(a.value)).toBe(true);
     expect(a.value).toBeGreaterThan(0);
   }

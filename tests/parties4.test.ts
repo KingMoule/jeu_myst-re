@@ -69,6 +69,9 @@ describe('parties 4: role-aware groups', () => {
     free[0].x = g.sim.byId(p.members[0])!.x + 1;
     free[1].x = g.sim.byId(p.members[0])!.x + 8;
     free[1].xp.alchemy = xpForLevel(30);
+    // ...and has no armour to speak of (the group's warden stays the warden)
+    free[1].gear = {};
+    (g.sim as any).restat(free[1]);
     const filled: string[] = [];
     g.on('partyFilled', (_id: number, who: string, role: string) => filled.push(`${who}:${role}`));
     (P as any).recruit(p);

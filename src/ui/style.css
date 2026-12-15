@@ -203,6 +203,8 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 #tip .aff { color: #8fb8ff; }
 /* a talisman's trophy virtue (Trophy Lodge) */
 .virtue { color: #e8c87a; }
+.grain { color: #d8b088; }
+#tip .aff .grain { font-size: var(--fs-2xs); }
 #tip .aff .virtue { font-size: var(--fs-2xs); }
 #tip .base { color: #ece6d6; }
 #tip .tip-sub { color: var(--dim, #9a9a9a); }

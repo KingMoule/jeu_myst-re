@@ -33,6 +33,8 @@ const CHIMNEYS: Record<string, { dx: number; h: number; color: string }> = {
   hearth: { dx: 0.55, h: 0.55, color: '#5a4030' },
   // the Trophy Lodge's curing smoke
   lodge: { dx: -0.69, h: 0.4, color: '#4a3a2a' },
+  // the Tannery's bark boil
+  tannery: { dx: -0.69, h: 0.35, color: '#4a3a2a' },
 };
 
 /** The chimney of a house, with its top in three.js space (smoke rises from there), or null. */
@@ -62,8 +64,8 @@ export function houseWindows(st: Station): Rect[] {
     { x: 6, y, w: 6, h },
     { x: W - 12, y, w: 6, h },
   ];
-  // the Trophy Lodge stretches a hide on a frame where its second window would be
-  return st.id === 'lodge' ? panes.slice(0, 1) : panes;
+  // the Trophy Lodge stretches a hide on a frame where its second window would be, the Tannery hangs hides to dry
+  return st.id === 'lodge' || st.id === 'tannery' ? panes.slice(0, 1) : panes;
 }
 
 /** Height (screen tiles) of the top of a station's model: where its name label goes. */
@@ -300,6 +302,11 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   if (ch) solid.box(0.32, R * 0.7 + ch.h, 0.32, ch.color, ch.x, Hw + R * 0.35 + ch.h / 2 + 0.05, ch.z);
   if (st.id === 'alembic') solid.add(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 10), '#b8703a', x1 - 0.7, ridge + 0.1, zm + 0.1);
   if (st.id === 'lodge') lodgeAntlers(solid, cx, ridge, zm, L.trim);
+  if (st.id === 'tannery') {
+    // a louvred vent along the ridge: the drying loft breathes through it
+    solid.box(1.3, 0.16, 0.34, shadeHex(L.roof, -0.5), x0 + 1.4, ridge + 0.08, zm);
+    for (let k = 0; k < 4; k++) solid.box(0.12, 0.1, 0.38, shadeHex(L.wall, 0.1), x0 + 0.92 + k * 0.32, ridge + 0.17, zm);
+  }
   const merged = solid.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
   if (merged) g.add(merged);
   g.traverse((o3) => {

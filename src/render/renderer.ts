@@ -302,6 +302,7 @@ const BUILDING_LOOKS: Record<string, { roof: string; wall: string; trim: string 
   contracts: { roof: '#3a2a1a', wall: '#6a4a2a', trim: '#d8b060' },
   alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
   lodge: { roof: '#4a3a2c', wall: '#8a6844', trim: '#e8dcc0' },
+  tannery: { roof: '#5a4630', wall: '#9c7c56', trim: '#e0c898' },
   guildhall: { roof: '#4a3a66', wall: '#9a9080', trim: '#e8c860' },
   // the stockade out in the fen (outpost.ts): log walls under reed thatch
   outpost_market: { roof: '#8c7c46', wall: '#7e6446', trim: '#d8c890' },
@@ -369,6 +370,53 @@ export const TAG_NEAR = 7;
 export function plainTagged(m: { x: number; y: number; hp: number; maxHp: number; target?: unknown }, px: number, py: number, zoom: number): boolean {
   if (zoom > 2.8 || m.target === 'player' || m.hp < m.maxHp) return true;
   return (m.x - px) ** 2 + (m.y - py) ** 2 <= TAG_NEAR * TAG_NEAR;
+}
+
+/**
+ * The Tannery's own touches (Leatherwork): a louvred vent along the ridge (the drying loft breathes) and a stack for
+ * the bark boil on the roof; on the wall, hides of the four tannages drying on a pole under the eaves where the second
+ * window would be, and a vat of bark liquor with a bundle of bark strips by the door. The wall band (everything below
+ * the eaves) is also the 3D house's front.
+ */
+function drawTanneryDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number, W: number, H: number, roofH: number) {
+  // roof: the vent and the stack (smoke rises from it in 3D)
+  ctx.fillStyle = '#3e3020';
+  ctx.fillRect(ox + 12, oy - 3, 22, 4);
+  ctx.fillStyle = '#7a6040';
+  for (let x = 0; x < 20; x += 4) ctx.fillRect(ox + 13 + x, oy - 2, 2, 2);
+  ctx.fillStyle = '#4a3a2a';
+  ctx.fillRect(ox + W - 14, oy - 6, 6, 10);
+  ctx.fillStyle = '#2e241a';
+  ctx.fillRect(ox + W - 15, oy - 7, 8, 2);
+  // wall: a pole under the eaves, hides drying on it (barktan, miretan, smokecured, rimecured)
+  const py = oy + roofH + 1;
+  const px = ox + W / 2 + 7;
+  ctx.fillStyle = '#4a3020';
+  ctx.fillRect(px - 1, py, W / 2 - 8, 1);
+  const hides: [string, string][] = [['#a8784a', '#c89a68'], ['#6e7a4a', '#8a9460'], ['#8a4a32', '#a8664a'], ['#b8d0dc', '#dceaf0']];
+  hides.forEach(([c, hi], k) => {
+    const hx = px + k * 6;
+    ctx.fillStyle = c;
+    ctx.fillRect(hx, py + 1, 5, 8 + (k % 2) * 2);
+    ctx.fillRect(hx + 1, py + 9 + (k % 2) * 2, 3, 2);
+    ctx.fillStyle = hi;
+    ctx.fillRect(hx + 1, py + 3, 2, 4);
+  });
+  // the vat of bark liquor by the door, hooped, and a bundle of bark strips leaning on it
+  const vx = ox + W / 2 - 17;
+  const vy = oy + H - 10;
+  ctx.fillStyle = '#5a3e22';
+  ctx.fillRect(vx, vy, 10, 10);
+  ctx.fillStyle = '#34240f';
+  ctx.fillRect(vx, vy + 3, 10, 1);
+  ctx.fillRect(vx, vy + 7, 10, 1);
+  ctx.fillStyle = '#7a3e1a';
+  ctx.fillRect(vx + 1, vy, 8, 2);
+  ctx.fillStyle = '#b07a48';
+  ctx.fillRect(vx - 4, vy + 2, 2, 8);
+  ctx.fillRect(vx - 2, vy + 3, 1, 7);
+  ctx.fillStyle = '#8a5a30';
+  ctx.fillRect(vx - 3, vy + 1, 1, 9);
 }
 
 export class Renderer implements Host3D {
@@ -713,7 +761,7 @@ export class Renderer implements Host3D {
     ctx.fillRect(ox, oy + roofH - 2, W, H - roofH + 2);
     ctx.fillStyle = shade(L.wall, -0.25);
     // the Trophy Lodge and the stockade's huts are built of stacked logs; the town's houses of upright planks
-    if (st.id === 'lodge' || st.site) for (let y = roofH + 1; y < H; y += 4) ctx.fillRect(ox, oy + y, W, 1);
+    if (st.id === 'lodge' || st.id === 'tannery' || st.site) for (let y = roofH + 1; y < H; y += 4) ctx.fillRect(ox, oy + y, W, 1);
     else for (let x = 0; x < W; x += 8) ctx.fillRect(ox + x, oy + roofH - 2, 1, H - roofH + 2);
     // door
     ctx.fillStyle = '#3a2414';
@@ -797,6 +845,7 @@ export class Renderer implements Host3D {
       ctx.fillRect(ox + 6, oy - 6, 6, 10);
     }
     if (st.id === 'lodge') drawLodgeDetails(ctx, ox, oy, W, roofH, L.trim);
+    if (st.id === 'tannery') drawTanneryDetails(ctx, ox, oy, W, H, roofH);
     if (st.id === 'alembic') {
       // copper still on the roof, and a row of coloured flasks by the door
       ctx.fillStyle = '#b8703a';

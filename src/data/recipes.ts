@@ -1,7 +1,8 @@
 import type { SkillId } from './skills';
 import { TALISMANS } from './talismans';
+import { CURE_YIELD, LEATHER_PATTERNS, LEATHER_TIERS, PACKS, curingXp } from './leather';
 
-export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge';
+export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge' | 'tannery';
 
 export interface Recipe {
   id: string;
@@ -14,12 +15,14 @@ export interface Recipe {
   /** Either a material output or a gear base output. */
   outMat?: { id: string; qty: number };
   outGear?: { base: string; tier: number };
+  /** A pack sewn onto the player's own (Tannery): their bags become this many slots. Adventurers never sew one. */
+  outBags?: number;
   name: string;
   /** A patron's trade secret (contracts.ts): only those Trusted by this patron (patron id) may use it. */
   patron?: string;
 }
 
-export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic', lodge: 'Trophy Lodge' };
+export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic', lodge: 'Trophy Lodge', tannery: 'Tannery' };
 
 const TIERS = [
   { t: 1, lvl: 1, ore: 'ore_copper', bar: 'bar_copper', log: 'log_pine', plank: 'plank_pine', fish: 'fish_minnow', food: 'food_minnow', metal: 'Copper', wood: 'Pine' },
@@ -131,6 +134,14 @@ for (const t of TALISMANS)
 
 // Landmarks 4 (game/ruinwalks.ts): alchemists steep a lintel-shard's script into a long, gentle study draught.
 RECIPES.push({ id: 'brew_graven', station: 'alembic', skill: 'alchemy', level: 28, xp: 180, time: 3.0, inputs: [{ id: 'ruin_relic', qty: 1 }, { id: 'essence', qty: 2 }, { id: 'herb_emberthistle', qty: 1 }], outMat: { id: 'pot_graven', qty: 2 }, name: 'Steep a gravenscript draught' });
+
+// Leatherwork: the Tannery cures hides into leather and stitches it into light gear that keeps its cut's grain
+// (data/leather.ts; the item is made by game/leatherwork.ts makeLeather), and into packs for the player's bags.
+for (const T of LEATHER_TIERS)
+  RECIPES.push({ id: `tan_cure_${T.tier}`, station: 'tannery', skill: 'leatherwork', level: T.level, xp: curingXp(T.tier), time: 2.2, inputs: T.inputs, outMat: { id: T.leather, qty: CURE_YIELD }, name: `Cure tier ${T.tier} leather` });
+for (const p of LEATHER_PATTERNS)
+  RECIPES.push({ id: p.id, station: 'tannery', skill: 'leatherwork', level: p.level, xp: p.xp, time: 3.0, inputs: p.inputs, outGear: { base: p.base, tier: p.tier }, name: p.name });
+for (const p of PACKS) RECIPES.push({ id: p.id, station: 'tannery', skill: 'leatherwork', level: p.level, xp: p.xp, time: 4.0, inputs: p.inputs, outBags: p.bags, name: p.name });
 
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 
