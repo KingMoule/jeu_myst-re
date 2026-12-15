@@ -1077,3 +1077,17 @@
 - Hover 4.2. The adventurer under the cursor now also says what they are doing (the profile's `activityText`:
   hunting, gathering, crafting what, trading, travelling back) in a small badge under their feet, with a hint that a
   click opens their profile. 3D and classic 2D shots checked.
+
+## v0.110.0 — 2026-12-14 — Polish: wakes, rain rings and frost (local session, built by a subagent)
+- Water polish 2. In 3D, walkers (the player, adventurers, monsters) leave a trail of small rings where their feet
+  reach the water sheet (the shallows along deep shores and spits, the very waterline; `wadeKind`), spreading behind
+  into a V; standing in the water gives a few slow wide rings. The marsh's sodden ground gets fainter ones (high
+  quality only). The realm has no fords: the marsh and the shallows are its only walkable wet ground.
+- In the Greyrun drizzle, single crisp rain rings pop up at random on the water over the view, fewer on roads and the
+  town's paving (puddles). Half below high quality, none at quality 0.
+- Wind 8. In the Stillwhite a thin cool rime settles on grass tiles (a per-tile `frost` attribute in a ground shader
+  every chunk now shares, speckled on the art's pixel grid) and on grass tuft tips (`uFrost` in the shared sway
+  shader); it fades in and out over 4 s when the season turns (`frostStep`), off at quality 0.
+- Every ring goes through the one ripple pool (32 → 128) in its existing instanced draw call (ripples now carry a
+  surface height and a single-ring flag): no new draw calls, µs-level CPU. Helpers in `render/three/weather.ts`,
+  tests/weather.test.ts.

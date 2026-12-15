@@ -1969,6 +1969,8 @@ export class Renderer implements Host3D {
     const bob = g.moving ? Math.abs(Math.sin(this.t * 10)) * 0.05 : 0;
     const spr = humanSprite(tunic, '#6b4423', '#f1c6a5', frame, g.face < 0, helm);
     this.drawSprite(spr, p.x + lx, p.y + 0.05 - bob + ly, 1, g.invuln > 0 ? 0.5 + Math.sin(this.t * 20) * 0.3 : 1);
+    // 3D: wading through the shallows or the marsh leaves a trail of rings
+    this.three?.wade(p.x, p.y, g.moving, 0);
     const wk = weaponKind(p.equip.weapon?.base);
     const gathering = act?.type === 'gather' ? act.node.def.skill : undefined;
     const held = gathering ? toolKind(gathering, wk) : wk;
@@ -2041,7 +2043,9 @@ export class Renderer implements Host3D {
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
     this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock);
     if (aHeld === 'rod' && working) this.fishLine(rt!.node!, a.x * 3);
-    if (!al && hash01(a.id) < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
+    const ah = al ? 0 : hash01(a.id);
+    if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
+    if (this.three && !al) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
     if (g.s.settings.showNames) {
       const lvl = g.sim.combatLevel(a);
@@ -2082,6 +2086,11 @@ export class Renderer implements Host3D {
       this.ctx.fillRect(sx - this.scale * 2, sy - this.scale * 2, this.scale * 4, this.scale * 4);
     }
     if (m.elite) this.eliteAura(m, spr, bob);
+    if (this.three && lift <= 0) {
+      // wading: moving since last frame (where it was drawn then), rings as wide as the monster
+      const was = this.drawnMons.get(m);
+      this.three.wade(m.x, m.y, !!was && (was.x !== m.x || was.y !== m.y + 0.05), (m.id * 0.618) % 1, m.size);
+    }
     const tint = !this.three ? undefined : m.flash > 0 ? FLASH : m.elite ? new Color(1, 1, 1).lerp(new Color(m.elite.color), 0.3).multiplyScalar(1.25) : undefined;
     const [lx, ly] = frozen ? [0, 0] : this.monsterLunge(m);
     this.hl = this.hlFor(m);
