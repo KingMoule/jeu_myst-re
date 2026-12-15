@@ -5,6 +5,7 @@ import { levelProgress } from '../data/skills';
 import { harvest, harvestAll, plant, plantAll, plotViews } from '../game/farming';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
+import { cropLore, cropTuning, kindLoreBadge } from '../game/lore';
 import { canFill, ensureGranary, fillOrder, headStart, SEASONAL_CALLS, type CropOrder } from '../game/granary';
 import { seasonAt } from '../game/seasons';
 
@@ -39,7 +40,10 @@ export function fieldHtml(g: Game): string {
     const n = countMat(g.p.inv, c.seed);
     const locked = c.level > lvl;
     if (locked && c.level > lvl + 15) return '';
-    return `<button data-seed="${c.seed}" ${locked || n < 1 ? 'disabled' : ''} class="${chosen === c.seed ? 'on' : ''}" title="Ripens in ${fmtDuration(c.grow)}">${MAT[c.id].icon} ${c.name} (${n})${locked ? ` · Lv ${c.level}` : ''}</button>`;
+    // (Gathering 3: the crop's lore, and the head start it gives, in the hint)
+    const hs = Math.min(0.5, cropTuning(g.s, c.id).headStart);
+    const lore = kindLoreBadge(g, cropLore(c.id));
+    return `<button data-seed="${c.seed}" ${locked || n < 1 ? 'disabled' : ''} class="${chosen === c.seed ? 'on' : ''}" title="Ripens in ${fmtDuration(Math.round(c.grow * (1 - hs)))}${lore ? ` · ${lore}` : ''}">${MAT[c.id].icon} ${c.name} (${n})${locked ? ` · Lv ${c.level}` : ''}</button>`;
   }).join(' ');
   const ripe = views.filter((v) => v.ripe).length;
   const empty = views.filter((v) => v.unlocked && !v.plot).length;

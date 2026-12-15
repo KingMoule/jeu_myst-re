@@ -39,7 +39,7 @@ import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
 import { COLLECTOR_SHARE, CURIO_IDS, isCurio } from '../data/lore';
-import { agentHarvest, curioWants } from './lore';
+import { agentFieldFind, agentHarvest, cropLore, curioWants, warrenLore } from './lore';
 import { agentPickCrop, agentTendYield } from './farming';
 import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
@@ -1638,6 +1638,7 @@ export class Sim {
     }
     a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
     this.addXp(a, 'cultivation', y.xp);
+    agentFieldFind(this.g, a, cropLore(y.crop.id), y.qty, true);
     // now and then a break for the packed pie
     if ((a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.03) && --a.bag.food_harvestpie <= 0) delete a.bag.food_harvestpie;
     if (this.r.chance(0.08)) this.chat(a, 'harvest', { qty: y.qty, crop: y.crop.name });
@@ -1697,6 +1698,7 @@ export class Sim {
     rt.timer = 0;
     if (y.qty <= 0 && y.rare <= 0) return;
     this.addXp(a, 'trapping', y.xp);
+    agentFieldFind(this.g, a, warrenLore(y.tier.tier), y.qty + y.rare, true);
     if (y.rare > 0) {
       this.recordDeed(a, `Snared a ${y.tier.rareCritter}.`);
       if (this.r.chance(0.5)) this.chat(a, 'traprare', { critter: y.tier.rareCritter, good: MAT[y.tier.rareGood].name });
@@ -2539,6 +2541,7 @@ export class Sim {
       }
       a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
       this.addXp(a, 'cultivation', y.xp);
+      agentFieldFind(this.g, a, cropLore(y.crop.id), y.qty, false);
       // a long day in the rows: the packed pie is lunch
       if ((a.bag.food_harvestpie ?? 0) > 0 && this.r.chance(0.5) && --a.bag.food_harvestpie <= 0) delete a.bag.food_harvestpie;
     } else if ((p === 'gatherer' || p === 'hunter') && this.r.chance(0.08)) {
@@ -2548,6 +2551,7 @@ export class Sim {
       if (charm) (a.bag[rg]--, a.bag[rg] <= 0 && delete a.bag[rg]);
       const y = agentTrapLine(a.bag, lv(a, 'trapping'), dt * this.r.range(0.4, 0.8) * (charm ? 1.1 : 1), this.r);
       this.addXp(a, 'trapping', y.xp);
+      agentFieldFind(this.g, a, warrenLore(y.tier.tier), y.qty + y.rare, false);
     } else {
       const s = this.r.chance(0.45) ? seasonSkill(this.g) : this.r.pick(GATHER_SKILLS);
       const lvl = lv(a, s);

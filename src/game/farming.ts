@@ -3,6 +3,7 @@ import { MAT } from '../data/items';
 import { levelForXp } from '../data/skills';
 import type { Game } from './game';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
+import { cropLore, cropTuning, playerFieldLore } from './lore';
 import type { PlotState } from './state';
 
 /**
@@ -23,6 +24,27 @@ export function growth(p: PlotState, nowMs: number): number {
   if (!c) return 1;
   const el = (nowMs - p.at) / 1000;
   return Math.max(0, Math.min(1, el / c.grow));
+}
+
+/**
+ * Gathering 3: when a seed sown now counts as planted (ms). Crop lore and the shelf's Cultivation row give it a head
+ * start: the plot's clock starts part of the way through the growing time (no saved field: just an earlier `at`).
+ */
+export function sownAt(g: Game, c: CropDef, nowMs: number): number {
+  const hs = cropTuning(g.s, c.id).headStart;
+  return hs > 0 ? nowMs - Math.round(c.grow * 1000 * Math.min(0.5, hs)) : nowMs;
+}
+
+/**
+ * Gathering 3: a ripe crop's harvest (field plots and garden beds alike): how many crops, a seed back or not, and the
+ * xp, with the player's crop lore applied. Rolls in the order the plain harvest always did, then the lore's extra.
+ */
+export function rollHarvest(g: Game, c: CropDef): { q: number; seedBack: number; xp: number } {
+  const t = cropTuning(g.s, c.id);
+  const bonus = g.r.chance(Math.min(0.5, (g.level('cultivation') - c.level) * 0.02)) ? 1 : 0;
+  let q = g.r.int(c.yield[0], c.yield[1]) + bonus;
+  if (t.extra > 0 && g.r.chance(t.extra)) q++;
+  return { q, seedBack: c.seedBack + t.seedBack, xp: Math.round(c.xp * t.xpMul) };
 }
 
 /** Visual stage 0..3 (3 = ripe). */
@@ -64,7 +86,7 @@ export function plant(g: Game, i: number, seedId: string, nowMs = Date.now()): b
   if (g.level('cultivation') < c.level) return (g.toast(`Requires Cultivation level ${c.level}`, '#ff8080'), false);
   if (!removeMat(g.p.inv, seedId, 1)) return (g.toast(`You have no ${MAT[seedId].name}.`, '#ff8080'), false);
   while (plots.length <= i) plots.push(null);
-  plots[i] = { crop: c.id, at: nowMs };
+  plots[i] = { crop: c.id, at: sownAt(g, c, nowMs) };
   g.addXp('cultivation', Math.round(c.xp * 0.1));
   g.emit('inv');
   g.emit('field');
@@ -89,21 +111,22 @@ export function harvest(g: Game, i: number, nowMs = Date.now()): number {
     return 0;
   }
   if (growth(p, nowMs) < 1) return 0;
-  // a little more from the same soil as you get better at it
-  const bonus = g.r.chance(Math.min(0.5, (g.level('cultivation') - c.level) * 0.02)) ? 1 : 0;
-  const q = g.r.int(c.yield[0], c.yield[1]) + bonus;
+  // a little more from the same soil as you get better at it (and as you learn the crop: Gathering 3)
+  const h = rollHarvest(g, c);
+  const q = h.q;
   if (!canAddMat(g.p.inv, c.id, q)) return (g.toast('Your bags are full!', '#ff7070'), 0);
   addMat(g.p.inv, c.id, q);
   plots[i] = null;
   let seed = 0;
-  if (g.r.chance(c.seedBack) && canAddMat(g.p.inv, c.seed, 1)) {
+  if (g.r.chance(h.seedBack) && canAddMat(g.p.inv, c.seed, 1)) {
     addMat(g.p.inv, c.seed, 1);
     seed = 1;
   }
   g.p.stats.gathered += q;
   const t = g.world.plotTile(i);
   if (t) g.float(t[0] + 0.5, t[1] - 0.2, `+${q} ${c.name}${seed ? ' +1 seed' : ''}`, MAT[c.id].color);
-  g.addXp('cultivation', c.xp);
+  g.addXp('cultivation', h.xp);
+  playerFieldLore(g, cropLore(c.id), 1, t?.[0] ?? g.p.x, t?.[1] ?? g.p.y);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('field');

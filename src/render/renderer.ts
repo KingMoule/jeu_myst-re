@@ -25,7 +25,7 @@ import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRing
 import { raidLabel, raidedWarren } from '../game/raids';
 import { RAID_COLOR, TRAP_TIER } from '../data/trapping';
 import { snareAt, snareCatches, snareNext } from '../game/trapping';
-import { loreBadge } from '../game/lore';
+import { kindLoreBadge, loreBadge, warrenLore } from '../game/lore';
 import { seasonAt, wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { Color } from 'three';
@@ -1475,6 +1475,9 @@ export class Renderer implements Host3D {
         }
         this.badge(t.name, wr.x + 0.5, wr.y - 0.7, '#e8d8a8');
         this.badge(line, wr.x + 0.5, wr.y - 0.25, '#cfc6b0');
+        // what the player knows of this kind of warren (Gathering 3), at its foot like a gathering node's
+        const lb = g.level('trapping') >= t.level ? kindLoreBadge(g, warrenLore(wr.tier)) : null;
+        if (lb) this.badge(lb, wr.x + 0.5, wr.y + 1.3, '#e0d4a8');
         const rl = raidLabel(g, wr.i);
         if (rl) this.badge(`${rl} · drive them off for the spoils`, wr.x + 0.5, wr.y - 1.15, RAID_COLOR);
       }

@@ -8,14 +8,14 @@ import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
 import { dayPhase } from '../render/daylight';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
-import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, MATERIALS, NODE_DEF, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
+import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { snareTipHtml } from './trapping';
 import { loreTabHtml } from './lore';
 import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
-import { collectorPrice, nearCollector, sellToCollector, setOnShelf, shelfBlock } from '../game/lore';
+import { collectorPrice, curioSkill, nearCollector, sellToCollector, setOnShelf, shelfBlock } from '../game/lore';
 import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
 import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroHtml } from './tannery';
 import { leatherOf, packOf } from '../game/leatherwork';
@@ -377,7 +377,7 @@ export class UI {
     const curio = lore
       ? `<div class="fs-xs" style="color:${LORE_COLOR};margin-top:4px">A curio from ${lore.from}. Set it on the curio shelf under your croft's trophy wall, or sell it to the collector at General Goods (${collectorPrice(id)}g).</div>`
       : '';
-    return `<div class="nm" style="color:${m.color}">${m.icon} ${m.name}</div><div class="dim">${lore ? `Curio · ${SKILL_BY_ID[NODE_DEF[lore.node].skill].name}` : `Tier ${m.tier} material`}</div><hr>
+    return `<div class="nm" style="color:${m.color}">${m.icon} ${m.name}</div><div class="dim">${lore ? `Curio · ${SKILL_BY_ID[curioSkill(id) ?? 'logging'].name}` : `Tier ${m.tier} material`}</div><hr>
       <div>${m.desc}</div>${heal}${curio}<hr>
       <div class="dim">Market: ~${fmtGold(Math.round(avgPrice(mk, id, this.g.now) * 10) / 10)} · Vendor: ${this.g.matVendorPrice(id)}g</div>${keyHints(extra)}`;
   }
