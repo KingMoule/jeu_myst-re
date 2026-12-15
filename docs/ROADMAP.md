@@ -28,7 +28,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (bond + deed on success, rate-limited, never rivals); a fresh rift rallies up to 3 nearby adventurers at once.
 - [x] v0.82.0 — Adventurers × monsters 2: adventurers losing a fight get help from a nearby friendly one; seasoned
   adventurers escort newcomers to dangerous ground (allies.ts, runtime-only, realm-wide gaps).
-- [ ] Adventurers × map: travel between settlements/zones with visible purpose; aid/escort in offline catch-up.
+- [x] v0.113.0 — Adventurers × map 1: long walks get a visible purpose (profile, hover), friends/guildmates set off
+  together as a loose column, real-trip chat lines; escorts and aid counted coarsely in the offline catch-up.
+- [ ] Adventurers × map 2: travel between settlements (when there are others); groups that camp or rest on the road;
+  the seasons3 Sapgold run is bimodal (~0.4× or ~1.35× base) over pins: steadier seasonal demand.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
 - [x] v0.65.0 — Monsters 3.0: shield/mend/burrow behaviours, 3 new camp-only kinds.

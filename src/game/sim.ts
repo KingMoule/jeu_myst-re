@@ -27,6 +27,7 @@ import { worldBossCall, worldBossCoarse } from './worldboss';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
 import { huntersTick, riftRally } from './hunters';
+import { travelCoarse, travelTick } from './travel';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
@@ -955,6 +956,7 @@ export class Sim {
     this.parties.update(dt);
     this.guilds.update(dt);
     huntersTick(g, dt);
+    travelTick(g, dt);
     // market
     this.marketTick -= dt;
     if (this.marketTick <= 0) {
@@ -1982,6 +1984,7 @@ export class Sim {
       seasonCoarse(g);
       festivalCoarse(g);
       this.guilds.coarse(step);
+      travelCoarse(g, step);
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);

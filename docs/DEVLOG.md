@@ -1116,3 +1116,14 @@
   wider and brighter with more motes, and standing in a ring grants Moonlit Vigil (+20% XP, 30 min) once per moon.
 - The relic stays out of the sim's random draws (existing realms' adventurer results unchanged); new optional `ruins`
   save state repaired by migrate(), no SAVE_VERSION bump. tests/ruins.test.ts.
+
+## v0.113.0 — 2026-12-15 — Adventurers × map: trips with a purpose (cloud night session)
+- Owner priority 4 (adventurers interacting more). An adventurer walking far into another zone, or back to town with
+  goods, gets a purpose shown in their profile and hover tag ("Heading to Mirefen to hunt …", "… back to town to sell
+  …"); sometimes 1-2 free friends or guildmates set off with them as a loose column (rate-limited realm-wide, never
+  rivals or the under-levelled), fight together on the road and part on arrival with bonds and deeds.
+- Departure/arrival/back-with-the-haul chat lines come only from real trips (40 s realm-wide gap). Offline, about one
+  escort and one aid per 15 world-minutes add the same bonds and deeds (own RNG). Nothing new saved (travel.ts, ~0.7%
+  of update time).
+- Tests: tests/travel.test.ts; guildquests' offline test accepts a charter posted during the absence; seasons3's
+  Sapgold guard now checks the vendor floor its title promises (the pinned run is bimodal over pins).
