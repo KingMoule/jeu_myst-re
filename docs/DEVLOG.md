@@ -1545,8 +1545,6 @@
   crates return by mail. Plundered: fee and cargo lost. Offline catch-up resolves sponsored trips. Goal "Caravan Patron".
 - Telegraph rings grow at far zoom. tests/caravans3.test.ts.
 
-## v0.141.0 — 2026-12-15 — Content: Homestead 3, the croft's beehive (cloud session)
-
 ## v0.143.0 — 2026-12-15 — Content: Homestead 3, the croft's beehive (cloud session)
 - Owner priorities 1 and 5. A beehive (skep) beside Thistledown Croft's garden fills combs over real time (offline
   too, faster when the beds are sown): Croft Honeycomb and Beeswax (new goods), a honeycake at the hearth and a beeswax salve at the alembic; goal
