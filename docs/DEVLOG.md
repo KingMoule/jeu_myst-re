@@ -1426,7 +1426,7 @@
   rows builder (as it already took a palette builder) that only runs on a miss, and those callers pass one.
   Busy scene: 46 fps, render 17.4 ms (was 18.6); identical pixels.
 
-## vNEXT — 2026-12-15 — Content: Monsters 6, a richer Greenwood bestiary (local session, built by a subagent)
+## v0.134.0 — 2026-12-15 — Content: Monsters 6, a richer Greenwood bestiary (local session, built by a subagent)
 - Owner priorities 1 and 5 (first hours, more monster kinds and behaviours). The Greenwood had the fewest kinds: three
   new ones with new shapes and telegraphed behaviours. Bramblekites take wing, circle out of reach and dive on a marked
   ring (step out and they land winded, +35% damage taken). Mossweavers rear and spit webs that slow whoever stands in

@@ -57,7 +57,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.123.0 — Monsters 5.1: hurl behaviour (new Slagheaver and Snowheaver take a member's place in half the Cinder Den
   and Rime Lair musters, same strength and drops); boulder lanes telegraphed on the ground in 3D and 2D; adventurers
   and companions step out of lanes; Fen Leapers prowl the Hollow Stair at depths 5–12.
-- [x] vNEXT — Monsters 6: a richer Greenwood bestiary: Bramblekite (bird, swoop: circles out of reach, marks a
+- [x] v0.134.0 — Monsters 6: a richer Greenwood bestiary: Bramblekite (bird, swoop: circles out of reach, marks a
   ring, dives; grounded and winded on a miss), Mossweaver (crawler, web: rears, spits a slowing web, bites harder on
   webbed prey), Snagroot (treeling, root: sleeps as a stump, wakes into a closing ring of roots that holds); own haunts
   (world gen step 19, nothing else moves); Kite Pinion → Kitewing Charm (talismanry), Mossweaver Silk → Webmend Salve
