@@ -96,7 +96,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   lamps, `pull` toward a home point in debris.ts; not around lava). Quality 2+.
 - [x] v0.76.0 — Night 2.0d (part): lanterns only outside the town walls (the lamp posts light the streets), fading in
   over 2 tiles past the wall (`lanternOutside`).
-- [x] vNEXT — Night 2.0e (part): with both hands busy (bow, staff, or a tool at work) the lantern hangs from the belt,
+- [x] v0.91.0 — Night 2.0e (part): with both hands busy (bow, staff, or a tool at work) the lantern hangs from the belt,
   lower and closer in, swinging less (`twoHanded`).
 - [ ] Night 2.0f: other settlements' lamps (when there are other settlements).
 - [x] v0.68.0 — Contact shading (cheap AO): voxel models darken over their lowest 5 pixels (`aoAt`, off for held
