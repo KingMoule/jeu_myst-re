@@ -54,6 +54,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.123.0 — Monsters 5.1: hurl behaviour (new Slagheaver and Snowheaver take a member's place in half the Cinder Den
   and Rime Lair musters, same strength and drops); boulder lanes telegraphed on the ground in 3D and 2D; adventurers
   and companions step out of lanes; Fen Leapers prowl the Hollow Stair at depths 5–12.
+- [ ] (claimed: local 2026-12-15) Monsters 6: Greenwood bestiary (the start zone has the fewest kinds): 2–3 new
+  monsters with new shapes and behaviours, hide/pelt sources for Leatherwork.
 - [ ] Monsters 5.2: hurlers in the open wilds (not only camps) once players know them; a boulder that clips a wall
   corner on narrow diagonals (draw check); an elite variant whose lane splits in two.
 - [x] v0.62.0 — Catch-up perf: order-book index per material, avgPrice memo (~17% cheaper, identical results).
