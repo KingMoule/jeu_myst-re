@@ -5,6 +5,7 @@ import type { Fx, Game, Monster } from '../game/game';
 import { burrowed, MEND_CAST, mendTarget } from '../game/behaviors';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
+import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type Station } from '../game/world';
 import { fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
@@ -1126,6 +1127,11 @@ export class Renderer implements Host3D {
         const rl = raidLabel(g, wr.i);
         if (rl) this.badge(`${rl} · drive them off for the spoils`, wr.x + 0.5, wr.y - 1.15, RAID_COLOR);
       }
+    }
+    // a hovered adventurer: what they are up to, under their feet (their name is already above them)
+    if (this.pick.kind === 'ally' && this.hot) {
+      const a = this.hot as AgentState;
+      this.badge(`${activityText(g, a)} · click for their profile`, a.x, a.y + 0.62, '#cfe8d8');
     }
     // a signpost under the cursor names its ways: back to town, and out to the next zone
     if (this.hover && !g.delve && !this.pick.kind) {
