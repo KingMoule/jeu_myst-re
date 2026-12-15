@@ -908,7 +908,7 @@ export function stockStall(g: Game, id: string, qty = Infinity, price?: number):
   if (!(n > 0)) return (g.toast(h.stall && h.stall.n >= STALL_MAX ? 'The stall is full.' : `You have no ${MAT[id].name}.`, '#cccccc'), 0);
   takeForBuild(g, id, n);
   if (h.stall) h.stall.n += n;
-  else h.stall = { id, n, price: Math.max(1, Math.round(price ?? stallSuggest(g, id))) };
+  else h.stall = { id, n, price: Math.max(1, Math.min(1e6, Math.round(price !== undefined && fin(price) ? price : stallSuggest(g, id)))) };
   g.toast(`${n} ${MAT[id].name} set out at the gate for ${h.stall.price}g each.`, '#cfe8b0');
   g.emit('inv');
   g.emit('homestead');
