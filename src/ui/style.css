@@ -85,7 +85,11 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 #pframe .xp > i { background: linear-gradient(#b48cff, #5a3a9a); }
 
 /* minimap */
-#mapbox { position: absolute; right: 10px; top: 10px; width: 196px; padding: 6px; }
+/* the right column: the minimap box, then the goal card stacked under it at whatever height the box has
+   (zone, population and season lines wrap or come and go, so no fixed top) */
+#hudright { position: absolute; right: 10px; top: 10px; width: 196px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+#hudright > * { pointer-events: auto; }
+#mapbox { position: relative; padding: 6px; }
 #mapbox canvas { width: 184px; height: 184px; display: block; border: 1px solid #000; image-rendering: pixelated; cursor: pointer; }
 #mapbox .zone { text-align: center; margin-top: var(--sp-2); font-size: var(--fs-md); }
 #mapbox #daysky { position: absolute; left: 10px; top: 10px; width: 22px; height: 22px; border: 0; image-rendering: auto; pointer-events: auto; cursor: help; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }
@@ -93,8 +97,13 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 #menubar button { width: 40px; height: 36px; padding: 0; font-size: 18px; position: relative; }
 #menubar button .k { position: absolute; right: 2px; bottom: 0; font-size: var(--fs-2xs); color: var(--dim); }
 
+/* the skills panel's how-to: one line per kind of skill, its name as a lead */
+.sk-how { list-style: none; margin: var(--sp-4) 0 0; padding: var(--sp-3) 0 0; border-top: 1px solid var(--border); color: var(--dim); line-height: 1.4; }
+.sk-how li + li { margin-top: 3px; }
+.sk-how b { color: var(--gold); font-weight: 600; margin-right: 2px; }
+
 /* goals */
-#goals { position: absolute; right: 10px; top: 236px; width: 196px; padding: var(--sp-4); font-size: var(--fs-sm); }
+#goals { padding: var(--sp-4); font-size: var(--fs-sm); }
 #goals .g-title { color: var(--gold); font-weight: bold; margin-bottom: 3px; }
 #rift { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #ff4fd8; min-width: 300px; }
 #rift .bar > i { background: linear-gradient(#ff4fd8, #8a1e7a); }
@@ -116,7 +125,9 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 #chat { position: absolute; left: 10px; bottom: 10px; width: 430px; height: 230px; display: flex; flex-direction: column; padding: 4px; }
 #chat .tabs { display: flex; gap: var(--sp-1); margin-bottom: var(--sp-2); }
 #chat .tabs button { padding: 0 var(--sp-4); font-size: var(--fs-xs); }
-#chat .log { flex: 1; overflow-y: auto; font-size: var(--fs-sm); line-height: 1.35; padding: var(--sp-1) var(--sp-2); user-select: text; }
+#chat .log { flex: 1; overflow-y: auto; font-size: var(--fs-sm); line-height: 1.35; padding: 10px var(--sp-2) var(--sp-1); user-select: text;
+  /* lines scrolled half out of view fade at the top edge instead of being sliced */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px); mask-image: linear-gradient(to bottom, transparent 0, #000 12px); }
 #chat .log div { word-wrap: break-word; }
 #chat .log .n { color: #9fd8ff; cursor: pointer; }
 #chat .log .me { color: var(--gold); }
@@ -324,12 +335,13 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   :root { --fs-md: 14px; }
   #pframe { left: 8px; top: 8px; width: min(230px, calc(calc(100 * var(--vw)) - 150px)); padding: var(--sp-3) var(--sp-4); }
   #pframe .name { font-size: 14px; }
-  #mapbox { right: 8px; top: 8px; width: 124px; padding: 4px; }
+  #hudright { right: 8px; top: 8px; width: 124px; }
+  #mapbox { padding: 4px; }
   #mapbox canvas { width: 114px; height: 114px; }
   #mapbox #daysky { left: 7px; top: 7px; width: 16px; height: 16px; }
   #mapbox .zone { font-size: var(--fs-xs); }
   #menubar { left: 8px; right: auto; top: 96px; flex-direction: row; flex-wrap: wrap; max-width: calc(calc(100 * var(--vw)) - 150px); }
-  #goals { right: 8px; top: 196px; width: 124px; padding: var(--sp-3); font-size: var(--fs-xs); max-height: calc(30 * var(--vh)); overflow-y: auto; }
+  #goals { padding: var(--sp-3); font-size: var(--fs-xs); max-height: calc(30 * var(--vh)); overflow-y: auto; }
   #rift, #wboss { top: auto; bottom: 120px; min-width: 0; width: calc(calc(100 * var(--vw)) - 16px); padding: 4px 8px; }
   #cvhud { top: auto !important; bottom: 168px; min-width: 0; width: calc(calc(100 * var(--vw)) - 16px); padding: 4px 8px; }
   #hotbar { left: 0; right: 0; margin: 0 auto; width: max-content; transform: none; bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(calc(100 * var(--vw)) - 16px); overflow-x: auto; padding: 4px; gap: 4px; }

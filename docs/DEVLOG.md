@@ -1452,6 +1452,19 @@
   Optional save fields only. Two tests that depended on sampling luck made robust (monsters in flight in the long sim;
   the two top leathers in the 30-day economy run). Catch-up ~7% slower (16 more materials). tests/gathering2.test.ts.
 
+## v0.135.2 — 2026-12-15 — Polish: HUD column, chat fade, skills how-to (cloud session)
+- Owner priority 2 (UI/UX). The minimap box grew a season line, and the goal card, pinned at a fixed top, sat on it.
+  The minimap and the goal card now share one column (`#hudright`): the card always stacks just under the box, however
+  tall it gets. Phones keep their narrow column.
+- The chat log fades out its top edge instead of slicing a half-scrolled line; the skills panel's "where to train"
+  paragraph is now a short list with gold names. tests/hudlayout.test.ts guards the column.
+## v0.135.3 — 2026-12-15 — Fix: QA recent 2 (cloud session)
+- QA item. A catch-up in the middle of a session (a tab back from the background) placed every adventurer in town but
+  kept their live walk, so their next straight-line step from the square cut through walls and water; the live path,
+  target and node are now cleared with the move.
+- tests/qa-recent2.test.ts: Evasion in combat (player and adventurers), bag packs to 72 slots across save/load,
+  a caravan and road camps through mid-session and 2-day catch-ups with gold still balanced, long runs on walkable
+  ground (leapers and swoopers in the air excepted). The old "troll on unwalkable tiles" note did not come back.
 ## v0.136.0 — 2026-12-15 — Content: Adventurers × map 3, camp tales (cloud session)
 - Owner priority 4 (adventurers interacting with the map). By a lit road camp, a camper sitting up tells the player a
   rumour drawn from real recent events: an open rift, the last world boss kill, adventurers' deeds of the last 3 hours

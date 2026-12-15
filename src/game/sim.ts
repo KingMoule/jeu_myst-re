@@ -2352,6 +2352,14 @@ export class Sim {
       this.placeInTown(a, 6);
       a.hp = this.stats(a).maxHp;
       a.task = { kind: 'idle', until: 0 };
+      // a catch-up in the middle of a session (a tab back from the background) must not leave a live walk behind:
+      // its next step from the town square would cut straight through walls and water
+      const rt = this.rt.get(a.id);
+      if (rt) {
+        rt.path = [];
+        rt.target = null;
+        rt.node = null;
+      }
     }
     g.s.rift.active = false;
     g.s.rift.opensAt = g.now + this.r.range(420, 900);
