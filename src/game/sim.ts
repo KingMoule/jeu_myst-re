@@ -37,7 +37,7 @@ import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
 import { agentKitWant, agentTrapLine, agentTrapYield, bestTrapTierFor } from './trapping';
 import { Merchants } from './merchants';
-import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, tickGatherings } from './gatherings';
+import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, isGatheringGift, tickGatherings } from './gatherings';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -73,6 +73,11 @@ export interface Runtime {
 }
 
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
+/**
+ * Perf 3f: is `x` inside level `l`'s xp band, where levelForXp(x) is exactly `l`? (The table rises strictly, the top
+ * level has no ceiling; anything else, NaN included, answers false and takes the full search.)
+ */
+export const inLevelBand = (x: number, l: number) => x >= xpForLevel(l) && (l >= MAX_LEVEL || x < xpForLevel(l + 1));
 
 /** Vendor floor price for a material (what the General Goods store pays). */
 /** Perf 3d: a recipe's inputs at base value (recipes are static data). */
@@ -132,7 +137,7 @@ const CROP_DISHES = new Set(RECIPES.filter((r) => r.skill === 'cooking' && r.out
  * (`key`), each crafting level's xp band [lo, hi), `order` (the positions of `sorted` in `list`) and `check`, which of
  * pickRecipe's market checks apply to each listed recipe (CHECK_BAIT, CHECK_DISH).
  */
-interface KnownRecipes {
+export interface KnownRecipes {
   key: number[];
   lo: number[];
   hi: number[];
@@ -140,6 +145,19 @@ interface KnownRecipes {
   sorted: Recipe[];
   order: number[];
   check: Uint8Array;
+  /** Perf 3f: positions in `list` of the gathering gift recipes (see isGatheringGift), and of the season's brew `sbFor`. */
+  gifts: number[];
+  sbFor?: Recipe;
+  sbAt: number;
+  /**
+   * Perf 3f: the distinct input materials of the listed recipes (`mats`), and each listed recipe's inputs as positions
+   * in it with their quantities (recipe i's are `inMat` / `inQty` from `inStart[i]` to `inStart[i + 1]`): a pick
+   * reads each material from the bag once.
+   */
+  mats: string[];
+  inStart: Int32Array;
+  inMat: Int32Array;
+  inQty: Float64Array;
 }
 const knownCache = new WeakMap<AgentState, KnownRecipes>();
 /** The last adventurer asked about and their entry (perf 3e: the offline crafting loop asks for one many times running). */
@@ -150,11 +168,8 @@ const CHECK_BAIT = 1;
 const CHECK_DISH = 2;
 /** pickRecipe's pass marks, by position in the known list (perf 3e: no closure, filter or sort per pick). */
 let recipePass = new Uint8Array(RECIPES.length);
-/** Perf 3e: has the bag every input of the recipe (`r.inputs.every`, without a closure per call)? */
-function hasInputs(bag: Record<string, number>, r: Recipe): boolean {
-  for (const i of r.inputs) if (!((bag[i.id] ?? 0) >= i.qty)) return false;
-  return true;
-}
+/** pickRecipe's bag quantities of the known recipes' input materials (perf 3f). */
+let bagHas = new Float64Array(64);
 /**
  * Perf 3e: an empty record kept by V8 as a hash table (see rebuildBeliefs). tradeAtPost's needs and price limits get a
  * different mix of material keys on every visit; an ordinary `{}` walks a new hidden-class transition for each key
@@ -189,28 +204,107 @@ function staleListings(m: MarketState, now: number, seller: string): Listing[] |
  * Perf 3d: what gear shopping needs from a listed item, worked out once per listing (a listed item is not changed
  * while it sits on the market; relisting makes a new listing). Not saved.
  */
-type ListingFacts = { item: Item; slot: Slot; minLvl: number; broken: boolean; power: number; wear: number };
+type ListingFacts = { item: Item; slot: Slot; si: number; minLvl: number; broken: boolean; power: number; wear: number };
 const listingCache = new WeakMap<Listing, ListingFacts>();
 function listingFacts(l: Listing): ListingFacts {
   let c = listingCache.get(l);
   if (!c || c.item !== l.item) {
     const it = l.item;
-    c = { item: it, slot: BASE[it.base].slot, minLvl: Math.max(1, it.ilvl - 4), broken: isBroken(it), power: itemPower(it), wear: 0.6 + 0.4 * (durability(it) / maxDurability(it)) };
+    const slot = BASE[it.base].slot;
+    c = { item: it, slot, si: slotIndex(slot), minLvl: Math.max(1, it.ilvl - 4), broken: isBroken(it), power: itemPower(it), wear: 0.6 + 0.4 * (durability(it) / maxDurability(it)) };
     listingCache.set(l, c);
   }
   return c;
 }
 /**
- * Perf 3e: listingFacts by board position as last looked up (every shopper walks the whole board, and a WeakMap probe
- * per listing was ~1% of the catch-up); a position now holding another listing (or item) is looked up again.
+ * Perf 3f: gear shopping's "power of what they wear" per slot, by slot number (`slotIndex`), valid for the visit whose
+ * stamp it carries (no Map per visit).
  */
-const factsAt: Listing[] = [];
-const factsOf: ListingFacts[] = [];
-function listingFactsAt(l: Listing, i: number): ListingFacts {
-  const c = factsAt[i] === l ? factsOf[i] : undefined;
-  if (c && c.item === l.item) return c;
-  factsAt[i] = l;
-  return (factsOf[i] = listingFacts(l));
+const SLOT_INDEX = new Map<string, number>();
+function slotIndex(s: string): number {
+  let i = SLOT_INDEX.get(s);
+  if (i === undefined) SLOT_INDEX.set(s, (i = SLOT_INDEX.size));
+  if (i >= wornPow.length) {
+    const n = wornPow.length * 2;
+    const p = new Float64Array(n);
+    const st = new Uint32Array(n);
+    p.set(wornPow);
+    st.set(wornStamp);
+    wornPow = p;
+    wornStamp = st;
+  }
+  return i;
+}
+let wornPow = new Float64Array(16);
+let wornStamp = new Uint32Array(16);
+let wornVisit = 0;
+/**
+ * Perf 3f: gear shopping's view of the board by position, in flat arrays (every shopper walks the whole board; reading
+ * the listing and its facts object at each position was the bulk of tradeAtPost's own time). A position is filled again
+ * whenever it holds another listing than it was filled from. Listings are never changed in place (another price or item
+ * is another listing, see Listing), so a position's seller, price and facts stay those of its listing. Sellers are
+ * numbered (`sellerNum`: equal numbers for equal ids) so the "not their own" test compares numbers.
+ */
+const board = {
+  at: [] as (Listing | undefined)[],
+  slot: [] as Slot[],
+  seller: new Int32Array(0),
+  price: new Float64Array(0),
+  minLvl: new Float64Array(0),
+  broken: new Uint8Array(0),
+  power: new Float64Array(0),
+  wear: new Float64Array(0),
+  si: new Int32Array(0),
+};
+const SELLER_NUM = new Map<string, number>();
+function sellerNum(id: string): number {
+  let n = SELLER_NUM.get(id);
+  if (n === undefined) SELLER_NUM.set(id, (n = SELLER_NUM.size));
+  return n;
+}
+function boardRoom(n: number) {
+  const B = board;
+  if (B.price.length >= n) return;
+  const cap = Math.max(n, B.price.length * 2, 64);
+  const grow = <T extends Float64Array | Int32Array | Uint8Array>(old: T, mk: (k: number) => T): T => {
+    const x = mk(cap);
+    x.set(old);
+    return x;
+  };
+  B.seller = grow(B.seller, (k) => new Int32Array(k));
+  B.price = grow(B.price, (k) => new Float64Array(k));
+  B.minLvl = grow(B.minLvl, (k) => new Float64Array(k));
+  B.broken = grow(B.broken, (k) => new Uint8Array(k));
+  B.power = grow(B.power, (k) => new Float64Array(k));
+  B.wear = grow(B.wear, (k) => new Float64Array(k));
+  B.si = grow(B.si, (k) => new Int32Array(k));
+}
+/** Position i's listing left the board: the positions after it move up one, facts and all. */
+function boardDrop(i: number) {
+  const B = board;
+  const n = B.at.length;
+  B.at.splice(i, 1);
+  B.slot.splice(i, 1);
+  B.seller.copyWithin(i, i + 1, n);
+  B.price.copyWithin(i, i + 1, n);
+  B.minLvl.copyWithin(i, i + 1, n);
+  B.broken.copyWithin(i, i + 1, n);
+  B.power.copyWithin(i, i + 1, n);
+  B.wear.copyWithin(i, i + 1, n);
+  B.si.copyWithin(i, i + 1, n);
+}
+function boardFill(l: Listing, i: number) {
+  const B = board;
+  const f = listingFacts(l);
+  B.at[i] = l;
+  B.slot[i] = f.slot;
+  B.seller[i] = sellerNum(l.seller);
+  B.price[i] = l.price;
+  B.minLvl[i] = f.minLvl;
+  B.broken[i] = f.broken ? 1 : 0;
+  B.power[i] = f.power;
+  B.wear[i] = f.wear;
+  B.si[i] = f.si;
 }
 /**
  * Perf 3d: a loaded save's beliefs come out of JSON.parse as a 121-property "fast" object, which V8 reads by key
@@ -229,7 +323,7 @@ function rebuildBeliefs(a: AgentState) {
  * the same list sorted best first. Perf 3c: rebuilt only when a crafting level or a patron secret changes. Shared
  * arrays: don't mutate them.
  */
-export function knownRecipes(a: AgentState): { list: Recipe[]; sorted: Recipe[]; order: number[]; check: Uint8Array } {
+export function knownRecipes(a: AgentState): KnownRecipes {
   const c = a === lastKnownAgent ? lastKnown : knownCache.get(a);
   if (c && stillKnown(a, c)) {
     lastKnownAgent = a;
@@ -246,11 +340,124 @@ export function knownRecipes(a: AgentState): { list: Recipe[]; sorted: Recipe[];
   const lo = RECIPE_SKILLS.map((_, i) => xpForLevel(key[i]));
   const hi = RECIPE_SKILLS.map((_, i) => (key[i] >= MAX_LEVEL ? Infinity : xpForLevel(key[i] + 1)));
   const check = Uint8Array.from(list, (r) => (r.outMat && BAIT[r.outMat.id] ? CHECK_BAIT : 0) | (CROP_DISHES.has(r) ? CHECK_DISH : 0));
-  const e: KnownRecipes = { key, lo, hi, list, sorted: order.map((i) => list[i]), order, check };
+  const gifts: number[] = [];
+  for (let i = 0; i < list.length; i++) if (isGatheringGift(list[i])) gifts.push(i);
+  const mats: string[] = [];
+  const matAt = new Map<string, number>();
+  const inStart = new Int32Array(list.length + 1);
+  const inMat: number[] = [];
+  const inQty: number[] = [];
+  for (let i = 0; i < list.length; i++) {
+    inStart[i] = inMat.length;
+    for (const x of list[i].inputs) {
+      let j = matAt.get(x.id);
+      if (j === undefined) matAt.set(x.id, (j = mats.push(x.id) - 1));
+      inMat.push(j);
+      inQty.push(x.qty);
+    }
+  }
+  inStart[list.length] = inMat.length;
+  const e: KnownRecipes = { key, lo, hi, list, sorted: order.map((i) => list[i]), order, check, gifts, sbAt: -1, mats, inStart, inMat: Int32Array.from(inMat), inQty: Float64Array.from(inQty) };
   knownCache.set(a, e);
   lastKnownAgent = a;
   lastKnown = e;
   return e;
+}
+/**
+ * Perf 3f: tradeAtPost's shortlist of recipes to stock inputs for, per crafting skill in order of first appearance in
+ * the best-first known list: each skill's best two plus every recipe that makes a material, the season's brew put first
+ * when they can brew it, each cut to four. It depends only on the sorted list (a new one whenever it changes) and the
+ * brew, so it is kept with the list. Shared arrays: don't mutate them.
+ */
+interface StockPlan {
+  sb: Recipe | undefined;
+  brew: boolean;
+  skills: SkillId[];
+  lists: Recipe[][];
+  /** Each listed recipe's stockInputs. */
+  inputs: StockInputs[][];
+}
+/**
+ * Perf 3f: a recipe's inputs as the shopping list prices them (static data): ids, quantities, the stock multiplier
+ * outside the season's brew (10 for material recipes, 2 for their tier-5 inputs, 4 for gear), whether the input is
+ * tier 5, its share of the inputs' base value, and that base value (`recipeBase`).
+ */
+interface StockInputs {
+  base: number;
+  ids: string[];
+  qty: number[];
+  mul: number[];
+  tier5: boolean[];
+  share: number[];
+}
+const STOCK_INPUTS = new WeakMap<Recipe, StockInputs>();
+function stockInputs(r: Recipe): StockInputs {
+  let c = STOCK_INPUTS.get(r);
+  if (c) return c;
+  const totalBase = recipeBase(r);
+  c = { base: totalBase, ids: [], qty: [], mul: [], tier5: [], share: [] };
+  for (const i of r.inputs) {
+    c.ids.push(i.id);
+    c.qty.push(i.qty);
+    c.mul.push(r.outMat ? (MAT[i.id].tier >= 5 ? 2 : 10) : 4);
+    c.tier5.push(MAT[i.id].tier >= 5);
+    c.share.push((i.qty * MAT[i.id].baseValue) / totalBase);
+  }
+  STOCK_INPUTS.set(r, c);
+  return c;
+}
+/**
+ * A crafter's shopping list for their best recipes, skill by skill (tradeAtPost): how many of each input to keep, the
+ * most the output's price lets them pay, and a hard cap for the season brew's rare inputs. Perf 3f: the per-skill
+ * shortlist is cached (stockPlan) and each input's static numbers worked out once (stockInputs).
+ */
+export function craftInputWants(a: AgentState, m: MarketState, now: number, sb: Recipe | undefined, needs: Record<string, number>, maxPay: Record<string, number>, priceCap: Record<string, number>) {
+  const plan = stockPlan(knownRecipes(a).sorted, sb, !!sb && lv(a, sb.skill) >= sb.level);
+  for (let pi = 0; pi < plan.skills.length; pi++) {
+    // only the crafts this agent actually practices
+    if (lv(a, plan.skills[pi]) < 5 && a.personality !== 'crafter') continue;
+    const list = plan.lists[pi];
+    for (let ri = 0; ri < list.length; ri++) {
+      const r = list[ri];
+      const sf = plan.inputs[pi][ri];
+      // what is this recipe's output worth? that caps what the inputs are worth to us
+      const outVal = r.outMat ? avgPrice(m, r.outMat.id, now, 7200) * r.outMat.qty : sf.base * 1.8;
+      for (let j = 0; j < sf.ids.length; j++) {
+        const id = sf.ids[j];
+        const qty = sf.qty[j];
+        needs[id] = Math.max(needs[id] ?? 0, qty * (r === sb ? 4 : sf.mul[j]));
+        const share = sf.share[j];
+        maxPay[id] = Math.max(maxPay[id] ?? 0, (outVal * 0.8 * share) / qty);
+        if (r === sb && sf.tier5[j]) priceCap[id] = (outVal * 0.8 * share) / qty;
+      }
+    }
+  }
+}
+const stockPlans = new WeakMap<Recipe[], StockPlan>();
+function stockPlan(sorted: Recipe[], sb: Recipe | undefined, brew: boolean): StockPlan {
+  let p = stockPlans.get(sorted);
+  if (p && p.sb === sb && p.brew === brew) return p;
+  const bySkill = new Map<string, Recipe[]>();
+  for (const r of sorted) {
+    const l = bySkill.get(r.skill) ?? [];
+    if (l.length < 2 || r.outMat) l.push(r);
+    bySkill.set(r.skill, l);
+  }
+  // the season's brew is worth stocking for, even for alchemists who have outgrown it (the tonic sells all season)
+  if (sb && brew) {
+    const l = bySkill.get(sb.skill) ?? [];
+    if (!l.includes(sb)) l.unshift(sb);
+    bySkill.set(sb.skill, l);
+  }
+  p = { sb, brew, skills: [], lists: [], inputs: [] };
+  for (const [skill, list] of bySkill) {
+    const l = list.slice(0, 4);
+    p.skills.push(skill as SkillId);
+    p.lists.push(l);
+    p.inputs.push(l.map(stockInputs));
+  }
+  stockPlans.set(sorted, p);
+  return p;
 }
 /** Are the levels and standings a cached entry was built from unchanged (perf 3e: without building a new key)? */
 function stillKnown(a: AgentState, c: KnownRecipes): boolean {
@@ -286,14 +493,18 @@ const BIG_TRADE = 400;
 const HOMESTEAD_LEVEL = 45;
 /** Adventurers in a brand new realm (Population 1: was 64). */
 export const SEED_POPULATION = 84;
-/** Most adventurers the realm holds; arrivals stop at this size (Population 1: was 90; Population 2: was 120). */
-export const REALM_CAP = 132;
+/** Most adventurers the realm holds; arrivals stop at this size (Population 1: was 90; Population 2: was 120; Population 3: was 132). */
+export const REALM_CAP = 160;
 /** Share of ordinary arrivals who are seasoned wanderers rather than fresh level-1 hands. */
 export const WANDERER_CHANCE = 0.3;
 
 /** Days an arrival counts as a newcomer who still shops for a starter kit. */
 const NEWCOMER_DAYS = 3;
-const VENDOR_FOOD: Record<string, number> = { food_minnow: 14, food_trout: 38 };
+/** Food General Goods sells, and its price (perf 3f: a Map; every need at the post asks, mostly for something else). */
+const VENDOR_FOOD = new Map<string, number>([
+  ['food_minnow', 14],
+  ['food_trout', 38],
+]);
 
 export class Sim {
   r = new RNG((Date.now() ^ 0x5bd1e995) >>> 0);
@@ -641,8 +852,8 @@ export class Sim {
     if (b) b.beliefs[mat] = clampBelief(mat, b.beliefs[mat] * 0.85 + price * 0.97 * 0.15);
     // seller sold: maybe ask more next time
     if (s) s.beliefs[mat] = clampBelief(mat, s.beliefs[mat] * 0.85 + price * 1.04 * 0.15);
-    this.bonds.onTrade(buyer, seller);
-    this.merchants.onTrade(mat, price, _q, buyer, seller);
+    this.bonds.onTrade(buyer, seller, b, s);
+    this.merchants.onTrade(mat, price, _q, buyer, seller, b, s);
     if (price * _q >= BIG_TRADE) {
       if (b) this.recordDeed(b, `Bought ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
       if (s) this.recordDeed(s, `Sold ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
@@ -755,7 +966,8 @@ export class Sim {
   addXp(a: AgentState, s: SkillId, amount: number) {
     const before = lv(a, s);
     a.xp[s] += amount * (this.guilds?.xpBoost(a.id, s, amount) ?? 1);
-    const after = lv(a, s);
+    // perf 3f: xp still inside the old level's band is the same level (most gains are), without a second search
+    const after = inLevelBand(a.xp[s], before) ? before : lv(a, s);
     if (after > before) {
       if (s === 'combat') this.restat(a);
       if (after % 5 === 0 || after >= 40 || s === 'combat') this.recordDeed(a, `Reached ${SKILL_BY_ID[s].name} ${after}.`);
@@ -1121,24 +1333,52 @@ export class Sim {
     const k = knownRecipes(a);
     const list = k.list;
     if (recipePass.length < list.length) recipePass = new Uint8Array(list.length);
+    // (perf 3f: what the bag holds of each input material, read once; the checks below change nothing in the bag)
+    const mats = k.mats;
+    if (bagHas.length < mats.length) bagHas = new Float64Array(mats.length * 2);
+    const bag = a.bag;
+    for (let j = 0; j < mats.length; j++) bagHas[j] = bag[mats[j]] ?? 0;
+    const { inStart, inMat, inQty } = k;
     let n = 0;
     for (let i = 0; i < list.length; i++) {
       const r = list[i];
+      // has the bag every input (`r.inputs.every((i) => (bag[i.id] ?? 0) >= i.qty)`)?
+      let has = true;
+      for (let p = inStart[i], end = inStart[i + 1]; p < end; p++) {
+        if (!(bagHas[inMat[p]] >= inQty[p])) {
+          has = false;
+          break;
+        }
+      }
       // (a recipe without the flag would pass that check without rolling dice: perf 3e skips the call)
-      const ok = hasInputs(a.bag, r) && !((k.check[i] & CHECK_BAIT) !== 0 && this.baitGlut(a, r)) && !((k.check[i] & CHECK_DISH) !== 0 && this.lossDish(r));
+      const ok = has && !((k.check[i] & CHECK_BAIT) !== 0 && this.baitGlut(a, r)) && !((k.check[i] & CHECK_DISH) !== 0 && this.lossDish(r));
       recipePass[i] = ok ? 1 : 0;
       if (ok) n++;
     }
     if (!n) return null;
     // prefer highest level recipe (most xp, most valuable). Perf 3e: `order` is the known list's stable best-first
     // order, so taking the passing recipes along it gives exactly the old filter-then-sort, without sorting
-    const opts: Recipe[] = [];
-    for (const i of k.order) if (recipePass[i]) opts.push(list[i]);
+    // (perf 3f: that list of options is only built when a gathering gift is among them; the brew is found by position)
     const sb = seasonBrew(this.g);
-    if (sb && opts.includes(sb) && this.r.chance(0.5)) return sb;
-    const gr = gatheringRecipe(this.g, opts);
-    if (gr) return gr;
-    return opts[Math.min(opts.length - 1, this.r.int(0, 2))];
+    if (sb) {
+      if (k.sbFor !== sb) {
+        k.sbFor = sb;
+        k.sbAt = list.indexOf(sb);
+      }
+      if (k.sbAt >= 0 && recipePass[k.sbAt] && this.r.chance(0.5)) return sb;
+    }
+    let gift = false;
+    for (const i of k.gifts) if (recipePass[i]) gift = true;
+    if (gift) {
+      const opts: Recipe[] = [];
+      for (const i of k.order) if (recipePass[i]) opts.push(list[i]);
+      const gr = gatheringRecipe(this.g, opts);
+      if (gr) return gr;
+    }
+    // the pick among the best three: walked to along the best-first order
+    let at = Math.min(n - 1, this.r.int(0, 2));
+    for (const i of k.order) if (recipePass[i] && at-- === 0) return list[i];
+    return null;
   }
 
   /**
@@ -1552,8 +1792,9 @@ export class Sim {
       if (this.r.chance(0.5)) this.chat(a, 'granary', { qty: order.qty, mat: MAT[order.mat].name, patron: order.patron, gold: order.gold });
       g.emit('field');
     }
-    // cancel own stale orders (re-price)
-    for (const o of ordersBy(m, a.id).filter((o) => now - o.created > 600)) {
+    // cancel own stale orders (re-price) (perf 3f: the copy ordersBy returns is walked, not filtered into another)
+    for (const o of ordersBy(m, a.id)) {
+      if (!(now - o.created > 600)) continue;
       takeOrder(m, o);
       if (o.side === 'buy') a.gold += o.price * o.qty;
       else a.bag[o.mat] = (a.bag[o.mat] ?? 0) + o.qty;
@@ -1634,35 +1875,7 @@ export class Sim {
     if (a.gold > 2000) needs[WB_TROPHY] = a.gold > 8000 ? 2 : 1;
     if (a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') {
       // inputs for best recipes they can do
-      const opts = knownRecipes(a).sorted;
-      const bySkill = new Map<string, Recipe[]>();
-      for (const r of opts) {
-        const l = bySkill.get(r.skill) ?? [];
-        if (l.length < 2 || r.outMat) l.push(r);
-        bySkill.set(r.skill, l);
-      }
-      // the season's brew is worth stocking for, even for alchemists who have outgrown it (the tonic sells all season)
-      const sb = seasonBrew(g);
-      if (sb && lv(a, sb.skill) >= sb.level) {
-        const l = bySkill.get(sb.skill) ?? [];
-        if (!l.includes(sb)) l.unshift(sb);
-        bySkill.set(sb.skill, l);
-      }
-      for (const [skill, list] of bySkill) {
-        // only the crafts this agent actually practices
-        if (lv(a, skill as SkillId) < 5 && a.personality !== 'crafter') continue;
-        for (const r of list.slice(0, 4)) {
-          // what is this recipe's output worth? that caps what the inputs are worth to us
-          const totalBase = recipeBase(r);
-          const outVal = r.outMat ? avgPrice(m, r.outMat.id, now, 7200) * r.outMat.qty : totalBase * 1.8;
-          for (const i of r.inputs) {
-            needs[i.id] = Math.max(needs[i.id] ?? 0, i.qty * (r === sb ? 4 : r.outMat ? (MAT[i.id].tier >= 5 ? 2 : 10) : 4));
-            const share = (i.qty * MAT[i.id].baseValue) / totalBase;
-            maxPay[i.id] = Math.max(maxPay[i.id] ?? 0, (outVal * 0.8 * share) / i.qty);
-            if (r === sb && MAT[i.id].tier >= 5) priceCap[i.id] = (outVal * 0.8 * share) / i.qty;
-          }
-        }
-      }
+      craftInputWants(a, m, now, seasonBrew(g), needs, maxPay, priceCap);
     }
     if ((a.personality === 'crafter' || a.personality === 'merchant' || a.personality === 'hunter') && a.gold > 120) {
       // enchanters keep motes on hand for their own gear; they stock up more when motes are cheap
@@ -1743,7 +1956,7 @@ export class Sim {
       if (qty <= 0) continue;
       const belief = a.beliefs[mat];
       const ask = bestAsk(m, mat);
-      const vend = VENDOR_FOOD[mat];
+      const vend = VENDOR_FOOD.get(mat);
       if (vend && (!ask || ask.price > vend) && belief >= vend * 0.9) {
         const q = Math.min(qty, Math.floor((a.gold * 0.3) / vend));
         if (q > 0) {
@@ -1769,26 +1982,47 @@ export class Sim {
     // gear shopping
     if (a.gold > 100 && this.r.chance(0.6)) {
       const budget = a.gold * 0.45;
-      let best: { id: number; gain: number } | null = null;
-      // the power of what they wear, per slot, worked out once (perf 3)
-      const worn = new Map<Slot, number>();
-      for (let li = 0; li < m.listings.length; li++) {
-        const l = m.listings[li];
-        if (l.seller === a.id || l.price > budget) continue;
-        const f = listingFactsAt(l, li);
-        if (f.minLvl > cl || f.broken) continue;
-        const slot = f.slot;
-        let curP = worn.get(slot);
-        if (curP === undefined) {
-          const cur = a.gear[slot];
-          worn.set(slot, (curP = cur ? itemPower(cur) : 0));
+      let found = false;
+      let bestId = 0;
+      let bestGain = 0;
+      // the power of what they wear, per slot, worked out once (perf 3; perf 3f: by slot number, stamped per visit)
+      if (++wornVisit > 0xffffffff) {
+        wornStamp.fill(0);
+        wornVisit = 1;
+      }
+      const visit = wornVisit;
+      const ls = m.listings;
+      boardRoom(ls.length);
+      const B = board;
+      const me = sellerNum(a.id);
+      for (let li = 0; li < ls.length; li++) {
+        const l = ls[li];
+        if (B.at[li] !== l) {
+          // a listing before this one left the board (bought, or taken down): the rest moved up one
+          if (B.at[li + 1] === l) boardDrop(li);
+          else boardFill(l, li);
+        }
+        const price = B.price[li];
+        if (B.seller[li] === me || price > budget) continue;
+        if (B.minLvl[li] > cl || B.broken[li]) continue;
+        const si = B.si[li];
+        let curP: number;
+        if (wornStamp[si] === visit) curP = wornPow[si];
+        else {
+          const cur = a.gear[B.slot[li]];
+          wornPow[si] = curP = cur ? itemPower(cur) : 0;
+          wornStamp[si] = visit;
         }
         // worn gear is worth less to a buyer (repairs cost gold)
-        const gain = (f.power - curP) * f.wear;
-        if (gain > 3 && (!best || gain / l.price > best.gain)) best = { id: l.id, gain: gain / l.price };
+        const gain = (B.power[li] - curP) * B.wear[li];
+        if (gain > 3 && (!found || gain / price > bestGain)) {
+          found = true;
+          bestId = l.id;
+          bestGain = gain / price;
+        }
       }
-      if (best) {
-        const l = m.listings.find((x) => x.id === best!.id)!;
+      if (found) {
+        const l = m.listings.find((x) => x.id === bestId)!;
         a.gold -= l.price;
         buyListing(m, S, l.id, a.id);
         if (l.seller === 'player') {

@@ -1146,3 +1146,16 @@
   each, a third of the frame's triangles) a few pixels tall. Their density now steps down with the view's size
   (`tuftZoomK`: full up to ~1500 tiles, then 3/4, 1/2, 0.35): farthest zoom 766k → 596k triangles, usual zooms
   unchanged. `npm run prof` gained `--zoom`.
+
+## v0.116.0 — 2026-12-14 — Performance + population: Perf 3f, Population 3 (local session, built by a subagent)
+- Owner priorities 3 and 4. The offline catch-up got ~10% cheaper with the simhash unchanged: repaired items keep a
+  cleared durability field instead of deleting it (they stay fast objects; saves byte-identical), addXp and totalLevel
+  skip the level search while xp stays inside its level's band, the order book keeps one entry per material (orders +
+  cached best bid/ask) indexed through expiries, tradeAtPost shops for gear on a typed-array snapshot of the board and
+  caches each crafter's shopping list (`craftInputWants`), pickRecipe reads each input once, trade hooks reuse the
+  adventurers already looked up, makeItem's affix pool is cached per slot. tests/perf3f.test.ts fuzzes each rewrite
+  against the old code.
+- Population 3: the realm cap rises 132 → 160 (seed population still 84; the realm fills through arrivals). Catch-up
+  costs the same as before in the simhash scenario; live `game.update` 0.29 → 0.31 ms per frame with ~25% more
+  online. Diag sane: faucets and sinks scale with the head count, gold per adventurer level over 6 days (75.9k vs
+  74.1k), price medians 1.0–1.8, max ~3.9× base.
