@@ -23,7 +23,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   captures pixel-identical (±2 levels).
 - [x] v0.67.0 — Population 1: 84 seeded / cap 120, arrivals in level-suited wild zones, seasoned wanderers.
 - [x] v0.100.0 — Population 2: cap 120 → 132 (paid for by Perf 3e).
-- [ ] (claimed: local 2026-12-14) Population 3: cap ~160 after more catch-up savings; watch gold per adventurer.
+- [x] vNEXT — Population 3: realm cap 132 → 160 (paid for by Perf 3f; diag sane, catch-up cost back to the old level).
+- [ ] Population 4: cap ~200 once a 3D busy view with 160 online holds 60 fps on a mid laptop (spatial hash, Perf 3g).
 - [x] v0.73.0 — Adventurers × monsters 1: a nearby able adventurer comes to the aid of a wounded player in the wilds
   (bond + deed on success, rate-limited, never rivals); a fresh rift rallies up to 3 nearby adventurers at once.
 - [x] v0.82.0 — Adventurers × monsters 2: adventurers losing a fight get help from a nearby friendly one; seasoned
@@ -56,7 +57,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.83.0 — Perf 3d (rest): recipe base values memoised, adjustBond counts bonds in place instead of building two
   key lists per call (simhash unchanged).
 - [x] v0.100.0 — Perf 3e: bonds/merchants one-pass caps, recipe key, memoised offline choices (~8%, simhash same).
-- [ ] (claimed: local 2026-12-14) Perf 3f: placeOrder chain, abstractAct still the bulk of catch-up.
+- [x] vNEXT — Perf 3f: catch-up ~10% cheaper (item durability field kept, level bands in addXp/totalLevel, one book entry per
+  material through expiries, typed gear-board snapshot, crafter shopping lists cached, makeItem affix pools), simhash same.
 - [x] v0.66.0 — Hover 2.0: hover glows by kind, cursor per click action, pick mirrors the click.
 - [x] v0.79.0 — Hover 3.0 (part): a model tinted past white also glows by the excess (`withTintGlow` on the sprite
   materials, instanced and batched): hover tints show on dark models, a hit flash reads at night, lantern glass glows;
