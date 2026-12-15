@@ -1296,7 +1296,7 @@
   zone-scaled gold (ledger `caravan`) and zone goods; a plundered wagon spills crates. Voxel/2D sprite, HP bar, tag,
   minimap dot. Runtime-only (only an optional `stats.caravans`); the offline catch-up ends a trip quietly.
 
-## vNEXT — 2026-12-15 — Content: First hours 3 (local session, built by a subagent)
+## v0.128.0 — 2026-12-15 — Content: First hours 3 (local session, built by a subagent)
 - Owner priority 1 (more content everywhere on the map). The places step (14) now also sets a landmark or two in each
   outer zone, on the same stream after the Greenwood's (so those don't move), off the roads, clear of camps and
   landmarks, cutting no path.
