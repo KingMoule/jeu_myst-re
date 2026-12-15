@@ -1390,3 +1390,10 @@
   the side the series' points under the label don't cross (above when tied), and keeps it inside the plot (under the
   line at the top, over it at the bottom, clear of the time labels). Forge recipe rows checked on a 390px phone: fine.
   tests/charts.test.ts.
+
+## v0.133.0 — 2026-12-15 — Content: Parties 5.0, answering the player's group call (cloud session, built by a subagent)
+- Owner priority 4 (adventurers interacting more with the player). A ⚑ Group button by the chat tabs (or `/lfm
+  [warden|mender|striker]`, `/lfg`) posts a call; online, free, non-rival fighters within 7 levels and 70 tiles who fit
+  the asked role whisper back and join a player-led party 4–9 s later (bond, history, party greeting).
+- Rate-limited (scan every 2.5 s while a call is open, at most 2 yes per call, one polite no from a busy friend, 45 s
+  cooldown). Runtime only; the offline catch-up clears an open call. tests/parties5.test.ts.

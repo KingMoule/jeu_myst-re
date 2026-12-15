@@ -15,7 +15,12 @@ export function mountPartyUI(g: Game) {
 #partyframe .role { width: 14px; text-align: center; font-size: var(--fs-xs); cursor: help; }
 #partyframe .myrole { font-size: var(--fs-xs); margin-top: 3px; max-width: 170px; line-height: 1.25; }
 #partyframe button { margin-top: var(--sp-2); }
-#chat .log .party .n { color: inherit; font-weight: bold; }`;
+#chat .log .party .n { color: inherit; font-weight: bold; }
+#chat .tabs .lfmbtn { margin-left: auto; }
+#chat .tabs .lfmbtn.on { color: #8fe3c8; }
+#lfmpop { position: absolute; z-index: 26; display: none; padding: var(--sp-3) var(--sp-4); font-size: var(--fs-sm); max-width: 240px; }
+#lfmpop .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+#lfmpop button { min-width: 0; }`;
   document.head.appendChild(css);
 
   const inv = document.createElement('div');
@@ -31,6 +36,62 @@ export function mountPartyUI(g: Game) {
   const rowsEl = frame.querySelector('[data-rows]') as HTMLElement;
 
   const P = () => g.sim.parties;
+
+  // Parties 5.0: the player's own group call (a Group button by the chat tabs, or /lfm [role])
+  const pop = document.createElement('div');
+  pop.id = 'lfmpop';
+  pop.className = 'frame';
+  document.body.appendChild(pop);
+  const tabs = document.querySelector('#chat .tabs');
+  const btn = document.createElement('button');
+  btn.className = 'lfmbtn';
+  btn.textContent = '⚑ Group';
+  btn.title = 'Call for partymates (or type /lfm mender)';
+  tabs?.appendChild(btn);
+  let popKey = '';
+  const renderPop = () => {
+    const L = P().lfm;
+    popKey = L ? `on|${L.coming.length}|${L.joined}` : `off|${P().lfmBlock() ?? ''}`.replace(/\d+s\.$/, '');
+    if (L) {
+      const ri = L.role ? ROLE_INFO[L.role] : null;
+      const left = Math.max(0, Math.ceil(L.until - g.now));
+      pop.innerHTML = `<div style="color:${PARTY_CHAT_COLOR}">Calling for ${ri ? `a <b style="color:${ri.color}">${ri.icon} ${ri.name}</b>` : 'partymates'}… (<span data-left>${left}</span>s)</div>
+        <div class="dim fs-xs">${L.coming.length ? `${L.coming.length} on the way.` : 'Waiting for answers.'}</div>
+        <div class="row"><button class="small" data-cancel>Stop calling</button></div>`;
+      (pop.querySelector('[data-cancel]') as HTMLElement).onclick = (e) => (e.stopPropagation(), P().cancelLfm(), renderPop());
+    } else {
+      const why = P().lfmBlock();
+      const roles = (['warden', 'mender', 'striker'] as PartyRole[])
+        .map((r) => `<button class="small" data-r="${r}" title="${escapeHtml(ROLE_INFO[r].desc)}" style="color:${ROLE_INFO[r].color}">${ROLE_INFO[r].icon} ${ROLE_INFO[r].name}</button>`)
+        .join('');
+      pop.innerHTML = `<div style="color:${PARTY_CHAT_COLOR}">Looking for group</div>
+        <div class="dim fs-xs">Adventurers near your level who are free may answer.</div>
+        ${why ? `<div class="dim fs-xs" style="margin-top:4px">${escapeHtml(why)}</div>` : `<div class="row"><button class="small primary" data-r="">Anyone</button>${roles}</div>`}`;
+      pop.querySelectorAll<HTMLElement>('[data-r]').forEach(
+        (b) =>
+          (b.onclick = (e) => {
+            e.stopPropagation();
+            P().postLfm((b.dataset.r || null) as PartyRole | null);
+            renderPop();
+          }),
+      );
+    }
+    btn.classList.toggle('on', !!L);
+  };
+  const placePop = () => {
+    const r = btn.getBoundingClientRect();
+    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - 250, r.left - 120))}px`;
+    pop.style.top = `${Math.max(8, r.top - pop.offsetHeight - 6)}px`;
+  };
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    if (pop.style.display === 'block') return void (pop.style.display = 'none');
+    renderPop();
+    pop.style.display = 'block';
+    placePop();
+  };
+  pop.onclick = (e) => e.stopPropagation();
+  document.addEventListener('click', () => (pop.style.display = 'none'));
   (frame.querySelector('[data-leave]') as HTMLElement).onclick = () => P().leave();
   g.on('partyInvite', (leader: string, size: number, role?: PartyRole | null) => {
     const ri = role ? ROLE_INFO[role] : null;
@@ -83,7 +144,19 @@ export function mountPartyUI(g: Game) {
   };
   const loop = () => {
     timer++;
-    if (timer % 15 === 0) refresh();
+    if (timer % 15 === 0) {
+      refresh();
+      btn.classList.toggle('on', !!P().lfm);
+      if (pop.style.display === 'block') {
+        const L = P().lfm;
+        const key = L ? `on|${L.coming.length}|${L.joined}` : `off|${P().lfmBlock() ?? ''}`.replace(/\d+s\.$/, '');
+        if (key !== popKey) renderPop();
+        else if (L) {
+          const el = pop.querySelector('[data-left]');
+          if (el) el.textContent = String(Math.max(0, Math.ceil(L.until - g.now)));
+        }
+      }
+    }
     requestAnimationFrame(loop);
   };
   g.on('party', refresh);
