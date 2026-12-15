@@ -903,3 +903,8 @@
 - Owner priority 2 (UI/UX, accessibility). Every item cell (bags, equipment, stash, market) shows its rarity as
   pips in the top-right corner, one per step above Common (Uncommon • … Mythic •••••), tinted like the rarity but
   readable by count alone; the ilvl stays top-left. CSS only (`.cell.rN::after`), tested against the stylesheet.
+
+## v0.87.1 — 2026-12-14 — Fix: tests read the stylesheet (local session)
+- Vitest hands CSS imports an empty file unless `test.css.include` lists them, so the v0.86.0 viewport-unit guard
+  passed vacuously and the v0.87.0 pip test failed in CI (its deploy stopped; the live game stayed on v0.85.0).
+  vite.config's test section now includes style.css; the test asserts the stylesheet was really read.
