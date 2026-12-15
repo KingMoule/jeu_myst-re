@@ -269,7 +269,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   faster than v0.102.0. Next (3f): the kill path (rewardAgentKill/addXp/makeItem), merchants.onTrade, guilds.coarse.
 - [x] v0.106.0 — Render perf 5c: floating combat/xp numbers and station names come from the name-tag atlas too
   (`outlinedText` gained the outline colour).
-- [ ] Render perf 5d: three.js updateMatrixWorld (~1.5% of a busy frame): static meshes `matrixAutoUpdate = false`.
+- [x] v0.107.0 — Render perf 5d: the scene and everything in it that never moves (terrain chunks, model batches, houses,
+  the merged town, water, particle and tuft meshes) keep their matrices (`still()`): three.js no longer recomposes
+  ~300 objects every frame (updateMatrixWorld ~14 ms/s → out of the top list).
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
 - [x] v0.31.2 — QA on purses, ties timers, re-attune guards, trap lines (tests/qa9.test.ts).

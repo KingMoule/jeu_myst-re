@@ -213,6 +213,7 @@ export class GrassTufts {
     m.frustumCulled = false; // the window already follows the view
     m.count = 0;
     m.visible = false;
+    m.matrixAutoUpdate = false; // the tufts sit in their instance matrices: the mesh itself never moves
     return m;
   }
 

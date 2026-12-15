@@ -1059,3 +1059,10 @@
 - Render perf 5c. The floating numbers of fights and xp drops and the station names over the houses are copied from
   the name-tag atlas too instead of being outlined and filled every frame (`outlinedText` takes the outline colour).
   Checked in 3D shots (bold and small floaters, serif station names).
+
+## v0.107.0 — 2026-12-14 — Performance: still matrices (local session)
+- Render perf 5d. three.js recomposed the matrix of every object in the scene each frame (~300: terrain chunks,
+  model batches, houses, merged town, water, particle meshes). Those never move once placed, so `still()` composes
+  them once and turns `matrixAutoUpdate` off (the scene too, so nothing forces a full pass); lights, light targets,
+  the moving decal plane and the beams keep updating. updateMatrixWorld (~14 ms/s in a busy view) left the profile's
+  top list. Checked town, wild and night shots.
