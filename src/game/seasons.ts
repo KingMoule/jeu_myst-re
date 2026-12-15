@@ -76,7 +76,8 @@ export function ensureSeason(s: GameState): SeasonSave {
   if (v.fest && (!Number.isFinite(v.fest.idx) || typeof v.fest.by !== 'object' || !v.fest.by)) delete v.fest;
   if (v.fest && !Number.isFinite(v.fest.pts)) v.fest.pts = 0;
   // contributor tallies must be plain numbers (a string would concatenate on the next offering)
-  if (v.fest) for (const k of Object.keys(v.fest.by)) if (typeof v.fest.by[k] !== 'number' || !Number.isFinite(v.fest.by[k])) delete v.fest.by[k];
+  // (perf 3e: for-in instead of a fresh key list on every call; deleting the visited key is safe in for-in)
+  if (v.fest) for (const k in v.fest.by) if (typeof v.fest.by[k] !== 'number' || !Number.isFinite(v.fest.by[k])) delete v.fest.by[k];
   if (v.keepsakes !== undefined && !(Number.isFinite(v.keepsakes) && v.keepsakes >= 0)) v.keepsakes = 0;
   if (v.fest && v.fest.warm !== undefined && !(Number.isFinite(v.fest.warm) && v.fest.warm >= 0)) delete v.fest.warm;
   if (v.flair !== undefined) {
@@ -190,9 +191,12 @@ export function seasonTonicWant(g: Game, a: AgentState, fighter: boolean): { id:
 }
 
 /** The alembic recipe for the season's tonic (alchemists favour it while the season lasts). */
+/** Perf 3e: the brew per tonic (recipes are static data). */
+const BREW = new Map<string, Recipe | undefined>();
 export function seasonBrew(g: Game): Recipe | undefined {
   const tonic = currentSeason(g).def.tonic;
-  return RECIPES.find((r) => r.outMat?.id === tonic);
+  if (!BREW.has(tonic)) BREW.set(tonic, RECIPES.find((r) => r.outMat?.id === tonic));
+  return BREW.get(tonic);
 }
 
 // ------------------------------------------------------------------ turning

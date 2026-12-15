@@ -56,12 +56,25 @@ export function adjustBond(a: AgentState, ref: Ref, d: number) {
   if (Math.abs(v) < 0.5) delete b[ref];
   else b[ref] = Math.round(v * 10) / 10;
   // damaged saves never hog a slot (perf 3d: counted in place, the key list only built when over the cap)
+  // (perf 3e: the weakest bond is found in the same pass; one over the cap, the usual case, drops just that one, the
+  // first of equals in key order exactly as the stable sort below would)
   let n = 0;
+  let weakest: string | undefined;
+  let wv = Infinity;
   for (const k in b) {
-    if (!Number.isFinite(b[k])) delete b[k];
-    else n++;
+    const x = b[k];
+    if (!Number.isFinite(x)) delete b[k];
+    else {
+      n++;
+      const ax = Math.abs(x);
+      if (ax < wv) {
+        wv = ax;
+        weakest = k;
+      }
+    }
   }
-  if (n > BOND_CAP) {
+  if (n === BOND_CAP + 1) delete b[weakest!];
+  else if (n > BOND_CAP) {
     const keys = Object.keys(b);
     keys.sort((x, y) => Math.abs(b[x]) - Math.abs(b[y]));
     for (const k of keys.slice(0, keys.length - BOND_CAP)) delete b[k];

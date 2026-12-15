@@ -48,10 +48,21 @@ export function wearAll(equip: Partial<Record<Slot, Item>>, frac: number): Item[
 
 /** Wear one random equipped item (a blow landing somewhere). Returns it if it broke. */
 export function wearRandom(r: RNG, equip: Partial<Record<Slot, Item>>, amount: number): Item | null {
-  const worn = Object.values(equip).filter((x): x is Item => !!x);
-  if (!worn.length) return null;
-  const it = r.pick(worn);
-  return wearItem(it, amount) ? it : null;
+  // (perf 3e: counted, then the same pick walked to, without building the worn list; for-in visits the slots in
+  // Object.values' order)
+  let n = 0;
+  for (const k in equip) if (equip[k as Slot]) n++;
+  if (!n) return null;
+  let at = Math.floor(r.next() * n);
+  let it: Item | undefined;
+  for (const k in equip) {
+    const x = equip[k as Slot];
+    if (x && at-- === 0) {
+      it = x;
+      break;
+    }
+  }
+  return wearItem(it!, amount) ? it! : null;
 }
 
 /** Gold to fully restore one item. Scales with item level, rarity and how much is missing. */
@@ -75,7 +86,10 @@ export function restore(it: Item) {
 
 export function lowestDurFrac(equip: Partial<Record<Slot, Item>>): number {
   let m = 1;
-  for (const it of Object.values(equip)) if (it) m = Math.min(m, durability(it) / maxDurability(it));
+  for (const k in equip) {
+    const it = equip[k as Slot];
+    if (it) m = Math.min(m, durability(it) / maxDurability(it));
+  }
   return m;
 }
 

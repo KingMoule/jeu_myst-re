@@ -129,17 +129,44 @@ function rebuildBeliefs(a: AgentState) {
  * the same list sorted best first. Perf 3c: rebuilt only when a crafting level or a patron secret changes. Shared
  * arrays: don't mutate them.
  */
+const KNOWN_KEY: number[] = new Array(RECIPE_SKILLS.length + PATRON_RECIPES.length).fill(0);
 export function knownRecipes(a: AgentState): { list: Recipe[]; sorted: Recipe[] } {
-  const key: number[] = [];
-  for (const sk of RECIPE_SKILLS) key.push(lv(a, sk));
-  for (const r of PATRON_RECIPES) key.push(agentKnowsRecipe(a, r) ? 1 : 0);
+  // perf 3e: the key is built in a scratch array and only copied when the cache misses
+  const key = KNOWN_KEY;
+  let k = 0;
+  for (const sk of RECIPE_SKILLS) key[k++] = lv(a, sk);
+  for (const r of PATRON_RECIPES) key[k++] = agentKnowsRecipe(a, r) ? 1 : 0;
   const c = knownCache.get(a);
-  if (c && c.key.length === key.length && c.key.every((v, i) => v === key[i])) return c;
+  if (c && c.key.length === k) {
+    let same = true;
+    for (let i = 0; i < k; i++)
+      if (c.key[i] !== key[i]) {
+        same = false;
+        break;
+      }
+    if (same) return c;
+  }
   const lvl: Partial<Record<SkillId, number>> = {};
   const list = RECIPES.filter((r) => (lvl[r.skill] ??= lv(a, r.skill)) >= r.level && agentKnowsRecipe(a, r));
-  const e = { key, list, sorted: [...list].sort((x, y) => y.level - x.level) };
+  const e = { key: key.slice(0, k), list, sorted: [...list].sort((x, y) => y.level - x.level) };
   knownCache.set(a, e);
   return e;
+}
+/** Perf 3e: the monsters an offline fighter of a combat level picks from (static data, memoised per level). */
+const ZONE_MONSTERS: (typeof MONSTERS)[] = [];
+function zoneMonstersFor(cl: number): typeof MONSTERS {
+  return (ZONE_MONSTERS[cl] ??= MONSTERS.filter((m) => !m.campOnly && ZONES[m.zone].minLevel <= cl + 2));
+}
+/** Perf 3e: the last node of a gathering skill a level allows, in NODE_DEFS order (memoised per skill and level). */
+const BEST_NODE = new Map<SkillId, (typeof NODE_DEFS)[number][]>();
+function bestNodeFor(s: SkillId, lvl: number): (typeof NODE_DEFS)[number] {
+  let l = BEST_NODE.get(s);
+  if (!l) BEST_NODE.set(s, (l = []));
+  if (!(lvl in l)) {
+    const defs = NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl);
+    l[lvl] = defs[defs.length - 1];
+  }
+  return l[lvl];
 }
 /** Profile memory size and the trade value that counts as a notable deed. */
 const DEED_CAP = 8;
@@ -148,8 +175,8 @@ const BIG_TRADE = 400;
 const HOMESTEAD_LEVEL = 45;
 /** Adventurers in a brand new realm (Population 1: was 64). */
 export const SEED_POPULATION = 84;
-/** Most adventurers the realm holds; arrivals stop at this size (Population 1: was 90). */
-export const REALM_CAP = 120;
+/** Most adventurers the realm holds; arrivals stop at this size (Population 1: was 90; Population 2: was 120). */
+export const REALM_CAP = 132;
 /** Share of ordinary arrivals who are seasoned wanderers rather than fresh level-1 hands. */
 export const WANDERER_CHANCE = 0.3;
 
@@ -979,7 +1006,21 @@ export class Sim {
   private pickRecipe(a: AgentState): Recipe | null {
     // only the recipes their levels and standing allow (cached per adventurer, perf 3c), in RECIPES order: the checks
     // below roll dice, so they run on the same recipes in the same order as a full scan would
-    const opts = knownRecipes(a).list.filter((r) => r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty) && !this.baitGlut(a, r) && !this.lossDish(r));
+    // (perf 3e: a plain loop, same checks in the same order as the filter it replaces)
+    const known = knownRecipes(a).list;
+    const bag = a.bag;
+    const opts: Recipe[] = [];
+    for (let ri = 0; ri < known.length; ri++) {
+      const r = known[ri];
+      const ins = r.inputs;
+      let ok = true;
+      for (let ii = 0; ii < ins.length; ii++)
+        if (!((bag[ins[ii].id] ?? 0) >= ins[ii].qty)) {
+          ok = false;
+          break;
+        }
+      if (ok && !this.baitGlut(a, r) && !this.lossDish(r)) opts.push(r);
+    }
     if (!opts.length) return null;
     // prefer highest level recipe (most xp, most valuable)
     opts.sort((x, y) => y.level - x.level);
@@ -1900,7 +1941,7 @@ export class Sim {
     if (roll < fightW) {
       const cl = lv(a, 'combat');
       const st = this.stats(a);
-      const zoneMonsters = MONSTERS.filter((m) => !m.campOnly && ZONES[m.zone].minLevel <= cl + 2);
+      const zoneMonsters = zoneMonstersFor(cl);
       const def = zoneMonsters.length ? zoneMonsters[zoneMonsters.length - 1 - this.r.int(0, Math.min(2, zoneMonsters.length - 1))] : MONSTERS[0];
       const ml = Math.max(1, Math.min(cl + 1, ZONES[def.zone].maxLevel));
       const ms = monsterStats(ml, def);
@@ -1965,8 +2006,7 @@ export class Sim {
     } else {
       const s = this.r.chance(0.45) ? seasonSkill(this.g) : this.r.pick(GATHER_SKILLS);
       const lvl = lv(a, s);
-      const defs = NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl);
-      const def = defs[defs.length - 1];
+      const def = bestNodeFor(s, lvl);
       const actions = Math.floor((dt / (def.time + 1.2)) * this.r.range(0.5, 0.9));
       a.bag[def.yields] = (a.bag[def.yields] ?? 0) + actions;
       // a long gathering session uses up a gathering tonic, like a live one does (they used to pile up unused)

@@ -1010,3 +1010,10 @@
   to seal gets +50% on the seal, a 🏁 announcement and a race win; a new charter follows after a rest. Offline too.
 - New `charters.ts` with its own RNG (realms without the player in a guild are unchanged), optional save fields
   repaired on load (no SAVE_VERSION bump), a charter card in the Guild panel. tests/guildquests.test.ts.
+## v0.100.0 — 2026-12-15 — Performance: catch-up perf 3e + population 2 (cloud night session)
+- Owner priorities 3 (performance) and 4 (more adventurers). Offline catch-up ~8% cheaper (paired CPU runs), simhash
+  unchanged: bonds and merchant holdings drop the one-over-cap entry in one pass instead of sorting; the known-recipe
+  key is built without allocating; offline monster/node choices and the season brew are memoised; `avgPrice`, the
+  repair helpers and `pickRecipe` stop allocating.
+- Population 2: realm cap 120 → 132 (seeded population still 84, the realm fills through arrivals). Diag: gold per
+  adventurer ~14.8k → ~12.6k, tax and flows in the same proportions, nothing runs away.

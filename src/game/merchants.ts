@@ -255,8 +255,24 @@ export class Merchants {
     if (b) {
       const h = (ensureSpec(b, this.g.now).held ??= {});
       h[mat] = (h[mat] ?? 0) + q;
-      const keys = Object.keys(h);
-      if (keys.length > HELD_CAP) {
+      // (perf 3e: counted in place; one over the cap, the usual case, drops the first smallest holding, exactly what
+      // the stable sort below would drop; anything odd takes the sort)
+      let n = 0;
+      let low: string | undefined;
+      let lv = Infinity;
+      let odd = false;
+      for (const k in h) {
+        n++;
+        const x = h[k];
+        if (!Number.isFinite(x)) odd = true;
+        else if (x < lv) {
+          lv = x;
+          low = k;
+        }
+      }
+      if (n === HELD_CAP + 1 && !odd && low !== undefined) delete h[low];
+      else if (n > HELD_CAP) {
+        const keys = Object.keys(h);
         keys.sort((x, y) => h[x] - h[y]);
         for (const k of keys.slice(0, keys.length - HELD_CAP)) delete h[k];
       }
