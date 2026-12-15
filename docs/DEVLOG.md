@@ -1520,3 +1520,7 @@
   ground (a fight only with whoever stays in the ring). Hovering a monster shows a one-line hint on its trick.
 - No save change. tests/monsters7.test.ts (21); econ5's seed moved (no level-50 alchemist at the old one under the
   shifted dice). Diag: monster gold about +7% at equal seeds (Monsters 8 item).
+
+## v0.140.1 — 2026-12-15 — Polish: worn gear by name (cloud session)
+- Owner priority 2 (the general look, UI/UX). The character panel's equipment slots show the worn item's name in its
+  rarity colour under the icon (two lines, clamped); empty slots are dashed and dimmer; the grid columns no longer stretch.
