@@ -1209,3 +1209,20 @@
   1.3 tiles walked (~3 a second); the Greyrun's drizzle adds a patter of tiny drops and the Stillwhite's snow muffles
   the land's bed; crossing into a zone plays its own soft three-note figure (`ZONE_STINGS`). All behind the ambience
   setting; tests in tests/ambience.test.ts.
+
+## vNEXT — 2026-12-14 — Content: First hours 2 (local session, built by a subagent)
+- Owner request: more content at the start (owner priority 1). The Greenwood had nothing but nodes and monsters, and
+  the guided goals skipped selling, woodcraft, farming, trapping and the Hollow Stair.
+- World gen step 14 (its own RNG stream; solid pieces that cut no path) places four small places 15–31 tiles from
+  town: the Old Lookout (the first climb pins the others on the map; every climb reports real things: a rift, the
+  world boss, a held camp, unfound places by compass direction, adventurers in the zone); the Wayfarer's Cairn by a
+  road (a stone a realm day for a Safe Road boon, +10% armor for 20 min; the realm's stone count grows it at 60 and
+  240); a Hollow Stump (a poacher's sack, once per character); Rootgrubber's Wallow (click to wake Old Rootgrubber, a
+  one-off level-7 boar fight with a sure magic-or-better drop; under-levelled characters are warned first).
+- Adventurers walk out to lay stones and climb the lookout, and only those visits produce their chat lines and
+  profile activity; offline catch-up keeps laying stones (one per 10 minutes).
+- Nine goals appended to GOALS; a new `after` field and GOAL_ORDER slot them into the guided path without reordering
+  anything released (29 guided goals). checkGoals batches its toast and also runs every 2 s. The goal marker points at
+  the places, the nearest first-tier warren and the Stair's mouth; seen places get pins on the minimap and full map.
+- Saves gain an optional `places` field (repaired by migrate; SAVE_VERSION unchanged). Simhash changed (expected);
+  diag sane: the only new gold is the player's, once per character. tests/firsthours2.test.ts (+25 tests).

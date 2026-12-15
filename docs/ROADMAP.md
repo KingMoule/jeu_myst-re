@@ -246,8 +246,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
 - [ ] (claimed: local 2026-12-14) Skills 13: a new original skill, fully wired (gathering/crafting loop, station,
   recipes, adventurers training and trading it, goals, 3D/2D look).
-- [ ] (claimed: local 2026-12-14) First hours 2: richer start (early goals through every skill, small early-area
-  places and secrets near town, early rewards); owner asked for more content at the start.
+- [x] vNEXT — First hours 2: four Greenwood places near town (the Old Lookout, Wayfarer's Cairn, a Hollow Stump,
+  Rootgrubber's Wallow), adventurers visiting them, nine new early goals slotted into the guided path (sell, plank,
+  lookout, cache, seeds, snare, cairn, rootgrubber, stair) with a new `after` field / GOAL_ORDER, goal-marker spots,
+  map pins.
+- [ ] First hours 3: places in the Mirefen and beyond (one landmark per zone with its own small story); the lookout as
+  a proper 3D tower (it is a flat slab seen from the side); veterans skip early-goal nags (the panel sends high-level
+  players to the lookout too).
 - [x] v0.118.0 — Water 2 (owner feedback): the water sheet colours itself by depth from the shore field (clear teal
   shallows → deep, nearly opaque blue), pixel-grid swell bands and twinkling light dashes, darker by night, murky green
   in the Mirefen (RG water field, tint blurred over 3 tiles at zone edges); a wet sandy lakebed under the 3D water
