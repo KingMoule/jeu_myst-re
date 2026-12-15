@@ -128,9 +128,6 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
     c.lineTo(w - R, y);
     c.stroke();
     c.setLineDash([]);
-    c.textAlign = 'right';
-    c.textBaseline = 'bottom';
-    c.fillText(o.ref.label, w - R, y - 1);
   }
   // series
   const nb = series.filter((s) => s.bars).length;
@@ -167,6 +164,33 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
       c.arc(X(t1), Y(lv), 2.5, 0, Math.PI * 2);
       c.fill();
     }
+  }
+  // reference label, after the series: on the side of the dashed line the data leaves clear near the right
+  // edge, with a dark halo so a line passing close by doesn't cross its letters
+  if (o.ref) {
+    const y = Math.round(Y(o.ref.v)) + 0.5;
+    const lw = c.measureText(o.ref.label).width;
+    const x0 = w - R - lw - 10;
+    let above = false;
+    let below = false;
+    for (const s of series)
+      s.values.forEach((v, i) => {
+        if (!Number.isFinite(v) || X(o.times[i]) < x0) return;
+        const vy = Y(v);
+        if (vy < y && vy > y - 14) above = true;
+        if (vy > y && vy < y + 14) below = true;
+      });
+    const under = above && !below && y + 13 < T + ph;
+    c.textAlign = 'right';
+    c.textBaseline = under ? 'top' : 'bottom';
+    const ty = under ? y + 2 : y - 2;
+    c.lineWidth = 3;
+    c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(18,14,11,0.9)';
+    c.strokeText(o.ref.label, w - R - 6, ty);
+    c.lineWidth = 1;
+    c.fillStyle = TEXT;
+    c.fillText(o.ref.label, w - R - 6, ty);
   }
   // title + legend
   c.textBaseline = 'top';

@@ -189,6 +189,7 @@ tr.click:hover td { background: rgba(255,215,90,0.08); cursor: pointer; }
 .recipe { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-2); border-bottom: 1px solid rgba(107,83,50,0.3); }
 .recipe .ic { font-size: 22px; width: 30px; text-align: center; }
 .recipe .rc-req { width: 70px; text-align: right; flex: none; }
+.recipe .rc-main { flex: 1; min-width: 0; }
 .recipe.locked { opacity: 0.55; }
 .mk { display: grid; grid-template-columns: 300px 1fr; gap: 10px; min-height: 420px; }
 .mk .list { overflow-y: auto; max-height: calc(60 * var(--vh)); }
@@ -371,6 +372,12 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   .recipe { gap: var(--sp-3); }
   .recipe .rc-req { width: auto; font-size: var(--fs-xs); }
   .recipe button { padding-left: var(--sp-3); padding-right: var(--sp-3); }
+  /* Phone layout 4: a crafting row wraps in two lines, the name and its materials on the full width, then the
+     level / xp note (under the name) and the craft buttons */
+  .recipe.craft { flex-wrap: wrap; row-gap: var(--sp-1); padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
+  .recipe.craft .rc-main { flex: 1 1 calc(100% - 30px - var(--sp-3)); }
+  .recipe.craft .rc-req { flex: 1; text-align: left; padding-left: calc(30px + var(--sp-3)); }
+  .recipe.craft button { min-width: 40px; }
 }
 /* Tooltips 2: aligned value | stat grid for comparisons, a quiet key hint, a pinned (Shift) state */
 #tip .tip-deltas { display: grid; grid-template-columns: auto auto 1fr; column-gap: 5px; font-variant-numeric: tabular-nums; }

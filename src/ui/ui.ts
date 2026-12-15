@@ -1001,7 +1001,7 @@ export class UI {
           })
           .join(', ');
         const tip = tal ? this.regTip(() => talismanTipHtml(tal, lvl)) : r.outGear ? this.regTip(() => `<div class="nm">${name}</div><div class="dim">Crafted gear: item level ${craftedIlvl(r.outGear!.tier, lvl)} at your skill.<br>Higher skill = better chance of rarer quality.</div>`) : out ? this.regTip(() => this.matTip(out.id)) : '';
-        return `<div class="recipe ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div style="flex:1"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div class="fs-xs">${inputs}</div>${tal ? talismanRowHtml(tal, lvl) : ''}</div>
+        return `<div class="recipe craft ${locked ? 'locked' : ''}" data-tip="${tip}"><span class="ic">${icon}</span><div class="rc-main"><div>${name} ${busy?.recipe === r ? '<span class="gold">— crafting…</span>' : ''}</div><div class="fs-xs">${inputs}</div>${tal ? talismanRowHtml(tal, lvl) : ''}</div>
           <span class="dim rc-req">${lvl < r.level ? `Lv ${r.level}` : secret ? 'Secret' : `${r.xp} xp`}</span>
           <button data-c="${r.id}" data-n="1" ${locked || max < 1 ? 'disabled' : ''}>1</button><button data-c="${r.id}" data-n="5" ${locked || max < 5 ? 'disabled' : ''}>5</button><button data-c="${r.id}" data-n="${max}" ${locked || max < 1 ? 'disabled' : ''}>All (${max})</button></div>`;
       })
@@ -1020,7 +1020,7 @@ export class UI {
   private renderVendor() {
     const g = this.g;
     const stock = g.vendorStock()
-      .map((s) => `<div class="recipe"><span class="ic">${MAT[s.id].icon}</span><div style="flex:1">${MAT[s.id].name} <span class="dim">${MAT[s.id].heal ? `(heals ${MAT[s.id].heal})` : `(${MAT[s.id].desc})`}</span></div><span class="gold">${s.price}g</span><button data-b="${s.id}" data-n="1">Buy 1</button><button data-b="${s.id}" data-n="10">Buy 10</button></div>`)
+      .map((s) => `<div class="recipe"><span class="ic">${MAT[s.id].icon}</span><div class="rc-main"><div>${MAT[s.id].name}</div><div class="dim fs-xs">${MAT[s.id].heal ? `Heals ${MAT[s.id].heal}` : MAT[s.id].desc}</div></div><span class="gold">${s.price}g</span><button data-b="${s.id}" data-n="1">Buy 1</button><button data-b="${s.id}" data-n="10">Buy 10</button></div>`)
       .join('');
     const rItems = playerRepairables(g);
     const rcost = playerRepairCost(g, rItems);
