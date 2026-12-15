@@ -1315,3 +1315,18 @@
   is now four braced faces, a deck and a gabled roof instead of one slab.
 - Saves gain optional `places.n` story counters (repaired by migrate; SAVE_VERSION unchanged). Simhash changed
   (expected). Diag sane: the only new gold is the player's, once per character. tests/firsthours3.test.ts (+20).
+
+## vNEXT — 2026-12-15 — Content: Outpost 1, Sallowmere Stockade (local session, built by a subagent)
+- Owner priorities 1, 4 and 5 (map content, adventurers using the map). World gen step 16 places Sallowmere Stockade
+  in the Mirefen, 48–64 tiles out: deterministic, never cuts a path, clear of places, camps, warrens and other zones'
+  spawners, moving nearby Mirefen spawners a few tiles out; a new road spur links its gate to a road out of town.
+  Inside: three log-and-thatch huts reusing station kinds (Factor's Post on the same order book, Sutler's Stall,
+  Cookhouse), a watchfire, and gate lamps that light at night. The palisade is voxel stakes (turned along the side walls
+  in 3D) with a beam and sign over the gate. `World.safeAt` makes it safe ground like the town.
+- Player: map pin, a "found" moment, faster rest by the fire, waking there after a nearer death, a goal after "Into the
+  Mire" ("Stakes in the Fen"). No Vault there.
+- Adventurers of Combat 12+ walk a road-preferring route out for 10–20 minute stays: they hunt nearby spawners, trade at
+  the factor and walk home; anyone close by trades, repairs or retreats there. Chat only from real departures,
+  arrivals, trades and walks home (at most one a 70 s realm-wide); catch-up keeps counting visits.
+- Saves: one optional `outpost` field (no version bump). Simhash changed (expected); diag shows no new faucet.
+  tests/outpost.test.ts (16 tests).
