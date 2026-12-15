@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { MAT, MATERIALS, type Item, type Slot } from '../src/data/items';
+import { COLLECTOR_SHARE, isCurio } from '../src/data/lore';
 import { levelForXp, xpForLevel } from '../src/data/skills';
 import { BOND_CAP, adjustBond, affinity } from '../src/game/bonds';
 import { Game } from '../src/game/game';
@@ -136,7 +137,9 @@ describe('perf 3e: same results as before', () => {
   });
 
   it('vendorFloor equals the formula for every material', () => {
-    for (const m of MATERIALS) expect(vendorFloor(m.id)).toBe(Math.max(1, Math.floor(MAT[m.id].baseValue * 0.35)));
+    // (Gathering 2: a curio's floor is the collector's price)
+    for (const m of MATERIALS)
+      expect(vendorFloor(m.id)).toBe(Math.max(1, isCurio(m.id) ? Math.round(MAT[m.id].baseValue * COLLECTOR_SHARE) : Math.floor(MAT[m.id].baseValue * 0.35)));
     expect(() => vendorFloor('no_such_material')).toThrow();
   });
 

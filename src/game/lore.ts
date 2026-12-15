@@ -50,7 +50,8 @@ import type { GatherNode } from './world';
  *   that trade's gathering a little faster and its lessons land a little better.
  * - The collector at General Goods pays more than the plain vendor (ledger `collector`); the order book is the other way.
  * - Adventurers turn curios up too (their own RNG stream, live and offline), keep one if they can afford it (gatherers
- *   their best node's, the wealthy one they fancy), and sell the rest on the book; a real find may get a chat line.
+ *   their best node's, the wealthy one they fancy), and sell the rest on the book, or to the collector when nobody bids
+ *   (sim.ts: a curio's vendor floor is the collector's price); a real find may get a chat line.
  *
  * Saved: optional `PlayerState.lore` and `HomesteadSave.shelf`, repaired by migrate. The rest is runtime.
  */

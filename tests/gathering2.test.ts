@@ -57,6 +57,7 @@ import { visitLine, type HomesteadSave } from '../src/game/homestead';
 import { trophyRows } from '../src/render/homestead';
 import { loreTabHtml } from '../src/ui/lore';
 import { RNG } from '../src/core/rng';
+import { vendorFloor } from '../src/game/sim';
 import type { GatherNode } from '../src/game/world';
 
 const SEED = 2207;
@@ -406,10 +407,17 @@ describe('Gathering 2: lore and curios', () => {
     const onBook = g.s.market.orders.filter((o) => isCurio(o.mat)).length;
     const traded = CURIO_IDS.filter((id) => (g.s.market.history[id]?.length ?? 0) > 0).length;
     expect(held + onBook + traded).toBeGreaterThan(0);
-    // nobody hands curios to the collector but the player
-    expect(g.s.ledger.goldIn.collector ?? 0).toBe(0);
-    // every price stays sane
-    for (const id of CURIO_IDS) for (const a of g.s.agents) expect(Number.isFinite(a.beliefs[id]) && a.beliefs[id] > 0).toBe(true);
+    // what nobody bids for goes to the collector, a trickle next to the counter
+    expect(g.s.ledger.goldIn.collector ?? 0).toBeLessThan((g.s.ledger.goldIn.vendor ?? 0) * 0.02 + 1);
+    // every price stays sane, and never under what the collector pays (no buying low on the book to sell to her)
+    for (const id of CURIO_IDS)
+      for (const a of g.s.agents) {
+        expect(Number.isFinite(a.beliefs[id])).toBe(true);
+        expect(a.beliefs[id]).toBeGreaterThanOrEqual(collectorPrice(id) * 0.95 - 1e-9);
+        expect(a.beliefs[id]).toBeLessThanOrEqual(MAT[id].baseValue * 3 + 1e-9);
+      }
+    expect(vendorFloor('cur_sapbeetle')).toBe(collectorPrice('cur_sapbeetle'));
+    expect(vendorFloor('log_pine')).toBe(Math.max(1, Math.floor(MAT.log_pine.baseValue * 0.35)));
   });
 
   it('saves lore and the shelf, loads old saves without them and repairs damaged ones', () => {

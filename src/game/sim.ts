@@ -37,7 +37,7 @@ import { ROADCAMP_REF, roadCampAct, roadCampCoarse, roadCampTick } from './roadc
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
-import { CURIO_IDS } from '../data/lore';
+import { COLLECTOR_SHARE, CURIO_IDS, isCurio } from '../data/lore';
 import { agentHarvest, curioWants } from './lore';
 import { agentPickCrop, agentTendYield } from './farming';
 import { CROPS } from '../data/crops';
@@ -99,7 +99,8 @@ function recipeBase(r: Recipe): number {
 }
 /** Seasonal finds and tonics (see tradeAtPost). */
 const SEASONAL_GOODS = new Set(SEASONS.flatMap((d) => [d.mat, d.tonic]));
-const floorOf = (mat: string) => Math.max(1, Math.floor(MAT[mat].baseValue * 0.35));
+// (a curio's floor is what the collector at General Goods pays for it: nobody hands one over the counter for less)
+const floorOf = (mat: string) => Math.max(1, isCurio(mat) ? Math.round(MAT[mat].baseValue * COLLECTOR_SHARE) : Math.floor(MAT[mat].baseValue * 0.35));
 /** Perf 3e: worked out once per material (a sale asks several times); an unknown id goes the long way (and throws). */
 const FLOOR = new Map(MATERIALS.map((m) => [m.id, floorOf(m.id)]));
 export const vendorFloor = (mat: string) => FLOOR.get(mat) ?? floorOf(mat);
@@ -2024,7 +2025,7 @@ export class Sim {
         // not worth the market: dump to the vendor
         const v = vendorFloor(mat) * surplus;
         a.gold += v;
-        g.ledger('in', 'vendor', v);
+        g.ledger('in', isCurio(mat) ? 'collector' : 'vendor', v);
         a.bag[mat] -= surplus;
         if (a.bag[mat] <= 0) delete a.bag[mat];
         continue;
