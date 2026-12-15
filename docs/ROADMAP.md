@@ -319,8 +319,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.127.0 — Trade caravans: an ox wagon musters at the gate every ~30 world-minutes, rolls a road to a wild
   zone's far end and back, local raider packs ambush it; adventurers rally as guards, guards share zone-scaled pay and
   goods on arrival, a plundered wagon spills crates (`game/caravans.ts`, runtime-only).
-- [ ] (claimed: local 2026-12-15) Caravans 2: stockade runs, player share, catch-up; the player can call or sponsor a caravan; cargo choice from the market; visual-check on phones;
-  caravans in the offline catch-up (coarse arrivals and plunders).
+- [x] vNEXT — Caravans 2: the Mirefen turn of the caravan rotation runs the outpost road to Sallowmere Stockade and
+  puts its cargo on the factor's book (fen goods home, new `caravan goods` sink); telegraphed ambushes (the oxen balk,
+  the brush stirs in rings, then the pack rises); a hard-pressed wagon turns back for half pay; the player is paid by a
+  fair share (time beside it + damage to its raiders); offline catch-up resolves arrivals and plunders; a caravan
+  banner while one is near; an optional "Wagon Guard" goal.
+- [ ] Caravans 3: the player can call or sponsor a caravan; cargo choice from the market; bigger telegraph rings at
+  far zoom; check the mobile banner on short screens.
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [x] v0.39.0 — Seasons 3.0: festival flourishes, remembered generosity, Sapgold Bead market fix.
 - [ ] Seasons 4.0: Sapgold still near floor for the first ~6h of a season; more flourish styles; visual-check flourishes on mobile.
