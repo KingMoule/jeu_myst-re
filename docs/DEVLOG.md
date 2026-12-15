@@ -1586,3 +1586,9 @@
   lay Croft Eggs over real time, offline too, faster with the beds sown, up to 10 waiting. Eggs bake into a Hearthroot
   Bake at the hearth and sell at the gate stall; visitors talk about the hens; goal "Straw and Feathers" after the Skep.
 - Optional save fields repaired on load, no version bump. tests/homestead4.test.ts.
+
+## v0.146.0 — 2026-12-15 — Content: Adventurers × map 5, campfire barter (cloud session, built by a subagent)
+- Owner priority 4 (adventurers interacting with the player). Click a lit road camp's fire to open "Campfire barter" and
+  trade directly with the campers, each at their own belief (ask a bit over, bid a bit under, capped by their purse and
+  half their stack). Gold moves hand to hand; trades update the camper's beliefs and bond like a market fill, and each
+  camper speaks of their first trade at the fire. Hover badge on the fire. Runtime only. tests/campertrade.test.ts.
