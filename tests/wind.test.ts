@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { leafRate, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
+import { leafRate, PART_R, windAt, withSway, withTintGlow } from '../src/render/three/world3d';
 
 describe('wind in the foliage', () => {
   it('blows between a calm base and full gusts, never still', () => {
@@ -39,6 +39,27 @@ describe('wind in the foliage', () => {
     const sh = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <begin_vertex>\n', fragmentShader: '' };
     depth.onBeforeCompile(sh as never, {} as never);
     expect(sh.vertexShader).toContain('transformed.xz += wd * along');
+  });
+});
+
+describe('blades parting around feet', () => {
+  it('tufts get the feet uniform; trees keep a strength-0 one', () => {
+    const u = { uSway: { value: 0.2 }, uWind: { value: new THREE.Vector2(0, 1) } };
+    const feet = { value: new THREE.Vector4(3, 4, PART_R, 1) };
+    const tuft = withSway(new THREE.MeshLambertMaterial(), { ...u, uPush: feet });
+    const tree = withSway(new THREE.MeshLambertMaterial(), u);
+    const sh = () => ({ uniforms: {} as Record<string, { value: unknown }>, vertexShader: '#include <common>\n#include <begin_vertex>\n', fragmentShader: '' });
+    const a = sh();
+    const b = sh();
+    tuft.onBeforeCompile(a as never, {} as never);
+    tree.onBeforeCompile(b as never, {} as never);
+    expect(a.uniforms.uPush).toBe(feet);
+    expect((b.uniforms.uPush.value as THREE.Vector4).w).toBe(0);
+    expect(a.vertexShader).toContain('uniform vec4 uPush');
+    expect(a.vertexShader).toContain('transformed.y *= 1.0 - 0.35 * pk');
+    // one shader program for both (the uniform differs, the source does not)
+    expect(tuft.customProgramCacheKey()).toBe(tree.customProgramCacheKey());
+    expect(a.vertexShader).toBe(b.vertexShader);
   });
 });
 

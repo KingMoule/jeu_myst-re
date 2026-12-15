@@ -1850,6 +1850,7 @@ export class Renderer implements Host3D {
     const nock = held === 'bow' && act?.type === 'attack' ? nockedArrow(since, interval) : 0;
     this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock);
     this.lantern(p.x + lx, p.y + ly, g.face, 0, twoHanded(held));
+    this.three?.parting(p.x + lx, p.y + ly);
     if (held === 'rod' && atNode) this.fishLine(act.node, 0);
     // a festival flourish, if one is worn (cosmetic)
     const fl = wornFlourish(g.s);
