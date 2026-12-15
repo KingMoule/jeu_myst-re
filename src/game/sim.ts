@@ -2235,6 +2235,7 @@ export class Sim {
     seconds = Math.min(seconds, opts.maxSeconds ?? 86400 * 2);
     this.quiet = true;
     for (const p of [...this.parties.list]) this.parties.disband(p);
+    this.parties.lfm = null;
     g.history?.beginCatchUp();
     const step = opts.step ?? Math.max(120, seconds / 1200);
     let steps = 0;

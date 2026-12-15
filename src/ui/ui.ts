@@ -156,7 +156,10 @@ export class UI {
         const t = input.value.trim();
         const w = /^\/w(?:hisper)?\s+(\S+)\s+(.+)$/i.exec(t);
         const wa = w && this.g.s.agents.find((a) => a.name.toLowerCase() === w[1].toLowerCase());
-        if (w && wa) this.g.sim.whisper(wa, w[2]);
+        const lfm = /^\/(?:lfm|lfg)(?:\s+(\w+))?\s*$/i.exec(t);
+        const lfmRole = lfm?.[1]?.toLowerCase();
+        if (lfm) this.g.sim.parties.postLfm(lfmRole === 'warden' || lfmRole === 'mender' || lfmRole === 'striker' ? lfmRole : null);
+        else if (w && wa) this.g.sim.whisper(wa, w[2]);
         else if (w) this.g.system(`Nobody called ${w[1]} is in the realm.`);
         else if (t) {
           this.g.say(this.g.p.name, t, 'me');

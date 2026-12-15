@@ -5,7 +5,7 @@ import { BASE, MAT, type Item } from '../data/items';
 import { RECIPES } from '../data/recipes';
 import type { SkillId } from '../data/skills';
 import { itemPower } from './loot';
-import { adjustBond, affinity } from './bonds';
+import { adjustBond, affinity, FRIEND, RIVAL } from './bonds';
 import type { Game, Monster, Ref } from './game';
 import type { Runtime, Sim } from './sim';
 import { armorReduction, type AgentState } from './state';
@@ -62,6 +62,37 @@ export const COMP_TUNE = {
   /** A player who fills a gap is invited from further away. */
   fillInviteRange: 24,
 };
+/**
+ * Parties 5.0: the player's own group call. The player posts "looking for more" (optionally for one role);
+ * fitting adventurers (close in level, free, not rivals, filling the asked role) whisper back and join after a moment.
+ */
+export const LFM_TUNE = {
+  /** How long a call stays open (seconds), and the wait before the player can call again. */
+  open: 75,
+  cooldown: 45,
+  /** Answers are looked for this often while a call is open (one scan of the online list per tick). */
+  scanEvery: 2.5,
+  /** Combat levels away from the player an answer can be. */
+  levelGap: 7,
+  /** Tiles: adventurers further away do not hear about it (they still walk over once they say yes). */
+  reach: 70,
+  /** At most this many say yes to one call; one busy friend may whisper a polite no. */
+  maxAnswers: 2,
+  /** Seconds between the yes whisper and joining. */
+  joinDelay: [4, 9] as [number, number],
+};
+export interface PlayerLfm {
+  role: PartyRole | null;
+  at: number;
+  until: number;
+  /** Who said yes (agent ids) and when they join; who already answered (yes or no). */
+  coming: { id: string; at: number; role: PartyRole | null }[];
+  answered: Set<string>;
+  scanAt: number;
+  joined: number;
+  declined: boolean;
+}
+
 /** Rare materials: tier 3+ drops worth this much are rolled for in a party (boss spoils are per contributor). */
 export const RARE_MAT_VALUE = 90;
 /** A party rolls for materials at most this often (seconds); in between, finders keep them. */
@@ -134,6 +165,10 @@ const LINES = {
   filled: ['Found our {role}: {name}. Welcome!', 'Finally, a {role}! Glad to have you, {name}.', '{name} is our {role} now. We\'re complete.'],
   inviteRole: ['{p}, we need a {role} and you look the part. Join us?', 'hey {p}, short a {role}. want in?', '{p}! You\'d make a fine {role}. We have a spot.'],
   balancedKill: ['Textbook. That\'s how a full group takes {mob}.', '{mob} down. Wall, mender, blades: it works.', 'Clean kill on {mob}. Good roles, everyone.'],
+  lfmYes: ['I can do {role}, {p}. Omw!', 'Free right now, {role} here. Coming to you.', 'hey {p}, saw your call. {role}, on my way.', 'Count me in. I\'ll {verb}.'],
+  lfmYesAny: ['I\'m free, {p}. Heading over.', 'Saw your call. Coming!', 'Sure, I\'ll join. omw {p}', 'Need a hand? On my way.'],
+  lfmFriendNo: ['Wish I could, {p}, I\'m with {who} right now. Next time!', 'Sorry {p}, already grouped. Ping me later?', 'Can\'t, mid-run with my group. Good luck!'],
+  lfmJoin: ['o/ {p}, here. Where to?', 'Made it. Lead the way, {p}.', 'Here! {role} reporting.', 'Hi all. Ready when you are.'],
   taunt: ['Over here, {mob}!', 'Eyes on me, {mob}!', 'I\'ve got {mob}, back off it.'],
 };
 
@@ -146,6 +181,9 @@ export class Parties {
   private roleTick = 0;
   private inviteTimer = 90;
   private followAt = new Map<string, number>();
+  /** Parties 5.0: the player's open group call (runtime only). */
+  lfm: PlayerLfm | null = null;
+  private lfmReadyAt = 0;
   /** Realm-wide cooldown on parties picking a new elite to hunt. */
   private nextEliteAt = 0;
 
@@ -443,6 +481,7 @@ export class Parties {
       this.formTimer = this.r.range(6, 14);
       this.tryForm();
     }
+    if (this.lfm) this.tickLfm();
     if (this.invite && (now > this.invite.expires || !this.list.includes(this.invite.party))) this.declineInvite(true);
     this.inviteTimer -= dt;
     if (this.inviteTimer <= 0) {
@@ -872,5 +911,142 @@ export class Parties {
     this.g.toast('You left the party', '#cccccc');
     if (p.members.length < 2) this.disband(p, true);
     this.g.emit('party');
+  }
+
+  // ------------------------------------------------------------ Parties 5.0: the player's group call
+  /** Can the player post a call now? Returns why not, or null. */
+  lfmBlock(): string | null {
+    const g = this.g;
+    if (g.delve) return 'Your call would not carry from below ground.';
+    if (this.lfm) return 'Your group call is still open.';
+    if ((this.playerParty?.members.length ?? 1) >= 4) return 'Your party is already full.';
+    if (g.now < this.lfmReadyAt) return `You can call again in ${Math.ceil(this.lfmReadyAt - g.now)}s.`;
+    return null;
+  }
+
+  /** The player asks the realm for partymates (optionally one role). Fitting adventurers whisper back and join. */
+  postLfm(role: PartyRole | null = null): boolean {
+    const g = this.g;
+    const why = this.lfmBlock();
+    if (why) {
+      g.toast(why, '#cccccc');
+      return false;
+    }
+    const now = g.now;
+    this.lfm = { role, at: now, until: now + LFM_TUNE.open, coming: [], answered: new Set(), scanAt: now + this.r.range(1.5, 3), joined: 0, declined: false };
+    this.lfmReadyAt = now + LFM_TUNE.cooldown;
+    const zone = ZONES[g.world.zoneAt(g.p.x, g.p.y)]?.name ?? 'the wilds';
+    const lvl = g.level('combat');
+    const text = role ? `LFM: a ${ROLE_INFO[role].name} for ${zone}, level ${lvl}. /w me!` : `LFG: anyone up for ${zone}? Level ${lvl}, all welcome.`;
+    g.say(g.p.name, text, 'me');
+    g.emit('lfmPosted', role);
+    g.emit('party');
+    return true;
+  }
+
+  cancelLfm() {
+    if (!this.lfm) return;
+    this.lfm = null;
+    this.g.emit('party');
+  }
+
+  /** Would this adventurer answer the player's call (ignoring who already answered)? */
+  lfmFits(a: AgentState, role: PartyRole | null): boolean {
+    const g = this.g;
+    if (!a.online || a.hp <= 0 || this.byMember.has(a.id) || !FIGHTERS.has(a.personality)) return false;
+    const k = a.task.kind;
+    if (k !== 'fight' && k !== 'idle') return false;
+    if (k === 'fight' && HELP_REFS.has(a.task.ref as string)) return false;
+    const cl = levelForXp(a.xp.combat);
+    if (cl < 4 || Math.abs(cl - g.level('combat')) > LFM_TUNE.levelGap) return false;
+    if (affinity(a, 'player') <= RIVAL) return false;
+    if (dist(a.x, a.y, g.p.x, g.p.y) > LFM_TUNE.reach) return false;
+    return !role || this.fills(a.id, role);
+  }
+
+  private tickLfm() {
+    const L = this.lfm!;
+    const g = this.g;
+    const now = g.now;
+    for (const c of [...L.coming]) {
+      if (now < c.at) continue;
+      L.coming.splice(L.coming.indexOf(c), 1);
+      const a = this.sim.byId(c.id);
+      if (a && a.online && a.hp > 0 && !this.byMember.has(a.id) && this.joinPlayer(a, c.role)) L.joined++;
+    }
+    if (now > L.until && !L.coming.length) {
+      if (!L.joined) g.system('No one answered your group call this time.');
+      this.lfm = null;
+      g.emit('party');
+      return;
+    }
+    if (now > L.until || now < L.scanAt) return;
+    L.scanAt = now + LFM_TUNE.scanEvery;
+    const room = 4 - (this.playerParty?.members.length ?? 1) - L.coming.length;
+    if (room <= 0 || L.coming.length + L.joined >= LFM_TUNE.maxAnswers) return;
+    // answers trickle in rather than arriving all at once
+    if (!this.r.chance(0.6)) return;
+    const role = L.role ?? (this.playerParty?.need || null);
+    let best: AgentState | null = null;
+    let bk = Infinity;
+    let busyFriend: AgentState | null = null;
+    for (const a of this.sim.online()) {
+      if (L.answered.has(a.id)) continue;
+      if (!L.declined && !busyFriend && this.byMember.has(a.id) && affinity(a, 'player') >= FRIEND) busyFriend = a;
+      // an "any" call still prefers whoever fills the party's gap
+      if (!this.lfmFits(a, L.role)) continue;
+      const key = dist(a.x, a.y, g.p.x, g.p.y) - affinity(a, 'player') * 0.5 - (role && this.fills(a.id, role) ? 20 : 0);
+      if (key < bk) {
+        bk = key;
+        best = a;
+      }
+    }
+    if (busyFriend && this.r.chance(0.5)) {
+      L.declined = true;
+      L.answered.add(busyFriend.id);
+      const who = this.leaderAgent(this.partyOf(busyFriend.id)!);
+      this.sim.queueLine(busyFriend.name, this.pick(LINES.lfmFriendNo, { p: g.p.name, who: who && who !== busyFriend ? who.name : 'my group' }), this.r.range(1, 3), 'whisper');
+    }
+    if (!best) return;
+    L.answered.add(best.id);
+    const fill = role && this.fills(best.id, role) ? role : null;
+    L.coming.push({ id: best.id, at: now + this.r.range(...LFM_TUNE.joinDelay), role: fill });
+    // they stop what they were doing and head over (the party's follow logic walks them once they join)
+    best.task = { kind: 'fight', until: now + 120 };
+    best.lastChat = now;
+    const verb = fill === 'mender' ? 'keep you standing' : fill === 'warden' ? 'hold the front' : 'hit things';
+    const line = fill ? this.pick(LINES.lfmYes, { p: g.p.name, role: ROLE_INFO[fill].name, verb }) : this.pick(LINES.lfmYesAny, { p: g.p.name });
+    this.sim.queueLine(best.name, line, this.r.range(0.8, 2.5), 'whisper');
+    g.emit('lfmAnswer', best.id, fill);
+  }
+
+  /** An adventurer who answered the player's call joins them (a new player-led group if needed). Exposed for tests. */
+  joinPlayer(a: AgentState, role: PartyRole | null = null): Party | null {
+    const g = this.g;
+    if (this.byMember.has(a.id)) return null;
+    let p = this.playerParty;
+    if (p && p.members.length >= 4) return null;
+    if (this.invite) this.declineInvite(true);
+    if (!p) {
+      const used = new Set(this.list.map((x) => x.color));
+      const color = PARTY_COLORS.find((c) => !used.has(c)) ?? this.r.pick(PARTY_COLORS);
+      p = { id: this.nextId++, members: ['player'], color, goal: 'hunt', formedAt: g.now, until: g.now + 300, focus: null, engaged: false, lastChat: -999, roles: new Map(), tauntAt: 0, mendAt: 0, matRollAt: -999, need: null, seekAt: 0, balanced: false };
+      this.list.push(p);
+      this.byMember.set('player', p);
+    }
+    p.members.push(a.id);
+    this.byMember.set(a.id, p);
+    a.task = { kind: 'fight', until: p.until };
+    this.sim.bonds?.onPlayerJoined([a]);
+    this.sim.bonds?.onParty(this.agentsOf(p));
+    this.assignRoles(p);
+    const r = p.roles.get(a.id);
+    g.toast(`${a.name} joined your party${r ? ` (${ROLE_INFO[r].icon} ${ROLE_INFO[r].name})` : ''}`, PARTY_CHAT_COLOR);
+    this.partyChat(p, a, this.pick(LINES.lfmJoin, { p: g.p.name, role: ROLE_INFO[role ?? r ?? 'striker'].name }));
+    this.sim.recordDeed?.(a, `answered ${g.p.name}'s group call`);
+    g.emit('lfmJoined', a.id, role);
+    if (role) g.emit('partyFilled', p.id, a.id, role);
+    g.emit('party');
+    return p;
   }
 }
