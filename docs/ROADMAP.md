@@ -302,8 +302,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   Post; cottage with faster rest and a daily Homefire xp boon; trophy wall of real deeds at +1% xp each); friends among
   the adventurers walk out to visit, comment and sometimes leave spare goods; two guided goals after Combat 10; map pin;
   croft window.
-- [ ] Homestead 2: garden plots or a coop at the croft, decorations, adventurers buying produce at the gate, a guest who
-  stays the night. Check: a long-sim test once caught a troll and a fen leaper on unwalkable tiles (RNG-dependent).
+- [x] v0.137.0 — Homestead 2: four garden beds (offline growth, Cultivation XP), a gate stall selling to passers-by at
+  their belief, Kitchen Garden goal.
+- [ ] Homestead 3: a coop or beehive, decorations, a guest who stays the night, stall sales announced at the post.
 - [x] v0.124.0 — Skills 13: Talismanry 🧿, the 13th skill. At the new Trophy Lodge outside the west gate, monster trophies
   (hide, essence, cinder cores, rime shards) and trap-line goods, set in raw ore, are carved into rings and amulets
   (8 patterns, tiers 1–4). Every talisman keeps its trophy's virtue: a fixed first affix whose strength grows with
