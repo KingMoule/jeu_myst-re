@@ -1202,3 +1202,10 @@
   `ambienceFor(zone, night, delve, water)` is pure (tests/ambience.test.ts); the frame loop refreshes it twice a
   second. It plays through the effects' master gain at a low level (Sound toggle and volume apply), has its own
   setting ("Ambient sounds of the land", `settings.ambience`), and fades out while the tab is hidden.
+
+## v0.121.0 — 2026-12-14 — Polish: Sound 3 (local session)
+- More feel (owner priority 2): the player's footsteps follow the ground (`stepKind`: a soft brush on grass, a tap on
+  roads and floors, a hiss on sand, a squelch in the marsh, a crunch on ash and snow, a knock on bridges), one per
+  1.3 tiles walked (~3 a second); the Greyrun's drizzle adds a patter of tiny drops and the Stillwhite's snow muffles
+  the land's bed; crossing into a zone plays its own soft three-note figure (`ZONE_STINGS`). All behind the ambience
+  setting; tests in tests/ambience.test.ts.

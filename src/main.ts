@@ -12,7 +12,8 @@ import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
 import { pickAgent } from './game/profile';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
-import { ambience, ambienceFor } from './audio/ambience';
+import { ambience, ambienceFor, stepKind } from './audio/ambience';
+import { seasonAt } from './game/seasons';
 import { T } from './game/world';
 import { dayPhase, daylight } from './render/daylight';
 import { mountPerf, newPerf, recordFrame } from './ui/perf';
@@ -204,7 +205,20 @@ async function boot() {
   // ---- ambience: the place's own sound, refreshed every half second (zone, night, below ground, beside water)
   let ambT = 0;
   let ambSpec = ambienceFor(0, 0, false, false);
+  let ambZone = -1;
+  let stepX = g.p.x;
+  let stepY = g.p.y;
+  let stepDist = 0;
   const ambUpdate = (dt: number) => {
+    // footsteps: one every 1.3 tiles walked, ~3 a second at a walk (a jump, like a teleport or a respawn, is no step)
+    const moved = Math.hypot(g.p.x - stepX, g.p.y - stepY);
+    stepX = g.p.x;
+    stepY = g.p.y;
+    if (moved < 1) stepDist += moved;
+    if (stepDist >= 1.3) {
+      stepDist = 0;
+      ambience.step(stepKind(g.delve ? T.FLOOR : g.world.tile(Math.floor(g.p.x), Math.floor(g.p.y))), sfx.output);
+    }
     ambT -= dt;
     if (ambT <= 0) {
       ambT = 0.5;
@@ -220,7 +234,10 @@ async function boot() {
           }
         }
       const night = daylight(renderer.dayOverride ?? dayPhase()).night;
-      ambSpec = ambienceFor(g.world.zoneAt(px, py), night, !!g.delve, water);
+      const zone = g.world.zoneAt(px, py);
+      ambSpec = ambienceFor(zone, night, !!g.delve, water, seasonAt(g.now).idx);
+      if (!g.delve && zone !== ambZone && ambZone !== -1) ambience.sting(zone, sfx.output);
+      if (!g.delve) ambZone = zone;
     }
     ambience.enabled = g.s.settings.ambience !== false;
     ambience.update(dt, ambSpec, sfx.output);

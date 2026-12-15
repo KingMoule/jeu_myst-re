@@ -217,8 +217,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   zone (town murmur, Greenwood wind, marsh hush, ash rumble, frost wind, cave hum) and small panned sounds (birds by
   day, crickets/owls at night, frogs, embers, drips below ground, water lapping by shores, a far anvil in town);
   "Ambient sounds of the land" setting; fades out in a hidden tab.
-- [ ] Sound 3: footsteps by ground (grass, sand, snow, stone); weather in the ambience (drizzle, snow hush); a soft
-  sting when entering a new zone; rift and world-boss rumbles from afar.
+- [x] v0.121.0 — Sound 3: the player's footsteps by ground (`stepKind`: grass, stone, sand, mud, ash, snow, wood; one per
+  1.3 tiles walked), the Greyrun's drizzle patters and the Stillwhite's snow muffles the bed, a soft rising figure per
+  zone when you cross into it (`ZONE_STINGS`).
+- [ ] Sound 4: rift and world-boss rumbles from afar; adventurers' footsteps and chatter murmur in a crowd; a lute
+  by the hearth at night in town.
 
 
 
