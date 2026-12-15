@@ -1147,7 +1147,7 @@
   (`tuftZoomK`: full up to ~1500 tiles, then 3/4, 1/2, 0.35): farthest zoom 766k → 596k triangles, usual zooms
   unchanged. `npm run prof` gained `--zoom`.
 
-## vNEXT — 2026-12-14 — Performance + population: Perf 3f, Population 3 (local session, built by a subagent)
+## v0.116.0 — 2026-12-14 — Performance + population: Perf 3f, Population 3 (local session, built by a subagent)
 - Owner priorities 3 and 4. The offline catch-up got ~10% cheaper with the simhash unchanged: repaired items keep a
   cleared durability field instead of deleting it (they stay fast objects; saves byte-identical), addXp and totalLevel
   skip the level search while xp stays inside its level's band, the order book keeps one entry per material (orders +
