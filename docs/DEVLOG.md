@@ -1364,7 +1364,7 @@
   each shingle a touch lighter or darker. Still one grey texture for every roof (tinted by vertex colour), no new
   draw calls. Night 2.0f checked off (the stockade's gate lamps, the croft's firelight).
 
-## vNEXT — 2026-12-15 — Content: Caravans 2 (local session, built by a subagent)
+## v0.131.0 — 2026-12-15 — Content: Caravans 2 (local session, built by a subagent)
 - Owner priorities 1, 4 and 5. Extends the v0.127 trade caravans (no second system). Mirefen-bound slots now run the
   outpost's own road to Sallowmere Stockade (trimmed from the town edge to the gateway, clear of the croft), unload town
   cargo onto the book as `'caravan'` sell orders and bring fen goods home the same way; buyers' gold leaves through a
