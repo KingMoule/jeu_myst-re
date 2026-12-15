@@ -148,7 +148,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   first, then adventurers within 9 tiles as they are drawn).
 - [x] v0.97.0 — Wind 6: falling leaves follow the season (`SEASON_LEAVES`: fresh greens and sap-gold, embers, rain-browns,
   a few pale dry ones) and how many fall (Cinderwane ×1.6 … Stillwhite ×0.35).
-- [x] vNEXT — Wind 7: the season in the air (3D, `seasonAir`, `SEASON_AIR`): sap-gold motes over the grass in the
+- [x] v0.101.0 — Wind 7: the season in the air (3D, `seasonAir`, `SEASON_AIR`): sap-gold motes over the grass in the
   Sapwake, ash flakes drifting down in the Cinderwane, a fine wind-slanted drizzle in the Greyrun, a light windless
   snowfall in the Stillwhite; half as much below high quality, none at quality 0.
 - [ ] Wind 8: puddle ripples on roads in the Greyrun drizzle, a thin frost tint on the grass in the Stillwhite.
