@@ -195,6 +195,8 @@ const MEND_MOTES = [new Color('#5dff7a'), new Color('#b8ffc8'), new Color('#2fd2
 const HOWL_SPARKS = [new Color('#ffcc66'), new Color('#ffe08a'), new Color('#ff9a3a')];
 /** Motes a standing stone gives off per second at night (before the quality scale). */
 const STONE_MOTES = 0.5;
+/** Adventurers within this many tiles of the player part the grass too (World3D has a few slots for feet). */
+const PART_NEAR = 9;
 /** Tiles around the cursor that pick a signpost (its board stands a little above its own tile). */
 const SIGN_PICK: readonly (readonly [number, number])[] = [[0, 0], [0, 1]];
 const STONE_MOTE_COLORS = [new Color('#8ff0d8'), new Color('#b8fff0'), new Color('#7ad0ff')];
@@ -914,6 +916,8 @@ export class Renderer implements Host3D {
     if (delveAnchors(g).some(([x, y]) => inView(x, y))) this.onGround((ctx, s) => delveGround(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, !three, inView));
 
     this.hoverPick();
+    // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
+    if (three && !g.delve) three.parting(g.p.x, g.p.y);
     // a station under the cursor: a soft ring traced on the ground around its house (the click walks there and opens it)
     const hs = !g.delve && this.pick.kind === 'friend' && this.hot && 'bx' in this.hot ? (this.hot as Station) : null;
     if (hs) this.onGround((ctx, s) => this.stationRing(ctx, s, hs));
@@ -1886,7 +1890,6 @@ export class Renderer implements Host3D {
     const nock = held === 'bow' && act?.type === 'attack' ? nockedArrow(since, interval) : 0;
     this.weaponOverlay(p.x + lx, p.y + ly, g.face, held, swing, tint, trail, nock);
     this.lantern(p.x + lx, p.y + ly, g.face, 0, twoHanded(held));
-    this.three?.parting(p.x + lx, p.y + ly);
     if (held === 'rod' && atNode) this.fishLine(act.node, 0);
     // a festival flourish, if one is worn (cosmetic)
     const fl = wornFlourish(g.s);
@@ -1946,6 +1949,7 @@ export class Renderer implements Host3D {
     this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock);
     if (aHeld === 'rod' && working) this.fishLine(rt!.node!, a.x * 3);
     if (!al && hash01(a.id) < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
+    if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
     if (g.s.settings.showNames) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
