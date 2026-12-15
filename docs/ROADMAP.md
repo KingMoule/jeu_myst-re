@@ -290,6 +290,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   water past the map's edge is opaque (no seam where the lakebed ends).
 - [x] v0.124.1 — Water 2d: small shallow ponds read as water, not as a pale wash over sand (depth curve reaches deep
   colours sooner, a darker lakebed, softer foam).
+- [x] vNEXT — Water 2e: the sun's glare on water dimmed (it washed a pond under it out to a pale, icy sheet), bluer
+  shallows, softer wash lines, more opaque shallows; the lakebed close to the sand again (no dark/pale checkerboard of
+  wet and dry shore tiles at night).
 - [ ] Water 3: underground pools in the Hollow Stair (the water sheet is hidden below ground); waterfalls where a
   river drops between heights, if the map ever gets them.
 - [x] v0.30.0 — Trapping 2.0: crafted snare kits, crop bait, rare critters and two new brews.
