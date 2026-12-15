@@ -1538,7 +1538,7 @@
 - Campers at the same lit fire strike bargains with each other at their own beliefs (gold moves between adventurers,
   nothing is created). Runtime-only, no save change. tests/tales2.test.ts.
 
-## v0.143.0 — 2026-12-15 — Content: Caravans 3, sponsor a caravan (cloud session)
+## v0.142.0 — 2026-12-15 — Content: Caravans 3, sponsor a caravan (cloud session)
 - Owner priorities 1 and 5. Once Sallowmere Stockade is found, the Trading Post (and the stockade's factor) has a
   Caravan tab: pay the drovers' fee (ledger sink), buy a cargo off the cheapest asks with your own gold, and the wagon
   musters at once. At the stockade the cargo is listed as the sponsor's orders: 80% of each sale to the player; unsold
