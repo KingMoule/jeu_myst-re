@@ -3,6 +3,7 @@ import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { GOALS } from '../src/game/goals';
 import { GOAL_TARGETS, avoidRects, currentGoal, edgePoint, findGoalTarget, type MarkerWorld } from '../src/game/goalmarker';
+import { markerSpots } from '../src/game/places';
 import { NODE_DEF } from '../src/data/items';
 
 const world = (over: Partial<MarkerWorld> = {}): MarkerWorld => ({
@@ -63,7 +64,7 @@ describe('goal marker', () => {
   it('finds targets in the real generated world for every mapped goal', () => {
     const g = new Game(newGame('Marker', 4242), 4242);
     for (const gid of Object.keys(GOAL_TARGETS)) {
-      const t = findGoalTarget(gid, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters });
+      const t = findGoalTarget(gid, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters, spots: markerSpots(g.world) });
       if (gid === 'slime' && !g.monsters.length) continue;
       expect(t, gid).not.toBeNull();
       expect(Number.isFinite(t!.dist)).toBe(true);

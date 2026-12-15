@@ -1,9 +1,9 @@
 // Onboarding marker: where in the world the current guided goal points (a node to gather, a monster, a town station).
 // Pure: everything it needs comes in as plain data, so it is easy to test and cheap to call a few times a second.
-import { GOALS, type Goal } from './goals';
+import { GOAL_ORDER, type Goal } from './goals';
 
-/** What a goal points at in the world. */
-export type GoalTargetSpec = { node: string } | { station: string } | { monster: true };
+/** What a goal points at in the world: a spot is one of MarkerWorld.spots by kind (a place, a warren, the Stair). */
+export type GoalTargetSpec = { node: string } | { station: string } | { monster: true } | { spot: string };
 
 /** Goals with a meaningful world target. Goals not listed here (levels, gold, gear slots...) show no marker. */
 export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
@@ -18,11 +18,28 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   smelt: { station: 'forge' },
   disenchant: { station: 'runestone' },
   repair: { station: 'vendor' },
+  sell: { station: 'vendor' },
+  plank: { station: 'workbench' },
+  lookout: { spot: 'gw_lookout' },
+  cache: { spot: 'gw_cache' },
+  seeds: { station: 'field' },
+  snare: { spot: 'warren' },
+  cairn: { spot: 'gw_cairn' },
+  rootgrubber: { spot: 'gw_den' },
+  stair: { spot: 'stair' },
 };
 
-/** The goal the goals panel shows: the first one not done whose prerequisite is done. */
+/** A marked spot in the world for goals that point at no node, station or monster. */
+export interface MarkerSpot {
+  kind: string;
+  x: number;
+  y: number;
+  label: string;
+}
+
+/** The goal the goals panel shows: the first one along the guided path not done whose prerequisite is done. */
 export function currentGoal(done: readonly string[]): Goal | undefined {
-  return GOALS.find((x) => !done.includes(x.id) && (!x.requires || done.includes(x.requires)));
+  return GOAL_ORDER.find((x) => !done.includes(x.id) && (!x.requires || done.includes(x.requires)));
 }
 
 export interface MarkerWorld {
@@ -31,14 +48,16 @@ export interface MarkerWorld {
   nodes: readonly { x: number; y: number; charges: number; def: { id: string } }[];
   stations: readonly { id: string; name: string; x: number; y: number }[];
   monsters: readonly { x: number; y: number; dead: boolean; boss: boolean; elite?: unknown; level: number; name: string }[];
+  /** Places, warrens, the Hollow Stair's mouth... (centre of their tile). Optional. */
+  spots?: readonly MarkerSpot[];
 }
 
 export interface GoalTarget {
   x: number;
   y: number;
-  kind: 'node' | 'station' | 'monster';
+  kind: 'node' | 'station' | 'monster' | 'spot';
   label: string;
-  /** The node kind or station id it points at ('' for monsters). */
+  /** The node kind, station id or spot kind it points at ('' for monsters). */
   ref: string;
   /** Distance from the player, in tiles. */
   dist: number;
@@ -54,6 +73,15 @@ export function findGoalTarget(goalId: string | undefined, w: MarkerWorld, nodeN
     if (!st) return null;
     const x = st.x + 0.5, y = st.y + 0.5;
     return { x, y, kind: 'station', label: st.name, ref: st.id, dist: d(x, y) };
+  }
+  if ('spot' in spec) {
+    let best: GoalTarget | null = null;
+    for (const p of w.spots ?? []) {
+      if (p.kind !== spec.spot) continue;
+      const dd = d(p.x, p.y);
+      if (!best || dd < best.dist) best = { x: p.x, y: p.y, kind: 'spot', label: p.label, ref: p.kind, dist: dd };
+    }
+    return best;
   }
   if ('node' in spec) {
     let best: GoalTarget | null = null;

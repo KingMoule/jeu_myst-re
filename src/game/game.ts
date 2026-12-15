@@ -9,7 +9,7 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type Stats } from './state';
-import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type Station, type Warren } from './world';
+import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type PlaceSite, type Station, type Warren } from './world';
 import { Sim } from './sim';
 import { History } from './history';
 import { GOALS } from './goals';
@@ -27,6 +27,7 @@ import { seedStock } from './farming';
 import { tendWarren } from './trapping';
 import { ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, burrowed, darting, initBehavior, inLeapMark, leaping } from './behaviors';
 import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
+import { PLACE_REACH, onPlaceFoeDeath, placeAt, placesTick, usePlace } from './places';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -70,6 +71,8 @@ export interface Monster {
   markUntil?: number;
   /** Index of the warren this monster is raiding (see raids.ts; runtime only). */
   raid?: number;
+  /** The Greenwood place this foe belongs to (places.ts: Old Rootgrubber; runtime only). */
+  place?: string;
   /** Monster camp index (camps.ts) and whether this is its leader (runtime only). */
   camp?: number;
   leader?: boolean;
@@ -173,6 +176,7 @@ export type PlayerAction =
   | { type: 'loot'; loot: GroundLoot }
   | { type: 'snare'; warren: Warren }
   | { type: 'ruin'; ruin: number }
+  | { type: 'place'; site: PlaceSite }
   | null;
 
 export interface Ability {
@@ -238,6 +242,8 @@ export class Game {
   history: History;
   r = new RNG((Date.now() * 7) >>> 0);
   private nextMonsterId = 1;
+  /** Seconds until the goals are looked at again (some finish away from any action: a market fill, a snare). */
+  private goalTick = 2;
   private nextLootId = 1;
   private listeners: Record<string, Listener[]> = {};
   openStation: Station | null = null;
@@ -353,6 +359,7 @@ export class Game {
     if (owner === 'player') {
       this.p.gold += gold;
       if (gold > 0 && _reason !== 'refund') this.p.stats.goldEarned += gold;
+      if (gold > 0 && (_reason === 'vendor' || _reason === 'market sale' || _reason === 'gear sale')) this.p.stats.sales = (this.p.stats.sales ?? 0) + 1;
       this.emit('gold');
     } else {
       const a = this.sim.byId(owner);
@@ -598,6 +605,7 @@ export class Game {
     if (m.elite) onEliteDeath(this, m, killer, credited);
     if (m.raid !== undefined) onRaiderDeath(this, m);
     if (m.camp !== undefined) onCampDeath(this, m);
+    if (m.place !== undefined) onPlaceFoeDeath(this, m, credited);
     if (killer !== 'player' && !allyKill) this.sim.onAgentKill(killer, m);
     this.sim.parties.onKill(killer, m);
   }
@@ -783,6 +791,20 @@ export class Game {
       else if (!this.walkTo(site.x, site.y)) {
         this.toast("Can't reach that.", '#ff8080');
         this.action = null;
+      }
+      return;
+    }
+    // a Greenwood place? (the lookout, the cairn, a hollow stump, a wallow)
+    const pl = placeAt(this, tx, ty);
+    if (pl) {
+      this.action = { type: 'place', site: pl };
+      if (dist(this.p.x, this.p.y, pl.x + 0.5, pl.y + 0.5) <= PLACE_REACH) this.path = [];
+      else {
+        const ap = this.world.approachTile(pl.x, pl.y, this.p.x, this.p.y);
+        if (!(ap && this.walkTo(ap[0], ap[1]))) {
+          this.toast("Can't reach that.", '#ff8080');
+          this.action = null;
+        }
       }
       return;
     }
@@ -1221,6 +1243,9 @@ export class Game {
   }
 
   checkGoals() {
+    let n = 0;
+    let gold = 0;
+    let last = '';
     for (const g of GOALS) {
       if (this.p.goalsDone.includes(g.id)) continue;
       if (g.requires && !this.p.goalsDone.includes(g.requires)) continue;
@@ -1228,11 +1253,16 @@ export class Game {
         this.p.goalsDone.push(g.id);
         this.credit('player', g.reward, 'goal');
         this.ledger('in', 'goal', g.reward);
-        this.toast(`Goal complete: ${g.title} (+${g.reward}g)`, '#ffd47a');
         this.system(`Goal complete: ${g.title}. Reward: ${g.reward}g`, '#ffd47a');
-        this.emit('goals');
+        n++;
+        gold += g.reward;
+        last = g.title;
       }
     }
+    if (!n) return;
+    // a save from before new goals arrived may finish several at once: one toast for them all
+    this.toast(n === 1 ? `Goal complete: ${last} (+${gold}g)` : `${n} goals complete (+${gold}g)`, '#ffd47a');
+    this.emit('goals');
   }
 
   // ---------- main update ----------
@@ -1249,6 +1279,10 @@ export class Game {
     // stair interactions; while below, the overworld ticks inside delveTick
     delveTick(this, dt);
     if (!this.delve) this.worldTick(dt);
+    if ((this.goalTick -= dt) <= 0) {
+      this.goalTick = 2;
+      this.checkGoals();
+    }
     this.monsters = this.monsters.filter((m) => !m.dead);
     this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // regen
@@ -1284,6 +1318,7 @@ export class Game {
     campTick(this, dt);
     seasonTick(this);
     moonTick(this);
+    placesTick(this);
     delveSimTick(this, dt);
     this.history.tick();
   }
@@ -1346,6 +1381,12 @@ export class Game {
         if (!this.path.length) {
           this.action = null;
           searchRuin(this, a.ruin);
+        }
+        break;
+      case 'place':
+        if (!this.path.length) {
+          this.action = null;
+          usePlace(this, a.site);
         }
         break;
       case 'station':

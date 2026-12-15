@@ -8,6 +8,7 @@ import { MAT, MATERIALS } from '../src/data/items';
 import { RECIPES } from '../src/data/recipes';
 import { GOALS } from '../src/game/goals';
 import { GOAL_TARGETS, avoidRects, currentGoal, edgePoint, findGoalTarget, type MarkerWorld } from '../src/game/goalmarker';
+import { markerSpots } from '../src/game/places';
 import { bannerRows } from '../src/render/props';
 import { enterDelve, leaveDelve } from '../src/game/dungeon';
 import { INV_SIZE, type AgentState } from '../src/game/state';
@@ -234,7 +235,7 @@ describe('QA15: goal marker', () => {
       expect(done).not.toContain(cur.id);
       if (cur.requires) expect(done).toContain(cur.requires);
       seen.add(cur.id);
-      const tgt = findGoalTarget(cur.id, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters });
+      const tgt = findGoalTarget(cur.id, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters, spots: markerSpots(g.world) });
       if (GOAL_TARGETS[cur.id]) {
         expect(tgt, cur.id).not.toBeNull();
         expect(Number.isFinite(tgt!.dist) && tgt!.dist >= 0).toBe(true);

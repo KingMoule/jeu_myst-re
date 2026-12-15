@@ -1,5 +1,6 @@
 import type { Game } from './game';
 import { countMat } from './inventory';
+import { placeFound } from './places';
 
 export interface Goal {
   id: string;
@@ -7,6 +8,11 @@ export interface Goal {
   hint: string;
   reward: number;
   requires?: string;
+  /**
+   * Where the goals panel shows it: right after this goal (the guided path). Saves keep finished goal ids, so new
+   * goals are appended to GOALS and slotted into the path here instead of reordering the list. Missing: its own place.
+   */
+  after?: string;
   check: (g: Game) => boolean;
 }
 
@@ -36,4 +42,27 @@ export const GOALS: Goal[] = [
   { id: 'heartbrew', title: 'A Second Pulse', hint: 'Get a Heartbeat Cordial: brew one from a Colossus Heartstone at the Alembic (Alchemy 48), or buy one at the Trading Post.', reward: 400, requires: 'colossus', check: (g) => countMat(g.p.inv, 'pot_heartbrew') > 0 || (g.p.tonics ?? []).some((t) => t.id === 'pot_heartbrew') },
   { id: 'rich', title: 'Merchant Prince', hint: 'Hold 10,000 gold at once.', reward: 500, requires: 'rift', check: (g) => g.p.gold >= 10000 },
   { id: 'total100', title: 'Jack of All Trades', hint: 'Reach a total level of 100.', reward: 1000, requires: 'rich', check: (g) => Object.keys(g.p.xp).reduce((s, k) => s + g.level(k as any), 0) >= 100 },
+  // First hours 2: more of the realm in the first hour (skills, the market, the Greenwood's places), small rewards
+  { id: 'sell', title: 'A Little Coin', hint: "Sell something you don't need: General Goods pays at once, the Trading Post pays better when a buyer bites.", reward: 15, requires: 'post', after: 'post', check: (g) => (g.p.stats.sales ?? 0) >= 1 || g.p.stats.goldEarned >= 5000 },
+  { id: 'plank', title: 'Plank by Plank', hint: 'Saw Pine Logs into planks at the Workbench (east side of town). Make 3 Pine Planks.', reward: 20, requires: 'chop', after: 'sell', check: (g) => countMat(g.p.inv, 'plank_pine') >= 3 || lvl(g, 'woodcraft') >= 2 },
+  { id: 'lookout', title: 'A View of the Greenwood', hint: 'Climb the Old Lookout in the woods outside town and see what the forest is hiding.', reward: 25, requires: 'cook', after: 'cook', check: (g) => placeFound(g, 'gw_lookout') },
+  { id: 'cache', title: "The Poacher's Sack", hint: 'Someone hid a sack in a hollow stump in the Greenwood. Find it before anyone else does.', reward: 20, requires: 'lookout', after: 'lookout', check: (g) => placeFound(g, 'gw_cache') },
+  { id: 'seeds', title: 'Seeds in the Ground', hint: 'Plant Hearthroot Seeds on the Tilled Field north of town (General Goods sells more). Crops grow while you are away.', reward: 20, requires: 'cook', after: 'cache', check: (g) => (g.p.plots ?? []).some(Boolean) || lvl(g, 'cultivation') >= 2 },
+  { id: 'snare', title: 'Snares and Warrens', hint: 'Set a snare at a Thistlehog Warren in the Greenwood. It fills with catches even while you are away.', reward: 20, requires: 'cook', after: 'seeds', check: (g) => (g.p.snares ?? []).length > 0 || lvl(g, 'trapping') >= 2 },
+  { id: 'cairn', title: 'Stones for the Road', hint: "Lay a stone on the Wayfarer's Cairn by the road. Travellers say it keeps the road safe, once a day.", reward: 15, requires: 'lookout', after: 'quaff', check: (g) => placeFound(g, 'gw_cairn') },
+  { id: 'rootgrubber', title: 'The Old Boar', hint: 'Old Rootgrubber sleeps in a wallow in the Greenwood. Reach Combat 6, pack some food, then go and wake him.', reward: 40, requires: 'lookout', after: 'smelt', check: (g) => placeFound(g, 'gw_den') },
+  { id: 'stair', title: 'Down the Hollow Stair', hint: 'The Hollow Stair winds down into the dark just east of town. Reach depth 2.', reward: 60, requires: 'gear', after: 'repair', check: (g) => (g.p.deepest ?? 0) >= 2 },
 ];
+
+/** GOALS in the order the guided path shows them: each goal, then those slotted in `after` it (in list order). */
+export const GOAL_ORDER: Goal[] = (() => {
+  const out: Goal[] = [];
+  const ids = new Set(GOALS.map((x) => x.id));
+  const put = (x: Goal) => {
+    if (out.includes(x)) return;
+    out.push(x);
+    for (const y of GOALS) if (y.after === x.id) put(y);
+  };
+  for (const x of GOALS) if (!x.after || !ids.has(x.after)) put(x);
+  return out;
+})();

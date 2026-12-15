@@ -29,6 +29,7 @@ import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
 import { sidestep } from './behaviors';
 import { huntersTick, riftRally } from './hunters';
 import { travelCoarse, travelTick } from './travel';
+import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
@@ -1170,6 +1171,7 @@ export class Sim {
     this.guilds.update(dt);
     huntersTick(g, dt);
     travelTick(g, dt);
+    placesSimTick(g);
     // market
     this.marketTick -= dt;
     if (this.marketTick <= 0) {
@@ -1448,6 +1450,10 @@ export class Sim {
       case 'idle':
         if (a.task.ref === GATHER_REF) {
           gatheringAct(g, a);
+          break;
+        }
+        if (a.task.ref === PLACE_REF) {
+          placeVisitAct(g, a);
           break;
         }
         if (!rt.path.length && rt.think <= 0) {
@@ -2225,6 +2231,7 @@ export class Sim {
       festivalCoarse(g);
       this.guilds.coarse(step);
       travelCoarse(g, step);
+      placesCoarse(g, step);
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
