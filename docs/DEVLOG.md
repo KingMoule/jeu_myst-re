@@ -1029,3 +1029,11 @@
   390px; the 9-column guild list scrolls sideways (`.tscroll`).
 - On touch screens the settings checkboxes, the volume slider and the dialog labels are bigger to tap. Desktop and
   classic 2D unchanged (before/after `npm run shot`, no page errors).
+
+## vNEXT — 2026-12-14 — Performance: sprite memo + snow pine fix (local session)
+- Render perf 5a. `npm run prof` gained `--who <fn>` (callers of a function, weighted by its samples). It showed the
+  sprite lookups the renderer makes for every agent, tree and monster each frame (`fromMatrix` ~1.6%, mostly building
+  key strings). Those builders are now memoized on their arguments through nested maps (`memoArgs` in sprites.ts);
+  the held-item record is no longer rebuilt every frame either.
+- Fix: snow pines had lost their white tips since v0.94.0 (a property set on the lazy palette function instead of the
+  palette). Their colours come from `treePalette` now; tests/spritememo.test.ts.
