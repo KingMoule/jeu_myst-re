@@ -1376,3 +1376,10 @@
   plunders (pay, deeds, book listings) instead of ending them quietly.
 - A `#cvhud` banner (destination, HP, direction, guards, share, ambush warning) and an optional "Wagon Guard" goal
   after the stockade goal. No save change; tests/caravans2.test.ts (16). Diag: caravan pay under 1% of faucets.
+
+## v0.132.1 — 2026-12-15 — Polish: Phone layout 4 (cloud session, built by a subagent)
+- Owner priority 2. Forge recipe rows wrap into two lines on phones: the name and its materials take the full width,
+  then the "Lv N" / xp note and the craft buttons (touch size kept); desktop unchanged (`.recipe.craft`).
+- Realm and price charts: the dashed "base" label is drawn after the data, on whichever side of its line the data
+  leaves clear, with a dark outline, and leaves the "now" dot visible.
+- General Goods rows: item descriptions sit on a small dim line under the name instead of a bracketed column.
