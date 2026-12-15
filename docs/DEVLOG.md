@@ -1405,7 +1405,7 @@
   catch-up about the same; diag shows no new faucet, leather at the ~3× belief cap at T1–T3 (Leatherwork 2 item).
   tests/leatherwork.test.ts (15).
 
-## vNEXT — 2026-12-15 — Content: Adventurers × map 2, road camps (local session, built by a subagent)
+## v0.133.0 — 2026-12-15 — Content: Adventurers × map 2, road camps (local session, built by a subagent)
 - Owner priority 4 (adventurers interacting with the map). Each world has 15–22 fixed campsites beside its roads (off
   the road on open ground, clear of town, the stockade, the croft, stations, haunts and nodes; the stockade's road
   first). At dusk on the wall-clock day, stockade walkers, travellers and hunting parties may stop and make camp: a
