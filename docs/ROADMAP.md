@@ -64,7 +64,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   webbed prey), Snagroot (treeling, root: sleeps as a stump, wakes into a closing ring of roots that holds); own haunts
   (world gen step 19, nothing else moves); Kite Pinion → Kitewing Charm (talismanry), Mossweaver Silk → Webmend Salve
   (alchemy); goal "Feathers in the Wind".
-- [x] vNEXT — Monsters 7: a nesting kind for each outer zone: Siltcoil (Mirefen serpent, drag: a whirl of silt pulls
+- [x] v0.140.0 — Monsters 7: a nesting kind for each outer zone: Siltcoil (Mirefen serpent, drag: a whirl of silt pulls
   you to its jaws, then it snaps; walk out and it gulps silt, winded), Sootshell (Ashen Reach shell, smoke: a marked
   breath, then a choking bank it hides in at half damage), Hoarwisp (Whitewold wisp, split: cracks when hurt, bursts
   into two Lesser Hoarwisps that hunt the killer and melt if left alone). Haunts from world gen step 21 on their own

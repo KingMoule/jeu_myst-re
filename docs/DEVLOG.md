@@ -1505,7 +1505,7 @@
 - Adventurer visits to the far landmarks become deeds and a Chronicle line. Goal "The Last Beacon" follows Reading the
   Embers. No save version bump (optional `places.ss`). Simhash unchanged. tests/firsthours4.test.ts (24).
 
-## vNEXT — 2026-12-15 — Content: Monsters 7, the outer zones' nesters (local session, built by a subagent)
+## v0.140.0 — 2026-12-15 — Content: Monsters 7, the outer zones' nesters (local session, built by a subagent)
 - Owner priorities 1 and 5 (more monster kinds and behaviours). Each outer zone gets a nesting kind with a new shape and
   a telegraphed behaviour. Siltcoils (Mirefen) churn a whirl of silt that drags anyone in it toward their jaws (slower
   than a walk), then snap for 1.6× a blow; a snap on nobody leaves the coil winded. Sootshells (Ashen Reach) draw a
