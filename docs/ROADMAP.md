@@ -376,8 +376,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   the brush stirs in rings, then the pack rises); a hard-pressed wagon turns back for half pay; the player is paid by a
   fair share (time beside it + damage to its raiders); offline catch-up resolves arrivals and plunders; a caravan
   banner while one is near; an optional "Wagon Guard" goal.
-- [ ] Caravans 3: the player can call or sponsor a caravan; cargo choice from the market; bigger telegraph rings at
-  far zoom; check the mobile banner on short screens.
+- [x] v0.142.0 — Caravans 3: the player sponsors a caravan to the stockade with a market cargo (fee sink, 80% of sales); far-zoom telegraph rings.
+- [ ] Caravans 4: check the mobile banner on short screens; caravans to a second outpost.
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [x] v0.39.0 — Seasons 3.0: festival flourishes, remembered generosity, Sapgold Bead market fix.
 - [ ] Seasons 4.0: Sapgold still near floor for the first ~6h of a season; more flourish styles; visual-check flourishes on mobile.

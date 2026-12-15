@@ -3,7 +3,7 @@ import { UI_SCALES, applyUiScale, uiScale, uiScaleLabel } from './uiscale';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
 import { updateWorldBossHud, worldBossRealmHtml } from './worldboss';
-import { updateCaravanHud } from './caravan';
+import { bindCaravanBoard, caravanBoardHtml, caravanBoardOpen, updateCaravanHud } from './caravan';
 import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
 import { dayPhase } from '../render/daylight';
@@ -74,7 +74,7 @@ export class UI {
   private hudTimer = 0;
   private panelTimer = 0;
   private stationKind: Station['id'] | null = null;
-  private mk = { tab: 'commodities' as 'commodities' | 'gear' | 'mine', mat: 'log_pine', slot: 'all' as Slot | 'all', buyQ: 1, sellQ: 1, buyP: 0, sellP: 0 };
+  private mk = { tab: 'commodities' as 'commodities' | 'gear' | 'mine' | 'caravan', mat: 'log_pine', slot: 'all' as Slot | 'all', buyQ: 1, sellQ: 1, buyP: 0, sellP: 0 };
   private realmTab: 'online' | 'top' | 'guilds' | 'economy' | 'chronicle' = 'online';
   /** The skills panel's tab: the skills, or the lore of the gathering nodes (Gathering 2). */
   private skillsTab: 'skills' | 'lore' = 'skills';
@@ -1410,10 +1410,11 @@ export class UI {
     const mailCount = mb.items.length + Object.keys(mb.mats).length + (mb.gold > 0 ? 1 : 0);
     const myOrders = m.orders.filter((o) => o.owner === 'player');
     const myListings = m.listings.filter((l) => l.seller === 'player');
-    const tabs = `<div class="tabs2"><button data-mt="commodities" class="${mk.tab === 'commodities' ? 'on' : ''}">Materials</button><button data-mt="gear" class="${mk.tab === 'gear' ? 'on' : ''}">Equipment (${m.listings.length})</button><button data-mt="mine" class="${mk.tab === 'mine' ? 'on' : ''}">My orders (${myOrders.length + myListings.length})</button>${mailCount ? `<span class="spacer"></span><button class="primary" id="claim">📬 Collect mailbox (${mailCount})</button>` : ''}</div>`;
+    const tabs = `<div class="tabs2"><button data-mt="commodities" class="${mk.tab === 'commodities' ? 'on' : ''}">Materials</button><button data-mt="gear" class="${mk.tab === 'gear' ? 'on' : ''}">Equipment (${m.listings.length})</button><button data-mt="mine" class="${mk.tab === 'mine' ? 'on' : ''}">My orders (${myOrders.length + myListings.length})</button>${caravanBoardOpen(g) ? `<button data-mt="caravan" class="${mk.tab === 'caravan' ? 'on' : ''}">Caravan</button>` : ''}${mailCount ? `<span class="spacer"></span><button class="primary" id="claim">📬 Collect mailbox (${mailCount})</button>` : ''}</div>`;
     let body = '';
     if (mk.tab === 'commodities') body = this.marketCommodities();
     else if (mk.tab === 'gear') body = this.marketGear();
+    else if (mk.tab === 'caravan') body = caravanBoardHtml(g);
     else {
       body = `<div class="title sect">Buy & sell orders</div><table><tr><th>Side</th><th>Material</th><th>Qty left</th><th>Price</th><th></th></tr>${
         myOrders.map((o) => `<tr><td class="${o.side === 'buy' ? 'good' : 'bad'}">${o.side.toUpperCase()}</td><td>${MAT[o.mat].icon} ${MAT[o.mat].name}</td><td>${o.qty}</td><td>${o.price}g</td><td><button data-cancel="${o.id}">Cancel</button></td></tr>`).join('') || '<tr><td colspan="5" class="dim">No open orders.</td></tr>'
@@ -1445,6 +1446,7 @@ export class UI {
         }),
     );
     if (mk.tab === 'commodities') this.bindTrade(el);
+    if (mk.tab === 'caravan') bindCaravanBoard(el, g, () => (this.hideTip(), this.renderMarket()));
   }
 
   private claimMailbox() {

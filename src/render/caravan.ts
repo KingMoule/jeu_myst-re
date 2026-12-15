@@ -69,13 +69,15 @@ export function drawCaravanGround(
   tele: { spots: [number, number][]; k: number },
   t: number,
   color: string,
+  /** Caravans 3: rings grow at far zoom so the warning still reads (1 = the near size). */
+  grow = 1,
 ) {
   const n = parseInt(color.slice(1), 16);
   const rgb = `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
   ctx.save();
   tele.spots.forEach(([tx, ty], i) => {
     const [sx, sy] = toScreen(tx + 0.5, ty + 0.5);
-    const R = 0.85;
+    const R = 0.85 * grow;
     const rx = s * R;
     const rY = ry(tx + 0.5, ty + 0.5, sy, R);
     const pulse = 0.5 + 0.5 * Math.sin(t * 10 + i * 1.7);

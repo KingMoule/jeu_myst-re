@@ -38,7 +38,7 @@ export interface PlayerState {
   equip: Partial<Record<Slot, Item>>;
   /** Kills since the last Rare-or-better drop (bad luck protection). */
   pity: number;
-  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number; quaffs?: number; repairs?: number; worldBosses?: number; raids?: number; camps?: number; sales?: number; caravans?: number };
+  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number; quaffs?: number; repairs?: number; worldBosses?: number; raids?: number; camps?: number; sales?: number; caravans?: number; sponsored?: number; sponsorGold?: number };
   goalsDone: string[];
   created: number;
   /** Town Vault storage; length = stashTabs * STASH_TAB_SIZE. */

@@ -1254,7 +1254,7 @@ export class Renderer implements Host3D {
     const cvt = g.delve ? null : caravanTelegraph(g);
     if (cvt)
       this.onGround((gc, gs) =>
-        drawCaravanGround(gc, (x, y) => this.worldToScreen(x, y), (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : gs * r * 0.46), gs, cvt, this.t, AMBUSH_COLOR),
+        drawCaravanGround(gc, (x, y) => this.worldToScreen(x, y), (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : gs * r * 0.46), gs, cvt, this.t, AMBUSH_COLOR, Math.max(1, Math.min(1.7, 2.5 / this.zoom))),
       );
     // road camps: scorched ground under their fires, bedrolls round the lit ones (game/roadcamps.ts)
     if (!g.delve && (roadCamps(g).length || coldRings(g).length)) this.onGround((gc) => drawRoadCampGround(gc, (x, y) => this.worldToScreen(x, y), g, inView));

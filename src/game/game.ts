@@ -22,7 +22,7 @@ import { playerWear } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
-import { CARAVAN_REF, caravanPos, caravanSale, caravanTick, hurtCaravan } from './caravans';
+import { CARAVAN_REF, SPONSOR_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorSale, sponsorUnsold } from './caravans';
 import { onRaiderDeath, raidTick } from './raids';
 import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
@@ -450,6 +450,9 @@ export class Game {
     } else if (owner === CARAVAN_REF) {
       // the caravan's goods sold off the order book: the money goes home with the factor (caravans.ts)
       caravanSale(this, gold);
+    } else if (owner === SPONSOR_REF) {
+      // Caravans 3: the player's sponsored cargo sold at the factor (their share; the cut leaves)
+      sponsorSale(this, gold);
     } else {
       const a = this.sim.byId(owner);
       if (a) a.gold += gold;
@@ -460,7 +463,8 @@ export class Game {
       const left = addMat(this.p.inv, mat, qty);
       if (left > 0) this.s.market.mailbox.mats[mat] = (this.s.market.mailbox.mats[mat] ?? 0) + left;
       this.emit('inv');
-    } else {
+    } else if (owner === SPONSOR_REF) sponsorUnsold(this, mat, qty);
+    else {
       const a = this.sim.byId(owner);
       if (a) a.bag[mat] = (a.bag[mat] ?? 0) + qty;
     }

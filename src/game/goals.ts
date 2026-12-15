@@ -69,6 +69,8 @@ export const GOALS: Goal[] = [
   { id: 'outpost', title: 'Stakes in the Fen', hint: 'Adventurers keep a stockade out in the Mirefen, at the end of a road from town. Find Sallowmere Stockade and walk in through its gate.', reward: 80, requires: 'mire', after: 'mire', check: (g) => outpostFound(g) },
   // Caravans 2: the trade caravans also run the stockade's road; walk with one (or fight off its raiders) all the way home
   { id: 'caravan', title: 'Wagon Guard', hint: 'A trade caravan musters at the town gate about every half hour (watch the chat), some bound for Sallowmere Stockade. Walk beside it or fight off its raiders until it rolls home safe.', reward: 100, requires: 'outpost', after: 'outpost', check: (g) => (g.p.stats.caravans ?? 0) >= 1 },
+  // Caravans 3: call a caravan of your own from the Trading Post's caravan board and see its cargo to the stockade
+  { id: 'sponsor', title: 'Caravan Patron', hint: "Open the Caravan tab at the Trading Post (or the stockade's factor), pay the drovers and pick a cargo the realm wants. Walk with your wagon until it reaches Sallowmere Stockade.", reward: 90, requires: 'caravan', after: 'caravan', check: (g) => (g.p.stats.sponsored ?? 0) >= 1 },
   // Homestead 1: a plot of your own outside the walls, once you can saw planks, smelt bars and hold your own (Combat 10)
   { id: 'claim', title: 'A Place of Your Own', hint: `Thistledown Croft, an overgrown plot outside the walls, has no owner. Walk out to it and buy the claim (${CLAIM_COST} gold).`, reward: 60, requires: 'c10', after: 'c10', check: (g) => !!g.s.homestead },
   // Leatherwork: the hides piling up from the hunt go to the Tannery, after the Lodge's first carvings
