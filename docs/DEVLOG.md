@@ -1376,3 +1376,10 @@
   plunders (pay, deeds, book listings) instead of ending them quietly.
 - A `#cvhud` banner (destination, HP, direction, guards, share, ambush warning) and an optional "Wagon Guard" goal
   after the stockade goal. No save change; tests/caravans2.test.ts (16). Diag: caravan pay under 1% of faucets.
+
+## v0.132.0 — 2026-12-15 — Content: Monsters 5.2, hurlers in the open wilds (cloud session, built by a subagent)
+- Owner priorities 1 and 5. Slagheavers (Ashen Reach) and Snowheavers (Whitewold) now also hold ~12% of the open-wild
+  spawn spots deep enough for them (a stable hash per spot, so no other world-gen draw moves), one or two each.
+- Elite hurlers' boulders split in two near the end of their lane: both forks are telegraphed on the ground in 3D and
+  2D, and adventurers and companions step out of either. Lanes are cut at walls (no clipping on narrow diagonals).
+- tests/monsters52.test.ts. Tests ran in PR CI (the session's machine was overloaded by parallel suites).

@@ -26,8 +26,8 @@ describe('monster behaviours', () => {
     expect([...new Set(extra.map((m) => m.zone))].sort()).toEqual([1, 2, 3, 4]);
     for (const b of ['pack', 'skittish', 'ambush']) expect(MONSTERS.some((m) => m.behavior === b)).toBe(true);
     const g = game();
-    // ordinary spawners never place camp-only kinds
-    expect(g.world.spawners.some((s) => s.def.campOnly)).toBe(false);
+    // ordinary spawners never place camp-only kinds, but the few that roam the wilds (Monsters 5.2: hurlers)
+    expect(g.world.spawners.some((s) => s.def.campOnly && !s.def.wilds)).toBe(false);
     for (const k of CAMP_KINDS) for (const id of [...k.members, k.leader]) expect(MONSTER[id]?.zone).toBe(k.zone);
   });
 
