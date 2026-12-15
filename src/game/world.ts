@@ -3,7 +3,7 @@ import { NODE_DEFS, type GatherNodeDef } from '../data/items';
 import { MONSTERS, ZONES, type MonsterDef } from '../data/monsters';
 import type { StationId } from '../data/recipes';
 import { TRAP_TIERS } from '../data/trapping';
-import { PLACES, type PlaceKind } from '../data/places';
+import { PLACES, placeZone, type PlaceKind } from '../data/places';
 
 export const MAP_W = 200;
 export const MAP_H = 200;
@@ -57,7 +57,7 @@ export interface LandmarkSite {
   z: number;
 }
 
-/** A Greenwood place (places.ts): a small spot near town; `id` is its content id (data/places.ts). */
+/** A place (places.ts): a small spot with a story; `id` is its content id (data/places.ts). */
 export interface PlaceSite {
   id: string;
   x: number;
@@ -122,7 +122,7 @@ export class World {
   /** Landmark sites (ruins.ts): the centres of the standing-stone rings and of the broken-pillar ruins. */
   rings: LandmarkSite[] = [];
   ruins: LandmarkSite[] = [];
-  /** Greenwood places near town (places.ts), one per PLACES entry that found room. */
+  /** Places (places.ts): the Greenwood's near town, then the outer zones'; one per PLACES entry that found room. */
   places: PlaceSite[] = [];
 
   constructor(public seed: number) {
@@ -302,7 +302,8 @@ export class World {
     this.placeCamps(new RNG((this.seed ^ 0x5c4a7e) >>> 0));
     // 13. landmarks: signposts at road forks, standing-stone circles, ruined pillars (placed last, open ground only)
     this.placeLandmarks(new RNG((this.seed ^ 0x2b9e13) >>> 0));
-    // 14. Greenwood places near town: a lookout, a cairn, a hollow stump, a den (own stream, placed last)
+    // 14. places: four in the Greenwood near town (a lookout, a cairn, a hollow stump, a den), then the outer zones'
+    // landmarks (a drowned shrine and a skiff, a banked forge, a sleeper in the snow and his pages); own stream
     this.placePlaces(new RNG((this.seed ^ 0x61d0c5) >>> 0));
     // 15. the Trophy Lodge (talismanry), on open ground just outside the west gate (placed last: nothing above moves)
     this.placeLodge();
@@ -498,12 +499,12 @@ export class World {
     }
   }
 
-  /** Open ground for a Greenwood place: walkable first-zone ground with room around it, clear of what else stands there. */
-  private placeOk(x: number, y: number) {
+  /** Open ground for a place: walkable ground of zone `z` with room around it, clear of what else stands there. */
+  private placeOk(x: number, y: number, z = 1) {
     if (x < 6 || y < 6 || x > MAP_W - 7 || y > MAP_H - 7) return false;
     const i = this.idx(x, y);
     const t = this.tiles[i];
-    if (this.zone[i] !== 1 || !this.reach[i] || !this.walkable(x, y)) return false;
+    if (this.zone[i] !== z || !this.reach[i] || !this.walkable(x, y)) return false;
     if (t === T.ROAD || t === T.BRIDGE || t === T.SAND || t === T.ICE) return false;
     if (Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 4 || !this.openAround(x, y, 1)) return false;
     const within = (px: number, py: number, r: number) => Math.abs(px - x) <= r && Math.abs(py - y) <= r;
@@ -520,7 +521,8 @@ export class World {
    */
   private placePlaces(r: RNG) {
     const turn = r.range(0, Math.PI * 2);
-    const n = PLACES.length;
+    const green = PLACES.filter((p) => placeZone(p) === 1);
+    const n = green.length;
     // keep clear of the ground where the Hollow Stair entrance is dug (dungeon.ts searches around this spot)
     const sx = TOWN_X + TOWN_R + 6;
     const sy = TOWN_Y + 4;
@@ -529,7 +531,7 @@ export class World {
       return false;
     };
     for (let pi = 0; pi < n; pi++) {
-      const def = PLACES[pi];
+      const def = green[pi];
       for (let k = 0; k < 4000; k++) {
         const a = k < 2500 ? turn + ((pi + r.next()) / n) * Math.PI * 2 : r.range(0, Math.PI * 2);
         const d = r.range(def.ring[0], def.ring[1]);
@@ -538,6 +540,54 @@ export class World {
         if (Math.abs(x - sx) <= 7 && Math.abs(y - sy) <= 7) continue;
         if (!this.placeOk(x, y) || this.places.some((p) => Math.hypot(p.x - x, p.y - y) < 14)) continue;
         if (def.road && !road(x, y, def.road)) continue;
+        if (!this.keepsLinked(x, y)) continue;
+        const i = this.idx(x, y);
+        this.solid[i] = 1;
+        this.reach[i] = 0;
+        this.decor.push({ x, y, kind: def.kind });
+        this.places.push({ id: def.id, x, y });
+        break;
+      }
+    }
+    // First hours 3: the outer zones' landmarks (the same stream, after the Greenwood's, so those stay where they were)
+    this.placeWildPlaces(r, road);
+  }
+
+  /**
+   * The outer zones' places: each on open ground of its own zone, within its distance band from town (or from the
+   * place it belongs to: a sleeper's pages lie around him), well clear of the roads out of town (other settlements
+   * and travellers keep to those), of camps, the old ruins and the stone rings. A boat keeps to the water's edge.
+   * The piece is solid, so it only goes where no path is cut.
+   */
+  private placeWildPlaces(r: RNG, road: (x: number, y: number, rad: number) => boolean) {
+    const water = (x: number, y: number, rad: number) => {
+      for (let dy = -rad; dy <= rad; dy++)
+        for (let dx = -rad; dx <= rad; dx++) {
+          const t = this.tile(x + dx, y + dy);
+          if (t === T.WATER || t === T.DEEP) return true;
+        }
+      return false;
+    };
+    for (const def of PLACES) {
+      const z = placeZone(def);
+      if (z === 1) continue;
+      const anchor = def.near ? this.places.find((p) => p.id === def.near) : undefined;
+      if (def.near && !anchor) continue;
+      const ox = anchor ? anchor.x : TOWN_X;
+      const oy = anchor ? anchor.y : TOWN_Y;
+      for (let k = 0; k < 6000; k++) {
+        const a = r.range(0, Math.PI * 2);
+        const d = r.range(def.ring[0], def.ring[1]);
+        const x = Math.round(ox + Math.cos(a) * d);
+        const y = Math.round(oy + Math.sin(a) * d);
+        if (!this.placeOk(x, y, z) || road(x, y, 5)) continue;
+        // a sleeper's pages lie a few strides apart; the zones' landmarks keep well apart from each other
+        if (this.places.some((p) => Math.hypot(p.x - x, p.y - y) < (anchor ? 5 : 20))) continue;
+        if (this.camps.some((c) => Math.hypot(c.x - x, c.y - y) < 9)) continue;
+        if ([...this.rings, ...this.ruins].some((c) => Math.hypot(c.x - x, c.y - y) < 8)) continue;
+        if (this.spawners.some((sp) => Math.abs(sp.x - x) <= 3 && Math.abs(sp.y - y) <= 3)) continue;
+        // the boat wants water close by (relaxed late on, so a dry seed still gets its skiff)
+        if (def.water && k < 4500 && !water(x, y, def.water)) continue;
         if (!this.keepsLinked(x, y)) continue;
         const i = this.idx(x, y);
         this.solid[i] = 1;

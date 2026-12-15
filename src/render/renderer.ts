@@ -171,14 +171,22 @@ export function knockCurve(since: number, k: number): [number, boolean] {
 export { strike };
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
 import { signpostAt, signpostWays } from './signposts';
-import { denAsleep, placeBadge, placeHeight, placeSprite } from './places';
+import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, lookoutPart, placeBadge, placeHeight, placeSprite } from './places';
 import { PLACE } from '../data/places';
-import { markerSpots, placeSeen, placeSpent } from '../game/places';
+import { markerSpots, placeSeen, placeSpent, usedToday } from '../game/places';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
 const THIN: VoxelOpts = { maxHalf: 1 };
-/** The lookout's posts and boards: a boxy frame rather than a pillow. */
+/** The lookout's posts and boards: a boxy frame rather than a pillow (classic 2D keeps the flat sprite). */
 const LOOKOUT_VOX: VoxelOpts = { maxHalf: 3, flat: true };
+/** The 3D lookout's parts: thin braced faces, a plank deck and a roof as deep as the tower (render/places.ts). */
+const LOOKOUT_FACE: VoxelOpts = { maxHalf: 1, flat: true };
+const LOOKOUT_SLAB: VoxelOpts = { maxHalf: 7, flat: true };
+const LOOKOUT_ROOF_VOX: VoxelOpts = { maxHalf: 9, flat: true };
+/** Deeper voxel models for the places that are more than a board: a boat's hull, a forge's hearth, a boulder. */
+const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 } };
+/** The size of a place's ground shadow. */
+const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6 };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationTop, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, type Rect } from '../game/goalmarker';
@@ -881,8 +889,8 @@ export class Renderer implements Host3D {
       const w = g.world.warrens[s.w];
       if (w) dot(w.x + 0.5, w.y + 0.5, '#e8c890', full ? 4 : 3);
     }
-    // the Greenwood places the player has found or seen from the lookout: a small diamond, gold while they still hold
-    // something, faded once spent (the full map names them)
+    // the places the player has found or seen (from the lookout, a skiff's note...): a small diamond, gold while they
+    // still hold something, faded once spent (the full map names them)
     if (!g.delve)
       for (const site of g.world.places ?? []) {
         if (!placeSeen(g, site.id)) continue;
@@ -900,11 +908,19 @@ export class Renderer implements Host3D {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        if (full) {
+        // (the sleeper's pages go unnamed: three labels around him would bury his own)
+        if (full && PLACE[site.id]?.kind !== 'page') {
+          ctx.save();
           ctx.font = '11px sans-serif';
           ctx.textAlign = 'center';
+          // a dark rim keeps the name readable over the Whitewold's snow
+          ctx.strokeStyle = 'rgba(20,14,10,0.8)';
+          ctx.lineWidth = 3;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(PLACE[site.id]?.name ?? '', px, py - r - 3);
           ctx.fillStyle = '#f0e6c8';
           ctx.fillText(PLACE[site.id]?.name ?? '', px, py - r - 3);
+          ctx.restore();
         }
       }
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
@@ -1606,6 +1622,11 @@ export class Renderer implements Host3D {
       case 'cairn':
       case 'stump':
       case 'den':
+      case 'shrine':
+      case 'skiff':
+      case 'forge':
+      case 'frozen':
+      case 'page':
         return this.drawPlace(kind, x, y);
       case 'banner':
         // the cloth flaps faster in the gusts (the same wind the trees bend in)
@@ -1613,27 +1634,82 @@ export class Renderer implements Host3D {
     }
   }
 
-  /** A Greenwood place's piece (places.ts): its look follows the place's state; it glows when a click would use it. */
+  /** A place's piece (places.ts): its look follows the place's state; it glows when a click would use it. */
   private drawPlace(kind: string, x: number, y: number) {
     const g = this.g;
     const site = (g.world.places ?? []).find((p) => p.x === x && p.y === y);
     if (!site) return;
     this.hl = this.pick.kind === 'gather' && this.hot === site ? this.hlFor(site) : 0;
     try {
-      this.shadow(x + 0.5, y + 0.9, kind === 'den' ? 1.4 : kind === 'lookout' ? 1.3 : 0.9);
-      this.drawSprite(placeSprite(g, site), x + 0.5, y + 0.95, 1, 1, undefined, kind === 'lookout' ? LOOKOUT_VOX : undefined);
+      this.shadow(x + 0.5, y + 0.9, PLACE_SHADOW[kind] ?? 0.9);
+      if (kind === 'lookout' && this.three) this.drawLookout3D(this.three, x + 0.5, y + 0.95);
+      else this.drawSprite(placeSprite(g, site, this.t), x + 0.5, y + 0.95, 1, 1, undefined, kind === 'lookout' ? LOOKOUT_VOX : PLACE_VOX[kind]);
     } finally {
       this.hl = 0;
     }
+    if (kind === 'forge') this.forgeLight(site, x, y);
   }
 
-  /** Overlays over the places in view: z's drifting up from a sleeping boar's wallow. */
+  /** The 3D tint of a hovered model (the kind's hue brightening it), or none. */
+  private hlTint(): Color | undefined {
+    if (this.hl <= 0) return undefined;
+    const k = HOVER_RGB[this.hlKind];
+    return this.hlCol.setRGB(1 + this.hl * k[0], 1 + this.hl * k[1], 1 + this.hl * k[2]);
+  }
+
+  /**
+   * The Old Lookout in 3D: four braced faces (the ladder in front), a plank deck and a gabled roof, built from the
+   * same rows as its 2D sprite, so it stands as a tower from every side instead of one board.
+   */
+  private drawLookout3D(three: World3D, cx: number, by: number) {
+    const tint = this.hlTint();
+    const D = LOOKOUT_HALF;
+    const PX = 1 / 16;
+    const F = Math.PI / 2;
+    three.turned(lookoutPart('legs'), cx, by + D, 0, 0, 1, 1, tint, LOOKOUT_FACE);
+    three.turned(lookoutPart('back'), cx, by - D, 0, 0, 1, 1, tint, LOOKOUT_FACE);
+    three.turned(lookoutPart('slegs'), cx - D, by, 0, F, 1, 1, tint, LOOKOUT_FACE);
+    three.turned(lookoutPart('slegs'), cx + D, by, 0, F, 1, 1, tint, LOOKOUT_FACE);
+    three.turned(lookoutPart('deck'), cx, by, LOOKOUT_LIFT.deck * PX, 0, 1, 1, tint, LOOKOUT_SLAB);
+    const rail = LOOKOUT_LIFT.rail * PX;
+    three.turned(lookoutPart('rail'), cx, by + D, rail, 0, 1, 1, tint, LOOKOUT_FACE);
+    three.turned(lookoutPart('rail'), cx, by - D, rail, 0, 1, 1, tint, LOOKOUT_FACE);
+    three.turned(lookoutPart('srail'), cx - D, by, rail, F, 1, 1, tint, LOOKOUT_FACE);
+    three.turned(lookoutPart('srail'), cx + D, by, rail, F, 1, 1, tint, LOOKOUT_FACE);
+    three.turned(lookoutPart('roof'), cx, by, LOOKOUT_LIFT.roof * PX, 0, 1, 1, tint, LOOKOUT_ROOF_VOX);
+  }
+
+  /** The banked forge's coals: a warm light in its mouth (a real light and rising embers in 3D), low once read today. */
+  private forgeLight(site: PlaceSite, x: number, y: number) {
+    const dim = usedToday(this.g, site.id);
+    const mx = x + 0.5 - 0.3;
+    const by = y + 0.95;
+    const flick = 0.85 + Math.sin(this.t * 5.3 + x) * 0.08 + Math.sin(this.t * 13.1 + y) * 0.05;
+    if (this.three) this.three.lamp(mx, by, 0.35, dim ? '#c0502a' : '#ff8a3a', (dim ? 0.35 : 0.8) * flick, !dim, false);
+    const [sx, sy] = this.worldToScreen(mx, by, 0.35);
+    this.glows.push({ x: sx, y: sy, r: this.scale * (0.7 + 0.3 * this.night), rgb: '255,140,60', k: (dim ? 0.25 : 0.55 + 0.5 * this.night) * flick });
+  }
+
+  /** Overlays over the places in view: z's drifting up from a sleeping boar's wallow, sparks from the forge's flue. */
   private placeOverlays(inView: (x: number, y: number) => boolean) {
     const g = this.g;
     if (g.delve) return;
     const ctx = this.ctx;
     for (const site of g.world.places ?? []) {
-      if (!inView(site.x, site.y) || !denAsleep(g, site)) continue;
+      if (!inView(site.x, site.y)) continue;
+      // classic 2D: a few sparks out of the broken flue while the coals are unread (3D lifts embers off its light)
+      if (!this.three && PLACE[site.id]?.kind === 'forge' && !usedToday(g, site.id)) {
+        for (let i = 0; i < 3; i++) {
+          const ph = (this.t * 0.6 + i / 3 + site.x * 0.11) % 1;
+          const [sx, sy] = this.worldToScreen(site.x + 0.5 - 0.4 + Math.sin(ph * 7 + i) * 0.08, site.y + 0.95, 0.95 + ph * 0.8);
+          ctx.globalAlpha = (1 - ph) * 0.9;
+          ctx.fillStyle = i === 1 ? '#ffd27a' : '#ff8a3a';
+          const r = Math.max(1, Math.round(this.zoom * 0.8));
+          ctx.fillRect(Math.round(sx), Math.round(sy), r, r);
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (!denAsleep(g, site)) continue;
       for (let i = 0; i < 2; i++) {
         const ph = (this.t * 0.45 + i * 0.5 + site.x * 0.13) % 1;
         const [sx, sy] = this.worldToScreen(site.x + 0.7 + ph * 0.5, site.y + 0.6, 0.5 + ph * 0.9);

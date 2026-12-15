@@ -28,6 +28,8 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   rootgrubber: { spot: 'gw_den' },
   stair: { spot: 'stair' },
   talisman: { station: 'lodge' },
+  ferryman: { spot: 'mf_skiff' },
+  embers: { spot: 'ar_forge' },
 };
 
 /** A marked spot in the world for goals that point at no node, station or monster. */

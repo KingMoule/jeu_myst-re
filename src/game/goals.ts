@@ -56,6 +56,9 @@ export const GOALS: Goal[] = [
   // Talismanry: Rough Hide drops from the Greenwood's boars, so the Trophy Lodge comes up beside the Old Boar's hunt
   { id: 'talisman', title: 'Trophy Carver', hint: 'Thornback Boars drop Rough Hide. Carve 2 into a Hidebound Band at the Trophy Lodge, outside the west gate.', reward: 40, requires: 'smelt', after: 'rootgrubber', check: (g) => (g.p.xp.talismanry ?? 0) > 0 },
   { id: 'virtue', title: 'Worn Virtue', hint: "Wear a talisman you carved yourself: each one keeps its trophy's virtue. Rings and amulets have their own slots.", reward: 60, requires: 'talisman', after: 'talisman', check: (g) => TALISMAN_SLOTS.some((s) => !!g.p.equip[s]?.virtue && g.p.equip[s]!.crafter === g.p.name) },
+  // First hours 3: the outer zones' places, slotted in where a mid-level character first walks into those zones
+  { id: 'ferryman', title: "The Ferryman's Satchel", hint: 'A half-sunk skiff lies by the water somewhere in the Mirefen. See what its ferryman left aboard.', reward: 60, requires: 'mire', after: 'mire', check: (g) => placeFound(g, 'mf_skiff') },
+  { id: 'embers', title: 'Reading the Embers', hint: 'Somewhere in the Ashen Reach a smith\'s forge still smoulders. Find it and read its embers (Combat 27+ advised).', reward: 120, requires: 'mire', after: 'colossus', check: (g) => placeFound(g, 'ar_forge') },
 ];
 
 /** GOALS in the order the guided path shows them: each goal, then those slotted in `after` it (in list order). */

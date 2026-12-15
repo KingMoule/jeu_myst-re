@@ -173,6 +173,10 @@ export const BOONS: Record<string, BoonDef> = {
   boon_moonvigil: { id: 'boon_moonvigil', name: 'Moonlit Vigil', icon: '🌕', color: '#cfe6ff', buff: { stat: 'xpGain', value: 20, dur: 1800 } },
   // a stone laid on the Wayfarer's Cairn (places.ts), once a realm day
   boon_cairn: { id: 'boon_cairn', name: 'Safe Road', icon: '🥾', color: '#d8cfb0', buff: { stat: 'armorPct', value: 10, dur: 1200 } },
+  // the Drowned Shrine's bell (places.ts), rung once a realm day once the shrine is cleared
+  boon_keeper: { id: 'boon_keeper', name: "Keeper's Blessing", icon: '🔔', color: '#9fd0c8', buff: { stat: 'gatherSpeed', value: 12, dur: 1200 } },
+  // warmth from the Banked Forge's embers (places.ts), once a realm day
+  boon_forge: { id: 'boon_forge', name: 'Forgewarmth', icon: '🔥', color: '#ffb070', buff: { stat: 'dmgPct', value: 6, dur: 1200 } },
 };
 /** What an active tonic entry is: a drunk material or a boon. */
 export const tonicDef = (id: string): { name: string; icon: string; color: string; buff?: { stat: BuffStat; value: number; dur: number } } | undefined => MAT[id] ?? BOONS[id];

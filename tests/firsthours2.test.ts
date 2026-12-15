@@ -6,7 +6,7 @@ import { GOALS, GOAL_ORDER } from '../src/game/goals';
 import { GOAL_TARGETS, currentGoal, findGoalTarget } from '../src/game/goalmarker';
 import { delveEntrance } from '../src/game/dungeon';
 import { BOONS, MAT } from '../src/data/items';
-import { CACHE_GOLD, CACHE_GOODS, CAIRN_BOON, PLACE, PLACES, PLACE_LINES, ROOTGRUBBER } from '../src/data/places';
+import { CACHE_GOLD, CACHE_GOODS, CAIRN_BOON, PLACE, PLACES, PLACE_LINES, ROOTGRUBBER, placeZone } from '../src/data/places';
 import { countMat } from '../src/game/inventory';
 import { RUIN_DAY } from '../src/game/ruins';
 import {
@@ -33,6 +33,9 @@ import { CAIRNS, DEN, LOOKOUT, STUMPS, cairnTier } from '../src/render/places';
 import { newHoverHit, pickHover } from '../src/render/hover';
 
 const SEED = 3141;
+/** The Greenwood's places (First hours 3 added more in the outer zones: tests/firsthours3.test.ts). */
+const GREENWOOD = PLACES.filter((p) => placeZone(p) === 1);
+const greenwood = (w: World) => w.places.filter((p) => placeZone(PLACE[p.id]) === 1);
 const OLD_GOALS = ['chop', 'slime', 'post', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'gear', 'disenchant', 'repair', 'c10', 'mire', 'rift', 'colossus', 'heartbrew', 'rich', 'total100'];
 
 /** Tiles reachable from the town square by orthogonal steps; `open` tiles count as walkable. */
@@ -68,9 +71,9 @@ describe('First hours 2: Greenwood places', () => {
   for (const seed of [WORLD_SEED, 4242, 7]) {
     it(`seed ${seed}: every place stands near town in the Greenwood, cutting no path`, () => {
       const w = new World(seed);
-      expect(w.places.map((p) => p.id)).toEqual(PLACES.map((p) => p.id));
+      expect(greenwood(w).map((p) => p.id)).toEqual(GREENWOOD.map((p) => p.id));
       const reach = flood(w);
-      for (const p of w.places) {
+      for (const p of greenwood(w)) {
         const def = PLACE[p.id];
         const d = Math.hypot(p.x - TOWN_X, p.y - TOWN_Y);
         expect(d).toBeGreaterThanOrEqual(def.ring[0] - 1);
@@ -90,7 +93,7 @@ describe('First hours 2: Greenwood places', () => {
       for (let i = 0; i < reach.length; i++) if (without[i] && !reach[i] && w.walkable(i % MAP_W, (i / MAP_W) | 0)) cut++;
       expect(cut).toBe(0);
       // well apart from each other
-      for (const a of w.places) for (const b of w.places) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(14);
+      for (const a of greenwood(w)) for (const b of greenwood(w)) if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(14);
       // the cairn keeps to the roadside
       const c = w.places.find((p) => p.id === 'gw_cairn')!;
       let road = false;
@@ -143,7 +146,8 @@ describe('First hours 2: Greenwood places', () => {
     const msgs = g.chat.length;
     expect(usePlace(g, site)).toBe('climb');
     expect(placeFound(g, 'gw_lookout')).toBe(true);
-    for (const p of PLACES) expect(placeSeen(g, p.id)).toBe(true);
+    for (const p of GREENWOOD) expect(placeSeen(g, p.id)).toBe(true);
+    for (const p of PLACES) if (placeZone(p) !== 1) expect(placeSeen(g, p.id)).toBe(false); // the Greenwood's corners only
     expect(placeFound(g, 'gw_cache')).toBe(false);
     const lines = g.chat.slice(msgs).map((m) => m.text);
     expect(lines.some((t) => t.includes('Old Lookout'))).toBe(true);
