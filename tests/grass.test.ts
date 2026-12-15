@@ -4,7 +4,7 @@ import { delveEntrance } from '../src/game/dungeon';
 import { WORLD_SEED } from '../src/game/save';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, World } from '../src/game/world';
 import {
-  GrassTufts, groundOn, TUFT_ART, TUFT_CELL, TUFT_DRY, TUFT_TIPS, tuftCount, tuftDensity, tuftGeometry, tuftKind, tuftMask,
+  GrassTufts, groundOn, TUFT_ART, TUFT_CELL, TUFT_DRY, TUFT_TIPS, tuftCount, tuftDensity, tuftGeometry, tuftZoomK, tuftKind, tuftMask,
   tuftPlace, type TuftPlace,
 } from '../src/render/three/grass';
 import { PX } from '../src/render/three/voxel';
@@ -241,5 +241,21 @@ describe('grass tufts lean with the gusts', () => {
     expect(b.vertexShader).toContain('uLean + sin(ph)');
     // the wind keeps the world's direction through a turned (mirrored) instance
     expect(b.vertexShader).toContain('instanceMatrix[0][0], instanceMatrix[2][0]');
+  });
+});
+
+describe('tufts when zoomed out', () => {
+  it('keeps them all at usual zooms and thins them in steps on wide views', () => {
+    expect(tuftZoomK(900)).toBe(1);
+    expect(tuftZoomK(1400)).toBe(1);
+    expect(tuftZoomK(2000)).toBeLessThan(1);
+    expect(tuftZoomK(4600)).toBeLessThan(tuftZoomK(3000));
+    let last = 1;
+    for (let a = 500; a < 9000; a += 50) {
+      const k = tuftZoomK(a);
+      expect(k).toBeLessThanOrEqual(last);
+      expect(k).toBeGreaterThan(0);
+      last = k;
+    }
   });
 });

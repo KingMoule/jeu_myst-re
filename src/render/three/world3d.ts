@@ -17,7 +17,7 @@ import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
 import { SwingTrails } from './trails';
-import { GrassTufts, TUFT_LEAN, TUFT_SWAY, tuftDensity } from './grass';
+import { GrassTufts, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftZoomK } from './grass';
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
 import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, shoreField, ticks, WATER_Y, type LavaPool } from './water';
@@ -888,7 +888,7 @@ export class World3D {
     this.trails.begin();
     this.beginDecal();
     // grass tufts over the view (placed again only when the view leaves their window); none below ground
-    this.grass.update(delve ? null : this.world, this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality));
+    this.grass.update(delve ? null : this.world, this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality) * tuftZoomK((this.dx1 - this.dx0) * (this.dy1 - this.dy0)));
   }
 
   /**
