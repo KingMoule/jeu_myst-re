@@ -45,7 +45,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.114.0 — Monsters 5.0: leap (Rime Troll, new Fen Leaper) and scorch (Moss Slime, new Kindlehound) behaviours;
   telegraphed ground marks and embers in 3D and 2D (`render/hazards.ts`); adventurers and companions sidestep; camp
   economy unchanged (seeded comparison).
-- [x] vNEXT — Monsters 5.1: hurl behaviour (new Slagheaver and Snowheaver take a member's place in half the Cinder Den
+- [x] v0.123.0 — Monsters 5.1: hurl behaviour (new Slagheaver and Snowheaver take a member's place in half the Cinder Den
   and Rime Lair musters, same strength and drops); boulder lanes telegraphed on the ground in 3D and 2D; adventurers
   and companions step out of lanes; Fen Leapers prowl the Hollow Stair at depths 5–12.
 - [ ] Monsters 5.2: hurlers in the open wilds (not only camps) once players know them; a boulder that clips a wall

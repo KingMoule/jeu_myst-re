@@ -1227,7 +1227,7 @@
 - Saves gain an optional `places` field (repaired by migrate; SAVE_VERSION unchanged). Simhash changed (expected);
   diag sane: the only new gold is the player's, once per character. tests/firsthours2.test.ts (+25 tests).
 
-## vNEXT — 2026-12-14 — Content: Monsters 5.1, hurlers and leapers below (local session, built by a subagent)
+## v0.123.0 — 2026-12-14 — Content: Monsters 5.1, hurlers and leapers below (local session, built by a subagent)
 - Owner priority 5 (monsters). A ninth behaviour, **hurl**: in a fight the monster lifts a boulder overhead for 1.2 s
   while a lane lights up on the ground from its feet through its quarry's spot and 3 tiles beyond (stopped by walls
   and the town; never down a lane its quarry cannot step out of), then rolls it down the lane: whoever is still in it
