@@ -149,12 +149,18 @@ function roofPattern(): THREE.CanvasTexture {
   c.height = 16;
   const x = c.getContext('2d')!;
   const grey = (k: number) => '#' + new THREE.Color(1, 1, 1).multiplyScalar(k / SHINGLE_TOP).getHexString();
+  // courses of 4 texel rows (one texel = one pixel of the game's 16-per-tile grid), shingles 4 wide, staggered by
+  // half a shingle course to course; each shingle a touch lighter or darker than its neighbours (weathering)
+  const VARY = [1, 0.94, 0.98, 0.91, 0.97, 0.93, 1, 0.95];
   for (let y = 0; y < 16; y++) {
-    x.fillStyle = grey(shingleShade(y));
-    x.fillRect(0, y, 16, 1);
-    // staggered shingle seams
-    x.fillStyle = grey(0.8);
-    if (y % 4 !== 0) x.fillRect(((y >> 2) % 2) * 4 + 2, y, 1, 1), x.fillRect(((y >> 2) % 2) * 4 + 10, y, 1, 1);
+    const course = y >> 2;
+    const off = (course % 2) * 2;
+    for (let px = 0; px < 16; px++) {
+      const cell = (((px + 16 - off) % 16) >> 2) * 3 + course * 5;
+      const seam = y % 4 === 0 || (px + 16 - off) % 4 === 3;
+      x.fillStyle = grey(seam ? 0.72 : shingleShade(y) * VARY[cell % VARY.length]);
+      x.fillRect(px, y, 1, 1);
+    }
   }
   roofTex = tex(c);
   roofTex.wrapS = roofTex.wrapT = THREE.RepeatWrapping;
@@ -253,7 +259,8 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   const uv: number[] = [];
   const quad = (a: number[], b: number[], c: number[], d: number[], len: number) => {
     const u = W + 2 * o;
-    const v = len * 4;
+    // one texel per pixel of the game's grid (16 a tile), like the sprites and facades
+    const v = len;
     const pts = [a, b, c, a, c, d];
     const uvs = [
       [0, 0],
