@@ -917,7 +917,7 @@
 - Safety: a stone or pillar is only made solid if its open neighbours stay linked within 4 tiles
   (`World.keepsLinked`); `tests/landmarks.test.ts` floods each of 3 seeds with and without them and finds no cut.
 
-## vNEXT — 2026-12-14 — Polish: grass tufts (local session, agent)
+## v0.89.0 — 2026-12-14 — Polish: grass tufts (local session, agent)
 - Wind 3. Grass tufts grow over the grass and the marsh in 3D: little voxel clumps of blades (fresh, dark or olive
   green, straw by the sand), placed per tile by a hash so they never swim, kept off paths, water, sand, paving,
   buildings, decor (landmarks included), nodes, camps and the Hollow Stair's mouth. They lean downwind and wave with
