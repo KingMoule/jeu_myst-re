@@ -1451,3 +1451,10 @@
 - Lore tab in Skills, node hover badges, Curio shelf tab at the croft, goal "Knowing the Grain" after the planks.
   Optional save fields only. Two tests that depended on sampling luck made robust (monsters in flight in the long sim;
   the two top leathers in the 30-day economy run). Catch-up ~7% slower (16 more materials). tests/gathering2.test.ts.
+
+## v0.135.2 — 2026-12-15 — Polish: HUD column, chat fade, skills how-to (cloud session)
+- Owner priority 2 (UI/UX). The minimap box grew a season line, and the goal card, pinned at a fixed top, sat on it.
+  The minimap and the goal card now share one column (`#hudright`): the card always stacks just under the box, however
+  tall it gets. Phones keep their narrow column.
+- The chat log fades out its top edge instead of slicing a half-scrolled line; the skills panel's "where to train"
+  paragraph is now a short list with gold names. tests/hudlayout.test.ts guards the column.

@@ -214,6 +214,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.74.1 — Adaptive quality climbs back: after ~25 s of fast frames it steps up again (at most twice per session,
   so a device on the edge never seesaws; `three/quality.ts`). A tab back from a long background gap (> 10 min) catches
   up in slices behind the "Welcome back" bar instead of one frozen frame.
+- [x] v0.135.2 — HUD column: the goal card stacks under the minimap (the season line showed through no more), chat
+  top fade, skills how-to as a list.
 - [ ] Phones: check 3D performance on a real phone (adaptive quality both ways) and pinch zoom.
 - [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).
 - [x] v0.47.0 — Name-tag declutter: priority placement, overlap fade, far labels dim.
