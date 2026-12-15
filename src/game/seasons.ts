@@ -193,10 +193,17 @@ export function seasonTonicWant(g: Game, a: AgentState, fighter: boolean): { id:
 /** The alembic recipe for the season's tonic (alchemists favour it while the season lasts). */
 /** Perf 3e: the brew per tonic (recipes are static data). */
 const BREW = new Map<string, Recipe | undefined>();
+/** Gathering 3 (perf): the last season index asked about and its brew (asked on every offline recipe pick). */
+let brewIdx = NaN;
+let brewOf: Recipe | undefined;
 export function seasonBrew(g: Game): Recipe | undefined {
-  const tonic = currentSeason(g).def.tonic;
+  // (currentSeason(g).def without the object it builds)
+  const idx = seasonIndex(g.now);
+  if (idx === brewIdx) return brewOf;
+  const tonic = seasonDef(idx).tonic;
   if (!BREW.has(tonic)) BREW.set(tonic, RECIPES.find((r) => r.outMat?.id === tonic));
-  return BREW.get(tonic);
+  brewIdx = idx;
+  return (brewOf = BREW.get(tonic));
 }
 
 // ------------------------------------------------------------------ turning
