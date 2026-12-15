@@ -81,12 +81,14 @@ export function parseRgba(css: string): number[] | null {
 }
 
 /** Render a string matrix with a palette (or a function giving it), adding a 1px outline. Cached by key. */
-export function fromMatrix(key: string, rows: string[], palette: Palette | (() => Palette), outline = 'rgba(20,14,10,0.9)', flip = false): HTMLCanvasElement {
+export function fromMatrix(key: string, matrix: string[] | (() => string[]), palette: Palette | (() => Palette), outline = 'rgba(20,14,10,0.9)', flip = false): HTMLCanvasElement {
   const k = flip ? key + ':f' : key;
   const hit = cache.get(k);
   if (hit) return hit;
   // a palette may come as a function: its shades are only worked out on a miss (sprites are asked for every frame)
   const pal = typeof palette === 'function' ? palette() : palette;
+  // so may the rows: a builder that works them out is only run on a miss too
+  const rows = typeof matrix === 'function' ? matrix() : matrix;
   const h = rows.length;
   let w = 0;
   for (const r of rows) if (r.length > w) w = r.length;

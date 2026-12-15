@@ -65,7 +65,7 @@ const PAL: Record<string, string> = {
   C: '#e86a6a',
   c: '#f0d060',
 };
-const spr = (key: string, rows: string[]) => fromMatrix(`croft:${key}`, rows, PAL);
+const spr = (key: string, rows: () => string[]) => fromMatrix(`croft:${key}`, rows, PAL);
 
 type Gr = string[][];
 const grid = (w: number, h: number): Gr => Array.from({ length: h }, () => Array<string>(w).fill('.'));
@@ -526,29 +526,29 @@ export function trophyRows(lv: number, mounts: TrophyId[]): string[] {
 
 // ------------------------------------------------------------------ sprites (cached by look)
 
-export const railSprite = (side: -1 | 0 | 1) => spr(`rail:${side}`, railRows(side));
-export const sideSprite = () => spr('side', sideRows());
-export const bareRailSprite = () => spr('bare', bareRailRows());
-export const postSprite = () => spr('post', postRows());
-export const gatepostSprite = () => spr('gatepost', gatepostRows());
-export const beamSprite = (claimed: boolean) => spr(`beam:${+claimed}`, beamRows(claimed));
-export const brambleSprite = (v: number) => spr(`bramble:${v & 1}`, brambleRows(v & 1));
-export const thicketSprite = (w: number) => spr(`thicket:${w}`, thicketRows(w));
-export const stakeSignSprite = () => spr('stakesign', stakeSignRows());
-export const pegSprite = (w: number) => spr(`pegs:${w}`, pegRows(w));
-export const lumberSprite = () => spr('lumber', lumberRows());
-export const woodpileSprite = () => spr('woodpile', woodpileRows());
-export const fireSprite = (f: number) => spr(`fire:${f & 1}`, fireRows(f & 1));
+export const railSprite = (side: -1 | 0 | 1) => spr(`rail:${side}`, () => railRows(side));
+export const sideSprite = () => spr('side', () => sideRows());
+export const bareRailSprite = () => spr('bare', () => bareRailRows());
+export const postSprite = () => spr('post', () => postRows());
+export const gatepostSprite = () => spr('gatepost', () => gatepostRows());
+export const beamSprite = (claimed: boolean) => spr(`beam:${+claimed}`, () => beamRows(claimed));
+export const brambleSprite = (v: number) => spr(`bramble:${v & 1}`, () => brambleRows(v & 1));
+export const thicketSprite = (w: number) => spr(`thicket:${w}`, () => thicketRows(w));
+export const stakeSignSprite = () => spr('stakesign', () => stakeSignRows());
+export const pegSprite = (w: number) => spr(`pegs:${w}`, () => pegRows(w));
+export const lumberSprite = () => spr('lumber', () => lumberRows());
+export const woodpileSprite = () => spr('woodpile', () => woodpileRows());
+export const fireSprite = (f: number) => spr(`fire:${f & 1}`, () => fireRows(f & 1));
 export function structSprite(id: HomeStructId, lv: number, stocked: boolean, frame: number, mounts: TrophyId[]): HTMLCanvasElement {
   switch (id) {
     case 'storehouse':
-      return spr(`store:${lv}`, storehouseRows(lv));
+      return spr(`store:${lv}`, () => storehouseRows(lv));
     case 'cottage':
-      return spr(`cottage:${lv}`, cottageRows(lv));
+      return spr(`cottage:${lv}`, () => cottageRows(lv));
     case 'smokehouse':
-      return spr(`smoke:${lv}:${+stocked}:${lv === 1 ? frame & 1 : 0}`, smokehouseRows(lv, stocked, frame));
+      return spr(`smoke:${lv}:${+stocked}:${lv === 1 ? frame & 1 : 0}`, () => smokehouseRows(lv, stocked, frame));
     case 'trophywall':
-      return spr(`trophy:${lv}:${mounts.join(',')}`, trophyRows(lv, mounts));
+      return spr(`trophy:${lv}:${mounts.join(',')}`, () => trophyRows(lv, mounts));
   }
 }
 

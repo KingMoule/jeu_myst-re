@@ -1417,3 +1417,11 @@
   together and walk it in a column.
 - Runtime-only (no save change); offline catch-up is a cheap coarse count on its own RNG; simhash catch-up unchanged;
   live cost ~0.2 ms a frame. tests/roadcamps.test.ts (23).
+
+## vNEXT — 2026-12-15 — Performance: Perf 3g, lazy sprite rows (local session)
+- Owner priority 3. A profile after the last content releases showed the busy town at 41.4 fps (`--cpu 4`), down from
+  ~51, with `thicketRows` (the croft's thickets before the claim) high in the list: `spr(key, thicketRows(w))` built
+  the pixel rows on every call, before the cache lookup. The same pattern was in the stockade's stakes and lintel, the
+  caravan, road-camp fires and rings, and the Hollow Stair's steps, arch and menhirs. `fromMatrix` now also takes a
+  rows builder (as it already took a palette builder) that only runs on a miss, and those callers pass one.
+  Busy scene: 46 fps, render 17.4 ms (was 18.6); identical pixels.

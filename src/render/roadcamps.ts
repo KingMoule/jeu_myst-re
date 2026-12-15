@@ -33,10 +33,10 @@ export function ringRows(lit: 'laid' | 'cold'): string[] {
 }
 
 export function campfireSprite(frame: number): HTMLCanvasElement {
-  return fromMatrix(`prop:campfire:${frame & 1}`, campfireRows(frame), FIRE_PAL);
+  return fromMatrix(`prop:campfire:${frame & 1}`, () => campfireRows(frame), FIRE_PAL);
 }
 export function ringSprite(kind: 'laid' | 'cold'): HTMLCanvasElement {
-  return fromMatrix(`prop:campring:${kind}`, ringRows(kind), FIRE_PAL);
+  return fromMatrix(`prop:campring:${kind}`, () => ringRows(kind), FIRE_PAL);
 }
 
 /** Sitting cross-legged on a bedroll (front view, three pixels shorter than standing). */

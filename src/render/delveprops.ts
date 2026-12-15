@@ -85,7 +85,7 @@ export function stepRows(i: number, tread: number): string[] {
   return rows;
 }
 const STEP_PAL = { C: '#8a8174', c: '#625b52', T: '#948a7d', t: '#80776b', E: '#857b6e', r: '#6a6258', j: '#4f4942' };
-export const stepSprite = (i: number, tread: number) => fromMatrix(`delve:step:${i}:${tread}`, stepRows(i, tread), STEP_PAL);
+export const stepSprite = (i: number, tread: number) => fromMatrix(`delve:step:${i}:${tread}`, () => stepRows(i, tread), STEP_PAL);
 /** Where step `i` stands (its feet), from the stair's foot at `y0`: each a step's depth further back. */
 export const stepY = (y0: number, i: number) => y0 - i * STEP_DEPTH;
 
@@ -132,7 +132,7 @@ export function archRows(): string[] {
 }
 /** `open`: the warden is dead and the rune burns bright; sealed it smoulders. */
 export const archSprite = (open: boolean) =>
-  fromMatrix(`delve:arch:${open ? 1 : 0}`, archRows(), {
+  fromMatrix(`delve:arch:${open ? 1 : 0}`, archRows, {
     S: '#857c70',
     s: '#665f56',
     D: '#57514a',
@@ -166,4 +166,4 @@ export function menhirRows(h: number, lean: number): string[] {
   return rows;
 }
 export const menhirSprite = (h: number, lean: number) =>
-  fromMatrix(`delve:menhir:${h}:${lean}`, menhirRows(h, lean), { L: '#958c80', m: '#7d756a', D: '#5e574e', R: '#9a8fd6' });
+  fromMatrix(`delve:menhir:${h}:${lean}`, () => menhirRows(h, lean), { L: '#958c80', m: '#7d756a', D: '#5e574e', R: '#9a8fd6' });

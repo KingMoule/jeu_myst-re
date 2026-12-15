@@ -63,7 +63,7 @@ export function stakeRows(v: number): string[] {
 }
 
 export function stakeSprite(v: number): HTMLCanvasElement {
-  return fromMatrix(`prop:stake:${v}`, stakeRows(v), STAKE_PAL);
+  return fromMatrix(`prop:stake:${v}`, () => stakeRows(v), STAKE_PAL);
 }
 
 /**
@@ -92,7 +92,7 @@ export function lintelRows(): string[] {
 }
 
 export function lintelSprite(): HTMLCanvasElement {
-  return fromMatrix('prop:lintel', lintelRows(), { ...STAKE_PAL, b: '#b8935e', k: '#3a2818' });
+  return fromMatrix('prop:lintel', lintelRows, { ...STAKE_PAL, b: '#b8935e', k: '#3a2818' });
 }
 
 /** The watchfire: logs crossed on a ring of stones, two flicker frames. */
@@ -105,5 +105,5 @@ export const FIRE_LIGHT_H = 0.45;
 
 export function watchfireSprite(frame: number): HTMLCanvasElement {
   const f = frame & 1;
-  return fromMatrix(`prop:watchfire:${f}`, [...FIRE[f], ...FIRE_BASE], { f: '#ff8a2a', F: '#ffc04a', W: '#fff2c8', L: '#7c5e3c', l: '#543e28', s: '#5e5a54', S: '#86827a' });
+  return fromMatrix(`prop:watchfire:${f}`, () => [...FIRE[f], ...FIRE_BASE], { f: '#ff8a2a', F: '#ffc04a', W: '#fff2c8', L: '#7c5e3c', l: '#543e28', s: '#5e5a54', S: '#86827a' });
 }
