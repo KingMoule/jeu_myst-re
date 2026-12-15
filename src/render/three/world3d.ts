@@ -1248,12 +1248,12 @@ export class World3D {
 
   /**
    * A sprite standing at (x, y) (its feet), as a voxel model. `tint` multiplies its colours (values > 1 brighten:
-   * hit flashes, elite glows).
+   * hit flashes, elite glows). `h`: floating that high over the ground (tiles as seen on screen).
    */
-  sprite(spr: HTMLCanvasElement, x: number, y: number, scale = 1, alpha = 1, tint?: THREE.Color, opts?: VoxelOpts) {
+  sprite(spr: HTMLCanvasElement, x: number, y: number, scale = 1, alpha = 1, tint?: THREE.Color, opts?: VoxelOpts, h = 0) {
     if (!spr.width || !spr.height) return;
     const geo = voxelGeometry(spr, opts);
-    this.v.set(x, this.groundAt(x, y), y);
+    this.v.set(x, this.groundAt(x, y) + h * VS, y);
     this.sc.set(scale, scale * VS, scale);
     this.m4.compose(this.v, this.q, this.sc);
     if (alpha < 0.98) return this.ghost(geo, alpha, tint);

@@ -26,7 +26,8 @@ import { drawFlourish } from './flourish';
 import { Color } from 'three';
 import { World3D, windAt, type Host3D } from './three/world3d';
 import { PX, type VoxelOpts } from './three/voxel';
-import { VS } from './three/consts';
+import { PITCH, VS } from './three/consts';
+import { hoverLift, hoverShade, shadeDisc, TREE_SHADE, type Shade } from './groundshade';
 import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
@@ -805,6 +806,7 @@ export class Renderer implements Host3D {
   render(dt: number) {
     const g = this.g;
     const ctx = this.ctx;
+    this.shades.length = 0; // (a frame that threw midway never flushed its own)
     this.t += dt;
     this.flap += dt * (1.2 + 2.6 * windAt(this.t));
     this.frameDt = dt;
@@ -1149,6 +1151,7 @@ export class Renderer implements Host3D {
     vg.addColorStop(1, 'rgba(0,0,0,0.45)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, cw, ch);
+    this.flushShades();
     three?.end();
     // low health: a slow red heartbeat creeping in from the screen edges (eased in, never a hard flash)
     const hpPct = Math.max(0, g.p.hp / g.stats.maxHp);
@@ -1229,8 +1232,8 @@ export class Renderer implements Host3D {
     ctx.restore();
   }
 
-  /** `tint` (3D only) multiplies the model's colours: above 1 it glows (hit flash). */
-  private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color, vox?: VoxelOpts) {
+  /** `tint` (3D only) multiplies the model's colours: above 1 it glows (hit flash). `lift`: off the ground (tiles). */
+  private drawSprite(spr: HTMLCanvasElement, x: number, y: number, scaleMul = 1, alpha = 1, tint?: Color, vox?: VoxelOpts, lift = 0) {
     if (this.three) {
       if (this.hl > 0) {
         // brighten towards the kind's hue (reused colour: no allocation per frame)
@@ -1239,11 +1242,11 @@ export class Renderer implements Host3D {
         if (tint) c.multiply(tint);
         tint = c;
       }
-      return this.three.sprite(spr, x, y, scaleMul, alpha, tint, vox);
+      return this.three.sprite(spr, x, y, scaleMul, alpha, tint, vox, lift);
     }
     const ctx = this.ctx;
     const z = this.zoom * scaleMul;
-    const [sx, sy] = this.worldToScreen(x, y);
+    const [sx, sy] = this.worldToScreen(x, y, lift);
     const w = spr.width * z;
     const h = spr.height * z;
     if (alpha !== 1) ctx.globalAlpha = alpha;
@@ -1307,6 +1310,34 @@ export class Renderer implements Host3D {
   /** The highlight strength for `o` this frame: a gentle pulse when it is under the cursor. */
   private hlFor(o: object): number {
     return o === this.hot ? 0.26 + Math.sin(this.t * 5) * 0.08 : 0;
+  }
+
+  private shadeTmp: Shade = { rx: 0, ry: 0, a: 0 };
+  /** 3D: contact shades queued this frame, 5 numbers each (x, y, rx, ry, strength); see flushShades. */
+  private shades: number[] = [];
+  /** 3D: a soft contact shade on the ground around (x, y) this frame (groundshade.ts). */
+  private groundShade(x: number, y: number, sh: Shade) {
+    if (this.three && sh.a > 0.01) this.shades.push(x, y, sh.rx, sh.ry, sh.a);
+  }
+  /** Draw the queued contact shades in one go, beneath every ground mark of the frame (rings keep their colour). */
+  private flushShades() {
+    const q = this.shades;
+    if (!q.length) return;
+    this.onGround((ctx, s) => {
+      const disc = shadeDisc();
+      const sq = s * Math.sin(PITCH);
+      ctx.globalCompositeOperation = 'destination-over';
+      for (let i = 0; i < q.length; i += 5) {
+        const [sx, sy] = this.worldToScreen(q[i], q[i + 1]);
+        const w = q[i + 2] * s;
+        const h = q[i + 3] * sq;
+        ctx.globalAlpha = q[i + 4];
+        ctx.drawImage(disc, sx - w, sy - h, w * 2, h * 2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    });
+    q.length = 0;
   }
 
   private shadow(x: number, y: number, r: number) {
@@ -1402,7 +1433,11 @@ export class Renderer implements Host3D {
       const [kind, leaf, trunk] = TREE_LOOK[n.def.id];
       this.shadow(cx, by - 0.1, 1.3);
       if (dep) this.drawSprite(treeSprite('stump', leaf, trunk), cx, by);
-      else this.drawSprite(treeSprite(kind, leaf, trunk), cx, by, 1.15, 1, undefined, kind === 'oak' ? SWAY_TREE : SWAY_PINE);
+      else {
+        // 3D: the crown keeps the sky off the ground around the trunk (felled trees take their shade with them)
+        this.groundShade(cx, by - 0.05, TREE_SHADE);
+        this.drawSprite(treeSprite(kind, leaf, trunk), cx, by, 1.15, 1, undefined, kind === 'oak' ? SWAY_TREE : SWAY_PINE);
+      }
     } else if (n.def.skill === 'herbalism') {
       const [shape, leaf, flower] = HERB_LOOK[n.def.id] ?? HERB_LOOK.herb_dawnpetal;
       // in 3D the herb bends in the wind (vertex sway); classic 2D nudges the whole sprite
@@ -1967,7 +2002,9 @@ export class Renderer implements Host3D {
     // hit-stop: a monster reeling from a crit holds its pose for a beat
     const frame = frozen ? 0 : Math.floor(this.t * 4 + m.id) % 2;
     this.shadow(m.x, m.y, m.size);
-    const bob = m.def.shape === 'wraith' && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
+    // a wraith floats: in 3D it hovers over a soft shade on the ground, classic 2D bobs it up and down the screen
+    const lift = this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0;
+    const bob = !this.three && m.def.shape === 'wraith' && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     const spr = monsterSprite(m.def.shape, m.color, m.accent, frame, m.face < 0);
     if (burrowed(m)) {
       // underground: only a small, dark mound of churned earth moving after its quarry
@@ -1991,7 +2028,8 @@ export class Renderer implements Host3D {
     const tint = !this.three ? undefined : m.flash > 0 ? FLASH : m.elite ? new Color(1, 1, 1).lerp(new Color(m.elite.color), 0.3).multiplyScalar(1.25) : undefined;
     const [lx, ly] = frozen ? [0, 0] : this.monsterLunge(m);
     this.hl = this.hlFor(m);
-    this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, m.size, 1, tint);
+    if (lift > 0) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, hoverShade(lift, m.size, this.shadeTmp));
+    this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, m.size, 1, tint, undefined, lift);
     this.seen(m, spr, kx);
     this.hl = 0;
     if (m.mendCast !== undefined) this.mendChannel(m);
