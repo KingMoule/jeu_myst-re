@@ -6,6 +6,7 @@ import { OUTPOST_NAME, OUTPOST_SHORT } from '../data/outpost';
 import { CAMP_COLOR, CAMP_DOING, CAMP_LINES, CAMP_MEAL_NOTE, CAMP_REST_NOTE, ROAD_NAME, STOCKADE_ROAD } from '../data/roadcamps';
 import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
 import { campAid } from './allies';
+import { TALE_AFTER, TALE_RANGE, campTale } from './camptales';
 import { RIVAL, adjustBond, affinity } from './bonds';
 import type { Game, Monster } from './game';
 import { addMat, canAddMat } from './inventory';
@@ -225,6 +226,9 @@ export interface RoadCamp {
   lastFoe: Monster | null;
   fought: Set<string>;
   raids: number;
+  /** Camp tales (camptales.ts): seconds the player has stood close to this fire, and whether a tale was told here. */
+  nearT?: number;
+  told?: boolean;
 }
 
 interface Group {
@@ -725,6 +729,14 @@ function withPlayer(g: Game, rt: CampRuntime, camp: RoadCamp, members: AgentStat
   const d = dist(g.p.x, g.p.y, camp.x, camp.y);
   if (d > GREET_RANGE) return;
   const settled = members.filter((a) => a.task.kind === 'idle' && !g.sim.rt.get(a.id)?.path.length);
+  // a traveller's tale from someone still sitting up (camptales.ts), once per camp, after the greeting
+  if (!camp.told && d <= TALE_RANGE) {
+    camp.nearT = (camp.nearT ?? 0) + 1;
+    if (camp.nearT >= TALE_AFTER) {
+      const awake = settled.filter((a) => campPose(g, a)?.kind === 'sit');
+      if (awake.length && campTale(g, camp.x, camp.y, awake)) camp.told = true;
+    }
+  }
   if (!camp.greeted && settled.length) {
     camp.greeted = true;
     let best: AgentState | null = null;
@@ -992,6 +1004,27 @@ export function campPose(g: Game, a: AgentState): CampPose | null {
   const rank = camp.members.indexOf(a.id);
   if (rank === 0 || g.now - camp.lit < SETTLE || (rank === 1 && camp.members.length > 2)) return { kind: 'sit', face };
   return { kind: 'lie', face };
+}
+
+/**
+ * How many lie asleep at `a`'s fire, when `a` is the first one sitting up there (the one whose tag speaks for the
+ * sleepers); 0 otherwise.
+ */
+export function campSleepers(g: Game, a: AgentState): number {
+  if (a.task.ref !== ROADCAMP_REF) return 0;
+  const rt = RUNTIME.get(g);
+  const camp = rt && campAt(rt, a.task.tx);
+  if (!camp) return 0;
+  let first: string | null = null;
+  let n = 0;
+  for (const id of camp.members) {
+    const b = g.sim.byId(id);
+    const pose = b && campPose(g, b);
+    if (!pose) continue;
+    if (pose.kind === 'lie') n++;
+    else first ??= id;
+  }
+  return first === a.id ? n : 0;
 }
 
 /** What the profile and the hover tag say a camper or a road companion is doing, or null. */

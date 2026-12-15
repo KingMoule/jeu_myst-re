@@ -202,7 +202,9 @@ import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
 import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
 import { drawRoadCampGround, poseSprite, roadCampDrawables } from './roadcamps';
-import { campPose, coldRings, roadCampDoing, roadCamps, type CampPose } from '../game/roadcamps';
+import { campPose, campSleepers, coldRings, roadCampDoing, roadCamps, type CampPose } from '../game/roadcamps';
+import { talePin } from '../game/camptales';
+import { TALE_COLOR, TALE_PIN_PREFIX } from '../data/camptales';
 import { CROFT_NAME } from '../data/homestead';
 import { travelPurpose } from '../game/travel';
 import { activeCaravan, caravanLabel, caravanTelegraph, type Caravan } from '../game/caravans';
@@ -1060,6 +1062,39 @@ export class Renderer implements Host3D {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#f0e6c8';
         ctx.fillText(CROFT_NAME, px, py - r - 4);
+      }
+    }
+    // a spot a camp tale pointed at (camptales.ts): a small pulsing parchment diamond with a dark heart, named on the full map
+    const tp = g.delve ? null : talePin(g);
+    if (tp) {
+      const px = (tp.x - sx) * k;
+      const py = (tp.y - sy) * k;
+      const r = (full ? 6 : 4) * (0.9 + 0.12 * Math.sin(this.t * 4));
+      ctx.fillStyle = TALE_COLOR;
+      ctx.strokeStyle = 'rgba(20,14,10,0.9)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px, py - r);
+      ctx.lineTo(px + r, py);
+      ctx.lineTo(px, py + r);
+      ctx.lineTo(px - r, py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(60,40,20,0.95)';
+      ctx.fillRect(px - 1, py - 1, 2, 2);
+      if (full) {
+        ctx.save();
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(20,14,10,0.8)';
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        const lbl = TALE_PIN_PREFIX + tp.label;
+        ctx.strokeText(lbl, px, py - r - 3);
+        ctx.fillStyle = TALE_COLOR;
+        ctx.fillText(lbl, px, py - r - 3);
+        ctx.restore();
       }
     }
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
@@ -2565,8 +2600,15 @@ export class Renderer implements Host3D {
     if (g.s.settings.showNames) {
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       const hv = this.hover;
-      const doing = hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.3 - hv.wy) < 0.8 ? roadCampDoing(g, a) : null;
-      this.nameTag(a.x, a.y - (lie ? 0.6 : 1.0), (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', doing ?? undefined, 'a' + a.id, 0, this.roleGlyph(a.id));
+      const hovered = !!hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.3 - hv.wy) < 0.8;
+      const doing = hovered ? roadCampDoing(g, a) : null;
+      // sleepers keep their names to themselves (a crowded camp's tags piled up): they show on hover, or for party
+      // members; whoever sits up by the fire carries "N asleep" under their own name instead
+      if (!lie || hovered || pc) {
+        const asleep = !lie && !doing ? campSleepers(g, a) : 0;
+        const sub = doing ?? (asleep ? `${asleep} asleep by the fire` : undefined);
+        this.nameTag(a.x, a.y - (lie ? 0.6 : 1.0), (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', sub, 'a' + a.id, 0, this.roleGlyph(a.id));
+      }
     }
     const maxHp = g.sim.stats(a).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - (lie ? 0.48 : 0.86), a.hp / maxHp, 0.7, '#4c4');

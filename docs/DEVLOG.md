@@ -1465,3 +1465,12 @@
 - tests/qa-recent2.test.ts: Evasion in combat (player and adventurers), bag packs to 72 slots across save/load,
   a caravan and road camps through mid-session and 2-day catch-ups with gold still balanced, long runs on walkable
   ground (leapers and swoopers in the air excepted). The old "troll on unwalkable tiles" note did not come back.
+## v0.136.0 — 2026-12-15 — Content: Adventurers × map 3, camp tales (cloud session)
+- Owner priority 4 (adventurers interacting with the map). By a lit road camp, a camper sitting up tells the player a
+  rumour drawn from real recent events: an open rift, the last world boss kill, adventurers' deeds of the last 3 hours
+  (elites slain, camps cleared, caravans plundered or brought home, relics, fires held, great finds, deaths) or a price
+  spike on the post. One tale per camp, a realm-wide pause between tales, never the same news twice, never one's own.
+- Tales about a place give a direction and set a temporary "Rumour" pin on the map (cleared on arrival); on quiet
+  nights a camper points at the nearest ruins or stone ring. Sleeping campers no longer wear name tags (hover shows
+  them); the one on watch shows "N asleep by the fire". No croft campsites: no road reaches it and the ground is inside
+  the town's no-camp ring. Runtime-only, no save change. tests/camptales.test.ts (7).
