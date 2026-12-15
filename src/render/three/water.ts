@@ -101,6 +101,51 @@ export function shoreField(tile: TileAt, w: number, h: number, res = SHORE_RES):
   return out;
 }
 
+/** Zones whose water is murky (the water shader tints it toward a dark, weedy green): the Mirefen. */
+export const MURKY_ZONES: readonly number[] = [2];
+
+/**
+ * The water shader's field (an RG texture, `res` texels per tile): R is the shore field (depth), G how murky the water
+ * is there (255 in a murky zone, 0 elsewhere; the texture's filtering blends the two where zones meet).
+ */
+/** Tiles each way a murky zone's tint fades over. */
+export const MURK_BLUR = 3;
+
+/** A box blur of a w×h field along x (`horiz`) or y, `r` cells each way (the edge cells repeat). */
+function boxBlur(src: Float32Array, w: number, h: number, r: number, horiz: boolean): Float32Array {
+  const out = new Float32Array(src.length);
+  const n = 2 * r + 1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let sum = 0;
+      for (let k = -r; k <= r; k++) {
+        const xx = horiz ? Math.min(w - 1, Math.max(0, x + k)) : x;
+        const yy = horiz ? y : Math.min(h - 1, Math.max(0, y + k));
+        sum += src[yy * w + xx];
+      }
+      out[y * w + x] = sum / n;
+    }
+  return out;
+}
+
+export function waterField(tile: TileAt, zoneAt: (x: number, y: number) => number, w: number, h: number, res = SHORE_RES): Uint8Array {
+  const depth = shoreField(tile, w, h, res);
+  const out = new Uint8Array(depth.length * 2);
+  for (let i = 0; i < depth.length; i++) out[i * 2] = depth[i];
+  // murk per tile, blurred over MURK_BLUR tiles each way so a zone's edge fades instead of stepping
+  const m = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = MURKY_ZONES.includes(zoneAt(x, y)) ? 1 : 0;
+  const blurred = boxBlur(boxBlur(m, w, h, MURK_BLUR, true), w, h, MURK_BLUR, false);
+  const W = w * res;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const g = Math.round(blurred[y * w + x] * 255);
+      if (!g) continue;
+      for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) out[((y * res + j) * W + x * res + i) * 2 + 1] = g;
+    }
+  return out;
+}
+
 export interface LavaPool {
   /** Centre of the pool (world units). */
   x: number;

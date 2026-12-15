@@ -20,7 +20,7 @@ import { SwingTrails } from './trails';
 import { GrassTufts, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftZoomK } from './grass';
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
-import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, shoreField, ticks, WATER_Y, type LavaPool } from './water';
+import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, type LavaPool } from './water';
 import { frostOn, frostStep, frostTarget, GROUND_LIFT, RAIN_LIFE, RAIN_SPAN_X, RAIN_SPAN_Y, rainOn, rainRingRate, WADE_WATER, wadeKind, WAKES, wakeRate } from './weather';
 
 /** Lamps and braziers that get a real light (the nearest to the view centre); the rest only glow. */
@@ -348,7 +348,39 @@ const FOAM_DECL = `
 uniform sampler2D uShore;
 uniform vec2 uShoreSize;
 uniform vec2 uFoam; // strength (0 = off), time
+uniform vec3 uShallow;
+uniform vec3 uDeep;
+uniform vec3 uMurkShallow;
+uniform vec3 uMurkDeep;
+uniform vec2 uWaterOn; // 1 once the shore field is built, night (0..1)
 varying vec2 vShoreP;
+`;
+/**
+ * The water's own colour (Water 2): from a light, clear teal over the shallows to a deep, nearly opaque blue, read from
+ * the shore field, so the blocky ground under deep water no longer shows through. On the art's pixel grid: slow swell
+ * bands in steps, and short light dashes that glint here and there (the 2D water's highlights).
+ */
+const WATER_FRAG = `
+float wDeep = 1.0;
+float wMurk = 0.0;
+vec2 wp = (floor(vShoreP * 16.0) + 0.5) / 16.0;
+if (uWaterOn.x > 0.5) {
+  vec2 wf = texture2D(uShore, wp / uShoreSize).rg;
+  wDeep = smoothstep(0.0, 1.0, wf.r);
+  wMurk = wf.g;
+}
+{
+  float wt = uFoam.y;
+  vec3 wc = mix(mix(uShallow, uMurkShallow, wMurk), mix(uDeep, uMurkDeep, wMurk), wDeep);
+  float swell = sin(wp.y * 2.3 + sin(wp.x * 0.7 + wt * 0.35) * 1.4 + wt * 0.5);
+  wc *= 1.0 + 0.07 * floor(swell * 1.5 + 0.5) / 1.5 * wDeep;
+  vec2 dash = floor(vec2(wp.x * 16.0 / 3.0, wp.y * 16.0));
+  float seed = fract(sin(dot(dash, vec2(12.9898, 78.233))) * 43758.5453);
+  float ph = fract(wt * 0.15 + seed * 7.0);
+  float glint = step(0.975, seed) * smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.22, 0.36, ph)) * smoothstep(0.3, 0.7, wDeep) * (1.0 - 0.7 * wMurk);
+  diffuseColor.rgb = mix(wc, vec3(0.75, 0.86, 1.0), glint * 0.5) * (1.0 - 0.5 * uWaterOn.y); // the moon's blue light would light it up
+  diffuseColor.a = mix(0.55 + 0.2 * wMurk, 0.9, wDeep);
+}
 `;
 const FOAM_FRAG = `
 float shoreFoam = 0.0;
@@ -374,7 +406,7 @@ function addFoam(mat: THREE.MeshStandardMaterial, u: Record<string, THREE.IUnifo
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShoreP = (modelMatrix * vec4(transformed, 1.0)).xz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FOAM_DECL)
-      .replace('#include <color_fragment>', '#include <color_fragment>\n' + FOAM_FRAG)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + WATER_FRAG + FOAM_FRAG)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, shoreFoam);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - shoreFoam;');
   };
@@ -549,7 +581,16 @@ export class World3D {
   private waterTex: THREE.CanvasTexture;
   /** The shore field of the world the foam was built for (water.ts), and the water shader's foam uniforms. */
   private shore: { world: World; tex: THREE.DataTexture } | null = null;
-  private foamU = { uShore: { value: null as THREE.Texture | null }, uShoreSize: { value: new THREE.Vector2(MAP_W, MAP_H) }, uFoam: { value: new THREE.Vector2() } };
+  private foamU = {
+    uShore: { value: null as THREE.Texture | null },
+    uShoreSize: { value: new THREE.Vector2(MAP_W, MAP_H) },
+    uFoam: { value: new THREE.Vector2() },
+    uShallow: { value: new THREE.Color('#4f9ea6') },
+    uDeep: { value: new THREE.Color('#1b4678') },
+    uMurkShallow: { value: new THREE.Color('#62794a') },
+    uMurkDeep: { value: new THREE.Color('#24463c') },
+    uWaterOn: { value: new THREE.Vector2() },
+  };
   /** Lava: glowing ground (shared by every lava chunk's shader), warm lights over the pools near the view, embers. */
   private lavaU = { uLava: { value: new THREE.Vector2(0, 1) } };
   /** The Stillwhite's frost on the grass (0..1, fading with the season; -1 until a season is known), shared by the
@@ -715,12 +756,12 @@ export class World3D {
       color: '#2a6aa2',
       transparent: true,
       opacity: 0.62,
-      roughness: 0.08,
+      roughness: 0.25,
       metalness: 0.15,
       envMap: skyEnvironment(this.gl),
       envMapIntensity: 0.9,
       normalMap: this.waterTex,
-      normalScale: new THREE.Vector2(0.35, 0.35),
+      normalScale: new THREE.Vector2(0.25, 0.25),
       depthWrite: false,
     });
     this.water = new THREE.Mesh(new THREE.PlaneGeometry(MAP_W + 300, MAP_H + 300), wm);
@@ -887,7 +928,8 @@ export class World3D {
     // shore foam (off at the lowest quality); the sky in the water dims after dark; lava glows brighter at night
     const night = day?.night ?? 0;
     this.foamU.uFoam.value.set(this.shore && this.quality >= 1 ? 1 - 0.45 * night : 0, this.time); // softer by moonlight
-    (this.water.material as THREE.MeshStandardMaterial).envMapIntensity = 0.9 * (1 - 0.7 * night);
+    this.foamU.uWaterOn.value.y = night;
+    (this.water.material as THREE.MeshStandardMaterial).envMapIntensity = 0.5 * (1 - 0.7 * night);
     this.lavaU.uLava.value.set(this.time, 0.7 + 0.8 * night);
     this.glowU.uGlowK.value = this.delve ? 0.6 : 0.3 + 0.4 * night;
     this.windU.uWind.value.set(this.time, windAt(this.time));
@@ -1228,12 +1270,14 @@ export class World3D {
     const w = this.world;
     if (!w) return;
     this.shore?.tex.dispose();
-    const tex = new THREE.DataTexture(shoreField((x, y) => w.tile(x, y), MAP_W, MAP_H), MAP_W * SHORE_RES, MAP_H * SHORE_RES, THREE.RedFormat);
+    const field = waterField((x, y) => w.tile(x, y), (x, y) => w.zoneAt(x, y), MAP_W, MAP_H);
+    const tex = new THREE.DataTexture(field, MAP_W * SHORE_RES, MAP_H * SHORE_RES, THREE.RGFormat);
     tex.minFilter = tex.magFilter = THREE.LinearFilter;
     tex.unpackAlignment = 1;
     tex.needsUpdate = true;
     this.shore = { world: w, tex };
     this.foamU.uShore.value = tex;
+    this.foamU.uWaterOn.value.x = 1;
   }
 
   /** A terrain chunk's mesh, and its blocks' triangles (positions) for the shadow casters, if it has any. */
