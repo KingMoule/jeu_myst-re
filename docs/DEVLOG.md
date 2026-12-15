@@ -926,7 +926,7 @@
   (`three/grass.ts`). None at quality 0, fewer at 1. Cost in the wild: +1 call, about 0.02 ms a frame. Classic 2D
   unchanged.
 
-## vNEXT — 2026-12-14 — Map: landmarks 2 (local session)
+## v0.90.0 — 2026-12-14 — Map: landmarks 2 (local session)
 - Standing stones hum after dusk: a pale pulsing glow overlay on each stone (`lanternGlow` ramp) and, in 3D, motes
   drifting up from their feet (`STONE_MOTES`, scaled by `moteRate(quality)`).
 - Hovering a signpost (nothing clickable under the cursor) shows two badges: the arrow home to Brindlehollow and the
