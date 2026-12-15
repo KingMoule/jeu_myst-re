@@ -10,6 +10,7 @@ import { clamp, dist } from '../core/util';
 import { MAT } from '../data/items';
 import { levelForXp } from '../data/skills';
 import { adjustBond, affinity, FRIEND, RIVAL } from './bonds';
+import { sidestep } from './behaviors';
 import { depthLevel, delveEntrance, DELVE_NAME, type DelveRun } from './dungeon';
 import type { Game, Monster, Ref } from './game';
 import type { AgentState } from './state';
@@ -324,7 +325,8 @@ export function alliesTick(g: Game, dt: number) {
       }
       al.target = best;
     }
-    const speed = 4.2 * (1 + (st?.moveSpeed ?? 0) / 100) * dt;
+    const pace = 4.2 * (1 + (st?.moveSpeed ?? 0) / 100);
+    const speed = pace * dt;
     const step = (tx: number, ty: number) => {
       const d = dist(al.x, al.y, tx, ty);
       if (d < 0.05) return;
@@ -336,7 +338,9 @@ export function alliesTick(g: Game, dt: number) {
     if (al.target) {
       const m = al.target;
       const reach = (st?.range ?? 1) + 0.3 + m.size * 0.3;
-      if (dist(al.x, al.y, m.x, m.y) > reach) step(m.x, m.y);
+      // out of a leaper's mark, off a scorcher's embers (behaviors.ts)
+      if (sidestep(g, al, pace, dt)) al.moving = true;
+      else if (dist(al.x, al.y, m.x, m.y) > reach) step(m.x, m.y);
       else if (al.timer <= 0 && st) {
         al.timer = st.atkInterval;
         al.face = Math.sign(m.x - al.x) || al.face;

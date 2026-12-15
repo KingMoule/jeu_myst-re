@@ -1,5 +1,6 @@
 import { dist } from '../core/util';
-import type { Game, Monster, Ref } from './game';
+import { eliteOnHit } from './elites';
+import type { Ember, Game, Monster, Ref } from './game';
 
 /**
  * Monster behaviours (MonsterDef.behavior), all runtime only:
@@ -13,6 +14,14 @@ import type { Game, Monster, Ref } from './game';
  *   channel. Killing (or harrying) the mender first pays.
  * - burrow: when its quarry stands off, or once when badly hurt, it dives underground (cannot be struck), tunnels
  *   after its target and bursts out with a strike. Never longer than BURROW_TIME, so no fight stalls.
+ * - leap (Monsters 5.0): every LEAP_CD in a fight it marks the spot where its quarry stands (a ring on the ground) and
+ *   crouches for LEAP_WIND, then crashes down there: everyone inside the ring takes LEAP_MUL of a blow. Step out of
+ *   the ring; if it lands on nobody it is winded for WINDED_TIME (no swings, blows land for WINDED_MUL).
+ * - scorch (Monsters 5.0): in a fight it leaves embers behind it as it moves; an ember glows harmlessly for
+ *   EMBER_KINDLE, then burns whoever stands in it (EMBER_MUL of a blow every EMBER_TICK) until EMBER_LIFE. Every
+ *   DART_CD, right after a swing, it darts through its quarry to the far side, laying a line of embers under its feet:
+ *   step off before they catch. Its embers go out when it dies.
+ * Adventurers (and companions below) read the ground too: most step out of a mark or off embers (sidestep).
  */
 
 export const PACK_RANGE = 7;
@@ -36,6 +45,33 @@ export const BURROW_RANGE = 4.5;
 export const BURROW_HURT = 0.5;
 export const BURROW_MUL = 1.4;
 export const BURROW_SPEED = 2;
+export const LEAP_CD = 7;
+export const LEAP_FIRST = 1.5;
+export const LEAP_MAX = 7;
+export const LEAP_WIND = 1;
+export const LEAP_AIR = 0.45;
+export const LEAP_MUL = 1.6;
+export const LEAP_PEAK = 1.1;
+export const WINDED_TIME = 1.6;
+export const WINDED_MUL = 1.35;
+export const EMBER_STEP = 0.5;
+export const EMBER_R = 0.45;
+export const EMBER_KINDLE = 0.6;
+export const EMBER_LIFE = 3.6;
+export const EMBER_TICK = 0.5;
+export const EMBER_MUL = 0.3;
+export const EMBER_MAX = 14;
+export const DART_CD = 4.5;
+export const DART_FIRST = 1.5;
+/** A dart's pace: quick for its kind (tiles/s), never a blur nor a crawl. */
+export const dartSpeed = (m: Monster) => Math.max(3.5, Math.min(6, m.def.speed * 1.8));
+export const DART_MAX = 1.2;
+/** How far to the side of its quarry a dart passes (tiles): the embers still lie under its feet. */
+export const DART_SIDE = 0.25;
+/** Share of the marks and embers an adventurer notices in time (they step out); the rest catch them. */
+export const SIDESTEP_WITS = 0.75;
+/** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
+const LEASH = 13;
 
 /** Underground right now (cannot be struck or picked as a target). */
 export const burrowed = (m: Monster) => m.burrowUntil !== undefined;
@@ -54,6 +90,7 @@ export function guarding(g: Game, m: Monster, src?: Ref): boolean {
 /** Multiplier on a blow from `src` (hook from Game.hitMonster, before armour). 0 = the blow cannot land. */
 export function behaviorTakenMul(g: Game, m: Monster, src: Ref): number {
   if (burrowed(m)) return 0;
+  if (winded(g, m)) return WINDED_MUL;
   if (guarding(g, m, src)) {
     if (g.now >= (m.guardFxAt ?? 0)) {
       m.guardFxAt = g.now + 0.7;
@@ -68,6 +105,7 @@ export function behaviorTakenMul(g: Game, m: Monster, src: Ref): number {
 /** Hook from Game.updateMonsters right after the monster swings. */
 export function behaviorOnAttack(g: Game, m: Monster) {
   if (m.def.behavior === 'shield') m.guardOpenUntil = g.now + GUARD_OPEN;
+  else if (m.def.behavior === 'scorch' && m.dartAt !== undefined && g.now >= m.dartAt) startDart(g, m);
 }
 
 /** The most wounded kin a mender would tend (in a fight, under MEND_AT, within MEND_RANGE), or null. */
@@ -220,6 +258,8 @@ export function springAmbush(g: Game, m: Monster, ref: Ref) {
  */
 export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): boolean {
   const b = m.def.behavior;
+  if (b === 'leap') return leapTick(g, m);
+  if (b === 'scorch') return scorchTick(g, m, dt);
   if (b === 'mend') return mendTick(g, m);
   if (b === 'burrow') return burrowTick(g, m, dt);
   if (b === 'ambush') {
@@ -264,4 +304,332 @@ export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => b
     }
   }
   return false;
+}
+
+// ------------------------------------------------------------------ Monsters 5.0: hazards on the ground
+/** Monsters with a mark or embers on the ground, per world (the Hollow Stair's floors have their own). */
+const HAZARDS = new WeakMap<object, Set<Monster>>();
+const NONE: readonly Monster[] = [];
+let listed: { world: object; now: number; list: Monster[] } | null = null;
+
+function markHazard(g: Game, m: Monster) {
+  let s = HAZARDS.get(g.world);
+  if (!s) HAZARDS.set(g.world, (s = new Set()));
+  if (s.has(m)) return;
+  s.add(m);
+  listed = null;
+}
+
+const hasHazard = (m: Monster) => !m.dead && (m.leapOff !== undefined || !!m.embers?.length);
+
+/** The monsters of the current world with a leap mark or embers on the ground (cached for the moment). */
+export function hazardMonsters(g: Game): readonly Monster[] {
+  const s = HAZARDS.get(g.world);
+  if (!s || !s.size) return NONE;
+  if (listed && listed.world === g.world && listed.now === g.now) return listed.list;
+  const list: Monster[] = [];
+  for (const m of s) {
+    if (hasHazard(m)) list.push(m);
+    else s.delete(m);
+  }
+  listed = { world: g.world, now: g.now, list };
+  return list;
+}
+
+/**
+ * Everyone who could be standing in harm's way at (x, y) per `test`: the player, then the companions below or the
+ * online adventurers up top. Collected first: a blow may end the delve or someone's life.
+ */
+function victims(g: Game, test: (x: number, y: number) => boolean): Ref[] {
+  const out: Ref[] = [];
+  if (test(g.p.x, g.p.y)) out.push('player');
+  const run = g.delve;
+  if (run && g.world === run.floor.world) {
+    for (const al of run.allies ?? []) if (!al.down && test(al.x, al.y)) out.push(al.id);
+    return out;
+  }
+  for (const a of g.sim.agents) if (a.online && a.hp > 0 && test(a.x, a.y)) out.push(a.id);
+  return out;
+}
+
+// ---- leap
+/** The radius of a leaper's mark (tiles). */
+export const leapRadius = (m: Monster) => 0.9 + 0.35 * m.size;
+/** Crouched over its mark or in the air. */
+export const leaping = (m: Monster) => m.leapOff !== undefined;
+/** Catching its breath after a leap that hit nobody. */
+export const winded = (g: Game, m: Monster) => g.now < (m.windedUntil ?? 0);
+
+/** Is (x, y) inside a leap's mark right now? */
+export function inLeapMark(g: Game, x: number, y: number): boolean {
+  for (const m of hazardMonsters(g)) if (m.leapX !== undefined && dist(x, y, m.leapX, m.leapY!) <= leapRadius(m)) return true;
+  return false;
+}
+
+/** How far through its crouch a leaper is (0 just marked .. 1 takes off), or -1 when not crouching. */
+export function leapWindup(now: number, m: Monster): number {
+  if (m.leapOff === undefined || now >= m.leapOff) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.leapOff - now) / LEAP_WIND));
+}
+
+/** How high a leaper is (tiles) `now`: an arc over its flight, 0 on the ground. */
+export function leapHeight(now: number, m: Monster): number {
+  if (m.leapOff === undefined || now < m.leapOff) return 0;
+  const u = Math.min(1, (now - m.leapOff) / LEAP_AIR);
+  return 4 * u * (1 - u) * LEAP_PEAK;
+}
+
+function leapTick(g: Game, m: Monster): boolean {
+  const now = g.now;
+  if (m.leapOff !== undefined) {
+    if (now < m.leapOff) {
+      // crouched, eyes on the mark: no swing, no step
+      m.face = Math.sign(m.leapX! - m.x) || m.face;
+      return true;
+    }
+    if (m.leapFromX === undefined) {
+      m.leapFromX = m.x;
+      m.leapFromY = m.y;
+    }
+    const u = (now - m.leapOff) / LEAP_AIR;
+    if (u < 1) {
+      m.x = m.leapFromX + (m.leapX! - m.leapFromX) * u;
+      m.y = m.leapFromY! + (m.leapY! - m.leapFromY!) * u;
+      return true;
+    }
+    land(g, m);
+    return true;
+  }
+  if (winded(g, m)) return true;
+  if (!m.target) {
+    m.leapAt = undefined;
+    return false;
+  }
+  if (m.leapAt === undefined) {
+    m.leapAt = now + LEAP_FIRST;
+    return false;
+  }
+  if (now < m.leapAt) return false;
+  const t = g.posOf(m.target);
+  if (!t || dist(m.x, m.y, t.x, t.y) > LEAP_MAX || dist(t.x, t.y, m.homeX, m.homeY) > LEASH - 1 || g.world.inTown(t.x, t.y)) return false;
+  if (!g.world.walkable(Math.floor(t.x), Math.floor(t.y))) return false;
+  m.leapX = t.x;
+  m.leapY = t.y;
+  m.leapOff = now + LEAP_WIND;
+  m.leapFromX = m.leapFromY = undefined;
+  m.face = Math.sign(t.x - m.x) || m.face;
+  markHazard(g, m);
+  g.float(m.x, m.y - 0.9 * m.size, 'crouches…', '#ffb36a', false, true);
+  return true;
+}
+
+/** Crash down on the mark: everyone in the ring is struck; nobody there and it is winded. */
+function land(g: Game, m: Monster) {
+  m.x = m.leapX!;
+  m.y = m.leapY!;
+  m.leapOff = m.leapX = m.leapY = m.leapFromX = m.leapFromY = undefined;
+  m.leapAt = g.now + LEAP_CD * (m.elite?.atkMul ?? 1);
+  const r = leapRadius(m);
+  const dmg = m.dmg * LEAP_MUL;
+  const hit = victims(g, (x, y) => dist(x, y, m.x, m.y) <= r);
+  g.addFx('slam', m.x, m.y, r.toFixed(2));
+  for (const ref of hit) g.monsterStrike(m, ref, dmg);
+  if (hit.length) {
+    if (m.elite) eliteOnHit(m, dmg);
+    m.atkTimer = Math.max(m.atkTimer, 0.6);
+  } else {
+    m.windedUntil = g.now + WINDED_TIME;
+    m.atkTimer = Math.max(m.atkTimer, WINDED_TIME);
+    g.float(m.x, m.y - 0.9 * m.size, 'winded!', '#c8e0ff', false, true);
+  }
+}
+
+// ---- scorch
+/** Is this ember burning `now` (past its kindle, not yet out)? */
+export const emberBurning = (now: number, e: Ember) => now - e.at >= EMBER_KINDLE && now - e.at < EMBER_LIFE;
+
+/** Is (x, y) inside one of `m`'s burning embers? */
+export function burningAt(now: number, m: Monster, x: number, y: number): boolean {
+  for (const e of m.embers ?? []) if (emberBurning(now, e) && dist(x, y, e.x, e.y) <= EMBER_R) return true;
+  return false;
+}
+
+function layEmber(g: Game, m: Monster) {
+  m.emberX = m.x;
+  m.emberY = m.y;
+  if (g.world.inTown(m.x, m.y)) return;
+  const E = (m.embers ??= []);
+  E.push({ x: m.x, y: m.y, at: g.now });
+  if (E.length > EMBER_MAX) E.shift();
+  markHazard(g, m);
+}
+
+/** On the move in a fight: an ember every EMBER_STEP. */
+function trail(g: Game, m: Monster) {
+  if (m.emberX === undefined) {
+    m.emberX = m.x;
+    m.emberY = m.y;
+  } else if (dist(m.x, m.y, m.emberX, m.emberY!) >= EMBER_STEP) layEmber(g, m);
+}
+
+/** Embers die out; burning ones hurt whoever stands in them, every EMBER_TICK. */
+function burn(g: Game, m: Monster) {
+  const E = m.embers;
+  if (!E || !E.length) return;
+  const now = g.now;
+  let n = 0;
+  while (n < E.length && now - E[n].at >= EMBER_LIFE) n++;
+  if (n) E.splice(0, n);
+  if (!E.length) return;
+  markHazard(g, m);
+  // oldest first: if the oldest has not caught yet, none has
+  if (now - E[0].at < EMBER_KINDLE || now < (m.burnAt ?? 0)) return;
+  m.burnAt = now + EMBER_TICK;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const e of E) {
+    if (e.x < x0) x0 = e.x;
+    if (e.x > x1) x1 = e.x;
+    if (e.y < y0) y0 = e.y;
+    if (e.y > y1) y1 = e.y;
+  }
+  x0 -= EMBER_R;
+  y0 -= EMBER_R;
+  x1 += EMBER_R;
+  y1 += EMBER_R;
+  const hit = victims(g, (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && burningAt(now, m, x, y));
+  const dmg = m.dmg * EMBER_MUL;
+  for (const ref of hit) g.monsterStrike(m, ref, dmg, false);
+}
+
+/** Right after a swing: dash through the quarry to its far side (its own reach past it), a touch to one side. */
+function startDart(g: Game, m: Monster) {
+  m.dartAt = g.now + DART_CD * (m.elite?.atkMul ?? 1);
+  const t = m.target ? g.posOf(m.target) : null;
+  if (!t) return;
+  let dx = t.x - m.x;
+  let dy = t.y - m.y;
+  let d = Math.hypot(dx, dy);
+  if (d < 0.05) {
+    dx = m.face || 1;
+    dy = 0;
+    d = 1;
+  }
+  const ux = dx / d;
+  const uy = dy / d;
+  const past = 0.9 + m.size * 0.35;
+  const side = (m.id + Math.floor(g.now)) % 2 ? 1 : -1;
+  for (const s of [side, -side, 0]) {
+    const tx = t.x + ux * past - uy * DART_SIDE * s;
+    const ty = t.y + uy * past + ux * DART_SIDE * s;
+    if (!g.world.walkable(Math.floor(tx), Math.floor(ty)) || g.world.inTown(tx, ty)) continue;
+    m.dartX = tx;
+    m.dartY = ty;
+    m.dartUntil = g.now + DART_MAX;
+    layEmber(g, m);
+    return;
+  }
+}
+
+/** Is it dashing through its quarry right now? */
+export const darting = (m: Monster) => m.dartUntil !== undefined;
+
+function scorchTick(g: Game, m: Monster, dt: number): boolean {
+  burn(g, m);
+  if (m.dartUntil !== undefined) {
+    const dx = m.dartX! - m.x;
+    const dy = m.dartY! - m.y;
+    const d = Math.hypot(dx, dy);
+    let done = g.now >= m.dartUntil || d < 0.05;
+    if (!done) {
+      const k = Math.min(1, (dartSpeed(m) * dt) / d);
+      const ox = m.x;
+      const oy = m.y;
+      g.moveEntity(m, dx * k, dy * k);
+      m.face = Math.sign(dx) || m.face;
+      trail(g, m);
+      done = k >= 1 || (m.x === ox && m.y === oy);
+    }
+    if (done) {
+      m.dartUntil = m.dartX = m.dartY = undefined;
+      m.atkTimer = Math.max(m.atkTimer, 0.5);
+      const t = m.target ? g.posOf(m.target) : null;
+      if (t) m.face = Math.sign(t.x - m.x) || m.face;
+    }
+    return true;
+  }
+  if (!m.target) {
+    m.emberX = m.emberY = m.dartAt = undefined;
+    return false;
+  }
+  if (m.dartAt === undefined) m.dartAt = g.now + DART_FIRST;
+  trail(g, m);
+  return false;
+}
+
+// ---- reading the ground (adventurers and companions)
+/** A stable 0..1 roll per (who, monster, moment): does `who` notice this mark or ember in time? */
+function noticed(id: string, mid: number, at: number, wits: number): boolean {
+  let h = Math.imul(mid + 1, 2654435761) ^ Math.imul(Math.floor(at) + 7, 40503);
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 1000) / 1000 < wits;
+}
+
+/**
+ * An adventurer (or companion) standing in a leap's mark or on embers it noticed steps out, at `speed` tiles/s.
+ * Returns true when it spent the frame stepping (the caller skips its swing and its path).
+ */
+export function sidestep(g: Game, who: { id: string; x: number; y: number }, speed: number, dt: number, wits = SIDESTEP_WITS): boolean {
+  const hz = hazardMonsters(g);
+  if (!hz.length || !(dt > 0)) return false;
+  const now = g.now;
+  let ex = 0;
+  let ey = 0;
+  let near: Monster | null = null;
+  const push = (cx: number, cy: number, r: number) => {
+    const d = dist(who.x, who.y, cx, cy);
+    const w = (r - d) / r;
+    if (d > 1e-3) {
+      ex += ((who.x - cx) / d) * w;
+      ey += ((who.y - cy) / d) * w;
+    }
+  };
+  for (const m of hz) {
+    if (m.leapOff !== undefined && m.leapX !== undefined) {
+      const r = leapRadius(m) + 0.25;
+      if (dist(who.x, who.y, m.leapX, m.leapY!) < r && noticed(who.id, m.id, m.leapOff, wits)) {
+        push(m.leapX, m.leapY!, r);
+        near = m;
+      }
+    }
+    for (const e of m.embers ?? []) {
+      if (now - e.at >= EMBER_LIFE - EMBER_TICK) continue;
+      const r = EMBER_R + 0.2;
+      if (dist(who.x, who.y, e.x, e.y) < r && noticed(who.id, m.id, e.at, wits)) {
+        push(e.x, e.y, r);
+        near = m;
+      }
+    }
+  }
+  if (!near) return false;
+  let l = Math.hypot(ex, ey);
+  if (l < 1e-3) {
+    // dead centre (or between two pulls): step to one side of the line to the monster
+    const dx = near.x - who.x;
+    const dy = near.y - who.y;
+    const s = noticed(who.id, near.id, 0, 0.5) ? 1 : -1;
+    ex = -dy * s || s;
+    ey = dx * s;
+    l = Math.hypot(ex, ey);
+  }
+  // a wall in the way: slide along it, to whichever side is open
+  const step = speed * dt;
+  const ux = ex / l;
+  const uy = ey / l;
+  for (const [dx, dy] of [[ux, uy], [-uy, ux], [uy, -ux]]) {
+    const ox = who.x;
+    const oy = who.y;
+    g.moveEntity(who, dx * step, dy * step);
+    if (Math.hypot(who.x - ox, who.y - oy) > step * 0.4) break;
+  }
+  return true;
 }

@@ -2,7 +2,8 @@ import { hash2 } from '../core/rng';
 import { agentTitle, playerTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import type { Fx, Game, Monster } from '../game/game';
-import { burrowed, MEND_CAST, mendTarget } from '../game/behaviors';
+import { burrowed, emberBurning, hazardMonsters, leapHeight, leapWindup, MEND_CAST, mendTarget, winded } from '../game/behaviors';
+import { crouchGlow, crouchShiver, drawHazards, emberColor } from './hazards';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
@@ -216,6 +217,10 @@ const MEND_THREAD_2D = 6;
 /** The sparks a guard's plates throw when a blow glances off them. */
 const GUARD_SPARKS = { n: 9, speed: 2.4, up: 1.4, life: 0.3, size: 0.045, grav: 4, glow: 1.6 };
 const GUARD_SPARK_COLS = ['#ffffff', '#d4ebff', '#9cc4f0'];
+/** Monsters 5.0: sparks (or bubbles) rising off burning embers per second each (3D, before the quality scale). */
+const EMBER_MOTES = 2.5;
+/** A leaper's landing: dust and chips flung out of the ground (3D). */
+const SLAM_DUST = { n: 18, speed: 2.4, up: 2.6, life: 0.7, size: 0.085 };
 const ARROW_VOX: VoxelOpts = { maxHalf: 1, ao: false };
 const CHUNK = 16; // tiles per chunk
 
@@ -324,6 +329,8 @@ export class Renderer implements Host3D {
   /** Howls whose echo ring has gone out (3D). */
   private fxEcho = new WeakSet<object>();
   private plateTint = new Color();
+  private crouchTint = new Color();
+  private emberCols = new Map<string, Color[]>();
   /** This frame's dt (emitters in the drawables run at a steady rate). */
   private frameDt = 0;
   /** What a click would hit right now (filled in place by pickHover), for the hover highlight and the cursor. */
@@ -926,6 +933,9 @@ export class Renderer implements Host3D {
     if (gm) this.onGround((ctx, s) => this.goalRing(ctx, s, gm));
     // the Hollow Stair's stairwells and pools of light (its standing props join the y-sorted drawables below)
     if (delveAnchors(g).some(([x, y]) => inView(x, y))) this.onGround((ctx, s) => delveGround(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, !three, inView));
+    // Monsters 5.0: leap marks and embers (under feet, before anything stands on them)
+    const hz = hazardMonsters(g);
+    if (hz.length) this.hazardGround(hz, inView);
 
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
@@ -2092,7 +2102,10 @@ export class Renderer implements Host3D {
     const frame = frozen ? 0 : Math.floor(this.t * 4 + m.id) % 2;
     this.shadow(m.x, m.y, m.size);
     // a wraith floats: in 3D it hovers over a soft shade on the ground, classic 2D bobs it up and down the screen
-    const lift = this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0;
+    // a leaper in the air rides its arc (its shade stays on the ground); crouched over its mark, it shivers and glows
+    const jump = m.leapOff !== undefined ? leapHeight(this.g.now, m) : 0;
+    const crouch = m.leapOff !== undefined ? leapWindup(this.g.now, m) : -1;
+    const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump;
     const bob = !this.three && m.def.shape === 'wraith' && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     const spr = monsterSprite(m.def.shape, m.color, m.accent, frame, m.face < 0);
     if (burrowed(m)) {
@@ -2119,17 +2132,23 @@ export class Renderer implements Host3D {
       const was = this.drawnMons.get(m);
       this.three.wade(m.x, m.y, !!was && (was.x !== m.x || was.y !== m.y + 0.05), (m.id * 0.618) % 1, m.size);
     }
-    const tint = !this.three ? undefined : m.flash > 0 ? FLASH : m.elite ? new Color(1, 1, 1).lerp(new Color(m.elite.color), 0.3).multiplyScalar(1.25) : undefined;
-    const [lx, ly] = frozen ? [0, 0] : this.monsterLunge(m);
+    let tint = !this.three ? undefined : m.flash > 0 ? FLASH : m.elite ? new Color(1, 1, 1).lerp(new Color(m.elite.color), 0.3).multiplyScalar(1.25) : undefined;
+    if (this.three && crouch >= 0 && m.flash <= 0) {
+      const k = crouchGlow(crouch);
+      tint = this.crouchTint.setRGB(1 + k * 0.9, 1 + k * 0.45, 1 + k * 0.1);
+    }
+    let [lx, ly] = frozen ? [0, 0] : this.monsterLunge(m);
+    lx += crouchShiver(this.t, crouch);
     this.hl = this.hlFor(m);
-    if (lift > 0) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, hoverShade(lift, m.size, this.shadeTmp));
+    if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, hoverShade(lift, m.size, this.shadeTmp));
     this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, m.size, 1, tint, undefined, lift);
     this.seen(m, spr, kx);
     this.hl = 0;
     if (m.mendCast !== undefined) this.mendChannel(m);
+    if (winded(this.g, m)) this.windedStars(m);
     if (m.flash > 0 && !this.three) {
       const z = this.zoom * m.size;
-      const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob);
+      const [sx, sy] = this.worldToScreen(m.x, m.y + 0.05 + bob, jump);
       this.ctx.globalCompositeOperation = 'lighter';
       this.ctx.globalAlpha = 0.6;
       this.ctx.drawImage(spr, sx - (spr.width * z) / 2, sy - spr.height * z, spr.width * z, spr.height * z);
@@ -2142,7 +2161,7 @@ export class Renderer implements Host3D {
       this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`, 'm' + m.id, -950);
       return;
     }
-    const top = m.y - (m.size * 0.95 + 0.1);
+    const top = m.y - (m.size * 0.95 + 0.1) - jump;
     if (m.elite) {
       this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ELITE_COLOR);
       if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff');
@@ -2477,6 +2496,10 @@ export class Renderer implements Host3D {
         return true;
       case 'mendcast':
         return true;
+      case 'slam':
+        // a leaper comes down: the ring of its mark flashes out along the ground (dust from burst3d)
+        if (seen) this.onGround(() => this.drawFx(f.kind, f.x, f.y, f.t, f.tag));
+        return true;
       case 'heal': {
         // a soft green glow on the ground under whoever was healed (the motes rise from burst3d)
         if (!seen) return true;
@@ -2525,6 +2548,55 @@ export class Renderer implements Host3D {
       const sn = Math.sin(a);
       t3.mote(x + c * 0.22 * size, y + sn * 0.22 * size, h, c * sp, 0.3, sn * sp, HOWL_SPARKS[i % HOWL_SPARKS.length], 0.6, 0.06, 0, 1.1);
     }
+  }
+
+  /**
+   * Monsters 5.0 on the ground: leap marks and embers (hazards.ts) as one ground mark; in 3D burning embers also give
+   * off sparks (a slime's goo, bubbles) that rise and wink out.
+   */
+  private hazardGround(list: readonly Monster[], inView: (x: number, y: number) => boolean) {
+    const g = this.g;
+    this.onGround((ctx, s) =>
+      drawHazards(g, ctx, s, this.t, list, {
+        toScreen: (x, y) => this.worldToScreen(x, y),
+        ry: (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : s * r * 0.46),
+        inView,
+      }),
+    );
+    const three = this.three;
+    if (!three) return;
+    const rate = EMBER_MOTES * moteRate(three.quality) * this.frameDt;
+    for (const m of list) {
+      if (!m.embers?.length) continue;
+      const col = emberColor(m.def);
+      let cols = this.emberCols.get(col);
+      if (!cols) this.emberCols.set(col, (cols = [new Color(col), new Color(lerpHex(col, '#fff4c8', 0.6)), new Color(lerpHex(col, '#ffffff', 0.3))]));
+      for (const e of m.embers) {
+        if (!emberBurning(g.now, e) || !inView(e.x, e.y) || Math.random() >= rate) continue;
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 0.3;
+        three.mote(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r * 0.7, 0.04, (Math.random() - 0.5) * 0.25, 0.7 + Math.random() * 0.6, (Math.random() - 0.5) * 0.2, cols[Math.floor(Math.random() * 3)], 0.55 + Math.random() * 0.3, 0.05, -0.6, 1.5);
+      }
+    }
+  }
+
+  /** A winded leaper: three little stars wheeling round its head, under its name (2D overlay in both views). */
+  private windedStars(m: Monster) {
+    const ctx = this.ctx;
+    const d = Math.max(2, Math.round(this.scale * 0.07));
+    for (let i = 0; i < 3; i++) {
+      const a = this.t * 4.5 + (i / 3) * Math.PI * 2;
+      // the far side of the wheel sits a little higher and dimmer (a ring seen from above)
+      const [sx, sy] = this.worldToScreen(m.x + Math.cos(a) * 0.36 * m.size, m.y, m.size * 0.8 - Math.sin(a) * 0.09);
+      ctx.globalAlpha = 0.75 + 0.25 * Math.sin(a);
+      ctx.fillStyle = 'rgba(20,16,30,0.75)';
+      ctx.fillRect(Math.round(sx - d), Math.round(sy - d * 2.5), d * 2, d * 5);
+      ctx.fillRect(Math.round(sx - d * 2.5), Math.round(sy - d), d * 5, d * 2);
+      ctx.fillStyle = i === 1 ? '#c8e0ff' : '#fff1a8';
+      ctx.fillRect(Math.round(sx - d / 2), Math.round(sy - d * 2), d, d * 4);
+      ctx.fillRect(Math.round(sx - d * 2), Math.round(sy - d / 2), d * 4, d);
+    }
+    ctx.globalAlpha = 1;
   }
 
   /**
@@ -2597,6 +2669,11 @@ export class Renderer implements Host3D {
       t3.burst(x, y, 0.45, chipColors(tag), { n: 5, speed: 1.1, up: 2.2, life: 0.6, size: 0.06 });
     } else if (kind === 'dig') {
       t3.burst(x, y, 0.1, ['#6b5536', '#8a6d45', '#4a3a26'], { n: 12, speed: 1.3, up: 2.2, life: 0.7, size: 0.08 });
+    } else if (kind === 'slam') {
+      // dust and chips of the ground it lands on, thrown out of the ring
+      const t = this.g.world.tile(Math.floor(x), Math.floor(y));
+      const c = floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#8a7552';
+      t3.burst(x, y, 0.08, [c, lerpHex(c, '#ffffff', 0.35), lerpHex(c, '#000000', 0.3), '#ffb36a'], SLAM_DUST);
     } else if (kind === 'crit') {
       // a spray of bright sparks at the blow's height (tag: the monster's size)
       const sz = Number(tag) || 1;
@@ -2724,6 +2801,23 @@ export class Renderer implements Host3D {
         ctx.ellipse(sx, sy - s * 0.5, s * (1 - k * 0.7), s * (0.5 - k * 0.35), 0, 0, Math.PI * 2);
         ctx.stroke();
         break;
+      case 'slam': {
+        // a leaper lands: its mark's ring flashes outward and fades, with a puff of dust (classic 2D)
+        const r = Number(tag) || 1.25;
+        const rr = r * (1 + k * 0.35);
+        ctx.strokeStyle = `rgba(255,179,106,${0.95 * (1 - k)})`;
+        ctx.lineWidth = this.decalMode ? Math.max(3, s * 0.16) : Math.max(2, s * 0.1);
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, s * rr, this.decalMode ? this.groundRy(x, y, sy, rr) : s * rr * 0.46, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (!this.decalMode)
+          for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2;
+            ctx.fillStyle = `rgba(${i % 2 ? '170,150,120' : '120,104,84'},${1 - k})`;
+            ctx.fillRect(sx + Math.cos(a) * s * r * (0.4 + k * 0.8), sy + Math.sin(a) * s * r * 0.46 * (0.4 + k * 0.8) - s * k * 0.4, 3, 3);
+          }
+        break;
+      }
       case 'dig':
         for (let i = 0; i < 9; i++) {
           const a = (i / 9) * Math.PI + Math.PI;
