@@ -38,7 +38,7 @@ describe('wind in the foliage', () => {
     const depth = withSway(new THREE.MeshDepthMaterial(), u);
     const sh = { uniforms: {} as Record<string, unknown>, vertexShader: '#include <common>\n#include <begin_vertex>\n', fragmentShader: '' };
     depth.onBeforeCompile(sh as never, {} as never);
-    expect(sh.vertexShader).toContain('transformed.x += bend');
+    expect(sh.vertexShader).toContain('transformed.xz += wd * along');
   });
 });
 

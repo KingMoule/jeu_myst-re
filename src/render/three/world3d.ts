@@ -17,6 +17,7 @@ import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
 import { SwingTrails } from './trails';
+import { GrassTufts, TUFT_LEAN, TUFT_SWAY, tuftDensity } from './grass';
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
 import { blockHeight, cornerHeight, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, shoreField, ticks, WATER_Y, type LavaPool } from './water';
@@ -80,33 +81,44 @@ const LEAF_COLORS: readonly (readonly [number, number, number])[] = [
   [0.24, 0.5, 0.18], [0.3, 0.58, 0.2], [0.2, 0.42, 0.15], [0.62, 0.6, 0.2], [0.5, 0.36, 0.14],
 ];
 
+/** No steady lean: trees and bushes only wave about their rest pose. */
+const NO_LEAN = { value: 0 };
+
 /**
  * Foliage bending in the wind: each vertex moves sideways by `uSway` × (its height above the model's base)², with a
- * phase from the instance's place (neighbouring trees don't move in lockstep) and the shared gusts of `uWind`. Chains
- * after any `onBeforeCompile` the material already has (the tint glow), so both apply.
+ * phase from the instance's place (neighbouring trees don't move in lockstep) and the shared gusts of `uWind`.
+ * `uLean` (optional, default 0) adds a steady lean downwind (+x), in units of the wave: grass tufts lean with the
+ * gusts while trees only wave. The wind blows along the world's axes even through an instance turned about the
+ * vertical (a mirrored tuft leans the same way as its neighbours). Chains after any `onBeforeCompile` the material
+ * already has (the tint glow), so both apply; every swaying material shares one shader program.
  */
-export function withSway<M extends THREE.Material>(mat: M, u: { uSway: { value: number }; uWind: { value: THREE.Vector2 } }): M {
+export function withSway<M extends THREE.Material>(mat: M, u: { uSway: { value: number }; uWind: { value: THREE.Vector2 }; uLean?: { value: number } }): M {
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
     sh.uniforms.uSway = u.uSway;
     sh.uniforms.uWind = u.uWind;
+    sh.uniforms.uLean = u.uLean ?? NO_LEAN;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uSway;\nuniform vec2 uWind;')
+      .replace('#include <common>', '#include <common>\nuniform float uSway;\nuniform vec2 uWind;\nuniform float uLean;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         {
           vec2 ip = vec2(0.0);
+          // the world's +x in the model's own frame (the first row of its turn): (1, 0) for an unturned model
+          vec2 wd = vec2(1.0, 0.0);
           #ifdef USE_INSTANCING
             ip = instanceMatrix[3].xz;
+            wd = normalize(vec2(instanceMatrix[0][0], instanceMatrix[2][0]) + vec2(1e-6, 0.0));
           #endif
           float hy = max(position.y, 0.0);
           float bend = uSway * hy * hy * uWind.y;
           float ph = uWind.x * 1.7 + ip.x * 0.71 + ip.y * 0.43;
-          transformed.x += bend * (sin(ph) * 0.75 + sin(ph * 2.31 + 0.6) * 0.25);
-          transformed.z += bend * 0.35 * sin(ph * 0.83 + 1.1);
+          float along = bend * (uLean + sin(ph) * 0.75 + sin(ph * 2.31 + 0.6) * 0.25);
+          float across = bend * 0.35 * sin(ph * 0.83 + 1.1);
+          transformed.xz += wd * along + vec2(-wd.y, wd.x) * across;
         }`,
       );
   };
@@ -466,6 +478,14 @@ export class World3D {
   private windU = { uWind: { value: new THREE.Vector2(0, 1) } };
   /** Swaying materials (and their shadow depth materials) by sway strength: one shader program for all of them. */
   private swayMats = new Map<number, { mat: THREE.Material; depth: THREE.Material }>();
+  /** Grass tufts around the view (grass.ts): one instanced call, leaning with the gusts, lit like the ground. */
+  private grass = new GrassTufts(
+    withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU), {
+      uSway: { value: TUFT_SWAY },
+      uWind: this.windU.uWind,
+      uLean: { value: TUFT_LEAN },
+    }),
+  );
   /** The few-of-a-kind models of the frame, in one draw call (and one for their shadows). Its own copy of the sprite
    * material: a material shared by instanced and batched meshes would switch shader programs back and forth. */
   private mixed = new MixedBatch(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU));
@@ -485,6 +505,9 @@ export class World3D {
   private decalWas = false;
   private dx0 = 0;
   private dy0 = 0;
+  /** The far corner of the view's tile rectangle (beginDecal). */
+  private dx1 = 0;
+  private dy1 = 0;
   /** Adaptive quality: steps down (sharpness, then shadow detail, then shadows) while frames stay slow, and back up
    * after a long run of fast ones (quality.ts). */
   quality = 3;
@@ -603,7 +626,7 @@ export class World3D {
     this.decalMesh.rotation.x = -Math.PI / 2;
     this.decalMesh.renderOrder = 2;
     this.scene.add(this.decalMesh);
-    this.scene.add(this.debris.mesh, this.sparks.mesh, this.mixed.mesh, this.trails.mesh);
+    this.scene.add(this.debris.mesh, this.sparks.mesh, this.mixed.mesh, this.trails.mesh, this.grass.mesh);
   }
 
   /** Ground-layer canvas point for a world point. Its rows are squeezed like the view, so 2D ellipses keep their look. */
@@ -621,6 +644,8 @@ export class World3D {
     const y1 = Math.ceil(d) + 1;
     this.dx0 = x0;
     this.dy0 = y0;
+    this.dx1 = x1;
+    this.dy1 = y1;
     const W = Math.min(4096, (x1 - x0) * this.decalPpt);
     const H = Math.min(4096, Math.ceil((y1 - y0) * this.decalPpt * Math.sin(PITCH)));
     const cv = this.decalCtx.canvas;
@@ -730,6 +755,8 @@ export class World3D {
     this.beamN = 0;
     this.trails.begin();
     this.beginDecal();
+    // grass tufts over the view (placed again only when the view leaves their window); none below ground
+    this.grass.update(delve ? null : this.world, this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality));
   }
 
   /**
@@ -823,7 +850,8 @@ export class World3D {
   /** Last frame's draw calls and triangles, for the perf overlay. */
   stats() {
     const r = this.gl.info.render;
-    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn };
+    const t = this.grass.mesh;
+    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds };
   }
 
   end() {
