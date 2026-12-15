@@ -1128,7 +1128,7 @@
 - Tests: tests/travel.test.ts; guildquests' offline test accepts a charter posted during the absence; seasons3's
   Sapgold guard now checks the vendor floor its title promises (the pinned run is bimodal over pins).
 
-## vNEXT — 2026-12-14 — Monsters 5.0: leapers and scorchers (local session, built by a subagent)
+## v0.114.0 — 2026-12-14 — Monsters 5.0: leapers and scorchers (local session, built by a subagent)
 - Owner priority 5 (monsters). Two new behaviours. **Leap**: in a fight it marks its quarry's spot with a filling
   ring, crouches for a second (shivering, glowing), then crashes down: everyone in the ring takes 1.6× a blow; a miss
   leaves it winded (no swings, +35% damage taken, stars over its head). **Scorch**: it leaves embers as it moves that

@@ -37,7 +37,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.65.0 — Monsters 3.0: shield/mend/burrow behaviours, 3 new camp-only kinds.
 - [x] v0.82.0 — Monsters 4.0: elite camp leaders (30%) with 4 camp-only trophy uniques, crews focus menders and flank
   shield-bearers, camps cleared/respawned in the offline catch-up.
-- [x] vNEXT — Monsters 5.0: leap (Rime Troll, new Fen Leaper) and scorch (Moss Slime, new Kindlehound) behaviours;
+- [x] v0.114.0 — Monsters 5.0: leap (Rime Troll, new Fen Leaper) and scorch (Moss Slime, new Kindlehound) behaviours;
   telegraphed ground marks and embers in 3D and 2D (`render/hazards.ts`); adventurers and companions sidestep; camp
   economy unchanged (seeded comparison).
 - [ ] Monsters 5.1: a third behaviour for zone 3–4 elites; leapers in the Hollow Stair.
