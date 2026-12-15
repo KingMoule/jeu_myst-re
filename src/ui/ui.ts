@@ -35,6 +35,8 @@ import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
 import { bindField, fieldHtml, fieldTitle } from './field';
+import { bindHomestead, homesteadHtml, homesteadTitle } from './homestead';
+import { nearCroft, storeMat, storeRoom } from '../game/homestead';
 import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, pickAttunement, pickGatherAttunement, resetAttunements, resetGatherAttunements, type AttuneNode, type GatherGroup } from '../game/attune';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -88,6 +90,7 @@ export class UI {
     g.on('station', (st: Station | null) => this.openStation(st));
     g.on('contracts', () => (this.dirty.station = true));
     g.on('field', () => (this.dirty.station = true));
+    g.on('homestead', () => (this.dirty.station = true));
     g.on('snares', () => (this.dirty.skills = true));
     g.on('delveChoice', (depths: number[]) => this.delveChoice(depths));
     for (const m of g.chat) this.appendChat(m);
@@ -425,8 +428,8 @@ export class UI {
       if (this.dirty.goals) this.renderGoals();
       if (this.dirty.station && this.stationKind) this.renderStation();
     }
-    // growth timers tick on the Tilled Field panel
-    if (this.stationKind === 'field') {
+    // growth timers tick on the Tilled Field panel (and the croft's smokehouse on its own)
+    if (this.stationKind === 'field' || this.stationKind === 'homestead') {
       this.fieldTimer -= dt;
       if (this.fieldTimer <= 0) ((this.fieldTimer = 1), (this.dirty.station = true));
     }
@@ -597,6 +600,7 @@ export class UI {
         if (!e) return;
         if (ev.shiftKey && this.stationKind === 'vendor') return g.sellToVendor(i);
         if (this.stationKind === 'vault') return (g.stashDeposit(i), this.hideTip());
+        if (this.stationKind === 'homestead' && e.kind === 'mat' && storeRoom(g, e.id) > 0) return (storeMat(g, e.id), this.hideTip());
         if (this.stationKind === 'runestone' && e.kind === 'item') return (this.enchant.select(i), this.hideTip());
         if (e.kind === 'item') g.equip(i);
         else if (MAT[e.id].heal || MAT[e.id].buff) g.useConsumable(i);
@@ -613,6 +617,7 @@ export class UI {
         if (e.kind === 'mat' && MAT[e.id].heal) opts.push(['Eat', () => g.eat(i)]);
         if (e.kind === 'mat' && MAT[e.id].buff) opts.push(['Drink', () => g.drink(i)]);
         if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => g.stashDeposit(i)]);
+        if (e.kind === 'mat' && nearCroft(g) && storeRoom(g, e.id) > 0) opts.push(['Store in storehouse', () => storeMat(g, e.id)]);
         if (g.nearStation('vendor', 3.5)) {
           if (e.kind === 'item') opts.push([`Sell to vendor (${vendorPrice(e.item)}g)`, () => g.sellToVendor(i)]);
           else {
@@ -922,11 +927,12 @@ export class UI {
     const kind = this.stationKind;
     if (!kind) return;
     const g = this.g;
-    if (!g.nearStation(kind as any, 4.5)) {
+    if (kind === 'homestead' ? !nearCroft(g) : !g.nearStation(kind as any, 4.5)) {
       $('#station').classList.remove('open');
       this.stationKind = null;
       return;
     }
+    if (kind === 'homestead') return bindHomestead(this.stationShell(homesteadTitle(g), homesteadHtml(g)), g, () => (this.dirty.station = true));
     if (kind === 'market') return this.renderMarket();
     if (kind === 'vendor') return this.renderVendor();
     if (kind === 'vault') return this.renderVault();

@@ -31,6 +31,8 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   ferryman: { spot: 'mf_skiff' },
   embers: { spot: 'ar_forge' },
   outpost: { spot: 'outpost' },
+  claim: { station: 'homestead' },
+  raise: { station: 'homestead' },
 };
 
 /** A marked spot in the world for goals that point at no node, station or monster. */

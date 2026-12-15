@@ -32,6 +32,7 @@ import { huntersTick, riftRally } from './hunters';
 import { travelCoarse, travelTick } from './travel';
 import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
 import { OUTPOST_REF, outpostCoarse, outpostHaunts, outpostSimTick, outpostTrade, outpostTradeAct, outpostVisitAct } from './outpost';
+import { HOME_REF, homeVisitAct, homesteadCoarse, homesteadSimTick } from './homestead';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
@@ -1182,6 +1183,7 @@ export class Sim {
     travelTick(g, dt);
     placesSimTick(g);
     outpostSimTick(g);
+    homesteadSimTick(g);
     // market
     this.marketTick -= dt;
     if (this.marketTick <= 0) {
@@ -1476,6 +1478,10 @@ export class Sim {
         }
         if (a.task.ref === OUTPOST_REF) {
           outpostVisitAct(g, a);
+          break;
+        }
+        if (a.task.ref === HOME_REF) {
+          homeVisitAct(g, a);
           break;
         }
         if (!rt.path.length && rt.think <= 0) {
@@ -2277,6 +2283,7 @@ export class Sim {
       travelCoarse(g, step);
       placesCoarse(g, step);
       outpostCoarse(g, step);
+      homesteadCoarse(g, step);
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);

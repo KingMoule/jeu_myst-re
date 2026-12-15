@@ -177,6 +177,10 @@ export const BOONS: Record<string, BoonDef> = {
   boon_keeper: { id: 'boon_keeper', name: "Keeper's Blessing", icon: '🔔', color: '#9fd0c8', buff: { stat: 'gatherSpeed', value: 12, dur: 1200 } },
   // warmth from the Banked Forge's embers (places.ts), once a realm day
   boon_forge: { id: 'boon_forge', name: 'Forgewarmth', icon: '🔥', color: '#ffb070', buff: { stat: 'dmgPct', value: 6, dur: 1200 } },
+  // Homefire: a rest by your own hearth at Thistledown Croft (homestead.ts), once a realm day; grows with the homestead
+  boon_home1: { id: 'boon_home1', name: 'Homefire', icon: '🏡', color: '#ffc890', buff: { stat: 'xpGain', value: 5, dur: 1800 } },
+  boon_home2: { id: 'boon_home2', name: 'Homefire', icon: '🏡', color: '#ffc890', buff: { stat: 'xpGain', value: 8, dur: 2400 } },
+  boon_home3: { id: 'boon_home3', name: 'Homefire', icon: '🏡', color: '#ffc890', buff: { stat: 'xpGain', value: 12, dur: 3600 } },
 };
 /** What an active tonic entry is: a drunk material or a boon. */
 export const tonicDef = (id: string): { name: string; icon: string; color: string; buff?: { stat: BuffStat; value: number; dur: number } } | undefined => MAT[id] ?? BOONS[id];

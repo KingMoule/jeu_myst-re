@@ -16,8 +16,10 @@ export const FACADE_PAD_TOP = 14;
 export const FACADE_PAD_BOTTOM = 12;
 
 const BOARDS = new Set(['board', 'contracts']);
+/** Stations that lie flat in the ground (their pieces, if any, are sprites): the Tilled Field, the player's croft. */
+const FLAT = new Set(['field', 'homestead']);
 /** Stations built as houses: their footprint shades the ground around it (world3d contact shading). */
-export const castsContactShade = (st: Station) => st.id !== 'field' && st.id !== 'runestone' && !BOARDS.has(st.id);
+export const castsContactShade = (st: Station) => !FLAT.has(st.id) && st.id !== 'runestone' && !BOARDS.has(st.id);
 
 export function houseDims(st: Station) {
   return { wall: Math.max(0.7, st.h * 0.45), rise: Math.max(0.5, st.h * 0.34) };
@@ -50,7 +52,7 @@ export function chimneyOf(st: Station): { x: number; z: number; top: number; h: 
  * them). They glow warm after dusk. Empty for anything that is not a house.
  */
 export function houseWindows(st: Station): Rect[] {
-  if (st.id === 'field' || st.id === 'runestone' || BOARDS.has(st.id)) return [];
+  if (FLAT.has(st.id) || st.id === 'runestone' || BOARDS.has(st.id)) return [];
   const W = st.w * TS;
   const roofH = Math.floor(st.h * TS * 0.55);
   // the market's striped awning hangs over the top row of its panes
@@ -67,6 +69,8 @@ export function houseWindows(st: Station): Rect[] {
 /** Height (screen tiles) of the top of a station's model: where its name label goes. */
 export function stationTop(st: Station): number {
   if (st.id === 'field') return 0.3;
+  // the croft's name floats over its cottage's roof
+  if (st.id === 'homestead') return 2.6;
   if (st.id === 'runestone') return 1.1;
   if (BOARDS.has(st.id)) return (st.h * TS + 12) / TS;
   const d = houseDims(st);
@@ -75,7 +79,7 @@ export function stationTop(st: Station): number {
 
 /** Where a house's front wall tops out (guild banners hang there). Null for non-houses. */
 export function wallTop(st: Station): number | null {
-  if (st.id === 'field' || st.id === 'runestone' || BOARDS.has(st.id)) return null;
+  if (FLAT.has(st.id) || st.id === 'runestone' || BOARDS.has(st.id)) return null;
   return houseDims(st).wall;
 }
 
@@ -86,7 +90,7 @@ export function wallTop(st: Station): number | null {
 export function groundUnder(ctx: CanvasRenderingContext2D, st: Station, ox: number, oy: number): boolean {
   const W = st.w * TS;
   const H = st.h * TS;
-  if (st.id === 'field') return false;
+  if (FLAT.has(st.id)) return false;
   if (st.id === 'runestone') {
     ctx.fillStyle = '#5a5866';
     ctx.fillRect(ox + 2, oy + 6, W - 4, H - 4);
@@ -424,7 +428,7 @@ export function atlasFronts(objs: THREE.Object3D[]): THREE.Texture | null {
 
 /** The 3D model of a station, or null when it lies flat in the ground texture. */
 export function buildStation(st: Station, look: Look, facade: HTMLCanvasElement): THREE.Object3D | null {
-  if (st.id === 'field') return null;
+  if (FLAT.has(st.id)) return null;
   if (st.id === 'runestone') return runestone(st);
   if (BOARDS.has(st.id)) return board(st, facade);
   return house(st, look, facade);

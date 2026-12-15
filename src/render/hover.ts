@@ -82,7 +82,8 @@ export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): Hover
   if (ri >= 0) return set(out, 'gather', g.world.ruins[ri]);
   const pl = placeAt(g, tx, ty);
   if (pl) return set(out, 'gather', pl);
-  for (const s of g.world.stations) if (tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h) return set(out, 'friend', s);
+  // (the croft's yard is walked on: only its fence and structures open its window, as clickWorld)
+  for (const s of g.world.stations) if (tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !g.world.walkable(tx, ty))) return set(out, 'friend', s);
   return set(out, null, null);
 }
 

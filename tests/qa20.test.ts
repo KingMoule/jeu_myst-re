@@ -242,7 +242,8 @@ describe('QA20: saves and catch-up around rescues', () => {
     const b = h.s.agents.find((x) => x.id === a.id)!;
     expect(b.task.ref).toBe(RESCUE_REF);
     h.update(0.05);
-    expect(b.task.ref).toBeUndefined();
+    // freed (the same tick may already have sent them off on something else, e.g. a stroll to the stockade)
+    expect(b.task.ref).not.toBe(RESCUE_REF);
     expect(hunterRuntime(h).rescues.size).toBe(0);
     const again = JSON.stringify(h.s);
     expect(JSON.stringify(new Game(migrate(JSON.parse(again)), SEED).s)).toBe(again);

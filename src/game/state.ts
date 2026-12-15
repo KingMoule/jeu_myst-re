@@ -1,6 +1,7 @@
 import type { RuinsSave } from './ruins';
 import type { PlacesSave } from './places';
 import type { OutpostSave } from './outpost';
+import type { HomesteadSave } from './homestead';
 import type { FavorSave } from './favors';
 import type { GuildsSave } from './guilds';
 import type { InvEntry, Item, Slot, StatId } from '../data/items';
@@ -307,6 +308,8 @@ export interface GameState {
   places?: PlacesSave;
   /** The outposts out in the wilds: pinned / found by the player, adventurers' visits (optional; outpost.ts). */
   outpost?: OutpostSave;
+  /** Thistledown Croft, the player's homestead: claimed once, built up over time (optional; homestead.ts). */
+  homestead?: HomesteadSave;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }

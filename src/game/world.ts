@@ -4,6 +4,7 @@ import { MONSTERS, ZONES, type MonsterDef } from '../data/monsters';
 import type { StationId } from '../data/recipes';
 import { TRAP_TIERS } from '../data/trapping';
 import { PLACES, placeZone, type PlaceKind } from '../data/places';
+import { CROFT_NAME, STRUCTS } from '../data/homestead';
 
 export const MAP_W = 200;
 export const MAP_H = 200;
@@ -82,7 +83,7 @@ export interface Warren {
 }
 
 export interface Station {
-  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field' | 'guildhall';
+  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field' | 'guildhall' | 'homestead';
   name: string;
   x: number; // tile coords of the interaction point
   y: number;
@@ -110,6 +111,25 @@ export interface OutpostSite {
   fy: number;
 }
 
+/**
+ * Thistledown Croft (game/homestead.ts): the player's homestead plot just outside town. (bx, by, w, h) is the fence's
+ * rectangle; the gate is a gap in its south wall, CROFT_GATE tiles either side of (gx, gy). The structures' slots are
+ * data/homestead.ts STRUCTS[].slot (relative to bx, by): always solid, whether built, staked out or overgrown.
+ */
+export interface CroftSite {
+  bx: number;
+  by: number;
+  w: number;
+  h: number;
+  gx: number;
+  gy: number;
+}
+export const CROFT_W = 9;
+export const CROFT_H = 7;
+/** Tiles of Greenwood kept all round the croft (no outer zone that close). */
+export const CROFT_MARGIN = 10;
+export const CROFT_GATE = 1;
+
 /** The outpost's palisade (stakes included) and the half-width of its gate (a 3-tile gap in the south wall). */
 export const OUTPOST_W = 15;
 export const OUTPOST_H = 11;
@@ -130,6 +150,16 @@ export type Decor = {
 export const STAKE_SIDE = 4;
 export const STAKE_POST_L = 8;
 export const STAKE_POST_R = 9;
+
+/** The beginner nodes every world has right outside town (world gen step 6; nothing later moves them). */
+const STARTER_NODES: [string, number, number][] = [
+  ['tree_pine', TOWN_X - 15, TOWN_Y - 5],
+  ['tree_pine', TOWN_X - 16, TOWN_Y + 3],
+  ['tree_pine', TOWN_X + 15, TOWN_Y + 6],
+  ['rock_copper', TOWN_X + 16, TOWN_Y - 4],
+  ['rock_copper', TOWN_X + 5, TOWN_Y + 16],
+  ['rock_copper', TOWN_X - 4, TOWN_Y - 16],
+];
 
 /** Generated worlds by seed (templates only, never handed out). */
 const WORLD_CACHE = new Map<number, World>();
@@ -157,6 +187,8 @@ export class World {
   places: PlaceSite[] = [];
   /** The outpost out in the Mirefen (outpost.ts), or null when no ground suited it. */
   outpost: OutpostSite | null = null;
+  /** Thistledown Croft, the player's homestead plot (homestead.ts), or null when no ground suited it. */
+  croft: CroftSite | null = null;
 
   constructor(public seed: number) {
     const tpl = WORLD_CACHE.get(seed);
@@ -193,6 +225,7 @@ export class World {
     this.ruins = (o.ruins ?? []).map((c) => ({ ...c }));
     this.places = (o.places ?? []).map((c) => ({ ...c }));
     this.outpost = o.outpost ? { ...o.outpost } : null;
+    this.croft = o.croft ? { ...o.croft } : null;
   }
 
   idx(x: number, y: number) {
@@ -224,9 +257,14 @@ export class World {
     const o = this.outpost;
     return !!o && x >= o.bx && x < o.bx + o.w && y >= o.by && y < o.by + o.h;
   }
-  /** Ground no monster fights on: the town and the outpost (they break off a chase there). */
+  /** Inside Thistledown Croft's fence (the fence included)? Floors below ground have none. */
+  inCroft(x: number, y: number): boolean {
+    const c = this.croft;
+    return !!c && x >= c.bx && x < c.bx + c.w && y >= c.by && y < c.by + c.h;
+  }
+  /** Ground no monster fights on: the town, the outpost and the croft (they break off a chase there). */
   safeAt(x: number, y: number): boolean {
-    return this.inTown(x, y) || this.inOutpost(x, y);
+    return this.inTown(x, y) || this.inOutpost(x, y) || this.inCroft(x, y);
   }
   /** Level that a location "feels" like: used for spawns and AI. */
   dangerAt(x: number, y: number): number {
@@ -352,7 +390,178 @@ export class World {
     this.placeLodge();
     // 16. the outpost: a palisaded camp out in the Mirefen, a short spur off a road from town (no RNG; placed last)
     this.placeOutpost();
+    // 17. Thistledown Croft, the player's homestead plot, on open ground just outside the walls (no RNG; placed last)
+    this.placeCroft();
   }
+
+  /**
+   * Thistledown Croft (homestead.ts): a 9x7 fenced plot in the Greenwood a short walk outside the walls. Its ground and
+   * the ring around it are open ground (no water, ice, lava or bridge; no road under the fence; trees and bushes are
+   * cleared), clear of warrens, landmarks, the other stations, the places, camps and the Hollow Stair's dig site. The
+   * gathering nodes and monster haunts it would sit on (or crowd) move a few tiles out, like the outpost's (the starter
+   * nodes by the walls never move). The fence and the structures' slots are solid, the gate (3 tiles in the south fence)
+   * open, and the ring around it cleared, so it cuts no path. Candidates are scored (near town, few things to move) and
+   * the best whose moves all find room wins. Deterministic, no RNG.
+   */
+  private placeCroft() {
+    const W = CROFT_W;
+    const H = CROFT_H;
+    const decorAt = new Set(this.decor.map((d) => this.idx(d.x, d.y)));
+    const landmarks = this.decor.filter((d) => d.kind === 'signpost' || d.kind === 'menhir' || d.kind === 'pillar');
+    const landmark = new Set(landmarks.map((d) => this.idx(d.x, d.y)));
+    const starter = new Set(STARTER_NODES.map(([, x, y]) => this.idx(x, y)));
+    const gx = W >> 1;
+    // the Hollow Stair's dig site (dungeon.ts delveEntrance searches around it)
+    const sx = TOWN_X + TOWN_R + 6;
+    const sy = TOWN_Y + 4;
+    /** In the rect grown by `m` tiles. */
+    const near = (bx: number, by: number, x: number, y: number, m: number) => x >= bx - m && x < bx + W + m && y >= by - m && y < by + H + m;
+    // well inside the Greenwood: no tile of the outer zones within CROFT_MARGIN (prefix sums over the map)
+    const PW = MAP_W + 1;
+    const pre = new Int32Array(PW * (MAP_H + 1));
+    for (let y = 0; y < MAP_H; y++)
+      for (let x = 0; x < MAP_W; x++) pre[(y + 1) * PW + x + 1] = pre[y * PW + x + 1] + pre[(y + 1) * PW + x] - pre[y * PW + x] + (this.zone[this.idx(x, y)] >= 2 ? 1 : 0);
+    const outer = (x0: number, y0: number, x1: number, y1: number) => {
+      x0 = Math.max(0, x0);
+      y0 = Math.max(0, y0);
+      x1 = Math.min(MAP_W - 1, x1);
+      y1 = Math.min(MAP_H - 1, y1);
+      return pre[(y1 + 1) * PW + x1 + 1] - pre[y0 * PW + x1 + 1] - pre[(y1 + 1) * PW + x0] + pre[y0 * PW + x0];
+    };
+    const ok = (bx: number, by: number, margin: number) => {
+      if (bx < 6 || by < 6 || bx + W > MAP_W - 6 || by + H > MAP_H - 6) return false;
+      if (outer(bx - margin, by - margin, bx + W - 1 + margin, by + H - 1 + margin) > 0) return false;
+      // the way in: open, reachable ground in front of the gate
+      for (let dx = -CROFT_GATE; dx <= CROFT_GATE; dx++) {
+        const i = this.idx(bx + gx + dx, by + H + 1);
+        if (!this.reach[i] || !this.walkable(bx + gx + dx, by + H + 1) || this.nodeAt.has(i)) return false;
+      }
+      for (let y = by - 1; y <= by + H; y++)
+        for (let x = bx - 1; x <= bx + W; x++) {
+          if (this.inTownRect(x, y)) return false;
+          const i = this.idx(x, y);
+          const t = this.tiles[i];
+          const inside = y >= by && y < by + H && x >= bx && x < bx + W;
+          if (this.zone[i] !== 1) return false;
+          if (t === T.WATER || t === T.DEEP || t === T.LAVA || t === T.WALL || t === T.BRIDGE || t === T.ICE) return false;
+          if (inside && t === T.ROAD) return false;
+          // trees, bushes and gathering nodes can be cleared or moved; landmark pieces and starter nodes can't
+          if (landmark.has(i) || starter.has(i) || (inside && this.warrenAt.has(i))) return false;
+          if ((!this.reach[i] || this.solid[i]) && !decorAt.has(i) && !this.nodeAt.has(i)) return false;
+          if (this.stations.some((s) => x >= s.bx - 2 && x <= s.bx + s.w + 1 && y >= s.by - 2 && y <= s.by + s.h + 1)) return false;
+        }
+      // landmarks keep a tile of their own around the fence (two in front of the gate)
+      if (landmarks.some((d) => d.x >= bx - 1 && d.x <= bx + W && d.y >= by - 1 && d.y <= by + H + 1)) return false;
+      const cx = bx + W / 2;
+      const cy = by + H / 2;
+      if (this.camps.some((c) => Math.hypot(c.x - cx, c.y - cy) < 12)) return false;
+      if (this.places.some((p) => Math.hypot(p.x - cx, p.y - cy) < 9)) return false;
+      if (Math.abs(cx - sx) <= 11 && Math.abs(cy - sy) <= 10) return false;
+      return ![...this.rings, ...this.ruins].some((c) => Math.hypot(c.x - cx, c.y - cy) < 9);
+    };
+    const nodesIn = (bx: number, by: number) => this.nodes.filter((n) => n.def.skill !== 'fishing' && near(bx, by, n.x, n.y, 1));
+    const hauntsIn = (bx: number, by: number) => this.spawners.filter((s) => near(bx, by, s.x, s.y, 3));
+    /** Where each node and haunt in the way goes: the nearest fitting tile out of the way, or null if one has none. */
+    const movesOf = (bx: number, by: number) => {
+      const nodes: [GatherNode, number, number][] = [];
+      const haunts: [Spawner, number, number][] = [];
+      const taken = new Set<number>();
+      const free = (x: number, y: number, clear: number, solid: boolean) => {
+        if (!this.inBounds(x, y) || near(bx, by, x, y, clear)) return false;
+        const i = this.idx(x, y);
+        const t = this.tiles[i];
+        if (this.zone[i] !== 1 || !this.reach[i] || !this.walkable(x, y) || t === T.ROAD || t === T.BRIDGE) return false;
+        if (this.nodeAt.has(i) || this.warrenAt.has(i) || landmark.has(i) || taken.has(i) || this.inTownRect(x, y)) return false;
+        if (Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 3 || (Math.abs(x - sx) <= 8 && Math.abs(y - sy) <= 8)) return false;
+        if (this.stations.some((s) => x >= s.bx - 1 && x <= s.bx + s.w && y >= s.by - 1 && y <= s.by + s.h)) return false;
+        if (landmarks.some((d) => Math.abs(d.x - x) <= 1 && Math.abs(d.y - y) <= 1) || this.camps.some((c) => c.x === x && c.y === y)) return false;
+        // a solid node never cuts a path, and keeps its spacing from the others
+        if (solid && (!this.keepsLinked(x, y) || this.nodes.some((n) => Math.abs(n.x - x) < 2 && Math.abs(n.y - y) < 2) || [...taken].some((k) => Math.abs((k % MAP_W) - x) < 2 && Math.abs(((k / MAP_W) | 0) - y) < 2))) return false;
+        return true;
+      };
+      const nearestFree = (x0: number, y0: number, clear: number, solid: boolean, extra: (x: number, y: number) => boolean): [number, number] | null => {
+        for (let r = 1; r <= 12; r++)
+          for (let dy = -r; dy <= r; dy++)
+            for (let dx = -r; dx <= r; dx++) {
+              if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+              if (free(x0 + dx, y0 + dy, clear, solid) && extra(x0 + dx, y0 + dy)) return [x0 + dx, y0 + dy];
+            }
+        return null;
+      };
+      for (const n of nodesIn(bx, by)) {
+        const to = nearestFree(n.x, n.y, 2, true, () => true);
+        if (!to) return null;
+        taken.add(this.idx(to[0], to[1]));
+        nodes.push([n, to[0], to[1]]);
+      }
+      const mine = hauntsIn(bx, by);
+      for (const s of mine) {
+        // 4+ tiles from any other haunt (the ones staying, and the ones already moved)
+        const apart = (x: number, y: number) =>
+          !this.spawners.some((o) => !mine.includes(o) && Math.abs(o.x - x) <= 4 && Math.abs(o.y - y) <= 4) && !haunts.some(([, mx, my]) => Math.abs(mx - x) <= 4 && Math.abs(my - y) <= 4);
+        const to = nearestFree(s.x, s.y, 4, false, apart);
+        if (!to) return null;
+        taken.add(this.idx(to[0], to[1]));
+        haunts.push([s, to[0], to[1]]);
+      }
+      return { nodes, haunts };
+    };
+    // deep in the Greenwood if the land allows, else nearer its edge
+    for (const margin of [CROFT_MARGIN, CROFT_MARGIN >> 1, 0]) {
+      const cands: { bx: number; by: number; score: number }[] = [];
+      for (let by = TOWN_Y - 40; by <= TOWN_Y + 40; by++)
+        for (let bx = TOWN_X - 40; bx <= TOWN_X + 40; bx++) {
+          if (!ok(bx, by, margin)) continue;
+          const d = Math.hypot(bx + W / 2 - TOWN_X, by + H / 2 - TOWN_Y);
+          cands.push({ bx, by, score: d + nodesIn(bx, by).length * 3 + hauntsIn(bx, by).length * 4 });
+        }
+      cands.sort((a, b) => a.score - b.score || a.by - b.by || a.bx - b.bx);
+      for (const c of cands.slice(0, 40)) {
+        const moves = movesOf(c.bx, c.by);
+        if (!moves) continue;
+        this.buildCroft(c.bx, c.by, moves.nodes, moves.haunts);
+        return;
+      }
+    }
+  }
+
+  private buildCroft(bx: number, by: number, nodes: [GatherNode, number, number][], haunts: [Spawner, number, number][]) {
+    const W = CROFT_W;
+    const H = CROFT_H;
+    const gx = W >> 1;
+    for (const [n, x, y] of nodes) {
+      this.nodeAt.delete(this.idx(n.x, n.y));
+      n.x = x;
+      n.y = y;
+      const i = this.idx(x, y);
+      this.nodeAt.set(i, n);
+      this.solid[i] = 1;
+      this.decor = this.decor.filter((d) => !(d.x === x && d.y === y));
+    }
+    for (const [s, x, y] of haunts) ((s.x = x), (s.y = y));
+    this.decor = this.decor.filter((d) => !(d.x >= bx - 1 && d.x <= bx + W && d.y >= by - 1 && d.y <= by + H));
+    const slot = new Set<number>();
+    for (const st of STRUCTS) for (let y = 0; y < st.slot.h; y++) for (let x = 0; x < st.slot.w; x++) slot.add(this.idx(bx + st.slot.x + x, by + st.slot.y + y));
+    for (let y = by - 1; y <= by + H; y++)
+      for (let x = bx - 1; x <= bx + W; x++) {
+        const i = this.idx(x, y);
+        const inside = y >= by && y < by + H && x >= bx && x < bx + W;
+        if (!inside) {
+          this.solid[i] = 0;
+          this.reach[i] = 1;
+          continue;
+        }
+        this.tiles[i] = T.GRASS;
+        const fence = (x === bx || y === by || x === bx + W - 1 || y === by + H - 1) && !(y === by + H - 1 && Math.abs(x - (bx + gx)) <= CROFT_GATE);
+        const shut = fence || slot.has(i);
+        this.solid[i] = shut ? 1 : 0;
+        this.reach[i] = shut ? 0 : 1;
+      }
+    this.croft = { bx, by, w: W, h: H, gx: bx + gx, gy: by + H - 1 };
+    // the interaction point: the middle of the yard, by the path up to the cottage
+    this.stations.push({ id: 'homestead', name: CROFT_NAME, bx, by, w: W, h: H, x: bx + gx, y: by + 4 });
+  }
+
 
   /**
    * The outpost (outpost.ts): a 15x11 palisade out in the Mirefen, its centre 48-64 tiles from town (failing that, 44-74
@@ -1188,15 +1397,7 @@ export class World {
       byZone[z] = (byZone[z] ?? 0) + 1;
     }
     // Guarantee beginner nodes right outside town
-    const starter: [string, number, number][] = [
-      ['tree_pine', TOWN_X - 15, TOWN_Y - 5],
-      ['tree_pine', TOWN_X - 16, TOWN_Y + 3],
-      ['tree_pine', TOWN_X + 15, TOWN_Y + 6],
-      ['rock_copper', TOWN_X + 16, TOWN_Y - 4],
-      ['rock_copper', TOWN_X + 5, TOWN_Y + 16],
-      ['rock_copper', TOWN_X - 4, TOWN_Y - 16],
-    ];
-    for (const [id, x, y] of starter) this.forceNode(id, x, y);
+    for (const [id, x, y] of STARTER_NODES) this.forceNode(id, x, y);
     // a starter pond
     for (let y = TOWN_Y + 14; y <= TOWN_Y + 17; y++)
       for (let x = TOWN_X - 17; x <= TOWN_X - 12; x++) {
