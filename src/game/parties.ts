@@ -283,7 +283,7 @@ export class Parties {
       p.tauntAt = now + ROLE_TUNE.tauntEvery;
       const w = this.memberWith(p, 'warden');
       const wp = w ? this.here(w) : null;
-      if (w && wp && !(w === 'player' && this.g.world.inTown(wp.x, wp.y))) {
+      if (w && wp && !(w === 'player' && this.g.world.safeAt(wp.x, wp.y))) {
         for (const m of this.g.monsters) {
           if (m.dead || m.boss || !m.target || m.target === w || !p.members.includes(m.target)) continue;
           if (dist(m.x, m.y, wp.x, wp.y) > ROLE_TUNE.tauntRange || !this.r.chance(ROLE_TUNE.tauntChance)) continue;
@@ -812,7 +812,7 @@ export class Parties {
   // ------------------------------------------------------------ the player
   private tryInvite() {
     const g = this.g;
-    if (this.invite || this.playerParty || g.delve || g.world.inTown(g.p.x, g.p.y)) return;
+    if (this.invite || this.playerParty || g.delve || g.world.safeAt(g.p.x, g.p.y)) return;
     const pl = g.level('combat');
     const fit = (p: Party) => !!p.need && this.fills('player', p.need);
     const cands = this.list.filter((p) => {

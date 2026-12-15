@@ -90,15 +90,46 @@ export interface Station {
   h: number;
   bx: number; // building origin
   by: number;
+  /** Set on the buildings of an outpost out in the wilds (outpost.ts): same kind of station, its own look. */
+  site?: 'outpost';
 }
+
+/**
+ * The outpost (game/outpost.ts): a palisaded camp out in the Mirefen. (bx, by, w, h) is the palisade's rectangle, stakes
+ * included; the gate is a gap in its south wall around (gx, gy); the watchfire burns at (fx, fy).
+ */
+export interface OutpostSite {
+  id: string;
+  bx: number;
+  by: number;
+  w: number;
+  h: number;
+  gx: number;
+  gy: number;
+  fx: number;
+  fy: number;
+}
+
+/** The outpost's palisade (stakes included) and the half-width of its gate (a 3-tile gap in the south wall). */
+export const OUTPOST_W = 15;
+export const OUTPOST_H = 11;
+const OUTPOST_GATE = 1;
+/** The longest spur of new road from the gate to a road out of town. */
+const SPUR_MAX = 24;
 
 export type Decor = {
   x: number;
   y: number;
-  kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' | 'signpost' | 'menhir' | 'pillar' | PlaceKind;
-  /** A small per-piece variant (landmark stones and pillars come in a few shapes). */
+  kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' | 'signpost' | 'menhir' | 'pillar' | 'stake' | 'watchfire' | PlaceKind;
+  /** A small per-piece variant (landmark stones and pillars come in a few shapes; see STAKE_* for the palisade). */
   v?: number;
 };
+
+/** A palisade stake's variant: bits 0-1 pick the logs' heights, STAKE_SIDE marks a wall running north-south, and the
+ * two taller posts framing the gate are STAKE_POST_L / STAKE_POST_R. */
+export const STAKE_SIDE = 4;
+export const STAKE_POST_L = 8;
+export const STAKE_POST_R = 9;
 
 /** Generated worlds by seed (templates only, never handed out). */
 const WORLD_CACHE = new Map<number, World>();
@@ -124,6 +155,8 @@ export class World {
   ruins: LandmarkSite[] = [];
   /** Places (places.ts): the Greenwood's near town, then the outer zones'; one per PLACES entry that found room. */
   places: PlaceSite[] = [];
+  /** The outpost out in the Mirefen (outpost.ts), or null when no ground suited it. */
+  outpost: OutpostSite | null = null;
 
   constructor(public seed: number) {
     const tpl = WORLD_CACHE.get(seed);
@@ -159,6 +192,7 @@ export class World {
     this.rings = (o.rings ?? []).map((c) => ({ ...c }));
     this.ruins = (o.ruins ?? []).map((c) => ({ ...c }));
     this.places = (o.places ?? []).map((c) => ({ ...c }));
+    this.outpost = o.outpost ? { ...o.outpost } : null;
   }
 
   idx(x: number, y: number) {
@@ -184,6 +218,15 @@ export class World {
   }
   inTown(x: number, y: number): boolean {
     return Math.abs(x - TOWN_X) <= TOWN_R && Math.abs(y - TOWN_Y) <= TOWN_R;
+  }
+  /** Inside the outpost's palisade (its stakes and gate included)? Floors below ground have none. */
+  inOutpost(x: number, y: number): boolean {
+    const o = this.outpost;
+    return !!o && x >= o.bx && x < o.bx + o.w && y >= o.by && y < o.by + o.h;
+  }
+  /** Ground no monster fights on: the town and the outpost (they break off a chase there). */
+  safeAt(x: number, y: number): boolean {
+    return this.inTown(x, y) || this.inOutpost(x, y);
   }
   /** Level that a location "feels" like: used for spawns and AI. */
   dangerAt(x: number, y: number): number {
@@ -307,6 +350,244 @@ export class World {
     this.placePlaces(new RNG((this.seed ^ 0x61d0c5) >>> 0));
     // 15. the Trophy Lodge (talismanry), on open ground just outside the west gate (placed last: nothing above moves)
     this.placeLodge();
+    // 16. the outpost: a palisaded camp out in the Mirefen, a short spur off a road from town (no RNG; placed last)
+    this.placeOutpost();
+  }
+
+  /**
+   * The outpost (outpost.ts): a 15x11 palisade out in the Mirefen, its centre 48-64 tiles from town (failing that, 44-74
+   * out where the marsh meets the Ashen Reach), its gate in the south wall a spur of new road from a road out of town. All the ground it stands on and around is open marsh (no water,
+   * lava, bridge or road under it; trees and reeds are cleared), clear of the stations, landmarks, places, warrens,
+   * spawners and camps; gather nodes may stay in its yard. It is only built where it cuts no path: every tile reachable
+   * before stays reachable. Inside: trodden earth, three small houses along the north wall (a Factor's Post, a sutler,
+   * a cookhouse), a watchfire in the yard; two lamps outside the gate. Candidates are scored (short spur, few monsters
+   * about, the middle of the band) and the best that keeps the paths wins. Deterministic, no RNG.
+   */
+  private placeOutpost() {
+    const W = OUTPOST_W;
+    const H = OUTPOST_H;
+    const lay = (bx: number, by: number) => {
+      const gx = bx + (W >> 1);
+      return {
+        gx,
+        gy: by + H - 1,
+        fx: gx,
+        fy: by + 6,
+        houses: [
+          { id: 'market' as const, name: "Factor's Post", bx: bx + 1, by: by + 1, w: 4, h: 3 },
+          { id: 'vendor' as const, name: "Sutler's Stall", bx: bx + 6, by: by + 1, w: 3, h: 2 },
+          { id: 'hearth' as const, name: 'Cookhouse', bx: bx + 10, by: by + 1, w: 3, h: 2 },
+        ],
+      };
+    };
+    /** The tiles the stockade makes solid: its stakes (the gate gap left open), the houses, the watchfire. */
+    const blockedOf = (bx: number, by: number) => {
+      const L = lay(bx, by);
+      const out = new Set<number>();
+      for (let y = by; y < by + H; y++)
+        for (let x = bx; x < bx + W; x++) {
+          const edge = x === bx || y === by || x === bx + W - 1 || y === by + H - 1;
+          if (edge && !(y === L.gy && Math.abs(x - L.gx) <= OUTPOST_GATE)) out.add(this.idx(x, y));
+        }
+      for (const h of L.houses) for (let y = h.by; y < h.by + h.h; y++) for (let x = h.bx; x < h.bx + h.w; x++) out.add(this.idx(x, y));
+      out.add(this.idx(L.fx, L.fy));
+      return out;
+    };
+    const decorAt = new Set(this.decor.map((d) => this.idx(d.x, d.y)));
+    const landmark = this.decor.filter((d) => d.kind === 'signpost' || d.kind === 'menhir' || d.kind === 'pillar');
+    const sites = [...this.rings, ...this.ruins, ...this.places];
+    const bad = (t: number) => t === T.WATER || t === T.DEEP || t === T.LAVA || t === T.WALL || t === T.BRIDGE || t === T.ICE;
+    const near = (bx: number, by: number, px: number, py: number, m: number) => px >= bx - m && px < bx + W + m && py >= by - m && py < by + H + m;
+    // first out in the Mirefen proper; failing that (a crowded or drowned marsh), where it meets the Ashen Reach
+    let zoneOk = (z: number): boolean => z === 2;
+    const ok = (bx: number, by: number) => {
+      if (bx < 5 || by < 5 || bx + W > MAP_W - 5 || by + H > MAP_H - 5) return false;
+      for (let y = by - 1; y <= by + H; y++)
+        for (let x = bx - 1; x <= bx + W; x++) {
+          const i = this.idx(x, y);
+          const t = this.tiles[i];
+          if (!zoneOk(this.zone[i]) || bad(t)) return false;
+          if (t === T.ROAD && x >= bx && x < bx + W && y >= by && y < by + H) return false;
+          // open marsh: a tree or a reed bed can be cleared, a node or a landmark cannot; never a pocket cut off from town
+          if (this.solid[i] && !decorAt.has(i) && !this.nodeAt.has(i)) return false;
+          if (!this.reach[i] && !decorAt.has(i) && !this.nodeAt.has(i)) return false;
+          if (this.warrenAt.has(i)) return false;
+        }
+      if (this.warrens.some((w) => near(bx, by, w.x, w.y, 3))) return false;
+      if (this.camps.some((c) => Math.hypot(c.x - (bx + W / 2), c.y - (by + H / 2)) < 18)) return false;
+      if (sites.some((p) => near(bx, by, p.x, p.y, 4)) || landmark.some((d) => near(bx, by, d.x, d.y, 2))) return false;
+      if (this.stations.some((s) => s.bx < bx + W + 3 && bx - 3 < s.bx + s.w && s.by < by + H + 3 && by - 3 < s.by + s.h)) return false;
+      // a gather node may stay in the yard, but not under a stake, a house, the watchfire, or in a doorway or the gate
+      const L = lay(bx, by);
+      const keep = blockedOf(bx, by);
+      keep.add(this.idx(L.gx, L.gy)).add(this.idx(L.gx, L.gy - 1)).add(this.idx(L.gx, L.gy + 1)).add(this.idx(L.fx, L.fy + 1));
+      for (const h of L.houses) keep.add(this.idx(h.bx + (h.w >> 1), h.by + h.h));
+      for (const i of keep) if (this.nodeAt.has(i)) return false;
+      for (let dx = -OUTPOST_GATE - 1; dx <= OUTPOST_GATE + 1; dx++) if (this.nodeAt.has(this.idx(L.gx + dx, L.gy + 1))) return false;
+      return true;
+    };
+    /** The spur: the shortest way (4-steps, at most SPUR_MAX) from just outside the gate to a road, over open ground. */
+    const spurOf = (bx: number, by: number): number[] | null => {
+      const L = lay(bx, by);
+      const start = this.idx(L.gx, L.gy + 1);
+      const prev = new Map<number, number>([[start, -1]]);
+      let ring = [start];
+      for (let d = 0; d <= SPUR_MAX && ring.length; d++) {
+        const next: number[] = [];
+        for (const i of ring) {
+          const x = i % MAP_W;
+          const y = (i / MAP_W) | 0;
+          if (this.tiles[i] === T.ROAD || this.tiles[i] === T.BRIDGE) {
+            const out: number[] = [];
+            for (let k = prev.get(i)!; k >= 0; k = prev.get(k)!) out.push(k);
+            return out;
+          }
+          for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+            const nx = x + dx;
+            const ny = y + dy;
+            const ni = this.idx(nx, ny);
+            // (around the lamps that flank the gate)
+            if (prev.has(ni) || near(bx, by, nx, ny, 0) || !this.walkable(nx, ny) || (ny === L.gy + 1 && Math.abs(nx - L.gx) === OUTPOST_GATE + 1)) continue;
+            prev.set(ni, i);
+            next.push(ni);
+          }
+        }
+        ring = next;
+      }
+      return null;
+    };
+    const candidates = (d0: number, d1: number) => {
+      const cands: { bx: number; by: number; score: number; spur: number[] }[] = [];
+      for (let by = 5; by + H <= MAP_H - 5; by++)
+        for (let bx = 5; bx + W <= MAP_W - 5; bx++) {
+          const d = Math.hypot(bx + W / 2 - TOWN_X, by + H / 2 - TOWN_Y);
+          if (d < d0 || d > d1 || !ok(bx, by)) continue;
+          const spur = spurOf(bx, by);
+          if (!spur) continue;
+          // monsters about: the haunts at its foot move off a little (below), fewer is better
+          let foes = 0;
+          for (const s of this.spawners) if (near(bx, by, s.x, s.y, 8)) foes += near(bx, by, s.x, s.y, 3) ? 3 : 1;
+          cands.push({ bx, by, spur, score: spur.length * 2 + foes * 2 + Math.abs(d - (d0 + d1) / 2) * 0.5 });
+        }
+      cands.sort((a, b) => a.score - b.score || a.by - b.by || a.bx - b.bx);
+      return cands;
+    };
+    const landmarkAt = new Set([...landmark.map((d) => this.idx(d.x, d.y)), ...sites.map((p) => this.idx(p.x, p.y))]);
+    /**
+     * The spawners within 3 tiles of the palisade, each moved to the nearest open tile of its zone 4+ tiles out (same
+     * monsters, same level; 4+ tiles from any other haunt, off nodes, warrens, camps and landmarks). Null if one has
+     * nowhere to go.
+     */
+    const movesOf = (bx: number, by: number): [Spawner, number, number][] | null => {
+      const out: [Spawner, number, number][] = [];
+      const taken = (x: number, y: number) =>
+        this.spawners.some((s) => !near(bx, by, s.x, s.y, 3) && Math.abs(s.x - x) <= 4 && Math.abs(s.y - y) <= 4) || out.some(([, mx, my]) => Math.abs(mx - x) <= 4 && Math.abs(my - y) <= 4);
+      for (const s of this.spawners) {
+        if (!near(bx, by, s.x, s.y, 3)) continue;
+        const z = this.zone[this.idx(s.x, s.y)];
+        let to: [number, number] | null = null;
+        for (let r = 1; r <= 14 && !to; r++)
+          for (let dy = -r; dy <= r && !to; dy++)
+            for (let dx = -r; dx <= r && !to; dx++) {
+              if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+              const x = s.x + dx;
+              const y = s.y + dy;
+              if (!this.inBounds(x, y) || near(bx, by, x, y, 3)) continue;
+              const i = this.idx(x, y);
+              if (this.zone[i] !== z || !this.reach[i] || !this.walkable(x, y) || this.nodeAt.has(i) || this.warrenAt.has(i) || landmarkAt.has(i)) continue;
+              if (this.camps.some((c) => c.x === x && c.y === y) || taken(x, y)) continue;
+              to = [x, y];
+            }
+        if (!to) return null;
+        out.push([s, to[0], to[1]]);
+      }
+      return out;
+    };
+    // reachable now, from the town square (4-steps, as paths go without cutting corners)
+    const flood = (open: (i: number) => boolean) => {
+      const seen = new Uint8Array(MAP_W * MAP_H);
+      const s = this.idx(TOWN_X, TOWN_Y);
+      const q = [s];
+      seen[s] = 1;
+      while (q.length) {
+        const i = q.pop()!;
+        const x = i % MAP_W;
+        const y = (i / MAP_W) | 0;
+        for (const ni of [i + 1, i - 1, i + MAP_W, i - MAP_W]) {
+          const nx = ni % MAP_W;
+          const ny = (ni / MAP_W) | 0;
+          if (Math.abs(nx - x) + Math.abs(ny - y) !== 1 || !this.inBounds(nx, ny) || seen[ni] || !open(ni)) continue;
+          seen[ni] = 1;
+          q.push(ni);
+        }
+      }
+      return seen;
+    };
+    const before = flood((i) => this.walkable(i % MAP_W, (i / MAP_W) | 0));
+    for (const [zs, d0, d1] of [[[2], 48, 64], [[2, 3], 44, 74]] as const) {
+      zoneOk = (z) => (zs as readonly number[]).includes(z);
+      for (const c of candidates(d0, d1).slice(0, 40)) {
+        const { bx, by } = c;
+        const blocked = blockedOf(bx, by);
+        // what it clears (its ground and the ring around it) is open ground once it stands
+        const after = flood((i) => {
+          if (blocked.has(i)) return false;
+          const x = i % MAP_W;
+          const y = (i / MAP_W) | 0;
+          if (near(bx, by, x, y, 1) && !this.nodeAt.has(i)) return true;
+          return this.walkable(x, y);
+        });
+        const L = lay(bx, by);
+        if (!after[this.idx(L.fx, L.fy + 1)]) continue;
+        let cut = false;
+        for (let i = 0; i < before.length && !cut; i++) if (before[i] && !after[i] && !blocked.has(i)) cut = true;
+        if (cut) continue;
+        const moves = movesOf(bx, by);
+        if (!moves) continue;
+        for (const [s, x, y] of moves) ((s.x = x), (s.y = y));
+        this.buildOutpost(bx, by, L, blocked, c.spur);
+        return;
+      }
+    }
+  }
+
+  private buildOutpost(bx: number, by: number, L: { gx: number; gy: number; fx: number; fy: number; houses: { id: 'market' | 'vendor' | 'hearth'; name: string; bx: number; by: number; w: number; h: number }[] }, blocked: Set<number>, spur: number[]) {
+    const W = OUTPOST_W;
+    const H = OUTPOST_H;
+    this.decor = this.decor.filter((d) => !(d.x >= bx - 1 && d.x <= bx + W && d.y >= by - 1 && d.y <= by + H));
+    for (let y = by - 1; y <= by + H; y++)
+      for (let x = bx - 1; x <= bx + W; x++) {
+        const i = this.idx(x, y);
+        if (this.nodeAt.has(i)) continue;
+        // trodden earth inside the palisade
+        if (x >= bx && x < bx + W && y >= by && y < by + H) this.tiles[i] = T.ROAD;
+        if (blocked.has(i)) {
+          this.solid[i] = 1;
+          this.reach[i] = 0;
+        } else {
+          this.solid[i] = 0;
+          this.reach[i] = 1;
+        }
+      }
+    // the spur out to the road
+    for (const i of spur) {
+      if (this.tiles[i] !== T.BRIDGE && !this.nodeAt.has(i)) this.tiles[i] = T.ROAD;
+      this.reach[i] = 1;
+    }
+    // the palisade: stakes all round, two taller posts framing the gate
+    for (let y = by; y < by + H; y++)
+      for (let x = bx; x < bx + W; x++) {
+        if (!blocked.has(this.idx(x, y)) || !(x === bx || y === by || x === bx + W - 1 || y === by + H - 1)) continue;
+        const side = (x === bx || x === bx + W - 1) && y !== by && y !== by + H - 1;
+        const look = Math.floor(hash2(x, y, this.seed + 71) * 4);
+        const v = y === L.gy && x === L.gx - OUTPOST_GATE - 1 ? STAKE_POST_L : y === L.gy && x === L.gx + OUTPOST_GATE + 1 ? STAKE_POST_R : look + (side ? STAKE_SIDE : 0);
+        this.decor.push({ x, y, kind: 'stake', v });
+      }
+    this.decor.push({ x: L.fx, y: L.fy, kind: 'watchfire' });
+    // the lamps outside the gate, lit after dusk like the town's
+    this.decor.push({ x: L.gx - OUTPOST_GATE - 1, y: L.gy + 1, kind: 'lamp' }, { x: L.gx + OUTPOST_GATE + 1, y: L.gy + 1, kind: 'lamp' });
+    for (const h of L.houses) this.stations.push({ id: h.id, name: h.name, bx: h.bx, by: h.by, w: h.w, h: h.h, x: h.bx + (h.w >> 1), y: h.by + h.h, site: 'outpost' });
+    this.outpost = { id: 'sallowmere', bx, by, w: W, h: H, gx: L.gx, gy: L.gy, fx: L.fx, fy: L.fy };
   }
 
   /**

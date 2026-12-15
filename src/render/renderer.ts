@@ -174,6 +174,10 @@ import { signpostAt, signpostWays } from './signposts';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, lookoutPart, placeBadge, placeHeight, placeSprite } from './places';
 import { PLACE } from '../data/places';
 import { markerSpots, placeSeen, placeSpent, usedToday } from '../game/places';
+import { FIRE_LIGHT_H, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
+import { outpostSeen } from '../game/outpost';
+import { OUTPOST_NAME } from '../data/outpost';
+import { STAKE_POST_L, STAKE_SIDE } from '../game/world';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
 const THIN: VoxelOpts = { maxHalf: 1 };
@@ -187,6 +191,8 @@ const LOOKOUT_ROOF_VOX: VoxelOpts = { maxHalf: 9, flat: true };
 const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 } };
 /** The size of a place's ground shadow. */
 const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6 };
+/** The stockade's trunks: round-ish logs, a quarter tile thick. */
+const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationTop, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, type Rect } from '../game/goalmarker';
@@ -295,7 +301,14 @@ const BUILDING_LOOKS: Record<string, { roof: string; wall: string; trim: string 
   alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
   lodge: { roof: '#4a3a2c', wall: '#8a6844', trim: '#e8dcc0' },
   guildhall: { roof: '#4a3a66', wall: '#9a9080', trim: '#e8c860' },
+  // the stockade out in the fen (outpost.ts): log walls under reed thatch
+  outpost_market: { roof: '#8c7c46', wall: '#7e6446', trim: '#d8c890' },
+  outpost_vendor: { roof: '#6e7a40', wall: '#866c4a', trim: '#e0d0a0' },
+  outpost_hearth: { roof: '#7c6a3a', wall: '#7a5e40', trim: '#ffc070' },
 };
+
+/** A station's colours: an outpost's buildings have their own (keyed site_id). */
+const lookOf = (st: Station) => (st.site && BUILDING_LOOKS[st.site + '_' + st.id]) || BUILDING_LOOKS[st.id] || BUILDING_LOOKS.market;
 
 /**
  * The Trophy Lodge's own touches (Talismanry): a curing-smoke chimney and a stag's antlers on the roof, an antler
@@ -478,7 +491,7 @@ export class Renderer implements Host3D {
     return this.buildChunk(cx, cy, true);
   }
   look(st: Station) {
-    return BUILDING_LOOKS[st.id] ?? BUILDING_LOOKS.market;
+    return lookOf(st);
   }
   facade(st: Station): HTMLCanvasElement {
     const c = document.createElement('canvas');
@@ -610,7 +623,7 @@ export class Renderer implements Host3D {
     const W = st.w * TS;
     const H = st.h * TS;
     if (st.id === 'field') return drawFieldSoil(ctx, st, ox, oy, TS);
-    const L = BUILDING_LOOKS[st.id] ?? BUILDING_LOOKS.market;
+    const L = lookOf(st);
     if (st.id === 'board') {
       ctx.fillStyle = '#4a3020';
       ctx.fillRect(ox + 3, oy + 8, 2, H + 8);
@@ -667,8 +680,8 @@ export class Renderer implements Host3D {
     ctx.fillStyle = L.wall;
     ctx.fillRect(ox, oy + roofH - 2, W, H - roofH + 2);
     ctx.fillStyle = shade(L.wall, -0.25);
-    // the Trophy Lodge is built of stacked logs; the town's houses of upright planks
-    if (st.id === 'lodge') for (let y = roofH + 1; y < H; y += 4) ctx.fillRect(ox, oy + y, W, 1);
+    // the Trophy Lodge and the stockade's huts are built of stacked logs; the town's houses of upright planks
+    if (st.id === 'lodge' || st.site) for (let y = roofH + 1; y < H; y += 4) ctx.fillRect(ox, oy + y, W, 1);
     else for (let x = 0; x < W; x += 8) ctx.fillRect(ox + x, oy + roofH - 2, 1, H - roofH + 2);
     // door
     ctx.fillStyle = '#3a2414';
@@ -687,8 +700,10 @@ export class Renderer implements Host3D {
     ctx.fillStyle = shade(L.roof, -0.45);
     ctx.fillRect(ox - 2, oy + roofH - 1, W + 4, 2);
     if (st.id === 'market') {
+      // (the factor's awning is patched hide and fen-green)
+      const [c1, c2] = st.site ? [L.trim, '#56663a'] : ['#e8d8a8', '#9b2d2d'];
       for (let x = 0; x < W + 4; x += 6) {
-        ctx.fillStyle = x % 12 === 0 ? '#e8d8a8' : '#9b2d2d';
+        ctx.fillStyle = x % 12 === 0 ? c1 : c2;
         ctx.fillRect(ox - 2 + x, oy + roofH + 1, 6, 4);
       }
     }
@@ -837,7 +852,7 @@ export class Renderer implements Host3D {
       for (let x = 0; x < MAP_W; x++) {
         const t = w.tile(x, y);
         let col = TILE_COLORS[t] ?? '#000';
-        if (w.solid[w.idx(x, y)]) col = t === T.FLOOR ? '#a08050' : '#2a4a22';
+        if (w.solid[w.idx(x, y)]) col = t === T.FLOOR ? '#a08050' : w.inOutpost(x, y) ? '#5e4a30' : '#2a4a22';
         const n = parseInt(col.slice(1), 16);
         const i = (y * MAP_W + x) * 4;
         img.data[i] = (n >> 16) & 255;
@@ -923,6 +938,25 @@ export class Renderer implements Host3D {
           ctx.restore();
         }
       }
+    // the stockade out in the fen, once seen: a small palisaded square (named on the full map)
+    const op = g.delve ? null : g.world.outpost;
+    if (op && outpostSeen(g)) {
+      const px = (op.bx + op.w / 2 - sx) * k;
+      const py = (op.by + op.h / 2 - sy) * k;
+      const r = full ? 6 : 4;
+      ctx.fillStyle = 'rgba(20,14,10,0.9)';
+      ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2);
+      ctx.fillStyle = '#c8a46a';
+      ctx.fillRect(px - r, py - r, 2 * r, 2 * r);
+      ctx.fillStyle = '#ffb04a';
+      ctx.fillRect(px - r / 3, py - r / 3, (2 * r) / 3, (2 * r) / 3);
+      if (full) {
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f0e6c8';
+        ctx.fillText(OUTPOST_NAME, px, py - r - 4);
+      }
+    }
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
     if (full && !g.delve) {
       ctx.font = '12px sans-serif';
@@ -1628,6 +1662,24 @@ export class Renderer implements Host3D {
       case 'frozen':
       case 'page':
         return this.drawPlace(kind, x, y);
+      case 'stake': {
+        // the stockade's palisade (outpost.ts): in 3D a side wall is the same run of trunks turned along it
+        const side = v >= STAKE_SIDE && v < STAKE_SIDE * 2;
+        if (side && this.three) this.three.turned(stakeSprite(v - STAKE_SIDE), cx, y + 0.5, 0, Math.PI / 2, 1, 1, undefined, STAKE_VOX);
+        else this.drawSprite(stakeSprite(v), cx, y + 0.5, 1, 1, undefined, STAKE_VOX);
+        // the beam over the gate rests on the two gateposts
+        if (v === STAKE_POST_L) this.drawSprite(lintelSprite(), x + 2.5, y + 0.5, 1, 1, undefined, STAKE_VOX);
+        return;
+      }
+      case 'watchfire': {
+        this.shadow(cx, by - 0.15, 0.9);
+        this.drawSprite(watchfireSprite(Math.floor(this.t * 6 + x * 3)), cx, by - 0.15, 1, 1, undefined, THIN);
+        if (this.three) this.three.lamp(cx, by - 0.2, FIRE_LIGHT_H, '#ffa04a', 1.3, true);
+        const [sx, sy] = this.worldToScreen(cx, by - 0.2, FIRE_LIGHT_H * 0.7);
+        const r = this.scale * (1.5 + 0.6 * this.night) * (1 + Math.sin(this.t * 5 + x) * 0.06);
+        this.glows.push({ x: sx, y: sy, r, rgb: '255,170,80', k: 0.75 + 0.5 * this.night });
+        return;
+      }
       case 'banner':
         // the cloth flaps faster in the gusts (the same wind the trees bend in)
         return this.drawSprite(bannerSprite(Math.floor(this.flap + x * 1.3), x < TOWN_X), cx, by, 1, 1, undefined, THIN);

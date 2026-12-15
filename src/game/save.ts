@@ -12,6 +12,7 @@ import { sanitizeContracts5 } from './gatherings';
 import { repairGranary } from './granary';
 import { ensureRuins } from './ruins';
 import { ensurePlaces } from './places';
+import { ensureOutpost } from './outpost';
 import { newHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
@@ -110,6 +111,8 @@ export function migrate(raw: any): GameState {
   if (raw.ruins !== undefined) ensureRuins(raw);
   // Greenwood places (optional): repaired here, created when the player first walks near one
   if (raw.places !== undefined) ensurePlaces(raw);
+  // the outpost (optional): repaired here, created when the player first sees it
+  if (raw.outpost !== undefined) ensureOutpost(raw);
   // monster camp timers (optional): broken entries dropped, far-future timers pulled in
   repairCamps(raw);
   if (!Array.isArray(raw.player.plots)) raw.player.plots = [];

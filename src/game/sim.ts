@@ -31,6 +31,7 @@ import { sidestep } from './behaviors';
 import { huntersTick, riftRally } from './hunters';
 import { travelCoarse, travelTick } from './travel';
 import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
+import { OUTPOST_REF, outpostCoarse, outpostHaunts, outpostSimTick, outpostTrade, outpostTradeAct, outpostVisitAct } from './outpost';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
 import { WB_TROPHY } from '../data/worldbosses';
@@ -1180,6 +1181,7 @@ export class Sim {
     huntersTick(g, dt);
     travelTick(g, dt);
     placesSimTick(g);
+    outpostSimTick(g);
     // market
     this.marketTick -= dt;
     if (this.marketTick <= 0) {
@@ -1195,7 +1197,7 @@ export class Sim {
         this.upkeep(a, 5);
         this.ties.tick(a);
         this.bonds.tick(a);
-        if (Math.abs(a.x - TOWN_X) < 12 && Math.abs(a.y - TOWN_Y) < 12) this.repairGear(a, 0.75);
+        if ((Math.abs(a.x - TOWN_X) < 12 && Math.abs(a.y - TOWN_Y) < 12) || g.world.inOutpost(a.x, a.y)) this.repairGear(a, 0.75);
       }
       this.marketChatter();
       this.ties.update();
@@ -1263,6 +1265,8 @@ export class Sim {
     const food = FOODS.reduce((s, f) => s + (a.bag[f] ?? 0), 0);
     const sellable = this.bagCount(a) - food;
     if (sellable > 45 || (this.r.chance(0.25) && sellable > 12) || ((p === 'grinder' || p === 'hunter') && food < 3 && a.gold > 60)) {
+      // near the stockade out in the fen (or based there), they trade at its factor (outpost.ts)
+      if (outpostTrade(g, a)) return;
       a.task = { kind: 'trade', until: now + 120 };
       return;
     }
@@ -1468,6 +1472,10 @@ export class Sim {
         }
         if (a.task.ref === RUIN_REF || a.task.ref === VIGIL_REF) {
           ruinWalkAct(g, a);
+          break;
+        }
+        if (a.task.ref === OUTPOST_REF) {
+          outpostVisitAct(g, a);
           break;
         }
         if (!rt.path.length && rt.think <= 0) {
@@ -1679,9 +1687,9 @@ export class Sim {
     const cl = lv(a, 'combat');
     const st = rt.stats;
     if (a.hp < st.maxHp * 0.35 && !this.agentEat(a)) {
-      // retreat
-      a.task = { kind: 'trade', until: g.now + 120 };
+      // retreat (to the stockade's safety, when it is the nearer)
       rt.target = null;
+      if (!outpostTrade(g, a)) a.task = { kind: 'trade', until: g.now + 120 };
       return;
     }
     if (!rt.target || rt.target.dead) {
@@ -1713,7 +1721,9 @@ export class Sim {
         // guild quest: members favour camps in the zone their guild wants cleared
         const qz = this.guilds.questZone(a.id);
         const qsp = qz == null ? [] : sps.filter((s) => g.world.zoneAt(s.x, s.y) === qz);
-        const sp = qsp.length && this.r.chance(0.7) ? this.r.pick(qsp) : sps.length ? this.r.pick(sps) : g.world.spawners.reduce((x, y) => (Math.abs(y.level - cl) < Math.abs(x.level - cl) ? y : x));
+        // based at the stockade: the haunts about it
+        const pool = outpostHaunts(g, a, sps) ?? sps;
+        const sp = qsp.length && this.r.chance(0.7) ? this.r.pick(qsp) : pool.length ? this.r.pick(pool) : g.world.spawners.reduce((x, y) => (Math.abs(y.level - cl) < Math.abs(x.level - cl) ? y : x));
         const t = g.world.randomTileInZone(this.r, g.world.zoneAt(sp.x, sp.y), { x: sp.x, y: sp.y, rad: 2 });
         if (!t || !this.walk(a, t[0], t[1])) a.task.until = 0;
       }
@@ -1771,6 +1781,11 @@ export class Sim {
 
   private doTrade(a: AgentState, rt: Runtime) {
     const g = this.g;
+    if (a.task.ref === OUTPOST_REF) {
+      outpostTradeAct(g, a);
+      // (no factor to reach after all: on to the town's post)
+      if (a.task.ref === OUTPOST_REF || a.task.kind !== 'trade') return;
+    }
     const post = g.world.station('market');
     if (dist(a.x, a.y, post.x + 0.5, post.y + 0.5) > 2.5) {
       if (!rt.path.length) {
@@ -2261,6 +2276,7 @@ export class Sim {
       this.guilds.coarse(step);
       travelCoarse(g, step);
       placesCoarse(g, step);
+      outpostCoarse(g, step);
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);

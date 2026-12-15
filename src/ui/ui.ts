@@ -936,6 +936,12 @@ export class UI {
     this.renderCrafting(kind as StationId);
   }
 
+  /** The open station, when it is one of the stockade's out in the fen (outpost.ts): its windows go by its own names. */
+  private outpostStation(): Station | null {
+    const st = this.g.openStation;
+    return st?.site === 'outpost' ? st : null;
+  }
+
   private stationShell(title: string, body: string) {
     const el = $('#station');
     el.dataset.kind = this.stationKind ?? '';
@@ -993,7 +999,7 @@ export class UI {
       .join('');
     const lp = levelProgress(g.p.xp[skill]);
     const el = this.stationShell(
-      `${STATION_NAMES[st]} <span class="sub">${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%</span>`,
+      `${this.outpostStation()?.name ?? STATION_NAMES[st]} <span class="sub">${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%</span>`,
       `${st === 'lodge' ? lodgeIntroHtml(lvl) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${busy.recipe.name} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}
       <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
@@ -1009,9 +1015,10 @@ export class UI {
       .join('');
     const rItems = playerRepairables(g);
     const rcost = playerRepairCost(g, rItems);
+    const sutler = this.outpostStation();
     const el = this.stationShell(
-      'General Goods',
-      `<p class="dim">"I'll buy anything you drag in here. Not for much, mind." — ${keyHints('Shift-click or right-click items in your bags to sell them.')}</p>${stock}
+      sutler?.name ?? 'General Goods',
+      `<p class="dim">${sutler ? '"Out here I buy what you can\'t carry home. Don\'t expect town prices."' : '"I\'ll buy anything you drag in here. Not for much, mind."'} — ${keyHints('Shift-click or right-click items in your bags to sell them.')}</p>${stock}
        <div class="row" style="margin-top:10px"><button id="selljunk">Sell all Common gear</button><span class="dim fs-xs">Rarer gear usually sells for far more at the Trading Post.</span></div>
        <div class="row" style="margin-top:10px"><button id="repairall"${rcost > 0 && g.p.gold >= rcost ? '' : ' disabled'}>Repair all${rcost > 0 ? ` (${fmtGold(rcost)})` : ''}</button><span class="dim fs-xs">${rcost > 0 ? `${rItems.length} worn item${rItems.length > 1 ? 's' : ''}. Broken gear gives no stats.` : 'Your gear is in good shape.'}</span></div>`,
     );
@@ -1332,7 +1339,8 @@ export class UI {
         myListings.map((l) => `<tr><td style="color:${itemColor(l.item)}" data-tip="${this.regTip(() => this.itemTip(l.item))}">${BASE[l.item.base].icon} ${escapeHtml(l.item.name)}</td><td>${fmtGold(l.price)}</td><td class="dim">${fmtDuration(g.now - l.created)} ago</td><td><button data-delist="${l.id}">Remove</button></td></tr>`).join('') || `<tr><td colspan="4" class="dim">${keyHints('Nothing listed. Right-click gear in your bags to list it.')}</td></tr>`
       }</table>`;
     }
-    const el = this.stationShell(`Trading Post <span class="sub">${Math.round(MARKET_TAX * 100)}% fee on material sales · ${Math.round(LISTING_TAX * 100)}% on gear</span>`, tabs + body);
+    const factor = this.outpostStation();
+    const el = this.stationShell(`${factor ? escapeHtml(factor.name) : 'Trading Post'} <span class="sub">${factor ? "the town's order book, by cart · " : ''}${Math.round(MARKET_TAX * 100)}% fee on material sales · ${Math.round(LISTING_TAX * 100)}% on gear</span>`, tabs + body);
     el.querySelectorAll<HTMLElement>('[data-mt]').forEach((b) => (b.onclick = () => ((mk.tab = b.dataset.mt as any), this.renderMarket())));
     const claim = $('#claim', el);
     if (claim) claim.onclick = () => this.claimMailbox();

@@ -1,5 +1,6 @@
 import type { RuinsSave } from './ruins';
 import type { PlacesSave } from './places';
+import type { OutpostSave } from './outpost';
 import type { FavorSave } from './favors';
 import type { GuildsSave } from './guilds';
 import type { InvEntry, Item, Slot, StatId } from '../data/items';
@@ -304,6 +305,8 @@ export interface GameState {
   ruins?: RuinsSave;
   /** Greenwood places near town: found / pinned on the map, the cairn's daily stone and count (optional; places.ts). */
   places?: PlacesSave;
+  /** The outposts out in the wilds: pinned / found by the player, adventurers' visits (optional; outpost.ts). */
+  outpost?: OutpostSave;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }
