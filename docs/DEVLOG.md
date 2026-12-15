@@ -977,7 +977,7 @@
   every walker and flatten by the strongest. Caught by the headless shot: `flat` is a GLSL keyword (the shader failed
   to compile); the wind test now rejects qualifier names used as variables.
 
-## vNEXT — 2026-12-14 — Polish: leaves of the season (local session)
+## v0.97.0 — 2026-12-14 — Polish: leaves of the season (local session)
 - Wind 6. The oaks' falling leaves (3D, strong gusts only) now take the realm's season: `World3D.season` is set by the
   renderer from `seasonAt(g.now)`, `leavesFor(idx)` gives each season its colours and a rate multiplier (fresh greens
   with sap-gold in the Sapwake, embers in the Cinderwane ×1.6, dull browns in the Greyrun ×1.2, a few pale dry ones
