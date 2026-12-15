@@ -1023,3 +1023,9 @@
   grass in the Sapwake, dark ash flakes drifting down in the Cinderwane, a fine drizzle slanted by the wind in the
   Greyrun, a light windless snowfall in the Stillwhite. Rates in `SEASON_AIR` (per second, halved below high quality,
   off at quality 0). A first try with mist puffs over the water read as floating white cubes and was dropped.
+## v0.102.0 — 2026-12-15 — Polish: phone layout fits 390px (cloud night session)
+- Owner priority 2 (UI/UX). On narrow screens (≤700px) the Realm "Online" and Trading Post equipment tables have
+  tighter cells and drop one secondary column (`.nx`: "Style" / "Seller", still on the profile or tooltip), so they fit
+  390px; the 9-column guild list scrolls sideways (`.tscroll`).
+- On touch screens the settings checkboxes, the volume slider and the dialog labels are bigger to tap. Desktop and
+  classic 2D unchanged (before/after `npm run shot`, no page errors).

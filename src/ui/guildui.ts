@@ -29,7 +29,7 @@ export function guildsTabHtml(g: Game): string {
     )
     .join('');
   const table = G.list.length
-    ? `<table><tr><th>#</th><th>Guild</th><th>Members</th><th>Total lv</th><th>Renown</th><th title="Weekly contests won">🏆</th><th title="Guild quests completed">⚑</th><th title="World bosses where the guild dealt the most damage">👑</th><th>Bank</th></tr>${rows}</table>`
+    ? `<div class="tscroll"><table><tr><th>#</th><th>Guild</th><th>Members</th><th>Total lv</th><th>Renown</th><th title="Weekly contests won">🏆</th><th title="Guild quests completed">⚑</th><th title="World bosses where the guild dealt the most damage">👑</th><th>Bank</th></tr>${rows}</table></div>`
     : `<p class="dim">No guild has been founded yet.</p>`;
   let me: string;
   if (mine) {
