@@ -166,6 +166,7 @@ export function knockCurve(since: number, k: number): [number, boolean] {
 /** 0 → 1 → 0 strike curve, `since` seconds after a blow landed (render/weapons.ts: its timing drives the trails). */
 export { strike };
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
+import { signpostAt, signpostWays } from './signposts';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
 const THIN: VoxelOpts = { maxHalf: 1 };
@@ -192,6 +193,11 @@ const LURK = new Color(0.45, 0.45, 0.5);
 /** Behaviour effects in 3D: a mender's green motes, a howl's amber sparks, an arrow's thin shaft (held-item voxels). */
 const MEND_MOTES = [new Color('#5dff7a'), new Color('#b8ffc8'), new Color('#2fd25a')];
 const HOWL_SPARKS = [new Color('#ffcc66'), new Color('#ffe08a'), new Color('#ff9a3a')];
+/** Motes a standing stone gives off per second at night (before the quality scale). */
+const STONE_MOTES = 0.5;
+/** Tiles around the cursor that pick a signpost (its board stands a little above its own tile). */
+const SIGN_PICK: readonly (readonly [number, number])[] = [[0, 0], [0, 1]];
+const STONE_MOTE_COLORS = [new Color('#8ff0d8'), new Color('#b8fff0'), new Color('#7ad0ff')];
 const MEND_GREEN = '#5dff7a';
 /** A mender's motes: the column's and the thread's rates (per second, at full quality), a thread mote's flight. */
 const MEND_COLUMN = 26;
@@ -1114,6 +1120,18 @@ export class Renderer implements Host3D {
         if (rl) this.badge(`${rl} · drive them off for the spoils`, wr.x + 0.5, wr.y - 1.15, RAID_COLOR);
       }
     }
+    // a signpost under the cursor names its ways: back to town, and out to the next zone
+    if (this.hover && !g.delve && !this.pick.kind) {
+      const tx = Math.floor(this.hover.wx);
+      const ty = Math.floor(this.hover.wy + 0.4);
+      for (const [ox, oy] of SIGN_PICK)
+        if (signpostAt(g.world, tx + ox, ty + oy)) {
+          const [home, out] = signpostWays(g.world, tx + ox, ty + oy);
+          this.badge(home, tx + ox + 0.5, ty + oy - 0.75, '#e8d8a8');
+          this.badge(out, tx + ox + 0.5, ty + oy - 0.3, '#cfc6b0');
+          break;
+        }
+    }
     // vignette
     const vg = ctx.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * 0.45, cw / 2, ch / 2, Math.max(cw, ch) * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
@@ -1329,9 +1347,23 @@ export class Renderer implements Host3D {
       }
       case 'signpost':
         return this.drawSprite(signpostSprite(v === 1), cx, by - 0.15, 1, 1, undefined, THIN);
-      case 'menhir':
+      case 'menhir': {
         this.shadow(cx, by - 0.1, 0.8);
-        return this.drawSprite(menhirSprite(v), cx, by - 0.05);
+        this.drawSprite(menhirSprite(v), cx, by - 0.05);
+        // after dusk the old stones hum: a pale glow on each, and (3D) motes drifting up from their feet
+        const k = this.g.delve ? 0 : lanternGlow(this.night);
+        if (k > 0) {
+          const pulse = 0.65 + 0.35 * Math.sin(this.t * 1.1 + x * 1.7 + y);
+          const [sx, sy] = this.worldToScreen(cx, by - 0.1, 0.55);
+          this.glows.push({ x: sx, y: sy, r: this.scale * 1.0, rgb: '140,235,215', k: 0.75 * k * pulse });
+          const three = this.three;
+          if (three && Math.random() < STONE_MOTES * k * moteRate(three.quality) * this.frameDt) {
+            const c = STONE_MOTE_COLORS[(Math.random() * STONE_MOTE_COLORS.length) | 0];
+            three.mote(cx + (Math.random() - 0.5) * 0.5, by - 0.2 + (Math.random() - 0.5) * 0.3, 0.1, (Math.random() - 0.5) * 0.08, 0.3 + Math.random() * 0.25, (Math.random() - 0.5) * 0.08, c, 2.4, 0.045, -0.04, 1.3);
+          }
+        }
+        return;
+      }
       case 'pillar':
         this.shadow(cx, by - 0.1, 0.8);
         return this.drawSprite(pillarSprite(v), cx, by - 0.05);

@@ -925,3 +925,11 @@
   One instanced draw call, out of the shadow pass, placed again only when the view leaves a 4-tile-cell window
   (`three/grass.ts`). None at quality 0, fewer at 1. Cost in the wild: +1 call, about 0.02 ms a frame. Classic 2D
   unchanged.
+
+## vNEXT — 2026-12-14 — Map: landmarks 2 (local session)
+- Standing stones hum after dusk: a pale pulsing glow overlay on each stone (`lanternGlow` ramp) and, in 3D, motes
+  drifting up from their feet (`STONE_MOTES`, scaled by `moteRate(quality)`).
+- Hovering a signpost (nothing clickable under the cursor) shows two badges: the arrow home to Brindlehollow and the
+  arrow out to the next zone with its level range; in the last zone it names the zone you are in. Pure helpers in
+  `render/signposts.ts` (`arrowFor`, `signpostWays`, `signpostAt`), tested.
+- Zone 4's display name is now "The Whitewold" (the previous name echoed another game's; zone ids are unchanged).

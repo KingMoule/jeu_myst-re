@@ -59,8 +59,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.88.0 — Landmarks 1: signposts at road forks, a ring of standing stones in every wild zone (two in the first),
   broken pillars of an older realm in the marsh and the ashlands. Pure decor (own RNG stream, placed last); solid
   pieces only go down where they keep the open tiles around them linked (`World.keepsLinked`), tested on 3 seeds.
-- [ ] Landmarks 2: give them meaning (a stone ring that hums at night, ruins with a rare find, signposts naming the
-  zone they point to on hover).
+- [x] vNEXT — Landmarks 2 (part): standing stones hum after dusk (a pale pulsing glow, 3D motes drifting up);
+  hovering a signpost names its ways (back to town, out to the next zone with its level range; `render/signposts.ts`).
+  Zone 4's display name became "The Whitewold" (the old one was too close to another game's; the id is unchanged).
+- [ ] Landmarks 3: ruins with a rare find (a once-a-day search), a stone ring that does something on a full moon.
 
 ## Parked (owner decision: do NOT start until the owner says so)
 - [ ] Shared world with a few friends. The owner picked this option on 2026-12-14, for later: one authoritative world
