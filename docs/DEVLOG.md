@@ -971,7 +971,7 @@
   traces a rounded, gently pulsing ring in the hover blue on the ground around its house (`Renderer.stationRing`
   through `onGround`, so walls and feet cover it in 3D; `stationRingRect` steps out further in 3D, mostly in front).
 
-## vNEXT — 2026-12-14 — Polish: everyone parts the grass (local session)
+## v0.96.0 — 2026-12-14 — Polish: everyone parts the grass (local session)
 - Wind 5 (part). The sway shader's feet uniform became an array of `FEET` (4): the player takes the first slot every
   frame, adventurers within 9 tiles of the player take the rest as they are drawn. Tufts sum the pushes away from
   every walker and flatten by the strongest. Caught by the headless shot: `flat` is a GLSL keyword (the shader failed
