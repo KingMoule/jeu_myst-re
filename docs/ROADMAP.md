@@ -263,6 +263,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.31.0 — Attunements 2.0: tiers 4–5 (combat 45/60), gathering trees (Hewer's Lore, Wildwise), adventurers attune.
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
+- [ ] (claimed: local 2026-12-15) Skills 14 Leatherwork: a tannery station; hides and pelts cured into leathers by tier,
+  worked into light gear and carry goods; agents tan and trade.
 - [x] v0.130.0 — Homestead 1: Thistledown Croft, a fenced plot ~23 tiles from town (world gen step 17, nodes and haunts
   moved out of its way), claimed once for 500g; four structures in three stages each from planks, bars and hides plus
   gold (storehouse; smokehouse that smokes hung catch over real time, capped by its rack, with a carter to the Trading
