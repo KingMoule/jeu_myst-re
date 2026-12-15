@@ -128,7 +128,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.85.0 — Wind 2 (part): in strong gusts oaks near the view shed a leaf now and then (debris particles that
   flutter down with the wind and settle; `leafRate`, oaks bucketed per 8×8 cell), banners flap faster in the gusts
   (both views).
-- [ ] Wind 3: grass tufts on the ground layer that lean with the gusts; leaves tinted by the season.
+- [x] v0.89.0 — Wind 3: grass tufts on the ground layer that lean with the gusts (3D: voxel clumps per grass/marsh tile
+  by hash, straw by the sand, one instanced call, steady lean `uLean` + gusts, by quality; `three/grass.ts`).
+- [ ] Wind 4: leaves tinted by the season; tufts parting around the player's feet.
 - [x] v0.78.0 — Dungeon props in 3D: strapped chests whose lid flips open, stone steps for the way up, a round rune
   gate over the way down (glows once the warden falls), the entrance's standing stones (render/delveprops.ts; holes
   and the seal stay on the ground layer, labels are 2D text). Below ground the carried torch casts the shadows (a

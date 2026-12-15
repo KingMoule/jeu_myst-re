@@ -916,3 +916,12 @@
   variant), sprites in `render/props.ts`, voxel models in 3D automatically, shadows like rocks.
 - Safety: a stone or pillar is only made solid if its open neighbours stay linked within 4 tiles
   (`World.keepsLinked`); `tests/landmarks.test.ts` floods each of 3 seeds with and without them and finds no cut.
+
+## v0.89.0 — 2026-12-14 — Polish: grass tufts (local session, agent)
+- Wind 3. Grass tufts grow over the grass and the marsh in 3D: little voxel clumps of blades (fresh, dark or olive
+  green, straw by the sand), placed per tile by a hash so they never swim, kept off paths, water, sand, paving,
+  buildings, decor (landmarks included), nodes, camps and the Hollow Stair's mouth. They lean downwind and wave with
+  the gusts through the shared sway material (new `uLean`; the wind now keeps world axes through mirrored instances).
+  One instanced draw call, out of the shadow pass, placed again only when the view leaves a 4-tile-cell window
+  (`three/grass.ts`). None at quality 0, fewer at 1. Cost in the wild: +1 call, about 0.02 ms a frame. Classic 2D
+  unchanged.
