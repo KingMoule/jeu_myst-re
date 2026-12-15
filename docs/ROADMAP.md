@@ -135,7 +135,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   over 2 tiles past the wall (`lanternOutside`).
 - [x] v0.91.0 — Night 2.0e (part): with both hands busy (bow, staff, or a tool at work) the lantern hangs from the belt,
   lower and closer in, swinging less (`twoHanded`).
-- [ ] Night 2.0f: other settlements' lamps (when there are other settlements).
+- [x] v0.129.0 — Night 2.0f: other settlements' lamps (Sallowmere Stockade's gate lamps; the croft's firelight, v0.130).
+- [x] v0.130.2 — Roofs 2: the shared shingle pattern on the game's pixel grid (one texel per sprite pixel; it was 4×
+  finer and read as fine stripes), small staggered shingles with seams, each a touch lighter or darker (weathering).
 - [x] v0.68.0 — Contact shading (cheap AO): voxel models darken over their lowest 5 pixels (`aoAt`, off for held
   items); ground corners darken by how many of their 4 tiles are walls/rocks/house footprints (`contactShaders`),
   wall faces darken at the foot. Vertex colours only: no extra draw calls, works at every quality level and at night.
