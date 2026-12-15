@@ -15,7 +15,7 @@ import { affixValue, makeItem } from './loot';
 const AFFIX_OF = new Map<StatId, AffixDef>(AFFIXES.map((a) => [a.stat, a]));
 
 /** A virtue in a word (chat lines about a fresh carve). */
-const VIRTUE_WORDS: Partial<Record<StatId, string>> = { hp: 'grit', gatherYield: 'plenty', xpGain: 'insight', lifeOnHit: 'thirst', dmgPct: 'fury', critDmg: 'bite', regen: 'mending', gatherSpeed: 'quickness' };
+const VIRTUE_WORDS: Partial<Record<StatId, string>> = { hp: 'grit', gatherYield: 'plenty', xpGain: 'insight', lifeOnHit: 'thirst', dmgPct: 'fury', critDmg: 'bite', regen: 'mending', gatherSpeed: 'quickness', moveSpeed: 'swiftness' };
 export const virtueLabel = (s: StatId): string => VIRTUE_WORDS[s] ?? 'virtue';
 
 /** The talisman pattern a recipe carves, if it is one. */

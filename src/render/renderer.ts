@@ -2,7 +2,7 @@ import { hash2 } from '../core/rng';
 import { agentTitle, playerTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import type { Fx, Game, Monster } from '../game/game';
-import { burrowed, emberBurning, hazardMonsters, heaveWindup, leapHeight, leapWindup, MEND_CAST, mendTarget, winded } from '../game/behaviors';
+import { burrowed, emberBurning, hazardMonsters, heaveWindup, leapHeight, leapWindup, MEND_CAST, mendTarget, rootWindup, skyLift, swoopWindup, webWindup, winded } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor } from './hazards';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
@@ -30,7 +30,7 @@ import { Color } from 'three';
 import { World3D, windAt, type Host3D } from './three/world3d';
 import { PX, type VoxelOpts } from './three/voxel';
 import { PITCH, VS } from './three/consts';
-import { hoverLift, hoverShade, shadeDisc, TREE_SHADE, type Shade } from './groundshade';
+import { hoverLift, hoverShade, shadeDisc, skyShade, TREE_SHADE, type Shade } from './groundshade';
 import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
@@ -2567,16 +2567,28 @@ export class Renderer implements Host3D {
 
   private drawMonster(m: Monster) {
     const [kx, ky, frozen] = this.knock(m);
+    const now = this.g.now;
+    // Monsters 6: a kite in the air flaps quicker (flight frames 2-3), wings back as it dives
+    const sky = m.skyAt !== undefined ? skyLift(now, m) : 0;
+    const diving = m.swoopOff !== undefined && now >= m.swoopOff;
     // hit-stop: a monster reeling from a crit holds its pose for a beat
-    const frame = frozen ? 0 : Math.floor(this.t * 4 + m.id) % 2;
-    this.shadow(m.x, m.y, m.size);
+    const frame = m.skyAt !== undefined ? (diving ? 2 : 2 + (Math.floor(this.t * 9 + m.id) % 2)) : frozen ? 0 : Math.floor(this.t * 4 + m.id) % 2;
+    this.shadow(m.x, m.y, m.size * (sky > 0 ? Math.max(0.55, 1 - sky * 0.3) : 1));
     // a wraith floats: in 3D it hovers over a soft shade on the ground, classic 2D bobs it up and down the screen
     // a leaper in the air rides its arc (its shade stays on the ground); crouched over its mark, it shivers and glows
-    const jump = m.leapOff !== undefined ? leapHeight(this.g.now, m) : 0;
-    const crouch = m.leapOff !== undefined ? leapWindup(this.g.now, m) : m.hurl ? heaveWindup(this.g.now, m) : -1;
-    const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump;
+    // (as does a kite hanging over its mark, a weaver rearing to spit and a snagroot drawing in its roots)
+    const jump = (m.leapOff !== undefined ? leapHeight(now, m) : 0) + sky;
+    const crouch =
+      m.leapOff !== undefined ? leapWindup(now, m) : m.hurl ? heaveWindup(now, m) : m.swoopOff !== undefined ? swoopWindup(now, m) : m.webOff !== undefined ? webWindup(now, m) : m.rootOff !== undefined ? rootWindup(now, m) : -1;
+    const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump + (sky > 0 && !diving ? Math.sin(this.t * 5 + m.id) * 0.05 : 0);
     const bob = !this.three && m.def.shape === 'wraith' && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
-    const spr = monsterSprite(m.def.shape, m.color, m.accent, frame, m.face < 0);
+    // a sleeping snagroot is just a stump (frame 2): no tag, no bar, full colour; a careful eye may spot it
+    const spr = monsterSprite(m.def.shape, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : frame, m.face < 0);
+    if (m.lurk && m.def.behavior === 'root') {
+      this.drawSprite(spr, m.x, m.y + 0.05, m.size);
+      this.seen(m, spr, 0);
+      return;
+    }
     if (burrowed(m)) {
       // underground: only a small, dark mound of churned earth moving after its quarry
       this.drawSprite(monsterSprite('slime', '#6b5536', '#4a3a26', frame, m.face < 0), m.x, m.y + 0.05, m.size * 0.45, this.three ? 1 : 0.7, this.three ? LURK : undefined);
@@ -2609,7 +2621,7 @@ export class Renderer implements Host3D {
     let [lx, ly] = frozen ? [0, 0] : this.monsterLunge(m);
     lx += crouchShiver(this.t, crouch);
     this.hl = this.hlFor(m);
-    if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, hoverShade(lift, m.size, this.shadeTmp));
+    if (lift > 0 && this.three) this.groundShade(m.x + lx + kx, m.y + 0.05 + ly + ky, sky > 0 ? skyShade(sky, m.size, this.shadeTmp) : hoverShade(lift, m.size, this.shadeTmp));
     this.drawSprite(spr, m.x + lx + kx, m.y + 0.05 + bob + ly + ky, m.size, 1, tint, undefined, lift);
     this.seen(m, spr, kx);
     // a hurler heaving its boulder holds it overhead (once thrown, the boulder is drawn on its own: drawBoulder)

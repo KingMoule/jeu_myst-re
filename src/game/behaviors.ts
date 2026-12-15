@@ -1,6 +1,6 @@
 import { dist } from '../core/util';
 import { eliteOnHit } from './elites';
-import type { Ember, Game, Lane, Monster, Ref } from './game';
+import type { Ember, Game, Lane, Monster, Ref, Web } from './game';
 
 /**
  * Monster behaviours (MonsterDef.behavior), all runtime only:
@@ -26,6 +26,17 @@ import type { Ember, Game, Lane, Monster, Ref } from './game';
  *   into town, never down a lane its quarry has no room to step out of). Then the boulder rolls down the lane at
  *   HURL_SPEED: whoever is still in it is struck once for HURL_MUL of a blow. Step out to the side (backing away along
  *   the lane does not help). It stands still while it heaves and follows through for HURL_REST after the throw.
+ * - swoop (Monsters 6): SWOOP_FIRST into a fight it takes wing (no blow reaches it in the air), circles its quarry,
+ *   then marks the spot where its quarry stands (a ring on the ground) and dives on it SWOOP_WIND later: everyone in
+ *   the ring takes SWOOP_MUL of a blow. It stays on the ground SWOOP_CD after a dive (pecking like any beast), and is
+ *   winded first after one that found nobody. Step out of the ring, then strike while it is down.
+ * - web (Monsters 6): every WEB_CD in a fight it rears for WEB_WIND (a ring marks its quarry's spot) and spits a glob
+ *   that lands there as a web for WEB_LIFE: whoever stands in a web moves at WEB_SLOW, and its bite on prey standing in
+ *   its silk is WEB_BITE. Walk out of the web. Its webs blow away when it dies.
+ * - root (Monsters 6): it sleeps as a stump until someone passes within WAKE_R (or strikes it); it wakes with its
+ *   roots creeping in round it, and every ROOT_CD after when its quarry is close: a ring round its feet that closes
+ *   ROOT_WIND later. Whoever is still inside is held fast for ROOT_HOLD (no step) and struck for ROOT_MUL of a blow.
+ *   Step back out while the roots creep, then go back in. Back home at full health it settles into a stump again.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
@@ -90,6 +101,50 @@ export const HURL_HALF = 0.55;
 export const HURL_MUL = 1.5;
 /** The follow-through after the throw: no step, no swing (seconds). */
 export const HURL_REST = 0.5;
+/** Monsters 6, swoop: the first take-off into a fight, and the time on the ground after a dive (seconds). */
+export const SWOOP_FIRST = 1;
+export const SWOOP_CD = 3;
+/** Taking wing (seconds), and the height it circles at (tiles). */
+export const SKY_RISE = 0.45;
+export const SKY_H = 1.25;
+/** Its circle round its quarry: radius (tiles) and turn (radians a second). */
+export const CIRCLE_R = 2.2;
+export const CIRCLE_W = 2.1;
+/** Circling before it marks the spot, the mark filling, the dive (seconds). */
+export const SWOOP_CIRCLE = 1;
+export const SWOOP_WIND = 0.9;
+export const SWOOP_DIVE = 0.3;
+export const SWOOP_MUL = 1.5;
+/** The farthest quarry it takes wing for (tiles). */
+export const SWOOP_MAX = 8;
+/** The radius of a swooper's mark (tiles). */
+export const swoopRadius = (m: Monster) => 0.7 + 0.25 * m.size;
+/** Its pace in the air (tiles/s): quicker than on its feet. */
+export const flySpeed = (m: Monster) => Math.max(3.5, m.def.speed * 1.6);
+/** Monsters 6, web. */
+export const WEB_FIRST = 1.5;
+export const WEB_CD = 6.5;
+/** The farthest quarry it spits at (tiles). */
+export const WEB_RANGE = 6;
+/** Rearing to spit (the mark fills), and the glob's flight at the end of it (seconds). */
+export const WEB_WIND = 0.9;
+export const WEB_FLIGHT = 0.35;
+/** A web's radius (tiles) and life (seconds); the pace in one; its maker's bite on prey standing in one. */
+export const WEB_R = 0.95;
+export const WEB_LIFE = 5;
+export const WEB_SLOW = 0.45;
+export const WEB_BITE = 1.4;
+export const WEB_MAX = 3;
+/** Monsters 6, root: how close passing by wakes a sleeping one (tiles). */
+export const WAKE_R = 2.2;
+export const ROOT_FIRST = 2;
+export const ROOT_CD = 7;
+/** The roots creeping in (seconds) before the ring closes; how long they hold; their blow. */
+export const ROOT_WIND = 1.2;
+export const ROOT_HOLD = 1.4;
+export const ROOT_MUL = 0.7;
+/** The radius of a snagroot's ring round its feet (tiles). */
+export const rootRadius = (m: Monster) => 1.5 + 0.5 * m.size;
 /** Share of the marks and embers an adventurer notices in time (they step out); the rest catch them. */
 export const SIDESTEP_WITS = 0.75;
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
@@ -111,7 +166,7 @@ export function guarding(g: Game, m: Monster, src?: Ref): boolean {
 
 /** Multiplier on a blow from `src` (hook from Game.hitMonster, before armour). 0 = the blow cannot land. */
 export function behaviorTakenMul(g: Game, m: Monster, src: Ref): number {
-  if (burrowed(m)) return 0;
+  if (burrowed(m) || aloft(m)) return 0;
   if (winded(g, m)) return WINDED_MUL;
   if (guarding(g, m, src)) {
     if (g.now >= (m.guardFxAt ?? 0)) {
@@ -222,16 +277,19 @@ function burrowTick(g: Game, m: Monster, dt: number): boolean {
   return false;
 }
 
-/** Fresh spawn: ambushers start hidden. */
+/** Fresh spawn: ambushers start hidden, snagroots asleep (a stump like any other). */
 export function initBehavior(m: Monster) {
-  if (m.def.behavior === 'ambush') m.lurk = true;
+  if (m.def.behavior === 'ambush' || m.def.behavior === 'root') m.lurk = true;
 }
 
 /** Hook from Game.hitMonster (after the target is set). `fresh` = this blow started the fight. */
 export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean) {
   if (m.lurk) {
-    m.lurk = false;
-    g.float(m.x, m.y - 1, 'Revealed!', '#c8e0ff', false, true);
+    if (m.def.behavior === 'root') wake(g, m);
+    else {
+      m.lurk = false;
+      g.float(m.x, m.y - 1, 'Revealed!', '#c8e0ff', false, true);
+    }
   }
   if (fresh && m.def.behavior === 'pack') callPack(g, m, src);
   if (m.mendCast !== undefined) {
@@ -280,6 +338,9 @@ export function springAmbush(g: Game, m: Monster, ref: Ref) {
  */
 export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): boolean {
   const b = m.def.behavior;
+  if (b === 'swoop') return swoopTick(g, m, dt);
+  if (b === 'web') return webTick(g, m);
+  if (b === 'root') return rootTick(g, m, dt, canSpring);
   if (b === 'leap') return leapTick(g, m);
   if (b === 'hurl') return hurlTick(g, m);
   if (b === 'scorch') return scorchTick(g, m, dt);
@@ -343,9 +404,14 @@ function markHazard(g: Game, m: Monster) {
   listed = null;
 }
 
-const hasHazard = (m: Monster) => !m.dead && (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined);
+const hasHazard = (m: Monster) =>
+  !m.dead &&
+  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined);
 
-/** The monsters of the current world with a leap mark, a boulder lane or embers on the ground (cached for the moment). */
+/**
+ * The monsters of the current world with a leap or swoop mark, a boulder lane, embers, a web (or one on its way), a
+ * ring of roots or someone held in their roots (cached for the moment).
+ */
 export function hazardMonsters(g: Game): readonly Monster[] {
   const s = HAZARDS.get(g.world);
   if (!s || !s.size) return NONE;
@@ -732,6 +798,335 @@ export function dropBoulder(g: Game, m: Monster) {
   else g.addFx('crumble', L.x0 + L.ux * L.at, L.y0 + L.uy * L.at, m.color + m.accent);
 }
 
+// ------------------------------------------------------------------ Monsters 6: the Greenwood's nesting kinds
+/** Tell the realm (an adventurer caught says so, now and then): hook for the Greenwood's nesters' catches. */
+function caught(g: Game, ref: Ref, m: Monster, how: 'swoop' | 'web' | 'root') {
+  if (ref === 'player') {
+    const t = how === 'swoop' ? 'Struck from above!' : how === 'web' ? 'Webbed!' : 'Rooted!';
+    g.float(g.p.x, g.p.y - 1.3, t, how === 'web' ? '#e6e8d6' : how === 'root' ? '#c8a46a' : '#ffb36a', true);
+  } else g.sim.caught?.(ref, m, how);
+}
+
+// ---- swoop
+/** In the air (taking wing, circling, marking or diving): no blow reaches it. */
+export const aloft = (m: Monster) => m.skyAt !== undefined;
+
+/** How far through its mark a swooper is (0 just marked .. 1 it dives), or -1 when it has none waiting. */
+export function swoopWindup(now: number, m: Monster): number {
+  if (m.swoopOff === undefined || now >= m.swoopOff) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.swoopOff - now) / SWOOP_WIND));
+}
+
+/** How high a swooper is `now` (tiles): rising as it takes wing, circling at SKY_H, falling along its dive; 0 on the ground. */
+export function skyLift(now: number, m: Monster): number {
+  if (m.skyAt === undefined) return 0;
+  if (m.swoopOff !== undefined && now >= m.swoopOff) return SKY_H * Math.max(0, 1 - (now - m.swoopOff) / SWOOP_DIVE);
+  const u = (now - m.skyAt) / SKY_RISE;
+  return u >= 1 ? SKY_H : SKY_H * Math.max(0, u) * (2 - Math.max(0, u));
+}
+
+/** Everything off the ground `now` (tiles): a leaper's arc and a swooper's flight. */
+export const airborne = (now: number, m: Monster) => leapHeight(now, m) + skyLift(now, m);
+
+/** Is (x, y) inside a swooper's mark right now? */
+export function inSwoopMark(g: Game, x: number, y: number): boolean {
+  for (const m of hazardMonsters(g)) if (m.swoopOff !== undefined && m.swoopX !== undefined && dist(x, y, m.swoopX, m.swoopY!) <= swoopRadius(m)) return true;
+  return false;
+}
+
+/** Fly straight at (tx, ty) over anything (it is in the air), never over the town or the stockade. */
+function fly(g: Game, m: Monster, tx: number, ty: number, dt: number): boolean {
+  const dx = tx - m.x;
+  const dy = ty - m.y;
+  const d = Math.hypot(dx, dy);
+  if (!(d > 1e-6)) return true;
+  const k = Math.min(1, (flySpeed(m) * dt) / d);
+  const nx = m.x + dx * k;
+  const ny = m.y + dy * k;
+  if (g.world.safeAt(nx, ny)) return false;
+  m.x = nx;
+  m.y = ny;
+  if (Math.abs(dx) > 0.05) m.face = Math.sign(dx);
+  return k >= 1;
+}
+
+function swoopTick(g: Game, m: Monster, dt: number): boolean {
+  const now = g.now;
+  if (m.skyAt === undefined) {
+    // on the ground: a beast like any other (it pecks), winded after a dive that found nobody
+    if (winded(g, m)) return true;
+    if (!m.target) {
+      m.swoopAt = undefined;
+      return false;
+    }
+    if (m.swoopAt === undefined) {
+      m.swoopAt = now + SWOOP_FIRST;
+      return false;
+    }
+    if (now < m.swoopAt) return false;
+    const t = g.posOf(m.target);
+    if (!t || dist(m.x, m.y, t.x, t.y) > SWOOP_MAX || dist(t.x, t.y, m.homeX, m.homeY) > LEASH - 1 || g.world.safeAt(t.x, t.y)) return false;
+    m.skyAt = now;
+    m.skyA = Math.atan2(m.y - t.y, m.x - t.x);
+    m.swoopX = m.swoopY = m.swoopOff = m.swoopFromX = m.swoopFromY = undefined;
+    g.float(m.x, m.y - 0.9 * m.size, 'takes wing!', '#e9d29a', false, true);
+    return true;
+  }
+  if (m.swoopOff !== undefined) {
+    if (now < m.swoopOff) {
+      // hanging over its mark, eyes on it
+      m.face = Math.sign(m.swoopX! - m.x) || m.face;
+      return true;
+    }
+    if (m.swoopFromX === undefined) {
+      m.swoopFromX = m.x;
+      m.swoopFromY = m.y;
+    }
+    const u = (now - m.swoopOff) / SWOOP_DIVE;
+    if (u < 1) {
+      m.x = m.swoopFromX + (m.swoopX! - m.swoopFromX) * u;
+      m.y = m.swoopFromY! + (m.swoopY! - m.swoopFromY!) * u;
+      return true;
+    }
+    stoop(g, m);
+    return true;
+  }
+  // circling its quarry, or flying home without one
+  const t = m.target ? g.posOf(m.target) : null;
+  if (t && (dist(t.x, t.y, m.homeX, m.homeY) > LEASH - 1 || g.world.safeAt(t.x, t.y))) {
+    // out of its range or gone to safety: it gives up, mended, like any monster that loses its quarry
+    m.target = null;
+    m.hp = m.maxHp;
+    m.contrib.clear();
+  } else if (!t) m.target = null;
+  if (!m.target || !t) {
+    if (fly(g, m, m.homeX, m.homeY, dt) || dist(m.x, m.y, m.homeX, m.homeY) < 0.2) {
+      m.skyAt = m.skyA = undefined;
+      m.swoopAt = undefined;
+    }
+    return true;
+  }
+  m.skyA = (m.skyA ?? 0) + CIRCLE_W * dt * (m.id % 2 ? 1 : -1);
+  fly(g, m, t.x + Math.cos(m.skyA) * CIRCLE_R, t.y + Math.sin(m.skyA) * CIRCLE_R, dt);
+  if (now - m.skyAt >= SKY_RISE + SWOOP_CIRCLE && g.world.walkable(Math.floor(t.x), Math.floor(t.y))) {
+    m.swoopX = t.x;
+    m.swoopY = t.y;
+    m.swoopOff = now + SWOOP_WIND;
+    m.swoopFromX = m.swoopFromY = undefined;
+    m.face = Math.sign(t.x - m.x) || m.face;
+    markHazard(g, m);
+    g.float(m.x, m.y - 0.9 * m.size - SKY_H, 'screeches!', '#ffb36a', false, true);
+  }
+  return true;
+}
+
+/** The dive comes down on its mark: everyone in the ring is struck; nobody there and it is winded on the ground. */
+function stoop(g: Game, m: Monster) {
+  m.x = m.swoopX!;
+  m.y = m.swoopY!;
+  m.skyAt = m.skyA = m.swoopX = m.swoopY = m.swoopOff = m.swoopFromX = m.swoopFromY = undefined;
+  const r = swoopRadius(m);
+  const dmg = m.dmg * SWOOP_MUL;
+  const hit = victims(g, (x, y) => dist(x, y, m.x, m.y) <= r);
+  g.addFx('slam', m.x, m.y, r.toFixed(2));
+  for (const ref of hit) {
+    g.monsterStrike(m, ref, dmg);
+    caught(g, ref, m, 'swoop');
+  }
+  const cd = SWOOP_CD * (m.elite?.atkMul ?? 1);
+  if (hit.length) {
+    if (m.elite) eliteOnHit(m, dmg);
+    m.atkTimer = Math.max(m.atkTimer, 0.6);
+    m.swoopAt = g.now + cd;
+  } else {
+    m.windedUntil = g.now + WINDED_TIME;
+    m.atkTimer = Math.max(m.atkTimer, WINDED_TIME);
+    m.swoopAt = g.now + WINDED_TIME + cd;
+    g.float(m.x, m.y - 0.9 * m.size, 'grounded!', '#c8e0ff', false, true);
+  }
+}
+
+// ---- web
+/** Is this web still on the ground `now`? */
+export const webLive = (now: number, w: Web) => now - w.at < WEB_LIFE;
+
+/** How far through its rearing a weaver is (0 it rears .. 1 the glob lands), or -1 when no glob is on its way. */
+export function webWindup(now: number, m: Monster): number {
+  if (m.webOff === undefined || now >= m.webOff) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.webOff - now) / WEB_WIND));
+}
+
+/** Is (x, y) in one of `m`'s webs? */
+export function inWebOf(now: number, m: Monster, x: number, y: number): boolean {
+  for (const w of m.webs ?? []) if (webLive(now, w) && dist(x, y, w.x, w.y) <= WEB_R) return true;
+  return false;
+}
+
+/** Its bite on a quarry at (x, y) (hook from Game.updateMonsters): worse on prey standing in its silk. */
+export function biteMul(g: Game, m: Monster, x: number, y: number): number {
+  return m.webs?.length && inWebOf(g.now, m, x, y) ? WEB_BITE : 1;
+}
+
+function webTick(g: Game, m: Monster): boolean {
+  const now = g.now;
+  const W = m.webs;
+  if (W?.length) {
+    let n = 0;
+    while (n < W.length && !webLive(now, W[n])) n++;
+    if (n) W.splice(0, n);
+  }
+  if (m.webOff !== undefined) {
+    if (!m.webSpat && now >= m.webOff - WEB_FLIGHT) {
+      m.webSpat = true;
+      g.projectiles.push({ x: m.x, y: m.y - 0.3, tx: m.webX!, ty: m.webY!, t: 0, dur: Math.max(0.05, m.webOff - now), color: m.accent, kind: 'spit' });
+    }
+    if (now < m.webOff) {
+      // reared up, eyes on the spot: no step, no bite
+      m.face = Math.sign(m.webX! - m.x) || m.face;
+      return true;
+    }
+    const web = { x: m.webX!, y: m.webY!, at: now };
+    const L = (m.webs ??= []);
+    L.push(web);
+    if (L.length > WEB_MAX) L.shift();
+    m.webOff = m.webX = m.webY = undefined;
+    m.webSpat = false;
+    m.webAt = now + WEB_CD * (m.elite?.atkMul ?? 1);
+    markHazard(g, m);
+    for (const ref of victims(g, (x, y) => dist(x, y, web.x, web.y) <= WEB_R)) caught(g, ref, m, 'web');
+    return false;
+  }
+  if (!m.target) {
+    m.webAt = undefined;
+    return false;
+  }
+  if (m.webAt === undefined) {
+    m.webAt = now + WEB_FIRST;
+    return false;
+  }
+  if (now < m.webAt) return false;
+  const t = g.posOf(m.target);
+  if (!t || dist(m.x, m.y, t.x, t.y) > WEB_RANGE || g.world.safeAt(t.x, t.y) || !g.world.walkable(Math.floor(t.x), Math.floor(t.y))) return false;
+  m.webX = t.x;
+  m.webY = t.y;
+  m.webOff = now + WEB_WIND;
+  m.webSpat = false;
+  m.face = Math.sign(t.x - m.x) || m.face;
+  markHazard(g, m);
+  g.float(m.x, m.y - 0.9 * m.size, 'rears…', '#e6e8d6', false, true);
+  return true;
+}
+
+// ---- root
+/** How far its roots have crept in (0 they stir .. 1 the ring closes), or -1 when it is not drawing a ring. */
+export function rootWindup(now: number, m: Monster): number {
+  if (m.rootOff === undefined || now >= m.rootOff) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.rootOff - now) / ROOT_WIND));
+}
+
+/** Held fast by roots right now (cannot take a step)? */
+export function rooted(g: Game, ref: Ref): boolean {
+  for (const m of hazardMonsters(g)) if (m.rootHeld && g.now < m.rootUntil! && m.rootHeld.includes(ref)) return true;
+  return false;
+}
+
+/** Is (x, y) inside a snagroot's ring that is closing? */
+export function inRootRing(g: Game, x: number, y: number, pad = 0): boolean {
+  for (const m of hazardMonsters(g)) if (m.rootOff !== undefined && dist(x, y, m.x, m.y) <= rootRadius(m) + pad) return true;
+  return false;
+}
+
+/**
+ * How fast `ref` standing at (x, y) can move (a multiplier on its pace): 0 held fast by roots, WEB_SLOW in a web.
+ * Cheap when nothing is on the ground (the hazard list is empty).
+ */
+export function moveMul(g: Game, ref: Ref, x: number, y: number): number {
+  const hz = hazardMonsters(g);
+  if (!hz.length) return 1;
+  const now = g.now;
+  let k = 1;
+  for (const m of hz) {
+    if (m.rootHeld && now < m.rootUntil! && m.rootHeld.includes(ref)) return 0;
+    if (k === 1 && m.webs?.length && inWebOf(now, m, x, y)) k = WEB_SLOW;
+  }
+  return k;
+}
+
+/** Wake up (passed by, or struck): its roots start creeping in round it at once. */
+function wake(g: Game, m: Monster, ref?: Ref) {
+  m.lurk = false;
+  if (ref) m.target = ref;
+  m.atkTimer = Math.max(m.atkTimer, 0.4);
+  g.addFx('dig', m.x, m.y);
+  g.float(m.x, m.y - 1.1 * m.size, `${m.def.name} wakes!`, '#c8a46a', true);
+  startRoots(g, m);
+}
+
+function startRoots(g: Game, m: Monster) {
+  m.rootOff = g.now + ROOT_WIND;
+  markHazard(g, m);
+  g.float(m.x, m.y - 1.1 * m.size, 'roots stir…', '#c8a46a', false, true);
+}
+
+/** The ring closes: whoever is still inside is held fast and struck. */
+function closeRoots(g: Game, m: Monster) {
+  m.rootOff = undefined;
+  m.rootAt = g.now + ROOT_CD * (m.elite?.atkMul ?? 1);
+  const r = rootRadius(m);
+  const hit = victims(g, (x, y) => dist(x, y, m.x, m.y) <= r);
+  g.addFx('slam', m.x, m.y, r.toFixed(2));
+  if (!hit.length) return;
+  m.rootHeld = hit;
+  m.rootUntil = g.now + ROOT_HOLD;
+  markHazard(g, m);
+  const dmg = m.dmg * ROOT_MUL;
+  for (const ref of hit) {
+    g.monsterStrike(m, ref, dmg, false);
+    caught(g, ref, m, 'root');
+  }
+  if (m.elite) eliteOnHit(m, dmg);
+}
+
+function rootTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): boolean {
+  const now = g.now;
+  if (m.rootHeld && now >= m.rootUntil!) m.rootHeld = m.rootUntil = undefined;
+  if (m.lurk) {
+    // asleep: a stump like any other, until someone walks right past
+    if (canSpring() && dist(m.x, m.y, g.p.x, g.p.y) < WAKE_R) {
+      wake(g, m, 'player');
+      return true;
+    }
+    if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
+    return true;
+  }
+  if (m.rootOff !== undefined) {
+    if (now < m.rootOff) {
+      // the roots creep in: it stands still, braced
+      const t = m.target ? g.posOf(m.target) : null;
+      if (t) m.face = Math.sign(t.x - m.x) || m.face;
+      return true;
+    }
+    closeRoots(g, m);
+    return false;
+  }
+  if (!m.target) {
+    m.rootAt = undefined;
+    // back home and idle at full health: it settles into a stump again
+    if (dist(m.x, m.y, m.homeX, m.homeY) < 1.2 && m.hp >= m.maxHp) m.lurk = true;
+    return false;
+  }
+  if (m.rootAt === undefined) {
+    m.rootAt = now + ROOT_FIRST;
+    return false;
+  }
+  if (now < m.rootAt) return false;
+  // only when its quarry has come close (it is slow on its roots; it walks after anyone farther off)
+  const t = g.posOf(m.target);
+  if (!t || dist(m.x, m.y, t.x, t.y) > rootRadius(m) + 0.3 || g.world.safeAt(t.x, t.y)) return false;
+  startRoots(g, m);
+  return true;
+}
+
 // ---- reading the ground (adventurers and companions)
 /** A stable 0..1 roll per (who, monster, moment): does `who` notice this mark or ember in time? */
 function noticed(id: string, mid: number, at: number, wits: number): boolean {
@@ -741,14 +1136,16 @@ function noticed(id: string, mid: number, at: number, wits: number): boolean {
 }
 
 /**
- * An adventurer (or companion) standing in a leap's mark, a boulder's lane or on embers it noticed steps out, at
- * `speed` tiles/s.
- * Returns true when it spent the frame stepping (the caller skips its swing and its path).
+ * An adventurer (or companion) standing in a leap's or a swoop's mark, a boulder's lane, on embers, in a web (or where a
+ * glob is bound) or in a closing ring of roots it noticed steps out, at `speed` tiles/s (slower in a web; not at all
+ * when held fast). Returns true when it spent the frame stepping (the caller skips its swing and its path).
  */
 export function sidestep(g: Game, who: { id: string; x: number; y: number }, speed: number, dt: number, wits = SIDESTEP_WITS): boolean {
   const hz = hazardMonsters(g);
   if (!hz.length || !(dt > 0)) return false;
   const now = g.now;
+  speed *= moveMul(g, who.id, who.x, who.y);
+  if (!(speed > 0)) return false;
   let ex = 0;
   let ey = 0;
   let near: Monster | null = null;
@@ -774,6 +1171,36 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
       const r = EMBER_R + 0.2;
       if (dist(who.x, who.y, e.x, e.y) < r && noticed(who.id, m.id, e.at, wits)) {
         push(e.x, e.y, r);
+        near = m;
+      }
+    }
+    // Monsters 6: a swooper's mark, a glob's spot, its webs, a snagroot's ring (out, away from its feet)
+    if (m.swoopOff !== undefined && m.swoopX !== undefined) {
+      const r = swoopRadius(m) + 0.25;
+      if (dist(who.x, who.y, m.swoopX, m.swoopY!) < r && noticed(who.id, m.id, m.swoopOff, wits)) {
+        push(m.swoopX, m.swoopY!, r);
+        near = m;
+      }
+    }
+    if (m.webOff !== undefined && m.webX !== undefined) {
+      const r = WEB_R + 0.25;
+      if (dist(who.x, who.y, m.webX, m.webY!) < r && noticed(who.id, m.id, m.webOff, wits)) {
+        push(m.webX, m.webY!, r);
+        near = m;
+      }
+    }
+    for (const w of m.webs ?? []) {
+      if (now - w.at >= WEB_LIFE - 0.5) continue;
+      const r = WEB_R + 0.2;
+      if (dist(who.x, who.y, w.x, w.y) < r && noticed(who.id, m.id, w.at, wits)) {
+        push(w.x, w.y, r);
+        near = m;
+      }
+    }
+    if (m.rootOff !== undefined) {
+      const r = rootRadius(m) + 0.3;
+      if (dist(who.x, who.y, m.x, m.y) < r && noticed(who.id, m.id, m.rootOff, wits)) {
+        push(m.x, m.y, r);
         near = m;
       }
     }

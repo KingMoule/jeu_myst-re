@@ -34,5 +34,7 @@ export const TALISMANS: TalismanDef[] = [
   { id: 'tal_foxfire', name: 'Foxfire Pendant', base: 'amulet', level: 35, tier: 3, xp: 410, inputs: [{ id: 'trap_emberpelt', qty: 2 }, { id: 'cinder', qty: 1 }, { id: 'ore_cobalt', qty: 1 }], virtue: 'critDmg', trophy: 'Smoulderfox fur around a cinder: your best blows burn deeper.' },
   { id: 'tal_rimeheart', name: 'Rimeheart Pendant', base: 'amulet', level: 45, tier: 4, xp: 720, inputs: [{ id: 'frost_shard', qty: 2 }, { id: 'ore_star', qty: 1 }], virtue: 'regen', trophy: 'Two rime shards in a cradle of starmetal ore: wounds close as slowly and surely as ice.' },
   { id: 'tal_featherhand', name: 'Featherhand Band', base: 'ring', level: 48, tier: 4, xp: 780, inputs: [{ id: 'trap_rimedown', qty: 2 }, { id: 'frost_shard', qty: 1 }, { id: 'ore_star', qty: 1 }], virtue: 'gatherSpeed', trophy: 'Rimeowl down bound to a rime shard: your hands go light and quick.' },
+  // Monsters 6: Bramblekite pinions from the Greenwood (appended: pattern ids are content ids)
+  { id: 'tal_kitewing', name: 'Kitewing Charm', base: 'amulet', level: 8, tier: 1, xp: 90, inputs: [{ id: 'kite_pinion', qty: 3 }, { id: 'ore_copper', qty: 1 }], virtue: 'moveSpeed', trophy: 'Three kite pinions fanned round a copper nugget: your feet remember the bird that dropped them.' },
 ];
 export const TALISMAN: Record<string, TalismanDef> = Object.fromEntries(TALISMANS.map((t) => [t.id, t]));

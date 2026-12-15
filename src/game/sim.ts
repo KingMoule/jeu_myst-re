@@ -5,7 +5,7 @@ import { ELITE_KILL_LINES, ELITE_LOOT } from '../data/elites';
 import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
-import { MONSTERS, RIFT_BOSSES, ZONES, monsterStats } from '../data/monsters';
+import { MONSTER, MONSTERS, NESTS, NEST_SHARE, RIFT_BOSSES, ZONES, monsterStats } from '../data/monsters';
 import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
 import type { Game, Monster } from './game';
@@ -27,7 +27,7 @@ import { worldBossCall, worldBossCoarse } from './worldboss';
 import { caravanCall, caravanCoarse } from './caravans';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
-import { sidestep } from './behaviors';
+import { aloft, moveMul, rootRadius, sidestep } from './behaviors';
 import { huntersTick, riftRally } from './hunters';
 import { travelCoarse, travelTick } from './travel';
 import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
@@ -121,6 +121,11 @@ const MAT_IDS = MATERIALS.map((m) => m.id);
  */
 const NO_ROLL = new Set(['ruin_relic', 'pot_graven']);
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
+/**
+ * Goods a new adventurer starts with no rolled opinion of (believed at base value, the market's drift soon moves it):
+ * the above, and what came after (Monsters 6's pinions, silk and salve), so the realm's starting rolls stay as they were.
+ */
+const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend']);
 const MAT_SEASONAL = MATERIALS.map((m) => SEASONAL_GOODS.has(m.id));
 /**
  * Every belief drifts a tenth of the way toward its market target (tradeAtPost). clampBelief is inlined with its bounds
@@ -484,7 +489,16 @@ function stillKnown(a: AgentState, c: KnownRecipes): boolean {
 /** Perf 3e: the monsters an offline fighter of a combat level picks from (static data, memoised per level). */
 const ZONE_MONSTERS: (typeof MONSTERS)[] = [];
 function zoneMonstersFor(cl: number): typeof MONSTERS {
-  return (ZONE_MONSTERS[cl] ??= MONSTERS.filter((m) => !m.campOnly && ZONES[m.zone].minLevel <= cl + 2));
+  // (the kinds that nest are drawn on their own: nestKindsFor)
+  return (ZONE_MONSTERS[cl] ??= MONSTERS.filter((m) => !m.campOnly && !m.nests && ZONES[m.zone].minLevel <= cl + 2));
+}
+/** Monsters 6: the nesting kinds of a zone an offline fighter at monster level `ml` may meet (static data, memoised). */
+const NEST_KINDS = new Map<string, (typeof MONSTERS)[number][]>();
+function nestKindsFor(zone: number, ml: number): (typeof MONSTERS)[number][] {
+  const k = zone + ':' + ml;
+  let l = NEST_KINDS.get(k);
+  if (!l) NEST_KINDS.set(k, (l = NESTS.filter((n) => MONSTER[n.id]?.zone === zone && n.lo <= ml).map((n) => MONSTER[n.id])));
+  return l;
 }
 /** Perf 3e: the last node of a gathering skill a level allows, in NODE_DEFS order (memoised per skill and level). */
 const BEST_NODE = new Map<SkillId, (typeof NODE_DEFS)[number][]>();
@@ -654,7 +668,7 @@ export class Sim {
       bestDrop: 0,
       quitAt: this.g.now + r.range(86400 * 2, 86400 * 30),
     };
-    for (const m of MATERIALS) a.beliefs[m.id] = NO_ROLL.has(m.id) ? m.baseValue : m.baseValue * r.range(0.8, 1.25);
+    for (const m of MATERIALS) a.beliefs[m.id] = NO_START_ROLL.has(m.id) ? m.baseValue : m.baseValue * r.range(0.8, 1.25);
     rebuildBeliefs(a);
     // starting gear
     const cl = levelForXp(a.xp.combat);
@@ -776,6 +790,16 @@ export class Sim {
     // peak in the evening, trough early morning
     const wave = 0.5 + 0.5 * Math.cos(((h - 20) / 24) * Math.PI * 2);
     return 0.28 + wave * 0.32;
+  }
+
+  /**
+   * Monsters 6: a Greenwood nester really caught an online adventurer (a dive, a web, roots: behaviors.ts); now and
+   * then they say so (the usual chat pacing keeps it rare).
+   */
+  caught(id: string, m: Monster, how: 'swoop' | 'web' | 'root') {
+    const a = this.byId(id);
+    if (!a || !a.online || this.quiet || !this.r.chance(0.3)) return;
+    this.chat(a, how === 'swoop' ? 'swooped' : how === 'web' ? 'webbed' : 'rooted', { mob: m.def.name });
   }
 
   // ---------------------------------------------------------------- chat
@@ -1054,7 +1078,7 @@ export class Sim {
       // open near the player's zone so they can join
       const pz = Math.max(1, this.g.world.zoneAt(this.g.p.x, this.g.p.y));
       const z = Math.max(1, Math.min(4, pz + this.r.pick([-1, 0, 0, 0, 1])));
-      const sps = this.g.world.spawners.filter((s) => this.g.world.zoneAt(s.x, s.y) === z);
+      const sps = this.g.world.spawners.filter((s) => this.g.world.zoneAt(s.x, s.y) === z && !s.def.nests);
       const sp = this.r.pick(sps);
       const boss = this.r.pick(RIFT_BOSSES);
       R.active = true;
@@ -1449,7 +1473,8 @@ export class Sim {
       const cx = tx + 0.5;
       const cy = ty + 0.5;
       const d = dist(a.x, a.y, cx, cy);
-      const step = 4 * (1 + st.moveSpeed / 100) * dt;
+      // (held fast by roots, or wading through a web: behaviors.ts moveMul)
+      const step = 4 * (1 + st.moveSpeed / 100) * dt * moveMul(g, a.id, a.x, a.y);
       if (d <= step) {
         a.x = cx;
         a.y = cy;
@@ -1755,6 +1780,12 @@ export class Sim {
     rt.timer -= dt;
     // out of a leaper's mark, off a scorcher's embers (behaviors.ts)
     if (sidestep(this.g, a, 4 * (1 + st.moveSpeed / 100), dt)) {
+      rt.path = [];
+      return;
+    }
+    // Monsters 6: a swooper up in the air, or a snagroot's roots creeping in with them outside the ring: hold the
+    // ground and wait (no chasing a shadow, no walking back into the ring)
+    if (aloft(m) || (m.rootOff !== undefined && d > reach && d > rootRadius(m))) {
       rt.path = [];
       return;
     }
@@ -2367,8 +2398,11 @@ export class Sim {
       const cl = lv(a, 'combat');
       const st = this.stats(a);
       const zoneMonsters = zoneMonstersFor(cl);
-      const def = zoneMonsters.length ? zoneMonsters[zoneMonsters.length - 1 - this.r.int(0, Math.min(2, zoneMonsters.length - 1))] : MONSTERS[0];
+      let def = zoneMonsters.length ? zoneMonsters[zoneMonsters.length - 1 - this.r.int(0, Math.min(2, zoneMonsters.length - 1))] : MONSTERS[0];
       const ml = Math.max(1, Math.min(cl + 1, ZONES[def.zone].maxLevel));
+      // Monsters 6: some of the zone's kills fall on its nesting kinds (their own haunts, about a fifth of the wood's)
+      const nk = nestKindsFor(def.zone, ml);
+      if (nk.length && this.r.chance(NEST_SHARE)) def = nk[this.r.int(0, nk.length - 1)];
       const ms = monsterStats(ml, def);
       const ttk = ms.hp / Math.max(1, st.dmg / st.atkInterval) + 6; // + walking
       const kills = Math.max(0, Math.floor((dt / ttk) * this.r.range(0.6, 1)));

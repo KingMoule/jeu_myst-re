@@ -1,4 +1,4 @@
-export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute';
+export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling';
 
 /**
  * How a kind fights beyond "walk up and hit": `pack` kin within earshot join the fight when one is struck;
@@ -9,8 +9,13 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * catch after a breath and burn whoever stands in them, and dart through their quarry to lay one under its feet;
  * `hurl` ones heave a boulder overhead while a lane through their quarry's spot lights up on the ground, then send it
  * rolling down the lane: whoever is still in it is flattened (step out to the side).
+ * Monsters 6 (the Greenwood): `swoop` ones take wing in a fight (no blow reaches them up there), circle their quarry,
+ * mark its spot on the ground and dive on it, then stay grounded a while (longer, and winded, after a miss); `web`
+ * ones spit a glob at their quarry's spot that lands as a web: it slows whoever walks in it, and their bite is worse on
+ * prey caught in their silk (walk out); `root` ones sleep as stumps until someone passes close, then wake with their
+ * roots creeping in around them: whoever is still inside the ring when it closes is held fast for a moment.
  */
-export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl';
+export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root';
 
 export interface MonsterDef {
   id: string;
@@ -32,6 +37,11 @@ export interface MonsterDef {
   campOnly?: boolean;
   /** A camp-only kind that also prowls the Hollow Stair (dungeon.ts; Monsters 5.1). */
   stair?: boolean;
+  /**
+   * Monsters 6: a kind with haunts of its own (NESTS, placed by World.placeNests on their own stream), never by the
+   * zone's ordinary spawners; it needs open sky and ground, so it never prowls the Hollow Stair either.
+   */
+  nests?: boolean;
 }
 
 export interface ZoneDef {
@@ -58,6 +68,10 @@ export const MONSTERS: MonsterDef[] = [
   { id: 'wolf', name: 'Grey Wolf', shape: 'beast', color: '#8a8a90', accent: '#efe9dc', zone: 1, levelOffset: 7, hpMul: 1.0, dmgMul: 1.2, speed: 3.0, aggro: 5, behavior: 'pack', drops: [{ id: 'hide', chance: 0.6, min: 1, max: 2 }] },
   { id: 'bandit', name: 'Hedge Bandit', shape: 'humanoid', color: '#5a4a3a', accent: '#a33', zone: 1, levelOffset: 10, hpMul: 1.2, dmgMul: 1.1, speed: 2.3, aggro: 5, behavior: 'shield', drops: [{ id: 'hide', chance: 0.2, min: 1, max: 1 }] },
   { id: 'thicket_whelp', name: 'Thicket Whelp', shape: 'beast', color: '#6b5a34', accent: '#b8d07a', zone: 1, levelOffset: 4, hpMul: 0.8, dmgMul: 0.9, speed: 3.0, aggro: 5, behavior: 'pack', campOnly: true, drops: [{ id: 'hide', chance: 0.4, min: 1, max: 1 }], size: 0.8 },
+  // Monsters 6: the Greenwood's own haunts (NESTS below), from the walls out to its far edge
+  { id: 'bramblekite', name: 'Bramblekite', shape: 'bird', color: '#8a5a34', accent: '#e9d29a', zone: 1, levelOffset: 2, hpMul: 0.75, dmgMul: 1.0, speed: 2.6, aggro: 0, behavior: 'swoop', nests: true, drops: [{ id: 'kite_pinion', chance: 0.55, min: 1, max: 2 }], size: 0.8 },
+  { id: 'mossweaver', name: 'Mossweaver', shape: 'crawler', color: '#4f6a3a', accent: '#e6e8d6', zone: 1, levelOffset: 5, hpMul: 0.95, dmgMul: 1.05, speed: 2.2, aggro: 3, behavior: 'web', nests: true, drops: [{ id: 'weaver_silk', chance: 0.5, min: 1, max: 2 }], size: 0.85 },
+  { id: 'snagroot', name: 'Snagroot', shape: 'treeling', color: '#6b5034', accent: '#7fae4a', zone: 1, levelOffset: 8, hpMul: 1.4, dmgMul: 1.0, speed: 1.4, aggro: 0, behavior: 'root', nests: true, drops: [{ id: 'log_pine', chance: 0.6, min: 1, max: 2 }, { id: 'log_oak', chance: 0.15, min: 1, max: 1 }], size: 1.0 },
   // Mirefen
   { id: 'toad', name: 'Bloated Mire Toad', shape: 'toad', color: '#7d8b3c', accent: '#d7c35a', zone: 2, levelOffset: 0, hpMul: 1.2, dmgMul: 0.9, speed: 1.6, aggro: 3, behavior: 'burrow', drops: [{ id: 'hide', chance: 0.4, min: 1, max: 2 }] },
   { id: 'lurker', name: 'Bog Lurker', shape: 'wraith', color: '#3f5a4a', accent: '#9fe0a0', zone: 2, levelOffset: 5, hpMul: 1.0, dmgMul: 1.2, speed: 2.4, aggro: 5, behavior: 'ambush', drops: [{ id: 'essence', chance: 0.35, min: 1, max: 2 }] },
@@ -87,6 +101,27 @@ export const MONSTERS: MonsterDef[] = [
 ];
 
 export const MONSTER: Record<string, MonsterDef> = Object.fromEntries(MONSTERS.map((m) => [m.id, m]));
+
+/**
+ * Monsters 6: the haunts of the kinds that nest (MonsterDef.nests), placed after everything else in the world (World
+ * placeNests, own stream): `n` haunts each, at the levels `lo`..`hi` the distance from town gives, `max` alive at each.
+ * `near`: how many of them may sit in the gentle ring just outside the walls (passive kinds only).
+ */
+export interface NestDef {
+  id: string;
+  lo: number;
+  hi: number;
+  n: number;
+  max: number;
+  near?: number;
+}
+export const NESTS: NestDef[] = [
+  { id: 'bramblekite', lo: 2, hi: 8, n: 7, max: 2, near: 2 },
+  { id: 'mossweaver', lo: 6, hi: 11, n: 6, max: 2 },
+  { id: 'snagroot', lo: 9, hi: 14, n: 6, max: 2 },
+];
+/** Share of a low-level adventurer's offline kills in the Greenwood that fall on its nesting kinds (Sim catch-up). */
+export const NEST_SHARE = 0.2;
 
 /** Rift bosses, scaled to the zone where the rift opens. */
 export const RIFT_BOSSES = [
