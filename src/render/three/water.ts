@@ -103,10 +103,12 @@ export function shoreField(tile: TileAt, w: number, h: number, res = SHORE_RES):
 
 /** Zones whose water is murky (the water shader tints it toward a dark, weedy green): the Mirefen. */
 export const MURKY_ZONES: readonly number[] = [2];
+/** Zones whose water is cold (a pale, icy shallow and a dark slate deep): the Whitewold. */
+export const COLD_ZONES: readonly number[] = [4];
 
 /**
- * The water shader's field (an RG texture, `res` texels per tile): R is the shore field (depth), G how murky the water
- * is there (255 in a murky zone, 0 elsewhere; the texture's filtering blends the two where zones meet).
+ * The water shader's field (an RGBA texture, `res` texels per tile): R is the shore field (depth), G how murky the
+ * water is there, B how cold (255 in such a zone, 0 elsewhere, faded over MURK_BLUR tiles at a zone's edge), A unused.
  */
 /** Tiles each way a murky zone's tint fades over. */
 export const MURK_BLUR = 3;
@@ -130,20 +132,26 @@ function boxBlur(src: Float32Array, w: number, h: number, r: number, horiz: bool
 
 export function waterField(tile: TileAt, zoneAt: (x: number, y: number) => number, w: number, h: number, res = SHORE_RES): Uint8Array {
   const depth = shoreField(tile, w, h, res);
-  const out = new Uint8Array(depth.length * 2);
-  for (let i = 0; i < depth.length; i++) out[i * 2] = depth[i];
+  const out = new Uint8Array(depth.length * 4);
+  for (let i = 0; i < depth.length; i++) (out[i * 4] = depth[i]), (out[i * 4 + 3] = 255);
+  tintChannel(out, zoneAt, MURKY_ZONES, 1, w, h, res);
+  tintChannel(out, zoneAt, COLD_ZONES, 2, w, h, res);
+  return out;
+}
+
+/** Channel `ch` of a water field: 255 in `zones`, faded over MURK_BLUR tiles at their edges. */
+function tintChannel(out: Uint8Array, zoneAt: (x: number, y: number) => number, zones: readonly number[], ch: number, w: number, h: number, res: number) {
   // murk per tile, blurred over MURK_BLUR tiles each way so a zone's edge fades instead of stepping
   const m = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = MURKY_ZONES.includes(zoneAt(x, y)) ? 1 : 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = zones.includes(zoneAt(x, y)) ? 1 : 0;
   const blurred = boxBlur(boxBlur(m, w, h, MURK_BLUR, true), w, h, MURK_BLUR, false);
   const W = w * res;
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const g = Math.round(blurred[y * w + x] * 255);
       if (!g) continue;
-      for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) out[((y * res + j) * W + x * res + i) * 2 + 1] = g;
+      for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) out[((y * res + j) * W + x * res + i) * 4 + ch] = g;
     }
-  return out;
 }
 
 export interface LavaPool {
