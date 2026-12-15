@@ -300,7 +300,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
       gear listings, ~60–90 simulated adventurers with sessions/chat/trading, rifts, goals, offline catch-up,
       save/export.
 - [x] v0.36.0 — Guilds 3.0: Guild Hall, shared guild quests, world boss crowns, long-name ellipsis.
-- [ ] Guilds 4.0: guild quest chains, inter-guild quest races, Guild Hall interior.
+- [x] v0.99.0 — Guilds 4.0 (part): guild charters (3-task chains) raced by a rival guild.
+- [ ] Guilds 5.0: Guild Hall interior; visual-check the charter card (desktop + mobile); agents-only charter races.
   Nearly done on branch feat/guilds4 (quest chains + guild races, tests/guilds4.test.ts green alone): rebased on
   v0.50.0 it breaks qa14 "offline catch-up with the player in a party" and econ5 "9-day realm" — find why, then ship.
 - [x] Agents value durability (v0.19.1): skip broken listings, vendor broken gear, (broken) tag in market.
