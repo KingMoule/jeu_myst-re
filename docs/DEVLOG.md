@@ -1037,3 +1037,10 @@
   the held-item record is no longer rebuilt every frame either.
 - Fix: snow pines had lost their white tips since v0.94.0 (a property set on the lazy palette function instead of the
   palette). Their colours come from `treePalette` now; tests/spritememo.test.ts.
+
+## vNEXT — 2026-12-14 — Performance: name tag atlas (local session)
+- Render perf 5b. Every name tag used to be outlined and filled with strokeText + fillText each frame (a busy view has
+  a hundred). They are now drawn once into a 1024² atlas canvas, packed in shelves by font, colour and text, and copied
+  with drawImage (`Renderer.outlinedText`); the atlas starts over when it is full or the zoom changes the font. Busy
+  scene profile: label work (flushLabels + text calls + copies) ~66 → ~49 ms/s. A first try with one small canvas per
+  tag cost as much as the text itself (each small source is uploaded on its own).

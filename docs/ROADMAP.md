@@ -260,7 +260,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.103.0 — Render perf 5a: the per-frame sprite builders (humans, trees, rocks, small decor, monsters, held items)
   are memoized on their arguments through nested maps (`memoArgs`): no key string per call. Fixes the snow pines'
   white tips, lost in v0.94.0 when palettes became lazy (`treePalette`). `npm run prof -- --who <fn>` lists callers.
-- [ ] Render perf 5b: flushLabels' overlap loop and strokeText (~5% of a busy frame together).
+- [x] vNEXT — Render perf 5b: name tags are drawn once into a shelf-packed atlas canvas (by font, colour and text) and
+  copied with drawImage (`outlinedText`, `ATLAS`): label work in a busy view ~66 → ~49 ms/s. Separate small canvases
+  were tried first and cost as much as the text itself (one upload per source).
+- [ ] Render perf 5c: floating combat numbers and badges through the same atlas; updateMatrixWorld (~1.5%).
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
 - [x] v0.31.2 — QA on purses, ties timers, re-attune guards, trap lines (tests/qa9.test.ts).
