@@ -110,6 +110,7 @@ export class Charters {
       (c.state === 'rest' || (c.steps.length === 3 && c.steps.every((s) => s && Number.isFinite(s.need) && s.need > 0))) &&
       Array.isArray(c.sides) &&
       c.sides.length >= 1 &&
+      c.sides.every((sd) => sd && typeof sd === 'object' && typeof sd.guild === 'string') &&
       Number.isFinite(c.ends) &&
       (c.state === 'open' || c.state === 'rest');
     if (!ok) {
@@ -366,7 +367,8 @@ export class Charters {
         this.guildSay(gd, this.mate(gd), CHARTER_LINES.sealed, { chain: charterName(c) });
         if (mine > 0 && !quiet) this.g.toast(`Charter sealed: ${charterName(c)} +${mine}g`, gd.color);
         // the player's side is done: the race (and the charter) ends
-        this.close(c, !race ? 'sealed' : c.winner === gd.tag ? 'won' : 'lost');
+        // (a rival that sealed first and then dissolved still won the race: c.winner remembers it)
+        this.close(c, c.winner === gd.tag ? 'won' : c.winner ? 'lost' : 'sealed');
       }
     }
     if (mine > 0) this.g.emit('gold');

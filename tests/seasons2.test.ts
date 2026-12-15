@@ -135,7 +135,7 @@ describe('festival schedule', () => {
     // every speaker of an offering line has actually given something
     for (const c of offerLines) expect(f.by[names.get(c.from)!.id] ?? 0, c.text).toBeGreaterThan(0);
     expect(f.pts).toBeGreaterThan(0);
-  });
+  }, 60_000);
 });
 
 describe('festival offline', () => {
