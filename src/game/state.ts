@@ -1,4 +1,5 @@
 import type { RuinsSave } from './ruins';
+import type { PlacesSave } from './places';
 import type { FavorSave } from './favors';
 import type { GuildsSave } from './guilds';
 import type { InvEntry, Item, Slot, StatId } from '../data/items';
@@ -34,7 +35,7 @@ export interface PlayerState {
   equip: Partial<Record<Slot, Item>>;
   /** Kills since the last Rare-or-better drop (bad luck protection). */
   pity: number;
-  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number; quaffs?: number; repairs?: number; worldBosses?: number; raids?: number; camps?: number };
+  stats: { kills: number; deaths: number; goldEarned: number; bestDrop: number; playSeconds: number; crafted: number; gathered: number; rifts: number; eliteKills?: number; quaffs?: number; repairs?: number; worldBosses?: number; raids?: number; camps?: number; sales?: number };
   goalsDone: string[];
   created: number;
   /** Town Vault storage; length = stashTabs * STASH_TAB_SIZE. */
@@ -301,6 +302,8 @@ export interface GameState {
   camps?: Record<string, number>;
   /** Old-realm ruin searches and the stone rings' full-moon boon (optional; ruins.ts ensureRuins). */
   ruins?: RuinsSave;
+  /** Greenwood places near town: found / pinned on the map, the cairn's daily stone and count (optional; places.ts). */
+  places?: PlacesSave;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
 }

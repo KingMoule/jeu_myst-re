@@ -169,6 +169,8 @@ export interface BoonDef {
 export const BOONS: Record<string, BoonDef> = {
   // the standing stones' gift on a full-moon night (world seconds)
   boon_moonvigil: { id: 'boon_moonvigil', name: 'Moonlit Vigil', icon: '🌕', color: '#cfe6ff', buff: { stat: 'xpGain', value: 20, dur: 1800 } },
+  // a stone laid on the Wayfarer's Cairn (places.ts), once a realm day
+  boon_cairn: { id: 'boon_cairn', name: 'Safe Road', icon: '🥾', color: '#d8cfb0', buff: { stat: 'armorPct', value: 10, dur: 1200 } },
 };
 /** What an active tonic entry is: a drunk material or a boon. */
 export const tonicDef = (id: string): { name: string; icon: string; color: string; buff?: { stat: BuffStat; value: number; dur: number } } | undefined => MAT[id] ?? BOONS[id];

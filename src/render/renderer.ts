@@ -7,7 +7,7 @@ import { crouchGlow, crouchShiver, drawHazards, emberColor } from './hazards';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
-import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type LandmarkSite, type Station } from '../game/world';
+import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinSearched, untilNextDay } from '../game/ruins';
 import { fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
@@ -171,9 +171,14 @@ export function knockCurve(since: number, k: number): [number, boolean] {
 export { strike };
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
 import { signpostAt, signpostWays } from './signposts';
+import { denAsleep, placeBadge, placeHeight, placeSprite } from './places';
+import { PLACE } from '../data/places';
+import { markerSpots, placeSeen, placeSpent } from '../game/places';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
 const THIN: VoxelOpts = { maxHalf: 1 };
+/** The lookout's posts and boards: a boxy frame rather than a pillow. */
+const LOOKOUT_VOX: VoxelOpts = { maxHalf: 3, flat: true };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationTop, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, type Rect } from '../game/goalmarker';
@@ -810,6 +815,32 @@ export class Renderer implements Host3D {
       const w = g.world.warrens[s.w];
       if (w) dot(w.x + 0.5, w.y + 0.5, '#e8c890', full ? 4 : 3);
     }
+    // the Greenwood places the player has found or seen from the lookout: a small diamond, gold while they still hold
+    // something, faded once spent (the full map names them)
+    if (!g.delve)
+      for (const site of g.world.places ?? []) {
+        if (!placeSeen(g, site.id)) continue;
+        const px = (site.x + 0.5 - sx) * k;
+        const py = (site.y + 0.5 - sy) * k;
+        const r = full ? 5 : 3.5;
+        ctx.fillStyle = placeSpent(g, site.id) ? '#a89c80' : '#ffd47a';
+        ctx.strokeStyle = 'rgba(20,14,10,0.9)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, py - r);
+        ctx.lineTo(px + r, py);
+        ctx.lineTo(px, py + r);
+        ctx.lineTo(px - r, py);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (full) {
+          ctx.font = '11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#f0e6c8';
+          ctx.fillText(PLACE[site.id]?.name ?? '', px, py - r - 3);
+        }
+      }
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
     if (full && !g.delve) {
       ctx.font = '12px sans-serif';
@@ -1162,6 +1193,7 @@ export class Renderer implements Host3D {
       const a = this.hot as AgentState;
       this.badge(`${activityText(g, a)} · click for their profile`, a.x, a.y + 0.62, '#cfe8d8');
     }
+    this.placeOverlays(inView);
     // old-realm ruins: searchable once a realm day
     if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.ruins ?? []).includes(this.hot as LandmarkSite)) {
       const site = this.hot as LandmarkSite;
@@ -1169,6 +1201,14 @@ export class Renderer implements Host3D {
       const line = ruinSearched(g, i) ? `Searched today · back in ${Math.ceil(untilNextDay(g.now) / 3600)}h` : 'Click to search (once a day)';
       this.badge('Old-realm ruins', site.x + 0.5, site.y - 1.6, '#e8d8a8');
       this.badge(line, site.x + 0.5, site.y - 1.15, ruinSearched(g, i) ? '#a8a090' : '#cfc6b0');
+    }
+    // a Greenwood place: its name and what a click would do
+    if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.places ?? []).includes(this.hot as PlaceSite)) {
+      const site = this.hot as PlaceSite;
+      const [title, line, col] = placeBadge(g, site);
+      const top = site.y + 0.2 - placeHeight(site.id);
+      this.badge(title, site.x + 0.5, top - 0.45, '#e8d8a8');
+      this.badge(line, site.x + 0.5, top, col);
     }
     // the standing stones under the cursor tell of the moon
     if (this.hover && !g.delve && !this.pick.kind) {
@@ -1457,9 +1497,52 @@ export class Renderer implements Host3D {
       case 'pillar':
         this.shadow(cx, by - 0.1, 0.8);
         return this.drawSprite(pillarSprite(v), cx, by - 0.05);
+      case 'lookout':
+      case 'cairn':
+      case 'stump':
+      case 'den':
+        return this.drawPlace(kind, x, y);
       case 'banner':
         // the cloth flaps faster in the gusts (the same wind the trees bend in)
         return this.drawSprite(bannerSprite(Math.floor(this.flap + x * 1.3), x < TOWN_X), cx, by, 1, 1, undefined, THIN);
+    }
+  }
+
+  /** A Greenwood place's piece (places.ts): its look follows the place's state; it glows when a click would use it. */
+  private drawPlace(kind: string, x: number, y: number) {
+    const g = this.g;
+    const site = (g.world.places ?? []).find((p) => p.x === x && p.y === y);
+    if (!site) return;
+    this.hl = this.pick.kind === 'gather' && this.hot === site ? this.hlFor(site) : 0;
+    try {
+      this.shadow(x + 0.5, y + 0.9, kind === 'den' ? 1.4 : kind === 'lookout' ? 1.3 : 0.9);
+      this.drawSprite(placeSprite(g, site), x + 0.5, y + 0.95, 1, 1, undefined, kind === 'lookout' ? LOOKOUT_VOX : undefined);
+    } finally {
+      this.hl = 0;
+    }
+  }
+
+  /** Overlays over the places in view: z's drifting up from a sleeping boar's wallow. */
+  private placeOverlays(inView: (x: number, y: number) => boolean) {
+    const g = this.g;
+    if (g.delve) return;
+    const ctx = this.ctx;
+    for (const site of g.world.places ?? []) {
+      if (!inView(site.x, site.y) || !denAsleep(g, site)) continue;
+      for (let i = 0; i < 2; i++) {
+        const ph = (this.t * 0.45 + i * 0.5 + site.x * 0.13) % 1;
+        const [sx, sy] = this.worldToScreen(site.x + 0.7 + ph * 0.5, site.y + 0.6, 0.5 + ph * 0.9);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ph * 4) * (1 - ph) * 0.95;
+        ctx.font = `bold ${Math.round(7 + this.zoom * (2 + ph * 2))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(20,14,10,0.8)';
+        ctx.strokeText('z', sx, sy);
+        ctx.fillStyle = '#efe6c8';
+        ctx.fillText('z', sx, sy);
+        ctx.restore();
+      }
     }
   }
 
@@ -1580,7 +1663,7 @@ export class Renderer implements Host3D {
     if (this.t >= m.at || (goal?.id ?? '') !== m.key) {
       m.at = this.t + 0.4;
       const key = goal?.id ?? '';
-      const tgt = goal ? findGoalTarget(goal.id, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      const tgt = goal ? findGoalTarget(goal.id, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters, spots: markerSpots(g.world) }, (id) => NODE_DEF[id]?.name ?? id) : null;
       // a new target (or the first one) appears in place instead of gliding across the map
       if (tgt && (!m.tgt || key !== m.key || Math.hypot(tgt.x - m.x, tgt.y - m.y) > 6)) (m.x = tgt.x), (m.y = tgt.y), (m.a = Math.min(m.a, 0.2));
       m.tgt = tgt;
@@ -1590,7 +1673,7 @@ export class Renderer implements Host3D {
     // calm down once the player is there or already doing it
     const act = g.action;
     const busy = !tgt || (tgt.kind === 'monster' && act?.type === 'attack') || (tgt.kind === 'node' && act?.type === 'gather' && act.node.def.id === tgt.ref);
-    const near = tgt ? Math.hypot(tgt.x - g.p.x, tgt.y - g.p.y) < (tgt.kind === 'station' ? 2.6 : 1.8) : true;
+    const near = tgt ? Math.hypot(tgt.x - g.p.x, tgt.y - g.p.y) < (tgt.kind === 'station' ? 2.6 : tgt.kind === 'spot' ? 2.3 : 1.8) : true;
     const want = busy || near ? 0 : 1;
     m.a += (want - m.a) * Math.min(1, dt * 4);
     if (!tgt || m.a < 0.02) return null;
@@ -1599,7 +1682,7 @@ export class Renderer implements Host3D {
     m.y += (tgt.y - m.y) * k;
     // chevron height above the target (the 3D camera looks down more steeply, so things read shorter)
     const flat = !this.three ? 1 : 0.6;
-    const h = tgt.kind === 'station' ? 1.1 : tgt.kind === 'monster' ? 0.9 : tgt.ref.startsWith('tree_') ? 2.1 * flat : tgt.ref.startsWith('rock_') ? 1.1 * flat : 0.75;
+    const h = tgt.kind === 'station' ? 1.1 : tgt.kind === 'monster' ? 0.9 : tgt.kind === 'spot' ? (PLACE[tgt.ref] ? placeHeight(tgt.ref) * flat + 0.5 : 0.6) : tgt.ref.startsWith('tree_') ? 2.1 * flat : tgt.ref.startsWith('rock_') ? 1.1 * flat : 0.75;
     return { ...tgt, x: m.x, y: m.y, a: m.a, h };
   }
 

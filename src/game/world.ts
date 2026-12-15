@@ -3,6 +3,7 @@ import { NODE_DEFS, type GatherNodeDef } from '../data/items';
 import { MONSTERS, ZONES, type MonsterDef } from '../data/monsters';
 import type { StationId } from '../data/recipes';
 import { TRAP_TIERS } from '../data/trapping';
+import { PLACES, type PlaceKind } from '../data/places';
 
 export const MAP_W = 200;
 export const MAP_H = 200;
@@ -56,6 +57,13 @@ export interface LandmarkSite {
   z: number;
 }
 
+/** A Greenwood place (places.ts): a small spot near town; `id` is its content id (data/places.ts). */
+export interface PlaceSite {
+  id: string;
+  x: number;
+  y: number;
+}
+
 /** A monster camp site (see camps.ts): a small group and a leader holding a patch of wild ground. */
 export interface Camp {
   i: number;
@@ -87,7 +95,7 @@ export interface Station {
 export type Decor = {
   x: number;
   y: number;
-  kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' | 'signpost' | 'menhir' | 'pillar';
+  kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' | 'signpost' | 'menhir' | 'pillar' | PlaceKind;
   /** A small per-piece variant (landmark stones and pillars come in a few shapes). */
   v?: number;
 };
@@ -114,6 +122,8 @@ export class World {
   /** Landmark sites (ruins.ts): the centres of the standing-stone rings and of the broken-pillar ruins. */
   rings: LandmarkSite[] = [];
   ruins: LandmarkSite[] = [];
+  /** Greenwood places near town (places.ts), one per PLACES entry that found room. */
+  places: PlaceSite[] = [];
 
   constructor(public seed: number) {
     const tpl = WORLD_CACHE.get(seed);
@@ -148,6 +158,7 @@ export class World {
     this.camps = (o.camps ?? []).map((c) => ({ ...c }));
     this.rings = (o.rings ?? []).map((c) => ({ ...c }));
     this.ruins = (o.ruins ?? []).map((c) => ({ ...c }));
+    this.places = (o.places ?? []).map((c) => ({ ...c }));
   }
 
   idx(x: number, y: number) {
@@ -291,6 +302,8 @@ export class World {
     this.placeCamps(new RNG((this.seed ^ 0x5c4a7e) >>> 0));
     // 13. landmarks: signposts at road forks, standing-stone circles, ruined pillars (placed last, open ground only)
     this.placeLandmarks(new RNG((this.seed ^ 0x2b9e13) >>> 0));
+    // 14. Greenwood places near town: a lookout, a cairn, a hollow stump, a den (own stream, placed last)
+    this.placePlaces(new RNG((this.seed ^ 0x61d0c5) >>> 0));
   }
 
   /** Is (x, y) open ground for a landmark piece: walkable, reachable, in zone `z`, off the roads and clear of the rest? */
@@ -417,6 +430,57 @@ export class World {
         }
         this.ruins.push({ x, y, z });
         placed++;
+      }
+    }
+  }
+
+  /** Open ground for a Greenwood place: walkable first-zone ground with room around it, clear of what else stands there. */
+  private placeOk(x: number, y: number) {
+    if (x < 6 || y < 6 || x > MAP_W - 7 || y > MAP_H - 7) return false;
+    const i = this.idx(x, y);
+    const t = this.tiles[i];
+    if (this.zone[i] !== 1 || !this.reach[i] || !this.walkable(x, y)) return false;
+    if (t === T.ROAD || t === T.BRIDGE || t === T.SAND || t === T.ICE) return false;
+    if (Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 4 || !this.openAround(x, y, 1)) return false;
+    const within = (px: number, py: number, r: number) => Math.abs(px - x) <= r && Math.abs(py - y) <= r;
+    if (this.decor.some((d) => within(d.x, d.y, d.kind === 'signpost' || d.kind === 'menhir' || d.kind === 'pillar' ? 3 : 1))) return false;
+    if (this.nodes.some((n) => within(n.x, n.y, 2)) || this.spawners.some((sp) => within(sp.x, sp.y, 2))) return false;
+    if (this.warrens.some((w) => within(w.x, w.y, 3)) || this.camps.some((c) => within(c.x, c.y, 6))) return false;
+    return !this.stations.some((st) => x >= st.bx - 4 && x <= st.bx + st.w + 3 && y >= st.by - 4 && y <= st.by + st.h + 4);
+  }
+
+  /**
+   * Greenwood places: each PLACES entry on open ground of the first wild zone, within its distance band from town,
+   * spread around the walls (each first tries its own quarter, turned by the seed), clear of nodes, spawners, warrens,
+   * camps, stations, landmarks and the Hollow Stair's mouth. Its piece is solid, so it only goes where no path is cut.
+   */
+  private placePlaces(r: RNG) {
+    const turn = r.range(0, Math.PI * 2);
+    const n = PLACES.length;
+    // keep clear of the ground where the Hollow Stair entrance is dug (dungeon.ts searches around this spot)
+    const sx = TOWN_X + TOWN_R + 6;
+    const sy = TOWN_Y + 4;
+    const road = (x: number, y: number, rad: number) => {
+      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) if (this.tile(x + dx, y + dy) === T.ROAD) return true;
+      return false;
+    };
+    for (let pi = 0; pi < n; pi++) {
+      const def = PLACES[pi];
+      for (let k = 0; k < 4000; k++) {
+        const a = k < 2500 ? turn + ((pi + r.next()) / n) * Math.PI * 2 : r.range(0, Math.PI * 2);
+        const d = r.range(def.ring[0], def.ring[1]);
+        const x = Math.round(TOWN_X + Math.cos(a) * d);
+        const y = Math.round(TOWN_Y + Math.sin(a) * d);
+        if (Math.abs(x - sx) <= 7 && Math.abs(y - sy) <= 7) continue;
+        if (!this.placeOk(x, y) || this.places.some((p) => Math.hypot(p.x - x, p.y - y) < 14)) continue;
+        if (def.road && !road(x, y, def.road)) continue;
+        if (!this.keepsLinked(x, y)) continue;
+        const i = this.idx(x, y);
+        this.solid[i] = 1;
+        this.reach[i] = 0;
+        this.decor.push({ x, y, kind: def.kind });
+        this.places.push({ id: def.id, x, y });
+        break;
       }
     }
   }

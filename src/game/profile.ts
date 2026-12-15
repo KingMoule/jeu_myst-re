@@ -12,6 +12,8 @@ import { affinity, goalProgress, opinionLabel } from './bonds';
 import { callingHistory } from './merchants';
 import { agentStandingText, agentTitle } from './contracts';
 import { travelPurpose } from './travel';
+import { PLACE_REF } from './places';
+import { PLACE_VISIT } from '../data/places';
 
 /** "5m ago" style relative time (world seconds). */
 export function fmtAgo(sec: number): string {
@@ -46,6 +48,10 @@ export function activityText(g: Game, a: AgentState): string {
   if (!a.online) return 'Offline';
   const trip = travelPurpose(g, a.id);
   if (trip) return trip;
+  if (a.task.ref === PLACE_REF) {
+    const p = (g.world.places ?? []).find((s) => s.x === a.task.tx && s.y === a.task.ty);
+    if (p && PLACE_VISIT[p.id]) return PLACE_VISIT[p.id];
+  }
   const zone = ZONES[g.world.zoneAt(a.x, a.y)]?.name ?? 'the wilds';
   switch (a.task.kind) {
     case 'gather':
