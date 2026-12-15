@@ -3,6 +3,14 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
+- [ ] **FIRST, owner request (2026-12-15): finish and ship branch `feat/reports`** (pushed, not merged). It adds the
+  in-game 🐞 button / Settings → "Report a bug or give feedback…" (prefilled GitHub issue, label `player-report`, game
+  data encoded `HMR1:`), play data for balancing (`GameState.tele`, src/game/telemetry.ts), `scripts/report.ts`,
+  `scripts/balance.ts`, tests/telemetry.test.ts, and CLAUDE.md step 1 (read player reports first). One test fails:
+  tests/qa2.test.ts "two games with the same seed evolve identically": its fingerprint drops `savedAt`, but
+  `tele.since` copies it (or another `tele` field differs): find the field, make it deterministic or leave it out of
+  that fingerprint. Then rebase on main, `npm test`, `npm run build`, look at the 🐞 form (desktop + mobile), check
+  simhash is unchanged, write the ROADMAP/DEVLOG lines (a DEVLOG entry is already on the branch), release (minor).
 - [x] v0.41.2 — Flaky seasons3 Sapgold test pinned (Math.random + Date.now mocked). Watch for other tests that
   build a realm without pinning both.
 
@@ -118,7 +126,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (Factor's Post on the town's order book, Sutler's Stall, Cookhouse, watchfire, gate lamps). Safe ground: faster rest
   by the fire, and the place you wake once found if it is nearer. Adventurers walk the road out for stays, hunt nearby,
   trade and rest there, and walk home. Map pin and a "Stakes in the Fen" goal.
-- [ ] (claimed: local 2026-12-15) Outpost 2: a second outpost (Ashen Reach or Whitewold edge); caravans between settlements (escort events);
+- [ ] Outpost 2: a second outpost (Ashen Reach or Whitewold edge); caravans between settlements (escort events);
   outpost-only goods or a notice board; the factor's prices drifting from town's (haulers profit).
 - [x] v0.88.0 — Landmarks 1: signposts at road forks, a ring of standing stones in every wild zone (two in the first),
   broken pillars of an older realm in the marsh and the ashlands. Pure decor (own RNG stream, placed last); solid
