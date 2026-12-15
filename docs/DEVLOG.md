@@ -1159,3 +1159,11 @@
   costs the same as before in the simhash scenario; live `game.update` 0.29 → 0.31 ms per frame with ~25% more
   online. Diag sane: faucets and sinks scale with the head count, gold per adventurer level over 6 days (75.9k vs
   74.1k), price medians 1.0–1.8, max ~3.9× base.
+
+## v0.117.0 — 2026-12-14 — Performance: the ground-mark upload (local session)
+- Render perf 6b, the biggest frame-rate win so far. Measuring the far zoom (37 fps headless with the main thread 80%
+  idle), hiding models, terrain, water, shadows or the overlay changed nothing; skipping the ground-mark canvas upload
+  took it to 138 fps. That canvas (rings, telegraphs, contact shades: drawn every frame) was an sRGB-tagged texture,
+  which the browser converts on a slow path at every upload. It is now untagged and its shader decodes the colours
+  (`decodeSrgbMap`, the way three.js handles video): far zoom 37 → 130 fps, wilds 61 → 138, busy town 98 → 129
+  (RTX headless, 1280×720). Colours of the marks unchanged in a side-by-side shot.
