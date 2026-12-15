@@ -91,6 +91,8 @@ export const SEASON_LEAVES: readonly { colors: readonly Rgb[]; rate: number }[] 
   { colors: [[0.46, 0.4, 0.2], [0.38, 0.34, 0.22], [0.52, 0.36, 0.18], [0.34, 0.42, 0.24], [0.6, 0.5, 0.28]], rate: 1.2 },
   { colors: [[0.62, 0.54, 0.4], [0.7, 0.66, 0.56], [0.5, 0.42, 0.3], [0.82, 0.84, 0.86]], rate: 0.35 },
 ];
+/** Season air particles per second near the view (Sapwake motes, Cinderwane ash, Greyrun drizzle, Stillwhite snow). */
+export const SEASON_AIR = [7, 7, 40, 22];
 /** The leaves of season `idx` (any integer; null: none known). */
 export function leavesFor(idx: number | null): { colors: readonly Rgb[]; rate: number } {
   if (idx === null) return { colors: LEAF_COLORS, rate: 1 };
@@ -1430,6 +1432,52 @@ export class World3D {
     }
   }
 
+  private airDebt = 0;
+  /**
+   * The season in the air near the view (3D): sap-gold motes over the grass in the Sapwake, ash flakes drifting down in
+   * the Cinderwane, a fine drizzle in the Greyrun, a light windless snowfall in the Stillwhite.
+   */
+  private seasonAir(dt: number) {
+    const w = this.world;
+    if (this.season === null || !w) return;
+    const k = ((this.season % SEASON_AIR.length) + SEASON_AIR.length) % SEASON_AIR.length;
+    this.airDebt = Math.min(4, this.airDebt + SEASON_AIR[k] * (this.quality >= 2 ? 1 : 0.5) * dt);
+    const wind = windAt(this.time);
+    for (let tries = 0; this.airDebt >= 1 && tries < 8; tries++) {
+      this.airDebt -= 1;
+      const x = this.camX + (Math.random() - 0.5) * 26;
+      const z = this.camY + (Math.random() - 0.5) * 18;
+      const tx = Math.floor(x);
+      const tz = Math.floor(z);
+      if (tx < 1 || tz < 1 || tx >= MAP_W - 1 || tz >= MAP_H - 1) continue;
+      const t = w.tiles[w.idx(tx, tz)];
+      const floor = this.groundAt(x, z);
+      if (k === 0) {
+        if (t !== T.GRASS && t !== T.DARKGRASS) continue;
+        this.sparks.emit({
+          x, y: floor + 0.3 + Math.random() * 0.8, z, vx: 0.06 + 0.14 * wind, vy: 0.03, vz: 0,
+          t: 0, life: 3 + Math.random() * 2, size: 0.04, grav: 0, floor, wob: 0.5, spin: 0, r: 1, g: 0.82, b: 0.32,
+        });
+      } else if (k === 1) {
+        this.debris.emit({
+          x, y: floor + 2 + Math.random(), z, vx: 0.12 + 0.25 * wind, vy: -0.22, vz: (Math.random() - 0.5) * 0.1,
+          t: 0, life: 9, size: 0.04, grav: 0, floor, wob: 0.8, spin: (Math.random() - 0.5) * 4, r: 0.3, g: 0.28, b: 0.27,
+        });
+      } else if (k === 2) {
+        // a fine drizzle: quick small drops, slanted by the wind
+        this.debris.emit({
+          x, y: floor + 2.6 + Math.random(), z, vx: 0.3 + 0.6 * wind, vy: -4.2, vz: 0,
+          t: 0, life: 0.9, size: 0.028, grav: 0, floor, spin: 0, r: 0.7, g: 0.78, b: 0.9,
+        });
+      } else {
+        this.debris.emit({
+          x, y: floor + 2.4 + Math.random(), z, vx: 0, vy: -0.32, vz: 0,
+          t: 0, life: 7, size: 0.055, grav: 0, floor, wob: 0.5, spin: (Math.random() - 0.5) * 3, r: 0.95, g: 0.97, b: 1,
+        });
+      }
+    }
+  }
+
   /** Warm light over the lava pools near the view (they join the lamps' light pool). */
   private lavaLamps() {
     for (const p of this.pools) if (this.nearView(p.x, p.y, 16, 12)) this.lamp(p.x, p.y, 0.7, this.lavaLight, Math.min(1, 0.45 + p.n * 0.05), false, false);
@@ -1525,6 +1573,7 @@ export class World3D {
     this.plops(dt);
     this.embers(dt);
     this.leaves(dt);
+    this.seasonAir(dt);
     for (const c of this.smoke) {
       c.t -= dt;
       if (c.t > 0 || Math.abs(c.x - this.camX) > 22 || Math.abs(c.z - this.camY) > 18) continue;
