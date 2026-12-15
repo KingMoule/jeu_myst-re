@@ -268,8 +268,8 @@ export function turnMatrix(out: THREE.Matrix4, tmp: THREE.Matrix4, x: number, y:
   return out.premultiply(tmp.makeTranslation(x, y, z));
 }
 
-/** Decor that shades the ground under it, at half a wall's weight: trees, big rocks, crystals. */
-const SHADY_DECOR = new Set(['tree', 'pine', 'deadtree', 'snowpine', 'rock', 'crystal', 'menhir', 'pillar']);
+/** Decor that shades the ground under it, at half a wall's weight: trees, big rocks, crystals, a palisade's stakes. */
+const SHADY_DECOR = new Set(['tree', 'pine', 'deadtree', 'snowpine', 'rock', 'crystal', 'menhir', 'pillar', 'stake']);
 /** Corner shade from the summed weights of its 4 tiles (2 per wall/house tile, 1 per shady decor tile). */
 export function cornerShade(sum: number): number {
   const n = Math.min(4, sum / 2);

@@ -13,6 +13,7 @@ import { callingHistory } from './merchants';
 import { agentStandingText, agentTitle } from './contracts';
 import { travelPurpose } from './travel';
 import { PLACE_REF } from './places';
+import { outpostDoing } from './outpost';
 import { PLACE_VISIT } from '../data/places';
 import { ruinWalkText } from './ruinwalks';
 
@@ -53,6 +54,8 @@ export function activityText(g: Game, a: AgentState): string {
   if (walk) return walk;
   const trip = travelPurpose(g, a.id);
   if (trip) return trip;
+  const stockade = outpostDoing(g, a);
+  if (stockade) return stockade;
   if (a.task.ref === PLACE_REF) {
     const p = (g.world.places ?? []).find((s) => s.x === a.task.tx && s.y === a.task.ty);
     if (p && PLACE_VISIT[p.id]) return PLACE_VISIT[p.id];

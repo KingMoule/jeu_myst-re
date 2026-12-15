@@ -47,7 +47,8 @@ describe('QA5: crafting from the Vault', () => {
         for (let dx = -3; dx <= 3; dx += 0.5) {
           g.p.x = st.x + 0.5 + dx;
           g.p.y = st.y + 0.5 + dy;
-          if (g.nearStation(st.id)) expect(g.vaultInReach(), `${st.id} @ ${dx},${dy}`).toBe(true);
+          // the stockade's stations out in the fen are far from any Vault (outpost.ts)
+          if (g.nearStation(st.id)) expect(g.vaultInReach(), `${st.id} @ ${dx},${dy}`).toBe(!st.site);
         }
     }
     // far out in the wilds: never

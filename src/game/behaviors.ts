@@ -434,7 +434,7 @@ function leapTick(g: Game, m: Monster): boolean {
   }
   if (now < m.leapAt) return false;
   const t = g.posOf(m.target);
-  if (!t || dist(m.x, m.y, t.x, t.y) > LEAP_MAX || dist(t.x, t.y, m.homeX, m.homeY) > LEASH - 1 || g.world.inTown(t.x, t.y)) return false;
+  if (!t || dist(m.x, m.y, t.x, t.y) > LEAP_MAX || dist(t.x, t.y, m.homeX, m.homeY) > LEASH - 1 || g.world.safeAt(t.x, t.y)) return false;
   if (!g.world.walkable(Math.floor(t.x), Math.floor(t.y))) return false;
   m.leapX = t.x;
   m.leapY = t.y;
@@ -480,7 +480,7 @@ export function burningAt(now: number, m: Monster, x: number, y: number): boolea
 function layEmber(g: Game, m: Monster) {
   m.emberX = m.x;
   m.emberY = m.y;
-  if (g.world.inTown(m.x, m.y)) return;
+  if (g.world.safeAt(m.x, m.y)) return;
   const E = (m.embers ??= []);
   E.push({ x: m.x, y: m.y, at: g.now });
   if (E.length > EMBER_MAX) E.shift();
@@ -544,7 +544,7 @@ function startDart(g: Game, m: Monster) {
   for (const s of [side, -side, 0]) {
     const tx = t.x + ux * past - uy * DART_SIDE * s;
     const ty = t.y + uy * past + ux * DART_SIDE * s;
-    if (!g.world.walkable(Math.floor(tx), Math.floor(ty)) || g.world.inTown(tx, ty)) continue;
+    if (!g.world.walkable(Math.floor(tx), Math.floor(ty)) || g.world.safeAt(tx, ty)) continue;
     m.dartX = tx;
     m.dartY = ty;
     m.dartUntil = g.now + DART_MAX;
@@ -639,7 +639,7 @@ export function aimLane(g: Game, m: Monster, tx: number, ty: number): Lane | nul
   for (let k = 1; k * 0.25 <= want + 1e-9; k++) {
     const x = m.x + ux * k * 0.25;
     const y = m.y + uy * k * 0.25;
-    if (!w.walkable(Math.floor(x), Math.floor(y)) || w.inTown(x, y)) break;
+    if (!w.walkable(Math.floor(x), Math.floor(y)) || w.safeAt(x, y)) break;
     len = k * 0.25;
   }
   if (len < HURL_MIN || len < d - 0.3) return null;
@@ -671,7 +671,7 @@ function hurlTick(g: Game, m: Monster): boolean {
   }
   if (now < m.hurlAt) return false;
   const t = g.posOf(m.target);
-  if (!t || dist(m.x, m.y, t.x, t.y) > HURL_RANGE || dist(t.x, t.y, m.homeX, m.homeY) > LEASH - 1 || g.world.inTown(t.x, t.y)) return false;
+  if (!t || dist(m.x, m.y, t.x, t.y) > HURL_RANGE || dist(t.x, t.y, m.homeX, m.homeY) > LEASH - 1 || g.world.safeAt(t.x, t.y)) return false;
   const lane = aimLane(g, m, t.x, t.y);
   if (!lane) {
     m.hurlAt = now + 1;

@@ -53,6 +53,7 @@ import type { MarkerSpot } from './goalmarker';
 import { delveEntrance } from './dungeon';
 import { TRAP_TIER } from '../data/trapping';
 import { activeWorldBoss } from './worldboss';
+import { outpostSpots } from './outpost';
 
 /**
  * Places (World.places, data/places.ts). First hours 2: small places near Brindlehollow, in the Greenwood.
@@ -528,6 +529,7 @@ export function markerSpots(w: World): MarkerSpot[] {
     const [ex, ey] = delveEntrance(w);
     spots.push({ kind: 'stair', x: ex + 0.5, y: ey + 0.5, label: 'The Hollow Stair' });
   }
+  spots.push(...outpostSpots(w));
   SPOTS.set(w, spots);
   return spots;
 }

@@ -30,6 +30,7 @@ import { tendWarren } from './trapping';
 import { ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, burrowed, darting, dropBoulder, initBehavior, inHurlLane, inLeapMark, leaping } from './behaviors';
 import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
 import { PLACE_REACH, onPlaceFoeDeath, placeAt, placesTick, usePlace } from './places';
+import { outpostTick, respawnPoint, restMul } from './outpost';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -738,15 +739,17 @@ export class Game {
     this.ledger('out', 'death', lost);
     playerWear(this, 'death');
     this.p.stats.deaths++;
-    this.p.x = TOWN_X + 0.5;
-    this.p.y = TOWN_Y + 0.5;
+    // in town, or by the stockade's watchfire once found if it is the nearer (outpost.ts)
+    const wake = respawnPoint(this);
+    this.p.x = wake.x;
+    this.p.y = wake.y;
     this.recalc();
     this.p.hp = this.stats.maxHp;
     this.path = [];
     this.action = null;
     this.invuln = 4;
     for (const m of this.monsters) if (m.target === 'player') m.target = null;
-    this.system(`You were slain by ${src}. You lost ${fmtGold(lost)} and woke up in Brindlehollow. Your gear took a beating.`, '#ff7070');
+    this.system(`You were slain by ${src}. You lost ${fmtGold(lost)} and woke up in ${wake.where}. Your gear took a beating.`, '#ff7070');
     this.toast('You died', '#ff5555');
     this.emit('death');
   }
@@ -1057,9 +1060,10 @@ export class Game {
   }
 
   nearStation(id: Station['id'], range = 3.2): boolean {
-    const st = this.world.station(id);
-    if (!st) return false; // delve floors have no stations
-    return dist(this.p.x, this.p.y, st.x + 0.5, st.y + 0.5) <= range;
+    // any station of that kind counts: the town's, or the outpost's (its Factor's Post, sutler and cookhouse)
+    // (delve floors have no stations)
+    for (const st of this.world.stations) if (st.id === id && dist(this.p.x, this.p.y, st.x + 0.5, st.y + 0.5) <= range) return true;
+    return false;
   }
 
   matVendorPrice(id: string) {
@@ -1229,8 +1233,9 @@ export class Game {
 
   /** The Vault's shelves are within reach of every town workbench (never from below ground). */
   vaultInReach(): boolean {
-    // any spot where a town station is usable counts too (stations near the edge reach past the town square)
-    return !this.delve && (this.world.inTown(this.p.x, this.p.y) || this.world.stations.some((st) => dist(this.p.x, this.p.y, st.x + 0.5, st.y + 0.5) <= 3.2));
+    // any spot where a town station is usable counts too (stations near the edge reach past the town square); the
+    // outpost's buildings are a long walk from the Vault's shelves
+    return !this.delve && (this.world.inTown(this.p.x, this.p.y) || this.world.stations.some((st) => !st.site && dist(this.p.x, this.p.y, st.x + 0.5, st.y + 0.5) <= 3.2));
   }
   /** Material available for crafting: bags, plus the Vault while in town. */
   craftHave(id: string): number {
@@ -1318,7 +1323,8 @@ export class Game {
     this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // regen
     const outOfCombat = now - this.lastHurt > 6;
-    const regen = this.stats.regen + (outOfCombat ? this.stats.maxHp * 0.025 : this.stats.maxHp * 0.002);
+    // (twice as fast by the stockade's watchfire)
+    const regen = this.stats.regen + (outOfCombat ? this.stats.maxHp * 0.025 * restMul(this) : this.stats.maxHp * 0.002);
     if (this.p.hp < this.stats.maxHp) this.p.hp = Math.min(this.stats.maxHp, this.p.hp + regen * dt);
     // visuals
     this.flushXpDrops(dt);
@@ -1351,6 +1357,7 @@ export class Game {
     seasonTick(this);
     moonTick(this, this.wallClock());
     placesTick(this);
+    outpostTick(this);
     delveSimTick(this, dt);
     this.history.tick();
   }
@@ -1549,6 +1556,8 @@ export class Game {
       };
       for (const n of w.nodes) if (n.def.tier === 1) mark(n.x, n.y, 4);
       mark(TOWN_X, TOWN_Y, TOWN_R + 6);
+      // and about the stockade out in the fen
+      if (w.outpost) mark(w.outpost.bx + w.outpost.w / 2, w.outpost.by + w.outpost.h / 2, 10);
       this.quietMask = mask;
     }
     const tx = Math.floor(x), ty = Math.floor(y);
@@ -1562,14 +1571,14 @@ export class Game {
       if (m.flash > 0) m.flash -= dt;
       m.atkTimer -= dt;
       if (m.elite) eliteTick(m, dt);
-      const canEngage = () => this.invuln <= 0 && !this.world.inTown(p.x, p.y) && m.level <= this.level('combat') + 12 && !this.quietGround(p.x, p.y);
+      const canEngage = () => this.invuln <= 0 && !this.world.safeAt(p.x, p.y) && m.level <= this.level('combat') + 12 && !this.quietGround(p.x, p.y);
       if (m.def.behavior && behaviorTick(this, m, dt, canEngage)) continue;
       if (!m.target && m.def.aggro > 0) {
         if (dist(m.x, m.y, p.x, p.y) < m.def.aggro && canEngage()) m.target = 'player';
       }
       let tgt = m.target ? this.posOf(m.target) : null;
       if (m.target && !tgt) m.target = null;
-      if (tgt && (dist(m.x, m.y, m.homeX, m.homeY) > (m.boss ? 10 : 13) || this.world.inTown(tgt.x, tgt.y))) {
+      if (tgt && (dist(m.x, m.y, m.homeX, m.homeY) > (m.boss ? 10 : 13) || this.world.safeAt(tgt.x, tgt.y))) {
         m.target = null;
         tgt = null;
         if (!m.boss) {
