@@ -654,7 +654,9 @@ export class Renderer implements Host3D {
     ctx.fillStyle = L.wall;
     ctx.fillRect(ox, oy + roofH - 2, W, H - roofH + 2);
     ctx.fillStyle = shade(L.wall, -0.25);
-    for (let x = 0; x < W; x += 8) ctx.fillRect(ox + x, oy + roofH - 2, 1, H - roofH + 2);
+    // the Trophy Lodge is built of stacked logs; the town's houses of upright planks
+    if (st.id === 'lodge') for (let y = roofH + 1; y < H; y += 4) ctx.fillRect(ox, oy + y, W, 1);
+    else for (let x = 0; x < W; x += 8) ctx.fillRect(ox + x, oy + roofH - 2, 1, H - roofH + 2);
     // door
     ctx.fillStyle = '#3a2414';
     ctx.fillRect(ox + W / 2 - 5, oy + H - 12, 10, 12);
