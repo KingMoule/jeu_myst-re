@@ -1,5 +1,5 @@
 // Profile the running game's frame (local sessions with a GPU): headless Chrome, a staged scene, the CDP CPU profiler.
-// Usage: npm run prof -- [--secs 6] [--warm 2.5] [--scene town|wild|night|busy] [--top 30] [--2d] [--who fnName]
+// Usage: npm run prof -- [--zoom 1.25] [--secs 6] [--warm 2.5] [--scene town|wild|night|busy] [--top 30] [--2d] [--who fnName]
 // --who: also print who calls fnName (callers' chains, weighted by fnName's samples).
 // Prints the smoothed frame stats (window.__perf) and the functions with the most self time while it ran.
 import { chromium } from 'playwright-core';
@@ -16,6 +16,7 @@ const top = +opt('top', '30');
 const who = opt('who', '');
 const classic = args.includes('--2d');
 const warm = +opt('warm', '2.5');
+const zoom = opt('zoom', '');
 
 const server = await createServer({ server: { port: 5198 }, logLevel: 'error' });
 await server.listen();
@@ -41,7 +42,7 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.__game && window.__renderer, null, { timeout: 30000 });
   await page.waitForTimeout(2000);
-  await page.evaluate((scene) => {
+  await page.evaluate(([scene, zoomTo]) => {
     const g = window.__game;
     const R = window.__renderer;
     g.invuln = 1e9;
@@ -52,8 +53,9 @@ try {
       for (const a of g.s.agents) (a.online = true), (a.x = 96 + Math.random() * 8), (a.y = 96 + Math.random() * 8);
     }
     if (scene === 'night') R.dayOverride = 0.8;
+    if (zoomTo) R.zoom = +zoomTo;
     g.path = [];
-  }, scene);
+  }, [scene, zoom]);
   await page.waitForTimeout(warm * 1000);
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Profiler.enable');
