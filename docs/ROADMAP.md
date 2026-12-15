@@ -253,8 +253,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1).
 
 ## Quality / tech
-- [ ] Flaky: tests/bonds2 "rivals settle a grudge…" failed once in a full parallel run (passes alone, 5 reruns
-  green); the 30-min scenario test once hit its 30 s limit under full load. Pin their randomness / raise the limit.
+- [x] v0.110.1 — Flaky bonds2 duel test seeded (its Game RNG followed the clock); seasons2's 30-min live test gets 60 s.
 - [x] Mobile/touch support (v0.27).
 - [ ] Touch 2.0: verify on real devices; touch-friendly market order entry; haptics-free sound cues.
 - [x] v0.34.2 — Tests: generated world cached per seed (deep copies). Keep each test file well under 60s.

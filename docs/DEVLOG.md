@@ -1091,3 +1091,11 @@
 - Every ring goes through the one ripple pool (32 → 128) in its existing instanced draw call (ripples now carry a
   surface height and a single-ring flag): no new draw calls, µs-level CPU. Helpers in `render/three/weather.ts`,
   tests/weather.test.ts.
+
+## v0.110.1 — 2026-12-15 — QA 21: guild charters (cloud night session)
+- QA item. Charters: a seal after the rival sealed first and then dissolved now counts as a lost race (it said
+  "sealed"); a damaged save with a null charter side no longer crashes the guild tick.
+- The flaky bonds2 duel test is fixed: its Game RNG followed the clock (about 1 run in 300 rolled a dead-even duel);
+  it is now seeded. seasons2's 30-minute live test gets 60 s.
+- tests/qa21.test.ts: leave/re-found mid-charter, rival dissolving mid-race, save/load mid-chain, 2 days offline
+  across charters, a realm at the 132 cap for 6 h, the season brew memo across turns.
