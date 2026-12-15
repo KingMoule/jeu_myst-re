@@ -1338,7 +1338,7 @@
   3D water went back close to the sand colour: at night the dark wet tiles beside pale sand made a checkerboard around
   lakes. Owner priority 2.
 
-## vNEXT — 2026-12-15 — Content: Homestead 1 (local session, built by a subagent)
+## v0.130.0 — 2026-12-15 — Content: Homestead 1 (local session, built by a subagent)
 - Owner priorities 1 and 5 (new mechanics, content everywhere). Thistledown Croft: a fenced plot a short walk from the
   walls, deep in the Greenwood (world gen step 17), bought once for 500 gold; brambles and a claim stake until then.
 - Four structures, three stages each, built in place from Workbench planks, Forge bars and hunted hides plus gold: a
