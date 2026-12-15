@@ -23,6 +23,7 @@ describe('interface size', () => {
     expect(uiScaleLabel(1.15, 1280, 720)).toBe('115%');
   });
   it('every viewport unit in the UI styles goes through --vh/--vw (they undo the zoom)', () => {
+    expect(css.length).toBeGreaterThan(1000); // the stylesheet really was read (vite.config: test.css.include)
     const raw = css.replace(/--v[hw]: calc\(1v[hw] \/ var\(--uiz\)\);/g, '');
     expect(raw.match(/(?<![\w-])\d+(\.\d+)?v[hw]\b/g)).toBeNull();
   });
