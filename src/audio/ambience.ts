@@ -6,7 +6,10 @@
  * master gain, so the Sound toggle and volume apply; its own toggle is `settings.ambience`.
  */
 
-export type AmbientEvent = 'bird' | 'cricket' | 'owl' | 'frog' | 'crackle' | 'drip' | 'lap' | 'clank';
+export type AmbientEvent = 'bird' | 'cricket' | 'owl' | 'frog' | 'crackle' | 'drip' | 'lap' | 'clank' | 'patter';
+
+/** What the ground under a footstep sounds like. */
+export type StepKind = 'grass' | 'stone' | 'sand' | 'mud' | 'ash' | 'snow' | 'wood';
 
 export interface AmbienceSpec {
   /** The bed: band-passed noise at `freq` Hz (`q`), at `gain` (0..1, relative to the ambience level). */
@@ -19,8 +22,11 @@ export interface AmbienceSpec {
   events: Partial<Record<AmbientEvent, number>>;
 }
 
-/** The ambience of a place: `zone` (0 town … 4 Whitewold), `night` 0..1, below ground, beside water. */
-export function ambienceFor(zone: number, night: number, delve: boolean, water: boolean): AmbienceSpec {
+/**
+ * The ambience of a place: `zone` (0 town … 4 Whitewold), `night` 0..1, below ground, beside water, and the season's
+ * index (seasons.ts: 2 the Greyrun's drizzle patters, 3 the Stillwhite's snow muffles the land).
+ */
+export function ambienceFor(zone: number, night: number, delve: boolean, water: boolean, season = -1): AmbienceSpec {
   const day = 1 - night;
   let s: AmbienceSpec;
   if (delve) s = { freq: 140, q: 0.6, gain: 0.5, gust: 0.15, events: { drip: 0.45 } };
@@ -30,8 +36,41 @@ export function ambienceFor(zone: number, night: number, delve: boolean, water: 
   else if (zone === 4) s = { freq: 950, q: 0.9, gain: 0.42, gust: 1, events: {} };
   else s = { freq: 650, q: 0.55, gain: 0.38, gust: 0.6, events: { bird: 0.4 * day, cricket: 1.1 * night, owl: 0.03 * night } };
   if (water && !delve) s.events.lap = 0.35;
+  if (!delve && season === 2) (s.events.patter = 7), (s.gain *= 1.1);
+  if (!delve && season === 3) (s.freq *= 0.8), (s.gain *= 0.85);
   return s;
 }
+
+/** The ground a footstep falls on, from the tile's type (world.ts T). */
+export function stepKind(tile: number): StepKind {
+  switch (tile) {
+    case 1: // road
+    case 8: // floor
+      return 'stone';
+    case 4:
+      return 'sand';
+    case 5:
+      return 'mud';
+    case 6:
+      return 'ash';
+    case 7: // snow
+    case 12: // ice
+      return 'snow';
+    case 10:
+      return 'wood';
+    default:
+      return 'grass';
+  }
+}
+
+/** A short rising figure per zone, played softly when you cross into it (zone 0 town … 4 Whitewold). Hz. */
+export const ZONE_STINGS: readonly (readonly number[])[] = [
+  [392, 494, 587],
+  [330, 415, 494],
+  [294, 349, 440],
+  [220, 262, 330],
+  [523, 659, 784],
+];
 
 /** Ambience loudness against the effects (kept low: it should be felt more than heard). */
 export const AMBIENCE_LEVEL = 0.16;
@@ -97,6 +136,35 @@ export class Ambience {
     return { src, filter, gain, out };
   }
 
+  /** A footstep of the player's on `k` (soft: felt more than heard). */
+  step(k: StepKind, out: { ctx: AudioContext; master: GainNode } | null) {
+    if (!out || !this.enabled || this.hidden) return;
+    const { ctx, master } = out;
+    const t = ctx.currentTime + 0.005;
+    const j = 0.9 + Math.random() * 0.2;
+    if (k === 'grass') this.noise(ctx, master, t, 0.07, 0.035, 'lowpass', 900 * j);
+    else if (k === 'sand') this.noise(ctx, master, t, 0.09, 0.03, 'bandpass', 2400 * j);
+    else if (k === 'snow') this.noise(ctx, master, t, 0.11, 0.04, 'bandpass', 1500 * j, 0.02);
+    else if (k === 'mud') this.noise(ctx, master, t, 0.12, 0.04, 'lowpass', 380 * j, 0.02);
+    else if (k === 'ash') this.noise(ctx, master, t, 0.06, 0.035, 'bandpass', 1100 * j);
+    else if (k === 'wood') {
+      this.tone(ctx, master, 'triangle', 190 * j, 150, t, 0.08, 0.05);
+      this.noise(ctx, master, t, 0.04, 0.02, 'bandpass', 700 * j);
+    } else {
+      this.tone(ctx, master, 'sine', 140 * j, 90, t, 0.05, 0.04);
+      this.noise(ctx, master, t, 0.035, 0.03, 'highpass', 1800 * j);
+    }
+  }
+
+  /** The zone's figure, when you cross into it. */
+  sting(zone: number, out: { ctx: AudioContext; master: GainNode } | null) {
+    if (!out || !this.enabled || this.hidden) return;
+    const notes = ZONE_STINGS[zone];
+    if (!notes) return;
+    const t = out.ctx.currentTime + 0.02;
+    notes.forEach((f, i) => this.tone(out.ctx, out.master, 'sine', f, f, t + i * 0.16, 1.4 - i * 0.2, 0.035, 0.04));
+  }
+
   // ------------------------------------------------------------ small sounds
   private event(k: AmbientEvent, ctx: AudioContext, dest: AudioNode) {
     const t = ctx.currentTime + 0.01;
@@ -131,6 +199,9 @@ export class Ambience {
         break;
       case 'lap':
         this.noise(ctx, to, t, 0.7, 0.07, 'lowpass', 520, 0.25);
+        break;
+      case 'patter':
+        this.noise(ctx, to, t, 0.03, 0.03, 'highpass', r(3000, 5000));
         break;
       case 'clank':
         this.tone(ctx, to, 'triangle', 880, 875, t, 0.35, 0.025);
