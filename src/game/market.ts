@@ -451,6 +451,27 @@ export function priceView(m: MarketState, now: number, window: number, mats: rea
   return pv.v;
 }
 
+/**
+ * How much price history each material keeps (the save's diet). Every reader looks back at most two hours:
+ * avgPrice's widest call is `avgPrice(now - 3600, 3600)`, whose scan sums every bucket from `now - 7200` on, and the
+ * market panel's volume and averages read the last hour. So a bucket older than HISTORY_KEEP seconds before the newest
+ * trade is never read again, except by the market panel's sparkline, which draws the last HISTORY_MIN buckets.
+ * HISTORY_CAP is the old hard cap, still a ceiling.
+ */
+export const HISTORY_KEEP = 7200;
+export const HISTORY_MIN = 80;
+export const HISTORY_CAP = 400;
+
+/** Drop the buckets no reader can reach any more (see HISTORY_KEEP), given the clock `now` (never before the newest bucket). */
+export function trimSeries(h: Trade[], now: number) {
+  const cut = now - HISTORY_KEEP;
+  const most = h.length - HISTORY_MIN;
+  let k = 0;
+  while (k < most && h[k].t < cut) k++;
+  k = Math.max(k, h.length - HISTORY_CAP);
+  if (k > 0) h.splice(0, k);
+}
+
 function record(m: MarketState, mat: string, t: Trade) {
   touch(m, mat);
   const h = (m.history[mat] ??= []);
@@ -461,7 +482,8 @@ function record(m: MarketState, mat: string, t: Trade) {
     last.p = Math.round(((last.p * last.q + t.p * t.q) / q) * 100) / 100;
     last.q = q;
   } else h.push({ ...t });
-  if (h.length > 400) h.splice(0, h.length - 400);
+  if (h.length > HISTORY_MIN && h[0].t < t.t - HISTORY_KEEP) trimSeries(h, t.t);
+  else if (h.length > HISTORY_CAP) h.splice(0, h.length - HISTORY_CAP);
 }
 
 /**

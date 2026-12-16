@@ -1857,4 +1857,16 @@
   bake and beeswax salve could not be crafted; it is now built last.
 - Optional save fields repaired on load (no save bump). Simhash changed (the new recipe enters alchemists' recipe
   lists). tests/homestead5.test.ts (15). QA: PASS (old saves, clock moved both ways, ledger sinks, shots 3D/2D/phone).
+## v0.160.1 — 2026-12-16 — Tech: save diet, the save stops growing with the realm's age (local session, engine-programmer subagent)
+- Follow-up of v0.159.1 (saves had stopped once two copies passed the browser's storage cap). `market.ts`: each
+  material's price history keeps the last 2 h of trades (the furthest any average reads), at least the 80 the
+  sparkline draws, at most the old 400. `history.ts`: snapshots every 10 min for 6 h, then hourly, then every 6 h after
+  48 h, cap 100 (a week of charts instead of 33 h); a dropped snapshot's gold flows fold into the next kept one.
+  `save.ts` `saveJson()`: beliefs (4 significant digits) and snapshot prices as number lists, material ids once;
+  `migrate()` restores maps and trims old saves on load. Charts space points evenly and show flows per 10 min.
+- A 6-day realm's save 3.09 -> 1.37 M chars (packed 1.54 -> 0.68 M); a 30-day realm stays at 0.65 M packed (flat from
+  day 10). Save 15.6 -> 16.5 ms, load 23.7 -> 17.2 ms, catch-up unchanged. Behaviour identical: `simhash --core`
+  (without the two trimmed series) equals main's; the full hash changes by those series only.
+- tests/savediet.test.ts (8). QA: PASS (real v0.159.0 raw, v0.159.1 packed saves and backup codes load losslessly but
+  for the intended trims; a save written by this version loads on the previous one without loss).
 

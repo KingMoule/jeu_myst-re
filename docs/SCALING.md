@@ -14,6 +14,8 @@ Phases 1 and 2 wait for owner decisions (sharing, the shared world is still park
 | 1280 | 0.37 ms | 8.5 s | 12.3 M / 6.1 M |
 
 - The live sim is cheap and barely grows: only a slice of the realm is online at once.
+- **Update v0.160.1 (save diet)**: the save no longer grows with the realm's age (a 30-day realm stays at ~0.65 M
+  packed) and an adventurer takes ~5.1 k chars (was ~8.4 k). The rest of this list is the original measurement.
 - **Saves** grow linearly, ~9.5 k chars per adventurer (beliefs ~4 kB each, gear, deeds), plus the market's price
   history and the realm's snapshots, which also grow with the realm's age (~+0.1 M chars a day). Browser local storage
   holds ~5.2 M UTF-16 units per site: packed saves (v0.159.1) fit ~1000 adventurers today, and less as realms age.

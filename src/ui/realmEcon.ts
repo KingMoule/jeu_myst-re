@@ -1,7 +1,7 @@
 import { escapeHtml, fmtDuration, fmtGold } from '../core/util';
 import { MAT, MATERIALS } from '../data/items';
 import type { Game } from '../game/game';
-import { ensureHistory, moneySupply, priceSeries } from '../game/history';
+import { SNAP_EVERY, ensureHistory, moneySupply, priceSeries } from '../game/history';
 import { ensureChronicle } from '../game/chronicle';
 import { lineChart, sparkline } from './charts';
 import { touchWords } from './touch';
@@ -29,7 +29,7 @@ export function econHtml(g: Game, ledgerTable: string): string {
     .join('');
   const span = h.snaps.length > 1 ? fmtDuration(h.snaps[h.snaps.length - 1].t - h.snaps[0].t) : '';
   return `<p>Coin in circulation: <b class="gold">${fmtGold(Math.round(moneySupply(g.s)))}</b> · Price index: <b>${last ? last.index.toFixed(2) : '—'}</b>× base · Adventurers: <b>${g.s.agents.length + 1}</b> · Open orders: <b>${g.s.market.orders.length}</b> · Gear listings: <b>${g.s.market.listings.length}</b></p>
-    <div class="dim fs-xs" style="margin-bottom:4px">${h.snaps.length} snapshots${span ? ` over ${span}` : ''}, one every 10 minutes.</div>
+    <div class="dim fs-xs" style="margin-bottom:4px">${h.snaps.length} snapshots${span ? ` over ${span}` : ''}: one every 10 minutes lately, sparser further back.</div>
     <canvas id="ch-supply" style="width:100%;height:130px;display:block;margin-bottom:8px"></canvas>
     <canvas id="ch-flow" style="width:100%;height:120px;display:block;margin-bottom:8px"></canvas>
     <canvas id="ch-index" style="width:100%;height:100px;display:block;margin-bottom:8px"></canvas>
@@ -44,26 +44,31 @@ export function bindEcon(el: HTMLElement, g: Game, rerender: () => void) {
   const snaps = h.snaps;
   const times = snaps.map((s) => s.t);
   const now = g.now;
+  // older snapshots stand for an hour or 6 (history.ts thinSnaps): their flows shown per 10 minutes, like the recent ones
+  const per10 = (v: number, i: number) => {
+    const dt = i > 0 ? snaps[i].t - snaps[i - 1].t : snaps.length > 1 ? snaps[1].t - snaps[0].t : SNAP_EVERY;
+    return (v * SNAP_EVERY) / Math.max(SNAP_EVERY, dt);
+  };
   const cv = (id: string) => el.querySelector<HTMLCanvasElement>('#' + id);
   const s1 = cv('ch-supply');
-  if (s1) lineChart(s1, [{ label: 'Gold', color: '#ffd75a', values: snaps.map((s) => s.supply) }], { times, now, yFmt: short, title: 'Money supply (gold)' });
+  if (s1) lineChart(s1, [{ label: 'Gold', color: '#ffd75a', values: snaps.map((s) => s.supply) }], { times, now, yFmt: short, title: 'Money supply (gold)', even: true });
   const s2 = cv('ch-flow');
   if (s2)
     lineChart(
       s2,
       [
-        { label: 'Created', color: '#5dd36a', values: snaps.map((s) => s.faucet), bars: true },
-        { label: 'Destroyed', color: '#e06a5a', values: snaps.map((s) => s.sink), bars: true },
+        { label: 'Created', color: '#5dd36a', values: snaps.map((s, i) => per10(s.faucet, i)), bars: true },
+        { label: 'Destroyed', color: '#e06a5a', values: snaps.map((s, i) => per10(s.sink, i)), bars: true },
       ],
-      { times, now, yFmt: short, title: 'Faucets vs sinks (per 10 min)', zero: true },
+      { times, now, yFmt: short, title: 'Faucets vs sinks (per 10 min)', zero: true, even: true },
     );
   const s3 = cv('ch-index');
-  if (s3) lineChart(s3, [{ label: 'Index', color: '#5aa8ff', values: snaps.map((s) => s.index) }], { times, now, yFmt: (v) => v.toFixed(2), title: 'Price index (median price ÷ base value)', ref: { v: 1, label: 'base' } });
+  if (s3) lineChart(s3, [{ label: 'Index', color: '#5aa8ff', values: snaps.map((s) => s.index) }], { times, now, yFmt: (v) => v.toFixed(2), title: 'Price index (median price ÷ base value)', ref: { v: 1, label: 'base' }, even: true });
   const s4 = cv('ch-mat');
   if (s4 && selMat) {
     const ser = priceSeries(h, selMat);
     const m = MAT[selMat];
-    lineChart(s4, [{ label: m.name, color: m.color || '#ffd75a', values: ser.map((p) => p.v) }], { times: ser.map((p) => p.t), now, yFmt: short, title: `${m.name} — last trade price (gold)`, ref: { v: m.baseValue, label: `base ${m.baseValue}g` } });
+    lineChart(s4, [{ label: m.name, color: m.color || '#ffd75a', values: ser.map((p) => p.v) }], { times: ser.map((p) => p.t), now, yFmt: short, title: `${m.name} — last trade price (gold)`, ref: { v: m.baseValue, label: `base ${m.baseValue}g` }, even: true });
   }
   const det = el.querySelector<HTMLDetailsElement>('#econ-ledger');
   if (det) det.ontoggle = () => (ledgerOpen = det.open);

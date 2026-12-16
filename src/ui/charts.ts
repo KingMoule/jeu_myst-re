@@ -18,6 +18,11 @@ export interface ChartOpts {
   zero?: boolean;
   /** Dashed reference line (e.g. base value). */
   ref?: { v: number; label: string };
+  /**
+   * Space the points evenly rather than by time: for series that thin out with age (the realm's snapshots, every
+   * 10 minutes lately, hourly then 6-hourly further back), so the recent detail is not squeezed into the right edge.
+   */
+  even?: boolean;
 }
 
 const AXIS = '#6b5332';
@@ -106,6 +111,8 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
   const t0 = o.times[0];
   const t1 = o.times[n - 1];
   const X = (t: number) => L + ((t - t0) / Math.max(1, t1 - t0)) * pw;
+  /** Screen x of point `i`. */
+  const XI = (i: number) => (o.even ? L + (i / (n - 1)) * pw : X(o.times[i]));
   const Y = (v: number) => T + ph - ((v - lo) / (hi - lo)) * ph;
   // grid + y labels
   c.textAlign = 'right';
@@ -133,7 +140,7 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
   const xl = [0, Math.floor((n - 1) / 2), n - 1];
   xl.forEach((i, k) => {
     c.textAlign = k === 0 ? 'left' : k === 2 ? 'right' : 'center';
-    c.fillText(relTime(o.now - o.times[i]), X(o.times[i]), T + ph + 3);
+    c.fillText(relTime(o.now - o.times[i]), XI(i), T + ph + 3);
   });
   // reference line
   if (o.ref) {
@@ -148,7 +155,7 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
     // the label sits on the side of the line the series does not cross under it (never over the time labels)
     const lw = c.measureText(o.ref.label).width + 4;
     const ys: number[] = [];
-    for (const s of series) s.values.forEach((v, i) => Number.isFinite(v) && X(o.times[i]) >= w - R - lw && ys.push(Y(v)));
+    for (const s of series) s.values.forEach((v, i) => Number.isFinite(v) && XI(i) >= w - R - lw && ys.push(Y(v)));
     const below = refLabelBelow(ys, y, T, T + ph);
     c.textAlign = 'right';
     c.textBaseline = below ? 'top' : 'bottom';
@@ -164,7 +171,7 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
       const sub = bw / Math.max(1, nb);
       s.values.forEach((v, i) => {
         if (!Number.isFinite(v)) return;
-        const x = X(o.times[i]) - bw / 2 + bi * sub;
+        const x = XI(i) - bw / 2 + bi * sub;
         const y = Y(Math.max(lo, v));
         c.fillRect(Math.max(L + 1, x), y, Math.max(1, sub - (nb > 1 ? 0.5 : 0)), Y(Math.max(lo, 0)) - y);
       });
@@ -177,8 +184,8 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
     let started = false;
     s.values.forEach((v, i) => {
       if (!Number.isFinite(v)) return;
-      if (!started) c.moveTo(X(o.times[i]), Y(v));
-      else c.lineTo(X(o.times[i]), Y(v));
+      if (!started) c.moveTo(XI(i), Y(v));
+      else c.lineTo(XI(i), Y(v));
       started = true;
     });
     c.stroke();
@@ -186,7 +193,7 @@ export function lineChart(cv: HTMLCanvasElement, series: Series[], o: ChartOpts)
     const lv = s.values[s.values.length - 1];
     if (Number.isFinite(lv)) {
       c.beginPath();
-      c.arc(X(t1), Y(lv), 2.5, 0, Math.PI * 2);
+      c.arc(XI(n - 1), Y(lv), 2.5, 0, Math.PI * 2);
       c.fill();
     }
   }

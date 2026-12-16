@@ -205,7 +205,9 @@ describe('QA2: history & chronicle over long absences', () => {
     for (let d = 0; d < 2; d++) g.sim.catchUp(2 * 86400, { step: 600 });
     const h = g.s.history!;
     expect(h.snaps.length).toBeLessThanOrEqual(SNAP_CAP);
-    expect(h.snaps.length).toBe(SNAP_CAP);
+    // (the save's diet: older snapshots thin out to hourly, then 6-hourly, so 4 days fit with room to spare)
+    expect(h.snaps.length).toBeGreaterThan(60);
+    expect(h.snaps[h.snaps.length - 1].t - h.snaps[0].t).toBeGreaterThan(3 * 86400);
     for (let i = 1; i < h.snaps.length; i++) expect(h.snaps[i].t).toBeGreaterThan(h.snaps[i - 1].t);
     expect(h.snaps[h.snaps.length - 1].t).toBeGreaterThan(g.now - 3600);
     const c = g.s.chronicle!;
