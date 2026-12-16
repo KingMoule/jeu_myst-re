@@ -45,8 +45,6 @@ export const DRIFT_MIN_TOTAL = 600;
 export const DRIFT_SHARE = 0.62;
 const DRIFT_HALF = 3 * 86400;
 const HELD_CAP = 10;
-/** Perf 4b: holdings onTrade left clean (all finite, at most HELD_CAP lines); the other writers only shrink or drop lines. */
-const HELD_CLEAN = new WeakSet<object>();
 
 const HOME: Record<Personality, Calling> = { grinder: 'f', hunter: 'f', casual: 'f', gatherer: 'g', crafter: 'c', merchant: 't' };
 const TARGET: Record<Calling, Personality> = { f: 'grinder', g: 'gatherer', c: 'crafter', t: 'merchant' };
@@ -257,10 +255,7 @@ export class Merchants {
     if (!(gross > 0) || !Number.isFinite(gross)) return;
     if (b) {
       const h = (ensureSpec(b, this.g.now).held ??= {});
-      const had = HELD_CLEAN.has(h) && mat in h;
       h[mat] = (h[mat] ?? 0) + q;
-      // Perf 4b: a clean holding (see HELD_CLEAN) that only grew a line it already had keeps its count: nothing to drop
-      if (had && Number.isFinite(h[mat])) return this.onTradeSeller(mat, price, q, seller, s);
       // (perf 3e: counted in place; one over the cap, the usual case, drops the first smallest holding, exactly what
       // the stable sort below would drop; anything odd takes the sort)
       let n = 0;
@@ -285,12 +280,7 @@ export class Merchants {
         keys.sort((x, y) => h[x] - h[y]);
         for (const k of keys.slice(0, keys.length - HELD_CAP)) delete h[k];
       }
-      if (!odd && n <= HELD_CAP + 1) HELD_CLEAN.add(h);
     }
-    this.onTradeSeller(mat, price, q, seller, s);
-  }
-
-  private onTradeSeller(mat: string, price: number, q: number, seller: string, s: AgentState | undefined) {
     if (s) {
       const sp = ensureSpec(s, this.g.now);
       const resold = Math.min(q, sp.held?.[mat] ?? 0);

@@ -27,5 +27,9 @@ Goals (owner priority → role):
   rebase on main (its world gen `placeCrags` is also "step 24": renumber it step 25, after the hurler haunts), QA gate,
   `npm run shot` of a crag in 3D and 2D, and explain the simhash orders rise (3159 → 3602) or the diag. Not built yet:
   the Mason's Yard station, works, masons.
+- 02:34 session (07:34 UTC): v0.151.1 (QA hunt over v0.148–v0.151: no defects, regression tests), v0.151.2 (polish:
+  names and phone captions for icon-only controls), v0.151.3 (Perf 4b: profile, exact tonic lookups, curio wishes move
+  on; the 3.7 s goal is still open, see Perf 4c). Goal 6: the Stonewright slice was rebased and hardened on
+  `feat/stonewright` / `wip/stonewright` by a builder; see the next entry for whether it shipped.
 - Lesson: four builders plus their test runs overload the container (load ~20, timeouts, OOM kills): builders should
   run vitest with --maxWorkers=2 and only their files, leaving the full suite to CI; the session overran to ~1h30.

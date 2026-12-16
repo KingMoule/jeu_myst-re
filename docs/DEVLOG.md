@@ -1675,3 +1675,11 @@
   each menubar icon (and the phone Map button) shows a small caption; the phone world map says "Tap anywhere to
   close"; hotbar slots are named. Desktop look unchanged. A phone pass over the dialogs found nothing else clipped.
   tests/a11y.test.ts.
+
+## v0.151.3 — 2026-12-16 — Performance: Perf 4b profile, curio wishes move on (cloud session, engine-programmer subagent)
+- Owner priority 3 (performance). Profiled the offline catch-up: trade callbacks (~152k trades per 54 h) and craft
+  volume (~358k crafts) dominate; every hot path is already tuned, so the remaining cost is volume. Exact tonic lookups
+  in the abstract fight/gather steps (precomputed sets, no closure); simhash unchanged. Gains are within the noise of a
+  loaded container; the 3.7 s goal stays open (it needs volume cuts that change simhash).
+- Economy 5 (curios): a wealthy adventurer's eye moves to the next curio every 3 days of realm time, so bids on rare
+  curios no longer sit on the book forever. tests/perf4b.test.ts.
