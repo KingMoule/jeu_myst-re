@@ -41,5 +41,9 @@ Goals (owner priority → role):
   branch shipped), v0.153.0 (adventurers × map 8: seed swaps and barter at the gate stall), v0.154.0 (goal 6: Outpost 2
   ticket 1, Scorchwell site). All passed the QA gate. Next for goal 6: Outpost 2 ticket 2 (factor, drift, purse),
   Stonewright 2 (Mason's Yard, hone supply).
+- 04:34 session (09:34 UTC): v0.154.1 (polish: 3D station names on their own roofs, lamp shades), v0.155.0 (goal 6:
+  Outpost 2 ticket 2, Scorchwell's Factor's Counter with drift and purse), v0.155.1 (Perf 4c: offline craft batching,
+  merged adventurer orders). Three builders + three QA gates (all PASS); builders ran only their own test files and
+  the container held. Next for goal 6: Outpost 2 haulers on the factor, Stonewright 2 (Mason's Yard).
 - Lesson: four builders plus their test runs overload the container (load ~20, timeouts, OOM kills): builders should
   run vitest with --maxWorkers=2 and only their files, leaving the full suite to CI; the session overran to ~1h30.
