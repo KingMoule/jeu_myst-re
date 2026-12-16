@@ -52,6 +52,28 @@ own save format starts at its launch: no migrations from older saves are needed 
   a whole 2000x2000 map generated at once would take tens of seconds, hence chunks. Adventurer state must be compact
   (target < 3 kB each: 16,000 of them in under ~50 MB).
 
+## Two machines (owner decision, 2026-12-16)
+The owner will **first run the server on the current PC** (the one that runs the local dev sessions: Windows 10, the
+Vite dev server on port 5173, Claude Code) **to test it**, and **once everything works, move it to another computer**
+that will be dedicated to serving the game **and a few other things** of the owner's. What that asks of S1:
+- **Portable from day one**: every path comes from one config (data folder, build folder, port, backup target), no
+  machine-specific path in code; the server and its scripts run on Windows (the test PC) and must also run on the
+  final machine (its OS is not known yet: ask the owner when the move comes; keep scripts cross-platform, Node
+  scripts rather than shell-only ones).
+- **A testing mode on the dev PC**: started and stopped on demand (`npm run server`, no service installed at boot
+  unless the owner asks), its own port (default 8787, configurable, never 5173 or 80/443), its own data folder outside
+  the repo, light on CPU and memory while the owner plays and develops on the same PC. The tunnel is optional while
+  testing (localhost first, then a tunnel for a friend's test).
+- **A move procedure**: `server/move` (or a documented checklist in `server/README.md`): stop cleanly (save), export
+  the data folder with a manifest and checksums, install on the new machine (Node, Git, `server/setup`), import and
+  verify the checksums, re-point the tunnel (same public address if the tunnel allows it, so invite links keep
+  working), then retire the test install. A dry run of the export/import belongs in the tests.
+- **Sharing the final machine**: the game server must coexist with the owner's other services: no exclusive ports,
+  a dedicated unprivileged account, bounded memory and disk (budget tests, backup retention), and it never assumes
+  it owns the machine (no system-wide changes beyond its own service).
+- **Owner setup** below happens twice: a light setup on the current PC for the tests (a local session with the owner
+  is the easiest), then the full setup (service at boot, updater, nightly backups) on the final machine.
+
 ## Principles
 - **The solo game keeps working**: the GitHub Pages build stays a browser-only game. Nothing on the server is required
   to play solo, and a server outage never blocks the solo game.
@@ -65,7 +87,8 @@ own save format starts at its launch: no migrations from older saves are needed 
   validated and rate-limited.
 
 ## Architecture
-- **Machine**: the owner's PC (8 GB RAM, SSD, Ethernet preferred), Windows or Linux, Node 24 LTS, Git.
+- **Machine**: first the owner's current PC for testing (Windows 10), then a dedicated computer shared with a few of
+  the owner's other services (see "Two machines"); 8 GB RAM, SSD, Ethernet preferred, Node 24 LTS, Git.
 - **Same origin**: the server serves the client build (`dist/`), `/api/*` (HTTP JSON) and `/ws` (WebSocket). Client
   and server versions therefore always match. The client is in server mode when it is loaded from the server (a
   build-time or origin check); the GitHub Pages build stays solo.
