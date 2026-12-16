@@ -2,9 +2,11 @@ import { RNG } from '../core/rng';
 import { dist } from '../core/util';
 import { MAT } from '../data/items';
 import { BARTER_BOUGHT_LINES, BARTER_SOLD_LINES } from '../data/camptales';
+import { STALL_BARTER_BOUGHT_LINES, STALL_BARTER_SOLD_LINES } from '../data/homestead';
 import { adjustBond, affinity, RIVAL } from './bonds';
 import type { Game } from './game';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
+import { croftWalkRuntime, STALL_SITE, stallBarterers, stallStand } from './croftguests';
 import { campNight, roadCamps, type RoadCamp } from './roadcamps';
 import type { AgentState } from './state';
 
@@ -43,7 +45,14 @@ export interface BarterOffer {
 }
 
 export interface BarterBook {
-  camp: RoadCamp;
+  /** The fire (null at the croft's gate stall, site STALL_SITE: Adventurers × map 8). */
+  camp: RoadCamp | null;
+  /** Where (the camp's road, or the croft's gate stall) and the spot the player must stay near. */
+  place: string;
+  x: number;
+  y: number;
+  /** Who has already traded with the player here (their first trade bonds and gets a word). */
+  bartered: Set<string>;
   /** What campers sell to the player. */
   sells: BarterOffer[];
   /** What campers would buy from the player. */
@@ -81,9 +90,26 @@ export function barterCamp(g: Game, site: number): RoadCamp | null {
 
 /** What the campers at a fire offer and want (best prices first), or null when there is no barter here. */
 export function barterBook(g: Game, site: number): BarterBook | null {
+  if (site === STALL_SITE) return stallBook(g);
   const camp = barterCamp(g, site);
   if (!camp) return null;
-  const who = barterCampers(g, camp);
+  return { camp, place: camp.road, x: camp.x, y: camp.y, bartered: (camp.bartered ??= new Set()), ...barterOffers(g, barterCampers(g, camp)) };
+}
+
+/**
+ * Adventurers × map 8: the same book at the croft's gate stall, with the guests (and growers) looking it over while
+ * the player stands by (croftguests.ts stallBarterers). Null when nobody there will trade.
+ */
+function stallBook(g: Game): BarterBook | null {
+  const s = stallStand(g);
+  if (!s || g.delve || dist(g.p.x, g.p.y, s[0] + 0.5, s[1] + 0.5) > BARTER_RANGE) return null;
+  const who = stallBarterers(g).filter((a) => affinity(a, 'player') > RIVAL);
+  if (!who.length) return null;
+  return { camp: null, place: 'the gate stall', x: s[0] + 0.5, y: s[1] + 0.5, bartered: croftWalkRuntime(g).bartered, ...barterOffers(g, who) };
+}
+
+/** What these adventurers would sell the player and buy off them, each at their own belief (best first). */
+export function barterOffers(g: Game, who: AgentState[]): { sells: BarterOffer[]; buys: BarterOffer[] } {
   const sells = new Map<string, BarterOffer>();
   const buys = new Map<string, BarterOffer>();
   for (const a of who) {
@@ -109,7 +135,6 @@ export function barterBook(g: Game, site: number): BarterBook | null {
   }
   const order = (l: BarterOffer[], by: (o: BarterOffer) => number) => l.sort((x, y) => by(y) - by(x) || (x.mat < y.mat ? -1 : 1)).slice(0, ROWS);
   return {
-    camp,
     sells: order([...sells.values()], (o) => MAT[o.mat].tier * 100 - o.unit / 1000),
     buys: order([...buys.values()], (o) => o.unit * o.max),
   };
@@ -117,15 +142,15 @@ export function barterBook(g: Game, site: number): BarterBook | null {
 
 export type BarterResult = 'ok' | 'gone' | 'gold' | 'room' | 'stock';
 
-function afterTrade(g: Game, camp: RoadCamp, a: AgentState, mat: string, q: number, total: number, sold: boolean) {
-  const first = !(camp.bartered ??= new Set()).has(a.id);
-  camp.bartered.add(a.id);
+function afterTrade(g: Game, book: BarterBook, a: AgentState, mat: string, q: number, total: number, sold: boolean) {
+  const first = !book.bartered.has(a.id);
+  book.bartered.add(a.id);
   if (first) adjustBond(a, 'player', BOND_BARTER);
   g.emit('gold');
   g.emit('inv');
   if (first && !g.sim.isQuiet) {
     const r = new RNG((Math.floor(g.now * 7) ^ a.id.length ^ q) >>> 0);
-    const line = r.pick(sold ? BARTER_SOLD_LINES : BARTER_BOUGHT_LINES);
+    const line = r.pick(book.camp ? (sold ? BARTER_SOLD_LINES : BARTER_BOUGHT_LINES) : sold ? STALL_BARTER_SOLD_LINES : STALL_BARTER_BOUGHT_LINES);
     const vars: Record<string, string | number> = { p: g.p.name, q, mat: MAT[mat].name, gold: total };
     let t = line;
     for (const k in vars) t = t.split(`{${k}}`).join(String(vars[k]));
@@ -151,7 +176,7 @@ export function barterBuy(g: Game, site: number, agentId: string, mat: string, q
   g.p.gold -= total;
   a.gold += total;
   g.sim.onTrade(mat, o.unit, q, 'player', a.id);
-  afterTrade(g, book.camp, a, mat, q, total, true);
+  afterTrade(g, book, a, mat, q, total, true);
   return 'ok';
 }
 
@@ -171,6 +196,6 @@ export function barterSell(g: Game, site: number, agentId: string, mat: string, 
   g.p.gold += total;
   g.p.stats.goldEarned += total;
   g.sim.onTrade(mat, o.unit, q, a.id, 'player');
-  afterTrade(g, book.camp, a, mat, q, total, false);
+  afterTrade(g, book, a, mat, q, total, false);
   return 'ok';
 }

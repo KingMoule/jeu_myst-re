@@ -1698,3 +1698,12 @@
   buy hones before hunts. Save: new IDs only, optional `edge`, migrate fills the skill xp.
 - Diag: Fieldstone ~6.8 (base 3), Block ~25.5 (base 9), Hone at its 3× cap (scarce, stable); gold total in range.
   Simhash changed (masons' rng draws and orders). tests/stonewright.test.ts, tests/stonewright_qa.test.ts. QA: PASS.
+
+## v0.153.0 — 2026-12-16 — Content: Adventurers × map 8, barter at the gate stall (cloud session, gameplay-programmer subagent)
+- Owner priority 4 (adventurers interacting more with the game). Growers at Cultivation 10+ may keep a seed from a
+  commons harvest (own RNG stream, at most 4 of a kind, never posted on the market) and, on their croft rounds, swap it
+  for the player's stall produce when the stall price suits their belief and the seed is worth no more to them than
+  the produce (the stall always gets at least its asking price; seed goes to the storehouse; no gold moves).
+- The campfire barter book opens at the gate stall too: guests and growers there trade while the player stands by
+  (lookers linger up to 45 s), "Barter with X" in the croft window. Runtime only, no save change.
+  tests/croftbarter.test.ts. QA: PASS. Simhash changed (growers' saved seed in live play).

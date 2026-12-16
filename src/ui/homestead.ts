@@ -1,4 +1,6 @@
-import { fmtDuration } from '../core/util';
+import { barterBook } from '../game/campbarter';
+import { STALL_SITE } from '../game/croftguests';
+import { escapeHtml, fmtDuration } from '../core/util';
 import { BOONS, MAT } from '../data/items';
 import { CLAIM_COST, COOP_COST, CROFT_NAME, GARDEN_BEDS, HIVE_COST, HIVE_WAX, HOMEFIRE, STALL_MAX, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, type HomeStructId } from '../data/homestead';
 import type { Game } from '../game/game';
@@ -249,12 +251,22 @@ function coopHtml(g: Game): string {
   return `${head}<div class="recipe"><span class="ic">🥚</span><div style="flex:1">${v.eggs}/${v.cap} eggs ${state}<div class="dim fs-xs">Eggs bake well at the hearth. Teaches Cultivation.</div></div><button id="hs-eggs" ${v.eggs ? '' : 'disabled'}>Collect eggs</button></div>`;
 }
 
+/** Adventurers × map 8: guests at the stall who would barter with the player standing by. */
+function stallBarterBtn(g: Game): string {
+  const book = barterBook(g, STALL_SITE);
+  if (!book) return '';
+  const who = new Set([...book.sells, ...book.buys].map((o) => o.agent.name));
+  if (!who.size) return '';
+  const names = [...who];
+  return `<div class="row" style="margin-bottom:6px"><button id="hs-barter">Barter with ${escapeHtml(names.length > 1 ? `${names[0]} and ${names.length - 1} more` : names[0])}</button></div>`;
+}
+
 function stallHtml(g: Game): string {
   const h = g.s.homestead!;
   const st = h.stall;
   const sold = h.sold ? ` It has sold ${h.sold.n} all told, for ${h.sold.gold}g.` : '';
   const head = `<div style="margin:10px 0 4px;color:#e8d8a8">🧺 The gate stall</div>
-    <div class="dim fs-xs" style="margin-bottom:6px">Leave produce by the gate at your price. Adventurers passing by buy when it is no dearer than they think it is worth, and leave the coin in the box.${sold}</div>`;
+    <div class="dim fs-xs" style="margin-bottom:6px">Leave produce by the gate at your price. Adventurers passing by buy when it is no dearer than they think it is worth, and leave the coin in the box.${sold}</div>${stallBarterBtn(g)}`;
   if (st) {
     const sug = stallSuggest(g, st.id);
     const have = haveForBuild(g, st.id);
@@ -296,6 +308,7 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
   on('#hs-storeall', () => storeAll(g));
   on('#hs-harvest', () => harvestGarden(g));
   on('#hs-unstall', () => clearStall(g));
+  on('#hs-barter', () => g.emit('campBarter', STALL_SITE));
   on('#hs-hive', () => setupHive(g));
   on('#hs-honey', () => takeHoney(g));
   on('#hs-coop', () => buildCoop(g));

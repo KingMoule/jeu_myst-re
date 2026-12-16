@@ -299,3 +299,27 @@ export const COOP_CAP = 10;
 export const COOP_XP = 24;
 /** A visitor's lines about the coop ({p} the player, {n} eggs waiting). */
 export const COOP_VISIT_LINES = ["One of {p}'s hens followed me round the whole yard. I think she wanted my bootlaces.", "{n} eggs in the straw of {p}'s coop and nobody to fetch them. I left them be, honest."];
+
+/**
+ * Adventurers × map 8: a grower's seed-for-produce swap at the gate stall ({p} the player, {q} seeds of {seed} given,
+ * {n} of the stall's {crop} taken). Said on the swap itself.
+ */
+export const SEED_SWAP_LINES = [
+  "Left {q} {seed} in {p}'s storehouse for {n} {crop} off the gate stall. Seed I saved from the commons rows.",
+  "Swapped {q} {seed} for {n} {crop} at {p}'s stall. No coin, just a fair handful each way.",
+  "{p}'s stall had {crop} and I had {seed} to spare. {q} for {n}, square.",
+];
+/** A guest at the gate stall offering to trade with the player standing by ({p}, {mat} the thing they carry most of). */
+export const STALL_BARTER_OFFER_LINES = [
+  "{p}, while you're at the gate: I've {mat} in my pack if you want to trade.",
+  "Got some {mat} to spare, {p}. Fancy a trade over the stall?",
+];
+/** Barter at the gate stall (game/campbarter.ts, site STALL_SITE): the guest's word after a trade with the player. */
+export const STALL_BARTER_SOLD_LINES = [
+  "Sold {p} {q} {mat} over the gate stall, {gold}g. Lighter walk down the lane.",
+  "{q} {mat} to {p} at the croft gate for {gold}g. Good morning's trade.",
+];
+export const STALL_BARTER_BOUGHT_LINES = [
+  "Took {q} {mat} off {p} at the gate stall for {gold}g. Saves me the walk to the post.",
+  "{p} had {mat} going at the croft gate. {q} for {gold}g, fair enough.",
+];
