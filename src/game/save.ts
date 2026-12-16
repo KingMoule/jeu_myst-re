@@ -7,7 +7,7 @@ import { makeItem } from './loot';
 import { MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
 import { bindIds } from '../core/util';
-import { newMarket } from './market';
+import { newMarket, trimSeries } from './market';
 import { newContracts, sanitizeContracts3, sanitizeContracts4 } from './contracts';
 import { sanitizeContracts5 } from './gatherings';
 import { repairGranary } from './granary';
@@ -17,7 +17,7 @@ import { ensureOutpost } from './outpost';
 import { ensureHomestead } from './homestead';
 import { ensureWorks } from './works';
 import { sanitizeLore } from './lore';
-import { newHistory } from './history';
+import { newHistory, thinSnaps, type EconHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
 import { newInventory, addMat } from './inventory';
@@ -91,6 +91,8 @@ const migrations: Record<number, (s: any) => void> = {
 };
 
 export function migrate(raw: any): GameState {
+  // the save's diet: number rows back into keyed maps before anything reads them (see saveJson)
+  decodeRows(raw);
   let v = raw.version ?? 1;
   while (v < SAVE_VERSION) {
     const m = migrations[v];
@@ -109,6 +111,8 @@ export function migrate(raw: any): GameState {
     else raw.player.stashNames = raw.player.stashNames.slice(0, raw.player.stashTabs).map(sanitizeTabName);
   }
   if (!Array.isArray(raw.player.tonics)) raw.player.tonics = [];
+  // the save's diet: an older save's price history and snapshots trimmed to what is still read (market.ts, history.ts)
+  trimHistories(raw);
   // granary crop orders (optional): created or repaired here so a damaged board never breaks the field panel
   if (raw.granary !== undefined) repairGranary(raw);
   // old-realm ruin searches and the moon boon (optional): repaired here, created on the first search
@@ -192,6 +196,100 @@ export function migrate(raw: any): GameState {
 }
 
 /**
+ * The save's diet: the keyed number maps that every adventurer and every economy snapshot repeat, the price
+ * beliefs and the snapshot prices, are written as rows of numbers against one list of material ids (`matKeys`, stored
+ * once in the save) rather than with a key beside every number, and beliefs to 4 significant digits (they are opinions
+ * that drift by a tenth on every visit to the post; the noise of 17 digits was most of their weight). `migrate()` turns
+ * the rows back into maps (decodeRows), so the game only ever sees plain `GameState`. A map with a key that is not a
+ * material, or a value that is not a finite number, is written as it is.
+ */
+const KEYS_FIELD = 'matKeys';
+let matKeys: string[] | undefined;
+let matAt: Map<string, number> | undefined;
+const sig4 = (v: number) => (v === 0 ? 0 : Number(v.toPrecision(4)));
+
+function toRow(o: Record<string, number> | undefined, round: boolean): unknown {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return o;
+  matKeys ??= MATERIALS.map((m) => m.id);
+  matAt ??= new Map(matKeys.map((k, i) => [k, i]));
+  let n = 0;
+  for (const k in o) {
+    const i = matAt.get(k);
+    const v = o[k];
+    if (i === undefined || typeof v !== 'number' || !Number.isFinite(v)) return o;
+    if (i >= n) n = i + 1;
+  }
+  const row: (number | null)[] = new Array(n).fill(null);
+  for (const k in o) row[matAt.get(k)!] = round ? sig4(o[k]) : o[k];
+  return row;
+}
+
+function fromRow(row: unknown[], keys: unknown[] | undefined): Record<string, number> {
+  const o: Record<string, number> = {};
+  if (!keys) return o;
+  const n = Math.min(row.length, keys.length);
+  for (let i = 0; i < n; i++) {
+    const v = row[i];
+    const k = keys[i];
+    if (typeof v === 'number' && typeof k === 'string') o[k] = v;
+  }
+  return o;
+}
+
+/** The JSON a save is written as (saveGame, exportSave): the state with its number rows (see KEYS_FIELD). */
+export function saveJson(s: GameState): string {
+  matKeys ??= MATERIALS.map((m) => m.id);
+  const h = s.history;
+  const view = {
+    ...s,
+    agents: s.agents.map((a) => ({ ...a, beliefs: toRow(a.beliefs, true) })),
+    history: h && Array.isArray(h.snaps) ? { ...h, snaps: h.snaps.map((sn) => ({ ...sn, prices: toRow(sn.prices, false) })) } : h,
+    [KEYS_FIELD]: matKeys,
+  };
+  return JSON.stringify(view);
+}
+
+/** Number rows back into keyed maps (saveJson's encoding; a save without rows is left as it is). */
+function decodeRows(raw: any) {
+  if (!raw || typeof raw !== 'object') return;
+  const k = raw[KEYS_FIELD];
+  delete raw[KEYS_FIELD];
+  const keys = Array.isArray(k) ? k : undefined;
+  if (Array.isArray(raw.agents)) for (const a of raw.agents) if (a && Array.isArray(a.beliefs)) a.beliefs = fromRow(a.beliefs, keys);
+  const snaps = raw.history?.snaps;
+  if (Array.isArray(snaps)) for (const sn of snaps) if (sn && Array.isArray(sn.prices)) sn.prices = fromRow(sn.prices, keys);
+}
+
+/** An older save's price series and snapshots, trimmed as the running game keeps them (market.ts trimSeries, history.ts thinSnaps). */
+function trimHistories(raw: any) {
+  const mh = raw.market?.history;
+  if (mh && typeof mh === 'object') {
+    const now = Number.isFinite(raw.time) ? raw.time : -Infinity;
+    for (const id of Object.keys(mh)) {
+      const h = mh[id];
+      if (!Array.isArray(h)) delete mh[id];
+      else {
+        const ok = h.filter((b: any) => b && Number.isFinite(b.t) && Number.isFinite(b.p) && Number.isFinite(b.q));
+        if (!ok.length) delete mh[id];
+        else {
+          if (ok.length !== h.length) mh[id] = ok;
+          trimSeries(mh[id], now);
+        }
+      }
+    }
+  }
+  const h: EconHistory | undefined = raw.history;
+  if (h && typeof h === 'object' && Array.isArray(h.snaps)) {
+    h.snaps = h.snaps.filter((sn: any) => sn && typeof sn === 'object' && Number.isFinite(sn.t) && sn.prices && typeof sn.prices === 'object');
+    for (const sn of h.snaps) {
+      if (!(Number.isFinite(sn.faucet) && sn.faucet >= 0)) sn.faucet = 0;
+      if (!(Number.isFinite(sn.sink) && sn.sink >= 0)) sn.sink = 0;
+    }
+    thinSnaps(h);
+  }
+}
+
+/**
  * Saves are stored packed: the JSON with every wide character escaped (pure ASCII), two characters per UTF-16 unit.
  * Browsers cap local storage per site and count it in UTF-16 units (Chrome: 2 bytes a character as soon as one
  * character is wider than Latin-1, which emoji and dashes in the state are), so a packed save takes half the room.
@@ -235,7 +333,7 @@ export function unpackSave(raw: string): string {
 export function saveGame(s: GameState): boolean {
   s.savedAt = Date.now();
   try {
-    const data = packSave(JSON.stringify(s));
+    const data = packSave(saveJson(s));
     const prev = localStorage.getItem(SAVE_KEY);
     try {
       localStorage.setItem(SAVE_KEY, data);
@@ -274,7 +372,7 @@ export function loadGame(): GameState | null {
 }
 
 export function exportSave(s: GameState): string {
-  return btoa(unescape(encodeURIComponent(JSON.stringify(s))));
+  return btoa(unescape(encodeURIComponent(saveJson(s))));
 }
 
 export function importSave(text: string): GameState {

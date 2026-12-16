@@ -7,8 +7,16 @@ import { tickChronicle, noteTrade, chronicleAfterCatchUp } from './chronicle';
 
 /** World seconds between two economy snapshots. */
 export const SNAP_EVERY = 600;
-/** Ring buffer size for economy snapshots. */
-export const SNAP_CAP = 200;
+/**
+ * The save's diet: snapshots of the last SNAP_FULL seconds all stay (every 10 minutes). Older ones thin out, one an
+ * hour, then past SNAP_HOURLY one every 6 hours, SNAP_CAP in all (about a week of charts). Gameplay readers only look
+ * at full-detail ones: the chronicle reads back to its last issue (at most ISSUE_EVERY, 2 hours, ago) and the camp
+ * tales the last four. A snapshot that gives way hands its faucet and sink to the next one of its tier, so the flows of
+ * the ones kept still add up to the ledger.
+ */
+export const SNAP_FULL = 6 * 3600;
+export const SNAP_HOURLY = 48 * 3600;
+export const SNAP_CAP = 100;
 
 export interface EconSnap {
   t: number;
@@ -92,8 +100,43 @@ export function takeSnapshot(s: GameState): EconSnap {
   h.lastIn = L.gin;
   h.lastOut = L.gout;
   h.snaps.push(snap);
-  if (h.snaps.length > SNAP_CAP) h.snaps.splice(0, h.snaps.length - SNAP_CAP);
+  thinSnaps(h);
   return snap;
+}
+
+/** The span a snapshot of time `t` shares with its neighbours once the newest is `newest` (0: kept as it is). */
+const snapSpan = (t: number, newest: number) => (newest - t <= SNAP_FULL ? 0 : newest - t <= SNAP_HOURLY ? 3600 : 6 * 3600);
+
+/**
+ * Thin the snapshots (see SNAP_FULL): of consecutive ones in the same tier and the same hour (6 hours), only the last
+ * stays, with the faucets and sinks of those before it. Then at most SNAP_CAP, the oldest out. Idempotent; also cleans
+ * an older save's 200 ten-minute snapshots on load. Snapshots stay in time order.
+ */
+export function thinSnaps(h: EconHistory) {
+  const snaps = h.snaps;
+  if (!snaps.length) return;
+  const newest = snaps[snaps.length - 1].t;
+  // nothing to merge while the oldest is still full detail (the common case: one look)
+  if (snapSpan(snaps[0].t, newest) || snaps.length > SNAP_CAP) {
+    const out: EconSnap[] = [];
+    for (let i = 0; i < snaps.length; i++) {
+      const sn = snaps[i];
+      const nx = snaps[i + 1];
+      const w = snapSpan(sn.t, newest);
+      if (nx && w && snapSpan(nx.t, newest) === w && Math.floor(sn.t / w) === Math.floor(nx.t / w)) {
+        nx.faucet += sn.faucet;
+        nx.sink += sn.sink;
+        continue;
+      }
+      out.push(sn);
+    }
+    if (out.length > SNAP_CAP) out.splice(0, out.length - SNAP_CAP);
+    if (out.length !== snaps.length) {
+      // in place: a reader may hold the array
+      snaps.length = 0;
+      for (const sn of out) snaps.push(sn);
+    }
+  }
 }
 
 /** Price of a material in the snapshot closest to (at or after) time t, if it traded. */

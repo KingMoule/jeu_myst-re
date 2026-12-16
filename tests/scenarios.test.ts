@@ -393,7 +393,11 @@ describe('save round trip', () => {
     const s2 = migrate(JSON.parse(JSON.stringify(g.s)));
     expect(JSON.parse(JSON.stringify(s2))).toEqual(snap);
     const s3 = importSave(exportSave(g.s));
-    expect(JSON.parse(JSON.stringify(s3))).toEqual(snap);
+    // (the save's diet: a backup code, like a save, holds the adventurers' price beliefs to 4 significant digits)
+    const noBeliefs = (s: unknown) => JSON.parse(JSON.stringify(s, (k, v) => (k === 'beliefs' ? undefined : v)));
+    expect(noBeliefs(s3)).toEqual(noBeliefs(snap));
+    for (let i = 0; i < snap.agents.length; i++)
+      for (const [id, v] of Object.entries(snap.agents[i].beliefs as Record<string, number>)) expect(Math.abs(s3.agents[i].beliefs[id] - v)).toBeLessThanOrEqual(v * 5e-4);
     const g3 = new Game(s3);
     tick(g3, 5, 0.1);
     checkInvariants(g3);
