@@ -229,7 +229,8 @@ export function mountTouch(h: TouchHooks) {
     const b = document.createElement('button');
     b.className = 'touch-only';
     b.title = 'Map';
-    b.textContent = '🗺';
+    b.setAttribute('aria-label', 'Map');
+    b.innerHTML = '🗺<span class="lb">Map</span>';
     b.onclick = () => h.toggleMap();
     menubar.appendChild(b);
   }
@@ -238,7 +239,11 @@ export function mountTouch(h: TouchHooks) {
   if (chat && tabs) {
     const b = document.createElement('button');
     b.className = 'chat-fold';
-    const sync = () => (b.textContent = chat.classList.contains('folded') ? '▲ Chat' : '▼');
+    const sync = () => {
+      const folded = chat.classList.contains('folded');
+      b.textContent = folded ? '▲ Chat' : '▼';
+      b.setAttribute('aria-label', folded ? 'Open the chat' : 'Fold the chat');
+    };
     b.onclick = () => {
       chat.classList.toggle('folded');
       sync();

@@ -105,6 +105,8 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 #menubar { position: absolute; right: 214px; top: 10px; display: flex; flex-direction: column; gap: 4px; }
 #menubar button { width: 40px; height: 36px; padding: 0; font-size: 18px; position: relative; }
 #menubar button .k { position: absolute; right: 2px; bottom: 0; font-size: var(--fs-2xs); color: var(--dim); }
+/* touch never shows a hover title: phones get a tiny caption under each menubar icon instead of the key letter */
+#menubar button .lb { display: none; }
 
 /* the skills panel's how-to: one line per kind of skill, its name as a lead */
 .sk-how { list-style: none; margin: var(--sp-4) 0 0; padding: var(--sp-3) 0 0; border-top: 1px solid var(--border); color: var(--dim); line-height: 1.4; }
@@ -261,7 +263,8 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 .modal p { line-height: 1.5; }
 .modal .row { gap: var(--sp-4); }
 #bigmap { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: center; justify-content: center; z-index: 30; }
-#bigmap.open { display: flex; }
+#bigmap.open { display: flex; flex-direction: column; gap: var(--sp-3); }
+#bigmap .bm-close { display: none; color: var(--dim); font-size: var(--fs-sm); }
 #bigmap canvas { width: min(calc(80 * var(--vh)), calc(80 * var(--vw))); height: min(calc(80 * var(--vh)), calc(80 * var(--vw))); image-rendering: pixelated; border: 2px solid var(--border-hi); }
 .kbd { display: inline-block; border: 1px solid var(--border-hi); border-radius: 3px; padding: 0 5px; font-size: var(--fs-xs); background: #1a140e; }
 ::-webkit-scrollbar { width: 8px; }
@@ -329,8 +332,10 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   .desk-help { display: none; }
   #menubar button.touch-only { display: block; }
   .chat-fold { display: inline-block; }
-  #menubar button { width: 44px; height: 44px; }
+  #menubar button { width: 44px; height: 50px; padding-bottom: 11px; }
   #menubar button .k { display: none; }
+  #menubar button .lb { display: block; position: absolute; left: 0; right: 0; bottom: 3px; font-size: 9px; line-height: 1; letter-spacing: 0.01em; color: #cdbb98; white-space: nowrap; overflow: hidden; }
+  #bigmap .bm-close { display: block; }
   .slot-ab .key { display: none; }
   :root { --hit: 40px; }
   button.x { font-size: 16px; }
