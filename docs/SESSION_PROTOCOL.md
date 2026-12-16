@@ -56,6 +56,9 @@ Owner decision (2026-12-16): **a server on a computer at home**, and a **fresh s
 docs/SERVER.md: ~100x the map and the adventurers, density around players, adventurers paced on the real players, a
 map of regions instead of rings). This program (roadmap: FIRST item, Scale 3, Home server, Realm 2.0) gets one or two
 builders in every session.
+Owner decision (2026-12-16, evening): the server is **first tested on the owner's current PC**, then **moved to a
+dedicated computer** shared with a few other things: S1 must be portable, start and stop on demand while testing,
+and come with a move procedure (docs/SERVER.md "Two machines").
 Owner request (2026-12-16, later): **keep adding content at every stage of the game** and **keep improving graphics,
 sound, FPS, ambience and UI**, with the role teams. So every session also ships: one content item (rotate the stage
 it serves: the first hour, the middle levels, the late game; say which in the DEVLOG) and one polish item (rotate
