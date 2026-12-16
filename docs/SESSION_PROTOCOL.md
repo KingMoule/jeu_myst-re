@@ -54,8 +54,12 @@ Spread each session's items over them, and say in the DEVLOG which one each item
    behaviours.
 Owner decision (2026-12-16): **a server on a computer at home**, and a **fresh start much bigger** (directions in
 docs/SERVER.md: ~100x the map and the adventurers, density around players, adventurers paced on the real players, a
-map of regions instead of rings). This program (roadmap: FIRST item, Scale 3, Home server, Realm 2.0) now takes
-most of each night: two builders on it in every session, the rest on content and polish. New content must fit the
+map of regions instead of rings). This program (roadmap: FIRST item, Scale 3, Home server, Realm 2.0) gets one or two
+builders in every session.
+Owner request (2026-12-16, later): **keep adding content at every stage of the game** and **keep improving graphics,
+sound, FPS, ambience and UI**, with the role teams. So every session also ships: one content item (rotate the stage
+it serves: the first hour, the middle levels, the late game; say which in the DEVLOG) and one polish item (rotate
+graphics, sound and ambience (sound-designer), FPS, UI). New content must fit the
 coming world: data-driven and placeable in any region; skip additions tied to today's ring layout of the 200x200 map.
 The solo GitHub Pages game must keep working at every step.
 Owner feedback (2026-12-14, evening): **the water needs reworking** (the local session takes the 3D water look; cloud

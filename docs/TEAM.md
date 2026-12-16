@@ -13,14 +13,15 @@ the **Producer**. The other roles are subagents defined in `.claude/agents/`: ca
 | `gameplay-programmer` | gameplay programmer | `src/game/*`, feature data, adventurer behaviour | inherit |
 | `world-builder` | level / content designer | `world.ts`, places, zones, nodes, monsters | inherit |
 | `narrative-designer` | writer | names, lore, flavor, chat lines, goal text, UI copy | sonnet |
-| `technical-artist` | technical artist, VFX, audio | `src/render/*`, `render/three/*`, sprites, `src/audio/*` | inherit |
+| `technical-artist` | technical artist, VFX | `src/render/*`, `render/three/*`, sprites | inherit |
+| `sound-designer` | sound designer | `src/audio/*`, sound triggers, ambience by place, weather and time | inherit |
 | `ui-ux-designer` | UI/UX designer | `src/ui/*`, `style.css`, `index.html`, onboarding presentation | inherit |
 | `engine-programmer` | engine / tools programmer | performance, `save.ts` / `state.ts` migrations, `scripts/*`, build | inherit |
 | `qa-tester` | QA, code review gate | review verdicts, scenario and regression tests | sonnet |
 | `live-ops` | community manager, data analyst | player-report triage, `docs/design/balance-log.md` | sonnet |
 
 Owner priorities (docs/SESSION_PROTOCOL.md) map to roles: content -> game-designer, gameplay-programmer,
-world-builder, narrative-designer; graphics and look -> technical-artist, ui-ux-designer; performance ->
+world-builder, narrative-designer; graphics and look -> technical-artist, ui-ux-designer; sound and ambience -> sound-designer; performance ->
 engine-programmer; more and livelier adventurers -> gameplay-programmer; economy, map, monsters -> game-designer,
 world-builder; player reports -> live-ops first.
 
