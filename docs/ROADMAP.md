@@ -3,6 +3,17 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
+- [x] v0.159.1 — HOTFIX (owner lost progress, 2026-12-16): saves had stopped. A realm ~2 days old makes a ~2.6 M-char
+  save; the save + its backup, stored raw (2 bytes a char in Chrome once any emoji or dash is in the state), passed
+  the browser's ~10 MiB local-storage cap, `setItem` threw, `saveGame` only logged it: every later save failed
+  silently, so a reload went back to the frozen save. Fix: packed saves (half the room), the backup gives way when
+  space is short, a failed save warns the player (toast) and lands in the play data. tests/savespace.test.ts.
+- [ ] **FIRST, engine-programmer: bound the save's growth** (follow-up of the hotfix above). A fresh realm is ~3.2 M
+  chars after 2 days and still grows ~0.1 M a day (`market.history` ~0.8 M, `history.snaps` ~0.5 M, agents ~1.3 M:
+  `beliefs` 4 kB each). Packed saves give room for now, not forever. Cap or thin the price history and snapshots
+  (keep what charts and `avgPrice` windows read), consider gzip (`CompressionStream`) for the periodic autosave
+  (keep a synchronous path for unload), and add a test that a 30-day realm's packed save stays under ~2 M units.
+  Simhash may change only if behaviour reads the thinned data: explain it.
 - [x] v0.149.0 — Owner request (2026-12-15): in-game bug/feedback reports (🐞, Settings) to prefilled GitHub issues
   (label `player-report`), play data (`GameState.tele`), `scripts/report.ts`, `scripts/balance.ts`.
 - [x] v0.149.3 — Reports 2: the 🐞 already sits in the phone menubar (since v0.149.0); a load-aware worker count

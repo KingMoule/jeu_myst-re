@@ -375,8 +375,14 @@ async function boot() {
 
   // ---- saving
   let stopSaving = false;
+  let saveWarnedAt = -Infinity;
   const save = () => {
-    if (!stopSaving) saveGame(g.s);
+    if (stopSaving || saveGame(g.s)) return;
+    // never fail silently: the player must know their progress is not being kept
+    if (performance.now() - saveWarnedAt < 5 * 60_000) return;
+    saveWarnedAt = performance.now();
+    teleError(g.s, __APP_VERSION__, new Error('save failed: browser storage refused the save'));
+    ui.toast('⚠ Your progress could not be saved: this browser refused to store it. Settings → Copy backup code keeps a copy.', '#ff8080');
   };
   setInterval(save, 20000);
   window.addEventListener('beforeunload', save);
