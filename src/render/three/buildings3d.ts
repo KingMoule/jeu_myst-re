@@ -88,6 +88,30 @@ export function stationTop(st: Station): number {
   return d.wall + d.rise;
 }
 
+/** How far in front of its footprint a board stands (its 2D posts reach below it). */
+const BOARD_FRONT = 0.45;
+
+/** A small roof (tiles): a station's name may run as wide as this (or its station, if wider) plus LABEL_SPILL. */
+export const SMALL_ROOF = 3;
+/** Tiles a name may spill past its roof (half a tile each side) before it is shrunk. */
+const LABEL_SPILL = 1;
+/** Station names are never drawn smaller than this (px): a name that would need less is hidden. */
+export const LABEL_MIN_PX = 9;
+
+/**
+ * The font size (px) of a station's name in the 3D view, or 0 to hide it. Names grow slower than the world when
+ * zooming (10 + 2 x zoom px against 16 x zoom px a tile), so at the furthest zoom-out a long name on a small prop ran
+ * over its neighbours: one wider than its station (at least a small roof, plus a little spill) shrinks to fit, down
+ * to LABEL_MIN_PX, or hides.
+ * `textW` is the name's width at `px`.
+ */
+export function stationLabelPx(px: number, textW: number, tilesW: number, zoom: number): number {
+  const room = (Math.max(tilesW, SMALL_ROOF) + LABEL_SPILL) * TS * zoom;
+  if (textW <= room) return px;
+  const fit = Math.floor((px * room) / textW);
+  return fit >= LABEL_MIN_PX ? fit : 0;
+}
+
 /** Where the label sits up a house's front roof slope (0 the eave, 1 the ridge). */
 const LABEL_UP_ROOF = 0.6;
 
@@ -99,6 +123,13 @@ const LABEL_UP_ROOF = 0.6;
  */
 export function stationLabelAnchor(st: Station, out: { x: number; y: number; h: number }): { x: number; y: number; h: number } {
   out.x = st.bx + st.w / 2;
+  if (BOARDS.has(st.id)) {
+    // a board stands upright at its front edge (board()): its name rides just over its own top, in its own plane.
+    // Anchored mid-footprint and high, the Realm Board's name landed on the Forge's wall behind it.
+    out.y = st.by + st.h + BOARD_FRONT;
+    out.h = stationTop(st) + 0.12;
+    return out;
+  }
   if (notHouse(st)) {
     out.y = st.by + st.h / 2;
     out.h = stationTop(st) + 0.35;
@@ -423,7 +454,7 @@ function board(st: Station, facade: HTMLCanvasElement): THREE.Object3D {
   const geo = voxelGeometry(facade, { maxHalf: 1, flat: true });
   const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
   // the 2D posts reach half a tile below the footprint: stand the board there
-  m.position.set(st.bx + st.w / 2, 0, st.by + st.h + 0.45);
+  m.position.set(st.bx + st.w / 2, 0, st.by + st.h + BOARD_FRONT);
   m.scale.set(1, VS, 1);
   m.castShadow = m.receiveShadow = true;
   return m;
