@@ -1629,3 +1629,9 @@
 - Finished in the cloud: play data never reads the wall clock in game logic (`since` is stamped at page boot), stepped
   catch-ups record the time away too (once), the report tab opens inside the click (pop-up blockers), titles cut by code
   point, long text trimmed until the link fits, a damaged `tele` block repairs itself. Simhash unchanged.
+
+## v0.149.1 — 2026-12-16 — Polish: the campfire barter dialog on phones (cloud session, built by a subagent)
+- Owner priority 2 (UI/UX). The 1 / 5 / All buttons sit in fixed, finger-sized columns (a missing one leaves a gap),
+  each says what it costs ("Buy 5 for 25g"), a trade confirms with a toast, and "Your gold" and the greyed buttons stay
+  current when gold changes while the dialog is open. Price and "each" stay on one line down to 360px.
+  tests/campbarterui.test.ts.
