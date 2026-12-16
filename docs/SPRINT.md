@@ -45,5 +45,15 @@ Goals (owner priority → role):
   Outpost 2 ticket 2, Scorchwell's Factor's Counter with drift and purse), v0.155.1 (Perf 4c: offline craft batching,
   merged adventurer orders). Three builders + three QA gates (all PASS); builders ran only their own test files and
   the container held. Next for goal 6: Outpost 2 haulers on the factor, Stonewright 2 (Mason's Yard).
+- 05:34 session (10:34 UTC): v0.155.2 (QA hunt over v0.154–v0.155: no defects, regression tests), v0.155.3 (polish:
+  Labels 2, board names on their boards, far-zoom names shrink), v0.156.0 (adventurers × economy: haulers at
+  Scorchwell's factor, live and offline; money supply counts factor purses). All passed the QA gate.
+- **Hand-off (goal 6):** branch `wip/stonewright2-yard` holds Stonewright 2 (Mason's Yard at world gen step 27, the
+  Brindle Waystone work with courses and plaques, goal "First Course", masons lay blocks and bind hones while the hone
+  pays, edge tooltip uses EDGE_ELITE_MUL). QA gate PASS on the branch (fixes: campsite kept in place with a 2-tile yard
+  margin, Windows-safe emoji, perf3f reference, goal order, econ5 seed ..003). Next session: rebase on main (v0.156.0
+  touched sim.ts with haulers, history.ts money supply), rerun the full suite (econ5 seed and simhash may move again),
+  ship as v0.157.0. Watch: blocks trade ~2.7× base (spec 0.9–1.6×: lower the lay share), the yard's door sits in a
+  Greenwood monster area, the Works panel and its phone layout were not visually checked.
 - Lesson: four builders plus their test runs overload the container (load ~20, timeouts, OOM kills): builders should
   run vitest with --maxWorkers=2 and only their files, leaving the full suite to CI; the session overran to ~1h30.
