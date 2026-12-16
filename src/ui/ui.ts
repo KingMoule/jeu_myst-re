@@ -116,6 +116,8 @@ export class UI {
     g.on('station', (st: Station | null) => this.openStation(st));
     g.on('contracts', () => (this.dirty.station = true));
     g.on('field', () => (this.dirty.station = true));
+    // Scorchwell's board moves when anyone trades at the counter (haulers too): the open panel follows
+    g.on('factor', () => (this.dirty.station = true));
     g.on('homestead', () => (this.dirty.station = true));
     g.on('snares', () => (this.dirty.skills = true));
     g.on('lore', () => (this.dirty.skills = true));

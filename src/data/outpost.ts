@@ -110,3 +110,42 @@ export const FACTOR_SAYS = {
   greet: '"Reach goods come cheap here, town goods come dear. Every crate across this counter tips my board a little."',
   broke: "The factor can't pay for that today.",
 };
+
+/**
+ * Haulers (game/haulers.ts): adventurers who walk the road between Brindlehollow and Scorchwell, carrying road goods
+ * out to the factor and Reach goods back. Lines only on real events: a departure with a real cargo or errand, a real
+ * purchase or sale at the counter (the numbers are the trade's), a lane the factor's board has really dried up, the
+ * walk home. {o}: Scorchwell; {n} units; {mat} a good; {price} what was paid or got a unit; {town} the town's price.
+ */
+export const HAUL_LINES: Record<'depart' | 'bought' | 'sold' | 'dry' | 'home', string[]> = {
+  depart: [
+    'Off to {o} with a pack of {mat}. The factor out there pays road prices.',
+    'Walking the ash road to {o}. Back with whatever the factor has going cheap.',
+    'Hauling to {o} today. If the wagon can do it, so can my back.',
+  ],
+  bought: [
+    '{n} {mat} at {o} for {price} apiece. Town pays {town}.',
+    "Loaded {n} {mat} off {o}'s factor at {price} each. Now the long walk.",
+    "The factor at {o} let {n} {mat} go for {price}. Brindlehollow won't be so kind.",
+  ],
+  sold: [
+    'Sold {n} {mat} to the factor at {o}, {price} apiece. The road pays.',
+    "{o}'s factor took my {mat}: {n} of them at {price} each.",
+  ],
+  dry: [
+    "{o}'s factor is swimming in {mat}. Not worth the walk today.",
+    "Checked {o}'s board: {mat} has been hauled flat. Someone beat me to it.",
+  ],
+  home: [
+    'Back from {o} with {n} {mat}. Off to the Trading Post.',
+    'Made it home from {o}. {n} {mat} for the town book.',
+  ],
+};
+
+/** What a hovered hauler is up to (profile, hover tag). {mat}: the cargo. */
+export const HAUL_DOING = {
+  out: `Hauling to ${SCORCH_SHORT}`,
+  outWith: 'Hauling {mat} to ' + SCORCH_SHORT,
+  home: 'Hauling {mat} to Brindlehollow',
+  trade: `Trading at ${SCORCH_SHORT}'s factor`,
+};
