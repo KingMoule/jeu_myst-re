@@ -9,7 +9,8 @@ import { avgPrice } from '../src/game/market';
 function goldSupply(g: Game) {
   const m = g.s.market;
   const escrow = m.orders.filter((o) => o.side === 'buy').reduce((s, o) => s + o.price * o.qty, 0);
-  return g.s.agents.reduce((s, a) => s + a.gold, 0) + g.p.gold + escrow + m.mailbox.gold + guildBankTotal(g.s);
+  return g.s.agents.reduce((s, a) => s + a.gold, 0) + g.p.gold + escrow + m.mailbox.gold + guildBankTotal(g.s)
+    + Object.values(g.s.outpost?.ports ?? {}).reduce((s, p) => s + (p.purse ?? 0), 0);
 }
 const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s + v, 0);
 

@@ -1758,3 +1758,14 @@
   Forge's wall and the Contract Board's no longer floats. Zoomed out in 3D, a station name wider than a small roof
   (or its station) shrinks to fit, down to 9 px, or hides; fonts per size are cached. Classic 2D unchanged.
   tests/stationlabel.test.ts. QA: Producer review of diff and shots (town, Sallowmere, Scorchwell, 2D, mobile).
+
+## v0.156.0 — 2026-12-16 — Content: Outpost 2, haulers at Scorchwell's factor (cloud session, gameplay-programmer subagent)
+- Owner priorities 4 and 5 (adventurers interacting more with the game; economy). `factorBuy`/`factorSell` take a
+  `who`: adventurers at Combat 27+ weigh a haul every 4–8 minutes (up to 4 at once) when the margin is ≥ 20%: road
+  goods (spare, or bought off the town book) out to the counter, Reach goods back to sell on the town book. They move
+  the drift and are paid from the purse like the player, but leave it a working float (they sell only while it holds
+  1500 and buy only while it is under 11000). Offline: one haul per absent hour (max 48). Chat lines only on real
+  departures, trades, dry lanes and returns. The open counter panel refreshes on anyone's trade.
+- Money supply now counts the factor purses (the ledger invariant held only while the player never traded there).
+  No save change. Simhash changed (haulers trade offline); catch-up time unchanged. tests/outpost2_haulers.test.ts.
+  QA: PASS (one fix: money supply).

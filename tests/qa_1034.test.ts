@@ -119,7 +119,11 @@ describe('QA 1034: factor edges', () => {
     const g2 = reload(g);
     expect(factorPurse(g2)).toBe(purse);
     g2.sim.catchUp(2 * 86400);
-    expect(factorPurse(g2)).toBe(purse);
+    // haulers trade at the counter offline (v0.156.0): the purse is kept, moved only within its band
+    const after = factorPurse(g2);
+    expect(Number.isFinite(after)).toBe(true);
+    expect(after).toBeGreaterThanOrEqual(0);
+    expect(after).toBeLessThanOrEqual(12000);
     expect(Number.isFinite(townPrice(g2, 'ore_cobalt'))).toBe(true);
     g2.p.gold = 1e6;
     const st = g2.world.stations.find((s) => s.id === 'scorch_factor')!;

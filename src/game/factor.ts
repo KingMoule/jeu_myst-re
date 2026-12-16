@@ -3,7 +3,7 @@ import { FACTOR_SAYS, SCORCH_ASH_GOODS, SCORCH_ID, SCORCH_TOWN_GOODS } from '../
 import type { Game } from './game';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { avgPrice } from './market';
-import type { GameState } from './state';
+import type { AgentState, GameState } from './state';
 
 /**
  * Outpost 2's trade: Scorchwell Redoubt's Factor's Counter keeps its own price board (docs/design/outpost2.md). For a
@@ -41,6 +41,12 @@ export const M_TOWN = 1.25;
 export const M_STEP = 0.01;
 export const M_MIN = 0.6;
 export const M_MAX = 1.5;
+/**
+ * Adventurers (haulers.ts) leave the purse a working float and room: they sell to it only while it keeps PURSE_FLOOR,
+ * and buy from it only while it stays under PURSE_ROOF (the player alone may drain or fill it).
+ */
+export const PURSE_FLOOR = 1500;
+export const PURSE_ROOF = 11000;
 /** Share of the gap to base closed per in-game minute. */
 export const M_EASE = 0.02;
 /** The town's going price: the order book's volume-weighted average over this window (s). */
@@ -173,11 +179,16 @@ export function atFactor(g: Game, id = SCORCH_ID): boolean {
   return id === SCORCH_ID && !g.delve && g.nearStation('scorch_factor', FACTOR_RANGE);
 }
 
+/** Who trades at the counter: the player, or an adventurer standing at it (haulers.ts). */
+export type FactorWho = 'player' | AgentState;
+
 /**
- * The player buys up to `qty` units from the factor, unit by unit at the moving price. Returns the units bought.
+ * The player (or an adventurer) buys up to `qty` units from the factor, unit by unit at the moving price. An
+ * adventurer spends no more than `maxPrice` a unit (their own sense of a fair price). Returns the units bought.
  */
-export function factorBuy(g: Game, good: string, qty: number, id = SCORCH_ID): number {
-  if (!baseM(good) || !atFactor(g, id) || qty < 1) return 0;
+export function factorBuy(g: Game, good: string, qty: number, id = SCORCH_ID, who: FactorWho = 'player', maxPrice = Infinity): number {
+  const me = who === 'player';
+  if (!baseM(good) || qty < 1 || (me ? !atFactor(g, id) : id !== SCORCH_ID)) return 0;
   const p = port(g, id);
   settle(p, g.now);
   const town = townPrice(g, good);
@@ -186,38 +197,50 @@ export function factorBuy(g: Game, good: string, qty: number, id = SCORCH_ID): n
   while (n < qty) {
     const m = p.m[good] ?? baseM(good);
     const price = askAt(town, m);
-    if (g.p.gold < price) {
-      if (!n) g.toast('Not enough gold', '#ff8080');
+    if (price > maxPrice || (!me && p.purse + spent + price > PURSE_ROOF)) break;
+    if ((me ? g.p.gold : (who as AgentState).gold) < price) {
+      if (!n && me) g.toast('Not enough gold', '#ff8080');
       break;
     }
-    if (!canAddMat(g.p.inv, good, 1)) {
+    if (me && !canAddMat(g.p.inv, good, 1)) {
       if (!n) g.toast('Your bags are full!', '#ff7070');
       break;
     }
-    g.p.gold -= price;
-    addMat(g.p.inv, good, 1);
+    if (me) {
+      g.p.gold -= price;
+      addMat(g.p.inv, good, 1);
+    } else {
+      (who as AgentState).gold -= price;
+    }
     p.m[good] = clampM(m + M_STEP);
     spent += price;
     n++;
   }
   if (!n) return 0;
+  if (!me) (who as AgentState).bag[good] = ((who as AgentState).bag[good] ?? 0) + n;
   p.took = (p.took ?? 0) + spent;
   p.purse += spent;
   if (p.purse > PURSE_CAP) {
     g.ledger('out', 'outpost surplus', p.purse - PURSE_CAP);
     p.purse = PURSE_CAP;
   }
-  g.float(g.p.x, g.p.y - 0.9, `-${spent}g`, '#ffcf6a');
-  g.emit('inv');
-  g.emit('gold');
+  if (me) {
+    g.float(g.p.x, g.p.y - 0.9, `-${spent}g`, '#ffcf6a');
+    g.emit('inv');
+    g.emit('gold');
+  }
   g.emit('factor', id);
   return n;
 }
 
-/** The player sells up to `qty` units to the factor, paid from its purse. Returns the units sold. */
-export function factorSell(g: Game, good: string, qty: number, id = SCORCH_ID): number {
-  if (!baseM(good) || !atFactor(g, id) || qty < 1) return 0;
-  qty = Math.min(qty, countMat(g.p.inv, good));
+/**
+ * The player (or an adventurer) sells up to `qty` units to the factor, paid from its purse. An adventurer takes no
+ * less than `minPrice` a unit. Returns the units sold.
+ */
+export function factorSell(g: Game, good: string, qty: number, id = SCORCH_ID, who: FactorWho = 'player', minPrice = 0): number {
+  const me = who === 'player';
+  if (!baseM(good) || qty < 1 || (me ? !atFactor(g, id) : id !== SCORCH_ID)) return 0;
+  qty = Math.min(qty, me ? countMat(g.p.inv, good) : ((who as AgentState).bag[good] ?? 0));
   if (qty < 1) return 0;
   const p = port(g, id);
   settle(p, g.now);
@@ -227,8 +250,9 @@ export function factorSell(g: Game, good: string, qty: number, id = SCORCH_ID): 
   while (n < qty) {
     const m = clampM((p.m[good] ?? baseM(good)) - M_STEP);
     const price = bidAt(town, m);
+    if (price < minPrice || (!me && p.purse - price < PURSE_FLOOR)) break;
     if (p.purse < price) {
-      g.toast(FACTOR_SAYS.broke, '#ff8080');
+      if (me) g.toast(FACTOR_SAYS.broke, '#ff8080');
       break;
     }
     p.purse -= price;
@@ -237,11 +261,25 @@ export function factorSell(g: Game, good: string, qty: number, id = SCORCH_ID): 
     n++;
   }
   if (!n) return 0;
-  removeMat(g.p.inv, good, n);
   p.paid = (p.paid ?? 0) + got;
-  g.credit('player', got, 'factor');
-  g.float(g.p.x, g.p.y - 0.9, `+${got}g`, '#ffcf6a');
-  g.emit('inv');
+  if (me) {
+    removeMat(g.p.inv, good, n);
+    g.credit('player', got, 'factor');
+    g.float(g.p.x, g.p.y - 0.9, `+${got}g`, '#ffcf6a');
+    g.emit('inv');
+  } else {
+    const a = who as AgentState;
+    a.bag[good] -= n;
+    if (a.bag[good] <= 0) delete a.bag[good];
+    a.gold += got;
+  }
   g.emit('factor', id);
   return n;
+}
+
+/** What the factor asks for the next unit of a good, and pays for the next unit (no trade; haulers.ts). */
+export function factorNext(g: Game, good: string, id = SCORCH_ID): { buy: number; sell: number; town: number } {
+  const town = townPrice(g, good);
+  const m = mNow(g.s, good, id);
+  return { buy: askAt(town, m), sell: bidAt(town, clampM(m - M_STEP)), town };
 }
