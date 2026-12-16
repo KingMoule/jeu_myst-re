@@ -12,7 +12,7 @@ import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } 
 import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
-import { avgPrice, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder } from './market';
+import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder } from './market';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Listing, type MarketState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
@@ -157,6 +157,18 @@ const MAT_IDS = MATERIALS.map((m) => m.id);
 // (Homestead 3's honey, wax and honeycake too: only the player's croft hive makes them, homestead.ts)
 const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', ...STONE_IDS]);
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
+/** Perf 4c: at most this many crafts of one material recipe per pick in the offline crafting loop. */
+export const CRAFT_BATCH = 4;
+/** How many times running the bag holds `rcp`'s inputs (1 when the recipe makes one of its own inputs). */
+export function batchRoom(bag: Record<string, number>, rcp: Recipe): number {
+  let k = Infinity;
+  for (const i of rcp.inputs) {
+    if (rcp.outMat && i.id === rcp.outMat.id) return 1;
+    k = Math.min(k, Math.floor((bag[i.id] ?? 0) / i.qty));
+  }
+  return Math.max(1, k === Infinity ? 1 : k);
+}
+
 /** Inputs nobody can stock for (craftInputWants skips their recipes): NO_ROLL, but the masons' stone is bought and sold. */
 const NO_STOCK = new Set([...NO_ROLL].filter((id) => !STONE_IDS.includes(id)));
 /**
@@ -1297,7 +1309,7 @@ export class Sim {
       for (const o of expired) {
         const a = this.byId(o.owner);
         if (!a) continue;
-        a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.9 : 1.1));
+        a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.9 : 1.1) ** placements(o));
       }
       for (const a of this.agents) {
         if (!a.online) continue;
@@ -1987,7 +1999,8 @@ export class Sim {
       takeOrder(m, o);
       if (o.side === 'buy') a.gold += o.price * o.qty;
       else a.bag[o.mat] = (a.bag[o.mat] ?? 0) + o.qty;
-      a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.94 : 1.06));
+      // (perf 4c: a merged order re-prices once for each visit that placed some of it, as its separate orders did)
+      a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.94 : 1.06) ** placements(o));
     }
     // needs (perf 3e: hash-table records, see hashRecord)
     const needs = hashRecord();
@@ -2145,7 +2158,7 @@ export class Sim {
       if (bid && bid.price >= belief * 0.88) price = bid.price;
       a.bag[mat] -= surplus;
       if (a.bag[mat] <= 0) delete a.bag[mat];
-      const filled = placeOrder(m, S, now, a.id, 'sell', mat, price, surplus);
+      const filled = placeOrder(m, S, now, a.id, 'sell', mat, price, surplus, true, true);
       // undercutting someone's resting ask (or seeing the player do it) is noticed
       if (ask && ask.owner !== a.id && filled < surplus) {
         if (ask.owner === 'player' && ask.price < belief * 0.9) this.bonds.onPlayerUndercut(a);
@@ -2183,7 +2196,7 @@ export class Sim {
       const q = Math.min(qty, Math.floor(budget / Math.max(0.1, price)));
       if (q <= 0) continue;
       a.gold -= price * q;
-      placeOrder(m, S, now, a.id, 'buy', mat, price, q);
+      placeOrder(m, S, now, a.id, 'buy', mat, price, q, true, true);
     }
     // gear shopping
     if (a.gold > 100 && this.r.chance(0.6)) {
@@ -2345,6 +2358,17 @@ export class Sim {
       return;
     }
     this.craftOnce(a, rcp);
+  }
+
+  /** Perf 4c: `k` crafts of a material recipe at once (the bag holds the inputs for all of them: see batchRoom). */
+  private craftMany(a: AgentState, rcp: Recipe, k: number) {
+    for (let i = 0; i < k; i++) teleAgentCraft(this.g.s, rcp.id);
+    for (const i of rcp.inputs) {
+      a.bag[i.id] -= i.qty * k;
+      if (a.bag[i.id] <= 0) delete a.bag[i.id];
+    }
+    a.bag[rcp.outMat!.id] = (a.bag[rcp.outMat!.id] ?? 0) + rcp.outMat!.qty * k;
+    this.addXp(a, rcp.skill, rcp.xp * k);
   }
 
   private craftOnce(a: AgentState, rcp: Recipe) {
@@ -2596,10 +2620,15 @@ export class Sim {
       this.agentEnchantTick(a);
       let n = Math.floor(dt / 3);
       let again = false;
-      while (n-- > 0) {
+      while (n > 0) {
         const rcp = this.pickRecipe(a, again);
         if (!rcp) break;
-        this.craftOnce(a, rcp);
+        // Perf 4c: a material pick is worked a few times running (as far as the bag and the step allow), one pick
+        // and one bag update for the batch instead of one per craft (gear is still rolled piece by piece)
+        const k = rcp.outMat ? Math.min(n, CRAFT_BATCH, batchRoom(a.bag, rcp)) : 1;
+        n -= k;
+        if (k > 1) this.craftMany(a, rcp, k);
+        else this.craftOnce(a, rcp);
         again = true;
         // a material craft only moves its inputs and output in the bag; gear may be equipped, sold or broken down
         craftedSince = rcp.outMat ? rcp : null;

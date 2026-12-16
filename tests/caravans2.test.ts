@@ -61,6 +61,13 @@ const away = (g: Game) => {
   g.p.hp = g.stats.maxHp;
   g.invuln = 1e9;
 };
+/** No adventurer about (they log off for the test), so the player's share and the pack are the scenario's own. */
+const solo = (g: Game) => {
+  for (const a of g.s.agents) {
+    a.online = false;
+    a.toggleAt = Infinity;
+  }
+};
 
 describe('Caravans 2: the stockade road', () => {
   it('the Mirefen turn of the rotation runs to Sallowmere Stockade; the other zones keep their far ends', () => {
@@ -160,6 +167,7 @@ describe('Caravans 2: a live trip to the stockade', () => {
   it('an ambush is telegraphed: the wagon halts, the brush stirs off the road, then the pack rises there', () => {
     const g = realmBefore(stockadeSlot(new Game(newGame('Tester', 4242), 4242), 6));
     away(g);
+    solo(g);
     run(g, 25);
     const cv = activeCaravan(g)!;
     cv.hp = cv.maxHp = 1e9;
@@ -188,6 +196,7 @@ describe('Caravans 2: a live trip to the stockade', () => {
   it('hard pressed on the way out, the drovers turn back; brought home it pays half and counts no goal', () => {
     const g = realmBefore(stockadeSlot(new Game(newGame('Tester', 4242), 4242), 6));
     away(g);
+    solo(g);
     run(g, 25);
     const cv = activeCaravan(g)!;
     for (let t = 0; t < 600 && cv.sprung === 0; t += 0.25) {
