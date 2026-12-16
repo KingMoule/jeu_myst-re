@@ -1641,3 +1641,10 @@
   longer measures label text (textW gone from the top 40 of the busy profile). Loot-beam, projectile and heal-glow light
   pools in 3D are tinted instanced quads (one batch per disc look) instead of paint on the ground layer. Shots identical
   (night and classic 2D). The 3D fps gain could not be measured here (software WebGL): Perf 3k.
+
+## v0.149.3 — 2026-12-16 — Polish: finger-sized choices in dialogs, a load-aware test runner (cloud session, built by a subagent)
+- Owner priority 2 (UI/UX). On touch screens, radio choices in dialogs (the 🐞 report form, the dungeon sigil pick) are
+  20px like checkboxes, each row a full finger-height tap line whose dot stays put when the label wraps; dialog small
+  print goes from 11px to 12px. The 🐞 was already in the phone menubar (v0.149.0).
+- Tests pick their worker count from the machine's load (`vitest.workers.ts`, at least 1), so the full suite stops
+  timing out on a busy container. tests/testworkers.test.ts. QA: PASS.

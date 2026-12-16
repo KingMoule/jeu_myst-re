@@ -5,7 +5,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Next up (high value)
 - [x] v0.149.0 — Owner request (2026-12-15): in-game bug/feedback reports (🐞, Settings) to prefilled GitHub issues
   (label `player-report`), play data (`GameState.tele`), `scripts/report.ts`, `scripts/balance.ts`.
-- [ ] Reports 2: a 🐞 entry in the phone menu (phones reach the form only through Settings); a load-aware worker count
+- [x] v0.149.3 — Reports 2: the 🐞 already sits in the phone menubar (since v0.149.0); a load-aware worker count
   in the vitest config (the full suite times out on a busy machine).
 - [x] v0.41.2 — Flaky seasons3 Sapgold test pinned (Math.random + Date.now mocked). Watch for other tests that
   build a realm without pinning both.
@@ -519,3 +519,5 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] Agents value durability (v0.19.1): skip broken listings, vendor broken gear, (broken) tag in market.
 - [ ] Test speed: long catch-up tests (guilds2 old saves, qa4 guilds over time, economy 30 days, qa7 40 days) time
   out under load; shorten their simulated spans or speed up catchUp.
+- [ ] Polish: aria-labels on the icon-only menubar buttons (touch never shows `title`); a full phone pass over every
+  dialog with the `ui` view.
