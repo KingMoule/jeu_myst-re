@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { MAP_H, MAP_W, T, type Station, type World } from '../../game/world';
-import { atlasFronts, buildStation, castsContactShade, chimneyOf, type Look } from './buildings3d';
+import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
 import { Debris, type BurstOpts } from './debris';
@@ -1181,9 +1181,7 @@ export class World3D {
   private fadeOccluders(px: number, py: number, dt: number) {
     for (let i = 0; i < this.built.length; i++) {
       const b = this.built[i];
-      const st = b.st;
-      const behind = px > st.bx - 0.4 && px < st.bx + st.w + 0.4 && py > st.by - 2.4 && py < st.by + st.h - 0.1;
-      const target = behind ? 0.3 : 1;
+      const target = hidesPlayer(b.st, px, py) ? 0.3 : 1;
       if (Math.abs(b.k - target) < 0.001) continue;
       b.k += (target - b.k) * Math.min(1, dt * 8);
       if (Math.abs(b.k - target) < 0.01) b.k = target;

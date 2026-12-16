@@ -88,8 +88,40 @@ export function stationTop(st: Station): number {
   return d.wall + d.rise;
 }
 
-/** How far in front of its footprint a board stands (its 2D posts reach below it). */
-const BOARD_FRONT = 0.45;
+/**
+ * How far behind its footprint's front edge a board stands. Its 2D posts reach half a tile below the footprint, but
+ * stood there in 3D the Contract Board was half hidden behind the Workbench's back roof (and seen through it, faded,
+ * while the player used it): it stands in its own tile instead, as solid as the footprint the player walks around.
+ */
+const BOARD_BACK = 0.45;
+
+/** The depth (world y) of a board's upright face. */
+export function boardZ(st: Station): number {
+  return st.by + st.h - BOARD_BACK;
+}
+
+/** How far (tiles) the player's feet must be under a building's top on screen before it fades: a toe is no reason. */
+export const FADE_COVER = 0.3;
+
+/**
+ * Where a station's silhouette tops out on screen, as a ground depth (a height of h tiles at depth y shows at y - h):
+ * a house's back eave (the camera sees its back slope), anything else its top over the plane it stands in.
+ */
+export function silhouetteTop(st: Station): number {
+  if (BOARDS.has(st.id)) return boardZ(st) - stationTop(st);
+  if (notHouse(st)) return st.by + st.h / 2 - stationTop(st);
+  return st.by + 0.02 - houseDims(st).wall;
+}
+
+/**
+ * Whether a building hides the player standing at (px, py), so it should turn see-through: the player is behind its
+ * front, within its width, and its feet are well under the building's top on screen. A player above the roof line
+ * (north of it on screen) is in plain sight, and fading the building then only washed out what stood behind it.
+ */
+export function hidesPlayer(st: Station, px: number, py: number): boolean {
+  const front = BOARDS.has(st.id) ? boardZ(st) : st.by + st.h - 0.1;
+  return px > st.bx - 0.4 && px < st.bx + st.w + 0.4 && py < front && py > silhouetteTop(st) + FADE_COVER;
+}
 
 /** A small roof (tiles): a station's name may run as wide as this (or its station, if wider) plus LABEL_SPILL. */
 export const SMALL_ROOF = 3;
@@ -124,9 +156,9 @@ const LABEL_UP_ROOF = 0.6;
 export function stationLabelAnchor(st: Station, out: { x: number; y: number; h: number }): { x: number; y: number; h: number } {
   out.x = st.bx + st.w / 2;
   if (BOARDS.has(st.id)) {
-    // a board stands upright at its front edge (board()): its name rides just over its own top, in its own plane.
+    // a board stands upright in its tile (board()): its name rides just over its own top, in its own plane.
     // Anchored mid-footprint and high, the Realm Board's name landed on the Forge's wall behind it.
-    out.y = st.by + st.h + BOARD_FRONT;
+    out.y = boardZ(st);
     out.h = stationTop(st) + 0.12;
     return out;
   }
@@ -453,8 +485,7 @@ function haloTexture(): THREE.CanvasTexture {
 function board(st: Station, facade: HTMLCanvasElement): THREE.Object3D {
   const geo = voxelGeometry(facade, { maxHalf: 1, flat: true });
   const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
-  // the 2D posts reach half a tile below the footprint: stand the board there
-  m.position.set(st.bx + st.w / 2, 0, st.by + st.h + BOARD_FRONT);
+  m.position.set(st.bx + st.w / 2, 0, boardZ(st));
   m.scale.set(1, VS, 1);
   m.castShadow = m.receiveShadow = true;
   return m;
