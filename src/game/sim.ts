@@ -2016,7 +2016,8 @@ export class Sim {
       if (cl >= 10 && cl < 30 && a.gold > 200) needs.pot_quillguard = 1;
       // Stonewright: a hone in the pack to put an edge on the blade before a hunt (the masons' one steady buyer); the
       // slate one only once a mason has some on the book (no standing bids for a hone nobody can bind yet)
-      if (cl >= 8 && a.gold > 250) needs[cl >= 20 && a.gold > 600 && bestAsk(m, 'hone_slate') ? 'hone_slate' : 'hone_field'] = 1;
+      // (the dedicated hunters only, and not every hunt: the casual folk and the purse-light leave it be)
+      if (cl >= 10 && a.gold > 400 && a.personality !== 'casual') needs[cl >= 20 && a.gold > 600 && bestAsk(m, 'hone_slate') ? 'hone_slate' : 'hone_field'] = 1;
       // the Greenwood's young hunters keep a webmend salve for the long days among the nests (Monsters 6)
       if (cl >= 6 && cl < 20 && a.gold > 150) needs.pot_webmend = 1;
       if (cl >= 36 && a.gold > 1000) needs.pot_emberhide = 1;
@@ -2576,7 +2577,7 @@ export class Sim {
         const tonic = firstHeld(a.bag, TONIC_MATS);
         if (tonic && this.r.chance(0.3)) use(tonic, 1);
         const hone = HONES.find((h) => (a.bag[h] ?? 0) > 0);
-        if (hone && this.r.chance(0.7)) use(hone, 1);
+        if (hone && this.r.chance(0.4)) use(hone, 1);
       }
       if (this.r.chance(0.04)) {
         a.deaths++;
