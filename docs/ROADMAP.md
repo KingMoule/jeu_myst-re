@@ -354,6 +354,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   faster, simhash unchanged). Fix: a camper who logs off lets go of the road camp.
 - [x] v0.155.1 — Perf 4c: offline craft batching (picks 371k → 165k) and merged adventurer orders (book 2.3k → 1.1k);
   scripts/catchupcount.ts counts catch-up volume.
+- [ ] QA 1034 follow-ups: a well-proximity heal test (restMul near the Steaming Well and actual regen); a diag of how
+  often the factor purse hits its cap in long play.
 - [ ] Perf 4d: trades (~149k) and ~40k trade visits now dominate catch-up (onTrade, bonds, merchants ~0.9 s): fewer,
   larger offline visits or cheaper bond updates; batch gear crafts' xp/wear bookkeeping; an opt-in pinned-hash check
   for pure optimisations; watch merged bids expiring on the old order's age in balance runs.
