@@ -42,7 +42,11 @@ export function moneySupply(s: GameState): number {
   let escrow = 0;
   for (const o of s.market.orders) if (o.side === 'buy') escrow += o.price * o.qty;
   const agents = s.agents.reduce((t, a) => t + fin(a.gold), 0);
-  return fin(s.player.gold) + agents + fin(escrow) + fin(s.market.mailbox?.gold ?? 0) + guildBankTotal(s);
+  // the outpost factors' purses hold gold too (their float is a ledger `in`, their surplus a ledger `out`)
+  let purses = 0;
+  const ports = s.outpost?.ports;
+  if (ports) for (const k in ports) purses += fin(ports[k].purse);
+  return fin(s.player.gold) + agents + fin(escrow) + fin(s.market.mailbox?.gold ?? 0) + guildBankTotal(s) + purses;
 }
 
 export function ledgerTotals(s: GameState): { gin: number; gout: number } {
