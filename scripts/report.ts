@@ -16,17 +16,23 @@ export function decodeBlock(text: string): unknown | null {
   return JSON.parse((m[1] === '1' ? gunzipSync(buf) : buf).toString('utf8'));
 }
 
+const REPO = 'KingMoule/jeu_myst-re';
 const gh = (args: string[]) => execFileSync('gh', args, { encoding: 'utf8' });
 const args = process.argv.slice(2);
 if (!args.length) {
-  console.log(gh(['issue', 'list', '--label', 'player-report', '--state', 'open', '--limit', '50']) || 'No open player reports.');
+  // REST only: cloud sessions refuse GraphQL, which `gh issue` uses
+  const list = JSON.parse(gh(['api', `repos/${REPO}/issues?labels=player-report&state=open&per_page=50`])) as { number: number; title: string; pull_request?: unknown }[];
+  const issues = list.filter((i) => !i.pull_request);
+  console.log(issues.length ? issues.map((i) => `#${i.number} ${i.title}`).join('\n') : 'No open player reports.');
 } else {
   if (!existsSync('reports')) mkdirSync('reports');
   for (const a of args) {
     let text: string;
     let title = a;
     if (/^\d+$/.test(a)) {
-      const j = JSON.parse(gh(['issue', 'view', a, '--json', 'title,body,comments']));
+      const j = JSON.parse(gh(['api', `repos/${REPO}/issues/${a}`]));
+      j.body ??= '';
+      j.comments = JSON.parse(gh(['api', `repos/${REPO}/issues/${a}/comments?per_page=100`]));
       title = `#${a} ${j.title}`;
       // the data may sit in the body or, when it was too large for the link, in a comment
       text = [j.body, ...(j.comments ?? []).map((c: { body: string }) => c.body)].join('\n');
