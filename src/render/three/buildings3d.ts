@@ -88,6 +88,31 @@ export function stationTop(st: Station): number {
   return d.wall + d.rise;
 }
 
+/** Where the label sits up a house's front roof slope (0 the eave, 1 the ridge). */
+const LABEL_UP_ROOF = 0.6;
+
+/**
+ * Where a station's name label goes in the 3D view: a world point (x, y) and a height `h` (screen tiles) for
+ * `worldToScreen(x, y, h)`. A house's name lies on its own front roof slope, inside its own silhouette: floated
+ * over the ridge, a small house's name landed on the wall or roof of the bigger house behind it. Anything else keeps
+ * its name a little above its top.
+ */
+export function stationLabelAnchor(st: Station, out: { x: number; y: number; h: number }): { x: number; y: number; h: number } {
+  out.x = st.bx + st.w / 2;
+  if (notHouse(st)) {
+    out.y = st.by + st.h / 2;
+    out.h = stationTop(st) + 0.35;
+    return out;
+  }
+  // the roof as house() builds it: eave over the front wall's overhang (z1 + 0.18), ridge mid-depth
+  const { wall, rise } = houseDims(st);
+  const z1 = st.by + st.h + 0.18;
+  const zm = (st.by + 0.2 + st.by + st.h) / 2;
+  out.y = z1 + (zm - z1) * LABEL_UP_ROOF;
+  out.h = wall + rise * LABEL_UP_ROOF;
+  return out;
+}
+
 /** Where a house's front wall tops out (guild banners hang there). Null for non-houses. */
 export function wallTop(st: Station): number | null {
   if (notHouse(st)) return null;
