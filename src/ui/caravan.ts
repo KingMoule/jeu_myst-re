@@ -3,7 +3,8 @@ import { AMBUSH_COLOR, AXLE_COLOR, CARAVAN_COLOR, CARAVAN_HUD_RANGE, CARAVAN_NAM
 import type { Game } from '../game/game';
 import { MIN_SHARE, SPONSOR_SHARE, activeCaravan, caravanAxleLeft, caravanDest, caravanTelegraph, cargoChoices, guardsNear, playerShare, sponsorBlock, sponsorCaravan, sponsorFee, sponsorOnBook } from '../game/caravans';
 import { MAT } from '../data/items';
-import { OUTPOST_NAME } from '../data/outpost';
+import { OUTPOST_ID, OUTPOST_NAME } from '../data/outpost';
+import { outpostFound } from '../game/outpost';
 
 const DIRS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 const dirTo = (fx: number, fy: number, tx: number, ty: number) => DIRS[Math.round((Math.atan2(ty - fy, tx - fx) / (Math.PI * 2)) * 8 + 8) % 8];
@@ -45,7 +46,7 @@ export function updateCaravanHud(g: Game, el: HTMLElement, above: HTMLElement[])
 }
 
 /** Caravans 3: the caravan board shows once the stockade is found (a tab of the Trading Post and the factor). */
-export const caravanBoardOpen = (g: Game): boolean => !!g.s.outpost?.found.length;
+export const caravanBoardOpen = (g: Game): boolean => outpostFound(g, OUTPOST_ID);
 
 const g1 = (n: number) => `${Math.round(n * 10) / 10}g`;
 

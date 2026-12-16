@@ -3,7 +3,7 @@ import { dist } from '../core/util';
 import { AMBUSH_COLOR, AXLE_COLOR, CARAVAN_COLOR, CARAVAN_LINES, CARAVAN_NAME, CARAVAN_ROUTE, plural } from '../data/caravans';
 import { BASES, MAT, type Item, type Rarity } from '../data/items';
 import { ZONES, monsterStats, type MonsterDef } from '../data/monsters';
-import { OUTPOST_NAME, OUTPOST_SHORT, SCORCH_ID, SCORCH_NAME, SCORCH_SHORT } from '../data/outpost';
+import { OUTPOST_ID, OUTPOST_NAME, OUTPOST_SHORT, SCORCH_ID, SCORCH_NAME, SCORCH_SHORT } from '../data/outpost';
 import { factorConsign, factorGlut, factorRestock, factorShortage } from './factor';
 import { MARKET_TAX, avgPrice, bestAsk, placeOrder, type Settlement } from './market';
 import { makeItem, rollRarity, tierForIlvl } from './loot';
@@ -1275,7 +1275,7 @@ export function cargoChoices(g: Game): CargoChoice[] {
 /** Why the player cannot sponsor a caravan right now (a short sentence), or null when they can. */
 export function sponsorBlock(g: Game): string | null {
   if (!stockadeRoute(g.world)) return 'No road reaches the stockade.';
-  if (!g.s.outpost?.found.length) return `Find ${OUTPOST_NAME} first.`;
+  if (!outpostFound(g, OUTPOST_ID)) return `Find ${OUTPOST_NAME} first.`;
   if (g.delve) return 'Not from the Hollow Stair.';
   const rt = caravanRuntime(g);
   if (rt.cv) return rt.cv.sponsor ? 'Your caravan is still on the road.' : 'The drovers are out with a caravan already.';

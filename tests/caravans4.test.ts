@@ -296,3 +296,13 @@ describe('Caravans 4: the turn to Scorchwell', () => {
     expect(g3.s.outpost!.tally).toBe(3);
   });
 });
+
+describe('Caravans 4: the sponsor board needs the stockade, not just any outpost', () => {
+  it('finding only Scorchwell leaves the sponsor board shut', async () => {
+    const { sponsorBlock } = await import('../src/game/caravans');
+    const g = realm(true);
+    expect(sponsorBlock(g)).toMatch(/first/);
+    ensureOutpost(g.s).found.push('sallowmere');
+    expect(sponsorBlock(g) ?? '').not.toMatch(/first/);
+  });
+});
