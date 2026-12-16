@@ -1,4 +1,5 @@
 import { applyEdge, edgeHitMul, tickEdge, useHone } from './hones';
+import { SCORCH_SHUT } from '../data/outpost';
 import { BARTER_RANGE, barterCamp, campFireAt } from './campbarter';
 import { RNG } from '../core/rng';
 import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
@@ -1613,7 +1614,10 @@ export class Game {
         break;
       case 'station':
         if (!this.path.length) {
-          if (dist(p.x, p.y, a.station.x + 0.5, a.station.y + 0.5) < 2) {
+          // (Scorchwell's stations open with Outpost 2's trade: until then a word on what is there)
+          if (a.station.site === 'scorchwell') {
+            if (dist(p.x, p.y, a.station.x + 0.5, a.station.y + 0.5) < 2) this.toast(SCORCH_SHUT[a.station.id as keyof typeof SCORCH_SHUT] ?? '', '#e8c890');
+          } else if (dist(p.x, p.y, a.station.x + 0.5, a.station.y + 0.5) < 2) {
             this.openStation = a.station;
             this.emit('station', a.station);
             this.checkGoals();
@@ -1749,6 +1753,7 @@ export class Game {
       mark(TOWN_X, TOWN_Y, TOWN_R + 6);
       // and about the stockade out in the fen
       if (w.outpost) mark(w.outpost.bx + w.outpost.w / 2, w.outpost.by + w.outpost.h / 2, 10);
+      for (const o of w.outposts ?? []) if (o !== w.outpost) mark(o.bx + o.w / 2, o.by + o.h / 2, 10);
       this.quietMask = mask;
     }
     const tx = Math.floor(x), ty = Math.floor(y);

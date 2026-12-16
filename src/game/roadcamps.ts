@@ -132,13 +132,14 @@ export function campSites(w: World): CampSite[] {
 function findSites(w: World): CampSite[] {
   const cand: { x: number; y: number; z: number; s: number; st: boolean }[] = [];
   // tiles within 4 steps of a road (1), and of the stockade's road (2): it comes first, most long walks are on it
-  // (the croft lane, world gen step 23, is left out: the realm's other campsites stay where they were before it)
+  // (the croft lane, world gen step 23, and the later outposts' road, step 26, are left out: the realm's other campsites
+  // stay where they were before them)
   const near = new Uint8Array(MAP_W * MAP_H);
   const mark = (x: number, y: number, v: number) => {
     for (let dy = -4; dy <= 4; dy++)
       for (let dx = -4; dx <= 4; dx++) if (w.inBounds(x + dx, y + dy)) near[w.idx(x + dx, y + dy)] |= v;
   };
-  const lane = new Set(w.croftLane);
+  const lane = new Set([...w.croftLane, ...(w.outpostRoads ?? [])]);
   for (let i = 0; i < w.tiles.length; i++) if ((w.tiles[i] === T.ROAD || w.tiles[i] === T.BRIDGE) && !lane.has(i)) mark(i % MAP_W, (i / MAP_W) | 0, 1);
   for (const [x, y] of outpostRoute(w)?.path ?? []) mark(x, y, 2);
   for (let y = 6; y < MAP_H - 6; y++)

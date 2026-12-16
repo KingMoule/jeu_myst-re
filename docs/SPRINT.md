@@ -37,5 +37,9 @@ Goals (owner priority → role):
   passed on the branch; shots of a crag in 3D and 2D checked. Next session: rebase on main (v0.151.3 touched
   sim.ts tonic lookups and lore.ts), run the qa-tester gate, ship as a minor. Watch: hones settle near 3× base,
   `blk_slate` is slow-trading, econ5 test seed moved to 1_765_000_002 (explained on the branch).
+- 03:34 session (08:34 UTC): v0.151.4 (polish: 3D contact shadows), v0.152.0 (goal 6: Stonewright launch, the hand-off
+  branch shipped), v0.153.0 (adventurers × map 8: seed swaps and barter at the gate stall), v0.154.0 (goal 6: Outpost 2
+  ticket 1, Scorchwell site). All passed the QA gate. Next for goal 6: Outpost 2 ticket 2 (factor, drift, purse),
+  Stonewright 2 (Mason's Yard, hone supply).
 - Lesson: four builders plus their test runs overload the container (load ~20, timeouts, OOM kills): builders should
   run vitest with --maxWorkers=2 and only their files, leaving the full suite to CI; the session overran to ~1h30.

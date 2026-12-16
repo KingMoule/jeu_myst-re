@@ -1707,3 +1707,13 @@
 - The campfire barter book opens at the gate stall too: guests and growers there trade while the player stands by
   (lookers linger up to 45 s), "Barter with X" in the croft window. Runtime only, no save change.
   tests/croftbarter.test.ts. QA: PASS. Simhash changed (growers' saved seed in live play).
+
+## v0.154.0 — 2026-12-16 — Content: Outpost 2 begins, Scorchwell Redoubt (cloud session, world-builder subagent)
+- Owner priorities 1 and 5 (map, new places). A second outpost stands in the Ashen Reach: Scorchwell Redoubt, stone
+  walls and a gate with lamps, a spur road from the main road, the Factor's Counter, a Notice Board, the Quartermaster,
+  a Steaming Well (3D model with steam) and a fire bowl. World gen step 26 (no RNG); outpost placement now runs from a
+  spec list and Sallowmere is byte-identical. Monsters don't spawn by it and stop chasing inside. Its stations only say
+  they are not open yet: trade comes with ticket 2 (spec docs/design/outpost2.md). Road camps skip its road.
+- No save change (a player standing where a wall now is goes to town). First world gen ~0.2 s slower (cached after).
+  Simhash changed (new walls and road, haunts step aside). tests/outpost2.test.ts, tests/qa_outpost2_walk.test.ts.
+  QA: PASS.

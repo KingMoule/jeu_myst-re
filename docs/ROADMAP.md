@@ -137,6 +137,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (Factor's Post on the town's order book, Sutler's Stall, Cookhouse, watchfire, gate lamps). Safe ground: faster rest
   by the fire, and the place you wake once found if it is nearer. Adventurers walk the road out for stays, hunt nearby,
   trade and rest there, and walk home. Map pin and a "Stakes in the Fen" goal.
+- [x] v0.154.0 — Outpost 2, ticket 1: Scorchwell Redoubt, a stone-walled second outpost in the Ashen Reach (world gen
+  step 26, no RNG; outpost placement runs from a spec list, Sallowmere unchanged), its road spur, Factor's Counter,
+  Notice Board, Quartermaster and a 3D Steaming Well (stations only toast until ticket 2), a fire bowl.
+- [ ] Outpost 2, next: ticket 2 (seen/found/rest per outpost id, factor quotes, `m` drift, purse; replace the
+  SCORCH_SHUT toast path in game.ts), a world-map/minimap marker once seen, sim haulers; well steam thicker at night.
 - [ ] Outpost 2 (spec: docs/design/outpost2.md, greenlit 2026-12-16; first slice: place, factor, drift, purse, haulers): a second outpost (Ashen Reach or Whitewold edge); caravans between settlements (escort events);
   outpost-only goods or a notice board; the factor's prices drifting from town's (haulers profit).
 - [x] v0.88.0 — Landmarks 1: signposts at road forks, a ring of standing stones in every wild zone (two in the first),

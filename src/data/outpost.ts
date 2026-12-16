@@ -48,3 +48,37 @@ export const OUTPOST_DOING = {
   trade: `Trading at ${OUTPOST_SHORT}'s factor`,
   home: `On the road home from ${OUTPOST_SHORT}`,
 };
+
+/**
+ * Outpost 2: Scorchwell Redoubt, a walled camp round a hot spring out in the Ashen Reach (World.outposts, world gen
+ * step 26). Its id and its stations' ids are content ids: never rename them once released.
+ */
+export const SCORCH_ID = 'scorchwell';
+export const SCORCH_NAME = 'Scorchwell Redoubt';
+export const SCORCH_SHORT = 'Scorchwell';
+
+/**
+ * Its buildings, relative to the wall's north-west corner (the wall is the same 15x11 as Sallowmere's, gate in the
+ * south wall, the beacon brazier in the yard at the gate's column, row 6): the Factor's Counter and the Quartermaster
+ * along the north wall with the Notice Board between them, the Steaming Well in the yard west of the brazier.
+ */
+export const SCORCH_HOUSES: readonly { id: 'scorch_factor' | 'scorch_board' | 'scorch_qm' | 'scorch_well'; name: string; dx: number; dy: number; w: number; h: number }[] = [
+  { id: 'scorch_factor', name: "Factor's Counter", dx: 1, dy: 1, w: 4, h: 3 },
+  { id: 'scorch_board', name: 'Notice Board', dx: 6, dy: 2, w: 3, h: 1 },
+  { id: 'scorch_qm', name: 'Quartermaster', dx: 10, dy: 1, w: 4, h: 3 },
+  { id: 'scorch_well', name: 'Steaming Well', dx: 3, dy: 6, w: 2, h: 2 },
+];
+
+/** Both outposts, in world gen order. */
+export const OUTPOSTS: readonly { id: string; name: string; short: string }[] = [
+  { id: OUTPOST_ID, name: OUTPOST_NAME, short: OUTPOST_SHORT },
+  { id: SCORCH_ID, name: SCORCH_NAME, short: SCORCH_SHORT },
+];
+
+/** Said (toast) at one of Scorchwell's stations while its trade is not open yet: the redoubt is still settling in. */
+export const SCORCH_SHUT: Record<'scorch_factor' | 'scorch_board' | 'scorch_qm' | 'scorch_well', string> = {
+  scorch_factor: 'The factor is still prising open crates. No trading today.',
+  scorch_board: 'The board is bare: a few rusty nails, nothing pinned yet.',
+  scorch_qm: "The Quartermaster's shelves are empty. The first wagon hasn't come.",
+  scorch_well: 'Steam curls off the spring. The water is too hot to touch for now.',
+};
