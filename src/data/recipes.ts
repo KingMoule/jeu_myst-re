@@ -1,5 +1,6 @@
 import type { SkillId } from './skills';
 import { TALISMANS } from './talismans';
+import { STONE_TIERS } from './stonewright';
 import { CURE_YIELD, LEATHER_PATTERNS, LEATHER_TIERS, PACKS, curingXp } from './leather';
 
 export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge' | 'tannery';
@@ -148,6 +149,14 @@ RECIPES.push({ id: 'brew_webmend', station: 'alembic', skill: 'alchemy', level: 
 // Monsters 7: Sootshell scutes from the Ashen Reach, rendered down with emberthistle: a second way to the emberhide salve
 // (the trappers' fox pelts stay the first; the hunters of the Reach bring the shells).
 RECIPES.push({ id: 'brew_scutehide', station: 'alembic', skill: 'alchemy', level: 34, xp: 175, time: 2.8, inputs: [{ id: 'soot_scute', qty: 2 }, { id: 'herb_emberthistle', qty: 1 }], outMat: { id: 'pot_emberhide', qty: 1 }, name: 'Render a scute emberhide salve' });
+
+// Stonewright (data/stonewright.ts): dress 2 raw stone into a block, bind a block into a hone. At the Workbench until
+// the Mason's Yard stands (the recipe ids stay; only the station moves).
+for (const T of STONE_TIERS) {
+  const cut = [14, 36][T.tier - 1];
+  RECIPES.push({ id: `mason_block_${T.tier}`, station: 'workbench', skill: 'stonewright', level: T.level, xp: Math.round(cut * 1.5), time: 2.0, inputs: [{ id: T.raw, qty: 2 }], outMat: { id: T.block, qty: 1 }, name: `Dress a ${T.tier === 1 ? 'fieldstone' : 'slate'} block` });
+  RECIPES.push({ id: `mason_hone_${T.tier}`, station: 'workbench', skill: 'stonewright', level: T.level + 3, xp: Math.round(cut * 2), time: 2.4, inputs: [{ id: T.block, qty: 1 }, { id: T.binder, qty: 1 }], outMat: { id: T.hone, qty: 1 }, name: `Bind a ${T.tier === 1 ? 'fieldstone' : 'slate'} hone` });
+}
 
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 

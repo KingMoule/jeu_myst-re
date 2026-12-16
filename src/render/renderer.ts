@@ -10,7 +10,7 @@ import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinSearched, untilNextDay } from '../game/ruins';
-import { boulderSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
+import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
 import { drawGatheringGround } from './gathering';
@@ -66,6 +66,7 @@ export function lanternOutside(x: number, y: number): number {
 /** Chip colors for a gathering node id (wood, stone and ore, leaves and petals, water). */
 export function chipColors(id?: string): string[] {
   if (id && TREE_LOOK[id]) return ['#c89a62', TREE_LOOK[id][2], TREE_LOOK[id][1]];
+  if (id && CRAG_LOOK[id]) return [CRAG_LOOK[id][0], shade(CRAG_LOOK[id][0], 0.25), CRAG_LOOK[id][0]];
   if (id && ROCK_LOOK[id]) return [ROCK_LOOK[id][0], ROCK_LOOK[id][1], ROCK_LOOK[id][0]];
   if (id && HERB_LOOK[id]) return [HERB_LOOK[id][1], HERB_LOOK[id][2]];
   if (id?.startsWith('fish')) return ['#d8f0ff', '#ffffff', '#7fbfe8'];
@@ -312,6 +313,11 @@ const TREE_LOOK: Record<string, [string, string, string]> = {
   tree_oak: ['oak', '#3f7f2f', '#6b4423'],
   tree_ash: ['oak', '#a9a99a', '#6f6f66'],
   tree_iron: ['pine', '#3e4a52', '#2a2a30'],
+};
+/** Stonewright crags: stone, and the moss at its foot. */
+const CRAG_LOOK: Record<string, [string, string]> = {
+  crag_field: ['#a8a090', '#6f8a4a'],
+  crag_slate: ['#5e6a6c', '#4f6a48'],
 };
 const ROCK_LOOK: Record<string, [string, string]> = {
   rock_copper: ['#7a6a5c', '#d88a4a'],
@@ -2066,6 +2072,10 @@ export class Renderer implements Host3D {
         this.ctx.fillStyle = '#ffb060';
         this.ctx.fillRect(sx, sy, 2, 2);
       }
+    } else if (n.def.skill === 'stonewright') {
+      const [rock, moss] = CRAG_LOOK[n.def.id] ?? CRAG_LOOK.crag_field;
+      this.shadow(cx, by - 0.1, 1.1);
+      this.drawSprite(cragSprite(rock, moss, dep), cx, by);
     } else if (n.def.skill === 'mining') {
       const [rock, ore] = ROCK_LOOK[n.def.id];
       this.drawSprite(rockSprite(rock, ore, dep), cx, by);

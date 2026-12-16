@@ -727,6 +727,21 @@ const ROCK = [
   '.rRrrrrrrrrrrr..',
   '..rrrrrrrrrrr...',
 ];
+/** A Stonewright crag: a stepped outcrop of bedded stone, tall and squared (r body, R light ledge, d seam, m moss). */
+const CRAG = [
+  '................',
+  '......RRRR......',
+  '.....RrrrrR.....',
+  '.....rrrrrrd....',
+  '...RRrddddrrR...',
+  '..Rrrrrrrrrrrd..',
+  '..rrrrrrrrrrrd..',
+  '..dddrrddddrrd..',
+  '.Rrrrrrrrrrrrrd.',
+  '.mrrrrrrrrrrrrd.',
+  '.mmdddddddddddd.',
+];
+const CRAG_CUT = ['................', '................', '...RRRRR..RRR...', '..Rrrrrrd.rrrd..', '.mrrrrrrddrrrrd.', '.mmddddddddddd..'];
 const RUBBLE = ['................', '................', '....rr....r.....', '...rRrr..rrr....', '..rrrr..rrRr....'];
 const BUSH = ['....gggg....', '..ggGggggg..', '.gggggGgggg.', '.gGggggggGg.', '..gggggggg..'];
 const REED = ['.g..g...', '.g.gg..g', '.gg.g.g.', '..g.gg..', '..gggg..'];
@@ -747,6 +762,11 @@ function treeSpriteRaw(kind: string, leaf: string, trunk: string): HTMLCanvasEle
 function rockSpriteRaw(rock: string, ore: string, depleted: boolean): HTMLCanvasElement {
   const pal = (): Palette => ({ r: rock, R: shade(rock, 0.25), o: ore });
   return fromMatrix(`rock:${rock}:${ore}:${depleted}`, depleted ? RUBBLE : ROCK, pal);
+}
+
+function cragSpriteRaw(rock: string, moss: string, cut: boolean): HTMLCanvasElement {
+  const pal = (): Palette => ({ r: rock, R: shade(rock, 0.25), d: shade(rock, -0.3), m: moss });
+  return fromMatrix(`crag:${rock}:${moss}:${cut}`, cut ? CRAG_CUT : CRAG, pal);
 }
 
 function smallSpriteRaw(kind: string, color: string): HTMLCanvasElement {
@@ -874,5 +894,6 @@ export function snareSprite(fur: string, caught: boolean): HTMLCanvasElement {
 export const humanSprite = memoArgs(humanSpriteRaw);
 export const treeSprite = memoArgs(treeSpriteRaw);
 export const rockSprite = memoArgs(rockSpriteRaw);
+export const cragSprite = memoArgs(cragSpriteRaw);
 export const smallSprite = memoArgs(smallSpriteRaw);
 export const monsterSprite = memoArgs(monsterSpriteRaw);
