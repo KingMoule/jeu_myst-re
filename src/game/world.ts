@@ -417,6 +417,46 @@ export class World {
     // 24. Monsters 5.2: lone hurlers out in the open wilds, by step 21's rules on their own stream (placed last:
     // nothing above moves, no tile changes)
     this.placeOuterNests(new RNG((this.seed ^ 0x7b1e55) >>> 0), HURLER_HAUNTS, (m) => m.behavior === 'hurl');
+    // 25. Stonewright: crags in the Greenwood (fieldstone) and the Mirefen (fenslate), own RNG stream, placed last:
+    // nothing above moves, and each solid crag keeps every path linked
+    this.placeCrags(new RNG((this.seed ^ 0x5a17c3) >>> 0));
+  }
+
+  /** A road or bridge tile within `r` (Chebyshev) of (x, y)? Crags keep off the roadsides, where the campsites are. */
+  private nearRoad(x: number, y: number, r: number) {
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const t = this.tile(x + dx, y + dy);
+        if (t === T.ROAD || t === T.BRIDGE) return true;
+      }
+    return false;
+  }
+
+  /** Stonewright crags: open, reachable ground of their zone, clear of what stands there; never cut a path. */
+  private placeCrags(r: RNG) {
+    const want = [0, 16, 14];
+    for (let z = 1; z <= 2; z++) {
+      const def = NODE_DEFS.find((n) => n.skill === 'stonewright' && n.tier === z);
+      if (!def) continue;
+      let placed = 0;
+      for (let k = 0; k < 12000 && placed < want[z]; k++) {
+        const x = r.int(6, MAP_W - 7);
+        const y = r.int(6, MAP_H - 7);
+        if (!this.placeOk(x, y, z) || this.inCroft(x, y)) continue;
+        if (this.places.some((pl) => Math.abs(pl.x - x) <= 3 && Math.abs(pl.y - y) <= 3)) continue;
+        if ([...this.rings, ...this.ruins].some((o) => Math.abs(o.x - x) <= 3 && Math.abs(o.y - y) <= 3)) continue;
+        // and off the haunts' open ground (a hurler's lane keeps its room to step out)
+        if (this.spawners.some((sp) => Math.abs(sp.x - x) <= HURLER_ROOM + 1 && Math.abs(sp.y - y) <= HURLER_ROOM + 1)) continue;
+        if (this.nearRoad(x, y, 5) || !this.keepsLinked(x, y)) continue;
+        const i = this.idx(x, y);
+        this.decor = this.decor.filter((d) => !(d.x === x && d.y === y));
+        const node: GatherNode = { idx: this.nodes.length, def, x, y, charges: r.int(def.charges[0], def.charges[1]), respawnAt: 0, users: 0 };
+        this.nodes.push(node);
+        this.nodeAt.set(i, node);
+        this.solid[i] = 1;
+        placed++;
+      }
+    }
   }
 
   /**

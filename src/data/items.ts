@@ -27,6 +27,8 @@ export interface MaterialDef {
   heal?: number;
   /** Timed effect when drunk (alchemy tonics). */
   buff?: { stat: BuffStat; value: number; dur: number };
+  /** A Stonewright hone: puts an edge on the weapon (+value % damage for dur seconds, its own slot; game/hones.ts). */
+  edge?: { value: number; dur: number };
   color: string;
   desc: string;
 }
@@ -171,6 +173,13 @@ export const MATERIALS: MaterialDef[] = [
   // Homestead 4: the croft's hen coop (homestead.ts) and what is made from it
   { id: 'croft_egg', name: 'Croft Egg', icon: '🥚', tier: 1, baseValue: 8, color: '#f0e2c4', desc: 'A brown egg from the coop at Thistledown Croft, still warm from the straw.' },
   { id: 'food_hearthbake', name: 'Hearthroot Bake', icon: '🥧', tier: 1, baseValue: 30, heal: 90, color: '#d8a05a', desc: 'Croft eggs beaten over sliced hearthroot and baked in the embers until the top cracks. Restores health.' },
+  // Stonewright (data/stonewright.ts): raw stone from the crags, blocks dressed square, hones bound for an edge
+  { id: 'st_fieldstone', name: 'Fieldstone', icon: '🪨', tier: 1, baseValue: 3, color: '#a8a08e', desc: 'A grey lump prised off a Greenwood crag, lichen still on one side. Two dress into a block.' },
+  { id: 'st_fenslate', name: 'Fenslate', icon: '🪨', tier: 2, baseValue: 9, color: '#5e6a6a', desc: 'Dark slate that splits in sheets along the grain. The Mirefen crags weep it.' },
+  { id: 'blk_field', name: 'Fieldstone Block', icon: '🧱', tier: 1, baseValue: 9, color: '#b8b09c', desc: 'Fieldstone dressed square under the chisel. Heavy, honest and good for building.' },
+  { id: 'blk_slate', name: 'Slate Block', icon: '🧱', tier: 2, baseValue: 24, color: '#6a7676', desc: 'A true-cut slab of fenslate. It rings when you set it down.' },
+  { id: 'hone_field', name: 'Fieldstone Hone', icon: '🔪', tier: 1, baseValue: 18, edge: { value: 5, dur: 480 }, color: '#c8c0a8', desc: 'A palm-sized whetstone on a pine grip. A few strokes put an edge on any weapon: +5% damage for 8 minutes, twice that against elites and bosses.' },
+  { id: 'hone_slate', name: 'Slate Hone', icon: '🔪', tier: 2, baseValue: 40, edge: { value: 7, dur: 480 }, color: '#7a8888', desc: 'Fine fenslate bedded in boar hide. It draws a razor edge: +7% damage for 8 minutes, twice that against elites and bosses.' },
   // Monsters 7: the outer zones' own kinds (the Trophy Lodge carves the skins, the Alembic renders the scutes); kept
   // ahead of Monsters 6's goods, out of the realm's starting rolls (Sim NO_START_ROLL)
   { id: 'coil_skin', name: 'Siltcoil Skin', icon: '🐍', tier: 2, baseValue: 22, color: '#a8a058', desc: 'A shed Siltcoil skin, banded olive and bile-yellow. Dried, it grips like a hand that will not let go.' },
@@ -425,5 +434,8 @@ export const NODE_DEFS: GatherNodeDef[] = [
   { id: 'herb_mirewort', skill: 'herbalism', name: 'Mirewort Clump', level: 15, tier: 2, yields: 'herb_mirewort', xp: 33, time: 2.8, charges: [3, 6], respawn: 40 },
   { id: 'herb_emberthistle', skill: 'herbalism', name: 'Emberthistle', level: 30, tier: 3, yields: 'herb_emberthistle', xp: 72, time: 3.2, charges: [3, 5], respawn: 50 },
   { id: 'herb_rimebell', skill: 'herbalism', name: 'Rimebell Cluster', level: 45, tier: 4, yields: 'herb_rimebell', xp: 145, time: 3.6, charges: [2, 5], respawn: 65 },
+  // Stonewright: crags, cut with the skill itself (placed last in world gen, on their own stream)
+  { id: 'crag_field', skill: 'stonewright', name: 'Fieldstone Crag', level: 1, tier: 1, yields: 'st_fieldstone', xp: 14, time: 2.8, charges: [3, 6], respawn: 30 },
+  { id: 'crag_slate', skill: 'stonewright', name: 'Fenslate Crag', level: 15, tier: 2, yields: 'st_fenslate', xp: 36, time: 3.2, charges: [3, 6], respawn: 40 },
 ];
 export const NODE_DEF: Record<string, GatherNodeDef> = Object.fromEntries(NODE_DEFS.map((n) => [n.id, n]));

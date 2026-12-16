@@ -1,3 +1,4 @@
+import { STONE_IDS } from '../data/stonewright';
 import { SEASONS } from '../data/seasons';
 import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gatherTuning, nextTierFind } from './attune';
 import { RNG } from '../core/rng';
@@ -128,7 +129,7 @@ const MAT_IDS = MATERIALS.map((m) => m.id);
  */
 // (Gathering 2's curios too: they come from harvests on their own stream, and only collectors bid for them, lore.ts)
 // (Homestead 3's honey, wax and honeycake too: only the player's croft hive makes them, homestead.ts)
-const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake']);
+const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', ...STONE_IDS]);
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
 /**
  * Goods a new adventurer starts with no rolled opinion of (believed at base value, the market's drift soon moves it):
@@ -662,6 +663,7 @@ export class Sim {
       casual: ['combat', 'fishing', 'cultivation'],
     };
     for (const s of SKILLS) {
+      if (s.id === 'stonewright') continue; // masons arrive with the works (Stonewright ticket 4): no roll, so streams stay
       const main = focus[personality].includes(s.id);
       const l = Math.max(1, Math.round(level * (main ? r.range(0.85, 1.1) : r.range(0.2, 0.7))));
       xp[s.id] = xpForLevel(l) + r.int(0, 50);

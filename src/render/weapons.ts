@@ -187,7 +187,7 @@ export function twoHanded(kind: HeldKind | undefined): boolean {
 export function toolKind(skill: string, fallback: HeldKind | undefined): HeldKind | undefined {
   if (skill === 'fishing') return 'rod';
   if (skill === 'logging') return 'axe';
-  if (skill === 'mining') return 'pick';
+  if (skill === 'mining' || skill === 'stonewright') return 'pick';
   if (skill === 'herbalism') return 'sickle';
   return fallback;
 }
