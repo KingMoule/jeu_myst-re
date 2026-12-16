@@ -12,8 +12,45 @@ translated to English) as soon as they arrive, and build the server's first real
 the browser solo game keeps its saves and its compatibility rules unless those directions say otherwise. The server's
 own save format starts at its launch: no migrations from older saves are needed there.
 
-### Restart directions
-(none yet: waiting for the owner)
+### Restart directions (owner, 2026-12-16, translated)
+1. "Now that we have a good base and room on the server, we restart everything but MUCH bigger, around x100 for the
+   size of the map and the number of bots."
+2. "We still want a good density of bots around the real players."
+3. "The simulated bots must follow the players' pace: no level-110 bots while players are level 6. It is fine for them
+   to get ahead, but not too far."
+4. "Work the map so it is not just concentric rings of difficulty. Look at how the maps of WoW or OSRS are made for
+   inspiration." (Inspiration only: study how those worlds are structured, copy nothing: no names, places, shapes,
+   lore or mechanics. The critics panel's editor checks this.)
+
+## Realm 2.0: what the directions mean (the Producer's reading)
+- **Scale**: the server's realm is ~10x wider and taller than today's 200x200 map (~2000x2000 tiles, ~100x the area)
+  and holds ~100x today's population cap (~16,000 adventurers). Sizes live in a `RealmConfig`; the solo browser game
+  keeps today's config and keeps working.
+- **Density**: adventurers gather where real players are and where their level fits: around each player there are at
+  least as many adventurers as today. Measured by a test (adventurers within N tiles of each player).
+- **Simulation level of detail**: full simulation near players (what they can see and meet), a coarse simulation
+  elsewhere (travel along roads, gathering and fighting by rates, trade through aggregate orders), dormant when
+  offline. Budget tests with 16,000 adventurers on the server tick.
+- **Pacing**: the realm starts from zero for everyone, adventurers included (a spread of low levels, no veterans). A
+  pace governor ties adventurers' progress to the real players': a bounded lead over the leading active players (the
+  game designer sets the margin, e.g. a few levels early on, a share of the level later), never a level 110 next to
+  a level 6. Gear, materials and market tiers follow the same ceiling.
+- **Map 2.0, regions instead of rings** (principles drawn from how large online and old-school RPG worlds are laid
+  out, not their content):
+  - several regions with their own biome, identity, settlements and story, split by natural barriers (ranges,
+    rivers, sea, chasms) crossed at passes, bridges, fords and ferries, often guarded;
+  - several starting areas and many hubs (a capital, towns, villages, camps) instead of one central town;
+  - difficulty follows routes and pockets: level bands laid along branching paths, two or more places per band,
+    dangerous pockets inside calm regions (a cave, a ruined keep) and calm valleys inside dangerous ones, a lawless
+    frontier with the best rewards;
+  - resources by biome and terrain (ore in the mountains, timber in forests, fish by water), tiered within each biome;
+  - a travel network: roads and signposts, fast travel unlocked by visiting, shortcuts unlocked by skills or deeds;
+  - landmarks and secrets everywhere, caves and dungeons under the surface, a world map that reads at a glance.
+- **Tech**: the world is generated in two passes, a macro layout (regions, barriers, roads, hubs, level bands) then
+  chunks (e.g. 64x64 tiles) generated lazily and deterministically from the seed; hierarchical pathfinding (a graph of
+  chunks and roads, then local A*); clients load the chunks around them. Today's generator takes ~0.36 s for 200x200:
+  a whole 2000x2000 map generated at once would take tens of seconds, hence chunks. Adventurer state must be compact
+  (target < 3 kB each: 16,000 of them in under ~50 MB).
 
 ## Principles
 - **The solo game keeps working**: the GitHub Pages build stays a browser-only game. Nothing on the server is required
@@ -49,21 +86,25 @@ own save format starts at its launch: no migrations from older saves are needed 
   repo). `scripts/report.ts` decodes both. Players need no GitHub account.
 
 ## Stages
-- **S1, server saves and reports** (1-2 nights): each player's realm is stored on the server (upload the packed or
-  gzip state, versioned; refuse an older `savedAt` over a newer one); the client in server mode loads and saves
-  through the API behind the storage adapter (phase 0); reports and play data go to the server. Value: no browser size
-  limit, play from any device, backups, friends report bugs without an account.
-- **S2, living realms**: the server keeps each player's realm running while they are away (headless `Game` in Node,
-  coarse tick), so coming back needs no catch-up. One writer at a time: while a client plays, the client owns its
-  realm and the server pauses it; when the client leaves (heartbeat timeout), the server resumes it.
-- **S3, the shared realm** (the big one): `Game` supports several players (a players map; what is `g.p` today becomes
-  the acting player's context; per-player actions, paths and targets; adventurers react to every player; market
-  owners by player id). The server runs the authoritative tick; every UI action becomes an intent over the WebSocket
-  (one table of intents); the server sends each client what is near it (interest management); the client renders a
-  replica with interpolation and predicts its own movement. Spec first (game-designer and engine-programmer), the
-  critics panel on what players see (each other, trading between players, chat), then tickets.
-- **S4, growth**: the population grows within budget tests run on the server hardware, several realms or zone
-  splitting if ever needed.
+Order: phase 0 foundations (docs/SCALING.md) -> S1 -> pre-production of Realm 2.0 (specs and critics, can run beside
+S1) -> R1/R2 -> S2 -> S3 -> launch (fresh start).
+- **S1, the server itself** (1-2 nights): serves the client, `/api`, `/ws`; invite keys; data folder with atomic gzip
+  writes, versions and nightly backups; reports and play data from players, forwarded as encoded GitHub issues;
+  `/status`; the pull-based updater with rollback; `server/setup`. The client's solo mode is untouched.
+- **Pre-production**: specs for Map 2.0 (world-builder + game-designer: `docs/design/map2.md`) and Population 2.0
+  (game-designer + engine-programmer: level of detail, pace governor, density: `docs/design/population2.md`), each
+  through the critics panel (the editor checks that nothing is copied).
+- **R1, Map 2.0**: `RealmConfig`, the macro layout and chunked generation, hierarchical pathfinding, chunk loading in
+  the client (3D and 2D), the world map UI for a big world. Solo config unchanged.
+- **R2, Population 2.0**: compact adventurers, simulation level of detail, the pace governor, density, budget tests at
+  16,000 adventurers.
+- **S2, the realm runs on the server**: the authoritative `Game` in Node with the big config; the client becomes a
+  view (intents up, nearby state down, interpolation, its own movement predicted); one player at a time first.
+- **S3, the shared realm**: `Game` supports several players (players map; what is `g.p` today becomes the acting
+  player's context; per-player actions, paths and targets; adventurers react to every player; market owners by
+  player id); interest management per player; the critics panel on what players see (each other, trading, chat).
+- **Launch**: a fresh start for everyone (no data carried over), then **S4, growth**: more players, bigger
+  population within budget tests on the server hardware, zones split across processes if ever needed.
 
 ## Owner setup (when S1 is ready)
 The Producer guides the owner in French, process only: the computer, Node and Git, a tunnel account, one setup script

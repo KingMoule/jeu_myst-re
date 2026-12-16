@@ -52,9 +52,12 @@ Spread each session's items over them, and say in the DEVLOG which one each item
    the player and to events). Grow the population only as fast as performance (3) and the economy (diag) allow.
 5. **Economy, map and monsters**: deeper economy loops, a larger and more varied world, more monster kinds and
    behaviours.
-Owner decision (2026-12-16): **a server on a computer at home** (docs/SERVER.md). After the scaling foundations
-(roadmap FIRST item, Scale 3), the "Home server" items get one builder in every session until S2 ships; the solo
-GitHub Pages game must keep working at every step.
+Owner decision (2026-12-16): **a server on a computer at home**, and a **fresh start much bigger** (directions in
+docs/SERVER.md: ~100x the map and the adventurers, density around players, adventurers paced on the real players, a
+map of regions instead of rings). This program (roadmap: FIRST item, Scale 3, Home server, Realm 2.0) now takes
+most of each night: two builders on it in every session, the rest on content and polish. New content must fit the
+coming world: data-driven and placeable in any region; skip additions tied to today's ring layout of the 200x200 map.
+The solo GitHub Pages game must keep working at every step.
 Owner feedback (2026-12-14, evening): **the water needs reworking** (the local session takes the 3D water look; cloud
 sessions: leave water shaders/meshes to it unless a roadmap item says otherwise), and **add content everywhere**: the
 first minutes of play (onboarding, the early areas and goals), skills (new ones and deeper existing ones), the map

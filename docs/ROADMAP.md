@@ -24,17 +24,25 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   `expected 2 to be 1` on CI. Its stub `g.r.chance = (p) => p === 0.25` also says yes to any other 25 % roll in the
   harvest (gather yield + lore `yieldPct`, set powers, the season's rolls...): find which one reaches 0.25 on CI (order
   or worker dependent state?) and pin the test so it only answers Light Touch's roll.
-- [ ] **Home server S1** (owner said go, 2026-12-16; fresh start, no data carried over, owner directions pending in
-  docs/SERVER.md; plan: docs/SERVER.md; after Scale 3 and the FIRST item ship):
-  `server/` (Node, `vite build --ssr`, `ws` only), serves the client build + `/api` + `/ws`; invite keys; player realms
-  stored on the server (gzip files, versions kept, nightly backup); client server-mode storage adapter; reports and
-  play data to the server, forwarded as encoded GitHub issues; `/status`; pull-based updater with rollback;
-  `server/setup` for Windows and Linux. Tests: an in-process server (save, load, stale-write refusal, bad key, rate
-  limit, update rollback). Spec by engine-programmer first (docs/design/server-s1.md), qa-tester on every branch.
-- [ ] Home server S2 (docs/SERVER.md): realms keep living on the server while their player is away (one writer at a
-  time, heartbeat), no catch-up on return.
-- [ ] Home server S3 (docs/SERVER.md): the shared realm. Spec first (game-designer + engine-programmer), critics
-  panel on what players see, then tickets.
+- [ ] **Home server S1** (owner said go, 2026-12-16; docs/SERVER.md "Stages"; after the FIRST item and Scale 3):
+  `server/` (Node, `vite build --ssr`, `ws` only) serving the client build, `/api`, `/ws`; invite keys; data folder
+  (atomic gzip writes, versions, nightly backups); player reports and play data to the server, forwarded as encoded
+  GitHub issues; `/status`; pull-based updater with rollback; `server/setup` (Windows and Linux). Tests with an
+  in-process server (bad key, rate limit, atomic writes, update rollback). Spec first: docs/design/server-s1.md.
+- [ ] **Realm 2.0 pre-production** (owner directions, docs/SERVER.md; may run beside S1): `docs/design/map2.md`
+  (world-builder + game-designer: regions instead of rings, several starts and hubs, barriers and passes, level bands
+  along branching routes, pockets, a lawless frontier, resources by biome, travel network, secrets) and
+  `docs/design/population2.md` (game-designer + engine-programmer: ~16,000 adventurers, level of detail, pace governor
+  with a bounded lead over real players, density around players). Each through the critics panel; the editor checks
+  that nothing is copied from the games named as inspiration.
+- [ ] Realm 2.0 R1, Map 2.0 (after its spec is greenlit): `RealmConfig`, macro layout + lazy deterministic chunks,
+  hierarchical pathfinding, chunk loading in the client (3D and 2D), the world map for a big world. Solo unchanged.
+- [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
+  density test, budget tests at 16,000 adventurers.
+- [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a
+  view (intents, nearby state, interpolation, predicted movement); one player first.
+- [ ] Home server S3: the shared realm (several players in `Game`, interest management, critics on what players see).
+- [ ] Launch: fresh start for everyone on the server (owner decision: no data carried over).
 - [ ] Scale 1 (after S2, solo play only: the server stores realms; docs/SCALING.md phase 0): saves in IndexedDB with gzip (`CompressionStream`); the
   packed local-storage copy stays as the synchronous unload path and the fallback; old saves move over on load.
 - [ ] Scale 2 (after S2, solo play only): catch-up by cohorts for long absences, time-budgeted, in a Web Worker
