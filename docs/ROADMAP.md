@@ -94,8 +94,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   a near pass even on quiet ground. Hovering a monster shows how to read its trick.
 - [ ] Monsters 8: monster gold rose ~7% with the outer nesters (catch-up kills them fast): check the faucet; a second
   sink for Siltcoil Skins (they trade at ~35% of base); the smoke bank decal reads pale at night.
-- [ ] Monsters 5.2: hurlers in the open wilds (not only camps) once players know them; a boulder that clips a wall
-  corner on narrow diagonals (draw check); an elite variant whose lane splits in two.
+- [x] v0.151.0 — Monsters 5.2: lone hurler haunts in the open Ashen Reach and Whitewold (world gen step 24, own RNG);
+  body-wide boulder lanes that stop before wall corners; elite hurlers split the boulder into a forked second lane.
+- [ ] Monsters 5.3: hurlers in the offline catch-up kills (like the nesters); adventurers step to the open side of a
+  split lane; a crack/burst effect where the boulder splits.
 - [x] v0.62.0 — Catch-up perf: order-book index per material, avgPrice memo (~17% cheaper, identical results).
 - [x] v0.66.1 — Perf 3a: order book indexed by owner (re-pricing no longer scans ~2000 orders), belief drift with
   precomputed bounds, gear shopping prices worn gear once per slot. Same results (scripts/simhash.ts hash unchanged),
