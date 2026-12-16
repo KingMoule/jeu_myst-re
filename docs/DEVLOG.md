@@ -1635,3 +1635,9 @@
   each says what it costs ("Buy 5 for 25g"), a trade confirms with a toast, and "Your gold" and the greyed buttons stay
   current when gold changes while the dialog is open. Price and "each" stay on one line down to 360px.
   tests/campbarterui.test.ts.
+
+## v0.149.2 — 2026-12-16 — Perf 3j: label widths and tinted light pools (cloud session, built by a subagent)
+- Owner priority 3 (performance). Drawn name tags keep their text widths on their atlas sprite, so a busy frame no
+  longer measures label text (textW gone from the top 40 of the busy profile). Loot-beam, projectile and heal-glow light
+  pools in 3D are tinted instanced quads (one batch per disc look) instead of paint on the ground layer. Shots identical
+  (night and classic 2D). The 3D fps gain could not be measured here (software WebGL): Perf 3k.

@@ -247,6 +247,9 @@ interface AtlasText {
   w: number;
   h: number;
   base: number;
+  /** The measured width of its text (of the name, for a tag) and of a tag's second line: the label layout reuses them. */
+  tw: number;
+  sw: number;
 }
 /** The map under `k` in `m`, made on first use (keys of the atlas caches, one level per argument). */
 function level<V>(m: Map<string, Map<string, V>>, k: string): Map<string, V> {
@@ -257,6 +260,10 @@ function level<V>(m: Map<string, Map<string, V>>, k: string): Map<string, V> {
 const SIGN_PICK: readonly (readonly [number, number])[] = [[0, 0], [0, 1]];
 const STONE_MOTE_COLORS = [new Color('#8ff0d8'), new Color('#b8fff0'), new Color('#7ad0ff')];
 const MEND_GREEN = '#5dff7a';
+/** The white soft disc: tinted per pool, it is any colour's `tintDisc` (light pools on the ground in 3D). */
+const WHITE = '#ffffff';
+/** The outline of name tags and texts copied from the label atlas. */
+const STROKE = 'rgba(0,0,0,0.75)';
 /** A mender's motes: the column's and the thread's rates (per second, at full quality), a thread mote's flight. */
 const MEND_COLUMN = 26;
 const MEND_THREAD = 18;
@@ -1294,13 +1301,7 @@ export class Renderer implements Host3D {
         // loot beam: a shaft of light in 3D, and a pool of its colour on the ground
         const pulse = 0.68 + Math.sin(this.t * 4 + l.x) * 0.12;
         three.beam(l.x, l.y + 0.3, color, pulse, 2 + rarity * 0.4);
-        this.onGround((gc, gs) => {
-          const [gx, gy] = this.worldToScreen(l.x, l.y + 0.3);
-          const r = gs * 0.7;
-          gc.globalAlpha = pulse;
-          gc.drawImage(this.tintDisc(color), gx - r, gy - r * 0.8, r * 2, r * 1.6);
-          gc.globalAlpha = 1;
-        });
+        three.lightPool(l.x, l.y + 0.3, 1.4, 1.12, pulse, this.tintDisc(WHITE), color);
       } else if (rarity >= 2) {
         // loot beam
         const grd = ctx.createLinearGradient(sx, sy - s * 3, sx, sy);
@@ -1420,13 +1421,7 @@ export class Renderer implements Host3D {
       }
       if (three) {
         if (three.quality >= 1 && Math.random() < dt * 50) three.burst(x, y + lift, lift, [p.color, '#ffffff'], PROJ_TRAIL, true, false);
-        this.onGround((gc, gs) => {
-          const [qx, qy] = this.worldToScreen(x, y + lift);
-          const r = gs * 0.6;
-          gc.globalAlpha = 0.6;
-          gc.drawImage(this.tintDisc(p.color), qx - r, qy - r * 0.8, r * 2, r * 1.6);
-          gc.globalAlpha = 1;
-        });
+        three.lightPool(x, y + lift, 1.2, 0.96, 0.6, this.tintDisc(WHITE), p.color);
       }
       ctx.fillStyle = p.color;
       ctx.beginPath();
@@ -2336,12 +2331,12 @@ export class Renderer implements Host3D {
    * Outlined text centred on x with its baseline at y, as strokeText + fillText would draw it, but copied from the
    * atlas: a busy view redraws a hundred name tags every frame.
    */
-  private outlinedText(font: string, px: number, color: string, text: string, x: number, y: number, stroke = 'rgba(0,0,0,0.75)') {
-    const m = level(level(level(this.textSprites, font), color), stroke);
-    let t = m.get(text);
+  private outlinedText(font: string, px: number, color: string, text: string, x: number, y: number, stroke = STROKE, t?: AtlasText) {
+    t ??= level(level(level(this.textSprites, font), color), stroke).get(text);
     if (!t) {
       const pad = 3;
-      const w = Math.min(ATLAS, Math.ceil(this.textW(this.ctx, font, text)) + pad * 2);
+      const tw = this.textW(this.ctx, font, text);
+      const w = Math.min(ATLAS, Math.ceil(tw) + pad * 2);
       const base = pad + px;
       const o = this.atlasRoom(w, Math.ceil(px * 1.45) + pad * 2);
       o.font = font;
@@ -2352,7 +2347,7 @@ export class Renderer implements Host3D {
       o.strokeText(text, this.shelf.x + w / 2, this.shelf.y + base);
       o.fillStyle = color;
       o.fillText(text, this.shelf.x + w / 2, this.shelf.y + base);
-      t = this.atlasTake(w, Math.ceil(px * 1.45) + pad * 2, base);
+      t = this.atlasTake(w, Math.ceil(px * 1.45) + pad * 2, base, tw, 0);
       // a reset while making room dropped the maps: file it in the live ones
       level(level(level(this.textSprites, font), color), stroke).set(text, t);
     }
@@ -2363,12 +2358,13 @@ export class Renderer implements Host3D {
    * A name tag and its second line in the label fonts (`big` over `small`, `lh` apart) as one copy from the atlas,
    * centred on x with the name's baseline at y: exactly what two outlinedText calls would draw.
    */
-  private tagText(big: string, bigPx: number, small: string, smallPx: number, lh: number, color: string, text: string, sub: string, x: number, y: number) {
-    const m = level(level(this.tagSprites, color), text);
-    let t = m.get(sub);
+  private tagText(big: string, bigPx: number, small: string, smallPx: number, lh: number, color: string, text: string, sub: string, x: number, y: number, t?: AtlasText) {
+    t ??= level(level(this.tagSprites, color), text).get(sub);
     if (!t) {
       const pad = 3;
-      const w = Math.min(ATLAS, Math.ceil(Math.max(this.textW(this.ctx, big, text), this.textW(this.ctx, small, sub))) + pad * 2);
+      const tw = this.textW(this.ctx, big, text);
+      const sw = this.textW(this.ctx, small, sub);
+      const w = Math.min(ATLAS, Math.ceil(Math.max(tw, sw)) + pad * 2);
       const base = pad + bigPx;
       const h = base + lh + Math.ceil(smallPx * 0.45) + pad;
       const o = this.atlasRoom(w, h);
@@ -2386,7 +2382,7 @@ export class Renderer implements Host3D {
       o.strokeText(sub, cx, cy + lh);
       o.fillStyle = '#c8c8c8';
       o.fillText(sub, cx, cy + lh);
-      t = this.atlasTake(w, h, base);
+      t = this.atlasTake(w, h, base, tw, sw);
       level(level(this.tagSprites, color), text).set(sub, t);
     }
     this.ctx.drawImage(this.atlas!, t.x, t.y, t.w, t.h, Math.round(x - t.w / 2), Math.round(y - t.base), t.w, t.h);
@@ -2409,9 +2405,9 @@ export class Renderer implements Host3D {
     return this.atlasCtx!;
   }
   /** Book the w × h text just drawn at the shelf's spot. */
-  private atlasTake(w: number, h: number, base: number): AtlasText {
+  private atlasTake(w: number, h: number, base: number, tw: number, sw: number): AtlasText {
     const sh = this.shelf;
-    const t = { x: sh.x, y: sh.y, w, h, base };
+    const t = { x: sh.x, y: sh.y, w, h, base, tw, sw };
     sh.x += w;
     sh.h = Math.max(sh.h, h);
     return t;
@@ -2451,8 +2447,12 @@ export class Renderer implements Host3D {
       seen.add(l.key);
       // a role glyph (party members) sits just left of the name, in its own colour
       const gw = l.glyph ? this.textW(ctx, big, l.glyph.t + ' ') : 0;
-      let w = this.textW(ctx, big, l.text) + gw;
-      if (l.sub) w = Math.max(w, this.textW(ctx, small, l.sub));
+      // a tag drawn before carries its widths on its atlas sprite: no width lookup per label per frame
+      const tag = !!l.sub && !l.glyph;
+      const spr = tag ? this.tagSprites.get(l.color)?.get(l.text)?.get(l.sub!) : this.textSprites.get(big)?.get(l.color)?.get(STROKE)?.get(l.text);
+      const tw = spr ? spr.tw : this.textW(ctx, big, l.text);
+      let w = tw + gw;
+      if (l.sub) w = Math.max(w, spr && tag ? spr.sw : this.textW(ctx, small, l.sub));
       const x0 = l.sx - w / 2 - 2;
       const x1 = l.sx + w / 2 + 2;
       const y0 = l.sy - lh;
@@ -2476,12 +2476,13 @@ export class Renderer implements Host3D {
       ctx.globalAlpha = alpha;
       const tx = l.sx + gw / 2;
       if (l.glyph) {
-        const gx = tx - this.textW(ctx, big, l.text) / 2 - gw / 2;
+        const gx = tx - tw / 2 - gw / 2;
         this.outlinedText(big, bigPx, l.glyph.c, l.glyph.t, gx, l.sy);
       }
-      if (l.sub && !l.glyph) this.tagText(big, bigPx, small, smallPx, lh, l.color, l.text, l.sub, l.sx, l.sy);
+      if (tag) this.tagText(big, bigPx, small, smallPx, lh, l.color, l.text, l.sub!, l.sx, l.sy, spr);
       else {
-        this.outlinedText(big, bigPx, l.color, l.text, tx, l.sy);
+        // (the glyph drawn just before may have filled the atlas and started it over: look the name up again then)
+        this.outlinedText(big, bigPx, l.color, l.text, tx, l.sy, STROKE, l.glyph ? undefined : spr);
         if (l.sub) this.outlinedText(small, smallPx, '#c8c8c8', l.sub, l.sx, l.sy + lh);
       }
     }
@@ -2956,7 +2957,7 @@ export class Renderer implements Host3D {
   }
 
   private discs = new Map<string, HTMLCanvasElement>();
-  /** A soft disc of one colour (cached per colour), for light pools on the ground. */
+  /** A soft disc of one colour (cached per colour), for light pools on the ground (in 3D, white and tinted per pool). */
   private tintDisc(hex: string): HTMLCanvasElement {
     let c = this.discs.get(hex);
     if (c) return c;
@@ -3245,13 +3246,7 @@ export class Renderer implements Host3D {
         // a soft green glow on the ground under whoever was healed (the motes rise from burst3d)
         if (!seen) return true;
         const k = 1 - f.t / 0.8;
-        this.onGround((gc, gs) => {
-          const [gx, gy] = this.worldToScreen(f.x, f.y);
-          const r = gs * 0.85;
-          gc.globalAlpha = 0.75 * k;
-          gc.drawImage(this.tintDisc(MEND_GREEN), gx - r, gy - r * 0.8, r * 2, r * 1.6);
-          gc.globalAlpha = 1;
-        });
+        t3.lightPool(f.x, f.y, 1.7, 1.36, 0.75 * k, this.tintDisc(WHITE), MEND_GREEN);
         return true;
       }
     }
