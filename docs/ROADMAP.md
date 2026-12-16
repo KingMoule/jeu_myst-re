@@ -8,12 +8,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   the browser's ~10 MiB local-storage cap, `setItem` threw, `saveGame` only logged it: every later save failed
   silently, so a reload went back to the frozen save. Fix: packed saves (half the room), the backup gives way when
   space is short, a failed save warns the player (toast) and lands in the play data. tests/savespace.test.ts.
-- [ ] (claimed: local 2026-12-16) **FIRST, engine-programmer: bound the save's growth** (follow-up of the hotfix above). A fresh realm is ~3.2 M
-  chars after 2 days and still grows ~0.1 M a day (`market.history` ~0.8 M, `history.snaps` ~0.5 M, agents ~1.3 M:
-  `beliefs` 4 kB each). Packed saves give room for now, not forever. Cap or thin the price history and snapshots
-  (keep what charts and `avgPrice` windows read), consider gzip (`CompressionStream`) for the periodic autosave
-  (keep a synchronous path for unload), and add a test that a 30-day realm's packed save stays under ~2 M units.
-  Simhash may change only if behaviour reads the thinned data: explain it.
+- [x] vNEXT — Save diet (engine-programmer): price history keeps what is read (2 h, at least 80 trades), economy
+  snapshots thin with age (100 kept, about a week of charts, flows folded forward), beliefs and snapshot prices saved
+  as number lists. A 6-day realm 3.09 -> 1.37 M chars (packed 1.54 -> 0.68 M); a 30-day realm flat at 0.65 M packed.
+  Behaviour identical (`simhash --core` equals main). New: `scripts/savesize.ts`, `simhash --core/--away/--live`.
+- [ ] Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
+  to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed
+  fixture test with a real packed v0.159.1 save; time-aware middle labels on the thinned economy charts; live-ops:
+  the play-data market digest now covers ~2 h of trades.
 - [ ] Scale 3 (phase 0, engine-programmer + qa-tester): budget tests (live update with 1000 adventurers, 24 h
   catch-up with 500, a 30-day save's packed size), and a test that `src/game` stays DOM-free (storage behind an
   adapter). `REALM_CAP` rises only when every budget passes.
