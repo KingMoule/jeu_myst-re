@@ -143,7 +143,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.155.0 — Outpost 2 ticket 2: Scorchwell's Factor's Counter (quotes, `m` drift, purse), seen/found/rest per
   outpost, wake at the nearest found outpost, map markers.
 - [x] v0.156.0 — Outpost 2 haulers: adventurers trade at the factor live and offline (`who` parameter).
-- [ ] Outpost 2, next: the caravan turn fills the purse; haulers take Notice Board deliveries or escort Scorchwell
+- [x] v0.158.0 — Outpost 2 ticket 4: the Ashen Reach caravan turn runs to Scorchwell (restock, consign the glut under
+  `scorchcv`, sales to the purse), Cracked Axle escort event, silent convoy while unfound.
+- [ ] Outpost 2 ticket 4 follow-ups: a 3D ring decal for the axle; sponsors may pick Scorchwell; a 7-day balance run
+  with Scorchwell found (purse and `m` curves); restock counts in the realm economy panel.
+- [ ] Outpost 2, next: haulers take Notice Board deliveries or escort Scorchwell
   caravans; a `haul` play-data counter; the purse in the realm economy panel; a diag check of the drift band;
   the Notice Board fires from `mNow` > 1.35; Quartermaster; a phone layout for the counter panel; a goal tied to
   finding Scorchwell; the open panel refreshes the drift live; a per-day payout cap? well steam thicker at night.
