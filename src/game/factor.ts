@@ -283,3 +283,106 @@ export function factorNext(g: Game, good: string, id = SCORCH_ID): { buy: number
   const m = mNow(g.s, good, id);
   return { buy: askAt(town, m), sell: bidAt(town, clampM(m - M_STEP)), town };
 }
+
+// ------------------------------------------------------------------ Caravans 4: the town caravan's turn at the counter
+
+/** Units the caravan restocks of a short road good, and the most Reach goods it loads for town, per turn. */
+export const CV_RESTOCK_MAX = 12;
+export const CV_LOAD_MAX = 12;
+/** Steps off base before the factor calls a good short (road goods) or in glut (Reach goods). */
+const CV_STEPS = 2;
+
+/** The road good the factor is shortest of (its `m` furthest above base) and the units that would bring it home, or null. */
+export function factorShortage(g: Game, id = SCORCH_ID): { good: string; n: number } | null {
+  if (!portSave(g.s, id)) return null;
+  let best: string | null = null;
+  let top = CV_STEPS * M_STEP - 1e-9;
+  for (const good of SCORCH_TOWN_GOODS) {
+    if (!MAT[good]) continue;
+    const d = mNow(g.s, good, id) - M_TOWN;
+    if (d > top) ((top = d), (best = good));
+  }
+  return best ? { good: best, n: Math.min(CV_RESTOCK_MAX, Math.round(top / M_STEP)) } : null;
+}
+
+/**
+ * The caravan's road goods go on the factor's shelves: each unit pulls the good's `m` a step back toward its base (never
+ * past it). No gold moves: the wagon bought them at the gate (caravans.ts). Returns the units that counted.
+ */
+export function factorRestock(g: Game, good: string, n: number, id = SCORCH_ID): number {
+  const p = portSave(g.s, id);
+  const base = baseM(good);
+  if (!p || !base || !(n >= 1)) return 0;
+  settle(p, g.now);
+  let k = 0;
+  while (k < n && (p.m[good] ?? base) > base + 1e-9) {
+    const v = Math.max(base, (p.m[good] ?? base) - M_STEP);
+    if (v - base < 0.0005) delete p.m[good];
+    else p.m[good] = v;
+    k++;
+  }
+  if (k) g.emit('factor', id);
+  return k;
+}
+
+/** The Reach goods the factor holds too many of (`m` well under base), most glutted first, CV_LOAD_MAX units in all. */
+export function factorGlut(g: Game, id = SCORCH_ID): { good: string; n: number }[] {
+  if (!portSave(g.s, id)) return [];
+  const out: { good: string; n: number; d: number }[] = [];
+  for (const good of SCORCH_ASH_GOODS) {
+    if (!MAT[good]) continue;
+    const d = M_ASH - mNow(g.s, good, id);
+    if (d > CV_STEPS * M_STEP - 1e-9) out.push({ good, n: Math.round(d / M_STEP), d });
+  }
+  out.sort((a, b) => b.d - a.d || a.good.localeCompare(b.good));
+  let left = CV_LOAD_MAX;
+  const res: { good: string; n: number }[] = [];
+  for (const o of out) {
+    if (left <= 0) break;
+    const n = Math.min(left, o.n);
+    left -= n;
+    res.push({ good: o.good, n });
+  }
+  return res;
+}
+
+/**
+ * The factor hands Reach goods from its stores to the caravan, to sell on the town's book for him: each unit pulls `m`
+ * a step back up toward base (never past it). Returns the units loaded.
+ */
+export function factorConsign(g: Game, good: string, n: number, id = SCORCH_ID): number {
+  const p = portSave(g.s, id);
+  const base = baseM(good);
+  if (!p || !base || !(n >= 1)) return 0;
+  settle(p, g.now);
+  let k = 0;
+  while (k < n && (p.m[good] ?? base) < base - 1e-9) {
+    const v = Math.min(base, (p.m[good] ?? base) + M_STEP);
+    if (base - v < 0.0005) delete p.m[good];
+    else p.m[good] = v;
+    k++;
+  }
+  if (k) g.emit('factor', id);
+  return k;
+}
+
+/** Game.credit hook: a buyer on the town's book paid for the factor's consigned goods: the gold rides back to his purse. */
+export function factorProceeds(g: Game, gold: number, id = SCORCH_ID) {
+  if (!(gold > 0) || !Number.isFinite(gold)) return;
+  const p = port(g, id);
+  p.purse += gold;
+  if (p.purse > PURSE_CAP) {
+    g.ledger('out', 'outpost surplus', p.purse - PURSE_CAP);
+    p.purse = PURSE_CAP;
+  }
+  g.emit('factor', id);
+}
+
+/** Game.giveMat hook: consigned goods nobody bought (an expired order) go back on the factor's shelves. */
+export function factorReturn(g: Game, mat: string, qty: number, id = SCORCH_ID) {
+  const p = portSave(g.s, id);
+  const base = baseM(mat);
+  if (!p || !base || !(qty >= 1)) return;
+  settle(p, g.now);
+  p.m[mat] = clampM((p.m[mat] ?? base) - M_STEP * Math.floor(qty));
+}

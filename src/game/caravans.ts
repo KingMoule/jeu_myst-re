@@ -1,13 +1,14 @@
 import { RNG } from '../core/rng';
 import { dist } from '../core/util';
-import { AMBUSH_COLOR, CARAVAN_COLOR, CARAVAN_LINES, CARAVAN_NAME, CARAVAN_ROUTE, plural } from '../data/caravans';
+import { AMBUSH_COLOR, AXLE_COLOR, CARAVAN_COLOR, CARAVAN_LINES, CARAVAN_NAME, CARAVAN_ROUTE, plural } from '../data/caravans';
 import { BASES, MAT, type Item, type Rarity } from '../data/items';
 import { ZONES, monsterStats, type MonsterDef } from '../data/monsters';
-import { OUTPOST_NAME, OUTPOST_SHORT } from '../data/outpost';
+import { OUTPOST_NAME, OUTPOST_SHORT, SCORCH_ID, SCORCH_NAME, SCORCH_SHORT } from '../data/outpost';
+import { factorConsign, factorGlut, factorRestock, factorShortage } from './factor';
 import { MARKET_TAX, avgPrice, bestAsk, placeOrder, type Settlement } from './market';
 import { makeItem, rollRarity, tierForIlvl } from './loot';
 import { free } from './hunters';
-import { outpostRoute } from './outpost';
+import { outpostFound, outpostRoute, roadRoute } from './outpost';
 import type { Game, Monster } from './game';
 import type { AgentState } from './state';
 import { MAP_W, T, type World } from './world';
@@ -36,6 +37,18 @@ import { MAP_W, T, type World } from './world';
  *   may add a rare piece of gear; guards beside it are paid as before.
  * - Offline, each missed muster (and a trip under way) resolves coarsely: arrived (guards paid, stockade goods on the
  *   book) or plundered, by how many fit adventurers would have answered.
+ *
+ * Caravans 4 (docs/design/outpost2.md):
+ * - The Ashen Reach's turn of the rotation runs the road to Scorchwell Redoubt (once the player has found it). At the
+ *   gate the wagon buys the road good the factor is shortest of (his `m` furthest above base, factor.ts) and puts it
+ *   on his shelves: each unit pulls that `m` a step back toward base. It loads the Reach goods he holds too many of
+ *   (`m` well under base, pulled back up as they go) and lists them on the Trading Post's book for him (owner
+ *   SCORCH_CV_REF): buyers' gold rides back to his purse (factorProceeds; no new gold), unsold crates go back on his
+ *   shelves. Before the player has found the redoubt the Reach's turn runs its old far trip, and the factor's own
+ *   convoy (scorchQuiet) restocks him quietly at the muster: the sim keeps his board alive either way.
+ * - Cracked Axle (escort event, Scorchwell runs, AXLE_CHANCE once a trip): on the way out the wagon stops, a ring of
+ *   stirring brush is telegraphed round it and two waves come within AXLE_TIME; the existing fair share pays for it.
+ * - Offline, a missed Scorchwell turn restocks and consigns coarsely, like a stockade trip.
  */
 
 /** One caravan per slot of world time; the muster is jittered inside the slot. */
@@ -71,6 +84,15 @@ export const TELE_TIME = 3.5;
 export const TURN_AT = 0.3;
 /** The player's share of a trip below which a safe arrival pays them nothing. */
 export const MIN_SHARE = 0.15;
+/** Caravans 4: owner ref of the Scorchwell factor's consigned goods on the town book (Game.credit/giveMat route it). */
+export const SCORCH_CV_REF = 'scorchcv';
+/** Caravans 4: odds of a Cracked Axle on a Scorchwell run, where on the way out, how long the mend takes (s), when the
+ * second wave comes (s after the crack), and the ring's radius (tiles). */
+export const AXLE_CHANCE = 0.35;
+const AXLE_AT = 0.58;
+export const AXLE_TIME = 20;
+const AXLE_WAVE2 = 10;
+const AXLE_RING = 4;
 /** Ambushes keep this far (tiles) from the stockade's centre and from Thistledown Croft's fence. */
 const KEEP_OUTPOST = 12;
 const KEEP_CROFT = 6;
@@ -85,6 +107,8 @@ export interface Telegraph {
   def: MonsterDef;
   level: number;
   zone: number;
+  /** Caravans 4: a Cracked Axle wave (does not count as one of the road's ambushes). */
+  axle?: boolean;
 }
 
 export interface Caravan {
@@ -112,8 +136,9 @@ export interface Caravan {
   lastHit: number;
   /** Escorts' last raider seen (for the chat). */
   mob: string;
-  /** Caravans 2: 'stockade' runs the outpost road to Sallowmere Stockade and back; 'far' a zone's far end. */
-  dest: 'far' | 'stockade';
+  /** Caravans 2: 'stockade' runs the outpost road to Sallowmere Stockade and back; 'far' a zone's far end; Caravans 4:
+   * 'scorchwell' the road to Scorchwell Redoubt. */
+  dest: 'far' | 'stockade' | 'scorchwell';
   /** Town goods bought at the gate (a stockade trip unloads them at the factor), and the fen load it brings home. */
   cargo: { mat: string; qty: number } | null;
   load: { mat: string; qty: number }[];
@@ -128,6 +153,8 @@ export interface Caravan {
   raidDmg: number;
   /** Caravans 3: a trip the player called and paid for, carrying the cargo they chose (null on the realm's own trips). */
   sponsor?: Sponsorship | null;
+  /** Caravans 4: a Cracked Axle waiting at route index `at` (out leg); `until` > 0 once cracked (mended then); waves sent. */
+  axle?: { at: number; until: number; wave: number } | null;
 }
 
 /** Caravans 3: what the player put into a caravan they sponsored. */
@@ -155,6 +182,10 @@ interface CaravanRuntime {
   coarse: { arrived: number; plundered: number };
   /** Caravans 3: world time of the player's last sponsorship (runtime: a reload lifts the wait). */
   sponsorAt: number;
+  /** Caravans 4: live unloads at Scorchwell, the factor's quiet convoys, Cracked Axles. */
+  scorch: number;
+  quiet: number;
+  axles: number;
 }
 
 const RUNTIME = new WeakMap<Game, CaravanRuntime>();
@@ -162,7 +193,7 @@ const RUNTIME = new WeakMap<Game, CaravanRuntime>();
 export function caravanRuntime(g: Game): CaravanRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { done: Math.floor(g.now / CV_SLOT) - 1, cv: null, tick: 0, stragglers: [], arrived: 0, plundered: 0, unloaded: 0, turned: 0, coarse: { arrived: 0, plundered: 0 }, sponsorAt: -1e9 };
+    rt = { done: Math.floor(g.now / CV_SLOT) - 1, cv: null, tick: 0, stragglers: [], arrived: 0, plundered: 0, unloaded: 0, turned: 0, coarse: { arrived: 0, plundered: 0 }, sponsorAt: -1e9, scorch: 0, quiet: 0, axles: 0 };
     // a slot whose muster is already well past is not replayed after a load
     if (g.now > slotStart(g.s.seed, rt.done + 1) + CV_MUSTER) rt.done++;
     RUNTIME.set(g, rt);
@@ -192,18 +223,23 @@ export function activeCaravan(g: Game): Caravan | null {
 }
 
 /** The next caravan's muster time and destination (for the UI). */
-export function nextCaravan(g: Game): { zone: number; at: number; stockade: boolean } {
+export function nextCaravan(g: Game): { zone: number; at: number; stockade: boolean; scorch: boolean } {
   const rt = caravanRuntime(g);
   let slot = Math.max(rt.done + 1, Math.floor(g.now / CV_SLOT));
   while (slotStart(g.s.seed, slot) + CV_MUSTER < g.now) slot++;
-  return { zone: slotZone(slot), at: slotStart(g.s.seed, slot), stockade: toStockade(g.world, slot) };
+  return { zone: slotZone(slot), at: slotStart(g.s.seed, slot), stockade: toStockade(g.world, slot), scorch: toScorch(g, slot) };
 }
 
 /** Caravans 2: the Mirefen's turn of the rotation runs the road to Sallowmere Stockade (when the world has one). */
 export const toStockade = (w: World, slot: number): boolean => slotZone(slot) === 2 && !!stockadeRoute(w);
 
+/** Caravans 4: the Ashen Reach's turn runs the road to Scorchwell Redoubt, once the player has found it. */
+export const toScorch = (g: Game, slot: number): boolean => slotZone(slot) === 3 && !!scorchRoute(g.world) && outpostFound(g, SCORCH_ID);
+/** Caravans 4: a Reach turn the player has not opened yet (the redoubt unfound): the factor's own convoy restocks him. */
+const quietScorch = (g: Game, slot: number): boolean => slotZone(slot) === 3 && !!scorchRoute(g.world) && !outpostFound(g, SCORCH_ID);
+
 /** Where a caravan is bound, for the chat and its tag. */
-export const caravanDest = (cv: Caravan): string => (cv.dest === 'stockade' ? OUTPOST_NAME : ZONES[cv.zone].name);
+export const caravanDest = (cv: Caravan): string => (cv.dest === 'stockade' ? OUTPOST_NAME : cv.dest === 'scorchwell' ? SCORCH_NAME : ZONES[cv.zone].name);
 
 // ------------------------------------------------------------------ roads
 
@@ -301,12 +337,37 @@ export function stockadeRoute(w: World): [number, number][] | null {
   return out;
 }
 
-/** Wild ground an ambush may come from: not the town, the stockade or the croft, nor near the last two. */
+const SCORCH_ROUTES = new WeakMap<World, [number, number][] | null>();
+/**
+ * Caravans 4: the road (road-preferring, like the stockade's) from the town's edge to Scorchwell Redoubt's gateway:
+ * from the last tile inside the walls to the first inside the redoubt. Null without the redoubt. Cached per world.
+ */
+export function scorchRoute(w: World): [number, number][] | null {
+  if (SCORCH_ROUTES.has(w)) return SCORCH_ROUTES.get(w)!;
+  const o = (w.outposts ?? []).find((c) => c.id === SCORCH_ID);
+  const r = o ? roadRoute(w, w.idx(o.fx, o.fy + 2)) : null;
+  let out: [number, number][] | null = null;
+  if (o && r && r.path.length) {
+    const all: [number, number][] = [r.from, ...r.path];
+    let s = 0;
+    for (let k = 0; k < all.length; k++) if (w.zoneAt(all[k][0], all[k][1]) === 0) s = k;
+    let e = all.length - 1;
+    for (let k = s; k < all.length; k++)
+      if (w.outpostAt(all[k][0] + 0.5, all[k][1] + 0.5)?.id === SCORCH_ID) {
+        e = k;
+        break;
+      }
+    out = e - s >= 12 ? all.slice(s, e + 1) : null;
+  }
+  SCORCH_ROUTES.set(w, out);
+  return out;
+}
+
+/** Wild ground an ambush may come from: not the town, the outposts or the croft, nor near them. */
 function wildSpot(g: Game, x: number, y: number): boolean {
   const w = g.world;
   if (w.zoneAt(x, y) === 0 || w.safeAt(x, y)) return false;
-  const o = w.outpost;
-  if (o && Math.hypot(x - (o.bx + o.w / 2), y - (o.by + o.h / 2)) < KEEP_OUTPOST) return false;
+  for (const o of w.outposts?.length ? w.outposts : w.outpost ? [w.outpost] : []) if (Math.hypot(x - (o.bx + o.w / 2), y - (o.by + o.h / 2)) < KEEP_OUTPOST) return false;
   const c = w.croft;
   return !(c && x > c.bx - KEEP_CROFT && x < c.bx + c.w + KEEP_CROFT && y > c.by - KEEP_CROFT && y < c.by + c.h + KEEP_CROFT);
 }
@@ -342,6 +403,7 @@ export function caravanTick(g: Game, dt: number) {
   if (g.now < at) return;
   rt.done = cur;
   if (g.now < at + CV_MUSTER) startCaravan(g, cur);
+  if (quietScorch(g, cur)) scorchQuiet(g);
 }
 
 /** Muster a caravan for a slot at the gate. Returns it, or null if no road reaches its zone. */
@@ -353,15 +415,16 @@ export function startCaravan(g: Game, slot: number, sponsor: Sponsorship | null 
   let zone = sponsor ? 2 : slotZone(slot);
   const stock = sponsor ? !!stockadeRoute(g.world) : toStockade(g.world, slot);
   if (sponsor && !stock) return null;
-  let route = stock ? stockadeRoute(g.world) : caravanRoute(g.world, zone, r);
+  const scorch = !sponsor && toScorch(g, slot);
+  let route = stock ? stockadeRoute(g.world) : scorch ? scorchRoute(g.world) : caravanRoute(g.world, zone, r);
   if (!route || route.length < 12) (zone = 1), (route = caravanRoute(g.world, 1, r));
   if (!route || route.length < 12) return null;
   const level = zoneLevel(zone);
   const st = monsterStats(level, { hpMul: 1, dmgMul: 1 });
   const [x, y] = route[0];
   const goods = zoneGoods(g, zone);
-  const dest = stock && zone === 2 ? 'stockade' : 'far';
-  const [outF, backF] = dest === 'stockade' ? [STOCK_OUT, STOCK_BACK] : [AMBUSH_OUT, AMBUSH_BACK];
+  const dest = stock && zone === 2 ? 'stockade' : scorch && zone === 3 ? 'scorchwell' : 'far';
+  const [outF, backF] = dest !== 'far' ? [STOCK_OUT, STOCK_BACK] : [AMBUSH_OUT, AMBUSH_BACK];
   const cv: Caravan = {
     slot,
     zone,
@@ -392,6 +455,7 @@ export function startCaravan(g: Game, slot: number, sponsor: Sponsorship | null 
     pDmg: 0,
     raidDmg: 0,
     sponsor,
+    axle: dest === 'scorchwell' && r.chance(AXLE_CHANCE) ? { at: ambushIndex(g, route, AXLE_AT), until: 0, wave: 0 } : null,
   };
   rt.cv = cv;
   const where = caravanDest(cv);
@@ -402,7 +466,10 @@ export function startCaravan(g: Game, slot: number, sponsor: Sponsorship | null 
   } else {
     g.say('', `A ${CARAVAN_NAME} is mustering at the gate, bound for ${where}. Guards wanted! (Level ${level})`, 'event', CARAVAN_COLOR);
     g.toast(`A caravan musters at the gate, bound for ${where}.`, CARAVAN_COLOR);
-    buyCargo(g, cv);
+    if (dest === 'scorchwell') {
+      const short = factorShortage(g);
+      if (short) buyCargo(g, cv, short.good, short.n);
+    } else buyCargo(g, cv);
   }
   callEscorts(g, cv);
   return cv;
@@ -450,13 +517,13 @@ function zoneGoods(g: Game, zone: number): string[] {
  * The wagon loads a little cargo off the Trading Post before leaving: it takes the cheapest asks of one town-side
  * material, never above 1.2x its worth. The sellers are paid new gold (ledger `caravan trade`); the goods leave.
  */
-function buyCargo(g: Game, cv: Caravan) {
+function buyCargo(g: Game, cv: Caravan, want?: string, n?: number) {
   const wants = zoneGoods(g, 1);
-  const mat = wants[cv.slot % wants.length];
+  const mat = want ?? wants[cv.slot % wants.length];
   const ask = bestAsk(g.s.market, mat);
   const cap = (MAT[mat]?.baseValue ?? 0) * 1.2;
   if (!ask || !(cap > 0) || ask.price > cap) return;
-  const qty = 3 + cv.zone * 2;
+  const qty = n ?? 3 + cv.zone * 2;
   let refunded = 0;
   const s: Settlement = {
     credit: (o, gold, reason) => (o === CARAVAN_REF ? (refunded += gold) : g.settlement.credit(o, gold, reason)),
@@ -565,12 +632,13 @@ function liveCaravan(g: Game, rt: CaravanRuntime, cv: Caravan, dt: number) {
         cv.phase = 'back';
         cv.i = cv.route.length - 2;
         if (cv.dest === 'stockade') g.say('', `The caravan leaves ${OUTPOST_NAME} for home, loaded with fen goods.`, 'event', CARAVAN_COLOR);
+        else if (cv.dest === 'scorchwell') g.say('', `The caravan leaves ${SCORCH_NAME} for home${cv.load.length ? ', loaded with Reach goods' : ''}.`, 'event', CARAVAN_COLOR);
         else g.say('', `The caravan has traded in ${ZONES[cv.zone].name} and turns for home.`, 'event', CARAVAN_COLOR);
       }
     }
   } else {
     // the oxen won't walk into a fight: the wagon halts while raiders are on it, or while the brush ahead stirs
-    const held = !!cv.tele || cv.raiders.some((m) => !m.dead && m.target === CARAVAN_REF && dist(m.x, m.y, cv.x, cv.y) < 2.2);
+    const held = !!cv.tele || !!(cv.axle && cv.axle.until > 0) || cv.raiders.some((m) => !m.dead && m.target === CARAVAN_REF && dist(m.x, m.y, cv.x, cv.y) < 2.2);
     let step = held ? 0 : CV_SPEED * dt;
     while (step > 0) {
       const t = cv.route[cv.i];
@@ -592,18 +660,29 @@ function liveCaravan(g: Game, rt: CaravanRuntime, cv: Caravan, dt: number) {
         cv.phase = 'trade';
         cv.until = now + CV_TRADE;
         if (cv.dest === 'stockade') unload(g, rt, cv);
+        else if (cv.dest === 'scorchwell') scorchUnload(g, rt, cv);
         break;
       }
       if (cv.phase === 'back' && cv.i < 0) return arrive(g, rt, cv);
     }
     // a few tiles short of the next ambush point the brush stirs (telegraphed); the pack rises a moment later
+    const ax = cv.axle;
     if (cv.tele) {
       if (now >= cv.tele.at) {
         const t = cv.tele;
         cv.tele = null;
-        cv.sprung++;
+        if (!t.axle) cv.sprung++;
         ambush(g, cv, t);
       }
+    } else if (ax && cv.phase === 'out') {
+      // Caravans 4: the Cracked Axle: the wagon stops, two waves come for it while the drovers mend it
+      if (!ax.until) {
+        if (cv.i >= ax.at) crackAxle(g, cv, ax);
+      } else if (now >= ax.until) mendAxle(g, cv);
+      else if (ax.wave < 2 && now >= ax.until - AXLE_TIME + AXLE_WAVE2) (ax.wave++, axleWave(g, cv));
+    }
+    if (cv.tele || (cv.axle && cv.axle.until > 0)) {
+      // (a telegraph or a mend under way: no other ambush starts meanwhile)
     } else if (cv.sprung < cv.ambushes.length) {
       const a = cv.ambushes[cv.sprung];
       if (a > 0 ? cv.phase === 'out' && cv.i >= a - TELE_LEAD : cv.phase === 'back' && cv.i <= -a + TELE_LEAD) telegraph(g, cv, Math.abs(a));
@@ -745,6 +824,7 @@ function turnBack(g: Game, rt: CaravanRuntime, cv: Caravan) {
   cv.i = Math.max(0, cv.i - 1);
   cv.tele = null;
   cv.sprung = cv.ambushes.length;
+  cv.axle = null;
   const where = caravanDest(cv);
   g.say('', `Hard pressed by ${plural(cv.mob)}, the caravan turns back for Brindlehollow short of ${where}!`, 'event', AMBUSH_COLOR);
   const p = g.p;
@@ -764,6 +844,95 @@ function unload(g: Game, rt: CaravanRuntime, cv: Caravan) {
   if (sp && n) sponsorDelivered(g, sp, n);
   const es = escorts(g).filter((a) => dist(a.x, a.y, cv.x, cv.y) < ESCORT_RANGE + 3);
   if (es.length) agentSay(g, g.sim.r.pick(es), CARAVAN_LINES.stockade, { zone: OUTPOST_SHORT }, g.sim.r.range(1, 2.5));
+}
+
+/**
+ * Caravans 4: the wagon at Scorchwell's counter: its road goods go on the factor's shelves (his short good's `m` back
+ * toward base) and the Reach goods he holds too many of come aboard for the town's book.
+ */
+function scorchUnload(g: Game, rt: CaravanRuntime, cv: Caravan) {
+  rt.unloaded++;
+  rt.scorch++;
+  const c = cv.cargo;
+  const n = c ? factorRestock(g, c.mat, c.qty) : 0;
+  cv.cargo = null;
+  for (const l of factorGlut(g)) {
+    const k = factorConsign(g, l.good, l.n);
+    if (k > 0) cv.load.push({ mat: l.good, qty: k });
+  }
+  const put = n && c ? `${n} ${MAT[c.mat].name} go on the factor's shelves` : "the factor's shelves want nothing from town today";
+  const load = cv.load.map((l) => `${l.qty} ${MAT[l.mat].name}`).join(' and ');
+  g.say('', `The caravan has reached ${SCORCH_NAME}: ${put}${load ? `; ${load} come aboard for the Trading Post` : ''}.`, 'event', CARAVAN_COLOR);
+  const mat = n && c ? MAT[c.mat].name : cv.load.length ? MAT[cv.load[0].mat].name : '';
+  const es = escorts(g).filter((a) => dist(a.x, a.y, cv.x, cv.y) < ESCORT_RANGE + 3);
+  if (es.length && mat) agentSay(g, g.sim.r.pick(es), CARAVAN_LINES.scorch, { zone: SCORCH_SHORT, mat }, g.sim.r.range(1, 2.5));
+}
+
+/**
+ * Caravans 4: the factor's own convoy (a Reach turn while the player has not found the redoubt, or a missed one
+ * offline): it restocks his shortest road good and takes his Reach glut to the town's book, nothing said. Returns
+ * the units moved both ways.
+ */
+export function scorchQuiet(g: Game): number {
+  const rt = caravanRuntime(g);
+  let moved = 0;
+  const short = factorShortage(g);
+  if (short) moved += factorRestock(g, short.good, short.n);
+  for (const l of factorGlut(g)) {
+    const k = factorConsign(g, l.good, l.n);
+    if (k > 0) (listGoods(g, l.good, k, SCORCH_CV_REF), (moved += k));
+  }
+  if (moved) rt.quiet++;
+  return moved;
+}
+
+/** Caravans 4: the Cracked Axle: the wagon stops on the road, the drovers mend it, the brush rings it (first wave). */
+function crackAxle(g: Game, cv: Caravan, ax: { at: number; until: number; wave: number }) {
+  ax.until = g.now + AXLE_TIME;
+  ax.wave = 1;
+  caravanRuntime(g).axles++;
+  g.say('', `The caravan's axle cracks on the road to ${SCORCH_SHORT}! The drovers stop to mend it.`, 'event', AXLE_COLOR);
+  const p = g.p;
+  if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 20) g.toast('Cracked axle! Hold the ring round the wagon while the drovers mend it.', AXLE_COLOR);
+  const es = escorts(g).filter((a) => dist(a.x, a.y, cv.x, cv.y) < ESCORT_RANGE + 3);
+  if (es.length) {
+    const a = g.sim.r.pick(es);
+    agentSay(g, a, CARAVAN_LINES.axle, {}, g.sim.r.range(0.4, 1.2));
+    g.sim.recordDeed(a, `Held the ring round the caravan's cracked axle on the road to ${SCORCH_SHORT}.`);
+  }
+  axleWave(g, cv);
+}
+
+/** The axle is mended: the wagon rolls on. */
+function mendAxle(g: Game, cv: Caravan) {
+  cv.axle = null;
+  g.say('', 'The drovers have the axle mended: the caravan rolls on.', 'event', CARAVAN_COLOR);
+  const es = escorts(g).filter((a) => dist(a.x, a.y, cv.x, cv.y) < ESCORT_RANGE + 3);
+  if (es.length) agentSay(g, g.sim.r.pick(es), CARAVAN_LINES.mended, {}, g.sim.r.range(0.5, 1.5));
+}
+
+/** One wave of the Cracked Axle: the brush stirs on a ring round the stopped wagon and the local pack rises there. */
+function axleWave(g: Game, cv: Caravan) {
+  const w = g.world;
+  const z = w.zoneAt(cv.x, cv.y);
+  const sps = z === 0 ? [] : w.spawners.filter((s) => w.zoneAt(s.x, s.y) === z && !s.def.campOnly && !s.def.nests);
+  if (!sps.length) return;
+  const n = 2 + (cv.zone >= 3 ? 1 : 0);
+  const spots: [number, number][] = [];
+  const a0 = g.r.range(0, Math.PI * 2);
+  for (let k = 0; k < 24 && spots.length < n; k++) {
+    // round the ring, opposite sides first (a step wider on the second pass)
+    const ang = a0 + (((k % 12) >> 1) * Math.PI * 2) / 6 + (k % 2) * Math.PI + (k >= 12 ? Math.PI / 6 : 0);
+    const rad = AXLE_RING + (k >= 12 ? 1 : 0);
+    const x = Math.floor(cv.x + Math.cos(ang) * rad);
+    const y = Math.floor(cv.y + Math.sin(ang) * rad);
+    if (!w.inBounds(x, y) || !w.walkable(x, y) || !w.reach[w.idx(x, y)] || !wildSpot(g, x + 0.5, y + 0.5)) continue;
+    if (spots.some(([sx, sy]) => sx === x && sy === y)) continue;
+    spots.push([x, y]);
+  }
+  if (!spots.length) return;
+  const sp = sps.reduce((a, b) => (dist(a.x, a.y, cv.x, cv.y) <= dist(b.x, b.y, cv.x, cv.y) ? a : b));
+  cv.tele = { from: g.now, at: g.now + TELE_TIME, spots, def: sp.def, level: sp.level + 1, zone: z, axle: true };
 }
 
 /** A rare piece of gear (rare at least): the caravan master's thanks now and then. */
@@ -801,11 +970,13 @@ function arrive(g: Game, rt: CaravanRuntime, cv: Caravan) {
   const side = n ? `, ${n} guard${n === 1 ? '' : 's'} at its side` : '';
   if (cv.turned) g.say('', `The caravan limps back through the gate${side}, turned back short of ${zn}.`, 'event', CARAVAN_COLOR);
   if (cv.sponsor && cv.cargo) sponsorReturned(g, cv.cargo);
-  else if (cv.dest === 'stockade') {
-    // the fen load goes up on the Trading Post's book
-    const put = cv.load.map((l) => ({ l, n: listGoods(g, l.mat, l.qty) })).filter((x) => x.n > 0);
+  else if (cv.dest === 'stockade' || cv.dest === 'scorchwell') {
+    // the fen load (Caravans 4: the Scorchwell factor's consignment, sold for his purse) goes up on the Trading Post's book
+    const owner = cv.dest === 'scorchwell' ? SCORCH_CV_REF : CARAVAN_REF;
+    const put = cv.load.map((l) => ({ l, n: listGoods(g, l.mat, l.qty, owner) })).filter((x) => x.n > 0);
     const what = put.map((x) => `${x.n} ${MAT[x.l.mat].name}`).join(' and ');
-    g.say('', `The caravan from ${zn} rolls through the gate${side}.${what ? ` ${what} go up on the Trading Post's book.` : ''}`, 'event', CARAVAN_COLOR);
+    const whose = cv.dest === 'scorchwell' ? ` for ${SCORCH_SHORT}'s factor` : '';
+    g.say('', `The caravan from ${zn} rolls through the gate${side}.${what ? ` ${what} go up on the Trading Post's book${whose}.` : ''}`, 'event', CARAVAN_COLOR);
   } else g.say('', `The caravan from ${zn} rolls through the gate${side}. ${zn} goods are in town.`, 'event', CARAVAN_COLOR);
   const good = cv.goods[cv.slot % cv.goods.length];
   const qty = cv.turned ? 0 : 2 + Math.min(3, cv.zone);
@@ -900,8 +1071,10 @@ function coarseTrip(g: Game, rt: CaravanRuntime, slot: number, cv: Caravan | nul
   const sim = g.sim;
   const zone = cv?.zone ?? slotZone(slot);
   const stock = cv ? cv.dest === 'stockade' : toStockade(g.world, slot);
+  const scorch = cv ? cv.dest === 'scorchwell' : toScorch(g, slot);
+  if (!cv && quietScorch(g, slot)) scorchQuiet(g);
   const level = cv?.level ?? zoneLevel(zone);
-  const zn = stock ? OUTPOST_NAME : ZONES[zone].name;
+  const zn = stock ? OUTPOST_NAME : scorch ? SCORCH_NAME : ZONES[zone].name;
   let guards: AgentState[];
   if (cv) guards = escorts(g).filter((a) => a.hp > 0);
   else {
@@ -945,6 +1118,18 @@ function coarseTrip(g: Game, rt: CaravanRuntime, slot: number, cv: Caravan | nul
     }
     for (const l of cv?.load ?? fenLoad(goods, slotRng(g.s.seed ^ 0x51ed, slot))) listGoods(g, l.mat, l.qty);
   }
+  if (scorch && !turned) {
+    // Caravans 4: a trip still on its way out restocks the factor (its cargo; a missed turn, his shortage) and loads his
+    // glut; the load goes up on the town's book for him
+    if (!cv) scorchQuiet(g);
+    else {
+      if (cv.phase === 'out' || cv.phase === 'muster') {
+        if (cv.cargo) factorRestock(g, cv.cargo.mat, cv.cargo.qty);
+        for (const l of factorGlut(g)) cv.load.push({ mat: l.good, qty: factorConsign(g, l.good, l.n) });
+      }
+      for (const l of cv.load) if (l.qty > 0) listGoods(g, l.mat, l.qty, SCORCH_CV_REF);
+    }
+  }
   if (turned && cv?.sponsor && cv.cargo) sponsorReturned(g, cv.cargo, true);
   // a trip the player was guarding when they stepped away still pays their share
   const share = cv ? playerShare(cv) : 0;
@@ -978,7 +1163,7 @@ export function caravanStories(g: Game, since: number): string[] {
 export function caravanLabel(g: Game, cv: Caravan): string {
   const zn = caravanDest(cv);
   const n = guardsNear(g, cv);
-  const what = cv.phase === 'muster' ? `Mustering for ${zn}` : cv.phase === 'out' ? `Bound for ${zn}` : cv.phase === 'trade' ? (cv.dest === 'stockade' ? `Unloading at ${OUTPOST_SHORT}` : `Trading in ${zn}`) : cv.turned ? 'Turned back' : 'Homeward';
+  const what = cv.phase === 'muster' ? `Mustering for ${zn}` : cv.phase === 'out' ? `Bound for ${zn}` : cv.phase === 'trade' ? (cv.dest === 'stockade' ? `Unloading at ${OUTPOST_SHORT}` : cv.dest === 'scorchwell' ? `Unloading at ${SCORCH_SHORT}` : `Trading in ${zn}`) : cv.turned ? 'Turned back' : 'Homeward';
   return `${what} · Lv ${cv.level} · ${n} guard${n === 1 ? '' : 's'}`;
 }
 
@@ -1195,4 +1380,10 @@ export function sponsorUnsold(g: Game, mat: string, qty: number) {
 /** The player's sponsored goods still on the book (units, by material). */
 export function sponsorOnBook(g: Game): { mat: string; qty: number; price: number }[] {
   return g.s.market.orders.filter((o) => o.owner === SPONSOR_REF && o.side === 'sell').map((o) => ({ mat: o.mat, qty: o.qty, price: o.price }));
+}
+
+/** Caravans 4: seconds until the live wagon's cracked axle is mended (0: rolling, or no crack). */
+export function caravanAxleLeft(g: Game): number {
+  const ax = RUNTIME.get(g)?.cv?.axle;
+  return ax && ax.until > 0 ? Math.max(0, ax.until - g.now) : 0;
 }

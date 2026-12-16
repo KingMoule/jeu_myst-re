@@ -1,7 +1,7 @@
 import { escapeHtml, fmtDuration, fmtNum } from '../core/util';
-import { AMBUSH_COLOR, CARAVAN_COLOR, CARAVAN_HUD_RANGE, CARAVAN_NAME } from '../data/caravans';
+import { AMBUSH_COLOR, AXLE_COLOR, CARAVAN_COLOR, CARAVAN_HUD_RANGE, CARAVAN_NAME } from '../data/caravans';
 import type { Game } from '../game/game';
-import { MIN_SHARE, SPONSOR_SHARE, activeCaravan, caravanDest, caravanTelegraph, cargoChoices, guardsNear, playerShare, sponsorBlock, sponsorCaravan, sponsorFee, sponsorOnBook } from '../game/caravans';
+import { MIN_SHARE, SPONSOR_SHARE, activeCaravan, caravanAxleLeft, caravanDest, caravanTelegraph, cargoChoices, guardsNear, playerShare, sponsorBlock, sponsorCaravan, sponsorFee, sponsorOnBook } from '../game/caravans';
 import { MAT } from '../data/items';
 import { OUTPOST_NAME } from '../data/outpost';
 
@@ -26,12 +26,15 @@ export function updateCaravanHud(g: Game, el: HTMLElement, above: HTMLElement[])
   for (const a of above) if (a.style.display !== 'none') top = Math.max(top, a.offsetTop + a.offsetHeight + 6);
   el.style.top = `${top}px`;
   const where = caravanDest(cv);
-  const what = cv.phase === 'muster' ? `mustering for ${where}` : cv.phase === 'trade' ? (cv.dest === 'stockade' ? `unloading at ${where}` : `trading in ${where}`) : cv.phase === 'back' ? (cv.turned ? 'turned back, homeward' : 'homeward') : `bound for ${where}`;
+  const what = cv.phase === 'muster' ? `mustering for ${where}` : cv.phase === 'trade' ? (cv.dest !== 'far' ? `unloading at ${where}` : `trading in ${where}`) : cv.phase === 'back' ? (cv.turned ? 'turned back, homeward' : 'homeward') : `bound for ${where}`;
   const n = guardsNear(g, cv);
   const pct = Math.round(share * 100);
   const mine = cv.phase === 'muster' && share < MIN_SHARE ? 'walk with it to earn a share' : `your share ${pct}%`;
   const tele = caravanTelegraph(g);
-  const warn = tele
+  const axle = caravanAxleLeft(g);
+  const warn = axle > 0
+    ? `<div class="fs-xs" style="color:${AXLE_COLOR}">Cracked axle! Hold the ring round the wagon: mended in ${Math.ceil(axle)}s.</div>`
+    : tele
     ? `<div class="fs-xs" style="color:${AMBUSH_COLOR}">Ambush ahead! The brush stirs by the road.</div>`
     : cv.phase === 'muster'
       ? `<div class="dim fs-xs">Rolls out in ${fmtDuration(Math.max(0, cv.until - g.now))}</div>`

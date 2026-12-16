@@ -31,7 +31,16 @@ export const CARAVAN_LINES = {
   turn: ['Drovers are turning back! Too many {mobs}.', 'Back to the gate! Keep them off the wheels!', 'We\'re not making {zone} today. Home, and keep together!'],
   /** A guard when the wagon unloads at Sallowmere Stockade's factor (Caravans 2). */
   stockade: ['Wagon\'s at {zone}. The factor\'s already counting crates.', 'Unloading at {zone}. Fen goods going on for the ride home.', 'Made the stockade. Half the job done.'],
+  /** Caravans 4: a guard when the wagon unloads at Scorchwell's Factor's Counter ({zone}: Scorchwell; {mat}: what went on his shelves, or what came off). */
+  scorch: ['Wagon\'s at {zone}. The factor\'s been waiting on that {mat}.', '{zone} at last. Unload the {mat} and let\'s not linger in the heat.', 'Made the redoubt. {mat} off, Reach goods on.'],
+  /** Caravans 4: a guard when the wagon's axle cracks on the road and the drovers stop to mend it. */
+  axle: ['Axle\'s cracked! Ring the wagon, they\'ll smell a stopped cart.', 'We\'re stuck till the drovers mend that axle. Stay close, all of you.', 'Wheel\'s down! Hold the ring!'],
+  /** Caravans 4: a guard when the drovers have the wagon rolling again. */
+  mended: ['Axle\'s mended. Rolling again!', 'Wheel\'s back on. Nobody touched the cargo.'],
 };
+
+/** Caravans 4: the Cracked Axle's ring (ground marks round the stopped wagon) is drawn with the ambush telegraph. */
+export const AXLE_COLOR = '#ffb46a';
 
 /** Caravans 2: how near (tiles) the wagon must be for its banner to show, and the colour of a telegraphed ambush. */
 export const CARAVAN_HUD_RANGE = 45;
