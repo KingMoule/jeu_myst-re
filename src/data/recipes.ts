@@ -158,8 +158,6 @@ for (const T of STONE_TIERS) {
   RECIPES.push({ id: `mason_hone_${T.tier}`, station: 'yard', skill: 'stonewright', level: T.level + 3, xp: Math.round(cut * 2), time: 2.4, inputs: [{ id: T.block, qty: 1 }, { id: T.binder, qty: 1 }], outMat: { id: T.hone, qty: 1 }, name: `Bind a ${T.tier === 1 ? 'fieldstone' : 'slate'} hone` });
 }
 
-export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
-
 /** Item level for crafted gear depends on tier and crafter skill. */
 export function craftedIlvl(tier: number, skillLevel: number): number {
   const base = [0, 4, 18, 33, 48][tier];
@@ -170,3 +168,8 @@ RECIPES.push({ id: 'cook_honeycake', station: 'hearth', skill: 'cooking', level:
 // Homestead 4: the croft's eggs (only the player keeps hens)
 RECIPES.push({ id: 'cook_hearthbake', station: 'hearth', skill: 'cooking', level: 6, xp: 40, time: 2.0, inputs: [{ id: 'croft_egg', qty: 2 }, { id: 'crop_hearthroot', qty: 2 }], outMat: { id: 'food_hearthbake', qty: 1 }, name: 'Bake a hearthroot bake' });
 RECIPES.push({ id: 'brew_waxsalve', station: 'alembic', skill: 'alchemy', level: 6, xp: 26, time: 2.0, inputs: [{ id: 'beeswax', qty: 1 }, { id: 'herb_dawnpetal', qty: 2 }], outMat: { id: 'pot_heal_1', qty: 2 }, name: 'Melt a beeswax salve' });
+// Homestead 5: the coop's feathers (only the player keeps hens), steeped into a quick-handed draught
+RECIPES.push({ id: 'brew_featherlight', station: 'alembic', skill: 'alchemy', level: 16, xp: 60, time: 2.4, inputs: [{ id: 'hen_feather', qty: 3 }, { id: 'herb_mirewort', qty: 1 }], outMat: { id: 'pot_featherlight', qty: 1 }, name: 'Steep a featherlight draught' });
+
+/** Every recipe by id. Built last, so the recipes pushed after the gear tables (Homestead 3-5) are found too. */
+export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

@@ -173,6 +173,9 @@ export const MATERIALS: MaterialDef[] = [
   // Homestead 4: the croft's hen coop (homestead.ts) and what is made from it
   { id: 'croft_egg', name: 'Croft Egg', icon: '🥚', tier: 1, baseValue: 8, color: '#f0e2c4', desc: 'A brown egg from the coop at Thistledown Croft, still warm from the straw.' },
   { id: 'food_hearthbake', name: 'Hearthroot Bake', icon: '🥧', tier: 1, baseValue: 30, heal: 90, color: '#d8a05a', desc: 'Croft eggs beaten over sliced hearthroot and baked in the embers until the top cracks. Restores health.' },
+  // Homestead 5: the coop's by-product (homestead.ts) and the draught steeped from it
+  { id: 'hen_feather', name: 'Hen Feather', icon: '🕊️', tier: 1, baseValue: 5, color: '#c89868', desc: 'A speckled brown feather from the straw of the croft coop. Light enough to float off your palm if you breathe out.' },
+  { id: 'pot_featherlight', name: 'Featherlight Draught', icon: '⚗', tier: 2, baseValue: 48, buff: { stat: 'gatherSpeed', value: 20, dur: 600 }, color: '#e8d6b8', desc: 'Down steeped in mirewort water until it drifts off the spoon. For ten minutes your hands weigh nothing, and every harvest comes quicker.' },
   // Stonewright (data/stonewright.ts): raw stone from the crags, blocks dressed square, hones bound for an edge
   { id: 'st_fieldstone', name: 'Fieldstone', icon: '🌑', tier: 1, baseValue: 3, color: '#a8a08e', desc: 'A grey lump prised off a Greenwood crag, lichen still on one side. Two dress into a block.' },
   { id: 'st_fenslate', name: 'Fenslate', icon: '🌑', tier: 2, baseValue: 9, color: '#5e6a6a', desc: 'Dark slate that splits in sheets along the grain. The Mirefen crags weep it.' },

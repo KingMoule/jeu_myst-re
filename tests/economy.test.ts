@@ -17,7 +17,7 @@ const sum = (r: Record<string, number>) => Object.values(r).reduce((s, v) => s +
 // Materials that legitimately never trade during offline catch-up (rifts now also happen coarsely offline).
 // seeds are bought from General Goods and planted by the player; adventurers tend the commons rows without them;
 // the old-realm ruins' relic (ruins.ts) and its draught are found and brewed live only
-const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven' || ['honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake'].includes(m.id)).map((m) => m.id));
+const LIVE_ONLY = new Set<string>(MATERIALS.filter((m) => m.id.startsWith('seed_') || m.id === 'ruin_relic' || m.id === 'pot_graven' || ['honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight'].includes(m.id)).map((m) => m.id));
 // (and the slate block: a Stonewright 15+ mason dresses it, and the one binding hones from it is often the same hand)
 const SLOW_LEATHER = new Set(['leather_smoke', 'leather_rime', 'blk_slate']);
 

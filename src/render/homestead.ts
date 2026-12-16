@@ -8,10 +8,10 @@
  */
 import { hash2 } from '../core/rng';
 import { CROP } from '../data/crops';
-import { COOP_SPOT, GARDEN_BEDS, HIVE_SPOT, STRUCT, STRUCTS, type HomeStructId, type TrophyId } from '../data/homestead';
+import { COOP_SPOT, DECOR_PADS, GARDEN_BEDS, HIVE_SPOT, STRUCT, STRUCTS, UPGRADE, type HomeStructId, type TrophyId } from '../data/homestead';
 import type { Game } from '../game/game';
 import { growthStage } from '../game/farming';
-import { GUEST_SPOT, croftGuest, mountedTrophies, readyCount } from '../game/homestead';
+import { GUEST_SPOT, croftGuest, decorSpots, hasUpgrade, mountedTrophies, readyCount } from '../game/homestead';
 import { MAT } from '../data/items';
 import { CURIO_IDS } from '../data/lore';
 import { CROFT_GATE, type CroftSite, type Station } from '../game/world';
@@ -376,6 +376,203 @@ export function woodpileRows(): string[] {
   put(g, 13, 4, 'H');
   put(g, 14, 4, 'S');
   return out(g);
+}
+
+// ------------------------------------------------------------------ Homestead 5: decorations and croft upgrades
+
+/** Their own palette (the croft's, plus a few symbols: the croft's letters are all taken by the trophies and curios). */
+const DPAL: Record<string, string> = {
+  ...PAL,
+  '@': '#b09868', // sacking
+  $: '#86704a',
+  '+': '#e6cfa4', // hen feather, light and dark bars
+  '=': '#9a6a40',
+  '!': '#f2d36b', // dawnpetal
+  '?': '#fff2b8',
+  '~': '#5aa0d8', // water
+  '^': '#b8e4ff',
+  '*': '#fff4c0', // a candle flame
+  ',': '#8a8470', // unlit glass
+  ';': '#6a4a30', // a wren
+};
+const dspr = (key: string, rows: () => string[]) => fromMatrix(`croft:dec:${key}`, rows, DPAL);
+
+/** The Dawnpetal Tub: half a staved barrel, iron-hooped, heaped with dawnpetals. */
+export function tubRows(): string[] {
+  const g = grid(12, 13);
+  for (let y = 6; y < 13; y++) for (let x = y < 8 ? 0 : 1; x < (y < 8 ? 12 : 11); x++) put(g, x, y, x % 3 === 2 ? 'l' : 'L');
+  // two iron hoops
+  for (let x = 0; x < 12; x++) put(g, x, 7, 'H');
+  for (let x = 1; x < 11; x++) put(g, x, 11, 'H');
+  box(g, 1, 6, 10, 1, 'd');
+  // leaves and flowers heaped over the rim
+  for (const [x, y] of [[2, 4], [4, 3], [7, 3], [9, 4], [3, 5], [6, 5], [8, 5], [1, 5], [10, 5]] as const) ((put(g, x, y, 'B')), put(g, x, y + 1, 'b'));
+  // the dawnpetals: yellow heads with a dark eye, a few catching the light
+  [[2, 2], [5, 1], [8, 1], [10, 3], [3, 4], [6, 3], [9, 4], [0, 4]].forEach(([x, y], i) => {
+    put(g, x, y, '!');
+    put(g, x + 1, y, i % 3 ? 'g' : '!');
+    put(g, x, y - 1, i % 3 ? '!' : '?');
+    put(g, x + 1, y - 1, '!');
+  });
+  return out(g);
+}
+
+/** The Rag Warden: a scarecrow of sacking on a split pole, arms on a crossbar, a crest of hen feathers in its hat. */
+export function wardenRows(): string[] {
+  const g = grid(16, 27);
+  for (let y = 9; y < 27; y++) ((put(g, 7, y, 'O')), put(g, 8, y, 'o'));
+  for (let x = 1; x < 15; x++) put(g, x, 12, 'W');
+  // the coat: sacking over the pole, a ragged hem, sleeves hanging off the crossbar
+  for (let y = 11; y < 21; y++) for (let x = 4; x < 12; x++) put(g, x, y, (x + y) % 5 ? '@' : '$');
+  for (let x = 4; x < 12; x += 2) put(g, x, 21, '@');
+  for (const x0 of [1, 12]) for (let y = 13; y < 16; y++) for (let x = x0; x < x0 + 3; x++) put(g, x, y, y === 15 && (x & 1) ? 'h' : '$');
+  box(g, 6, 13, 4, 1, 'H'); // a rope belt
+  put(g, 6, 14, 'h');
+  // the head: a stuffed sack, stitched eyes and mouth, straw at the neck
+  box(g, 5, 4, 6, 6, '@');
+  put(g, 6, 6, 'k');
+  put(g, 9, 6, 'k');
+  for (let x = 6; x < 10; x++) put(g, x, 8, x & 1 ? 'k' : '$');
+  for (let x = 5; x < 11; x += 2) put(g, x, 10, 'h');
+  // the hat: a wide brim, a crown, and the feather crest stuck in its band
+  for (let x = 3; x < 13; x++) put(g, x, 4, 'd');
+  box(g, 5, 1, 6, 3, 'D');
+  for (let x = 5; x < 11; x++) put(g, x, 3, 'K');
+  for (let i = 0; i < 4; i++) ((put(g, 10 + (i >> 1), 3 - i, i & 1 ? '=' : '+')), put(g, 11 + (i >> 1), 3 - i, '+'));
+  put(g, 12, 0, '=');
+  return out(g);
+}
+
+/** The Feather Whirligig: a hub on a tall pole, four vanes fletched with hen feathers (two frames: a quarter turn apart). */
+export function whirligigRows(frame: number): string[] {
+  const g = grid(15, 30);
+  for (let y = 9; y < 30; y++) ((put(g, 7, y, 'O')), y % 6 === 0 && put(g, 6, y, 'o'));
+  box(g, 6, 6, 3, 3, 'H');
+  put(g, 7, 7, 'G');
+  const vane = (x: number, y: number, dx: number, dy: number) => {
+    for (let k = 1; k <= 5; k++) {
+      const px = x + dx * k;
+      const py = y + dy * k;
+      put(g, px, py, k % 2 ? '+' : '=');
+      // the feather's breadth, on one side of its shaft
+      put(g, px + (dy ? 1 : 0), py + (dx ? 1 : 0), k > 1 ? '+' : '=');
+    }
+  };
+  if (frame & 1) {
+    vane(7, 7, -1, -1);
+    vane(7, 7, 1, -1);
+    vane(7, 7, -1, 1);
+    vane(7, 7, 1, 1);
+  } else {
+    vane(7, 7, -1, 0);
+    vane(7, 7, 1, 0);
+    vane(7, 7, 0, -1);
+    vane(7, 7, 0, 1);
+  }
+  return out(g);
+}
+
+/** The Waxlight Post: an oak post, an iron arm, a lantern hung from it with a beeswax candle (lit after dusk). */
+export function lanternRows(lit: boolean): string[] {
+  const g = grid(12, 30);
+  for (let y = 4; y < 30; y++) ((put(g, 2, y, 'L')), put(g, 3, y, 'l'));
+  box(g, 1, 3, 4, 1, 'O');
+  for (let x = 3; x < 10; x++) put(g, x, 5, 'H');
+  put(g, 8, 6, 'H');
+  // the lantern: an iron frame, a little roof, glass round the candle
+  box(g, 6, 7, 5, 1, 'H');
+  box(g, 6, 8, 5, 7, 'H');
+  box(g, 7, 9, 3, 5, lit ? 'G' : ',');
+  put(g, 8, 12, 'x');
+  put(g, 8, 13, 'x');
+  if (lit) ((put(g, 8, 10, '*')), put(g, 8, 11, 'e'));
+  box(g, 7, 15, 3, 1, 'H');
+  return out(g);
+}
+
+/** The Wren Basin: a dressed-stone bowl of rainwater on a pedestal, a wren on its rim. */
+export function basinRows(): string[] {
+  const g = grid(16, 15);
+  box(g, 4, 13, 8, 2, 'S');
+  for (let x = 4; x < 12; x += 3) put(g, x, 14, 's');
+  stones(g, 6, 8, 4, 5);
+  for (let x = 1; x < 15; x++) put(g, x, 4, 'S');
+  for (let x = 1; x < 15; x++) put(g, x, 5, x < 2 || x > 12 ? 'S' : x % 5 === 1 ? '^' : '~');
+  for (let x = 2; x < 14; x++) put(g, x, 6, 's');
+  for (let x = 4; x < 12; x++) put(g, x, 7, 's');
+  // the wren: cocked tail, round brown body, a dark beak
+  box(g, 11, 2, 3, 2, ';');
+  put(g, 14, 1, ';');
+  put(g, 14, 0, ';');
+  put(g, 10, 2, 'k');
+  put(g, 12, 2, 'h');
+  return out(g);
+}
+
+/** A run of wattle hurdle (the hen run's sides): two stakes and withies woven between them, a tile long. */
+export function wattleRows(): string[] {
+  const g = grid(16, 7);
+  for (let y = 1; y < 7; y++) for (let x = 1; x < 15; x++) put(g, x, y, (x + y * 2) % 4 < 2 ? 'L' : 'l');
+  for (let y = 0; y < 7; y++) ((put(g, 0, y, 'O')), put(g, 15, y, 'o'));
+  return out(g);
+}
+
+/** A speckled hen, pecking (two frames). */
+export function henRows(frame: number): string[] {
+  const g = grid(8, 6);
+  const down = frame & 1;
+  box(g, 0, 2, 5, 3, 'x');
+  put(g, 1, 3, 'Y');
+  put(g, 3, 2, 'Y');
+  put(g, 0, 1, 'x');
+  box(g, 5, down ? 3 : 1, 2, 2, 'x');
+  put(g, 5, down ? 2 : 0, 'C');
+  put(g, 7, down ? 4 : 2, 'c');
+  put(g, 2, 5, 'c');
+  put(g, 4, 5, 'c');
+  return out(g);
+}
+
+/** The Rain Cistern: a round tank of dressed stone, a plank lid, the down-pipe from the roofs and a spout at the front. */
+export function cisternRows(): string[] {
+  const g = grid(16, 18);
+  stones(g, 1, 7, 14, 11);
+  for (let x = 0; x < 16; x++) put(g, x, 7, 's');
+  box(g, 2, 5, 12, 2, 'W');
+  for (let x = 2; x < 14; x += 4) put(g, x, 5, 'w');
+  // the down-pipe from the roofs into the lid
+  for (let y = 0; y < 6; y++) put(g, 12, y, 'w');
+  for (let x = 12; x < 16; x++) put(g, x, 0, 'w');
+  // the spout and a drip
+  box(g, 7, 12, 3, 1, 'H');
+  put(g, 9, 13, '~');
+  put(g, 9, 15, '^');
+  return out(g);
+}
+
+export const tubSprite = () => dspr('tub', tubRows);
+export const wardenSprite = () => dspr('warden', wardenRows);
+export const whirligigSprite = (f: number) => dspr(`whirl:${f & 1}`, () => whirligigRows(f & 1));
+export const lanternSprite = (lit: boolean) => dspr(`lantern:${+lit}`, () => lanternRows(lit));
+export const basinSprite = () => dspr('basin', basinRows);
+export const wattleSprite = () => dspr('wattle', wattleRows);
+export const henSprite = (f: number) => dspr(`hen:${f & 1}`, () => henRows(f & 1));
+export const cisternSprite = () => dspr('cistern', cisternRows);
+/** A decoration's sprite and its voxel depth (frame: the whirligig's turn; lit: the lantern after dusk). */
+export function decorSprite(id: string, frame: number, lit: boolean): { spr: HTMLCanvasElement; vox: VoxelOpts } | null {
+  switch (id) {
+    case 'tub':
+      return { spr: tubSprite(), vox: { maxHalf: 5 } };
+    case 'warden':
+      return { spr: wardenSprite(), vox: { maxHalf: 2 } };
+    case 'whirligig':
+      return { spr: whirligigSprite(frame), vox: { maxHalf: 1, flat: true } };
+    case 'lantern':
+      return { spr: lanternSprite(lit), vox: { maxHalf: 2 } };
+    case 'basin':
+      return { spr: basinSprite(), vox: { maxHalf: 6 } };
+  }
+  return null;
 }
 
 // ------------------------------------------------------------------ the storehouse
@@ -883,6 +1080,49 @@ export function croftDrawables(g: Game, host: CroftHost, inView: (x: number, y: 
       },
     });
   }
+  // ---- Homestead 5: the croft upgrades (the hen run beside the coop, the cistern in the back nook) and the decorations
+  if (hasUpgrade(h, 'henrun')) {
+    const sp = UPGRADE.henrun.spot;
+    const rx = c.bx + sp.x + 0.5;
+    const ry = c.by + sp.y;
+    const ws = wattleSprite();
+    out.push({ y: ry + 0.12, f: () => host.draw(ws, rx, ry + 0.12, RAIL_VOX) });
+    if (three)
+      for (const sx of [rx - 0.47, rx + 0.47]) out.push({ y: ry + 0.5, f: () => host.turned(ws, sx, ry + 0.5, RAIL_VOX) });
+    const hf = Math.floor(host.t * 2);
+    out.push({ y: ry + 0.45, f: () => host.draw(henSprite(hf), rx - 0.2, ry + 0.45, { maxHalf: 2 }) });
+    out.push({ y: ry + 0.7, f: () => host.draw(henSprite(hf + 1), rx + 0.18, ry + 0.7, { maxHalf: 2 }) });
+    out.push({ y: ry + 0.92, f: () => host.draw(ws, rx, ry + 0.92, RAIL_VOX) });
+  }
+  if (hasUpgrade(h, 'cistern')) {
+    const sp = UPGRADE.cistern.spot;
+    const tx = c.bx + sp.x + 0.5;
+    const ty = c.by + sp.y + 0.85;
+    const cs = cisternSprite();
+    out.push({
+      y: ty,
+      f: () => {
+        host.shadow(tx, ty - 0.1, 0.45);
+        host.draw(cs, tx, ty, { maxHalf: 6 });
+      },
+    });
+  }
+  const lit = host.night > 0.05;
+  decorSpots(h).forEach((d, i) => {
+    if (!d) return;
+    const look = decorSprite(d.id, Math.floor(host.t * 4), lit);
+    if (!look) return;
+    const dx = c.bx + DECOR_PADS[i].x + 0.5;
+    const dy = c.by + DECOR_PADS[i].y + 0.8;
+    out.push({
+      y: dy,
+      f: () => {
+        host.shadow(dx, dy - 0.1, 0.32);
+        host.draw(look.spr, dx, dy, look.vox);
+      },
+    });
+    if (d.id === 'lantern' && lit) host.light(dx + 0.2, dy, 1.3, host.night, false);
+  });
   const guest = croftGuest(g);
   if (guest) {
     const by = c.by + GUEST_SPOT.y + 0.75;
