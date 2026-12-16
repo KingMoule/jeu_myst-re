@@ -202,7 +202,8 @@ function siteClear(w: World, decor: Map<number, string>, x: number, y: number, z
   if (w.camps.some((cp) => Math.hypot(cp.x - x, cp.y - y) < 12)) return false;
   if (w.places.some((p) => Math.hypot(p.x - x, p.y - y) < 8)) return false;
   if ([...w.rings, ...w.ruins].some((p) => Math.hypot(p.x - x, p.y - y) < 7)) return false;
-  if (w.stations.some((st) => st.id !== 'homestead' && nearRect(st.bx, st.by, st.w, st.h, 6))) return false;
+  // (the Mason's Yard, placed last, keeps only a 2-tile margin: the realm's other campsites stay where they were)
+  if (w.stations.some((st) => st.id !== 'homestead' && nearRect(st.bx, st.by, st.w, st.h, st.id === 'yard' ? 2 : 6))) return false;
   const o = w.outpost;
   if (o && nearRect(o.bx, o.by, o.w, o.h, 6)) return false;
   const cr = w.croft;

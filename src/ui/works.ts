@@ -16,7 +16,7 @@ export function worksHtml(g: Game): string {
     const plq = plaque(g.s, w.id, p.course < 0 ? w.courses.length - 1 : p.course)
       .map(([n, k]) => `${escapeHtml(n)} ${k}`)
       .join(' · ');
-    return `<div class="recipe" style="display:block"><div class="row"><span class="ic">🪨</span><b>${w.name}</b><span class="spacer"></span><button data-lay="${w.id}" ${have > 0 && p.course >= 0 ? '' : 'disabled'}>Lay ${have || ''}</button></div>
+    return `<div class="recipe" style="display:block"><div class="row"><span class="ic">🧱</span><b>${w.name}</b><span class="spacer"></span><button data-lay="${w.id}" ${have > 0 && p.course >= 0 ? '' : 'disabled'}>Lay ${have || ''}</button></div>
       <div class="fs-xs">${course} <span class="dim">· ${p.done ? effectLine(w, p.done) : 'no course stands yet'}</span></div>
       <div style="height:5px;background:#2a2620;border-radius:3px;margin:3px 0"><div style="height:5px;width:${pct}%;background:#c8b890;border-radius:3px"></div></div>
       <div class="dim fs-xs">${plq ? `Plaque: ${plq}` : 'No marks on the plaque yet.'} · Yours: ${mine} of ${p.laid}/${workTotal(w)}</div></div>`;

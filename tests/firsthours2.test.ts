@@ -331,7 +331,7 @@ describe('First hours 2: goals', () => {
     }
     expect(currentGoal(done)).toBeUndefined();
     // (Gathering 2's lore goal follows the planks: thirty harvests of one kind)
-    expect(path.slice(0, 15)).toEqual(['chop', 'slime', 'post', 'sell', 'plank', 'lore', 'fish', 'cook', 'lookout', 'cache', 'seeds', 'snare', 'herbs', 'brew', 'quaff']);
+    expect(path.slice(0, 15)).toEqual(['chop', 'slime', 'post', 'sell', 'plank', 'lore', 'firstcourse', 'fish', 'cook', 'lookout', 'cache', 'seeds', 'snare', 'herbs', 'brew']);
     expect(path.indexOf('cairn')).toBe(path.indexOf('quaff') + 1);
     expect(path.indexOf('rootgrubber')).toBe(path.indexOf('smelt') + 1);
     expect(path.indexOf('stair')).toBe(path.indexOf('repair') + 1);
@@ -376,7 +376,7 @@ describe('First hours 2: goals', () => {
     // the panel now points the veteran at the new places (after Gathering 2's lore goal, slotted after the planks:
     // lore is not counted back from old harvests)
     expect(currentGoal(g.p.goalsDone)?.id).toBe('lore');
-    expect(currentGoal([...g.p.goalsDone, 'lore'])?.id).toBe('lookout');
+    expect(currentGoal([...g.p.goalsDone, 'lore'])?.id).toBe('firstcourse');
   });
 
   it('a sale (vendor or market) counts for the sell goal', () => {
