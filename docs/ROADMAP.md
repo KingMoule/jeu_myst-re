@@ -362,9 +362,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   scripts/catchupcount.ts counts catch-up volume.
 - [ ] QA 1034 follow-ups: a well-proximity heal test (restMul near the Steaming Well and actual regen); a diag of how
   often the factor purse hits its cap in long play.
-- [ ] Perf 4d: trades (~149k) and ~40k trade visits now dominate catch-up (onTrade, bonds, merchants ~0.9 s): fewer,
+- [x] Perf 4d (v0.156.2, pure bookkeeping cuts; visit batching reverted): trades (~149k) and ~40k trade visits now dominate catch-up (onTrade, bonds, merchants ~0.9 s): fewer,
   larger offline visits or cheaper bond updates; batch gear crafts' xp/wear bookkeeping; an opt-in pinned-hash check
   for pure optimisations; watch merged bids expiring on the old order's age in balance runs.
+- [ ] Perf 4e: the rest of offline trading is per visit (belief drift over 141 goods, the needs list,
+  `craftInputWants`): visit-volume cuts need compensation (bigger stock-ups, heavier drift) checked by diag on several
+  seeds; batch gear crafts' xp/wear in `abstractAct` (2.7 s); count merged bids expiring on the old order's age.
 - [ ] Gathering 4 / Perf 4b: catch-up is still ~4 s in simhash (goal ≤3.7 s): the cost is the volume of trading and
   crafting, not per-material loops: profile the offline trade/craft steps themselves. Three of the new curios had no
   trades in a diag run (rich adventurers' wanted-curio bids on rare ones may sit forever: cap their age).
