@@ -337,7 +337,11 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #chat .tabs button { min-height: 40px; padding: 0 var(--sp-5); font-size: var(--fs-md); }
   #ctx div { padding: 11px 14px; font-size: 14px; }
   input, select, textarea { font-size: 16px; }
-  input[type=checkbox] { width: 20px; height: 20px; vertical-align: -4px; margin-right: var(--sp-2); }
+  input[type=checkbox], input[type=radio] { width: 20px; height: 20px; vertical-align: -4px; margin-right: var(--sp-2); }
+  /* a radio row (report kind, choices) is tapped as a whole line: finger-high, text beside a finger-sized dot */
+  .modal label.row:has(input[type=radio]) { display: flex; align-items: center; min-height: var(--hit); padding: 0; margin: 0 !important; }
+  .modal label.row input[type=radio] { flex: none; }
+  .modal .fs-xs { font-size: var(--fs-sm); line-height: 1.4; }
   input[type=range] { height: 28px; }
   .modal label { display: inline-block; padding: var(--sp-2) 0; }
   .cell:hover { border-color: #3a2c1c; }
