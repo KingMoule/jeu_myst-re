@@ -17,6 +17,7 @@ import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type Stats } from './state';
 import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type PlaceSite, type Station, type Warren } from './world';
 import { Sim } from './sim';
+import { roadMul } from './works';
 import { History } from './history';
 import { GOALS } from './goals';
 import { allyGoldCut, allyKilled, allyPos, hurtAlly } from './delveallies';
@@ -1548,7 +1549,7 @@ export class Game {
   private updatePlayer(dt: number) {
     const p = this.p;
     // (held fast by a snagroot's roots, or wading through a mossweaver's web: behaviors.ts moveMul)
-    const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1) * powerMoveMul(this) * moveMul(this, 'player', p.x, p.y);
+    const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1) * powerMoveMul(this) * moveMul(this, 'player', p.x, p.y) * roadMul(this, p.x, p.y);
     this.moving = false;
     if (this.keys.x || this.keys.y) {
       const l = Math.hypot(this.keys.x, this.keys.y);

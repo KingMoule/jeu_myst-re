@@ -3,7 +3,7 @@ import { TALISMANS } from './talismans';
 import { STONE_TIERS } from './stonewright';
 import { CURE_YIELD, LEATHER_PATTERNS, LEATHER_TIERS, PACKS, curingXp } from './leather';
 
-export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge' | 'tannery';
+export type StationId = 'forge' | 'hearth' | 'workbench' | 'alembic' | 'lodge' | 'tannery' | 'yard';
 
 export interface Recipe {
   id: string;
@@ -23,7 +23,7 @@ export interface Recipe {
   patron?: string;
 }
 
-export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic', lodge: 'Trophy Lodge', tannery: 'Tannery' };
+export const STATION_NAMES: Record<StationId, string> = { forge: 'Forge', hearth: 'Hearth', workbench: 'Workbench', alembic: 'Alembic', lodge: 'Trophy Lodge', tannery: 'Tannery', yard: "Mason's Yard" };
 
 const TIERS = [
   { t: 1, lvl: 1, ore: 'ore_copper', bar: 'bar_copper', log: 'log_pine', plank: 'plank_pine', fish: 'fish_minnow', food: 'food_minnow', metal: 'Copper', wood: 'Pine' },
@@ -154,8 +154,8 @@ RECIPES.push({ id: 'brew_scutehide', station: 'alembic', skill: 'alchemy', level
 // the Mason's Yard stands (the recipe ids stay; only the station moves).
 for (const T of STONE_TIERS) {
   const cut = [14, 36][T.tier - 1];
-  RECIPES.push({ id: `mason_block_${T.tier}`, station: 'workbench', skill: 'stonewright', level: T.level, xp: Math.round(cut * 1.5), time: 2.0, inputs: [{ id: T.raw, qty: 2 }], outMat: { id: T.block, qty: 1 }, name: `Dress a ${T.tier === 1 ? 'fieldstone' : 'slate'} block` });
-  RECIPES.push({ id: `mason_hone_${T.tier}`, station: 'workbench', skill: 'stonewright', level: T.level + 3, xp: Math.round(cut * 2), time: 2.4, inputs: [{ id: T.block, qty: 1 }, { id: T.binder, qty: 1 }], outMat: { id: T.hone, qty: 1 }, name: `Bind a ${T.tier === 1 ? 'fieldstone' : 'slate'} hone` });
+  RECIPES.push({ id: `mason_block_${T.tier}`, station: 'yard', skill: 'stonewright', level: T.level, xp: Math.round(cut * 1.5), time: 2.0, inputs: [{ id: T.raw, qty: 2 }], outMat: { id: T.block, qty: 1 }, name: `Dress a ${T.tier === 1 ? 'fieldstone' : 'slate'} block` });
+  RECIPES.push({ id: `mason_hone_${T.tier}`, station: 'yard', skill: 'stonewright', level: T.level + 3, xp: Math.round(cut * 2), time: 2.4, inputs: [{ id: T.block, qty: 1 }, { id: T.binder, qty: 1 }], outMat: { id: T.hone, qty: 1 }, name: `Bind a ${T.tier === 1 ? 'fieldstone' : 'slate'} hone` });
 }
 
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

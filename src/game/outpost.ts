@@ -6,6 +6,7 @@ import { ensurePorts, type PortSave } from './factor';
 import type { Game } from './game';
 import type { MarkerSpot } from './goalmarker';
 import { free } from './hunters';
+import { footingRest } from './works';
 import type { AgentState, GameState } from './state';
 import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type OutpostSite, type Spawner, type World } from './world';
 
@@ -109,7 +110,7 @@ export function outpostSpots(w: World): MarkerSpot[] {
 export function restMul(g: Game): number {
   const o = site(g);
   if (!o) return 1;
-  if (dist(g.p.x, g.p.y, o.fx + 0.5, o.fy + 0.5) <= REST_RANGE) return REST_MUL;
+  if (dist(g.p.x, g.p.y, o.fx + 0.5, o.fy + 0.5) <= REST_RANGE) return footingRest(g.s, REST_MUL);
   const well = wellOf(g.world);
   return well && dist(g.p.x, g.p.y, well.x, well.y) <= REST_RANGE ? REST_MUL : 1;
 }

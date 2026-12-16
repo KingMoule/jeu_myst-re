@@ -500,6 +500,11 @@ export class World {
     // 26. Outpost 2: Scorchwell Redoubt, a walled camp out in the Ashen Reach at the end of its own road spur, by step
     // 16's rules (no RNG; placed last: nothing above moves but the few haunts at its walls, which step a little off)
     this.placeOutpost(SCORCH_SPEC);
+    // 27. Stonewright 2: the Mason's Yard, on open ground just outside the east gate, by the Trophy Lodge's rules (no
+    // RNG; placed last: nothing above moves)
+    // (the east is thick with haunts: the yard settles for less room from them before it settles for another side)
+    const yard = (haunt: number, maxD = 12) => this.placeHouseOut('yard', "Mason's Yard", TOWN_X + TOWN_R + 5, TOWN_Y - 7, haunt, maxD, 6);
+    if (!yard(3) && !yard(2) && !yard(1) && !yard(2, 24) && !yard(1, 24)) yard(1, Infinity);
   }
 
   /** A road or bridge tile within `r` (Chebyshev) of (x, y)? Crags keep off the roadsides, where the campsites are. */
@@ -1479,6 +1484,14 @@ export class World {
    * town if the west is crowded). Solid; entered from below.
    */
   private placeLodge() {
+    this.placeHouseOut('lodge', 'Trophy Lodge', TOWN_X - TOWN_R - 5, TOWN_Y - 4);
+  }
+
+  /**
+   * A house of the wilds just outside the walls (the Trophy Lodge's rules, placeLodge): the nearest open 4x3 patch of the
+   * Greenwood to (tx, ty) by them. Solid; entered from below. Nothing happens when no patch fits.
+   */
+  private placeHouseOut(id: 'lodge' | 'yard', name: string, tx: number, ty: number, haunt = 3, maxD = Infinity, room = 9): boolean {
     const W = 4;
     const H = 3;
     const decorAt = new Set(this.decor.map((d) => this.idx(d.x, d.y)));
@@ -1507,21 +1520,19 @@ export class World {
           if (this.stations.some((s) => x >= s.bx - 1 && x <= s.bx + s.w && y >= s.by - 1 && y <= s.by + s.h)) return false;
         }
       // monsters keep their distance: a spawner or a camp at the door would make the bench a battlefield
-      if (this.spawners.some((s) => s.x >= bx - 3 && s.x <= bx + W + 2 && s.y >= by - 3 && s.y <= by + H + 2)) return false;
+      if (this.spawners.some((s) => s.x >= bx - haunt && s.x <= bx + W + haunt - 1 && s.y >= by - haunt && s.y <= by + H + haunt - 1)) return false;
       if (this.camps.some((c) => Math.hypot(c.x - bx, c.y - by) < 12)) return false;
       // the Greenwood places near town (a lookout, a cairn, a stump, a den) and the Hollow Stair's dig site keep their ground
-      if (this.places.some((p) => Math.hypot(p.x - (bx + W / 2), p.y - (by + H / 2)) < 9)) return false;
-      if (Math.abs(bx + W / 2 - (TOWN_X + TOWN_R + 6)) <= 9 && Math.abs(by + H / 2 - (TOWN_Y + 4)) <= 9) return false;
+      if (this.places.some((p) => Math.hypot(p.x - (bx + W / 2), p.y - (by + H / 2)) < room)) return false;
+      if (Math.abs(bx + W / 2 - (TOWN_X + TOWN_R + 6)) <= room && Math.abs(by + H / 2 - (TOWN_Y + 4)) <= room) return false;
       return ![...this.rings, ...this.ruins].some((c) => Math.hypot(c.x - bx, c.y - by) < 8);
     };
-    const tx = TOWN_X - TOWN_R - 5;
-    const ty = TOWN_Y - 4;
     const cands: [number, number, number][] = [];
     for (let by = TOWN_Y - TOWN_R - 14; by <= TOWN_Y + TOWN_R + 12; by++)
       for (let bx = TOWN_X - TOWN_R - 16; bx <= TOWN_X + TOWN_R + 12; bx++) cands.push([bx, by, Math.hypot(bx + W / 2 - tx, by + H / 2 - ty)]);
     cands.sort((a, b) => a[2] - b[2]);
-    const c = cands.find(([bx, by]) => ok(bx, by));
-    if (!c) return;
+    const c = cands.find(([bx, by, d]) => d <= maxD && ok(bx, by));
+    if (!c) return false;
     const [bx, by] = c;
     this.decor = this.decor.filter((d) => !(d.x >= bx - 1 && d.x <= bx + W && d.y >= by - 1 && d.y <= by + H));
     for (let y = by - 1; y <= by + H; y++)
@@ -1531,7 +1542,8 @@ export class World {
         if (inside) this.solid[i] = 1;
         else ((this.solid[i] = 0), (this.reach[i] = 1));
       }
-    this.stations.push({ id: 'lodge', name: 'Trophy Lodge', bx, by, w: W, h: H, x: bx + Math.floor(W / 2), y: by + H });
+    this.stations.push({ id, name, bx, by, w: W, h: H, x: bx + Math.floor(W / 2), y: by + H });
+    return true;
   }
 
   /** Is (x, y) open ground for a landmark piece: walkable, reachable, in zone `z`, off the roads and clear of the rest? */
