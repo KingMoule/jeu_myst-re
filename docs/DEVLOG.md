@@ -1857,7 +1857,7 @@
   bake and beeswax salve could not be crafted; it is now built last.
 - Optional save fields repaired on load (no save bump). Simhash changed (the new recipe enters alchemists' recipe
   lists). tests/homestead5.test.ts (15). QA: PASS (old saves, clock moved both ways, ledger sinks, shots 3D/2D/phone).
-## vNEXT — 2026-12-16 — Tech: save diet, the save stops growing with the realm's age (local session, engine-programmer subagent)
+## v0.160.1 — 2026-12-16 — Tech: save diet, the save stops growing with the realm's age (local session, engine-programmer subagent)
 - Follow-up of v0.159.1 (saves had stopped once two copies passed the browser's storage cap). `market.ts`: each
   material's price history keeps the last 2 h of trades (the furthest any average reads), at least the 80 the
   sparkline draws, at most the old 400. `history.ts`: snapshots every 10 min for 6 h, then hourly, then every 6 h after

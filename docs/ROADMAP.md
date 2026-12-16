@@ -8,7 +8,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   the browser's ~10 MiB local-storage cap, `setItem` threw, `saveGame` only logged it: every later save failed
   silently, so a reload went back to the frozen save. Fix: packed saves (half the room), the backup gives way when
   space is short, a failed save warns the player (toast) and lands in the play data. tests/savespace.test.ts.
-- [x] vNEXT — Save diet (engine-programmer): price history keeps what is read (2 h, at least 80 trades), economy
+- [x] v0.160.1 — Save diet (engine-programmer): price history keeps what is read (2 h, at least 80 trades), economy
   snapshots thin with age (100 kept, about a week of charts, flows folded forward), beliefs and snapshot prices saved
   as number lists. A 6-day realm 3.09 -> 1.37 M chars (packed 1.54 -> 0.68 M); a 30-day realm flat at 0.65 M packed.
   Behaviour identical (`simhash --core` equals main). New: `scripts/savesize.ts`, `simhash --core/--away/--live`.
