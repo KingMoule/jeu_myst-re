@@ -14,10 +14,6 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (keep what charts and `avgPrice` windows read), consider gzip (`CompressionStream`) for the periodic autosave
   (keep a synchronous path for unload), and add a test that a 30-day realm's packed save stays under ~2 M units.
   Simhash may change only if behaviour reads the thinned data: explain it.
-- [ ] Scale 1 (docs/SCALING.md phase 0, engine-programmer): saves in IndexedDB with gzip (`CompressionStream`); the
-  packed local-storage copy stays as the synchronous unload path and the fallback; old saves move over on load.
-- [ ] Scale 2 (phase 0, engine-programmer): catch-up by cohorts for long absences, time-budgeted, in a Web Worker
-  (target: a week away with 1000 adventurers under 10 s); same outcomes on average (test against the current path).
 - [ ] Scale 3 (phase 0, engine-programmer + qa-tester): budget tests (live update with 1000 adventurers, 24 h
   catch-up with 500, a 30-day save's packed size), and a test that `src/game` stays DOM-free (storage behind an
   adapter). `REALM_CAP` rises only when every budget passes.
@@ -28,6 +24,20 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   `expected 2 to be 1` on CI. Its stub `g.r.chance = (p) => p === 0.25` also says yes to any other 25 % roll in the
   harvest (gather yield + lore `yieldPct`, set powers, the season's rolls...): find which one reaches 0.25 on CI (order
   or worker dependent state?) and pin the test so it only answers Light Touch's roll.
+- [ ] **Home server S1** (owner said go, 2026-12-16; plan: docs/SERVER.md; after Scale 3 and the FIRST item ship):
+  `server/` (Node, `vite build --ssr`, `ws` only), serves the client build + `/api` + `/ws`; invite keys; player realms
+  stored on the server (gzip files, versions kept, nightly backup); client server-mode storage adapter; reports and
+  play data to the server, forwarded as encoded GitHub issues; `/status`; pull-based updater with rollback;
+  `server/setup` for Windows and Linux. Tests: an in-process server (save, load, stale-write refusal, bad key, rate
+  limit, update rollback). Spec by engine-programmer first (docs/design/server-s1.md), qa-tester on every branch.
+- [ ] Home server S2 (docs/SERVER.md): realms keep living on the server while their player is away (one writer at a
+  time, heartbeat), no catch-up on return.
+- [ ] Home server S3 (docs/SERVER.md): the shared realm. Spec first (game-designer + engine-programmer), critics
+  panel on what players see, then tickets.
+- [ ] Scale 1 (after S2, solo play only: the server stores realms; docs/SCALING.md phase 0): saves in IndexedDB with gzip (`CompressionStream`); the
+  packed local-storage copy stays as the synchronous unload path and the fallback; old saves move over on load.
+- [ ] Scale 2 (after S2, solo play only): catch-up by cohorts for long absences, time-budgeted, in a Web Worker
+  (target: a week away with 1000 adventurers under 10 s); same outcomes on average (test against the current path).
 - [x] v0.149.0 — Owner request (2026-12-15): in-game bug/feedback reports (🐞, Settings) to prefilled GitHub issues
   (label `player-report`), play data (`GameState.tele`), `scripts/report.ts`, `scripts/balance.ts`.
 - [x] v0.149.3 — Reports 2: the 🐞 already sits in the phone menubar (since v0.149.0); a load-aware worker count
@@ -197,13 +207,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Landmarks 5: visual-check vigil-keepers at a ring in 3D/2D; ruin walks in the offline catch-up.
 
 ## Parked (owner decision: do NOT start until the owner says so)
-- [ ] Shared world with a few friends. The owner picked this option on 2026-12-14, for later: one authoritative world
-  on a small server (Cloudflare Workers + a Durable Object running the sim, agents and market server-side, catch-up on
-  wake, WebSocket clients, invite link with a secret code); the solo game stays; the owner's solo save can be imported.
-  Needs the owner's setup first (free Cloudflare account, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as GitHub
-  secrets). Rejected: browser-hosted peer-to-peer (the host tab must stay visible, NAT issues) and Supabase (free
-  projects pause after a week idle). Until then, cheap groundwork only: keep game/ free of DOM access, deterministic,
-  and its state serializable. Full plan and measurements: docs/SCALING.md (phase 2).
+- [x] Shared world: unparked 2026-12-16. The owner chose a server on a computer at home (24/7) over Cloudflare:
+  docs/SERVER.md, roadmap "Home server" items.
 
 ## Polish: graphics, UI/UX, general look (owner request: constant improvement, every session)
 - [x] v0.151.4 — 3D contact shadows: a faint soft pool at the feet of walkers, monsters, carts and decor (one
