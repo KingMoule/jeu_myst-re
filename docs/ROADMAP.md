@@ -24,7 +24,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   `expected 2 to be 1` on CI. Its stub `g.r.chance = (p) => p === 0.25` also says yes to any other 25 % roll in the
   harvest (gather yield + lore `yieldPct`, set powers, the season's rolls...): find which one reaches 0.25 on CI (order
   or worker dependent state?) and pin the test so it only answers Light Touch's roll.
-- [ ] **Home server S1** (owner said go, 2026-12-16; plan: docs/SERVER.md; after Scale 3 and the FIRST item ship):
+- [ ] **Home server S1** (owner said go, 2026-12-16; fresh start, no data carried over, owner directions pending in
+  docs/SERVER.md; plan: docs/SERVER.md; after Scale 3 and the FIRST item ship):
   `server/` (Node, `vite build --ssr`, `ws` only), serves the client build + `/api` + `/ws`; invite keys; player realms
   stored on the server (gzip files, versions kept, nightly backup); client server-mode storage adapter; reports and
   play data to the server, forwarded as encoded GitHub issues; `/status`; pull-based updater with rollback;
