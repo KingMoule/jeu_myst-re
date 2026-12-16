@@ -754,6 +754,11 @@ function say(g: Game, rt: HomeRuntime, a: AgentState, text: string) {
   g.sim.queueLine(a.name, text, rt.r.range(0.5, 2));
 }
 
+/** A croft line from `a`, on the croft's realm-wide chat gap (croftguests.ts shares it). */
+export function croftSay(g: Game, a: AgentState, text: string) {
+  say(g, homeRuntime(g), a, text);
+}
+
 /** A line about something really standing at the croft (null when nothing fits). */
 export function visitLine(g: Game, r: RNG): string | null {
   const h = g.s.homestead;

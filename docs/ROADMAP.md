@@ -65,8 +65,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.146.0 — Adventurers × map 5: campfire barter with the campers.
 - [x] v0.148.0 — Adventurers × map 6: the croft lane (world gen step 23, no RNG, walkability unchanged) and a croft camp;
   croft visitors walk the roads and the lane both ways and may camp by it at dusk. Runtime only.
-- [ ] Adventurers × map 7: a guest waking at the croft camp stops at the gate stall; sim farmers use the lane; raise the
-  croft camp's haunt clearance if raids feel too busy. (Barter dialog on mobile: done in v0.149.1.)
+- [x] v0.150.0 — Adventurers × map 7: guests waking at the croft camp stop at the gate stall (a real sale if the price
+  suits) and walk home down the lane; growers sometimes go by the croft before a farm shift; croft camp raids draw only
+  monsters homed within 7 tiles (the site stays put: a larger haunt clearance removed it on two seeds).
+- [ ] Adventurers × map 8: growers barter seed for produce at the stall; stall guests use the campfire barter book.
 - [ ] Seasons3 Sapgold run is bimodal (~0.4× or ~1.35× base) over pins: steadier seasonal demand.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.

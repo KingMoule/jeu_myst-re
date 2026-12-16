@@ -34,6 +34,7 @@ import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places'
 import { OUTPOST_REF, outpostCoarse, outpostHaunts, outpostSimTick, outpostTrade, outpostTradeAct, outpostVisitAct } from './outpost';
 import { HOME_REF, homeVisitAct, homesteadCoarse, homesteadSimTick } from './homestead';
 import { ROADCAMP_REF, roadCampAct, roadCampCoarse, roadCampTick } from './roadcamps';
+import { CROFTWALK_REF, ROUND, croftWalkAct, croftWalkCoarse, growerRound } from './croftguests';
 import { RUMOUR_REF, rumourAct } from './camptales';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
@@ -1385,7 +1386,10 @@ export class Sim {
     }
     if (pick === 'gather') {
       if (this.r.chance((p === 'gatherer' || p === 'casual' ? 0.3 : 0.12) * this.farmPull(a)) && g.world.stations.some((s) => s.id === 'field')) {
-        a.task = { kind: 'farm', until: now + this.r.range(150, 420) };
+        const shift = this.r.range(150, 420);
+        a.task = { kind: 'farm', until: now + shift };
+        // Adventurers × map 7: now and then by way of the croft lane first (a grower's round, croftguests.ts)
+        if (lv(a, 'cultivation') >= ROUND.level) growerRound(g, a, shift);
         return;
       }
       if (this.r.chance(p === 'gatherer' || p === 'hunter' ? 0.22 : 0.08) && g.world.warrens.length) {
@@ -1561,6 +1565,10 @@ export class Sim {
         }
         if (a.task.ref === ROADCAMP_REF) {
           roadCampAct(g, a, dt);
+          break;
+        }
+        if (a.task.ref === CROFTWALK_REF) {
+          croftWalkAct(g, a);
           break;
         }
         if (a.task.ref === RUMOUR_REF) {
@@ -2410,6 +2418,7 @@ export class Sim {
       outpostCoarse(g, step);
       homesteadCoarse(g, step);
       roadCampCoarse(g, step);
+      croftWalkCoarse(g);
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);

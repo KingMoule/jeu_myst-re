@@ -13,6 +13,7 @@ import { addMat, canAddMat } from './inventory';
 import { OUTPOST_REF, STAY_LEVEL, outpostCentre, outpostRoute, outpostRuntime } from './outpost';
 import type { AgentState } from './state';
 import { TRAVEL_REF, travelRuntime } from './travel';
+import { stallStop } from './croftguests';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type World } from './world';
 
 /**
@@ -66,6 +67,11 @@ export const MEAL_AFTER = 5;
 export const COLD_FOR = 600;
 /** Night raids: monsters whose home is this close (tiles) to a lit fire may go for it. */
 export const RAID_RANGE = 11;
+/**
+ * Adventurers × map 7: the croft camp lies among the wood's thick haunts near town (three times the monster homes of
+ * the other sites within RAID_RANGE), so only monsters homed this close come for its fire (the site itself stays put).
+ */
+export const CROFT_RAID_RANGE = 7;
 export const RAID_FIRST: [number, number] = [40, 160];
 export const RAID_GAP: [number, number] = [150, 320];
 /** Someone this close to a camp under attack may come to the campers' aid. */
@@ -809,9 +815,10 @@ function raid(g: Game, rt: CampRuntime, camp: RoadCamp, members: AgentState[]) {
   for (const a of members) top = Math.max(top, g.sim.combatLevel(a));
   let best: Monster | null = null;
   let bd = Infinity;
+  const range = camp.road === CROFT_ROAD ? CROFT_RAID_RANGE : RAID_RANGE;
   for (const m of g.monsters) {
     if (m.dead || m.boss || m.target || m.def.aggro <= 0 || m.camp !== undefined || m.raid !== undefined || m.place || m.worldBoss || m.lurk) continue;
-    if (m.level > top + 2 || dist(m.homeX, m.homeY, camp.x, camp.y) > RAID_RANGE) continue;
+    if (m.level > top + 2 || dist(m.homeX, m.homeY, camp.x, camp.y) > range) continue;
     const d = dist(m.x, m.y, camp.x, camp.y);
     if (d < bd && d < RAID_RANGE + 3) (bd = d), (best = m);
   }
@@ -929,6 +936,8 @@ function strikeCamp(g: Game, rt: CampRuntime, camp: RoadCamp) {
       (way === 'home' ? home : out).push(a);
       continue;
     }
+    // Adventurers × map 7: a guest of the croft camp stops at the gate stall on the way home (croftguests.ts)
+    if (camp.road === CROFT_ROAD && stallStop(g, a)) continue;
     a.task = { kind: 'idle', until: 0 };
     free.push(a);
   }
