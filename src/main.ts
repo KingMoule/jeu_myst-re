@@ -13,6 +13,9 @@ import { avgPrice } from './game/market';
 import { pickAgent } from './game/profile';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
 import { ambience, ambienceFor, stepKind } from './audio/ambience';
+import { newHearing, scanRealm } from './audio/hearing';
+import { RealmSound, realm } from './audio/realm';
+import { telegraphs } from './game/worldboss';
 import { seasonAt } from './game/seasons';
 import { T } from './game/world';
 import { dayPhase, daylight } from './render/daylight';
@@ -211,6 +214,11 @@ async function boot() {
   g.on('sfx', (kind: SfxKind, arg?: string | number | boolean) => play(kind, arg));
   // ---- ambience: the place's own sound, refreshed every half second (zone, night, below ground, beside water)
   let ambT = 0;
+  let ambNight = 0;
+  // the realm around you (audio/realm.ts): far rumbles, the crowd, the hearth's lute; what reaches the ears is read
+  // from the game four times a second
+  const hearing = newHearing();
+  let realmT = 0;
   let ambSpec = ambienceFor(0, 0, false, false);
   let ambZone = -1;
   let stepX = g.p.x;
@@ -240,7 +248,7 @@ async function boot() {
             break;
           }
         }
-      const night = daylight(renderer.dayOverride ?? dayPhase()).night;
+      const night = (ambNight = daylight(renderer.dayOverride ?? dayPhase()).night);
       const zone = g.world.zoneAt(px, py);
       ambSpec = ambienceFor(zone, night, !!g.delve, water, seasonAt(g.now).idx);
       if (!g.delve && zone !== ambZone && ambZone !== -1) ambience.sting(zone, sfx.output);
@@ -248,8 +256,23 @@ async function boot() {
     }
     ambience.enabled = g.s.settings.ambience !== false;
     ambience.update(dt, ambSpec, sfx.output);
+    realmT -= dt;
+    if (realmT <= 0) {
+      realmT = 0.25;
+      scanRealm(g, hearing, ambNight);
+    }
+    realm.enabled = ambience.enabled;
+    realm.hearSlams(telegraphs(g), hearing, sfx.output);
+    realm.update(dt, hearing, sfx.output);
   };
-  document.addEventListener('visibilitychange', () => ambience.setHidden(document.hidden, sfx.output));
+  document.addEventListener('visibilitychange', () => {
+    ambience.setHidden(document.hidden, sfx.output);
+    realm.setHidden(document.hidden, sfx.output);
+  });
+  // an adventurer close by who speaks is heard (a few muffled syllables from where they stand)
+  g.on('chat', (m: { from: string; text: string; kind: string }) => {
+    if (m.from && (m.kind === 'world' || m.kind === 'trade' || m.kind === 'party' || m.kind === 'guild')) realm.chat(m.from, m.text, hearing, sfx.output);
+  });
   g.on('hurt', () => play('hurt'));
   g.on('death', () => play('death'));
   g.on('levelup', () => play('levelup'));
@@ -448,6 +471,7 @@ async function boot() {
   (window as any).__game = g; // handy for debugging
   (window as any).__renderer = renderer;
   (window as any).__ambience = ambience;
+  (window as any).__realm = { realm, hearing, RealmSound, newHearing };
   (window as any).__ui = ui;
   // staging hook for headless screenshots (npm run shot --eval)
   (window as any).__caravan = {

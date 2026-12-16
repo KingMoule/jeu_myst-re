@@ -50,12 +50,34 @@ export class Throttle {
 
 type Ctx = AudioContext;
 
-class Sfx {
-  enabled = true;
+export class Sfx {
   volume = 0.6;
+  private on = true;
   private ctx: Ctx | null = null;
   private master: GainNode | null = null;
   private throttle = new Throttle();
+
+  /**
+   * The Sound toggle. Off silences the master gain too, so the voices that keep playing (the ambience's bed, the
+   * realm's rumbles and murmurs, a lute note already scheduled) are muted at once, not only the new sounds.
+   */
+  get enabled(): boolean {
+    return this.on;
+  }
+  set enabled(v: boolean) {
+    if (v === this.on) return;
+    this.on = v;
+    this.applyGain();
+  }
+
+  /** What the master gain should be: the volume, or nothing while the Sound toggle is off. */
+  get masterGain(): number {
+    return this.on ? this.volume : 0;
+  }
+
+  private applyGain() {
+    if (this.master) this.master.gain.value = this.masterGain;
+  }
 
   /** Is WebAudio available at all in this environment? */
   get supported(): boolean {
@@ -70,7 +92,7 @@ class Sfx {
         const C = (window as any).AudioContext || (window as any).webkitAudioContext;
         this.ctx = new C() as Ctx;
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.volume;
+        this.master.gain.value = this.masterGain;
         this.master.connect(this.ctx.destination);
       }
       if (this.ctx.state === 'suspended') void this.ctx.resume();
@@ -86,8 +108,10 @@ class Sfx {
   }
 
   setVolume(v: number) {
-    this.volume = Math.max(0, Math.min(1, v));
-    if (this.master) this.master.gain.value = this.volume;
+    const vol = Math.max(0, Math.min(1, v));
+    if (vol === this.volume) return;
+    this.volume = vol;
+    this.applyGain();
   }
 
   /** Play a sound. `arg` = rarity for loot, gathering skill for gather. Returns true if it was scheduled. */

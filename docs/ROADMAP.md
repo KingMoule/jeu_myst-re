@@ -373,8 +373,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.121.0 — Sound 3: the player's footsteps by ground (`stepKind`: grass, stone, sand, mud, ash, snow, wood; one per
   1.3 tiles walked), the Greyrun's drizzle patters and the Stillwhite's snow muffles the bed, a soft rising figure per
   zone when you cross into it (`ZONE_STINGS`).
-- [ ] (claimed: local 2026-12-16) Sound 4: rift and world-boss rumbles from afar; adventurers' footsteps and chatter murmur in a crowd; a lute
-  by the hearth at night in town.
+- [x] v0.159.2 — Sound 4 (sound-designer): rifts hum and world bosses rumble from afar (duller and panned with
+  distance), boss slams boom where they land, crowds murmur, nearby adventurers have footsteps and speak in muffled
+  syllables when they really chat, a plucked lute plays original folk phrases by the town hearth at night. Fix: the
+  Sound toggle now also silences sounds already playing.
+- [ ] Sound 5: weather layers (rain on roofs in town, wind gusts that follow the clouds); market-day hubbub at the
+  Trading Post; distant battle noise near contested camps; humming or a lute at the croft hearth; an optional music
+  setting apart from ambience; stop idle layers' oscillators after a while at gain 0; skip the hearing scan while
+  sound is off. Levels of Sound 4 were tuned by numbers only: a listen in a local session, the boss rumble is mostly
+  under 100 Hz (laptop speakers), the lute is faint from the town square.
 
 
 

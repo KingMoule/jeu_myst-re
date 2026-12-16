@@ -1836,3 +1836,13 @@
   realm in the browser). Follow-up for the engine programmer: bound the state's growth (roadmap, first item).
 - tests/savespace.test.ts (pack round-trip, raw saves, a full storage, a refused save). Checked in the browser: save,
   reload, warning toast; no page errors.
+## v0.159.2 — 2026-12-16 — Polish: Sound 4, the realm around you (local session, sound-designer subagent)
+- Owner request: keep improving sound and ambience. New `src/audio/hearing.ts` (reads the game 4x/s into one reused
+  object), `src/audio/realm.ts` (layers and rules), `src/audio/lute.ts` (Karplus-Strong plucks, 7 original phrases in
+  D dorian). Rifts hum and world bosses rumble from afar through an "air" low-pass that dulls with distance, panned by
+  side; boss slams boom where they land, later from far away; crowds murmur (a vowel-like band of noise that smooths
+  as the crowd grows); adventurers' footsteps by ground and muffled syllables when they really chat; a lute by the
+  town hearth at night. Voice caps per kind, reused pan channels, nothing before the first gesture, fades in a hidden
+  tab. Fix: the Sound toggle zeroes the master gain, so sounds already playing stop too.
+- tests/realm.test.ts (21, fake AudioContext). No sim change (simhash identical to main). QA: PASS.
+
