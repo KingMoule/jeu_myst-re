@@ -66,6 +66,15 @@ const HEALS: string[] = MATERIALS.filter((m) => m.heal).sort((x, y) => x.heal! -
 const HEAL_POTIONS = ['pot_heal_1', 'pot_heal_2', 'pot_heal_3', 'pot_heal_4'];
 /** Tonics agents like to drink before a task, by task kind. */
 const TONIC_USE: Record<'fight' | 'gather', BuffStat[]> = { fight: ['dmgPct', 'armorPct', 'xpGain', 'ward', 'regen'], gather: ['gatherSpeed', 'xpGain'] };
+/** Perf 4b: the tonics (materials with a buff), and those a gatherer drinks on the job (see abstractAct). */
+const TONIC_MATS = new Set(Object.keys(MAT).filter((k) => MAT[k].buff));
+const GATHER_TONICS = new Set([...TONIC_MATS].filter((k) => TONIC_USE.gather.includes(MAT[k].buff!.stat)));
+/** The first material in the bag's key order that it holds and `set` names (Object.keys(bag).find, without a closure). */
+function firstHeld(bag: Record<string, number>, set: Set<string>): string | undefined {
+  const ks = Object.keys(bag);
+  for (let i = 0; i < ks.length; i++) if (bag[ks[i]] > 0 && set.has(ks[i])) return ks[i];
+  return undefined;
+}
 
 export interface Runtime {
   path: [number, number][];
@@ -2059,7 +2068,7 @@ export class Sim {
       maxPay[id] = Math.max(maxPay[id] ?? 0, w.pay);
     }
     // a curio or two of their own, after every real need (gatherers the one from the node they know best; lore.ts)
-    curioWants(a, needs);
+    curioWants(a, needs, now);
     // sell surplus
     // (perf 3d: the bag as it was before selling, without Object.entries' array per material)
     // (Gathering 3, perf: the key list rather than for-in, which re-checks every key of these dictionary-mode records;
@@ -2525,7 +2534,7 @@ export class Sim {
       if (kills > 4) {
         const pot = HEAL_POTIONS.find((f) => (a.bag[f] ?? 0) > 0);
         if (pot && this.r.chance(0.5)) use(pot, 1);
-        const tonic = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff);
+        const tonic = firstHeld(a.bag, TONIC_MATS);
         if (tonic && this.r.chance(0.3)) use(tonic, 1);
       }
       if (this.r.chance(0.04)) {
@@ -2579,7 +2588,7 @@ export class Sim {
       a.bag[def.yields] = (a.bag[def.yields] ?? 0) + actions;
       // a long gathering session uses up a gathering tonic, like a live one does (they used to pile up unused)
       if (actions > 6 && this.r.chance(0.35)) {
-        const tonic = Object.keys(a.bag).find((k) => a.bag[k] > 0 && MAT[k]?.buff && TONIC_USE.gather.includes(MAT[k].buff!.stat));
+        const tonic = firstHeld(a.bag, GATHER_TONICS);
         if (tonic && --a.bag[tonic] <= 0) delete a.bag[tonic];
       }
       seasonalGather(this.g, a, s, def.yields, actions);
