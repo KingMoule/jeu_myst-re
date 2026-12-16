@@ -21,6 +21,8 @@ crafting, a player-driven economy and a simulated MMO population.
 6. Tickets: split the work per role (gameplay, world, narrative, art, UI, engine) into pieces of one session at most,
    with file boundaries so they can run in parallel. Name each ticket's role and files.
 7. Acceptance criteria and tests; what to watch in play data after release; what is out of scope.
+The critics panel judges each spec before it is built (docs/TEAM.md "Critics panel"). On a rework ticket, revise
+the spec to answer the panel's must-haves and say how each one was handled.
 
 ## Balance passes
 - Evidence first: `DIAG=1 npx vitest run tests/diag.test.ts`, `npx vite-node scripts/balance.ts` (when present), the

@@ -19,7 +19,7 @@ If the owner passed an argument (a wish like "plus de contenu" or "corrige les b
 ## The studio
 You are the Producer (docs/TEAM.md). For work bigger than one small slice, delegate to the role subagents in
 `.claude/agents/` (Agent tool, `subagent_type: "<role>"`, one worktree each) and have `qa-tester` review each branch
-before it merges. Check docs/SPRINT.md so you don't duplicate what the night sessions planned.
+before it merges. New features go through the critics panel first (docs/TEAM.md "Critics panel"). Check docs/SPRINT.md so you don't duplicate what the night sessions planned.
 
 ## Steps
 1. `git checkout main && git pull`. `npm ci` if `node_modules` is missing or package-lock changed.

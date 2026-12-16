@@ -76,7 +76,8 @@
 Cloud sessions follow `docs/SESSION_PROTOCOL.md` (concurrency guard, SINGLE/NIGHT modes, parallel subagents).
 The work is split like a game studio (owner request, 2026-12-15): the lead session is the Producer and delegates to
 role subagents defined in `.claude/agents/` (game designer, gameplay programmer, world builder, narrative designer,
-technical artist, UI/UX designer, engine programmer, QA tester, live-ops). See `docs/TEAM.md`; the night's board is
+technical artist, UI/UX designer, engine programmer, QA tester, live-ops), and a critics panel (`critic-*`) that
+judges features before they are built and after they ship. See `docs/TEAM.md`; the night's board is
 `docs/SPRINT.md`, feature specs live in `docs/design/`.
 All of them follow the loop above and must stay spoiler-free toward the owner.
 
