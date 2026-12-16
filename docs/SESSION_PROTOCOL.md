@@ -52,6 +52,9 @@ Spread each session's items over them, and say in the DEVLOG which one each item
    the player and to events). Grow the population only as fast as performance (3) and the economy (diag) allow.
 5. **Economy, map and monsters**: deeper economy loops, a larger and more varied world, more monster kinds and
    behaviours.
+Owner decision (2026-12-16): **a server on a computer at home** (docs/SERVER.md). After the scaling foundations
+(roadmap FIRST item, Scale 3), the "Home server" items get one builder in every session until S2 ships; the solo
+GitHub Pages game must keep working at every step.
 Owner feedback (2026-12-14, evening): **the water needs reworking** (the local session takes the 3D water look; cloud
 sessions: leave water shaders/meshes to it unless a roadmap item says otherwise), and **add content everywhere**: the
 first minutes of play (onboarding, the early areas and goals), skills (new ones and deeper existing ones), the map

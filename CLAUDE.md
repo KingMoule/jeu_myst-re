@@ -31,6 +31,8 @@
   `render/three/` the 3D view (default): voxel models built from the sprites, height-shaped terrain, water, 3D houses.
   See "Graphics" below.
 - `ui/` DOM UI (panels, market, crafting, tooltips, chat).
+- `server/` (planned, owner decision 2026-12-16): the home server, see `docs/SERVER.md`. `src/game` must stay DOM-free
+  so the same realm core runs in Node.
 
 ## Graphics (owner request, 2026-12-14: a polished, modern 3D look that keeps the game's general look)
 - The game renders in 3D by default (`render/three/world3d.ts`, WebGL under the 2D canvas). Classic 2D stays available
@@ -73,8 +75,8 @@
 8. Never break the live game: if unsure, keep the change behind a small flag or leave it for next session.
 
 ## Ways a dev iteration starts
-- Recurring cloud scheduled task "Mystery game - continuous dev sessions": every hour at :30, around the clock,
-  NIGHT mode (2026-12-14: the owner asked for non-stop development until they say stop; it was nightly before).
+- Recurring cloud scheduled task "Mystery game - nightly dev sessions": every hour at :30 from 23:30 to 7:30
+  (America/Toronto), NIGHT mode (2026-12-15: the owner asked for nights only again after a 24/7 period).
 - `/dev [hint]` in a local session in this folder — `.claude/skills/dev/SKILL.md` (local, can test in the browser).
 - `/dev-cloud` — starts the cloud scheduled task immediately (`.claude/skills/dev-cloud/SKILL.md`).
 Cloud sessions follow `docs/SESSION_PROTOCOL.md` (concurrency guard, SINGLE/NIGHT modes, parallel subagents).

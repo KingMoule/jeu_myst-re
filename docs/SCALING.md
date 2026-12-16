@@ -43,14 +43,8 @@ Phases 1 and 2 wait for owner decisions (sharing, the shared world is still park
   no-account report path needs a tiny server: the same Cloudflare setup as phase 2); progress lives in one browser
   (the backup code is the only transfer); weak phones need the quality settings.
 
-## Phase 2: one shared realm (option A, parked until the owner says go)
-- **Authority**: the realm core runs in a Cloudflare Durable Object (one per realm). Clients send intents (move,
-  attack, gather, craft, trade); the server sends deltas of what is near each player (interest management) over
-  WebSockets. The solo game stays; a solo character can be imported.
-- **Cost control**: the realm runs while someone is connected and catches up on wake (the catch-up from phase 0), so
-  an idle realm costs nothing. Live sim cost is tiny (table above); a realm of friends fits a small plan.
-- **Persistence**: realm snapshots in the Durable Object's storage every few minutes plus on idle, compacted; player
-  profiles keyed by an invite code (no passwords for a circle of friends).
-- **Economy**: one shared order book; adventurer counts and faucets tuned to the number of real players.
-- **Growth beyond friends**: several realms (shards), then zones split across objects; moderation and chat filters.
-- Owner setup first: a Cloudflare account and two GitHub secrets (see docs/ROADMAP.md "Parked").
+## Phase 2: server at home (owner decision, 2026-12-16)
+The owner will run a computer at home as the server (always on). It replaces the Cloudflare plan: storage moves to
+the server (no browser limit), realms keep living there (no catch-up on return), then one shared realm. Full plan:
+docs/SERVER.md. Because of it, phase 0's IndexedDB storage and cohort catch-up now matter only for solo play and wait
+until after S2; bounded state, budget tests, a DOM-free core and crowd rendering stay first.
