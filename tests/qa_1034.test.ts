@@ -1,7 +1,7 @@
 import { placeOrder } from '../src/game/market';
 import { describe, expect, it } from 'vitest';
 import { SCORCH_ID } from '../src/data/outpost';
-import { PURSE_CAP, PURSE_START, factorBuy, factorPurse, factorSell, mNow, M_MAX, M_MIN, portSave, townPrice } from '../src/game/factor';
+import { PURSE_CAP, factorBuy, factorPurse, factorSell, mNow, M_MAX, M_MIN, portSave, townPrice } from '../src/game/factor';
 import { Game } from '../src/game/game';
 import { addMat, countMat } from '../src/game/inventory';
 import { outpostFound, respawnPoint, ensureOutpost } from '../src/game/outpost';
