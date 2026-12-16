@@ -1609,3 +1609,10 @@
   light points to the Drowned Shrine), then trimmed daily for "Lampwright's Path" (+8% xp, 20 min) and a read on what is
   abroad. Adventurers visit it; it reacts to omens. Goal "A Light in the Fen" after the ferryman.
 - Unread omens now survive a reload (optional `places.om`, repaired on load, no version bump). tests/firsthours5.test.ts.
+
+## v0.148.0 — 2026-12-16 — Content: Adventurers × map 6, the croft lane (cloud session, built by a subagent)
+- Owner priority 4 (adventurers × map). World gen step 23 lays a trodden lane from the road network to Thistledown
+  Croft's gate (placed last, no RNG; only open ground repainted, so walkability and reachability are unchanged on 20
+  seeds). A croft camp sits by it, appended after the other campsites (their indices stay put).
+- Friends visiting the croft walk the roads and the lane out and home ("Walking home down the croft lane"); at dusk a
+  leaving visitor may pitch the croft camp and others join it. Runtime only. tests/croftlane.test.ts.

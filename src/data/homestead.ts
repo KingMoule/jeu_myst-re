@@ -187,6 +187,8 @@ export const HOME_LINES: Record<'storehouse' | 'smokehouse' | 'cottage' | 'troph
 
 /** What a hovered adventurer is up to on a visit (profile, hover tag). */
 export const HOME_DOING = 'Visiting a friend at Thistledown Croft';
+/** Adventurers × map 6: a visitor on the way back to town. */
+export const LANE_DOING = 'Walking home down the croft lane';
 
 /** Said (system chat) when the claim is bought. */
 export const CLAIM_LORE =

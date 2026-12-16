@@ -129,6 +129,8 @@ export const CROFT_H = 7;
 /** Tiles of Greenwood kept all round the croft (no outer zone that close). */
 export const CROFT_MARGIN = 10;
 export const CROFT_GATE = 1;
+/** The longest croft lane (tiles) from the gate to a road. */
+export const CROFT_LANE_MAX = 40;
 
 /** The outpost's palisade (stakes included) and the half-width of its gate (a 3-tile gap in the south wall). */
 export const OUTPOST_W = 15;
@@ -189,6 +191,8 @@ export class World {
   outpost: OutpostSite | null = null;
   /** Thistledown Croft, the player's homestead plot (homestead.ts), or null when no ground suited it. */
   croft: CroftSite | null = null;
+  /** The croft lane (world gen step 23): its road tiles (indices): the way from the road to the gate, then its apron and verge. */
+  croftLane: number[] = [];
 
   constructor(public seed: number) {
     const tpl = WORLD_CACHE.get(seed);
@@ -226,6 +230,7 @@ export class World {
     this.places = (o.places ?? []).map((c) => ({ ...c }));
     this.outpost = o.outpost ? { ...o.outpost } : null;
     this.croft = o.croft ? { ...o.croft } : null;
+    this.croftLane = (o.croftLane ?? []).slice();
   }
 
   idx(x: number, y: number) {
@@ -403,6 +408,145 @@ export class World {
     this.placeOuterNests(new RNG((this.seed ^ 0x3d71c9) >>> 0));
     // 22. First hours 5: the last landmarks (the Stilt Lantern), by step 20's rules on their own stream: nothing moves
     this.placeLatePlaces(new RNG((this.seed ^ 0x2e9a57) >>> 0), true);
+    // 23. Adventurers × map 6: the croft lane, a trodden way from the croft's gate to the nearest road out of town
+    // (no RNG; placed last: it only repaints open ground, so nothing above moves and no path changes)
+    this.placeCroftLane();
+  }
+
+  /**
+   * The croft lane: a way (4-steps, at most CROFT_LANE_MAX) from just outside Thistledown Croft's gate to the roads
+   * (or the town's gate), joining them where the whole walk from the town square is shortest, over open, reachable ground of the wilds (no water, bridge, ice, node, haunt, signpost or town
+   * tile), kept 3+ tiles off the places, the stone rings and the pillars, running straight where it can. Its tiles become road (loose flowers and bushes on them are trodden away);
+   * the gate's apron (the 3 tiles in front of the gap) is road too, and the lane runs two wide where it can. Walkability is unchanged. Empty when no road is near.
+   */
+  private placeCroftLane() {
+    const c = this.croft;
+    if (!c) return;
+    const haunt = new Set(this.spawners.map((s) => this.idx(s.x, s.y)));
+    // (a signpost may stand by the lane's foot, as by any road; stone rings, pillars and places keep their ground)
+    const signs = new Set(this.decor.filter((d) => d.kind === 'signpost').map((d) => this.idx(d.x, d.y)));
+    const stones = this.decor.filter((d) => d.kind === 'menhir' || d.kind === 'pillar');
+    const keepOff = [...stones.map((d) => ({ x: d.x, y: d.y })), ...this.places.map((p) => ({ x: p.x, y: p.y }))];
+    const open = (x: number, y: number) => {
+      if (!this.inBounds(x, y) || this.inTownRect(x, y) || this.inCroft(x, y)) return false;
+      const i = this.idx(x, y);
+      const t = this.tiles[i];
+      if (this.zone[i] < 1 || !this.reach[i] || !this.walkable(x, y) || t === T.ICE || this.nodeAt.has(i) || haunt.has(i) || signs.has(i)) return false;
+      return !keepOff.some((q) => Math.abs(q.x - x) <= 3 && Math.abs(q.y - y) <= 3);
+    };
+    const gy = c.gy + 1;
+    if (!open(c.gx, gy)) return;
+    const isRoad = (x: number, y: number) => {
+      const t = this.tiles[this.idx(x, y)];
+      return (t === T.ROAD || t === T.BRIDGE) && this.walkable(x, y) && !this.inTownRect(x, y);
+    };
+    // steps from the town square along the roads and the town's own ground (-1: not on that network)
+    const way = new Int32Array(MAP_W * MAP_H).fill(-1);
+    const onNet = (x: number, y: number) => {
+      const i = this.idx(x, y);
+      const t = this.tiles[i];
+      return this.walkable(x, y) && (t === T.ROAD || t === T.BRIDGE || this.zone[i] === 0);
+    };
+    {
+      const q = [this.idx(TOWN_X, TOWN_Y)];
+      way[q[0]] = 0;
+      for (let h = 0; h < q.length; h++) {
+        const i = q[h];
+        const x = i % MAP_W;
+        const y = (i / MAP_W) | 0;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (!this.inBounds(nx, ny) || way[this.idx(nx, ny)] >= 0 || !onNet(nx, ny)) continue;
+          way[this.idx(nx, ny)] = way[i] + 1;
+          q.push(this.idx(nx, ny));
+        }
+      }
+    }
+    // the lane joins the network where the whole walk from town is shortest, a lane step weighing LANE_W road steps;
+    // states (tile, heading): a step costs 1, a turn 0.4 more (the lane runs straight where it can)
+    const LANE_W = 2;
+    const DIRS: [number, number][] = [[0, 1], [1, 0], [-1, 0], [0, -1]];
+    const cost = new Map<number, number>();
+    const prev = new Map<number, number>();
+    const heap: [number, number][] = [];
+    const push = (f: number, k: number) => {
+      heap.push([f, k]);
+      for (let c2 = heap.length - 1; c2 > 0; ) {
+        const p = (c2 - 1) >> 1;
+        if (heap[p][0] < heap[c2][0] || (heap[p][0] === heap[c2][0] && heap[p][1] <= heap[c2][1])) break;
+        [heap[p], heap[c2]] = [heap[c2], heap[p]];
+        c2 = p;
+      }
+    };
+    const pop = () => {
+      const top = heap[0];
+      const last = heap.pop()!;
+      if (heap.length) {
+        heap[0] = last;
+        for (let c2 = 0; ; ) {
+          const l = c2 * 2 + 1;
+          let m = c2;
+          for (const k of [l, l + 1]) if (k < heap.length && (heap[k][0] < heap[m][0] || (heap[k][0] === heap[m][0] && heap[k][1] < heap[m][1]))) m = k;
+          if (m === c2) break;
+          [heap[m], heap[c2]] = [heap[c2], heap[m]];
+          c2 = m;
+        }
+      }
+      return top;
+    };
+    const k0 = this.idx(c.gx, gy) * 4;
+    cost.set(k0, 0);
+    push(0, k0);
+    let end = -1;
+    let best = Infinity;
+    while (heap.length) {
+      const [f, k] = pop();
+      if (f * LANE_W >= best) break;
+      if (f > (cost.get(k) ?? Infinity) || f > CROFT_LANE_MAX) continue;
+      const i = k >> 2;
+      const x = i % MAP_W;
+      const y = (i / MAP_W) | 0;
+      if (way[i] >= 0) {
+        // on the network: a way home; the lane stops here
+        if (f * LANE_W + way[i] < best) (best = f * LANE_W + way[i]), (end = k);
+        continue;
+      }
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DIRS[d][0];
+        const ny = y + DIRS[d][1];
+        if (!this.inBounds(nx, ny) || (way[this.idx(nx, ny)] < 0 && !open(nx, ny))) continue;
+        const nk = this.idx(nx, ny) * 4 + d;
+        const nf = f + 1 + (k !== k0 && (k & 3) !== d ? 0.4 : 0);
+        if (nf >= (cost.get(nk) ?? Infinity)) continue;
+        cost.set(nk, nf);
+        prev.set(nk, k);
+        push(nf, nk);
+      }
+    }
+    if (end < 0) return;
+    // (from the tile by the road up to the gate)
+    const lane: number[] = [];
+    for (let k = prev.get(end); k !== undefined; k = prev.get(k)) lane.push(k >> 2);
+    // the apron before the gate
+    for (let dx = -CROFT_GATE; dx <= CROFT_GATE; dx++) {
+      const i = this.idx(c.gx + dx, gy);
+      if (dx && !lane.includes(i) && open(c.gx + dx, gy)) lane.push(i);
+    }
+    // two tiles wide where the ground beside it is open, like the roads out of town
+    for (let k = 0, n = lane.length; k + 1 < n; k++) {
+      const a = lane[k];
+      const b = lane[k + 1];
+      const x = a % MAP_W;
+      const y = (a / MAP_W) | 0;
+      const [wx, wy] = Math.abs(a - b) === 1 ? [x, y + 1] : [x + 1, y];
+      const j = this.idx(wx, wy);
+      if (!lane.includes(j) && !isRoad(wx, wy) && open(wx, wy)) lane.push(j);
+    }
+    const on = new Set(lane);
+    for (const i of lane) this.tiles[i] = T.ROAD;
+    this.decor = this.decor.filter((d) => !on.has(this.idx(d.x, d.y)));
+    this.croftLane = lane;
   }
 
   /**
