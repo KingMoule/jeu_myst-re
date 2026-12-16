@@ -24,11 +24,16 @@ const oldLv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
 
 /** pickRecipe as it was before perf 3e/3f: every check on every known recipe, then filter-then-sort. */
 function oldPickRecipe(g: Game, a: AgentState): Recipe | null {
-  const sim = g.sim as unknown as { r: RNG; baitGlut(a: AgentState, r: Recipe): boolean; lossDish(r: Recipe): boolean };
+  const sim = g.sim as unknown as { r: RNG; baitGlut(a: AgentState, r: Recipe): boolean; lossDish(r: Recipe): boolean; honePays(r: Recipe): boolean };
   const list = RECIPES.filter((r) => oldLv(a, r.skill) >= r.level && oldKnows(a, r));
   const ok = list.filter((r) => r.inputs.every((i) => (a.bag[i.id] ?? 0) >= i.qty) && !sim.baitGlut(a, r) && !sim.lossDish(r));
   if (!ok.length) return null;
   const opts = ok.sort((x, y) => y.level - x.level);
+  // (Stonewright 2: a mason holding block and binder binds the hone while it pays)
+  if (isMason(a)) {
+    const hone = opts.find((r) => r.outMat && MAT[r.outMat.id].edge);
+    if (hone && sim.honePays(hone) && sim.r.chance(0.75)) return hone;
+  }
   const sb = seasonBrew(g);
   if (sb && opts.includes(sb) && sim.r.chance(0.5)) return sb;
   const gr = gatheringRecipe(g, opts);
