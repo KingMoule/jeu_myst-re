@@ -49,6 +49,7 @@ describe('contact shading', () => {
       decor: [
         { x: 30, y: 30, kind: 'tree' },
         { x: 31, y: 30, kind: 'flower' },
+        { x: 32, y: 30, kind: 'lamp' },
       ],
       stations: [
         { id: 'forge', bx: 10, by: 10, w: 3, h: 2 },
@@ -62,6 +63,7 @@ describe('contact shading', () => {
     expect(at(10, 10) + at(12, 11)).toBe(4);
     expect(at(30, 30)).toBe(1); // a tree shades at half weight
     expect(at(31, 30)).toBe(0); // flowers do not
+    expect(at(32, 30)).toBe(1); // a lamp post's foot shades the cobbles like a tree's
     expect(at(13, 10) + at(10, 12)).toBe(0);
     expect(at(21, 21)).toBe(0); // fields are open ground
     expect(contactShaders(w)).toBe(g); // cached per world
