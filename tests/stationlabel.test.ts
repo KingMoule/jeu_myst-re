@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { houseDims, LABEL_MIN_PX, SMALL_ROOF, stationLabelAnchor, stationLabelPx, stationTop } from '../src/render/three/buildings3d';
+import { boardZ, FADE_COVER, hidesPlayer, houseDims, silhouetteTop, LABEL_MIN_PX, SMALL_ROOF, stationLabelAnchor, stationLabelPx, stationTop } from '../src/render/three/buildings3d';
 import type { Station } from '../src/game/world';
 
 const st = (id: string, bx: number, by: number, w: number, h: number) => ({ id, name: id, bx, by, w, h }) as unknown as Station;
@@ -24,8 +24,10 @@ describe('station name labels in 3D', () => {
     for (const s of [st('board', 106, 97, 2, 1), st('contracts', 106, 102, 2, 1), st('scorch_board', 46, 39, 3, 1)]) {
       const a = stationLabelAnchor(s, at());
       expect(a.x).toBe(s.bx + s.w / 2);
-      // the board stands in front of its footprint: its name does too, not mid-footprint where it read higher
-      expect(a.y).toBeGreaterThan(s.by + s.h);
+      // the board stands in its own tile, near the front: its name does too, in the board's plane
+      expect(a.y).toBe(boardZ(s));
+      expect(a.y).toBeGreaterThan(s.by);
+      expect(a.y).toBeLessThan(s.by + s.h);
       expect(a.h).toBeGreaterThan(stationTop(s));
       expect(a.h).toBeLessThan(stationTop(s) + 0.35);
     }
@@ -67,5 +69,34 @@ describe('station name size in 3D (stationLabelPx)', () => {
 
   it('a name that would be smaller than the minimum is hidden', () => {
     expect(stationLabelPx(13, 400, 2, 1.25)).toBe(0);
+  });
+});
+
+describe('buildings fade only when they hide the player', () => {
+  const workbench = st('workbench', 104, 104, 5, 3);
+  const contracts = st('contracts', 106, 102, 2, 1);
+
+  it('the Contract Board clears the Workbench roof in front of it (it was half hidden, and seen through the fade)', () => {
+    // a board's bottom shows at its depth on screen; the Workbench's top (its back eave) must be below that
+    expect(boardZ(contracts)).toBeLessThan(silhouetteTop(workbench));
+  });
+
+  it('a player behind a house, feet well under its roof line, fades it', () => {
+    expect(hidesPlayer(workbench, 106.5, 105.5)).toBe(true);
+    expect(hidesPlayer(workbench, 106.5, silhouetteTop(workbench) + FADE_COVER + 0.05)).toBe(true);
+  });
+
+  it('a player above the roof line on screen, beside it, or in front of it does not', () => {
+    // north of the house: in plain sight above the roof (it faded from 2.4 tiles out before)
+    expect(hidesPlayer(workbench, 106.5, 102.5)).toBe(false);
+    expect(hidesPlayer(workbench, 106.5, silhouetteTop(workbench) + FADE_COVER - 0.05)).toBe(false);
+    expect(hidesPlayer(workbench, 102.5, 105.5)).toBe(false);
+    expect(hidesPlayer(workbench, 106.5, 107.5)).toBe(false);
+  });
+
+  it('a board fades only for a player right behind it', () => {
+    expect(hidesPlayer(contracts, 107, boardZ(contracts) - 0.2)).toBe(true);
+    expect(hidesPlayer(contracts, 107, boardZ(contracts) + 0.5)).toBe(false);
+    expect(hidesPlayer(contracts, 107, boardZ(contracts) - 2)).toBe(false);
   });
 });
