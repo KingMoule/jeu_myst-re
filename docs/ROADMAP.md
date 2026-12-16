@@ -351,7 +351,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] Stonewright 2 (v0.157.0, Yard + Brindle Waystone + Fen Footing): the Mason's Yard station and the two shared works (spec); Fieldstone Hone trades at its 3× cap
   (masons rarely sit down to bind: favour the hone when holding block + binder, or bind 2); masons reach T2 within a
   week; a distinct crag look (they read like ore rocks); the edge tooltip uses EDGE_ELITE_MUL.
-- [ ] Stonewright 3: work-site models with three course stages and a dust puff (ticket 5); map pins and a phone check
+- [x] v0.158.1 — Stonewright 3 ticket 5: works stand in the world and rise course by course (4 stages), stone dust on
+  laid blocks, a name badge near them.
+- [ ] Works look follow-ups: move work sites into world gen/places (a road-side anchor, paths kept clear); hover/click a
+  site opens the works panel; a night glow on finished works; Fen Footing stage 1 reads as tall as stage 2 in 3D;
+  masons seen standing at the Yard while laying (critics).
+- [ ] Stonewright 3: map pins and a phone check
   of the works panel (ticket 7); adventurers rolled with Stonewright XP so T2 masons exist (Fen Footing sat at 0 over
   24 h); the Brindle Waystone fills in ~8 h of catch-up (spec 2–4 h per course: lower MASON_LAY_SHARE?); clear the
   Thornback spawners by the Yard on seed 1337; the Yard's 3D walls read as wood; compare with the superseded

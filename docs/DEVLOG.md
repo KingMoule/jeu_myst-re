@@ -1808,3 +1808,11 @@
 - Fix: the caravan sponsor board opened when only Scorchwell was found (its wagons go to Sallowmere).
 - No save change (`scorchcv` is a new, immutable owner ref). Simhash unchanged (headless player never finds Scorchwell);
   diag shows no new gold flow. tests/caravans4.test.ts. QA: PASS (one fix: sponsor board gate).
+
+## v0.158.1 — 2026-12-16 — Polish: the works rise in the world (cloud session, technical-artist subagent)
+- Owner priority 2 (graphics), Stonewright 3 ticket 5. The Brindle Waystone (by the Mason's Yard) and the Fen Footing
+  (outside the Sallowmere gate) now stand in the world and grow through four stages by finished courses: staked
+  plinth, footing, wall, crown. Drawn with `drawSprite`, so voxel models in 3D and sprites in classic 2D. A badge
+  ("name · n/3", gold once finished) shows within 6 tiles; laying blocks raises a puff of stone dust (rate-limited, a
+  bigger one on a finished course). Sites are derived in render (`render/workstages.ts`, cached per world): no save or
+  world-gen change. tests/workstages.test.ts. Shots of every stage in 3D and 2D, mobile, no page errors. QA: PASS.
