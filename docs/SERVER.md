@@ -5,6 +5,16 @@ living while players are away, friends can join. It replaces the Cloudflare plan
 stage ships something useful on its own. Order: the phase 0 foundations in docs/SCALING.md first (bounded state,
 budget tests and a DOM-free core, crowd rendering), then S1.
 
+## Fresh start (owner decision, 2026-12-16)
+The server launches with **no data carried over**: no import of solo saves or characters, a new start for everyone.
+The owner will give directions for this restart: record them in "Restart directions" below (in the owner's words,
+translated to English) as soon as they arrive, and build the server's first realm to follow them. Until the launch,
+the browser solo game keeps its saves and its compatibility rules unless those directions say otherwise. The server's
+own save format starts at its launch: no migrations from older saves are needed there.
+
+### Restart directions
+(none yet: waiting for the owner)
+
 ## Principles
 - **The solo game keeps working**: the GitHub Pages build stays a browser-only game. Nothing on the server is required
   to play solo, and a server outage never blocks the solo game.
@@ -52,8 +62,8 @@ budget tests and a DOM-free core, crowd rendering), then S1.
   (one table of intents); the server sends each client what is near it (interest management); the client renders a
   replica with interpolation and predicts its own movement. Spec first (game-designer and engine-programmer), the
   critics panel on what players see (each other, trading between players, chat), then tickets.
-- **S4, growth**: friends bring their solo characters in, the population grows within budget tests run on the server
-  hardware, several realms or zone splitting if ever needed.
+- **S4, growth**: the population grows within budget tests run on the server hardware, several realms or zone
+  splitting if ever needed.
 
 ## Owner setup (when S1 is ready)
 The Producer guides the owner in French, process only: the computer, Node and Git, a tunnel account, one setup script
