@@ -30,6 +30,12 @@ Goals (owner priority → role):
 - 02:34 session (07:34 UTC): v0.151.1 (QA hunt over v0.148–v0.151: no defects, regression tests), v0.151.2 (polish:
   names and phone captions for icon-only controls), v0.151.3 (Perf 4b: profile, exact tonic lookups, curio wishes move
   on; the 3.7 s goal is still open, see Perf 4c). Goal 6: the Stonewright slice was rebased and hardened on
-  `feat/stonewright` / `wip/stonewright` by a builder; see the next entry for whether it shipped.
+  `feat/stonewright` / `wip/stonewright` by a builder; it did not ship this hour (finished at the time box, no QA gate yet).
+- **Hand-off (goal 6), updated:** branch `wip/stonewright2` (supersedes `wip/stonewright`) is rebased on v0.151.0 and
+  complete: crags at world gen step 25 (kept HURLER_ROOM+1 off hurler spawners), masons among the adventurers (by id
+  hash, no rng; live and offline), fighters buy and use hones, stone goods trade on the book; full suite and build
+  passed on the branch; shots of a crag in 3D and 2D checked. Next session: rebase on main (v0.151.3 touched
+  sim.ts tonic lookups and lore.ts), run the qa-tester gate, ship as a minor. Watch: hones settle near 3× base,
+  `blk_slate` is slow-trading, econ5 test seed moved to 1_765_000_002 (explained on the branch).
 - Lesson: four builders plus their test runs overload the container (load ~20, timeouts, OOM kills): builders should
   run vitest with --maxWorkers=2 and only their files, leaving the full suite to CI; the session overran to ~1h30.
