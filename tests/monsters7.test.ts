@@ -577,10 +577,11 @@ describe('Monsters 7: adventurers', () => {
       g.p.x = x + 40;
       g.p.y = y;
       const lvl = NESTS.find((n) => n.id === id)!.lo;
-      // (who notices a trick hangs on the monster's id: number the foes as before Monsters 5.2's wild hurlers spawned)
-      (g as unknown as { nextMonsterId: number }).nextMonsterId -= g.world.spawners.filter((s) => s.def.behavior === 'hurl').reduce((n, s) => n + s.max, 0);
       const foes: Monster[] = [0, 1].map((i) => {
         const m = g.spawnLoose(MONSTER[id], lvl, x + i * 2 - 1, y + i - 0.5);
+        // (who notices a trick hangs on the monster's id: pin unique ids so this never depends on how many monsters
+        // world gen spawned before)
+        m.id = 1000000 + i;
         initBehavior(m);
         return m;
       });
