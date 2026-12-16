@@ -140,8 +140,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.154.0 — Outpost 2, ticket 1: Scorchwell Redoubt, a stone-walled second outpost in the Ashen Reach (world gen
   step 26, no RNG; outpost placement runs from a spec list, Sallowmere unchanged), its road spur, Factor's Counter,
   Notice Board, Quartermaster and a 3D Steaming Well (stations only toast until ticket 2), a fire bowl.
-- [ ] Outpost 2, next: ticket 2 (seen/found/rest per outpost id, factor quotes, `m` drift, purse; replace the
-  SCORCH_SHUT toast path in game.ts), a world-map/minimap marker once seen, sim haulers; well steam thicker at night.
+- [x] v0.155.0 — Outpost 2 ticket 2: Scorchwell's Factor's Counter (quotes, `m` drift, purse), seen/found/rest per
+  outpost, wake at the nearest found outpost, map markers.
+- [ ] Outpost 2, next: sim haulers use `factorBuy`/`factorSell` (a `who` parameter) and the caravan turn fills the purse;
+  the Notice Board fires from `mNow` > 1.35; Quartermaster; a phone layout for the counter panel; a goal tied to
+  finding Scorchwell; the open panel refreshes the drift live; a per-day payout cap? well steam thicker at night.
 - [ ] Outpost 2 (spec: docs/design/outpost2.md, greenlit 2026-12-16; first slice: place, factor, drift, purse, haulers): a second outpost (Ashen Reach or Whitewold edge); caravans between settlements (escort events);
   outpost-only goods or a notice board; the factor's prices drifting from town's (haulers profit).
 - [x] v0.88.0 — Landmarks 1: signposts at road forks, a ring of standing stones in every wild zone (two in the first),

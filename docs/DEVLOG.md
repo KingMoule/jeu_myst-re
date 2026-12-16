@@ -1724,3 +1724,13 @@
   the bigger house behind them and the Trading Post's and Forge's names stay on screen. Non-house stations and
   classic 2D are unchanged. Lamp posts bake a soft contact shade into the cobbles (no per-frame cost).
   tests/stationlabel.test.ts, tests/ao.test.ts. QA: PASS.
+
+## v0.155.0 — 2026-12-16 — Content: Outpost 2 ticket 2, Scorchwell's Factor's Counter opens (cloud session, gameplay-programmer subagent)
+- Owner priorities 1 and 5 (economy, map). The counter trades on its own board: town price (book average) × a drift
+  `m` (Reach goods cheap at 0.80, road goods dear at 1.25); every unit moves it 0.01 (clamped 0.60–1.50) and it eases
+  back from the last trade's time, so offline needs no hook. Buy/sell straddle the step: no round-trip profit.
+- The factor pays from a purse (one-off 4000 float on the first trade, ledger `outpost float`; above 12000 the surplus
+  leaves the game). Seen/found per outpost; the Steaming Well doubles healing nearby; a fallen player wakes at the
+  nearest found outpost when it is closer than town. Both outposts are marked on the map once seen.
+- Save: optional `ports` on the outpost save, repaired by `ensureOutpost` (no version bump; old-save fixture test).
+  Simhash unchanged (adventurers don't use it yet). tests/outpost2_trade.test.ts. QA: PASS.

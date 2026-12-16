@@ -3,7 +3,7 @@ import { Game } from '../src/game/game';
 import { WORLD_SEED, exportSave, importSave, migrate, newGame } from '../src/game/save';
 import { MAP_H, MAP_W, OUTPOST_H, OUTPOST_W, STAKE_POST_L, STAKE_POST_R, STAKE_STONE, T, TOWN_X, TOWN_Y, World, type OutpostSite } from '../src/game/world';
 import { roadRoute } from '../src/game/outpost';
-import { OUTPOST_ID, OUTPOSTS, SCORCH_HOUSES, SCORCH_ID, SCORCH_SHUT } from '../src/data/outpost';
+import { OUTPOST_ID, OUTPOSTS, SCORCH_HOUSES, SCORCH_ID, SCORCH_SHUT, SCORCH_WELL_TIP } from '../src/data/outpost';
 import { firebowlRows, stoneStakeRows } from '../src/render/outpost';
 
 const SEEDS = [WORLD_SEED, 4242, 3141];
@@ -144,7 +144,7 @@ describe('Outpost 2: Scorchwell Redoubt in the world', () => {
 });
 
 describe('Outpost 2: the player at Scorchwell', () => {
-  it('its stations say a word and open nothing yet; monsters give up the chase inside its walls', () => {
+  it('its counter opens, its well and the shut stations say a word; monsters give up the chase inside its walls', () => {
     const g = new Game(newGame('Tester', WORLD_SEED), WORLD_SEED);
     const o = scorch(g.world);
     const toasts: string[] = [];
@@ -157,10 +157,13 @@ describe('Outpost 2: the player at Scorchwell', () => {
       g.path = [];
       g.action = { type: 'station', station: st };
       g.update(0.05);
-      expect(g.openStation).toBeNull();
+      if (st.id === 'scorch_factor') expect(g.openStation).toBe(st);
+      else expect(g.openStation?.site).not.toBe('scorchwell');
+      g.openStation = null;
     }
-    expect(opened.filter((x) => x)).toEqual([]);
-    for (const h of SCORCH_HOUSES) expect(toasts).toContain(SCORCH_SHUT[h.id]);
+    expect(opened.filter((x) => x).map((x) => (x as { id: string }).id)).toEqual(['scorch_factor']);
+    for (const id of ['scorch_board', 'scorch_qm'] as const) expect(toasts).toContain(SCORCH_SHUT[id]);
+    expect(toasts).toContain(SCORCH_WELL_TIP);
     // safe ground
     g.p.x = o.fx + 0.5;
     g.p.y = o.fy + 1.5;
