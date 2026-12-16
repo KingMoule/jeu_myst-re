@@ -82,3 +82,13 @@ with a tonic; a delivery fills a course and overflow carries to the next; a fini
 player and agents and survives save/load; plaque ranks are stable; 8 h catch-up delivers blocks without exceeding the
 course totals; old save loads. Watch: Stonewright level spread at day 3, share of blocks from the player vs the sim,
 hone uses per hour by fighters. Out of scope: player houses, free placement of buildings, demolition, stone gear.
+
+## Panel
+Greenlight 2026-12-16 (06:34 UTC session): critic-editor GREENLIGHT 4, critic-skiller REWORK 3.5, critic-sim GREENLIGHT
+4.5 (avg 4.0, no reject) → **GREENLIGHT**, launch scope cut to T1–T2. Acceptance criteria from the panel:
+- Launch T1 and T2 stone only, and two works (`wk_brindle_way`, `wk_fen_footing`); the rest follow (editor).
+- A solo player finishes the "First Course" goal in one session and sees the stage-1 model change in the world; a
+  finished course survives save/load (editor, skiller). A per-player share bar on each work.
+- Hones are worth buying (elites/bosses edge or priced under tonics) and the sim shows real hone purchases (sim).
+- Course pace 2–4 h per T1 course in the diag; delivery tests (overflow carry, 8 h catch-up never past course totals);
+  a roadmap line for works after the first six or repeatable upkeep courses (sim).

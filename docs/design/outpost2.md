@@ -94,3 +94,13 @@ gold is conserved across 1000 random trades (sum of purse + traders constant exc
 a real shortage; old save loads; caravan turn restocks the factor; coarse catch-up of 8 h keeps `m` and purse in
 range. Play data: share of hauls by the player vs the sim, purse curve, cinder town price. Out of scope: Whitewold
 outpost, player-owned stalls, a third price system, mounts/carts for the player.
+
+## Panel
+Greenlight 2026-12-16 (06:34 UTC session): critic-editor REWORK 3.5, critic-skiller GREENLIGHT 4, critic-sim GREENLIGHT 4
+(avg 3.8, no reject) → **GREENLIGHT**. Acceptance criteria from the panel:
+- First slice = Scorchwell place + factor + `m` drift + purse + haulers, with a gold-conservation test; the Notice
+  Board, Cracked Axle, survey map and the springsalt recipe come in a later pass (editor).
+- The purse stays between floor and cap through an 8 h catch-up (skiller); a 7-day `balance.ts` diag with 3+ haulers
+  shows the purse within 1500–11000 and the cinder town price within 10% before ticket 5 merges (sim). Sim haulers act
+  at a ≥20% margin and carry ≤10 units per stay.
+- Goods flow both ways on a trip (skiller); notice trigger and caravan cadence are constants on the diag watch list.
