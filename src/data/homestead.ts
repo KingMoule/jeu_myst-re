@@ -189,6 +189,23 @@ export const HOME_LINES: Record<'storehouse' | 'smokehouse' | 'cottage' | 'troph
 export const HOME_DOING = 'Visiting a friend at Thistledown Croft';
 /** Adventurers × map 6: a visitor on the way back to town. */
 export const LANE_DOING = 'Walking home down the croft lane';
+/** Adventurers × map 7: a camp guest at the gate stall on the way home, and a grower's round up the lane. */
+export const STALL_STOP_DOING = "Looking over the gate stall at Thistledown";
+export const ROUND_DOING = 'Walking the croft lane on a grower\'s round';
+export const ROUND_BACK_DOING = 'Back down the croft lane to the Tilled Field';
+/**
+ * Lines on real moments of those walks: a stall guest who found the produce dearer than they reckon it worth ({p} the
+ * player, {crop}, {price}); a grower who looked over a bed really growing at the croft ({p}, {crop}).
+ */
+export const STALL_DEAR_LINES = [
+  "{crop} at {price}g on {p}'s gate stall. Dearer than I'd pay, but it looked good.",
+  "Had a look at {p}'s stall on my way down the lane. {price}g for {crop}? Next time, maybe.",
+];
+export const STALL_EMPTY_LINES = ["Stopped by {p}'s gate stall after the night out. Bare boards today, nothing laid out."];
+export const ROUND_LINES = [
+  "Walked up the croft lane to see {p}'s beds. The {crop} is coming on well.",
+  "{p} has {crop} in at Thistledown. Had a look over the fence on my way to the field.",
+];
 
 /** Said (system chat) when the claim is bought. */
 export const CLAIM_LORE =

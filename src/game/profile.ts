@@ -15,6 +15,7 @@ import { travelPurpose } from './travel';
 import { PLACE_REF } from './places';
 import { outpostDoing } from './outpost';
 import { homeDoing } from './homestead';
+import { croftWalkDoing } from './croftguests';
 import { caravanDoing } from './caravans';
 import { PLACE_VISIT } from '../data/places';
 import { ruinWalkText } from './ruinwalks';
@@ -63,6 +64,8 @@ export function activityText(g: Game, a: AgentState): string {
   if (guard) return guard;
   const stockade = outpostDoing(g, a);
   if (stockade) return stockade;
+  const lane = croftWalkDoing(g, a);
+  if (lane) return lane;
   const visit = homeDoing(g, a);
   if (visit) return visit;
   if (a.task.ref === PLACE_REF) {
