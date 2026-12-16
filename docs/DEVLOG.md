@@ -1776,3 +1776,11 @@
   player's feet (`hidesPlayer`, `silhouetteTop`), so a player above the roof line no longer washes out the house in
   front and whatever stands behind it. No per-frame allocation; classic 2D unchanged. tests/stationlabel.test.ts.
   QA: PASS (shots of town, Scorchwell's board, mobile; no page errors).
+
+## v0.156.2 — 2026-12-16 — Performance: Perf 4d, cheaper offline trade bookkeeping (cloud session, engine-programmer subagent)
+- Owner priority 3 (performance). Bond updates read a kept copy of each opinion map (`bondsEdited(a)` for any outside
+  in-place editor), settled holdings ledgers skip their trim pass on a buy, and the price view refreshes only the goods
+  trades touched. Trade hooks 0.88 → 0.67 s per 54 h catch-up; whole catch-up ~4–6% faster (noisy container).
+  Simhash unchanged; new `scripts/simhash.ts --expect <hash>` for pinned checks of pure optimisations.
+- Tried and reverted: halving offline trade visits (15–20% faster) moved market tax −33% and volume −20%.
+  tests/perf4d.test.ts (fuzz against the old implementations). QA: PASS.

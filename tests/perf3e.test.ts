@@ -3,7 +3,7 @@ import { RNG } from '../src/core/rng';
 import { MAT, MATERIALS, type Item, type Slot } from '../src/data/items';
 import { COLLECTOR_SHARE, isCurio } from '../src/data/lore';
 import { levelForXp, xpForLevel } from '../src/data/skills';
-import { BOND_CAP, adjustBond, affinity } from '../src/game/bonds';
+import { BOND_CAP, adjustBond, affinity, bondsEdited } from '../src/game/bonds';
 import { Game } from '../src/game/game';
 import { avgPrice, bestAsk, bestBid, newMarket, placeOrder, takeOrder, type Settlement } from '../src/game/market';
 import { durability, lowestDurFrac, maxDurability, wearItem, wearRandom } from '../src/game/repair';
@@ -59,6 +59,8 @@ describe('perf 3e: same results as before', () => {
         const bad = r.pick([NaN, null, 'x', Infinity]) as number;
         a.bonds![k] = bad;
         b.bonds![k] = bad;
+        // (perf 4d: an edit from outside bonds.ts says so, as the game's own writers do)
+        bondsEdited(a);
       }
       adjustBond(a, ref, d);
       oldAdjustBond(b, ref, d);

@@ -48,10 +48,75 @@ export function affinity(a: AgentState, ref: Ref): number {
   return Number.isFinite(v) ? v : 0;
 }
 
+/**
+ * Perf 4d: a copy of an opinion map's keys in key order and their values (`k`, `v`), kept by adjustBond for the maps it
+ * has cleaned (every value a finite number, at most BOND_CAP of them) so the next change skips the key list and the
+ * hash-table reads. It is only good while nothing else edits the map: fadeBonds keeps it up to date, and any other
+ * writer calls `bondsEdited` (a loaded save brings new objects, which have none).
+ */
+interface BondBook {
+  k: string[];
+  v: number[];
+}
+const bondBooks = new WeakMap<Record<string, number>, BondBook>();
+
+/** Take entry `i` out of a book (without splice's array of removed entries). */
+function cut(e: BondBook, i: number) {
+  const n = e.k.length - 1;
+  for (let j = i; j < n; j++) {
+    e.k[j] = e.k[j + 1];
+    e.v[j] = e.v[j + 1];
+  }
+  e.k.length = n;
+  e.v.length = n;
+}
+
+/** For writers outside adjustBond / fadeBonds: `a`'s opinion map was edited in place (adjustBond reads it afresh). */
+export function bondsEdited(a: AgentState) {
+  if (a.bonds) bondBooks.delete(a.bonds);
+}
+
+/** An id adjustBond's book may hold: a plain name, never an array index (those enumerate first) nor `__proto__`. */
+const bookable = (ref: string) => ref.length > 0 && !(ref.charCodeAt(0) >= 48 && ref.charCodeAt(0) <= 57) && ref !== '__proto__';
+
 /** Shift an adventurer's opinion of someone, keeping the memory bounded (weakest bonds are forgotten first). */
 export function adjustBond(a: AgentState, ref: Ref, d: number) {
   if (ref === a.id || !Number.isFinite(d) || d === 0) return;
   const b = (a.bonds ??= {});
+  const e = bondBooks.get(b);
+  if (e && bookable(ref)) {
+    // the map is exactly its book (finite values, at most BOND_CAP): the same steps as below, read from the book
+    const i = e.k.indexOf(ref);
+    const v = clamp((i >= 0 ? e.v[i] : 0) + d);
+    if (Math.abs(v) < 0.5) {
+      delete b[ref];
+      if (i >= 0) cut(e, i);
+      return;
+    }
+    const nv = Math.round(v * 10) / 10;
+    b[ref] = nv;
+    if (i >= 0) {
+      e.v[i] = nv;
+      return;
+    }
+    e.k.push(ref);
+    e.v.push(nv);
+    if (e.k.length > BOND_CAP) {
+      // one over the cap: the first of the weakest in key order goes (the new bond is last in key order)
+      let w = 0;
+      let wv = Math.abs(e.v[0]);
+      for (let j = 1; j < e.v.length; j++) {
+        const ax = Math.abs(e.v[j]);
+        if (ax < wv) {
+          wv = ax;
+          w = j;
+        }
+      }
+      delete b[e.k[w]];
+      cut(e, w);
+    }
+    return;
+  }
   const v = clamp(affinity(a, ref) + d); // a damaged (NaN) memory restarts from neutral
   if (Math.abs(v) < 0.5) delete b[ref];
   else b[ref] = Math.round(v * 10) / 10;
@@ -83,15 +148,31 @@ export function adjustBond(a: AgentState, ref: Ref, d: number) {
     keys.sort((x, y) => Math.abs(b[x]) - Math.abs(b[y]));
     for (const k of keys.slice(0, keys.length - BOND_CAP)) delete b[k];
   }
+  // (perf 4d: the map is clean now; its book serves the next changes)
+  const k = Object.keys(b);
+  if (k.every(bookable)) bondBooks.set(b, { k, v: k.map((x) => b[x]) });
+  else bondBooks.delete(b);
 }
 
 /** Old feelings fade a little (called on each login). */
 export function fadeBonds(a: AgentState, f = 0.97) {
   if (!a.bonds) return;
-  for (const k of Object.keys(a.bonds)) {
-    const v = clamp(a.bonds[k] * f);
-    if (Math.abs(v) < 1) delete a.bonds[k];
-    else a.bonds[k] = Math.round(v * 10) / 10;
+  // (perf 4d: a map with a book keeps it, in step: only values change and bonds go, in key order)
+  const e = bondBooks.get(a.bonds);
+  const k: string[] = [];
+  const vs: number[] = [];
+  for (const id of Object.keys(a.bonds)) {
+    const v = clamp(a.bonds[id] * f);
+    if (Math.abs(v) < 1) delete a.bonds[id];
+    else {
+      const nv = (a.bonds[id] = Math.round(v * 10) / 10);
+      k.push(id);
+      vs.push(nv);
+    }
+  }
+  if (e) {
+    e.k = k;
+    e.v = vs;
   }
 }
 

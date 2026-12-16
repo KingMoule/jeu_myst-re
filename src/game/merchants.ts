@@ -45,6 +45,13 @@ export const DRIFT_MIN_TOTAL = 600;
 export const DRIFT_SHARE = 0.62;
 const DRIFT_HALF = 3 * 86400;
 const HELD_CAP = 10;
+/**
+ * Perf 4d: buyers' holdings ledgers onTrade last left settled (every value a finite number), with an upper bound on how
+ * many lines they hold. The other writers only shrink or delete lines (a resale, a loaded save's repair on new
+ * objects), so the bound only grows stale upward, and on a settled ledger a trade that grows a held line, or adds one
+ * while there is room, leaves the trim pass nothing to do: it is skipped.
+ */
+const settledHeld = new WeakMap<Record<string, number>, number>();
 
 const HOME: Record<Personality, Calling> = { grinder: 'f', hunter: 'f', casual: 'f', gatherer: 'g', crafter: 'c', merchant: 't' };
 const TARGET: Record<Calling, Personality> = { f: 'grinder', g: 'gatherer', c: 'crafter', t: 'merchant' };
@@ -255,30 +262,40 @@ export class Merchants {
     if (!(gross > 0) || !Number.isFinite(gross)) return;
     if (b) {
       const h = (ensureSpec(b, this.g.now).held ??= {});
-      h[mat] = (h[mat] ?? 0) + q;
-      // (perf 3e: counted in place; one over the cap, the usual case, drops the first smallest holding, exactly what
-      // the stable sort below would drop; anything odd takes the sort)
-      let n = 0;
-      let low: string | undefined;
-      let lv = Infinity;
-      let odd = false;
-      // (perf 3f: the key list rather than for-in, as in adjustBond)
-      const ks = Object.keys(h);
-      for (let i = 0; i < ks.length; i++) {
-        const k = ks[i];
-        n++;
-        const x = h[k];
-        if (!Number.isFinite(x)) odd = true;
-        else if (x < lv) {
-          lv = x;
-          low = k;
+      // perf 4d: a settled ledger (see settledHeld) that keeps its count, or has room for a new line, has nothing to trim
+      const old = h[mat];
+      const known = settledHeld.get(h);
+      const line = typeof old === 'number';
+      if (known !== undefined && (line ? true : old === undefined && known < HELD_CAP)) {
+        h[mat] = (old ?? 0) + q;
+        if (!line) settledHeld.set(h, known + 1);
+      } else {
+        h[mat] = (old ?? 0) + q;
+        // (perf 3e: counted in place; one over the cap, the usual case, drops the first smallest holding, exactly what
+        // the stable sort below would drop; anything odd takes the sort)
+        let n = 0;
+        let low: string | undefined;
+        let lv = Infinity;
+        let odd = false;
+        // (perf 3f: the key list rather than for-in, as in adjustBond)
+        const ks = Object.keys(h);
+        for (let i = 0; i < ks.length; i++) {
+          const k = ks[i];
+          n++;
+          const x = h[k];
+          if (!Number.isFinite(x)) odd = true;
+          else if (x < lv) {
+            lv = x;
+            low = k;
+          }
         }
-      }
-      if (n === HELD_CAP + 1 && !odd && low !== undefined) delete h[low];
-      else if (n > HELD_CAP) {
-        const keys = Object.keys(h);
-        keys.sort((x, y) => h[x] - h[y]);
-        for (const k of keys.slice(0, keys.length - HELD_CAP)) delete h[k];
+        if (n === HELD_CAP + 1 && !odd && low !== undefined) delete h[low];
+        else if (n > HELD_CAP) {
+          const keys = Object.keys(h);
+          keys.sort((x, y) => h[x] - h[y]);
+          for (const k of keys.slice(0, keys.length - HELD_CAP)) delete h[k];
+        }
+        if (!odd) settledHeld.set(h, Math.min(n, HELD_CAP));
       }
     }
     if (s) {

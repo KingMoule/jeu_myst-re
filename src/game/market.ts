@@ -307,6 +307,9 @@ interface PriceView {
   v: Float64Array;
   dirty: Uint8Array;
   anyDirty: boolean;
+  /** Perf 4d: the dirty entries' positions, the first `nDirty` of them (a trade dirties one: no walk over them all). */
+  dirtyAt: Int32Array;
+  nDirty: number;
   /**
    * Gathering 3 (perf): what each entry was worked out from, so a new clock reworks only the entries that can have
    * moved. The history series (`hist`: its array, length and last bucket with that bucket's price and quantity) and
@@ -339,7 +342,10 @@ function touch(m: MarketState, mat: string) {
   if (!pv) return;
   const i = pv.idx.get(mat);
   if (i !== undefined) {
-    pv.dirty[i] = 1;
+    if (!pv.dirty[i]) {
+      pv.dirty[i] = 1;
+      pv.dirtyAt[pv.nDirty++] = i;
+    }
     pv.anyDirty = true;
   }
 }
@@ -396,6 +402,8 @@ export function priceView(m: MarketState, now: number, window: number, mats: rea
       v: new Float64Array(n),
       dirty: new Uint8Array(n),
       anyDirty: false,
+      dirtyAt: new Int32Array(n),
+      nDirty: 0,
       hist: new Array(n).fill(undefined),
       hlen: new Int32Array(n),
       hlast: new Array(n).fill(undefined),
@@ -416,6 +424,7 @@ export function priceView(m: MarketState, now: number, window: number, mats: rea
     for (let i = 0; i < mats.length; i++) pv.v[i] = viewPrice(m, pv, i);
     pv.dirty.fill(0);
     pv.anyDirty = false;
+    pv.nDirty = 0;
   } else if (pv.now !== now || pv.orders !== m.orders || pv.history !== m.history) {
     // Gathering 3 (perf): a new clock, book or history reworks only the entries that can have moved (see PriceView);
     // a new book array can only move the flagged entries' best bids
@@ -428,12 +437,15 @@ export function priceView(m: MarketState, now: number, window: number, mats: rea
     }
     pv.dirty.fill(0);
     pv.anyDirty = false;
+    pv.nDirty = 0;
   } else if (pv.anyDirty) {
-    for (let i = 0; i < mats.length; i++) {
-      if (!pv.dirty[i]) continue;
+    // (perf 4d: just the entries touched since, each worked out on its own, so the order they come in is no matter)
+    for (let j = 0; j < pv.nDirty; j++) {
+      const i = pv.dirtyAt[j];
       pv.v[i] = viewPrice(m, pv, i);
       pv.dirty[i] = 0;
     }
+    pv.nDirty = 0;
     pv.anyDirty = false;
   }
   return pv.v;
