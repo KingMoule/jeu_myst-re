@@ -1826,7 +1826,7 @@
 - No version bump of the save (optional field, ensured; old-save test). Simhash changed (growers sow and save seed);
   catch-up time unchanged. Test seeds moved for the dice shift: econ5 realm ..003, caravans guard-pay realm 1337.
   tests/stallseed.test.ts. QA: PASS (two test-seed fixes).
-## vNEXT — 2026-12-16 — Fix: saves stopped once a realm was a few days old (local session)
+## v0.159.1 — 2026-12-16 — Fix: saves stopped once a realm was a few days old (local session)
 - The owner reloaded and had lost progress. Cause: the save and its backup are both kept in local storage; a realm
   ~2 days old is ~2.6 M chars, stored at 2 bytes a char in Chrome (the state holds emoji and dashes), so the two
   copies passed the ~10 MiB cap. `setItem` threw, `saveGame` only logged it, and every save after that failed.
