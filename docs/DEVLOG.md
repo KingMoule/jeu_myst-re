@@ -1663,3 +1663,8 @@
 - Boulder lanes are body-wide and stop before a wall corner on a diagonal. Elite hurlers split the boulder as it flies:
   two lit lanes in a V, the fork toward the side with less room; each target is struck once per throw. Runtime only
   (`Lane.twin`). tests/hurlers3.test.ts; monsters7 pins unique foe ids. QA: PASS. Simhash changed (new spawners).
+
+## v0.151.1 — 2026-12-16 — QA: bug hunt over v0.148–v0.151 (cloud session, qa-tester subagent)
+- Long live runs with croft guests and growers' rounds forced on, determinism, save mid-walk, a session ending
+  mid-lane, 8 h offline catch-up with walkers and camps in flight, elite hurler split boulders through the full update
+  loop, hurler haunt determinism. No defects found; tests/qa-0734.test.ts keeps them as regression tests.
