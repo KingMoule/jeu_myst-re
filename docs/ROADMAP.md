@@ -14,6 +14,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (keep what charts and `avgPrice` windows read), consider gzip (`CompressionStream`) for the periodic autosave
   (keep a synchronous path for unload), and add a test that a 30-day realm's packed save stays under ~2 M units.
   Simhash may change only if behaviour reads the thinned data: explain it.
+- [ ] Scale 1 (docs/SCALING.md phase 0, engine-programmer): saves in IndexedDB with gzip (`CompressionStream`); the
+  packed local-storage copy stays as the synchronous unload path and the fallback; old saves move over on load.
+- [ ] Scale 2 (phase 0, engine-programmer): catch-up by cohorts for long absences, time-budgeted, in a Web Worker
+  (target: a week away with 1000 adventurers under 10 s); same outcomes on average (test against the current path).
+- [ ] Scale 3 (phase 0, engine-programmer + qa-tester): budget tests (live update with 1000 adventurers, 24 h
+  catch-up with 500, a 30-day save's packed size), and a test that `src/game` stays DOM-free (storage behind an
+  adapter). `REALM_CAP` rises only when every budget passes.
+- [ ] Scale 4 (phase 0, technical-artist): crowd level of detail in 3D (distant adventurers simpler, no tag beyond a
+  radius, capped label work per frame).
 - [ ] **qa-tester: flaky test** (blocked the v0.159.1 hotfix deploy once, 2026-12-16 19:06 UTC; passed on re-run and
   locally): tests/attune2.test.ts "Steady Swing speeds up real harvests and Light Touch spares charges" got
   `expected 2 to be 1` on CI. Its stub `g.r.chance = (p) => p === 0.25` also says yes to any other 25 % roll in the
@@ -194,7 +203,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   Needs the owner's setup first (free Cloudflare account, CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as GitHub
   secrets). Rejected: browser-hosted peer-to-peer (the host tab must stay visible, NAT issues) and Supabase (free
   projects pause after a week idle). Until then, cheap groundwork only: keep game/ free of DOM access, deterministic,
-  and its state serializable.
+  and its state serializable. Full plan and measurements: docs/SCALING.md (phase 2).
 
 ## Polish: graphics, UI/UX, general look (owner request: constant improvement, every session)
 - [x] v0.151.4 — 3D contact shadows: a faint soft pool at the feet of walkers, monsters, carts and decor (one
