@@ -1648,3 +1648,11 @@
   print goes from 11px to 12px. The 🐞 was already in the phone menubar (v0.149.0).
 - Tests pick their worker count from the machine's load (`vitest.workers.ts`, at least 1), so the full suite stops
   timing out on a busy container. tests/testworkers.test.ts. QA: PASS.
+
+## v0.150.0 — 2026-12-16 — Content: Adventurers × map 7, life on the croft lane (cloud session, built by a subagent)
+- Owner priority 4 (adventurers × map). Guests waking at the croft camp stop at the gate stall on the way home (a short
+  look, a real purchase from the player's stall if the price suits their belief, otherwise maybe a "too dear" or "bare
+  stall" line) and walk home down the lane. Growers bound for the Tilled Field now and then go by the croft first (at
+  most two at once), look over the beds and the stall, and walk back (src/game/croftguests.ts, runtime only).
+- The croft camp's raids only draw monsters homed within 7 tiles (other camps 11). Walks are time-boxed and released
+  offline and on load. tests/croftguests.test.ts. QA: PASS. Simhash changed (growers' rounds in the live run).
