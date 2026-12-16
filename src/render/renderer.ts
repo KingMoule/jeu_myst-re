@@ -345,6 +345,8 @@ const BUILDING_LOOKS: Record<string, { roof: string; wall: string; trim: string 
   alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
   lodge: { roof: '#4a3a2c', wall: '#8a6844', trim: '#e8dcc0' },
   tannery: { roof: '#5a4630', wall: '#9c7c56', trim: '#e0c898' },
+  // the Mason's Yard (Stonewright): dressed-stone walls under a slate roof
+  yard: { roof: '#4e5560', wall: '#a49c8c', trim: '#e8e0cc' },
   guildhall: { roof: '#4a3a66', wall: '#9a9080', trim: '#e8c860' },
   // the stockade out in the fen (outpost.ts): log walls under reed thatch
   outpost_market: { roof: '#8c7c46', wall: '#7e6446', trim: '#d8c890' },
@@ -461,6 +463,27 @@ export function plainTagged(m: { x: number; y: number; hp: number; maxHp: number
  * window would be, and a vat of bark liquor with a bundle of bark strips by the door. The wall band (everything below
  * the eaves) is also the 3D house's front.
  */
+/** The Mason's Yard's facade: coursed stone lines on the wall, a stack of dressed blocks and a mallet by the door. */
+function drawYardDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number, W: number, H: number) {
+  // the stack: two courses of blocks, light faces and dark joints
+  const sx = ox + 3;
+  const sy = oy + H - 9;
+  for (let r = 0; r < 2; r++)
+    for (let k = 0; k < 3 - r; k++) {
+      const bx = sx + k * 6 + r * 3;
+      const by = sy - r * 4;
+      ctx.fillStyle = '#6e685c';
+      ctx.fillRect(bx, by, 6, 4);
+      ctx.fillStyle = '#c8c0ae';
+      ctx.fillRect(bx, by, 5, 3);
+    }
+  // the mallet leaning on the wall, right of the door
+  ctx.fillStyle = '#6a4a2a';
+  ctx.fillRect(ox + W - 9, oy + H - 11, 1, 10);
+  ctx.fillStyle = '#8a8478';
+  ctx.fillRect(ox + W - 11, oy + H - 13, 5, 3);
+}
+
 function drawTanneryDetails(ctx: CanvasRenderingContext2D, ox: number, oy: number, W: number, H: number, roofH: number) {
   // roof: the vent and the stack (smoke rises from it in 3D)
   ctx.fillStyle = '#3e3020';
@@ -848,7 +871,7 @@ export class Renderer implements Host3D {
     ctx.fillRect(ox, oy + roofH - 2, W, H - roofH + 2);
     ctx.fillStyle = shade(L.wall, -0.25);
     // the Trophy Lodge and the stockade's huts are built of stacked logs; the town's houses of upright planks
-    if (st.id === 'lodge' || st.id === 'tannery' || st.site) for (let y = roofH + 1; y < H; y += 4) ctx.fillRect(ox, oy + y, W, 1);
+    if (st.id === 'lodge' || st.id === 'tannery' || st.id === 'yard' || st.site) for (let y = roofH + 1; y < H; y += 4) ctx.fillRect(ox, oy + y, W, 1);
     else for (let x = 0; x < W; x += 8) ctx.fillRect(ox + x, oy + roofH - 2, 1, H - roofH + 2);
     // door
     ctx.fillStyle = '#3a2414';
@@ -945,6 +968,7 @@ export class Renderer implements Host3D {
     }
     if (st.id === 'lodge') drawLodgeDetails(ctx, ox, oy, W, roofH, L.trim);
     if (st.id === 'tannery') drawTanneryDetails(ctx, ox, oy, W, H, roofH);
+    if (st.id === 'yard') drawYardDetails(ctx, ox, oy, W, H);
     if (st.id === 'alembic') {
       // copper still on the roof, and a row of coloured flasks by the door
       ctx.fillStyle = '#b8703a';

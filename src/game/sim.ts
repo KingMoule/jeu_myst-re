@@ -1,4 +1,5 @@
-import { STONE_IDS } from '../data/stonewright';
+import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
+import { agentLay, roadMul } from './works';
 import { SEASONS } from '../data/seasons';
 import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gatherTuning, nextTierFind } from './attune';
 import { RNG } from '../core/rng';
@@ -7,7 +8,7 @@ import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
-import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
+import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
 import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
@@ -78,6 +79,8 @@ export function isMason(a: AgentState): boolean {
 }
 /** The hones adventurers carry, best first. */
 const HONES: string[] = MATERIALS.filter((m) => m.edge).sort((x, y) => y.edge!.value - x.edge!.value).map((m) => m.id);
+/** Stonewright 2: the stone tier of each block (masonDressed). */
+const STONE_BY_BLOCK = new Map<string, StoneTier>(STONE_TIERS.map((t) => [t.block, t]));
 /** A mason's pull toward the crags, against their other gathering skills' (1 + level) weights. */
 const MASON_PULL = 6;
 /** Everything that heals when consumed, weakest first (food and draughts). */
@@ -1585,7 +1588,7 @@ export class Sim {
       const cy = ty + 0.5;
       const d = dist(a.x, a.y, cx, cy);
       // (held fast by roots, or wading through a web: behaviors.ts moveMul)
-      const step = 4 * (1 + st.moveSpeed / 100) * dt * moveMul(g, a.id, a.x, a.y);
+      const step = 4 * (1 + st.moveSpeed / 100) * dt * moveMul(g, a.id, a.x, a.y) * roadMul(g, a.x, a.y);
       if (d <= step) {
         a.x = cx;
         a.y = cy;
@@ -2379,6 +2382,28 @@ export class Sim {
     }
     a.bag[rcp.outMat!.id] = (a.bag[rcp.outMat!.id] ?? 0) + rcp.outMat!.qty * k;
     this.addXp(a, rcp.skill, rcp.xp * k);
+    if (STONE_BY_BLOCK.has(rcp.outMat!.id)) this.masonDressed(a, rcp.outMat!.id, rcp.outMat!.qty * k);
+  }
+
+  /**
+   * Stonewright 2: a mason who just dressed `k` blocks binds one into a hone when the binder is at hand (hones traded at
+   * their cap: masons rarely bound), then carries MASON_LAY_SHARE of the blocks to the lowest-filled open work of the
+   * tier (works.ts agentLay; live and offline alike, no dice). Lines only on a real delivery, never while quiet.
+   */
+  private masonDressed(a: AgentState, block: string, k: number) {
+    const t = STONE_BY_BLOCK.get(block)!;
+    const hr = RECIPE[`mason_hone_${t.tier}`];
+    if (hr && lv(a, 'stonewright') >= hr.level && (a.bag[t.binder] ?? 0) > 0 && (a.bag[block] ?? 0) > 0) this.craftOnce(a, hr);
+    agentLay(this.g, a, block, k, a.online && !this.quiet ? (text) => this.masonSay(a, text) : null);
+  }
+
+  /** A mason's line about the works (chat's pacing; the text is built by works.ts from the real delivery). */
+  private masonSay(a: AgentState, text: string) {
+    const now = this.g.now;
+    if (now - a.lastChat < 90 || now - this.lastGlobalChat < 5) return;
+    a.lastChat = now;
+    this.lastGlobalChat = now;
+    this.g.say(a.name, text, 'world');
   }
 
   private craftOnce(a: AgentState, rcp: Recipe) {
@@ -2387,8 +2412,13 @@ export class Sim {
       a.bag[i.id] -= i.qty;
       if (a.bag[i.id] <= 0) delete a.bag[i.id];
     }
-    if (rcp.outMat) a.bag[rcp.outMat.id] = (a.bag[rcp.outMat.id] ?? 0) + rcp.outMat.qty;
-    else if (rcp.outGear) {
+    if (rcp.outMat) {
+      a.bag[rcp.outMat.id] = (a.bag[rcp.outMat.id] ?? 0) + rcp.outMat.qty;
+      if (STONE_BY_BLOCK.has(rcp.outMat.id)) {
+        this.addXp(a, rcp.skill, rcp.xp);
+        return this.masonDressed(a, rcp.outMat.id, rcp.outMat.qty);
+      }
+    } else if (rcp.outGear) {
       const l = lv(a, rcp.skill);
       const rr = this.r.next();
       const rarity = rr < 0.006 ? 3 : rr < 0.06 ? 2 : rr < 0.32 ? 1 : 0;
@@ -2642,7 +2672,8 @@ export class Sim {
         else this.craftOnce(a, rcp);
         again = true;
         // a material craft only moves its inputs and output in the bag; gear may be equipped, sold or broken down
-        craftedSince = rcp.outMat ? rcp : null;
+        // (a dressed block may be bound into a hone and carried to a work as well: masonDressed; the bag is read afresh)
+        craftedSince = rcp.outMat && !STONE_BY_BLOCK.has(rcp.outMat.id) ? rcp : null;
       }
     } else if ((p === 'gatherer' || p === 'casual') && this.r.chance(0.12 * this.farmPull(a))) {
       const y = agentTendYield(lv(a, 'cultivation'), dt * this.r.range(0.5, 0.9), this.r.next(), this.cropFor(a));

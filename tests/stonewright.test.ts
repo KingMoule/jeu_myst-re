@@ -90,7 +90,7 @@ describe('Stonewright play', () => {
 
   it('dresses 2 raw into 1 block and binds a block into a hone', () => {
     const g = game();
-    const st = g.world.station('workbench');
+    const st = g.world.station('yard');
     g.p.x = st.x + 0.5;
     g.p.y = st.y + 0.5;
     g.path = [];

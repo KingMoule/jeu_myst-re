@@ -1784,3 +1784,16 @@
   Simhash unchanged; new `scripts/simhash.ts --expect <hash>` for pinned checks of pure optimisations.
 - Tried and reverted: halving offline trade visits (15–20% faster) moved market tax −33% and volume −20%.
   tests/perf4d.test.ts (fuzz against the old implementations). QA: PASS.
+
+## v0.157.0 — 2026-12-16 — Content: Stonewright 2, the Mason's Yard and the first works (cloud session, gameplay-programmer subagent)
+- Owner priorities 1 and 4 (content, adventurers interacting with the game). A Mason's Yard stands east of town (world
+  gen step 27, `placeHouseOut` generalises `placeLodge`; the Lodge is unmoved); stone is dressed there now (recipe ids
+  unchanged). Two shared works rise course by course from blocks laid at the Yard: the Brindle Waystone (road speed in
+  the Greenwood and town, +4/7/10%) and the Fen Footing (Sallowmere watchfire rest ×2.2/2.4/2.6). A plaque ranks
+  contributors; your own share is kept apart. New goal "First Course".
+- Save: optional `GameState.works` repaired by `ensureWorks` (no version bump; old-save test). Laid blocks are a
+  material sink in the new `ledger.matOut.works` (not gold). Masons carry 60% of their blocks to the lowest-filled work
+  of their tier and bind a hone first when they hold a binder (live and offline; chat only on real deliveries).
+- Simhash changed (adventurers walk to the Yard; masons lay and bind). Diag: blocks ~0.95× main, hones up (masons use
+  them), works sink small. tests/works.test.ts. QA: PASS. Note: this rebuilt the slice the 10:34 session left on
+  `wip/stonewright2-yard` (missed at planning); that branch is superseded.

@@ -15,6 +15,7 @@ import { ensureRuins } from './ruins';
 import { ensurePlaces } from './places';
 import { ensureOutpost } from './outpost';
 import { ensureHomestead } from './homestead';
+import { ensureWorks } from './works';
 import { sanitizeLore } from './lore';
 import { newHistory } from './history';
 import { newChronicle } from './chronicle';
@@ -118,6 +119,8 @@ export function migrate(raw: any): GameState {
   if (raw.outpost !== undefined) ensureOutpost(raw);
   // the homestead (optional): repaired here, created when the player buys the claim
   if (raw.homestead !== undefined) ensureHomestead(raw);
+  // Stonewright works (optional): repaired here, created by the first block laid
+  if (raw.works !== undefined) ensureWorks(raw);
   // monster camp timers (optional): broken entries dropped, far-future timers pulled in
   repairCamps(raw);
   if (!Array.isArray(raw.player.plots)) raw.player.plots = [];

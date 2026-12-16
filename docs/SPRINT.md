@@ -55,5 +55,10 @@ Goals (owner priority → role):
   touched sim.ts with haulers, history.ts money supply), rerun the full suite (econ5 seed and simhash may move again),
   ship as v0.157.0. Watch: blocks trade ~2.7× base (spec 0.9–1.6×: lower the lay share), the yard's door sits in a
   Greenwood monster area, the Works panel and its phone layout were not visually checked.
+- 06:34 session (11:34 UTC): v0.156.1 (polish: Labels 3, boards stand clear, buildings fade only when they hide the
+  player), v0.156.2 (Perf 4d: cheaper offline trade bookkeeping, simhash unchanged), v0.157.0 (goal 6: Stonewright 2,
+  Mason's Yard, Brindle Waystone and Fen Footing). All passed the QA gate. The `wip/stonewright2-yard` hand-off was
+  missed at planning and rebuilt from the spec; it is superseded (Stonewright 3 roadmap line lists what to compare).
+- Lesson: read the whole Shipped section (hand-offs) before planning.
 - Lesson: four builders plus their test runs overload the container (load ~20, timeouts, OOM kills): builders should
   run vitest with --maxWorkers=2 and only their files, leaving the full suite to CI; the session overran to ~1h30.

@@ -5,6 +5,7 @@ import type { HomesteadSave } from './homestead';
 import type { LoreSave } from './lore';
 import type { FavorSave } from './favors';
 import type { GuildsSave } from './guilds';
+import type { WorksSave } from './works';
 import type { InvEntry, Item, Slot, StatId } from '../data/items';
 import { tonicDef } from '../data/items';
 import type { Personality } from '../data/names';
@@ -268,6 +269,8 @@ export interface RiftState {
 export interface Ledger {
   goldIn: Record<string, number>;
   goldOut: Record<string, number>;
+  /** Goods destroyed by sinks that take materials, not gold, at base value (optional; e.g. `works`: blocks laid). */
+  matOut?: Record<string, number>;
 }
 
 export interface GameState {
@@ -320,6 +323,8 @@ export interface GameState {
   sponsorCargo?: { mat: string; qty: number } | null;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
+  /** Stonewright works: blocks laid, the plaque's marks, the player's own (optional; works.ts ensureWorks). */
+  works?: WorksSave;
   /** Play data for balancing (telemetry.ts): counters only, made on first use. */
   tele?: TeleSave;
 }

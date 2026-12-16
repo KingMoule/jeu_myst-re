@@ -15,7 +15,7 @@ describe('Stonewright QA scenario', () => {
     g.startGather(crag);
     for (let i = 0; i < 4000 && countMat(g.p.inv, 'st_fieldstone') < 2; i++) { for (const m of g.monsters) m.dead = true; g.update(0.05); }
     expect(countMat(g.p.inv, 'st_fieldstone')).toBeGreaterThanOrEqual(2);
-    const st = g.world.station('workbench');
+    const st = g.world.station('yard');
     g.p.x = st.x + 0.5; g.p.y = st.y + 0.5; g.path = [];
     addMat(g.p.inv, 'log_pine', 1);
     g.craftStart('mason_block_1', 1);
