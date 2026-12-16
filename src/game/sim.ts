@@ -20,7 +20,7 @@ import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contract
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
-import { Bonds, fadeBonds } from './bonds';
+import { Bonds, bondsEdited, fadeBonds } from './bonds';
 import { Ties } from './ties';
 import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
@@ -825,7 +825,11 @@ export class Sim {
     this.index.delete(a.id);
     this.rt.delete(a.id);
     // nobody keeps a slot of their bounded opinion map for someone who left the realm
-    for (const o of this.g.s.agents) if (o.bonds && a.id in o.bonds) delete o.bonds[a.id];
+    for (const o of this.g.s.agents)
+      if (o.bonds && a.id in o.bonds) {
+        delete o.bonds[a.id];
+        bondsEdited(o);
+      }
     this.ties.onLeave(a);
   }
 
