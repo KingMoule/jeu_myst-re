@@ -1,5 +1,6 @@
 import { sanitizeTies } from './ties';
 import { sanitizeFavors } from './favors';
+import { ensureEdge } from './hones';
 import { BAIT, SNARE_KIT } from '../data/trapping';
 import { sanitizeAttuneSave } from './attune';
 import { makeItem } from './loot';
@@ -150,6 +151,7 @@ export function migrate(raw: any): GameState {
   for (const k of Object.keys(fresh.player.stats)) if (!Number.isFinite(raw.player.stats[k])) raw.player.stats[k] = 0;
   for (const k of Object.keys(fresh.player.xp)) if (!(Number.isFinite(raw.player.xp[k]) && raw.player.xp[k] >= 0)) raw.player.xp[k] = 0;
   sanitizeAttuneSave(raw.player);
+  ensureEdge(raw.player);
   // lore of the gathering nodes and the curios found (optional): repaired here, created by the first harvest
   if (raw.player.lore !== undefined) sanitizeLore(raw.player);
   // a damaged purse (NaN / negative / not a number) would spread through wagers, loans and resets: start it at zero

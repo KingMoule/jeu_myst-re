@@ -48,6 +48,8 @@ export interface PlayerState {
   stashNames?: string[];
   /** Active alchemy tonics (world-time expiry). Filled by migrate() for older saves. */
   tonics?: ActiveTonic[];
+  /** A Stonewright hone's edge on the weapon (its own slot, beside the tonics; game/hones.ts). Optional. */
+  edge?: { id: string; until: number };
   /** Deepest floor of the Hollow Stair reached (0 = never delved). Filled by migrate(). */
   deepest?: number;
   /** Deepest Hollow Stair checkpoint unlocked (a multiple of 5; 0 = none). Filled by migrate() from `deepest`. */

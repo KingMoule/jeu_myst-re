@@ -1,3 +1,4 @@
+import { STONE_IDS } from '../data/stonewright';
 import { SEASONS } from '../data/seasons';
 import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gatherTuning, nextTierFind } from './attune';
 import { RNG } from '../core/rng';
@@ -61,6 +62,23 @@ const FOODS = ['food_minnow', 'food_trout', 'food_pike', 'food_glow'];
 /** Every gathering skill (data-driven: new gathering skills join automatically). */
 // cultivation is tended on the Tilled Field (doFarm) and trapping is done at warrens (doTrap), not from nodes
 const GATHER_SKILLS: SkillId[] = SKILLS.filter((s) => s.kind === 'gathering' && s.id !== 'cultivation' && s.id !== 'trapping').map((s) => s.id);
+/**
+ * Stonewright: a few gatherers and crafters keep a small mason's interest (a fixed hash of their id, no rng drawn, so
+ * old saves get theirs too), and anyone who has grown into the craft keeps it. They now and then cut stone at the crags
+ * instead of their usual nodes; craftOnce dresses it into blocks and hones, and the bag sale puts the rest on the book.
+ */
+const MASON_SKILLS: SkillId[] = [...GATHER_SKILLS, 'stonewright'];
+export function isMason(a: AgentState): boolean {
+  if (levelForXp(a.xp.stonewright ?? 0) >= 10) return true;
+  if (a.personality !== 'gatherer' && a.personality !== 'crafter') return false;
+  let h = 2166136261;
+  for (let i = 0; i < a.id.length; i++) h = Math.imul(h ^ a.id.charCodeAt(i), 16777619);
+  return (h >>> 0) % 4 === 1;
+}
+/** The hones adventurers carry, best first. */
+const HONES: string[] = MATERIALS.filter((m) => m.edge).sort((x, y) => y.edge!.value - x.edge!.value).map((m) => m.id);
+/** A mason's pull toward the crags, against their other gathering skills' (1 + level) weights. */
+const MASON_PULL = 6;
 /** Everything that heals when consumed, weakest first (food and draughts). */
 const HEALS: string[] = MATERIALS.filter((m) => m.heal).sort((x, y) => x.heal! - y.heal!).map((m) => m.id);
 const HEAL_POTIONS = ['pot_heal_1', 'pot_heal_2', 'pot_heal_3', 'pot_heal_4'];
@@ -137,8 +155,10 @@ const MAT_IDS = MATERIALS.map((m) => m.id);
  */
 // (Gathering 2's curios too: they come from harvests on their own stream, and only collectors bid for them, lore.ts)
 // (Homestead 3's honey, wax and honeycake too: only the player's croft hive makes them, homestead.ts)
-const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake']);
+const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', ...STONE_IDS]);
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
+/** Inputs nobody can stock for (craftInputWants skips their recipes): NO_ROLL, but the masons' stone is bought and sold. */
+const NO_STOCK = new Set([...NO_ROLL].filter((id) => !STONE_IDS.includes(id)));
 /**
  * Goods a new adventurer starts with no rolled opinion of (believed at base value, the market's drift soon moves it):
  * the above, and what came after (Monsters 6's pinions, silk and salve; Talismanry 2's fang and horn; Monsters 7's skin and
@@ -460,6 +480,8 @@ export function craftInputWants(a: AgentState, m: MarketState, now: number, sb: 
   for (let pi = 0; pi < plan.skills.length; pi++) {
     // only the crafts this agent actually practices
     if (lv(a, plan.skills[pi]) < 5 && a.personality !== 'crafter') continue;
+    // (stone is dressed by the masons only: other crafters bidding for it left blocks worth less than their stone)
+    if (plan.skills[pi] === 'stonewright' && !isMason(a)) continue;
     const list = plan.lists[pi];
     for (let ri = 0; ri < list.length; ri++) {
       const r = list[ri];
@@ -484,7 +506,7 @@ function stockPlan(sorted: Recipe[], sb: Recipe | undefined, brew: boolean): Sto
   const bySkill = new Map<string, Recipe[]>();
   for (const r of sorted) {
     // a find nobody can stock for (the ruins' lintel-shard) does not crowd the shortlist (relicWant bids for it)
-    if (r.inputs.some((i) => NO_ROLL.has(i.id))) continue;
+    if (r.inputs.some((i) => NO_STOCK.has(i.id))) continue;
     const l = bySkill.get(r.skill) ?? [];
     if (l.length < 2 || r.outMat) l.push(r);
     bySkill.set(r.skill, l);
@@ -671,6 +693,7 @@ export class Sim {
       casual: ['combat', 'fishing', 'cultivation'],
     };
     for (const s of SKILLS) {
+      if (s.id === 'stonewright') continue; // masons arrive with the works (Stonewright ticket 4): no roll, so streams stay
       const main = focus[personality].includes(s.id);
       const l = Math.max(1, Math.round(level * (main ? r.range(0.85, 1.1) : r.range(0.2, 0.7))));
       xp[s.id] = xpForLevel(l) + r.int(0, 50);
@@ -1091,6 +1114,18 @@ export class Sim {
   }
 
 
+  /**
+   * Stonewright: maybe hone the blade before a fight with a hone from the bag (the best one carried). The edge sits on
+   * the agent's computed stats until they are next worked out (a tonic, a level, new gear): a coarse stand-in for the
+   * player's timed edge, cheap and with nothing saved.
+   */
+  private agentHone(a: AgentState) {
+    const id = HONES.find((h) => (a.bag[h] ?? 0) > 0);
+    if (!id || !this.r.chance(0.5)) return;
+    if (--a.bag[id] <= 0) delete a.bag[id];
+    this.runtime(a).stats.dmg *= 1 + MAT[id].edge!.value / 100;
+  }
+
   private agentDie(a: AgentState, by: string) {
     a.deaths++;
     teleAgentDeath(this.g.s, by);
@@ -1412,6 +1447,7 @@ export class Sim {
     if (pick === 'grinder') {
       a.task = { kind: 'fight', until: now + this.r.range(240, 700) };
       this.agentDrinkTonic(a, 'fight');
+      this.agentHone(a);
       return;
     }
     const t = g.world.randomTileInZone(this.r, 0) ?? [TOWN_X, TOWN_Y];
@@ -1741,7 +1777,7 @@ export class Sim {
       rt.think = 2;
       // choose a skill and a good node near-ish
       const qs = this.guilds.questSkill(a.id);
-      const s = this.r.weighted(GATHER_SKILLS, (k) => (1 + lv(a, k)) * seasonSkillWeight(g, k) * (k === qs ? 4 : 1));
+      const s = this.r.weighted(isMason(a) ? MASON_SKILLS : GATHER_SKILLS, (k) => (k === 'stonewright' ? MASON_PULL + lv(a, k) : 1 + lv(a, k)) * seasonSkillWeight(g, k) * (k === qs ? 4 : 1));
       const lvl = lv(a, s);
       const bestTier = Math.max(...NODE_DEFS.filter((n) => n.skill === s && n.level <= lvl).map((n) => n.tier));
       const cands = g.world.nodes.filter((n) => n.def.skill === s && n.charges > 0 && n.def.tier >= bestTier - 1 && n.def.level <= lvl);
@@ -1978,6 +2014,10 @@ export class Sim {
       // (now eaten on long hunts offline too, so the demand keeps coming back instead of sitting in full bags)
       if (cl >= 15 && cl < 45 && a.gold > 300) needs.food_harvestpie = a.gold > 900 ? 2 : 1;
       if (cl >= 10 && cl < 30 && a.gold > 200) needs.pot_quillguard = 1;
+      // Stonewright: a hone in the pack to put an edge on the blade before a hunt (the masons' one steady buyer); the
+      // slate one only once a mason has some on the book (no standing bids for a hone nobody can bind yet)
+      // (the dedicated hunters only, and not every hunt: the casual folk and the purse-light leave it be)
+      if (cl >= 10 && a.gold > 400 && a.personality !== 'casual') needs[cl >= 20 && a.gold > 600 && bestAsk(m, 'hone_slate') ? 'hone_slate' : 'hone_field'] = 1;
       // the Greenwood's young hunters keep a webmend salve for the long days among the nests (Monsters 6)
       if (cl >= 6 && cl < 20 && a.gold > 150) needs.pot_webmend = 1;
       if (cl >= 36 && a.gold > 1000) needs.pot_emberhide = 1;
@@ -2536,6 +2576,8 @@ export class Sim {
         if (pot && this.r.chance(0.5)) use(pot, 1);
         const tonic = firstHeld(a.bag, TONIC_MATS);
         if (tonic && this.r.chance(0.3)) use(tonic, 1);
+        const hone = HONES.find((h) => (a.bag[h] ?? 0) > 0);
+        if (hone && this.r.chance(0.4)) use(hone, 1);
       }
       if (this.r.chance(0.04)) {
         a.deaths++;
@@ -2581,7 +2623,7 @@ export class Sim {
       this.addXp(a, 'trapping', y.xp);
       agentFieldFind(this.g, a, warrenLore(y.tier.tier), y.qty + y.rare, false);
     } else {
-      const s = this.r.chance(0.45) ? seasonSkill(this.g) : this.r.pick(GATHER_SKILLS);
+      const s = this.r.chance(0.45) ? seasonSkill(this.g) : this.r.pick(isMason(a) ? MASON_SKILLS : GATHER_SKILLS);
       const lvl = lv(a, s);
       const def = bestNodeFor(s, lvl);
       const actions = Math.floor((dt / (def.time + 1.2)) * this.r.range(0.5, 0.9));

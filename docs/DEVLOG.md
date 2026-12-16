@@ -1689,3 +1689,12 @@
   soft contact pool at its feet, the 3D twin of classic 2D's shadow ellipse, added to the existing ground-shade batch
   (no per-frame allocations). Characters no longer float at night, at low sun or at quality 0 (no sun shadows).
   Floating and flying monsters keep their hover/sky shade. Classic 2D unchanged. tests/ao3.test.ts. QA: PASS.
+
+## v0.152.0 — 2026-12-16 — Content: Stonewright, a new skill (cloud session, gameplay-programmer subagents)
+- Owner priority 1 (new skill, spec docs/design/stonewright.md). Crags stand in the wilds (world gen step 25, own RNG
+  stream, kept off roads, places and hurler haunts, `keepsLinked`). Quarry Fieldstone (T1) and Fenslate (T2), dress
+  blocks and bind hones at the Workbench; a hone puts an edge on the weapon (+5% / +7% damage, doubled against elites
+  and bosses, on world time). Masons among the adventurers quarry and sell stone; dedicated fighters (Lv 10+, 400g+)
+  buy hones before hunts. Save: new IDs only, optional `edge`, migrate fills the skill xp.
+- Diag: Fieldstone ~6.8 (base 3), Block ~25.5 (base 9), Hone at its 3× cap (scarce, stable); gold total in range.
+  Simhash changed (masons' rng draws and orders). tests/stonewright.test.ts, tests/stonewright_qa.test.ts. QA: PASS.

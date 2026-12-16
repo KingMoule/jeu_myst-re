@@ -12,7 +12,7 @@ import { avgPrice, bestAsk, bestBid, cancelOrder, expireOrders, newMarket, order
 import { durability, maxDurability, restore, wearItem } from '../src/game/repair';
 import { newGame } from '../src/game/save';
 import { seasonBrew } from '../src/game/seasons';
-import { craftInputWants, inLevelBand } from '../src/game/sim';
+import { craftInputWants, inLevelBand, isMason } from '../src/game/sim';
 import { totalLevel, type AgentState, type MarketState } from '../src/game/state';
 
 // Perf 3f rewrote more of the offline catch-up's hot paths; each must behave exactly like the version it replaced
@@ -53,6 +53,7 @@ function oldCraftInputWants(a: AgentState, m: MarketState, now: number, sb: Reci
   }
   for (const [skill, list] of bySkill) {
     if (oldLv(a, skill as SkillId) < 5 && a.personality !== 'crafter') continue;
+    if (skill === 'stonewright' && !isMason(a)) continue; // (Stonewright: the masons' own stock list)
     for (const r of list.slice(0, 4)) {
       const totalBase = r.inputs.reduce((s, i) => s + i.qty * MAT[i.id].baseValue, 0);
       const outVal = r.outMat ? avgPrice(m, r.outMat.id, now, 7200) * r.outMat.qty : totalBase * 1.8;

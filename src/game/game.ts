@@ -1,3 +1,4 @@
+import { applyEdge, edgeHitMul, tickEdge, useHone } from './hones';
 import { BARTER_RANGE, barterCamp, campFireAt } from './campbarter';
 import { RNG } from '../core/rng';
 import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
@@ -404,7 +405,7 @@ export class Game {
     return levelForXp(this.p.xp[skill]);
   }
   recalc() {
-    this.stats = applyHomestead(applyAttunements(applyTonics(computeStats(this.p.xp, this.p.equip), this.p.tonics, this.now), this.p), this.s);
+    this.stats = applyHomestead(applyAttunements(applyEdge(applyTonics(computeStats(this.p.xp, this.p.equip), this.p.tonics, this.now), this.p, this.now), this.p), this.s);
     this.p.hp = Math.min(this.p.hp, this.stats.maxHp);
   }
 
@@ -1059,7 +1060,7 @@ export class Game {
 
   playerHit(m: Monster, mult: number, basic = false) {
     if (burrowed(m) || aloft(m)) return;
-    mult *= attuneHitMul(this, m, basic);
+    mult *= attuneHitMul(this, m, basic) * edgeHitMul(this, m);
     const crit = this.r.chance(this.stats.crit / 100);
     const dmg = this.stats.dmg * mult * this.r.range(0.85, 1.15) * (crit ? 1 + this.stats.critDmg / 100 : 1);
     if (this.stats.weapon !== 'sword') {
@@ -1105,6 +1106,7 @@ export class Game {
     const e = this.p.inv[slot];
     if (!e || e.kind !== 'mat') return;
     if (MAT[e.id].buff) this.drink(slot);
+    else if (MAT[e.id].edge) useHone(this, slot);
     else if (MAT[e.id].heal) this.eat(slot);
   }
 
@@ -1480,6 +1482,7 @@ export class Game {
     if (this.invuln > 0) this.invuln -= dt;
     if (this.eatTimer > 0) this.eatTimer -= dt;
     this.tickTonics();
+    tickEdge(this);
     this.updatePlayer(dt);
     this.updateMonsters(dt);
     // stair interactions; while below, the overworld ticks inside delveTick
