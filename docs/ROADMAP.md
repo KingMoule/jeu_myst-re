@@ -456,7 +456,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   their belief, Kitchen Garden goal.
 - [x] v0.143.0 — Homestead 3: a beehive (honey, beeswax, salve), stall sales told at the post, a guest who stays the night.
 - [x] v0.145.0 — Homestead 4: a hen coop (eggs over real time, Hearthroot Bake, goal).
-- [ ] (claimed: local 2026-12-16) Homestead 5: decorations, croft upgrades, a Hen Feather by-product.
+- [x] vNEXT — Homestead 5 (gameplay-programmer): Hen Feathers from the coop (offline too; a Featherlight Draught at
+  the Alembic, decorations, sold at the gate stall), two croft upgrades (Hen Run, Rain Cistern), five decorations on
+  four spots with charm (friends visit more, passers-by stop and comment). Fix: honeycake, hearthroot bake and beeswax
+  salve were not craftable (the recipe table was built before they were added).
+- [ ] Homestead 6: a guided goal for decorations and upgrades; hover tags on decorations; a narrative pass on the new
+  lines; a visible use of feathers by adventurers (the draught on the book, a want at the stall); on phones, collapse
+  Bags when a croft tab opens (the Decorate list sits below the fold); `bonds.ts` `pickGoal` can aim at an input
+  nobody sells (feathers, honey, eggs): filter it; more decoration spots when the croft grows in the new world.
 - [x] v0.124.0 — Skills 13: Talismanry 🧿, the 13th skill. At the new Trophy Lodge outside the west gate, monster trophies
   (hide, essence, cinder cores, rime shards) and trap-line goods, set in raw ore, are carved into rings and amulets
   (8 patterns, tiers 1–4). Every talisman keeps its trophy's virtue: a fixed first affix whose strength grows with
