@@ -14,6 +14,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (keep what charts and `avgPrice` windows read), consider gzip (`CompressionStream`) for the periodic autosave
   (keep a synchronous path for unload), and add a test that a 30-day realm's packed save stays under ~2 M units.
   Simhash may change only if behaviour reads the thinned data: explain it.
+- [ ] **qa-tester: flaky test** (blocked the v0.159.1 hotfix deploy once, 2026-12-16 19:06 UTC; passed on re-run and
+  locally): tests/attune2.test.ts "Steady Swing speeds up real harvests and Light Touch spares charges" got
+  `expected 2 to be 1` on CI. Its stub `g.r.chance = (p) => p === 0.25` also says yes to any other 25 % roll in the
+  harvest (gather yield + lore `yieldPct`, set powers, the season's rolls...): find which one reaches 0.25 on CI (order
+  or worker dependent state?) and pin the test so it only answers Light Touch's roll.
 - [x] v0.149.0 — Owner request (2026-12-15): in-game bug/feedback reports (🐞, Settings) to prefilled GitHub issues
   (label `player-report`), play data (`GameState.tele`), `scripts/report.ts`, `scripts/balance.ts`.
 - [x] v0.149.3 — Reports 2: the 🐞 already sits in the phone menubar (since v0.149.0); a load-aware worker count
