@@ -89,6 +89,8 @@ ships. Two sessions doing the same item cost the owner's plan twice (it happened
 - Give each builder its own worktree: `git worktree add ../wt-<name> -b feat/<name> origin/main && (cd ../wt-<name> &&
   npm ci)`. The ticket (docs/TEAM.md "A ticket") names it; the role definition already carries the studio rules.
 - Every branch passes a `qa-tester` review before it merges. Live-ops triages player reports when there are new ones.
+- The critics panel (`critic-*`, docs/TEAM.md "Critics panel") greenlights new features before they are built and
+  playtests the night's releases at the retrospective; follow its decision rules and record each decision.
 - You, the Producer, own all remote git operations, version bumps, ROADMAP/DEVLOG/SPRINT, conflict resolution,
   merges, and any comment or closing on GitHub issues (spoiler-free: the reporter is the owner).
 
