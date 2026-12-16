@@ -1869,7 +1869,7 @@
   (without the two trimmed series) equals main's; the full hash changes by those series only.
 - tests/savediet.test.ts (8). QA: PASS (real v0.159.0 raw, v0.159.1 packed saves and backup codes load losslessly but
   for the intended trims; a save written by this version loads on the previous one without loss).
-## vNEXT — 2026-12-16 — Fix: ground squares flashing when zoomed out (owner video, local session)
+## v0.160.2 — 2026-12-16 — Fix: ground squares flashing when zoomed out (owner video, local session)
 - Zoomed out on a big screen (2560x1440 at the widest zoom), the view needed ~77 terrain chunks but the 3D cache kept
   64: every frame it built 2 missing chunks and dropped 2 visible ones, which flashed as bare squares (the water plane
   shows through) and cost ~25 ms a frame in rebuilds. Now the cache keeps every chunk seen this frame (cap = in view +
