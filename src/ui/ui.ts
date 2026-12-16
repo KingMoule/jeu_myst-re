@@ -22,6 +22,7 @@ import { leatherOf, packOf } from '../game/leatherwork';
 import { talismanOf } from '../game/talismanry';
 import { compareGear, deltaParts, pickCompareTarget } from './tooltipcompare';
 import { isTouchDevice, touchWords } from './touch';
+import { watchIconLabels } from './a11y';
 import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
 import { currentGoal } from '../game/goalmarker';
@@ -96,6 +97,7 @@ export class UI {
     window.addEventListener('resize', () => applyUiScale(this.root, this.g.s.settings.uiScale));
     this.root.innerHTML = this.layout();
     this.bind();
+    watchIconLabels(document.body);
     this.profile = new ProfilePanel(this, g);
     this.enchant = new EnchantPanel(this, g);
     g.on('chat', (m: ChatMsg) => this.appendChat(m));
@@ -135,16 +137,16 @@ export class UI {
     <div id="wboss" class="frame" style="display:none"></div>
     <div id="cvhud" class="frame" style="display:none"></div>
     <div id="menubar">
-      <button data-open="inv" title="Bags (B)">🎒<span class="k">B</span></button>
-      <button data-open="char" title="Character (C)">🛡<span class="k">C</span></button>
-      <button data-open="skills" title="Skills (K)">📜<span class="k">K</span></button>
-      <button data-open="realm" title="Realm (R)">🌍<span class="k">R</span></button>
-      <button id="btn-settings" title="Settings">⚙</button>
-      <button id="btn-help" title="Help (H)">❔<span class="k">H</span></button>
-      <button id="btn-report" title="Report a bug or give feedback">🐞</button>
+      <button data-open="inv" title="Bags (B)" aria-label="Bags">🎒<span class="k">B</span><span class="lb">Bags</span></button>
+      <button data-open="char" title="Character (C)" aria-label="Character">🛡<span class="k">C</span><span class="lb">Hero</span></button>
+      <button data-open="skills" title="Skills (K)" aria-label="Skills">📜<span class="k">K</span><span class="lb">Skills</span></button>
+      <button data-open="realm" title="Realm (R)" aria-label="Realm">🌍<span class="k">R</span><span class="lb">Realm</span></button>
+      <button id="btn-settings" title="Settings" aria-label="Settings">⚙<span class="lb">Settings</span></button>
+      <button id="btn-help" title="Help (H)" aria-label="Help">❔<span class="k">H</span><span class="lb">Help</span></button>
+      <button id="btn-report" title="Report a bug or give feedback" aria-label="Report a bug or give feedback">🐞<span class="lb">Report</span></button>
     </div>
     <div id="hudright">
-      <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim fs-xs" id="online" style="text-align:center"></div><div id="season" class="fs-xs" style="text-align:center;cursor:help"></div></div>
+      <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)" role="button" aria-label="Open map"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim fs-xs" id="online" style="text-align:center"></div><div id="season" class="fs-xs" style="text-align:center;cursor:help"></div></div>
       <div id="goals" class="frame"></div>
     </div>
     <div id="actionbar"></div>
@@ -162,7 +164,7 @@ export class UI {
     <div id="toasts"></div>
     <div id="tip" class="frame"></div>
     <div id="ctx" class="frame"></div>
-    <div id="bigmap"><canvas id="bigmapc" width="800" height="800"></canvas></div>
+    <div id="bigmap" role="dialog" aria-label="World map"><canvas id="bigmapc" width="800" height="800"></canvas><div class="bm-close">Tap anywhere to close</div></div>
     `;
   }
 
@@ -571,15 +573,15 @@ export class UI {
       const cd = Math.max(0, (g.cooldowns[ab.id] ?? 0) - g.now);
       const locked = cl < ab.level;
       const tip = this.regTip(() => `<div class="nm gold">${ab.name}</div><div>${ab.desc}</div><div class="dim">Cooldown ${ab.cd}s${locked ? ` · unlocks at Combat ${ab.level}` : ''}</div>`);
-      html += `<div class="slot-ab ${locked ? 'locked' : ''}" data-ab="${i}" data-tip="${tip}"><span class="key">${ab.key}</span>${ab.icon}${cd > 0 && !locked ? `<div class="cd">${cd.toFixed(cd < 3 ? 1 : 0)}</div>` : ''}</div>`;
+      html += `<div class="slot-ab ${locked ? 'locked' : ''}" role="button" aria-label="${ab.name}${locked ? ` (unlocks at Combat ${ab.level})` : ''}" data-ab="${i}" data-tip="${tip}"><span class="key">${ab.key}</span>${ab.icon}${cd > 0 && !locked ? `<div class="cd">${cd.toFixed(cd < 3 ? 1 : 0)}</div>` : ''}</div>`;
     });
     const food = MATERIALS.filter((m) => m.heal).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
     const ftip = this.regTip(() => `<div class="nm gold">Eat</div><div>Eat your best food.</div><div class="dim">Hotkey: Q</div>`);
-    html += `<div class="slot-ab" data-eat="1" data-tip="${ftip}" style="margin-left:8px"><span class="key">Q</span>🍖<span class="q">${food}</span></div>`;
+    html += `<div class="slot-ab" role="button" aria-label="Eat (${food} food)" data-eat="1" data-tip="${ftip}" style="margin-left:8px"><span class="key">Q</span>🍖<span class="q">${food}</span></div>`;
     const pots = MATERIALS.filter((m) => m.heal && m.id.startsWith('pot_')).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
     const pcd = Math.max(0, g.potionCdUntil - g.now);
     const ptip = this.regTip(() => `<div class="nm gold">Draught</div><div>Drink the healing draught that best fits your wounds.</div><div class="dim">Hotkey: E · Cooldown ${POTION_CD}s</div>`);
-    html += `<div class="slot-ab ${pots ? '' : 'locked'}" data-pot="1" data-tip="${ptip}" style="margin-left:4px"><span class="key">E</span>🧪<span class="q">${pots}</span>${pcd > 0 ? `<div class="cd">${pcd.toFixed(pcd < 3 ? 1 : 0)}</div>` : ''}</div>`;
+    html += `<div class="slot-ab ${pots ? '' : 'locked'}" role="button" aria-label="Drink a draught (${pots} left)" data-pot="1" data-tip="${ptip}" style="margin-left:4px"><span class="key">E</span>🧪<span class="q">${pots}</span>${pcd > 0 ? `<div class="cd">${pcd.toFixed(pcd < 3 ? 1 : 0)}</div>` : ''}</div>`;
     // active tonics: icon + time left
     for (const t of g.p.tonics ?? []) {
       const m = tonicDef(t.id);

@@ -1668,3 +1668,10 @@
 - Long live runs with croft guests and growers' rounds forced on, determinism, save mid-walk, a session ending
   mid-lane, 8 h offline catch-up with walkers and camps in flight, elite hurler split boulders through the full update
   loop, hurler haunt determinism. No defects found; tests/qa-0734.test.ts keeps them as regression tests.
+
+## v0.151.2 — 2026-12-16 — Polish: names for icon-only controls, phone captions (cloud session, ui-ux-designer subagent)
+- Owner priority 2 (the general look, UI/UX). Every icon-only button gets an English aria-label (src/ui/a11y.ts:
+  from its title without the key hint, "Close" for ✕; a MutationObserver labels re-rendered panels). On touch screens
+  each menubar icon (and the phone Map button) shows a small caption; the phone world map says "Tap anywhere to
+  close"; hotbar slots are named. Desktop look unchanged. A phone pass over the dialogs found nothing else clipped.
+  tests/a11y.test.ts.
