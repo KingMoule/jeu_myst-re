@@ -1836,7 +1836,7 @@
   realm in the browser). Follow-up for the engine programmer: bound the state's growth (roadmap, first item).
 - tests/savespace.test.ts (pack round-trip, raw saves, a full storage, a refused save). Checked in the browser: save,
   reload, warning toast; no page errors.
-## vNEXT — 2026-12-16 — Polish: Sound 4, the realm around you (local session, sound-designer subagent)
+## v0.159.2 — 2026-12-16 — Polish: Sound 4, the realm around you (local session, sound-designer subagent)
 - Owner request: keep improving sound and ambience. New `src/audio/hearing.ts` (reads the game 4x/s into one reused
   object), `src/audio/realm.ts` (layers and rules), `src/audio/lute.ts` (Karplus-Strong plucks, 7 original phrases in
   D dorian). Rifts hum and world bosses rumble from afar through an "air" low-pass that dulls with distance, panned by

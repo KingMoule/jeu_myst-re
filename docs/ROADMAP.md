@@ -373,7 +373,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.121.0 — Sound 3: the player's footsteps by ground (`stepKind`: grass, stone, sand, mud, ash, snow, wood; one per
   1.3 tiles walked), the Greyrun's drizzle patters and the Stillwhite's snow muffles the bed, a soft rising figure per
   zone when you cross into it (`ZONE_STINGS`).
-- [x] vNEXT — Sound 4 (sound-designer): rifts hum and world bosses rumble from afar (duller and panned with
+- [x] v0.159.2 — Sound 4 (sound-designer): rifts hum and world bosses rumble from afar (duller and panned with
   distance), boss slams boom where they land, crowds murmur, nearby adventurers have footsteps and speak in muffled
   syllables when they really chat, a plucked lute plays original folk phrases by the town hearth at night. Fix: the
   Sound toggle now also silences sounds already playing.
