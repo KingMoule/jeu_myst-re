@@ -1,4 +1,3 @@
-import { STONE_IDS } from '../src/data/stonewright';
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { AFFIXES, BASES, MAT, MATERIALS, SLOTS, type Item } from '../src/data/items';
@@ -13,7 +12,7 @@ import { avgPrice, bestAsk, bestBid, cancelOrder, expireOrders, newMarket, order
 import { durability, maxDurability, restore, wearItem } from '../src/game/repair';
 import { newGame } from '../src/game/save';
 import { seasonBrew } from '../src/game/seasons';
-import { craftInputWants, inLevelBand } from '../src/game/sim';
+import { craftInputWants, inLevelBand, isMason } from '../src/game/sim';
 import { totalLevel, type AgentState, type MarketState } from '../src/game/state';
 
 // Perf 3f rewrote more of the offline catch-up's hot paths; each must behave exactly like the version it replaced
@@ -42,7 +41,7 @@ function oldCraftInputWants(a: AgentState, m: MarketState, now: number, sb: Reci
   const opts = RECIPES.filter((r) => oldLv(a, r.skill) >= r.level && oldKnows(a, r)).sort((x, y) => y.level - x.level);
   const bySkill = new Map<string, Recipe[]>();
   for (const r of opts) {
-    if (r.inputs.some((i) => ['ruin_relic', 'honeycomb', 'beeswax', 'croft_egg', ...STONE_IDS].includes(i.id))) continue; // (and Homestead 3's honey and wax, Homestead 4's eggs) // Landmarks 4: finds nobody can stock for stay off the list
+    if (r.inputs.some((i) => ['ruin_relic', 'honeycomb', 'beeswax', 'croft_egg'].includes(i.id))) continue; // (and Homestead 3's honey and wax, Homestead 4's eggs) // Landmarks 4: finds nobody can stock for stay off the list
     const l = bySkill.get(r.skill) ?? [];
     if (l.length < 2 || r.outMat) l.push(r);
     bySkill.set(r.skill, l);
@@ -54,6 +53,7 @@ function oldCraftInputWants(a: AgentState, m: MarketState, now: number, sb: Reci
   }
   for (const [skill, list] of bySkill) {
     if (oldLv(a, skill as SkillId) < 5 && a.personality !== 'crafter') continue;
+    if (skill === 'stonewright' && !isMason(a)) continue; // (Stonewright: the masons' own stock list)
     for (const r of list.slice(0, 4)) {
       const totalBase = r.inputs.reduce((s, i) => s + i.qty * MAT[i.id].baseValue, 0);
       const outVal = r.outMat ? avgPrice(m, r.outMat.id, now, 7200) * r.outMat.qty : totalBase * 1.8;
