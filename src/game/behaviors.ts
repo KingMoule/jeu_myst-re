@@ -27,6 +27,9 @@ import type { Ember, Game, Lane, Monster, Ref, Smoke, Web } from './game';
  *   into town, never down a lane its quarry has no room to step out of). Then the boulder rolls down the lane at
  *   HURL_SPEED: whoever is still in it is struck once for HURL_MUL of a blow. Step out to the side (backing away along
  *   the lane does not help). It stands still while it heaves and follows through for HURL_REST after the throw.
+ *   Monsters 5.2: the lane is as wide as the boulder (HURL_BODY), so it never squeezes past a wall's corner on a
+ *   diagonal. An elite hurler's boulder splits in two as it is thrown: a second lane forks HURL_SPLIT off the first,
+ *   to the side its quarry has least room on (both lit while it heaves); step out on the far side of the fork.
  * - swoop (Monsters 6): SWOOP_FIRST into a fight it takes wing (no blow reaches it in the air), circles its quarry,
  *   then marks the spot where its quarry stands (a ring on the ground) and dives on it SWOOP_WIND later: everyone in
  *   the ring takes SWOOP_MUL of a blow. It stays on the ground SWOOP_CD after a dive (pecking like any beast), and is
@@ -115,6 +118,10 @@ export const HURL_HALF = 0.55;
 export const HURL_MUL = 1.5;
 /** The follow-through after the throw: no step, no swing (seconds). */
 export const HURL_REST = 0.5;
+/** Monsters 5.2: the boulder's own half-width (tiles): its lane stops before a wall it would graze, corners too. */
+export const HURL_BODY = 0.3;
+/** Monsters 5.2: the angle (radians) between an elite hurler's two lanes once its boulder splits. */
+export const HURL_SPLIT = 0.6;
 /** Monsters 6, swoop: the first take-off into a fight, and the time on the ground after a dive (seconds). */
 export const SWOOP_FIRST = 1;
 export const SWOOP_CD = 3;
@@ -740,15 +747,46 @@ export function laneDist(L: Lane, x: number, y: number): number {
   const px = x - L.x0;
   const py = y - L.y0;
   const along = px * L.ux + py * L.uy;
-  if (along < L.at - HURL_HALF) return Infinity;
+  if (along < L.at - HURL_HALF || L.at >= L.len) return Infinity;
   const c = Math.max(L.at, Math.min(L.len, along));
   return Math.hypot(px - L.ux * c, py - L.uy * c);
 }
 
+/** A hurler's lanes: the one it aimed, and the fork of an elite's split boulder (Monsters 5.2). */
+export const hurlLanes = (m: Monster): Lane[] => (m.hurl ? (m.hurl.twin ? [m.hurl, m.hurl.twin] : [m.hurl]) : []);
+
 /** Is (x, y) in a boulder's lane, ahead of the boulder (within `pad` more of it)? */
 export function inHurlLane(g: Game, x: number, y: number, pad = 0): boolean {
-  for (const m of hazardMonsters(g)) if (m.hurl && laneDist(m.hurl, x, y) <= HURL_HALF + pad) return true;
+  for (const m of hazardMonsters(g)) for (const L of hurlLanes(m)) if (laneDist(L, x, y) <= HURL_HALF + pad) return true;
   return false;
+}
+
+/**
+ * How far (tiles, in 0.25 steps up to `want`) a boulder rolls from (x0, y0) along (ux, uy) before it would leave the
+ * open wilds: its middle into town, or any part of it (HURL_BODY to either side) into a wall, so it never grazes a
+ * wall's corner on a narrow diagonal, nor slips between two walls that only touch at a corner (Monsters 5.2).
+ */
+export function laneReach(g: Game, x0: number, y0: number, ux: number, uy: number, want: number): number {
+  const w = g.world;
+  const free = (x: number, y: number) => w.walkable(Math.floor(x), Math.floor(y));
+  const ox = -uy * HURL_BODY;
+  const oy = ux * HURL_BODY;
+  let len = 0;
+  let px = Math.floor(x0);
+  let py = Math.floor(y0);
+  for (let k = 1; k * 0.25 <= want + 1e-9; k++) {
+    const x = x0 + ux * k * 0.25;
+    const y = y0 + uy * k * 0.25;
+    if (!free(x, y) || w.safeAt(x, y) || !free(x + ox, y + oy) || !free(x - ox, y - oy)) break;
+    const tx = Math.floor(x);
+    const ty = Math.floor(y);
+    // a diagonal step from tile to tile: both tiles beside the corner it crosses must be open
+    if (tx !== px && ty !== py && (!w.walkable(tx, py) || !w.walkable(px, ty))) break;
+    px = tx;
+    py = ty;
+    len = k * 0.25;
+  }
+  return len;
 }
 
 /**
@@ -770,18 +808,33 @@ export function aimLane(g: Game, m: Monster, tx: number, ty: number): Lane | nul
   const ux = dx / n;
   const uy = dy / n;
   const want = Math.min(HURL_LEN, d + HURL_PAST);
-  let len = 0;
-  for (let k = 1; k * 0.25 <= want + 1e-9; k++) {
-    const x = m.x + ux * k * 0.25;
-    const y = m.y + uy * k * 0.25;
-    if (!w.walkable(Math.floor(x), Math.floor(y)) || w.safeAt(x, y)) break;
-    len = k * 0.25;
-  }
+  const len = laneReach(g, m.x, m.y, ux, uy, want);
   if (len < HURL_MIN || len < d - 0.3) return null;
   const side = HURL_HALF + 0.5;
   const open = (k: number) => w.walkable(Math.floor(tx - uy * side * k), Math.floor(ty + ux * side * k));
   if (!open(1) && !open(-1)) return null;
   return { x0: m.x, y0: m.y, ux, uy, len, off: g.now + HURL_WIND, at: 0, hit: [] };
+}
+
+/**
+ * Monsters 5.2: an elite's boulder splits as it is thrown: a second lane forks HURL_SPLIT off `L` (same throw, same
+ * blow, and whoever one half strikes the other spares). It forks to the side where the quarry at (tx, ty) has no room
+ * to step out, so the open side stays open; with room on both, to either (the game's rng). None when walled in.
+ */
+export function splitLane(g: Game, L: Lane, tx: number, ty: number): Lane | null {
+  const w = g.world;
+  const side = HURL_HALF + 0.5;
+  const open = (k: number) => w.walkable(Math.floor(tx - L.uy * side * k), Math.floor(ty + L.ux * side * k));
+  const first = !open(1) ? 1 : !open(-1) ? -1 : g.r.chance(0.5) ? 1 : -1;
+  const c = Math.cos(HURL_SPLIT);
+  for (const s of [first, -first]) {
+    const sn = Math.sin(HURL_SPLIT) * s;
+    const ux = L.ux * c - L.uy * sn;
+    const uy = L.uy * c + L.ux * sn;
+    const len = laneReach(g, L.x0, L.y0, ux, uy, L.len);
+    if (len >= HURL_MIN) return { x0: L.x0, y0: L.y0, ux, uy, len, off: L.off, at: 0, hit: L.hit };
+  }
+  return null;
 }
 
 function hurlTick(g: Game, m: Monster): boolean {
@@ -793,7 +846,14 @@ function hurlTick(g: Game, m: Monster): boolean {
       m.face = Math.sign(L.ux) || m.face;
       return true;
     }
-    roll(g, m, L);
+    // (an elite's split boulder: both halves roll on, and the hurler is done when both have broken up)
+    let struck = roll(g, m, L);
+    if (L.twin) struck = roll(g, m, L.twin) || struck;
+    if (struck && m.elite) eliteOnHit(m, m.dmg * HURL_MUL);
+    if (L.at >= L.len && (!L.twin || L.twin.at >= L.twin.len)) {
+      m.hurl = undefined;
+      m.hurlAt = g.now + HURL_CD * (m.elite?.atkMul ?? 1);
+    }
     return now < L.off + HURL_REST;
   }
   if (!m.target) {
@@ -812,6 +872,7 @@ function hurlTick(g: Game, m: Monster): boolean {
     m.hurlAt = now + 1;
     return false;
   }
+  if (m.elite) lane.twin = splitLane(g, lane, t.x, t.y) ?? undefined;
   m.hurl = lane;
   m.face = Math.sign(lane.ux) || m.face;
   m.atkTimer = Math.max(m.atkTimer, HURL_WIND + HURL_REST + 0.3);
@@ -820,9 +881,10 @@ function hurlTick(g: Game, m: Monster): boolean {
   return true;
 }
 
-/** The boulder rolls on: whoever stands by the stretch it covered this frame is struck (once per throw). */
-function roll(g: Game, m: Monster, L: Lane) {
+/** The boulder rolls on: whoever stands by the stretch it covered this frame is struck (once per throw). True if any. */
+function roll(g: Game, m: Monster, L: Lane): boolean {
   const a0 = L.at;
+  if (a0 >= L.len) return false;
   const a1 = Math.min(L.len, Math.max(a0, (g.now - L.off) * HURL_SPEED));
   L.at = a1;
   const ax = L.x0 + L.ux * a0;
@@ -850,12 +912,8 @@ function roll(g: Game, m: Monster, L: Lane) {
     g.monsterStrike(m, ref, dmg);
     struck = true;
   }
-  if (struck && m.elite) eliteOnHit(m, dmg);
-  if (a1 >= L.len) {
-    m.hurl = undefined;
-    m.hurlAt = g.now + HURL_CD * (m.elite?.atkMul ?? 1);
-    g.addFx('crumble', bx, by, m.color + m.accent);
-  }
+  if (a1 >= L.len) g.addFx('crumble', bx, by, m.color + m.accent);
+  return struck;
 }
 
 /** Its boulder breaks up where it is (overhead or on its way) and its lane is gone: hook for a hurler's death. */
@@ -864,7 +922,7 @@ export function dropBoulder(g: Game, m: Monster) {
   if (!L) return;
   m.hurl = undefined;
   if (g.now < L.off) g.addFx('crumble', m.x, m.y, m.color + m.accent);
-  else g.addFx('crumble', L.x0 + L.ux * L.at, L.y0 + L.uy * L.at, m.color + m.accent);
+  else for (const q of [L, L.twin]) if (q && q.at < q.len) g.addFx('crumble', q.x0 + q.ux * q.at, q.y0 + q.uy * q.at, m.color + m.accent);
 }
 
 // ------------------------------------------------------------------ Monsters 6: the Greenwood's nesting kinds
@@ -1564,8 +1622,7 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
       }
     }
     // a boulder's lane, ahead of the boulder: out to the side, away from its middle line
-    const L = m.hurl;
-    if (L) {
+    for (const L of hurlLanes(m)) {
       const r = HURL_HALF + 0.3;
       if (laneDist(L, who.x, who.y) < r && noticed(who.id, m.id, L.off, wits)) {
         const c = Math.max(L.at, Math.min(L.len, (who.x - L.x0) * L.ux + (who.y - L.y0) * L.uy));

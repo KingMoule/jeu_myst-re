@@ -1,6 +1,6 @@
 import { RNG, fbm, hash2 } from '../core/rng';
 import { NODE_DEFS, type GatherNodeDef } from '../data/items';
-import { MONSTERS, NESTS, ZONES, type MonsterDef } from '../data/monsters';
+import { HURLER_HAUNTS, MONSTERS, NESTS, ZONES, type MonsterDef, type NestDef } from '../data/monsters';
 import type { StationId } from '../data/recipes';
 import { TRAP_TIERS } from '../data/trapping';
 import { PLACES, placeZone, type PlaceKind } from '../data/places';
@@ -165,6 +165,9 @@ const STARTER_NODES: [string, number, number][] = [
 
 /** Generated worlds by seed (templates only, never handed out). */
 const WORLD_CACHE = new Map<number, World>();
+
+/** Monsters 5.2: a wild hurler's haunt is open ground this many tiles all round (World.placeOuterNests). */
+export const HURLER_ROOM = 3;
 
 export class World {
   tiles = new Uint8Array(MAP_W * MAP_H);
@@ -411,6 +414,9 @@ export class World {
     // 23. Adventurers × map 6: the croft lane, a trodden way from the croft's gate to the nearest road out of town
     // (no RNG; placed last: it only repaints open ground, so nothing above moves and no path changes)
     this.placeCroftLane();
+    // 24. Monsters 5.2: lone hurlers out in the open wilds, by step 21's rules on their own stream (placed last:
+    // nothing above moves, no tile changes)
+    this.placeOuterNests(new RNG((this.seed ^ 0x7b1e55) >>> 0), HURLER_HAUNTS, (m) => m.behavior === 'hurl');
   }
 
   /**
@@ -556,8 +562,10 @@ export class World {
    * 4+ tiles from any haunt (8+ from one of its own kind), and clear of what came before: stations, the stockade (well
    * clear: its quiet ground), the croft, places (the late landmarks too), camps, warrens, landmarks, gathering nodes
    * and every spot a road camp could be pitched (road camps stay put). A siltcoil keeps to the water's edge.
+   * Monsters 5.2 (step 24): `list` and `kind` place the wild hurlers the same way, on roomy ground only (open all
+   * round for HURLER_ROOM tiles, so a lane always leaves room to step out of it).
    */
-  private placeOuterNests(r: RNG) {
+  private placeOuterNests(r: RNG, list: NestDef[] = NESTS, kind: (m: MonsterDef) => boolean = (m) => !!m.nests) {
     const ring: Record<number, [number, number]> = { 2: [42, 68], 3: [64, 88], 4: [84, 125] };
     const nearRect = (x: number, y: number, bx: number, by: number, bw: number, bh: number, m: number) => x >= bx - m && x < bx + bw + m && y >= by - m && y < by + bh + m;
     const near = (x: number, y: number, R: number, hit: (t: T) => boolean) => {
@@ -569,8 +577,16 @@ export class World {
     // the road-camp sites as they stand before this step (one pass for every zone)
     const sites = this.campSites();
     const clear = new Map<number, Uint8Array>();
-    for (const nest of NESTS) {
-      const def = MONSTERS.find((m) => m.id === nest.id && m.nests && m.zone >= 2);
+    const roomy = (x: number, y: number) => {
+      for (let dy = -HURLER_ROOM; dy <= HURLER_ROOM; dy++)
+        for (let dx = -HURLER_ROOM; dx <= HURLER_ROOM; dx++) {
+          const t = this.tile(x + dx, y + dy);
+          if (!this.walkable(x + dx, y + dy) || water(t) || t === T.LAVA) return false;
+        }
+      return true;
+    };
+    for (const nest of list) {
+      const def = MONSTERS.find((m) => m.id === nest.id && kind(m) && m.zone >= 2);
       if (!def || !ring[def.zone]) continue;
       const z = def.zone;
       const zd = ZONES[z];
@@ -600,6 +616,7 @@ export class World {
         const y = r.int(4, MAP_H - 5);
         if (!ok(x, y)) continue;
         if (def.behavior === 'drag' && !near(x, y, 3, water)) continue;
+        if (def.behavior === 'hurl' && !roomy(x, y)) continue;
         const t = Math.min(1, Math.max(0, (Math.hypot(x - TOWN_X, y - TOWN_Y) - r0) / (r1 - r0)));
         const level = Math.max(1, Math.min(zd.maxLevel, Math.round(zd.minLevel + (zd.maxLevel - zd.minLevel) * t + r.range(-1.5, 1.5))));
         if (level < nest.lo || level > nest.hi) continue;

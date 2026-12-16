@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAMP_KINDS, MONSTER, MONSTERS } from '../src/data/monsters';
+import { CAMP_KINDS, HURLER_HAUNTS, MONSTER, MONSTERS } from '../src/data/monsters';
 import { AMBUSH_MUL, FLEE_TIME } from '../src/game/behaviors';
 import { CAMP_REF, campCall, campHeld, campRuntime, repairCamps } from '../src/game/camps';
 import { Game, type Monster } from '../src/game/game';
@@ -26,8 +26,8 @@ describe('monster behaviours', () => {
     expect([...new Set(extra.map((m) => m.zone))].sort()).toEqual([1, 2, 3, 4]);
     for (const b of ['pack', 'skittish', 'ambush']) expect(MONSTERS.some((m) => m.behavior === b)).toBe(true);
     const g = game();
-    // ordinary spawners never place camp-only kinds
-    expect(g.world.spawners.some((s) => s.def.campOnly)).toBe(false);
+    // ordinary spawners never place camp-only kinds (Monsters 5.2: only the wild hurlers' own haunts, appended last)
+    expect(g.world.spawners.some((s) => s.def.campOnly && !HURLER_HAUNTS.some((h) => h.id === s.def.id))).toBe(false);
     for (const k of CAMP_KINDS) for (const id of [...k.members, k.leader]) expect(MONSTER[id]?.zone).toBe(k.zone);
   });
 

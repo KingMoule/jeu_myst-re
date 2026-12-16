@@ -107,11 +107,13 @@ const DROP = 0.8;
  * it heaves, rising a little; falling to the lane as it is thrown), its scale on the sprite and its roll frame.
  * Null when it has none.
  */
-export function boulderAt(now: number, m: Monster): { x: number; y: number; lift: number; scale: number; frame: number } | null {
-  const L = m.hurl;
+export function boulderAt(now: number, m: Monster, L = m.hurl): { x: number; y: number; lift: number; scale: number; frame: number } | null {
   if (!L) return null;
   const top = m.size * 0.95;
   const u = heaveWindup(now, m);
+  // (an elite's split boulder: the fork only rolls once thrown, at the size of a half)
+  const half = L !== m.hurl;
+  if ((half && u >= 0) || (u < 0 && L.at >= L.len)) return null;
   if (u >= 0) {
     // lifted overhead and pressed up: it grows into its full size by the throw
     const e = 1 - (1 - u) * (1 - u);
@@ -119,7 +121,7 @@ export function boulderAt(now: number, m: Monster): { x: number; y: number; lift
   }
   const at = L.at;
   const lift = at < DROP ? (top + 0.25) * (1 - at / DROP) : Math.abs(Math.sin((at / BOULDER_TURN) * Math.PI)) * 0.04;
-  return { x: L.x0 + L.ux * at, y: L.y0 + L.uy * at, lift, scale: 1.18, frame: boulderFrame(at) };
+  return { x: L.x0 + L.ux * at, y: L.y0 + L.uy * at, lift, scale: m.hurl?.twin ? 0.95 : 1.18, frame: boulderFrame(at) };
 }
 
 /** How full a swooper's mark is (0 just marked .. 1 it dives), and 1 while it comes down. */
@@ -254,6 +256,7 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
       }
     }
     if (m.hurl) drawLane(ctx, s, t, laneFill(now, m), m.hurl, host);
+    if (m.hurl?.twin) drawLane(ctx, s, t, laneFill(now, m), m.hurl.twin, host);
     if (m.leapOff !== undefined && m.leapX !== undefined && host.inView(m.leapX, m.leapY!)) drawMark(ctx, s, t, m.leapX, m.leapY!, leapRadius(m), markFill(now, m), host);
     // Monsters 6: a web on the ground, a swooper's mark, a glob's mark, roots creeping in and roots holding on
     if (m.webs?.length) for (const w of m.webs) if (webLive(now, w) && host.inView(w.x, w.y)) drawWeb(ctx, s, now - w.at, w, host);

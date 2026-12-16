@@ -212,8 +212,9 @@ describe('Monsters 7: the outer zones’ bestiary', () => {
       const firstOuter = w.spawners.findIndex((s) => NEW.includes(s.def.id));
       const lastGreen = w.spawners.map((s) => GREEN.includes(s.def.id)).lastIndexOf(true);
       expect(firstOuter).toBeGreaterThan(lastGreen);
-      expect(w.spawners.slice(firstOuter).every((s) => NEW.includes(s.def.id))).toBe(true);
-      const outer = w.spawners.slice(firstOuter);
+      // (Monsters 5.2's wild hurlers come after them)
+      const outer = w.spawners.slice(firstOuter).filter((s) => s.def.behavior !== 'hurl');
+      expect(w.spawners.slice(firstOuter, firstOuter + outer.length).every((s) => NEW.includes(s.def.id))).toBe(true);
       for (const id of NEW) expect(outer.filter((s) => s.def.id === id).length, `${seed} ${id}`).toBeGreaterThanOrEqual(3);
       for (const s of outer) {
         const at = `${seed} ${s.def.id} ${s.x},${s.y}`;
@@ -578,6 +579,9 @@ describe('Monsters 7: adventurers', () => {
       const lvl = NESTS.find((n) => n.id === id)!.lo;
       const foes: Monster[] = [0, 1].map((i) => {
         const m = g.spawnLoose(MONSTER[id], lvl, x + i * 2 - 1, y + i - 0.5);
+        // (who notices a trick hangs on the monster's id: pin unique ids so this never depends on how many monsters
+        // world gen spawned before)
+        m.id = 1000000 + i;
         initBehavior(m);
         return m;
       });

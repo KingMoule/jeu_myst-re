@@ -1362,11 +1362,15 @@ export class Renderer implements Host3D {
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
     // Monsters 5.1: boulders rolling down their lanes stand in the world on their own
     for (const m of hz) {
-      const L = m.hurl;
-      if (!L || g.now < L.off) continue;
-      const bx = L.x0 + L.ux * L.at;
-      const by = L.y0 + L.uy * L.at;
-      if (inView(bx, by)) list.push({ y: by + 0.01, f: () => this.drawBoulder(m) });
+      const L0 = m.hurl;
+      if (!L0 || g.now < L0.off) continue;
+      // (Monsters 5.2: an elite's split boulder rolls down both its lanes)
+      for (const L of L0.twin ? [L0, L0.twin] : [L0]) {
+        if (L.at >= L.len) continue;
+        const bx = L.x0 + L.ux * L.at;
+        const by = L.y0 + L.uy * L.at;
+        if (inView(bx, by)) list.push({ y: by + 0.01, f: () => this.drawBoulder(m, 0, L) });
+      }
     }
     const cv = g.delve ? null : activeCaravan(g);
     if (cv && inView(cv.x, cv.y)) this.caravanDrawables(cv, list);
@@ -3348,14 +3352,14 @@ export class Renderer implements Host3D {
    * A hurler's boulder (Monsters 5.1, a voxel model in 3D): held overhead while it heaves, then rolling down its lane,
    * turning as it goes and kicking up a little dust in 3D. `dx`: the hurler's own sway, so the boulder stays in hand.
    */
-  private drawBoulder(m: Monster, dx = 0) {
-    const b = boulderAt(this.g.now, m);
+  private drawBoulder(m: Monster, dx = 0, lane = m.hurl) {
+    const b = boulderAt(this.g.now, m, lane);
     if (!b) return;
     const held = m.hurl !== undefined && this.g.now < m.hurl.off;
     this.drawSprite(boulderSprite(m.color, m.accent, b.frame), b.x + (held ? dx : 0), b.y, b.scale, 1, undefined, undefined, b.lift);
     const three = this.three;
     if (!three || held || b.lift > 0.2) return;
-    const L = m.hurl!;
+    const L = lane!;
     if (Math.random() < 14 * moteRate(three.quality) * this.frameDt) {
       const t = this.g.world.tile(Math.floor(b.x), Math.floor(b.y));
       const c = floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#8a7552';

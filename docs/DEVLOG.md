@@ -1656,3 +1656,10 @@
   most two at once), look over the beds and the stall, and walk back (src/game/croftguests.ts, runtime only).
 - The croft camp's raids only draw monsters homed within 7 tiles (other camps 11). Walks are time-boxed and released
   offline and on load. tests/croftguests.test.ts. QA: PASS. Simhash changed (growers' rounds in the live run).
+
+## v0.151.0 — 2026-12-16 — Content: Monsters 5.2, hurlers in the open wilds (cloud session, built by a subagent)
+- Owner priorities 1 and 5 (monsters, map). Lone Slagheavers and Snowheavers now haunt roomy open ground deep in the
+  Ashen Reach and the Whitewold (world gen step 24, own RNG stream, appended spawners, no tile changes).
+- Boulder lanes are body-wide and stop before a wall corner on a diagonal. Elite hurlers split the boulder as it flies:
+  two lit lanes in a V, the fork toward the side with less room; each target is struck once per throw. Runtime only
+  (`Lane.twin`). tests/hurlers3.test.ts; monsters7 pins unique foe ids. QA: PASS. Simhash changed (new spawners).
