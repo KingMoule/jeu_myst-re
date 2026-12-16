@@ -20,6 +20,9 @@ import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveAnchors, delveGround, delveL
 import { floorPalette, nearAt } from '../game/dungeon';
 import { itemColor } from '../game/sets';
 import { drawFieldSoil, fieldDrawables } from './field';
+import { WORK_LOOKS, workSites, workStage } from './workstages';
+import { coursesDone } from '../game/works';
+import { WORK } from '../data/works';
 import { warrenDrawables } from './trapping';
 import { HOVER_CSS, HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover, stationRingRect, type HoverHit, type HoverKind } from './hover';
 import { raidLabel, raidedWarren } from '../game/raids';
@@ -286,6 +289,10 @@ const WHIRL_MOTES = 16;
 const SMOKE_MOTES = 7;
 /** A hoarwisp splitting (3D): splinters of rime flung out; a sootshell's belch: a burst of soot. */
 const SHATTER_SHARDS = { n: 16, speed: 2.6, up: 2.4, life: 0.7, size: 0.07, glow: 1.3 };
+/** The works stand a little larger than the props around them: public stonework. */
+const WORK_SCALE = 1.2;
+const STONE_DUST = { n: 10, speed: 1.1, up: 1.3, life: 0.7, size: 0.08, grav: -0.3 };
+const STONE_DUST_BIG = { n: 22, speed: 1.6, up: 1.8, life: 0.95, size: 0.1, grav: -0.3 };
 const PUFF_SOOT = { n: 14, speed: 1.6, up: 1.1, life: 0.9, size: 0.12, grav: -0.6 };
 const ARROW_VOX: VoxelOpts = { maxHalf: 1, ao: false };
 const CHUNK = 16; // tiles per chunk
@@ -574,6 +581,12 @@ export class Renderer implements Host3D {
   private glowDisc: HTMLCanvasElement | null = null;
   /** Effects already turned into 3D particles. */
   private fxSeen = new WeakSet<object>();
+  /** Stonewright works (workstages.ts): sprites per work and stage, voxel looks, badges, courses last seen, last puff. */
+  private workSpr = new Map<string, HTMLCanvasElement[]>();
+  private workVox = new Map<string, VoxelOpts>();
+  private workBadge = new Map<string, string[]>();
+  private workSeen = new Map<string, number>();
+  private workPuffAt = new Map<string, number>();
   /** The monster a behaviour effect belongs to (looked up once: a guard's plates follow their bearer). */
   private fxOwner = new WeakMap<object, Monster | null>();
   /** Howls whose echo ring has gone out (3D). */
@@ -636,6 +649,8 @@ export class Renderer implements Host3D {
       this.critAt = this.t;
       this.shake = Math.max(this.shake, 0.05);
     });
+    // a block laid on a work raises a puff of stone dust at its site (a bigger one when a course is finished)
+    g.on('works', (id: string) => this.workPuff(id));
     if (!g.s.settings.classic2d && !/[?&]2d\b/.test(location.search)) this.three = World3D.create(this, canvas);
     this.propHost = {
       solid: !!this.three,
@@ -1443,6 +1458,11 @@ export class Renderer implements Host3D {
     for (const d of croftDrawables(g, this.croftHost, inView)) list.push(d);
     for (const d of roadCampDrawables(g, this.croftHost, inView, (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
     for (const d of warrenDrawables(g, inView, (spr, x, y) => this.drawWarrenPart(spr, x, y), (text, x, y, col) => this.badge(text, x, y, col))) list.push(d);
+    if (!g.delve)
+      for (const site of workSites(g.world)) {
+        if (!inView(site.x, site.y)) continue;
+        list.push({ y: site.y + 0.9, f: () => this.drawWork(site.id, site.x, site.y) });
+      }
     for (const d of campDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y, 1, 1, undefined, THIN), (text, x, y, col) => this.badge(text, x, y, col), this.t)) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
     // Monsters 5.1: boulders rolling down their lanes stand in the world on their own
@@ -1526,7 +1546,7 @@ export class Renderer implements Host3D {
           this.burst3d(f.kind, f.x, f.y, f.tag);
         }
         if (this.behaviorFx3d(f, fresh, inView(f.x, f.y))) continue;
-        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit' || f.kind === 'crumble' || f.kind === 'shatter') continue;
+        if (f.kind === 'death' || f.kind === 'levelup' || f.kind === 'chip' || f.kind === 'dig' || f.kind === 'crit' || f.kind === 'crumble' || f.kind === 'shatter' || f.kind === 'stonedust') continue;
         // rings that run along the ground are ground marks: feet and walls cover them
         if (f.kind === 'sweep' || f.kind === 'quake' || f.kind === 'puff') {
           this.onGround(() => this.drawFx(f.kind, f.x, f.y, f.t, f.tag));
@@ -1791,6 +1811,40 @@ export class Renderer implements Host3D {
       e[kind] = c;
     }
     return c;
+  }
+
+  /** A Stonewright work at its site (workstages.ts): the stage of its finished courses, a badge when the player is near. */
+  private drawWork(id: string, x: number, y: number) {
+    const look = WORK_LOOKS[id];
+    const def = WORK[id];
+    if (!look || !def) return;
+    const stage = workStage(coursesDone(this.g.s, id));
+    let sprs = this.workSpr.get(id);
+    if (!sprs) this.workSpr.set(id, (sprs = look.stages.map((m, i) => fromMatrix(`work:${id}:${i}`, m, look.pal))));
+    let vox = this.workVox.get(id);
+    if (!vox) this.workVox.set(id, (vox = { maxHalf: look.half, flat: true }));
+    const spr = sprs[stage];
+    this.drawSprite(spr, x + 0.5, y + 0.95, WORK_SCALE, 1, undefined, vox);
+    const p = this.g.p;
+    if (Math.abs(p.x + 0.5 - x) < 6 && Math.abs(p.y - y) < 6) {
+      let b = this.workBadge.get(id);
+      if (!b) this.workBadge.set(id, (b = [0, 1, 2, 3].map((c) => (c >= 3 ? def.name : `${def.name} · ${c}/3`))));
+      this.badge(b[stage], x + 0.5, y + 0.6 - (spr.height / TS) * WORK_SCALE, stage >= 3 ? '#ffd27a' : '#e8d8a8');
+    }
+  }
+
+  /** Stone dust at a work's site when blocks are laid on it (a bigger puff on a finished course; at most ~3 a second). */
+  private workPuff(id: string) {
+    const g = this.g;
+    if (g.delve) return;
+    const site = workSites(g.world).find((s) => s.id === id);
+    if (!site) return;
+    const c = coursesDone(g.s, id);
+    const big = c > (this.workSeen.get(id) ?? c);
+    this.workSeen.set(id, c);
+    if (!big && this.t - (this.workPuffAt.get(id) ?? -9) < 0.3) return;
+    this.workPuffAt.set(id, this.t);
+    g.addFx('stonedust', site.x + 0.5, site.y + 0.8, (MAT[WORK[id]?.block]?.color ?? '#b8b09c') + (big ? '!' : ''));
   }
 
   /** A warren's mound or snare: highlighted when that warren (the tile it stands on) is under the cursor. */
@@ -3600,6 +3654,11 @@ export class Renderer implements Host3D {
     } else if (kind === 'puff') {
       // a sootshell belches: a burst of soot rolling out low over the ground
       t3.burst(x, y, 0.3, [SOOT, SMOKE_GREY, lerpHex(SMOKE_GREY, '#ffffff', 0.25), '#ff8a3d'], PUFF_SOOT, false, false);
+    } else if (kind === 'stonedust') {
+      // blocks laid on a work: dust of the stone rolling off its foot (tag: the block's colour, '!' on a finished course)
+      const c = tag?.slice(0, 7) || '#b8b09c';
+      const big = tag?.endsWith('!');
+      t3.burst(x, y, 0.15, [c, lerpHex(c, '#ffffff', 0.4), '#e8e0cc'], big ? STONE_DUST_BIG : STONE_DUST, false, false);
     } else if (kind === 'crit') {
       // a spray of bright sparks at the blow's height (tag: the monster's size)
       const sz = Number(tag) || 1;
@@ -3781,6 +3840,29 @@ export class Renderer implements Host3D {
         ctx.beginPath();
         ctx.ellipse(sx, sy, s * r, this.decalMode ? this.groundRy(x, y, sy, r) : s * r * 0.46, 0, 0, Math.PI * 2);
         ctx.fill();
+        break;
+      }
+      case 'stonedust': {
+        // blocks laid on a work (classic 2D): pale dust rolling out low and lifting (tag: the block's colour, '!' big)
+        const big = tag?.endsWith('!');
+        const n = big ? 16 : 10;
+        const r = big ? 1.3 : 0.8;
+        const d = Math.max(2, Math.round(s * 0.12));
+        const col = tag?.slice(0, 7) || '#b8b09c';
+        // a low cloud of dust spreading over the ground, then the motes thrown up out of it
+        ctx.globalAlpha = Math.max(0, 0.4 * (1 - k));
+        ctx.fillStyle = '#d8cfb8';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - s * 0.1, s * r * (0.5 + 0.6 * k), s * r * 0.3 * (0.5 + 0.6 * k), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = Math.max(0, 0.95 * (1 - k));
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + 0.4;
+          const rr = s * r * (0.25 + k * 0.75) * (i % 3 ? 1 : 0.65);
+          ctx.fillStyle = i % 3 === 0 ? '#e8e0cc' : col;
+          ctx.fillRect(Math.round(sx + Math.cos(a) * rr - d / 2), Math.round(sy + Math.sin(a) * rr * 0.45 - s * k * (0.3 + (i % 4) * 0.12) - d / 2), d, d);
+        }
+        ctx.globalAlpha = 1;
         break;
       }
       case 'dig':
