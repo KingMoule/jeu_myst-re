@@ -322,7 +322,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Contracts 8.0: rivals' gatherings compete for guests; visual-check the sponsor row on mobile; tune agent sponsor rate.
 - [x] v0.31.0 — Attunements 2.0: tiers 4–5 (combat 45/60), gathering trees (Hewer's Lore, Wildwise), adventurers attune.
 - [ ] Attunements 3.0: agents re-attune when they change weapon/calling; gathering tool durability (none exists yet).
-- [ ] Stonewright (spec: docs/design/stonewright.md, greenlit 2026-12-16; launch T1–T2, two works): quarry, dress, build shared works.
+- [x] v0.152.0 — Stonewright launch: crags (world gen step 25, own stream), Fieldstone/Fenslate, blocks and hones at
+  the Workbench, a hone edge (+5/7% damage, doubled vs elites and bosses), masons among the adventurers, fighters buy
+  hones.
+- [ ] Stonewright 2: the Mason's Yard station and the two shared works (spec); Fieldstone Hone trades at its 3× cap
+  (masons rarely sit down to bind: favour the hone when holding block + binder, or bind 2); masons reach T2 within a
+  week; a distinct crag look (they read like ore rocks); the edge tooltip uses EDGE_ELITE_MUL.
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
 - [x] v0.135.0 — Gathering 2: every gathering node kind keeps its own lore (4 ranks: speed, double harvests, spared
   charges, curio odds and faster regrowth for that kind only); 16 original curios with bad-luck protection, a curio
