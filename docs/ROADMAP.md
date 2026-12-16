@@ -523,5 +523,6 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] Agents value durability (v0.19.1): skip broken listings, vendor broken gear, (broken) tag in market.
 - [ ] Test speed: long catch-up tests (guilds2 old saves, qa4 guilds over time, economy 30 days, qa7 40 days) time
   out under load; shorten their simulated spans or speed up catchUp.
-- [ ] Polish: aria-labels on the icon-only menubar buttons (touch never shows `title`); a full phone pass over every
+- [x] v0.151.2 Polish: aria-labels on the icon-only menubar buttons (touch never shows `title`); a full phone pass over every
   dialog with the `ui` view.
+- [ ] Polish: add the remaining station windows (contracts, forge, runestone, field, delve) to the phone shot set; finger-size realm-table name links on touch; a touch way to see the XP tooltip.
