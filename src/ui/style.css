@@ -411,3 +411,11 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 #tip .tip-deltas .cl { color: #d8d2c4; }
 #tip .tip-hint { margin-top: 2px; font-size: 10px; color: var(--dim); font-style: italic; }
 #tip .tip-cmp.full { border-left-color: var(--gold, #e8c66a); }
+/* Campfire barter: the 1 / 5 / All buttons sit in fixed columns, so they line up row to row and are finger-wide */
+.cb-q { display: grid; grid-template-columns: 34px 34px 62px; gap: 4px; flex: none; }
+.cb-q button { padding-left: 0; padding-right: 0; font-variant-numeric: tabular-nums; }
+.cb-row .ic { flex: none; }
+@media (pointer: coarse) { .cb-q { grid-template-columns: 40px 40px 66px; } }
+@media (max-width: 380px) { .cb-q { grid-template-columns: 34px 34px 58px; } }
+.cb-row .nw { white-space: nowrap; }
+@media (max-width: 380px) { .cb-row { gap: var(--sp-2); } .cb-row .ic { width: 22px; font-size: 18px; } }

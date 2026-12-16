@@ -63,7 +63,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.148.0 — Adventurers × map 6: the croft lane (world gen step 23, no RNG, walkability unchanged) and a croft camp;
   croft visitors walk the roads and the lane both ways and may camp by it at dusk. Runtime only.
 - [ ] Adventurers × map 7: a guest waking at the croft camp stops at the gate stall; sim farmers use the lane; raise the
-  croft camp's haunt clearance if raids feel too busy; visual-check the barter dialog on mobile.
+  croft camp's haunt clearance if raids feel too busy. (Barter dialog on mobile: done in v0.149.1.)
 - [ ] Seasons3 Sapgold run is bimodal (~0.4× or ~1.35× base) over pins: steadier seasonal demand.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
