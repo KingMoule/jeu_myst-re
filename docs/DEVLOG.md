@@ -1797,3 +1797,14 @@
 - Simhash changed (adventurers walk to the Yard; masons lay and bind). Diag: blocks ~0.95× main, hones up (masons use
   them), works sink small. tests/works.test.ts. QA: PASS. Note: this rebuilt the slice the 10:34 session left on
   `wip/stonewright2-yard` (missed at planning); that branch is superseded.
+
+## v0.158.0 — 2026-12-16 — Content: Outpost 2 ticket 4, the caravan road to Scorchwell (cloud session, gameplay-programmer subagent)
+- Owner priorities 1 and 5 (content, economy). Once Scorchwell is found, the Ashen Reach caravan turn runs the road to
+  it: the wagon buys the factor's shortest road good off the town book (≤12), unloads it on his shelves (`m` pulled
+  toward base, never past it), and carries his glut of ash goods home to the town book under the owner ref `scorchcv`;
+  sales feed his purse (overflow to the ledger as `outpost surplus`), unsold crates go back to him. Before he is found
+  a silent convoy restocks him; offline turns resolve in `coarseTrip`. New escort event, the Cracked Axle (35% of
+  Scorchwell runs): the wagon stops 20 s and two waves rise round it. Ambushes keep off every outpost.
+- Fix: the caravan sponsor board opened when only Scorchwell was found (its wagons go to Sallowmere).
+- No save change (`scorchcv` is a new, immutable owner ref). Simhash unchanged (headless player never finds Scorchwell);
+  diag shows no new gold flow. tests/caravans4.test.ts. QA: PASS (one fix: sponsor board gate).
