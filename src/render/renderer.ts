@@ -179,7 +179,7 @@ import { PLACE } from '../data/places';
 import { beaconLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
 import { FIREBOWL_LIGHT_H, FIRE_LIGHT_H, firebowlSprite, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
-import { OUTPOST_NAME } from '../data/outpost';
+import { OUTPOST_NAME, SCORCH_ID, SCORCH_NAME } from '../data/outpost';
 import { STAKE_POST_L, STAKE_SIDE, STAKE_STONE } from '../game/world';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
@@ -1122,23 +1122,24 @@ export class Renderer implements Host3D {
           ctx.restore();
         }
       }
-    // the stockade out in the fen, once seen: a small palisaded square (named on the full map)
-    const op = g.delve ? null : g.world.outpost;
-    if (op && outpostSeen(g)) {
+    // the outposts out in the wilds, once seen: a small walled square (named on the full map); Scorchwell's in stone
+    for (const op of g.delve ? [] : g.world.outposts) {
+      if (!outpostSeen(g, op.id)) continue;
+      const stone = op.id === SCORCH_ID;
       const px = (op.bx + op.w / 2 - sx) * k;
       const py = (op.by + op.h / 2 - sy) * k;
       const r = full ? 6 : 4;
       ctx.fillStyle = 'rgba(20,14,10,0.9)';
       ctx.fillRect(px - r - 1, py - r - 1, 2 * r + 2, 2 * r + 2);
-      ctx.fillStyle = '#c8a46a';
+      ctx.fillStyle = stone ? '#9a928a' : '#c8a46a';
       ctx.fillRect(px - r, py - r, 2 * r, 2 * r);
-      ctx.fillStyle = '#ffb04a';
+      ctx.fillStyle = stone ? '#ff7a3a' : '#ffb04a';
       ctx.fillRect(px - r / 3, py - r / 3, (2 * r) / 3, (2 * r) / 3);
       if (full) {
         ctx.font = '12px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#f0e6c8';
-        ctx.fillText(OUTPOST_NAME, px, py - r - 4);
+        ctx.fillText(stone ? SCORCH_NAME : OUTPOST_NAME, px, py - r - 4);
       }
     }
     // Thistledown Croft: a little fenced square (green once it is the player's; named on the full map)

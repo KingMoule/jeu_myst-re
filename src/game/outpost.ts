@@ -1,7 +1,8 @@
 import { RNG } from '../core/rng';
 import { dist } from '../core/util';
 import { MAT } from '../data/items';
-import { OUTPOST_DOING, OUTPOST_ID, OUTPOST_LINES, OUTPOST_LORE, OUTPOST_NAME, OUTPOST_SHORT, OUTPOST_TIP } from '../data/outpost';
+import { OUTPOST_DOING, OUTPOST_ID, OUTPOST_LINES, OUTPOST_LORE, OUTPOST_NAME, OUTPOST_SHORT, OUTPOST_TIP, SCORCH_ID, SCORCH_LORE, SCORCH_NAME, SCORCH_TIP } from '../data/outpost';
+import { ensurePorts, type PortSave } from './factor';
 import type { Game } from './game';
 import type { MarkerSpot } from './goalmarker';
 import { free } from './hunters';
@@ -31,6 +32,8 @@ export interface OutpostSave {
   found: string[];
   /** Adventurers' visits to the stockade (arrivals and trades), realm-wide. */
   tally: number;
+  /** Outposts whose factor keeps its own price board (Scorchwell; factor.ts), made on their first trade. */
+  ports?: Record<string, PortSave>;
 }
 
 /** Tiles from the palisade's centre within which it is pinned on the map. */
@@ -54,7 +57,7 @@ const CHAT_GAP = 70;
 /** Offline: one visit counted per this many world seconds. */
 export const COARSE_VISIT_EVERY = 300;
 
-const IDS = [OUTPOST_ID];
+const IDS = [OUTPOST_ID, SCORCH_ID];
 
 export function ensureOutpost(s: GameState): OutpostSave {
   if (!s.outpost || typeof s.outpost !== 'object') s.outpost = { seen: [], found: [], tally: 0 };
@@ -64,12 +67,32 @@ export function ensureOutpost(s: GameState): OutpostSave {
   o.found = ids(o.found);
   if (!(Number.isFinite(o.tally) && o.tally >= 0)) o.tally = 0;
   o.tally = Math.floor(o.tally);
+  ensurePorts(s);
   return o;
 }
 
 const site = (g: Game): OutpostSite | null => (g.delve ? null : g.world.outpost ?? null);
-export const outpostSeen = (g: Game): boolean => !!g.s.outpost?.seen.includes(OUTPOST_ID);
-export const outpostFound = (g: Game): boolean => !!g.s.outpost?.found.includes(OUTPOST_ID);
+/** Pinned on the player's map / walked into (Sallowmere unless another outpost id is given). */
+export const outpostSeen = (g: Game, id = OUTPOST_ID): boolean => !!g.s.outpost?.seen.includes(id);
+export const outpostFound = (g: Game, id = OUTPOST_ID): boolean => !!g.s.outpost?.found.includes(id);
+/** What each outpost says when first walked into, and where a fallen player wakes by it. */
+const WELCOME: Record<string, { name: string; lore: string; tip: string; wake: string }> = {
+  [OUTPOST_ID]: { name: OUTPOST_NAME, lore: OUTPOST_LORE, tip: OUTPOST_TIP, wake: `the watchfire of ${OUTPOST_NAME}` },
+  [SCORCH_ID]: { name: SCORCH_NAME, lore: SCORCH_LORE, tip: SCORCH_TIP, wake: `the brazier of ${SCORCH_NAME}` },
+};
+/** Inside that outpost's walls (Sallowmere's own check kept as it was). */
+const inside = (w: World, o: OutpostSite, x: number, y: number) => (o === w.outpost ? w.inOutpost(x, y) : w.outpostAt(x, y) === o);
+/** Scorchwell's Steaming Well, per world (a rest spot like the watchfire). */
+const WELLS = new WeakMap<World, { x: number; y: number } | null>();
+function wellOf(w: World): { x: number; y: number } | null {
+  let v = WELLS.get(w);
+  if (v === undefined) {
+    const st = w.stations.find((s) => s.id === 'scorch_well');
+    v = st ? { x: st.x + 0.5, y: st.y + 0.5 } : null;
+    WELLS.set(w, v);
+  }
+  return v;
+}
 export const outpostTally = (g: Game): number => g.s.outpost?.tally ?? 0;
 /** The palisade's centre. */
 export const outpostCentre = (o: OutpostSite): [number, number] => [o.bx + o.w / 2, o.by + o.h / 2];
@@ -82,22 +105,30 @@ export function outpostSpots(w: World): MarkerSpot[] {
   return o ? [{ kind: 'outpost', x: o.gx + 0.5, y: o.gy + 0.5, label: OUTPOST_NAME }] : [];
 }
 
-/** Out of combat by the watchfire: the regen multiplier (1 elsewhere). */
+/** Out of combat by the watchfire (or Scorchwell's Steaming Well): the regen multiplier (1 elsewhere). */
 export function restMul(g: Game): number {
   const o = site(g);
   if (!o) return 1;
-  return dist(g.p.x, g.p.y, o.fx + 0.5, o.fy + 0.5) <= REST_RANGE ? REST_MUL : 1;
+  if (dist(g.p.x, g.p.y, o.fx + 0.5, o.fy + 0.5) <= REST_RANGE) return REST_MUL;
+  const well = wellOf(g.world);
+  return well && dist(g.p.x, g.p.y, well.x, well.y) <= REST_RANGE ? REST_MUL : 1;
 }
 
-/** Where a fallen player wakes: by the watchfire once found, if they fell nearer to it than to town; else in town. */
+/** Where a fallen player wakes: by the fire of the nearest found outpost, if they fell nearer to it than to town; else in town. */
 export function respawnPoint(g: Game): { x: number; y: number; where: string } {
-  const o = site(g);
   const town = { x: TOWN_X + 0.5, y: TOWN_Y + 0.5, where: 'Brindlehollow' };
-  if (!o || !outpostFound(g)) return town;
-  const [cx, cy] = outpostCentre(o);
-  if (dist(g.p.x, g.p.y, cx, cy) >= dist(g.p.x, g.p.y, TOWN_X, TOWN_Y)) return town;
-  const [x, y] = fireFront(o);
-  return { x, y, where: `the watchfire of ${OUTPOST_NAME}` };
+  if (!site(g)) return town;
+  let best: OutpostSite | null = null;
+  let bd = dist(g.p.x, g.p.y, TOWN_X, TOWN_Y);
+  for (const o of g.world.outposts) {
+    if (!outpostFound(g, o.id)) continue;
+    const [cx, cy] = outpostCentre(o);
+    const d = dist(g.p.x, g.p.y, cx, cy);
+    if (d < bd) ((bd = d), (best = o));
+  }
+  if (!best) return town;
+  const [x, y] = fireFront(best);
+  return { x, y, where: WELCOME[best.id]?.wake ?? 'Brindlehollow' };
 }
 
 // ------------------------------------------------------------------ the road
@@ -201,28 +232,33 @@ export function roadRoute(w: World, goal: number, plain?: ReadonlySet<number>, w
 
 // ------------------------------------------------------------------ the player
 
-/** Per frame from Game.worldTick (throttled): pin the stockade when the player comes in sight, find it when they walk in. */
+/** Per frame from Game.worldTick (throttled): pin each outpost when the player comes in sight, find it when they walk in. */
 export function outpostTick(g: Game, force = false) {
-  const o = site(g);
-  if (!o) return;
+  if (!site(g)) return;
   const rt = outpostRuntime(g);
   if (!force && Math.abs(g.now - rt.check) < 0.25) return;
   rt.check = g.now;
   const p = g.p;
-  const [cx, cy] = outpostCentre(o);
-  if (!outpostSeen(g) && dist(p.x, p.y, cx, cy) <= SEE_RANGE) {
-    ensureOutpost(g.s).seen.push(OUTPOST_ID);
-    g.emit('outpost');
-  }
-  if (!outpostFound(g) && g.world.inOutpost(p.x, p.y)) {
-    const save = ensureOutpost(g.s);
-    if (!save.seen.includes(OUTPOST_ID)) save.seen.push(OUTPOST_ID);
-    save.found.push(OUTPOST_ID);
-    g.system(OUTPOST_LORE, '#e8d8a8');
-    g.toast(`${OUTPOST_NAME} found! ${OUTPOST_TIP}`, '#ffcf6a');
-    g.emit('sfx', 'rare');
-    g.emit('outpost');
-    g.checkGoals();
+  for (const o of g.world.outposts) {
+    const id = o.id;
+    const [cx, cy] = outpostCentre(o);
+    if (!outpostSeen(g, id) && dist(p.x, p.y, cx, cy) <= SEE_RANGE) {
+      ensureOutpost(g.s).seen.push(id);
+      g.emit('outpost');
+    }
+    if (!outpostFound(g, id) && inside(g.world, o, p.x, p.y)) {
+      const save = ensureOutpost(g.s);
+      if (!save.seen.includes(id)) save.seen.push(id);
+      save.found.push(id);
+      const w = WELCOME[id];
+      if (w) {
+        g.system(w.lore, '#e8d8a8');
+        g.toast(`${w.name} found! ${w.tip}`, '#ffcf6a');
+      }
+      g.emit('sfx', 'rare');
+      g.emit('outpost');
+      g.checkGoals();
+    }
   }
 }
 

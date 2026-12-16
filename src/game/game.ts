@@ -1,5 +1,5 @@
 import { applyEdge, edgeHitMul, tickEdge, useHone } from './hones';
-import { SCORCH_SHUT } from '../data/outpost';
+import { SCORCH_SHUT, SCORCH_WELL_TIP } from '../data/outpost';
 import { BARTER_RANGE, barterCamp, campFireAt } from './campbarter';
 import { RNG } from '../core/rng';
 import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
@@ -1614,9 +1614,11 @@ export class Game {
         break;
       case 'station':
         if (!this.path.length) {
-          // (Scorchwell's stations open with Outpost 2's trade: until then a word on what is there)
-          if (a.station.site === 'scorchwell') {
-            if (dist(p.x, p.y, a.station.x + 0.5, a.station.y + 0.5) < 2) this.toast(SCORCH_SHUT[a.station.id as keyof typeof SCORCH_SHUT] ?? '', '#e8c890');
+          // (Scorchwell: its Factor's Counter opens its own price board (factor.ts); the Steaming Well is a rest spot
+          // (outpost.ts restMul); the board and the Quartermaster still only have a word on what is coming)
+          if (a.station.site === 'scorchwell' && a.station.id !== 'scorch_factor') {
+            if (dist(p.x, p.y, a.station.x + 0.5, a.station.y + 0.5) < 2)
+              this.toast(a.station.id === 'scorch_well' ? SCORCH_WELL_TIP : SCORCH_SHUT[a.station.id as keyof typeof SCORCH_SHUT] ?? '', '#e8c890');
           } else if (dist(p.x, p.y, a.station.x + 0.5, a.station.y + 0.5) < 2) {
             this.openStation = a.station;
             this.emit('station', a.station);

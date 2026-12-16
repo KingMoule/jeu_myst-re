@@ -10,6 +10,7 @@ import { dayPhase } from '../render/daylight';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
+import { bindFactor, factorHtml, factorTitle } from './factor';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { snareTipHtml } from './trapping';
@@ -1015,6 +1016,7 @@ export class UI {
     if (kind === 'vault') return this.renderVault();
     if (kind === 'contracts') return this.renderContracts();
     if (kind === 'runestone') return this.enchant.render();
+    if (kind === 'scorch_factor') return bindFactor(this.stationShell(factorTitle(), factorHtml(this.g)), this.g, () => (this.dirty.station = true));
     if (kind === 'field') return bindField(this.stationShell(fieldTitle(g), fieldHtml(g)), g, () => (this.dirty.station = true));
     this.renderCrafting(kind as StationId);
   }

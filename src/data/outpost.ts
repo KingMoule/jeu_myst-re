@@ -82,3 +82,31 @@ export const SCORCH_SHUT: Record<'scorch_factor' | 'scorch_board' | 'scorch_qm' 
   scorch_qm: "The Quartermaster's shelves are empty. The first wagon hasn't come.",
   scorch_well: 'Steam curls off the spring. The water is too hot to touch for now.',
 };
+
+/** Said (system chat) when the player first walks in through Scorchwell's gate. */
+export const SCORCH_LORE =
+  "Scorchwell Redoubt: the ash-cutters built their wall of fieldstone and charred timber round the one spring in the Reach that never freezes and never quite boils. Its factor keeps his own ledger: what the Reach gives is cheap here, what the road brings is dear, and every crate bought or sold tips his prices a little.";
+
+/** The toast that goes with it. */
+export const SCORCH_TIP = "Its Factor's Counter keeps its own prices. Rest by the Steaming Well to heal fast; fall nearer here than town and you wake by its brazier.";
+
+/** Said (toast) at the Steaming Well. */
+export const SCORCH_WELL_TIP = 'The steam soaks into sore muscles. Out of a fight, you heal twice as fast by the well.';
+
+/**
+ * The Factor's Counter (game/factor.ts): the goods it trades on its own price board, quoted from the town's going
+ * price times its own multiplier. Ash goods (what the Reach gives) cheap, town goods (what the road brings) dear.
+ * Material ids: content ids.
+ */
+export const SCORCH_ASH_GOODS: readonly string[] = ['cinder', 'log_ash', 'ore_cobalt', 'crop_cinderpepper', 'soot_scute', 'herb_emberthistle'];
+export const SCORCH_TOWN_GOODS: readonly string[] = [
+  'food_minnow', 'food_trout', 'food_pike', 'food_hearthbake', 'food_rootstew', 'food_harvestpie', 'food_fenjerky', 'food_honeycake',
+  'pot_heal_1', 'pot_heal_2', 'pot_heal_3',
+  'bait_rootmash', 'bait_pepperlure', 'snare_braided', 'snare_sinew', 'hone_field', 'hone_slate',
+];
+
+/** The factor's words at the counter. */
+export const FACTOR_SAYS = {
+  greet: '"Reach goods come cheap here, town goods come dear. Every crate across this counter tips my board a little."',
+  broke: "The factor can't pay for that today.",
+};
