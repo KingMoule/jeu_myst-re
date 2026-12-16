@@ -180,8 +180,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.154.1 — Station name labels in 3D lie on their own front roof slope; lamp posts bake a contact shade.
 - [x] v0.155.3 — Labels 2: non-house labels in 3D (Realm Board overlaps the Forge's wall, Contract Board floats high): lower
   their anchor; shrink or hide names wider than a small roof at the furthest zoom-out; shot the outpost stations.
-- [ ] Labels 3: the Contract Board model looks faded in 3D (the Workbench's fade in front of it?); maybe fade far-zoom
+- [x] Labels 3 (v0.156.1): the Contract Board model looks faded in 3D (the Workbench's fade in front of it?); maybe fade far-zoom
   labels by distance from the player instead of shrinking them.
+- [ ] Labels 4: fade far-zoom labels by distance from the player; the "fade only if it hides the feet" rule for trees
+  and walls.
 - [x] v0.140.1 — Character panel: worn gear shows its name in its rarity colour; empty slots dashed and dimmer.
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.

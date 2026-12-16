@@ -1769,3 +1769,10 @@
 - Money supply now counts the factor purses (the ledger invariant held only while the player never traded there).
   No save change. Simhash changed (haulers trade offline); catch-up time unchanged. tests/outpost2_haulers.test.ts.
   QA: PASS (one fix: money supply).
+
+## v0.156.1 — 2026-12-16 — Polish: Labels 3, boards stand clear (cloud session, technical-artist subagent)
+- Owner priority 2 (graphics). In 3D the notice boards stand inside their own tile (`boardZ`), so the Contract Board
+  no longer hides half under the Workbench's back roof. Buildings turn see-through only when they actually hide the
+  player's feet (`hidesPlayer`, `silhouetteTop`), so a player above the roof line no longer washes out the house in
+  front and whatever stands behind it. No per-frame allocation; classic 2D unchanged. tests/stationlabel.test.ts.
+  QA: PASS (shots of town, Scorchwell's board, mobile; no page errors).
