@@ -457,7 +457,7 @@ function record(m: MarketState, mat: string, t: Trade) {
  * (gold = price*qty for buys, goods for sells). Returns qty filled.
  * If `rest` is false, any unfilled part is refunded instead of resting on the book.
  */
-export function placeOrder(m: MarketState, s: Settlement, now: number, owner: string, side: 'buy' | 'sell', mat: string, price: number, qty: number, rest = true): number {
+export function placeOrder(m: MarketState, s: Settlement, now: number, owner: string, side: 'buy' | 'sell', mat: string, price: number, qty: number, rest = true, merge = false): number {
   // defensive: never let a non-finite or non-positive price/qty into the book (callers validate input first)
   if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) return 0;
   const limit = price;
@@ -492,10 +492,48 @@ export function placeOrder(m: MarketState, s: Settlement, now: number, owner: st
     if (opp.qty <= 0) removeOrder(m, m.orders.indexOf(opp), opp);
   }
   if (left > 0) {
+    if (rest && merge && mergeInto(m, s, owner, side, mat, price, left)) return qty - left;
     if (rest) addOrder(m, { id: m.nextId++, owner, side, mat, price, qty: left, created: now });
     else refund(s, owner, side, mat, price, left);
   }
   return qty - left;
+}
+
+/** Perf 4c: how many placements an order stands for (see mergeInto; runtime only: a reload counts each as one). */
+const merged = new WeakMap<Order, number>();
+export function placements(o: Order): number {
+  return merged.get(o) ?? 1;
+}
+/**
+ * Perf 4c: an adventurer's new resting order joins the one they already have on the same side of the same material
+ * (they used to stack a fresh bid on every visit until the stale ones were taken down): one order, the quantities
+ * added, at their average price (a buy's down to the tick, the remainder refunded, so its escrow still matches). It
+ * keeps its place and its age (re-priced as before once stale). Neither price crosses the book (the new one just
+ * stopped matching, the old one rests), so neither does their average.
+ */
+function mergeInto(m: MarketState, s: Settlement, owner: string, side: 'buy' | 'sell', mat: string, price: number, qty: number): boolean {
+  const b = freshIndex(m);
+  const mine = b.byOwner.get(owner);
+  if (!mine) return false;
+  let o: Order | undefined;
+  for (const x of mine) if (x.mat === mat && x.side === side) {
+    o = x;
+    break;
+  }
+  if (!o) return false;
+  const q = o.qty + qty;
+  const total = o.price * o.qty + price * qty;
+  const p = Math.max(0.1, (side === 'buy' ? Math.floor((total / q) * 10 + 1e-9) : Math.round((total / q) * 10)) / 10);
+  if (side === 'buy' && total - p * q > 1e-9) s.credit(owner, total - p * q, 'refund');
+  o.price = p;
+  o.qty = q;
+  merged.set(o, (merged.get(o) ?? 1) + 1);
+  const e = b.byMat.get(mat)!;
+  e.bid = undefined;
+  e.ask = undefined;
+  bookEdits++;
+  touch(m, mat);
+  return true;
 }
 
 function refund(s: Settlement, owner: string, side: 'buy' | 'sell', mat: string, price: number, qty: number) {
