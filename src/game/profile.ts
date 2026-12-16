@@ -14,6 +14,7 @@ import { agentStandingText, agentTitle } from './contracts';
 import { travelPurpose } from './travel';
 import { PLACE_REF } from './places';
 import { outpostDoing } from './outpost';
+import { haulDoing } from './haulers';
 import { homeDoing } from './homestead';
 import { croftWalkDoing } from './croftguests';
 import { caravanDoing } from './caravans';
@@ -62,6 +63,8 @@ export function activityText(g: Game, a: AgentState): string {
   if (trip) return trip;
   const guard = caravanDoing(g, a);
   if (guard) return guard;
+  const haul = haulDoing(g, a);
+  if (haul) return haul;
   const stockade = outpostDoing(g, a);
   if (stockade) return stockade;
   const lane = croftWalkDoing(g, a);

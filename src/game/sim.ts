@@ -32,6 +32,7 @@ import { SPLIT_GEAR, aloft, holdOff, moveMul, rootRadius, sidestep, type Catch }
 import { huntersTick, riftRally } from './hunters';
 import { travelCoarse, travelTick } from './travel';
 import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
+import { HAUL_REF, haulAct, haulCoarse, haulSimTick } from './haulers';
 import { OUTPOST_REF, outpostCoarse, outpostHaunts, outpostSimTick, outpostTrade, outpostTradeAct, outpostVisitAct } from './outpost';
 import { HOME_REF, homeVisitAct, homesteadCoarse, homesteadSimTick } from './homestead';
 import { ROADCAMP_REF, roadCampAct, roadCampCoarse, roadCampTick } from './roadcamps';
@@ -1299,6 +1300,7 @@ export class Sim {
     travelTick(g, dt);
     placesSimTick(g);
     outpostSimTick(g);
+    haulSimTick(g);
     homesteadSimTick(g);
     roadCampTick(g, dt);
     // market
@@ -1614,6 +1616,10 @@ export class Sim {
         }
         if (a.task.ref === OUTPOST_REF) {
           outpostVisitAct(g, a);
+          break;
+        }
+        if (a.task.ref === HAUL_REF) {
+          haulAct(g, a);
           break;
         }
         if (a.task.ref === HOME_REF) {
@@ -2493,6 +2499,7 @@ export class Sim {
       travelCoarse(g, step);
       placesCoarse(g, step);
       outpostCoarse(g, step);
+      haulCoarse(g, step);
       homesteadCoarse(g, step);
       roadCampCoarse(g, step);
       croftWalkCoarse(g);
