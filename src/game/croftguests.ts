@@ -7,6 +7,7 @@ import {
   ROUND_BACK_DOING,
   ROUND_DOING,
   ROUND_LINES,
+  SEED_SOW_LINES,
   SEED_SWAP_LINES,
   STALL_BARTER_OFFER_LINES,
   STALL_DEAR_LINES,
@@ -16,7 +17,8 @@ import {
 import { BARTER_RANGE, barterOffers } from './campbarter';
 import { croftRoute, laneHome, laneWalk } from './croftlane';
 import type { Game } from './game';
-import { croftSay, stallSale, stallWants, storeRoom } from './homestead';
+import { croftSay, homeRuntime, stallSale, stallWants, storeRoom } from './homestead';
+import { affinity, RIVAL } from './bonds';
 import type { AgentState } from './state';
 
 /**
@@ -80,6 +82,8 @@ interface CroftWalkRuntime {
   rounds: number;
   sales: number;
   swaps: number;
+  /** Map 9: saved seed sown in the commons rows. */
+  sown: number;
   /** Map 8: who has bartered with the player at the stall (their first trade bonds and gets a word). */
   bartered: Set<string>;
 }
@@ -89,7 +93,7 @@ const RUNTIME = new WeakMap<Game, CroftWalkRuntime>();
 export function croftWalkRuntime(g: Game): CroftWalkRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x5a7e11) >>> 0), seedR: new RNG((Math.floor(g.s.time) ^ 0x5eed5a) >>> 0), walks: new Map(), stops: 0, rounds: 0, sales: 0, swaps: 0, bartered: new Set() };
+    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x5a7e11) >>> 0), seedR: new RNG((Math.floor(g.s.time) ^ 0x5eed5a) >>> 0), walks: new Map(), stops: 0, rounds: 0, sales: 0, swaps: 0, sown: 0, bartered: new Set() };
     RUNTIME.set(g, rt);
     // a save made mid-walk comes back without it: they go about their day
     for (const a of g.s.agents) if (a.task.ref === CROFTWALK_REF) a.task = { kind: 'idle', until: 0 };
@@ -249,6 +253,16 @@ export function seedSwap(g: Game, a: AgentState, live: boolean): boolean {
   if (st.n <= 0) delete h.stall;
   a.bag[crop] = (a.bag[crop] ?? 0) + sw.n;
   croftWalkRuntime(g).swaps++;
+  // Map 9: the stall's swaps all told (saved), and offline ones told once back
+  const t = (h.swapped ??= { n: 0, seed: 0, times: 0 });
+  t.n += sw.n;
+  t.seed += sw.q;
+  t.times++;
+  if (!live) {
+    const aw = (homeRuntime(g).awaySwaps ??= { times: 0, seed: 0 });
+    aw.times++;
+    aw.seed += sw.q;
+  }
   if (live && !g.sim.isQuiet) {
     const vars = { p: g.p.name, q: sw.q, seed: MAT[sw.seed].name, n: sw.n, crop: MAT[crop].name };
     g.system(fill('{who} swapped {q} {seed} for {n} {crop} at your gate stall (the seed is in your storehouse).', { ...vars, who: a.name }), '#cfe8b0');
@@ -256,6 +270,37 @@ export function seedSwap(g: Game, a: AgentState, live: boolean): boolean {
   }
   g.emit('homestead');
   return true;
+}
+
+// ------------------------------------------------------------------ Adventurers × map 9: growers sow saved seed
+
+/** A grower sows saved seed this often (per harvest roll) when they hold at least SOW_MIN of a kind. */
+export const SEED_SOW = 0.25;
+/** They always keep one back for the stall. */
+export const SOW_MIN = 2;
+
+/**
+ * A seasoned grower bagging a commons harvest (Sim.doFarm, and the coarse farm offline) may first sow a saved seed of
+ * a crop they can grow: the seed is used up and that row yields the crop (one more than an unsown row: the caller adds
+ * it). Rolled on the seed stream. Returns the crop sown, or null.
+ */
+export function sowSaved(g: Game, a: AgentState, level: number, live: boolean): CropDef | null {
+  let pick: CropDef | null = null;
+  for (let i = 0; i < CROPS.length; i++) {
+    const c = CROPS[i];
+    if (c.level > level || (a.bag[c.seed] ?? 0) < SOW_MIN) continue;
+    if (!pick || (a.beliefs[c.id] ?? MAT[c.id].baseValue) > (a.beliefs[pick.id] ?? MAT[pick.id].baseValue)) pick = c;
+  }
+  if (!pick) return null;
+  const rt = croftWalkRuntime(g);
+  if (!rt.seedR.chance(SEED_SOW)) return null;
+  if (--a.bag[pick.seed] <= 0) delete a.bag[pick.seed];
+  rt.sown++;
+  if (live && !g.sim.isQuiet && rt.seedR.chance(0.15)) {
+    a.lastChat = g.now;
+    g.sim.queueLine(a.name, fill(rt.seedR.pick(SEED_SOW_LINES), { crop: pick.name, seed: MAT[pick.seed].name }), rt.seedR.range(0.6, 1.6));
+  }
+  return pick;
 }
 
 // ------------------------------------------------------------------ Adventurers × map 8: barter at the stall
@@ -276,6 +321,17 @@ export function stallBarterers(g: Game): AgentState[] {
     if (a && a.online && a.hp > 0 && a.task.ref === CROFTWALK_REF) out.push(a);
   }
   return out;
+}
+
+/**
+ * Adventurers × map 9: the player clicked this adventurer. A looker at the stall (not a rival) waits a little longer
+ * for the player to come over and barter (never past their linger). True when they are a looker: the click barters.
+ */
+export function holdStallLooker(g: Game, a: AgentState): boolean {
+  const w = RUNTIME.get(g)?.walks.get(a.id);
+  if (!w || w.phase !== 'look' || !a.online || a.hp <= 0 || a.task.ref !== CROFTWALK_REF || affinity(a, 'player') <= RIVAL) return false;
+  w.at = Math.max(w.at, Math.min(w.linger ?? 0, g.now + 15));
+  return true;
 }
 
 /** A guest just come to the stall with the player standing by: a word on what they would trade (real goods). */

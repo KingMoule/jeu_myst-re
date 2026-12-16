@@ -339,7 +339,8 @@ async function boot() {
     ui.hideCtx();
     const [wx, wy] = renderer.screenToWorld(x, y);
     const ag = pickAgent(g, wx, wy);
-    if (ag) return ui.profile.open(ag.id);
+    // (a looker at the croft's gate stall: the click barters with them; anyone else: their profile)
+    if (ag) return void (g.clickAgent(ag.id) || ui.profile.open(ag.id));
     g.clickWorld(wx, wy);
   };
   canvas.addEventListener('mousedown', (e) => {

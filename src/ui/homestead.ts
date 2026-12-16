@@ -264,7 +264,8 @@ function stallBarterBtn(g: Game): string {
 function stallHtml(g: Game): string {
   const h = g.s.homestead!;
   const st = h.stall;
-  const sold = h.sold ? ` It has sold ${h.sold.n} all told, for ${h.sold.gold}g.` : '';
+  const sw = h.swapped;
+  const sold = (h.sold ? ` It has sold ${h.sold.n} all told, for ${h.sold.gold}g.` : '') + (sw && sw.times ? ` Growers have swapped seed for it ${sw.times} time${sw.times === 1 ? '' : 's'}: ${sw.n} produce for ${sw.seed} seed.` : '');
   const head = `<div style="margin:10px 0 4px;color:#e8d8a8">🧺 The gate stall</div>
     <div class="dim fs-xs" style="margin-bottom:6px">Leave produce by the gate at your price. Adventurers passing by buy when it is no dearer than they think it is worth, and leave the coin in the box.${sold}</div>${stallBarterBtn(g)}`;
   if (st) {

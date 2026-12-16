@@ -304,6 +304,12 @@ export const COOP_VISIT_LINES = ["One of {p}'s hens followed me round the whole 
  * Adventurers × map 8: a grower's seed-for-produce swap at the gate stall ({p} the player, {q} seeds of {seed} given,
  * {n} of the stall's {crop} taken). Said on the swap itself.
  */
+/** A grower sowing seed they saved into the commons rows ({crop}, {seed}). Adventurers × map 9. */
+export const SEED_SOW_LINES = [
+  'Put a row of my own saved {seed} in the commons today. Better {crop} than the bought kind.',
+  'Sowed the {seed} I kept back. Let us see what the {crop} makes of it.',
+  'Saved seed in, a row of {crop} on the way. Kept one back for the croft stall.',
+];
 export const SEED_SWAP_LINES = [
   "Left {q} {seed} in {p}'s storehouse for {n} {crop} off the gate stall. Seed I saved from the commons rows.",
   "Swapped {q} {seed} for {n} {crop} at {p}'s stall. No coin, just a fair handful each way.",
