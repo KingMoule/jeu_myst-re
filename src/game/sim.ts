@@ -50,6 +50,7 @@ import { grainLabel, leatherOf, makeLeather } from './leatherwork';
 import { Merchants } from './merchants';
 import { RUIN_REF, VIGIL_REF, relicWant, ruinWalkAct, ruinWalkCall } from './ruinwalks';
 import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, isGatheringGift, tickGatherings } from './gatherings';
+import { teleAgentCraft, teleAgentDeath, teleAgentKill, teleAgentXp, teleCaughtUp } from './telemetry';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -970,6 +971,7 @@ export class Sim {
 
   rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false, gearMul = 1) {
     a.kills++;
+    teleAgentKill(this.g.s, mobName);
     if ((a.gear.weapon && wearItem(a.gear.weapon, KILL_WEAR)) || wearRandom(this.r, a.gear, HIT_WEAR * 3)) this.restat(a);
     this.addXp(a, 'combat', xp);
     gold *= this.guilds.goldMult(a.id);
@@ -1028,7 +1030,9 @@ export class Sim {
 
   addXp(a: AgentState, s: SkillId, amount: number) {
     const before = lv(a, s);
-    a.xp[s] += amount * (this.guilds?.xpBoost(a.id, s, amount) ?? 1);
+    const gain = amount * (this.guilds?.xpBoost(a.id, s, amount) ?? 1);
+    a.xp[s] += gain;
+    teleAgentXp(this.g.s, s, gain);
     // perf 3f: xp still inside the old level's band is the same level (most gains are), without a second search
     const after = inLevelBand(a.xp[s], before) ? before : lv(a, s);
     if (after > before) {
@@ -1079,6 +1083,7 @@ export class Sim {
 
   private agentDie(a: AgentState, by: string) {
     a.deaths++;
+    teleAgentDeath(this.g.s, by);
     this.recordDeed(a, `Was slain by a ${by}.`);
     const lost = Math.floor(a.gold * 0.1);
     a.gold -= lost;
@@ -2282,6 +2287,7 @@ export class Sim {
   }
 
   private craftOnce(a: AgentState, rcp: Recipe) {
+    teleAgentCraft(this.g.s, rcp.id);
     for (const i of rcp.inputs) {
       a.bag[i.id] -= i.qty;
       if (a.bag[i.id] <= 0) delete a.bag[i.id];
@@ -2350,6 +2356,7 @@ export class Sim {
     bindIds(g.s);
     // the player may be below in the Hollow Stair: the coarse sim works on the overworld
     if (g.delve) return withOverworld(g, () => this.catchUp(seconds, opts));
+    const away = seconds;
     seconds = Math.min(seconds, opts.maxSeconds ?? 86400 * 2);
     this.quiet = true;
     for (const p of [...this.parties.list]) this.parties.disband(p);
@@ -2431,6 +2438,8 @@ export class Sim {
     this.riftBoss = null;
     this.quiet = false;
     g.history?.endCatchUp(seconds);
+    // play data: here, not in catchUp(), so the boot's stepped catch-up records it too
+    teleCaughtUp(g, away);
     return { steps };
   }
 
@@ -2512,6 +2521,7 @@ export class Sim {
       }
       if (this.r.chance(0.04)) {
         a.deaths++;
+        teleAgentDeath(this.g.s, def.name);
         this.recordDeed(a, `Was slain by a ${def.name}.`);
         const lost = Math.floor(a.gold * 0.1);
         a.gold -= lost;

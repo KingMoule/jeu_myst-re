@@ -19,6 +19,7 @@ import { dayPhase, daylight } from './render/daylight';
 import { mountPerf, newPerf, recordFrame } from './ui/perf';
 import { activeCaravan, startCaravan, toStockade } from './game/caravans';
 import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
+import { tele, teleError } from './game/telemetry';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -102,8 +103,12 @@ async function boot() {
 
   // ---- world catch-up
   let report = '';
+  const tl = tele(g.s);
+  tl.sessions++;
+  tl.since ||= Date.now();
   if (fresh) {
     await catchUpWithBar(g, 6 * 3600, 'Forging the realm'); // the realm existed before you arrived
+    tele(g.s).away = 0;
   } else if (away > 90) {
     const goldBefore = g.p.gold;
     const pricesBefore = Object.fromEntries(MATERIALS.map((m) => [m.id, avgPrice(g.s.market, m.id, g.now, 3600)]));
@@ -424,12 +429,15 @@ async function boot() {
       f();
     } catch (e) {
       const msg = String((e as Error)?.stack ?? e);
-      if (msg !== frameError) console.error(e);
+      if (msg !== frameError) (console.error(e), teleError(g.s, __APP_VERSION__, e));
       frameError = msg;
     }
     return performance.now();
   };
   requestAnimationFrame(frame);
+  // script errors go into the play data, so a bug report carries them (even after a reload)
+  window.addEventListener('error', (e) => teleError(g.s, __APP_VERSION__, e.error ?? e.message));
+  window.addEventListener('unhandledrejection', (e) => teleError(g.s, __APP_VERSION__, e.reason));
   (window as any).__game = g; // handy for debugging
   (window as any).__renderer = renderer;
   (window as any).__ambience = ambience;

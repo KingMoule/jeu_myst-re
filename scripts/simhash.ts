@@ -19,5 +19,6 @@ g.sim.catchUp(6 * 3600);
 g.sim.catchUp(48 * 3600);
 const ms = performance.now() - t;
 for (let i = 0; i < 30 * 120; i++) g.update(1 / 30);
-const h = createHash('sha1').update(JSON.stringify(g.s)).digest('hex');
+// play data (telemetry.ts) only counts what happened: left out, so the hash still says whether behaviour changed
+const h = createHash('sha1').update(JSON.stringify(g.s, (k, v) => (k === 'tele' ? undefined : v))).digest('hex');
 console.log(`hash ${h} catch-up ${ms.toFixed(0)} ms agents ${g.s.agents.length} orders ${g.s.market.orders.length} listings ${g.s.market.listings.length}`);

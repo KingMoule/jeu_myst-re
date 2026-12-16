@@ -54,7 +54,11 @@
 - Add a test with an old-save fixture when you write a migration.
 
 ## Development loop (each session)
-1. `git pull`, read `docs/ROADMAP.md` (pick the top unchecked item, or the most valuable small one) and the latest
+1. `git pull`. **Player reports first:** `npx vite-node scripts/report.ts` lists open GitHub issues labelled
+   `player-report` (sent from the in-game 🐞 button / Settings); `npx vite-node scripts/report.ts <n>` decodes one's game
+   data into a digest (errors, gear, time split, xp/h, kills, deaths, economy). Fix bugs before anything else; use
+   balance reports and `npx vite-node scripts/balance.ts [days] [seed]` (simulated adventurers) for tuning. Close a
+   fixed issue with a spoiler-free comment ("Fixed in vX.Y.Z"). Then read `docs/ROADMAP.md` (pick the top unchecked item, or the most valuable small one) and the latest
    entries of `docs/DEVLOG.md`.
 2. Create a branch `feat/<short-name>`. Implement a small vertical slice. Keep it fun, readable, original.
 3. `npm test` and `npm run build` must pass. For gameplay/visual changes, look at the game: the dev server in the

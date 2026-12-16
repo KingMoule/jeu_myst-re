@@ -318,6 +318,8 @@ export interface GameState {
   sponsorCargo?: { mat: string; qty: number } | null;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
+  /** Play data for balancing (telemetry.ts): counters only, made on first use. */
+  tele?: TeleSave;
 }
 
 export interface Stats {
@@ -348,6 +350,7 @@ export interface Stats {
 
 import { BASE } from '../data/items';
 import { applySetBonuses, computePowers, type Powers } from './sets';
+import type { TeleSave } from './telemetry';
 
 export function computeStats(xp: SkillXp, equip: Partial<Record<Slot, Item>>): Stats {
   const lvl = levelForXp(xp.combat);
