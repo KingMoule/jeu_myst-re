@@ -6,6 +6,7 @@ import {
   CROFT_NAME,
   GARDEN_BEDS,
   GUEST_DOING,
+  LANE_DOING,
   GUEST_LINES,
   COOP_CAP,
   COOP_COST,
@@ -71,6 +72,8 @@ import { avgPrice, bestBid, placeOrder } from './market';
 import { realmDay, untilNextDay } from './ruins';
 import type { AgentState, GameState, PlotState, Stats } from './state';
 import type { CroftSite } from './world';
+import { laneHome, laneWalk } from './croftlane';
+import { campAtCroft } from './roadcamps';
 
 /**
  * Homestead 1: Thistledown Croft (World.croft, data/homestead.ts), a fenced plot a short walk outside the walls.
@@ -136,6 +139,8 @@ export interface HomesteadSave {
   eggs?: number;
 }
 
+/** Seconds a visitor has to walk home down the croft lane before the visit simply ends. */
+const LEAVE_FOR = 90;
 /** Task ref of an adventurer visiting the croft (sim.ts hands their idle steps to homeVisitAct). */
 export const HOME_REF = 'homestead';
 /** How far outside the fence (tiles) the player may stand and still work the croft's window. */
@@ -667,8 +672,9 @@ interface HomeRuntime {
   guest?: { id: string; until: number };
   nextAt: number;
   nextChatAt: number;
-  /** Visitors who already looked round this visit. */
+  /** Visitors who already looked round this visit; those walking home down the croft lane (Adventurers × map 6). */
   done: Set<string>;
+  leaving: Set<string>;
   coarse: number;
   /** Counters (tests / curiosity). */
   sent: number;
@@ -680,7 +686,7 @@ const RUNTIME = new WeakMap<Game, HomeRuntime>();
 export function homeRuntime(g: Game): HomeRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x40e57d) >>> 0), nextAt: g.now + 90, stallAt: g.now + 20, stallCoarse: 0, postAt: 0, nextChatAt: 0, done: new Set(), coarse: 0, sent: 0, arrivals: 0, gifts: 0 };
+    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x40e57d) >>> 0), nextAt: g.now + 90, stallAt: g.now + 20, stallCoarse: 0, postAt: 0, nextChatAt: 0, done: new Set(), leaving: new Set(), coarse: 0, sent: 0, arrivals: 0, gifts: 0 };
     RUNTIME.set(g, rt);
   }
   return rt;
@@ -728,9 +734,11 @@ export function homesteadSimTick(g: Game) {
     break;
   }
   const t = yardTile(g, c, rt.r);
-  if (!t || !g.sim.walk(a, t[0], t[1])) return;
+  // out along the road and up the croft lane (straight across the grass when the world has no lane)
+  if (!t || !(laneWalk(g, a, t) || g.sim.walk(a, t[0], t[1]))) return;
   a.task = { kind: 'idle', ref: HOME_REF, until: g.now + 300, tx: t[0], ty: t[1] };
   rt.done.delete(a.id);
+  rt.leaving.delete(a.id);
   rt.sent++;
 }
 
@@ -806,8 +814,18 @@ export function homeVisitAct(g: Game, a: AgentState) {
     a.task.until = 0;
     return;
   }
-  if (art.path.length) return;
   const rt = homeRuntime(g);
+  // time to go: at dusk maybe a night by the croft camp's fire (roadcamps.ts), else home down the lane
+  if (rt.done.has(a.id) && !rt.leaving.has(a.id) && rt.guest?.id !== a.id && g.now >= a.task.until - 1.5) {
+    if (campAtCroft(g, a)) return;
+    rt.leaving.add(a.id);
+    // (without a lane the visit simply ends where they stand, as before)
+    if (laneHome(g, a)) a.task.until = g.now + LEAVE_FOR;
+    return;
+  }
+  if (art.path.length) return;
+  // home down the lane: the visit ends on the town square
+  if (rt.leaving.delete(a.id)) return void (a.task.until = 0);
   if (!g.world.inCroft(a.x, a.y)) {
     if (art.think > 0) return;
     art.think = 3;
@@ -850,7 +868,8 @@ export function homeVisitAct(g: Game, a: AgentState) {
 /** What the profile and the hover tag say a visitor is doing, or null. */
 export function homeDoing(g: Game, a: AgentState): string | null {
   if (a.task.ref !== HOME_REF || !g.world.croft) return null;
-  return homeRuntime(g).guest?.id === a.id ? GUEST_DOING : HOME_DOING;
+  const rt = homeRuntime(g);
+  return rt.guest?.id === a.id ? GUEST_DOING : rt.leaving.has(a.id) ? LANE_DOING : HOME_DOING;
 }
 
 /** Offline catch-up: friends keep stopping by (counted only: no lines, no gifts). */

@@ -3,7 +3,7 @@ import { dist } from '../core/util';
 import { MAT } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { OUTPOST_NAME, OUTPOST_SHORT } from '../data/outpost';
-import { CAMP_COLOR, CAMP_DOING, CAMP_LINES, CAMP_MEAL_NOTE, CAMP_REST_NOTE, ROAD_NAME, STOCKADE_ROAD } from '../data/roadcamps';
+import { CAMP_COLOR, CAMP_DOING, CAMP_LINES, CAMP_MEAL_NOTE, CAMP_REST_NOTE, CROFT_ROAD, ROAD_NAME, STOCKADE_ROAD } from '../data/roadcamps';
 import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
 import { campAid } from './allies';
 import { TALE_AFTER, TALE_RANGE, TRADE_AFTER, campTale, campTrade, followRumour, type Tale } from './camptales';
@@ -47,9 +47,10 @@ export const SITE_SPACING = 14;
 export const SITE_RANGE = 10;
 /**
  * Chances: a walker stops for the night (once a night each) with companions, alone, a hunting party, or joins a lit
- * fire; friends go along with someone setting off down the stockade road; a monster goes for a camp when its turn comes.
+ * fire; friends go along with someone setting off down the stockade road; a monster goes for a camp when its turn comes;
+ * a visitor leaving the croft at dusk camps by its lane (croftlane.ts).
  */
-export const CHANCE = { group: 0.6, solo: 0.3, party: 0.35, join: 0.6, walk: 0.45, raid: 0.35 };
+export const CHANCE = { group: 0.6, solo: 0.3, party: 0.35, join: 0.6, walk: 0.45, raid: 0.35, croft: 0.55 };
 /** Walkers stop only with at least this many steps still to go. */
 const PITCH_MIN_PATH = 10;
 /** Out of combat this close to a lit camp's fire the player heals this many times faster (the watchfire: 2). */
@@ -125,62 +126,126 @@ export function campSites(w: World): CampSite[] {
 function findSites(w: World): CampSite[] {
   const cand: { x: number; y: number; z: number; s: number; st: boolean }[] = [];
   // tiles within 4 steps of a road (1), and of the stockade's road (2): it comes first, most long walks are on it
+  // (the croft lane, world gen step 23, is left out: the realm's other campsites stay where they were before it)
   const near = new Uint8Array(MAP_W * MAP_H);
   const mark = (x: number, y: number, v: number) => {
     for (let dy = -4; dy <= 4; dy++)
       for (let dx = -4; dx <= 4; dx++) if (w.inBounds(x + dx, y + dy)) near[w.idx(x + dx, y + dy)] |= v;
   };
-  for (let i = 0; i < w.tiles.length; i++) if (w.tiles[i] === T.ROAD || w.tiles[i] === T.BRIDGE) mark(i % MAP_W, (i / MAP_W) | 0, 1);
+  const lane = new Set(w.croftLane);
+  for (let i = 0; i < w.tiles.length; i++) if ((w.tiles[i] === T.ROAD || w.tiles[i] === T.BRIDGE) && !lane.has(i)) mark(i % MAP_W, (i / MAP_W) | 0, 1);
   for (const [x, y] of outpostRoute(w)?.path ?? []) mark(x, y, 2);
-  const offRoad = (t: number) => t !== T.ROAD && t !== T.BRIDGE && t !== T.ICE;
   for (let y = 6; y < MAP_H - 6; y++)
     for (let x = 6; x < MAP_W - 6; x++) {
       const i = w.idx(x, y);
       const z = w.zone[i];
-      if (z < 1 || !(near[i] & 1) || !w.reach[i] || Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 9) continue;
-      let ok = true;
-      for (let dy = -1; dy <= 1 && ok; dy++)
-        for (let dx = -1; dx <= 1 && ok; dx++) {
-          const j = w.idx(x + dx, y + dy);
-          if (!w.walkable(x + dx, y + dy) || w.zone[j] === 0 || !offRoad(w.tiles[j])) ok = false;
-        }
-      if (!ok) continue;
+      if (z < 1 || !(near[i] & 1) || !w.reach[i] || Math.hypot(x - TOWN_X, y - TOWN_Y) < TOWN_R + 9 || !openGround(w, x, y)) continue;
       const st = (near[i] & 2) !== 0;
       if (near[i] & 1) cand.push({ x, y, z, st, s: hash2(x, y, (w.seed ^ 0x3ca7f1) >>> 0) + (st ? 1 : 0) });
     }
   cand.sort((a, b) => b.s - a.s || a.y - b.y || a.x - b.x);
-  const decor = new Map<number, string>();
-  for (const d of w.decor) decor.set(w.idx(d.x, d.y), d.kind);
+  const decor = decorMap(w);
   const out: CampSite[] = [];
-  const cheb = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
-  const nearRect = (x: number, y: number, bx: number, by: number, bw: number, bh: number, m: number) => x >= bx - m && x < bx + bw + m && y >= by - m && y < by + bh + m;
   for (const c of cand) {
     const { x, y, z } = c;
     if (out.some((o) => Math.hypot(o.x - x, o.y - y) < SITE_SPACING)) continue;
-    // nothing standing on the fire's row or the one behind it (the bedrolls), no landmark close by
-    let clear = true;
-    for (let dy = -3; dy <= 3 && clear; dy++)
-      for (let dx = -3; dx <= 3 && clear; dx++) {
-        const k = decor.get(w.idx(x + dx, y + dy));
-        if (!k) continue;
-        if ((Math.abs(dx) <= 1 && dy >= -1 && dy <= 0) || k === 'signpost' || k === 'menhir' || k === 'pillar' || k === 'stake' || k === 'watchfire') clear = false;
-      }
-    if (!clear) continue;
-    if (w.nodes.some((n) => cheb(n.x, n.y, x, y) <= 1)) continue;
-    if (w.spawners.some((sp) => Math.hypot(sp.x - x, sp.y - y) < (w.zoneAt(sp.x, sp.y) === z ? 5 : 10))) continue;
-    if (w.warrens.some((wr) => cheb(wr.x, wr.y, x, y) <= 4)) continue;
-    if (w.camps.some((cp) => Math.hypot(cp.x - x, cp.y - y) < 12)) continue;
-    if (w.places.some((p) => Math.hypot(p.x - x, p.y - y) < 8)) continue;
-    if ([...w.rings, ...w.ruins].some((p) => Math.hypot(p.x - x, p.y - y) < 7)) continue;
-    if (w.stations.some((st) => nearRect(x, y, st.bx, st.by, st.w, st.h, 6))) continue;
-    const o = w.outpost;
-    if (o && nearRect(x, y, o.bx, o.by, o.w, o.h, 6)) continue;
-    const cr = w.croft;
-    if (cr && nearRect(x, y, cr.bx, cr.by, cr.w, cr.h, 6)) continue;
+    if (!siteClear(w, decor, x, y, z, 6)) continue;
     out.push({ x, y, zone: z, road: c.st ? STOCKADE_ROAD : ROAD_NAME[z] ?? 'the road' });
     if (out.length >= 48) break;
   }
+  const croft = croftSite(w, decor, out);
+  if (croft) out.push(croft);
   return out;
+}
+
+/** The fire's 3x3 is open wild ground: walkable, off the road, the bridges and the ice. */
+function openGround(w: World, x: number, y: number): boolean {
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const j = w.idx(x + dx, y + dy);
+      const t = w.tiles[j];
+      if (!w.walkable(x + dx, y + dy) || w.zone[j] === 0 || t === T.ROAD || t === T.BRIDGE || t === T.ICE) return false;
+    }
+  return true;
+}
+
+function decorMap(w: World): Map<number, string> {
+  const decor = new Map<number, string>();
+  for (const d of w.decor) decor.set(w.idx(d.x, d.y), d.kind);
+  return decor;
+}
+
+/**
+ * Is (x, y) clear for a campsite: nothing standing on the fire's row or the one behind it (the bedrolls), no landmark
+ * close by, clear of nodes, haunts, warrens, monster camps, places, ruins and the settlements (`homeM` tiles round the
+ * croft, 6 round the rest).
+ */
+function siteClear(w: World, decor: Map<number, string>, x: number, y: number, z: number, homeM: number, hauntM = 5): boolean {
+  const cheb = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+  const nearRect = (bx: number, by: number, bw: number, bh: number, m: number) => x >= bx - m && x < bx + bw + m && y >= by - m && y < by + bh + m;
+  for (let dy = -3; dy <= 3; dy++)
+    for (let dx = -3; dx <= 3; dx++) {
+      const k = decor.get(w.idx(x + dx, y + dy));
+      if (!k) continue;
+      if ((Math.abs(dx) <= 1 && dy >= -1 && dy <= 0) || k === 'signpost' || k === 'menhir' || k === 'pillar' || k === 'stake' || k === 'watchfire') return false;
+    }
+  if (w.nodes.some((n) => cheb(n.x, n.y, x, y) <= 1)) return false;
+  if (w.spawners.some((sp) => Math.hypot(sp.x - x, sp.y - y) < (w.zoneAt(sp.x, sp.y) === z ? hauntM : 10))) return false;
+  if (w.warrens.some((wr) => cheb(wr.x, wr.y, x, y) <= 4)) return false;
+  if (w.camps.some((cp) => Math.hypot(cp.x - x, cp.y - y) < 12)) return false;
+  if (w.places.some((p) => Math.hypot(p.x - x, p.y - y) < 8)) return false;
+  if ([...w.rings, ...w.ruins].some((p) => Math.hypot(p.x - x, p.y - y) < 7)) return false;
+  if (w.stations.some((st) => st.id !== 'homestead' && nearRect(st.bx, st.by, st.w, st.h, 6))) return false;
+  const o = w.outpost;
+  if (o && nearRect(o.bx, o.by, o.w, o.h, 6)) return false;
+  const cr = w.croft;
+  return !(cr && nearRect(cr.bx, cr.by, cr.w, cr.h, homeM));
+}
+
+/** Tiles (Chebyshev) between the croft camp's fire and the croft lane, or the road by the croft. */
+export const CROFT_SITE_NEAR: [number, number] = [2, 5];
+/** The croft camp's fire stays this far (tiles) from the town's centre (the other campsites: TOWN_R + 9). */
+const CROFT_SITE_TOWN = TOWN_R + 6;
+/** The wood's haunts near town are thick: the croft camp keeps this far (tiles) from one (the other sites: 5). */
+const CROFT_SITE_HAUNT = 3;
+/** The road this close (tiles) to the croft's gate counts as the croft's stretch of it. */
+const CROFT_STRETCH = 12;
+
+/**
+ * Adventurers × map 6: the croft camp, a campsite of its own by the croft lane (appended after the others, so their
+ * indices stay put): open wild ground 2-5 tiles from the lane or from the road near the gate, closer to town than
+ * the other sites may be, 3 tiles off the fence (6 off everything else), and SITE_SPACING/2 from the other sites.
+ * The nearest to the gate wins. Null without a lane.
+ */
+function croftSite(w: World, decor: Map<number, string>, others: CampSite[]): CampSite | null {
+  const c = w.croft;
+  if (!c || !w.croftLane.length) return null;
+  const way: [number, number][] = w.croftLane.map((i) => [i % MAP_W, (i / MAP_W) | 0]);
+  for (let y = c.gy - CROFT_STRETCH; y <= c.gy + CROFT_STRETCH; y++)
+    for (let x = c.gx - CROFT_STRETCH; x <= c.gx + CROFT_STRETCH; x++) {
+      if (!w.inBounds(x, y) || w.zone[w.idx(x, y)] < 1) continue;
+      const t = w.tiles[w.idx(x, y)];
+      if ((t === T.ROAD || t === T.BRIDGE) && Math.hypot(x - c.gx, y - c.gy) <= CROFT_STRETCH) way.push([x, y]);
+    }
+  let best: CampSite | null = null;
+  let bd = Infinity;
+  const [n0, n1] = CROFT_SITE_NEAR;
+  for (let y = c.gy - CROFT_STRETCH - n1; y <= c.gy + CROFT_STRETCH + n1; y++)
+    for (let x = c.gx - CROFT_STRETCH - n1; x <= c.gx + CROFT_STRETCH + n1; x++) {
+      if (x < 6 || y < 6 || x >= MAP_W - 6 || y >= MAP_H - 6) continue;
+      const i = w.idx(x, y);
+      const z = w.zone[i];
+      if (z < 1 || !w.reach[i] || Math.hypot(x - TOWN_X, y - TOWN_Y) < CROFT_SITE_TOWN || !openGround(w, x, y)) continue;
+      let dw = Infinity;
+      for (const [wx, wy] of way) dw = Math.min(dw, Math.max(Math.abs(wx - x), Math.abs(wy - y)));
+      if (dw < n0 || dw > n1) continue;
+      const d = Math.hypot(x - c.gx, y - c.gy);
+      if (d >= bd || others.some((o) => Math.hypot(o.x - x, o.y - y) < SITE_SPACING / 2)) continue;
+      if (!siteClear(w, decor, x, y, z, 3, CROFT_SITE_HAUNT)) continue;
+      best = { x, y, zone: z, road: CROFT_ROAD };
+      bd = d;
+    }
+  return best;
 }
 
 /** Is it night enough for a camp to burn (from dusk to dawn) on the wall clock `ms`? */
@@ -485,6 +550,46 @@ function scanCamps(g: Game, rt: CampRuntime) {
     if (kind === 'party') g.sim.parties.disband(g.sim.parties.partyOf(a.id)!, false);
     pitchCamp(g, best, [a, ...crew]);
   }
+}
+
+/** The index of the croft camp (the campsite by the croft lane) in campSites, or -1. */
+export function croftCampSite(w: World): number {
+  const sites = campSites(w);
+  const i = sites.length - 1;
+  return i >= 0 && sites[i].road === CROFT_ROAD ? i : -1;
+}
+
+/**
+ * Adventurers × map 6: a visitor leaving the croft as dusk falls may stop for the night at the croft camp: they join
+ * the camp if one is pitched there with room (no rival at it), else pitch it. True when they are now a camper.
+ */
+export function campAtCroft(g: Game, a: AgentState): boolean {
+  const i = croftCampSite(g.world);
+  if (i < 0 || g.delve || g.sim.isQuiet || !pitchTime(g.wallClock())) return false;
+  const rt = campRuntime(g);
+  const ni = nightIndex(g.wallClock());
+  if (ni !== rt.night) {
+    rt.night = ni;
+    rt.asked.clear();
+  }
+  if (rt.asked.has(a.id) || rt.cold.has(i)) return false;
+  rt.asked.add(a.id);
+  if (!rt.r.chance(CHANCE.croft)) return false;
+  const there = campAt(rt, i);
+  const vars = { p: g.p.name, road: CROFT_ROAD };
+  if (there) {
+    // (company from the same croft may join before the fire is lit)
+    if (there.members.length >= CAMP_MAX) return false;
+    if (there.members.some((id) => affinity(a, id) <= RIVAL || (g.sim.byId(id) && affinity(g.sim.byId(id)!, a.id) <= RIVAL))) return false;
+    if (!addMember(g, rt, there, a)) return false;
+    rt.joined++;
+    say(g, rt, a, CAMP_LINES.croft, vars);
+    return true;
+  }
+  const camp = pitchCamp(g, i, [a], true);
+  if (!camp) return false;
+  say(g, rt, a, CAMP_LINES.croft, vars);
+  return true;
 }
 
 /** Make camp at site `i` with these adventurers (they walk to their bedrolls; the first to reach it lights the fire). */

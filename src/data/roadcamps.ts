@@ -7,6 +7,8 @@ import { OUTPOST_NAME, OUTPOST_SHORT } from './outpost';
 /** What adventurers call the road through each wild zone (index = zone), and the stockade's own road. */
 export const ROAD_NAME = ['the town road', 'the wood road', 'the fen road', 'the ash road', 'the snow road'];
 export const STOCKADE_ROAD = `the ${OUTPOST_SHORT} road`;
+/** Adventurers × map 6: the lane from the road out of town up to Thistledown Croft's gate. */
+export const CROFT_ROAD = 'the croft lane';
 
 /** The badge over a lit road camp's fire when the player is close. */
 export const CAMP_BADGE = 'Road camp';
@@ -30,6 +32,12 @@ export const CAMP_LINES = {
     'Not walking {road} in the dark. Camping here till dawn.',
     'Fire, bedroll, {road} at my back. Good enough till morning.',
     "Too far to make it before dark. I'll sleep beside {road}.",
+  ],
+  /** A visitor leaving the player's croft at dusk camps by its lane instead of walking back ({p}, {road}). */
+  croft: [
+    "Too dark to walk back to town. I'll sleep by {road} and wave to {p} in the morning.",
+    "Night's coming down. A fire by {road} will do, close to {p}'s gate.",
+    "{p}'s croft looks snug from out here. I'll camp off {road} tonight.",
   ],
   /** A walker joins a camp already burning ({c}: someone at it). */
   join: [

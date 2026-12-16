@@ -110,8 +110,20 @@ const ROUTES = new WeakMap<World, { from: [number, number]; path: [number, numbe
 export function outpostRoute(w: World): { from: [number, number]; path: [number, number][] } | null {
   if (ROUTES.has(w)) return ROUTES.get(w)!;
   const o = w.outpost;
+  // (the croft lane, world gen step 23, counts as open ground here: the stockade's road stays as it was before it)
+  const out = o ? roadRoute(w, w.idx(o.fx, o.fy + 2), new Set(w.croftLane)) : null;
+  ROUTES.set(w, out);
+  return out;
+}
+
+/**
+ * The cheapest way from the town square to tile `goal` (the start excluded), preferring the roads: a road or a bridge
+ * costs 1 a step, open ground 3, or `wild` in the wilds (road tiles in `plain` count as open ground). Null when there is
+ * no way.
+ */
+export function roadRoute(w: World, goal: number, plain?: ReadonlySet<number>, wild = 3): { from: [number, number]; path: [number, number][] } | null {
   let out: { from: [number, number]; path: [number, number][] } | null = null;
-  if (o) {
+  {
     const N = MAP_W * MAP_H;
     const cost = new Float64Array(N).fill(Infinity);
     const prev = new Int32Array(N).fill(-1);
@@ -119,7 +131,6 @@ export function outpostRoute(w: World): { from: [number, number]; path: [number,
     for (let r = 0; r < 6 && s < 0; r++)
       for (let dy = -r; dy <= r && s < 0; dy++)
         for (let dx = -r; dx <= r && s < 0; dx++) if (w.walkable(TOWN_X + dx, TOWN_Y + dy)) s = w.idx(TOWN_X + dx, TOWN_Y + dy);
-    const goal = w.idx(o.fx, o.fy + 2);
     if (s >= 0) {
       const heap: [number, number][] = [];
       const push = (f: number, i: number) => {
@@ -169,7 +180,7 @@ export function outpostRoute(w: World): { from: [number, number]; path: [number,
             if (dx && dy && (!w.walkable(cx + dx, cy) || !w.walkable(cx, cy + dy))) continue;
             const ni = w.idx(nx, ny);
             const t = w.tiles[ni];
-            const c = (t === T.ROAD || t === T.BRIDGE ? 1 : 3) * (dx && dy ? 1.414 : 1);
+            const c = ((t === T.ROAD || t === T.BRIDGE) && !plain?.has(ni) ? 1 : w.zone[ni] > 0 ? wild : 3) * (dx && dy ? 1.414 : 1);
             if (f + c < cost[ni]) {
               cost[ni] = f + c;
               prev[ni] = cur;
@@ -185,7 +196,6 @@ export function outpostRoute(w: World): { from: [number, number]; path: [number,
       }
     }
   }
-  ROUTES.set(w, out);
   return out;
 }
 

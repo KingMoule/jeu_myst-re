@@ -41,7 +41,7 @@ import { activityText } from '../src/game/profile';
 import { countMat } from '../src/game/inventory';
 import { xpForLevel } from '../src/data/skills';
 import { MONSTER } from '../src/data/monsters';
-import { CAMP_LINES, STOCKADE_ROAD } from '../src/data/roadcamps';
+import { CAMP_LINES, CROFT_ROAD, STOCKADE_ROAD } from '../src/data/roadcamps';
 import { DAY_CYCLE_MS, dayPhase } from '../src/render/daylight';
 import { LIE_ROWS, SIT_ROWS, campfireRows, ringRows } from '../src/render/roadcamps';
 import type { AgentState } from '../src/game/state';
@@ -116,7 +116,9 @@ describe('Adventurers × map 2: campsites', () => {
   for (const seed of SEEDS) {
     it(`seed ${seed}: campsites beside the roads, on open ground, clear of settlements, camps, places and haunts`, () => {
       const w = new World(seed);
-      const sites = campSites(w);
+      const all = campSites(w);
+      // (the croft camp by the croft lane keeps rules of its own: tests/croftlane.test.ts)
+      const sites = all.filter((s) => s.road !== CROFT_ROAD);
       expect(sites.length).toBeGreaterThanOrEqual(10);
       const near = (x: number, y: number, bx: number, by: number, bw: number, bh: number, m: number) => x >= bx - m && x < bx + bw + m && y >= by - m && y < by + bh + m;
       for (const s of sites) {
@@ -154,7 +156,7 @@ describe('Adventurers × map 2: campsites', () => {
         expect(s.road.startsWith('the ')).toBe(true);
       }
       // deterministic, and the same for every copy of the world
-      expect(JSON.stringify(campSites(new World(seed)))).toBe(JSON.stringify(sites));
+      expect(JSON.stringify(campSites(new World(seed)))).toBe(JSON.stringify(all));
     });
   }
 
