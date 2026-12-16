@@ -547,14 +547,25 @@ export function agentBestCurio(a: AgentState): string {
  * tradeAtPost: curios an adventurer keeps on their own mantel (so the post holds them back, and they bid for them):
  * a gatherer with coin to spare the one from the node they know best; the wealthy one that caught their eye.
  */
-export function curioWants(a: AgentState, needs: Record<string, number>) {
+export function curioWants(a: AgentState, needs: Record<string, number>, now = 0) {
   if (a.gold < CURIO_WANT_GOLD) return;
   if (a.personality === 'gatherer') {
     const c = agentBestCurio(a);
     needs[c] = Math.max(needs[c] ?? 0, 1);
   }
   if (a.gold >= CURIO_RICH_GOLD) {
-    const c = CURIO_IDS[strHash(a.id) % CURIO_IDS.length];
+    const c = richCurioWish(a, now);
     needs[c] = Math.max(needs[c] ?? 0, 1);
   }
+}
+
+/**
+ * How long a wealthy adventurer's eye stays on one curio (Perf 4b): their bid on a rare one could otherwise sit on the
+ * book for good, re-priced up to the belief cap; after this span their fancy moves on to the next curio on the list.
+ */
+export const CURIO_WISH_SPAN = 3 * 86400;
+/** The curio that caught a wealthy adventurer's eye at `now` (see CURIO_WISH_SPAN). */
+export function richCurioWish(a: AgentState, now: number): string {
+  const turn = Number.isFinite(now) && now > 0 ? Math.floor(now / CURIO_WISH_SPAN) : 0;
+  return CURIO_IDS[(strHash(a.id) + turn) % CURIO_IDS.length];
 }

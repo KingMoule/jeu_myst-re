@@ -330,6 +330,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   ("Furrow and Sheaf", "Burrow and Roost"); adventurers who farm and trap find and trade them on their own stream.
   Cheaper offline catch-up (exact: partial price-view refresh, cheaper repeat recipe picks, key-list walks; ~3–4%
   faster, simhash unchanged). Fix: a camper who logs off lets go of the road camp.
+- [ ] Perf 4c: cut offline volume (batch the craft loop's repeat picks, merge repeated same-material orders within a step; changes simhash) and a steadier timing harness (CPU-profile tick counts); diag: do the untraded curios trade now? (v0.151.3 profiled: trades ~152k and crafts ~358k per 54 h dominate.)
 - [ ] Gathering 4 / Perf 4b: catch-up is still ~4 s in simhash (goal ≤3.7 s): the cost is the volume of trading and
   crafting, not per-material loops: profile the offline trade/craft steps themselves. Three of the new curios had no
   trades in a diag run (rich adventurers' wanted-curio bids on rare ones may sit forever: cap their age).
