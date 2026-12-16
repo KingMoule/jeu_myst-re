@@ -37,6 +37,7 @@ import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { campRestMul } from './roadcamps';
+import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
 
 export type Ref = 'player' | string; // 'player' or agent id
 
@@ -65,6 +66,8 @@ export interface Monster {
   flash: number;
   face: number;
   contrib: Map<Ref, number>;
+  /** When the player first struck it (world seconds; play data, telemetry.ts). */
+  teleAt?: number;
   dead: boolean;
   size: number;
   color: string;
@@ -339,6 +342,10 @@ export class Game {
   settlement: Settlement;
   /** Active Hollow Stair run (runtime only; the overworld is stashed inside it). */
   delve: DelveRun | null = null;
+  /** What the player's blows this moment count as in the play data (an ability's id while it is cast, else basic). */
+  teleSrc = 'basic';
+  /** World time of the last sample of the adventurers' tasks (telemetry.ts). */
+  teleSample = 0;
 
   /** `seed` (optional) makes the game + sim RNGs reproducible (tests); the real game seeds from the clock. */
   constructor(public s: GameState, seed?: number) {
@@ -446,7 +453,7 @@ export class Game {
   credit(owner: Ref, gold: number, _reason: string) {
     if (owner === 'player') {
       this.p.gold += gold;
-      if (gold > 0 && _reason !== 'refund') this.p.stats.goldEarned += gold;
+      if (gold > 0 && _reason !== 'refund') (this.p.stats.goldEarned += gold), teleGold(this.s, _reason, gold);
       if (gold > 0 && (_reason === 'vendor' || _reason === 'market sale' || _reason === 'gear sale')) this.p.stats.sales = (this.p.stats.sales ?? 0) + 1;
       this.emit('gold');
     } else if (owner === CARAVAN_REF) {
@@ -489,7 +496,7 @@ export class Game {
     const before = this.level(skill);
     const gained = amount * (1 + this.stats.xpGain / 100) * (this.sim?.guilds.xpBoost('player', skill, amount) ?? 1);
     this.p.xp[skill] += gained;
-    if (gained > 0) this.xpDrops[skill] = (this.xpDrops[skill] ?? 0) + gained;
+    if (gained > 0) (this.xpDrops[skill] = (this.xpDrops[skill] ?? 0) + gained), teleXp(this.s, skill, gained);
     const after = this.level(skill);
     this.emit('xp', skill, amount);
     if (after > before) {
@@ -666,6 +673,7 @@ export class Game {
     if (!m.target) m.target = src;
     if (m.def.behavior || m.lurk) behaviorOnHit(this, m, src, fresh);
     if (src === 'player') {
+      teleHit(this, m, taken, crit);
       this.float(m.x, m.y - 0.8 * m.size, (crit ? '✦' : '') + Math.round(dealt), crit ? '#ffdd55' : '#ffffff', crit);
       if (crit) this.addFx('crit', m.x, m.y, String(m.size)); // sparks fly (the renderer reads the size from the tag)
       if (this.stats.lifeOnHit > 0) this.healPlayer(this.stats.lifeOnHit, false);
@@ -700,7 +708,7 @@ export class Game {
     // a companion's blow below counts for the party (the player)
     const allyKill = !!this.delve && allyKilled(this, killer, m);
     const credited = killer === 'player' || playerDmg > m.maxHp * 0.3 || allyKill;
-    if (credited) (this.rewardPlayerKill(m), powerOnKill(this, m), attuneOnKill(this, m));
+    if (credited) (teleKill(this, m), this.rewardPlayerKill(m), powerOnKill(this, m), attuneOnKill(this, m));
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, credited);
     if (m.raid !== undefined) onRaiderDeath(this, m);
@@ -771,6 +779,7 @@ export class Game {
           return false;
         }
         const it = l.entry.item;
+        teleLoot(this.s, it.rarity);
         this.float(this.p.x, this.p.y - 1.5, it.name, itemColor(it), it.rarity >= 3);
         if (it.rarity >= 3) {
           this.say('', `You found ${isSpecial(it) ? 'a ' + itemRarityName(it) + ' item' : RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', itemColor(it));
@@ -803,6 +812,7 @@ export class Game {
     const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)) * powerDamageTakenMul(this) * attuneDamageTakenMul(this) * (1 - Math.min(60, this.stats.ward ?? 0) / 100));
     this.p.hp -= dmg;
     this.lastHurt = this.now;
+    teleHurt(this.s, src, dmg);
     this.float(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
     this.emit('hurt');
     if (this.p.hp <= 0) this.playerDie(src);
@@ -816,6 +826,7 @@ export class Game {
     this.ledger('out', 'death', lost);
     playerWear(this, 'death');
     this.p.stats.deaths++;
+    teleDeath(this.s, src);
     // in town, or by the stockade's watchfire once found if it is the nearer (outpost.ts)
     const wake = respawnPoint(this);
     this.p.x = wake.x;
@@ -974,6 +985,19 @@ export class Game {
   useAbility(i: number) {
     const ab = ABILITIES[i];
     if (!ab) return;
+    // play data: its blows count for it while it is cast, and a cast is one whose cooldown started
+    const cd = this.cooldowns[ab.id];
+    this.teleSrc = ab.id;
+    try {
+      this.castAbility(i);
+    } finally {
+      this.teleSrc = 'basic';
+    }
+    if (this.cooldowns[ab.id] !== cd) teleUse(this.s, ab.id);
+  }
+
+  private castAbility(i: number) {
+    const ab = ABILITIES[i];
     if (this.level('combat') < ab.level) {
       this.toast(`${ab.name} unlocks at Combat ${ab.level}`, '#ff8080');
       return;
@@ -1107,6 +1131,7 @@ export class Game {
     this.healPlayer(MAT[e.id].heal!);
     this.potionCdUntil = this.now + POTION_CD;
     this.p.stats.quaffs = (this.p.stats.quaffs ?? 0) + 1;
+    teleUse(this.s, 'draught:' + e.id);
     this.addFx('heal', this.p.x, this.p.y);
     this.emit('sfx', 'drink');
     this.emit('inv');
@@ -1415,6 +1440,7 @@ export class Game {
     }
     this.addXp(rcp.skill, rcp.xp);
     this.p.stats.crafted++;
+    teleCraft(this.s, rcp.id);
     this.emit('sfx', 'craft');
     this.emit('inv');
     this.checkGoals();
@@ -1477,6 +1503,7 @@ export class Game {
     this.projectiles = this.projectiles.filter((p) => p.t < p.dur);
     for (const f of this.fx) f.t += dt;
     this.fx = this.fx.filter((f) => f.t < 0.8);
+    teleTick(this, dt);
   }
 
   /** Overworld upkeep: respawns, node refills and the simulated players. */
@@ -1619,6 +1646,7 @@ export class Game {
           addMat(p.inv, n.def.yields, dbl);
           seasonalGather(this, 'player', n.def.skill, n.def.yields, 1, { x: n.x + 0.5, y: n.y - 0.2 });
           this.p.stats.gathered += dbl;
+          teleGather(this.s, n.def.id, dbl);
           this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[n.def.yields].name}`, MAT[n.def.yields].color);
           if (gt.find && this.r.chance(gt.find)) {
             const f = nextTierFind(n);

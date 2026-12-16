@@ -340,7 +340,8 @@ describe('Caravans 2: saves and the goal', () => {
     g.p.stats.caravans = 3;
     const back = importSave(exportSave(g.s));
     expect(back.player.stats.caravans).toBe(3);
-    expect(JSON.stringify(back)).not.toContain('"tele"');
+    // the caravan's telegraph (`tele`) is runtime only; the save's own play data (`GameState.tele`) is another thing
+    expect(JSON.stringify({ ...back, tele: undefined })).not.toContain('"tele"');
     const h = new Game(back, 4242);
     expect(activeCaravan(h)).toBeNull();
     h.update(0.25);

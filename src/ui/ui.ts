@@ -45,6 +45,7 @@ import { bindCampBarter } from './campbarter';
 import { bindHomestead, homesteadHtml, homesteadTitle } from './homestead';
 import { nearCroft, storeMat, storeRoom } from '../game/homestead';
 import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, pickAttunement, pickGatherAttunement, resetAttunements, resetGatherAttunements, type AttuneNode, type GatherGroup } from '../game/attune';
+import { reportModal } from './report';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 
@@ -140,6 +141,7 @@ export class UI {
       <button data-open="realm" title="Realm (R)">🌍<span class="k">R</span></button>
       <button id="btn-settings" title="Settings">⚙</button>
       <button id="btn-help" title="Help (H)">❔<span class="k">H</span></button>
+      <button id="btn-report" title="Report a bug or give feedback">🐞</button>
     </div>
     <div id="hudright">
       <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim fs-xs" id="online" style="text-align:center"></div><div id="season" class="fs-xs" style="text-align:center;cursor:help"></div></div>
@@ -197,6 +199,7 @@ export class UI {
     $('#bigmap').onclick = () => this.toggleMap();
     $('#btn-settings').onclick = () => this.settings();
     $('#btn-help').onclick = () => this.help();
+    $('#btn-report').onclick = () => reportModal((h, b) => this.modal(h, b), this.g, __APP_VERSION__);
     document.addEventListener('click', () => this.hideCtx());
     // tooltips (delegated)
     this.root.addEventListener('mousemove', (e) => {
@@ -1774,7 +1777,7 @@ export class UI {
       <p><label>Interface size <select id="uiscale">${UI_SCALES.map((s) => `<option value="${s}" ${(g.s.settings.uiScale ?? 0) === s ? 'selected' : ''}>${uiScaleLabel(s, window.innerWidth, window.innerHeight)}</option>`).join('')}</select></label></p>
       <p class="dim">Your progress saves automatically every 20 seconds. You can copy a backup code to keep it safe or move to another browser.</p>
       <div class="row"><button id="exp">Copy backup code</button><button id="imp">Restore from code…</button></div>
-      <p class="dim" style="margin-top:14px">Game version ${__APP_VERSION__}</p>
+      <p class="dim" style="margin-top:14px">Game version ${__APP_VERSION__} · <button id="report">Report a bug or give feedback…</button></p>
       <div class="row"><button id="wipe" class="danger">Delete character…</button><span class="spacer"></span><button class="primary" data-ok>Close</button></div>`,
       (m, close) => {
         ($('[data-ok]', m) as HTMLElement).onclick = close;
@@ -1794,6 +1797,7 @@ export class UI {
         ($('#exp', m) as HTMLElement).onclick = () => this.emit('export');
         ($('#imp', m) as HTMLElement).onclick = () => (close(), this.emit('import'));
         ($('#wipe', m) as HTMLElement).onclick = () => (close(), this.emit('wipe'));
+        ($('#report', m) as HTMLElement).onclick = () => (close(), reportModal((h, b) => this.modal(h, b), g, __APP_VERSION__));
       },
     );
   }

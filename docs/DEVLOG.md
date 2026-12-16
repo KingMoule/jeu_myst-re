@@ -1616,3 +1616,16 @@
   seeds). A croft camp sits by it, appended after the other campsites (their indices stay put).
 - Friends visiting the croft walk the roads and the lane out and home ("Walking home down the croft lane"); at dusk a
   leaving visitor may pitch the croft camp and others join it. Runtime only. tests/croftlane.test.ts.
+
+## v0.149.0 — 2026-12-16 — Tools: in-game reports and play data (local session, finished by a cloud subagent; owner request)
+- A 🐞 button (side menu) and Settings → "Report a bug or give feedback…" open a short form (bug / balance / idea) that
+  opens a prefilled GitHub issue (label `player-report`) with the game data encoded (gzip+base64, `HMR1:`); too large
+  for a link, the data goes to the clipboard to paste. `scripts/report.ts` lists and decodes them.
+- Play data (`GameState.tele`, game/telemetry.ts, optional, counters only): the player's time by activity and zone, xp,
+  gold by reason, kills (level gap, seconds to kill), damage by source/ability, damage taken and deaths by source,
+  uses, crafts, gathers, loot by rarity, progress snapshots every 10 min played; the adventurers' task split, xp, kills,
+  deaths, crafts and hourly realm snapshots; the last script errors. simhash leaves `tele` out (hash unchanged).
+- `scripts/balance.ts` prints the same digest for a simulated realm. tests/telemetry.test.ts.
+- Finished in the cloud: play data never reads the wall clock in game logic (`since` is stamped at page boot), stepped
+  catch-ups record the time away too (once), the report tab opens inside the click (pop-up blockers), titles cut by code
+  point, long text trimmed until the link fits, a damaged `tele` block repairs itself. Simhash unchanged.

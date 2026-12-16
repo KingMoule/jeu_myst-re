@@ -3,14 +3,10 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
-- [ ] **FIRST, owner request (2026-12-15): finish and ship branch `feat/reports`** (pushed, not merged). It adds the
-  in-game 🐞 button / Settings → "Report a bug or give feedback…" (prefilled GitHub issue, label `player-report`, game
-  data encoded `HMR1:`), play data for balancing (`GameState.tele`, src/game/telemetry.ts), `scripts/report.ts`,
-  `scripts/balance.ts`, tests/telemetry.test.ts, and CLAUDE.md step 1 (read player reports first). One test fails:
-  tests/qa2.test.ts "two games with the same seed evolve identically": its fingerprint drops `savedAt`, but
-  `tele.since` copies it (or another `tele` field differs): find the field, make it deterministic or leave it out of
-  that fingerprint. Then rebase on main, `npm test`, `npm run build`, look at the 🐞 form (desktop + mobile), check
-  simhash is unchanged, write the ROADMAP/DEVLOG lines (a DEVLOG entry is already on the branch), release (minor).
+- [x] v0.149.0 — Owner request (2026-12-15): in-game bug/feedback reports (🐞, Settings) to prefilled GitHub issues
+  (label `player-report`), play data (`GameState.tele`), `scripts/report.ts`, `scripts/balance.ts`.
+- [ ] Reports 2: a 🐞 entry in the phone menu (phones reach the form only through Settings); a load-aware worker count
+  in the vitest config (the full suite times out on a busy machine).
 - [x] v0.41.2 — Flaky seasons3 Sapgold test pinned (Math.random + Date.now mocked). Watch for other tests that
   build a realm without pinning both.
 
