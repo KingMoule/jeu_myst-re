@@ -1751,3 +1751,10 @@
   drift clamp edges, empty purse, corrupt ports repaired on load), respawn at the nearest found outpost, and a 3-day
   offline catch-up then save/load and live play. No defects found; tests only. tests/qa_1034.test.ts,
   tests/qa_1034_fuzz.test.ts.
+
+## v0.155.3 — 2026-12-16 — Polish: Labels 2, board names on their boards (cloud session, technical-artist subagent)
+- Owner priority 2 (graphics, UI). In 3D the notice boards (Realm Board, Contract Board, Scorchwell's Notice Board)
+  wear their names just above their own tops, in their own plane: the Realm Board's name no longer lands on the
+  Forge's wall and the Contract Board's no longer floats. Zoomed out in 3D, a station name wider than a small roof
+  (or its station) shrinks to fit, down to 9 px, or hides; fonts per size are cached. Classic 2D unchanged.
+  tests/stationlabel.test.ts. QA: Producer review of diff and shots (town, Sallowmere, Scorchwell, 2D, mobile).

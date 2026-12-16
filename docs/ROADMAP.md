@@ -176,8 +176,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.151.4 — 3D contact shadows: a faint soft pool at the feet of walkers, monsters, carts and decor (one
   ground-shade batch), so they stay grounded at night, dawn/dusk and quality 0. Floating/flying monsters keep their own.
 - [x] v0.154.1 — Station name labels in 3D lie on their own front roof slope; lamp posts bake a contact shade.
-- [ ] Labels 2: non-house labels in 3D (Realm Board overlaps the Forge's wall, Contract Board floats high): lower
+- [x] v0.155.3 — Labels 2: non-house labels in 3D (Realm Board overlaps the Forge's wall, Contract Board floats high): lower
   their anchor; shrink or hide names wider than a small roof at the furthest zoom-out; shot the outpost stations.
+- [ ] Labels 3: the Contract Board model looks faded in 3D (the Workbench's fade in front of it?); maybe fade far-zoom
+  labels by distance from the player instead of shrinking them.
 - [x] v0.140.1 — Character panel: worn gear shows its name in its rarity colour; empty slots dashed and dimmer.
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.
