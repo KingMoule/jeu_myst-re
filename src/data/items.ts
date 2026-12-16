@@ -174,8 +174,8 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'croft_egg', name: 'Croft Egg', icon: '🥚', tier: 1, baseValue: 8, color: '#f0e2c4', desc: 'A brown egg from the coop at Thistledown Croft, still warm from the straw.' },
   { id: 'food_hearthbake', name: 'Hearthroot Bake', icon: '🥧', tier: 1, baseValue: 30, heal: 90, color: '#d8a05a', desc: 'Croft eggs beaten over sliced hearthroot and baked in the embers until the top cracks. Restores health.' },
   // Stonewright (data/stonewright.ts): raw stone from the crags, blocks dressed square, hones bound for an edge
-  { id: 'st_fieldstone', name: 'Fieldstone', icon: '🪨', tier: 1, baseValue: 3, color: '#a8a08e', desc: 'A grey lump prised off a Greenwood crag, lichen still on one side. Two dress into a block.' },
-  { id: 'st_fenslate', name: 'Fenslate', icon: '🪨', tier: 2, baseValue: 9, color: '#5e6a6a', desc: 'Dark slate that splits in sheets along the grain. The Mirefen crags weep it.' },
+  { id: 'st_fieldstone', name: 'Fieldstone', icon: '🌑', tier: 1, baseValue: 3, color: '#a8a08e', desc: 'A grey lump prised off a Greenwood crag, lichen still on one side. Two dress into a block.' },
+  { id: 'st_fenslate', name: 'Fenslate', icon: '🌑', tier: 2, baseValue: 9, color: '#5e6a6a', desc: 'Dark slate that splits in sheets along the grain. The Mirefen crags weep it.' },
   { id: 'blk_field', name: 'Fieldstone Block', icon: '🧱', tier: 1, baseValue: 9, color: '#b8b09c', desc: 'Fieldstone dressed square under the chisel. Heavy, honest and good for building.' },
   { id: 'blk_slate', name: 'Slate Block', icon: '🧱', tier: 2, baseValue: 24, color: '#6a7676', desc: 'A true-cut slab of fenslate. It rings when you set it down.' },
   { id: 'hone_field', name: 'Fieldstone Hone', icon: '🔪', tier: 1, baseValue: 18, edge: { value: 5, dur: 480 }, color: '#c8c0a8', desc: 'A palm-sized whetstone on a pine grip. A few strokes put an edge on any weapon: +5% damage for 8 minutes, twice that against elites and bosses.' },
