@@ -1744,3 +1744,10 @@
 - Diag on two seeds: price quartiles and gold flows within run-to-run noise. Simhash changed by design and stable
   across runs. New scripts/catchupcount.ts (steady volume counts). tests/perf4c.test.ts, tests/perf4c_merge.test.ts;
   caravans2 ambush scenarios now isolate the player from adventurers. QA: PASS (full suite).
+
+## v0.155.2 — 2026-12-16 — QA hunt over v0.154.0–v0.155.1 (cloud session, qa-tester subagent)
+- Headless scenarios for merged adventurer resting orders (a 4000-step fuzz checking gold and goods conservation over
+  place, fill, cancel and expiry; the player's orders never merge), the Scorchwell Factor's Counter (purse overflow,
+  drift clamp edges, empty purse, corrupt ports repaired on load), respawn at the nearest found outpost, and a 3-day
+  offline catch-up then save/load and live play. No defects found; tests only. tests/qa_1034.test.ts,
+  tests/qa_1034_fuzz.test.ts.
