@@ -135,6 +135,14 @@ export const NESTS: NestDef[] = [
   { id: 'sootshell', lo: 29, hi: 43, n: 6, max: 2 },
   { id: 'hoarwisp', lo: 45, hi: 61, n: 6, max: 2 },
 ];
+/**
+ * Monsters 5.2: lone hurlers out in the open wilds, past the reach of their camps (World.placeOuterNests run again
+ * for them, world gen step 24): on roomy ground (a lane needs space to step out of), deeper than the camp's level.
+ */
+export const HURLER_HAUNTS: NestDef[] = [
+  { id: 'slagheaver', lo: 33, hi: 44, n: 5, max: 1 },
+  { id: 'snowheaver', lo: 51, hi: 62, n: 5, max: 1 },
+];
 /** Share of a low-level adventurer's offline kills in the Greenwood that fall on its nesting kinds (Sim catch-up). */
 export const NEST_SHARE = 0.2;
 /** The same out in the Mirefen, the Ashen Reach and the Whitewold, where the haunts are fewer among more (Monsters 7). */

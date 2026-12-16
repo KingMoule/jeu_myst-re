@@ -198,7 +198,8 @@ describe('Monsters 6: the Greenwood bestiary', () => {
       // the ordinary haunts come first, untouched; the nests are appended
       const first = w.spawners.findIndex((s) => s.def.nests);
       expect(first).toBeGreaterThan(0);
-      expect(w.spawners.slice(first).every((s) => s.def.nests)).toBe(true);
+      // (Monsters 5.2's wild hurlers are appended after every nest)
+      expect(w.spawners.slice(first).every((s) => s.def.nests || s.def.behavior === 'hurl')).toBe(true);
       w.spawners.forEach((s, i) => expect(s.idx).toBe(i));
       for (const id of NEW) expect(nests.filter((s) => s.def.id === id).length, `${seed} ${id}`).toBeGreaterThanOrEqual(3);
       for (const s of nests) {

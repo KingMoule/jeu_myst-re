@@ -212,8 +212,9 @@ describe('Monsters 7: the outer zones’ bestiary', () => {
       const firstOuter = w.spawners.findIndex((s) => NEW.includes(s.def.id));
       const lastGreen = w.spawners.map((s) => GREEN.includes(s.def.id)).lastIndexOf(true);
       expect(firstOuter).toBeGreaterThan(lastGreen);
-      expect(w.spawners.slice(firstOuter).every((s) => NEW.includes(s.def.id))).toBe(true);
-      const outer = w.spawners.slice(firstOuter);
+      // (Monsters 5.2's wild hurlers come after them)
+      const outer = w.spawners.slice(firstOuter).filter((s) => s.def.behavior !== 'hurl');
+      expect(w.spawners.slice(firstOuter, firstOuter + outer.length).every((s) => NEW.includes(s.def.id))).toBe(true);
       for (const id of NEW) expect(outer.filter((s) => s.def.id === id).length, `${seed} ${id}`).toBeGreaterThanOrEqual(3);
       for (const s of outer) {
         const at = `${seed} ${s.def.id} ${s.x},${s.y}`;
@@ -576,6 +577,8 @@ describe('Monsters 7: adventurers', () => {
       g.p.x = x + 40;
       g.p.y = y;
       const lvl = NESTS.find((n) => n.id === id)!.lo;
+      // (who notices a trick hangs on the monster's id: number the foes as before Monsters 5.2's wild hurlers spawned)
+      (g as unknown as { nextMonsterId: number }).nextMonsterId -= g.world.spawners.filter((s) => s.def.behavior === 'hurl').reduce((n, s) => n + s.max, 0);
       const foes: Monster[] = [0, 1].map((i) => {
         const m = g.spawnLoose(MONSTER[id], lvl, x + i * 2 - 1, y + i - 0.5);
         initBehavior(m);
