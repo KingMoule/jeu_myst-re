@@ -42,6 +42,8 @@ export interface Host3D {
   readonly world: World;
   /** Ground texture of a chunk (tiles + what lies flat under stations). */
   ground(cx: number, cy: number): HTMLCanvasElement;
+  /** The whole map, one pixel per tile in its plain colour: stands in for chunks still loading. */
+  overview?(): HTMLCanvasElement;
   /** A station's 2D art, padded (see buildings3d FACADE_PAD_*). */
   facade(st: Station): HTMLCanvasElement;
   look(st: Station): Look;
@@ -49,6 +51,7 @@ export interface Host3D {
 
 const FOV = 30;
 const BOTTOM = -0.5;
+/** Terrain chunks kept loaded beyond the ones in view (recently seen ones, for panning back). */
 const MAX_CHUNKS = 64;
 const GROUND_RES = 2; // ground texture upscale: crisp tile art under linear filtering
 /** Ripples alive at once (one draw call): fishing spots, fish rising, wakes, rain rings and puddles. */
@@ -739,6 +742,14 @@ export class World3D {
   private col = new THREE.Color();
   private ray = new THREE.Raycaster();
   private ground0 = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private frustum = new THREE.Frustum();
+  private frustumM = new THREE.Matrix4();
+  private chunkBox = new THREE.Box3();
+  /** Chunks the camera saw this frame: the cache keeps at least these (zoomed out on a big screen, more than 64). */
+  private chunksInView = 0;
+  /** Flat stand-ins, in the map's tile colours, for chunks in view that are still being built (zooming out asks for
+   * dozens at once and builds a few per frame): the ground never shows bare while they load. */
+  private standIn: { mesh: THREE.Mesh; tex: THREE.CanvasTexture; src: HTMLCanvasElement; key: string } | null = null;
   private ndc = new THREE.Vector2();
 
   /** Null when WebGL is unavailable (the game then stays in 2D). */
@@ -1127,8 +1138,14 @@ export class World3D {
     this.trails.end();
     for (let i = this.ghostN; i < this.ghosts.length; i++) this.ghosts[i].visible = false;
     for (let i = this.beamN; i < this.beams.length; i++) this.beams[i].visible = false;
-    if (this.terrain.size > MAX_CHUNKS) {
-      const old = [...this.terrain.entries()].sort((a, b) => a[1].used - b[1].used).slice(0, this.terrain.size - MAX_CHUNKS);
+    // drop the chunks seen longest ago, never one in view this frame: dropping those (when the view needed more chunks
+    // than the cap) rebuilt and dropped some every frame, and they flashed as bare squares
+    const keep = Math.max(MAX_CHUNKS, this.chunksInView + 16);
+    if (this.terrain.size > keep) {
+      const old = [...this.terrain.entries()]
+        .filter(([, t]) => t.used !== this.frameNo)
+        .sort((a, b) => a[1].used - b[1].used)
+        .slice(0, this.terrain.size - keep);
       for (const [k, t] of old) this.dropChunk(k, t.mesh);
     }
     if (this.castersDirty) this.rebuildCasters();
@@ -1228,21 +1245,88 @@ export class World3D {
     const want: [number, number, number][] = [];
     const mx = (wx0 + wx1) / 2 / CHUNK;
     const my = (wy0 + wy1) / 2 / CHUNK;
+    // the view is a trapezoid: its bounding rectangle's far corners hold chunks the camera never sees
+    this.camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.frustumM.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+    this.chunksInView = 0;
     for (let cy = cy0; cy <= cy1; cy++)
       for (let cx = cx0; cx <= cx1; cx++) {
+        this.chunkBox.min.set(cx * CHUNK - 1, -2, cy * CHUNK - 1);
+        this.chunkBox.max.set((cx + 1) * CHUNK + 1, 4, (cy + 1) * CHUNK + 1);
+        if (!this.frustum.intersectsBox(this.chunkBox)) continue;
+        this.chunksInView++;
         const k = cy * 1000 + cx;
         const t = this.terrain.get(k);
         if (t) t.used = this.frameNo;
         else want.push([cx, cy, Math.hypot(cx + 0.5 - mx, cy + 0.5 - my)]);
       }
     want.sort((a, b) => a[2] - b[2]);
+    // a chunk takes milliseconds to build: past the first screen, build them nearest first within a small budget per
+    // frame (at least one), so zooming out stays smooth; the rest stand in flat until their turn
+    const first = this.terrain.size === 0;
+    const t0 = performance.now();
     for (const [cx, cy] of want) {
-      if (built++ >= (this.terrain.size ? 2 : 99)) break;
+      if (!first && built > 0 && (built >= 3 || performance.now() - t0 > 6)) break;
+      built++;
       const { mesh, caster } = this.buildChunk(cx, cy);
       this.scene.add(still(mesh));
       this.terrain.set(cy * 1000 + cx, { mesh, used: this.frameNo, caster });
       if (caster) this.castersDirty = true;
     }
+    this.standIns(want.slice(built));
+  }
+
+  private standIns(missing: [number, number, number][]) {
+    const src = this.host.overview?.();
+    if (!src) return;
+    let si = this.standIn;
+    if (!si || si.src !== src) {
+      if (si) {
+        this.scene.remove(si.mesh);
+        si.mesh.geometry.dispose();
+        (si.mesh.material as THREE.Material).dispose();
+        si.tex.dispose();
+      }
+      const tex = new THREE.CanvasTexture(src);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: tex }));
+      mesh.receiveShadow = true;
+      mesh.visible = false;
+      si = this.standIn = { mesh, tex, src, key: '' };
+      this.scene.add(still(mesh));
+    }
+    const key = missing.map((m) => m[1] * 1000 + m[0]).sort((a, b) => a - b).join(',');
+    if (key === si.key) return;
+    si.key = key;
+    si.mesh.visible = missing.length > 0;
+    if (!missing.length) return;
+    const pos = new Float32Array(missing.length * 18);
+    const uv = new Float32Array(missing.length * 12);
+    let p = 0;
+    let q = 0;
+    for (const [cx, cy] of missing) {
+      const x0 = cx * CHUNK;
+      const y0 = cy * CHUNK;
+      const x1 = Math.min(MAP_W, x0 + CHUNK);
+      const y1 = Math.min(MAP_H, y0 + CHUNK);
+      for (const [x, y] of [[x0, y0], [x0, y1], [x1, y1], [x0, y0], [x1, y1], [x1, y0]]) {
+        pos[p++] = x;
+        pos[p++] = 0;
+        pos[p++] = y;
+        uv[q++] = x / MAP_W;
+        uv[q++] = 1 - y / MAP_H;
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    si.mesh.geometry.dispose();
+    si.mesh.geometry = geo;
   }
 
   private dropChunk(k: number, mesh: THREE.Mesh) {

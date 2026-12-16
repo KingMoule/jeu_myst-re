@@ -1869,4 +1869,12 @@
   (without the two trimmed series) equals main's; the full hash changes by those series only.
 - tests/savediet.test.ts (8). QA: PASS (real v0.159.0 raw, v0.159.1 packed saves and backup codes load losslessly but
   for the intended trims; a save written by this version loads on the previous one without loss).
+## v0.160.2 — 2026-12-16 — Fix: ground squares flashing when zoomed out (owner video, local session)
+- Zoomed out on a big screen (2560x1440 at the widest zoom), the view needed ~77 terrain chunks but the 3D cache kept
+  64: every frame it built 2 missing chunks and dropped 2 visible ones, which flashed as bare squares (the water plane
+  shows through) and cost ~25 ms a frame in rebuilds. Now the cache keeps every chunk seen this frame (cap = in view +
+  16, at least 64), chunks outside the camera's frustum are skipped (the view rectangle's far corners: 77 -> 69), and
+  chunks still loading stand in as flat quads in the map's tile colours (the minimap image) instead of showing bare.
+  New chunks are built within a ~6 ms budget per frame (at least one). Steady frame at the widest zoom: 0 rebuilds
+  (was 2 builds + 2 drops every frame), median 7.8 ms in the browser pane.
 
