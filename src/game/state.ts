@@ -270,6 +270,12 @@ export interface Ledger {
   goldOut: Record<string, number>;
 }
 
+/** Blocks laid on each work (cumulative over its courses), and who laid them per course (key `workId:course`). */
+export interface WorksState {
+  laid: Record<string, number>;
+  marks: Record<string, [string, number][]>;
+}
+
 export interface GameState {
   version: number;
   seed: number;
@@ -278,6 +284,8 @@ export interface GameState {
   player: PlayerState;
   agents: AgentState[];
   market: MarketState;
+  /** Stonewright works: blocks laid per work and each course's contributors (game/works.ts). Optional. */
+  works?: WorksState;
   rift: RiftState;
   ledger: Ledger;
   /** Town Contract Board requests (filled by migrate() for older saves). */

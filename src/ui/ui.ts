@@ -8,6 +8,9 @@ import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
 import { dayPhase } from '../render/daylight';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
+import { EDGE_ELITE_MUL } from '../data/stonewright';
+import { worksHtml } from './works';
+import { playerLay } from '../game/works';
 import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
@@ -386,7 +389,7 @@ export class UI {
   matTip(id: string, extra = ''): string {
     const m = MAT[id];
     const mk = this.g.s.market;
-    const heal = (m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '') + (m.buff ? `<div class="good">${BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))} for ${fmtDuration(m.buff.dur)}</div>` : '') + (m.edge ? `<div class="good">Edge: +${m.edge.value}% Damage for ${fmtDuration(m.edge.dur)} (+${m.edge.value * 2}% against elites and bosses)</div>` : '');
+    const heal = (m.heal ? `<div class="good">Heals ${m.heal} health</div>` : '') + (m.buff ? `<div class="good">${BUFF_LABELS[m.buff.stat].replace('{v}', String(m.buff.value))} for ${fmtDuration(m.buff.dur)}</div>` : '') + (m.edge ? `<div class="good">Edge: +${m.edge.value}% Damage for ${fmtDuration(m.edge.dur)} (+${m.edge.value * EDGE_ELITE_MUL}% against elites and bosses)</div>` : '');
     const lore = LORE_BY_CURIO[id];
     const curio = lore
       ? `<div class="fs-xs" style="color:${LORE_COLOR};margin-top:4px">A curio from ${lore.from}. Set it on the curio shelf under your croft's trophy wall, or sell it to the collector at General Goods (${collectorPrice(id)}g).</div>`
@@ -1100,10 +1103,11 @@ export class UI {
     const lp = levelProgress(g.p.xp[skill]);
     const el = this.stationShell(
       `${this.outpostStation()?.name ?? STATION_NAMES[st]} <span class="sub">${SKILL_BY_ID[skill].name} ${lvl} · ${Math.floor(lp.pct * 100)}%</span>`,
-      `${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${busy.recipe.name} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}${st === 'lodge' ? recarveHtml(this.heldTalismans(), lvl, g.p.gold, (id) => g.craftHave(id)) : ''}
+      `${st === 'lodge' ? lodgeIntroHtml(lvl) : st === 'tannery' ? tanneryIntroHtml(lvl, g.p.inv.length) : ''}${busy ? `<div class="row" style="margin-bottom:6px"><span class="gold">Crafting ${busy.recipe.name} (${busy.left} left)</span><span class="spacer"></span><button id="stopc">Stop</button></div>` : ''}${rows}${st === 'lodge' ? recarveHtml(this.heldTalismans(), lvl, g.p.gold, (id) => g.craftHave(id)) : st === 'yard' ? worksHtml(g) : ''}
       <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));
+    el.querySelectorAll<HTMLElement>('[data-lay]').forEach((b) => (b.onclick = () => (playerLay(g, b.dataset.lay!), (this.dirty.station = true))));
     el.querySelectorAll<HTMLElement>('[data-rc]').forEach((b) => {
       const w = b.dataset.rc!;
       b.onclick = () => (g.recarveTalisman(w === 'ring' || w === 'amulet' ? w : +w, b.dataset.rt!), (this.dirty.station = true));

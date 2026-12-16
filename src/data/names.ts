@@ -57,6 +57,9 @@ export const CHAT = {
   enchantFail: ['ascend failed again. there go my motes', 'runestones hate me', 'another {op} fizzled... ugh'],
   talisman: ['carved a {item} from {trophy} at the lodge. the {virtue} took', 'fresh {item} off the lodge bench', 'the lodge reeks of {trophy}, but the {item} came out nice', 'anyone selling {trophy}? just carved a {item} and want another', '{item} done. a little {virtue} for whoever wears it'],
   leather: ['stitched a {item} at the tannery. {grain} worked right into it', 'fresh {item} off the tannery bench', 'the tannery stinks but the {item} came out lovely', 'anyone selling {leather}? got another {item} to stitch', '{item} done. light as anything, {grain} for whoever wears it'],
+  // Stonewright 2: said right after an adventurer really laid blocks on a work (Sim.masonLay), or finished its course
+  workLaid: ['laid {n} blocks on the {work}. it is going up', 'set {n} more stones on the {work} today', 'the {work} has {n} of my blocks in it now', 'hauled {n} blocks out to the {work}. my back says hello'],
+  workCourse: ['the {work} has its {stage} now. my mark is on the plaque!', 'last block of the {stage} on the {work} was mine', '{stage} done on the {work}. the roads feel quicker already'],
   // Monsters 6: said right after a Greenwood nester really caught them (behaviors.ts -> Sim.caught)
   swooped: ['a {mob} just dropped out of the sky on me', 'watch the ground when a {mob} circles. learned that the hard way', 'that {mob} dove straight onto my head', 'ow. {mob}. from above. again'],
   webbed: ['stuck in {mob} silk, my boots are glued', 'who keeps leaving {mob} webs on the path', 'a {mob} spat a web right under me. walking like a snail now', 'tip: dont stand in the {mob} web, it bites harder when you do'],

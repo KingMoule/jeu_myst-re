@@ -345,6 +345,8 @@ const BUILDING_LOOKS: Record<string, { roof: string; wall: string; trim: string 
   alembic: { roof: '#3a5a4a', wall: '#b8a88a', trim: '#8ae0b0' },
   lodge: { roof: '#4a3a2c', wall: '#8a6844', trim: '#e8dcc0' },
   tannery: { roof: '#5a4630', wall: '#9c7c56', trim: '#e0c898' },
+  // the Mason's Yard (Stonewright 2): dressed fieldstone under a slate roof
+  yard: { roof: '#4e5658', wall: '#b8b09c', trim: '#e8e0c8' },
   guildhall: { roof: '#4a3a66', wall: '#9a9080', trim: '#e8c860' },
   // the stockade out in the fen (outpost.ts): log walls under reed thatch
   outpost_market: { roof: '#8c7c46', wall: '#7e6446', trim: '#d8c890' },

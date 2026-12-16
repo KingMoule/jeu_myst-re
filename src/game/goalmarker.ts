@@ -20,6 +20,7 @@ export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
   repair: { station: 'vendor' },
   sell: { station: 'vendor' },
   plank: { station: 'workbench' },
+  firstcourse: { station: 'yard' },
   lore: { node: 'tree_pine' },
   lookout: { spot: 'gw_lookout' },
   cache: { spot: 'gw_cache' },

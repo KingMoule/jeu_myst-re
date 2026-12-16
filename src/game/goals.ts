@@ -6,6 +6,7 @@ import { CLAIM_COST } from '../data/homestead';
 import { INV_SIZE } from './state';
 import { PACK_STEP } from '../data/leather';
 import { bestLoreRank } from './lore';
+import { laidBy } from './works';
 
 export interface Goal {
   id: string;
@@ -82,6 +83,7 @@ export const GOALS: Goal[] = [
   // Monsters 6: the Greenwood's kites teach the dive: a marked ring, then a window to strike while it is grounded
   { id: 'pinion', title: 'Feathers in the Wind', hint: 'Bramblekites nest out in the Greenwood. When one circles you and marks a ring, step out of it, then strike while it is on the ground. Bring home 3 Kite Pinions.', reward: 30, requires: 'slime', after: 'rootgrubber', check: (g) => countMat(g.p.inv, 'kite_pinion') >= 3 },
   // Gathering 2: every kind of node keeps its own lore (lore.ts); thirty harvests of one kind earn its first rank
+  { id: 'firstcourse', title: 'First Course', hint: "Cut fieldstone at the crags of the Greenwood, dress it into blocks at the Mason's Yard east of town, and lay 10 blocks on the Brindle Waystone there. Every course the realm finishes quickens the Greenwood roads.", reward: 40, requires: 'chop', after: 'lore', check: (g) => laidBy(g.s, 'wk_brindle_way', g.p.name) >= 10 },
   { id: 'lore', title: 'Knowing the Grain', hint: 'Every kind of tree, vein, water and herb keeps its own lore, apart from your skill. Harvest one kind 30 times (the Pine Trees outside town will do) to earn its first rank: see the Lore tab in Skills.', reward: 25, requires: 'chop', after: 'plank', check: (g) => bestLoreRank(g.p) >= 1 },
   // Homestead 2: the croft's kitchen garden, once something stands on it
   { id: 'kitchen', title: 'Kitchen Garden', hint: 'The old beds in your croft are tilled again. Sow seeds there (the General Goods sells them) and come back to harvest when they ripen. Spare produce can go on a stall by the gate.', reward: 60, requires: 'raise', after: 'raise', check: (g) => (g.s.homestead?.grown ?? 0) >= 1 },

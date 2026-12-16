@@ -29,6 +29,8 @@ import { caravanCall, caravanCoarse } from './caravans';
 import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
 import { SPLIT_GEAR, aloft, holdOff, moveMul, rootRadius, sidestep, type Catch } from './behaviors';
+import { layBlocks, roadMul, workProgress } from './works';
+import { MASON_LAY_SHARE, WORKS } from '../data/works';
 import { huntersTick, riftRally } from './hunters';
 import { travelCoarse, travelTick } from './travel';
 import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
@@ -77,6 +79,12 @@ export function isMason(a: AgentState): boolean {
 }
 /** The hones adventurers carry, best first. */
 const HONES: string[] = MATERIALS.filter((m) => m.edge).sort((x, y) => y.edge!.value - x.edge!.value).map((m) => m.id);
+/** Hones' ids (a mason holding block and binder favours binding one: pickRecipe). */
+const HONE_IDS = new Set(HONES);
+/** The work each block builds (Stonewright 2: masons lay a share of their blocks there). */
+const BLOCK_WORK: Record<string, string> = Object.fromEntries(WORKS.map((w) => [w.block, w.id]));
+/** Blocks a mason keeps back from the work (for a hone or the book). */
+const MASON_KEEP = 2;
 /** A mason's pull toward the crags, against their other gathering skills' (1 + level) weights. */
 const MASON_PULL = 6;
 /** Everything that heals when consumed, weakest first (food and draughts). */
@@ -1509,6 +1517,14 @@ export class Sim {
       if (ok) n++;
     }
     if (!n) return null;
+    // Stonewright 2: a mason holding a block and its binder binds the hone while it pays (it sat at its belief cap:
+    // masons dressed block after block and seldom sat down to bind); once hones sell under block + binder, they don't
+    if (isMason(a))
+      for (const i of k.order)
+        if (recipePass[i] && HONE_IDS.has(list[i].outMat?.id ?? '')) {
+          if (this.honePays(list[i]) && this.r.chance(0.75)) return list[i];
+          break;
+        }
     // prefer highest level recipe (most xp, most valuable). Perf 3e: `order` is the known list's stable best-first
     // order, so taking the passing recipes along it gives exactly the old filter-then-sort, without sorting
     // (perf 3f: that list of options is only built when a gathering gift is among them; the brew is found by position)
@@ -1532,6 +1548,15 @@ export class Sim {
     let at = Math.min(n - 1, this.r.int(0, 2));
     for (const i of k.order) if (recipePass[i] && at-- === 0) return list[i];
     return null;
+  }
+
+  /** Does a hone sell for a fair margin over its block and binder (the book's recent prices)? */
+  private honePays(r: Recipe): boolean {
+    const m = this.g.s.market;
+    const now = this.g.now;
+    let cost = 0;
+    for (const i of r.inputs) cost += avgPrice(m, i.id, now, 7200) * i.qty;
+    return avgPrice(m, r.outMat!.id, now, 7200) > cost * 1.3;
   }
 
   /**
@@ -1579,7 +1604,7 @@ export class Sim {
       const cy = ty + 0.5;
       const d = dist(a.x, a.y, cx, cy);
       // (held fast by roots, or wading through a web: behaviors.ts moveMul)
-      const step = 4 * (1 + st.moveSpeed / 100) * dt * moveMul(g, a.id, a.x, a.y);
+      const step = 4 * (1 + st.moveSpeed / 100) * dt * moveMul(g, a.id, a.x, a.y) * roadMul(g, a.x, a.y);
       if (d <= step) {
         a.x = cx;
         a.y = cy;
@@ -2369,6 +2394,28 @@ export class Sim {
     }
     a.bag[rcp.outMat!.id] = (a.bag[rcp.outMat!.id] ?? 0) + rcp.outMat!.qty * k;
     this.addXp(a, rcp.skill, rcp.xp * k);
+    if (BLOCK_WORK[rcp.outMat!.id]) this.masonLay(a, rcp.outMat!.id);
+  }
+
+  /**
+   * Stonewright 2: a mason with a few blocks of a work's kind lays MASON_LAY_SHARE of them (past MASON_KEEP kept back
+   * for a hone or the book) on that work, in their name. Chat only from what really went in.
+   */
+  private masonLay(a: AgentState, block: string) {
+    const have = a.bag[block] ?? 0;
+    if (have < 5 || !isMason(a)) return;
+    const id = BLOCK_WORK[block];
+    const done0 = workProgress(this.g.s, id).done;
+    const k = layBlocks(this.g, a.name, id, Math.floor((have - MASON_KEEP) * MASON_LAY_SHARE));
+    if (k <= 0) return;
+    a.bag[block] -= k;
+    if (a.bag[block] <= 0) delete a.bag[block];
+    const p = workProgress(this.g.s, id);
+    const w = WORKS.find((x) => x.id === id)!;
+    if (p.done > done0) {
+      this.recordDeed(a, `Laid the last block of the ${w.stages[p.done - 1]} on the ${w.name}.`);
+      if (a.online) this.chat(a, 'workCourse', { work: w.name, stage: w.stages[p.done - 1] }, true);
+    } else if (a.online && this.r.chance(0.1)) this.chat(a, 'workLaid', { work: w.name, n: k });
   }
 
   private craftOnce(a: AgentState, rcp: Recipe) {
@@ -2377,8 +2424,10 @@ export class Sim {
       a.bag[i.id] -= i.qty;
       if (a.bag[i.id] <= 0) delete a.bag[i.id];
     }
-    if (rcp.outMat) a.bag[rcp.outMat.id] = (a.bag[rcp.outMat.id] ?? 0) + rcp.outMat.qty;
-    else if (rcp.outGear) {
+    if (rcp.outMat) {
+      a.bag[rcp.outMat.id] = (a.bag[rcp.outMat.id] ?? 0) + rcp.outMat.qty;
+      if (BLOCK_WORK[rcp.outMat.id]) this.masonLay(a, rcp.outMat.id);
+    } else if (rcp.outGear) {
       const l = lv(a, rcp.skill);
       const rr = this.r.next();
       const rarity = rr < 0.006 ? 3 : rr < 0.06 ? 2 : rr < 0.32 ? 1 : 0;

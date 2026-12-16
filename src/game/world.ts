@@ -500,6 +500,70 @@ export class World {
     // 26. Outpost 2: Scorchwell Redoubt, a walled camp out in the Ashen Reach at the end of its own road spur, by step
     // 16's rules (no RNG; placed last: nothing above moves but the few haunts at its walls, which step a little off)
     this.placeOutpost(SCORCH_SPEC);
+    // 27. Stonewright 2: the Mason's Yard, outside the east gate (no RNG; placed last: nothing above moves, and the
+    // house keeps every path linked)
+    this.placeYard();
+  }
+
+  /**
+   * The Mason's Yard: a 5x3 house where stone is dressed and blocks are laid on the works. Outside the east gate, on
+   * the nearest open Greenwood ground clear of nodes (crags included), warrens, landmarks, places, the Hollow Stair's
+   * ground, the other stations and the haunts; it never cuts a path. Solid; entered from below.
+   */
+  private placeYard() {
+    const W = 5;
+    const H = 3;
+    const decorAt = new Set(this.decor.map((d) => this.idx(d.x, d.y)));
+    const landmark = new Set(this.decor.filter((d) => d.kind === 'signpost' || d.kind === 'menhir' || d.kind === 'pillar').map((d) => this.idx(d.x, d.y)));
+    const ok = (bx: number, by: number, haunt: number) => {
+      const dx = bx + Math.floor(W / 2);
+      const dy = by + H;
+      if (!this.inBounds(dx, dy) || !this.reach[this.idx(dx, dy)] || !this.walkable(dx, dy)) return false;
+      for (let y = by - 1; y <= by + H; y++)
+        for (let x = bx - 1; x <= bx + W; x++) {
+          if (!this.inBounds(x, y) || this.inTownRect(x, y) || this.inCroft(x, y)) return false;
+          const i = this.idx(x, y);
+          const t = this.tiles[i];
+          const inside = y >= by && y < by + H && x >= bx && x < bx + W;
+          if (this.zone[i] !== 1) return false;
+          if (t === T.WATER || t === T.DEEP || t === T.LAVA || t === T.WALL || t === T.BRIDGE || t === T.ICE) return false;
+          // (a sandy bank will do for a stone yard, but not the house on it)
+          if (inside && t === T.SAND) return false;
+          if (inside && t === T.ROAD) return false;
+          if (landmark.has(i) || this.nodeAt.has(i) || this.warrenAt.has(i)) return false;
+          if ((!this.reach[i] || this.solid[i]) && !decorAt.has(i)) return false;
+          if (this.stations.some((s) => x >= s.bx - 1 && x <= s.bx + s.w && y >= s.by - 1 && y <= s.by + s.h)) return false;
+        }
+      // (the east is a haunted wood: the haunts' margin is relaxed step by step, as for the Tannery)
+      if (this.spawners.some((s) => s.x >= bx - haunt && s.x < bx + W + haunt && s.y >= by - haunt && s.y < by + H + haunt)) return false;
+      if (this.camps.some((c) => Math.hypot(c.x - bx, c.y - by) < 12)) return false;
+      if (this.places.some((p) => Math.hypot(p.x - (bx + W / 2), p.y - (by + H / 2)) < 9)) return false;
+      // (the Hollow Stair's dig site, east of the gate, keeps a smaller apron here: the yard is its neighbour)
+      if (Math.abs(bx + W / 2 - (TOWN_X + TOWN_R + 6)) <= 6 && Math.abs(by + H / 2 - (TOWN_Y + 4)) <= 6) return false;
+      if ([...this.rings, ...this.ruins].some((c) => Math.hypot(c.x - bx, c.y - by) < 8)) return false;
+      return this.blockKeepsLinked(bx, by, W, H);
+    };
+    const tx = TOWN_X + TOWN_R + 6;
+    const ty = TOWN_Y - 6;
+    const cands: [number, number, number][] = [];
+    for (let by = TOWN_Y - TOWN_R - 14; by <= TOWN_Y + TOWN_R + 12; by++)
+      for (let bx = TOWN_X - TOWN_R - 16; bx <= TOWN_X + TOWN_R + 16; bx++) cands.push([bx, by, Math.hypot(bx + W / 2 - tx, by + H / 2 - ty)]);
+    cands.sort((a, b) => a[2] - b[2]);
+    // (near the east gate first: a far spot only when the whole ring round the gate is taken)
+    let c: [number, number, number] | undefined;
+    for (const haunt of [3, 2, 1]) c ??= cands.find(([bx, by, d]) => d <= 12 && ok(bx, by, haunt));
+    for (const haunt of [3, 1]) c ??= cands.find(([bx, by]) => ok(bx, by, haunt));
+    if (!c) return;
+    const [bx, by] = c;
+    this.decor = this.decor.filter((d) => !(d.x >= bx - 1 && d.x <= bx + W && d.y >= by - 1 && d.y <= by + H));
+    for (let y = by - 1; y <= by + H; y++)
+      for (let x = bx - 1; x <= bx + W; x++) {
+        const i = this.idx(x, y);
+        const inside = y >= by && y < by + H && x >= bx && x < bx + W;
+        if (inside) this.solid[i] = 1;
+        else if (!this.nodeAt.has(i)) ((this.solid[i] = 0), (this.reach[i] = 1));
+      }
+    this.stations.push({ id: 'yard', name: "Mason's Yard", bx, by, w: W, h: H, x: bx + Math.floor(W / 2), y: by + H });
   }
 
   /** A road or bridge tile within `r` (Chebyshev) of (x, y)? Crags keep off the roadsides, where the campsites are. */
