@@ -16,6 +16,11 @@ Talk to the owner in French. Your final message is only: the update is live, the
 (https://kingmoule.github.io/jeu_myst-re/), and anything they must do (usually nothing).
 If the owner passed an argument (a wish like "plus de contenu" or "corrige les bugs"), treat it as a priority hint.
 
+## The studio
+You are the Producer (docs/TEAM.md). For work bigger than one small slice, delegate to the role subagents in
+`.claude/agents/` (Agent tool, `subagent_type: "<role>"`, one worktree each) and have `qa-tester` review each branch
+before it merges. Check docs/SPRINT.md so you don't duplicate what the night sessions planned.
+
 ## Steps
 1. `git checkout main && git pull`. `npm ci` if `node_modules` is missing or package-lock changed.
 2. Pick ONE valuable, small vertical slice (top unchecked roadmap item unless something is broken or the hint says
