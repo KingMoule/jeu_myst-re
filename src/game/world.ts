@@ -5,6 +5,7 @@ import type { StationId } from '../data/recipes';
 import { TRAP_TIERS } from '../data/trapping';
 import { PLACES, placeZone, type PlaceKind } from '../data/places';
 import { CROFT_NAME, STRUCTS } from '../data/homestead';
+import { OUTPOST_ID, SCORCH_HOUSES, SCORCH_ID } from '../data/outpost';
 
 export const MAP_W = 200;
 export const MAP_H = 200;
@@ -83,7 +84,7 @@ export interface Warren {
 }
 
 export interface Station {
-  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field' | 'guildhall' | 'homestead';
+  id: StationId | 'market' | 'vendor' | 'board' | 'portal' | 'vault' | 'contracts' | 'runestone' | 'field' | 'guildhall' | 'homestead' | ScorchStationId;
   name: string;
   x: number; // tile coords of the interaction point
   y: number;
@@ -91,9 +92,13 @@ export interface Station {
   h: number;
   bx: number; // building origin
   by: number;
-  /** Set on the buildings of an outpost out in the wilds (outpost.ts): same kind of station, its own look. */
-  site?: 'outpost';
+  /** Set on the buildings of an outpost out in the wilds (outpost.ts): same kind of station, its own look. Scorchwell's
+   * (Outpost 2, data/outpost.ts) are stations of their own (ScorchStationId). */
+  site?: 'outpost' | 'scorchwell';
 }
+
+/** Scorchwell Redoubt's buildings (Outpost 2, data/outpost.ts SCORCH_HOUSES): content ids, never renamed. */
+export type ScorchStationId = 'scorch_factor' | 'scorch_board' | 'scorch_qm' | 'scorch_well';
 
 /**
  * The outpost (game/outpost.ts): a palisaded camp out in the Mirefen. (bx, by, w, h) is the palisade's rectangle, stakes
@@ -139,10 +144,67 @@ const OUTPOST_GATE = 1;
 /** The longest spur of new road from the gate to a road out of town. */
 const SPUR_MAX = 24;
 
+/** An outpost's ground plan (World.placeOutpost): houses inside the walls relative to the palisade's corner. */
+type StockadeLayout = { gx: number; gy: number; fx: number; fy: number; houses: { id: Station['id']; name: string; bx: number; by: number; w: number; h: number }[] };
+type StockadeSpec = {
+  id: string;
+  site: 'outpost' | 'scorchwell';
+  /** Tried in turn: the zones its ground may lie in, its centre's distance band from town, strict = no other zone's haunts near. */
+  passes: readonly (readonly [readonly number[], number, number, boolean])[];
+  houses: readonly { id: Station['id']; name: string; dx: number; dy: number; w: number; h: number }[];
+  /** What burns in the yard at (fx, fy). */
+  fire: 'watchfire' | 'firebowl';
+  /** Stone-footed walls (STAKE_STONE) instead of the fen's willow stakes. */
+  stone: boolean;
+  /** Tiles kept between its walls and another outpost's. */
+  apart: number;
+  /** How many water or lava tiles of its ground (walls and the ring round them) it may cover over with ash (0: none). */
+  fill: number;
+  /** How many tiles of its ground may lie in a neighbouring zone (where the zones' edges wind; 0: none). */
+  stray: number;
+  /** Tiles (Chebyshev) kept between a place and its walls (6) or, past 6, its yard and its spur (the places stand that far off roads). */
+  placeGap: number;
+  /** The longest spur of new road from its gate to a road out of town. */
+  spur: number;
+};
+/** Outpost 1 (step 16): Sallowmere Stockade, out in the Mirefen. */
+const SALLOW_SPEC: StockadeSpec = {
+  id: OUTPOST_ID,
+  site: 'outpost',
+  passes: [[[2], 48, 64, true], [[2], 48, 64, false], [[2, 3], 44, 74, false]],
+  houses: [
+    { id: 'market', name: "Factor's Post", dx: 1, dy: 1, w: 4, h: 3 },
+    { id: 'vendor', name: "Sutler's Stall", dx: 6, dy: 1, w: 3, h: 2 },
+    { id: 'hearth', name: 'Cookhouse', dx: 10, dy: 1, w: 3, h: 2 },
+  ],
+  fire: 'watchfire',
+  stone: false,
+  apart: 0,
+  fill: 0,
+  stray: 0,
+  placeGap: 6,
+  spur: SPUR_MAX,
+};
+/** Outpost 2 (step 26): Scorchwell Redoubt, out in the Ashen Reach (zone 3: 66-86 tiles out, warped). */
+const SCORCH_SPEC: StockadeSpec = {
+  id: SCORCH_ID,
+  site: 'scorchwell',
+  passes: [[[3], 70, 82, true], [[3], 68, 84, false], [[3], 66, 88, false]],
+  houses: SCORCH_HOUSES,
+  fire: 'firebowl',
+  stone: true,
+  apart: 24,
+  fill: 40,
+  stray: 60,
+  placeGap: 13,
+  // (the ash's roads are few: its spur may run longer)
+  spur: 40,
+};
+
 export type Decor = {
   x: number;
   y: number;
-  kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' | 'signpost' | 'menhir' | 'pillar' | 'stake' | 'watchfire' | PlaceKind;
+  kind: 'tree' | 'pine' | 'bush' | 'rock' | 'reed' | 'deadtree' | 'snowpine' | 'flower' | 'crystal' | 'lamp' | 'banner' | 'signpost' | 'menhir' | 'pillar' | 'stake' | 'watchfire' | 'firebowl' | PlaceKind;
   /** A small per-piece variant (landmark stones and pillars come in a few shapes; see STAKE_* for the palisade). */
   v?: number;
 };
@@ -152,6 +214,8 @@ export type Decor = {
 export const STAKE_SIDE = 4;
 export const STAKE_POST_L = 8;
 export const STAKE_POST_R = 9;
+/** Added to a stake's variant on Scorchwell's wall (Outpost 2): dressed stone below, charred timber above. */
+export const STAKE_STONE = 16;
 
 /** The beginner nodes every world has right outside town (world gen step 6; nothing later moves them). */
 const STARTER_NODES: [string, number, number][] = [
@@ -192,10 +256,15 @@ export class World {
   places: PlaceSite[] = [];
   /** The outpost out in the Mirefen (outpost.ts), or null when no ground suited it. */
   outpost: OutpostSite | null = null;
+  /** Every outpost that found ground (world gen steps 16 and 26): Sallowmere (also `outpost`), then Scorchwell. */
+  outposts: OutpostSite[] = [];
   /** Thistledown Croft, the player's homestead plot (homestead.ts), or null when no ground suited it. */
   croft: CroftSite | null = null;
   /** The croft lane (world gen step 23): its road tiles (indices): the way from the road to the gate, then its apron and verge. */
   croftLane: number[] = [];
+  /** The later outposts' road (world gen step 26): Scorchwell's spur and its trodden yard (tile indices). Road camps
+   * (roadcamps.ts) leave it out like the croft lane, so the realm's campsites stay where they were before it. */
+  outpostRoads: number[] = [];
 
   constructor(public seed: number) {
     const tpl = WORLD_CACHE.get(seed);
@@ -231,9 +300,11 @@ export class World {
     this.rings = (o.rings ?? []).map((c) => ({ ...c }));
     this.ruins = (o.ruins ?? []).map((c) => ({ ...c }));
     this.places = (o.places ?? []).map((c) => ({ ...c }));
-    this.outpost = o.outpost ? { ...o.outpost } : null;
+    this.outposts = (o.outposts ?? []).map((c) => ({ ...c }));
+    this.outpost = o.outpost ? (this.outposts.find((c) => c.id === o.outpost!.id) ?? { ...o.outpost }) : null;
     this.croft = o.croft ? { ...o.croft } : null;
     this.croftLane = (o.croftLane ?? []).slice();
+    this.outpostRoads = (o.outpostRoads ?? []).slice();
   }
 
   idx(x: number, y: number) {
@@ -270,9 +341,15 @@ export class World {
     const c = this.croft;
     return !!c && x >= c.bx && x < c.bx + c.w && y >= c.by && y < c.by + c.h;
   }
-  /** Ground no monster fights on: the town, the outpost and the croft (they break off a chase there). */
+  /** The outpost (any of them: Sallowmere, Scorchwell) whose walls (x, y) is inside, or null. Floors below ground have none. */
+  outpostAt(x: number, y: number): OutpostSite | null {
+    // (a Hollow Stair floor has none)
+    for (const o of this.outposts ?? []) if (x >= o.bx && x < o.bx + o.w && y >= o.by && y < o.by + o.h) return o;
+    return null;
+  }
+  /** Ground no monster fights on: the town, the outposts and the croft (they break off a chase there). */
   safeAt(x: number, y: number): boolean {
-    return this.inTown(x, y) || this.inOutpost(x, y) || this.inCroft(x, y);
+    return this.inTown(x, y) || this.inOutpost(x, y) || this.inCroft(x, y) || !!this.outpostAt(x, y);
   }
   /** Level that a location "feels" like: used for spawns and AI. */
   dangerAt(x: number, y: number): number {
@@ -420,6 +497,9 @@ export class World {
     // 25. Stonewright: crags in the Greenwood (fieldstone) and the Mirefen (fenslate), own RNG stream, placed last:
     // nothing above moves, and each solid crag keeps every path linked
     this.placeCrags(new RNG((this.seed ^ 0x5a17c3) >>> 0));
+    // 26. Outpost 2: Scorchwell Redoubt, a walled camp out in the Ashen Reach at the end of its own road spur, by step
+    // 16's rules (no RNG; placed last: nothing above moves but the few haunts at its walls, which step a little off)
+    this.placeOutpost(SCORCH_SPEC);
   }
 
   /** A road or bridge tile within `r` (Chebyshev) of (x, y)? Crags keep off the roadsides, where the campsites are. */
@@ -1126,24 +1206,25 @@ export class World {
    * before stays reachable. Inside: trodden earth, three small houses along the north wall (a Factor's Post, a sutler,
    * a cookhouse), a watchfire in the yard; two lamps outside the gate. Candidates are scored (short spur, few monsters
    * about, the middle of the band) and the best that keeps the paths wins. Deterministic, no RNG.
+   * Outpost 2 (step 26) runs the same search from its own spec (SCORCH_SPEC): out in the Ashen Reach, stone-footed
+   * walls, a beacon brazier for the watchfire, a few hot pools or lava tiles covered over with ash, a few tiles of a
+   * neighbouring zone allowed at its edge, a longer spur, and its yard and spur kept the places' distance from roads.
    */
-  private placeOutpost() {
+  private placeOutpost(spec: StockadeSpec = SALLOW_SPEC) {
     const W = OUTPOST_W;
     const H = OUTPOST_H;
-    const lay = (bx: number, by: number) => {
+    const lay = (bx: number, by: number): StockadeLayout => {
       const gx = bx + (W >> 1);
       return {
         gx,
         gy: by + H - 1,
         fx: gx,
         fy: by + 6,
-        houses: [
-          { id: 'market' as const, name: "Factor's Post", bx: bx + 1, by: by + 1, w: 4, h: 3 },
-          { id: 'vendor' as const, name: "Sutler's Stall", bx: bx + 6, by: by + 1, w: 3, h: 2 },
-          { id: 'hearth' as const, name: 'Cookhouse', bx: bx + 10, by: by + 1, w: 3, h: 2 },
-        ],
+        houses: spec.houses.map((h) => ({ id: h.id, name: h.name, bx: bx + h.dx, by: by + h.dy, w: h.w, h: h.h })),
       };
     };
+    // (another outpost already standing keeps its own country: the stakes stay `spec.apart` tiles off its walls)
+    const others = this.outposts.slice();
     /** The tiles the stockade makes solid: its stakes (the gate gap left open), the houses, the watchfire. */
     const blockedOf = (bx: number, by: number) => {
       const L = lay(bx, by);
@@ -1165,13 +1246,25 @@ export class World {
     const near = (bx: number, by: number, px: number, py: number, m: number) => px >= bx - m && px < bx + W + m && py >= by - m && py < by + H + m;
     // first out in the Mirefen proper; failing that (a crowded or drowned marsh), where it meets the Ashen Reach
     let zoneOk = (z: number): boolean => z === 2;
+    // (the ash is pocked with hot pools and lava: an outpost with `spec.fill` may cover a few of them over, see buildOutpost)
+    let fills = 0;
+    let strays = 0;
     const ok = (bx: number, by: number) => {
+      fills = 0;
+      strays = 0;
+      // (its yard's middle always lies in its own zone)
+      if (spec.stray && !zoneOk(this.zone[this.idx(bx + (W >> 1), by + (H >> 1))])) return false;
       if (bx < 5 || by < 5 || bx + W > MAP_W - 5 || by + H > MAP_H - 5) return false;
       for (let y = by - 1; y <= by + H; y++)
         for (let x = bx - 1; x <= bx + W; x++) {
           const i = this.idx(x, y);
           const t = this.tiles[i];
-          if (!zoneOk(this.zone[i]) || bad(t)) return false;
+          if (!zoneOk(this.zone[i]) && (!spec.stray || this.zone[i] === 0 || ++strays > spec.stray)) return false;
+          if (spec.fill && (t === T.WATER || t === T.LAVA)) {
+            if (++fills > spec.fill) return false;
+            continue;
+          }
+          if (bad(t)) return false;
           if (t === T.ROAD && x >= bx && x < bx + W && y >= by && y < by + H) return false;
           // open marsh: a tree or a reed bed can be cleared, a node or a landmark cannot; never a pocket cut off from town
           if (this.solid[i] && !decorAt.has(i) && !this.nodeAt.has(i)) return false;
@@ -1179,10 +1272,13 @@ export class World {
           if (this.warrenAt.has(i)) return false;
         }
       if (this.warrens.some((w) => near(bx, by, w.x, w.y, 3))) return false;
+      // (no Stonewright crag, step 25, on its ground or by its walls: it stands clear of them)
+      if (spec.stone && this.nodes.some((n) => n.def.skill === 'stonewright' && near(bx, by, n.x, n.y, 2))) return false;
       if (this.camps.some((c) => Math.hypot(c.x - (bx + W / 2), c.y - (by + H / 2)) < 18)) return false;
-      // the places (step 14) keep their own ground: 6+ tiles from the stakes
-      if (sites.some((p) => near(bx, by, p.x, p.y, 6)) || landmark.some((d) => near(bx, by, d.x, d.y, 2))) return false;
+      // the places (step 14) keep their own ground: 6+ tiles from the stakes (Scorchwell's trodden yard: farther, as from a road)
+      if (sites.some((p) => near(bx, by, p.x, p.y, spec.placeGap)) || landmark.some((d) => near(bx, by, d.x, d.y, 2))) return false;
       if (this.stations.some((s) => s.bx < bx + W + 3 && bx - 3 < s.bx + s.w && s.by < by + H + 3 && by - 3 < s.by + s.h)) return false;
+      if (others.some((o) => o.bx < bx + W + spec.apart && bx - spec.apart < o.bx + o.w && o.by < by + H + spec.apart && by - spec.apart < o.by + o.h)) return false;
       // a gather node may stay in the yard, but not under a stake, a house, the watchfire, or in a doorway or the gate
       const L = lay(bx, by);
       const keep = blockedOf(bx, by);
@@ -1193,13 +1289,13 @@ export class World {
       for (let dx = -OUTPOST_GATE - 1; dx <= OUTPOST_GATE + 1; dx++) if (this.nodeAt.has(this.idx(L.gx + dx, L.gy + 1))) return false;
       return true;
     };
-    /** The spur: the shortest way (4-steps, at most SPUR_MAX) from just outside the gate to a road, over open ground. */
+    /** The spur: the shortest way (4-steps, at most spec.spur) from just outside the gate to a road, over open ground. */
     const spurOf = (bx: number, by: number): number[] | null => {
       const L = lay(bx, by);
       const start = this.idx(L.gx, L.gy + 1);
       const prev = new Map<number, number>([[start, -1]]);
       let ring = [start];
-      for (let d = 0; d <= SPUR_MAX && ring.length; d++) {
+      for (let d = 0; d <= spec.spur && ring.length; d++) {
         const next: number[] = [];
         for (const i of ring) {
           const x = i % MAP_W;
@@ -1215,8 +1311,9 @@ export class World {
             const ni = this.idx(nx, ny);
             // (around the lamps that flank the gate)
             if (prev.has(ni) || near(bx, by, nx, ny, 0) || !this.walkable(nx, ny) || (ny === L.gy + 1 && Math.abs(nx - L.gx) === OUTPOST_GATE + 1)) continue;
-            // (and the new road keeps 3+ tiles off a place or a landmark)
+            // (and the new road keeps 3+ tiles off a place or a landmark; later outposts' roads keep the places' distance from roads)
             if (siteAt.some((q) => Math.abs(q.x - nx) <= 3 && Math.abs(q.y - ny) <= 3)) continue;
+            if (spec.placeGap > 6 && this.places.some((q) => Math.abs(q.x - nx) < spec.placeGap && Math.abs(q.y - ny) < spec.placeGap)) continue;
             prev.set(ni, i);
             next.push(ni);
           }
@@ -1244,7 +1341,7 @@ export class World {
             strange ||= other;
           }
           if (strange && strict) continue;
-          cands.push({ bx, by, spur, score: spur.length * 2 + foes * 2 + Math.abs(d - (d0 + d1) / 2) * 0.5 });
+          cands.push({ bx, by, spur, score: spur.length * 2 + foes * 2 + Math.abs(d - (d0 + d1) / 2) * 0.5 + fills + strays * 0.5 });
         }
       cands.sort((a, b) => a.score - b.score || a.by - b.by || a.bx - b.bx);
       return cands;
@@ -1301,7 +1398,7 @@ export class World {
       return seen;
     };
     const before = flood((i) => this.walkable(i % MAP_W, (i / MAP_W) | 0));
-    for (const [zs, d0, d1, strict] of [[[2], 48, 64, true], [[2], 48, 64, false], [[2, 3], 44, 74, false]] as const) {
+    for (const [zs, d0, d1, strict] of spec.passes) {
       zoneOk = (z) => (zs as readonly number[]).includes(z);
       for (const c of candidates(d0, d1, strict).slice(0, 40)) {
         const { bx, by } = c;
@@ -1322,13 +1419,13 @@ export class World {
         const moves = movesOf(bx, by);
         if (!moves) continue;
         for (const [s, x, y] of moves) ((s.x = x), (s.y = y));
-        this.buildOutpost(bx, by, L, blocked, c.spur);
+        this.buildOutpost(bx, by, L, blocked, c.spur, spec);
         return;
       }
     }
   }
 
-  private buildOutpost(bx: number, by: number, L: { gx: number; gy: number; fx: number; fy: number; houses: { id: 'market' | 'vendor' | 'hearth'; name: string; bx: number; by: number; w: number; h: number }[] }, blocked: Set<number>, spur: number[]) {
+  private buildOutpost(bx: number, by: number, L: StockadeLayout, blocked: Set<number>, spur: number[], spec: StockadeSpec) {
     const W = OUTPOST_W;
     const H = OUTPOST_H;
     this.decor = this.decor.filter((d) => !(d.x >= bx - 1 && d.x <= bx + W && d.y >= by - 1 && d.y <= by + H));
@@ -1336,8 +1433,13 @@ export class World {
       for (let x = bx - 1; x <= bx + W; x++) {
         const i = this.idx(x, y);
         if (this.nodeAt.has(i)) continue;
+        // (the pools it covers over: ash, or the zone's own ground)
+        if (spec.fill && (this.tiles[i] === T.WATER || this.tiles[i] === T.LAVA)) this.tiles[i] = T.ASH;
         // trodden earth inside the palisade
-        if (x >= bx && x < bx + W && y >= by && y < by + H) this.tiles[i] = T.ROAD;
+        if (x >= bx && x < bx + W && y >= by && y < by + H) {
+          this.tiles[i] = T.ROAD;
+          if (spec.id !== OUTPOST_ID) this.outpostRoads.push(i);
+        }
         if (blocked.has(i)) {
           this.solid[i] = 1;
           this.reach[i] = 0;
@@ -1348,6 +1450,7 @@ export class World {
       }
     // the spur out to the road
     for (const i of spur) {
+      if (spec.id !== OUTPOST_ID && this.tiles[i] !== T.ROAD && this.tiles[i] !== T.BRIDGE && !this.nodeAt.has(i)) this.outpostRoads.push(i);
       if (this.tiles[i] !== T.BRIDGE && !this.nodeAt.has(i)) this.tiles[i] = T.ROAD;
       this.reach[i] = 1;
     }
@@ -1358,13 +1461,15 @@ export class World {
         const side = (x === bx || x === bx + W - 1) && y !== by && y !== by + H - 1;
         const look = Math.floor(hash2(x, y, this.seed + 71) * 4);
         const v = y === L.gy && x === L.gx - OUTPOST_GATE - 1 ? STAKE_POST_L : y === L.gy && x === L.gx + OUTPOST_GATE + 1 ? STAKE_POST_R : look + (side ? STAKE_SIDE : 0);
-        this.decor.push({ x, y, kind: 'stake', v });
+        this.decor.push({ x, y, kind: 'stake', v: v + (spec.stone ? STAKE_STONE : 0) });
       }
-    this.decor.push({ x: L.fx, y: L.fy, kind: 'watchfire' });
+    this.decor.push({ x: L.fx, y: L.fy, kind: spec.fire });
     // the lamps outside the gate, lit after dusk like the town's
     this.decor.push({ x: L.gx - OUTPOST_GATE - 1, y: L.gy + 1, kind: 'lamp' }, { x: L.gx + OUTPOST_GATE + 1, y: L.gy + 1, kind: 'lamp' });
-    for (const h of L.houses) this.stations.push({ id: h.id, name: h.name, bx: h.bx, by: h.by, w: h.w, h: h.h, x: h.bx + (h.w >> 1), y: h.by + h.h, site: 'outpost' });
-    this.outpost = { id: 'sallowmere', bx, by, w: W, h: H, gx: L.gx, gy: L.gy, fx: L.fx, fy: L.fy };
+    for (const h of L.houses) this.stations.push({ id: h.id, name: h.name, bx: h.bx, by: h.by, w: h.w, h: h.h, x: h.bx + (h.w >> 1), y: h.by + h.h, site: spec.site });
+    const site: OutpostSite = { id: spec.id, bx, by, w: W, h: H, gx: L.gx, gy: L.gy, fx: L.fx, fy: L.fy };
+    this.outposts.push(site);
+    if (spec.id === OUTPOST_ID) this.outpost = site;
   }
 
   /**

@@ -15,11 +15,17 @@ export const FACADE_PAD_X = 4;
 export const FACADE_PAD_TOP = 14;
 export const FACADE_PAD_BOTTOM = 12;
 
-const BOARDS = new Set(['board', 'contracts']);
+const BOARDS = new Set(['board', 'contracts', 'scorch_board']);
+/** Scorchwell's Steaming Well (Outpost 2): a stone ring round a hot spring under a timber frame, built here. */
+const WELL = 'scorch_well';
+/** Its stone ring's height (screen tiles) and where the steam rises from. */
+const WELL_RING = 0.38;
 /** Stations that lie flat in the ground (their pieces, if any, are sprites): the Tilled Field, the player's croft. */
 const FLAT = new Set(['field', 'homestead']);
 /** Stations built as houses: their footprint shades the ground around it (world3d contact shading). */
 export const castsContactShade = (st: Station) => !FLAT.has(st.id) && st.id !== 'runestone' && !BOARDS.has(st.id);
+/** Stations that are no house: no windows, no wall top. */
+const notHouse = (st: Station) => FLAT.has(st.id) || st.id === 'runestone' || BOARDS.has(st.id) || st.id === WELL;
 
 export function houseDims(st: Station) {
   return { wall: Math.max(0.7, st.h * 0.45), rise: Math.max(0.5, st.h * 0.34) };
@@ -39,6 +45,8 @@ const CHIMNEYS: Record<string, { dx: number; h: number; color: string }> = {
 
 /** The chimney of a house, with its top in three.js space (smoke rises from there), or null. */
 export function chimneyOf(st: Station): { x: number; z: number; top: number; h: number; color: string } | null {
+  // (the well has no chimney: its steam rises off the water, white)
+  if (st.id === WELL) return { x: st.bx + st.w / 2, z: st.by + st.h / 2, top: WELL_RING * VS, h: 0, color: '#e8eef0' };
   const c = CHIMNEYS[st.id];
   if (!c) return null;
   const { wall, rise } = houseDims(st);
@@ -54,7 +62,7 @@ export function chimneyOf(st: Station): { x: number; z: number; top: number; h: 
  * them). They glow warm after dusk. Empty for anything that is not a house.
  */
 export function houseWindows(st: Station): Rect[] {
-  if (FLAT.has(st.id) || st.id === 'runestone' || BOARDS.has(st.id)) return [];
+  if (notHouse(st)) return [];
   const W = st.w * TS;
   const roofH = Math.floor(st.h * TS * 0.55);
   // the market's striped awning hangs over the top row of its panes
@@ -74,6 +82,7 @@ export function stationTop(st: Station): number {
   // the croft's name floats over its cottage's roof
   if (st.id === 'homestead') return 2.6;
   if (st.id === 'runestone') return 1.1;
+  if (st.id === WELL) return 1.45;
   if (BOARDS.has(st.id)) return (st.h * TS + 12) / TS;
   const d = houseDims(st);
   return d.wall + d.rise;
@@ -81,7 +90,7 @@ export function stationTop(st: Station): number {
 
 /** Where a house's front wall tops out (guild banners hang there). Null for non-houses. */
 export function wallTop(st: Station): number | null {
-  if (FLAT.has(st.id) || st.id === 'runestone' || BOARDS.has(st.id)) return null;
+  if (notHouse(st)) return null;
   return houseDims(st).wall;
 }
 
@@ -102,6 +111,15 @@ export function groundUnder(ctx: CanvasRenderingContext2D, st: Station, ox: numb
     ctx.fillRect(ox + W / 2 - 3, oy + H / 2 + 1, 6, 6);
     ctx.fillStyle = '#e8dcff';
     ctx.fillRect(ox + W / 2 - 1, oy + H / 2 + 3, 2, 2);
+    return true;
+  }
+  if (st.id === WELL) {
+    // flagstones round the spring, wet and dark at the ring's foot
+    ctx.fillStyle = 'rgba(90,86,80,0.7)';
+    ctx.fillRect(ox - 2, oy - 2, W + 4, H + 4);
+    ctx.fillStyle = 'rgba(60,58,56,0.6)';
+    for (let y = -2; y < H + 2; y += 5) ctx.fillRect(ox - 2, oy + y, W + 4, 1);
+    for (let y = -2, k = 0; y < H + 2; y += 5, k++) for (let x = (k % 2) * 4; x < W + 4; x += 8) ctx.fillRect(ox - 2 + x, oy + y, 1, 5);
     return true;
   }
   // trodden earth around the footprint
@@ -411,6 +429,44 @@ function runestone(st: Station): THREE.Group {
 }
 
 /**
+ * Scorchwell's Steaming Well: a square ring of dressed stone with a coping, hot blue-green water inside, and over it a
+ * timber frame (two posts, a beam, a plank roof) with a rope and a bucket. Its steam is the smoke of chimneyOf.
+ */
+function steamingWell(st: Station, look: Look): THREE.Group {
+  const g = new THREE.Group();
+  const cx = st.bx + st.w / 2;
+  const cz = st.by + st.h / 2;
+  const R = WELL_RING * VS;
+  const stone = new Parts();
+  const half = Math.min(st.w, st.h) / 2 - 0.12;
+  const t = 0.26;
+  // the ring: four walls, then a paler coping on top
+  for (const [dx, dz, w, d] of [[0, -half + t / 2, half * 2, t], [0, half - t / 2, half * 2, t], [-half + t / 2, 0, t, half * 2 - t * 2], [half - t / 2, 0, t, half * 2 - t * 2]] as const) {
+    stone.box(w, R, d, look.wall, cx + dx, R / 2, cz + dz);
+    stone.box(w + 0.04, 0.05 * VS, d + 0.04, '#a8a298', cx + dx, R + 0.025 * VS, cz + dz);
+  }
+  // the frame (timber)
+  const post = 1.25 * VS;
+  for (const dx of [-half + 0.1, half - 0.1]) stone.box(0.13, post, 0.13, '#3a2a1e', cx + dx, post / 2, cz);
+  stone.box(half * 2, 0.09, 0.12, '#4a3626', cx, post - 0.08, cz);
+  stone.box(half * 2 + 0.2, 0.06, 0.7, look.roof, cx, post + 0.03, cz);
+  // the rope and the bucket hanging over the water
+  stone.box(0.025, post * 0.45, 0.025, '#c8a870', cx, post - 0.08 - post * 0.225, cz);
+  stone.box(0.16, 0.14, 0.16, '#5a4030', cx, post * 0.5, cz);
+  const m = stone.mesh(new THREE.MeshLambertMaterial({ vertexColors: true }));
+  if (m) {
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  }
+  // the spring itself, faintly lit from below
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 - t * 2, half * 2 - t * 2), new THREE.MeshBasicMaterial({ color: '#4a9aa8' }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(cx, R * 0.8, cz);
+  g.add(water);
+  return g;
+}
+
+/**
  * Move the house fronts of the built stations into one facade atlas (atlas.ts): each front keeps its own material
  * (a fading house fades alone) but they all wear the same texture, so the merged town draws them in one call.
  * Returns the atlas texture (null when there are fewer than two fronts: nothing to gain).
@@ -444,6 +500,7 @@ export function atlasFronts(objs: THREE.Object3D[]): THREE.Texture | null {
 export function buildStation(st: Station, look: Look, facade: HTMLCanvasElement): THREE.Object3D | null {
   if (FLAT.has(st.id)) return null;
   if (st.id === 'runestone') return runestone(st);
+  if (st.id === WELL) return steamingWell(st, look);
   if (BOARDS.has(st.id)) return board(st, facade);
   return house(st, look, facade);
 }

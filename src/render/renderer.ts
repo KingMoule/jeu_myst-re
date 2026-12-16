@@ -177,10 +177,10 @@ import { signpostAt, signpostWays } from './signposts';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { PLACE } from '../data/places';
 import { beaconLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
-import { FIRE_LIGHT_H, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
+import { FIREBOWL_LIGHT_H, FIRE_LIGHT_H, firebowlSprite, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
 import { OUTPOST_NAME } from '../data/outpost';
-import { STAKE_POST_L, STAKE_SIDE } from '../game/world';
+import { STAKE_POST_L, STAKE_SIDE, STAKE_STONE } from '../game/world';
 
 /** Thin props (posts, cloth): a slimmer voxel profile than the default pillow. */
 const THIN: VoxelOpts = { maxHalf: 1 };
@@ -350,7 +350,48 @@ const BUILDING_LOOKS: Record<string, { roof: string; wall: string; trim: string 
   outpost_market: { roof: '#8c7c46', wall: '#7e6446', trim: '#d8c890' },
   outpost_vendor: { roof: '#6e7a40', wall: '#866c4a', trim: '#e0d0a0' },
   outpost_hearth: { roof: '#7c6a3a', wall: '#7a5e40', trim: '#ffc070' },
+  // Scorchwell Redoubt out in the ash (Outpost 2): ash-grey stone under dark slate, ember trim
+  scorchwell_scorch_factor: { roof: '#4a3c36', wall: '#8a827a', trim: '#ff9a4a' },
+  scorchwell_scorch_qm: { roof: '#5a3a2e', wall: '#7e766c', trim: '#e8c890' },
+  scorchwell_scorch_board: { roof: '#3a2a20', wall: '#5e4632', trim: '#ff9a4a' },
+  scorchwell_scorch_well: { roof: '#4a4440', wall: '#8a847c', trim: '#bfe8f0' },
 };
+
+/**
+ * Scorchwell's Steaming Well (Outpost 2), flat-on as classic 2D sees it: a ring of ash-grey stone round a hot spring,
+ * a timber frame with a windlass and a bucket over it, a wisp of steam.
+ */
+function drawSteamingWell(ctx: CanvasRenderingContext2D, ox: number, oy: number, W: number, H: number, L: { roof: string; wall: string; trim: string }) {
+  // the frame's two posts and its beam (behind the ring)
+  ctx.fillStyle = '#3a2a1e';
+  ctx.fillRect(ox + 3, oy + 2, 3, H - 12);
+  ctx.fillRect(ox + W - 6, oy + 2, 3, H - 12);
+  ctx.fillStyle = L.roof;
+  ctx.fillRect(ox + 1, oy + 1, W - 2, 3);
+  // the rope and the bucket
+  ctx.fillStyle = '#c8a870';
+  ctx.fillRect(ox + W / 2, oy + 4, 1, 9);
+  ctx.fillStyle = '#5a4030';
+  ctx.fillRect(ox + W / 2 - 2, oy + 13, 5, 4);
+  // the stone ring and the hot water in it
+  ctx.fillStyle = shade(L.wall, -0.3);
+  ctx.fillRect(ox + 1, oy + H - 14, W - 2, 13);
+  ctx.fillStyle = L.wall;
+  ctx.fillRect(ox + 2, oy + H - 13, W - 4, 11);
+  ctx.fillStyle = shade(L.wall, -0.25);
+  for (let x = 6; x < W - 2; x += 7) ctx.fillRect(ox + x, oy + H - 13, 1, 11);
+  ctx.fillRect(ox + 2, oy + H - 8, W - 4, 1);
+  ctx.fillStyle = '#3a7a8a';
+  ctx.fillRect(ox + 5, oy + H - 12, W - 10, 3);
+  ctx.fillStyle = L.trim;
+  ctx.fillRect(ox + 8, oy + H - 12, 4, 1);
+  ctx.fillRect(ox + W - 13, oy + H - 11, 3, 1);
+  // a wisp of steam
+  ctx.fillStyle = 'rgba(235,240,240,0.55)';
+  ctx.fillRect(ox + 9, oy + 6, 3, 3);
+  ctx.fillRect(ox + 11, oy + 3, 3, 3);
+  ctx.fillRect(ox + W - 12, oy + 8, 3, 3);
+}
 
 /** A station's colours: an outpost's buildings have their own (keyed site_id). */
 const lookOf = (st: Station) => (st.site && BUILDING_LOOKS[st.site + '_' + st.id]) || BUILDING_LOOKS[st.id] || BUILDING_LOOKS.market;
@@ -749,7 +790,8 @@ export class Renderer implements Host3D {
     if (st.id === 'field') return drawFieldSoil(ctx, st, ox, oy, TS);
     if (st.id === 'homestead') return drawCroftGround(ctx, st, ox, oy, TS);
     const L = lookOf(st);
-    if (st.id === 'board') {
+    if (st.id === 'scorch_well') return drawSteamingWell(ctx, ox, oy, W, H, L);
+    if (st.id === 'board' || st.id === 'scorch_board') {
       ctx.fillStyle = '#4a3020';
       ctx.fillRect(ox + 3, oy + 8, 2, H + 8);
       ctx.fillRect(ox + W - 5, oy + 8, 2, H + 8);
@@ -831,6 +873,18 @@ export class Renderer implements Host3D {
         ctx.fillStyle = x % 12 === 0 ? c1 : c2;
         ctx.fillRect(ox - 2 + x, oy + roofH + 1, 6, 4);
       }
+    }
+    if (st.site === 'scorchwell') {
+      // Scorchwell's houses are dressed stone: the courses above get staggered joints, an ember-lit sign over the door
+      ctx.fillStyle = shade(L.wall, -0.25);
+      for (let y = roofH + 1, k = 0; y < H; y += 4, k++) for (let x = (k % 2) * 4; x < W; x += 8) ctx.fillRect(ox + x, oy + y, 1, 4);
+      ctx.fillStyle = L.trim;
+      ctx.fillRect(ox + W / 2 - 3, oy + H - 16, 6, 2);
+      if (st.id === 'scorch_factor')
+        for (let x = 0; x < W + 4; x += 6) {
+          ctx.fillStyle = x % 12 === 0 ? '#d8b070' : '#7a3a26';
+          ctx.fillRect(ox - 2 + x, oy + roofH + 1, 6, 4);
+        }
     }
     if (st.id === 'forge') {
       ctx.fillStyle = '#2a2624';
@@ -978,7 +1032,7 @@ export class Renderer implements Host3D {
       for (let x = 0; x < MAP_W; x++) {
         const t = w.tile(x, y);
         let col = TILE_COLORS[t] ?? '#000';
-        if (w.solid[w.idx(x, y)]) col = t === T.FLOOR ? '#a08050' : w.inOutpost(x, y) ? '#5e4a30' : '#2a4a22';
+        if (w.solid[w.idx(x, y)]) col = t === T.FLOOR ? '#a08050' : w.outpostAt(x, y) ? '#5e4a30' : '#2a4a22';
         const n = parseInt(col.slice(1), 16);
         const i = (y * MAP_W + x) * 4;
         img.data[i] = (n >> 16) & 255;
@@ -1880,11 +1934,14 @@ export class Renderer implements Host3D {
         return this.drawPlace(kind, x, y);
       case 'stake': {
         // the stockade's palisade (outpost.ts): in 3D a side wall is the same run of trunks turned along it
-        const side = v >= STAKE_SIDE && v < STAKE_SIDE * 2;
-        if (side && this.three) this.three.turned(stakeSprite(v - STAKE_SIDE), cx, y + 0.5, 0, Math.PI / 2, 1, 1, undefined, STAKE_VOX);
+        // (Scorchwell's stone-footed wall: the same runs, + STAKE_STONE)
+        const stone = v >= STAKE_STONE ? STAKE_STONE : 0;
+        const b = v - stone;
+        const side = b >= STAKE_SIDE && b < STAKE_SIDE * 2;
+        if (side && this.three) this.three.turned(stakeSprite(b - STAKE_SIDE + stone), cx, y + 0.5, 0, Math.PI / 2, 1, 1, undefined, STAKE_VOX);
         else this.drawSprite(stakeSprite(v), cx, y + 0.5, 1, 1, undefined, STAKE_VOX);
         // the beam over the gate rests on the two gateposts
-        if (v === STAKE_POST_L) this.drawSprite(lintelSprite(), x + 2.5, y + 0.5, 1, 1, undefined, STAKE_VOX);
+        if (b === STAKE_POST_L) this.drawSprite(lintelSprite(!!stone), x + 2.5, y + 0.5, 1, 1, undefined, STAKE_VOX);
         return;
       }
       case 'watchfire': {
@@ -1894,6 +1951,16 @@ export class Renderer implements Host3D {
         const [sx, sy] = this.worldToScreen(cx, by - 0.2, FIRE_LIGHT_H * 0.7);
         const r = this.scale * (1.5 + 0.6 * this.night) * (1 + Math.sin(this.t * 5 + x) * 0.06);
         this.glows.push({ x: sx, y: sy, r, rgb: '255,170,80', k: 0.75 + 0.5 * this.night });
+        return;
+      }
+      case 'firebowl': {
+        // Scorchwell's beacon brazier (Outpost 2): a taller fire than the fen's, lit day and night
+        this.shadow(cx, by - 0.15, 0.7);
+        this.drawSprite(firebowlSprite(Math.floor(this.t * 6 + x * 3)), cx, by - 0.15, 1, 1, undefined, THIN);
+        if (this.three) this.three.lamp(cx, by - 0.2, FIREBOWL_LIGHT_H, '#ff9a3a', 1.4, true);
+        const [sx, sy] = this.worldToScreen(cx, by - 0.2, FIREBOWL_LIGHT_H * 0.8);
+        const r = this.scale * (1.6 + 0.7 * this.night) * (1 + Math.sin(this.t * 5 + x) * 0.06);
+        this.glows.push({ x: sx, y: sy, r, rgb: '255,150,60', k: 0.8 + 0.5 * this.night });
         return;
       }
       case 'banner':
