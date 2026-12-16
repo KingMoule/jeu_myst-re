@@ -18,5 +18,14 @@ Goals (owner priority → role):
 ## Shipped
 - 23:34 session: v0.148.0 (goal 2, croft lane and camp), v0.149.0 (goal 1, player reports), v0.149.1 (goal 4, barter
   dialog on phones), v0.149.2 (goal 3, Perf 3j). All four passed the QA gate.
+- 01:34 session (06:34 UTC): docs #239 (goal 5: Outpost 2 and Stonewright specs, both greenlit by the panel, see
+  docs/CRITICS.md; reports script on REST), v0.149.3 (polish: dialog choices on phones, load-aware test workers),
+  v0.150.0 (adventurers × map 7: croft guests and growers' rounds), v0.151.0 (Monsters 5.2: wild hurlers, split lane).
+  All passed the QA gate.
+- **Hand-off (goal 6):** branch `wip/stonewright` holds the Stonewright launch slice (spec tickets 1 + part of 2: skill,
+  T1–T2 crags, stone goods, blocks and hones at the Workbench, hone edge; tests/stonewright.test.ts). Before it ships:
+  rebase on main (its world gen `placeCrags` is also "step 24": renumber it step 25, after the hurler haunts), QA gate,
+  `npm run shot` of a crag in 3D and 2D, and explain the simhash orders rise (3159 → 3602) or the diag. Not built yet:
+  the Mason's Yard station, works, masons.
 - Lesson: four builders plus their test runs overload the container (load ~20, timeouts, OOM kills): builders should
   run vitest with --maxWorkers=2 and only their files, leaving the full suite to CI; the session overran to ~1h30.
