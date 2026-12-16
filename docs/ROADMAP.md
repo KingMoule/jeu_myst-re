@@ -344,9 +344,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.152.0 — Stonewright launch: crags (world gen step 25, own stream), Fieldstone/Fenslate, blocks and hones at
   the Workbench, a hone edge (+5/7% damage, doubled vs elites and bosses), masons among the adventurers, fighters buy
   hones.
-- [ ] Stonewright 2: the Mason's Yard station and the two shared works (spec); Fieldstone Hone trades at its 3× cap
+- [x] Stonewright 2 (v0.157.0, Yard + Brindle Waystone + Fen Footing): the Mason's Yard station and the two shared works (spec); Fieldstone Hone trades at its 3× cap
   (masons rarely sit down to bind: favour the hone when holding block + binder, or bind 2); masons reach T2 within a
   week; a distinct crag look (they read like ore rocks); the edge tooltip uses EDGE_ELITE_MUL.
+- [ ] Stonewright 3: work-site models with three course stages and a dust puff (ticket 5); map pins and a phone check
+  of the works panel (ticket 7); adventurers rolled with Stonewright XP so T2 masons exist (Fen Footing sat at 0 over
+  24 h); the Brindle Waystone fills in ~8 h of catch-up (spec 2–4 h per course: lower MASON_LAY_SHARE?); clear the
+  Thornback spawners by the Yard on seed 1337; the Yard's 3D walls read as wood; compare with the superseded
+  `wip/stonewright2-yard` fixes (campsite margin, Windows-safe emoji) and port what applies; then delete that branch.
 - [ ] New skills: Housing? (Cultivation v0.23, Trapping v0.28.)
 - [x] v0.135.0 — Gathering 2: every gathering node kind keeps its own lore (4 ranks: speed, double harvests, spared
   charges, curio odds and faster regrowth for that kind only); 16 original curios with bad-luck protection, a curio
