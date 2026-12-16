@@ -191,16 +191,72 @@ export function migrate(raw: any): GameState {
   return raw as GameState;
 }
 
-export function saveGame(s: GameState) {
+/**
+ * Saves are stored packed: the JSON with every wide character escaped (pure ASCII), two characters per UTF-16 unit.
+ * Browsers cap local storage per site and count it in UTF-16 units (Chrome: 2 bytes a character as soon as one
+ * character is wider than Latin-1, which emoji and dashes in the state are), so a packed save takes half the room.
+ * A realm a few days old made two raw copies (save + backup) overflow the cap, and saving stopped.
+ */
+const PACKED = '\u0001HM2:';
+const CHUNK = 8192;
+
+export function packSave(json: string): string {
+  let a = json.replace(/[\u0080-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+  if (a.length & 1) a += ' '; // JSON allows trailing whitespace
+  const parts: string[] = [PACKED];
+  const units: number[] = new Array(CHUNK);
+  for (let i = 0; i < a.length; i += CHUNK * 2) {
+    const n = Math.min(CHUNK, (a.length - i) >> 1);
+    units.length = n;
+    for (let j = 0; j < n; j++) units[j] = (a.charCodeAt(i + 2 * j) << 8) | a.charCodeAt(i + 2 * j + 1);
+    parts.push(String.fromCharCode.apply(null, units));
+  }
+  return parts.join('');
+}
+
+/** The JSON of a stored save, packed (`packSave`) or raw (saves written before v0.159.1). */
+export function unpackSave(raw: string): string {
+  if (!raw.startsWith(PACKED)) return raw;
+  const parts: string[] = [];
+  const codes: number[] = [];
+  for (let i = PACKED.length; i < raw.length; i += CHUNK) {
+    const end = Math.min(raw.length, i + CHUNK);
+    codes.length = 0;
+    for (let j = i; j < end; j++) {
+      const u = raw.charCodeAt(j);
+      codes.push(u >> 8, u & 255);
+    }
+    parts.push(String.fromCharCode.apply(null, codes));
+  }
+  return parts.join('');
+}
+
+/** Writes the save (and rotates the previous one into the backup). False when the browser refused to store it. */
+export function saveGame(s: GameState): boolean {
   s.savedAt = Date.now();
-  const json = JSON.stringify(s);
   try {
+    const data = packSave(JSON.stringify(s));
     const prev = localStorage.getItem(SAVE_KEY);
-    localStorage.setItem(SAVE_KEY, json);
-    // rotate a backup every save so a corrupted write can't lose everything
-    if (prev) localStorage.setItem(BACKUP_KEY, prev);
+    try {
+      localStorage.setItem(SAVE_KEY, data);
+    } catch {
+      // storage full: the save matters more than its backup, so drop the backup and try again
+      localStorage.removeItem(BACKUP_KEY);
+      localStorage.setItem(SAVE_KEY, data);
+      return true;
+    }
+    // rotate a backup every save so a corrupted write can't lose everything (skipped when there is no room)
+    if (prev) {
+      try {
+        localStorage.setItem(BACKUP_KEY, prev);
+      } catch {
+        localStorage.removeItem(BACKUP_KEY);
+      }
+    }
+    return true;
   } catch (e) {
     console.error('Save failed', e);
+    return false;
   }
 }
 
@@ -209,7 +265,7 @@ export function loadGame(): GameState | null {
     const raw = localStorage.getItem(key);
     if (!raw) continue;
     try {
-      return migrate(JSON.parse(raw));
+      return migrate(JSON.parse(unpackSave(raw)));
     } catch (e) {
       console.error('Load failed for', key, e);
     }
