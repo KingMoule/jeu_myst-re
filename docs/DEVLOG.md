@@ -1734,3 +1734,13 @@
   nearest found outpost when it is closer than town. Both outposts are marked on the map once seen.
 - Save: optional `ports` on the outpost save, repaired by `ensureOutpost` (no version bump; old-save fixture test).
   Simhash unchanged (adventurers don't use it yet). tests/outpost2_trade.test.ts. QA: PASS.
+
+## v0.155.1 — 2026-12-16 — Performance: Perf 4c, less offline volume (cloud session, engine-programmer subagent)
+- Owner priority 3 (performance). The offline catch-up works a material recipe up to 4 times per pick when the bag
+  holds the inputs (recipe picks 371k → 165k, craft calls 361k → 155k per 54 h); adventurers' repeat resting orders on
+  the same side of a material merge into one (summed quantity, average price, escrow refunded to the tick; the
+  player's orders never merge), and belief re-pricing counts each merged placement so price levels hold. About 10%
+  faster on a loaded container; trades (~149k) are not cut yet (Perf 4d).
+- Diag on two seeds: price quartiles and gold flows within run-to-run noise. Simhash changed by design and stable
+  across runs. New scripts/catchupcount.ts (steady volume counts). tests/perf4c.test.ts, tests/perf4c_merge.test.ts;
+  caravans2 ambush scenarios now isolate the player from adventurers. QA: PASS (full suite).
