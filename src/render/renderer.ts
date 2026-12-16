@@ -199,7 +199,7 @@ const OMEN_MOTES = 3;
 const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), new Color('#9a5aff')], boss: [new Color('#ff7846'), new Color('#ffc070'), new Color('#ff4a2a')] };
 /** The stockade's trunks: round-ish logs, a quarter tile thick. */
 const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
-import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationLabelAnchor, wallTop } from './three/buildings3d';
+import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, type Rect } from '../game/goalmarker';
 import { NODE_DEF } from '../data/items';
@@ -1529,7 +1529,10 @@ export class Renderer implements Host3D {
       const a = three ? stationLabelAnchor(st, this.labelAt) : null;
       const [sx, sy] = a ? this.worldToScreen(a.x, a.y, a.h) : this.worldToScreen(st.bx + st.w / 2, st.by - 0.3);
       if (sx < -100 || sx > cw + 100 || sy < -50 || sy > ch + 50) continue;
-      this.outlinedText(stFont, stPx, '#ffe6a8', st.name, sx, sy, 'rgba(0,0,0,0.8)');
+      // 3D, zoomed out: a name wider than its station (or a small roof) shrinks to fit, or hides
+      const px = three ? stationLabelPx(stPx, this.textW(ctx, stFont, st.name), st.w, this.zoom) : stPx;
+      if (!px) continue;
+      this.outlinedText(px === stPx ? stFont : this.stationFont(px), px, '#ffe6a8', st.name, sx, sy, 'rgba(0,0,0,0.8)');
     }
     ctx.restore();
 
@@ -1787,6 +1790,11 @@ export class Renderer implements Host3D {
 
   /** Scratch for a station label's 3D anchor (no allocation per label per frame). */
   private labelAt = { x: 0, y: 0, h: 0 };
+  /** Station-name fonts by size (px), built once: a shrunk name must not build a font string every frame. */
+  private stationFonts: string[] = [];
+  private stationFont(px: number): string {
+    return (this.stationFonts[px] ??= `bold ${px}px Georgia, serif`);
+  }
   private shadeTmp: Shade = { rx: 0, ry: 0, a: 0 };
   /** 3D: contact shades queued this frame, 5 numbers each (x, y, rx, ry, strength); see flushShades. */
   private shades: number[] = [];
