@@ -1683,3 +1683,9 @@
   loaded container; the 3.7 s goal stays open (it needs volume cuts that change simhash).
 - Economy 5 (curios): a wealthy adventurer's eye moves to the next curio every 3 days of realm time, so bids on rare
   curios no longer sit on the book forever. tests/perf4b.test.ts.
+
+## v0.151.4 — 2026-12-16 — Polish: contact shadows in 3D (cloud session, technical-artist subagent)
+- Owner priority 2 (graphics). In 3D, everything standing (walkers, adventurers, monsters, carts, decor) gets a faint
+  soft contact pool at its feet, the 3D twin of classic 2D's shadow ellipse, added to the existing ground-shade batch
+  (no per-frame allocations). Characters no longer float at night, at low sun or at quality 0 (no sun shadows).
+  Floating and flying monsters keep their hover/sky shade. Classic 2D unchanged. tests/ao3.test.ts. QA: PASS.

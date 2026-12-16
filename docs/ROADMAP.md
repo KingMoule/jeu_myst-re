@@ -161,6 +161,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   and its state serializable.
 
 ## Polish: graphics, UI/UX, general look (owner request: constant improvement, every session)
+- [x] v0.151.4 — 3D contact shadows: a faint soft pool at the feet of walkers, monsters, carts and decor (one
+  ground-shade batch), so they stay grounded at night, dawn/dusk and quality 0. Floating/flying monsters keep their own.
+- [ ] Station name labels in 3D sit on the roofs of the houses in front of them (General Goods, Vault, Hearth): anchor
+  them above their own roof. Lamp posts could bake a contact shadow like walls.
 - [x] v0.140.1 — Character panel: worn gear shows its name in its rarity colour; empty slots dashed and dimmer.
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.
