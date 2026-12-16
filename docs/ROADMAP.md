@@ -8,7 +8,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   the browser's ~10 MiB local-storage cap, `setItem` threw, `saveGame` only logged it: every later save failed
   silently, so a reload went back to the frozen save. Fix: packed saves (half the room), the backup gives way when
   space is short, a failed save warns the player (toast) and lands in the play data. tests/savespace.test.ts.
-- [ ] **FIRST, engine-programmer: bound the save's growth** (follow-up of the hotfix above). A fresh realm is ~3.2 M
+- [ ] (claimed: local 2026-12-16) **FIRST, engine-programmer: bound the save's growth** (follow-up of the hotfix above). A fresh realm is ~3.2 M
   chars after 2 days and still grows ~0.1 M a day (`market.history` ~0.8 M, `history.snaps` ~0.5 M, agents ~1.3 M:
   `beliefs` 4 kB each). Packed saves give room for now, not forever. Cap or thin the price history and snapshots
   (keep what charts and `avgPrice` windows read), consider gzip (`CompressionStream`) for the periodic autosave
@@ -373,7 +373,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.121.0 — Sound 3: the player's footsteps by ground (`stepKind`: grass, stone, sand, mud, ash, snow, wood; one per
   1.3 tiles walked), the Greyrun's drizzle patters and the Stillwhite's snow muffles the bed, a soft rising figure per
   zone when you cross into it (`ZONE_STINGS`).
-- [ ] Sound 4: rift and world-boss rumbles from afar; adventurers' footsteps and chatter murmur in a crowd; a lute
+- [ ] (claimed: local 2026-12-16) Sound 4: rift and world-boss rumbles from afar; adventurers' footsteps and chatter murmur in a crowd; a lute
   by the hearth at night in town.
 
 
@@ -449,7 +449,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   their belief, Kitchen Garden goal.
 - [x] v0.143.0 — Homestead 3: a beehive (honey, beeswax, salve), stall sales told at the post, a guest who stays the night.
 - [x] v0.145.0 — Homestead 4: a hen coop (eggs over real time, Hearthroot Bake, goal).
-- [ ] Homestead 5: decorations, croft upgrades, a Hen Feather by-product.
+- [ ] (claimed: local 2026-12-16) Homestead 5: decorations, croft upgrades, a Hen Feather by-product.
 - [x] v0.124.0 — Skills 13: Talismanry 🧿, the 13th skill. At the new Trophy Lodge outside the west gate, monster trophies
   (hide, essence, cinder cores, rime shards) and trap-line goods, set in raw ore, are carved into rings and amulets
   (8 patterns, tiers 1–4). Every talisman keeps its trophy's virtue: a fixed first affix whose strength grows with
