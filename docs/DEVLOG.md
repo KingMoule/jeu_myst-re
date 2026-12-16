@@ -1717,3 +1717,10 @@
 - No save change (a player standing where a wall now is goes to town). First world gen ~0.2 s slower (cached after).
   Simhash changed (new walls and road, haunts step aside). tests/outpost2.test.ts, tests/qa_outpost2_walk.test.ts.
   QA: PASS.
+
+## v0.154.1 — 2026-12-16 — Polish: station names on their own roofs (cloud session, technical-artist subagent)
+- Owner priority 2 (graphics). In 3D each house's name now lies on its own front roof slope (60% up, from the same
+  roof shape the house is built with) instead of floating above the ridge, so small shops' names no longer land on
+  the bigger house behind them and the Trading Post's and Forge's names stay on screen. Non-house stations and
+  classic 2D are unchanged. Lamp posts bake a soft contact shade into the cobbles (no per-frame cost).
+  tests/stationlabel.test.ts, tests/ao.test.ts. QA: PASS.
