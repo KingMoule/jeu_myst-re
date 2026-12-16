@@ -456,7 +456,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   their belief, Kitchen Garden goal.
 - [x] v0.143.0 — Homestead 3: a beehive (honey, beeswax, salve), stall sales told at the post, a guest who stays the night.
 - [x] v0.145.0 — Homestead 4: a hen coop (eggs over real time, Hearthroot Bake, goal).
-- [x] vNEXT — Homestead 5 (gameplay-programmer): Hen Feathers from the coop (offline too; a Featherlight Draught at
+- [x] v0.160.0 — Homestead 5 (gameplay-programmer): Hen Feathers from the coop (offline too; a Featherlight Draught at
   the Alembic, decorations, sold at the gate stall), two croft upgrades (Hen Run, Rain Cistern), five decorations on
   four spots with charm (friends visit more, passers-by stop and comment). Fix: honeycake, hearthroot bake and beeswax
   salve were not craftable (the recipe table was built before they were added).

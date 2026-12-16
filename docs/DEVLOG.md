@@ -1845,7 +1845,7 @@
   town hearth at night. Voice caps per kind, reused pan channels, nothing before the first gesture, fades in a hidden
   tab. Fix: the Sound toggle zeroes the master gain, so sounds already playing stop too.
 - tests/realm.test.ts (21, fake AudioContext). No sim change (simhash identical to main). QA: PASS.
-## vNEXT — 2026-12-16 — Content: Homestead 5, feathers, upgrades and decorations (local session, gameplay-programmer subagent)
+## v0.160.0 — 2026-12-16 — Content: Homestead 5, feathers, upgrades and decorations (local session, gameplay-programmer subagent)
 - Owner request: content at every stage of the game; this one serves the middle levels. The coop leaves a Hen Feather
   per 2 eggs (cap 12, real time, offline too, collected with the eggs): a Featherlight Draught at the Alembic
   (Alchemy 16, +20% gathering speed for 10 min), two decorations, and passers-by buy them at the gate stall at their
