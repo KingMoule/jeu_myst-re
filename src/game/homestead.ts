@@ -73,6 +73,7 @@ import { realmDay, untilNextDay } from './ruins';
 import type { AgentState, GameState, PlotState, Stats } from './state';
 import type { CroftSite } from './world';
 import { laneHome, laneWalk } from './croftlane';
+import { seedSwap } from './croftguests';
 import { campAtCroft } from './roadcamps';
 
 /**
@@ -127,6 +128,8 @@ export interface HomesteadSave {
   stall?: { id: string; n: number; price: number };
   /** Homestead 2 (optional): what the stall has sold all told, and what it paid. */
   sold?: { n: number; gold: number };
+  /** Adventurers × map 9 (optional): seed swaps at the gate stall all told (produce given, seed left in the store). */
+  swapped?: { n: number; seed: number; times: number };
   /** Homestead 3 (optional): the beehive, once set up: combs waiting and the real time (ms) the current one started. */
   hive?: { at: number; combs: number };
   /** Homestead 3 (optional): combs taken from the hive all told. */
@@ -214,6 +217,7 @@ export function ensureHomestead(s: GameState): HomesteadSave | undefined {
     else ((st.n = Math.min(STALL_MAX, Math.floor(st.n))), (st.price = Math.max(1, Math.round(st.price))));
   }
   if (h.sold !== undefined && !(h.sold && fin(h.sold.n) && fin(h.sold.gold) && h.sold.n >= 0 && h.sold.gold >= 0)) delete h.sold;
+  if (h.swapped !== undefined && !(h.swapped && fin(h.swapped.n) && fin(h.swapped.seed) && fin(h.swapped.times) && h.swapped.n >= 0 && h.swapped.seed >= 0 && h.swapped.times >= 0)) delete h.swapped;
   // Homestead 3 (all optional)
   if (h.hive !== undefined) {
     const hv = h.hive;
@@ -669,6 +673,8 @@ interface HomeRuntime {
   /** Homestead 3: the last post notice (world time), stall sales made while away (told on return), tonight's guest. */
   postAt: number;
   away?: { id: string; n: number; gold: number };
+  /** Adventurers × map 9: seed swaps made at the stall while the player was away (told at the first live tick back). */
+  awaySwaps?: { times: number; seed: number };
   guest?: { id: string; until: number };
   nextAt: number;
   nextChatAt: number;
@@ -1117,6 +1123,8 @@ function stallCoarse(g: Game, step: number) {
   while (rt.stallCoarse >= STALL_COARSE_EVERY && g.s.homestead?.stall) {
     rt.stallCoarse -= STALL_COARSE_EVERY;
     const a = g.s.agents[Math.floor(rt.r.next() * g.s.agents.length)];
+    // Adventurers × map 9: a grower with saved seed swaps it for the produce when that suits them (as on a live round)
+    if (seedSwap(g, a, false)) continue;
     stallSale(g, a, rt.r, false);
   }
 }
@@ -1137,6 +1145,11 @@ function postNotice(g: Game, rt: HomeRuntime, a: AgentState, id: string, n: numb
 /** Back from away: what the stall sold meanwhile (real coarse sales), told once. */
 function awayReport(g: Game) {
   const rt = homeRuntime(g);
+  const sw = rt.awaySwaps;
+  if (sw) {
+    rt.awaySwaps = undefined;
+    if (sw.times > 0) g.system(`While you were away, growers swapped seed for your stall's produce ${sw.times} time${sw.times === 1 ? '' : 's'} (${sw.seed} seed in your storehouse).`, '#cfe8b0');
+  }
   const aw = rt.away;
   if (!aw) return;
   rt.away = undefined;

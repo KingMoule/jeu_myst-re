@@ -37,7 +37,7 @@ import { HAUL_REF, haulAct, haulCoarse, haulSimTick } from './haulers';
 import { OUTPOST_REF, outpostCoarse, outpostHaunts, outpostSimTick, outpostTrade, outpostTradeAct, outpostVisitAct } from './outpost';
 import { HOME_REF, homeVisitAct, homesteadCoarse, homesteadSimTick } from './homestead';
 import { ROADCAMP_REF, roadCampAct, roadCampCoarse, roadCampTick } from './roadcamps';
-import { CROFTWALK_REF, ROUND, croftWalkAct, croftWalkCoarse, growerRound, saveSeed, seedKeep } from './croftguests';
+import { CROFTWALK_REF, ROUND, croftWalkAct, croftWalkCoarse, growerRound, saveSeed, seedKeep, sowSaved } from './croftguests';
 import { RUMOUR_REF, rumourAct } from './camptales';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
@@ -1710,8 +1710,11 @@ export class Sim {
     if (rt.path.length) return;
     rt.timer += dt;
     if (rt.timer < 20) return;
-    const y = agentTendYield(lv(a, 'cultivation'), rt.timer, this.r.next(), this.cropFor(a));
+    // Adventurers × map 9: a seasoned grower may sow a seed they saved (that row's crop, one more in the harvest)
+    const sown = lv(a, 'cultivation') >= ROUND.level ? sowSaved(this.g, a, lv(a, 'cultivation'), true) : null;
+    const y = agentTendYield(lv(a, 'cultivation'), rt.timer, this.r.next(), sown ?? this.cropFor(a));
     rt.timer = 0;
+    if (sown) y.qty++;
     if (y.qty <= 0) return;
     // a scoop of hearthroot mash worked into the commons rows: the soil gives a little more
     if ((a.bag.bait_rootmash ?? 0) > 0 && this.r.chance(0.5)) {
@@ -2676,7 +2679,11 @@ export class Sim {
         craftedSince = rcp.outMat && !STONE_BY_BLOCK.has(rcp.outMat.id) ? rcp : null;
       }
     } else if ((p === 'gatherer' || p === 'casual') && this.r.chance(0.12 * this.farmPull(a))) {
-      const y = agentTendYield(lv(a, 'cultivation'), dt * this.r.range(0.5, 0.9), this.r.next(), this.cropFor(a));
+      // Adventurers × map 9: offline too, seasoned growers sow saved seed and save a little (one roll each per step)
+      const seasoned = lv(a, 'cultivation') >= ROUND.level;
+      const sown = seasoned ? sowSaved(this.g, a, lv(a, 'cultivation'), false) : null;
+      const y = agentTendYield(lv(a, 'cultivation'), dt * this.r.range(0.5, 0.9), this.r.next(), sown ?? this.cropFor(a));
+      if (sown) y.qty++;
       // mash worked into the rows, as on a live visit (about a scoop a minute)
       const mash = Math.min(a.bag.bait_rootmash ?? 0, Math.floor(dt / 60));
       if (mash > 0) {
@@ -2685,6 +2692,7 @@ export class Sim {
         y.qty += mash;
       }
       a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
+      if (seasoned && y.qty > 0) saveSeed(this.g, a, y.crop);
       this.addXp(a, 'cultivation', y.xp);
       agentFieldFind(this.g, a, cropLore(y.crop.id), y.qty, false);
       // a long day in the rows: the packed pie is lunch

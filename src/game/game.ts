@@ -1,6 +1,7 @@
 import { applyEdge, edgeHitMul, tickEdge, useHone } from './hones';
 import { SCORCH_SHUT, SCORCH_WELL_TIP } from '../data/outpost';
-import { BARTER_RANGE, barterCamp, campFireAt } from './campbarter';
+import { BARTER_RANGE, barterBook, barterCamp, campFireAt } from './campbarter';
+import { STALL_SITE, holdStallLooker, stallStand } from './croftguests';
 import { RNG } from '../core/rng';
 import { bindIds, clamp, dist, fmtGold, nextIdSeq } from '../core/util';
 import { BASE, EVASION_CAP, MAT, RARITY_COLORS, RARITY_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
@@ -860,6 +861,29 @@ export class Game {
     return true;
   }
 
+  /**
+   * Adventurers × map 9: the player clicked an adventurer. One looking over the croft's gate stall waits while the
+   * player comes over, and the barter book opens there (the 'barter' action at STALL_SITE). False otherwise (the
+   * caller opens their profile).
+   */
+  clickAgent(id: string): boolean {
+    const a = this.sim.byId(id);
+    const s = a && !this.delve ? stallStand(this) : null;
+    if (!a || !s || !holdStallLooker(this, a)) return false;
+    this.openStation = null;
+    this.emit('station', null);
+    this.action = { type: 'barter', site: STALL_SITE };
+    if (dist(this.p.x, this.p.y, s[0] + 0.5, s[1] + 0.5) <= BARTER_RANGE) this.path = [];
+    else {
+      const ap = this.world.approachTile(s[0], s[1], this.p.x, this.p.y);
+      if (!(ap && this.walkTo(ap[0], ap[1])) && !this.walkTo(s[0], s[1])) {
+        this.toast("Can't reach that.", '#ff8080');
+        this.action = null;
+      }
+    }
+    return true;
+  }
+
   /** Click on the world: decide what the player meant. */
   clickWorld(wx: number, wy: number) {
     this.openStation = null;
@@ -1614,7 +1638,10 @@ export class Game {
       case 'barter':
         if (!this.path.length) {
           this.action = null;
-          if (barterCamp(this, a.site)) this.emit('campBarter', a.site);
+          if (a.site === STALL_SITE) {
+            if (barterBook(this, STALL_SITE)) this.emit('campBarter', STALL_SITE);
+            else this.toast('Nobody at the stall is in the mood to trade.', '#cccccc');
+          } else if (barterCamp(this, a.site)) this.emit('campBarter', a.site);
           else this.toast('Nobody by this fire is in the mood to trade.', '#cccccc');
         }
         break;
