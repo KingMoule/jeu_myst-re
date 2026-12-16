@@ -35,7 +35,7 @@ import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places'
 import { OUTPOST_REF, outpostCoarse, outpostHaunts, outpostSimTick, outpostTrade, outpostTradeAct, outpostVisitAct } from './outpost';
 import { HOME_REF, homeVisitAct, homesteadCoarse, homesteadSimTick } from './homestead';
 import { ROADCAMP_REF, roadCampAct, roadCampCoarse, roadCampTick } from './roadcamps';
-import { CROFTWALK_REF, ROUND, croftWalkAct, croftWalkCoarse, growerRound } from './croftguests';
+import { CROFTWALK_REF, ROUND, croftWalkAct, croftWalkCoarse, growerRound, saveSeed, seedKeep } from './croftguests';
 import { RUMOUR_REF, rumourAct } from './camptales';
 import { BAIT, TRAP_TIER } from '../data/trapping';
 import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, seasonSkill, seasonSkillWeight, seasonTonicWant, seasonalGather } from './seasons';
@@ -1695,6 +1695,8 @@ export class Sim {
       y.qty++;
     }
     a.bag[y.crop.id] = (a.bag[y.crop.id] ?? 0) + y.qty;
+    // Adventurers × map 8: seasoned growers save a seed now and then, to swap at the croft's stall (croftguests.ts)
+    if (lv(a, 'cultivation') >= ROUND.level) saveSeed(this.g, a, y.crop);
     this.addXp(a, 'cultivation', y.xp);
     agentFieldFind(this.g, a, cropLore(y.crop.id), y.qty, true);
     // now and then a break for the packed pie
@@ -2109,6 +2111,8 @@ export class Sim {
     }
     // a curio or two of their own, after every real need (gatherers the one from the node they know best; lore.ts)
     curioWants(a, needs, now);
+    // seed saved from the commons rows is kept for the croft's stall, never sold or bought (croftguests.ts)
+    seedKeep(a, needs);
     // sell surplus
     // (perf 3d: the bag as it was before selling, without Object.entries' array per material)
     // (Gathering 3, perf: the key list rather than for-in, which re-checks every key of these dictionary-mode records;

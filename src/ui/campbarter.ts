@@ -1,6 +1,7 @@
 import { escapeHtml, fmtGold } from '../core/util';
 import { MAT } from '../data/items';
 import { CAMP_COLOR } from '../data/roadcamps';
+import { STALL_SITE } from '../game/croftguests';
 import { BARTER_RANGE, barterBook, barterBuy, barterSell, type BarterOffer } from '../game/campbarter';
 import { countMat } from '../game/inventory';
 import type { Game } from '../game/game';
@@ -11,8 +12,9 @@ import type { Game } from '../game/game';
  */
 export function campBarterHtml(g: Game, site: number): string {
   const book = barterBook(g, site);
-  const head = `<h2 class="title campbarter" style="color:${CAMP_COLOR}">Campfire barter${book ? ` <span class="sub">${escapeHtml(book.camp.road)}</span>` : ''}</h2>`;
-  if (!book) return `${head}<p class="dim">The fire is too far, or nobody by it is in the mood to trade.</p><div class="row"><span class="spacer"></span><button data-no>Close</button></div>`;
+  const stall = site === STALL_SITE;
+  const head = `<h2 class="title campbarter" style="color:${CAMP_COLOR}">${stall ? 'Barter at the gate' : 'Campfire barter'}${book?.camp ? ` <span class="sub">${escapeHtml(book.place)}</span>` : ''}</h2>`;
+  if (!book) return `${head}<p class="dim">${stall ? 'Nobody at the gate stall is in the mood to trade.' : 'The fire is too far, or nobody by it is in the mood to trade.'}</p><div class="row"><span class="spacer"></span><button data-no>Close</button></div>`;
   const qtys = (o: BarterOffer, cap: number, side: 'buy' | 'sell') =>
     barterQtySlots(o.max)
       .map((n, i) => {
@@ -31,7 +33,7 @@ export function campBarterHtml(g: Game, site: number): string {
   };
   const sells = book.sells.length ? book.sells.map((o) => row(o, 'buy')).join('') : '<p class="dim fs-xs">Their packs hold nothing they will part with.</p>';
   const buys = book.buys.length ? book.buys.map((o) => row(o, 'sell')).join('') : '<p class="dim fs-xs">You carry nothing they want, or their purses are thin.</p>';
-  return `${head}<p class="dim fs-xs">Each camper names their own price, a little over what they think a thing is worth when selling and a little under when buying. No post, no tax: the coin goes straight from hand to hand.</p>
+  return `${head}<p class="dim fs-xs">Each ${stall ? 'guest' : 'camper'} names their own price, a little over what they think a thing is worth when selling and a little under when buying. No post, no tax: the coin goes straight from hand to hand.</p>
     <h3 style="margin:8px 0 4px">They carry</h3>${sells}
     <h3 style="margin:10px 0 4px">They would take</h3>${buys}
     <div class="row" style="margin-top:10px"><span class="gold">Your gold: ${fmtGold(g.p.gold)}</span><span class="spacer"></span><button data-no>Close</button></div>`;
@@ -82,7 +84,7 @@ export function bindCampBarter(el: HTMLElement, g: Game, site: number, close: ()
   draw();
   const watch = window.setInterval(() => {
     if (!el.isConnected) return window.clearInterval(watch);
-    const c = barterBook(g, site)?.camp;
+    const c = barterBook(g, site);
     if (!c || Math.hypot(g.p.x - c.x, g.p.y - c.y) > BARTER_RANGE + 0.5) {
       window.clearInterval(watch);
       close();
