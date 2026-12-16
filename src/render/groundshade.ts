@@ -45,6 +45,18 @@ export function skyShade(sky: number, size: number, out: Shade): Shade {
   return out;
 }
 
+/**
+ * Under anything that stands on the ground (walkers, monsters, carts; `r` is the classic 2D shadow's scale): a small
+ * faint pool of contact shade at the feet, the 3D twin of classic 2D's shadow ellipse. Faint, as the sun's own
+ * shadow falls on top of it in daylight.
+ */
+export function contactShade(r: number, out: Shade): Shade {
+  out.rx = 0.38 * r;
+  out.ry = 0.2 * r;
+  out.a = 0.42;
+  return out;
+}
+
 /** Under a standing resource tree: a wide soft pool around the trunk, where the crown keeps the sky off. */
 export const TREE_SHADE: Readonly<Shade> = { rx: 0.7, ry: 0.36, a: 0.3 };
 

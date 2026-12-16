@@ -32,7 +32,7 @@ import { Color } from 'three';
 import { World3D, windAt, type Host3D } from './three/world3d';
 import { PX, type VoxelOpts } from './three/voxel';
 import { PITCH, VS } from './three/consts';
-import { hoverLift, hoverShade, shadeDisc, skyShade, TREE_SHADE, type Shade } from './groundshade';
+import { contactShade, HOVERING, hoverLift, hoverShade, shadeDisc, skyShade, TREE_SHADE, type Shade } from './groundshade';
 import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
@@ -1780,7 +1780,13 @@ export class Renderer implements Host3D {
   }
 
   private shadow(x: number, y: number, r: number) {
-    if (this.three) return; // real shadows
+    if (this.three) {
+      // the sun casts the real shadows; a faint contact shade under the feet keeps walkers grounded whatever the hour
+      // and at every quality (the lowest has no sun shadows at all)
+      const sh = contactShade(r, this.shadeTmp);
+      this.groundShade(x, y, sh);
+      return;
+    }
     const [sx, sy] = this.worldToScreen(x, y);
     const ctx = this.ctx;
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -2805,7 +2811,8 @@ export class Renderer implements Host3D {
     const diving = m.swoopOff !== undefined && now >= m.swoopOff;
     // hit-stop: a monster reeling from a crit holds its pose for a beat
     const frame = m.skyAt !== undefined ? (diving ? 2 : 2 + (Math.floor(this.t * 9 + m.id) % 2)) : frozen ? 0 : Math.floor(this.t * 4 + m.id) % 2;
-    this.shadow(m.x, m.y, m.size * (sky > 0 ? Math.max(0.55, 1 - sky * 0.3) : 1));
+    // (in 3D a flier aloft and a floating wraith get their own shade below, groundshade.ts)
+    if (!this.three || (sky <= 0 && !HOVERING.has(m.def.shape))) this.shadow(m.x, m.y, m.size * (sky > 0 ? Math.max(0.55, 1 - sky * 0.3) : 1));
     // a wraith floats: in 3D it hovers over a soft shade on the ground, classic 2D bobs it up and down the screen
     // a leaper in the air rides its arc (its shade stays on the ground); crouched over its mark, it shivers and glows
     // (as does a kite hanging over its mark, a weaver rearing to spit and a snagroot drawing in its roots)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CREASE, PX, creaseAt, sideCreaseAt, voxelFromPixels } from '../src/render/three/voxel';
-import { HOVER_BOB, HOVER_H, TREE_SHADE, hoverLift, hoverShade } from '../src/render/groundshade';
+import { HOVER_BOB, HOVER_H, TREE_SHADE, contactShade, hoverLift, hoverShade } from '../src/render/groundshade';
 
 /** RGBA pixels from rows of '#' (solid) and '.' (empty), one colour. */
 function art(rows: string[], rgb = [200, 100, 50]) {
@@ -189,5 +189,16 @@ describe('ground shade (AO 3)', () => {
   it('tree shade is soft: wider than deep, light', () => {
     expect(TREE_SHADE.rx).toBeGreaterThan(TREE_SHADE.ry);
     expect(TREE_SHADE.a).toBeLessThanOrEqual(0.4);
+  });
+  it('contact shade under walkers: a faint ellipse that scales with the 2D shadow size, reusing its out object', () => {
+    const out = { rx: 0, ry: 0, a: 0 };
+    const one = { ...contactShade(1, out) };
+    expect(contactShade(2, out)).toBe(out);
+    expect(out.rx).toBeCloseTo(2 * one.rx);
+    expect(one.rx).toBeGreaterThan(one.ry);
+    expect(one.a).toBeGreaterThan(0.2);
+    expect(one.a).toBeLessThan(0.5); // the sun's own shadow falls on top in daylight
+    // smaller than a wraith's pool at rest, so floating still reads apart from standing
+    expect(one.rx).toBeLessThan(hoverShade(0, 1, { rx: 0, ry: 0, a: 0 }).rx * 1.3);
   });
 });
