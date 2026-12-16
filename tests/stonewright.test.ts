@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { MAT, NODE_DEF } from '../src/data/items';
 import { RECIPE } from '../src/data/recipes';
 import { SKILL_BY_ID, xpForLevel } from '../src/data/skills';
-import { STONE_TIERS } from '../src/data/stonewright';
+import { STONE_IDS, STONE_TIERS } from '../src/data/stonewright';
 import { Game, type Monster } from '../src/game/game';
 import { edgeHitMul, edgePct } from '../src/game/hones';
 import { addMat, countMat } from '../src/game/inventory';
 import { migrate, newGame } from '../src/game/save';
 import { World } from '../src/game/world';
+import { isMason } from '../src/game/sim';
 
 const SEED = 5150;
 
@@ -154,5 +155,50 @@ describe('Stonewright play', () => {
     const bad = JSON.parse(JSON.stringify(s));
     bad.player.edge = { id: 'pot_wrath', until: 99 };
     expect(migrate(bad).player.edge).toBeUndefined();
+  });
+});
+
+describe('Stonewright masons (simulated adventurers)', () => {
+  it('a few gatherers and crafters keep a mason interest, fixed by their id', () => {
+    const g = game('Masons');
+    const masons = g.s.agents.filter((a) => isMason(a));
+    expect(masons.length).toBeGreaterThan(0);
+    expect(masons.length).toBeLessThan(g.s.agents.length / 4);
+    for (const a of masons) expect(['gatherer', 'crafter']).toContain(a.personality);
+    // the same verdict after a save round-trip (no rng, nothing stored)
+    const back = migrate(JSON.parse(JSON.stringify(g.s)));
+    expect(back.agents.filter((a) => isMason(a)).map((a) => a.id)).toEqual(masons.map((a) => a.id));
+  });
+
+  it('offline, masons cut stone, dress it, and stone goods reach the book', () => {
+    const g = game('Quarry');
+    g.sim.catchUp(48 * 3600);
+    const cut = g.s.agents.filter((a) => isMason(a) && (a.xp.stonewright ?? 0) > 0);
+    expect(cut.length).toBeGreaterThan(0);
+    for (const a of g.s.agents) expect(Number.isFinite(a.xp.stonewright)).toBe(true);
+    const stone = (id: string) => STONE_IDS.includes(id);
+    const traded = Object.keys(g.s.market.history).filter((id) => stone(id) && g.s.market.history[id].length > 0);
+    const asks = g.s.market.orders.filter((o) => o.side === 'sell' && stone(o.mat) && o.owner !== 'player');
+    expect(traded.length + asks.length).toBeGreaterThan(0);
+    expect(traded.concat(asks.map((o) => o.mat)).some((id) => id.startsWith('blk_') || id.startsWith('st_'))).toBe(true);
+  });
+
+  it('live, a mason walks to a crag and cuts it', () => {
+    const g = game('Live quarry');
+    const sim = g.sim as any;
+    const a = g.s.agents.find((x) => isMason(x))!;
+    // only stone pulls: every other gathering skill weighs nothing for this one walk
+    const r = sim.r;
+    const orig = r.weighted.bind(r);
+    r.weighted = (items: any[], w: any) => (items.includes('stonewright') ? 'stonewright' : orig(items, w));
+    let got = 0;
+    for (let i = 0; i < 20 * 60 * 6 && !got; i++) {
+      a.online = true;
+      if (a.task.kind !== 'gather') a.task = { kind: 'gather', until: g.now + 600 };
+      g.update(0.05);
+      got = (a.bag.st_fieldstone ?? 0) + (a.bag.st_fenslate ?? 0);
+    }
+    r.weighted = orig;
+    expect(got).toBeGreaterThan(0);
   });
 });

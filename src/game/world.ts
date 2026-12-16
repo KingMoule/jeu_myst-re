@@ -446,7 +446,7 @@ export class World {
         if (this.places.some((pl) => Math.abs(pl.x - x) <= 3 && Math.abs(pl.y - y) <= 3)) continue;
         if ([...this.rings, ...this.ruins].some((o) => Math.abs(o.x - x) <= 3 && Math.abs(o.y - y) <= 3)) continue;
         // and off the haunts' open ground (a hurler's lane keeps its room to step out)
-        if (this.spawners.some((sp) => Math.abs(sp.x - x) <= HURLER_ROOM + 1 && Math.abs(sp.y - y) <= HURLER_ROOM + 1)) continue;
+        if (this.spawners.some((sp) => sp.def.behavior === 'hurl' && Math.abs(sp.x - x) <= HURLER_ROOM + 1 && Math.abs(sp.y - y) <= HURLER_ROOM + 1)) continue;
         if (this.nearRoad(x, y, 5) || !this.keepsLinked(x, y)) continue;
         const i = this.idx(x, y);
         this.decor = this.decor.filter((d) => !(d.x === x && d.y === y));
