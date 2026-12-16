@@ -2,7 +2,7 @@ import { barterBook } from '../game/campbarter';
 import { STALL_SITE } from '../game/croftguests';
 import { escapeHtml, fmtDuration } from '../core/util';
 import { BOONS, MAT } from '../data/items';
-import { CLAIM_COST, COOP_COST, CROFT_NAME, GARDEN_BEDS, HIVE_COST, HIVE_WAX, HOMEFIRE, STALL_MAX, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, type HomeStructId } from '../data/homestead';
+import { CHARM_VISIT, CLAIM_COST, COOP_COST, CROFT_NAME, DECORS, DECOR_PADS, FEATHER_EGGS, GARDEN_BEDS, HIVE_COST, HIVE_WAX, HOMEFIRE, STALL_MAX, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, UPGRADES, type HomeStructId, type UpgradeId } from '../data/homestead';
 import type { Game } from '../game/game';
 import {
   buildBlock,
@@ -45,6 +45,14 @@ import {
   takeDown,
   takeMat,
   trophyEarned,
+  buildUpgrade,
+  croftCharm,
+  decorBlock,
+  decorSpots,
+  hasUpgrade,
+  moveDecor,
+  placeDecor,
+  upgradeBlock,
 } from '../game/homestead';
 import { LORE_BY_CURIO, LORE_COLOR, SET_NAMES, SHELF_SKILLS, SHELF_SLOTS } from '../data/lore';
 import { SKILL_BY_ID } from '../data/skills';
@@ -52,7 +60,9 @@ import { countMat } from '../game/inventory';
 import { setBonusLine, setComplete, setCurios, setOnShelf, shelfBlock, shelfOf, shelfSlots, takeFromShelf } from '../game/lore';
 
 /** The croft's window: which part of it is shown (UI only). */
-let tab: 'build' | 'garden' | 'smoke' | 'store' | 'trophies' | 'curios' = 'build';
+let tab: 'build' | 'garden' | 'smoke' | 'store' | 'trophies' | 'curios' | 'decor' = 'build';
+/** Homestead 5: the decoration spot picked in the Decorate tab (UI only). */
+let pad = 0;
 
 export function homesteadTitle(g: Game): string {
   const h = g.s.homestead;
@@ -96,7 +106,50 @@ function buildHtml(g: Game): string {
     const btn = nx ? `<button data-build="${s.id}" ${why ? `disabled title="${why}"` : ''}>${lv ? 'Upgrade' : 'Build'}</button>` : '';
     return `<div class="recipe" style="align-items:flex-start"><span class="ic">${s.icon}</span><div style="flex:1"><b>${cur ? cur.name : `${s.levels[0].name}`}</b> ${pips}${cur ? '' : ' <span class="dim">— staked out</span>'}${now}${next}</div>${btn}</div>`;
   }).join('');
-  return `${rows}<p class="dim fs-xs">Materials come from your bags first, then from the storehouse. The homestead's level is the sum of its structures' stages.</p>${hearthHtml(g)}${visitsHtml(g)}`;
+  return `${rows}<p class="dim fs-xs">Materials come from your bags first, then from the storehouse. The homestead's level is the sum of its structures' stages.</p>${upgradesHtml(g)}${hearthHtml(g)}${visitsHtml(g)}`;
+}
+
+/** Homestead 5: a cost line (gold and goods, red when short). */
+function costLine(g: Game, gold: number, mats: { id: string; qty: number }[]): string {
+  return [`<span style="color:${g.p.gold >= gold ? '#ffd700' : '#ff8080'}">${gold}g</span>`, ...mats.map((m) => `<span style="color:${haveForBuild(g, m.id) >= m.qty ? '#cfe8b0' : '#ff8080'}" title="${MAT[m.id].name}: you have ${haveForBuild(g, m.id)} (bags and storehouse)">${MAT[m.id].icon} ${m.qty} ${MAT[m.id].name}</span>`)].join(' · ');
+}
+
+/** Homestead 5: the croft upgrades, built once each. */
+function upgradesHtml(g: Game): string {
+  const h = g.s.homestead!;
+  const rows = UPGRADES.map((u) => {
+    const built = hasUpgrade(h, u.id);
+    const why = upgradeBlock(g, u.id);
+    const body = built ? `<div class="fs-xs" style="color:#ffcf6a">Built. ${u.does}</div>` : `<div class="dim fs-xs">${u.blurb} ${u.does}</div><div class="fs-xs" style="margin-top:3px">${costLine(g, u.gold, u.mats)} · <span class="dim">Cultivation ${u.level}</span></div>`;
+    return `<div class="recipe" style="align-items:flex-start"><span class="ic">${u.icon}</span><div style="flex:1"><b>${u.name}</b>${body}</div>${built ? '' : `<button data-upgrade="${u.id}" ${why ? `disabled title="${why}"` : ''}>Build</button>`}</div>`;
+  }).join('');
+  return `<div style="margin:8px 0 4px;color:#e8d8a8">🛠 Croft upgrades</div>${rows}`;
+}
+
+/** Homestead 5: the decoration spots and what can stand on them. */
+function decorHtml(g: Game): string {
+  const h = g.s.homestead!;
+  const spots = decorSpots(h);
+  if (pad >= spots.length) pad = 0;
+  const charm = croftCharm(h);
+  const spotRows = spots
+    .map((d, i) => {
+      const picked = i === pad;
+      const move = picked || !spots[pad] ? '' : `<button data-decmove="${i}" title="Swap with the picked spot">Swap here</button>`;
+      return `<div class="recipe ${picked ? 'on' : ''}" style="${picked ? 'outline:1px solid #ffcf6a;' : ''}"><span class="ic">${d ? d.icon : '⬚'}</span><div style="flex:1">${d ? `<b>${d.name}</b>` : '<span class="dim">Bare ground</span>'} <span class="dim fs-xs">· ${DECOR_PADS[i].name}</span></div>${move}<button data-decpad="${i}" ${picked ? 'disabled' : ''}>${picked ? 'Picked' : 'Pick'}</button></div>`;
+    })
+    .join('');
+  const here = spots[pad];
+  const kinds = DECORS.map((d) => {
+    const why = decorBlock(g, d.id, pad);
+    return `<div class="recipe" style="align-items:flex-start"><span class="ic">${d.icon}</span><div style="flex:1"><b>${d.name}</b> <span class="dim fs-xs">· charm ${d.charm}</span><div class="dim fs-xs">${d.blurb}</div><div class="fs-xs" style="margin-top:3px">${costLine(g, d.gold, d.mats)}</div></div><button data-decor="${d.id}" ${why ? `disabled title="${why}"` : ''}>${here ? 'Replace' : 'Set up'}</button></div>`;
+  }).join('');
+  const admired = h.admired ? ` Passers-by have stopped to admire it ${h.admired} time${h.admired === 1 ? '' : 's'}.` : '';
+  return `<div class="dim fs-xs" style="margin-bottom:6px">Charm ${charm}: friends call ${charm ? `about ${Math.round(CHARM_VISIT * charm * 100)}% more often, and passers-by stop at the gate stall more readily` : 'as often as ever'}. Each kind counts once.${admired}</div>
+    ${spotRows}
+    <div style="margin:10px 0 4px;color:#e8d8a8">Set up ${DECOR_PADS[pad].name}</div>
+    ${here ? `<p class="dim fs-xs">The ${here.name} there now would be broken up for kindling.</p>` : ''}
+    ${kinds}`;
 }
 
 function hearthHtml(g: Game): string {
@@ -248,7 +301,8 @@ function coopHtml(g: Game): string {
     return `${head}<div class="recipe"><span class="ic">🐔</span><div style="flex:1">A little plank coop in the yard's corner. Hens lay while you are away, faster with every bed sown for them to scratch through.<div class="fs-xs">${cost}</div></div><button id="hs-coop" ${why ? `disabled title="${why}"` : ''}>Build</button></div>`;
   }
   const state = v.eggs >= v.cap ? '<span style="color:#cfe8b0">full: the hens wait for you</span>' : `<span class="dim">next egg in ${fmtDuration(Math.ceil(v.nextIn))} · one every ${fmtDuration(Math.round(v.secs))}${v.beds ? ` (${v.beds} bed${v.beds === 1 ? '' : 's'} to scratch)` : ' (sow the beds to speed them)'}</span>`;
-  return `${head}<div class="recipe"><span class="ic">🥚</span><div style="flex:1">${v.eggs}/${v.cap} eggs ${state}<div class="dim fs-xs">Eggs bake well at the hearth. Teaches Cultivation.</div></div><button id="hs-eggs" ${v.eggs ? '' : 'disabled'}>Collect eggs</button></div>`;
+  const feathers = v.feathers ? ` · ${v.feathers} feather${v.feathers === 1 ? '' : 's'}` : '';
+  return `${head}<div class="recipe"><span class="ic">🥚</span><div style="flex:1">${v.eggs}/${v.cap} eggs${feathers} ${state}<div class="dim fs-xs">Eggs bake well at the hearth; a feather turns up in the straw for every ${FEATHER_EGGS} eggs.${v.run ? ' The hen run keeps them busy.' : ''} Teaches Cultivation.</div></div><button id="hs-eggs" ${v.eggs || v.feathers ? '' : 'disabled'}>Collect eggs</button></div>`;
 }
 
 /** Adventurers × map 8: guests at the stall who would barter with the player standing by. */
@@ -290,10 +344,11 @@ export function homesteadHtml(g: Game): string {
     ['store', `${STRUCT.storehouse.icon} Storehouse`, lv('storehouse') > 0],
     ['trophies', `${STRUCT.trophywall.icon} Trophies`, lv('trophywall') > 0],
     ['curios', '🔮 Curio shelf', lv('trophywall') > 0],
+    ['decor', '🌼 Decorate', true],
   ];
   if (!tabs.find((t) => t[0] === tab)![2]) tab = 'build';
   const bar = tabs.map(([id, label, on]) => `<button data-hstab="${id}" class="${tab === id ? 'on' : ''}" ${on ? '' : 'disabled'}>${label}</button>`).join(' ');
-  const body = tab === 'garden' ? gardenHtml(g) : tab === 'smoke' ? smokeHtml(g) : tab === 'store' ? storeHtml(g) : tab === 'trophies' ? trophyHtml(g) : tab === 'curios' ? curiosHtml(g) : buildHtml(g);
+  const body = tab === 'garden' ? gardenHtml(g) : tab === 'smoke' ? smokeHtml(g) : tab === 'store' ? storeHtml(g) : tab === 'trophies' ? trophyHtml(g) : tab === 'curios' ? curiosHtml(g) : tab === 'decor' ? decorHtml(g) : buildHtml(g);
   return `<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:8px">${bar}</div>${body}`;
 }
 
@@ -332,4 +387,8 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
   el.querySelectorAll<HTMLElement>('[data-take]').forEach((b) => (b.onclick = () => (takeMat(g, b.dataset.take!, b.dataset.n ? +b.dataset.n : Infinity), refresh())));
   el.querySelectorAll<HTMLElement>('[data-shelf]').forEach((b) => (b.onclick = () => (setOnShelf(g, b.dataset.shelf!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-unshelf]').forEach((b) => (b.onclick = () => (takeFromShelf(g, b.dataset.unshelf!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-upgrade]').forEach((b) => (b.onclick = () => (buildUpgrade(g, b.dataset.upgrade as UpgradeId), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-decpad]').forEach((b) => (b.onclick = () => ((pad = +b.dataset.decpad!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-decor]').forEach((b) => (b.onclick = () => (placeDecor(g, b.dataset.decor!, pad), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-decmove]').forEach((b) => (b.onclick = () => (moveDecor(g, pad, +b.dataset.decmove!) && (pad = +b.dataset.decmove!), refresh())));
 }

@@ -158,8 +158,9 @@ const MAT_IDS = MATERIALS.map((m) => m.id);
  * old-realm ruins' relic and what is brewed from it, ruins.ts) stay out, so adding them leaves every realm's sim streams as they were.
  */
 // (Gathering 2's curios too: they come from harvests on their own stream, and only collectors bid for them, lore.ts)
-// (Homestead 3's honey, wax and honeycake too: only the player's croft hive makes them, homestead.ts)
-const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', ...STONE_IDS]);
+// (Homestead 3's honey, wax and honeycake too: only the player's croft hive makes them, homestead.ts; Homestead 5's
+// feathers and the draught steeped from them likewise come only from the croft's coop)
+const NO_ROLL = new Set(['ruin_relic', 'pot_graven', ...CURIO_IDS, 'honeycomb', 'beeswax', 'food_honeycake', 'croft_egg', 'food_hearthbake', 'hen_feather', 'pot_featherlight', ...STONE_IDS]);
 const ROLL_MATS = MATERIALS.filter((m) => !NO_ROLL.has(m.id));
 /** Perf 4c: at most this many crafts of one material recipe per pick in the offline crafting loop. */
 export const CRAFT_BATCH = 4;

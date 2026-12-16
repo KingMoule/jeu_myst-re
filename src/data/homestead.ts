@@ -254,8 +254,8 @@ export const HIVE_CAP = 12;
 /** Cultivation xp per comb taken, and the chance each comb also gives a lump of beeswax. */
 export const HIVE_XP = 30;
 export const HIVE_WAX = 0.35;
-/** The goods the gate stall takes besides the crops. */
-export const STALL_EXTRA = ['honeycomb', 'croft_egg'];
+/** The goods the gate stall takes besides the crops (Homestead 5: the coop's feathers too). */
+export const STALL_EXTRA = ['honeycomb', 'croft_egg', 'hen_feather'];
 
 /** Trading Post notices of real stall sales ({p} the player, {who} the buyer, {crop}, {n}, {gold}). */
 export const POST_LINES = {
@@ -329,3 +329,155 @@ export const STALL_BARTER_BOUGHT_LINES = [
   "Took {q} {mat} off {p} at the gate stall for {gold}g. Saves me the walk to the post.",
   "{p} had {mat} going at the croft gate. {q} for {gold}g, fair enough.",
 ];
+
+// ------------------------------------------------------------------ Homestead 5: feathers, croft upgrades, decorations
+
+/**
+ * The coop's by-product: for every FEATHER_EGGS eggs laid, the hens leave a Hen Feather in the straw (over real time,
+ * offline too, with the eggs: none while the straw is full), no more than FEATHER_CAP waiting. Taken with the eggs.
+ */
+export const FEATHER_EGGS = 2;
+export const FEATHER_CAP = 12;
+
+/**
+ * Croft upgrades: built once each, in place, a real gold and material sink. Ids are saved (`HomesteadSave.up`): add,
+ * never rename. `spot`: where it stands, in tiles from the fence's top-left corner (a walkable yard tile).
+ */
+export type UpgradeId = 'henrun' | 'cistern';
+export interface UpgradeDef {
+  id: UpgradeId;
+  name: string;
+  icon: string;
+  blurb: string;
+  /** One line: what it does. */
+  does: string;
+  gold: number;
+  mats: { id: string; qty: number }[];
+  /** Cultivation level it needs. */
+  level: number;
+  /** What must stand at the croft first. */
+  needs?: 'coop';
+  spot: { x: number; y: number };
+}
+export const UPGRADES: UpgradeDef[] = [
+  {
+    id: 'henrun',
+    name: 'Hen Run',
+    icon: '🐓',
+    blurb: 'A wattle run beside the coop, and three more hens tempted in to fill it.',
+    does: 'The hens lay half again as fast, and the straw holds 16 eggs.',
+    gold: 1200,
+    mats: [{ id: 'plank_oak', qty: 14 }, { id: 'bar_iron', qty: 3 }, { id: 'crop_hearthroot', qty: 12 }],
+    level: 15,
+    needs: 'coop',
+    spot: { x: 7, y: 3 },
+  },
+  {
+    id: 'cistern',
+    name: 'Rain Cistern',
+    icon: '💧',
+    blurb: 'A dressed-stone cistern in the nook between the shed and the cottage, catching the rain off both roofs for the beds.',
+    does: 'Beds sown from now on ripen a quarter sooner.',
+    gold: 1500,
+    mats: [{ id: 'blk_field', qty: 12 }, { id: 'bar_iron', qty: 4 }, { id: 'plank_oak', qty: 6 }],
+    level: 12,
+    spot: { x: 3, y: 1 },
+  },
+];
+export const UPGRADE: Record<UpgradeId, UpgradeDef> = Object.fromEntries(UPGRADES.map((u) => [u.id, u])) as Record<UpgradeId, UpgradeDef>;
+/** Hen Run: eggs come this many times as fast, and the straw holds this many. */
+export const HENRUN_RATE = 1.5;
+export const HENRUN_CAP = 16;
+/** Rain Cistern: a bed sown with it starts this share of the way grown (it ripens that much sooner). */
+export const CISTERN_HEAD = 0.25;
+
+/**
+ * Decorations: small things the player builds on the croft's decoration spots (DECOR_PADS) for gold and goods (sinks).
+ * Each kind brings charm (kinds count once however many stand): friends call more often, passers-by stop at the gate
+ * stall more readily. Ids are saved (`HomesteadSave.decor`): add, never rename.
+ */
+export interface DecorDef {
+  id: string;
+  name: string;
+  icon: string;
+  blurb: string;
+  gold: number;
+  mats: { id: string; qty: number }[];
+  charm: number;
+  /** What a visitor or a passer-by says about it ({p} the player, {d} its name). */
+  lines: string[];
+}
+export const DECORS: DecorDef[] = [
+  {
+    id: 'tub',
+    name: 'Dawnpetal Tub',
+    icon: '🌼',
+    blurb: 'Half an old barrel filled with loam and planted thick with dawnpetals.',
+    gold: 90,
+    mats: [{ id: 'plank_pine', qty: 4 }, { id: 'herb_dawnpetal', qty: 6 }],
+    charm: 1,
+    lines: ["{p}'s {d} is in full bloom. They all opened when I walked past. I'll take that personally.", 'Someone at Thistledown planted a {d}. Small thing, but the whole yard looks kinder for it.'],
+  },
+  {
+    id: 'warden',
+    name: 'Rag Warden',
+    icon: '🌾',
+    blurb: 'A scarecrow of sacking on a split pole, a crest of hen feathers stuck in its hat.',
+    gold: 160,
+    mats: [{ id: 'plank_pine', qty: 6 }, { id: 'hide', qty: 3 }, { id: 'hen_feather', qty: 6 }],
+    charm: 2,
+    lines: ["Nearly said good morning to {p}'s {d}. The feathers in its hat had me fooled.", "The crows give {p}'s croft a wide berth now. That {d} has a look about it."],
+  },
+  {
+    id: 'whirligig',
+    name: 'Feather Whirligig',
+    icon: '🍃',
+    blurb: 'A spinner on a tall pole, its four vanes fletched with hen feathers. It turns at the faintest breeze.',
+    gold: 140,
+    mats: [{ id: 'plank_pine', qty: 3 }, { id: 'bar_copper', qty: 2 }, { id: 'hen_feather', qty: 8 }],
+    charm: 2,
+    lines: ["You can tell which way the wind blows from the lane: {p}'s {d} never stops turning.", "Stood watching {p}'s {d} spin for longer than I'd like to admit."],
+  },
+  {
+    id: 'lantern',
+    name: 'Waxlight Post',
+    icon: '🏮',
+    blurb: 'An iron lantern on an oak post, a beeswax candle in it that burns clean all night.',
+    gold: 260,
+    mats: [{ id: 'plank_oak', qty: 4 }, { id: 'bar_iron', qty: 2 }, { id: 'beeswax', qty: 4 }],
+    charm: 2,
+    lines: ["{p} keeps a {d} lit at Thistledown. Good to see a light on the lane after dark.", "That {d} at {p}'s croft smells of honey when the candle's lit. Clever."],
+  },
+  {
+    id: 'basin',
+    name: 'Wren Basin',
+    icon: '🐦',
+    blurb: 'A dressed-stone bowl on a pedestal, kept full of rainwater. The wrens queue for it.',
+    gold: 320,
+    mats: [{ id: 'blk_field', qty: 6 }, { id: 'bar_copper', qty: 1 }],
+    charm: 3,
+    lines: ["Three wrens in {p}'s {d} at once, splashing like they'd paid for it.", "Stopped by {p}'s {d} for a drink. The birds looked offended."],
+  },
+];
+export const DECOR: Record<string, DecorDef> = Object.fromEntries(DECORS.map((d) => [d.id, d]));
+/**
+ * The croft's decoration spots (tiles from the fence's top-left corner; walkable ground the visitors keep off). Index =
+ * spot id (saved): add only. The last stands outside the fence, beside the gate, where everyone on the lane sees it.
+ */
+export const DECOR_PADS: { x: number; y: number; name: string }[] = [
+  { x: 5, y: 3, name: 'by the cottage door' },
+  { x: 3, y: 4, name: 'by the trophy wall' },
+  { x: 5, y: 5, name: 'inside the gate' },
+  { x: 2, y: 7, name: 'outside the gate' },
+];
+/** Charm: each point makes friends call this much more often (the realm's coarse visits too) and the stall's passers-by this much likelier to stop. */
+export const CHARM_VISIT = 0.07;
+export const CHARM_STALL = 0.03;
+/** Live: realm seconds between two passers-by looking the decorations over, and how near the gate (tiles) they pass. */
+export const ADMIRE_GAP: [number, number] = [70, 160];
+export const ADMIRE_REACH = 9;
+/** Offline: one passer-by stops to admire per this many world seconds (counted, told on return). */
+export const ADMIRE_COARSE_EVERY = 1800;
+export const ADMIRE_AWAY = 'While you were away, passers-by on the lane stopped {n} time{s} to admire the croft.';
+/** Said (system chat) when a decoration is set up ({d} its name, {where} the spot). */
+export const DECOR_PLACED = 'You set up the {d} {where} at Thistledown Croft.';

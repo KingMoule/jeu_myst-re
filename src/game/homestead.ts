@@ -1,6 +1,24 @@
 import { RNG } from '../core/rng';
 import { BOONS, MAT } from '../data/items';
 import {
+  ADMIRE_AWAY,
+  ADMIRE_COARSE_EVERY,
+  ADMIRE_GAP,
+  ADMIRE_REACH,
+  CHARM_STALL,
+  CHARM_VISIT,
+  CISTERN_HEAD,
+  DECOR,
+  DECOR_PADS,
+  DECOR_PLACED,
+  FEATHER_CAP,
+  FEATHER_EGGS,
+  HENRUN_CAP,
+  HENRUN_RATE,
+  UPGRADE,
+  UPGRADES,
+  type DecorDef,
+  type UpgradeId,
   CLAIM_COST,
   CLAIM_LORE,
   CROFT_NAME,
@@ -136,10 +154,19 @@ export interface HomesteadSave {
   honey?: number;
   /** Homestead 3 (optional): friends who stayed the night by the hearth. */
   guests?: number;
-  /** Homestead 4 (optional): the hen coop, once built: eggs waiting and the real time (ms) the current one started. */
-  coop?: { at: number; eggs: number };
+  /**
+   * Homestead 4 (optional): the hen coop, once built: eggs waiting and the real time (ms) the current one started.
+   * Homestead 5 (optional inside it): feathers waiting in the straw, and `odd` an egg laid since the last feather.
+   */
+  coop?: { at: number; eggs: number; feathers?: number; odd?: number };
   /** Homestead 4 (optional): eggs collected from the coop all told. */
   eggs?: number;
+  /** Homestead 5 (optional): the croft upgrades built (UPGRADES ids, once each). */
+  up?: UpgradeId[];
+  /** Homestead 5 (optional): the decoration on each spot (index = DECOR_PADS index; null or absent: bare). */
+  decor?: (string | null)[];
+  /** Homestead 5 (optional): times passers-by stopped to admire the croft (live and, counted, while away). */
+  admired?: number;
 }
 
 /** Seconds a visitor has to walk home down the croft lane before the visit simply ends. */
@@ -229,13 +256,34 @@ export function ensureHomestead(s: GameState): HomesteadSave | undefined {
   }
   if (h.honey !== undefined) h.honey = fin(h.honey) && h.honey > 0 ? Math.floor(h.honey) : 0;
   if (h.guests !== undefined) h.guests = fin(h.guests) && h.guests > 0 ? Math.floor(h.guests) : 0;
+  // Homestead 5 (all optional): the upgrades first (the hen run sets the coop's cap)
+  if (h.up !== undefined) {
+    const raw: unknown[] = Array.isArray(h.up) ? h.up : [];
+    h.up = UPGRADES.map((u) => u.id).filter((id) => raw.includes(id));
+    if (!h.up.length) delete h.up;
+  }
+  if (h.decor !== undefined) {
+    if (!Array.isArray(h.decor)) delete h.decor;
+    else {
+      h.decor = h.decor.slice(0, DECOR_PADS.length).map((d) => (typeof d === 'string' && DECOR[d] ? d : null));
+      if (!h.decor.some((d) => d)) delete h.decor;
+    }
+  }
+  if (h.admired !== undefined) h.admired = fin(h.admired) && h.admired > 0 ? Math.floor(h.admired) : 0;
   // Homestead 4 (all optional)
   if (h.coop !== undefined) {
     const co = h.coop;
     if (!co || typeof co !== 'object' || !fin(co.at) || !fin(co.eggs)) delete h.coop;
     else {
-      co.eggs = Math.max(0, Math.min(COOP_CAP, Math.floor(co.eggs)));
+      co.eggs = Math.max(0, Math.min(coopCap(h), Math.floor(co.eggs)));
       if (co.at > Date.now() + 86400_000) co.at = Date.now();
+      // Homestead 5's feathers (optional: absent on older coops)
+      if (co.feathers !== undefined) {
+        if (fin(co.feathers) && co.feathers >= 1) co.feathers = Math.min(FEATHER_CAP, Math.floor(co.feathers));
+        else delete co.feathers;
+      }
+      if (co.odd !== undefined && !(fin(co.odd) && co.odd >= 1 && co.odd < FEATHER_EGGS)) delete co.odd;
+      else if (co.odd !== undefined) co.odd = Math.floor(co.odd);
     }
   }
   if (h.eggs !== undefined) h.eggs = fin(h.eggs) && h.eggs > 0 ? Math.floor(h.eggs) : 0;
@@ -676,6 +724,11 @@ interface HomeRuntime {
   /** Adventurers × map 9: seed swaps made at the stall while the player was away (told at the first live tick back). */
   awaySwaps?: { times: number; seed: number };
   guest?: { id: string; until: number };
+  /** Homestead 5: the next live look at the decorations by a passer-by (world time), offline seconds banked toward the
+   * next counted one, and admirers counted while away (told at the first live tick back). */
+  admireAt: number;
+  admireCoarse: number;
+  awayAdmired?: number;
   nextAt: number;
   nextChatAt: number;
   /** Visitors who already looked round this visit; those walking home down the croft lane (Adventurers × map 6). */
@@ -692,7 +745,7 @@ const RUNTIME = new WeakMap<Game, HomeRuntime>();
 export function homeRuntime(g: Game): HomeRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x40e57d) >>> 0), nextAt: g.now + 90, stallAt: g.now + 20, stallCoarse: 0, postAt: 0, nextChatAt: 0, done: new Set(), leaving: new Set(), coarse: 0, sent: 0, arrivals: 0, gifts: 0 };
+    rt = { r: new RNG((Math.floor(g.s.time) ^ 0x40e57d) >>> 0), nextAt: g.now + 90, stallAt: g.now + 20, stallCoarse: 0, admireAt: g.now + 40, admireCoarse: 0, postAt: 0, nextChatAt: 0, done: new Set(), leaving: new Set(), coarse: 0, sent: 0, arrivals: 0, gifts: 0 };
     RUNTIME.set(g, rt);
   }
   return rt;
@@ -707,6 +760,8 @@ function yardTile(g: Game, c: CroftSite, r: RNG): [number, number] | null {
     if (GARDEN_BEDS.some((b) => b.x === x - c.bx && b.y === y - c.by)) continue;
     if (HIVE_SPOT.x === x - c.bx && HIVE_SPOT.y === y - c.by) continue;
     if (COOP_SPOT.x === x - c.bx && COOP_SPOT.y === y - c.by) continue;
+    // Homestead 5: nor stand on the decorations' spots or the upgrades
+    if (offLimits(x - c.bx, y - c.by)) continue;
     if (g.world.walkable(x, y)) return [x, y];
   }
   return null;
@@ -721,11 +776,13 @@ export function homesteadSimTick(g: Game) {
   if (!c || g.sim.isQuiet || !g.s.homestead) return;
   stallTick(g, c);
   awayReport(g);
+  admireTick(g, c);
   if (!homeLevel(g.s)) return;
   const rt = homeRuntime(g);
   guestTick(g, rt);
   if (g.now < rt.nextAt) return;
-  rt.nextAt = g.now + rt.r.range(VISIT_GAP[0], VISIT_GAP[1]);
+  // Homestead 5: a charming croft draws its friends out more often
+  rt.nextAt = g.now + rt.r.range(VISIT_GAP[0], VISIT_GAP[1]) / charmVisitMul(g.s.homestead);
   const cand: { a: AgentState; w: number }[] = [];
   for (const a of g.s.agents) {
     if (!a.online || a.hp <= 0 || a.task.kind !== 'idle' || !g.world.inTown(a.x, a.y) || !free(g, a)) continue;
@@ -787,6 +844,12 @@ export function visitLine(g: Game, r: RNG): string | null {
   if (mounts.length) {
     const tr = mounts[Math.floor(r.next() * mounts.length)];
     opts.push(...HOME_LINES.trophywall.map((t) => fill(t, { p, s: name('trophywall'), t: tr.name, n: mounts.length })));
+  }
+  // Homestead 5: the decorations standing at the croft
+  const dec = placedDecor(h);
+  if (dec.length) {
+    const d = dec[Math.floor(r.next() * dec.length)];
+    opts.push(...d.lines.map((t) => fill(t, { p, d: d.name })));
   }
   const shelf = h.lv.trophywall ? h.shelf ?? [] : [];
   if (shelf.length) {
@@ -887,9 +950,11 @@ export function homeDoing(g: Game, a: AgentState): string | null {
 export function homesteadCoarse(g: Game, step: number) {
   if (!g.world.croft || !g.s.homestead) return;
   stallCoarse(g, step);
+  admireCoarse(g, step);
   if (!homeLevel(g.s)) return;
   const rt = homeRuntime(g);
-  rt.coarse += step;
+  // Homestead 5: charm brings friends by more often while the player is away too
+  rt.coarse += step * charmVisitMul(g.s.homestead);
   if (rt.coarse < COARSE_VISIT_EVERY) return;
   const n = Math.floor(rt.coarse / COARSE_VISIT_EVERY);
   rt.coarse -= n * COARSE_VISIT_EVERY;
@@ -944,7 +1009,8 @@ export function sowBed(g: Game, i: number, seedId: string, nowMs = g.wallClock()
   settleCoop(h, nowMs);
   takeForBuild(g, seedId, 1);
   while (beds.length <= i) beds.push(null);
-  beds[i] = { crop: c.id, at: sownAt(g, c, nowMs) };
+  // Homestead 5: with the rain cistern a bed starts a quarter of the way grown
+  beds[i] = { crop: c.id, at: sownAt(g, c, nowMs) - (hasUpgrade(h, 'cistern') ? CISTERN_HEAD * c.grow * 1000 : 0) };
   g.addXp('cultivation', Math.round(c.xp * 0.1));
   g.emit('inv');
   g.emit('homestead');
@@ -1110,7 +1176,8 @@ function stallTick(g: Game, c: CroftSite) {
   const gx = c.gx + 0.5;
   const gy = c.gy + 1;
   const cand = g.s.agents.filter((a) => a.online && a.task.kind !== 'fight' && a.task.kind !== 'rift' && Math.hypot(a.x - gx, a.y - gy) <= STALL_REACH && stallWants(a, st));
-  if (!cand.length || !rt.r.chance(0.6)) return;
+  // Homestead 5: a charming croft makes passers-by likelier to stop
+  if (!cand.length || !rt.r.chance(Math.min(0.9, 0.6 + CHARM_STALL * croftCharm(g.s.homestead)))) return;
   stallSale(g, cand[Math.floor(rt.r.next() * cand.length)], rt.r, true);
 }
 
@@ -1145,6 +1212,11 @@ function postNotice(g: Game, rt: HomeRuntime, a: AgentState, id: string, n: numb
 /** Back from away: what the stall sold meanwhile (real coarse sales), told once. */
 function awayReport(g: Game) {
   const rt = homeRuntime(g);
+  const ad = rt.awayAdmired;
+  if (ad !== undefined) {
+    rt.awayAdmired = undefined;
+    if (ad > 0) g.system(fill(ADMIRE_AWAY, { n: ad, s: ad === 1 ? '' : 's' }), '#e8d8a8');
+  }
   const sw = rt.awaySwaps;
   if (sw) {
     rt.awaySwaps = undefined;
@@ -1306,37 +1378,54 @@ export function takeHoney(g: Game, nowMs = g.wallClock()): number {
 
 // ------------------------------------------------------------------ Homestead 4: the hen coop
 
-/** Real seconds the hens take per egg with this many beds sown. */
-export const coopSecs = (beds: number): number => COOP_SECS / (1 + COOP_PECK * beds);
+/** Real seconds the hens take per egg with this many beds sown (Homestead 5: faster with the hen run). */
+export const coopSecs = (beds: number, run = false): number => COOP_SECS / (1 + COOP_PECK * beds) / (run ? HENRUN_RATE : 1);
+/** Eggs the straw holds (more with the hen run). */
+export const coopCap = (h: HomesteadSave): number => (h.up?.includes('henrun') ? HENRUN_CAP : COOP_CAP);
 
-/** Move the eggs laid by real time `nowMs` into the straw (pure on the save). The hens stop while it is full. */
+/**
+ * Move the eggs laid by real time `nowMs` into the straw (pure on the save). The hens stop while it is full.
+ * Homestead 5: every FEATHER_EGGS eggs laid leave a feather in the straw too (up to FEATHER_CAP).
+ */
 export function settleCoop(h: HomesteadSave, nowMs: number) {
   const co = h.coop;
   if (!co) return;
-  if (nowMs < co.at || co.eggs >= COOP_CAP) return void (co.at = nowMs);
-  const per = coopSecs(sownBeds(h)) * 1000;
-  const k = Math.min(COOP_CAP - co.eggs, Math.floor((nowMs - co.at) / per));
+  const cap = coopCap(h);
+  if (nowMs < co.at || co.eggs >= cap) return void (co.at = nowMs);
+  const per = coopSecs(sownBeds(h), !!h.up?.includes('henrun')) * 1000;
+  const k = Math.min(cap - co.eggs, Math.floor((nowMs - co.at) / per));
   if (k <= 0) return;
   co.eggs += k;
-  co.at = co.eggs >= COOP_CAP ? nowMs : co.at + k * per;
+  co.at = co.eggs >= cap ? nowMs : co.at + k * per;
+  const laid = (co.odd ?? 0) + k;
+  const f = Math.floor(laid / FEATHER_EGGS);
+  if (laid % FEATHER_EGGS) co.odd = laid % FEATHER_EGGS;
+  else delete co.odd;
+  if (f > 0) co.feathers = Math.min(FEATHER_CAP, (co.feathers ?? 0) + f);
 }
 
 export interface CoopView {
   eggs: number;
   cap: number;
+  /** Homestead 5: feathers waiting in the straw. */
+  feathers: number;
   /** Seconds to the next egg (0 when full), and per egg now. */
   nextIn: number;
   secs: number;
   beds: number;
+  /** Homestead 5: the hen run is built. */
+  run: boolean;
 }
 
 export function coopView(g: Game, nowMs = g.wallClock()): CoopView | null {
   const h = g.s.homestead;
   if (!h?.coop) return null;
   settleCoop(h, nowMs);
-  const secs = coopSecs(sownBeds(h));
-  const full = h.coop.eggs >= COOP_CAP;
-  return { eggs: h.coop.eggs, cap: COOP_CAP, secs, beds: sownBeds(h), nextIn: full ? 0 : Math.max(0, secs - (nowMs - h.coop.at) / 1000) };
+  const run = !!h.up?.includes('henrun');
+  const secs = coopSecs(sownBeds(h), run);
+  const cap = coopCap(h);
+  const full = h.coop.eggs >= cap;
+  return { eggs: h.coop.eggs, cap, feathers: h.coop.feathers ?? 0, secs, beds: sownBeds(h), run, nextIn: full ? 0 : Math.max(0, secs - (nowMs - h.coop.at) / 1000) };
 }
 
 /** Why the coop can't be built now ('' when it can). */
@@ -1384,22 +1473,205 @@ export function collectEggs(g: Game, nowMs = g.wallClock()): number {
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), 0);
   settleCoop(h, nowMs);
   const co = h.coop;
-  if (!co.eggs) return (g.toast('Nothing in the straw yet.', '#cccccc'), 0);
-  const wasFull = co.eggs >= COOP_CAP;
+  if (!co.eggs && !co.feathers) return (g.toast('Nothing in the straw yet.', '#cccccc'), 0);
+  const wasFull = co.eggs >= coopCap(h);
   const left = addMat(g.p.inv, 'croft_egg', co.eggs);
   const n = co.eggs - left;
-  if (n <= 0) return (g.toast('Your bags are full!', '#ff7070'), 0);
+  // Homestead 5: the feathers in the straw come too
+  const fl = co.feathers ? addMat(g.p.inv, 'hen_feather', co.feathers) : 0;
+  const nf = (co.feathers ?? 0) - fl;
+  if (n <= 0 && nf <= 0) return (g.toast('Your bags are full!', '#ff7070'), 0);
   co.eggs = left;
+  if (fl > 0) co.feathers = fl;
+  else delete co.feathers;
   // a full coop restarts its clock now; otherwise the egg on the way keeps its time
-  if (wasFull) co.at = nowMs;
+  if (wasFull && n > 0) co.at = nowMs;
   h.eggs = (h.eggs ?? 0) + n;
-  g.p.stats.gathered += n;
-  g.addXp('cultivation', n * COOP_XP);
+  g.p.stats.gathered += n + nf;
+  if (n > 0) g.addXp('cultivation', n * COOP_XP);
   const c = croftOf(g);
-  if (c) g.float(c.bx + COOP_SPOT.x + 0.5, c.by + COOP_SPOT.y - 0.4, `+${n} egg${n === 1 ? '' : 's'}`, MAT.croft_egg.color);
+  if (c) g.float(c.bx + COOP_SPOT.x + 0.5, c.by + COOP_SPOT.y - 0.4, `${n ? `+${n} egg${n === 1 ? '' : 's'}` : ''}${n && nf ? ' ' : ''}${nf ? `+${nf} feather${nf === 1 ? '' : 's'}` : ''}`, MAT.croft_egg.color);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('homestead');
   g.checkGoals();
   return n;
+}
+
+// ------------------------------------------------------------------ Homestead 5: croft upgrades
+
+/** Is this upgrade built at the croft? */
+export const hasUpgrade = (h: HomesteadSave | undefined, id: UpgradeId): boolean => !!h?.up?.includes(id);
+
+/** Why an upgrade can't be built now ('' when it can). */
+export function upgradeBlock(g: Game, id: UpgradeId): string {
+  const h = g.s.homestead;
+  const u = UPGRADE[id];
+  if (!h) return 'Claim the croft first.';
+  if (!u) return 'Unknown.';
+  if (hasUpgrade(h, id)) return 'Built.';
+  if (u.needs === 'coop' && !h.coop) return 'Build the hen coop first.';
+  if (g.level('cultivation') < u.level) return `Needs Cultivation ${u.level}.`;
+  if (g.p.gold < u.gold) return `Needs ${u.gold} gold.`;
+  const short = u.mats.find((m) => haveForBuild(g, m.id) < m.qty);
+  if (short) return `Needs ${short.qty} ${MAT[short.id].name}.`;
+  return '';
+}
+
+/** Build an upgrade in place (gold and materials spent: sinks). The coop settles at the old pace first. */
+export function buildUpgrade(g: Game, id: UpgradeId, nowMs = g.wallClock()): boolean {
+  const h = g.s.homestead;
+  const u = UPGRADE[id];
+  if (!h || !u) return false;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
+  const why = upgradeBlock(g, id);
+  if (why) return (g.toast(why, '#ff8080'), false);
+  if (id === 'henrun') settleCoop(h, nowMs);
+  g.p.gold -= u.gold;
+  g.ledger('out', 'homestead', u.gold);
+  for (const m of u.mats) takeForBuild(g, m.id, m.qty);
+  h.up = UPGRADES.map((x) => x.id).filter((x) => x === id || h.up?.includes(x));
+  const c = croftOf(g);
+  if (c) {
+    g.addFx('levelup', c.bx + u.spot.x + 0.5, c.by + u.spot.y + 0.5);
+    g.float(c.bx + u.spot.x + 0.5, c.by + u.spot.y - 0.6, `${u.name}!`, '#ffcf6a', true);
+  }
+  g.system(`You build the ${u.name} at ${CROFT_NAME}. ${u.does}`, '#e8d8a8');
+  g.toast(`${u.name} built!`, '#ffcf6a');
+  g.emit('sfx', 'levelup');
+  g.emit('gold');
+  g.emit('inv');
+  g.emit('homestead');
+  g.checkGoals();
+  return true;
+}
+
+// ------------------------------------------------------------------ Homestead 5: decorations and charm
+
+/** The decorations standing at the croft, by spot (null: bare). */
+export function decorSpots(h: HomesteadSave | undefined): (DecorDef | null)[] {
+  return DECOR_PADS.map((_, i) => {
+    const id = h?.decor?.[i];
+    return id ? DECOR[id] ?? null : null;
+  });
+}
+/** Each kind of decoration standing, once. */
+export function placedDecor(h: HomesteadSave | undefined): DecorDef[] {
+  const out: DecorDef[] = [];
+  for (const id of h?.decor ?? []) if (id && DECOR[id] && !out.includes(DECOR[id])) out.push(DECOR[id]);
+  return out;
+}
+/** The croft's charm: each kind of decoration standing counts once. */
+export function croftCharm(h: HomesteadSave | undefined): number {
+  let n = 0;
+  for (const d of placedDecor(h)) n += d.charm;
+  return n;
+}
+/** How much more often friends call (1 with no charm). */
+export const charmVisitMul = (h: HomesteadSave | undefined): number => 1 + CHARM_VISIT * croftCharm(h);
+
+/** Yard tiles (from the fence's corner) visitors keep off: the decorations' spots and the upgrades. */
+const OFF_LIMITS = new Set([...DECOR_PADS.map((p) => p.x * 100 + p.y), ...UPGRADES.map((u) => u.spot.x * 100 + u.spot.y)]);
+const offLimits = (rx: number, ry: number): boolean => OFF_LIMITS.has(rx * 100 + ry);
+
+/** Why a decoration can't be set up on a spot now ('' when it can). */
+export function decorBlock(g: Game, id: string, pad: number): string {
+  const h = g.s.homestead;
+  const d = DECOR[id];
+  if (!h) return 'Claim the croft first.';
+  if (!d || pad < 0 || pad >= DECOR_PADS.length) return 'Unknown.';
+  if (h.decor?.[pad] === id) return 'It stands there already.';
+  if (g.p.gold < d.gold) return `Needs ${d.gold} gold.`;
+  const short = d.mats.find((m) => haveForBuild(g, m.id) < m.qty);
+  if (short) return `Needs ${short.qty} ${MAT[short.id].name}.`;
+  return '';
+}
+
+/**
+ * Build a decoration on a spot (gold and goods spent: sinks). A decoration already standing there is broken up for
+ * kindling (nothing comes back).
+ */
+export function placeDecor(g: Game, id: string, pad: number): boolean {
+  const h = g.s.homestead;
+  const d = DECOR[id];
+  if (!h || !d) return false;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
+  const why = decorBlock(g, id, pad);
+  if (why) return (g.toast(why, '#ff8080'), false);
+  g.p.gold -= d.gold;
+  g.ledger('out', 'homestead', d.gold);
+  for (const m of d.mats) takeForBuild(g, m.id, m.qty);
+  const list = (h.decor ??= []);
+  while (list.length < DECOR_PADS.length) list.push(null);
+  list[pad] = id;
+  const c = croftOf(g);
+  const sp = DECOR_PADS[pad];
+  if (c) {
+    g.addFx('levelup', c.bx + sp.x + 0.5, c.by + sp.y + 0.5);
+    g.float(c.bx + sp.x + 0.5, c.by + sp.y - 0.6, `${d.name}!`, '#ffcf6a', true);
+  }
+  g.system(fill(DECOR_PLACED, { d: d.name, where: sp.name }), '#e8d8a8');
+  g.emit('sfx', 'levelup');
+  g.emit('gold');
+  g.emit('inv');
+  g.emit('homestead');
+  g.checkGoals();
+  return true;
+}
+
+/** Swap what stands on two spots (free: carried across the yard). */
+export function moveDecor(g: Game, from: number, to: number): boolean {
+  const h = g.s.homestead;
+  if (!h?.decor || from === to || from < 0 || to < 0 || from >= DECOR_PADS.length || to >= DECOR_PADS.length || !h.decor[from]) return false;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
+  while (h.decor.length < DECOR_PADS.length) h.decor.push(null);
+  [h.decor[from], h.decor[to]] = [h.decor[to], h.decor[from]];
+  g.emit('homestead');
+  return true;
+}
+
+/**
+ * Live: now and then someone passing the croft's gate (on the lane, at the stall, on a grower's round) stops to look the
+ * decorations over and says so: a real passer-by, a decoration really standing. Counted on the save. One scan of the
+ * agents every ADMIRE_GAP realm seconds (cheap).
+ */
+function admireTick(g: Game, c: CroftSite) {
+  const h = g.s.homestead;
+  if (!h?.decor) return;
+  const rt = homeRuntime(g);
+  if (g.now < rt.admireAt) return;
+  rt.admireAt = g.now + rt.r.range(ADMIRE_GAP[0], ADMIRE_GAP[1]);
+  const dec = placedDecor(h);
+  if (!dec.length) return;
+  const gx = c.gx + 0.5;
+  const gy = c.gy + 1;
+  const R2 = ADMIRE_REACH * ADMIRE_REACH;
+  let pick: AgentState | null = null;
+  let seen = 0;
+  // reservoir pick: one passer-by among those near the gate, no array built
+  for (const a of g.s.agents) {
+    if (!a.online || a.hp <= 0 || a.task.kind === 'fight' || a.task.kind === 'rift' || a.task.ref === HOME_REF) continue;
+    const dx = a.x - gx;
+    const dy = a.y - gy;
+    if (dx * dx + dy * dy > R2) continue;
+    if (rt.r.next() * ++seen < 1) pick = a;
+  }
+  if (!pick || !rt.r.chance(0.5)) return;
+  const d = dec[Math.floor(rt.r.next() * dec.length)];
+  h.admired = (h.admired ?? 0) + 1;
+  say(g, rt, pick, fill(rt.r.pick(d.lines), { p: g.p.name, d: d.name }));
+  g.emit('homestead');
+}
+
+/** Offline: passers-by keep stopping to admire the decorations (counted only; told once on return). */
+function admireCoarse(g: Game, step: number) {
+  const h = g.s.homestead;
+  if (!h?.decor || !placedDecor(h).length) return;
+  const rt = homeRuntime(g);
+  rt.admireCoarse += step;
+  if (rt.admireCoarse < ADMIRE_COARSE_EVERY) return;
+  const n = Math.floor(rt.admireCoarse / ADMIRE_COARSE_EVERY);
+  rt.admireCoarse -= n * ADMIRE_COARSE_EVERY;
+  h.admired = (h.admired ?? 0) + n;
+  rt.awayAdmired = (rt.awayAdmired ?? 0) + n;
 }

@@ -1845,4 +1845,16 @@
   town hearth at night. Voice caps per kind, reused pan channels, nothing before the first gesture, fades in a hidden
   tab. Fix: the Sound toggle zeroes the master gain, so sounds already playing stop too.
 - tests/realm.test.ts (21, fake AudioContext). No sim change (simhash identical to main). QA: PASS.
+## v0.160.0 — 2026-12-16 — Content: Homestead 5, feathers, upgrades and decorations (local session, gameplay-programmer subagent)
+- Owner request: content at every stage of the game; this one serves the middle levels. The coop leaves a Hen Feather
+  per 2 eggs (cap 12, real time, offline too, collected with the eggs): a Featherlight Draught at the Alembic
+  (Alchemy 16, +20% gathering speed for 10 min), two decorations, and passers-by buy them at the gate stall at their
+  belief. Upgrades (built once): Hen Run (hens lay 1.5x, the straw holds 16) and Rain Cistern (beds ripen 25%
+  sooner), real gold and material sinks. Five decorations on four spots (relative to the croft's corner: they move
+  with the croft to any region), each kind adds charm once: friends visit more often, passers-by stop at the stall
+  more readily, and some stop to comment on a decoration really standing there (counted offline, one line on return).
+- Fix: the recipe lookup table was built before the Homestead 3 and 4 recipes were pushed, so honeycake, hearthroot
+  bake and beeswax salve could not be crafted; it is now built last.
+- Optional save fields repaired on load (no save bump). Simhash changed (the new recipe enters alchemists' recipe
+  lists). tests/homestead5.test.ts (15). QA: PASS (old saves, clock moved both ways, ledger sinks, shots 3D/2D/phone).
 
