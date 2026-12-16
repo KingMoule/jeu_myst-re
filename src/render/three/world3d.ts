@@ -55,6 +55,14 @@ const GROUND_RES = 2; // ground texture upscale: crisp tile art under linear fil
 export const RIPPLES = 128;
 /** Light pools (lanterns at night) drawn per frame as instanced quads; more than this in view are left out. */
 export const LIGHT_POOLS = 160;
+/** One look of light pool on the ground (`World3D.lightPool`): its instanced quads and how many are drawn this frame. */
+interface LightPools {
+  mesh: THREE.InstancedMesh;
+  alpha: THREE.InstancedBufferAttribute;
+  n: number;
+  /** Coloured per pool (a white disc times the colour). */
+  tinted: boolean;
+}
 /** The layer of what only the sun's shadow camera sees (the terrain's shadow casters). */
 const CASTER_LAYER = 1;
 
@@ -723,10 +731,9 @@ export class World3D {
   private m4 = new THREE.Matrix4();
   private m4b = new THREE.Matrix4();
   private q = new THREE.Quaternion();
-  /** Light pools on the ground this frame (`lightPool`): one instanced draw instead of painting the ground layer. */
-  private poolMesh: THREE.InstancedMesh | null = null;
-  private poolAlpha: THREE.InstancedBufferAttribute | null = null;
-  private poolN = 0;
+  /** Light pools on the ground this frame (`lightPool`), by look: one instanced draw each instead of painting the ground layer. */
+  private lightPools = new Map<HTMLCanvasElement, LightPools>();
+  private poolCols = new Map<string, THREE.Color>();
   private v = new THREE.Vector3();
   private sc = new THREE.Vector3();
   private col = new THREE.Color();
@@ -1718,22 +1725,30 @@ export class World3D {
    * ellipses (rows squeezed like the view), `a` its opacity; `disc` (the same canvas every call) is its look. Drawn
    * like a mark on the ground layer, but as one instanced quad: a busy night had a hundred lanterns painting the layer.
    */
-  lightPool(x: number, y: number, w: number, h: number, a: number, disc: HTMLCanvasElement) {
-    if (!this.poolMesh) this.makePools(disc);
-    if (this.poolN >= LIGHT_POOLS || a <= 0.005) return;
-    const i = this.poolN++;
+  lightPool(x: number, y: number, w: number, h: number, a: number, disc: HTMLCanvasElement, tint?: string) {
+    let p = this.lightPools.get(disc);
+    if (!p) this.lightPools.set(disc, (p = this.makePools(disc, tint !== undefined)));
+    if (p.n >= LIGHT_POOLS || a <= 0.005) return;
+    const i = p.n++;
     this.v.set(x, 0.03, y);
     this.sc.set(w, 1, h / Math.sin(PITCH));
     this.m4.compose(this.v, this.q, this.sc);
-    this.poolMesh!.setMatrixAt(i, this.m4);
-    (this.poolAlpha!.array as Float32Array)[i] = a;
+    p.mesh.setMatrixAt(i, this.m4);
+    (p.alpha.array as Float32Array)[i] = a;
+    if (p.tinted) {
+      // a white disc times the colour is the disc of that colour (`tint` is a hex colour, parsed once)
+      const t = tint ?? '#ffffff';
+      let c = this.poolCols.get(t);
+      if (!c) this.poolCols.set(t, (c = new THREE.Color(t)));
+      p.mesh.setColorAt(i, c);
+    }
   }
 
-  private makePools(disc: HTMLCanvasElement) {
+  private makePools(disc: HTMLCanvasElement, tinted: boolean): LightPools {
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    this.poolAlpha = new THREE.InstancedBufferAttribute(new Float32Array(LIGHT_POOLS), 1);
-    this.poolAlpha.setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('aPool', this.poolAlpha);
+    const alpha = new THREE.InstancedBufferAttribute(new Float32Array(LIGHT_POOLS), 1);
+    alpha.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aPool', alpha);
     const tex = new THREE.CanvasTexture(disc);
     tex.colorSpace = THREE.SRGBColorSpace;
     // like the ground layer: no fog, no tone mapping, under nothing but what stands on it
@@ -1746,27 +1761,34 @@ export class World3D {
         .replace('#include <common>', '#include <common>\nvarying float vPool;')
         .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vPool;');
     };
-    mat.customProgramCacheKey = () => 'light-pool';
+    mat.customProgramCacheKey = () => (tinted ? 'light-pool-tint' : 'light-pool');
     const m = new THREE.InstancedMesh(geo, mat, LIGHT_POOLS);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false;
     m.count = 0;
     m.visible = false;
     m.renderOrder = 2.1; // over the ground layer's marks, like the pools painted on it last
+    // tinted: the per-pool colour exists before the first draw, so the shader is built with it
+    if (tinted) {
+      m.setColorAt(0, new THREE.Color(1, 1, 1));
+      m.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+    }
     this.scene.add(still(m));
-    this.poolMesh = m;
+    return { mesh: m, alpha, n: 0, tinted };
   }
 
   private drawPools() {
-    const m = this.poolMesh;
-    if (!m) return;
-    m.visible = this.poolN > 0;
-    m.count = this.poolN;
-    if (this.poolN) {
-      m.instanceMatrix.needsUpdate = true;
-      this.poolAlpha!.needsUpdate = true;
+    for (const p of this.lightPools.values()) {
+      const m = p.mesh;
+      m.visible = p.n > 0;
+      m.count = p.n;
+      if (p.n) {
+        m.instanceMatrix.needsUpdate = true;
+        p.alpha.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
+      p.n = 0;
     }
-    this.poolN = 0;
   }
 
   private drawRipples() {
