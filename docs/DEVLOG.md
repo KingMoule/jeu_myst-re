@@ -1816,3 +1816,13 @@
   ("name · n/3", gold once finished) shows within 6 tiles; laying blocks raises a puff of stone dust (rate-limited, a
   bigger one on a finished course). Sites are derived in render (`render/workstages.ts`, cached per world): no save or
   world-gen change. tests/workstages.test.ts. Shots of every stage in 3D and 2D, mobile, no page errors. QA: PASS.
+## v0.159.0 — 2026-12-16 — Content: Adventurers × map 9, seed at the gate stall (cloud session, gameplay-programmer subagent)
+- Owner priority 4 (adventurers interacting with the game). Growers' seed swaps at the croft's gate stall now also
+  happen while you are away (same rules as live, `stallCoarse`; one line on return), and the stall keeps a tally
+  (`HomesteadSave.swapped`, optional, shown in the croft window). Growers at Cultivation 10+ sow the seed they saved
+  (one more crop from that row, one seed always kept for the stall), live and offline; the offline farm step also
+  saves seed now. Clicking someone looking over the stall holds them a little, walks you over and opens the barter
+  (`Game.clickAgent`; anyone else still opens their profile).
+- No version bump of the save (optional field, ensured; old-save test). Simhash changed (growers sow and save seed);
+  catch-up time unchanged. Test seeds moved for the dice shift: econ5 realm ..003, caravans guard-pay realm 1337.
+  tests/stallseed.test.ts. QA: PASS (two test-seed fixes).

@@ -71,8 +71,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.153.0 — Adventurers × map 8: seasoned growers save a few seeds from commons harvests (kept off the market)
   and swap them for gate-stall produce when the price suits (seed to the storehouse, no gold moves); stall guests and
   growers trade through the barter book while the player stands by ("Barter with…" in the croft window).
-- [ ] Adventurers × map 9: a coarse offline seed swap in `stallCoarse`; a stall swaps tally; growers sow saved seed;
-  clicking a stall looker opens the barter.
+- [x] v0.159.0 — Adventurers × map 9: offline seed swaps in `stallCoarse` (told on return), a stall swaps tally,
+  seasoned growers sow saved seed, clicking a stall looker walks you over and opens the barter.
+- [ ] Adventurers × map 10: a hover tint for stall lookers; growers ask the player for a seed kind they lack; measure
+  offline swap rates in balance.ts; the caravans guard-pay test floor scaled by the escort share (not seed-picked).
 - [ ] Seasons3 Sapgold run is bimodal (~0.4× or ~1.35× base) over pins: steadier seasonal demand.
 - [x] v0.63.0 — Monsters 2.0: pack/skittish/ambush behaviours, ~3 respawning camps per wild zone with leaders, caches,
   4 camp-only kinds; adventurer crews clear camps.
@@ -278,6 +280,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   up in slices behind the "Welcome back" bar instead of one frozen frame.
 - [x] v0.135.2 — HUD column: the goal card stacks under the minimap (the season line showed through no more), chat
   top fade, skills how-to as a list.
+- [ ] (critics) Phone HUD: collapse the 8-button menu to one Menu button on phones; an unlock hint on locked hotbar
+  slots; dim other adventurers' labels in a crowd and make the player's own name stand out.
+- [ ] (critics) First-visit intros: a one-line goal card and a plain-word subtitle on the panel the first time the
+  player nears a new station (Factor, Yard, Croft); place names in chat (Scorchwell) hint where they are.
+- [ ] (critics) The factor lane as a market signal: offline hauls scale with eligible haulers and a lane cap; a
+  Notice Board line when the drift passes 0.85 / 1.2; wounded adventurers near Scorchwell detour to the Steaming Well.
 - [ ] Phones: check 3D performance on a real phone (adaptive quality both ways) and pinch zoom.
 - [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).
 - [x] v0.47.0 — Name-tag declutter: priority placement, overlap fade, far labels dim.

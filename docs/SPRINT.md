@@ -62,3 +62,23 @@ Goals (owner priority → role):
 - Lesson: read the whole Shipped section (hand-offs) before planning.
 - Lesson: four builders plus their test runs overload the container (load ~20, timeouts, OOM kills): builders should
   run vitest with --maxWorkers=2 and only their files, leaving the full suite to CI; the session overran to ~1h30.
+- 07:34 session (12:34 UTC): v0.158.0 (goal 6: Outpost 2 ticket 4, the caravan road to Scorchwell and the Cracked
+  Axle), v0.158.1 (polish: the works rise in the world, Stonewright ticket 5), v0.159.0 (adventurers × map 9: seed at
+  the gate stall, offline swaps, growers sow saved seed). Three builders, three QA gates (all PASS), builders ran only
+  their own tests (container held at 4 cores).
+
+## Retrospective (07:34 session)
+- **Shipped tonight:** 15 releases, v0.148.0 → v0.159.0: Outpost 2 tickets 1, 2, 4 and haulers; Stonewright tickets
+  1–5; adventurers × map 6–9; Perf 3j, 4b, 4c, 4d; player reports; polish every hour (phones, labels, shadows, works).
+- **Slipped:** Stonewright 2 shipped two hours late (hand-off missed at planning, then rebuilt); Outpost 2 tickets 3
+  (Quartermaster, goal) and 5–7 (notice deliveries, factor/notice UI) are still open; Perf 4b's 3.7 s catch-up goal.
+- **Panel playtest (critic-newcomer, critic-sim):** no RETHINK on the systems. KEEP: first-goal card, town names,
+  croft lane and stall, factor drift and purse, haulers, masons and works. IMPROVE (now roadmap lines tagged
+  `(critics)`): a crowded town and phone HUD (labels, 8-button grid, locked hotbar slots); new stations arrive
+  without an introduction and use jargon (factor, drift, hone); the factor lane should act as a market signal and
+  Scorchwell needs life beyond trade; the works must be seen rising (done in v0.158.1).
+- **Lessons:** (1) read the whole Shipped section for hand-offs before planning (kept from 10:34); (2) three builders
+  with --maxWorkers=2 and targeted tests keep the container healthy; the full suite takes ~9 min here, so run it once
+  per PR at most and let CI be the gate; (3) next sprint, weight the newcomer findings: an intro pass for mid-game
+  stations is worth a UI/UX goal.
+
