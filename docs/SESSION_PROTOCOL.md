@@ -21,7 +21,8 @@ never-ending, save compatibility, immutable content IDs).
 5. Claim the slot: create your first branch, `git commit --allow-empty -m "chore: session start"`, push it now.
 
 ## 1. Orient (keep it short)
-- Read CLAUDE.md, docs/ROADMAP.md, the last 3 entries of docs/DEVLOG.md. `npm ci`, then `npm test`.
+- Read CLAUDE.md, docs/TEAM.md, docs/SPRINT.md, docs/ROADMAP.md, the last 3 entries of docs/DEVLOG.md. `npm ci`,
+  then `npm test`.
 - Look at the game: `npm run shot` (see "Visual QA") and Read a few of the PNGs. Note what looks broken, ugly or
   confusing: it feeds the Polish lane.
 - If main is red (tests, build or the last deploy run failed), fixing it is the first job.
@@ -29,7 +30,9 @@ never-ending, save compatibility, immutable content IDs).
 ## 2. Plan
 - SINGLE: the top unchecked roadmap item, or a more valuable fix/feature. If the latest docs/DEVLOG.md entry is not
   a `Polish:` entry, make this session's item a Polish item instead (so polish ships at least every other session).
-- NIGHT: pick 2-4 independent items that touch mostly different files, plus one QA item and one Polish item (below). Prefer meaningful
+- NIGHT: you are the Producer of the studio (docs/TEAM.md). Sprint planning if docs/SPRINT.md is not for tonight,
+  stand-up otherwise, retrospective at the 7:30 session. Pick this hour's squad from the board: 2-4 independent items
+  that touch mostly different files, plus one QA item and one Polish item (below). Prefer meaningful
   additions that make the game deeper and more fun (new systems, zones, skills, bosses, crafting tiers, events, richer
   simulated players, better feel/juice/UX) over tiny tweaks, but every PR must be complete and tested.
 - Nobody playtests the game but you: the QA item hunts bugs and regressions in recently merged code. It writes
@@ -78,16 +81,16 @@ ships. Two sessions doing the same item cost the owner's plan twice (it happened
 - First run in a fresh environment: if no Chromium is found, `npx playwright-core install --with-deps chromium`. If
   that is impossible here, carry on with tests only and say so in the DEVLOG entry.
 
-## 3. Subagents (NIGHT mode; optional in SINGLE)
-- Use the Agent tool to run subagents **in parallel** (send several Agent calls in one message). Give each its own
-  worktree: `git worktree add ../wt-<name> -b feat/<name> origin/main && (cd ../wt-<name> && npm ci)`.
-- A subagent knows only its brief. Include: the goal, the worktree path, files to touch and to avoid, the CLAUDE.md
-  rules (save compat + migrations, immutable content IDs, English text, original design, no runtime deps), the tests to
-  add, and: "run `npm test && npm run build` in your worktree, commit locally, do NOT push, do NOT edit package.json's
-  version, docs/ROADMAP.md or docs/DEVLOG.md; report what changed and a 3-line devlog note".
-- Useful roles: feature implementer (one per item), polisher (graphics/UI/UX, uses `npm run shot`), QA/bug hunter, economy balancer (`DIAG=1 npx vitest run
-  tests/diag.test.ts`), reviewer (reads a finished diff before you merge it and reports bugs).
-- You, the lead, own all remote git operations, version bumps, ROADMAP/DEVLOG, conflict resolution and merges.
+## 3. The team (NIGHT mode; optional in SINGLE)
+- The roles are defined in `.claude/agents/` and described in docs/TEAM.md (who owns what, the pipeline, the ticket
+  format, the squad size). Call each with the Agent tool and `subagent_type: "<role>"`; run builders **in parallel**
+  (several Agent calls in one message). If a role is not available as a subagent type, use a general-purpose agent and
+  start its prompt with "Read .claude/agents/<role>.md and act as that role."
+- Give each builder its own worktree: `git worktree add ../wt-<name> -b feat/<name> origin/main && (cd ../wt-<name> &&
+  npm ci)`. The ticket (docs/TEAM.md "A ticket") names it; the role definition already carries the studio rules.
+- Every branch passes a `qa-tester` review before it merges. Live-ops triages player reports when there are new ones.
+- You, the Producer, own all remote git operations, version bumps, ROADMAP/DEVLOG/SPRINT, conflict resolution,
+  merges, and any comment or closing on GitHub issues (spoiler-free: the reporter is the owner).
 
 ## 4. Heartbeat
 Push progress to at least one of your `feat/*` branches every 20 minutes or less (a WIP commit is fine; PRs are
@@ -116,5 +119,7 @@ deleted). A smaller finished feature beats a big half-done one.
 ## 7. Final message
 Last git action: push an empty `chore: session end` commit to your claim branch (or merge it in a PR whose last
 commit is that), so the next session's guard does not wait on you.
+
+Update docs/SPRINT.md with what shipped (in the PR of your last item, or a small docs PR).
 
 A short summary: versions shipped.
