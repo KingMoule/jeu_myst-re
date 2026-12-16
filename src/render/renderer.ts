@@ -693,6 +693,9 @@ export class Renderer implements Host3D {
   ground(cx: number, cy: number): HTMLCanvasElement {
     return this.buildChunk(cx, cy, true);
   }
+  overview(): HTMLCanvasElement {
+    return this.minimapBase;
+  }
   look(st: Station) {
     return lookOf(st);
   }
