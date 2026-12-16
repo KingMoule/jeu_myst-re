@@ -38,8 +38,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.144.2 — Perf 3i: adventurers' lantern light pools at night are one instanced quad batch in 3D (`lightPool`)
   instead of a scaled image painted on the ground-mark canvas each (~1.7% of a busy night frame, gone from the
   profile); same size, colours and blending.
-- [ ] Perf 3j: textW is still ~1.3% of a busy frame (widths could ride on the tag sprite); other `tintDisc` pools on the
-  ground layer could use `lightPool` too.
+- [x] v0.149.2 — Perf 3j: atlas name tags carry their text widths (textW gone from the busy profile; textW+flushLabels
+  9.25 → 8.29 ms/s in classic 2D at 4× throttle); loot-beam, projectile and heal-glow pools in 3D are tinted instanced
+  quads like the lanterns (`lightPool` tint) instead of ground-layer paint. Same look.
+- [ ] Perf 3k: profile 3D on a machine with a GPU (cloud containers render 3D in software); the mend channel's disc +
+  ring as batches; skip the ground-layer upload on frames with no ground marks (texSubImage2D ~3% of a busy 3D frame).
 - [ ] Population 4: cap ~200 once a 3D busy view with 160 online holds 60 fps on a mid laptop (spatial hash, Perf 3g).
   Measure it with `npm run prof -- --scene busy --cpu 4` (CDP 4× CPU throttle, ~a mid laptop): v0.121 gives 41.7 fps,
   render 18.3 ms, update 1.9 ms (102 online, quality 3). The render cost is spread thin (2D label overlay ~25%:
