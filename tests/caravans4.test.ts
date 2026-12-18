@@ -1,4 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+// The realm reads the wall clock (time of day, weather, season...): at some hours the factor's home listing came out
+// empty and this file failed depending on when it ran (2026-12-18). Pin the clock to a known hour.
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-18T12:00:00Z'));
+});
+afterAll(() => vi.useRealTimers());
 import { RNG } from '../src/core/rng';
 import { SCORCH_ID } from '../src/data/outpost';
 import {
