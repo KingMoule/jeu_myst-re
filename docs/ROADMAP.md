@@ -21,6 +21,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   adapter). `REALM_CAP` rises only when every budget passes.
 - [ ] Scale 4 (phase 0, technical-artist): crowd level of detail in 3D (distant adventurers simpler, no tag beyond a
   radius, capped label work per frame).
+- [ ] **qa-tester: flaky test 2** (seen 2026-12-18 by an engine-programmer, every run of one session; passed at 15:23
+  the same day on main): tests/caravans4.test.ts "caravan turn restocks the factor" got 0 orders listed. The game
+  reads the wall clock: pin the test's clock (time of day, day of week, season) so it cannot depend on when it runs.
 - [ ] **qa-tester: flaky test** (blocked the v0.159.1 hotfix deploy once, 2026-12-16 19:06 UTC; passed on re-run and
   locally): tests/attune2.test.ts "Steady Swing speeds up real harvests and Light Touch spares charges" got
   `expected 2 to be 1` on CI. Its stub `g.r.chance = (p) => p === 0.25` also says yes to any other 25 % roll in the
@@ -56,14 +59,25 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     forwarder (generic titles, `HMR1:` bodies, labels `player-report`/`server-report`, retries with backoff, 5 issues
     a day, duplicates dropped, long blocks continued in comments), server errors filed the same way without machine
     paths; the report form sends to the server in server mode; `scripts/report.ts` reads both kinds.
-  - [ ] S1.x guard (engine-programmer, small): a test on the `dist-server/` layout (entries at its root, shared chunks
+  - [x] v0.160.7 — S1.7 (engine-programmer): the supervisor (`server/run.ts`): the server as an IPC child, clean stop,
+    crash restarts with backoff (5 in 10 min: down), and the pull-based updater (`server/updater.ts`): bare clone,
+    `main` only, the deploy workflow's success on a push to `main` for the exact SHA, build into `releases/<sha>`,
+    stop + pre-update backup + switch + health check, rollback and bad SHAs, 3 releases kept, data format guard
+    (restore after a rollback). Fake CI only in test mode on a local origin. End to end on this PC with a local origin.
+  - [x] v0.160.7 — S1.8 (engine-programmer): `npm run server:setup` (Node 24+/Git checks, folders, config with relative
+    folders, admin key never printed, the supervisor copied, Windows task / systemd user unit / launchd agent, nothing
+    at boot without `--service`, next steps), `server/README.md` checklists (test PC, final machine, the move).
+  - [x] v0.160.7 — S1.x guard (engine-programmer, small): a test on the `dist-server/` layout (entries at its root, shared chunks
     named `[name]-[hash].js`, not under `assets/`): a Vite change there made the server look for the client in the
     wrong folder once (caught by hand in S1.2).
   - [ ] S1.x follow-ups (engine-programmer): compress the save upload (`CompressionStream`) or skip unchanged copies;
     after a 409, keep the losing local copy as a one-time backup (or offer a choice) instead of dropping it at the next
     load; make up a missed nightly backup at start; `server:move verify <backup>`; streaming export for big realm saves;
     file the disk-budget warning and error lines as server reports; at the launch wipe, clear server-mode local copies
-    so an old device does not upload itself again; the layout guard also covers the `datacli.js` and `admin.js` entries.
+    so an old device does not upload itself again; supervisor: notice a newer supervisor in the current release and
+    say so (it is refreshed by setup today), file a crash loop as a server report at the next start, roll back
+    automatically when a fresh release crash-loops within its first hour; a Windows check of the task XML with
+    `schtasks` on the final machine.
   - [ ] Producer with the owner (process only, at test time): the GitHub token file and the `server-report` label, one
     real report filed from the test PC.
 - [ ] **Realm 2.0 pre-production** (owner directions, docs/SERVER.md; may run beside S1): `docs/design/map2.md`

@@ -523,6 +523,64 @@ tunnel for a friend's test.
   a disk budget (`/status.disk`, a server report past `diskBudgetMB`), rotated logs, backup retention. No global npm
   installs, no firewall or PATH changes, nothing outside its folder and its service.
 
+### As built (S1.7 and S1.8, vNEXT)
+Refinements of the plan above (this wins where they differ):
+- **Layout**: `<home>/hollowmarch-server/{config.json, data/, backups/, releases/, repo/, logs/, supervisor/, service/}`.
+  `releases/<sha>/` replaces `builds/<sha>/`; `releases/state.json` (`{ format, current, previous, bad[], attempts,
+  updateBackup: { dir, from, to }, updatedAt }`) replaces `current.txt`/`previous.txt`; `releases/server.lock` keeps
+  one supervisor per home. `repo/` is a **bare** clone (`git init --bare`, fetch only). New config keys (same rules
+  as the others): `updateEveryMin` (5, 0 = off), `updateOrigin` (empty = `https://github.com/<repo>.git`; else an
+  https address or an absolute folder, never an option or another git transport), `releasesDir`, `releasesKeep` (3,
+  2..20), `repoDir`, `runLogDir` (outside the app folder, not overlapping the data folder).
+- **The supervisor runs from a copy**: setup copies its own `dist-server/*.js` into `supervisor/dist-server/`; the
+  service runs `node supervisor/dist-server/run.js --config <home>/config.json`. Releases update the server, not the
+  supervisor: it is refreshed by running setup again (from a checkout or from `releases/<sha>/dist-server/setup.js`)
+  and restarting it. A self-updating supervisor would put the updater's own trust root in each release; deliberate
+  updates keep it stable (follow-up: notice a newer supervisor and say so).
+- **Child protocol** (`main.ts`): under IPC the server sends `{ event: 'listening', url, version, pid }` once it
+  serves, stops on `disconnect` (a crashed supervisor never leaves a server holding the port and the data lock),
+  exits `EXIT_DATA_NEWER` (3) on a data folder newer than it reads (`DataFormatError` in storage) and `EXIT_CONFIG`
+  (2) on a config error. A `shutdown` message while a signal already stops it no longer forces the exit (both get
+  Ctrl+C in a terminal). The child runs `node --max-old-space-size=<heapCapMB> releases/<sha>/dist-server/main.js
+  --config <file>` with `HM_BUILD_DIR=releases/<sha>/dist`, so a release always serves its own client.
+- **Updater order**: fetch `+refs/heads/main:refs/remotes/origin/main` (no tags) -> `rev-parse --verify` -> the SHA
+  must match `^[0-9a-f]{40}$` -> skip when current or bad -> CI check -> build while the old server serves
+  (`git worktree add --detach`, `npm ci --include=dev`, `npm run build`, `npm run server:build`, `npm prune
+  --omit=dev`, then `release.json`; a folder without it is unfinished and removed) -> **stop, then the pre-update
+  backup** (after the stop rather than before it: the server has saved everything, so a restore loses nothing) ->
+  write the state -> start -> health (`listening` within 30 s, then `/api/health` ok and `/status` `{ version, state:
+  'running' }` within 60 s, polled every second). Failure: stop, mark bad, back to the previous release (with the
+  data guard), remove the bad build. No previous release (first install): marked bad, nothing runs until a newer
+  commit. A build failure leaves the server untouched; 3 failures of one commit mark it bad (an npm hiccup should not
+  skip a commit). A stop during a health check puts `current` back to the known-good release.
+- **CI check**: `GET /repos/<repo>/actions/workflows/deploy.yml/runs?head_sha=<sha>&branch=main&event=push`; a run
+  counts only with the exact `head_sha`, `head_branch` main, `event` push, the deploy workflow's path, and both
+  `repository` and `head_repository` equal to `repo` (no fork). Any successful run -> success; none yet or one still
+  running -> pending; all ended otherwise (cancelled included) -> failed; no answer -> unknown. The token in
+  `secrets/github.token` is sent when present and dropped on 401/403 (public data needs none; 12 calls an hour at
+  most while a commit is pending).
+- **Commands**: `spawn` with argument arrays and `shell: false` only; npm runs as `node <npm-cli.js>` found next to
+  the running Node (Windows refuses to spawn `npm.cmd` without a shell); `npm_*` variables of a parent `npm run` are
+  dropped and `GIT_TERMINAL_PROMPT=0`; a timeout or a stop kills the whole tree (`taskkill /T` on Windows, the
+  process group elsewhere). Test mode runs builds below normal priority.
+- **Crashes**: restart after 1, 2, 5, 15, 60 s (consecutive); 5 crashes in 10 minutes -> down until an update
+  succeeds or the supervisor restarts. Filing that as a server report is a follow-up (the server is down then).
+- **Data format guard**: when a release exits with `EXIT_DATA_NEWER` and `updateBackup.from` is that release (a
+  rollback), the backup is restored with `importData(..., { force: true })` (the newer folder moved aside), the
+  secrets copied back from it (backups hold none), `updateBackup` cleared (one restore only), and the release started
+  again. Otherwise it stays down with an error line.
+- **Fake CI for the end-to-end test**: `HM_UPDATE_FAKE_CI=pass` (environment only) is accepted only in test mode with
+  `updateOrigin` a local folder; otherwise the supervisor refuses to start.
+- **Setup** (`setup.ts`): `--dry-run`, `--service`, `--mode`, `--port`, `--home`. config.json gets `mode`, `port`,
+  `publicUrl`, `updateEveryMin` and the folders **relative to the file** (so every reader of that config uses that
+  home: caught by the end-to-end run, where defaults fell back to the running account's home). Service files:
+  Windows Task Scheduler XML in UTF-16 (test: logon trigger, interactive, priority 7, installable without admin;
+  service: boot trigger, S4U, priority 5, one admin `schtasks /Create` printed), restart on failure every minute;
+  Linux systemd **user** unit (`KillMode=mixed`, `Restart=on-failure`, `MemoryMax` = heap + 1.5 GB for builds, no
+  `NODE_ENV`, plus `loginctl enable-linger` printed); macOS launchd agent (`KeepAlive` on failure).
+- **Layout guard**: `scripts/serverlayout.mjs` runs at the end of `npm run server:build` (CI, local and every release
+  build): the five entries at the root, every other script named `[name]-[hash].js`, no folder.
+
 ## 12. Security checklist
 - No open ports: loopback only; the tunnel dials out.
 - An unprivileged account on the final machine; the server never asks for admin rights.
@@ -560,8 +618,8 @@ tunnel for a friend's test.
 | S1.4 | Reports (done, vNEXT): `/api/report`, outbox, GitHub forwarder, server errors, client report button in server mode, `scripts/report.ts` | tests with a fake GitHub: titles generic, body encoded, retries, caps, dedupe; one real issue filed from the test PC by the Producer |
 | S1.5 | Backups and the move (done, vNEXT): nightly + pre-update backups with manifests, retention, mirror, `server:backup`, `server:move export/import --dry-run` | tests: round trip byte-identical, flipped byte, truncated file, `..` path, dry run writes nothing, retention prunes |
 | S1.6 | Ops basics (done, vNEXT): full `/status`, log file and rotation, `mode` test/service (priority, heap cap), disk budget | `/status` shape test with every block; log lines spoiler-free; test mode measured idle (CPU ~0, RSS reported) |
-| S1.7 | Supervisor and updater: `run.ts`, IPC stop, crash restart, pull + CI check + build + switch + health check + rollback, build retention, format guard | tests with a fake runner: success, failed build, failed health check -> rollback, bad sha not retried, newer data format -> backup restored |
-| S1.8 | Setup and move guide: `server/setup.ts` (checks Node/Git, makes the layout, config, admin key, service file for the OS, prints next steps), README checklists for test PC, final machine and move | setup dry run in a temp home in tests; the Producer walks the owner through the test-PC setup |
+| S1.7 | Supervisor and updater (done, vNEXT): `run.ts`, IPC stop, crash restart, pull + CI check + build + switch + health check + rollback, build retention, format guard | tests with a fake runner: success, failed build, failed health check -> rollback, bad sha not retried, newer data format -> backup restored |
+| S1.8 | Setup and move guide (done, vNEXT): `server/setup.ts` (checks Node/Git, makes the layout, config, admin key, service file for the OS, prints next steps), README checklists for test PC, final machine and move | setup dry run in a temp home in tests; the Producer walks the owner through the test-PC setup |
 
 ## 15. Open questions for the Producer
 1. **S1.3 server saves**: the fresh start drops everything at launch, so server-stored browser saves only serve the

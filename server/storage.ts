@@ -299,6 +299,10 @@ async function syncDir(dir: string) {
   }
 }
 
+/** The data folder is in a newer format than this build reads: `main.ts` exits with `EXIT_DATA_NEWER` so the
+ * supervisor can restore the pre-update backup after a rollback (S1.7). */
+export class DataFormatError extends Error {}
+
 /** `server.json`: the data layout version. Created on first start; a newer format than this build reads is refused. */
 async function checkLayout(dataDir: string, now: () => number, tmpDir: string) {
   const file = join(dataDir, 'server.json');
@@ -311,7 +315,7 @@ async function checkLayout(dataDir: string, now: () => number, tmpDir: string) {
   if (info) {
     const format = Number(info.format);
     if (!Number.isInteger(format) || format < 1) throw new Error('server.json has no valid format');
-    if (format > DATA_FORMAT) throw new Error(`the data folder is format ${format}, newer than this build reads (${DATA_FORMAT})`);
+    if (format > DATA_FORMAT) throw new DataFormatError(`the data folder is format ${format}, newer than this build reads (${DATA_FORMAT})`);
     return;
   }
   const tmp = join(tmpDir, `server.json.${randomBytes(6).toString('hex')}`);

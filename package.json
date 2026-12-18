@@ -1,7 +1,7 @@
 {
   "name": "mystery-game",
   "private": true,
-  "version": "0.160.6",
+  "version": "0.160.7",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,11 +11,13 @@
     "shot": "node scripts/shot.mjs",
     "prof": "node scripts/prof.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json",
-    "server:build": "tsc -p tsconfig.server.json && vite build --config vite.server.config.ts",
+    "server:build": "tsc -p tsconfig.server.json && vite build --config vite.server.config.ts && node scripts/serverlayout.mjs",
     "server:start": "node --max-old-space-size=512 dist-server/main.js",
     "server:admin": "node dist-server/admin.js",
     "server:backup": "node dist-server/datacli.js backup",
     "server:move": "node dist-server/datacli.js move",
+    "server:setup": "node dist-server/setup.js",
+    "server:run": "node dist-server/run.js",
     "server": "npm run build && npm run server:build && node --max-old-space-size=512 dist-server/main.js"
   },
   "devDependencies": {
