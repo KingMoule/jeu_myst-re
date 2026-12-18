@@ -159,6 +159,19 @@ describe('client server mode (S1.3)', () => {
     expect(notes.length).toBe(2);
   });
 
+  it('sends a report to the server (S1.4): the encoded block only, with the key', async () => {
+    const f = fake({ store: { [KEY_STORE]: KEY } });
+    const link = connectServer(f.env)!;
+    f.replies.push({ status: 202, body: { ok: true, id: 'r_1' } }, { status: 429, body: {} }, 'down');
+    expect(await link.report('HMR1:abc=')).toBe(true);
+    expect(f.calls[0]).toEqual({ url: '/api/report', method: 'POST', key: KEY, body: { kind: 'player-report', data: 'HMR1:abc=' } });
+    expect(await link.report('HMR1:abc=')).toBe(false);
+    expect(await link.report('HMR1:abc=')).toBe(false);
+    // no key: nothing is sent
+    const solo = connectServer(fake().env)!;
+    expect(await solo.report('HMR1:x')).toBe(false);
+  });
+
   it('a bad key (401) keeps the game on this device only', async () => {
     const f = fake({ store: { [KEY_STORE]: KEY } });
     const link = connectServer(f.env)!;

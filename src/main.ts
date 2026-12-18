@@ -24,6 +24,7 @@ import { activeCaravan, startCaravan, toStockade } from './game/caravans';
 import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
 import { tele, teleError } from './game/telemetry';
 import { browserEnv, connectServer } from './net/server';
+import { sendReportsTo } from './ui/report';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -154,6 +155,7 @@ async function boot() {
   mountPartyUI(g);
   mountGuildUI(g);
   net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
+  if (net?.key) sendReportsTo((data) => net.report(data));
 
   ui.onAction('export', async () => {
     saveGame(g.s);

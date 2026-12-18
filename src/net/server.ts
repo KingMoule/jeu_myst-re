@@ -265,6 +265,17 @@ export class ServerLink {
     if (this.pending) void this.flush();
   }
 
+  /** Sends a report to the server, which files it (`HMR1:` play data; the player's words ride inside it). */
+  async report(data: string): Promise<boolean> {
+    if (!this.key) return false;
+    try {
+      const r = await this.api('/api/report', { method: 'POST', body: JSON.stringify({ kind: 'player-report', data }) });
+      return r.status === 202;
+    } catch {
+      return false;
+    }
+  }
+
   /** The copy was not taken: the next timed save tries again. */
   private unreachable() {
     if (!this.offline) this.notice('The server is unreachable: saving on this device for now.');

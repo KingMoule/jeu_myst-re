@@ -52,6 +52,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] vNEXT — S1.3 (engine-programmer): client server mode: the server tags `index.html`, the client (`src/net/`)
     moves the `#k=` key to storage and saves to `GET/PUT /api/save` too (revs, 409 between devices, 4 MB cap, one
     write per 10 s), falling back to the device's copy; the Pages build is unchanged (no tag, no request).
+  - [x] vNEXT — S1.4 (engine-programmer): reports through the server: `POST /api/report` into an outbox, a GitHub
+    forwarder (generic titles, `HMR1:` bodies, labels `player-report`/`server-report`, retries with backoff, 5 issues
+    a day, duplicates dropped, long blocks continued in comments), server errors filed the same way without machine
+    paths; the report form sends to the server in server mode; `scripts/report.ts` reads both kinds.
   - [ ] S1.x guard (engine-programmer, small): a test on the `dist-server/` layout (entries at its root, shared chunks
     named `[name]-[hash].js`, not under `assets/`): a Vite change there made the server look for the client in the
     wrong folder once (caught by hand in S1.2).

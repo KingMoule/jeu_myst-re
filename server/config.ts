@@ -41,6 +41,8 @@ export interface ServerConfig {
   /** Log file rotation: size of one file, and how many files are kept (the current one included). */
   logMaxMB: number;
   logKeep: number;
+  /** The GitHub repository reports are filed in (`owner/name`). */
+  repo: string;
 }
 
 /** Environment variable for every key. */
@@ -61,6 +63,7 @@ export const ENV_KEYS: Record<keyof ServerConfig, string> = {
   diskBudgetMB: 'HM_DISK_BUDGET_MB',
   logMaxMB: 'HM_LOG_MAX_MB',
   logKeep: 'HM_LOG_KEEP',
+  repo: 'HM_REPO',
 };
 const PATH_KEYS = new Set<keyof ServerConfig>(['dataDir', 'buildDir', 'backupDir', 'backupMirrorDir']);
 const INT_KEYS = new Set<keyof ServerConfig>(['port', 'backupKeep', 'saveVersionsKeep', 'maxHeapMB', 'diskBudgetMB', 'logMaxMB', 'logKeep']);
@@ -91,6 +94,7 @@ export function defaultConfig(home = homedir(), appRoot = APP_ROOT): ServerConfi
     diskBudgetMB: 5000,
     logMaxMB: 10,
     logKeep: 5,
+    repo: 'KingMoule/jeu_myst-re',
   };
 }
 
@@ -198,5 +202,6 @@ export function validateConfig(c: ServerConfig, appRoot = APP_ROOT): string[] {
   if (c.logMaxMB < 1 || c.logMaxMB > 1000) errors.push('logMaxMB must be 1..1000');
   if (c.logKeep < 1 || c.logKeep > 100) errors.push('logKeep must be 1..100');
   if (c.publicUrl && !/^https?:\/\/[^\s/]+/.test(c.publicUrl)) errors.push('publicUrl must start with http:// or https://');
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(c.repo)) errors.push('repo must be owner/name');
   return errors;
 }

@@ -28,8 +28,9 @@ describe('server ops (S1.6)', () => {
       await app.storage.writeDoc('realms/main/realm', { format: 1, name: 'Some realm text' });
       const s = await status(app);
       expect(Object.keys(s).sort()).toEqual(
-        ['backups', 'disk', 'errors', 'heapMB', 'memMB', 'mode', 'ok', 'players', 'saves', 'state', 'tick', 'uptimeS', 'version'].sort(),
+        ['backups', 'disk', 'errors', 'heapMB', 'memMB', 'mode', 'ok', 'players', 'reports', 'saves', 'state', 'tick', 'uptimeS', 'version'].sort(),
       );
+      expect(s.reports).toEqual({ queued: 0, sentToday: 0, failed: 0 }); // S1.4
       expect(s.state).toBe('running');
       expect(s.mode).toBe('test');
       expect(s.heapMB.cap).toBe(512);

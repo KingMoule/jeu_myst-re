@@ -138,7 +138,7 @@ Every `/api` response is `application/json` and `Cache-Control: no-store`. Unkno
 | `POST /api/admin/players/:id/rekey` | admin | — | `{ ok, link }` | S1.2 |
 | `GET /api/save` | player | — | `{ ok, rev, savedAt, packed }` (all three `null`: no save yet) | S1.3 |
 | `PUT /api/save` | player | `{ baseRev: number \| null, savedAt: number, packed: string }` | `{ ok, rev }`, 409 `conflict` with `{ rev, savedAt }` | S1.3 |
-| `POST /api/report` | player | `{ kind: 'player-report' \| 'play-data' \| 'client-error', data: 'HMR1:...', note?: string }` | 202 `{ ok, id }` | S1.4 |
+| `POST /api/report` | player | `{ kind: 'player-report' \| 'play-data' \| 'client-error', data: 'HMR1:...' }` (the note rides inside `data`) | 202 `{ ok, id }` | S1.4 |
 | `POST /api/session` | player | — | `{ ok, ticket, expiresInS: 30 }` (one-use `/ws` ticket) | S2 |
 
 `GET /status` (public, numbers only, `no-store`):
@@ -385,6 +385,38 @@ Other refinements:
 - Client (server mode): the report button posts to `/api/report` instead of opening GitHub's new-issue page.
 - `scripts/report.ts` lists and decodes `server-report` issues too.
 
+### As built (S1.4, vNEXT)
+- **Route**: `POST /api/report` takes `{ kind, data }` only: `data` must match `^HMR[01]:[A-Za-z0-9+/=]+$` (512 KB
+  cap). The player's words travel **inside** the encoded block (the report form adds `note` to the report object
+  before encoding), so the server never handles game text in clear and the issue cannot show any; the spec's `note`
+  key was dropped. Buckets: 6 an hour per player (spent before the body is read), 50 a day in all (after
+  validation). 202 `{ ok, id }`; the same kind and data again (queued, or filed that day) returns the first one.
+- **Outbox** (`server/reports.ts`): one JSON file per report in `reports/outbox/` (written through `tmp/` and renamed),
+  named `<15-digit ms>-<id>.json` so they sort by age; at most 200 (the oldest dropped, logged). `reports/state.json`
+  keeps the UTC day, the issues filed that day and their keys, so a crash loop cannot file more than the cap.
+- **Forwarder**: one report at a time on unref'd timers (5 s after start, at once after a new report, 2 s between
+  issues, the next retry time otherwise, 10 min while there is no token, the next UTC day once capped). Issue: title
+  `Player report` / `Play data` / `Client error` / `Server report`; label `player-report` for the first three,
+  `server-report` for server errors; body `Filed by the home server.`, `---`, `Version <v> · <kind> · <UTC time>` and
+  the block in a `<details>`. GitHub refuses bodies over 65,536 characters: a longer block ends the body and goes on
+  in comments of 60,000 characters (base64 only, so `decodeBlock` reads body and comments joined with newlines); the
+  issue and the comments sent so far are remembered, so a retry resumes without filing twice. Retries: no answer,
+  401, 403, 429 and 5xx (backoff 1 min doubling to 1 h, or `Retry-After` when longer; 401/403 wait for a working
+  token); any other 4xx moves the file to `reports/failed/`. At most 5 issues a UTC day in all; the rest wait.
+- **Token**: `secrets/github.token` (a fine-grained token, `^[A-Za-z0-9_]{20,255}$`), read at each attempt so it can
+  be added without a restart; it only goes into the `Authorization` header, never into a log or a file of ours.
+  `repo` (`HM_REPO`, default `KingMoule/jeu_myst-re`) joined the config.
+- **Server errors**: a 500 inside a route, `unhandledRejection` (logged, the process goes on) and `uncaughtException`
+  (written synchronously, then exit 1) are queued as `server-report` with `{ app: 'hollowmarch-server', v, stack,
+  count, firstAt, lastAt }`, encoded when sent. The stack loses every machine path (they name the account's home):
+  only file names and positions stay. Deduplicated by the stack's hash: repeats raise the queued one's count; once
+  filed, the same stack is dropped for the rest of the UTC day. Same 5-a-day cap.
+- **Client**: in server mode the report form says the report goes to the developer and sends it with `X-HM-Key`
+  (`sendReportsTo`, set by main.ts); without the tag it opens GitHub's page exactly as before.
+- **`scripts/report.ts`** lists open issues of both labels; decoding lives in `scripts/reportdecode.ts`: a server error
+  prints its summary and stack, a play-data block prints the player's note (when filed by the server) then the digest.
+- `/status` gains `reports: { queued, sentToday, failed }` (numbers only).
+
 ## 9. Status and logs (S1.6)
 
 `/status` as in section 3. Logs: one line per start, stop, update, backup, error; never keys, labels or game
@@ -525,7 +557,7 @@ tunnel for a friend's test.
 | S1.1 | Storage (done, vNEXT): `writeDoc`/`readDoc`, versions, data lock, Windows rename retries, `server.json`; CI typecheck + server build; DOM-free guard on bare globals | tests: round trip, N versions kept, fallback to the newest good version after a corrupted current file, injected crash between steps leaves a readable doc, second server on the same folder refused |
 | S1.2 | Identity and limits (done, vNEXT): admin key, players index, invites, `X-HM-Key`, `/api/me`, revoke/rekey, token buckets, body caps, `readJson`, admin CLI | tests: 401 on missing/bad/revoked key, 429 with `Retry-After`, 413, 415, admin refused through `X-Forwarded-For`, keys stored hashed only |
 | S1.3 | Client server mode (done, vNEXT): meta injection, `#k=` to storage, `X-HM-Key` helper, `GET/PUT /api/save` (the browser realm saved on the server, versions, 409 between two devices) | Pages build unchanged (bundle check), on the server a new device with the link continues the same game; tests for meta, save conflict and size cap |
-| S1.4 | Reports: `/api/report`, outbox, GitHub forwarder, server errors, client report button in server mode, `scripts/report.ts` | tests with a fake GitHub: titles generic, body encoded, retries, caps, dedupe; one real issue filed from the test PC by the Producer |
+| S1.4 | Reports (done, vNEXT): `/api/report`, outbox, GitHub forwarder, server errors, client report button in server mode, `scripts/report.ts` | tests with a fake GitHub: titles generic, body encoded, retries, caps, dedupe; one real issue filed from the test PC by the Producer |
 | S1.5 | Backups and the move (done, vNEXT): nightly + pre-update backups with manifests, retention, mirror, `server:backup`, `server:move export/import --dry-run` | tests: round trip byte-identical, flipped byte, truncated file, `..` path, dry run writes nothing, retention prunes |
 | S1.6 | Ops basics (done, vNEXT): full `/status`, log file and rotation, `mode` test/service (priority, heap cap), disk budget | `/status` shape test with every block; log lines spoiler-free; test mode measured idle (CPU ~0, RSS reported) |
 | S1.7 | Supervisor and updater: `run.ts`, IPC stop, crash restart, pull + CI check + build + switch + health check + rollback, build retention, format guard | tests with a fake runner: success, failed build, failed health check -> rollback, bad sha not retried, newer data format -> backup restored |

@@ -1922,3 +1922,20 @@
   the built server in temp folders: invite, backup while running, export refused while running, export, dry run,
   import, the same invite key and the moved admin key work on the second server. Idle in test mode: 0.1 % of one
   core, 55 MB working set. Client bundle and simhash unchanged (no file under src/ changed).
+## vNEXT — 2026-12-18 — Tech: home server S1.3 (client server mode, saves on the server) and S1.4 (reports)
+- S1.3: the server tags `index.html` (`<meta name="hm-server">`, injected when served); the client (`src/net/server.ts`,
+  main.ts only) enters server mode only with that tag, moves the `#k=` key to storage (stripped with
+  `history.replaceState`), and sends each local save to `PUT /api/save` too (at most every 10 s, the newest waiting;
+  nothing from a tab whose game did not run). Server: one document per player, revs, 409 `{ rev, savedAt }` between
+  devices, per-player serial check-and-write, 4 MB cap, 1 write per 10 s. Load: the server's copy first (a newer rev
+  wins over an older lineage), the device's copy when it is the same rev but newer, or when the server is
+  unreachable; a 409 stops sending from that tab with a repeated notice. GitHub Pages: no tag, no request, same saves.
+- S1.4: `POST /api/report` (encoded block only; the player's note rides inside it) into `reports/outbox/`; a forwarder
+  files GitHub issues with a token from `secrets/github.token` (generic titles, `HMR1:` bodies, labels
+  `player-report`/`server-report`, backoff retries, 5 a day, duplicates dropped, long blocks continued in comments);
+  500s, unhandled rejections and uncaught exceptions are filed the same way without machine paths;
+  `scripts/report.ts` lists and decodes both kinds (`scripts/reportdecode.ts`).
+- tests/server-saves.test.ts (6), tests/net.test.ts (7), tests/server-reports.test.ts (7, a fake GitHub endpoint).
+  End to end: the built server with temp data, a CLI invite, headless Chromium on `/#k=`: server mode, first save rev
+  1, the next rev 2, a second browser continues the same character, a report lands in the outbox, no page errors.
+  Bundle +5.4 KB (+2.1 KB gzip); simhash unchanged.
