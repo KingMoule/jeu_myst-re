@@ -1939,3 +1939,17 @@
   End to end: the built server with temp data, a CLI invite, headless Chromium on `/#k=`: server mode, first save rev
   1, the next rev 2, a second browser continues the same character, a report lands in the outbox, no page errors.
   Bundle +5.4 KB (+2.1 KB gzip); simhash unchanged.
+## vNEXT — Tech: home server S1.7 (supervisor and updater) and S1.8 (setup)
+- S1.7: `server/run.ts` runs the current release's server as an IPC child (it reports `listening`, stops cleanly on
+  `shutdown`, exits 3 on newer data, stops if the supervisor goes away), restarts crashes with backoff and stays down
+  after 5 in 10 minutes. `server/updater.ts`: a bare clone fetching `main` only; a commit runs only if the deploy
+  workflow succeeded on a push to `main` of the repo for that exact SHA (no fork, no PR); build into
+  `releases/<sha>` while the old server serves; stop, pre-update backup, switch, health check; rollback, bad SHAs
+  never retried, 3 releases kept; the data format guard restores the pre-update backup after a rollback.
+- S1.8: `npm run server:setup` (`--dry-run`, `--service`): checks, folders, config with relative folders, admin key,
+  a supervisor copy, the service file per OS; README checklists for the test PC, the final machine and the move. The
+  dist-server layout guard runs at the end of every `npm run server:build`.
+- tests/server-run.test.ts (15, fakes for git, npm, GitHub, children, health), tests/server-setup.test.ts (10). End to
+  end on this PC in temp folders: setup dry run and real, a supervisor against a local bare origin (fake CI switch),
+  install, a good update with a backup, a bad commit rolled back and not retried, clean stop. It caught setup's config
+  letting paths fall back to the real home. Simhash unchanged (no file under src/ changed).

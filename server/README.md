@@ -3,7 +3,8 @@
 The game's own server (plan: `docs/SERVER.md`, spec: `docs/design/server-s1.md`). Today it serves the client
 build on one address, answers `/status`, `/api/health` and `/api/me`, keeps its data folder, invites players, keeps
 each player's game (`/api/save`), files players' reports and its own errors as GitHub issues (`/api/report`), makes
-backups and moves to another machine.
+backups and moves to another machine. A supervisor runs it, restarts it after a crash and updates it from `main`
+(only commits whose CI passed), and `npm run server:setup` prepares a machine.
 It uses Node's built-in modules only.
 
 ## Run it on this PC (test mode)
@@ -21,6 +22,102 @@ http://localhost:8787 to play from it, http://localhost:8787/status for the numb
 
 **Stop it**: Ctrl+C in its terminal (it closes open requests, then exits). It runs only while that terminal is open:
 nothing is installed at boot in test mode.
+
+`npm run server` runs the build of this checkout, without the supervisor: handy for a quick look. The supervised
+server (below) uses the same data folder by default; only one of them can run at a time (the second one refuses).
+
+## Setup (`npm run server:setup`)
+
+```
+npm run server:build
+npm run server:setup -- --dry-run      # says what it would do, writes nothing
+npm run server:setup                   # test mode, port 8787, nothing installed at boot
+```
+
+Options: `--mode test|service`, `--port <n>`, `--service` (install the service file), `--home <folder>` (another
+home than the account's, for tests). Setup checks Node (24 or newer) and Git, makes
+`<home>/hollowmarch-server/` with `config.json` (the folders in it are relative to the file; an existing config is
+kept), `data/` (and the admin key, never printed), `releases/`, `logs/`, `backups/`, copies this build's supervisor
+into `supervisor/` and writes the service file for the OS into `service/`:
+- **Windows**: a Task Scheduler task (`service/hollowmarch-server.xml`). Test mode: at the owner's logon, in a visible
+  window, below normal priority; `--service` installs it (no admin rights needed). Service mode: at startup, whether
+  anyone is logged on or not; setup prints the one command to run in an administrator terminal
+  (`schtasks /Create /TN "Hollowmarch server" /XML "<file>" /F`). Both restart a failed supervisor every minute.
+- **Linux**: a systemd user unit; `--service` copies it to `~/.config/systemd/user/` and enables it; once,
+  `sudo loginctl enable-linger <account>` starts it at boot before anyone logs in.
+- **macOS**: a launchd agent (`~/Library/LaunchAgents/com.hollowmarch.server.plist` with `--service`).
+Running setup again is safe: it keeps the config and the key, and refreshes the supervisor copy.
+
+## The supervisor and updates
+
+`node <home>/hollowmarch-server/supervisor/dist-server/run.js --config <home>/hollowmarch-server/config.json` (setup
+prints the exact line; the service runs the same). It:
+- runs the current release's server (`releases/<commit>/dist-server/main.js`, serving that release's `dist/`) and
+  stops it cleanly (the server saves first); Ctrl+C or the service's stop does the same;
+- restarts it after a crash (1 s, 2 s, 5 s, 15 s, 60 s); after 5 crashes in 10 minutes it stays down until an update
+  or a restart;
+- every `updateEveryMin` (5): fetches `main` into its own clone (`repo/`, never a development checkout). When `main`
+  moved, it asks GitHub whether the **deploy workflow succeeded on a push to `main` of this repo for that exact
+  commit**; only then it builds it into `releases/<commit>` (`npm ci`, `npm run build`, `npm run server:build`, then
+  the dev tools are pruned) while the old server keeps serving. Then: stop, pre-update backup, switch, start, health
+  check (`/api/health`, and `/status` showing the new version, within 60 s). On failure it goes back to the previous
+  release and never tries that commit again. Three releases are kept (`releasesKeep`).
+- If a rolled-back release finds data newer than it reads, the pre-update backup is restored (the newer folder is
+  moved aside, never deleted) and the release starts again.
+- Logs: `logs/supervisor.log` (rotated like the server's) and `logs/build-<commit>.log` (the last 10).
+No pull request, fork or other branch ever runs here: there is no GitHub runner at home, the supervisor pulls.
+The supervisor itself is updated by running setup again (from the current release:
+`node <home>/hollowmarch-server/releases/<commit>/dist-server/setup.js`), then restarting it.
+
+**Testing the updater without GitHub** (developers only): `updateOrigin` set to a local bare clone, test mode, and
+the environment variable `HM_UPDATE_FAKE_CI=pass` skip the CI check. The supervisor refuses to start with that
+variable in service mode or with an origin on GitHub, and it is never read from `config.json`.
+
+## Checklists
+
+Process steps only. Paths: `<hm>` is `<home>/hollowmarch-server` (on Windows `C:\Users\<account>\hollowmarch-server`).
+
+**A. Test on the current PC (Windows 10)**
+1. In the repo: `npm ci`, then `npm run server:build`.
+2. `npm run server:setup -- --dry-run`, read it, then `npm run server:setup` (test mode, nothing at boot).
+3. Start the supervisor with the line setup printed, in a terminal. The first start fetches `main`, waits for its CI,
+   builds it (a few minutes, at low priority) and starts it.
+4. Open http://localhost:8787/status: the version is the latest one on `main`.
+5. Invite a player with the admin line setup printed; open the link in a browser.
+6. Optional: a tunnel for a friend's test (`tailscale funnel --bg 8787`, then `publicUrl` in `<hm>/config.json` and a
+   restart); the GitHub token file (see "Reports to GitHub").
+7. Stop: Ctrl+C in that terminal. To start it with the session: `npm run server:setup -- --service`; to remove that
+   task: `schtasks /Delete /TN "Hollowmarch server" /F`.
+
+**B. The final machine**
+1. A standard account for the server (not an administrator), Node 24 LTS, Git, and the tunnel (Tailscale).
+2. As that account: `git clone https://github.com/KingMoule/jeu_myst-re.git hm-setup`, then in it `npm ci` and
+   `npm run server:build`.
+3. Moving from the test PC? Import the data now (C, steps 3-4), before setup.
+4. `npm run server:setup -- --mode service --dry-run`, then `npm run server:setup -- --mode service --service`.
+   Windows: run the one admin command it prints. Linux: `sudo loginctl enable-linger <account>` once.
+5. Start the service (or restart the machine), wait for the first build, check http://localhost:8787/status and
+   `<hm>/logs/supervisor.log`.
+6. `tailscale funnel --bg 8787`; put the https address in `publicUrl` (`<hm>/config.json`); restart the service.
+7. The token file if it did not come with an import. The `hm-setup` clone can be deleted: the supervisor keeps its own.
+
+**C. The move (test PC -> final machine)**
+1. Old machine: stop the supervisor (Ctrl+C, or end the task), then
+   `node <hm>/supervisor/dist-server/datacli.js move export <somewhere>/hollowmarch.hmx --config <hm>/config.json`
+   (from a checkout: `npm run server:move -- export ...`). It refuses while a server runs on the data folder. The
+   file holds everything, **the admin key and the GitHub token included**: carry it privately (USB stick, not a
+   public share), delete it after the import.
+2. New machine: B steps 1-2.
+3. `npm run server:move -- import <path>/hollowmarch.hmx --dry-run`: every file's size and sha256 and the total are
+   checked, nothing is written.
+4. `npm run server:move -- import <path>/hollowmarch.hmx`: checked again, written to `<data>.importing/`, renamed into
+   place (a data folder holding files is refused unless `--force`, which moves it aside, never deletes it).
+5. B steps 4-7: setup keeps the imported admin key. Check `/status` (players count) and that an old invite link works.
+6. The address: in Tailscale, remove the old machine and give the new one its name, so the same https address and
+   every invite link keep working (or set the new address as `publicUrl` and send new links).
+7. Retire the test install on the old PC: delete the task if installed, then the `hollowmarch-server` folder.
+Any mismatch (a flipped byte, a cut file, a path outside the data folder) refuses the whole import before anything is
+written.
 
 ## Invite players (admin CLI)
 
@@ -53,28 +150,11 @@ there too (another disk or a synced folder). In service mode (`"mode": "service"
 without `--dry-run` (add `--force` when the data folder still holds files: the old folder is moved aside to
 `<data>.replaced-<stamp>`, never deleted). A backup holds no admin key: the server makes a new one at its next start.
 
-## Move to another machine
-
-1. On the old machine: stop the server (Ctrl+C, or stop the service), then
-   `npm run server:move -- export <somewhere>/hollowmarch.hmx` (or an empty folder instead of a `.hmx` name).
-   The export refuses while a server runs on the data folder. It holds everything, **the admin key and the GitHub
-   token included**: carry it privately (USB stick, not a public share) and delete it once the import is done.
-2. On the new machine: install Node and Git, clone the repo, `npm ci`, set the config (data folder, port) if needed.
-3. `npm run server:move -- import <path>/hollowmarch.hmx --dry-run`: checks every file's size and sha256 and the
-   total, writes nothing, prints what it would import.
-4. `npm run server:move -- import <path>/hollowmarch.hmx`: checks again, writes `<data>.importing/`, renames it into
-   place. It refuses a data folder that holds files unless `--force` (which moves the old one aside).
-5. `npm run server`, then check http://localhost:8787/status and that an invite link still works. Re-point the
-   tunnel (same address if possible, so invite links keep working), then retire the old install.
-
-Any mismatch (a flipped byte, a cut file, a path outside the data folder) refuses the whole import before anything
-is written.
-
 ## Modes, logs and limits
 
 - `"mode": "test"` (default, this PC): lower process priority, no background job, heap capped at 512 MB by the
   npm scripts (`node --max-old-space-size=512`). Measured idle: about 0.1 % of one core, 55 MB of memory.
-- `"mode": "service"` (the final machine): nightly backups; the supervisor (later) passes the heap cap (1536 MB, or
+- `"mode": "service"` (the final machine): nightly backups; the supervisor passes the heap cap (1536 MB, or
   `maxHeapMB`).
 - Log: `<data>/logs/server.log`, rotated at `logMaxMB` (10) into `server.1.log`... with `logKeep` (5) files in all.
   Lines hold numbers and paths only, never keys, names or game data.
@@ -124,11 +204,14 @@ the file.
 | Log rotation | 10 MB per file, 5 files | `HM_LOG_MAX_MB`, `HM_LOG_KEEP` |
 | Client build served | `dist/` of this folder | `HM_BUILD_DIR` |
 | Config file (optional) | `<home>/hollowmarch-server/config.json` | `--config <file>` or `HM_CONFIG` |
+| Updates | every 5 min from `https://github.com/<repo>.git` (0: off) | `HM_UPDATE_EVERY_MIN`, `HM_UPDATE_ORIGIN` |
+| Releases, the supervisor's clone, its logs | `<home>/hollowmarch-server/releases` (3 kept), `repo`, `logs` | `HM_RELEASES_DIR`, `HM_RELEASES_KEEP`, `HM_REPO_DIR`, `HM_RUN_LOG_DIR` |
 
 Precedence: defaults, then the config file, then environment variables. The config file is JSON with the same keys
 as `ServerConfig` in `server/config.ts` (`port`, `host`, `dataDir`, `buildDir`, `backupDir`, `backupKeep`,
 `saveVersionsKeep`, `publicUrl`, `trustProxy`, `mode`, `backupAt`, `backupMirrorDir`, `maxHeapMB`, `diskBudgetMB`,
-`logMaxMB`, `logKeep`, `repo`); relative paths in it are relative to the file. The data and backup folders must be
+`logMaxMB`, `logKeep`, `repo`, `updateEveryMin`, `updateOrigin`, `releasesDir`, `releasesKeep`, `repoDir`,
+`runLogDir`); relative paths in it are relative to the file. The data and backup folders must be
 outside this folder (updates replace it). Secrets never go in the repo.
 
 ## Files
@@ -144,8 +227,12 @@ outside this folder (updates replace it). Secrets never go in the repo.
 - `backup.ts` backups: manifest, retention, mirror, the nightly schedule; `move.ts` export/import with checksums;
   `datacli.ts` their CLI (`npm run server:backup`, `npm run server:move`)
 - `ops.ts` the `/status` ops blocks, disk budget, error count, test/service mode; `log.ts` the rotated log file
+- `run.ts` the supervisor (`npm run server:run` from a checkout); `updater.ts` its parts: the clone, the CI check,
+  release builds, the state file (`releases/state.json`), the pre-update backup and its restore
+- `setup.ts` first-time setup and the service files (`npm run server:setup`)
 - `storage.ts` the data folder: atomic gzip documents with their last versions, `server.json`, and `server.lock`
   (one server per data folder: a second one, in another terminal or as the service, refuses to start)
 
 Build: `npm run server:build` (typecheck with `tsconfig.server.json`, then `vite build --config vite.server.config.ts`
-into `dist-server/`; it never touches `dist/`).
+into `dist-server/`; it never touches `dist/`), then `scripts/serverlayout.mjs` checks the layout: every entry and
+shared chunk at the root of `dist-server/` (the server finds the app folder as the parent of its own).
