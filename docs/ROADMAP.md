@@ -21,6 +21,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   adapter). `REALM_CAP` rises only when every budget passes.
 - [ ] Scale 4 (phase 0, technical-artist): crowd level of detail in 3D (distant adventurers simpler, no tag beyond a
   radius, capped label work per frame).
+- [ ] **qa-tester: flaky test 2** (seen 2026-12-18 by an engine-programmer, every run of one session; passed at 15:23
+  the same day on main): tests/caravans4.test.ts "caravan turn restocks the factor" got 0 orders listed. The game
+  reads the wall clock: pin the test's clock (time of day, day of week, season) so it cannot depend on when it runs.
 - [ ] **qa-tester: flaky test** (blocked the v0.159.1 hotfix deploy once, 2026-12-16 19:06 UTC; passed on re-run and
   locally): tests/attune2.test.ts "Steady Swing speeds up real harvests and Light Touch spares charges" got
   `expected 2 to be 1` on CI. Its stub `g.r.chance = (p) => p === 0.25` also says yes to any other 25 % roll in the
