@@ -87,15 +87,19 @@ that will be dedicated to serving the game **and a few other things** of the own
   validated and rate-limited.
 
 ## Architecture
+The technical spec (modules, config, routes, the `/ws` protocol, storage, operations, the S1 tickets):
+`docs/design/server-s1.md`.
 - **Machine**: first the owner's current PC for testing (Windows 10), then a dedicated computer shared with a few of
   the owner's other services (see "Two machines"); 8 GB RAM, SSD, Ethernet preferred, Node 24 LTS, Git.
 - **Same origin**: the server serves the client build (`dist/`), `/api/*` (HTTP JSON) and `/ws` (WebSocket). Client
-  and server versions therefore always match. The client is in server mode when it is loaded from the server (a
-  build-time or origin check); the GitHub Pages build stays solo.
+  and server versions therefore always match. The client is in server mode when it is loaded from the server (the
+  server adds a `hm-server` meta tag to `index.html`, so both serve the same `dist/`); the GitHub Pages build stays
+  solo. The server listens on loopback only, port 8787 by default.
 - **Reaching it**: a tunnel provides the public HTTPS address and TLS without opening router ports: Tailscale Funnel
   preferred (stable `*.ts.net` name, no domain to buy), Cloudflare Tunnel with a domain as the alternative.
-- **Identity**: invite links carry a secret player key (the owner's admin key creates invites); the key is moved from
-  the URL into local storage on first load and sent as a header. No passwords.
+- **Identity**: invite links carry a secret player key (the owner's admin key creates invites); the key rides in the
+  link's fragment (`#k=`, never sent to a server or a log), is moved into local storage on first load and sent as a
+  header; the server stores only key hashes. No passwords.
 - **Storage**: start with files (gzip JSON, write to a temp file then rename, keep the last N versions per player and
   per realm); move to `node:sqlite` only if files become a bottleneck. Nightly backup of the data folder, 14 days kept,
   optionally copied to a second disk or a cloud folder.
