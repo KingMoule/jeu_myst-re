@@ -1906,3 +1906,19 @@
 - tests/server-storage.test.ts (7), tests/server-auth.test.ts (7), domfree (+1), server-config and server (updated).
   Checked end to end: the built server on a free port, an invite from the CLI, `/api/me` 200 with its key, 401 with a
   wrong one, clean IPC stop. Client bundle and simhash unchanged (no file under src/ changed).
+## vNEXT — 2026-12-18 — Tech: home server S1.5 (backups and the move) and S1.6 (ops basics)
+- `server/backup.ts`: backups into `<backupDir>/<date>T<time>-<reason>/` (`manifest.json` with sha256 per file beside
+  `data/`; no secrets, no versions), retention (newest `backupKeep` nightly/manual, last 3 pre-update), optional
+  `backupMirrorDir`, nightly at `backupAt` in service mode, `backupNow(ctx, 'update')` for S1.7, `npm run server:backup`.
+- `server/move.ts` + `datacli.ts`: `npm run server:move -- export <file.hmx|folder>` (takes the data lock: refused
+  while a server runs; secrets included, file mode 0600) and `import <src> [--dry-run] [--force]` (magic, header,
+  paths, sizes, sha256 and total checked before a byte is written; a non-empty data folder needs `--force` and is
+  moved aside, never deleted). A backup folder imports the same way: that is the restore.
+- `server/ops.ts` + `log.ts`: `/status` gains state, mode, heapMB, saves, backups, disk, errors and a tick placeholder;
+  `logs/server.log` rotated by size and count with a key scrubber; test mode lowers the priority and runs no
+  background job, the npm scripts cap the heap at 512 MB; disk budget warning. Config: `mode`, `backupAt`,
+  `backupMirrorDir`, `maxHeapMB`, `diskBudgetMB`, `logMaxMB`, `logKeep`.
+- tests/server-backup.test.ts (11), tests/server-ops.test.ts (7), server.test (status keys loosened). End to end with
+  the built server in temp folders: invite, backup while running, export refused while running, export, dry run,
+  import, the same invite key and the moved admin key work on the second server. Idle in test mode: 0.1 % of one
+  core, 55 MB working set. Client bundle and simhash unchanged (no file under src/ changed).
