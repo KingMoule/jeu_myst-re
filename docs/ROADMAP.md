@@ -39,6 +39,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     fallback to the newest good version, Windows rename retries, `server.json` format guard, one server per data
     folder (`server.lock`); CI runs `npm run typecheck` and `npm run server:build`; the DOM-free guard knows bare
     browser globals.
+  - [x] vNEXT — S1.2 (engine-programmer): identity and limits: admin key, players index (key hashes only), invite
+    links with the key in `#k=`, `X-HM-Key` + `GET /api/me`, revoke/rekey, token buckets (429 + `Retry-After`), body
+    caps (413/415), admin API on a local pipe/socket only (refused through a proxy), `npm run server:admin`.
 - [ ] **Realm 2.0 pre-production** (owner directions, docs/SERVER.md; may run beside S1): `docs/design/map2.md`
   (world-builder + game-designer: regions instead of rings, several starts and hubs, barriers and passes, level bands
   along branching routes, pockets, a lawless frontier, resources by biome, travel network, secrets) and

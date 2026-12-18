@@ -1890,3 +1890,19 @@
 - tests/server.test.ts (7), tests/server-config.test.ts (4), tests/domfree.test.ts (3: `src/game` and its imports use no
   `document`/`window`/`navigator`/packages, `localStorage` only in save.ts's storage functions). Client bundle and simhash
   unchanged (no file under src/ changed).
+## vNEXT — 2026-12-18 — Tech: home server S1.1 (storage) and S1.2 (identity and limits)
+- `server/storage.ts`: atomic gzip JSON documents (temp file, fsync, the current file copied into
+  `<name>.versions/<rev>.json.gz`, rename, last `saveVersionsKeep` kept), the newest good version read when the current
+  file is damaged, Windows rename retries (EPERM/EBUSY/EACCES, 20 ms doubling to 500 ms, 10 tries), `server.json`
+  (a newer data format is refused), `server.lock` (a second server on the same folder is refused; a dead owner's lock
+  is taken over).
+- `server/auth.ts`, `limits.ts`, `admin.ts`: admin key (never printed), players index storing `sha256` of keys only,
+  invite links with the key in the `#k=` fragment, `X-HM-Key` and `GET /api/me`, revoke/rekey, token buckets (API
+  5/s per player, failed keys 10/min per address, admin 2/s, server 200/s), `readJson` with 413/415, `/status`
+  players `{ total, online }`. The admin API listens only on a local named pipe / Unix socket the tunnel cannot reach,
+  and refuses proxy headers; `npm run server:admin -- invite|players|revoke|rekey`.
+- CI's test job also runs `npm run typecheck` and `npm run server:build`; the DOM-free guard catches bare browser
+  globals (`addEventListener`, `requestAnimationFrame`, `location`, `alert`...).
+- tests/server-storage.test.ts (7), tests/server-auth.test.ts (7), domfree (+1), server-config and server (updated).
+  Checked end to end: the built server on a free port, an invite from the CLI, `/api/me` 200 with its key, 401 with a
+  wrong one, clean IPC stop. Client bundle and simhash unchanged (no file under src/ changed).

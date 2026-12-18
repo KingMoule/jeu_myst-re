@@ -5,7 +5,9 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { apiError, handleApi, isApiPath, type ApiContext } from './api';
+import { adminSocketPath, openAuth, type Auth } from './auth';
 import type { ServerConfig } from './config';
+import { Buckets, RULES } from './limits';
 import { sendText, serveStatic } from './static';
 import { openStorage, type Storage, type StorageDeps } from './storage';
 
@@ -27,6 +29,8 @@ export interface ServerApp {
   storage: Storage;
   port: number;
   url: string;
+  /** The admin API's local endpoint (named pipe or Unix socket). */
+  adminPath: string;
   /** Stops accepting, lets open requests finish (3 s at most), logs the stop line. Safe to call twice. */
   close(reason?: string): Promise<void>;
 }
@@ -40,75 +44,131 @@ const SECURITY_HEADERS: Record<string, string> = {
 
 export const logLine = (line: string) => console.log(`[hm-server] ${new Date().toISOString()} ${line}`);
 
+/** Listens on a TCP port or an IPC path; a taken port gets a readable message. */
+function listen(server: Server, where: { port: number; host: string } | { path: string }) {
+  return new Promise<void>((ok, fail) => {
+    const onError = (e: NodeJS.ErrnoException) =>
+      fail(e.code === 'EADDRINUSE' && 'port' in where ? new Error(`port ${where.port} is already in use: set HM_PORT or "port" in the config`) : e);
+    server.once('error', onError);
+    const done = () => {
+      server.off('error', onError);
+      ok();
+    };
+    if ('path' in where) server.listen(where.path, done);
+    else server.listen(where.port, where.host, done);
+  });
+}
+
+function limitServer(server: Server) {
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxHeadersCount = 64;
+  server.maxConnections = 256;
+}
+
 export async function startServer(config: ServerConfig, opts: StartOptions = {}): Promise<ServerApp> {
   const log = opts.log ?? logLine;
   const now = opts.now ?? Date.now;
   await fsp.mkdir(config.dataDir, { recursive: true });
   // takes the data folder's lock: a second server on the same folder stops here
   const storage = await openStorage(config, { log, now, ...opts.deps?.storage });
-  const ctx: ApiContext = { version: VERSION, now, startedAt: now() };
+  let auth: Auth;
+  try {
+    auth = await openAuth(storage, { dataDir: config.dataDir, now, log });
+  } catch (e) {
+    await storage.close();
+    throw e;
+  }
+  let url = '';
+  const ctx: ApiContext = {
+    version: VERSION,
+    now,
+    startedAt: now(),
+    auth,
+    buckets: new Buckets(now),
+    trustProxy: config.trustProxy,
+    linkBase: () => config.publicUrl || url,
+  };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
-    const url = req.url ?? '/';
-    if (url.length > MAX_URL) return sendText(res, 414, 'URI too long');
-    const q = url.indexOf('?');
-    const pathname = q < 0 ? url : url.slice(0, q);
+    const reqUrl = req.url ?? '/';
+    if (reqUrl.length > MAX_URL) return sendText(res, 414, 'URI too long');
+    const q = reqUrl.indexOf('?');
+    const pathname = q < 0 ? reqUrl : reqUrl.slice(0, q);
     if (!pathname.startsWith('/')) return sendText(res, 400, 'Bad request');
-    if (isApiPath(pathname)) return handleApi(req, res, pathname, ctx);
+    const api = isApiPath(pathname);
+    const g = ctx.buckets.take('global', RULES.global);
+    if (!g.ok) {
+      const headers = { 'Retry-After': String(g.retryInS) };
+      return api ? apiError(res, 503, 'unavailable', { retryInS: g.retryInS }, headers) : sendText(res, 503, 'Busy', headers);
+    }
+    if (api) return handleApi(req, res, pathname, ctx, 'public');
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
     await serveStatic(req, res, config.buildDir, pathname);
   };
+  /** The admin endpoint: admin routes only, JSON only. */
+  const handleAdmin = async (req: IncomingMessage, res: ServerResponse) => {
+    const reqUrl = req.url ?? '/';
+    if (reqUrl.length > MAX_URL) return apiError(res, 414, 'too_long');
+    const q = reqUrl.indexOf('?');
+    await handleApi(req, res, q < 0 ? reqUrl : reqUrl.slice(0, q), ctx, 'admin');
+  };
+  const failed = (req: IncomingMessage, res: ServerResponse, e: unknown, json: boolean) => {
+    log(`error ${(e as Error)?.message ?? e}`);
+    if (res.headersSent) return void res.destroy();
+    if (json || isApiPath((req.url ?? '').split('?')[0])) apiError(res, 500, 'internal');
+    else sendText(res, 500, 'Internal error');
+  };
 
-  const server = createServer((req, res) => {
-    handle(req, res).catch((e) => {
-      log(`error ${(e as Error)?.message ?? e}`);
-      if (res.headersSent) return void res.destroy();
-      const url = req.url ?? '';
-      if (isApiPath(url.split('?')[0])) apiError(res, 500, 'internal');
-      else sendText(res, 500, 'Internal error');
-    });
-  });
-  server.headersTimeout = 10_000;
-  server.requestTimeout = 30_000;
-  server.keepAliveTimeout = 5_000;
-  server.maxHeadersCount = 64;
-  server.maxConnections = 256;
+  const server = createServer((req, res) => void handle(req, res).catch((e) => failed(req, res, e, false)));
+  const admin = createServer((req, res) => void handleAdmin(req, res).catch((e) => failed(req, res, e, true)));
+  limitServer(server);
+  limitServer(admin);
+  const adminPath = adminSocketPath(config.dataDir);
 
   try {
-    await new Promise<void>((ok, fail) => {
-      const onError = (e: NodeJS.ErrnoException) =>
-        fail(e.code === 'EADDRINUSE' ? new Error(`port ${config.port} is already in use: set HM_PORT or "port" in the config`) : e);
-      server.once('error', onError);
-      server.listen(config.port, config.host, () => {
-        server.off('error', onError);
-        ok();
-      });
-    });
+    await listen(server, { port: config.port, host: config.host });
+    // a socket file left by a crash: ours to replace, the data lock is held
+    if (process.platform !== 'win32') await fsp.rm(adminPath, { force: true });
+    await listen(admin, { path: adminPath });
+    if (process.platform !== 'win32') await fsp.chmod(adminPath, 0o600);
   } catch (e) {
+    server.close();
+    admin.close();
     await storage.close();
     throw e;
   }
   const port = (server.address() as AddressInfo).port;
   const host = config.host.includes(':') ? `[${config.host}]` : config.host;
-  const url = `http://${host}:${port}`;
+  url = `http://${host}:${port}`;
   const client = existsSync(join(config.buildDir, 'index.html')) ? 'ok' : 'missing (npm run build)';
   log(`start v${VERSION} ${url} pid=${process.pid} data=${config.dataDir} client=${client}`);
 
   let closing: Promise<void> | null = null;
-  const close = (reason = 'close') =>
-    (closing ??= new Promise<void>((ok) => {
-      const force = setTimeout(() => server.closeAllConnections(), 3000);
+  const stop = (srv: Server) =>
+    new Promise<void>((ok) => {
+      const force = setTimeout(() => srv.closeAllConnections(), 3000);
       force.unref();
-      server.close(() => {
+      srv.close(() => {
         clearTimeout(force);
-        storage.close().then(
-          () => log(`stop (${reason}) after ${Math.floor((now() - ctx.startedAt) / 1000)} s`),
-          (e) => log(`stop (${reason}): ${(e as Error).message}`),
-        ).finally(ok);
+        ok();
       });
-      server.closeIdleConnections();
-    }));
+      srv.closeIdleConnections();
+    });
+  const close = (reason = 'close') =>
+    (closing ??= (async () => {
+      await Promise.all([stop(server), stop(admin)]);
+      try {
+        await auth.flush();
+        await storage.close();
+        log(`stop (${reason}) after ${Math.floor((now() - ctx.startedAt) / 1000)} s`);
+      } catch (e) {
+        log(`stop (${reason}): ${(e as Error).message}`);
+      }
+      if (process.platform !== 'win32') await fsp.rm(adminPath, { force: true }).catch(() => {});
+    })());
 
-  return { server, storage, port, url, close };
+  return { server, storage, port, url, adminPath, close };
 }

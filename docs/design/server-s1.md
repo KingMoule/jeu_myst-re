@@ -60,7 +60,7 @@ One optional JSON file plus environment overrides (`server/config.ts`, built in 
 
 Added by later tickets (same rules): `mode` (`test` \| `service`, S1.6), `backupAt` (`"04:30"` local, S1.5),
 `backupMirrorDir` (S1.5), `maxHeapMB` (512 test / 1536 service, S1.6), `diskBudgetMB` (5000, S1.6),
-`trustProxy` (false, S1.2), `repo` (`KingMoule/jeu_myst-re`, S1.4/S1.7), `updateEveryMin` (5, S1.7).
+`trustProxy` (false, S1.2, done), `repo` (`KingMoule/jeu_myst-re`, S1.4/S1.7), `updateEveryMin` (5, S1.7).
 
 - The file is `--config <path>`, else `HM_CONFIG`, else `<home>/hollowmarch-server/config.json` if it exists.
   Relative paths in the file are relative to the file; in the environment, to the working folder.
@@ -125,6 +125,7 @@ S1.0 has the first four keys; each ticket adds its own block (`state` is `starti
 |---|---|---|
 | `bad_request` | 400 | malformed JSON, failed validation (the response names the field, never echoes input) |
 | `unauthorized` | 401 | missing, malformed, unknown or revoked key |
+| `forbidden` | 403 | an admin call that carries a proxy header (S1.2) |
 | `not_found` / `no_save` | 404 | unknown route or id / no save yet |
 | `method_not_allowed` | 405 | with `Allow` |
 | `conflict` | 409 | save `baseRev` is not the current rev (two devices) |
@@ -206,6 +207,45 @@ per player; reports 6 per hour per player and 50 per day in all; the whole serve
   with `bye revoked`; rekey makes a new key and link for a lost or leaked link (the old one stops working).
 - `players/index.json.gz`: `{ format: 1, players: [{ id: "p_<10 base32>", label, keyHash, realm: "main",
   createdAt, revokedAt?, lastSeenAt }] }`. Labels are for the admin only and never shown in `/status`.
+
+### As built (S1.2, vNEXT)
+**How the admin API tells the local admin from tunnelled traffic.** The tunnel (Tailscale Funnel or cloudflared)
+runs on the same machine and connects to `127.0.0.1:<port>`, so on the public port a visitor from the internet and a
+process on the machine look the same: both come from loopback. Headers cannot settle it alone: whether a tunnel adds
+`X-Forwarded-For` (or keeps or rewrites `Host`) depends on the tunnel and its version, and a missing header proves
+nothing. So the admin API is **not on the public port at all**: it listens on a separate local IPC endpoint, a named
+pipe on Windows (`\\.\pipe\hollowmarch-admin-<16 hex of sha256(dataDir)>`) and a Unix socket elsewhere
+(`<dataDir>/admin.sock`, mode 0600; in the temp folder when that path is too long for a socket). The tunnel forwards
+TCP to one port and cannot reach a pipe or a socket, and the endpoint is derived from the data folder, so the CLI finds
+it from the same config. Three layers:
+1. Admin routes exist only on that endpoint, and it serves nothing else; on the public port they are plain 404
+   `not_found`, even with the admin key.
+2. An admin call carrying any proxy header (`X-Forwarded-*`, `Forwarded`, `Via`, `X-Real-IP`, `True-Client-IP`,
+   `CF-*`, `Tailscale-*`, `X-Envoy-*`) is refused with 403 `forbidden`: only a local process relaying traffic could
+   send one there.
+3. The admin key in `X-HM-Admin` (sha256 digests compared with `timingSafeEqual`); failed tries spend the failed-auth
+   bucket, admin calls are limited to 2/s (burst 5).
+A Windows named pipe can be opened over SMB by an account with credentials on the machine: the admin key still
+guards it, and the key file sits in the server account's home.
+
+Other refinements:
+- The admin key made at first start is **never printed**: the log names the file, and the CLI reads the file.
+- Player keys: the in-memory map is keyed by `sha256(key)` (a lookup's timing tells nothing about the key), then the
+  digests are compared with `timingSafeEqual`. Duplicate `X-HM-Key` headers (joined with a comma) fail the pattern.
+- A failed key check spends the address's failed-auth bucket only (401, then 429 once empty): a valid key never waits
+  behind someone else's bad keys, which matters because behind the tunnel every visitor shares the loopback address
+  unless `trustProxy` is on. `trustProxy` (`HM_TRUST_PROXY`, `true`/`false`) only picks the address that anonymous
+  limits use (first `X-Forwarded-For` hop); it never affects admin checks.
+- `rekey` also lifts a revoke (the way back in). `lastSeenAt` changes in memory at most once a minute and is written
+  with the next index write and at stop.
+- `/status` gains `players: { total, online }`: players with a working key, and those seen in the last 5 minutes (S2:
+  connected sockets). Numbers only.
+- `readJson(req, limit)`: `application/json` (any charset) or 415; `Content-Length` over the cap is 413 before reading
+  a byte; while streaming the count is checked again (413 with `Connection: close`, the rest is never read); JSON is
+  parsed after that (400 `bad_request` with `field`). Route validators reject unknown keys.
+- The whole public server: 200 requests/s, burst 400, then 503 `unavailable` with `Retry-After`.
+- Admin CLI: `npm run server:admin -- invite "<label>" | players | revoke <id> | rekey <id>` (`dist-server/admin.js`,
+  built with the server; shared code is emitted beside the entries so `config.ts` still finds the app folder).
 
 ## 6. Storage (S1.1)
 
@@ -391,7 +431,7 @@ tunnel for a friend's test.
 |---|---|---|
 | S1.0 | Skeleton (done, vNEXT): config, static serving, `/status`, `/api/health`, clean stop, separate build, DOM-free guard | `npm run server` serves the game on :8787; 14 server tests; client bundle and simhash unchanged |
 | S1.1 | Storage (done, vNEXT): `writeDoc`/`readDoc`, versions, data lock, Windows rename retries, `server.json`; CI typecheck + server build; DOM-free guard on bare globals | tests: round trip, N versions kept, fallback to the newest good version after a corrupted current file, injected crash between steps leaves a readable doc, second server on the same folder refused |
-| S1.2 | Identity and limits: admin key, players index, invites, `X-HM-Key`, `/api/me`, revoke/rekey, token buckets, body caps, `readJson`, admin CLI | tests: 401 on missing/bad/revoked key, 429 with `Retry-After`, 413, 415, admin refused through `X-Forwarded-For`, keys stored hashed only |
+| S1.2 | Identity and limits (done, vNEXT): admin key, players index, invites, `X-HM-Key`, `/api/me`, revoke/rekey, token buckets, body caps, `readJson`, admin CLI | tests: 401 on missing/bad/revoked key, 429 with `Retry-After`, 413, 415, admin refused through `X-Forwarded-For`, keys stored hashed only |
 | S1.3 | Client server mode (client): meta injection, `#k=` to storage, `X-HM-Key` helper, `GET/PUT /api/save` (the browser realm saved on the server, versions, 409 between two devices) | Pages build unchanged (bundle check), on the server a new device with the link continues the same game; tests for meta, save conflict and size cap |
 | S1.4 | Reports: `/api/report`, outbox, GitHub forwarder, server errors, client report button in server mode, `scripts/report.ts` | tests with a fake GitHub: titles generic, body encoded, retries, caps, dedupe; one real issue filed from the test PC by the Producer |
 | S1.5 | Backups and the move: nightly + pre-update backups with manifests, retention, mirror, `server:backup`, `server:move export/import --dry-run` | tests: round trip byte-identical, flipped byte, truncated file, `..` path, dry run writes nothing, retention prunes |

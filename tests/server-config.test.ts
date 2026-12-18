@@ -64,6 +64,9 @@ describe('server config', () => {
     expect(() => load({ HM_DATA_DIR: join(appRoot, 'data') })).toThrow(/outside the app/);
     expect(() => load({ HM_BACKUP_DIR: appRoot })).toThrow(/outside the app/);
     expect(() => load({ HM_PUBLIC_URL: 'ftp://x' })).toThrow(/publicUrl/);
+    expect(load().config.trustProxy).toBe(false);
+    expect(load({ HM_TRUST_PROXY: 'true' }).config.trustProxy).toBe(true);
+    expect(() => load({ HM_TRUST_PROXY: 'yes' })).toThrow(/true or false/);
     expect(() => load({ HM_CONFIG: join(tmp, 'missing.json') })).toThrow(/config file/);
     const bad = join(tmp, 'bad.json');
     writeFileSync(bad, '[1,2]');

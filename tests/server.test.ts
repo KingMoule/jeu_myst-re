@@ -57,7 +57,8 @@ describe('home server S1.0', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/application\/json/);
     const body = (await res.json()) as StatusBody;
-    expect(Object.keys(body).sort()).toEqual(['memMB', 'ok', 'uptimeS', 'version']);
+    expect(Object.keys(body).sort()).toEqual(['memMB', 'ok', 'players', 'uptimeS', 'version']);
+    expect(body.players).toEqual({ total: 0, online: 0 });
     expect(body.ok).toBe(true);
     expect(body.version).toMatch(/^\d+\.\d+\.\d+/);
     expect(Number.isInteger(body.uptimeS) && body.uptimeS >= 0).toBe(true);
@@ -145,6 +146,8 @@ describe('home server S1.0', () => {
       { log: (l) => lines.push(l) },
     );
     await Promise.all([other.close(), third.close('SIGINT'), third.close('again')]);
+    // a fresh data folder also says where its new admin key is (the path, never the key)
+    expect(lines.shift()).toMatch(/^admin key created in .*admin\.key$/);
     expect(lines.length).toBe(2);
     expect(lines[0]).toMatch(/^start v\d+\.\d+\.\d+ http:\/\/127\.0\.0\.1:\d+ /);
     expect(lines[1]).toMatch(/^stop \(SIGINT\) after \d+ s$/);
