@@ -267,10 +267,26 @@ export async function runSetup(args: string[], out: (line: string) => void = con
   const configExists = existsSync(configFile);
   let config: ServerConfig;
   try {
-    const fileConfig = { mode: (modeArg ?? 'test') as ServerConfig['mode'], port: portArg ? Number(portArg) : 8787, publicUrl: '', updateEveryMin: 5 };
+    // the folders are written relative to the file: the server, the supervisor and the CLIs that read this config
+    // use this home's folders whoever runs them (a test home, or another account than the one that ran setup)
+    const fileConfig = {
+      mode: (modeArg ?? 'test') as ServerConfig['mode'],
+      port: portArg ? Number(portArg) : 8787,
+      publicUrl: '',
+      updateEveryMin: 5,
+      dataDir: 'data',
+      backupDir: 'backups',
+      releasesDir: 'releases',
+      repoDir: 'repo',
+      runLogDir: 'logs',
+    };
     config = configExists
       ? loadConfig({ home, env: {}, argv: ['--config', configFile], appRoot }).config
-      : { ...loadConfig({ home, env: {}, argv: [], appRoot }).config, ...fileConfig };
+      : {
+          ...loadConfig({ home, env: {}, argv: [], appRoot }).config,
+          ...fileConfig,
+          ...Object.fromEntries((['dataDir', 'backupDir', 'releasesDir', 'repoDir', 'runLogDir'] as const).map((k) => [k, resolve(root, fileConfig[k])])),
+        };
     const errors = validateConfig(config, appRoot);
     if (errors.length) throw new Error(errors.join('; '));
     if (configExists && (modeArg || portArg)) say(`config ${configFile} exists: --mode and --port are ignored (edit the file instead)`);

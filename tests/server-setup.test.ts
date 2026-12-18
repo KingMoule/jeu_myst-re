@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { loadConfig } from '../server/config';
 import { launchdPlist, runSetup, systemdUnit, windowsTask, type Check, type ServiceSpec } from '../server/setup';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-setup-'));
@@ -68,7 +69,10 @@ describe('server setup (S1.8)', () => {
     expect(files).not.toContain('supervisor/dist-server/main.js.map');
     for (const d of ['data', 'releases', 'logs', 'backups']) expect(readdirSync(join(r.home, 'hollowmarch-server'))).toContain(d);
     const config = JSON.parse(readFileSync(join(r.home, 'hollowmarch-server', 'config.json'), 'utf8'));
-    expect(config).toEqual({ mode: 'test', port: 8790, publicUrl: '', updateEveryMin: 5 });
+    expect(config).toEqual({ mode: 'test', port: 8790, publicUrl: '', updateEveryMin: 5, dataDir: 'data', backupDir: 'backups', releasesDir: 'releases', repoDir: 'repo', runLogDir: 'logs' });
+    // whoever reads it resolves the folders inside this home, never the account's real one
+    const loaded = loadConfig({ argv: ['--config', join(r.home, 'hollowmarch-server', 'config.json')], env: {}, appRoot: app });
+    for (const k of ['dataDir', 'backupDir', 'releasesDir', 'repoDir', 'runLogDir'] as const) expect(loaded.config[k].startsWith(join(r.home, 'hollowmarch-server'))).toBe(true);
     const key = readFileSync(join(r.home, 'hollowmarch-server', 'data', 'secrets', 'admin.key'), 'utf8').trim();
     expect(key).toMatch(/^hma_/);
     expect(r.out).not.toContain(key);
