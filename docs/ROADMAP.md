@@ -31,7 +31,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (atomic gzip writes, versions, nightly backups); player reports and play data to the server, forwarded as encoded
   GitHub issues; `/status`; pull-based updater with rollback; `server/setup` (Windows and Linux). Tests with an
   in-process server (bad key, rate limit, atomic writes, update rollback). Spec first: docs/design/server-s1.md.
-  - [x] vNEXT — S1.0 (engine-programmer): the spec (docs/design/server-s1.md, tickets S1.1-S1.8) and the skeleton:
+  - [x] v0.160.3 — S1.0 (engine-programmer): the spec (docs/design/server-s1.md, tickets S1.1-S1.8) and the skeleton:
     `server/` on Node built-ins (config file + env, `dist/` served same-origin with a traversal guard, `/status`,
     `/api/health`, clean stop), its own build (`npm run server`, `dist-server/`, `tsconfig.server.json`), and a test
     that `src/game` stays DOM-free.

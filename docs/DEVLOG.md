@@ -1877,7 +1877,7 @@
   chunks still loading stand in as flat quads in the map's tile colours (the minimap image) instead of showing bare.
   New chunks are built within a ~6 ms budget per frame (at least one). Steady frame at the widest zoom: 0 rebuilds
   (was 2 builds + 2 drops every frame), median 7.8 ms in the browser pane.
-## vNEXT — 2026-12-18 — Tech: home server S1.0 (spec and skeleton)
+## v0.160.3 — 2026-12-18 — Tech: home server S1.0 (spec and skeleton)
 - docs/design/server-s1.md: the server's technical spec: modules and their interfaces, config (file + env, port
   8787, data outside the repo), routes and JSON shapes, errors and limits, identity (keys in link fragments, hashes
   stored), storage (atomic gzip docs, versions, lock), backups and the export/import for the machine move, reports,
