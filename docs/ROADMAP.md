@@ -35,6 +35,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     `server/` on Node built-ins (config file + env, `dist/` served same-origin with a traversal guard, `/status`,
     `/api/health`, clean stop), its own build (`npm run server`, `dist-server/`, `tsconfig.server.json`), and a test
     that `src/game` stays DOM-free.
+  - [x] vNEXT — S1.1 (engine-programmer): storage (`server/storage.ts`): atomic gzip JSON documents with N versions,
+    fallback to the newest good version, Windows rename retries, `server.json` format guard, one server per data
+    folder (`server.lock`); CI runs `npm run typecheck` and `npm run server:build`; the DOM-free guard knows bare
+    browser globals.
 - [ ] **Realm 2.0 pre-production** (owner directions, docs/SERVER.md; may run beside S1): `docs/design/map2.md`
   (world-builder + game-designer: regions instead of rings, several starts and hubs, barriers and passes, level bands
   along branching routes, pockets, a lawless frontier, resources by biome, travel network, secrets) and

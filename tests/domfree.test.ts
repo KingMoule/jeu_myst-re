@@ -10,6 +10,26 @@ const SOURCES = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'def
 const NAMES = 'document|window|navigator|localStorage|sessionStorage';
 const BROWSER = new RegExp(`(?<![\\w$.])(${NAMES})(?=\\s*(?:\\?\\.|\\.|\\[))|(?<=\\btypeof\\s+)(${NAMES})\\b`, 'g');
 const nameOf = (m: RegExpMatchArray) => m[1] ?? m[2];
+/** Browser-only globals used bare (no `window.` in front): a call, a value or a member access. Not a property
+ * (`p.location`, `a?.confirm`), an object key or optional field (`location: x`, `alert?:`), nor a name the file
+ * declares itself (`const location = ...`, `function confirm()`). */
+const BARE_NAMES = [
+  'addEventListener', 'removeEventListener', 'dispatchEvent', 'requestAnimationFrame', 'cancelAnimationFrame',
+  'requestIdleCallback', 'location', 'alert', 'confirm', 'prompt', 'localStorage', 'sessionStorage', 'indexedDB',
+  'innerWidth', 'innerHeight', 'devicePixelRatio', 'getComputedStyle', 'matchMedia', 'XMLHttpRequest', 'Image',
+  'Audio', 'AudioContext', 'OffscreenCanvas',
+].join('|');
+const BARE = new RegExp(`(?<![\\w$.])(${BARE_NAMES})(?![\\w$])(?!\\s*\\??:)`, 'g');
+const DECLARED = new RegExp(`\\b(?:const|let|var|function|class)\\s+(${BARE_NAMES})\\b`, 'g');
+
+/** Every browser global the code uses: `[offset, name]`, both forms (member access and bare), each place once. */
+export function browserUses(code: string): [number, string][] {
+  const own = new Set([...code.matchAll(DECLARED)].map((m) => m[1]));
+  const hits = new Map<number, string>();
+  for (const m of code.matchAll(BROWSER)) hits.set(m.index!, nameOf(m));
+  for (const m of code.matchAll(BARE)) if (!own.has(m[1])) hits.set(m.index!, m[1]);
+  return [...hits].sort((a, b) => a[0] - b[0]);
+}
 /** save.ts functions allowed to use localStorage (the storage layer). */
 const STORAGE_FNS = new Set(['saveGame', 'loadGame', 'wipeSave']);
 
@@ -141,11 +161,10 @@ function scanCore(sources: Record<string, string>): { files: string[]; problems:
       continue;
     }
     const code = codeOnly(raw);
-    for (const m of code.matchAll(BROWSER)) {
-      const line = code.slice(0, m.index).split('\n').length;
-      const name = nameOf(m);
+    for (const [at, name] of browserUses(code)) {
+      const line = code.slice(0, at).split('\n').length;
       if (name === 'localStorage' && key === '../src/game/save.ts') {
-        const before = code.slice(0, m.index);
+        const before = code.slice(0, at);
         const fns = [...before.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+(\w+)/gm)];
         if (fns.length && STORAGE_FNS.has(fns[fns.length - 1][1])) continue;
       }
@@ -175,6 +194,36 @@ describe('the realm core is DOM-free', () => {
     expect(hits).toEqual(['document', 'window', 'navigator', 'localStorage']);
   });
 
+  it('finds bare browser globals (no window. in front) but not properties, keys or names the file declares', () => {
+    const uses = (src: string) => browserUses(codeOnly(src)).map(([, name]) => name);
+    const bad = [
+      "addEventListener('keydown', onKey);",
+      'const id = requestAnimationFrame(loop); cancelAnimationFrame(id);',
+      'const here = location.href;',
+      "alert('hi'); if (confirm('sure?')) prompt('name');",
+      'const store = localStorage;',
+      'const w = innerWidth * devicePixelRatio;',
+      'const img = new Image(); const ctx = new AudioContext();',
+      'const v = matchMedia(q).matches ? getComputedStyle(el) : null;',
+    ].join('\n');
+    expect(uses(bad)).toEqual([
+      'addEventListener', 'requestAnimationFrame', 'cancelAnimationFrame', 'location', 'alert', 'confirm', 'prompt',
+      'localStorage', 'innerWidth', 'devicePixelRatio', 'Image', 'AudioContext', 'matchMedia', 'getComputedStyle',
+    ]);
+    const fine = [
+      "const spot = { location: 'town', alert: 1, prompt?: 2 };",
+      'interface Q { confirm?: boolean; location: string }',
+      'const a = p.location + q?.alert + r.addEventListener;',
+      "const s = 'alert(1)'; // requestAnimationFrame(loop)",
+      '/* location.href */ const t = `location ${x.location}`;',
+      'const myImage = 1; const imageX = locationId + alertLevel;',
+    ].join('\n');
+    expect(uses(fine)).toEqual([]);
+    // a file that declares the name itself uses its own, not the browser's
+    expect(uses('function confirm(x: number) { return x; }\nconfirm(2);')).toEqual([]);
+    expect(uses('const location = { x: 1 };\nlocation.x++;')).toEqual([]);
+  });
+
   it('src/game and what it imports use no document, window, navigator, packages, or storage outside save.ts', () => {
     const { files, problems } = scanCore(SOURCES);
     expect(files.length).toBeGreaterThan(50);
@@ -186,12 +235,14 @@ describe('the realm core is DOM-free', () => {
   it('would catch a planted DOM use or an import of the UI', () => {
     const planted = {
       ...SOURCES,
-      '../src/game/zz_planted.ts': "import { x } from '../ui/zz_fake';\nexport const w = navigator.language;",
+      '../src/game/zz_planted.ts': "import { x } from '../ui/zz_fake';\nexport const w = navigator.language;\nrequestAnimationFrame(() => alert(x));",
       '../src/ui/zz_fake.ts': 'export const x = document.body;',
       '../src/game/save.ts': SOURCES['../src/game/save.ts'] + '\nexport function sneaky() {\n  return localStorage.length;\n}\n',
     };
     const { problems } = scanCore(planted);
     expect(problems.some((p) => p.includes('zz_planted.ts:2 uses navigator'))).toBe(true);
+    expect(problems.some((p) => p.includes('zz_planted.ts:3 uses requestAnimationFrame'))).toBe(true);
+    expect(problems.some((p) => p.includes('zz_planted.ts:3 uses alert'))).toBe(true);
     expect(problems.some((p) => p.includes('zz_fake.ts:1 uses document'))).toBe(true);
     // save.ts's storage functions may use localStorage; a new function may not
     expect(problems.filter((p) => p.includes('save.ts')).length).toBe(1);

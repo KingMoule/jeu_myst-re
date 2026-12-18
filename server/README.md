@@ -41,6 +41,8 @@ outside this folder (updates replace it). Secrets never go in the repo.
 - `app.ts` the HTTP server (`startServer`, used in-process by `tests/server*.test.ts`)
 - `static.ts` the client build: MIME types, SPA fallback, no path traversal
 - `api.ts` `/status` and `/api/*`
+- `storage.ts` the data folder: atomic gzip documents with their last versions, `server.json`, and `server.lock`
+  (one server per data folder: a second one, in another terminal or as the service, refuses to start)
 
 Build: `npm run server:build` (typecheck with `tsconfig.server.json`, then `vite build --config vite.server.config.ts`
 into `dist-server/`; it never touches `dist/`).

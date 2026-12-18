@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { apiError, handleApi, isApiPath, type ApiContext } from './api';
 import type { ServerConfig } from './config';
 import { sendText, serveStatic } from './static';
+import { openStorage, type Storage, type StorageDeps } from './storage';
 
 export const VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0';
 
@@ -17,10 +18,13 @@ export interface StartOptions {
   /** One line per start and stop (and errors); console.log by default. */
   log?: (line: string) => void;
   now?: () => number;
+  /** Injected failure points and clocks (tests). */
+  deps?: { storage?: StorageDeps };
 }
 
 export interface ServerApp {
   server: Server;
+  storage: Storage;
   port: number;
   url: string;
   /** Stops accepting, lets open requests finish (3 s at most), logs the stop line. Safe to call twice. */
@@ -40,6 +44,8 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
   const log = opts.log ?? logLine;
   const now = opts.now ?? Date.now;
   await fsp.mkdir(config.dataDir, { recursive: true });
+  // takes the data folder's lock: a second server on the same folder stops here
+  const storage = await openStorage(config, { log, now, ...opts.deps?.storage });
   const ctx: ApiContext = { version: VERSION, now, startedAt: now() };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
@@ -69,15 +75,20 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
   server.maxHeadersCount = 64;
   server.maxConnections = 256;
 
-  await new Promise<void>((ok, fail) => {
-    const onError = (e: NodeJS.ErrnoException) =>
-      fail(e.code === 'EADDRINUSE' ? new Error(`port ${config.port} is already in use: set HM_PORT or "port" in the config`) : e);
-    server.once('error', onError);
-    server.listen(config.port, config.host, () => {
-      server.off('error', onError);
-      ok();
+  try {
+    await new Promise<void>((ok, fail) => {
+      const onError = (e: NodeJS.ErrnoException) =>
+        fail(e.code === 'EADDRINUSE' ? new Error(`port ${config.port} is already in use: set HM_PORT or "port" in the config`) : e);
+      server.once('error', onError);
+      server.listen(config.port, config.host, () => {
+        server.off('error', onError);
+        ok();
+      });
     });
-  });
+  } catch (e) {
+    await storage.close();
+    throw e;
+  }
   const port = (server.address() as AddressInfo).port;
   const host = config.host.includes(':') ? `[${config.host}]` : config.host;
   const url = `http://${host}:${port}`;
@@ -91,11 +102,13 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
       force.unref();
       server.close(() => {
         clearTimeout(force);
-        log(`stop (${reason}) after ${Math.floor((now() - ctx.startedAt) / 1000)} s`);
-        ok();
+        storage.close().then(
+          () => log(`stop (${reason}) after ${Math.floor((now() - ctx.startedAt) / 1000)} s`),
+          (e) => log(`stop (${reason}): ${(e as Error).message}`),
+        ).finally(ok);
       });
       server.closeIdleConnections();
     }));
 
-  return { server, port, url, close };
+  return { server, storage, port, url, close };
 }

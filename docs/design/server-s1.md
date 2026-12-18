@@ -234,6 +234,18 @@ per player; reports 6 per hour per player and 50 per day in all; the whole serve
   service (or two terminals) never write the same folder.
 - **Why files**: a few dozen documents written every minute or less; `node:sqlite` only if files become a
   bottleneck (SERVER.md).
+- **As built (S1.1, vNEXT)**, refinements: a document is named without extension (`players/index`,
+  `realms/main/realm`; lowercase segments matching `^[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*)*$`, so no name holds
+  a dot, `..` or `tmp/`); its file is `<name>.json.gz` and its versions `<name>.versions/<rev>.json.gz`. The file holds
+  the envelope `{ format: 1, rev, savedAt, doc }` (the document keeps its own `format` inside `doc`). Writes to one
+  document run one at a time in call order. A damaged current file is not kept as a version: the next write replaces
+  it with a rev above every earlier one. `tmp/` is emptied at start once the lock is held. `server.json` with a newer
+  `format` than the build reads stops the start (the S1.7 format guard's first half). The lock holds
+  `{ pid, startedAt, host, id }`: a lock from another host (a copied or synced folder) is refused with a hint, an
+  unreadable lock younger than 5 s is refused (another server is writing it), and `release()` removes only its own
+  lock (`id`). Directory fsync after the rename where the OS allows it (not Windows). Interface:
+  `openStorage({ dataDir, saveVersionsKeep }, deps) -> { readDoc, writeDoc, close, stats }`; `startServer` opens it
+  first (a second server on the same folder fails before listening) and closes it last.
 
 ## 7. Backups, export and import (S1.5)
 
@@ -378,7 +390,7 @@ tunnel for a friend's test.
 | # | Slice | Done looks like |
 |---|---|---|
 | S1.0 | Skeleton (done, vNEXT): config, static serving, `/status`, `/api/health`, clean stop, separate build, DOM-free guard | `npm run server` serves the game on :8787; 14 server tests; client bundle and simhash unchanged |
-| S1.1 | Storage: `writeDoc`/`readDoc`, versions, data lock, Windows rename retries, `server.json` | tests: round trip, N versions kept, fallback to the newest good version after a corrupted current file, injected crash between steps leaves a readable doc, second server on the same folder refused |
+| S1.1 | Storage (done, vNEXT): `writeDoc`/`readDoc`, versions, data lock, Windows rename retries, `server.json`; CI typecheck + server build; DOM-free guard on bare globals | tests: round trip, N versions kept, fallback to the newest good version after a corrupted current file, injected crash between steps leaves a readable doc, second server on the same folder refused |
 | S1.2 | Identity and limits: admin key, players index, invites, `X-HM-Key`, `/api/me`, revoke/rekey, token buckets, body caps, `readJson`, admin CLI | tests: 401 on missing/bad/revoked key, 429 with `Retry-After`, 413, 415, admin refused through `X-Forwarded-For`, keys stored hashed only |
 | S1.3 | Client server mode (client): meta injection, `#k=` to storage, `X-HM-Key` helper, `GET/PUT /api/save` (the browser realm saved on the server, versions, 409 between two devices) | Pages build unchanged (bundle check), on the server a new device with the link continues the same game; tests for meta, save conflict and size cap |
 | S1.4 | Reports: `/api/report`, outbox, GitHub forwarder, server errors, client report button in server mode, `scripts/report.ts` | tests with a fake GitHub: titles generic, body encoded, retries, caps, dedupe; one real issue filed from the test PC by the Producer |
