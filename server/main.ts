@@ -2,8 +2,11 @@
 // Stops cleanly on Ctrl+C (SIGINT, also on Windows), SIGTERM, Ctrl+Break (SIGBREAK, Windows) and on a
 // `{ cmd: 'shutdown' }` IPC message: on Windows a parent process cannot send a catchable signal, so the supervisor
 // (server/run.ts, later) asks through IPC.
+import { join } from 'node:path';
 import { startServer, logLine } from './app';
 import { loadConfig } from './config';
+import { openLog } from './log';
+import { applyProcessMode } from './ops';
 
 async function main() {
   let loaded;
@@ -13,19 +16,23 @@ async function main() {
     logLine(`config error: ${(e as Error).message}`);
     process.exit(2);
   }
-  if (loaded.file) logLine(`config ${loaded.file}`);
-  for (const w of loaded.warnings) logLine(w);
-  const app = await startServer(loaded.config);
+  const c = loaded.config;
+  // every line from here also goes to <dataDir>/logs/server.log, rotated by size (S1.6)
+  const log = openLog({ dir: join(c.dataDir, 'logs'), maxBytes: c.logMaxMB * 1048576, keep: c.logKeep }).line;
+  if (loaded.file) log(`config ${loaded.file}`);
+  for (const w of loaded.warnings) log(w);
+  applyProcessMode(c, log);
+  const app = await startServer(c, { log });
 
   let stopping = false;
   const stop = (reason: string) => {
     if (stopping) {
-      logLine(`stop forced (${reason})`);
+      log(`stop forced (${reason})`);
       process.exit(1);
     }
     stopping = true;
     setTimeout(() => {
-      logLine('stop timed out');
+      log('stop timed out');
       process.exit(1);
     }, 10_000).unref();
     app.close(reason).then(

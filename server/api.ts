@@ -15,6 +15,8 @@ export interface ApiContext {
   trustProxy: boolean;
   /** The base of invite links: `publicUrl`, else the server's own address. */
   linkBase: () => string;
+  /** More `/status` blocks (S1.6 ops: state, mode, saves, backups, disk, errors, tick), numbers only. */
+  statusExtra?: () => object;
 }
 
 export type Channel = 'public' | 'admin';
@@ -31,7 +33,7 @@ export interface StatusBody {
 
 const mb = (bytes: number) => Math.round((bytes / 1048576) * 10) / 10;
 
-export function statusBody(ctx: ApiContext): StatusBody {
+export function statusBody(ctx: ApiContext): StatusBody & Record<string, unknown> {
   const m = process.memoryUsage();
   return {
     ok: true,
@@ -39,6 +41,7 @@ export function statusBody(ctx: ApiContext): StatusBody {
     uptimeS: Math.max(0, Math.floor((ctx.now() - ctx.startedAt) / 1000)),
     memMB: { rss: mb(m.rss), heapUsed: mb(m.heapUsed) },
     players: ctx.auth.stats(),
+    ...ctx.statusExtra?.(),
   };
 }
 

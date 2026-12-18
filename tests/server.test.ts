@@ -57,7 +57,8 @@ describe('home server S1.0', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/application\/json/);
     const body = (await res.json()) as StatusBody;
-    expect(Object.keys(body).sort()).toEqual(['memMB', 'ok', 'players', 'uptimeS', 'version']);
+    // the S1.0 keys; later tickets add their own blocks (S1.6's full shape: tests/server-ops.test.ts)
+    expect(Object.keys(body)).toEqual(expect.arrayContaining(['memMB', 'ok', 'players', 'uptimeS', 'version']));
     expect(body.players).toEqual({ total: 0, online: 0 });
     expect(body.ok).toBe(true);
     expect(body.version).toMatch(/^\d+\.\d+\.\d+/);
