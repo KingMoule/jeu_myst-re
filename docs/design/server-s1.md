@@ -400,3 +400,17 @@ tunnel for a friend's test.
 5. **Final machine OS** and whether it already runs Tailscale: ask the owner when the move comes (process only).
 6. **Server reports as issues**: default caps (5 a day, deduped) to keep the issue list readable: enough?
 7. **Admin tools**: CLI only (local session or terminal), no admin page. Fine for the Producer?
+
+### Producer decisions (2026-12-18)
+1. **Keep S1.3**, kept small: the owner tests the server on this PC before the launch, so saves on the server are what
+   that test plays; it also exercises identity, storage and limits end to end. No migration work: the launch wipes it.
+2. **`ws`** for S2 (server-only dependency, already allowed by SERVER.md). We do not write our own WebSocket layer.
+3. **CI**: yes, in S1.1 add `npm run typecheck` (it covers `tsconfig.server.json`) and `npm run server:build` to the
+   deploy workflow's test job. Main must stay healthy as a whole; a server type error is fixed like any other.
+4. Agreed: the realm save in parts goes into `docs/design/population2.md`, with measurements, before S2.
+5. Agreed: ask the owner (process only) when the move comes.
+6. Agreed: 5 a day, deduplicated; raise it only if a real problem gets lost.
+7. Agreed: CLI only for S1; an admin page is not needed while the Producer runs the server with the owner.
+Also: the DOM-free guard should learn bare browser globals (`addEventListener`, `requestAnimationFrame`, `location`,
+`alert`...) in S1.1.
+

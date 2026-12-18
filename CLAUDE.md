@@ -31,7 +31,8 @@
   `render/three/` the 3D view (default): voxel models built from the sprites, height-shaped terrain, water, 3D houses.
   See "Graphics" below.
 - `ui/` DOM UI (panels, market, crafting, tooltips, chat).
-- `server/` (planned, owner decision 2026-12-16): the home server, see `docs/SERVER.md`. `src/game` must stay DOM-free
+- `server/` (S1 in progress, owner decision 2026-12-16): the home server, see `docs/SERVER.md` and the build spec
+  `docs/design/server-s1.md` (tickets S1.1-S1.8). `npm run server` runs it on port 8787; its own build and tsconfig. `src/game` must stay DOM-free
   so the same realm core runs in Node.
 
 ## Graphics (owner request, 2026-12-14: a polished, modern 3D look that keeps the game's general look)
