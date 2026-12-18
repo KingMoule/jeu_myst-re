@@ -195,7 +195,8 @@ export class Supervisor {
         .catch((e) => this.d.log(`error update: ${(e as Error)?.message ?? e}`))
         .finally(() => this.scheduleUpdate(this.d.config.updateEveryMin * 60_000));
     }, ms);
-    this.updateTimer.unref?.();
+    // never unref'd: with no release yet (or after a crash loop) this timer is all that keeps the supervisor alive, and
+    // the next update is what brings the server (back) up; an unref'd timer let it exit at once on a fresh install
   }
 
   private git() {

@@ -234,6 +234,9 @@ export interface GitDeps {
 export const originOf = (c: Pick<ServerConfig, 'repo' | 'updateOrigin'>) => c.updateOrigin || `https://github.com/${c.repo}.git`;
 
 /**
+ * Every git command names the bare clone with `--git-dir` (never found from the working folder): machines with
+ * `safe.bareRepository=explicit` (a common hardening, set on the test PC) refuse a bare repository found implicitly.
+ *
  * Fetches `main` into the supervisor's bare clone (created on first use) and returns its commit, or an error. Only
  * `refs/heads/main` is fetched, into `refs/remotes/origin/main`: no tags, no other branch, no pull request refs.
  */
@@ -244,13 +247,17 @@ export async function fetchMain(c: Pick<ServerConfig, 'repo' | 'updateOrigin' | 
     const init = await d.run(git, ['init', '--bare', '--quiet', c.repoDir], { cwd: c.repoDir, timeoutMs: 60_000, signal: d.signal });
     if (init.code !== 0) return { error: `git init failed (${init.code})` };
   }
-  const f = await d.run(git, ['fetch', '--quiet', '--no-tags', originOf(c), '+refs/heads/main:refs/remotes/origin/main'], {
+  const f = await d.run(git, ['--git-dir', c.repoDir, 'fetch', '--quiet', '--no-tags', originOf(c), '+refs/heads/main:refs/remotes/origin/main'], {
     cwd: c.repoDir,
     timeoutMs: 300_000,
     signal: d.signal,
   });
-  if (f.code !== 0) return { error: `git fetch failed (${f.code ?? 'no exit code'})` };
-  const r = await d.run(git, ['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main^{commit}'], { cwd: c.repoDir, timeoutMs: 60_000, signal: d.signal });
+  if (f.code !== 0) {
+    // git's last line says why (network, proxy, certificate...): public, no secret in it
+    const why = f.out.trim().split(/\r?\n/).pop()?.replace(/[^\x20-\x7e]/g, '').slice(0, 200) ?? '';
+    return { error: `git fetch failed (${f.code ?? 'no exit code'})${why ? `: ${why}` : ''}` };
+  }
+  const r = await d.run(git, ['--git-dir', c.repoDir, 'rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main^{commit}'], { cwd: c.repoDir, timeoutMs: 60_000, signal: d.signal });
   const sha = r.out.trim();
   if (r.code !== 0 || !SHA_RE.test(sha)) return { error: 'origin/main is not a commit id' };
   return { sha };
@@ -337,9 +344,9 @@ export async function releaseNames(releasesDir: string): Promise<string[]> {
 export async function removeRelease(c: Pick<ServerConfig, 'releasesDir' | 'repoDir'>, sha: string, d: GitDeps) {
   const dir = releaseDir(c.releasesDir, sha);
   const git = d.git ?? 'git';
-  if (existsSync(join(c.repoDir, 'HEAD'))) await d.run(git, ['worktree', 'remove', '--force', dir], { cwd: c.repoDir, timeoutMs: 120_000 });
+  if (existsSync(join(c.repoDir, 'HEAD'))) await d.run(git, ['--git-dir', c.repoDir, 'worktree', 'remove', '--force', dir], { cwd: c.repoDir, timeoutMs: 120_000 });
   await fsp.rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
-  if (existsSync(join(c.repoDir, 'HEAD'))) await d.run(git, ['worktree', 'prune'], { cwd: c.repoDir, timeoutMs: 60_000 });
+  if (existsSync(join(c.repoDir, 'HEAD'))) await d.run(git, ['--git-dir', c.repoDir, 'worktree', 'prune'], { cwd: c.repoDir, timeoutMs: 60_000 });
 }
 
 export interface BuildDeps extends GitDeps {
@@ -369,8 +376,8 @@ export async function buildRelease(
   if (existsSync(dir)) await removeRelease(c, sha, d); // an unfinished build from an earlier try
   const [npm, ...npmPre] = d.npm;
   const steps: [string, string, string[], string, number][] = [
-    ['worktree prune', git, ['worktree', 'prune'], c.repoDir, 60_000],
-    ['checkout', git, ['worktree', 'add', '--detach', '--quiet', dir, sha], c.repoDir, 300_000],
+    ['worktree prune', git, ['--git-dir', c.repoDir, 'worktree', 'prune'], c.repoDir, 60_000],
+    ['checkout', git, ['--git-dir', c.repoDir, 'worktree', 'add', '--detach', '--quiet', dir, sha], c.repoDir, 300_000],
     ['npm ci', npm, [...npmPre, 'ci', '--include=dev', '--no-audit', '--no-fund'], dir, 900_000],
     ['client build', npm, [...npmPre, 'run', 'build'], dir, 900_000],
     ['server build', npm, [...npmPre, 'run', 'server:build'], dir, 600_000],

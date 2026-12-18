@@ -84,9 +84,13 @@ function make(o: { updateEveryMin?: number; config?: ServerConfig } = {}) {
     restored: [],
     children: [],
   };
-  const run: Runner = async (cmd, args, ro) => {
-    w.calls.push(`${cmd} ${args.join(' ')}`);
+  const run: Runner = async (cmd, argv, ro) => {
+    w.calls.push(`${cmd} ${argv.join(' ')}`);
+    let args = argv;
     if (cmd === 'git') {
+      // like a machine with safe.bareRepository=explicit (the test PC): the bare clone must be named with --git-dir
+      if (args[0] === '--git-dir') args = args.slice(2);
+      else if (args[0] !== 'init') return { code: 128, out: "fatal: cannot use bare repository (safe.bareRepository is 'explicit')\n" };
       if (args[0] === 'init') {
         mkdirSync(args[3], { recursive: true });
         writeFileSync(join(args[3], 'HEAD'), 'ref: refs/heads/main\n');
@@ -164,7 +168,7 @@ describe('supervisor and updater (S1.7)', () => {
     const { sup, w, config, lines } = make();
     expect(await sup.checkForUpdate()).toBe('updated');
     expect(sup.running).toMatchObject({ sha: A, version: '1.0.0', managed: true });
-    expect(w.calls).toContain(`git fetch --quiet --no-tags ${config.updateOrigin} +refs/heads/main:refs/remotes/origin/main`);
+    expect(w.calls).toContain(`git --git-dir ${config.repoDir} fetch --quiet --no-tags ${config.updateOrigin} +refs/heads/main:refs/remotes/origin/main`);
     expect(w.calls.some((c) => c.startsWith('node npm-cli.js ci --include=dev'))).toBe(true);
     expect(w.calls).toContain('node npm-cli.js run server:build');
     expect(JSON.parse(readFileSync(join(config.releasesDir, A, 'release.json'), 'utf8'))).toMatchObject({ sha: A, version: '1.0.0' });
