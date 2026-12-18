@@ -23,8 +23,11 @@ export interface ServerConfig {
   backupKeep: number;
   /** Previous versions kept for every saved file. */
   saveVersionsKeep: number;
-  /** The public address (the tunnel's), used in invite links; empty means http://localhost:<port>. */
+  /** The public address (the tunnel's), used in invite links; empty means the server's own address. */
   publicUrl: string;
+  /** Rate limits key anonymous requests by the first `X-Forwarded-For` hop instead of the socket's address (behind
+   * the tunnel every request comes from loopback). Off by default: only for a tunnel known to set that header. */
+  trustProxy: boolean;
 }
 
 /** Environment variable for every key. */
@@ -37,9 +40,11 @@ export const ENV_KEYS: Record<keyof ServerConfig, string> = {
   backupKeep: 'HM_BACKUP_KEEP',
   saveVersionsKeep: 'HM_SAVE_KEEP',
   publicUrl: 'HM_PUBLIC_URL',
+  trustProxy: 'HM_TRUST_PROXY',
 };
 const PATH_KEYS = new Set<keyof ServerConfig>(['dataDir', 'buildDir', 'backupDir']);
 const INT_KEYS = new Set<keyof ServerConfig>(['port', 'backupKeep', 'saveVersionsKeep']);
+const BOOL_KEYS = new Set<keyof ServerConfig>(['trustProxy']);
 
 /** The app folder: the parent of `server/` (sources, tests) and of `dist-server/` (the build). */
 export const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,6 +63,7 @@ export function defaultConfig(home = homedir(), appRoot = APP_ROOT): ServerConfi
     backupKeep: 14,
     saveVersionsKeep: 5,
     publicUrl: '',
+    trustProxy: false,
   };
 }
 
@@ -125,6 +131,10 @@ function setKey(c: ServerConfig, k: keyof ServerConfig, v: unknown, base: string
     const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*-?\d+\s*$/.test(v) ? Number(v) : NaN;
     if (!Number.isInteger(n)) throw new Error(`${from}: expected an integer`);
     (c as unknown as Record<string, unknown>)[k] = n;
+  } else if (BOOL_KEYS.has(k)) {
+    const b = v === true || v === 'true' || v === '1' ? true : v === false || v === 'false' || v === '0' ? false : null;
+    if (b === null) throw new Error(`${from}: expected true or false`);
+    (c as unknown as Record<string, unknown>)[k] = b;
   } else {
     if (typeof v !== 'string') throw new Error(`${from}: expected a string`);
     (c as unknown as Record<string, unknown>)[k] = PATH_KEYS.has(k) ? resolve(base, v) : v;

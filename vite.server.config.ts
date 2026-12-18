@@ -1,5 +1,6 @@
-// The home server's build (`npm run server:build`): `server/main.ts` for Node, into `dist-server/`. Separate from the
-// client build: it never touches `dist/` (the GitHub Pages build) and copies no public files.
+// The home server's build (`npm run server:build`): `server/main.ts` (the server) and `server/admin.ts` (the admin CLI)
+// for Node, into `dist-server/`. Separate from the client build: it never touches `dist/` (the GitHub Pages build) and
+// copies no public files.
 import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 
@@ -9,7 +10,9 @@ export default defineConfig({
   publicDir: false,
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   build: {
-    ssr: 'server/main.ts',
+    ssr: true,
+    // shared code sits next to the entries: config.ts finds the app folder as the parent of its own folder
+    rollupOptions: { input: { main: 'server/main.ts', admin: 'server/admin.ts' }, output: { chunkFileNames: '[name]-[hash].js' } },
     outDir: 'dist-server',
     emptyOutDir: true,
     target: 'node22',

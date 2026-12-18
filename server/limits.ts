@@ -1,0 +1,62 @@
+// Rate limits (docs/design/server-s1.md "Errors, limits and rate limiting"): token buckets in memory, on the server's
+// (injectable) clock. A bucket holds up to `burst` tokens and refills `perS` tokens a second; a request takes one.
+
+export interface Rule {
+  perS: number;
+  burst: number;
+}
+
+export const RULES = {
+  /** Every API call of one player (after auth), or of one address (routes without auth). */
+  api: { perS: 5, burst: 20 },
+  /** Failed key checks per address: 10 a minute. A valid key never spends these. */
+  authFail: { perS: 10 / 60, burst: 10 },
+  /** The admin API (local only). */
+  admin: { perS: 2, burst: 5 },
+  /** The whole public server, every request (then 503). */
+  global: { perS: 200, burst: 400 },
+} satisfies Record<string, Rule>;
+
+/** Body caps (bytes): checked on Content-Length and again while reading. */
+export const BODY_LIMIT = 64 * 1024;
+
+export interface Take {
+  ok: boolean;
+  /** Whole seconds until one token is back (0 when ok). */
+  retryInS: number;
+}
+
+/** Idle buckets are refilled anyway: they are dropped past this many entries. */
+const SWEEP_AT = 10_000;
+
+export class Buckets {
+  private b = new Map<string, { tokens: number; at: number }>();
+  constructor(private now: () => number) {}
+
+  take(key: string, rule: Rule, cost = 1): Take {
+    const t = this.now();
+    let e = this.b.get(key);
+    if (!e) {
+      if (this.b.size >= SWEEP_AT) this.sweep(t);
+      e = { tokens: rule.burst, at: t };
+      this.b.set(key, e);
+    } else {
+      e.tokens = Math.min(rule.burst, e.tokens + (Math.max(0, t - e.at) / 1000) * rule.perS);
+      e.at = t;
+    }
+    if (e.tokens >= cost) {
+      e.tokens -= cost;
+      return { ok: true, retryInS: 0 };
+    }
+    return { ok: false, retryInS: Math.max(1, Math.ceil((cost - e.tokens) / rule.perS)) };
+  }
+
+  get size() {
+    return this.b.size;
+  }
+
+  /** Drops buckets untouched for 10 minutes (every rule refills fully within that). */
+  private sweep(t: number) {
+    for (const [k, e] of this.b) if (t - e.at > 600_000) this.b.delete(k);
+  }
+}

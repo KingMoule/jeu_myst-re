@@ -1,7 +1,7 @@
 {
   "name": "mystery-game",
   "private": true,
-  "version": "0.160.3",
+  "version": "0.160.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json",
     "server:build": "tsc -p tsconfig.server.json && vite build --config vite.server.config.ts",
     "server:start": "node dist-server/main.js",
+    "server:admin": "node dist-server/admin.js",
     "server": "npm run build && npm run server:build && node dist-server/main.js"
   },
   "devDependencies": {
