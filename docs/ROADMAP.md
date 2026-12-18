@@ -31,7 +31,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   adapter). `REALM_CAP` rises only when every budget passes.
 - [ ] Scale 4 (phase 0, technical-artist): crowd level of detail in 3D (distant adventurers simpler, no tag beyond a
   radius, capped label work per frame).
-- [x] vNEXT — pinned (Producer): the file's clock is fixed at 2026-12-18 12:00 UTC. Still open for gameplay: why the
+- [x] v0.160.10 — pinned (Producer): the file's clock is fixed at 2026-12-18 12:00 UTC. Still open for gameplay: why the
   factor's home listing is empty at some wall-clock hours (it failed at 20:20 and 23:50 UTC on Dec 18, passed at 22:00);
   check that this is intended behaviour, not a hole in the caravan's return.
 - [ ] ~~qa-tester: flaky test 2~~ (seen 2026-12-18 by an engine-programmer, every run of one session; passed at 15:23
@@ -93,7 +93,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     `schtasks` on the final machine.
   - [ ] Producer with the owner (process only, at test time): the GitHub token file and the `server-report` label, one
     real report filed from the test PC.
-- [x] vNEXT — Realm 2.0 pre-production: `docs/design/map2.md` (world-builder; panel REWORK, the Producer decisions at
+- [x] v0.160.10 — Realm 2.0 pre-production: `docs/design/map2.md` (world-builder; panel REWORK, the Producer decisions at
   its end override it) and `docs/design/population2.md` (game-designer; panel GREENLIGHT with must-haves). Panel in
   docs/CRITICS.md.
 - [ ] **map2 rework** (world-builder, before R1.1): fold the panel's points into map2 §2-§10 (launch scope ~6 open
