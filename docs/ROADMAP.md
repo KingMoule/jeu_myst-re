@@ -59,6 +59,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] S1.x guard (engine-programmer, small): a test on the `dist-server/` layout (entries at its root, shared chunks
     named `[name]-[hash].js`, not under `assets/`): a Vite change there made the server look for the client in the
     wrong folder once (caught by hand in S1.2).
+  - [ ] S1.x follow-ups (engine-programmer): compress the save upload (`CompressionStream`) or skip unchanged copies;
+    after a 409, keep the losing local copy as a one-time backup (or offer a choice) instead of dropping it at the next
+    load; make up a missed nightly backup at start; `server:move verify <backup>`; streaming export for big realm saves;
+    file the disk-budget warning and error lines as server reports; at the launch wipe, clear server-mode local copies
+    so an old device does not upload itself again; the layout guard also covers the `datacli.js` and `admin.js` entries.
+  - [ ] Producer with the owner (process only, at test time): the GitHub token file and the `server-report` label, one
+    real report filed from the test PC.
 - [ ] **Realm 2.0 pre-production** (owner directions, docs/SERVER.md; may run beside S1): `docs/design/map2.md`
   (world-builder + game-designer: regions instead of rings, several starts and hubs, barriers and passes, level bands
   along branching routes, pockets, a lawless frontier, resources by biome, travel network, secrets) and
