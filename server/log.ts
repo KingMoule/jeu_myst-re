@@ -13,6 +13,8 @@ export interface LogOptions {
   maxBytes: number;
   /** Files kept, the current one included (at least 1). */
   keep: number;
+  /** The file's base name: `server` (`server.log`, `server.1.log`...); the supervisor writes `supervisor`. */
+  name?: string;
   /** Where lines also go (stdout by default; tests pass a collector). */
   echo?: (line: string) => void;
   now?: () => number;
@@ -35,13 +37,14 @@ export function scrub(text: string): string {
   return t.length > MAX_LINE ? t.slice(0, MAX_LINE) + '...' : t;
 }
 
-export const logFile = (dir: string, i = 0) => join(dir, i === 0 ? 'server.log' : `server.${i}.log`);
+export const logFile = (dir: string, i = 0, name = 'server') => join(dir, i === 0 ? `${name}.log` : `${name}.${i}.log`);
 
 export function openLog(o: LogOptions): Logger {
   const now = o.now ?? Date.now;
   const echo = o.echo ?? ((l: string) => console.log(`[hm-server] ${l}`));
   const keep = Math.max(1, Math.floor(o.keep));
-  const file = logFile(o.dir);
+  const name = o.name ?? 'server';
+  const file = logFile(o.dir, 0, name);
   let size = 0;
   let fileOk = true;
   try {
@@ -54,10 +57,10 @@ export function openLog(o: LogOptions): Logger {
   /** server.log -> server.1.log -> ... ; the oldest beyond `keep` is dropped. */
   function rotate() {
     try {
-      rmSync(logFile(o.dir, keep - 1), { force: true });
+      rmSync(logFile(o.dir, keep - 1, name), { force: true });
       for (let i = keep - 2; i >= 0; i--) {
-        const from = logFile(o.dir, i);
-        if (statSync(from, { throwIfNoEntry: false })) renameSync(from, logFile(o.dir, i + 1));
+        const from = logFile(o.dir, i, name);
+        if (statSync(from, { throwIfNoEntry: false })) renameSync(from, logFile(o.dir, i + 1, name));
       }
       if (keep === 1) rmSync(file, { force: true });
     } catch {

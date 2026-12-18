@@ -1,7 +1,6 @@
-// The home server's build (`npm run server:build`): `server/main.ts` (the server), `server/admin.ts` (the admin CLI)
-// and `server/datacli.ts` (backups and the machine move)
-// for Node, into `dist-server/`. Separate from the client build: it never touches `dist/` (the GitHub Pages build) and
-// copies no public files.
+// The home server's build (`npm run server:build`): `server/main.ts` (the server), `server/admin.ts` (the admin CLI),
+// `server/datacli.ts` (backups and the machine move) and `server/run.ts` (the supervisor and updater) for Node, into
+// `dist-server/`; `scripts/serverlayout.mjs` then checks its layout. Separate from the client build: it never touches `dist/` (the GitHub Pages build) and copies no public files.
 import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 
@@ -13,7 +12,7 @@ export default defineConfig({
   build: {
     ssr: true,
     // shared code sits next to the entries: config.ts finds the app folder as the parent of its own folder
-    rollupOptions: { input: { main: 'server/main.ts', admin: 'server/admin.ts', datacli: 'server/datacli.ts' }, output: { chunkFileNames: '[name]-[hash].js' } },
+    rollupOptions: { input: { main: 'server/main.ts', admin: 'server/admin.ts', datacli: 'server/datacli.ts', run: 'server/run.ts' }, output: { chunkFileNames: '[name]-[hash].js' } },
     outDir: 'dist-server',
     emptyOutDir: true,
     target: 'node22',

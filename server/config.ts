@@ -6,6 +6,11 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+/** Exit codes of `main.ts` that the supervisor reads (S1.7): a config error, and a data folder in a newer format than
+ * the build reads (after a rollback: the supervisor restores the pre-update backup). */
+export const EXIT_CONFIG = 2;
+export const EXIT_DATA_NEWER = 3;
+
 /** Ports the server never takes: the Vite dev server and the privileged web ports. */
 export const FORBIDDEN_PORTS = [80, 443, 5173];
 
@@ -41,8 +46,20 @@ export interface ServerConfig {
   /** Log file rotation: size of one file, and how many files are kept (the current one included). */
   logMaxMB: number;
   logKeep: number;
-  /** The GitHub repository reports are filed in (`owner/name`). */
+  /** The GitHub repository reports are filed in (`owner/name`); the updater runs only commits whose CI passed there. */
   repo: string;
+  /** The supervisor's updater (S1.7): minutes between checks of `main` (0: off). */
+  updateEveryMin: number;
+  /** Where the updater fetches `main` from: empty means `https://github.com/<repo>.git`. A local folder is allowed (a
+   * mirror, or the end-to-end test's bare clone); the CI check still asks GitHub about `repo`. */
+  updateOrigin: string;
+  /** One folder per installed build (`<releasesDir>/<sha>`), and how many are kept. */
+  releasesDir: string;
+  releasesKeep: number;
+  /** The supervisor's own clone (bare, fetch only), never a development checkout. */
+  repoDir: string;
+  /** The supervisor's log and the build logs. */
+  runLogDir: string;
 }
 
 /** Environment variable for every key. */
@@ -64,9 +81,15 @@ export const ENV_KEYS: Record<keyof ServerConfig, string> = {
   logMaxMB: 'HM_LOG_MAX_MB',
   logKeep: 'HM_LOG_KEEP',
   repo: 'HM_REPO',
+  updateEveryMin: 'HM_UPDATE_EVERY_MIN',
+  updateOrigin: 'HM_UPDATE_ORIGIN',
+  releasesDir: 'HM_RELEASES_DIR',
+  releasesKeep: 'HM_RELEASES_KEEP',
+  repoDir: 'HM_REPO_DIR',
+  runLogDir: 'HM_RUN_LOG_DIR',
 };
-const PATH_KEYS = new Set<keyof ServerConfig>(['dataDir', 'buildDir', 'backupDir', 'backupMirrorDir']);
-const INT_KEYS = new Set<keyof ServerConfig>(['port', 'backupKeep', 'saveVersionsKeep', 'maxHeapMB', 'diskBudgetMB', 'logMaxMB', 'logKeep']);
+const PATH_KEYS = new Set<keyof ServerConfig>(['dataDir', 'buildDir', 'backupDir', 'backupMirrorDir', 'releasesDir', 'repoDir', 'runLogDir']);
+const INT_KEYS = new Set<keyof ServerConfig>(['port', 'backupKeep', 'saveVersionsKeep', 'maxHeapMB', 'diskBudgetMB', 'logMaxMB', 'logKeep', 'updateEveryMin', 'releasesKeep']);
 const BOOL_KEYS = new Set<keyof ServerConfig>(['trustProxy']);
 
 /** The app folder: the parent of `server/` (sources, tests) and of `dist-server/` (the build). */
@@ -95,6 +118,12 @@ export function defaultConfig(home = homedir(), appRoot = APP_ROOT): ServerConfi
     logMaxMB: 10,
     logKeep: 5,
     repo: 'KingMoule/jeu_myst-re',
+    updateEveryMin: 5,
+    updateOrigin: '',
+    releasesDir: resolve(root, 'releases'),
+    releasesKeep: 3,
+    repoDir: resolve(root, 'repo'),
+    runLogDir: resolve(root, 'logs'),
   };
 }
 
@@ -203,5 +232,15 @@ export function validateConfig(c: ServerConfig, appRoot = APP_ROOT): string[] {
   if (c.logKeep < 1 || c.logKeep > 100) errors.push('logKeep must be 1..100');
   if (c.publicUrl && !/^https?:\/\/[^\s/]+/.test(c.publicUrl)) errors.push('publicUrl must start with http:// or https://');
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(c.repo)) errors.push('repo must be owner/name');
+  if (c.updateEveryMin < 0 || c.updateEveryMin > 1440) errors.push('updateEveryMin must be 0 (off)..1440');
+  if (c.releasesKeep < 2 || c.releasesKeep > 20) errors.push('releasesKeep must be 2..20');
+  // git takes the origin as one argument: an https address or an absolute folder, never an option or another transport
+  if (c.updateOrigin && !(/^https:\/\/[^\s]+$/.test(c.updateOrigin) || (isAbsolute(c.updateOrigin) && !/^[-\s]/.test(c.updateOrigin)))) {
+    errors.push('updateOrigin must be an https:// address or an absolute folder');
+  }
+  for (const k of ['releasesDir', 'repoDir', 'runLogDir'] as const) {
+    if (isInside(appRoot, c[k])) errors.push(`${k} must be outside the app folder`);
+    if (isInside(c.dataDir, c[k]) || isInside(c[k], c.dataDir)) errors.push(`${k} must not overlap the data folder`);
+  }
   return errors;
 }
