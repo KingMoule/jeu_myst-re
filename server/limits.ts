@@ -15,10 +15,20 @@ export const RULES = {
   admin: { perS: 2, burst: 5 },
   /** The whole public server, every request (then 503). */
   global: { perS: 200, burst: 400 },
+  /** `PUT /api/save` per player: one write every 10 s (burst 2: a tab hidden right after a timed save). */
+  save: { perS: 1 / 10, burst: 2 },
+  /** `POST /api/report` per player: 6 an hour. */
+  report: { perS: 6 / 3600, burst: 6 },
+  /** `POST /api/report` from everyone together: 50 a day. */
+  reportsAll: { perS: 50 / 86400, burst: 50 },
 } satisfies Record<string, Rule>;
 
 /** Body caps (bytes): checked on Content-Length and again while reading. */
 export const BODY_LIMIT = 64 * 1024;
+/** `PUT /api/save`: a packed save is well under 2 MB today. */
+export const SAVE_BODY_LIMIT = 4 * 1024 * 1024;
+/** `POST /api/report`: the encoded play data. */
+export const REPORT_BODY_LIMIT = 512 * 1024;
 
 export interface Take {
   ok: boolean;

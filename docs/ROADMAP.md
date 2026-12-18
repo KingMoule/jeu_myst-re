@@ -49,6 +49,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] v0.160.5 — S1.6 (engine-programmer): ops basics: full `/status` (state, mode, heap, saves, backups, disk, errors,
     tick placeholder), `logs/server.log` rotated by size and count, test mode (lower priority, no background job,
     512 MB heap flag in the npm scripts) and service mode (nightly backup), disk budget warning.
+  - [x] vNEXT — S1.3 (engine-programmer): client server mode: the server tags `index.html`, the client (`src/net/`)
+    moves the `#k=` key to storage and saves to `GET/PUT /api/save` too (revs, 409 between devices, 4 MB cap, one
+    write per 10 s), falling back to the device's copy; the Pages build is unchanged (no tag, no request).
   - [ ] S1.x guard (engine-programmer, small): a test on the `dist-server/` layout (entries at its root, shared chunks
     named `[name]-[hash].js`, not under `assets/`): a Vite change there made the server look for the client in the
     wrong folder once (caught by hand in S1.2).

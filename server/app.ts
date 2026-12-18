@@ -9,6 +9,7 @@ import { adminSocketPath, openAuth, type Auth } from './auth';
 import type { ServerConfig } from './config';
 import { Buckets, RULES } from './limits';
 import { countErrors, startOps, type Ops } from './ops';
+import { saveRoutes } from './saves';
 import { sendText, serveStatic } from './static';
 import { openStorage, type Storage, type StorageDeps } from './storage';
 
@@ -101,6 +102,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     trustProxy: config.trustProxy,
     linkBase: () => config.publicUrl || url,
     statusExtra: () => ops.status(),
+    routes: [...saveRoutes(storage)],
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {

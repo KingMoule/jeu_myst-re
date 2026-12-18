@@ -60,6 +60,27 @@ async function fileStat(file: string): Promise<Stats | null> {
   }
 }
 
+/** Server mode for the client (S1.3): the client is in server mode only when the page carries this tag. The GitHub
+ * Pages build serves the same `index.html` without it, so it stays solo with no build flag and no extra request. */
+export const SERVER_META = '<meta name="hm-server" content="1">';
+
+/** `index.html` with the server-mode tag before `</head>` (at the start when there is no head). */
+export function injectServerMeta(html: string): string {
+  if (html.includes('name="hm-server"')) return html;
+  const at = html.search(/<\/head\s*>/i);
+  return at < 0 ? SERVER_META + html : html.slice(0, at) + SERVER_META + html.slice(at);
+}
+
+/** The injected page, cached by the file's path, mtime and size (an update replaces the file). */
+let pageCache: { file: string; mtimeMs: number; size: number; body: Buffer } | null = null;
+async function injectedPage(file: string, st: Stats): Promise<Buffer> {
+  const c = pageCache;
+  if (c && c.file === file && c.mtimeMs === st.mtimeMs && c.size === st.size) return c.body;
+  const body = Buffer.from(injectServerMeta(await fsp.readFile(file, 'utf8')), 'utf8');
+  pageCache = { file, mtimeMs: st.mtimeMs, size: st.size, body };
+  return body;
+}
+
 export function sendText(res: ServerResponse, status: number, text: string, extra: Record<string, string> = {}) {
   res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...extra });
   res.end(text);
@@ -88,7 +109,18 @@ export async function serveStatic(req: IncomingMessage, res: ServerResponse, roo
     return sendText(res, 404, 'Not found');
   }
   const ext = extname(file).toLowerCase();
-  const immutable = relative(root, file).split(/[\\/]/)[0] === 'assets';
+  const rel = relative(root, file);
+  if (rel === 'index.html') {
+    const body = await injectedPage(file, st);
+    res.writeHead(200, {
+      'Content-Type': MIME['.html'],
+      'Content-Length': String(body.length),
+      'Last-Modified': st.mtime.toUTCString(),
+      'Cache-Control': 'no-cache',
+    });
+    return void res.end(req.method === 'HEAD' ? undefined : body);
+  }
+  const immutable = rel.split(/[\\/]/)[0] === 'assets';
   res.writeHead(200, {
     'Content-Type': MIME[ext] ?? 'application/octet-stream',
     'Content-Length': String(st.size),

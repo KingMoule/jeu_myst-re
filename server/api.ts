@@ -17,6 +17,8 @@ export interface ApiContext {
   linkBase: () => string;
   /** More `/status` blocks (S1.6 ops: state, mode, saves, backups, disk, errors, tick), numbers only. */
   statusExtra?: () => object;
+  /** Routes other modules add (saves.ts, reports.ts), built by app.ts. */
+  routes?: Route[];
 }
 
 export type Channel = 'public' | 'admin';
@@ -71,8 +73,16 @@ export class HttpError extends Error {
   }
 }
 
+/** A success answer with a status other than 200 (e.g. 202 for a queued report). */
+export class Reply {
+  constructor(
+    public status: number,
+    public body: unknown,
+  ) {}
+}
+
 export const rateLimited = (retryInS: number) => new HttpError(429, 'rate_limited', { retryInS }, { 'Retry-After': String(retryInS) });
-const badRequest = (field: string) => new HttpError(400, 'bad_request', { field });
+export const badRequest = (field: string) => new HttpError(400, 'bad_request', { field });
 // the rest of an oversized body is never read: the connection closes after the answer
 const tooLarge = () => new HttpError(413, 'too_large', {}, { Connection: 'close' });
 
@@ -129,19 +139,19 @@ export function clientAddr(req: IncomingMessage, trustProxy: boolean): string {
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
-interface Call {
+export interface Call {
   req: IncomingMessage;
   ctx: ApiContext;
   params: string[];
   player: Player | null;
 }
-interface Route {
+export interface Route {
   method: Method;
   re: RegExp;
   auth: 'none' | 'player' | 'admin';
   run(c: Call): unknown;
 }
-const route = (method: Method, path: string, auth: Route['auth'], run: Route['run']): Route => ({
+export const route = (method: Method, path: string, auth: Route['auth'], run: Route['run']): Route => ({
   method,
   auth,
   run,
@@ -149,7 +159,7 @@ const route = (method: Method, path: string, auth: Route['auth'], run: Route['ru
 });
 
 /** An object with exactly these keys (no extras). */
-function objectWith(body: unknown, keys: string[]): Record<string, unknown> {
+export function objectWith(body: unknown, keys: string[]): Record<string, unknown> {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('body');
   const extra = Object.keys(body).find((k) => !keys.includes(k));
   if (extra !== undefined) throw badRequest('body');
@@ -193,7 +203,7 @@ function decodeParam(p: string): string {
   }
 }
 
-function spend(ctx: ApiContext, key: string, rule: Rule) {
+export function spend(ctx: ApiContext, key: string, rule: Rule) {
   const t = ctx.buckets.take(key, rule);
   if (!t.ok) throw rateLimited(t.retryInS);
 }
@@ -207,7 +217,7 @@ function refuse(ctx: ApiContext, addr: string): never {
 export async function handleApi(req: IncomingMessage, res: ServerResponse, pathname: string, ctx: ApiContext, channel: Channel = 'public') {
   try {
     // admin routes exist only on the admin channel, and it has nothing else: elsewhere they are plain 404s
-    const routes = ROUTES.filter((r) => (r.auth === 'admin') === (channel === 'admin'));
+    const routes = (ctx.routes ? [...ROUTES, ...ctx.routes] : ROUTES).filter((r) => (r.auth === 'admin') === (channel === 'admin'));
     let params: string[] = [];
     const matching = routes.filter((r) => {
       const m = r.re.exec(pathname);
@@ -234,12 +244,13 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, pathn
       } else spend(ctx, `api@${addr}`, RULES.api);
     }
 
-    const body = await r.run({ req, ctx, params, player });
+    const out = await r.run({ req, ctx, params, player });
+    const status = out instanceof Reply ? out.status : 200;
     if (req.method === 'HEAD') {
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       return void res.end();
     }
-    sendJson(res, 200, body);
+    sendJson(res, status, out instanceof Reply ? out.body : out);
   } catch (e) {
     if (!(e instanceof HttpError)) throw e; // app.ts logs it and answers 500 `internal`
     apiError(res, e.status, e.code, e.extra, e.headers);

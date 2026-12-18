@@ -1,8 +1,8 @@
 # Hollowmarch home server
 
 The game's own server (plan: `docs/SERVER.md`, spec: `docs/design/server-s1.md`). Today it serves the client
-build on one address, answers `/status`, `/api/health` and `/api/me`, keeps its data folder, invites players, makes
-backups and moves to another machine.
+build on one address, answers `/status`, `/api/health` and `/api/me`, keeps its data folder, invites players, keeps
+each player's game (`/api/save`), makes backups and moves to another machine.
 It uses Node's built-in modules only.
 
 ## Run it on this PC (test mode)
@@ -81,6 +81,14 @@ is written.
   `/status`.
 - `/status` (numbers only): version, uptime, memory and heap cap, players, state, mode, saves, backups (last, kept,
   next), disk (data, backups, budget), errors, and the realm tick (zeros until it exists).
+## Playing from it (server mode)
+
+The server adds a tag to the page it serves; the game sees it and runs in server mode (the GitHub Pages copy never
+has the tag and stays solo). A player opens their invite link once: the key leaves the address bar and stays in that
+browser. The game keeps saving on the device as before, and also sends its save to the server (at most every 10 s),
+so the same link on a second device continues the same game. When two devices save over each other, the newest save
+on the server wins and the other device says so. `http://localhost:8787/?solo` plays solo on the server's address
+(debugging).
 
 ## Where things live
 
@@ -107,7 +115,7 @@ outside this folder (updates replace it). Secrets never go in the repo.
 - `config.ts` config loading and validation
 - `app.ts` the HTTP server (`startServer`, used in-process by `tests/server*.test.ts`)
 - `static.ts` the client build: MIME types, SPA fallback, no path traversal
-- `api.ts` `/status` and `/api/*`
+- `api.ts` `/status` and `/api/*`; `saves.ts` `GET/PUT /api/save` (one document per player, 409 between devices)
 - `auth.ts` the admin key, players, invites, revoke/rekey; `limits.ts` rate limits and body caps
 - `admin.ts` the admin CLI (`npm run server:admin`)
 - `backup.ts` backups: manifest, retention, mirror, the nightly schedule; `move.ts` export/import with checksums;
