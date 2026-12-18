@@ -10,9 +10,13 @@
     "test": "vitest run",
     "shot": "node scripts/shot.mjs",
     "prof": "node scripts/prof.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json",
+    "server:build": "tsc -p tsconfig.server.json && vite build --config vite.server.config.ts",
+    "server:start": "node dist-server/main.js",
+    "server": "npm run build && npm run server:build && node dist-server/main.js"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "@types/three": "^0.187.0",
     "playwright-core": "^1.66.0",
     "typescript": "^5.9.3",
