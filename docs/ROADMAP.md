@@ -90,13 +90,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     `schtasks` on the final machine.
   - [ ] Producer with the owner (process only, at test time): the GitHub token file and the `server-report` label, one
     real report filed from the test PC.
-- [ ] **Realm 2.0 pre-production** (owner directions, docs/SERVER.md; may run beside S1): `docs/design/map2.md`
-  (world-builder + game-designer: regions instead of rings, several starts and hubs, barriers and passes, level bands
-  along branching routes, pockets, a lawless frontier, resources by biome, travel network, secrets) and
-  `docs/design/population2.md` (game-designer + engine-programmer: ~16,000 adventurers, level of detail, pace governor
-  with a bounded lead over real players, density around players). Each through the critics panel; the editor checks
-  that nothing is copied from the games named as inspiration.
-- [ ] Realm 2.0 R1, Map 2.0 (after its spec is greenlit): `RealmConfig`, macro layout + lazy deterministic chunks,
+- [x] vNEXT — Realm 2.0 pre-production: `docs/design/map2.md` (world-builder; panel REWORK, the Producer decisions at
+  its end override it) and `docs/design/population2.md` (game-designer; panel GREENLIGHT with must-haves). Panel in
+  docs/CRITICS.md.
+- [ ] **map2 rework** (world-builder, before R1.1): fold the panel's points into map2 §2-§10 (launch scope ~6 open
+  regions, renames, frontier, monster quota, hub-bound prices, travel rules, first hour, residents, map changes).
+- [ ] **NOW tickets N1-N7** (population2.md §13 plus its panel must-haves; these come before other content picks):
+  N1 Party 2.0 core (gameplay) · N2 invite and party frame, phone-first (ui-ux) · N3 shared goals and formation ·
+  N4 rewards, saved party, partymate memory · N5 chat bank 1 (narrative, ~300 lines) · N6 chat director (threads from
+  real causes, caps, chat tabs and density setting) · N7 Needs v1 on the contracts board.
+- [ ] Realm 2.0 R1, Map 2.0 (R1.0 may start now; R1.1+ after the map2 rework; gate at R1.5, see map2's panel): `RealmConfig`, macro layout + lazy deterministic chunks,
   hierarchical pathfinding, chunk loading in the client (3D and 2D), the world map for a big world. Solo unchanged.
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
   density test, budget tests at 16,000 adventurers.
