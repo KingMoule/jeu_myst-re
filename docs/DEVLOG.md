@@ -1906,7 +1906,7 @@
 - tests/server-storage.test.ts (7), tests/server-auth.test.ts (7), domfree (+1), server-config and server (updated).
   Checked end to end: the built server on a free port, an invite from the CLI, `/api/me` 200 with its key, 401 with a
   wrong one, clean IPC stop. Client bundle and simhash unchanged (no file under src/ changed).
-## vNEXT — 2026-12-18 — Tech: home server S1.5 (backups and the move) and S1.6 (ops basics)
+## v0.160.5 — 2026-12-18 — Tech: home server S1.5 (backups and the move) and S1.6 (ops basics)
 - `server/backup.ts`: backups into `<backupDir>/<date>T<time>-<reason>/` (`manifest.json` with sha256 per file beside
   `data/`; no secrets, no versions), retention (newest `backupKeep` nightly/manual, last 3 pre-update), optional
   `backupMirrorDir`, nightly at `backupAt` in service mode, `backupNow(ctx, 'update')` for S1.7, `npm run server:backup`.

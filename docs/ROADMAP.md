@@ -42,11 +42,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] v0.160.4 — S1.2 (engine-programmer): identity and limits: admin key, players index (key hashes only), invite
     links with the key in `#k=`, `X-HM-Key` + `GET /api/me`, revoke/rekey, token buckets (429 + `Retry-After`), body
     caps (413/415), admin API on a local pipe/socket only (refused through a proxy), `npm run server:admin`.
-  - [x] vNEXT — S1.5 (engine-programmer): backups (`server/backup.ts`: manifest with sha256 per file, retention,
+  - [x] v0.160.5 — S1.5 (engine-programmer): backups (`server/backup.ts`: manifest with sha256 per file, retention,
     mirror, nightly in service mode, `backupNow(ctx, 'update')` for S1.7, `npm run server:backup`) and the machine
     move (`server/move.ts`: `npm run server:move -- export <file.hmx|folder>` from a stopped server, secrets included;
     `import <src> [--dry-run] [--force]` checks every byte first; a backup folder imports too, as the restore).
-  - [x] vNEXT — S1.6 (engine-programmer): ops basics: full `/status` (state, mode, heap, saves, backups, disk, errors,
+  - [x] v0.160.5 — S1.6 (engine-programmer): ops basics: full `/status` (state, mode, heap, saves, backups, disk, errors,
     tick placeholder), `logs/server.log` rotated by size and count, test mode (lower priority, no background job,
     512 MB heap flag in the npm scripts) and service mode (nightly backup), disk budget warning.
   - [ ] S1.x guard (engine-programmer, small): a test on the `dist-server/` layout (entries at its root, shared chunks
