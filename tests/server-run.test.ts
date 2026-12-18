@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, win32 } from 'node:path';
 import { backupNow } from '../server/backup';
 import { defaultConfig, validateConfig, type ServerConfig } from '../server/config';
 import { Supervisor, type ChildLike } from '../server/run';
@@ -382,7 +382,9 @@ describe('the CI check (S1.7)', () => {
   it('npm runs through node and npm-cli.js, never npm.cmd', () => {
     const win = 'C:\\Program Files\\nodejs\\node.exe';
     const has = (p: string) => p.replace(/\\/g, '/').endsWith('node_modules/npm/bin/npm-cli.js') && !p.includes('lib');
-    expect(npmCommand(win, has, 'win32')).toEqual([win, join('C:\\Program Files\\nodejs', 'node_modules', 'npm', 'bin', 'npm-cli.js')]);
+    expect(npmCommand(win, has, 'win32')).toEqual([win, win32.join('C:\\Program Files\\nodejs', 'node_modules', 'npm', 'bin', 'npm-cli.js')]);
+    const lin = '/usr/local/bin/node';
+    expect(npmCommand(lin, (p) => p === '/usr/local/lib/node_modules/npm/bin/npm-cli.js', 'linux')).toEqual([lin, '/usr/local/lib/node_modules/npm/bin/npm-cli.js']);
     expect(npmCommand(win, () => false, 'win32')).toBeNull();
     expect(npmCommand('/usr/local/bin/node', () => false, 'linux')).toEqual(['npm']);
   });

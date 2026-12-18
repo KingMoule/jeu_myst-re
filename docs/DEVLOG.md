@@ -1953,3 +1953,7 @@
   end on this PC in temp folders: setup dry run and real, a supervisor against a local bare origin (fake CI switch),
   install, a good update with a backup, a bad commit rolled back and not retried, clean stop. It caught setup's config
   letting paths fall back to the real home. Simhash unchanged (no file under src/ changed).
+## v0.160.8 — 2026-12-18 — Fix: the updater's npm path test failed on Linux CI (v0.160.7's deploy did not publish)
+- `npmCommand` used the running platform's path rules to read a Windows path in its test, so `dirname` saw no folder on
+  Linux. It now uses `path.win32` or `path.posix` for the platform asked about; the test also checks a Linux layout.
+
