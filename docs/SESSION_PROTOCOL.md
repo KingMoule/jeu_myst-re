@@ -59,6 +59,10 @@ builders in every session.
 Owner decision (2026-12-16, evening): the server is **first tested on the owner's current PC**, then **moved to a
 dedicated computer** shared with a few other things: S1 must be portable, start and stop on demand while testing,
 and come with a move procedure (docs/SERVER.md "Two machines").
+Owner request (2026-12-18): **link the game's systems and loops to each other** (every new feature should feed and
+draw on other loops: gathering, crafting, trade, combat, the croft...), and for adventurers **much more chat** (more
+lines, more variety, conversations; still only from real sim events, capped per area) and **a party system that
+really works for the player**. The "now" items for these (roadmap top) come before other content picks.
 Owner request (2026-12-16, later): **keep adding content at every stage of the game** and **keep improving graphics,
 sound, FPS, ambience and UI**, with the role teams. So every session also ships: one content item (rotate the stage
 it serves: the first hour, the middle levels, the late game; say which in the DEVLOG) and one polish item (rotate

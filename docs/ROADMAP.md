@@ -12,6 +12,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   snapshots thin with age (100 kept, about a week of charts, flows folded forward), beliefs and snapshot prices saved
   as number lists. A 6-day realm 3.09 -> 1.37 M chars (packed 1.54 -> 0.68 M); a 30-day realm flat at 0.65 M packed.
   Behaviour identical (`simhash --core` equals main). New: `scripts/savesize.ts`, `simhash --core/--away/--live`.
+- [ ] **Owner request (2026-12-18): parties that really work** (gameplay-programmer + qa-tester; ui-ux-designer for
+  the party frame): audit the player's party with adventurers end to end (invite and join, following, fighting
+  together, roles, loot and xp sharing, party chat, leaving, offline catch-up) with headless scenarios; fix what is
+  broken or hollow first. The design for the big realm is in population2.md (its "now" tickets go here).
+- [ ] **Owner request (2026-12-18): much more adventurer chat** (narrative-designer + gameplay-programmer): bigger
+  and more varied template banks per sim event kind and personality, replies and short conversations between
+  adventurers and toward the player, per-area rate caps; every line still from a real sim event. Measure lines per
+  minute around the player before and after.
+- [ ] **Owner request (2026-12-18): linked loops** (game-designer): a loops map of the current game (which system
+  feeds which) and the 3-5 missing links worth building; each new feature names the loops it feeds and draws on.
 - [ ] Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
   to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed
   fixture test with a real packed v0.159.1 save; time-aware middle labels on the thinned economy charts; live-ops:

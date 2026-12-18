@@ -22,6 +22,15 @@ own save format starts at its launch: no migrations from older saves are needed 
    inspiration." (Inspiration only: study how those worlds are structured, copy nothing: no names, places, shapes,
    lore or mechanics. The critics panel's editor checks this.)
 
+### More directions (owner, 2026-12-18, translated)
+> "It would be nice if the different systems / game loops were linked to each other."
+> "For the bots: add a lot more chat text in the chat, and make the party system functional."
+
+What they mean for the plan: map2.md ties the loops together on the map (each region feeds several loops, needs pull
+people along routes, hubs where loops meet); population2.md makes adventurers the glue between loops (cross-loop
+needs and goals), makes the chat much busier and more varied (still only from real sim events, with per-area caps),
+and makes the player's party with adventurers really work (audit + design), with a "now" subset for the current game.
+
 ## Realm 2.0: what the directions mean (the Producer's reading)
 - **Scale**: the server's realm is ~10x wider and taller than today's 200x200 map (~2000x2000 tiles, ~100x the area)
   and holds ~100x today's population cap (~16,000 adventurers). Sizes live in a `RealmConfig`; the solo browser game
