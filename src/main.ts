@@ -23,6 +23,8 @@ import { mountPerf, newPerf, recordFrame } from './ui/perf';
 import { activeCaravan, startCaravan, toStockade } from './game/caravans';
 import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
 import { tele, teleError } from './game/telemetry';
+import { browserEnv, connectServer } from './net/server';
+import { sendReportsTo } from './ui/report';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -94,7 +96,9 @@ async function catchUpWithBar(g: Game, seconds: number, title: string) {
 }
 
 async function boot() {
-  let state: GameState | null = loadGame();
+  // the home server's page carries a tag (server mode: saves also go to the server); the Pages build never does
+  const net = connectServer(browserEnv());
+  let state: GameState | null = net ? await net.load(loadGame()) : loadGame();
   let fresh = false;
   if (!state) {
     const name = await nameModal();
@@ -150,6 +154,8 @@ async function boot() {
   const ui = new UI(g, renderer);
   mountPartyUI(g);
   mountGuildUI(g);
+  net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
+  if (net?.key) sendReportsTo((data) => net.report(data));
 
   ui.onAction('export', async () => {
     saveGame(g.s);
@@ -181,6 +187,7 @@ async function boot() {
       (m.querySelector('[data-no]') as HTMLElement).onclick = close;
       (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
         stopSaving = true;
+        net?.forget();
         wipeSave();
         location.reload();
       };
@@ -400,7 +407,7 @@ async function boot() {
   let stopSaving = false;
   let saveWarnedAt = -Infinity;
   const save = () => {
-    if (stopSaving || saveGame(g.s)) return;
+    if (stopSaving || saveGame(g.s, net ? (json) => net.push(json, g.s.savedAt, g.s.time) : undefined)) return;
     // never fail silently: the player must know their progress is not being kept
     if (performance.now() - saveWarnedAt < 5 * 60_000) return;
     saveWarnedAt = performance.now();

@@ -329,11 +329,16 @@ export function unpackSave(raw: string): string {
   return parts.join('');
 }
 
-/** Writes the save (and rotates the previous one into the backup). False when the browser refused to store it. */
-export function saveGame(s: GameState): boolean {
+/**
+ * Writes the save (and rotates the previous one into the backup). False when the browser refused to store it.
+ * `sink` gets the save's JSON before it is stored (the home server's copy, src/net/server.ts), so it is built once.
+ */
+export function saveGame(s: GameState, sink?: (json: string) => void): boolean {
   s.savedAt = Date.now();
   try {
-    const data = packSave(saveJson(s));
+    const json = saveJson(s);
+    sink?.(json);
+    const data = packSave(json);
     const prev = localStorage.getItem(SAVE_KEY);
     try {
       localStorage.setItem(SAVE_KEY, data);

@@ -2,6 +2,7 @@
  * Report a bug or give feedback (owner request, 2026-12-15): a short form that opens a prefilled GitHub issue on the
  * game's repository, with the play data (game/telemetry.ts) attached as an encoded block the developer decodes with
  * `scripts/report.ts`. The player only presses "Submit" on GitHub; nothing is sent without that.
+ * On the home server (server mode, src/net/server.ts) the report goes to the server instead, which files it.
  */
 import type { Game } from '../game/game';
 import { buildReport, encodeReport } from '../game/telemetry';
@@ -10,6 +11,12 @@ export const REPO_ISSUES = 'https://github.com/KingMoule/jeu_myst-re/issues/new'
 /** Longest prefilled URL GitHub reliably opens; a bigger report goes through the clipboard instead. */
 export const URL_MAX = 7600;
 export const REPORT_LABEL = 'player-report';
+
+/** Server mode: reports go to the home server (set by main.ts); null on GitHub Pages. */
+let serverSend: ((data: string) => Promise<boolean>) | null = null;
+export function sendReportsTo(fn: ((data: string) => Promise<boolean>) | null) {
+  serverSend = fn;
+}
 
 export const KINDS = [
   { id: 'bug', label: 'Something is broken (a bug)', tag: 'Bug' },
@@ -52,9 +59,9 @@ export function reportModal(modal: Modal, g: Game, version: string, kind: Report
     <p class="dim">Tell what happened (or what you would like). Your game data goes with it, so it can be fixed or tuned.</p>
     <div class="report-kinds">${KINDS.map((k) => `<label class="row" style="gap:6px;margin:3px 0"><input type="radio" name="rkind" value="${k.id}" ${k.id === kind ? 'checked' : ''}> ${k.label}</label>`).join('')}</div>
     <textarea id="rtext" rows="6" style="width:100%;margin-top:8px;box-sizing:border-box" placeholder="What happened? What were you doing? What did you expect?"></textarea>
-    <p class="dim fs-xs">It opens a page on GitHub with everything filled in: press <b>Submit new issue</b> there to send it. You can also paste a screenshot on that page.</p>
+    <p class="dim fs-xs">${serverSend ? 'It is sent to the developer with your game data.' : 'It opens a page on GitHub with everything filled in: press <b>Submit new issue</b> there to send it. You can also paste a screenshot on that page.'}</p>
     <p class="dim fs-xs" id="rnote" style="min-height:1.2em"></p>
-    <div class="row"><button id="rcopy">Copy game data</button><span class="spacer"></span><button data-cancel>Cancel</button><button class="primary" id="rsend">Open the report</button></div>`,
+    <div class="row"><button id="rcopy">Copy game data</button><span class="spacer"></span><button data-cancel>Cancel</button><button class="primary" id="rsend">${serverSend ? 'Send' : 'Open the report'}</button></div>`,
     (m, close) => {
       const text = m.querySelector('#rtext') as HTMLTextAreaElement;
       const note = m.querySelector('#rnote') as HTMLElement;
@@ -67,7 +74,19 @@ export function reportModal(modal: Modal, g: Game, version: string, kind: Report
         const ok = await navigator.clipboard?.writeText(d).then(() => true, () => false);
         note.textContent = ok ? 'Game data copied.' : 'Could not copy here.';
       };
-      (m.querySelector('#rsend') as HTMLElement).onclick = async () => {
+      const send = m.querySelector('#rsend') as HTMLButtonElement;
+      send.onclick = async () => {
+        if (serverSend) {
+          // the player's words go inside the encoded data: the filed issue shows no game text in clear
+          send.disabled = true;
+          const extra = { kind: pick(), note: text.value.trim().slice(0, 4000), screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, ua: navigator.userAgent.slice(0, 160), view: g.s.settings.classic2d ? '2d' : '3d' };
+          const sent = await serverSend(await encodeReport(buildReport(g, version, extra)));
+          send.disabled = false;
+          if (!sent) return void (note.textContent = 'Could not send it right now. Try again in a minute.');
+          close();
+          g.toast('Thank you! Your report was sent.', '#9fe0ff');
+          return;
+        }
         // open the tab now, inside the click (popup blockers refuse a window opened after an await), fill it later
         const win = window.open('', '_blank');
         if (win) win.opener = null;

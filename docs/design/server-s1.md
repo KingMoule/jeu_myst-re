@@ -78,6 +78,39 @@ string insert, cached by the file's mtime). The client (`src/main.ts`, not `src/
 meta tag is present: the GitHub Pages build serves the same `dist/` without it, so it stays solo with no build flag and
 no extra request. `?solo` on the server's address forces solo mode (debugging).
 
+### As built (S1.3, vNEXT): server mode and saves on the server
+- **The tag**: every answer that is the build's root `index.html` (`/`, `/index.html`, SPA fallbacks) gets
+  `<meta name="hm-server" content="1">` before `</head>` (`injectServerMeta`, cached by path, mtime and size;
+  `Content-Length` matches; `no-cache`). The file on disk never carries it, so `dist/` on GitHub Pages stays solo.
+- **The client** (`src/net/server.ts`, imported by `src/main.ts` only; `src/game` stays DOM-free):
+  `connectServer(env)` returns null when the tag is absent (no request, no storage read, the address untouched) or
+  with `?solo`. Otherwise a `#k=` part of the fragment is removed with `history.replaceState` (valid or not; other
+  fragment parts stay) and a valid key goes to `localStorage['hollowmarch.server.key']`. `api()` sends `X-HM-Key`,
+  `cache: no-store`, a 30 s timeout. The env (page, storage, fetch, clock, timers) is injected, so tests run without a
+  browser.
+- **The save document** `players/<id>`: `{ format: 1, savedAt, packed }`, its rev is the storage rev. `packed` holds
+  the save's text as `unpackSave` reads it: the client sends the plain `saveJson` text (about 1.1 bytes a character on
+  the wire, against 1.5 for the local UTF-16 packing), built once per save for both copies (`saveGame(s, sink)`).
+  The server runs one save operation per player at a time (the rev check and the write never interleave), caches the
+  current rev, answers 409 with `{ rev, savedAt }`, spends the save bucket (1 per 10 s, burst 2) before reading the
+  body, and caps it at 4 MB. Replaced copies stay in `players/<id>.versions/` (`saveVersionsKeep`).
+- **Which copy wins at load**: `localStorage['hollowmarch.server.sync'] = { rev }` records the server rev the local copy
+  descends from (written with every local save). Server unreachable: the local copy (a notice; saves are retried on the
+  usual cadence). 401: the local copy, saves stay on the device. No save yet (`rev: null`; not a 404, which a browser
+  would log as a console error on every first visit): the local copy, sent with `baseRev: null`. Same
+  rev and a newer local `savedAt`: the local copy (progress that never reached the server). Otherwise the server's
+  copy (a newer rev written by another device beats an older lineage; a notice when the local copy looked newer).
+  `savedAt` alone never decides across lineages: a forgotten tab keeps refreshing it without any progress.
+- **While playing**: a copy goes at most every 10 s (the newest waits); a tab whose world time has not moved since the
+  last copy taken sends nothing (hidden tabs). 409: this tab stops sending, keeps saving on the device (on its old
+  lineage, so the next load takes the server's copy) and repeats a notice every minute. 401 and 413 stop with a
+  notice; 429 waits `retryInS`; a network error gives one notice, and another when saving works again. Nothing is
+  sent on `beforeunload` (a keepalive request caps bodies at 64 KB): the hidden-tab save covers most closes and the
+  same-rev rule sends the rest at the next load.
+- **Delete character** marks the sync record `wiped`: the next load starts a new character whose first save replaces
+  the server's copy (kept as a version). Restoring a backup code saves locally on the current lineage, so it wins.
+- Client bundle: +4.6 KB minified, +1.9 KB gzip.
+
 ### Static files (S1.0, done)
 - GET and HEAD only (405 otherwise). MIME table in `static.ts`; unknown extensions are `application/octet-stream`;
   `X-Content-Type-Options: nosniff` everywhere.
@@ -103,9 +136,9 @@ Every `/api` response is `application/json` and `Cache-Control: no-store`. Unkno
 | `GET /api/admin/players` | admin | — | `{ ok, players: [{ id, label, createdAt, revoked, lastSeenAgoS }] }` | S1.2 |
 | `POST /api/admin/players/:id/revoke` | admin | — | `{ ok }` | S1.2 |
 | `POST /api/admin/players/:id/rekey` | admin | — | `{ ok, link }` | S1.2 |
-| `GET /api/save` | player | — | `{ ok, rev, savedAt, packed }` or 404 `no_save` | S1.3 |
-| `PUT /api/save` | player | `{ baseRev: number \| null, savedAt: number, packed: string }` | `{ ok, rev }`, 409 `conflict` with `{ rev }` | S1.3 |
-| `POST /api/report` | player | `{ kind: 'player-report' \| 'play-data' \| 'client-error', data: 'HMR1:...', note?: string }` | 202 `{ ok, id }` | S1.4 |
+| `GET /api/save` | player | — | `{ ok, rev, savedAt, packed }` (all three `null`: no save yet) | S1.3 |
+| `PUT /api/save` | player | `{ baseRev: number \| null, savedAt: number, packed: string }` | `{ ok, rev }`, 409 `conflict` with `{ rev, savedAt }` | S1.3 |
+| `POST /api/report` | player | `{ kind: 'player-report' \| 'play-data' \| 'client-error', data: 'HMR1:...' }` (the note rides inside `data`) | 202 `{ ok, id }` | S1.4 |
 | `POST /api/session` | player | — | `{ ok, ticket, expiresInS: 30 }` (one-use `/ws` ticket) | S2 |
 
 `GET /status` (public, numbers only, `no-store`):
@@ -352,6 +385,38 @@ Other refinements:
 - Client (server mode): the report button posts to `/api/report` instead of opening GitHub's new-issue page.
 - `scripts/report.ts` lists and decodes `server-report` issues too.
 
+### As built (S1.4, vNEXT)
+- **Route**: `POST /api/report` takes `{ kind, data }` only: `data` must match `^HMR[01]:[A-Za-z0-9+/=]+$` (512 KB
+  cap). The player's words travel **inside** the encoded block (the report form adds `note` to the report object
+  before encoding), so the server never handles game text in clear and the issue cannot show any; the spec's `note`
+  key was dropped. Buckets: 6 an hour per player (spent before the body is read), 50 a day in all (after
+  validation). 202 `{ ok, id }`; the same kind and data again (queued, or filed that day) returns the first one.
+- **Outbox** (`server/reports.ts`): one JSON file per report in `reports/outbox/` (written through `tmp/` and renamed),
+  named `<15-digit ms>-<id>.json` so they sort by age; at most 200 (the oldest dropped, logged). `reports/state.json`
+  keeps the UTC day, the issues filed that day and their keys, so a crash loop cannot file more than the cap.
+- **Forwarder**: one report at a time on unref'd timers (5 s after start, at once after a new report, 2 s between
+  issues, the next retry time otherwise, 10 min while there is no token, the next UTC day once capped). Issue: title
+  `Player report` / `Play data` / `Client error` / `Server report`; label `player-report` for the first three,
+  `server-report` for server errors; body `Filed by the home server.`, `---`, `Version <v> · <kind> · <UTC time>` and
+  the block in a `<details>`. GitHub refuses bodies over 65,536 characters: a longer block ends the body and goes on
+  in comments of 60,000 characters (base64 only, so `decodeBlock` reads body and comments joined with newlines); the
+  issue and the comments sent so far are remembered, so a retry resumes without filing twice. Retries: no answer,
+  401, 403, 429 and 5xx (backoff 1 min doubling to 1 h, or `Retry-After` when longer; 401/403 wait for a working
+  token); any other 4xx moves the file to `reports/failed/`. At most 5 issues a UTC day in all; the rest wait.
+- **Token**: `secrets/github.token` (a fine-grained token, `^[A-Za-z0-9_]{20,255}$`), read at each attempt so it can
+  be added without a restart; it only goes into the `Authorization` header, never into a log or a file of ours.
+  `repo` (`HM_REPO`, default `KingMoule/jeu_myst-re`) joined the config.
+- **Server errors**: a 500 inside a route, `unhandledRejection` (logged, the process goes on) and `uncaughtException`
+  (written synchronously, then exit 1) are queued as `server-report` with `{ app: 'hollowmarch-server', v, stack,
+  count, firstAt, lastAt }`, encoded when sent. The stack loses every machine path (they name the account's home):
+  only file names and positions stay. Deduplicated by the stack's hash: repeats raise the queued one's count; once
+  filed, the same stack is dropped for the rest of the UTC day. Same 5-a-day cap.
+- **Client**: in server mode the report form says the report goes to the developer and sends it with `X-HM-Key`
+  (`sendReportsTo`, set by main.ts); without the tag it opens GitHub's page exactly as before.
+- **`scripts/report.ts`** lists open issues of both labels; decoding lives in `scripts/reportdecode.ts`: a server error
+  prints its summary and stack, a play-data block prints the player's note (when filed by the server) then the digest.
+- `/status` gains `reports: { queued, sentToday, failed }` (numbers only).
+
 ## 9. Status and logs (S1.6)
 
 `/status` as in section 3. Logs: one line per start, stop, update, backup, error; never keys, labels or game
@@ -491,8 +556,8 @@ tunnel for a friend's test.
 | S1.0 | Skeleton (done, vNEXT): config, static serving, `/status`, `/api/health`, clean stop, separate build, DOM-free guard | `npm run server` serves the game on :8787; 14 server tests; client bundle and simhash unchanged |
 | S1.1 | Storage (done, vNEXT): `writeDoc`/`readDoc`, versions, data lock, Windows rename retries, `server.json`; CI typecheck + server build; DOM-free guard on bare globals | tests: round trip, N versions kept, fallback to the newest good version after a corrupted current file, injected crash between steps leaves a readable doc, second server on the same folder refused |
 | S1.2 | Identity and limits (done, vNEXT): admin key, players index, invites, `X-HM-Key`, `/api/me`, revoke/rekey, token buckets, body caps, `readJson`, admin CLI | tests: 401 on missing/bad/revoked key, 429 with `Retry-After`, 413, 415, admin refused through `X-Forwarded-For`, keys stored hashed only |
-| S1.3 | Client server mode (client): meta injection, `#k=` to storage, `X-HM-Key` helper, `GET/PUT /api/save` (the browser realm saved on the server, versions, 409 between two devices) | Pages build unchanged (bundle check), on the server a new device with the link continues the same game; tests for meta, save conflict and size cap |
-| S1.4 | Reports: `/api/report`, outbox, GitHub forwarder, server errors, client report button in server mode, `scripts/report.ts` | tests with a fake GitHub: titles generic, body encoded, retries, caps, dedupe; one real issue filed from the test PC by the Producer |
+| S1.3 | Client server mode (done, vNEXT): meta injection, `#k=` to storage, `X-HM-Key` helper, `GET/PUT /api/save` (the browser realm saved on the server, versions, 409 between two devices) | Pages build unchanged (bundle check), on the server a new device with the link continues the same game; tests for meta, save conflict and size cap |
+| S1.4 | Reports (done, vNEXT): `/api/report`, outbox, GitHub forwarder, server errors, client report button in server mode, `scripts/report.ts` | tests with a fake GitHub: titles generic, body encoded, retries, caps, dedupe; one real issue filed from the test PC by the Producer |
 | S1.5 | Backups and the move (done, vNEXT): nightly + pre-update backups with manifests, retention, mirror, `server:backup`, `server:move export/import --dry-run` | tests: round trip byte-identical, flipped byte, truncated file, `..` path, dry run writes nothing, retention prunes |
 | S1.6 | Ops basics (done, vNEXT): full `/status`, log file and rotation, `mode` test/service (priority, heap cap), disk budget | `/status` shape test with every block; log lines spoiler-free; test mode measured idle (CPU ~0, RSS reported) |
 | S1.7 | Supervisor and updater: `run.ts`, IPC stop, crash restart, pull + CI check + build + switch + health check + rollback, build retention, format guard | tests with a fake runner: success, failed build, failed health check -> rollback, bad sha not retried, newer data format -> backup restored |

@@ -1,7 +1,8 @@
 # Hollowmarch home server
 
 The game's own server (plan: `docs/SERVER.md`, spec: `docs/design/server-s1.md`). Today it serves the client
-build on one address, answers `/status`, `/api/health` and `/api/me`, keeps its data folder, invites players, makes
+build on one address, answers `/status`, `/api/health` and `/api/me`, keeps its data folder, invites players, keeps
+each player's game (`/api/save`), files players' reports and its own errors as GitHub issues (`/api/report`), makes
 backups and moves to another machine.
 It uses Node's built-in modules only.
 
@@ -81,6 +82,35 @@ is written.
   `/status`.
 - `/status` (numbers only): version, uptime, memory and heap cap, players, state, mode, saves, backups (last, kept,
   next), disk (data, backups, budget), errors, and the realm tick (zeros until it exists).
+## Playing from it (server mode)
+
+The server adds a tag to the page it serves; the game sees it and runs in server mode (the GitHub Pages copy never
+has the tag and stays solo). A player opens their invite link once: the key leaves the address bar and stays in that
+browser. The game keeps saving on the device as before, and also sends its save to the server (at most every 10 s),
+so the same link on a second device continues the same game. When two devices save over each other, the newest save
+on the server wins and the other device says so. `http://localhost:8787/?solo` plays solo on the server's address
+(debugging).
+
+## Reports to GitHub
+
+In server mode the game's report button sends the report to the server (players need no GitHub account). The server
+keeps it in `<data>/reports/outbox/` and files it as an issue on the repo: a generic title (`Player report`,
+`Server report`...), the version, and the game data only as an encoded `HMR1:` block (`npx vite-node
+scripts/report.ts <n>` decodes it). Its own errors are filed the same way (label `server-report`). At most 5 issues a
+day, duplicates dropped; when GitHub cannot be reached the reports wait and are retried.
+
+**The token (process for the Producer; the owner creates it later, with guidance):**
+1. The owner, signed in on GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+   Generate new token. Repository access: only this repo. Permissions: Issues, Read and write (nothing else). An
+   expiry date is fine: the server keeps reports until a new token is there.
+2. The token goes into one file on the server machine, `<data>/secrets/github.token` (one line, nothing else), never
+   into the repo, a chat, a log or the config. The server reads it at each attempt: no restart needed. Without the
+   file, reports just wait in the outbox (200 at most).
+3. Once, on the repo: create the label `server-report` (`gh label create server-report`) so server errors are
+   labelled (`player-report` exists already).
+4. Check: file one report from the game on the test PC and read it with `scripts/report.ts`.
+A token the server stops accepting (expired, revoked) is logged as `report forward failed (status 401)`; replace
+the file.
 
 ## Where things live
 
@@ -98,7 +128,7 @@ is written.
 Precedence: defaults, then the config file, then environment variables. The config file is JSON with the same keys
 as `ServerConfig` in `server/config.ts` (`port`, `host`, `dataDir`, `buildDir`, `backupDir`, `backupKeep`,
 `saveVersionsKeep`, `publicUrl`, `trustProxy`, `mode`, `backupAt`, `backupMirrorDir`, `maxHeapMB`, `diskBudgetMB`,
-`logMaxMB`, `logKeep`); relative paths in it are relative to the file. The data and backup folders must be
+`logMaxMB`, `logKeep`, `repo`); relative paths in it are relative to the file. The data and backup folders must be
 outside this folder (updates replace it). Secrets never go in the repo.
 
 ## Files
@@ -107,8 +137,9 @@ outside this folder (updates replace it). Secrets never go in the repo.
 - `config.ts` config loading and validation
 - `app.ts` the HTTP server (`startServer`, used in-process by `tests/server*.test.ts`)
 - `static.ts` the client build: MIME types, SPA fallback, no path traversal
-- `api.ts` `/status` and `/api/*`
+- `api.ts` `/status` and `/api/*`; `saves.ts` `GET/PUT /api/save` (one document per player, 409 between devices)
 - `auth.ts` the admin key, players, invites, revoke/rekey; `limits.ts` rate limits and body caps
+- `reports.ts` `POST /api/report`, the outbox, the GitHub forwarder and the server's error reports
 - `admin.ts` the admin CLI (`npm run server:admin`)
 - `backup.ts` backups: manifest, retention, mirror, the nightly schedule; `move.ts` export/import with checksums;
   `datacli.ts` their CLI (`npm run server:backup`, `npm run server:move`)

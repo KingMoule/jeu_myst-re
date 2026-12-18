@@ -23,6 +23,17 @@ async function main() {
   for (const w of loaded.warnings) log(w);
   applyProcessMode(c, log);
   const app = await startServer(c, { log });
+  // errors nothing caught: logged and filed as server reports (deduplicated, capped); after an uncaught exception the
+  // process exits and the supervisor (S1.7) restarts it
+  process.on('uncaughtException', (e) => {
+    log(`error uncaught: ${(e as Error)?.message ?? e}`);
+    app.reports.serverErrorSync(e);
+    process.exit(1);
+  });
+  process.on('unhandledRejection', (e) => {
+    log(`error unhandled rejection: ${(e as Error)?.message ?? e}`);
+    app.reports.serverError(e);
+  });
 
   let stopping = false;
   const stop = (reason: string) => {

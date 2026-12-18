@@ -9,6 +9,8 @@ import { adminSocketPath, openAuth, type Auth } from './auth';
 import type { ServerConfig } from './config';
 import { Buckets, RULES } from './limits';
 import { countErrors, startOps, type Ops } from './ops';
+import { githubClient, openReports, readToken, reportRoutes, type GitHub, type Reports } from './reports';
+import { saveRoutes } from './saves';
 import { sendText, serveStatic } from './static';
 import { openStorage, type Storage, type StorageDeps } from './storage';
 
@@ -21,13 +23,15 @@ export interface StartOptions {
   /** One line per start and stop (and errors); console.log by default. */
   log?: (line: string) => void;
   now?: () => number;
-  /** Injected failure points and clocks (tests). */
-  deps?: { storage?: StorageDeps };
+  /** Injected failure points and clocks (tests). `reports.github` replaces GitHub (tests: a fake endpoint). */
+  deps?: { storage?: StorageDeps; reports?: { github?: GitHub | null; autoStart?: boolean; outboxMax?: number } };
 }
 
 export interface ServerApp {
   server: Server;
   storage: Storage;
+  /** The report outbox and its GitHub forwarder (also takes the process's uncaught errors, main.ts). */
+  reports: Reports;
   port: number;
   url: string;
   /** The admin API's local endpoint (named pipe or Unix socket). */
@@ -78,8 +82,12 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
   // takes the data folder's lock: a second server on the same folder stops here
   const storage = await openStorage(config, { log, now, ...opts.deps?.storage });
   let auth: Auth;
+  let reports: Reports;
   try {
     auth = await openAuth(storage, { dataDir: config.dataDir, now, log });
+    const rd = opts.deps?.reports;
+    const github = rd?.github !== undefined ? rd.github : githubClient({ repo: config.repo, token: () => readToken(config.dataDir) });
+    reports = await openReports({ dataDir: config.dataDir, version: VERSION, now, log, github, autoStart: rd?.autoStart, outboxMax: rd?.outboxMax });
   } catch (e) {
     await storage.close();
     throw e;
@@ -88,6 +96,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
   try {
     ops = await startOps({ config, storage, version: VERSION, log, now, errors: errors.stats, flush: () => auth.flush() });
   } catch (e) {
+    await reports.close();
     await storage.close();
     throw e;
   }
@@ -100,7 +109,8 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     buckets: new Buckets(now),
     trustProxy: config.trustProxy,
     linkBase: () => config.publicUrl || url,
-    statusExtra: () => ops.status(),
+    statusExtra: () => ({ ...ops.status(), reports: reports.stats() }),
+    routes: [...saveRoutes(storage), ...reportRoutes(reports)],
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
@@ -129,6 +139,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
   };
   const failed = (req: IncomingMessage, res: ServerResponse, e: unknown, json: boolean) => {
     log(`error ${(e as Error)?.message ?? e}`);
+    reports.serverError(e);
     if (res.headersSent) return void res.destroy();
     if (json || isApiPath((req.url ?? '').split('?')[0])) apiError(res, 500, 'internal');
     else sendText(res, 500, 'Internal error');
@@ -150,6 +161,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     server.close();
     admin.close();
     await ops.stop();
+    await reports.close();
     await storage.close();
     throw e;
   }
@@ -174,6 +186,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     (closing ??= (async () => {
       await Promise.all([stop(server), stop(admin), ops.stop()]);
       try {
+        await reports.close();
         await auth.flush();
         await storage.close();
         log(`stop (${reason}) after ${Math.floor((now() - ctx.startedAt) / 1000)} s`);
@@ -183,5 +196,5 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
       if (process.platform !== 'win32') await fsp.rm(adminPath, { force: true }).catch(() => {});
     })());
 
-  return { server, storage, port, url, adminPath, ops, close };
+  return { server, storage, reports, port, url, adminPath, ops, close };
 }

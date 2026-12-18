@@ -282,7 +282,7 @@ export class UI {
     if (el.classList.contains('open')) this.r.drawMinimap($<HTMLCanvasElement>('#bigmapc'), true);
   }
 
-  toast(text: string, color = '#ffd47a') {
+  toast(text: string, color = '#ffd47a', ms = 3000) {
     const box = $('#toasts');
     const d = document.createElement('div');
     d.className = 'toast';
@@ -290,7 +290,7 @@ export class UI {
     d.textContent = text;
     box.appendChild(d);
     while (box.children.length > 4) box.firstChild!.remove();
-    setTimeout(() => d.remove(), 3000);
+    setTimeout(() => d.remove(), ms);
   }
 
   // ------------------------------------------------------------------ tooltips
