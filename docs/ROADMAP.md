@@ -31,7 +31,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   adapter). `REALM_CAP` rises only when every budget passes.
 - [ ] Scale 4 (phase 0, technical-artist): crowd level of detail in 3D (distant adventurers simpler, no tag beyond a
   radius, capped label work per frame).
-- [ ] **qa-tester: flaky test 2** (seen 2026-12-18 by an engine-programmer, every run of one session; passed at 15:23
+- [x] vNEXT — pinned (Producer): the file's clock is fixed at 2026-12-18 12:00 UTC. Still open for gameplay: why the
+  factor's home listing is empty at some wall-clock hours (it failed at 20:20 and 23:50 UTC on Dec 18, passed at 22:00);
+  check that this is intended behaviour, not a hole in the caravan's return.
+- [ ] ~~qa-tester: flaky test 2~~ (seen 2026-12-18 by an engine-programmer, every run of one session; passed at 15:23
   the same day on main): tests/caravans4.test.ts "caravan turn restocks the factor" got 0 orders listed. The game
   reads the wall clock: pin the test's clock (time of day, day of week, season) so it cannot depend on when it runs.
 - [ ] **qa-tester: flaky test** (blocked the v0.159.1 hotfix deploy once, 2026-12-16 19:06 UTC; passed on re-run and
