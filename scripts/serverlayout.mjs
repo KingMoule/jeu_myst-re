@@ -6,7 +6,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ENTRIES = ['main', 'admin', 'datacli', 'run'];
+export const ENTRIES = ['main', 'admin', 'datacli', 'run', 'setup'];
 /** Rollup's `[name]-[hash].js` (Vite's hash is 8 url-safe characters). */
 export const CHUNK = /^[A-Za-z0-9_.]+(-[A-Za-z0-9_.]+)*-[A-Za-z0-9_-]{8}\.js$/;
 
