@@ -8,7 +8,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createWriteStream, existsSync, promises as fsp } from 'node:fs';
 import { constants as osConstants, setPriority } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join, posix, win32 } from 'node:path';
 import { backupNow } from './backup';
 import type { ServerConfig } from './config';
 import { importData } from './move';
@@ -128,8 +128,10 @@ export function spawnRunner(lowPriority: boolean): Runner {
 /** How to run npm without a shell: `[node, npm-cli.js]` next to this Node (Windows and POSIX layouts), else `npm`
  * itself on POSIX (a script with a shebang). Null on Windows without npm-cli.js: spawning `npm.cmd` needs a shell. */
 export function npmCommand(execPath = process.execPath, exists: (p: string) => boolean = existsSync, platform = process.platform): string[] | null {
-  const dir = dirname(execPath);
-  for (const cli of [join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js'), join(dir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js')]) {
+  // the path rules of the platform asked about (not the one running this: tests check Windows layouts on Linux CI)
+  const P = platform === 'win32' ? win32 : posix;
+  const dir = P.dirname(execPath);
+  for (const cli of [P.join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js'), P.join(dir, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js')]) {
     if (exists(cli)) return [execPath, cli];
   }
   return platform === 'win32' ? null : ['npm'];
