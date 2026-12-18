@@ -1877,4 +1877,16 @@
   chunks still loading stand in as flat quads in the map's tile colours (the minimap image) instead of showing bare.
   New chunks are built within a ~6 ms budget per frame (at least one). Steady frame at the widest zoom: 0 rebuilds
   (was 2 builds + 2 drops every frame), median 7.8 ms in the browser pane.
-
+## v0.160.3 — 2026-12-18 — Tech: home server S1.0 (spec and skeleton)
+- docs/design/server-s1.md: the server's technical spec: modules and their interfaces, config (file + env, port
+  8787, data outside the repo), routes and JSON shapes, errors and limits, identity (keys in link fragments, hashes
+  stored), storage (atomic gzip docs, versions, lock), backups and the export/import for the machine move, reports,
+  the `/ws` protocol for S2/S3 (handshake with build match, intents up, snapshot + deltas, areas, 16-32 players), the
+  realm in Node, the updater with rollback, setup, security, tests, and tickets S1.1-S1.8.
+- `server/` (Node built-ins only): serves `dist/` on one origin (MIME types, SPA fallback, traversal guard),
+  `GET /status` (version, uptime, memory), `GET /api/health`, JSON 404s, clean stop on Ctrl+C/SIGTERM/IPC. Its own
+  build (`npm run server` = client + server build and start; `dist-server/`; `tsconfig.server.json` with Node types,
+  the client tsconfig has none). `@types/node` dev dependency.
+- tests/server.test.ts (7), tests/server-config.test.ts (4), tests/domfree.test.ts (3: `src/game` and its imports use no
+  `document`/`window`/`navigator`/packages, `localStorage` only in save.ts's storage functions). Client bundle and simhash
+  unchanged (no file under src/ changed).
