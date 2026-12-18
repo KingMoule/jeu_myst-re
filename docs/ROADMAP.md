@@ -59,15 +59,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     forwarder (generic titles, `HMR1:` bodies, labels `player-report`/`server-report`, retries with backoff, 5 issues
     a day, duplicates dropped, long blocks continued in comments), server errors filed the same way without machine
     paths; the report form sends to the server in server mode; `scripts/report.ts` reads both kinds.
-  - [x] vNEXT — S1.7 (engine-programmer): the supervisor (`server/run.ts`): the server as an IPC child, clean stop,
+  - [x] v0.160.7 — S1.7 (engine-programmer): the supervisor (`server/run.ts`): the server as an IPC child, clean stop,
     crash restarts with backoff (5 in 10 min: down), and the pull-based updater (`server/updater.ts`): bare clone,
     `main` only, the deploy workflow's success on a push to `main` for the exact SHA, build into `releases/<sha>`,
     stop + pre-update backup + switch + health check, rollback and bad SHAs, 3 releases kept, data format guard
     (restore after a rollback). Fake CI only in test mode on a local origin. End to end on this PC with a local origin.
-  - [x] vNEXT — S1.8 (engine-programmer): `npm run server:setup` (Node 24+/Git checks, folders, config with relative
+  - [x] v0.160.7 — S1.8 (engine-programmer): `npm run server:setup` (Node 24+/Git checks, folders, config with relative
     folders, admin key never printed, the supervisor copied, Windows task / systemd user unit / launchd agent, nothing
     at boot without `--service`, next steps), `server/README.md` checklists (test PC, final machine, the move).
-  - [x] vNEXT — S1.x guard (engine-programmer, small): a test on the `dist-server/` layout (entries at its root, shared chunks
+  - [x] v0.160.7 — S1.x guard (engine-programmer, small): a test on the `dist-server/` layout (entries at its root, shared chunks
     named `[name]-[hash].js`, not under `assets/`): a Vite change there made the server look for the client in the
     wrong folder once (caught by hand in S1.2).
   - [ ] S1.x follow-ups (engine-programmer): compress the save upload (`CompressionStream`) or skip unchanged copies;

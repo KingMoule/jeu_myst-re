@@ -1939,7 +1939,7 @@
   End to end: the built server with temp data, a CLI invite, headless Chromium on `/#k=`: server mode, first save rev
   1, the next rev 2, a second browser continues the same character, a report lands in the outbox, no page errors.
   Bundle +5.4 KB (+2.1 KB gzip); simhash unchanged.
-## vNEXT — Tech: home server S1.7 (supervisor and updater) and S1.8 (setup)
+## v0.160.7 — Tech: home server S1.7 (supervisor and updater) and S1.8 (setup)
 - S1.7: `server/run.ts` runs the current release's server as an IPC child (it reports `listening`, stops cleanly on
   `shutdown`, exits 3 on newer data, stops if the supervisor goes away), restarts crashes with backoff and stays down
   after 5 in 10 minutes. `server/updater.ts`: a bare clone fetching `main` only; a commit runs only if the deploy

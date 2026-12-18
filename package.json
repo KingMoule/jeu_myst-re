@@ -1,7 +1,7 @@
 {
   "name": "mystery-game",
   "private": true,
-  "version": "0.160.6",
+  "version": "0.160.7",
   "type": "module",
   "scripts": {
     "dev": "vite",
