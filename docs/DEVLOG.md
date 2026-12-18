@@ -1922,7 +1922,7 @@
   the built server in temp folders: invite, backup while running, export refused while running, export, dry run,
   import, the same invite key and the moved admin key work on the second server. Idle in test mode: 0.1 % of one
   core, 55 MB working set. Client bundle and simhash unchanged (no file under src/ changed).
-## vNEXT — 2026-12-18 — Tech: home server S1.3 (client server mode, saves on the server) and S1.4 (reports)
+## v0.160.6 — 2026-12-18 — Tech: home server S1.3 (client server mode, saves on the server) and S1.4 (reports)
 - S1.3: the server tags `index.html` (`<meta name="hm-server">`, injected when served); the client (`src/net/server.ts`,
   main.ts only) enters server mode only with that tag, moves the `#k=` key to storage (stripped with
   `history.replaceState`), and sends each local save to `PUT /api/save` too (at most every 10 s, the newest waiting;

@@ -49,10 +49,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] v0.160.5 — S1.6 (engine-programmer): ops basics: full `/status` (state, mode, heap, saves, backups, disk, errors,
     tick placeholder), `logs/server.log` rotated by size and count, test mode (lower priority, no background job,
     512 MB heap flag in the npm scripts) and service mode (nightly backup), disk budget warning.
-  - [x] vNEXT — S1.3 (engine-programmer): client server mode: the server tags `index.html`, the client (`src/net/`)
+  - [x] v0.160.6 — S1.3 (engine-programmer): client server mode: the server tags `index.html`, the client (`src/net/`)
     moves the `#k=` key to storage and saves to `GET/PUT /api/save` too (revs, 409 between devices, 4 MB cap, one
     write per 10 s), falling back to the device's copy; the Pages build is unchanged (no tag, no request).
-  - [x] vNEXT — S1.4 (engine-programmer): reports through the server: `POST /api/report` into an outbox, a GitHub
+  - [x] v0.160.6 — S1.4 (engine-programmer): reports through the server: `POST /api/report` into an outbox, a GitHub
     forwarder (generic titles, `HMR1:` bodies, labels `player-report`/`server-report`, retries with backoff, 5 issues
     a day, duplicates dropped, long blocks continued in comments), server errors filed the same way without machine
     paths; the report form sends to the server in server mode; `scripts/report.ts` reads both kinds.
