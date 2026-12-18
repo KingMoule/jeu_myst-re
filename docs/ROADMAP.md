@@ -42,6 +42,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] vNEXT — S1.2 (engine-programmer): identity and limits: admin key, players index (key hashes only), invite
     links with the key in `#k=`, `X-HM-Key` + `GET /api/me`, revoke/rekey, token buckets (429 + `Retry-After`), body
     caps (413/415), admin API on a local pipe/socket only (refused through a proxy), `npm run server:admin`.
+  - [ ] S1.x guard (engine-programmer, small): a test on the `dist-server/` layout (entries at its root, shared chunks
+    named `[name]-[hash].js`, not under `assets/`): a Vite change there made the server look for the client in the
+    wrong folder once (caught by hand in S1.2).
 - [ ] **Realm 2.0 pre-production** (owner directions, docs/SERVER.md; may run beside S1): `docs/design/map2.md`
   (world-builder + game-designer: regions instead of rings, several starts and hubs, barriers and passes, level bands
   along branching routes, pockets, a lawless frontier, resources by biome, travel network, secrets) and
