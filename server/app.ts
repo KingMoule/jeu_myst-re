@@ -8,6 +8,7 @@ import { apiError, handleApi, isApiPath, type ApiContext } from './api';
 import { adminSocketPath, openAuth, type Auth } from './auth';
 import type { ServerConfig } from './config';
 import { Buckets, RULES } from './limits';
+import { countErrors, startOps, type Ops } from './ops';
 import { sendText, serveStatic } from './static';
 import { openStorage, type Storage, type StorageDeps } from './storage';
 
@@ -31,6 +32,8 @@ export interface ServerApp {
   url: string;
   /** The admin API's local endpoint (named pipe or Unix socket). */
   adminPath: string;
+  /** Backups, disk budget and the `/status` ops blocks (S1.6). */
+  ops: Ops;
   /** Stops accepting, lets open requests finish (3 s at most), logs the stop line. Safe to call twice. */
   close(reason?: string): Promise<void>;
 }
@@ -68,14 +71,22 @@ function limitServer(server: Server) {
 }
 
 export async function startServer(config: ServerConfig, opts: StartOptions = {}): Promise<ServerApp> {
-  const log = opts.log ?? logLine;
   const now = opts.now ?? Date.now;
+  const errors = countErrors(opts.log ?? logLine, now);
+  const log = errors.log;
   await fsp.mkdir(config.dataDir, { recursive: true });
   // takes the data folder's lock: a second server on the same folder stops here
   const storage = await openStorage(config, { log, now, ...opts.deps?.storage });
   let auth: Auth;
   try {
     auth = await openAuth(storage, { dataDir: config.dataDir, now, log });
+  } catch (e) {
+    await storage.close();
+    throw e;
+  }
+  let ops: Ops;
+  try {
+    ops = await startOps({ config, storage, version: VERSION, log, now, errors: errors.stats, flush: () => auth.flush() });
   } catch (e) {
     await storage.close();
     throw e;
@@ -89,6 +100,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     buckets: new Buckets(now),
     trustProxy: config.trustProxy,
     linkBase: () => config.publicUrl || url,
+    statusExtra: () => ops.status(),
   };
 
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
@@ -137,6 +149,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
   } catch (e) {
     server.close();
     admin.close();
+    await ops.stop();
     await storage.close();
     throw e;
   }
@@ -144,7 +157,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
   const host = config.host.includes(':') ? `[${config.host}]` : config.host;
   url = `http://${host}:${port}`;
   const client = existsSync(join(config.buildDir, 'index.html')) ? 'ok' : 'missing (npm run build)';
-  log(`start v${VERSION} ${url} pid=${process.pid} data=${config.dataDir} client=${client}`);
+  log(`start v${VERSION} ${url} pid=${process.pid} mode=${config.mode} data=${config.dataDir} client=${client}`);
 
   let closing: Promise<void> | null = null;
   const stop = (srv: Server) =>
@@ -159,7 +172,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     });
   const close = (reason = 'close') =>
     (closing ??= (async () => {
-      await Promise.all([stop(server), stop(admin)]);
+      await Promise.all([stop(server), stop(admin), ops.stop()]);
       try {
         await auth.flush();
         await storage.close();
@@ -170,5 +183,5 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
       if (process.platform !== 'win32') await fsp.rm(adminPath, { force: true }).catch(() => {});
     })());
 
-  return { server, storage, port, url, adminPath, close };
+  return { server, storage, port, url, adminPath, ops, close };
 }

@@ -304,6 +304,39 @@ Other refinements:
   absent data folder, writes into `<dataDir>.importing/` and renames it into place at the end.
 - Tests: an export/import round trip in temp folders (byte-identical), a flipped byte, a truncated file, a path with
   `..`, and the dry run writing nothing.
+- **As built (S1.5, vNEXT)**, refinements:
+  - **Secrets travel with the move** (Producer, ticket 1218-4; this replaces "secrets are not exported" above): the
+    export carries `secrets/admin.key` and `secrets/github.token`, so the admin CLI and the forwarder work on the new
+    machine at once. The `.hmx` file is created with mode 0600, folder exports and imports write `secrets/` as 0700
+    with 0600 files (POSIX; on Windows the account's home ACL applies), and the CLI says to carry the file privately
+    and delete it after the import. Backups never hold secrets (they may be mirrored to a synced folder).
+  - Modules: `backup.ts` (`backupNow(ctx, reason)` with reason `nightly` | `update` | `manual`: S1.7 calls
+    `backupNow(ctx, 'update')`; `listData`, `listBackups`, `pruneBackups`, `nextRun`, `scheduleDaily`), `move.ts`
+    (`exportData(dataDir, target, o)`, `importData(dataDir, src, { dryRun, force })`, `MoveError`), and one CLI entry
+    `datacli.ts` (`npm run server:backup` = `datacli.js backup`, `npm run server:move -- export|import ...`).
+  - One layout for a backup and a folder export: `manifest.json` (`{ format: 1, kind: 'backup' | 'export',
+    createdAt, version, reason?, files }`) beside `data/<files>`. `export <target>` writes an `.hmx` file when the
+    name ends in `.hmx`, else a folder (absent or empty). `import` takes either, so **restoring a backup is
+    `server:move import <backup folder>`** (no secrets in it: the server makes a new admin key at start). The `.hmx`
+    header is the manifest plus `sha256` of all file bytes in order; the file must be exactly header + files long
+    (truncated or trailing bytes are refused). No extra gzip layer: the documents are already gzip.
+  - Never copied: `server.lock`, `tmp/`, `logs/`, `admin.sock`; backups also leave out `secrets/` and the
+    `.versions` folders (the move takes them). A name an archive cannot hold (uppercase, `Thumbs.DB`) is skipped and
+    counted, never exported under another name. Import refuses also duplicate paths (case-insensitive), `server.lock`,
+    `tmp/`, `logs/`, an archive without `server.json`, and a `server.json` format newer than the build.
+  - Export takes the data lock (a running server makes it refuse with "stop the server"), hashes every file, then
+    writes them while checking each again. Import checks everything first (nothing is written, not even a folder,
+    by `--dry-run` or on any refusal), then reads and checks every file again while writing `<dataDir>.importing/`,
+    and renames it into place. A data folder holding anything needs `--force`, which takes its lock (refused while a
+    server runs there) and moves it aside to `<dataDir>.replaced-<stamp>`: never deleted.
+  - Backups: write into `<backupDir>/.partial-<rand>/`, then rename to `<YYYY-MM-DD>T<HHmm>-<reason>[-n]` (local
+    time; `-2`... for several in one minute). Retention: the newest `backupKeep` nightly and manual backups, the last 3
+    pre-update ones; half-made folders older than an hour are removed; other folders are never touched. The mirror
+    (`backupMirrorDir`) gets the same folder (checked against the manifest while copied) and the same retention; a
+    failed mirror is logged and does not fail the backup. `npm run server:backup` works while the server runs (files
+    are only replaced by rename); the server's own backups flush pending saves first.
+  - Service mode runs the nightly backup at `backupAt` (local wall-clock time, also across daylight-saving changes).
+    A nightly missed while the machine was off is not made up at start (later, if the final machine sleeps).
 
 ## 8. Reports and play data (S1.4)
 
@@ -323,6 +356,32 @@ Other refinements:
 
 `/status` as in section 3. Logs: one line per start, stop, update, backup, error; never keys, labels or game
 content; written to stdout and `logs/server-YYYY-MM-DD.log`, 14 days kept, 10 MB cap per file.
+
+**As built (S1.6, vNEXT)**:
+- `/status` blocks (all numbers, booleans, null or fixed words; from `ops.ts` through `ApiContext.statusExtra`):
+  `state` (`running` | `stopping`), `mode` (`test` | `service`), `heapMB { limit, cap }` (the process's V8 limit and
+  the configured cap), `saves { lastAgoS, lastMs, failures, damaged }` (storage counters), `backups { lastAgoS, kept,
+  failures, nextInS }` (`nextInS` null in test mode), `disk { dataMB, backupsMB, budgetMB, over }`, `errors { count,
+  lastAgoS }` (log lines starting with `error`), `tick { hz, p50Ms, p95Ms, overruns }` (zeros until S2). S1.4 adds
+  its `reports` block the same way. Disk numbers are measured at start, after each backup, and when `/status` is
+  read more than a minute after the last measure (never on a timer in test mode).
+- Log (`log.ts`): stdout and `<dataDir>/logs/server.log`, **rotated by size** (`logMaxMB`, 10) into `server.1.log`
+  .. `server.<logKeep-1>.log` (`logKeep`, 5 files with the current one), replacing the dated files above. Lines are
+  written synchronously (rare, ordered, survive an exit right after an error). A scrubber masks key-shaped tokens
+  (`hm?_...`) and long opaque tokens, flattens line breaks and cuts lines at 400 characters, as a second defence.
+- Modes (`mode`, `HM_MODE`): **test** (default) lowers the process priority (`os.setPriority`, below normal) and runs
+  no background job; **service** runs the nightly backup. Heap cap: `npm run server` and `server:start` launch
+  `node --max-old-space-size=512`; the supervisor (S1.7) passes `heapCapMB(config)` (`maxHeapMB`, or 512 test /
+  1536 service). A process whose V8 limit is more than 384 MB above the cap logs a warning (V8 adds about 200 MB of
+  young generation to the flag).
+- Disk budget (`diskBudgetMB`, 5000): past it, one warning line (`warning: the data folder is ... MB`) and
+  `/status.disk.over: true`; one line again when back under. Filing it as a server report is S1.4's to add.
+- New config keys: `mode`, `backupAt`, `backupMirrorDir`, `maxHeapMB` (0 = by mode), `diskBudgetMB`, `logMaxMB`,
+  `logKeep` (env `HM_MODE`, `HM_BACKUP_AT`, `HM_BACKUP_MIRROR_DIR`, `HM_MAX_HEAP_MB`, `HM_DISK_BUDGET_MB`,
+  `HM_LOG_MAX_MB`, `HM_LOG_KEEP`). The backup and mirror folders may not overlap the data folder.
+- Measured idle in test mode (built server, Windows 10, Node 24, 30 s, no client connected): 0.03 s of CPU
+  (0.1 % of one core), working set 55 MB (heap used 8 MB, V8 limit 704 MB with the 512 MB flag), priority
+  BelowNormal.
 
 ## 10. The authoritative realm in Node (S2, design only)
 
@@ -434,8 +493,8 @@ tunnel for a friend's test.
 | S1.2 | Identity and limits (done, vNEXT): admin key, players index, invites, `X-HM-Key`, `/api/me`, revoke/rekey, token buckets, body caps, `readJson`, admin CLI | tests: 401 on missing/bad/revoked key, 429 with `Retry-After`, 413, 415, admin refused through `X-Forwarded-For`, keys stored hashed only |
 | S1.3 | Client server mode (client): meta injection, `#k=` to storage, `X-HM-Key` helper, `GET/PUT /api/save` (the browser realm saved on the server, versions, 409 between two devices) | Pages build unchanged (bundle check), on the server a new device with the link continues the same game; tests for meta, save conflict and size cap |
 | S1.4 | Reports: `/api/report`, outbox, GitHub forwarder, server errors, client report button in server mode, `scripts/report.ts` | tests with a fake GitHub: titles generic, body encoded, retries, caps, dedupe; one real issue filed from the test PC by the Producer |
-| S1.5 | Backups and the move: nightly + pre-update backups with manifests, retention, mirror, `server:backup`, `server:move export/import --dry-run` | tests: round trip byte-identical, flipped byte, truncated file, `..` path, dry run writes nothing, retention prunes |
-| S1.6 | Ops basics: full `/status`, log file and rotation, `mode` test/service (priority, heap cap), disk budget | `/status` shape test with every block; log lines spoiler-free; test mode measured idle (CPU ~0, RSS reported) |
+| S1.5 | Backups and the move (done, vNEXT): nightly + pre-update backups with manifests, retention, mirror, `server:backup`, `server:move export/import --dry-run` | tests: round trip byte-identical, flipped byte, truncated file, `..` path, dry run writes nothing, retention prunes |
+| S1.6 | Ops basics (done, vNEXT): full `/status`, log file and rotation, `mode` test/service (priority, heap cap), disk budget | `/status` shape test with every block; log lines spoiler-free; test mode measured idle (CPU ~0, RSS reported) |
 | S1.7 | Supervisor and updater: `run.ts`, IPC stop, crash restart, pull + CI check + build + switch + health check + rollback, build retention, format guard | tests with a fake runner: success, failed build, failed health check -> rollback, bad sha not retried, newer data format -> backup restored |
 | S1.8 | Setup and move guide: `server/setup.ts` (checks Node/Git, makes the layout, config, admin key, service file for the OS, prints next steps), README checklists for test PC, final machine and move | setup dry run in a temp home in tests; the Producer walks the owner through the test-PC setup |
 
