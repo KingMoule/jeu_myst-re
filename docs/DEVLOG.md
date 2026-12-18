@@ -1956,7 +1956,7 @@
 ## v0.160.8 — 2026-12-18 — Fix: the updater's npm path test failed on Linux CI (v0.160.7's deploy did not publish)
 - `npmCommand` used the running platform's path rules to read a Windows path in its test, so `dirname` saw no folder on
   Linux. It now uses `path.win32` or `path.posix` for the platform asked about; the test also checks a Linux layout.
-## vNEXT — 2026-12-18 — Fix: the server's first install on the test PC (Producer with the owner, local session)
+## v0.160.9 — 2026-12-18 — Fix: the server's first install on the test PC (Producer with the owner, local session)
 - The supervisor exited at once on a fresh install: its update timer was `unref`'d and nothing else kept it alive
   before a release existed. The timer now keeps it alive (it is what brings the server up, and back after a crash loop).
 - Git refused the supervisor's bare clone: the test PC has `safe.bareRepository=explicit` (a common hardening). Every
