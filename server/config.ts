@@ -28,6 +28,19 @@ export interface ServerConfig {
   /** Rate limits key anonymous requests by the first `X-Forwarded-For` hop instead of the socket's address (behind
    * the tunnel every request comes from loopback). Off by default: only for a tunnel known to set that header. */
   trustProxy: boolean;
+  /** `test` (on the dev PC: lower priority, no background jobs) or `service` (the final machine: nightly backups). */
+  mode: 'test' | 'service';
+  /** Local time of the nightly backup in service mode, `HH:MM`. */
+  backupAt: string;
+  /** A second copy of every backup (another disk or a synced folder); empty: none. */
+  backupMirrorDir: string;
+  /** Heap cap in MB for the launch flag (`--max-old-space-size`); 0: by mode (512 test, 1536 service). */
+  maxHeapMB: number;
+  /** The data folder's size budget: past it, a warning in the log and in `/status`. */
+  diskBudgetMB: number;
+  /** Log file rotation: size of one file, and how many files are kept (the current one included). */
+  logMaxMB: number;
+  logKeep: number;
 }
 
 /** Environment variable for every key. */
@@ -41,9 +54,16 @@ export const ENV_KEYS: Record<keyof ServerConfig, string> = {
   saveVersionsKeep: 'HM_SAVE_KEEP',
   publicUrl: 'HM_PUBLIC_URL',
   trustProxy: 'HM_TRUST_PROXY',
+  mode: 'HM_MODE',
+  backupAt: 'HM_BACKUP_AT',
+  backupMirrorDir: 'HM_BACKUP_MIRROR_DIR',
+  maxHeapMB: 'HM_MAX_HEAP_MB',
+  diskBudgetMB: 'HM_DISK_BUDGET_MB',
+  logMaxMB: 'HM_LOG_MAX_MB',
+  logKeep: 'HM_LOG_KEEP',
 };
-const PATH_KEYS = new Set<keyof ServerConfig>(['dataDir', 'buildDir', 'backupDir']);
-const INT_KEYS = new Set<keyof ServerConfig>(['port', 'backupKeep', 'saveVersionsKeep']);
+const PATH_KEYS = new Set<keyof ServerConfig>(['dataDir', 'buildDir', 'backupDir', 'backupMirrorDir']);
+const INT_KEYS = new Set<keyof ServerConfig>(['port', 'backupKeep', 'saveVersionsKeep', 'maxHeapMB', 'diskBudgetMB', 'logMaxMB', 'logKeep']);
 const BOOL_KEYS = new Set<keyof ServerConfig>(['trustProxy']);
 
 /** The app folder: the parent of `server/` (sources, tests) and of `dist-server/` (the build). */
@@ -64,8 +84,18 @@ export function defaultConfig(home = homedir(), appRoot = APP_ROOT): ServerConfi
     saveVersionsKeep: 5,
     publicUrl: '',
     trustProxy: false,
+    mode: 'test',
+    backupAt: '04:30',
+    backupMirrorDir: '',
+    maxHeapMB: 0,
+    diskBudgetMB: 5000,
+    logMaxMB: 10,
+    logKeep: 5,
   };
 }
+
+/** The heap cap in MB: `maxHeapMB`, or by mode (the npm scripts pass 512 in test mode; the supervisor uses this). */
+export const heapCapMB = (c: Pick<ServerConfig, 'maxHeapMB' | 'mode'>) => c.maxHeapMB || (c.mode === 'service' ? 1536 : 512);
 
 export interface LoadOptions {
   env?: Record<string, string | undefined>;
@@ -137,7 +167,8 @@ function setKey(c: ServerConfig, k: keyof ServerConfig, v: unknown, base: string
     (c as unknown as Record<string, unknown>)[k] = b;
   } else {
     if (typeof v !== 'string') throw new Error(`${from}: expected a string`);
-    (c as unknown as Record<string, unknown>)[k] = PATH_KEYS.has(k) ? resolve(base, v) : v;
+    // an empty path stays empty (an optional folder such as backupMirrorDir), never the base folder
+    (c as unknown as Record<string, unknown>)[k] = PATH_KEYS.has(k) && v !== '' ? resolve(base, v) : v;
   }
 }
 
@@ -154,9 +185,18 @@ export function validateConfig(c: ServerConfig, appRoot = APP_ROOT): string[] {
   if (FORBIDDEN_PORTS.includes(c.port)) errors.push(`port ${c.port} is reserved (never ${FORBIDDEN_PORTS.join(', ')})`);
   if (c.backupKeep < 1 || c.backupKeep > 365) errors.push('backupKeep must be 1..365');
   if (c.saveVersionsKeep < 0 || c.saveVersionsKeep > 50) errors.push('saveVersionsKeep must be 0..50');
-  for (const k of ['dataDir', 'backupDir'] as const) {
-    if (isInside(appRoot, c[k])) errors.push(`${k} must be outside the app folder (updates replace it)`);
+  for (const k of ['dataDir', 'backupDir', 'backupMirrorDir'] as const) {
+    if (c[k] && isInside(appRoot, c[k])) errors.push(`${k} must be outside the app folder (updates replace it)`);
   }
+  if (c.mode !== 'test' && c.mode !== 'service') errors.push('mode must be "test" or "service"');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(c.backupAt)) errors.push('backupAt must be HH:MM (24 h, local time)');
+  for (const k of ['backupDir', 'backupMirrorDir'] as const) {
+    if (c[k] && (isInside(c.dataDir, c[k]) || isInside(c[k], c.dataDir))) errors.push(`${k} must not overlap the data folder`);
+  }
+  if (c.maxHeapMB !== 0 && (c.maxHeapMB < 128 || c.maxHeapMB > 16384)) errors.push('maxHeapMB must be 0 (by mode) or 128..16384');
+  if (c.diskBudgetMB < 1 || c.diskBudgetMB > 1_000_000) errors.push('diskBudgetMB must be 1..1000000');
+  if (c.logMaxMB < 1 || c.logMaxMB > 1000) errors.push('logMaxMB must be 1..1000');
+  if (c.logKeep < 1 || c.logKeep > 100) errors.push('logKeep must be 1..100');
   if (c.publicUrl && !/^https?:\/\/[^\s/]+/.test(c.publicUrl)) errors.push('publicUrl must start with http:// or https://');
   return errors;
 }
