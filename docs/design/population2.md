@@ -382,3 +382,33 @@ regional order books (an economy spec once map2's hubs exist), the map itself (m
 
 ## Panel
 (pending)
+
+## Panel verdict and Producer decisions (2026-12-18) — these override the sections above
+Panel: arpg 4 GREENLIGHT · editor 4 GREENLIGHT · sim 4 · skiller 3.5 · newcomer 3.5 (REWORK, no REJECT), average 3.8
+-> **GREENLIGHT** with these must-haves:
+1. **Order: the NOW tickets N1-N7 come first** (they deliver the owner's party and chat wishes in today's game).
+   R2 work beyond R2.1-R2.3 waits for R1's "fun walk" gate (map2 panel point 2).
+2. **Q1** (skiller, sim): combat level sets the ceiling; the median and newest anchors use a skill-weighted level (max
+   of combat and the mean of the best three skills); the per-skill ceiling `C[s]` is the rule, so a crafter main is
+   never held to combat.
+3. **The anchor** (sim): `Ltop` is a high percentile (90th) of active players, not the maximum, and the ceiling `C`
+   rises at most a set amount per day. Floor the spread so at least 8 adventurers sit within ±3 levels of any player,
+   and cap one player's weight on the median while fewer than ~5 are active. A few named, slow elders (the 2% above
+   `C`) stay as visible figures to look up to.
+4. **Q2**: hub-bound orders (map2 point 6). **Q3**: the online-hours wave follows the realm's clock (the owner's time
+   zone at first). **Q4**: party size 5; gear and uniques always drop personal (a roll per member, nothing taken from
+   the player); materials shared only by opt-in; each member gets a bonus on a boss kill; elites and bosses scale on
+   the members' levels. A role payoff (one world-boss mechanic that rewards a mixed party) comes after N1-N4.
+5. **Needs** (sim): an unfilled need raises its pay 10% every 20 min up to 2x, with a "shortage" line from the board;
+   every need names its hub; N7 adds one whisper from the adventurer who posted the need and shows the board entry.
+6. **Chat** (newcomer, sim, editor): threads only from a real cause (bond, trade, request): the 35% is a ceiling, not
+   a quota. Before the volume ships: chat tabs or filters (All, Party, Trade, Whispers) with unread badges, lines
+   addressed to the player highlighted and held ~20 s, a chat density setting (Quiet / Normal / Busy; phones default
+   lower), and ambient lines muted until the first guided goal is done. Ship bank 1 (~300 lines) with the director,
+   measure variety and lines per minute, then write bank 2.
+7. **Party UI** (newcomer): N2's done-when includes an invite toast with Accept/Decline at least 44 px high, a 30 s
+   countdown and the goal in plain words; a compact frame on phones (one chip that expands); every refusal as a toast
+   and a chat line with its reason; a legend for the party marker; a "Join a party" guided goal. Start with invite from
+   the profile card and "Ask to join"; the role picker and sharing options follow once play shows they matter.
+8. **Infrastructure** (editor): the compact adventurer (R2.2) and the tiers (R2.3) are built; shards and the transfer
+   journal (R2.8) wait until the population passes ~4,000 (one gzip document with periodic saves covers the launch).

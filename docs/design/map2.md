@@ -438,3 +438,36 @@ Then (R1.10 or R2, game designer first): caravan rides between visited hubs, the
 
 ## Panel
 (pending)
+
+## Panel verdict and Producer decisions (2026-12-18) — these override the sections above
+Panel: arpg 3 · newcomer 3 · skiller 3.5 · sim 3.5 · editor 3 (all REWORK, no REJECT) -> **REWORK**. R1.0 (`RealmConfig`,
+`WorldLike`, the zone audit) may start now; a world-builder folds the points below into §2-§10 before R1.1.
+1. **Launch scope** (editor): the whole 2048² realm is generated, but about 6 regions open at launch with authored
+   content (A, B, D, E, G and a frontier stub); the others are visible on the map as sealed, "unwoven" lands that open
+   over the first weeks through realm events driven by players and adventurers (this is also the sim critic's
+   "map that changes"). The Hushlands stay sealed until a later event. The owner's "x100" stays true in size.
+2. **R1 gate** (editor): R1 stops at R1.5 (dev harness) until one real walk from the capital to the first T2 hub is
+   fun (Producer judges from shots and a scenario); R1.6-R1.9 follow.
+3. **Names** (editor): "The Sunder" and "Whitecairn" are renamed (originality); "Greyford" becomes "Heronford" (too
+   close to Greyfell). Borders warp much more than 48 tiles; the Beacon Line is a real chain shown on the map, and it moves.
+4. **Frontier** (arpg, sim): a reward tilt (+1 affix tier on drops, a frontier-only currency or set) and a soft cost
+   for dying behind the line (a short debuff and a modest gold loss; no item drop, no player-versus-player). A confirm
+   prompt before crossing ("No respawn behind the line").
+5. **Monsters** (arpg): launch gate per open region: 1 signature monster with one readable mechanic and 1 regional
+   elite; regions K and L get a boss before T4 ships. Owner of the lane: world-builder + technical-artist, about 2
+   kinds a night. Each pocket drops one signature base or affix pool.
+6. **Prices and hauling** (skiller, sim): Q3 = distance-priced factors AND hub-bound orders (goods listed at a hub; the
+   capital's book is the deepest). Each chain has a numeric haul-margin rule (a haul between adjacent hubs pays at
+   least ~1.3x the same time gathering) checked by a diag line. Needs name the hub where they are filled.
+7. **Travel** (skiller): a free ride back to the last hub used after more than a day away; the signpost unlocks the
+   first ride to a hub one band above. Pure gatherers reach higher bands through escort contracts.
+8. **First hour and readability** (newcomer): the guided goals name a destination (minimap and map pin), roads and
+   districts are tinted by danger against the player's level, signposts show bands, elite packs are visible before
+   they are in range. Start picker: three cards (one-line identity, live online count, "Recommended: busiest"),
+   "I don't mind" takes the busiest, "you can walk or ride to the others later". Hub cards (R1.8): band, services,
+   fee, one-tap "Ride here", "Set as destination"; big targets on phones.
+9. **People and change** (sim): 2-3 named resident adventurers per hub (home hub, trade, recurring need); at least two
+   more activity-driven map changes besides the Scald Ladder and the beacons (a bridge built at a ford by a work, a
+   village that gains a station from donations, a road camp lost to monsters).
+Open questions answered: 1 the player chooses, default the busiest; 2 lawless as above; 3 hub-bound orders; 4 S3: one
+croft plot per player near their home hub; 5 see point 5; 6 the Hushlands stay sealed at launch.
