@@ -191,7 +191,9 @@ export class Supervisor {
     if (this.stopping) return;
     this.updateTimer = setTimeout(() => {
       this.updateTimer = null;
-      void this.checkForUpdate().finally(() => this.scheduleUpdate(this.d.config.updateEveryMin * 60_000));
+      void this.checkForUpdate()
+        .catch((e) => this.d.log(`error update: ${(e as Error)?.message ?? e}`))
+        .finally(() => this.scheduleUpdate(this.d.config.updateEveryMin * 60_000));
     }, ms);
     this.updateTimer.unref?.();
   }
@@ -238,7 +240,9 @@ export class Supervisor {
     this.child = run;
     void exited.then(({ code, signal }) => {
       if (this.child === run) this.child = null;
-      if (!run.stopping && run.managed && !this.stopping) void this.serial(() => this.onCrash(run, code, signal));
+      if (!run.stopping && run.managed && !this.stopping) {
+        void this.serial(() => this.onCrash(run, code, signal)).catch((e) => this.d.log(`error supervisor: ${(e as Error)?.message ?? e}`));
+      }
     });
     return run;
   }
@@ -341,7 +345,7 @@ export class Supervisor {
       this.restartTimer = null;
       void this.serial(async () => {
         if (!this.stopping && !this.child && st.current === run.sha) this.launch(run.sha, run.version, true);
-      });
+      }).catch((e) => this.d.log(`error supervisor: ${(e as Error)?.message ?? e}`));
     }, wait);
   }
 
