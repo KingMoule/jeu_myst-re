@@ -1,0 +1,34 @@
+/**
+ * "While you were away": the teaser notes a returning player reads once after an update (src/ui/news.ts).
+ *
+ * The owner plays this game as a mystery: these lines are the only window into development they want, so every
+ * line is a TEASER, never an explanation. Rules for each release (add the entry at the top, newest first):
+ * - 0 to 2 lines, English, in the realm's own voice (calm, a little mysterious, warm), at most 90 characters each.
+ * - Hint at the KIND of change (something new, steadier, quieter, livelier, fixed) and its AREA (the croft, the
+ *   market, the wilds, the sound, the view, saving), never at mechanics, numbers, names of new things or how
+ *   they work. "Something new has taken root around the croft." is right; "Hens now drop feathers" is not.
+ * - Fixes are reassuring, not technical ("Fewer hiccups when saving long journeys."). Pure tech or server releases
+ *   share the generic line below, or have no entry at all.
+ * - Write `v: 'vNEXT'` on a branch; the release replaces it with the version, like in docs/DEVLOG.md (a test
+ *   checks the order, the cap and that no entry is newer than package.json).
+ */
+export interface NewsEntry {
+  /** The release, 'x.y.z' (or 'vNEXT' at the top before the release names it). */
+  v: string;
+  lines: string[];
+}
+
+/** For releases that only change things behind the scenes. */
+export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
+
+/** Newest first. */
+export const NEWS: NewsEntry[] = [
+  { v: 'vNEXT', lines: ['Returning travellers now hear a word of what changed while they were away.'] },
+  { v: '0.160.3', lines: [NEWS_QUIET] },
+  { v: '0.160.2', lines: ['The far view holds steadier when you step back to take it all in.'] },
+  { v: '0.160.1', lines: ['The realm carries its long memory more lightly.'] },
+  { v: '0.160.0', lines: ['Something new has taken root around the croft.', 'A homestead can grow grander, in more ways than one.'] },
+  { v: '0.159.2', lines: ['Listen closely: the realm has found more of its voice.'] },
+  { v: '0.159.1', lines: ['Fewer hiccups when saving the longest journeys.'] },
+  { v: '0.159.0', lines: ['The folk who pass your gate have picked up a few new habits.'] },
+];

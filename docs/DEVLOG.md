@@ -1963,3 +1963,18 @@
   git command now names it with `--git-dir`; the test's fake git refuses an implicit bare repository like that PC does.
 - A failed fetch now logs git's last line (network, proxy, certificate...), so the next problem says why.
 
+## vNEXT — 2026-12-18 — UI: "While you were away", teaser notes after an update (owner request, ui-ux-designer subagent)
+- Owner request: after a dev night, a returning player gets a short message about what changed, without spoilers.
+  `src/data/news.ts`: per release 0-2 teaser lines (kind and area of the change only; never mechanics, numbers or
+  names; at most 90 characters; tech releases share a quiet generic line), written back to v0.159.0; `vNEXT` at the
+  top stands for the running build until the release names it. `src/ui/news.ts`: version compare, the lines since
+  the seen version (newest first, each once, 6 at most, "+N earlier changes"), and the panel.
+- On load, after the welcome back (it waits while any dialog is open), never for a new character (their version is
+  recorded at once). The seen version is its own local-storage key `hollowmarch.newsSeen`, apart from the save (same
+  in server mode); a browser without it falls back to the save's `lastVersion`, so current players get the notes
+  since their last visit. The button, Esc or anything that closes all windows records it (`UI.modal` gained an
+  `onClose` that `closeAll` honours). A build with nothing to tell keeps the old short "new age" banner. Settings ->
+  "What's new" shows the latest lines again. Release step: docs/SESSION_PROTOCOL.md 5.2.
+- tests/news.test.ts (11: compare, new player, update, fallback, closing records, refused storage, vNEXT, the cap,
+  and the data file's order, version and length rules). Shots 3D/phone/2D; boot flow checked headless (new player
+  sees nothing; an old key shows the panel; Esc records; reload shows nothing). No sim change.

@@ -12,6 +12,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   snapshots thin with age (100 kept, about a week of charts, flows folded forward), beliefs and snapshot prices saved
   as number lists. A 6-day realm 3.09 -> 1.37 M chars (packed 1.54 -> 0.68 M); a 30-day realm flat at 0.65 M packed.
   Behaviour identical (`simhash --core` equals main). New: `scripts/savesize.ts`, `simhash --core/--away/--live`.
+- [x] vNEXT — **Owner request (2026-12-18): "what changed while you were away"** (ui-ux-designer): after an update a
+  returning player reads a short panel of teaser lines (`src/data/news.ts`, 0-2 per release, tone rules at its top;
+  at most 6 shown, "+N earlier changes"), once the welcome back is read, never for a new character; the seen version
+  is its own local-storage key (save's `lastVersion` as the fallback); Esc or the button records it; Settings has
+  "What's new". Releases keep it fed (docs/SESSION_PROTOCOL.md step 5.2). tests/news.test.ts.
 - [ ] **Owner request (2026-12-18): parties that really work** (gameplay-programmer + qa-tester; ui-ux-designer for
   the party frame): audit the player's party with adventurers end to end (invite and join, following, fighting
   together, roles, loot and xp sharing, party chat, leaving, offline catch-up) with headless scenarios; fix what is
