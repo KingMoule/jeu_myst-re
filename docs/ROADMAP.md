@@ -35,11 +35,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     `server/` on Node built-ins (config file + env, `dist/` served same-origin with a traversal guard, `/status`,
     `/api/health`, clean stop), its own build (`npm run server`, `dist-server/`, `tsconfig.server.json`), and a test
     that `src/game` stays DOM-free.
-  - [x] vNEXT — S1.1 (engine-programmer): storage (`server/storage.ts`): atomic gzip JSON documents with N versions,
+  - [x] v0.160.4 — S1.1 (engine-programmer): storage (`server/storage.ts`): atomic gzip JSON documents with N versions,
     fallback to the newest good version, Windows rename retries, `server.json` format guard, one server per data
     folder (`server.lock`); CI runs `npm run typecheck` and `npm run server:build`; the DOM-free guard knows bare
     browser globals.
-  - [x] vNEXT — S1.2 (engine-programmer): identity and limits: admin key, players index (key hashes only), invite
+  - [x] v0.160.4 — S1.2 (engine-programmer): identity and limits: admin key, players index (key hashes only), invite
     links with the key in `#k=`, `X-HM-Key` + `GET /api/me`, revoke/rekey, token buckets (429 + `Retry-After`), body
     caps (413/415), admin API on a local pipe/socket only (refused through a proxy), `npm run server:admin`.
   - [ ] S1.x guard (engine-programmer, small): a test on the `dist-server/` layout (entries at its root, shared chunks

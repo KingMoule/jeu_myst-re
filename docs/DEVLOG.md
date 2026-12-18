@@ -1890,7 +1890,7 @@
 - tests/server.test.ts (7), tests/server-config.test.ts (4), tests/domfree.test.ts (3: `src/game` and its imports use no
   `document`/`window`/`navigator`/packages, `localStorage` only in save.ts's storage functions). Client bundle and simhash
   unchanged (no file under src/ changed).
-## vNEXT — 2026-12-18 — Tech: home server S1.1 (storage) and S1.2 (identity and limits)
+## v0.160.4 — 2026-12-18 — Tech: home server S1.1 (storage) and S1.2 (identity and limits)
 - `server/storage.ts`: atomic gzip JSON documents (temp file, fsync, the current file copied into
   `<name>.versions/<rev>.json.gz`, rename, last `saveVersionsKeep` kept), the newest good version read when the current
   file is damaged, Windows rename retries (EPERM/EBUSY/EACCES, 20 ms doubling to 500 ms, 10 tries), `server.json`
