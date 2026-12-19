@@ -170,6 +170,9 @@ RECIPES.push({ id: 'cook_hearthbake', station: 'hearth', skill: 'cooking', level
 RECIPES.push({ id: 'brew_waxsalve', station: 'alembic', skill: 'alchemy', level: 6, xp: 26, time: 2.0, inputs: [{ id: 'beeswax', qty: 1 }, { id: 'herb_dawnpetal', qty: 2 }], outMat: { id: 'pot_heal_1', qty: 2 }, name: 'Melt a beeswax salve' });
 // Homestead 5: the coop's feathers (only the player keeps hens), steeped into a quick-handed draught
 RECIPES.push({ id: 'brew_featherlight', station: 'alembic', skill: 'alchemy', level: 16, xp: 60, time: 2.4, inputs: [{ id: 'hen_feather', qty: 3 }, { id: 'herb_mirewort', qty: 1 }], outMat: { id: 'pot_featherlight', qty: 1 }, name: 'Steep a featherlight draught' });
+// Content 1 (the first hour): Bramblekite pinions stand in for thistlehog quills in a braided snare, so a new hunter's
+// first feathers open the warrens' better kit before any trapping is done (combat -> woodcraft -> trapping).
+RECIPES.push({ id: 'wood_snare_pinion', station: 'workbench', skill: 'woodcraft', level: 4, xp: 36, time: 2.2, inputs: [{ id: 'plank_pine', qty: 1 }, { id: 'kite_pinion', qty: 3 }], outMat: { id: 'snare_braided', qty: 1 }, name: 'Fletch a pinion snare' });
 
 /** Every recipe by id. Built last, so the recipes pushed after the gear tables (Homestead 3-5) are found too. */
 export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));

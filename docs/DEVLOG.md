@@ -2161,3 +2161,12 @@
   sprite's own pixels (`hidesFeet`, the same test in both views). 3D houses also fade over the target's feet
   (`World3D.alsoSee`). A see-through model keeps its shadow in 3D (`ghost(..., shadow)`). Town and delve walls are
   terrain blocks that never cover the feet past the 0.3-tile rule: unchanged. tests/seethrough.test.ts (7).
+## v0.168.0 — 2026-12-19 — Content 1: pinion snare (content, the first hour; gameplay-programmer + qa-tester)
+- New Workbench recipe `wood_snare_pinion` (woodcraft 4, 1 pine plank + 3 Bramblekite pinions -> a braided snare):
+  a new player's first feathers open the warrens' better snare kit before any trapping (combat -> woodcraft ->
+  trapping). Adventurers fletch it from their own pinions. Appended last in RECIPES, no save change.
+- QA: tests/qa_1034.test.ts "board eases" asserted an absolute cobalt level (< 0.85) after a 2-day catch-up; any new
+  recipe shifts agent rng draws and the end value wanders 0.80-0.91. It now asserts the real invariant (the level
+  comes down from the player's pushed level). New tests/qa_chatparty_hunt.test.ts (chat text hygiene over 10 min,
+  a 3-mate party over 10 min with a jump and a save round trip): no defects found in v0.163-v0.165.1.
+- Follow-up: sweep other qa_* tests that assert absolute market values after a catch-up.
