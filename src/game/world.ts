@@ -53,6 +53,8 @@ export interface Spawner {
   max: number;
   alive: number;
   nextAt: number;
+  /** Seconds before a slain monster of it comes back (a Realm 2.0 regional elite, map2 §2.12 "~30 min"); default 20-45. */
+  respawn?: number;
 }
 
 /** A landmark site: its centre tile (open ground) and its zone. */

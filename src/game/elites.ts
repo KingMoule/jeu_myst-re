@@ -39,10 +39,16 @@ export function rollEliteMods(r: RNG): { mods: EliteModId[]; title: string } {
   return { mods, title };
 }
 
-/** Should a fresh spawn of this level become an elite? */
-export function shouldBeElite(r: RNG, level: number, def: MonsterDef): boolean {
+/**
+ * Rolled elites on Realm 2.0's big map (chunked realms): 1 spawn in 80, not the solo 1 in 25. Its land is ~16 times the
+ * solo map with the same haunts per tile, so 1 in 25 put dozens of named elites within sight of a road.
+ */
+export const REALM2_ELITE_CHANCE = 1 / 80;
+
+/** Should a fresh spawn of this level become an elite? (`chance`: the big map's rate; one roll either way.) */
+export function shouldBeElite(r: RNG, level: number, def: MonsterDef, chance = ELITE_CHANCE): boolean {
   if (level < ELITE_MIN_LEVEL || def.shape === 'boss') return false;
-  return r.chance(ELITE_CHANCE);
+  return r.chance(chance);
 }
 
 /** Turn a freshly spawned monster into an elite (mutates stats). */
@@ -82,8 +88,8 @@ export function applyElite(m: Monster, mods: EliteModId[], title: string) {
 }
 
 /** Maybe promote a spawn; returns true if it became an elite. */
-export function maybeElite(r: RNG, m: Monster): boolean {
-  if (!shouldBeElite(r, m.level, m.def)) return false;
+export function maybeElite(r: RNG, m: Monster, chance = ELITE_CHANCE): boolean {
+  if (!shouldBeElite(r, m.level, m.def, chance)) return false;
   const { mods, title } = rollEliteMods(r);
   applyElite(m, mods, title);
   return true;

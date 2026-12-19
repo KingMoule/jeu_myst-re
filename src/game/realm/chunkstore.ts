@@ -17,7 +17,7 @@ import { NODE_DEFS } from '../../data/items';
 import { MONSTERS, REALM2_MONSTERS } from '../../data/monsters';
 import { T, type GatherNode, type Warren } from '../world';
 import { CHUNK, DECOR_KINDS, LOOKS, chunkLabels, clearChunkLabels, realm2Chunk } from './chunk';
-import type { RealmCamp, RealmSite, RealmSpawner, SpawnerKind } from './content';
+import { REGIONAL_RESPAWN, type RealmCamp, type RealmSite, type RealmSpawner, type SpawnerKind } from './content';
 import type { RealmPlan } from './plan';
 
 const CC = CHUNK * CHUNK;
@@ -371,7 +371,7 @@ export class ChunkStore {
       const def = MON_LIST[p[o] | (p[o + 1] << 8)];
       const kind = SPAWN_KINDS[p[o + 7]];
       const s: RealmSpawner = { idx: r.id * 256 + i, def, x: r.cx * CHUNK + p[o + 2], y: r.cy * CHUNK + p[o + 3], level: p[o + 4], max: p[o + 5], alive: 0, nextAt: 0, region: p[o + 6], kind };
-      if (kind === 'elite') s.key = def.id;
+      if (kind === 'elite') ((s.key = def.id), (s.respawn = REGIONAL_RESPAWN));
       out.push(s);
     }
     r.spawners = out;

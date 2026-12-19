@@ -14,9 +14,10 @@
 // 12. monster camps, a little above the ground around them;
 // 13. spawners: the family's kinds by level (levelOffset against the level above the land's band floor, as map2 §4.3
 //     says), a level that wanders through the district's band; a share of the land's signature monster where its band
-//     fits (map2 §2.12);
+//     fits the district's by 2+ levels (map2 §2.12; the gate walk meets them by the start roads); passive herds of 2;
 // 14. nests: the family's nesting kinds; 15. hurlers on roomy ground (ash and snow lands);
-// 16. the regional elites: one per land that has one, at an anchor in its deepest district.
+// 16. the regional elites: one per land that has one, at an anchor seen from a main road (26-34 tiles out) in its
+//     land's higher districts; back ~30 min after a death (REGIONAL_RESPAWN).
 // Densities per 100 walkable tiles follow the solo world's per tier (REALM2_DENSITY, measured on the solo seed;
 // tests/realm2content.test.ts compares them live); nodes x1.5 in the frontier lands (past the Beacon Line at launch);
 // the sealed land has terrain only. A solid piece (a crag, a standing stone, a pillar, a cairn, a brazier) only goes
@@ -57,8 +58,18 @@ export const REALM2_CRAGS: Partial<Record<RegionId, { node: string; rate: number
   A: { node: 'crag_field', rate: 0.242 },
   D: { node: 'crag_slate', rate: 0.202 },
 };
+/** A regional elite comes back this many seconds after its death (map2 §2.12 "respawns ~30 min"), not the spawner pace. */
+export const REGIONAL_RESPAWN = 1800;
 /** Share of a land's ordinary spawners, where its signature monster's band fits, that are the signature kind. */
 export const SIGNATURE_SHARE = 0.3;
+/** ...and in a district that opens below its band (where the start roads leave their start districts): a sighting, not a herd. */
+export const SIGNATURE_EDGE_SHARE = 0.2;
+/** A passive kind's spawner (boars, deer...) holds this many on the big map (the solo world's hold 3). */
+export const HERD_MAX = 2;
+/** Does a signature monster's band fit a district's (2+ levels in common)? */
+export function signatureFits(d: readonly [number, number], sig: readonly [number, number]): boolean {
+  return Math.min(d[1], sig[1]) - Math.max(d[0], sig[0]) >= 1;
+}
 /** Of a herb in a land a tier below its family's own herb, the share that is that herb (map2 §2.9: one tier early). */
 export const EARLY_HERB = 0.1;
 
@@ -317,6 +328,126 @@ function hubStations(plan: RealmPlan, hi: number, tileAt: (x: number, y: number)
   return out;
 }
 
+/**
+ * The start roads (map2 §7, §10 "Gate"): the edges of each start land's road from its entry hub to its nearest T2 hub
+ * by travel cost, over every edge whatever is woven (the content never depends on the realm's state).
+ */
+function startRoads(plan: RealmPlan): Set<number> {
+  const out = new Set<number>();
+  const t2 = plan.core.hubs.filter((h) => tierOfBand(h.band[0]) === 2);
+  for (const r of REALM2_REGIONS) {
+    if (r.role !== 'start') continue;
+    let best: { edge: { index: number }; cost: number }[] | null = null;
+    let cost = Infinity;
+    for (const h of t2) {
+      const legs = plan.routeBetween(r.entry, h.id, true);
+      if (!legs) continue;
+      let c = 0;
+      for (const l of legs) c += l.cost;
+      if (c < cost) ((cost = c), (best = legs));
+    }
+    for (const l of best ?? []) out.add(l.edge.index);
+  }
+  return out;
+}
+
+/** A regional elite's anchor: this far from the nearest main road (tiles; seen from it, map2 §2.12 "~40 tiles"). */
+export const ELITE_ROAD = [26, 34] as const;
+/** ...and never nearer than this to any road or trail. */
+export const ELITE_OFF_ROAD = 16;
+/** The anchors' candidate grid: every 4th tile (from 2), 512 a side. */
+const EG = 4;
+const EGN = 2048 / EG;
+
+/**
+ * Step 16's anchors for the lands' regional elites (map2 §2.12: unique, at band top + 2, "visible from ~40 tiles"):
+ * dry ground in one of its land's higher districts (a district or pocket whose band reaches within 2 of the elite's
+ * level, or of the land's top), 26-34 tiles from a main road (it wanders 5 more at most; marks show from 40) and 16+
+ * from any road or trail, so a walker on that road sees its mark well before it can notice them. Of those spots: one
+ * by a start road first (the gate walk's "elite seen before it is in range"), then by the most walked road (the
+ * lowest band floor), then the nearest to 30 tiles out, then a hash. Candidates: a 4-tile grid, 6+ tiles inside its
+ * chunk, off the hubs; the roads stamp their distances onto it (of the roads through the nearest point, roads share
+ * their first miles: a start road among them, the lowest band floor). Per land index: its anchor, or none.
+ */
+function eliteAnchors(plan: RealmPlan, starts: Set<number>): Map<number, { x: number; y: number }> {
+  const core = plan.core;
+  const N = EGN * EGN;
+  const dMain = new Float64Array(N).fill(Infinity);
+  const dAny = new Float64Array(N).fill(Infinity);
+  const onStart = new Uint8Array(N);
+  const lo = new Uint8Array(N);
+  const reach = ELITE_ROAD[1];
+  for (const e of core.edges) {
+    const main = e.kind !== 'trail';
+    const st = starts.has(e.index) ? 1 : 0;
+    const blo = e.band[0];
+    const r = main ? reach : ELITE_OFF_ROAD;
+    for (const [x, y] of e.points) {
+      const g0 = Math.max(0, Math.ceil((x - r - 2) / EG));
+      const g1 = Math.min(EGN - 1, Math.floor((x + r - 2) / EG));
+      const h0 = Math.max(0, Math.ceil((y - r - 2) / EG));
+      const h1 = Math.min(EGN - 1, Math.floor((y + r - 2) / EG));
+      for (let gy = h0; gy <= h1; gy++)
+        for (let gx = g0; gx <= g1; gx++) {
+          const dx = gx * EG + 2 - x;
+          const dy = gy * EG + 2 - y;
+          const q = dx * dx + dy * dy;
+          const k = gy * EGN + gx;
+          if (q < dAny[k]) dAny[k] = q;
+          if (!main) continue;
+          if (q < dMain[k]) ((dMain[k] = q), (onStart[k] = st), (lo[k] = blo));
+          else if (q === dMain[k]) ((onStart[k] = Math.max(onStart[k], st)), (lo[k] = Math.min(lo[k], blo)));
+        }
+    }
+  }
+  // per district: the land whose elite may stand there (-1: none)
+  const forD = new Int16Array(core.districts.length).fill(-1);
+  const lands: number[] = [];
+  REALM2_REGIONS.forEach((r, ri) => {
+    const def = REALM2_MONSTERS.find((m) => m.region === r.id && m.regional);
+    if (!def) return;
+    lands.push(ri);
+    const ds = core.regions[ri].districts;
+    let top = 0;
+    for (const di of ds) top = Math.max(top, core.districts[di].band[1]);
+    const floor = Math.min(def.band ? def.band[1] : top, top) - 2;
+    for (const di of ds) if (core.districts[di].band[1] >= floor) forD[di] = ri;
+  });
+  const hubs = core.hubs;
+  const best = new Map<number, { x: number; y: number; k: number[] }>();
+  const [lo2, hi2] = [ELITE_ROAD[0] * ELITE_ROAD[0], ELITE_ROAD[1] * ELITE_ROAD[1]];
+  const off2 = ELITE_OFF_ROAD * ELITE_OFF_ROAD;
+  for (let k = 0; k < N; k++) {
+    const q = dMain[k];
+    if (q < lo2 || q > hi2 || dAny[k] < off2) continue;
+    const x = (k % EGN) * EG + 2;
+    const y = ((k / EGN) | 0) * EG + 2;
+    const lx = x & 63;
+    const ly = y & 63;
+    if (lx < 6 || ly < 6 || lx > 58 || ly > 58) continue;
+    const d = plan.districtAt(x, y);
+    const ri = d < 0 ? -1 : forD[d];
+    if (ri < 0 || plan.geo.waterAt(x, y)) continue;
+    if (hubs.some((h) => Math.abs(x - h.x) < h.safe + 24 && Math.abs(y - h.y) < h.safe + 24)) continue;
+    const key = [1 - onStart[k], lo[k], Math.abs(q - 30 * 30), geoMix(geoMix(plan.seed, 0xe117 + ri), y * 2048 + x)];
+    const b = best.get(ri);
+    let better = !b;
+    if (b)
+      for (let i = 0; i < 4; i++)
+        if (key[i] !== b.k[i]) {
+          better = key[i] < b.k[i];
+          break;
+        }
+    if (better) best.set(ri, { x, y, k: key });
+  }
+  const out = new Map<number, { x: number; y: number }>();
+  for (const ri of lands) {
+    const b = best.get(ri);
+    if (b) out.set(ri, { x: b.x, y: b.y });
+  }
+  return out;
+}
+
 function contentCore(plan: RealmPlan): ContentCore {
   const hit = CORES.get(plan.core);
   if (hit) return hit;
@@ -365,6 +496,7 @@ function contentCore(plan: RealmPlan): ContentCore {
     const n = core.nodes[ni];
     bucket(sites, { id: w.id, kind: w.kind === 'threshold' ? 'threshold' : 'work', x: n.x, y: n.y, region: n.region, ref: w.at });
   }
+  const eliteAt = eliteAnchors(plan, startRoads(plan));
   // 9. landmark anchors: a coarse grid of dry ground in each land (not a pocket, off the hubs, well inside a chunk)
   const pts: { x: number; y: number; d: number; h: number }[][] = REALM2_REGIONS.map(() => []);
   for (let y = 8; y < 2048; y += 16)
@@ -397,24 +529,10 @@ function contentCore(plan: RealmPlan): ContentCore {
         bucket(sites, { id: `${r.id}_${kind}_${count[kind]}`, kind, x: p.x, y: p.y, region: ri });
       }
     }
-    // 16. the land's regional elite: in its deepest district (not a pocket), at the grid point nearest that district's centre
+    // 16. the land's regional elite: a visible anchor (map2 §2.12 "visible from ~40 tiles"), see eliteAnchor
     const elite = REALM2_MONSTERS.find((m) => m.region === r.id && m.regional);
     if (!elite) return;
-    let best = -1;
-    for (const di of core.regions[ri].districts) {
-      const d = core.districts[di];
-      if (d.pocket) continue;
-      if (best < 0 || d.band[1] > core.districts[best].band[1] || (d.band[1] === core.districts[best].band[1] && d.order > core.districts[best].order)) best = di;
-    }
-    if (best < 0) return;
-    const [ccx, ccy] = core.districts[best].centre;
-    let pick: { x: number; y: number } | null = null;
-    let bd = Infinity;
-    for (const p of pts[ri]) {
-      if (p.d !== best) continue;
-      const dd = (p.x - ccx) * (p.x - ccx) + (p.y - ccy) * (p.y - ccy);
-      if (dd < bd) ((bd = dd), (pick = p));
-    }
+    const pick = eliteAt.get(ri);
     if (pick) bucket(elites, { def: elite, x: pick.x, y: pick.y, region: ri });
   });
   const out: ContentCore = { sites, stations: null, elites, kits, dTier, hubs };
@@ -737,20 +855,23 @@ export function placeContent(ctx: ContentCtx): void {
     const y = y0 + j;
     if (roadAt(k) || nodeAt[k] || nearHub(x, y, 6) || haunt(x, y, 5) || !free(x, y, 4) || nearE(c.camps, x, y, 8)) return false;
     const kit = kitOf(k);
-    const level = spawnLevel(k, x, y, r);
+    let level = spawnLevel(k, x, y, r);
     const rel = level - kit.lo;
     const fit = kit.kinds.filter((m) => m.levelOffset <= rel + 1);
     let def = fit.length ? fit[Math.max(0, fit.length - 1 - (r.chance(0.35) ? 1 : 0))] : kit.kinds[0];
     let kind: SpawnerKind = 'common';
     const sig = kit.signature;
     const sigRoll = r.next();
-    // (never in a district that opens below its band: the start districts round a hub keep today's kinds)
-    if (sig && sig.band && bandOf(k)[0] >= sig.band[0] && level <= sig.band[1] && sigRoll < SIGNATURE_SHARE) {
+    // (where its band fits the district's by 2+ levels, at a level of both: so the districts the start roads cross out
+    // of a hub's start district meet it, while a start district (1-4 against 4-12) keeps today's kinds)
+    if (sig && sig.band && signatureFits(bandOf(k), sig.band) && sigRoll < (bandOf(k)[0] >= sig.band[0] ? SIGNATURE_SHARE : SIGNATURE_EDGE_SHARE)) {
       def = sig;
       kind = 'signature';
+      level = level < sig.band[0] ? sig.band[0] : level > sig.band[1] ? sig.band[1] : level;
     }
     if (!def) return false;
-    const max = def.aggro === 0 ? 3 : r.int(1, 3);
+    // (a herd of the passive kinds is a pair on the big map: three a spawner crowded the roads' screens)
+    const max = def.aggro === 0 ? HERD_MAX : r.int(1, 3);
     c.spawners.push({ idx: id * 256 + c.spawners.length, def, x, y, level, max, alive: 0, nextAt: 0, region: core.districts[district[k] - 1].region, kind });
     return true;
   }, 30);
@@ -828,6 +949,7 @@ export function placeContent(ctx: ContentCtx): void {
       region: e.region,
       kind: 'elite',
       key: def.id,
+      respawn: REGIONAL_RESPAWN,
     });
   }
 }

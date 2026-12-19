@@ -1,9 +1,11 @@
 // Realm 2.0, the R1 gate (docs/design/map2.md §10 "Gate", §2.12): "a fun walk from the capital to the first T2 hub".
-// A headless walk on the `?realm=big` harness from Brindlehollow to the goal pin's hub, by road, with the side trips
-// the land's signature monsters need (they live off the road: R1.3 keeps them out of the start district). It must pass
-// a band signpost, cross the bridge, pass a road camp (held, monsters round its fire), meet and fight land A's
-// signature monster (and E's when its pair is in), see an elite from beyond its aggro range, and arrive with the pin
-// saying so. Then a regional elite (§2.12) shows from ~40 tiles, before it is in range. No errors, no death.
+// A headless walk on the `?realm=big` harness from Brindlehollow to the goal pin's hub, by road and no side trips. It
+// must pass a band signpost, cross the bridge, pass a road camp (held, monsters round its fire), come within ~30 tiles
+// of land A's signature monster on the A side and of E's where the road enters E (content.ts lets a signature into a
+// district whose band fits its own by 2+ levels), see a regional elite's mark from the road before it is in range (its
+// anchor stands 26-34 tiles off a start road), and arrive with the pin saying so. Then a regional elite (§2.12) shows
+// from ~40 tiles, before it is in range, and comes back ~30 min after its death, even through its chunk's sleep. No
+// errors, no death.
 import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { BASES } from '../src/data/items';
@@ -14,8 +16,7 @@ import { FAR_SIGHT, farMarks, type FarMark } from '../src/game/farmarks';
 import { Game, type Monster } from '../src/game/game';
 import { harnessRealm, harnessState, type RealmGameWorld } from '../src/game/realm/harness';
 import { firstT2Hub, signText } from '../src/game/realm/guide';
-import { realm2Anchors } from '../src/game/realm/content';
-import { BigWorld } from '../src/game/realm/bigworld';
+import { ELITE_OFF_ROAD, REGIONAL_RESPAWN, realm2Anchors } from '../src/game/realm/content';
 import { realm2Kinds } from '../src/game/regionals';
 import { T } from '../src/game/world';
 
@@ -72,13 +73,32 @@ describe('the R1 gate walk (Realm 2.0)', () => {
     const campsPassed = new Set<number>();
     const elitesFar = new Map<number, { name: string; d: number; aggro: number }>();
     const met = new Map<string, number>();
+    /** Per realm kind: the nearest the walker came to a live one (tiles). */
+    const closest = new Map<string, number>();
+    /** Per regional elite (monster id): first seen at (tiles), the nearest it came, and its aggro range. */
+    const regionals = new Map<number, { key: string; name: string; first: number; nearest: number; aggro: number; roadD: number }>();
     const pinDists: number[] = [];
     const marks: FarMark[] = [];
+    /** Rolled elites within sight (1 spawn in 80 on the big map): the most at once, and the mean. */
+    let rolledMax = 0;
+    let rolledSum = 0;
+    let rolledN = 0;
+    const rolledKinds = new Map<number, string>();
     let ticks = 0;
     const watch = () => {
       if (w.tile(Math.floor(g.p.x), Math.floor(g.p.y)) === T.BRIDGE) bridgeTiles++;
       if (++ticks % 6) return;
       farMarks(g, marks);
+      let rolled = 0;
+      for (const m of marks)
+        if (m.kind === 'elite' && !m.regional) {
+          rolled++;
+          const mon = g.monsters.find((o) => o.id === m.ref);
+          rolledKinds.set(m.ref as number, mon?.camp !== undefined ? 'camp' : mon && mon.spawner >= 0 ? 'spawner' : 'other');
+        }
+      rolledMax = Math.max(rolledMax, rolled);
+      rolledSum += rolled;
+      rolledN++;
       for (const m of marks) {
         if (m.kind === 'sign') {
           signsSeen.set(String(m.ref), Math.max(signsSeen.get(String(m.ref)) ?? 0, m.d));
@@ -92,7 +112,19 @@ describe('the R1 gate walk (Realm 2.0)', () => {
       }
       for (const c of w.awakeCamps())
         if (campHeld(g, c.i) && Math.hypot(c.x - g.p.x, c.y - g.p.y) < PASS_CAMP && roadDist(c.x, c.y) < ROAD_CAMP) campsPassed.add(c.i);
-      for (const m of g.monsters) if (m.def.realm && !m.dead && Math.hypot(m.x - g.p.x, m.y - g.p.y) < 14) met.set(m.def.id, (met.get(m.def.id) ?? 0) + 1);
+      for (const m of g.monsters) {
+        if (!m.def.realm || m.dead) continue;
+        const d = Math.hypot(m.x - g.p.x, m.y - g.p.y);
+        if (d < 14) met.set(m.def.id, (met.get(m.def.id) ?? 0) + 1);
+        if (d < (closest.get(m.def.id) ?? Infinity)) closest.set(m.def.id, d);
+        const seen = regionals.get(m.id);
+        if (seen) seen.nearest = Math.min(seen.nearest, d);
+      }
+      for (const m of marks) {
+        if (m.kind !== 'elite' || !m.regional || regionals.has(m.ref as number)) continue;
+        const mon = g.monsters.find((o) => o.id === m.ref)!;
+        regionals.set(mon.id, { key: mon.def.id, name: mon.name, first: m.d, nearest: m.d, aggro: mon.def.aggro, roadD: roadDist(mon.x, mon.y) });
+      }
       if (w.guide.pin) pinDists.push(w.guide.pin.dist);
     };
     const run = (secs: number, done: () => boolean): boolean => {
@@ -140,43 +172,6 @@ describe('the R1 gate walk (Realm 2.0)', () => {
       }
       return false;
     };
-    const walkLine = (x: number, y: number) => walk(x, y, 240);
-    /** Fight the nearest live monster of a kind (within `r` tiles); true when it died. */
-    const fight = (id: string, r = 20): boolean => {
-      let best: Monster | null = null;
-      let bd = r;
-      for (const m of g.monsters) {
-        const d = Math.hypot(m.x - g.p.x, m.y - g.p.y);
-        if (!m.dead && m.def.id === id && d < bd) ((best = m), (bd = d));
-      }
-      if (!best) return false;
-      const target = best;
-      g.clickWorld(target.x, target.y - 0.3 * target.size);
-      g.action = { type: 'attack', monster: target };
-      run(60, () => target.dead || g.p.hp <= 0);
-      g.p.hp = g.stats.maxHp; // (a rest by the road)
-      return target.dead;
-    };
-    /** The nearest spawner of a kind to the road (signature kinds stand off it), on a probe world of its own. */
-    const probe = new BigWorld(plan);
-    const haunt = (id: string): { x: number; y: number; level: number } | null => {
-      let best: { x: number; y: number; level: number } | null = null;
-      let bd = Infinity;
-      const xs = pts.map((p) => p[0]);
-      const ys = pts.map((p) => p[1]);
-      const c0 = Math.max(0, (Math.min(...xs) - 200) >> 6);
-      const c1 = Math.min(31, (Math.max(...xs) + 200) >> 6);
-      const d0 = Math.max(0, (Math.min(...ys) - 200) >> 6);
-      const d1 = Math.min(31, (Math.max(...ys) + 200) >> 6);
-      for (let cy = d0; cy <= d1; cy++)
-        for (let cx = c0; cx <= c1; cx++)
-          for (const s of probe.spawnersIn(cx * 64, cy * 64, cx * 64 + 64, cy * 64 + 64)) {
-            if (s.def.id !== id) continue;
-            const d = roadDist(s.x, s.y);
-            if (d < bd) ((bd = d), (best = { x: s.x, y: s.y, level: s.level }));
-          }
-      return best;
-    };
     /** Walk the road from the point nearest the player to road point `to` (index into pts). */
     let at = 0;
     const along = (to: number) => {
@@ -186,38 +181,8 @@ describe('the R1 gate walk (Realm 2.0)', () => {
       }
       at = to;
     };
-    const nearestPt = (x: number, y: number) => {
-      let k = 0;
-      for (let i = 1; i < pts.length; i++) if (Math.hypot(pts[i][0] - x, pts[i][1] - y) < Math.hypot(pts[k][0] - x, pts[k][1] - y)) k = i;
-      return k;
-    };
 
-    // land A's signature monster (off the road: a side trip from the road's nearest point)
-    const sigA = realm2Kinds('A').find((d) => !d.regional)!;
-    const hA = haunt(sigA.id);
-    expect(hA, `a ${sigA.id} haunt`).toBeTruthy();
-    const offA = nearestPt(hA!.x, hA!.y);
-    along(offA);
-    const backA = [g.p.x, g.p.y];
-    expect(walkLine(hA!.x, hA!.y + 3)).toBe(true);
-    run(3, () => false);
-    expect(fight(sigA.id), `fought a ${sigA.name}`).toBe(true);
-    expect(walkLine(Math.round(backA[0]), Math.round(backA[1]))).toBe(true);
-
-    // land E's signature monster, when its pair is in (built in parallel): another side trip before the hub
-    const sigE = realm2Kinds('E').find((d) => !d.regional);
-    const hE = sigE ? haunt(sigE.id) : null;
-    const offE = hE ? nearestPt(hE.x, hE.y) : pts.length - 1;
-    along(Math.max(at, offE));
-    if (sigE) {
-      expect(hE, `a ${sigE.id} haunt`).toBeTruthy();
-      const back = [g.p.x, g.p.y];
-      expect(walkLine(hE!.x, hE!.y + 3)).toBe(true);
-      run(3, () => false);
-      expect(fight(sigE.id), `fought a ${sigE.name}`).toBe(true);
-      expect(walkLine(Math.round(back[0]), Math.round(back[1]))).toBe(true);
-    }
-    // the rest of the road, into the hub's yard
+    // the whole road, no side trips (the signature monsters graze by it, the elite stands off it), into the hub's yard
     along(pts.length - 1);
     expect(walk(t2.musterX, t2.musterY)).toBe(true);
     run(2, () => false);
@@ -241,16 +206,34 @@ describe('the R1 gate walk (Realm 2.0)', () => {
     expect(bridgeTiles).toBeGreaterThan(0);
     // a road camp passed, held
     expect(campsPassed.size).toBeGreaterThanOrEqual(1);
-    // the signature monsters met
-    expect(met.get(sigA.id) ?? 0).toBeGreaterThan(0);
-    if (sigE) expect(met.get(sigE.id) ?? 0).toBeGreaterThan(0);
+    // the signature monsters met on the road itself: A's ram by its A-side miles, E's stag where it enters E (both
+    // within ~30 tiles of the walker; the ram close enough to cross paths)
+    const sigA = realm2Kinds('A').find((d) => !d.regional)!;
+    const sigE = realm2Kinds('E').find((d) => !d.regional)!;
+    expect(closest.get(sigA.id) ?? Infinity, `a ${sigA.name} by the road`).toBeLessThanOrEqual(30);
+    expect(closest.get(sigE.id) ?? Infinity, `a ${sigE.name} by the road`).toBeLessThanOrEqual(30);
+    expect((met.get(sigA.id) ?? 0) + (met.get(sigE.id) ?? 0)).toBeGreaterThan(0);
     // an elite seen beyond its aggro range
     expect(elitesFar.size).toBeGreaterThanOrEqual(1);
     for (const e of elitesFar.values()) expect(e.d).toBeGreaterThan(e.aggro);
+    // rolled elites no longer crowd the road (1 spawn in 80, not 25: in sight within 40 tiles, mean 3.75 -> ~2, max 9 -> 6)
+    expect(rolledMax).toBeLessThanOrEqual(8);
+    expect(rolledSum / rolledN).toBeLessThan(3);
+    // a regional elite (§2.12) seen from the road: its mark first at the edge of sight, it never came into range
+    const reg = [...regionals.values()];
+    expect(reg.length, 'a regional elite seen from the road').toBeGreaterThanOrEqual(1);
+    for (const e of reg) {
+      expect(e.first).toBeGreaterThan(FAR_SIGHT - 8);
+      expect(e.first).toBeGreaterThan(e.aggro * 3);
+      expect(e.nearest).toBeGreaterThan(e.aggro + 6);
+      expect(e.roadD).toBeGreaterThan(ELITE_OFF_ROAD);
+    }
     // (the numbers, for the gate's report)
     console.log(
       `[gate] road ${Math.round(roadLen)} tiles; pin ${pin0.dist}; signs passed ${[...signsPassed].join(', ')}; bridge tiles ${bridgeTiles}; road camps ${campsPassed.size};` +
-        ` met ${[...met.keys()].join(', ')}; elites seen far ${elitesFar.size} (${[...elitesFar.values()].slice(0, 3).map((e) => `${e.name} @${Math.round(e.d)}`).join(', ')}...);` +
+        ` met ${[...met.keys()].join(', ')}; closest ${[...closest].map(([k, d]) => `${k} ${d.toFixed(1)}`).join(', ')};` +
+        ` rolled elites in sight: mean ${(rolledSum / rolledN).toFixed(2)}, max ${rolledMax} (${[...rolledKinds.values()].filter((k) => k === 'camp').length} camp leaders, ${[...rolledKinds.values()].filter((k) => k === 'spawner').length} from spawners);` +
+        ` regionals ${reg.map((e) => `${e.name} first @${e.first.toFixed(1)} nearest ${e.nearest.toFixed(1)} (aggro ${e.aggro}, ${e.roadD.toFixed(1)} off the road)`).join(', ')}; elites seen far ${elitesFar.size} (${[...elitesFar.values()].slice(0, 3).map((e) => `${e.name} @${Math.round(e.d)}`).join(', ')}...);` +
         ` kills ${g.p.stats.kills}; game time ${Math.round(g.s.time)} s; from ${from.name} to ${t2.name}`,
     );
   }, 240000);
@@ -304,6 +287,54 @@ describe('the R1 gate walk (Realm 2.0)', () => {
     const mk = marks.find((x) => x.kind === 'elite' && x.ref === elite()!.id)!;
     expect(mk.label).toBe(sp.def.regional!.title);
     expect(mk.sub).toContain(sp.def.name);
+  }, 120000);
+
+  it('a regional elite comes back ~30 min after its death, not at the spawner pace, even through its chunk sleeping', () => {
+    const { g, w } = gateGame(5);
+    const plan = w.big.plan;
+    const a = realm2Anchors(plan).find((x) => x.kind === 'elite' && plan.regions()[x.region].id === 'A')!;
+    expect(a).toBeTruthy();
+    // a dev hop to 20 tiles from it (beyond its aggro range), the ring filled round it
+    let sx = -1;
+    let sy = -1;
+    for (let k = 0; k < 16 && sx < 0; k++) {
+      const x = Math.round(a.x + Math.cos((k * Math.PI) / 8) * 20);
+      const y = Math.round(a.y + Math.sin((k * Math.PI) / 8) * 20);
+      if (w.big.walkable(x, y) && !w.big.safeAt(x, y)) (sx = x), (sy = y);
+    }
+    expect(sx).toBeGreaterThanOrEqual(0);
+    g.p.x = sx + 0.5;
+    g.p.y = sy + 0.5;
+    for (let k = 0; k < 60; k++) g.update(DT);
+    const sp = w.spawners.find((s) => s.def.id === a.id)!;
+    expect(sp.respawn).toBe(REGIONAL_RESPAWN);
+    const alive = () => g.monsters.filter((m) => m.def.id === a.id && !m.dead);
+    expect(alive().length).toBe(1);
+    g.killMonster(alive()[0], 'player');
+    const tick = (n: number) => {
+      for (let k = 0; k < n; k++) g.update(DT);
+    };
+    tick(2);
+    expect(alive().length).toBe(0);
+    // the spawner pace (20-45 s) goes by: still away
+    g.s.time += 120;
+    tick(30);
+    expect(alive().length).toBe(0);
+    // its chunk falls asleep (a hop to Hollin Cross) and wakes (a hop back): still away, not refilled on waking
+    const hc = plan.hub('hollin_cross')!;
+    g.p.x = hc.musterX + 0.5;
+    g.p.y = hc.musterY + 0.5;
+    tick(60);
+    expect(g.monsters.some((m) => m.def.id === a.id)).toBe(false);
+    g.p.x = sx + 0.5;
+    g.p.y = sy + 0.5;
+    tick(60);
+    expect(alive().length).toBe(0);
+    // ~30 min after its death: back, named
+    g.s.time += REGIONAL_RESPAWN;
+    tick(30);
+    expect(alive().length).toBe(1);
+    expect(alive()[0].name).toBe(alive()[0].def.regional!.title);
   }, 120000);
 
   it('the camps of a sleeping chunk leave, and come back full when it wakes', () => {

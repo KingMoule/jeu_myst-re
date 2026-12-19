@@ -2692,3 +2692,24 @@
 - Gate still needs: the signature monsters and a regional elite on or near the road (content.ts keeps signatures out
   of start districts; the elites sit in the deepest districts, 500+ tiles away); rolled elites are dense in big mode
   (one spawn in 25, dozens within 40 tiles); an art and UI pass on the pin, chips and plates.
+
+## vNEXT — 2026-12-19 — Realm 2.0: the R1 gate content (world-builder subagent)
+- Signature monsters by the roads (`content.ts` step 13): a land's signature also lives where its band fits a
+  district's by 2+ levels (`signatureFits`), at a share of 0.2 where the district opens below its band
+  (`SIGNATURE_EDGE_SHARE`; 0.3 as before elsewhere), its level clamped into both. A's ram (4-12) now grazes A1 (3-6)
+  by the Brindle Bridge, E's stag (16-28) E1 (13-17) on the road into Hollin Cross; start districts (1-4) keep today's
+  kinds and hub squares stay clean.
+- Regional elites at a visible anchor (step 16, `eliteAnchors`): dry ground in their land's higher districts or
+  pockets (band within 2 of the elite's level), 26-34 tiles from a main road and 16+ from any road or trail, a start
+  road first (each start land's road to its nearest T2 hub, over every edge), then the lowest band floor, then 30
+  tiles out. Wat Coppersmile stands by the Hollow Stair, 30 tiles off the capital road; Old Clatterjack by the Gull
+  Caves; Hackthorn in E's 24-28 district. A slain regional elite returns after 30 min (`REGIONAL_RESPAWN`, Spawner
+  `respawn`), through its chunk's sleep (harness keeps the time; a woken spawner that is still away is not refilled).
+- Rolled elites 1 spawn in 80 on chunked realms (`REALM2_ELITE_CHANCE`; solo keeps 1 in 25, same roll count): in sight
+  within 40 tiles of the road, mean 3.75 -> 2.0, max 9 -> 6 (3 seeds). Passive herds of 2 (`HERD_MAX`, was 3).
+- The walk with no side trips (tests/realm2gate.test.ts, 4 tests): ram nearest 13.1 tiles, stag 2.5, Wat Coppersmile's
+  mark first at 39.8 tiles and never nearer than 31.4 (aggro 6); 4 road camps, the bridge, the signpost, the pin;
+  the 30-minute return through a sleep. realm2content: elite anchors 26-34 off a main road, herds of 2; densities
+  within 3-13% of the solo world's per tier; goldens re-pinned (7 of 16 chunks: herds, A1 rams, Clatterjack).
+  Content core +57 ms once per plan (the anchors' distance field). Simhash unchanged (ce08a424); solo spawner hashes
+  unchanged. Shots: the ram by the bridge, stags on the E road, the elite's chip from the road and him in his pocket.
