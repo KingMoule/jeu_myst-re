@@ -338,3 +338,19 @@ Greenlight panel (2026-12-19): all four critics voted REWORK.
 | arpg | 3 | Fix the trophy cap before any keepsake ships | Fourth wall level (10 slots) and free swapping in Q5; the Journal lists keepsakes. Reward chests never roll below the equipped slot's rarity. Unique odds on C1, C2 and C3 with a shared pity. Bounty affixes, a share window and a clean-kill roll. |
 
 Decision: the Producer's (re-panel optional; every must-have is answered above).
+
+### Re-panel (2026-12-19, Producer): GREENLIGHT
+- critic-newcomer 4 (was 3), critic-arpg 4 (was 3); editor 3.5 and skiller 4 stand. Build from Q1a. Must-haves folded
+  into tickets (they do not block):
+  - **Q1a + Q2**: a save already past `gear` with guided goals open: define the welcome page and the "Quest:" second
+    line; phone shot with goal slot + "Quest:" line + "!" badge together, no crowding.
+  - **Q3**: every card says where it starts ("Found at the Old Lookout") and the marker's zone; a one-line plain gloss
+    for jargon (elite, camp leader, regional, Need; "waycache" shown only as "reward chest"); checked by the
+    `questtext.test.ts` lint.
+  - **Q2**: feedback on every quest event (step tick, step done, claim: toast or HUD flash), a visible Claim button,
+    the pinned step's system icon and count on the HUD line.
+  - **Q5**: chests roll as an upgrade (weapon family and armour type; reroll once on a same-base, same-affix result);
+    C4 and R1 get a small chest or a rare-floor roll; pity 3/5/10 % +5 % per chain finished without a unique, cap 30 %,
+    reset on a unique, shown in the Journal ("the realm stirs"); decide a chase item for R2, R3, R5.
+  - **Q7**: bounty pay never better than the same elite's normal drop (check in balance.ts), scales with affix count
+    or adds an affix-themed drop; the affix and its telegraph on the nameplate.
