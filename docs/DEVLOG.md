@@ -2078,3 +2078,10 @@
 - New pure `placeTip` (src/ui/tipplace.ts): right of the pointer when it fits, flipped left otherwise, centred on the
   pointer, kept 8 px inside the window (phones too). No tooltip while the right-click menu is open; Escape and panel
   toggles now close that menu. tests/tipplace.test.ts (5). Checked at 2560x1313, 1366x768, `?2d` and a 390 px phone.
+## v0.166.0 — 2026-12-19 — Content (the first hour, linked loops): the pinion snare (world-builder)
+- New Workbench recipe `wood_snare_pinion` ("Fletch a pinion snare", woodcraft 4): a pine plank and 3 Bramblekite
+  pinions make a braided snare, so a new hunter's first feathers (the "Feathers in the Wind" goal) open the warrens'
+  better kit before any trapping is done (combat -> woodcraft -> trapping). Appended last; the quill recipe is untouched.
+- Adventurers fletch it from their own pinions too. Simhash moved (one more known recipe); diag: snare_braided avg
+  12.7 vs 14.3 on main, pinions 18.4 vs 18.1, no new faucet. tests/pinionsnare.test.ts (3).
+- Follow-ups: the snare's item text still says quill-stiffened; a hint in the pinion goal; an early use for weaver silk.
