@@ -37,8 +37,8 @@ export type SysIcon =
   | 'dungeon' | 'enchanting' | 'fishing' | 'mining' | 'forge' | 'combat' | 'talismans';
 
 export const SYS_ICON: Record<SysIcon, string> = {
-  trapping: '🪤', field: '🌱', hearth: '🍲', contracts: '📜', camp: '⛺', party: '🤝', logging: '🪓', workbench: '🪚',
-  adventurers: '🧑', market: '⚖', place: '🗺', crag: '🪨', yard: '🧱', hones: '🗡', elites: '💀', works: '🏛',
+  trapping: '🐾', field: '🌱', hearth: '🍲', contracts: '📜', camp: '⛺', party: '🤝', logging: '🪓', workbench: '🔧',
+  adventurers: '🧑', market: '⚖', place: '🗺', crag: '⛰', yard: '🧱', hones: '🗡', elites: '💀', works: '🏛',
   alembic: '⚗', caravans: '🛒', worldboss: '🐉', dungeon: '🕳', enchanting: '✨', fishing: '🎣', mining: '⛏',
   forge: '🔨', combat: '⚔', talismans: '🦴',
 };
