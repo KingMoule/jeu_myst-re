@@ -22,7 +22,11 @@ import { GrassTufts, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftZoomK } from './gras
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
 import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, type LavaPool } from './water';
-import { frostOn, frostStep, frostTarget, GROUND_LIFT, RAIN_LIFE, RAIN_SPAN_X, RAIN_SPAN_Y, rainOn, rainRingRate, WADE_WATER, wadeKind, WAKES, wakeRate } from './weather';
+import {
+  CLOUD, cloudShade, cloudStep, cloudWrap, fadeStep, frostOn, frostStep, frostTarget, GROUND_LIFT, RAIN_AIR, rainFalls, rainLean, RAIN_LIFE, rainShare, RAIN_SPAN_X, RAIN_SPAN_Y, rainOn,
+  rainRingRate, WADE_WATER, wadeKind, WAKES, wakeRate,
+} from './weather';
+import { CloudShade, RainSheet } from './sky';
 
 /** Lamps and braziers that get a real light (the nearest to the view centre); the rest only glow. */
 const LAMP_LIGHTS = 4;
@@ -138,8 +142,9 @@ export const SEASON_LEAVES: readonly { colors: readonly Rgb[]; rate: number }[] 
   { colors: [[0.46, 0.4, 0.2], [0.38, 0.34, 0.22], [0.52, 0.36, 0.18], [0.34, 0.42, 0.24], [0.6, 0.5, 0.28]], rate: 1.2 },
   { colors: [[0.62, 0.54, 0.4], [0.7, 0.66, 0.56], [0.5, 0.42, 0.3], [0.82, 0.84, 0.86]], rate: 0.35 },
 ];
-/** Season air particles per second near the view (Sapwake motes, Cinderwane ash, Greyrun drizzle, Stillwhite snow). */
-export const SEASON_AIR = [7, 7, 40, 22];
+/** Season air particles per second near the view (Sapwake motes, Cinderwane ash, Stillwhite snow); the Greyrun's
+ * drizzle falls in its own sheet of streaks (sky.ts), not as particles. */
+export const SEASON_AIR = [7, 7, 0, 22];
 /** The leaves of season `idx` (any integer; null: none known). */
 export function leavesFor(idx: number | null): { colors: readonly Rgb[]; rate: number } {
   if (idx === null) return { colors: LEAF_COLORS, rate: 1 };
@@ -689,6 +694,20 @@ export class World3D {
   private feetN = 0;
   /** The realm's season (index into SEASONS) for the falling leaves; set by the renderer, null when unknown. */
   season: number | null = null;
+  /** Pin the wind's strength (windAt's 0.55 … 1) for testing and screenshots; null follows the gusts. */
+  windOverride: number | null = null;
+  /** The wind's strength this frame (windAt, or the pinned one). */
+  private wind = 0.55;
+  /** The Greyrun's drizzle in the air and the cloud shadows (sky.ts): one draw call each, when shown. */
+  private rainSheet = new RainSheet();
+  private clouds = new CloudShade();
+  /** The drizzle's strength (0..1, fading as the season turns; -1 until a season is known). */
+  private rainK = -1;
+  /** The Greyrun's heavier sky (0..1) over the cloud shadows, and their travel downwind (tiles). */
+  private wetK = -1;
+  private cloudOff = 0;
+  /** The drawing buffer's size in pixels (the rain's streaks are a set number of pixels wide). */
+  private res = new THREE.Vector2(1, 1);
   /** Grass tufts around the view (grass.ts): one instanced call, leaning with the gusts, lit like the ground. */
   private grass = new GrassTufts(
     withSway(withTintGlow(new THREE.MeshLambertMaterial({ vertexColors: true }), this.glowU), {
@@ -854,6 +873,7 @@ export class World3D {
     this.decalMesh.renderOrder = 2;
     this.scene.add(this.decalMesh);
     this.scene.add(still(this.debris.mesh), still(this.sparks.mesh), still(this.mixed.mesh), still(this.trails.mesh), this.grass.mesh);
+    this.scene.add(this.rainSheet.mesh, this.clouds.mesh);
   }
 
   /** Ground-layer canvas point for a world point. Its rows are squeezed like the view, so 2D ellipses keep their look. */
@@ -904,6 +924,7 @@ export class World3D {
     this.frameNo++;
     this.time += dt;
     this.dt = dt;
+    this.wind = this.windOverride ?? windAt(this.time);
     this.ripples.step(dt);
     this.camX = camX;
     this.camY = camY;
@@ -920,6 +941,7 @@ export class World3D {
       this.cw = cw;
       this.ch = ch;
       this.gl.setSize(cw, ch, false);
+      this.gl.getDrawingBufferSize(this.res);
       this.camera.aspect = cw / Math.max(1, ch);
       this.camera.updateProjectionMatrix();
     }
@@ -989,7 +1011,7 @@ export class World3D {
     (this.water.material as THREE.MeshStandardMaterial).envMapIntensity = 0.5 * (1 - 0.7 * night);
     this.lavaU.uLava.value.set(this.time, 0.7 + 0.8 * night);
     this.glowU.uGlowK.value = this.delve ? 0.6 : 0.3 + 0.4 * night;
-    this.windU.uWind.value.set(this.time, windAt(this.time));
+    this.windU.uWind.value.set(this.time, this.wind);
     // the Stillwhite's frost on the grass comes and goes over a few seconds when the season turns
     if (this.season !== null) this.frost = frostStep(this.frost, frostTarget(this.season, this.quality), dt);
     this.frostU.value = Math.max(0, this.frost);
@@ -998,6 +1020,7 @@ export class World3D {
     this.beamN = 0;
     this.trails.begin();
     this.beginDecal();
+    this.sky(dt, d, night);
     // grass tufts over the view (placed again only when the view leaves their window); none below ground
     this.grass.update(delve ? null : this.world, this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality) * tuftZoomK((this.dx1 - this.dx0) * (this.dy1 - this.dy0)));
   }
@@ -1103,7 +1126,7 @@ export class World3D {
   stats() {
     const r = this.gl.info.render;
     const t = this.grass.mesh;
-    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds, ripples: this.ripples.n, frost: this.frostU.value };
+    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds, ripples: this.ripples.n, frost: this.frostU.value, rain: this.rainSheet.count, clouds: this.clouds.mesh.visible };
   }
 
   end() {
@@ -1740,6 +1763,27 @@ export class World3D {
     }
   }
 
+  /**
+   * The Greyrun's drizzle in the air and the cloud shadows (sky.ts), this frame: the rain sets in and clears over a few
+   * seconds as the season turns (at once below ground) and leans with the gusts; the shadows drift downwind by day
+   * (fading out through dusk), heavier under the Greyrun's sky. `d` is the camera's distance (it sizes the shadows'
+   * plane to cover the whole view).
+   */
+  private sky(dt: number, d: number, night: number) {
+    const known = this.season !== null;
+    const falls = rainFalls(this.season, this.delve);
+    this.rainK = !known ? -1 : this.delve ? 0 : fadeStep(this.rainK, falls ? 1 : 0, dt, RAIN_AIR.fade);
+    this.wetK = !known ? -1 : fadeStep(this.wetK, falls ? 1 : 0, dt, RAIN_AIR.fade * 2);
+    const spanX = this.dx1 - this.dx0;
+    const spanY = this.dy1 - this.dy0;
+    this.rainSheet.update(Math.max(0, this.rainK), this.camX, this.camY, spanX, spanY, this.time, rainLean(this.wind), rainShare(this.quality), night, this.res.x, this.res.y, RAIN_AIR.px * this.gl.getPixelRatio());
+    this.cloudOff = cloudStep(this.cloudOff, this.wind, dt);
+    this.clouds.update(
+      cloudShade(night, this.delve, this.quality), cloudWrap(this.cloudOff * CLOUD.dirX), cloudWrap(this.cloudOff * CLOUD.dirY), Math.max(0, this.wetK),
+      this.camX, this.camY, d * 4,
+    );
+  }
+
   private nearView(x: number, y: number, rx: number, ry: number): boolean {
     return Math.abs(x - this.camX) < rx && Math.abs(y - this.camY) < ry;
   }
@@ -1770,14 +1814,14 @@ export class World3D {
   private airDebt = 0;
   /**
    * The season in the air near the view (3D): sap-gold motes over the grass in the Sapwake, ash flakes drifting down in
-   * the Cinderwane, a fine drizzle in the Greyrun, a light windless snowfall in the Stillwhite.
+   * the Cinderwane, a light windless snowfall in the Stillwhite (the Greyrun's drizzle is the rain sheet, `sky`).
    */
   private seasonAir(dt: number) {
     const w = this.world;
     if (this.season === null || !w) return;
     const k = ((this.season % SEASON_AIR.length) + SEASON_AIR.length) % SEASON_AIR.length;
     this.airDebt = Math.min(4, this.airDebt + SEASON_AIR[k] * (this.quality >= 2 ? 1 : 0.5) * dt);
-    const wind = windAt(this.time);
+    const wind = this.wind;
     for (let tries = 0; this.airDebt >= 1 && tries < 8; tries++) {
       this.airDebt -= 1;
       const x = this.camX + (Math.random() - 0.5) * 26;
@@ -1797,12 +1841,6 @@ export class World3D {
         this.debris.emit({
           x, y: floor + 2 + Math.random(), z, vx: 0.12 + 0.25 * wind, vy: -0.22, vz: (Math.random() - 0.5) * 0.1,
           t: 0, life: 9, size: 0.04, grav: 0, floor, wob: 0.8, spin: (Math.random() - 0.5) * 4, r: 0.3, g: 0.28, b: 0.27,
-        });
-      } else if (k === 2) {
-        // a fine drizzle: quick small drops, slanted by the wind
-        this.debris.emit({
-          x, y: floor + 2.6 + Math.random(), z, vx: 0.3 + 0.6 * wind, vy: -4.2, vz: 0,
-          t: 0, life: 0.9, size: 0.028, grav: 0, floor, spin: 0, r: 0.7, g: 0.78, b: 0.9,
         });
       } else {
         this.debris.emit({
@@ -1940,7 +1978,7 @@ export class World3D {
     const w = this.world;
     if (!w) return;
     const kind = leavesFor(this.season);
-    const rate = leafRate(windAt(this.time), this.quality) * kind.rate;
+    const rate = leafRate(this.wind, this.quality) * kind.rate;
     if (rate <= 0) return void (this.leafDebt = 0);
     if (!this.oaks) {
       this.oaks = new Map();
@@ -1953,7 +1991,7 @@ export class World3D {
       }
     }
     this.leafDebt = Math.min(3, this.leafDebt + rate * dt);
-    const wind = windAt(this.time);
+    const wind = this.wind;
     for (let tries = 0; this.leafDebt >= 1 && tries < 6; tries++) {
       const cx = Math.floor((this.camX + (Math.random() - 0.5) * 30) / 8);
       const cy = Math.floor((this.camY + (Math.random() - 0.5) * 20) / 8);

@@ -2190,3 +2190,23 @@
   unchanged.
 - Next: catch-up fails its budget first (cohort/worker catch-up before REALM_CAP rises); profile the 1000-live spikes
   (pathfinding bursts); `addAgent`'s linear name check.
+
+
+
+
+## vNEXT — 2026-12-19 — Polish: rain and cloud shadows (technical-artist subagent)
+- The Greyrun's drizzle is now seen, matching Sound 5: `weather.ts` `rainFalls` (the Greyrun at any season index,
+  never below ground; tested equal to `rainGain` > 0), `rainLean` (from the same `gust` the wind is heard in),
+  `rainShare` by adaptive quality (1, 0.6, 0.35), a 3 s fade as the season turns. 3D (`three/sky.ts` `RainSheet`): one
+  indexed mesh of up to 2400 streak quads whose place, fall, slant and width (pixels) come from its vertex shader;
+  streaks keep their place in the world (a box around the view, a new column every fall), depth-tested into the
+  ground. It replaces the Greyrun's debris drizzle (40 particles/s); the rain rings on water and paving stay. Classic
+  2D: `Renderer.rain2d`, one stroked path of up to 600 streaks after the night tint.
+- Cloud shadows (`CloudShade`): one plane over the view without depth test, right after the water, darkening under a
+  128² tileable noise (two octaves, made once) that drifts downwind (+x, a little north) at `CLOUD.speed` × wind; by
+  day only (`cloudShade` fades out through dusk), none below ground or at quality 0; the Greyrun's sky covers more.
+  Classic 2D skips them (a full-screen draw per frame on the no-WebGL path).
+- `windOverride` on the renderer and World3D (tests, shots): pins the gusts for trees, banners, leaves and rain.
+- Perf (A/B in one page, busy market, Greyrun, gust, `--cpu 4`): render 14.6/13.2 ms off vs 13.3/13.2 ms on, fps
+  51-56 vs 57; +2 draw calls; no per-frame allocation. tests/rain.test.ts (11); wind.test.ts updated (no drizzle
+  particles). Simhash unchanged (render only).

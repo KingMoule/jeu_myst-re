@@ -34,6 +34,7 @@ import { seasonAt, wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { Color } from 'three';
 import { World3D, windAt, type Host3D } from './three/world3d';
+import { fadeStep, RAIN_AIR, rainFalls, rainLean } from './three/weather';
 import { PX, type VoxelOpts } from './three/voxel';
 import { PITCH, VS } from './three/consts';
 import { contactShade, HOVERING, hoverLift, hoverShade, shadeDisc, skyShade, TREE_SHADE, type Shade } from './groundshade';
@@ -603,6 +604,13 @@ export class Renderer implements Host3D {
   three: World3D | null = null;
   /** Pin the day/night cycle to a phase in [0, 1) (testing, screenshots); null follows the clock. */
   dayOverride: number | null = null;
+  /** Pin the wind's strength (windAt's 0.55 … 1: banners, trees, rain) for testing and screenshots; null follows the gusts. */
+  windOverride: number | null = null;
+  /** Classic 2D: the drizzle's strength (0..1, fading as the season turns; -1 at first) and its streaks' seeds. */
+  private rain2dK = -1;
+  private rainSeeds: Float32Array | null = null;
+  private rainStyle = '';
+  private rainStyleKey = -1;
   private night = 0;
   /** Highlight applied by drawSprite to the thing under the cursor (0 = none). */
   private hl = 0;
@@ -1291,7 +1299,9 @@ export class Renderer implements Host3D {
     const ctx = this.ctx;
     this.shades.length = 0; // (a frame that threw midway never flushed its own)
     this.t += dt;
-    this.flap += dt * (1.2 + 2.6 * windAt(this.t));
+    const wind = this.windOverride ?? windAt(this.t);
+    this.flap += dt * (1.2 + 2.6 * wind);
+    if (this.three) this.three.windOverride = this.windOverride;
     this.frameDt = dt;
     this.farZo += (zoomOut(this.zoom) - this.farZo) * Math.min(1, dt * 6);
     this.syncWorld();
@@ -1534,6 +1544,7 @@ export class Renderer implements Host3D {
       this.nightTint(day, cw, ch);
       this.litWindows(windowGlow(day.night), wx0, wy0, wx1, wy1);
     }
+    if (!three) this.rain2d(dt, seasonAt(g.now).idx, !!g.delve, wind, day?.night ?? 0, cw, ch);
     this.flushGlows();
     this.flushLabels(dt);
     delveLabels(g, ctx, (x, y, h) => this.worldToScreen(x, y, h), s, inView);
@@ -1733,6 +1744,59 @@ export class Renderer implements Host3D {
     ctx.fillRect(-20, -20, cw + 40, ch + 40);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /**
+   * Classic 2D: the Greyrun's drizzle as light slanted streaks over the world (the 3D view has its sheet of streaks,
+   * three/sky.ts), on the same rule (weather.ts rainFalls) and leaning with the same gusts. They keep their place in the
+   * world as the view moves; one stroked path for all of them.
+   */
+  private rain2d(dt: number, season: number, delve: boolean, wind: number, night: number, cw: number, ch: number) {
+    this.rain2dK = delve ? 0 : fadeStep(this.rain2dK, rainFalls(season, delve) ? 1 : 0, dt, RAIN_AIR.fade);
+    const k = this.rain2dK;
+    if (k <= 0.01) return;
+    const MAX = 600;
+    let seeds = this.rainSeeds;
+    if (!seeds) {
+      // a fixed little generator (cosmetic): the same rain every session
+      let r = 0x2f6b1d;
+      seeds = this.rainSeeds = new Float32Array(MAX * 3);
+      for (let i = 0; i < seeds.length; i++) seeds[i] = (r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296;
+    }
+    const n = Math.min(MAX, Math.round(((cw * ch) / 10000) * RAIN_AIR.per2d));
+    const s = this.scale;
+    // a world unit of height is 1/VS tiles of screen (cos of the 3D view's pitch, ~0.84)
+    const v = RAIN_AIR.speed * 0.84 * s;
+    const len = RAIN_AIR.len * 0.84 * s;
+    const lean = rainLean(wind);
+    const W = cw + 80;
+    const H = ch + 80;
+    const ox = this.camX * s;
+    const oy = this.camY * s;
+    const ctx = this.ctx;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const sw = seeds[i * 3 + 2];
+      const fy = seeds[i * 3 + 1] * H + this.t * v * (0.8 + 0.4 * sw) - oy;
+      const cyc = Math.floor(fy / H);
+      const y = fy - cyc * H - 40;
+      // a new column every fall, drifting downwind as it falls
+      const fx = (seeds[i * 3] + cyc * 0.6180339) * W - ox + lean * (y + 40);
+      const x = fx - Math.floor(fx / W) * W - 40;
+      const l = len * (0.7 + 0.6 * sw);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - lean * l, y - l);
+    }
+    // pale grey-blue, dimmer and bluer at night (the strings are made only when the look changes)
+    const key = Math.round(k * 20) * 100 + Math.round(night * 20);
+    if (key !== this.rainStyleKey) {
+      this.rainStyleKey = key;
+      const a = (0.34 - 0.1 * night) * k;
+      this.rainStyle = `rgba(${Math.round(205 - 90 * night)},${Math.round(216 - 80 * night)},${Math.round(236 - 60 * night)},${a.toFixed(3)})`;
+    }
+    ctx.strokeStyle = this.rainStyle;
+    ctx.lineWidth = Math.max(1, s / 30);
+    ctx.stroke();
   }
 
   /** Classic 2D: after dusk the house windows shine through the night tint (the 3D view lights its own panes). */
