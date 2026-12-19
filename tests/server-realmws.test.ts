@@ -169,6 +169,7 @@ describe('the realm over /ws (S2.2)', () => {
 
     it('joins, walks the gate road, fights, gathers and picks up loot with a state that matches the server', async () => {
       client = new RealmClient(envFor(app, me.key), VERSION);
+      client.name = 'Tester'; // S2.3: a new character comes with a name
       await client.connect();
       const v = client.view;
       expect(v.welcome).toMatchObject({ proto: 1, realm: { id: 'realm2' }, pid: me.id, hz: 20, sendHz: SEND_HZ });
@@ -495,8 +496,9 @@ describe('the realm over /ws (S2.2)', () => {
       cg.useAbility(0);
       cg.quickDrink();
       expect(sent.slice(-2)).toEqual([{ t: 'ab', i: 0 }, { t: 'quaff' }]);
-      // the character the client draws is the server's
-      expect(cg.p).toBe(v.player);
+      // the character the client draws is a copy of the server's (S2.3: a local change is put back)
+      expect(cg.p).not.toBe(v.player);
+      expect(JSON.stringify(cg.p.inv)).toBe(JSON.stringify(v.player!.inv));
       expect(cg.p.name).toBe(p.name);
       v.clock = () => performance.now() / 1000;
     }, 120_000);

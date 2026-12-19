@@ -11,14 +11,17 @@
 //   by `RealmHost.intent`; each one with a sequence number `s` gets an `ack { s, ok, err? }`.
 // - **State down**: after every tick the realm calls back; every `hz / SEND_HZ` ticks each joined socket gets its
 //   delta (wire.ts `ViewEncoder`). A socket that closes leaves the realm (its character saved).
+// - S2.3: **ops** (`op { o, a, x }`, src/game/ops.ts): the panels' actions, in the intents' bucket, run by
+//   `RealmHost.op`, acked with a reason (and the game's words); the view mirrors the realm's GameState the panels show
+//   (`gs`). A new character needs a name: `hello { name }`, else `bye { reason: 'name', why }` (the client asks).
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { HttpError, route, type Route } from './api';
 import type { Auth } from './auth';
 import type { Buckets } from './limits';
 import { RULES } from './limits';
-import type { RealmHost } from './realm';
-import { MAX_UP, PROTO, SEND_HZ, ViewEncoder, parseIntent, type EncoderOptions } from '../src/game/realm/wire';
+import { NameError, type RealmHost } from './realm';
+import { MAX_UP, PROTO, SEND_HZ, ViewEncoder, parseIntent, parseOp, type EncoderOptions } from '../src/game/realm/wire';
 import { WS_LIMITS, WsConn, isUpgrade, refuseUpgrade, type WsLimits } from './wsock';
 import { randomBytes } from 'node:crypto';
 
@@ -54,6 +57,8 @@ interface Session {
   /** The realm's character-change count this view last patched for (RealmHost.touches). */
   touched: number;
   sends: number;
+  /** S2.3: the name a new character asked for in its hello. */
+  name?: string;
 }
 
 export interface RealmSockets {
@@ -100,8 +105,9 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
   const join = async (s: Session) => {
     s.state = 'joining';
     try {
-      await realm.join(s.pid);
+      await realm.join(s.pid, s.name);
     } catch (e) {
+      if (e instanceof NameError) return bye(s, 'name', { why: e.why });
       const msg = String((e as Error)?.message ?? e);
       return bye(s, /one player/.test(msg) ? 'full' : 'starting', /one player/.test(msg) ? {} : { retryInS: 5 });
     }
@@ -112,7 +118,7 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     }
     s.state = 'in';
     const g = realm.game;
-    s.enc = new ViewEncoder(g, () => realm.siteState(), o.encoder);
+    s.enc = new ViewEncoder(g, () => realm.siteState(), o.encoder, { mirror: () => realm.mirrorState(), chat: () => realm.chatTail() });
     realm.takeEvents(s.pid); // what happened before this view: the snapshot has it
     s.touched = realm.touches;
     const cfg = realm.config;
@@ -133,7 +139,7 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return bye(s, 'bad');
     if (s.state === 'hello') {
       if (m.t !== 'hello') return bye(s, 'bad');
-      const d = (m.d ?? {}) as { proto?: unknown; build?: unknown };
+      const d = (m.d ?? {}) as { proto?: unknown; build?: unknown; name?: unknown };
       if (d.proto !== PROTO) return bye(s, 'proto');
       if (d.build !== o.version) return bye(s, 'update');
       if (realm.state !== 'running') return bye(s, 'starting', { retryInS: 5 });
@@ -144,6 +150,7 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
           bye(x, 'elsewhere');
         }
       if (realm.player && realm.player !== s.pid) return bye(s, 'full');
+      if (typeof d.name === 'string' && d.name.length <= 64) s.name = d.name;
       void join(s);
       return;
     }
@@ -161,6 +168,15 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     if (!buckets.take(`ws:${s.pid}`, RULES.intents).ok) {
       s.dropped++;
       totals.dropped++;
+      return;
+    }
+    // S2.3: a panel's op
+    if (m.t === 'op') {
+      const op = parseOp(m.d);
+      const seq = Number.isInteger(m.s) ? (m.s as number) : null;
+      const r = op ? realm.op(s.pid, op.o, op.a, op.x) : { err: 'bad' as string | null, msg: undefined as string | undefined };
+      if (seq !== null) send(s, { t: 'ack', d: r.err ? { s: seq, ok: false, err: r.err, ...(r.msg ? { msg: String(r.msg).slice(0, 200) } : {}) } : { s: seq, ok: true } });
+      s.enc?.touch();
       return;
     }
     const it = parseIntent(m.t, m.d);

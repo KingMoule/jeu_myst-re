@@ -1,7 +1,8 @@
+import { act } from '../game/ops';
 import { escapeHtml, fmtDuration, fmtNum } from '../core/util';
 import { AMBUSH_COLOR, AXLE_COLOR, CARAVAN_COLOR, CARAVAN_HUD_RANGE, CARAVAN_NAME } from '../data/caravans';
 import type { Game } from '../game/game';
-import { MIN_SHARE, SPONSOR_SHARE, activeCaravan, caravanAxleLeft, caravanDest, caravanTelegraph, cargoChoices, guardsNear, playerShare, sponsorBlock, sponsorCaravan, sponsorFee, sponsorOnBook } from '../game/caravans';
+import { MIN_SHARE, SPONSOR_SHARE, activeCaravan, caravanAxleLeft, caravanDest, caravanTelegraph, cargoChoices, guardsNear, playerShare, sponsorBlock, sponsorFee, sponsorOnBook } from '../game/caravans';
 import { MAT } from '../data/items';
 import { OUTPOST_ID, OUTPOST_NAME } from '../data/outpost';
 import { outpostFound } from '../game/outpost';
@@ -87,7 +88,7 @@ export function bindCaravanBoard(el: HTMLElement, g: Game, refresh: () => void) 
   el.querySelectorAll<HTMLElement>('[data-sponsor]').forEach(
     (b) =>
       (b.onclick = () => {
-        const r = sponsorCaravan(g, b.dataset.sponsor!);
+        const r = act(g, 'sponsorCaravan', b.dataset.sponsor!);
         if (r === 'gold') g.toast('Not enough gold for the fee and the cargo.', '#ff8080');
         else if (r === 'cargo') g.toast('That cargo is no longer on offer.', '#cccccc');
         else if (r === 'blocked') g.toast('No caravan can leave right now.', '#cccccc');

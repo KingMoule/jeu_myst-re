@@ -42,7 +42,8 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-function nameModal(): Promise<string> {
+/** The name modal. `serverNote` (S2.3, the server's realm): why the last name was refused, and the realm's own words. */
+function nameModal(serverNote?: string): Promise<string> {
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'modal-back';
@@ -51,7 +52,7 @@ function nameModal(): Promise<string> {
       <p style="text-align:center" class="dim">A living realm. Its people gather, craft, fight and trade — with or without you.</p>
       <p style="text-align:center">What do they call you, adventurer?</p>
       <div class="row" style="justify-content:center"><input id="nm" maxlength="16" placeholder="Your name" style="width:200px;font-size:var(--fs-lg)"><button class="primary" id="go">Enter the realm</button></div>
-      <p class="dim fs-xs" style="text-align:center;margin-top:14px">Your progress is saved in this browser.</p></div>`;
+      ${serverNote !== undefined ? `${serverNote ? `<p class="bad" style="text-align:center;margin-top:10px">${escapeHtml(serverNote)}</p>` : ''}<p class="dim fs-xs" style="text-align:center;margin-top:14px">Your name is yours alone in this realm, and it stays.</p>` : '<p class="dim fs-xs" style="text-align:center;margin-top:14px">Your progress is saved in this browser.</p>'}</div>`;
     document.body.appendChild(back);
     const input = back.querySelector('#nm') as HTMLInputElement;
     input.focus();
@@ -110,11 +111,13 @@ async function bootBigRealm(name: string): Promise<{ state: GameState; realm: Re
 }
 
 /** Joins the server's realm (S2.2): its code loads lazily; the world is built from the server's seed and plan state. */
-async function bootServerRealm(net: ServerLink): Promise<{ g: Game; stream: (g: Game) => RealmTiles; client: { onStop: ((r: string) => void) | null } }> {
-  const modal = loadingModal('Joining the realm');
+async function bootServerRealm(
+  net: ServerLink,
+): Promise<{ g: Game; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { onStop: ((r: string) => void) | null } }> {
+  let modal = loadingModal('Joining the realm');
   try {
     await new Promise((r) => setTimeout(r, 30));
-    const [h, rs, rv, rc] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream'), import('./net/realmview'), import('./net/realmclient')]);
+    const [h, rs, rv, rc, rm] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream'), import('./net/realmview'), import('./net/realmclient'), import('./ui/realmmap')]);
     const client = new rc.RealmClient(
       {
         api: (path, init) => net.api(path, init),
@@ -124,7 +127,20 @@ async function bootServerRealm(net: ServerLink): Promise<{ g: Game; stream: (g: 
       },
       APP_VERSION,
     );
-    await client.connect();
+    // S2.3: a new character chooses a name (the server checks it is valid and not taken) and joins again
+    for (let tries = 0; ; tries++) {
+      try {
+        await client.connect();
+        break;
+      } catch (e) {
+        const why = String((e as Error)?.message ?? e);
+        if (!why.startsWith('name:') || tries > 20) throw e;
+        modal.done();
+        const w = why.slice(5);
+        client.name = await nameModal(w === 'taken' ? 'Someone in this realm already goes by that name.' : w === 'chars' ? 'Use letters, digits, spaces or dashes.' : w === 'short' ? 'A name needs 2 to 16 characters.' : '');
+        modal = loadingModal('Joining the realm');
+      }
+    }
     modal.progress(0.4);
     const v = client.view;
     const cfg = h.harnessRealm();
@@ -138,10 +154,25 @@ async function bootServerRealm(net: ServerLink): Promise<{ g: Game; stream: (g: 
     modal.progress(0.7);
     await new Promise((r) => setTimeout(r, 30));
     const g = new Game(state, undefined, cfg, world);
-    rv.bindGame(g, v, client);
+    const bound = rv.bindGame(g, v, client);
     (window as any).__realmClient = client;
+    (window as any).__realmBind = bound;
+    // S2.3: a small mark while the panels' ops are on their way (shown after a beat, so a quick answer never blinks)
+    const mark = document.createElement('div');
+    mark.id = 'opsending';
+    mark.textContent = 'Sending…';
+    mark.style.cssText = 'position:fixed;left:50%;top:6px;transform:translateX(-50%);padding:2px 10px;border-radius:9px;background:rgba(20,16,10,.78);color:#e8dcc4;font-size:12px;pointer-events:none;z-index:60;opacity:0;transition:opacity .2s';
+    document.body.appendChild(mark);
+    let markT: ReturnType<typeof setTimeout> | null = null;
+    v.onPending = (n) => {
+      if (markT) clearTimeout(markT);
+      markT = null;
+      if (!n) mark.style.opacity = '0';
+      else markT = setTimeout(() => (mark.style.opacity = '1'), 250);
+    };
     const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
-    return { g, stream, client };
+    const map = (g: Game, tiles: RealmTiles) => new rm.RealmMap(g, tiles);
+    return { g, stream, map, client };
   } finally {
     modal.done();
   }
@@ -244,6 +275,9 @@ async function boot() {
   if (remote) renderer.realmTiles = remote.stream(g);
   const ui = new UI(g, renderer);
   if (big && renderer.realmTiles) ui.realmMap = big.map(g, renderer.realmTiles);
+  if (remote && renderer.realmTiles) ui.realmMap = remote.map(g, renderer.realmTiles);
+  // S2.3: the server wove a land in (or lit a beacon): the ground is drawn again
+  if (remote) g.on('world', () => renderer.dropTerrain());
   mountPartyUI(g, ui);
   mountGuildUI(g);
   net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
@@ -474,7 +508,7 @@ async function boot() {
         e.preventDefault();
         break;
       case 'escape':
-        if (!ui.closeAll()) g.action = null;
+        if (!ui.closeAll()) g.stopAction();
         break;
     }
   });
