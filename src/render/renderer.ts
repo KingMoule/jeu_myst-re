@@ -11,6 +11,7 @@ import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinSearched, untilNextDay } from '../game/ruins';
 import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { crowdRoom, crowdTagged, plainBody } from './crowdlod';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
@@ -580,6 +581,11 @@ export class Renderer implements Host3D {
   /** This frame's queued name labels (objects reused from `labelPool`: no allocation per label per frame). */
   private labels: Label[] = [];
   private labelPool: Label[] = [];
+  /**
+   * Label work in the last frame (Scale 4 crowd LOD, read by tools and `npm run prof`): labels queued, overlap tests
+   * run, labels drawn, adventurers drawn plainer.
+   */
+  labelStats = { queued: 0, tests: 0, drawn: 0, plain: 0 };
   /** Screen boxes (x0, y0, x1, y1) of badges drawn this frame before the names: names keep clear of them. */
   private badgeRoom: number[] = [];
   /** Scratch for flushLabels: the boxes placed so far, and the keys seen this frame. */
@@ -1604,6 +1610,7 @@ export class Renderer implements Host3D {
     else if (!three) drawGatheringGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
     this.labels.length = 0;
     this.badgeRoom.length = 0;
+    this.labelStats.queued = this.labelStats.tests = this.labelStats.drawn = this.labelStats.plain = 0;
     this.footing();
     for (const d of list) d.f();
     if (!three && day && day.night > 0.01) {
@@ -2550,7 +2557,9 @@ export class Renderer implements Host3D {
     // hovered things jump the queue, then nearer ones
     const hov = this.hoveredTag(x, y) ? -400 : 0;
     // the player, their party, their target, hovered units and named foes never recede; others fade with distance
-    const far = prio + hov < -100 ? 1 : labelFade(d, this.farZo);
+    const crowd = color === ADV_NAME && prio + hov >= -100;
+    // (Scale 4) an ordinary adventurer beyond the tag radius wears no name: it eases out (crowdlod.ts)
+    const far = prio + hov < -100 ? 1 : crowd && !crowdTagged(d, false) ? 0 : labelFade(d, this.farZo);
     // far away and already faded out: no label work at all
     if (far < 0.03 && !this.labelAlpha.has(key)) return;
     const [sx, sy] = this.worldToScreen(x, y);
@@ -2565,7 +2574,7 @@ export class Renderer implements Host3D {
     l.prio = prio + hov + d;
     l.far = far;
     l.glyph = glyph;
-    l.crowd = color === ADV_NAME && prio + hov >= -100;
+    l.crowd = crowd;
     this.labels.push(l);
   }
 
@@ -2581,6 +2590,18 @@ export class Renderer implements Host3D {
     if (keep || this.farZo <= 0) return true;
     const p = this.g.p;
     return labelFade(Math.hypot(x - p.x, y - p.y), this.farZo) >= 0.03 || this.hoveredTag(x, y);
+  }
+
+  /**
+   * tagShows for an adventurer's name (Scale 4 crowd LOD): an ordinary one well past the tag radius skips building its
+   * text at all (just past it, its tag is still queued so it can ease out).
+   */
+  private advTagShows(x: number, y: number, keep: boolean): boolean {
+    if (!keep) {
+      const p = this.g.p;
+      if (!crowdTagged(Math.hypot(x - p.x, y - p.y) - 1.5, false) && !this.hoveredTag(x, y)) return false;
+    }
+    return this.tagShows(x, y, keep);
   }
 
   /** The feet trees and walls must not hide this frame: the player's, and their target's while they fight it. */
@@ -2925,7 +2946,11 @@ export class Renderer implements Host3D {
     // a crowd of ordinary adventurers' names on screen dims them a little (the alpha easing below smooths the count)
     const cw = this.canvas.width;
     const ch = this.canvas.height;
+    const st = this.labelStats;
+    st.queued = L.length;
     let crowd = 0;
+    // ordinary adventurers' names placed so far: past CROWD_CAP the rest ease out without an overlap test (crowdlod.ts)
+    let crowdShown = 0;
     for (const l of L) if (l.crowd && l.far >= 0.03 && l.sx > 0 && l.sx < cw && l.sy > 0 && l.sy < ch) crowd++;
     const dim = crowdDim(crowd);
     ctx.save();
@@ -2953,20 +2978,22 @@ export class Renderer implements Host3D {
       const x1 = l.sx + w / 2 + 2;
       const y0 = l.sy - lh;
       const y1 = l.sy + (l.sub ? lh : 0) + 3;
-      let free = true;
-      for (let i = l.prio < -300 ? room : 0; i < placed.length; i += 4)
+      let free = crowdRoom(l.crowd, crowdShown);
+      if (free)
+        for (let i = l.prio < -300 ? room : 0; i < placed.length; i += 4, st.tests++)
         if (x0 < placed[i + 2] && x1 > placed[i] && y0 < placed[i + 3] && y1 > placed[i + 1]) {
           free = false;
           break;
         }
       // the player's own tag and pinned ones always show
       if (l.prio < -900) free = true;
-      if (free) placed.push(x0, y0, x1, y1);
+      if (free) placed.push(x0, y0, x1, y1), l.crowd && crowdShown++;
       // eased toward shown (free) times what its distance leaves of it: overlaps, distance, zoom steps and hover
       // changes never pop a name in or out
       const alpha = prev + ((free ? Math.max(0, l.far) * (l.crowd ? dim : 1) : 0) - prev) * k;
       this.labelAlpha.set(l.key, alpha);
       if (alpha < 0.03) continue;
+      st.drawn++;
       ctx.globalAlpha = alpha;
       const tx = l.sx + gw / 2;
       if (l.glyph) {
@@ -3233,6 +3260,9 @@ export class Renderer implements Host3D {
     const body = this.agentBody(ag, a.look, !!a.gear.head, frame, face < 0);
     // hovered: a click opens their profile
     this.hl = this.hlFor(a);
+    // (Scale 4) far from the player, an ordinary adventurer is drawn plainer: no held weapon or tool, chips, ripples
+    const plain = !al && plainBody(Math.hypot(a.x - g.p.x, a.y - g.p.y), !!pc || this.hl > 0);
+    if (plain) this.labelStats.plain++;
     this.drawSprite(body, a.x, a.y + 0.05);
     this.hl = 0;
     if (!al) this.seenAgent(a, body, face);
@@ -3244,17 +3274,17 @@ export class Renderer implements Host3D {
     const ph = this.t * 8 + a.x * 3;
     const swing = rt?.target ? strike(since) : busy ? workSwing(aHeld, ph) : 0;
     const working = !!rt?.node && !!busy && !rt.target;
-    if (this.three && working) this.agentChips(a.id, a.x, rt!.node!);
+    if (this.three && working && !plain) this.agentChips(a.id, a.x, rt!.node!);
     // their blows leave a trail too, and an archer holds the next arrow (always ready on a delve)
     const trail = rt?.target ? blowTrail(since, this.span) : working || al?.target ? rhythmTrail(ph, 8, this.span) : null;
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
-    this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock);
-    if (aHeld === 'rod' && working) this.fishLine(rt!.node!, a.x * 3);
+    if (!plain) this.weaponOverlay(a.x, a.y, face, aHeld, swing, a.gear.weapon && aHeld === wk ? RARITY_COLORS[a.gear.weapon.rarity] : '#bbb', trail, nock);
+    if (aHeld === 'rod' && working && !plain) this.fishLine(rt!.node!, a.x * 3);
     const ah = al ? 0 : hash01(a.id);
     if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
-    if (this.three && !al) this.three.wade(a.x, a.y, moving, ah);
+    if (this.three && !al && !plain) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
-    if (g.s.settings.showNames && this.tagShows(a.x, a.y - 1.25, !!pc)) {
+    if (g.s.settings.showNames && this.advTagShows(a.x, a.y - 1.25, !!pc)) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;

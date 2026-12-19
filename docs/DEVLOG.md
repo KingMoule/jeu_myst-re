@@ -2499,3 +2499,11 @@
   ~55% -> ~33%, total gold ~2.0M -> 1.2M; key prices steady. economy.test seeds 1-3 pass. Simhash changes.
 - Save: optional `AgentState.vend`, no version bump. tests/vendorglut.test.ts (6); the diag prints median, p90 and
   vendor share. Next: a late-gold sink.
+
+## v0.184.0 — 2026-12-19 — Scale 4 phase 0: crowd level of detail (technical-artist subagent; owner priority 3, FPS)
+- `src/render/crowdlod.ts`: ordinary adventurers' names show within 16 tiles of the player and at most 24 per frame,
+  nearest first (they fade, never pop); beyond 18 tiles they are drawn plainer (no held tool, work chips, line or
+  ripples; lanterns kept). The player, partymates, the hovered adventurer and pinned labels are exempt; monsters,
+  bosses and markers untouched. Both views.
+- 300-adventurer plaza (`npm run prof -- --scene crowd`, new `renderer.labelStats`): overlap tests per frame
+  ~10k -> ~1k, labels drawn ~100 -> ~31 (3D), 166 -> 54 (2D). tests/crowdlod.test.ts. QA gate PASS.
