@@ -2320,3 +2320,10 @@
   old haunts, the queue (calm, toast, one at a time, drop), tokenizing and escaping, hints known/unknown/zones.
   Simhash unaffected (UI only; nothing in the sim reads `intros`). Shots: desktop and phone, the Yard and Croft
   cards, the Factor's first-open line, a hovered/tapped place with its minimap ping; no page errors.
+
+
+## v0.173.1 — 2026-12-19 — QA: v0.170-v0.172 hunt (qa-tester)
+- tests/qa_0734.test.ts (7): mending kits round trip through saves (bags, adventurer packs, worn gear), `applyKit`
+  never overshoots, `agentRepair` never spends over 30% of a purse, a 10-minute live sim plus a 72 h catch-up keeps
+  gold and durability finite and in bounds with repair in the ledger, realm-2 regionals spawn and update, menu badge
+  roll-up edge cases. No defects found. Next: a jsdom test for `mountMenuSheet` (Escape, back gesture, badge sync).
