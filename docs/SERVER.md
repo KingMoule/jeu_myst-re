@@ -152,6 +152,31 @@ S1) -> R1/R2 -> S2 -> S3 -> launch (fresh start).
 - **Launch**: a fresh start for everyone (no data carried over), then **S4, growth**: more players, bigger
   population within budget tests on the server hardware, zones split across processes if ever needed.
 
+## S2.1: the realm in the server (behind a flag)
+- **Flag**: `"realm": true` in the config file or `HM_REALM=1`; **off by default** (the owner's test server runs
+  without it and never loads the game code). `server/realm.ts`, loaded only when the flag is on.
+- **Boot**: after the server listens (health checks and `/status` answer meanwhile, `realm.state: booting` with the
+  chunks warmed so far): the realm's saved state, the plan in that state (~1 s), every chunk's record and portals in
+  ~50 ms slices (~6-9 s), then one `Game` on the Realm 2.0 map (`realm2Realm()`) over a `RealmGameWorld` that keeps
+  every chunk (no byte budget). The log says `realm realm2: ready in N s (...)` with the heap and rss.
+- **Tick**: 20 Hz on the server's clock (`REALM_HZ`), late steps beyond 10 dropped, not replayed. The awake area
+  follows the players' positions (`RealmGameWorld.interest`); with nobody in, nothing is awake (the realm's time still
+  runs: timers come due). Budgets: path intents (`walk`) are planned and refined piece by piece until `PATH_BUDGET_MS`
+  (4 ms) is spent, the rest wait a tick; cold chunks are made one a tick beyond the ones under the players.
+- **`/status`**: `tick` becomes the realm's (`hz`, `meanMs`, `p50Ms`, `p95Ms`, `maxMs`, `overruns`, `ticks`,
+  `dropped`, `awakeChunks`, `monsters`) and a `realm` block appears (state, boot, chunks, players, realm time, saves,
+  paths). Numbers and fixed words only.
+- **Persistence** (storage's atomic gzip writes): `realms/<id>/state` (woven lands, built works, lit beacons; regional
+  elites' and camps' timers keyed by the realm's own ids; the rng; the realm's `GameState` without a player: ruins,
+  cairns, places, the clock) and `realms/<id>/players/<pid>` (the character and its position). Every 60 s, before a
+  backup, on a player leaving and on close. Versions `v` with `REALM_MIGRATIONS` / `PLAYER_MIGRATIONS`; a newer
+  document is refused (the realm stays `failed`, the file untouched).
+- **Run it**: `npm run build && npm run server:build`, then `HM_REALM=1 node --max-old-space-size=512
+  dist-server/main.js` (another port: `HM_PORT`). Headless: `npx vite-node scripts/realmhost.ts [--minutes 5]` boots,
+  walks a character down the road, prints the tick cost, memory and a restart check.
+- **Not yet**: the view protocol over `/ws` (S2.2), several players (S3: `RealmHost` keeps a players map; `Game.p` is
+  the one acting player for now, see the TODOs in `server/realm.ts`).
+
 ## Owner setup (when S1 is ready)
 The Producer guides the owner in French, process only: the computer, Node and Git, a tunnel account, one setup script
 (`server/setup`) that installs the service, the updater and the backups. Easiest: Claude installed on that computer,

@@ -102,14 +102,27 @@ export class RealmGameWorld implements GameWorld {
   /** Rings and ruins already listed (by site id). */
   private readonly landmarkSites = new Set<string>();
   private stairAt: [number, number] | null = null;
-  /** The chunk the last `follow` settled for, and whether the ring was still filling. */
-  private settledAt = -1;
+  /** The chunks under the points the last `follow` settled for (null while the ring is still filling). */
+  private settledAt: string | null = null;
   /**
    * Cold chunks `follow` makes a tick by default (WAKE_PER_TICK). R1.6: the browser's chunk stream (render/realmstream.ts)
    * sets 0, so the ring fills as its worker delivers chunks off the frame (the player's own chunk is still made at
    * once if it is missing).
    */
   coldPerTick = WAKE_PER_TICK;
+  /**
+   * S2.1 (the server): the points the awake ring follows (every player's position), instead of the one `follow` is
+   * called with. Unset in the browser harness.
+   */
+  interest?: () => readonly (readonly [number, number])[];
+  /**
+   * S2.1: timers restored from the realm's save, keyed by the realm's own ids (chunk * 256 + n), applied when the
+   * spawner or camp is first copied this session: a regional elite's return (game time), a camp held until (game time).
+   */
+  readonly restoredElites = new Map<number, number>();
+  readonly restoredCamps = new Map<number, number>();
+  /** Called when a restored camp timer meets its camp's copy (index into `camps`): the server writes it in the state. */
+  onCampTimer?: (k: number, until: number) => void;
 
   constructor(
     readonly big: BigWorld,
@@ -303,44 +316,56 @@ export class RealmGameWorld implements GameWorld {
   }
 
   // ------------------------------------------------------------------ the awake ring
-  /** The chunks within the wake radius of (x, y), nearest first. */
-  private ring(x: number, y: number): number[] {
-    const c0 = Math.max(0, Math.floor((x - WAKE_RADIUS) / CHUNK));
-    const c1 = Math.min(CN - 1, Math.floor((x + WAKE_RADIUS) / CHUNK));
-    const d0 = Math.max(0, Math.floor((y - WAKE_RADIUS) / CHUNK));
-    const d1 = Math.min(CN - 1, Math.floor((y + WAKE_RADIUS) / CHUNK));
-    const out: [number, number][] = [];
-    for (let cy = d0; cy <= d1; cy++)
-      for (let cx = c0; cx <= c1; cx++) {
-        const dx = (cx + 0.5) * CHUNK - x;
-        const dy = (cy + 0.5) * CHUNK - y;
-        out.push([cy * CN + cx, dx * dx + dy * dy]);
-      }
-    out.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-    return out.map((e) => e[0]);
+  /** The chunks within the wake radius of any of the points, nearest (to its nearest point) first. */
+  private ring(points: readonly (readonly [number, number])[]): number[] {
+    const best = new Map<number, number>();
+    for (const [x, y] of points) {
+      const c0 = Math.max(0, Math.floor((x - WAKE_RADIUS) / CHUNK));
+      const c1 = Math.min(CN - 1, Math.floor((x + WAKE_RADIUS) / CHUNK));
+      const d0 = Math.max(0, Math.floor((y - WAKE_RADIUS) / CHUNK));
+      const d1 = Math.min(CN - 1, Math.floor((y + WAKE_RADIUS) / CHUNK));
+      for (let cy = d0; cy <= d1; cy++)
+        for (let cx = c0; cx <= c1; cx++) {
+          const dx = (cx + 0.5) * CHUNK - x;
+          const dy = (cy + 0.5) * CHUNK - y;
+          const id = cy * CN + cx;
+          const d = dx * dx + dy * dy;
+          const had = best.get(id);
+          if (had === undefined || d < had) best.set(id, d);
+        }
+    }
+    return [...best].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map((e) => e[0]);
   }
 
   /**
    * Keep the ring round (x, y) awake: chunks already made join at once, cold ones `perTick` at a time (all of them
-   * with `perTick` Infinity, the boot). Null when nothing changed.
+   * with `perTick` Infinity, the boot). Null when nothing changed. With `interest` set (the server, S2.1), the ring is
+   * the union of the rings round its points instead, and (x, y) is ignored.
    */
   follow(x: number, y: number, perTick = this.coldPerTick): WakeChange | null {
-    const here = (Math.floor(y) >> 6) * CN + (Math.floor(x) >> 6);
-    if (here === this.settledAt) return null;
+    return this.followPoints(this.interest ? this.interest() : [[x, y]], perTick);
+  }
+
+  /** `follow` for a set of points (S2.1: every player's position; none: every chunk falls asleep). */
+  followPoints(points: readonly (readonly [number, number])[], perTick = this.coldPerTick): WakeChange | null {
+    const heres = new Set<number>();
+    for (const [x, y] of points) if (this.big.inBounds(Math.floor(x), Math.floor(y))) heres.add((Math.floor(y) >> 6) * CN + (Math.floor(x) >> 6));
+    const key = [...heres].sort((a, b) => a - b).join(',');
+    if (key === this.settledAt) return null;
     const store = this.big.store;
-    const want = this.ring(x, y);
+    const want = this.ring(points);
     const next: number[] = [];
     let made = 0;
     let filling = false;
     for (const id of want) {
       if (store.has(id)) next.push(id);
-      else if (made < perTick || id === here) {
+      else if (made < perTick || heres.has(id)) {
         store.rec(id);
         made++;
         next.push(id);
       } else filling = true;
     }
-    this.settledAt = filling ? -1 : here;
+    this.settledAt = filling ? null : key;
     const nextSet = new Set(next);
     let same = nextSet.size === this.awakeNow.size;
     if (same) for (const id of next) if (!this.awakeNow.has(id)) same = false;
@@ -370,7 +395,9 @@ export class RealmGameWorld implements GameWorld {
         if (k === undefined) {
           k = this.spawners.length;
           this.spawnerIndex.set(rs.idx, k);
-          this.spawners.push({ idx: k, def: rs.def, x: rs.x, y: rs.y, level: rs.level, max: rs.max, alive: 0, nextAt: 0, ...(rs.respawn ? { respawn: rs.respawn } : {}) });
+          const back = this.restoredElites.get(rs.idx);
+          this.restoredElites.delete(rs.idx);
+          this.spawners.push({ idx: k, def: rs.def, x: rs.x, y: rs.y, level: rs.level, max: rs.max, alive: 0, nextAt: back ?? 0, ...(rs.respawn ? { respawn: rs.respawn } : {}) });
         } else {
           this.spawners[k].alive = 0;
           this.spawners[k].nextAt = this.awayUntil.get(k) ?? 0;
@@ -387,6 +414,11 @@ export class RealmGameWorld implements GameWorld {
           k = this.camps.length;
           this.campIndex.set(rc.i, k);
           this.camps.push({ i: k, x: rc.x, y: rc.y, zone: rc.zone, level: rc.level });
+          const until = this.restoredCamps.get(rc.i);
+          if (until !== undefined) {
+            this.restoredCamps.delete(rc.i);
+            this.onCampTimer?.(k, until);
+          }
         }
         camps.push(k);
       }
@@ -474,6 +506,30 @@ export class RealmGameWorld implements GameWorld {
         return;
       }
     }
+  }
+
+  /**
+   * S2.1: the timers worth saving, keyed by the realm's own ids (chunk * 256 + n), in id order: regional elites still
+   * away and camps still held (`held`: the state's camp timers, by index into `camps`), as game times after `now`.
+   * Timers restored but not yet met by a woken chunk carry over as they are.
+   */
+  savedTimers(held: Readonly<Record<string, number>> | undefined, now: number): { elites: [number, number][]; camps: [number, number][] } {
+    const elites = new Map<number, number>();
+    for (const [rid, t] of this.restoredElites) if (t > now) elites.set(rid, t);
+    for (const [rid, k] of this.spawnerIndex) {
+      const s = this.spawners[k];
+      if (!s.respawn) continue;
+      const t = this.awayUntil.get(k) ?? (s.alive < s.max ? s.nextAt : 0);
+      if (Number.isFinite(t) && t > now) elites.set(rid, t);
+    }
+    const camps = new Map<number, number>();
+    for (const [rid, t] of this.restoredCamps) if (t > now) camps.set(rid, t);
+    for (const [rid, k] of this.campIndex) {
+      const t = held?.[k];
+      if (t !== undefined && Number.isFinite(t) && t > now) camps.set(rid, t);
+    }
+    const sorted = (m: Map<number, number>) => [...m].sort((a, b) => a[0] - b[0]);
+    return { elites: sorted(elites), camps: sorted(camps) };
   }
 
   /** The awake chunk ids (tests, the dev overlay). */

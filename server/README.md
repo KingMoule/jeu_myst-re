@@ -206,18 +206,21 @@ the file.
 | Config file (optional) | `<home>/hollowmarch-server/config.json` | `--config <file>` or `HM_CONFIG` |
 | Updates | every 5 min from `https://github.com/<repo>.git` (0: off) | `HM_UPDATE_EVERY_MIN`, `HM_UPDATE_ORIGIN` |
 | Releases, the supervisor's clone, its logs | `<home>/hollowmarch-server/releases` (3 kept), `repo`, `logs` | `HM_RELEASES_DIR`, `HM_RELEASES_KEEP`, `HM_REPO_DIR`, `HM_RUN_LOG_DIR` |
+| The realm (S2.1, `realm.ts`) | off | `HM_REALM=1` or `"realm": true` |
 
 Precedence: defaults, then the config file, then environment variables. The config file is JSON with the same keys
 as `ServerConfig` in `server/config.ts` (`port`, `host`, `dataDir`, `buildDir`, `backupDir`, `backupKeep`,
 `saveVersionsKeep`, `publicUrl`, `trustProxy`, `mode`, `backupAt`, `backupMirrorDir`, `maxHeapMB`, `diskBudgetMB`,
 `logMaxMB`, `logKeep`, `repo`, `updateEveryMin`, `updateOrigin`, `releasesDir`, `releasesKeep`, `repoDir`,
-`runLogDir`); relative paths in it are relative to the file. The data and backup folders must be
+`runLogDir`, `realm`); relative paths in it are relative to the file. The data and backup folders must be
 outside this folder (updates replace it). Secrets never go in the repo.
 
 ## Files
 
 - `main.ts` entry point (config, start, clean stop on Ctrl+C, SIGTERM, Ctrl+Break and an IPC `shutdown` message)
 - `config.ts` config loading and validation
+- `realm.ts` (S2.1, behind `realm`) the realm host: boot and warm-up, the fixed-rate tick with its budgets, the realm's
+  and players' documents under `realms/<id>/`, the `/status` tick and realm blocks
 - `app.ts` the HTTP server (`startServer`, used in-process by `tests/server*.test.ts`)
 - `static.ts` the client build: MIME types, SPA fallback, no path traversal
 - `api.ts` `/status` and `/api/*`; `saves.ts` `GET/PUT /api/save` (one document per player, 409 between devices)

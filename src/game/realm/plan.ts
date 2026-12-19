@@ -1492,6 +1492,16 @@ export class RealmPlan {
     this.refresh();
   }
 
+  /** The realm state to save (S2.1: the server's `realms/<id>/state`), in a stable order: woven lands, built works,
+   * lit beacons. A plan made with it (`new RealmPlan(cfg, state)`) is in the same state. */
+  state(): { woven: RegionId[]; built: string[]; lit: string[] } {
+    return {
+      woven: this.regionsInfo.filter((r) => this.woven.has(r.index)).map((r) => r.id),
+      built: [...this.built].sort(),
+      lit: [...this.lit].sort(),
+    };
+  }
+
   setLit(beacon: string, on: boolean): void {
     if (!REALM2_BEACONS.some((b) => b.id === beacon)) throw new Error(`no beacon ${beacon}`);
     if (on) this.lit.add(beacon);

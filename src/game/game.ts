@@ -470,14 +470,15 @@ export class Game {
   teleSample = 0;
 
   /** `seed` (optional) makes the game + sim RNGs reproducible (tests); the real game seeds from the clock. `realm`
-   * (optional) picks the realm; the default is the solo realm on the save's world seed, today's game. */
-  constructor(public s: GameState, seed?: number, realm?: RealmConfig) {
+   * (optional) picks the realm; the default is the solo realm on the save's world seed, today's game. `world`
+   * (optional, S2.1: the server's realm, built and warmed at boot) is the realm's map, built from `realm` otherwise. */
+  constructor(public s: GameState, seed?: number, realm?: RealmConfig, world?: GameWorld) {
     if (seed !== undefined) this.r = new RNG(Math.imul(seed >>> 0, 7) >>> 0);
     // item ids count on in the realm (repaired from the ids already there if the counter was lost)
     s.idSeq = nextIdSeq(s, s.idSeq);
     bindIds(s);
     this.realm = realm ?? soloRealm(s.seed);
-    this.world = buildGameWorld(this.realm);
+    this.world = world ?? buildGameWorld(this.realm);
     this.chunked = this.realm.plan !== 'solo';
     // snares whose warren no longer exists (the map can change across versions) free their slot
     if (s.player.snares) s.player.snares = s.player.snares.filter((n) => n.w < this.world.warrens.length);
