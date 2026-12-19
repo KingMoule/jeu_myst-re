@@ -54,7 +54,7 @@ describe('party UI adapter (N2)', () => {
 
     P.sendInvite(p);
     const inv = api.invite()!;
-    expect(inv).toMatchObject({ from: a.name, size: 2, cap: PARTY_MAX });
+    expect(inv).toMatchObject({ from: a.name, fromRef: a.id, partyId: p.id, size: 2, cap: PARTY_MAX });
     // a 30 s offer, and the goal in plain words, never a code like "hunt" or "elite"
     expect(inv.expires - g.now).toBeCloseTo(30, 5);
     expect(inv.goal).toMatch(/^[A-Z][a-z]+ \w/);
@@ -84,7 +84,7 @@ describe('party UI adapter (N2)', () => {
     const [a] = fighters(g, 1);
     const api = new PartyApi(g);
     g.sim.parties.sendInvite(a);
-    expect(api.invite()).toMatchObject({ from: a.name, size: 1 });
+    expect(api.invite()).toMatchObject({ from: a.name, fromRef: a.id, partyId: null, size: 1 });
     expect(api.accept().ok).toBe(true);
     const v = api.view()!;
     expect(v.size).toBe(2);

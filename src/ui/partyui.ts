@@ -1,5 +1,6 @@
 import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
+import type { UI } from './ui';
 import { COMP_TUNE, PARTY_CHAT_COLOR, ROLE_INFO } from '../game/parties';
 import { PARTY_EVENTS, PartyApi, ToastDedupe, countdown, type PartyResult, type PartyView } from './partyapi';
 
@@ -8,7 +9,17 @@ const PHONE_Q = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
 const BAD = '#ff8a70';
 
 /** One API and one toast filter per game, shared by the frame, the invite card and the profile card. */
-const kits = new WeakMap<Game, { api: PartyApi; report: (r: PartyResult, okText?: string) => void; say: (t: string, c: string) => void; redraw: (() => void)[] }>();
+interface Kit {
+  api: PartyApi;
+  report: (r: PartyResult, okText?: string) => void;
+  say: (t: string, c: string) => void;
+  redraw: (() => void)[];
+  /** `◆` with its tooltip (hover, or tap and long-press on a phone). */
+  dia: (color: string) => string;
+  ui?: UI;
+}
+const kits = new WeakMap<Game, Kit>();
+const DIA_TIP = `<div class="nm" style="color:${PARTY_CHAT_COLOR}">◆ Party</div><div>You fight together and share the spoils: kill XP nearby, gold from elites, rolls on rare finds.</div><div class="dim">Up to 5. Open a member's card to ask to join, or invite anyone from theirs.</div>`;
 function kit(g: Game) {
   let k = kits.get(g);
   if (!k) {
@@ -27,7 +38,16 @@ function kit(g: Game) {
       else if (okText !== undefined) say(r.reason || okText, PARTY_CHAT_COLOR);
       for (const f of redraw) f();
     };
-    k = { api, report, say, redraw };
+    // the tooltip registry drops old entries: register again now and then
+    let tipId = '';
+    let tipAt = -1e9;
+    const dia = (color: string) => {
+      const ui = kits.get(g)?.ui;
+      if (!ui) return `<span class="pty-dia" style="color:${color}" title="Party: you fight together and share the spoils">◆</span>`;
+      if (performance.now() - tipAt > 20000) ((tipId = ui.regTip(() => DIA_TIP)), (tipAt = performance.now()));
+      return `<span class="pty-dia" style="color:${color}" data-tip="${tipId}">◆</span>`;
+    };
+    k = { api, report, say, redraw, dia };
     kits.set(g, k);
   }
   return k;
@@ -40,11 +60,15 @@ const roleBadge = (role: keyof typeof ROLE_INFO | null) => {
 };
 
 /** The party frame (one row per member), the incoming invite card and the refusal toasts. */
-export function mountPartyUI(g: Game) {
-  const { api, report, say, redraw } = kit(g);
+export function mountPartyUI(g: Game, ui?: UI) {
+  const k = kit(g);
+  k.ui = ui;
+  const { api, report, say, redraw, dia } = k;
   const css = document.createElement('style');
   css.textContent = `
-#partyinv { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: 380px; max-width: calc(100% - 16px); padding: var(--sp-4) var(--sp-5); display: none; font-size: var(--fs-md); line-height: 1.35; border-color: ${PARTY_CHAT_COLOR}; }
+#partyinv { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: 380px; max-width: calc(100% - 16px); padding: var(--sp-4) var(--sp-5); display: none; font-size: var(--fs-md); line-height: 1.35; border-color: ${PARTY_CHAT_COLOR}; z-index: 6; }
+#partyinv.on { display: block; }
+.pty-dia { cursor: help; }
 #partyinv .pty-inv-h { font-size: var(--fs-lg); }
 #partyinv .pty-goal { margin-top: var(--sp-2); }
 #partyinv .pty-goal b { color: #fff3d0; }
@@ -57,6 +81,7 @@ export function mountPartyUI(g: Game) {
 #partyframe { position: absolute; left: 10px; top: 104px; width: 220px; padding: var(--sp-2) var(--sp-3) var(--sp-3); font-size: var(--fs-sm); display: none; }
 #partyframe .pty-chip { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 0; padding: var(--sp-1) var(--sp-2); background: none; border: 0; font-family: Georgia, serif; font-size: var(--fs-md); color: var(--gold); text-align: left; }
 #partyframe .pty-chip:hover { background: rgba(255,255,255,0.05); }
+#partyframe .pty-chip .pty-dia { padding: 0 2px; }
 #partyframe .pty-chip .caret { margin-left: auto; color: var(--dim); font-size: var(--fs-sm); }
 #partyframe .pty-chip .low { display: none; width: 7px; height: 7px; border-radius: 50%; background: #e04848; box-shadow: 0 0 4px #e04848; }
 #partyframe.folded .pty-chip .low.on { display: inline-block; }
@@ -83,14 +108,24 @@ export function mountPartyUI(g: Game) {
 #profile .pty-card button { flex: none; }
 #chat .log .party .n { color: inherit; font-weight: bold; }
 @media ${PHONE_Q} {
-  #partyinv { left: 8px; right: 8px; width: auto; max-width: none; transform: none; bottom: 152px; z-index: 6; }
+  #partyinv { left: 8px; right: 8px; width: auto; max-width: none; transform: none; bottom: 152px; }
+  /* a sheet is open (a profile card, the bags...): the invite becomes one strip above it, still answerable */
+  #partyinv.on.over { top: max(6px, env(safe-area-inset-top)); bottom: auto; z-index: 22; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-3) var(--sp-4); box-shadow: 0 0 0 1px #000, 0 6px 22px rgba(0,0,0,0.8); }
+  #partyinv.over .pty-inv-h { flex: 1 1 0; min-width: 0; font-size: var(--fs-md); line-height: 1.25; }
+  #partyinv.over .pty-goal, #partyinv.over .pty-note { display: none; }
+  #partyinv.over .pty-btns { margin: 0; flex: none; }
+  #partyinv.over .pty-btns button { flex: none; min-width: 84px; font-size: var(--fs-md); }
+  #partyinv.over .pty-cd { flex-basis: 100%; margin: 0; }
   #partyframe { left: 8px; width: min(240px, calc(calc(100 * var(--vw)) - 150px)); z-index: 6; }
-  #partyframe .pty-chip { min-height: 36px; }
-  #partyframe .pty-m { min-height: 30px; }
-  #partyframe .pty-more { width: 36px; height: 30px; min-height: 30px; }
-  #partyframe .pty-menu button { min-height: 36px; }
-  /* an open sheet (bags, a profile card...) hides them instead of letting their text show through */
-  #ui:has(> .panel.open) #partyinv, #ui:has(> .panel.open) #partyframe { visibility: hidden; }
+  #partyframe .pty-chip { min-height: 40px; }
+  #partyframe .pty-m { min-height: 42px; }
+  #partyframe .pty-more { width: 44px; height: 40px; min-height: 40px; font-size: var(--fs-lg); }
+  #partyframe .pty-menu { margin-left: 0; }
+  #partyframe .pty-menu button { flex: 1; min-height: 40px; }
+  /* toasts ("... joined your party") read over the chip, never under it */
+  #toasts { z-index: 7; }
+  /* an open sheet hides the frame instead of letting its text show through */
+  #ui:has(> .panel.open) #partyframe { visibility: hidden; }
 }`;
   document.head.appendChild(css);
 
@@ -98,6 +133,7 @@ export function mountPartyUI(g: Game) {
   const root = document.getElementById('ui') ?? document.body;
   const before = root.querySelector('#inv');
   const add = (el: HTMLElement) => (before ? root.insertBefore(el, before) : root.appendChild(el));
+  const phone = window.matchMedia?.(PHONE_Q);
 
   // ---------------------------------------------------------------- incoming invite
   const inv = document.createElement('div');
@@ -115,7 +151,7 @@ export function mountPartyUI(g: Game) {
     const v = api.invite();
     if (!v) {
       if (invKey && !invAnswered && invSecs <= 1) say(`${invFrom}'s invite expired.`, '#cccccc');
-      if (invKey) inv.style.display = 'none';
+      if (invKey) inv.classList.remove('on');
       invKey = '';
       return;
     }
@@ -127,10 +163,10 @@ export function mountPartyUI(g: Game) {
       invTotal = Math.max(1, v.expires - g.now);
       const ri = v.role ? ROLE_INFO[v.role] : null;
       const ask = v.size > 1 ? `invites you to their party <span class="dim">(${v.size}/${v.cap})</span>` : 'asks you to team up';
-      inv.innerHTML = `<div class="pty-inv-h"><span style="color:${PARTY_CHAT_COLOR}">◆</span> <b>${escapeHtml(v.from)}</b> ${ask}</div>
+      inv.innerHTML = `<div class="pty-inv-h">${dia(PARTY_CHAT_COLOR)} <b>${escapeHtml(v.from)}</b> ${ask}</div>
         <div class="pty-goal"><span class="dim">Goal:</span> <b>${escapeHtml(v.goal)}</b></div>
-        ${ri ? `<div class="fs-xs">They need a <b style="color:${ri.color}">${ri.icon} ${ri.name}</b>, and you fit.</div>` : ''}
-        <div class="dim fs-xs">Partymates share kill XP nearby and fight at your side.</div>
+        ${ri ? `<div class="fs-xs pty-note">They need a <b style="color:${ri.color}">${ri.icon} ${ri.name}</b>, and you fit.</div>` : ''}
+        <div class="dim fs-xs pty-note">Partymates share kill XP nearby and fight at your side.</div>
         <div class="row pty-btns"><button class="primary" data-a>Accept</button><button data-d>Decline</button></div>
         <div class="pty-cd" aria-hidden="true"><span class="pty-cdbar"><i></i></span><span data-s></span></div>`;
       (inv.querySelector('[data-a]') as HTMLElement).onclick = () => {
@@ -141,14 +177,29 @@ export function mountPartyUI(g: Game) {
         invAnswered = true;
         report(api.decline());
       };
-      inv.style.display = 'block';
+      inv.classList.add('on');
     }
+    placeInvite();
     const cd = countdown(g.now, v.expires, invTotal);
     invSecs = cd.secs;
     const bar = inv.querySelector('.pty-cdbar i') as HTMLElement;
     bar.style.width = (cd.frac * 100).toFixed(1) + '%';
     bar.classList.toggle('low', cd.secs <= 8);
     (inv.querySelector('[data-s]') as HTMLElement).textContent = `${cd.secs} s`;
+  };
+  // never under an open panel or sheet, never over the profile card: answerable while the 30 s run
+  const placeInvite = () => {
+    const sheet = !!phone?.matches && !!root.querySelector(':scope > .panel.open');
+    inv.classList.toggle('over', sheet);
+    const prof = document.getElementById('profile');
+    let left = '';
+    if (!phone?.matches && prof?.classList.contains('open')) {
+      // desktop: slide left of the profile card when they would overlap
+      const half = inv.offsetWidth / 2;
+      const room = prof.offsetLeft - 12 - half;
+      if (room < root.clientWidth / 2) left = Math.max(half + 8, room) + 'px';
+    }
+    if (inv.style.left !== left) inv.style.left = left;
   };
   g.on(PARTY_EVENTS.invite, showInvite);
 
@@ -167,7 +218,6 @@ export function mountPartyUI(g: Game) {
   const rowsEl = frame.querySelector('[data-rows]') as HTMLElement;
   const meEl = frame.querySelector('[data-me]') as HTMLElement;
   (frame.querySelector('[data-leave]') as HTMLElement).onclick = () => report(api.leave());
-  const phone = window.matchMedia?.(PHONE_Q);
   let folded = !!phone?.matches;
   chip.onclick = () => {
     folded = !folded;
@@ -175,6 +225,7 @@ export function mountPartyUI(g: Game) {
   };
   let menuFor: string | null = null;
   let sig = '';
+  let partyId = -1;
   const bars = new Map<string, HTMLElement>();
 
   const build = (v: PartyView) => {
@@ -239,6 +290,8 @@ export function mountPartyUI(g: Game) {
       return;
     }
     frame.style.display = 'block';
+    // a new party starts as the chip on a phone (the player opens it when they want the rows)
+    if (v.id !== partyId) ((partyId = v.id), (folded = !!phone?.matches));
     place();
     frame.classList.toggle('folded', folded);
     chip.setAttribute('aria-expanded', String(!folded));
@@ -257,7 +310,8 @@ export function mountPartyUI(g: Game) {
       bar.style.background = hpColor(f);
       bar.parentElement!.title = `${Math.ceil(m.hp)} / ${Math.round(m.maxHp)} health`;
     }
-    chip.innerHTML = `<span style="color:${v.color}">◆</span> Party <b>${v.size}/${v.max}</b><span class="low${low ? ' on' : ''}" title="A partymate is low on health"></span><span class="caret">${folded ? '▸' : '▾'}</span>`;
+    const chipHtml = `${dia(v.color)} Party <b>${v.size}/${v.max}</b><span class="low${low ? ' on' : ''}" title="A partymate is low on health"></span><span class="caret">${folded ? '▸' : '▾'}</span>`;
+    if (chip.innerHTML !== chipHtml) chip.innerHTML = chipHtml;
     // today's group make-up (Parties 4.0): balanced bonus or the role it seeks
     const p = g.sim.parties.playerParty!;
     const nr = p.need ? ROLE_INFO[p.need] : null;
@@ -292,26 +346,33 @@ export function mountPartyUI(g: Game) {
  * Rebuilt only when what it shows changes, so a focused button keeps its focus.
  */
 export function renderProfileParty(g: Game, el: HTMLElement, agentId: string) {
-  const { api, report } = kit(g);
+  const { api, report, dia } = kit(g);
   const a = g.sim.byId(agentId);
   const grp = api.groupOf(agentId);
   const mine = api.view();
-  const s = JSON.stringify([agentId, grp && [grp.id, grp.size, grp.leader, grp.goal, grp.yours], !!mine, mine?.youLead]);
+  const inv = api.invite();
+  // the card of whoever invites the player answers that invite too (a phone sheet would hide the invite card)
+  const inviting = !!inv && (inv.fromRef === agentId || (grp !== null && inv.partyId === grp.id));
+  const s = JSON.stringify([agentId, grp && [grp.id, grp.size, grp.leader, grp.goal, grp.yours], !!mine, mine?.youLead, inviting]);
   if (el.dataset.sig === s) return;
   el.dataset.sig = s;
-  const legend = 'title="◆ Group: open a member\'s card to ask to join. The leader answers."';
   let html = '';
   if (!a) html = '';
-  else if (grp?.yours) html = `<span style="color:${grp.color}" ${legend}>◆</span> <span>In your party${grp.leader === a.name ? ', and leads it' : ''}.</span>`;
+  else if (grp?.yours) html = `${dia(grp.color)} <span>In your party${grp.leader === a.name ? ', and leads it' : ''}.</span>`;
   else if (grp)
-    html = `<span style="color:${grp.color}" ${legend}>◆</span> <span class="gl">Group ${grp.size}/${grp.cap} led by <b>${escapeHtml(grp.leader)}</b><br><span class="dim">${escapeHtml(grp.goal)}</span></span><span class="spacer"></span><button data-pask ${grp.full ? 'disabled title="This group is full."' : ''}>${grp.full ? 'Full' : 'Ask to join'}</button>`;
+    html = `${dia(grp.color)} <span class="gl">Group ${grp.size}/${grp.cap} led by <b>${escapeHtml(grp.leader)}</b><br><span class="dim">${escapeHtml(grp.goal)}</span></span><span class="spacer"></span>${inviting ? '<button class="primary" data-pacc>Accept</button><button data-pdec>Decline</button>' : ''}<button data-pask ${inviting ? 'hidden' : ''} ${grp.full ? 'disabled title="This group is full."' : ''}>${grp.full ? 'Full' : 'Ask to join'}</button>`;
   // only a leader (or someone alone) can invite: no dead button for a member
+  else if (inviting) html = `${dia(PARTY_CHAT_COLOR)} <span class="gl">Asks you to team up.</span><span class="spacer"></span><button class="primary" data-pacc>Accept</button><button data-pdec>Decline</button>`;
   else if (!mine || mine.youLead) html = `<span class="dim">Not in a group.</span><span class="spacer"></span><button class="primary" data-pinv>Invite to party</button>`;
   el.innerHTML = html;
   el.style.display = html ? '' : 'none';
   const ask = el.querySelector<HTMLElement>('[data-pask]');
   const again = () => ((el.dataset.sig = ''), renderProfileParty(g, el, agentId));
   if (ask && grp) ask.onclick = () => (report(api.askToJoin(grp.id)), again());
+  const acc = el.querySelector<HTMLElement>('[data-pacc]');
+  if (acc) acc.onclick = () => (report(api.accept()), again());
+  const dec = el.querySelector<HTMLElement>('[data-pdec]');
+  if (dec) dec.onclick = () => (report(api.decline()), again());
   const invb = el.querySelector<HTMLElement>('[data-pinv]');
   if (invb && a) invb.onclick = () => (report(api.inviteAgent(agentId)), again());
 }

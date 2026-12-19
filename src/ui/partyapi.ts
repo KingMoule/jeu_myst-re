@@ -23,6 +23,9 @@ export const PARTY_EVENTS = {
 
 export interface InviteView {
   from: string;
+  /** Who asks, and their party (null: a lone adventurer). */
+  fromRef: Ref;
+  partyId: number | null;
   size: number;
   cap: number;
   goal: string;
@@ -83,7 +86,7 @@ export class PartyApi {
     if (!inv) return null;
     // a lone adventurer may ask too (no party yet); `from` is who asks
     const p = inv.party;
-    return { from: c.nameOf(inv.from), size: p ? p.members.length : 1, cap: PARTY_MAX, goal: inv.goal, role: inv.role ?? null, expires: inv.expires };
+    return { from: c.nameOf(inv.from), fromRef: inv.from, partyId: p ? p.id : null, size: p ? p.members.length : 1, cap: PARTY_MAX, goal: inv.goal, role: inv.role ?? null, expires: inv.expires };
   }
 
   /** The group an adventurer belongs to, if any. */

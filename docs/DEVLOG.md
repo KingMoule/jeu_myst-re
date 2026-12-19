@@ -2021,6 +2021,10 @@
   before the panels, so panels, sheets and dialogs cover it (on phones an open sheet hides it).
 - Profile card: a party line at the top ("Invite to party" when alone or leading, or the group, its leader and goal
   with "Ask to join"). ◆ legend: the help dialog and the Realm list marker ("Group: tap to ask to join", opens the card).
+- Newcomer critic fixes: the invite stays answerable whatever is open (above panels; on a phone a strip above any
+  open sheet; on desktop it slides left of the profile card), the inviter's profile card carries Accept/Decline too;
+  the ◆ has a tooltip everywhere (hover, tap or long-press); phone row menus 44x40, a new party starts as the chip,
+  toasts read over the chip; the phone profile keeps clear of the home bar.
 - tests/partyui.test.ts (4: countdown, dedupe, a group's invite and the frame read from the core then leave with the
   core's reasons, a lone adventurer's invite). Shots desktop 3D, phone 390/360 (chip, expanded, profile sheet),
   classic 2D: no page errors.

@@ -143,7 +143,7 @@ export const BANK_BY_PERSONALITY: Partial<Record<ChatKind, Partial<Record<Person
   },
 };
 
-// ---------------------------------------------------------------- party talk (TODO(N1): wire into parties.ts)
+// ---------------------------------------------------------------- party talk (spoken by game/parties.ts)
 export type PartyIntent = 'invite' | 'accept' | 'refuse' | 'leaveSoon' | 'joined' | 'thanks' | 'regroup';
 /** Slots: {p} the player or the addressee, {leader} the leader, {place} where the party is, {goal} what it is doing. */
 export const PARTY_SLOTS: Record<PartyIntent, string[]> = {

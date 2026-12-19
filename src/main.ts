@@ -153,7 +153,7 @@ async function boot() {
 
   const renderer = new Renderer(canvas, g);
   const ui = new UI(g, renderer);
-  mountPartyUI(g);
+  mountPartyUI(g, ui);
   mountGuildUI(g);
   net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
   if (net?.key) sendReportsTo((data) => net.report(data));
