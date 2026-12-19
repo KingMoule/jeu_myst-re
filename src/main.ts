@@ -15,10 +15,13 @@ import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
 import { ambience, ambienceFor, stepKind } from './audio/ambience';
 import { newHearing, scanRealm } from './audio/hearing';
 import { RealmSound, realm } from './audio/realm';
+import { listening } from './audio/scene';
 import { telegraphs } from './game/worldboss';
 import { seasonAt } from './game/seasons';
 import { T } from './game/world';
 import { dayPhase, daylight } from './render/daylight';
+import { windAt } from './render/three/world3d';
+import { SEASONS } from './data/seasons';
 import { mountPerf, newPerf, recordFrame } from './ui/perf';
 import { activeCaravan, startCaravan, toStockade } from './game/caravans';
 import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
@@ -227,12 +230,26 @@ async function boot() {
   // from the game four times a second
   const hearing = newHearing();
   let realmT = 0;
+  // the renderer's clock (it advances by the same frame time from the same first frame): the gusts heard are the ones
+  // the trees and banners show (world3d.ts windAt)
+  let windT = 0;
   let ambSpec = ambienceFor(0, 0, false, false);
   let ambZone = -1;
   let stepX = g.p.x;
   let stepY = g.p.y;
   let stepDist = 0;
   const ambUpdate = (dt: number) => {
+    windT += dt;
+    const out = sfx.output;
+    ambience.enabled = realm.enabled = g.s.settings.ambience !== false;
+    ambience.music = realm.music = g.s.settings.music !== false;
+    // nothing to hear (sound off, both settings off, a hidden tab): skip the looks at the world, catch up at once after
+    const hear = listening(!!out, ambience.enabled, realm.music, document.hidden);
+    if (!hear) {
+      ambT = realmT = 0;
+      ambZone = -1;
+      hearing.taxSeen = -1;
+    }
     // footsteps: one every 1.3 tiles walked, ~3 a second at a walk (a jump, like a teleport or a respawn, is no step)
     const moved = Math.hypot(g.p.x - stepX, g.p.y - stepY);
     stepX = g.p.x;
@@ -243,7 +260,7 @@ async function boot() {
       ambience.step(stepKind(g.delve ? T.FLOOR : g.world.tile(Math.floor(g.p.x), Math.floor(g.p.y))), sfx.output);
     }
     ambT -= dt;
-    if (ambT <= 0) {
+    if (ambT <= 0 && hear) {
       ambT = 0.5;
       const px = Math.floor(g.p.x);
       const py = Math.floor(g.p.y);
@@ -258,24 +275,24 @@ async function boot() {
         }
       const night = (ambNight = daylight(renderer.dayOverride ?? dayPhase()).night);
       const zone = g.world.zoneAt(px, py);
-      ambSpec = ambienceFor(zone, night, !!g.delve, water, seasonAt(g.now).idx);
+      // (the season's place in the year: seasonAt's idx counts every season since the realm began)
+      ambSpec = ambienceFor(zone, night, !!g.delve, water, seasonAt(g.now).idx % SEASONS.length);
       if (!g.delve && zone !== ambZone && ambZone !== -1) ambience.sting(zone, sfx.output);
       if (!g.delve) ambZone = zone;
     }
-    ambience.enabled = g.s.settings.ambience !== false;
-    ambience.update(dt, ambSpec, sfx.output);
     realmT -= dt;
-    if (realmT <= 0) {
+    if (realmT <= 0 && hear) {
       realmT = 0.25;
-      scanRealm(g, hearing, ambNight);
+      scanRealm(g, hearing, ambNight, windAt(windT));
     }
-    realm.enabled = ambience.enabled;
-    realm.hearSlams(telegraphs(g), hearing, sfx.output);
-    realm.update(dt, hearing, sfx.output);
+    ambience.update(dt, ambSpec, out, hearing.wind);
+    realm.hearSlams(telegraphs(g), hearing, out);
+    realm.update(dt, hearing, out);
   };
   document.addEventListener('visibilitychange', () => {
     ambience.setHidden(document.hidden, sfx.output);
     realm.setHidden(document.hidden, sfx.output);
+    sfx.setHidden(document.hidden);
   });
   // an adventurer close by who speaks is heard (a few muffled syllables from where they stand)
   g.on('chat', (m: { from: string; text: string; kind: string }) => {

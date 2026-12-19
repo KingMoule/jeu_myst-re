@@ -2129,3 +2129,19 @@
 - tests/needs.test.ts (9): posting from real state, the realm posting and filling on its own, an adventurer filling
   goods and forging a commission, the player filling goods and gear (whisper, opinion, board), pay escalation and cap
   with the shortage line, gold conservation, save round trip, old save without needs, malformed notices dropped.
+
+
+## vNEXT — 2026-12-19 — Polish: Sound 5, weather, market, far fights, the croft's song (sound-designer subagent)
+- New `src/audio/scene.ts` (pure rules: rain, wind, market, battle, croft, `IDLE_STOP`, `renderRain`), more in
+  `hearing.ts` (zone, the Greyrun, the wind, the Trading Post's distance and busyness from its last 10 min of trade
+  buckets and a festival, market fees since the last scan, camp/raid fighters engaged with a foe, tonight's croft
+  guest, the nearest hearth fire incl. the croft cottage) and `realm.ts` (layers rain, wind, bustle, hum; one-shots
+  clinks, knocks, calls, clashes/thuds/shouts, crackles, eave drips; two new capped channel pools).
+- Music setting (`settings.music`, absent = on; optional, no save bump): the lute (town hearth, croft guest), the
+  guest's hum and the zone figures. Ambience keeps the land's sounds.
+- Perf: a layer at gain 0 for 20 s is taken down (oscillators/loops stopped, nodes cut) and rebuilt when heard; the
+  land's bed too (its buffer kept); sound off or a hidden tab: no hearing scan, context suspended 1.5 s after hiding;
+  ambience small sounds no longer allocate a buffer each; the bed's params no longer re-sent every frame. Scan cost
+  in node: 0.010 ms at the post, 0.006 ms in the wilds (x4/s).
+- Fix: the drizzle patter used the absolute season index, so it only played in the realm's first Greyrun.
+- tests/sound5.test.ts (21). Simhash unchanged. `npm run shot`: no page errors, the Music row on desktop and phone.

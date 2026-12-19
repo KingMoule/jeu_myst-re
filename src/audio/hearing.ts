@@ -1,11 +1,18 @@
 /**
  * What reaches the player's ears from the realm around them (Sound 4), read from the real game state a few times a
  * second: where an open rift and a waking world boss are, how many adventurers stand close and which of them are
- * walking, and whether a hearth is near inside a settlement's walls. Fills a reused `Hearing` (no allocation per scan);
- * the sounds themselves are in realm.ts.
+ * walking, and whether a hearth is near inside a settlement's walls. Sound 5 adds the weather (the Greyrun's drizzle,
+ * the gusts), how busy the Trading Post is, crews fighting at a camp or a warren, and tonight's guest at the croft.
+ * Fills a reused `Hearing` (no allocation per scan); the sounds themselves are in realm.ts, their rules in scene.ts.
  */
 
+import { STRUCTS } from '../data/homestead';
+import { CAMP_REF } from '../game/camps';
 import type { Game } from '../game/game';
+import { croftGuest, structLevel } from '../game/homestead';
+import { MARKET, marketBusy } from './scene';
+import { RAID_REF } from '../game/raids';
+import { festivalAt, seasonAt } from '../game/seasons';
 import type { AgentState } from '../game/state';
 import { activeWorldBoss } from '../game/worldboss';
 import { stepKind, type StepKind } from './ambience';
@@ -18,6 +25,12 @@ export const STEP_R = 10;
 export const MAX_NEAR = 12;
 /** The nearest walking adventurers whose steps are heard. */
 export const MAX_STEPPERS = 5;
+/** Tiles within which a fight at a camp or a warren is heard. */
+export const BATTLE_R = 70;
+/** A fighter this close (tiles) to their foe is in the thick of it (not still walking there). */
+const ENGAGED = 4;
+/** The cottage's place in the croft (its slot, tiles from the fence's corner): its fire is at the middle. */
+const COTTAGE = STRUCTS.find((s) => s.id === 'cottage')!.slot;
 
 export interface Hearing {
   /** Below ground: nothing of the surface is heard. */
@@ -49,6 +62,33 @@ export interface Hearing {
   settled: boolean;
   hearthD: number;
   hearthDx: number;
+  // ---- Sound 5
+  /** The zone underfoot (0 town … 4 Whitewold). */
+  zone: number;
+  /** The Greyrun's drizzle is falling (a season, so everywhere above ground). */
+  rain: boolean;
+  /** The wind's strength (render/three/world3d.ts windAt: 0.55 calm … 1), the same gusts the trees bend in. */
+  wind: number;
+  /** The town's Trading Post: distance and offset (Infinity outside the walls), how busy it is 0..1, a festival on. */
+  postD: number;
+  postDx: number;
+  busy: number;
+  fest: boolean;
+  /** Market fees paid since the last scan (real fills: coins change hands). */
+  tax: number;
+  /** The fees counted at the last scan (-1: not yet). */
+  taxSeen: number;
+  /** Fighters in the thick of a camp's or a warren's fight within BATTLE_R, and the nearest one's distance and offset. */
+  battleN: number;
+  battleD: number;
+  battleDx: number;
+  /** Tonight's guest at the croft (staying by the hearth), their distance and offset. */
+  guest: AgentState | null;
+  guestD: number;
+  guestDx: number;
+  /** The nearest hearth fire (a settlement's hearth, the croft's cottage once built): distance and offset. */
+  fireD: number;
+  fireDx: number;
 }
 
 export function newHearing(): Hearing {
@@ -73,6 +113,23 @@ export function newHearing(): Hearing {
     settled: false,
     hearthD: Infinity,
     hearthDx: 0,
+    zone: 0,
+    rain: false,
+    wind: 0.55,
+    postD: Infinity,
+    postDx: 0,
+    busy: 0,
+    fest: false,
+    tax: 0,
+    taxSeen: -1,
+    battleN: 0,
+    battleD: Infinity,
+    battleDx: 0,
+    guest: null,
+    guestD: Infinity,
+    guestDx: 0,
+    fireD: Infinity,
+    fireDx: 0,
   };
 }
 
@@ -91,22 +148,45 @@ function insertNearest(refs: (AgentState | null)[], ds: Float64Array, n: number,
   return Math.min(cap, n + 1);
 }
 
-/** Fill `h` from the game (call a few times a second). `night` from render/daylight.ts. */
-export function scanRealm(g: Game, h: Hearing, night: number): void {
+/** Trade buckets (market.ts merges fills into 30 s buckets) of the last `window` seconds of world time, every good. */
+export function recentTrades(history: Record<string, { t: number }[]>, now: number, window: number): number {
+  let n = 0;
+  const from = now - window;
+  for (const k in history) {
+    const s = history[k];
+    for (let i = s.length - 1; i >= 0 && s[i].t > from; i--) n++;
+  }
+  return n;
+}
+
+/**
+ * Fill `h` from the game (call a few times a second). `night` from render/daylight.ts, `wind` the gusts' strength
+ * (world3d.ts windAt on the renderer's clock). Reads only: no rng, nothing saved changes.
+ */
+export function scanRealm(g: Game, h: Hearing, night: number, wind = 0.55): void {
   const px = g.p.x;
   const py = g.p.y;
   h.x = px;
   h.y = py;
   h.night = night;
+  h.wind = wind;
   h.delve = !!g.delve;
-  h.riftD = h.bossD = h.hearthD = Infinity;
-  h.riftDx = h.bossDx = h.hearthDx = 0;
+  h.riftD = h.bossD = h.hearthD = h.postD = h.battleD = h.guestD = h.fireD = Infinity;
+  h.riftDx = h.bossDx = h.hearthDx = h.postDx = h.battleDx = h.guestDx = h.fireDx = 0;
   h.crowd = h.crowdDx = 0;
-  h.nearN = h.stepN = 0;
-  h.settled = false;
+  h.nearN = h.stepN = h.battleN = 0;
+  h.busy = h.tax = 0;
+  h.settled = h.fest = h.rain = false;
+  h.guest = null;
   for (let i = 0; i < h.near.length; i++) h.near[i] = null;
   for (let i = 0; i < h.steppers.length; i++) h.steppers[i] = null;
+  // coins changing hands at the post since the last look (counted below ground too, so coming up is no burst)
+  const tax = g.s.market.taxCollected;
+  if (h.taxSeen >= 0 && tax > h.taxSeen) h.tax = tax - h.taxSeen;
+  h.taxSeen = tax;
   if (h.delve) return;
+  h.zone = g.world.zoneAt(px, py);
+  h.rain = seasonAt(g.now).def.id === 'greyrun';
   const R = g.s.rift;
   if (R.active) {
     h.riftDx = R.x - px;
@@ -117,13 +197,29 @@ export function scanRealm(g: Game, h: Hearing, night: number): void {
     h.bossDx = wb.boss.x - px;
     h.bossD = Math.hypot(h.bossDx, wb.boss.y - py);
   }
-  // the crowd
+  // the crowd, far fights, tonight's guest
+  const guestId = croftGuest(g)?.id;
   let wSum = 0;
   let wDx = 0;
   for (const a of g.s.agents) {
     if (!a.online) continue;
     const dx = a.x - px;
     const dy = a.y - py;
+    if (a.id === guestId) {
+      h.guest = a;
+      h.guestDx = dx;
+      h.guestD = Math.hypot(dx, dy);
+    }
+    if (a.task.kind === 'fight' && (a.task.ref === CAMP_REF || a.task.ref === RAID_REF) && Math.abs(dx) < BATTLE_R && Math.abs(dy) < BATTLE_R) {
+      const m = g.sim.rt.get(a.id)?.target;
+      if (m && !m.dead && Math.abs(m.x - a.x) < ENGAGED && Math.abs(m.y - a.y) < ENGAGED) {
+        const d = Math.hypot(dx, dy);
+        if (d < BATTLE_R) {
+          h.battleN++;
+          if (d < h.battleD) (h.battleD = d), (h.battleDx = dx);
+        }
+      }
+    }
     if (Math.abs(dx) > CROWD_R || Math.abs(dy) > CROWD_R) continue;
     const d = Math.hypot(dx, dy);
     if (d > CROWD_R) continue;
@@ -149,9 +245,27 @@ export function scanRealm(g: Game, h: Hearing, night: number): void {
   h.settled = w.inTown(ix, iy) || w.inOutpost(ix, iy) || !!w.outpostAt(ix, iy);
   if (h.settled)
     for (const st of w.stations) {
-      if (st.id !== 'hearth') continue;
-      const dx = st.bx + st.w / 2 - px;
-      const d = Math.hypot(dx, st.by + st.h / 2 - py);
-      if (d < h.hearthD) (h.hearthD = d), (h.hearthDx = dx);
+      if (st.id === 'hearth') {
+        const dx = st.bx + st.w / 2 - px;
+        const d = Math.hypot(dx, st.by + st.h / 2 - py);
+        if (d < h.hearthD) (h.hearthD = d), (h.hearthDx = dx);
+      } else if (st.id === 'market' && !st.site) {
+        h.postDx = st.bx + st.w / 2 - px;
+        h.postD = Math.hypot(h.postDx, st.by + st.h / 2 - py);
+      }
     }
+  h.fireD = h.hearthD;
+  h.fireDx = h.hearthDx;
+  // the croft's cottage keeps a fire once it stands
+  const c = w.croft;
+  if (c && structLevel(g, 'cottage') > 0) {
+    const dx = c.bx + COTTAGE.x + COTTAGE.w / 2 - px;
+    const d = Math.hypot(dx, c.by + COTTAGE.y + COTTAGE.h / 2 - py);
+    if (d < h.fireD) (h.fireD = d), (h.fireDx = dx);
+  }
+  // how busy the Trading Post is (only worth counting within earshot of it)
+  if (h.postD < MARKET.far) {
+    h.fest = !!festivalAt(g.now);
+    h.busy = marketBusy(recentTrades(g.s.market.history, g.now, MARKET.window), h.fest);
+  }
 }
