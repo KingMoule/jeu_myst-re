@@ -25,6 +25,7 @@ import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroH
 import { leatherOf, packOf } from '../game/leatherwork';
 import { talismanOf } from '../game/talismanry';
 import { compareGear, deltaParts, pickCompareTarget } from './tooltipcompare';
+import { placeTip } from './tipplace';
 import { isTouchDevice, touchWords } from './touch';
 import { watchIconLabels } from './a11y';
 import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
@@ -313,6 +314,8 @@ export class UI {
   showTip(id: string, x: number, y: number) {
     const fn = this.tipCache.get(id);
     if (!fn) return;
+    // one floating menu at a time: no tooltip under/over an open right-click menu
+    if ($('#ctx').style.display === 'block') return this.hideTip();
     const tip = $('#tip');
     this.tipShown = { id, x, y };
     tip.innerHTML = fn();
@@ -321,8 +324,9 @@ export class UI {
     const z = uiScale();
     const w = tip.offsetWidth;
     const h = tip.offsetHeight;
-    tip.style.left = Math.min(window.innerWidth / z - w - 8, x / z + 16) + 'px';
-    tip.style.top = Math.max(8, Math.min(window.innerHeight / z - h - 8, y / z - h / 2)) + 'px';
+    const at = placeTip(x / z, y / z, w, h, window.innerWidth / z, window.innerHeight / z);
+    tip.style.left = at.left + 'px';
+    tip.style.top = at.top + 'px';
   }
   hideTip() {
     this.tipShown = null;
@@ -418,6 +422,7 @@ export class UI {
       };
       el.appendChild(d);
     }
+    this.hideTip();
     el.style.display = 'block';
     const z = uiScale();
     el.style.left = Math.min(window.innerWidth / z - 160, x / z) + 'px';
