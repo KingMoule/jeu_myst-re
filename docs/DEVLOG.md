@@ -2953,3 +2953,22 @@
   `?realm=server` runs them on the server; `quest`/`quests` events are forwarded to the client (wire.ts).
   Tests: tests/questbook.test.ts (coexistence, badge, v1 fixture, no spoilers ahead, claim to journal, op routing);
   tests/server-realmops.test.ts (take, pin, claim and wear a title through the server; bad shapes refused).
+
+## vNEXT — Quests Q1b: the rest of the act bus, and roles (gameplay-programmer)
+- Every `ActKind` now has its one-line hook: `contract` (requests, gear orders, the grand contract, Needs), `buy`/`sell`
+  with the venue in `extra` (the order book through the settlement's trade callback, so resting orders filled later
+  count too; `vendor`, `factor`, `barter`), `give` (Needs, gathering gifts, stand-ins), `party` (join, mate, a lit road
+  camp shared with a partymate), `caravan`, `lay`, `delve` (each floor), `enchant`, `carve` (and re-carve), `boss`,
+  `search` (ruins), `eat`, `quaff`, `plant`. Resting by a lit road camp with a camper sitting up is `use roadcamp`.
+- `Cond.extra` matches an act's extra; `'role'` means the step's role holder. A buy/sell step without one never counts
+  the General Goods vendor (§2 book only). C1 step 3 is `any[give 8 planks to role, to factor]`, step 5 `give 3 Mending
+  Draughts to factor`; `hook` flags are only `'q4'` now (C1's Sunk Chest).
+- Roles (`RoleDef` key/standIn/alone/why/like, `STAND_INS`): the holder is hashed from seed, quest, accept time and step
+  over fitting adventurers sorted by id (online, in band, purse for twice the pay, makers first); no rng. They post a
+  real Need reserved for the player (`Need.q`: adventurers never fill it, it never expires, it is not counted against
+  the board's room). Death, leaving the realm or 10 minutes away hands it on; nobody fitting, the stand-in holds it and
+  the card reads `alone`. Stand-ins take the goods at their station (opening it or buying there). A served holder
+  whispers thanks, walks the planks out to the stockade and lays them there (deeds, a line). Absences reset the watch.
+- simhash `--core` fdf3b886 and full dbe55701, both equal to main (no rng drawn without a running quest).
+- Tests: tests/questroles.test.ts (13: hooks, vendor rule, road camp, roles, catch-up, save, C4/R1/R2/C1 end to end,
+  the cairn counting when already spent today); questtext lint for roles, stand-ins, role lines and stale `q4` flags.
