@@ -165,7 +165,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     `RealmChunkWorld` (WorldLike over lazy chunks; findPath plain L0 A*, spawners empty until R1.3);
     `scripts/realm2chunk.ts` draws chunks. Warm p95 ~7 ms, cold ~55 ms. Left for R1.3: spawners, crags, warrens,
     nests, camps, rings, ruins, cairns, signposts, beacon and threshold sites, hub buildings, node densities vs solo.
-  - [x] R1.3 vNEXT — chunk content (`game/realm/content.ts`, steps 7-16 after R1.2's, each on the chunk's own stream):
+  - [x] R1.3 v0.185.4 — chunk content (`game/realm/content.ts`, steps 7-16 after R1.2's, each on the chunk's own stream):
     node rates per tier from the solo world (x1.5 in the frontier lands, none sealed; the family's own herb one tier
     early), hub stations in the stamps' house blocks (doors) and yard props, signposts at forks and crossings, the
     beacon sites, the works at crossings, a ring, 2-4 ruins and 3-6 cairns per land at realm-picked anchors (glades),

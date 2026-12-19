@@ -2585,7 +2585,7 @@
   no corner cut; only the ferry's open water), node ids and ground, budget, the WorldLike adapter, exact maths.
   `npx vite-node scripts/realm2chunk.ts <cx> <cy> [--block n] [--hub id]` draws chunks. Simhash unchanged.
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.3: chunk content, what stands and lives on the organic map (world-builder)
+## v0.185.4 — 2026-12-19 — Realm 2.0 R1.3: chunk content, what stands and lives on the organic map (world-builder)
 - `src/game/realm/content.ts` `placeContent`, steps 7-16 after R1.2's (each on the chunk's own stream, 2+ tiles inside
   the border, on ground step 5 reached): 7 hub stations (the stamp's house blocks get the hub's services, each with a
   door; board, watchfire, well, ferry, field, croft and the rest stand in the yard), 8 signposts at every crossing and
