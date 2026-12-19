@@ -2673,7 +2673,7 @@
   pair in E's chunks (the stag a signature spawner in E only, Hackthorn's anchor in E). Solo spawner hashes pinned
   unchanged; simhash unchanged (ce08a424). Shots: 3D, classic 2D, phone, both mid-telegraph; no page errors.
 
-## vNEXT — 2026-12-19 — Realm 2.0: the R1 gate walk prepared (gameplay-programmer)
+## v0.185.8 — 2026-12-19 — Realm 2.0: the R1 gate walk prepared (gameplay-programmer)
 - `?realm=big` dev overlay: a goal pin (`realm/guide.ts`): the first T2 hub the capital reaches by road (Hollin Cross),
   a gold arrow round the player toward the road 18 tiles ahead, a chip with the hub, its band and the tiles left by
   road (L2 over the open route graph from the nearest road node plus the walk onto it; refreshed each second or 4

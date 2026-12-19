@@ -193,7 +193,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     road (fights, harvests, no death), sleep/wake, the solo save untouched. Left for R1.6/R1.7: chunk generation off the
     frame (a cold chunk is ~55 ms, one a tick), colour tiles, shore foam, lava pools, grass and contact shade from
     chunk content, stand-ins; for R1.9: camps, warrens, rings, ruins, signposts and beacons from R1.3's sites.
-  - [x] gate walk prep vNEXT — the R1 gate's walk on `?realm=big` (gameplay-programmer): a dev goal pin (the first T2
+  - [x] gate walk prep v0.185.8 — the R1 gate's walk on `?realm=big` (gameplay-programmer): a dev goal pin (the first T2
     hub by road, Hollin Cross: an arrow round the player along the road, the hub and its band, tiles left by L2), R1.3's
     signposts standing (decor) with a plate (their place, then the hub each way with its band), elites and signposts
     marked from 40 tiles (edge chips: every regional elite, the nearest rolled one, two signposts), R1.3's camps run by
