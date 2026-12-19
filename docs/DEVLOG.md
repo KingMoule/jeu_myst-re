@@ -2170,3 +2170,13 @@
   comes down from the player's pushed level). New tests/qa_chatparty_hunt.test.ts (chat text hygiene over 10 min,
   a 3-mate party over 10 min with a jump and a save round trip): no defects found in v0.163-v0.165.1.
 - Follow-up: sweep other qa_* tests that assert absolute market values after a catch-up.
+## v0.169.0 — 2026-12-19 — N4 party rewards (owner request: parties that really work; priority 4; gameplay-programmer + qa-tester)
+- New `src/game/partyshare.ts`: when the player picks up monster gold in the overworld, each partymate within 14 tiles
+  gets 10% (`PARTY_SHARE.goldCut`); when a partymate kills near the player, the player gets 10% of that monster's
+  gold from the mate's purse. Pure transfers: the ledger counts the gold once. Below the Stair the companion cut stays.
+- Own loot rolls: on a player kill each nearby partymate has a 12% chance at its own gear drop (into its bags; bosses
+  excluded); the player's drops are untouched, so partying is never worse than solo. Mates remark on good finds.
+- Party recap: a runtime tally (kills, combat XP, gold in and out, mates' finds) written as a system line when the
+  player leaves, is kicked or the party disbands (not for parties under 30 s without kills); a `partyRecap` event.
+- No save change (parties stay runtime-only). Simhash without a party unchanged. tests/party4.test.ts (6).
+  QA gate PASS (ledger, crash paths, determinism).
