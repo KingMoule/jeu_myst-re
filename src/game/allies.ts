@@ -173,7 +173,7 @@ function scanAid(g: Game, rt: AlliesRuntime) {
   let ward: AgentState | null = null;
   let foe: Monster | null = null;
   let worst = AID_HP;
-  for (const w of g.sim.agents) {
+  for (const w of g.sim.livePool()) {
     if (w.task.kind !== 'fight' || !wardable(g, w)) continue;
     const art = g.sim.rt.get(w.id);
     const m = art?.target;

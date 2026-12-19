@@ -29,20 +29,78 @@ interface BookIndex {
   len: number;
   first: Order | undefined;
   last: Order | undefined;
-  /** Per material: its orders, and (perf 3e) its cached best bid / ask (perf 3f: one entry, one lookup). */
+  /** Per material: its orders, and (R2.1) each side sorted best first (perf 3f: one entry, one lookup). */
   byMat: Map<string, MatBook>;
   /** The same orders by owner (perf 3: an adventurer re-pricing their own orders no longer scans the whole book). */
   byOwner: Map<string, Order[]>;
 }
 /**
- * One material's orders in book order. Perf 3e: `bid` / `ask` are its best bid / ask among all owners (see bestOfAll),
- * worked out on demand (undefined: not yet) and forgotten whenever an order of that material is added or removed
- * (prices, sides and materials of resting orders never change).
+ * One material's orders in book order. R2.1 (was perf 3e's cached best, rescanned after every fill): each side's orders
+ * with a finite price are also kept sorted best first, book order among equal prices (`bs` buys, `ss` sells), so the
+ * best bid or ask is the first entry (the first not of a skipped owner); a side holding an odd price (not a finite
+ * number: `oddB` / `oddS`) is scanned as before. Sides, materials and prices of resting orders change only here
+ * (mergeInto re-sorts the one it re-prices).
  */
 interface MatBook {
   orders: Order[];
-  bid: Order | null | false | undefined;
-  ask: Order | null | false | undefined;
+  bs: Order[];
+  ss: Order[];
+  oddB: number;
+  oddS: number;
+}
+/** Book order of the indexed orders (R2.1: ties of the sorted sides); given in book order by buildIndex and addOrder. */
+const SEQ = new WeakMap<Order, number>();
+let seqNext = 0;
+const fine = (o: Order) => typeof o.price === 'number' && Number.isFinite(o.price);
+/** Does `x` come before `y` on its side (a better price, or the same one earlier in the book)? */
+function ahead(x: Order, y: Order, buy: boolean): boolean {
+  if (x.price !== y.price) return buy ? x.price > y.price : x.price < y.price;
+  return SEQ.get(x)! < SEQ.get(y)!;
+}
+/** Where `o` belongs on its sorted side (the first entry it comes ahead of). */
+function slot(l: Order[], o: Order, buy: boolean): number {
+  let lo = 0;
+  let hi = l.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (ahead(l[mid], o, buy)) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+function sideAdd(e: MatBook, o: Order) {
+  const buy = o.side === 'buy';
+  if (!fine(o)) {
+    if (buy) e.oddB++;
+    else e.oddS++;
+    return;
+  }
+  const l = buy ? e.bs : e.ss;
+  l.splice(slot(l, o, buy), 0, o);
+}
+/** Take `o` (at the price it was sorted by) off its sorted side; false if it is not there. */
+function sideCut(e: MatBook, o: Order): boolean {
+  const buy = o.side === 'buy';
+  if (!fine(o)) {
+    if (buy ? e.oddB <= 0 : e.oddS <= 0) return false;
+    if (buy) e.oddB--;
+    else e.oddS--;
+    return true;
+  }
+  const l = buy ? e.bs : e.ss;
+  let i = slot(l, o, buy);
+  if (l[i] !== o) i = l.indexOf(o);
+  if (i < 0) return false;
+  l.splice(i, 1);
+  return true;
+}
+function newMatBook(): MatBook {
+  return { orders: [], bs: [], ss: [], oddB: 0, oddS: 0 };
+}
+/** Remove index `i` of a big array (R2.1: a shift and a pop; splice's copy and trim cost more on a big book). */
+function cutAt(a: Order[], i: number) {
+  for (let j = i + 1; j < a.length; j++) a[j - 1] = a[j];
+  a.pop();
 }
 const books = new WeakMap<MarketState, BookIndex>();
 /** Perf 3f: the last market whose index was looked up, and that index (nearly every lookup is for the realm's one market). */
@@ -75,6 +133,10 @@ function seal(b: BookIndex) {
 function fresh(m: MarketState, b: BookIndex | undefined): b is BookIndex {
   return !!b && b.arr === m.orders && b.len === m.orders.length && b.first === m.orders[0] && b.last === m.orders[b.len - 1];
 }
+/** One material's resting orders, in book order (the book's index: read it, never change it). */
+export function ordersFor(m: MarketState, mat: string): readonly Order[] {
+  return ordersOf(m, mat);
+}
 function ordersOf(m: MarketState, mat: string): readonly Order[] {
   let b = bookOf(m);
   if (!fresh(m, b)) {
@@ -86,12 +148,22 @@ function buildIndex(m: MarketState): BookIndex {
   const byMat = new Map<string, MatBook>();
   const byOwner = new Map<string, Order[]>();
   for (const o of m.orders) {
-    const l = byMat.get(o.mat);
-    if (l) l.orders.push(o);
-    else byMat.set(o.mat, { orders: [o], bid: undefined, ask: undefined });
+    SEQ.set(o, seqNext++);
+    let l = byMat.get(o.mat);
+    if (!l) byMat.set(o.mat, (l = newMatBook()));
+    l.orders.push(o);
+    if (!fine(o)) {
+      if (o.side === 'buy') l.oddB++;
+      else l.oddS++;
+    } else (o.side === 'buy' ? l.bs : l.ss).push(o);
     const w = byOwner.get(o.owner);
     if (w) w.push(o);
     else byOwner.set(o.owner, [o]);
+  }
+  // (a stable sort: book order among equal prices)
+  for (const l of byMat.values()) {
+    l.bs.sort((x, y) => y.price - x.price);
+    l.ss.sort((x, y) => x.price - y.price);
   }
   const b: BookIndex = { arr: m.orders, len: 0, first: undefined, last: undefined, byMat, byOwner };
   seal(b);
@@ -111,17 +183,16 @@ function unindex(b: BookIndex, o: Order): boolean {
   const w = b.byOwner.get(o.owner);
   const k = w ? w.indexOf(o) : -1;
   if (j < 0 || k < 0) return false;
+  if (!sideCut(e!, o)) return false;
   e!.orders.splice(j, 1);
   w!.splice(k, 1);
-  e!.bid = undefined;
-  e!.ask = undefined;
   return true;
 }
 /** Remove `o` (at index `i`) from the book, keeping the index in step. */
 function removeOrder(m: MarketState, i: number, o: Order) {
   const b = bookOf(m);
   const ok = fresh(m, b);
-  m.orders.splice(i, 1);
+  cutAt(m.orders, i);
   bookEdits++;
   touch(m, o.mat);
   if (!ok) return;
@@ -134,6 +205,50 @@ export function takeOrder(m: MarketState, o: Order) {
   // a stale reference (already filled, cancelled or expired) is a no-op: splice(-1) would drop the last order
   if (i >= 0) removeOrder(m, i, o);
 }
+/**
+ * Take several resting orders off the book (R2.1: one pass over the book from the first of them, not one per order);
+ * the book, its index and the price views end exactly as after `takeOrder` on each in turn. Stale references are
+ * skipped, as there.
+ */
+export function takeOrders(m: MarketState, os: readonly Order[]) {
+  if (os.length < 2) {
+    for (const o of os) takeOrder(m, o);
+    return;
+  }
+  const b = bookOf(m);
+  const ok = fresh(m, b);
+  const arr = m.orders;
+  const at: number[] = [];
+  const gone: Order[] = [];
+  for (const o of os) {
+    const i = arr.indexOf(o);
+    if (i < 0 || at.includes(i)) continue;
+    at.push(i);
+    gone.push(o);
+  }
+  if (!at.length) return;
+  at.sort((x, y) => x - y);
+  let w = at[0];
+  for (let r = at[0], k = 0; r < arr.length; r++) {
+    if (k < at.length && r === at[k]) {
+      k++;
+      continue;
+    }
+    arr[w++] = arr[r];
+  }
+  while (arr.length > w) arr.pop();
+  for (const o of gone) {
+    bookEdits++;
+    touch(m, o.mat);
+  }
+  if (!ok) return;
+  for (const o of gone)
+    if (!unindex(b!, o)) {
+      dropBook(m);
+      return;
+    }
+  seal(b!);
+}
 function addOrder(m: MarketState, o: Order) {
   const b = bookOf(m);
   const ok = fresh(m, b);
@@ -141,12 +256,11 @@ function addOrder(m: MarketState, o: Order) {
   bookEdits++;
   touch(m, o.mat);
   if (!ok) return;
-  const e = b!.byMat.get(o.mat);
-  if (e) {
-    e.orders.push(o);
-    e.bid = undefined;
-    e.ask = undefined;
-  } else b!.byMat.set(o.mat, { orders: [o], bid: undefined, ask: undefined });
+  SEQ.set(o, seqNext++);
+  let e = b!.byMat.get(o.mat);
+  if (!e) b!.byMat.set(o.mat, (e = newMatBook()));
+  e.orders.push(o);
+  sideAdd(e, o);
   const w = b!.byOwner.get(o.owner);
   if (w) w.push(o);
   else b!.byOwner.set(o.owner, [o]);
@@ -163,21 +277,6 @@ function scanAsk(l: readonly Order[], mat: string, skipOwner?: string): Order | 
   for (const o of l) if (o.mat === mat && o.side === 'sell' && o.owner !== skipOwner && (!b || o.price < b.price)) b = o;
   return b;
 }
-/**
- * The scans' answer with no owner skipped at all: the first order (in book order) with the best price, or null when
- * that side is empty, or false when a price is not a finite number. The first best among everyone is also the answer
- * when any other owner is skipped (it is still there, and nobody before it matches its price); with odd prices the
- * scans' order matters, so those always scan.
- */
-function bestOfAll(l: readonly Order[], mat: string, side: 'buy' | 'sell'): Order | null | false {
-  let b: Order | undefined;
-  for (const o of l) {
-    if (o.mat !== mat || o.side !== side) continue;
-    if (typeof o.price !== 'number' || !Number.isFinite(o.price)) return false;
-    if (!b || (side === 'buy' ? o.price > b.price : o.price < b.price)) b = o;
-  }
-  return b ?? null;
-}
 function freshIndex(m: MarketState): BookIndex {
   const b = bookOf(m);
   return fresh(m, b) ? b : buildIndex(m);
@@ -185,18 +284,17 @@ function freshIndex(m: MarketState): BookIndex {
 export function bestBid(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
   const e = freshIndex(m).byMat.get(mat);
   if (!e) return undefined;
-  let c = e.bid;
-  if (c === undefined) e.bid = c = bestOfAll(e.orders, mat, 'buy');
-  if (c === null) return undefined;
-  return c && c.owner !== skipOwner ? c : scanBid(e.orders, mat, skipOwner);
+  // (the scan's answer: the first best in book order, past a skipped owner; with odd prices the scan itself)
+  if (e.oddB) return scanBid(e.orders, mat, skipOwner);
+  for (const o of e.bs) if (o.owner !== skipOwner) return o;
+  return undefined;
 }
 export function bestAsk(m: MarketState, mat: string, skipOwner?: string): Order | undefined {
   const e = freshIndex(m).byMat.get(mat);
   if (!e) return undefined;
-  let c = e.ask;
-  if (c === undefined) e.ask = c = bestOfAll(e.orders, mat, 'sell');
-  if (c === null) return undefined;
-  return c && c.owner !== skipOwner ? c : scanAsk(e.orders, mat, skipOwner);
+  if (e.oddS) return scanAsk(e.orders, mat, skipOwner);
+  for (const o of e.ss) if (o.owner !== skipOwner) return o;
+  return undefined;
 }
 
 /** Total quantity resting on one side of the book for a material. */
@@ -559,12 +657,14 @@ function mergeInto(m: MarketState, s: Settlement, owner: string, side: 'buy' | '
   const total = o.price * o.qty + price * qty;
   const p = Math.max(0.1, (side === 'buy' ? Math.floor((total / q) * 10 + 1e-9) : Math.round((total / q) * 10)) / 10);
   if (side === 'buy' && total - p * q > 1e-9) s.credit(owner, total - p * q, 'refund');
+  // (re-priced in place: it keeps its place in the book and moves on its sorted side)
+  const e = b.byMat.get(mat)!;
+  const sorted = sideCut(e, o);
   o.price = p;
   o.qty = q;
+  if (sorted) sideAdd(e, o);
+  else dropBook(m);
   merged.set(o, (merged.get(o) ?? 1) + 1);
-  const e = b.byMat.get(mat)!;
-  e.bid = undefined;
-  e.ask = undefined;
   bookEdits++;
   touch(m, mat);
   return true;

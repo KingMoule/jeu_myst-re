@@ -426,7 +426,8 @@ const fillFest = (tpl: string, who: string, def: SeasonDef) => tpl.split('{p}').
 
 /** Online adventurers who see an offering: fellow givers first, then anyone about. */
 function witnesses(g: Game, f: FestivalSave, not: string, n: number): AgentState[] {
-  const on = g.sim.online().filter((a) => a.id !== not);
+  // (R2.1: a bounded window of the online list on the scale path; solo, everyone online)
+  const on = g.sim.someOnline().filter((a) => a.id !== not);
   const givers = on.filter((a) => (f.by[a.id] ?? 0) > 0);
   const rest = on.filter((a) => !((f.by[a.id] ?? 0) > 0));
   const out: AgentState[] = [];

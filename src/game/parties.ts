@@ -806,7 +806,7 @@ export class Parties {
   /** Free fighters near the leader who could join, best candidates first (guildmates, friends, close by). */
   private candidates(leader: AgentState): AgentState[] {
     const cl = levelForXp(leader.xp.combat);
-    const near = this.sim.online().filter(
+    const near = this.sim.live().filter(
       (a) =>
         a !== leader &&
         !this.byMember.has(a.id) &&
@@ -897,7 +897,7 @@ export class Parties {
   }
 
   private tryForm() {
-    const on = this.sim.online();
+    const on = this.sim.live();
     if (this.list.length >= Math.max(1, Math.floor(on.length / 7))) return;
     const leaders = on.filter(
       // (not someone keeping a roadside camp: they stay by their fire)

@@ -11,6 +11,7 @@ import { RNG } from '../core/rng';
 import { clamp, dist } from '../core/util';
 import { MONSTERS, monsterStats, type MonsterDef } from '../data/monsters';
 import { randomDrop } from './loot';
+import { bookDepth } from './market';
 import { rollSpecialDrop } from './sets';
 import { maybeElite } from './elites';
 import type { Fx, Floater, Game, GroundLoot, Monster, Projectile } from './game';
@@ -780,7 +781,8 @@ export function pickDelveCompanions(g: Game, lead: AgentState, r: RNG): AgentSta
   const cl = g.sim.combatLevel(lead);
   const gd = g.sim.guilds?.guildOf(lead.id) ?? null;
   const scored: { b: AgentState; s: number; close: boolean }[] = [];
-  for (const b of g.s.agents) {
+  // (R2.1: on the scale path a window of the online list, not the realm; solo, everyone as before)
+  for (const b of g.sim.scaled ? g.sim.someOnline(64) : g.s.agents) {
     if (b === lead || !b.online || !(b.hp > 0) || b.task.kind === 'rift' || g.sim.parties?.partyOf(b.id)) continue;
     const bl = g.sim.combatLevel(b);
     if (bl < 8 || Math.abs(bl - cl) > PARTY_SPREAD) continue;
@@ -992,7 +994,8 @@ export function agentDelve(g: Game, a: AgentState, r: RNG, companions: AgentStat
 /** Carvings a smith makes for the post when it runs short: the two rarer sigils (gloam sigils already flow from every forge). */
 export const SIGIL_RECIPES: Recipe[] = SIGILS.filter((d) => d.id !== 'sigil_gloam').map((d) => RECIPES.find((x) => x.outMat?.id === d.id)!).filter(Boolean);
 /** Sigils on the post's sell side. */
-export const sigilSupply = (g: Game, id: SigilId) => g.s.market.orders.reduce((s, o) => s + (o.side === 'sell' && o.mat === id ? o.qty : 0), 0);
+// (R2.1: the book's index for the material, not a walk of the whole book; the same sum in the same order)
+export const sigilSupply = (g: Game, id: SigilId) => bookDepth(g.s.market, id, 'sell');
 /** The post is short of this sigil: none for sale (and not a glut the carver remembers), or it sells well above its worth. */
 export function sigilShort(g: Game, a: AgentState, id: SigilId): boolean {
   const belief = a.beliefs[id] ?? MAT[id].baseValue;

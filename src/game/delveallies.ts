@@ -184,7 +184,7 @@ function park(g: Game, a: AgentState) {
     rt.target = null;
     rt.node = null;
   }
-  if (a.toggleAt < g.now + 30) a.toggleAt = g.now + 30;
+  if (a.toggleAt < g.now + 30) g.sim.schedule(a, g.now + 30);
 }
 
 /** Partymates come down this close to the player (N3). */

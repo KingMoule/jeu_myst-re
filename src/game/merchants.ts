@@ -5,7 +5,7 @@ import type { Personality } from '../data/names';
 import { RECIPES } from '../data/recipes';
 import { SKILLS, levelForXp } from '../data/skills';
 import type { Game } from './game';
-import { MARKET_TAX, avgPrice, bestAsk, cancelOrder, placeOrder } from './market';
+import { MARKET_TAX, avgPrice, bestAsk, cancelOrder, ordersFor, placeOrder } from './market';
 import type { Sim } from './sim';
 import type { AgentState, GameState } from './state';
 
@@ -425,7 +425,8 @@ export class Merchants {
     for (const mat of mats) {
       const base = avgPrice(m, mat, now, 7200);
       let cheap = 0;
-      for (const o of m.orders) if (o.side === 'sell' && o.mat === mat && o.owner !== rich.id && o.price <= base * CORNER_BUY_CAP) cheap += o.qty;
+      // (R2.1: the material's orders from the book's index, in book order, not the whole book once per material)
+      for (const o of ordersFor(m, mat)) if (o.side === 'sell' && o.mat === mat && o.owner !== rich.id && o.price <= base * CORNER_BUY_CAP) cheap += o.qty;
       if (cheap >= CORNER_MIN_STOCK) opts.push({ mat, base, cheap });
     }
     if (!opts.length) return fail();

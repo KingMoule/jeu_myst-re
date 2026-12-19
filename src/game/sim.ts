@@ -16,7 +16,7 @@ import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } 
 import type { Game, Monster } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
-import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder } from './market';
+import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder, takeOrders } from './market';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Listing, type MarketState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor, kitValue, ledgerKit, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
@@ -60,6 +60,8 @@ import { RUIN_REF, VIGIL_REF, relicWant, ruinWalkAct, ruinWalkCall } from './rui
 import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, isGatheringGift, tickGatherings } from './gatherings';
 import { GLUT_GEAR, vendorTake } from './vendorglut';
 import { teleAgentCraft, teleAgentDeath, teleAgentKill, teleAgentXp, teleCaughtUp } from './telemetry';
+import { AgentGrid } from './agentgrid';
+import { SessionWheel } from './sessionwheel';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
 const HAIR = ['#2b1d0e', '#6b4423', '#c9a15a', '#e8e0c8', '#8b2e1b', '#222', '#555', '#a0522d'];
@@ -621,10 +623,37 @@ const FOND_OF_PLAYER = 10;
 /** A partymate's acknowledgement when the player speaks to the party (N6). */
 const PARTY_ACK = ['got it, {p}', 'ok {p}', 'heard you, {p}', 'sure thing', 'on it', 'right behind you, {p}', 'noted', 'aye'];
 
+const NO_ONE: readonly AgentState[] = [];
+
 export class Sim {
   r = new RNG((Date.now() ^ 0x5bd1e995) >>> 0);
   rt = new Map<string, Runtime>();
   private index = new Map<string, AgentState>();
+  /** Names in use, with how many hold each (R2.1): a new name is checked against this, never against the realm. */
+  private names = new Map<string, number>();
+  /**
+   * The scale path (Population 2.0 R2.1, population2.md §3 and §11): on with the realm's level of detail
+   * (`RealmConfig.pop.lod.on`, the server's big realm). The online list, the session wheel and the grid below are kept
+   * only there; the solo game (LOD off) keeps its plain scans, which also see a test's direct writes to `online` and
+   * `toggleAt`. On the scale path every write goes through `setOnline` and `schedule`.
+   */
+  readonly scaled: boolean;
+  /** The order adventurers joined the realm list in: scale-path lists keep it, so their picks match a scan's. */
+  private order = new WeakMap<AgentState, number>();
+  private nextOrder = 0;
+  /**
+   * Scale path: the online adventurers in realm order. Never changed in place (a caller may hold it): the log-ins and
+   * log-outs since it was made (`onlOps`) are applied to a copy when it is next asked for.
+   */
+  private onl: AgentState[] = [];
+  private onlOps: AgentState[] = [];
+  /** Scale path: the session toggles by second (sessionwheel.ts). */
+  readonly wheel = new SessionWheel();
+  /** Scale path: the online adventurers on the S1 interest cells (agentgrid.ts). */
+  readonly grid = new AgentGrid();
+  /** Scale path, T2 (R2.1: everyone online is T2 until R2.3's tiers): round-robin coarse steps, by realm order. */
+  private farDue = 0;
+  private farLast = -1;
   /** The chat director (N6): per-area and per-adventurer budgets, priorities, threads (runtime only). */
   director: ChatDirector;
   /** Recent chat templates, realm-wide (runtime only): the repetition guard of chatbank.ts. */
@@ -650,6 +679,7 @@ export class Sim {
 
   constructor(private g: Game, seed?: number) {
     if (seed !== undefined) this.r = new RNG((seed ^ 0x5bd1e995) >>> 0);
+    this.scaled = g.realm.pop.lod.on;
     this.bonds = new Bonds(g, this, this.r);
     const sim = this;
     this.director = new ChatDirector({
@@ -673,6 +703,7 @@ export class Sim {
     this.guilds = new Guilds(g, this, this.r);
     for (const a of g.s.agents) {
       this.index.set(a.id, a);
+      this.enlist(a);
       rebuildBeliefs(a);
     }
     // (a chunked realm has no adventurers until R2: the dev harness, R1.5)
@@ -686,22 +717,116 @@ export class Sim {
   byId(id: string) {
     return this.index.get(id);
   }
-  online() {
-    return this.agents.filter((a) => a.online);
+  /** The online adventurers in realm order (on the scale path a shared list: read it, never change it). */
+  online(): readonly AgentState[] {
+    if (!this.scaled) return this.agents.filter((a) => a.online);
+    if (this.onlOps.length) this.applyOnlineOps();
+    return this.onl;
+  }
+
+  /**
+   * The online adventurers simulated in full (T0), in realm order: everyone online in solo; on the scale path nobody
+   * yet (R2.1: all are T2; R2.3's tiers fill it). The live-only systems (trips, rescues, aid, camp fights, parties)
+   * look through these, so they never walk a realm of coarse adventurers.
+   */
+  live(): readonly AgentState[] {
+    return this.scaled ? NO_ONE : this.online();
+  }
+
+  /** What a live-only system walks: the realm list in solo (the callers keep their own checks), else `live()`. */
+  livePool(): readonly AgentState[] {
+    return this.scaled ? this.live() : this.agents;
+  }
+
+  /** Scale path: bring the online list up to date (a copy; each change found by a binary search on realm order). */
+  private applyOnlineOps() {
+    const l = this.onl.slice();
+    for (const a of this.onlOps) {
+      const o = this.orderOf(a);
+      let lo = 0;
+      let hi = l.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (this.orderOf(l[mid]) < o) lo = mid + 1;
+        else hi = mid;
+      }
+      const here = l[lo] === a;
+      // (the op says what to check, not what changed: the agent's flag and the realm list now decide)
+      const want = a.online && this.index.get(a.id) === a;
+      if (want && !here) l.splice(lo, 0, a);
+      else if (!want && here) l.splice(lo, 1);
+    }
+    this.onlOps.length = 0;
+    this.onl = l;
+  }
+
+  /**
+   * Up to `k` online adventurers for a realm-wide pick that need not see everyone (scale path, R2.1: a window of the
+   * online list at a random place, so a per-adventurer pick never walks the realm). Solo: the online list itself, no
+   * draw, so its picks are the full scan's.
+   */
+  someOnline(k = 48): readonly AgentState[] {
+    const on = this.online();
+    if (!this.scaled || on.length <= k) return on;
+    const i = this.r.int(0, on.length - 1);
+    return i + k <= on.length ? on.slice(i, i + k) : [...on.slice(i), ...on.slice(0, i + k - on.length)];
+  }
+
+  /** Log an adventurer in or out (every write of `online` in the sim goes through here: the scale path's indexes). */
+  setOnline(a: AgentState, on: boolean) {
+    a.online = on;
+    if (!this.scaled) return;
+    this.onlOps.push(a);
+    if (on) this.grid.put(a);
+    else this.grid.remove(a);
+  }
+
+  /** Set an adventurer's next session toggle (every write of `toggleAt` goes through here: the session wheel). */
+  schedule(a: AgentState, at: number) {
+    a.toggleAt = at;
+    if (this.scaled) this.wheel.file(a);
+  }
+
+  /** An adventurer's place in the realm's order (the order of `agents`): sort scale-path picks by it. */
+  orderOf(a: AgentState): number {
+    return this.order.get(a) ?? -1;
+  }
+
+  /** A new member of the realm list (loaded or added): their name, order and, on the scale path, wheel and cell. */
+  private enlist(a: AgentState) {
+    this.names.set(a.name, (this.names.get(a.name) ?? 0) + 1);
+    this.order.set(a, this.nextOrder++);
+    if (!this.scaled) return;
+    this.wheel.file(a);
+    if (a.online) {
+      this.grid.put(a);
+      this.onlOps.push(a);
+    }
   }
 
   // ---------------------------------------------------------------- population
   private seedPopulation() {
-    for (let i = 0; i < SEED_POPULATION; i++) {
+    for (let i = 0; i < this.g.realm.pop.p0; i++) {
       const roll = this.r.next();
       const level = roll < 0.2 ? this.r.int(1, 8) : roll < 0.6 ? this.r.int(9, 28) : roll < 0.9 ? this.r.int(28, 48) : this.r.int(48, 68);
       this.addAgent(level, true);
+    }
+    if (!this.scaled) return;
+    // the scale path (R2.1): a new big realm starts mid-wave, each adventurer online with the hour's share and partway
+    // through their session or their time away, rather than everyone logging in over the first minutes
+    const now = this.g.now;
+    const share = this.onlineTarget();
+    for (const a of this.agents) {
+      if (this.r.chance(share)) {
+        this.setOnline(a, true);
+        this.schedule(a, now + a.sessionLen * this.r.range(0.05, 1));
+      } else this.schedule(a, now + a.gapLen * this.r.range(0.05, 1));
     }
   }
 
   /** Is there room for one more arrival? Older, smaller realms simply fill up over time, one arrival at a time. */
   roomForArrival(): boolean {
-    return this.agents.length < REALM_CAP;
+    return this.agents.length < this.g.realm.pop.cap;
   }
 
   /** The wild zones an adventurer of this combat level would head out to (never the town). */
@@ -727,6 +852,7 @@ export class Sim {
       a.x = TOWN_X;
       a.y = TOWN_Y + 3;
     }
+    if (this.scaled) this.grid.move(a);
     return z;
   }
 
@@ -735,7 +861,7 @@ export class Sim {
     const personality = r.weighted(PERSONALITIES, (p) => p.weight).id as Personality;
     const id = 'a' + this.g.s.agentCounter++;
     let name = makeName(() => r.next());
-    while (this.agents.some((a) => a.name === name)) name = makeName(() => r.next());
+    while (this.names.has(name)) name = makeName(() => r.next());
     const xp = emptyXp();
     const focus: Record<Personality, SkillId[]> = {
       grinder: ['combat'],
@@ -777,7 +903,7 @@ export class Sim {
       deaths: 0,
       lastChat: -999,
       bestDrop: 0,
-      quitAt: this.g.now + r.range(86400 * 2, 86400 * 30),
+      quitAt: this.g.now + r.range(86400 * this.g.realm.pop.life[0], 86400 * this.g.realm.pop.life[1]),
     };
     for (const m of MATERIALS) a.beliefs[m.id] = NO_START_ROLL.has(m.id) ? m.baseValue : m.baseValue * r.range(0.8, 1.25);
     rebuildBeliefs(a);
@@ -808,6 +934,7 @@ export class Sim {
     if (!initial) this.g.ledger('in', 'new players', a.gold);
     this.agents.push(a);
     this.index.set(a.id, a);
+    this.enlist(a);
     return a;
   }
 
@@ -846,11 +973,13 @@ export class Sim {
       if (this.g.world.walkable(Math.floor(x), Math.floor(y))) {
         a.x = x;
         a.y = y;
+        if (this.scaled) this.grid.move(a);
         return;
       }
     }
     a.x = TOWN_X + 0.5;
     a.y = TOWN_Y + 0.5;
+    if (this.scaled) this.grid.move(a);
   }
 
   private removeAgent(a: AgentState) {
@@ -866,6 +995,14 @@ export class Sim {
     this.g.s.agents.splice(this.g.s.agents.indexOf(a), 1);
     this.index.delete(a.id);
     this.rt.delete(a.id);
+    const held = this.names.get(a.name) ?? 0;
+    if (held > 1) this.names.set(a.name, held - 1);
+    else this.names.delete(a.name);
+    if (this.scaled) {
+      this.wheel.remove(a);
+      this.grid.remove(a);
+      if (a.online) this.onlOps.push(a);
+    }
     // nobody keeps a slot of their bounded opinion map for someone who left the realm
     for (const o of this.g.s.agents)
       if (o.bonds && a.id in o.bonds) {
@@ -1426,43 +1563,23 @@ export class Sim {
     // sessions: log in / log out
     const target = this.onlineTarget();
     const onlineNow = this.online().length;
-    for (const a of [...this.agents]) {
-      if (now < a.toggleAt) continue;
-      if (a.online) {
-        // a party member in the middle of a fight finishes it first (parties.ts, N3)
-        if (this.parties.holdSession(a)) {
-          a.toggleAt = now + 2;
-          continue;
-        }
-        a.online = false;
-        a.toggleAt = now + a.gapLen * this.r.range(0.5, 1.5) * (onlineNow / this.agents.length > target ? 0.8 : 1.3);
-        if (this.r.chance(0.25)) this.chat(a, 'bye', {}, false);
-        const rt = this.runtime(a);
-        rt.target = null;
-        rt.path = [];
-        for (const m of g.monsters) if (m.target === a.id) m.target = null;
-      } else {
-        if (now > a.quitAt) {
-          this.removeAgent(a);
-          continue;
-        }
-        a.online = true;
-        a.toggleAt = now + a.sessionLen * this.r.range(0.5, 1.5) * (onlineNow / this.agents.length < target ? 1.3 : 0.8);
-        this.placeInTown(a, 5);
-        a.hp = this.stats(a).maxHp;
-        a.task = { kind: 'idle', until: 0 };
-        if (this.r.chance(0.3)) this.chat(a, 'greet');
-        this.bonds.onLogin(a);
-        this.merchants.onLogin(a);
+    if (this.scaled) {
+      // the wheel's due toggles, in realm order (what the scan below would visit)
+      const due = this.wheel.due(now);
+      if (due.length > 1) due.sort((x, y) => this.orderOf(x) - this.orderOf(y));
+      for (const a of due) this.session(a, now, target, onlineNow);
+    } else
+      for (const a of [...this.agents]) {
+        if (now < a.toggleAt) continue;
+        this.session(a, now, target, onlineNow);
       }
-    }
     // new blood
     if (now > g.s.nextAgentAt) {
       g.s.nextAgentAt = now + this.r.range(600, 1500);
       if (this.roomForArrival()) {
         const a = this.newcomer();
-        a.online = true;
-        a.toggleAt = now + a.sessionLen;
+        this.setOnline(a, true);
+        this.schedule(a, now + a.sessionLen);
         const z = this.placeArrival(a);
         if (lv(a, 'cultivation') >= HOMESTEAD_LEVEL) g.say('', `${a.name}, a grower from the outlying farms, has settled in the realm.`, 'event', '#c8e07a');
         else if (this.combatLevel(a) >= 9) g.say('', `${a.name} has entered the realm for the first time, a seasoned wanderer sighted in ${ZONES[z].name}.`, 'event', '#9fd0ff');
@@ -1494,13 +1611,15 @@ export class Sim {
         if (!a) continue;
         a.beliefs[o.mat] = clampBelief(o.mat, a.beliefs[o.mat] * (o.side === 'sell' ? 0.9 : 1.1) ** placements(o));
       }
-      for (const a of this.agents) {
-        if (!a.online) continue;
-        this.upkeep(a, 5);
-        this.ties.tick(a);
-        this.bonds.tick(a);
-        if ((Math.abs(a.x - TOWN_X) < 12 && Math.abs(a.y - TOWN_Y) < 12) || g.world.inOutpost(a.x, a.y)) this.repairGear(a, 0.75);
-      }
+      // (the scale path's T2 adventurers do their upkeep in their coarse step)
+      if (!this.scaled)
+        for (const a of this.agents) {
+          if (!a.online) continue;
+          this.upkeep(a, 5);
+          this.ties.tick(a);
+          this.bonds.tick(a);
+          if ((Math.abs(a.x - TOWN_X) < 12 && Math.abs(a.y - TOWN_Y) < 12) || g.world.inOutpost(a.x, a.y)) this.repairGear(a, 0.75);
+        }
       this.marketChatter();
       this.bondChatter();
       this.ties.update();
@@ -1518,7 +1637,84 @@ export class Sim {
       if (on.length) this.chat(this.r.pick(on), 'idle');
     }
     // agents
-    for (const a of this.agents) if (a.online) this.updateAgent(a, dt);
+    // (scale path: T2 adventurers stand still between the sim's own placements, which keep the grid; R2.3's live ones
+    // re-bin after their update)
+    if (this.scaled) this.farTick(dt);
+    else for (const a of this.agents) if (a.online) this.updateAgent(a, dt);
+  }
+
+  /** One adventurer's due session toggle: log out (or hold for a party fight), leave the realm, or log in. */
+  private session(a: AgentState, now: number, target: number, onlineNow: number) {
+    const g = this.g;
+    if (a.online) {
+      // a party member in the middle of a fight finishes it first (parties.ts, N3)
+      if (this.parties.holdSession(a)) {
+        this.schedule(a, now + 2);
+        return;
+      }
+      this.setOnline(a, false);
+      this.schedule(a, now + a.gapLen * this.r.range(0.5, 1.5) * (onlineNow / this.agents.length > target ? 0.8 : 1.3));
+      if (this.r.chance(0.25)) this.chat(a, 'bye', {}, false);
+      const rt = this.runtime(a);
+      rt.target = null;
+      rt.path = [];
+      for (const m of g.monsters) if (m.target === a.id) m.target = null;
+    } else {
+      if (now > a.quitAt) {
+        this.removeAgent(a);
+        return;
+      }
+      this.setOnline(a, true);
+      this.schedule(a, now + a.sessionLen * this.r.range(0.5, 1.5) * (onlineNow / this.agents.length < target ? 1.3 : 0.8));
+      this.placeInTown(a, 5);
+      a.hp = this.stats(a).maxHp;
+      a.task = { kind: 'idle', until: 0 };
+      if (this.r.chance(0.3)) this.chat(a, 'greet');
+      this.bonds.onLogin(a);
+      this.merchants.onLogin(a);
+    }
+  }
+
+  /**
+   * Scale path (R2.1): every online adventurer is T2 (population2.md §3) until R2.3 brings tiers: a coarse step of
+   * `lod.farStep` seconds each per `farStep`, round-robin in realm order, said quietly (T2 speaks through R2.7's scopes).
+   */
+  private farTick(dt: number) {
+    const on = this.online();
+    if (!on.length) return;
+    const step = this.g.realm.pop.lod.farStep;
+    this.farDue += (on.length * dt) / step;
+    let k = Math.min(on.length, Math.floor(this.farDue));
+    if (!k) return;
+    this.farDue -= k;
+    // the first one after the last stepped (realm order: a binary search on the online list)
+    let lo = 0;
+    let hi = on.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.orderOf(on[mid]) <= this.farLast) lo = mid + 1;
+      else hi = mid;
+    }
+    const quiet = this.quiet;
+    this.quiet = true;
+    for (let i = lo; k > 0; i++, k--) {
+      const a = on[i % on.length];
+      this.farLast = this.orderOf(a);
+      if (a.online) this.coarseStep(a, step);
+    }
+    this.quiet = quiet;
+  }
+
+  /** One coarse step of an online adventurer (the offline catch-up's, and T2's on the scale path). */
+  private coarseStep(a: AgentState, step: number) {
+    this.abstractAct(a, step);
+    delveCoarse(this.g, a, this.r, step);
+    this.upkeep(a, step);
+    this.agentMendKit(a, KIT_COARSE_BELOW);
+    this.repairGear(a, 0.6);
+    if (this.r.chance(0.5)) this.tradeAtPost(a);
+    this.ties.coarse(a);
+    this.bonds.coarse(a);
   }
 
   /** N6: two friends who are really together (online, a few steps apart) sometimes talk (a bond thread). */
@@ -2208,9 +2404,10 @@ export class Sim {
       g.emit('field');
     }
     // cancel own stale orders (re-price) (perf 3f: the copy ordersBy returns is walked, not filtered into another)
-    for (const o of ordersBy(m, a.id)) {
-      if (!(now - o.created > 600)) continue;
-      takeOrder(m, o);
+    // (R2.1: taken off the book together, one pass over it; nothing below reads the book)
+    const staleOrders = ordersBy(m, a.id).filter((o) => now - o.created > 600);
+    takeOrders(m, staleOrders);
+    for (const o of staleOrders) {
       if (o.side === 'buy') a.gold += o.price * o.qty;
       else a.bag[o.mat] = (a.bag[o.mat] ?? 0) + o.qty;
       // (perf 4c: a merged order re-prices once for each visit that placed some of it, as its separate orders did)
@@ -2752,28 +2949,21 @@ export class Sim {
       for (const a of [...this.agents]) {
         if (now >= a.toggleAt) {
           if (a.online) {
-            a.online = false;
-            a.toggleAt = now + a.gapLen * this.r.range(0.5, 1.5);
+            this.setOnline(a, false);
+            this.schedule(a, now + a.gapLen * this.r.range(0.5, 1.5));
           } else {
             if (now > a.quitAt) {
               this.removeAgent(a);
               continue;
             }
-            a.online = true;
-            a.toggleAt = now + a.sessionLen * this.r.range(0.5, 1.5);
+            this.setOnline(a, true);
+            this.schedule(a, now + a.sessionLen * this.r.range(0.5, 1.5));
             fadeBonds(a);
             this.merchants.onLogin(a);
           }
         }
         if (!a.online) continue;
-        this.abstractAct(a, step);
-        delveCoarse(g, a, this.r, step);
-        this.upkeep(a, step);
-        this.agentMendKit(a, KIT_COARSE_BELOW);
-        this.repairGear(a, 0.6);
-        if (this.r.chance(0.5)) this.tradeAtPost(a);
-        this.ties.coarse(a);
-        this.bonds.coarse(a);
+        this.coarseStep(a, step);
       }
       this.ties.coarseStep();
       if (now > g.s.nextAgentAt) {

@@ -116,7 +116,7 @@ export function huntersTick(g: Game, dt: number) {
   // the nearest able, willing adventurer (rivals never come)
   let best: AgentState | null = null;
   let bd = RESCUE_RANGE;
-  for (const a of g.sim.agents) {
+  for (const a of g.sim.livePool()) {
     if (!a.online || a.hp <= 0 || !free(g, a)) continue;
     if (g.sim.combatLevel(a) < mob.level - 3 || affinity(a, 'player') <= RIVAL) continue;
     const st = g.sim.rt.get(a.id)!.stats;
