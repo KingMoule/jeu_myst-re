@@ -53,7 +53,8 @@ function paid(x: number, free: number, soft: number): number {
  * and records the sale in their glut. A good the seller has not dumped lately pays `unit * q` exactly.
  */
 export function vendorTake(a: AgentState, key: string, unit: number, q: number, now: number): number {
-  if (q <= 0 || unit <= 0) return 0;
+  // (NaN fails every comparison: a NaN would otherwise be recorded and poison this seller's glut for good)
+  if (!(q > 0 && unit > 0 && Number.isFinite(q) && Number.isFinite(unit) && Number.isFinite(now))) return 0;
   const v = (a.vend ??= { t: now, l: {} });
   decay(v, now);
   const gear = key === GLUT_GEAR;

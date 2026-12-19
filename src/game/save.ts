@@ -178,6 +178,13 @@ export function migrate(raw: any): GameState {
     // materials added after the save was made: agents need a price belief or the market goes NaN
     a.beliefs ??= {};
     for (const m of MATERIALS) if (!(a.beliefs[m.id] > 0)) a.beliefs[m.id] = m.baseValue;
+    // the vendor's memory of this seller's dumps (vendorglut.ts): damaged numbers would pay NaN, so rebuild or drop it
+    if (a.vend !== undefined) {
+      const v = a.vend;
+      if (v && typeof v === 'object' && v.l && typeof v.l === 'object' && Number.isFinite(v.t)) {
+        for (const k of Object.keys(v.l)) if (!(typeof v.l[k] === 'number' && Number.isFinite(v.l[k]) && v.l[k] > 0)) delete v.l[k];
+      } else delete a.vend;
+    }
     a.bag ??= {};
     // damaged bag counts (negative, NaN, strings) would be sold, spent or carved: drop them
     // (empty stacks too: a 0 left in the bag is offered, picked and decremented below zero by some paths)
