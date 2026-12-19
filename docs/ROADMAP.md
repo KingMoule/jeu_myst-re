@@ -136,7 +136,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Leave; one "Party 3/5" chip on phones), profile card "Invite to party" / "Ask to join", ◆ legend (help, Realm list).
     Left for later: role picker, sharing options, end summary toast, invite from the social list / chat name / world
     tap, a "Join a party" guided goal.
-- [ ] Realm 2.0 R1, Map 2.0 (R1.0 done v0.164.0: `RealmConfig`, `WorldLike`, audit in docs/design/r1-audit.md; R1.2+ next; gate at R1.5, see map2's panel): macro layout + lazy deterministic chunks,
+- [ ] Realm 2.0 R1, Map 2.0 (R1.0 done v0.164.0: `RealmConfig`, `WorldLike`, audit in docs/design/r1-audit.md; R1.3+ next; gate at R1.5, see map2's panel): macro layout + lazy deterministic chunks,
   hierarchical pathfinding, chunk loading in the client (3D and 2D), the world map for a big world. Solo unchanged.
   R1.1 is rebuilt geography first (owner direction 2026-12-19: a real world; the land-first plan of realm2/r11-base
   read as a designed grid), in three passes:
@@ -157,8 +157,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     and swayed by a shared ground field (no run over ~64 tiles straight, slope cap 0.015); the route graph and travel
     times (length + climb) come from them; one cached core per (seed, genVersion), `warmRealm2` for server boot (cold
     ~1.3 s, cached ~1 ms); `realm2map.ts --plan`.
-  - [ ] R1.1d (follow-up) district lookups near borders and rivers cost ~14 ms a chunk on average, ~66 ms on the worst
-    (lands.ts asks the ground): label a chunk once per server and cache it before R1.2 streams chunks.
+  - [x] R1.1d vNEXT — a chunk's district labels computed once per process and cached (`chunkLabels`, 4 kB a chunk);
+    river lookups cut to 16-tile squares (same results, the geo/lands/plan goldens hold): cold chunk p95 ~110 -> ~55 ms.
+  - [x] R1.2 vNEXT — chunk terrain (`game/realm/chunk.ts` `realm2Chunk`): steps 1-6 (ground by land look, water and
+    depth, barrier rock with gaps at crossings, roads with bridges, fords and the ferry's jetties, placeholder hub
+    stamps, decor, connectivity repair, nodes by look and band with ids `chunkId*256+n`), the border rule, exact maths;
+    `RealmChunkWorld` (WorldLike over lazy chunks; findPath plain L0 A*, spawners empty until R1.3);
+    `scripts/realm2chunk.ts` draws chunks. Warm p95 ~7 ms, cold ~55 ms. Left for R1.3: spawners, crags, warrens,
+    nests, camps, rings, ruins, cairns, signposts, beacon and threshold sites, hub buildings, node densities vs solo.
 - [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
   elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
   (This item fell out of the ROADMAP in v0.172.1's R1.1 rewrite; restored with land C.)

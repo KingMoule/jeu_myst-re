@@ -2560,3 +2560,27 @@
 - Tests ported (reachability, T2 two ways, bands, pockets, legs, works, beacons, seals) and new: roads leave their land
   only at crossings, water only at crossings and fords, straightness, slope cap and low ground, golden hash, cache and
   lookup budgets. Simhash unchanged (the solo game never reads realm2).
+
+## vNEXT — 2026-12-19 — Realm 2.0 R1.2: chunk terrain, the playable ground of the organic map (world-builder)
+- `src/game/realm/chunk.ts` `realm2Chunk(plan, cx, cy)`: a 64 x 64 chunk of tiles from the plan's static core only
+  (never neighbours, order or woven state). 1. ground from each land's look (reeds, bog, thicket, salt flats, ash,
+  cinders with lava pools, slag, frost...) as today's tile kinds, the `look` byte keeping the finer key; sea, lakes and
+  rivers with deep channels, frozen shallows in snow lands; barrier rock (WALL) along borders the sketch puts a ridge,
+  scarp or chasm on, its edge read at a wandering point, open round every crossing. 2. roads 3 tiles wide (trails 2)
+  from the R1.1c polylines: bridges at bridge crossings, fords as shallows elsewhere, causeways over lakes, the ferry's
+  jetties with open water between. 3. placeholder hub stamps: a paved yard in a wobbly wall with gates and the roads let
+  through, house blocks, boardwalks over water, no wilds in the safe square. 4. decor by look (density noise + hash2).
+  5. connectivity repair (decor cleared 2+ tiles inside the border). 6. nodes by look (forests logging and herbs, ash
+  and rock mining, fens herbs, banks fishing) and district band (tier), ids `chunkId*256+n`.
+- Border rule: steps 1-4 are pure per tile (`realm2TileAt` gives the same, tested on whole rings and samples inside).
+  Exact maths. About 20 kB a chunk (tiles, solid, look, decor, district labels) plus nodes.
+- R1.1d: `chunkLabels` caches a chunk's district labels per process. `RealmGeo.chunkFields` fills a chunk's biomes in
+  one pass (same values as `biomeAt` on every tile, tested), and river lookups walk 16-tile squares of their buckets
+  (geo, lands and plan goldens unchanged). Warm chunk p95 ~7 ms (budget 15), cold ~55 ms (was ~110: labels dominate).
+- `src/game/realm/chunkworld.ts` `RealmChunkWorld`: WorldLike over lazy chunks (tile, walkable, zoneAt = family, bandAt,
+  regionAt, safeAt, dangerAt, nodeOn, nodesIn; findPath is plain L0 A* until R1.4; spawnersIn empty until R1.3). Not
+  wired into the server yet.
+- `tests/realm2chunk.test.ts` (9): chunk fields = tile lookups, label cache, 16 golden chunk hashes in any order and
+  realm state, cold or warm, the border rule and shared-edge portals, every route walkable end to end (~35k samples,
+  no corner cut; only the ferry's open water), node ids and ground, budget, the WorldLike adapter, exact maths.
+  `npx vite-node scripts/realm2chunk.ts <cx> <cy> [--block n] [--hub id]` draws chunks. Simhash unchanged.
