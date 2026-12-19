@@ -27,6 +27,9 @@ export interface MaterialDef {
   heal?: number;
   /** Timed effect when drunk (alchemy tonics). */
   buff?: { stat: BuffStat; value: number; dur: number };
+  /** A mending kit (game/repair.ts useKit): restores `pct` % of max durability on every worn piece, `bestPct` on the
+   *  pieces of its own kind (metal plate, leather, or arms: weapons and shields). */
+  mend?: { pct: number; bestPct: number; best: 'metal' | 'leather' | 'arms' };
   /** A Stonewright hone: puts an edge on the weapon (+value % damage for dur seconds, its own slot; game/hones.ts). */
   edge?: { value: number; dur: number };
   color: string;
@@ -183,6 +186,10 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'blk_slate', name: 'Slate Block', icon: '🧱', tier: 2, baseValue: 24, color: '#6a7676', desc: 'A true-cut slab of fenslate. It rings when you set it down.' },
   { id: 'hone_field', name: 'Fieldstone Hone', icon: '🔪', tier: 1, baseValue: 18, edge: { value: 5, dur: 480 }, color: '#c8c0a8', desc: 'A palm-sized whetstone on a pine grip. A few strokes put an edge on any weapon: +5% damage for 8 minutes, twice that against elites and bosses.' },
   { id: 'hone_slate', name: 'Slate Hone', icon: '🔪', tier: 2, baseValue: 40, edge: { value: 7, dur: 480 }, color: '#7a8888', desc: 'Fine fenslate bedded in boar hide. It draws a razor edge: +7% damage for 8 minutes, twice that against elites and bosses.' },
+  // Mending kits (docs/design/loops.md ML2): mend worn gear out in the wilds (game/repair.ts useKit); gold repair in town stays
+  { id: 'kit_mend_1', name: 'Rivet Pouch', icon: '🧰', tier: 2, baseValue: 58, mend: { pct: 25, bestPct: 40, best: 'metal' }, color: '#a4a4ad', desc: 'Iron rivets, a little punch and a hide strap, all rolled in a pouch. Mends a quarter of every worn piece, two fifths of metal plate.' },
+  { id: 'kit_mend_2', name: "Stitcher's Roll", icon: '🧰', tier: 2, baseValue: 52, mend: { pct: 25, bestPct: 40, best: 'leather' }, color: '#6e7a4a', desc: 'Waxed thread, an awl and offcuts of miretan. Mends a quarter of every worn piece, two fifths of leather.' },
+  { id: 'kit_mend_3', name: 'Grit-and-Splint Kit', icon: '🧰', tier: 2, baseValue: 62, mend: { pct: 25, bestPct: 40, best: 'arms' }, color: '#7a8888', desc: 'A slate rubbing stone and oak splints with glue. Mends a quarter of every worn piece, two fifths of weapons and shields.' },
   // Monsters 7: the outer zones' own kinds (the Trophy Lodge carves the skins, the Alembic renders the scutes); kept
   // ahead of Monsters 6's goods, out of the realm's starting rolls (Sim NO_START_ROLL)
   { id: 'coil_skin', name: 'Siltcoil Skin', icon: '🐍', tier: 2, baseValue: 22, color: '#a8a058', desc: 'A shed Siltcoil skin, banded olive and bile-yellow. Dried, it grips like a hand that will not let go.' },

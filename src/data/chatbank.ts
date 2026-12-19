@@ -34,6 +34,7 @@ export const CHAT_SLOTS: Record<ChatKind, string[]> = {
   leather: ['item', 'leather', 'grain'],
   swooped: ['mob'], webbed: ['mob'], rooted: ['mob'], dragged: ['mob'], smoked: ['mob'], splitwisp: ['mob'],
   repairBill: ['gold'],
+  mendKit: ['kit'],
 };
 
 /** Extra lines per kind, drawn together with today's `CHAT[kind]`. */

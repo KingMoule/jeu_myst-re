@@ -66,5 +66,6 @@ export const CHAT = {
   smoked: ['choking on {mob} smoke, cant see a thing in here', 'tip: back out of the {mob} smoke and let it waddle out to you', 'a {mob} belched right in my face. everything tastes of soot', 'never fight a {mob} inside its own cloud. learned that one'],
   splitwisp: ['killed a {mob} and now there are two of them', 'that {mob} just cracked in half on me. both halves still bite', 'heads up: a {mob} splits in two when it dies', 'two little {mob}s for the price of one. great'],
   repairBill: ['{gold}g to mend my kit. the smith eats well tonight', 'repair bill was {gold}g... ouch', 'why does armor cost {gold}g to fix but nothing to break', 'note to self: dying is expensive. {gold}g in repairs'],
+  mendKit: ['patched my gear up with a {kit}, no walk back to town', 'a {kit} out here beats the smith any day', 'used a {kit} in the field. good as... well, better', 'glad I packed a {kit}, my armor was falling apart'],
   welcomeNew: ['welcome {p}!', 'hi {p}, kill slimes first', '{p} go chop some pines and sell em', 'welcome! dont go to mirefen yet {p}'],
 };

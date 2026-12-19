@@ -1,4 +1,5 @@
-import type { Item, Slot } from '../data/items';
+import { BASE, MAT, type Item, type MaterialDef, type Slot } from '../data/items';
+import { removeMat } from './inventory';
 import type { RNG } from '../core/rng';
 import type { Game } from './game';
 
@@ -129,6 +130,101 @@ export function agentRepair(gear: Partial<Record<Slot, Item>>, gold: number): nu
     }
   }
   return spent;
+}
+
+// ---------------------------------------------------------------- mending kits (ML2)
+
+/** The mending kits, by id (materials with `mend`). */
+export const KIT_IDS: string[] = ['kit_mend_1', 'kit_mend_2', 'kit_mend_3'];
+
+/** Whether a piece is of the kit's own kind (metal plate, leather, or arms: weapons and shields). */
+function kitBest(it: Item, best: NonNullable<MaterialDef['mend']>['best']): boolean {
+  const b = BASE[it.base];
+  if (!b) return false;
+  if (best === 'leather') return !!b.leather;
+  if (best === 'arms') return b.slot === 'weapon' || b.slot === 'offhand';
+  return !b.leather && !b.wood && b.slot !== 'ring' && b.slot !== 'amulet';
+}
+
+/** The kit that suits this gear best (most pieces of its own kind; ties to the rivet pouch). */
+export function kitFor(gear: Partial<Record<Slot, Item>>): string {
+  let best = KIT_IDS[0];
+  let n = -1;
+  for (const id of KIT_IDS) {
+    let c = 0;
+    for (const k in gear) {
+      const it = gear[k as Slot];
+      if (it && kitBest(it, MAT[id].mend!.best)) c++;
+    }
+    if (c > n) ((n = c), (best = id));
+  }
+  return best;
+}
+
+/** Durability points a kit gives back to one piece (0 when it is whole). */
+export function kitMendPoints(it: Item, mend: NonNullable<MaterialDef['mend']>): number {
+  const max = maxDurability(it);
+  const missing = max - durability(it);
+  if (missing <= 0.01) return 0;
+  return Math.min(missing, (max * (kitBest(it, mend.best) ? mend.bestPct : mend.pct)) / 100);
+}
+
+/** What a kit would save in smith's gold on this gear (what its mending is worth). */
+export function kitValue(gear: Partial<Record<Slot, Item>>, kitId: string): number {
+  const mend = MAT[kitId]?.mend;
+  if (!mend) return 0;
+  let v = 0;
+  for (const k in gear) {
+    const it = gear[k as Slot];
+    if (!it) continue;
+    const pts = kitMendPoints(it, mend);
+    if (pts > 0) v += ((4 + it.ilvl * 0.8) * (1 + it.rarity * 0.45) * pts) / maxDurability(it);
+  }
+  return v;
+}
+
+/** Mend worn gear with a kit (the kit itself is not touched here). Returns the durability points restored. */
+export function applyKit(gear: Partial<Record<Slot, Item>>, kitId: string): number {
+  const mend = MAT[kitId]?.mend;
+  if (!mend) return 0;
+  let total = 0;
+  for (const k in gear) {
+    const it = gear[k as Slot];
+    if (!it) continue;
+    const pts = kitMendPoints(it, mend);
+    if (pts <= 0) continue;
+    total += pts;
+    const d = durability(it) + pts;
+    if (d >= maxDurability(it) - 0.01) restore(it);
+    else it.dur = d;
+  }
+  return total;
+}
+
+/** A kit used up: a material sink, counted at base value (ledger `matOut.kits`). */
+export function ledgerKit(g: Game, kitId: string) {
+  const L = (g.s.ledger.matOut ??= {});
+  L.kits = (L.kits ?? 0) + (MAT[kitId]?.baseValue ?? 0);
+}
+
+/** The player uses a mending kit from the bags on their equipped gear. Returns true when it mended something. */
+export function useKit(g: Game, slot: number): boolean {
+  const e = g.p.inv[slot];
+  if (!e || e.kind !== 'mat' || !MAT[e.id]?.mend) return false;
+  const id = e.id;
+  if (kitValue(g.p.equip, id) <= 0) {
+    g.toast('Your gear needs no mending.', '#cccccc');
+    return false;
+  }
+  const pts = applyKit(g.p.equip, id);
+  removeMat(g.p.inv, id, 1);
+  ledgerKit(g, id);
+  g.recalc();
+  g.float(g.p.x, g.p.y - 1, `${MAT[id].name}: +${Math.round(pts)} durability`, MAT[id].color);
+  g.emit('sfx', 'gather', 'mining');
+  g.emit('inv');
+  g.emit('equip');
+  return true;
 }
 
 // ---------------------------------------------------------------- player

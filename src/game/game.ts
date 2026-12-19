@@ -25,7 +25,7 @@ import { GOALS } from './goals';
 import { allyGoldCut, allyKilled, allyPos, hurtAlly } from './delveallies';
 import { mateOwnRolls, partyGoldCut } from './partyshare';
 import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
-import { playerWear } from './repair';
+import { playerWear, useKit } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
@@ -1148,6 +1148,7 @@ export class Game {
     if (!e || e.kind !== 'mat') return;
     if (MAT[e.id].buff) this.drink(slot);
     else if (MAT[e.id].edge) useHone(this, slot);
+    else if (MAT[e.id].mend) useKit(this, slot);
     else if (MAT[e.id].heal) this.eat(slot);
   }
 
