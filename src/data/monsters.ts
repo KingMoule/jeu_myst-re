@@ -1,4 +1,4 @@
-export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain' | 'urchin' | 'crab';
+export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain' | 'urchin' | 'crab' | 'stag' | 'bear';
 
 /**
  * How a kind fights beyond "walk up and hit": `pack` kin within earshot join the fight when one is struck;
@@ -25,9 +25,12 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * while spokes light up round them (one through their quarry), then loose spines down every spoke (stand in a gap, or
  * out of reach; every third volley a second set fills the gaps a moment later: step onto a spent spoke); `surge` ones
  * drum up a wave that sweeps the ground from their quarry's side, breaking round them: shelter in the dry lee behind
- * them, or get clear to the side (every third, the backwash rolls back the other way: change sides).
+ * them, or get clear to the side (every third, the backwash rolls back the other way: change sides). Land E: `sweep`
+ * ones lower their head while an arc lights up in front of them, then sweep it: stand behind them, or out of reach;
+ * `thorns` ones bristle (a flash), then for a while every close blow on them pricks the striker back: step off and
+ * wait it out, or strike from afar.
  */
-export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge';
+export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge' | 'sweep' | 'thorns';
 
 export interface MonsterDef {
   id: string;
@@ -144,6 +147,10 @@ export const REALM2_MONSTERS: MonsterDef[] = [
   // pools, and the old tide crab of its sea cliffs
   { id: 'shingle_urchin', name: 'Shingle Urchin', shape: 'urchin', color: '#5b3d63', accent: '#ead08a', zone: 1, levelOffset: 5, hpMul: 1.15, dmgMul: 1.0, speed: 1.7, aggro: 4, behavior: 'volley', realm: 'realm2', region: 'C', band: [4, 12], drops: [{ id: 'fish_minnow', chance: 0.5, min: 1, max: 2 }, { id: 'essence', chance: 0.06, min: 1, max: 1 }], size: 1.05 },
   { id: 'old_clatterjack', name: 'Tide Crab', shape: 'crab', color: '#b4543a', accent: '#f2dcae', zone: 1, levelOffset: 13, hpMul: 3.8, dmgMul: 1.25, speed: 2.0, aggro: 6, behavior: 'surge', realm: 'realm2', region: 'C', band: [14, 14], regional: { title: 'Old Clatterjack' }, drops: [{ id: 'fish_minnow', chance: 0.6, min: 1, max: 3 }, { id: 'ore_copper', chance: 0.5, min: 1, max: 3 }], size: 1.45 },
+  // Land E, Briarholt (band 13-28, oak and briar woods): its signature stag of the oakwood glades, and the old briar
+  // bear of its thickets
+  { id: 'hollin_stag', name: 'Hollin Stag', shape: 'stag', color: '#8a5a36', accent: '#e8dcb8', zone: 2, levelOffset: 8, hpMul: 1.2, dmgMul: 1.1, speed: 2.6, aggro: 4, behavior: 'sweep', realm: 'realm2', region: 'E', band: [16, 28], drops: [{ id: 'hide', chance: 0.7, min: 1, max: 2 }, { id: 'essence', chance: 0.08, min: 1, max: 1 }], size: 1.3 },
+  { id: 'hackthorn', name: 'Briar Bear', shape: 'bear', color: '#4a3424', accent: '#9bc25a', zone: 2, levelOffset: 15, hpMul: 3.8, dmgMul: 1.3, speed: 2.2, aggro: 6, behavior: 'thorns', realm: 'realm2', region: 'E', band: [30, 30], regional: { title: 'Hackthorn' }, drops: [{ id: 'hide', chance: 0.8, min: 2, max: 4 }, { id: 'essence', chance: 0.4, min: 1, max: 2 }], size: 1.5 },
 ];
 
 export const MONSTER: Record<string, MonsterDef> = Object.fromEntries([...MONSTERS, ...REALM2_MONSTERS].map((m) => [m.id, m]));
@@ -209,6 +216,8 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   rally: 'Sounds a horn for help when hurt: hit it hard to break the call',
   volley: 'Curls up and looses spines down lit spokes: stand between them',
   surge: 'Drums up a sweeping wave: shelter in the dry lee behind it',
+  sweep: 'Lowers its antlers and sweeps the ground in front: stand behind it',
+  thorns: 'Bristles with thorns that prick close blows back: step off until they fall',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
 

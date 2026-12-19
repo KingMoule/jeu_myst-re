@@ -199,6 +199,33 @@ export interface Monster {
   surgeAt?: number;
   surge?: Wave;
   surges?: number;
+  /**
+   * Realm 2.0, land E (runtime only, behaviors.ts): a sweeper's next sweep and the arc it is about to sweep (or just
+   * swept); a thorn-coat's next bristling, when its bristling ends (its coat is up from then), when the coat falls, and
+   * when each striker was last pricked.
+   */
+  sweepAt?: number;
+  sweep?: Sweep;
+  thornAt?: number;
+  thornOff?: number;
+  thornUntil?: number;
+  thornPricked?: Record<string, number>;
+}
+
+/**
+ * Realm 2.0: a sweeper's arc (behaviors.ts). Head down at (x, y), facing angle `a`, it sweeps everyone within `r`
+ * tiles and `half` radians of its facing at `off` (once); the arc stays shown a moment after (`hit` the struck).
+ */
+export interface Sweep {
+  x: number;
+  y: number;
+  a: number;
+  r: number;
+  half: number;
+  off: number;
+  hit: Ref[];
+  /** It has swept (the arc is spent, shown a moment more). */
+  done?: boolean;
 }
 
 /**
