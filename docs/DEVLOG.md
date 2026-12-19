@@ -2050,7 +2050,7 @@
   tests/chatdirector.test.ts (5). Follow-ups on the roadmap line.
 
 
-## vNEXT — 2026-12-18 — Realm 2.0 R1.0: RealmConfig, WorldLike, the zone audit (engine-programmer)
+## v0.164.0 — 2026-12-18 — Realm 2.0 R1.0: RealmConfig, WorldLike, the zone audit (engine-programmer)
 - `src/game/realm.ts`: `RealmConfig` (`id`, `plan: 'solo' | 'realm2'`, `seed`, `genVersion`, `mapW`, `mapH`,
   `chunk`, `zones`, `pop: { cap, p0, life, lod, pace }`), `soloRealm(seed)` (today's 200x200 map, ZONES, cap 160,
   p0 84, stays of 2-30 days, LOD and pace off) and `buildWorld(cfg)` (solo: today's `World`; realm2 throws until

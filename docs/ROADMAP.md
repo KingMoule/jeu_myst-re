@@ -113,7 +113,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Leave; one "Party 3/5" chip on phones), profile card "Invite to party" / "Ask to join", ◆ legend (help, Realm list).
     Left for later: role picker, sharing options, end summary toast, invite from the social list / chat name / world
     tap, a "Join a party" guided goal.
-- [ ] Realm 2.0 R1, Map 2.0 (R1.0 done vNEXT: `RealmConfig`, `WorldLike`, audit in docs/design/r1-audit.md; R1.1+ after the map2 rework; gate at R1.5, see map2's panel): macro layout + lazy deterministic chunks,
+- [ ] Realm 2.0 R1, Map 2.0 (R1.0 done v0.164.0: `RealmConfig`, `WorldLike`, audit in docs/design/r1-audit.md; R1.1+ after the map2 rework; gate at R1.5, see map2's panel): macro layout + lazy deterministic chunks,
   hierarchical pathfinding, chunk loading in the client (3D and 2D), the world map for a big world. Solo unchanged.
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
   density test, budget tests at 16,000 adventurers.
