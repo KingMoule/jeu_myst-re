@@ -138,7 +138,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   hierarchical pathfinding, chunk loading in the client (3D and 2D), the world map for a big world. Solo unchanged.
 - [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
   elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
-  - [x] vNEXT — land A's pair (world-builder): the Stonebrow Ram (`stonebrow_ram`, behaviour `charge`: paws 1.5 s over
+  - [x] v0.171.1 — land A's pair (world-builder): the Stonebrow Ram (`stonebrow_ram`, behaviour `charge`: paws 1.5 s over
     a lit line through its quarry, runs it, stunned 2 s when the line ends on a rock or trunk) and Wat Coppersmile
     (`wat_coppersmile`, hedge captain, regional elite Lv 14, behaviour `rally`: at half health a 1.5 s horn call, two
     Hedge Bandits come unless blows worth 6% of his health break it; one retry under 25%, two calls a fight at most;

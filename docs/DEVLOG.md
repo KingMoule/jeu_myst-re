@@ -2225,7 +2225,7 @@
   particles). Simhash unchanged (render only).
 
 
-## vNEXT — 2026-12-19 — Realm 2.0 content lane: land A's pair (world-builder subagent)
+## v0.171.1 — 2026-12-19 — Realm 2.0 content lane: land A's pair (world-builder subagent)
 - Two Realm 2.0 kinds, region-tagged to land A (map2 §2.12), in `REALM2_MONSTERS` (data/monsters.ts), not in
   `MONSTERS`: no solo spawner, nest, camp, Stair pool or adventurer pool can pick them. `MONSTER` knows them;
   `MonsterDef` gains `realm`, `region`, `band`, `regional` (a unique elite's title) and `rally` (who answers a call).
