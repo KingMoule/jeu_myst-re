@@ -156,5 +156,6 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, playerCredited: b
     const who = killer === 'player' ? 'You slew' : 'You helped slay';
     g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR);
     g.p.stats.eliteKills = (g.p.stats.eliteKills ?? 0) + 1;
+    g.sim.reactToPlayerElite(m);
   }
 }

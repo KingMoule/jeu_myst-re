@@ -9,9 +9,11 @@
  *    so over budget the more important line wins (addressed > party > thread reply > rare > need/trade > ambient);
  *  - trade channel: at most one line per `TRADE_GAP` s realm-wide;
  *  - threads: 2-4 turns between two adventurers, one per area per `THREAD_GAP` s, with their own repetition guard.
+ *  - talk about the player (chat7): when the player does something notable in sight of adventurers, one nearby comments
+ *    and sometimes a second answers; one such thread per area per `PLAYER_GAP` s, each speaker quiet for `PLAYER_QUIET` s.
  * Dropped lines are counted (`dropped`). Runtime only: nothing here is saved. DOM-free.
  */
-import { THREADS, type ThreadCause } from '../data/chatbank';
+import { PLAYER_TALK, THREADS, type AnswerTone, type PlayerCause, type PlayerTone, type ThreadCause } from '../data/chatbank';
 import type { AgentState } from './state';
 
 export const AGENT_GAP = 45;
@@ -20,6 +22,14 @@ export const TRADE_GAP = 20;
 export const THREAD_GAP = 40;
 /** Turns of a thread are this many seconds apart (range). */
 export const TURN_DELAY: [number, number] = [3, 7];
+/** Silence an area needs between two threads about the player (chat7). */
+export const PLAYER_GAP = 25;
+/** A speaker who talked this recently does not open or answer a thread about the player. */
+export const PLAYER_QUIET = 12;
+/** How far (tiles) an adventurer can stand from the player and still see what they did. */
+export const PLAYER_SIGHT = 14;
+/** Chance that a second onlooker answers the first. */
+export const PLAYER_ANSWER = 0.45;
 /** How many recent thread openers (realm-wide) are kept out of the draw. */
 export const THREAD_RECENT = 8;
 
@@ -61,6 +71,9 @@ export class ChatDirector {
   private areaThread = new Map<number, number>();
   private tradeLast = -1e9;
   private recentThreads: string[] = [];
+  private areaPlayer = new Map<number, number>();
+  /** Threads about the player that were said (diag). */
+  playerThreads = 0;
 
   constructor(private h: ChatHost) {}
 
@@ -121,6 +134,45 @@ export class ChatDirector {
       sp.lastChat = now + at;
     }
     this.said += t.length - 1;
+    return true;
+  }
+
+  /**
+   * chat7: a thread about the player, who really just did `cause` at (`x`, `y`) in sight of `a` (and maybe `b`). `a`
+   * comments in the tone of their opinion of the player (plus a few personality lines); `b`, when given, answers `a`
+   * with `PLAYER_ANSWER` odds, in the tone of their relation to `a`. One per area per `PLAYER_GAP` s; the speakers
+   * spend their own gap. Returns false (and says nothing) when over budget.
+   */
+  aboutPlayer(cause: PlayerCause, x: number, y: number, a: AgentState, aTone: PlayerTone, b: AgentState | null, bTone: AnswerTone, vars: Record<string, string | number>): boolean {
+    const now = this.h.now;
+    if (this.h.quiet || !a.online || now - a.lastChat < PLAYER_QUIET) return false;
+    const k = areaKey(x, y);
+    if (now - (this.areaPlayer.get(k) ?? -1e9) < PLAYER_GAP) return this.drop();
+    const bank = PLAYER_TALK[cause];
+    const pers = bank.byPers[a.personality];
+    const pool = pers && this.h.chance(0.3) ? pers : bank.open[aTone];
+    const fill = (t: string) => {
+      let text = t.split('{a}').join(a.name);
+      for (const key in vars) text = text.split(`{${key}}`).join(String(vars[key]));
+      return text;
+    };
+    const fresh = pool.filter((t) => !this.recentThreads.includes(t));
+    const open = this.h.pick(fresh.length ? fresh : pool);
+    this.recentThreads.push(open);
+    if (this.recentThreads.length > THREAD_RECENT) this.recentThreads.splice(0, this.recentThreads.length - THREAD_RECENT);
+    this.areaPlayer.set(k, now);
+    this.areaLast.set(k, now);
+    let at = this.h.range(1.5, 4);
+    this.h.queue(a.name, fill(open), at);
+    a.lastChat = now + at;
+    this.said++;
+    this.playerThreads++;
+    if (b && b !== a && b.online && now - b.lastChat >= PLAYER_QUIET && this.h.chance(PLAYER_ANSWER)) {
+      at += this.h.range(TURN_DELAY[0], TURN_DELAY[1]);
+      this.h.queue(b.name, fill(this.h.pick(bank.answer[bTone])), at);
+      b.lastChat = now + at;
+      this.said++;
+    }
     return true;
   }
 }
