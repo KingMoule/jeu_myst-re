@@ -1979,7 +1979,7 @@
   and the data file's order, version and length rules). Shots 3D/phone/2D; boot flow checked headless (new player
   sees nothing; an old key shows the panel; Esc records; reload shows nothing). No sim change.
 
-## vNEXT — N5 chat bank 1
+## v0.162.0 — N5 chat bank 1
 - New `src/data/chatbank.ts`: every one of the 35 chat kinds now has at least 8 templates (bank lines added to today's
   `CHAT`), personality variants for 8 kinds, party talk by intent (invite, accept, refuse with six reasons, leave soon,
   joined, thanks, regroup) and 17 short threads for trade, request and bond. Party lines and threads are exported,
@@ -1989,7 +1989,7 @@
   cadence (no volume change); simhash unchanged because line text is not part of the hashed state.
 - tests/chatbank.test.ts (slots match call sites, lines <= 120 chars, 8+ per kind, the guard).
 
-## vNEXT — N1 Party 2.0 core (owner request: "make the party system really work"; gameplay-programmer subagent)
+## v0.162.0 — N1 Party 2.0 core (owner request: "make the party system really work"; gameplay-programmer subagent)
 - `src/game/parties.ts`: the player makes and runs a party. `inviteAgent(id)`, `askToJoin(partyId)`, `kick(ref)`,
   `setLeader(ref)`, `leave()` take refs (an optional `by`, 'player' today, for S3) and answer `{ ok, reason, code }`.
   Size 5 (`PARTY_MAX`; adventurer-only groups still grow to 4 on their own). The first member leads; only the leader
@@ -2006,7 +2006,7 @@
 - Events for the UI: `partyInvite`, `partyAnswer`, `partyJoined`, `partyLeft`, `partyLeader` (and `party`); getter
   `view()`. TODO(N3)/TODO(N4) left where the spec places the rest. tests/party2.test.ts (9). Simhash unchanged.
 
-## vNEXT — 2026-12-18 — Party UI (N2, minimal)
+## v0.162.0 — 2026-12-18 — Party UI (N2, minimal)
 - `src/ui/partyapi.ts`: a thin, DOM-free adapter, the one place the UI names the Party 2.0 core (`inviteAgent`,
   `askToJoin`, `kick`, `setLeader`, `leave`, `view`, `goalText`, `PARTY_MAX`, the events in `PARTY_EVENTS`). Built
   against the N1 names in parallel, then wired to the real core once N1 landed (N5 and N1 cherry-picked on this
