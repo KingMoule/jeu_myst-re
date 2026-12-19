@@ -41,6 +41,16 @@ function plainMonster(g: Game, dx = 1): Monster {
   return m;
 }
 
+/**
+ * Answers only Light Touch / Gentle Picking's 25 % roll. Other harvest rolls can also be 0.25 (the season's yield bonus
+ * follows the wall clock), so it says yes only once the harvest's 'sfx' event has fired: the spare roll is the one after.
+ */
+function spareOnly(g: Game) {
+  let after = false;
+  g.on('sfx', () => (after = true));
+  g.r.chance = (p: number) => after && p === 0.25;
+}
+
 /** Stand next to a node of `skill` and harvest once (returns bag gain, charges used, seconds needed). */
 function harvestOnce(g: Game, skill: string) {
   const n = g.world.nodes.find((x) => x.def.skill === skill && x.def.tier === 1)! as GatherNode;
@@ -146,7 +156,7 @@ describe('attunements 2.0 — gathering', () => {
     g.p.xp.logging = xpForLevel(30);
     pickGatherAttunement(g, 'hew', 'hew_rhythm');
     pickGatherAttunement(g, 'hew', 'hew_spare');
-    g.r.chance = (p: number) => p === 0.25; // only Light Touch rolls succeed
+    spareOnly(g); // only Light Touch rolls succeed
     const r = harvestOnce(g, 'logging');
     expect(r.gained).toBe(1);
     expect(r.used).toBe(0);
@@ -156,7 +166,7 @@ describe('attunements 2.0 — gathering', () => {
     w.p.xp.fishing = xpForLevel(30);
     pickGatherAttunement(w, 'wild', 'wild_still');
     pickGatherAttunement(w, 'wild', 'wild_tend');
-    w.r.chance = (p: number) => p === 0.25;
+    spareOnly(w);
     expect(harvestOnce(w, 'logging').used).toBe(1);
   });
 

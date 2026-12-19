@@ -147,10 +147,13 @@ describe('Caravans 4: the turn to Scorchwell', () => {
     const [hx, hy] = cv.route[1];
     cv.x = hx + 0.5;
     cv.y = hy + 0.5;
+    const purseBefore = portSave(g.s)!.purse;
     run(g, 3);
     expect(activeCaravan(g)).toBeNull();
+    // the crates go up on the book; a simulated buyer may take some within the same seconds (then the factor's purse
+    // grows instead: which hour the run starts at changes who is online to buy)
     const listed = g.s.market.orders.filter((o) => o.owner === SCORCH_CV_REF && o.side === 'sell');
-    expect(listed.reduce((t, o) => t + o.qty, 0)).toBeGreaterThan(0);
+    expect(listed.reduce((t, o) => t + o.qty, 0) > 0 || portSave(g.s)!.purse > purseBefore).toBe(true);
     expect(g.chat.some((c) => /for Scorchwell's factor/.test(c.text))).toBe(true);
   });
 
