@@ -2,7 +2,7 @@
 // ask of the map. Today's solo `World` (world.ts) implements it; the big chunked world (R1.4, `BigWorld`) will too.
 // Types only: no code, so world.ts can import it without a cycle. The ZONES / zoneAt audit: docs/design/r1-audit.md.
 import type { RNG } from '../core/rng';
-import type { Camp, CroftSite, Decor, GatherNode, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from './world';
+import type { Camp, CroftSite, Decor, GatherNode, HiddenSite, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from './world';
 
 /** A level band: the lowest and highest monster level of the ground (solo: its zone's ZONES min/max). */
 export type Band = readonly [lo: number, hi: number];
@@ -62,6 +62,8 @@ export interface GameWorld extends WorldLike {
   readonly rings: LandmarkSite[];
   readonly ruins: LandmarkSite[];
   readonly places: PlaceSite[];
+  /** Quests Q4: hidden things by their host places (a Hollow Stair floor has none). */
+  readonly hidden?: HiddenSite[];
   readonly outpost: OutpostSite | null;
   readonly outposts: OutpostSite[];
   readonly croft: CroftSite | null;

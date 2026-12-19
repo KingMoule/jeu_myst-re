@@ -8,7 +8,7 @@ import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
-import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
+import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { crowdRoom, crowdTagged, plainBody } from './crowdlod';
@@ -184,9 +184,9 @@ import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
-import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
-import { PLACE, placeDef } from '../data/places';
-import { beaconLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
+import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
+import { HIDDEN_DEF, PLACE, placeDef } from '../data/places';
+import { beaconLit, hiddenBadge, hiddenShows, hiddenSites, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
 import { FIREBOWL_LIGHT_H, FIRE_LIGHT_H, firebowlSprite, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
 import { OUTPOST_NAME, SCORCH_ID, SCORCH_NAME } from '../data/outpost';
@@ -201,6 +201,8 @@ const LOOKOUT_FACE: VoxelOpts = { maxHalf: 1, flat: true };
 const LOOKOUT_SLAB: VoxelOpts = { maxHalf: 7, flat: true };
 const LOOKOUT_ROOF_VOX: VoxelOpts = { maxHalf: 9, flat: true };
 /** Deeper voxel models for the places that are more than a board: a boat's hull, a forge's hearth, a boulder. */
+/** Quests Q4: the Sunk Chest is low and wide (a shallow block, not a billboard). */
+const HIDDEN_VOX: VoxelOpts = { maxHalf: 4 };
 const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true }, lantern: { maxHalf: 2 }, hive: { maxHalf: 4 } };
 /** The size of a place's ground shadow. */
 const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9, hive: 1.2 };
@@ -1903,6 +1905,9 @@ export class Renderer implements Host3D {
       );
     // road camps: scorched ground under their fires, bedrolls round the lit ones (game/roadcamps.ts)
     if (!g.delve && (roadCamps(g).length || coldRings(g).length)) this.onGround((gc) => drawRoadCampGround(gc, (x, y) => this.worldToScreen(x, y), g, inView));
+    // Quests Q4: a hidden thing the player's quest step looks for: dark, bubbling mud (and the chest in it once it shows)
+    const hid = hiddenSites(g).filter((h) => inView(h.x, h.y));
+    if (hid.length) this.onGround((gc, gs) => { for (const h of hid) this.hiddenGround(gc, gs, h.x + 0.5, h.y + 0.3); });
 
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
@@ -1987,6 +1992,7 @@ export class Renderer implements Host3D {
         if (!inView(site.x, site.y)) continue;
         list.push({ y: site.y + 0.9, f: () => this.drawWork(site.id, site.x, site.y) });
       }
+    for (const h of hid) if (hiddenShows(g, HIDDEN_DEF[h.id])) list.push({ y: h.y + 0.45, f: () => this.drawHidden(h) });
     for (const d of campDrawables(g, inView, (spr, x, y) => this.drawSprite(spr, x, y, 1, 1, undefined, THIN), (text, x, y, col) => this.badge(text, x, y, col), this.t)) list.push(d);
     for (const m of g.monsters) if (!m.dead && inView(m.x, m.y)) list.push({ y: m.y, f: () => this.drawMonster(m) });
     // Monsters 5.1: boulders rolling down their lanes stand in the world on their own
@@ -2170,6 +2176,14 @@ export class Renderer implements Host3D {
       const top = site.y + 0.2 - placeHeight(site.id);
       this.badge(title, site.x + 0.5, top - 0.45, '#e8d8a8');
       this.badge(line, site.x + 0.5, top, col);
+    }
+    // Quests Q4: a hidden thing under the cursor: dark mud out of its hours, then itself
+    if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.hidden ?? []).includes(this.hot as HiddenSite)) {
+      const h = this.hot as HiddenSite;
+      const [title, line] = hiddenBadge(g, h);
+      // (above the chest, over the lantern's pole: the chest itself stays in sight)
+      this.badge(title, h.x + 0.5, h.y - 1.05, '#e8d8a8');
+      this.badge(line, h.x + 0.5, h.y - 0.6, '#cfc6b0');
     }
     // a lit road camp's fire: campfire barter with the campers
     if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && roadCamps(g).includes(this.hot as RoadCamp)) {
@@ -2725,6 +2739,53 @@ export class Renderer implements Host3D {
     if (kind === 'beacon') this.beaconLight(site, x, y);
     if (kind === 'lantern') this.lanternLight(site, x, y);
     this.omenLight(site, x, y);
+  }
+
+  /** Quests Q4: a hidden thing once it shows (the Sunk Chest at night): its sprite (a voxel model in 3D) and a glint. */
+  private drawHidden(h: HiddenSite) {
+    const spr = hiddenSprite(h.id, this.t);
+    if (!spr) return;
+    const cx = h.x + 0.5;
+    const by = h.y + 0.45;
+    this.hl = this.pick.kind === 'gather' && this.hot === h ? this.hlFor(h) : 0;
+    try {
+      this.drawSprite(spr, cx, by, 1, 1, undefined, HIDDEN_VOX);
+    } finally {
+      this.hl = 0;
+    }
+    // the hasp catches what light there is: a small, slow glint (it is night: the voxel model alone reads dark)
+    const pulse = 0.75 + Math.sin(this.t * 1.7 + h.x) * 0.25;
+    const [sx, sy] = this.worldToScreen(cx + 0.02, by - 0.1, 0.25);
+    this.glows.push({ x: sx, y: sy, r: this.scale * 0.55 * pulse, rgb: '240,210,130', k: 0.35 + 0.35 * this.night });
+  }
+
+  /** Quests Q4: the dark, bubbling mud a hidden thing lies in (a ground mark: feet and the chest cover it). */
+  private hiddenGround(ctx: CanvasRenderingContext2D, s: number, x: number, y: number) {
+    const [sx, sy] = this.worldToScreen(x, y);
+    const rx = s * 0.55;
+    const ry = this.decalMode ? this.groundRy(x, y, sy, 0.42) : s * 0.42 * 0.46;
+    ctx.save();
+    ctx.fillStyle = 'rgba(26,24,16,0.55)';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(40,38,24,0.6)';
+    ctx.beginPath();
+    ctx.ellipse(sx - rx * 0.15, sy - ry * 0.1, rx * 0.6, ry * 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // bubbles rise and burst, three at a time
+    for (let i = 0; i < 3; i++) {
+      const ph = (this.t * 0.5 + i / 3 + x * 0.17) % 1;
+      const bx = sx + Math.sin(i * 2.3 + x) * rx * 0.45;
+      const byy = sy + Math.cos(i * 1.7 + y) * ry * 0.4;
+      const r = Math.max(1, s * 0.05 * (0.4 + ph));
+      ctx.strokeStyle = `rgba(150,160,120,${0.7 * (1 - ph)})`;
+      ctx.lineWidth = Math.max(1, s * 0.015);
+      ctx.beginPath();
+      ctx.ellipse(bx, byy, r, r * 0.6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /** The Stilt Lantern once lit: a small green-gold light at its crook (a real light in 3D), stronger at night. */

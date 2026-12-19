@@ -9,7 +9,7 @@ import { BASE, MAT } from '../src/data/items';
 import { WORLD_BOSS } from '../src/data/worldbosses';
 import { DELVE_BIOMES } from '../src/game/dungeon';
 import { MONSTER, ZONES } from '../src/data/monsters';
-import { PLACE } from '../src/data/places';
+import { HIDDEN_DEF, PLACE } from '../src/data/places';
 import { OUTPOSTS, OUTPOST_ID } from '../src/data/outpost';
 import { SEASONS } from '../src/data/seasons';
 import { CHAT_PLACES } from '../src/ui/chatplaces';
@@ -32,7 +32,7 @@ function idKnown(kind: ActKind, id: string): boolean {
     case 'boss': return !!WORLD_BOSS[id];
     case 'use': return !!PLACE[id] || stationIds.has(id) || id === 'roadcamp';
     case 'camp': return /^camp_\d+$/.test(id);
-    case 'search': return id === 'ruin';
+    case 'search': return id === 'ruin' || !!HIDDEN_DEF[id];
     case 'party': return ['join', 'mate', 'roadcamp'].includes(id);
     case 'delve': return DELVE_BIOMES.some((b) => b.id === id);
     case 'enchant': return ['temper', 'reforge', 'inscribe', 'ascend'].includes(id);
@@ -294,6 +294,20 @@ describe('steps waiting on something not built yet (skipped on purpose)', () => 
       });
     }
     expect(wrong).toEqual([]);
+  });
+  it('Q4 landed: no step waits any more, and a search for a hidden thing asks for it by its host place', () => {
+    expect(pendingSteps).toEqual([]);
+    for (const d of QUESTS)
+      for (const st of d.steps)
+        for (const c of leaves(st.goal)) {
+          if (!('act' in c) || c.act !== 'search' || !c.id || !HIDDEN_DEF[c.id]) continue;
+          const host = HIDDEN_DEF[c.id].host;
+          // the step stands the player by the host, and its words name the host as the map shows it
+          expect(st.where?.site, `${d.id} ${c.id}`).toBe(host);
+          expect(norm(st.text).includes(bare(PLACE[host].name)), `${d.id}: "${st.text}" names ${PLACE[host].name}`).toBe(true);
+          if (st.miss?.place) expect(norm(st.miss.place).includes(bare(PLACE[host].name)), `${d.id} miss.place`).toBe(true);
+          expect(d.sites ?? [], `${d.id} needs its host to exist`).toContain(host);
+        }
   });
 });
 

@@ -377,7 +377,6 @@ export const QUESTS: QuestDef[] = [
           place: 'Wrong mud. The chest sank under the Stilt Lantern\'s own stilts.',
         },
         mark: { spot: 'mf_lantern' },
-        hook: ['q4'],
       },
     ],
     reward: { gold: 450, chest: true, keepsake: 'Palisade Nail', title: 'Stakewright' },

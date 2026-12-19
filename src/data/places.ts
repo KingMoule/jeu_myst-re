@@ -535,3 +535,50 @@ export const PLACE_DEEDS: Record<string, string> = {
   ww_harp: 'Listened to the Windharp.',
   mf_lantern: 'Trimmed the Stilt Lantern.',
 };
+
+/**
+ * Quests Q4: hidden things. Not places: nothing in the realm shows them, and they are not listed with the places
+ * (World.places), so nothing that walks the places (adventurers' visits, road campsites, the maps, the chat) meets
+ * them. Each lies by its host place's piece, on open ground (it stands on no tile: the ground stays walkable and no
+ * path changes), and only a player whose quest step searches for it (a `search` act on its id) sees it and can search
+ * it. Solo world gen places them last (step 29, no stream); a Realm 2.0 chunk after its places (content.ts step 21).
+ * Ids are content ids: never rename one once released.
+ */
+export interface HiddenDef {
+  id: string;
+  /** What it is called once it shows (the hover, the Questbook's words). */
+  name: string;
+  /** The place whose piece it lies by (a PLACES id). */
+  host: string;
+  /** The hover by day (`dark`, while it keeps out of sight) and once it shows (`shown`): [title, line]. */
+  dark: [string, string];
+  shown: [string, string];
+  /** When it shows (the wall-clock day parts); always when absent. */
+  parts?: readonly ('Dawn' | 'Day' | 'Dusk' | 'Night')[];
+  /** Said once it is opened (system chat). */
+  opened: string;
+}
+
+export const HIDDEN: HiddenDef[] = [
+  {
+    id: 'mf_sunkchest',
+    name: 'The Sunk Chest',
+    host: 'mf_lantern',
+    dark: ['Dark mud', 'Bubbles rise under the stilts. Click to feel about'],
+    shown: ['The Sunk Chest', 'A lid shows in the mud. Click to haul it up'],
+    parts: ['Night'],
+    opened:
+      "You haul the chest up out of the mud by its rope handle. The lid gives with a sigh of black water. Inside, wrapped in oilcloth, lies a square iron nail as long as your hand, the old palisade's brand struck into its head.",
+  },
+];
+export const HIDDEN_DEF: Record<string, HiddenDef> = Object.fromEntries(HIDDEN.map((h) => [h.id, h]));
+
+/** Where a hidden thing lies by its host's piece, in order: the first open tile is its spot (at the foot, then aside). */
+export const HIDDEN_AT: readonly (readonly [number, number])[] = [
+  [0, 1], [1, 1], [-1, 1], [1, 0], [-1, 0], [0, 2], [1, 2], [-1, 2],
+];
+/** The spot of a hidden thing by its host at (hx, hy): the first of HIDDEN_AT where `open` holds, or null. No rng. */
+export function hiddenSpot(hx: number, hy: number, open: (x: number, y: number) => boolean): [number, number] | null {
+  for (const [dx, dy] of HIDDEN_AT) if (open(hx + dx, hy + dy)) return [hx + dx, hy + dy];
+  return null;
+}

@@ -16,7 +16,7 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type Stats } from './state';
-import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type PlaceSite, type Station, type Warren } from './world';
+import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
 import { markExplored } from './realm/explored';
@@ -44,7 +44,7 @@ import { seedStock } from './farming';
 import { tendWarren } from './trapping';
 import { SPLIT_GEAR, aloft, ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, biteMul, burrowed, darting, dropBoulder, holdOff, initBehavior, inHurlLane, inLeapMark, leaping, moveMul, rootRadius, skyLift, splitApart } from './behaviors';
 import { campTick, initCamps, onCampDeath, pruneCampTimers, sleepCamps } from './camps';
-import { PLACE_REACH, onPlaceFoeDeath, placeAt, placesTick, usePlace } from './places';
+import { HIDDEN_REACH, PLACE_REACH, hiddenAt, onPlaceFoeDeath, placeAt, placesTick, searchHidden, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
@@ -377,6 +377,7 @@ export type PlayerAction =
   | { type: 'snare'; warren: Warren }
   | { type: 'ruin'; ruin: number }
   | { type: 'place'; site: PlaceSite }
+  | { type: 'hidden'; site: HiddenSite }
   | { type: 'barter'; site: number }
   | null;
 
@@ -1117,6 +1118,20 @@ export class Game {
       }
       return true;
     }
+    // a hidden thing a quest step is looking for? (Q4: the Sunk Chest; nobody else sees it)
+    const hd = hiddenAt(this, tx, ty);
+    if (hd) {
+      this.action = { type: 'hidden', site: hd };
+      if (dist(this.p.x, this.p.y, hd.x + 0.5, hd.y + 0.5) <= HIDDEN_REACH) this.path = [];
+      else if (!this.walkTo(hd.x, hd.y)) {
+        const ap = this.world.approachTile(hd.x, hd.y, this.p.x, this.p.y);
+        if (!(ap && this.walkTo(ap[0], ap[1]))) {
+          this.toast("Can't reach that.", '#ff8080');
+          this.action = null;
+        }
+      }
+      return true;
+    }
     // a Greenwood place? (the lookout, the cairn, a hollow stump, a wallow)
     const pl = placeAt(this, tx, ty);
     if (pl) {
@@ -1854,6 +1869,12 @@ export class Game {
           this.action = null;
           const used = usePlace(this, a.site);
           if (used !== 'far' && used !== 'none') this.act('use', a.site.id);
+        }
+        break;
+      case 'hidden':
+        if (!this.path.length) {
+          this.action = null;
+          searchHidden(this, a.site);
         }
         break;
       case 'barter':

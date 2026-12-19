@@ -21,7 +21,7 @@ import { REALM2_BEACONS, REALM2_REGIONS, REALM2_WORKS } from '../../data/realm2'
 import { registerGameWorld, type RealmConfig } from '../realm';
 import { memoryOnly, newGame } from '../save';
 import type { GameState } from '../state';
-import type { Camp, CroftSite, Decor, GatherNode, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from '../world';
+import type { Camp, CroftSite, Decor, GatherNode, HiddenSite, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from '../world';
 import type { Band, GameWorld, GuideSign, RealmSiteInfo } from '../worldlike';
 import { BigWorld, realm2Realm } from './bigworld';
 import { CHUNK, DECOR_KINDS } from './chunk';
@@ -78,6 +78,8 @@ export class RealmGameWorld implements GameWorld {
   readonly ruins: LandmarkSite[] = [];
   /** The places of the awake chunks (rebuilt as the ring moves, like the nodes). */
   readonly places: PlaceSite[] = [];
+  /** Quests Q4: the hidden things of the awake chunks (by their host places; rebuilt with the places). */
+  readonly hidden: HiddenSite[] = [];
   readonly outpost: OutpostSite | null = null;
   readonly outposts: OutpostSite[] = [];
   readonly croft: CroftSite | null = null;
@@ -436,6 +438,7 @@ export class RealmGameWorld implements GameWorld {
     this.nodes.length = 0;
     this.decor.length = 0;
     this.places.length = 0;
+    this.hidden.length = 0;
     this.awakeCampList = [];
     const signs: GuideSign[] = [];
     for (const id of [...this.awakeNow.keys()].sort((a, b) => a - b)) {
@@ -474,6 +477,10 @@ export class RealmGameWorld implements GameWorld {
         this.decor.push({ x: s.x, y: s.y, kind: def.kind });
         return;
       }
+      case 'hidden':
+        // Quests Q4: no piece, no decor (it stands on no tile); only a quest step searching for it shows it
+        if (s.ref) this.hidden.push({ id: s.id, x: s.x, y: s.y, host: s.ref });
+        return;
       case 'cairn':
         if (!piece) return;
         this.places.push({ id: REALM_PLACE_PREFIX + s.id, x: s.x, y: s.y, as: 'gw_cairn', name: `${this.big.plan.regionName(s.region)} Cairn` });

@@ -2978,3 +2978,19 @@
 - simhash `--core` fdf3b886 and full dbe55701, both equal to main (no rng drawn without a running quest).
 - Tests: tests/questroles.test.ts (17: hooks, the deliberate hand-over, orphan Needs, vendor rule, road camp, roles, catch-up, save, C4/R1/R2/C1 end to end,
   the cairn counting when already spent today, the canonical book); questtext lint for roles, stand-ins, role lines and stale `q4` flags.
+
+## vNEXT — Quests Q4: the Sunk Chest (world-builder)
+- Hidden things (`HIDDEN` in data/places.ts, `World.hidden`): not places, so nothing that walks the places (visits,
+  road campsites, maps, chat) meets them. The Sunk Chest (`mf_sunkchest`) lies at the Stilt Lantern's foot: solo world
+  gen step 29 (no stream; the first open tile of `HIDDEN_AT` round the host, here straight below it: (79,159) by the
+  lantern at (79,158) on the live seed), standing on no tile, so no path, node, spawner or campsite moves; Realm 2.0
+  content step 21 puts it by the lantern's piece as a site of kind 'hidden' (the harness lists it; chunk 14,23 content
+  hash c6554d13 -> 2a9a7c7e, none of the 16 goldens).
+- Seen only by a player whose running quest's current step searches for it (C1's last step): by day a patch of dark,
+  bubbling mud ("Dark mud") whose click answers with the step's near-miss line; at Night the chest (`drawSprite`, a low
+  voxel model in 3D, a slow glint on its hasp) and "The Sunk Chest" on hover; a click walks there and opens it (the
+  `search` act), with a line in the chat. Set aside or done, it is gone again. C1 step 6's `hook: 'q4'` flag is off.
+- simhash `--core` fdf3b886 and full dbe55701, both equal to main; the solo world hash (realmconfig `TODAY`) unchanged.
+- Tests: tests/sunkchest.test.ts (8: data, placement on 5 seeds with the pathfinder, nothing moved, who sees it, day and
+  night, sprite, the realm chunk and the harness); questroles C1 now plays to the claim; questtext checks hidden ids and
+  that a search step stands by and names its host.
