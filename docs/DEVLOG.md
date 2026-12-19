@@ -2954,7 +2954,7 @@
   Tests: tests/questbook.test.ts (coexistence, badge, v1 fixture, no spoilers ahead, claim to journal, op routing);
   tests/server-realmops.test.ts (take, pin, claim and wear a title through the server; bad shapes refused).
 
-## vNEXT — Quests Q1b: the rest of the act bus, and roles (gameplay-programmer)
+## v0.192.0 — Quests Q1b: the rest of the act bus, and roles (gameplay-programmer)
 - Every `ActKind` now has its one-line hook: `contract` (requests, gear orders, the grand contract, Needs), `buy`/`sell`
   with the venue in `extra` (the order book through the settlement's trade callback, so resting orders filled later
   count too; `vendor`, `factor`, `barter`), `give` (Needs, gathering gifts, stand-ins), `party` (join, mate, a lit road

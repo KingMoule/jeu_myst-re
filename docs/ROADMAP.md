@@ -10,7 +10,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] Q1a engine core (gameplay-programmer) — v0.189.0: runner (`game/quests.ts`), act bus `Game.act` (kill, camp,
     gather incl. snares, craft/cook/brew, harvest, use: place, station, road camp fire), state checks, SAVE_VERSION 2 +
     v1 fixture, C4 data (draft text); gates hold: no book before goal `gear`, fixture loads, `simhash --core` equal.
-  - [x] Q1b more acts and roles (gameplay-programmer) — vNEXT: every act kind hooked (contract, buy/sell with venue,
+  - [x] Q1b more acts and roles (gameplay-programmer) — v0.192.0: every act kind hooked (contract, buy/sell with venue,
     give, party, caravan, lay, delve, enchant, carve, boss, search, eat, quaff, plant); `Cond.extra`; roles (RoleDef:
     hashed pick, reserved Need, reassign on death/leaving/10 min away, stand-in at their station with a "Hand over"
     card button); C4, R1, R2, C1 (to the Sunk Chest) headless. Open: mark the reserved Need on the board; when 'zone'
