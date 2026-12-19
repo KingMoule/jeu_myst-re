@@ -2131,7 +2131,7 @@
   with the shortage line, gold conservation, save round trip, old save without needs, malformed notices dropped.
 
 
-## vNEXT — 2026-12-19 — Polish: Sound 5, weather, market, far fights, the croft's song (sound-designer subagent)
+## v0.167.0 — 2026-12-19 — Polish: Sound 5, weather, market, far fights, the croft's song (sound-designer subagent)
 - New `src/audio/scene.ts` (pure rules: rain, wind, market, battle, croft, `IDLE_STOP`, `renderRain`), more in
   `hearing.ts` (zone, the Greyrun, the wind, the Trading Post's distance and busyness from its last 10 min of trade
   buckets and a festival, market fees since the last scan, camp/raid fighters engaged with a foe, tonight's croft
@@ -2147,7 +2147,7 @@
 - tests/sound5.test.ts (21). Simhash unchanged. `npm run shot`: no page errors, the Music row on desktop and phone.
 
 
-## vNEXT — 2026-12-19 — Polish: Labels 4, a clearer far view (local session, technical-artist subagent)
+## v0.167.0 — 2026-12-19 — Polish: Labels 4, a clearer far view (local session, technical-artist subagent)
 - Zoomed out, names, tags and health bars far from the player fade away while near ones stay crisp
   (`src/render/seethrough.ts`: crisp within 9 tiles, gone by 19 once the zoom is at 1.9 or less; the usual zoom keeps
   its old half-dim names and whole bars). The player, their party, their target, hovered units, bosses, elites, camp

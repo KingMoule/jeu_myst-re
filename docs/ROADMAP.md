@@ -332,7 +332,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   their anchor; shrink or hide names wider than a small roof at the furthest zoom-out; shot the outpost stations.
 - [x] Labels 3 (v0.156.1): the Contract Board model looks faded in 3D (the Workbench's fade in front of it?); maybe fade far-zoom
   labels by distance from the player instead of shrinking them.
-- [x] vNEXT — Labels 4: zoomed out, names, tags and bars far from the player fade away (party, target, hovered units
+- [x] v0.167.0 — Labels 4: zoomed out, names, tags and bars far from the player fade away (party, target, hovered units
   and named foes stay; eased, faded ones cost nothing); trees and palisades turn see-through only while they hide the
   feet of the player or their target (both views), houses also over the target's feet (3D). Town and delve walls (terrain
   blocks, 0.7 and 0.55 tiles tall) never cover the feet past the 0.3-tile rule, so they stay as they are.
@@ -484,7 +484,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   distance), boss slams boom where they land, crowds murmur, nearby adventurers have footsteps and speak in muffled
   syllables when they really chat, a plucked lute plays original folk phrases by the town hearth at night. Fix: the
   Sound toggle now also silences sounds already playing.
-- [x] vNEXT — Sound 5 (sound-designer): the Greyrun's drizzle on the roofs inside the walls (softer in the wilds) and
+- [x] v0.167.0 — Sound 5 (sound-designer): the Greyrun's drizzle on the roofs inside the walls (softer in the wilds) and
   drops from the eaves; the wind rising in the same gusts the trees and banners show (`windAt`; there are no clouds
   yet), the land's bed swelling with them; the Trading Post bustling as much as it really trades (its last 10 min of
   fills, more on a festival day) with calls, knocks and a clink per real fill; a camp crew's or a raid's fight heard
