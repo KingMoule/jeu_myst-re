@@ -25,6 +25,7 @@ import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
 import { tele, teleError } from './game/telemetry';
 import { browserEnv, connectServer } from './net/server';
 import { sendReportsTo } from './ui/report';
+import { arrivalNews, newsStore, pendingNews } from './ui/news';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const FIXED_DT = 1 / 30;
@@ -285,9 +286,19 @@ async function boot() {
   g.on('levelup', () => play('levelup'));
   g.on('gold', () => play('coin'));
 
-  // ---- "new age" notice when the build changed since this save last ran
-  const notice = versionNotice(g.s.lastVersion, APP_VERSION, fresh);
+  // ---- after an update: the teaser notes since the version this browser last saw, once the welcome back is read
+  // (never for a new character); a build with nothing to tell keeps the short "new age" banner
+  const store = newsStore();
+  const news = pendingNews(store, APP_VERSION, g.s.lastVersion, fresh);
+  const notice = news ? null : versionNotice(g.s.lastVersion, APP_VERSION, fresh);
   g.s.lastVersion = APP_VERSION;
+  if (news) {
+    const show = (): void => {
+      if (document.querySelector('.modal-back')) setTimeout(show, 700);
+      else arrivalNews((h, b, c) => ui.modal(h, b, c), news, store, APP_VERSION);
+    };
+    setTimeout(show, 900);
+  }
   if (notice) {
     const el = document.createElement('div');
     el.className = 'age-banner';

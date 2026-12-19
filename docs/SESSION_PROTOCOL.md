@@ -119,7 +119,10 @@ squash-merged), so other sessions' guards see you are alive.
 For each finished item:
 1. Rebase its branch on the latest `origin/main`; resolve conflicts.
 2. Bump `version` in package.json (minor for features, patch for fixes), append a dated docs/DEVLOG.md entry, update
-   docs/ROADMAP.md (check off, add new ideas).
+   docs/ROADMAP.md (check off, add new ideas). Add 0-2 teaser lines to `src/data/news.ts` for the new version (rules
+   at its top: hint at the kind and the area of the change, never mechanics, numbers or names; at most 90 characters;
+   tech-only releases get the generic line or nothing), and replace `v: 'vNEXT'` there with the bare version (`v: '0.161.0'`, no "v"). The owner
+   reads these in the game after an update: they are the only window into development they want.
 3. `npm test && npm run build` must pass. Economy or sim touched: run the diag and sanity-check prices and gold flows.
 4. Commit (message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`), push, `gh pr create` with a
    short generic title (e.g. `v0.5.0: new content`), wait for checks, `gh pr merge --squash --delete-branch`.

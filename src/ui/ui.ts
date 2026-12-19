@@ -1,4 +1,5 @@
 import { ProfilePanel } from './profile';
+import { latestNews, newsPanel } from './news';
 import { UI_SCALES, applyUiScale, uiScale, uiScaleLabel } from './uiscale';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
 import { EnchantPanel } from './enchant';
@@ -266,10 +267,11 @@ export class UI {
       any = true;
       $('#bigmap').classList.remove('open');
     }
-    const m = document.querySelector('.modal-back');
+    const m = document.querySelector('.modal-back') as (HTMLElement & { onClose?: () => void }) | null;
     if (m) {
       any = true;
-      m.remove();
+      if (m.onClose) m.onClose();
+      else m.remove();
     }
     this.stationKind = null;
     this.hideTip();
@@ -1685,12 +1687,20 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ modals
-  modal(html: string, bind?: (el: HTMLElement, close: () => void) => void) {
-    const back = document.createElement('div');
+  /** `onClose` runs once however the dialog goes: its own buttons, Esc, or `closeAll`. */
+  modal(html: string, bind?: (el: HTMLElement, close: () => void) => void, onClose?: () => void) {
+    const back = document.createElement('div') as HTMLDivElement & { onClose?: () => void };
     back.className = 'modal-back';
     back.innerHTML = `<div class="modal frame">${html}</div>`;
     document.body.appendChild(back);
-    const close = () => back.remove();
+    let closed = false;
+    const close = () => {
+      back.remove();
+      if (closed) return;
+      closed = true;
+      onClose?.();
+    };
+    back.onClose = close;
     back.addEventListener('keydown', (e) => e.stopPropagation());
     bind?.(back.querySelector('.modal')!, close);
     return close;
@@ -1789,7 +1799,7 @@ export class UI {
       <p><label>Interface size <select id="uiscale">${UI_SCALES.map((s) => `<option value="${s}" ${(g.s.settings.uiScale ?? 0) === s ? 'selected' : ''}>${uiScaleLabel(s, window.innerWidth, window.innerHeight)}</option>`).join('')}</select></label></p>
       <p class="dim">Your progress saves automatically every 20 seconds. You can copy a backup code to keep it safe or move to another browser.</p>
       <div class="row"><button id="exp">Copy backup code</button><button id="imp">Restore from code…</button></div>
-      <p class="dim" style="margin-top:14px">Game version ${__APP_VERSION__} · <button id="report">Report a bug or give feedback…</button></p>
+      <p class="dim" style="margin-top:14px">Game version ${__APP_VERSION__} · <button id="news">What's new</button> <button id="report">Report a bug or give feedback…</button></p>
       <div class="row"><button id="wipe" class="danger">Delete character…</button><span class="spacer"></span><button class="primary" data-ok>Close</button></div>`,
       (m, close) => {
         ($('[data-ok]', m) as HTMLElement).onclick = close;
@@ -1810,8 +1820,14 @@ export class UI {
         ($('#imp', m) as HTMLElement).onclick = () => (close(), this.emit('import'));
         ($('#wipe', m) as HTMLElement).onclick = () => (close(), this.emit('wipe'));
         ($('#report', m) as HTMLElement).onclick = () => (close(), reportModal((h, b) => this.modal(h, b), g, __APP_VERSION__));
+        ($('#news', m) as HTMLElement).onclick = () => (close(), this.whatsNew());
       },
     );
+  }
+
+  /** The latest teaser notes, again (Settings). */
+  whatsNew() {
+    newsPanel((h, b, c) => this.modal(h, b, c), { title: "What's new", sub: 'lately in the realm', lines: latestNews(__APP_VERSION__), version: __APP_VERSION__, button: 'Close' });
   }
 
   private handlers: Record<string, () => void> = {};
