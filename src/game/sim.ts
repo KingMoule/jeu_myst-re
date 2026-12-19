@@ -2129,7 +2129,9 @@ export class Sim {
       // (one in the pack, and only once their gear is worth mending out there: some wear on it already)
       if (cl >= 15 && cl < 50 && a.gold > 500 && a.personality !== 'casual' && lowestDurFrac(a.gear) < 0.85) {
         let kit = kitFor(a.gear);
-        if (kit === 'kit_mend_3' && !bestAsk(m, kit)) kit = 'kit_mend_1';
+        // the masons' kit mends anything: taken when it is on the book for less than the one that suits them best
+        const k3 = bestAsk(m, 'kit_mend_3');
+        if (kit === 'kit_mend_3' ? !k3 : k3 && k3.price < (bestAsk(m, kit)?.price ?? Infinity)) kit = kit === 'kit_mend_3' ? 'kit_mend_1' : 'kit_mend_3';
         needs[kit] = 1;
       }
       // the Greenwood's young hunters keep a webmend salve for the long days among the nests (Monsters 6)
