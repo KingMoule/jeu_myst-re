@@ -64,3 +64,5 @@ Goals (owner priority → role):
   v0.182.0 (much more chat: deeds and partymates as causes; QA gate PASS), v0.183.0 (the retro's first pick: Economy 9
   vendor glut, vendor share of gold in ~55% -> ~33%). Shipped as one stacked PR after #329 to save CI time. Lesson:
   `git stash` is shared between worktrees (two builders popped each other's stash): builders must commit WIP instead.
+- 06:34 session (11:34 UTC, stand-up): squad ML4 working works (content, middle levels), Scale 4 phase 0 crowd LOD
+  (FPS), UI polish (phone Menu button, idle chat, jargon), QA hunt on v0.180-v0.183 + the chat7 flake.
