@@ -119,6 +119,10 @@ function sketchRegions(): Int8Array {
   return reg;
 }
 const SKETCH_REG = sketchRegions();
+/** The land (index into REALM2_REGIONS) a sketch cell stands for, markers resolved; -1 for sea, barriers and crossings. */
+export function sketchRegion(cx: number, cy: number): number {
+  return cx < 0 || cy < 0 || cx >= SK || cy >= SK ? -1 : SKETCH_REG[cy * SK + cx];
+}
 /** Sketch land cells (anything but sea) in the rows above each row: a CDF over rows. */
 const SKETCH_ROWS = (() => {
   const t = new Float64Array(SK + 1);

@@ -1,7 +1,9 @@
-// Dev-only: draw the Realm 2.0 plan (map2 R1.1) to a PNG to eyeball it: ground by biome with hill shading, the sea,
-// lakes, the Sallowrun and its streams, land borders (dark) and district borders (faint), roads (open solid, closed
-// dashed grey), hubs, crossings, beacon sites and pockets. Unwoven lands are hazed.
-// Run: npx vite-node scripts/realm2map.ts [seed] [out.png] [tiles per pixel]   (default 1337, shots/r11_realm2map.png, 2)
+// Dev-only: draw the Realm 2.0 map to a PNG to eyeball it. The plan (R1.1c, game/realm/plan.ts): the lands' looks with
+// hill shading, land borders (barriers dark and thick, featureless borders thin) and district borders (faint), roads
+// (open solid, trails dashed brown, closed dashed grey), hubs, crossings, beacon sites and pockets; unwoven lands hazed;
+// prints build timings (cold and cached) and road measures:
+//      npx vite-node scripts/realm2map.ts [--plan] [seed] [out.png] [tiles per pixel]   (default REALM2_SEED, shots/r11c_plan_<seed>.png, 2)
+//      add --crop x0,y0,size to draw only that square of tiles (for close looks).
 // Geography only (R1.1a, game/realm/geo.ts): hill shading, the sea by depth, lakes, rivers, marshes, biome colours,
 // snow; no lands, no roads:
 //      npx vite-node scripts/realm2map.ts --geo [seed] [out.png] [tiles per pixel]   (default shots/r11a_geo_<seed>.png)
@@ -14,9 +16,10 @@ import { mkdirSync, writeFileSync } from 'fs';
 import { dirname } from 'path';
 import { deflateSync } from 'zlib';
 import { realm2Geo, type GeoBiome, type RealmGeo } from '../src/game/realm/geo';
-import { realm2Lands, type LandBiome } from '../src/game/realm/lands';
+import { crossingFeature, realm2Lands, type LandBiome } from '../src/game/realm/lands';
 import { REALM2_SEED } from '../src/data/realm2';
-import { realm2Plan, type Biome } from '../src/game/realm/plan';
+import { realm2Plan, SLOPE_CAP, warmRealm2 } from '../src/game/realm/plan';
+import { densify, longestStraightRun } from '../tests/realm2shape';
 
 function writePng(out: string, img: Uint8Array, W: number, H: number): void {
   const crcT = new Uint32Array(256).map((_, n) => {
@@ -48,114 +51,170 @@ function writePng(out: string, img: Uint8Array, W: number, H: number): void {
   writeFileSync(out, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', new Uint8Array(0))]));
 }
 
-function planMap(): void {
-  const seed = Number(process.argv[2] ?? 1337);
-  const out = process.argv[3] ?? 'shots/r11_realm2map.png';
-  const K = Number(process.argv[4] ?? 2);
-  const plan = realm2Plan(seed);
-  const W = plan.mapW / K;
-  const img = new Uint8Array(W * W * 3);
-  const GROUND: Record<Biome, readonly number[]> = {
-    sea: [38, 72, 118],
-    lake: [64, 112, 160],
-    river: [58, 104, 170],
-    stream: [72, 122, 178],
-    beach: [214, 202, 152],
-    marsh: [104, 124, 86],
-    meadow: [148, 178, 98],
-    woods: [104, 150, 78],
-    forest: [62, 112, 60],
-    heath: [150, 138, 104],
-    ashland: [146, 124, 104],
-    emberwood: [112, 80, 62],
-    moor: [146, 146, 116],
-    snow: [232, 236, 242],
-    rock: [128, 122, 116],
-    chasm: [36, 28, 28],
-  };
-  const put = (x: number, y: number, c: readonly number[]) => {
-    if (x < 0 || y < 0 || x >= W || y >= W) return;
-    const i = (y * W + x) * 3;
-    img[i] = Math.max(0, Math.min(255, c[0]));
-    img[i + 1] = Math.max(0, Math.min(255, c[1]));
-    img[i + 2] = Math.max(0, Math.min(255, c[2]));
-  };
+/**
+ * The plan (R1.1c, game/realm/plan.ts) over the lands' looks: land borders (barriers dark and thick, featureless
+ * borders thinner), district borders faint, roads (open solid on a dark casing, trails dashed brown, closed dashed
+ * grey), hubs (starts white-ringed), crossings (yellow on a river, orange on a crest or scarp, pale on a land road, grey
+ * while closed), beacon sites (orange diamonds) and pockets (violet rings); unwoven lands hazed. Prints the build
+ * timings (cold and cached) and the road measures (rules bent, longest straight run, steepest stretch, fords).
+ */
+function planMap(args: string[]): void {
+  const crop = args.indexOf('--crop');
+  let cx = 0;
+  let cy = 0;
+  let span = 2048;
+  if (crop >= 0) {
+    [cx, cy, span] = args[crop + 1].split(',').map(Number);
+    args.splice(crop, 2);
+  }
+  const seed = Number(args[0] ?? REALM2_SEED);
+  const out = args[1] ?? `shots/r11c_plan_${seed}.png`;
+  const K = Number(args[2] ?? (crop >= 0 ? 1 : 2));
+  const cold = warmRealm2(seed);
   const t0 = performance.now();
-  const elev = new Float32Array(W * W);
-  const reg = new Int16Array(W * W);
+  const plan = realm2Plan(seed);
+  const cachedMs = performance.now() - t0;
+  const { img, W } = geoImage(plan.geo, cx, cy, span, K, (b, x, y) => plan.lands.landBiome(plan.regionAt(x, y), b, x, y));
+  const t1 = performance.now();
   const dis = new Int16Array(W * W);
-  for (let py = 0; py < W; py++)
-    for (let px = 0; px < W; px++) {
+  for (let py = 0; py < W; py++) for (let px = 0; px < W; px++) dis[py * W + px] = plan.districtAt(cx + px * K, cy + py * K);
+  const ds = plan.districts();
+  const regOf = (d: number) => (d < 0 ? -1 : ds[d].region);
+  const put = (px: number, py: number, c: readonly number[], a = 1) => {
+    if (px < 0 || py < 0 || px >= W || py >= W) return;
+    const k = (py * W + px) * 3;
+    for (let ch = 0; ch < 3; ch++) img[k + ch] = Math.max(0, Math.min(255, img[k + ch] * (1 - a) + c[ch] * a));
+  };
+  // unwoven lands under a haze
+  for (let k = 0; k < W * W; k++) {
+    const r = regOf(dis[k]);
+    if (r >= 0 && !plan.isWoven(r)) put(k % W, Math.floor(k / W), [214, 210, 200], 0.38);
+  }
+  // borders: barriers dark and thick, featureless land borders thinner, districts faint
+  for (let py = 0; py + 1 < W; py++)
+    for (let px = 0; px + 1 < W; px++) {
       const k = py * W + px;
-      elev[k] = plan.elevationAt(px * K, py * K);
-      reg[k] = plan.regionAt(px * K, py * K);
-      dis[k] = plan.districtAt(px * K, py * K);
-    }
-  for (let py = 0; py < W; py++)
-    for (let px = 0; px < W; px++) {
-      const k = py * W + px;
-      const x = px * K;
-      const y = py * K;
-      const b = plan.biomeAt(x, y);
-      let c = GROUND[b].slice();
-      if (b === 'sea') {
-        const depth = Math.min(1, -plan.landnessAt(x, y) / 160);
-        c = c.map((v, i) => v + [30, 40, 40][i] * (1 - depth));
-      } else if (b !== 'lake' && b !== 'river' && b !== 'stream') {
-        // hill shade (light from the north-west) and a touch of height
-        const e0 = elev[k];
-        const ex = elev[py * W + Math.min(W - 1, px + 1)] - elev[py * W + Math.max(0, px - 1)];
-        const ey = elev[Math.min(W - 1, py + 1) * W + px] - elev[Math.max(0, py - 1) * W + px];
-        const shade = Math.max(0.5, Math.min(1.35, 1 + (ex + ey) * (60 / K)));
-        c = c.map((v) => v * shade * (0.85 + 0.3 * Math.min(1, Math.max(0, e0))));
-      }
-      if (reg[k] >= 0 && !plan.isWoven(reg[k])) c = c.map((v) => v * 0.55 + 105);
-      put(px, py, c);
-    }
-  // borders: lands dark and thick, districts faint
-  for (let py = 1; py + 1 < W; py++)
-    for (let px = 1; px + 1 < W; px++) {
-      const k = py * W + px;
-      if (reg[k] < 0) continue;
-      const ns = [k + 1, k + W, k - 1, k - W];
-      if (ns.some((n) => reg[n] >= 0 && reg[n] !== reg[k])) put(px, py, [24, 20, 18]);
-      else if (ns.some((n) => dis[n] >= 0 && dis[n] !== dis[k])) {
-        const i = k * 3;
-        put(px, py, [img[i] * 0.78, img[i + 1] * 0.78, img[i + 2] * 0.78]);
+      if (dis[k] < 0) continue;
+      const a = regOf(dis[k]);
+      for (const n of [k + 1, k + W]) {
+        if (dis[n] < 0 || dis[n] === dis[k]) continue;
+        const b = regOf(dis[n]);
+        if (a === b) put(px, py, [250, 244, 226], 0.35);
+        else if (plan.barrierBetween(a, b)) {
+          put(px, py, [18, 14, 12], 0.95);
+          put(px + 1, py, [18, 14, 12], 0.6);
+          put(px, py + 1, [18, 14, 12], 0.6);
+        } else put(px, py, [40, 30, 24], 0.7);
       }
     }
-  const line = (x0: number, y0: number, x1: number, y1: number, c: readonly number[], w = 0, dash = 0) => {
+  const seg = (x0: number, y0: number, x1: number, y1: number, c: readonly number[], w: number, dash = 0, a = 1) => {
     const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / K));
     for (let i = 0; i <= n; i++) {
       if (dash && Math.floor(i / dash) % 2) continue;
-      const x = Math.round((x0 + ((x1 - x0) * i) / n) / K);
-      const y = Math.round((y0 + ((y1 - y0) * i) / n) / K);
-      for (let dy = -w; dy <= w; dy++) for (let dx = -w; dx <= w; dx++) put(x + dx, y + dy, c);
+      const x = Math.round((x0 + ((x1 - x0) * i) / n - cx) / K);
+      const y = Math.round((y0 + ((y1 - y0) * i) / n - cy) / K);
+      for (let dy = -w; dy <= w; dy++) for (let dx = -w; dx <= w; dx++) put(x + dx, y + dy, c, a);
     }
   };
   const { nodes, edges } = plan.routes();
-  for (const e of edges)
-    for (let i = 0; i + 1 < e.points.length; i++) {
-      const [a, b] = [e.points[i], e.points[i + 1]];
-      if (!e.open) line(a[0], a[1], b[0], b[1], [168, 162, 150], 0, 3);
-      else if (e.kind === 'trail') line(a[0], a[1], b[0], b[1], [96, 70, 44], 0, 2);
-      else line(a[0], a[1], b[0], b[1], [232, 214, 160], 0);
+  const wide = Math.max(1, Math.round(2 / K));
+  for (const pass of [0, 1])
+    for (const e of edges) {
+      const trail = e.kind === 'trail';
+      for (let i = 0; i + 1 < e.points.length; i++) {
+        const [p, q] = [e.points[i], e.points[i + 1]];
+        if (!e.open) {
+          if (pass) seg(p[0], p[1], q[0], q[1], [190, 184, 172], 0, 3);
+        } else if (trail) {
+          if (pass) seg(p[0], p[1], q[0], q[1], [92, 60, 34], 0, 2);
+        } else if (!pass) seg(p[0], p[1], q[0], q[1], [44, 32, 22], wide, 0, 0.75);
+        else seg(p[0], p[1], q[0], q[1], [246, 228, 172], wide - 1);
+      }
     }
   const dot = (x: number, y: number, r: number, c: readonly number[]) => {
-    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + 1) put(Math.round(x / K) + dx, Math.round(y / K) + dy, c);
+    const qx = Math.round((x - cx) / K);
+    const qy = Math.round((y - cy) / K);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + 1) put(qx + dx, qy + dy, c);
   };
+  const diamond = (x: number, y: number, r: number, c: readonly number[]) => {
+    const qx = Math.round((x - cx) / K);
+    const qy = Math.round((y - cy) / K);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dy) <= r) put(qx + dx, qy + dy, c);
+  };
+  const ring = (x: number, y: number, r: number, c: readonly number[]) => {
+    const qx = Math.round((x - cx) / K);
+    const qy = Math.round((y - cy) / K);
+    for (let dy = -r - 1; dy <= r + 1; dy++)
+      for (let dx = -r - 1; dx <= r + 1; dx++) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= (r + 1) * (r + 1) && d2 >= (r - 1) * (r - 1)) put(qx + dx, qy + dy, c, 0.85);
+      }
+  };
+  for (const n of nodes)
+    if (n.kind === 'pocket') {
+      const p = ds.find((d) => d.id === n.id)!;
+      ring(n.x, n.y, Math.max(3, Math.round(Math.sqrt(p.areaTiles / 3.14159) / K)), [214, 80, 220]);
+    }
   for (const n of nodes) {
-    if (n.kind === 'hub') dot(n.x, n.y, 6, [20, 16, 14]), dot(n.x, n.y, 4, n.open ? [236, 60, 48] : [150, 120, 120]);
-    else if (n.kind === 'crossing') dot(n.x, n.y, 4, [20, 16, 14]), dot(n.x, n.y, 2, n.open ? [255, 224, 64] : [120, 120, 120]);
-    else if (n.kind === 'beacon') dot(n.x, n.y, 3, [255, 136, 24]);
-    else if (n.kind === 'pocket') dot(n.x, n.y, 3, [196, 70, 200]);
+    if (n.kind === 'beacon') diamond(n.x, n.y, 5, [20, 16, 14]), diamond(n.x, n.y, 3, n.open ? [255, 120, 24] : [150, 120, 100]);
+    else if (n.kind === 'crossing') {
+      const f = crossingFeature(n.id);
+      dot(n.x, n.y, 5, [20, 16, 14]);
+      dot(n.x, n.y, 3, !n.open ? [150, 150, 150] : f === 'none' ? [236, 222, 190] : f === 'river' ? [255, 224, 64] : [255, 150, 40]);
+    }
   }
-  const drawMs = performance.now() - t0;
+  for (const h of plan.hubs()) {
+    dot(h.x, h.y, h.start ? 9 : 7, [20, 16, 14]);
+    dot(h.x, h.y, h.start ? 7 : 5, h.start ? [255, 255, 255] : h.woven ? [236, 60, 48] : [160, 120, 120]);
+    if (h.start) dot(h.x, h.y, 4, [236, 60, 48]);
+  }
+  const big = Math.max(2, Math.round(6 / K));
+  for (const l of plan.lands.lands()) textAt(put, l.x - cx, l.y - cy, K, l.id, big, [255, 250, 236]);
   writePng(out, img, W, W);
+  // the road measures
+  let worst = { len: 0, at: '' };
+  let steep = { s: 0, at: '' };
+  let above = 0;
+  let total = 0;
+  let fords = 0;
+  for (const e of edges) {
+    total += e.len;
+    fords += e.fords.length;
+    const run = longestStraightRun(densify(e.points, 1), 1, 3);
+    if (run.len > worst.len) worst = { len: run.len, at: `${e.a}-${e.b} ${run.x0.toFixed(0)},${run.y0.toFixed(0)}` };
+    const pts = densify(e.points, 8);
+    for (let i = 2; i < pts.length; i += 2) {
+      const d = Math.sqrt((pts[i] - pts[i - 2]) * (pts[i] - pts[i - 2]) + (pts[i + 1] - pts[i - 1]) * (pts[i + 1] - pts[i - 1]));
+      if (d < 4) continue;
+      const s = Math.abs(plan.core.bilEl(pts[i], pts[i + 1]) - plan.core.bilEl(pts[i - 2], pts[i - 1])) / d;
+      if (s > SLOPE_CAP) above += d;
+      if (s > steep.s) steep = { s, at: `${e.a}-${e.b} ${pts[i].toFixed(0)},${pts[i + 1].toFixed(0)}` };
+    }
+  }
+  const min = (a: string, b: string) => (plan.travelTime(a, b) / 60).toFixed(1);
   console.log(
-    `seed ${seed}: plan ${plan.buildMs.toFixed(1)} ms, ${nodes.length} nodes, ${edges.length} edges, ${plan.streams().length} streams; ` +
-      `${W}x${W} drawn in ${drawMs.toFixed(0)} ms -> ${out}`,
+    `seed ${seed}: cold build ${cold.totalMs.toFixed(0)} ms (geo ${cold.geoMs.toFixed(0)}, lands ${cold.landsMs.toFixed(0)}, roads and lookups ${cold.roadsMs.toFixed(0)})${cold.cached ? ' [was cached]' : ''}, ` +
+      `cached plan ${cachedMs.toFixed(2)} ms; drawn ${(performance.now() - t1).toFixed(0)} ms -> ${out}\n` +
+      `  ${nodes.length} nodes, ${edges.length} edges, ${total.toFixed(0)} tiles of road, ${fords} fords; roads by rules bent ${plan.core.relaxed.join('/')}\n` +
+      `  longest straight run ${worst.len.toFixed(0)} tiles (${worst.at}); steepest ${steep.s.toFixed(4)}/tile (${steep.at}), ${((100 * above) / total).toFixed(1)}% of road over the ${SLOPE_CAP} cap\n` +
+      `  minutes on foot: Brindlehollow to Hollin Cross ${min('brindlehollow', 'hollin_cross')}, to Scorchwell ${min('brindlehollow', 'scorchwell')}; ` +
+      `Sallowmere to Lampwright's Landing ${min('sallowmere', 'lampwrights_landing')}; Gullwick to Hollin Cross ${min('gullwick', 'hollin_cross')}`,
   );
+}
+
+/** Land letters (3 x 5 font, dark halo) at a tile position relative to the image's corner. */
+function textAt(put: (px: number, py: number, c: readonly number[], a?: number) => void, x: number, y: number, K: number, s: string, scale: number, c: readonly number[]): void {
+  const qx = Math.round(x / K) - Math.floor((s.length * 4 * scale) / 2);
+  const qy = Math.round(y / K) - Math.floor((5 * scale) / 2);
+  for (let n = 0; n < s.length; n++) {
+    const f = FONT[s[n]];
+    if (!f) continue;
+    for (let j = 0; j < 5; j++)
+      for (let i = 0; i < 3; i++)
+        if (f[j * 3 + i] === '1') for (let b = -1; b <= scale; b++) for (let a = -1; a <= scale; a++) put(qx + n * 4 * scale + i * scale + a, qy + j * scale + b, [16, 12, 10], 0.5);
+    for (let j = 0; j < 5; j++)
+      for (let i = 0; i < 3; i++) if (f[j * 3 + i] === '1') for (let b = 0; b < scale; b++) for (let a = 0; a < scale; a++) put(qx + n * 4 * scale + i * scale + a, qy + j * scale + b, c);
+  }
 }
 
 /** The geography drawn (hill shading, the sea by depth, lakes, rivers, biomes) on a square of tiles. */
@@ -429,4 +488,4 @@ function landsMap(args: string[]): void {
 const argv = process.argv.slice(2);
 if (argv[0] === '--geo') geoMap(argv.slice(1));
 else if (argv[0] === '--lands') landsMap(argv.slice(1));
-else planMap();
+else planMap(argv[0] === '--plan' ? argv.slice(1) : argv);
