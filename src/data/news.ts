@@ -23,6 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
+  { v: '0.186.0', lines: ['The chat now steps aside when the realm is quiet, and taps back in when someone calls.'] },
   { v: '0.185.0', lines: ['Builders by the brooks and the mire are asking for timber and iron, not just stone.'] },
   { v: '0.184.0', lines: ['A crowded market square is easier on the eyes, and on your machine.'] },
   { v: '0.183.0', lines: ['The town shopkeeper has grown wary of anyone emptying a whole cart at once.'] },

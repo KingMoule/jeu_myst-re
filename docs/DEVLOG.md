@@ -2523,3 +2523,11 @@
   real delivery; the player delivers at the Yard. Save: optional `works.fit`, sanitised. Simhash changes.
 - Diag: planks and bars at or under main's multiples, total gold ~5% lower; fieldstone blocks ~2x base (a second
   tier-1 sink). tests/workingworks.test.ts (6). QA gate PASS.
+
+## v0.186.0 — 2026-12-19 — Polish: quieter chat, clearer phone menu (ui-ux-designer subagent; UI rotation)
+- `src/ui/chatidle.ts`: after 14 s with nothing for the player, the chat fades to a light strip of the last lines (tabs
+  and input hidden), freeing the lower-left corner; hover, tap, Enter, focus or the player's own, guild and system
+  lines bring it back. Whispers and party lines from others keep it awake until seen; on phones a count badge on the
+  folded Chat button. tests/chatidle.test.ts (5).
+- The phone Menu button is a 96x48 labelled pill. The leaderboard stand reads "Realm Ledger" (id unchanged), so
+  "Board" means the Contract Board only. QA gate PASS after one fix (Enter from the game now opens an idle chat).
