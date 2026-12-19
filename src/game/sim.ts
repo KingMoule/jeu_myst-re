@@ -189,7 +189,8 @@ const NO_STOCK = new Set([...NO_ROLL].filter((id) => !STONE_IDS.includes(id)));
  * the above, and what came after (Monsters 6's pinions, silk and salve; Talismanry 2's fang and horn; Monsters 7's skin and
  * scute), so the realm's starting rolls stay as they were.
  */
-const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend', 'champion_fang', 'tyrant_horn', 'coil_skin', 'soot_scute']);
+// (ML2's mending kits too: added after the realm began, they start at base value and draw nothing)
+const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend', 'champion_fang', 'tyrant_horn', 'coil_skin', 'soot_scute', ...KIT_IDS]);
 const MAT_SEASONAL = MATERIALS.map((m) => SEASONAL_GOODS.has(m.id));
 /**
  * Every belief drifts a tenth of the way toward its market target (tradeAtPost). clampBelief is inlined with its bounds
@@ -2125,10 +2126,11 @@ export class Sim {
       if (cl >= 10 && a.gold > 400 && a.personality !== 'casual') needs[cl >= 20 && a.gold > 600 && bestAsk(m, 'hone_slate') ? 'hone_slate' : 'hone_field'] = 1;
       // ML2: the middle levels pack a mending kit for the long hunts (the smiths', tanners' and masons' steady buyer);
       // the kit that suits their gear, the masons' one only once a mason has some on the book
-      if (cl >= 15 && cl < 50 && a.gold > 300 && a.personality !== 'casual') {
+      // (one in the pack, and only once their gear is worth mending out there: some wear on it already)
+      if (cl >= 15 && cl < 50 && a.gold > 500 && a.personality !== 'casual' && lowestDurFrac(a.gear) < 0.85) {
         let kit = kitFor(a.gear);
         if (kit === 'kit_mend_3' && !bestAsk(m, kit)) kit = 'kit_mend_1';
-        needs[kit] = a.gold > 1200 ? 2 : 1;
+        needs[kit] = 1;
       }
       // the Greenwood's young hunters keep a webmend salve for the long days among the nests (Monsters 6)
       if (cl >= 6 && cl < 20 && a.gold > 150) needs.pot_webmend = 1;
