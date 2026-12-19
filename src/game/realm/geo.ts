@@ -129,7 +129,7 @@ const GNN = GN * GN;
 /** The coast never comes closer to the frame than this (tiles). */
 export const GEO_MARGIN = 80;
 /** Share of the frame that is land (the exact quantile of the continent field). */
-export const GEO_LAND_SHARE = 0.55;
+export const GEO_LAND_SHARE = 0.5;
 /** A river starts where this many grid nodes drain through (x 64 tiles: ~7,000 tiles of catchment). */
 const RIVER_ACC = 110;
 /** Lakes: basins deeper than LAKE_DEPTH over at least LAKE_MIN nodes; no deeper than LAKE_CAP (floors silt up). */
@@ -142,6 +142,15 @@ const ROCK_SHARE = 0.05;
 /** The equilibrium fall of a river per tile: SLOPE_K / sqrt(nodes drained) (+ a floor). */
 const SLOPE_K = 0.0105;
 const SLOPE_MIN = 0.00002;
+/** Plains roll by ROLL x their own tilt (capped at ROLL_TILT per tile) over ~130 tiles, so flat ground drains in curves. */
+const ROLL = 1.1;
+const ROLL_TILT = 0.0012;
+/** The great valley's bends: a sideways swing of up to about this many tiles. */
+const VALLEY_BEND = 110;
+/** Land this far (tiles) from every range gets a low ridge of its own. */
+const LOW_RIDGE_GAP = 330;
+/** The coast frays over up to about this many tiles at the tile level, however steep the land's edge. */
+const COAST_FRAY = 14;
 const SQRT2 = 1.4142135623730951;
 const DI = [1, -1, 0, 0, 1, 1, -1, -1];
 const DJ = [0, 0, 1, -1, 1, -1, 1, -1];
@@ -519,6 +528,8 @@ export class RealmGeo {
   private readonly slope = new Float64Array(GNN);
   /** 0 on smooth plains to 1 in rough hills and mountains: scales the tile-level detail. */
   private readonly rough = new Float64Array(GNN);
+  /** How slowly water crosses a flat at a node (1..4, a slow field): flats drain in curves, not grid lines. */
+  private readonly flatW = new Float64Array(GNN);
   /** Nodes in flood order (lowest water level first), land only. */
   private order: number[] = [];
   private readonly lakesList: GeoLake[] = [];
@@ -574,6 +585,31 @@ export class RealmGeo {
     const s3 = geoMix(this.seed, 4);
     const s4 = geoMix(this.seed, 5);
     const H = S / 2;
+    // off the frame's middle, with a sea margin of its own on each side (a wobbling line, not a ruled one): the
+    // continent sits in its sea rather than cropped to a square
+    const ro = new Rand(geoMix(this.seed, 7));
+    const sideBase = [150, 185, 240, 310];
+    for (let i = 3; i > 0; i--) {
+      const j = Math.floor(ro.next() * (i + 1));
+      [sideBase[i], sideBase[j]] = [sideBase[j], sideBase[i]];
+    }
+    // the centre leans toward the narrow sides (N, E, S, W bases)
+    const CX = H + 0.45 * (sideBase[1] - sideBase[3]) * -1 + (ro.next() - 0.5) * 60;
+    const CY = H + 0.45 * (sideBase[2] - sideBase[0]) * -1 + (ro.next() - 0.5) * 60;
+    const sS = geoMix(this.seed, 8);
+    // each side's margin swings along it (bights and swells several hundred tiles long; less toward the frame)
+    const swing = (t: number, k: number) => {
+      const v = fbm(t / 520, k, sS, 3);
+      return 200 * (v < 0 ? 0.4 * v : v);
+    };
+    const sideStart = (x: number, y: number): number => {
+      // the distance from the frame at which each side's sea begins to press, least over the four sides
+      const n = y - (sideBase[0] + swing(x, 1.5));
+      const e = S - x - (sideBase[1] + swing(y, 5.5));
+      const so = S - y - (sideBase[2] + swing(x, 9.5));
+      const w = x - (sideBase[3] + swing(y, 13.5));
+      return Math.min(n, e, so, w);
+    };
     // the masses. The continent's guide reaches toward the frame only at four capes (a shape between a circle and a
     // diamond, turned), so the corners stay open sea with diagonal coasts; one or two big islands lie across straits
     // in those corners. The warp and the noise below give them their outline; the guide is sized so the land share
@@ -586,8 +622,8 @@ export class RealmGeo {
     const sa = (0.42 * roy) / tl;
     const diamond = 0.26 + rng.next() * 0.12;
     const mainAt = (x: number, y: number) => {
-      const u = ((x - H) * ca + (y - H) * sa) / R;
-      const v = ((y - H) * ca - (x - H) * sa) / R;
+      const u = ((x - CX) * ca + (y - CY) * sa) / R;
+      const v = ((y - CY) * ca - (x - CX) * sa) / R;
       return (1 - (diamond * (Math.abs(u) + Math.abs(v)) + (1 - diamond) * Math.sqrt(u * u + v * v))) * R;
     };
     // the open corners: a long peninsula runs into one or two of them (bent, tapering, sometimes swelling), a big
@@ -692,10 +728,10 @@ export class RealmGeo {
       // the frame keeps its distance along a ragged line: where the land reaches it, a rugged coast of coves and
       // headlands rather than a straight one
       let fall = 0;
-      const e0 = Math.min(x, y, S - x, S - y);
-      if (e0 < 330) {
-        const edge = e0 + 34 * fbm(x / 420, y / 420, s2 + 3, 2) - 95 * ridged(x / 150, y / 150, s2 + 4, 3) + 40;
-        fall = edge < 200 ? ((200 - edge) * (200 - edge)) / 36 : 0;
+      const e0 = sideStart(x, y);
+      if (e0 < 130) {
+        const edge = e0 + 34 * fbm(x / 420, y / 420, s2 + 3, 2) - 95 * ridged(x / 150, y / 150, s2 + 4, 3) - 110 * ridged(x / 360, y / 360, s2 + 5, 2) + 60;
+        fall = edge < 0 ? (edge * edge) / 36 : 0;
       }
       p0[n] = p + nzA[n] - fall;
     }
@@ -710,6 +746,7 @@ export class RealmGeo {
     const neg: Chain[] = [];
     this.inlandSea(rng, land0, dist0, neg);
     this.gulfsAndCapes(rng, p0, land0, dist0, pos, neg);
+    this.bigBays(land0, dist0, neg, CX, CY);
     const [fwx, fwy] = lattice(16, 2, (x, y, o) => {
       o[0] = x + 34 * fbm(x / 170, y / 170, s4, 2);
       o[1] = y + 34 * fbm(x / 170 + 3.3, y / 170 + 8.1, s4, 2);
@@ -744,7 +781,7 @@ export class RealmGeo {
     this.islets(rng, dist0);
     for (let n = 0; n < GNN; n++) {
       const edge = Math.min(gx(n), gy(n), S - gx(n), S - gy(n));
-      if (this.landN[n] > edge - (GEO_MARGIN + 40)) this.landN[n] = edge - (GEO_MARGIN + 40);
+      if (this.landN[n] > edge - (GEO_MARGIN + 16)) this.landN[n] = edge - (GEO_MARGIN + 16);
     }
   }
 
@@ -844,6 +881,68 @@ export class RealmGeo {
         rs: [rb * 0.6, rb, rb * 0.55],
       });
       return;
+    }
+  }
+
+  /**
+   * A large bay cut into the south coast and another into the east coast (a long side otherwise reads as a ruled
+   * edge): from out at sea, inland while the land keeps deepening around it, wide at the mouth, narrowing inside.
+   */
+  private bigBays(land: Uint8Array, dist: Float64Array, neg: Chain[], cx: number, cy: number): void {
+    const rng = new Rand(geoMix(this.seed, 9));
+    for (const [ox, oy] of [
+      [0, 1],
+      [1, 0],
+    ]) {
+      // the outermost coast node across a band of the side, off its middle
+      const along = (rng.next() - 0.5) * 520;
+      const bx = cx + oy * along;
+      const by = cy + ox * along;
+      let best = -1;
+      let far = -Infinity;
+      for (let n = 0; n < GNN; n++) {
+        if (!land[n] || dist[n] >= G * 1.5) continue;
+        const x = gx(n);
+        const y = gy(n);
+        const off = ox ? y - by : x - bx;
+        if (off < -40 || off > 40) continue;
+        const out = ox ? x : y;
+        if (out > far) (far = out), (best = n);
+      }
+      if (best < 0) continue;
+      let h: [number, number] = [-ox, -oy];
+      let x = gx(best);
+      let y = gy(best);
+      const xs = [x + ox * 130, x];
+      const ys = [y + oy * 130, y];
+      const len = 340 + rng.next() * 160;
+      for (let st = 55; st <= len; st += 55) {
+        const t = (rng.next() - 0.5) * 0.55;
+        const c = Math.sqrt(1 - t * t);
+        const nx = h[0] * c - h[1] * t;
+        const ny = h[0] * t + h[1] * c;
+        const l = Math.sqrt(nx * nx + ny * ny);
+        h = [nx / l, ny / l];
+        const qx = x + h[0] * 55;
+        const qy = y + h[1] * 55;
+        const m = this.nodeAt(qx, qy);
+        if (!land[m] || dist[m] < Math.min(170, st * 0.5)) break;
+        x = qx;
+        y = qy;
+        xs.push(x);
+        ys.push(y);
+      }
+      if (xs.length < 5) continue;
+      const w0 = 120 + rng.next() * 60;
+      const bulge = 0.15 + rng.next() * 0.35;
+      neg.push({
+        xs,
+        ys,
+        rs: xs.map((_, i) => {
+          const t = i / (xs.length - 1);
+          return (w0 + (28 - w0) * t * t) * (1 + bulge * smooth01(1 - Math.abs(3 * t - 1.8)));
+        }),
+      });
     }
   }
 
@@ -1079,10 +1178,60 @@ export class RealmGeo {
       walk(x, y, rng.dir(), major ? 900 + rng.next() * 700 : 360 + rng.next() * 300, major ? 0.5 + rng.next() * 0.22 : 0.26 + rng.next() * 0.12, major ? 95 + rng.next() * 40 : 70, -1, major ? 0 : 1, made + 1);
       made++;
     }
+    // low ridges through the land farthest from every range (a long arm or a broad plain would else be one even
+    // green): along the way the land runs on longest from there
+    const rl = new Rand(geoMix(this.seed, 23));
+    // places already looked at count as served (a spine point that raises nothing)
+    const sx: number[] = [];
+    const sy: number[] = [];
+    for (let k = 0; k < 4; k++) {
+      const qx = px.concat(sx);
+      const qy = py.concat(sy);
+      const near = new Int32Array(GNN).fill(-1);
+      const best = new Float64Array(GNN).fill(Infinity);
+      qx.forEach((x, q) => {
+        const n = this.nodeAt(x, qy[q]);
+        const dx = gx(n) - x;
+        const dy = gy(n) - qy[q];
+        if (dx * dx + dy * dy < best[n]) (best[n] = dx * dx + dy * dy), (near[n] = q);
+      });
+      if (qx.length) nearestSources(near, best, qx, qy);
+      let far = -1;
+      let fd = LOW_RIDGE_GAP * LOW_RIDGE_GAP;
+      for (let n = 0; n < GNN; n++) if (this.coastD[n] >= 50 && best[n] > fd) (fd = best[n]), (far = n);
+      if (far < 0) break;
+      const x0 = gx(far);
+      const y0 = gy(far);
+      let bh: [number, number] = [1, 0];
+      let bl = -1;
+      for (let d = 0; d < 8; d++) {
+        const h: [number, number] = [DI[d] / (d < 4 ? 1 : SQRT2), DJ[d] / (d < 4 ? 1 : SQRT2)];
+        let run = 0;
+        for (const sg of [1, -1]) {
+          for (let st = 24; st <= 480; st += 24) {
+            const m = this.nodeAt(x0 + h[0] * st * sg, y0 + h[1] * st * sg);
+            if (this.coastD[m] < 30) break;
+            run += 24;
+          }
+        }
+        if (run > bl) (bl = run), (bh = h);
+      }
+      const before = px.length;
+      // too short to carry a ridge: served all the same, look elsewhere
+      if (bl >= 240) walk(x0, y0, bh, Math.min(760, bl + 60), 0.12 + rl.next() * 0.08, 48 + rl.next() * 18, -1, 2, 40 + k);
+      if (px.length === before) sx.push(x0), sy.push(y0);
+    }
     return { px, py, ph, pw };
   }
 
   private relief(): void {
+    {
+      const sF = geoMix(this.seed, 17);
+      const [fA] = lattice(16, 1, (x, y, o) => {
+        o[0] = fbm(x / 70, y / 70, sF, 2);
+      });
+      for (let n = 0; n < GNN; n++) this.flatW[n] = 1 + 3 * smooth01(0.5 + 1.6 * fA[n]);
+    }
     const rng = new Rand(geoMix(this.seed, 10));
     const { px, py, ph, pw } = this.spines(rng);
     const near = new Int32Array(GNN).fill(-1);
@@ -1147,7 +1296,39 @@ export class RealmGeo {
       }
       this.rough[n] = clamp01(0.15 + 0.85 * hilly * coastF + mt);
     }
+    this.rollPlains();
     this.greatValley(rng);
+  }
+
+  /**
+   * Gentle, even slopes (a coastal ramp, a plateau's tilt) drain in ruled lines on a grid: every node falls the same
+   * way, so streams run straight and side by side like a comb. Roll the ground in proportion to its own tilt (more
+   * on gentle ground, never enough to dam it): the fall line turns from place to place, so water winds across
+   * plains and plateaus and gullies branch.
+   */
+  private rollPlains(): void {
+    const sQ = geoMix(this.seed, 16);
+    const [qA, qB] = lattice(16, 2, (x, y, o) => {
+      o[0] = fbm(x / 130, y / 130, sQ, 3);
+      o[1] = fbm(x / 47, y / 47, sQ + 1, 2);
+    });
+    const base = Float64Array.from(this.el);
+    for (let n = 0; n < GNN; n++) {
+      if (this.landN[n] <= 0) continue;
+      const i = n % GN;
+      const j = (n / GN) | 0;
+      const at = (a: number, b: number) => {
+        if (a < 0 || b < 0 || a >= GN || b >= GN) return base[n];
+        const m = b * GN + a;
+        return this.landN[m] > 0 ? base[m] : base[n];
+      };
+      const ax = (at(i + 1, j) - at(i - 1, j)) / (2 * G);
+      const ay = (at(i, j + 1) - at(i, j - 1)) / (2 * G);
+      let t = Math.sqrt(ax * ax + ay * ay);
+      if (t > ROLL_TILT) t = ROLL_TILT;
+      this.el[n] += ROLL * t * (130 * qA[n] + 30 * qB[n]);
+      if (this.el[n] < 0.004) this.el[n] = 0.004;
+    }
   }
 
   /**
@@ -1210,13 +1391,15 @@ export class RealmGeo {
       if (!wcost) {
         wcost = new Float64Array(GNN).fill(Infinity);
         const sw = geoMix(this.seed, 21);
-        const [wn] = lattice(16, 1, (x, y, o) => {
+        const [wn, wm] = lattice(16, 2, (x, y, o) => {
           o[0] = noise(x / 260, y / 260, sw);
+          o[1] = fbm(x / 90, y / 90, sw + 1, 2);
         });
         for (let n = 0; n < GNN; n++) {
           if (this.landN[n] <= 0) continue;
           const e = this.el[n];
-          wcost[n] = 1.8 + 30 * e + 12 * e * e + 0.8 * wn[n] + (this.coastD[n] < 60 ? 8 : 0);
+          // a mid-scale term too, so the cheapest way over even ground bends instead of running down a grid line
+          wcost[n] = 1.8 + 30 * e + 12 * e * e + 0.8 * wn[n] + 1.4 * wm[n] + (this.coastD[n] < 60 ? 8 : 0);
         }
       }
       const path: number[] = [a];
@@ -1233,7 +1416,80 @@ export class RealmGeo {
       if (wind > bestWind) (bestWind = wind), (this.valleyPath = path);
       if (wind >= 1.6 || ++found >= 6) break;
     }
+    if (this.valleyPath.length) this.valleyPath = this.bendPath(this.valleyPath);
     if (this.valleyPath.length) this.cutValley(this.valleyPath);
+  }
+
+  /**
+   * A grid path's straight reaches swung into long bends: the path is smoothed into a line, swung sideways by slow
+   * noise along its length (none at its ends), and walked back onto the grid as a chain of touching nodes (loops cut
+   * out; any node that would leave the land keeps the old path's place).
+   */
+  private bendPath(path: number[]): number[] {
+    let pts: [number, number][] = path.map((n) => [gx(n), gy(n)]);
+    for (let it = 0; it < 3; it++) {
+      const np: [number, number][] = [pts[0]];
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [a, b] = [pts[i], pts[i + 1]];
+        if (i > 0) np.push([(3 * a[0] + b[0]) / 4, (3 * a[1] + b[1]) / 4]);
+        if (i + 2 < pts.length) np.push([(a[0] + 3 * b[0]) / 4, (a[1] + 3 * b[1]) / 4]);
+      }
+      np.push(pts[pts.length - 1]);
+      pts = np;
+    }
+    const m = pts.length;
+    const cum = new Float64Array(m);
+    for (let i = 1; i < m; i++) {
+      const dx = pts[i][0] - pts[i - 1][0];
+      const dy = pts[i][1] - pts[i - 1][1];
+      cum[i] = cum[i - 1] + Math.sqrt(dx * dx + dy * dy);
+    }
+    const L = cum[m - 1];
+    const sB = geoMix(this.seed, 22);
+    const out: [number, number][] = pts.map((p) => [p[0], p[1]]);
+    for (let i = 1; i + 1 < m; i++) {
+      const tx = pts[i + 1][0] - pts[i - 1][0];
+      const ty = pts[i + 1][1] - pts[i - 1][1];
+      const tl = Math.sqrt(tx * tx + ty * ty) || 1;
+      const taper = smooth01(cum[i] / 160) * smooth01((L - cum[i]) / 160);
+      const o = VALLEY_BEND * taper * (noise(cum[i] / 330, 0.5, sB) + 0.45 * noise(cum[i] / 130, 7.5, sB + 1));
+      const x = pts[i][0] + (-ty / tl) * o;
+      const y = pts[i][1] + (tx / tl) * o;
+      const k = this.nodeAt(x, y);
+      if (this.landN[k] > 0 && this.coastD[k] >= 40) out[i] = [x, y];
+    }
+    const chain: number[] = [];
+    const at = new Map<number, number>();
+    const add = (k: number) => {
+      if (chain.length && chain[chain.length - 1] === k) return;
+      const seen = at.get(k);
+      if (seen !== undefined) {
+        for (let q = seen + 1; q < chain.length; q++) at.delete(chain[q]);
+        chain.length = seen + 1;
+        return;
+      }
+      at.set(k, chain.length);
+      chain.push(k);
+    };
+    add(path[0]);
+    for (let i = 0; i + 1 < m; i++) {
+      const [ax, ay] = out[i];
+      const [bx, by] = out[i + 1];
+      const d = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+      const steps = Math.max(1, Math.ceil(d / (G / 3)));
+      for (let s = 1; s <= steps; s++) add(this.nodeAt(ax + ((bx - ax) * s) / steps, ay + ((by - ay) * s) / steps));
+    }
+    add(path[path.length - 1]);
+    // the walk can step corner to corner only through a touching node: fill a diagonal gap with its side node
+    for (let i = 0; i + 1 < chain.length; i++) {
+      const a = chain[i];
+      const b = chain[i + 1];
+      const di = Math.abs((a % GN) - (b % GN));
+      const dj = Math.abs(((a / GN) | 0) - ((b / GN) | 0));
+      if (di > 1 || dj > 1) return path;
+    }
+    for (const k of chain) if (this.landN[k] <= 0) return path;
+    return chain;
   }
 
   /** The cheapest way over land between two nodes, shunning heights (A* on the grid, step costs from `w`). */
@@ -1353,7 +1609,8 @@ export class RealmGeo {
         const n = j * GN + i;
         if (done[n]) continue;
         done[n] = 1;
-        this.fill[n] = Math.max(this.el[n], this.fill[c] + 1e-6);
+        // across a flat (a filled basin) the water takes a winding way: the step's rise varies slowly over the ground
+        this.fill[n] = Math.max(this.el[n], this.fill[c] + 1e-6 * this.flatW[n]);
         this.down[n] = c;
         pq.push(this.fill[n], n);
       }
@@ -1671,7 +1928,7 @@ export class RealmGeo {
         const ds = cum[i + 1] - cum[i - 1] || 1;
         const fall = (z[i - 1] - z[i + 1]) / ds;
         const flat = 1 - smooth01(fall / 0.0012);
-        const amp = Math.min(18, 4 + 1.4 * w[i]) * (0.5 + 0.5 * flat);
+        const amp = Math.min(30, 5 + 2.2 * w[i]) * (0.6 + 0.4 * flat);
         const taper = smooth01(cum[i] / 60) * smooth01((L - cum[i]) / 60);
         const o = amp * taper * (noise(cum[i] / 140, id * 1.37, sMe) + 0.6 * noise(cum[i] / 55, id * 2.71, sMe + 1) + 0.3 * noise(cum[i] / 20, id * 0.73, sMe + 2));
         out[i][0] += (-ty / tl) * o;
@@ -1825,7 +2082,10 @@ export class RealmGeo {
 
   /** How far inland a tile is (tiles, roughly): <= 0 is sea. Never land within GEO_MARGIN of the frame. */
   landnessAt(x: number, y: number): number {
-    const v = this.bil(this.landN, x, y) + 9 * noise(x / 26, y / 26, this.sDetail) + 3.5 * noise(x / 9, y / 9, this.sDetail + 1);
+    // read at a wandering point too: where the land falls off steeply (near the frame) the coast still frays
+    const wx = x + COAST_FRAY * noise(x / 34, y / 34, this.sDetail + 8);
+    const wy = y + COAST_FRAY * noise(x / 34, y / 34, this.sDetail + 9);
+    const v = this.bil(this.landN, wx, wy) + 9 * noise(x / 26, y / 26, this.sDetail) + 3.5 * noise(x / 9, y / 9, this.sDetail + 1);
     const edge = Math.min(x, y, S - 1 - x, S - 1 - y) - GEO_MARGIN - 8;
     return v < edge ? v : edge;
   }

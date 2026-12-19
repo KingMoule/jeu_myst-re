@@ -17,9 +17,30 @@ import {
   realm2Lands,
   type LandFeature,
 } from '../src/game/realm/lands';
+import { borderPoints, longestStraightRun, riverStraightness, seaMargins } from './realm2shape';
 
 const lands = realm2Lands(REALM2_SEED);
 const geo = lands.geo;
+/** No land border stretch longer than this (tiles) within a tile of a straight line. */
+const BORDER_STRAIGHT = 80;
+/** Each land's look: shares of its tiles (every 16 tiles) by LandBiome, water aside. */
+const looks = (() => {
+  const per = new Map<string, Map<string, number>>(REALM2_REGIONS.map((r) => [r.id, new Map()]));
+  for (let y = 4; y < 2048; y += 16)
+    for (let x = 4; x < 2048; x += 16) {
+      const r = lands.landAt(x, y);
+      if (r < 0) continue;
+      const b = lands.biomeAt(x, y);
+      if (b === 'lake' || b === 'river') continue;
+      const m = per.get(REALM2_REGIONS[r].id)!;
+      m.set(b, (m.get(b) ?? 0) + 1);
+    }
+  for (const m of per.values()) {
+    const all = [...m.values()].reduce((a, b) => a + b, 0);
+    for (const [k, v] of m) m.set(k, v / all);
+  }
+  return per;
+})();
 const G = 8;
 const GN = 257;
 const idx = (id: string) => REALM2_REGIONS.findIndex((r) => r.id === id);
@@ -92,6 +113,54 @@ describe('realm2 lands: shape', () => {
       const all = [...m.values()].reduce((a, b) => a + b, 0);
       expect(Math.max(...m.values()) / all, REALM2_REGIONS[r].id).toBeLessThanOrEqual(0.8);
     });
+    // and the land's own look
+    for (const [id, look] of looks) {
+      const top = Math.max(...look.values());
+      expect(top, `${id} look`).toBeLessThanOrEqual(0.8);
+    }
+  });
+
+  it('each land is nameable from the map: its own ground holds a good share of it', () => {
+    // map2 §2.3 grounds: the fens in reeds, marsh and bog, Briarholt in thickets, the Wrackline in salt flats and
+    // dunes, the ash lands in ash, cinders and slag, the snow lands in frost and snow, Gullwick in heath
+    const want: [string, string[], number][] = [
+      ['B', ['reeds', 'marsh'], 0.5],
+      ['C', ['heath'], 0.35],
+      ['D', ['bog', 'marsh'], 0.3],
+      ['E', ['thicket'], 0.2],
+      ['F', ['saltflat', 'dunes'], 0.25],
+      ['G', ['ash', 'cinder'], 0.6],
+      ['H', ['ash', 'frost', 'snow', 'rock'], 0.6],
+      ['I', ['moor', 'frost'], 0.4],
+      ['J', ['frost', 'snow'], 0.3],
+      ['K', ['slag'], 0.2],
+      ['L', ['frost', 'ash'], 0.4],
+    ];
+    for (const [id, kinds, min] of want) {
+      const look = looks.get(id)!;
+      const share = kinds.reduce((a, k) => a + (look.get(k) ?? 0), 0);
+      expect(share, `${id} ${kinds.join('+')}`).toBeGreaterThanOrEqual(min);
+    }
+    // and no two neighbours wear the same top kind of ground
+    for (const l of lands.lands()) {
+      const top = (id: string) => [...looks.get(id)!].sort((a, b) => b[1] - a[1])[0][0];
+      for (const n of l.neighbours) if (n !== 'M' && l.id !== 'M') expect(top(n), `${l.id}-${n}`).not.toBe(top(l.id));
+    }
+  });
+
+  it('no border runs straight: no stretch over BORDER_STRAIGHT tiles stays within a tile of one line', () => {
+    // land borders read every 2 tiles (gaps up to 3): R1.1b ran 106-138 tiles along grid rows, columns and diagonals
+    // (cells grown four ways, the great valley's straight legs); now under 50
+    const run = longestStraightRun(borderPoints((x, y) => lands.landAt(x, y), 2), 1, 3);
+    expect(run.len, `at ${run.x0},${run.y0}-${run.x1},${run.y1}`).toBeLessThan(BORDER_STRAIGHT);
+    const river = riverStraightness(geo, 1, 3);
+    expect(river.len, `river ${river.river}`).toBeLessThan(100);
+  });
+
+  it('the pinned continent sits in its sea, not cropped to a square', () => {
+    const m = seaMargins(geo);
+    const v = [m.n, m.e, m.s, m.w];
+    expect(Math.max(...v) - Math.min(...v), v.map((a) => a.toFixed(0)).join('/')).toBeGreaterThan(60);
   });
 
   it('family fit: snow lands cold or high, fens wet, ash lands on the heat field', () => {
@@ -231,7 +300,7 @@ describe('realm2 lands: build', () => {
     const a = fingerprint(lands);
     expect(fingerprint(fresh)).toBe(a);
     // the golden layout of the pinned seed: exact maths gives the same lands on every engine (a change is a new map)
-    expect(a).toBe('a58fb637');
+    expect(a).toBe('ffa5dfe');
   });
 
   it('builds within budget (about 500-800 ms here without the geography; CI margin x8, parallel CI runs reached 3.0 s), cached per seed', () => {

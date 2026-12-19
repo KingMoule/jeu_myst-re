@@ -409,4 +409,4 @@ export const REALM2_SIZE = REALM2_CELLS * REALM2_CELL;
  * The server realm's seed (map2 R1.1b): one realm, so one pinned seed, picked offline by scripts/realm2seed.ts as the
  * geography whose lands best fit the sketch's topology (every hard constraint of game/realm/lands.ts).
  */
-export const REALM2_SEED = 26;
+export const REALM2_SEED = 1122;
