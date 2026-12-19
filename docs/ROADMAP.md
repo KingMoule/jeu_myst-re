@@ -159,7 +159,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Hedge Bandits come unless blows worth 6% of his health break it; one retry under 25%, two calls a fight at most;
     every third ram charge runs 15% faster). Data in `REALM2_MONSTERS` (region 'A', band), spawned by
     `spawnRealm2` (game/regionals.ts) for R1.3; the solo game never meets them. Left: A's new material for a recipe
-    line (map2 §2.12), elite marks from ~40 tiles (R1.6), a technical-artist pass on the two models.
+    line (map2 §2.12), elite marks from ~40 tiles (R1.6), a technical-artist pass on the two models (ram done v0.180.0; next: a darker horn accent in its data).
   - [x] v0.174.2 — land C's pair (world-builder; map2 §2.12 left C's row to be written, so the names and tricks are new):
     the Shingle Urchin (`shingle_urchin`, band 4-12, behaviour `volley`: curls 1.2 s while 4 spokes light round it, one
     through its quarry, then looses spines down each, 1.3x; every third volley a second set turned into the gaps looses
@@ -170,6 +170,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     the heath (narrative designer), a technical-artist pass on the two models with a 3D foam crest on the wave
     front. Critic fixes: the first wave of a fight hits 1.3x (repeats 1.5x), the echo spokes wear bright dashes, the
     backwash's band starts empty.
+  - [x] v0.180.0 — Polish: sprite pass on the stag, the briar bear, the urchin and the ram (voxel models follow).
+    Next: a glow on spine and thorn tips during wind-ups, deeper antler tines in 3D.
 - [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
   lighting and the frontier; the economy across hubs (distance-priced factors, hub-bound orders, the haul-margin diag);
   residents and escorts (with population2 N7 and R2.5).
@@ -649,6 +651,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   Last Beacon" after Reading the Embers.
 - [x] v0.147.0 — First hours 5: lasting omens; the Stilt Lantern in the far Mirefen. (The green tree by the Old Beacon is
   an Oak Tree gathering node, by design.)
+- [x] v0.181.0 — First hours 6: the Bee Tree, a wild hive in a Greenwood pine stand, placed by its nearby nodes
+  (`PlaceDef.grove`, world gen step 28) so any region can host one; comb, beeswax when smoked, a first-smoke pouch.
+  Next: a clearer voxel model for it, lookout and Rootgrubber on grove-style rules, a cooking use for honeycomb below 14.
 - [x] v0.118.0 — Water 2 (owner feedback): the water sheet colours itself by depth from the shore field (clear teal
   shallows → deep, nearly opaque blue), pixel-grid swell bands and twinkling light dashes, darker by night, murky green
   in the Mirefen (RG water field, tint blurred over 3 tiles at zone edges); a wet sandy lakebed under the 3D water
