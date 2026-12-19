@@ -1989,6 +1989,23 @@
   cadence (no volume change); simhash unchanged because line text is not part of the hashed state.
 - tests/chatbank.test.ts (slots match call sites, lines <= 120 chars, 8+ per kind, the guard).
 
+## vNEXT — N1 Party 2.0 core (owner request: "make the party system really work"; gameplay-programmer subagent)
+- `src/game/parties.ts`: the player makes and runs a party. `inviteAgent(id)`, `askToJoin(partyId)`, `kick(ref)`,
+  `setLeader(ref)`, `leave()` take refs (an optional `by`, 'player' today, for S3) and answer `{ ok, reason, code }`.
+  Size 5 (`PARTY_MAX`; adventurer-only groups still grow to 4 on their own). The first member leads; only the leader
+  invites, kicks or hands the lead; the lead passes on when the leader goes.
+- An adventurer answers by a real utility (`PARTY_TUNE`): hard noes (offline, another group, the Rift, a grudge, a
+  level gap over 8, logging off within 2 min, beyond 26 tiles or 40 for friends and guildmates), then bond, guild,
+  personality, how busy their task is, party size, session left and health; the strongest push is the reason, sent as
+  a whisper from the narrative bank (N5 `REFUSE_REASONS`, `PARTY_LINES`) and a toast; a no is not re-asked for 90 s.
+- Adventurers invite the player only when it makes sense: within 16 tiles (24 when the player fills a missing role),
+  combat level within 8, the player out of town and fighting or roaming; a lone fighter may ask to pair up; an invite
+  names its goal in plain words and lasts 30 s; a declined adventurer waits 10 min. Members announce their session end
+  45 s before and say a parting word when they peel off. The Hollow Stair treats the player's partymates as theirs
+  (not "busy"), keeps them in the party below and back up top.
+- Events for the UI: `partyInvite`, `partyAnswer`, `partyJoined`, `partyLeft`, `partyLeader` (and `party`); getter
+  `view()`. TODO(N3)/TODO(N4) left where the spec places the rest. tests/party2.test.ts (9). Simhash unchanged.
+
 ## vNEXT — 2026-12-18 — Party UI (N2, minimal)
 - `src/ui/partyapi.ts`: a thin, DOM-free adapter between the party UI and the party core. It names the Party 2.0 calls
   (`inviteAgent`, `askToJoin`, `kick`, `setLeader`, `leave`, all `{ ok, reason }`), the core's `view()` and

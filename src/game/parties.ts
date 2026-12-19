@@ -5,12 +5,13 @@ import { BASE, MAT, type Item } from '../data/items';
 import { RECIPES } from '../data/recipes';
 import type { SkillId } from '../data/skills';
 import { itemPower } from './loot';
-import { adjustBond, affinity } from './bonds';
+import { adjustBond, affinity, RIVAL } from './bonds';
 import type { Game, Monster, Ref } from './game';
 import type { Runtime, Sim } from './sim';
 import { armorReduction, type AgentState } from './state';
 import { ZONES } from '../data/monsters';
 import { ROADCAMP_REF } from './roadcamps';
+import { PARTY_LINES, REFUSE_REASONS } from '../data/chatbank';
 /** Adventurers already helping someone (rescue, aid, escort) finish that before joining a party. */
 const HELP_REFS = new Set<string>(['rescue', 'aid', 'escort']);
 
@@ -18,6 +19,13 @@ const HELP_REFS = new Set<string>(['rescue', 'aid', 'escort']);
  * Agent parties (runtime only, never saved). Combat-minded adventurers band together
  * for rifts, tougher hunting grounds and elite hunts; they travel together, share
  * kill XP, split elite gold and talk on a party channel the player can overhear nearby.
+ *
+ * Party 2.0 core (N1, docs/design/population2.md §7): the player makes and runs their own party too.
+ * `inviteAgent`, `askToJoin`, `kick`, `setLeader` and `leave` take refs and answer `{ ok, reason, code }`;
+ * an adventurer joins by a real utility (level gap, task, bond, party size, session left) and says why not.
+ * Adventurers also invite the player, only when it makes sense (close by, similar level, the player free to
+ * fight). The first member leads. TODO(N3): the leader's goal drives everyone, formation, fast travel,
+ * fight-then-leave; TODO(N4): rewards for the player, the party saved, partymate memory.
  */
 
 export type PartyGoal = 'rift' | 'elite' | 'hunt';
@@ -94,7 +102,12 @@ export interface Party {
 }
 
 export interface PartyInvite {
-  party: Party;
+  /** The group asking; null when a lone adventurer asks the player to team up (the pair forms on accept). */
+  party: Party | null;
+  /** Who asks (the group's leader, or the lone adventurer). */
+  from: string;
+  /** What they are out for, in plain words. */
+  goal: string;
   expires: number;
   /** The role the group hopes the player fills (Parties 4.0). */
   role?: PartyRole | null;
@@ -114,6 +127,96 @@ const HEAR_RANGE = 22;
 export const ELITE_ENGAGE_GAP = 40;
 /** Leaders look this far for partymates when forming / recruiting. */
 const RECRUIT_RANGE = 26;
+/** Party 2.0: at most this many members, the player included. */
+export const PARTY_MAX = 5;
+/** Adventurer-only groups grow to this size on their own (the last spot stays open for a player). */
+const AGENT_GROUP_MAX = 4;
+/** Party 2.0 tuning (N1). */
+export const PARTY_TUNE = {
+  /** The player reaches adventurers this close; friends and guildmates answer from a little further. */
+  reach: 26,
+  friendReach: 40,
+  /** Level gap an adventurer accepts either way (combat levels). */
+  levelGap: 8,
+  /** Someone who said no is not asked again this soon (seconds). */
+  askCooldown: 90,
+  /** An adventurer's invite to the player stays open this long (seconds). */
+  inviteFor: 30,
+  /** After the player turns an invite down (or lets it lapse), that adventurer waits this long to ask again. */
+  snubFor: 600,
+  /** Adventurers invite the player from this close (24 tiles when the player fills the role a group lacks). */
+  inviteRange: 16,
+  /** A lone adventurer asks the player to team up only with this much of their session left (seconds). */
+  soloSessionLeft: 600,
+  /** A member says they must go this long before their session ends. */
+  leaveWarn: 45,
+  /** A join is accepted at this utility or more. */
+  accept: 0.5,
+};
+
+/** What a party call answers: `ok`, a plain-words `reason` (for a toast) and a `code`. */
+export type PartyCode =
+  | 'ok' | 'none' | 'self' | 'offline' | 'below' | 'inParty' | 'member' | 'notLeader' | 'notMember' | 'full'
+  | 'far' | 'level' | 'rift' | 'busy' | 'rival' | 'leaving' | 'hurt' | 'crowd' | 'mood' | 'asked';
+export interface PartyResult {
+  ok: boolean;
+  reason: string;
+  code: PartyCode;
+}
+/** How a member left (the `partyLeft` event). */
+export type PartyLeaveHow = 'left' | 'kicked' | 'logoff' | 'down' | 'task';
+/** A row of the party frame (see `Parties.view`). */
+export interface PartyMemberView {
+  ref: Ref;
+  name: string;
+  hp: number;
+  maxHp: number;
+  role: PartyRole | null;
+  leader: boolean;
+  /** This row is the viewer. */
+  you: boolean;
+  /** Within sharing range of the viewer (kill XP, rolls). */
+  near: boolean;
+  /** Said they must go soon (their session is ending). */
+  leaving: boolean;
+}
+export interface PartyView {
+  id: number;
+  color: string;
+  /** What the party is out for, in plain words. */
+  goal: string;
+  leader: Ref;
+  youLead: boolean;
+  size: number;
+  max: number;
+  members: PartyMemberView[];
+}
+
+/** What an adventurer is busy with, for the plain-words reasons ("Bren is busy gathering."). */
+const DOING: Record<string, string> = {
+  gather: 'gathering', trap: 'checking snares', farm: 'tending a plot', craft: 'crafting', trade: 'trading',
+  return: 'heading back to town', fight: 'helping someone', idle: 'keeping a camp', rift: 'in the Rift',
+};
+/**
+ * In-character answers to the player's invites and asks (whispers said on the real event), from the narrative bank
+ * (data/chatbank.ts). Refusals without a bank reason of their own (a grudge, a mood, a crowd, low health) use the
+ * bank's plain refusals that name no other reason, so no line ever claims a cause that is not the real one.
+ */
+const PLAIN_NO = PARTY_LINES.refuse.filter((t) => !/middle of|out of time/.test(t));
+const NO_LINES: Record<string, string[]> = {
+  inParty: REFUSE_REASONS.party,
+  full: REFUSE_REASONS.party,
+  far: REFUSE_REASONS.far,
+  rift: REFUSE_REASONS.busy,
+  busy: REFUSE_REASONS.busy,
+  level: REFUSE_REASONS.role,
+  leaving: REFUSE_REASONS.tired,
+  asked: PLAIN_NO,
+  rival: PLAIN_NO,
+  hurt: PLAIN_NO,
+  crowd: PLAIN_NO,
+  mood: PLAIN_NO,
+};
 
 const LINES = {
   formed: ['Group up, heading to {goal}.', 'Party formed. {goal}, let\'s go.', 'Welcome aboard! Target: {goal}.', 'Full squad-ish. Off to {goal}.'],
@@ -149,6 +252,12 @@ export class Parties {
   private followAt = new Map<string, number>();
   /** Realm-wide cooldown on parties picking a new elite to hunt. */
   private nextEliteAt = 0;
+  /** Party 2.0: who said no, and until when they are not asked again (agent id, or `p<partyId>` for asks). */
+  private saidNo = new Map<string, number>();
+  /** Adventurers the player turned down: they wait before inviting again. */
+  private snubbed = new Map<string, number>();
+  /** Members who announced their session is ending. */
+  private warned = new Set<string>();
 
   constructor(
     private g: Game,
@@ -444,7 +553,8 @@ export class Parties {
       this.formTimer = this.r.range(6, 14);
       this.tryForm();
     }
-    if (this.invite && (now > this.invite.expires || !this.list.includes(this.invite.party))) this.declineInvite(true);
+    const inv = this.invite;
+    if (inv && (now > inv.expires || (inv.party ? !this.list.includes(inv.party) : !this.sim.byId(inv.from)?.online || this.byMember.has(inv.from)))) this.declineInvite(true);
     this.inviteTimer -= dt;
     if (this.inviteTimer <= 0) {
       this.inviteTimer = this.r.range(120, 260);
@@ -459,16 +569,30 @@ export class Parties {
       if (id === 'player') continue;
       const a = this.sim.byId(id);
       if (!a || !a.online) {
-        this.removeMember(p, id);
+        this.removeMember(p, id, 'logoff');
         const l = this.leaderAgent(p);
         if (a && l) this.partyChat(p, l, this.pick(LINES.logoff, { name: a.name }));
         continue;
       }
+      // below the Hollow Stair with the player, a partymate stays one (TODO(N3): partymates go down as companions)
+      if (this.below(id)) continue;
+      // Party 2.0: a member whose session is ending says so before going (TODO(N3): a session hook in sim.ts lets
+      // them finish the fight first)
+      if (a.toggleAt - now < PARTY_TUNE.leaveWarn && !this.warned.has(id)) {
+        this.warned.add(id);
+        this.partySay(p, a, PARTY_LINES.leaveSoon, this.slots(p, id));
+        if (p.members.includes('player')) this.g.emit('party');
+      }
       const k = a.task.kind;
-      if (k !== 'fight' && k !== 'rift') this.removeMember(p, id);
+      if (k !== 'fight' && k !== 'rift') {
+        // ...and someone peeling off says a parting word
+        this.partySay(p, a, PARTY_LINES.thanks, this.slots(p, id));
+        this.removeMember(p, id, 'task');
+      }
     }
     if (!this.list.includes(p)) return;
     const hasPlayer = p.members.includes('player');
+    const led = p.members[0] === 'player';
     if (p.members.length < 2 || (!hasPlayer && now > p.until)) return this.disband(p, true);
     if (hasPlayer) p.until = Math.max(p.until, now + 60);
     // keep everyone on the same plan
@@ -476,6 +600,7 @@ export class Parties {
     const kind = p.goal === 'rift' && R.active ? 'rift' : 'fight';
     if (p.goal === 'rift' && !R.active) p.goal = 'hunt';
     for (const a of this.agentsOf(p)) {
+      if (this.below(a.id)) continue;
       if (a.task.kind !== kind) a.task = { kind, until: p.until };
       else a.task.until = Math.max(a.task.until, Math.min(p.until, kind === 'rift' ? R.closesAt : p.until));
       // a fighting member pulls the others in
@@ -493,9 +618,10 @@ export class Parties {
         p.engaged = true;
         this.partyChat(p, this.leaderAgent(p), this.pick(LINES.elite, { mob: p.focus.name }), true);
       }
-    } else if (p.goal !== 'rift' && this.r.chance(dt / 20)) this.seekElite(p);
-    // small groups pick up a nearby free fighter now and then (pairs keep looking for a third)
-    if (p.members.length < 4 && this.r.chance(dt / (p.members.length < 3 ? 25 : 70))) this.recruit(p);
+    } else if (!led && p.goal !== 'rift' && this.r.chance(dt / 20)) this.seekElite(p);
+    // small groups pick up a nearby free fighter now and then (pairs keep looking for a third); a party the
+    // player leads takes only whom the player invites
+    if (!led && p.members.length < AGENT_GROUP_MAX && this.r.chance(dt / (p.members.length < 3 ? 25 : 70))) this.recruit(p);
   }
 
   /** Free fighters near the leader who could join, best candidates first (guildmates, friends, close by). */
@@ -634,14 +760,21 @@ export class Parties {
     return p;
   }
 
-  private removeMember(p: Party, ref: Ref) {
+  /** Take `ref` out of `p`; with `how`, the player's party hears of it (events) and a new leader is named. */
+  private removeMember(p: Party, ref: Ref, how?: PartyLeaveHow) {
     const i = p.members.indexOf(ref);
     if (i < 0) return;
+    const withPlayer = p.members.includes('player');
     p.members.splice(i, 1);
     this.byMember.delete(ref);
+    this.warned.delete(ref);
     if (ref !== 'player') this.followAt.delete(ref);
     p.roles.delete(ref);
     if (p.members.length >= 2 && this.list.includes(p)) this.assignRoles(p);
+    if (!how || !withPlayer) return;
+    this.g.emit('partyLeft', { partyId: p.id, ref, name: this.nameOf(ref), how });
+    if (i === 0 && p.members.length >= 2 && this.list.includes(p)) this.leaderChanged(p);
+    this.g.emit('party');
   }
 
   disband(p: Party, announce = false) {
@@ -711,7 +844,8 @@ export class Parties {
   onDeath(a: AgentState, by: string) {
     const p = this.partyOf(a.id);
     if (!p) return;
-    this.removeMember(p, a.id);
+    // TODO(N3): a fallen partymate of the player walks back and rejoins when the group is within reach
+    this.removeMember(p, a.id, 'down');
     const l = this.leaderAgent(p);
     this.partyChat(p, l, this.pick(LINES.down, { name: a.name, mob: by }));
     if (p.members.length < 2) this.disband(p, true);
@@ -813,47 +947,134 @@ export class Parties {
   }
 
   // ------------------------------------------------------------ the player
+  /** Is the player free to group up: out in the wilds, fighting or roaming (not gathering, crafting, trading...)? */
+  private playerFree(): boolean {
+    const t = this.g.action?.type;
+    return !t || t === 'attack' || t === 'loot';
+  }
+
   private tryInvite() {
     const g = this.g;
     if (this.invite || this.playerParty || g.delve || g.world.safeAt(g.p.x, g.p.y)) return;
+    // only when it makes sense: close by, a similar level, and the player out fighting or roaming
+    if (!this.playerFree() || !(g.p.hp > 0)) return;
     const pl = g.level('combat');
     const fit = (p: Party) => !!p.need && this.fills('player', p.need);
     const cands = this.list.filter((p) => {
-      if (p.members.length >= 4 || p.goal === 'rift') return false;
+      if (p.members.length >= PARTY_MAX || p.goal === 'rift') return false;
       const l = this.leaderAgent(p);
       // a group short a role the player fills reaches a little further for them
-      return !!l && dist(l.x, l.y, g.p.x, g.p.y) < (fit(p) ? COMP_TUNE.fillInviteRange : 16) && Math.abs(levelForXp(l.xp.combat) - pl) <= 10;
+      return (
+        !!l &&
+        !this.wasSnubbed(l.id) &&
+        dist(l.x, l.y, g.p.x, g.p.y) < (fit(p) ? COMP_TUNE.fillInviteRange : PARTY_TUNE.inviteRange) &&
+        Math.abs(levelForXp(l.xp.combat) - pl) <= PARTY_TUNE.levelGap
+      );
     });
-    if (!cands.length) return;
-    const wanted = cands.filter(fit);
-    this.sendInvite(this.r.pick(wanted.length ? wanted : cands));
+    if (cands.length) {
+      const wanted = cands.filter(fit);
+      this.sendInvite(this.r.pick(wanted.length ? wanted : cands));
+      return;
+    }
+    // no group about: a lone fighter hunting the same ground may ask the player to team up
+    const solo = this.loneInviter(pl);
+    if (solo && this.r.chance(0.5)) this.sendInvite(solo);
   }
 
-  /** Offer the player a spot in party `p` (exposed for tests). */
-  sendInvite(p: Party) {
+  /** The best lone fighter near the player who might ask to pair up (one pass, by radius; none in a party). */
+  private loneInviter(pl: number): AgentState | null {
+    const g = this.g;
+    const R = PARTY_TUNE.inviteRange;
+    let best: AgentState | null = null;
+    let bs = -Infinity;
+    // TODO(R2.1): the adventurer spatial hash instead of this one pass over the roster
+    for (const a of this.sim.agents) {
+      if (!a.online || !(a.hp > 0) || a.task.kind !== 'fight' || !FIGHTERS.has(a.personality) || this.byMember.has(a.id)) continue;
+      const dx = a.x - g.p.x;
+      const dy = a.y - g.p.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > R * R || HELP_REFS.has(a.task.ref as string) || a.task.ref === ROADCAMP_REF) continue;
+      if (Math.abs(levelForXp(a.xp.combat) - pl) > PARTY_TUNE.levelGap || a.toggleAt - g.now < PARTY_TUNE.soloSessionLeft) continue;
+      const bond = affinity(a, 'player');
+      if (bond <= RIVAL || this.wasSnubbed(a.id)) continue;
+      const s = bond - Math.sqrt(d2);
+      if (s > bs) {
+        bs = s;
+        best = a;
+      }
+    }
+    return best;
+  }
+
+  private wasSnubbed(id: string) {
+    return (this.snubbed.get(id) ?? -1) > this.g.now;
+  }
+
+  private placeOf(at: { x: number; y: number }) {
+    return ZONES[this.g.world.zoneAt(at.x, at.y)]?.name ?? 'the wilds';
+  }
+  /**
+   * The bank's party slots for a line `speaker` says in `p`: {p} the player (another member when the player is not
+   * in it), {leader} (the next member when the speaker leads), {place} and {goal}.
+   */
+  private slots(p: Party, speaker: Ref): Record<string, string> {
+    const other = p.members.find((m) => m !== speaker) ?? speaker;
+    const at = this.g.posOf(p.members[0]) ?? this.g.p;
+    return {
+      p: p.members.includes('player') ? this.g.p.name : this.nameOf(other),
+      leader: this.nameOf(p.members[0] !== speaker ? p.members[0] : other),
+      place: this.placeOf(at),
+      goal: this.goalText(p).toLowerCase(),
+    };
+  }
+
+  /** What a party is out for, in plain words (the invite and the frame's goal line). */
+  goalText(p: Party | null, from?: AgentState | null): string {
+    const zone = (x: number, y: number) => this.placeOf({ x, y });
+    if (!p) return from ? `Teaming up to hunt in ${zone(from.x, from.y)}` : 'Teaming up';
+    // TODO(N3): a player leader's goal follows their activity (hunt, gathering trip, the Stair, a rift)
+    if (p.members[0] === 'player') return 'Following your lead';
+    if (p.goal === 'rift') return 'Taking on the Rift';
+    if (p.focus && !p.focus.dead) return `Hunting ${p.focus.name}`;
     const l = this.leaderAgent(p);
-    if (!l || this.playerParty) return;
-    const role = p.need && this.fills('player', p.need) ? p.need : null;
-    this.invite = { party: p, expires: this.g.now + 25, role };
-    const line = role ? this.pick(LINES.inviteRole, { p: this.g.p.name, role: ROLE_INFO[role].name }) : this.pick(LINES.invite, { p: this.g.p.name });
-    this.partyChat({ ...p, members: [...p.members, 'player'] }, l, line);
-    this.g.emit('partyInvite', l.name, p.members.length, role);
+    return l ? `Hunting in ${zone(l.x, l.y)}` : 'Hunting';
+  }
+
+  /** Offer the player a spot: in party `p`, or a new pair with a lone adventurer (exposed for tests). */
+  sendInvite(from: Party | AgentState) {
+    if (this.playerParty) return;
+    const p = 'members' in from ? from : null;
+    const l = p ? this.leaderAgent(p) : (from as AgentState);
+    if (!l) return;
+    const role = p && p.need && this.fills('player', p.need) ? p.need : null;
+    const goal = this.goalText(p, l);
+    const expires = this.g.now + PARTY_TUNE.inviteFor;
+    this.invite = { party: p, from: l.id, goal, expires, role };
+    const line = role
+      ? this.pick(LINES.inviteRole, { p: this.g.p.name, role: ROLE_INFO[role].name })
+      : this.pick(PARTY_LINES.invite, { p: this.g.p.name, place: this.placeOf(l), goal: goal.toLowerCase() });
+    if (p) this.partyChat({ ...p, members: [...p.members, 'player'] }, l, line);
+    else if (!this.sim.isQuiet) {
+      l.lastChat = this.g.now;
+      this.g.say(l.name, line, 'whisper');
+    }
+    // (leader name, size, role, goal in plain words, who asks, when it lapses)
+    this.g.emit('partyInvite', l.name, p ? p.members.length : 1, role, goal, l.id, expires);
     this.g.emit('sfx', 'coin');
   }
 
   acceptInvite(): boolean {
     const inv = this.invite;
     this.invite = null;
-    if (!inv || !this.list.includes(inv.party) || this.playerParty || inv.party.members.length >= 4) {
+    let p = inv?.party ?? null;
+    const a = inv ? this.sim.byId(inv.from) : undefined;
+    const ok = !!inv && !this.playerParty && (p ? this.list.includes(p) && p.members.length < PARTY_MAX : !!a && a.online && a.hp > 0 && !this.byMember.has(a.id));
+    if (!ok) {
       this.g.emit('party');
       return false;
     }
-    const p = inv.party;
-    p.members.push('player');
-    this.byMember.set('player', p);
-    this.sim.bonds?.onPlayerJoined(this.agentsOf(p));
-    this.assignRoles(p);
-    p.until = Math.max(p.until, this.g.now + 300);
+    if (p) this.join(p, 'player');
+    else p = this.create([a!.id, 'player']);
     const mate = this.r.pick(this.agentsOf(p));
     this.g.toast(`You joined ${this.leaderAgent(p)?.name ?? 'a'}'s party`, PARTY_CHAT_COLOR);
     this.partyChat(p, mate, this.pick(LINES.welcome, { p: this.g.p.name }));
@@ -863,17 +1084,293 @@ export class Parties {
 
   declineInvite(expired = false) {
     if (!this.invite) return;
+    // turned down (or ignored): they do not ask again for a while
+    this.snubbed.set(this.invite.from, this.g.now + PARTY_TUNE.snubFor);
     this.invite = null;
     if (!expired) this.g.toast('Invite declined', '#cccccc');
     this.g.emit('party');
   }
 
-  leave() {
-    const p = this.playerParty;
-    if (!p) return;
-    this.removeMember(p, 'player');
-    this.g.toast('You left the party', '#cccccc');
+  // ------------------------------------------------------------ Party 2.0 (N1): the API
+  private levelOf(ref: Ref): number {
+    if (ref === 'player') return this.g.level('combat');
+    const a = this.sim.byId(ref);
+    return a ? levelForXp(a.xp.combat) : 0;
+  }
+  private below(id: string): boolean {
+    return !!this.g.delve?.allies?.some((al) => al.id === id);
+  }
+  private sameGuild(a: AgentState, ref: Ref): boolean {
+    const gd = this.sim.guilds?.guildOf(ref);
+    return !!gd && gd.members.includes(a.id);
+  }
+
+  private res(code: PartyCode, name = '', reason?: string): PartyResult {
+    const n = name || 'They';
+    const plain: Record<PartyCode, string> = {
+      ok: `${n} joined the party.`,
+      none: 'No one by that name is about.',
+      self: 'You cannot do that to yourself.',
+      offline: `${n} is not around.`,
+      below: 'Not while you are below ground.',
+      inParty: `${n} is already in a party.`,
+      member: `${n} is already in your party.`,
+      notLeader: 'Only the party leader can do that.',
+      notMember: 'Not in your party.',
+      full: `The party is full (${PARTY_MAX}).`,
+      far: `${n} is too far away.`,
+      level: `${n} is too far from your level.`,
+      rift: `${n} is busy in the Rift.`,
+      busy: `${n} is busy.`,
+      rival: `${n} wants nothing to do with you.`,
+      leaving: `${n} is about to log off.`,
+      hurt: `${n} is too hurt right now.`,
+      crowd: `${n} finds the party too crowded.`,
+      mood: `${n} is not in the mood.`,
+      asked: `${n} already said no. Give it a little time.`,
+    };
+    return { ok: code === 'ok', reason: reason ?? plain[code], code };
+  }
+
+  /**
+   * Would adventurer `a` group up with `by` now? Hard noes first (offline, another group, the Rift, a grudge, a
+   * level gap, logging off), then a utility: bond and a shared guild pull, busy hands, a crowd, a short session or
+   * an empty health bar push away. The strongest push is the honest reason. `p` is the party they would be in.
+   */
+  private answer(a: AgentState, by: Ref, p: Party | null, kind: 'invite' | 'ask'): { code: PartyCode; line: string[] } {
+    const now = this.g.now;
+    const other = this.partyOf(a.id);
+    if (!a.online) return { code: 'offline', line: [] };
+    if (!(a.hp > 0)) return { code: 'hurt', line: NO_LINES.hurt };
+    if (other && other !== p) return { code: 'inParty', line: NO_LINES.inParty };
+    const key = kind === 'ask' && p ? `p${p.id}` : a.id;
+    if ((this.saidNo.get(key) ?? -1) > now) return { code: 'asked', line: NO_LINES.asked };
+    const pos = this.g.posOf(by);
+    const bond = affinity(a, by);
+    const kin = this.sameGuild(a, by);
+    const reach = kin || bond >= 25 ? PARTY_TUNE.friendReach : PARTY_TUNE.reach;
+    if (!pos || dist(a.x, a.y, pos.x, pos.y) > reach) return { code: 'far', line: NO_LINES.far };
+    if (bond <= RIVAL) return { code: 'rival', line: NO_LINES.rival };
+    if (a.task.kind === 'rift' || p?.goal === 'rift') return { code: 'rift', line: NO_LINES.rift };
+    const ref = a.task.ref as string;
+    if ((HELP_REFS.has(ref) || ref === ROADCAMP_REF) && kind === 'invite') return { code: 'busy', line: NO_LINES.busy };
+    const gap = levelForXp(a.xp.combat) - this.levelOf(by);
+    if (Math.abs(gap) > PARTY_TUNE.levelGap) return { code: 'level', line: NO_LINES.level };
+    const left = a.toggleAt - now;
+    if (left < 120) return { code: 'leaving', line: NO_LINES.leaving };
+    // the soft pulls and pushes
+    const size = (p ? p.members.length : 1) + 1;
+    const maxHp = this.sim.stats(a).maxHp;
+    const push: [PartyCode, number][] = [
+      ['busy', kind === 'ask' ? 0 : ({ idle: 0.1, fight: 0, gather: -0.2, trap: -0.2, farm: -0.25, trade: -0.25, craft: -0.3, return: -0.3 } as Record<string, number>)[a.task.kind] ?? 0],
+      ['level', -0.04 * Math.max(0, Math.abs(gap) - 3)],
+      ['crowd', -0.06 * Math.max(0, size - 3)],
+      ['leaving', left < 300 ? -0.3 : left < 600 ? -0.1 : 0],
+      ['hurt', a.hp < maxHp * 0.4 ? -0.25 : 0],
+    ];
+    let u = 0.55 + bond / 80 + (kin ? 0.3 : 0) + (FIGHTERS.has(a.personality) ? 0.1 : -0.1);
+    // a group short a role the asker fills is glad of them
+    if (kind === 'ask' && p?.need && this.fills(by, p.need)) u += 0.2;
+    let worst: [PartyCode, number] = ['mood', -0.05];
+    for (const x of push) {
+      u += x[1];
+      if (x[1] < worst[1]) worst = x;
+    }
+    u += this.r.range(-0.08, 0.08);
+    if (u >= PARTY_TUNE.accept) return { code: 'ok', line: [] };
+    const code = worst[0];
+    return { code, line: NO_LINES[code] };
+  }
+
+  /** An adventurer answered `by`: a refusal whispers its real reason and toasts it; either way the UI hears. */
+  private answered(a: AgentState, by: Ref, kind: 'invite' | 'ask', code: PartyCode, line: string[], p: Party | null): PartyResult {
+    const busyNote = code === 'busy' ? `${a.name} is busy ${DOING[a.task.kind] ?? 'right now'}.` : undefined;
+    const r = this.res(code, a.name, busyNote);
+    if (!r.ok) {
+      if (code !== 'offline' && code !== 'asked' && code !== 'far') this.saidNo.set(kind === 'ask' && p ? `p${p.id}` : a.id, this.g.now + PARTY_TUNE.askCooldown);
+      if (line.length && a.online && a.hp > 0 && !this.sim.isQuiet && by === 'player') {
+        a.lastChat = this.g.now;
+        this.g.say(a.name, this.pick(line, { p: this.nameOf(by) }), 'whisper');
+      }
+    }
+    if (by === 'player') {
+      this.g.emit('partyAnswer', { kind, ok: r.ok, ref: a.id, name: a.name, reason: r.reason, code });
+      this.g.toast(r.ok ? (kind === 'ask' ? `You joined ${a.name}'s party` : `${a.name} joined your party`) : r.reason, r.ok ? PARTY_CHAT_COLOR : '#cccccc');
+    }
+    return r;
+  }
+
+  /** A new party (Party 2.0 paths): the first ref leads. */
+  private create(members: Ref[]): Party {
+    const g = this.g;
+    const used = new Set(this.list.map((x) => x.color));
+    const color = PARTY_COLORS.find((c) => !used.has(c)) ?? this.r.pick(PARTY_COLORS);
+    const p: Party = { id: this.nextId++, members: [], color, goal: 'hunt', formedAt: g.now, until: g.now + 600, focus: null, engaged: false, lastChat: -999, roles: new Map(), tauntAt: 0, mendAt: 0, matRollAt: -999, need: null, seekAt: 0, balanced: false };
+    this.list.push(p);
+    for (const ref of members) this.join(p, ref);
+    return p;
+  }
+
+  /** `ref` joins `p`: bonds warm, roles are redealt, an adventurer takes up the party's plan. */
+  private join(p: Party, ref: Ref) {
+    p.members.push(ref);
+    this.byMember.set(ref, p);
+    const agents = this.agentsOf(p);
+    if (ref === 'player') {
+      this.sim.bonds?.onPlayerJoined(agents);
+      p.until = Math.max(p.until, this.g.now + 300);
+    } else {
+      const a = this.sim.byId(ref);
+      if (a) {
+        this.sim.bonds?.onParty(agents);
+        if (p.members.includes('player')) adjustBond(a, 'player', 1);
+        a.task = { kind: p.goal === 'rift' && this.g.s.rift.active ? 'rift' : 'fight', until: p.until };
+      }
+    }
+    if (p.members.length >= 2) this.assignRoles(p);
+    if (p.members.includes('player')) {
+      this.g.emit('partyJoined', { partyId: p.id, ref, name: this.nameOf(ref) });
+      this.g.emit('party');
+    }
+  }
+
+  private leaderChanged(p: Party) {
+    if (!p.members.includes('player')) return;
+    const l = p.members[0];
+    this.g.emit('partyLeader', { partyId: p.id, ref: l, name: this.nameOf(l) });
+    if (l === 'player') this.g.toast('You lead the party now.', PARTY_CHAT_COLOR);
+    // the new leader rallies the group
+    else this.partySay(p, this.sim.byId(l) ?? null, PARTY_LINES.regroup, this.slots(p, l));
+  }
+
+  /** Party chat that rolls its line only when someone can hear it (new Party 2.0 lines). */
+  private partySay(p: Party, from: AgentState | null, lines: string[], vars: Record<string, string | number> = {}) {
+    if (!from || this.sim.isQuiet) return;
+    if (!p.members.includes('player') && dist(from.x, from.y, this.g.p.x, this.g.p.y) > HEAR_RANGE) return;
+    this.partyChat(p, from, this.pick(lines, vars));
+  }
+
+  /** `by` (the player) invites adventurer `id`: into their party, or a new one they lead. */
+  inviteAgent(id: string, by: Ref = 'player'): PartyResult {
+    const a = this.sim.byId(id);
+    if (!a) return this.res('none');
+    if (id === by) return this.res('self');
+    const mine = this.partyOf(by);
+    if (mine && mine.members.includes(id)) return this.res('member', a.name);
+    if (mine && mine.members[0] !== by) return this.res('notLeader');
+    if (mine && mine.members.length >= PARTY_MAX) return this.res('full');
+    if (by === 'player' && this.g.delve) return this.res('below');
+    // they already asked the player: inviting them back is a yes
+    if (by === 'player' && this.invite?.from === id) return this.acceptInvite() ? { ok: true, reason: `You joined ${a.name}'s party`, code: 'ok' } : this.res('none');
+    const { code, line } = this.answer(a, by, mine, 'invite');
+    const r = this.answered(a, by, 'invite', code, line, mine);
+    if (!r.ok) return r;
+    if (mine) this.join(mine, a.id);
+    else this.create([by, a.id]);
+    const p = this.partyOf(a.id)!;
+    this.partySay(p, a, PARTY_LINES.accept, this.slots(p, a.id));
+    return r;
+  }
+
+  /** `by` asks to join party `partyId` (its ◆ marker): the leader answers. */
+  askToJoin(partyId: number, by: Ref = 'player'): PartyResult {
+    const p = this.list.find((x) => x.id === partyId);
+    if (!p) return this.res('none', '', 'That party has moved on.');
+    const mine = this.partyOf(by);
+    if (mine) return mine === p ? this.res('member', '', 'You are already in that party.') : this.res('inParty', '', 'Leave your party first.');
+    if (by === 'player' && this.g.delve) return this.res('below');
+    const l = this.sim.byId(p.members[0]);
+    if (!l) return this.res('none', '', 'That party has no one to ask.');
+    if (p.members.length >= PARTY_MAX) {
+      return this.answered(l, by, 'ask', 'full', NO_LINES.full, p);
+    }
+    const { code, line } = this.answer(l, by, p, 'ask');
+    const r = this.answered(l, by, 'ask', code, line, p);
+    if (!r.ok) return r;
+    this.join(p, by);
+    this.partySay(p, l, LINES.welcome, { p: this.nameOf(by) });
+    return r;
+  }
+
+  /** The leader `by` sends member `ref` away. */
+  kick(ref: Ref, by: Ref = 'player'): PartyResult {
+    const p = this.partyOf(by);
+    if (!p) return this.res('notMember');
+    if (p.members[0] !== by) return this.res('notLeader');
+    if (ref === by) return this.res('self');
+    if (!p.members.includes(ref)) return this.res('notMember');
+    const a = this.sim.byId(ref);
+    const name = this.nameOf(ref);
+    if (a) {
+      // TODO(N5 bank 2): a line for being sent away; the event and the toast tell it meanwhile
+      adjustBond(a, by, -4);
+      this.saidNo.set(a.id, this.g.now + PARTY_TUNE.snubFor);
+    }
+    this.removeMember(p, ref, 'kicked');
+    // back to their own business
+    if (a) a.task = { kind: 'idle', until: 0 };
+    if (p.members.length < 2) this.disband(p, true);
+    return { ok: true, reason: `${name} left the party.`, code: 'ok' };
+  }
+
+  /** The leader `by` hands the lead to member `ref`. */
+  setLeader(ref: Ref, by: Ref = 'player'): PartyResult {
+    const p = this.partyOf(by);
+    if (!p) return this.res('notMember');
+    if (p.members[0] !== by) return this.res('notLeader');
+    if (!p.members.includes(ref)) return this.res('notMember');
+    if (ref === by) return { ok: true, reason: 'You already lead.', code: 'ok' };
+    p.members.splice(p.members.indexOf(ref), 1);
+    p.members.unshift(ref);
+    this.leaderChanged(p);
+    this.g.emit('party');
+    return { ok: true, reason: `${this.nameOf(ref)} leads the party now.`, code: 'ok' };
+  }
+
+  /** `by` leaves their party (the next member leads; a party of one disbands). */
+  leave(by: Ref = 'player'): PartyResult {
+    const p = this.partyOf(by);
+    if (!p) return this.res('notMember', '', 'You are not in a party.');
+    this.removeMember(p, by, 'left');
+    if (by === 'player') this.g.toast('You left the party', '#cccccc');
     if (p.members.length < 2) this.disband(p, true);
     this.g.emit('party');
+    return { ok: true, reason: 'You left the party.', code: 'ok' };
+  }
+
+  /** The party frame for `ref` (the player): members with health, role, leader flag, and the goal line. */
+  view(ref: Ref = 'player'): PartyView | null {
+    const p = this.partyOf(ref);
+    if (!p) return null;
+    const me = this.g.posOf(ref);
+    const members = p.members.map((id): PartyMemberView => {
+      let hp = 0;
+      let maxHp = 1;
+      let pos: { x: number; y: number } | null = null;
+      if (id === 'player') {
+        hp = this.g.p.hp;
+        maxHp = this.g.stats.maxHp;
+        pos = this.g.p;
+      } else {
+        const a = this.sim.byId(id);
+        if (a) {
+          hp = a.hp;
+          maxHp = this.sim.stats(a).maxHp;
+          pos = this.g.posOf(id);
+        }
+      }
+      return {
+        ref: id,
+        name: this.nameOf(id),
+        hp: Math.max(0, Math.round(hp)),
+        maxHp: Math.max(1, Math.round(maxHp)),
+        role: p.roles.get(id) ?? null,
+        leader: id === p.members[0],
+        you: id === ref,
+        near: id === ref || (!!me && !!pos && dist(me.x, me.y, pos.x, pos.y) < SHARE_RANGE),
+        leaving: this.warned.has(id),
+      };
+    });
+    return { id: p.id, color: p.color, goal: this.goalText(p), leader: p.members[0], youLead: p.members[0] === ref, size: p.members.length, max: PARTY_MAX, members };
   }
 }
