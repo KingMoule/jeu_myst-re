@@ -170,7 +170,7 @@ export const REFUSE_REASONS: Record<RefuseReason, string[]> = {
   role: ['{p}, I would be dead weight in a group right now', 'not my fight, {p}. try someone else'],
 };
 
-// ---------------------------------------------------------------- threads (TODO(N6): the chat director picks them)
+// ---------------------------------------------------------------- threads (picked by game/chatdirector.ts)
 export type ThreadCause = 'trade' | 'request' | 'bond';
 /** A thread is 2-3 turns, A then B then (maybe) A. Slots: {p} the other speaker, {mat} {qty} {price}. */
 export const THREADS: Record<ThreadCause, { slots: string[]; threads: string[][] }> = {
