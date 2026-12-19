@@ -64,3 +64,10 @@ Goals (owner priority → role):
   v0.182.0 (much more chat: deeds and partymates as causes; QA gate PASS), v0.183.0 (the retro's first pick: Economy 9
   vendor glut, vendor share of gold in ~55% -> ~33%). Shipped as one stacked PR after #329 to save CI time. Lesson:
   `git stash` is shared between worktrees (two builders popped each other's stash): builders must commit WIP instead.
+- 06:34 session shipped: v0.184.0 (Scale 4 phase 0, crowd LOD: label overlap tests ~10x fewer in a 300-adventurer
+  plaza), v0.184.1 (QA hunt on v0.180-v0.183: 14 scenarios, vendor-glut NaN poisoning fixed, chat7 flake's likely cause
+  frozen), v0.185.0 (polish UI: idle chat, phone Menu pill, Realm Ledger). Four QA gates PASS (one fix).
+- **Hand-off:** ML4 working works on branch `wip/works2` (PR #334 closed): its QA gate passed on targeted tests but the
+  full suite fails 10 tests (save round-trip not byte-identical, long-realm invariants, a benefactor finish, haulers'
+  potions). Lesson: a change to game.ts/sim.ts needs the full suite before its PR (run it in the builder's worktree,
+  one at a time), the gate's targeted list missed the qa* long-realm files. Its CI also ran 30+ min.

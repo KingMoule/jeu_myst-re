@@ -2514,3 +2514,11 @@
 - Fixed: `vendorTake` recorded NaN inputs and paid NaN gold for good after (now rejects non-finite input); `migrate`
   repairs or drops a damaged `AgentState.vend`. tests/chat7 "live elites" also freezes newcomer arrivals
   (`nextAgentAt`), the likely cause of its flake (never reproduced in 9 runs). Idea: a shared "freeze the realm" helper.
+
+## v0.185.0 — 2026-12-19 — Polish: quieter chat, clearer phone menu (ui-ux-designer subagent; UI rotation)
+- `src/ui/chatidle.ts`: after 14 s with nothing for the player, the chat fades to a light strip of the last lines (tabs
+  and input hidden), freeing the lower-left corner; hover, tap, Enter, focus or the player's own, guild and system
+  lines bring it back. Whispers and party lines from others keep it awake until seen; on phones a count badge on the
+  folded Chat button. tests/chatidle.test.ts (5).
+- The phone Menu button is a 96x48 labelled pill. The leaderboard stand reads "Realm Ledger" (id unchanged), so
+  "Board" means the Contract Board only. QA gate PASS after one fix (Enter from the game now opens an idle chat).
