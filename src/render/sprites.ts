@@ -687,6 +687,148 @@ export const CAPTAIN_ROWS: string[][] = [
 ];
 
 /**
+ * Realm 2.0 (map2 §2.12), land E. The Hollin Stag: a tall red-brown deer with a pale rump and a crown of pale antlers
+ * (the accent): frames 0-1 walking, 2 head down with its antlers levelled in front (its sweep's wind-up), 3 head
+ * flung up and round, antlers wide (it has swept).
+ */
+export const STAG_ROWS: string[][] = [
+  [
+    '..........a..a..',
+    '.........a.aa.a.',
+    '..........aaa...',
+    '...........a.a..',
+    '...........cc...',
+    '..........ccce..',
+    '..H......cccccn.',
+    '.HcHHcHHHccc....',
+    'HcccccccccccC...',
+    'cccccccccccC....',
+    '.CcccwwwcccC....',
+    '..CCcCCCCcC.....',
+    '..l.l...l.l.....',
+    '..l.l...l.l.....',
+    '..n.n...n.n.....',
+  ],
+  [
+    '..........a..a..',
+    '.........a.aa.a.',
+    '..........aaa...',
+    '...........a.a..',
+    '...........cc...',
+    '..........ccce..',
+    '..H......cccccn.',
+    '.HcHHcHHHccc....',
+    'HcccccccccccC...',
+    'cccccccccccC....',
+    '.CcccwwwcccC....',
+    '..CCcCCCCcC.....',
+    '..l..l..l..l....',
+    '.l...l.l....l...',
+    '.n...n.n....n...',
+  ],
+  [
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '..H.............',
+    '.HcHHcHHH.......',
+    'HcccccccccC.a.a.',
+    'cccccccccccaaaaa',
+    'cccccccccccccaa.',
+    '.CcccwwwccccceHa',
+    '..CCcCCCCcCcccn.',
+    '..l.l...l.l.....',
+    '.l..l...l..l....',
+    '.n..n...n..n....',
+  ],
+  [
+    '..............a.',
+    '............a.a.',
+    '...........aaa..',
+    '..........aa....',
+    '...........cc...',
+    '..........ccce..',
+    '..H......cccccn.',
+    '.HcHHcHHHcccaa..',
+    'HcccccccccccCaa.',
+    'cccccccccccC..a.',
+    '.CcccwwwcccC....',
+    '..CCcCCCCcC.....',
+    '.l..l...l...l...',
+    'l...l...l....l..',
+    'n...n...n....n..',
+  ],
+];
+/**
+ * Hackthorn, the briar bear: a hulking dark bear grown over with briars (thorns in the accent green): frames 0-1
+ * lumbering, 2-3 bristling (thorns rising in turn), 3 again, every thorn on end, while its coat is up.
+ */
+export const BEAR_ROWS: string[][] = [
+  [
+    '................',
+    '................',
+    '..a...a...a.....',
+    '.acaa.ca.acacc..',
+    'acccccccccccecc.',
+    'cHccHcccHcccccnn',
+    'cccccccccccccnnw',
+    'ccCcccccccCcccc.',
+    'cCCccccccccCcc..',
+    '.CCCcCCCCcCCCc..',
+    '.CCC.CC..CC.CC..',
+    '.ll..ll..ll.ll..',
+    '.nn..nn..nn.nn..',
+  ],
+  [
+    '................',
+    '................',
+    '..a...a...a.....',
+    '.acaa.ca.acacc..',
+    'acccccccccccecc.',
+    'cHccHcccHcccccnn',
+    'cccccccccccccnnw',
+    'ccCcccccccCcccc.',
+    'cCCccccccccCcc..',
+    '.CCCcCCCCcCCCc..',
+    '.CC..CCC.CCC.C..',
+    '.ll...ll..ll.l..',
+    '.nn...nn..nn.n..',
+  ],
+  [
+    '..a..a..a..a....',
+    '.a.a.a.a.a.a.a..',
+    '..aHa.aHa.aHa...',
+    'aacaacaacaacaccc',
+    'acccccccccccecca',
+    'cHccHcccHcccccnn',
+    'acccccccccccccnw',
+    'ccCcccccccCcccca',
+    'acCccccccccCcc..',
+    '.CCCcCCCCcCCCc..',
+    '.CCC.CC..CC.CC..',
+    '.ll..ll..ll.ll..',
+    '.nn..nn..nn.nn..',
+  ],
+  [
+    '.a.a.a.a.a.a.a..',
+    'a.a.a.a.a.a.a.a.',
+    '.aaHaaaHaaaHaa..',
+    'aacaacaacaacaccc',
+    'acccccccccccecca',
+    'aHccHcccHcccccnn',
+    'acccccccccccccnw',
+    'acCcccccccCcccca',
+    'acCccccccccCccaa',
+    '.CCCcCCCCcCCCc..',
+    '.CCC.CC..CC.CC..',
+    '.ll..ll..ll.ll..',
+    '.nn..nn..nn.nn..',
+  ],
+];
+
+/**
  * Realm 2.0 (map2 §2.12), land C. The Shingle Urchin: a squat dome of a shore beast bristling with spines (pale tips,
  * the accent) on a fringe of tube feet: frames 0-1 creeping, 2 curled with every spine on end (its volley's wind-up),
  * 3 its spines flung off, the bare body splayed (just loosed).
@@ -939,6 +1081,13 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     case 'crab':
       rows = CRAB_ROWS[frame & 3];
+      break;
+    // land E: a stag's 2 is head down (antlers levelled), 3 the sweep; a bear's 2-3 bristle, 3 its coat up
+    case 'stag':
+      rows = STAG_ROWS[frame & 3];
+      break;
+    case 'bear':
+      rows = BEAR_ROWS[frame & 3];
       break;
     default: {
       // humanoid monsters reuse the human body

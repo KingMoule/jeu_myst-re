@@ -210,6 +210,80 @@ export const THREADS: Record<ThreadCause, { slots: string[]; threads: string[][]
   },
 };
 
+// ---------------------------------------------------------------- talk about the player (picked by game/chatdirector.ts)
+/** A notable thing the player really just did where adventurers could see it (chat7). */
+export type PlayerCause = 'level' | 'drop' | 'elite';
+/** How the opener feels about the player (bonds.ts affinity): fond, cold, or neither. */
+export type PlayerTone = 'fond' | 'cold' | 'plain';
+/** How the one who answers feels about the opener: a friend, a rival, or neither. */
+export type AnswerTone = 'friend' | 'rival' | 'plain';
+/**
+ * Two-line threads about the player: a nearby adventurer comments (by tone, plus a few personality lines) and maybe a
+ * second one answers the first (by their relation). Slots: {p} the player, {a} the opener (answers only), and per cause
+ * level: {skill} {lvl}; drop: {item} {rarity}; elite: {mob} (the elite's name) {kind} (its kind, lower case).
+ * A line only says what the onlookers saw: the level announcement, the item in the player's hands, the elite falling.
+ */
+export const PLAYER_TALK: Record<PlayerCause, { slots: string[]; open: Record<PlayerTone, string[]>; byPers: Partial<Record<Personality, string[]>>; answer: Record<AnswerTone, string[]> }> = {
+  level: {
+    slots: ['p', 'a', 'skill', 'lvl'],
+    open: {
+      fond: ['{skill} {lvl}! well earned, {p}', 'there it is, {p}. {lvl} {skill}, I saw the glow', 'gz {p}! {skill} {lvl} suits you', 'proud of you, {p}. {skill} {lvl}', '{p} just lit up like a lantern. {lvl}, nice'],
+      cold: ['{skill} {lvl}, {p}? took you long enough', 'oh look, {p} found the next {skill} level', '{lvl} {skill}. do not let it go to your head, {p}', 'hm. {p} hit {lvl}. the bar is low today'],
+      plain: ['gz on {skill} {lvl}, {p}', 'saw that glow. {lvl} {skill}?', 'nice one, {p}. {skill} {lvl}', 'gz {p}', 'grats on {lvl}, {p}', '{skill} {lvl}, nice. the next one is slower'],
+    },
+    byPers: {
+      grinder: ['{lvl} {skill}, {p}. now keep the pace', 'gz {p}. {lvl} is where the real work starts'],
+      crafter: ['{skill} {lvl}, {p}. steady hands pay off', 'a fine {lvl}, {p}. the bench notices these things'],
+      merchant: ['{skill} {lvl}, {p}? that will show in your prices', 'gz {p}. {lvl} {skill} is worth gold, you know'],
+      casual: ['oh! {p} leveled. yay, {lvl}', 'what was that sparkle? ah, {skill} {lvl}. gz {p}'],
+      gatherer: ['{skill} {lvl}, {p}. the nodes will treat you kinder now'],
+      hunter: ['{lvl} {skill}, {p}. a good day on the trail'],
+    },
+    answer: {
+      friend: ['what {a} said. gz {p}', 'agreed, {a}. well done {p}', 'ha, {a} is right, gz', '{a} cheering means it was earned'],
+      rival: ['gz {p}. {a}, take notes', 'gz {p}. not you, {a}', '{a}, your turn next. if ever', 'nice {p}. {a}, still waiting on yours'],
+      plain: ['gz from me too', 'grats {p}', 'nice, {p}', '+1, gz', 'well played, {p}', 'gz gz'],
+    },
+  },
+  drop: {
+    slots: ['p', 'a', 'item', 'rarity'],
+    open: {
+      fond: ['{p}! is that {item}? oh that is lovely', '{item}, {p}! you deserve it', 'look at {p} with a {rarity} in hand. gz', 'wear the {item} well, {p}', 'saw it drop! {item}, {p}, nice'],
+      cold: ['{item}? of course it went to {p}', 'some of us farm all week. {p} trips over {item}', 'a {rarity} for {p}. the realm is unfair', 'enjoy the {item}, {p}. while it lasts'],
+      plain: ['whoa, {item}? gz {p}', 'is that a {rarity}? lucky, {p}', 'nice {item}, {p}', 'saw the shine from here. gz on {item}', 'gz on the {rarity}, {p}', '{item}! what are the odds, {p}'],
+    },
+    byPers: {
+      merchant: ['{item}, {p}? if you ever sell, talk to me first', 'a {rarity} like that moves fast at the post, {p}'],
+      crafter: ['that {item} is a fine base, {p}', 'nice {item}, {p}. I would not touch a thread of it'],
+      grinder: ['{item}. that is what the grind is for, {p}', 'gz {p}. now go get a second one'],
+      casual: ['ooh shiny. what is {item}? gz {p}!', 'that {item} looks pretty, {p}'],
+    },
+    answer: {
+      friend: ['{a} is right, that {item} is a beauty', 'ha, {a} spotted it first. gz {p}', 'what {a} said. gz', 'drinks on {p} then, right {a}?'],
+      rival: ['gz {p}. {a}, keep dreaming', '{a}, do not even ask to borrow it', 'nice {p}. not a word, {a}', 'gz {p}. {a} will want a price check'],
+      plain: ['gz {p}', 'lucky!', 'jealous, honestly', 'nice drop, {p}', 'grats on the {rarity}', 'gz on the {item}'],
+    },
+  },
+  elite: {
+    slots: ['p', 'a', 'mob', 'kind'],
+    open: {
+      fond: ['{p} took down {mob}! that is my friend', 'great fight, {p}. {mob} had it coming', 'did you all see {p} drop {mob}?', '{mob} is down. nice work {p}'],
+      cold: ['fine, {p} got {mob}. the next one is mine', 'took {p} a while with {mob}, but fine', '{mob} down. even {p} gets lucky'],
+      plain: ['{mob} is down, gz {p}', 'nice kill on {mob}, {p}', 'that elite {kind} was no joke. well fought {p}', 'gz on {mob}, {p}', 'saw {p} drop {mob}. clean'],
+    },
+    byPers: {
+      grinder: ['{mob} down. who is next, {p}?', 'good kill, {p}. I want a {kind} like that too'],
+      hunter: ['a fine hunt, {p}. {mob} will not be missed', 'clean work on {mob}, {p}'],
+      merchant: ['{mob} down, {p}. anything good in the loot?'],
+    },
+    answer: {
+      friend: ['{a} is not wrong, that was a great kill', 'what {a} said. well fought, {p}', 'ha, {a} cheering louder than {p}', 'agreed, {a}. {p} made it look easy'],
+      rival: ['well fought {p}. {a}, that is how it is done', 'gz {p}. not a word, {a}', '{a}, take notes', 'gz {p}. {a} was watching from a safe distance'],
+      plain: ['gz {p}', 'nice kill', 'that {kind} hits hard. well done', 'gz on {mob}', 'clean, {p}'],
+    },
+  },
+};
+
 // ---------------------------------------------------------------- the picker with the repetition guard
 /** How many recent templates (realm-wide) are kept out of the draw. */
 export const CHAT_RECENT = 30;

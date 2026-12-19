@@ -7,6 +7,7 @@ import type { Game } from './game';
 import type { Guild, Guilds } from './guilds';
 import { countMat, removeMat } from './inventory';
 import type { Sim } from './sim';
+import { Prio } from './chatdirector';
 import type { AgentState } from './state';
 
 /**
@@ -335,7 +336,8 @@ export class Charters {
       else {
         const foe = c.sides[0];
         const a = this.mate(gd);
-        if (a && !quiet && this.r.chance(0.6)) this.g.say(a.name, this.fill(this.r.pick(CHARTER_LINES.rivalStep), { n: i + 1, n2: sd.step + 1, chain: charterName(c), foe: foe.tag }), 'world');
+        // chat7: through the chat director's budgets
+        if (a && !quiet && this.r.chance(0.6) && this.sim.director.allow(a, Prio.Ambient)) this.g.say(a.name, this.fill(this.r.pick(CHARTER_LINES.rivalStep), { n: i + 1, n2: sd.step + 1, chain: charterName(c), foe: foe.tag }), 'world');
       }
       if (mineSide && mine > 0 && !quiet) this.g.toast(`Charter task done: ${stepTitle(c, i)} +${mine}g`, gd.color);
     } else {
@@ -354,7 +356,7 @@ export class Charters {
         if (!quiet) {
           this.g.say('', `🏁 <${gd.tag}> ${gd.name} sealed the charter ${charterName(c)} first, ahead of <${other.tag}>. Charter races won: ${gd.chartersWon}.`, 'event', gd.color);
           const a = this.mate(gd);
-          if (a) this.g.say(a.name, this.fill(this.r.pick(CHARTER_LINES.won), { chain: charterName(c), foe: other.tag }), 'world');
+          if (a && this.sim.director.allow(a, Prio.Rare, true)) this.g.say(a.name, this.fill(this.r.pick(CHARTER_LINES.won), { chain: charterName(c), foe: other.tag }), 'world');
         }
         if (!mineSide) {
           const pg = this.guildById(c.sides[0].guild);

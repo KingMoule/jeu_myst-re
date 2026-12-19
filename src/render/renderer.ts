@@ -2,7 +2,7 @@ import { hash2 } from '../core/rng';
 import { agentTitle, playerTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import type { Fx, Game, Monster } from '../game/game';
-import { burrowed, chargeWindup, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, swoopWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
+import { burrowed, chargeWindup, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
 import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
@@ -3334,7 +3334,11 @@ export class Renderer implements Host3D {
                           ? volleyWindup(now, m)
                           : m.surge
                             ? surgeWindup(now, m)
-                            : -1;
+                            : m.sweep
+                              ? sweepWindup(now, m)
+                              : m.thornOff !== undefined
+                                ? thornWindup(now, m)
+                                : -1;
     const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump + (sky > 0 && !diving ? Math.sin(this.t * 5 + m.id) * 0.05 : 0);
     const bob = !this.three && (m.def.shape === 'wraith' || m.def.shape === 'wisp') && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     // a hoarwisp's half still forming out of the shards: it grows into its size (Monsters 7)

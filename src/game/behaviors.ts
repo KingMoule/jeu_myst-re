@@ -1,7 +1,7 @@
 import { dist } from '../core/util';
 import { MONSTER, monsterStats, type MonsterDef } from '../data/monsters';
 import { eliteOnHit } from './elites';
-import type { Ember, Game, Lane, Monster, Ref, Smoke, Wave, Web } from './game';
+import type { Ember, Game, Lane, Monster, Ref, Smoke, Sweep, Wave, Web } from './game';
 import { T } from './world';
 
 /**
@@ -81,6 +81,14 @@ import { T } from './world';
  *   either side, SURGE_LEE_LEN deep) stays dry. It holds still, no swing, until the water is spent. Every
  *   SURGE_WASH_EVERY-th wave the backwash rolls back the other way SURGE_WASH_GAP later (its lee is on the near side:
  *   change sides). Shelter in the lee, or get clear to the side.
+ * - sweep (Realm 2.0, land E: the Hollin Stag; any land's antler-sweeper): SWEEP_FIRST into a fight and every SWEEP_CD
+ *   after, with its quarry within SWEEP_RANGE, it lowers its head for SWEEP_WIND while an arc lights up in front of it
+ *   (sweepRadius deep, SWEEP_ARC wide, centred on its quarry), then sweeps it: everyone in the arc is struck once
+ *   (SWEEP_MUL of a blow). It holds still, no swing, while its head is down. Stand behind it, or out of reach.
+ * - thorns (Realm 2.0, land E: Hackthorn; any land's briar-coat): THORN_FIRST into a fight and every THORN_CD after, it
+ *   bristles for THORN_WIND (a green flash), then its coat is up for THORN_COAT: every blow on it from within
+ *   THORN_REACH pricks the striker back (THORN_MUL of its blow, at most once each THORN_GAP). It keeps fighting all
+ *   along. Step off and wait the coat out, or strike from afar.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
@@ -321,6 +329,30 @@ export const SURGE_WASH_EVERY = 3;
 export const SURGE_WASH_GAP = 0.6;
 /** Settling after its waves (no swing). */
 export const SURGE_REST = 0.5;
+// Realm 2.0, land E: sweep and thorns (map2 §2.12)
+/** Its first sweep comes this soon into a fight, the next SWEEP_CD on, with its quarry within SWEEP_RANGE. */
+export const SWEEP_FIRST = 1.5;
+export const SWEEP_CD = 5;
+export const SWEEP_RANGE = 2.6;
+/** Head down while its arc lights (seconds): the time to get behind it. */
+export const SWEEP_WIND = 1;
+/** The arc: this wide in all (radians, 120°), sweepRadius deep. */
+export const SWEEP_ARC = (Math.PI * 2) / 3;
+export const sweepRadius = (m: Monster) => 1.6 + 0.6 * m.size;
+export const SWEEP_MUL = 1.4;
+/** The swept arc stays shown this long after the sweep; then it raises its head (no swing). */
+export const SWEEP_SHOW = 0.3;
+export const SWEEP_REST = 0.4;
+/** Its first bristling comes this soon into a fight, the next THORN_CD after its coat falls. */
+export const THORN_FIRST = 2.5;
+export const THORN_CD = 7;
+/** Bristling (seconds, a flash: the time to step off), then its coat stays up THORN_COAT. */
+export const THORN_WIND = 1;
+export const THORN_COAT = 3;
+/** A blow from within this far (tiles) is a close one and gets pricked, for THORN_MUL of its blow, once per THORN_GAP. */
+export const THORN_REACH = 2.2;
+export const THORN_MUL = 0.6;
+export const THORN_GAP = 0.35;
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
 const LEASH = 13;
 
@@ -479,6 +511,7 @@ export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean, dea
     m.mendAt = g.now + MEND_EVERY / 2;
     g.float(m.x, m.y - 1, 'interrupted!', '#ffd27a', false, true);
   }
+  if (m.def.behavior === 'thorns') prick(g, m, src);
   if (m.rallyOff !== undefined) {
     // the call holds against chip blows: it breaks once what it takes while calling adds up to RALLY_BREAK
     m.rallyHurt = (m.rallyHurt ?? 0) + (Number.isFinite(dealt) ? Math.max(0, dealt) : 0);
@@ -530,6 +563,8 @@ export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => b
   if (b === 'rally') return rallyTick(g, m, dt);
   if (b === 'volley') return volleyTick(g, m);
   if (b === 'surge') return surgeTick(g, m);
+  if (b === 'sweep') return sweepTick(g, m);
+  if (b === 'thorns') return thornTick(g, m);
   if (b === 'drag') return dragTick(g, m, dt);
   if (b === 'smoke') return smokeTick(g, m);
   if (b === 'split') return splitTick(g, m);
@@ -601,7 +636,7 @@ function markHazard(g: Game, m: Monster) {
 
 const hasHazard = (m: Monster) =>
   !m.dead &&
-  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined);
+  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined || m.sweep !== undefined || m.thornOff !== undefined || m.thornUntil !== undefined);
 
 /**
  * The monsters of the current world with a leap or swoop mark, a boulder lane, embers, a web (or one on its way), a
@@ -2143,6 +2178,127 @@ function rollWave(g: Game, m: Monster, W: Wave) {
   if (struck && m.elite) eliteOnHit(m, dmg);
 }
 
+// ------------------------------------------------------------------ Realm 2.0, land E (map2 §2.12)
+// ---- sweep
+/** How far through lowering its head a sweeper is (0 its arc just lit .. 1 it sweeps), or -1 when it is not. */
+export function sweepWindup(now: number, m: Monster): number {
+  const S = m.sweep;
+  if (!S || now >= S.off) return -1;
+  return Math.max(0, Math.min(1, 1 - (S.off - now) / SWEEP_WIND));
+}
+
+/** Is (x, y) in a sweep's arc (`pad` more of it)? */
+export function inArc(S: Sweep, x: number, y: number, pad = 0): boolean {
+  const d = dist(S.x, S.y, x, y);
+  if (d > S.r + pad) return false;
+  if (d < 0.35) return true; // under its antlers
+  let da = Math.atan2(y - S.y, x - S.x) - S.a;
+  da = Math.atan2(Math.sin(da), Math.cos(da));
+  return Math.abs(da) <= S.half + (pad > 0 ? pad / Math.max(1, d) : 0);
+}
+
+/** Is (x, y) in the arc of a sweep still to come, of any sweeper about? */
+export function inSweepArc(g: Game, x: number, y: number, pad = 0): boolean {
+  for (const m of hazardMonsters(g)) if (m.sweep && g.now < m.sweep.off && inArc(m.sweep, x, y, pad)) return true;
+  return false;
+}
+
+function sweepTick(g: Game, m: Monster): boolean {
+  const now = g.now;
+  const S = m.sweep;
+  if (S) {
+    // head down (no step, no swing) until it sweeps, then the arc shows a moment
+    if (now >= S.off && !S.done) {
+      S.done = true;
+      const dmg = m.dmg * SWEEP_MUL;
+      let struck = false;
+      for (const ref of victims(g, (x, y) => inArc(S, x, y) && !g.world.safeAt(x, y))) {
+        S.hit.push(ref);
+        const p = g.posOf(ref);
+        if (p) g.addFx('slam', p.x, p.y, '0.5');
+        if (ref === 'player') g.float(g.p.x, g.p.y - 1.3, 'Swept aside!', '#ffd27a', true);
+        g.monsterStrike(m, ref, dmg, false);
+        struck = true;
+      }
+      if (struck && m.elite) eliteOnHit(m, dmg);
+    }
+    if (now >= S.off + SWEEP_SHOW) {
+      m.sweep = undefined;
+      m.sweepAt = now + SWEEP_CD;
+      m.atkTimer = Math.max(m.atkTimer, SWEEP_REST);
+    }
+    return true;
+  }
+  if (!m.target) {
+    m.sweepAt = undefined;
+    return false;
+  }
+  if (m.sweepAt === undefined) {
+    m.sweepAt = now + SWEEP_FIRST;
+    return false;
+  }
+  if (now < m.sweepAt) return false;
+  const t = g.posOf(m.target);
+  if (!t || dist(m.x, m.y, t.x, t.y) > SWEEP_RANGE || g.world.safeAt(t.x, t.y) || g.world.safeAt(m.x, m.y)) return false;
+  const d = dist(m.x, m.y, t.x, t.y);
+  const a = d > 0.05 ? Math.atan2(t.y - m.y, t.x - m.x) : (m.face || 1) > 0 ? 0 : Math.PI;
+  m.sweep = { x: m.x, y: m.y, a, r: sweepRadius(m), half: SWEEP_ARC / 2, off: now + SWEEP_WIND, hit: [] };
+  m.face = Math.sign(t.x - m.x) || m.face;
+  m.atkTimer = Math.max(m.atkTimer, SWEEP_WIND + 0.3);
+  markHazard(g, m);
+  g.float(m.x, m.y - 1.1 * m.size, 'lowers its antlers…', '#ffd27a', false, true);
+  return true;
+}
+
+// ---- thorns
+/** How far through its bristling a thorn-coat is (0 .. 1 its coat is up), or -1 when it is not bristling. */
+export function thornWindup(now: number, m: Monster): number {
+  if (m.thornOff === undefined || now >= m.thornOff) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.thornOff - now) / THORN_WIND));
+}
+
+/** Is its coat of thorns up (close blows get pricked back)? */
+export const thornCoat = (now: number, m: Monster) => m.thornUntil !== undefined && now < m.thornUntil && (m.thornOff === undefined || now >= m.thornOff);
+
+function thornTick(g: Game, m: Monster): boolean {
+  const now = g.now;
+  if (!m.target) {
+    m.thornAt = m.thornOff = m.thornUntil = m.thornPricked = undefined;
+    return false;
+  }
+  if (m.thornUntil !== undefined) {
+    if (m.thornOff !== undefined && now >= m.thornOff) m.thornOff = undefined;
+    if (now >= m.thornUntil) {
+      m.thornUntil = m.thornPricked = undefined;
+      m.thornAt = now + THORN_CD;
+    }
+    return false; // it keeps fighting under its coat
+  }
+  if (m.thornAt === undefined) {
+    m.thornAt = now + THORN_FIRST;
+    return false;
+  }
+  if (now < m.thornAt || g.world.safeAt(m.x, m.y)) return false;
+  m.thornOff = now + THORN_WIND;
+  m.thornUntil = m.thornOff + THORN_COAT;
+  markHazard(g, m);
+  g.float(m.x, m.y - 1.1 * m.size, 'bristles…', '#b6e07a', false, true);
+  return false;
+}
+
+/** A blow on a thorn-coat with its coat up: a close striker is pricked back (once each THORN_GAP). */
+function prick(g: Game, m: Monster, src: Ref) {
+  const now = g.now;
+  if (!thornCoat(now, m)) return;
+  const p = g.posOf(src);
+  if (!p || dist(m.x, m.y, p.x, p.y) > THORN_REACH) return;
+  const last = (m.thornPricked ??= {});
+  if (now - (last[src] ?? -Infinity) < THORN_GAP) return;
+  last[src] = now;
+  if (src === 'player') g.float(g.p.x, g.p.y - 1.3, 'Pricked!', '#b6e07a', true);
+  g.monsterStrike(m, src, m.dmg * THORN_MUL, false);
+}
+
 // ---- holding off (the player's auto-attack and adventurers)
 /**
  * Should a fighter at (x, y), out of reach of `m`, hold its ground rather than close in? While a siltcoil churns (its
@@ -2153,6 +2309,9 @@ export function holdOff(g: Game, m: Monster, x: number, y: number): boolean {
   if (m.dragOff !== undefined) return true;
   // (Realm 2.0: a charger pawing over its line, or running it: out of the line, let it come)
   if (m.charge && laneDist(m.charge, x, y) > HURL_HALF + 0.3) return true;
+  // (land E: a sweeper with its head down, from out of its arc; a thorn-coat bristling or with its coat up)
+  if (m.sweep && g.now < m.sweep.off && !inArc(m.sweep, x, y)) return true;
+  if (m.thornUntil !== undefined && g.now < m.thornUntil) return true;
   const S = m.smoke;
   return !!S && smokeLive(g.now, S) && inSmoke(S, m.x, m.y) && !inSmoke(S, x, y);
 }
@@ -2272,6 +2431,22 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
     if (m.charge) out(m.charge);
     // Realm 2.0, land C: a volleyer's spokes still to loose (out to the side), a wave on its way (into its maker's lee)
     if (m.volley) for (const L of volleyLanes(m)) out(L);
+    // land E: out of a sweeper's arc (round behind it), back off a thorn-coat that bristles
+    const SW = m.sweep;
+    if (SW && now < SW.off && inArc(SW, who.x, who.y, 0.3) && noticed(who.id, m.id, SW.off, wits)) {
+      const bx = SW.x - Math.cos(SW.a) * 1.2;
+      const by = SW.y - Math.sin(SW.a) * 1.2;
+      const d = dist(who.x, who.y, bx, by);
+      if (d > 1e-3) {
+        ex += (bx - who.x) / d;
+        ey += (by - who.y) / d;
+      }
+      near = m;
+    }
+    if (m.thornUntil !== undefined && now < m.thornUntil && dist(who.x, who.y, m.x, m.y) < THORN_REACH + 0.2 && noticed(who.id, m.id, m.thornUntil, wits)) {
+      push(m.x, m.y, THORN_REACH + 0.2);
+      near = m;
+    }
     const W = m.surge;
     if (W && inSurge(W, who.x, who.y, 0.3) && noticed(who.id, m.id, W.off, wits)) {
       const lx = W.x + W.ux * SURGE_LEE_LEN * 0.4;
