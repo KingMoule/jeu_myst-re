@@ -387,6 +387,7 @@ export function onWorldBossDeath(g: Game, m: Monster, _killer: Ref) {
       if (i < 3) g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: WB_TROPHY, qty: 1 }, 0);
       g.say('', `You earned a share of ${def.name}'s spoils (${Math.round(share * 100)}% of the damage).`, 'loot', WB_COLOR);
       g.toast(`${def.name} defeated! Spoils dropped.`, WB_COLOR);
+      g.act('boss', def.id, 1, i < 3 ? 'top' : undefined);
     } else {
       const a = g.sim.byId(id);
       if (a) rewardAgent(g, a, k, share, i < 3);

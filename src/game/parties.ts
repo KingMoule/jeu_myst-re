@@ -1452,6 +1452,8 @@ export class Parties {
     if (p.members.includes('player')) {
       this.g.emit('partyJoined', { partyId: p.id, ref, name: this.nameOf(ref) });
       this.g.emit('party');
+      // quests: the player joins (or forms) a party, or an adventurer joins the player's
+      this.g.act('party', ref === 'player' ? 'join' : 'mate', 1, ref === 'player' ? undefined : ref);
     }
   }
 

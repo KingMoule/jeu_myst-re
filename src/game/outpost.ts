@@ -364,6 +364,21 @@ export function outpostSimTick(g: Game) {
   if (rt.r.chance(0.5)) say(g, rt, a, 'depart');
 }
 
+/**
+ * Send one adventurer down the road for a stay at the stockade (a quest role's holder taking what they were given out
+ * there, quests.ts): the same walk as outpostSimTick's, without its rng or its line. False if they cannot go now.
+ */
+export function sendToStockade(g: Game, a: AgentState): boolean {
+  const o = site(g);
+  if (!o || g.sim.isQuiet || !a.online || a.hp <= 0 || !free(g, a) || g.world.inOutpost(a.x, a.y)) return false;
+  const rt = outpostRuntime(g);
+  if (rt.stays.has(a.id) || !roadWalk(g, a, false)) return false;
+  a.task = { kind: 'idle', ref: OUTPOST_REF, until: g.now + 900, tx: o.fx, ty: o.fy };
+  rt.stays.set(a.id, { phase: 'out', base: 0 });
+  rt.sent++;
+  return true;
+}
+
 /** An adventurer's idle step on a stay (task.ref OUTPOST_REF): walk out, arrive, rest in the yard, or walk home. */
 export function outpostVisitAct(g: Game, a: AgentState) {
   const o = site(g);

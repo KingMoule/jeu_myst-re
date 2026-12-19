@@ -169,6 +169,7 @@ export function searchRuin(g: Game, i: number): 'found' | 'relic' | 'done' | 'fa
     g.emit('sfx', 'pickup');
   }
   g.emit('inv');
+  g.act('search', 'ruin', 1, k);
   return res.relic ? 'relic' : 'found';
 }
 

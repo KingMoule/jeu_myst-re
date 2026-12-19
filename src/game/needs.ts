@@ -51,6 +51,12 @@ export interface Need {
   expiresAt: number;
   /** Set once the board has called a shortage for it. */
   short?: boolean;
+  /**
+   * A quest role's Need (quests.ts, the quest id): reserved for the player. Adventurers leave it, it never expires or
+   * comes down on its own while its poster is in the realm, and it does not count against the board's room; the quest
+   * runner takes it down when the role moves on.
+   */
+  q?: string;
 }
 
 /** A filled need, as the board remembers it. */
@@ -424,7 +430,7 @@ export function playerFill(g: Game, id: number): HandInResult {
   const N = ensureNeeds(g.s);
   const n = N.open.find((x) => x.id === id);
   const poster = n && g.sim.byId(n.by);
-  if (!n || !poster || n.expiresAt <= g.now) return 'gone';
+  if (!n || !poster || (!n.q && n.expiresAt <= g.now)) return 'gone';
   const cand = n.kind === 'gear' ? playerGearCandidate(g, n) : null;
   if (n.kind === 'gear' ? !cand : countMat(g.p.inv, n.mat!) < n.qty!) return 'missing';
   const gold = payOut(g, n, poster, 'player');
@@ -446,9 +452,13 @@ export function playerFill(g: Game, id: number): HandInResult {
   logFill(N, n, g.now, g.p.name, gold, true);
   adjustBond(poster, 'player', PLAYER_BOND);
   g.toast(`Need filled for ${n.name}: +${gold}g`, '#ffd47a');
-  g.sim.queueLine(poster.name, thanksLine(g, poster, n, cand?.item, worn), needsRng(g).range(1.5, 4), 'whisper');
+  // (a quest role's Need: the runner's own thanks and what the holder does next, quests.ts)
+  if (!n.q) g.sim.queueLine(poster.name, thanksLine(g, poster, n, cand?.item, worn), needsRng(g).range(1.5, 4), 'whisper');
   g.emit('inv');
   g.emit('contracts');
+  const what = cand ? cand.item.base : n.mat!;
+  g.act('contract', what, 1, 'need');
+  g.act('give', what, cand ? 1 : n.qty!, poster.id);
   return 'ok';
 }
 
@@ -481,6 +491,7 @@ export function needsTick(g: Game, dt: number, announce: boolean, r: RNG = needs
   for (let i = N.open.length - 1; i >= 0; i--) {
     const n = N.open[i];
     const a = g.sim.byId(n.by);
+    if (n.q && a) continue;
     if (!a || now >= n.expiresAt || settled(a, n)) {
       N.open.splice(i, 1);
       if (a && now >= n.expiresAt) N.expired++;
@@ -497,16 +508,16 @@ export function needsTick(g: Game, dt: number, announce: boolean, r: RNG = needs
   const p = (LOOK_P * dt) / 5;
   for (let i = N.open.length - 1; i >= 0; i--) {
     const n = N.open[i];
-    if (n && r.chance(Math.min(1, n.short ? p * 2 : p)) && agentFill(g, r, n, announce)) changed = true;
+    if (n && !n.q && r.chance(Math.min(1, n.short ? p * 2 : p)) && agentFill(g, r, n, announce)) changed = true;
   }
   for (let k = dt / POST_EVERY; k > 0; k--) {
-    if (N.open.length >= NEED_CAP || !(k >= 1 || r.chance(k))) continue;
+    if (boardCount(N) >= NEED_CAP || !(k >= 1 || r.chance(k))) continue;
     const ags = g.s.agents;
     if (!ags.length) break;
     const a = ags[r.int(0, ags.length - 1)];
     if (!a.online) continue;
     let mine = 0;
-    for (const n of N.open) if (n.by === a.id) mine++;
+    for (const n of N.open) if (n.by === a.id && !n.q) mine++;
     if (mine >= NEEDS_PER_AGENT) continue;
     const n = needFor(g, r, a, N.open);
     if (!n) continue;
@@ -514,6 +525,49 @@ export function needsTick(g: Game, dt: number, announce: boolean, r: RNG = needs
     changed = true;
   }
   if (changed || N.open.length !== n0) g.emit('contracts');
+}
+
+/** Notices on the board that count against its room (a quest role's reserved Need does not). */
+function boardCount(N: NeedsState): number {
+  let k = 0;
+  for (const n of N.open) if (!n.q) k++;
+  return k;
+}
+
+/**
+ * A quest role's Need (quests.ts): adventurer `a` pins `qty` of `mat` on the board, reserved for the player, for
+ * `why`. The pay is the board's usual goods pay. Null when they could not pay it (another adventurer is asked then).
+ * No rng: the runner draws none.
+ */
+export function postRoleNeed(g: Game, a: AgentState, quest: string, mat: string, qty: number, why: string): Need | null {
+  const pay0 = Math.max(5, Math.round(qty * unitPrice(g, mat) * PREMIUM));
+  if (!(a.gold >= pay0) || !MAT[mat]) return null;
+  const n: Need = { id: 0, kind: 'inputs', by: a.id, name: a.name, hub: NEED_HUB, mat, qty, why, pay0, postedAt: g.now, expiresAt: g.now + NEED_LIFE, q: quest };
+  postNeed(g, n, false);
+  g.emit('contracts');
+  return n;
+}
+
+/** The reserved Need a quest role has on the board, if any. */
+export function roleNeed(s: GameState, quest: string): Need | undefined {
+  return s.contracts.needs?.open.find((n) => n.q === quest);
+}
+
+/** Take a quest role's reserved Need down (the role moved on, or the step is done another way). */
+export function withdrawRoleNeed(g: Game, quest: string): boolean {
+  const N = g.s.contracts.needs;
+  if (!N) return false;
+  const i = N.open.findIndex((n) => n.q === quest);
+  if (i < 0) return false;
+  N.open.splice(i, 1);
+  N.gone++;
+  g.emit('contracts');
+  return true;
+}
+
+/** The pay a role holder can offer for a role's goods (their purse must hold it). */
+export function rolePay(g: Game, mat: string, qty: number): number {
+  return Math.max(5, Math.round(qty * unitPrice(g, mat) * PREMIUM));
 }
 
 /** Diag: requests posted and filled, by whom, how fast, and the gold that moved (ledger-neutral). */
@@ -534,6 +588,8 @@ export function sanitizeNeeds(raw: any) {
     return;
   }
   const seen = new Set<number>();
+  let room = NEED_CAP;
+  const roles = new Set<string>();
   N.open = Array.isArray(N.open)
     ? N.open
         .filter((n: any) => {
@@ -542,9 +598,11 @@ export function sanitizeNeeds(raw: any) {
           if (n.kind === 'gear' ? !BASE[n.base] || !num(n.minIlvl) : !MAT[n.mat] || !num(n.qty) || n.qty <= 0) return false;
           seen.add(n.id);
           if (typeof n.hub !== 'string' || !HUB_NAMES[n.hub]) n.hub = NEED_HUB;
-          return true;
+          if (n.q !== undefined && (typeof n.q !== 'string' || n.q.length > 48)) delete n.q;
+          // the board's room (a quest role's reserved Need is not counted: at most one per quest)
+          if (n.q) return !roles.has(n.q) && !!roles.add(n.q);
+          return room-- > 0;
         })
-        .slice(0, NEED_CAP)
     : [];
   const top = N.open.reduce((m: number, n: Need) => Math.max(m, n.id), 0);
   if (!Number.isInteger(N.nextId) || N.nextId <= top) N.nextId = top + 1;

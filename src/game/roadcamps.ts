@@ -310,6 +310,8 @@ export interface RoadCamp {
   traded?: boolean;
   /** Campfire barter (campbarter.ts): campers who have traded with the player at this fire. */
   bartered?: Set<string>;
+  /** Quests (Game.act): world time before which resting here reports no new sit (at most one per 10 minutes). */
+  satAt?: number;
 }
 
 interface Group {
@@ -877,6 +879,7 @@ function withPlayer(g: Game, rt: CampRuntime, camp: RoadCamp, members: AgentStat
     }
   }
   if (d > CAMP_REST_RANGE || g.now - g.lastHurt <= 6) return;
+  if (g.p.quests && g.now >= (camp.satAt ?? 0)) sitActs(g, camp, settled);
   if (!camp.rested) {
     camp.rested = true;
     g.system(CAMP_REST_NOTE, CAMP_COLOR);
@@ -885,6 +888,21 @@ function withPlayer(g: Game, rt: CampRuntime, camp: RoadCamp, members: AgentStat
   if (camp.fed || camp.restT < MEAL_AFTER) return;
   camp.fed = true;
   shareMeal(g, rt, settled);
+}
+
+/**
+ * Quests (Game.act, only with a quest running): the player rests by the fire with a camper sitting up ('use'
+ * 'roadcamp') and/or with a partymate by it ('party' 'roadcamp'). At most once per 10 minutes per fire.
+ */
+function sitActs(g: Game, camp: RoadCamp, settled: AgentState[]) {
+  camp.satAt = g.now + 600;
+  if (settled.some((a) => campPose(g, a)?.kind === 'sit')) g.act('use', 'roadcamp');
+  const party = g.sim.parties.playerParty;
+  if (!party) return;
+  for (const id of party.members) {
+    const a = id === 'player' ? undefined : g.sim.byId(id);
+    if (a && dist(a.x, a.y, camp.x, camp.y) <= GREET_RANGE) return g.act('party', 'roadcamp');
+  }
 }
 
 /** The warmest camper with a cooked meal in their bag hands the player one (a transfer from their own bag). */

@@ -351,6 +351,7 @@ export function playerGive(g: Game, mat: string): GiveResult {
   }
   g.emit('inv');
   g.emit('contracts');
+  g.act('give', mat, q, 'gathering');
   return { ok: true, msg: '', rep, gold };
 }
 

@@ -170,6 +170,7 @@ export function deliverBlocks(g: Game, id: string, n: number): number {
   g.emit('sfx', 'gather', 'mining');
   g.emit('inv');
   g.checkGoals();
+  g.act('lay', def.block, r.laid, def.id);
   return r.laid;
 }
 

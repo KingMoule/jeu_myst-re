@@ -216,6 +216,7 @@ export function playerEnchant(g: Game, slot: number, op: EnchantOp, affixIdx = 0
   if (res.ok && op === 'ascend' && it.rarity >= 3) g.say('', `${g.p.name} ascended an item to ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', '#c9a8ff');
   g.emit('sfx', res.ok ? 'craft' : 'click');
   g.emit('inv');
+  if (res.ok) g.act('enchant', op, 1, cost[cost.length - 1]?.id);
   return res;
 }
 

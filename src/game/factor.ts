@@ -228,6 +228,7 @@ export function factorBuy(g: Game, good: string, qty: number, id = SCORCH_ID, wh
     g.float(g.p.x, g.p.y - 0.9, `-${spent}g`, '#ffcf6a');
     g.emit('inv');
     g.emit('gold');
+    g.act('buy', good, n, 'factor');
   }
   g.emit('factor', id);
   return n;
@@ -267,6 +268,7 @@ export function factorSell(g: Game, good: string, qty: number, id = SCORCH_ID, w
     g.credit('player', got, 'factor');
     g.float(g.p.x, g.p.y - 0.9, `+${got}g`, '#ffcf6a');
     g.emit('inv');
+    g.act('sell', good, n, 'factor');
   } else {
     const a = who as AgentState;
     a.bag[good] -= n;

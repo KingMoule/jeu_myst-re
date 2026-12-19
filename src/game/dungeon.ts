@@ -488,6 +488,7 @@ function recordDepth(g: Game, depth: number) {
     }
     g.emit('delve', depth);
   }
+  if (g.delve) g.act('delve', g.delve.floor.biome.def.id, 1, String(depth));
 }
 
 export function enterDelve(g: Game, depth = 1, runSeed = (g.r.next() * 2 ** 31) >>> 0, sigil?: SigilId): DelveRun {

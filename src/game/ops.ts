@@ -23,7 +23,7 @@ import { harvest, harvestAll, plant, plantAll } from './farming';
 import { playerGive, sponsorGathering } from './gatherings';
 import { fillOrder } from './granary';
 import { storeMat } from './homestead';
-import { abandon, accept, claim, markSeen, pinQuest, readWelcome, wearTitle } from './quests';
+import { abandon, accept, claim, handOverTo, markSeen, pinQuest, readWelcome, wearTitle } from './quests';
 import { QUEST } from '../data/quests';
 import { sellToCollector, setOnShelf, takeFromShelf } from './lore';
 import { playerFill } from './needs';
@@ -151,6 +151,7 @@ export const OPS = {
   questTitle: { args: ['text?'], run: (g: Game, t?: string | null) => wearTitle(g, t || null), ok: truthy, sent: true },
   questWelcome: { args: [], run: (g: Game) => readWelcome(g), sent: undefined },
   questSeen: { args: ['quests'], run: (g: Game, ids: string[]) => markSeen(g, ids), sent: undefined },
+  questHandOver: { args: ['quest'], run: (g: Game, id: string) => handOverTo(g, id), ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined), sent: true },
   // not in the realm yet: a delve takes the Game below ground (the view does not follow it there before S3)
   beginDelve: { args: ['idx', 'id?'], run: (g: Game, d: number, sigil?: string) => beginDelve(g, d, sigil ?? undefined), solo: true, sent: null },
   inviteAlly: { args: ['id', 'idx'], run: (g: Game, id: string, depth: number) => inviteAlly(g, g.sim.byId(id)!, depth), solo: true, sent: { ok: false, why: 'realm' } },

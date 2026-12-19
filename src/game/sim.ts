@@ -22,6 +22,7 @@ import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor, kitValue, ledgerKit, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { needsTick } from './needs';
+import { rolesCaughtUp } from './quests';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
@@ -3016,6 +3017,7 @@ export class Sim {
     g.history?.endCatchUp(seconds);
     // play data: here, not in catchUp(), so the boot's stepped catch-up records it too
     teleCaughtUp(g, away);
+    rolesCaughtUp(g);
     return { steps };
   }
 
