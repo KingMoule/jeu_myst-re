@@ -148,6 +148,30 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     1,131 seeds passing every hard constraint); `realm2map.ts --lands`.
   - [ ] R1.1c wire the plan API on it (`realm2.ts` data and `plan.ts` lookups kept), roads through valleys and passes,
     a cache of the geography per seed and genVersion.
+- [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
+  elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
+  (This item fell out of the ROADMAP in v0.172.1's R1.1 rewrite; restored with land C.)
+  - [x] v0.171.1 — land A's pair (world-builder): the Stonebrow Ram (`stonebrow_ram`, behaviour `charge`: paws 1.5 s over
+    a lit line through its quarry, runs it, stunned 2 s when the line ends on a rock or trunk) and Wat Coppersmile
+    (`wat_coppersmile`, hedge captain, regional elite Lv 14, behaviour `rally`: at half health a 1.5 s horn call, two
+    Hedge Bandits come unless blows worth 6% of his health break it; one retry under 25%, two calls a fight at most;
+    every third ram charge runs 15% faster). Data in `REALM2_MONSTERS` (region 'A', band), spawned by
+    `spawnRealm2` (game/regionals.ts) for R1.3; the solo game never meets them. Left: A's new material for a recipe
+    line (map2 §2.12), elite marks from ~40 tiles (R1.6), a technical-artist pass on the two models.
+  - [x] v0.174.2 — land C's pair (world-builder; map2 §2.12 left C's row to be written, so the names and tricks are new):
+    the Shingle Urchin (`shingle_urchin`, band 4-12, behaviour `volley`: curls 1.2 s while 4 spokes light round it, one
+    through its quarry, then looses spines down each, 1.3x; every third volley a second set turned into the gaps looses
+    0.8 s later) and Old Clatterjack (`old_clatterjack`, tide crab, regional elite Lv 14, behaviour `surge`: drums 1.6 s
+    while a 7-wide band lights from his quarry's side, then a wave rolls through, 1.5x, except in the dry lee behind
+    his shell or clear to the side; every third wave the backwash rolls back 0.6 s after: change sides). Left: C's
+    new material for a recipe line, the hint wording and a lore line for why the crab's drumming raises a wave on
+    the heath (narrative designer), a technical-artist pass on the two models with a 3D foam crest on the wave
+    front. Critic fixes: the first wave of a fight hits 1.3x (repeats 1.5x), the echo spokes wear bright dashes, the
+    backwash's band starts empty.
+- [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
+  lighting and the frontier; the economy across hubs (distance-priced factors, hub-bound orders, the haul-margin diag);
+  residents and escorts (with population2 N7 and R2.5).
+- [ ] technical-artist: the threshold haze over unwoven lands and the beacon chain on the world map (after R1.8).
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
   density test, budget tests at 16,000 adventurers.
 - [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a

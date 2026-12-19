@@ -3,13 +3,19 @@
  * adds a hurler's lane; Monsters 6 a swooper's mark, a weaver's glob mark and webs, a snagroot's ring of creeping
  * roots and the roots holding whoever it caught; Monsters 7 a siltcoil's whirl of silt round its jaws, a sootshell's breath
  * and its bank of smoke; Realm 2.0 a charger's line (a crash mark where it ends on something solid) and a rallier's
- * call (rings rolling out, the spots its kin will come from). All are ground marks (Renderer.onGround: painted on the 3D ground
+ * call (rings rolling out, the spots its kin will come from); land C a volleyer's spokes (the echo set dim until its
+ * turn) and a surger's wave (the band it will sweep, its front of foam, the dry lee behind its maker in green). All are ground marks (Renderer.onGround: painted on the 3D ground
  * layer under feet and walls, or straight on the classic 2D view before anything stands on it). Timing curves and
  * colours are pure and unit-tested; the renderer adds the 3D motes, the leaper's crouch and arc, the slam, and the
  * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
  */
 import {
   RALLY_WIND,
+  SPINE_HALF,
+  SURGE_LEE_LEN,
+  SURGE_WASH_GAP,
+  SURGE_WIND,
+  volleyWindup,
   callBreak,
   chargeWindup,
   charging,
@@ -39,7 +45,7 @@ import {
   webLive,
   webWindup,
 } from '../game/behaviors';
-import type { Game, Lane, Monster, Smoke, Web } from '../game/game';
+import type { Game, Lane, Monster, Smoke, Wave, Web } from '../game/game';
 import { lerpHex } from './daylight';
 
 /** A leap's mark: the same warm warning on every ground (reads on grass, mud, ash and snow alike). */
@@ -122,8 +128,48 @@ export function callFill(now: number, m: Monster): number {
 export function posed(m: Monster, now: number, t: number, frozen = false): number {
   if (m.def.shape === 'ram' && m.charge) return frozen ? 2 : 2 + (Math.floor(t * (charging(now, m) ? 12 : 5) + m.id) % 2);
   if (m.def.shape === 'captain' && m.rallyOff !== undefined) return 2;
+  // land C: an urchin curled while its spokes light, splayed as the spines fly (curled again for an echo set); a crab
+  // drumming, claws up and down in turn, then braced (claws high) while its water runs
+  const V = m.volley;
+  if (m.def.shape === 'urchin' && V) {
+    if (frozen || now < V.off) return 2;
+    return V.echoOff !== undefined && now >= V.off + 0.25 && now < V.echoOff ? 2 : 3;
+  }
+  const W = m.surge;
+  if (m.def.shape === 'crab' && W) return frozen || W.wash || now >= W.off ? 2 : 2 + (Math.floor(t * 6 + m.id) % 2);
   return -1;
 }
+
+/** How full a volleyer's spokes are: 0 as it curls .. 1 as it looses, and 1 while the spines fly (land C). */
+export function volleyFill(now: number, m: Monster): number {
+  if (!m.volley) return 0;
+  const u = volleyWindup(now, m);
+  return u < 0 ? 1 : u;
+}
+
+/** How full the echo set of an every-third volley is: 0 until the first set looses, then filling to its own turn. */
+export function echoFill(now: number, m: Monster): number {
+  const V = m.volley;
+  if (!V || V.echoOff === undefined || now < V.off) return 0;
+  return Math.max(0, Math.min(1, (now - V.off) / Math.max(1e-3, V.echoOff - V.off)));
+}
+
+/**
+ * How far a surger's drumming has gathered its wave (0 .. 1 it rolls), 1 while it rolls (land C). A backwash gathers
+ * over its own wait (SURGE_WASH_GAP), so its band starts empty once the first wave is spent.
+ */
+export function surgeFill(now: number, m: Monster): number {
+  const W = m.surge;
+  if (!W) return 0;
+  return Math.max(0, Math.min(1, 1 - (W.off - now) / (W.wash ? SURGE_WASH_GAP : SURGE_WIND)));
+}
+
+/** A wave's water and its foam; the lee its maker keeps dry (a calm green: the answer is to step in, not out). */
+export const SEA = '#4fb0d8';
+export const FOAM = '#eefcff';
+export const LEE_GREEN = '#a6f0b8';
+/** An echo set of spokes shows this dim until the first set looses. */
+export const ECHO_DIM = 0.45;
 
 /** A rallier's call: gold, not the warm "step out" rim (the answer is to strike it). A charger's crash: the stun's blue. */
 export const CALL_GOLD = '#ffd27a';
@@ -321,6 +367,25 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
       if (m.charge.wall) drawCrash(ctx, s, t, m.charge, chargeFill(now, m), host);
     }
     if (m.rallyOff !== undefined && host.inView(m.x, m.y)) drawCall(ctx, s, t, m, now, host);
+    // land C: a volleyer's spokes (its echo set dim until its turn), a surger's wave (and the backwash to come)
+    const V = m.volley;
+    if (V) {
+      if (V.echo)
+        for (const L of V.echo) {
+          drawLane(ctx, s, t, echoFill(now, m), L, host, SPINE_HALF, now < V.off ? ECHO_DIM : 1);
+          // (the dim set keeps bright, thick dashes down its middle: it reads even over a wave's band)
+          if (now < V.off) drawEchoDash(ctx, s, t, L, host);
+        }
+      for (const L of V.spokes) {
+        drawLane(ctx, s, t, volleyFill(now, m), L, host, SPINE_HALF);
+        if (now < V.off) drawSpine(ctx, s, volleyFill(now, m), L, host);
+      }
+      if (V.echo && V.echoOff !== undefined && now >= V.off && now < V.echoOff) for (const L of V.echo) drawSpine(ctx, s, echoFill(now, m), L, host);
+    }
+    if (m.surge) {
+      drawWave(ctx, s, t, m.surge, surgeFill(now, m), host);
+      if (m.surge.back) drawWave(ctx, s, t, m.surge.back, 0, host, true);
+    }
   }
   ctx.restore();
 }
@@ -583,13 +648,14 @@ function drawRootGrip(ctx: CanvasRenderingContext2D, s: number, x: number, y: nu
  * A boulder's lane: a stripe from the hurler's feet to the lane's end, filling from its feet as it heaves, with a
  * dashed rim and chevrons marching the way it will roll; once thrown, only the stretch still ahead of it shows.
  */
-function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: number, L: Lane, host: GroundHost) {
+function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: number, L: Lane, host: GroundHost, W = HURL_HALF, dim = 1) {
   const ex = L.x0 + L.ux * L.len;
   const ey = L.y0 + L.uy * L.len;
   if (!host.inView(L.x0, L.y0) && !host.inView(ex, ey) && !host.inView((L.x0 + ex) / 2, (L.y0 + ey) / 2)) return;
   const head = Math.min(L.len, L.at);
   if (L.len - head < 0.05) return;
-  const W = HURL_HALF;
+  // (Realm 2.0, land C: a volleyer's spokes are narrower, and its echo set shows dim until its turn comes)
+  ctx.globalAlpha = dim;
   // a point `a` tiles down the lane and `o` tiles to its side, on the ground layer
   const P = (a: number, o: number) => host.toScreen(L.x0 + L.ux * a - L.uy * o, L.y0 + L.uy * a + L.ux * o);
   const quad = (a0: number, a1: number, w: number) => {
@@ -651,6 +717,7 @@ function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: num
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
+  ctx.globalAlpha = 1;
 }
 
 /**
@@ -734,4 +801,156 @@ function drawCall(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monste
     ctx.stroke();
     ctx.setLineDash([]);
   }
+}
+
+/**
+ * A surger's wave (land C): the band it will sweep (warm, the "step out" fill and dashed rims), filling with sea from
+ * its far edge as its maker drums; once it rolls, a front of foam with the water behind it; chevrons the way it rolls;
+ * and the lee behind its maker cut out of it all, a calm green with a solid rim (step in). `pending`: the backwash still
+ * to come (only its lee, dashed, and its foam line at the far edge show, so the next dry side reads before it is time).
+ */
+function drawWave(ctx: CanvasRenderingContext2D, s: number, t: number, W: Wave, fill: number, host: GroundHost, pending = false) {
+  const wx = (a: number, l: number) => W.x + W.ux * a - W.uy * l;
+  const wy = (a: number, l: number) => W.y + W.uy * a + W.ux * l;
+  if (!host.inView(W.x, W.y) && !host.inView(wx(W.from, 0), wy(W.from, 0)) && !host.inView(wx(W.to, 0), wy(W.to, 0))) return;
+  const P = (a: number, l: number) => host.toScreen(wx(a, l), wy(a, l));
+  const rect = (a0: number, a1: number, l0: number, l1: number) => {
+    const [x1, y1] = P(a0, l0);
+    const [x2, y2] = P(a1, l0);
+    const [x3, y3] = P(a1, l1);
+    const [x4, y4] = P(a0, l1);
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x3, y3);
+    ctx.lineTo(x4, y4);
+    ctx.closePath();
+  };
+  const line = (a0: number, l0: number, a1: number, l1: number) => {
+    const [x1, y1] = P(a0, l0);
+    const [x2, y2] = P(a1, l1);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  };
+  const H = W.half;
+  const lee = W.lee;
+  const pulse = markPulse(t, fill);
+  const dash = [Math.max(4, s * 0.3), Math.max(3, s * 0.18)];
+  if (pending) {
+    ctx.strokeStyle = rgba(LEE_GREEN, 0.55);
+    ctx.lineWidth = Math.max(2, s * 0.07);
+    ctx.setLineDash(dash);
+    ctx.lineDashOffset = -t * s;
+    ctx.beginPath();
+    rect(0, SURGE_LEE_LEN, -lee, lee);
+    ctx.stroke();
+    ctx.strokeStyle = rgba(FOAM, 0.5);
+    line(W.from, -H, W.from, H);
+    ctx.setLineDash([]);
+    return;
+  }
+  const head = Math.max(W.from, Math.min(W.to, W.at));
+  // band ahead of the water, the lee cut out of it (even-odd)
+  const withLee = (a0: number, a1: number) => {
+    ctx.beginPath();
+    rect(a0, a1, -H, H);
+    const l0 = Math.max(a0, 0);
+    const l1 = Math.min(a1, SURGE_LEE_LEN);
+    if (l1 > l0) rect(l0, l1, -lee, lee);
+  };
+  if (W.to - head > 0.05) {
+    withLee(head, W.to);
+    ctx.fillStyle = rgba(MARK_FILL, 0.1 + 0.08 * pulse);
+    ctx.fill('evenodd');
+  }
+  // the sea gathering from the far edge while it drums; the water behind the front once it rolls
+  const wet = fill < 1 ? W.from + (W.to - W.from) * fill * 0.999 : head;
+  if (wet > W.from + 0.02) {
+    withLee(W.from, wet);
+    ctx.fillStyle = rgba(SEA, fill < 1 ? 0.12 + 0.18 * fill : 0.32);
+    ctx.fill('evenodd');
+  }
+  // the rims down both sides and the bar at its end, dashed and marching the way it rolls
+  ctx.strokeStyle = rgba(MARK_RIM, 0.7 + 0.3 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.07);
+  ctx.setLineDash(dash);
+  ctx.lineDashOffset = -t * s * 1.6;
+  if (W.to - head > 0.05) {
+    line(head, -H, W.to, -H);
+    line(head, H, W.to, H);
+  }
+  ctx.setLineDash([]);
+  ctx.lineWidth = Math.max(2, s * 0.09);
+  line(W.to, -H, W.to, H);
+  // chevrons pointing the way it rolls, sliding along (none in the lee)
+  ctx.strokeStyle = rgba(MARK_RIM, 0.45 + 0.45 * fill);
+  ctx.lineWidth = Math.max(1.5, s * 0.06);
+  const gap = 1.2;
+  for (const o of [-H * 0.65, 0, H * 0.65]) {
+    for (let a = head + 0.4 + ((t * 2.2) % gap); a < W.to - 0.2; a += gap) {
+      if (Math.abs(o) <= lee + 0.3 && a > -0.6 && a < SURGE_LEE_LEN + 0.4) continue;
+      const [x1, y1] = P(a - 0.3, o + 0.45);
+      const [x2, y2] = P(a + 0.1, o);
+      const [x3, y3] = P(a - 0.3, o - 0.45);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x3, y3);
+      ctx.stroke();
+    }
+  }
+  // the front: a line of foam where the water will come from (pulsing as it gathers), or where it is now
+  ctx.strokeStyle = rgba(FOAM, fill < 1 ? 0.55 + 0.35 * pulse : 0.95);
+  ctx.lineWidth = Math.max(3, s * (fill < 1 ? 0.12 : 0.22));
+  line(head, -H, head, H);
+  if (fill >= 1 && head - W.from > 0.3) {
+    ctx.strokeStyle = rgba(FOAM, 0.45);
+    ctx.lineWidth = Math.max(2, s * 0.08);
+    line(head - 0.35, -H, head - 0.35, H);
+  }
+  // the lee: dry ground behind its maker
+  ctx.fillStyle = rgba(LEE_GREEN, 0.2 + 0.1 * pulse);
+  ctx.beginPath();
+  rect(0, SURGE_LEE_LEN, -lee, lee);
+  ctx.fill();
+  ctx.strokeStyle = rgba(LEE_GREEN, 0.85);
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  ctx.stroke();
+}
+
+/**
+ * The middle of a spoke about to loose (land C): a solid warm line from its maker's feet to its end, brightening as
+ * the volley comes, so a narrow spoke still reads at a glance on a busy 3D ground and on a phone.
+ */
+function drawSpine(ctx: CanvasRenderingContext2D, s: number, fill: number, L: Lane, host: GroundHost) {
+  const ex = L.x0 + L.ux * L.len;
+  const ey = L.y0 + L.uy * L.len;
+  if (!host.inView(L.x0, L.y0) && !host.inView(ex, ey)) return;
+  const [x1, y1] = host.toScreen(L.x0 + L.ux * 0.3, L.y0 + L.uy * 0.3);
+  const [x2, y2] = host.toScreen(ex, ey);
+  ctx.strokeStyle = rgba(MARK_RIM, 0.45 + 0.5 * fill);
+  ctx.lineWidth = Math.max(2, s * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+}
+
+/** An echo spoke still waiting its turn (land C): bright, thick dashes down its middle, marching outward. */
+function drawEchoDash(ctx: CanvasRenderingContext2D, s: number, t: number, L: Lane, host: GroundHost) {
+  const ex = L.x0 + L.ux * L.len;
+  const ey = L.y0 + L.uy * L.len;
+  if (!host.inView(L.x0, L.y0) && !host.inView(ex, ey)) return;
+  const [x1, y1] = host.toScreen(L.x0 + L.ux * 0.3, L.y0 + L.uy * 0.3);
+  const [x2, y2] = host.toScreen(ex, ey);
+  ctx.strokeStyle = rgba(MARK_RIM, 0.9);
+  ctx.lineWidth = Math.max(2.5, s * 0.12);
+  ctx.setLineDash([Math.max(4, s * 0.28), Math.max(3, s * 0.2)]);
+  ctx.lineDashOffset = -t * s * 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
