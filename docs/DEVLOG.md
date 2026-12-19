@@ -2444,3 +2444,13 @@
 - Lines/min around the player (`scripts/chatrate.ts`, new `ACTIVE=1`): idle town 12.3 -> 11.9, active player 11.3 -> 14.2
   (7 threads in 10 min). Live simhash changes (budgeted lines, new rolls); catch-up simhash unchanged; diag gold within
   run-to-run noise (no gold paths touched). tests/chat7.test.ts (4).
+
+## v0.179.0 — 2026-12-19 — Realm 2.0 content lane: land E's pair (world-builder subagent; content, middle/late levels)
+- `hollin_stag` (Hollin Stag, shape `stag`, band 16-28), behaviour `sweep`: lowers its head 1 s while a 120° arc lights
+  toward its quarry, then sweeps once for 1.4x a blow; behind it or out of reach is safe; never at a quarry in town.
+- `hackthorn` (Briar Bear, regional elite Lv 30), behaviour `thorns`: bristles 1 s, then a 3 s thorn coat; blows from
+  within 2.2 tiles prick the striker back for 0.6x (once per striker per 0.35 s); resets when the fight ends.
+- Adventurers step behind the arc and back off the coat (fighters hold off). Sprites `STAG_ROWS`, `BEAR_ROWS`, ground
+  marks (wedge and crescent, briar ring with spikes), a wind-up glow. Realm 2.0 only: solo spawner hashes pinned
+  unchanged. tests/realm2monsE.test.ts (12). Shots: 3D, 2D, staged; no page errors. Follow-ups: E's material for a recipe
+  line, a technical-artist pass on the stag and bear voxel models, Hackthorn lore lines.

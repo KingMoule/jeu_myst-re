@@ -54,3 +54,8 @@ Goals (owner priority → role):
   `(claimed: cloud <date>)` the way the local session does; (2) number a release only at merge time (rebase, read
   main's version, then bump). Next sprint's first pick: an economy pass on the sim critic's findings 1-2 (vendor sell
   decay or cap, a late-gold sink, crafting weight when raw prices sink) before more faucets.
+- 04:34 session (09:34 UTC): salvaged the 07:34 session's two open PRs (v0.175.0 ML5 Benefactors, v0.176.0 ML1
+  Aftermath orders: rebased, CI green for #321; #324 merged before its CI ended and failed only the realm2 build-time
+  budgets under parallel CI load, widened in v0.177.0), v0.177.0 (polish UI: skills panel progress at a glance; QA hunt
+  on ML1/ML5, 11 scenarios, no defects), v0.178.0 (chat 7: threads about the player, 11.3 -> 14.2 lines/min active),
+  v0.179.0 (Realm 2.0 content lane: land E's pair). Lesson: wait for `build` = success before every merge.
