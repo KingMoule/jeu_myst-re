@@ -303,7 +303,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   static veil on unwoven ground).
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
   density test, budget tests at 16,000 adventurers.
-  - [x] vNEXT — R2.1 (engine-programmer): scale scaffolding behind `RealmConfig.pop.lod.on` (solo untouched, core simhash
+  - [x] v0.190.2 — R2.1 (engine-programmer): scale scaffolding behind `RealmConfig.pop.lod.on` (solo untouched, core simhash
     fdf3b886 = main's): online list in realm order, session timer wheel, name counts, adventurer grid on the S1 cells, every
     online adventurer T2 (round-robin coarse steps), a mid-wave start; per-adventurer realm scans removed (book sides
     sorted, batch cancels, live-only systems walk `live()`). 16,000 at 9,600 online: tick p95 2.2-2.7 ms; seeding 0.8 s.

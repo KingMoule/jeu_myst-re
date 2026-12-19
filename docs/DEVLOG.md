@@ -2904,7 +2904,7 @@
   facts alone. Steps waiting on Q1b (contract, give, search, roles) or Q4 (Sunk Chest) are skipped by name. The Q1a
   "2 kB" test now raises Combat so R2 and C1 can be accepted.
 
-## vNEXT — 2026-12-19 — Realm 2.0 R2.1: Population 2.0 scale scaffolding (engine-programmer)
+## v0.190.2 — 2026-12-19 — Realm 2.0 R2.1: Population 2.0 scale scaffolding (engine-programmer)
 - The scale path, on with `RealmConfig.pop.lod.on` (the big config; solo has it off, so the solo game keeps its plain
   scans and sees tests' direct writes as before): `Sim.online()` is a list in realm order patched by binary search on
   each log-in/out (`setOnline`); toggles sit in a one-second timer wheel (`game/sessionwheel.ts`, `schedule`); online
