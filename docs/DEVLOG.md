@@ -2327,3 +2327,20 @@
   never overshoots, `agentRepair` never spends over 30% of a purse, a 10-minute live sim plus a 72 h catch-up keeps
   gold and durability finite and in bounds with repair in the ledger, realm-2 regionals spawn and update, menu badge
   roll-up edge cases. No defects found. Next: a jsdom test for `mountMenuSheet` (Escape, back gesture, badge sync).
+
+## vNEXT — 2026-12-19 — Polish: Stillwhite snowfall, see-through trees sway (technical-artist subagent)
+- The Stillwhite's snow is now a sheet like the drizzle: `weather.ts` `snowFalls` (the Stillwhite at any season index,
+  never below ground; tested equal to the frost's rule and to the season's muffled ambience in `audio/ambience.ts`),
+  `snowDrift`/`snowDriftStep` (the whole snowfall drifts downwind with `gustOf(windAt)`, folded into its box),
+  `snowShare` = `rainShare` by adaptive quality, a fade as slow as the frost's (`FROST_FADE`). 3D (`three/sky.ts`
+  `SnowSheet`, one draw call): up to 2400 soft round flakes placed by the vertex shader (slow fall, the big ones
+  faster, each fluttering on its own, kept in the world, depth-tested into the ground; sized by zoom, never under 2 px;
+  dim moonlit blue at night). The rain and snow sheets now share one seeded quad builder (`quadSheet`). It replaces
+  the Stillwhite's 22/s debris particles (`SEASON_AIR[3]` = 0; no more `Math.random` for snow). Classic 2D:
+  `Renderer.snow2d`, one filled path of up to 1200 flakes after the night tint.
+- See-through trees no longer pop: `World3D.ghost` gives swaying models a swaying transparent material (its own
+  strength, the shared wind) and the sway depth material for its shadow; `withSway` takes a lone mesh's phase and turn
+  from its model matrix (instances keep `instanceMatrix`), so the ghost bends in step with the tree it replaces.
+- Perf (A/B in one page, busy market, Stillwhite, gust, `--cpu 4`, 3 pairs): render 13.57-13.94 ms on vs 13.52-14.18 off,
+  fps 54.3-54.7 vs 53.0-56.2; +1 draw call (1037 flakes at the default zoom); no per-frame allocation.
+  tests/snow.test.ts (6); wind.test.ts updated (no snow particles). Simhash unchanged (render only).

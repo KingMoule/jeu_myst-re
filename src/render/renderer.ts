@@ -34,7 +34,7 @@ import { seasonAt, wornFlourish } from '../game/seasons';
 import { drawFlourish } from './flourish';
 import { Color } from 'three';
 import { World3D, windAt, type Host3D } from './three/world3d';
-import { fadeStep, RAIN_AIR, rainFalls, rainLean } from './three/weather';
+import { fadeStep, RAIN_AIR, rainFalls, rainLean, SNOW_AIR, snowDrift, snowFalls } from './three/weather';
 import { PX, type VoxelOpts } from './three/voxel';
 import { PITCH, VS } from './three/consts';
 import { contactShade, HOVERING, hoverLift, hoverShade, shadeDisc, skyShade, TREE_SHADE, type Shade } from './groundshade';
@@ -628,6 +628,12 @@ export class Renderer implements Host3D {
   private rainSeeds: Float32Array | null = null;
   private rainStyle = '';
   private rainStyleKey = -1;
+  /** Classic 2D: the Stillwhite's snow (0..1, -1 at first), its flakes' seeds, its travel downwind (pixels, folded). */
+  private snow2dK = -1;
+  private snowSeeds: Float32Array | null = null;
+  private snowOff = 0;
+  private snowStyle = '';
+  private snowStyleKey = -1;
   private night = 0;
   /** Highlight applied by drawSprite to the thing under the cursor (0 = none). */
   private hl = 0;
@@ -1604,7 +1610,11 @@ export class Renderer implements Host3D {
       this.nightTint(day, cw, ch);
       this.litWindows(windowGlow(day.night), wx0, wy0, wx1, wy1);
     }
-    if (!three) this.rain2d(dt, seasonAt(g.now).idx, !!g.delve, wind, day?.night ?? 0, cw, ch);
+    if (!three) {
+      const se = seasonAt(g.now).idx;
+      this.rain2d(dt, se, !!g.delve, wind, day?.night ?? 0, cw, ch);
+      this.snow2d(dt, se, !!g.delve, wind, day?.night ?? 0, cw, ch);
+    }
     this.flushGlows();
     this.flushLabels(dt);
     delveLabels(g, ctx, (x, y, h) => this.worldToScreen(x, y, h), s, inView);
@@ -1857,6 +1867,60 @@ export class Renderer implements Host3D {
     ctx.strokeStyle = this.rainStyle;
     ctx.lineWidth = Math.max(1, s / 30);
     ctx.stroke();
+  }
+
+  /**
+   * Classic 2D: the Stillwhite's snow as light flakes over the world (the 3D view has its sheet of flakes,
+   * three/sky.ts), on the same rule (weather.ts snowFalls), drifting downwind with the same gusts and fluttering each on
+   * its own. They keep their place in the world as the view moves; one filled path for all of them.
+   */
+  private snow2d(dt: number, season: number, delve: boolean, wind: number, night: number, cw: number, ch: number) {
+    this.snow2dK = delve ? 0 : fadeStep(this.snow2dK, snowFalls(season, delve) ? 1 : 0, dt, SNOW_AIR.fade);
+    const k = this.snow2dK;
+    if (k <= 0.01) return;
+    const MAX = 1200;
+    let seeds = this.snowSeeds;
+    if (!seeds) {
+      // a fixed little generator (cosmetic): the same snow every session
+      let r = 0x5a0f3c;
+      seeds = this.snowSeeds = new Float32Array(MAX * 3);
+      for (let i = 0; i < seeds.length; i++) seeds[i] = (r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296;
+    }
+    const n = Math.min(MAX, Math.round(((cw * ch) / 10000) * SNOW_AIR.per2d));
+    const s = this.scale;
+    const W = cw + 40;
+    const H = ch + 40;
+    // the whole snowfall drifts downwind (folded into the screen's width: a whole turn moves no flake)
+    this.snowOff = (this.snowOff + snowDrift(wind) * s * Math.max(0, dt)) % W;
+    // a world unit of height is 1/VS tiles of screen (cos of the 3D view's pitch, ~0.84)
+    const v = SNOW_AIR.speed * 0.84 * s;
+    const wob = SNOW_AIR.wob * s;
+    const ox = this.camX * s - this.snowOff;
+    const oy = this.camY * s;
+    const big = Math.max(SNOW_AIR.minPx, SNOW_AIR.size * s);
+    const t = this.t % 3600;
+    const ctx = this.ctx;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const sw = seeds[i * 3 + 2];
+      const fy = seeds[i * 3 + 1] * H + t * v * (0.75 + 0.5 * sw) - oy;
+      const cyc = Math.floor(fy / H);
+      const y = fy - cyc * H - 20;
+      // a new column every fall, fluttering as it falls
+      const fx = (seeds[i * 3] + cyc * 0.6180339) * W - ox + Math.sin(t * SNOW_AIR.wobHz * (0.7 + 0.6 * sw) + seeds[i * 3] * 40) * wob;
+      const x = fx - Math.floor(fx / W) * W - 20;
+      const d = big * (0.6 + 0.4 * sw);
+      ctx.rect(x - d / 2, y - d / 2, d, d);
+    }
+    // white, dimmer and bluer at night (the strings are made only when the look changes)
+    const key = Math.round(k * 20) * 100 + Math.round(night * 20);
+    if (key !== this.snowStyleKey) {
+      this.snowStyleKey = key;
+      const a = (0.85 - 0.15 * night) * k;
+      this.snowStyle = `rgba(${Math.round(248 - 70 * night)},${Math.round(250 - 62 * night)},255,${a.toFixed(3)})`;
+    }
+    ctx.fillStyle = this.snowStyle;
+    ctx.fill();
   }
 
   /** Classic 2D: after dusk the house windows shine through the night tint (the 3D view lights its own panes). */
