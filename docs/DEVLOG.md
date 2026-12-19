@@ -2250,3 +2250,15 @@
   damage in band (charge 15-35% of a bare fighter of its level), the call answered, broken, the melt, the elite
   death; solo spawner lists pinned. Simhash unchanged. Shots: 3D, classic 2D and phone, both mid-wind-up; no page errors.
 
+
+## vNEXT — 2026-12-19 — Polish: phone HUD (critics item; ui-ux-designer subagent)
+- Polish: on phones (the phone breakpoint) the side menu folds into one Menu button; its sheet is a 4 x 2 grid of the
+  same entries (same icons, 60 x 54 px targets) and closes on an entry tap, an outside tap, Escape or the back gesture
+  (a history entry while open). Desktop keeps its column (`#menusheet` is `display: contents` there). `ui/menusheet.ts`.
+- Menu badges: `data-badge` on an entry (a count or "!"), rolled up to the Menu button (sum, "9+", or a dot for
+  notices: `rollUpBadges`). First badge: "!" on Bags when they are full (desktop too).
+- Locked hotbar techniques wear "Lv N" (the Combat level they unlock at, Game.castAbility's rule) with a grey icon; the
+  tooltip says it in plain words, and the empty draught slot says where draughts come from (`ui/hotbarhints.ts`).
+- Crowd labels: with more than 6 ordinary adventurers' names on screen they dim, down to 72% at 16 (`crowdDim`,
+  multiplied into the far-label fade); the player's own name is drawn bold. Both views (shared label code).
+- tests/phonehud.test.ts (8). Simhash unchanged (UI and render only).

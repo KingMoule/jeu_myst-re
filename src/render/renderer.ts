@@ -11,7 +11,7 @@ import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinSearched, untilNextDay } from '../game/ruins';
 import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
-import { barFade, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
+import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
 import { drawGatheringGround } from './gathering';
@@ -260,7 +260,13 @@ interface Label {
   prio: number;
   far: number;
   glyph?: { t: string; c: string };
+  /** An ordinary adventurer's name (not party, hovered or pinned): it dims a little in a crowd (seethrough crowdDim). */
+  crowd: boolean;
 }
+/** The name colour of adventurers outside the player's party. */
+const ADV_NAME = '#9fd8ff';
+/** The player's own name colour; it is also drawn bold, so it stands out in a crowd. */
+const PLAYER_NAME = '#ffd75a';
 
 /** A pre-drawn text on the label atlas: its rectangle there and its baseline's offset from the top. */
 interface AtlasText {
@@ -2430,7 +2436,7 @@ export class Renderer implements Host3D {
     if (far < 0.03 && !this.labelAlpha.has(key)) return;
     const [sx, sy] = this.worldToScreen(x, y);
     let l = this.labelPool[this.labels.length];
-    if (!l) this.labelPool.push((l = { sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1 }));
+    if (!l) this.labelPool.push((l = { sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1, crowd: false }));
     l.sx = sx;
     l.sy = sy;
     l.text = text;
@@ -2440,6 +2446,7 @@ export class Renderer implements Host3D {
     l.prio = prio + hov + d;
     l.far = far;
     l.glyph = glyph;
+    l.crowd = color === ADV_NAME && prio + hov >= -100;
     this.labels.push(l);
   }
 
@@ -2711,8 +2718,8 @@ export class Renderer implements Host3D {
    * A name tag and its second line in the label fonts (`big` over `small`, `lh` apart) as one copy from the atlas,
    * centred on x with the name's baseline at y: exactly what two outlinedText calls would draw.
    */
-  private tagText(big: string, bigPx: number, small: string, smallPx: number, lh: number, color: string, text: string, sub: string, x: number, y: number, t?: AtlasText) {
-    t ??= level(level(this.tagSprites, color), text).get(sub);
+  private tagText(big: string, bigPx: number, small: string, smallPx: number, lh: number, color: string, text: string, sub: string, x: number, y: number, t?: AtlasText, key = color) {
+    t ??= level(level(this.tagSprites, key), text).get(sub);
     if (!t) {
       const pad = 3;
       const tw = this.textW(this.ctx, big, text);
@@ -2736,7 +2743,7 @@ export class Renderer implements Host3D {
       o.fillStyle = '#c8c8c8';
       o.fillText(sub, cx, cy + lh);
       t = this.atlasTake(w, h, base, tw, sw);
-      level(level(this.tagSprites, color), text).set(sub, t);
+      level(level(this.tagSprites, key), text).set(sub, t);
     }
     this.ctx.drawImage(this.atlas!, t.x, t.y, t.w, t.h, Math.round(x - t.w / 2), Math.round(y - t.base), t.w, t.h);
   }
@@ -2774,6 +2781,7 @@ export class Renderer implements Host3D {
     const bigPx = Math.round(9 + this.zoom * 1.4);
     const smallPx = Math.round(8 + this.zoom);
     const big = `${bigPx}px sans-serif`;
+    const bold = `bold ${big}`;
     const small = `${smallPx}px sans-serif`;
     // zooming changes the fonts: the pre-drawn texts of the old size are of no more use
     if (big !== this.labelFont) {
@@ -2795,6 +2803,12 @@ export class Renderer implements Host3D {
     const seen = this.seenKeys;
     seen.clear();
     const k = Math.min(1, dt * 8);
+    // a crowd of ordinary adventurers' names on screen dims them a little (the alpha easing below smooths the count)
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    let crowd = 0;
+    for (const l of L) if (l.crowd && l.far >= 0.03 && l.sx > 0 && l.sx < cw && l.sy > 0 && l.sy < ch) crowd++;
+    const dim = crowdDim(crowd);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;
@@ -2806,10 +2820,14 @@ export class Renderer implements Host3D {
       seen.add(l.key);
       // a role glyph (party members) sits just left of the name, in its own colour
       const gw = l.glyph ? this.textW(ctx, big, l.glyph.t + ' ') : 0;
+      // the player's own name is bold (its tag sprites are filed under their own colour key)
+      const me = l.key === 'p';
+      const font = me ? bold : big;
+      const tcol = me ? 'b' + l.color : l.color;
       // a tag drawn before carries its widths on its atlas sprite: no width lookup per label per frame
       const tag = !!l.sub && !l.glyph;
-      const spr = tag ? this.tagSprites.get(l.color)?.get(l.text)?.get(l.sub!) : this.textSprites.get(big)?.get(l.color)?.get(STROKE)?.get(l.text);
-      const tw = spr ? spr.tw : this.textW(ctx, big, l.text);
+      const spr = tag ? this.tagSprites.get(tcol)?.get(l.text)?.get(l.sub!) : this.textSprites.get(font)?.get(l.color)?.get(STROKE)?.get(l.text);
+      const tw = spr ? spr.tw : this.textW(ctx, font, l.text);
       let w = tw + gw;
       if (l.sub) w = Math.max(w, spr && tag ? spr.sw : this.textW(ctx, small, l.sub));
       const x0 = l.sx - w / 2 - 2;
@@ -2827,7 +2845,7 @@ export class Renderer implements Host3D {
       if (free) placed.push(x0, y0, x1, y1);
       // eased toward shown (free) times what its distance leaves of it: overlaps, distance, zoom steps and hover
       // changes never pop a name in or out
-      const alpha = prev + ((free ? Math.max(0, l.far) : 0) - prev) * k;
+      const alpha = prev + ((free ? Math.max(0, l.far) * (l.crowd ? dim : 1) : 0) - prev) * k;
       this.labelAlpha.set(l.key, alpha);
       if (alpha < 0.03) continue;
       ctx.globalAlpha = alpha;
@@ -2836,10 +2854,10 @@ export class Renderer implements Host3D {
         const gx = tx - tw / 2 - gw / 2;
         this.outlinedText(big, bigPx, l.glyph.c, l.glyph.t, gx, l.sy);
       }
-      if (tag) this.tagText(big, bigPx, small, smallPx, lh, l.color, l.text, l.sub!, l.sx, l.sy, spr);
+      if (tag) this.tagText(font, bigPx, small, smallPx, lh, l.color, l.text, l.sub!, l.sx, l.sy, spr, tcol);
       else {
         // (the glyph drawn just before may have filled the atlas and started it over: look the name up again then)
-        this.outlinedText(big, bigPx, l.color, l.text, tx, l.sy, STROKE, l.glyph ? undefined : spr);
+        this.outlinedText(font, bigPx, l.color, l.text, tx, l.sy, STROKE, l.glyph ? undefined : spr);
         if (l.sub) this.outlinedText(small, smallPx, '#c8c8c8', l.sub, l.sx, l.sy + lh);
       }
     }
@@ -3048,7 +3066,7 @@ export class Renderer implements Host3D {
     if (ppc) this.partyRing(p.x, p.y, ppc);
     const pgt = g.sim.guilds.playerGuild?.tag;
     const pname = fl ? `${fl.icon} ${p.name} ${fl.icon}` : p.name;
-    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, '#ffd75a', playerTitle(g.s) ?? undefined, 'p', -1000, ppc ? this.roleGlyph('player') : undefined);
+    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, PLAYER_NAME, playerTitle(g.s) ?? undefined, 'p', -1000, ppc ? this.roleGlyph('player') : undefined);
     // action progress bar
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
@@ -3125,7 +3143,7 @@ export class Renderer implements Host3D {
       // a hovered adventurer on the road says where they are going and why (travel.ts)
       const hv = this.hover;
       const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) ?? roadCampDoing(g, a) : null;
-      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', trip ?? (this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc ? -150 : 0, rg);
+      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? ADV_NAME, trip ?? (this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc ? -150 : 0, rg);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, a.y - 1.25)));
@@ -3153,7 +3171,7 @@ export class Renderer implements Host3D {
       if (!lie || hovered || pc) {
         const asleep = !lie && !doing ? campSleepers(g, a) : 0;
         const sub = doing ?? (asleep ? `${asleep} asleep by the fire` : undefined);
-        this.nameTag(a.x, a.y - (lie ? 0.6 : 1.0), (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', sub, 'a' + a.id, 0, this.roleGlyph(a.id));
+        this.nameTag(a.x, a.y - (lie ? 0.6 : 1.0), (gt ? `<${gt}> ` : '') + a.name, pc ?? ADV_NAME, sub, 'a' + a.id, 0, this.roleGlyph(a.id));
       }
     }
     const maxHp = g.sim.stats(a).maxHp;

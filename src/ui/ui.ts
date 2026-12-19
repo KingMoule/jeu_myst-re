@@ -31,7 +31,7 @@ import { watchIconLabels } from './a11y';
 import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
 import { currentGoal } from '../game/goalmarker';
-import { countMat, removeMat } from '../game/inventory';
+import { countMat, freeSlots, removeMat } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { durability, isBroken, maxDurability, playerRepairAll, playerRepairCost, playerRepairables } from '../game/repair';
 import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
@@ -46,6 +46,8 @@ import { DELVE_MODS, DELVE_NAME, SIGIL, biomeFor, beginDelve, biomeLabel, isSigi
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
+import { mountMenuSheet, setBadge } from './menusheet';
+import { abilityLockHint, draughtHint } from './hotbarhints';
 import { bindField, fieldHtml, fieldTitle } from './field';
 import { bindCampBarter } from './campbarter';
 import { bindNeedsBoard, needsBoardHtml } from './needsboard';
@@ -94,6 +96,8 @@ export class UI {
   chatFocused = false;
   profile: ProfilePanel;
   enchant!: EnchantPanel;
+  /** The phone menu sheet (menusheet.ts): folds the side menu into one Menu button on phones. */
+  private menu!: ReturnType<typeof mountMenuSheet>;
 
   constructor(
     public g: Game,
@@ -147,6 +151,8 @@ export class UI {
     <div id="wboss" class="frame" style="display:none"></div>
     <div id="cvhud" class="frame" style="display:none"></div>
     <div id="menubar">
+      <button id="btn-menu" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="menusheet">☰<span class="lb">Menu</span></button>
+      <div id="menusheet" role="group" aria-label="Menu">
       <button data-open="inv" title="Bags (B)" aria-label="Bags">🎒<span class="k">B</span><span class="lb">Bags</span></button>
       <button data-open="char" title="Character (C)" aria-label="Character">🛡<span class="k">C</span><span class="lb">Hero</span></button>
       <button data-open="skills" title="Skills (K)" aria-label="Skills">📜<span class="k">K</span><span class="lb">Skills</span></button>
@@ -154,6 +160,7 @@ export class UI {
       <button id="btn-settings" title="Settings" aria-label="Settings">⚙<span class="lb">Settings</span></button>
       <button id="btn-help" title="Help (H)" aria-label="Help">❔<span class="k">H</span><span class="lb">Help</span></button>
       <button id="btn-report" title="Report a bug or give feedback" aria-label="Report a bug or give feedback">🐞<span class="lb">Report</span></button>
+      </div>
     </div>
     <div id="hudright">
       <div id="mapbox" class="frame"><canvas id="minimap" width="184" height="184" title="Open map (M)" role="button" aria-label="Open map"></canvas><canvas id="daysky" width="44" height="44"></canvas><div class="zone title" id="zone"></div><div class="dim fs-xs" id="online" style="text-align:center"></div><div id="season" class="fs-xs" style="text-align:center;cursor:help"></div></div>
@@ -212,6 +219,7 @@ export class UI {
     $('#btn-settings').onclick = () => this.settings();
     $('#btn-help').onclick = () => this.help();
     $('#btn-report').onclick = () => reportModal((h, b) => this.modal(h, b), this.g, __APP_VERSION__);
+    this.menu = mountMenuSheet($('#menubar'));
     document.addEventListener('click', () => this.hideCtx());
     // tooltips (delegated)
     this.root.addEventListener('mousemove', (e) => {
@@ -254,6 +262,8 @@ export class UI {
   }
 
   closeAll(): boolean {
+    // Escape folds the phone menu sheet before anything else
+    if (this.menu.close()) return true;
     let any = false;
     if (this.profile.isOpen) {
       any = true;
@@ -546,6 +556,9 @@ export class UI {
     const on = g.s.agents.filter((a) => a.online).length;
     $('#online').textContent = `${on + 1} adventurers online`;
     updateSeasonHud(g, $('#season'));
+    // menu badges: full bags; on phones they roll up to the Menu button
+    setBadge($('#menubar [data-open="inv"]'), freeSlots(p.inv) ? null : '!');
+    this.menu.sync();
     this.mapTimer -= 0.1;
     if (this.mapTimer <= 0) {
       this.mapTimer = 0.25;
@@ -589,15 +602,18 @@ export class UI {
     ABILITIES.forEach((ab, i) => {
       const cd = Math.max(0, (g.cooldowns[ab.id] ?? 0) - g.now);
       const locked = cl < ab.level;
-      const tip = this.regTip(() => `<div class="nm gold">${ab.name}</div><div>${ab.desc}</div><div class="dim">Cooldown ${ab.cd}s${locked ? ` · unlocks at Combat ${ab.level}` : ''}</div>`);
-      html += `<div class="slot-ab ${locked ? 'locked' : ''}" role="button" aria-label="${ab.name}${locked ? ` (unlocks at Combat ${ab.level})` : ''}" data-ab="${i}" data-tip="${tip}"><span class="key">${ab.key}</span>${ab.icon}${cd > 0 && !locked ? `<div class="cd">${cd.toFixed(cd < 3 ? 1 : 0)}</div>` : ''}</div>`;
+      const hint = abilityLockHint(ab, cl);
+      const tip = this.regTip(() => `<div class="nm gold">${ab.name}</div><div>${ab.desc}</div><div class="dim">Cooldown ${ab.cd}s</div>${hint ? `<div class="tip-lock">🔒 ${hint}</div>` : ''}`);
+      // a locked technique wears the level it unlocks at, so a phone shows the rule without a tap
+      html += `<div class="slot-ab ${locked ? 'locked sealed' : ''}" role="button" aria-label="${ab.name}${locked ? ` (unlocks at Combat level ${ab.level})` : ''}" data-ab="${i}" data-tip="${tip}"><span class="key">${ab.key}</span><span class="ic">${ab.icon}</span>${locked ? `<span class="lk">Lv ${ab.level}</span>` : ''}${cd > 0 && !locked ? `<div class="cd">${cd.toFixed(cd < 3 ? 1 : 0)}</div>` : ''}</div>`;
     });
     const food = MATERIALS.filter((m) => m.heal).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
     const ftip = this.regTip(() => `<div class="nm gold">Eat</div><div>Eat your best food.</div><div class="dim">Hotkey: Q</div>`);
     html += `<div class="slot-ab" role="button" aria-label="Eat (${food} food)" data-eat="1" data-tip="${ftip}" style="margin-left:8px"><span class="key">Q</span>🍖<span class="q">${food}</span></div>`;
     const pots = MATERIALS.filter((m) => m.heal && m.id.startsWith('pot_')).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
     const pcd = Math.max(0, g.potionCdUntil - g.now);
-    const ptip = this.regTip(() => `<div class="nm gold">Draught</div><div>Drink the healing draught that best fits your wounds.</div><div class="dim">Hotkey: E · Cooldown ${POTION_CD}s</div>`);
+    const dh = draughtHint(pots);
+    const ptip = this.regTip(() => `<div class="nm gold">Draught</div><div>Drink the healing draught that best fits your wounds.</div><div class="dim">Hotkey: E · Cooldown ${POTION_CD}s</div>${dh ? `<div class="tip-lock">${dh}</div>` : ''}`);
     html += `<div class="slot-ab ${pots ? '' : 'locked'}" role="button" aria-label="Drink a draught (${pots} left)" data-pot="1" data-tip="${ptip}" style="margin-left:4px"><span class="key">E</span>🧪<span class="q">${pots}</span>${pcd > 0 ? `<div class="cd">${pcd.toFixed(pcd < 3 ? 1 : 0)}</div>` : ''}</div>`;
     // active tonics: icon + time left
     for (const t of g.p.tonics ?? []) {

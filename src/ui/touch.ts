@@ -224,7 +224,8 @@ export function mountTouch(h: TouchHooks) {
   root.addEventListener('touchcancel', cancelPress, { passive: true });
 
   // ---------------------------------------------------------------- extra buttons (CSS shows them on coarse pointers only)
-  const menubar = root.querySelector('#menubar');
+  // (into the phone menu sheet with the other entries: menusheet.ts)
+  const menubar = root.querySelector('#menusheet') ?? root.querySelector('#menubar');
   if (menubar) {
     const b = document.createElement('button');
     b.className = 'touch-only';

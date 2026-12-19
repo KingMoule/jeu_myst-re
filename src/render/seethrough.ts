@@ -35,6 +35,21 @@ export function barFade(d: number, zo: number): number {
   return Math.max(1 - zo, recede(d));
 }
 
+/**
+ * Crowd labels (Phone HUD): with many adventurers' names on screen, the ordinary ones dim a little so the player's own
+ * (drawn bold) and those that matter (party, target, hovered) stand out. Up to CROWD_FROM names nothing changes; at
+ * CROWD_FULL and more they show at CROWD_DIM. It multiplies the far-label fade, it never replaces it.
+ */
+export const CROWD_FROM = 6;
+export const CROWD_FULL = 16;
+export const CROWD_DIM = 0.72;
+
+/** How visible an ordinary adventurer's name is with `n` of them on screen: 1 in a small group, CROWD_DIM in a crowd. */
+export function crowdDim(n: number): number {
+  const t = Math.max(0, Math.min(1, (n - CROWD_FROM) / (CROWD_FULL - CROWD_FROM)));
+  return 1 - (1 - CROWD_DIM) * t;
+}
+
 /** A tree's or a wall's opacity while it hides the feet. */
 export const SEE_ALPHA = 0.4;
 /** Where the feet are sampled: across them (tiles from their centre) and up from the soles to FADE_COVER. */
