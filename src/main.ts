@@ -377,6 +377,7 @@ async function boot() {
         ui.help();
         break;
       case 'enter':
+        document.getElementById('chat')?.classList.remove('idle'); // the idle strip hides the input: wake it first
         (document.getElementById('chatin') as HTMLInputElement).focus();
         e.preventDefault();
         break;
