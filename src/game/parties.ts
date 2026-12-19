@@ -554,6 +554,7 @@ export class Parties {
     }
     const anchor = this.anchorOf(p);
     if (!anchor || anchor.ref === a.id) return 0; // the leader picks the hunting ground
+    if (anchor.ref === 'player' && this.g.delve) return 0; // the player's position is on the Stair's floor: nothing to walk to up here
     if (dist(a.x, a.y, anchor.x, anchor.y) > FOLLOW_DIST) {
       this.follow(a, rt, anchor);
       return 1;
