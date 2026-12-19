@@ -2656,7 +2656,7 @@
   warrens, landmarks and signposts from R1.3's sites; the server: boot wiring of a realm2 `Game`, persistence of the
   woven state and works, per-player positions, client streaming from the seed.
 
-## vNEXT — 2026-12-19 — Realm 2.0 content lane: land E's pair, critic lessons (world-builder subagent)
+## v0.185.7 — 2026-12-19 — Realm 2.0 content lane: land E's pair, critic lessons (world-builder subagent)
 - The ticket asked for E's pair; it had shipped in v0.179.0 (Hollin Stag `hollin_stag`, Hackthorn `hackthorn`) but
   had no ROADMAP line and none of the critic lessons from A and C. Same IDs; this pass brings it level with A and C.
 - Repeated patterns get a variation. **Wide sweep**: every third sweep of a fight (`SWEEP_WIDE_EVERY`) the stag rears
