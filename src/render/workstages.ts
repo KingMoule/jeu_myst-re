@@ -1,3 +1,4 @@
+// TODO(R1.3): work sites read solo World lists (stations, decor, nodes); the big world has them per chunk
 import { T, type World } from '../game/world';
 
 /**

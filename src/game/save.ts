@@ -27,10 +27,12 @@ import { sanitizeMerchants } from './merchants';
 import { CROP, PLOT_COUNT } from '../data/crops';
 import { repairCamps } from './camps';
 import { SNARE_MAX } from '../data/trapping';
+import { WORLD_SEED } from './realm';
 
 export const SAVE_KEY = 'hollowmarch.save';
 const BACKUP_KEY = 'hollowmarch.save.backup';
-export const WORLD_SEED = 1337;
+/** (Lives in realm.ts with the solo RealmConfig since R1.0; still exported here for its many users.) */
+export { WORLD_SEED };
 
 export function newGame(name: string, seed?: number): GameState {
   const r = new RNG((seed ?? Date.now()) >>> 0);

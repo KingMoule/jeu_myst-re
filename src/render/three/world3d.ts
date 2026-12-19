@@ -9,6 +9,7 @@
  * So anything new drawn with drawSprite shows up in 3D with no extra work.
  */
 import * as THREE from 'three';
+// TODO(R1.7): terrain, shore and water fields span the whole solo World; streaming 3D builds them per chunk
 import { MAP_H, MAP_W, T, type Station, type World } from '../../game/world';
 import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';

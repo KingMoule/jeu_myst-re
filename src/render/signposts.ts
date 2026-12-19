@@ -4,6 +4,7 @@
  */
 import { ZONES } from '../data/monsters';
 import { TOWN_X, TOWN_Y, type World } from '../game/world';
+import type { WorldLike } from '../game/worldlike';
 
 const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
 
@@ -14,7 +15,7 @@ export function arrowFor(dx: number, dy: number): string {
 }
 
 /** The signpost's two lines: [toward town, outward] (outward is empty in the last zone). */
-export function signpostWays(w: World, x: number, y: number): [string, string] {
+export function signpostWays(w: WorldLike, x: number, y: number): [string, string] {
   const dx = TOWN_X - x;
   const dy = TOWN_Y - y;
   const home = `${arrowFor(dx, dy)} ${ZONES[0].name}`;
@@ -24,6 +25,7 @@ export function signpostWays(w: World, x: number, y: number): [string, string] {
   return [home, `${arrowFor(-dx, -dy)} ${next.name} · Lv ${next.minLevel}–${next.maxLevel}`];
 }
 
+// TODO(R1.3): signposts become chunk features of the big world (World.decor is solo-only)
 const signs = new WeakMap<World, Set<number>>();
 /** Is there a signpost on tile (x, y)? (A per-world index, built once.) */
 export function signpostAt(w: World, x: number, y: number): boolean {
