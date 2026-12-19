@@ -446,6 +446,8 @@ export class Game {
   invuln = 0;
   moving = false;
   face = 1;
+  /** The player's walking pace this tick (tiles a second; S2.2: the realm server sends it for the client's prediction). */
+  speed = 0;
   sim: Sim;
   history: History;
   r = new RNG((Date.now() * 7) >>> 0);
@@ -1051,6 +1053,21 @@ export class Game {
     // node?
     const node = this.world.nodeOn(tx, ty);
     if (node) return this.startGather(node);
+    if (this.useSite(wx, wy)) return;
+    this.action = null;
+    if (!this.walkTo(tx, ty)) {
+      const a = this.world.approachTile(tx, ty, this.p.x, this.p.y);
+      if (a) this.walkTo(a[0], a[1]);
+    }
+  }
+
+  /**
+   * The sites part of a click (S2.2: also the realm server's `use` intent): a warren, an old-realm ruin, a place, a lit
+   * road camp's fire or a station at (wx, wy) sets the player's action (walking there first). False when none is there.
+   */
+  useSite(wx: number, wy: number): boolean {
+    const tx = Math.floor(wx);
+    const ty = Math.floor(wy);
     // trapping warren?
     const wr = this.world.warrenAt.get(this.world.idx(tx, ty));
     if (wr) {
@@ -1063,7 +1080,7 @@ export class Game {
           this.action = null;
         }
       }
-      return;
+      return true;
     }
     // old-realm ruins? (a day's search among the pillars)
     const ri = ruinAt(this, tx, ty);
@@ -1075,7 +1092,7 @@ export class Game {
         this.toast("Can't reach that.", '#ff8080');
         this.action = null;
       }
-      return;
+      return true;
     }
     // a Greenwood place? (the lookout, the cairn, a hollow stump, a wallow)
     const pl = placeAt(this, tx, ty);
@@ -1089,7 +1106,7 @@ export class Game {
           this.action = null;
         }
       }
-      return;
+      return true;
     }
     // a lit road camp's fire? (campfire barter with the campers)
     const fire = campFireAt(this, wx, wy);
@@ -1103,20 +1120,16 @@ export class Game {
           this.action = null;
         }
       }
-      return;
+      return true;
     }
     // station? (the croft's yard is walked on: only its fence and its structures open its window)
     const st = this.world.stations.find((s) => tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !this.world.walkable(tx, ty)));
     if (st) {
       this.action = { type: 'station', station: st };
       this.walkTo(st.x, st.y);
-      return;
+      return true;
     }
-    this.action = null;
-    if (!this.walkTo(tx, ty)) {
-      const a = this.world.approachTile(tx, ty, this.p.x, this.p.y);
-      if (a) this.walkTo(a[0], a[1]);
-    }
+    return false;
   }
 
   startGather(node: GatherNode) {
@@ -1741,6 +1754,7 @@ export class Game {
     const p = this.p;
     // (held fast by a snagroot's roots, or wading through a mossweaver's web: behaviors.ts moveMul)
     const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1) * powerMoveMul(this) * moveMul(this, 'player', p.x, p.y) * roadMul(this, p.x, p.y);
+    this.speed = speed;
     this.moving = false;
     if (this.keys.x || this.keys.y) {
       const l = Math.hypot(this.keys.x, this.keys.y);

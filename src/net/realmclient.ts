@@ -1,0 +1,128 @@
+/**
+ * S2.2: the socket to the server's realm (`/ws`, docs/SERVER.md "S2.2"). A one-use ticket from `POST /api/session` (the
+ * invite key in its header, never in a URL), then `hello`; the server's messages go to a `RealmView`. A dropped socket
+ * reconnects with backoff (1, 2, 4... 30 s) and gets a fresh snapshot; a `bye` for another build, protocol or a full
+ * realm does not. Runs in the browser and in Node (the tests: Node's built-in WebSocket).
+ */
+import { PROTO, type Intent } from '../game/realm/wire';
+import { RealmView } from './realmview';
+
+export interface RealmClientEnv {
+  /** A request to the server with the player's key (ServerLink.api). */
+  api(path: string, init: { method?: string; body?: string }): Promise<Response>;
+  /** The socket's address for a ticket (`ws(s)://<host>/ws?t=...`). */
+  wsUrl(ticket: string): string;
+  WebSocket: typeof WebSocket;
+  setTimeout(fn: () => void, ms: number): unknown;
+}
+
+/** A `bye` the client does not reconnect after. */
+const FINAL = new Set(['update', 'proto', 'full', 'revoked', 'elsewhere', 'bad', 'closing']);
+
+export class RealmClient {
+  readonly view = new RealmView();
+  ws: WebSocket | null = null;
+  private seq = 0;
+  private backoff = 1;
+  private stopped = false;
+  /** Bytes and messages received (the tests' bandwidth numbers). */
+  bytesIn = 0;
+  msgsIn = 0;
+  sent = 0;
+  connects = 0;
+  /** Why the realm cannot be played (a final `bye`, or no session), for the player's notice. */
+  onStop: ((reason: string) => void) | null = null;
+
+  constructor(
+    private readonly env: RealmClientEnv,
+    readonly build: string,
+  ) {
+    this.view.resync = () => this.raw({ t: 'resync' });
+  }
+
+  /** Opens the socket; resolves on the first snapshot, rejects with the reason if the server says bye first. */
+  connect(): Promise<void> {
+    return new Promise((ok, fail) => {
+      void (async () => {
+        let ticket: string;
+        try {
+          const r = await this.env.api('/api/session', { method: 'POST', body: '{}' });
+          const j = (await r.json()) as { ok?: boolean; ticket?: string; error?: string };
+          if (!r.ok || !j.ticket) throw new Error(j.error || `session ${r.status}`);
+          ticket = j.ticket;
+        } catch (e) {
+          return fail(e);
+        }
+        const ws = new this.env.WebSocket(this.env.wsUrl(ticket));
+        this.ws = ws;
+        this.connects++;
+        let first = true;
+        ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', d: { proto: PROTO, build: this.build } }));
+        ws.onmessage = (e: MessageEvent) => {
+          const text = String(e.data);
+          this.bytesIn += text.length;
+          this.msgsIn++;
+          let m: { t: string; d?: unknown };
+          try {
+            m = JSON.parse(text);
+          } catch {
+            return;
+          }
+          this.view.apply(m);
+          if (m.t === 'snap' && first) {
+            first = false;
+            this.backoff = 1;
+            ok();
+          }
+          if (m.t === 'bye') {
+            const reason = String((m.d as { reason?: unknown })?.reason ?? 'bye');
+            if (first) fail(new Error(reason));
+            if (FINAL.has(reason)) this.stop(reason);
+          }
+        };
+        ws.onclose = () => {
+          if (this.ws !== ws) return;
+          this.ws = null;
+          // before the first snapshot the caller hears of it (and retries if it wants); after, the client reconnects
+          if (first) fail(new Error('closed'));
+          else if (!this.stopped) this.retry();
+        };
+        ws.onerror = () => {};
+      })();
+    });
+  }
+
+  private retry() {
+    const wait = this.backoff;
+    this.backoff = Math.min(30, this.backoff * 2);
+    this.env.setTimeout(() => {
+      if (this.stopped) return;
+      this.connect().catch(() => !this.stopped && this.ws === null && this.retry());
+    }, wait * 1000);
+  }
+
+  private stop(reason: string) {
+    this.stopped = true;
+    this.onStop?.(reason);
+  }
+
+  /** Closes for good (no reconnect). */
+  close() {
+    this.stopped = true;
+    this.ws?.close();
+    this.ws = null;
+  }
+
+  private raw(m: unknown) {
+    if (this.ws && this.ws.readyState === 1) {
+      this.ws.send(JSON.stringify(m));
+      this.sent++;
+    }
+  }
+
+  /** An intent, with a sequence number the server acknowledges. */
+  send(it: Intent) {
+    const { t, ...d } = it;
+    this.raw({ t, s: ++this.seq, d });
+  }
+}

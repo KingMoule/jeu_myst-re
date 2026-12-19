@@ -15,9 +15,14 @@
 //   its player: ruins, cairns and places, the clock) and `players/<pid>` (a character with its position). Saved every
 //   `SAVE_EVERY_S` and on close; read at boot. Both carry a version and a migration hook (`REALM_MIGRATIONS`,
 //   `PLAYER_MIGRATIONS`); the character also runs through the game's own save migrations (save.ts `migrate`).
-// Not yet (S2.2): the view protocol over `/ws` (intents up, nearby state down). Not yet (S3): several players at once.
+// S2.2: intents (`intent`: walk, attack, gather, loot, use a site, abilities, consumables), validated here (range,
+// ownership; the Game keeps its own cooldowns and level checks), and the acting player's events gathered for their
+// view (`takeEvents`); the view itself (wire.ts `ViewEncoder`) and the sockets live in `server/realmws.ts`.
+// Not yet (S3): several players at once.
 import { performance } from 'node:perf_hooks';
-import { Game } from '../src/game/game';
+import { Game, type ChatMsg } from '../src/game/game';
+import { FORWARD_EVENTS, VIEW_R, type Intent } from '../src/game/realm/wire';
+import { MAT } from '../src/data/items';
 import { RealmPlan } from '../src/game/realm/plan';
 import { BigWorld, realm2Realm } from '../src/game/realm/bigworld';
 import { CN } from '../src/game/realm/chunkstore';
@@ -47,6 +52,10 @@ export const TICK_WINDOW = 600;
 export const MAX_BEHIND = 10;
 /** Errors in a row that stop the tick loop (the realm is then `failed`; its last good save stays on disk). */
 export const MAX_TICK_ERRORS = 10;
+/** Targets of an intent (a monster, a node, loot, a site) must be this near the player (their view's area). */
+export const ACT_RANGE = VIEW_R;
+/** Events kept for the acting player between two sends (beyond: the oldest go). */
+export const MAX_EVENTS = 256;
 
 /**
  * Migrations of the realm document: `REALM_MIGRATIONS[n]` upgrades a doc from version n to n + 1. Never edit a
@@ -133,6 +142,9 @@ export interface RealmTickStatus {
   dropped: number;
   awakeChunks: number;
   monsters: number;
+  /** S2.2: the views' work after a tick (encoding and sending), mean and max over the window. */
+  sendMeanMs: number;
+  sendMaxMs: number;
 }
 
 /** The `/status` realm block (numbers and states only, spoiler-free). */
@@ -146,6 +158,8 @@ export interface RealmStatus {
   timeS: number;
   saves: { count: number; lastAgoS: number | null; lastMs: number; failures: number };
   paths: { queued: number; planned: number; pieces: number; deferred: number };
+  /** S2.2: intents taken and refused since boot. */
+  intents: { ok: number; refused: number };
 }
 
 const DOC_SEGMENT = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -230,6 +244,15 @@ export class RealmHost {
   private lastSaveAt = 0;
   private saving: Promise<void> | null = null;
   private readonly saves = { count: 0, lastAt: 0, lastMs: 0, failures: 0 };
+  /** S2.2: the acting player's events since their view last took them (toasts, chat, sfx, the station opened...). */
+  private events: unknown[] = [];
+  /** S2.2: counts the game's character events (bags, gear, xp, gold, a death): a view patches the character after. */
+  touches = 0;
+  /** S2.2: called after every tick (the views send from here); its cost is kept apart from the tick's. */
+  readonly afterTick = new Set<(tick: number) => void>();
+  private readonly sendDurations = new Float64Array(TICK_WINDOW);
+  private sendCount = 0;
+  private readonly intents = { ok: 0, refused: 0 };
   private aborted = false;
   private booting: Promise<void> | null = null;
   private closing: Promise<void> | null = null;
@@ -293,6 +316,7 @@ export class RealmHost {
       this.keeper = s.player;
       this.game = new Game(s, (cfg.seed ^ Math.floor(s.time)) >>> 0, cfg, world);
       if (doc) this.game.r.state = doc.rng;
+      this.listen(this.game);
       this.boot.ms = performance.now() - t0;
       const m = process.memoryUsage();
       log(
@@ -394,6 +418,7 @@ export class RealmHost {
     if (this.acting === pid) {
       this.acting = null;
       this.jobs = [];
+      this.events = [];
       this.swapPlayer(this.keeper);
     }
   }
@@ -405,8 +430,130 @@ export class RealmHost {
     g.path = [];
     g.action = null;
     g.keys = { x: 0, y: 0 };
+    g.openStation = null;
+    g.cooldowns = {};
+    g.potionCdUntil = 0;
+    g.buffs.trance = 0;
     for (const m of g.monsters) if (m.target === 'player') m.target = null;
     g.recalc();
+  }
+
+  // ------------------------------------------------------------------ S2.2: intents and events
+  /** The game's events that the acting player's view forwards (S2: every event is the acting player's). */
+  private listen(g: Game) {
+    const push = (e: unknown[]) => {
+      if (!this.acting) return;
+      this.events.push(e);
+      if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+    };
+    for (const name of FORWARD_EVENTS) g.on(name, (...a: unknown[]) => push(['e', name, ...a.map((v) => (v === undefined ? 0 : v))]));
+    for (const name of ['inv', 'equip', 'levelup', 'gold', 'xp', 'death'] as const) g.on(name, () => this.touches++);
+    g.on('chat', (m: ChatMsg) => push(['c', m.from, m.text, m.kind, m.color ?? 0]));
+    // the station opened (by its door tile) or closed
+    g.on('station', (st: { x: number; y: number } | null) => push(st ? ['o', st.x, st.y] : ['o']));
+  }
+
+  /** The acting player's events since the last call (their view sends them). */
+  takeEvents(pid: string): unknown[] {
+    if (pid !== this.acting || !this.events.length) return [];
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  /** The realm's site state a view mirrors: the plan's (woven, built, lit), camps held, ruins, places, works. */
+  siteState(): Record<string, unknown> {
+    const s = this.game.s;
+    return { plan: this.big.plan.state(), camps: s.camps ?? null, ruins: s.ruins ?? null, places: s.places ?? null, works: s.works ?? null };
+  }
+
+  /**
+   * A player's intent, validated: it must be the acting player's; a target must exist, be alive and lie within
+   * ACT_RANGE; a slot must hold something usable. Cooldowns, levels and reach are the Game's own checks (it walks the
+   * player over first). Returns null when taken, else a short reason code.
+   */
+  intent(pid: string, it: Intent): string | null {
+    const r = this.runIntent(pid, it);
+    if (r) this.intents.refused++;
+    else this.intents.ok++;
+    return r;
+  }
+
+  private runIntent(pid: string, it: Intent): string | null {
+    if (pid !== this.acting || this.state !== 'running') return 'not_in';
+    const g = this.game;
+    const p = g.p;
+    const near = (x: number, y: number) => Math.abs(x - p.x) <= ACT_RANGE && Math.abs(y - p.y) <= ACT_RANGE;
+    const settle = () => {
+      // a new act replaces a pending walk (the Game's own walk to the target takes over)
+      this.jobs = this.jobs.filter((j) => j.pid !== pid);
+      g.openStation = null;
+    };
+    switch (it.t) {
+      case 'walk':
+        if (!this.world.inBounds(Math.floor(it.x), Math.floor(it.y))) return 'range';
+        g.action = null;
+        g.openStation = null;
+        return this.walk(pid, it.x, it.y) ? null : 'bad';
+      case 'atk': {
+        const m = g.monsters.find((x) => x.id === it.id);
+        if (!m || m.dead) return 'gone';
+        if (!near(m.x, m.y)) return 'range';
+        settle();
+        g.action = { type: 'attack', monster: m };
+        g.path = [];
+        return null;
+      }
+      case 'gather': {
+        const tx = Math.floor(it.x);
+        const ty = Math.floor(it.y);
+        if (!near(tx, ty)) return 'range';
+        const n = this.world.nodeOn(tx, ty);
+        if (!n) return 'gone';
+        settle();
+        g.startGather(n);
+        return g.action?.type === 'gather' ? null : 'refused';
+      }
+      case 'loot': {
+        const l = g.loot.find((x) => x.id === it.id);
+        if (!l || (!l.entry && l.gold <= 0)) return 'gone';
+        if (!near(l.x, l.y)) return 'range';
+        settle();
+        g.action = { type: 'loot', loot: l };
+        g.walkTo(Math.floor(l.x), Math.floor(l.y));
+        return null;
+      }
+      case 'use': {
+        if (!near(it.x, it.y)) return 'range';
+        settle();
+        return g.useSite(it.x, it.y) ? null : 'gone';
+      }
+      case 'ab':
+        if (it.i < 0 || it.i > 3) return 'bad';
+        g.useAbility(it.i);
+        return null;
+      case 'item': {
+        // only the player's own bags, and only what can be used from them
+        const e = p.inv[it.slot];
+        if (it.slot < 0 || it.slot >= p.inv.length || !e || e.kind !== 'mat') return 'bad';
+        const d = MAT[e.id];
+        if (!d || !(d.heal || d.buff || d.edge || d.mend)) return 'bad';
+        g.useConsumable(it.slot);
+        return null;
+      }
+      case 'quaff':
+        g.quickDrink();
+        return null;
+      case 'eat':
+        g.quickEat();
+        return null;
+      case 'stop':
+        this.jobs = this.jobs.filter((j) => j.pid !== pid);
+        g.action = null;
+        g.path = [];
+        g.openStation = null;
+        return null;
+    }
   }
 
   /** A walk intent (S2.2's `/ws` brings them): planned and refined within the tick's path budget. */
@@ -458,6 +605,11 @@ export class RealmHost {
     this.durations[this.tickCount % TICK_WINDOW] = ms;
     this.tickCount++;
     if (ms > 1000 / this.hz) this.overruns++;
+    if (this.afterTick.size) {
+      const t1 = performance.now();
+      for (const f of this.afterTick) f(this.tickCount);
+      this.sendDurations[this.sendCount++ % TICK_WINDOW] = performance.now() - t1;
+    }
     return ms;
   }
 
@@ -590,7 +742,16 @@ export class RealmHost {
       dropped: this.dropped,
       awakeChunks: this.world ? this.world.awakeChunks().length : 0,
       monsters: this.game ? this.game.monsters.length : 0,
+      ...this.sendStats(),
     };
+  }
+
+  private sendStats() {
+    const n = Math.min(this.sendCount, TICK_WINDOW);
+    let sum = 0;
+    let max = 0;
+    for (let i = 0; i < n; i++) ((sum += this.sendDurations[i]), (max = Math.max(max, this.sendDurations[i])));
+    return { sendMeanMs: round2(n ? sum / n : 0), sendMaxMs: round2(max) };
   }
 
   status(): RealmStatus {
@@ -603,6 +764,7 @@ export class RealmHost {
       timeS: this.game ? Math.floor(this.game.now) : 0,
       saves: { count: this.saves.count, lastAgoS: this.saves.lastAt ? Math.max(0, Math.floor((t - this.saves.lastAt) / 1000)) : null, lastMs: Math.round(this.saves.lastMs), failures: this.saves.failures },
       paths: { queued: this.jobs.length, ...this.paths },
+      intents: { ...this.intents },
     };
   }
 }

@@ -21,6 +21,8 @@ export const RULES = {
   report: { perS: 6 / 3600, burst: 6 },
   /** `POST /api/report` from everyone together: 50 a day. */
   reportsAll: { perS: 50 / 86400, burst: 50 },
+  /** S2.2: a realm socket's intents (`/ws`): 20 a second, burst 40; beyond, they are dropped and counted. */
+  intents: { perS: 20, burst: 40 },
 } satisfies Record<string, Rule>;
 
 /** Body caps (bytes): checked on Content-Length and again while reading. */
