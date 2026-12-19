@@ -2084,7 +2084,7 @@
 - New specs name, in their first section, the loop IDs they feed and draw on.
 
 
-## vNEXT — 2026-12-19 — docs: map2 rework (world-builder, before R1.1)
+## docs 2026-12-19 — 2026-12-19 — docs: map2 rework (world-builder, before R1.1)
 - docs/design/map2.md: the panel's nine Producer decisions folded into the body, which reads as one spec again (444
   lines). Six lands woven at launch (A, B, D, E, G and the Kilnback Ridges as the launch frontier); the other six open
   one at a time by threshold works players and adventurers fill (order, `notBefore` days, deeds), the Hushlands later.

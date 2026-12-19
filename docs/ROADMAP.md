@@ -112,7 +112,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     real report filed from the test PC.
 - [x] v0.160.10 — Realm 2.0 pre-production: `docs/design/map2.md` (world-builder; panel REWORK, decisions folded in by the rework) and `docs/design/population2.md` (game-designer; panel GREENLIGHT with must-haves). Panel in
   docs/CRITICS.md.
-- [x] vNEXT — **map2 rework** (world-builder, before R1.1): the panel's points folded into map2 §1-§11 (launch scope ~6 open
+- [x] docs 2026-12-19 — **map2 rework** (world-builder, before R1.1): the panel's points folded into map2 §1-§11 (launch scope ~6 open
   regions, renames, frontier, monster quota, hub-bound prices, travel rules, first hour, residents, map changes).
 - [ ] **NOW tickets N1-N7** (population2.md §13 plus its panel must-haves; these come before other content picks):
   N1 Party 2.0 core (gameplay) [x] v0.162.0 · N2 invite and party frame, phone-first (ui-ux) [x] v0.162.0 (minimal) · N3 shared goals and formation ·
