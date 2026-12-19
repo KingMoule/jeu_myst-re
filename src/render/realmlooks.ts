@@ -114,7 +114,7 @@ export function colourTile(td: Uint8Array, ls: Uint8Array, out = new Uint8Clampe
 }
 
 /** The colour a look shows from afar (its usual ground), for the coarse tiles. */
-const COARSE_KIND: Record<LookName, number> = {
+export const COARSE_KIND: Record<LookName, number> = {
   sea: T.DEEP,
   lake: T.WATER,
   river: T.WATER,

@@ -2791,3 +2791,39 @@
   realm time within budget; saves on leave and close; a restart gives the same realm document, the player on the same
   tile, the elite still away until its 30 min, the camp still held, ruins and cairn stones; versions, unknown ids
   dropped, an old character migrated. Simhash unchanged (ce08a424).
+
+## v0.187.0 — 2026-12-19 — Realm 2.0 R1.8: the world map for the big world (ui-ux-designer)
+- Polish: `?realm=big` gets its own world map (`ui/realmmap.ts`, its CSS `ui/realmmap.css`, both in the lazy realm
+  chunk: 43.8 kB + 6.4 kB; solo bundle +1.9 kB for the mask and the UI hook, solo CSS unchanged). M, the minimap and the
+  phone's map button open it in place of the solo map, which is untouched outside the realm (shot `r18-solo-map`).
+- Three zooms: Realm (all 2,048 tiles), Land (~560 tiles), Local (~170 tiles); stop buttons, +/-, wheel about the
+  cursor, drag, double-click or double-tap to zoom in, a two-finger pinch (synthetic pointers: 0.65 -> 2.62 px/tile),
+  +/-/0 keys, Esc or M to close, "centre on you". Draw cost ~1 ms a frame (headless), redrawn only on change.
+- The base from the plan, never a chunk (`ui/realmmapdata.ts`, DOM-free): a 256 x 256 field (water, region, district,
+  look, height) built in 5 ms slices from boot; parchment by land family with hill shade and paper grain; coasts and
+  rivers ink the parchment only; land borders (dashed) and districts' edges by marching squares at 45 degrees; ridge
+  peaks. Explored ground shows its own colours: each streamed colour tile is kept in a 512 px atlas (and crisp tiles at
+  Local), the fog lifting softly over explored chunks.
+- The explored mask (`game/realm/explored.ts`): 1,024 bits, a chunk marked once the character is within 48 tiles,
+  saved as base64 of 128 bytes in `GameState.realm2.explored` (optional, realm-only: no SAVE_VERSION bump, the solo
+  game never writes it; marked by `Game.worldTick` on chunked realms only, not in a delve). The harness keeps it in its
+  memory-only save; the server can persist it with the character.
+- On it: roads tinted by danger against the combat level (calm green, fair amber, hard red; closed ones pale dashed,
+  trails dashed), district band chips in the same inks, crossings by kind (bridge, ferry, ford, climb, road; closed
+  struck), hubs by kind (keep, village, outpost, fort; start hubs ringed; unwoven faded), unwoven lands hatched in their
+  haze with "Next to open / Opens 3rd / Sealed" and their work's progress bar, the frontier hatched past the Beacon Line
+  (clear round linked sites) and the chain (linked links glow, a lit site cut off dashed, cold links dotted), camps,
+  places and regional elites seen, you (a breathing ring), the goal's flag and its road in gold. Names are placed by
+  priority (hubs, you, the line, lands, unwoven hubs, crossings, beacon sites, district bands, elites, places) and
+  never cover one another; the capital is always named.
+- Cards (click or tap): a hub (kind and land, band chip with its danger word, minutes and tiles by road from you,
+  services, what residents ask for, "Set as destination" that moves the goal pin and the HUD chip, "Ride here" shown
+  disabled until rides exist), a crossing (kind, guard and level, what opens it), a land (band, turn, its work's goods,
+  deed and progress), a beacon site (lit, linked, root). Phone: full screen, every button 44 px, the key folded behind
+  "?", cards as a bottom sheet that never hides the picked hub.
+- Tests: `tests/realm2map.test.ts` (11): the mask's bits, base64 and clamping; it fills along the capital road in the
+  harness, survives `saveJson` -> `migrate` and a new Game; the solo game never writes it; the field and land-name
+  anchors (inside the land, clear of hubs); smooth borders; zoom stops; hub cards; unwoven lands in order with progress;
+  the chain's link states and front; crossing words. Shots (`r18_/`, not committed): each zoom with fog partly
+  explored, a hub card, the destination set, the line lit, a land card, phone (land, pinch, card, key), classic 2D,
+  the solo map. No page errors. Simhash untouched (chunked realms only).
