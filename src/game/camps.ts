@@ -9,6 +9,7 @@ import { burrowed, guarding } from './behaviors';
 import { applyElite, rollEliteMods } from './elites';
 import { randomDrop } from './loot';
 import { itemColor, makeUnique } from './sets';
+import { postAftermath } from './aftermath';
 import type { Game, Monster, Ref } from './game';
 import type { AgentState, GameState } from './state';
 import type { Camp } from './world';
@@ -293,6 +294,7 @@ function clearCamp(g: Game, i: number, l: CampLive) {
   const fallen = lead?.elite ? `${lead.name}, the elite ${k.leaderName},` : k.leaderName;
   if (!g.sim.isQuiet) g.say('', `The ${k.name} in ${zn} has been cleared${winners.length ? ` by ${winners.slice(0, 3).map(([id]) => nameOf(id)).join(', ')}` : ''}. ${fallen} has fallen.`, 'event', CAMP_COLOR);
   if (lead?.elite && winners.length) dropTrophy(g, c, k, lead, winners[0][0]);
+  postAftermath(g, 'camp', c.zone, k.name);
   const talkers: AgentState[] = [];
   for (const [id] of winners) {
     const gold = Math.round((lead?.gold ?? 10) * g.r.range(1.5, 2.5));
