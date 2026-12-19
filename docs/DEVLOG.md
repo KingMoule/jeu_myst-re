@@ -2454,3 +2454,10 @@
   marks (wedge and crescent, briar ring with spikes), a wind-up glow. Realm 2.0 only: solo spawner hashes pinned
   unchanged. tests/realm2monsE.test.ts (12). Shots: 3D, 2D, staged; no page errors. Follow-ups: E's material for a recipe
   line, a technical-artist pass on the stag and bear voxel models, Hackthorn lore lines.
+
+## v0.179.1 — 2026-12-19 — QA hunt on v0.177-v0.179 (qa-tester subagent)
+- tests/qa_1034b.test.ts, 9 headless scenarios: every PLAYER_TALK line uses only its declared slots; director budgets
+  (one player thread per area per gap, quiet speakers, quiet mode, NaN positions, a crowd of 400 level events); a 6 h
+  catch-up identical across runs with no player threads; a stag sweep never lights at a quarry in town; thorns when
+  the player dies mid-coat (state cleared, hp finite); NaN arc geometry; save/load mid-fight; skill-row label edges.
+- No defects found, no source changes. Follow-ups: `skillPctLabel` shows "max" for a NaN need (no path produces it).
