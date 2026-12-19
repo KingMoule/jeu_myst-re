@@ -31,6 +31,16 @@ people along routes, hubs where loops meet); population2.md makes adventurers th
 needs and goals), makes the chat much busier and more varied (still only from real sim events, with per-area caps),
 and makes the player's party with adventurers really work (audit + design), with a "now" subset for the current game.
 
+### Map direction restated (owner, 2026-12-19, translated)
+> "For the map, we said we would start from zero to make a map that looks like a *real* world, a bit more organic,
+> instead of concentric circles."
+
+What it means: Map 2.0 is a new map from zero, not today's map enlarged. Geography comes first and reads like a real
+place (coasts with bays and capes, long ridges, rivers running downhill through valleys to lakes and the sea, marshes in
+basins, biomes following elevation and moisture); region borders follow rivers, ridges, coasts and forest edges; no
+concentric layout and no radial difficulty anywhere (bands follow routes and geography). R1.1 ships a map image and a
+critic judges "does this look like a real, organic world?" before R1.2.
+
 ## Realm 2.0: what the directions mean (the Producer's reading)
 - **Scale**: the server's realm is ~10x wider and taller than today's 200x200 map (~2000x2000 tiles, ~100x the area)
   and holds ~100x today's population cap (~16,000 adventurers). Sizes live in a `RealmConfig`; the solo browser game
