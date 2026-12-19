@@ -2478,3 +2478,14 @@
   woodcutting, alchemy and trade. Adventurers walk out for honey (lookout walks share) and sometimes say so.
 - Save: existing optional `places` maps only. Simhash changes (new world-gen step). tests/firsthours6.test.ts (7);
   firsthours2/4/5 slices skip grove places. Shots 3D/2D, no page errors.
+
+## v0.182.0 — 2026-12-19 — Chat 8: deeds as causes (gameplay-programmer subagent; owner request "much more chat", priority 4)
+- `ChatDirector.deed`: a big sale (a gear listing >= 120g bought by an adventurer, or a material trade >= 400g) or a rare
+  or epic craft gets a brag from the doer or a word from a nearby onlooker (friend or rival preferred), sometimes a
+  two-line exchange; one per area per 30 s.
+- `ChatDirector.partyDeed`: the player's partymates speak on the party channel about elite kills, level milestones and
+  won loot rolls, and the doer may answer; one per party per 20 s. ~170 new lines (DEED_TALK, PARTY_DEEDS) by tone and
+  personality, with an `{ar}` slot for "a rare"/"an epic".
+- Catch-up silent and rng-free (simhash with `--live 0` unchanged); live hash changes. chatrate idle 11.5 -> 12.7
+  lines/min, ~6 deed talks per 10 min. tests/chat8.test.ts (6). Known: tests/chat7 "live elites" can flake (a bystander
+  logging in near the player), seen on main too.
