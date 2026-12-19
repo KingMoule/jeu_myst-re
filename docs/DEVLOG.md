@@ -2525,7 +2525,7 @@
 
 ## v0.185.1 — 2026-12-19 — Realm 2.0 R1.1 critic fixes: a real-world outline, no ruled lines, a look per land (world-builder)
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.1 critic fixes: a real-world outline, no ruled lines, a look per land (world-builder)
+## v0.185.2 — 2026-12-19 — Realm 2.0 R1.1 critic fixes: a real-world outline, no ruled lines, a look per land (world-builder)
 - Straight lines, found and fixed (`tests/realm2shape.ts` measures runs within a tile of a line): the great valley was
   an A* over smooth costs (straight legs of 300+ tiles, and land borders on them); now a mid-scale cost noise and
   `bendPath` (smoothed, swung up to ~110 tiles, walked back onto the grid). Even slopes (coastal ramps, plateau tilts)
@@ -2544,7 +2544,7 @@
 - `REALM2_SEED` 1122: the only one of 1,171 seeds (10 min, one thread) passing every hard constraint. Goldens
   re-pinned. Tests: river and border straightness, side margins, per-land looks. Simhash unchanged.
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.1c: the plan API on the organic map, roads through valleys and passes (world-builder)
+## v0.185.2 — 2026-12-19 — Realm 2.0 R1.1c: the plan API on the organic map, roads through valleys and passes (world-builder)
 - `plan.ts` rebuilt on `realm2Geo` + `realm2Lands` (the 2,300-line grid generator is gone; every public lookup kept).
   Districts, pockets, hubs and crossings come from lands.ts (`districtAt` itself, with a uniform-square shortcut that
   matches it tile for tile); the sketch in `realm2.ts` is topology only (`REALM2_RELIEF` removed, unused).

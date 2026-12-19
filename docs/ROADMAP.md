@@ -148,11 +148,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     (who borders whom and over which feature, order, sizes, families, gentle starts, §2.1), crossings on their
     features, districts in road order, pockets; `REALM2_SEED` 26 pinned by `scripts/realm2seed.ts` (the only one of
     1,131 seeds passing every hard constraint); `realm2map.ts --lands`.
-  - [x] R1.1 critic fixes vNEXT (editor 4/5 on R1.1b): no ruled rivers or borders (rolled plains, winding flats, a bent
+  - [x] R1.1 critic fixes v0.185.2 (editor 4/5 on R1.1b): no ruled rivers or borders (rolled plains, winding flats, a bent
     great valley, wobbled cell growth, wandering tile borders), an off-centre continent in an uneven sea with south and
     east bays and low ridges in far plains (land share 55% -> 50%), a look per land (`RealmLands.biomeAt`: reeds, bog,
     thicket, salt flats, ash, cinders, slag, frost); `REALM2_SEED` 1122 (the only pass of 1,171 seeds).
-  - [x] R1.1c vNEXT — the plan API wired on the geography and lands (old grid generator deleted, API kept): roads by
+  - [x] R1.1c v0.185.2 — the plan API wired on the geography and lands (old grid generator deleted, API kept): roads by
     A* on the 8-tile grid (valleys, banks and saddles cheap; barriers only at crossings; narrow fords only), smoothed
     and swayed by a shared ground field (no run over ~64 tiles straight, slope cap 0.015); the route graph and travel
     times (length + climb) come from them; one cached core per (seed, genVersion), `warmRealm2` for server boot (cold
