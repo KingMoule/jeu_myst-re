@@ -17,7 +17,11 @@
 //  5. connectivity repair: decor is cleared, 2+ tiles inside the border, until every walkable pocket that can be joined
 //     touches a border portal or a road (islands and walled pockets stay as they are);
 //  6. gathering nodes by the land's look and the district's band (tier), on reached ground 2+ tiles inside the border,
-//     on the chunk's own stream; stable ids `chunkId * 256 + n` (map2 §9).
+//     on the chunk's own stream; stable ids `chunkId * 256 + n` (map2 §9). R1.3: as many per 100 walkable tiles as the
+//     solo world has per tier (x1.5 in the frontier lands, none in the sealed land; fishing by the reached shore), the
+//     family's own herb one tier early now and then;
+//  7+. R1.3's content (content.ts): hub stations, signposts, beacon and work sites, landmarks, crags, warrens, camps,
+//     spawners, nests, hurlers and the regional elites.
 // **The border rule**: steps 1-4 are pure per tile (`realm2TileAt` gives the same as the chunk, tile by tile), and
 // steps 5+ never touch the 2-tile border ring, so two chunks agree on their shared edge without making each other.
 // **Exact maths**: integer hashing (Math.imul via geoMix, shifts), + - * /, Math.floor, Math.sqrt, Math.abs, min/max;
@@ -27,7 +31,8 @@
 import { RNG, hash2 } from '../../core/rng';
 import { NODE_DEFS, type GatherNodeDef } from '../../data/items';
 import { REALM2_CELLS, REALM2_REGIONS } from '../../data/realm2';
-import { T, type GatherNode } from '../world';
+import { T, type GatherNode, type Warren } from '../world';
+import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, placeContent, tierOfBand, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
 import { GEO_BIOMES, geoMix, type GeoBiome } from './geo';
 import { LAND_BIOMES_EXTRA, type LandBiome } from './lands';
 import type { RealmCore, RealmPlan, RouteEdge } from './plan';
@@ -88,8 +93,16 @@ export interface RealmChunk {
   decor: Uint8Array;
   /** District + 1 (index into the plan's districts), 0 on open sea: the cached labels (R1.1d). */
   district: Uint8Array;
-  /** Gathering nodes, ids `id * 256 + n`. */
+  /** Gathering nodes, ids `id * 256 + n` (step 6, then step 10's crags). */
   nodes: GatherNode[];
+  /** R1.3 content (content.ts): monster spawners, ids `id * 256 + n`. */
+  spawners: RealmSpawner[];
+  /** Trapping warrens, ids `id * 256 + n`. */
+  warrens: Warren[];
+  /** Monster camps, ids `id * 256 + n`. */
+  camps: RealmCamp[];
+  /** Hub stations and props, signposts, beacon and work sites, landmarks (authored or per-land ids). */
+  sites: RealmSite[];
 }
 
 // ---------------------------------------------------------------------------------------------------------- maths
@@ -160,6 +173,8 @@ interface ChunkCore {
   dRegion: Int16Array;
   dFamily: Uint8Array;
   dBand: [number, number][];
+  /** District -> gathering nodes per 100 walkable tiles (R1.3: the solo rate of its tier, x1.5 past the line, 0 sealed). */
+  dNodeRate: Float32Array;
 }
 
 const CORES = new WeakMap<RealmCore, ChunkCore>();
@@ -276,6 +291,10 @@ function chunkCore(plan: RealmPlan): ChunkCore {
     dRegion: Int16Array.from(ds.map((d) => d.region)),
     dFamily: Uint8Array.from(ds.map((d) => REALM2_REGIONS[d.region].family)),
     dBand: ds.map((d) => [d.band[0], d.band[1]]),
+    dNodeRate: Float32Array.from(ds.map((d) => {
+      const role = REALM2_REGIONS[d.region].role;
+      return role === 'sealed' ? 0 : REALM2_DENSITY.nodes[tierOfBand(d.band[0])] * (role === 'frontier' ? FRONTIER_NODES : 1);
+    })),
   };
   if (ds.length > 254) throw new Error('chunk labels hold at most 254 districts');
   CORES.set(plan.core, out);
@@ -461,6 +480,17 @@ function barAt(b: Float32Array, x: number, y: number): number {
 function hubAt(cc: ChunkCore, x: number, y: number): HubStamp | null {
   for (const h of cc.hubs) if (Math.abs(x - h.x) < h.safe && Math.abs(y - h.y) < h.safe) return h;
   return null;
+}
+
+/** Inside a hub's wall (and the 2 tiles round it)? The open ground between the wall and the safe square's edge is wild. */
+function hubWallAt(cc: ChunkCore, x: number, y: number): boolean {
+  for (const h of cc.hubs) {
+    const dx = x - h.x;
+    const dy = y - h.y;
+    const r = h.wallR + 3;
+    if (dx * dx + dy * dy < r * r) return true;
+  }
+  return false;
 }
 
 /** A tile after steps 1-4: kind, look, decor. */
@@ -706,26 +736,32 @@ function skillOf(look: LandBiome, h: number): 'logging' | 'mining' | 'herbalism'
 
 /** A band's node tier (today's tiers: T1 1-14, T2 13-28, T3 27-44, T4 43-62). */
 export function bandTier(lo: number): number {
-  return lo < 13 ? 1 : lo < 27 ? 2 : lo < 43 ? 3 : 4;
+  return tierOfBand(lo);
 }
 
 const DEF_BY: Map<string, GatherNodeDef> = new Map(NODE_DEFS.map((d) => [`${d.skill}:${d.tier}`, d]));
-/** Gathering nodes per 100 reached tiles (trees, veins, herbs) and per shallow shore tile (fishing). */
-const NODE_RATE = 2.2;
+/** Fishing nodes per shallow shore tile next to reached ground. */
 const FISH_RATE = 0.05;
 
-/** Step 6: gathering nodes on the chunk's own stream. */
-function placeNodes(cc: ChunkCore, c: RealmChunk, reach: Uint8Array, roads: Uint8Array): void {
+/**
+ * Step 6: gathering nodes on the chunk's own stream. Land nodes: a want drawn from the district rates summed over the
+ * open wild ground (`area`), tiles drawn by rate; fishing: from the reached shore.
+ */
+function placeNodes(cc: ChunkCore, c: RealmChunk, reach: Uint8Array, roads: Uint8Array, area: Uint8Array): void {
   const r = new RNG(geoMix(geoMix(cc.seed, c.id), 6));
   const { tiles, solid, look, decor, district } = c;
   const taken = new Uint8Array(CC);
   const lo = BORDER_RING;
   const hi = CHUNK - BORDER_RING;
-  let open = 0;
+  let sum = 0;
+  let wmax = 0;
   let shore = 0;
   for (let k = 0; k < CC; k++) {
-    if (reach[k]) open++;
-    else if (tiles[k] === T.WATER) {
+    if (area[k]) {
+      const w = cc.dNodeRate[district[k] - 1];
+      sum += w;
+      if (w > wmax) wmax = w;
+    } else if (tiles[k] === T.WATER && district[k] && cc.dNodeRate[district[k] - 1] > 0) {
       const i = k % CHUNK;
       const j = (k / CHUNK) | 0;
       for (let d = 0; d < 4; d++) {
@@ -738,58 +774,68 @@ function placeNodes(cc: ChunkCore, c: RealmChunk, reach: Uint8Array, roads: Uint
       }
     }
   }
-  const want = Math.floor((open * NODE_RATE) / 100 + shore * FISH_RATE);
   const x0 = c.cx * CHUNK;
   const y0 = c.cy * CHUNK;
-  const tries = want * 8;
-  for (let n = 0; n < tries && c.nodes.length < want && c.nodes.length < 255; n++) {
+  const add = (def: GatherNodeDef, i: number, j: number) => {
+    const k = j * CHUNK + i;
+    c.nodes.push({ idx: c.id * 256 + c.nodes.length, def, x: x0 + i, y: y0 + j, charges: r.int(def.charges[0], def.charges[1]), respawnAt: 0, users: 0 });
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) taken[(j + dj) * CHUNK + i + di] = 1;
+    decor[k] = 0;
+    solid[k] = def.skill === 'logging' || def.skill === 'mining' ? 1 : 0;
+  };
+  // land nodes: trees, veins and herbs by the ground's look, tier by the district's band
+  const wantLand = Math.floor(sum / 100 + r.next());
+  for (let n = 0, placed = 0; wmax > 0 && n < wantLand * 12 && placed < wantLand && c.nodes.length < 255; n++) {
     const i = r.int(lo, hi - 1);
     const j = r.int(lo, hi - 1);
     const k = j * CHUNK + i;
     const roll = r.next();
+    const pick = r.next();
+    const lowTier = r.next() < 0.25;
+    const early = r.next() < EARLY_HERB;
+    if (!area[k] || taken[k] || roads[k] || pick * wmax >= cc.dNodeRate[district[k] - 1]) continue;
+    const t = tiles[k];
+    if (t === T.ROAD || t === T.BRIDGE || t === T.FLOOR || t === T.ICE) continue;
+    const band = cc.dBand[district[k] - 1];
+    const top = bandTier(band[0]);
+    let tier = Math.max(1, top - (lowTier ? 1 : 0));
+    const skill = skillOf(LOOKS[look[k]], roll);
+    if (skill !== 'herbalism') {
+      // a solid node stands in open ground only, so it never closes a way
+      let ok = true;
+      for (let dj = -1; dj <= 1 && ok; dj++) for (let di = -1; di <= 1; di++) if (!walk(tiles, solid, (j + dj) * CHUNK + i + di)) ok = false;
+      if (!ok) continue;
+    } else {
+      // the family's own herb (dawnpetal, mirewort, emberthistle, rimebell) one tier early now and then (map2 §2.9)
+      const fam = cc.dFamily[district[k] - 1];
+      if (early && fam === top + 1) tier = fam;
+    }
+    const def = DEF_BY.get(`${skill}:${tier}`);
+    if (!def) continue;
+    add(def, i, j);
+    placed++;
+  }
+  // fishing from a reached bank
+  const wantFish = Math.floor(shore * FISH_RATE + r.next());
+  for (let n = 0, placed = 0; n < wantFish * 12 && placed < wantFish && c.nodes.length < 255; n++) {
+    const i = r.int(lo, hi - 1);
+    const j = r.int(lo, hi - 1);
+    const k = j * CHUNK + i;
     const lowTier = r.next() < 0.25;
     const lab = district[k];
-    if (!lab || taken[k] || roads[k] || hubAt(cc, x0 + i, y0 + j)) continue;
-    const band = cc.dBand[lab - 1];
-    const tier = Math.max(1, bandTier(band[0]) - (lowTier ? 1 : 0));
-    const t = tiles[k];
-    let def: GatherNodeDef | undefined;
-    if (t === T.WATER) {
-      // fishing from a reached bank
-      let bank = false;
-      for (let d = 0; d < 4; d++) if (reach[(j + DY4[d]) * CHUNK + i + DX4[d]]) bank = true;
-      if (!bank) continue;
-      def = DEF_BY.get(`fishing:${tier}`);
-    } else {
-      if (!reach[k] || t === T.ROAD || t === T.BRIDGE || t === T.FLOOR || t === T.ICE) continue;
-      const skill = skillOf(LOOKS[look[k]], roll);
-      if (skill !== 'herbalism') {
-        // a solid node stands in open ground only, so it never closes a way
-        let ok = true;
-        for (let dj = -1; dj <= 1 && ok; dj++) for (let di = -1; di <= 1; di++) if (!walk(tiles, solid, (j + dj) * CHUNK + i + di)) ok = false;
-        if (!ok) continue;
-      }
-      def = DEF_BY.get(`${skill}:${tier}`);
-    }
+    if (!lab || taken[k] || roads[k] || tiles[k] !== T.WATER || cc.dNodeRate[lab - 1] <= 0 || hubWallAt(cc, x0 + i, y0 + j)) continue;
+    let bank = false;
+    for (let d = 0; d < 4; d++) if (reach[(j + DY4[d]) * CHUNK + i + DX4[d]]) bank = true;
+    if (!bank) continue;
+    const def = DEF_BY.get(`fishing:${Math.max(1, bandTier(cc.dBand[lab - 1][0]) - (lowTier ? 1 : 0))}`);
     if (!def) continue;
-    const idx = c.id * 256 + c.nodes.length;
-    c.nodes.push({
-      idx,
-      def,
-      x: x0 + i,
-      y: y0 + j,
-      charges: r.int(def.charges[0], def.charges[1]),
-      respawnAt: 0,
-      users: 0,
-    });
-    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) taken[(j + dj) * CHUNK + i + di] = 1;
-    decor[k] = 0;
-    solid[k] = def.skill === 'logging' || def.skill === 'mining' ? 1 : 0;
+    add(def, i, j);
+    placed++;
   }
 }
 
 // ---------------------------------------------------------------------------------------------------------- the chunk
-/** Generate chunk (cx, cy) of a realm2 plan: steps 1-6 (see the file header). Pure: same core, same bytes. */
+/** Generate chunk (cx, cy) of a realm2 plan: steps 1-6, then R1.3's content steps 7-16 (see the file header). Pure: same core, same bytes. */
 export function realm2Chunk(plan: RealmPlan, cx: number, cy: number): RealmChunk {
   if (cx < 0 || cy < 0 || cx >= CN || cy >= CN) throw new Error(`no chunk ${cx},${cy}`);
   const cc = chunkCore(plan);
@@ -824,9 +870,19 @@ export function realm2Chunk(plan: RealmPlan, cx: number, cy: number): RealmChunk
     decor,
     district: district.slice(),
     nodes: [],
+    spawners: [],
+    warrens: [],
+    camps: [],
+    sites: [],
   };
   const reach = repair(tiles, solid, decor, bits);
-  placeNodes(cc, chunk, reach, bits);
+  // the open wild ground nodes and haunts count on: reached, walkable, in a district, outside every hub's wall (the
+  // ground round a wall, inside the hub's safe square, takes nodes and warrens; haunts keep out of the safe square)
+  const area = new Uint8Array(CC);
+  for (let k = 0; k < CC; k++) if (reach[k] && district[k] && walk(tiles, solid, k) && !hubWallAt(cc, x0 + (k % CHUNK), y0 + ((k / CHUNK) | 0))) area[k] = 1;
+  placeNodes(cc, chunk, reach, bits, area);
+  for (let k = 0; k < CC; k++) if (area[k] && !walk(tiles, solid, k)) area[k] = 0;
+  placeContent({ plan, seed: cc.seed, c: chunk, reach, roads: bits, area, tileAt: (x, y) => realm2TileAt(plan, x, y) });
   return chunk;
 }
 
