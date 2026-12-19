@@ -2096,7 +2096,7 @@
   signpost rides, escorts; first-hour readability (pins, danger tint, band signposts, visible elites, start picker,
   hub cards); residents per hub; four activity-driven map changes; §10 gated after R1.5 (R1.0 done in v0.164.0).
 
-## vNEXT — N7 Needs v1 (owner request: "the systems and game loops should be linked to each other"; gameplay-programmer subagent)
+## v0.166.0 — N7 Needs v1 (owner request: "the systems and game loops should be linked to each other"; gameplay-programmer subagent)
 - New `src/game/needs.ts` (DOM-free): adventurers pin what they really lack on the Contract Board, its third source of
   notices (`ContractsState.needs`, optional, made lazily: no version bump). Kinds built: **gear** (a fighter's piece
   8+ levels behind them, nothing fit on the market: a commission for that base at combat level −3), **supplies** (a
