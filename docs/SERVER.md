@@ -182,8 +182,9 @@ S1) -> R1/R2 -> S2 -> S3 -> launch (fresh start).
   leaves solo or S1 server mode. With it, `server/realmws.ts` (lazy, like the realm) adds both.
 - **Transport**: `server/wsock.ts`, our own RFC 6455 subset on Node built-ins (no `ws` dependency: no install, nothing
   for the updater's `npm ci` to fetch): text frames, fragments, ping/pong, close; incoming messages over 16 kB close
-  the socket (1009), unmasked or binary frames close it, a client 1 MB behind is dropped, ping every 15 s, 45 s of
-  silence drops. Swapping in `ws` later only touches `wsock.ts`.
+  the socket (1009), as do more than 64 fragments; unmasked or binary frames and empty non-final continuations close it
+  (1002), invalid UTF-8 too (1007); a client 1 MB behind is dropped, ping every 15 s, 45 s of silence drops, a socket
+  without `hello` in 10 s is closed. `resync` (a whole snapshot) 1/s burst 3, `ping` 2/s burst 5. Swapping in `ws` later only touches `wsock.ts`.
 - **Joining**: `POST /api/session` (the invite key in `X-HM-Key`) gives a one-use ticket valid 30 s; `/ws?t=<ticket>`;
   `hello { proto, build }` -> `welcome` + `snap`, or `bye { reason }`: `update`, `proto`, `full` (S2: one player),
   `starting`, `elsewhere` (the same player's newer tab wins), `bad`. A closed socket leaves the realm (saved).
