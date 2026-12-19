@@ -99,7 +99,7 @@ export class EnchantPanel {
     const el = document.querySelector<HTMLElement>('#station')!;
     ui.keepScroll(el, 'runestone', () => {
       el.innerHTML = `<h2 class="title">Runestone Circle <span class="sub">Enchanting ${lvl} · ${Math.floor(lp.pct * 100)}%</span><button class="x" data-close>✕</button></h2>
-      <div class="body"><div class="row fs-sm" style="margin-bottom:6px">${motes}</div>
+      <div class="body">${ui.introSubHtml('runestone')}<div class="row fs-sm" style="margin-bottom:6px">${motes}</div>
       <div class="row" style="align-items:flex-start;gap:12px"><div class="grid" style="grid-template-columns:repeat(5,38px);flex:none">${cells || '<span class="dim">No gear in bags.</span>'}</div>
       <div style="flex:1">${res}${detail}</div></div>
       <p class="dim fs-xs">Motes come from disenchanting gear, or from other adventurers at the Trading Post.</p></div>`;

@@ -12,6 +12,7 @@ import type { Personality } from '../data/names';
 import type { SkillId } from '../data/skills';
 import { MAX_LEVEL, SKILLS, levelForXp, xpForLevel } from '../data/skills';
 import type { ContractsState } from './contracts';
+import type { IntrosSave } from './intros';
 import type { GranaryState } from './granary';
 import type { EconHistory } from './history';
 import type { ChronicleState } from './chronicle';
@@ -327,6 +328,8 @@ export interface GameState {
   works?: WorksSave;
   /** Play data for balancing (telemetry.ts): counters only, made on first use. */
   tele?: TeleSave;
+  /** First-visit intros shown (UI only, intros.ts; optional, nothing in the sim reads it). */
+  intros?: IntrosSave;
 }
 
 export interface Stats {

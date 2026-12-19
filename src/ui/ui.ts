@@ -30,6 +30,8 @@ import { isTouchDevice, touchWords } from './touch';
 import { watchIconLabels } from './a11y';
 import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
+import { INTRO, IntroQueue, introNear, markIntro, settleKnownIntros, takePanelIntro } from '../game/intros';
+import { placeHint, placeSpot, placesHtml } from './chatplaces';
 import { currentGoal } from '../game/goalmarker';
 import { countMat, freeSlots, removeMat } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
@@ -83,6 +85,13 @@ export class UI {
   root: HTMLElement;
   private chatFilter: 'all' | 'trade' | 'loot' = 'all';
   private dirty = { inv: true, char: true, skills: true, goals: true, realm: true, station: true };
+  /** First-visit intro cards (game/intros.ts): waiting their turn behind goal changes and toasts, on the UI's clock. */
+  private introQ = new IntroQueue();
+  private introClock = 0;
+  private introScan = 0;
+  private introShown: string | null = null;
+  /** The station whose window shows its first-open line right now. */
+  private introSub: string | null = null;
   private hudTimer = 0;
   private panelTimer = 0;
   private stationKind: Station['id'] | null = null;
@@ -122,7 +131,7 @@ export class UI {
       if (amount > 0) this.xpGain = true;
     });
     g.on('levelup', () => ((this.dirty.char = true), (this.dirty.skills = true)));
-    g.on('goals', () => (this.dirty.goals = true));
+    g.on('goals', () => ((this.dirty.goals = true), this.introQ.hold(this.introClock)));
     g.on('station', (st: Station | null) => this.openStation(st));
     g.on('contracts', () => (this.dirty.station = true));
     g.on('field', () => (this.dirty.station = true));
@@ -137,6 +146,9 @@ export class UI {
       if (!document.querySelector('.campbarter')) this.modal('', (m, close) => bindCampBarter(m, g, site, close));
     });
     for (const m of g.chat) this.appendChat(m);
+    // first-visit intros: an older save's familiar stations are settled at once; nothing shows in the first moments
+    settleKnownIntros(g);
+    this.introQ.hold(0, 5);
   }
 
   private layout() {
@@ -214,6 +226,11 @@ export class UI {
         input.blur();
       } else if (e.key === 'Escape') input.blur();
     };
+    $('#chatlog').addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-place]');
+      const at = el ? placeSpot(this.g, el.dataset.place!) : null;
+      if (at) this.r.pingMap(at.x, at.y);
+    });
     $('#minimap').onclick = () => this.toggleMap();
     $('#bigmap').onclick = () => this.toggleMap();
     $('#btn-settings').onclick = () => this.settings();
@@ -325,7 +342,7 @@ export class UI {
     return id;
   }
   showTip(id: string, x: number, y: number) {
-    const fn = this.tipCache.get(id);
+    const fn = id.startsWith('pl:') ? () => this.placeTip(id.slice(3)) : this.tipCache.get(id);
     if (!fn) return;
     // one floating menu at a time: no tooltip under/over an open right-click menu
     if ($('#ctx').style.display === 'block') return this.hideTip();
@@ -340,6 +357,12 @@ export class UI {
     const at = placeTip(x / z, y / z, w, h, window.innerWidth / z, window.innerHeight / z);
     tip.style.left = at.left + 'px';
     tip.style.top = at.top + 'px';
+  }
+  /** A place named in chat: its zone, and the way from you once it is on your map. */
+  private placeTip(key: string): string {
+    const h = placeHint(this.g, key);
+    if (!h) return '';
+    return `<div class="nm gold">📍 ${escapeHtml(h.name)}</div>${h.lines.map((l) => `<div>${escapeHtml(l)}</div>`).join('')}${h.ping ? `<div class="dim fs-xs" style="margin-top:3px">${keyHints('Click: show it on the minimap')}</div>` : ''}`;
   }
   hideTip() {
     this.tipShown = null;
@@ -449,7 +472,7 @@ export class UI {
   private chatLine(m: ChatMsg): string {
     const mins = Math.floor((this.g.now % 86400) / 60);
     const ts = `<span class="t">${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}</span>`;
-    const txt = escapeHtml(m.text).replace(/\[([^\]]+)\]/g, `<b style="color:${m.color ?? '#fff'}">[$1]</b>`);
+    const txt = placesHtml(m.text).replace(/\[([^\]]+)\]/g, `<b style="color:${m.color ?? '#fff'}">[$1]</b>`);
     if (m.kind === 'system' || m.kind === 'event' || m.kind === 'loot') return `<div class="sys" style="${m.color ? `color:${m.color};font-style:normal` : ''}">${ts}${txt}</div>`;
     if (m.kind === 'whisper') return `<div class="wh">${ts}${m.out ? `To <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>` : `<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span> whispers`}: ${txt}</div>`;
     if (m.kind === 'me') return `<div>${ts}<span class="me">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
@@ -485,6 +508,7 @@ export class UI {
       this.hudTimer = 0.1;
       this.updateHud();
     }
+    this.introTick(dt);
     if (this.panelTimer <= 0) {
       this.panelTimer = 0.25;
       if (this.dirty.inv && $('#inv').classList.contains('open')) this.renderInv();
@@ -560,7 +584,7 @@ export class UI {
     setBadge($('#menubar [data-open="inv"]'), freeSlots(p.inv) ? null : '!');
     this.menu.sync();
     this.mapTimer -= 0.1;
-    if (this.mapTimer <= 0) {
+    if (this.mapTimer <= 0 || this.r.pinging) {
       this.mapTimer = 0.25;
       this.r.drawMinimap($<HTMLCanvasElement>('#minimap'));
       updateDayHud($<HTMLCanvasElement>('#daysky'), g.delve ? null : this.r.dayOverride ?? dayPhase());
@@ -631,11 +655,41 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ goals
+  /**
+   * First-visit intros: every half second, the nearest new station within reach joins the queue (once the first
+   * goals are behind the player, so the opening path speaks alone); the queue shows one card at a time in the goal
+   * card's own slot, never while a toast is up or right after a goal changed.
+   */
+  private introTick(dt: number) {
+    this.introClock += dt;
+    this.introScan -= dt;
+    if (this.introScan <= 0) {
+      this.introScan = 0.5;
+      const d = this.g.p.goalsDone.length >= 3 ? introNear(this.g) : null;
+      if (d) this.introQ.offer(d.id);
+    }
+    const busy = $('#toasts').children.length > 0;
+    const id = this.introQ.tick(this.introClock, busy);
+    if (id === this.introShown) return;
+    this.introShown = id;
+    if (id) markIntro(this.g.s, 'card', id);
+    this.renderGoals();
+  }
+
   private renderGoals() {
     this.dirty.goals = false;
     const g = this.g;
     const next = currentGoal(g.p.goalsDone);
     const el = $('#goals');
+    const intro = this.introShown ? INTRO[this.introShown] : null;
+    el.classList.toggle('intro', !!intro);
+    if (intro) {
+      el.style.display = 'block';
+      el.innerHTML = `<div class="g-title">${intro.icon} ${escapeHtml(intro.name)} <span class="intro-new">New place</span></div><div>${escapeHtml(intro.card)}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
+      el.onclick = () => (this.introQ.dismiss(), this.introTick(0));
+      return;
+    }
+    el.onclick = null;
     if (!next) {
       el.style.display = 'none';
       return;
@@ -1027,6 +1081,10 @@ export class UI {
       return;
     }
     this.stationKind = st.id;
+    // its first opening: a plain-word line under the title, and no card for it any more (the window says it now)
+    this.introSub = takePanelIntro(this.g.s, st.id) ? st.id : null;
+    this.introQ.drop(st.id);
+    if (this.introShown === st.id) (this.introQ.dismiss(), this.introTick(0));
     el.classList.add('open');
     this.toggle('inv', true);
     this.dirty.station = true;
@@ -1064,10 +1122,16 @@ export class UI {
     const el = $('#station');
     el.dataset.kind = this.stationKind ?? '';
     this.keepScroll(el, `${this.stationKind}:${this.stationKind === 'market' ? this.mk.tab : ''}`, () => {
-      el.innerHTML = `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${body}</div>`;
+      el.innerHTML = `<h2 class="title">${title}<button class="x" data-close>✕</button></h2><div class="body">${this.introSubHtml(this.stationKind)}${body}</div>`;
     });
     ($('[data-close]', el) as HTMLElement).onclick = () => this.openStation(null);
     return el;
+  }
+
+  /** The station window's first-open line (empty after its first opening). */
+  introSubHtml(kind: string | null): string {
+    const d = kind && this.introSub === kind ? INTRO[kind] : null;
+    return d ? `<div class="intro-sub">${d.icon} ${keyHints(escapeHtml(d.sub))}</div>` : '';
   }
 
   private scrollKey = '';

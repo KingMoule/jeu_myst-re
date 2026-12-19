@@ -1,0 +1,176 @@
+// First-visit intros (UI only): the first time the player nears a station whose window is not self-explanatory, the
+// HUD's goal slot shows a one-line card saying what it is for; the first time its window opens, a plain-word line sits
+// under its title. Each shows once per station: the flags are saved (GameState.intros), and nothing in the sim reads
+// them. The card queue (IntroQueue) waits behind goal changes and toasts instead of stacking on them.
+import { dist } from '../core/util';
+import type { Game } from './game';
+import type { GameState } from './state';
+
+export interface IntroDef {
+  /** The station id (world.ts Station.id): a saved key, never renamed. */
+  id: string;
+  /** What the card calls it. */
+  name: string;
+  icon: string;
+  /** The card's line: what you can do there and why it matters to you (90 characters at most). */
+  card: string;
+  /** The window's first-open line, under its title (90 characters at most). */
+  sub: string;
+  /** How near its door (tiles) counts as "near" (default INTRO_RANGE). */
+  range?: number;
+  /** Already familiar to this player (an older save that has used it): both flags are set silently. */
+  known?: (g: Game) => boolean;
+}
+
+export const INTRO_RANGE = 5;
+
+export const INTROS: IntroDef[] = [
+  {
+    id: 'scorch_factor',
+    name: "Factor's Counter",
+    icon: '⚖',
+    card: 'Buy what the Reach gives cheap, sell it dear in town. Bring town goods out for a profit.',
+    sub: 'Buy Reach goods here to sell in town; bring town goods out here, where they sell dear.',
+  },
+  {
+    id: 'yard',
+    name: "Mason's Yard",
+    icon: '🧱',
+    card: "Dress crag stone into blocks here, then lay them on the realm's works for lasting boons.",
+    sub: 'Cut stone at a crag, dress it here, lay blocks on a work. A finished course helps all.',
+    known: (g) => (g.p.xp.stonewright ?? 0) > 0,
+  },
+  {
+    id: 'homestead',
+    name: 'Thistledown Croft',
+    icon: '🏡',
+    card: 'An empty plot of your own. Claim it, build on it, and it keeps working while you rest.',
+    sub: 'Claim the plot, then build. What stands here keeps working while you are away.',
+    range: 7,
+    known: (g) => !!g.s.homestead,
+  },
+  {
+    id: 'contracts',
+    name: 'Contract Board',
+    icon: '📜',
+    card: 'Townsfolk pin requests here. Bring the goods first for gold, skill xp and their favour.',
+    sub: 'Fill a notice from your bags before it comes down, or before someone else does.',
+    known: (g) => (g.s.contracts?.byPlayer ?? 0) > 0,
+  },
+  {
+    id: 'runestone',
+    name: 'Runestone Circle',
+    icon: '✨',
+    card: 'Break unwanted gear into motes, then spend motes to reroll or strengthen your best gear.',
+    sub: 'Pick an item from your bags: disenchant it into motes, or spend motes to work on it.',
+    known: (g) => (g.p.xp.enchanting ?? 0) > 0,
+  },
+  {
+    id: 'field',
+    name: 'Tilled Field',
+    icon: '🌱',
+    card: 'Sow seeds in your rows. Crops grow while you are away, and kitchens post orders for them.',
+    sub: 'Sow seeds in an empty row, come back when they ripen. Fill orders for extra coin.',
+    known: (g) => (g.p.xp.cultivation ?? 0) > 0,
+  },
+  {
+    id: 'vault',
+    name: 'Vault',
+    icon: '🔒',
+    card: "Store what your bags can't hold. Town crafting stations draw on these shelves too.",
+    sub: 'Click items to move them between your bags and the shelves. Nothing here is ever lost.',
+    known: (g) => g.p.stash.some(Boolean),
+  },
+];
+
+export const INTRO: Record<string, IntroDef> = Object.fromEntries(INTROS.map((d) => [d.id, d]));
+
+export interface IntrosSave {
+  /** Stations whose card has been shown. */
+  card: string[];
+  /** Stations whose window has opened once (its first-open line shown). */
+  panel: string[];
+}
+
+export function ensureIntros(s: GameState): IntrosSave {
+  const v = s.intros as unknown;
+  const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Partial<IntrosSave>;
+  const ids = (x: unknown) => (Array.isArray(x) ? [...new Set(x.filter((k): k is string => typeof k === 'string' && k.length < 40))] : []);
+  s.intros = { card: ids(o.card), panel: ids(o.panel) };
+  return s.intros;
+}
+
+export const introSeen = (s: GameState, kind: keyof IntrosSave, id: string): boolean => !!s.intros?.[kind].includes(id);
+
+export function markIntro(s: GameState, kind: keyof IntrosSave, id: string) {
+  const v = s.intros ?? ensureIntros(s);
+  if (!v[kind].includes(id)) v[kind].push(id);
+}
+
+/** Set both flags of every intro this player already knows its way around (older saves): no card for old haunts. */
+export function settleKnownIntros(g: Game) {
+  for (const d of INTROS) if (!(introSeen(g.s, 'card', d.id) && introSeen(g.s, 'panel', d.id)) && d.known?.(g)) {
+    markIntro(g.s, 'card', d.id);
+    markIntro(g.s, 'panel', d.id);
+  }
+}
+
+/** The nearest station within its intro range whose card has not been shown yet (none below ground). */
+export function introNear(g: Game): IntroDef | null {
+  if (g.delve) return null;
+  let best: IntroDef | null = null;
+  let bd = Infinity;
+  for (const st of g.world.stations) {
+    const d = INTRO[st.id];
+    if (!d || introSeen(g.s, 'card', d.id)) continue;
+    const k = dist(g.p.x, g.p.y, st.x + 0.5, st.y + 0.5);
+    if (k <= (d.range ?? INTRO_RANGE) && k < bd) ((best = d), (bd = k));
+  }
+  return best;
+}
+
+/** The window's first-open line for this station, once: marks it (and its card: the window says it now). */
+export function takePanelIntro(s: GameState, id: string): string | null {
+  const d = INTRO[id];
+  if (!d || introSeen(s, 'panel', id)) return null;
+  markIntro(s, 'panel', id);
+  markIntro(s, 'card', id);
+  return d.sub;
+}
+
+/** Seconds a card stays up, and the calm after a goal change before one may show. */
+export const CARD_SECS = 9;
+export const GOAL_CALM = 4;
+
+/**
+ * Cards waiting their turn. One shows at a time; none while the HUD is busy (a toast is up) or during the calm after
+ * a goal change (the goal card speaks first). Time is the UI's own clock (seconds), not the realm's.
+ */
+export class IntroQueue {
+  queue: string[] = [];
+  showing: { id: string; until: number } | null = null;
+  private calmUntil = 0;
+
+  offer(id: string) {
+    if (this.showing?.id !== id && !this.queue.includes(id)) this.queue.push(id);
+  }
+  /** Drop a waiting card (its window opened first). */
+  drop(id: string) {
+    this.queue = this.queue.filter((x) => x !== id);
+  }
+  /** Nothing new for `secs` from `now` (a goal just changed). */
+  hold(now: number, secs = GOAL_CALM) {
+    this.calmUntil = Math.max(this.calmUntil, now + secs);
+  }
+  dismiss() {
+    this.showing = null;
+  }
+  /** Advance: what to show now (a station id), or null when nothing should be on screen. */
+  tick(now: number, busy: boolean): string | null {
+    if (this.showing && now >= this.showing.until) this.showing = null;
+    if (!this.showing && !busy && now >= this.calmUntil && this.queue.length) {
+      this.showing = { id: this.queue.shift()!, until: now + CARD_SECS };
+    }
+    return this.showing?.id ?? null;
+  }
+}

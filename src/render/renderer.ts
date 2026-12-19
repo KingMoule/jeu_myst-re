@@ -556,6 +556,8 @@ function drawTanneryDetails(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
   ctx.fillRect(vx - 3, vy + 1, 1, 9);
 }
 
+/** Seconds a minimap ping lasts. */
+export const PING_SECS = 4;
 export class Renderer implements Host3D {
   ctx: CanvasRenderingContext2D;
   zoom = 2.5;
@@ -564,6 +566,15 @@ export class Renderer implements Host3D {
   private chunks = new Map<number, HTMLCanvasElement>();
   private decorBins = new Map<number, { x: number; y: number; draw: () => void; kind: string; v?: number }[]>();
   private t = 0;
+  /** A spot pinged on the minimap (a place named in chat): world tile coords and the renderer time it started. */
+  private mapPing: { x: number; y: number; t: number } | null = null;
+  /** Ping a spot on the minimap for PING_SECS. */
+  pingMap(x: number, y: number) {
+    this.mapPing = { x, y, t: this.t };
+  }
+  get pinging(): boolean {
+    return !!this.mapPing;
+  }
   private eliteTint = new WeakMap<HTMLCanvasElement, { key: string; c: HTMLCanvasElement }>();
   hover: { wx: number; wy: number } | null = null;
   /** This frame's queued name labels (objects reused from `labelPool`: no allocation per label per frame). */
@@ -1278,6 +1289,49 @@ export class Renderer implements Host3D {
         ctx.fillText(lbl, px, py - r - 3);
         ctx.restore();
       }
+    }
+    // a place pinged from chat (ui/chatplaces.ts): rings rolling out from it for PING_SECS; off the small map's view, an
+    // arrow on its rim points the way
+    const pg = this.mapPing;
+    if (pg && (g.delve || this.t - pg.t > PING_SECS)) this.mapPing = null;
+    else if (pg) {
+      const age = this.t - pg.t;
+      let px = (pg.x - sx) * k;
+      let py = (pg.y - sy) * k;
+      const m = 7;
+      const off = px < m || py < m || px > W - m || py > H - m;
+      ctx.save();
+      ctx.strokeStyle = '#ffe8a0';
+      ctx.fillStyle = '#ffe8a0';
+      ctx.shadowColor = 'rgba(20,14,10,0.9)';
+      ctx.shadowBlur = 3;
+      if (off) {
+        const a = Math.atan2(py - H / 2, px - W / 2);
+        px = Math.max(m, Math.min(W - m, px));
+        py = Math.max(m, Math.min(H - m, py));
+        ctx.translate(px, py);
+        ctx.rotate(a);
+        ctx.globalAlpha = 0.65 + 0.35 * Math.sin(age * 8);
+        ctx.beginPath();
+        ctx.moveTo(6, 0);
+        ctx.lineTo(-4, -5);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-4, 5);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 2; i++) {
+          const f = ((age + i * 0.6) % 1.2) / 1.2;
+          ctx.globalAlpha = 1 - f;
+          ctx.beginPath();
+          ctx.arc(px, py, 3 + f * (full ? 22 : 14), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillRect(px - 2, py - 2, 4, 4);
+      }
+      ctx.restore();
     }
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
     if (full && !g.delve) {

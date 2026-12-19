@@ -2301,3 +2301,22 @@
   and reach the sea or a lake, >= 3 systems, lakes under their surface, main river sinuosity > 1.3, marshes wet,
   determinism and a golden hash, budget, exact maths. `npx vite-node scripts/realm2map.ts --geo [seed]` draws it.
   Simhash unchanged.
+
+## v0.173.0 — 2026-12-19 — Polish: first-visit intros, place names in chat (ui-ux-designer subagent)
+- `game/intros.ts`: the first time the player comes within 5 tiles of a station whose window is not self-explanatory
+  (Factor's Counter, Mason's Yard, Thistledown Croft (7), Contract Board, Runestone Circle, Tilled Field, Vault), a
+  one-line card ("New place") takes the goal card's slot for 9 s (click/tap to dismiss); the first time its window
+  opens, a plain-word line sits under its title (`.intro-sub`; the Runestone Circle's own panel too). Each once per
+  station: `GameState.intros { card, panel }` (optional, repaired by `ensureIntros` in migrate; no SAVE_VERSION bump);
+  an older save that already uses a station (claimed croft, Stonewright/Enchanting/Cultivation xp, a delivered
+  contract, a stocked vault) is settled silently. Cards wait for the first three goals, then queue (`IntroQueue`):
+  one at a time, none while a toast is up nor within 4 s of a goal change; a window opened first drops its card.
+- `ui/chatplaces.ts`: chat lines mark zone, outpost, landmark and town-site names (whole words, longest spelling
+  first, `[bracketed]` names left whole, possessives kept). Hover/tap: the zone and level band, then the way from
+  you ("23 tiles north-east of you", a zone's nearest edge) or "Not on your map yet." for unseen places (no
+  spoiler for hidden landmarks). Click: `Renderer.pingMap` rolls rings on the minimap for 4 s (an arrow on the rim
+  when off the small map; it redraws every HUD tick while pinging).
+- tests/intros.test.ts (12): text length/ASCII, show-once, first-open line, old-save defaults and repair, settled
+  old haunts, the queue (calm, toast, one at a time, drop), tokenizing and escaping, hints known/unknown/zones.
+  Simhash unaffected (UI only; nothing in the sim reads `intros`). Shots: desktop and phone, the Yard and Croft
+  cards, the Factor's first-open line, a hovered/tapped place with its minimap ping; no page errors.
