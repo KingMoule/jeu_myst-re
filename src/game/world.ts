@@ -11,6 +11,8 @@ import type { Band, WorldLike } from './worldlike';
 export const MAP_W = 200;
 export const MAP_H = 200;
 export const TOWN_X = 100;
+/** Tiles a grove place (world gen step 28) keeps off the roads and bridges. */
+const GROVE_ROAD = 4;
 export const TOWN_Y = 100;
 export const TOWN_R = 11;
 
@@ -534,6 +536,9 @@ export class World implements WorldLike {
     // (the east is thick with haunts: the yard settles for less room from them before it settles for another side)
     const yard = (haunt: number, maxD = 12) => this.placeHouseOut('yard', "Mason's Yard", TOWN_X + TOWN_R + 5, TOWN_Y - 7, haunt, maxD, 6);
     if (!yard(3) && !yard(2) && !yard(1) && !yard(2, 24) && !yard(1, 24)) yard(1, Infinity);
+    // 28. First hours 6: the grove places (the Bee Tree), by what grows around them rather than by distance from town,
+    // with the late places' clearances, on their own stream (placed last: nothing above moves)
+    this.placeGrovePlaces(new RNG((this.seed ^ 0x6b33e1) >>> 0));
   }
 
   /** A road or bridge tile within `r` (Chebyshev) of (x, y)? Crags keep off the roadsides, where the campsites are. */
@@ -1725,7 +1730,7 @@ export class World implements WorldLike {
    */
   private placePlaces(r: RNG) {
     const turn = r.range(0, Math.PI * 2);
-    const green = PLACES.filter((p) => placeZone(p) === 1);
+    const green = PLACES.filter((p) => placeZone(p) === 1 && !p.grove);
     const n = green.length;
     // keep clear of the ground where the Hollow Stair entrance is dug (dungeon.ts searches around this spot)
     const sx = TOWN_X + TOWN_R + 6;
@@ -1849,6 +1854,64 @@ export class World implements WorldLike {
         break;
       }
     }
+  }
+
+  /**
+   * First hours 6 (step 28): each `grove` place on open ground of its zone, with a node of its kind close by (not
+   * hard against it). No distance band from town: the zone's open ground and what grows on it decide, so any region
+   * with that node can host one. The late places' clearances, but closer to the roads (a road campsite near one may
+   * move: campsites are not saved).
+   */
+  private placeGrovePlaces(r: RNG) {
+    for (const def of PLACES) {
+      if (!def.grove) continue;
+      const z = placeZone(def);
+      const [lo, hi] = def.grove.r;
+      const trees = this.nodes.filter((n) => n.def.id === def.grove!.node && this.zoneAt(n.x, n.y) === z);
+      if (!trees.length) continue;
+      // (relaxed late on: farther from the trees, closer to the roads and the other places, so a crowded seed still has one)
+      for (let k = 0; k < 9000; k++) {
+        const loose = k >= 6000;
+        const t = trees[Math.floor(r.next() * trees.length)];
+        const reach = loose ? hi * 2 : hi;
+        const x = t.x + Math.round(r.range(-reach, reach));
+        const y = t.y + Math.round(r.range(-reach, reach));
+        const d = Math.hypot(x - t.x, y - t.y);
+        if (d < lo || d > reach) continue;
+        // (in the woods, roads are never far: a grove place keeps GROVE_ROAD tiles off them, and 14 from the other places)
+        if (this.lateSpotOk(x, y, z, loose ? 2 : GROVE_ROAD, loose ? 10 : 14)) {
+          this.settlePlace(def.id, def.kind, x, y);
+          break;
+        }
+      }
+    }
+  }
+
+  /** The late places' ground rules (step 20): open, off the roads, clear of the other places, camps, sites and walls. */
+  private lateSpotOk(x: number, y: number, z: number, LATE_ROAD = 12, gap = 20) {
+    if (x < 10 || y < 10 || x > MAP_W - 11 || y > MAP_H - 11) return false;
+    if (!this.placeOk(x, y, z) || !this.openAround(x, y, 2)) return false;
+    if (this.places.some((p) => Math.hypot(p.x - x, p.y - y) < gap)) return false;
+    if (this.camps.some((c) => Math.hypot(c.x - x, c.y - y) < 10)) return false;
+    if ([...this.rings, ...this.ruins].some((c) => Math.hypot(c.x - x, c.y - y) < 9)) return false;
+    if (this.spawners.some((sp) => Math.hypot(sp.x - x, sp.y - y) < 6)) return false;
+    const near = (b: { bx: number; by: number; w: number; h: number } | null | undefined, m: number) => !!b && x >= b.bx - m && x < b.bx + b.w + m && y >= b.by - m && y < b.by + b.h + m;
+    if (this.outposts.some((o) => near(o, 8)) || near(this.croft, 8)) return false;
+    for (let dy = -LATE_ROAD; dy <= LATE_ROAD; dy++)
+      for (let dx = -LATE_ROAD; dx <= LATE_ROAD; dx++) {
+        const t = this.tile(x + dx, y + dy);
+        if (t === T.ROAD || t === T.BRIDGE) return false;
+      }
+    return this.keepsLinked(x, y);
+  }
+
+  /** Stand a place's solid piece at (x, y). */
+  private settlePlace(id: string, kind: PlaceKind, x: number, y: number) {
+    const i = this.idx(x, y);
+    this.solid[i] = 1;
+    this.reach[i] = 0;
+    this.decor.push({ x, y, kind });
+    this.places.push({ id, x, y });
   }
 
   /** A few camp sites per wild zone, on open reachable ground well apart from each other and the town. */

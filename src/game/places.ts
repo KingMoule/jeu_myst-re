@@ -3,6 +3,13 @@ import { dist, fmtGold } from '../core/util';
 import { BOONS, MAT, RARITY_NAMES, type Rarity } from '../data/items';
 import {
   BEACON_ANSWER,
+  BEE_BARE,
+  BEE_FIRST_GOLD,
+  BEE_FIRST_GOODS,
+  BEE_SMOKE,
+  BEE_SMOKED,
+  BEE_STING,
+  BEE_TALE,
   BEACON_BOON,
   BEACON_FLAME,
   BEACON_FUEL,
@@ -188,7 +195,7 @@ function cleanOmen(o: unknown): OmenSave | null {
 /** What a click on a place did. */
 export type PlaceUse =
   | 'climb' | 'stone' | 'found' | 'wake' | 'warn' | 'done' | 'far' | 'none' | 'clear' | 'reveal' | 'bless' | 'read' | 'page' | 'rest'
-  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen';
+  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen' | 'smoke' | 'stung';
 
 /** How close (tiles from the place's centre) the player must stand to use it, and to pin it on the map. */
 export const PLACE_REACH = 2.1;
@@ -207,6 +214,8 @@ export const WILD_VISIT_GAP: [number, number] = [150, 330];
 /** The outer places adventurers walk out to, and the Combat levels above the zone's floor they want first. */
 export const WILD_VISITS = ['mf_shrine', 'ar_forge', 'ww_sleeper', 'ar_beacon', 'ww_harp', 'mf_lantern'];
 export const WILD_MARGIN = 4;
+/** The share of the lookout's walkers who go to the Bee Tree instead (First hours 6). */
+export const HIVE_SHARE = 0.4;
 const CHAT_GAP = 60;
 /** Offline: one stone on the cairn per this many world seconds. */
 export const COARSE_STONE_EVERY = 600;
@@ -262,7 +271,7 @@ export const harpWhole = (g: Game): boolean => placeStage(g, 'ww_harp') >= HARP_
 export const lanternLit = (g: Game): boolean => placeStage(g, 'mf_lantern') >= LANTERN_STAGES;
 
 /** How many tiles above its own a place's piece stands (a click there picks it too). */
-const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2 };
+const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1 };
 
 /** The place whose piece stands at tile (tx, ty), if any (the lookout is tall: its upper tiles count too). */
 export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined {
@@ -276,6 +285,7 @@ export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined 
 /** Does the place still have something for the player (drives the hover line and the map pin)? */
 export function placeSpent(g: Game, id: string): boolean {
   if (omenReady(g, id)) return false;
+  if (PLACE[id]?.kind === 'hive') return usedToday(g, id);
   if (id === 'gw_cairn' || id === 'mf_shrine' || id === 'ar_forge' || id === 'ww_harp' || id === 'mf_lantern') return usedToday(g, id);
   if (id === 'ar_beacon') return beaconLit(g) && usedToday(g, id);
   if (id === 'ww_sleeper') return placeStage(g, id) >= 2;
@@ -660,8 +670,55 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       return useHarp(g, site, save);
     case 'lantern':
       return useLantern(g, site, save);
+    case 'hive':
+      return useHive(g, site, save);
   }
   return 'none';
+}
+
+/**
+ * The Bee Tree: once a realm day, a comb. With BEE_SMOKE in the bags the bees doze (comb and wax, and the first time
+ * the honey-hunter's pouch); bare-handed, a comb and a faceful of stings (never below 1 health).
+ */
+function useHive(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
+  const day = realmDay(g.now);
+  if (save.d[site.id] === day) {
+    g.toast(`The bees are still cross with you. Try again in ${hoursLeft(g)}h.`, '#cccccc');
+    return 'done';
+  }
+  if (g.p.hp <= 0) return 'none';
+  save.d[site.id] = day;
+  const first = mark(save, site.id, true);
+  if (first) g.system(PLACE_LORE[site.id], '#e8d8a8');
+  const smoked = countMat(g.p.inv, BEE_SMOKE.id) >= BEE_SMOKE.qty;
+  if (smoked) {
+    removeMat(g.p.inv, BEE_SMOKE.id, BEE_SMOKE.qty);
+    for (const it of BEE_SMOKED) g.giveMat('player', it.id, it.qty);
+    g.system(BEE_TALE.smoke, '#f0d080');
+    g.toast(`You smoke the bees out with ${matList(BEE_SMOKE)}: ${BEE_SMOKED.map(matList).join(', ')}.`, MAT.honeycomb.color);
+    g.addFx('heal', site.x + 0.5, site.y + 0.5);
+  } else {
+    for (const it of BEE_BARE) g.giveMat('player', it.id, it.qty);
+    const sting = Math.max(1, Math.round(g.stats.maxHp * BEE_STING));
+    g.p.hp = Math.max(1, g.p.hp - sting);
+    g.lastHurt = g.now;
+    g.float(g.p.x, g.p.y - 0.9, `-${sting}`, '#ff5555');
+    g.float(g.p.x, g.p.y - 1.4, 'Bzzz!', '#f0d080', true);
+    g.system(BEE_TALE.bare, '#ffb070');
+    g.toast(`Stung! ${BEE_BARE.map(matList).join(', ')}. With ${matList(BEE_SMOKE)} for smoke, the bees would doze and give up their wax too.`, '#ffb070');
+    g.emit('hurt');
+  }
+  // the honey-hunter's pouch waits behind the comb for whoever smokes the bees out first
+  if (smoked && !placeStage(g, site.id)) {
+    setStage(save, site.id, 1);
+    g.system(BEE_TALE.first, '#e8d8a8');
+    giveGoods(g, BEE_FIRST_GOLD, BEE_FIRST_GOODS, "In the honey-hunter's pouch", site);
+  }
+  g.emit('sfx', smoked ? 'pickup' : 'hit');
+  g.emit('inv');
+  g.emit('places');
+  g.checkGoals();
+  return smoked ? 'smoke' : 'stung';
 }
 
 const matList = (it: { id: string; qty: number }) => `${it.qty} ${MAT[it.id].name}`;
@@ -948,6 +1005,8 @@ interface PlacesRuntime {
   visits: number;
   wildVisits: number;
   wakes: number;
+  /** Combs adventurers took at the Bee Tree. */
+  combs: number;
   /** Omens by place id, the last omen check, and a short log of them (the Chronicle reads it). */
   omens: Map<string, Omen>;
   omenCheck: number;
@@ -962,7 +1021,7 @@ export function placesRuntime(g: Game): PlacesRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
     rt = {
-      r: new RNG((Math.floor(g.s.time) ^ 0x3c51a7) >>> 0), check: -1, boar: null, warnAt: -1e9, nextVisitAt: g.now + 40, nextWildAt: -1, nextChatAt: 0, done: new Map(), coarse: 0, visits: 0, wildVisits: 0, wakes: 0,
+      r: new RNG((Math.floor(g.s.time) ^ 0x3c51a7) >>> 0), check: -1, boar: null, warnAt: -1e9, nextVisitAt: g.now + 40, nextWildAt: -1, nextChatAt: 0, done: new Map(), coarse: 0, visits: 0, wildVisits: 0, wakes: 0, combs: 0,
       omens: new Map(), omenCheck: -1e9, omenLog: [], nextOmenNote: 0,
     };
     // omens left unread when the game was last saved: back, glowing and readable as before
@@ -1158,7 +1217,10 @@ export function placesSimTick(g: Game) {
   const cand = g.s.agents.filter((a) => a.online && a.hp > 0 && a.task.kind === 'idle' && free(g, a) && g.world.inTown(a.x, a.y));
   if (!cand.length) return;
   const a = cand[Math.floor(rt.r.next() * cand.length)];
-  const site = placeSite(g, rt.r.chance(0.6) ? 'gw_cairn' : 'gw_lookout');
+  let site = placeSite(g, rt.r.chance(0.6) ? 'gw_cairn' : 'gw_lookout');
+  // (First hours 6: some of the lookout's walkers go for honey at the Bee Tree instead, if the realm has one)
+  const hive = (g.world.places ?? []).find((p) => PLACE[p.id]?.kind === 'hive');
+  if (hive && site?.id === 'gw_lookout' && rt.r.chance(HIVE_SHARE)) site = hive;
   if (!site) return;
   const ap = g.world.approachTile(site.x, site.y, a.x, a.y);
   if (!ap || !g.sim.walk(a, ap[0], ap[1])) return;
@@ -1233,7 +1295,12 @@ export function placeVisitAct(g: Game, a: AgentState) {
   } else if ((site.id === 'mf_shrine' || site.id === 'ww_sleeper') && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
   else if (site.id === 'ar_beacon' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(beaconLit(g) ? BEACON_LINES.lit : BEACON_LINES.cold));
   else if (site.id === 'ww_harp' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(harpWhole(g) ? HARP_LINES.whole : HARP_LINES.broken));
-  else if (site.id === 'mf_lantern' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(lanternLit(g) ? LANTERN_LINES.lit : LANTERN_LINES.dark));
+  else if (PLACE[site.id]?.kind === 'hive') {
+    // the comb goes to the adventurer's bags (sold or baked later, like the croft's); a line half the time
+    g.giveMat(a.id, 'honeycomb', 1);
+    rt.combs++;
+    if (rt.r.chance(0.5) && PLACE_LINES[site.id]) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
+  } else if (site.id === 'mf_lantern' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(lanternLit(g) ? LANTERN_LINES.lit : LANTERN_LINES.dark));
   // the far places stay in their memory (the profile; the Chronicle counts them)
   if (PLACE_DEEDS[site.id]) g.sim.recordDeed(a, PLACE_DEEDS[site.id]);
 }

@@ -7,7 +7,7 @@
  * the beacon fills with Ashwood and burns once lit (or flares on its own for an omen), the harp's strings come back.
  */
 import { MAT } from '../data/items';
-import { BEACON_FLAME, BEACON_FUEL, BEACON_LIT, HARP_STAGES, HARP_STRING, LANTERN_OIL, LANTERN_STAGES, PLACE, SHRINE_STAGES, SLEEPER_PAGES } from '../data/places';
+import { BEE_SMOKE, BEACON_FLAME, BEACON_FUEL, BEACON_LIT, HARP_STAGES, HARP_STRING, LANTERN_OIL, LANTERN_STAGES, PLACE, SHRINE_STAGES, SLEEPER_PAGES } from '../data/places';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { CAIRN_TIERS, cairnDoneToday, cairnStones, omenReady, pagesFound, placeFound, placeOmen, placeStage, rootgrubber, usedToday, type Omen } from '../game/places';
@@ -567,6 +567,55 @@ export function lanternSprite(stage: number, flick = 0, hum: 'rift' | 'boss' | '
   }));
 }
 
+/**
+ * The Bee Tree: a lightning-split oak, leafy on one side and bare on the other, a golden comb hanging in the split and
+ * bees about it (17 x 30 px). `frame` moves the bees; `cross` (taken today) sends more of them buzzing.
+ */
+export function beeTreeRows(frame: number, cross: boolean): string[] {
+  const W = 17;
+  const H = 30;
+  const g = grid(W, H);
+  // the leafy crown on the left half, a few dead twigs on the right
+  for (let y = 0; y < 13; y++)
+    for (let x = 0; x < W; x++) {
+      const dx = (x - 5) / 5.6;
+      const dy = (y - 6) / 6.2;
+      if (dx * dx + dy * dy <= 1) g[y][x] = (x * 7 + y * 3) % 5 === 0 ? 'L' : dx + dy < -0.3 ? 'L' : 'l';
+    }
+  for (const [x, y] of [[11, 4], [12, 3], [13, 2], [12, 6], [13, 6], [14, 5]] as const) g[y][x] = 'b';
+  // the trunk: two halves leaning apart from the split, roots at the foot
+  for (let y = 8; y < H - 1; y++) {
+    const gap = y < 12 ? 2 : y < 22 ? 3 : 1;
+    const lean = y < 14 ? Math.floor((14 - y) / 3) : 0;
+    for (let k = 0; k < 3; k++) g[y][5 - lean + k] = k === 0 ? 'B' : 'b';
+    for (let k = 0; k < 3; k++) g[y][8 + gap - 1 + lean + k - 1] = k === 2 ? 'B' : 'b';
+    for (let x = 8 - lean; x < 7 + gap + lean; x++) if (g[y][x] === '.') g[y][x] = 'h';
+  }
+  // the comb hanging in the split: hex rows of gold
+  for (let y = 14; y < 21; y++) for (let x = 7; x <= 9; x++) g[y][x] = (x + y) % 2 ? 'C' : 'c';
+  g[21][8] = 'c';
+  // roots and the foot
+  for (let x = 2; x < W - 2; x++) g[H - 1][x] = x === 2 || x === W - 3 ? 'r' : 'B';
+  g[H - 2][3] = 'r';
+  g[H - 2][W - 4] = 'r';
+  // bees (they swirl round the split; a crowd when crossed)
+  const spots = cross
+    ? [[2, 14], [13, 12], [3, 18], [14, 17], [1, 22], [15, 21], [12, 9], [4, 11]]
+    : [[3, 15], [13, 13], [14, 19]];
+  for (const [x, y] of spots) {
+    const yy = y + ((frame + x) & 1 ? 1 : 0);
+    if (g[yy]?.[x] === '.') g[yy][x] = 'y';
+  }
+  return rowsOf(g);
+}
+
+export function beeTreeSprite(frame: number, cross: boolean): HTMLCanvasElement {
+  const f = frame & 1;
+  return fromMatrix(`place:hive:${f}:${cross ? 1 : 0}`, () => beeTreeRows(f, cross), {
+    l: '#4f7e34', L: '#6e9e46', b: '#6a4a2e', B: '#4a3220', h: '#1e140a', r: '#5a3e26', c: '#e0a030', C: '#f4c850', y: '#f6d23a',
+  });
+}
+
 /** How tall the cairn stands for this many stones. */
 export const cairnTier = (stones: number) => (stones >= CAIRN_TIERS[1] ? 2 : stones >= CAIRN_TIERS[0] ? 1 : 0);
 
@@ -600,6 +649,8 @@ export function placeSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement 
       return harpSprite(placeStage(g, site.id), liveOmen(g, site.id)?.kind ?? '');
     case 'lantern':
       return lanternSprite(placeStage(g, site.id), Math.floor(t * 5 + site.x) & 1, liveOmen(g, site.id)?.kind ?? '');
+    case 'hive':
+      return beeTreeSprite(Math.floor(t * 4 + site.x), usedToday(g, site.id));
     default:
       return denSprite(placeFound(g, site.id));
   }
@@ -656,6 +707,12 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
       if (stage === 1) return [def.name, `1/${LANTERN_STAGES} · its well wants ${LANTERN_OIL.qty} ${MAT[LANTERN_OIL.id].name} (you have ${countMat(g.p.inv, LANTERN_OIL.id)})`, '#cfc6b0'];
       return [def.name, `2/${LANTERN_STAGES} · the wick is ready. Click to light it`, '#cfc6b0'];
     }
+    case 'hive': {
+      if (usedToday(g, site.id)) return [def.name, `${def.spent}${back()}`, spent];
+      const have = countMat(g.p.inv, BEE_SMOKE.id);
+      const smoke = have >= BEE_SMOKE.qty ? `you have ${BEE_SMOKE.qty} ${MAT[BEE_SMOKE.id].name} for smoke` : `bring ${BEE_SMOKE.qty} ${MAT[BEE_SMOKE.id].name} for smoke, or get stung (you have ${have})`;
+      return [def.name, `${def.hint} · ${smoke}`, '#cfc6b0'];
+    }
     case 'cairn': {
       const title = `${def.name} · ${cairnStones(g)} stones`;
       if (cairnDoneToday(g)) return [title, `${def.spent} · back in ${Math.ceil(untilNextDay(g.now) / 3600)}h`, spent];
@@ -691,5 +748,5 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
 }
 
 /** How high (tiles) a place's piece stands: badges go above it, the goal chevron over it. */
-const HEIGHT: Record<string, number> = { lookout: 2, den: 0.6, cairn: 0.7, stump: 0.55, shrine: 1.05, skiff: 0.55, forge: 0.95, frozen: 1.05, page: 0.4, beacon: 1.75, harp: 1.65, lantern: 1.8 };
+const HEIGHT: Record<string, number> = { lookout: 2, den: 0.6, cairn: 0.7, stump: 0.55, shrine: 1.05, skiff: 0.55, forge: 0.95, frozen: 1.05, page: 0.4, beacon: 1.75, harp: 1.65, lantern: 1.8, hive: 1.8 };
 export const placeHeight = (id: string) => HEIGHT[PLACE[id]?.kind ?? ''] ?? 0.55;
