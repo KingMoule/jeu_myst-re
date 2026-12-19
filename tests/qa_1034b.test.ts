@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYER_TALK, type PlayerCause } from '../src/data/chatbank';
+import { PLAYER_TALK } from '../src/data/chatbank';
 import { xpForLevel } from '../src/data/skills';
 import { SWEEP_FIRST, SWEEP_RANGE, THORN_FIRST, THORN_WIND, inArc, thornCoat } from '../src/game/behaviors';
 import { ChatDirector, PLAYER_GAP, PLAYER_QUIET, type ChatHost } from '../src/game/chatdirector';
