@@ -78,6 +78,9 @@ export function signText(big: BigWorld, site: RealmSite): GuideSign {
     }
     const ways = [...best.values()].sort((a, b) => a.cost - b.cost || (a.h.id < b.h.id ? -1 : 1)).slice(0, SIGN_HUBS);
     for (const w of ways) lines.push(`${arrowFor(w.ax - node.x, w.ay - node.y)} ${w.h.name} · ${bandText(w.h.band)}`);
+    // a guarded crossing (map2 §2.4) carries the wardens' mark: what holds it, and the level it asks (R1.9)
+    const guard = node.kind === 'crossing' ? REALM2_CROSSINGS.find((c) => c.id === node.id)?.guard : undefined;
+    if (guard) lines.unshift(`Wardens' mark: ${guard.note} · Lv ${guard.band[0]}+`);
   }
   return { id: site.id, x: site.x, y: site.y, title, lines };
 }

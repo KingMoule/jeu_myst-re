@@ -2713,3 +2713,29 @@
   within 3-13% of the solo world's per tier; goldens re-pinned (7 of 16 chunks: herds, A1 rams, Clatterjack).
   Content core +57 ms once per plan (the anchors' distance field). Simhash unchanged (ce08a424); solo spawner hashes
   unchanged. Shots: the ram by the bridge, stags on the E road, the elite's chip from the road and him in his pocket.
+
+## v0.185.10 — 2026-12-19 — Realm 2.0 R1.9: places, pockets, lairs, camps, beacon and threshold sites (world-builder)
+- `content.ts` steps 17-20, after the others (nothing they placed moves): the unique places (`REALM2_PLACES`, data):
+  each solo place once in its land under its own id (lookout, cairn, stump, wallow and Bee Tree in A; the skiff by the
+  water in B; shrine and lantern in D; the Banked Forge in G; the Sleeper, his three pages and the Windharp in J; the
+  Old Beacon is the chain's root site instead), picked once per realm (its hub's ring, a district at its level,
+  spacing) on ground joined to a road of its chunk, so it is reachable; every pocket's heart (`PocketDef.heart`): the
+  Hollow Stair's mouth (an open glade), a lair camp at the pocket's band top in the Old Quarry, the Drowned Barrow, the
+  Gull Caves, Hollin Keep and the Sunken Steps, calm Stillwater Hollow (no camp, haunt, nest or hurler in its disc; 5
+  herbs a tier above its band); the world bosses' lairs (`REALM2_LAIRS`, a clearing in the land's deepest district);
+  guard camps (`REALM2_GUARDS`) at the Heronford (G's bank, Lv 30), the Hoarbridge (its west end in J, 50) and the
+  Cinder Notch (H's side, 40); the Fellstair's signpost carries the wardens' mark ("the moor is hard ground · Lv 24+").
+- Harness (`?realm=big`): the solo systems run on them through `GameWorld`. Unique places are `places` under their
+  solo ids (decor of their kind); a land's cairns stand as the Wayfarer's Cairn (`PlaceSite.as`, ids `realm.A_cairn_2`,
+  one stone a day across all cairns); rings and ruins are `rings`/`ruins` (stones and pillars as decor; a ruin's search
+  keyed by its id, `LandmarkSite.key`); beacon sites and works are realm props (`PlaceSite.realm`): hover and click
+  show their state (`siteInfo`: lit and linked or cold, the root or the site before it; the land in the haze, the goods
+  and the deed), a lit beacon's brazier burns; the Hollow Stair is entered from its pocket (`delveAt`; delveTick runs on
+  chunked realms); places and the moon tick there; `lairOf` gives worldboss.ts its spot. A chunked camp's leader keeps
+  the camp's band (+2), not its family's solo zone cap (Hollin Keep's lair leader was capped at the Greenwood's 16).
+- `tests/realm2places.test.ts` (6): each place once in its land with its piece, pages by the sleeper, the skiff by
+  water; the hearts (open mouth, lairs at band top, a calm disc with herbs); lairs and guards on their side; every one
+  of the 28 sites reachable from its land's hub once all is woven (BigWorld paths); ruins, cairns, the lookout, beacon
+  and threshold props through the harness; into the Hollow Stair from its pocket and back to its mouth; a lair leader
+  at band top + 2. Content goldens re-pinned for 4 of 16 chunks (new camps and sites only; Stillwater's disc emptied).
+  Simhash and solo spawner hashes unchanged.

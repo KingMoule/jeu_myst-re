@@ -9,7 +9,7 @@ import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, m
 import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
-import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinSearched, untilNextDay } from '../game/ruins';
+import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { crowdRoom, crowdTagged, plainBody } from './crowdlod';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
@@ -183,7 +183,7 @@ import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
-import { PLACE } from '../data/places';
+import { PLACE, placeDef } from '../data/places';
 import { beaconLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
 import { FIREBOWL_LIGHT_H, FIRE_LIGHT_H, firebowlSprite, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
@@ -1243,7 +1243,7 @@ export class Renderer implements Host3D {
         ctx.fill();
         ctx.stroke();
         // (the sleeper's pages go unnamed: three labels around him would bury his own)
-        if (full && PLACE[site.id]?.kind !== 'page') {
+        if (full && placeDef(site)?.kind !== 'page') {
           ctx.save();
           ctx.font = '11px sans-serif';
           ctx.textAlign = 'center';
@@ -1251,9 +1251,9 @@ export class Renderer implements Host3D {
           ctx.strokeStyle = 'rgba(20,14,10,0.8)';
           ctx.lineWidth = 3;
           ctx.lineJoin = 'round';
-          ctx.strokeText(PLACE[site.id]?.name ?? '', px, py - r - 3);
+          ctx.strokeText(placeDef(site)?.name ?? '', px, py - r - 3);
           ctx.fillStyle = '#f0e6c8';
-          ctx.fillText(PLACE[site.id]?.name ?? '', px, py - r - 3);
+          ctx.fillText(placeDef(site)?.name ?? '', px, py - r - 3);
           ctx.restore();
         }
       }
@@ -1812,7 +1812,7 @@ export class Renderer implements Host3D {
     if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.ruins ?? []).includes(this.hot as LandmarkSite)) {
       const site = this.hot as LandmarkSite;
       const i = g.world.ruins.indexOf(site);
-      const by = ruinSearched(g, i) ? g.s.ruins?.by?.[i] : undefined;
+      const by = ruinSearched(g, i) ? g.s.ruins?.by?.[ruinKey(site, i)] : undefined;
       const line = ruinSearched(g, i) ? `${by ? `Picked over by ${by}` : 'Searched today'} · back in ${Math.ceil(untilNextDay(g.now) / 3600)}h` : 'Click to search (once a day)';
       this.badge('Old-realm ruins', site.x + 0.5, site.y - 1.6, '#e8d8a8');
       this.badge(line, site.x + 0.5, site.y - 1.15, ruinSearched(g, i) ? '#a8a090' : '#cfc6b0');

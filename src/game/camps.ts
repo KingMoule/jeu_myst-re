@@ -129,7 +129,8 @@ export function spawnCamp(g: Game, c: Camp): CampLive {
   // Monsters 5.1: some musters swap one member for its alternate (same strength and drops). Own seeded stream.
   const alt = k.alt && campRng(g, c.i, 3).chance(CAMP_ALT_CHANCE) ? k.alt : null;
   for (const id of k.members) place(alt && id === alt.slot ? alt.id : id, c.level);
-  const lead = place(k.leader, Math.min(ZONES[c.zone].maxLevel + 2, c.level + 2));
+  // (a chunked realm's camp keeps its land's band, not its family's solo zone: Hollin Keep's lair is a forest camp at 36)
+  const lead = place(k.leader, g.chunked ? c.level + 2 : Math.min(ZONES[c.zone].maxLevel + 2, c.level + 2));
   lead.leader = true;
   lead.name = k.leaderName;
   lead.hp = lead.maxHp = Math.round(lead.maxHp * 2.5);

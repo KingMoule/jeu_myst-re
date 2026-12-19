@@ -130,6 +130,9 @@ export function telegraphs(g: Game): readonly Telegraph[] {
 
 /** A spot near one of the zone's monster camps (deterministic per slot). */
 function spotFor(g: Game, slot: number, def: WorldBossDef): [number, number] {
+  // a chunked realm: the boss wakes in its lair (map2 R1.9; the schedule there waits for the realm's clock, R2)
+  const lair = g.world.lairOf?.(def.id);
+  if (lair) return [lair.x, lair.y];
   const r = slotRng(g.s.seed ^ 0x51ed, slot);
   const w = g.world;
   const sps = w.spawners.filter((s) => w.zoneAt(s.x, s.y) === def.zone && !s.def.nests);

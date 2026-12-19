@@ -1643,8 +1643,8 @@ export class Game {
     tickEdge(this);
     this.updatePlayer(dt);
     this.updateMonsters(dt);
-    // stair interactions; while below, the overworld ticks inside delveTick (no Hollow Stair in a chunked realm yet)
-    if (!this.chunked) delveTick(this, dt);
+    // stair interactions; while below, the overworld ticks inside delveTick (a chunked realm's stair is in its pocket)
+    delveTick(this, dt);
     if (!this.delve) this.worldTick(dt);
     if ((this.goalTick -= dt) <= 0) {
       this.goalTick = 2;
@@ -1683,10 +1683,12 @@ export class Game {
         n.charges = this.r.int(n.def.charges[0], n.def.charges[1]);
         n.respawnAt = 0;
       }
-    // R1.5: a chunked realm has no sim yet (R2), nor the solo map's systems (R1.9) but its camps (the gate walk) and
-    // its road guide (dev)
+    // R1.5: a chunked realm has no sim yet (R2), nor most of the solo map's systems: its camps (the gate walk), its
+    // road guide (dev), and (R1.9) its places and the moon over its stone rings
     if (this.chunked) {
       campTick(this, dt);
+      moonTick(this, this.wallClock());
+      placesTick(this);
       this.world.guide?.update(this.p.x, this.p.y, now);
       return;
     }

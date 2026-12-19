@@ -212,6 +212,21 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     the road, 3 seeds: mean 3.75 -> 2.0 in sight, max 9 -> 6; a 40-tile disc holds ~160 monsters, so 1 in 200 would be
     needed for "one at a time"); passive herds of 2. The walk passes with no side trips. Left: a regional elite's
     name tag wears the rolled elites' colour (renderer); a UI pass on pin and chips.
+  - [x] R1.9 v0.185.10 (world-builder) — places, pockets, lairs, camps, beacon and threshold sites (`content.ts` steps
+    17-20, after the others: nothing earlier moves): each solo place once in its land under its id (`REALM2_PLACES`:
+    the Greenwood five in A, the skiff in B, shrine and lantern in D, the forge in G, the sleeper, his pages and the harp
+    in J; the Old Beacon is the root beacon site), on ground joined to a road of its chunk; every pocket's heart (the
+    Hollow Stair's mouth, a lair camp at band top in the five dangerous ones, calm Stillwater Hollow: no haunts, 5 rare
+    herbs); the four world bosses' lairs (deepest district; `lairOf`, worldboss.ts `spotFor` uses it); guard camps at the
+    Heronford (G bank, 30), the Hoarbridge (J end, 50), the Cinder Notch (H side, 40), the wardens' mark on the
+    Fellstair's signpost. Harness: unique places as solo places, lands' cairns as the Wayfarer's Cairn (`realm.<id>`,
+    one stone a day in all), rings and ruins (searches keyed by id), beacon and work props whose click shows their
+    state (`siteInfo`: lit/linked, the chain; the land in the haze, goods, deed), the Hollow Stair entered from its
+    pocket (`delveAt`), places and the moon ticking on the big map; a chunked camp's leader keeps its band (+2).
+    `tests/realm2places.test.ts` (6): every site reachable from its land's hub once woven. Left: the world-boss schedule
+    on the big map (needs the realm clock and the sim, R2); pocket signature drops and bosses of their own (map2 §2.12,
+    with art); the Rime Lair stands on J's unwoven end as map2 says (its threshold deed needs a way in); a threshold
+    prop sprite (a banner stands in); lore lines for the lands' cairns, beacon sites and works (narrative designer).
 - [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
   elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
   (This item fell out of the ROADMAP in v0.172.1's R1.1 rewrite; restored with land C.)

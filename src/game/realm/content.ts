@@ -18,6 +18,13 @@
 // 14. nests: the family's nesting kinds; 15. hurlers on roomy ground (ash and snow lands);
 // 16. the regional elites: one per land that has one, at an anchor seen from a main road (26-34 tiles out) in its
 //     land's higher districts; back ~30 min after a death (REGIONAL_RESPAWN).
+// R1.9 (map2 §2.3, §2.4, §2.11, §4.3, §10 R1.9), after the steps above (their ground first, nothing above moves):
+// 17. the unique places (REALM2_PLACES): each solo place once, in its land, at its id (a piece in a small glade);
+// 18. the pockets' hearts: the Hollow Stair's entrance (an open glade), a lair (a camp at the pocket's band top, its
+//     family's kind) in the dangerous ones, Stillwater Hollow's warm heart with rare herbs (no monster haunts the calm
+//     hollow: steps 12-15 skip it);
+// 19. the world bosses' lairs (REALM2_LAIRS): a clearing in their land's deepest district, where each wakes;
+// 20. the guards of the guarded crossings (REALM2_GUARDS): a camp on the given side, at the crossing's guard band.
 // Densities per 100 walkable tiles follow the solo world's per tier (REALM2_DENSITY, measured on the solo seed;
 // tests/realm2content.test.ts compares them live); nodes x1.5 in the frontier lands (past the Beacon Line at launch);
 // the sealed land has terrain only. A solid piece (a crag, a standing stone, a pillar, a cairn, a brazier) only goes
@@ -29,7 +36,7 @@
 import { RNG } from '../../core/rng';
 import { NODE_DEFS, type GatherNodeDef } from '../../data/items';
 import { HURLER_HAUNTS, MONSTERS, NESTS, REALM2_MONSTERS, ZONES, type MonsterDef, type NestDef } from '../../data/monsters';
-import { REALM2_BEACONS, REALM2_REGIONS, REALM2_WORKS, type RegionId } from '../../data/realm2';
+import { REALM2_BEACONS, REALM2_CROSSINGS, REALM2_GUARDS, REALM2_LAIRS, REALM2_PLACES, REALM2_POCKETS, REALM2_REGIONS, REALM2_WORKS, type RealmPlaceDef, type RegionId } from '../../data/realm2';
 import { T, type Camp, type Spawner } from '../world';
 import { geoMix } from './geo';
 import type { BaseTile, RealmChunk } from './chunk';
@@ -70,10 +77,16 @@ export const HERD_MAX = 2;
 export function signatureFits(d: readonly [number, number], sig: readonly [number, number]): boolean {
   return Math.min(d[1], sig[1]) - Math.max(d[0], sig[0]) >= 1;
 }
+/** Rare herbs round Stillwater Hollow's heart (map2 §2.3 "rare herbs grow"): this many, a tier above its band's. */
+export const CALM_HERBS = 5;
 /** Of a herb in a land a tier below its family's own herb, the share that is that herb (map2 §2.9: one tier early). */
 export const EARLY_HERB = 0.1;
 
-export type SiteKind = 'station' | 'prop' | 'donation' | 'signpost' | 'beacon' | 'threshold' | 'work' | 'ring' | 'ruin' | 'cairn';
+export type SiteKind =
+  | 'station' | 'prop' | 'donation' | 'signpost' | 'beacon' | 'threshold' | 'work' | 'ring' | 'ruin' | 'cairn'
+  // R1.9: a unique place (ref: its PLACES id), the Hollow Stair's entrance, a pocket's or world boss's lair (ref: the
+  // pocket or the boss), Stillwater Hollow's calm heart, a crossing's guard camp (ref: the crossing)
+  | 'place' | 'stair' | 'lair' | 'calm' | 'guard';
 
 /** A site on a chunk: a hub's station or prop, a signpost, a beacon, a work, a landmark. */
 export interface RealmSite {
@@ -107,6 +120,8 @@ export interface RealmSpawner extends Spawner {
 /** A monster camp of the server realm (camps.ts reads `zone` as the family). */
 export interface RealmCamp extends Camp {
   region: number;
+  /** R1.9: a pocket's lair or a crossing's guard: its site's id (`old_quarry_lair`, `heronford_guard`). */
+  key?: string;
 }
 
 /** What chunk.ts hands the content steps. */
@@ -183,6 +198,16 @@ interface StationPlan {
   rect?: [number, number, number, number];
 }
 
+/** R1.9's anchors (steps 17-20). */
+interface ExtraAnchor extends Anchor {
+  /** A unique place's def. */
+  place?: RealmPlaceDef;
+  /** A pocket's district (hearts). */
+  d?: number;
+  /** A camp's level (lairs and guards). */
+  level?: number;
+}
+
 interface EliteAnchor {
   def: MonsterDef;
   x: number;
@@ -211,6 +236,10 @@ interface ContentCore {
   /** Per chunk: the hubs' stations and props (laid out on the first chunk that asks, from the stamps' tiles). */
   stations: StationPlan[][] | null;
   elites: EliteAnchor[][];
+  /** Per chunk: R1.9's places, pocket hearts, world-boss lairs and guards (steps 17-20). */
+  extras: ExtraAnchor[][];
+  /** Per district: 1 in a calm pocket (no monster haunts it). */
+  calm: Uint8Array;
   kits: RegionKit[];
   /** Per district: tier, frontier flag, region. */
   dTier: Uint8Array;
@@ -242,7 +271,11 @@ function stationsOf(plan: RealmPlan, cc: ContentCore, tileAt: (x: number, y: num
  */
 export function realm2Anchors(plan: RealmPlan): { id: string; kind: SiteKind | 'elite'; x: number; y: number; region: number }[] {
   const cc = contentCore(plan);
-  return [...cc.sites.flat().map((a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y, region: a.region })), ...cc.elites.flat().map((e) => ({ id: e.def.id, kind: 'elite' as const, x: e.x, y: e.y, region: e.region }))];
+  return [
+    ...cc.sites.flat().map((a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y, region: a.region })),
+    ...cc.elites.flat().map((e) => ({ id: e.def.id, kind: 'elite' as const, x: e.x, y: e.y, region: e.region })),
+    ...cc.extras.flat().map((a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y, region: a.region })),
+  ];
 }
 
 /** Props that stand in a hub's yard rather than in a house. */
@@ -448,6 +481,136 @@ function eliteAnchors(plan: RealmPlan, starts: Set<number>): Map<number, { x: nu
   return out;
 }
 
+/**
+ * R1.9's anchors (steps 17-20), picked once for the realm after the landmarks and the elites:
+ *  - the unique places (REALM2_PLACES), in list order: dry ground of the place's land (no pocket, off the hubs, in a
+ *    chunk a road crosses: the chunk step stands it on ground joined to that road, so it is reachable), within
+ *    its ring of its hub or of an earlier place, in a district whose band reaches its level, by water for a boat;
+ *    24+ tiles from the other places (5 from a near place's parent's others) and 16 from the landmarks and elites;
+ *    of those the lowest hash; the ring widens (x1.5, x2) when nothing fits;
+ *  - each pocket's heart at its middle (its route node, where its trail ends);
+ *  - each world boss's lair at the middle of its land's deepest district (highest band, then latest in road order);
+ *  - each guard camp on its crossing's road into the given land, `dist` tiles out.
+ */
+function extraAnchors(
+  plan: RealmPlan,
+  pts: readonly { x: number; y: number; d: number; h: number }[][],
+  sites: readonly Anchor[][],
+  elites: readonly EliteAnchor[][],
+  nearHub: (x: number, y: number, m: number) => boolean,
+): ExtraAnchor[] {
+  const core = plan.core;
+  const seed = plan.seed;
+  const out: ExtraAnchor[] = [];
+  const regionOf = (id: RegionId) => REALM2_REGIONS.findIndex((r) => r.id === id);
+  const avoid = [...sites.flat().filter((a) => a.kind === 'ring' || a.kind === 'ruin' || a.kind === 'cairn'), ...elites.flat()];
+  const d2 = (a: { x: number; y: number }, x: number, y: number) => (a.x - x) * (a.x - x) + (a.y - y) * (a.y - y);
+  const placed = new Map<string, ExtraAnchor>();
+  // the chunks a road crosses (the steps stand R1.9's sites on ground joined to one of its roads)
+  const roadChunk = new Uint8Array(32 * 32);
+  for (const e of core.edges) for (const [x, y] of e.points) roadChunk[(y >> 6) * 32 + (x >> 6)] = 1;
+  const roaded = (x: number, y: number) => roadChunk[(y >> 6) * 32 + (x >> 6)] === 1;
+  const shoreAt = (x: number, y: number) => {
+    for (const r of [3, 6])
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) if (plan.geo.waterAt(x + dx * r, y + dy * r)) return true;
+    return false;
+  };
+  REALM2_PLACES.forEach((def, pi) => {
+    const ri = regionOf(def.land);
+    const parent = def.from.place ? placed.get(def.from.place) : undefined;
+    const hub = def.from.hub ? core.hubs.find((h) => h.id === def.from.hub) : undefined;
+    const o = parent ?? hub;
+    if (ri < 0 || !o) return;
+    const [r0, r1] = def.from.ring;
+    // candidates: a near place's on a 4-tile grid round its parent; the others on the landmarks' 16-tile grid of the land
+    let cand: { x: number; y: number; d: number }[];
+    if (parent) {
+      cand = [];
+      for (let y = parent.y - r1 * 2; y <= parent.y + r1 * 2; y += 4)
+        for (let x = parent.x - r1 * 2; x <= parent.x + r1 * 2; x += 4) {
+          const lx = x & 63;
+          const ly = y & 63;
+          if (lx < 6 || ly < 6 || lx > 57 || ly > 57) continue;
+          const d = plan.districtAt(x, y);
+          if (d < 0 || core.districts[d].region !== ri || core.districts[d].pocket || plan.geo.waterAt(x, y) || nearHub(x, y, 24) || !roaded(x, y)) continue;
+          cand.push({ x, y, d });
+        }
+    } else cand = pts[ri].filter((p) => roaded(p.x, p.y));
+    const ok = (p: { x: number; y: number; d: number }, m: number) => {
+      const q = d2(o, p.x, p.y);
+      if (q < r0 * r0 || q > r1 * r1 * m * m) return false;
+      const band = core.districts[p.d].band;
+      if (def.level !== undefined && (band[0] > def.level || band[1] < def.level)) return false;
+      if (def.shore && !shoreAt(p.x, p.y)) return false;
+      for (const a of placed.values()) {
+        // (a near place keeps 5 tiles from its siblings, its parent's ring from its parent; the rest keep 24 apart)
+        const kin = !!parent && (a === parent || a.place?.from.place === def.from.place);
+        if (!kin && d2(a, p.x, p.y) < 24 * 24) return false;
+        if (kin && a !== parent && d2(a, p.x, p.y) < 5 * 5) return false;
+      }
+      if (avoid.some((a) => d2(a, p.x, p.y) < (parent ? 8 * 8 : 16 * 16))) return false;
+      return true;
+    };
+    let best: { x: number; y: number; h: number } | null = null;
+    for (const m of [1, 1.5, 2]) {
+      for (const p of cand) {
+        if (!ok(p, m)) continue;
+        const h = geoMix(geoMix(seed, 0x9ace + pi), p.y * 2048 + p.x);
+        if (!best || h < best.h) best = { x: p.x, y: p.y, h };
+      }
+      if (best) break;
+    }
+    if (!best) return;
+    const a: ExtraAnchor = { id: def.id, kind: 'place', x: best.x, y: best.y, region: ri, ref: def.id, place: def };
+    placed.set(def.id, a);
+    out.push(a);
+  });
+  // the pockets' hearts
+  for (const d of core.districts) {
+    if (!d.pocket) continue;
+    const def = REALM2_POCKETS.find((p) => p.id === d.id);
+    if (!def) continue;
+    const [x, y] = d.centre;
+    if (def.heart === 'stair') out.push({ id: def.id, kind: 'stair', x, y, region: d.region, ref: def.id, d: d.index });
+    else if (def.heart === 'calm') out.push({ id: def.id, kind: 'calm', x, y, region: d.region, ref: def.id, d: d.index });
+    else out.push({ id: `${def.id}_lair`, kind: 'lair', x, y, region: d.region, ref: def.id, d: d.index, level: def.band[1] });
+  }
+  // the world bosses' lairs
+  for (const l of REALM2_LAIRS) {
+    const ri = regionOf(l.land);
+    if (ri < 0) continue;
+    let deep: (typeof core.districts)[number] | null = null;
+    for (const di of core.regions[ri].districts) {
+      const d = core.districts[di];
+      if (d.pocket) continue;
+      if (!deep || d.band[1] > deep.band[1] || (d.band[1] === deep.band[1] && d.order > deep.order)) deep = d;
+    }
+    if (deep) out.push({ id: `${l.boss}_lair`, kind: 'lair', x: deep.centre[0], y: deep.centre[1], region: ri, ref: l.boss, d: deep.index });
+  }
+  // the guards of the guarded crossings: along the crossing's road into the land
+  for (const gd of REALM2_GUARDS) {
+    const ri = regionOf(gd.land);
+    const ni = core.nodeIndex.get(gd.crossing);
+    const cr = REALM2_CROSSINGS.find((c) => c.id === gd.crossing);
+    if (ri < 0 || ni === undefined || !cr?.guard) continue;
+    let at: readonly [number, number] | null = null;
+    for (const e of core.edges) {
+      if ((e.ai !== ni && e.bi !== ni) || core.nodes[e.ai === ni ? e.bi : e.ai].region !== ri) continue;
+      const pts2 = e.ai === ni ? e.points : [...e.points].reverse();
+      const [cx, cy] = pts2[0];
+      at = pts2[pts2.length - 1];
+      for (const p of pts2)
+        if ((p[0] - cx) * (p[0] - cx) + (p[1] - cy) * (p[1] - cy) >= gd.dist * gd.dist) {
+          at = p;
+          break;
+        }
+      break;
+    }
+    if (at) out.push({ id: `${gd.crossing}_guard`, kind: 'guard', x: at[0], y: at[1], region: ri, ref: gd.crossing, level: cr.guard.band[0] });
+  }
+  return out;
+}
+
 function contentCore(plan: RealmPlan): ContentCore {
   const hit = CORES.get(plan.core);
   if (hit) return hit;
@@ -535,7 +698,11 @@ function contentCore(plan: RealmPlan): ContentCore {
     const pick = eliteAt.get(ri);
     if (pick) bucket(elites, { def: elite, x: pick.x, y: pick.y, region: ri });
   });
-  const out: ContentCore = { sites, stations: null, elites, kits, dTier, hubs };
+  const extras: ExtraAnchor[][] = [];
+  for (let k = 0; k < N * N; k++) extras.push([]);
+  for (const a of extraAnchors(plan, pts, sites, elites, nearHub)) bucket(extras, a);
+  const calm = Uint8Array.from(core.districts.map((d) => (d.pocket && REALM2_POCKETS.find((p) => p.id === d.id)?.heart === 'calm' ? 1 : 0)));
+  const out: ContentCore = { sites, stations: null, elites, extras, calm, kits, dTier, hubs };
   CORES.set(plan.core, out);
   return out;
 }
@@ -782,6 +949,9 @@ export function placeContent(ctx: ContentCtx): void {
     return placed;
   };
   const dens = (key: keyof typeof REALM2_DENSITY) => (k: number) => (live(k) ? REALM2_DENSITY[key][tierOf(k)] : 0);
+  // (R1.9: no monster haunts a calm pocket, Stillwater Hollow: no camp, spawner, nest or hurler there)
+  const haunted = (k: number) => live(k) && !cc.calm[district[k] - 1];
+  const densH = (key: keyof typeof REALM2_DENSITY) => (k: number) => (haunted(k) ? REALM2_DENSITY[key][tierOf(k)] : 0);
   const wild = (_i: number, _j: number, k: number) => !safe[k] && !roadAt(k);
 
   // 10. crags, appended to the nodes (fieldstone in A, fenslate in D)
@@ -828,7 +998,7 @@ export function placeContent(ctx: ContentCtx): void {
     const f = Math.min(CH, j + r + 1);
     return sat[f * S + e] - sat[b * S + e] - sat[f * S + a] + sat[b * S + a] >= min;
   };
-  layer(stream(12), dens('camps'), (i, j, k) => !safe[k] && inner(i, j, 8) && !road2[k] && roomy(i, j, 2, 20), (i, j, k) => {
+  layer(stream(12), densH('camps'), (i, j, k) => !safe[k] && inner(i, j, 8) && !road2[k] && roomy(i, j, 2, 20), (i, j, k) => {
     const x = x0 + i;
     const y = y0 + j;
     if (!inner(i, j, 8) || road2[k] || nearHub(x, y, 16) || !free(x, y, 8) || nearE(c.camps, x, y, 22) || near(c.warrens, x, y, 5)) return false;
@@ -850,7 +1020,7 @@ export function placeContent(ctx: ContentCtx): void {
     const v = realm2LevelAt(seed, lo, hi, x, y) + r.int(-1, 1);
     return v < lo ? lo : v > hi ? hi : v;
   };
-  layer(stream(13), dens('spawners'), wild, (i, j, k, r) => {
+  layer(stream(13), densH('spawners'), wild, (i, j, k, r) => {
     const x = x0 + i;
     const y = y0 + j;
     if (roadAt(k) || nodeAt[k] || nearHub(x, y, 6) || haunt(x, y, 5) || !free(x, y, 4) || nearE(c.camps, x, y, 8)) return false;
@@ -895,7 +1065,7 @@ export function placeContent(ctx: ContentCtx): void {
     if (safe[k] || road2[k] || !kit.nests.length) return false;
     return !kit.nests.every((n) => n.def.behavior === 'drag') || waterNear(i, j, 3);
   };
-  layer(stream(14), dens('nests'), nestSpot, (i, j, k, r) => {
+  layer(stream(14), densH('nests'), nestSpot, (i, j, k, r) => {
     if (!nestOk(i, j, k)) return false;
     const kit = kitOf(k);
     if (!kit.nests.length) return false;
@@ -918,7 +1088,7 @@ export function placeContent(ctx: ContentCtx): void {
   }, 80);
 
   // 15. hurlers: roomy ground in the ash and snow lands
-  layer(stream(15), (k) => (live(k) && kitOf(k).hurler ? REALM2_DENSITY.hurlers[tierOf(k)] : 0), (i, j, k) => !safe[k] && !road2[k] && inner(i, j, 5) && roomy(i, j, 3, 49), (i, j, k, r) => {
+  layer(stream(15), (k) => (haunted(k) && kitOf(k).hurler ? REALM2_DENSITY.hurlers[tierOf(k)] : 0), (i, j, k) => !safe[k] && !road2[k] && inner(i, j, 5) && roomy(i, j, 3, 49), (i, j, k, r) => {
     const h = kitOf(k).hurler;
     if (!h || !inner(i, j, 5) || !nestOk(i, j, k)) return false;
     for (let dj = -3; dj <= 3; dj++)
@@ -951,6 +1121,96 @@ export function placeContent(ctx: ContentCtx): void {
       key: def.id,
       respawn: REGIONAL_RESPAWN,
     });
+  }
+
+  // 17-20 (R1.9, no stream: the anchors decide): the unique places, the pockets' hearts, the lairs, the guards
+  const extra = cc.extras[id];
+  if (!extra.length) return;
+  // ground joined to this chunk's roads (4-steps): the roads are walkable end to end, so a site on it is reachable
+  // from every hub once its land is woven (step 5's reach joins a border too, which may be an islet's)
+  const byRoad = new Uint8Array(CC);
+  const q: number[] = [];
+  for (let k = 0; k < CC; k++) if (roadAt(k) && walk(k)) ((byRoad[k] = 1), q.push(k));
+  for (let h = 0; h < q.length; h++) {
+    const k = q[h];
+    const i = k % CH;
+    const j = (k / CH) | 0;
+    for (let d = 0; d < 4; d++) {
+      const ii = i + DX8[d];
+      const jj = j + DY8[d];
+      const v = jj * CH + ii;
+      if (ii < 0 || jj < 0 || ii >= CH || jj >= CH || byRoad[v] || !walk(v)) continue;
+      byRoad[v] = 1;
+      q.push(v);
+    }
+  }
+  const inPocket = (k: number) => core.districts[district[k] - 1].pocket;
+  /** Open ground for a camp: 20+ walkable tiles of the 5x5 round (i, j), no node within 3, off other camps and haunts. */
+  const campGround = (i: number, j: number, k: number) => {
+    const x = x0 + i;
+    const y = y0 + j;
+    if (area[k] !== 1 || !byRoad[k] || !inner(i, j, 6) || road2[k] || !walk(k) || !free(x, y, 6) || nearE(c.camps, x, y, 12) || haunt(x, y, 3) || near(c.warrens, x, y, 4)) return false;
+    let open = 0;
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) if (walk((j + dj) * CH + i + di) && area[(j + dj) * CH + i + di]) open++;
+    if (open < 20) return false;
+    for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) if (nodeAt[(j + dj) * CH + i + di]) return false;
+    return true;
+  };
+  for (const a of extra) {
+    const sameLand = (k: number) => district[k] > 0 && core.districts[district[k] - 1].region === a.region;
+    let spot: [number, number] | null = null;
+    const pieces: [number, number][] = [];
+    if (a.kind === 'place') {
+      // 17. a unique place: its piece in a small glade of its land, off the roads, haunts and camps (by water: a boat)
+      const def = a.place!;
+      const wet = (i: number, j: number) => {
+        for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) if (inner(i + di, j + dj, 0) && isWet(tiles[(j + dj) * CH + i + di])) return true;
+        return false;
+      };
+      const grove = (i: number, j: number) => c.nodes.some((n) => n.def.id === def.grove && Math.abs(n.x - x0 - i) <= 6 && Math.abs(n.y - y0 - j) <= 6);
+      const ok = (strict: boolean) => (i: number, j: number, k: number) =>
+        area[k] === 1 && byRoad[k] === 1 && sameLand(k) && !inPocket(k) && !road2[k] && gladeOk(i, j, 1) && free(x0 + i, y0 + j, 5) && !haunt(x0 + i, y0 + j, 4) && !nearE(c.camps, x0 + i, y0 + j, 10) && standable(i, j, i, j, 1) && (!def.shore || wet(i, j)) && (!strict || !def.grove || grove(i, j));
+      spot = spiral(a.x, a.y, 24, ok(true)) ?? (def.grove ? spiral(a.x, a.y, 24, ok(false)) : null);
+      if (spot) {
+        glade(spot[0], spot[1], 1);
+        if (stand(spot[0], spot[1])) pieces.push([x0 + spot[0], y0 + spot[1]]);
+        else spot = null;
+      }
+    } else if (a.kind === 'stair' || a.kind === 'calm') {
+      // 18. the Hollow Stair's mouth (an open 5x5 glade: the stairwell and its two stones) or the calm hollow's heart
+      spot = spiral(a.x, a.y, 24, (i, j, k) => area[k] === 1 && byRoad[k] === 1 && district[k] - 1 === a.d && !road2[k] && gladeOk(i, j, 2) && free(x0 + i, y0 + j, 6) && !haunt(x0 + i, y0 + j, 5) && !nearE(c.camps, x0 + i, y0 + j, 12));
+      if (spot) glade(spot[0], spot[1], 2);
+      if (spot && a.kind === 'calm') {
+        // rare herbs round it: the family's herb a tier above the hollow's band (map2 §2.3 "rare herbs grow")
+        const band = core.districts[a.d!].band;
+        const tier = Math.min(4, tierOfBand(band[0]) + 1);
+        const herb = NODE_DEFS.find((d) => d.skill === 'herbalism' && d.tier === tier);
+        const r = stream(18);
+        for (let n = 0, got = 0; herb && n < 200 && got < CALM_HERBS && c.nodes.length < 255; n++) {
+          const i = spot[0] + r.int(-9, 9);
+          const j = spot[1] + r.int(-9, 9);
+          const k = j * CH + i;
+          if (!inner(i, j) || area[k] !== 1 || district[k] - 1 !== a.d || !walk(k) || roadAt(k) || nodeAt[k] || (Math.abs(i - spot[0]) <= 2 && Math.abs(j - spot[1]) <= 2)) continue;
+          nodeAt[k] = 1;
+          c.nodes.push({ idx: id * 256 + c.nodes.length, def: herb, x: x0 + i, y: y0 + j, charges: r.int(herb.charges[0], herb.charges[1]), respawnAt: 0, users: 0 });
+          got++;
+        }
+      }
+    } else if (a.kind === 'lair' && a.level === undefined) {
+      // 19. a world boss's lair: a wide clearing of its land, off the roads, where it wakes
+      spot = spiral(a.x, a.y, 28, (i, j, k) => area[k] === 1 && byRoad[k] === 1 && sameLand(k) && !inPocket(k) && !road2[k] && gladeOk(i, j, 3) && free(x0 + i, y0 + j, 8) && !haunt(x0 + i, y0 + j, 5) && !nearE(c.camps, x0 + i, y0 + j, 12));
+      if (spot) glade(spot[0], spot[1], 3);
+    } else {
+      // 18. a pocket's lair, 20. a crossing's guard: a camp (its land's family, at the pocket's band top or the guard's band)
+      const inD = (k: number) => (a.d !== undefined ? district[k] - 1 === a.d : sameLand(k));
+      spot = spiral(a.x, a.y, 24, (i, j, k) => inD(k) && campGround(i, j, k));
+      if (spot) c.camps.push({ i: id * 256 + c.camps.length, x: x0 + spot[0], y: y0 + spot[1], zone: cc.kits[a.region].family, level: a.level!, region: a.region, key: a.id });
+    }
+    if (!spot) continue;
+    const x = x0 + spot[0];
+    const y = y0 + spot[1];
+    c.sites.push({ id: a.id, kind: a.kind, x, y, region: a.region, ...(a.ref ? { ref: a.ref } : {}), ...(pieces.length ? { pieces } : {}) });
+    used.push({ x, y });
   }
 }
 
