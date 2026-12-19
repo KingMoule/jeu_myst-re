@@ -2,21 +2,31 @@
 // the server realm's organic map: a `BigWorld` (bigworld.ts) behind the `GameWorld` the game reads (worldlike.ts).
 // The furniture lists come from the awake chunks round the player (`follow`, called by Game every tick): their nodes,
 // their spawners (R1.3's kinds and levels; copies with session-stable indices, since monsters keep their spawner's
-// index), their decor and the hubs' stations. What the solo map alone has (the croft, the outposts, places, rings,
-// ruins, warrens) stays empty until R1.9 brings them in, so the solo features built on them find nothing here.
+// index), their decor and the hubs' stations. What the solo map alone has (the croft, the outposts, warrens) stays
+// empty, so the solo features built on them find nothing here.
+// R1.9 (map2 §10): the realm's places come in through the solo systems. The unique places (lookout, wallow, shrine,
+// sleeper...) are `places` under their solo ids; a land's cairns stand as the Wayfarer's Cairn (`realm.A_cairn_2`); the
+// stone rings and old-realm ruins are `rings` and `ruins` (searches keyed by their ids); the beacon sites and the works
+// are realm props (`PlaceSite.realm`, a click reads their state: siteInfo); the Hollow Stair's mouth is `delveAt`; the
+// world bosses' lairs answer `lairOf`; pocket lairs and crossing guards are camps like the others.
 // The gate walk (map2 §10 "Gate"): R1.3's monster camps run through camps.ts (copies with session-stable indices, like
 // the spawners: `awakeCamps` are the ones it fills and keeps; a sleeping chunk's camp empties and comes back full), its
 // signposts stand as decor and speak through the road guide (guide.ts), which also holds the dev goal pin.
 // The browser loads this module lazily (main.ts), so the solo bundle never carries the realm2 code.
 // The save is in memory only (`memoryOnly`, save.ts): the harness never writes the player's solo save.
 import type { RNG } from '../../core/rng';
+import { MAT } from '../../data/items';
+import { PLACE, REALM_PLACE_PREFIX } from '../../data/places';
+import { REALM2_BEACONS, REALM2_REGIONS, REALM2_WORKS } from '../../data/realm2';
 import { registerGameWorld, type RealmConfig } from '../realm';
 import { memoryOnly, newGame } from '../save';
 import type { GameState } from '../state';
 import type { Camp, CroftSite, Decor, GatherNode, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from '../world';
-import type { Band, GameWorld, GuideSign } from '../worldlike';
+import type { Band, GameWorld, GuideSign, RealmSiteInfo } from '../worldlike';
 import { BigWorld, realm2Realm } from './bigworld';
 import { CHUNK, DECOR_KINDS } from './chunk';
+import { realm2Anchors, tierOfBand, type RealmSite } from './content';
+import { geoMix } from './geo';
 import { CN } from './chunkstore';
 import { Guide } from './guide';
 import { RealmPlan, realm2Plan } from './plan';
@@ -63,8 +73,10 @@ export class RealmGameWorld implements GameWorld {
   readonly warrens: Warren[] = [];
   readonly warrenAt = new Map<number, Warren>();
   readonly camps: Camp[] = [];
+  /** The stone rings and ruins woken this session (session-stable indices; a search is keyed by the site's id). */
   readonly rings: LandmarkSite[] = [];
   readonly ruins: LandmarkSite[] = [];
+  /** The places of the awake chunks (rebuilt as the ring moves, like the nodes). */
   readonly places: PlaceSite[] = [];
   readonly outpost: OutpostSite | null = null;
   readonly outposts: OutpostSite[] = [];
@@ -87,6 +99,9 @@ export class RealmGameWorld implements GameWorld {
   /** Spawners (indices) of a regional elite slain before its chunk fell asleep -> when it comes back (game time). */
   private readonly awayUntil = new Map<number, number>();
   private readonly stationSites = new Set<string>();
+  /** Rings and ruins already listed (by site id). */
+  private readonly landmarkSites = new Set<string>();
+  private stairAt: [number, number] | null = null;
   /** The chunk the last `follow` settled for, and whether the ring was still filling. */
   private settledAt = -1;
 
@@ -213,6 +228,59 @@ export class RealmGameWorld implements GameWorld {
     return r < 0 ? 'Open water' : plan.regionName(r);
   }
 
+  // ------------------------------------------------------------------ R1.9: the realm's places
+  /** The Hollow Stair's mouth in its pocket (its chunk is made on the first ask). */
+  get delveAt(): readonly [number, number] | undefined {
+    if (this.stairAt) return this.stairAt;
+    const s = this.siteById('hollow_stair');
+    if (s) this.stairAt = [s.x, s.y];
+    return this.stairAt ?? undefined;
+  }
+
+  /** A world boss's lair (`<boss>_lair`), its chunk made on the first ask. */
+  lairOf(boss: string): { x: number; y: number } | null {
+    const s = this.siteById(`${boss}_lair`);
+    return s ? { x: s.x, y: s.y } : null;
+  }
+
+  /** A site by id: its anchor's chunk (a site stands in its anchor's chunk). */
+  private siteById(id: string): RealmSite | null {
+    const a = realmAnchor(this.big.plan, id);
+    if (!a) return null;
+    const rec = this.big.store.rec((a.y >> 6) * CN + (a.x >> 6));
+    return rec.sites.find((s) => s.id === id) ?? null;
+  }
+
+  /** A realm prop's state (map2 R1.9: beacon sites and works show their state; their mechanics are the realm's). */
+  siteInfo(site: PlaceSite): RealmSiteInfo | null {
+    const id = site.id.slice(REALM_PLACE_PREFIX.length);
+    const plan = this.big.plan;
+    if (site.realm === 'beacon') {
+      const b = plan.line().find((l) => l.id === id);
+      if (!b) return null;
+      const def = REALM2_BEACONS.find((d) => d.id === id);
+      const before = def?.after ? REALM2_BEACONS.find((d) => d.id === def.after)?.name : undefined;
+      const state = b.linked ? 'Lit and linked: the Beacon Line holds here' : b.lit ? 'Lit, but cut off: the beacon before it is dark' : 'Cold. No fire burns in the brazier';
+      const lines = [state, b.root ? 'The root of the Beacon Line: the chain climbs from here.' : `A link of the Beacon Line, after ${before ?? 'another site'}.`];
+      if (!b.lit) lines.push('It will want fuel and many hands to light.');
+      return { name: cap(b.name), lines, color: b.lit ? '#ffb060' : '#cfc6b0', lit: b.lit };
+    }
+    const w = plan.works().find((x) => x.def.id === id);
+    if (!w) return null;
+    const def = w.def;
+    const goods = def.goods.map((g) => `${g.qty} ${MAT[g.id]?.name ?? g.id}`).join(', ');
+    const land = (r: string) => REALM2_REGIONS.find((x) => x.id === r)?.name ?? r;
+    const lines: string[] = [];
+    if (w.built) lines.push(def.weaves ? `Built: ${land(def.weaves)} is woven in.` : 'Built.');
+    else if (def.weaves) lines.push(w.available ? `${land(def.weaves)} lies in the haze beyond. The works may begin` : `${land(def.weaves)} lies in the haze beyond. Its turn has not come`);
+    else lines.push(w.available ? 'The works may begin here' : def.after ? `Not before ${land(def.after)} is woven in` : 'Not yet');
+    if (!w.built) {
+      if (goods) lines.push(`The crews will need ${goods}${def.gold ? ` and ${def.gold} gold` : ''}.`);
+      if (def.deed) lines.push(`And a deed: ${def.deed}.`);
+    }
+    return { name: def.name, lines, color: w.built ? '#e8d8a8' : '#cfc6b0' };
+  }
+
   // ------------------------------------------------------------------ the awake ring
   /** The chunks within the wake radius of (x, y), nearest first. */
   private ring(x: number, y: number): number[] {
@@ -314,6 +382,7 @@ export class RealmGameWorld implements GameWorld {
     // the walk)
     this.nodes.length = 0;
     this.decor.length = 0;
+    this.places.length = 0;
     this.awakeCampList = [];
     const signs: GuideSign[] = [];
     for (const id of [...this.awakeNow.keys()].sort((a, b) => a - b)) {
@@ -324,7 +393,7 @@ export class RealmGameWorld implements GameWorld {
         if (s.kind === 'signpost') {
           signs.push(this.guide.sign(s));
           this.decor.push({ x: s.x, y: s.y, kind: 'signpost' });
-        }
+        } else this.siteFurniture(s);
       const ox = rec.cx * CHUNK;
       const oy = rec.cy * CHUNK;
       for (let k = 0; k < CHUNK * CHUNK; k++) {
@@ -337,10 +406,71 @@ export class RealmGameWorld implements GameWorld {
     return change;
   }
 
+  /**
+   * R1.9: a site of an awake chunk as the solo systems' furniture: a place (and its piece as decor), a ring or a ruin
+   * (listed once, their stones and pillars as decor), a beacon site or a work as a realm prop.
+   */
+  private siteFurniture(s: RealmSite): void {
+    const v = (x: number, y: number) => geoMix(geoMix(this.seed, 0x5701e), y * 2048 + x) % 3;
+    const piece = !!s.pieces?.length;
+    switch (s.kind) {
+      case 'place': {
+        const def = PLACE[s.ref ?? s.id];
+        if (!def || !piece) return;
+        this.places.push({ id: def.id, x: s.x, y: s.y });
+        this.decor.push({ x: s.x, y: s.y, kind: def.kind });
+        return;
+      }
+      case 'cairn':
+        if (!piece) return;
+        this.places.push({ id: REALM_PLACE_PREFIX + s.id, x: s.x, y: s.y, as: 'gw_cairn', name: `${this.big.plan.regionName(s.region)} Cairn` });
+        this.decor.push({ x: s.x, y: s.y, kind: 'cairn' });
+        return;
+      case 'beacon': {
+        if (!piece) return;
+        const name = REALM2_BEACONS.find((b) => b.id === s.id)?.name ?? 'A beacon';
+        this.places.push({ id: REALM_PLACE_PREFIX + s.id, x: s.x, y: s.y, as: 'ar_beacon', name: cap(name), realm: 'beacon' });
+        this.decor.push({ x: s.x, y: s.y, kind: 'beacon' });
+        return;
+      }
+      case 'threshold':
+      case 'work': {
+        const name = REALM2_WORKS.find((w) => w.id === s.id)?.name ?? 'A work';
+        this.places.push({ id: REALM_PLACE_PREFIX + s.id, x: s.x, y: s.y, name, realm: s.kind });
+        this.decor.push({ x: s.x, y: s.y, kind: 'banner' });
+        return;
+      }
+      case 'ring':
+      case 'ruin': {
+        if (!this.landmarkSites.has(s.id)) {
+          this.landmarkSites.add(s.id);
+          const plan = this.big.plan;
+          // a ring keeps its land's family (the solo rings' zone); a ruin's finds follow its district's tier
+          const z = s.kind === 'ring' ? plan.familyAt(s.x, s.y) : Math.max(1, Math.min(4, tierOf(plan.bandAt(s.x, s.y)[0])));
+          (s.kind === 'ring' ? this.rings : this.ruins).push({ x: s.x, y: s.y, z, key: s.id });
+        }
+        for (const [px, py] of s.pieces ?? []) this.decor.push({ x: px, y: py, kind: s.kind === 'ring' ? 'menhir' : 'pillar', v: v(px, py) });
+        return;
+      }
+    }
+  }
+
   /** The awake chunk ids (tests, the dev overlay). */
   awakeChunks(): number[] {
     return [...this.awakeNow.keys()].sort((a, b) => a - b);
   }
+}
+
+/** "the Old Beacon" -> "The Old Beacon" (a name at the head of a badge). */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const tierOf = tierOfBand;
+
+/** A site's anchor (R1.9's and R1.3's: the chunk it stands in), by id. */
+const ANCHORS = new WeakMap<RealmPlan, Map<string, { x: number; y: number }>>();
+function realmAnchor(plan: RealmPlan, id: string): { x: number; y: number } | undefined {
+  let m = ANCHORS.get(plan);
+  if (!m) ANCHORS.set(plan, (m = new Map(realm2Anchors(plan).map((a) => [a.id, { x: a.x, y: a.y }]))));
+  return m.get(id);
 }
 
 /** The harness's realm config: the server realm's (realm2, seed 1122). */

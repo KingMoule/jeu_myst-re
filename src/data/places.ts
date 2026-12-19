@@ -73,6 +73,27 @@ export const placeZone = (def: PlaceDef | undefined) => def?.zone ?? 1;
 
 export const PLACE: Record<string, PlaceDef> = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 
+/**
+ * Realm 2.0 (map2 R1.9): a repeated site of the big map that stands as a place (a land's cairn, a beacon site, a
+ * threshold) has an id of its own under this prefix (`realm.A_cairn_2`, `realm.notch_beacon`): a save keeps it, and
+ * it never meets a solo place id.
+ */
+export const REALM_PLACE_PREFIX = 'realm.';
+/** Can a saved place id be kept (a solo place, or a realm site's)? */
+export const placeIdOk = (id: string) => !!PLACE[id] || id.startsWith(REALM_PLACE_PREFIX);
+/** What a place is: its own def, or (a realm site) the solo place it looks and acts like, under its own name. */
+const AS_DEFS = new Map<string, PlaceDef>();
+export function placeDef(site: { id: string; as?: string; name?: string }): PlaceDef | undefined {
+  const own = PLACE[site.id];
+  if (own || !site.as) return own;
+  const base = PLACE[site.as];
+  if (!base || !site.name) return base;
+  const key = `${site.as}|${site.name}`;
+  let d = AS_DEFS.get(key);
+  if (!d) AS_DEFS.set(key, (d = { ...base, name: site.name }));
+  return d;
+}
+
 /** Lines said (system chat) when the player first finds each place. */
 export const PLACE_LORE: Record<string, string> = {
   gw_lookout:

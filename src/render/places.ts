@@ -7,7 +7,7 @@
  * the beacon fills with Ashwood and burns once lit (or flares on its own for an omen), the harp's strings come back.
  */
 import { MAT } from '../data/items';
-import { BEE_SMOKE, BEACON_FLAME, BEACON_FUEL, BEACON_LIT, HARP_STAGES, HARP_STRING, LANTERN_OIL, LANTERN_STAGES, PLACE, SHRINE_STAGES, SLEEPER_PAGES } from '../data/places';
+import { BEE_SMOKE, BEACON_FLAME, BEACON_FUEL, BEACON_LIT, HARP_STAGES, HARP_STRING, LANTERN_OIL, LANTERN_STAGES, PLACE, SHRINE_STAGES, SLEEPER_PAGES, placeDef } from '../data/places';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { CAIRN_TIERS, cairnDoneToday, cairnStones, omenReady, pagesFound, placeFound, placeOmen, placeStage, rootgrubber, usedToday, type Omen } from '../game/places';
@@ -621,7 +621,7 @@ export const cairnTier = (stones: number) => (stones >= CAIRN_TIERS[1] ? 2 : sto
 
 /** The sprite standing at a place right now (`t`: seconds, for the pages' flutter). */
 export function placeSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement {
-  switch (PLACE[site.id]?.kind) {
+  switch (placeDef(site)?.kind) {
     case 'lookout':
       return lookoutSprite();
     case 'cairn':
@@ -639,8 +639,9 @@ export function placeSprite(g: Game, site: PlaceSite, t = 0): HTMLCanvasElement 
     case 'page':
       return pageSprite(placeFound(g, site.id) ? 2 : Math.floor(t * 2.5 + site.x * 0.7) & 1);
     case 'beacon': {
-      // lit, it burns; cold, it still flares on its own while an omen is live (in the omen's colour)
-      const stage = placeStage(g, site.id);
+      // lit, it burns; cold, it still flares on its own while an omen is live (in the omen's colour); a realm beacon
+      // site burns while the realm keeps it lit (map2 R1.9)
+      const stage = site.realm ? (g.world.siteInfo?.(site)?.lit ? BEACON_LIT : 0) : placeStage(g, site.id);
       const om = liveOmen(g, site.id);
       const burning = stage >= BEACON_LIT || !!om;
       return beaconSprite(stage, burning ? 1 + (Math.floor(t * 6 + site.x) & 1) : 0, om ? om.kind : 'fire');
@@ -673,11 +674,16 @@ export function omenGlow(g: Game, id: string): { rgb: string; css: string; k: nu
 }
 
 /** Is Old Rootgrubber asleep in this wallow (the z's drift up)? */
-export const denAsleep = (g: Game, site: PlaceSite) => PLACE[site.id]?.kind === 'den' && !placeFound(g, site.id) && !rootgrubber(g);
+export const denAsleep = (g: Game, site: PlaceSite) => placeDef(site)?.kind === 'den' && !placeFound(g, site.id) && !rootgrubber(g);
 
 /** The hover badge over a place: [title, line, line colour]. */
 export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
-  const def = PLACE[site.id];
+  // a realm prop (map2 R1.9: a beacon site, a work): what the world says of its state
+  if (site.realm) {
+    const info = g.world.siteInfo?.(site);
+    return info ? [info.name, info.lines[0] ?? '', info.color] : ['', '', '#cfc6b0'];
+  }
+  const def = placeDef(site);
   if (!def) return ['', '', '#cfc6b0'];
   const spent = '#a8a090';
   const om = placeOmen(g, site.id);

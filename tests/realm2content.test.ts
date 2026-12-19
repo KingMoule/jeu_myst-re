@@ -22,20 +22,22 @@ for (let cy = 0; cy < 32; cy++) for (let cx = 0; cx < 32; cx++) all.push(realm2C
 /**
  * Content goldens of R1.2's 16 chunks (hubs, crossings, rock, coast, sea, snow, slag, fen). Re-pinned for the gate
  * content (vNEXT): passive herds of 2 (was 3: 18,12 19,12 22,10 24,24 26,11 26,15), A's ram in the district past the
- * capital's (3-6, a 2+ level fit: 11,15), Old Clatterjack's anchor by C's start road (26,15).
+ * capital's (3-6, a 2+ level fit: 11,15), Old Clatterjack's anchor by C's start road (26,15). Re-pinned for R1.9
+ * (vNEXT), new steps 17-20 only: the Gull Caves' lair camp and site (26,15), the Heronford's guard camp (15,11), the
+ * Cinder Notch's guard camp (18,12), no monster in calm Stillwater Hollow's disc (19,2).
  */
 const GOLDEN: [number, number, string][] = [
   [8, 15, '76538e44'],
   [8, 23, 'b08d76ed'],
-  [26, 15, '82b1e18d'],
+  [26, 15, '08084a19'],
   [11, 15, '179b43ba'],
   [12, 21, 'dfd55551'],
-  [15, 11, '9fe9c25a'],
-  [18, 12, '96408344'],
+  [15, 11, '392c8234'],
+  [18, 12, '48fcf277'],
   [26, 11, 'b045a67e'],
   [19, 12, '26f140ff'],
   [7, 6, '914fa7b3'],
-  [19, 2, 'd85985f6'],
+  [19, 2, '04181956'],
   [22, 10, '6e58e49f'],
   [18, 23, '5864404b'],
   [1, 1, '811c9dc5'],

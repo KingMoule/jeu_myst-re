@@ -89,7 +89,10 @@ import {
   SLEEPER_GOODS,
   SLEEPER_PAGES,
   SLEEPER_TRACKS,
+  placeDef,
+  placeIdOk,
   placeZone,
+  REALM_PLACE_PREFIX,
 } from '../data/places';
 import { CAMP_KIND, ZONES } from '../data/monsters';
 import { levelForXp } from '../data/skills';
@@ -99,7 +102,6 @@ import { free } from './hunters';
 import { makeItem, randomDrop, rollRarity, tierForIlvl } from './loot';
 import { realmDay, ruinSearched, untilNextDay } from './ruins';
 import type { AgentState, GameState } from './state';
-// TODO(R1.9): places get region instance ids in the big world (solo World.places only)
 import type { PlaceSite } from './world';
 import type { MarkerSpot } from './goalmarker';
 import { delveEntrance } from './dungeon';
@@ -196,7 +198,7 @@ function cleanOmen(o: unknown): OmenSave | null {
 /** What a click on a place did. */
 export type PlaceUse =
   | 'climb' | 'stone' | 'found' | 'wake' | 'warn' | 'done' | 'far' | 'none' | 'clear' | 'reveal' | 'bless' | 'read' | 'page' | 'rest'
-  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen' | 'smoke' | 'stung';
+  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen' | 'smoke' | 'stung' | 'look';
 
 /** How close (tiles from the place's centre) the player must stand to use it, and to pin it on the map. */
 export const PLACE_REACH = 2.1;
@@ -226,18 +228,18 @@ export const CAIRN_TIERS = [60, 240];
 export function ensurePlaces(s: GameState): PlacesSave {
   if (!s.places || typeof s.places !== 'object') s.places = { found: [], seen: [], d: {}, stones: 0 };
   const p = s.places;
-  const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && !!PLACE[x]))] : []);
+  const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && placeIdOk(x)))] : []);
   p.found = ids(p.found);
   p.seen = ids(p.seen);
   if (!p.d || typeof p.d !== 'object') p.d = {};
-  for (const k in p.d) if (!PLACE[k] || !Number.isFinite(p.d[k])) delete p.d[k];
+  for (const k in p.d) if (!placeIdOk(k) || !Number.isFinite(p.d[k])) delete p.d[k];
   if (!(Number.isFinite(p.stones) && p.stones >= 0)) p.stones = 0;
   p.stones = Math.floor(p.stones);
   for (const key of ['n', 'ss'] as const) {
     const m = p[key];
     if (m === undefined) continue;
     if (!m || typeof m !== 'object' || Array.isArray(m)) delete p[key];
-    else for (const k in m) if (!PLACE[k] || !(Number.isFinite(m[k]) && m[k] >= 0)) delete m[k];
+    else for (const k in m) if (!placeIdOk(k) || !(Number.isFinite(m[k]) && m[k] >= 0)) delete m[k];
       else m[k] = Math.floor(m[k]);
   }
   if (p.om !== undefined) {
@@ -277,7 +279,7 @@ const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1,
 /** The place whose piece stands at tile (tx, ty), if any (the lookout is tall: its upper tiles count too). */
 export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined {
   for (const p of sites(g)) {
-    const tall = TALL[PLACE[p.id]?.kind ?? ''] ?? 0;
+    const tall = TALL[placeDef(p)?.kind ?? ''] ?? 0;
     if (p.x === tx && ty <= p.y && ty >= p.y - tall) return p;
   }
   return undefined;
@@ -285,6 +287,8 @@ export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined 
 
 /** Does the place still have something for the player (drives the hover line and the map pin)? */
 export function placeSpent(g: Game, id: string): boolean {
+  // a realm site: a land's cairn shares the Wayfarer's Cairn's stone of the day; a realm prop only shows its state
+  if (id.startsWith(REALM_PLACE_PREFIX)) return /_cairn_\d+$/.test(id) ? usedToday(g, 'gw_cairn') : false;
   if (omenReady(g, id)) return false;
   if (PLACE[id]?.kind === 'hive') return usedToday(g, id);
   if (id === 'gw_cairn' || id === 'mf_shrine' || id === 'ar_forge' || id === 'ww_harp' || id === 'mf_lantern') return usedToday(g, id);
@@ -427,9 +431,10 @@ const hoursLeft = (g: Game) => Math.ceil(untilNextDay(g.now) / 3600);
 
 /** Use the place (the player stands by it). */
 export function usePlace(g: Game, site: PlaceSite): PlaceUse {
-  const def = PLACE[site.id];
-  if (!def || g.delve) return 'none';
+  const def = placeDef(site);
+  if ((!def && !site.realm) || g.delve) return 'none';
   if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > PLACE_REACH) return 'far';
+  if (site.realm || !def) return lookAtRealmSite(g, site);
   // a passed omen waits to be read first (one click, one thing); the place's own use is the next click
   const om = RUNTIME.get(g)?.omens.get(site.id);
   if (om && om.endAt > 0 && !om.claimed) return readOmen(g, site, om);
@@ -439,7 +444,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
     case 'lookout': {
       if (mark(save, site.id, true)) {
         // the first climb: the forest's corners show from up here, and stay marked on the map
-        for (const p of g.world.places ?? []) if (placeZone(PLACE[p.id]) === 1) mark(save, p.id, false);
+        for (const p of g.world.places ?? []) if (!p.realm && placeZone(placeDef(p)) === 1) mark(save, p.id, false);
         g.system(PLACE_LORE[site.id], '#e8d8a8');
         g.toast('From the top you can see the Greenwood for miles. Its hidden corners are now marked on your map (M).', '#e8d8a8');
       }
@@ -452,14 +457,16 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       return 'climb';
     }
     case 'cairn': {
+      // (a land's cairn on the big map shares the Wayfarer's Cairn's day, stones and seasons: one stone a day in all)
+      const key = def.id;
       const day = realmDay(g.now);
-      if (save.d[site.id] === day) {
+      if (save.d[key] === day) {
         g.toast(`You laid your stone today. The road will remember it for ${Math.ceil(untilNextDay(g.now) / 3600)}h more.`, '#cccccc');
         return 'done';
       }
-      save.d[site.id] = day;
+      save.d[key] = day;
       save.stones++;
-      if (mark(save, site.id, true)) g.system(PLACE_LORE[site.id], '#e8d8a8');
+      if (mark(save, site.id, true)) g.system(PLACE_LORE[key], '#e8d8a8');
       const b = BOONS[CAIRN_BOON];
       const list = (g.p.tonics ??= []).filter((t) => t.id !== CAIRN_BOON);
       list.push({ id: CAIRN_BOON, until: g.now + b.buff.dur });
@@ -468,8 +475,8 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       g.addFx('heal', site.x + 0.5, site.y + 0.5);
       g.float(g.p.x, g.p.y - 1, b.name, b.color, true);
       g.toast(`You lay a stone on the cairn (${save.stones} now). ${b.name}: +${b.buff.value}% armor for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
-      seasonNote(g, site.id);
-      seasonGift(g, save, site.id);
+      seasonNote(g, key);
+      seasonGift(g, save, key);
       g.emit('sfx', 'pickup');
       g.emit('equip');
       g.emit('places');
@@ -564,7 +571,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
         return 'clear';
       }
       // the inscription whole: the still basin shows the fen's standing stones, and the keeper's box gives up its offerings
-      const ring = nearest((g.world.rings ?? []).filter((r) => r.z === placeZone(PLACE[site.id])), site.x, site.y);
+      const ring = nearest((g.world.rings ?? []).filter((r) => r.z === placeZone(def)), site.x, site.y);
       if (ring) g.system(fill(SHRINE_REFLECT, { dir: compass(site.x + 0.5, site.y + 0.5, ring.x + 0.5, ring.y + 0.5) }), '#cfe6ff');
       giveGoods(g, SHRINE_GOLD, SHRINE_GOODS, "In the keeper's offering box behind the bell", site);
       grantBoon(g, SHRINE_BOON, 'The bell still hums.');
@@ -681,6 +688,23 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
  * The Bee Tree: once a realm day, a comb. With BEE_SMOKE in the bags the bees doze (comb and wax, and the first time
  * the honey-hunter's pouch); bare-handed, a comb and a faceful of stings (never below 1 health).
  */
+/**
+ * A realm prop (map2 R1.9: a beacon site, a threshold or crossing work): its mechanics are the realm's and come later,
+ * so a click reads its state (the world says what it is: GameWorld.siteInfo) and pins it on the map.
+ */
+function lookAtRealmSite(g: Game, site: PlaceSite): PlaceUse {
+  const info = g.world.siteInfo?.(site);
+  if (!info) return 'none';
+  const save = ensurePlaces(g.s);
+  const first = !save.found.includes(site.id);
+  mark(save, site.id, true);
+  if (first) g.system(`${info.name}.`, info.color);
+  for (const line of info.lines) g.system(line, '#cfc6b0');
+  g.toast(`${info.name}: ${info.lines[0] ?? ''}`, info.color);
+  g.emit('places');
+  return 'look';
+}
+
 function useHive(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
   const day = realmDay(g.now);
   if (save.d[site.id] === day) {
@@ -959,7 +983,7 @@ export function markerSpots(w: GameWorld): MarkerSpot[] {
   let spots = SPOTS.get(w);
   if (spots) return spots;
   spots = [];
-  for (const p of w.places ?? []) spots.push({ kind: p.id, x: p.x + 0.5, y: p.y + 0.5, label: PLACE[p.id]?.name ?? p.id });
+  for (const p of w.places ?? []) spots.push({ kind: p.id, x: p.x + 0.5, y: p.y + 0.5, label: placeDef(p)?.name ?? p.name ?? p.id });
   for (const wr of w.warrens ?? []) if (wr.tier === 1) spots.push({ kind: 'warren', x: wr.x + 0.5, y: wr.y + 0.5, label: TRAP_TIER[1]?.name ?? 'Warren' });
   if (w.stations?.length) {
     const [ex, ey] = delveEntrance(w);

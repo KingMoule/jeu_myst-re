@@ -62,6 +62,8 @@ export interface LandmarkSite {
   x: number;
   y: number;
   z: number;
+  /** Realm 2.0: the site's own id (a land's `A_ruin_2`): saves key a ruin's search by it, not by its index. */
+  key?: string;
 }
 
 /** A place (places.ts): a small spot with a story; `id` is its content id (data/places.ts). */
@@ -69,6 +71,14 @@ export interface PlaceSite {
   id: string;
   x: number;
   y: number;
+  /**
+   * Realm 2.0 (R1.9): a repeated site of the big map standing as a place (id `realm.<site id>`): the solo place it looks
+   * and acts like (a land's cairn as the Wayfarer's Cairn, a beacon site as the Old Beacon's brazier), its own name.
+   */
+  as?: string;
+  name?: string;
+  /** Realm 2.0: a realm prop whose mechanics are the realm's (a beacon site, a threshold or crossing work): a click shows its state. */
+  realm?: 'beacon' | 'threshold' | 'work';
 }
 
 /** A monster camp site (see camps.ts): a small group and a leader holding a patch of wild ground. */

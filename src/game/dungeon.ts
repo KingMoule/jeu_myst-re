@@ -199,10 +199,15 @@ export function startDepths(g: Game): number[] {
 
 // ------------------------------------------------------------------ entrance
 const entranceCache = new WeakMap<GameWorld, [number, number]>();
-/** Deterministic entrance tile just outside the town's east gate. */
+/** Deterministic entrance tile just outside the town's east gate (a chunked realm: in its pocket, map2 R1.9). */
 export function delveEntrance(w: GameWorld): [number, number] {
   const c = entranceCache.get(w);
   if (c) return c;
+  if (w.delveAt) {
+    const at: [number, number] = [w.delveAt[0], w.delveAt[1]];
+    entranceCache.set(w, at);
+    return at;
+  }
   const cx = TOWN_X + TOWN_R + 6;
   const cy = TOWN_Y + 4;
   const open = (x: number, y: number) => {

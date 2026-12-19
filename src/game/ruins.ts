@@ -73,8 +73,22 @@ export const realmDay = (t: number) => Math.floor(Math.max(0, t) / RUIN_DAY);
 /** World seconds until the next realm day starts. */
 export const untilNextDay = (t: number) => RUIN_DAY - (Math.max(0, t) % RUIN_DAY);
 
+/**
+ * A ruin's key in the save and in its rolls: its index in World.ruins (solo), or its own id on a chunked realm, whose
+ * list grows as chunks wake (map2 R1.9: `A_ruin_2`, hashed for the roll).
+ */
+export function ruinKey(site: LandmarkSite | undefined, i: number): string {
+  return site?.key ?? String(i);
+}
+function ruinSeedOf(site: LandmarkSite | undefined, i: number): number {
+  if (!site?.key) return i;
+  let h = 0x811c9dc5;
+  for (const ch of site.key) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h & 0x3fffffff;
+}
+
 export function ruinSearched(g: Game, i: number): boolean {
-  return g.s.ruins?.d[i] === realmDay(g.now);
+  return g.s.ruins?.d[ruinKey(g.world.ruins?.[i], i)] === realmDay(g.now);
 }
 
 /** The ruin whose pillars or centre are at tile (tx, ty), if any (index into World.ruins). */
@@ -126,15 +140,16 @@ export function searchRuin(g: Game, i: number): 'found' | 'relic' | 'done' | 'fa
   if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > RUIN_REACH) return 'far';
   const save = ensureRuins(g.s);
   const day = realmDay(g.now);
-  if (save.d[i] === day) {
+  const k = ruinKey(site, i);
+  if (save.d[k] === day) {
     const h = Math.ceil(untilNextDay(g.now) / 3600);
-    const by = save.by?.[i];
+    const by = save.by?.[k];
     g.toast(by ? `Already picked over today by ${by}. Come back in ${h}h.` : `You have already searched these ruins today. Come back in ${h}h.`, '#cccccc');
     return 'done';
   }
-  const res = rollRuin(g.s.seed, i, day, site.z, save.dry);
-  save.d[i] = day;
-  if (save.by) delete save.by[i];
+  const res = rollRuin(g.s.seed, ruinSeedOf(site, i), day, site.z, save.dry);
+  save.d[k] = day;
+  if (save.by) delete save.by[k];
   save.n++;
   g.p.gold += res.gold;
   g.ledger('in', 'ruins', res.gold);

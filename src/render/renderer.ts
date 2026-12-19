@@ -183,7 +183,7 @@ import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
-import { PLACE } from '../data/places';
+import { PLACE, placeDef } from '../data/places';
 import { beaconLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
 import { FIREBOWL_LIGHT_H, FIRE_LIGHT_H, firebowlSprite, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
@@ -1243,7 +1243,7 @@ export class Renderer implements Host3D {
         ctx.fill();
         ctx.stroke();
         // (the sleeper's pages go unnamed: three labels around him would bury his own)
-        if (full && PLACE[site.id]?.kind !== 'page') {
+        if (full && placeDef(site)?.kind !== 'page') {
           ctx.save();
           ctx.font = '11px sans-serif';
           ctx.textAlign = 'center';
@@ -1251,9 +1251,9 @@ export class Renderer implements Host3D {
           ctx.strokeStyle = 'rgba(20,14,10,0.8)';
           ctx.lineWidth = 3;
           ctx.lineJoin = 'round';
-          ctx.strokeText(PLACE[site.id]?.name ?? '', px, py - r - 3);
+          ctx.strokeText(placeDef(site)?.name ?? '', px, py - r - 3);
           ctx.fillStyle = '#f0e6c8';
-          ctx.fillText(PLACE[site.id]?.name ?? '', px, py - r - 3);
+          ctx.fillText(placeDef(site)?.name ?? '', px, py - r - 3);
           ctx.restore();
         }
       }

@@ -96,6 +96,22 @@ export interface GameWorld extends WorldLike {
   awakeCamps?(): readonly Camp[];
   /** A chunked realm only (dev): the road guide, its signposts and goal pin (realm/guide.ts). */
   readonly guide?: RealmGuide;
+  /** A chunked realm only (R1.9): the Hollow Stair's entrance tile (dungeon.ts delveEntrance; solo: by the town's gate). */
+  readonly delveAt?: readonly [number, number];
+  /** A chunked realm only (R1.9): what a realm prop (PlaceSite.realm: a beacon site, a work) is and its state, to show. */
+  siteInfo?(site: PlaceSite): RealmSiteInfo | null;
+  /** A chunked realm only (R1.9): where a world boss wakes (its lair in its land), by its def id. */
+  lairOf?(boss: string): { x: number; y: number } | null;
+}
+
+/** A realm prop's state, as a hover badge and a click show it. */
+export interface RealmSiteInfo {
+  name: string;
+  /** The first line is the hover's; all are said on a click. */
+  lines: readonly string[];
+  color: string;
+  /** A beacon site: burning (the realm keeps it lit). */
+  lit?: boolean;
 }
 
 /** A signpost of a chunked realm: where it stands and what it says (its place, then the hubs each way, with bands). */

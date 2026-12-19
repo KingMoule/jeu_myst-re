@@ -267,16 +267,21 @@ export interface PocketDef {
   band: Band;
   /** Disc radius in tiles. */
   radius: number;
+  /**
+   * Its heart (R1.9): `stair` the Hollow Stair's entrance; `lair` a camp at band top; `calm` a warm hollow where no
+   * monster haunts and rare herbs grow (map2 §2.3).
+   */
+  heart: 'stair' | 'lair' | 'calm';
 }
 
 export const REALM2_POCKETS: readonly PocketDef[] = [
-  { id: 'hollow_stair', name: 'The Hollow Stair', mark: 'h', band: [5, 17], radius: 32 },
-  { id: 'old_quarry', name: 'The Old Quarry', mark: 'q', band: [16, 22], radius: 40 },
-  { id: 'drowned_barrow', name: 'The Drowned Barrow', mark: 'b', band: [14, 20], radius: 40 },
-  { id: 'gull_caves', name: 'The Gull Caves', mark: 'g', band: [15, 20], radius: 36 },
-  { id: 'hollin_keep', name: 'Hollin Keep', mark: 'k', band: [30, 36], radius: 40 },
-  { id: 'sunken_steps', name: 'The Sunken Steps', mark: 'u', band: [32, 40], radius: 36 },
-  { id: 'stillwater_hollow', name: 'Stillwater Hollow', mark: 'v', band: [20, 26], radius: 48 },
+  { id: 'hollow_stair', name: 'The Hollow Stair', mark: 'h', band: [5, 17], radius: 32, heart: 'stair' },
+  { id: 'old_quarry', name: 'The Old Quarry', mark: 'q', band: [16, 22], radius: 40, heart: 'lair' },
+  { id: 'drowned_barrow', name: 'The Drowned Barrow', mark: 'b', band: [14, 20], radius: 40, heart: 'lair' },
+  { id: 'gull_caves', name: 'The Gull Caves', mark: 'g', band: [15, 20], radius: 36, heart: 'lair' },
+  { id: 'hollin_keep', name: 'Hollin Keep', mark: 'k', band: [30, 36], radius: 40, heart: 'lair' },
+  { id: 'sunken_steps', name: 'The Sunken Steps', mark: 'u', band: [32, 40], radius: 36, heart: 'lair' },
+  { id: 'stillwater_hollow', name: 'Stillwater Hollow', mark: 'v', band: [20, 26], radius: 48, heart: 'calm' },
 ];
 
 /**
@@ -380,6 +385,59 @@ export const REALM2_WORKS: readonly WorkDef[] = [
   { id: 'scald_ladder', name: 'The Scald Ladder', kind: 'crossing', at: 'scald_ladder', after: 'C', goods: [{ id: 'blk_field', qty: 300 }, { id: 'plank_oak', qty: 200 }] },
   { id: 'heronford_bridge', name: 'The Heronford Bridge', kind: 'crossing', at: 'heronford', after: 'I', goods: [{ id: 'blk_field', qty: 200 }, { id: 'plank_ash', qty: 100 }] },
   { id: 'hollin_alembic', name: 'An Alembic for Hollin Cross', kind: 'donation', at: 'hollin_cross', after: 'E', gold: 5000, goods: [{ id: 'bar_copper', qty: 40 }, { id: 'herb_mirewort', qty: 60 }] },
+];
+
+/**
+ * A unique place of the server realm (map2 §2.11, §4.3 "one-off places keep their ids"): placed once, in its land.
+ * A solo place keeps its id, its story and its words (data/places.ts); the Old Beacon is the root beacon site instead.
+ */
+export interface RealmPlaceDef {
+  /** The place's content id (data/places.ts PLACES). */
+  id: string;
+  land: RegionId;
+  /** Straight-line tiles from a hub, or from a place placed before it in this list. */
+  from: { hub?: string; place?: string; ring: readonly [number, number] };
+  /** In a district whose band reaches this level (Old Rootgrubber's wallow: his level). */
+  level?: number;
+  /** By water (the skiff). */
+  shore?: true;
+  /** Near trees of this node kind (the Bee Tree), when there are some. */
+  grove?: string;
+}
+
+export const REALM2_PLACES: readonly RealmPlaceDef[] = [
+  { id: 'gw_lookout', land: 'A', from: { hub: 'brindlehollow', ring: [50, 110] } },
+  { id: 'gw_cairn', land: 'A', from: { hub: 'brindlehollow', ring: [40, 90] } },
+  { id: 'gw_cache', land: 'A', from: { hub: 'brindlehollow', ring: [50, 130] } },
+  { id: 'gw_den', land: 'A', from: { hub: 'brindlehollow', ring: [80, 220] }, level: 7 },
+  { id: 'gw_beetree', land: 'A', from: { hub: 'brindlehollow', ring: [40, 140] }, grove: 'tree_pine' },
+  { id: 'mf_skiff', land: 'B', from: { hub: 'sallowmere', ring: [40, 180] }, shore: true },
+  { id: 'mf_shrine', land: 'D', from: { hub: 'lampwrights_landing', ring: [60, 220] } },
+  { id: 'mf_lantern', land: 'D', from: { hub: 'lampwrights_landing', ring: [90, 260] } },
+  { id: 'ar_forge', land: 'G', from: { hub: 'scorchwell', ring: [60, 220] } },
+  { id: 'ww_sleeper', land: 'J', from: { hub: 'rimegarth', ring: [100, 280] } },
+  { id: 'ww_page_a', land: 'J', from: { place: 'ww_sleeper', ring: [8, 16] } },
+  { id: 'ww_page_b', land: 'J', from: { place: 'ww_sleeper', ring: [8, 16] } },
+  { id: 'ww_page_c', land: 'J', from: { place: 'ww_sleeper', ring: [8, 16] } },
+  { id: 'ww_harp', land: 'J', from: { hub: 'rimegarth', ring: [80, 260] } },
+];
+
+/** The world bosses' lairs (map2 §4.3): where each wakes on the big map, in its land's deepest district. */
+export const REALM2_LAIRS: readonly { boss: string; land: RegionId }[] = [
+  { boss: 'wb_mossback', land: 'E' },
+  { boss: 'wb_murkmother', land: 'D' },
+  { boss: 'wb_kilnheart', land: 'G' },
+  { boss: 'wb_shepherd', land: 'J' },
+];
+
+/**
+ * Camps that hold a guarded crossing (map2 §2.4): on the given land's side, this far along its road, at this level (the
+ * crossing's guard band). The Fellstair's guard is a warden's mark on its signpost; the Smokestair's, Beaconhold.
+ */
+export const REALM2_GUARDS: readonly { crossing: string; land: RegionId; dist: number }[] = [
+  { crossing: 'heronford', land: 'G', dist: 26 },
+  { crossing: 'hoarbridge', land: 'J', dist: 24 },
+  { crossing: 'cinder_notch_s', land: 'H', dist: 26 },
 ];
 
 /** Map2 §2.1: the size of the server realm. */
