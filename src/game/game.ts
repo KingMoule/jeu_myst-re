@@ -16,7 +16,8 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type Stats } from './state';
-import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type PlaceSite, type Station, type Warren, type World } from './world';
+import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type PlaceSite, type Station, type Warren } from './world';
+import type { GameWorld } from './worldlike';
 import { buildWorld, soloRealm, type RealmConfig } from './realm';
 import { Sim } from './sim';
 import { roadMul } from './works';
@@ -409,9 +410,8 @@ export function pickDraught(inv: (InvEntry | null)[], missing: number): number {
 export class Game {
   /** The realm's config (realm.ts): size, seed, zones, population rules. Solo unless the caller passes one. */
   realm: RealmConfig;
-  // TODO(R1.4): WorldLike once BigWorld lands; until then game code also reads World's solo-only lists and arrays
-  // (stations, decor, places, camps, warrens, tiles, zone, reach, idx, randomTileInZone): docs/design/r1-audit.md.
-  world: World;
+  /** The map (worldlike.ts GameWorld): solo's `World`, a Hollow Stair floor, or a chunked realm's (realm/harness.ts). */
+  world: GameWorld;
   monsters: Monster[] = [];
   loot: GroundLoot[] = [];
   floaters: Floater[] = [];
@@ -1884,7 +1884,7 @@ export class Game {
     const w = this.world;
     if (this.delve && w === this.delve.floor.world) return false;
     if (!this.quietMask) {
-      const mask = new Uint8Array(w.tiles.length);
+      const mask = new Uint8Array(w.mapW * w.mapH);
       const mark = (cx: number, cy: number, r: number) => {
         for (let yy = Math.floor(cy - r); yy <= Math.ceil(cy + r); yy++)
           for (let xx = Math.floor(cx - r); xx <= Math.ceil(cx + r); xx++)

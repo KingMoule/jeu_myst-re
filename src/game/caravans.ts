@@ -1,3 +1,4 @@
+import type { GameWorld } from './worldlike';
 import { RNG } from '../core/rng';
 import { dist } from '../core/util';
 import { AMBUSH_COLOR, AXLE_COLOR, CARAVAN_COLOR, CARAVAN_LINES, CARAVAN_NAME, CARAVAN_ROUTE, plural } from '../data/caravans';
@@ -13,7 +14,7 @@ import { postAftermath } from './aftermath';
 import type { Game, Monster } from './game';
 import type { AgentState } from './state';
 // TODO(R1.4/R1.10): the road net and routes read solo World arrays (tiles, zone, reach); caravans move to the route graph
-import { MAP_W, T, type World } from './world';
+import { MAP_W, T, type World, soloMap } from './world';
 import type { WorldLike } from './worldlike';
 
 /**
@@ -234,7 +235,7 @@ export function nextCaravan(g: Game): { zone: number; at: number; stockade: bool
 }
 
 /** Caravans 2: the Mirefen's turn of the rotation runs the road to Sallowmere Stockade (when the world has one). */
-export const toStockade = (w: World, slot: number): boolean => slotZone(slot) === 2 && !!stockadeRoute(w);
+export const toStockade = (w: GameWorld, slot: number): boolean => slotZone(slot) === 2 && !!stockadeRoute(w);
 
 /** Caravans 4: the Ashen Reach's turn runs the road to Scorchwell Redoubt, once the player has found it. */
 export const toScorch = (g: Game, slot: number): boolean => slotZone(slot) === 3 && !!scorchRoute(g.world) && outpostFound(g, SCORCH_ID);
@@ -297,7 +298,9 @@ function roadNet(w: World): RoadNet {
 }
 
 /** The road from the gate to a far point of `zone` (null when no road reaches it). */
-export function caravanRoute(w: World, zone: number, r: RNG): [number, number][] | null {
+export function caravanRoute(gw: GameWorld, zone: number, r: RNG): [number, number][] | null {
+  const w = soloMap(gw);
+  if (!w) return null;
   const net = roadNet(w);
   let max = 0;
   const cands: number[] = [];
@@ -314,13 +317,13 @@ export function caravanRoute(w: World, zone: number, r: RNG): [number, number][]
   return path.reverse();
 }
 
-const STOCK_ROUTES = new WeakMap<World, [number, number][] | null>();
+const STOCK_ROUTES = new WeakMap<GameWorld, [number, number][] | null>();
 /**
  * Caravans 2: the outpost's road (outpost.ts, road-preferring) from the town's edge to the stockade's gate: it starts
  * on the last tile inside the walls, like the other trips at the gate, and stops in the gateway (the wagon unloads
  * there for the factor). Null without an outpost. Cached per world.
  */
-export function stockadeRoute(w: World): [number, number][] | null {
+export function stockadeRoute(w: GameWorld): [number, number][] | null {
   if (STOCK_ROUTES.has(w)) return STOCK_ROUTES.get(w)!;
   const r = outpostRoute(w);
   let out: [number, number][] | null = null;
@@ -340,12 +343,12 @@ export function stockadeRoute(w: World): [number, number][] | null {
   return out;
 }
 
-const SCORCH_ROUTES = new WeakMap<World, [number, number][] | null>();
+const SCORCH_ROUTES = new WeakMap<GameWorld, [number, number][] | null>();
 /**
  * Caravans 4: the road (road-preferring, like the stockade's) from the town's edge to Scorchwell Redoubt's gateway:
  * from the last tile inside the walls to the first inside the redoubt. Null without the redoubt. Cached per world.
  */
-export function scorchRoute(w: World): [number, number][] | null {
+export function scorchRoute(w: GameWorld): [number, number][] | null {
   if (SCORCH_ROUTES.has(w)) return SCORCH_ROUTES.get(w)!;
   const o = (w.outposts ?? []).find((c) => c.id === SCORCH_ID);
   const r = o ? roadRoute(w, w.idx(o.fx, o.fy + 2)) : null;
@@ -718,7 +721,7 @@ function telegraph(g: Game, cv: Caravan, at: number) {
       const d = g.r.range(2, 4.5);
       const x = Math.floor(ax + 0.5 + Math.cos(ang) * d);
       const y = Math.floor(ay + 0.5 + Math.sin(ang) * d);
-      if (!w.inBounds(x, y) || !w.walkable(x, y) || w.zoneAt(x, y) !== z || !w.reach[w.idx(x, y)] || !wildSpot(g, x + 0.5, y + 0.5)) continue;
+      if (!w.inBounds(x, y) || !w.walkable(x, y) || w.zoneAt(x, y) !== z || !soloMap(w)?.reach[w.idx(x, y)] || !wildSpot(g, x + 0.5, y + 0.5)) continue;
       if (dist(x + 0.5, y + 0.5, cv.x, cv.y) < 2.5 || spots.some(([sx, sy]) => sx === x && sy === y)) continue;
       spots.push([x, y]);
     }
@@ -929,7 +932,7 @@ function axleWave(g: Game, cv: Caravan) {
     const rad = AXLE_RING + (k >= 12 ? 1 : 0);
     const x = Math.floor(cv.x + Math.cos(ang) * rad);
     const y = Math.floor(cv.y + Math.sin(ang) * rad);
-    if (!w.inBounds(x, y) || !w.walkable(x, y) || !w.reach[w.idx(x, y)] || !wildSpot(g, x + 0.5, y + 0.5)) continue;
+    if (!w.inBounds(x, y) || !w.walkable(x, y) || !soloMap(w)?.reach[w.idx(x, y)] || !wildSpot(g, x + 0.5, y + 0.5)) continue;
     if (spots.some(([sx, sy]) => sx === x && sy === y)) continue;
     spots.push([x, y]);
   }

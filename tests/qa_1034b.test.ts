@@ -8,6 +8,7 @@ import { spawnRealm2 } from '../src/game/regionals';
 import { exportSave, importSave, newGame, WORLD_SEED } from '../src/game/save';
 import type { AgentState } from '../src/game/state';
 import { skillPctLabel, skillXpLine } from '../src/ui/skillrow';
+import type { World } from '../src/game/world';
 
 const SEED = 5151;
 const game = () => {
@@ -21,7 +22,7 @@ const walkable = (g: Game) => {
   for (let r = 3; r < 200; r++)
     for (let dx = -r; dx <= r; dx += 3) {
       const x = 400 + dx, y = 400 + r;
-      if (!g.world.solid[g.world.idx(x, y)] && !g.world.safeAt(x, y)) return [x + 0.5, y + 0.5] as const;
+      if (!(g.world as World).solid[g.world.idx(x, y)] && !g.world.safeAt(x, y)) return [x + 0.5, y + 0.5] as const;
     }
   throw new Error('no ground');
 };

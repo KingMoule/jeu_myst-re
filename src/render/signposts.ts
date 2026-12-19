@@ -2,8 +2,9 @@
  * What a signpost at a road fork says when hovered: the way back to town and the way out to the next, harder zone.
  * Pure (world + tile in, text out) so it can be tested without a canvas.
  */
+import type { GameWorld } from '../game/worldlike';
 import { ZONES } from '../data/monsters';
-import { TOWN_X, TOWN_Y, type World } from '../game/world';
+import { TOWN_X, TOWN_Y } from '../game/world';
 import type { WorldLike } from '../game/worldlike';
 
 const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
@@ -26,9 +27,9 @@ export function signpostWays(w: WorldLike, x: number, y: number): [string, strin
 }
 
 // TODO(R1.3): signposts become chunk features of the big world (World.decor is solo-only)
-const signs = new WeakMap<World, Set<number>>();
+const signs = new WeakMap<GameWorld, Set<number>>();
 /** Is there a signpost on tile (x, y)? (A per-world index, built once.) */
-export function signpostAt(w: World, x: number, y: number): boolean {
+export function signpostAt(w: GameWorld, x: number, y: number): boolean {
   let s = signs.get(w);
   if (!s) {
     s = new Set();

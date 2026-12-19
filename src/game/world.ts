@@ -6,7 +6,7 @@ import { TRAP_TIERS } from '../data/trapping';
 import { PLACES, placeZone, type PlaceKind } from '../data/places';
 import { CROFT_NAME, STRUCTS } from '../data/homestead';
 import { OUTPOST_ID, SCORCH_HOUSES, SCORCH_ID } from '../data/outpost';
-import type { Band, WorldLike } from './worldlike';
+import type { Band, GameWorld } from './worldlike';
 
 export const MAP_W = 200;
 export const MAP_H = 200;
@@ -236,12 +236,21 @@ const WORLD_CACHE = new Map<number, World>();
 /** Monsters 5.2: a wild hurler's haunt is open ground this many tiles all round (World.placeOuterNests). */
 export const HURLER_ROOM = 3;
 
+/**
+ * The solo map behind a game world (the solo world, a Hollow Stair floor), or null on a chunked realm (R1.5): the
+ * features built on the solo map's flat arrays and fixed layout (caravan roads, road camps, the croft lane...) guard
+ * with it.
+ */
+export function soloMap(w: GameWorld): World | null {
+  return w instanceof World ? w : null;
+}
+
 /** Each zone's level band (WorldLike.bandAt), shared tuples so the lookup allocates nothing. */
 const ZONE_BANDS: readonly Band[] = ZONES.map((z) => [z.minLevel, z.maxLevel] as const);
 
-/** Today's solo world: the WorldLike reads below, plus the generated lists and flat arrays only solo code uses
- * (TODO(R1.3/R1.4): stations, decor, places, camps... become chunk content of the big world). */
-export class World implements WorldLike {
+/** Today's solo world: the WorldLike reads below, the furniture lists of GameWorld, plus the flat arrays only solo
+ * code uses (reached through `soloMap`). A chunked realm's GameWorld is realm/harness.ts. */
+export class World implements GameWorld {
   tiles = new Uint8Array(MAP_W * MAP_H);
   solid = new Uint8Array(MAP_W * MAP_H);
   zone = new Uint8Array(MAP_W * MAP_H);

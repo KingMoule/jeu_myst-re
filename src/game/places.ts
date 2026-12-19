@@ -1,3 +1,4 @@
+import type { GameWorld } from './worldlike';
 import { RNG } from '../core/rng';
 import { dist, fmtGold } from '../core/util';
 import { BOONS, MAT, RARITY_NAMES, type Rarity } from '../data/items';
@@ -99,7 +100,7 @@ import { makeItem, randomDrop, rollRarity, tierForIlvl } from './loot';
 import { realmDay, ruinSearched, untilNextDay } from './ruins';
 import type { AgentState, GameState } from './state';
 // TODO(R1.9): places get region instance ids in the big world (solo World.places only)
-import type { PlaceSite, World } from './world';
+import type { PlaceSite } from './world';
 import type { MarkerSpot } from './goalmarker';
 import { delveEntrance } from './dungeon';
 import { TRAP_TIER } from '../data/trapping';
@@ -953,8 +954,8 @@ function readOmen(g: Game, site: PlaceSite, om: Omen): PlaceUse {
 
 /** Goal marker spots of an overworld (goalmarker.ts, built once per world): the places by id, the first-tier
  * warrens ('warren') and the Hollow Stair's mouth ('stair'). */
-const SPOTS = new WeakMap<World, MarkerSpot[]>();
-export function markerSpots(w: World): MarkerSpot[] {
+const SPOTS = new WeakMap<GameWorld, MarkerSpot[]>();
+export function markerSpots(w: GameWorld): MarkerSpot[] {
   let spots = SPOTS.get(w);
   if (spots) return spots;
   spots = [];

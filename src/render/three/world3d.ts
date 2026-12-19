@@ -10,7 +10,8 @@
  */
 import * as THREE from 'three';
 // TODO(R1.7): terrain, shore and water fields span the whole solo World; streaming 3D builds them per chunk
-import { MAP_H, MAP_W, T, type Station, type World } from '../../game/world';
+import { MAP_H, MAP_W, T, soloMap, type Station, type World } from '../../game/world';
+import type { GameWorld } from '../../game/worldlike';
 import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
 import { CHUNK, PITCH, TS, VS } from './consts';
 import { voxelGeometry, type VoxelOpts } from './voxel';
@@ -44,11 +45,13 @@ export const torchShadows = (delve: boolean, quality: number) => delve && qualit
 export const emberEvery = (n: number) => (n <= 0 ? Infinity : Math.max(0.06, 0.5 / n));
 
 export interface Host3D {
-  readonly world: World;
+  /** The game's map: solo's World, a Hollow Stair floor, or a chunked realm's (R1.5: drawn without the solo-only
+   * whole-map passes: shore foam, lava pools, grass tufts, falling leaves; R1.7 streams them). */
+  readonly world: GameWorld;
   /** Ground texture of a chunk (tiles + what lies flat under stations). */
   ground(cx: number, cy: number): HTMLCanvasElement;
-  /** The whole map, one pixel per tile in its plain colour: stands in for chunks still loading. */
-  overview?(): HTMLCanvasElement;
+  /** The whole map, one pixel per tile in its plain colour: stands in for chunks still loading (none on a chunked realm). */
+  overview?(): HTMLCanvasElement | undefined;
   /** A station's 2D art, padded (see buildings3d FACADE_PAD_*). */
   facade(st: Station): HTMLCanvasElement;
   look(st: Station): Look;
@@ -682,7 +685,9 @@ export class World3D {
   private town: MergedTown | null = null;
   /** The house fronts' shared texture (buildings3d atlasFronts). */
   private facades: THREE.Texture | null = null;
+  /** The solo map drawn (null on a chunked realm: its whole-map passes are left out), and the game's map it is. */
   private world: World | null = null;
+  private cur: GameWorld | null = null;
   /** Sprite instances by voxel model, gathered through the frame; drawn instanced, or in `mixed` when few. */
   private batches = new Map<THREE.BufferGeometry, Batch>();
   private ghosts: Ghost[] = [];
@@ -947,8 +952,10 @@ export class World3D {
     this.sparks.update(dt);
     if (!delve) this.ambience(dt);
     this.adapt(dt);
-    if (this.host.world !== this.world) this.resetWorld();
-    if (!delve && this.shore?.world !== this.world) this.buildShore();
+    if (this.host.world !== this.cur) this.resetWorld();
+    if (!delve && this.world && this.shore?.world !== this.world) this.buildShore();
+    // a chunked realm's water sheet follows the camera (the solo map's covers the whole map)
+    if (!this.world) this.water.position.set(camX, WATER_Y, camY);
     const cw = this.overlay.width;
     const ch = this.overlay.height;
     if (cw !== this.cw || ch !== this.ch) {
@@ -1286,8 +1293,8 @@ export class World3D {
   ensureTerrain(wx0: number, wy0: number, wx1: number, wy1: number) {
     const cx0 = Math.max(0, Math.floor(wx0 / CHUNK));
     const cy0 = Math.max(0, Math.floor(wy0 / CHUNK));
-    const cx1 = Math.min(Math.ceil(MAP_W / CHUNK) - 1, Math.floor(wx1 / CHUNK));
-    const cy1 = Math.min(Math.ceil(MAP_H / CHUNK) - 1, Math.floor(wy1 / CHUNK));
+    const cx1 = Math.min(Math.ceil(this.host.world.mapW / CHUNK) - 1, Math.floor(wx1 / CHUNK));
+    const cy1 = Math.min(Math.ceil(this.host.world.mapH / CHUNK) - 1, Math.floor(wy1 / CHUNK));
     let built = 0;
     const want: [number, number, number][] = [];
     const mx = (wx0 + wx1) / 2 / CHUNK;
@@ -1419,15 +1426,17 @@ export class World3D {
         m.geometry?.dispose();
       });
     }
-    this.world = this.host.world;
+    this.cur = this.host.world;
+    this.world = soloMap(this.cur);
     this.built = [];
     this.smoke = [];
     this.oaks = null;
     this.ripples.clear();
     const w = this.world;
-    this.pools = lavaPools((x, y) => w.tile(x, y), MAP_W, MAP_H);
+    this.pools = w ? lavaPools((x, y) => w.tile(x, y), MAP_W, MAP_H) : [];
+    if (!w) this.shore = null;
     const objs: THREE.Object3D[] = [];
-    for (const st of this.world.stations) {
+    for (const st of this.cur.stations) {
       const o = buildStation(st, this.host.look(st), this.host.facade(st));
       if (!o) continue;
       this.stations.add(still(o, true));
@@ -1473,8 +1482,10 @@ export class World3D {
     const pos: number[] = [];
     const uv: number[] = [];
     const col: number[] = [];
-    const shade = contactShaders(w);
-    const sh = (x: number, y: number) => (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? 0 : shade[y * MAP_W + x]);
+    const solo = soloMap(w);
+    const shade = solo ? contactShaders(solo) : null;
+    // (a chunked realm: walls and rocks shade from their tiles, R1.3's decor and stations not yet)
+    const sh = (x: number, y: number) => (!shade ? (blockHeight(w.tile(x, y)) >= 0.2 ? 2 : 0) : x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? 0 : shade[y * MAP_W + x]);
     // contact shading of a ground corner: darker where walls, rocks and houses stand around it
     const cao = (x: number, y: number) => cornerShade(sh(x - 1, y - 1) + sh(x, y - 1) + sh(x - 1, y) + sh(x, y));
     const tileAt = (x: number, y: number) => w.tile(x, y);

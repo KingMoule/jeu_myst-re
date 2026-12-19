@@ -8,7 +8,7 @@ import { SNARE_CAP, TRAP_TIERS } from '../src/data/trapping';
 import { countMat, addMat } from '../src/game/inventory';
 import { avgPrice } from '../src/game/market';
 import { snareCatches, snareSlots, snareViews, tendWarren } from '../src/game/trapping';
-import { TOWN_X, TOWN_Y, type Warren } from '../src/game/world';
+import { TOWN_X, TOWN_Y, type Warren, type World } from '../src/game/world';
 
 const SEED = 2207;
 const T0 = 1_800_000_000_000;
@@ -44,7 +44,7 @@ describe('trapping', () => {
 
   it('places reachable warrens in every zone, clear of nodes and stations', () => {
     const g = new Game(newGame('T', SEED), SEED);
-    const w = g.world;
+    const w = g.world as World; // the solo map (its flat arrays)
     for (const t of TRAP_TIERS) expect(tierWarrens(g, t.tier).length).toBeGreaterThanOrEqual(4);
     // beginner warrens near the walls
     expect(w.warrens.some((x) => x.tier === 1 && Math.hypot(x.x - TOWN_X, x.y - TOWN_Y) < 26)).toBe(true);

@@ -8,7 +8,7 @@ import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
-import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
+import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinSearched, untilNextDay } from '../game/ruins';
 import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { crowdRoom, crowdTagged, plainBody } from './crowdlod';
@@ -759,8 +759,8 @@ export class Renderer implements Host3D {
   ground(cx: number, cy: number): HTMLCanvasElement {
     return this.buildChunk(cx, cy, true);
   }
-  overview(): HTMLCanvasElement {
-    return this.minimapBase;
+  overview(): HTMLCanvasElement | undefined {
+    return soloMap(this.g.world) ? this.minimapBase : undefined;
   }
   look(st: Station) {
     return lookOf(st);
@@ -1131,11 +1131,13 @@ export class Renderer implements Host3D {
 
   private buildMinimapBase(): HTMLCanvasElement {
     const c = document.createElement('canvas');
+    const w = soloMap(this.g.world);
+    // (a chunked realm has no whole-map image: its minimap is drawn from the awake tiles, minimapWindow)
+    if (!w) return c;
     c.width = MAP_W;
     c.height = MAP_H;
     const ctx = c.getContext('2d')!;
     const img = ctx.createImageData(MAP_W, MAP_H);
-    const w = this.g.world;
     for (let y = 0; y < MAP_H; y++)
       for (let x = 0; x < MAP_W; x++) {
         const t = w.tile(x, y);

@@ -1,3 +1,4 @@
+import type { GameWorld } from './worldlike';
 import { RNG, hash2 } from '../core/rng';
 import { dist } from '../core/util';
 import { MAT } from '../data/items';
@@ -15,7 +16,7 @@ import type { AgentState } from './state';
 import { TRAVEL_REF, travelRuntime } from './travel';
 import { stallStop } from './croftguests';
 // TODO(R1.3): road camp sites read solo World arrays (tiles, zone, decor); the big world places them per chunk
-import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type World } from './world';
+import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type World, soloMap } from './world';
 
 /**
  * Adventurers × map 2: the roads between the settlements come alive.
@@ -116,7 +117,7 @@ export interface CampSite {
   road: string;
 }
 
-const SITES = new WeakMap<World, CampSite[]>();
+const SITES = new WeakMap<GameWorld, CampSite[]>();
 
 /**
  * The campsites of a world: beside a road (two to four steps off it), on open wild ground (the fire's 3x3 is
@@ -124,9 +125,11 @@ const SITES = new WeakMap<World, CampSite[]>();
  * the croft, the stations, monster camps, haunts (other zones' further still), nodes, warrens, places and landmarks.
  * Deterministic (a hash of the tile and the seed ranks them); built once per world.
  */
-export function campSites(w: World): CampSite[] {
-  let s = SITES.get(w);
-  if (!s) SITES.set(w, (s = findSites(w)));
+export function campSites(gw: GameWorld): CampSite[] {
+  const w = soloMap(gw);
+  if (!w) return [];
+  let s = SITES.get(gw);
+  if (!s) SITES.set(gw, (s = findSites(w)));
   return s;
 }
 
@@ -561,7 +564,7 @@ function scanCamps(g: Game, rt: CampRuntime) {
 }
 
 /** The index of the croft camp (the campsite by the croft lane) in campSites, or -1. */
-export function croftCampSite(w: World): number {
+export function croftCampSite(w: GameWorld): number {
   const sites = campSites(w);
   const i = sites.length - 1;
   return i >= 0 && sites[i].road === CROFT_ROAD ? i : -1;

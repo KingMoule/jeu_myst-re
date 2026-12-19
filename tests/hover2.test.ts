@@ -3,6 +3,7 @@ import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { delveEntrance } from '../src/game/dungeon';
 import { HOVER_CURSOR, HOVER_RGB, newHoverHit, pickHover } from '../src/render/hover';
+import type { World } from '../src/game/world';
 
 const SEED = 4242;
 const fresh = () => {
@@ -28,7 +29,7 @@ describe('hover 2.0: pick and kind', () => {
   it('a live node is gold to gather, a station is friendly, the delve entrance is a door', () => {
     const g = fresh();
     const out = newHoverHit();
-    const n = [...g.world.nodeAt.values()].find((n) => n.charges > 0)!;
+    const n = [...(g.world as World).nodeAt.values()].find((n) => n.charges > 0)!;
     pickHover(g, n.x + 0.5, n.y + 0.5, out);
     expect(out.kind).toBe('gather');
     expect(out.obj).toBe(n);
@@ -55,7 +56,7 @@ describe('hover 2.0: pick and kind', () => {
     for (let y = 5; y < 200 && !found; y++)
       for (let x = 5; x < 200 && !found; x++) {
         const i = g.world.idx(x, y);
-        if (!g.world.walkable(x, y) || g.world.nodeAt.has(i) || g.world.warrenAt?.has(i)) continue;
+        if (!g.world.walkable(x, y) || (g.world as World).nodeAt.has(i) || g.world.warrenAt?.has(i)) continue;
         if (g.world.stations.some((s) => x >= s.bx - 1 && x <= s.bx + s.w && y >= s.by - 1 && y <= s.by + s.h + 1)) continue;
         const [ex, ey] = delveEntrance(g.world);
         if (Math.abs(x - ex) < 3 && Math.abs(y - ey) < 3) continue;

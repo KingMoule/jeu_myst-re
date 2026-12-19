@@ -1,5 +1,6 @@
 // TODO(R1.3): work sites read solo World lists (stations, decor, nodes); the big world has them per chunk
-import { T, type World } from '../game/world';
+import type { GameWorld } from '../game/worldlike';
+import { T } from '../game/world';
 
 /**
  * Stonewright works in the world (docs/design/stonewright.md ticket 5): each work's site rises course by course. The stage
@@ -91,14 +92,14 @@ export interface WorkSite {
   y: number;
 }
 
-const SITES = new WeakMap<World, WorkSite[]>();
+const SITES = new WeakMap<GameWorld, WorkSite[]>();
 
 /**
  * The works' sites in a world (cached per world): the Brindle Waystone on the town road by the Mason's Yard, the Fen
  * Footing at the foot of the Sallowmere Stockade, outside its gate. Placement only looks (no RNG, nothing moves): the
  * nearest open ground to an anchor, off the roads, clear of the houses, the decor and the gather nodes.
  */
-export function workSites(w: World): WorkSite[] {
+export function workSites(w: GameWorld): WorkSite[] {
   let out = SITES.get(w);
   if (out) return out;
   out = [];

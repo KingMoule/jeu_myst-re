@@ -6,6 +6,7 @@ import { RECIPE, RECIPES } from '../src/data/recipes';
 import { SKILL_BY_ID, xpForLevel } from '../src/data/skills';
 import { addMat, countMat } from '../src/game/inventory';
 import { avgPrice } from '../src/game/market';
+import type { World } from '../src/game/world';
 
 /** Seed for the game + sim RNGs so these runs are reproducible. */
 const SEED = 1106;
@@ -35,7 +36,7 @@ describe('herbalism & alchemy', () => {
 
   it('places reachable herb patches in every zone', () => {
     const g = new Game(newGame('T', SEED), SEED);
-    const w = g.world;
+    const w = g.world as World; // the solo map (its flat arrays)
     const herbs = w.nodes.filter((n) => n.def.skill === 'herbalism');
     for (let z = 1; z <= 4; z++) {
       const inZone = herbs.filter((n) => w.zoneAt(n.x, n.y) === z);
