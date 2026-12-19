@@ -136,7 +136,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Leave; one "Party 3/5" chip on phones), profile card "Invite to party" / "Ask to join", ◆ legend (help, Realm list).
     Left for later: role picker, sharing options, end summary toast, invite from the social list / chat name / world
     tap, a "Join a party" guided goal.
-- [ ] Realm 2.0 R1, Map 2.0 (R1.0 done v0.164.0: `RealmConfig`, `WorldLike`, audit in docs/design/r1-audit.md; R1.3+ next; gate at R1.5, see map2's panel): macro layout + lazy deterministic chunks,
+- [ ] Realm 2.0 R1, Map 2.0 (R1.0 done v0.164.0: `RealmConfig`, `WorldLike`, audit in docs/design/r1-audit.md; R1.4+ next; gate at R1.5, see map2's panel): macro layout + lazy deterministic chunks,
   hierarchical pathfinding, chunk loading in the client (3D and 2D), the world map for a big world. Solo unchanged.
   R1.1 is rebuilt geography first (owner direction 2026-12-19: a real world; the land-first plan of realm2/r11-base
   read as a designed grid), in three passes:
@@ -165,6 +165,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     `RealmChunkWorld` (WorldLike over lazy chunks; findPath plain L0 A*, spawners empty until R1.3);
     `scripts/realm2chunk.ts` draws chunks. Warm p95 ~7 ms, cold ~55 ms. Left for R1.3: spawners, crags, warrens,
     nests, camps, rings, ruins, cairns, signposts, beacon and threshold sites, hub buildings, node densities vs solo.
+  - [x] R1.3 v0.185.4 — chunk content (`game/realm/content.ts`, steps 7-16 after R1.2's, each on the chunk's own stream):
+    node rates per tier from the solo world (x1.5 in the frontier lands, none sealed; the family's own herb one tier
+    early), hub stations in the stamps' house blocks (doors) and yard props, signposts at forks and crossings, the
+    beacon sites, the works at crossings, a ring, 2-4 ruins and 3-6 cairns per land at realm-picked anchors (glades),
+    crags in A and D, warrens, camps, spawners by family and level with each land's signature monster, nests, hurlers,
+    the regional elites in each land's deepest district; ids `chunkId*256+n` per list or authored; `spawnersIn`.
+    Densities within 0.87-1.05 of solo's per tier over all 1,024 chunks (`scripts/realm2density.ts`). Terrain bytes
+    unchanged (chunk goldens re-pinned for nodes and pieces). Left: real hub buildings (villages have 0-2 house blocks,
+    most services stand as yard props), guards at the guarded crossings, unique places and pockets (R1.9), camps' kinds
+    by family in camps.ts on the big world (R1.5).
 - [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
   elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
   (This item fell out of the ROADMAP in v0.172.1's R1.1 rewrite; restored with land C.)

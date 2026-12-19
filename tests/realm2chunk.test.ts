@@ -17,24 +17,33 @@ const plan = realm2Plan(SEED);
 const ALL: RegionId[] = REALM2_REGIONS.map((r) => r.id);
 
 /** 16 chunks: hubs (capital, starts), crossings (bridge, ferry, ford, pass, stair), barrier rock, coast, open sea, snow, slag, fen. */
+// R1.3 re-pinned these: its node rates per tier and its content (solid pieces, glades) change the nodes and the solid
+// and decor bytes; the terrain bytes (tiles, look, district) are R1.2's, pinned below.
 const GOLDEN: [number, number, string][] = [
-  [8, 15, 'b54fbee5'],
-  [8, 23, '121023cd'],
-  [26, 15, '986239a6'],
-  [11, 15, 'ca79362c'],
-  [12, 21, 'cabff1cb'],
-  [15, 11, '8085e8ca'],
-  [18, 12, '08002652'],
-  [26, 11, '5fa39836'],
-  [19, 12, '3cce7dbf'],
-  [7, 6, 'dd633e74'],
-  [19, 2, '05720315'],
-  [22, 10, '69f72cf9'],
-  [18, 23, '22747aed'],
+  [8, 15, '8f4cd16b'],
+  [8, 23, 'd93ff295'],
+  [26, 15, '8e1ace49'],
+  [11, 15, '585473fb'],
+  [12, 21, '0df4546e'],
+  [15, 11, 'd1c9d43e'],
+  [18, 12, '90748bc0'],
+  [26, 11, '1d819e8e'],
+  [19, 12, 'd248fd37'],
+  [7, 6, '59ecd017'],
+  [19, 2, '7e51b688'],
+  [22, 10, '9ab2fadc'],
+  [18, 23, '3d7c3fae'],
   [1, 1, '98916dc5'],
-  [24, 24, 'bc7ea41e'],
-  [4, 18, '8487ddf3'],
+  [24, 24, '4615e332'],
+  [4, 18, '02266af6'],
 ];
+/** R1.2's terrain bytes of the same chunks (tiles, look, district), unchanged by R1.3's content. */
+const TERRAIN = ['75917ee5', '356ce84c', 'b5ba7dcd', '2b03987e', 'f7f95b0f', 'bf46d709', 'cc93b9ec', 'c956f0d6', '506f1f55', '1086c869', '59bce63e', 'a286c8bb', '3db5ae87', 'f4eaedc5', '38e51bd5', '604bef43'];
+const terrainHash = (c: RealmChunk) => {
+  let h = 0x811c9dc5;
+  for (const arr of [c.tiles, c.look, c.district]) for (let k = 0; k < arr.length; k++) h = Math.imul(h ^ arr[k], 16777619) >>> 0;
+  return h.toString(16).padStart(8, '0');
+};
 
 describe('realm2 chunks: the chunk pass (R1.2)', () => {
   it('the geography fills a chunk with exactly its tile lookups', () => {
@@ -72,6 +81,7 @@ describe('realm2 chunks: the chunk pass (R1.2)', () => {
     const got = GOLDEN.map(([cx, cy], i) => `${cx},${cy}:${fwd[i]}`);
     const want = GOLDEN.map(([cx, cy, h]) => `${cx},${cy}:${h}`);
     expect(got).toEqual(want);
+    expect(GOLDEN.map(([cx, cy]) => terrainHash(realm2Chunk(plan, cx, cy)))).toEqual(TERRAIN);
   });
 
   it('the border rule: the 2-tile ring of a chunk is the per-tile steps 1-4, so shared edges agree', () => {
@@ -180,7 +190,9 @@ describe('realm2 chunks: the chunk pass (R1.2)', () => {
         const t = c.tiles[j0 * CHUNK + i0];
         if (n.def.skill === 'fishing') expect(t).toBe(T.WATER);
         else expect([T.ROAD, T.BRIDGE, T.FLOOR, T.WATER, T.DEEP, T.WALL, T.LAVA]).not.toContain(t);
-        expect(plan.hubs().some((h) => Math.abs(n.x - h.x) < h.safe && Math.abs(n.y - h.y) < h.safe), `node in a hub ${n.x},${n.y}`).toBe(false);
+        // (R1.3: nodes may grow on the hub's ground outside its wall, as the solo world's starter nodes do)
+        const wallR = (k: string) => (k === 'capital' ? 34 : k === 'outpost' ? 9 : 12) + 3;
+        expect(plan.hubs().some((h) => (n.x - h.x) * (n.x - h.x) + (n.y - h.y) * (n.y - h.y) < wallR(h.kind) * wallR(h.kind)), `node in a hub ${n.x},${n.y}`).toBe(false);
       });
       expect(ids.size).toBe(c.nodes.length);
       for (let k = 0; k < CHUNK * CHUNK; k++) if (c.tiles[k] === T.ROAD || c.tiles[k] === T.BRIDGE) expect(c.decor[k]).toBe(0);
@@ -238,11 +250,15 @@ describe('realm2 chunks: the chunk pass (R1.2)', () => {
     const path = w.findPath(h.x, h.y, tx, ty);
     expect(path, `to ${tx},${ty}`).not.toBeNull();
     for (const [x, y] of path!) expect(w.walkable(x, y)).toBe(true);
-    expect(w.spawnersIn(0, 0, 2048, 2048)).toEqual([]);
+    // R1.3: spawners by rect, out of the chunks' content
+    const sp = w.spawnersIn(h.x - 128, h.y - 128, h.x + 128, h.y + 128);
+    expect(sp.length).toBeGreaterThan(50);
+    for (const s of sp) expect(Math.abs(s.x - h.x) <= 128 && Math.abs(s.y - h.y) <= 128).toBe(true);
+    expect(w.dangerAt(sp[0].x, sp[0].y)).toBeGreaterThanOrEqual(w.bandAt(sp[0].x, sp[0].y)[0]);
   });
 
   it('chunk code uses exact maths only', () => {
-    for (const f of ['src/game/realm/chunk.ts', 'src/game/realm/chunkworld.ts', 'src/game/realm/geo.ts']) {
+    for (const f of ['src/game/realm/chunk.ts', 'src/game/realm/content.ts', 'src/game/realm/chunkworld.ts', 'src/game/realm/geo.ts']) {
       const src = readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
       expect(src, f).not.toMatch(/Math\.(sin|cos|tan|asin|acos|atan2?|hypot|pow|exp|expm1|log\w*|cbrt|random|round)\b/);
       expect(src, f).not.toMatch(/\*\*/);

@@ -1,12 +1,14 @@
 // Realm 2.0, Map 2.0 R1.2 (docs/design/map2.md §5, §8): the read side of the server realm as a `WorldLike`, over lazy
 // generation chunks (chunk.ts). A chunk is made the first time a tile of it is asked for and kept (the server keeps
-// every one: ~20 kB each, ~20 MB for the realm; the client's LRU is R1.6). Its nodes keep their runtime state here.
+// every one: ~20 kB each, ~20 MB for the realm; the client's LRU is R1.6). Its nodes and spawners (R1.3) keep their
+// runtime state here.
 // Not wired into the server runtime yet (R1.4's BigWorld takes this over with the chunk store, portals and the
 // hierarchical pathfinding; R1.5 runs a Game on it behind a dev flag).
 // Exact maths only (the scan in tests/realm2chunk.test.ts covers this file).
 import { T, type GatherNode, type Spawner } from '../world';
 import type { Band, WorldLike } from '../worldlike';
 import { CHUNK, chunkWalkable, realm2Chunk, type RealmChunk } from './chunk';
+import { realm2LevelAt } from './content';
 import { NO_BAND, type RealmPlan } from './plan';
 
 const CN = 32;
@@ -88,10 +90,10 @@ export class RealmChunkWorld implements WorldLike {
     return this.plan.safeAt(x, y);
   }
 
-  /** The middle of the district's band (TODO(R1.3): a level that rises through the district along its roads). */
+  /** The level the ground has in its district's band (R1.3: the level the spawners there take, content.ts). */
   dangerAt(x: number, y: number): number {
     const b = this.bandAt(x, y);
-    return Math.floor((b[0] + b[1]) / 2);
+    return realm2LevelAt(this.seed, b[0], b[1], Math.floor(x), Math.floor(y));
   }
 
   /**
@@ -225,8 +227,15 @@ export class RealmChunkWorld implements WorldLike {
     return out;
   }
 
-  /** TODO(R1.3): spawners by family, band and region are chunk content of R1.3. */
-  spawnersIn(_x0: number, _y0: number, _x1: number, _y1: number): Spawner[] {
-    return [];
+  /** R1.3: the spawners (content.ts: family kinds, nests, hurlers, signature monsters, regional elites) in a rect. */
+  spawnersIn(x0: number, y0: number, x1: number, y1: number): Spawner[] {
+    const out: Spawner[] = [];
+    const c0 = Math.max(0, Math.floor(x0 / CHUNK));
+    const c1 = Math.min(CN - 1, Math.floor((x1 - 1) / CHUNK));
+    const d0 = Math.max(0, Math.floor(y0 / CHUNK));
+    const d1 = Math.min(CN - 1, Math.floor((y1 - 1) / CHUNK));
+    for (let cy = d0; cy <= d1; cy++)
+      for (let cx = c0; cx <= c1; cx++) for (const s of this.chunk(cx, cy).spawners) if (s.x >= x0 && s.x < x1 && s.y >= y0 && s.y < y1) out.push(s);
+    return out;
   }
 }

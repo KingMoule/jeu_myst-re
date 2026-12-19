@@ -2584,3 +2584,27 @@
   realm state, cold or warm, the border rule and shared-edge portals, every route walkable end to end (~35k samples,
   no corner cut; only the ferry's open water), node ids and ground, budget, the WorldLike adapter, exact maths.
   `npx vite-node scripts/realm2chunk.ts <cx> <cy> [--block n] [--hub id]` draws chunks. Simhash unchanged.
+
+## v0.185.4 — 2026-12-19 — Realm 2.0 R1.3: chunk content, what stands and lives on the organic map (world-builder)
+- `src/game/realm/content.ts` `placeContent`, steps 7-16 after R1.2's (each on the chunk's own stream, 2+ tiles inside
+  the border, on ground step 5 reached): 7 hub stations (the stamp's house blocks get the hub's services, each with a
+  door; board, watchfire, well, ferry, field, croft and the rest stand in the yard), 8 signposts at every crossing and
+  fork of the route graph, the 9 beacon sites (a brazier in a clearing), the works at their crossings, 9 per land a
+  stone ring, 2-4 ruins, 3-6 cairns at anchors the realm picks once (glades cleared, pieces only where they cut no
+  path), 10 crags (fieldstone in A, fenslate in D), 11 warrens, 12 camps, 13 spawners (the family's kinds by a level
+  that wanders through the district's band, levelOffset against the land's band floor; 30% of them the land's
+  signature monster where its band fits, never in a start district), 14 nests, 15 hurlers, 16 the regional elites in
+  each land's deepest district (band top + 2).
+- Step 6 retuned: nodes per 100 walkable tiles = the solo world's per tier, x1.5 in the frontier lands, none in the
+  sealed land; fishing by the reached shore; a family's own herb one tier early (10% of herbs). Densities are drawn
+  per district in each chunk, candidates filtered first, so ground a kind cannot take sends its share elsewhere.
+- Densities over all 1,024 chunks against the solo world (live in tests): x0.87-1.05 per tier for nodes, spawners,
+  nests, hurlers, warrens and camps; frontier nodes x0.98-1.01 of 1.5x. Every anchor placed (12 rings, 9 beacons...).
+- Ids: nodes, spawners, warrens, camps `chunkId*256+n` per list; sites authored (`brindlehollow_forge`,
+  `sign_<node>`, beacon and work ids) or per land (`A_ring_1`); elites by kind id. `RealmChunkWorld.spawnersIn`,
+  `dangerAt` (the spawners' level). Terrain bytes (tiles, look, district) unchanged and pinned; R1.2's chunk goldens
+  re-pinned (node rates, solid pieces, glades). Warm chunk p95 ~10 ms (budget 15).
+- `tests/realm2content.test.ts` (6): densities, reachability from a portal or road, pieces never hem a tile, stable
+  and unique ids, every anchor, levels and signature bands, the pathfinder to the capital's stations, the elites and
+  the rings, order and state independence, content goldens. `scripts/realm2density.ts`; `realm2chunk.ts` draws the
+  content. Simhash unchanged (ce08a424).

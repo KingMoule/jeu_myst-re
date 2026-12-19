@@ -1,7 +1,11 @@
 // Dev-only: draw Realm 2.0 generation chunks (R1.2, game/realm/chunk.ts) to a PNG with the game's tile colours (the
 // renderer's TILE_COLORS, copied: the renderer needs a DOM), a little per-tile shade, decor as dots (trees and pines
 // green, rocks grey, reeds straw, dead trees brown, snow pines pale, flowers and crystals bright), gathering nodes as
-// rimmed squares (logging green, mining orange, herbs pink, fishing cyan) and faint chunk borders. Prints timings.
+// rimmed squares (logging green, mining orange, herbs pink, fishing cyan, crags pale grey) and faint chunk borders.
+// R1.3 content on top: spawners as dots (common red, signature magenta, nest orange, hurler brown, elite a gold ring),
+// warrens brown diamonds, camps red rings, hub stations blue outlines with a door, props light blue, signposts white
+// crosses, beacons yellow rings, works and thresholds cyan rings, ring stones violet, ruin pillars tan, cairns grey.
+// Prints timings and the content counts.
 //      npx vite-node scripts/realm2chunk.ts <cx> <cy> [--block n] [--px k] [--hub id] [out.png]
 //   --block n: n x n chunks centred on (cx, cy) (default 1); --hub id: the 3 x 3 block round a hub (cx, cy ignored);
 //   --px k: pixels per tile (default 6 for one chunk, 3 for a block). Default out: shots/r12_chunk_<cx>_<cy>[_<n>].png
@@ -45,6 +49,7 @@ const NODE_COL: Record<string, [number, number, number]> = {
   mining: [240, 150, 50],
   herbalism: [240, 110, 200],
   fishing: [80, 230, 240],
+  stonewright: [215, 215, 225],
 };
 
 function writePng(out: string, img: Uint8Array, W: number, H: number): void {
@@ -168,6 +173,69 @@ for (const c of chunks) {
         put(ox + i * K + px, oy + j * K + py, rim ? [20, 20, 20] : col);
       }
   }
+  // R1.3 content
+  const at = (x: number, y: number) => [ox + (x - c.cx * CHUNK) * K + (K >> 1), oy + (y - c.cy * CHUNK) * K + (K >> 1)];
+  const disc = (x: number, y: number, r: number, col: readonly number[], rimCol?: readonly number[]) => {
+    const [mx, my] = at(x, y);
+    for (let dy = -r - 1; dy <= r + 1; dy++)
+      for (let dx = -r - 1; dx <= r + 1; dx++) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= r * r) put(mx + dx, my + dy, col);
+        else if (rimCol && d2 <= (r + 1) * (r + 1)) put(mx + dx, my + dy, rimCol);
+      }
+  };
+  const ring = (x: number, y: number, r: number, col: readonly number[]) => {
+    const [mx, my] = at(x, y);
+    for (let dy = -r - 1; dy <= r + 1; dy++)
+      for (let dx = -r - 1; dx <= r + 1; dx++) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= (r - 1) * (r - 1) && d2 <= r * r + r) put(mx + dx, my + dy, col);
+      }
+  };
+  const cross = (x: number, y: number, r: number, col: readonly number[]) => {
+    const [mx, my] = at(x, y);
+    for (let d = -r; d <= r; d++) {
+      for (const w of [-1, 0, 1]) {
+        put(mx + d, my + w, w ? [10, 10, 10] : col);
+        put(mx + w, my + d, w ? [10, 10, 10] : col);
+      }
+    }
+    for (let d = -r + 1; d <= r - 1; d++) (put(mx + d, my, col), put(mx, my + d, col));
+  };
+  const SPAWN_COL: Record<string, number[]> = { common: [230, 50, 50], signature: [240, 60, 230], nest: [255, 150, 30], hurler: [150, 80, 40], elite: [255, 210, 40] };
+  for (const s of c.sites) {
+    if (s.rect) {
+      const [bx, by, w, h] = s.rect;
+      for (let y = by - 0; y < by + h; y++)
+        for (let x = bx; x < bx + w; x++) {
+          const [mx, my] = at(x, y);
+          for (let py = -(K >> 1); py < K - (K >> 1); py++)
+            for (let px = -(K >> 1); px < K - (K >> 1); px++) {
+              const edge = (x === bx && px === -(K >> 1)) || (x === bx + w - 1 && px === K - (K >> 1) - 1) || (y === by && py === -(K >> 1)) || (y === by + h - 1 && py === K - (K >> 1) - 1);
+              put(mx + px, my + py, edge ? [40, 90, 220] : [70, 110, 170]);
+            }
+        }
+      disc(s.x, s.y, Math.max(1, K >> 1), [90, 160, 255], [10, 10, 40]);
+    } else if (s.kind === 'prop' || s.kind === 'donation') disc(s.x, s.y, Math.max(1, K >> 1), [160, 210, 255], [10, 10, 40]);
+    else if (s.kind === 'signpost') cross(s.x, s.y, K + 1, [255, 255, 255]);
+    else if (s.kind === 'beacon') (ring(s.x, s.y, K * 3, [255, 230, 60]), disc(s.x, s.y, K >> 1, [255, 200, 40]));
+    else if (s.kind === 'threshold' || s.kind === 'work') (ring(s.x, s.y, K * 3, [60, 230, 240]), cross(s.x, s.y, K, [60, 230, 240]));
+    else {
+      const col = s.kind === 'ring' ? [170, 110, 230] : s.kind === 'ruin' ? [210, 180, 130] : [190, 190, 190];
+      ring(s.x, s.y, K * 5, col);
+      for (const [px, py] of s.pieces ?? []) disc(px, py, Math.max(1, K >> 1), col, [20, 20, 20]);
+    }
+  }
+  for (const w of c.warrens) {
+    const [mx, my] = at(w.x, w.y);
+    const r = K;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dy) <= r) put(mx + dx, my + dy, Math.abs(dx) + Math.abs(dy) === r ? [20, 20, 20] : [150, 100, 50]);
+  }
+  for (const cp of c.camps) (ring(cp.x, cp.y, K * 3, [240, 40, 40]), ring(cp.x, cp.y, K * 3 - 2, [240, 40, 40]));
+  for (const sp of c.spawners) {
+    if (sp.kind === 'elite') (ring(sp.x, sp.y, K * 4, [255, 210, 40]), ring(sp.x, sp.y, K * 4 - 2, [255, 210, 40]));
+    disc(sp.x, sp.y, Math.max(1, (K >> 1) + (sp.kind === 'elite' ? 2 : 0)), SPAWN_COL[sp.kind], [15, 15, 15]);
+  }
   // faint chunk border
   for (let p = 0; p < CHUNK * K; p++) {
     for (const [px, py] of [[ox + p, oy], [ox, oy + p]]) {
@@ -179,4 +247,12 @@ for (const c of chunks) {
   }
 }
 writePng(out, img, W, W);
+const count = (f: (c: RealmChunk) => number) => chunks.reduce((a, c) => a + f(c), 0);
+const kinds = (k: string) => count((c) => c.spawners.filter((s) => s.kind === k).length);
+const sk = (k: string) => count((c) => c.sites.filter((s) => s.kind === k).length);
+console.log(
+  `content: ${count((c) => c.nodes.length)} nodes, spawners ${kinds('common')} common, ${kinds('signature')} signature, ${kinds('nest')} nests, ${kinds('hurler')} hurlers, ${kinds('elite')} elites; ` +
+    `${count((c) => c.warrens.length)} warrens, ${count((c) => c.camps.length)} camps; sites: ${['station', 'prop', 'donation', 'signpost', 'beacon', 'threshold', 'work', 'ring', 'ruin', 'cairn'].map((k) => `${sk(k)} ${k}`).join(', ')}`,
+);
+for (const c of chunks) for (const s of c.spawners) if (s.kind === 'elite' || s.kind === 'signature') console.log(`  ${s.kind} ${s.def.id} Lv ${s.level} at ${s.x},${s.y}`);
 console.log(`wrote ${out} (${W}x${W}): chunks ${c0x}..${c0x + n - 1}, ${c0y}..${c0y + n - 1}; regions ${[...new Set(chunks.flatMap((c) => [plan.regionAt(c.cx * 64 + 32, c.cy * 64 + 32)]))].map((r) => plan.regionName(r)).join(', ')}`);
