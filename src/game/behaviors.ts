@@ -77,7 +77,7 @@ import { T } from './world';
  * - surge (Realm 2.0, land C: Old Clatterjack; any land's wave-caller): SURGE_FIRST into a fight and every SURGE_CD
  *   after, it braces and drums for SURGE_WIND while a band of ground lights up from its quarry's side (SURGE_BACK
  *   before it to SURGE_PAST beyond, SURGE_HALF to either side), then a wave rolls down the band at SURGE_SPEED,
- *   striking everyone in it once (SURGE_MUL of a blow), but it breaks round its maker: the lee behind it (surgeLee to
+ *   striking everyone in it once (SURGE_MUL of a blow; SURGE_FIRST_MUL for the first wave of a fight), but it breaks round its maker: the lee behind it (surgeLee to
  *   either side, SURGE_LEE_LEN deep) stays dry. It holds still, no swing, until the water is spent. Every
  *   SURGE_WASH_EVERY-th wave the backwash rolls back the other way SURGE_WASH_GAP later (its lee is on the near side:
  *   change sides). Shelter in the lee, or get clear to the side.
@@ -314,6 +314,8 @@ export const SURGE_HALF = 3.5;
 export const SURGE_LEE_LEN = 3;
 export const surgeLee = (m: Monster) => 0.45 + 0.4 * m.size;
 export const SURGE_MUL = 1.5;
+/** The first wave of a fight is gentler (a lesson before the full blow). */
+export const SURGE_FIRST_MUL = 1.3;
 /** Every SURGE_WASH_EVERY-th wave washes back the other way, SURGE_WASH_GAP after the first is spent. */
 export const SURGE_WASH_EVERY = 3;
 export const SURGE_WASH_GAP = 0.6;
@@ -2127,7 +2129,7 @@ function rollWave(g: Game, m: Monster, W: Wave) {
     const [a, l] = waveFrame(W, x, y);
     return a >= a0 && a <= a1 && Math.abs(l) <= W.half && !inLee(W, x, y) && !g.world.safeAt(x, y);
   });
-  const dmg = m.dmg * SURGE_MUL;
+  const dmg = m.dmg * (m.surges === 1 && !W.wash ? SURGE_FIRST_MUL : SURGE_MUL);
   let struck = false;
   for (const ref of hit) {
     if (W.hit.includes(ref)) continue;

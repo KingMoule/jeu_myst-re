@@ -164,8 +164,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     0.8 s later) and Old Clatterjack (`old_clatterjack`, tide crab, regional elite Lv 14, behaviour `surge`: drums 1.6 s
     while a 7-wide band lights from his quarry's side, then a wave rolls through, 1.5x, except in the dry lee behind
     his shell or clear to the side; every third wave the backwash rolls back 0.6 s after: change sides). Left: C's
-    new material for a recipe line, map2 §2.12's C row and BEHAVIOR_HINTS wording (narrative designer), a
-    technical-artist pass on the two models (a foam crest on the wave in 3D).
+    new material for a recipe line, the hint wording and a lore line for why the crab's drumming raises a wave on
+    the heath (narrative designer), a technical-artist pass on the two models with a 3D foam crest on the wave
+    front. Critic fixes: the first wave of a fight hits 1.3x (repeats 1.5x), the echo spokes wear bright dashes, the
+    backwash's band starts empty.
+- [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
+  lighting and the frontier; the economy across hubs (distance-priced factors, hub-bound orders, the haul-margin diag);
+  residents and escorts (with population2 N7 and R2.5).
+- [ ] technical-artist: the threshold haze over unwoven lands and the beacon chain on the world map (after R1.8).
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
   density test, budget tests at 16,000 adventurers.
 - [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a

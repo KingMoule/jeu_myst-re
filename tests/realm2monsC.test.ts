@@ -8,6 +8,7 @@ import {
   SPINE_N,
   SPINE_SPEED,
   SURGE_CD,
+  SURGE_FIRST_MUL,
   SURGE_FIRST,
   SURGE_HALF,
   SURGE_LEE_LEN,
@@ -15,6 +16,7 @@ import {
   SURGE_PAST,
   SURGE_SPEED,
   SURGE_WASH_EVERY,
+  SURGE_WASH_GAP,
   SURGE_WIND,
   VOLLEY_CD,
   VOLLEY_ECHO,
@@ -397,7 +399,9 @@ describe('Realm 2.0: Old Clatterjack drums up the Breaker', () => {
     until(g, () => m.surge === undefined, SURGE_WIND * 0.2 + (W.to - W.from) / SURGE_SPEED + 0.2, 0.02, hold);
     expect(log.length).toBe(1);
     expect(log[0].ref).toBe('player');
-    expect(log[0].dmg).toBeCloseTo(m.dmg * SURGE_MUL, 5);
+    // the first wave of a fight is the gentler one
+    expect(log[0].dmg).toBeCloseTo(m.dmg * SURGE_FIRST_MUL, 5);
+    expect(SURGE_FIRST_MUL).toBeLessThan(SURGE_MUL);
     expect(log[0].at - lit).toBeGreaterThanOrEqual(SURGE_WIND - 1e-6);
     // he stood braced the whole time
     expect([m.x, m.y]).toEqual(at);
@@ -444,6 +448,11 @@ describe('Realm 2.0: Old Clatterjack drums up the Breaker', () => {
       const first = pin(g, m.x - 1, m.y);
       until(g, () => m.surge === B, SURGE_WIND + 3, 0.02, first);
       expect(m.surge!.wash).toBe(true);
+      // the backwash's band starts empty and gathers over its own wait
+      expect(surgeFill(g.now, m)).toBeLessThan(0.1);
+      tick(g, SURGE_WASH_GAP * 0.5, 0.02, first);
+      expect(surgeFill(g.now, m)).toBeGreaterThan(0.3);
+      expect(surgeFill(g.now, m)).toBeLessThan(0.7);
       expect(posed(m, g.now, 0)).toBe(2);
       until(g, () => m.surge === undefined, 4, 0.02, spot2 ? pin(g, spot2(m)[0], spot2(m)[1]) : first);
       return log;
@@ -451,6 +460,8 @@ describe('Realm 2.0: Old Clatterjack drums up the Breaker', () => {
     // stay put in the first lee: the backwash catches you
     const stay = third(null);
     expect(stay.length).toBe(1);
+    // repeats hit full: the backwash of a third wave
+    expect(stay[0].dmg).toBeCloseTo(stay[0].m.dmg * SURGE_MUL, 5);
     // change sides as soon as the first wave is spent: dry both times
     expect(third((m) => [m.x + 1, m.y]).length).toBe(0);
   });

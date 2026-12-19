@@ -2393,3 +2393,6 @@
   third volley under 40%; a wave 30% of a bare Lv 14 fighter (the backwash too if you stay put).
 - tests/realm2monsC.test.ts (15); tests/realm2mons.test.ts reads land A's kinds by region now. Solo spawner hashes pinned
   unchanged; simhash unchanged. Shots: 3D, classic 2D and phone, both mid-telegraph and mid-flight; no page errors.
+- Critic fixes (ARPG critic SHIP WITH FIXES, QA): the first wave of a fight hits 1.3x (`SURGE_FIRST_MUL`), repeats
+  1.5x; the echo spokes keep bright, thick dashes down their middle while dim (they read over a wave's band); the
+  backwash's band fills over its own 0.6 s wait, starting empty.

@@ -13,6 +13,7 @@ import {
   RALLY_WIND,
   SPINE_HALF,
   SURGE_LEE_LEN,
+  SURGE_WASH_GAP,
   SURGE_WIND,
   volleyWindup,
   callBreak,
@@ -153,11 +154,14 @@ export function echoFill(now: number, m: Monster): number {
   return Math.max(0, Math.min(1, (now - V.off) / Math.max(1e-3, V.echoOff - V.off)));
 }
 
-/** How far a surger's drumming has gathered its wave (0 .. 1 it rolls), 1 while it rolls (land C). */
+/**
+ * How far a surger's drumming has gathered its wave (0 .. 1 it rolls), 1 while it rolls (land C). A backwash gathers
+ * over its own wait (SURGE_WASH_GAP), so its band starts empty once the first wave is spent.
+ */
 export function surgeFill(now: number, m: Monster): number {
   const W = m.surge;
   if (!W) return 0;
-  return Math.max(0, Math.min(1, 1 - (W.off - now) / SURGE_WIND));
+  return Math.max(0, Math.min(1, 1 - (W.off - now) / (W.wash ? SURGE_WASH_GAP : SURGE_WIND)));
 }
 
 /** A wave's water and its foam; the lee its maker keeps dry (a calm green: the answer is to step in, not out). */
@@ -366,7 +370,12 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
     // land C: a volleyer's spokes (its echo set dim until its turn), a surger's wave (and the backwash to come)
     const V = m.volley;
     if (V) {
-      if (V.echo) for (const L of V.echo) drawLane(ctx, s, t, echoFill(now, m), L, host, SPINE_HALF, now < V.off ? ECHO_DIM : 1);
+      if (V.echo)
+        for (const L of V.echo) {
+          drawLane(ctx, s, t, echoFill(now, m), L, host, SPINE_HALF, now < V.off ? ECHO_DIM : 1);
+          // (the dim set keeps bright, thick dashes down its middle: it reads even over a wave's band)
+          if (now < V.off) drawEchoDash(ctx, s, t, L, host);
+        }
       for (const L of V.spokes) {
         drawLane(ctx, s, t, volleyFill(now, m), L, host, SPINE_HALF);
         if (now < V.off) drawSpine(ctx, s, volleyFill(now, m), L, host);
@@ -926,4 +935,22 @@ function drawSpine(ctx: CanvasRenderingContext2D, s: number, fill: number, L: La
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
+}
+
+/** An echo spoke still waiting its turn (land C): bright, thick dashes down its middle, marching outward. */
+function drawEchoDash(ctx: CanvasRenderingContext2D, s: number, t: number, L: Lane, host: GroundHost) {
+  const ex = L.x0 + L.ux * L.len;
+  const ey = L.y0 + L.uy * L.len;
+  if (!host.inView(L.x0, L.y0) && !host.inView(ex, ey)) return;
+  const [x1, y1] = host.toScreen(L.x0 + L.ux * 0.3, L.y0 + L.uy * 0.3);
+  const [x2, y2] = host.toScreen(ex, ey);
+  ctx.strokeStyle = rgba(MARK_RIM, 0.9);
+  ctx.lineWidth = Math.max(2.5, s * 0.12);
+  ctx.setLineDash([Math.max(4, s * 0.28), Math.max(3, s * 0.2)]);
+  ctx.lineDashOffset = -t * s * 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
