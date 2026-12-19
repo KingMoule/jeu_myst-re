@@ -91,5 +91,44 @@ export interface GameWorld extends WorldLike {
    * A chunked realm only: keep the chunks round (x, y) awake (called by `Game` every tick). Returns the spawners
    * that just woke (to fill) and those that fell asleep (their monsters leave), or null when nothing changed.
    */
-  follow?(x: number, y: number, perTick?: number): { woke: number[]; slept: number[] } | null;
+  follow?(x: number, y: number, perTick?: number): { woke: number[]; slept: number[]; campsSlept?: number[] } | null;
+  /** A chunked realm only: the camps of the awake chunks (camps.ts fills and keeps only these; `camps` holds them all). */
+  awakeCamps?(): readonly Camp[];
+  /** A chunked realm only (dev): the road guide, its signposts and goal pin (realm/guide.ts). */
+  readonly guide?: RealmGuide;
+}
+
+/** A signpost of a chunked realm: where it stands and what it says (its place, then the hubs each way, with bands). */
+export interface GuideSign {
+  id: string;
+  x: number;
+  y: number;
+  title: string;
+  lines: readonly string[];
+}
+
+/** The dev goal pin of a chunked realm: a target hub, where to aim along the road, and how far it is by road. */
+export interface GuidePin {
+  hub: string;
+  name: string;
+  band: Band;
+  /** The hub's middle. */
+  x: number;
+  y: number;
+  /** A point a little way ahead along the road (the arrow's aim). */
+  aimX: number;
+  aimY: number;
+  /** Tiles left by road (L2 from the nearest road node, plus the walk to the road). */
+  dist: number;
+  /** In the hub's yard. */
+  arrived: boolean;
+}
+
+/** A chunked realm's road guide (dev): the awake signposts and the goal pin, refreshed by `update`. */
+export interface RealmGuide {
+  readonly signs: readonly GuideSign[];
+  readonly pin: GuidePin | null;
+  /** Point the pin at another hub (by id); false if there is none, or no open road to it. */
+  setTarget(hub: string | null): boolean;
+  update(px: number, py: number, now: number): void;
 }

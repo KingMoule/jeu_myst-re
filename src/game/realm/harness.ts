@@ -3,7 +3,10 @@
 // The furniture lists come from the awake chunks round the player (`follow`, called by Game every tick): their nodes,
 // their spawners (R1.3's kinds and levels; copies with session-stable indices, since monsters keep their spawner's
 // index), their decor and the hubs' stations. What the solo map alone has (the croft, the outposts, places, rings,
-// ruins, warrens, camps) stays empty until R1.9 brings them in, so the solo features built on them find nothing here.
+// ruins, warrens) stays empty until R1.9 brings them in, so the solo features built on them find nothing here.
+// The gate walk (map2 §10 "Gate"): R1.3's monster camps run through camps.ts (copies with session-stable indices, like
+// the spawners: `awakeCamps` are the ones it fills and keeps; a sleeping chunk's camp empties and comes back full), its
+// signposts stand as decor and speak through the road guide (guide.ts), which also holds the dev goal pin.
 // The browser loads this module lazily (main.ts), so the solo bundle never carries the realm2 code.
 // The save is in memory only (`memoryOnly`, save.ts): the harness never writes the player's solo save.
 import type { RNG } from '../../core/rng';
@@ -11,10 +14,11 @@ import { registerGameWorld, type RealmConfig } from '../realm';
 import { memoryOnly, newGame } from '../save';
 import type { GameState } from '../state';
 import type { Camp, CroftSite, Decor, GatherNode, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from '../world';
-import type { Band, GameWorld } from '../worldlike';
+import type { Band, GameWorld, GuideSign } from '../worldlike';
 import { BigWorld, realm2Realm } from './bigworld';
 import { CHUNK, DECOR_KINDS } from './chunk';
 import { CN } from './chunkstore';
+import { Guide } from './guide';
 import { RealmPlan, realm2Plan } from './plan';
 
 /** The hub the harness starts at (map2 §7: the capital). */
@@ -44,6 +48,8 @@ const STATION_OF: Record<string, readonly [Station['id'], string]> = {
 export interface WakeChange {
   woke: number[];
   slept: number[];
+  /** Camp indices (into `camps`) whose chunk fell asleep: their members leave (camps.ts sleepCamps). */
+  campsSlept: number[];
 }
 
 export class RealmGameWorld implements GameWorld {
@@ -67,8 +73,15 @@ export class RealmGameWorld implements GameWorld {
   readonly outpostRoads: number[] = [];
   readonly startAt: { x: number; y: number; where: string };
   layoutRev = 0;
+  /** The road guide (dev): signposts of the awake chunks and the goal pin. */
+  readonly guide: Guide;
   /** The awake chunks (ids), and the spawner indices each holds. */
   private readonly awakeNow = new Map<number, number[]>();
+  /** The camp indices (into `camps`) each awake chunk holds, and the awake camps in chunk order. */
+  private readonly awakeCampsOf = new Map<number, number[]>();
+  private awakeCampList: Camp[] = [];
+  /** A realm camp's id (chunk * 256 + n) -> its index in `camps`. */
+  private readonly campIndex = new Map<number, number>();
   /** A realm spawner's id (chunk * 256 + n) -> its index in `spawners`. */
   private readonly spawnerIndex = new Map<number, number>();
   private readonly stationSites = new Set<string>();
@@ -94,6 +107,7 @@ export class RealmGameWorld implements GameWorld {
           break ring;
         }
     this.startAt = { x: at[0] + 0.5, y: at[1] + 0.5, where: hub.name };
+    this.guide = new Guide(big, start);
   }
 
   // ------------------------------------------------------------------ WorldLike (the big world's)
@@ -171,6 +185,10 @@ export class RealmGameWorld implements GameWorld {
     }
     return null;
   }
+  /** The camps of the awake chunks (camps.ts fills and respawns only these). */
+  awakeCamps(): readonly Camp[] {
+    return this.awakeCampList;
+  }
   station(id: Station['id']): Station {
     return this.stations.find((s) => s.id === id)!;
   }
@@ -237,9 +255,11 @@ export class RealmGameWorld implements GameWorld {
     if (same) for (const id of next) if (!this.awakeNow.has(id)) same = false;
     if (same) return null;
     store.setAwake(next);
-    const change: WakeChange = { woke: [], slept: [] };
+    const change: WakeChange = { woke: [], slept: [], campsSlept: [] };
     for (const [id, list] of this.awakeNow) {
       if (nextSet.has(id)) continue;
+      for (const k of this.awakeCampsOf.get(id) ?? []) change.campsSlept.push(k);
+      this.awakeCampsOf.delete(id);
       for (const k of list) {
         const s = this.spawners[k];
         s.alive = 0;
@@ -266,6 +286,17 @@ export class RealmGameWorld implements GameWorld {
         change.woke.push(k);
       }
       this.awakeNow.set(id, list);
+      const camps: number[] = [];
+      for (const rc of rec.camps) {
+        let k = this.campIndex.get(rc.i);
+        if (k === undefined) {
+          k = this.camps.length;
+          this.campIndex.set(rc.i, k);
+          this.camps.push({ i: k, x: rc.x, y: rc.y, zone: rc.zone, level: rc.level });
+        }
+        camps.push(k);
+      }
+      this.awakeCampsOf.set(id, camps);
       for (const s of rec.sites) {
         const st = s.kind === 'station' && s.rect && s.ref ? STATION_OF[s.ref] : undefined;
         if (!st || this.stationSites.has(s.id)) continue;
@@ -274,12 +305,21 @@ export class RealmGameWorld implements GameWorld {
         this.stations.push({ id: st[0], name: st[1], x: s.x, y: s.y, bx, by, w, h });
       }
     }
-    // the nodes and decor of the awake chunks, chunk by chunk (in id order: the same lists whatever the walk)
+    // the nodes, decor, camps and signposts of the awake chunks, chunk by chunk (in id order: the same lists whatever
+    // the walk)
     this.nodes.length = 0;
     this.decor.length = 0;
+    this.awakeCampList = [];
+    const signs: GuideSign[] = [];
     for (const id of [...this.awakeNow.keys()].sort((a, b) => a - b)) {
       const rec = store.rec(id);
       for (const n of store.nodes(rec)) this.nodes.push(n);
+      for (const k of this.awakeCampsOf.get(id) ?? []) this.awakeCampList.push(this.camps[k]);
+      for (const s of rec.sites)
+        if (s.kind === 'signpost') {
+          signs.push(this.guide.sign(s));
+          this.decor.push({ x: s.x, y: s.y, kind: 'signpost' });
+        }
       const ox = rec.cx * CHUNK;
       const oy = rec.cy * CHUNK;
       for (let k = 0; k < CHUNK * CHUNK; k++) {
@@ -287,6 +327,7 @@ export class RealmGameWorld implements GameWorld {
         if (d) this.decor.push({ x: ox + (k & (CHUNK - 1)), y: oy + ((k / CHUNK) | 0), kind: DECOR_KINDS[d] as Decor['kind'] });
       }
     }
+    this.guide.signs = signs;
     this.layoutRev++;
     return change;
   }

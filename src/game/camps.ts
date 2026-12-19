@@ -62,9 +62,30 @@ const RUNTIME = new WeakMap<Game, CampRuntime>();
 /**
  * The overworld's camps (none while the world is a Hollow Stair floor, whose World has no camps). The overworld's
  * upkeep runs while the player is below (world swapped in, g.delve still set): camps keep respawning then.
+ * A chunked realm (the R1 gate walk): only the camps of its awake chunks (`world.camps` holds every one met, by index).
  */
-function camps(g: Game): Camp[] {
-  return g.world.camps ?? [];
+function camps(g: Game): readonly Camp[] {
+  return g.world.awakeCamps?.() ?? g.world.camps ?? [];
+}
+
+/** The name of the ground a camp holds, for the announcements (a chunked realm: its land, else the solo zone). */
+const campWhere = (g: Game, c: Camp): string => g.world.placeName?.(c.x, c.y) ?? ZONES[c.zone].name;
+
+/**
+ * A chunked realm: these camps' chunks fell asleep. Their members leave (no rewards: nobody saw them go) and the camp
+ * is no longer held; it fills again, whole, when its chunk wakes (a cleared one keeps its timer).
+ */
+export function sleepCamps(g: Game, ids: readonly number[]) {
+  const rt = RUNTIME.get(g);
+  if (!rt) return;
+  let gone = false;
+  for (const i of ids) {
+    const l = rt.live.get(i);
+    if (!l) continue;
+    for (const m of l.members) if (!m.dead) (m.dead = true), (gone = true);
+    rt.live.delete(i);
+  }
+  if (gone) g.monsters = g.monsters.filter((m) => !m.dead);
 }
 
 export function campRuntime(g: Game): CampRuntime {
@@ -259,7 +280,7 @@ export function campCall(g: Game, a: AgentState): boolean {
     }
   }
   const k = campKind(c);
-  agentSay(g, a, CAMP_LINES.call, { camp: k.name, zone: ZONES[c.zone].name, leader: k.leaderName });
+  agentSay(g, a, CAMP_LINES.call, { camp: k.name, zone: campWhere(g, c), leader: k.leaderName });
   return true;
 }
 
@@ -289,7 +310,7 @@ function clearCamp(g: Game, i: number, l: CampLive) {
   const total = [...l.credit.values()].reduce((s, v) => s + v, 0) || 1;
   const winners = [...l.credit.entries()].filter(([, v]) => v / total >= MIN_SHARE).sort((a, b) => b[1] - a[1]);
   const nameOf = (id: Ref) => (id === 'player' ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
-  const zn = ZONES[c.zone].name;
+  const zn = campWhere(g, c);
   const lead = l.members.find((m) => m.leader) ?? l.members[0];
   const fallen = lead?.elite ? `${lead.name}, the elite ${k.leaderName},` : k.leaderName;
   if (!g.sim.isQuiet) g.say('', `The ${k.name} in ${zn} has been cleared${winners.length ? ` by ${winners.slice(0, 3).map(([id]) => nameOf(id)).join(', ')}` : ''}. ${fallen} has fallen.`, 'event', CAMP_COLOR);

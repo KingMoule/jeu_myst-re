@@ -180,6 +180,8 @@ export function knockCurve(since: number, k: number): [number, boolean] {
 export { strike };
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
 import { signpostAt, signpostWays } from './signposts';
+import { drawFarMarks, drawGoalPin } from './realmmarks';
+import { farMarks, type FarMark } from '../game/farmarks';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { PLACE } from '../data/places';
 import { beaconLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
@@ -1748,6 +1750,7 @@ export class Renderer implements Host3D {
     }
     ctx.globalAlpha = 1;
     if (gm) this.goalPointer(gm, cw, ch);
+    if (g.chunked) this.realmMarks(cw, ch);
     this.guildBanners();
     // station labels
     const stPx = Math.round(10 + this.zoom * 2);
@@ -1836,8 +1839,9 @@ export class Renderer implements Host3D {
         this.badge(moonLine(), ring.x + 0.5, ring.y - 2.75, isFullMoonNight() ? '#cfe6ff' : '#cfc6b0');
       }
     }
-    // a signpost under the cursor names its ways: back to town, and out to the next zone
-    if (this.hover && !g.delve && !this.pick.kind) {
+    // a signpost under the cursor names its ways: back to town, and out to the next zone (a chunked realm's signposts
+    // wear their own plates: realmMarks)
+    if (this.hover && !g.delve && !this.pick.kind && !g.chunked) {
       const tx = Math.floor(this.hover.wx);
       const ty = Math.floor(this.hover.wy + 0.4);
       for (const [ox, oy] of SIGN_PICK)
@@ -2739,6 +2743,22 @@ export class Renderer implements Host3D {
     const flat = !this.three ? 1 : 0.6;
     const h = tgt.kind === 'station' ? 1.1 : tgt.kind === 'monster' ? 0.9 : tgt.kind === 'spot' ? (PLACE[tgt.ref] ? placeHeight(tgt.ref) * flat + 0.5 : 0.6) : tgt.ref.startsWith('tree_') ? 2.1 * flat : tgt.ref.startsWith('rock_') ? 1.1 * flat : 0.75;
     return { ...tgt, x: m.x, y: m.y, a: m.a, h };
+  }
+
+  /** A chunked realm (dev, the R1 gate walk): the far marks (refreshed 5 times a second) and the goal pin. */
+  private farList: FarMark[] = [];
+  private farAt = -1;
+  private realmMarks(cw: number, ch: number) {
+    const g = this.g;
+    if (g.delve) return;
+    if (this.t >= this.farAt) {
+      this.farAt = this.t + 0.2;
+      farMarks(g, this.farList);
+    }
+    const v = { ctx: this.ctx, cw, ch, t: this.t, px: g.p.x, py: g.p.y, toScreen: (x: number, y: number, h?: number) => this.worldToScreen(x, y, h), hud: () => this.hudRects() };
+    drawFarMarks(v, this.farList);
+    const pin = g.world.guide?.pin;
+    if (pin) drawGoalPin(v, pin);
   }
 
   private hudCache: { at: number; rects: Rect[] } = { at: -1, rects: [] };
