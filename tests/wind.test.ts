@@ -98,10 +98,10 @@ describe('leaves by the season', () => {
 });
 
 describe('the season in the air', () => {
-  it('every season but the Greyrun has its own air particles (its drizzle is the rain sheet, sky.ts)', () => {
+  it("the Sapwake and the Cinderwane have air particles; the Greyrun's drizzle and the Stillwhite's snow are sheets (sky.ts)", () => {
     expect(SEASON_AIR.length).toBe(SEASONS.length);
-    const grey = SEASONS.findIndex((s) => s.id === 'greyrun');
-    SEASON_AIR.forEach((r, i) => (i === grey ? expect(r).toBe(0) : expect(r).toBeGreaterThan(0)));
+    const sheets = ['greyrun', 'stillwhite'];
+    SEASON_AIR.forEach((r, i) => (sheets.includes(SEASONS[i].id) ? expect(r).toBe(0) : expect(r).toBeGreaterThan(0)));
   });
 });
 

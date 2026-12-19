@@ -4,12 +4,14 @@
  *    out in its vertex shader from a seed per streak, the clock and the wind: no per-frame work on the CPU beyond a
  *    few uniforms, one draw call. The streaks keep their place in the world (a box around the view, wrapped), fall
  *    downwind and vanish into the ground (depth-tested);
+ *  - the Stillwhite's snow: a sheet of soft round flakes made the same way (SnowSheet), falling slowly, fluttering each
+ *    on its own, the whole snowfall drifting downwind with the gusts;
  *  - the cloud shadows: one plane over the view that darkens what lies under a soft two-octave noise drifting downwind,
  *    drawn without depth test right after the water (so standing things, the water and the ground all pass into
  *    shade, and the ground marks, ripples and rain stay crisp over it). Its noise is a small tileable texture made once.
  */
 import * as THREE from 'three';
-import { CLOUD, RAIN_AIR } from './weather';
+import { CLOUD, RAIN_AIR, SNOW_AIR, snowDriftStep } from './weather';
 
 /** Most streaks the sheet holds (a far zoom on a big screen: fewer per tile, never more draw work than this). */
 export const RAIN_MAX = 2400;
@@ -61,6 +63,44 @@ void main() {
   gl_FragColor = vec4(uTint, uAlpha * vA);
 }`;
 
+/**
+ * `max` quads placed by their vertex shader (rain streaks, snowflakes): a `seed` (4 numbers, the same on the quad's
+ * four corners) and a `corner` (x -1 or 1, y 0 or 1) per vertex; drawn up to `setDrawRange`. The seeds come from a
+ * fixed little generator started at `start` (cosmetic): the same sheet in every session, no Math.random.
+ */
+function quadSheet(max: number, start: number): THREE.BufferGeometry {
+  const seed = new Float32Array(max * 16);
+  const corner = new Float32Array(max * 8);
+  const index = new Uint16Array(max * 6);
+  let r = start;
+  const rnd = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < max; i++) {
+    const a = rnd();
+    const b = rnd();
+    const c = rnd();
+    const d = rnd();
+    for (let v = 0; v < 4; v++) {
+      const o = (i * 4 + v) * 4;
+      seed[o] = a;
+      seed[o + 1] = b;
+      seed[o + 2] = c;
+      seed[o + 3] = d;
+      corner[(i * 4 + v) * 2] = v & 1 ? 1 : -1;
+      corner[(i * 4 + v) * 2 + 1] = v >> 1;
+    }
+    const q = i * 4;
+    index.set([q, q + 1, q + 2, q + 2, q + 1, q + 3], i * 6);
+  }
+  const geo = new THREE.BufferGeometry();
+  // three.js needs a position attribute to draw; the shader places every vertex itself
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 12), 3));
+  geo.setAttribute('seed', new THREE.BufferAttribute(seed, 4));
+  geo.setAttribute('corner', new THREE.BufferAttribute(corner, 2));
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.setDrawRange(0, 0);
+  return geo;
+}
+
 /** The drizzle's sheet of streaks (one draw call). */
 export class RainSheet {
   readonly mesh: THREE.Mesh;
@@ -76,38 +116,8 @@ export class RainSheet {
   };
 
   constructor() {
-    const seed = new Float32Array(RAIN_MAX * 16);
-    const corner = new Float32Array(RAIN_MAX * 8);
-    const index = new Uint16Array(RAIN_MAX * 6);
-    // a fixed little generator (cosmetic): the same rain in every session, no Math.random
-    let r = 0x2f6b1d;
-    const rnd = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296);
-    for (let i = 0; i < RAIN_MAX; i++) {
-      const a = rnd();
-      const b = rnd();
-      const c = rnd();
-      const d = rnd();
-      for (let v = 0; v < 4; v++) {
-        const o = (i * 4 + v) * 4;
-        seed[o] = a;
-        seed[o + 1] = b;
-        seed[o + 2] = c;
-        seed[o + 3] = d;
-        corner[(i * 4 + v) * 2] = v & 1 ? 1 : -1;
-        corner[(i * 4 + v) * 2 + 1] = v >> 1;
-      }
-      const q = i * 4;
-      index.set([q, q + 1, q + 2, q + 2, q + 1, q + 3], i * 6);
-    }
-    const geo = new THREE.BufferGeometry();
-    // three.js needs a position attribute to draw; the shader places every vertex itself
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIN_MAX * 12), 3));
-    geo.setAttribute('seed', new THREE.BufferAttribute(seed, 4));
-    geo.setAttribute('corner', new THREE.BufferAttribute(corner, 2));
-    geo.setIndex(new THREE.BufferAttribute(index, 1));
-    geo.setDrawRange(0, 0);
     const mat = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: RAIN_VS, fragmentShader: RAIN_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh = new THREE.Mesh(quadSheet(RAIN_MAX, 0x2f6b1d), mat);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.mesh.renderOrder = 3; // over the ground marks
@@ -142,6 +152,119 @@ export class RainSheet {
   }
 
   /** Streaks drawn this frame (stats). */
+  get count(): number {
+    return this.mesh.visible ? this.mesh.geometry.drawRange.count / 6 : 0;
+  }
+}
+
+// ------------------------------------------------------------------ snow
+
+/** Most flakes the sheet holds. */
+export const SNOW_MAX = 2400;
+/** The snow's clock folds every this many seconds (its floats stay precise; the flakes reshuffle once an hour). */
+const SNOW_CLOCK = 3600;
+
+const SNOW_VS = /* glsl */ `
+uniform vec2 uCam;
+uniform vec2 uBox;
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uDrift;
+uniform float uPx;
+attribute vec4 seed;
+attribute vec2 corner;
+varying vec2 vC;
+varying float vA;
+void main() {
+  // the bigger flakes fall a little faster
+  float sp = ${SNOW_AIR.speed.toFixed(3)} * (0.75 + 0.5 * seed.w);
+  float cyc = seed.z + uTime * sp / ${SNOW_AIR.fall.toFixed(3)};
+  float k = floor(cyc);
+  float ph = cyc - k;
+  // a new place every fall, kept in the world (wrapped into the box around the view); the whole snowfall drifts
+  // downwind together (uDrift, its travel folded into the box)
+  vec2 s = fract(seed.xy + k * vec2(0.6180339, 0.7548776));
+  vec2 lo = uCam - uBox * 0.5;
+  vec2 p = lo + mod(s * uBox + vec2(uDrift, 0.0) - lo, uBox);
+  float fallen = ph * ${SNOW_AIR.fall.toFixed(3)};
+  // each flake flutters on its own
+  float w = uTime * ${SNOW_AIR.wobHz.toFixed(3)} * (0.7 + 0.6 * seed.w) + seed.x * 40.0;
+  vec3 c = vec3(p.x + sin(w) * ${SNOW_AIR.wob.toFixed(3)}, ${(SNOW_AIR.fall - 0.15).toFixed(3)} - fallen, p.y + sin(w * 0.77 + 1.7) * ${(SNOW_AIR.wob * 0.6).toFixed(3)});
+  vec4 h = projectionMatrix * viewMatrix * vec4(c, 1.0);
+  // a small square facing the screen, uPx pixels across at its largest whatever the zoom
+  vec2 q = vec2(corner.x, corner.y * 2.0 - 1.0);
+  h.xy += q * uPx * (0.6 + 0.4 * seed.w) / uRes * h.w;
+  gl_Position = h;
+  vC = q;
+  // eased in at the top of the fall; the small ones fainter
+  vA = smoothstep(0.0, 0.1, ph) * (0.6 + 0.4 * seed.w);
+}`;
+
+const SNOW_FS = /* glsl */ `
+uniform vec3 uTint;
+uniform float uAlpha;
+varying vec2 vC;
+varying float vA;
+void main() {
+  // a soft round flake
+  float a = uAlpha * vA * (1.0 - smoothstep(0.5, 1.0, dot(vC, vC)));
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(uTint, a);
+}`;
+
+/** The Stillwhite's sheet of flakes (one draw call). */
+export class SnowSheet {
+  readonly mesh: THREE.Mesh;
+  /** The snowfall's travel downwind (tiles, folded into the box: snowDriftStep). */
+  private off = 0;
+  private u = {
+    uCam: { value: new THREE.Vector2() },
+    uBox: { value: new THREE.Vector2(48, 40) },
+    uRes: { value: new THREE.Vector2(1280, 720) },
+    uTime: { value: 0 },
+    uDrift: { value: 0 },
+    uPx: { value: 3 },
+    uTint: { value: new THREE.Color(1, 1, 1) },
+    uAlpha: { value: 0 },
+  };
+
+  constructor() {
+    const mat = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: SNOW_VS, fragmentShader: SNOW_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.mesh = new THREE.Mesh(quadSheet(SNOW_MAX, 0x5a0f3c), mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    this.mesh.renderOrder = 3; // over the ground marks, with the rain
+    this.mesh.matrixAutoUpdate = false;
+  }
+
+  /**
+   * This frame's snow: `k` its strength (0..1, the season's fade), the view's centre and its ground span in tiles,
+   * the clock and `dt`, the wind's strength (windAt), `share` of the flakes (snowShare), `night` (0..1), the drawing
+   * buffer's size, and how many of its pixels a tile spans and a CSS pixel is (the flakes' size).
+   */
+  update(k: number, camX: number, camY: number, spanX: number, spanY: number, time: number, dt: number, wind: number, share: number, night: number, resX: number, resY: number, pxPerTile: number, ratio: number) {
+    const on = k > 0.01;
+    this.mesh.visible = on;
+    if (!on) return;
+    const u = this.u;
+    // the box covers the view and, toward the camera, the ground under the flakes still high in the air
+    const bx = Math.ceil((spanX + 2) / BOX_STEP) * BOX_STEP;
+    const by = Math.ceil((spanY + SNOW_AIR.fall * 0.84 + 2) / BOX_STEP) * BOX_STEP;
+    u.uBox.value.set(bx, by);
+    u.uCam.value.set(camX, camY + SNOW_AIR.fall * 0.4);
+    u.uRes.value.set(Math.max(1, resX), Math.max(1, resY));
+    u.uTime.value = time % SNOW_CLOCK;
+    this.off = snowDriftStep(this.off, wind, dt, bx);
+    u.uDrift.value = this.off;
+    u.uPx.value = Math.max(SNOW_AIR.minPx * ratio, SNOW_AIR.size * pxPerTile * ratio);
+    // white by day, a dim moonlit blue at night
+    u.uTint.value.setRGB(0.97 - 0.3 * night, 0.98 - 0.26 * night, 1 - 0.16 * night);
+    u.uAlpha.value = (0.92 - 0.12 * night) * k;
+    const n = Math.min(SNOW_MAX, Math.round(bx * by * SNOW_AIR.density * share));
+    this.mesh.geometry.setDrawRange(0, n * 6);
+  }
+
+  /** Flakes drawn this frame (stats). */
   get count(): number {
     return this.mesh.visible ? this.mesh.geometry.drawRange.count / 6 : 0;
   }
