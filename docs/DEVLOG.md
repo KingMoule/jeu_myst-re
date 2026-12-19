@@ -2868,7 +2868,7 @@
   that adventurers also chase; per-player quest state, save v2 at Q1a. Critics REWORK x4, revised, re-panel GREENLIGHT
   (newcomer 4, arpg 4); must-haves folded into the tickets. Tickets Q1a-Q10 on the roadmap.
 
-## vNEXT — Quests Q1a: the engine core
+## v0.189.0 — Quests Q1a: the engine core
 - `src/data/quests.ts` (QuestDef, steps, conditions, C4 "Bread and Bristles" in draft text) and the runner
   `src/game/quests.ts`: offer / accept / abandon (progress kept) / pin / claim, the act listener and 1 Hz state checks,
   near-miss lines for timed or goods steps, nudge timers, and the views Q2 draws (`questbookLists`, `questView`,
