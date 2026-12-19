@@ -63,7 +63,11 @@ describe('chat7: threads about the player', () => {
   it('live: the player kills elites beside two friends, who talk about it; nobody far away does', () => {
     const SEED = 777;
     const g = new Game(newGame('Hero', SEED), SEED);
-    for (const a of g.s.agents) a.online = false;
+    // everyone else stays offline for the whole test (a bystander logging in near the player may speak validly)
+    for (const a of g.s.agents) {
+      a.online = false;
+      a.toggleAt = g.now + 9e6;
+    }
     const [x, y, far] = g.s.agents.slice(0, 3);
     for (const a of [x, y, far]) {
       a.online = true;
@@ -86,6 +90,9 @@ describe('chat7: threads about the player', () => {
       x.y = g.p.y;
       y.x = g.p.x;
       y.y = g.p.y + 1;
+      // and the far one far (it would walk into sight on its errands)
+      far.x = g.p.x + PLAYER_SIGHT * 4;
+      far.y = g.p.y + PLAYER_SIGHT * 4;
       const before = g.sim.director.playerThreads;
       g.sim.reactToPlayerElite({ name: 'Grimtooth', def: { name: 'Wolf' } });
       threads += g.sim.director.playerThreads - before;

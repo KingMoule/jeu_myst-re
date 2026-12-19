@@ -20,8 +20,8 @@ function worldHash(w: World): string {
   for (const s of w.spawners) (id(s.def.id), [s.x, s.y, s.level, s.max].forEach(mix));
   return h.toString(16);
 }
-/** Today's solo world (v0.162.0): a change here means world gen changed, not R1.0. */
-const TODAY = '63ffaaf7';
+/** Today's solo world (v0.181.0, the Bee Tree's grove step): a change here means world gen changed, not R1.0. */
+const TODAY = 'db97bceb';
 
 describe('RealmConfig (R1.0)', () => {
   it('the solo config is today: size, seed, zones, population, LOD and pace off', () => {
