@@ -21,7 +21,7 @@ import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, 
 import { collectorPrice, curioSkill, nearCollector, sellToCollector, setOnShelf, shelfBlock } from '../game/lore';
 import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
 import { bindWorks, worksHtml } from './works';
-import { deliverBlocks } from '../game/works';
+import { deliverBlocks, deliverFittings } from '../game/works';
 import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroHtml } from './tannery';
 import { leatherOf, packOf } from '../game/leatherwork';
 import { talismanOf } from '../game/talismanry';
@@ -1205,7 +1205,7 @@ export class UI {
       <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));
-    if (st === 'yard') bindWorks(el, (id, n) => (deliverBlocks(g, id, n), (this.dirty.station = true)));
+    if (st === 'yard') bindWorks(el, (id, n, fit) => ((fit ? deliverFittings(g, id, n) : deliverBlocks(g, id, n)), (this.dirty.station = true)));
     el.querySelectorAll<HTMLElement>('[data-rc]').forEach((b) => {
       const w = b.dataset.rc!;
       b.onclick = () => (g.recarveTalisman(w === 'ring' || w === 'amulet' ? w : +w, b.dataset.rt!), (this.dirty.station = true));
