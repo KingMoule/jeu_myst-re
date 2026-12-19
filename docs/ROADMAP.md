@@ -43,7 +43,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed
   fixture test with a real packed v0.159.1 save; time-aware middle labels on the thinned economy charts; live-ops:
   the play-data market digest now covers ~2 h of trades.
-- [ ] Scale 3 (phase 0, engine-programmer + qa-tester): budget tests (live update with 1000 adventurers, 24 h
+- [x] (v0.169.1) Scale 3 (phase 0, engine-programmer + qa-tester): budget tests (live update with 1000 adventurers, 24 h
   catch-up with 500, a 30-day save's packed size), and a test that `src/game` stays DOM-free (storage behind an
   adapter). `REALM_CAP` rises only when every budget passes.
 - [ ] Scale 4 (phase 0, technical-artist): crowd level of detail in 3D (distant adventurers simpler, no tag beyond a
