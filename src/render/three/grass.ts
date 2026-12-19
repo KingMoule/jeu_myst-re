@@ -8,7 +8,6 @@
 import * as THREE from 'three';
 import { hash2 } from '../../core/rng';
 import { delveEntrance } from '../../game/dungeon';
-// TODO(R1.7): the tuft mask spans the whole solo map; streaming 3D builds it per chunk
 import { MAP_H, MAP_W, T, type World } from '../../game/world';
 import { VS } from './consts';
 import { voxelFromPixels } from './voxel';
@@ -81,6 +80,19 @@ export function tuftMask(w: World): Uint8Array {
   clear(ex - 2, ey - 2, ex + 2, ey + 2);
   masks.set(w, m);
   return m;
+}
+
+/**
+ * Where tufts grow on a map with no whole-map mask (a chunked realm, R1.7): the kind per tile (0 none; `tuftMask`'s
+ * rules, its ground in memory only), its tiles, its size, and a revision that changes as more of its ground comes.
+ */
+export interface TuftGround {
+  readonly tuftGround: true;
+  readonly mapW: number;
+  readonly mapH: number;
+  readonly rev: number;
+  kind(x: number, y: number): number;
+  tile(x: number, y: number): number;
 }
 
 /** How many tufts grow on tile (x, y) at `density` per tile. Tiles keep theirs as the density rises (a subset). */
@@ -185,7 +197,8 @@ export class GrassTufts {
   private wx1 = -1;
   private wy1 = -1;
   private density = -1;
-  private world: World | null = null;
+  private world: World | TuftGround | null = null;
+  private rev = 0;
   private tile: (x: number, y: number) => number = () => 0;
   private at: TuftPlace = { x: 0, y: 0, scale: 1, tall: 1, yaw: 0, shade: 1, dry: false };
   private tips: THREE.Color[];
@@ -233,7 +246,7 @@ export class GrassTufts {
    * (0: none). Cheap when nothing changed: the window is placed again only when the view leaves it (or shrank well
    * inside it), the world or the density changed.
    */
-  update(w: World | null, x0: number, y0: number, x1: number, y1: number, density: number) {
+  update(w: World | TuftGround | null, x0: number, y0: number, x1: number, y1: number, density: number) {
     const m = this.mesh;
     if (!w || density <= 0) {
       m.visible = false;
@@ -245,12 +258,14 @@ export class GrassTufts {
     const fits =
       x0 >= this.wx0 && y0 >= this.wy0 && x1 <= this.wx1 && y1 <= this.wy1 &&
       this.wx1 - this.wx0 <= x1 - x0 + 4 * C && this.wy1 - this.wy0 <= y1 - y0 + 4 * C;
-    if (fits && w === this.world && density === this.density) {
+    const rev = 'tuftGround' in w ? w.rev : 0;
+    if (fits && w === this.world && density === this.density && rev === this.rev) {
       m.visible = m.count > 0;
       return;
     }
     if (w !== this.world) this.tile = (x, y) => w.tile(x, y);
     this.world = w;
+    this.rev = rev;
     this.density = density;
     this.wx0 = Math.floor(x0 / C) * C - C;
     this.wy0 = Math.floor(y0 / C) * C - C;
@@ -259,18 +274,19 @@ export class GrassTufts {
     this.place(w, density);
   }
 
-  private place(w: World, density: number) {
+  private place(w: World | TuftGround, density: number) {
     this.builds++;
-    const mask = tuftMask(w);
+    const ground = 'tuftGround' in w ? w : null;
+    const mask = ground ? null : tuftMask(w as World);
     const p = this.at;
     let n = 0;
     const ty0 = Math.max(0, this.wy0);
-    const ty1 = Math.min(MAP_H, this.wy1);
+    const ty1 = Math.min(ground ? ground.mapH : MAP_H, this.wy1);
     const tx0 = Math.max(0, this.wx0);
-    const tx1 = Math.min(MAP_W, this.wx1);
+    const tx1 = Math.min(ground ? ground.mapW : MAP_W, this.wx1);
     for (let y = ty0; y < ty1; y++)
       for (let x = tx0; x < tx1; x++) {
-        const kind = mask[y * MAP_W + x];
+        const kind = mask ? mask[y * MAP_W + x] : ground!.kind(x, y);
         if (!kind) continue;
         const count = tuftCount(x, y, density);
         for (let k = 0; k < count; k++) {

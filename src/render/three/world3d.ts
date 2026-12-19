@@ -19,7 +19,7 @@ import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
 import { SwingTrails } from './trails';
-import { GrassTufts, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftZoomK } from './grass';
+import { GrassTufts, TUFT_DRY, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftKind, tuftZoomK, type TuftGround } from './grass';
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
 import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, type LavaPool } from './water';
@@ -46,12 +46,19 @@ export const emberEvery = (n: number) => (n <= 0 ? Infinity : Math.max(0.06, 0.5
 
 export interface Host3D {
   /** The game's map: solo's World, a Hollow Stair floor, or a chunked realm's (R1.5: drawn without the solo-only
-   * whole-map passes: shore foam, lava pools, grass tufts, falling leaves; R1.7 streams them). */
+   * whole-map passes; R1.7 brings back its grass tufts and contact shade from its chunks. TODO(R1.7+): a chunked
+   * realm's shore foam and water depth (a windowed shore field, made off the frame), lava pools, falling leaves). */
   readonly world: GameWorld;
   /** Ground texture of a chunk (tiles + what lies flat under stations). */
   ground(cx: number, cy: number): HTMLCanvasElement;
   /** The whole map, one pixel per tile in its plain colour: stands in for chunks still loading (none on a chunked realm). */
   overview?(): HTMLCanvasElement | undefined;
+  /**
+   * A chunked realm (R1.7): is the ground terrain chunk (cx, cy) reads in memory? Those that are not stand in, flat, in
+   * the colours of `standInWindow` (one pixel a tile over `w` x `h` tiles from (x0, y0); `key` changes with its pixels).
+   */
+  chunkReady?(cx: number, cy: number): boolean;
+  standInWindow?(missing: readonly (readonly [number, number, number])[]): { c: HTMLCanvasElement; x0: number; y0: number; w: number; h: number; key: string } | undefined;
   /** A station's 2D art, padded (see buildings3d FACADE_PAD_*). */
   facade(st: Station): HTMLCanvasElement;
   look(st: Station): Look;
@@ -302,6 +309,26 @@ export function turnMatrix(out: THREE.Matrix4, tmp: THREE.Matrix4, x: number, y:
 
 /** Decor that shades the ground under it, at half a wall's weight: trees, big rocks, crystals, a palisade's stakes. */
 const SHADY_DECOR = new Set(['tree', 'pine', 'deadtree', 'snowpine', 'rock', 'crystal', 'menhir', 'pillar', 'stake', 'lamp']);
+/**
+ * A chunked realm's contact shaders round a terrain chunk: (CHUNK + 2)² tiles from (x0, y0), weighed as
+ * `contactShaders` does (its whole-map pass is the solo map's), the decor read from the chunks (`decorAt`).
+ */
+function chunkShaders(w: GameWorld, x0: number, y0: number): Uint8Array {
+  const n = CHUNK + 2;
+  const g = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i;
+      const y = y0 + j;
+      g[j * n + i] = blockHeight(w.tile(x, y)) >= 0.2 ? 2 : w.decorAt && SHADY_DECOR.has(w.decorAt(x, y)) ? 1 : 0;
+    }
+  for (const st of w.stations) {
+    if (!castsContactShade(st) || st.bx > x0 + n || st.by > y0 + n || st.bx + st.w < x0 || st.by + st.h < y0) continue;
+    for (let y = Math.max(st.by, y0); y < Math.min(st.by + st.h, y0 + n); y++) for (let x = Math.max(st.bx, x0); x < Math.min(st.bx + st.w, x0 + n); x++) g[(y - y0) * n + x - x0] = 2;
+  }
+  return g;
+}
+
 /** Corner shade from the summed weights of its 4 tiles (2 per wall/house tile, 1 per shady decor tile). */
 export function cornerShade(sum: number): number {
   const n = Math.min(4, sum / 2);
@@ -790,7 +817,7 @@ export class World3D {
   private chunksInView = 0;
   /** Flat stand-ins, in the map's tile colours, for chunks in view that are still being built (zooming out asks for
    * dozens at once and builds a few per frame): the ground never shows bare while they load. */
-  private standIn: { mesh: THREE.Mesh; tex: THREE.CanvasTexture; src: HTMLCanvasElement; key: string } | null = null;
+  private standIn: { mesh: THREE.Mesh; tex: THREE.CanvasTexture; src: HTMLCanvasElement; key: string; pixels: string } | null = null;
   private ndc = new THREE.Vector2();
 
   /** Null when WebGL is unavailable (the game then stays in 2D). */
@@ -1046,7 +1073,7 @@ export class World3D {
     this.beginDecal();
     this.sky(dt, d, night);
     // grass tufts over the view (placed again only when the view leaves their window); none below ground
-    this.grass.update(delve ? null : this.world, this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality) * tuftZoomK((this.dx1 - this.dx0) * (this.dy1 - this.dy0)));
+    this.grass.update(delve ? null : (this.world ?? this.tuftGround()), this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality) * tuftZoomK((this.dx1 - this.dx0) * (this.dy1 - this.dy0)));
   }
 
   /**
@@ -1300,6 +1327,7 @@ export class World3D {
     const cy1 = Math.min(Math.ceil(this.host.world.mapH / CHUNK) - 1, Math.floor(wy1 / CHUNK));
     let built = 0;
     const want: [number, number, number][] = [];
+    const wait: [number, number, number][] = [];
     const mx = (wx0 + wx1) / 2 / CHUNK;
     const my = (wy0 + wy1) / 2 / CHUNK;
     // the view is a trapezoid: its bounding rectangle's far corners hold chunks the camera never sees
@@ -1315,7 +1343,9 @@ export class World3D {
         const k = cy * 1000 + cx;
         const t = this.terrain.get(k);
         if (t) t.used = this.frameNo;
-        else want.push([cx, cy, Math.hypot(cx + 0.5 - mx, cy + 0.5 - my)]);
+        else if (this.host.chunkReady?.(cx, cy) ?? true) want.push([cx, cy, Math.hypot(cx + 0.5 - mx, cy + 0.5 - my)]);
+        // a chunked realm's ground still on its way (R1.7): it stands in until its chunk is here
+        else wait.push([cx, cy, 0]);
       }
     want.sort((a, b) => a[2] - b[2]);
     // a chunk takes milliseconds to build: past the first screen, build them nearest first within a small budget per
@@ -1328,14 +1358,22 @@ export class World3D {
       const { mesh, caster } = this.buildChunk(cx, cy);
       this.scene.add(still(mesh));
       this.terrain.set(cy * 1000 + cx, { mesh, used: this.frameNo, caster });
+      this.terrainRev++;
       if (caster) this.castersDirty = true;
     }
-    this.standIns(want.slice(built));
+    const missing = want.slice(built);
+    for (const w of wait) missing.push(w);
+    this.standIns(missing);
   }
 
   private standIns(missing: [number, number, number][]) {
-    const src = this.host.overview?.();
-    if (!src) return;
+    // a chunked realm's colour tiles round the missing chunks, else the solo map's overview
+    const win = missing.length ? this.host.standInWindow?.(missing) : undefined;
+    const src = win ? win.c : this.host.overview?.();
+    if (!src) {
+      if (this.standIn) this.standIn.mesh.visible = false;
+      return;
+    }
     let si = this.standIn;
     if (!si || si.src !== src) {
       if (si) {
@@ -1352,10 +1390,18 @@ export class World3D {
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: tex }));
       mesh.receiveShadow = true;
       mesh.visible = false;
-      si = this.standIn = { mesh, tex, src, key: '' };
+      si = this.standIn = { mesh, tex, src, key: '', pixels: win?.key ?? '' };
       this.scene.add(still(mesh));
+    } else if (win && si.pixels !== win.key) {
+      // the same canvas, new colours in it (a chunk's tile came)
+      si.pixels = win.key;
+      si.tex.needsUpdate = true;
     }
-    const key = missing.map((m) => m[1] * 1000 + m[0]).sort((a, b) => a - b).join(',');
+    const ox = win ? win.x0 : 0;
+    const oy = win ? win.y0 : 0;
+    const ow = win ? win.w : MAP_W;
+    const oh = win ? win.h : MAP_H;
+    const key = `${ox},${oy},${ow},${oh}:` + missing.map((m) => m[1] * 1000 + m[0]).sort((a, b) => a - b).join(',');
     if (key === si.key) return;
     si.key = key;
     si.mesh.visible = missing.length > 0;
@@ -1367,14 +1413,14 @@ export class World3D {
     for (const [cx, cy] of missing) {
       const x0 = cx * CHUNK;
       const y0 = cy * CHUNK;
-      const x1 = Math.min(MAP_W, x0 + CHUNK);
-      const y1 = Math.min(MAP_H, y0 + CHUNK);
+      const x1 = win ? x0 + CHUNK : Math.min(MAP_W, x0 + CHUNK);
+      const y1 = win ? y0 + CHUNK : Math.min(MAP_H, y0 + CHUNK);
       for (const [x, y] of [[x0, y0], [x0, y1], [x1, y1], [x0, y0], [x1, y1], [x1, y0]]) {
         pos[p++] = x;
         pos[p++] = 0;
         pos[p++] = y;
-        uv[q++] = x / MAP_W;
-        uv[q++] = 1 - y / MAP_H;
+        uv[q++] = (x - ox) / ow;
+        uv[q++] = 1 - (y - oy) / oh;
       }
     }
     const geo = new THREE.BufferGeometry();
@@ -1384,6 +1430,57 @@ export class World3D {
     geo.computeBoundingSphere();
     si.mesh.geometry.dispose();
     si.mesh.geometry = geo;
+  }
+
+  /** Terrain chunks built so far (a chunked realm's grass is placed again as more of its ground comes). */
+  private terrainRev = 0;
+  private tufts: { g: TuftGround & { rev: number }; w: GameWorld; at: number; nx: number; ny: number; moves: number; near: [number, number, number, number][] } | null = null;
+
+  /**
+   * A chunked realm's grass (R1.7): `tuftMask`'s rules tile by tile, read from its chunks (ground in memory only): grass
+   * and marsh, dry by the sand, never under decor, on a node or unwoven ground, nor on or by a house or a camp. Placed
+   * again as more ground comes, at most twice a second.
+   */
+  private tuftGround(): TuftGround | null {
+    const w = this.cur;
+    if (!w || !w.ready || !w.decorAt) return null;
+    let t = this.tufts;
+    if (!t || t.w !== w) {
+      const ready = w.ready.bind(w);
+      const decorAt = w.decorAt.bind(w);
+      const sand = (x: number, y: number) => ready(x, y) && w.tile(x, y) === T.SAND;
+      const near: [number, number, number, number][] = [];
+      const g = {
+        tuftGround: true as const,
+        mapW: w.mapW,
+        mapH: w.mapH,
+        rev: 0,
+        tile: (x: number, y: number) => w.tile(x, y),
+        kind: (x: number, y: number) => {
+          if (!ready(x, y)) return 0;
+          const k = tuftKind(w.tile(x, y));
+          if (!k || !w.walkable(x, y) || decorAt(x, y)) return 0;
+          for (const r of near) if (x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3]) return 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (sand(x + dx, y + dy)) return TUFT_DRY;
+          return k;
+        },
+      };
+      t = this.tufts = { g, w, at: -1, nx: NaN, ny: NaN, moves: 0, near };
+    }
+    // the houses and camps round the view (their ground keeps clear), listed again as the view travels
+    if (!(Math.abs(this.camX - t.nx) < 48 && Math.abs(this.camY - t.ny) < 48)) {
+      t.nx = this.camX;
+      t.ny = this.camY;
+      t.near.length = 0;
+      const R = 160;
+      for (const st of w.stations) if (Math.abs(st.bx - t.nx) < R && Math.abs(st.by - t.ny) < R) t.near.push([st.bx - 1, st.by - 1, st.bx + st.w, st.by + st.h]);
+      for (const c of w.camps) if (Math.abs(c.x - t.nx) < R && Math.abs(c.y - t.ny) < R) t.near.push([c.x - 1, c.y - 1, c.x + 2, c.y + 2]);
+      t.moves++;
+      t.at = -1;
+    }
+    const rev = t.moves * 1e6 + this.terrainRev;
+    if (t.g.rev !== rev && this.time - t.at > 0.5) ((t.at = this.time), (t.g.rev = rev));
+    return t.g;
   }
 
   private dropChunk(k: number, mesh: THREE.Mesh) {
@@ -1493,8 +1590,9 @@ export class World3D {
     const col: number[] = [];
     const solo = soloMap(w);
     const shade = solo ? contactShaders(solo) : null;
-    // (a chunked realm: walls and rocks shade from their tiles, R1.3's decor and stations not yet)
-    const sh = (x: number, y: number) => (!shade ? (blockHeight(w.tile(x, y)) >= 0.2 ? 2 : 0) : x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? 0 : shade[y * MAP_W + x]);
+    // a chunked realm (R1.7): the chunk's own shaders, from its tiles, its decor (read from the chunk) and the houses
+    const local = shade ? null : chunkShaders(w, cx * CHUNK - 1, cy * CHUNK - 1);
+    const sh = (x: number, y: number) => (!shade ? local![(y - cy * CHUNK + 1) * (CHUNK + 2) + x - cx * CHUNK + 1] : x < 0 || y < 0 || x >= MAP_W || y >= MAP_H ? 0 : shade[y * MAP_W + x]);
     // contact shading of a ground corner: darker where walls, rocks and houses stand around it
     const cao = (x: number, y: number) => cornerShade(sh(x - 1, y - 1) + sh(x, y - 1) + sh(x - 1, y) + sh(x, y));
     const tileAt = (x: number, y: number) => w.tile(x, y);
