@@ -19,9 +19,10 @@ Goals (owner priority → role):
 
 ## Shipped
 - 23:35 session (04:35 UTC): v0.162.1 (goal 4: flaky tests pinned, party hunt), v0.163.0 (goal 3: N6 chat director,
-  town chat 8.2 -> 12.5 lines/min), v0.164.0 (goal 2: N3 parties in the field), v0.164.1 (goal 1: #266 tooltips flip
-  instead of covering), v0.165.0 (content, first hour: the pinion snare links hunting to trapping), docs (goal 5:
+  town chat 8.2 -> 12.5 lines/min), v0.165.0 (goal 2: N3 parties in the field), v0.165.1 (goal 1: #266 tooltips flip
+  instead of covering), v0.166.0 (content, first hour: the pinion snare links hunting to trapping), docs (goal 5:
   docs/design/loops.md, loops L1-L15 and five missing links ML1-ML5 on the roadmap). Five builders, four QA gates
   (all PASS after small fixes); PRs ran CI in parallel and merged in order after docs-only rebases.
 - Next: N4 (party gold split, shared loot, summary, saved party), ML1 aftermath orders or ML2 mending kits, the frame's
-  "walking back" mark. A local session claimed N7, the map 2 rework and R1.0 (#294): leave those to it.
+  "walking back" mark. A local session claimed N7, the map 2 rework and R1.0 (#294) and shipped v0.164.0 (R1.0) meanwhile: leave
+  its claims to it, and re-read main's version before numbering a release.
