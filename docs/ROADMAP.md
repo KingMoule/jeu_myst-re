@@ -34,7 +34,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     on the lines, a toast when an order matches the player's bags, a ledger sub-line for aftermath gold.
   - [x] (v0.170.0) ML2 Mending kits (gameplay-programmer): forge/tannery/yard kits restore durability in the wilds, adventurers buy
     them on the post; gold repair stays (data/items.ts, data/recipes.ts, game/repair.ts, sim repairGear, one UI line).
-  - [ ] ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
+  - [ ] (hand-off 2026-12-19: built on branch `wip/works2`, QA gate PASS, but the full suite fails 10 tests: save -> load -> save no longer byte-identical (qa14/16), long-realm book invariants (qa15-19, qa-recent), qa_0934 benefactor finish (6 vs 2), outpost2_haulers potions; fix there, renumber, ship) ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
     effects (regrowth, snare fill) in their zone; a mill-race and a warren fence (data/works.ts, game/works.ts, hooks).
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
@@ -806,3 +806,5 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.151.2 Polish: aria-labels on the icon-only menubar buttons (touch never shows `title`); a full phone pass over every
   dialog with the `ui` view.
 - [ ] Polish: add the remaining station windows (contracts, forge, runestone, field, delve) to the phone shot set; finger-size realm-table name links on touch; ~~a touch way to see the XP tooltip~~ (v0.177.0: the skills panel shows % to next level in plain view; tap shows tooltips). Next: tap a skill row to pin it to the health frame; XP per hour in the skill tooltip; time left on Urgent orders in the Contract Board header.
+- [ ] UI follow-ups (v0.185.0): a one-line hint on event names (world boss, rift and other banners), purpose hints on
+  town props, tune the faded chat strip's opacity on bright ground, a shot of the open phone menu sheet.
