@@ -2028,3 +2028,12 @@
 - tests/partyui.test.ts (4: countdown, dedupe, a group's invite and the frame read from the core then leave with the
   core's reasons, a lone adventurer's invite). Shots desktop 3D, phone 390/360 (chip, expanded, profile sheet),
   classic 2D: no page errors.
+
+## v0.162.1 — 2026-12-19 — QA: two flaky tests pinned, party hunt (qa-tester subagent)
+- tests/caravans4: the factor's listing can be empty at some hours because adventurers buy the crates within the 3 s
+  (the sale reaches the factor's purse: intended, not a hole in the return); the test accepts a grown purse too.
+  Checked at six faked hours (00:00, 06:30, 12:00, 20:20, 22:00, 23:50 UTC).
+- tests/attune2: the Light Touch stub answers only the 0.25 roll after the harvest's sfx event; the CI cause was never
+  reproduced (no other harvest roll is 0.25 here). The `sim.r` stub near line 236 may be flaky the same way.
+- New tests/partyhunt.test.ts: a 20-minute run of invites, declines, kicks, lead and leave with party invariants after
+  every step, countdown edges, honest refusals. No party defects found.

@@ -39,10 +39,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.160.10 — pinned (Producer): the file's clock is fixed at 2026-12-18 12:00 UTC. Still open for gameplay: why the
   factor's home listing is empty at some wall-clock hours (it failed at 20:20 and 23:50 UTC on Dec 18, passed at 22:00);
   check that this is intended behaviour, not a hole in the caravan's return.
-- [ ] ~~qa-tester: flaky test 2~~ (seen 2026-12-18 by an engine-programmer, every run of one session; passed at 15:23
+- [x] v0.162.1 — (the listing sells out to sim buyers within the 3 s at some hours: intended; the test accepts a grown purse) ~~qa-tester: flaky test 2~~ (seen 2026-12-18 by an engine-programmer, every run of one session; passed at 15:23
   the same day on main): tests/caravans4.test.ts "caravan turn restocks the factor" got 0 orders listed. The game
   reads the wall clock: pin the test's clock (time of day, day of week, season) so it cannot depend on when it runs.
-- [ ] **qa-tester: flaky test** (blocked the v0.159.1 hotfix deploy once, 2026-12-16 19:06 UTC; passed on re-run and
+- [x] v0.162.1 — (stub narrowed to the roll after the harvest's sfx; the CI cause was never reproduced; the `sim.r` stub near line 236 may need the same) **qa-tester: flaky test** (blocked the v0.159.1 hotfix deploy once, 2026-12-16 19:06 UTC; passed on re-run and
   locally): tests/attune2.test.ts "Steady Swing speeds up real harvests and Light Touch spares charges" got
   `expected 2 to be 1` on CI. Its stub `g.r.chance = (p) => p === 0.25` also says yes to any other 25 % roll in the
   harvest (gather yield + lore `yieldPct`, set powers, the season's rolls...): find which one reaches 0.25 on CI (order
