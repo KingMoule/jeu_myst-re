@@ -2433,3 +2433,14 @@
 - QA gate (qa-tester) PASS after a NaN/negative guard on the label. QA hunt on ML5/ML1 (v0.175.0-v0.176.0):
   tests/qa_0934.test.ts, 11 scenarios (save round-trip, expiry, catch-up caps, guild-grant gold conservation, daily
   cap, determinism): no defects. Notes: the board can hold MAX_CONTRACTS + 1 with an aftermath order (accepted).
+
+## v0.178.0 — 2026-12-19 — Chat 7: threads about the player (gameplay-programmer; owner request "much more chat", priority 4)
+- `ChatDirector.aboutPlayer` (src/game/chatdirector.ts, bank `PLAYER_TALK` in src/data/chatbank.ts): when the player
+  levels up, finds a rare item or gets credit for an overworld elite kill, an online adventurer within 14 tiles comments
+  (tone from their opinion of the player, sometimes a personality line); 45% of the time a second onlooker answers,
+  preferring the opener's friend or rival (tone from that relation). One thread per area per 25 s, nobody who spoke in the
+  last 12 s, silent in catch-up and delves. Far fallbacks (the old realm-wide cheers) now go through the budget.
+- Adventurer elite-kill lines (sim.ts) and charter rival-step / race-won lines (charters.ts) routed through the director.
+- Lines/min around the player (`scripts/chatrate.ts`, new `ACTIVE=1`): idle town 12.3 -> 11.9, active player 11.3 -> 14.2
+  (7 threads in 10 min). Live simhash changes (budgeted lines, new rolls); catch-up simhash unchanged; diag gold within
+  run-to-run noise (no gold paths touched). tests/chat7.test.ts (4).
