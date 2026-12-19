@@ -12,6 +12,7 @@ import { armorReduction, type AgentState } from './state';
 import { ZONES } from '../data/monsters';
 import { ROADCAMP_REF } from './roadcamps';
 import { PARTY_LINES, REFUSE_REASONS } from '../data/chatbank';
+import { mateKillGold, newTally, recapLine, type PartyTally } from './partyshare';
 /** Adventurers already helping someone (rescue, aid, escort) finish that before joining a party. */
 const HELP_REFS = new Set<string>(['rescue', 'aid', 'escort']);
 
@@ -30,8 +31,10 @@ const HELP_REFS = new Set<string>(['rescue', 'aid', 'escort']);
  * gathering trip, the Rift, the Hollow Stair, a rest in town) and says so; partymates keep a loose formation around
  * the anchor (fixed slots, no random jitter), catch up when the player jumps far in one step (fast travel), come down
  * the Stair as companions (delveallies.ts `alliesJoin`), finish the fight before their session ends (`holdSession`,
- * the hook in sim.ts) and, when they fall, walk back from town and rejoin. TODO(N4): rewards for the player, the party
- * saved, partymate memory.
+ * the hook in sim.ts) and, when they fall, walk back from town and rejoin.
+ *
+ * Party 2.0 rewards (N4, partyshare.ts): a gold purse among partymates close by, partymates' own gear rolls on the
+ * player's kills, and a recap when the player leaves or the party disbands. TODO: the party saved, partymate memory.
  */
 
 export type PartyGoal = 'rift' | 'elite' | 'hunt';
@@ -126,6 +129,8 @@ export interface Party {
   balanced: boolean;
   /** N3: the player's activity last seen, for a party the player leads. */
   lead?: LeadActivity;
+  /** N4: what the party brought the player since they joined (partyshare.ts), for the recap. */
+  tally?: PartyTally;
 }
 
 export interface PartyInvite {
@@ -946,11 +951,22 @@ export class Parties {
     this.holdBy.delete(ref);
     if (ref !== 'player') this.followAt.delete(ref);
     p.roles.delete(ref);
+    if (ref === 'player' && p.tally) this.recap(p);
     if (p.members.length >= 2 && this.list.includes(p)) this.assignRoles(p);
     if (!how || !withPlayer) return;
     this.g.emit('partyLeft', { partyId: p.id, ref, name: this.nameOf(ref), how });
     if (i === 0 && p.members.length >= 2 && this.list.includes(p)) this.leaderChanged(p);
     this.g.emit('party');
+  }
+
+  /** N4: the player is out of `p`: sum up what the party brought them. */
+  private recap(p: Party) {
+    const t = p.tally!;
+    p.tally = undefined;
+    const line = recapLine(this.g, t);
+    if (!line) return;
+    this.g.system(line, PARTY_CHAT_COLOR);
+    this.g.emit('partyRecap', t, line);
   }
 
   disband(p: Party, announce = false) {
@@ -975,6 +991,11 @@ export class Parties {
     this.sim.bonds?.onKill(killer, m);
     const p = this.partyOf(killer);
     if (!p || m.boss) return;
+    if (p.tally) {
+      p.tally.kills++;
+      const k = killer === 'player' ? null : this.sim.byId(killer);
+      if (k) mateKillGold(this.g, k, m);
+    }
     const kpos = this.g.posOf(killer) ?? { x: m.x, y: m.y };
     const playerCredited = killer === 'player' || (m.contrib.get('player') ?? 0) > m.maxHp * 0.3;
     const share = Math.max(1, Math.round(m.xp * XP_SHARE));
@@ -1058,6 +1079,7 @@ export class Parties {
     if (!p) return finder.id;
     const win = this.roll(p, finder, it.name, '', (ref) => this.isUpgrade(ref, it), LINES.rollWin);
     if (win) this.g.emit('partyRoll', win.ref, it, win.rolls);
+    if (win?.ref === 'player' && p.tally) p.tally.won++;
     return win?.ref ?? finder.id;
   }
 
@@ -1086,6 +1108,7 @@ export class Parties {
     const win = this.roll(p, finder, label, q, (ref) => this.canUseMat(ref, mat), LINES.matWin, 'can craft with it');
     if (!win) return finder.id;
     p.matRollAt = this.g.now;
+    if (win.ref === 'player' && p.tally) p.tally.won++;
     this.g.emit('partyMatRoll', win.ref, mat, qty, win.rolls);
     return win.ref;
   }
@@ -1408,6 +1431,7 @@ export class Parties {
     this.byMember.set(ref, p);
     const agents = this.agentsOf(p);
     if (ref === 'player') {
+      p.tally = newTally(this.g);
       this.sim.bonds?.onPlayerJoined(agents);
       p.until = Math.max(p.until, this.g.now + 300);
     } else {

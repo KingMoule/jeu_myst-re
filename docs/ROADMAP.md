@@ -17,7 +17,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   at most 6 shown, "+N earlier changes"), once the welcome back is read, never for a new character; the seen version
   is its own local-storage key (save's `lastVersion` as the fallback); Esc or the button records it; Settings has
   "What's new". Releases keep it fed (docs/SESSION_PROTOCOL.md step 5.2). tests/news.test.ts.
-- [ ] (v0.165.0: N3 shipped; next N4: gold split, shared loot, summary, saved party; also the frame's "walking back" mark, more Stair room for big parties, pause the walk-back timer below, a coarse offline party model) **Owner request (2026-12-18): parties that really work** (gameplay-programmer + qa-tester; ui-ux-designer for
+- [ ] (v0.165.0: N3 shipped; v0.169.0: N4 gold split, own loot rolls, recap; next: saved party (save bump), a recap card, leader loot rules; also the frame's "walking back" mark, more Stair room for big parties, pause the walk-back timer below, a coarse offline party model) **Owner request (2026-12-18): parties that really work** (gameplay-programmer + qa-tester; ui-ux-designer for
   the party frame): audit the player's party with adventurers end to end (invite and join, following, fighting
   together, roles, loot and xp sharing, party chat, leaving, offline catch-up) with headless scenarios; fix what is
   broken or hollow first. The design for the big realm is in population2.md (its "now" tickets go here).
