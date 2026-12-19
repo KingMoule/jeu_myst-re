@@ -2372,7 +2372,7 @@
   hubs and pockets in their lands, every sketch crossing found on its feature between its lands, districts per land in
   road order, determinism and a golden hash, budget, exact maths. Simhash unchanged (nothing solo imports realm2).
 
-## vNEXT — 2026-12-19 — Realm 2.0 content lane: land C's pair (world-builder subagent)
+## v0.174.2 — 2026-12-19 — Realm 2.0 content lane: land C's pair (world-builder subagent)
 - map2 §2.12 left C's row "written before the land opens": written now (table row added), both kinds in
   `REALM2_MONSTERS`, region 'C', forest family, kept out of every solo pool like A's pair. Two new reusable behaviours
   (behaviors.ts), two new shapes (`urchin`, `crab`: `URCHIN_ROWS`, `CRAB_ROWS`, 4 frames each; poses in `hazards.ts posed`).

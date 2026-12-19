@@ -158,7 +158,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     every third ram charge runs 15% faster). Data in `REALM2_MONSTERS` (region 'A', band), spawned by
     `spawnRealm2` (game/regionals.ts) for R1.3; the solo game never meets them. Left: A's new material for a recipe
     line (map2 §2.12), elite marks from ~40 tiles (R1.6), a technical-artist pass on the two models.
-  - [x] vNEXT — land C's pair (world-builder; map2 §2.12 left C's row to be written, so the names and tricks are new):
+  - [x] v0.174.2 — land C's pair (world-builder; map2 §2.12 left C's row to be written, so the names and tricks are new):
     the Shingle Urchin (`shingle_urchin`, band 4-12, behaviour `volley`: curls 1.2 s while 4 spokes light round it, one
     through its quarry, then looses spines down each, 1.3x; every third volley a second set turned into the gaps looses
     0.8 s later) and Old Clatterjack (`old_clatterjack`, tide crab, regional elite Lv 14, behaviour `surge`: drums 1.6 s
