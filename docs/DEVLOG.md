@@ -2007,18 +2007,20 @@
   `view()`. TODO(N3)/TODO(N4) left where the spec places the rest. tests/party2.test.ts (9). Simhash unchanged.
 
 ## vNEXT — 2026-12-18 — Party UI (N2, minimal)
-- `src/ui/partyapi.ts`: a thin, DOM-free adapter between the party UI and the party core. It names the Party 2.0 calls
-  (`inviteAgent`, `askToJoin`, `kick`, `setLeader`, `leave`, all `{ ok, reason }`), the core's `view()` and
-  `goalText()` when present, the events (`PARTY_EVENTS`) and the cap (`PARTY_CAP` 5) in one place (`TODO(N1)`
-  marks); a call the core lacks hides its button. Fallback goal words in plain English, the countdown and a toast
-  dedupe (it also notes the core's own toasts, so an answer is never toasted twice) are pure helpers.
+- `src/ui/partyapi.ts`: a thin, DOM-free adapter, the one place the UI names the Party 2.0 core (`inviteAgent`,
+  `askToJoin`, `kick`, `setLeader`, `leave`, `view`, `goalText`, `PARTY_MAX`, the events in `PARTY_EVENTS`). Built
+  against the N1 names in parallel, then wired to the real core once N1 landed (N5 and N1 cherry-picked on this
+  branch). The countdown and a toast dedupe are pure helpers; the dedupe also notes the core's own toasts, so an
+  answer the core already announced is never toasted twice.
 - `src/ui/partyui.ts` rewritten: the invite card (bottom centre, above the hotbar; Accept/Decline 44 px, a 30 s bar
-  and seconds, the goal, the role they need; an expired invite says so), every answer as a toast (the reason when it
-  fails), the party frame (role icon, leader star, HP bar coloured by health, a row menu with Make leader / Kick for
-  the leader, Leave always there; collapsible; folded into one "Party 3/5" chip on phones, a red dot when a
-  partymate is low). Mounted inside `#ui` before the panels, so panels, sheets and dialogs cover it.
-- Profile card: a party line at the top ("Invite to party", or the group, its leader and goal with "Ask to join").
-  ◆ legend: the help dialog and the Realm list marker ("Group: tap to ask to join", opens the card).
-- tests/partyui.test.ts (6: countdown, dedupe, invite and frame read from the core, goal words and leader field,
-  call routing, the core's view and a lone adventurer's invite). Also compiled and passed against N1's work in
-  progress. Shots desktop 3D, phone 390/360 (chip and expanded, profile sheet), classic 2D: no page errors.
+  and seconds, the goal in plain words, the role they need; "asks you to team up" for a lone adventurer; an expired
+  invite says so), refusals as toasts with their reason (the core toasts answers; the UI toasts the rest), the party
+  frame (role icon, leader star, HP bar coloured by health, dimmed when out of sharing range, a mark when a member
+  must go soon, a row menu with Make leader / Kick for the leader, Leave always there; collapsible; "/4" became
+  `PARTY_MAX`; folded into one "Party 3/5" chip on phones, a red dot when a partymate is low). Mounted inside `#ui`
+  before the panels, so panels, sheets and dialogs cover it (on phones an open sheet hides it).
+- Profile card: a party line at the top ("Invite to party" when alone or leading, or the group, its leader and goal
+  with "Ask to join"). ◆ legend: the help dialog and the Realm list marker ("Group: tap to ask to join", opens the card).
+- tests/partyui.test.ts (4: countdown, dedupe, a group's invite and the frame read from the core then leave with the
+  core's reasons, a lone adventurer's invite). Shots desktop 3D, phone 390/360 (chip, expanded, profile sheet),
+  classic 2D: no page errors.

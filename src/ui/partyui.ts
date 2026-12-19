@@ -66,6 +66,8 @@ export function mountPartyUI(g: Game) {
 #partyframe .pty-goal { padding: 0 var(--sp-2) var(--sp-2); font-size: var(--fs-xs); color: #d9cba8; line-height: 1.3; }
 #partyframe .pty-m { display: flex; align-items: center; gap: var(--sp-2); min-height: 22px; padding: 0 var(--sp-1); border-radius: 3px; }
 #partyframe .pty-m.you { background: rgba(255,215,90,0.06); }
+#partyframe .pty-m.far .pty-nm, #partyframe .pty-m.far .pty-bar { opacity: 0.55; }
+#partyframe .pty-soon { flex: none; color: #e0b43c; font-size: var(--fs-xs); cursor: help; }
 #partyframe .pty-role { width: 16px; flex: none; text-align: center; font-size: var(--fs-xs); cursor: help; }
 #partyframe .pty-nm { flex: 0 1 auto; width: 84px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 #partyframe .pty-nm .lead { color: var(--gold); margin-right: 2px; cursor: help; }
@@ -176,8 +178,7 @@ export function mountPartyUI(g: Game) {
   const bars = new Map<string, HTMLElement>();
 
   const build = (v: PartyView) => {
-    const can = api.can;
-    const menus = v.youLead && (can.kick || can.lead);
+    const menus = v.youLead;
     if (menuFor && !v.members.some((m) => m.ref === menuFor && !m.you)) menuFor = null;
     bars.clear();
     rowsEl.innerHTML = v.members
@@ -188,9 +189,12 @@ export function mountPartyUI(g: Game) {
         const more = menus && !m.you ? `<button class="pty-more${menuFor === m.ref ? ' on' : ''}" data-more="${m.ref}" aria-label="Options for ${escapeHtml(m.name)}" aria-expanded="${menuFor === m.ref}">⋯</button>` : '';
         const menu =
           menuFor === m.ref
-            ? `<div class="pty-menu">${can.lead ? `<button class="small" data-lead="${m.ref}">★ Make leader</button>` : ''}${can.kick ? `<button class="small danger" data-kick="${m.ref}">Kick</button>` : ''}</div>`
+            ? `<div class="pty-menu"><button class="small" data-lead="${m.ref}">★ Make leader</button><button class="small danger" data-kick="${m.ref}">Kick</button></div>`
             : '';
-        return `<div class="pty-m${m.you ? ' you' : ''}" data-ref="${m.ref}">${roleBadge(m.role)}${nm}<span class="pty-bar"><i></i></span>${more}</div>${menu}`;
+        // out of sharing range: dimmed; about to log off: a small mark
+        const soon = m.leaving ? '<span class="pty-soon" title="Has to go after this fight">↩</span>' : '';
+        const cls = `pty-m${m.you ? ' you' : ''}${m.near ? '' : ' far'}`;
+        return `<div class="${cls}" data-ref="${m.ref}" ${m.near ? '' : 'title="Too far away to share kills"'}>${roleBadge(m.role)}${nm}${soon}<span class="pty-bar"><i></i></span>${more}</div>${menu}`;
       })
       .join('');
     rowsEl.querySelectorAll<HTMLElement>('.pty-m').forEach((row) => bars.set(row.dataset.ref!, row.querySelector('.pty-bar i') as HTMLElement));
@@ -238,7 +242,7 @@ export function mountPartyUI(g: Game) {
     place();
     frame.classList.toggle('folded', folded);
     chip.setAttribute('aria-expanded', String(!folded));
-    const s = JSON.stringify([v.members.map((m) => [m.ref, m.name, m.role, m.leader]), v.color, v.youLead, menuFor, api.can]);
+    const s = JSON.stringify([v.members.map((m) => [m.ref, m.name, m.role, m.leader, m.near, m.leaving]), v.color, v.youLead, menuFor]);
     if (s !== sig) {
       sig = s;
       build(v);
@@ -253,13 +257,13 @@ export function mountPartyUI(g: Game) {
       bar.style.background = hpColor(f);
       bar.parentElement!.title = `${Math.ceil(m.hp)} / ${Math.round(m.maxHp)} health`;
     }
-    chip.innerHTML = `<span style="color:${v.color}">◆</span> Party <b>${v.members.length}/${v.cap}</b><span class="low${low ? ' on' : ''}" title="A partymate is low on health"></span><span class="caret">${folded ? '▸' : '▾'}</span>`;
+    chip.innerHTML = `<span style="color:${v.color}">◆</span> Party <b>${v.size}/${v.max}</b><span class="low${low ? ' on' : ''}" title="A partymate is low on health"></span><span class="caret">${folded ? '▸' : '▾'}</span>`;
     // today's group make-up (Parties 4.0): balanced bonus or the role it seeks
     const p = g.sim.parties.playerParty!;
     const nr = p.need ? ROLE_INFO[p.need] : null;
     const comp = p.balanced
       ? ` · <span style="color:#ffe08a" title="A true Warden, a true Mender and a Striker: +${Math.round((COMP_TUNE.balancedFocusDmg - 1) * 100)}% damage on the elite you hunt.">Balanced</span>`
-      : nr && v.members.length < v.cap
+      : nr && v.size < v.max
         ? ` · <span title="The group is looking for one.">seeking a <span style="color:${nr.color}">${nr.name}</span></span>`
         : '';
     const goalHtml = `<span class="dim">Goal:</span> ${escapeHtml(v.goal)}${comp}`;
@@ -278,6 +282,7 @@ export function mountPartyUI(g: Game) {
   };
   g.on(PARTY_EVENTS.changed, refresh);
   g.on(PARTY_EVENTS.answer, refresh);
+  for (const ev of PARTY_EVENTS.roster) g.on(ev, refresh);
   redraw.push(refresh);
   requestAnimationFrame(loop);
 }
@@ -290,9 +295,8 @@ export function renderProfileParty(g: Game, el: HTMLElement, agentId: string) {
   const { api, report } = kit(g);
   const a = g.sim.byId(agentId);
   const grp = api.groupOf(agentId);
-  const can = api.can;
   const mine = api.view();
-  const s = JSON.stringify([agentId, grp && [grp.id, grp.size, grp.leader, grp.goal, grp.yours], can, !!mine, mine?.members.length]);
+  const s = JSON.stringify([agentId, grp && [grp.id, grp.size, grp.leader, grp.goal, grp.yours], !!mine, mine?.youLead]);
   if (el.dataset.sig === s) return;
   el.dataset.sig = s;
   const legend = 'title="◆ Group: open a member\'s card to ask to join. The leader answers."';
@@ -300,11 +304,9 @@ export function renderProfileParty(g: Game, el: HTMLElement, agentId: string) {
   if (!a) html = '';
   else if (grp?.yours) html = `<span style="color:${grp.color}" ${legend}>◆</span> <span>In your party${grp.leader === a.name ? ', and leads it' : ''}.</span>`;
   else if (grp)
-    html = `<span style="color:${grp.color}" ${legend}>◆</span> <span class="gl">Group ${grp.size}/${grp.cap} led by <b>${escapeHtml(grp.leader)}</b><br><span class="dim">${escapeHtml(grp.goal)}</span></span><span class="spacer"></span>${
-      can.ask ? `<button data-pask ${grp.full ? 'disabled title="This group is full."' : ''}>${grp.full ? 'Full' : 'Ask to join'}</button>` : ''
-    }`;
+    html = `<span style="color:${grp.color}" ${legend}>◆</span> <span class="gl">Group ${grp.size}/${grp.cap} led by <b>${escapeHtml(grp.leader)}</b><br><span class="dim">${escapeHtml(grp.goal)}</span></span><span class="spacer"></span><button data-pask ${grp.full ? 'disabled title="This group is full."' : ''}>${grp.full ? 'Full' : 'Ask to join'}</button>`;
   // only a leader (or someone alone) can invite: no dead button for a member
-  else if (can.invite && (!mine || mine.youLead)) html = `<span class="dim">Not in a group.</span><span class="spacer"></span><button class="primary" data-pinv>Invite to party</button>`;
+  else if (!mine || mine.youLead) html = `<span class="dim">Not in a group.</span><span class="spacer"></span><button class="primary" data-pinv>Invite to party</button>`;
   el.innerHTML = html;
   el.style.display = html ? '' : 'none';
   const ask = el.querySelector<HTMLElement>('[data-pask]');
