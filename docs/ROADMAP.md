@@ -336,6 +336,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   and named foes stay; eased, faded ones cost nothing); trees and palisades turn see-through only while they hide the
   feet of the player or their target (both views), houses also over the target's feet (3D). Town and delve walls (terrain
   blocks, 0.7 and 0.55 tiles tall) never cover the feet past the 0.3-tile rule, so they stay as they are.
+- [x] v0.171.0 — Polish: rain and cloud shadows. The Greyrun's drizzle falls in the air (3D: one sheet of thin streaks
+  placed by its vertex shader, kept in the world, leaning with `windAt`'s gusts, thinner at low adaptive quality;
+  classic 2D: one stroked path of light streaks), on the same rule as its sound (`rainFalls` = `rainGain` > 0), never
+  below ground; it replaces the old drizzle particles; the existing rain rings stay on water and paving. Large soft
+  cloud shadows drift downwind by day (one plane over the view, a tileable noise; fade through dusk; none below ground
+  or at quality 0), heavier under the Greyrun's sky. Ideas: clouds in classic 2D (skipped: a full-screen draw per
+  frame), wet sheen on paving in the Greyrun, rain hissing on the water as a finer ring, snowflakes as a sheet too.
 - [x] v0.140.1 — Character panel: worn gear shows its name in its rarity colour; empty slots dashed and dimmer.
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.
