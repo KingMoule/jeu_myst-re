@@ -2863,3 +2863,7 @@
   state, personal loot and group pay `min(1, 1.2 x share)`, the transfer journal and the Exchange (escrow, confirm lock,
   tax), interest per player at <= 16 kB/s, a friend's first join, player chat with its own budget, no harm between
   players. Critics: sim 4, editor 4, newcomer 3; must-haves folded in. Tickets S3.1a-S3.15 on the roadmap.
+## v0.188.3 — Pre-production: quests and the questbook (owner request 2026-12-19)
+- `docs/design/quests.md`: riddles with fair clues (a lint), chains that cross the game's systems, rotating notices
+  that adventurers also chase; per-player quest state, save v2 at Q1a. Critics REWORK x4, revised, re-panel GREENLIGHT
+  (newcomer 4, arpg 4); must-haves folded into the tickets. Tickets Q1a-Q10 on the roadmap.

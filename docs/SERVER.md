@@ -41,6 +41,16 @@ basins, biomes following elevation and moisture); region borders follow rivers, 
 concentric layout and no radial difficulty anywhere (bands follow routes and geography). R1.1 ships a map image and a
 critic judges "does this look like a real, organic world?" before R1.2.
 
+### Quests (owner, 2026-12-19, translated)
+> "We'll also put a team of agents on adding quests (and a questbook) after the intro quests. Some must be
+> complicated, with clear clues in the description; others must be complicated and multi-step, and link the
+> different systems."
+
+What it means: a quest engine and a Questbook that open after the guided goals, riddles whose clues are fair and
+solvable, chains whose every step crosses a different system, and rotating notices that adventurers also chase. It
+works in the solo game now and in Realm 2.0 (per-player quest state, quests gated by the places a realm has). Spec and
+tickets Q1a-Q10: `docs/design/quests.md`.
+
 ## Realm 2.0: what the directions mean (the Producer's reading)
 - **Scale**: the server's realm is ~10x wider and taller than today's 200x200 map (~2000x2000 tiles, ~100x the area)
   and holds ~100x today's population cap (~16,000 adventurers). Sizes live in a `RealmConfig`; the solo browser game
