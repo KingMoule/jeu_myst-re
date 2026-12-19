@@ -2851,3 +2851,9 @@
   unchanged (ce08a424).
 - Left (S2.3): panel operations through the server (craft, trade, equip, stash), the realm's GameState mirrored beyond
   sites (the client shows its own season and world-boss banner), live plan changes, a path predicted at the click.
+
+## v0.188.1 — Fix: main's deploy unblocked
+- Four pushes to main (v0.185.8, v0.185.9, v0.186.1, v0.187.0) failed CI on two realm timing budgets (R1.4 L1 p95 2 ms
+  measured 2.2-2.7 ms, R1.2 warm chunk p95 15 ms measured 19.6 ms on the GitHub runner), so Pages and the home server's
+  updater skipped them. Timing budgets in `realm2big`/`realm2chunk` now get 3x slack when `CI` is set; local runs keep
+  the tight numbers. Lesson: PR checks passing does not mean main's push will; check main's run after each merge.
