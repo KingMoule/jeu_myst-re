@@ -20,6 +20,7 @@ import { defaultConfig, type ServerConfig } from '../server/config';
 import { RealmClient, type RealmClientEnv } from '../src/net/realmclient';
 import { NEAR_R, Q, r2, SEND_HZ, VIEW_R } from '../src/game/realm/wire';
 import type { RealmHost } from '../server/realm';
+import { MAX_FRAGMENTS } from '../server/wsock';
 import { Game } from '../src/game/game';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { SNAP_TILES, bindGame, clickIntent, type ViewMonster } from '../src/net/realmview';
@@ -74,6 +75,37 @@ async function settle(c: RealmClient) {
 }
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
+/** A client frame (masked), opcode and fin as given. */
+function frame(op: number, payload: Buffer, fin = true): Buffer {
+  const n = payload.length;
+  const head = n < 126 ? Buffer.from([(fin ? 0x80 : 0) | op, 0x80 | n]) : Buffer.from([(fin ? 0x80 : 0) | op, 0x80 | 126, n >> 8, n & 255]);
+  const mask = Buffer.from([1, 2, 3, 4]);
+  const body = Buffer.from(payload);
+  for (let i = 0; i < n; i++) body[i] ^= mask[i & 3];
+  return Buffer.concat([head, mask, body]);
+}
+/** A raw socket upgraded on `/ws` with a fresh ticket: what it reads, whether it closed, the close code it got. */
+async function rawSocket(app: ServerApp, key: string) {
+  const r = (await (await fetch(`${app.url}/api/session`, { method: 'POST', headers: { 'X-HM-Key': key } })).json()) as { ticket: string };
+  const s = netConnect(app.port, '127.0.0.1');
+  const st = { data: Buffer.alloc(0), closed: false, code: 0, upgraded: false };
+  s.on('data', (d: Buffer) => {
+    st.data = Buffer.concat([st.data, d]);
+    if (!st.upgraded && st.data.includes('\r\n\r\n')) {
+      st.upgraded = /^HTTP\/1\.1 101/.test(st.data.toString('latin1'));
+      st.data = st.data.subarray(st.data.indexOf('\r\n\r\n') + 4);
+    }
+    // a close frame from the server: opcode 8, its code in the first two payload bytes
+    for (let i = 0; i + 3 < st.data.length; i++) if (st.data[i] === 0x88 && st.data[i + 1] >= 2) ((st.code = st.data.readUInt16BE(i + 2)), (i = st.data.length));
+  });
+  s.on('close', () => (st.closed = true));
+  s.on('error', () => (st.closed = true));
+  await new Promise((ok) => s.once('connect', ok));
+  s.write(`GET /ws?t=${r.ticket} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n`);
+  for (let k = 0; k < 100 && !st.upgraded; k++) await sleep(10);
+  return { s, st };
+}
+
 describe('the realm over /ws (S2.2)', () => {
   it('with the flag off, /ws and /api/session are what they were', async () => {
     const app = await startServer(configFor(), { log: () => {} });
@@ -105,7 +137,7 @@ describe('the realm over /ws (S2.2)', () => {
     let me: { id: string; key: string };
     let client: RealmClient;
     beforeAll(async () => {
-      app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false } } });
+      app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
       await app.realmReady;
       host = app.realm!;
       host.game.wallClock = () => 1_800_000_000_000;
@@ -311,6 +343,58 @@ describe('the realm over /ws (S2.2)', () => {
       expect(v.acks - acks0).toBeLessThan(120);
       expect(net.playing).toBe(1);
     }, 60_000);
+
+    it('closes a socket flooding a message with tiny fragments, with memory bounded', async () => {
+      const other = await invite(app, 'flood');
+      // zero-length continuations: refused at once
+      const a = await rawSocket(app, other.key);
+      expect(a.st.upgraded).toBe(true);
+      const zero = frame(0x0, Buffer.alloc(0), false);
+      const rss0 = process.memoryUsage().rss;
+      a.s.write(Buffer.concat([frame(0x1, Buffer.from('x'), false), Buffer.concat(Array.from({ length: 200_000 }, () => zero))]));
+      for (let k = 0; k < 200 && !a.st.closed; k++) await sleep(10);
+      expect(a.st.code).toBe(1002);
+      expect(a.st.closed).toBe(true);
+      expect(process.memoryUsage().rss - rss0).toBeLessThan(64 * 1048576);
+      // one-byte continuations: at most MAX_FRAGMENTS of them
+      const b = await rawSocket(app, other.key);
+      const one = frame(0x0, Buffer.from('y'), false);
+      b.s.write(Buffer.concat([frame(0x1, Buffer.from('x'), false), Buffer.concat(Array.from({ length: MAX_FRAGMENTS + 10 }, () => one))]));
+      for (let k = 0; k < 200 && !b.st.closed; k++) await sleep(10);
+      expect(b.st.code).toBe(1009);
+      // a text frame that is not UTF-8
+      const c = await rawSocket(app, other.key);
+      c.s.write(frame(0x1, Buffer.from([0xc3, 0x28])));
+      for (let k = 0; k < 200 && !c.st.closed; k++) await sleep(10);
+      expect(c.st.code).toBe(1007);
+      // a socket that never says hello is closed (the test server waits 2 s)
+      const d = await rawSocket(app, other.key);
+      for (let k = 0; k < 400 && !d.st.closed; k++) await sleep(10);
+      expect(d.st.closed).toBe(true);
+      expect(d.st.data.toString('latin1')).toContain('"reason":"bad"');
+      expect(host.player).toBe(me.id); // the player in the realm never noticed
+    }, 30_000);
+
+    it('rate-limits resyncs (a whole snapshot each) and pings', async () => {
+      const v = client.view;
+      const snaps = v.snaps;
+      const ws = client.ws!;
+      for (let k = 0; k < 60; k++) ws.send(JSON.stringify({ t: 'resync' }));
+      let pongs = 0;
+      const prev = ws.onmessage;
+      ws.onmessage = (e: MessageEvent) => {
+        if (String(e.data).startsWith('{"t":"pong"')) pongs++;
+        prev?.call(ws, e);
+      };
+      for (let k = 0; k < 60; k++) ws.send(JSON.stringify({ t: 'ping', d: { t: k } }));
+      await settle(client);
+      ws.onmessage = prev;
+      expect(v.snaps - snaps).toBeGreaterThan(0);
+      expect(v.snaps - snaps).toBeLessThanOrEqual(5);
+      expect(pongs).toBeGreaterThan(0);
+      expect(pongs).toBeLessThanOrEqual(8);
+      expect(app.sockets!.stats().dropped).toBeGreaterThan(100);
+    }, 30_000);
 
     it('one player at a time: another is refused while someone plays', async () => {
       const other = await invite(app, 'other');

@@ -22,6 +22,8 @@ import { MAX_UP, PROTO, SEND_HZ, ViewEncoder, parseIntent, type EncoderOptions }
 import { WS_LIMITS, WsConn, isUpgrade, refuseUpgrade, type WsLimits } from './wsock';
 import { randomBytes } from 'node:crypto';
 
+/** A socket must say hello within this (ms). */
+export const HELLO_MS = 10_000;
 /** A ticket's life (ms). */
 export const TICKET_MS = 30_000;
 /** Tickets outstanding at most (the oldest go first). */
@@ -37,6 +39,8 @@ export interface RealmWsOptions {
   now: () => number;
   log: (line: string) => void;
   limits?: Partial<WsLimits>;
+  /** Tests: a shorter wait for hello. */
+  helloMs?: number;
   encoder?: EncoderOptions;
 }
 
@@ -144,8 +148,13 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
       return;
     }
     if (s.state !== 'in') return; // still joining: dropped
-    if (m.t === 'ping') return void send(s, { t: 'pong', d: { t: (m.d as { t?: unknown })?.t ?? 0 } });
+    // pings and resyncs have their own buckets (a resync costs a whole snapshot)
+    if (m.t === 'ping') {
+      if (!buckets.take(`wsping:${s.pid}`, RULES.wsPing).ok) return void (s.dropped++, totals.dropped++);
+      return void send(s, { t: 'pong', d: { t: (m.d as { t?: unknown })?.t ?? 0 } });
+    }
     if (m.t === 'resync') {
+      if (!buckets.take(`wsresync:${s.pid}`, RULES.resync).ok) return void (s.dropped++, totals.dropped++);
       if (s.enc) send(s, { t: 'snap', d: s.enc.snap() });
       return;
     }
@@ -205,6 +214,9 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     const conn = WsConn.accept(req, socket, head, limits, now);
     const s: Session = { pid: tk.pid, conn, state: 'hello', enc: null, dropped: 0, touched: realm.touches, sends: 0 };
     sessions.add(s);
+    // a socket that never says hello is closed
+    const helloTimer = setTimeout(() => s.state === 'hello' && !conn.closed && bye(s, 'bad'), o.helloMs ?? HELLO_MS);
+    helloTimer.unref?.();
     conn.onMessage = (text) => {
       try {
         onMessage(s, text);

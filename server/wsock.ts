@@ -24,6 +24,9 @@ export interface WsLimits {
 }
 
 export const WS_LIMITS: WsLimits = { maxMessage: 16 * 1024, maxBuffered: 1024 * 1024, pingEveryMs: 15_000, idleMs: 45_000 };
+/** Frames one message may come in (a flood of tiny continuations never grows the fragment list). */
+export const MAX_FRAGMENTS = 64;
+const utf8 = new TextDecoder('utf-8', { fatal: true });
 
 /** `Sec-WebSocket-Accept` for a client's key. */
 export const acceptKey = (key: string) => createHash('sha1').update(key + GUID).digest('base64');
@@ -57,6 +60,8 @@ export class WsConn {
   private lastIn: number;
   private pinger: ReturnType<typeof setInterval>;
   private closeSent = false;
+  /** A protocol error closed the socket: whatever else arrives is dropped unread. */
+  private failed = false;
 
   constructor(
     private readonly socket: Duplex,
@@ -145,12 +150,15 @@ export class WsConn {
   }
 
   private fail(code: number) {
-    this.close(code);
+    this.failed = true;
+    this.frags = [];
+    this.fragBytes = 0;
     this.buf = Buffer.alloc(0);
+    this.close(code);
   }
 
   private data(d: Buffer) {
-    if (this.closed) return;
+    if (this.closed || this.failed) return;
     this.lastIn = this.now();
     this.bytesIn += d.length;
     this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
@@ -184,8 +192,10 @@ export class WsConn {
       this.buf = b.subarray(at + 4 + len);
       if (this.closeSent && op !== 0x8) continue;
       switch (op) {
-        case 0x0: // continuation
+        case 0x0: // continuation (an empty one only as the last; never more than MAX_FRAGMENTS in all)
           if (!this.frags.length) return this.fail(1002);
+          if (!len && !fin) return this.fail(1002);
+          if (this.frags.length >= MAX_FRAGMENTS) return this.fail(1009);
           this.frags.push(payload);
           this.fragBytes += len;
           if (fin) this.message();
@@ -216,7 +226,12 @@ export class WsConn {
   }
 
   private message() {
-    const text = Buffer.concat(this.frags).toString('utf8');
+    let text: string;
+    try {
+      text = utf8.decode(Buffer.concat(this.frags));
+    } catch {
+      return this.fail(1007); // not UTF-8: a text frame must be
+    }
     this.frags = [];
     this.fragBytes = 0;
     this.onMessage?.(text);

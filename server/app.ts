@@ -33,6 +33,8 @@ export interface StartOptions {
     realm?: Partial<Omit<RealmOptions, 'storage' | 'log'>>;
     /** S2.2: the realm sockets' encoder options (tests: a smaller area). */
     realmView?: import('../src/game/realm/wire').EncoderOptions;
+    /** S2.2: how long a realm socket may wait before its hello (tests: shorter). */
+    realmHelloMs?: number;
   };
 }
 
@@ -204,7 +206,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     realmReady = begun.ready.catch(() => {}); // logged by the host; its state says `failed`
     // S2.2: the realm's `/ws` and its tickets (`POST /api/session`); without the flag neither exists
     const { realmSockets } = await import('./realmws');
-    sockets = realmSockets({ realm, auth, buckets: ctx.buckets, version: VERSION, now, log, encoder: opts.deps?.realmView });
+    sockets = realmSockets({ realm, auth, buckets: ctx.buckets, version: VERSION, now, log, encoder: opts.deps?.realmView, helloMs: opts.deps?.realmHelloMs });
     ctx.routes!.push(...sockets.routes);
     const live = sockets;
     server.on('upgrade', (req, socket, head) => {
