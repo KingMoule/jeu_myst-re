@@ -2223,3 +2223,30 @@
 - Perf (A/B in one page, busy market, Greyrun, gust, `--cpu 4`): render 14.6/13.2 ms off vs 13.3/13.2 ms on, fps
   51-56 vs 57; +2 draw calls; no per-frame allocation. tests/rain.test.ts (11); wind.test.ts updated (no drizzle
   particles). Simhash unchanged (render only).
+
+
+## v0.171.1 — 2026-12-19 — Realm 2.0 content lane: land A's pair (world-builder subagent)
+- Two Realm 2.0 kinds, region-tagged to land A (map2 §2.12), in `REALM2_MONSTERS` (data/monsters.ts), not in
+  `MONSTERS`: no solo spawner, nest, camp, Stair pool or adventurer pool can pick them. `MONSTER` knows them;
+  `MonsterDef` gains `realm`, `region`, `band`, `regional` (a unique elite's title) and `rally` (who answers a call).
+- **Stonebrow Ram** (`stonebrow_ram`, band 4-12): new reusable behaviour `charge`. It opens a fight with a charge
+  (0.5 s in, then every 7 s; too close, it backs up for a run first), paws 1.5 s, head down, while a line lights from
+  its feet through its quarry and 3 tiles on (the boulder lane's look), then runs it at 8 tiles/s: a single 1.7x blow
+  to whoever is still in it. A line cut short by a rock, a trunk or a wall ends in a crash: a blue burst marks it, and
+  the ram stands stunned 2 s (winded: no step, no swing, blows x1.35). Adventurers step out of the line and hold off.
+- **Wat Coppersmile** (`wat_coppersmile`, Hedge Captain, Lv 14 = band top +2): new reusable behaviour `rally`. Once a
+  fight, at half health, he backs off a step and sounds a horn for 1.5 s (gold rings roll out, the two spots his men
+  will come from are marked); blows worth 6% of his health while he calls, in one or added up, break it (chip damage
+  does not; a red gauge round his feet fills with the damage so far and the rings redden), and he reels 1 s, then may
+  try once more under 25% (two calls a fight at most; only kin that actually came end his calls). Unbroken, two Hedge
+  Bandits (his level -3) come running, and slip away 8 s after nobody is left to fight. Every third ram charge of a
+  fight runs 15% faster after the same 1.5 s pawing (critic fixes after review). A regional elite: named, copper glow, elite spoils and announcement,
+  no rolled affixes, "Hedge Captain · Lv 14" under his name.
+- `game/regionals.ts`: `spawnRealm2(g, id, x, y, level?)`, `realm2Kinds(region)`, `makeRegional`; nothing in the solo
+  game imports it (dev staging imports it in the page under `npm run shot --eval`). New sprites `RAM_ROWS` (4 frames:
+  walk, head-down pawing) and `CAPTAIN_ROWS` (3: walk, horn at his lips); poses in `hazards.ts posed`.
+- tests/realm2mons.test.ts (20): telegraph before the hit, the faster third charge, chip/big/summed blows on the horn,
+  the retry and the two-call cap, dodging, the crash and stun, the back-up, adventurers,
+  damage in band (charge 15-35% of a bare fighter of its level), the call answered, broken, the melt, the elite
+  death; solo spawner lists pinned. Simhash unchanged. Shots: 3D, classic 2D and phone, both mid-wind-up; no page errors.
+

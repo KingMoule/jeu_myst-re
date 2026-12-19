@@ -1,7 +1,8 @@
 import { dist } from '../core/util';
-import { monsterStats, type MonsterDef } from '../data/monsters';
+import { MONSTER, monsterStats, type MonsterDef } from '../data/monsters';
 import { eliteOnHit } from './elites';
 import type { Ember, Game, Lane, Monster, Ref, Smoke, Web } from './game';
+import { T } from './world';
 
 /**
  * Monster behaviours (MonsterDef.behavior), all runtime only:
@@ -54,6 +55,19 @@ import type { Ember, Game, Lane, Monster, Ref, Smoke, Web } from './game';
  * - split (Monsters 7, the Whitewold): under SPLIT_WARN of its health it cracks (a warning); slain, it bursts into two
  *   lesser halves (SPLIT_HP of its health and SPLIT_DMG of its blow each, no trophies) that form for SPLIT_FORM and go
  *   for its killer. A half with nobody left to fight melts away after SPLIT_MELT.
+ * - charge (Realm 2.0, map2 §2.12: the Stonebrow Ram; any land's charger): CHARGE_FIRST into a fight and every
+ *   CHARGE_CD after (backing up for a run first when its quarry is closer than CHARGE_ROOM), it paws the ground for
+ *   CHARGE_WIND, head down, while a line lights up from its feet through its quarry's spot and CHARGE_PAST
+ *   beyond (cut short by anything solid; never into a hub; never down a line its quarry has no room to step out of).
+ *   Then it runs the line at CHARGE_SPEED: whoever is still in it is struck once for CHARGE_MUL of a blow. A line that
+ *   ends on a rock, a trunk or a wall ends with a crash: it stands stunned for CHARGE_STUN (no step, no swing, blows
+ *   land for WINDED_MUL). Step out to the side; better, with something solid at your back.
+ * - rally (Realm 2.0: Wat Coppersmile; any land's caller): under RALLY_AT of its health, it backs off a step and
+ *   sounds a call for RALLY_WIND (rings roll out from it, and the spots its kin will come from are marked). Blows that
+ *   take RALLY_BREAK of its health during the call, in one or added up, break it (it reels for RALLY_STAGGER; a gauge
+ *   round its feet fills with the damage so far, and the rings redden); chip blows do not. Broken, it tries once more
+ *   under RALLY_RETRY_AT (RALLY_TRIES calls a fight at most). Unbroken, RALLY_N of its `rally` kin come running from the
+ *   marked spots, a little below its level; they slip away once nobody is left to fight. Strike it while it calls.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
@@ -212,6 +226,48 @@ export const SPLIT_MELT = 6;
 export const SPLIT_GEAR = 0.25;
 /** Share of the marks and embers an adventurer notices in time (they step out); the rest catch them. */
 export const SIDESTEP_WITS = 0.75;
+// Realm 2.0: charge and rally (map2 §2.12)
+/** Its first charge comes this soon into a fight (from where it stands: a ram opens with one), the next CHARGE_CD on. */
+export const CHARGE_FIRST = 0.5;
+export const CHARGE_CD = 7;
+/** Closer than this to its quarry, it backs up for a run (at most CHARGE_BACK seconds) before it paws. */
+export const CHARGE_ROOM = 2.2;
+export const CHARGE_BACK = 0.8;
+/** It charges a quarry within this many tiles. */
+export const CHARGE_RANGE = 7;
+/** Pawing the ground while its line shows (seconds): the time to step aside. */
+export const CHARGE_WIND = 1.5;
+/** Running the line (tiles/s). */
+export const CHARGE_SPEED = 8;
+/** The line runs this far past its quarry's spot, and never longer than CHARGE_LEN in all (tiles). */
+export const CHARGE_PAST = 3;
+export const CHARGE_LEN = 10;
+export const CHARGE_MUL = 1.7;
+/** Stunned this long after running into something solid. */
+export const CHARGE_STUN = 2;
+/** Pulling up at the end of a line that ends in the open (no swing). */
+export const CHARGE_REST = 0.6;
+/** Every CHARGE_FAST_EVERY-th charge of a fight runs this much faster (the same pawing: just as fair). */
+export const CHARGE_FAST_EVERY = 3;
+export const CHARGE_FAST = 1.15;
+/** It calls under this share of its health (once a fight). */
+export const RALLY_AT = 0.5;
+/** After a broken call it tries once more under this share (RALLY_TRIES calls a fight at most). */
+export const RALLY_RETRY_AT = 0.25;
+export const RALLY_TRIES = 2;
+/** The call breaks once the blows it takes while calling add up to this share of its health (one big blow, or several). */
+export const RALLY_BREAK = 0.06;
+export const RALLY_WIND = 1.5;
+/** How many answer the call, how far off they come from (tiles), and their level against the caller's. */
+export const RALLY_N = 2;
+export const RALLY_DIST = 3;
+export const RALLY_LEVEL = -3;
+/** The first part of the call, spent backing off from its quarry. */
+export const RALLY_BACK = 0.4;
+/** Reeling after a blow broke its call (no swing). */
+export const RALLY_STAGGER = 1;
+/** A kin that answered slips away this long after nobody is left to fight. */
+export const RALLY_MELT = 8;
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
 const LEASH = 13;
 
@@ -356,7 +412,7 @@ export function initBehavior(m: Monster) {
 }
 
 /** Hook from Game.hitMonster (after the target is set). `fresh` = this blow started the fight. */
-export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean) {
+export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean, dealt = 0) {
   if (m.lurk) {
     if (m.def.behavior === 'root') wake(g, m);
     else {
@@ -369,6 +425,11 @@ export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean) {
     m.mendCast = undefined;
     m.mendAt = g.now + MEND_EVERY / 2;
     g.float(m.x, m.y - 1, 'interrupted!', '#ffd27a', false, true);
+  }
+  if (m.rallyOff !== undefined) {
+    // the call holds against chip blows: it breaks once what it takes while calling adds up to RALLY_BREAK
+    m.rallyHurt = (m.rallyHurt ?? 0) + (Number.isFinite(dealt) ? Math.max(0, dealt) : 0);
+    if (callBreak(m) >= 1) breakCall(g, m);
   }
 }
 
@@ -411,6 +472,9 @@ export function springAmbush(g: Game, m: Monster, ref: Ref) {
  */
 export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): boolean {
   const b = m.def.behavior;
+  if (m.summoned && summonTick(g, m)) return true;
+  if (b === 'charge') return chargeTick(g, m, dt);
+  if (b === 'rally') return rallyTick(g, m, dt);
   if (b === 'drag') return dragTick(g, m, dt);
   if (b === 'smoke') return smokeTick(g, m);
   if (b === 'split') return splitTick(g, m);
@@ -482,7 +546,7 @@ function markHazard(g: Game, m: Monster) {
 
 const hasHazard = (m: Monster) =>
   !m.dead &&
-  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined);
+  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined);
 
 /**
  * The monsters of the current world with a leap or swoop mark, a boulder lane, embers, a web (or one on its way), a
@@ -1508,6 +1572,298 @@ export function splitApart(g: Game, m: Monster, killer: Ref) {
   else caught(g, killer, m, 'split');
 }
 
+// ------------------------------------------------------------------ Realm 2.0: the lands' own kinds (map2 §2.12)
+// ---- charge
+/** How far through its pawing a charger is (0 its line just lit .. 1 it runs), or -1 when it is not pawing. */
+export function chargeWindup(now: number, m: Monster): number {
+  const L = m.charge;
+  if (!L || now >= L.off) return -1;
+  return Math.max(0, Math.min(1, 1 - (L.off - now) / CHARGE_WIND));
+}
+
+/** Running its line right now (after the pawing). */
+export const charging = (now: number, m: Monster) => !!m.charge && now >= m.charge.off;
+
+/** Is (x, y) in a charger's line, ahead of it (within `pad` more of it)? */
+export function inChargeLine(g: Game, x: number, y: number, pad = 0): boolean {
+  for (const m of hazardMonsters(g)) if (m.charge && laneDist(m.charge, x, y) <= HURL_HALF + pad) return true;
+  return false;
+}
+
+/** Something solid at (x, y) a charger runs into (a rock, a trunk, a wall): not water, nor the edge of a hub. */
+function solidAt(g: Game, x: number, y: number): boolean {
+  const w = g.world;
+  const tx = Math.floor(x);
+  const ty = Math.floor(y);
+  if (w.walkable(tx, ty) || !w.inBounds(tx, ty) || w.safeAt(x, y)) return false;
+  const t = w.tile(tx, ty);
+  return t !== T.WATER && t !== T.DEEP && t !== T.LAVA;
+}
+
+/**
+ * The line a charger at its spot would run at a quarry standing at (tx, ty): from its feet, through that spot and
+ * CHARGE_PAST beyond (CHARGE_LEN at most), as wide as a boulder's lane and cut short like one (laneReach). `wall`: it
+ * ends on something solid. Null when the quarry stands behind something, or has no room to step out to either side.
+ */
+export function aimCharge(g: Game, m: Monster, tx: number, ty: number): Lane | null {
+  let dx = tx - m.x;
+  let dy = ty - m.y;
+  const d = Math.hypot(dx, dy);
+  if (!Number.isFinite(d)) return null;
+  if (d < 0.05) {
+    dx = m.face || 1;
+    dy = 0;
+  }
+  const n = Math.hypot(dx, dy);
+  const ux = dx / n;
+  const uy = dy / n;
+  const want = Math.min(CHARGE_LEN, d + CHARGE_PAST);
+  const len = laneReach(g, m.x, m.y, ux, uy, want);
+  if (len < HURL_MIN || len < d - 0.3) return null;
+  const side = HURL_HALF + 0.5;
+  const open = (k: number) => g.world.walkable(Math.floor(tx - uy * side * k), Math.floor(ty + ux * side * k));
+  if (!open(1) && !open(-1)) return null;
+  // cut short: by something solid just ahead (in its middle or under its flanks) it runs into; else it pulls up
+  let wall = false;
+  if (len < want - 1e-9) {
+    const k = len + 0.25;
+    const x = m.x + ux * k;
+    const y = m.y + uy * k;
+    wall = solidAt(g, x, y) || solidAt(g, x - uy * HURL_BODY, y + ux * HURL_BODY) || solidAt(g, x + uy * HURL_BODY, y - ux * HURL_BODY);
+  }
+  return { x0: m.x, y0: m.y, ux, uy, len, off: g.now + CHARGE_WIND, at: 0, hit: [], wall };
+}
+
+function chargeTick(g: Game, m: Monster, dt: number): boolean {
+  const now = g.now;
+  const L = m.charge;
+  if (L) {
+    if (now < L.off) {
+      // pawing the ground, head down, eyes down its line: no step, no swing
+      m.face = Math.sign(L.ux) || m.face;
+      return true;
+    }
+    run(g, m, L);
+    if (L.at >= L.len) {
+      m.charge = undefined;
+      m.chargeAt = now + CHARGE_CD * (m.elite?.atkMul ?? 1);
+      if (L.wall) {
+        // headlong into the rock: it stands stunned
+        m.windedUntil = now + CHARGE_STUN;
+        m.atkTimer = Math.max(m.atkTimer, CHARGE_STUN);
+        g.addFx('slam', m.x + L.ux * 0.45, m.y + L.uy * 0.45, '0.7');
+        g.float(m.x, m.y - 0.9 * m.size, 'Stunned!', '#c8e0ff', true);
+      } else m.atkTimer = Math.max(m.atkTimer, CHARGE_REST);
+    }
+    return true;
+  }
+  if (winded(g, m)) return true;
+  if (!m.target) {
+    m.chargeAt = m.chargeBack = m.charges = undefined;
+    return false;
+  }
+  if (m.chargeAt === undefined) {
+    m.chargeAt = now + CHARGE_FIRST;
+    return false;
+  }
+  if (now < m.chargeAt) return false;
+  const t = g.posOf(m.target);
+  if (!t || dist(m.x, m.y, t.x, t.y) > CHARGE_RANGE || dist(t.x, t.y, m.homeX, m.homeY) > LEASH - 1 || g.world.safeAt(t.x, t.y)) return false;
+  const d = dist(m.x, m.y, t.x, t.y);
+  if (d < CHARGE_ROOM && d > 0.05 && (m.chargeBack === undefined || now < m.chargeBack)) {
+    // too close for a run: it backs up a few steps, facing its quarry (no swing; never into a hub)
+    m.chargeBack ??= now + CHARGE_BACK;
+    const sp = m.def.speed * dt;
+    const nx = m.x + ((m.x - t.x) / d) * sp;
+    const ny = m.y + ((m.y - t.y) / d) * sp;
+    if (!g.world.safeAt(nx, ny)) g.moveEntity(m, nx - m.x, ny - m.y);
+    m.face = Math.sign(t.x - m.x) || m.face;
+    return true;
+  }
+  m.chargeBack = undefined;
+  const lane = aimCharge(g, m, t.x, t.y);
+  if (!lane) {
+    m.chargeAt = now + 1;
+    return false;
+  }
+  m.charges = (m.charges ?? 0) + 1;
+  if (m.charges % CHARGE_FAST_EVERY === 0) lane.fast = true;
+  m.charge = lane;
+  m.face = Math.sign(lane.ux) || m.face;
+  m.atkTimer = Math.max(m.atkTimer, CHARGE_WIND + 0.3);
+  markHazard(g, m);
+  g.float(m.x, m.y - 0.9 * m.size, lane.fast ? 'paws hard…' : 'paws the ground…', '#ffb36a', false, true);
+  return true;
+}
+
+/** It runs on down its line: whoever stands by the stretch it covered this frame is struck (once per charge). */
+function run(g: Game, m: Monster, L: Lane) {
+  const a0 = L.at;
+  const a1 = Math.min(L.len, Math.max(a0, (g.now - L.off) * CHARGE_SPEED * (L.fast ? CHARGE_FAST : 1)));
+  L.at = a1;
+  m.x = L.x0 + L.ux * a1;
+  m.y = L.y0 + L.uy * a1;
+  const ax = L.x0 + L.ux * a0;
+  const ay = L.y0 + L.uy * a0;
+  const seg = a1 - a0;
+  const r = HURL_HALF;
+  const hit = victims(g, (x, y) => {
+    if (Math.abs(x - ax) > seg + r + 0.01 || Math.abs(y - ay) > seg + r + 0.01) return false;
+    const c = Math.max(0, Math.min(seg, (x - ax) * L.ux + (y - ay) * L.uy));
+    return Math.hypot(x - ax - L.ux * c, y - ay - L.uy * c) <= r;
+  });
+  const dmg = m.dmg * CHARGE_MUL;
+  let struck = false;
+  for (const ref of hit) {
+    if (L.hit.includes(ref)) continue;
+    L.hit.push(ref);
+    const p = g.posOf(ref);
+    if (p) g.addFx('slam', p.x, p.y, '0.5');
+    if (ref === 'player') g.float(g.p.x, g.p.y - 1.3, 'Bowled over!', '#ffb36a', true);
+    g.monsterStrike(m, ref, dmg);
+    struck = true;
+  }
+  if (struck && m.elite) eliteOnHit(m, dmg);
+}
+
+// ---- rally
+/** How far through its call a rallier is (0 it lifts the horn .. 1 its kin come), or -1 when it is not calling. */
+export function rallyWindup(now: number, m: Monster): number {
+  if (m.rallyOff === undefined || now >= m.rallyOff) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.rallyOff - now) / RALLY_WIND));
+}
+
+/**
+ * Where its kin will come from: RALLY_DIST off to either side of the line to its quarry at (tx, ty) (turning further
+ * round when that ground is blocked), on open ground out of any hub. Up to RALLY_N spots, none when boxed in.
+ */
+export function rallySpots(g: Game, m: Monster, tx: number, ty: number): { x: number; y: number }[] {
+  const d = dist(m.x, m.y, tx, ty);
+  const ux = d > 0.05 ? (tx - m.x) / d : m.face || 1;
+  const uy = d > 0.05 ? (ty - m.y) / d : 0;
+  const w = g.world;
+  const out: { x: number; y: number }[] = [];
+  for (const s of [1, -1]) {
+    // (square off to the side first, then swing round behind it, away from its quarry; last, a little toward it)
+    const px = -uy * s;
+    const py = ux * s;
+    for (const a of [0, 0.6, 1.2, -0.6]) {
+      const vx = px * Math.cos(a) - ux * Math.sin(a);
+      const vy = py * Math.cos(a) - uy * Math.sin(a);
+      const x = m.x + vx * RALLY_DIST;
+      const y = m.y + vy * RALLY_DIST;
+      if (!w.walkable(Math.floor(x), Math.floor(y)) || w.safeAt(x, y)) continue;
+      out.push({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
+      break;
+    }
+    if (out.length >= RALLY_N) break;
+  }
+  return out;
+}
+
+function rallyTick(g: Game, m: Monster, dt: number): boolean {
+  const now = g.now;
+  if (m.rallyOff !== undefined) {
+    const t = m.target ? g.posOf(m.target) : null;
+    if (now < m.rallyOff) {
+      // the horn to its lips: a step or two back from its quarry first, then it stands and blows (no swing)
+      if (t) {
+        const d = dist(m.x, m.y, t.x, t.y);
+        if (now < m.rallyOff - RALLY_WIND + RALLY_BACK && d > 0.05) {
+          const sp = m.def.speed * 1.5 * dt;
+          const nx = m.x + ((m.x - t.x) / d) * sp;
+          const ny = m.y + ((m.y - t.y) / d) * sp;
+          if (!g.world.safeAt(nx, ny)) g.moveEntity(m, nx - m.x, ny - m.y);
+        }
+        m.face = Math.sign(t.x - m.x) || m.face;
+      }
+      return true;
+    }
+    callKin(g, m);
+    return false;
+  }
+  if (!m.target) {
+    // back home and mended: a new fight, new calls
+    if (m.hp >= m.maxHp) m.rallied = m.rallyTries = m.rallyAt = undefined;
+    return false;
+  }
+  // its kin came already, or it has tried its calls this fight; a retry waits out the stagger and a deeper wound
+  const tries = m.rallyTries ?? 0;
+  if (m.rallied || tries >= RALLY_TRIES || now < (m.rallyAt ?? 0)) return false;
+  if (!(m.hp > 0) || m.hp > m.maxHp * (tries ? RALLY_RETRY_AT : RALLY_AT) || !m.def.rally || !MONSTER[m.def.rally]) return false;
+  const t = g.posOf(m.target);
+  if (!t || g.world.safeAt(m.x, m.y)) return false;
+  const spots = rallySpots(g, m, t.x, t.y);
+  if (!spots.length) {
+    m.rallyAt = now + 1;
+    return false;
+  }
+  m.rallyTries = tries + 1;
+  m.rallyHurt = 0;
+  m.rallyOff = now + RALLY_WIND;
+  m.rallySpots = spots;
+  m.atkTimer = Math.max(m.atkTimer, RALLY_WIND + 0.3);
+  markHazard(g, m);
+  g.float(m.x, m.y - 1.1 * m.size, 'sounds the rally horn…', '#ffd27a', false, true);
+  return true;
+}
+
+/** How close the blows taken during a call are to breaking it (0 .. 1 = broken): the gauge round a caller's feet. */
+export function callBreak(m: Monster): number {
+  if (!(m.maxHp > 0)) return 0;
+  return Math.max(0, Math.min(1, (m.rallyHurt ?? 0) / (m.maxHp * RALLY_BREAK)));
+}
+
+/** Blows broke the call (hook from behaviorOnHit): nobody comes, it reels a moment, and may try again later. */
+function breakCall(g: Game, m: Monster) {
+  m.rallyOff = undefined;
+  m.rallySpots = undefined;
+  m.rallyHurt = undefined;
+  m.rallyAt = g.now + RALLY_STAGGER;
+  m.atkTimer = Math.max(m.atkTimer, RALLY_STAGGER);
+  g.float(m.x, m.y - 1.1 * m.size, 'Horn broken!', '#ffd27a', true);
+}
+
+/** The call is answered: its kin come running from the marked spots, after its quarry (they keep to its haunt). */
+function callKin(g: Game, m: Monster) {
+  const spots = m.rallySpots ?? [];
+  m.rallyOff = undefined;
+  m.rallySpots = undefined;
+  m.rallyHurt = undefined;
+  // its kin came: no more calls this fight
+  m.rallied = true;
+  const def = MONSTER[m.def.rally!];
+  const quarry = m.target && g.posOf(m.target) ? m.target : null;
+  const level = Math.max(1, m.level + RALLY_LEVEL);
+  for (const s of spots) {
+    const k = g.spawnLoose(def, level, s.x, s.y);
+    initBehavior(k);
+    k.summoned = true;
+    k.homeX = k.wx = m.homeX;
+    k.homeY = k.wy = m.homeY;
+    k.target = quarry;
+    k.lurk = false;
+    k.atkTimer = 0.8;
+    k.face = Math.sign(m.x - s.x) || 1;
+    g.addFx('dig', s.x, s.y);
+  }
+  g.addFx('howl', m.x, m.y);
+  if (spots.length) g.float(m.x, m.y - 1.1 * m.size, `${def.name}s answer the horn!`, '#ffd27a', true);
+}
+
+/** A kin that answered a call: once nobody is left to fight, it slips away after RALLY_MELT (no spoils). */
+function summonTick(g: Game, m: Monster): boolean {
+  if (m.target) {
+    m.meltAt = undefined;
+    return false;
+  }
+  m.meltAt ??= g.now + RALLY_MELT;
+  if (g.now < m.meltAt) return false;
+  m.dead = true;
+  g.addFx('dig', m.x, m.y);
+  return true;
+}
+
 // ---- holding off (the player's auto-attack and adventurers)
 /**
  * Should a fighter at (x, y), out of reach of `m`, hold its ground rather than close in? While a siltcoil churns (its
@@ -1516,6 +1872,8 @@ export function splitApart(g: Game, m: Monster, killer: Ref) {
  */
 export function holdOff(g: Game, m: Monster, x: number, y: number): boolean {
   if (m.dragOff !== undefined) return true;
+  // (Realm 2.0: a charger pawing over its line, or running it: out of the line, let it come)
+  if (m.charge && laneDist(m.charge, x, y) > HURL_HALF + 0.3) return true;
   const S = m.smoke;
   return !!S && smokeLive(g.now, S) && inSmoke(S, m.x, m.y) && !inSmoke(S, x, y);
 }
@@ -1542,7 +1900,7 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
   let ex = 0;
   let ey = 0;
   let near: Monster | null = null;
-  let lane: Lane | null = null;
+  let lane = null as Lane | null;
   const push = (cx: number, cy: number, r: number) => {
     const d = dist(who.x, who.y, cx, cy);
     const w = (r - d) / r;
@@ -1621,8 +1979,8 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
         near = m;
       }
     }
-    // a boulder's lane, ahead of the boulder: out to the side, away from its middle line
-    for (const L of hurlLanes(m)) {
+    // a boulder's lane (or a charger's line: Realm 2.0), ahead of the boulder: out to the side, away from its middle
+    const out = (L: Lane) => {
       const r = HURL_HALF + 0.3;
       if (laneDist(L, who.x, who.y) < r && noticed(who.id, m.id, L.off, wits)) {
         const c = Math.max(L.at, Math.min(L.len, (who.x - L.x0) * L.ux + (who.y - L.y0) * L.uy));
@@ -1630,7 +1988,9 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
         near = m;
         lane = L;
       }
-    }
+    };
+    for (const L of hurlLanes(m)) out(L);
+    if (m.charge) out(m.charge);
   }
   if (!near) return false;
   let l = Math.hypot(ex, ey);

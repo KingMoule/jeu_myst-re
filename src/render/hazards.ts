@@ -2,12 +2,18 @@
  * Monsters 5.0 made visible (game/behaviors.ts): a leaper's mark on the ground and a scorcher's embers; Monsters 5.1
  * adds a hurler's lane; Monsters 6 a swooper's mark, a weaver's glob mark and webs, a snagroot's ring of creeping
  * roots and the roots holding whoever it caught; Monsters 7 a siltcoil's whirl of silt round its jaws, a sootshell's breath
- * and its bank of smoke. All are ground marks (Renderer.onGround: painted on the 3D ground
+ * and its bank of smoke; Realm 2.0 a charger's line (a crash mark where it ends on something solid) and a rallier's
+ * call (rings rolling out, the spots its kin will come from). All are ground marks (Renderer.onGround: painted on the 3D ground
  * layer under feet and walls, or straight on the classic 2D view before anything stands on it). Timing curves and
  * colours are pure and unit-tested; the renderer adds the 3D motes, the leaper's crouch and arc, the slam, and the
  * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
  */
 import {
+  RALLY_WIND,
+  callBreak,
+  chargeWindup,
+  charging,
+  rallyWindup,
   EMBER_KINDLE,
   EMBER_LIFE,
   EMBER_R,
@@ -94,6 +100,41 @@ export function laneFill(now: number, m: Monster): number {
   const u = heaveWindup(now, m);
   return u < 0 ? 1 : u;
 }
+
+/** How full a charger's line is: 0 as it starts pawing .. 1 as it runs, and 1 while it runs (Realm 2.0). */
+export function chargeFill(now: number, m: Monster): number {
+  if (!m.charge) return 0;
+  const u = chargeWindup(now, m);
+  return u < 0 ? 1 : u;
+}
+
+/** How far through its call a rallier is (0 .. 1), 0 when it is not calling (Realm 2.0). */
+export function callFill(now: number, m: Monster): number {
+  const u = rallyWindup(now, m);
+  return u < 0 ? 0 : u;
+}
+
+/**
+ * Realm 2.0's poses (frame numbers past a kind's two walking frames): a ram head down while it paws over its line
+ * (frames 2-3 in turn, the hoof up and down) and while it runs it (quicker); a captain with the horn at his lips while
+ * he sounds the rally (frame 2). -1: no pose, the walking frame.
+ */
+export function posed(m: Monster, now: number, t: number, frozen = false): number {
+  if (m.def.shape === 'ram' && m.charge) return frozen ? 2 : 2 + (Math.floor(t * (charging(now, m) ? 12 : 5) + m.id) % 2);
+  if (m.def.shape === 'captain' && m.rallyOff !== undefined) return 2;
+  return -1;
+}
+
+/** A rallier's call: gold, not the warm "step out" rim (the answer is to strike it). A charger's crash: the stun's blue. */
+export const CALL_GOLD = '#ffd27a';
+export const CRASH_BLUE = '#c8e0ff';
+/** The call's break gauge (the blows it has taken while calling, toward breaking it), and the rings' colour at full. */
+export const BREAK_RED = '#ff5a3a';
+/** The rings' colour with the call `k` of the way to breaking (0..1): gold, reddening. */
+export const callColor = (k: number) => lerpHex(CALL_GOLD, BREAK_RED, Math.max(0, Math.min(1, k)));
+/** The horn call's rings roll out to this radius (tiles), one every CALL_RING seconds. */
+export const CALL_R = 2.4;
+export const CALL_RING = 0.5;
 
 /** Which of its 4 frames a boulder `at` tiles down its lane shows (a quarter turn every BOULDER_TURN tiles). */
 export const BOULDER_TURN = 0.4;
@@ -274,6 +315,12 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
     if (m.smoke && smokeLive(now, m.smoke) && host.inView(m.smoke.x, m.smoke.y)) drawSmoke(ctx, s, t, now - m.smoke.at, m.smoke, host);
     if (m.smokeOff !== undefined && host.inView(m.x, m.y)) drawMark(ctx, s, t, m.x, m.y, smokeRadius(m), breathFill(now, m), host);
     if (m.dragOff !== undefined && host.inView(m.x, m.y)) drawWhirl(ctx, s, t, m, whirlFill(now, m), host);
+    // Realm 2.0: a charger's line (and the crash at its end), a rallier's call
+    if (m.charge) {
+      drawLane(ctx, s, t, chargeFill(now, m), m.charge, host);
+      if (m.charge.wall) drawCrash(ctx, s, t, m.charge, chargeFill(now, m), host);
+    }
+    if (m.rallyOff !== undefined && host.inView(m.x, m.y)) drawCall(ctx, s, t, m, now, host);
   }
   ctx.restore();
 }
@@ -604,4 +651,87 @@ function drawLane(ctx: CanvasRenderingContext2D, s: number, t: number, fill: num
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
   ctx.stroke();
+}
+
+/**
+ * Where a charger's line ends on something solid: a burst of short spokes in the stun's blue just past the lane's end
+ * bar, brightening as the run nears (it will crash there and stand stunned: the place to lure it).
+ */
+function drawCrash(ctx: CanvasRenderingContext2D, s: number, t: number, L: Lane, fill: number, host: GroundHost) {
+  const x = L.x0 + L.ux * (L.len + 0.3);
+  const y = L.y0 + L.uy * (L.len + 0.3);
+  if (!host.inView(x, y)) return;
+  const [sx, sy] = host.toScreen(x, y);
+  const r = 0.42;
+  const rx = r * s;
+  const ry = host.ry(x, y, sy, r);
+  const pulse = markPulse(t, fill);
+  ctx.strokeStyle = rgba(CRASH_BLUE, 0.45 + 0.4 * fill + 0.15 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.07);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + 0.2;
+    const r0 = k % 2 ? 0.35 : 0.2;
+    ctx.beginPath();
+    ctx.moveTo(sx + Math.cos(a) * rx * r0, sy + Math.sin(a) * ry * r0);
+    ctx.lineTo(sx + Math.cos(a) * rx, sy + Math.sin(a) * ry);
+    ctx.stroke();
+  }
+}
+
+/**
+ * A rallier's call: rings rolling out from its feet (one every CALL_RING, fading as they spread to CALL_R), gold,
+ * reddening as the blows it takes near breaking the call; round its feet, the break gauge: a red arc filling with the
+ * damage taken so far (full, the call breaks); and at each spot its kin will come from, a dashed gold ring filling as
+ * the call goes on.
+ */
+function drawCall(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, now: number, host: GroundHost) {
+  const fill = callFill(now, m);
+  const hurt = callBreak(m);
+  const ringCol = callColor(hurt);
+  const age = fill * RALLY_WIND;
+  const [sx, sy] = host.toScreen(m.x, m.y);
+  ctx.lineWidth = Math.max(2, s * 0.07);
+  for (let k = 0; k < 3; k++) {
+    const u = (age / CALL_RING + k / 3) % 1;
+    const r = 0.5 + (CALL_R - 0.5) * u;
+    ctx.strokeStyle = rgba(ringCol, 0.7 * (1 - u));
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, r * s, host.ry(m.x, m.y, sy, r), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // the break gauge: a dark track, the red arc of the damage so far (from the top, clockwise)
+  const gr = 0.85 * m.size;
+  const grx = gr * s;
+  const gry = host.ry(m.x, m.y, sy, gr);
+  ctx.lineWidth = Math.max(3, s * 0.11);
+  ctx.strokeStyle = 'rgba(20,14,10,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, grx, gry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  if (hurt > 0) {
+    ctx.strokeStyle = rgba(BREAK_RED, 0.85 + 0.15 * markPulse(t, hurt));
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, grx, gry, 0, -Math.PI / 2, -Math.PI / 2 + hurt * Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.lineWidth = Math.max(2, s * 0.07);
+  const pulse = markPulse(t, fill);
+  for (const p of m.rallySpots ?? []) {
+    if (!host.inView(p.x, p.y)) continue;
+    const [px, py] = host.toScreen(p.x, p.y);
+    const r = 0.6;
+    const rx = r * s;
+    const ry = host.ry(p.x, p.y, py, r);
+    ctx.fillStyle = rgba(CALL_GOLD, 0.12 + 0.22 * fill);
+    ctx.beginPath();
+    ctx.ellipse(px, py, rx * Math.max(0.15, fill), ry * Math.max(0.15, fill), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = rgba(CALL_GOLD, 0.6 + 0.4 * pulse);
+    ctx.setLineDash([Math.max(3, s * 0.2), Math.max(3, s * 0.14)]);
+    ctx.lineDashOffset = t * s;
+    ctx.beginPath();
+    ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 }

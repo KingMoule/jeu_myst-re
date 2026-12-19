@@ -562,6 +562,130 @@ export const WISP_ROWS: string[][] = [
   ],
 ];
 
+/**
+ * Realm 2.0 (map2 §2.12), land A. The Stonebrow Ram: a woolly body with a black face and legs, a great curled horn of
+ * pale stone (accent, its groove darker): frames 0-1 walking, 2-3 head down behind its horn, pawing (a fore hoof up in
+ * 3), which it keeps while it runs its line.
+ */
+export const RAM_ROWS: string[][] = [
+  [
+    '................',
+    '.........aaa....',
+    '..H.H.H.aawwan..',
+    '.HcHcHcHawaaanHn',
+    'HcHccHccawwaannn',
+    'cccHccccHaaacnnn',
+    'cCcccccHcccccnnC',
+    '.cCcccccCcc.....',
+    '..CCcCCcCCc.....',
+    '..n..n...n..n...',
+    '..n..n...n..n...',
+    '..n..n...n..n...',
+  ],
+  [
+    '................',
+    '.........aaa....',
+    '..H.H.H.aawwan..',
+    '.HcHcHcHawaaanHn',
+    'HcHccHccawwaannn',
+    'cccHccccHaaacnnn',
+    'cCcccccHcccccnnC',
+    '.cCcccccCcc.....',
+    '..CCcCCcCCc.....',
+    '..n...n.n...n...',
+    '.n....n.n....n..',
+    '.n....n.n....n..',
+  ],
+  [
+    '................',
+    '................',
+    '..H.H.H.........',
+    '.HcHcHcH........',
+    'HcHccHccH.aaa...',
+    'cccHccccHaawwa..',
+    'cCcccccHcawaaan.',
+    '.cCccccccawwaaHn',
+    '..CCcCCcCCaaannn',
+    '..n..n...n..nnnC',
+    '..n..n...n..n...',
+    '..n..n...n..n...',
+  ],
+  [
+    '................',
+    '................',
+    '..H.H.H.........',
+    '.HcHcHcH........',
+    'HcHccHccH.aaa...',
+    'cccHccccHaawwa..',
+    'cCcccccHcawaaan.',
+    '.cCccccccawwaaHn',
+    '..CCcCCcCCaaannn',
+    '..n..n...n..nnnC',
+    '..n..n...n...n..',
+    '..n..n...n......',
+  ],
+];
+/**
+ * Wat Coppersmile, the hedge captain: a broad hat with a copper band and a feather, a copper grin, a horn at his belt
+ * (frames 0-1, walking) and at his lips (2, sounding the rally). `s` is his skin.
+ */
+export const CAPTAIN_ROWS: string[][] = [
+  [
+    '..........H.....',
+    '.........HH.....',
+    '....llllllHl....',
+    '....laaaaaal....',
+    '..llllllllllll..',
+    '.....ssssss.....',
+    '.....sesses.....',
+    '.....swaaws.....',
+    '......ssss......',
+    '....cccccccc....',
+    '...cCccaaccCc...',
+    '...cCcHccHcCc...',
+    '...s.nnannnsw...',
+    '.....cCccCc.a...',
+    '.....ll..ll.....',
+    '.....nn..nn.....',
+  ],
+  [
+    '..........H.....',
+    '.........HH.....',
+    '....llllllHl....',
+    '....laaaaaal....',
+    '..llllllllllll..',
+    '.....ssssss.....',
+    '.....sesses.....',
+    '.....swaaws.....',
+    '......ssss......',
+    '....cccccccc....',
+    '...cCccaaccCc...',
+    '...cCcHccHcCc...',
+    '...s.nnannnsw...',
+    '....cCc..cCca...',
+    '....ll....ll....',
+    '....nn....nn....',
+  ],
+  [
+    '..........H.....',
+    '.........HH.....',
+    '....llllllHl....',
+    '....laaaaaal....',
+    '..llllllllllll..',
+    '.....ssssss...a.',
+    '.....sesses..awa',
+    '.....swaawaaaaw.',
+    '......ssss.ss...',
+    '....cccccccs....',
+    '...cCccaacc.....',
+    '...cCcHccHc.....',
+    '...s.nnannn.....',
+    '.....cCccCc.....',
+    '.....ll..ll.....',
+    '.....nn..nn.....',
+  ],
+];
+
 /** World bosses (see data/worldbosses.ts): a hulking moss/stone colossus and a floating many-limbed horror. */
 const COLOSSUS = [
   '.........aHaaHa.........',
@@ -606,7 +730,7 @@ const HORROR = [
 const HORROR_B = [...HORROR.slice(0, 14), 'c....cc...c..c...cc....c', 'a.....c...a..a...c.....a'];
 
 function monsterSpriteRaw(shape: string, color: string, accent: string, frame: number, flip: boolean): HTMLCanvasElement {
-  const pal = (): Palette => ({ c: color, C: shade(color, -0.3), a: accent, e: '#111', n: '#222', l: shade(color, -0.4), H: shade(color, 0.45), w: shade(accent, -0.2) });
+  const pal = (): Palette => ({ c: color, C: shade(color, -0.3), a: accent, e: '#111', n: '#222', l: shade(color, -0.4), H: shade(color, 0.45), w: shade(accent, -0.2), s: '#d9a37a' });
   let rows: string[];
   switch (shape) {
     case 'beast':
@@ -658,6 +782,13 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     case 'wisp':
       rows = WISP_ROWS[frame & 1];
+      break;
+    // Realm 2.0: a ram's frames 2-3 are its head-down pawing and charge, a captain's 2 its horn at its lips
+    case 'ram':
+      rows = RAM_ROWS[frame & 3];
+      break;
+    case 'captain':
+      rows = CAPTAIN_ROWS[Math.min(2, frame)];
       break;
     default: {
       // humanoid monsters reuse the human body
