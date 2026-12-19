@@ -2561,7 +2561,7 @@
   only at crossings, water only at crossings and fords, straightness, slope cap and low ground, golden hash, cache and
   lookup budgets. Simhash unchanged (the solo game never reads realm2).
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.2: chunk terrain, the playable ground of the organic map (world-builder)
+## v0.185.3 — 2026-12-19 — Realm 2.0 R1.2: chunk terrain, the playable ground of the organic map (world-builder)
 - `src/game/realm/chunk.ts` `realm2Chunk(plan, cx, cy)`: a 64 x 64 chunk of tiles from the plan's static core only
   (never neighbours, order or woven state). 1. ground from each land's look (reeds, bog, thicket, salt flats, ash,
   cinders with lava pools, slag, frost...) as today's tile kinds, the `look` byte keeping the finer key; sea, lakes and

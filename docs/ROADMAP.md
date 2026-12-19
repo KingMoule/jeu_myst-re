@@ -157,9 +157,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     and swayed by a shared ground field (no run over ~64 tiles straight, slope cap 0.015); the route graph and travel
     times (length + climb) come from them; one cached core per (seed, genVersion), `warmRealm2` for server boot (cold
     ~1.3 s, cached ~1 ms); `realm2map.ts --plan`.
-  - [x] R1.1d vNEXT — a chunk's district labels computed once per process and cached (`chunkLabels`, 4 kB a chunk);
+  - [x] R1.1d v0.185.3 — a chunk's district labels computed once per process and cached (`chunkLabels`, 4 kB a chunk);
     river lookups cut to 16-tile squares (same results, the geo/lands/plan goldens hold): cold chunk p95 ~110 -> ~55 ms.
-  - [x] R1.2 vNEXT — chunk terrain (`game/realm/chunk.ts` `realm2Chunk`): steps 1-6 (ground by land look, water and
+  - [x] R1.2 v0.185.3 — chunk terrain (`game/realm/chunk.ts` `realm2Chunk`): steps 1-6 (ground by land look, water and
     depth, barrier rock with gaps at crossings, roads with bridges, fords and the ferry's jetties, placeholder hub
     stamps, decor, connectivity repair, nodes by look and band with ids `chunkId*256+n`), the border rule, exact maths;
     `RealmChunkWorld` (WorldLike over lazy chunks; findPath plain L0 A*, spawners empty until R1.3);
