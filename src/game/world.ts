@@ -3,7 +3,7 @@ import { NODE_DEFS, type GatherNodeDef } from '../data/items';
 import { HURLER_HAUNTS, MONSTERS, NESTS, ZONES, type MonsterDef, type NestDef } from '../data/monsters';
 import type { StationId } from '../data/recipes';
 import { TRAP_TIERS } from '../data/trapping';
-import { PLACES, placeZone, type PlaceKind } from '../data/places';
+import { HIDDEN, PLACES, hiddenSpot, placeZone, type PlaceKind } from '../data/places';
 import { CROFT_NAME, STRUCTS } from '../data/homestead';
 import { OUTPOST_ID, SCORCH_HOUSES, SCORCH_ID } from '../data/outpost';
 import type { Band, GameWorld } from './worldlike';
@@ -79,6 +79,18 @@ export interface PlaceSite {
   name?: string;
   /** Realm 2.0: a realm prop whose mechanics are the realm's (a beacon site, a threshold or crossing work): a click shows its state. */
   realm?: 'beacon' | 'threshold' | 'work';
+}
+
+/**
+ * Quests Q4: a hidden thing (data/places.ts HIDDEN) by its host place's piece: it stands on no tile (the ground stays
+ * open), and only a player whose quest step searches for it sees it (game/places.ts hiddenSought).
+ */
+export interface HiddenSite {
+  id: string;
+  x: number;
+  y: number;
+  /** The place it lies by. */
+  host: string;
 }
 
 /** A monster camp site (see camps.ts): a small group and a leader holding a patch of wild ground. */
@@ -283,6 +295,8 @@ export class World implements GameWorld {
   ruins: LandmarkSite[] = [];
   /** Places (places.ts): the Greenwood's near town, then the outer zones'; one per PLACES entry that found room. */
   places: PlaceSite[] = [];
+  /** Quests Q4: hidden things by their host places (world gen step 29); not places, nobody but a quest sees them. */
+  hidden: HiddenSite[] = [];
   /** The outpost out in the Mirefen (outpost.ts), or null when no ground suited it. */
   outpost: OutpostSite | null = null;
   /** Every outpost that found ground (world gen steps 16 and 26): Sallowmere (also `outpost`), then Scorchwell. */
@@ -329,6 +343,7 @@ export class World implements GameWorld {
     this.rings = (o.rings ?? []).map((c) => ({ ...c }));
     this.ruins = (o.ruins ?? []).map((c) => ({ ...c }));
     this.places = (o.places ?? []).map((c) => ({ ...c }));
+    this.hidden = (o.hidden ?? []).map((c) => ({ ...c }));
     this.outposts = (o.outposts ?? []).map((c) => ({ ...c }));
     this.outpost = o.outpost ? (this.outposts.find((c) => c.id === o.outpost!.id) ?? { ...o.outpost }) : null;
     this.croft = o.croft ? { ...o.croft } : null;
@@ -560,6 +575,30 @@ export class World implements GameWorld {
     // 28. First hours 6: the grove places (the Bee Tree), by what grows around them rather than by distance from town,
     // with the late places' clearances, on their own stream (placed last: nothing above moves)
     this.placeGrovePlaces(new RNG((this.seed ^ 0x6b33e1) >>> 0));
+    // 29. Quests Q4: the hidden things (the Sunk Chest), each at the foot of its host place (no RNG; placed last: it
+    // stands on no tile, so nothing above moves, no path changes, and nothing that walks the places meets it)
+    this.placeHidden();
+  }
+
+  /**
+   * Step 29: each hidden thing on the first open tile round its host's piece (HIDDEN_AT): walkable, reached from town,
+   * in the host's zone, off the roads, nodes, warrens, stations and walls. No host or no room: it is simply absent.
+   */
+  private placeHidden() {
+    for (const def of HIDDEN) {
+      const host = this.places.find((p) => p.id === def.host);
+      if (!host) continue;
+      const z = this.zoneAt(host.x, host.y);
+      const spot = hiddenSpot(host.x, host.y, (x, y) => {
+        if (!this.inBounds(x, y) || !this.walkable(x, y)) return false;
+        const i = this.idx(x, y);
+        const t = this.tiles[i];
+        if (!this.reach[i] || this.zone[i] !== z || t === T.ROAD || t === T.BRIDGE || this.nodeAt.has(i) || this.warrenAt.has(i)) return false;
+        if (this.inTown(x, y) || this.inOutpost(x, y) || this.inCroft(x, y) || this.outpostAt(x, y)) return false;
+        return !this.stations.some((s) => x >= s.bx && x < s.bx + s.w && y >= s.by && y <= s.by + s.h);
+      });
+      if (spot) this.hidden.push({ id: def.id, x: spot[0], y: spot[1], host: def.host });
+    }
   }
 
   /** A road or bridge tile within `r` (Chebyshev) of (x, y)? Crags keep off the roadsides, where the campsites are. */

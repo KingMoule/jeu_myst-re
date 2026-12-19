@@ -2,7 +2,7 @@ import type { Game } from '../game/game';
 import { delveInteractAt } from '../game/dungeon';
 import { pickAgent } from '../game/profile';
 import { ruinAt } from '../game/ruins';
-import { placeAt } from '../game/places';
+import { hiddenAt, placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
 import { skyLift } from '../game/behaviors';
 
@@ -52,7 +52,7 @@ const set = (out: HoverHit, kind: HoverKind | null, obj: object | null) => ((out
 /**
  * What a click at (wx, wy) would act on, in the order of main.ts' tapWorld then Game.clickWorld: an adventurer (its
  * profile; not over a monster), a delve door, a monster, ground loot, a gathering node, a trapping warren, an old-realm
- * ruin, a Greenwood place, a lit road camp's fire, then a station. Keep them in step.
+ * ruin, a hidden thing a quest looks for, a Greenwood place, a lit road camp's fire, then a station. Keep them in step.
  */
 export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): HoverHit {
   const ag = pickAgent(g, wx, wy);
@@ -83,6 +83,8 @@ export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): Hover
   if (wr) return set(out, 'gather', wr);
   const ri = ruinAt(g, tx, ty);
   if (ri >= 0) return set(out, 'gather', g.world.ruins[ri]);
+  const hd = hiddenAt(g, tx, ty);
+  if (hd) return set(out, 'gather', hd);
   const pl = placeAt(g, tx, ty);
   if (pl) return set(out, 'gather', pl);
   const fire = campFireAt(g, wx, wy);

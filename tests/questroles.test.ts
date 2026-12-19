@@ -21,6 +21,7 @@ import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
 import { QUEST, QUESTS, ROLE_AWAY, STAND_INS, campActId, type QuestDef } from '../src/data/quests';
 import { HAND_REACH, STAND_IN, abandon, accept, claim, handOverBlock, pinQuest, questStatus, questView, readWelcome, roleHolder, tickQuests, wearTitle } from '../src/game/quests';
 import { act } from '../src/game/ops';
+import { hiddenAt, hiddenSites } from '../src/game/places';
 import { questCard } from '../src/ui/questbook';
 import type { AgentState } from '../src/game/state';
 
@@ -512,7 +513,7 @@ describe('chapter 1 end to end, headless', () => {
     expect(claim(g, 'q_drowned_asks')).toBe(true);
   });
 
-  it('C1 Stakes Against the Silt: logs, planks at the bench, the builder, a camp, draughts bought and handed over, up to the Sunk Chest (Q4)', () => {
+  it('C1 Stakes Against the Silt: logs, planks at the bench, the builder, a camp, draughts bought and handed over, the Sunk Chest at night, claimed', () => {
     const g = hero(18);
     const on = g.s.agents.slice(0, 3);
     cast(g, on);
@@ -549,9 +550,37 @@ describe('chapter 1 end to end, headless', () => {
     expect(act(g, 'questHandOver', C1)).toBe(true);
     expect(countMat(g.p.inv, 'pot_heal_2')).toBe(0);
     expect(run.s).toBe(5);
-    // 6. waits for Q4 (the Sunk Chest)
-    expect(QUEST[C1].steps[5].hook).toEqual(['q4']);
     expect(questView(g, C1)!.steps.map((s) => s.state)).toEqual(['done', 'done', 'done', 'done', 'done', 'current']);
+    // 6. the Sunk Chest (Q4): at the Stilt Lantern's foot, seen only now; walked to by a click, by day only dark mud
+    expect(QUEST[C1].steps[5].hook).toBeUndefined();
+    const lantern = g.world.places.find((p) => p.id === 'mf_lantern')!;
+    const chest = hiddenSites(g)[0];
+    expect(chest.id).toBe('mf_sunkchest');
+    expect(Math.max(Math.abs(chest.x - lantern.x), Math.abs(chest.y - lantern.y))).toBe(1);
+    const toasts: string[] = [];
+    g.on('toast', (t: string) => toasts.push(t));
+    const walkIn = () => {
+      const [ax, ay] = g.world.approachTile(lantern.x, lantern.y, lantern.x, lantern.y + 8)!;
+      standAt(g, ax, ay + 3);
+      g.clickWorld(chest.x + 0.5, chest.y + 0.5);
+      expect(g.action?.type).toBe('hidden');
+      for (let i = 0; i < 30 * 20 && g.action; i++) g.update(1 / 30);
+    };
+    g.wallClock = () => at('Day');
+    walkIn();
+    expect(toasts).toContain(QUEST[C1].steps[5].miss!.time);
+    expect(run.s).toBe(5);
+    expect(hiddenAt(g, chest.x, chest.y)).toBe(chest);
+    // after dark the chest shows, and opening it ends the chain
+    g.wallClock = () => at('Night');
+    walkIn();
+    expect(questStatus(g, C1)).toBe('ready');
+    expect(hiddenSites(g)).toEqual([]);
+    expect(hiddenAt(g, chest.x, chest.y)).toBeUndefined();
+    const gold = g.p.gold;
+    expect(claim(g, C1)).toBe(true);
+    expect(g.p.gold).toBe(gold + QUEST[C1].reward.gold!);
+    expect(g.p.quests!.titles).toContain('Stakewright');
   });
 });
 

@@ -4,6 +4,8 @@ import { dist, fmtGold } from '../core/util';
 import { BOONS, MAT, RARITY_NAMES, type Rarity } from '../data/items';
 import {
   BEACON_ANSWER,
+  HIDDEN_DEF,
+  type HiddenDef,
   BEE_BARE,
   BEE_FIRST_GOLD,
   BEE_FIRST_GOODS,
@@ -102,7 +104,9 @@ import { free } from './hunters';
 import { makeItem, randomDrop, rollRarity, tierForIlvl } from './loot';
 import { realmDay, ruinSearched, untilNextDay } from './ruins';
 import type { AgentState, GameState } from './state';
-import type { PlaceSite } from './world';
+import type { HiddenSite, PlaceSite } from './world';
+import { QUEST, type Cond } from '../data/quests';
+import { dayPhase, timeOfDay } from '../render/daylight';
 import type { MarkerSpot } from './goalmarker';
 import { delveEntrance } from './dungeon';
 import { TRAP_TIER } from '../data/trapping';
@@ -1368,3 +1372,62 @@ export function placesCoarse(g: Game, step: number) {
 
 /** The ids of all places, in data order (tests, map pins). */
 export const PLACE_IDS = PLACES.map((p) => p.id);
+
+// ---------------------------------------------------------------------------------------------- Quests Q4: hidden things
+/** How close (tiles) the player must stand to a hidden thing to search it. */
+export const HIDDEN_REACH = 1.6;
+
+const seeks = (c: Cond, id: string): boolean => ('any' in c ? c.any.some((x) => seeks(x, id)) : 'act' in c && c.act === 'search' && c.id === id);
+
+/** Is a running quest's current step searching for this hidden thing (only then does the player see it)? */
+export function hiddenSought(g: Game, id: string): boolean {
+  const a = g.p.quests?.a;
+  if (!a) return false;
+  for (const qid in a) {
+    const run = a[qid];
+    const st = run.x ? undefined : QUEST[qid]?.steps[run.s];
+    if (st && seeks(st.goal, id)) return true;
+  }
+  return false;
+}
+
+/** The hidden things the player is looking for (none on a Hollow Stair floor, nor without such a step). */
+export function hiddenSites(g: Game): HiddenSite[] {
+  if (g.delve) return [];
+  const all = g.world.hidden;
+  if (!all?.length || !g.p.quests) return [];
+  return all.filter((h) => hiddenSought(g, h.id));
+}
+
+/** Does a hidden thing show itself now (its day parts on the wall clock)? Out of its hours it is only dark mud. */
+export function hiddenShows(g: Game, def: HiddenDef | undefined): boolean {
+  if (!def?.parts) return true;
+  return def.parts.includes(timeOfDay(dayPhase(g.wallClock())).part);
+}
+
+/** The hidden thing the player is looking for at tile (tx, ty), if any. */
+export function hiddenAt(g: Game, tx: number, ty: number): HiddenSite | undefined {
+  for (const h of hiddenSites(g)) if (h.x === tx && h.y === ty) return h;
+  return undefined;
+}
+
+/** The hover's [title, line] for a hidden thing: dark mud out of its hours, itself once it shows. */
+export function hiddenBadge(g: Game, site: HiddenSite): [string, string] {
+  const def = HIDDEN_DEF[site.id];
+  if (!def) return ['', ''];
+  return hiddenShows(g, def) ? def.shown : def.dark;
+}
+
+/**
+ * Search a hidden thing (the click's action once there): the `search` act on its id, which the quest step counts (or
+ * answers with its near-miss line: the wrong hour). Opened: its words in the chat.
+ */
+export function searchHidden(g: Game, site: HiddenSite): 'opened' | 'miss' | 'far' | 'none' {
+  if (!hiddenSought(g, site.id)) return 'none';
+  if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > HIDDEN_REACH) return 'far';
+  g.act('search', site.id);
+  if (hiddenSought(g, site.id)) return 'miss';
+  const def = HIDDEN_DEF[site.id];
+  if (def) g.system(def.opened, '#e8d8a8');
+  return 'opened';
+}

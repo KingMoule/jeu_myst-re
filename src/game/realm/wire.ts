@@ -208,6 +208,8 @@ export function actionWire(g: Game): unknown[] | 0 {
     }
     case 'place':
       return ['place', a.site.x, a.site.y];
+    case 'hidden':
+      return ['hidden', a.site.x, a.site.y];
     case 'barter':
       return ['barter', a.site];
   }

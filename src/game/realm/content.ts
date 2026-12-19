@@ -25,6 +25,9 @@
 //     hollow: steps 12-15 skip it);
 // 19. the world bosses' lairs (REALM2_LAIRS): a clearing in their land's deepest district, where each wakes;
 // 20. the guards of the guarded crossings (REALM2_GUARDS): a camp on the given side, at the crossing's guard band.
+// Quests Q4, after them (nothing above moves):
+// 21. the hidden things (data/places.ts HIDDEN, the Sunk Chest): each at the foot of its host place's piece, on its
+//     glade's open ground (no stream, no piece: it stands on no tile), a site of kind 'hidden' under its own id.
 // Densities per 100 walkable tiles follow the solo world's per tier (REALM2_DENSITY, measured on the solo seed;
 // tests/realm2content.test.ts compares them live); nodes x1.5 in the frontier lands (past the Beacon Line at launch);
 // the sealed land has terrain only. A solid piece (a crag, a standing stone, a pillar, a cairn, a brazier) only goes
@@ -37,6 +40,7 @@ import { RNG } from '../../core/rng';
 import { NODE_DEFS, type GatherNodeDef } from '../../data/items';
 import { HURLER_HAUNTS, MONSTERS, NESTS, REALM2_MONSTERS, ZONES, type MonsterDef, type NestDef } from '../../data/monsters';
 import { REALM2_BEACONS, REALM2_CROSSINGS, REALM2_GUARDS, REALM2_LAIRS, REALM2_PLACES, REALM2_POCKETS, REALM2_REGIONS, REALM2_WORKS, type RealmPlaceDef, type RegionId } from '../../data/realm2';
+import { HIDDEN, hiddenSpot } from '../../data/places';
 import { T, type Camp, type Spawner } from '../world';
 import { geoMix } from './geo';
 import type { BaseTile, RealmChunk } from './chunk';
@@ -86,7 +90,9 @@ export type SiteKind =
   | 'station' | 'prop' | 'donation' | 'signpost' | 'beacon' | 'threshold' | 'work' | 'ring' | 'ruin' | 'cairn'
   // R1.9: a unique place (ref: its PLACES id), the Hollow Stair's entrance, a pocket's or world boss's lair (ref: the
   // pocket or the boss), Stillwater Hollow's calm heart, a crossing's guard camp (ref: the crossing)
-  | 'place' | 'stair' | 'lair' | 'calm' | 'guard';
+  | 'place' | 'stair' | 'lair' | 'calm' | 'guard'
+  // Quests Q4: a hidden thing by its host place (ref: the host's PLACES id); only a quest step searching for it sees it
+  | 'hidden';
 
 /** A site on a chunk: a hub's station or prop, a signpost, a beacon, a work, a landmark. */
 export interface RealmSite {
@@ -1211,6 +1217,19 @@ export function placeContent(ctx: ContentCtx): void {
     const y = y0 + spot[1];
     c.sites.push({ id: a.id, kind: a.kind, x, y, region: a.region, ...(a.ref ? { ref: a.ref } : {}), ...(pieces.length ? { pieces } : {}) });
     used.push({ x, y });
+  }
+
+  // 21 (Quests Q4, no stream): the hidden things at the foot of their host place, on its glade's open ground
+  for (const def of HIDDEN) {
+    const host = c.sites.find((s) => s.kind === 'place' && s.id === def.host && s.pieces?.length);
+    if (!host) continue;
+    const spot = hiddenSpot(host.x, host.y, (x, y) => {
+      const i = x - x0;
+      const j = y - y0;
+      const k = j * CH + i;
+      return inner(i, j, RING + 1) && walk(k) && reach[k] === 1 && !roadAt(k) && !nodeAt[k] && district[k] > 0;
+    });
+    if (spot) c.sites.push({ id: def.id, kind: 'hidden', x: spot[0], y: spot[1], region: host.region, ref: def.host });
   }
 }
 

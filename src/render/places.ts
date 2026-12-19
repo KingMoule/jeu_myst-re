@@ -756,3 +756,34 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
 /** How high (tiles) a place's piece stands: badges go above it, the goal chevron over it. */
 const HEIGHT: Record<string, number> = { lookout: 2, den: 0.6, cairn: 0.7, stump: 0.55, shrine: 1.05, skiff: 0.55, forge: 0.95, frozen: 1.05, page: 0.4, beacon: 1.75, harp: 1.65, lantern: 1.8, hive: 1.8 };
 export const placeHeight = (id: string) => HEIGHT[PLACE[id]?.kind ?? ''] ?? 0.55;
+
+/**
+ * Quests Q4: the Sunk Chest, half swallowed by the fen mud at the Stilt Lantern's foot, its lid tilted up out of the
+ * black water: iron bands, a brass hasp, a rope handle, mud lapping its sides (16 x 9 px; a low voxel model in 3D).
+ * `glint` 0/1: the hasp catches the lantern light.
+ */
+export function sunkChestRows(glint: number): string[] {
+  return even([
+    '...hhhhhhh......',
+    '..hHHbHHHHbh....',
+    '.hHHHbHHHHbHHh..',
+    '.kKKKbKKKKbKKKk.',
+    'r.kKKbK' + (glint ? 'Y' : 'y') + 'KKbKKk.r',
+    '.rkKKbKKKKbKkr..',
+    'MMMkKbKKKKbkMMM.',
+    'mMMMMMMMMMMMMMMm',
+    '.mwMMmMMMwMMmm..',
+  ]);
+}
+export function sunkChestSprite(glint = 0): HTMLCanvasElement {
+  const f = glint & 1;
+  return fromMatrix(`hidden:sunkchest:${f}`, () => sunkChestRows(f), {
+    H: '#6e5236', h: '#4a3622', K: '#5a4228', k: '#3a2a1a', b: '#34363c', y: '#b08a38', Y: '#f0d27a', r: '#8a7a52',
+    M: '#2a2a1e', m: '#3a3a28', w: '#4e6a5e',
+  });
+}
+/** A hidden thing's sprite, by id (only the Sunk Chest so far). */
+export function hiddenSprite(id: string, t = 0): HTMLCanvasElement | null {
+  if (id === 'mf_sunkchest') return sunkChestSprite(Math.floor(t * 0.7) % 5 === 0 ? 1 : 0);
+  return null;
+}
