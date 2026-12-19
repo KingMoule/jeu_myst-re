@@ -48,7 +48,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] (v0.169.1) Scale 3 (phase 0, engine-programmer + qa-tester): budget tests (live update with 1000 adventurers, 24 h
   catch-up with 500, a 30-day save's packed size), and a test that `src/game` stays DOM-free (storage behind an
   adapter). `REALM_CAP` rises only when every budget passes.
-- [ ] Scale 4 (phase 0, technical-artist): crowd level of detail in 3D (distant adventurers simpler, no tag beyond a
+- [x] (v0.184.0: names within 16 tiles, 24 per frame nearest first, plainer far bodies; next: skip queueing past the cap, a cap for monster labels and bars in crowded wilds, a cheaper far body model in 3D, keep the open profile's tag) Scale 4 (phase 0, technical-artist): crowd level of detail in 3D (distant adventurers simpler, no tag beyond a
   radius, capped label work per frame).
 - [x] v0.160.10 — pinned (Producer): the file's clock is fixed at 2026-12-18 12:00 UTC. Still open for gameplay: why the
   factor's home listing is empty at some wall-clock hours (it failed at 20:20 and 23:50 UTC on Dec 18, passed at 22:00);
