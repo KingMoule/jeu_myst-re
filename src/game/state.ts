@@ -333,6 +333,17 @@ export interface GameState {
   tele?: TeleSave;
   /** First-visit intros shown (UI only, intros.ts; optional, nothing in the sim reads it). */
   intros?: IntrosSave;
+  /** Realm 2.0, a chunked realm only (solo never writes it): the character's own map memory (realm/explored.ts). */
+  realm2?: Realm2PlayerSave;
+}
+
+/**
+ * Realm 2.0 per-character map memory (map2 §9 "saved per player"). Optional and realm-only: a solo save never has it,
+ * and a missing field is an empty memory, so no SAVE_VERSION bump. The server persists it with the character.
+ */
+export interface Realm2PlayerSave {
+  /** Generation chunks seen (32 x 32 = 1,024 bits, row-major, bit `id & 7` of byte `id >> 3`): base64 of 128 bytes. */
+  explored?: string;
 }
 
 export interface Stats {

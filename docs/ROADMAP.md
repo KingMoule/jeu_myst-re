@@ -227,6 +227,19 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     also before). Left: shore foam and water depth for chunked worlds (a windowed shore field made off the frame), lava
     pools, a moving 3D haze, the 3D hitches at ride speed (texture uploads), the harness's spawner copies grow with the
     walk (~100 B each).
+  - [x] R1.8 vNEXT (ui-ux) — the big world's world map (`ui/realmmap.ts`, lazy with the realm; the solo map unchanged):
+    three zooms (Realm, Land, Local) with buttons, wheel, drag, double-click and a two-finger pinch; a parchment base
+    from the plan alone (`ui/realmmapdata.ts`: a 256 x 256 field built in 5 ms slices at boot, coasts, land and district
+    borders by marching squares, rivers, ridges), the explored mask (`game/realm/explored.ts`, 128 bytes,
+    `GameState.realm2.explored`, optional, realm-only) lifting the fog onto the chunks' colour tiles (an atlas kept as
+    they stream); roads tinted by danger (closed dashed), districts' band chips, crossings, hubs, unwoven lands in their
+    haze with their work's turn and progress (`setWorkProgress`: the realm's state, 0 until the server keeps it), the
+    frontier hatched past the Beacon Line and the line's chain (linked glow, lit cut-off, cold gaps); camps, places and
+    regional elites seen; names placed by priority, never over one another. Cards: hub (band and danger, road minutes,
+    services, residents' needs, "Set as destination" moving the goal pin, "Ride here" disabled until rides exist),
+    crossing, land (its work's goods and deed), beacon. Phone: full screen, 44 px targets, the key folded, cards as a
+    bottom sheet. Left: rides and written hubs (map2 §2.10, the ride button), the explored mask on the server (S2),
+    real work progress (the realm's works state), districts named, a technical-artist pass on the parchment.
 - [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
   elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
   (This item fell out of the ROADMAP in v0.172.1's R1.1 rewrite; restored with land C.)

@@ -306,6 +306,7 @@ export class UI {
       any = true;
       $('#bigmap').classList.remove('open');
     }
+    if (this.realmMap?.close()) any = true;
     const m = document.querySelector('.modal-back') as (HTMLElement & { onClose?: () => void }) | null;
     if (m) {
       any = true;
@@ -318,7 +319,14 @@ export class UI {
     return any;
   }
 
+  /**
+   * A chunked realm's world map (realmmap.ts, R1.8), set by main.ts when the realm loads: M, the minimap and the phone's
+   * map button open it instead of the solo map (which stays as it is everywhere else).
+   */
+  realmMap: { toggle(): void; close(): boolean; tick(): void } | null = null;
+
   toggleMap() {
+    if (this.realmMap) return this.realmMap.toggle();
     const el = $('#bigmap');
     el.classList.toggle('open');
     if (el.classList.contains('open')) this.r.drawMinimap($<HTMLCanvasElement>('#bigmapc'), true);
@@ -613,6 +621,7 @@ export class UI {
       this.r.drawMinimap($<HTMLCanvasElement>('#minimap'));
       updateDayHud($<HTMLCanvasElement>('#daysky'), g.delve ? null : this.r.dayOverride ?? dayPhase());
       if ($('#bigmap').classList.contains('open')) this.r.drawMinimap($<HTMLCanvasElement>('#bigmapc'), true);
+      this.realmMap?.tick();
     }
     // rift
     const R = g.s.rift;

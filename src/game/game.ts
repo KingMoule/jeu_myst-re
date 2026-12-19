@@ -19,6 +19,7 @@ import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SI
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
+import { markExplored } from './realm/explored';
 import { Sim } from './sim';
 import { roadMul } from './works';
 import { History } from './history';
@@ -1691,6 +1692,8 @@ export class Game {
       moonTick(this, this.wallClock());
       placesTick(this);
       this.world.guide?.update(this.p.x, this.p.y, now);
+      // R1.8: the world map's fog lifts where the character walks (the explored mask, saved with them)
+      if (!this.delve) markExplored(this.s, this.p.x, this.p.y);
       return;
     }
     this.sim.update(dt);

@@ -89,16 +89,18 @@ function loadingModal(text: string) {
 const BIG_REALM = /[?&]realm=big\b/.test(location.search);
 
 /** Load the dev realm's code behind a bar (left up while the Game wakes the chunks round the capital: `done`). */
-async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void; stream: (g: Game) => RealmTiles }> {
+async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap'] }> {
   const modal = loadingModal('Raising the realm');
   await new Promise((r) => setTimeout(r, 30));
-  const [h, rs] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream')]);
+  const [h, rs, rm] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream'), import('./ui/realmmap')]);
   const state = h.harnessState(name);
   modal.progress(0.6);
   await new Promise((r) => setTimeout(r, 30));
   // R1.6: the chunks round the player stream from a worker (generation off the frame), with colour tiles
   const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
-  return { state, realm: h.harnessRealm(), done: modal.done, stream };
+  // R1.8: the big world's own world map (the solo map stays the solo game's)
+  const map = (g: Game, tiles: RealmTiles) => new rm.RealmMap(g, tiles);
+  return { state, realm: h.harnessRealm(), done: modal.done, stream, map };
 }
 
 /** Background gaps longer than this (seconds) catch up in slices behind a bar instead of in one frame. */
@@ -180,6 +182,7 @@ async function boot() {
   const renderer = new Renderer(canvas, g);
   if (big) renderer.realmTiles = big.stream(g);
   const ui = new UI(g, renderer);
+  if (big && renderer.realmTiles) ui.realmMap = big.map(g, renderer.realmTiles);
   mountPartyUI(g, ui);
   mountGuildUI(g);
   net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
