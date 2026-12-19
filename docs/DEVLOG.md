@@ -2507,3 +2507,10 @@
   bosses and markers untouched. Both views.
 - 300-adventurer plaza (`npm run prof -- --scene crowd`, new `renderer.labelStats`): overlap tests per frame
   ~10k -> ~1k, labels drawn ~100 -> ~31 (3D), 166 -> 54 (2D). tests/crowdlod.test.ts. QA gate PASS.
+
+## v0.184.1 — 2026-12-19 — QA 1134: hunt on v0.180-v0.183 (qa-tester subagent)
+- 14 headless scenarios in tests/qa_1134.test.ts (vendor glut edge cases and long runs, Bee Tree save/load and death,
+  chat8 deeds with no leaked placeholders).
+- Fixed: `vendorTake` recorded NaN inputs and paid NaN gold for good after (now rejects non-finite input); `migrate`
+  repairs or drops a damaged `AgentState.vend`. tests/chat7 "live elites" also freezes newcomer arrivals
+  (`nextAgentAt`), the likely cause of its flake (never reproduced in 9 runs). Idea: a shared "freeze the realm" helper.

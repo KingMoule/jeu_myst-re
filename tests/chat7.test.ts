@@ -68,6 +68,8 @@ describe('chat7: threads about the player', () => {
       a.online = false;
       a.toggleAt = g.now + 9e6;
     }
+    // ... and no newcomer arrives (a new arrival is placed online near the town, where the player stands)
+    g.s.nextAgentAt = g.now + 9e6;
     const [x, y, far] = g.s.agents.slice(0, 3);
     for (const a of [x, y, far]) {
       a.online = true;
