@@ -158,6 +158,11 @@ for (const T of STONE_TIERS) {
   RECIPES.push({ id: `mason_hone_${T.tier}`, station: 'yard', skill: 'stonewright', level: T.level + 3, xp: Math.round(cut * 2), time: 2.4, inputs: [{ id: T.block, qty: 1 }, { id: T.binder, qty: 1 }], outMat: { id: T.hone, qty: 1 }, name: `Bind a ${T.tier === 1 ? 'fieldstone' : 'slate'} hone` });
 }
 
+// Mending kits (ML2): the Forge, the Tannery and the Mason's Yard each pack one for mending gear out in the wilds.
+RECIPES.push({ id: 'forge_kit_mend', station: 'forge', skill: 'smithing', level: 16, xp: 70, time: 2.4, inputs: [{ id: 'bar_iron', qty: 1 }, { id: 'hide', qty: 2 }], outMat: { id: 'kit_mend_1', qty: 1 }, name: 'Pack a rivet pouch' });
+RECIPES.push({ id: 'tan_kit_mend', station: 'tannery', skill: 'leatherwork', level: 17, xp: 66, time: 2.4, inputs: [{ id: 'leather_miretan', qty: 1 }, { id: 'hide', qty: 1 }], outMat: { id: 'kit_mend_2', qty: 1 }, name: "Roll a stitcher's roll" });
+RECIPES.push({ id: 'mason_kit_mend', station: 'yard', skill: 'stonewright', level: 18, xp: 72, time: 2.4, inputs: [{ id: 'blk_slate', qty: 1 }, { id: 'plank_oak', qty: 1 }], outMat: { id: 'kit_mend_3', qty: 1 }, name: 'Bind a grit-and-splint kit' });
+
 /** Item level for crafted gear depends on tier and crafter skill. */
 export function craftedIlvl(tier: number, skillLevel: number): number {
   const base = [0, 4, 18, 33, 48][tier];

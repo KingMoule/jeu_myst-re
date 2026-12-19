@@ -23,7 +23,12 @@ Goals (owner priority → role):
   instead of covering), docs (goal 5:
   docs/design/loops.md, loops L1-L15 and five missing links ML1-ML5 on the roadmap). Five builders, four QA gates
   (all PASS after small fixes); PRs ran CI in parallel and merged in order after docs-only rebases.
-- **Hand-off (content, first hour):** branch `wip/pinion-snare` (a Workbench recipe, 3 Bramblekite pinions + a pine
+- 00:34 session (05:34 UTC): v0.168.0 (goal 7, content first hour: the pinion snare hand-off, its fragile catch-up
+  test now asserts the real invariant; QA hunt on chat director + parties, no defects), v0.169.0 (goal 2: N4 party
+  gold split, own loot rolls, recap), v0.169.1 (Scale 3 phase 0: budget tests, a save storage adapter, festival check
+  O(n²) -> once), v0.170.0 (goal 5: ML2 mending kits). A Sound 5 builder was dropped: the local session shipped Sound 5
+  in v0.167.0 meanwhile (check main before assigning polish). Four QA gates PASS.
+- **Hand-off (content, first hour, done in v0.168.0):** branch `wip/pinion-snare` (a Workbench recipe, 3 Bramblekite pinions + a pine
   plank -> braided snare; v0.166.0 docs, news and tests on it) passed its own tests and the diag, but CI failed
   tests/qa_1034.test.ts "board eases" (cobalt drift 0.91, wants < 0.85 after a 2-day catch-up): the new recipe moves
   the offline trajectory. Next session: find why (haulers' cobalt sales offline?), fix the test's fragility or the

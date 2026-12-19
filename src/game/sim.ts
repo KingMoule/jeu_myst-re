@@ -18,7 +18,7 @@ import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from '
 import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder } from './market';
 import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type Listing, type MarketState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
-import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
+import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor, kitValue, ledgerKit, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { needsTick } from './needs';
 import { whisperReply, whisperGossip } from './profile';
@@ -80,6 +80,11 @@ export function isMason(a: AgentState): boolean {
   for (let i = 0; i < a.id.length; i++) h = Math.imul(h ^ a.id.charCodeAt(i), 16777619);
   return (h >>> 0) % 4 === 1;
 }
+/** ML2: a kit is used in the field below this share of a piece's max (live), or below this on an offline step. */
+const KIT_LIVE_BELOW = 0.5;
+const KIT_COARSE_BELOW = 0.6;
+/** A kit is worth using when its mending saves at least this share of its price in smith's gold (the walk is saved too). */
+const KIT_WALK = 0.7;
 /** The hones adventurers carry, best first. */
 const HONES: string[] = MATERIALS.filter((m) => m.edge).sort((x, y) => y.edge!.value - x.edge!.value).map((m) => m.id);
 /** Stonewright 2: the stone tier of each block (masonDressed). */
@@ -184,7 +189,8 @@ const NO_STOCK = new Set([...NO_ROLL].filter((id) => !STONE_IDS.includes(id)));
  * the above, and what came after (Monsters 6's pinions, silk and salve; Talismanry 2's fang and horn; Monsters 7's skin and
  * scute), so the realm's starting rolls stay as they were.
  */
-const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend', 'champion_fang', 'tyrant_horn', 'coil_skin', 'soot_scute']);
+// (ML2's mending kits too: added after the realm began, they start at base value and draw nothing)
+const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend', 'champion_fang', 'tyrant_horn', 'coil_skin', 'soot_scute', ...KIT_IDS]);
 const MAT_SEASONAL = MATERIALS.map((m) => SEASONAL_GOODS.has(m.id));
 /**
  * Every belief drifts a tenth of the way toward its market target (tradeAtPost). clampBelief is inlined with its bounds
@@ -1064,6 +1070,8 @@ export class Sim {
     a.kills++;
     teleAgentKill(this.g.s, mobName);
     if ((a.gear.weapon && wearItem(a.gear.weapon, KILL_WEAR)) || wearRandom(this.r, a.gear, HIT_WEAR * 3)) this.restat(a);
+    // ML2: a mending kit from the pack when the gear runs low out here (cheaper than the walk back to the smith)
+    if (a.bag.kit_mend_1 || a.bag.kit_mend_2 || a.bag.kit_mend_3) this.agentMendKit(a, KIT_LIVE_BELOW);
     this.addXp(a, 'combat', xp);
     gold *= this.guilds.goldMult(a.id);
     a.gold += gold;
@@ -2116,6 +2124,16 @@ export class Sim {
       // slate one only once a mason has some on the book (no standing bids for a hone nobody can bind yet)
       // (the dedicated hunters only, and not every hunt: the casual folk and the purse-light leave it be)
       if (cl >= 10 && a.gold > 400 && a.personality !== 'casual') needs[cl >= 20 && a.gold > 600 && bestAsk(m, 'hone_slate') ? 'hone_slate' : 'hone_field'] = 1;
+      // ML2: the middle levels pack a mending kit for the long hunts (the smiths', tanners' and masons' steady buyer);
+      // the kit that suits their gear, the masons' one only once a mason has some on the book
+      // (one in the pack, and only once their gear is worth mending out there: some wear on it already)
+      if (cl >= 15 && cl < 50 && a.gold > 500 && a.personality !== 'casual' && lowestDurFrac(a.gear) < 0.85) {
+        let kit = kitFor(a.gear);
+        // the masons' kit mends anything: taken when it is on the book for less than the one that suits them best
+        const k3 = bestAsk(m, 'kit_mend_3');
+        if (kit === 'kit_mend_3' ? !k3 : k3 && k3.price < (bestAsk(m, kit)?.price ?? Infinity)) kit = kit === 'kit_mend_3' ? 'kit_mend_1' : 'kit_mend_3';
+        needs[kit] = 1;
+      }
       // the Greenwood's young hunters keep a webmend salve for the long days among the nests (Monsters 6)
       if (cl >= 6 && cl < 20 && a.gold > 150) needs.pot_webmend = 1;
       if (cl >= 36 && a.gold > 1000) needs.pot_emberhide = 1;
@@ -2393,6 +2411,29 @@ export class Sim {
     } else this.chat(a, 'enchantFail', { op: 'ascend' });
   }
 
+  /**
+   * ML2 mending kits: when a piece drops below `below` of its max, use the kit from the pack whose mending is worth the
+   * most in smith's gold, if that is worth what the kit costs them (their belief of its price, the walk to town thrown
+   * in). The kit is destroyed (ledger `matOut.kits`). Returns true when one was used.
+   */
+  private agentMendKit(a: AgentState, below: number): boolean {
+    if (lowestDurFrac(a.gear) >= below) return false;
+    let id = '';
+    let best = 0;
+    for (const k of KIT_IDS) {
+      if (!((a.bag[k] ?? 0) > 0)) continue;
+      const v = kitValue(a.gear, k);
+      if (v > best) ((best = v), (id = k));
+    }
+    if (!id || best * this.guilds.repairMult(a.id) < (a.beliefs[id] ?? MAT[id].baseValue) * KIT_WALK) return false;
+    applyKit(a.gear, id);
+    if (--a.bag[id] <= 0) delete a.bag[id];
+    ledgerKit(this.g, id);
+    this.restat(a);
+    if (this.r.chance(0.06)) this.chat(a, 'mendKit', { kit: MAT[id].name });
+    return true;
+  }
+
   /** Mend worn gear at the smith when anything drops below `below` of its max (gold destroyed: `repair`). */
   private repairGear(a: AgentState, below: number) {
     if (lowestDurFrac(a.gear) >= below) return;
@@ -2579,6 +2620,7 @@ export class Sim {
         this.abstractAct(a, step);
         delveCoarse(g, a, this.r, step);
         this.upkeep(a, step);
+        this.agentMendKit(a, KIT_COARSE_BELOW);
         this.repairGear(a, 0.6);
         if (this.r.chance(0.5)) this.tradeAtPost(a);
         this.ties.coarse(a);
