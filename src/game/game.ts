@@ -23,6 +23,7 @@ import { roadMul } from './works';
 import { History } from './history';
 import { GOALS } from './goals';
 import { allyGoldCut, allyKilled, allyPos, hurtAlly } from './delveallies';
+import { mateOwnRolls, partyGoldCut } from './partyshare';
 import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
 import { playerWear } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
@@ -758,6 +759,8 @@ export class Game {
     const sp = m.boss ? rollSpecialDrop(this.r, clamp(m.level + 2, 1, 999), 'rift', this.stats.magicFind) : null;
     if (sp) this.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
     this.p.pity++;
+    // partymates close by roll for gear of their own (N4); the player's drops above are untouched
+    mateOwnRolls(this, m);
     playerWear(this, 'kill');
     this.checkGoals();
   }
@@ -773,10 +776,10 @@ export class Game {
 
   pickUp(l: GroundLoot): boolean {
     if (l.gold > 0) {
-      const cut = this.delve ? allyGoldCut(this, l.gold) : 0;
+      const cut = this.delve ? allyGoldCut(this, l.gold) : partyGoldCut(this, l.gold);
       this.credit('player', l.gold - cut, 'loot');
       this.ledger('in', 'monster gold', l.gold);
-      this.float(this.p.x, this.p.y - 1, `+${l.gold - cut}g${cut ? ` (${cut}g to companions)` : ''}`, '#ffd700');
+      this.float(this.p.x, this.p.y - 1, `+${l.gold - cut}g${cut ? ` (${cut}g to ${this.delve ? 'companions' : 'party'})` : ''}`, '#ffd700');
       l.gold = 0;
     }
     if (l.entry) {
