@@ -85,6 +85,12 @@ export interface GameWorld extends WorldLike {
   placeName?(x: number, y: number): string;
   /** A chunked realm only: is the ground at (x, y) in memory (reading it makes nothing)? The minimap paints only that. */
   ready?(x: number, y: number): boolean;
+  /** A chunked realm only (R1.6): the ground's look, an index into realm/chunk.ts LOOKS (render/realmlooks.ts colours it). */
+  lookAt?(x: number, y: number): number;
+  /** A chunked realm only: the decor kind on the tile ('' none), read from its chunk (the awake ring's `decor` is not). */
+  decorAt?(x: number, y: number): string;
+  /** A chunked realm only: ground of a land not yet woven in (the renderers veil it in the threshold haze). */
+  hazeAt?(x: number, y: number): boolean;
   /** A chunked realm only: bumped when the furniture lists change (the renderers re-bin decor and houses). */
   readonly layoutRev?: number;
   /**

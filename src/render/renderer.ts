@@ -182,6 +182,8 @@ import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite,
 import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
 import { farMarks, type FarMark } from '../game/farmarks';
+import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './realmlooks';
+import { REGIONAL_COLOR } from '../game/regionals';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { PLACE, placeDef } from '../data/places';
 import { beaconLit, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
@@ -323,26 +325,15 @@ const STONE_DUST_BIG = { n: 22, speed: 1.6, up: 1.8, life: 0.95, size: 0.1, grav
 const PUFF_SOOT = { n: 14, speed: 1.6, up: 1.1, life: 0.9, size: 0.12, grav: -0.6 };
 const ARROW_VOX: VoxelOpts = { maxHalf: 1, ao: false };
 const CHUNK = 16; // tiles per chunk
-/** A chunked realm's 2D terrain canvases kept (most recent; the widest zoom shows ~30 of them). */
+/** A chunked realm's 2D terrain canvases kept (most recent, never fewer than the view holds and a margin). */
 const CHUNK_CAP = 160;
+/** A chunked realm: milliseconds of 2D terrain canvases built a frame (at least one); the rest stand in meanwhile. */
+const BUILD_BUDGET = 4;
 /** A chunked realm's minimap window, in tiles. */
 const MINI_WIN = 192;
 
 const TILE_COLORS: Record<number, string> = {
-  [T.GRASS]: '#4f7a3a',
-  [T.DARKGRASS]: '#476f3a',
-  [T.ROAD]: '#8a7552',
-  [T.WATER]: '#2f6290',
-  [T.DEEP]: '#20436e',
-  [T.SAND]: '#c9b67e',
-  [T.SWAMP]: '#4b5a37',
-  [T.ASH]: '#5b514b',
-  [T.SNOW]: '#e2e9ee',
-  [T.FLOOR]: '#7c746a',
-  [T.WALL]: '#4a4440',
-  [T.BRIDGE]: '#8a6a40',
-  [T.ICE]: '#b5d8ec',
-  [T.LAVA]: '#d5502a',
+  ...BASE_TILE_COLORS,
   ...DELVE_TILE_COLORS,
 };
 
@@ -563,6 +554,36 @@ function drawTanneryDetails(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
   ctx.fillRect(vx - 3, vy + 1, 1, 9);
 }
 
+/**
+ * Realm 2.0 R1.7: the threshold haze over a land not yet woven in, painted on its ground (2D and the 3D ground): a pale
+ * veil with slow drifts of thicker mist (pure per tile, so chunk edges meet). TODO(R1.7+): a moving haze in 3D.
+ */
+function hazeTile(ctx: CanvasRenderingContext2D, x: number, y: number, ox: number, oy: number) {
+  ctx.fillStyle = 'rgba(214,222,232,0.38)';
+  ctx.fillRect(ox, oy, TS, TS);
+  ctx.fillStyle = 'rgba(236,240,246,0.32)';
+  for (let py = 0; py < TS; py += 2) {
+    // drifts: diagonal bands that wander with the tile's hash
+    const band = (x * TS + (y * TS + py) * 2 + Math.floor(hash2(x, y + (py >> 3), 23) * 6)) % 24;
+    if (band < 7) ctx.fillRect(ox, oy + py, TS, 2);
+  }
+}
+
+/** A pattern tile of diagonal lines `n` pixels apart (the minimap's danger hatching), made once per kind. */
+const hatches = new Map<string, HTMLCanvasElement>();
+function hatch(n: number, color: string): HTMLCanvasElement {
+  const key = n + color;
+  let c = hatches.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = n;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = color;
+  for (let i = 0; i < n; i++) ctx.fillRect(i, n - 1 - i, 1, 1);
+  hatches.set(key, c);
+  return c;
+}
+
 /** Seconds a minimap ping lasts. */
 export const PING_SECS = 4;
 export class Renderer implements Host3D {
@@ -575,7 +596,14 @@ export class Renderer implements Host3D {
   /** The furniture revision the decor was binned for (a chunked realm's changes as its awake ring moves). */
   private decorRev = 0;
   /** A chunked realm's minimap: a window of the awake ground round the player, and its origin in tiles. */
-  private miniWin: { c: HTMLCanvasElement; x0: number; y0: number; rev: number } | null = null;
+  private miniWin: { c: HTMLCanvasElement; x0: number; y0: number; rev: string } | null = null;
+  /** A chunked realm (R1.6): its colour tiles and chunk stream (realmstream.ts), set by main.ts. */
+  realmTiles: RealmTiles | null = null;
+  /** The view and the minimap's window (tiles: x0, y0, x1, y1) handed to the stream each frame (no garbage). */
+  private viewRect: [number, number, number, number] = [0, 0, 0, 0];
+  private miniRect: [number, number, number, number] = [0, 0, 0, 0];
+  /** A chunked realm's 3D stand-in canvas (colour tiles round the camera) and its key. */
+  private standInWin: { c: HTMLCanvasElement; key: string; rev: number; t: number } | null = null;
   private t = 0;
   /** A spot pinged on the minimap (a place named in chat): world tile coords and the renderer time it started. */
   private mapPing: { x: number; y: number; t: number } | null = null;
@@ -774,6 +802,46 @@ export class Renderer implements Host3D {
   overview(): HTMLCanvasElement | undefined {
     return soloMap(this.g.world) ? this.minimapBase : undefined;
   }
+  /**
+   * A chunked realm's 3D stand-ins (R1.7): the colour tiles round the terrain chunks still on their way, one pixel a
+   * tile, on a window snapped to the generation chunks (at most 8 x 8 of them). Painted again when the window moves,
+   * or at most four times a second as tiles come.
+   */
+  standInWindow(missing: readonly (readonly [number, number, number])[]) {
+    const tiles = this.realmTiles;
+    if (!tiles || soloMap(this.g.world)) return undefined;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const [cx, cy] of missing) {
+      x0 = Math.min(x0, cx * CHUNK);
+      y0 = Math.min(y0, cy * CHUNK);
+      x1 = Math.max(x1, (cx + 1) * CHUNK);
+      y1 = Math.max(y1, (cy + 1) * CHUNK);
+    }
+    const gx0 = Math.floor(x0 / 64) * 64;
+    const gy0 = Math.floor(y0 / 64) * 64;
+    const w = Math.min(512, Math.ceil(x1 / 64) * 64 - gx0);
+    const h = Math.min(512, Math.ceil(y1 / 64) * 64 - gy0);
+    const at = `${gx0},${gy0},${w},${h}`;
+    const sw = this.standInWin;
+    if (sw && sw.key.startsWith(at + ':') && (sw.rev === tiles.rev || this.t - sw.t < 0.25)) return { c: sw.c, x0: gx0, y0: gy0, w, h, key: sw.key };
+    const c = sw && sw.c.width === w && sw.c.height === h ? sw.c : document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#1a2a22';
+    ctx.fillRect(0, 0, w, h);
+    for (let gy = gy0; gy < gy0 + h; gy += 64)
+      for (let gx = gx0; gx < gx0 + w; gx += 64) {
+        const t = tiles.tile((gy >> 6) * 32 + (gx >> 6));
+        if (t) ctx.drawImage(t, 0, 0, t.width, t.height, gx - gx0, gy - gy0, 64, 64);
+      }
+    this.standInWin = { c, key: `${at}:${tiles.rev}`, rev: tiles.rev, t: this.t };
+    return { c, x0: gx0, y0: gy0, w, h, key: this.standInWin.key };
+  }
   look(st: Station) {
     return lookOf(st);
   }
@@ -819,8 +887,9 @@ export class Renderer implements Host3D {
   }
 
   // ------------------------------------------------------------- static layers
-  private tileColor(t: number, x: number, y: number, px: number, py: number): string {
-    const base = floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#ff00ff';
+  /** `look`: a chunked realm's base colour for the tile (its land's shade of the kind, realmlooks.ts). */
+  private tileColor(t: number, x: number, y: number, px: number, py: number, look?: string): string {
+    const base = look ?? floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#ff00ff';
     const n = hash2(x * 16 + px, y * 16 + py, 7);
     let amt = (n - 0.5) * 0.12;
     if (t === T.GRASS || t === T.DARKGRASS) {
@@ -858,11 +927,14 @@ export class Renderer implements Host3D {
     c.height = CHUNK * TS;
     const ctx = c.getContext('2d')!;
     const w = this.g.world;
+    // a chunked realm (R1.6): each land wears its own shade of the ground, and the lands not yet woven in a haze
+    const looks = w.lookAt ? (x: number, y: number, t: number) => lookTileColor(w.lookAt!(x, y), t) : null;
     for (let ty = 0; ty < CHUNK; ty++)
       for (let tx = 0; tx < CHUNK; tx++) {
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
         const t = w.tile(x, y);
+        const look = looks?.(x, y, t);
         if (ground3d && (t === T.WATER || t === T.DEEP)) {
           // under the 3D water sheet (which colours the water itself): a wet lakebed that shows through the shallows,
           // and reads as wet sand where a shore's slope rises above the sheet
@@ -877,9 +949,10 @@ export class Renderer implements Host3D {
         }
         for (let py = 0; py < TS; py += 2)
           for (let px = 0; px < TS; px += 2) {
-            ctx.fillStyle = this.tileColor(t, x, y, px, py);
+            ctx.fillStyle = this.tileColor(t, x, y, px, py, look);
             ctx.fillRect(tx * TS + px, ty * TS + py, 2, 2);
           }
+        if (w.hazeAt?.(x, y)) hazeTile(ctx, x, y, tx * TS, ty * TS);
         // shorelines
         if (t === T.WATER || t === T.DEEP) {
           ctx.fillStyle = 'rgba(220,235,255,0.25)';
@@ -1138,13 +1211,84 @@ export class Renderer implements Host3D {
       c = this.buildChunk(cx, cy);
       this.chunks.set(k, c);
       // a chunked realm keeps the most recent canvases only (the solo map's all fit)
-      if (!soloMap(this.g.world) && this.chunks.size > CHUNK_CAP) this.chunks.delete(this.chunks.keys().next().value!);
+      if (!soloMap(this.g.world) && this.chunks.size > this.chunkCap) this.chunks.delete(this.chunks.keys().next().value!);
     } else if (!soloMap(this.g.world)) {
       // most recently used last
       this.chunks.delete(k);
       this.chunks.set(k, c);
     }
     return c;
+  }
+
+  /** A chunked realm's 2D terrain canvases kept: never fewer than the view holds, and a margin (streamTerrain2d). */
+  private chunkCap = CHUNK_CAP;
+  private readyMemo = { id: -1, ok: true };
+
+  /** A chunked realm: is the tile's generation chunk in memory (one lookup per chunk crossed, reset each frame)? */
+  private tileReady(x: number, y: number): boolean {
+    const w = this.g.world;
+    if (!w.ready) return true;
+    const id = (y >> 6) * 4096 + (x >> 6);
+    if (id !== this.readyMemo.id) ((this.readyMemo.id = id), (this.readyMemo.ok = w.ready(x, y)));
+    return this.readyMemo.ok;
+  }
+
+  /** Is everything a terrain chunk's art reads (its tiles and a tile round them) in memory? Always, but on a chunked realm. */
+  chunkReady(cx: number, cy: number): boolean {
+    const w = this.g.world;
+    // (no chunk stream: the chunk is made on the spot, as before R1.6)
+    if (!w.ready || !this.realmTiles) return true;
+    const x0 = cx * CHUNK - 1;
+    const y0 = cy * CHUNK - 1;
+    const x1 = (cx + 1) * CHUNK;
+    const y1 = (cy + 1) * CHUNK;
+    return w.ready(x0, y0) && w.ready(x1, y0) && w.ready(x0, y1) && w.ready(x1, y1);
+  }
+
+  /** Hand the chunk stream the player, the view and the minimap's window (R1.6). */
+  private pumpRealm(dt: number, wx0: number, wy0: number, wx1: number, wy1: number) {
+    const g = this.g;
+    const v = this.viewRect;
+    v[0] = wx0;
+    v[1] = wy0;
+    v[2] = wx1;
+    v[3] = wy1;
+    const [mx, my] = this.miniOrigin();
+    const m = this.miniRect;
+    m[0] = mx;
+    m[1] = my;
+    m[2] = mx + MINI_WIN - 1;
+    m[3] = my + MINI_WIN - 1;
+    this.realmTiles!.pump(g.p.x, g.p.y, dt, v, m);
+  }
+
+  /**
+   * A chunked realm's 2D terrain: the canvases already built, then new ones whose ground is in memory within
+   * BUILD_BUDGET ms (at least one a frame); the others stand in as their colour tile (realmlooks.ts) until their turn.
+   */
+  private streamTerrain2d(cx0: number, cy0: number, cx1: number, cy1: number) {
+    const ctx = this.ctx;
+    const s = this.scale;
+    this.chunkCap = Math.max(CHUNK_CAP, (cx1 - cx0 + 1) * (cy1 - cy0 + 1) + 32);
+    const t0 = performance.now();
+    let built = 0;
+    for (let cy = cy0; cy <= cy1; cy++)
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const [sx, sy] = this.worldToScreen(cx * CHUNK, cy * CHUNK);
+        const dx = Math.floor(sx);
+        const dy = Math.floor(sy);
+        const size = Math.ceil(CHUNK * s) + 1;
+        const have = this.chunks.has(cy * 1000 + cx);
+        if (have || (this.chunkReady(cx, cy) && (built === 0 || performance.now() - t0 < BUILD_BUDGET))) {
+          if (!have) built++;
+          ctx.drawImage(this.chunk(cx, cy), dx, dy, size, size);
+          continue;
+        }
+        const tile = this.realmTiles?.tile(((cy * CHUNK) >> 6) * 32 + ((cx * CHUNK) >> 6));
+        if (!tile) continue;
+        const k = tile.width / 64;
+        ctx.drawImage(tile, ((cx * CHUNK) & 63) * k, ((cy * CHUNK) & 63) * k, CHUNK * k, CHUNK * k, dx, dy, size, size);
+      }
   }
 
   private buildMinimapBase(): HTMLCanvasElement {
@@ -1372,6 +1516,7 @@ export class Renderer implements Host3D {
       }
       ctx.restore();
     }
+    if (win) this.miniRealmMarks(ctx, sx, sy, k, W, H, full);
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
     if (full && !g.delve && !win) {
       ctx.font = '12px sans-serif';
@@ -1382,34 +1527,143 @@ export class Renderer implements Host3D {
   }
 
   /**
-   * A chunked realm's minimap base: MINI_WIN tiles square round the player (its corner snapped to 32 tiles), painted
-   * from the ground already in memory (unmade chunks stay dark: the minimap never makes one), again when the window
-   * moves or the awake ring changes. R1.6 streams colour tiles instead.
+   * A chunked realm's minimap marks (R1.6, map2 §7): the elites about (a diamond in their colour, a regional one
+   * larger) and the goal pin: a gold flag on its hub when the map shows it, else an arrow on the rim pointing there.
    */
-  private minimapWindow(): { c: HTMLCanvasElement; x0: number; y0: number } {
+  private miniRealmMarks(ctx: CanvasRenderingContext2D, sx: number, sy: number, k: number, W: number, H: number, full: boolean) {
+    const g = this.g;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(20,14,10,0.9)';
+    ctx.lineWidth = 1;
+    for (const m of g.monsters) {
+      if (!m.elite || m.dead) continue;
+      const px = (m.x - sx) * k;
+      const py = (m.y - sy) * k;
+      if (px < -4 || py < -4 || px > W + 4 || py > H + 4) continue;
+      const regional = !!m.def.regional;
+      const r = (regional ? 4.5 : 3) * (full ? 1.4 : 1);
+      ctx.fillStyle = regional ? REGIONAL_COLOR : ELITE_COLOR;
+      ctx.beginPath();
+      ctx.moveTo(px, py - r);
+      ctx.lineTo(px + r, py);
+      ctx.lineTo(px, py + r);
+      ctx.lineTo(px - r, py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    const pin = g.world.guide?.pin;
+    if (pin && !pin.arrived) {
+      const ox = (g.p.x - sx) * k;
+      const oy = (g.p.y - sy) * k;
+      const hx = (pin.x - sx) * k;
+      const hy = (pin.y - sy) * k;
+      const m = 7;
+      ctx.fillStyle = '#ffd34a';
+      ctx.shadowColor = 'rgba(20,14,10,0.95)';
+      ctx.shadowBlur = 3;
+      if (hx >= m && hy >= m && hx <= W - m && hy <= H - m) {
+        // the hub: a little pennant on a pole
+        const r = full ? 1.4 : 1;
+        ctx.fillRect(hx - 0.75, hy - 9 * r, 1.5, 9 * r);
+        ctx.beginPath();
+        ctx.moveTo(hx + 0.75, hy - 9 * r);
+        ctx.lineTo(hx + 7 * r, hy - 6.5 * r);
+        ctx.lineTo(hx + 0.75, hy - 4 * r);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // on the rim, where the line from the player toward the hub leaves the map
+        const dx = hx - ox;
+        const dy = hy - oy;
+        let t = Infinity;
+        if (dx > 0) t = Math.min(t, (W - m - ox) / dx);
+        if (dx < 0) t = Math.min(t, (m - ox) / dx);
+        if (dy > 0) t = Math.min(t, (H - m - oy) / dy);
+        if (dy < 0) t = Math.min(t, (m - oy) / dy);
+        if (Number.isFinite(t)) {
+          ctx.translate(ox + dx * t, oy + dy * t);
+          ctx.rotate(Math.atan2(dy, dx));
+          ctx.globalAlpha = 0.8 + 0.2 * Math.sin(this.t * 4);
+          const r = full ? 1.4 : 1;
+          ctx.beginPath();
+          ctx.moveTo(6 * r, 0);
+          ctx.lineTo(-4 * r, -5 * r);
+          ctx.lineTo(-2 * r, 0);
+          ctx.lineTo(-4 * r, 5 * r);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  /** A chunked realm's minimap window's corner: MINI_WIN tiles square round the player, snapped to 32 tiles. */
+  private miniOrigin(): [number, number] {
     const w = this.g.world;
     const x0 = Math.max(0, Math.min(w.mapW - MINI_WIN, (Math.floor(this.g.p.x - MINI_WIN / 2) >> 5) << 5));
     const y0 = Math.max(0, Math.min(w.mapH - MINI_WIN, (Math.floor(this.g.p.y - MINI_WIN / 2) >> 5) << 5));
-    const rev = w.layoutRev ?? 0;
+    return [x0, y0];
+  }
+
+  /**
+   * A chunked realm's minimap base: MINI_WIN tiles square round the player. R1.6: drawn from the chunks' colour tiles
+   * (each land in its own colours; a coarse tile from the plan's looks for a chunk still on its way), with the danger
+   * of each district's band against the player's level tinted over it (map2 §7: calm, fair, hard). Built again when the
+   * window moves, a colour tile comes, or the player's level changes. Without a chunk stream: painted from the ground
+   * already in memory, as before (unmade chunks stay dark: the minimap never makes one).
+   */
+  private minimapWindow(): { c: HTMLCanvasElement; x0: number; y0: number } {
+    const w = this.g.world;
+    const [x0, y0] = this.miniOrigin();
+    const tiles = this.realmTiles;
+    const lvl = this.g.level('combat');
+    const rev = tiles ? `${tiles.rev}:${lvl}` : `${w.layoutRev ?? 0}`;
     const mw = this.miniWin;
     if (mw && mw.x0 === x0 && mw.y0 === y0 && mw.rev === rev) return mw;
     const c = mw?.c ?? document.createElement('canvas');
     c.width = MINI_WIN;
     c.height = MINI_WIN;
     const ctx = c.getContext('2d')!;
-    const img = ctx.createImageData(MINI_WIN, MINI_WIN);
-    for (let y = 0; y < MINI_WIN; y++)
-      for (let x = 0; x < MINI_WIN; x++) {
-        const i = (y * MINI_WIN + x) * 4;
-        img.data[i + 3] = 255;
-        if (!(w.ready?.(x0 + x, y0 + y) ?? true)) continue;
-        const t = w.tile(x0 + x, y0 + y);
-        const n = parseInt((TILE_COLORS[t] ?? '#000').slice(1), 16);
-        img.data[i] = (n >> 16) & 255;
-        img.data[i + 1] = (n >> 8) & 255;
-        img.data[i + 2] = n & 255;
-      }
-    ctx.putImageData(img, 0, 0);
+    if (tiles) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#0d1a2a';
+      ctx.fillRect(0, 0, MINI_WIN, MINI_WIN);
+      for (let cy = y0 >> 6; cy <= (y0 + MINI_WIN - 1) >> 6; cy++)
+        for (let cx = x0 >> 6; cx <= (x0 + MINI_WIN - 1) >> 6; cx++) {
+          const t = tiles.tile(cy * 32 + cx);
+          if (t) ctx.drawImage(t, 0, 0, t.width, t.height, cx * 64 - x0, cy * 64 - y0, 64, 64);
+        }
+      // the danger of the ground's band, by blocks of 8 tiles (ground in memory only): hatched over the land's colours,
+      // sparse amber where it is fair, close red where it is hard
+      const B = 8;
+      const tint = ['', ctx.createPattern(hatch(6, 'rgba(255,200,90,0.55)'), 'repeat')!, ctx.createPattern(hatch(4, 'rgba(255,72,48,0.7)'), 'repeat')!];
+      for (let by = 0; by < MINI_WIN; by += B)
+        for (let bx = 0; bx < MINI_WIN; bx += B) {
+          const x = x0 + bx + B / 2;
+          const y = y0 + by + B / 2;
+          if (!(w.ready?.(x, y) ?? true) || w.regionAt(x, y) < 0 || w.safeAt(x, y)) continue;
+          const d = dangerOf(w.bandAt(x, y), lvl);
+          if (!d) continue;
+          ctx.fillStyle = tint[d];
+          ctx.fillRect(bx, by, B, B);
+        }
+    } else {
+      const img = ctx.createImageData(MINI_WIN, MINI_WIN);
+      for (let y = 0; y < MINI_WIN; y++)
+        for (let x = 0; x < MINI_WIN; x++) {
+          const i = (y * MINI_WIN + x) * 4;
+          img.data[i + 3] = 255;
+          if (!(w.ready?.(x0 + x, y0 + y) ?? true)) continue;
+          const t = w.tile(x0 + x, y0 + y);
+          const n = parseInt((TILE_COLORS[t] ?? '#000').slice(1), 16);
+          img.data[i] = (n >> 16) & 255;
+          img.data[i + 1] = (n >> 8) & 255;
+          img.data[i + 2] = n & 255;
+        }
+      ctx.putImageData(img, 0, 0);
+    }
     this.miniWin = { c, x0, y0, rev };
     return this.miniWin;
   }
@@ -1482,16 +1736,23 @@ export class Renderer implements Host3D {
     const cx1 = Math.min(Math.ceil(g.world.mapW / CHUNK) - 1, Math.floor(wx1 / CHUNK));
     const cy1 = Math.min(Math.ceil(g.world.mapH / CHUNK) - 1, Math.floor(wy1 / CHUNK));
     const inView = (x: number, y: number, pad = 2) => x > wx0 - pad && x < wx1 + pad && y > wy0 - pad && y < wy1 + pad + 1;
+    // a chunked realm with its chunk stream (R1.6): its chunks come off the frame, and stand in until they are here
+    const streamed = !soloMap(g.world) && !!this.realmTiles;
+    this.readyMemo.id = -1;
+    if (streamed && !g.delve) this.pumpRealm(dt, wx0, wy0, wx1, wy1);
     if (three) three.ensureTerrain(wx0, wy0, wx1, wy1);
-    else for (let cy = cy0; cy <= cy1; cy++)
-      for (let cx = cx0; cx <= cx1; cx++) {
-        const [sx, sy] = this.worldToScreen(cx * CHUNK, cy * CHUNK);
-        ctx.drawImage(this.chunk(cx, cy), Math.floor(sx), Math.floor(sy), Math.ceil(CHUNK * s) + 1, Math.ceil(CHUNK * s) + 1);
-      }
+    else if (!streamed)
+      for (let cy = cy0; cy <= cy1; cy++)
+        for (let cx = cx0; cx <= cx1; cx++) {
+          const [sx, sy] = this.worldToScreen(cx * CHUNK, cy * CHUNK);
+          ctx.drawImage(this.chunk(cx, cy), Math.floor(sx), Math.floor(sy), Math.ceil(CHUNK * s) + 1, Math.ceil(CHUNK * s) + 1);
+        }
+    else this.streamTerrain2d(cx0, cy0, cx1, cy1);
     // animated water sparkles (the 3D water has its own)
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     if (!three) for (let y = Math.floor(wy0); y <= wy1; y++)
       for (let x = Math.floor(wx0); x <= wx1; x++) {
+        if (streamed && !this.tileReady(x, y)) continue;
         const t = g.world.tile(x, y);
         if (t !== T.WATER && t !== T.DEEP && t !== T.LAVA) continue;
         const h = hash2(x, y, 11);

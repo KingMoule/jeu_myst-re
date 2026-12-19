@@ -104,6 +104,12 @@ export class RealmGameWorld implements GameWorld {
   private stairAt: [number, number] | null = null;
   /** The chunk the last `follow` settled for, and whether the ring was still filling. */
   private settledAt = -1;
+  /**
+   * Cold chunks `follow` makes a tick by default (WAKE_PER_TICK). R1.6: the browser's chunk stream (render/realmstream.ts)
+   * sets 0, so the ring fills as its worker delivers chunks off the frame (the player's own chunk is still made at
+   * once if it is missing).
+   */
+  coldPerTick = WAKE_PER_TICK;
 
   constructor(
     readonly big: BigWorld,
@@ -217,6 +223,21 @@ export class RealmGameWorld implements GameWorld {
     if (!this.big.inBounds(x, y)) return true;
     return this.big.store.has((Math.floor(y) >> 6) * CN + (Math.floor(x) >> 6));
   }
+  /** The ground's look (index into chunk.ts LOOKS; the renderers' colours by land), -1 off the map. */
+  lookAt(x: number, y: number): number {
+    return this.big.lookAt(x, y);
+  }
+  /** The decor kind standing on the tile (chunk.ts DECOR_KINDS; '' none): the 3D contact shade and grass read it. */
+  decorAt(x: number, y: number): string {
+    if (!this.big.inBounds(x, y)) return '';
+    const r = this.big.store.rec((Math.floor(y) >> 6) * CN + (Math.floor(x) >> 6));
+    return DECOR_KINDS[r.td[(Math.floor(y) & (CHUNK - 1)) * CHUNK + (Math.floor(x) & (CHUNK - 1))] >> 4];
+  }
+  /** Ground of a land not yet woven in (the threshold haze over it). */
+  hazeAt(x: number, y: number): boolean {
+    const r = this.big.regionAt(x, y);
+    return r >= 0 && !this.big.plan.regions()[r].woven;
+  }
   /** A hub's name inside its yard, else the land's. */
   placeName(x: number, y: number): string {
     const plan = this.big.plan;
@@ -303,7 +324,7 @@ export class RealmGameWorld implements GameWorld {
    * Keep the ring round (x, y) awake: chunks already made join at once, cold ones `perTick` at a time (all of them
    * with `perTick` Infinity, the boot). Null when nothing changed.
    */
-  follow(x: number, y: number, perTick = WAKE_PER_TICK): WakeChange | null {
+  follow(x: number, y: number, perTick = this.coldPerTick): WakeChange | null {
     const here = (Math.floor(y) >> 6) * CN + (Math.floor(x) >> 6);
     if (here === this.settledAt) return null;
     const store = this.big.store;

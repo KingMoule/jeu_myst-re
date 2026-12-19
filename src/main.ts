@@ -4,6 +4,7 @@ import { exportSave, importSave, loadGame, newGame, saveGame, wipeSave } from '.
 import type { GameState } from './game/state';
 import type { RealmConfig } from './game/realm';
 import { Renderer } from './render/renderer';
+import type { RealmTiles } from './render/realmlooks';
 import { UI } from './ui/ui';
 import { mountPartyUI } from './ui/partyui';
 import { mountGuildUI } from './ui/guildui';
@@ -88,14 +89,16 @@ function loadingModal(text: string) {
 const BIG_REALM = /[?&]realm=big\b/.test(location.search);
 
 /** Load the dev realm's code behind a bar (left up while the Game wakes the chunks round the capital: `done`). */
-async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void }> {
+async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void; stream: (g: Game) => RealmTiles }> {
   const modal = loadingModal('Raising the realm');
   await new Promise((r) => setTimeout(r, 30));
-  const h = await import('./game/realm/harness');
+  const [h, rs] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream')]);
   const state = h.harnessState(name);
   modal.progress(0.6);
   await new Promise((r) => setTimeout(r, 30));
-  return { state, realm: h.harnessRealm(), done: modal.done };
+  // R1.6: the chunks round the player stream from a worker (generation off the frame), with colour tiles
+  const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
+  return { state, realm: h.harnessRealm(), done: modal.done, stream };
 }
 
 /** Background gaps longer than this (seconds) catch up in slices behind a bar instead of in one frame. */
@@ -175,6 +178,7 @@ async function boot() {
   }
 
   const renderer = new Renderer(canvas, g);
+  if (big) renderer.realmTiles = big.stream(g);
   const ui = new UI(g, renderer);
   mountPartyUI(g, ui);
   mountGuildUI(g);

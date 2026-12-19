@@ -218,82 +218,23 @@ export class ChunkStore {
   }
 
   private make(id: number): ChunkRecord {
-    const cx = id % CN;
-    const cy = (id / CN) | 0;
-    const c = realm2Chunk(this.plan, cx, cy);
-    const td = new Uint8Array(CC);
-    const ls = new Uint8Array(CC);
-    const ds = this.plan.districts();
-    let regionBits = 0;
-    const district = c.district;
-    const pal: number[] = [];
-    const slot = new Int16Array(256).fill(-1);
-    for (let k = 0; k < CC; k++) {
-      td[k] = c.tiles[k] | (c.decor[k] << 4);
-      ls[k] = c.look[k] | (c.solid[k] ? 128 : 0);
-      const d = district[k];
-      if (slot[d] < 0) {
-        slot[d] = pal.length;
-        pal.push(d);
-        if (d) regionBits |= 1 << ds[d - 1].region;
-      }
-    }
-    const dbits = pal.length === 1 ? 0 : pal.length <= 2 ? 1 : pal.length <= 4 ? 2 : pal.length <= 16 ? 4 : 8;
-    const dk = new Uint8Array((CC * dbits) / 8);
-    if (dbits) for (let k = 0; k < CC; k++) dk[(k * dbits) >> 3] |= slot[district[k]] << ((k * dbits) & 7);
-    const nodePack = new Uint8Array(c.nodes.length * 4);
-    if (c.nodes.length > 256 || c.spawners.length > 256) throw new Error(`chunk ${cx},${cy}: over 256 nodes or spawners`);
-    c.nodes.forEach((n, i) => {
-      const d = DEF_INDEX.get(n.def.id);
-      if (d === undefined || n.charges > 255) throw new Error(`chunk record packing: node ${n.def.id}`);
-      nodePack[i * 4] = d;
-      nodePack[i * 4 + 1] = n.x - cx * CHUNK;
-      nodePack[i * 4 + 2] = n.y - cy * CHUNK;
-      nodePack[i * 4 + 3] = n.charges;
-    });
-    const spawnPack = new Uint8Array(c.spawners.length * 8);
-    c.spawners.forEach((s, i) => {
-      const m = MON_INDEX.get(s.def.id);
-      const kind = SPAWN_KINDS.indexOf(s.kind);
-      if (m === undefined || kind < 0 || s.level > 255 || s.max > 255 || s.region < 0 || s.region > 255 || s.alive || s.nextAt || (s.key !== undefined && s.key !== s.def.id) || (kind === 4) !== (s.key !== undefined))
-        throw new Error(`chunk record packing: spawner ${s.idx}`);
-      const o = i * 8;
-      spawnPack[o] = m & 255;
-      spawnPack[o + 1] = m >> 8;
-      spawnPack[o + 2] = s.x - cx * CHUNK;
-      spawnPack[o + 3] = s.y - cy * CHUNK;
-      spawnPack[o + 4] = s.level;
-      spawnPack[o + 5] = s.max;
-      spawnPack[o + 6] = s.region;
-      spawnPack[o + 7] = kind;
-    });
-    const r: ChunkRecord = {
-      id,
-      cx,
-      cy,
-      td,
-      ls,
-      dpal: Uint8Array.from(pal),
-      dbits,
-      dk,
-      walk: new Uint8Array(CC / 8),
-      regionBits,
-      maskSig: 0,
-      nodePack,
-      nodes: null,
-      spawnPack,
-      spawners: null,
-      warrens: c.warrens,
-      camps: c.camps,
-      sites: c.sites,
-      nav: null,
-      stamp: 0,
-    };
+    return this.adopt(packChunk(this.plan, id));
+  }
+
+  /**
+   * Take in a chunk packed elsewhere (R1.6: the client's chunk worker, which builds its own plan from the realm's
+   * config): the same record `make` builds, byte for byte (the packing is one function). A chunk already held is kept
+   * as it is (its live state stays).
+   */
+  adopt(p: PackedChunk): ChunkRecord {
+    const had = this.recs.get(p.id);
+    if (had) return had;
+    const r: ChunkRecord = { ...p, walk: new Uint8Array(CC / 8), maskSig: 0, nodes: null, spawners: null, nav: null, stamp: ++this.clock };
     this.buildWalk(r);
-    this.recs.set(id, r);
+    this.recs.set(p.id, r);
     this.made++;
     this.bytesNow += recordBytes(r);
-    this.trim(id);
+    this.trim(p.id);
     return r;
   }
 
@@ -446,6 +387,66 @@ export class ChunkStore {
     if (opts.dropLabels ?? (records && this.maxBytes === Infinity)) clearChunkLabels(this.plan);
     return { chunks: n, ms: performance.now() - t0, bytes: this.bytesNow };
   }
+}
+
+/** A chunk's record before the runtime mask (no walk bits, no live state): what `packChunk` makes and `adopt` takes. */
+export type PackedChunk = Pick<ChunkRecord, 'id' | 'cx' | 'cy' | 'td' | 'ls' | 'dpal' | 'dbits' | 'dk' | 'regionBits' | 'nodePack' | 'spawnPack' | 'warrens' | 'camps' | 'sites'>;
+
+/**
+ * Make chunk `id` (cy * 32 + cx) and pack it (the record's bytes, plain data and typed arrays: it crosses to and from a
+ * worker as it is). Pure: a function of the plan's static core and the id.
+ */
+export function packChunk(plan: RealmPlan, id: number): PackedChunk {
+  const cx = id % CN;
+  const cy = (id / CN) | 0;
+  const c = realm2Chunk(plan, cx, cy);
+  const td = new Uint8Array(CC);
+  const ls = new Uint8Array(CC);
+  const ds = plan.districts();
+  let regionBits = 0;
+  const district = c.district;
+  const pal: number[] = [];
+  const slot = new Int16Array(256).fill(-1);
+  for (let k = 0; k < CC; k++) {
+    td[k] = c.tiles[k] | (c.decor[k] << 4);
+    ls[k] = c.look[k] | (c.solid[k] ? 128 : 0);
+    const d = district[k];
+    if (slot[d] < 0) {
+      slot[d] = pal.length;
+      pal.push(d);
+      if (d) regionBits |= 1 << ds[d - 1].region;
+    }
+  }
+  const dbits = pal.length === 1 ? 0 : pal.length <= 2 ? 1 : pal.length <= 4 ? 2 : pal.length <= 16 ? 4 : 8;
+  const dk = new Uint8Array((CC * dbits) / 8);
+  if (dbits) for (let k = 0; k < CC; k++) dk[(k * dbits) >> 3] |= slot[district[k]] << ((k * dbits) & 7);
+  const nodePack = new Uint8Array(c.nodes.length * 4);
+  if (c.nodes.length > 256 || c.spawners.length > 256) throw new Error(`chunk ${cx},${cy}: over 256 nodes or spawners`);
+  c.nodes.forEach((n, i) => {
+    const d = DEF_INDEX.get(n.def.id);
+    if (d === undefined || n.charges > 255) throw new Error(`chunk record packing: node ${n.def.id}`);
+    nodePack[i * 4] = d;
+    nodePack[i * 4 + 1] = n.x - cx * CHUNK;
+    nodePack[i * 4 + 2] = n.y - cy * CHUNK;
+    nodePack[i * 4 + 3] = n.charges;
+  });
+  const spawnPack = new Uint8Array(c.spawners.length * 8);
+  c.spawners.forEach((s, i) => {
+    const m = MON_INDEX.get(s.def.id);
+    const kind = SPAWN_KINDS.indexOf(s.kind);
+    if (m === undefined || kind < 0 || s.level > 255 || s.max > 255 || s.region < 0 || s.region > 255 || s.alive || s.nextAt || (s.key !== undefined && s.key !== s.def.id) || (kind === 4) !== (s.key !== undefined))
+      throw new Error(`chunk record packing: spawner ${s.idx}`);
+    const o = i * 8;
+    spawnPack[o] = m & 255;
+    spawnPack[o + 1] = m >> 8;
+    spawnPack[o + 2] = s.x - cx * CHUNK;
+    spawnPack[o + 3] = s.y - cy * CHUNK;
+    spawnPack[o + 4] = s.level;
+    spawnPack[o + 5] = s.max;
+    spawnPack[o + 6] = s.region;
+    spawnPack[o + 7] = kind;
+  });
+  return { id, cx, cy, td, ls, dpal: Uint8Array.from(pal), dbits, dk, regionBits, nodePack, spawnPack, warrens: c.warrens, camps: c.camps, sites: c.sites };
 }
 
 /** Tile kind of a record's local tile k. */
