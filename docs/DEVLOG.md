@@ -2772,7 +2772,7 @@
   3D hitches left at ride speed (texture uploads: smaller or pooled terrain textures), the harness's spawner copies
   grow with the walk (~100 B each).
 
-## vNEXT — 2026-12-19 — Home server S2.1: the realm runs on the server, behind a flag (engine-programmer)
+## v0.186.1 — 2026-12-19 — Home server S2.1: the realm runs on the server, behind a flag (engine-programmer)
 - `server/realm.ts` `RealmHost`, loaded only with `realm: true` / `HM_REALM=1` (off by default: the server without it
   is unchanged and never loads the game code; its own 1.7 MB chunk in `dist-server/`). Boots after the server listens:
   the saved realm, the plan in that state (1.0 s), every chunk's record and portals in 50 ms slices (`warmUp`, 6.4 s in

@@ -268,7 +268,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   density test, budget tests at 16,000 adventurers.
 - [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a
   view (intents, nearby state, interpolation, predicted movement); one player first.
-  - [x] vNEXT — S2.1 (engine-programmer): the realm on the server behind a flag (`realm` / `HM_REALM=1`, off by
+  - [x] v0.186.1 — S2.1 (engine-programmer): the realm on the server behind a flag (`realm` / `HM_REALM=1`, off by
     default): boot after listening with the sliced warm-up, a 20 Hz authoritative `Game` whose awake area follows the
     players' points, path and chunk budgets per tick, `/status` tick and realm blocks, `realms/<id>/state` and
     `players/<pid>` with versions and migration hooks, `scripts/realmhost.ts`.
