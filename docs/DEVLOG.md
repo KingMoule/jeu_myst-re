@@ -2979,7 +2979,7 @@
 - Tests: tests/questroles.test.ts (17: hooks, the deliberate hand-over, orphan Needs, vendor rule, road camp, roles, catch-up, save, C4/R1/R2/C1 end to end,
   the cairn counting when already spent today, the canonical book); questtext lint for roles, stand-ins, role lines and stale `q4` flags.
 
-## vNEXT — Quests Q4: the Sunk Chest (world-builder)
+## v0.192.1 — Quests Q4: the Sunk Chest (world-builder)
 - Hidden things (`HIDDEN` in data/places.ts, `World.hidden`): not places, so nothing that walks the places (visits,
   road campsites, maps, chat) meets them. The Sunk Chest (`mf_sunkchest`) lies at the Stilt Lantern's foot: solo world
   gen step 29 (no stream; the first open tile of `HIDDEN_AT` round the host, here straight below it: (79,159) by the

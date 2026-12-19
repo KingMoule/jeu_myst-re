@@ -22,7 +22,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     marks show no marker yet.
   - [x] Q3 chapter 1 text (narrative-designer) — v0.190.1: C4, R1, R2, C1 final text (found line, zones, glosses, clues,
     nudges, miss lines, journal); fairness lint tests/questtext.test.ts; steps waiting on Q1b/Q4 hooks carry `hook` flags.
-  - [x] Q4 the Sunk Chest (world-builder) — vNEXT: `HIDDEN` things (data/places.ts), not places: the chest lies at the
+  - [x] Q4 the Sunk Chest (world-builder) — v0.192.1: `HIDDEN` things (data/places.ts), not places: the chest lies at the
     Stilt Lantern's foot (solo world gen step 29, no stream, no tile changed; Realm 2.0 content step 21 by the lantern's
     piece, site kind 'hidden'); seen only on C1's last step (dark mud by day with the miss line, the chest at Night),
     click, hover, voxel sprite. C1 plays to the claim headless. Open: a richer 3D model (tilted lid, water) for the
