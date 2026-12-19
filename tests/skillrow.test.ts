@@ -15,6 +15,10 @@ describe('skills panel progress labels', () => {
     expect(skillPctLabel(levelProgress(base + need / 2))).toBe('50%');
     expect(skillPctLabel(levelProgress(base + need - 0.01))).toBe('99%');
   });
+  it('never prints NaN', () => {
+    expect(skillPctLabel({ level: 1, cur: NaN, need: 10, pct: NaN })).toBe('');
+    expect(skillPctLabel({ level: 1, cur: 5, need: 10, pct: NaN })).toBe('');
+  });
   it('reads max at the cap, with no xp fraction in the tooltip', () => {
     const lp = levelProgress(xpForLevel(MAX_LEVEL));
     expect(skillPctLabel(lp)).toBe('max');

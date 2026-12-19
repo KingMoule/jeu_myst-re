@@ -11,8 +11,8 @@ export interface LevelProgressLike {
  * character), else the whole percent toward the next level (never "100%" before the level actually comes). */
 export function skillPctLabel(lp: LevelProgressLike): string {
   if (!lp.need) return 'max';
-  if (lp.cur <= 0) return '';
-  return `${Math.min(99, Math.floor(lp.pct * 100))}%`;
+  if (!(lp.cur > 0) || !Number.isFinite(lp.pct)) return '';
+  return `${Math.max(0, Math.min(99, Math.floor(lp.pct * 100)))}%`;
 }
 
 /** The progress line of a skill's tooltip: exact xp and what is left, or the cap. */
