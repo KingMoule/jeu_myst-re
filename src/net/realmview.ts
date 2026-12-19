@@ -469,6 +469,13 @@ export function bindGame(
     const was = g.s.player;
     const c = JSON.parse(JSON.stringify(sp)) as PlayerState;
     if (keepPos && was) ((c.x = was.x), (c.y = was.y));
+    // the bag, vault and gear entries that did not change keep their objects (a panel holding one, the list dialog
+    // for instance, still sees the same entry)
+    if (was && was !== sp) {
+      const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+      for (const k of ['inv', 'stash'] as const) c[k].forEach((e, i) => was[k][i] && same(was[k][i], e) && (c[k][i] = was[k][i]));
+      for (const k of Object.keys(c.equip) as (keyof PlayerState['equip'])[]) if (was.equip[k] && same(was.equip[k], c.equip[k])) c.equip[k] = was.equip[k];
+    }
     g.s.player = c;
     serverCore = coreOf(sp);
   };

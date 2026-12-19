@@ -62,6 +62,8 @@ const VENDOR: OpDef['at'] = [['vendor'], 4.5];
 const VAULT: OpDef['at'] = [['vault'], 4.5];
 const MARKET: OpDef['at'] = [['market'], 4.5];
 const RUNES: OpDef['at'] = [['runestone'], 4.5];
+const BOARD: OpDef['at'] = [['contracts'], 4.5];
+const FACTOR: OpDef['at'] = [['scorch_factor'], 4.5];
 const okWord = (r: unknown) => (r === 'ok' ? null : typeof r === 'string' ? r : 'refused');
 const okFlag = (r: { ok: boolean } | null | undefined) => (r && r.ok ? null : 'said');
 const msgOf = (r: { msg?: string; text?: string } | null | undefined) => r?.msg ?? r?.text;
@@ -105,12 +107,12 @@ export const OPS = {
   resetAttunements: { args: ['enum:sword|bow|staff'], run: (g: Game, f: WeaponFamily) => resetAttunements(g, f), ok: (r: boolean) => (r ? null : 'gold'), sent: true },
   pickGatherAttunement: { args: ['enum:hew|wild', 'id'], run: (g: Game, k: GatherGroup, id: string) => pickGatherAttunement(g, k, id), ok: okWord, sent: 'ok' },
   resetGatherAttunements: { args: ['enum:hew|wild'], run: (g: Game, k: GatherGroup) => resetGatherAttunements(g, k), ok: (r: boolean) => (r ? null : 'gold'), sent: true },
-  setPlayerTitle: { args: ['id'], run: (g: Game, id: string) => setPlayerTitle(g, id), ok: truthy, sent: true },
-  playerHandIn: { args: ['idx'], run: (g: Game, id: number) => playerHandIn(g, id), ok: okWord, sent: 'ok' },
-  playerGearHandIn: { args: ['idx'], run: (g: Game, id: number) => playerGearHandIn(g, id), ok: okWord, sent: 'ok' },
-  grandDeliver: { args: ['id'], run: (g: Game, mat: string) => grandDeliver(g, mat), ok: (r: string) => (r === 'ok' || r === 'done' ? null : r), sent: 'ok' },
-  playerFill: { args: ['idx'], run: (g: Game, id: number) => playerFill(g, id), ok: okWord, sent: 'ok' },
-  sponsorGathering: { args: ['id'], run: (g: Game, id: string) => sponsorGathering(g, id), ok: okFlag, msg: msgOf, sent: { ok: true, msg: '' } },
+  setPlayerTitle: { args: ['id'], run: (g: Game, id: string) => setPlayerTitle(g, id), at: BOARD, ok: truthy, sent: true },
+  playerHandIn: { args: ['idx'], run: (g: Game, id: number) => playerHandIn(g, id), at: BOARD, ok: okWord, sent: 'ok' },
+  playerGearHandIn: { args: ['idx'], run: (g: Game, id: number) => playerGearHandIn(g, id), at: BOARD, ok: okWord, sent: 'ok' },
+  grandDeliver: { args: ['id'], run: (g: Game, mat: string) => grandDeliver(g, mat), at: BOARD, ok: (r: string) => (r === 'ok' || r === 'done' ? null : r), sent: 'ok' },
+  playerFill: { args: ['idx'], run: (g: Game, id: number) => playerFill(g, id), at: BOARD, ok: okWord, sent: 'ok' },
+  sponsorGathering: { args: ['id'], run: (g: Game, id: string) => sponsorGathering(g, id), at: BOARD, ok: okFlag, msg: msgOf, sent: { ok: true, msg: '' } },
   playerGive: { args: ['id'], run: (g: Game, mat: string) => playerGive(g, mat), ok: okFlag, msg: msgOf, sent: { ok: true, msg: '' } },
   playerOffer: { args: ['id?'], run: (g: Game, mat?: string) => playerOffer(g, mat ?? undefined), ok: okFlag, msg: msgOf, sent: { ok: true, pts: 0, msg: '' } },
   weaveFlourish: { args: [], run: (g: Game) => weaveFlourish(g), ok: okFlag, msg: msgOf, sent: { ok: true, msg: '' } },
@@ -124,11 +126,11 @@ export const OPS = {
     sent: null,
   },
   playerDisenchant: { args: ['bag'], run: (g: Game, i: number) => playerDisenchant(g, i), at: RUNES, ok: truthy, sent: false },
-  factorBuy: { args: ['id', 'qty'], run: (g: Game, id: string, n: number) => factorBuy(g, id, n), ok: truthy, sent: 0 },
-  factorSell: { args: ['id', 'qty'], run: (g: Game, id: string, n: number) => factorSell(g, id, n), ok: truthy, sent: 0 },
+  factorBuy: { args: ['id', 'qty'], run: (g: Game, id: string, n: number) => factorBuy(g, id, n), at: FACTOR, ok: truthy, sent: 0 },
+  factorSell: { args: ['id', 'qty'], run: (g: Game, id: string, n: number) => factorSell(g, id, n), at: FACTOR, ok: truthy, sent: 0 },
   barterBuy: { args: ['idx', 'id', 'id', 'qty'], run: (g: Game, s: number, ag: string, mat: string, q: number) => barterBuy(g, s, ag, mat, q), ok: okWord, sent: 'ok' },
   barterSell: { args: ['idx', 'id', 'id', 'qty'], run: (g: Game, s: number, ag: string, mat: string, q: number) => barterSell(g, s, ag, mat, q), ok: okWord, sent: 'ok' },
-  sponsorCaravan: { args: ['id'], run: (g: Game, mat: string) => sponsorCaravan(g, mat), ok: (r: unknown) => (typeof r === 'string' ? r : null), sent: null },
+  sponsorCaravan: { args: ['id'], run: (g: Game, mat: string) => sponsorCaravan(g, mat), at: MARKET, ok: (r: unknown) => (typeof r === 'string' ? r : null), sent: null },
   fillOrder: { args: ['idx'], run: (g: Game, id: number) => fillOrder(g, id), ok: truthy, sent: true },
   plant: { args: ['idx', 'id'], run: (g: Game, i: number, seed: string) => plant(g, i, seed), ok: truthy, sent: true },
   plantAll: { args: ['id'], run: (g: Game, seed: string) => plantAll(g, seed), ok: truthy, sent: 0 },

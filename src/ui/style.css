@@ -421,6 +421,8 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #menusheet button .lb { display: block; position: absolute; left: 0; right: 0; bottom: 4px; font-size: 10px; line-height: 1; color: #cdbb98; white-space: nowrap; overflow: hidden; }
   #goals { padding: var(--sp-3); font-size: var(--fs-xs); max-height: calc(30 * var(--vh)); overflow-y: auto; }
   #rift, #wboss { top: auto; bottom: 120px; min-width: 0; width: calc(calc(100 * var(--vw)) - 16px); padding: 4px 8px; }
+  /* worldboss.ts places the banner under the rift's with an inline top: on the phone it sits at the bottom instead */
+  #wboss { top: auto !important; }
   #cvhud { top: auto !important; bottom: 168px; min-width: 0; width: calc(calc(100 * var(--vw)) - 16px); padding: 4px 8px; }
   #hotbar { left: 0; right: 0; margin: 0 auto; width: max-content; transform: none; bottom: max(8px, env(safe-area-inset-bottom)); max-width: calc(calc(100 * var(--vw)) - 16px); overflow-x: auto; padding: 4px; gap: 4px; }
   .slot-ab { width: 42px; height: 42px; flex: none; }

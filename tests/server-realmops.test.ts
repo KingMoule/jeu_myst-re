@@ -433,6 +433,13 @@ describe('the panels through the realm server (S2.3)', () => {
     expect(cplan.state()).toEqual(plan.state());
     expect(bound.stats().planChanges).toBe(1);
     expect(worldEvents).toBe(1);
+    // a patch keeps the objects of the entries it did not change (a panel holding one still sees it)
+    const held = cg.p.inv.find((e) => !!e)!;
+    host.game.p.gold += 1;
+    host.game.emit('gold');
+    await flow();
+    expect(cg.p.gold).toBe(host.game.p.gold);
+    expect(cg.p.inv.includes(held)).toBe(true);
     // the guard: a local change to the character the server never made is put back within a second
     const gold = host.game.p.gold;
     cg.p.gold += 12345;
