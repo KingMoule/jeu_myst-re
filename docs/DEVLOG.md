@@ -2828,7 +2828,7 @@
   explored, a hub card, the destination set, the line lit, a land card, phone (land, pinch, card, key), classic 2D,
   the solo map. No page errors. Simhash untouched (chunked realms only).
 
-## vNEXT — 2026-12-19 — Home server S2.2: one player plays the server's realm, behind the flag (engine-programmer)
+## v0.188.0 — 2026-12-19 — Home server S2.2: one player plays the server's realm, behind the flag (engine-programmer)
 - With the realm flag off nothing changes (no upgrade handler; `/ws` and `/api/session` stay 404s; tested). With it:
   `POST /api/session` gives a one-use 30 s ticket, `/ws?t=` opens a socket on `server/wsock.ts` (our own RFC 6455
   subset on Node built-ins: 16 kB message cap, 1 MB slow-consumer drop, ping 15 s, idle 45 s), `hello` -> `welcome` +
