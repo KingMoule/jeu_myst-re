@@ -2302,7 +2302,7 @@
   determinism and a golden hash, budget, exact maths. `npx vite-node scripts/realm2map.ts --geo [seed]` draws it.
   Simhash unchanged.
 
-## vNEXT — 2026-12-19 — Polish: first-visit intros, place names in chat (ui-ux-designer subagent)
+## v0.173.0 — 2026-12-19 — Polish: first-visit intros, place names in chat (ui-ux-designer subagent)
 - `game/intros.ts`: the first time the player comes within 5 tiles of a station whose window is not self-explanatory
   (Factor's Counter, Mason's Yard, Thistledown Croft (7), Contract Board, Runestone Circle, Tilled Field, Vault), a
   one-line card ("New place") takes the goal card's slot for 9 s (click/tap to dismiss); the first time its window
