@@ -328,7 +328,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   docs/SERVER.md, roadmap "Home server" items.
 
 ## Polish: graphics, UI/UX, general look (owner request: constant improvement, every session)
-- [x] vNEXT — Polish: snowfall and swaying see-through trees. The Stillwhite's snow falls as one sheet of soft flakes
+- [x] v0.174.0 — Polish: snowfall and swaying see-through trees. The Stillwhite's snow falls as one sheet of soft flakes
   (3D, placed by its vertex shader like the rain, drifting downwind with `windAt`'s gusts, thinner at low adaptive
   quality; classic 2D: one filled path of flakes), on the season's own rule (`snowFalls`: the frost's and the muffled
   ambience's), never below ground; it replaces the old snow particles. The see-through tree ghost sways in step with

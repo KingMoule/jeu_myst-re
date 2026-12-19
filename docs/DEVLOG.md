@@ -2328,7 +2328,7 @@
   gold and durability finite and in bounds with repair in the ledger, realm-2 regionals spawn and update, menu badge
   roll-up edge cases. No defects found. Next: a jsdom test for `mountMenuSheet` (Escape, back gesture, badge sync).
 
-## vNEXT — 2026-12-19 — Polish: Stillwhite snowfall, see-through trees sway (technical-artist subagent)
+## v0.174.0 — 2026-12-19 — Polish: Stillwhite snowfall, see-through trees sway (technical-artist subagent)
 - The Stillwhite's snow is now a sheet like the drizzle: `weather.ts` `snowFalls` (the Stillwhite at any season index,
   never below ground; tested equal to the frost's rule and to the season's muffled ambience in `audio/ambience.ts`),
   `snowDrift`/`snowDriftStep` (the whole snowfall drifts downwind with `gustOf(windAt)`, folded into its box),
