@@ -84,7 +84,11 @@ export function pendingNews(store: NewsStore | null, current: string, lastVersio
   }
   if (cmpVersion(seen, current) >= 0) return null;
   const p = newsSince(seen, current, news);
-  if (p.lines.length) return p;
+  if (p.lines.length) {
+    // keep the old version in the key until the panel is closed: a tab shut with the panel open shows it again
+    markNewsSeen(store, seen);
+    return p;
+  }
   markNewsSeen(store, current);
   return null;
 }

@@ -70,7 +70,8 @@
    Every session also ships polish (graphics, UI/UX, general look): see "Polish lane" in docs/SESSION_PROTOCOL.md.
 4. If the economy changed, run `DIAG=1 npx vitest run tests/diag.test.ts` and sanity-check prices/gold flows.
 5. Update `docs/ROADMAP.md` (check off / add ideas) and append a short entry to `docs/DEVLOG.md`.
-6. Bump `version` in package.json (minor for features, patch for fixes).
+6. Bump `version` in package.json (minor for features, patch for fixes), and add 0-2 teaser lines for it to
+   `src/data/news.ts` (the owner reads them in the game after an update; rules at the top of that file).
 7. Commit, push, open a PR with `gh pr create`, then merge it yourself (`gh pr merge --squash --delete-branch`)
    once checks pass. The deploy workflow publishes it.
 8. Never break the live game: if unsure, keep the change behind a small flag or leave it for next session.

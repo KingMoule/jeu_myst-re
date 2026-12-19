@@ -122,4 +122,14 @@ describe('news: the data file keeps its rules', () => {
       }
     }
   });
+  it('a tab closed with the panel open shows the notes again next time', () => {
+    const m = new Map<string, string>();
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    const cur = '0.160.2';
+    const news = [{ v: '0.160.2', lines: ['Two.'] }, { v: '0.160.1', lines: ['One.'] }];
+    // first boot after the update: no key yet, the save says 0.160.0; the save then records the new version
+    expect(pendingNews(store, cur, '0.160.0', false, news)?.lines.length).toBe(2);
+    // the tab is closed without closing the panel; next boot, the save already says 0.160.2
+    expect(pendingNews(store, cur, cur, false, news)?.lines.length).toBe(2);
+  });
 });

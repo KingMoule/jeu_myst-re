@@ -35,7 +35,8 @@ before it merges. New features go through the critics panel first (docs/TEAM.md 
    testing with a fresh character, block saving first (`Storage.prototype.setItem = () => {}`) so a test never
    overwrites a real save. Stop the preview when done. `npm run shot` also gives headless screenshots of the usual views
    (town, wild, panels, phone, classic 2D) and lists page errors.
-6. Update `docs/ROADMAP.md` + append to `docs/DEVLOG.md`; bump `version` in package.json.
+6. Update `docs/ROADMAP.md` + append to `docs/DEVLOG.md`; bump `version` in package.json; add 0-2 teaser lines
+   for it to `src/data/news.ts` (rules at its top: the owner reads them in the game).
 7. Commit (end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`), push, `gh pr create` with a short
    generic title (e.g. `v0.3.0: new content`), wait for the checks (`gh pr checks --watch`), then
    `gh pr merge --squash --delete-branch`. Watch the deploy run on main (`gh run watch`) and fix it if it fails.
