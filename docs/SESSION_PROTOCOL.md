@@ -123,7 +123,8 @@ For each finished item:
    at its top: hint at the kind and the area of the change, never mechanics, numbers or names; at most 90 characters;
    tech-only releases get the generic line or nothing), and replace `v: 'vNEXT'` there with the bare version (`v: '0.161.0'`, no "v"). The owner
    reads these in the game after an update: they are the only window into development they want.
-3. `npm test && npm run build` must pass. Economy or sim touched: run the diag and sanity-check prices and gold flows.
+3. `npm run build` and the affected tests (`npx vitest run --changed origin/main`, plus the scenario tests of the
+   systems touched) must pass; the full suite runs on GitHub for every PR and gates the merge. Economy or sim touched: run the diag and sanity-check prices and gold flows.
 4. Commit (message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`), push, `gh pr create` with a
    short generic title (e.g. `v0.5.0: new content`), wait for checks, `gh pr merge --squash --delete-branch`.
    If PRs cannot be opened or merged from this environment, push the tested commit to main directly.

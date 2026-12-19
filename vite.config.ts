@@ -6,7 +6,7 @@ import { testWorkers } from './vitest.workers';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
-const workers = testWorkers(availableParallelism(), loadavg()[0]);
+const workers = testWorkers(availableParallelism(), loadavg()[0], process.platform, process.env.HM_TEST_WORKERS);
 
 // Relative base so the build works on GitHub Pages under /<repo>/.
 export default defineConfig({

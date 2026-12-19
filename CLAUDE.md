@@ -64,7 +64,9 @@
    fixed issue with a spoiler-free comment ("Fixed in vX.Y.Z"). Then read `docs/ROADMAP.md` (pick the top unchecked item, or the most valuable small one) and the latest
    entries of `docs/DEVLOG.md`.
 2. Create a branch `feat/<short-name>`. Implement a small vertical slice. Keep it fun, readable, original.
-3. `npm test` and `npm run build` must pass. For gameplay/visual changes, look at the game: the dev server in the
+3. `npm run build` must pass, and the tests your change touches: `npx vitest run --changed origin/main` (add the
+   scenario tests of the systems you touched). The full `npm test` runs on GitHub for every PR and gates the merge, so
+   do not run it again on the owner's PC (several agents at once pinned it at 100% CPU, 2026-12-19). For gameplay/visual changes, look at the game: the dev server in the
    browser (preview tools) locally, or `npm run shot` (headless screenshots into `shots/`, then Read the PNGs) —
    check for console/page errors.
    Every session also ships polish (graphics, UI/UX, general look): see "Polish lane" in docs/SESSION_PROTOCOL.md.
