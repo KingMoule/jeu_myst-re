@@ -2082,3 +2082,16 @@
 - docs/design/loops.md: today's loops L1-L15 (system, draws on, feeds), five loose ends, and five one-session tickets
   on the roadmap: ML1 aftermath orders, ML2 mending kits, ML3 undercroft cuttings, ML4 working works, ML5 benefactors.
 - New specs name, in their first section, the loop IDs they feed and draw on.
+
+
+## vNEXT — 2026-12-19 — docs: map2 rework (world-builder, before R1.1)
+- docs/design/map2.md: the panel's nine Producer decisions folded into the body, which reads as one spec again (444
+  lines). Six lands woven at launch (A, B, D, E, G and the Kilnback Ridges as the launch frontier); the other six open
+  one at a time by threshold works players and adventurers fill (order, `notBefore` days, deeds), the Hushlands later.
+- Renames: the Sunder -> the Ravel, Whitecairn -> Rimegarth, Greyford -> Heronford; borders warp up to ~160 tiles.
+  The Beacon Line is a chain of linked beacons drawn live on the map; frontier reward tilt (affixes +1 tier, Watch
+  Tallies) and soft death cost (Shaken, 5% carried gold), with a confirm prompt.
+- A signature monster and a regional elite per woven land, a signature drop per pocket, a content lane (~2 kinds a
+  night); distance-priced factors, hub-bound orders, a 1.3x haul-margin rule with a diag line; welcome-back and
+  signpost rides, escorts; first-hour readability (pins, danger tint, band signposts, visible elites, start picker,
+  hub cards); residents per hub; four activity-driven map changes; §10 gated after R1.5 (R1.0 done in v0.164.0).

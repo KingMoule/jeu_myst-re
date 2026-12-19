@@ -1,42 +1,31 @@
-# Map 2.0: the Realm 2.0 world (spec, pre-production 2026-12-18)
+# Map 2.0: the Realm 2.0 world (spec, pre-production 2026-12-18, reworked after the panel)
 
-World-builder spec, with the game-designer lens, for the server's fresh-start realm (docs/SERVER.md "Restart
-directions" and "Realm 2.0"). It covers the map only; adventurers, pacing numbers and parties are
-`docs/design/population2.md` (written in parallel; the interface this spec expects is in §8). The solo GitHub Pages
-game keeps today's 200x200 map, untouched, through `RealmConfig` (server-s1.md §10).
+World-builder spec (game-designer lens) for the server's fresh-start realm (docs/SERVER.md "Realm 2.0"). Map only;
+adventurers, pacing numbers and parties are `docs/design/population2.md` (its interface is §8). The solo game keeps
+today's 200x200 map, untouched, through `RealmConfig` (server-s1.md §10).
 
 ## 1. Fantasy, pillars, priority
-Today's map is one valley of the March: Brindlehollow and its four rings. The server realm opens the whole March:
-twelve lands, each with its own ground, people, hubs and story, split by a river, ridges, cliffs and a chasm, crossed
-at bridges, a ford, a ferry, stairs and passes. Players start in one of three corners, climb along branching roads,
-meet in the middle bands, and push north-east into the Unwatched, the land past the last lit beacon, where the best
-rewards are and no one keeps the peace. Pillars: 1 (a living realm: roads, hubs and lit beacons give adventurers
-places to be seen), 2 (a regional economy: goods are cheap where they grow and dear where they are needed),
-3 (many paths: every region feeds gathering, crafting, trade and combat at once), 5 (endless: sealed lands open later
-without moving the map), 6 (respect: caravan rides between visited hubs). Owner directions 1, 2 and 4; 3 belongs to
-population2.
-
-### Originality note (for the critic-editor)
-What we took from large hand-made online worlds and old open skilling worlds is **structure only**: lands with their
-own identity, several starts, bands laid along branching routes, crossings at barriers, a dangerous frontier,
-resources by terrain, fast travel you unlock, landmarks and secrets. Every name below is new and grows from our own
-lore (the beacon chain, the reed-cutters' lampwright and ferryman, the Windharp herders, the old-realm script on the
-cairn stones, the Banked Forge). Our mechanics differ on purpose: fast travel rides the realm's real caravans (they
-can be ambushed, adventurers ride them too); the frontier is lawless because no beacon watches it, and the realm can
-push it back by lighting beacons that monsters put out (no player-versus-player, no item drop on death); shortcuts
-open through Stonewright works the whole realm builds, or through a player's own gathering lore.
+The server realm is the whole March: thirteen lands with their own ground, people, hubs and story, split by a river,
+ridges, cliffs and a chasm. All are generated at launch (the owner's "x100" holds in size), but six are **woven**
+(open); the rest lie **unwoven** under a pale haze and open one by one over the first month through works players and
+adventurers fill together. Players climb branching roads, meet in the middle bands and push past the Beacon Line, a
+moving chain of lit beacons beyond which no one keeps the peace. Pillars 1 (a realm that changes), 2 (goods cheap
+where they grow, orders bound to hubs), 3 (every land feeds every loop), 5 (lands open without moving the map), 6
+(rides, a free ride home after time away). **Originality** (critic-editor): only the structure comes from big online
+and skilling worlds (lands, several starts, bands on branching routes, guarded crossings, a frontier, unlockable
+travel); names grow from our lore (the wardens' beacons and tallies, the lampwright, the Windharp herders, the cairn
+script, the weave that frayed at the Ravel); lands open through works, never a calendar or a purchase; rides use the
+realm's real caravans; dying past the line costs a little gold and nerve, never items; no player-versus-player.
 
 ## 2. The macro layout
 
 ### 2.1 Scale and units
-- Realm 2048x2048 tiles (~105x today's area, ~75x today's land), cut into 32x32 **gen chunks** of 64x64 tiles. One
-  macro cell of the plan = one gen chunk. Rendering keeps its own 16-tile chunks inside.
-- Walking speed 4.4 tiles/s: Brindlehollow to Hollin Cross ~2.5 min, Brindlehollow to Gullwick ~6 min by road,
-  coast to coast ~10 min. Big enough to feel far, short enough that one session crosses a land.
-- Three levels of place: **realm** -> **regions** (13: 12 open, 1 sealed) -> **districts** (4-6 per region, ~65 in
-  all, each about the size of today's whole map). A district carries a sub-band; bands rise along roads, not radius.
+- 2048x2048 tiles (~105x today's area) in 32x32 **gen chunks** of 64x64 tiles; one macro cell = one gen chunk.
+  Walking 4.4 tiles/s: Brindlehollow to Hollin Cross ~2.5 min, to Scorchwell ~6 min, coast to coast ~10 min.
+- **Regions** (13: 6 woven at launch, 6 unwoven, 1 sealed for later) -> **districts** (4-6 per region, ~65, each about
+  today's whole map). A district carries a sub-band; bands rise along roads, not radius.
 
-### 2.2 The sketch (1 character = one 64x64 macro cell, north up; real edges are noise-warped by up to ~48 tiles)
+### 2.2 The sketch (1 character = one 64x64 macro cell, north up; land borders warp by up to ~160 tiles, §4.1)
 ```
    x 0         1         2         3
      01234567890123456789012345678901
@@ -50,7 +39,7 @@ open through Stonewright works the whole realm builds, or through a player's own
  7   ~~JJJJJJJJJJ=KKKKKKKLLLLLL#MMMM~
  8   ~~JJJJJJJJJJ=KKKKKKKLLLLLL#####~
  9   ~~IIIIIIIIII=^^^+^^^^^^^+^^^^^^~
-10   ~~IIIIIIIIII=HHHHHHHHHHHHHHHHHH~
+10   ~~IIIIIIIIII=H*H*HHH*HH*HHHH*HH~
 11   ~~IIII8IIIII=^^^+^^^^^^^^+^^^^^~
 12   ~~IIIIIIIIII+GGGGGGGGGG!C9CCCCC~
 13   ~~IIIIIIIIII=GGGGG7GGGG!CCCCCCC~
@@ -73,401 +62,383 @@ open through Stonewright works the whole realm builds, or through a player's own
 30   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 31   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ```
-Legend: `~` sea; `=` the Sallowrun (deep river); `^` peaks (the Fell escarpment in row 14, the Kilnback Ridges in
-rows 9 and 11); `!` the Scald (cliffs); `#` the Sunder (chasm); `+` open crossing; `x` closed crossing; `*` frontier
-beacon site. Hubs: `1` Brindlehollow, `2` Sallowmere, `3` Gullwick, `4` Hollin Cross, `5` Lampwright's Landing,
-`6` Saltcote, `7` Scorchwell Redoubt, `8` Harpstead, `9` Beaconhold, `w` Whitecairn, `n` Slagwatch, `t` Sallowmere
-Stockade. Pockets: `h` the Hollow Stair, `q` the Old Quarry, `k` Hollin Keep, `g` the Gull Caves, `b` the Drowned
-Barrow, `u` the Sunken Steps, `v` Stillwater Hollow.
-
-The sketch **is the data**: `src/data/realm2.ts` holds these 32 strings, and the generator reads them (§4.1).
+Legend: `~` sea; `=` the Sallowrun (deep river); `^` peaks (the Fell in row 14, the Kilnback Ridges in rows 9 and
+11); `!` the Scald (cliffs); `#` the Ravel (chasm); `+` open crossing; `x` closed crossing; `*` beacon site. Hubs: `1`
+Brindlehollow, `2` Sallowmere, `3` Gullwick, `4` Hollin Cross, `5` Lampwright's Landing, `6` Saltcote, `7`
+Scorchwell Redoubt, `8` Harpstead, `9` Beaconhold, `w` Rimegarth, `n` Slagwatch, `t` Sallowmere Stockade. Pockets:
+`h` the Hollow Stair, `q` the Old Quarry, `k` Hollin Keep, `g` the Gull Caves, `b` the Drowned Barrow, `u` the Sunken
+Steps, `v` Stillwater Hollow. A marker cell belongs to the region of most of its four neighbours. The sketch **is the
+data** (`data/realm2.ts`, §4.1); the woven lands and the opening order are data too (§2.7), not drawn in it.
 
 ### 2.3 Regions
-Band tiers follow today's content tiers: T1 1-14, T2 13-28, T3 27-44, T4 43-62 (T5+ is future content). "Family" is
-the content key today's zones give (1 forest, 2 fen, 3 ash, 4 snow): monsters, nodes, herbs, decor, camps, nests and
-world bosses are looked up by family; their level comes from the district band.
-
-| Region | Role | Band | Family, ground | Resources (tier by band) | Landmark and pocket kinds |
+| Region | Role, band | Launch | Family, ground | Resources (tier by band) | Landmarks and pockets |
 |---|---|---|---|---|---|
-| A Brindle Vale | start, capital | 1-12 | forest; meadows, old woods | pine, copper, minnow, dawnpetal; fieldstone crags | lookout, cairns, stump caches, a stone ring; Old Quarry (16-22); the Hollow Stair (endless) |
-| B Sallowmere Levels | start | 1-12 | fen, low and wet; the river delta | minnow, trout, dawnpetal, early mirewort; reeds | stilt lanterns, a skiff, a drowned shrine; the Drowned Barrow (14-20) |
-| C Gullwick Shore | start | 1-12 | forest + coast: heath, dunes, sea cliffs | minnow, trout, copper and iron in the cliffs, driftwood pine | lookouts, wrecks, cairns; the Gull Caves (15-20) |
-| D Mirefen | T2 | 13-28 | fen | trout, pike, mirewort, oak on the islands; fenslate crags | the Stilt Lantern, shrine, skiff; Murkmother's deep |
-| E Briarholt | T2 | 13-28 | forest, deep and tangled | oak, iron, mirewort; warrens | bandit hideouts, Old Mossback's grove; Hollin Keep (30-36) |
-| F Wrackline | T2 | 13-28 | forest + coast: salt flats, wrack beaches | trout, pike, salt, iron | salt pans, wrecks; the Sunken Steps (32-40) |
-| G Ashen Reach | T3 | 27-44 | ash, smouldering hills | ashwood, cobalt, emberthistle, cinderpepper seeds | the Banked Forge, the Old Beacon, Cinder Dens; Kilnheart |
-| H Kilnback Ridges | T3 | 30-44 | ash + snow, ridge valleys | iron, cobalt, a few starmetal veins at the east end | miners' cuts, a dead-end east valley |
-| I Greyfell | T3 | 27-44 | snow (light): upland moor | ashwood, iron, trout, rimebell (late) | herders' folds, cairns, a ring; the Greyford camp |
-| J Whitewold | T4 | 43-62 | snow | ironbark, starmetal, glimmerwater, rimebell | the Sleeper and his pages, the Windharp; the Pale Shepherd |
-| K Clinkerlands | T4 | 43-62 | ash, slag fields | cobalt, starmetal, ashwood | slag towers; Stillwater Hollow (calm, 20-26) |
-| L The Unwatched | frontier | 50-62 | snow + ash, old-realm ruins | every T4 node, denser | 6-8 beacon sites, old-realm ruins, roaming elites |
-| M The Hushlands | sealed | future 60-90 | not generated in detail until opened | none at launch | the Threadbridge (broken) |
+| A Brindle Vale | start, capital, 1-12 | woven | forest; meadows, old woods | pine, copper, minnow, dawnpetal; fieldstone | lookout, cairns, stump caches, a ring; Old Quarry (16-22); the Hollow Stair |
+| B Sallowmere Levels | start, 1-12 | woven | fen, low and wet; the delta | minnow, trout, dawnpetal, early mirewort | stilt lanterns, a skiff, a drowned shrine; the Drowned Barrow (14-20) |
+| C Gullwick Shore | start, 1-12 | opens 1st | forest + coast: heath, cliffs | minnow, trout, cliff copper and iron | lookouts, wrecks, cairns; the Gull Caves (15-20) |
+| D Mirefen | T2, 13-28 | woven | fen | trout, pike, mirewort, island oak; fenslate | the Stilt Lantern, the Drowned Shrine; Murkmother's deep |
+| E Briarholt | T2, 13-28 | woven | forest, deep and tangled | oak, iron, mirewort; warrens | bandit hideouts, Old Mossback's grove; Hollin Keep (30-36) |
+| F Wrackline | T2, 13-28 | opens 2nd | forest + coast: salt flats | trout, pike, salt, iron | salt pans, wrecks; the Sunken Steps (32-40) |
+| G Ashen Reach | T3, 27-44 | woven | ash, smouldering hills | ashwood, cobalt, emberthistle, cinderpepper seeds | the Banked Forge, the Old Beacon (root of the line), Cinder Dens; Kilnheart |
+| H Kilnback Ridges | launch frontier, 40-52 | woven, past the line | ash + snow, one long ridge valley | iron, cobalt, starmetal east; nodes x1.5 | 5 beacon sites, miners' cuts, old-realm ruins |
+| I Greyfell | T3, 27-44 | opens 3rd | snow (light): upland moor | ashwood, iron, trout, rimebell (late) | herders' folds, cairns, a ring; the Heronford camp |
+| J Whitewold | T4, 43-62 | opens 5th | snow | ironbark, starmetal, glimmerwater, rimebell | the Sleeper and his pages, the Windharp; the Pale Shepherd |
+| K Clinkerlands | T4, 43-62 | opens 4th | ash, slag fields | cobalt, starmetal, ashwood | slag towers; Stillwater Hollow (calm, 20-26) |
+| L The Unwatched | deep frontier, 50-62 | opens 6th | snow + ash, ruins | every T4 node, x1.5 | 6-8 beacon sites, ruins, roaming elites |
+| M The Hushlands | sealed, future 60-90 | a later event | terrain only until opened | none | the Threadbridge (broken) |
 
-Districts: each region lists its districts in route order (authored count and sub-bands, e.g. A: 1-4 around the hub,
-4-8 east bank, 8-12 under the Fell, pocket 16-22). Their shapes are seeded Voronoi cells inside the region; the macro
-pass sorts them by road distance from the region's entry and hands out the sub-bands in that order (§4.1). A
-**pocket** is a district whose band breaks the rule: a dangerous cave in a calm land, or Stillwater Hollow, a warm
-calm valley inside the Clinkerlands where hurt travellers rest and rare herbs grow.
+Tiers follow today's content (T1 1-14, T2 13-28, T3 27-44, T4 43-62, T5+ later). "Family" is today's zone key (1
+forest, 2 fen, 3 ash, 4 snow) for monsters, nodes, herbs, decor, camps, nests and bosses; levels come from the district
+band. Districts are authored per region in route order (count and sub-bands, e.g. A: 1-4 by the hub, 4-8 east bank,
+8-12 under the Fell, pocket 16-22) on seeded Voronoi cells (§4.1). A **pocket** breaks the band rule: a dangerous cave
+in a calm land, or Stillwater Hollow, a warm calm valley where hurt travellers rest and rare herbs grow.
 
 ### 2.4 Barriers and crossings
-| Barrier | Crossing | Kind | Joins | Guard |
-|---|---|---|---|---|
-| the Sallowrun | Brindle Bridge (12,18) | stone bridge | A-E | none (start road) |
-| the Sallowrun | Old Span (12,21) | old-realm bridge | A-D/E | none |
-| the Sallowrun | Ferryman's Bell (11,24) | ferry: two jetties, a short ride | B-D | none |
-| the Sallowrun | Greyford (12,12) | ford, shallow tiles | I-G | a camp at 30 holds the far bank |
-| the Sallowrun | Hoarbridge (12,5) | high bridge | J-K | a Rime Lair at its west end |
-| the Fell | Fellstair (7,14) | cut stair up the escarpment | A-I | warden sign "the moor is hard ground" below Lv 24 |
-| Kilnback Ridges | Cinder Notch (16,9-11) | pass through the ridge valleys | G-H-K | a Cinder Den in the notch |
-| Kilnback Ridges | Smokestair (24-25,9-11) | stair pass | C-H-L | Beaconhold's wardens at its foot |
-| the Scald | Scald Ladder (23,14) | closed: a Stonewright work | G-C | opens for everyone when built |
-| the Sunder | Threadbridge (26,4) | closed: broken old-realm bridge | L-M | future content |
+| Barrier | Crossing | Kind | Joins | Guard | Launch |
+|---|---|---|---|---|---|
+| the Sallowrun | Brindle Bridge (12,18) | stone bridge | A-E | none (start road) | open |
+| the Sallowrun | Old Span (12,21) | old-realm bridge | A-D/E | none | open |
+| the Sallowrun | Ferryman's Bell (11,24) | ferry: two jetties | B-D | none | open |
+| the Sallowrun | Heronford (12,12) | ford: shallow, slow tiles | I-G | a camp at 30 holds the far bank | with I |
+| the Sallowrun | Hoarbridge (12,5) | high bridge | J-K | a Rime Lair at its west end | with J |
+| the Fell | Fellstair (7,14) | cut stair | A-I | warden sign "the moor is hard ground" below Lv 24 | with I |
+| Kilnback Ridges | Cinder Notch (16,9-11) | pass, south half G-H, north half H-K | G-H-K | a Cinder Den in the south notch | south open, north with K |
+| Kilnback Ridges | Smokestair (25,11; 24,9) | stair, south C-H, north H-L | C-H-L | Beaconhold's wardens | south with C, north with L |
+| the Scald | Scald Ladder (23,14) | a Stonewright work | G-C | opens for everyone when built | work after C |
+| the Ravel | Threadbridge (26,4) | broken old-realm bridge | L-M | future content | sealed |
 
 ### 2.5 The route graph (bands along branching routes)
 ```
-          J(43-62) ==Hoarbridge== K(43-62) ---- L frontier(50-62) ==x Threadbridge== M (sealed)
-             |                       |  Cinder Notch      | Smokestair
-          I(27-44) ==Greyford== G(27-44) ---- H ridges(30-44) ---- (Beaconhold) C
-             | Fellstair              |   x Scald Ladder (work) ------------------ C
-          A start ==Brindle Bridge== E(13-28) ---------------------------------- C start
-             |  ==Old Span==         |
-          B start ==Ferry== D(13-28) ---- F(13-28) ---------------------------- C
+J·5 (43-62) ===== Hoarbridge ==== K·4 (43-62) ----------- L·6 (50-62) ==x Threadbridge== M (later)
+ |                                |  Cinder Notch, north  |  Smokestair, north
+ |                                H (40-52) frontier -----+== Smokestair, south == C·1 (Beaconhold)
+ |                                |  Cinder Notch, south
+I·3 (27-44) ===== Heronford ===== G (27-44) . . x Scald Ladder (a work, after C·1) . . C·1
+ |  Fellstair                     |
+A (1-12) start ==Brindle Bridge== E (13-28) . . Shore Road (threshold) . . . . . . . . C·1 start
+ |  == Old Span ==                |
+B (1-12) start ===== Ferry ====== D (13-28) . . causeway (threshold) . . F·2 (13-28) --- C·1
 ```
-- Every start touches the next band by at least two ways: A reaches E (bridge) and D (Old Span); B reaches D
-  (ferry) and E (via A); C reaches E and F by open roads.
-- Every T2 region is reachable from two starts, so players from different corners **meet at the T2 hubs** (Hollin
-  Cross: A and C; Lampwright's Landing: A and B; Saltcote: C, and B through D).
-- Two or more places per band: T1 A/B/C, T2 D/E/F, T3 G/H/I, T4 J/K plus the frontier.
-- Shortcuts that skip a band are dangerous on purpose: the Fellstair takes an A player straight up to the T3 moor;
-  the Smokestair takes a C player to the ridges and the frontier. Guards and signs say so.
-- Dead ends with a reason: the delta's western reedbeds (fishing, the Drowned Barrow), the Wrackline's eastern tip
-  (the Sunken Steps), the Whitewold's far north-west (the Sleeper), the ridges' east valley (starmetal), Stillwater
-  Hollow (hidden).
+`·n`: unwoven at launch, opens n-th (§2.7); `. .`: closed until a threshold or work is done; Old Span: A to D and E.
+Every start touches the next band two ways (B reaches E through A or D); both launch T2 hubs are fed by both starts,
+so strangers **meet at the T2 hubs**. Two or more lands per band once all are woven; at launch T3 is G alone, its
+districts giving population2 its ">= 2 places per band". Dangerous shortcuts on purpose, with guards and signs: the
+Fellstair (A up to the T3 moor), the Smokestair (C into the frontier). Dead ends with a reason: the delta's reedbeds
+(the Drowned Barrow), the Wrackline's tip (the Sunken Steps), the Whitewold's north-west (the Sleeper), the ridges'
+east valley (starmetal, the last beacon site), Stillwater Hollow (hidden).
 
-### 2.6 The frontier: the Unwatched
-- **Why lawless**: the wardens' beacon chain (the Old Beacon's lore) ends at the Beacon Line, the K/L edge and the
-  ridge crest above Beaconhold. Beyond it no hub, no factor, no safe ground, no caravan, no respawn: a death there
-  wakes you at the nearest hub behind the line (a long walk back is the price; the gold rule stays today's).
-- **Best rewards**: T4 nodes at ~1.5x density, roaming elites at band +3, old-realm ruins with the best caches, the
-  rarest curios. Bands mix (50-62 at launch) with no smooth gradient.
-- **The line moves**: 6-8 beacon sites stand in the Unwatched. Lit (fuel + flame, by players and adventurers,
-  §3 chain 2), a beacon is a hub for a while: safe ring, respawn, caravan stop, a muster point. Monsters come to put
-  it out. Lighting rules and numbers belong to the game designer (a follow-up spec); R1 only places the sites.
+### 2.6 The frontier and the Beacon Line
+- **The line is a chain.** Each beacon site has a fixed place in an authored chain (`after`: the site before it) and
+  counts only while lit and **linked** (the site before it is lit); a linked beacon is a hub for a while (safe ring,
+  respawn, caravan stop, muster point). The **Beacon Line** runs through the last linked site of each branch; the
+  world map draws it live (lit links glow, a doused link leaves a gap, the land past it is hatched). It moves forward
+  when the realm lights the next site, back when monsters put one out.
+- **At launch** the root is the Old Beacon in G and the chain climbs the Cinder Notch into the Kilnback Ridges (H), the
+  **launch frontier**: a ~1,100-tile ridge valley with 5 sites (`*`), bands 40-52 rising east but mixed (+-3 per
+  district), T3-T4 nodes. With K and L the chain goes on north and up the Smokestair; Beaconhold becomes a second root.
+- **Past the line**: no factor, no caravan, no respawn. A death wakes you at the last linked site or nearest hub,
+  **Shaken** (10 min: -10% damage and movement) and 5% lighter in carried gold (at most 50 x level; ledger
+  `frontier_death`, a sink). No item drop, no player-versus-player. A **confirm prompt** first: "Past the Beacon
+  Line: no respawn, no caravan, and a death costs a little gold. [Go on] [Turn back]" ("Don't ask again today").
+- **Reward tilt**: nodes x1.5, roaming elites at band +3, affixes rolled one tier higher, the best ruin caches. Elites,
+  beacon defence and caches give **Watch Tallies** (bound, after the wardens' tallies on the beacon plinths), spent at
+  the line's quartermaster (Scorchwell at launch) on a frontier-only set (`sets.ts`) and fuel.
+- **Lighting** takes fuel (ashwood, a cinder flame from G) and several hands; Ridge Snuffers (§2.12) and raids douse
+  sites. Fuel, burn time and raids are the game designer's (a follow-up spec); R1 places sites and chain order.
 
-### 2.7 Hubs
-| Hub | Region | Kind | Stations and services (reused) |
+### 2.7 Unwoven lands and the order they open in
+An unwoven land is generated like any other, so weaving it in never moves the map. The world map shows it as faded
+parchment with its name, outline and threshold progress; a pale haze stands at its **thresholds** (the crossings and
+roads into it) and turns walkers back ("The road fades into the haze."); its route edges are closed to pathfinding,
+caravans and the sim. A **threshold work** weaves it in: authored goods (blocks, planks, bars, food for the crews)
+plus one **deed** (break the camp holding the threshold, or hold the line), filled by players and adventurers
+together; masons, haulers and fighters take its needs (§3.2), and every delivery is a real transfer, never minted.
+**Rules**: one land at a time, in the order below; none finishes before its `notBefore` realm day; works are sized so
+adventurers alone would fill one by about twice that day, so players set the pace; a land's signature monster and
+elite must have shipped (§2.12). Progress shows on every board, 50% and 90% are announced, contributors are named in
+chat. **Opening**: the haze lifts in a sweep, roads and hubs light up on the map, residents arrive by caravan.
+
+| # | Land | Threshold | Work and deed | notBefore |
+|---|---|---|---|---|
+| 1 | C Gullwick Shore (third start) | the Shore Road, E's east edge | fieldstone blocks, oak planks; break the Briar Hideout on the road | day 3 |
+| 2 | F Wrackline | the causeway at D's east edge | slate blocks, oak planks, pike for the crews; drain a Gulper Wallow | day 7 |
+| 3 | I Greyfell | the Fellstair (Heronford opens with it) | fieldstone blocks to recut the stair; break the far-bank camp | day 12 |
+| 4 | K Clinkerlands | the Cinder Notch, north mouth | iron and cobalt bars for a gate; hold the Notch site linked for 2 h | day 18 |
+| 5 | J Whitewold | Hoarbridge, and the I-J moor road | ashwood planks, cobalt bars; break the Rime Lair at Hoarbridge | day 24 |
+| 6 | L The Unwatched | the Smokestair, north | every H site linked at once | day 30 |
+| - | M The Hushlands | the Threadbridge | a later realm event (the cairn sentence read, the bridge mended), T5 | later |
+
+C's opening also opens the Smokestair's south half, Beaconhold and the Scald Ladder work. The data stays general
+(`seal: { order, notBefore, thresholds, work, deed }` per region): a later realm can pick other lands and orders.
+
+### 2.8 Hubs
+| Hub | Region | Kind | Stations and services (reused) | Residents: trade, recurring need at this hub |
+|---|---|---|---|---|
+| Brindlehollow | A | capital, start | today's town whole (all stations, the deepest book, Guild Hall, Lodge, Tannery, Mason's Yard, field); Thistledown Croft; the Hollow Stair nearby | Pellmund: mason, fenslate; SaltyKettle: cook, pike; Ivewyn: merchant, hauls to Scorchwell |
+| Sallowmere | B | start village | hearth, workbench, factor, a small field, the ferry master | Fenric: fisher, copper tools; LilPebble: newcomer, an escort to the Drowned Barrow |
+| Hollin Cross | E | village | forge, workbench, factor, board; a donation slot for an alembic (§3.3) | Corvash: smith, iron ore; SneakyBadger: trapper, mending draughts |
+| Lampwright's Landing | D | stilt town | alembic, hearth, factor, board | Syliel: alchemist, dawnpetal; Dunthas: pike fisher, bait |
+| Sallowmere Stockade | D | outpost (today's kit) | factor, board, watchfire | IronGoose: fighter, food; Halka: gatherer, an escort into the deep fen |
+| Scorchwell Redoubt | G | outpost (today's kit) | factor, board, the line's quartermaster, Steaming Well | Torgar: fighter, food; Quinelle: beacon-keeper, ashwood; GrimSpoon: cook, pike |
+| Gullwick | C | start village | hearth, forge, factor, jetty | when C opens |
+| Saltcote | F | village | hearth, factor (salt), quartermaster | when F opens |
+| Harpstead | I | herders' village | tannery, trophy lodge, factor | when I opens |
+| Beaconhold | C/H | wardens' fort | forge, factor, guards the Smokestair; a root of the line | when C opens |
+| Rimegarth | J | village | hearth, alembic, factor | when J opens |
+| Slagwatch | K | fort | forge, factor, quartermaster | when K opens |
+
+Non-capital hubs reuse the outpost kit (`OutpostSite`: factor, board, watchfire respawn) with a **muster point** at
+the watchfire; 2-4 road camps per region. Residents are authored adventurers with this home hub (working names).
+
+### 2.9 Resources by biome
+- **Skill mix by ground** (replaces the flat 55/45 logging/mining): forests favour logging and herbs, fens and coasts
+  fishing, ash and ridges mining; snow mixes ironbark, starmetal and glimmerwater. **Tier by district band** (25% one
+  lower, as today); each family's signature herb and seed also grows **one tier early as a rare node** in its ground.
+- Crags: fieldstone in A, fenslate in D, later ones in G, J. Warrens in forest and moor; nests, hurlers by family.
+
+### 2.10 Travel network
+- **Roads** link the hubs along the route graph, with **band signposts** at every fork (§7). **Caravan rides**: a
+  visited hub is written in its factor's ledger; from any hub you may ride to a written hub (a fee, a sink; ~20-40 s).
+  It is a real caravan: ambushes happen, adventurers ride along. Past the line, only to linked beacons.
+- **Welcome back**: after more than a day away (24 h since the last logout), the first ride to the last hub you used
+  (traded, crafted, rode or rested at) is free, from wherever you stand. **Signpost rides**: reading a band signpost
+  unlocks one ride (usual fee) to the hub it names one band above your highest written hub, before you go there.
+- **Escort contracts**: a gatherer whose site lies a band above their combat level posts an escort (population2 need
+  4); fighters, a party or the player walk them there and back for pay. A pure gatherer player hires one at the board.
+- **Shortcuts**: works (§3.3) and personal **lore paths** (Ironbark lore III: a fallen ironbark over a Greyfell
+  gorge; Deep-pool lore III: stepping stones on a Mirefen channel). The ferry and stairs are crossings, not teleports.
+
+### 2.11 Landmarks and secrets
+- Per region: a stone ring, 2-4 ruin fields, 3-6 cairns, forest lookouts, 3-6 secrets, each with a reason (a cache, a
+  lore page, a monster, a resource, a path). Hidden places: Stillwater Hollow (follow a warm stream), the Gull Caves
+  (at the waterline), cellars under Hollin Keep, the Sunken Steps (an old-realm stair into the sea).
+- **Realm-wide secret**: the cairns' bottom stones carry the looping old-realm script; rubbings from several regions
+  read as one sentence pointing to the Threadbridge (the Hushlands' way, later). Stone rings line up on sightlines.
+
+### 2.12 Monsters: the gate per land
+Each woven land has **one signature monster** (a regular kind of its family, one readable mechanic, one new material
+for an existing recipe line) and **one regional elite** (unique, named, roams one district at band top +2, respawns
+~30 min, visible from ~40 tiles); each pocket has a **signature drop**. Adventurers hunt them and boast of the elites.
+
+| Land | Signature monster: mechanic | Regional elite: mechanic | Pocket: signature drop |
 |---|---|---|---|
-| Brindlehollow | A | capital, start | today's town whole: all stations, the order book, Guild Hall, Trophy Lodge, Tannery, Mason's Yard, Tilled Field; Thistledown Croft outside; the Hollow Stair entrance nearby |
-| Sallowmere | B | start village | hearth, workbench, factor, a small field, the ferry master |
-| Gullwick | C | start village | hearth, forge, factor, jetty |
-| Hollin Cross | E | village | forge, workbench, factor, notice board |
-| Lampwright's Landing | D | stilt town | alembic, hearth, factor, notice board |
-| Sallowmere Stockade | D | outpost (today's kit) | factor, board, watchfire |
-| Saltcote | F | village | hearth, factor (salt), quartermaster |
-| Scorchwell Redoubt | G | outpost (today's kit) | factor, board, quartermaster, Steaming Well |
-| Harpstead | I | herders' village | tannery, trophy lodge, factor |
-| Beaconhold | C/H | wardens' fort | forge, factor, guards the Smokestair; start of the Beacon Line |
-| Whitecairn | J | village | hearth, alembic, factor |
-| Slagwatch | K | fort | forge, factor, quartermaster |
-Every non-capital hub reuses the outpost kit (`OutpostSite`, the factor with its own drifting prices, notice board,
-watchfire respawn). Plus 2-4 road camps per region (today's roadcamps) as small rests.
+| A | **Stonebrow Ram**, Headlong: paws while a line marks its path (1.5 s), charges, stuns itself 2 s on rock or trunk | **Wat Coppersmile**, hedge captain, Rally Horn: at half health a horn call (1.5 s); two Hedge Bandits join unless a hit breaks it | Old Quarry: Quarrier's Maul (two-hand base) |
+| B | **Reedback Snapper**, Shell-up: every third hit it shuts its shell (a glint, 3 s): -80% damage taken, no bite | **Gristlejaw**, delta pike, Bank Lunge: ripples ring a bank spot (1.5 s), then it bursts out there | Drowned Barrow: Barrowtide pool (rings, amulets: life per hit, regen) |
+| D | **Lampmoth**, Dust Ring: a glowing ring settles under it (1 s), then slows anyone inside by 50% for 3 s | **Thrumgill**, drumming newt, Drum Pulse: throat swells (2 s), a ring rolls from 1 to 5 tiles and throws you back | (Murkmother keeps the boss drops) |
+| E | **Hollin Stag**, Antler Sweep: head down (1 s, an arc in front), then a 120° sweep; stand behind | **Hackthorn**, briar bear, Thorn Coat: bristles (1 s flash), then 3 s when melee hits prick back | Hollin Keep: Keepward Shield (shield base) |
+| G | **Ashrunner**, salamander, Burning Trail: its path glows, then burns 0.5 s later; cut across, never chase | **Ashbanner Vell**, raider warlord, Smoke Banner: plants a banner (1 s); raiders in its smoke take half; break it (3 hits) | (Kilnheart keeps the boss drops) |
+| H | **Ridge Snuffer**, Douse: at a beacon or watchfire it channels 4 s under a grey column; a hit breaks it, or the flame loses a quarter of its fuel | **the Lamp-Eater**, troll with a stolen brazier, Brazier Spin: winds up (1.5 s, a ring), spins fire, reels 2 s | ruin caches: Watch Tallies |
+| C F I J K L | written before each land opens | | Gull Caves: Gullbone Bow; Sunken Steps: Deepstep pool (evasion, movement); Stillwater Hollow: a calm herb |
 
-### 2.8 Resources by biome
-- **Skill mix by ground** (weights replace today's flat 55/45 logging/mining): forest and old woods favour logging and
-  herbs; fens and coasts favour fishing (most water tiles get fishing spots); ash and ridges favour mining; snow mixes
-  logging (ironbark) and mining (starmetal), with glimmerwater under ice.
-- **Tier by district band** (as today: band tier, 25% one lower). Each family's signature herb and seed also grows
-  **one tier early as a rare node** in its own ground (mirewort in the Sallowmere Levels, cinderpepper seeds in the
-  Ashen Reach's low districts): a level-locked patch a player sees early and comes back for.
-- Crags (Stonewright): fieldstone in A, fenslate in D; later tiers' stones go to G and J (with Stonewright 3+).
-- Warrens (trapping) in forest and moor districts; nests and hurlers by family, as today.
-
-### 2.9 Travel network
-- **Roads** link every hub along the route graph; signposts at every fork name the next hub and its band.
-- **Caravan rides** (fast travel): a hub you have visited is written in its factor's ledger; from any hub you may ride
-  the next caravan to another visited hub (a fee, a gold sink; a short ride, ~20-40 s, the screen shows the road). The
-  wagon is the realm's real caravan, so it can be ambushed and adventurers ride along. None into the Unwatched except
-  to lit beacons.
-- **Shortcuts**: realm works (the Scald Ladder first; a ford bridge at Greyford later) built by everyone with
-  Stonewright blocks; and **lore paths**, personal ones that a player's gathering lore reveals (e.g. Ironbark lore III
-  shows a fallen ironbark spanning a Greyfell gorge; Deep-pool lore III shows stepping stones on a Mirefen channel).
-- The ferry and the stairs are crossings, not teleports: they keep the world continuous for pathfinding (§5).
-
-### 2.10 Landmarks and secrets
-- Per region: one stone ring, 2-4 ruin fields, 3-6 cairns, lookouts in forests, 3-6 secrets. Every secret has a reason
-  (a cache, a lore page, a monster, a resource, a path).
-- **Realm-wide secret** grown from today's lore: the bottom stones of the cairns carry the looping old-realm script.
-  Rubbings from the cairns of several regions read as one sentence that points to the Threadbridge (the way the
-  Hushlands open, later). Stone rings line up along sightlines (the Drowned Shrine's reflection already points at one).
-- Hidden places: Stillwater Hollow (follow a warm stream), the Gull Caves (entrance at the waterline), cellars under
-  Hollin Keep, the Sunken Steps (an old-realm stair into the sea).
+**Gate and lane**: these six pairs ship before the server launches, no land opens without its pair, and K and L need a
+boss before T4 opens. Owner: world-builder (data, behaviours) + technical-artist (models), words by the narrative
+designer; ~2 kinds a night from now, A and E first (the R1.5 walk). Region-tagged: solo spawners ignore them.
 
 ## 3. Loops on the map (owner direction, 2026-12-18)
-Each region feeds several loops at once, and no region is self-sufficient: what a hub needs grows somewhere else, so
-needs pull players and adventurers along the roads. Factors price local goods cheap and far goods dear (the Outpost 2
-rule, generalised to every hub), so the price gap between two hubs is the pull.
+Each hub needs what grows elsewhere, so needs pull everyone along the roads (rows C, F, I-L join when woven).
 
 | Region | Gathering | Crafting (hub) | Trade (sells / wants) | Combat | Croft & field | Works | Party |
 |---|---|---|---|---|---|---|---|
-| A Brindle Vale | ● T1 all | ● all stations | order book / everything | ○ | ● croft, field | ● Mason's Yard | ○ Hollow Stair, Old Quarry |
+| A Brindle Vale | ● T1 all | ● all stations | deepest book / everything | ○ | ● croft, field | ● Mason's Yard | ○ Hollow Stair, Old Quarry |
 | B Sallowmere Levels | ● fish, herbs | ○ hearth | fish, reeds / tools | ○ | ○ field | | ○ Drowned Barrow |
 | C Gullwick Shore | ● fish, ore | ○ forge | fish, cliff ore / herbs | ○ | | | ○ Gull Caves |
 | D Mirefen | ● fish, herbs | ● alembic | pike, mirewort / food | ● | ○ moonbarley | ○ fenslate | ● Gulper Wallow, Murkmother |
-| E Briarholt | ● timber | ○ forge, bench | oak, hides / potions | ● | | | ● hideouts, Hollin Keep, Mossback |
+| E Briarholt | ● timber | ○ forge, bench | oak, hides / potions | ● | | ● Shore Road | ● hideouts, Hollin Keep, Mossback |
 | F Wrackline | ○ fish, salt | ○ hearth | salt / timber | ○ | | | ● Sunken Steps |
 | G Ashen Reach | ● ore, herbs | ○ outpost | cinder, cobalt / food, potions | ● | ● cinderpepper | ● Scald Ladder | ● Cinder Den, Kilnheart |
-| H Kilnback Ridges | ● ore | ○ forge | ore / food | ● | | | ● Cinder Notch hold |
-| I Greyfell | ○ timber, ore | ● tannery, lodge | hides, trophies / ore | ● | | | ○ Greyford camp |
+| H Kilnback Ridges | ● ore, dense | | none: carry it out | ● best at launch | | ● beacon fuel | ● beacons, the Lamp-Eater |
+| I Greyfell | ○ timber, ore | ● tannery, lodge | hides, trophies / ore | ● | | ○ Heronford bridge | ○ Heronford camp |
 | J Whitewold | ● T4 | ○ alembic | starmetal, rimebell / food | ● | ● frostgourd | | ● Rime Lair, Pale Shepherd |
 | K Clinkerlands | ● T4 ore | ● forge | T4 ore / food, fuel | ● | | | ● slag towers |
 | L The Unwatched | ● T4, dense | | none: carry it out | ● best | | ○ beacon fuel | ● beacons |
 
-Three chains a player would follow:
-1. **Salt to the front.** Saltcote's salt (F) and Mirefen pike (D) go to a hearth; cinderpepper (seeds from G, grown at
-   the croft in A) finishes the dish. Front hubs (Scorchwell, Beaconhold, Slagwatch) pay dear for food, so a cook
-   who carries it north earns more than one who sells it in Brindlehollow; the hunters it feeds bring cinder and
-   cobalt back south to the capital's forge.
-2. **Light the line.** Ashwood logs and a cinder flame from G go up the Cinder Notch to a beacon site in the
-   Unwatched. Lit, it is a hub for a while (respawn, caravan stop), so a party can hunt the frontier's best drops
-   from it; trophies go to Harpstead's lodge for talismans, which make holding the next beacon easier. Adventurers
-   haul fuel too and talk about it.
-3. **Mend the Scald.** Fieldstone (A) and fenslate (D) are cut into blocks at the Mason's Yard and carried to the
-   Scald Ladder work. When it is built, the G-C road opens for everyone: Gullwick's fish reach Scorchwell sooner, the
-   two factors' prices draw together, haulers' lanes shift, and C-start players gain a second way north.
+### 3.1 Three chains at launch
+1. **Food to the front**: minnow and Mirefen pike go to a hearth, cinderpepper (seeds from G, grown at A's croft)
+   finishes the dish; Scorchwell and linked beacons pay dear for food; the hunters it feeds bring cinder and cobalt
+   back to the capital's forge (Saltcote's salt joins with F). Legs: Sallowmere, the Landing -> Brindlehollow (fish);
+   Brindlehollow -> Hollin Cross -> Scorchwell (meals); Scorchwell -> Brindlehollow (cinder).
+2. **Light the line**: ashwood and a cinder flame go up the Cinder Notch to the next site, a hub a party then hunts
+   from; trophies feed the capital's lodge (talismans to hold the next site), Watch Tallies come back. Adventurers
+   haul fuel too. Legs: Scorchwell -> the Notch site, then site to site.
+3. **Weave the next land**: blocks from the Mason's Yard (fieldstone, fenslate) and oak planks go to the open
+   threshold (the Shore Road first), later other works. Legs: the Landing -> Brindlehollow -> Hollin Cross.
 
-**Parties on the map** (behaviour belongs to population2): every hub has a **muster point** (its watchfire or
-notice board) where parties form and adventurers gather before setting out. The plan tags **party sites**: the four
-camp kinds, world-boss lairs, guarded crossings (Greyford camp, Cinder Notch, Smokestair), pockets (Hollin Keep, the
-Sunken Steps, the Drowned Barrow), frontier beacons, caravan escorts and the Hollow Stair. Routes that reward going
-together: long roads carry road-camp ambushes that scale with the band, the ferry takes a party for one fare,
-caravans share their pay, beacons need several hands. Numbers for these are the game designer's.
+### 3.2 Prices, orders and needs
+- **Distance-priced factors**: a factor quotes `resting price x m`, `m` = 0.80 where the good grows, rising with road
+  minutes to the nearest woven hub that yields it, up to 1.60; outpost2's price walk, easing and purse stay.
+- **Hub-bound orders**: an order belongs to the hub where it was placed (a sell order's goods wait in that hub's stash;
+  a buy order is filled by goods delivered there). Every book can be read from anywhere: prices travel, goods do not.
+  The capital's book is the deepest. **Needs name their hub** (population2 §6): "6 x Raw Pike at Scorchwell Redoubt",
+  on the board, in the whisper and as a map pin; threshold works and donation slots post needs the same way.
+- **Haul-margin rule**: on every chain leg between adjacent hubs, a 20-unit load bought at one factor and sold at the
+  other (tax and price walk included), over road time + 1 min of trading, earns at least **1.3x** the gold per minute
+  of gathering that good at the leg's band; `m`'s slope is tuned until all pass. Diag (`DIAG=1`,
+  tests/diag.test.ts): one line per leg, e.g. `haul food landing->brindlehollow pike x1.42`; < 1.3 fails, > 2.5 warns.
+
+### 3.3 Parties and changes on the map
+- **Party sites** (behaviour is population2's): camps, world-boss lairs, guarded crossings (Heronford camp, Cinder
+  Notch, Smokestair), pockets, beacon sites, threshold deeds, caravan escorts, the Hollow Stair. Long roads carry
+  ambushes scaled to the band, the ferry takes a party for one fare, caravans share pay, beacons need several hands.
+- **The map changes** (besides thresholds and the line; each realm-saved, announced, drawn on the world map):
+  1. **The Scald Ladder** (after C): built, it opens G-C, Gullwick's fish reach Scorchwell sooner, prices draw together.
+  2. **The Heronford bridge** (after I): the ford's slow tiles become a bridge, and caravans run G-I.
+  3. **A station by donation**: gold and goods given at Hollin Cross's board add an alembic (potions at the T2 front);
+     any village can carry one such slot (data); adventurers donate through their needs.
+  4. **A road camp lost**: a road camp whose district goes unhunted for a realm day becomes a raider camp of its
+     family; caravans detour or are ambushed more, adventurers talk of it, and a party that breaks it restores it.
 
 ## 4. Deterministic generation
 
 ### 4.1 Two passes
-- **Macro pass** (`src/game/realm/plan.ts`, once per realm, < 100 ms target): from `RealmConfig` + `src/data/realm2.ts`
-  + the seed, build the `RealmPlan`:
-  - `regionAt(x, y)`: the cell's region, read at `(x + wx, y + wy)` where `wx, wy` are fbm warps (up to ~48 tiles),
-    so borders wander but stay a pure function of the tile.
-  - districts: seeded Voronoi sites per region (authored count), ordered by road distance from the region's entry,
-    authored sub-bands handed out in that order. `districtAt`, `bandAt` pure.
-  - rivers: a polyline through the `=` cells' centres with seeded jitter, smoothed; width 4-8 tiles. Peaks, cliffs
-    and the chasm from their cells, edged by noise. Crossings are carved where the plan puts them.
-  - roads: the route graph's edges, each laid by a coarse A* over macro cells (1,024 nodes: instant), then jittered
-    into a polyline. Junctions become signpost sites.
-  - hub stamps: each hub's layout is built once on a scratch block (base terrain of that block, then today's town,
-    field, lodge, tannery, croft code run with a `TownFrame` origin instead of `TOWN_X/TOWN_Y`), stored as a stamp
-    (tiles, solid, stations). The capital's stamp is 128x128; villages reuse the outpost kit in ~32x32.
-  - per-region quotas resolved to chunks: unique places, camps, world-boss lairs, rings, pockets, beacon sites.
+- **Macro pass** (`realm/plan.ts`, once per realm, < 100 ms): `RealmConfig` + `data/realm2.ts` + seed -> `RealmPlan`:
+  - `regionAt(x, y)`: the cell's region read at `(x + wx, y + wy)`, fbm warps up to ~160 tiles on land-to-land
+    borders, fading to 0 within 2 cells of a hub and 1 of a crossing; barriers stay unwarped (~24-tile edge noise):
+    borders wander far, but no hub or crossing changes region and no tile jumps a barrier. Pure per tile.
+  - districts: seeded Voronoi sites per region, sorted by road distance from the entry, authored sub-bands in that
+    order; `districtAt`, `bandAt` pure. Rivers: a polyline through the `=` cells, seeded jitter (~40 tiles), 4-8 tiles
+    wide; peaks, cliffs and the chasm from their cells, edged by noise; crossings carved where the plan puts them.
+  - roads: route-graph edges laid by a coarse A* over macro cells (1,024 nodes), jittered into polylines; junctions
+    become signpost sites; edges carry `open` (closed at unwoven thresholds and unbuilt works).
+  - hub stamps: built once on a scratch block (today's town, field, lodge, tannery and croft code with a `TownFrame`
+    origin instead of `TOWN_X/TOWN_Y`), stored as tiles, solid, stations; capital 128x128, villages ~32x32.
+  - per-region quotas resolved to chunks: unique places, camps, lairs, rings, pockets, beacon and threshold sites.
 - **Chunk pass** (`src/game/realm/chunk.ts`): `chunk(cx, cy)` is a pure function of `(seed, plan, cx, cy,
-  genVersion)`, generated on demand, never dependent on neighbours or on generation order. Steps, in order:
-  1. base terrain per tile from the family (today's zone switch keyed by family), water by fbm, then plan overlays
-     (sea, river, peaks, cliffs, chasm);
-  2. roads and bridges: tiles within the road width of a road polyline (bridge over water);
-  3. hub stamps that overlap the chunk;
-  4. decor by `hash2(x, y)` as today (pure per tile);
-  5. connectivity repair: flood the chunk, clear decor until every walkable pocket touches a border portal or a road,
-     working only >= 2 tiles inside the border;
-  6+. features, each step on its own stream `RNG(hash(seed, cx, cy, step))`: nodes, herbs, spawners (family kinds,
-     district band), warrens, nests and hurlers, camps, crags, rings and ruins, cairns and signposts, places, pocket
-     entrances, beacon sites. Features keep >= 2 tiles from the chunk border, so border tiles stay steps 1-4 only.
-- **The border rule**: border tiles come only from steps 1-4, which are pure per tile, so a chunk can compute its
-  neighbours' border tiles without generating them, and two chunks always agree on a shared edge.
-- **Exact maths in generation**: only integer hashing (`Math.imul`, shifts), `+ - * /`, `Math.floor`, `Math.sqrt`.
-  No `Math.sin/cos/hypot/pow/exp` in plan or chunk code (engines may round them differently; today's road code
-  uses them, the new code must not): angles come from hashed unit vectors or lookup tables. A test scans the realm
-  modules for the forbidden calls. Same code + same seed + same `genVersion` = the same world in Node and every browser.
-- **Adding later**: new feature steps go after the last one, on their own stream, as today. After launch, a change
-  that moves terrain bumps `genVersion` and needs a relocation rule (a player or adventurer on a tile that became
-  unwalkable moves to the nearest hub of their region).
+  genVersion)`, on demand, independent of neighbours and order; woven state is not an input. Steps: 1. base terrain
+  per tile from the family (today's zone switch), water by fbm, plan overlays (sea, river, peaks, cliffs, chasm);
+  2. roads and bridges within the road width of a polyline; 3. hub stamps; 4. decor by `hash2(x, y)`; 5. connectivity
+  repair (clear decor until every walkable pocket touches a border portal or a road, >= 2 tiles inside the border);
+  6+. features, each on its own stream `RNG(hash(seed, cx, cy, step))`: nodes, herbs, spawners (family kinds, district
+  band, signature kinds by region), warrens, nests, hurlers, camps, crags, rings, ruins, cairns, band signposts,
+  places, pocket entrances, beacon and threshold sites, all >= 2 tiles from the chunk border.
+- **The border rule**: border tiles come only from steps 1-4, pure per tile, so two chunks always agree on a shared
+  edge without generating each other. **Exact maths**: integer hashing (`Math.imul`, shifts), `+ - * /`, `Math.floor`,
+  `Math.sqrt` only; no `Math.sin/cos/hypot/pow/exp` in plan or chunk code (tables; a test scans for them): same code,
+  seed and `genVersion` give the same world in Node and every browser.
+- **Adding later**: new feature steps go after the last one, on their own stream; after launch a terrain change bumps
+  `genVersion` with a relocation rule (to the region's nearest hub). The Hushlands' content is such a step.
 
 ### 4.2 Authored and procedural
-- **Authored** (`src/data/realm2.ts`): the 32-line sketch, regions (name, family, band, role, ground mix, resource
-  weights, landmark quotas), districts (count, sub-bands in route order, pockets), hubs (cell, kind, kit, stations),
-  crossings (kind, guard), route graph edges, unique place assignments, secret list, sealed flags.
-- **Procedural** (seed): exact borders, district shapes, river meanders, road wobble, terrain inside chunks, every
-  node, spawner, decor, camp and small landmark position, ring sightlines, cairn rubbings' order.
+- **Authored** (`src/data/realm2.ts`): the sketch; regions (name, family, band, role, ground mix, resource weights,
+  quotas, `seal`); districts; hubs (cell, kind, stations, residents, donation slot); crossings; route edges; the beacon
+  chain; threshold works; unique places; secrets. **Procedural** (seed): borders, district shapes, meanders, road
+  wobble, terrain, and the position of every node, spawner, decor, camp and small landmark.
 
 ### 4.3 Today's content in the big world (reuse first)
-- Zones become **families**; `zoneAt` returns the family (content lookups unchanged), and a new `bandAt` returns the
-  level (district band). Spawner kinds are picked as today (`levelOffset` against `band - bandStart`), so a family's
-  roster rises with its band; monster stats already scale by spawner level.
-- Brindlehollow, the field, Guild Hall, Lodge, Tannery, Mason's Yard and the croft: the capital stamp (§4.1).
-- Sallowmere Stockade and Scorchwell Redoubt: kept as outposts in D and G; the outpost kit becomes the village kit.
-- Places: one-off stories stay unique (Drowned Shrine and the Stilt Lantern in D, the Banked Forge and the Old Beacon
-  in G, the Sleeper and the Windharp in J, the Lookout, Cairn, Stump and Rootgrubber's den in A), keeping their ids.
-  Repeatable kinds (lookouts, cairns, stump caches) get instance ids `<region>_<kind>_<n>`.
-- Camps by family (Briar Hideout in E and A's edge, Gulper Wallow in D, Cinder Den in G/H, Rime Lair in J/K); world
-  bosses in their family's T2-T4 region (Mossback E, Murkmother D, Kilnheart G, Pale Shepherd J); rifts open in any
-  district at its band; caravans and haulers run on route-graph edges between hubs; road camps on roads.
-- The Hollow Stair: its entrance near Brindlehollow, unchanged (instanced floors are not part of the map).
-- New content later (not R1): 2-3 new monster kinds per region, regional bosses for K and L, T5 for the Hushlands.
+- Zones become **families** (`zoneAt` returns the family, `bandAt` the district band; spawner kinds picked as
+  today by `levelOffset` against `band - bandStart`). The capital stamp carries today's town, field, halls and croft;
+  the Stockade and Scorchwell stay outposts. One-off places keep their ids (the Drowned Shrine and the Stilt Lantern in
+  D, the Banked Forge and the Old Beacon in G, the Sleeper and the Windharp in J, the Lookout, Cairn, Stump and
+  Rootgrubber's den in A); repeatable kinds get `<region>_<kind>_<n>`. Camps and world bosses by family and region
+  (Mossback E, Murkmother D, Kilnheart G, Pale Shepherd J); rifts in woven districts; the Hollow Stair unchanged.
 
 ## 5. Pathfinding at this scale
-- **L2, the route graph** (from the plan, no chunk needed): ~300 nodes (hubs, crossings, junctions, district
-  centres), edges with road length. Used for world-map travel, caravans, haulers and the coarse simulation of
-  adventurers (time = length / speed, no tiles). Query < 0.2 ms.
-- **L1, chunk portals** (HPA-style): each generated chunk lists its border portals (contiguous walkable runs,
-  split every 16 tiles; ~4-12 per chunk) and the in-chunk distances between them (one BFS per portal at chunk
-  generation, ~1-2 ms, cached with the chunk). Abstract A* over portals inside a window of generated chunks (up to
-  7x7 = 448 tiles). Budget: p95 <= 2 ms, <= 3,000 expansions.
-- **L0, local A*** (today's `findPath`, tile arrays of a chunk pair, `maxIter` 8,000) refines one abstract leg at a
-  time as the mover advances; monsters (leashed chases) use L0 only.
-- Long trips: L2 legs, each refined lazily (L1 then L0) while the chunks ahead are generated two chunks before arrival.
-- Server budgets: path queries per tick capped (population2 sets the share for adventurers); a failed L1 query falls
-  back to the L2 road leg. Today's 9 `findPath` callers keep their signature through `WorldLike`.
+- **L2, the route graph** (from the plan): ~300 nodes (hubs, crossings, junctions, district centres, beacon sites),
+  edges with road length and `open`; world-map travel, caravans, haulers and the coarse sim; < 0.2 ms. **L1, chunk
+  portals** (HPA-style): border portals per chunk (walkable runs split every 16 tiles) with cached in-chunk distances;
+  abstract A* over up to 7x7 chunks, p95 <= 2 ms, <= 3,000 expansions. Unwoven thresholds are a runtime mask.
+- **L0, local A*** (today's `findPath`, a chunk pair, `maxIter` 8,000) refines one leg at a time; monsters use L0 only.
+  Long trips: L2 legs refined lazily while chunks ahead generate. Server: path queries per tick capped (population2
+  sets the share); a failed L1 query falls back to the L2 road leg. The 9 `findPath` callers go through `WorldLike`.
 
 ## 6. Client loading
-- **Terrain streams from the seed**: the client builds `RealmPlan` and generates the gen chunks around the player; no
-  terrain crosses the network. Budget: <= 6 ms of generation per frame (steps are sliceable), a prefetch ring of one
-  gen chunk ahead of the player (a chunk is 14 s of walking); arriving by caravan generates the 3x3 around the hub
-  behind the ride screen. Move generation to a Web Worker only if the measured cost misses the budget.
-- **Gen chunk store**: LRU of 7x7 = 49 chunks (~16 kB each, < 1 MB) on the client; the server keeps every chunk it
-  generated (1,024 max, ~16 MB).
-- **3D** (`world3d.ts`): `ensureTerrain` takes its bounds from the config instead of `MAP_W/MAP_H`; render chunks
-  stay 16 tiles. The v0.160.2 rules hold: the cache cap is never smaller than the view (`max(64, inView + 16)`),
-  frustum culling, flat stand-ins in the map colours while a chunk builds, a per-frame build budget (~6 ms). The view
-  distance does not change with the map size. A horizon ring of flat macro-cell quads (region colours) beyond the
-  loaded terrain is optional (technical-artist ticket). Float precision at 2,048 units is fine: no floating origin.
-- **2D** (`renderer.ts`): the 16-tile chunk canvases (256 kB each) get the same LRU rule (`max(48, inView + 16)`);
-  `minimapBase` stops being one whole-map image.
-- **Colour tiles**: each gen chunk yields a 64x64 colour image at generation (the minimap's colours); stand-ins, the
-  minimap and the explored parts of the world map are built from them (LRU of ~64, ~1 MB).
-- **Minimap**: a 184-tile window around the player, composed from colour tiles; hubs, roads and the band of the
-  district you stand in.
-- **World map**: three zooms. Realm: regions in their colours and names, the river and barriers, hubs, roads,
-  crossings (open or closed), band labels, the Beacon Line. Region: districts and their bands, places found, camps
-  seen, visited hubs (caravan targets). Local: colour tiles of explored chunks. Unexplored chunks stay parchment
-  under the region outline (you know the land is there, not what is in it). Phone: pinch zoom, tap a hub for its
-  card (band, services, ride fee). The solo map UI stays as it is.
+- **Terrain streams from the seed**: the client builds `RealmPlan` and generates gen chunks around the player; only
+  realm states cross the network (woven lands, beacons, works). <= 6 ms of generation per frame, a prefetch ring one
+  gen chunk ahead (14 s of walking), a caravan arrival generates the hub's 3x3 behind the ride screen; a Web Worker
+  only if measured cost misses the budget. Stores: client LRU of 49 gen chunks (~16 kB each); server keeps all
+  (1,024, ~16 MB); each gen chunk yields a 64x64 colour tile (LRU ~64) for stand-ins, minimap and world map.
+- **3D** (`world3d.ts`): `ensureTerrain` bounds from the config; v0.160.2 rules hold (cache cap `max(64, inView + 16)`,
+  frustum culling, flat stand-ins, ~6 ms build budget); no floating origin. **2D**: chunk canvases under `max(48,
+  inView + 16)`; `minimapBase` stops being one whole-map image. Technical-artist: threshold haze, optional horizon ring.
+- **Minimap** (184-tile window): hubs, danger-tinted roads (§7), the district's band, elite marks, a goal arrow.
+  **World map**, three zooms: regions (unwoven ones faded, with threshold progress), barriers, hubs, tinted roads,
+  crossings, bands, the live Beacon Line; districts, places, camps and elites seen, written hubs; explored colour
+  tiles, the rest parchment. **Hub cards**: band, services, ride fee, residents' open needs, "Ride here" (written or
+  signpost-unlocked), "Set as destination"; >= 44 px targets, pinch zoom on phones. Solo map unchanged.
 
-## 7. Pacing and density (the map's part)
-- **First hour**: a new player wakes at a start hub; districts 1-4 lie within ~300 tiles of it, the T2 hub is 2-4 min
-  of road away. By Lv 12-14 the signposts point across a bridge or the ferry to a T2 hub that another start also
-  feeds: that is where strangers meet.
-- **Bands keep company**: each band has two or three regions, each with three or more districts, so players and
-  adventurers of one band spread over a few hubs, not the whole map; front hubs (Scorchwell, Beaconhold, Harpstead,
-  Slagwatch) gather the mid and late game.
-- **Starts**: three, chosen by the player; the default is the start with the most active players in the last hour
-  (population2 may override). Each start hub holds a minimum crowd (population2's number).
+## 7. First hour, pacing and readability
+- **Start picker** (first login): one card per woven start (Brindlehollow, the capital with every station;
+  Sallowmere, the fishers' village on the delta; Gullwick when C opens) with a one-line identity, the live online count
+  and "Recommended: busiest" on the busiest. "I don't mind" takes the busiest; the footer reads "You can walk or ride
+  to the others later." Each start holds a minimum crowd (population2's number).
+- **First hour**: districts 1-4 lie within ~300 tiles of the start hub, the T2 hubs 2-4 min of road away; by Lv 12-14
+  the signposts point across a bridge or the ferry to a T2 hub both starts feed, where strangers meet.
+- **Goals name a destination** (hub, place or district): a world-map pin and a minimap arrow, as a hub card's "Set as
+  destination" does. **Danger tint** against the player's level on roads, districts and signposts: calm (band top <=
+  level), fair (within ~5 above), hard (band floor > level + 5), hatched past the line.
+- **Band signposts** at every fork: the next hub, its band ("Lv 13-28"), minutes of road, the tint; reading one unlocks
+  its signpost ride (§2.10). **Visible elites**: a minimap mark and name plate from ~40 tiles, outside aggro range.
+- **Bands keep company**: each band has a few lands of three or more districts; front hubs (Scorchwell at launch, then
+  Beaconhold, Harpstead, Slagwatch) gather the mid and late game.
 
 ## 8. Interface with population2.md (what this spec expects)
-The map is pure (seed + plan); population2 asks it, it never asks back at generation time.
-- `realm.regions()`: `{ id, name, family, band: [lo, hi], role: 'start'|'band'|'frontier'|'sealed', hubs, neighbours }`.
-- `realm.districts(region?)`: `{ id, region, band, centre, areaTiles, nodeKinds, monsterKinds, party: boolean }`.
-- `realm.hubs()` / `startHubs()`: `{ id, kind, x, y, region, band, stations, safe, musterX, musterY }`.
-- `realm.routes()`: the L2 graph (nodes, edges with length, crossing kind, guard band, open flag);
-  `travelTime(a, b, speed)`.
-- `realm.bandAt / regionAt / districtAt / safeAt (x, y)`, `nearestHub(x, y)`.
-- `realm.sitesFor(activity: 'gather'|'hunt'|'trap'|'party', band, near?)`: districts and anchor tiles for the coarse
-  simulation to choose targets without tiles; `regionsForBand(band)`.
-- The map expects back, at run time: the **interest set** (player positions and full-detail adventurers) each tick to
-  wake and sleep chunks: wake radius = population2's full-detail radius + one gen chunk. Optionally per-region counts
-  for the world map's "busy" marks.
-- Parties: population2 owns forming and behaviour; the map gives muster points and party sites (§3).
+The map is pure (seed + plan) plus a few realm states; population2 asks it, never the reverse at generation time.
+- `realm.regions()`: `{ id, name, family, band, role: 'start'|'band'|'frontier'|'sealed', woven, order, hubs,
+  neighbours }`; `realm.districts(region?)`: `{ id, region, band, centre, areaTiles, nodeKinds, monsterKinds, party }`.
+- `realm.hubs()` / `startHubs()`: `{ id, kind, x, y, region, band, stations, safe, woven, musterX, musterY, residents:
+  [{ name, archetype, trade, need }] }`; `realm.routes()`: the L2 graph (length, crossing kind, guard band, `open`),
+  `travelTime(a, b, speed)`, `routeBetween(a, b)`, `pointAlong(leg, dist)`.
+- `realm.bandAt / regionAt / districtAt / safeAt / pastLine (x, y)`, `nearestHub(x, y)`; `realm.sitesFor(activity:
+  'gather'|'hunt'|'trap'|'party'|'escort', band, near?)`, `regionsForBand(band)` (woven lands only).
+- `realm.line()`: beacon sites `{ id, x, y, after, lit, linked }`; `realm.works()`: thresholds, the Scald Ladder, the
+  Heronford bridge and donation slots with goods wanted and progress, so masons, haulers and fighters post needs.
+- Every need names its hub (`hub` id). The map expects back each tick the **interest set** (players and full-detail
+  adventurers; wake radius = population2's full-detail radius + one gen chunk) and contributions to works and beacons.
 
 ## 9. Data and save impact
-- **From the seed** (never saved): terrain, regions, districts, roads, hubs, crossings, every node, spawner, camp,
-  landmark, place and secret position. Node and spawner runtime state (charges, respawns, alive counts) lives only in
-  awake chunks and is dropped when a chunk sleeps (respawns are <= 75 s today; a sleeping chunk wakes full).
-- **Stable ids**: a node or spawner is `chunkId * 256 + localIndex`, stable across sessions; regions, hubs and
-  crossings have authored ids; districts are `<region><n>`; place instances `<region>_<kind>_<n>`. All immutable once
-  the server launches.
-- **Saved by the realm** (server, `realms/<id>/`): `RealmConfig` (`plan`, `seed`, `genVersion`, sizes), works built
-  (opened crossings), beacon states (`{ id, litUntil, fuel }`), the existing world-time states (bosses, caravans).
-- **Saved per player**: position and region; explored mask (1 bit per gen chunk: 128 bytes); visited hubs (caravan
-  ledger); found places and secrets by id (today's pattern); lore paths follow from lore ranks (already saved).
-- **Solo**: nothing changes. `RealmConfig.plan = 'solo'` builds today's `World`; no `SAVE_VERSION` bump. The server's
-  realm format starts at launch (no migrations). The dev harness (R1.5) never writes the solo save.
-- `RealmConfig` gains `plan: 'solo' | 'realm2'`, `genVersion`, and uses `mapW`, `mapH`, `chunk` from server-s1 §10.
-  Solo: `{ plan: 'solo', mapW: 200, mapH: 200, chunk: 0 }`. Server: `{ plan: 'realm2', mapW: 2048, mapH: 2048,
-  chunk: 64, genVersion: 1 }`.
+- **From the seed** (never saved): terrain, regions, districts, roads, hubs, crossings, and the position of every node,
+  spawner, camp, landmark, place, beacon site and secret. Node and spawner runtime state lives in awake chunks only
+  (a chunk wakes full). **Stable ids**: node or spawner `chunkId * 256 + localIndex`; authored ids for regions, hubs,
+  crossings, beacon sites, works, residents and elites; districts `<region><n>`; places `<region>_<kind>_<n>`.
+- **Saved by the realm** (`realms/<id>/`): `RealmConfig` (`plan`, `seed`, `genVersion`, sizes); works and thresholds
+  (`{ id, given, deed, doneAt }`, woven lands follow); beacons (`{ id, litUntil, fuel }`); donation slots; road camps
+  (`{ id, overrunAt }`); elite respawns; today's world-time states (bosses, caravans).
+- **Saved per player**: position and region; explored mask (128 bytes); written hubs and signpost rides; last hub used
+  and last logout (welcome-back ride); found places and secrets; the Shaken debuff's end; Watch Tallies.
+- **Solo**: nothing changes (`plan: 'solo'` builds today's `World`, no `SAVE_VERSION` bump, the harness never writes
+  the solo save). `RealmConfig` (R1.0) carries `plan`, `genVersion`: solo `{ plan: 'solo', mapW: 200, mapH: 200, chunk: 0 }`,
+  server `{ plan: 'realm2', mapW: 2048, mapH: 2048, chunk: 64, genVersion: 1 }` (server-s1 §10).
 
 ## 10. R1 tickets (in order, one night each)
 | # | Slice (owner) | Done looks like |
 |---|---|---|
-| R1.0 | `RealmConfig` and `WorldLike` (engine + world-builder): the interface (`tile`, `walkable`, `zoneAt` = family, `bandAt`, `regionAt`, `safeAt`, `findPath`, node and spawner queries by rect); solo `World` implements it; audit the ~70 `ZONES[...]` and 64 `zoneAt` uses (family or band) | simhash unchanged, solo `bandAt` equals today's levels on every tile, all tests and build pass, DOM-free test passes |
-| R1.1 | The plan (world-builder): `data/realm2.ts` (sketch, regions, districts, hubs, crossings, routes), `realm/plan.ts` (warped borders, districts and bands by road order, river and road polylines, route graph) | tests: every hub reachable on the route graph; each start touches a T2 two ways; every band has >= 2 regions; bands rise along every edge except authored shortcuts and pockets; plan < 100 ms; golden hash; forbidden-maths scan |
-| R1.2 | Chunk terrain (world-builder): steps 1-5, border rule, exact maths | tests: a chunk's bytes are identical whatever the generation order; shared edges agree; every road polyline walkable end to end across chunks; golden hashes of 16 sample chunks; p95 <= 15 ms per chunk in Node |
-| R1.3 | Chunk content (world-builder): nodes by biome weights and district tier, herbs and early signature nodes, spawners by family and band, warrens, nests, hurlers, camps, crags, rings, ruins, cairns, signposts; stable ids; hub stamps (capital via `TownFrame`, village kit) | tests: densities per 100 walkable tiles within +-20% of solo's per tier; every node and spawner reachable from a chunk portal; capital stations reachable; ids stable across runs |
-| R1.4 | `BigWorld` and pathfinding (engine): chunk store (client LRU, server keeps all), portals, L1/L0, L2 travel, lazy refinement | tests: 1,000 random queries in 7x7 windows: same reachability as plain A*, cost <= 1.15x optimal, p95 <= 2 ms; hub-to-hub L2 times; <= 20 kB per chunk |
+| R1.0 | **Done in v0.164.0** (engine-programmer; the audit is docs/design/r1-audit.md); scope as specified: `RealmConfig` and `WorldLike` (engine + world-builder): the interface (`tile`, `walkable`, `zoneAt` = family, `bandAt`, `regionAt`, `safeAt`, `findPath`, node and spawner queries by rect); solo `World` implements it; audit the ~70 `ZONES[...]` and 64 `zoneAt` uses (family or band) | simhash unchanged, solo `bandAt` equals today's levels on every tile, all tests and build pass, DOM-free test passes |
+| R1.1 | The plan (world-builder): `data/realm2.ts` (sketch, regions with `seal`, districts, hubs and residents, crossings, routes, beacon chain, threshold works), `realm/plan.ts` (warped borders, districts and bands by road order, river and road polylines, route graph with `open`) | every woven hub reachable on open edges; each woven start touches a T2 two ways; all hubs reachable once all is woven; bands rise along every edge except shortcuts and pockets; warps never move a hub or crossing out of its region nor a tile across a barrier; every beacon site chains back to a root (the Old Beacon, later Beaconhold); plan < 100 ms; golden hash; forbidden-maths scan |
+| R1.2 | Chunk terrain (world-builder): steps 1-5, border rule, exact maths | a chunk's bytes identical whatever the generation order and woven state; shared edges agree; every road walkable end to end; golden hashes of 16 chunks; p95 <= 15 ms per chunk in Node |
+| R1.3 | Chunk content (world-builder): nodes by biome and district tier, early signature nodes, spawners by family, band and region, warrens, nests, hurlers, camps, crags, rings, ruins, cairns, band signposts, beacon and threshold sites; stable ids; hub stamps | densities per 100 walkable tiles within +-20% of solo's per tier (x1.5 past the line); every node and spawner reachable from a portal; capital stations reachable; ids stable |
+| R1.4 | `BigWorld` and pathfinding (engine): chunk store, portals, L1/L0, L2 on open edges, threshold mask, lazy refinement | 1,000 random queries in 7x7 windows: same reachability as plain A*, cost <= 1.15x, p95 <= 2 ms; hub-to-hub L2 times; no path through an unwoven threshold; <= 20 kB per chunk |
 | R1.5 | Dev harness (gameplay): `?realm=big` (hidden, dev only, in-memory save) runs `Game` on `BigWorld` at a start hub; monsters and nodes from awake chunks; the sim off or tiny until R2 | headless scenario: walk Brindlehollow -> Hollin Cross by road, fight and gather on the way, no errors; the solo save untouched (test) |
-| R1.6 | Streaming 2D and minimap (technical-artist): colour tiles, LRU caps >= view, minimap window, generation budget per frame, prefetch | shots: town and wild in big mode, 2D and phone; 0 rebuild storms at the widest zoom; frame budget kept while walking |
-| R1.7 | Streaming 3D (technical-artist): `ensureTerrain` on config bounds, stand-ins from colour tiles, caps, frustum | shots: 3D town, wild, a crossing, a ridge pass, night; steady frame at the widest zoom with 0 rebuilds; memory steady after a 10 min walk |
-| R1.8 | World map for a big world (ui-ux): three zooms, fog by explored mask, hubs, roads, crossings, bands, Beacon Line, phone pinch | shots desktop and phone; explored mask persists in the harness; solo map unchanged |
-| R1.9 | Places, pockets, bosses, camps and beacon sites into regions (world-builder): unique places once, instance ids, lairs, the Hollow Stair entrance, frontier sites (behaviour later) | every place and pocket reachable by the pathfinder from its region's hub; shots staged at three new places |
-Then (R1.10 or R2, game designer first): caravan rides between visited hubs, the Scald Ladder work, beacon lighting.
+| **Gate** | **R1 stops here** until "a fun walk from the capital to the first T2 hub" is shown; the Producer judges from shots and the scenario | the walk passes band signposts, the bridge, a road camp, A's and E's signature monsters and an elite seen before it is in range (§2.12), with a goal pin (a dev overlay is fine) |
+| R1.6 | Streaming 2D and minimap (technical-artist): colour tiles, LRU caps >= view, minimap with danger tint, elite marks and goal arrow, budget per frame, prefetch | shots: town and wild in big mode, 2D and phone; 0 rebuild storms at the widest zoom; frame budget kept while walking |
+| R1.7 | Streaming 3D (technical-artist): `ensureTerrain` on config bounds, stand-ins from colour tiles, caps, frustum, threshold haze | shots: town, wild, a crossing, a ridge pass, a threshold, night; steady frame at the widest zoom; memory steady after a 10 min walk |
+| R1.8 | World map for a big world (ui-ux): three zooms, fog by explored mask, hubs and hub cards, danger-tinted roads, crossings, bands, unwoven lands with progress, the Beacon Line chain, phone pinch | shots desktop and phone; mask persists in the harness; hub card targets >= 44 px; solo map unchanged |
+| R1.9 | Places, pockets, bosses, camps, beacon and threshold sites into regions (world-builder): unique places once, instance ids, lairs, the Hollow Stair entrance | every place and pocket reachable from its region's hub once woven; shots staged at three new places |
+
+**Content lane** (parallel from now, §2.12): A's and E's pairs before the gate. **Then** (R1.10 or R2, game designer
+first): caravan, welcome-back and signpost rides; thresholds and the opening order; beacon lighting with the frontier
+cost, tilt and prompt; the start picker; distance-priced factors and hub-bound orders with the haul diag (an economy
+spec); residents and escorts (population2 R2.5, N7); the Scald Ladder, the Heronford bridge, donations, lost camps.
 
 ## 11. Risks, budgets, open questions
+**Budgets**: plan < 100 ms; chunk p95 <= 15 ms (Node), client <= 6 ms per frame; chunk record <= 20 kB; L2 < 0.2 ms,
+L1 p95 <= 2 ms, L0 `maxIter` 8,000; client ~2 MB; server ~16 MB for all 1,024 chunks; player save < 1 kB map side.
 
-### Budgets
-| What | Budget |
-|---|---|
-| Plan build | < 100 ms (Node and browser) |
-| Chunk generation | p95 <= 15 ms (Node); client <= 6 ms per frame, sliced |
-| Chunk record | <= 20 kB (tiles, solid, district, portals, features) |
-| Path query | L2 < 0.2 ms, L1 p95 <= 2 ms, L0 `maxIter` 8,000 |
-| Client memory, map side | gen chunks 49 (< 1 MB), colour tiles ~64 (~1 MB), 2D canvases `max(48, inView + 16)` |
-| Server memory, map side | all 1,024 chunks ~16 MB |
-| Player save, map side | < 1 kB (mask, hubs, position) |
+**Risks**: *thin content over a big land* (six woven lands and the monster gate keep identity ahead of size; the
+lane's ~2 kinds a night bounds how fast lands open, so `notBefore` days may slip); *opening pace* (too fast empties the
+starts, too slow stalls the T3 crowd: works sized for "adventurers alone by 2x `notBefore`", the announcements and a
+contributions diag let the Producer retune); *refactor reach* (`MAP_W` 295 times in 13 files, `.tiles[` 53 times:
+`WorldLike` and an untouched solo `World` limit it, the big world stays behind the dev flag until S2); *engine maths*
+(a border tile rounded differently desyncs client and server: the exact-maths rule, its scan and an S2 chunk hash;
+stronger warps add no maths); *empty roads* (population2 concentrates adventurers near players and on roads); *walk
+time* (~10 min coast to coast; rides and lore paths keep it from a chore).
 
-### Risks
-- **Thin content over a big land**: ~40 monster kinds and 4 node tiers spread over 12 regions can feel samey. Region
-  identity comes from ground, hubs, places, pockets and loops at first; new monsters per region must follow (a
-  standing content lane after R1). The Hushlands stay sealed until there is content worth the walk.
-- **Refactor reach**: `MAP_W` appears 295 times in 13 files, `.tiles[` 53 times; going through `WorldLike` and
-  keeping solo `World` as is limits the blast; the big world only runs behind the dev flag until S2.
-- **Engine maths**: one engine rounding a border tile differently would desync client and server; the exact-maths
-  rule, its scan test and a server-sent chunk hash check (S2) cover it.
-- **Empty roads**: 100x the land with ~100x the adventurers only works if population2 concentrates them near
-  players and on roads; the map gives the anchors, the density test is population2's.
-- **Walk time**: ~10 min coast to coast; caravan rides and lore paths keep it from becoming a chore.
+**Open questions for the Producer**
+1. The start picker shows two cards at launch (A, B), a third when C opens (day 3 at the earliest). Keep, or weave C
+   at launch (seven lands) so three cards show from day one?
+2. The launch frontier is the Kilnback Ridges at 40-52, the only land above 44 until K opens (day 18 at the earliest).
+3. Signature monsters are region-tagged: should some also reach the solo zones, or stay server-only?
 
-### Open questions for the Producer
-1. Starts: does the player choose among three (recommended, default = busiest), or does the realm pick?
-2. The frontier: confirm "lawless" means no safe ground, no factor, no caravan and a wake-up behind the line, with no
-   player-versus-player and no item drop (S3 may revisit with the owner's direction).
-3. Trade: one order book in the capital plus distance-priced factors at every hub (recommended), or regional books?
-4. The croft in a shared realm: one plot per player near their home hub (S3)? R1 keeps a single croft site by the
-   capital.
-5. Content lane: who owns "2-3 new monster kinds per region" after R1 (world-builder + narrative + technical-artist),
-   and at what pace?
-6. The Hushlands: opened by a later realm event (the Threadbridge mended), with T5 content: confirm it stays sealed
-   at launch.
-7. Names: the critic-editor checks every name in §2 for collisions with other games.
-
-## Panel
-(pending)
-
-## Panel verdict and Producer decisions (2026-12-18) — these override the sections above
-Panel: arpg 3 · newcomer 3 · skiller 3.5 · sim 3.5 · editor 3 (all REWORK, no REJECT) -> **REWORK**. R1.0 (`RealmConfig`,
-`WorldLike`, the zone audit) may start now; a world-builder folds the points below into §2-§10 before R1.1.
-1. **Launch scope** (editor): the whole 2048² realm is generated, but about 6 regions open at launch with authored
-   content (A, B, D, E, G and a frontier stub); the others are visible on the map as sealed, "unwoven" lands that open
-   over the first weeks through realm events driven by players and adventurers (this is also the sim critic's
-   "map that changes"). The Hushlands stay sealed until a later event. The owner's "x100" stays true in size.
-2. **R1 gate** (editor): R1 stops at R1.5 (dev harness) until one real walk from the capital to the first T2 hub is
-   fun (Producer judges from shots and a scenario); R1.6-R1.9 follow.
-3. **Names** (editor): "The Sunder" and "Whitecairn" are renamed (originality); "Greyford" becomes "Heronford" (too
-   close to Greyfell). Borders warp much more than 48 tiles; the Beacon Line is a real chain shown on the map, and it moves.
-4. **Frontier** (arpg, sim): a reward tilt (+1 affix tier on drops, a frontier-only currency or set) and a soft cost
-   for dying behind the line (a short debuff and a modest gold loss; no item drop, no player-versus-player). A confirm
-   prompt before crossing ("No respawn behind the line").
-5. **Monsters** (arpg): launch gate per open region: 1 signature monster with one readable mechanic and 1 regional
-   elite; regions K and L get a boss before T4 ships. Owner of the lane: world-builder + technical-artist, about 2
-   kinds a night. Each pocket drops one signature base or affix pool.
-6. **Prices and hauling** (skiller, sim): Q3 = distance-priced factors AND hub-bound orders (goods listed at a hub; the
-   capital's book is the deepest). Each chain has a numeric haul-margin rule (a haul between adjacent hubs pays at
-   least ~1.3x the same time gathering) checked by a diag line. Needs name the hub where they are filled.
-7. **Travel** (skiller): a free ride back to the last hub used after more than a day away; the signpost unlocks the
-   first ride to a hub one band above. Pure gatherers reach higher bands through escort contracts.
-8. **First hour and readability** (newcomer): the guided goals name a destination (minimap and map pin), roads and
-   districts are tinted by danger against the player's level, signposts show bands, elite packs are visible before
-   they are in range. Start picker: three cards (one-line identity, live online count, "Recommended: busiest"),
-   "I don't mind" takes the busiest, "you can walk or ride to the others later". Hub cards (R1.8): band, services,
-   fee, one-tap "Ride here", "Set as destination"; big targets on phones.
-9. **People and change** (sim): 2-3 named resident adventurers per hub (home hub, trade, recurring need); at least two
-   more activity-driven map changes besides the Scald Ladder and the beacons (a bridge built at a ford by a work, a
-   village that gains a station from donations, a road camp lost to monsters).
-Open questions answered: 1 the player chooses, default the busiest; 2 lawless as above; 3 hub-bound orders; 4 S3: one
-croft plot per player near their home hub; 5 see point 5; 6 the Hushlands stay sealed at launch.
+## Panel history
+2026-12-18: panel REWORK (arpg 3, newcomer 3, skiller 3.5, sim 3.5, editor 3). The Producer's nine decisions (1 launch
+scope, 2 the R1 gate, 3 names and borders, 4 frontier, 5 monsters, 6 prices and hauling, 7 travel, 8 first hour, 9
+residents and map changes) and the answered questions (the player picks the start; S3 gives one croft plot per player
+near their home hub) are folded into §1-§11. Verdicts and notes: docs/CRITICS.md.
