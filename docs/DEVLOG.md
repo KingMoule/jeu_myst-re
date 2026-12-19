@@ -2543,3 +2543,20 @@
   J frost, K slag, L frost and ash); no land over 80% one look, neighbours never share a top look.
 - `REALM2_SEED` 1122: the only one of 1,171 seeds (10 min, one thread) passing every hard constraint. Goldens
   re-pinned. Tests: river and border straightness, side margins, per-land looks. Simhash unchanged.
+
+## vNEXT — 2026-12-19 — Realm 2.0 R1.1c: the plan API on the organic map, roads through valleys and passes (world-builder)
+- `plan.ts` rebuilt on `realm2Geo` + `realm2Lands` (the 2,300-line grid generator is gone; every public lookup kept).
+  Districts, pockets, hubs and crossings come from lands.ts (`districtAt` itself, with a uniform-square shortcut that
+  matches it tile for tile); the sketch in `realm2.ts` is topology only (`REALM2_RELIEF` removed, unused).
+- Roads: A* on the 8-tile grid, each kept to its land (the 3 nodes round a crossing may use the lands it joins);
+  costs favour valley floors, river banks and saddles, punish slope, land borders, pocket discs and wading; rivers
+  wider than `FORD_W` 4.5 are never forded, lakes and frayed shores never walked; roads already laid are cheaper, so
+  they merge into trunks. Then Chaikin-smoothed and moved by one ground-wide wander field plus a sway (the same for
+  every road): runs within a tile of a line 280 -> 64 tiles, steepest stretch 0.0099 (cap 0.015), 1 road of 149
+  needing a steeper cap. Route graph: per-land hub trees, a district chain in road order, crossings, pockets and
+  beacons; edge cost = length + climb (600 per unit up, 200 down) + fords; travel time = cost / walk speed.
+- Cache: one `RealmCore` per (seed, genVersion), each `realm2Plan` a light view with its own woven/built/lit state;
+  `warmRealm2()` builds it at server boot. Cold ~1.3 s (geo 0.3, lands 0.75, roads 0.25), cached ~1 ms.
+- Tests ported (reachability, T2 two ways, bands, pockets, legs, works, beacons, seals) and new: roads leave their land
+  only at crossings, water only at crossings and fords, straightness, slope cap and low ground, golden hash, cache and
+  lookup budgets. Simhash unchanged (the solo game never reads realm2).

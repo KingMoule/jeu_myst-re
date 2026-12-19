@@ -1,15 +1,18 @@
-// Realm 2.0, Map 2.0 R1.1 (docs/design/map2.md §2, §4.2): the server realm's macro sketch as data. Pure data; the
-// plan (src/game/realm/plan.ts) turns it, with the realm's seed, into regions, districts, borders and the route graph.
+// Realm 2.0, Map 2.0 R1.1 (docs/design/map2.md §2, §4.2): the server realm's lands, places and topology as data. Pure
+// data; the geography (src/game/realm/geo.ts) and the lands (lands.ts) grow the realm's ground from the seed, and the
+// plan (plan.ts) lays its roads and route graph over them.
 // The solo game never reads this file. Ids here are content ids from the realm's launch on: add, never rename.
 // Names of districts, residents and the new roads are working names (the narrative designer may reword names, not ids).
 import type { Band } from '../game/worldlike';
 
 /**
- * The sketch: 32 x 32 macro cells of 64 x 64 tiles, north up (map2 §2.2). It IS the data: region letters, barriers,
- * crossings and markers are read from it. `~` sea; `=` the Sallowrun; `^` ridges (the Fell, the Kilnback Ridges);
- * `!` the Scald (cliffs); `#` the Ravel (chasm); `+` open crossing; `x` closed crossing; `*` beacon site; digits and
- * `w n t` hubs (REALM2_HUBS); `h q k g b u v` pockets (REALM2_POCKETS). A marker cell belongs to the region of most of
- * its four land neighbours.
+ * The sketch: 32 x 32 macro cells of 64 x 64 tiles, north up (map2 §2.2). Topology only since R1.1c: it says which lands
+ * exist, which touch and over what (barriers), where crossings, hubs, pockets and beacons roughly belong, and which way
+ * each land lies from the others. Coasts, borders, heights and roads are grown organically from the seed (geo.ts,
+ * lands.ts, plan.ts): no line of this grid is ever drawn on the map. `~` sea; `=` the Sallowrun; `^` ridges (the Fell,
+ * the Kilnback Ridges); `!` the Scald (cliffs); `#` the Ravel (chasm); `+` open crossing; `x` closed crossing; `*` beacon
+ * site; digits and `w n t` hubs (REALM2_HUBS); `h q k g b u v` pockets (REALM2_POCKETS). A marker cell belongs to the
+ * region of most of its four land neighbours.
  */
 export const REALM2_SKETCH: readonly string[] = [
   '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
@@ -117,27 +120,6 @@ export const REALM2_REGIONS: readonly RegionDef[] = [
     seal: { order: 0, notBefore: 0, thresholds: ['threadbridge'], deed: 'a later realm event: the cairn sentence read, the Threadbridge mended' },
   },
 ];
-
-/**
- * Relief guides per land for the organic geography (map2 §4.1): base height (0 sea level, 1 peaks), highland (how
- * much ridged mountain country rises in it) and wetness (fens, marsh, wet woods). Coasts, ridgelines, rivers, lakes
- * and borders are generated from these and the sketch; the sketch only says roughly where each land sits.
- */
-export const REALM2_RELIEF: Readonly<Record<RegionId, readonly [base: number, highland: number, wet: number]>> = {
-  A: [0.3, 0.12, 0.3],
-  B: [0.12, 0, 0.75],
-  C: [0.3, 0.18, 0.35],
-  D: [0.1, 0, 0.85],
-  E: [0.32, 0.15, 0.45],
-  F: [0.14, 0.05, 0.5],
-  G: [0.42, 0.45, 0.15],
-  H: [0.5, 0.55, 0.2],
-  I: [0.46, 0.6, 0.4],
-  J: [0.6, 0.9, 0.35],
-  K: [0.46, 0.55, 0.15],
-  L: [0.55, 0.75, 0.25],
-  M: [0.5, 0.8, 0.3],
-};
 
 export type ResidentArchetype = 'grinder' | 'hunter' | 'gatherer' | 'crafter' | 'merchant' | 'casual' | 'mason' | 'grower' | 'hauler';
 
