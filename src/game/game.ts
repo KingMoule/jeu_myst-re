@@ -29,6 +29,7 @@ import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelv
 import { playerWear, useKit } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
 import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
+import { makeRegional } from './regionals';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
 import { factorProceeds, factorReturn } from './factor';
 import { CARAVAN_REF, SCORCH_CV_REF, SPONSOR_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorSale, sponsorUnsold } from './caravans';
@@ -39,7 +40,7 @@ import { applyAttunements, attuneAfterHit, attuneDamageTakenMul, attuneHitMul, a
 import { seedStock } from './farming';
 import { tendWarren } from './trapping';
 import { SPLIT_GEAR, aloft, ambushMul, behaviorOnAttack, behaviorOnHit, behaviorTakenMul, behaviorTick, biteMul, burrowed, darting, dropBoulder, holdOff, initBehavior, inHurlLane, inLeapMark, leaping, moveMul, rootRadius, skyLift, splitApart } from './behaviors';
-import { campTick, initCamps, onCampDeath, pruneCampTimers } from './camps';
+import { campTick, initCamps, onCampDeath, pruneCampTimers, sleepCamps } from './camps';
 import { PLACE_REACH, onPlaceFoeDeath, placeAt, placesTick, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, homeRestMul } from './homestead';
@@ -681,7 +682,9 @@ export class Game {
       color: sp.def.color,
       accent: sp.def.accent,
     };
-    maybeElite(this.r, m);
+    // (a Realm 2.0 regional elite is what it is, named, never a rolled one: chunked realms only, solo has none)
+    if (sp.def.regional) makeRegional(m);
+    else maybeElite(this.r, m);
     seasonalMonster(this, m);
     initBehavior(m);
     sp.alive++;
@@ -1679,8 +1682,13 @@ export class Game {
         n.charges = this.r.int(n.def.charges[0], n.def.charges[1]);
         n.respawnAt = 0;
       }
-    // R1.5: a chunked realm has no sim yet (R2), nor the solo map's systems (R1.9)
-    if (this.chunked) return;
+    // R1.5: a chunked realm has no sim yet (R2), nor the solo map's systems (R1.9) but its camps (the gate walk) and
+    // its road guide (dev)
+    if (this.chunked) {
+      campTick(this, dt);
+      this.world.guide?.update(this.p.x, this.p.y, now);
+      return;
+    }
     this.sim.update(dt);
     worldBossTick(this, dt);
     caravanTick(this, dt);
@@ -1706,6 +1714,7 @@ export class Game {
       for (const m of this.monsters) if (m.spawner >= 0 && gone.has(m.spawner)) m.dead = true;
       this.monsters = this.monsters.filter((m) => !m.dead);
     }
+    if (ch.campsSlept?.length) sleepCamps(this, ch.campsSlept);
     for (const k of ch.woke) {
       const sp = this.world.spawners[k];
       for (let i = sp.alive; i < sp.max; i++) this.spawnMonster(k);

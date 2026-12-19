@@ -2672,3 +2672,23 @@
   the bursting third coat (faint then filling ring, one strike, outside safe, gauge, adventurers, fairness), and E's
   pair in E's chunks (the stag a signature spawner in E only, Hackthorn's anchor in E). Solo spawner hashes pinned
   unchanged; simhash unchanged (ce08a424). Shots: 3D, classic 2D, phone, both mid-telegraph; no page errors.
+
+## v0.185.8 — 2026-12-19 — Realm 2.0: the R1 gate walk prepared (gameplay-programmer)
+- `?realm=big` dev overlay: a goal pin (`realm/guide.ts`): the first T2 hub the capital reaches by road (Hollin Cross),
+  a gold arrow round the player toward the road 18 tiles ahead, a chip with the hub, its band and the tiles left by
+  road (L2 over the open route graph from the nearest road node plus the walk onto it; refreshed each second or 4
+  tiles, no chunk made), "you are here" in its yard. Phone: the chip drops above the action bar.
+- R1.3's signposts stand (decor `signpost`, the existing prop sprite) and wear a plate within 40 tiles: their place
+  (a crossing's name, or the land and band of a district node), then the first hub along each road out with its band
+  ("↘ Hollin Cross · Lv 13-17"). Far marks (`game/farmarks.ts`, chunked only): elites and signposts within 40 tiles;
+  off screen an edge chip (every regional elite, the nearest rolled elite, two signposts; phone: no rolled ones).
+- R1.3's camps run through camps.ts on the big world: copies with session-stable indices, `awakeCamps` filled and
+  respawned, a sleeping chunk's camp empties (`sleepCamps`) and comes back full; announcements name the land.
+  Regional elites spawn named (`makeRegional` in `spawnMonster`, never a rolled elite; solo has none).
+- `tests/realm2gate.test.ts` (3): the walk (road 392 tiles, pin 393 at the start and 0 on arrival): the Brindle Bridge
+  signpost passed, 143 ticks on the bridge, 4 road camps passed held, A's ram and E's stag fought (side trips: they
+  live 177 and 136 tiles off the road), elites seen from beyond their aggro range, no death; Hackthorn's mark shows at
+  39 tiles; camps sleep and wake. Shots under `shots/gate/` (staging in `gate_/`, not committed). Simhash unchanged.
+- Gate still needs: the signature monsters and a regional elite on or near the road (content.ts keeps signatures out
+  of start districts; the elites sit in the deepest districts, 500+ tiles away); rolled elites are dense in big mode
+  (one spawn in 25, dozens within 40 tiles); an art and UI pass on the pin, chips and plates.

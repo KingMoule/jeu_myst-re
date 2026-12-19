@@ -193,6 +193,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     road (fights, harvests, no death), sleep/wake, the solo save untouched. Left for R1.6/R1.7: chunk generation off the
     frame (a cold chunk is ~55 ms, one a tick), colour tiles, shore foam, lava pools, grass and contact shade from
     chunk content, stand-ins; for R1.9: camps, warrens, rings, ruins, signposts and beacons from R1.3's sites.
+  - [x] gate walk prep v0.185.8 — the R1 gate's walk on `?realm=big` (gameplay-programmer): a dev goal pin (the first T2
+    hub by road, Hollin Cross: an arrow round the player along the road, the hub and its band, tiles left by L2), R1.3's
+    signposts standing (decor) with a plate (their place, then the hub each way with its band), elites and signposts
+    marked from 40 tiles (edge chips: every regional elite, the nearest rolled one, two signposts), R1.3's camps run by
+    camps.ts (awake only, empty while asleep), regional elites spawn named. `tests/realm2gate.test.ts`: the walk passes
+    the bridge signpost, the Brindle Bridge, 4 road camps, A's ram and E's stag (side trips), far elites; Hackthorn shows
+    at 39 tiles. Gate still needs (content, world-builder): signature monsters and a regional elite ON the road (rams
+    are 177 tiles off it, stags 136, the elites 500+); fewer rolled elites in big mode (one spawn in 25 = dozens in 40
+    tiles); a pin and marks pass by the UI/UX designer.
 - [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
   elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
   (This item fell out of the ROADMAP in v0.172.1's R1.1 rewrite; restored with land C.)
