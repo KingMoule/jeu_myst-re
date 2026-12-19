@@ -1,0 +1,264 @@
+# Home server S3: the shared realm (spec, pre-production 2026-12-19)
+
+Game designer with the engine lens. Team only (spoiler zone). Builds on `server/realm.ts` (`RealmHost`, its `TODO(S3)`),
+`src/game/realm/wire.ts` (`ViewEncoder`), `src/net/realmview.ts`, `src/game/game.ts`, and on population2.md (§7 Party
+2.0 "S3", §8 scopes, R2.9 `setPlayers` / `areaEntities` / `drainEvents`) and map2.md (no PvP, one croft plot per player).
+
+## 1. Fantasy, pillars, priority
+Friends meet in one living realm: they see each other on the road in their own gear, group up with each other and with
+adventurers, hand goods over, talk by area, party or whisper, and the adventurers know them by name. Pillar 1 first
+(players are part of the crowd the sim reacts to), then 2 (players trade with each other through the same book), 3
+(co-op pays: groups of players and adventurers), 6 (nothing lost to a crash or a race). Owner priorities: the home
+server (docs/SERVER.md S3) and the 2026-12-18 directions (parties that work, much more chat, linked loops). Loops (loops.md):
+feeds L7 market (player orders by id, exchange) and the party/social loops; draws on every loop through the actor
+context. **The co-op rule**: players never harm each other; they compete only through challenges (§4.6).
+
+## 2. What `g.p` is today (measured on main, v0.188.1)
+`Game` is written for one player: `get p()` is `s.player`, and 17 runtime fields on `Game` belong to that player
+(`path, action, cooldowns, buffs, potionCdUntil, stats, atkTimer, eatTimer, lastHurt, invuln, moving, face, speed,
+openStation, keys, delve, teleSrc` and the xp-drop pair). In `game.ts`: 225 `this.p` reads, 177 runtime-field uses,
+30 `'player'` refs. By what they do (p / runtime / ref):
+
+| Category | Methods | Uses |
+|---|---|---|
+| Combat | monsterStrike, hitMonster, killMonster, rewardPlayerKill, dropLoot, heal/hurtPlayer, playerDie, use/castAbility, nearestMonster, playerHit, spawnBoss, updateMonsters | 40 / 43 / 17 |
+| Movement and the action loop | update, updatePlayer, walkTo, clickWorld, clickAgent, followWorld, worldTick | 22 / 93 / 3 |
+| Gathering | startGather, playerGatherTime | 5 / 4 / 0 |
+| Crafting | craftStart, maxCraftable, vaultInReach, craftHave, takeCraftMat, recarveTalisman, finishCraft | 32 / 4 / 1 |
+| Sites | useSite | 14 / 13 / 0 |
+| Consumables | eat, drink, useConsumable, tickTonics, quickDrink, quickEat | 24 / 6 / 0 |
+| Panel ops (bags, stash, gear, vendor) and pickUp | equip, stash*, buy/sellVendor, pickUp... | 59 / 2 / 2 |
+| UI-only | zoneName, renameStashTab, stashSort, flushXpDrops floaters | ~13 / 5 / 0 |
+| Market ownership | credit, giveMat, giveItem (+ `Order.owner`, `Listing.seller`) | 6 / 0 / 3 |
+| Progress | level, recalc, addXp, checkGoals | ~10 / 7 / 2 |
+| Sim reactions to the player | reactToPlayerLevel, reactToPlayerDrop, onAgentKill gate | 3 calls |
+
+Beyond `game.ts`: 594 player reads in 47 other `src/game` modules (homestead 47, parties 36, dungeon 29, goals 26,
+places 24) and 347 `'player'` refs, ~185 of them in social sim modules (parties 80, guilds 26, gatherings 14, sim 12,
+bonds 12, charters 10, feuds 8, delveallies 7, ties, favors, hunters 5 each). 33 module runtimes are `WeakMap<Game>`:
+about a third are the player's (attune, sets, travel, lore, dungeon `pending`, delveallies, homestead, croftguests,
+allies), the rest the realm's. The 265 reads in `src/ui`, `src/render`, `main.ts` do **not** change: a client's `Game` holds
+one player, its own; other players reach it as view entities.
+
+## 3. The engine refactor
+**The actor.** `game/actor.ts`: `Actor { id, ref, ch: PlayerState, mine: PlayerWorld, rt: the 17 runtime fields }`.
+`Game` gains `players: Map<string, Actor>` (join order), `actor` (the acting one) and `withActor(a, fn)`. The 17 fields
+and `p` become getters/setters onto `this.actor` (`withActor` also points `s.player` at `a.ch`, as S2's `swapPlayer`
+does), so the ~400 existing uses compile and behave unchanged; they are converted where they must read *another*
+player. Solo: one actor, ref `'player'`, always acting. Server: refs `p:<n>` (`n` a public number per character,
+never its key or document id), plus S2's keeper as the acting actor outside player phases.
+**The phased tick** (solo order kept exactly): realm pre-phase (`time`, ids) → per actor: timers, tonics, edge,
+`updatePlayer` (movement, actions, pick-ups) → realm: `updateMonsters`, instances, `worldTick` (sim, camps...),
+filters → per actor: goals, regen, xp drops. On the server, intents and path pieces apply per actor before it all.
+**Safety net**: a `g.p` read in a realm phase on the server sees the keeper (far, never awake: "nothing happens", never
+a crash) and bumps `strayP` in `/status`; QA hunts it to zero. `isPlayerRef(r)`, `actorOf(r)`, `refOf(a)` replace every
+`=== 'player'`. Module runtimes keyed by the player move to `WeakMap<Actor>`.
+**Per-player world state** (`PlayerWorld`, saved in the player document; in solo `mine(g)` returns the GameState's own
+objects, so the solo save and `SAVE_VERSION` never change):
+
+| Per player | Realm-wide |
+|---|---|
+| `PlayerState` whole; places found/seen, cairn day, omens; outposts seen/found; ruin search days, dry count, moon boon; explored mask; goals; contracts rep, taken, byPlayer, grands; works `mine`; rivalry and loan; season keepsakes and flair; homestead (one plot each, map2); sponsored cargo; mailbox; play data (`tele`); intros | time, rng, idSeq; agents; book (orders, listings, history, tax); ledger; contracts board and grand; guilds, corners, granary orders; camps, world boss and kill log, season turn and festival; chronicle, history; places' stones, outpost tally and ports, works laid and marks, ruin pickers; **mailboxes of offline players** |
+
+Ruin searches become per player (each player may search a ruin once per realm day; adventurers' picks stay realm-wide
+flavour). Goals and the guided onboarding are per player.
+**Market owners by player id.** `Order.owner` / `Listing.seller` hold the ref; `credit`, `giveMat`, `giveItem` route
+through `actorOf`; an offline owner's gold, goods and items land in the realm-held mailbox for that ref (at most 200
+entries per ref; beyond, the oldest material entries merge), merged into the character in the same turn as the join
+with one toast ("Your sell orders filled while you were away: +340g"). Ledger tags unchanged, plus faucets per active
+player per hour in `/status` (numbers only); per-player play data on the actor.
+**Combat and loot.** Monsters target any actor or adventurer (aggro, assists and contributions by ref); `hurt`, `heal`,
+`die`, respawn per actor. Rewards: one player contributing keeps today's rule exactly (killer or ≥ 30 %, adventurers'
+help included), so grouping with adventurers never pays less than soloing. With two or more players on one kill, each
+with ≥ 5 % of the damage (or a partymate within 14 tiles) is paid `w = min(1, 1.2 x share)` of XP, gold and drop
+chances, where `share` is their damage over the players' damage plus **half** the adventurers' (a pair at 50/50 earns
+0.6 each: groups get +20 % per head, never x n). Adventurers keep their own sim rewards as today. Gear and uniques are
+**personal**: each paid player rolls their own (bad-luck count `+= w`), dropped as `GroundLoot { owner }` visible and
+takeable only by its owner for its whole life; gold too. A rare-or-better personal drop still makes a moment for the
+group: a party line ("Mara found ...") and `reactToPlayerDrop` for partymates and adventurers near. Elites and bosses
+gain +50 % / +70 % health per extra engaged player (cap 5), and every paid player gets their own guaranteed roll.
+Nothing is ever taken by tagging. S3.14 checks the faucet: gold and XP per head per hour with 2 and 4 players ≤ 1.2x
+solo (`scripts/balance.ts` with actors).
+**Instances.** The Hollow Stair swaps `g.world` today. S3 makes it per party: `actor.where` is the overworld or a run;
+the per-actor phase swaps the run's world, monsters and loot in, the same swap `delveTick` already does for the
+overworld. Until S3.12 the server keeps the Stair's mouth closed.
+
+## 4. What players see and do together
+0. **A friend's first minutes** (invite link): the start picker names the inviter ("Kael invited you: Brindlehollow")
+   with that start preselected and "N wayfarers online" on each start card; the friend arrives at the inviter's start,
+   the inviter gets a toast "Mara has arrived at Brindlehollow" and a map pin. The guided goals open as in solo, with one
+   new early goal "Find your friend" (walk within 8 tiles of the inviter, or of any wayfarer if the inviter is
+   offline; a pin and the friend's region on their list row). Ambient adventurer lines stay muted until the first
+   guided goal is done (population2 panel §6); player lines are never muted.
+1. **Each other**: real players are drawn with their own gear (`drawSprite`, so 3D voxels for free). Their name plate
+   has its own **shape**, not only colour: a knot mark and an outlined plate (adventurers: plain text); hover or tap
+   the knot: "A wayfarer: a real player". Tap or click a player: a card (a bottom sheet on phones) with name, levels,
+   equipped gear (read-only tooltips), party and guild, recent deeds; buttons ≥ 44 px in this order: Whisper, Invite,
+   Exchange, then "More" (Mute, Block, Report; Challenge once S3.15 ships). The Social list gains "Wayfarers online" (name,
+   region, level; tap: the card). Arrivals and departures: one system line for friends and partymates only.
+2. **Parties** (population2 §7 S3 and its panel point 7, carried over whole): mixed groups of players and adventurers,
+   at most 5; a player may lead; one pending invite per player, an Accept/Decline toast ≥ 44 px with a 30 s countdown
+   and the goal in plain words; every decline as a toast and a chat line with its reason; an invite from a muted or
+   blocked player is dropped and its sender sees "No answer"; a one-chip frame on phones that expands; the leader's
+   goal drives adventurers; members' frames reach every member at any distance; party chat scope; loot as §3 plus
+   Party 2.0's opt-in shared materials; summary at the end.
+3. **Trade**: the book is shared (player orders and listings fill against players and adventurers alike), and the
+   **Exchange**, a handclasp: two players within 4 tiles open it from the card (farther: the button is greyed and says
+   "Stand next to them (4 tiles)"); both sprites turn to face each other. Two columns, "You offer" / "They offer", the
+   partner's side filling live. What each offers leaves their bags into escrow at once; any change clears both
+   confirmations and locks Confirm for 3 s ("They changed the offer. Confirm in 3..2..1"); both confirm → one in-tick
+   swap. Gold handed over pays the book's tax rate at the swap (ledger `xchg_tax`), so the book's sink is not
+   bypassed; goods are untaxed. A leave, death, distance > 8 tiles, full bags (checked before the swap) or 60 s idle
+   cancels, returns escrow and names the reason in a toast and a chat line. A done deal is a deed on both profiles
+   ("Traded with Kael at Brindlehollow"), and adventurers near may remark on it (§5).
+4. **Chat**: `say` (players whose view holds the speaker, 48 tiles), `region`, `realm` (trade and announcements), `party`,
+   `whisper` (to a public number or name). 200 chars, 1 line per 2 s (burst 4; beyond: a "Slow down" toast, never a
+   silent drop), control characters stripped, shown as text only. The input shows its scope as a tappable chip (`/s`,
+   `/p`, `/w name`). The decided chat tabs (All, Party, Trade, Whispers) with unread badges and the Quiet / Normal /
+   Busy density setting (phones default to Quiet) ship with it: **player lines are always shown, highlighted, never
+   thinned by density**; a name in chat opens the card. Mute and block per character (a blocked player's lines,
+   invites and exchanges never reach you). Player lines have **their own budget** and never use the adventurers' area
+   budget; adventurers within 24 tiles of a `say` hear it, and one adventurer reply per player line is exempt from
+   the area cap.
+5. **Adventurers in view** (after R2.9): T0 adventurers within 48 tiles of each player, from `sim.areaEntities`.
+6. **Players against players: no harm, ever** (map2 §1; the owner leans co-op). No open-world fighting, no friendly
+   fire, no loot from players. Competition goes through the game's own challenges (ties.ts): a **hunting contest** and a
+   **gathering race** between two players or two parties (30 min, counted by the server, voided by absence), and a
+   **sparring bout** by consent at a hub's muster point: only the two can strike each other, the bout ends when one
+   falls to 30 % health (no death, wear or item stake), an optional wager of at most 10 % of the poorer purse held in
+   the muster purse (escrow through `xfer`). Results go to both profiles' bouts and the chronicle when notable. Post-launch (S3.15).
+
+## 5. How adventurers react to real players
+Every reaction comes from a real event; caps are per player so a crowd of friends never starves one of them.
+- **Knowing them**: bonds keyed by ref (up to 4 player bonds per adventurer beyond its 12); a warm-bonded adventurer
+  greets a player who arrives within 24 tiles (once per pair per 30 min); rivals challenge each player on their own
+  3 h gap; loans per player.
+- **Talking about them**: `talkAboutPlayer(cause, actor)` (level, drop, elite, a big sale, a contest won, a party
+  formed by two wayfarers) is said in the speaker's area and heard by the players near it, naming the actor; each
+  player keeps population2's "≥ 1 line every 3 min addressed to or about you in a hub" and ≤ 1 need whisper per 10 min.
+- **Remembering the absent**: for 24 h after a wayfarer logs off, adventurers who saw their last deeds may still talk
+  of them in hubs ("Mara cleared the camp at dusk"), at most 1 line per hub per 10 min: a small realm of friends never
+  feels empty while they sleep.
+- **Gathering round them**: places with players draw adventurers (population2 §5 `+0.6 log(1 + players)`); a sparring
+  bout or an exchange at a hub draws onlookers who comment on the result.
+- **Grouping**: "Seeking company" and invites work for each player; adventurers in a mixed party answer the party's
+  lines by intent and banter on its real events.
+- **Pace**: the governor reads every active player (population2 §4 anchors already take a list).
+
+## 6. Interest management and the bandwidth budget
+Each socket has its own `ViewEncoder` on its actor (S2.2's, with `near()` and `me` on the actor, not `g.p`):
+`me` as today; monsters within 48 tiles (kept to 56); **other players** `pa` [n, name, X, Y, hp, maxHp, level, look,
+flags] / `pu` masked (position, health, face, action kind and target) / `pd`; adventurers (R2.9) as population2 §11;
+loot that is free or the player's own (never another's personal loot); visuals (floaters, effects, projectiles) by
+position, and owner-only ones (xp drops, own toasts) by owner; events routed to the actor that was acting when they
+were emitted, realm phases broadcast by scope; party frames (hp, level, region, coarse spot) at 2 Hz for members out
+of view; sites and node charges as today. Sends are staggered: half the sockets on even ticks, half on odd.
+
+| Per player at 10 Hz | Hub at peak | Wild fight |
+|---|---|---|
+| me + events + chat | 1.5 kB/s | 1.5 kB/s |
+| monsters | 1 | 9 (S2.2 measured 8.9-10.8 with everything) |
+| adventurers T0 (~60 / ~16 in view) | 5 | 1.5 |
+| other players (15 / 3) | 1.5 | 0.3 |
+| keyframes, amortised | 1.5 | 1.5 |
+| **total** | **~10.5** | **~14** |
+
+**Budget**: ≤ 16 kB/s mean and ≤ 32 kB/s p95 per player, a keyframe ≤ 24 kB; 16 players ≤ 256 kB/s (~2 Mbit/s) mean,
+≤ 512 kB/s peak: well inside a home upload. Server: encoding ≤ 0.25 ms per player per send (≤ 2 ms per tick with the
+stagger); the whole tick p95 ≤ 10 ms with 16 players (S1 §10), R2's ~4 ms included. Dispersed players wake up to 16
+rings of chunks (~1,200 monsters each): idle monsters (no target, no player within 32 tiles) step every 4th tick,
+staggered (S3.6 measures first). `maxPlayers` 16 by default (`bye full` beyond), tested with 32 scripted clients.
+
+## 7. Security and anti-cheat
+- **Authority**: the server owns every number; clients send intents only (S2.2), each run in its sender's actor
+  context: reach (48 tiles of *that* actor), own bags only, the Game's own cooldowns and levels. Other players' bags,
+  stash and gold never leave the server; inspect shows equipped gear only.
+- **Races**: one thread, so a tick is atomic. Intents queue and apply at the next tick in arrival order, validated
+  *when applied* (a loot two players reach together goes to the first; a listing bought and cancelled in one tick: the
+  second gets `gone`). Join and leave of one character are serialised by a per-character lock, and a leave keeps the
+  actor until its save resolves, so a quick rejoin never reads an older document. A newer tab drops the old socket's
+  queued intents before it joins.
+- **Dupes**: no item or gold moves between holders except through `xfer(from, to, gold, mats, items)`, which appends
+  `{seq, ...}` to `realms/<id>/journal` (the players' half of population2 R2.8, built now: players must never dupe).
+  The journal is flushed (fsync) before an exchange is acknowledged and every second otherwise; every document stores
+  the `seq` it was written at; boot replays the missing halves; a unique item id found in two holders at boot is kept
+  only where the journal says it went, and logged `repair`. Escrow on offer means a bag can never be both offered and
+  used. Tests crash between every pair of writes.
+- **Limits**: chat 1 per 2 s, exchange and party invites 1 per 10 s per target, inspect 1 per s, all intents 20/s (S2.2);
+  over them: dropped and counted in `/status`. Players pass through each other (no body blocking); monsters leash home.
+- **Admin**: revoking a key closes its socket at once (S1.2); the owner's realm is invite-only, so moderation is mute,
+  block, "Report" on the card's More menu (a count and the reported public number in the server's log and `/status`,
+  for the Producer only; no game text leaves), and revoke.
+
+## 8. Tickets (17, in order; one night each; role, files, done)
+- **S3.1a engine**: `game/actor.ts`, `Game.players/actor/withActor`, the 17 fields and `p` forwarded. Files `game.ts`,
+  `actor.ts`, `tests/actor.test.ts`. Done: simhash equal (`--expect`), every test green, two actors on the solo map
+  keep their own paths, actions and cooldowns.
+- **S3.1b engine**: the phased tick, the keeper, `strayP`; the audit of the 33 runtimes (player or realm) as a table in
+  the ticket's report. Files `game.ts`, `actor.ts`. Done: simhash equal; two actors walk, fight and regen independently.
+- **S3.2 gameplay**: refs and combat per actor (§3: targets, contributions, `w`, personal loot, scaled elites and bosses).
+  Files `game.ts` combat, `behaviors.ts`, `elites.ts`, `worldboss.ts`, `loot.ts`. Done: simhash equal; two-actor kills
+  pay by share; one's loot invisible to the other; one dying leaves the other's state untouched.
+- **S3.3 gameplay**: `PlayerWorld` part 1: places, ruins (per player), outposts, explored, goals, lore, attune, sets,
+  travel. Done: solo old-save fixture loads byte-equal, simhash equal; two actors find and search independently.
+- **S3.4 gameplay**: economy by player id (owners, routing, realm mailboxes, per-player play data), contracts per player.
+  Files `market.ts`, `contracts.ts`, `needs.ts`, `game.ts` plumbing. Done: an order fills while its owner is away and
+  is paid on join with its toast; money supply conserved with two actors trading on the book; faucets per active
+  player per hour reported; the diag's per-head gold within ±15 % of solo.
+- **S3.5 gameplay**: `PlayerWorld` part 2: works `mine`, rivalry, loans, season keepsakes, homestead, sponsored cargo.
+  Done: as S3.3.
+- **S3.6 engine** (after S2.3): `RealmHost` with many actors (per-character lock, intents per actor, path jobs per actor,
+  events by actor), player document v2 (character + `PlayerWorld`), `maxPlayers`, idle monster stepping,
+  `scripts/realmload.ts` (N scripted clients). Files `server/realm.ts`, `server/realmws.ts`, `realm/harness.ts`. Done:
+  16 clients (8 apart, 8 together) tick p95 ≤ 10 ms; save and restore of 16 players.
+- **S3.7 engine**: interest per actor (§6), other players in the client (`realmview.ts`, name plates). Files `wire.ts`,
+  `realmview.ts`. Done: two headless clients see each other move and fight; §6 numbers with 16 clients.
+- **S3.8 engine + gameplay**: the journal (`server/journal.ts`) and the Exchange (`game/exchange.ts`, intent `xchg`).
+  Done: dupe suite (crash between writes, leave, death, reconnect, double confirm, full bags); conservation exact.
+- **S3.9 gameplay**: chat between players (§4.4; `sim.onPlayerChat(actor, scope, text)` heard nearby; the players'
+  own budget; director per listener). Files `sim.ts` chat part, `chatdirector.ts`, `wire.ts`. Done: scope, rate ("Slow
+  down"), mute, block tests; adventurer lines per minute round a player unchanged while two players talk.
+- **S3.10 gameplay**: mixed parties (§4.2). Files `parties.ts`, `partyshare.ts`. Done: two players and two adventurers
+  hunt, split, summarise; invites, declines with reasons, leader hand-over.
+- **S3.11 gameplay**: adventurers react to every player (§5); on the solo map with two actors first, on the server once
+  R2.9 feeds `setPlayers`. Files `sim.ts` reactions, `bonds.ts`, `ties.ts`, `favors.ts`. Done: caps per player hold
+  with 4 actors in town for 30 min; every line traced to its event.
+- **S3.12 engine**: instances (§3): the Stair per party. Files `dungeon.ts`, `delveallies.ts`, `game.ts`. Done: two
+  parties on different floors at once; the overworld unaffected.
+- **S3.13a ui-ux**: first join and identity (§4.0-4.1): the inviter on the start picker, "Find your friend", plates with
+  the knot and its legend, the player card (bottom sheet on phones), the wayfarers list. Files `src/ui/*` (not chat).
+  Done: shots desktop and phone, both views; a scripted first join from an invite link.
+- **S3.13b ui-ux**: the Exchange window, chat tabs, scope chip, density and highlighted player lines, the party frame
+  with players and its phone chip (§4.2-4.4). Done: shots desktop and phone, both views; every cancel reason shown.
+- **S3.14 qa**: soak, 16 clients for 2 h realm time; dupe hunt; `strayP` 0; budgets; the faucet check of §3 with 1, 2
+  and 4 actors (≤ 1.2x solo per head, else tune the boss and elite health steps); critic playtest (sim, newcomer).
+- **S3.15 gameplay** (after launch): challenges between players (§4.6).
+
+## 9. Order, risks, launch
+**Order with R2**: S3.1a-S3.5 run on the solo map in tests and can start now, beside S2.3 and R2.1-R2.3, never on the
+same night as a ticket that edits the same files (R2.2's solo save bump and S3.3-S3.5 both touch `state.ts`). S3.6-S3.7
+after S2.3. S3.11 on the server after R2.9. **Before the launch**: R1 to R1.9, R2.1-R2.5 and R2.9 (adventurers on the
+server), S2.3, S3.1a-S3.14. The launch is a fresh start: no solo character is imported (docs/SERVER.md).
+**Risks**: the sweep touches every system (facade first, `strayP`, two-actor tests per module, simhash pinned per
+ticket); solo and server drift (solo keeps `'player'`: both paths tested); dispersed players over budget (idle
+monster stepping, measured in S3.6); dupes (journal, escrow, crash tests); the Stair (closed until S3.12); file
+collisions with R2 (scheduling above).
+**Watch after launch**: `/status` tick p95 and `strayP`; bytes per player; exchanges and `repair` lines; parties with
+two or more players; chat lines per player per minute; bouts and contests.
+**Out of scope**: importing solo characters, sending goods by post to an offline player, player guilds of their own, zones across processes (S4).
+
+## Critics
+Greenlight panel, 2026-12-19: **sim 4 GREENLIGHT · editor 4 GREENLIGHT (light rework) · newcomer 3 REWORK**, average
+3.7, no REJECT. Every must-have and fix is folded into the sections above:
+- **sim** (must-have: mixed parties pay at least as well as soloing): adventurers count at half weight in `share` and
+  one player keeps today's rule (§3); a party line and reactions on personal drops (§3); Exchange gold taxed at the
+  book's rate, faucets per head in `/status` and the diag (§3, §4.3, S3.4); the away-fills toast (§3); players' own
+  chat budget, one exempt adventurer reply (§4.4, S3.9); the absent remembered for 24 h (§5).
+- **editor** (must-have: split S3.1): S3.1a / S3.1b and S3.13a / S3.13b (§8, 17 tickets); the Exchange as a handclasp
+  that leaves a deed and draws onlookers, the wager's "muster purse" (§4.3, §4.6); Report for the Producer only (§7);
+  the faucet check with 1, 2, 4 actors (§3, S3.14); mailbox cap 200 per ref (§3); no solo import (§9).
+- **newcomer** (must-have: a first-join section): §4.0 (inviter on the start picker, arrival toast for the inviter,
+  "Find your friend", ambient lines muted until the first goal); plates with their own shape and a knot legend, a
+  bottom-sheet card with 44 px buttons in a set order (§4.1); population2's party UI rules carried over (§4.2); the
+  Exchange's two columns, countdown, greyed button and named cancel reasons (§4.3); chat tabs, density, highlighted
+  player lines, scope chip, "Slow down" (§4.4, in S3.9's done and S3.13b).
