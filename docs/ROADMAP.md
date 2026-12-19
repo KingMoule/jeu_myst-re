@@ -175,13 +175,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     unchanged (chunk goldens re-pinned for nodes and pieces). Left: real hub buildings (villages have 0-2 house blocks,
     most services stand as yard props), guards at the guarded crossings, unique places and pockets (R1.9), camps' kinds
     by family in camps.ts on the big world (R1.5).
-  - [x] R1.4 vNEXT — `BigWorld` (`game/realm/bigworld.ts`, WorldLike in full; `buildRealmWorld(realm2Realm())` once the
-    module is imported, so the solo bundle never carries it): chunk store (`chunkstore.ts`: bit-packed records 9.3 kB
-    a chunk asleep, max 17 kB awake with live nodes and portals; LRU byte budget, awake set, lazy, boot `warmUp` 7.4 s
-    for all 1,024 chunks with portals, progress log); hierarchical paths (`pathfind.ts`: L0 tiles, L1 portals with
-    lookahead refinement, L2 open roads, lazy `planPath`); unwoven lands masked (not walkable, roads closed) and
-    re-opened by `weave`. 1,000 queries in 7x7 windows: same reachability as A*, cost max 1.047x, L1 p95 ~1 ms; L2
-    p95 0.02 ms. `scripts/realm2warm.ts`. Left: server wiring (S2), spawners (R1.3), a per-tick path budget (R2).
+  - [x] R1.4 vNEXT — `BigWorld` (`game/realm/bigworld.ts`, WorldLike in full, R1.3's spawners and content included;
+    `buildRealmWorld(realm2Realm())` once the module is imported, so the solo bundle never carries it): chunk store
+    (`chunkstore.ts`: bit-packed records, 9.7 kB a chunk, max 13 kB with portals; LRU byte budget, awake set, lazy,
+    boot `warmUp` 8.3 s for all 1,024 chunks with portals, progress log); hierarchical paths (`pathfind.ts`: L0 tiles,
+    L1 portals with lookahead refinement, L2 open roads, lazy `planPath`); unwoven lands masked (not walkable, roads
+    closed) and re-opened by `weave`. 1,000 queries in 7x7 windows: same reachability as A*, cost max 1.07x, L1 p95
+    ~1 ms; L2 p95 < 0.05 ms. `scripts/realm2warm.ts`. Left: server wiring (S2), a per-tick path budget (R2), lighter
+    live state in the densest awake chunks (up to ~30 kB with 130 nodes and 80 spawners live).
 - [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
   elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
   (This item fell out of the ROADMAP in v0.172.1's R1.1 rewrite; restored with land C.)

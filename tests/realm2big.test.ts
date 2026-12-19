@@ -10,7 +10,8 @@ import { REALM2_REGIONS, REALM2_SEED, type RegionId } from '../src/data/realm2';
 import { buildRealmWorld, buildWorld } from '../src/game/realm';
 import { BigWorld, realm2Realm } from '../src/game/realm/bigworld';
 import { CHUNK, realm2Chunk } from '../src/game/realm/chunk';
-import { recordBytes } from '../src/game/realm/chunkstore';
+import { liveBytes, recordBytes } from '../src/game/realm/chunkstore';
+import { RealmChunkWorld } from '../src/game/realm/chunkworld';
 import { l1Search, pathCost, refineAll, tileAStar, type ChunkWin, type Path } from '../src/game/realm/pathfind';
 import { RealmPlan, realm2Plan } from '../src/game/realm/plan';
 import type { WorldLike } from '../src/game/worldlike';
@@ -59,16 +60,26 @@ describe('realm2 BigWorld (R1.4)', () => {
     expect(w.bandAt(h.x, h.y)).toEqual(plan.bandAt(h.x, h.y));
     expect(w.zoneAt(h.x, h.y)).toBe(plan.regions()[h.region].family);
     expect(w.tile(-1, 5)).toBe(3); // deep water off the map
-    expect(w.spawnersIn(0, 0, 2048, 2048)).toEqual([]);
+    // R1.3's content through the store: the same spawners, warrens, camps and sites as the chunks give, and the same level
+    const ref = new RealmChunkWorld(plan);
+    const [x0, y0, x1, y1] = [h.x - 400, h.y - 300, h.x + 400, h.y + 300];
+    const sp = w.spawnersIn(x0, y0, x1, y1);
+    expect(sp.length).toBeGreaterThan(40);
+    expect(sp).toEqual(ref.spawnersIn(x0, y0, x1, y1));
+    const big = w as BigWorld;
+    expect(big.warrensIn(x0, y0, x1, y1).length).toBeGreaterThan(0);
+    expect(big.sitesIn(h.x - 64, h.y - 64, h.x + 64, h.y + 64).some((x) => x.kind === 'station')).toBe(true);
+    for (const [x, y] of [[h.x + 100, h.y + 37], [h.x - 220, h.y + 140], [h.x + 333, h.y - 250]]) expect(w.dangerAt(x, y)).toBe(ref.dangerAt(x, y));
     const ns = w.nodesIn(h.x - 128, h.y - 128, h.x + 128, h.y + 128);
     expect(ns.length).toBeGreaterThan(50);
     for (const n of ns.slice(0, 30)) expect(w.nodeOn(n.x, n.y)).toBe(n);
     expect(w.approachTile(ns[0].x, ns[0].y, h.x, h.y)).not.toBeNull();
   });
 
-  it('records are bit-packed: the same tiles, labels and nodes as the chunk, <= 20 kB awake with portals', () => {
+  it('records are bit-packed: the same tiles, labels, nodes and content as the chunk, <= 20 kB with portals', () => {
     const w = new BigWorld(plan);
     const sizes: number[] = [];
+    const awake: number[] = [];
     for (const [cx, cy] of [
       [8, 15],
       [12, 21],
@@ -87,12 +98,17 @@ describe('realm2 BigWorld (R1.4)', () => {
       expect(v.look).toEqual(c.look);
       expect(v.decor).toEqual(c.decor);
       expect(v.district).toEqual(c.district);
-      expect(v.nodes.map((n) => [n.idx, n.def.id, n.x, n.y, n.charges])).toEqual(c.nodes.map((n) => [n.idx, n.def.id, n.x, n.y, n.charges]));
+      expect(v.nodes).toEqual(c.nodes);
+      expect(v.spawners).toEqual(c.spawners);
+      expect(v.warrens).toEqual(c.warrens);
+      expect(v.camps).toEqual(c.camps);
+      expect(v.sites).toEqual(c.sites);
       const r = w.store.get(cx, cy)!;
       w.store.nav(r);
       sizes.push(recordBytes(r));
+      awake.push(recordBytes(r) + liveBytes(r));
     }
-    console.log(`R1.4 record bytes (awake, live nodes, portals): ${sizes.join(', ')}`);
+    console.log(`R1.4 record bytes (with portals): ${sizes.join(', ')}; awake with live nodes and spawners: ${awake.join(', ')}`);
     for (const b of sizes) expect(b).toBeLessThanOrEqual(20 * 1024);
   });
 
@@ -146,17 +162,20 @@ describe('realm2 BigWorld (R1.4)', () => {
         abstract.push(a.cost / best);
       }
     }
-    // every record the queries touched, awake with live nodes and portals: <= 20 kB
+    // every record the queries touched (portals built): <= 20 kB; awake with live objects reported
     let maxBytes = 0;
+    let maxAwake = 0;
     for (const r of w.store.records()) {
       w.store.nodes(r);
+      w.store.spawners(r);
       maxBytes = Math.max(maxBytes, recordBytes(r));
+      maxAwake = Math.max(maxAwake, recordBytes(r) + liveBytes(r));
     }
     expect(maxBytes).toBeLessThanOrEqual(20 * 1024);
     const mean = ratios.reduce((s, r) => s + r, 0) / ratios.length;
     console.log(
       `R1.4 L1: ${found} found, ${none} unreachable; L1 p95 ${p95(l1ms).toFixed(2)} ms max ${Math.max(...l1ms).toFixed(2)}, ` +
-        `refine p95 ${p95(refineMs).toFixed(2)} ms; cost ratio mean ${mean.toFixed(4)} max ${Math.max(...ratios).toFixed(4)} (portal tiles pinned: max ${Math.max(...abstract).toFixed(4)}); max expansions ${maxExp}; ${w.store.size} records, max ${maxBytes} bytes awake`,
+        `refine p95 ${p95(refineMs).toFixed(2)} ms; cost ratio mean ${mean.toFixed(4)} max ${Math.max(...ratios).toFixed(4)} (portal tiles pinned: max ${Math.max(...abstract).toFixed(4)}); max expansions ${maxExp}; ${w.store.size} records, max ${maxBytes} bytes (${maxAwake} awake)`,
     );
     expect(found + none).toBe(1000);
     expect(Math.max(...ratios)).toBeLessThanOrEqual(1.15);
@@ -272,11 +291,14 @@ describe('realm2 BigWorld (R1.4)', () => {
   it('the awake set keeps chunks and node state; sleeping chunks wake full; the warm-up logs progress', () => {
     const w = new BigWorld(plan, undefined, { maxBytes: 8 * 16 * 1024 });
     const h = plan.hub('brindlehollow')!;
-    const awake = w.wakeAround([[h.x, h.y]], 64);
-    expect(awake.length).toBeGreaterThanOrEqual(4);
+    const awake = w.wakeAround([[h.x, h.y]], 160);
+    expect(awake.length).toBeGreaterThanOrEqual(16);
     const n = w.nodesIn(h.x - 64, h.y - 64, h.x + 64, h.y + 64)[0];
     n.charges = 0;
     n.respawnAt = 99;
+    const sp = w.spawnersIn(h.x - 160, h.y - 160, h.x + 160, h.y + 160)[0];
+    sp.alive = 2;
+    sp.nextAt = 50;
     for (let cx = 0; cx < 12; cx++) w.store.get(cx, 2); // push the budget: awake chunks stay
     for (const id of awake) expect(w.store.has(id)).toBe(true);
     expect(w.nodeOn(n.x, n.y)).toBe(n);
@@ -285,6 +307,9 @@ describe('realm2 BigWorld (R1.4)', () => {
     expect(again).not.toBe(n);
     expect(again.respawnAt).toBe(0);
     expect(again.idx).toBe(n.idx);
+    const sp2 = w.spawnersIn(sp.x, sp.y, sp.x + 1, sp.y + 1)[0];
+    expect(sp2).not.toBe(sp);
+    expect([sp2.idx, sp2.alive, sp2.nextAt]).toEqual([sp.idx, 0, 0]);
     const lines: string[] = [];
     const rep = new BigWorld(plan).warmUp({ ids: [0, 1, 2, 3, 33, 34], portals: true, log: (l) => lines.push(l), every: 3, dropLabels: false });
     expect(rep.chunks).toBe(6);

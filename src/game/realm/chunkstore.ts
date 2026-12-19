@@ -2,20 +2,22 @@
 // generation chunk (chunk.ts `realm2Chunk`) lives here as a bit-packed record, made lazily on first ask:
 //  - tile kind and decor in one byte, look and the solid bit in another, the district labels through a palette (0, 1,
 //    2, 4 or 8 bits a tile: most chunks hold one or two districts), a walk bitset under the realm's runtime mask, nodes
-//    packed in 4 bytes each, and the pathfinding portals once a path asks for them (pathfind.ts): 9.3 kB a chunk
-//    asleep on average (max 11.8), 12.1 kB awake with live nodes (max 17.0; budget 20 kB; scripts/realm2warm.ts);
+//    packed in 4 bytes and spawners in 8 (R1.3's content; its few warrens, camps and sites kept as they are), and the
+//    pathfinding portals once a path asks for them (pathfind.ts). Record sizes: scripts/realm2warm.ts (budget 20 kB);
 //  - a byte budget (the client's LRU; the server keeps every chunk, ~13 MB) evicts the least recently used records
 //    that are not awake; an evicted chunk is made again on its next ask, byte for byte the same (the chunk is pure);
 //  - the **awake set** (the interest set: chunks near players and full-detail adventurers) is never evicted. Node
-//    runtime state (charges, respawn, users) lives only while a record holds live node objects: `sleep` drops them, so
-//    a chunk wakes full (map2 §9);
+//    and spawner runtime state (charges, respawn, users; alive, nextAt) lives only while a record holds live objects:
+//    `sleep` drops them, so a chunk wakes full (map2 §9);
 //  - the **runtime mask** (map2 §2.7): a tile of an unwoven land is not walkable (the haze turns walkers back, and no
 //    path goes through an unwoven land's threshold). Records rebuild their walk bits lazily when the woven set changes.
 //  - `warmUp`: the optional boot warm-up (labels, records, portals), with a progress log, for the server.
 // Exact maths only (tests/realm2big.test.ts scans this file).
 import { NODE_DEFS } from '../../data/items';
-import { T, type GatherNode } from '../world';
+import { MONSTERS, REALM2_MONSTERS } from '../../data/monsters';
+import { T, type GatherNode, type Warren } from '../world';
 import { CHUNK, DECOR_KINDS, LOOKS, chunkLabels, clearChunkLabels, realm2Chunk } from './chunk';
+import type { RealmCamp, RealmSite, RealmSpawner, SpawnerKind } from './content';
 import type { RealmPlan } from './plan';
 
 const CC = CHUNK * CHUNK;
@@ -25,9 +27,20 @@ export const CN = 32;
 if (LOOKS.length > 32 || DECOR_KINDS.length > 16) throw new Error('chunk record packing: looks <= 32, decor kinds <= 16');
 if (NODE_DEFS.length > 255) throw new Error('chunk record packing: node defs <= 255');
 const DEF_INDEX = new Map(NODE_DEFS.map((d, i) => [d.id, i]));
+/** Every monster kind a spawner can hold (solo's and the server realm's), by index. */
+const MON_LIST = [...MONSTERS, ...REALM2_MONSTERS];
+if (MON_LIST.length > 65535) throw new Error('chunk record packing: monster kinds <= 65535');
+const MON_INDEX = new Map(MON_LIST.map((d, i) => [d.id, i]));
+const SPAWN_KINDS: readonly SpawnerKind[] = ['common', 'signature', 'nest', 'hurler', 'elite'];
 
 /** Estimated bytes of one live GatherNode object (V8: header, 7 fields, no out-of-line storage). */
 export const NODE_OBJ_BYTES = 72;
+/** Estimated bytes of one live spawner object (11 fields). */
+export const SPAWNER_OBJ_BYTES = 104;
+/** Estimated bytes of the content kept as objects: a warren, a camp, a site (plus 40 a piece). */
+const WARREN_BYTES = 56;
+const CAMP_BYTES = 72;
+const SITE_BYTES = 200;
 
 /** The pathfinding data of one chunk (pathfind.ts builds it): its portals and the costs between them. */
 export interface ChunkNav {
@@ -64,6 +77,14 @@ export interface ChunkRecord {
   readonly nodePack: Uint8Array;
   /** Live nodes (runtime state) while held; null when asleep (made full on the next node query). */
   nodes: GatherNode[] | null;
+  /** Spawners: kind index (2 bytes), local x, local y, level, max, region, spawner kind (8 bytes each; ids `id * 256 + n`). */
+  readonly spawnPack: Uint8Array;
+  /** Live spawners (runtime state) while held; null when asleep. */
+  spawners: RealmSpawner[] | null;
+  /** R1.3's warrens, camps and sites, as the chunk made them (a few a chunk, no runtime state). */
+  readonly warrens: Warren[];
+  readonly camps: RealmCamp[];
+  readonly sites: RealmSite[];
   nav: ChunkNav | null;
   /** Last use (the LRU clock). */
   stamp: number;
@@ -73,12 +94,18 @@ export interface ChunkRecord {
 const BLOCK = new Uint8Array(16);
 BLOCK[T.WATER] = BLOCK[T.DEEP] = BLOCK[T.WALL] = BLOCK[T.LAVA] = 1;
 
-/** Bytes a record holds now (typed arrays, packed and live nodes, portals). */
+/** Bytes of a chunk's record: packed tiles, labels, walk bits, nodes and spawners, the content objects, portals. */
 export function recordBytes(r: ChunkRecord): number {
-  let b = r.td.byteLength + r.ls.byteLength + r.dpal.byteLength + r.dk.byteLength + r.walk.byteLength + r.nodePack.byteLength;
-  if (r.nodes) b += r.nodes.length * NODE_OBJ_BYTES;
+  let b = r.td.byteLength + r.ls.byteLength + r.dpal.byteLength + r.dk.byteLength + r.walk.byteLength + r.nodePack.byteLength + r.spawnPack.byteLength;
+  b += r.warrens.length * WARREN_BYTES + r.camps.length * CAMP_BYTES;
+  for (const s of r.sites) b += SITE_BYTES + (s.pieces?.length ?? 0) * 40;
   if (r.nav) b += r.nav.tile.byteLength + r.nav.side.byteLength + r.nav.dist.byteLength;
-  return b + 96; // the record object and its fields
+  return b + 128; // the record object and its fields
+}
+
+/** Bytes of a record's live objects (the runtime state of an awake chunk): nodes and spawners. */
+export function liveBytes(r: ChunkRecord): number {
+  return (r.nodes ? r.nodes.length * NODE_OBJ_BYTES : 0) + (r.spawners ? r.spawners.length * SPAWNER_OBJ_BYTES : 0);
 }
 
 export interface WarmUpOptions {
@@ -215,11 +242,30 @@ export class ChunkStore {
     const dk = new Uint8Array((CC * dbits) / 8);
     if (dbits) for (let k = 0; k < CC; k++) dk[(k * dbits) >> 3] |= slot[district[k]] << ((k * dbits) & 7);
     const nodePack = new Uint8Array(c.nodes.length * 4);
+    if (c.nodes.length > 256 || c.spawners.length > 256) throw new Error(`chunk ${cx},${cy}: over 256 nodes or spawners`);
     c.nodes.forEach((n, i) => {
-      nodePack[i * 4] = DEF_INDEX.get(n.def.id)!;
+      const d = DEF_INDEX.get(n.def.id);
+      if (d === undefined || n.charges > 255) throw new Error(`chunk record packing: node ${n.def.id}`);
+      nodePack[i * 4] = d;
       nodePack[i * 4 + 1] = n.x - cx * CHUNK;
       nodePack[i * 4 + 2] = n.y - cy * CHUNK;
       nodePack[i * 4 + 3] = n.charges;
+    });
+    const spawnPack = new Uint8Array(c.spawners.length * 8);
+    c.spawners.forEach((s, i) => {
+      const m = MON_INDEX.get(s.def.id);
+      const kind = SPAWN_KINDS.indexOf(s.kind);
+      if (m === undefined || kind < 0 || s.level > 255 || s.max > 255 || s.region < 0 || s.region > 255 || s.alive || s.nextAt || (s.key !== undefined && s.key !== s.def.id) || (kind === 4) !== (s.key !== undefined))
+        throw new Error(`chunk record packing: spawner ${s.idx}`);
+      const o = i * 8;
+      spawnPack[o] = m & 255;
+      spawnPack[o + 1] = m >> 8;
+      spawnPack[o + 2] = s.x - cx * CHUNK;
+      spawnPack[o + 3] = s.y - cy * CHUNK;
+      spawnPack[o + 4] = s.level;
+      spawnPack[o + 5] = s.max;
+      spawnPack[o + 6] = s.region;
+      spawnPack[o + 7] = kind;
     });
     const r: ChunkRecord = {
       id,
@@ -235,6 +281,11 @@ export class ChunkStore {
       maskSig: 0,
       nodePack,
       nodes: null,
+      spawnPack,
+      spawners: null,
+      warrens: c.warrens,
+      camps: c.camps,
+      sites: c.sites,
       nav: null,
       stamp: 0,
     };
@@ -259,7 +310,7 @@ export class ChunkStore {
   private evict(id: number): void {
     const r = this.recs.get(id);
     if (!r) return;
-    this.bytesNow -= recordBytes(r);
+    this.bytesNow -= recordBytes(r) + liveBytes(r);
     this.recs.delete(id);
     if (this.lastId === id) (this.lastId = -1), (this.last = null);
     this.evicted++;
@@ -301,12 +352,31 @@ export class ChunkStore {
     return [...this.awakeSet];
   }
 
-  /** Drop a chunk's live nodes (it wakes full on the next node query). */
+  /** Drop a chunk's live nodes and spawners (it wakes full on the next query). */
   sleep(id: number): void {
     const r = this.recs.get(id);
-    if (!r || !r.nodes) return;
-    this.bytesNow -= r.nodes.length * NODE_OBJ_BYTES;
+    if (!r) return;
+    this.bytesNow -= liveBytes(r);
     r.nodes = null;
+    r.spawners = null;
+  }
+
+  /** The chunk's live spawners, made full (none alive, none due) from the packed ones when it held none. */
+  spawners(r: ChunkRecord): RealmSpawner[] {
+    if (r.spawners) return r.spawners;
+    const out: RealmSpawner[] = [];
+    const p = r.spawnPack;
+    for (let i = 0; i * 8 < p.length; i++) {
+      const o = i * 8;
+      const def = MON_LIST[p[o] | (p[o + 1] << 8)];
+      const kind = SPAWN_KINDS[p[o + 7]];
+      const s: RealmSpawner = { idx: r.id * 256 + i, def, x: r.cx * CHUNK + p[o + 2], y: r.cy * CHUNK + p[o + 3], level: p[o + 4], max: p[o + 5], alive: 0, nextAt: 0, region: p[o + 6], kind };
+      if (kind === 'elite') s.key = def.id;
+      out.push(s);
+    }
+    r.spawners = out;
+    if (this.recs.get(r.id) === r) this.bytesNow += out.length * SPAWNER_OBJ_BYTES;
+    return out;
   }
 
   // ------------------------------------------------------------------ nodes

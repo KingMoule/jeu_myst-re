@@ -3,15 +3,17 @@
 // of unwoven lands); paths are hierarchical (pathfind.ts: L0 tiles for short trips, L1 chunk portals in a window,
 // L2 the plan's open roads for long trips), refined lazily leg by leg (`planPath`) or all at once (`findPath`).
 // `buildRealmWorld(realm2Realm())` (realm.ts) builds one once this module is imported (the server and the dev harness
-// import it; the solo browser bundle never does). Spawners come with R1.3's chunk content (empty until then).
+// import it; the solo browser bundle never does). Nodes and spawners (R1.3's chunk content) come from the store,
+// their runtime state held while their chunk is awake.
 // Exact maths only (tests/realm2big.test.ts scans this file).
 import { REALM2_SEED, type RegionId } from '../../data/realm2';
 import { ZONES } from '../../data/monsters';
 import { registerRealmWorld, type RealmConfig, type RealmPop } from '../realm';
-import { T, type GatherNode, type Spawner } from '../world';
+import { T, type GatherNode, type Warren } from '../world';
 import type { Band, WorldLike } from '../worldlike';
 import { CHUNK, LOOKS, type RealmChunk } from './chunk';
-import { CN, ChunkStore, recDistrict, recNodeIndex, recWalk, type WarmUpOptions, type WarmUpReport } from './chunkstore';
+import { realm2LevelAt, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
+import { CN, ChunkStore, recDistrict, recNodeIndex, recWalk, type ChunkRecord, type WarmUpOptions, type WarmUpReport } from './chunkstore';
 import { RealmPlan, NO_BAND, REALM2_GEN_VERSION } from './plan';
 import { RoadNet, buildNav, chunkWindow, l1Pieces, l1Search, octile, refineAll, tileAStar, type AbstractPath, type Path, type Rect, type RoadRoute } from './pathfind';
 
@@ -159,7 +161,7 @@ export class BigWorld implements WorldLike {
       look[k] = r.ls[k] & 31;
       solid[k] = r.ls[k] >> 7;
     }
-    return { cx, cy, id: r.id, tiles, solid, look, decor, district, nodes: this.store.nodes(r) };
+    return { cx, cy, id: r.id, tiles, solid, look, decor, district, nodes: this.store.nodes(r), spawners: this.store.spawners(r), warrens: r.warrens, camps: r.camps, sites: r.sites };
   }
 
   /** The look (index into chunk.ts LOOKS) of a tile; -1 off the map. */
@@ -225,10 +227,10 @@ export class BigWorld implements WorldLike {
     return this.plan.safeAt(x, y);
   }
 
-  /** The middle of the district's band (TODO(R1.3): a level rising through the district along its roads). */
+  /** The level the ground has in its district's band (R1.3: the level the spawners there take, content.ts). */
   dangerAt(x: number, y: number): number {
     const b = this.bandAt(x, y);
-    return Math.floor((b[0] + b[1]) / 2);
+    return realm2LevelAt(this.seed, b[0], b[1], Math.floor(x), Math.floor(y));
   }
 
   // ------------------------------------------------------------------ WorldLike: paths
@@ -396,18 +398,45 @@ export class BigWorld implements WorldLike {
 
   nodesIn(x0: number, y0: number, x1: number, y1: number): GatherNode[] {
     const out: GatherNode[] = [];
+    for (const r of this.recordsIn(x0, y0, x1, y1)) for (const n of this.store.nodes(r)) if (n.x >= x0 && n.x < x1 && n.y >= y0 && n.y < y1) out.push(n);
+    return out;
+  }
+
+  /** R1.3's spawners (family kinds, signature monsters, nests, hurlers, regional elites) in a rect, live while awake. */
+  spawnersIn(x0: number, y0: number, x1: number, y1: number): RealmSpawner[] {
+    const out: RealmSpawner[] = [];
+    for (const r of this.recordsIn(x0, y0, x1, y1)) for (const sp of this.store.spawners(r)) if (sp.x >= x0 && sp.x < x1 && sp.y >= y0 && sp.y < y1) out.push(sp);
+    return out;
+  }
+
+  /** R1.3's warrens, camps and sites in a rect. */
+  warrensIn(x0: number, y0: number, x1: number, y1: number): Warren[] {
+    return this.contentIn(x0, y0, x1, y1, (r) => r.warrens);
+  }
+
+  campsIn(x0: number, y0: number, x1: number, y1: number): RealmCamp[] {
+    return this.contentIn(x0, y0, x1, y1, (r) => r.camps);
+  }
+
+  sitesIn(x0: number, y0: number, x1: number, y1: number): RealmSite[] {
+    return this.contentIn(x0, y0, x1, y1, (r) => r.sites);
+  }
+
+  private contentIn<E extends { x: number; y: number }>(x0: number, y0: number, x1: number, y1: number, list: (r: ChunkRecord) => readonly E[]): E[] {
+    const out: E[] = [];
+    for (const r of this.recordsIn(x0, y0, x1, y1)) for (const e of list(r)) if (e.x >= x0 && e.x < x1 && e.y >= y0 && e.y < y1) out.push(e);
+    return out;
+  }
+
+  /** The records of the chunks a rect touches, row by row. */
+  private recordsIn(x0: number, y0: number, x1: number, y1: number): ChunkRecord[] {
+    const out: ChunkRecord[] = [];
     const c0 = Math.max(0, Math.floor(x0 / CHUNK));
     const c1 = Math.min(CN - 1, Math.floor((x1 - 1) / CHUNK));
     const d0 = Math.max(0, Math.floor(y0 / CHUNK));
     const d1 = Math.min(CN - 1, Math.floor((y1 - 1) / CHUNK));
-    for (let cy = d0; cy <= d1; cy++)
-      for (let cx = c0; cx <= c1; cx++) for (const n of this.store.nodes(this.store.get(cx, cy)!)) if (n.x >= x0 && n.x < x1 && n.y >= y0 && n.y < y1) out.push(n);
+    for (let cy = d0; cy <= d1; cy++) for (let cx = c0; cx <= c1; cx++) out.push(this.store.get(cx, cy)!);
     return out;
-  }
-
-  /** TODO(R1.3): spawners by family, band and region are chunk content of R1.3 (built in parallel). */
-  spawnersIn(_x0: number, _y0: number, _x1: number, _y1: number): Spawner[] {
-    return [];
   }
 }
 

@@ -2610,22 +2610,26 @@
   content. Simhash unchanged (ce08a424).
 ## vNEXT — 2026-12-19 — Realm 2.0 R1.4: BigWorld and hierarchical pathfinding (engine-programmer)
 - `src/game/realm/chunkstore.ts` `ChunkStore`: every gen chunk as a bit-packed record, made lazily: tile + decor in a
-  byte, look + solid in a byte, district labels through a palette (0/1/2/4/8 bits a tile), a walk bitset under the
-  runtime mask, nodes in 4 bytes (live `GatherNode`s only while held: `sleep` drops them, a chunk wakes full), portals
-  once a path asks. All 1,024 chunks: 9.3 MB, 9.3 kB a chunk (max 11.8) asleep, 12.1 kB (max 17.0) awake; budget 20.
-  LRU byte budget for the client (evicted chunks come back byte for byte), awake set never evicted, `warmUp` for the
-  server boot: 7.4 s for every chunk with portals (labels then dropped), a progress line every 128 chunks.
+  byte, look + solid in a byte (R1.3's solid pieces included), district labels through a palette (0/1/2/4/8 bits a
+  tile), a walk bitset under the runtime mask, nodes in 4 bytes and spawners in 8 (live objects only while held:
+  `sleep` drops them, a chunk wakes full), R1.3's few warrens, camps and sites as made, portals once a path asks.
+  All 1,024 chunks with portals: 9.7 MB, 9.7 kB a chunk, max 13.0 (budget 20). Awake with every node and spawner live:
+  mean 14.1 kB, p95 26.7, max 29.6 (the densest chunks hold ~130 nodes and ~80 spawners). LRU byte budget for the
+  client (evicted chunks come back byte for byte), awake set never evicted, `warmUp` for the server boot: 8.3 s for
+  every chunk with portals (labels then dropped), a progress line every 128 chunks.
 - `src/game/realm/pathfind.ts`: L0 typed-array A* (World.findPath's rules); L1 portals per shared edge (crossings
   grouped by connected part and <= 16 tiles, exact in-chunk costs in 1/16 tiles, ~18 portals a chunk, ~3 ms to build),
   A* over a chunk window with start and goal Dijkstras; refinement chunk by chunk with one chunk of lookahead (the
-  crossing is no longer pinned to the portal tile: max cost 1.19x -> 1.047x); L2 Dijkstra on the plan's open roads.
-- `src/game/realm/bigworld.ts` `BigWorld` (WorldLike in full; spawners empty until R1.3): `findPath` = L0 for short
-  trips, L1 within ~7x7 chunks, L2 roads beyond; `planPath` refines lazily piece by piece; `findPathLocal` (monsters);
-  `weave`/`build` re-mask; `wakeAround`, `chunkView`. Unwoven lands: tiles not walkable, roads closed (map2 §2.7).
-  `realm.ts`: `buildRealmWorld(cfg)` with a builder registry (`buildWorld` stays solo), so the client bundle is unchanged.
+  crossing is no longer pinned to the portal tile: max cost 1.26x -> 1.07x); L2 Dijkstra on the plan's open roads.
+- `src/game/realm/bigworld.ts` `BigWorld` (WorldLike in full): `findPath` = L0 for short trips, L1 within ~7x7 chunks,
+  L2 roads beyond; `planPath` refines lazily piece by piece; `findPathLocal` (monsters); `spawnersIn` (R1.3's, live
+  from the store), `warrensIn`, `campsIn`, `sitesIn`, `dangerAt` = R1.3's level; `weave`/`build` re-mask;
+  `wakeAround`, `chunkView`. Unwoven lands: tiles not walkable, roads closed (map2 §2.7). `realm.ts`:
+  `buildRealmWorld(cfg)` with a builder registry (`buildWorld` stays solo), so the client bundle is unchanged.
 - `tests/realm2big.test.ts` (8): 1,000 random queries in four 7x7 windows (capital, crossings, Cinder Notch, causeway)
-  vs plain A* on the same window: same reachability (816 found, 184 unreachable), cost mean 1.002x, max 1.047x, L1
-  p95 ~1 ms (max expansions ~520), refinement p95 ~1.9 ms; L2 for 56 hub pairs p95 0.02 ms, capital -> Gullwick
-  refined into a legal 1,509-tile walk; 6 thresholds closed then opened by weaving; records <= 20 kB; the same paths in
-  any generation order and under a tight byte budget; exact maths. `scripts/realm2warm.ts` prints the boot warm-up.
-  Simhash unchanged (ce08a424...).
+  vs plain A* on the same window: same reachability (810 found, 190 unreachable), cost mean 1.002x, max 1.066x, L1
+  p95 ~1 ms (max expansions ~540), refinement p95 ~1.9 ms; L2 for 56 hub pairs p95 < 0.05 ms, capital -> Gullwick
+  refined into a legal 1,508-tile walk; 6 thresholds closed then opened by weaving; records = chunks (tiles, labels,
+  nodes, spawners, content) and <= 20 kB; spawners and danger equal RealmChunkWorld's; the same paths in any
+  generation order and under a tight byte budget; exact maths. `scripts/realm2warm.ts` prints the boot warm-up.
+  Simhash unchanged.
