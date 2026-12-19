@@ -61,8 +61,8 @@ const FIGHTERS = new Set(['grinder', 'hunter', 'casual']);
 
 const playerCl = (g: Game) => g.level('combat');
 /**
- * In a group that is not the player's (Party 2.0: the player's own partymates may come down the Stair with them and
- * stay partymates below; TODO(N3): they come down as companions without being asked).
+ * In a group that is not the player's (Party 2.0: the player's own partymates come down the Stair with them as
+ * companions without being asked, see `partyCompanions`, and stay partymates below).
  */
 const otherParty = (g: Game, a: AgentState) => {
   const p = g.sim.parties?.partyOf(a.id);
@@ -187,12 +187,35 @@ function park(g: Game, a: AgentState) {
   if (a.toggleAt < g.now + 30) a.toggleAt = g.now + 30;
 }
 
-/** Called by enterDelve: everyone who said yes comes down with the player. */
+/** Partymates come down this close to the player (N3). */
+export const MATE_REACH = 20;
+/**
+ * The player's partymates who come down the Stair as companions (N3): online, standing, close by, not walking back
+ * from a fall, in party order, filling the spots invites left (ALLY_MAX in all).
+ */
+export function partyCompanions(g: Game, taken: AgentState[], at: { x: number; y: number }): AgentState[] {
+  const P = g.sim.parties;
+  const p = P?.playerParty;
+  if (!p) return [];
+  const out: AgentState[] = [];
+  for (const id of p.members) {
+    if (taken.length + out.length >= ALLY_MAX) break;
+    if (id === 'player' || taken.some((a) => a.id === id)) continue;
+    const a = g.sim.byId(id);
+    if (!a || !a.online || !(a.hp > 0) || P.isWalkingBack(id) || dist(a.x, a.y, at.x, at.y) > MATE_REACH) continue;
+    out.push(a);
+  }
+  return out;
+}
+
+/** Called by enterDelve: everyone who said yes comes down with the player, and partymates close by. */
 export function alliesJoin(g: Game, run: DelveRun) {
-  const list = invitedAllies(g).filter((a) => a.task.kind !== 'rift' && !otherParty(g, a));
+  const asked = invitedAllies(g).filter((a) => a.task.kind !== 'rift' && !otherParty(g, a));
+  // the player already stands on the floor: partymates are measured from the Stair's entrance up top
+  const [ex, ey] = delveEntrance(run.over.world);
+  const list = [...asked, ...partyCompanions(g, asked, { x: ex + 0.5, y: ey + 0.5 })];
   invited.set(g, []);
   if (!list.length) return;
-  const [ex, ey] = delveEntrance(run.over.world);
   run.allies = list.map((a) => {
     const maxHp = g.sim.stats(a)?.maxHp ?? 100;
     a.x = ex + 0.5;

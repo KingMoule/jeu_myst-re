@@ -2061,3 +2061,13 @@
   `signpostWays` and the caravans' `isRoad` go through it; the rest of the `World` uses carry `TODO(R1.x)`.
 - docs/design/r1-audit.md: the 124 `ZONES[`/`zoneAt` lines by meaning (family 23, band 19, region 64, ring 18) and
   their R1.x replacements. tests/realmconfig.test.ts (6, a golden world hash). Simhash unchanged.
+## v0.165.0 — 2026-12-19 — N3 parties in the field (owner request: parties that really work; gameplay-programmer + qa-tester)
+- A party the player leads takes up the player's activity (hunt, gathering, the Rift, the Hollow Stair, town): the
+  goal line says so and a partymate remarks on the change (throttled); near an active Rift the party joins it.
+- Partymates keep a loose formation on fixed slots (no rng) and keep long paths while they still end near the anchor;
+  a big jump of the player brings nearby partymates along (deaths and Stair trips excluded), landing on walkable slots.
+- Close partymates come down the Hollow Stair as companions without an invite (2 at most) and are still in the party
+  up top. A member whose session ends mid-fight finishes it (60 s at most) with a warning; a fallen partymate walks
+  back from town and rejoins (dropped after 300 s).
+- QA gate PASS after one fix: partymates left up top no longer path toward the player's Stair-floor coordinates.
+  Live simhash moved (formation slots, fight holds); nothing new saved. tests/party3.test.ts (7), party3qa.test.ts (2).

@@ -24,11 +24,36 @@ const HELP_REFS = new Set<string>(['rescue', 'aid', 'escort']);
  * `inviteAgent`, `askToJoin`, `kick`, `setLeader` and `leave` take refs and answer `{ ok, reason, code }`;
  * an adventurer joins by a real utility (level gap, task, bond, party size, session left) and says why not.
  * Adventurers also invite the player, only when it makes sense (close by, similar level, the player free to
- * fight). The first member leads. TODO(N3): the leader's goal drives everyone, formation, fast travel,
- * fight-then-leave; TODO(N4): rewards for the player, the party saved, partymate memory.
+ * fight). The first member leads.
+ *
+ * Party 2.0 in the field (N3): a party the player leads follows what the player is doing (`leadActivity`: a hunt, a
+ * gathering trip, the Rift, the Hollow Stair, a rest in town) and says so; partymates keep a loose formation around
+ * the anchor (fixed slots, no random jitter), catch up when the player jumps far in one step (fast travel), come down
+ * the Stair as companions (delveallies.ts `alliesJoin`), finish the fight before their session ends (`holdSession`,
+ * the hook in sim.ts) and, when they fall, walk back from town and rejoin. TODO(N4): rewards for the player, the party
+ * saved, partymate memory.
  */
 
 export type PartyGoal = 'rift' | 'elite' | 'hunt';
+/** What the player leading a party is doing (N3): the party's shared goal follows it. */
+export type LeadActivity = 'stair' | 'rift' | 'gather' | 'hunt' | 'town' | 'roam';
+/** N3 tuning. */
+export const FIELD_TUNE = {
+  /** The player counts as at the Rift this close to it. */
+  riftNear: 14,
+  /** A player jump longer than this in one tick (fast travel) takes the partymates along. */
+  jump: 24,
+  /** Partymates this close to where the player stood before the jump go with them. */
+  jumpTake: 20,
+  /** A member whose session ends mid-fight stays this long at most to finish it (seconds). */
+  fightHold: 60,
+  /** A fallen partymate rejoins once this close to the group again. */
+  rejoin: 8,
+  /** ...and gives up walking back after this long (seconds). */
+  walkBackFor: 300,
+};
+/** Loose formation around the anchor: one slot per adventurer member (tiles; behind and beside the anchor). */
+const SLOTS: [number, number][] = [[-1.6, 1.2], [1.6, 1.2], [0, 2.3], [-2.5, -0.3], [2.5, -0.3]];
 
 /**
  * Party roles (runtime only): picked from gear and skills whenever the roster changes.
@@ -99,6 +124,8 @@ export interface Party {
   need: PartyRole | null;
   seekAt: number;
   balanced: boolean;
+  /** N3: the player's activity last seen, for a party the player leads. */
+  lead?: LeadActivity;
 }
 
 export interface PartyInvite {
@@ -179,6 +206,8 @@ export interface PartyMemberView {
   near: boolean;
   /** Said they must go soon (their session is ending). */
   leaving: boolean;
+  /** Fell and is walking back to the group (N3). */
+  back?: boolean;
 }
 export interface PartyView {
   id: number;
@@ -239,6 +268,15 @@ const LINES = {
   inviteRole: ['{p}, we need a {role} and you look the part. Join us?', 'hey {p}, short a {role}. want in?', '{p}! You\'d make a fine {role}. We have a spot.'],
   balancedKill: ['Textbook. That\'s how a full group takes {mob}.', '{mob} down. Wall, mender, blades: it works.', 'Clean kill on {mob}. Good roles, everyone.'],
   taunt: ['Over here, {mob}!', 'Eyes on me, {mob}!', 'I\'ve got {mob}, back off it.'],
+  // N3: the shared goal follows the player's lead
+  leadGather: ['I will keep watch while you gather, {p}.', 'Go on, {p}, we have your back.', 'Gathering? Fine, I will guard.'],
+  leadHunt: ['On it, {p}!', 'Right behind you, {p}.', 'Let\'s get them.'],
+  leadRift: ['The Rift it is. Stay together!', 'Into the Rift with {p}!', 'Rift time. Watch the edges.'],
+  leadTown: ['Back to town. Good time to restock.', 'A breather in town, then.', 'Town stop. I\'ll wait for you, {p}.'],
+  walkBack: ['I fell. Walking back to you, {p}.', 'Down, but not out. Coming back, {p}.', 'Respawned. On my way back, wait for me.'],
+  back: ['Back with you, {p}.', 'Made it back. Where were we?', 'Caught up. Let\'s go again.'],
+  jumped: ['Right behind you, {p}.', 'Coming along, {p}!', 'Wait up, {p}, I\'m with you.'],
+  holdFight: ['One more fight and I am out.', 'Let me finish this one first.', 'Finishing this fight, then I have to go.'],
 };
 
 export class Parties {
@@ -258,6 +296,15 @@ export class Parties {
   private snubbed = new Map<string, number>();
   /** Members who announced their session is ending. */
   private warned = new Set<string>();
+  /** N3: fallen partymates of the player walking back (id -> when they fell). */
+  private fallen = new Map<string, number>();
+  /** N3: a member whose session ended mid-fight stays until this time at most. */
+  private holdBy = new Map<string, number>();
+  /** N3: where the player stood last tick (fast travel follow) and whether they were below or dead since. */
+  private lastPx = NaN;
+  private lastPy = NaN;
+  private lastDelve = false;
+  private playerFell = false;
 
   constructor(
     private g: Game,
@@ -265,6 +312,7 @@ export class Parties {
     private r: RNG,
   ) {
     g.on('death', () => {
+      this.playerFell = true;
       const p = this.partyOf('player');
       if (p) this.partyChat(p, this.leaderAgent(p), this.pick(LINES.down, { name: g.p.name, mob: 'the wilds' }));
     });
@@ -506,6 +554,7 @@ export class Parties {
     }
     const anchor = this.anchorOf(p);
     if (!anchor || anchor.ref === a.id) return 0; // the leader picks the hunting ground
+    if (anchor.ref === 'player' && this.g.delve) return 0; // the player's position is on the Stair's floor: nothing to walk to up here
     if (dist(a.x, a.y, anchor.x, anchor.y) > FOLLOW_DIST) {
       this.follow(a, rt, anchor);
       return 1;
@@ -531,17 +580,128 @@ export class Parties {
 
   private follow(a: AgentState, rt: Runtime, anchor: { x: number; y: number }) {
     const now = this.g.now;
-    if (rt.path.length && (this.followAt.get(a.id) ?? 0) > now) return;
+    if (rt.path.length) {
+      if ((this.followAt.get(a.id) ?? 0) > now) return;
+      // a long walk (back from town) keeps its path while it still ends near the anchor: no A* every second
+      const end = rt.path[rt.path.length - 1];
+      if (dist(end[0] + 0.5, end[1] + 0.5, anchor.x, anchor.y) < FOLLOW_DIST) return;
+    }
     this.followAt.set(a.id, now + 1.2);
-    const tx = Math.floor(anchor.x + this.r.range(-1.5, 1.5));
-    const ty = Math.floor(anchor.y + this.r.range(-1.5, 1.5));
+    const [tx, ty] = this.slotOf(a, anchor);
     if (!this.sim.walk(a, tx, ty)) this.sim.walk(a, Math.floor(anchor.x), Math.floor(anchor.y));
+  }
+
+  /** The tile of `a`'s formation slot around the anchor (N3: a loose formation, one slot per member). */
+  slotOf(a: AgentState, anchor: { x: number; y: number }): [number, number] {
+    const p = this.byMember.get(a.id);
+    let i = 0;
+    if (p) for (const id of p.members) {
+      if (id === a.id) break;
+      if (id !== 'player') i++;
+    }
+    const [dx, dy] = SLOTS[i % SLOTS.length];
+    const tx = Math.floor(anchor.x + dx);
+    const ty = Math.floor(anchor.y + dy);
+    return this.g.world.walkable(tx, ty) ? [tx, ty] : [Math.floor(anchor.x), Math.floor(anchor.y)];
+  }
+
+  // ------------------------------------------------------------ N3: the leader's activity, fast travel, sessions
+  /** What the player is doing, for a party they lead (the shared goal follows it). */
+  leadActivity(): LeadActivity {
+    const g = this.g;
+    if (g.delve) return 'stair';
+    const R = g.s.rift;
+    if (R.active && dist(g.p.x, g.p.y, R.x, R.y) < FIELD_TUNE.riftNear) return 'rift';
+    const act = g.action;
+    if (act?.type === 'gather') return 'gather';
+    if (act?.type === 'attack') return 'hunt';
+    if (g.world.safeAt(g.p.x, g.p.y)) return 'town';
+    return 'roam';
+  }
+
+  /** A player-led party takes up the player's activity: the Rift together, a word when the plan changes. */
+  private followLead(p: Party) {
+    const act = this.leadActivity();
+    const prev = p.lead;
+    p.lead = act;
+    if (act === 'rift') p.goal = 'rift';
+    else if (p.goal === 'rift') p.goal = 'hunt';
+    if (prev === undefined || prev === act || act === 'roam' || act === 'stair') return;
+    const lines = act === 'gather' ? LINES.leadGather : act === 'hunt' ? LINES.leadHunt : act === 'rift' ? LINES.leadRift : LINES.leadTown;
+    const near = this.agentsOf(p).find((a) => !this.fallen.has(a.id) && dist(a.x, a.y, this.g.p.x, this.g.p.y) < SHARE_RANGE);
+    if (near) this.partyChat(p, near, this.pick(lines, { p: this.g.p.name }), true);
+    this.g.emit('party');
+  }
+
+  /** The player jumped far in one step (fast travel): partymates who were with them come along. */
+  private jumpFollow() {
+    const g = this.g;
+    const px = g.p.x;
+    const py = g.p.y;
+    const ox = this.lastPx;
+    const oy = this.lastPy;
+    const delve = !!g.delve;
+    const fell = this.playerFell;
+    this.lastPx = px;
+    this.lastPy = py;
+    this.playerFell = false;
+    const wasDelve = this.lastDelve;
+    this.lastDelve = delve;
+    const p = this.playerParty;
+    if (!p || delve || wasDelve || fell || Number.isNaN(ox) || dist(px, py, ox, oy) < FIELD_TUNE.jump) return;
+    let first: AgentState | null = null;
+    for (const a of this.agentsOf(p)) {
+      if (!a.online || this.fallen.has(a.id) || dist(a.x, a.y, ox, oy) > FIELD_TUNE.jumpTake) continue;
+      const [tx, ty] = this.slotOf(a, g.p);
+      a.x = tx + 0.5;
+      a.y = ty + 0.5;
+      const rt = this.sim.rt.get(a.id);
+      if (rt) {
+        rt.path = [];
+        rt.target = null;
+      }
+      for (const m of g.monsters) if (m.target === a.id) m.target = null;
+      first ??= a;
+    }
+    if (first) this.partyChat(p, first, this.pick(LINES.jumped, { p: g.p.name }), true);
+  }
+
+  /**
+   * Session hook (sim.ts, when `a`'s session would end): a party member in the middle of a fight stays to finish it,
+   * for `FIELD_TUNE.fightHold` seconds at most, and says so. True: keep them online a little longer.
+   */
+  holdSession(a: AgentState): boolean {
+    const p = this.byMember.get(a.id);
+    if (!p || this.below(a.id)) return false;
+    const now = this.g.now;
+    let by = this.holdBy.get(a.id);
+    if (by === undefined) {
+      by = now + FIELD_TUNE.fightHold;
+      this.holdBy.set(a.id, by);
+    }
+    if (now >= by) return false;
+    const t = this.sim.rt.get(a.id)?.target;
+    let fighting = !!t && !t.dead && dist(t.x, t.y, a.x, a.y) < SHARE_RANGE;
+    if (!fighting) for (const m of this.g.monsters) if (!m.dead && m.target === a.id) { fighting = true; break; }
+    if (!fighting) return false;
+    if (!this.warned.has(a.id)) {
+      this.warned.add(a.id);
+      this.partyChat(p, a, this.pick(LINES.holdFight, {}));
+      if (p.members.includes('player')) this.g.emit('party');
+    }
+    return true;
+  }
+
+  /** The member is walking back to the group after a fall (N3). */
+  isWalkingBack(ref: Ref): boolean {
+    return this.fallen.has(ref);
   }
 
   // ------------------------------------------------------------ lifecycle
   update(dt: number) {
     const g = this.g;
     const now = g.now;
+    this.jumpFollow();
     for (const p of [...this.list]) this.maintain(p, dt);
     this.roleTick -= dt;
     if (this.roleTick <= 0) {
@@ -574,10 +734,23 @@ export class Parties {
         if (a && l) this.partyChat(p, l, this.pick(LINES.logoff, { name: a.name }));
         continue;
       }
-      // below the Hollow Stair with the player, a partymate stays one (TODO(N3): partymates go down as companions)
+      // below the Hollow Stair with the player (as a companion, delveallies.ts), a partymate stays one
       if (this.below(id)) continue;
-      // Party 2.0: a member whose session is ending says so before going (TODO(N3): a session hook in sim.ts lets
-      // them finish the fight first)
+      // a fallen partymate walking back rejoins near the group, or gives up after a while
+      const fell = this.fallen.get(id);
+      if (fell !== undefined) {
+        const anc = this.anchorOf(p);
+        if (anc && dist(a.x, a.y, anc.x, anc.y) < FIELD_TUNE.rejoin) {
+          this.fallen.delete(id);
+          this.partySay(p, a, LINES.back, { p: this.g.p.name });
+          this.g.emit('party');
+        } else if (now - fell > FIELD_TUNE.walkBackFor) {
+          this.removeMember(p, id, 'down');
+          continue;
+        }
+      }
+      // Party 2.0: a member whose session is ending says so before going (a session hook in sim.ts, `holdSession`,
+      // lets them finish the fight first)
       if (a.toggleAt - now < PARTY_TUNE.leaveWarn && !this.warned.has(id)) {
         this.warned.add(id);
         this.partySay(p, a, PARTY_LINES.leaveSoon, this.slots(p, id));
@@ -595,6 +768,7 @@ export class Parties {
     const led = p.members[0] === 'player';
     if (p.members.length < 2 || (!hasPlayer && now > p.until)) return this.disband(p, true);
     if (hasPlayer) p.until = Math.max(p.until, now + 60);
+    if (led) this.followLead(p);
     // keep everyone on the same plan
     const R = this.g.s.rift;
     const kind = p.goal === 'rift' && R.active ? 'rift' : 'fight';
@@ -768,6 +942,8 @@ export class Parties {
     p.members.splice(i, 1);
     this.byMember.delete(ref);
     this.warned.delete(ref);
+    this.fallen.delete(ref);
+    this.holdBy.delete(ref);
     if (ref !== 'player') this.followAt.delete(ref);
     p.roles.delete(ref);
     if (p.members.length >= 2 && this.list.includes(p)) this.assignRoles(p);
@@ -844,7 +1020,14 @@ export class Parties {
   onDeath(a: AgentState, by: string) {
     const p = this.partyOf(a.id);
     if (!p) return;
-    // TODO(N3): a fallen partymate of the player walks back and rejoins when the group is within reach
+    // a fallen partymate of the player walks back from town and rejoins when the group is within reach
+    if (p.members.includes('player') && p.members.length >= 2) {
+      this.fallen.set(a.id, this.g.now);
+      a.task = { kind: p.goal === 'rift' && this.g.s.rift.active ? 'rift' : 'fight', until: p.until };
+      this.partyChat(p, a, this.pick(LINES.walkBack, { p: this.g.p.name }));
+      this.g.emit('party');
+      return;
+    }
     this.removeMember(p, a.id, 'down');
     const l = this.leaderAgent(p);
     this.partyChat(p, l, this.pick(LINES.down, { name: a.name, mob: by }));
@@ -1032,8 +1215,16 @@ export class Parties {
   goalText(p: Party | null, from?: AgentState | null): string {
     const zone = (x: number, y: number) => this.placeOf({ x, y });
     if (!p) return from ? `Teaming up to hunt in ${zone(from.x, from.y)}` : 'Teaming up';
-    // TODO(N3): a player leader's goal follows their activity (hunt, gathering trip, the Stair, a rift)
-    if (p.members[0] === 'player') return 'Following your lead';
+    if (p.members[0] === 'player') {
+      // the shared goal follows the player's activity
+      const act = this.leadActivity();
+      if (act === 'stair') return 'Down the Hollow Stair';
+      if (act === 'rift') return 'Taking on the Rift';
+      if (act === 'gather') return `Gathering in ${zone(this.g.p.x, this.g.p.y)}`;
+      if (act === 'hunt') return `Hunting in ${zone(this.g.p.x, this.g.p.y)}`;
+      if (act === 'town') return 'Resting in town';
+      return 'Following your lead';
+    }
     if (p.goal === 'rift') return 'Taking on the Rift';
     if (p.focus && !p.focus.dead) return `Hunting ${p.focus.name}`;
     const l = this.leaderAgent(p);
@@ -1369,6 +1560,7 @@ export class Parties {
         you: id === ref,
         near: id === ref || (!!me && !!pos && dist(me.x, me.y, pos.x, pos.y) < SHARE_RANGE),
         leaving: this.warned.has(id),
+        back: this.fallen.has(id),
       };
     });
     return { id: p.id, color: p.color, goal: this.goalText(p), leader: p.members[0], youLead: p.members[0] === ref, size: p.members.length, max: PARTY_MAX, members };

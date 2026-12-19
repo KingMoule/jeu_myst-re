@@ -1297,6 +1297,11 @@ export class Sim {
     for (const a of [...this.agents]) {
       if (now < a.toggleAt) continue;
       if (a.online) {
+        // a party member in the middle of a fight finishes it first (parties.ts, N3)
+        if (this.parties.holdSession(a)) {
+          a.toggleAt = now + 2;
+          continue;
+        }
         a.online = false;
         a.toggleAt = now + a.gapLen * this.r.range(0.5, 1.5) * (onlineNow / this.agents.length > target ? 0.8 : 1.3);
         if (this.r.chance(0.25)) this.chat(a, 'bye', {}, false);
