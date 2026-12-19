@@ -4,6 +4,7 @@ import { ELITE_MIN_LEVEL } from '../data/elites';
 import { MAT, type Item } from '../data/items';
 import { CAMP_KIND, CAMP_LINES, MONSTER, ZONES, type CampKind } from '../data/monsters';
 import { UNIQUES } from '../data/uniques';
+import { campActId } from '../data/quests';
 import { ELITE_FANG, FANG_CHANCE } from '../data/talismans';
 import { burrowed, guarding } from './behaviors';
 import { applyElite, rollEliteMods } from './elites';
@@ -328,6 +329,7 @@ function clearCamp(g: Game, i: number, l: CampLive) {
       g.dropLoot(bx + g.r.range(-0.4, 0.4), by + 0.2, { kind: 'mat', id: k.cache.mat, qty }, 0);
       if (g.r.chance(0.6)) g.dropLoot(bx + g.r.range(-0.5, 0.5), by + 0.3, { kind: 'item', item: randomDrop(g.r, c.level + 2, g.stats.magicFind, 0.6) }, 0);
       g.p.stats.camps = (g.p.stats.camps ?? 0) + 1;
+      g.act('camp', campActId(k.zone));
       g.toast(`Camp cleared: ${k.name}! ${k.leaderName}'s cache lies by the banner.`, CAMP_COLOR);
       g.say('', `${k.leaderName}'s cache: ${gold}g and ${qty} ${MAT[k.cache.mat].name}, by the camp's banner.`, 'loot', CAMP_COLOR);
     } else {

@@ -344,7 +344,7 @@ describe('Gathering 3: lore of the rows and the warrens', () => {
   });
 
   it('saves the new lore, and loads saves from before it', () => {
-    expect(SAVE_VERSION).toBe(1);
+    expect(SAVE_VERSION).toBe(2); // (lore needed no bump of its own: 2 is the Questbook's)
     const g = game();
     g.p.lore = { n: { tree_pine: 12, crop_moonbarley: 9, warren_rimeowl: 40 }, dry: { crop_moonbarley: 3, warren_rimeowl: 39 }, found: ['cur_silverear', 'cur_gall'] };
     atCroft(g, 2);

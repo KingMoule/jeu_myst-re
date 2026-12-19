@@ -423,7 +423,7 @@ describe('Gathering 2: lore and curios', () => {
   });
 
   it('saves lore and the shelf, loads old saves without them and repairs damaged ones', () => {
-    expect(SAVE_VERSION).toBe(1);
+    expect(SAVE_VERSION).toBe(2); // (lore needed no bump of its own: 2 is the Questbook's)
     const g = game();
     const lo = ensureLore(g.p);
     lo.n.tree_pine = 42;

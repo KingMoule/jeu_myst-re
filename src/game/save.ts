@@ -19,6 +19,7 @@ import { ensureHomestead } from './homestead';
 import { ensureWorks } from './works';
 import { ensureIntros } from './intros';
 import { sanitizeLore } from './lore';
+import { sanitizeQuests } from './quests';
 import { newHistory, thinSnaps, type EconHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
@@ -91,7 +92,15 @@ export function newGame(name: string, seed?: number): GameState {
  * NEVER edit an existing migration once released; add a new one instead.
  */
 const migrations: Record<number, (s: any) => void> = {
-  // 1 -> 2: example for the future
+  // 1 -> 2 (the Questbook): a character already past goal `gear` gets the book, open on its welcome page, and
+  // the journal starts with the places whose lore they have read. Additive: nothing else is touched.
+  1: (s) => {
+    const p = s.player;
+    if (!p || typeof p !== 'object' || p.quests !== undefined || !Array.isArray(p.goalsDone) || !p.goalsDone.includes('gear')) return;
+    const found: unknown = s.places?.found;
+    const j = Array.isArray(found) ? [...new Set(found.filter((x): x is string => typeof x === 'string'))] : [];
+    p.quests = { v: 1, a: {}, d: [], j, titles: [], seen: [], rc: {}, pity: 0 };
+  },
 };
 
 export function migrate(raw: any): GameState {
@@ -166,6 +175,8 @@ export function migrate(raw: any): GameState {
   ensureEdge(raw.player);
   // lore of the gathering nodes and the curios found (optional): repaired here, created by the first harvest
   if (raw.player.lore !== undefined) sanitizeLore(raw.player);
+  // the Questbook (optional): repaired here, made by the first accept once the book opens
+  if (raw.player.quests !== undefined) sanitizeQuests(raw.player);
   // a damaged purse (NaN / negative / not a number) would spread through wagers, loans and resets: start it at zero
   const purse = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
   raw.player.gold = purse(raw.player.gold);

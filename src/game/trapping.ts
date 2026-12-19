@@ -215,6 +215,8 @@ export function tendWarren(g: Game, wi: number, nowMs = Date.now()): 'set' | 'co
   if (qty > 0) g.float(w.x + 0.5, w.y - 0.2, `+${qty} ${MAT[tier.good].name}`, MAT[tier.good].color);
   g.addXp('trapping', Math.round((tier.xp * n + r.rare * tier.xp * 3) * (wild.has('wild_lore') ? 1.2 : 1) * lt.xpMul));
   playerFieldLore(g, warrenLore(tier.tier), n, w.x, w.y);
+  if (qty > 0) g.act('gather', tier.good, qty);
+  if (r.rare > 0) g.act('gather', tier.rareGood, r.rare);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('snares');

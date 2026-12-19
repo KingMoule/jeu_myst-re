@@ -19,8 +19,10 @@ import type { ChronicleState } from './chronicle';
 import type { WorldBossSave } from './worldboss';
 import type { AgentSpec, CornersSave } from './merchants';
 import type { SeasonSave } from './seasons';
+import type { QuestSave } from './quests';
 
-export const SAVE_VERSION = 1;
+/** 2: the Questbook (PlayerState.quests; save.ts migrations[1]). */
+export const SAVE_VERSION = 2;
 export const INV_SIZE = 40;
 export const STASH_TAB_SIZE = 40;
 /** Gold cost to unlock each vault tab (index = tab number, tab 0 is free). */
@@ -68,6 +70,8 @@ export interface PlayerState {
   snares?: SnareState[];
   /** Lore of each kind of gathering node and the curios found (lore.ts). Optional; created by the first harvest. */
   lore?: LoreSave;
+  /** The Questbook (quests.ts): made on the first write once goal `gear` is done (or by the v1 -> v2 migration). */
+  quests?: QuestSave;
 }
 
 /** A set snare: warren index in World.warrens and the real time (ms) it started filling. */
