@@ -118,6 +118,27 @@ export const REALM2_REGIONS: readonly RegionDef[] = [
   },
 ];
 
+/**
+ * Relief guides per land for the organic geography (map2 §4.1): base height (0 sea level, 1 peaks), highland (how
+ * much ridged mountain country rises in it) and wetness (fens, marsh, wet woods). Coasts, ridgelines, rivers, lakes
+ * and borders are generated from these and the sketch; the sketch only says roughly where each land sits.
+ */
+export const REALM2_RELIEF: Readonly<Record<RegionId, readonly [base: number, highland: number, wet: number]>> = {
+  A: [0.3, 0.12, 0.3],
+  B: [0.12, 0, 0.75],
+  C: [0.3, 0.18, 0.35],
+  D: [0.1, 0, 0.85],
+  E: [0.32, 0.15, 0.45],
+  F: [0.14, 0.05, 0.5],
+  G: [0.42, 0.45, 0.15],
+  H: [0.5, 0.55, 0.2],
+  I: [0.46, 0.6, 0.4],
+  J: [0.6, 0.9, 0.35],
+  K: [0.46, 0.55, 0.15],
+  L: [0.55, 0.75, 0.25],
+  M: [0.5, 0.8, 0.3],
+};
+
 export type ResidentArchetype = 'grinder' | 'hunter' | 'gatherer' | 'crafter' | 'merchant' | 'casual' | 'mason' | 'grower' | 'hauler';
 
 /** An authored adventurer living at a hub (map2 §2.8, population2 R2.5): their trade and recurring need there. */
