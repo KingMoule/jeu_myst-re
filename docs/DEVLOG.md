@@ -2655,3 +2655,20 @@
 - Left: R1.6/R1.7 streaming (generation off the frame, colour tiles, foam, lava, grass, stand-ins); R1.9 camps,
   warrens, landmarks and signposts from R1.3's sites; the server: boot wiring of a realm2 `Game`, persistence of the
   woven state and works, per-player positions, client streaming from the seed.
+
+## v0.185.7 — 2026-12-19 — Realm 2.0 content lane: land E's pair, critic lessons (world-builder subagent)
+- The ticket asked for E's pair; it had shipped in v0.179.0 (Hollin Stag `hollin_stag`, Hackthorn `hackthorn`) but
+  had no ROADMAP line and none of the critic lessons from A and C. Same IDs; this pass brings it level with A and C.
+- Repeated patterns get a variation. **Wide sweep**: every third sweep of a fight (`SWEEP_WIDE_EVERY`) the stag rears
+  ("rears, antlers wide…"): its arc is 200° instead of 120°, 0.5 tile deeper, head down 1.25 s instead of 1 s, drawn
+  with a second solid rim; same 1.4x blow. The flanks are no shelter then; the 160° behind it and out of reach still are.
+  **Briar burst**: every third coat of a fight (`THORN_BURST_EVERY`) bursts as it falls: a warm 3.4-tile ring shows
+  faint and dashed from the bristling ("bristles, thorns swelling…"), fills from the briars out over the coat's last
+  second, then the thorns fly: 0.8x a blow once to anyone inside (`thornBurst`, a burst of splinters). Every coat
+  now wears a pale gauge of its time left. Adventurers step past the wider ring; the counts reset with a new fight.
+- Not interruptible (so no break gauge); E is a T2 land, so the first use is not softened. Fair: a wide sweep is the
+  plain blow, the burst 8-35% of a bare Lv 28-32 fighter. Hints updated in BEHAVIOR_HINTS.
+- tests/realm2monsE.test.ts +8 (20): the wide third sweep (shape, longer wind-up, flank struck, behind safe, reset),
+  the bursting third coat (faint then filling ring, one strike, outside safe, gauge, adventurers, fairness), and E's
+  pair in E's chunks (the stag a signature spawner in E only, Hackthorn's anchor in E). Solo spawner hashes pinned
+  unchanged; simhash unchanged (ce08a424). Shots: 3D, classic 2D, phone, both mid-telegraph; no page errors.
