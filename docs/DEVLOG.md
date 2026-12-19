@@ -2792,7 +2792,7 @@
   tile, the elite still away until its 30 min, the camp still held, ruins and cairn stones; versions, unknown ids
   dropped, an old character migrated. Simhash unchanged (ce08a424).
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.8: the world map for the big world (ui-ux-designer)
+## v0.187.0 — 2026-12-19 — Realm 2.0 R1.8: the world map for the big world (ui-ux-designer)
 - Polish: `?realm=big` gets its own world map (`ui/realmmap.ts`, its CSS `ui/realmmap.css`, both in the lazy realm
   chunk: 43.8 kB + 6.4 kB; solo bundle +1.9 kB for the mask and the UI hook, solo CSS unchanged). M, the minimap and the
   phone's map button open it in place of the solo map, which is untouched outside the realm (shot `r18-solo-map`).
