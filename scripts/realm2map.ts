@@ -6,10 +6,16 @@
 // snow; no lands, no roads:
 //      npx vite-node scripts/realm2map.ts --geo [seed] [out.png] [tiles per pixel]   (default shots/r11a_geo_<seed>.png)
 //      add --crop x0,y0,size to draw only that square of tiles (for close looks).
+// The lands found in it (R1.1b, game/realm/lands.ts): land borders (dark), district borders (faint), land letters,
+// hubs (red; starts white-ringed), crossings (yellow on a river, orange on a crest or scarp, pale on a land road, red
+// when not found), pockets (violet rings), and the score with any failing constraint:
+//      npx vite-node scripts/realm2map.ts --lands [seed] [out.png] [tiles per pixel]   (default REALM2_SEED, shots/r11b_lands_<seed>.png)
 import { mkdirSync, writeFileSync } from 'fs';
 import { dirname } from 'path';
 import { deflateSync } from 'zlib';
-import { realm2Geo, type GeoBiome } from '../src/game/realm/geo';
+import { realm2Geo, type GeoBiome, type RealmGeo } from '../src/game/realm/geo';
+import { realm2Lands } from '../src/game/realm/lands';
+import { REALM2_SEED } from '../src/data/realm2';
 import { realm2Plan, type Biome } from '../src/game/realm/plan';
 
 function writePng(out: string, img: Uint8Array, W: number, H: number): void {
@@ -152,21 +158,8 @@ function planMap(): void {
   );
 }
 
-function geoMap(args: string[]): void {
-  const crop = args.indexOf('--crop');
-  let cx = 0;
-  let cy = 0;
-  let span = 2048;
-  if (crop >= 0) {
-    [cx, cy, span] = args[crop + 1].split(',').map(Number);
-    args.splice(crop, 2);
-  }
-  const seed = Number(args[0] ?? 1337);
-  const out = args[1] ?? `shots/r11a_geo_${seed}.png`;
-  const K = Number(args[2] ?? (crop >= 0 ? 1 : 2));
-  const t0 = performance.now();
-  const geo = realm2Geo(seed);
-  const buildMs = performance.now() - t0;
+/** The geography drawn (hill shading, the sea by depth, lakes, rivers, biomes) on a square of tiles. */
+function geoImage(geo: RealmGeo, cx: number, cy: number, span: number, K: number): { img: Uint8Array; W: number } {
   const W = Math.floor(span / K);
   const img = new Uint8Array(W * W * 3);
   const COL: Record<GeoBiome, readonly number[]> = {
@@ -263,6 +256,25 @@ function geoMap(args: string[]): void {
         }
     }
   }
+  return { img, W };
+}
+
+function geoMap(args: string[]): void {
+  const crop = args.indexOf('--crop');
+  let cx = 0;
+  let cy = 0;
+  let span = 2048;
+  if (crop >= 0) {
+    [cx, cy, span] = args[crop + 1].split(',').map(Number);
+    args.splice(crop, 2);
+  }
+  const seed = Number(args[0] ?? 1337);
+  const out = args[1] ?? `shots/r11a_geo_${seed}.png`;
+  const K = Number(args[2] ?? (crop >= 0 ? 1 : 2));
+  const t0 = performance.now();
+  const geo = realm2Geo(seed);
+  const buildMs = performance.now() - t0;
+  const { img, W } = geoImage(geo, cx, cy, span, K);
   writePng(out, img, W, W);
   let landN = 0;
   const count: Partial<Record<GeoBiome, number>> = {};
@@ -288,6 +300,115 @@ function geoMap(args: string[]): void {
   );
 }
 
+// 3 x 5 letters for the land labels
+const FONT: Record<string, string> = {
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111',
+  F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010',
+  K: '101101110101101', L: '100100100100111', M: '101111111101101',
+};
+
+function landsMap(args: string[]): void {
+  const crop = args.indexOf('--crop');
+  let cx = 0;
+  let cy = 0;
+  let span = 2048;
+  if (crop >= 0) {
+    [cx, cy, span] = args[crop + 1].split(',').map(Number);
+    args.splice(crop, 2);
+  }
+  const seed = Number(args[0] ?? REALM2_SEED);
+  const out = args[1] ?? `shots/r11b_lands_${seed}.png`;
+  const K = Number(args[2] ?? (crop >= 0 ? 1 : 2));
+  const t0 = performance.now();
+  const geo = realm2Geo(seed);
+  const geoMs = performance.now() - t0;
+  const lands = realm2Lands(seed, geo);
+  const { img, W } = geoImage(geo, cx, cy, span, K);
+  const t1 = performance.now();
+  const dis = new Int16Array(W * W);
+  for (let py = 0; py < W; py++) for (let px = 0; px < W; px++) dis[py * W + px] = lands.districtAt(cx + px * K, cy + py * K);
+  const ds = lands.districts();
+  const landOf = (d: number) => (d < 0 ? -1 : ds[d].land.charCodeAt(0));
+  const put = (px: number, py: number, c: readonly number[], a = 1) => {
+    if (px < 0 || py < 0 || px >= W || py >= W) return;
+    const k = (py * W + px) * 3;
+    for (let ch = 0; ch < 3; ch++) img[k + ch] = Math.max(0, Math.min(255, img[k + ch] * (1 - a) + c[ch] * a));
+  };
+  // land borders dark and two pixels wide, district borders faint
+  for (let py = 0; py + 1 < W; py++)
+    for (let px = 0; px + 1 < W; px++) {
+      const k = py * W + px;
+      if (dis[k] < 0) continue;
+      const ns = [k + 1, k + W];
+      if (ns.some((n) => dis[n] >= 0 && landOf(dis[n]) !== landOf(dis[k]))) {
+        put(px, py, [20, 16, 14], 0.92);
+        put(px + 1, py, [20, 16, 14], 0.5);
+        put(px, py + 1, [20, 16, 14], 0.5);
+      } else if (ns.some((n) => dis[n] >= 0 && dis[n] !== dis[k])) put(px, py, [250, 244, 226], 0.4);
+    }
+  const dot = (x: number, y: number, r: number, c: readonly number[]) => {
+    const qx = Math.round((x - cx) / K);
+    const qy = Math.round((y - cy) / K);
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r + 1) put(qx + dx, qy + dy, c);
+  };
+  const ring = (x: number, y: number, r: number, c: readonly number[]) => {
+    const qx = Math.round((x - cx) / K);
+    const qy = Math.round((y - cy) / K);
+    for (let dy = -r - 1; dy <= r + 1; dy++)
+      for (let dx = -r - 1; dx <= r + 1; dx++) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= (r + 1) * (r + 1) && d2 >= (r - 1) * (r - 1)) put(qx + dx, qy + dy, c, 0.85);
+      }
+  };
+  const text = (x: number, y: number, s: string, scale: number, c: readonly number[]) => {
+    const qx = Math.round((x - cx) / K) - Math.floor((s.length * 4 * scale) / 2);
+    const qy = Math.round((y - cy) / K) - Math.floor((5 * scale) / 2);
+    for (let n = 0; n < s.length; n++) {
+      const f = FONT[s[n]];
+      if (!f) continue;
+      for (let j = 0; j < 5; j++)
+        for (let i = 0; i < 3; i++)
+          if (f[j * 3 + i] === '1')
+            for (let b = -1; b <= scale; b++) for (let a = -1; a <= scale; a++) put(qx + n * 4 * scale + i * scale + a, qy + j * scale + b, [16, 12, 10], 0.5);
+      for (let j = 0; j < 5; j++)
+        for (let i = 0; i < 3; i++)
+          if (f[j * 3 + i] === '1') for (let b = 0; b < scale; b++) for (let a = 0; a < scale; a++) put(qx + n * 4 * scale + i * scale + a, qy + j * scale + b, c);
+    }
+  };
+  for (const p of lands.pockets()) ring(p.x, p.y, Math.max(3, Math.round(p.radius / K)), [214, 80, 220]);
+  for (const c of lands.crossings()) {
+    const ok = c.feature === 'none' || c.found !== 'none';
+    dot(c.x, c.y, 5, [20, 16, 14]);
+    dot(c.x, c.y, 3, !ok ? [255, 40, 40] : c.feature === 'none' ? [236, 222, 190] : c.found === 'river' ? [255, 224, 64] : [255, 150, 40]);
+  }
+  for (const h of lands.hubs()) {
+    dot(h.x, h.y, h.start ? 9 : 7, [20, 16, 14]);
+    dot(h.x, h.y, h.start ? 7 : 5, h.start ? [255, 255, 255] : [236, 60, 48]);
+    if (h.start) dot(h.x, h.y, 4, [236, 60, 48]);
+  }
+  const big = Math.max(2, Math.round(6 / K));
+  for (const l of lands.lands()) text(l.x, l.y, l.id, big, [255, 250, 236]);
+  writePng(out, img, W, W);
+  const r = lands.report;
+  console.log(
+    `seed ${seed}: geo ${geoMs.toFixed(0)} ms, lands ${lands.buildMs.toFixed(0)} ms (${lands.cells().length} cells; ${Object.entries(lands.phaseMs).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', ')}), drawn ${(performance.now() - t1).toFixed(0)} ms -> ${out}\n` +
+      `  score ${r.score.toFixed(2)} (${Object.entries(r.parts)
+        .map(([k, v]) => `${k} ${v.toFixed(2)}`)
+        .join(', ')})\n` +
+      `  travel: Brindlehollow to Hollin Cross ${lands.travelMinutes().capitalToHollin.toFixed(1)} min, to Scorchwell ${lands.travelMinutes().capitalToScorchwell.toFixed(1)} min\n` +
+      `  ${r.fails.length ? 'FAILS:\n    ' + r.fails.join('\n    ') : 'every hard constraint passes'}`,
+  );
+  for (const l of lands.lands())
+    console.log(
+      `  ${l.id} ${l.name.padEnd(18)} ${(l.area / 1000).toFixed(0).padStart(4)}k tiles, ${l.cells.length} cells, top ${l.topBiome} ${(100 * l.topShare).toFixed(0)}%, ` +
+        `cold ${l.cold.toFixed(2)} wet ${l.wet.toFixed(2)} heat ${l.heat.toFixed(2)} high ${l.high.toFixed(2)}; touches ${l.neighbours.join('')}`,
+    );
+  for (const p of lands.pairs())
+    console.log(`  ${p.a}-${p.b}: ${p.total} steps (none ${p.steps[0]}, river ${p.steps[1]}, crest ${p.steps[2]}, steep ${p.steps[3]}; system ${p.system})`);
+  for (const c of lands.crossings()) console.log(`  ${c.id.padEnd(16)} ${c.joins.join('/').padEnd(6)} ${c.feature.padEnd(6)} found ${c.found.padEnd(6)} at ${c.x.toFixed(0)},${c.y.toFixed(0)}`);
+}
+
 const argv = process.argv.slice(2);
 if (argv[0] === '--geo') geoMap(argv.slice(1));
+else if (argv[0] === '--lands') landsMap(argv.slice(1));
 else planMap();
