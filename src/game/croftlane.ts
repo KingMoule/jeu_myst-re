@@ -1,6 +1,7 @@
 import type { Game } from './game';
 import { roadRoute } from './outpost';
 import type { AgentState } from './state';
+// TODO(R1.3): the croft and its lane become part of the capital's stamp (solo World only)
 import type { World } from './world';
 
 /**

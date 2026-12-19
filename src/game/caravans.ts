@@ -11,7 +11,9 @@ import { free } from './hunters';
 import { outpostFound, outpostRoute, roadRoute } from './outpost';
 import type { Game, Monster } from './game';
 import type { AgentState } from './state';
+// TODO(R1.4/R1.10): the road net and routes read solo World arrays (tiles, zone, reach); caravans move to the route graph
 import { MAP_W, T, type World } from './world';
+import type { WorldLike } from './worldlike';
 
 /**
  * Trade caravans: on a realm schedule (one per slot of world time, jittered like the world bosses) an ox-drawn wagon
@@ -250,7 +252,7 @@ interface RoadNet {
 }
 const ROADS = new WeakMap<World, RoadNet>();
 
-const isRoad = (w: World, x: number, y: number) => {
+const isRoad = (w: WorldLike, x: number, y: number) => {
   const t = w.tile(x, y);
   return (t === T.ROAD || t === T.BRIDGE) && w.walkable(x, y);
 };

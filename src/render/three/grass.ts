@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { hash2 } from '../../core/rng';
 import { delveEntrance } from '../../game/dungeon';
+// TODO(R1.7): the tuft mask spans the whole solo map; streaming 3D builds it per chunk
 import { MAP_H, MAP_W, T, type World } from '../../game/world';
 import { VS } from './consts';
 import { voxelFromPixels } from './voxel';

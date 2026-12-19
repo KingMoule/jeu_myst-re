@@ -6,6 +6,7 @@ import { TRAP_TIERS } from '../data/trapping';
 import { PLACES, placeZone, type PlaceKind } from '../data/places';
 import { CROFT_NAME, STRUCTS } from '../data/homestead';
 import { OUTPOST_ID, SCORCH_HOUSES, SCORCH_ID } from '../data/outpost';
+import type { Band, WorldLike } from './worldlike';
 
 export const MAP_W = 200;
 export const MAP_H = 200;
@@ -233,7 +234,12 @@ const WORLD_CACHE = new Map<number, World>();
 /** Monsters 5.2: a wild hurler's haunt is open ground this many tiles all round (World.placeOuterNests). */
 export const HURLER_ROOM = 3;
 
-export class World {
+/** Each zone's level band (WorldLike.bandAt), shared tuples so the lookup allocates nothing. */
+const ZONE_BANDS: readonly Band[] = ZONES.map((z) => [z.minLevel, z.maxLevel] as const);
+
+/** Today's solo world: the WorldLike reads below, plus the generated lists and flat arrays only solo code uses
+ * (TODO(R1.3/R1.4): stations, decor, places, camps... become chunk content of the big world). */
+export class World implements WorldLike {
   tiles = new Uint8Array(MAP_W * MAP_H);
   solid = new Uint8Array(MAP_W * MAP_H);
   zone = new Uint8Array(MAP_W * MAP_H);
@@ -307,6 +313,12 @@ export class World {
     this.outpostRoads = (o.outpostRoads ?? []).slice();
   }
 
+  get mapW() {
+    return MAP_W;
+  }
+  get mapH() {
+    return MAP_H;
+  }
   idx(x: number, y: number) {
     return y * MAP_W + x;
   }
@@ -327,6 +339,23 @@ export class World {
     x = Math.floor(x);
     y = Math.floor(y);
     return this.inBounds(x, y) ? this.zone[this.idx(x, y)] : 4;
+  }
+  /** Solo: the zone's level range (the zones are the bands). */
+  bandAt(x: number, y: number): Band {
+    return ZONE_BANDS[this.zoneAt(x, y)];
+  }
+  /** Solo: the zone (the zones are the regions). */
+  regionAt(x: number, y: number): number {
+    return this.zoneAt(x, y);
+  }
+  nodeOn(x: number, y: number): GatherNode | undefined {
+    return this.inBounds(x, y) ? this.nodeAt.get(this.idx(x, y)) : undefined;
+  }
+  nodesIn(x0: number, y0: number, x1: number, y1: number): GatherNode[] {
+    return this.nodes.filter((n) => n.x >= x0 && n.x < x1 && n.y >= y0 && n.y < y1);
+  }
+  spawnersIn(x0: number, y0: number, x1: number, y1: number): Spawner[] {
+    return this.spawners.filter((s) => s.x >= x0 && s.x < x1 && s.y >= y0 && s.y < y1);
   }
   inTown(x: number, y: number): boolean {
     return Math.abs(x - TOWN_X) <= TOWN_R && Math.abs(y - TOWN_Y) <= TOWN_R;

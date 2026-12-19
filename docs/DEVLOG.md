@@ -2048,3 +2048,16 @@
   moved (new live rng draws); the catch-up hash (`simhash --away 6,48 --live 0`) is unchanged.
 - QA gate PASS after wording fixes (request threads now use the bid's quantity, no line claims an unchecked listing).
   tests/chatdirector.test.ts (5). Follow-ups on the roadmap line.
+
+
+## vNEXT — 2026-12-18 — Realm 2.0 R1.0: RealmConfig, WorldLike, the zone audit (engine-programmer)
+- `src/game/realm.ts`: `RealmConfig` (`id`, `plan: 'solo' | 'realm2'`, `seed`, `genVersion`, `mapW`, `mapH`,
+  `chunk`, `zones`, `pop: { cap, p0, life, lod, pace }`), `soloRealm(seed)` (today's 200x200 map, ZONES, cap 160,
+  p0 84, stays of 2-30 days, LOD and pace off) and `buildWorld(cfg)` (solo: today's `World`; realm2 throws until
+  R1.4). `WORLD_SEED` moved there (save.ts re-exports it). `Game` takes a config as a third argument, solo by default.
+- `src/game/worldlike.ts`: the `WorldLike` read interface (`tile`, `walkable`, `zoneAt` = family, `bandAt`,
+  `regionAt`, `safeAt`, `dangerAt`, `findPath`, `approachTile`, `nodeOn`, `nodesIn`, `spawnersIn`, size, seed);
+  `World` implements it (solo band = the zone's levels, region = the zone). Click and hover node lookups,
+  `signpostWays` and the caravans' `isRoad` go through it; the rest of the `World` uses carry `TODO(R1.x)`.
+- docs/design/r1-audit.md: the 124 `ZONES[`/`zoneAt` lines by meaning (family 23, band 19, region 64, ring 18) and
+  their R1.x replacements. tests/realmconfig.test.ts (6, a golden world hash). Simhash unchanged.

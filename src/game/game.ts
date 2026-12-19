@@ -16,7 +16,8 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type Stats } from './state';
-import { World, TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type PlaceSite, type Station, type Warren } from './world';
+import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type PlaceSite, type Station, type Warren, type World } from './world';
+import { buildWorld, soloRealm, type RealmConfig } from './realm';
 import { Sim } from './sim';
 import { roadMul } from './works';
 import { History } from './history';
@@ -310,6 +311,10 @@ export function pickDraught(inv: (InvEntry | null)[], missing: number): number {
 }
 
 export class Game {
+  /** The realm's config (realm.ts): size, seed, zones, population rules. Solo unless the caller passes one. */
+  realm: RealmConfig;
+  // TODO(R1.4): WorldLike once BigWorld lands; until then game code also reads World's solo-only lists and arrays
+  // (stations, decor, places, camps, warrens, tiles, zone, reach, idx, randomTileInZone): docs/design/r1-audit.md.
   world: World;
   monsters: Monster[] = [];
   loot: GroundLoot[] = [];
@@ -354,13 +359,15 @@ export class Game {
   /** World time of the last sample of the adventurers' tasks (telemetry.ts). */
   teleSample = 0;
 
-  /** `seed` (optional) makes the game + sim RNGs reproducible (tests); the real game seeds from the clock. */
-  constructor(public s: GameState, seed?: number) {
+  /** `seed` (optional) makes the game + sim RNGs reproducible (tests); the real game seeds from the clock. `realm`
+   * (optional) picks the realm; the default is the solo realm on the save's world seed, today's game. */
+  constructor(public s: GameState, seed?: number, realm?: RealmConfig) {
     if (seed !== undefined) this.r = new RNG(Math.imul(seed >>> 0, 7) >>> 0);
     // item ids count on in the realm (repaired from the ids already there if the counter was lost)
     s.idSeq = nextIdSeq(s, s.idSeq);
     bindIds(s);
-    this.world = new World(s.seed);
+    this.realm = realm ?? soloRealm(s.seed);
+    this.world = buildWorld(this.realm);
     // snares whose warren no longer exists (the map can change across versions) free their slot
     if (s.player.snares) s.player.snares = s.player.snares.filter((n) => n.w < this.world.warrens.length);
     pruneCampTimers(s, this.world.camps.length); // timers of camps the map no longer has
@@ -921,7 +928,7 @@ export class Game {
       return;
     }
     // node?
-    const node = this.world.nodeAt.get(this.world.idx(tx, ty));
+    const node = this.world.nodeOn(tx, ty);
     if (node) return this.startGather(node);
     // trapping warren?
     const wr = this.world.warrenAt.get(this.world.idx(tx, ty));
