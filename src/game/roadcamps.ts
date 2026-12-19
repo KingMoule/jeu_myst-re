@@ -14,6 +14,7 @@ import { OUTPOST_REF, STAY_LEVEL, outpostCentre, outpostRoute, outpostRuntime } 
 import type { AgentState } from './state';
 import { TRAVEL_REF, travelRuntime } from './travel';
 import { stallStop } from './croftguests';
+// TODO(R1.3): road camp sites read solo World arrays (tiles, zone, decor); the big world places them per chunk
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type World } from './world';
 
 /**

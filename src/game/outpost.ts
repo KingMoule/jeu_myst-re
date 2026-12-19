@@ -8,6 +8,7 @@ import type { MarkerSpot } from './goalmarker';
 import { free } from './hunters';
 import { footingRest } from './works';
 import type { AgentState, GameState } from './state';
+// TODO(R1.3): outposts become the village kit; road routes move to the route graph (solo World only)
 import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type OutpostSite, type Spawner, type World } from './world';
 
 /**

@@ -91,6 +91,7 @@ import { free } from './hunters';
 import { makeItem, randomDrop, rollRarity, tierForIlvl } from './loot';
 import { realmDay, ruinSearched, untilNextDay } from './ruins';
 import type { AgentState, GameState } from './state';
+// TODO(R1.9): places get region instance ids in the big world (solo World.places only)
 import type { PlaceSite, World } from './world';
 import type { MarkerSpot } from './goalmarker';
 import { delveEntrance } from './dungeon';

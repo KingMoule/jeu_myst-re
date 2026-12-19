@@ -19,6 +19,7 @@ import { countMat, removeMat } from './inventory';
 import { affinity, FRIEND, RIVAL } from './bonds';
 import { RECIPES, type Recipe } from '../data/recipes';
 import { levelForXp } from '../data/skills';
+// TODO(R1.4): Hollow Stair floors are small solo Worlds (instanced, map2.md §4.3); the entrance moves with the capital stamp
 import { MAP_H, MAP_W, TOWN_R, TOWN_X, TOWN_Y, World } from './world';
 import { alliesJoin, alliesLeave, alliesOnWarden, alliesTick, inviteCandidates, invitedAllies, placeAllies, type DelveAlly } from './delveallies';
 

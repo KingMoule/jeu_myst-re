@@ -1,0 +1,77 @@
+// Realm 2.0 R1.0 (docs/design/map2.md §9, population2.md §11, server-s1.md §10): one object picks a realm's size,
+// seed, zones and population rules. The solo browser game runs on `soloRealm()`, today's world and population exactly;
+// the server's big realm (`plan: 'realm2'`) builds on it from R1.1 on. Never saved in the player's GameState: the
+// solo config follows from the save's seed, and the server keeps its realm's config in `realms/<id>/`.
+import { ZONES, type ZoneDef } from '../data/monsters';
+import { MAP_H, MAP_W, World } from './world';
+
+/** The solo realm's world seed (every save carries it in `GameState.seed`). */
+export const WORLD_SEED = 1337;
+
+/** Simulation level of detail (population2.md §4): radii in tiles, caps in adventurers, steps in seconds. */
+export interface RealmLod {
+  on: boolean;
+  live: number;
+  liveOut: number;
+  near: number;
+  nearOut: number;
+  liveCap: number;
+  nearCap: number;
+  nearStep: number;
+  farStep: number;
+}
+
+/** The pace governor (population2.md §3): how far the adventurers may lead the players. */
+export interface RealmPace {
+  on: boolean;
+  leadMin: number;
+  leadMax: number;
+}
+
+/** Population rules (population2.md §11): the most adventurers, the first ones, their lifetime in days. */
+export interface RealmPop {
+  cap: number;
+  p0: number;
+  life: readonly [number, number];
+  lod: RealmLod;
+  pace: RealmPace;
+}
+
+export interface RealmConfig {
+  id: string;
+  /** 'solo': today's 200x200 world.ts map; 'realm2': the chunked Map 2.0 world (R1.1+, server only). */
+  plan: 'solo' | 'realm2';
+  seed: number;
+  /** Bumped by a terrain-moving change after a realm launches (map2.md §4.1); 0 for solo, whose world may change. */
+  genVersion: number;
+  mapW: number;
+  mapH: number;
+  /** Generation chunk side in tiles; 0 = one flat map (solo). */
+  chunk: number;
+  /** The zones: the families and their bands (solo: ZONES). */
+  zones: readonly ZoneDef[];
+  pop: RealmPop;
+}
+
+/** Today's population: REALM_CAP, SEED_POPULATION and the 2-30 day stays of sim.ts (a test keeps them equal). */
+const SOLO_POP: RealmPop = {
+  cap: 160,
+  p0: 84,
+  life: [2, 30],
+  // off: every online adventurer is simulated in full, as today (the radii are population2's, for reference)
+  lod: { on: false, live: 64, liveOut: 80, near: 128, nearOut: 144, liveCap: 1200, nearCap: 4000, nearStep: 15, farStep: 120 },
+  pace: { on: false, leadMin: 3, leadMax: 12 },
+};
+
+/** The solo realm on `seed` (the save's): today's size, zones and population. */
+export function soloRealm(seed = WORLD_SEED): RealmConfig {
+  return { id: 'solo', plan: 'solo', seed, genVersion: 0, mapW: MAP_W, mapH: MAP_H, chunk: 0, zones: ZONES, pop: SOLO_POP };
+}
+
+/** The world a realm config describes. Solo: today's `World`, from the per-seed template cache. */
+// TODO(R1.4): `plan: 'realm2'` builds a BigWorld (chunk store, portals, hierarchical pathfinding) behind WorldLike.
+export function buildWorld(cfg: RealmConfig): World {
+  if (cfg.plan !== 'solo') throw new Error(`realm plan '${cfg.plan}' has no world yet (R1.4)`);
+  if (cfg.mapW !== MAP_W || cfg.mapH !== MAP_H || cfg.chunk) throw new Error('a solo realm is one MAP_W x MAP_H map');
+  return new World(cfg.seed);
+}

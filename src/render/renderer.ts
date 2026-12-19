@@ -1609,7 +1609,7 @@ export class Renderer implements Host3D {
     }
     // a hovered gathering node: what the player knows of its kind (Gathering 2), on the ground at its foot
     if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot) {
-      const nd = g.world.nodeAt.get(g.world.idx(Math.floor(this.hover.wx), Math.floor(this.hover.wy)));
+      const nd = g.world.nodeOn(Math.floor(this.hover.wx), Math.floor(this.hover.wy));
       const line = nd && nd === this.hot ? loreBadge(g, nd.def) : null;
       if (line) this.badge(line, nd!.x + 0.5, nd!.y + 1.3, '#e0d4a8');
     }
