@@ -117,7 +117,17 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] **NOW tickets N1-N7** (population2.md §13 plus its panel must-haves; these come before other content picks):
   N1 Party 2.0 core (gameplay) [x] v0.162.0 · N2 invite and party frame, phone-first (ui-ux) [x] v0.162.0 (minimal) · N3 shared goals and formation ·
   N4 rewards, saved party, partymate memory · N5 chat bank 1 (narrative, ~300 lines) [x] v0.162.0 · N6 chat director (threads from
-  real causes, caps, chat tabs and density setting) · N7 Needs v1 on the contracts board (N7:**[local session, night of 2026-12-18: in progress, do not pick]**; R1.0 only for the R1 line).
+  real causes, caps, chat tabs and density setting) · N7 Needs v1 on the contracts board [x] v0.166.0.
+  - [x] v0.166.0 — N7 (gameplay): `game/needs.ts`, adventurers' needs as the Contract Board's third source of notices
+    (`ContractsState.needs`, optional). Kinds built: gear (commission for an outgrown piece), supplies (food or
+    draughts the vendor and the book cannot cover), inputs (a crafter's missing input, from `craftInputWants`),
+    (stone dropped: crags are cut with Stonewright itself, so masons never lack it). Paid poster -> filler (a transfer, ledger-neutral), +10% every 20 min to 2x, a
+    shortage line (chat + board), every need names its hub (v1: the town board), filled by adventurers (goods in
+    the bag, or a crafter forging the commission) and the player (thanks whisper with a real detail, +5 opinion).
+    Left for later: escort (allies.ts escorts paid) and haul needs, outpost hubs, gatherers' task utility pulled by
+    a need's pay, party invites and patron contracts that mirror unfilled needs.
+  - [ ] Needs follow-up (sim critic): a crafter with the skill but not the inputs goes to gather them (no such
+    crafting-want hook in `Sim.chooseTask` yet; `craftInputWants` only drives buying).
   - [x] v0.162.0 — N2 (minimal, ui-ux): `ui/partyapi.ts` adapter (the one place that names the core's calls and
     events), invite card (Accept/Decline 44 px, 30 s countdown bar, goal in plain words, never over a dialog or the
     goals), refusal and confirmation toasts, party frame (role, leader star, HP bar, row menu Make leader / Kick,

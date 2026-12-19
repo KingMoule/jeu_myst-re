@@ -8,6 +8,7 @@ import { LISTING_TAX, avgPrice } from './market';
 import type { AgentState, GameState, Listing } from './state';
 import type { Game } from './game';
 import type { Gathering, GatheringLog } from './gatherings';
+import type { NeedsState } from './needs';
 
 /**
  * Town Contracts: townsfolk post requests for low-tier goods on the Contract Board.
@@ -89,6 +90,11 @@ export interface ContractsState {
   /** Contracts 7.0: when an adventurer last sponsored one (shares the cooldown), and how many they sponsored. */
   agentSponsorAt?: number;
   agentSponsored?: number;
+  /**
+   * Needs v1 (needs.ts): the board's third source of notices, after the townsfolk (requests, gear orders, the Moot) and
+   * their gatherings: adventurers pin what they lack and pay for it from their own purse. Optional: made lazily.
+   */
+  needs?: NeedsState;
 }
 
 /** A patron's order for a piece of equipment: any item of `base`, at least `minIlvl` and `minRarity`. */
@@ -324,7 +330,8 @@ export function contractTitle(c: Contract): string {
 }
 
 export function qtyName(mat: string, qty: number): string {
-  return `${qty} ${MAT[mat].name}${qty > 1 && !MAT[mat].name.endsWith('s') ? 's' : ''}`;
+  const nm = MAT[mat].name;
+  return `${qty} ${nm}${qty > 1 && !nm.endsWith('s') ? (/(ch|sh|x)$/.test(nm) ? 'es' : 's') : ''}`;
 }
 
 /** Expire old requests and post new ones. Returns expired contracts. */
