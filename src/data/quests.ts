@@ -6,24 +6,39 @@ import type { DayPart } from '../render/daylight';
 
 /**
  * What the player does, reported by a one-line hook where they already do it (Game.act). The player's alone.
- * Q1a hooks: kill, camp, gather (nodes and snares), craft, cook, brew, harvest, use (a place, a station, a lit road
- * camp's fire with campers). The rest arrive with Q1b.
+ * Every kind has its hook (Q1a, Q1b); `extra` says more about some of them (ACT_EXTRA).
  */
 export type ActKind =
   | 'kill' | 'camp' | 'boss' | 'gather' | 'craft' | 'cook' | 'brew' | 'eat' | 'quaff' | 'use' | 'search' | 'lay'
   | 'delve' | 'buy' | 'sell' | 'contract' | 'caravan' | 'give' | 'plant' | 'harvest' | 'enchant' | 'carve' | 'party';
 
 /**
- * An act's id, by kind: kill = the monster kind (MonsterDef id; `extra` is 'elite', 'leader' or 'regional');
- * camp = `camp_<zone>` (the camp kind, CAMP_KINDS); gather = the material got (a node's yield, a snare's catch);
- * craft / cook / brew = the material or gear base made (n = how many); harvest = the crop's material (n = how many);
- * use = the place id or the station id ('roadcamp' for a lit road camp's fire with campers by it).
+ * An act's id and `extra`, by kind (a step's Cond matches the id, and the extra when it names one):
+ * - kill: the monster kind (MonsterDef id); extra 'elite', 'leader' or 'regional'.
+ * - camp: `camp_<zone>` (the camp kind, CAMP_KINDS). boss: the colossus (WORLD_BOSSES id); extra 'top' for a top-3 share.
+ * - gather: the material got (a node's yield, a snare's catch). craft / cook / brew / carve: the material or gear base
+ *   made (n = how many; carve: a talisman from the Trophy Lodge, extra 'recarve' for a re-carve).
+ * - eat (food) / quaff (a draught or a tonic): the material. plant: the seed; harvest: the crop's material (n = how many).
+ * - use: the place id or the station id ('roadcamp': resting or trading at a lit road camp's fire with campers by it).
+ * - search: 'ruin' (old-realm ruins; extra the site's key) or a hidden thing's id (Q4: the Sunk Chest).
+ * - lay: the block laid on a work (n = blocks; extra the work id). delve: the floor's biome def id (each floor of the
+ *   Hollow Stair entered; extra the depth). enchant: the operation ('temper', 'reforge', 'inscribe', 'ascend'; extra
+ *   the dearest mote spent). caravan: where it went ('far', 'stockade', 'scorchwell'), only for a trip brought home.
+ * - buy / sell: the material (or gear base) and how many; extra where: 'book' (the Trading Post's order book, here or
+ *   at the stockade), 'factor' (a factor's own price board), 'barter' (a camper at a road camp), 'vendor' (the General
+ *   Goods vendor). A Cond without `extra` never counts the vendor (§2: book trades only).
+ * - contract: what was handed in; extra 'request', 'gear', 'grand' (the week's grand contract, once complete) or 'need'
+ *   (an adventurer's Need filled on the board).
+ * - give: the material (or gear base) given and how many; extra who to: an adventurer's id, a stand-in (STAND_INS key)
+ *   or 'gathering'. In a Cond, `extra: 'role'` means the adventurer who holds the step's role.
+ * - party: 'join' (the player joins or forms a party), 'mate' (an adventurer joins the player's party; extra their id),
+ *   'roadcamp' (resting at a lit road camp's fire with a partymate by it).
  */
 export const campActId = (zone: number) => `camp_${zone}`;
 
-/** A step's goal: an act counter, a state check, or any of several (many paths). */
+/** A step's goal: an act counter (`extra`: see ActKind's notes), a state check, or any of several (many paths). */
 export type Cond =
-  | { act: ActKind; id?: string; n: number }
+  | { act: ActKind; id?: string; n: number; extra?: string }
   | { have: string; n: number }
   | { level: [SkillId, number] }
   | { depth: number }
@@ -72,16 +87,74 @@ export interface StepDef {
   miss?: { time?: string; place?: string; items?: string; some?: string };
   mark?: GoalTargetSpec | 'zone' | 'none';
   /**
-   * A step whose goal needs hooks that are not live yet: 'q1b' (the acts contract, party, buy, sell, give, search...
-   * and roles) or 'q4' (the Sunk Chest). The text lint skips only these, and says so. Remove the flag when it lands.
+   * A step whose goal needs something not built yet: 'q4' (the Sunk Chest). The text lint skips only these, and says
+   * so. Remove the flag when it lands. (Q1b's acts and roles are live: no step waits on them.)
    */
-  hook?: ('q1b' | 'q4')[];
-  /**
-   * A role step: `{key}` in the text names a real adventurer picked by the runner (Q1b). `fallback` is the plain
-   * stand-in used when nobody can be found; the goal has an `any` branch for it.
-   */
-  role?: { key: string; fallback: string };
+  hook?: 'q4'[];
+  /** A role step (§3b): an adventurer plays a part, always with a stand-in (RoleDef). */
+  role?: RoleDef;
 }
+
+/**
+ * A role (docs/design/quests.md §3b): `{key}` in the step's text names a real adventurer the runner picks, and the
+ * goal's branch with `extra: 'role'` is done for (or with) them. The goal always has another branch done for the
+ * stand-in (`extra: standIn`), so the step never stalls: while no adventurer fits, the stand-in holds the role and the
+ * card reads `alone`.
+ * - The pick hashes the realm seed, the quest, its accept time and the step over the adventurers who fit, sorted by
+ *   id (no rng). Fit: online, in the quest's band (a little either side), able to pay for what they ask; `like`
+ *   adventurers first.
+ * - A give role posts a real Need on the Contract Board for the branch's goods (needs.ts, reserved for the player:
+ *   adventurers leave it). Filling it is the give.
+ * - Held for the whole step: if the adventurer leaves the realm or dies, or is away (offline, in a rift) for
+ *   ROLE_AWAY seconds, another who fits takes it; if none does, the stand-in.
+ */
+export interface RoleDef {
+  key: string;
+  /** Who stands in when no adventurer fits (a STAND_INS key). */
+  standIn: string;
+  /** The step's text while the stand-in holds the role (no `{key}` in it). */
+  alone: string;
+  /** What the role's Need is for, in the holder's words ("the stockade's new walk"). */
+  why: string;
+  /** Adventurers picked first when any fit: makers (crafters, merchants, masons) or fighters. */
+  like?: 'maker' | 'fighter';
+}
+
+/**
+ * The stand-ins: townsfolk who take a role's part when no adventurer can. Handing them a step's goods is standing at
+ * their station (opening it, or buying there) while carrying them: the goods are taken, and that is the give.
+ */
+export interface StandIn {
+  /** As the text says it ("the factor"). */
+  name: string;
+  /** Their station (World.stations id) and, for an outpost's building, its site. */
+  station: string;
+  site?: 'outpost' | 'scorchwell';
+}
+export const STAND_INS: Record<string, StandIn> = {
+  factor: { name: 'the factor', station: 'market', site: 'outpost' },
+};
+/** A role holder away this long (world seconds: offline, or in a rift) gives the role up to another. */
+export const ROLE_AWAY = 600;
+/**
+ * A role holder's words, said only on real events: the Need posted, the goods given (a whisper to the player), the
+ * goods put to use where they were wanted. {p} the player, {goods} what and how many ("8 Oak Planks"), {why}
+ * RoleDef.why, {at} the board, {o} the stockade.
+ */
+export const ROLE_LINES = {
+  post: [
+    'Pinned a Need at {at}: {goods} for {why}. Fair pay, and I am in a hurry.',
+    'Anyone carrying {goods}? My Need is up at {at}, for {why}.',
+  ],
+  thanks: [
+    'Thank you, {p}. {goods}, just what {why} wanted. I will carry them out myself.',
+    '{p}, you came through. Every one of them goes straight into {why}.',
+  ],
+  used: [
+    '{goods} laid into {why} at {o}. {p} brought them, if anyone asks.',
+    'Done at {o}: {why} stands on what {p} brought.',
+  ],
+};
 
 export interface Reward {
   gold?: number;
@@ -158,7 +231,7 @@ export const QUESTS: QuestDef[] = [
       { text: 'Bring 4 Thistlehog Quills from your snares.', sys: 'trapping', goal: { act: 'gather', id: 'trap_quill', n: 4 }, mark: { spot: 'warren' } },
       { text: 'Harvest 3 Hearthroot from the Tilled Field.', sys: 'field', goal: { act: 'harvest', id: 'crop_hearthroot', n: 3 }, mark: { station: 'field' } },
       { text: 'Simmer 2 Hearthroot Stews at the Hearth.', sys: 'hearth', goal: { act: 'cook', id: 'food_rootstew', n: 2 }, mark: { station: 'hearth' } },
-      { text: 'Fill one request on the Contract Board.', sys: 'contracts', goal: { act: 'contract', n: 1 }, mark: { station: 'contracts' }, hook: ['q1b'] },
+      { text: 'Fill one request on the Contract Board.', sys: 'contracts', goal: { act: 'contract', n: 1 }, mark: { station: 'contracts' } },
       { text: 'Clear the Briar Hideout in the Greenwood.', sys: 'camp', goal: { act: 'camp', id: campActId(1), n: 1 }, mark: 'zone' },
       {
         text: 'Sit at a lit road camp with a partymate, or with any adventurer sitting up there.',
@@ -275,18 +348,22 @@ export const QUESTS: QuestDef[] = [
       {
         text: 'Give 8 Oak Planks to {builder}, who has posted a Need for them, or to the factor.',
         sys: 'adventurers',
-        goal: { any: [{ act: 'give', id: 'plank_oak', n: 8 }, { act: 'give', id: 'factor', n: 8 }] },
-        role: { key: 'builder', fallback: 'the factor' },
+        goal: { any: [{ act: 'give', id: 'plank_oak', n: 8, extra: 'role' }, { act: 'give', id: 'plank_oak', n: 8, extra: 'factor' }] },
+        role: {
+          key: 'builder',
+          standIn: 'factor',
+          alone: "Give 8 Oak Planks to the factor at the Factor's Post in Sallowmere Stockade.",
+          why: "the stockade's new walk",
+          like: 'maker',
+        },
         mark: 'zone',
-        hook: ['q1b'],
       },
       { text: 'Clear the Gulper Wallow in the Mirefen.', sys: 'camp', goal: { act: 'camp', id: campActId(2), n: 1 }, mark: 'zone' },
       {
         text: 'Hand 3 Mending Draughts to the factor, brewed or bought at the Trading Post.',
         sys: 'market',
-        goal: { act: 'give', id: 'pot_heal_2', n: 3 },
+        goal: { act: 'give', id: 'pot_heal_2', n: 3, extra: 'factor' },
         mark: 'zone',
-        hook: ['q1b'],
       },
       {
         text: 'Open what the mud swallowed under the Stilt Lantern, after dark.',
@@ -299,7 +376,7 @@ export const QUESTS: QuestDef[] = [
           place: 'Wrong mud. The chest sank under the Stilt Lantern\'s own stilts.',
         },
         mark: { spot: 'mf_lantern' },
-        hook: ['q1b', 'q4'],
+        hook: ['q4'],
       },
     ],
     reward: { gold: 450, chest: true, keepsake: 'Palisade Nail', title: 'Stakewright' },

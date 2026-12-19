@@ -392,6 +392,7 @@ export function playerHandIn(g: Game, id: number): HandInResult {
   playerRep(g, c.patron, REP_BY_GOOD_TIER[Math.min(4, MAT[c.mat].tier)] ?? 10);
   g.emit('inv');
   g.emit('contracts');
+  g.act('contract', c.mat, 1, 'request');
   return 'ok';
 }
 
@@ -495,6 +496,7 @@ export function grandDeliver(g: Game, mat: string): GrandResult {
   const extra = gc.reward.map((rw) => qtyName(rw.mat, rw.qty)).join(', ');
   g.toast(`Grand contract complete: +${gc.gold}g, ${extra}!`, '#ffd47a');
   g.say('', `${g.p.name} completed ${GRAND_PATRON}'s grand contract for the week. The bells ring for them.`, 'event', '#ffd47a');
+  g.act('contract', mat, 1, 'grand');
   return 'done';
 }
 
@@ -685,6 +687,7 @@ export function playerGearHandIn(g: Game, id: number): HandInResult {
   playerRep(g, gc.patron, REP_GEAR);
   g.emit('inv');
   g.emit('contracts');
+  g.act('contract', cand.item.base, 1, 'gear');
   return 'ok';
 }
 

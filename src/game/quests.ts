@@ -11,9 +11,16 @@
 // - Coexistence with the guided goals (questHud): while a guided goal remains, the goal slot and the marker are the
 //   goal's; a pinned quest is a second line with no marker. Once the guided path is done, the pin takes both.
 // - The runner draws no rng and changes nothing for a player who never opens the book (simhash --core stays).
+// - Roles (Q1b, RoleDef): a role step's adventurer is picked by a hash (no rng), posts a real Need reserved for the
+//   player (needs.ts), and is replaced when they leave, die or stay away; the stand-in always takes the goods too.
 import type { Game } from './game';
-import type { PlayerState } from './state';
+import type { AgentState, PlayerState } from './state';
 import { countMat, removeMat } from './inventory';
+import { HUB_NAMES, NEED_HUB, postRoleNeed, roleNeed, rolePay, withdrawRoleNeed } from './needs';
+import { isMason } from './sim';
+import { sendToStockade } from './outpost';
+import { qtyName } from './contracts';
+import { OUTPOST_SHORT } from '../data/outpost';
 import { placeFound } from './places';
 import { GOAL_TARGETS, currentGoal, type GoalTargetSpec } from './goalmarker';
 import { seasonDef, seasonIndex } from './seasons';
@@ -22,7 +29,7 @@ import { dist } from '../core/util';
 import { DAY_CYCLE_MS, dayPhase, timeOfDay, type DayPart } from '../render/daylight';
 import { MAT } from '../data/items';
 import { SKILL_BY_ID } from '../data/skills';
-import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
+import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
 
 /** One quest the player has taken (or shelved): its step, the step's count, when it was taken. */
 export interface QuestRun {
@@ -32,7 +39,7 @@ export interface QuestRun {
   c: number;
   /** World time it was first accepted. */
   t: number;
-  /** The adventurer playing the current step's role (Q1b). */
+  /** The adventurer playing the current step's role (Q1b): an agent id, or STAND_IN while the stand-in holds it. */
   who?: string;
   /** Seconds of play with it running (riddles: the nudges). */
   p?: number;
@@ -191,6 +198,8 @@ export function abandon(g: Game, id: string): boolean {
   if (!run || run.x || questStatus(g, id) !== 'active') return false;
   run.x = 1;
   if (g.p.quests!.pin === id) delete g.p.quests!.pin;
+  // a role is let go (and its Need taken down): taking the quest again picks again
+  if (run.who !== undefined) dropRole(g, id, run);
   g.emit('quest', 'abandon', id);
   g.emit('quests');
   return true;
@@ -238,17 +247,28 @@ function stateHolds(g: Game, c: Cond): boolean {
   return false;
 }
 
-/** The act branch of `c` an act matches (null: none). */
-function actBranch(c: Cond, kind: ActKind, id: string | undefined): { act: ActKind; id?: string; n: number } | null {
+type ActCond = { act: ActKind; id?: string; n: number; extra?: string };
+
+/**
+ * The act branch of `c` an act matches (null: none). A branch's `extra` must equal the act's ('role': the adventurer
+ * holding the step's role, `who`); without one, any extra does, except the vendor for buy and sell (§2: book only).
+ */
+function actBranch(c: Cond, kind: ActKind, id: string | undefined, extra?: string, who?: string): ActCond | null {
   if ('any' in c) {
     for (const x of c.any) {
-      const b = actBranch(x, kind, id);
+      const b = actBranch(x, kind, id, extra, who);
       if (b) return b;
     }
     return null;
   }
-  return 'act' in c && c.act === kind && (c.id === undefined || c.id === id) ? c : null;
+  if (!('act' in c) || c.act !== kind || (c.id !== undefined && c.id !== id)) return null;
+  if (c.extra === undefined) return extra === 'vendor' && (kind === 'buy' || kind === 'sell') ? null : c;
+  if (c.extra === 'role') return who && who !== STAND_IN && extra === who ? c : null;
+  return c.extra === extra ? c : null;
 }
+
+/** Every leaf condition of a goal. */
+const leaves = (c: Cond): Cond[] => ('any' in c ? c.any.flatMap(leaves) : [c]);
 
 /** How far the current step is, and how far it must go (a state check counts what it can see). */
 export function stepCount(g: Game, def: QuestDef, run: QuestRun): { have: number; need: number } {
@@ -334,7 +354,9 @@ function takeGoods(g: Game, st: StepDef) {
 /** The current step is done: take its goods, move on, and settle the next one (it may already hold). */
 function finishStep(g: Game, id: string, def: QuestDef, run: QuestRun) {
   const st = def.steps[run.s];
+  const text = stepText(g, st, run, true);
   takeGoods(g, st);
+  if (st.role) dropRole(g, id, run);
   run.s++;
   run.c = 0;
   delete run.who;
@@ -342,7 +364,7 @@ function finishStep(g: Game, id: string, def: QuestDef, run: QuestRun) {
     g.system(`Quest complete: ${def.title}. Claim your reward in the Questbook.`, QUEST_COLOR);
     g.emit('quest', 'ready', id);
   } else {
-    g.system(`${def.title}: ${st.text.replace(/\.$/, '')} — done.`, QUEST_COLOR);
+    g.system(`${def.title}: ${text.replace(/\.$/, '')} — done.`, QUEST_COLOR);
     g.emit('quest', 'step', id);
   }
 }
@@ -357,22 +379,25 @@ function settle(g: Game, id: string) {
     if (!isState(st.goal) || !stateHolds(g, st.goal) || missWhy(g, st)) break;
     finishStep(g, id, def, run);
   }
+  if (def.steps[run.s]?.role) keepRole(g, id, def, run);
 }
 
 /**
  * The act bus's listener (Game.act): the current step of each running quest whose goal it matches counts it. With a
  * time, a place or goods asked for, the act counts only when they hold; otherwise the step answers with a near-miss line.
  */
-export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number, _extra?: string) {
+export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number, extra?: string) {
   const a = g.p.quests?.a;
   if (!a) return;
+  // at a stand-in's station (opening it, or buying there): a step that gives them goods takes them now
+  if (kind === 'use' || kind === 'buy') handOver(g, kind === 'use');
   let changed = false;
   for (const qid in a) {
     const run = a[qid];
     const def = QUEST[qid];
     if (run.x || !def || run.s >= def.steps.length) continue;
     const st = def.steps[run.s];
-    const b = actBranch(st.goal, kind, id);
+    const b = actBranch(st.goal, kind, id, extra, run.who);
     if (!b) continue;
     const why = missWhy(g, st);
     if (why) {
@@ -382,6 +407,7 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
     run.c += n;
     changed = true;
     if (run.c >= b.n) {
+      if (b.extra === 'role' && run.who) roleServed(g, qid, st, run.who, b);
       finishStep(g, qid, def, run);
       settle(g, qid);
     } else g.emit('quest', 'tick', qid);
@@ -408,12 +434,279 @@ export function tickQuests(g: Game) {
       finishStep(g, id, def, run);
       settle(g, id);
       changed = true;
-    }
+    } else if (st.role && keepRole(g, id, def, run)) changed = true;
   }
+  if (USED.get(g)?.length) usedTick(g);
   // the journal keeps the places whose lore the player has read
   const found = g.s.places?.found;
   if (found && found.length > q.j.length) for (const p of found) if (!q.j.includes(p) && q.j.length < QUEST_CAPS.j) q.j.push(p);
   if (changed) g.emit('quests');
+}
+
+// ---------------------------------------------------------------- roles (Q1b, RoleDef)
+
+/** `QuestRun.who` while the stand-in holds the role (no adventurer fits). */
+export const STAND_IN = '-';
+/** Tiles from a stand-in's station within which they take a step's goods. */
+export const HAND_REACH = 4.5;
+/** Seconds between two looks for an adventurer while the stand-in holds a role. */
+const ROLE_RETRY = 60;
+
+/** Runtime watch on a role's holder (a reload starts it again): deaths when picked, away since (-1: here), next look. */
+interface RoleWatch {
+  id: string;
+  deaths: number;
+  away: number;
+  next: number;
+}
+const WATCH = new WeakMap<Game, Map<string, RoleWatch>>();
+const watchOf = (g: Game): Map<string, RoleWatch> => {
+  let m = WATCH.get(g);
+  if (!m) WATCH.set(g, (m = new Map()));
+  return m;
+};
+
+/** A small string hash (FNV-1a): the role pick's dice, with no rng drawn. */
+function hash(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+const pickLine = (lines: readonly string[], key: string) => lines[hash(key) % lines.length];
+const fillLine = (t: string, vars: Record<string, string | number>) => {
+  for (const k in vars) t = t.split(`{${k}}`).join(String(vars[k]));
+  return t;
+};
+
+/** The give branch a role step's holder is served by (`extra: 'role'`). */
+function roleBranch(st: StepDef): ActCond | null {
+  for (const c of leaves(st.goal)) if ('act' in c && c.extra === 'role') return c;
+  return null;
+}
+
+const likes = (a: AgentState, like: 'maker' | 'fighter' | undefined): boolean => {
+  const p = a.personality;
+  if (like === 'maker') return p === 'crafter' || p === 'merchant' || isMason(a);
+  if (like === 'fighter') return p === 'grinder' || p === 'hunter' || p === 'casual';
+  return false;
+};
+
+/** Is this adventurer already playing a role in one of the player's quests? */
+function holdsRole(g: Game, agentId: string): boolean {
+  const a = g.p.quests?.a;
+  if (a) for (const id in a) if (a[id].who === agentId && !a[id].x) return true;
+  return false;
+}
+
+/**
+ * Who takes the role: online, not in a rift, in the quest's band (4 levels below to 8 above), with a purse that holds
+ * twice the role's pay, not already in another role; `like` adventurers first. The pick hashes the seed, the quest,
+ * its accept time and the step over them sorted by id. Null: nobody fits (the stand-in holds it).
+ */
+function pickHolder(g: Game, qid: string, def: QuestDef, run: QuestRun, st: StepDef, not?: string): AgentState | null {
+  const b = roleBranch(st);
+  const pay = b?.act === 'give' && b.id ? rolePay(g, b.id, b.n) : 0;
+  const lo = def.band[0] - 4;
+  const hi = def.band[1] + 8;
+  const fit: AgentState[] = [];
+  const liked: AgentState[] = [];
+  for (const a of g.s.agents) {
+    if (!a.online || a.hp <= 0 || a.task.kind === 'rift' || a.id === not || !(a.gold >= pay * 2)) continue;
+    const cl = g.sim.combatLevel(a);
+    if (cl < lo || cl > hi || holdsRole(g, a.id)) continue;
+    fit.push(a);
+    if (likes(a, st.role!.like)) liked.push(a);
+  }
+  const list = liked.length ? liked : fit;
+  if (!list.length) return null;
+  list.sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  return list[hash(`${g.s.seed}|${qid}|${run.t}|${run.s}`) % list.length];
+}
+
+/** Hand the role to an adventurer (who posts their Need) or, when none fits, to the stand-in. */
+function assignRole(g: Game, qid: string, def: QuestDef, run: QuestRun, st: StepDef, not?: string) {
+  const w = watchOf(g);
+  const a = pickHolder(g, qid, def, run, st, not);
+  const b = roleBranch(st);
+  if (a && b?.act === 'give' && b.id && !postRoleNeed(g, a, qid, b.id, b.n, st.role!.why)) return void (run.who = STAND_IN);
+  if (!a) {
+    run.who = STAND_IN;
+    w.set(qid, { id: STAND_IN, deaths: 0, away: -1, next: g.now + ROLE_RETRY });
+    return;
+  }
+  run.who = a.id;
+  w.set(qid, { id: a.id, deaths: a.deaths, away: -1, next: 0 });
+  if (b?.id && !g.sim.isQuiet) {
+    const vars = { goods: qtyName(b.id, b.n), why: st.role!.why, at: HUB_NAMES[NEED_HUB], p: g.p.name };
+    a.lastChat = g.now;
+    g.sim.queueLine(a.name, fillLine(pickLine(ROLE_LINES.post, `${qid}|${a.id}`), vars), 2);
+  }
+}
+
+/** The role is let go: its reserved Need comes down and the watch ends. */
+function dropRole(g: Game, qid: string, run: QuestRun) {
+  withdrawRoleNeed(g, qid);
+  WATCH.get(g)?.delete(qid);
+  delete run.who;
+}
+
+/**
+ * Keep the current step's role held (1 Hz, and when the step starts): pick when nobody holds it; look again now and
+ * then while the stand-in does; move it on when the holder left the realm, died, or has been away (offline, in a rift)
+ * ROLE_AWAY seconds, or when their Need is gone from the board. True if the holder changed.
+ */
+function keepRole(g: Game, qid: string, def: QuestDef, run: QuestRun): boolean {
+  const st = def.steps[run.s];
+  if (!st?.role) return false;
+  const before = run.who;
+  const w = watchOf(g);
+  if (!run.who) {
+    assignRole(g, qid, def, run, st);
+    return true;
+  }
+  let watch = w.get(qid);
+  if (run.who === STAND_IN) {
+    if (!watch) w.set(qid, (watch = { id: STAND_IN, deaths: 0, away: -1, next: g.now + ROLE_RETRY }));
+    if (g.now < watch.next) return false;
+    watch.next = g.now + ROLE_RETRY;
+    assignRole(g, qid, def, run, st);
+    return run.who !== before;
+  }
+  const a = g.sim.byId(run.who);
+  if (a && (!watch || watch.id !== a.id)) w.set(qid, (watch = { id: a.id, deaths: a.deaths, away: -1, next: 0 }));
+  let lost = !a || !watch || a.deaths > watch.deaths;
+  if (a && watch && !lost) {
+    if (!a.online || a.task.kind === 'rift') {
+      if (watch.away < 0) watch.away = g.now;
+      else if (g.now - watch.away >= ROLE_AWAY) lost = true;
+    } else watch.away = -1;
+  }
+  const b = roleBranch(st);
+  const need = b?.act === 'give' ? roleNeed(g.s, qid) : undefined;
+  if (b?.act === 'give' && (!need || need.by !== run.who)) lost = true;
+  if (!lost) {
+    // (the board shows a time left: a held role's Need stays up)
+    if (need && need.expiresAt < g.now + 3600) need.expiresAt = g.now + 4 * 3600;
+    return false;
+  }
+  const gone = run.who;
+  withdrawRoleNeed(g, qid);
+  assignRole(g, qid, def, run, st, gone);
+  return true;
+}
+
+/**
+ * After an absence (Sim.catchUp): a quest role's holder is judged from now on, not on deaths or time away while the
+ * player was gone (nothing fails while you are away). One who left the realm meanwhile took their Need with them
+ * (needsTick): the next tick hands the role on. Cheap: only the watches are reset.
+ */
+export function rolesCaughtUp(g: Game) {
+  if (g.p.quests) WATCH.delete(g);
+}
+
+/** The goods a role holder was given (runtime): they take them where they were wanted and put them to use. */
+interface UsedWatch {
+  id: string;
+  mat: string;
+  qty: number;
+  why: string;
+  until: number;
+}
+const USED = new WeakMap<Game, UsedWatch[]>();
+
+/** The role was served (the player filled the holder's Need): thanks, and the holder sets off to use what they got. */
+function roleServed(g: Game, qid: string, st: StepDef, who: string, b: ActCond) {
+  const a = g.sim.byId(who);
+  if (!a || !b.id || !st.role) return;
+  const vars = { goods: qtyName(b.id, b.n), why: st.role.why, p: g.p.name, o: OUTPOST_SHORT };
+  if (!g.sim.isQuiet) g.sim.queueLine(a.name, fillLine(pickLine(ROLE_LINES.thanks, `${qid}|${who}|t`), vars), 2, 'whisper');
+  g.sim.recordDeed(a, `Was given ${qtyName(b.id, b.n)} by ${g.p.name} for ${st.role.why}.`);
+  const list = USED.get(g) ?? [];
+  USED.set(g, list);
+  list.push({ id: a.id, mat: b.id, qty: b.n, why: st.role.why, until: g.now + 1800 });
+  // off to the stockade with them; one who cannot go now uses them where they stand
+  if (!sendToStockade(g, a)) usedTick(g, true);
+}
+
+/** Watched holders who reached the stockade (or ran out of time) put the goods to use: out of their bag, a line. */
+function usedTick(g: Game, now = false) {
+  const list = USED.get(g);
+  if (!list) return;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const u = list[i];
+    const a = g.sim.byId(u.id);
+    const there = !!a && g.world.inOutpost(a.x, a.y);
+    if (!a || !(there || now || g.now >= u.until)) continue;
+    list.splice(i, 1);
+    const k = Math.min(u.qty, a.bag[u.mat] ?? 0);
+    if (k <= 0) continue;
+    a.bag[u.mat] -= k;
+    if (a.bag[u.mat] <= 0) delete a.bag[u.mat];
+    g.sim.recordDeed(a, `Laid ${qtyName(u.mat, k)} into ${u.why} at ${OUTPOST_SHORT}.`);
+    if (there && a.online && !g.sim.isQuiet) {
+      a.lastChat = g.now;
+      g.sim.queueLine(a.name, fillLine(pickLine(ROLE_LINES.used, `${u.id}|${u.until}`), { goods: qtyName(u.mat, k), why: u.why, p: g.p.name, o: OUTPOST_SHORT }), 1.5);
+    }
+  }
+}
+
+/** The stand-in's station in this realm (an outpost's building by its site). */
+function standInAt(g: Game, key: string) {
+  const si = STAND_INS[key];
+  return si ? g.world.stations.find((s) => s.id === si.station && s.site === si.site) : undefined;
+}
+
+/**
+ * At a stand-in's station (the player opened it, or bought there): each running step with a give to that stand-in
+ * takes the goods it still wants from the bags (ledger `matOut.quest`) and counts the give. Short of them, opening the
+ * station gets a word on what is wanted.
+ */
+function handOver(g: Game, says: boolean) {
+  const a = g.p.quests?.a;
+  if (!a) return;
+  for (const qid in a) {
+    const run = a[qid];
+    const def = QUEST[qid];
+    if (run.x || !def || run.s >= def.steps.length) continue;
+    for (const c of leaves(def.steps[run.s].goal)) {
+      if (!('act' in c) || c.act !== 'give' || !c.id || !c.extra || !STAND_INS[c.extra]) continue;
+      const at = standInAt(g, c.extra);
+      if (!at || dist(g.p.x, g.p.y, at.x + 0.5, at.y + 0.5) > HAND_REACH) continue;
+      const want = Math.max(1, c.n - run.c);
+      const who = STAND_INS[c.extra].name;
+      const have = countMat(g.p.inv, c.id);
+      if (have < want) {
+        if (says) g.toast(`${who[0].toUpperCase()}${who.slice(1)} is waiting for ${qtyName(c.id, want)}${have ? ` (you carry ${have})` : ''}.`, '#cfc0a0');
+        continue;
+      }
+      removeMat(g.p.inv, c.id, want);
+      const L = (g.s.ledger.matOut ??= {});
+      L.quest = (L.quest ?? 0) + (MAT[c.id]?.baseValue ?? 0) * want;
+      g.toast(`You hand ${qtyName(c.id, want)} to ${who}.`, QUEST_COLOR);
+      g.emit('inv');
+      g.act('give', c.id, want, c.extra);
+      break;
+    }
+  }
+}
+
+/** A step's text as the card shows it: the role holder's name in `{key}`, the stand-in's text while they hold it. */
+function stepText(g: Game, st: StepDef, run: QuestRun | undefined, current: boolean): string {
+  const r = st.role;
+  if (!r) return st.text;
+  if (!current) return st.text.split(`{${r.key}}`).join(`a ${r.key}`);
+  const a = run?.who && run.who !== STAND_IN ? g.sim.byId(run.who) : undefined;
+  return a ? st.text.split(`{${r.key}}`).join(a.name) : r.alone;
+}
+
+/** The adventurer holding the current step's role (Q2 can name and mark them), or the stand-in. */
+export function roleHolder(g: Game, id: string): { id?: string; name: string; standIn: boolean } | null {
+  const def = QUEST[id];
+  const run = g.p.quests?.a[id];
+  const st = run && def?.steps[run.s];
+  if (!st?.role || !run || run.x || !run.who) return null;
+  const a = run.who !== STAND_IN ? g.sim.byId(run.who) : undefined;
+  return a ? { id: a.id, name: a.name, standIn: false } : { name: STAND_INS[st.role.standIn]?.name ?? st.role.standIn, standIn: true };
 }
 
 /** Claim a finished quest's reward. */
@@ -494,7 +787,7 @@ export function questView(g: Game, id: string): QuestView | null {
   const run = q?.a[id];
   const s = status === 'done' ? def.steps.length : run && !run.x ? run.s : -1;
   const steps: StepView[] = def.steps.map((st, i) => ({
-    text: i <= s ? st.text : '',
+    text: i <= s ? stepText(g, st, run, i === s) : '',
     sys: st.sys,
     icon: SYS_ICON[st.sys],
     state: i < s ? 'done' : i === s ? 'current' : 'ahead',

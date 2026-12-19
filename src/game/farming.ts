@@ -90,6 +90,7 @@ export function plant(g: Game, i: number, seedId: string, nowMs = Date.now()): b
   g.addXp('cultivation', Math.round(c.xp * 0.1));
   g.emit('inv');
   g.emit('field');
+  g.act('plant', seedId);
   return true;
 }
 

@@ -516,7 +516,12 @@ export class Game {
       credit: (o, g, reason) => this.credit(o, g, reason),
       giveMat: (o, mat, q) => this.giveMat(o, mat, q),
       giveItem: (o, it) => this.giveItem(o, it),
-      onTrade: (mat, p, q, buyer, seller) => this.sim.onTrade(mat, p, q, buyer, seller),
+      onTrade: (mat, p, q, buyer, seller) => {
+        this.sim.onTrade(mat, p, q, buyer, seller);
+        // quests: the player's trades on the order book (filled at once or resting)
+        if (buyer === 'player') this.act('buy', mat, q, 'book');
+        else if (seller === 'player') this.act('sell', mat, q, 'book');
+      },
     };
     this.sim = new Sim(this, seed);
     this.history = new History(this);
@@ -1269,6 +1274,7 @@ export class Game {
     this.healPlayer(MAT[e.id].heal!);
     this.eatTimer = 1.2;
     this.emit('inv');
+    this.act(e.id.startsWith('pot_') ? 'quaff' : 'eat', e.id);
   }
 
   /** Drink an alchemy tonic: a timed buff. Same effect refreshes; a stronger one replaces. */
@@ -1289,6 +1295,7 @@ export class Game {
     this.emit('sfx', 'drink');
     this.emit('inv');
     this.emit('equip');
+    this.act('quaff', def.id);
   }
 
   /** Use a consumable from the bags: food/draughts heal, tonics buff. */
@@ -1397,11 +1404,12 @@ export class Game {
     const e = this.p.inv[slot];
     if (!e) return;
     let g = 0;
+    let q = 1;
     if (e.kind === 'item') {
       g = vendorPrice(e.item);
       this.p.inv[slot] = null;
     } else {
-      const q = all ? countMat(this.p.inv, e.id) : e.qty;
+      q = all ? countMat(this.p.inv, e.id) : e.qty;
       g = this.matVendorPrice(e.id) * q;
       removeMat(this.p.inv, e.id, q);
     }
@@ -1410,6 +1418,7 @@ export class Game {
     this.float(this.p.x, this.p.y - 1, `+${g}g`, '#ffd700');
     this.emit('inv');
     this.checkGoals();
+    this.act('sell', e.kind === 'item' ? e.item.base : e.id, q, 'vendor');
   }
 
   vendorStock(): { id: string; price: number }[] {
@@ -1431,6 +1440,7 @@ export class Game {
     addMat(this.p.inv, id, qty);
     this.emit('inv');
     this.emit('gold');
+    this.act('buy', id, qty, 'vendor');
   }
 
   // ---------- vault (stash) ----------
@@ -1606,6 +1616,7 @@ export class Game {
     this.float(this.p.x, this.p.y - 1.2, `Virtue ${from} → ${to}`, '#e8cf8a');
     this.emit('sfx', 'craft');
     this.emit('inv');
+    this.act('carve', it.base, 1, 'recarve');
     return true;
   }
 
@@ -1646,6 +1657,7 @@ export class Game {
     this.act('craft', made, qty);
     if (rcp.skill === 'cooking') this.act('cook', made, qty);
     else if (rcp.skill === 'alchemy') this.act('brew', made, qty);
+    else if (rcp.skill === 'talismanry') this.act('carve', made, qty);
     this.emit('sfx', 'craft');
     this.emit('inv');
     this.checkGoals();

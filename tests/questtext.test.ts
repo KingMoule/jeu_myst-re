@@ -5,21 +5,41 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { xpForLevel } from '../src/data/skills';
-import { MAT } from '../src/data/items';
+import { BASE, MAT } from '../src/data/items';
+import { WORLD_BOSS } from '../src/data/worldbosses';
+import { DELVE_BIOMES } from '../src/game/dungeon';
 import { MONSTER, ZONES } from '../src/data/monsters';
 import { PLACE } from '../src/data/places';
 import { OUTPOSTS, OUTPOST_ID } from '../src/data/outpost';
 import { SEASONS } from '../src/data/seasons';
 import { CHAT_PLACES } from '../src/ui/chatplaces';
 import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
-import { QUESTS, type Cond, type Fact, type QuestDef, type StepDef } from '../src/data/quests';
+import { QUESTS, ROLE_LINES, STAND_INS, type ActKind, type Cond, type Fact, type QuestDef, type StepDef } from '../src/data/quests';
 import { accept, claim, questStatus, questView, tickQuests } from '../src/game/quests';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { GOAL_ORDER } from '../src/game/goals';
 
 const DAY_PARTS: DayPart[] = ['Dawn', 'Day', 'Dusk', 'Night'];
-/** The acts the runner hears today (Q1a). Q1b adds the rest: then drop the `hook` flags and list them here. */
-const LIVE_ACTS = new Set(['kill', 'camp', 'gather', 'craft', 'cook', 'brew', 'harvest', 'use']);
+/** The acts the runner hears today: every kind has its hook (Q1a, Q1b). */
+const LIVE_ACTS = new Set<ActKind>([
+  'kill', 'camp', 'boss', 'gather', 'craft', 'cook', 'brew', 'eat', 'quaff', 'use', 'search', 'lay', 'delve', 'buy', 'sell',
+  'contract', 'caravan', 'give', 'plant', 'harvest', 'enchant', 'carve', 'party',
+]);
+/** The ids a hook reports, by kind (data/quests.ts ActKind's notes); null: anything the kind's table has. */
+function idKnown(kind: ActKind, id: string): boolean {
+  switch (kind) {
+    case 'kill': return !!MONSTER[id];
+    case 'boss': return !!WORLD_BOSS[id];
+    case 'use': return !!PLACE[id] || stationIds.has(id) || id === 'roadcamp';
+    case 'camp': return /^camp_\d+$/.test(id);
+    case 'search': return id === 'ruin';
+    case 'party': return ['join', 'mate', 'roadcamp'].includes(id);
+    case 'delve': return DELVE_BIOMES.some((b) => b.id === id);
+    case 'enchant': return ['temper', 'reforge', 'inscribe', 'ascend'].includes(id);
+    case 'caravan': return ['far', 'stockade', 'scorchwell'].includes(id);
+    default: return !!MAT[id] || !!BASE[id];
+  }
+}
 /** The jargon a card must gloss in one plain line when its text uses the word (case as written). */
 const JARGON: [string, RegExp][] = [
   ['Elite', /\belite\b/i],
@@ -54,6 +74,7 @@ function texts(d: QuestDef): { what: string; s: string; max: number }[] {
   if (d.reward.title) out.push({ what: 'reward title', s: d.reward.title, max: MAX.title2 + 8 });
   d.steps.forEach((st, i) => {
     out.push({ what: `step ${i + 1}`, s: st.text, max: MAX.step });
+    if (st.role) out.push({ what: `step ${i + 1} role.alone`, s: st.role.alone, max: MAX.step }, { what: `step ${i + 1} role.why`, s: st.role.why, max: 40 });
     for (const [k, s] of Object.entries(st.miss ?? {})) out.push({ what: `step ${i + 1} miss.${k}`, s: s as string, max: MAX.miss });
   });
   return out;
@@ -120,11 +141,8 @@ describe('quest text: every card', () => {
         for (const [i, st] of d.steps.entries()) {
           for (const c of leaves(st.goal)) {
             const at = `step ${i + 1}`;
-            if ('act' in c && LIVE_ACTS.has(c.act) && c.id) {
-              if (c.act === 'kill') expect(MONSTER[c.id], `${at} kill ${c.id}`).toBeTruthy();
-              else if (c.act === 'use') expect(PLACE[c.id] || stationIds.has(c.id) || c.id === 'roadcamp', `${at} use ${c.id}`).toBeTruthy();
-              else if (c.act !== 'camp') expect(MAT[c.id], `${at} ${c.act} ${c.id}`).toBeTruthy();
-            }
+            if ('act' in c && c.id && !st.hook?.length) expect(idKnown(c.act, c.id), `${at} ${c.act} ${c.id}`).toBe(true);
+            if ('act' in c && c.extra && c.extra !== 'role' && c.act === 'give') expect(STAND_INS[c.extra] || c.extra === 'gathering', `${at} give to ${c.extra}`).toBeTruthy();
             if ('have' in c) expect(MAT[c.have]).toBeTruthy();
           }
           for (const h of st.holding ?? []) expect(MAT[h.id], `holding ${h.id}`).toBeTruthy();
@@ -161,14 +179,41 @@ describe('quest text: chains', () => {
       for (const [i, st] of d.steps.entries()) {
         const holes = [...st.text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
         if (holes.length) {
-          expect(st.role?.key, `step ${i + 1} placeholder`).toBe(holes[0]);
-          expect(st.role!.fallback.length).toBeGreaterThan(2);
-          expect(leaves(st.goal).length, `step ${i + 1}: a role step also has a plain-deed branch`).toBeGreaterThanOrEqual(2);
-          expect(st.hook?.includes('q1b'), 'roles come with Q1b').toBe(true);
+          const r = st.role!;
+          expect(r?.key, `step ${i + 1} placeholder`).toBe(holes[0]);
+          // the stand-in: a real townsperson, a branch done for them, and the card's words while they hold the role
+          const si = STAND_INS[r.standIn];
+          expect(si, `step ${i + 1} stand-in ${r.standIn}`).toBeTruthy();
+          expect(g0.world.stations.some((x) => x.id === si.station && x.site === si.site), `${r.standIn}'s station`).toBe(true);
+          const ls = leaves(st.goal).filter((c): c is Extract<Cond, { act: ActKind }> => 'act' in c);
+          const mine = ls.find((c) => c.extra === 'role');
+          const theirs = ls.find((c) => c.extra === r.standIn);
+          expect(mine, `step ${i + 1}: a branch for the role's adventurer (extra 'role')`).toBeTruthy();
+          expect(theirs, `step ${i + 1}: a branch for the stand-in (extra '${r.standIn}')`).toBeTruthy();
+          expect([theirs!.act, theirs!.id, theirs!.n]).toEqual([mine!.act, mine!.id, mine!.n]);
+          expect(r.alone).not.toMatch(/\{\w+\}/);
+          expect(r.alone).toContain(si.name);
+          expect(st.text).toContain(si.name);
+          expect(r.why.length).toBeGreaterThan(3);
         } else expect(st.role, `step ${i + 1} role without a placeholder`).toBeUndefined();
+        // a give to a stand-in names them in the step's words
+        for (const c of leaves(st.goal)) if ('act' in c && c.act === 'give' && c.extra && STAND_INS[c.extra]) expect(st.text, `step ${i + 1}`).toContain(STAND_INS[c.extra].name);
       }
     });
   }
+});
+
+describe('quest text: role lines', () => {
+  it('are short, plain, and use only the placeholders the runner fills', () => {
+    for (const [k, lines] of Object.entries(ROLE_LINES)) {
+      expect(lines.length, k).toBeGreaterThanOrEqual(2);
+      for (const l of lines) {
+        expect(l.length, l).toBeLessThanOrEqual(MAX.miss);
+        expect(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{2BFF}\u{FE0F}\u{200D}]|\u2014|\u2013/u.test(l), l).toBe(false);
+        for (const m of l.matchAll(/\{(\w+)\}/g)) expect(['p', 'goods', 'why', 'at', 'o'], l).toContain(m[1]);
+      }
+    }
+  });
 });
 
 /** A fact must name something the game shows, found where the player looks (§3a rule 1). */
@@ -234,18 +279,18 @@ describe('riddle fairness lint', () => {
   }
 });
 
-describe('hooks that are not live yet (skipped on purpose)', () => {
+describe('steps waiting on something not built yet (skipped on purpose)', () => {
   for (const { d, i, st } of pendingSteps) {
     it.skip(`${d.id} step ${i + 1} waits for ${st.hook!.join(' + ')}: "${st.text}"`, () => {});
   }
-  it('flags exactly the steps whose goal the runner cannot hear yet', () => {
+  it('flags exactly the steps that cannot be done yet', () => {
     const wrong: string[] = [];
     for (const d of QUESTS) {
       d.steps.forEach((st: StepDef, i) => {
-        const live = isLive(st.goal) && !st.hook?.includes('q1b');
-        if (!isLive(st.goal) && !st.hook?.includes('q1b')) wrong.push(`${d.id} step ${i + 1}: needs a hook flag`);
-        if (st.hook?.includes('q1b') && isLive(st.goal) && !st.role) wrong.push(`${d.id} step ${i + 1}: flagged but already live`);
-        void live;
+        if (!isLive(st.goal)) wrong.push(`${d.id} step ${i + 1}: an act with no hook`);
+        // Q4: the Sunk Chest; once it is a real thing in the realm, the flag must go
+        const ids = leaves(st.goal).flatMap((c) => ('act' in c && c.id ? [c.id] : []));
+        if (st.hook?.includes('q4') && ids.every((id) => !!PLACE[id] || idKnown('search', id))) wrong.push(`${d.id} step ${i + 1}: flagged but already works`);
       });
     }
     expect(wrong).toEqual([]);

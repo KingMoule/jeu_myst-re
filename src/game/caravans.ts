@@ -993,7 +993,7 @@ function arrive(g: Game, rt: CaravanRuntime, cv: Caravan) {
     g.credit('player', gold, 'caravan');
     g.ledger('in', 'caravan', gold);
     if (qty) g.giveMat('player', good, qty);
-    if (!cv.turned) g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1;
+    if (!cv.turned) (g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1), g.act('caravan', cv.dest);
     const pct = Math.round(share * 100);
     g.say('', `The caravan master pays you ${gold}g${qty ? ` and ${qty} ${MAT[good].name}` : ''} for your guard (your share: ${pct}%).`, 'loot', CARAVAN_COLOR);
     g.toast(cv.turned ? `Caravan brought home! +${gold}g` : `Caravan home safe! +${gold}g`, CARAVAN_COLOR);
@@ -1145,7 +1145,7 @@ function coarseTrip(g: Game, rt: CaravanRuntime, slot: number, cv: Caravan | nul
     const gold = Math.max(1, Math.round(pay * (0.25 + 0.75 * share)));
     g.credit('player', gold, 'caravan');
     g.ledger('in', 'caravan', gold);
-    if (!turned) g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1;
+    if (!turned) (g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1), g.act('caravan', cv!.dest);
     g.system(`While you were away, the caravan you guarded made it home: the master left you ${gold}g (your share: ${Math.round(share * 100)}%).`, CARAVAN_COLOR);
   }
 }

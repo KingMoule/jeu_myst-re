@@ -52,7 +52,9 @@ export function buyGearListing(g: Game, id: number): Listing | null {
   if (listingBlock(g, id)) return null;
   const l = g.s.market.listings.find((x) => x.id === id)!;
   g.p.gold -= l.price;
-  return buyListing(g.s.market, g.settlement, l.id, 'player');
+  const got = buyListing(g.s.market, g.settlement, l.id, 'player');
+  if (got) g.act('buy', got.item.base, 1, 'book');
+  return got;
 }
 
 /** A buy order for `qty` of `mat` at `price` each, paid up front. Units filled at once, or -1 if the purse is short. */
