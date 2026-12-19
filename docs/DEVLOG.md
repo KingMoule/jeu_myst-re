@@ -2931,7 +2931,7 @@
   size (~110k orders at 16,000: each removal still shifts the array, ~7 orders an adventurer; R2.6's caps), the 5 s
   market tick's full-book passes (p99 ~5-8 ms).
 
-## vNEXT — Fix: main's deploy unblocked again
+## v0.190.3 — Fix: main's deploy unblocked again
 - `tests/attune2.test.ts` "Steady Swing" asserted exactly one log per harvest; a bonus yield from the wall-clock season
   or day part made it 2 on the CI runner (v0.190.2's push failed). It now checks at least one, keeping the speed and
   charge assertions it is about.
