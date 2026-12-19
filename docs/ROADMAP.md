@@ -31,7 +31,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] ML1 Aftermath orders (gameplay-programmer + narrative-designer): world boss falls, camp clears and plunders post
     crafted-goods orders at the nearest settlement's Contract Board for a few hours (src/data/aftermath.ts,
     src/game/aftermath.ts, a hook in game/contracts.ts).
-  - [ ] ML2 Mending kits (gameplay-programmer): forge/tannery/yard kits restore durability in the wilds, adventurers buy
+  - [x] (v0.170.0) ML2 Mending kits (gameplay-programmer): forge/tannery/yard kits restore durability in the wilds, adventurers buy
     them on the post; gold repair stays (data/items.ts, data/recipes.ts, game/repair.ts, sim repairGear, one UI line).
   - [ ] ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
     effects (regrowth, snare fill) in their zone; a mill-race and a warren fence (data/works.ts, game/works.ts, hooks).

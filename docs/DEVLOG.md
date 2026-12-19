@@ -2190,3 +2190,15 @@
   unchanged.
 - Next: catch-up fails its budget first (cohort/worker catch-up before REALM_CAP rises); profile the 1000-live spikes
   (pathfinding bursts); `addAgent`'s linear name check.
+## v0.170.0 — 2026-12-19 — ML2 mending kits (owner request: linked loops; content, the middle levels; gameplay-programmer + qa-tester)
+- Three kits (`kit_mend_1` Rivet Pouch at the Forge, smithing 16; `kit_mend_2` Stitcher's Roll at the Tannery,
+  leatherwork 17; `kit_mend_3` Grit-and-Splint Kit at the Mason's Yard, stonewright 18): each mends 25% of every worn
+  piece and 40% of its own kind. Used from the bags (click or "Mend gear"); not consumed when nothing is worn.
+- Adventurers (combat 15-49, 500g+) buy one on the post once their gear wears, use it below 50% live (per kill, so
+  offline fights too) or 60% per offline step before gold repair, when the mending is worth it; 8 chat lines.
+  Gold repair stays. Ledger: `matOut.kits` (a material sink at base value); kits skip the realm's starting rolls.
+- Loops: smithing, leatherwork and stonewright (L-crafting) gain a steady buyer from fighters (L-combat) via the post.
+- Diag (1 day): repair gold ~unchanged (32.0k vs 31.8k), ~47 kits used; Rivet Pouch ~128g (80 trades), Stitcher's Roll
+  32g; Grit-and-Splint trades from day 2 (10-day run: ~660 kits used). Simhash moved (new recipes and wants).
+- tests/mendkits.test.ts (6); outpost2 haulers "gold only moved" now counts bid escrow (a stale bid's refund looked
+  like new gold). QA gate PASS. Next: Rivet Pouch vs Stitcher's Roll demand split, a kit stat and goal, a higher tier.
