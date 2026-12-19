@@ -1,4 +1,4 @@
-export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp';
+export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain';
 
 /**
  * How a kind fights beyond "walk up and hit": `pack` kin within earshot join the fight when one is struck;
@@ -18,8 +18,12 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * jaws, then snap: walk out of the whirl (standing still, you are drawn in); `smoke` ones draw a breath and belch a bank
  * of choking smoke round themselves, and blows find them poorly while they stand in it: back out and let them come;
  * `split` ones crack when badly hurt and burst into two lesser halves when slain (the halves melt away if left alone).
+ * Realm 2.0 (map2 §2.12, reusable by every land): `charge` ones paw the ground while a line marks their path, then run
+ * it headlong, striking whoever is still in it, and stand stunned a while if the line ends on a rock or a trunk (step
+ * aside; better, with something solid at your back); `rally` ones, at half health, sound a call for their kin (`rally`
+ * on the def): a blow breaks the call, else their kin come running from the marked spots.
  */
-export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split';
+export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally';
 
 export interface MonsterDef {
   id: string;
@@ -47,6 +51,18 @@ export interface MonsterDef {
    * outer kinds nest too (World.placeOuterNests, world gen step 21).
    */
   nests?: boolean;
+  /**
+   * Realm 2.0 (map2 §2.12): a kind of the server realm only. Such kinds live in REALM2_MONSTERS, never in MONSTERS, so
+   * the solo world's spawners, nests, camps, the Hollow Stair and the adventurers' pools never meet them.
+   */
+  realm?: 'realm2';
+  /** Realm 2.0: the land it belongs to (the map2 sketch letter, e.g. 'A' the Brindle Vale) and its level band there. */
+  region?: string;
+  band?: readonly [lo: number, hi: number];
+  /** Realm 2.0: a regional elite, unique and named (`title`; `name` is what it is, e.g. a hedge captain). */
+  regional?: { title: string };
+  /** `rally`: the kind its call brings in (an id in MONSTER). */
+  rally?: string;
 }
 
 export interface ZoneDef {
@@ -111,7 +127,18 @@ export const MONSTERS: MonsterDef[] = [
   { id: 'rime_bulwark', name: 'Rime Bulwark', shape: 'golem', color: '#7d97a8', accent: '#d8f0ff', zone: 4, levelOffset: 9, hpMul: 1.7, dmgMul: 1.1, speed: 1.7, aggro: 5, behavior: 'shield', campOnly: true, drops: [{ id: 'frost_shard', chance: 0.45, min: 1, max: 2 }], size: 1.15 },
 ];
 
-export const MONSTER: Record<string, MonsterDef> = Object.fromEntries(MONSTERS.map((m) => [m.id, m]));
+/**
+ * Realm 2.0's own kinds (map2 §2.12: one signature monster and one regional elite per land), region-tagged. Not in
+ * MONSTERS: nothing in the solo game places them; Realm 2.0's chunk content (R1.3) spawns them by `region` and `band`
+ * (game/regionals.ts spawnRealm2). Content ids are immutable once released.
+ */
+export const REALM2_MONSTERS: MonsterDef[] = [
+  // Land A, the Brindle Vale (band 1-12): its signature beast on the east bank and under the Fell, and its hedge captain
+  { id: 'stonebrow_ram', name: 'Stonebrow Ram', shape: 'ram', color: '#d6c9a8', accent: '#aaa396', zone: 1, levelOffset: 6, hpMul: 1.3, dmgMul: 1.05, speed: 2.2, aggro: 4, behavior: 'charge', realm: 'realm2', region: 'A', band: [4, 12], drops: [{ id: 'hide', chance: 0.6, min: 1, max: 2 }], size: 1.2 },
+  { id: 'wat_coppersmile', name: 'Hedge Captain', shape: 'captain', color: '#4e5a34', accent: '#d98a4a', zone: 1, levelOffset: 13, hpMul: 3.6, dmgMul: 1.3, speed: 2.4, aggro: 6, behavior: 'rally', rally: 'bandit', realm: 'realm2', region: 'A', band: [14, 14], regional: { title: 'Wat Coppersmile' }, drops: [{ id: 'hide', chance: 0.6, min: 1, max: 2 }, { id: 'ore_copper', chance: 0.5, min: 1, max: 3 }], size: 1.3 },
+];
+
+export const MONSTER: Record<string, MonsterDef> = Object.fromEntries([...MONSTERS, ...REALM2_MONSTERS].map((m) => [m.id, m]));
 
 /**
  * Monsters 6: the haunts of the kinds that nest (MonsterDef.nests), placed after everything else in the world (World
@@ -170,6 +197,8 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   drag: 'Its whirl drags you to its jaws: walk out of the silt',
   smoke: 'Belches choking smoke and hides in it: back off, let it come',
   split: 'Cracks when hurt, splits in two when slain',
+  charge: 'Paws, then charges down a marked line: step aside, or let it meet a rock',
+  rally: 'Sounds a horn for help when hurt: strike it to break the call',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
 

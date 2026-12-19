@@ -170,6 +170,18 @@ export interface Monster {
   half?: boolean;
   formUntil?: number;
   meltAt?: number;
+  /**
+   * Realm 2.0 (runtime only, behaviors.ts): a charger's next charge, until when it backs up for a run, and the lane it
+   * paws over, then runs (the lane's `at` is how far it has run); a rallier's call (when it sounds, the spots its kin will come from, whether it has
+   * called this life); and on a kin that answered a call: that it did (it slips away when the fight is over).
+   */
+  chargeAt?: number;
+  chargeBack?: number;
+  charge?: Lane;
+  rallyOff?: number;
+  rallySpots?: { x: number; y: number }[];
+  rallied?: boolean;
+  summoned?: boolean;
 }
 
 /** A sootshell's bank of smoke (behaviors.ts): it chokes whoever stands in it, and hides its maker, until it thins. */
@@ -202,6 +214,8 @@ export interface Lane {
   hit: Ref[];
   /** Monsters 5.2: an elite's boulder splits as it is thrown: the fork's lane (same throw, shares `off` and `hit`). */
   twin?: Lane;
+  /** Realm 2.0: a charger's lane that ends on something solid (a rock, a trunk, a wall): it runs into it, stunned. */
+  wall?: boolean;
 }
 
 /** A scorcher's ember on the ground (behaviors.ts): harmless while it kindles, then it burns until it dies out. */
@@ -1814,7 +1828,7 @@ export class Game {
       m.atkTimer -= dt;
       if (m.elite) eliteTick(m, dt);
       const canEngage = () => this.invuln <= 0 && !this.world.safeAt(p.x, p.y) && m.level <= this.level('combat') + 12 && !this.quietGround(p.x, p.y);
-      if (m.def.behavior && behaviorTick(this, m, dt, canEngage)) continue;
+      if ((m.def.behavior || m.summoned) && behaviorTick(this, m, dt, canEngage)) continue;
       if (!m.target && m.def.aggro > 0) {
         if (dist(m.x, m.y, p.x, p.y) < m.def.aggro && canEngage()) m.target = 'player';
       }

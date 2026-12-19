@@ -2,8 +2,8 @@ import { hash2 } from '../core/rng';
 import { agentTitle, playerTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import type { Fx, Game, Monster } from '../game/game';
-import { burrowed, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, swoopWindup, webWindup, winded } from '../game/behaviors';
-import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
+import { burrowed, chargeWindup, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, swoopWindup, webWindup, winded } from '../game/behaviors';
+import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
 import { BEHAVIOR_HINTS, HALF_HINT } from '../data/monsters';
 import { ARROW_MID, ARROW_THIN, arcVy, bump, flightYaw, HOWL_ECHO, howlSparks, mendProgress, moteRate, PLATE_ANGLES, PLATE_R, PLATE_SCALE, PLATE_TALL, plateAngle, plateDelay, plateGlow, plateRise, plateSprite, plateYaw, threadPhase } from './behaviorfx';
 import type { AgentState } from '../game/state';
@@ -3190,14 +3190,20 @@ export class Renderer implements Host3D {
                   ? dragWindup(now, m)
                   : m.smokeOff !== undefined
                     ? smokeWindup(now, m)
-                    : -1;
+                    : m.charge
+                      ? chargeWindup(now, m)
+                      : m.rallyOff !== undefined
+                        ? rallyWindup(now, m)
+                        : -1;
     const lift = (this.three ? hoverLift(m.def.shape, this.t, m.id, frozen) : 0) + jump + (sky > 0 && !diving ? Math.sin(this.t * 5 + m.id) * 0.05 : 0);
     const bob = !this.three && (m.def.shape === 'wraith' || m.def.shape === 'wisp') && !frozen ? Math.sin(this.t * 3 + m.id) * 0.1 : 0;
     // a hoarwisp's half still forming out of the shards: it grows into its size (Monsters 7)
     const form = m.formUntil !== undefined ? Math.max(0, Math.min(1, 1 - (m.formUntil - now) / SPLIT_FORM)) : 1;
     const size = m.size * (0.45 + 0.55 * form);
     // a sleeping snagroot is just a stump (frame 2): no tag, no bar, full colour; a careful eye may spot it
-    const spr = monsterSprite(m.def.shape, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : frame, m.face < 0);
+    // (Realm 2.0: a ram pawing over its line and running it, head down; a captain with the horn at his lips)
+    const pose = posed(m, now, this.t, frozen);
+    const spr = monsterSprite(m.def.shape, m.color, m.accent, m.lurk && m.def.behavior === 'root' ? 2 : pose >= 0 ? pose : frame, m.face < 0);
     if (m.lurk && m.def.behavior === 'root') {
       this.drawSprite(spr, m.x, m.y + 0.05, m.size);
       this.seen(m, spr, 0);
@@ -3278,7 +3284,9 @@ export class Renderer implements Host3D {
       this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ELITE_COLOR, true);
       if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff', true);
       const mods = m.elite.mods.map((id) => ELITE_MOD[id].label).join(' · ');
-      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ELITE_COLOR, `Lv ${m.level} ${mods}`, 'm' + m.id, -200 + this.targetPrio(m));
+      // (a regional elite of Realm 2.0 wears no rolled affixes: what it is instead, e.g. "Hedge Captain")
+      const sub = m.def.regional ? `${m.def.name} · Lv ${m.level}` : `Lv ${m.level} ${mods}`;
+      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ELITE_COLOR, sub, 'm' + m.id, -200 + this.targetPrio(m));
       return;
     }
     if (m.leader) {
