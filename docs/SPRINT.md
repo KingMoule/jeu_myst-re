@@ -64,3 +64,8 @@ Goals (owner priority → role):
   v0.182.0 (much more chat: deeds and partymates as causes; QA gate PASS), v0.183.0 (the retro's first pick: Economy 9
   vendor glut, vendor share of gold in ~55% -> ~33%). Shipped as one stacked PR after #329 to save CI time. Lesson:
   `git stash` is shared between worktrees (two builders popped each other's stash): builders must commit WIP instead.
+- 06:34 session shipped: v0.184.0 (Scale 4 phase 0, crowd LOD: label overlap tests ~10x fewer in a 300-adventurer
+  plaza), v0.184.1 (QA hunt on v0.180-v0.183: 14 scenarios, vendor-glut NaN poisoning fixed, chat7 flake's likely cause
+  frozen), v0.185.0 (ML4 working works: fittings and zone effects, content for the middle levels), v0.186.0 (polish UI:
+  idle chat, phone Menu pill, Realm Ledger). Four QA gates PASS (one fix). v0.185.0+v0.186.0 shipped as one stacked PR.
+  Next: the late-gold sink (retro), fieldstone blocks ~2x base since the mill-race (watch), event-name hints.
