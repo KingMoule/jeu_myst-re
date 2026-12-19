@@ -72,7 +72,7 @@ export const F_TARGET_OTHER = 2;
 export const F_BOSS = 4;
 
 /** Game events forwarded as they are (their arguments are plain values). */
-export const FORWARD_EVENTS = ['toast', 'sfx', 'levelup', 'xp', 'gold', 'hurt', 'death', 'inv', 'equip', 'goals'] as const;
+export const FORWARD_EVENTS = ['toast', 'sfx', 'levelup', 'xp', 'gold', 'hurt', 'death', 'inv', 'equip', 'goals', 'quest', 'quests'] as const;
 
 /** S2.3: a panel's op as it comes up (src/game/ops.ts checks its name and arguments). */
 export interface OpMsg {

@@ -7,10 +7,12 @@
 // - A save already past `gear` (new or migrated) with guided goals still open: nothing pops up on load. The goal card
 //   gets a second line, "The Questbook is open", and the menu entry a "!" badge until the welcome page is read.
 // - The "!" badge is for the unread welcome page and new offers only.
+// - Every action is a `quest*` op (game/ops.ts): the realm server runs it in `?realm=server`.
 // - Phone: the book is a bottom sheet; cards are folded (title, current step, Pin or Claim) and unfold on a tap to show
 //   the clue and the rest. Buttons are 44 px there.
 import type { Game } from '../game/game';
-import { abandon, accept, bookOpen, claim, markSeen, newOffers, offer, pinQuest, questbookLists, questHud, questView, readWelcome, wearTitle, welcomeDue, type QuestView } from '../game/quests';
+import { bookOpen, newOffers, offer, questbookLists, questHud, questView, welcomeDue, type QuestView } from '../game/quests';
+import { act } from '../game/ops';
 import { NUDGE_AT, QUEST, QUEST_WELCOME, type QuestDef, type Reward, type SysIcon } from '../data/quests';
 import { PLACE } from '../data/places';
 import { ZONES } from '../data/monsters';
@@ -29,29 +31,14 @@ export const BOOK_TABS: readonly [BookTab, string][] = [
 export const BOOK_COLOR = '#e8c87a';
 export const BOOK_ICON = '📖';
 
-// ------------------------------------------------------------------ the op hook (realm server)
+// ------------------------------------------------------------------ the ops (realm server)
 
-/**
- * Every quest action the book takes, by op name. In the solo game each runs at once on the Game. In the realm server's
- * client (`?realm=server`) the Game carries a `remoteOp` (S2.3, src/game/ops.ts): the op is sent there instead, by the
- * same name, so the S2.3 op table only has to list these names with an `id` argument.
- */
-export const QUEST_OPS = {
-  questAccept: (g: Game, id: string) => accept(g, id),
-  questAbandon: (g: Game, id: string) => abandon(g, id),
-  questPin: (g: Game, id: string | null) => pinQuest(g, id),
-  questClaim: (g: Game, id: string) => claim(g, id),
-  questTitle: (g: Game, title: string | null) => wearTitle(g, title),
-  questWelcome: (g: Game) => readWelcome(g),
-  questSeen: (g: Game, ids: string[]) => markSeen(g, ids),
-};
-export type QuestOpName = keyof typeof QUEST_OPS;
+/** The book's actions: the `quest*` ops of game/ops.ts (run here in the solo game, sent to the realm server there). */
+export type QuestOpName = 'questAccept' | 'questAbandon' | 'questPin' | 'questClaim' | 'questTitle' | 'questWelcome' | 'questSeen';
 
-/** Run a quest op: locally, or through the realm server's adapter when the Game has one. */
+/** Run a quest op through `act` (solo: at once; `?realm=server`: the server runs it and its patch brings the result). */
 export function questOp(g: Game, op: QuestOpName, ...args: unknown[]): unknown {
-  const remote = (g as Game & { remoteOp?: (op: string, args: unknown[]) => unknown }).remoteOp;
-  if (typeof remote === 'function') return remote.call(g, op, args);
-  return (QUEST_OPS[op] as (g: Game, ...a: unknown[]) => unknown)(g, ...args);
+  return (act as (g: Game, op: string, ...a: unknown[]) => unknown)(g, op, ...args);
 }
 
 // ------------------------------------------------------------------ the model (pure: tests/questbook.test.ts)
@@ -502,8 +489,9 @@ export class Questbook {
     if (tick) this.timer = 1;
     if (this.isOpen && (this.dirty || tick)) this.render();
     if (tick) {
-      const h = hudQuest(this.g);
-      if (h.wait) this.host.goalsDirty();
+      // once a second the goal card is drawn again (cheap: it only touches the DOM when its text changed): countdowns
+      // move, and in the realm the server's patch can land after the event that announced it
+      this.host.goalsDirty();
       this.riddleCard();
     }
   }

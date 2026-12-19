@@ -2948,5 +2948,8 @@
   it takes the goal card and the one marker (`markerSpec` in game/quests.ts, `findTarget` in goalmarker.ts). Toasts or
   a line flash on every quest event (tick, step done with the next step, ready, reward, new hint). Moon on the dial's
   hover. Phone: a bottom sheet, segmented tabs, folded cards ("Unfold to see clue"), 44 px buttons.
-- Every action goes through `questOp` (the hook for S2.3's `remoteOp`; op names `questAccept`, `questPin`...).
-  Tests: tests/questbook.test.ts (coexistence, badge, v1 fixture, no spoilers ahead, claim to journal, op routing).
+- Every action is an S2.3 op (`game/ops.ts`: `questAccept`, `questAbandon`, `questPin`, `questClaim`, `questTitle`,
+  `questWelcome`, `questSeen`; arguments checked as known quest ids, null to unpin, a list of at most 32 for seen), so
+  `?realm=server` runs them on the server; `quest`/`quests` events are forwarded to the client (wire.ts).
+  Tests: tests/questbook.test.ts (coexistence, badge, v1 fixture, no spoilers ahead, claim to journal, op routing);
+  tests/server-realmops.test.ts (take, pin, claim and wear a title through the server; bad shapes refused).
