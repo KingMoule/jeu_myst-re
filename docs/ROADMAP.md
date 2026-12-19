@@ -141,8 +141,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] R1.1a geography (v0.172.1): `game/realm/geo.ts` `realm2Geo(seed)`, no lands in it: a warped-noise continent
     (gulfs, a bay, capes, islets, clear of the frame), branching ranges, a great valley, climate (west wind, rain
     shadow, latitude and lapse rate, a deep-heat field), rivers and lakes by priority flood; `realm2map.ts --geo`.
-  - [ ] R1.1b lands from the geography: cells grown with feature costs (crests, rivers, coasts dear to cross), merged
-    to the 13 lands by a scored search on the sketch topology (who borders whom, starts, bands), offline seed pin.
+  - [x] R1.1b lands from the geography (v0.174.1): `game/realm/lands.ts` `realm2Lands(seed)`: 56 cells grown with feature
+    costs (crests, rivers, coasts dear to cross), merged to the 13 lands by a scored search on the sketch topology
+    (who borders whom and over which feature, order, sizes, families, gentle starts, §2.1), crossings on their
+    features, districts in road order, pockets; `REALM2_SEED` 26 pinned by `scripts/realm2seed.ts` (the only one of
+    1,131 seeds passing every hard constraint); `realm2map.ts --lands`.
   - [ ] R1.1c wire the plan API on it (`realm2.ts` data and `plan.ts` lookups kept), roads through valleys and passes,
     a cache of the geography per seed and genVersion.
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,

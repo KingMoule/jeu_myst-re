@@ -2344,3 +2344,30 @@
 - Perf (A/B in one page, busy market, Stillwhite, gust, `--cpu 4`, 3 pairs): render 13.57-13.94 ms on vs 13.52-14.18 off,
   fps 54.3-54.7 vs 53.0-56.2; +1 draw call (1037 flakes at the default zoom); no per-frame allocation.
   tests/snow.test.ts (6); wind.test.ts updated (no snow particles). Simhash unchanged (render only).
+
+## v0.174.1 — 2026-12-19 — Realm 2.0 R1.1b: the lands found in the geography (world-builder)
+- `src/game/realm/lands.ts` `realm2Lands(seed)` / `RealmLands` on top of R1.1a's geography (exact maths, cached per
+  seed). **Cells**: 56 cells grown on the 8-tile grid from cost-farthest seeds (relaxed twice); a step costs more to
+  climb or drop, to enter a river (more for a big one) or a lake, or to change biome class; the sea is never crossed.
+  **Lands**: the sketch is laid over the continent by land share (a conditional quantile warp, so it bends with the
+  coast), cells vote, lands are made whole; then threshold accepting (seeded runs, no exp) and best-move descent,
+  moves that never split a land, minimise hard fails x6 plus the topology (20 required pairs, pairs kept apart, the
+  feature on each border), position and order, sizes (barrier cells shared by their neighbours), family fit (snow
+  lands cold or high, fens wet, ash lands on the heat field), biome cap, shore lands on the coast, gentle starts,
+  §2.1. **Feature mapping** (`REALM2_TOPOLOGY`, derived from the sketch): `=` the Sallowrun = a river or lake on the
+  border; `^` the Fell and Kilnback = a crest (near a range spine or the top 28% by height) or a scarp; `!` the Scald
+  = a scarp or crest; `#` the Ravel = river, crest or scarp; >= 50% of a pair's border on it. One-cell sketch
+  touches (A-G, H-I) are optional. The Hushlands' family is not enforced (terrain only until opened).
+- Crossings where the feature narrows (bridges, fords at small flow, the ferry on a wide reach) or dips (passes at the
+  lowest crest), land roads on gentle featureless borders; hubs on gentle ground near their sketch marks (the capital
+  and Hollin Cross held near the Brindle Bridge: 2.1 and 4.1 min to Hollin Cross and Scorchwell); districts per land
+  in road order from the entry; pockets by their nature (caves at the waterline, the barrow in the wet, the quarry
+  high, the hollow low and warm). Tile lookups (`districtAt`, `landAt`) blend corners bilinearly minus a river or
+  crest on the way: smooth borders, crisp on features. Build ~600-800 ms on top of the geography's ~300.
+- `scripts/realm2seed.ts` (one thread, time-capped): 1,131 seeds in 10 min, only seed 26 passes every hard constraint
+  (next best: 1 fail); pinned as `REALM2_SEED` in `data/realm2.ts`. `realm2map.ts --lands [seed]` draws land borders,
+  districts, letters, hubs, crossings, pockets, the score and any failing constraint.
+- `tests/realm2lands.test.ts` (16): lands whole, tiles agree with the grid, biome cap on grid and tiles, family fit,
+  sketch topology (touches, apart, feature shares, order), every hard constraint, gentle starts in their lands,
+  hubs and pockets in their lands, every sketch crossing found on its feature between its lands, districts per land in
+  road order, determinism and a golden hash, budget, exact maths. Simhash unchanged (nothing solo imports realm2).

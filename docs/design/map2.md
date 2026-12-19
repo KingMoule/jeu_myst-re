@@ -290,6 +290,9 @@ Each hub needs what grows elsewhere, so needs pull everyone along the roads (row
 ## 4. Deterministic generation
 
 ### 4.1 Two passes
+**R1.1 geography first (2026-12-19)**: the ground comes from `realm/geo.ts` (R1.1a); the lands are found in it by
+`realm/lands.ts` (R1.1b: feature-cost cells merged on the sketch's topology, feature mapping in its header); R1.1c
+wires the plan below onto them. The sketch places lands and says what lies between them; it is not their shape.
 - **Macro pass** (`realm/plan.ts`, once per realm, < 100 ms): `RealmConfig` + `data/realm2.ts` + seed -> `RealmPlan`:
   - `regionAt(x, y)`: the cell's region read at `(x + wx, y + wy)`, fbm warps up to ~160 tiles on land-to-land
     borders, fading to 0 within 2 cells of a hub and 1 of a crossing; barriers stay unwarped (~24-tile edge noise):
