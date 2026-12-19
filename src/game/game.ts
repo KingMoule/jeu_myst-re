@@ -188,6 +188,52 @@ export interface Monster {
   rallyAt?: number;
   rallyHurt?: number;
   summoned?: boolean;
+  /**
+   * Realm 2.0, land C (runtime only, behaviors.ts): a volleyer's next volley, the spines it is about to loose (or is
+   * loosing) and how many volleys it has loosed this fight; a surger's next wave, the wave it drums up (or that rolls)
+   * and how many waves it has called this fight.
+   */
+  volleyAt?: number;
+  volley?: Volley;
+  volleys?: number;
+  surgeAt?: number;
+  surge?: Wave;
+  surges?: number;
+}
+
+/**
+ * Realm 2.0: a volleyer's spines (behaviors.ts): curled up until `off`, it looses them down its `spokes` (each a Lane
+ * from its feet; one set shares one `hit` list); every third volley an `echo` set, turned to fill the gaps, follows at
+ * `echoOff`.
+ */
+export interface Volley {
+  off: number;
+  spokes: Lane[];
+  echo?: Lane[];
+  echoOff?: number;
+}
+
+/**
+ * Realm 2.0: a surger's wave (behaviors.ts). Its maker braced at (x, y); the wave rolls along (ux, uy) from `from` to
+ * `to` tiles (measured from that spot), its front at `at`, after the drumming ends at `off`. It sweeps a band `half`
+ * tiles to either side, striking each of `hit` once, but breaks round its maker: the lee behind it (`lee` tiles to
+ * either side, SURGE_LEE_LEN deep) stays dry. `back`: the backwash that rolls the other way once this one is spent.
+ */
+export interface Wave {
+  x: number;
+  y: number;
+  ux: number;
+  uy: number;
+  off: number;
+  at: number;
+  from: number;
+  to: number;
+  half: number;
+  lee: number;
+  hit: Ref[];
+  back?: Wave;
+  /** This is a backwash (it rolls back toward where its maker's quarry stood). */
+  wash?: boolean;
 }
 
 /** A sootshell's bank of smoke (behaviors.ts): it chokes whoever stands in it, and hides its maker, until it thins. */

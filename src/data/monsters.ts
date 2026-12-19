@@ -1,4 +1,4 @@
-export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain';
+export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'wraith' | 'toad' | 'boss' | 'colossus' | 'horror' | 'brute' | 'bird' | 'crawler' | 'treeling' | 'serpent' | 'shell' | 'wisp' | 'ram' | 'captain' | 'urchin' | 'crab';
 
 /**
  * How a kind fights beyond "walk up and hit": `pack` kin within earshot join the fight when one is struck;
@@ -21,9 +21,13 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * Realm 2.0 (map2 §2.12, reusable by every land): `charge` ones paw the ground while a line marks their path, then run
  * it headlong, striking whoever is still in it, and stand stunned a while if the line ends on a rock or a trunk (step
  * aside; better, with something solid at your back); `rally` ones, at half health, sound a call for their kin (`rally`
- * on the def): a blow breaks the call, else their kin come running from the marked spots.
+ * on the def): a blow breaks the call, else their kin come running from the marked spots. Land C: `volley` ones curl up
+ * while spokes light up round them (one through their quarry), then loose spines down every spoke (stand in a gap, or
+ * out of reach; every third volley a second set fills the gaps a moment later: step onto a spent spoke); `surge` ones
+ * drum up a wave that sweeps the ground from their quarry's side, breaking round them: shelter in the dry lee behind
+ * them, or get clear to the side (every third, the backwash rolls back the other way: change sides).
  */
-export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally';
+export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge';
 
 export interface MonsterDef {
   id: string;
@@ -136,6 +140,10 @@ export const REALM2_MONSTERS: MonsterDef[] = [
   // Land A, the Brindle Vale (band 1-12): its signature beast on the east bank and under the Fell, and its hedge captain
   { id: 'stonebrow_ram', name: 'Stonebrow Ram', shape: 'ram', color: '#d6c9a8', accent: '#aaa396', zone: 1, levelOffset: 6, hpMul: 1.3, dmgMul: 1.05, speed: 2.2, aggro: 4, behavior: 'charge', realm: 'realm2', region: 'A', band: [4, 12], drops: [{ id: 'hide', chance: 0.6, min: 1, max: 2 }], size: 1.2 },
   { id: 'wat_coppersmile', name: 'Hedge Captain', shape: 'captain', color: '#4e5a34', accent: '#d98a4a', zone: 1, levelOffset: 13, hpMul: 3.6, dmgMul: 1.3, speed: 2.4, aggro: 6, behavior: 'rally', rally: 'bandit', realm: 'realm2', region: 'A', band: [14, 14], regional: { title: 'Wat Coppersmile' }, drops: [{ id: 'hide', chance: 0.6, min: 1, max: 2 }, { id: 'ore_copper', chance: 0.5, min: 1, max: 3 }], size: 1.3 },
+  // Land C, Gullwick Shore (band 1-12, heath and sea cliffs): its signature urchin of the shingle and the cliff-foot
+  // pools, and the old tide crab of its sea cliffs
+  { id: 'shingle_urchin', name: 'Shingle Urchin', shape: 'urchin', color: '#5b3d63', accent: '#ead08a', zone: 1, levelOffset: 5, hpMul: 1.15, dmgMul: 1.0, speed: 1.7, aggro: 4, behavior: 'volley', realm: 'realm2', region: 'C', band: [4, 12], drops: [{ id: 'fish_minnow', chance: 0.5, min: 1, max: 2 }, { id: 'essence', chance: 0.06, min: 1, max: 1 }], size: 1.05 },
+  { id: 'old_clatterjack', name: 'Tide Crab', shape: 'crab', color: '#b4543a', accent: '#f2dcae', zone: 1, levelOffset: 13, hpMul: 3.8, dmgMul: 1.25, speed: 2.0, aggro: 6, behavior: 'surge', realm: 'realm2', region: 'C', band: [14, 14], regional: { title: 'Old Clatterjack' }, drops: [{ id: 'fish_minnow', chance: 0.6, min: 1, max: 3 }, { id: 'ore_copper', chance: 0.5, min: 1, max: 3 }], size: 1.45 },
 ];
 
 export const MONSTER: Record<string, MonsterDef> = Object.fromEntries([...MONSTERS, ...REALM2_MONSTERS].map((m) => [m.id, m]));
@@ -199,6 +207,8 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   split: 'Cracks when hurt, splits in two when slain',
   charge: 'Paws, then charges down a marked line: step aside, or let it meet a rock',
   rally: 'Sounds a horn for help when hurt: hit it hard to break the call',
+  volley: 'Curls up and looses spines down lit spokes: stand between them',
+  surge: 'Drums up a sweeping wave: shelter in the dry lee behind it',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
 

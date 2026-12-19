@@ -1,7 +1,7 @@
 import { dist } from '../core/util';
 import { MONSTER, monsterStats, type MonsterDef } from '../data/monsters';
 import { eliteOnHit } from './elites';
-import type { Ember, Game, Lane, Monster, Ref, Smoke, Web } from './game';
+import type { Ember, Game, Lane, Monster, Ref, Smoke, Wave, Web } from './game';
 import { T } from './world';
 
 /**
@@ -68,6 +68,19 @@ import { T } from './world';
  *   round its feet fills with the damage so far, and the rings redden); chip blows do not. Broken, it tries once more
  *   under RALLY_RETRY_AT (RALLY_TRIES calls a fight at most). Unbroken, RALLY_N of its `rally` kin come running from the
  *   marked spots, a little below its level; they slip away once nobody is left to fight. Strike it while it calls.
+ * - volley (Realm 2.0, land C: the Shingle Urchin; any land's spine-thrower): VOLLEY_FIRST into a fight and every
+ *   VOLLEY_CD after, with its quarry within VOLLEY_RANGE, it curls up for VOLLEY_WIND while SPINE_N spokes light up
+ *   round it (one through its quarry; VOLLEY_LEN long, cut short by anything solid), then looses spines down every
+ *   spoke at SPINE_SPEED: whoever stands on one is struck once (SPINE_MUL of a blow). Every VOLLEY_ECHO_EVERY-th
+ *   volley a second set of spokes, turned to fill the gaps, shows from the start and looses VOLLEY_ECHO after the
+ *   first: step into a gap, then onto a spent spoke. Out of reach is safe too.
+ * - surge (Realm 2.0, land C: Old Clatterjack; any land's wave-caller): SURGE_FIRST into a fight and every SURGE_CD
+ *   after, it braces and drums for SURGE_WIND while a band of ground lights up from its quarry's side (SURGE_BACK
+ *   before it to SURGE_PAST beyond, SURGE_HALF to either side), then a wave rolls down the band at SURGE_SPEED,
+ *   striking everyone in it once (SURGE_MUL of a blow), but it breaks round its maker: the lee behind it (surgeLee to
+ *   either side, SURGE_LEE_LEN deep) stays dry. It holds still, no swing, until the water is spent. Every
+ *   SURGE_WASH_EVERY-th wave the backwash rolls back the other way SURGE_WASH_GAP later (its lee is on the near side:
+ *   change sides). Shelter in the lee, or get clear to the side.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
@@ -268,6 +281,44 @@ export const RALLY_BACK = 0.4;
 export const RALLY_STAGGER = 1;
 /** A kin that answered slips away this long after nobody is left to fight. */
 export const RALLY_MELT = 8;
+// Realm 2.0, land C: volley and surge (map2 §2.12)
+/** Its first volley comes this soon into a fight, the next VOLLEY_CD on, with its quarry within VOLLEY_RANGE. */
+export const VOLLEY_FIRST = 1.2;
+export const VOLLEY_CD = 6;
+export const VOLLEY_RANGE = 3.4;
+/** Curled up while its spokes light (seconds): the time to find a gap. */
+export const VOLLEY_WIND = 1.2;
+/** Its spokes: how many, how long (tiles), how wide (to either side of the middle), how fast the spines fly. */
+export const SPINE_N = 4;
+export const VOLLEY_LEN = 3.6;
+export const SPINE_HALF = 0.3;
+export const SPINE_SPEED = 12;
+export const SPINE_MUL = 1.3;
+/** Every VOLLEY_ECHO_EVERY-th volley a second set, turned into the gaps, looses this long after the first. */
+export const VOLLEY_ECHO_EVERY = 3;
+export const VOLLEY_ECHO = 0.8;
+/** Uncurling after a volley (no swing). */
+export const VOLLEY_REST = 0.5;
+/** Its first wave comes this soon into a fight (it lets you close in first), the next SURGE_CD on, within SURGE_RANGE. */
+export const SURGE_FIRST = 3;
+export const SURGE_CD = 10;
+export const SURGE_RANGE = 6;
+/** Drumming while the band lights (seconds): the time to reach the lee or the side. */
+export const SURGE_WIND = 1.6;
+/** The wave rolls at this speed (tiles/s), from SURGE_BACK before its maker to SURGE_PAST beyond, SURGE_HALF wide each side. */
+export const SURGE_SPEED = 7;
+export const SURGE_BACK = 5.5;
+export const SURGE_PAST = 3.5;
+export const SURGE_HALF = 3.5;
+/** The dry lee behind its maker: this deep (tiles), and surgeLee to either side (its shell's breadth). */
+export const SURGE_LEE_LEN = 3;
+export const surgeLee = (m: Monster) => 0.45 + 0.4 * m.size;
+export const SURGE_MUL = 1.5;
+/** Every SURGE_WASH_EVERY-th wave washes back the other way, SURGE_WASH_GAP after the first is spent. */
+export const SURGE_WASH_EVERY = 3;
+export const SURGE_WASH_GAP = 0.6;
+/** Settling after its waves (no swing). */
+export const SURGE_REST = 0.5;
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
 const LEASH = 13;
 
@@ -475,6 +526,8 @@ export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => b
   if (m.summoned && summonTick(g, m)) return true;
   if (b === 'charge') return chargeTick(g, m, dt);
   if (b === 'rally') return rallyTick(g, m, dt);
+  if (b === 'volley') return volleyTick(g, m);
+  if (b === 'surge') return surgeTick(g, m);
   if (b === 'drag') return dragTick(g, m, dt);
   if (b === 'smoke') return smokeTick(g, m);
   if (b === 'split') return splitTick(g, m);
@@ -546,7 +599,7 @@ function markHazard(g: Game, m: Monster) {
 
 const hasHazard = (m: Monster) =>
   !m.dead &&
-  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined);
+  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined);
 
 /**
  * The monsters of the current world with a leap or swoop mark, a boulder lane, embers, a web (or one on its way), a
@@ -1864,6 +1917,230 @@ function summonTick(g: Game, m: Monster): boolean {
   return true;
 }
 
+// ------------------------------------------------------------------ Realm 2.0, land C (map2 §2.12)
+// ---- volley
+/** How far through its curl a volleyer is (0 its spokes just lit .. 1 it looses), or -1 when it is not curled. */
+export function volleyWindup(now: number, m: Monster): number {
+  const V = m.volley;
+  if (!V || now >= V.off) return -1;
+  return Math.max(0, Math.min(1, 1 - (V.off - now) / VOLLEY_WIND));
+}
+
+/** A volleyer's spokes still to loose or in flight: the first set, then the echo (every third volley). */
+export function volleyLanes(m: Monster): Lane[] {
+  const V = m.volley;
+  if (!V) return [];
+  const out = V.spokes.filter((L) => L.at < L.len);
+  if (V.echo) for (const L of V.echo) if (L.at < L.len) out.push(L);
+  return out;
+}
+
+/** Is (x, y) on one of a volleyer's spokes still to loose (within `pad` more of it)? */
+export function onSpoke(g: Game, x: number, y: number, pad = 0): boolean {
+  for (const m of hazardMonsters(g)) for (const L of volleyLanes(m)) if (laneDist(L, x, y) <= SPINE_HALF + pad) return true;
+  return false;
+}
+
+/** SPINE_N spokes from its feet, the first along angle `a0` (one shared `hit` list: struck once a set). */
+function fan(g: Game, m: Monster, a0: number, off: number): Lane[] {
+  const hit: Ref[] = [];
+  const out: Lane[] = [];
+  for (let k = 0; k < SPINE_N; k++) {
+    const a = a0 + (k / SPINE_N) * Math.PI * 2;
+    const ux = Math.cos(a);
+    const uy = Math.sin(a);
+    const len = laneReach(g, m.x, m.y, ux, uy, VOLLEY_LEN);
+    if (len < 0.5) continue;
+    out.push({ x0: m.x, y0: m.y, ux, uy, len, off, at: 0, hit });
+  }
+  return out;
+}
+
+function volleyTick(g: Game, m: Monster): boolean {
+  const now = g.now;
+  const V = m.volley;
+  if (V) {
+    // curled up while its spokes light (no step, no swing), then the spines fly
+    if (now >= V.off) loose(g, m, V.spokes, V.off);
+    if (V.echo && V.echoOff !== undefined && now >= V.echoOff) loose(g, m, V.echo, V.echoOff);
+    const spent = (set: Lane[]) => set.every((L) => L.at >= L.len);
+    if (now >= V.off && spent(V.spokes) && (!V.echo || (now >= (V.echoOff ?? 0) && spent(V.echo)))) {
+      m.volley = undefined;
+      m.volleyAt = now + VOLLEY_CD;
+      m.atkTimer = Math.max(m.atkTimer, VOLLEY_REST);
+    }
+    return true;
+  }
+  if (!m.target) {
+    m.volleyAt = m.volleys = undefined;
+    return false;
+  }
+  if (m.volleyAt === undefined) {
+    m.volleyAt = now + VOLLEY_FIRST;
+    return false;
+  }
+  if (now < m.volleyAt) return false;
+  const t = g.posOf(m.target);
+  if (!t || dist(m.x, m.y, t.x, t.y) > VOLLEY_RANGE || g.world.safeAt(t.x, t.y) || g.world.safeAt(m.x, m.y)) return false;
+  const d = dist(m.x, m.y, t.x, t.y);
+  // one spoke runs straight through its quarry: standing still is standing on it
+  const a0 = d > 0.05 ? Math.atan2(t.y - m.y, t.x - m.x) : (m.face || 1) > 0 ? 0 : Math.PI;
+  const off = now + VOLLEY_WIND;
+  const spokes = fan(g, m, a0, off);
+  if (!spokes.length) {
+    m.volleyAt = now + 1;
+    return false;
+  }
+  m.volleys = (m.volleys ?? 0) + 1;
+  const echo = m.volleys % VOLLEY_ECHO_EVERY === 0;
+  m.volley = echo ? { off, spokes, echo: fan(g, m, a0 + Math.PI / SPINE_N, off + VOLLEY_ECHO), echoOff: off + VOLLEY_ECHO } : { off, spokes };
+  m.face = Math.sign(t.x - m.x) || m.face;
+  m.atkTimer = Math.max(m.atkTimer, VOLLEY_WIND + (echo ? VOLLEY_ECHO : 0) + 0.3);
+  markHazard(g, m);
+  g.float(m.x, m.y - 0.9 * m.size, echo ? 'curls up tight…' : 'curls up…', '#ffb36a', false, true);
+  return true;
+}
+
+/** Spines fly down a set of spokes: whoever stands by the stretch they covered this frame is struck (once a set). */
+function loose(g: Game, m: Monster, set: Lane[], off: number) {
+  const dmg = m.dmg * SPINE_MUL;
+  let struck = false;
+  for (const L of set) {
+    const a0 = L.at;
+    const a1 = Math.min(L.len, Math.max(a0, (g.now - off) * SPINE_SPEED));
+    if (a1 <= a0 && a0 > 0) continue;
+    L.at = a1;
+    const ax = L.x0 + L.ux * a0;
+    const ay = L.y0 + L.uy * a0;
+    const seg = a1 - a0;
+    const r = SPINE_HALF;
+    const hit = victims(g, (x, y) => {
+      if (Math.abs(x - ax) > seg + r + 0.01 || Math.abs(y - ay) > seg + r + 0.01) return false;
+      const c = Math.max(0, Math.min(seg, (x - ax) * L.ux + (y - ay) * L.uy));
+      return Math.hypot(x - ax - L.ux * c, y - ay - L.uy * c) <= r;
+    });
+    for (const ref of hit) {
+      if (L.hit.includes(ref)) continue;
+      L.hit.push(ref);
+      if (ref === 'player') g.float(g.p.x, g.p.y - 1.3, 'Spined!', '#ffb36a', true);
+      g.monsterStrike(m, ref, dmg, false);
+      struck = true;
+    }
+  }
+  if (struck && m.elite) eliteOnHit(m, dmg);
+}
+
+// ---- surge
+/** How far through its drumming a surger is (0 it braces .. 1 the wave rolls), or -1 when it is not drumming. */
+export function surgeWindup(now: number, m: Monster): number {
+  const W = m.surge;
+  if (!W || now >= W.off) return -1;
+  return Math.max(0, Math.min(1, 1 - (W.off - now) / SURGE_WIND));
+}
+
+/** (x, y) in a wave's own frame: tiles along its roll from its maker's spot, and to its side. */
+function waveFrame(W: Wave, x: number, y: number): [along: number, side: number] {
+  const px = x - W.x;
+  const py = y - W.y;
+  return [px * W.ux + py * W.uy, -px * W.uy + py * W.ux];
+}
+
+/** Is (x, y) in the dry lee behind a wave's maker? */
+export function inLee(W: Wave, x: number, y: number): boolean {
+  const [a, l] = waveFrame(W, x, y);
+  return a >= -0.1 && a <= SURGE_LEE_LEN && Math.abs(l) <= W.lee;
+}
+
+/** Will the wave still sweep (x, y) (ahead of its front, in its band, out of the lee; `pad` more to the sides)? */
+export function inSurge(W: Wave, x: number, y: number, pad = 0): boolean {
+  const [a, l] = waveFrame(W, x, y);
+  return a >= W.at && a <= W.to && Math.abs(l) <= W.half + pad && !inLee(W, x, y);
+}
+
+/** Is (x, y) in the way of a wave on its way, of any surger about? */
+export function inSurgePath(g: Game, x: number, y: number): boolean {
+  for (const m of hazardMonsters(g)) if (m.surge && inSurge(m.surge, x, y)) return true;
+  return false;
+}
+
+/**
+ * The wave a surger at its spot would call on a quarry at (tx, ty): rolling from the quarry's side through its maker
+ * and on (the lee behind it), starting `off`.
+ */
+export function aimSurge(m: Monster, tx: number, ty: number, off: number): Wave {
+  const d = dist(m.x, m.y, tx, ty);
+  const ux = d > 0.05 ? (m.x - tx) / d : -(m.face || 1);
+  const uy = d > 0.05 ? (m.y - ty) / d : 0;
+  return { x: m.x, y: m.y, ux, uy, off, at: -SURGE_BACK, from: -SURGE_BACK, to: SURGE_PAST, half: SURGE_HALF, lee: surgeLee(m), hit: [] };
+}
+
+/** The backwash of wave W: the same band rolling back the other way, once W is spent (SURGE_WASH_GAP later). */
+function washOf(W: Wave): Wave {
+  const off = W.off + (W.to - W.from) / SURGE_SPEED + SURGE_WASH_GAP;
+  return { ...W, ux: -W.ux, uy: -W.uy, off, at: W.from, hit: [], back: undefined, wash: true };
+}
+
+function surgeTick(g: Game, m: Monster): boolean {
+  const now = g.now;
+  const W = m.surge;
+  if (W) {
+    // braced (no step, no swing) while it drums and while its water runs, facing the way the wave comes from
+    m.face = Math.sign(-W.ux) || m.face;
+    if (now >= W.off) rollWave(g, m, W);
+    if (W.at >= W.to) {
+      if (W.back) m.surge = W.back;
+      else {
+        m.surge = undefined;
+        m.surgeAt = now + SURGE_CD;
+        m.atkTimer = Math.max(m.atkTimer, SURGE_REST);
+      }
+    }
+    return true;
+  }
+  if (!m.target) {
+    m.surgeAt = m.surges = undefined;
+    return false;
+  }
+  if (m.surgeAt === undefined) {
+    m.surgeAt = now + SURGE_FIRST;
+    return false;
+  }
+  if (now < m.surgeAt) return false;
+  const t = g.posOf(m.target);
+  if (!t || dist(m.x, m.y, t.x, t.y) > SURGE_RANGE || g.world.safeAt(t.x, t.y) || g.world.safeAt(m.x, m.y)) return false;
+  const wave = aimSurge(m, t.x, t.y, now + SURGE_WIND);
+  m.surges = (m.surges ?? 0) + 1;
+  if (m.surges % SURGE_WASH_EVERY === 0) wave.back = washOf(wave);
+  m.surge = wave;
+  m.atkTimer = Math.max(m.atkTimer, SURGE_WIND + 0.3);
+  markHazard(g, m);
+  g.float(m.x, m.y - 1.1 * m.size, wave.back ? 'drums hard on the shingle…' : 'drums on the shingle…', '#9fe0ff', false, true);
+  return true;
+}
+
+/** The wave rolls on: whoever its front passed this frame, in its band and out of the lee, is struck (once a wave). */
+function rollWave(g: Game, m: Monster, W: Wave) {
+  const a0 = W.at;
+  const a1 = Math.min(W.to, Math.max(a0, W.from + (g.now - W.off) * SURGE_SPEED));
+  W.at = a1;
+  const hit = victims(g, (x, y) => {
+    const [a, l] = waveFrame(W, x, y);
+    return a >= a0 && a <= a1 && Math.abs(l) <= W.half && !inLee(W, x, y) && !g.world.safeAt(x, y);
+  });
+  const dmg = m.dmg * SURGE_MUL;
+  let struck = false;
+  for (const ref of hit) {
+    if (W.hit.includes(ref)) continue;
+    W.hit.push(ref);
+    const p = g.posOf(ref);
+    if (p) g.addFx('slam', p.x, p.y, '0.5');
+    if (ref === 'player') g.float(g.p.x, g.p.y - 1.3, 'Swept!', '#9fe0ff', true);
+    g.monsterStrike(m, ref, dmg, false);
+    struck = true;
+  }
+  if (struck && m.elite) eliteOnHit(m, dmg);
+}
+
 // ---- holding off (the player's auto-attack and adventurers)
 /**
  * Should a fighter at (x, y), out of reach of `m`, hold its ground rather than close in? While a siltcoil churns (its
@@ -1991,6 +2268,19 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
     };
     for (const L of hurlLanes(m)) out(L);
     if (m.charge) out(m.charge);
+    // Realm 2.0, land C: a volleyer's spokes still to loose (out to the side), a wave on its way (into its maker's lee)
+    if (m.volley) for (const L of volleyLanes(m)) out(L);
+    const W = m.surge;
+    if (W && inSurge(W, who.x, who.y, 0.3) && noticed(who.id, m.id, W.off, wits)) {
+      const lx = W.x + W.ux * SURGE_LEE_LEN * 0.4;
+      const ly = W.y + W.uy * SURGE_LEE_LEN * 0.4;
+      const d = dist(who.x, who.y, lx, ly);
+      if (d > 1e-3) {
+        ex += (lx - who.x) / d;
+        ey += (ly - who.y) / d;
+      }
+      near = m;
+    }
   }
   if (!near) return false;
   let l = Math.hypot(ex, ey);

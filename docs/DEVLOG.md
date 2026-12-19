@@ -2371,3 +2371,25 @@
   sketch topology (touches, apart, feature shares, order), every hard constraint, gentle starts in their lands,
   hubs and pockets in their lands, every sketch crossing found on its feature between its lands, districts per land in
   road order, determinism and a golden hash, budget, exact maths. Simhash unchanged (nothing solo imports realm2).
+
+## vNEXT — 2026-12-19 — Realm 2.0 content lane: land C's pair (world-builder subagent)
+- map2 §2.12 left C's row "written before the land opens": written now (table row added), both kinds in
+  `REALM2_MONSTERS`, region 'C', forest family, kept out of every solo pool like A's pair. Two new reusable behaviours
+  (behaviors.ts), two new shapes (`urchin`, `crab`: `URCHIN_ROWS`, `CRAB_ROWS`, 4 frames each; poses in `hazards.ts posed`).
+- **Shingle Urchin** (`shingle_urchin`, band 4-12), behaviour `volley`: with its quarry within 3.4 tiles (1.2 s into
+  a fight, then every 6 s) it curls up, spines on end, while 4 narrow spokes light round it (3.6 tiles, one straight
+  through its quarry, cut short by rocks; the lane look, narrower), then looses spines down each at 12 tiles/s: 1.3x
+  a blow, once a set. Every third volley a second set, turned into the gaps, shows dim from the start and fills once the
+  first has flown, then looses 0.8 s later: step into a gap, then onto a spent spoke (or out of reach). Adventurers
+  step off a spoke they notice.
+- **Old Clatterjack** (`old_clatterjack`, Tide Crab, regional elite Lv 14), behaviour `surge`: 3 s into a fight, then
+  every 10 s, he braces and drums on the shingle for 1.6 s while a band 7 tiles wide lights from his quarry's side
+  (5.5 tiles before him to 3.5 past), filling with sea; then a wave rolls down it at 7 tiles/s, 1.5x a blow to anyone in
+  it once, but it breaks round his shell: the lee behind him (his breadth, 3 tiles deep) is drawn in green and stays
+  dry; well clear to the side is safe too. He holds still and swings at nobody until the water is spent (the lee is
+  where to hit him). Every third wave the backwash (shown from the start: its lee dashed on the near side, its foam line
+  at the far edge) rolls back the other way 0.6 s after the first: change sides. Adventurers make for the lee.
+- Not interruptible, so no break gauge; damage in band: a spine 14-20% of a bare fighter of its level, both sets of a
+  third volley under 40%; a wave 30% of a bare Lv 14 fighter (the backwash too if you stay put).
+- tests/realm2monsC.test.ts (15); tests/realm2mons.test.ts reads land A's kinds by region now. Solo spawner hashes pinned
+  unchanged; simhash unchanged. Shots: 3D, classic 2D and phone, both mid-telegraph and mid-flight; no page errors.

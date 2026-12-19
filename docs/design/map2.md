@@ -228,7 +228,8 @@ for an existing recipe line) and **one regional elite** (unique, named, roams on
 | E | **Hollin Stag**, Antler Sweep: head down (1 s, an arc in front), then a 120° sweep; stand behind | **Hackthorn**, briar bear, Thorn Coat: bristles (1 s flash), then 3 s when melee hits prick back | Hollin Keep: Keepward Shield (shield base) |
 | G | **Ashrunner**, salamander, Burning Trail: its path glows, then burns 0.5 s later; cut across, never chase | **Ashbanner Vell**, raider warlord, Smoke Banner: plants a banner (1 s); raiders in its smoke take half; break it (3 hits) | (Kilnheart keeps the boss drops) |
 | H | **Ridge Snuffer**, Douse: at a beacon or watchfire it channels 4 s under a grey column; a hit breaks it, or the flame loses a quarter of its fuel | **the Lamp-Eater**, troll with a stolen brazier, Brazier Spin: winds up (1.5 s, a ring), spins fire, reels 2 s | ruin caches: Watch Tallies |
-| C F I J K L | written before each land opens | | Gull Caves: Gullbone Bow; Sunken Steps: Deepstep pool (evasion, movement); Stillwater Hollow: a calm herb |
+| C | **Shingle Urchin**, Spine Volley: curls (1.2 s) while 4 spokes light, one through you, then spines fly down them; every third, a second set fills the gaps 0.8 s later | **Old Clatterjack**, tide crab, Breaker: drums (1.6 s) while a band lights from your side, a wave sweeps it; shelter in the dry lee behind his shell; every third, the backwash rolls back | Gull Caves: Gullbone Bow |
+| F I J K L | written before each land opens | | Sunken Steps: Deepstep pool (evasion, movement); Stillwater Hollow: a calm herb |
 
 **Gate and lane**: these six pairs ship before the server launches, no land opens without its pair, and K and L need a
 boss before T4 opens. Owner: world-builder (data, behaviours) + technical-artist (models), words by the narrative

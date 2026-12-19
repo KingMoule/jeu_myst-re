@@ -686,6 +686,149 @@ export const CAPTAIN_ROWS: string[][] = [
   ],
 ];
 
+/**
+ * Realm 2.0 (map2 §2.12), land C. The Shingle Urchin: a squat dome of a shore beast bristling with spines (pale tips,
+ * the accent) on a fringe of tube feet: frames 0-1 creeping, 2 curled with every spine on end (its volley's wind-up),
+ * 3 its spines flung off, the bare body splayed (just loosed).
+ */
+export const URCHIN_ROWS: string[][] = [
+  [
+    '................',
+    '....a...a...a...',
+    '..a.H.a.H.a.H.a.',
+    '...HcH.HcH.HcH..',
+    '.aHcccHcccHcccH.',
+    'aHcccCcccCcccccH',
+    '.HccccccccccceHa',
+    'aCcCcccCcccCcccC',
+    '.CCcCCcCCcCCcCC.',
+    '..CCCCCCCCCCCC..',
+    '...l.l.l.l.l.l..',
+    '..l.l.l.l.l.l...',
+  ],
+  [
+    '................',
+    '....a...a...a...',
+    '..a.H.a.H.a.H.a.',
+    '...HcH.HcH.HcH..',
+    '.aHcccHcccHcccH.',
+    'aHcccCcccCcccccH',
+    '.HccccccccccceHa',
+    'aCcCcccCcccCcccC',
+    '.CCcCCcCCcCCcCC.',
+    '..CCCCCCCCCCCC..',
+    '..l.l.l.l.l.l...',
+    '...l.l.l.l.l.l..',
+  ],
+  [
+    '..a..a..a..a..a.',
+    '..H..H..H..H..H.',
+    'a.H.aH.aH.aH.aH.',
+    'Ha.HcH.HcH.HcH.a',
+    '.HHcccHcccHcccHH',
+    'aHcccCcccCcccccH',
+    'HcccccccccccccnH',
+    'aCcCcccCcccCcccC',
+    '.CCcCCcCCcCCcCC.',
+    '..CCCCCCCCCCCC..',
+    '..llllllllllll..',
+    '................',
+  ],
+  [
+    '................',
+    '................',
+    '................',
+    '....w..w..w.....',
+    '.w.HcHwHcHwHcHw.',
+    '.HcccCcccCcccccH',
+    'wHccccccccccceHw',
+    '.CcCcccCcccCcccC',
+    '.CCcCCcCCcCCcCC.',
+    '..CCCCCCCCCCCC..',
+    '..l.l..l..l..l..',
+    '.l...l...l...l..',
+  ],
+];
+/**
+ * Old Clatterjack, the tide crab: a broad red shell with pale pincers (the accent), eyes on stalks: frames 0-1
+ * scuttling, claws held at its sides; 2 claws flung high and 3 claws down on the shingle (it drums up its wave in
+ * turn), and 2 again, braced, while the water runs.
+ */
+export const CRAB_ROWS: string[][] = [
+  [
+    '................',
+    '................',
+    '................',
+    '................',
+    '.aa...e..e...aa.',
+    'aHHa..H..H..aHHa',
+    'a.wa.cccccc.aw.a',
+    '...cccccccccc...',
+    '..cHcHccccHcHc..',
+    '.cccccccccccccc.',
+    'cCccccwwwwccccCc',
+    '.cCCCCCCCCCCCCc.',
+    '..CCCCCCCCCCCC..',
+    '.l.l.l....l.l.l.',
+    'l..l..l..l..l..l',
+    '................',
+  ],
+  [
+    '................',
+    '................',
+    '................',
+    '................',
+    '.aa...e..e...aa.',
+    'aHHa..H..H..aHHa',
+    'a.wa.cccccc.aw.a',
+    '...cccccccccc...',
+    '..cHcHccccHcHc..',
+    '.cccccccccccccc.',
+    'cCccccwwwwccccCc',
+    '.cCCCCCCCCCCCCc.',
+    '..CCCCCCCCCCCC..',
+    '..l.l.l..l.l.l..',
+    '.l..l..ll..l..l.',
+    '................',
+  ],
+  [
+    '.aa..........aa.',
+    'aHHa........aHHa',
+    'a..a........a..a',
+    '.aa..........aa.',
+    '.c............c.',
+    '..c...e..e...c..',
+    '...c..H..H..c...',
+    '...cccccccccc...',
+    '..cHcHccccHcHc..',
+    '.cccccccccccccc.',
+    'cCccccwaawccccCc',
+    '.cCCCCCCCCCCCCc.',
+    '..CCCCCCCCCCCC..',
+    '.l.l.l....l.l.l.',
+    'l..l..l..l..l..l',
+    '................',
+  ],
+  [
+    '................',
+    '................',
+    '................',
+    '................',
+    '......e..e......',
+    '......H..H......',
+    '...cccccccccc...',
+    '..cHcHccccHcHc..',
+    '.cccccccccccccc.',
+    'cCccccwaawccccCc',
+    'cCCCCCCCCCCCCCCc',
+    'cc.CCCCCCCCCC.cc',
+    'aHa.l.l..l.l.aHa',
+    'aaa.l.l..l.l.aaa',
+    'l..l..l..l..l..l',
+    '................',
+  ],
+];
+
 /** World bosses (see data/worldbosses.ts): a hulking moss/stone colossus and a floating many-limbed horror. */
 const COLOSSUS = [
   '.........aHaaHa.........',
@@ -789,6 +932,13 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     case 'captain':
       rows = CAPTAIN_ROWS[Math.min(2, frame)];
+      break;
+    // land C: an urchin's 2 is curled (spines on end), 3 just loosed; a crab's 2-3 drum (claws up, claws down)
+    case 'urchin':
+      rows = URCHIN_ROWS[frame & 3];
+      break;
+    case 'crab':
+      rows = CRAB_ROWS[frame & 3];
       break;
     default: {
       // humanoid monsters reuse the human body

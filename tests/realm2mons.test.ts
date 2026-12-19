@@ -126,9 +126,10 @@ function setup(id: string, dx: number, level?: number) {
 
 describe('Realm 2.0, land A: the pair (data)', () => {
   it('two new kinds, region-tagged to land A, levelled to its band, with their tricks, hints, drops and looks', () => {
-    expect(REALM2_MONSTERS.map((d) => d.id)).toEqual([RAM, WAT]);
+    // (land A's pair first; later lands' pairs follow in their own tests)
+    expect(REALM2_MONSTERS.map((d) => d.id).slice(0, 2)).toEqual([RAM, WAT]);
     expect(realm2Kinds('A').map((d) => d.id)).toEqual([RAM, WAT]);
-    for (const d of REALM2_MONSTERS) {
+    for (const d of realm2Kinds('A')) {
       expect(MONSTER[d.id]).toBe(d);
       expect(d.realm).toBe('realm2');
       expect(d.region).toBe('A');
