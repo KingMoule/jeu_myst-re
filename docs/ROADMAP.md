@@ -332,8 +332,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   their anchor; shrink or hide names wider than a small roof at the furthest zoom-out; shot the outpost stations.
 - [x] Labels 3 (v0.156.1): the Contract Board model looks faded in 3D (the Workbench's fade in front of it?); maybe fade far-zoom
   labels by distance from the player instead of shrinking them.
-- [ ] Labels 4: fade far-zoom labels by distance from the player; the "fade only if it hides the feet" rule for trees
-  and walls.
+- [x] vNEXT — Labels 4: zoomed out, names, tags and bars far from the player fade away (party, target, hovered units
+  and named foes stay; eased, faded ones cost nothing); trees and palisades turn see-through only while they hide the
+  feet of the player or their target (both views), houses also over the target's feet (3D). Town and delve walls (terrain
+  blocks, 0.7 and 0.55 tiles tall) never cover the feet past the 0.3-tile rule, so they stay as they are.
 - [x] v0.140.1 — Character panel: worn gear shows its name in its rarity colour; empty slots dashed and dimmer.
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.

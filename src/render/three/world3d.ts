@@ -1196,10 +1196,19 @@ export class World3D {
     }
   }
 
+  /** A second pair of feet the houses must not hide (the player's target while they fight it), set by the renderer. */
+  private also = { on: false, x: 0, y: 0 };
+  alsoSee(on: boolean, x: number, y: number) {
+    this.also.on = on;
+    this.also.x = x;
+    this.also.y = y;
+  }
+
   private fadeOccluders(px: number, py: number, dt: number) {
+    const o = this.also;
     for (let i = 0; i < this.built.length; i++) {
       const b = this.built[i];
-      const target = hidesPlayer(b.st, px, py) ? 0.3 : 1;
+      const target = hidesPlayer(b.st, px, py) || (o.on && hidesPlayer(b.st, o.x, o.y)) ? 0.3 : 1;
       if (Math.abs(b.k - target) < 0.001) continue;
       b.k += (target - b.k) * Math.min(1, dt * 8);
       if (Math.abs(b.k - target) < 0.01) b.k = target;
@@ -1531,7 +1540,8 @@ export class World3D {
     this.v.set(x, this.groundAt(x, y) + h * VS, y);
     this.sc.set(scale, scale * VS, scale);
     this.m4.compose(this.v, this.q, this.sc);
-    if (alpha < 0.98) return this.ghost(geo, alpha, tint);
+    // see-through (a tree over the player's feet, a blink) but still standing there: it keeps its shadow
+    if (alpha < 0.98) return this.ghost(geo, alpha, tint, true);
     this.instance(geo, tint);
   }
 
@@ -1576,16 +1586,21 @@ export class World3D {
     });
   }
 
-  /** A see-through model at this.m4 this frame (pooled meshes: transparency cannot share an instanced batch). */
-  private ghost(geo: THREE.BufferGeometry, alpha: number, tint?: THREE.Color) {
+  /**
+   * A see-through model at this.m4 this frame (pooled meshes: transparency cannot share an instanced batch). `shadow`:
+   * it still casts its shadow (a model fading away, like a fallen foe sinking, does not).
+   */
+  private ghost(geo: THREE.BufferGeometry, alpha: number, tint?: THREE.Color, shadow = false) {
     let g = this.ghosts[this.ghostN];
     if (!g) {
       g = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }));
+      g.receiveShadow = true;
       this.ghosts.push(g);
       this.scene.add(g);
     }
     this.ghostN++;
     g.geometry = geo;
+    g.castShadow = shadow;
     g.visible = true;
     (g.material as THREE.MeshLambertMaterial).opacity = Math.max(0, alpha);
     (g.material as THREE.MeshLambertMaterial).color.copy(tint ?? this.col.setRGB(1, 1, 1));

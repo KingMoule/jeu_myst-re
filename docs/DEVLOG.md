@@ -2145,3 +2145,19 @@
   in node: 0.010 ms at the post, 0.006 ms in the wilds (x4/s).
 - Fix: the drizzle patter used the absolute season index, so it only played in the realm's first Greyrun.
 - tests/sound5.test.ts (21). Simhash unchanged. `npm run shot`: no page errors, the Music row on desktop and phone.
+
+
+## vNEXT — 2026-12-19 — Polish: Labels 4, a clearer far view (local session, technical-artist subagent)
+- Zoomed out, names, tags and health bars far from the player fade away while near ones stay crisp
+  (`src/render/seethrough.ts`: crisp within 9 tiles, gone by 19 once the zoom is at 1.9 or less; the usual zoom keeps
+  its old half-dim names and whole bars). The player, their party, their target, hovered units, bosses, elites, camp
+  leaders and whoever fights the player never recede. Every change is eased (the zoom amount and each label's
+  alpha): no name pops on a wheel step, a hover or a target change. A faded-out name costs nothing: nameTag skips it
+  before placing it, adventurers skip building its text; label objects, the placed boxes and the seen keys are reused
+  (no allocation per label per frame). Spread scene at zoom 1.65 (`--cpu 4`, two interleaved runs, a busy machine):
+  render 33.1/36.3 -> 33.5/30.4 ms, flushLabels 21.6/19.4 -> 19.0/18.7 ms/s, drawImage 58/59 -> 55/55 ms/s.
+- Trees (decor and resource trees) and the outposts' palisades turn see-through (eased to 40%) only while they hide
+  the feet of the player or their target: most of a small patch from the soles up to `FADE_COVER` lies under the
+  sprite's own pixels (`hidesFeet`, the same test in both views). 3D houses also fade over the target's feet
+  (`World3D.alsoSee`). A see-through model keeps its shadow in 3D (`ghost(..., shadow)`). Town and delve walls are
+  terrain blocks that never cover the feet past the 0.3-tile rule: unchanged. tests/seethrough.test.ts (7).
