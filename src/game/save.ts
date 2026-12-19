@@ -333,6 +333,28 @@ export function unpackSave(raw: string): string {
   return parts.join('');
 }
 
+/** Where saves are kept: the browser's local storage by default; the home server or a test can plug its own. */
+export interface SaveStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+let plugged: SaveStorage | null = null;
+/** Plugs a storage for saves (null: back to the browser's local storage). */
+export function setSaveStorage(s: SaveStorage | null) {
+  plugged = s;
+}
+/** The storage saves go to. The only browser storage access of the realm core (tests/domfree.test.ts); null where
+ * there is none (Node without a plugged storage, a browser that blocks storage). */
+function saveStorage(): SaveStorage | null {
+  if (plugged) return plugged;
+  try {
+    return (globalThis as { localStorage?: SaveStorage }).localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Writes the save (and rotates the previous one into the backup). False when the browser refused to store it.
  * `sink` gets the save's JSON before it is stored (the home server's copy, src/net/server.ts), so it is built once.
@@ -343,21 +365,23 @@ export function saveGame(s: GameState, sink?: (json: string) => void): boolean {
     const json = saveJson(s);
     sink?.(json);
     const data = packSave(json);
-    const prev = localStorage.getItem(SAVE_KEY);
+    const store = saveStorage();
+    if (!store) throw new Error('no storage for saves');
+    const prev = store.getItem(SAVE_KEY);
     try {
-      localStorage.setItem(SAVE_KEY, data);
+      store.setItem(SAVE_KEY, data);
     } catch {
       // storage full: the save matters more than its backup, so drop the backup and try again
-      localStorage.removeItem(BACKUP_KEY);
-      localStorage.setItem(SAVE_KEY, data);
+      store.removeItem(BACKUP_KEY);
+      store.setItem(SAVE_KEY, data);
       return true;
     }
     // rotate a backup every save so a corrupted write can't lose everything (skipped when there is no room)
     if (prev) {
       try {
-        localStorage.setItem(BACKUP_KEY, prev);
+        store.setItem(BACKUP_KEY, prev);
       } catch {
-        localStorage.removeItem(BACKUP_KEY);
+        store.removeItem(BACKUP_KEY);
       }
     }
     return true;
@@ -368,8 +392,10 @@ export function saveGame(s: GameState, sink?: (json: string) => void): boolean {
 }
 
 export function loadGame(): GameState | null {
+  const store = saveStorage();
+  if (!store) return null;
   for (const key of [SAVE_KEY, BACKUP_KEY]) {
-    const raw = localStorage.getItem(key);
+    const raw = store.getItem(key);
     if (!raw) continue;
     try {
       return migrate(JSON.parse(unpackSave(raw)));
@@ -390,6 +416,8 @@ export function importSave(text: string): GameState {
 }
 
 export function wipeSave() {
-  localStorage.removeItem(SAVE_KEY);
-  localStorage.removeItem(BACKUP_KEY);
+  const store = saveStorage();
+  if (!store) return;
+  store.removeItem(SAVE_KEY);
+  store.removeItem(BACKUP_KEY);
 }

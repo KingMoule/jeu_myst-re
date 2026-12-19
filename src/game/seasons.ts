@@ -68,6 +68,9 @@ export interface FestivalSave {
 export const seasonIndex = (t: number) => Math.floor(Math.max(0, t) / SEASON_LEN);
 export const seasonDef = (idx: number): SeasonDef => SEASONS[((idx % SEASONS.length) + SEASONS.length) % SEASONS.length];
 
+/** Festival tallies already checked by ensureSeason (a loaded or new tally is a new object, so it is checked once). */
+const checkedTallies = new WeakSet<object>();
+
 export function ensureSeason(s: GameState): SeasonSave {
   if (!s.season || typeof s.season !== 'object') s.season = { idx: seasonIndex(s.time), turns: 0 };
   const v = s.season;
@@ -77,7 +80,12 @@ export function ensureSeason(s: GameState): SeasonSave {
   if (v.fest && !Number.isFinite(v.fest.pts)) v.fest.pts = 0;
   // contributor tallies must be plain numbers (a string would concatenate on the next offering)
   // (perf 3e: for-in instead of a fresh key list on every call; deleting the visited key is safe in for-in)
-  if (v.fest) for (const k in v.fest.by) if (typeof v.fest.by[k] !== 'number' || !Number.isFinite(v.fest.by[k])) delete v.fest.by[k];
+  // (Scale 3: once per tally object; the game only ever writes finite numbers into it, and this ran on every call,
+  // a walk over every giver for each adventurer at the post during a festival)
+  if (v.fest && !checkedTallies.has(v.fest.by)) {
+    for (const k in v.fest.by) if (typeof v.fest.by[k] !== 'number' || !Number.isFinite(v.fest.by[k])) delete v.fest.by[k];
+    checkedTallies.add(v.fest.by);
+  }
   if (v.keepsakes !== undefined && !(Number.isFinite(v.keepsakes) && v.keepsakes >= 0)) v.keepsakes = 0;
   if (v.fest && v.fest.warm !== undefined && !(Number.isFinite(v.fest.warm) && v.fest.warm >= 0)) delete v.fest.warm;
   if (v.flair !== undefined) {

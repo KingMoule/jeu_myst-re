@@ -1,6 +1,6 @@
 // The realm core must run in Node (the home server, docs/SERVER.md) and in a Web Worker: `src/game` and every file it
-// imports stay free of the DOM. The only browser storage access allowed is in save.ts's storage functions, until the
-// storage adapter of Scale 3 replaces them.
+// imports stay free of the DOM. The only browser storage access allowed is save.ts's storage adapter (`saveStorage`,
+// Scale 3): everything else asks it, and the server or a worker plugs its own storage with `setSaveStorage`.
 import { describe, expect, it } from 'vitest';
 
 const SOURCES = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -20,6 +20,8 @@ const BARE_NAMES = [
   'Audio', 'AudioContext', 'OffscreenCanvas',
 ].join('|');
 const BARE = new RegExp(`(?<![\\w$.])(${BARE_NAMES})(?![\\w$])(?!\\s*\\??:)`, 'g');
+/** Reached through another object: `globalThis.document`, `(globalThis as X).localStorage`, `self.indexedDB`. */
+const VIA = new RegExp(`\\bglobalThis\\s*(?:\\?\\.|\\.)\\s*(${NAMES}|${BARE_NAMES})\\b|\\.\\s*(localStorage|sessionStorage|indexedDB)\\b(?!\\s*\\??:)`, 'g');
 const DECLARED = new RegExp(`\\b(?:const|let|var|function|class)\\s+(${BARE_NAMES})\\b`, 'g');
 
 /** Every browser global the code uses: `[offset, name]`, both forms (member access and bare), each place once. */
@@ -28,10 +30,11 @@ export function browserUses(code: string): [number, string][] {
   const hits = new Map<number, string>();
   for (const m of code.matchAll(BROWSER)) hits.set(m.index!, nameOf(m));
   for (const m of code.matchAll(BARE)) if (!own.has(m[1])) hits.set(m.index!, m[1]);
+  for (const m of code.matchAll(VIA)) hits.set(m.index!, m[1] ?? m[2]);
   return [...hits].sort((a, b) => a[0] - b[0]);
 }
-/** save.ts functions allowed to use localStorage (the storage layer). */
-const STORAGE_FNS = new Set(['saveGame', 'loadGame', 'wipeSave']);
+/** The save.ts function allowed to reach localStorage (the storage adapter). */
+const STORAGE_FNS = new Set(['saveStorage']);
 
 /** The code of a TS file with comments removed and the inside of string, template and regex literals blanked
  * (template `${...}` code is kept). Offsets are preserved. */
@@ -222,6 +225,44 @@ describe('the realm core is DOM-free', () => {
     // a file that declares the name itself uses its own, not the browser's
     expect(uses('function confirm(x: number) { return x; }\nconfirm(2);')).toEqual([]);
     expect(uses('const location = { x: 1 };\nlocation.x++;')).toEqual([]);
+  });
+
+  it('finds browser globals reached through globalThis or another object, but not a key of the same name', () => {
+    const uses = (src: string) => browserUses(codeOnly(src)).map(([, name]) => name);
+    expect(uses('const a = globalThis.document; const b = (globalThis as any).localStorage;')).toEqual(['document', 'localStorage']);
+    expect(uses('const c = self.indexedDB; const d = globalThis?.requestAnimationFrame;')).toEqual(['indexedDB', 'requestAnimationFrame']);
+    expect(uses('const e = { localStorage: 1 }; type T = { sessionStorage?: string }; const f = globalThis.structuredClone;')).toEqual([]);
+  });
+
+  it('save.ts reaches browser storage only through its adapter, and a plugged storage takes over', async () => {
+    const code = codeOnly(SOURCES['../src/game/save.ts']);
+    const uses = browserUses(code);
+    expect(uses.map(([, n]) => n)).toEqual(['localStorage']);
+    const before = code.slice(0, uses[0][0]);
+    expect([...before.matchAll(/^(?:export\s+)?function\s+(\w+)/gm)].pop()?.[1]).toBe('saveStorage');
+    const { setSaveStorage, saveGame, loadGame, wipeSave, newGame, SAVE_KEY } = await import('../src/game/save');
+    const m = new Map<string, string>();
+    setSaveStorage({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) });
+    try {
+      expect(saveGame(newGame('Adapter'))).toBe(true);
+      expect(m.has(SAVE_KEY)).toBe(true);
+      expect(loadGame()?.player.name).toBe('Adapter');
+      wipeSave();
+      expect(m.size).toBe(0);
+    } finally {
+      setSaveStorage(null);
+    }
+    // no storage at all (Node): nothing to load, a save is refused instead of throwing
+    if (!(globalThis as { localStorage?: unknown }).localStorage) {
+      expect(loadGame()).toBeNull();
+      const err = console.error;
+      console.error = () => {}; // the refused save logs why
+      try {
+        expect(saveGame(newGame('Nowhere'))).toBe(false);
+      } finally {
+        console.error = err;
+      }
+    }
   });
 
   it('src/game and what it imports use no document, window, navigator, packages, or storage outside save.ts', () => {
