@@ -2514,3 +2514,12 @@
 - Fixed: `vendorTake` recorded NaN inputs and paid NaN gold for good after (now rejects non-finite input); `migrate`
   repairs or drops a damaged `AgentState.vend`. tests/chat7 "live elites" also freezes newcomer arrivals
   (`nextAgentAt`), the likely cause of its flake (never reproduced in 9 runs). Idea: a shared "freeze the realm" helper.
+## v0.185.0 — 2026-12-19 — ML4 Working works (gameplay-programmer subagent; content, middle levels; linked loops)
+- Works take optional fittings (planks or bars) beside their blocks: a course is done only with both, and a finished
+  course feeds a gathering loop in its zone through `workEffect(kind, zone)`. First two: the Tollbrook Mill-race
+  (`wk_greenwood_millrace`, fieldstone + pine planks: fishing nodes in zone 1 regrow 10/18/25% sooner) and the Hobwire
+  Warren Fence (`wk_mire_fence`, slate + iron bars: snares at zone 2 warrens fill 10/18/25% faster).
+- Woodcrafters and smiths carry a share (0.2) of what they make to the plaque, live and offline, with chat only on a
+  real delivery; the player delivers at the Yard. Save: optional `works.fit`, sanitised. Simhash changes.
+- Diag: planks and bars at or under main's multiples, total gold ~5% lower; fieldstone blocks ~2x base (a second
+  tier-1 sink). tests/workingworks.test.ts (6). QA gate PASS.

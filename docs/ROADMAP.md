@@ -34,7 +34,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     on the lines, a toast when an order matches the player's bags, a ledger sub-line for aftermath gold.
   - [x] (v0.170.0) ML2 Mending kits (gameplay-programmer): forge/tannery/yard kits restore durability in the wilds, adventurers buy
     them on the post; gold repair stays (data/items.ts, data/recipes.ts, game/repair.ts, sim repairGear, one UI line).
-  - [ ] ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
+  - [x] (v0.185.0; next: working works for higher tiers and herbs/ore, Realm 2.0 site placement by the world-builder, a UI pass on the fittings row, a zone-effect tooltip, a ledger sub-line for fittings, fieldstone blocks sit ~2x base since the mill-race (course size is the lever)) ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
     effects (regrowth, snare fill) in their zone; a mill-race and a warren fence (data/works.ts, game/works.ts, hooks).
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
