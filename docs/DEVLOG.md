@@ -2038,7 +2038,7 @@
 - New tests/partyhunt.test.ts: a 20-minute run of invites, declines, kicks, lead and leave with party invariants after
   every step, countdown edges, honest refusals. No party defects found.
 
-## vNEXT — 2026-12-18 — Realm 2.0 R1.0: RealmConfig, WorldLike, the zone audit (engine-programmer)
+## v0.163.0 — 2026-12-18 — Realm 2.0 R1.0: RealmConfig, WorldLike, the zone audit (engine-programmer)
 - `src/game/realm.ts`: `RealmConfig` (`id`, `plan: 'solo' | 'realm2'`, `seed`, `genVersion`, `mapW`, `mapH`,
   `chunk`, `zones`, `pop: { cap, p0, life, lod, pace }`), `soloRealm(seed)` (today's 200x200 map, ZONES, cap 160,
   p0 84, stays of 2-30 days, LOD and pace off) and `buildWorld(cfg)` (solo: today's `World`; realm2 throws until
