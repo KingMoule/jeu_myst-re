@@ -2894,3 +2894,12 @@
   unique across bags, vault, gear and listings, and a socket that left gets `not_in`. Tests: `server-realmops` (6).
 - Phone fix found by the e2e: the world-boss banner's inline `top` stretched it over the whole screen on phones
   (solo too); the phone rule now wins.
+
+## vNEXT — Quests Q3: chapter 1 text and the clue fairness lint
+- `src/data/quests.ts`: C4 `q_bread_bristles`, R1 `q_red_hour`, R2 `q_drowned_asks`, C1 `q_palisade` in final words. New
+  optional fields: `found` ("Found at ..."), `zones`, `gloss` (one-line jargon), Fact `via`, StepDef `hook` (q1b / q4)
+  and `role`, Reward `chest` / `keepsake`. Reward chests are only ever "reward chest" in text.
+- `tests/questtext.test.ts`: facts name real places/items/day parts; each fact has words in the clue; nudge 2 names one;
+  the step's conditions equal the facts; found line, glosses, lengths, no emoji; both riddles solved headless from their
+  facts alone. Steps waiting on Q1b (contract, give, search, roles) or Q4 (Sunk Chest) are skipped by name. The Q1a
+  "2 kB" test now raises Combat so R2 and C1 can be accepted.

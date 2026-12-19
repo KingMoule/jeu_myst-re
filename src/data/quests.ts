@@ -51,6 +51,8 @@ export interface Fact {
   kind: 'place' | 'part' | 'season' | 'moon' | 'item';
   /** The display name as the game shows it ("Wayfarer's Cairn", "Dusk", an item's tooltip name). */
   v: string;
+  /** The words in the clue that point at it ("a green thing from the water's edge"); the lint finds them there. */
+  via?: string;
 }
 
 export interface StepDef {
@@ -69,6 +71,16 @@ export interface StepDef {
   /** Near-miss lines (right place, wrong time or goods): a guess is never met with silence. */
   miss?: { time?: string; place?: string; items?: string; some?: string };
   mark?: GoalTargetSpec | 'zone' | 'none';
+  /**
+   * A step whose goal needs hooks that are not live yet: 'q1b' (the acts contract, party, buy, sell, give, search...
+   * and roles) or 'q4' (the Sunk Chest). The text lint skips only these, and says so. Remove the flag when it lands.
+   */
+  hook?: ('q1b' | 'q4')[];
+  /**
+   * A role step: `{key}` in the text names a real adventurer picked by the runner (Q1b). `fallback` is the plain
+   * stand-in used when nobody can be found; the goal has an `any` branch for it.
+   */
+  role?: { key: string; fallback: string };
 }
 
 export interface Reward {
@@ -76,6 +88,10 @@ export interface Reward {
   xp?: { skill: SkillId; n: number }[];
   /** A title the player may wear (profile, party greetings). */
   title?: string;
+  /** One rolled piece of gear, shown as "reward chest" (Q5 rolls it; the code word `waycache` is never shown). */
+  chest?: true;
+  /** A keepsake for the croft's trophy wall (Q5). */
+  keepsake?: string;
 }
 
 export interface QuestDef {
@@ -90,6 +106,13 @@ export interface QuestDef {
   needs?: { quests?: string[]; goals?: string[]; skill?: [SkillId, number] };
   /** Place or station ids it uses: not offered in a realm that lacks one of them. */
   sites?: string[];
+  /** Where it starts, as the card says it ("Found at the Old Lookout"). Every quest in QUESTS has one. */
+  found?: string;
+  /** The zones (ZONES ids) it plays in: the card names them, and a riddle's marker shows only these. */
+  zones?: number[];
+  /** One-line plain glosses for jargon the quest's text uses ("Camp: a monster hideout. ..."). */
+  gloss?: string[];
+  /** The giver's ask (chains) or the riddle itself. */
   clue?: string;
   nudges?: [string, string];
   facts?: Fact[];
@@ -108,22 +131,34 @@ export const NUDGE_AT = [20 * 60, 60 * 60] as const;
 /** The book's one-time welcome page. */
 export const QUEST_WELCOME = 'The guided goals carry on in the goal bar. Quests are extra roads; take them when you like.';
 
-// Draft text (Q3: the narrative designer writes the final words and the lint).
+
+/**
+ * Chapter 1 (Q3 text). Ids are content ids: never rename them once released.
+ *   q_bread_bristles  C4  chain, the book's first page (Brindlehollow, Greenwood)
+ *   q_red_hour        R1  riddle (Greenwood)
+ *   q_drowned_asks    R2  riddle (Mirefen)
+ *   q_palisade        C1  chain (Mirefen, Sallowmere Stockade)
+ * The fairness lint is tests/questtext.test.ts: read its rules before you write a clue.
+ */
 export const QUESTS: QuestDef[] = [
   {
     id: 'q_bread_bristles',
     kind: 'chain',
     title: 'Bread and Bristles',
     giver: { station: 'hearth' },
+    found: 'Found at the Hearth in Brindlehollow',
+    zones: [0, 1],
     band: [8, 14],
     offerAt: 1,
     needs: { goals: [BOOK_GOAL] },
     sites: ['field', 'hearth', 'contracts'],
+    gloss: ['Camp: a monster hideout. Beat its camp leader to clear it.'],
+    clue: 'The cook at the Hearth keeps a list. Quills for the basting brushes, roots for the pot, a favour for the Contract Board, a hideout cleared before supper, and a seat at a fire that is not your own.',
     steps: [
       { text: 'Bring 4 Thistlehog Quills from your snares.', sys: 'trapping', goal: { act: 'gather', id: 'trap_quill', n: 4 }, mark: { spot: 'warren' } },
       { text: 'Harvest 3 Hearthroot from the Tilled Field.', sys: 'field', goal: { act: 'harvest', id: 'crop_hearthroot', n: 3 }, mark: { station: 'field' } },
       { text: 'Simmer 2 Hearthroot Stews at the Hearth.', sys: 'hearth', goal: { act: 'cook', id: 'food_rootstew', n: 2 }, mark: { station: 'hearth' } },
-      { text: 'Fill one request on the Contract Board.', sys: 'contracts', goal: { act: 'contract', n: 1 }, mark: { station: 'contracts' } },
+      { text: 'Fill one request on the Contract Board.', sys: 'contracts', goal: { act: 'contract', n: 1 }, mark: { station: 'contracts' }, hook: ['q1b'] },
       { text: 'Clear the Briar Hideout in the Greenwood.', sys: 'camp', goal: { act: 'camp', id: campActId(1), n: 1 }, mark: 'zone' },
       {
         text: 'Sit at a lit road camp with a partymate, or with any adventurer sitting up there.',
@@ -134,6 +169,141 @@ export const QUESTS: QuestDef[] = [
     ],
     reward: { gold: 150, xp: [{ skill: 'cooking', n: 400 }], title: 'Good Company' },
     journal: 'Quills for the brushes, roots for the pot, a board notice, a camp cleared, and a fire shared. Brindlehollow knows your face now.',
+  },
+  {
+    id: 'q_red_hour',
+    kind: 'riddle',
+    title: 'The Red Hour',
+    giver: { place: 'gw_lookout' },
+    found: 'Found at the Old Lookout',
+    zones: [1],
+    band: [6, 14],
+    needs: { goals: ['cairn'] },
+    sites: ['gw_cairn'],
+    clue: 'Cut into the lookout\'s rail: "Wayfarers leave a stone for the road. Leave yours again when the red sky closes the day, not in the plain light of day, and the road will remember your name."',
+    nudges: [
+      'The stones are laid on a road, by travellers, one a day, and an earlier stone does not matter. The dial on your screen has a name for the red hour between Day and Night.',
+      'The Wayfarer\'s Cairn, at Dusk. Lay your stone as the sky goes red. It counts even if you laid one earlier today.',
+    ],
+    facts: [
+      { kind: 'place', v: "Wayfarer's Cairn", via: 'Wayfarers leave a stone' },
+      { kind: 'part', v: 'Dusk', via: 'the red sky closes the day' },
+    ],
+    steps: [
+      {
+        text: 'Answer the lookout\'s rail.',
+        sys: 'place',
+        goal: { act: 'use', id: 'gw_cairn', n: 1 },
+        when: { part: ['Dusk'] },
+        where: { site: 'gw_cairn', r: 4 },
+        miss: {
+          time: 'The stones are only grey. Not in the plain light of day.',
+          place: 'A fine stone, but the road only remembers the one laid on its own cairn.',
+        },
+        mark: 'zone',
+      },
+    ],
+    reward: { gold: 80, title: 'Roadfriend' },
+    journal: 'You laid your stone as the sky went red, and the cairn took it like a name. Travellers on the Greenwood road call you Roadfriend now.',
+  },
+  {
+    id: 'q_drowned_asks',
+    kind: 'riddle',
+    title: 'What the Drowned One Asks',
+    giver: { place: 'mf_shrine' },
+    found: 'Found at the Drowned Shrine',
+    zones: [2],
+    band: [16, 26],
+    needs: { goals: ['mire'] },
+    sites: ['mf_shrine'],
+    gloss: ['Reward chest: a chest with one piece of gear, rolled for your level.'],
+    clue: 'Under the reeds, the basin holds a line of old script: "Bring me a green thing from the water\'s edge, a silver thing with teeth from the deepest pool, and a handful of the dark the Lurkers leave behind. Come when night has fallen and the town\'s windows are lit."',
+    nudges: [
+      'The water\'s edge grows a bitter herb. The fishing spot called Deep Pool gives a fish that is all teeth. The dark is the residue a Bog Lurker leaves when it falls.',
+      'Mirewort, Raw Pike and Dim Essence, one of each, carried to the Drowned Shrine at Night. The Trading Post sells what you cannot gather.',
+    ],
+    facts: [
+      { kind: 'item', v: 'Mirewort', via: 'a green thing from the water\'s edge' },
+      { kind: 'item', v: 'Raw Pike', via: 'a silver thing with teeth from the deepest pool' },
+      { kind: 'item', v: 'Dim Essence', via: 'the dark the Lurkers leave behind' },
+      { kind: 'part', v: 'Night', via: 'night has fallen and the town\'s windows are lit' },
+    ],
+    steps: [
+      {
+        text: 'Answer the shrine\'s request.',
+        sys: 'place',
+        goal: { act: 'use', id: 'mf_shrine', n: 1 },
+        when: { part: ['Night'] },
+        where: { site: 'mf_shrine', r: 4 },
+        holding: [
+          { id: 'herb_mirewort', qty: 1 },
+          { id: 'fish_pike', qty: 1 },
+          { id: 'essence', qty: 1 },
+        ],
+        take: true,
+        miss: {
+          time: 'The bell hangs dull and silent. Whatever listens here keeps to the dark.',
+          items: 'The reeds lean closer and the basin stays empty. It asked for three things, and you carry none of them.',
+          some: 'The basin takes what you bring, then waits. It asked for more than this.',
+          place: 'Nothing answers out here. The shrine\'s basin is the place to ask.',
+        },
+        mark: 'zone',
+      },
+    ],
+    reward: { gold: 260, chest: true },
+    journal: 'A leaf, a fish and a handful of dark, laid in the basin after sundown. The water took them without a ripple, and left something on the stones for you.',
+  },
+  {
+    id: 'q_palisade',
+    kind: 'chain',
+    title: 'Stakes Against the Silt',
+    giver: { factor: 'outpost' },
+    found: "Found at the Factor's Post, Sallowmere Stockade",
+    zones: [2],
+    band: [14, 24],
+    needs: { goals: ['outpost'] },
+    sites: ['workbench', 'mf_lantern'],
+    gloss: [
+      'Camp: a monster hideout. Beat its camp leader to clear it.',
+      'Need: something an adventurer is short of, posted on the Contract Board.',
+      'Reward chest: a chest with one piece of gear, rolled for your level.',
+    ],
+    clue: 'The factor at Sallowmere wants the palisade restaked before the wet season: oak for the posts, planks for the walk, a steady hand to carry them, a hideout cleared upwind and medicine for the cutters. After that, says the factor, ask the Stilt Lantern.',
+    steps: [
+      { text: 'Fell 12 Oak Logs.', sys: 'logging', goal: { act: 'gather', id: 'log_oak', n: 12 }, mark: { node: 'tree_oak' } },
+      { text: 'Saw 8 Oak Planks at the Workbench.', sys: 'workbench', goal: { act: 'craft', id: 'plank_oak', n: 8 }, mark: { station: 'workbench' } },
+      {
+        text: 'Give 8 Oak Planks to {builder}, who has posted a Need for them, or to the factor.',
+        sys: 'adventurers',
+        goal: { any: [{ act: 'give', id: 'plank_oak', n: 8 }, { act: 'give', id: 'factor', n: 8 }] },
+        role: { key: 'builder', fallback: 'the factor' },
+        mark: 'zone',
+        hook: ['q1b'],
+      },
+      { text: 'Clear the Gulper Wallow in the Mirefen.', sys: 'camp', goal: { act: 'camp', id: campActId(2), n: 1 }, mark: 'zone' },
+      {
+        text: 'Hand 3 Mending Draughts to the factor, brewed or bought at the Trading Post.',
+        sys: 'market',
+        goal: { act: 'give', id: 'pot_heal_2', n: 3 },
+        mark: 'zone',
+        hook: ['q1b'],
+      },
+      {
+        text: 'Open what the mud swallowed under the Stilt Lantern, after dark.',
+        sys: 'place',
+        goal: { act: 'search', id: 'mf_sunkchest', n: 1 },
+        when: { part: ['Night'] },
+        where: { site: 'mf_lantern', r: 6 },
+        miss: {
+          time: 'Only dark mud under the stilts. What sank here shows itself after sundown.',
+          place: 'Wrong mud. The chest sank under the Stilt Lantern\'s own stilts.',
+        },
+        mark: { spot: 'mf_lantern' },
+        hook: ['q1b', 'q4'],
+      },
+    ],
+    reward: { gold: 450, chest: true, keepsake: 'Palisade Nail', title: 'Stakewright' },
+    journal: 'New oak stakes stand in the silt, a hideout is cold, the cutters have their medicine, and the factor owes you a favour. The chest under the lantern held the first nail of the old palisade.',
   },
 ];
 

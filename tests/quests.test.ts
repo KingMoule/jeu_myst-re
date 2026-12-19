@@ -402,6 +402,7 @@ describe('quests: saves', () => {
 
   it('stays small: under 2 kB with every quest done', () => {
     const g = pastGear('all');
+    g.p.xp.combat = xpForLevel(30); // chapter 1 reaches into the Mirefen (offered from Combat 13)
     for (const d of QUESTS) {
       accept(g, d.id);
       g.p.quests!.a[d.id].s = d.steps.length;
