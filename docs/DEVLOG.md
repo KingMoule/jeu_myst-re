@@ -2180,3 +2180,13 @@
   player leaves, is kicked or the party disbands (not for parties under 30 s without kills); a `partyRecap` event.
 - No save change (parties stay runtime-only). Simhash without a party unchanged. tests/party4.test.ts (6).
   QA gate PASS (ledger, crash paths, determinism).
+## v0.169.1 — 2026-12-19 — Scale 3 phase 0: budgets, storage adapter (priority 3: performance; engine-programmer)
+- tests/scale3.test.ts: live update with 1000 adventurers (~3.5 ms/step with ~400 online, worst 22-29 ms), a
+  500-adventurer catch-up (1 h ≈ 2.5 s, 24 h ≈ 13 s; 1000: 32 s) and save size (1000 adventurers ≈ 1.25 M packed
+  fresh, 2.8 M after a day). Light versions always run (~5 s); `SCALE=1` runs the heavy ones.
+- The realm core's save storage sits behind `SaveStorage` / `setSaveStorage()` (the home server can plug its own); with
+  no storage `loadGame` returns null and `saveGame` false. tests/domfree.test.ts now enforces it.
+- Festival tallies are checked once per table instead of on every `ensureSeason` call (O(n²) with crowds); simhash
+  unchanged.
+- Next: catch-up fails its budget first (cohort/worker catch-up before REALM_CAP rises); profile the 1000-live spikes
+  (pathfinding bursts); `addAgent`'s linear name check.
