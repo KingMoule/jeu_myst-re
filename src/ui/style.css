@@ -395,6 +395,8 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
     border-radius: 10px 10px 0 0; padding: 10px 12px max(12px, env(safe-area-inset-bottom));
     background: rgba(18, 14, 11, 0.97); /* sheets cover the HUD: keep its text from showing through */
   }
+  /* the profile sheet ends with the whisper box: keep it clear of the phone's home bar */
+  #profile { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
   #station, #station[data-kind] { width: auto; max-height: calc(90 * var(--vh)); }
   /* a station next to the bags: station on top, bags below */
   #inv.open ~ #station.open { left: 0; top: 0; bottom: auto; max-height: calc(54 * var(--vh)); border-radius: 0 0 10px 10px; z-index: 21; }

@@ -7,6 +7,7 @@ import { ELITE_CHANCE, ELITE_KILL_LINES, ELITE_LOOT, ELITE_MIN_LEVEL } from '../
 import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
+import { pickChatLine } from '../data/chatbank';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
@@ -608,6 +609,8 @@ export class Sim {
   rt = new Map<string, Runtime>();
   private index = new Map<string, AgentState>();
   private lastGlobalChat = 0;
+  /** Recent chat templates, realm-wide (runtime only): the repetition guard of chatbank.ts. */
+  private recentChat: string[] = [];
   private marketTick = 0;
   private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' | 'event' }[] = [];
   private riftBoss: Monster | null = null;
@@ -884,7 +887,7 @@ export class Sim {
     const now = this.g.now;
     if (this.quiet) return;
     if (!force && (now - a.lastChat < 90 || now - this.lastGlobalChat < 5)) return;
-    let text = this.r.pick(CHAT[kind]);
+    let text = pickChatLine(kind, a.personality, (l) => this.r.pick(l), this.recentChat);
     for (const [k, v] of Object.entries(vars)) text = text.split(`{${k}}`).join(String(v));
     a.lastChat = now;
     this.lastGlobalChat = now;

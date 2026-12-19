@@ -1978,3 +1978,53 @@
 - tests/news.test.ts (11: compare, new player, update, fallback, closing records, refused storage, v0.161.0, the cap,
   and the data file's order, version and length rules). Shots 3D/phone/2D; boot flow checked headless (new player
   sees nothing; an old key shows the panel; Esc records; reload shows nothing). No sim change.
+
+## v0.162.0 — N5 chat bank 1
+- New `src/data/chatbank.ts`: every one of the 35 chat kinds now has at least 8 templates (bank lines added to today's
+  `CHAT`), personality variants for 8 kinds, party talk by intent (invite, accept, refuse with six reasons, leave soon,
+  joined, thanks, regroup) and 17 short threads for trade, request and bond. Party lines and threads are exported,
+  unwired (`TODO(N1)`, `TODO(N6)`).
+- `Sim.chat` draws from the union (today + bank + the speaker's personality lines) through `pickChatLine`, with a
+  realm-wide guard: the last 30 templates are skipped unless a pool is exhausted. Same one rng draw per line, same
+  cadence (no volume change); simhash unchanged because line text is not part of the hashed state.
+- tests/chatbank.test.ts (slots match call sites, lines <= 120 chars, 8+ per kind, the guard).
+
+## v0.162.0 — N1 Party 2.0 core (owner request: "make the party system really work"; gameplay-programmer subagent)
+- `src/game/parties.ts`: the player makes and runs a party. `inviteAgent(id)`, `askToJoin(partyId)`, `kick(ref)`,
+  `setLeader(ref)`, `leave()` take refs (an optional `by`, 'player' today, for S3) and answer `{ ok, reason, code }`.
+  Size 5 (`PARTY_MAX`; adventurer-only groups still grow to 4 on their own). The first member leads; only the leader
+  invites, kicks or hands the lead; the lead passes on when the leader goes.
+- An adventurer answers by a real utility (`PARTY_TUNE`): hard noes (offline, another group, the Rift, a grudge, a
+  level gap over 8, logging off within 2 min, beyond 26 tiles or 40 for friends and guildmates), then bond, guild,
+  personality, how busy their task is, party size, session left and health; the strongest push is the reason, sent as
+  a whisper from the narrative bank (N5 `REFUSE_REASONS`, `PARTY_LINES`) and a toast; a no is not re-asked for 90 s.
+- Adventurers invite the player only when it makes sense: within 16 tiles (24 when the player fills a missing role),
+  combat level within 8, the player out of town and fighting or roaming; a lone fighter may ask to pair up; an invite
+  names its goal in plain words and lasts 30 s; a declined adventurer waits 10 min. Members announce their session end
+  45 s before and say a parting word when they peel off. The Hollow Stair treats the player's partymates as theirs
+  (not "busy"), keeps them in the party below and back up top.
+- Events for the UI: `partyInvite`, `partyAnswer`, `partyJoined`, `partyLeft`, `partyLeader` (and `party`); getter
+  `view()`. TODO(N3)/TODO(N4) left where the spec places the rest. tests/party2.test.ts (9). Simhash unchanged.
+
+## v0.162.0 — 2026-12-18 — Party UI (N2, minimal)
+- `src/ui/partyapi.ts`: a thin, DOM-free adapter, the one place the UI names the Party 2.0 core (`inviteAgent`,
+  `askToJoin`, `kick`, `setLeader`, `leave`, `view`, `goalText`, `PARTY_MAX`, the events in `PARTY_EVENTS`). Built
+  against the N1 names in parallel, then wired to the real core once N1 landed (N5 and N1 cherry-picked on this
+  branch). The countdown and a toast dedupe are pure helpers; the dedupe also notes the core's own toasts, so an
+  answer the core already announced is never toasted twice.
+- `src/ui/partyui.ts` rewritten: the invite card (bottom centre, above the hotbar; Accept/Decline 44 px, a 30 s bar
+  and seconds, the goal in plain words, the role they need; "asks you to team up" for a lone adventurer; an expired
+  invite says so), refusals as toasts with their reason (the core toasts answers; the UI toasts the rest), the party
+  frame (role icon, leader star, HP bar coloured by health, dimmed when out of sharing range, a mark when a member
+  must go soon, a row menu with Make leader / Kick for the leader, Leave always there; collapsible; "/4" became
+  `PARTY_MAX`; folded into one "Party 3/5" chip on phones, a red dot when a partymate is low). Mounted inside `#ui`
+  before the panels, so panels, sheets and dialogs cover it (on phones an open sheet hides it).
+- Profile card: a party line at the top ("Invite to party" when alone or leading, or the group, its leader and goal
+  with "Ask to join"). ◆ legend: the help dialog and the Realm list marker ("Group: tap to ask to join", opens the card).
+- Newcomer critic fixes: the invite stays answerable whatever is open (above panels; on a phone a strip above any
+  open sheet; on desktop it slides left of the profile card), the inviter's profile card carries Accept/Decline too;
+  the ◆ has a tooltip everywhere (hover, tap or long-press); phone row menus 44x40, a new party starts as the chip,
+  toasts read over the chip; the phone profile keeps clear of the home bar.
+- tests/partyui.test.ts (4: countdown, dedupe, a group's invite and the frame read from the core then leave with the
+  core's reasons, a lone adventurer's invite). Shots desktop 3D, phone 390/360 (chip, expanded, profile sheet),
+  classic 2D: no page errors.

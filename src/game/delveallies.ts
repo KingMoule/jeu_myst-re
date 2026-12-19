@@ -60,6 +60,14 @@ const trail = new WeakMap<Game, { x: number; y: number }[]>();
 const FIGHTERS = new Set(['grinder', 'hunter', 'casual']);
 
 const playerCl = (g: Game) => g.level('combat');
+/**
+ * In a group that is not the player's (Party 2.0: the player's own partymates may come down the Stair with them and
+ * stay partymates below; TODO(N3): they come down as companions without being asked).
+ */
+const otherParty = (g: Game, a: AgentState) => {
+  const p = g.sim.parties?.partyOf(a.id);
+  return !!p && p !== g.sim.parties.playerParty;
+};
 const agentCl = (a: AgentState) => levelForXp(a.xp?.combat ?? 0);
 
 /** Accepted invites waiting for the next descent. */
@@ -84,7 +92,7 @@ export function inviteCandidates(g: Game): AgentState[] {
   const mine = g.sim.guilds?.guildOf('player') ?? null;
   const scored: { a: AgentState; s: number }[] = [];
   for (const a of g.s.agents) {
-    if (!a.online || !(a.hp > 0) || going.has(a.id) || a.task.kind === 'rift' || g.sim.parties?.partyOf(a.id)) continue;
+    if (!a.online || !(a.hp > 0) || going.has(a.id) || a.task.kind === 'rift' || otherParty(g, a)) continue;
     const cl = agentCl(a);
     if (cl < 5 || Math.abs(cl - pl) > ALLY_SPREAD) continue;
     const bond = affinity(a, 'player');
@@ -103,7 +111,7 @@ export function inviteCandidates(g: Game): AgentState[] {
  */
 export function inviteOdds(g: Game, a: AgentState, depth = 1): { odds: number; why: InviteWhy } {
   if ((invited.get(g) ?? []).length >= ALLY_MAX) return { odds: 0, why: 'full' };
-  if (a.task.kind === 'rift' || g.sim.parties?.partyOf(a.id)) return { odds: 0, why: 'busy' };
+  if (a.task.kind === 'rift' || otherParty(g, a)) return { odds: 0, why: 'busy' };
   const bond = affinity(a, 'player');
   if (bond <= RIVAL) return { odds: 0, why: 'rival' };
   const cl = agentCl(a);
@@ -113,7 +121,8 @@ export function inviteOdds(g: Game, a: AgentState, depth = 1): { odds: number; w
   if (a.hp < maxHp * 0.4) return { odds: 0.1, why: 'hurt' };
   const mine = g.sim.guilds?.guildOf('player') ?? null;
   const kin = !!mine && mine.members.includes(a.id);
-  let odds = 0.4 + bond / 80 + (kin ? 0.35 : 0) + (FIGHTERS.has(a.personality) ? 0.15 : -0.05);
+  const mate = !!g.sim.parties?.playerParty && g.sim.parties.partyOf(a.id) === g.sim.parties.playerParty;
+  let odds = 0.4 + bond / 80 + (kin ? 0.35 : 0) + (mate ? 0.3 : 0) + (FIGHTERS.has(a.personality) ? 0.15 : -0.05);
   const busy = a.task.kind === 'craft' || a.task.kind === 'trade' || a.task.kind === 'farm' || a.task.kind === 'trap';
   if (busy) odds -= 0.25;
   odds = clamp(odds, 0.05, 0.95);
@@ -180,7 +189,7 @@ function park(g: Game, a: AgentState) {
 
 /** Called by enterDelve: everyone who said yes comes down with the player. */
 export function alliesJoin(g: Game, run: DelveRun) {
-  const list = invitedAllies(g).filter((a) => a.task.kind !== 'rift' && !g.sim.parties?.partyOf(a.id));
+  const list = invitedAllies(g).filter((a) => a.task.kind !== 'rift' && !otherParty(g, a));
   invited.set(g, []);
   if (!list.length) return;
   const [ex, ey] = delveEntrance(run.over.world);
@@ -384,7 +393,9 @@ export function alliesLeave(g: Game, run: DelveRun, reason: 'stairs' | 'death') 
   allies.forEach((al, i) => {
     const a = g.sim.byId(al.id);
     if (!a) return;
-    a.task = { kind: 'idle', until: 0 };
+    // the player's partymates stay with the party up top (Party 2.0); everyone else goes back to their own business
+    const mate = !!g.sim.parties?.playerParty && g.sim.parties.partyOf(a.id) === g.sim.parties.playerParty;
+    a.task = mate ? { kind: 'fight', until: g.now + 300 } : { kind: 'idle', until: 0 };
     a.x = ex + 0.5 + (i ? 1 : -1);
     a.y = ey + 1.5;
     if (!g.world.walkable(Math.floor(a.x), Math.floor(a.y))) {

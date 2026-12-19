@@ -104,9 +104,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] **map2 rework** (world-builder, before R1.1): fold the panel's points into map2 §2-§10 (launch scope ~6 open
   regions, renames, frontier, monster quota, hub-bound prices, travel rules, first hour, residents, map changes).
 - [ ] **NOW tickets N1-N7** (population2.md §13 plus its panel must-haves; these come before other content picks):
-  N1 Party 2.0 core (gameplay) · N2 invite and party frame, phone-first (ui-ux) · N3 shared goals and formation ·
-  N4 rewards, saved party, partymate memory · N5 chat bank 1 (narrative, ~300 lines) · N6 chat director (threads from
+  N1 Party 2.0 core (gameplay) [x] v0.162.0 · N2 invite and party frame, phone-first (ui-ux) [x] v0.162.0 (minimal) · N3 shared goals and formation ·
+  N4 rewards, saved party, partymate memory · N5 chat bank 1 (narrative, ~300 lines) [x] v0.162.0 · N6 chat director (threads from
   real causes, caps, chat tabs and density setting) · N7 Needs v1 on the contracts board.
+  - [x] v0.162.0 — N2 (minimal, ui-ux): `ui/partyapi.ts` adapter (the one place that names the core's calls and
+    events), invite card (Accept/Decline 44 px, 30 s countdown bar, goal in plain words, never over a dialog or the
+    goals), refusal and confirmation toasts, party frame (role, leader star, HP bar, row menu Make leader / Kick,
+    Leave; one "Party 3/5" chip on phones), profile card "Invite to party" / "Ask to join", ◆ legend (help, Realm list).
+    Left for later: role picker, sharing options, end summary toast, invite from the social list / chat name / world
+    tap, a "Join a party" guided goal.
 - [ ] Realm 2.0 R1, Map 2.0 (R1.0 may start now; R1.1+ after the map2 rework; gate at R1.5, see map2's panel): `RealmConfig`, macro layout + lazy deterministic chunks,
   hierarchical pathfinding, chunk loading in the client (3D and 2D), the world map for a big world. Solo unchanged.
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
