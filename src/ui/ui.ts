@@ -1,3 +1,4 @@
+import { act } from '../game/ops';
 import { ProfilePanel } from './profile';
 import { latestNews, newsPanel } from './news';
 import { UI_SCALES, applyUiScale, uiScale, uiScaleLabel } from './uiscale';
@@ -9,7 +10,7 @@ import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
 import { dayPhase } from '../render/daylight';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
-import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type InvEntry, type Item, type Slot } from '../data/items';
+import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
@@ -18,10 +19,9 @@ import { skillPctLabel, skillXpLine } from './skillrow';
 import { snareTipHtml } from './trapping';
 import { loreTabHtml } from './lore';
 import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
-import { collectorPrice, curioSkill, nearCollector, sellToCollector, setOnShelf, shelfBlock } from '../game/lore';
+import { collectorPrice, curioSkill, nearCollector, shelfBlock } from '../game/lore';
 import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
 import { bindWorks, worksHtml } from './works';
-import { deliverBlocks } from '../game/works';
 import { leatherRowHtml, leatherTipHtml, packRowHtml, packTipHtml, tanneryIntroHtml } from './tannery';
 import { leatherOf, packOf } from '../game/leatherwork';
 import { talismanOf } from '../game/talismanry';
@@ -34,18 +34,18 @@ import { GOALS } from '../game/goals';
 import { INTRO, IntroQueue, introNear, markIntro, settleKnownIntros, takePanelIntro } from '../game/intros';
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
 import { currentGoal } from '../game/goalmarker';
-import { countMat, freeSlots, removeMat } from '../game/inventory';
+import { countMat, freeSlots } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
-import { durability, isBroken, maxDurability, playerRepairAll, playerRepairCost, playerRepairables } from '../game/repair';
-import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, buyListing, cancelOrder, delistItem, lastPrice, listItem, placeOrder } from '../game/market';
+import { durability, isBroken, maxDurability, playerRepairCost, playerRepairables } from '../game/repair';
+import { LISTING_TAX, MARKET_TAX, avgPrice, bestAsk, bestBid, lastPrice } from '../game/market';
 import { STASH_NAME_MAX, STASH_TAB_SIZE, totalLevel } from '../game/state';
 import { itemColor, itemRarityName, setLore, setTip, uniqueTip } from '../game/sets';
-import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, SPONSOR_FEE, SPONSOR_TIER, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, playerGive, sponsorBlock, sponsorGathering, sponsorName, sponsorWait } from '../game/gatherings';
-import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, setPlayerTitle, contractTitle, gearTitle, grandDeliver, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerReward, repOf, repTier, type GearContract } from '../game/contracts';
+import { GATHER_KINDS, GATHER_PLAYER_CAP, GATHER_REACH, SPONSOR_FEE, SPONSOR_TIER, currentGathering, playerGiftRep, playerGiftRoom, playerGiftThanks, sponsorBlock, sponsorName, sponsorWait } from '../game/gatherings';
+import { TITLE_PERKS, perkText, playerXp, GRAND_PATRON, PATRONS, PATRON_BY_ID, REP_GEAR, REP_TIERS, SECRET_TIER, TITLE_TIER, bestGearCandidate, contractRep, isJewel, matchingListings, playerTitle, rivalCost, contractTitle, gearTitle, grandEndsAt, patronFavourite, patronSecret, patronTier, playerGearReward, playerKnowsRecipe, playerReward, repOf, repTier, type GearContract } from '../game/contracts';
 import { affinity, opinionLabel } from '../game/bonds';
 import type { AgentState } from '../game/state';
-import { ALLY_CUT, ALLY_MAX, inviteAlly, inviteCandidates, invitedAllies } from '../game/delveallies';
-import { DELVE_MODS, DELVE_NAME, SIGIL, biomeFor, beginDelve, biomeLabel, isSigil, ownedSigils, sigilBiome } from '../game/dungeon';
+import { ALLY_CUT, ALLY_MAX, inviteCandidates, invitedAllies } from '../game/delveallies';
+import { DELVE_MODS, DELVE_NAME, SIGIL, biomeFor, biomeLabel, isSigil, ownedSigils, sigilBiome } from '../game/dungeon';
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
@@ -56,8 +56,8 @@ import { bindField, fieldHtml, fieldTitle } from './field';
 import { bindCampBarter } from './campbarter';
 import { bindNeedsBoard, needsBoardHtml } from './needsboard';
 import { bindHomestead, homesteadHtml, homesteadTitle } from './homestead';
-import { nearCroft, storeMat, storeRoom } from '../game/homestead';
-import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, pickAttunement, pickGatherAttunement, resetAttunements, resetGatherAttunements, type AttuneNode, type GatherGroup } from '../game/attune';
+import { nearCroft, storeRoom } from '../game/homestead';
+import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, type AttuneNode, type GatherGroup } from '../game/attune';
 import { reportModal } from './report';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -752,14 +752,7 @@ export class UI {
       <div class="row" style="margin-top:8px"><span class="gold">💰 ${fmtGold(Math.floor(g.p.gold))}</span><span class="spacer"></span><button id="sortinv">Sort</button></div>`;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('inv', false);
     ($('#sortinv', el) as HTMLElement).onclick = () => {
-      const items = g.p.inv.filter(Boolean) as InvEntry[];
-      items.sort((a, b) => {
-        if (a.kind !== b.kind) return a.kind === 'item' ? -1 : 1;
-        if (a.kind === 'item' && b.kind === 'item') return b.item.rarity - a.item.rarity || b.item.ilvl - a.item.ilvl;
-        if (a.kind === 'mat' && b.kind === 'mat') return a.id.localeCompare(b.id);
-        return 0;
-      });
-      g.p.inv = [...items, ...new Array(g.p.inv.length - items.length).fill(null)];
+      act(g, 'sortBags');
       this.dirty.inv = true;
     };
     const bg = $('#bgrid', el) as HTMLElement;
@@ -782,8 +775,8 @@ export class UI {
         if (!e) return;
         if (ev.shiftKey && this.stationKind === 'vendor') return g.sellToVendor(i);
         if (this.stationKind === 'vault') return (g.stashDeposit(i), this.hideTip());
-        if (this.stationKind === 'homestead' && e.kind === 'mat' && isCurio(e.id) && !shelfBlock(g, e.id)) return (setOnShelf(g, e.id), this.hideTip());
-        if (this.stationKind === 'homestead' && e.kind === 'mat' && storeRoom(g, e.id) > 0) return (storeMat(g, e.id), this.hideTip());
+        if (this.stationKind === 'homestead' && e.kind === 'mat' && isCurio(e.id) && !shelfBlock(g, e.id)) return (act(g, 'setOnShelf', e.id), this.hideTip());
+        if (this.stationKind === 'homestead' && e.kind === 'mat' && storeRoom(g, e.id) > 0) return (act(g, 'storeMat', e.id), this.hideTip());
         if (this.stationKind === 'runestone' && e.kind === 'item') return (this.enchant.select(i), this.hideTip());
         if (e.kind === 'item') g.equip(i);
         else if (MAT[e.id].heal || MAT[e.id].buff || MAT[e.id].edge || MAT[e.id].mend) g.useConsumable(i);
@@ -802,9 +795,9 @@ export class UI {
         if (e.kind === 'mat' && MAT[e.id].edge) opts.push(['Hone weapon', () => g.useConsumable(i)]);
         if (e.kind === 'mat' && MAT[e.id].mend) opts.push(['Mend gear', () => g.useConsumable(i)]);
         if (g.nearStation('vault', 4.5)) opts.push(['Store in Vault', () => g.stashDeposit(i)]);
-        if (e.kind === 'mat' && isCurio(e.id) && nearCroft(g) && !shelfBlock(g, e.id)) opts.push(['Set on the curio shelf', () => setOnShelf(g, e.id)]);
-        if (e.kind === 'mat' && nearCroft(g) && storeRoom(g, e.id) > 0) opts.push(['Store in storehouse', () => storeMat(g, e.id)]);
-        if (e.kind === 'mat' && isCurio(e.id) && nearCollector(g)) opts.push([`Sell to the collector (${collectorPrice(e.id)}g)`, () => sellToCollector(g, e.id, 1)]);
+        if (e.kind === 'mat' && isCurio(e.id) && nearCroft(g) && !shelfBlock(g, e.id)) opts.push(['Set on the curio shelf', () => act(g, 'setOnShelf', e.id)]);
+        if (e.kind === 'mat' && nearCroft(g) && storeRoom(g, e.id) > 0) opts.push(['Store in storehouse', () => act(g, 'storeMat', e.id)]);
+        if (e.kind === 'mat' && isCurio(e.id) && nearCollector(g)) opts.push([`Sell to the collector (${collectorPrice(e.id)}g)`, () => act(g, 'sellToCollector', e.id, 1)]);
         if (g.nearStation('vendor', 3.5)) {
           if (e.kind === 'item') opts.push([`Sell to vendor (${vendorPrice(e.item)}g)`, () => g.sellToVendor(i)]);
           else {
@@ -837,8 +830,7 @@ export class UI {
     this.modal(`<h2 class="title">Destroy?</h2><p>Permanently destroy <b>${escapeHtml(name)}</b>?</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="danger" data-yes>Destroy</button></div>`, (m, close) => {
       ($('[data-no]', m) as HTMLElement).onclick = close;
       ($('[data-yes]', m) as HTMLElement).onclick = () => {
-        this.g.p.inv[i] = null;
-        this.g.emit('inv');
+        act(this.g, 'destroySlot', i);
         close();
       };
     });
@@ -861,9 +853,7 @@ export class UI {
           if (!Number.isFinite(raw) || raw <= 0) return this.toast('Enter a valid price', '#ff8080');
           const price = Math.max(1, Math.round(raw));
           if (this.g.p.inv[i] !== e) return close();
-          this.g.p.inv[i] = null;
-          listItem(this.g.s.market, this.g.now, 'player', this.g.p.name, it, price);
-          this.g.emit('inv');
+          act(this.g, 'listGear', i, price);
           this.toast(`Listed for ${fmtGold(price)}`);
           close();
         };
@@ -934,7 +924,7 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-attune]').forEach(
       (b) =>
         (b.onclick = () => {
-          if (pickAttunement(g, st.weapon, b.dataset.attune!) === 'ok') g.toast('Attunement chosen.', '#c9a0ff');
+          if (act(g, 'pickAttunement', st.weapon, b.dataset.attune!) === 'ok') g.toast('Attunement chosen.', '#c9a0ff');
           this.hideTip();
           this.renderChar();
         }),
@@ -942,7 +932,7 @@ export class UI {
     const rb = el.querySelector<HTMLElement>('[data-attune-reset]');
     if (rb)
       rb.onclick = () => {
-        if (!resetAttunements(g, st.weapon)) g.toast('Not enough gold.', '#ff8080');
+        if (!act(g, 'resetAttunements', st.weapon)) g.toast('Not enough gold.', '#ff8080');
         else g.toast('Attunements cleared.', '#c9a0ff');
         this.renderChar();
       };
@@ -950,7 +940,7 @@ export class UI {
       (b) =>
         (b.onclick = () => {
           const [grp, id] = b.dataset.gattune!.split(':');
-          if (pickGatherAttunement(g, grp as GatherGroup, id) === 'ok') g.toast('Attunement chosen.', '#9fe0a0');
+          if (act(g, 'pickGatherAttunement', grp as GatherGroup, id) === 'ok') g.toast('Attunement chosen.', '#9fe0a0');
           this.hideTip();
           this.renderChar();
         }),
@@ -958,7 +948,7 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-gattune-reset]').forEach(
       (b) =>
         (b.onclick = () => {
-          if (!resetGatherAttunements(g, b.dataset.gattuneReset as GatherGroup)) g.toast('Not enough gold.', '#ff8080');
+          if (!act(g, 'resetGatherAttunements', b.dataset.gattuneReset as GatherGroup)) g.toast('Not enough gold.', '#ff8080');
           else g.toast('Attunements cleared.', '#9fe0a0');
           this.renderChar();
         }),
@@ -1239,13 +1229,13 @@ export class UI {
       <p class="dim fs-xs">Missing materials? Gather them yourself, or buy them from other adventurers at the Trading Post. Materials in your Vault are used too while you are in town.</p>`,
     );
     el.querySelectorAll<HTMLElement>('[data-c]').forEach((b) => (b.onclick = () => (g.craftStart(b.dataset.c!, +b.dataset.n!), (this.dirty.station = true))));
-    if (st === 'yard') bindWorks(el, (id, n) => (deliverBlocks(g, id, n), (this.dirty.station = true)));
+    if (st === 'yard') bindWorks(el, (id, n) => (act(g, 'deliverBlocks', id, n), (this.dirty.station = true)));
     el.querySelectorAll<HTMLElement>('[data-rc]').forEach((b) => {
       const w = b.dataset.rc!;
       b.onclick = () => (g.recarveTalisman(w === 'ring' || w === 'amulet' ? w : +w, b.dataset.rt!), (this.dirty.station = true));
     });
     const stop = $('#stopc', el);
-    if (stop) stop.onclick = () => ((g.action = null), (this.dirty.station = true));
+    if (stop) stop.onclick = () => (g.stopAction(), (this.dirty.station = true));
   }
 
   private renderVendor() {
@@ -1263,14 +1253,10 @@ export class UI {
        <div class="row" style="margin-top:10px"><button id="repairall"${rcost > 0 && g.p.gold >= rcost ? '' : ' disabled'}>Repair all${rcost > 0 ? ` (${fmtGold(rcost)})` : ''}</button><span class="dim fs-xs">${rcost > 0 ? `${rItems.length} worn item${rItems.length > 1 ? 's' : ''}. Broken gear gives no stats.` : 'Your gear is in good shape.'}</span></div>`,
     );
     const rb = $('#repairall', el) as HTMLElement | null;
-    if (rb) rb.onclick = () => playerRepairAll(g);
+    if (rb) rb.onclick = () => act(g, 'playerRepairAll');
     el.querySelectorAll<HTMLElement>('[data-b]').forEach((b) => (b.onclick = () => g.buyFromVendor(b.dataset.b!, +b.dataset.n!)));
-    el.querySelectorAll<HTMLElement>('[data-coll]').forEach((b) => (b.onclick = () => sellToCollector(g, b.dataset.coll!, b.dataset.n ? +b.dataset.n : Infinity)));
-    ($('#selljunk', el) as HTMLElement).onclick = () => {
-      g.p.inv.forEach((e, i) => {
-        if (e && e.kind === 'item' && e.item.rarity === 0) g.sellToVendor(i);
-      });
-    };
+    el.querySelectorAll<HTMLElement>('[data-coll]').forEach((b) => (b.onclick = () => act(g, 'sellToCollector', b.dataset.coll!, b.dataset.n ? +b.dataset.n : Infinity)));
+    ($('#selljunk', el) as HTMLElement).onclick = () => act(g, 'sellCommonGear');
   }
 
   /** Gathering 2: the curio collector at the town's General Goods, buying the curios in the bags (lore.ts). */
@@ -1531,14 +1517,14 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-title]').forEach(
       (b) =>
         (b.onclick = () => {
-          setPlayerTitle(g, b.dataset.title!);
+          act(g, 'setPlayerTitle', b.dataset.title!);
           this.dirty.station = true;
         }),
     );
     el.querySelectorAll<HTMLElement>('[data-gsp]').forEach(
       (b) =>
         (b.onclick = () => {
-          const r = sponsorGathering(g, b.dataset.gsp!);
+          const r = act(g, 'sponsorGathering', b.dataset.gsp!);
           if (!r.ok) g.toast(r.msg, '#ff8080');
           this.hideTip();
           this.dirty.station = true;
@@ -1547,7 +1533,7 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-gg]').forEach(
       (b) =>
         (b.onclick = () => {
-          const r = playerGive(g, b.dataset.gg!);
+          const r = act(g, 'playerGive', b.dataset.gg!);
           if (!r.ok) g.toast(r.msg, '#ff8080');
           this.hideTip();
           this.dirty.station = true;
@@ -1556,7 +1542,7 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-gd]').forEach(
       (b) =>
         (b.onclick = () => {
-          const r = grandDeliver(g, b.dataset.gd!);
+          const r = act(g, 'grandDeliver', b.dataset.gd!);
           if (r === 'missing') g.toast('You carry none of that.', '#ff8080');
           else if (r === 'none') g.toast('That part of the order is closed.', '#cccccc');
           this.hideTip();
@@ -1566,7 +1552,7 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-gco]').forEach(
       (b) =>
         (b.onclick = () => {
-          const r = playerGearHandIn(g, +b.dataset.gco!);
+          const r = act(g, 'playerGearHandIn', +b.dataset.gco!);
           if (r === 'missing') g.toast('Nothing in your bags meets that order.', '#ff8080');
           else if (r === 'gone') g.toast('That order has already been filled.', '#cccccc');
           this.hideTip();
@@ -1576,7 +1562,7 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-ct]').forEach(
       (b) =>
         (b.onclick = () => {
-          const r = playerHandIn(g, +b.dataset.ct!);
+          const r = act(g, 'playerHandIn', +b.dataset.ct!);
           if (r === 'missing') g.toast('You do not carry enough.', '#ff8080');
           else if (r === 'gone') g.toast('That notice has already come down.', '#cccccc');
           this.hideTip();
@@ -1611,8 +1597,8 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-mt]').forEach((b) => (b.onclick = () => ((mk.tab = b.dataset.mt as any), this.renderMarket())));
     const claim = $('#claim', el);
     if (claim) claim.onclick = () => this.claimMailbox();
-    el.querySelectorAll<HTMLElement>('[data-cancel]').forEach((b) => (b.onclick = () => (cancelOrder(m, g.settlement, +b.dataset.cancel!), this.renderMarket())));
-    el.querySelectorAll<HTMLElement>('[data-delist]').forEach((b) => (b.onclick = () => (delistItem(m, g.settlement, +b.dataset.delist!), this.renderMarket())));
+    el.querySelectorAll<HTMLElement>('[data-cancel]').forEach((b) => (b.onclick = () => (act(g, 'cancelMyOrder', +b.dataset.cancel!), this.renderMarket())));
+    el.querySelectorAll<HTMLElement>('[data-delist]').forEach((b) => (b.onclick = () => (act(g, 'delistMine', +b.dataset.delist!), this.renderMarket())));
     el.querySelectorAll<HTMLElement>('[data-mat]').forEach((b) => (b.onclick = () => ((mk.mat = b.dataset.mat!), (mk.buyP = 0), (mk.sellP = 0), this.renderMarket())));
     el.querySelectorAll<HTMLElement>('[data-slot]').forEach((b) => (b.onclick = () => ((mk.slot = b.dataset.slot as any), this.renderMarket())));
     el.querySelectorAll<HTMLElement>('[data-buyl]').forEach(
@@ -1622,8 +1608,7 @@ export class UI {
           if (!l) return;
           if (g.p.gold < l.price) return this.toast('Not enough gold', '#ff8080');
           if (g.freeSlots() < 1) return this.toast('Your bags are full!', '#ff8080');
-          g.p.gold -= l.price;
-          buyListing(m, g.settlement, l.id, 'player');
+          act(g, 'buyGearListing', l.id);
           this.toast(`Bought ${l.item.name}`, itemColor(l.item));
           this.hideTip();
           this.renderMarket();
@@ -1634,18 +1619,7 @@ export class UI {
   }
 
   private claimMailbox() {
-    const g = this.g;
-    const mb = g.s.market.mailbox;
-    if (mb.gold > 0) {
-      g.credit('player', mb.gold, 'mailbox');
-      mb.gold = 0;
-    }
-    for (const [id, q] of Object.entries(mb.mats)) {
-      delete mb.mats[id];
-      g.giveMat('player', id, q); // anything that doesn't fit goes back to the mailbox
-    }
-    const items = mb.items.splice(0);
-    for (const it of items) g.giveItem('player', it);
+    act(this.g, 'claimMailbox');
     this.renderMarket();
   }
 
@@ -1711,7 +1685,6 @@ export class UI {
 
   private bindTrade(el: HTMLElement) {
     const g = this.g;
-    const m = g.s.market;
     const mk = this.mk;
     const id = mk.mat;
     const chart = $<HTMLCanvasElement>('#chart', el);
@@ -1749,8 +1722,7 @@ export class UI {
       if (!valid(bq.value, true) || !valid(bp.value)) return this.toast('Enter a valid quantity and price', '#ff8080');
       const cost = mk.buyQ * mk.buyP;
       if (g.p.gold < cost) return this.toast('Not enough gold', '#ff8080');
-      g.p.gold -= cost;
-      const f = placeOrder(m, g.settlement, g.now, 'player', 'buy', id, mk.buyP, mk.buyQ);
+      const f = act(g, 'marketBuy', id, mk.buyP, mk.buyQ);
       this.toast(f === mk.buyQ ? `Bought ${f} ${MAT[id].name}` : f ? `Bought ${f}, ${mk.buyQ - f} on order` : `Buy order placed`, '#7dff9a');
       this.renderMarket();
     };
@@ -1759,11 +1731,8 @@ export class UI {
       if (!valid(sq.value, true) || !valid(sp.value)) return this.toast('Enter a valid quantity and price', '#ff8080');
       const q = Math.min(mk.sellQ, countMat(g.p.inv, id));
       if (q <= 0) return;
-      removeMat(g.p.inv, id, q);
-      const f = placeOrder(m, g.settlement, g.now, 'player', 'sell', id, mk.sellP, q);
+      const f = act(g, 'marketSell', id, mk.sellP, q)?.[0] ?? 0;
       this.toast(f === q ? `Sold ${f} ${MAT[id].name}` : f ? `Sold ${f}, ${q - f} listed` : `Sell order placed`, '#ffd700');
-      g.emit('inv');
-      g.checkGoals();
       this.renderMarket();
     };
   }
@@ -1879,7 +1848,7 @@ export class UI {
           const a = g.sim.byId(row.dataset.ally!);
           if (!b || !a) return;
           b.onclick = () => {
-            const ans = inviteAlly(g, a, 1);
+            const ans = act(g, 'inviteAlly', a.id, 1);
             const span = document.createElement('span');
             span.style.color = ans.ok ? '#7dffb0' : '#ff9f6f';
             span.textContent = ans.ok ? 'Coming' : ans.why === 'full' ? 'Party full' : 'Declined';
@@ -1900,7 +1869,7 @@ export class UI {
           (b) =>
             (b.onclick = () => {
               close();
-              beginDelve(g, +b.dataset.depth!, pick || undefined);
+              act(g, 'beginDelve', +b.dataset.depth!, pick || undefined);
             }),
         );
       },

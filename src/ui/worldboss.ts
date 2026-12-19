@@ -9,8 +9,9 @@ const dirTo = (fx: number, fy: number, tx: number, ty: number) => DIRS[Math.roun
 
 /** Top-centre banner: the live boss (HP, where, time left) or a short warning before one wakes. */
 export function updateWorldBossHud(g: Game, el: HTMLElement, rift: HTMLElement) {
-  const wb = activeWorldBoss(g);
-  const nx = wb ? null : nextWorldBoss(g);
+  // a chunked realm (Realm 2.0) runs no world bosses yet (game.ts update): no countdown to one that never comes
+  const wb = g.chunked ? null : activeWorldBoss(g);
+  const nx = wb || g.chunked ? null : nextWorldBoss(g);
   if (!wb && (!nx || nx.at - g.now > WB_WARN)) {
     el.style.display = 'none';
     return;

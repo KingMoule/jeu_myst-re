@@ -18,10 +18,14 @@
 // S2.2: intents (`intent`: walk, attack, gather, loot, use a site, abilities, consumables), validated here (range,
 // ownership; the Game keeps its own cooldowns and level checks), and the acting player's events gathered for their
 // view (`takeEvents`); the view itself (wire.ts `ViewEncoder`) and the sockets live in `server/realmws.ts`.
+// S2.3: the panels' ops (`op`: craft, trade, equip, stash, market... src/game/ops.ts), checked and run on the realm's
+// Game; the realm's GameState the panels show (`mirror`: season, world boss, market, contracts, the explored mask); a
+// name chosen at first join (unique in the realm: `realms/<id>/names`); the explored mask saved with the character.
 // Not yet (S3): several players at once.
 import { performance } from 'node:perf_hooks';
 import { Game, type ChatMsg } from '../src/game/game';
-import { FORWARD_EVENTS, VIEW_R, type Intent } from '../src/game/realm/wire';
+import { FORWARD_EVENTS, VIEW_R, checkName, type Intent } from '../src/game/realm/wire';
+import { OPS, opArgs, opAt, opSame, type OpDef } from '../src/game/ops';
 import { MAT } from '../src/data/items';
 import { RealmPlan } from '../src/game/realm/plan';
 import { BigWorld, realm2Realm } from '../src/game/realm/bigworld';
@@ -38,6 +42,8 @@ import { DataFormatError, type Storage } from './storage';
 export const REALM_DOC_VERSION = 1;
 /** A player document's format (`realms/<id>/players/<pid>`). */
 export const PLAYER_DOC_VERSION = 1;
+/** The realm's names document (`realms/<id>/names`): every character's name, for uniqueness. */
+export const NAMES_DOC_VERSION = 1;
 /** Ticks a second of the realm's fixed step. */
 export const REALM_HZ = 20;
 /** Path work a tick may spend (planning and refining players' walks); the rest waits for the next tick. */
@@ -88,6 +94,21 @@ export interface PlayerDoc {
   /** The character (position included, `x`, `y`), in the GameState's `SAVE_VERSION`. */
   character: PlayerState;
   saveVersion: number;
+  /** S2.3: the character's world-map memory (GameState.realm2.explored, base64; optional: none yet). */
+  explored?: string;
+}
+
+/** S2.3: a join that needs a name first (a new character), or whose name cannot be taken. */
+export class NameError extends Error {
+  constructor(readonly why: 'name' | 'short' | 'chars' | 'taken') {
+    super(`name: ${why}`);
+  }
+}
+
+/** S2.3: an op's answer: null when done, else a refusal code (and the game's words for it, if any). */
+export interface OpAnswer {
+  err: string | null;
+  msg?: string;
 }
 
 /** A player in the realm. TODO(S3): a context per player (path, target, action, cooldowns), not `Game.p`'s. */
@@ -95,6 +116,8 @@ interface PlayerCtx {
   id: string;
   character: PlayerState;
   joinedAt: number;
+  /** The explored mask (GameState.realm2.explored) while they are out of the Game. */
+  explored?: string;
 }
 
 /** A queued walk: planned on the first slice of budget, refined piece by piece after. */
@@ -160,6 +183,8 @@ export interface RealmStatus {
   paths: { queued: number; planned: number; pieces: number; deferred: number };
   /** S2.2: intents taken and refused since boot. */
   intents: { ok: number; refused: number };
+  /** S2.3: ops taken and refused since boot. */
+  ops: { ok: number; refused: number };
 }
 
 const DOC_SEGMENT = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -212,7 +237,9 @@ export function migratePlayerDoc(raw: unknown): PlayerDoc {
   }
   // the character alone through save.ts's migrations (they fill and repair a whole GameState; the rest is dropped)
   const s = migrate({ version: Number(doc.saveVersion) || SAVE_VERSION, seed: 0, time: 0, player: doc.character });
-  return { v, id: String(doc.id ?? ''), character: s.player, saveVersion: SAVE_VERSION };
+  const out: PlayerDoc = { v, id: String(doc.id ?? ''), character: s.player, saveVersion: SAVE_VERSION };
+  if (typeof doc.explored === 'string' && doc.explored.length <= 4096) out.explored = doc.explored;
+  return out;
 }
 
 export class RealmHost {
@@ -253,6 +280,12 @@ export class RealmHost {
   private readonly sendDurations = new Float64Array(TICK_WINDOW);
   private sendCount = 0;
   private readonly intents = { ok: 0, refused: 0 };
+  /** S2.3: ops taken and refused since boot. */
+  private readonly opsCount = { ok: 0, refused: 0 };
+  /** S2.3: toasts the Game said (an op that changed nothing but said why is `said`, not `refused`). */
+  private toasts = 0;
+  /** S2.3: every character's name in the realm, lowercased, to its player id. */
+  private names = new Map<string, string>();
   private aborted = false;
   private booting: Promise<void> | null = null;
   private closing: Promise<void> | null = null;
@@ -292,6 +325,8 @@ export class RealmHost {
       if (doc && (doc.seed !== this.config.seed >>> 0 || doc.genVersion !== this.config.genVersion))
         throw new DataFormatError(`the realm '${this.id}' was made on seed ${doc.seed} gen ${doc.genVersion}, not ${this.config.seed} gen ${this.config.genVersion}`);
       log(doc ? `realm ${this.id}: loading (saved rev ${read!.rev})` : `realm ${this.id}: new realm on seed ${this.config.seed}`);
+      const names = await storage.readDoc<{ v?: number; names?: Record<string, unknown> }>(`realms/${this.id}/names`);
+      for (const [k, v] of Object.entries(names?.doc?.names ?? {})) if (typeof v === 'string') this.names.set(k, v);
 
       const cfg = this.config;
       const tp = performance.now();
@@ -363,6 +398,7 @@ export class RealmHost {
     keeper.y = world.startAt.y;
     const s = doc && Object.keys(doc.world).length ? migrate({ ...doc.world, player: keeper }) : newGame('Keeper', this.config.seed);
     s.player = keeper;
+    delete s.realm2; // the explored mask is the character's (their own document)
     // the realm's timers by index are re-made from `timers` as camps wake (indices are per session)
     delete s.camps;
     memoryOnly(s);
@@ -385,16 +421,29 @@ export class RealmHost {
    * A player comes in: their saved character (or a new one at the start hub) becomes the acting player. S2 has one
    * at a time: another player is refused until they leave. TODO(S3): a player id maps to its own context.
    */
-  async join(pid: string, name = 'Wayfarer'): Promise<PlayerState> {
+  async join(pid: string, name?: string): Promise<PlayerState> {
     if (!DOC_SEGMENT.test(pid)) throw new Error('bad player id');
     if (this.state !== 'running') throw new Error(`the realm is ${this.state}`);
     if (this.acting === pid) return this.game.p;
     if (this.acting) throw new Error('one player at a time until S3');
     const read = await this.o.storage.readDoc(`realms/${this.id}/players/${pid}`);
     let ch: PlayerState;
-    if (read) ch = migratePlayerDoc(read.doc).character;
-    else {
-      ch = newGame(name).player;
+    let explored: string | undefined;
+    if (read) {
+      const d = migratePlayerDoc(read.doc);
+      ch = d.character;
+      explored = d.explored;
+    } else {
+      // S2.3: a new character needs a name, valid and not taken by another player of the realm
+      if (name === undefined) throw new NameError('name');
+      const c = checkName(name);
+      if ('why' in c) throw new NameError(c.why);
+      const owner = this.names.get(c.name.toLowerCase());
+      if (owner && owner !== pid) throw new NameError('taken');
+      if (this.acting) throw new Error('one player at a time until S3');
+      this.names.set(c.name.toLowerCase(), pid);
+      await this.o.storage.writeDoc(`realms/${this.id}/names`, { v: NAMES_DOC_VERSION, names: Object.fromEntries(this.names) });
+      ch = newGame(c.name).player;
       ch.x = this.world.startAt.x;
       ch.y = this.world.startAt.y;
     }
@@ -403,16 +452,24 @@ export class RealmHost {
       ch.x = this.world.startAt.x;
       ch.y = this.world.startAt.y;
     }
-    this.players.set(pid, { id: pid, character: ch, joinedAt: this.now() });
+    this.players.set(pid, { id: pid, character: ch, joinedAt: this.now(), explored });
     this.acting = pid;
-    this.swapPlayer(ch);
+    this.swapPlayer(ch, explored);
     return ch;
+  }
+
+  /** Whether a player already has a character here (a new one is asked for a name first). */
+  async hasCharacter(pid: string): Promise<boolean> {
+    if (!DOC_SEGMENT.test(pid)) return false;
+    if (this.players.has(pid)) return true;
+    return !!(await this.o.storage.readDoc(`realms/${this.id}/players/${pid}`));
   }
 
   /** A player leaves: their character is saved, the keeper stands in (nothing stays awake). */
   async leave(pid: string): Promise<void> {
     const ctx = this.players.get(pid);
     if (!ctx) return;
+    if (this.acting === pid) ctx.explored = this.game.s.realm2?.explored;
     await this.savePlayer(ctx);
     this.players.delete(pid);
     if (this.acting === pid) {
@@ -424,9 +481,12 @@ export class RealmHost {
   }
 
   /** The Game's acting character becomes `ch` (S2: its runtime state, path, action and targets, starts afresh). */
-  private swapPlayer(ch: PlayerState) {
+  private swapPlayer(ch: PlayerState, explored?: string) {
     const g = this.game;
     g.s.player = ch;
+    // the character's own map memory (the keeper has none)
+    if (explored) g.s.realm2 = { explored };
+    else delete g.s.realm2;
     g.path = [];
     g.action = null;
     g.keys = { x: 0, y: 0 };
@@ -449,6 +509,7 @@ export class RealmHost {
     for (const name of FORWARD_EVENTS) g.on(name, (...a: unknown[]) => push(['e', name, ...a.map((v) => (v === undefined ? 0 : v))]));
     for (const name of ['inv', 'equip', 'levelup', 'gold', 'xp', 'death'] as const) g.on(name, () => this.touches++);
     g.on('chat', (m: ChatMsg) => push(['c', m.from, m.text, m.kind, m.color ?? 0]));
+    g.on('toast', () => this.toasts++);
     // the station opened (by its door tile) or closed
     g.on('station', (st: { x: number; y: number } | null) => push(st ? ['o', st.x, st.y] : ['o']));
   }
@@ -465,6 +526,68 @@ export class RealmHost {
   siteState(): Record<string, unknown> {
     const s = this.game.s;
     return { plan: this.big.plan.state(), camps: s.camps ?? null, ruins: s.ruins ?? null, places: s.places ?? null, works: s.works ?? null };
+  }
+
+  /**
+   * S2.3: the realm's GameState a view mirrors where the panels show it (sent when it changes, about once a second):
+   * the season, the world boss, the market (book, listings, mailbox, history), the contracts board, the rift, the
+   * character's explored mask. TODO(S3): the mailbox and the mask per player.
+   */
+  mirrorState(): Record<string, unknown> {
+    const s = this.game.s;
+    return { season: s.season ?? null, worldBoss: s.worldBoss ?? null, market: s.market, contracts: s.contracts, rift: s.rift, realm2: s.realm2 ?? null };
+  }
+
+  /** The last chat lines (a snapshot gives them to a view that joins). */
+  chatTail(n = 40): unknown[] {
+    return this.game.chat.slice(-n).map((m) => [m.t, m.from, m.text, m.kind, m.color ?? 0]);
+  }
+
+  /**
+   * S2.3: a player's op (src/game/ops.ts): the acting player's only; its arguments checked for shape and against the
+   * character (slots in range, holding what the client saw), where the player stands, then run on the realm's Game
+   * with the Game's own checks (gold, levels, recipes, stations). The answer: null when it did something, else why.
+   */
+  op(pid: string, name: unknown, args: unknown, x?: unknown): OpAnswer {
+    const r = this.runOp(pid, name, args, x);
+    if (r.err) this.opsCount.refused++;
+    else this.opsCount.ok++;
+    return r;
+  }
+
+  private runOp(pid: string, name: unknown, raw: unknown, x: unknown): OpAnswer {
+    if (pid !== this.acting || this.state !== 'running') return { err: 'not_in' };
+    if (typeof name !== 'string' || !Object.prototype.hasOwnProperty.call(OPS, name)) return { err: 'bad' };
+    const def = (OPS as Record<string, OpDef>)[name];
+    if (def.solo) return { err: 'solo' };
+    const g = this.game;
+    const args = opArgs(def, raw, g);
+    if (!args) return { err: 'bad' };
+    if (!opSame(def, args, x, g)) return { err: 'moved' };
+    if (!opAt(def, g)) return { err: 'range' };
+    const before = JSON.stringify(g.p);
+    const action = g.action;
+    const toasts = this.toasts;
+    const touches = this.touches;
+    let ret: unknown;
+    try {
+      ret = def.run(g, ...args);
+    } catch (e) {
+      this.o.log(`error: realm op ${name}: ${(e as Error)?.message ?? e}`);
+      this.o.onError?.(e);
+      this.touches++;
+      return { err: 'bad' };
+    }
+    // whatever it did, the character's patch goes out with the next send
+    this.touches++;
+    if (def.ok) {
+      const why = def.ok(ret);
+      if (why) return { err: why === 'said' && this.toasts === toasts && !def.msg?.(ret) ? 'refused' : why, msg: def.msg?.(ret) };
+      return { err: null };
+    }
+    // no answer to read: it did something if the character, the action or the game's own events changed
+    if (g.action !== action || this.touches !== touches + 1 || JSON.stringify(g.p) !== before) return { err: null };
+    return { err: this.toasts !== toasts ? 'said' : 'refused' };
   }
 
   /**
@@ -660,6 +783,7 @@ export class RealmHost {
     const world = JSON.parse(saveJson(g.s)) as Record<string, unknown>;
     delete world.player;
     delete world.camps;
+    delete world.realm2; // the character's own (their document)
     return {
       v: REALM_DOC_VERSION,
       id: this.id,
@@ -672,9 +796,16 @@ export class RealmHost {
     };
   }
 
-  private async savePlayer(ctx: PlayerCtx) {
+  /** A player's document of right now (the acting player's explored mask from the Game). */
+  private playerDoc(ctx: PlayerCtx): PlayerDoc {
+    if (this.acting === ctx.id) ctx.explored = this.game.s.realm2?.explored;
     const doc: PlayerDoc = { v: PLAYER_DOC_VERSION, id: ctx.id, character: JSON.parse(JSON.stringify(ctx.character)), saveVersion: SAVE_VERSION };
-    await this.o.storage.writeDoc(`realms/${this.id}/players/${ctx.id}`, doc);
+    if (ctx.explored) doc.explored = ctx.explored;
+    return doc;
+  }
+
+  private async savePlayer(ctx: PlayerCtx) {
+    await this.o.storage.writeDoc(`realms/${this.id}/players/${ctx.id}`, this.playerDoc(ctx));
   }
 
   /** Saves the realm and its players now (one save at a time: a second call waits for the first, then saves). */
@@ -686,7 +817,7 @@ export class RealmHost {
       try {
         // serialised in one turn (a consistent snapshot), written after
         const realm = this.realmDoc();
-        const players = [...this.players.values()].map((c) => ({ c, doc: { v: PLAYER_DOC_VERSION, id: c.id, character: JSON.parse(JSON.stringify(c.character)), saveVersion: SAVE_VERSION } }));
+        const players = [...this.players.values()].map((c) => ({ c, doc: this.playerDoc(c) }));
         await this.o.storage.writeDoc(`realms/${this.id}/state`, realm);
         for (const p of players) await this.o.storage.writeDoc(`realms/${this.id}/players/${p.c.id}`, p.doc);
         this.saves.count++;
@@ -765,6 +896,7 @@ export class RealmHost {
       saves: { count: this.saves.count, lastAgoS: this.saves.lastAt ? Math.max(0, Math.floor((t - this.saves.lastAt) / 1000)) : null, lastMs: Math.round(this.saves.lastMs), failures: this.saves.failures },
       paths: { queued: this.jobs.length, ...this.paths },
       intents: { ...this.intents },
+      ops: { ...this.opsCount },
     };
   }
 }

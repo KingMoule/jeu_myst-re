@@ -314,9 +314,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     site, ability, consumable, stop; 20/s), nearby state at 10 Hz (`wire.ts`: monsters in 1/16 tiles with behaviour
     state, loot, events, sites, node charges; keyframes every 5 s; ~9 kB/s in a dense area), the client's view
     (`?realm=server`: world from the seed, monsters 100 ms behind, own walk predicted), `scripts/realmshot.mjs`.
-  - [ ] S2.3: the rest of the UI through the server (`op` intents: craft, buy, sell, equip, stash, market), the
-    realm's GameState mirrored to the client (season, world-boss banner), live plan changes, client-side path
-    prediction on the click, binary frames only if measurements ask.
+  - [x] v0.190.0 — S2.3 (engine-programmer): the panels through the server (`src/game/ops.ts`: ~60 named ops, the
+    panels' inline mutations moved to `src/game/playerops.ts`; the server checks shapes, slots still holding what the
+    client saw, station range and the Game's own checks, acks with a reason; a burst of duplicates spends once), the
+    client's adapter (`remoteOp`, Game methods replaced on the instance, a "Sending…" mark, refusal toasts, a guard
+    that puts back local changes), the realm's GameState mirrored (`gs`: season, world boss, market, contracts, rift,
+    explored mask; chat backlog), live plan changes (`applyPlan`, terrain redrawn), a click's walk predicted, a unique
+    name at first join, the explored mask saved with the character.
+  - [ ] S2.4: the rest of the panels as ops (homestead, guild, party: their local changes are only put back today); a
+    vendor station in the realm's hubs (world-builder: vendor ops answer `range` there); the market's history as a
+    window in the mirror once R2's adventurers trade; binary frames only if measurements ask.
 - [ ] Home server S3: the shared realm (several players in `Game`, interest management, critics on what players see).
   (spec: docs/design/server-s3.md; panel 2026-12-19: sim 4, editor 4, newcomer 3 REWORK → must-haves folded in.)
   S3.1a-S3.5 run on the solo map in tests (can start now, never the same night as an R2 ticket on the same files);

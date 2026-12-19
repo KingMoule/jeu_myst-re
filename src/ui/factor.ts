@@ -1,7 +1,8 @@
+import { act } from '../game/ops';
 import { escapeHtml, fmtGold } from '../core/util';
 import { MAT } from '../data/items';
 import { FACTOR_SAYS } from '../data/outpost';
-import { factorBuy, factorPurse, factorQuotes, factorSell, PURSE_CAP, type Quote } from '../game/factor';
+import { factorPurse, factorQuotes, PURSE_CAP, type Quote } from '../game/factor';
 import type { Game } from '../game/game';
 
 /**
@@ -38,6 +39,6 @@ export function factorHtml(g: Game): string {
 }
 
 export function bindFactor(el: HTMLElement, g: Game, refresh: () => void) {
-  el.querySelectorAll<HTMLElement>('[data-fb]').forEach((b) => (b.onclick = () => (factorBuy(g, b.dataset.fb!, +b.dataset.n!), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-fs]').forEach((b) => (b.onclick = () => (factorSell(g, b.dataset.fs!, +b.dataset.n!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-fb]').forEach((b) => (b.onclick = () => (act(g, 'factorBuy', b.dataset.fb!, +b.dataset.n!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-fs]').forEach((b) => (b.onclick = () => (act(g, 'factorSell', b.dataset.fs!, +b.dataset.n!), refresh())));
 }

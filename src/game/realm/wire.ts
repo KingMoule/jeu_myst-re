@@ -4,13 +4,18 @@
 // Up (intents only, never state; the server validates each and runs it through the same `Game` methods the UI calls):
 //   hello { proto, build }  walk { x, y }  atk { id }  gather { x, y }  loot { id }  use { x, y }  ab { i }
 //   item { slot }  quaff  eat  stop  ping { t }  resync
+//   S2.3: hello { proto, build, name? } (a new character's name)   op { o, a, x? } (a panel's op, src/game/ops.ts: its
+//   name, its arguments, what the bag and vault slots it names held on the client)
 // Down:
 //   welcome { proto, build, realm: { id, seed, genVersion }, pid, hz, sendHz, time }   bye { reason }
 //   snap { k, time, me, ents, loot, w, n }       on join and after a resync: the whole view, `me.full` the character
 //   d { k, time, key?, me?, add?, u?, kf?, del?, la?, lu?, ld?, ev?, w?, n? }   at SEND_HZ; `key: 1` every KEY_EVERY
 //                                                 sends: `kf` (every known monster's absolute position and health)
 //                                                 and the whole loot set again (the client drops what is not in them)
-//   ack { s, ok, err? }   pong { t }
+//   ack { s, ok, err?, msg? }   pong { t }
+//   S2.3: `gs` in snap and d (every MIRROR_EVERY sends): the realm's GameState the panels show, by key, as it changes
+//   (season, world boss, market, contracts, rift, the explored mask); `ch` in snap: the last chat lines
+//   [t, from, text, kind, color]; bye { reason: 'name', why } when a new character needs a name (or it was refused)
 // Entities are the monsters within VIEW_R tiles of the player (kept until VIEW_LEAVE): `add` [id, kind, X, Y, hp,
 // maxHp, level, flags, face, look, extra] (X, Y in 1/Q tiles), `u` flat [id - previous id, mask, ...the masked values
 // in order] (a position as its change in 1/Q tiles), `del` [ids], `kf` flat [id, X, Y, hp] on keyframes. `extra`
@@ -40,6 +45,19 @@ export const PATH_MAX = 64;
 export const NODE_EVERY = 5;
 /** The largest message a client may send (bytes). */
 export const MAX_UP = 16 * 1024;
+/** S2.3: sends between looks at the mirrored GameState (1 s at SEND_HZ). */
+export const MIRROR_EVERY = 10;
+/** S2.3: a character's name: 2 to 16 letters, digits, spaces, `-` or `_`, with a letter. */
+export const NAME_MAX = 16;
+
+/** S2.3: a new character's name as the realm takes it (trimmed, spaces folded), or why not. */
+export function checkName(raw: unknown): { name: string } | { why: 'short' | 'chars' } {
+  if (typeof raw !== 'string') return { why: 'short' };
+  const name = raw.trim().replace(/\s+/g, ' ');
+  if (name.length < 2 || name.length > NAME_MAX) return { why: 'short' };
+  if (!/^[A-Za-z0-9_\- ]+$/.test(name) || !/[A-Za-z]/.test(name)) return { why: 'chars' };
+  return { name };
+}
 
 /** `upd` mask bits. */
 export const U_POS = 1;
@@ -55,6 +73,22 @@ export const F_BOSS = 4;
 
 /** Game events forwarded as they are (their arguments are plain values). */
 export const FORWARD_EVENTS = ['toast', 'sfx', 'levelup', 'xp', 'gold', 'hurt', 'death', 'inv', 'equip', 'goals'] as const;
+
+/** S2.3: a panel's op as it comes up (src/game/ops.ts checks its name and arguments). */
+export interface OpMsg {
+  o: string;
+  a: unknown[];
+  x?: Record<string, string>;
+}
+
+/** An op message's shape (name, arguments, what the slots held), or null. */
+export function parseOp(d: unknown): OpMsg | null {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  const o = d as Record<string, unknown>;
+  if (typeof o.o !== 'string' || o.o.length > 40 || !Array.isArray(o.a) || o.a.length > 8) return null;
+  if (o.x !== undefined && (!o.x || typeof o.x !== 'object' || Array.isArray(o.x))) return null;
+  return { o: o.o, a: o.a, x: o.x as Record<string, string> | undefined };
+}
 
 export type Intent =
   | { t: 'walk'; x: number; y: number }
@@ -190,6 +224,12 @@ export interface EncoderOptions {
   keyEvery?: number;
 }
 
+/** S2.3: what else a view mirrors: the realm's GameState by key, the last chat lines (for a snapshot). */
+export interface ViewSources {
+  mirror?: () => Record<string, unknown>;
+  chat?: () => unknown[];
+}
+
 /**
  * One client's view of the realm (server side): the snapshot on join, then a delta per send with what changed in the
  * player's area since the last one. Keeps what it last sent of each thing.
@@ -206,6 +246,7 @@ export class ViewEncoder {
   private pkeys = new Map<string, string>();
   private inv: string[] = [];
   private site = new Map<string, string>();
+  private gsSent = new Map<string, string>();
   private nodeSent = new Map<number, number>();
   private seenFx = new WeakSet<object>();
   private pathRef: unknown = null;
@@ -220,6 +261,7 @@ export class ViewEncoder {
     /** The realm's site state by key (plan state, camps held, ruins, places, works). */
     private readonly sites: () => Record<string, unknown>,
     o: EncoderOptions = {},
+    private readonly more: ViewSources = {},
   ) {
     this.radius = o.radius ?? VIEW_R;
     this.leave = o.leave ?? VIEW_LEAVE;
@@ -238,6 +280,7 @@ export class ViewEncoder {
     this.hot.clear();
     this.pkeys.clear();
     this.site.clear();
+    this.gsSent.clear();
     this.nodeSent.clear();
     this.pathRef = null;
     this.sinceKey = 0;
@@ -252,6 +295,8 @@ export class ViewEncoder {
     const out: Record<string, unknown> = { k: ++this.seq, time: r3(g.now), me, ents: this.entities(false).add ?? [], loot: this.lootDiff(true).la ?? [] };
     out.w = this.siteDiff() ?? {};
     out.n = this.nodeDiff() ?? [];
+    if (this.more.mirror) out.gs = this.mirrorDiff() ?? {};
+    if (this.more.chat) out.ch = this.more.chat();
     return out;
   }
 
@@ -284,6 +329,22 @@ export class ViewEncoder {
       if (w) out.w = w;
       const n = this.nodeDiff();
       if (n) out.n = n;
+    }
+    if (this.more.mirror && this.seq % MIRROR_EVERY === 0) {
+      const gs = this.mirrorDiff();
+      if (gs) out.gs = gs;
+    }
+    return out;
+  }
+
+  /** The mirrored GameState's keys that changed since sent (whole values: they are small, or change seldom). */
+  private mirrorDiff(): Record<string, unknown> | null {
+    let out: Record<string, unknown> | null = null;
+    for (const [k, v] of Object.entries(this.more.mirror!())) {
+      const j = JSON.stringify(v ?? null);
+      if (this.gsSent.get(k) === j) continue;
+      this.gsSent.set(k, j);
+      (out ??= {})[k] = JSON.parse(j);
     }
     return out;
   }

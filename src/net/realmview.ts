@@ -6,12 +6,19 @@
  * between two server positions, and the player's own walk is predicted along the path the server confirmed, then
  * corrected (a gentle pull, or a snap beyond a tile and a half). Clicks, abilities and consumables become intents.
  * No DOM here (the socket is src/net/realmclient.ts), so the tests run it in Node.
+ * S2.3: the panels' ops (src/game/ops.ts) go to the server (`Game.remoteOp`, and the Game methods that are ops replaced
+ * on the instance), pending until acked; a refusal is a toast. The character the game shows is a copy of the server's:
+ * a change made here that the server did not make (a panel mutating it directly) is put back within a second. The
+ * realm's GameState the panels read (market, contracts, season, world boss) is the server's (`gs`), plan changes (a
+ * land woven, a beacon lit) apply to the client's world as they come, and a click's walk starts at once along a path
+ * planned here (predicted) until the server's own path arrives.
  */
 import type { Floater, Fx, Game, GroundLoot, Monster, Projectile } from '../game/game';
 import { MONSTER, type MonsterDef } from '../data/monsters';
 import { RECIPE } from '../data/recipes';
-import type { PlayerState } from '../game/state';
+import type { GameState, PlayerState } from '../game/state';
 import type { InvEntry } from '../data/items';
+import { OPS, REFUSAL, opExpect, type OpDef } from '../game/ops';
 import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, type Intent, type LookWire } from '../game/realm/wire';
 import { ruinAt } from '../game/ruins';
 import { placeAt } from '../game/places';
@@ -27,6 +34,14 @@ export const PULL = 0.25;
 /** Held movement keys send a walk this many tiles ahead, this often (s). */
 const KEY_STEP = 3;
 const KEY_EVERY = 0.2;
+/** S2.3: a click's walk is planned here when its target lies within this many tiles (else the server plans it). */
+export const PREDICT_TILES = 40;
+/** S2.3: a predicted walk waits this long (s) for the server's path before the usual corrections come back. */
+export const PREDICT_WAIT = 1.2;
+/** S2.3: the character shown is compared with the server's this often (s); a difference is put back. */
+export const GUARD_EVERY = 1;
+/** The realm's GameState keys a view mirrors (`gs`). */
+const MIRRORED = ['season', 'worldBoss', 'market', 'contracts', 'rift', 'realm2'] as const;
 
 /** A monster as the view keeps it: the game's shape, plus the last two server positions and their times. */
 export interface ViewMonster extends Monster {
@@ -90,12 +105,22 @@ export class RealmView {
   /** Intent acks: refusals counted by reason. */
   readonly refused: Record<string, number> = {};
   acks = 0;
+  /** S2.3: ops sent and not yet acked, by sequence number: the op's name and when it left (local clock, s). */
+  readonly pending = new Map<number, { o: string; at: number }>();
+  /** S2.3: an op's answer (the binding shows a refusal). */
+  onOpAnswer: ((o: string, ok: boolean, err?: string, msg?: string) => void) | null = null;
+  /** S2.3: the pending count changed (the page's small "sending" mark). */
+  onPending: ((n: number) => void) | null = null;
+  /** S2.3: the realm's GameState the panels show, by key (`gs`). */
+  readonly gs: Record<string, unknown> = {};
+  /** S2.3: the last chat lines a snapshot brought [t, from, text, kind, color]. */
+  chatTail: unknown[][] = [];
   /** The local clock (seconds). */
   clock: () => number = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
   /** Ask the server for a fresh snapshot (the socket's job). */
   resync: (() => void) | null = null;
   /** The binding's hook: something changed that it mirrors (the character, sites). */
-  onChange: ((what: 'player' | 'sites' | 'snap') => void) | null = null;
+  onChange: ((what: 'player' | 'sites' | 'snap' | 'gs') => void) | null = null;
 
   /** One message from the server. */
   apply(m: Msg) {
@@ -112,11 +137,24 @@ export class RealmView {
       case 'd':
         this.delta(m.d);
         break;
-      case 'ack':
+      case 'ack': {
         this.acks++;
         if (m.d && m.d.ok === false) this.refused[m.d.err] = (this.refused[m.d.err] ?? 0) + 1;
+        const p = m.d ? this.pending.get(m.d.s) : undefined;
+        if (p) {
+          this.pending.delete(m.d.s);
+          this.onPending?.(this.pending.size);
+          this.onOpAnswer?.(p.o, m.d.ok !== false, m.d.err, m.d.msg);
+        }
         break;
+      }
     }
+  }
+
+  /** S2.3: an op left (RealmClient.op): pending until its ack. */
+  pend(s: number, o: string) {
+    this.pending.set(s, { o, at: this.clock() });
+    this.onPending?.(this.pending.size);
   }
 
   private stamp(d: { k: number; time: number }) {
@@ -143,6 +181,13 @@ export class RealmView {
     for (const l of d.loot) this.putLoot(l);
     Object.assign(this.sites, d.w);
     this.putNodes(d.n);
+    if (d.gs) Object.assign(this.gs, d.gs);
+    if (d.ch) this.chatTail = d.ch;
+    // a fresh snapshot: whatever was pending went with the old socket (its outcome, if any, is in this state)
+    if (this.pending.size) {
+      this.pending.clear();
+      this.onPending?.(0);
+    }
     this.onChange?.('snap');
   }
 
@@ -176,6 +221,10 @@ export class RealmView {
       this.onChange?.('sites');
     }
     if (d.n) this.putNodes(d.n);
+    if (d.gs) {
+      Object.assign(this.gs, d.gs);
+      this.onChange?.('gs');
+    }
     for (const e of d.ev ?? []) this.onEvent?.(e);
   }
 
@@ -367,22 +416,81 @@ export function clickIntent(g: Game, view: RealmView, wx: number, wy: number): I
   return { t: 'walk', x: tx, y: ty };
 }
 
-/** The socket side a bound game sends its intents through. */
+/** The socket side a bound game sends its intents through (and S2.3's ops: false when the socket is down). */
 export interface IntentSink {
   send(it: Intent): void;
+  op?(o: string, a: unknown[], x?: Record<number, string>): boolean;
+}
+
+/** The character without its hot fields (position, health), as text: what the guard compares. */
+const coreOf = (p: PlayerState) => JSON.stringify({ ...p, x: 0, y: 0, hp: 0 });
+
+/** The client world's realm plan, if it has one (a chunked realm's BigWorld). */
+type PlanHost = {
+  big?: {
+    plan: { state(): { woven: string[]; built: string[]; lit: string[] }; build(w: string): void; setLit(b: string, on: boolean): void };
+    setWoven(r: Iterable<string>): void;
+    store: { syncMask(): boolean };
+  };
+};
+
+/** S2.3: the server's plan state onto the client's world: works built, lands woven, beacons lit. True if it changed. */
+export function applyPlan(world: unknown, st: { woven?: string[]; built?: string[]; lit?: string[] } | null | undefined): boolean {
+  const big = (world as PlanHost).big;
+  if (!big || !st) return false;
+  const cur = big.plan.state();
+  const was = JSON.stringify(cur);
+  for (const w of st.built ?? []) if (!cur.built.includes(w)) big.plan.build(w);
+  for (const b of cur.lit) if (!(st.lit ?? []).includes(b)) big.plan.setLit(b, false);
+  for (const b of st.lit ?? []) if (!cur.lit.includes(b)) big.plan.setLit(b, true);
+  big.setWoven(st.woven ?? cur.woven);
+  big.store.syncMask();
+  return JSON.stringify(big.plan.state()) !== was;
 }
 
 /**
  * Makes `g` a view of the server's realm: its update runs the view (`step`), its clicks, abilities and consumables
  * become intents. The game must be a chunked realm built from the server's seed (`welcome.realm`).
  */
-export function bindGame(g: Game, view: RealmView, sink: IntentSink): { step: (dt: number) => void; stats: () => { corrections: number; snaps: number } } {
-  const stats = { corrections: 0, snaps: 0 };
+export function bindGame(
+  g: Game,
+  view: RealmView,
+  sink: IntentSink,
+): { step: (dt: number) => void; stats: () => { corrections: number; snaps: number; reverted: number; predicted: number; planChanges: number } } {
+  const stats = { corrections: 0, snaps: 0, reverted: 0, predicted: 0, planChanges: 0 };
   // nothing of the local simulation stays: the server's monsters and loot replace it
   g.monsters = [];
   g.loot = [];
-  if (view.player) g.s.player = view.player;
+  // S2.3: the game shows a copy of the server's character; the guard puts back what the server did not do
+  let serverCore = '';
+  const fromServer = (keepPos: boolean) => {
+    const sp = view.player;
+    if (!sp) return;
+    const was = g.s.player;
+    const c = JSON.parse(JSON.stringify(sp)) as PlayerState;
+    if (keepPos && was) ((c.x = was.x), (c.y = was.y));
+    // the bag, vault and gear entries that did not change keep their objects (a panel holding one, the list dialog
+    // for instance, still sees the same entry)
+    if (was && was !== sp) {
+      const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+      for (const k of ['inv', 'stash'] as const) c[k].forEach((e, i) => was[k][i] && same(was[k][i], e) && (c[k][i] = was[k][i]));
+      for (const k of Object.keys(c.equip) as (keyof PlayerState['equip'])[]) if (was.equip[k] && same(was.equip[k], c.equip[k])) c.equip[k] = was.equip[k];
+    }
+    g.s.player = c;
+    serverCore = coreOf(sp);
+  };
+  fromServer(false);
   g.recalc();
+  let guardT = GUARD_EVERY;
+  const guard = () => {
+    if (!view.player || coreOf(g.p) === serverCore) return false;
+    fromServer(true);
+    g.recalc();
+    stats.reverted++;
+    g.emit('inv');
+    g.emit('equip');
+    return true;
+  };
   let pathRev = -1;
   let keyT = 0;
   const p = () => g.p;
@@ -408,19 +516,73 @@ export function bindGame(g: Game, view: RealmView, sink: IntentSink): { step: (d
     }
   };
 
+  // S2.3: the realm's GameState the panels read, as the server has it
+  const mirror = () => {
+    const s = g.s as unknown as Record<string, unknown>;
+    for (const k of MIRRORED) {
+      if (!(k in view.gs)) continue;
+      const v = view.gs[k];
+      if (v === null || v === undefined) delete s[k];
+      else s[k] = v;
+    }
+  };
+  let planKey = '';
+  const plan = () => {
+    const st = view.sites.plan as Parameters<typeof applyPlan>[1];
+    const k = JSON.stringify(st ?? null);
+    if (k === planKey) return;
+    planKey = k;
+    if (applyPlan(g.world, st)) {
+      stats.planChanges++;
+      // the ground changed under the renderer's caches (the page redraws the terrain)
+      g.emit('world');
+    }
+  };
+  let chatDone = false;
   view.onChange = (what) => {
     if (what === 'snap') {
-      if (view.player) g.s.player = view.player;
+      fromServer(false);
       px = view.me.x;
       py = view.me.y;
       stats.snaps++;
+      // the chat so far, once (a reconnect's snapshot does not repeat it)
+      if (!chatDone) {
+        chatDone = true;
+        for (const c of view.chatTail) g.say(String(c[1] ?? ''), String(c[2] ?? ''), c[3] as never, (c[4] as string) || undefined);
+      }
     }
+    if (what === 'player') fromServer(true);
     if (what === 'player' || what === 'snap') g.recalc();
     if (what === 'sites' || what === 'snap') {
       const s = g.s as unknown as Record<string, unknown>;
       for (const k of ['camps', 'ruins', 'places', 'works']) if (k in view.sites) s[k] = view.sites[k] ?? undefined;
+      plan();
     }
+    if (what === 'gs' || what === 'snap') mirror();
   };
+
+  // S2.3: the panels' ops travel to the server; what the panel gets back is the op's "on its way" answer
+  g.remoteOp = (name: string, args: unknown[]) => {
+    const def = (OPS as Record<string, OpDef>)[name];
+    if (!def) return undefined;
+    if (def.solo) {
+      g.toast(REFUSAL.solo, '#ff8080');
+      return def.sent;
+    }
+    if (!sink.op?.(name, args, opExpect(def, args, g))) g.toast('The realm is out of reach for a moment.', '#ff8080');
+    return def.sent;
+  };
+  const methods = g as unknown as Record<string, (...a: unknown[]) => unknown>;
+  for (const [name, def] of Object.entries(OPS) as [string, OpDef][]) if (def.method) methods[name] = (...a: unknown[]) => g.remoteOp!(name, a);
+  view.onOpAnswer = (_o, ok, err, msg) => {
+    if (ok) return;
+    // the game's own words already came as a toast ('said'); any other refusal gets one here
+    if (err !== 'said') g.toast(msg || REFUSAL[err ?? ''] || REFUSAL.refused, '#ff8080');
+    guard();
+  };
+  // the server checks the goals (a local check would pay a reward the server never paid)
+  g.checkGoals = () => {};
+  g.stopAction = () => sink.send({ t: 'stop' });
   view.onEvent = (e) => {
     switch (e[0]) {
       case 'f':
@@ -447,11 +609,22 @@ export function bindGame(g: Game, view: RealmView, sink: IntentSink): { step: (d
     }
   };
 
-  // intents instead of the local game's own actions
+  // intents instead of the local game's own actions; a click's walk starts here at once (predicted)
+  let predictUntil = 0;
+  let lastSp = 4.4;
   g.clickWorld = (wx: number, wy: number) => {
     g.openStation = null;
     g.emit('station', null);
-    sink.send(clickIntent(g, view, wx, wy));
+    const it = clickIntent(g, view, wx, wy);
+    sink.send(it);
+    if (it.t === 'walk' && Math.abs(it.x - px) <= PREDICT_TILES && Math.abs(it.y - py) <= PREDICT_TILES && g.world.walkable(it.x, it.y)) {
+      const path = g.world.findPath(px, py, it.x, it.y, 6000);
+      if (path && path.length) {
+        g.path = path;
+        predictUntil = view.clock() + PREDICT_WAIT;
+        stats.predicted++;
+      }
+    }
   };
   g.useAbility = (i: number) => sink.send({ t: 'ab', i });
   g.useConsumable = (slot: number) => sink.send({ t: 'item', slot });
@@ -492,13 +665,17 @@ export function bindGame(g: Game, view: RealmView, sink: IntentSink): { step: (d
     g.s.time = Math.max(g.s.time, now);
     const me = view.me;
     const pl = p();
-    // a new confirmed path: walk it from where we stand
+    if (me.sp > 0) lastSp = me.sp;
+    // a new confirmed path: walk it from where we stand (it ends a predicted walk)
     if (view.pathRev !== pathRev) {
       pathRev = view.pathRev;
       g.path = view.path.map((t) => [t[0], t[1]] as [number, number]);
+      predictUntil = 0;
     }
+    const predicting = predictUntil > view.clock();
     // reconcile on each new message: the server's position, advanced along the path by the time since it was sent
-    if (view.recvAt !== seenRecv) {
+    // (not while a predicted walk waits for the server's path: the server has not started it yet)
+    if (view.recvAt !== seenRecv && !predicting) {
       seenRecv = view.recvAt;
       const lead = Math.min(0.3, Math.max(0, view.clock() - view.recvAt) + INTERP_S / 2) * me.sp;
       let [ex, ey] = [me.x, me.y];
@@ -537,7 +714,7 @@ export function bindGame(g: Game, view: RealmView, sink: IntentSink): { step: (d
       const cx = tx + 0.5;
       const cy = ty + 0.5;
       const d = Math.hypot(cx - px, cy - py);
-      const stepLen = me.sp * dt;
+      const stepLen = (predicting ? lastSp : me.sp) * dt;
       if (d <= stepLen) {
         px = cx;
         py = cy;
@@ -563,6 +740,11 @@ export function bindGame(g: Game, view: RealmView, sink: IntentSink): { step: (d
     g.buffs.trance = me.tr;
     g.invuln = me.iv ? 0.1 : 0;
     g.action = actionOf(me.ac);
+    // S2.3: the guard, now and then (a refusal runs it at once)
+    if ((guardT -= dt) <= 0) {
+      guardT = GUARD_EVERY;
+      guard();
+    }
     // held movement keys: a short walk ahead, a few times a second
     keyT -= dt;
     if ((g.keys.x || g.keys.y) && keyT <= 0) {
@@ -596,4 +778,9 @@ export function bindGame(g: Game, view: RealmView, sink: IntentSink): { step: (d
   };
   g.update = step;
   return { step, stats: () => ({ ...stats, snaps: view.snaps }) };
+}
+
+/** S2.3: the GameState keys the view mirrors from the server (tests). */
+export function mirroredKeys(): readonly (keyof GameState)[] {
+  return MIRRORED;
 }

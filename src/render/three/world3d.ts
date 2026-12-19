@@ -1517,6 +1517,11 @@ export class World3D {
     this.casters.visible = n > 0;
   }
 
+  /** S2.3: the ground changed (a land woven in on the realm server): every terrain chunk is built again. */
+  dropTerrain() {
+    for (const [k, t] of [...this.terrain]) this.dropChunk(k, t.mesh);
+  }
+
   private resetWorld() {
     for (const [k, t] of [...this.terrain]) this.dropChunk(k, t.mesh);
     this.cur = this.host.world;

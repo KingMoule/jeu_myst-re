@@ -218,9 +218,56 @@ S1) -> R1/R2 -> S2 -> S3 -> launch (fresh start).
 - **Numbers** (one player, warm: none, gate road at combat 30, ~1,200 monsters awake, 240-280 in view): 8.9 kB/s
   walking, 10.8 kB/s fighting; tick mean 0.8 ms, p95 1.1 ms; sending 0.2 ms a tick on average. Built server end to
   end in a headless browser: 2-8 kB/s, no page errors. `node scripts/realmshot.mjs --url ... --key ...`.
-- **Not yet** (S2.3): the panels' operations (craft, trade, equip, stash, market) through the server; the realm's
-  GameState beyond sites mirrored (season, world-boss timers); live plan changes on the client; a path predicted at
-  the click; several players (S3).
+- **Not yet** (S2.3, below): the panels' operations through the server; the realm's GameState mirrored; live plan
+  changes; a path predicted at the click; several players (S3).
+
+## S2.3: the panels through the server (behind the same flag)
+- **Ops** (`src/game/ops.ts`): every state-changing action the panels take is a named op with typed arguments: crafting
+  (`craftStart`; stopping is the `stop` intent, `Game.stopAction`), the vendor (`buyFromVendor`, `sellToVendor`,
+  `sellCommonGear`, `playerRepairAll`, `sellToCollector`), gear (`equip`, `unequip`, `eat`, `drink`), the bags
+  (`sortBags`, `destroySlot`), the vault (`stashDeposit`, `stashWithdraw`, `stashDepositMats`, `stashSort`,
+  `renameStashTab`, `buyStashTab`), the Trading Post (`marketBuy`, `marketSell`, `cancelMyOrder`, `listGear`,
+  `delistMine`, `buyGearListing`, `claimMailbox`), and the other systems' player actions (attunements, titles,
+  contracts and needs hand-ins, gatherings, festival offers and flourishes, enchanting, the factor, barter, caravans,
+  the field, the curio shelf and storehouse, the works' blocks, the talisman re-carve). The panels' inline mutations
+  moved into `src/game/playerops.ts` (same changes in the same order in the solo game). Solo: `act(g, op, ...)` is a
+  plain call and the Game methods are untouched (simhash unchanged).
+- **The client adapter**: `bindGame` gives the Game a `remoteOp` (the ops travel as `op { o, a, x }`) and replaces the
+  Game methods that are ops on its instance, so the panels call `g.equip(i)` and `act(g, 'marketBuy', ...)` as always.
+  The panel gets the op's "on its way" answer at once (`sent`); the outcome comes with the server's patch and events.
+  Ops pending show a small "Sending…" mark after 250 ms; a refusal is a toast (the game's own words when it said why).
+  Not in the realm yet (`solo`): a delve and inviting allies (refused on the client with a word).
+- **The guard**: the character the game shows is a copy of the server's; whatever changes it without the server (a
+  panel not routed yet) is put back within a second (`GUARD_EVERY`) and at once after a refusal, counted in
+  `stats().reverted`. The client's `checkGoals` is a no-op (the server pays goals).
+- **The server** (`RealmHost.op`): the acting player only; the op's name and argument shapes (`opArgs`: bag and vault
+  slots in range, ids, positive prices and quantities, enums); `x` (what the bag and vault slots held when the client
+  sent it: an item's uid or `m:<mat>`) must still be true, else `moved`; the station within reach where the op needs
+  one (`at`: vendor, vault, market, runestone, 4.5 tiles); then the Game's own checks (gold, levels, recipes, the
+  crafting station, bags full). Acked `{ s, ok, err?, msg? }`: `range`, `gone`, `gold`, `missing`, `moved`, `bad`,
+  `solo`, `said` (the game toasted why), `refused` (nothing changed), and the function's own codes. Ops share the
+  intents' bucket (20/s, burst 40). Ops are applied one at a time on the authoritative state, so a burst of duplicates
+  spends once; a socket that left (or was replaced by a newer tab) is not in the realm (`not_in`).
+- **Mirror** (`gs`, wire.ts `ViewSources`): the realm's GameState the panels read, by key, sent when it changes, at most
+  once a second (`MIRROR_EVERY`): `season`, `worldBoss`, `market` (book, listings, mailbox, history), `contracts`,
+  `rift`, `realm2` (the explored mask). A snapshot carries all of it and the last 40 chat lines (`ch`). TODO(S3): the
+  mailbox and the mask per player; the market's history grows with R2's adventurers (send a window then).
+- **Live plan changes**: the plan state in `w.plan` (woven lands, built works, lit beacons) is applied to the client's
+  own world (`applyPlan`: works built, the woven set, beacons, the walk mask); the page redraws the terrain
+  (`Renderer.dropTerrain`, `World3D.dropTerrain`).
+- **Predicted click**: a walk click within 40 tiles starts at once along a path planned on the client
+  (`PREDICT_TILES`); the usual corrections wait for the server's path (`PREDICT_WAIT`, 1.2 s), which then takes over.
+- **Names**: a new character needs one: `hello { name }`, checked on the server (`checkName`: 2-16 letters, digits,
+  spaces, `-`, `_`, with a letter; unique in the realm, case-insensitive: `realms/<id>/names`); else `bye { reason:
+  'name', why: name | short | chars | taken }` and the page asks (the name modal with the reason), then connects
+  again. A known character keeps theirs.
+- **Explored mask**: `GameState.realm2.explored` is the character's: saved in their player document (`explored`), put on
+  the Game when they join, taken off when they leave (the realm document never keeps it), mirrored to the client.
+- **Numbers**: see the DEVLOG entry. `tests/server-realmops.test.ts` (6). `scripts/realmshot.mjs` answers the name
+  prompt, crafts what it gathered and places and cancels a sell order through the panels' buttons.
+- **Not yet**: the homestead's, guild's and party's panels (their actions are not ops yet: the guard puts their local
+  changes back; most of their places are not in the realm map yet); the realm has no vendor station yet (vendor ops
+  answer `range`); several players (S3).
 
 ## Owner setup (when S1 is ready)
 The Producer guides the owner in French, process only: the computer, Node and Git, a tunnel account, one setup script

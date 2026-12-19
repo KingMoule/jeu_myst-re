@@ -2879,3 +2879,18 @@
 - Save v2: `PlayerState.quests`; `migrations[1]` gives a character past goal `gear` the book (welcome page due,
   journal seeded with the places already read). Fixture `tests/fixtures/save-v1-quests.json` (a packed v0.188 save).
   Tests: tests/quests.test.ts (C4's first three steps through the real snare, field and hearth).
+
+## v0.190.0 — S2.3: the panels through the realm server (behind the realm flag)
+- On `?realm=server` the panels now act on the server: ~60 named ops (`src/game/ops.ts`; the panels' inline mutations
+  moved to `src/game/playerops.ts`) go up as `op { o, a, x }`. The server checks the shapes, that the slots still hold
+  what the client saw, the station's reach and then the Game's own checks, applies the op and acks with a reason; a
+  refusal is a toast, slow ops show "Sending…". Solo calls stay plain calls (simhash unchanged, ce08a424).
+- The client adapter (`remoteOp`, the Game's op methods replaced on the instance) and a guard that puts back any local
+  change the server did not make (reverted 0 in the tests and the e2e). The realm's GameState the panels read is
+  mirrored by key at most once a second (`gs`), and so is the chat backlog. Live plan changes redraw the terrain, a
+  click's walk is predicted, a new character picks a unique name, and the explored mask is saved with the character.
+- Anti-dupe: ops run one at a time on the authoritative state, with the client's slot fingerprints. Bursts of five
+  identical sells, listings, mailbox claims, listing buys, vault moves and equips spend once, every item uid stays
+  unique across bags, vault, gear and listings, and a socket that left gets `not_in`. Tests: `server-realmops` (6).
+- Phone fix found by the e2e: the world-boss banner's inline `top` stretched it over the whole screen on phones
+  (solo too); the phone rule now wins.

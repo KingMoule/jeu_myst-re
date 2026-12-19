@@ -1,3 +1,4 @@
+import { act } from '../game/ops';
 import { barterBook } from '../game/campbarter';
 import { STALL_SITE } from '../game/croftguests';
 import { escapeHtml, fmtDuration } from '../core/util';
@@ -57,7 +58,7 @@ import {
 import { LORE_BY_CURIO, LORE_COLOR, SET_NAMES, SHELF_SKILLS, SHELF_SLOTS } from '../data/lore';
 import { SKILL_BY_ID } from '../data/skills';
 import { countMat } from '../game/inventory';
-import { setBonusLine, setComplete, setCurios, setOnShelf, shelfBlock, shelfOf, shelfSlots, takeFromShelf } from '../game/lore';
+import { setBonusLine, setComplete, setCurios, shelfBlock, shelfOf, shelfSlots } from '../game/lore';
 
 /** The croft's window: which part of it is shown (UI only). */
 let tab: 'build' | 'garden' | 'smoke' | 'store' | 'trophies' | 'curios' | 'decor' = 'build';
@@ -385,8 +386,8 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
   el.querySelectorAll<HTMLElement>('[data-build]').forEach((b) => (b.onclick = () => (build(g, b.dataset.build as HomeStructId), refresh())));
   el.querySelectorAll<HTMLElement>('[data-hang]').forEach((b) => (b.onclick = () => (hangRack(g, b.dataset.hang!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-take]').forEach((b) => (b.onclick = () => (takeMat(g, b.dataset.take!, b.dataset.n ? +b.dataset.n : Infinity), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-shelf]').forEach((b) => (b.onclick = () => (setOnShelf(g, b.dataset.shelf!), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-unshelf]').forEach((b) => (b.onclick = () => (takeFromShelf(g, b.dataset.unshelf!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-shelf]').forEach((b) => (b.onclick = () => (act(g, 'setOnShelf', b.dataset.shelf!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-unshelf]').forEach((b) => (b.onclick = () => (act(g, 'takeFromShelf', b.dataset.unshelf!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-upgrade]').forEach((b) => (b.onclick = () => (buildUpgrade(g, b.dataset.upgrade as UpgradeId), refresh())));
   el.querySelectorAll<HTMLElement>('[data-decpad]').forEach((b) => (b.onclick = () => ((pad = +b.dataset.decpad!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-decor]').forEach((b) => (b.onclick = () => (placeDecor(g, b.dataset.decor!, pad), refresh())));

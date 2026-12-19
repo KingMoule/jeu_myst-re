@@ -1,7 +1,8 @@
+import { act } from '../game/ops';
 import { escapeHtml, fmtDuration, fmtGold } from '../core/util';
 import { BASE, MAT } from '../data/items';
 import { countMat } from '../game/inventory';
-import { NEED_LABEL, ensureNeeds, hubName, needMul, needTitle, playerFill, playerGearCandidate, playerPay, type Need } from '../game/needs';
+import { NEED_LABEL, ensureNeeds, hubName, needMul, needTitle, playerGearCandidate, playerPay, type Need } from '../game/needs';
 import type { Game } from '../game/game';
 
 /**
@@ -54,7 +55,7 @@ export function bindNeedsBoard(el: HTMLElement, g: Game, done: () => void) {
   el.querySelectorAll<HTMLElement>('[data-nd]').forEach(
     (b) =>
       (b.onclick = () => {
-        const r = playerFill(g, +b.dataset.nd!);
+        const r = act(g, 'playerFill', +b.dataset.nd!);
         if (r === 'missing') g.toast('You do not carry what they need.', '#ff8080');
         else if (r === 'gone') g.toast('That notice has already come down.', '#cccccc');
         done();

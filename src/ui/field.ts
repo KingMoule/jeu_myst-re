@@ -1,12 +1,13 @@
+import { act } from '../game/ops';
 import { fmtDuration } from '../core/util';
 import { CROPS } from '../data/crops';
 import { MAT } from '../data/items';
 import { levelProgress } from '../data/skills';
-import { harvest, harvestAll, plant, plantAll, plotViews } from '../game/farming';
+import { plotViews } from '../game/farming';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { cropLore, cropTuning, kindLoreBadge } from '../game/lore';
-import { canFill, ensureGranary, fillOrder, headStart, SEASONAL_CALLS, type CropOrder } from '../game/granary';
+import { canFill, ensureGranary, headStart, SEASONAL_CALLS, type CropOrder } from '../game/granary';
 import { seasonAt } from '../game/seasons';
 
 /** Seed the player last chose for planting (UI only). */
@@ -85,12 +86,12 @@ function ordersHtml(g: Game): string {
 }
 
 export function bindField(el: HTMLElement, g: Game, refresh: () => void) {
-  el.querySelectorAll<HTMLElement>('[data-order]').forEach((b) => (b.onclick = () => (fillOrder(g, +b.dataset.order!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-order]').forEach((b) => (b.onclick = () => (act(g, 'fillOrder', +b.dataset.order!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-seed]').forEach((b) => (b.onclick = () => ((chosen = b.dataset.seed!), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-plant]').forEach((b) => (b.onclick = () => (chosen && plant(g, +b.dataset.plant!, chosen), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-harvest]').forEach((b) => (b.onclick = () => (harvest(g, +b.dataset.harvest!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-plant]').forEach((b) => (b.onclick = () => (chosen && act(g, 'plant', +b.dataset.plant!, chosen), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-harvest]').forEach((b) => (b.onclick = () => (act(g, 'harvest', +b.dataset.harvest!), refresh())));
   const ha = el.querySelector<HTMLElement>('#harvestall');
-  if (ha) ha.onclick = () => (harvestAll(g), refresh());
+  if (ha) ha.onclick = () => (act(g, 'harvestAll'), refresh());
   const pa = el.querySelector<HTMLElement>('#plantall');
-  if (pa) pa.onclick = () => (chosen && plantAll(g, chosen), refresh());
+  if (pa) pa.onclick = () => (chosen && act(g, 'plantAll', chosen), refresh());
 }

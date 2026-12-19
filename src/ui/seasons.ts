@@ -1,9 +1,10 @@
+import { act } from '../game/ops';
 import { escapeHtml, fmtDuration } from '../core/util';
 import { MAT } from '../data/items';
 import { SEASONS } from '../data/seasons';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
-import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, weaveFlourish, wearFlourish, currentSeason, ensureSeason, festivalAt, festivalGoods, festivalTop, offerValue, playerOffer, seasonDef, seasonMods } from '../game/seasons';
+import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, currentSeason, ensureSeason, festivalAt, festivalGoods, festivalTop, offerValue, seasonDef, seasonMods } from '../game/seasons';
 
 /** One-line HUD label under the minimap (tooltip lists the modifiers). */
 export function updateSeasonHud(g: Game, el: HTMLElement) {
@@ -80,7 +81,7 @@ export function bindSeason(el: HTMLElement, g: Game, rerender: () => void) {
   el.querySelectorAll<HTMLElement>('[data-fest-offer]').forEach(
     (b) =>
       (b.onclick = () => {
-        const r = playerOffer(g, b.dataset.festOffer || undefined);
+        const r = act(g, 'playerOffer', b.dataset.festOffer || undefined);
         if (!r.ok) g.system(r.msg);
         rerender();
       }),
@@ -88,14 +89,14 @@ export function bindSeason(el: HTMLElement, g: Game, rerender: () => void) {
   el.querySelectorAll<HTMLElement>('[data-flourish]').forEach(
     (b) =>
       (b.onclick = () => {
-        wearFlourish(g, b.dataset.flourish || null);
+        act(g, 'wearFlourish', b.dataset.flourish || null);
         rerender();
       }),
   );
   el.querySelectorAll<HTMLElement>('[data-weave]').forEach(
     (b) =>
       (b.onclick = () => {
-        const r = weaveFlourish(g);
+        const r = act(g, 'weaveFlourish');
         if (!r.ok) g.system(r.msg);
         rerender();
       }),

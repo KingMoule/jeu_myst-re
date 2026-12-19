@@ -3,6 +3,9 @@
  * invite key in its header, never in a URL), then `hello`; the server's messages go to a `RealmView`. A dropped socket
  * reconnects with backoff (1, 2, 4... 30 s) and gets a fresh snapshot; a `bye` for another build, protocol or a full
  * realm does not. Runs in the browser and in Node (the tests: Node's built-in WebSocket).
+ * S2.3: a new character's name goes with the hello (`name`; a `bye { reason: 'name', why }` before the first snapshot
+ * rejects `connect` with `name:<why>`: the page asks for one and connects again), and the panels' ops (`op`) travel with
+ * a sequence number the view keeps pending until the server's ack.
  */
 import { PROTO, type Intent } from '../game/realm/wire';
 import { RealmView } from './realmview';
@@ -17,7 +20,7 @@ export interface RealmClientEnv {
 }
 
 /** A `bye` the client does not reconnect after. */
-const FINAL = new Set(['update', 'proto', 'full', 'revoked', 'elsewhere', 'bad', 'closing']);
+const FINAL = new Set(['update', 'proto', 'full', 'revoked', 'elsewhere', 'bad', 'closing', 'name']);
 
 export class RealmClient {
   readonly view = new RealmView();
@@ -32,6 +35,8 @@ export class RealmClient {
   connects = 0;
   /** Why the realm cannot be played (a final `bye`, or no session), for the player's notice. */
   onStop: ((reason: string) => void) | null = null;
+  /** S2.3: the name a new character asks for (sent with hello; a known character keeps theirs). */
+  name: string | undefined;
 
   constructor(
     private readonly env: RealmClientEnv,
@@ -57,7 +62,7 @@ export class RealmClient {
         this.ws = ws;
         this.connects++;
         let first = true;
-        ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', d: { proto: PROTO, build: this.build } }));
+        ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', d: this.name ? { proto: PROTO, build: this.build, name: this.name } : { proto: PROTO, build: this.build } }));
         ws.onmessage = (e: MessageEvent) => {
           const text = String(e.data);
           this.bytesIn += text.length;
@@ -76,8 +81,10 @@ export class RealmClient {
           }
           if (m.t === 'bye') {
             const reason = String((m.d as { reason?: unknown })?.reason ?? 'bye');
-            if (first) fail(new Error(reason));
-            if (FINAL.has(reason)) this.stop(reason);
+            const why = (m.d as { why?: unknown })?.why;
+            if (first) fail(new Error(reason === 'name' ? `name:${String(why ?? 'name')}` : reason));
+            // a name to choose is asked before the first snapshot: the page connects again with one
+            if (FINAL.has(reason) && !(first && reason === 'name')) this.stop(reason);
           }
         };
         ws.onclose = () => {
@@ -124,5 +131,14 @@ export class RealmClient {
   send(it: Intent) {
     const { t, ...d } = it;
     this.raw({ t, s: ++this.seq, d });
+  }
+
+  /** S2.3: a panel's op (src/game/ops.ts): pending in the view until the server's ack. False if the socket is down. */
+  op(o: string, a: unknown[], x?: Record<number, string>): boolean {
+    if (!this.ws || this.ws.readyState !== 1) return false;
+    const s = ++this.seq;
+    this.view.pend(s, o);
+    this.raw(x ? { t: 'op', s, d: { o, a, x } } : { t: 'op', s, d: { o, a } });
+    return true;
   }
 }

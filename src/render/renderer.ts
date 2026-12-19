@@ -1257,6 +1257,16 @@ export class Renderer implements Host3D {
     });
   }
 
+  /**
+   * S2.3: the ground of the current map changed under the caches (the realm server wove a land in: its haze lifts),
+   * so the terrain is drawn again from the world (2D chunks, the minimap's base, the 3D ground).
+   */
+  dropTerrain() {
+    this.chunks = new Map();
+    this.minimapBase = this.buildMinimapBase();
+    this.three?.dropTerrain();
+  }
+
   /** The Game swaps maps (Hollow Stair floors): keep one set of terrain caches per map. */
   private syncWorld() {
     const w = this.g.world;

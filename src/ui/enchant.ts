@@ -1,9 +1,10 @@
+import { act } from '../game/ops';
 import { escapeHtml } from '../core/util';
 import { AFFIXES, BASE, MAT, RARITY_AFFIXES, RARITY_COLORS, RARITY_NAMES, type Item } from '../data/items';
 import { levelProgress } from '../data/skills';
 import type { Game } from '../game/game';
 import { affixValue } from '../game/loot';
-import { ENCHANT_OPS, MOTES, affixPool, ascendChance, canAfford, disenchantYield, opBlocked, opCost, opXp, playerDisenchant, playerEnchant, type EnchantOp } from '../game/enchanting';
+import { ENCHANT_OPS, MOTES, affixPool, ascendChance, canAfford, disenchantYield, opBlocked, opCost, opXp, type EnchantOp } from '../game/enchanting';
 import { RNG } from '../core/rng';
 import type { UI } from './ui';
 
@@ -111,7 +112,7 @@ export class EnchantPanel {
       (b) =>
         (b.onclick = () => {
           if (this.slot == null) return;
-          const r = playerEnchant(g, this.slot, b.dataset.eo as EnchantOp, this.affixIdx);
+          const r = act(g, 'playerEnchant', this.slot, b.dataset.eo as EnchantOp, this.affixIdx);
           if (r) this.last = r;
           this.render();
         }),
@@ -123,7 +124,7 @@ export class EnchantPanel {
         if (this.slot == null || !cur) return;
         if (cur.rarity >= 3 && !this.armed) return ((this.armed = true), this.render());
         const name = cur.name;
-        if (playerDisenchant(g, this.slot)) this.last = { ok: true, text: `${name} crumbled into motes.` };
+        if (act(g, 'playerDisenchant', this.slot)) this.last = { ok: true, text: `${name} crumbled into motes.` };
         this.slot = null;
         this.uid = null;
         this.armed = false;

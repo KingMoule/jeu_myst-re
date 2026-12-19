@@ -1,8 +1,9 @@
+import { act } from '../game/ops';
 import { escapeHtml, fmtGold } from '../core/util';
 import { MAT } from '../data/items';
 import { CAMP_COLOR } from '../data/roadcamps';
 import { STALL_SITE } from '../game/croftguests';
-import { BARTER_RANGE, barterBook, barterBuy, barterSell, type BarterOffer } from '../game/campbarter';
+import { BARTER_RANGE, barterBook, type BarterOffer } from '../game/campbarter';
 import { countMat } from '../game/inventory';
 import type { Game } from '../game/game';
 
@@ -70,7 +71,7 @@ export function bindCampBarter(el: HTMLElement, g: Game, site: number, close: ()
             const mat = (r.dataset.buy ?? r.dataset.sell)!;
             const book = barterBook(g, site);
             const unit = (r.dataset.buy ? book?.sells : book?.buys)?.find((o) => o.agent.id === r.dataset.ag && o.mat === mat)?.unit ?? 0;
-            const res = r.dataset.buy ? barterBuy(g, site, r.dataset.ag!, r.dataset.buy, q) : barterSell(g, site, r.dataset.ag!, r.dataset.sell!, q);
+            const res = r.dataset.buy ? act(g, 'barterBuy', site, r.dataset.ag!, r.dataset.buy, q) : act(g, 'barterSell', site, r.dataset.ag!, r.dataset.sell!, q);
             if (res !== 'ok') g.toast(WHY[res] ?? 'No trade.', '#ff8080');
             else {
               const name = MAT[mat]?.name ?? 'goods';

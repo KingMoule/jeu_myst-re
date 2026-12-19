@@ -4,6 +4,9 @@
 // the nearest node it can work, by clicks (the same `clickWorld` the canvas calls), and takes a shot after each; then
 // the classic 2D view and the phone layout, one at a time (a newer tab takes the realm over). Prints page errors and
 // the bytes a second the client received.
+// S2.3: a new key first answers the name prompt; after the gathering, the character crafts what it gathered at its
+// station and puts some on the Trading Post (a sell order through the panel, then cancelled from "My orders"), with
+// the panels' own buttons (their ops travel to the server) and shots of both; the view's guard put-backs are printed.
 //   node scripts/realmshot.mjs --url http://127.0.0.1:8899 --key hm1_... [--out shots/realm]
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -31,6 +34,10 @@ async function launch() {
 }
 
 const browser = await launch();
+const shot = async (page, name) => {
+  await page.screenshot({ path: resolve(out, `${name}.png`) });
+  console.log(`shot ${name}.png`);
+};
 const errors = [];
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -40,6 +47,13 @@ async function open(query, viewport = { width: 1280, height: 720 }, mobile = fal
   page.on('pageerror', (e) => errors.push(`[${query}] ${e.stack || e}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`[${query}] ${m.text()}`));
   await page.goto(`${url}/${query}#k=${key}`);
+  // S2.3: a new character is asked for a name first
+  await page.waitForFunction(() => document.querySelector('#nm') || (window.__realmClient?.view?.snaps >= 1 && window.__game), null, { timeout: 90_000 });
+  if (await page.$('#nm')) {
+    await shot(page, 'name');
+    await page.fill('#nm', 'Shotwalker');
+    await page.click('#go');
+  }
   await page.waitForFunction(() => window.__realmClient?.view?.snaps >= 1 && window.__game && window.__renderer, null, { timeout: 90_000 });
   // the modals of a first visit (help, news) out of the way
   await sleep(1500);
@@ -47,10 +61,6 @@ async function open(query, viewport = { width: 1280, height: 720 }, mobile = fal
   return { ctx, page };
 }
 
-const shot = async (page, name) => {
-  await page.screenshot({ path: resolve(out, `${name}.png`) });
-  console.log(`shot ${name}.png`);
-};
 
 // ---- 3D: join, walk, fight, gather
 {
@@ -144,6 +154,123 @@ const shot = async (page, name) => {
   }
   console.log(`gather ${JSON.stringify(node)}: +${gathered}`);
   await shot(page, 'after-gather');
+
+  // ---- S2.3: craft what was gathered at its station, then sell some on the Trading Post (the panels' buttons)
+  const count = (mat) => page.evaluate((mat) => window.__game.p.inv.reduce((s, e) => s + (e && e.kind === 'mat' && e.id === mat ? e.qty : 0), 0), mat);
+  // more of it first (a craft takes two)
+  for (let k = 0; k < 80 && node && (await count(node.yields)) < 4; k++) {
+    if (k % 10 === 0)
+      await page.evaluate((n) => {
+        const g = window.__game;
+        const p = g.p;
+        if (g.action) return;
+        const ns = g.world.nodesIn(Math.floor(p.x - 30), Math.floor(p.y - 30), Math.ceil(p.x + 30), Math.ceil(p.y + 30)).filter((x) => x.charges > 0 && x.def.yields === n.yields);
+        ns.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+        if (ns[0]) g.clickWorld(ns[0].x + 0.5, ns[0].y + 0.5);
+      }, node);
+    await sleep(500);
+  }
+  /** Walks to the nearest station of a kind (a long walk: the server plans it), then clicks it (a `use` intent: the
+   * server opens it once there). */
+  const toStation = async (id) => {
+    const st = await page.evaluate((id) => {
+      const g = window.__game;
+      const p = g.p;
+      const s = g.world.stations.filter((s) => s.id === id).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+      return s ? { x: s.x, y: s.y, d: Math.round(Math.hypot(s.x - p.x, s.y - p.y)) } : null;
+    }, id);
+    if (!st) return null;
+    for (let k = 0; k < 80; k++) {
+      const d = await page.evaluate((st) => Math.hypot(st.x + 0.5 - window.__game.p.x, st.y + 0.5 - window.__game.p.y), st);
+      if (d < 8) break;
+      if (k % 12 === 0)
+        await page.evaluate((st) => {
+          const g = window.__game;
+          const inHouse = (x, y) => g.world.stations.some((s) => x >= s.bx && x < s.bx + s.w && y >= s.by && y <= s.by + s.h);
+          for (let r = 1; r < 6; r++)
+            for (let a = 0; a < 8; a++) {
+              const x = st.x + Math.round(Math.cos(a * 0.785) * r);
+              const y = st.y + Math.round(Math.sin(a * 0.785) * r);
+              if (g.world.walkable(x, y) && !inHouse(x, y) && !g.world.nodeOn(x, y)) return window.__realmClient.send({ t: 'walk', x, y });
+            }
+        }, st);
+      await sleep(500);
+    }
+    await page.evaluate((st) => window.__game.clickWorld(st.x + 0.5, st.y + 0.5), st);
+    for (let k = 0; k < 40 && !(await page.evaluate((id) => window.__game.openStation?.id === id, id)); k++) await sleep(500);
+    return st;
+  };
+  let crafted = null;
+  if (node) {
+    const station = node.yields.startsWith('log_') ? 'workbench' : node.yields.startsWith('ore_') ? 'forge' : 'alembic';
+    const at = await toStation(station);
+    const open = await page.evaluate(() => window.__game.openStation?.id ?? null);
+    const c0 = await page.evaluate(() => window.__game.p.stats.crafted);
+    // the first recipe it can make once (the panel's "1" button)
+    const recipe = await page.evaluate(() => {
+      const b = [...document.querySelectorAll('[data-c][data-n="1"]')].find((x) => !x.disabled);
+      if (!b) return null;
+      b.click();
+      return b.dataset.c;
+    });
+    for (let k = 0; k < 30 && recipe; k++) {
+      await sleep(500);
+      if ((await page.evaluate(() => window.__game.p.stats.crafted)) > c0) break;
+    }
+    await sleep(400);
+    crafted = { station, at, open, recipe, crafted: (await page.evaluate(() => window.__game.p.stats.crafted)) - c0 };
+    await shot(page, 'craft');
+    await page.keyboard.press('Escape');
+  }
+  console.log(`craft ${JSON.stringify(crafted)}`);
+  let trade = null;
+  if (node) {
+    const at = await toStation('market');
+    const open = await page.evaluate(() => window.__game.openStation?.id ?? null);
+    // a material it carries (its row), a quantity and a price, then Sell (the panel's own button)
+    const mats = await page.evaluate(() => [...new Set(window.__game.p.inv.filter((e) => e && e.kind === 'mat').map((e) => e.id))]);
+    await page.evaluate(() => document.querySelector('[data-mt="commodities"]')?.click());
+    await sleep(300);
+    const mat = await page.evaluate((mats) => {
+      const b = mats.map((m) => document.querySelector(`[data-mat="${m}"]`)).find(Boolean);
+      b?.click();
+      return b?.dataset.mat ?? null;
+    }, mats);
+    const had = mat ? await count(mat) : 0;
+    await sleep(300);
+    const clicked = await page.evaluate(() => {
+      const sq = document.querySelector('#sq');
+      const sp = document.querySelector('#sp');
+      const go = document.querySelector('#dosell');
+      if (!sq || !sp || !go) return false;
+      sq.value = '1';
+      sp.value = '999';
+      sq.dispatchEvent(new Event('input'));
+      sp.dispatchEvent(new Event('input'));
+      go.click();
+      return true;
+    });
+    let order = null;
+    for (let k = 0; k < 20 && clicked && mat && !order; k++) {
+      await sleep(500);
+      order = await page.evaluate((mat) => window.__game.s.market.orders.find((o) => o.owner === 'player' && o.mat === mat) ?? null, mat);
+    }
+    await page.evaluate(() => document.querySelector('[data-mt="mine"]')?.click());
+    await sleep(600);
+    await shot(page, 'trade');
+    // and cancelled from "My orders"
+    const cancel = order ? await page.evaluate((id) => !!document.querySelector(`[data-cancel="${id}"]`)?.click() || true, order.id) : false;
+    let back = false;
+    for (let k = 0; k < 20 && cancel && !back; k++) {
+      await sleep(500);
+      back = await page.evaluate((id) => !window.__game.s.market.orders.some((o) => o.id === id), order.id);
+    }
+    trade = { at, open, mat, had, clicked, placed: order ? { qty: order.qty, price: order.price } : null, cancelled: back, after: await count(mat) };
+    await page.keyboard.press('Escape');
+  }
+  console.log(`trade ${JSON.stringify(trade)}`);
+  console.log(`view: ${JSON.stringify(await page.evaluate(() => window.__realmBind?.stats?.() ?? null))}`);
+
   const net = await page.evaluate(() => ({ bytes: window.__realmClient.bytesIn, msgs: window.__realmClient.msgsIn, gaps: window.__realmClient.view.gaps, refused: window.__realmClient.view.refused }));
   const secs = (Date.now() - t0) / 1000;
   console.log(`net: ${Math.round((net.bytes - b0) / secs)} B/s over ${secs.toFixed(0)} s, ${net.msgs} messages, gaps ${net.gaps}, refused ${JSON.stringify(net.refused)}`);

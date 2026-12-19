@@ -475,6 +475,11 @@ export class Game {
   teleSrc = 'basic';
   /** World time of the last sample of the adventurers' tasks (telemetry.ts). */
   teleSample = 0;
+  /**
+   * S2.3: set on the realm server's client only (src/net/realmview.ts `bindGame`): the player's ops (ops.ts `act`)
+   * travel to the server instead of running here. Null in the solo game and on the server.
+   */
+  remoteOp: ((op: string, args: unknown[]) => unknown) | null = null;
 
   /** `seed` (optional) makes the game + sim RNGs reproducible (tests); the real game seeds from the clock. `realm`
    * (optional) picks the realm; the default is the solo realm on the save's world seed, today's game. `world`
@@ -1339,6 +1344,11 @@ export class Game {
     });
     if (bestSlot < 0) return this.toast('You have no food.', '#ff8080');
     this.eat(bestSlot);
+  }
+
+  /** The player stops what they are doing (a craft, a gather, a walk to a station). */
+  stopAction() {
+    this.action = null;
   }
 
   equipReq(it: Item) {
