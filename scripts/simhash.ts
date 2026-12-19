@@ -31,11 +31,13 @@ for (let i = 0; i < 30 * 60 * live; i++) g.update(1 / 30);
 // play data (telemetry.ts) only counts what happened: left out, so the hash still says whether behaviour changed.
 // `--core` also leaves out the price series and the economy snapshots, which the save's diet trims (market.ts
 // trimSeries, history.ts thinSnaps) to what is still read: a core hash equal to main's shows the trims changed nothing
-// the game does.
+// the game does. It also leaves out the save's format number (`version`): a SAVE_VERSION bump changes how a save is
+// written, not what the realm does.
 const core = process.argv.includes('--core');
 const h = createHash('sha1')
   .update(JSON.stringify(g.s, function (this: unknown, k, v) {
     if (k === 'tele') return undefined;
+    if (core && this === g.s && k === 'version') return undefined;
     if (core && ((this === g.s.market && k === 'history') || (this === g.s.history && k === 'snaps'))) return undefined;
     return v;
   }))

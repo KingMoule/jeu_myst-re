@@ -2867,3 +2867,15 @@
 - `docs/design/quests.md`: riddles with fair clues (a lint), chains that cross the game's systems, rotating notices
   that adventurers also chase; per-player quest state, save v2 at Q1a. Critics REWORK x4, revised, re-panel GREENLIGHT
   (newcomer 4, arpg 4); must-haves folded into the tickets. Tickets Q1a-Q10 on the roadmap.
+
+## vNEXT — Quests Q1a: the engine core
+- `src/data/quests.ts` (QuestDef, steps, conditions, C4 "Bread and Bristles" in draft text) and the runner
+  `src/game/quests.ts`: offer / accept / abandon (progress kept) / pin / claim, the act listener and 1 Hz state checks,
+  near-miss lines for timed or goods steps, nudge timers, and the views Q2 draws (`questbookLists`, `questView`,
+  `questHud` for the coexistence rule: the guided goal keeps the slot and the marker until the guided path is done).
+- The act bus `Game.act(kind, id, n, extra)`: one-line hooks at kills, camp clears, gathering (nodes and snares),
+  crafts (cook, brew), field harvests and uses (places, stations, a road camp fire with campers). No rng; nothing runs
+  without a quest, so `simhash --core` is unchanged (the script now leaves out the save's `version` under `--core`).
+- Save v2: `PlayerState.quests`; `migrations[1]` gives a character past goal `gear` the book (welcome page due,
+  journal seeded with the places already read). Fixture `tests/fixtures/save-v1-quests.json` (a packed v0.188 save).
+  Tests: tests/quests.test.ts (C4's first three steps through the real snare, field and hearth).

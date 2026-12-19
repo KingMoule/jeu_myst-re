@@ -7,8 +7,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   panel REWORK x4, must-haves answered in its "Critics" section; Producer to decide). Some quests complicated with
   clear clues (riddles), some complicated and multi-step across systems (chains), plus rotating notices. Phase 1 =
   chapter 1 (C4, R1, R2, C1); phase 2 after it ships and a critics playtest.
-  - [ ] Q1a engine core (gameplay-programmer): runner, act bus (existing hooks), state checks, SAVE_VERSION 2 +
-    v1 fixture, C4 data; gates: no book before goal `gear`, fixture loads, `simhash --core` equal to main.
+  - [x] Q1a engine core (gameplay-programmer) — vNEXT: runner (`game/quests.ts`), act bus `Game.act` (kill, camp,
+    gather incl. snares, craft/cook/brew, harvest, use: place, station, road camp fire), state checks, SAVE_VERSION 2 +
+    v1 fixture, C4 data (draft text); gates hold: no book before goal `gear`, fixture loads, `simhash --core` equal.
   - [ ] Q1b more acts and roles (gameplay-programmer, after Q1a): contract/book buy-sell/give/party/caravan/lay/delve/
     enchant/carve/boss/search hooks; adventurer roles with fallback. C4 end to end headless.
   - [ ] Q2 questbook UI (ui-ux-designer, after Q1a): tabs Active/Available/Done/Journal, clue box, steps with

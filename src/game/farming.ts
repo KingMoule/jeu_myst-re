@@ -127,6 +127,7 @@ export function harvest(g: Game, i: number, nowMs = Date.now()): number {
   if (t) g.float(t[0] + 0.5, t[1] - 0.2, `+${q} ${c.name}${seed ? ' +1 seed' : ''}`, MAT[c.id].color);
   g.addXp('cultivation', h.xp);
   playerFieldLore(g, cropLore(c.id), 1, t?.[0] ?? g.p.x, t?.[1] ?? g.p.y);
+  g.act('harvest', c.id, q);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('field');

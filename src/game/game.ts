@@ -24,6 +24,8 @@ import { Sim } from './sim';
 import { roadMul } from './works';
 import { History } from './history';
 import { GOALS } from './goals';
+import { onAct, tickQuests } from './quests';
+import type { ActKind } from '../data/quests';
 import { allyGoldCut, allyKilled, allyPos, hurtAlly } from './delveallies';
 import { mateOwnRolls, partyGoldCut } from './partyshare';
 import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
@@ -460,6 +462,8 @@ export class Game {
   private nextMonsterId = 1;
   /** Seconds until the goals are looked at again (some finish away from any action: a market fill, a snare). */
   private goalTick = 2;
+  /** Seconds until the quests' state checks (quests.ts tickQuests, 1 Hz). */
+  private questTick = 1;
   private nextLootId = 1;
   private listeners: Record<string, Listener[]> = {};
   openStation: Station | null = null;
@@ -522,6 +526,15 @@ export class Game {
   }
   emit(ev: string, ...a: any[]) {
     for (const fn of this.listeners[ev] ?? []) fn(...a);
+  }
+  /**
+   * The act bus (docs/design/quests.md §2): the player did something a quest may ask for (`id` and `extra` by kind:
+   * data/quests.ts ActKind). The player's alone; it only listens (no rng, no state unless a quest is running), then
+   * emits 'act' for anyone else who wants it.
+   */
+  act(kind: ActKind, id?: string, n = 1, extra?: string) {
+    if (this.p.quests) onAct(this, kind, id, n, extra);
+    if (this.listeners.act?.length) this.emit('act', kind, id, n, extra);
   }
 
   get p() {
@@ -847,7 +860,7 @@ export class Game {
     // a companion's blow below counts for the party (the player)
     const allyKill = !!this.delve && allyKilled(this, killer, m);
     const credited = killer === 'player' || playerDmg > m.maxHp * 0.3 || allyKill;
-    if (credited) (teleKill(this, m), this.rewardPlayerKill(m), powerOnKill(this, m), attuneOnKill(this, m));
+    if (credited) (teleKill(this, m), this.rewardPlayerKill(m), powerOnKill(this, m), attuneOnKill(this, m), this.act('kill', m.def.id, 1, m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined));
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, credited);
     if (m.raid !== undefined) onRaiderDeath(this, m);
@@ -1618,6 +1631,11 @@ export class Game {
     this.addXp(rcp.skill, rcp.xp);
     this.p.stats.crafted++;
     teleCraft(this.s, rcp.id);
+    const made = rcp.outMat?.id ?? rcp.outGear?.base ?? rcp.id;
+    const qty = rcp.outMat?.qty ?? 1;
+    this.act('craft', made, qty);
+    if (rcp.skill === 'cooking') this.act('cook', made, qty);
+    else if (rcp.skill === 'alchemy') this.act('brew', made, qty);
     this.emit('sfx', 'craft');
     this.emit('inv');
     this.checkGoals();
@@ -1664,6 +1682,10 @@ export class Game {
     if ((this.goalTick -= dt) <= 0) {
       this.goalTick = 2;
       this.checkGoals();
+    }
+    if ((this.questTick -= dt) <= 0) {
+      this.questTick = 1;
+      if (this.p.quests) tickQuests(this);
     }
     this.monsters = this.monsters.filter((m) => !m.dead);
     this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);
@@ -1808,7 +1830,8 @@ export class Game {
       case 'place':
         if (!this.path.length) {
           this.action = null;
-          usePlace(this, a.site);
+          const used = usePlace(this, a.site);
+          if (used !== 'far' && used !== 'none') this.act('use', a.site.id);
         }
         break;
       case 'barter':
@@ -1817,7 +1840,7 @@ export class Game {
           if (a.site === STALL_SITE) {
             if (barterBook(this, STALL_SITE)) this.emit('campBarter', STALL_SITE);
             else this.toast('Nobody at the stall is in the mood to trade.', '#cccccc');
-          } else if (barterCamp(this, a.site)) this.emit('campBarter', a.site);
+          } else if (barterCamp(this, a.site)) (this.emit('campBarter', a.site), this.act('use', 'roadcamp'));
           else this.toast('Nobody by this fire is in the mood to trade.', '#cccccc');
         }
         break;
@@ -1831,6 +1854,7 @@ export class Game {
           } else if (dist(p.x, p.y, a.station.x + 0.5, a.station.y + 0.5) < 2) {
             this.openStation = a.station;
             this.emit('station', a.station);
+            this.act('use', a.station.id);
             this.checkGoals();
           }
           this.action = null;
@@ -1883,6 +1907,7 @@ export class Game {
           if (!(spare && this.r.chance(spare))) n.charges--;
           if (n.charges <= 0) n.respawnAt = this.now + n.def.respawn * this.r.range(0.8, 1.3) * lt.respawnMul;
           playerHarvest(this, n);
+          this.act('gather', n.def.yields, dbl);
           this.emit('inv');
           this.checkGoals();
         }
