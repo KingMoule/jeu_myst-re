@@ -39,6 +39,25 @@ export type GeoBiome =
   | 'rock'
   | 'snow';
 export const GEO_LAND_BIOMES: readonly GeoBiome[] = ['beach', 'marsh', 'meadow', 'steppe', 'scrub', 'woods', 'forest', 'pinewood', 'heath', 'moor', 'tundra', 'rock', 'snow'];
+/** Every biome, water first: the codes of `RealmGeo.chunkFields` (append only: chunk bytes and goldens read them). */
+export const GEO_BIOMES: readonly GeoBiome[] = ['sea', 'lake', 'river', ...GEO_LAND_BIOMES];
+const GEO_BIOME_INDEX = Object.fromEntries(GEO_BIOMES.map((b, i) => [b, i])) as Record<GeoBiome, number>;
+/** Deep water: the sea this many tiles out (landness), a river this far inside its banks, a lake this far all round. */
+const DEEP_SEA = 9;
+const DEEP_RIVER = 2;
+const DEEP_LAKE = 4;
+
+/** A generation chunk's geography (RealmGeo.chunkFields), 64 x 64 tiles row by row. */
+export interface GeoChunkFields {
+  /** Index into GEO_BIOMES: the value biomeAt gives. */
+  biome: Uint8Array;
+  /** elevationAt on dry land, 0 on water. */
+  elev: Float32Array;
+  /** 1: deep water (open sea, a river's channel, a lake's middle). */
+  deep: Uint8Array;
+  /** The river over the tile (riverAt), -1 if none. */
+  river: Int32Array;
+}
 
 /** A river, source to mouth (or to the river it joins). */
 export interface GeoRiver {
@@ -157,6 +176,8 @@ const DJ = [0, 0, 1, -1, 1, -1, 1, -1];
 const DL = [G, G, G, G, G * SQRT2, G * SQRT2, G * SQRT2, G * SQRT2];
 const BUCKET = 64;
 const BN = S / BUCKET;
+const SUB = 16;
+const SBN = S / SUB;
 
 // 16 unit gradients (literal cosines and sines of k x 22.5 degrees).
 const GX = new Float64Array([
@@ -539,6 +560,8 @@ export class RealmGeo {
   private readonly rangesList: GeoRange[] = [];
   /** Per 64-tile bucket: river segments whose valley reaches it (river * 65536 + segment). */
   private readonly buckets: number[][] = [];
+  /** The buckets cut to SUB-tile squares (segsAt). */
+  private readonly sub: number[][] = [];
   private readonly valley: number[][] = [];
   private snowLine = 0;
   private rockLine = 0;
@@ -2057,6 +2080,35 @@ export class RealmGeo {
         for (let cy = c0; cy <= c1; cy++) for (let cx = b0; cx <= b1; cx++) this.buckets[cy * BN + cx].push(r.index * 65536 + i);
       }
     });
+    // (R1.2) each bucket's list cut to SUB-tile squares, in the bucket's order: a tile lookup walks only the segments
+    // that can reach its square, with the same results (the others lie farther than their valley, and the first river
+    // found is still the first of the bucket's list)
+    for (let b = 0; b < SBN * SBN; b++) this.sub.push([]);
+    const per = BUCKET / SUB;
+    for (let b = 0; b < BN * BN; b++) {
+      const bx = b % BN;
+      const by = Math.floor(b / BN);
+      for (const code of this.buckets[b]) {
+        const r = this.riversList[Math.floor(code / 65536)];
+        const i = code % 65536;
+        const [x0, y0] = r.points[i];
+        const [x1, y1] = r.points[i + 1];
+        const v = this.valley[r.index];
+        const reach = Math.max(v[i], v[i + 1]) + 1;
+        const s0 = Math.max(bx * per, Math.floor((Math.min(x0, x1) - reach) / SUB));
+        const s1 = Math.min(bx * per + per - 1, Math.floor((Math.max(x0, x1) + reach) / SUB));
+        const t0 = Math.max(by * per, Math.floor((Math.min(y0, y1) - reach) / SUB));
+        const t1 = Math.min(by * per + per - 1, Math.floor((Math.max(y0, y1) + reach) / SUB));
+        for (let ty = t0; ty <= t1; ty++) for (let tx = s0; tx <= s1; tx++) this.sub[ty * SBN + tx].push(code);
+      }
+    }
+  }
+
+  /** The river segments that can reach a tile (its SUB square's share of its bucket, in the bucket's order). */
+  private segsAt(x: number, y: number): number[] {
+    const sx = Math.min(SBN - 1, Math.max(0, Math.floor(x / SUB)));
+    const sy = Math.min(SBN - 1, Math.max(0, Math.floor(y / SUB)));
+    return this.sub[sy * SBN + sx];
   }
 
   // ------------------------------------------------------------------ lookups
@@ -2114,9 +2166,7 @@ export class RealmGeo {
       return Math.min(-0.002, e < 0 ? e : -0.002 + L * 0.0005);
     }
     const T = this.terrainAt(x, y);
-    const bx = Math.min(BN - 1, Math.max(0, Math.floor(x / BUCKET)));
-    const by = Math.min(BN - 1, Math.max(0, Math.floor(y / BUCKET)));
-    const list = this.buckets[by * BN + bx];
+    const list = this.segsAt(x, y);
     let e = Infinity;
     for (const code of list) {
       const r = this.riversList[Math.floor(code / 65536)];
@@ -2138,9 +2188,7 @@ export class RealmGeo {
 
   /** The river (index into `rivers()`) whose water covers a tile, -1 if none. */
   riverAt(x: number, y: number): number {
-    const bx = Math.min(BN - 1, Math.max(0, Math.floor(x / BUCKET)));
-    const by = Math.min(BN - 1, Math.max(0, Math.floor(y / BUCKET)));
-    for (const code of this.buckets[by * BN + bx]) {
+    for (const code of this.segsAt(x, y)) {
       const r = this.riversList[Math.floor(code / 65536)];
       const i = code % 65536;
       const [x0, y0] = r.points[i];
@@ -2201,12 +2249,15 @@ export class RealmGeo {
   biomeAt(x: number, y: number): GeoBiome {
     const w = this.waterAt(x, y);
     if (w) return w;
-    const e = this.elevationAt(x, y);
+    return this.dryBiome(x, y, this.elevationAt(x, y), this.landnessAt(x, y));
+  }
+
+  /** The biome of a dry land tile of height `e` and landness `L` (biomeAt and chunkFields share it). */
+  private dryBiome(x: number, y: number, e: number, L: number): GeoBiome {
     const cold = this.coldness(e, y) + 0.012 * noise(x / 17, y / 17, this.sClimate + 6);
     if (cold >= this.snowLine) return 'snow';
     const sl = this.slopeAt(x, y);
     if (cold >= this.rockLine || sl > this.steepLine) return 'rock';
-    const L = this.landnessAt(x, y);
     if (L < 7 + 5 * noise(x / 30, y / 30, this.sClimate + 7) && e < 0.03) return 'beach';
     const m = this.moistureAt(x, y);
     const t = this.temperatureAt(x, y);
@@ -2216,6 +2267,100 @@ export class RealmGeo {
     if (t < 0.36) return m > 0.6 ? 'pinewood' : m > 0.38 ? 'woods' : m > 0.18 ? 'heath' : 'steppe';
     if (t < 0.66) return m > 0.66 ? 'forest' : m > 0.45 ? 'woods' : m > 0.2 ? 'meadow' : 'steppe';
     return m > 0.72 ? 'forest' : m > 0.5 ? 'woods' : m > 0.26 ? 'meadow' : m > 0.12 ? 'steppe' : 'scrub';
+  }
+
+  /** Deep water on a tile, tile by tile (chunkFields' `deep` hint: the open sea, a river's channel, a lake's middle). */
+  deepAt(x: number, y: number): boolean {
+    const L = this.landnessAt(x, y);
+    if (L <= 0) return L < -DEEP_SEA;
+    for (const code of this.segsAt(x, y)) {
+      const r = this.riversList[Math.floor(code / 65536)];
+      const i = code % 65536;
+      const [d, t] = segDist(x, y, r.points[i][0], r.points[i][1], r.points[i + 1][0], r.points[i + 1][1]);
+      if (d < r.width[i] + (r.width[i + 1] - r.width[i]) * t - DEEP_RIVER) return true;
+    }
+    if (this.riverAt(x, y) >= 0 || this.lakeAt(x, y) < 0) return false;
+    const s = DEEP_LAKE;
+    return this.lakeAt(x - s, y) >= 0 && this.lakeAt(x + s, y) >= 0 && this.lakeAt(x, y - s) >= 0 && this.lakeAt(x, y + s) >= 0;
+  }
+
+  /**
+   * Realm 2.0 R1.2 (the chunk pass): every tile of the 64 x 64 generation chunk (cx, cy) at once, row by row: its
+   * biome (an index into GEO_BIOMES, the very value biomeAt gives: a test checks every tile of several chunks), its
+   * height (elevationAt on dry land, 0 on water) and a deep-water hint (1: the open sea past DEEP_SEA tiles out, a
+   * river's channel more than DEEP_RIVER tiles inside its banks, a lake's middle). Several times faster than asking
+   * tile by tile: the landness is read once, and each river segment of the chunk's bucket (the bucket is the chunk)
+   * is walked once over the tiles it can reach instead of each tile walking the whole bucket.
+   */
+  chunkFields(cx: number, cy: number): GeoChunkFields {
+    const n = BUCKET;
+    const x0 = cx * n;
+    const y0 = cy * n;
+    const L = new Float64Array(n * n);
+    const T = new Float64Array(n * n);
+    const E = new Float64Array(n * n).fill(Infinity);
+    const riv = new Int32Array(n * n).fill(-1);
+    const deep = new Uint8Array(n * n);
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const k = j * n + i;
+        const l = this.landnessAt(x0 + i, y0 + j);
+        L[k] = l;
+        if (l > 0) T[k] = this.terrainAt(x0 + i, y0 + j);
+        else if (l < -DEEP_SEA) deep[k] = 1;
+      }
+    if (cx >= 0 && cy >= 0 && cx < BN && cy < BN)
+      for (const code of this.buckets[cy * BN + cx]) {
+        const r = this.riversList[Math.floor(code / 65536)];
+        const s = code % 65536;
+        const [ax, ay] = r.points[s];
+        const [bx, by] = r.points[s + 1];
+        const v = this.valley[r.index];
+        const reach = Math.max(v[s], v[s + 1]) + 1;
+        const i0 = Math.max(0, Math.floor(Math.min(ax, bx) - reach) - x0);
+        const i1 = Math.min(n - 1, Math.ceil(Math.max(ax, bx) + reach) - x0);
+        const j0 = Math.max(0, Math.floor(Math.min(ay, by) - reach) - y0);
+        const j1 = Math.min(n - 1, Math.ceil(Math.max(ay, by) + reach) - y0);
+        for (let j = j0; j <= j1; j++)
+          for (let i = i0; i <= i1; i++) {
+            const k = j * n + i;
+            if (L[k] <= 0) continue;
+            const [d, t] = segDist(x0 + i, y0 + j, ax, ay, bx, by);
+            const w = r.width[s] + (r.width[s + 1] - r.width[s]) * t;
+            if (d < w) {
+              if (riv[k] < 0) riv[k] = r.index;
+              if (d < w - DEEP_RIVER) deep[k] = 1;
+            }
+            const V = v[s] + (v[s + 1] - v[s]) * t;
+            if (d >= V) continue;
+            const bed = r.z[s] + (r.z[s + 1] - r.z[s]) * t;
+            const f = d <= w ? 0 : smooth01((d - w) / (V - w));
+            const val = bed + (T[k] - bed) * f;
+            if (val < E[k]) E[k] = val;
+          }
+      }
+    const biome = new Uint8Array(n * n);
+    const elev = new Float32Array(n * n);
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const k = j * n + i;
+        const x = x0 + i;
+        const y = y0 + j;
+        let b: GeoBiome;
+        if (L[k] <= 0) b = 'sea';
+        else if (riv[k] >= 0) b = 'river';
+        else if (this.lakeAt(x, y) >= 0) {
+          b = 'lake';
+          const s = DEEP_LAKE;
+          if (this.lakeAt(x - s, y) >= 0 && this.lakeAt(x + s, y) >= 0 && this.lakeAt(x, y - s) >= 0 && this.lakeAt(x, y + s) >= 0) deep[k] = 1;
+        } else {
+          const e = E[k] === Infinity ? T[k] : E[k];
+          elev[k] = e;
+          b = this.dryBiome(x, y, e, L[k]);
+        }
+        biome[k] = GEO_BIOME_INDEX[b];
+      }
+    return { biome, elev, deep, river: riv };
   }
 
   rivers(): readonly GeoRiver[] {
