@@ -234,8 +234,8 @@ describe('realm2 lands: build', () => {
     expect(a).toBe('a58fb637');
   });
 
-  it('builds within budget (about 500-800 ms here without the geography; CI margin x3), cached per seed', () => {
-    expect(lands.buildMs).toBeLessThan(2500);
+  it('builds within budget (about 500-800 ms here without the geography; CI margin x8, parallel CI runs reached 3.0 s), cached per seed', () => {
+    expect(lands.buildMs).toBeLessThan(6000);
     expect(realm2Lands(REALM2_SEED)).toBe(lands);
   });
 

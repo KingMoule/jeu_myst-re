@@ -14,6 +14,7 @@ import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
+import { skillPctLabel, skillXpLine } from './skillrow';
 import { snareTipHtml } from './trapping';
 import { loreTabHtml } from './lore';
 import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
@@ -538,9 +539,7 @@ export class UI {
     const sk = SKILL_BY_ID[id];
     const lp = levelProgress(this.g.p.xp[id]);
     const fmt = (n: number) => Math.floor(n).toLocaleString('en-US');
-    const next = lp.need
-      ? `<div>${fmt(lp.cur)} / ${fmt(lp.need)} xp · <b>${fmt(lp.need - lp.cur)}</b> to level ${lp.level + 1}</div>`
-      : `<div>Highest level reached.</div>`;
+    const next = `<div>${skillXpLine(lp, fmt)}</div>`;
     return `<div class="nm gold">${sk.icon} ${sk.name} ${lp.level}</div>${next}<div class="dim">Shows the last skill you trained. Total level ${totalLevel(this.g.p.xp)}.</div>`;
   }
 
@@ -997,8 +996,13 @@ export class UI {
     const el = $('#skills');
     const rows = SKILLS.map((s) => {
       const lp = levelProgress(g.p.xp[s.id]);
-      const tip = this.regTip(() => `<div class="nm gold">${s.icon} ${s.name}</div><div>${s.desc}</div><hr><div>${fmtNum(lp.cur)} / ${fmtNum(lp.need)} xp</div><div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div>${s.id === 'trapping' ? snareTipHtml(g) : ''}`);
-      return `<div class="skill" data-tip="${tip}"><span class="ic">${s.icon}</span><div style="flex:1"><div class="row"><span>${s.name}</span><span class="spacer"></span><b>${lp.level}</b></div><div class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></div></div></div>`;
+      const on = s.id === this.lastSkill;
+      const tip = this.regTip(() => {
+        const lq = levelProgress(g.p.xp[s.id]);
+        return `<div class="nm gold">${s.icon} ${s.name} ${lq.level}</div><div>${s.desc}</div><hr><div>${skillXpLine(lq, fmtNum)}</div><div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div>${s.id === this.lastSkill ? '<div class="dim">Shown on your health frame (the last skill you trained).</div>' : ''}${s.id === 'trapping' ? snareTipHtml(g) : ''}`;
+      });
+      const pct = skillPctLabel(lp);
+      return `<div class="skill${on ? ' on' : ''}" data-tip="${tip}"><span class="ic">${s.icon}</span><div style="flex:1"><div class="row"><span>${s.name}</span><span class="spacer"></span>${pct ? `<span class="sk-pct">${pct}</span>` : ''}<b>${lp.level}</b></div><div class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></div></div></div>`;
     }).join('');
     const tabs = `<div class="tabs2"><button data-sk="skills" class="${this.skillsTab === 'skills' ? 'on' : ''}">Skills</button><button data-sk="lore" class="${this.skillsTab === 'lore' ? 'on' : ''}">📜 Lore</button></div>`;
     const body =

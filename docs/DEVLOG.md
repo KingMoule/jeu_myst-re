@@ -2423,3 +2423,13 @@
   most 2 open, board <= MAX_CONTRACTS + 1; 3-seed on/off runs: contract gold -0.5% net (orders take plain slots).
 - Optional save fields only (`Contract.from/why`, `aftermathAt/aftermaths/aftermathFilled`), junk dropped on load by
   `sanitizeAftermath`. tests/aftermath.test.ts (5).
+
+## v0.177.0 — 2026-12-19 — Polish: the Skills panel reads at a glance (ui-ux-designer subagent; UI rotation) + QA
+- Each skill row shows a dim % toward its next level beside the level (nothing on a level with no XP yet, "max" at
+  120, never "100%" early); the skill the health frame follows has a gold edge and name; skill tooltips give exact XP,
+  what is left and the next level ("Highest level reached." at the cap). One helper (src/ui/skillrow.ts) also feeds the
+  health frame's XP tooltip. tests/skillrow.test.ts. Shots: panel-skills, mobile, custom staged XP; no page errors.
+- CI: the realm2 plan and lands build-time budgets got more margin (they failed under parallel CI runs).
+- QA gate (qa-tester) PASS after a NaN/negative guard on the label. QA hunt on ML5/ML1 (v0.175.0-v0.176.0):
+  tests/qa_0934.test.ts, 11 scenarios (save round-trip, expiry, catch-up caps, guild-grant gold conservation, daily
+  cap, determinism): no defects. Notes: the board can hold MAX_CONTRACTS + 1 with an aftermath order (accepted).
