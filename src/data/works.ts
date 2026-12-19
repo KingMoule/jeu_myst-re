@@ -100,7 +100,7 @@ export const workTotal = (w: WorkDef) => w.courses[0] + w.courses[1] + w.courses
 export const fitTotal = (w: WorkDef) => (w.fitting ? w.fitting.courses[0] + w.fitting.courses[1] + w.fitting.courses[2] : 0);
 
 /** ML4: of the planks or bars a woodcrafter or smith makes, the share they carry to a work that takes them. */
-export const FIT_SHARE = 0.25;
+export const FIT_SHARE = 0.2;
 
 /** Of the blocks a mason dresses, the share they carry to a work (the rest goes to the book and to hones). */
 export const MASON_LAY_SHARE = 0.6;
