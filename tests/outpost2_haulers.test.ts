@@ -33,7 +33,10 @@ function ready(level: number, seed = WORLD_SEED) {
   return { g, on };
 }
 
-const goldOf = (g: Game) => g.s.agents.reduce((s, a) => s + a.gold, 0);
+// (the adventurers' gold includes what their resting bids hold in escrow: a stale bid cancelled at the post comes
+// back to the purse, which is not new gold)
+const goldOf = (g: Game) =>
+  g.s.agents.reduce((s, a) => s + a.gold, 0) + g.s.market.orders.reduce((s, o) => s + (o.side === 'buy' && o.owner !== 'player' ? o.price * o.qty : 0), 0);
 
 describe('Outpost 2: haulers trade at Scorchwell’s factor', () => {
   it('the factor trades with an adventurer through the same board: drift moves, purse pays, no round-trip profit', () => {
