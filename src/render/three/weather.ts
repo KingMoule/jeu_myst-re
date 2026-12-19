@@ -115,3 +115,98 @@ export function frostOn(t: number): number {
   if (t === T.SWAMP) return 0.75;
   return 0;
 }
+
+// ------------------------------------------------------------------ the drizzle in the air
+/**
+ * The Greyrun's rain as streaks in the air (3D: one sheet of thin quads that follows the camera, sky.ts; classic 2D:
+ * a light streak overlay). The same rule as its sound (audio/scene.ts rainGain): the drizzle season, never below
+ * ground; the same density in town and in the wilds (only the roofs make the town sound louder).
+ */
+export const RAIN_AIR = {
+  /** Streaks in the air per ground tile at high quality (3D). */
+  density: 0.55,
+  /** Fall speed (world units a second) and the height the streaks fall from. */
+  speed: 9.5,
+  fall: 4.2,
+  /** A streak's length (world units) and width (screen pixels). */
+  len: 0.75,
+  px: 1.5,
+  /** Sideways slant per unit of fall: a little in calm air, steeper in the strongest gust. */
+  lean: 0.1,
+  leanGust: 0.42,
+  /** Seconds the rain takes to set in or clear entirely when the season turns. */
+  fade: 3,
+  /** Classic 2D: streaks on screen per 10,000 screen pixels. */
+  per2d: 2.4,
+};
+
+/** Whether the drizzle falls: the Greyrun season (any season index), and never below ground. */
+export function rainFalls(season: number | null, delve: boolean): boolean {
+  return !delve && seasonOf(season) === GREYRUN;
+}
+
+/** 0 in calm air … 1 in the strongest gust, from windAt's strength (0.55 calm … 1): the same as the wind's sound. */
+export function gustOf(wind: number): number {
+  if (!Number.isFinite(wind)) return 0;
+  return Math.max(0, Math.min(1, (wind - 0.55) / 0.45));
+}
+
+/** How far the rain drifts downwind per unit it falls (the streaks lean with the gusts, the way the trees bend). */
+export function rainLean(wind: number): number {
+  return RAIN_AIR.lean + RAIN_AIR.leanGust * gustOf(wind);
+}
+
+/** The share of the rain's streaks drawn at an adaptive quality: thinner on a slow machine, never gone. */
+export function rainShare(quality: number): number {
+  return quality >= 2 ? 1 : quality >= 1 ? 0.6 : 0.35;
+}
+
+/** `cur` one frame (`dt` s) later, moving toward `target` over `secs`; an unknown one (< 0) starts at its target. */
+export function fadeStep(cur: number, target: number, dt: number, secs: number): number {
+  if (cur < 0) return target;
+  const step = Math.max(0, dt) / secs;
+  return cur < target ? Math.min(target, cur + step) : Math.max(target, cur - step);
+}
+
+// ------------------------------------------------------------------ cloud shadows
+/**
+ * Large soft cloud shadows drifting over the land by day (3D: one plane over the view, darkening what lies under the
+ * clouds' noise, sky.ts). They travel downwind, the way the trees bend and the smoke drifts (+x, a little north), as
+ * fast as the wind blows. The Greyrun's sky is heavier: more of the land lies in shade.
+ */
+export const CLOUD = {
+  /** Tiles a second the shadows travel per unit of windAt's strength (0.55 … 1). */
+  speed: 1.1,
+  /** Their heading over the ground (x, y; unit length): downwind. */
+  dirX: 0.97,
+  dirY: -0.243,
+  /** How dark the heart of a shadow is by day (share of the light it takes). */
+  shade: 0.2,
+  /** Tiles across one turn of the noise (the larger octave; the finer one turns twice as often, and drifts 1.5 times
+   * as fast so the shapes change as they go). */
+  scale: 64,
+  /** The noise level where the shade starts and where it is full: fair weather, and the Greyrun's overcast. */
+  lo: 0.53,
+  hi: 0.68,
+  rainLo: 0.36,
+  rainHi: 0.62,
+};
+
+/** The shadows' travel (tiles along their heading) `dt` seconds later, at the wind's strength `wind`. */
+export function cloudStep(off: number, wind: number, dt: number): number {
+  const w = Number.isFinite(wind) ? Math.max(0, wind) : 0.55;
+  return off + CLOUD.speed * w * Math.max(0, dt);
+}
+
+/** One axis of the travel folded into a turn of the noise (the shader's offset stays small; seamless for both
+ * octaves: the finer one moves 1.5 turns of its own for each turn of the larger). */
+export function cloudWrap(v: number): number {
+  return Number.isFinite(v) ? ((v % CLOUD.scale) + CLOUD.scale) % CLOUD.scale : 0;
+}
+
+/** How strongly the cloud shadows show: by day only (they fade out through dusk), none below ground or at the
+ * lowest quality. */
+export function cloudShade(night: number, delve: boolean, quality: number): number {
+  if (delve || quality < 1) return 0;
+  return CLOUD.shade * Math.max(0, Math.min(1, 1 - night / 0.45));
+}

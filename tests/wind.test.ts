@@ -98,10 +98,10 @@ describe('leaves by the season', () => {
 });
 
 describe('the season in the air', () => {
-  it('every season has its own air, the Greyrun drizzle the densest', () => {
+  it('every season but the Greyrun has its own air particles (its drizzle is the rain sheet, sky.ts)', () => {
     expect(SEASON_AIR.length).toBe(SEASONS.length);
-    for (const r of SEASON_AIR) expect(r).toBeGreaterThan(0);
-    expect(Math.max(...SEASON_AIR)).toBe(SEASON_AIR[SEASONS.findIndex((s) => s.id === 'greyrun')]);
+    const grey = SEASONS.findIndex((s) => s.id === 'greyrun');
+    SEASON_AIR.forEach((r, i) => (i === grey ? expect(r).toBe(0) : expect(r).toBeGreaterThan(0)));
   });
 });
 
