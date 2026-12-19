@@ -9,7 +9,7 @@
  *   they work. "Something new has taken root around the croft." is right; "Hens now drop feathers" is not.
  * - Fixes are reassuring, not technical ("Fewer hiccups when saving long journeys."). Pure tech or server releases
  *   share the generic line below, or have no entry at all.
- * - Write `v: '0.161.0'` on a branch; the release replaces it with the version, like in docs/DEVLOG.md (a test
+ * - Write `v: 'vNEXT'` on a branch; the release replaces it with the version, like in docs/DEVLOG.md (a test
  *   checks the order, the cap and that no entry is newer than package.json).
  */
 export interface NewsEntry {
