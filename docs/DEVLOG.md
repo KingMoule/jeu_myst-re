@@ -2935,3 +2935,21 @@
 - `tests/attune2.test.ts` "Steady Swing" asserted exactly one log per harvest; a bonus yield from the wall-clock season
   or day part made it 2 on the CI runner (v0.190.2's push failed). It now checks at least one, keeping the speed and
   charge assertions it is about.
+
+## v0.191.0 — Quests Q2: the Questbook
+- `src/ui/questbook.ts`: the book (J, or the new Quests menu entry once goal `gear` is done): tabs Active, Available,
+  Done, Journal (titles to wear, keepsakes, epilogues, places read). Cards show the "Level N-M" band, the found line and
+  zones, the clue, unlocked hints and when the next one comes, glosses, done steps struck through, the current step with
+  have/need and a "Dusk in 12 min" countdown, steps ahead as icons only, the reward, Pin / Set aside / Claim.
+- Welcome page on first open; a save already past `gear` (new or migrated) gets no popup: a "The Questbook is open" line
+  under the goal and a "!" badge (welcome unread or new offers only). A riddle newly on offer pops its clue once as a
+  card with "Open Questbook".
+- HUD: while guided goals remain, a pinned quest is a second "Quest: ..." line (step icon, count); once the path is done
+  it takes the goal card and the one marker (`markerSpec` in game/quests.ts, `findTarget` in goalmarker.ts). Toasts or
+  a line flash on every quest event (tick, step done with the next step, ready, reward, new hint). Moon on the dial's
+  hover. Phone: a bottom sheet, segmented tabs, folded cards ("Unfold to see clue"), 44 px buttons.
+- Every action is an S2.3 op (`game/ops.ts`: `questAccept`, `questAbandon`, `questPin`, `questClaim`, `questTitle`,
+  `questWelcome`, `questSeen`; arguments checked as known quest ids, null to unpin, a list of at most 32 for seen), so
+  `?realm=server` runs them on the server; `quest`/`quests` events are forwarded to the client (wire.ts).
+  Tests: tests/questbook.test.ts (coexistence, badge, v1 fixture, no spoilers ahead, claim to journal, op routing);
+  tests/server-realmops.test.ts (take, pin, claim and wear a title through the server; bad shapes refused).

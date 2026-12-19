@@ -23,6 +23,8 @@ import { harvest, harvestAll, plant, plantAll } from './farming';
 import { playerGive, sponsorGathering } from './gatherings';
 import { fillOrder } from './granary';
 import { storeMat } from './homestead';
+import { abandon, accept, claim, markSeen, pinQuest, readWelcome, wearTitle } from './quests';
+import { QUEST } from '../data/quests';
 import { sellToCollector, setOnShelf, takeFromShelf } from './lore';
 import { playerFill } from './needs';
 import { playerRepairAll } from './repair';
@@ -38,6 +40,7 @@ import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, destroySlot, l
  * - `id`: a content or record id (letters, digits, `_ : . -`); `text`: free text up to 64 characters
  * - `bool`; `gear`: an equipment slot; `where`: a worn talisman slot or a bag slot
  * - `enum:a|b|c`: one of those words
+ * - `quest`: a quest id this build knows; `quests`: a list of them (at most 32, no repeats)
  */
 export type ArgKind = string;
 
@@ -139,6 +142,15 @@ export const OPS = {
   setOnShelf: { args: ['id'], run: (g: Game, id: string) => setOnShelf(g, id), ok: truthy, sent: true },
   takeFromShelf: { args: ['id'], run: (g: Game, id: string) => takeFromShelf(g, id), ok: truthy, sent: true },
   storeMat: { args: ['id'], run: (g: Game, id: string) => storeMat(g, id), ok: truthy, sent: 0 },
+  // ---- the Questbook (Quests Q2, ui/questbook.ts): the runner's own checks (status, the 8-quest cap) still apply; a
+  // refused take comes back with the runner's words (the client toasts them)
+  questAccept: { args: ['quest'], run: (g: Game, id: string) => accept(g, id), ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined), sent: true },
+  questAbandon: { args: ['quest'], run: (g: Game, id: string) => abandon(g, id), ok: truthy, sent: true },
+  questPin: { args: ['quest?'], run: (g: Game, id?: string | null) => pinQuest(g, id ?? null), ok: truthy, sent: true },
+  questClaim: { args: ['quest'], run: (g: Game, id: string) => claim(g, id), ok: truthy, sent: true },
+  questTitle: { args: ['text?'], run: (g: Game, t?: string | null) => wearTitle(g, t || null), ok: truthy, sent: true },
+  questWelcome: { args: [], run: (g: Game) => readWelcome(g), sent: undefined },
+  questSeen: { args: ['quests'], run: (g: Game, ids: string[]) => markSeen(g, ids), sent: undefined },
   // not in the realm yet: a delve takes the Game below ground (the view does not follow it there before S3)
   beginDelve: { args: ['idx', 'id?'], run: (g: Game, d: number, sigil?: string) => beginDelve(g, d, sigil ?? undefined), solo: true, sent: null },
   inviteAlly: { args: ['id', 'idx'], run: (g: Game, id: string, depth: number) => inviteAlly(g, g.sim.byId(id)!, depth), solo: true, sent: { ok: false, why: 'realm' } },
@@ -155,6 +167,7 @@ export function act<K extends OpName>(g: Game, op: K, ...args: Tail<Run<K>>): Re
 }
 
 const ID = /^[A-Za-z0-9_:.-]{1,64}$/;
+const isQuest = (v: unknown): v is string => typeof v === 'string' && Object.prototype.hasOwnProperty.call(QUEST, v);
 const isInt = (v: unknown): v is number => Number.isInteger(v) && Math.abs(v as number) <= 1e9;
 
 /** One argument checked against its kind (the player's state for slots), or `undefined` when it does not fit. */
@@ -185,6 +198,10 @@ function argOf(kind: string, v: unknown, g: Game): { v: unknown } | undefined {
       return typeof v === 'string' && (SLOTS as readonly string[]).includes(v) ? { v } : undefined;
     case 'where':
       return v === 'ring' || v === 'amulet' ? { v } : isInt(v) && v >= 0 && v < g.p.inv.length ? { v } : undefined;
+    case 'quest':
+      return isQuest(v) ? { v } : undefined;
+    case 'quests':
+      return Array.isArray(v) && v.length <= 32 && v.every(isQuest) && new Set(v).size === v.length ? { v: [...v] } : undefined;
   }
   return undefined;
 }

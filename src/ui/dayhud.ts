@@ -12,9 +12,10 @@ let lastKey = '';
 
 /**
  * The sun/moon hint on the minimap's corner: a tiny round sky where the sun (or the moon) crosses an arc as the day
- * goes on. Hidden below ground, where there is no sky. Redraws only when what it shows changes.
+ * goes on. Hidden below ground, where there is no sky. Redraws only when what it shows changes. Its hover text names
+ * the day part, the next one, and the moon.
  */
-export function updateDayHud(el: HTMLCanvasElement, phase: number | null) {
+export function updateDayHud(el: HTMLCanvasElement, phase: number | null, moon?: string) {
   if (phase === null) {
     el.style.display = 'none';
     return;
@@ -25,7 +26,8 @@ export function updateDayHud(el: HTMLCanvasElement, phase: number | null) {
   const ax = Math.round(d.arc * 40);
   const key = `${d.part}|${d.sun}|${ax}|${N}`;
   const mins = Math.max(1, Math.round(d.msLeft / 60_000));
-  el.title = `${d.part}: ${d.next.toLowerCase()} in ~${mins}m`;
+  // the moon's line too (ruins.ts moonLine: "Full moon in 3 nights"): riddles may ask for it
+  el.title = `${d.part}: ${d.next.toLowerCase()} in ~${mins}m${moon ? `\n${moon}` : ''}`;
   if (key === lastKey) return;
   lastKey = key;
   const ctx = el.getContext('2d')!;

@@ -1,0 +1,634 @@
+// The Questbook (Quests Q2, docs/design/quests.md §2 and §8): the panel (tabs Active, Available, Done, Journal), the
+// HUD's quest line, the welcome page, the riddle card and the feedback toasts. The runner is game/quests.ts: this file
+// only reads its views and calls its actions (through `questOp`, the realm server's hook).
+//
+// - Coexistence rule (questHud): while a guided goal remains, the goal keeps the HUD slot and the marker; a pinned quest
+//   is a second line ("Quest: ...") under it. Once the guided path is done, the pinned quest takes the slot.
+// - A save already past `gear` (new or migrated) with guided goals still open: nothing pops up on load. The goal card
+//   gets a second line, "The Questbook is open", and the menu entry a "!" badge until the welcome page is read.
+// - The "!" badge is for the unread welcome page and new offers only.
+// - Every action is a `quest*` op (game/ops.ts): the realm server runs it in `?realm=server`.
+// - Phone: the book is a bottom sheet; cards are folded (title, current step, Pin or Claim) and unfold on a tap to show
+//   the clue and the rest. Buttons are 44 px there.
+import type { Game } from '../game/game';
+import { bookOpen, newOffers, offer, questbookLists, questHud, questView, welcomeDue, type QuestView } from '../game/quests';
+import { act } from '../game/ops';
+import { NUDGE_AT, QUEST, QUEST_WELCOME, type QuestDef, type Reward, type SysIcon } from '../data/quests';
+import { PLACE } from '../data/places';
+import { ZONES } from '../data/monsters';
+import { SKILL_BY_ID } from '../data/skills';
+import { escapeHtml } from '../core/util';
+import { currentGoal } from '../game/goalmarker';
+
+export type BookTab = 'active' | 'available' | 'done' | 'journal';
+export const BOOK_TABS: readonly [BookTab, string][] = [
+  ['active', 'Active'],
+  ['available', 'Available'],
+  ['done', 'Done'],
+  ['journal', 'Journal'],
+];
+/** The book's colour (the runner's chat lines use the same). */
+export const BOOK_COLOR = '#e8c87a';
+export const BOOK_ICON = '📖';
+
+// ------------------------------------------------------------------ the ops (realm server)
+
+/** The book's actions: the `quest*` ops of game/ops.ts (run here in the solo game, sent to the realm server there). */
+export type QuestOpName = 'questAccept' | 'questAbandon' | 'questPin' | 'questClaim' | 'questTitle' | 'questWelcome' | 'questSeen';
+
+/** Run a quest op through `act` (solo: at once; `?realm=server`: the server runs it and its patch brings the result). */
+export function questOp(g: Game, op: QuestOpName, ...args: unknown[]): unknown {
+  return (act as (g: Game, op: string, ...a: unknown[]) => unknown)(g, op, ...args);
+}
+
+// ------------------------------------------------------------------ the model (pure: tests/questbook.test.ts)
+
+const SYS_NAME: Partial<Record<SysIcon, string>> = {
+  worldboss: 'World boss',
+  place: 'A place',
+  adventurers: 'Adventurers',
+  camp: 'Camp',
+  field: 'Tilled Field',
+  hearth: 'Hearth',
+  contracts: 'Contract Board',
+  party: 'Company',
+  workbench: 'Workbench',
+  market: 'Trading Post',
+  crag: 'The crags',
+  yard: "Mason's Yard",
+  hones: 'Hones',
+  elites: 'Elites',
+  works: "The realm's works",
+  alembic: 'Alembic',
+  caravans: 'Caravans',
+  dungeon: 'The Hollow Stair',
+  enchanting: 'Enchanting',
+  talismans: 'Talismans',
+};
+export const sysName = (s: SysIcon) => SYS_NAME[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
+
+/** A reward as short parts ("150g", "400 Cooking xp", "the title Good Company", "a reward chest"). */
+export function rewardBits(r: Reward): string[] {
+  const out: string[] = [];
+  if (r.gold) out.push(`${r.gold}g`);
+  for (const x of r.xp ?? []) out.push(`${x.n} ${SKILL_BY_ID[x.skill]?.name ?? x.skill} xp`);
+  if (r.chest) out.push('a reward chest');
+  if (r.keepsake) out.push(`the keepsake ${r.keepsake}`);
+  if (r.title) out.push(`the title ${r.title}`);
+  return out;
+}
+
+/** "Dusk in 12 min" / "Dusk now" for a timed step (null: no window). */
+export function waitLine(v: Pick<QuestView, 'waitMs' | 'waitPart'>): string | null {
+  if (!v.waitPart) return null;
+  const ms = v.waitMs ?? 0;
+  if (ms <= 0) return `${v.waitPart} now`;
+  const min = Math.max(1, Math.ceil(ms / 60_000));
+  return `${v.waitPart} in ${min} min`;
+}
+
+export interface StepCard {
+  icon: string;
+  sys: string;
+  state: 'done' | 'current' | 'ahead';
+  /** The objective line (empty for steps ahead: only their icon shows). */
+  text: string;
+}
+
+export interface QuestCard {
+  id: string;
+  title: string;
+  kind: QuestDef['kind'];
+  status: QuestView['status'];
+  level: string;
+  /** "Found at the Old Lookout". */
+  found: string;
+  /** The zones it plays in, by name. */
+  zones: string[];
+  clue?: string;
+  nudges: string[];
+  /** Riddles: when the next hint unlocks ("Next hint after 14 more minutes with this riddle running."). */
+  nextHint?: string;
+  gloss: string[];
+  steps: StepCard[];
+  /** The current step's index (0-based), and how many steps. */
+  stepNo: number;
+  stepCount: number;
+  have?: number;
+  need?: number;
+  /** "Dusk in 12 min". */
+  wait?: string;
+  pinned: boolean;
+  fresh: boolean;
+  resumes?: number;
+  reward: string[];
+  journal: string;
+}
+
+/** A role step's `{key}`: the adventurer playing it, else a plain word. */
+const roleText = (text: string, who: string | undefined) => text.replace(/\{(\w+)\}/g, (_, k: string) => who ?? `a ${k}`);
+
+export function questCard(g: Game, v: QuestView): QuestCard {
+  const def = QUEST[v.id];
+  const run = g.p.quests?.a[v.id];
+  const cur = v.steps.findIndex((s) => s.state === 'current');
+  const c: QuestCard = {
+    id: v.id,
+    title: v.title,
+    kind: v.kind,
+    status: v.status,
+    level: v.level,
+    found: def.found ?? '',
+    zones: (def.zones ?? []).map((z) => ZONES[z]?.name).filter((x): x is string => !!x),
+    clue: v.clue,
+    nudges: v.nudges,
+    gloss: def.gloss ?? [],
+    steps: v.steps.map((s) => ({ icon: s.icon, sys: sysName(s.sys as SysIcon), state: s.state, text: s.text ? roleText(s.text, s.state === 'current' ? run?.who : undefined) : '' })),
+    stepNo: cur < 0 ? v.steps.length : cur,
+    stepCount: v.steps.length,
+    have: v.have,
+    need: v.need,
+    pinned: v.pinned,
+    fresh: v.fresh,
+    resumes: v.resumes,
+    reward: rewardBits(v.reward),
+    journal: def.journal,
+  };
+  const w = waitLine(v);
+  if (w && v.status === 'active') c.wait = w;
+  if (v.kind === 'riddle' && v.status === 'active' && def.nudges && v.nudges.length < def.nudges.length) {
+    const left = Math.max(1, Math.ceil((NUDGE_AT[v.nudges.length] - (run?.p ?? 0)) / 60));
+    c.nextHint = `${v.nudges.length ? 'Another hint' : 'A hint'} after ${left} more minute${left > 1 ? 's' : ''} with this riddle taken.`;
+  }
+  return c;
+}
+
+/** The HUD's quest line: the pinned quest (or a pointer to the book), and whether it holds the slot. */
+export interface HudQuest {
+  /** 'second': a line under the guided goal; 'slot': the goal card is the quest's; 'none'. */
+  place: 'second' | 'slot' | 'none';
+  /** The pinned quest, when there is one. */
+  id?: string;
+  icon: string;
+  /** "Quest:" line words. */
+  title: string;
+  /** The current step's line (slot: shown under the title). */
+  step?: string;
+  /** "2/4" (only when the step counts more than one). */
+  count?: string;
+  wait?: string;
+  ready?: boolean;
+  /** Not a pinned quest: a pointer to the book ("The Questbook is open"). */
+  hint?: boolean;
+}
+
+export function hudQuest(g: Game): HudQuest {
+  const none: HudQuest = { place: 'none', icon: '', title: '' };
+  if (!bookOpen(g)) return none;
+  const guided = !!currentGoal(g.p.goalsDone);
+  const h = questHud(g);
+  if (h.questId) {
+    const v = questView(g, h.questId)!;
+    const c = questCard(g, v);
+    const cur = c.steps[c.stepNo];
+    return {
+      place: guided ? 'second' : 'slot',
+      id: v.id,
+      icon: v.status === 'ready' ? '✔' : cur?.icon ?? BOOK_ICON,
+      title: v.title,
+      step: v.status === 'ready' ? 'Done! Claim your reward in the Questbook.' : cur?.text,
+      count: v.status === 'active' && c.need && c.need > 1 ? `${c.have}/${c.need}` : undefined,
+      wait: c.wait,
+      ready: v.status === 'ready',
+    };
+  }
+  // no pin: a pointer to the book when it has something to say
+  if (welcomeDue(g)) return { place: guided ? 'second' : 'slot', icon: BOOK_ICON, title: 'The Questbook is open', hint: true };
+  const L = questbookLists(g);
+  const ready = L.active.find((v) => v.status === 'ready');
+  if (ready) return { place: guided ? 'second' : 'slot', id: ready.id, icon: '✔', title: `Reward waiting: ${ready.title}`, hint: true, ready: true };
+  if (guided) return none;
+  if (L.active.length) return { place: 'slot', icon: BOOK_ICON, title: 'No quest pinned', step: 'Pin one in the Questbook to follow it here.', hint: true };
+  if (L.available.length) return { place: 'slot', icon: BOOK_ICON, title: `${L.available.length} quest${L.available.length > 1 ? 's' : ''} on offer`, step: 'Take one from the Questbook.', hint: true };
+  return none;
+}
+
+/** The menu entry's badge: "!" for the unread welcome page or offers not seen yet, else none. */
+export const bookBadge = (g: Game): string | null => (bookOpen(g) && (welcomeDue(g) || newOffers(g) > 0) ? '!' : null);
+
+/** Everything the book shows (pure; the panel draws it). */
+export function questbookModel(g: Game) {
+  const L = questbookLists(g);
+  const card = (v: QuestView) => questCard(g, v);
+  const q = g.p.quests;
+  const done = L.done.map(card);
+  return {
+    open: bookOpen(g),
+    welcome: welcomeDue(g),
+    badge: bookBadge(g),
+    active: L.active.map(card),
+    available: L.available.map(card),
+    done,
+    journal: {
+      titles: q?.titles ?? [],
+      worn: q?.title,
+      keepsakes: (q?.d ?? []).map((id) => QUEST[id]?.reward.keepsake).filter((x): x is string => !!x),
+      pages: done.map((c) => ({ title: c.title, text: c.journal })),
+      places: (q?.j ?? []).map((id) => PLACE[id]?.name).filter((x): x is string => !!x),
+    },
+    hud: hudQuest(g),
+  };
+}
+export type QuestbookModel = ReturnType<typeof questbookModel>;
+
+// ------------------------------------------------------------------ HTML
+
+const esc = escapeHtml;
+
+/** The HUD quest line under the guided goal (place 'second'), or the whole goal card (place 'slot'). */
+export function hudQuestHtml(h: HudQuest, keyHint: string): string {
+  if (h.place === 'none') return '';
+  const count = h.count ? ` <span class="q-n">${h.count}</span>` : '';
+  const wait = h.wait ? ` <span class="q-wait">${esc(h.wait)}</span>` : '';
+  const cls = `q-line${h.ready ? ' ready' : ''}${h.hint ? ' hint' : ''}`;
+  if (h.place === 'second') {
+    const label = h.hint ? '' : '<span class="q-lbl">Quest:</span> ';
+    return `<div class="${cls}" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><span class="q-ic">${h.icon}</span><span class="q-t">${label}${esc(h.title)}</span>${count}${wait}</div>`;
+  }
+  const sub = h.step ? `<div class="q-step">${esc(h.step)}${count}${wait}</div>` : '';
+  return `<div class="${cls} slot" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><div class="g-title"><span class="q-ic">${h.icon}</span> ${h.hint ? '' : '<span class="q-lbl">Quest:</span> '}${esc(h.title)}</div>${sub}<div class="dim fs-xs q-foot">${h.hint ? 'Questbook' : 'Pinned quest'}${keyHint ? ` · ${keyHint.replace(/^ \(|\)$/g, '')} to open` : ''}</div></div>`;
+}
+
+function stepsHtml(c: QuestCard): string {
+  const rows: string[] = [];
+  const ahead: StepCard[] = [];
+  c.steps.forEach((s) => {
+    if (s.state === 'ahead') return void ahead.push(s);
+    if (s.state === 'done') return void rows.push(`<li class="qs done"><span class="qs-ic">✓</span><span class="qs-t">${esc(s.text)}</span></li>`);
+    const count = c.need && c.need > 1 ? `<span class="qs-n">${c.have}/${c.need}</span>` : '';
+    const wait = c.wait ? `<span class="qs-wait">${esc(c.wait)}</span>` : '';
+    rows.push(`<li class="qs cur"><span class="qs-ic" title="${esc(s.sys)}">${s.icon}</span><span class="qs-t">${esc(s.text)}</span>${count}${wait}</li>`);
+  });
+  if (ahead.length)
+    rows.push(
+      `<li class="qs ahead"><span class="qs-lbl">Ahead:</span>${ahead.map((s) => `<span class="qs-chip" title="${esc(s.sys)}" aria-label="${esc(s.sys)}">${s.icon}</span>`).join('')}</li>`,
+    );
+  return rows.length ? `<ol class="q-steps">${rows.join('')}</ol>` : '';
+}
+
+/** A quest card. `folded` (phone): only the title, the current step and the main buttons; null: not foldable (desktop). */
+export function cardHtml(c: QuestCard, folded: boolean | null): string {
+  const tag =
+    c.status === 'ready'
+      ? '<span class="q-tag ready">Ready</span>'
+      : c.fresh
+        ? '<span class="q-tag new">New</span>'
+        : c.pinned
+          ? '<span class="q-tag pin">Pinned</span>'
+          : c.resumes !== undefined
+            ? `<span class="q-tag">Set aside</span>`
+            : '';
+  const kind = c.kind === 'riddle' ? 'Riddle' : c.kind === 'chain' ? 'Errand' : 'Rite';
+  const where = [c.found, c.zones.length ? c.zones.join(', ') : ''].filter(Boolean).map(esc).join(' · ');
+  const progress = c.status === 'active' ? ` · step ${c.stepNo + 1} of ${c.stepCount}` : c.status === 'available' ? ` · ${c.stepCount} step${c.stepCount > 1 ? 's' : ''}` : '';
+  const head = `<div class="q-head" data-qfold="${c.id}"><span class="q-name">${esc(c.title)}</span>${tag}<span class="spacer"></span><span class="q-lvl">${esc(c.level)}</span>${folded !== null ? `<span class="q-fold" aria-hidden="true">${folded ? '▸' : '▾'}</span>` : ''}</div>
+    <div class="q-sub dim fs-xs">${kind}${progress}${where ? ` · ${where}` : ''}</div>`;
+  // the main buttons
+  const btns: string[] = [];
+  if (c.status === 'ready') btns.push(`<button class="primary q-claim" data-qa="claim" data-q="${c.id}">Claim reward</button>`);
+  if (c.status === 'available') btns.push(`<button class="primary" data-qa="accept" data-q="${c.id}">${c.resumes !== undefined && c.resumes > 0 ? `Resume (step ${c.resumes + 1})` : 'Take quest'}</button>`);
+  if (c.status === 'active' || c.status === 'ready') btns.push(`<button data-qa="pin" data-q="${c.id}" class="${c.pinned ? 'on' : ''}" title="${c.pinned ? 'Stop following it on screen' : 'Follow it on screen, under your goal'}">${c.pinned ? 'Unpin' : 'Pin'}</button>`);
+  const cur = c.steps[c.stepNo];
+  if (folded) {
+    const line =
+      c.status === 'active' && cur
+        ? `<div class="q-cur"><span class="qs-ic">${cur.icon}</span> ${esc(cur.text)}${c.need && c.need > 1 ? ` <span class="qs-n">${c.have}/${c.need}</span>` : ''}${c.wait ? ` <span class="qs-wait">${esc(c.wait)}</span>` : ''}</div>`
+        : c.status === 'ready'
+          ? '<div class="q-cur good">Every step done.</div>'
+          : '';
+    return `<div class="q-card folded${c.status === 'ready' ? ' ready' : ''}" data-qcard="${c.id}">${head}${line}<div class="q-acts">${btns.join('')}<span class="spacer"></span><button class="q-more" data-qfold="${c.id}">${c.clue ? 'Unfold to see clue' : 'Details'}</button></div></div>`;
+  }
+  const clue = c.clue ? `<div class="q-clue">${esc(c.clue)}</div>` : '';
+  const nudges = c.nudges.map((n, i) => `<div class="q-nudge"><b>Hint ${i + 1}:</b> ${esc(n)}</div>`).join('');
+  const next = c.nextHint ? `<div class="dim fs-xs q-next">${esc(c.nextHint)}</div>` : '';
+  const gloss = c.gloss.length
+    ? `<div class="q-gloss">${c.gloss
+        .map((x) => {
+          const i = x.indexOf(':');
+          return i > 0 ? `<div><b>${esc(x.slice(0, i))}</b>${esc(x.slice(i))}</div>` : `<div>${esc(x)}</div>`;
+        })
+        .join('')}</div>`
+    : '';
+  const steps = c.status === 'available' ? aheadOnly(c) : c.status === 'done' ? '' : stepsHtml(c);
+  const reward = c.reward.length ? `<div class="q-reward"><span class="dim">Reward:</span> ${c.reward.map(esc).join(' · ')}</div>` : '';
+  const journal = c.status === 'done' ? `<div class="q-journal">${esc(c.journal)}</div>` : '';
+  const set = c.status === 'active' ? `<button class="small q-aside" data-qa="abandon" data-q="${c.id}" title="Back to Available. Your progress is kept.">Set aside</button>` : '';
+  const acts = btns.length || set ? `<div class="q-acts">${btns.join('')}<span class="spacer"></span>${set}</div>` : '';
+  return `<div class="q-card${c.status === 'ready' ? ' ready' : ''}${c.pinned ? ' pinned' : ''}" data-qcard="${c.id}">${head}${clue}${nudges}${next}${steps}${gloss}${journal}${reward}${acts}</div>`;
+}
+
+/** An offer's road: the steps as icons only (what each touches, nothing more). */
+function aheadOnly(c: QuestCard): string {
+  return `<ol class="q-steps"><li class="qs ahead"><span class="qs-lbl">Steps:</span>${c.steps.map((s) => `<span class="qs-chip" title="${esc(s.sys)}" aria-label="${esc(s.sys)}">${s.icon}</span>`).join('')}</li></ol>`;
+}
+
+const EMPTY: Record<BookTab, string> = {
+  active: 'No quest taken yet. Pick one from Available.',
+  available: 'Clues and errands turn up here as you explore.',
+  done: 'Finished quests are kept here.',
+  journal: 'Your journal fills as you finish quests and read the places you find.',
+};
+
+export function welcomeHtml(): string {
+  return `<div class="q-welcome">
+    <p>${esc(QUEST_WELCOME)}</p>
+    <ul class="q-how">
+      <li><b>Available</b>: errands and riddles on offer. Take the ones you like.</li>
+      <li><b>Pin</b> a quest to follow it on screen. Steps ahead show only their icon.</li>
+      <li>Riddles are solved by reading the clue: a place, a time of day, the right things in your bags.</li>
+      <li>Setting a quest aside keeps your progress.</li>
+    </ul>
+    <button class="primary q-wgo" data-qa="welcome">Open the book</button>
+  </div>`;
+}
+
+function journalHtml(m: QuestbookModel): string {
+  const J = m.journal;
+  const parts: string[] = [];
+  if (J.titles.length)
+    parts.push(
+      `<div class="sect title">Titles</div><div class="q-titles">${J.titles
+        .map((t) => `<div class="row"><span>${esc(t)}</span><span class="spacer"></span>${J.worn === t ? `<button class="small on" data-qa="title" data-t="">Worn · take off</button>` : `<button class="small" data-qa="title" data-t="${esc(t)}">Wear</button>`}</div>`)
+        .join('')}</div>`,
+    );
+  if (J.keepsakes.length) parts.push(`<div class="sect title">Keepsakes</div><div>${J.keepsakes.map(esc).join(' · ')}</div>`);
+  if (J.pages.length) parts.push(`<div class="sect title">Pages</div>${J.pages.map((p) => `<div class="q-page"><b>${esc(p.title)}</b><div class="q-journal">${esc(p.text)}</div></div>`).join('')}`);
+  if (J.places.length) parts.push(`<div class="sect title">Places you have read</div><div class="q-places">${J.places.map(esc).join(' · ')}</div>`);
+  return parts.length ? parts.join('') : `<div class="q-empty dim">${EMPTY.journal}</div>`;
+}
+
+export function bookHtml(m: QuestbookModel, tab: BookTab, isFolded: (id: string) => boolean | null): string {
+  const close = '<button class="x" data-close aria-label="Close">✕</button>';
+  if (m.welcome) return `<h2 class="title">${BOOK_ICON} Questbook${close}</h2>${welcomeHtml()}`;
+  const count = (t: BookTab) => (t === 'active' ? m.active.length : t === 'available' ? m.available.length : t === 'done' ? m.done.length : 0);
+  const tabs = BOOK_TABS.map(([t, label]) => {
+    const n = count(t);
+    const dot = t === 'available' && m.available.some((c) => c.fresh) ? '<span class="q-dot" aria-label="new">!</span>' : t === 'active' && m.active.some((c) => c.status === 'ready') ? '<span class="q-dot ok" aria-label="reward waiting">✔</span>' : '';
+    return `<button role="tab" aria-selected="${tab === t}" data-qt="${t}" class="${tab === t ? 'on' : ''}">${label}${n ? ` <span class="q-cnt">${n}</span>` : ''}${dot}</button>`;
+  }).join('');
+  const list = tab === 'journal' ? null : m[tab];
+  const body = list ? (list.length ? list.map((c) => cardHtml(c, isFolded(c.id))).join('') : `<div class="q-empty dim">${EMPTY[tab]}</div>`) : journalHtml(m);
+  const sub = m.active.length ? `<span class="sub">${m.active.filter((c) => c.status === 'active').length} running</span>` : '';
+  return `<h2 class="title">${BOOK_ICON} Questbook${sub}${close}</h2><div class="q-tabs" role="tablist">${tabs}</div><div class="q-body">${body}</div>`;
+}
+
+// ------------------------------------------------------------------ the riddle card
+
+/** A riddle newly on offer, not yet seen in the book: its clue pops up once (then it counts as seen). */
+export function freshRiddle(g: Game): QuestDef | null {
+  if (!bookOpen(g) || welcomeDue(g)) return null;
+  const seen = g.p.quests?.seen ?? [];
+  return offer(g).find((d) => d.kind === 'riddle' && !seen.includes(d.id)) ?? null;
+}
+
+export function riddleCardHtml(d: QuestDef): string {
+  return `<h2 class="title">${BOOK_ICON} A riddle: ${esc(d.title)}</h2>
+    <div class="dim fs-xs">${esc(d.found ?? '')}${d.found ? ' · ' : ''}Level ${d.band[0]}-${d.band[1]}</div>
+    <div class="q-clue">${esc(d.clue ?? '')}</div>
+    <p class="dim fs-xs">It waits in the Questbook under Available. Take it when you like.</p>
+    <div class="row"><span class="spacer"></span><button data-later>Later</button><button class="primary" data-open-book>Open Questbook</button></div>`;
+}
+
+// ------------------------------------------------------------------ the panel (DOM)
+
+/** What the panel needs from the UI. */
+export interface BookHost {
+  toast(text: string, color?: string, ms?: number): void;
+  modal(html: string, bind?: (el: HTMLElement, close: () => void) => void, onClose?: () => void): () => void;
+  /** Re-draw the goal card (the HUD quest line lives there). */
+  goalsDirty(): void;
+  /** Another panel shares the book's place on screen: close it. */
+  beforeOpen(): void;
+}
+
+export class Questbook {
+  tab: BookTab = 'active';
+  private el: HTMLElement;
+  private dirty = true;
+  private timer = 0;
+  /** Phone cards unfolded by a tap (desktop cards never fold). */
+  private unfolded = new Set<string>();
+  /** Offers shown on the Available tab: marked seen when the book closes or the tab changes. */
+  private shownFresh = new Set<string>();
+  /** The HUD line flashes on its next draw (a quest event). */
+  flash = false;
+  private riddleUp = false;
+
+  constructor(
+    private g: Game,
+    private host: BookHost,
+    el: HTMLElement,
+    private phone: () => boolean,
+  ) {
+    this.el = el;
+    g.on('quests', () => ((this.dirty = true), host.goalsDirty()));
+    g.on('quest', (kind: string, id: string) => this.feedback(kind, id));
+    el.addEventListener('click', (e) => this.click(e));
+  }
+
+  get isOpen() {
+    return this.el.classList.contains('open');
+  }
+
+  /** Open (on a quest's card, when given) or close the book. */
+  toggle(force?: boolean, focus?: string) {
+    const open = force ?? !this.isOpen;
+    if (!open) {
+      if (this.isOpen) this.flushSeen();
+      this.el.classList.remove('open');
+      return;
+    }
+    if (!bookOpen(this.g)) return;
+    if (!this.isOpen) {
+      this.host.beforeOpen();
+      this.tab = this.pickTab(focus);
+      this.el.scrollTop = 0;
+    } else if (focus) this.tab = this.pickTab(focus);
+    if (focus) this.unfolded.add(focus);
+    this.el.classList.add('open');
+    this.render();
+    if (focus) this.el.querySelector(`[data-qcard="${focus}"]`)?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** The tab to open on: the focused quest's, else a reward waiting, else new offers with nothing running, else the last. */
+  private pickTab(focus?: string): BookTab {
+    const m = questbookModel(this.g);
+    if (focus) {
+      if (m.active.some((c) => c.id === focus)) return 'active';
+      if (m.available.some((c) => c.id === focus)) return 'available';
+    }
+    if (m.active.some((c) => c.status === 'ready')) return 'active';
+    if (m.available.some((c) => c.fresh) && !m.active.some((c) => c.status === 'active')) return 'available';
+    // the last tab, unless it is empty: then the first that is not
+    const n: Record<BookTab, number> = { active: m.active.length, available: m.available.length, done: m.done.length, journal: 1 };
+    if (n[this.tab]) return this.tab;
+    return (['active', 'available', 'done'] as const).find((t) => n[t]) ?? 'active';
+  }
+
+  private flushSeen() {
+    if (!this.shownFresh.size) return;
+    const ids = [...this.shownFresh];
+    this.shownFresh.clear();
+    questOp(this.g, 'questSeen', ids);
+  }
+
+  /** Twice a second from the UI: redraw when something changed, and once a second while a countdown runs. */
+  update(dt: number) {
+    this.timer -= dt;
+    const tick = this.timer <= 0;
+    if (tick) this.timer = 1;
+    if (this.isOpen && (this.dirty || tick)) this.render();
+    if (tick) {
+      // once a second the goal card is drawn again (cheap: it only touches the DOM when its text changed): countdowns
+      // move, and in the realm the server's patch can land after the event that announced it
+      this.host.goalsDirty();
+      this.riddleCard();
+    }
+  }
+
+  render() {
+    this.dirty = false;
+    if (!this.isOpen) return;
+    const g = this.g;
+    if (!bookOpen(g)) return void this.el.classList.remove('open');
+    const m = questbookModel(g);
+    const phone = this.phone();
+    const html = bookHtml(m, this.tab, (id) => (phone ? !this.unfolded.has(id) : null));
+    if (html === this.lastHtml) return;
+    const scroll = this.el.scrollTop;
+    this.el.innerHTML = html;
+    this.lastHtml = html;
+    this.el.scrollTop = scroll;
+    if (this.tab === 'available') for (const c of m.available) if (c.fresh) this.shownFresh.add(c.id);
+  }
+  private lastHtml = '';
+
+  private click(e: MouseEvent) {
+    const t = e.target as HTMLElement;
+    const g = this.g;
+    if (t.closest('[data-close]')) return this.toggle(false);
+    const tab = t.closest<HTMLElement>('[data-qt]');
+    if (tab) {
+      this.flushSeen();
+      this.tab = tab.dataset.qt as BookTab;
+      this.el.scrollTop = 0;
+      return this.render();
+    }
+    const btn = t.closest<HTMLElement>('[data-qa]');
+    if (btn) {
+      e.stopPropagation();
+      const id = btn.dataset.q ?? '';
+      switch (btn.dataset.qa) {
+        case 'welcome':
+          questOp(g, 'questWelcome');
+          this.tab = this.pickTab();
+          break;
+        case 'accept': {
+          const r = questOp(g, 'questAccept', id);
+          if (typeof r === 'string') this.host.toast(r, '#ff9a7a');
+          else if (r === true) {
+            this.shownFresh.delete(id);
+            this.tab = 'active';
+            this.unfolded.add(id);
+          }
+          break;
+        }
+        case 'abandon':
+          if (questOp(g, 'questAbandon', id) === true) this.host.toast(`Set aside: ${QUEST[id]?.title ?? ''}. Your progress is kept.`, '#cfc0a0');
+          break;
+        case 'pin': {
+          const was = g.p.quests?.pin === id;
+          questOp(g, 'questPin', was ? null : id);
+          if (!was) this.host.toast(currentGoal(g.p.goalsDone) ? 'Pinned: it shows under your goal.' : 'Pinned: it shows on screen.', BOOK_COLOR);
+          break;
+        }
+        case 'claim':
+          questOp(g, 'questClaim', id);
+          break;
+        case 'title':
+          questOp(g, 'questTitle', btn.dataset.t || null);
+          break;
+      }
+      this.dirty = true;
+      this.host.goalsDirty();
+      return this.render();
+    }
+    const fold = t.closest<HTMLElement>('[data-qfold]');
+    if (fold && this.phone()) {
+      const id = fold.dataset.qfold!;
+      if (this.unfolded.has(id)) this.unfolded.delete(id);
+      else this.unfolded.add(id);
+      this.render();
+    }
+  }
+
+  /** Feedback on every quest event: a toast, and the HUD line flashes when the quest is on it. */
+  private feedback(kind: string, id: string) {
+    const def = QUEST[id];
+    if (!def) return;
+    const g = this.g;
+    this.dirty = true;
+    const h = hudQuest(g);
+    const onHud = h.id === id && h.place !== 'none' && !h.hint;
+    if (h.id === id || onHud) this.flash = true;
+    this.host.goalsDirty();
+    const v = questView(g, id);
+    switch (kind) {
+      case 'tick':
+        if (!onHud && v?.need) this.host.toast(`${v.steps.find((s) => s.state === 'current')?.icon ?? BOOK_ICON} ${def.title}: ${v.have}/${v.need}`, BOOK_COLOR, 2200);
+        break;
+      case 'step': {
+        const cur = v?.steps.findIndex((s) => s.state === 'current') ?? -1;
+        this.host.toast(`✓ ${def.title}: step ${cur} of ${def.steps.length} done`, BOOK_COLOR);
+        const next = cur >= 0 ? v!.steps[cur] : null;
+        if (next?.text) this.host.toast(`Next: ${next.text.replace(/\{(\w+)\}/g, (_, k: string) => `a ${k}`)}`, '#e8dcc4', 4200);
+        break;
+      }
+      case 'ready':
+        this.host.toast(`✔ ${def.title}: every step done. Claim your reward in the Questbook.`, BOOK_COLOR, 4500);
+        break;
+      case 'claim': {
+        const bits = rewardBits(def.reward);
+        if (bits.length) this.host.toast(`Reward: ${bits.join(' · ')}`, '#ffd75a', 4000);
+        break;
+      }
+      case 'nudge':
+        this.host.toast(`${BOOK_ICON} A new hint for ${def.title} in the Questbook.`, BOOK_COLOR, 4000);
+        break;
+    }
+  }
+
+  /** A riddle newly on offer: its clue pops up once, as a card (never over another dialog or the book itself). */
+  private riddleCard() {
+    if (this.riddleUp || this.isOpen || document.querySelector('.modal-back')) return;
+    const d = freshRiddle(this.g);
+    if (!d) return;
+    this.riddleUp = true;
+    const seen = () => {
+      this.riddleUp = false;
+      questOp(this.g, 'questSeen', [d.id]);
+    };
+    this.host.modal(
+      riddleCardHtml(d),
+      (m, close) => {
+        m.classList.add('q-riddle');
+        (m.querySelector('[data-later]') as HTMLElement).onclick = close;
+        (m.querySelector('[data-open-book]') as HTMLElement).onclick = () => {
+          close();
+          this.toggle(true, d.id);
+        };
+      },
+      seen,
+    );
+  }
+}

@@ -487,3 +487,92 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 @media (max-width: 380px) { .cb-q { grid-template-columns: 34px 34px 58px; } }
 .cb-row .nw { white-space: nowrap; }
 @media (max-width: 380px) { .cb-row { gap: var(--sp-2); } .cb-row .ic { width: 22px; font-size: 18px; } }
+/* Quests Q2: the Questbook (ui/questbook.ts) and the HUD's quest line */
+#quests { left: 50%; top: 60px; transform: translateX(-50%); width: 560px; max-height: calc(calc(100 * var(--vh)) - 200px); overflow-y: auto; --q: #e8c87a; }
+/* with the book open, toasts (quest feedback) sit under it, above the hotbar, instead of over its cards */
+#ui:has(#quests.open) #toasts { top: auto; bottom: 84px; }
+.q-tabs { display: flex; gap: 0; margin-bottom: var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.q-tabs button { flex: 1; border: 0; border-radius: 0; border-right: 1px solid var(--border); background: linear-gradient(#33281b, #221a11); }
+.q-tabs button:last-child { border-right: 0; }
+.q-tabs button.on { background: linear-gradient(#5a4524, #3a2c16); color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
+.q-tabs .q-cnt { color: var(--dim); font-size: var(--fs-xs); }
+.q-tabs button.on .q-cnt { color: #d8c48a; }
+.q-dot { display: inline-block; margin-left: 4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #c8402e; color: #fff; font: 700 10px/15px 'Segoe UI', Tahoma, sans-serif; vertical-align: 1px; }
+.q-dot.ok { background: #3c8a3c; }
+.q-empty { padding: var(--sp-6) var(--sp-4); text-align: center; font-style: italic; }
+.q-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: rgba(0,0,0,0.2); box-shadow: inset 0 0 10px rgba(0,0,0,0.35); padding: var(--sp-4) 10px; margin: 0 0 var(--sp-4); }
+.q-card.pinned { box-shadow: inset 3px 0 0 var(--q), inset 0 0 10px rgba(0,0,0,0.35); }
+.q-card.ready { border-color: var(--gold); box-shadow: 0 0 0 1px #ffd75a40, 0 0 12px #ffd75a26, inset 0 0 10px rgba(0,0,0,0.35); }
+.q-head { display: flex; align-items: center; gap: var(--sp-3); }
+.q-name { font-family: Georgia, 'Times New Roman', serif; font-size: var(--fs-lg); color: var(--gold); letter-spacing: 0.3px; }
+.q-lvl { font-size: var(--fs-xs); color: #cdbb98; white-space: nowrap; border: 1px solid var(--border); border-radius: 3px; padding: 0 5px; }
+.q-tag { font-size: var(--fs-xs); white-space: nowrap; border-radius: 3px; padding: 0 5px; background: #4a3a26; color: #e8dcc4; }
+.q-tag.new { background: #c8402e; color: #fff; }
+.q-tag.ready { background: var(--gold); color: #1d1408; font-weight: 600; }
+.q-tag.pin { background: #3a2f1a; color: var(--q); border: 1px solid #8a7040; }
+.q-fold { color: var(--dim); width: 14px; text-align: center; }
+.q-sub { margin: 1px 0 var(--sp-3); }
+.q-clue { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: var(--fs-md); line-height: 1.45; color: #efe2c2; background: linear-gradient(rgba(70,54,30,0.45), rgba(46,35,20,0.45)); border: 1px solid #5e4a2c; border-left: 3px solid var(--q); border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); margin: var(--sp-3) 0; }
+.q-nudge { font-size: var(--fs-sm); margin: var(--sp-2) 0; padding-left: var(--sp-4); border-left: 2px solid #8fb8ff80; color: #d8e4f4; }
+.q-nudge b { color: #9fc4ff; font-weight: 600; }
+.q-next { margin: var(--sp-2) 0; font-style: italic; }
+.q-steps { list-style: none; margin: var(--sp-3) 0; padding: 0; }
+.qs { display: flex; align-items: baseline; gap: var(--sp-3); padding: 3px 0; }
+.qs-ic { width: 20px; flex: none; text-align: center; }
+.qs-t { flex: 1; min-width: 0; }
+.qs.done { color: var(--dim); }
+.qs.done .qs-t { text-decoration: line-through; text-decoration-color: #9a8c7480; }
+.qs.done .qs-ic { color: var(--green); }
+.qs.cur { color: #fff2d2; font-weight: 600; background: rgba(232,200,122,0.08); border-radius: var(--radius); padding: 4px var(--sp-2); margin: 0 calc(-1 * var(--sp-2)); }
+.qs-n { color: var(--q); font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+.qs-wait { color: #f0a878; font-size: var(--fs-xs); white-space: nowrap; font-weight: normal; }
+.qs.ahead { align-items: center; gap: var(--sp-2); color: var(--dim); font-size: var(--fs-xs); }
+.qs-lbl { margin-right: var(--sp-1); }
+.qs-chip { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid #6b5332a0; background: rgba(0,0,0,0.25); border-radius: 50%; font-size: 14px; line-height: 1; cursor: help; }
+.q-gloss { font-size: var(--fs-xs); color: #b8aa90; margin: var(--sp-3) 0; }
+.q-gloss b { color: #d8c8a8; font-weight: 600; }
+.q-reward { font-size: var(--fs-sm); margin-top: var(--sp-3); }
+.q-journal { font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: #d8ccb0; margin: var(--sp-2) 0; line-height: 1.4; }
+.q-page { margin-bottom: var(--sp-4); }
+.q-titles .row { padding: 2px 0; }
+.q-acts { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); }
+.q-acts .q-claim { padding-left: 18px; padding-right: 18px; font-weight: 600; }
+.q-cur { margin: var(--sp-2) 0 0; }
+.q-welcome { padding: var(--sp-2) var(--sp-2) var(--sp-4); }
+.q-welcome p { font-size: var(--fs-lg); line-height: 1.45; margin: 0 0 var(--sp-4); }
+.q-how { margin: 0 0 var(--sp-5); padding-left: 18px; line-height: 1.55; color: #d8ccb0; }
+.q-how b { color: var(--q); }
+.q-wgo { font-weight: 600; padding-left: 18px; padding-right: 18px; }
+.modal.q-riddle { max-width: 460px; }
+/* the HUD's quest line: under the guided goal ("Quest: ..."), or the whole goal card once the path is done */
+#goals .q-line { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid #6b533299; cursor: pointer; display: flex; align-items: baseline; gap: var(--sp-2); border-radius: 0 0 var(--radius) var(--radius); }
+#goals .q-line:hover .q-t { color: #fff2d2; }
+#goals .q-line .q-ic { flex: none; }
+#goals .q-line .q-t { flex: 1; min-width: 0; color: #e8dcc4; }
+#goals .q-lbl { color: #e8c87a; font-weight: 600; }
+#goals .q-n { color: #e8c87a; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#goals .q-wait { color: #f0a878; white-space: nowrap; font-size: var(--fs-xs); }
+#goals .q-line.hint .q-t { color: #e8c87a; }
+#goals .q-line.ready .q-t, #goals .q-line.ready .q-ic { color: var(--gold); }
+#goals .q-line.slot { display: block; margin: 0; padding: 0; border: 0; }
+#goals .q-line.slot .q-step { margin-top: 1px; }
+#goals .q-line.slot .q-foot { margin-top: 3px; }
+#goals.quest { border-color: #8a7040; }
+#goals .q-line.flash { animation: q-flash 1.1s ease-out; }
+@keyframes q-flash { 0% { background: rgba(255,215,90,0.38); box-shadow: 0 0 0 2px rgba(255,215,90,0.5); } 100% { background: transparent; box-shadow: 0 0 0 0 rgba(255,215,90,0); } }
+@media (prefers-reduced-motion: reduce) { #goals .q-line.flash { animation: none; outline: 1px solid var(--gold); } }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #quests { left: 0; right: 0; top: auto; bottom: 0; width: auto; transform: none; max-height: calc(86 * var(--vh)); }
+  #ui:has(#quests.open) #toasts { top: 8px; bottom: auto; z-index: 30; }
+  .q-tabs { position: sticky; top: 36px; z-index: 2; }
+  .q-tabs button { min-height: 44px; padding: 0 var(--sp-1); font-size: var(--fs-md); }
+  .q-head { min-height: 32px; cursor: pointer; }
+  .q-name { font-size: 16px; }
+  .q-acts { flex-wrap: wrap; row-gap: var(--sp-3); }
+  .q-acts button, .q-welcome button, .q-titles button { min-height: 44px; padding-left: 14px; padding-right: 14px; font-size: var(--fs-md); }
+  .q-card.folded .q-acts { margin-top: var(--sp-3); }
+  .q-more { color: #d8c8a8; }
+  .qs-chip { width: 28px; height: 28px; }
+  /* the narrow HUD column: the quest line keeps to two lines */
+  #goals .q-line:not(.slot) .q-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}

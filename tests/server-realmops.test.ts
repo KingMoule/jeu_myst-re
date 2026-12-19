@@ -26,6 +26,10 @@ import { Game } from '../src/game/game';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { bindGame, PREDICT_WAIT } from '../src/net/realmview';
 import { act, entryKey } from '../src/game/ops';
+import { offer } from '../src/game/quests';
+import { BOOK_GOAL, QUEST } from '../src/data/quests';
+import { GOAL_ORDER } from '../src/game/goals';
+const C4 = 'q_bread_bristles';
 import { checkName } from '../src/game/realm/wire';
 import type { PlayerState } from '../src/game/state';
 import type { Item } from '../src/data/items';
@@ -477,6 +481,51 @@ describe('the panels through the realm server (S2.3)', () => {
     expect(host.game.s.realm2?.explored).toBeTruthy();
     expect(cg.s.realm2?.explored).toBe(host.game.s.realm2?.explored);
     expect(v.gaps).toBe(0);
+  }, 120_000);
+
+  it('the Questbook through the server: take, pin and claim a quest; bad shapes refused; both sides agree', async () => {
+    const g = host.game;
+    const p = g.p;
+    // the book opens with goal `gear`; C4's stations stand in the test's capital (the realm has none of them yet)
+    p.goalsDone = [...new Set([...p.goalsDone, ...GOAL_ORDER.slice(0, GOAL_ORDER.findIndex((x) => x.id === BOOK_GOAL) + 1).map((x) => x.id)])];
+    const fst = host.world.stations.find((s) => s.id === 'forge')!;
+    for (const id of ['field', 'hearth', 'contracts'] as const)
+      if (!host.world.stations.some((s) => s.id === id)) host.world.stations.push({ id, name: id, x: fst.x, y: fst.y, bx: fst.bx, by: fst.by, w: fst.w, h: fst.h });
+    g.emit('goals');
+    await flow();
+    expect(offer(g).map((d) => d.id)).toContain(C4);
+    const quests = () => expect(JSON.stringify(cg.p.quests)).toBe(JSON.stringify(p.quests));
+    // the book's calls (ui/questbook.ts questOp is `act`), sent as ops
+    expect(await ask(() => act(cg, 'questWelcome'))).toMatchObject({ o: 'questWelcome', ok: true });
+    expect(await ask(() => act(cg, 'questAccept', C4))).toMatchObject({ o: 'questAccept', ok: true });
+    expect(await ask(() => act(cg, 'questPin', C4))).toMatchObject({ o: 'questPin', ok: true });
+    expect(p.quests!.pin).toBe(C4);
+    expect(p.quests!.a[C4]).toMatchObject({ s: 0 });
+    quests();
+    // strict shapes: an unknown quest, a number, an extra argument; and the runner's own refusals (with its words)
+    expect(await ask(() => cg.remoteOp!('questAccept', ['q_nope']))).toMatchObject({ ok: false, err: 'bad' });
+    expect(await ask(() => cg.remoteOp!('questPin', [7]))).toMatchObject({ ok: false, err: 'bad' });
+    expect(await ask(() => cg.remoteOp!('questClaim', [C4, 1]))).toMatchObject({ ok: false, err: 'bad' });
+    expect(await ask(() => cg.remoteOp!('questSeen', [[C4, C4]]))).toMatchObject({ ok: false, err: 'bad' });
+    expect(await ask(() => act(cg, 'questAccept', C4))).toMatchObject({ ok: false, err: 'refused', msg: 'That quest is not on offer.' });
+    expect(await ask(() => act(cg, 'questClaim', C4))).toMatchObject({ ok: false, err: 'refused' });
+    // every step done (the realm's side), then the claim pays on the server and the copy follows
+    p.quests!.a[C4].s = QUEST[C4].steps.length;
+    g.emit('quests');
+    await flow();
+    const gold0 = p.gold;
+    expect(await ask(() => act(cg, 'questClaim', C4))).toMatchObject({ o: 'questClaim', ok: true });
+    expect(p.gold).toBe(gold0 + QUEST[C4].reward.gold!);
+    expect(p.quests!.d).toContain(C4);
+    expect(p.quests!.pin).toBeUndefined();
+    expect(await ask(() => act(cg, 'questTitle', QUEST[C4].reward.title))).toMatchObject({ ok: true });
+    expect(p.quests!.title).toBe(QUEST[C4].reward.title);
+    // and off again (a saved book reloads with its keys in its own order: the rejoin test below compares the JSON)
+    expect(await ask(() => act(cg, 'questTitle', null))).toMatchObject({ ok: true });
+    expect(p.quests!.title).toBeUndefined();
+    await flow();
+    quests();
+    expect(cg.p.gold).toBe(p.gold);
   }, 120_000);
 
   it('after leaving, ops do nothing; the character, its name and its explored mask come back as they were', async () => {

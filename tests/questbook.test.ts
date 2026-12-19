@@ -1,0 +1,188 @@
+// Quests Q2: the Questbook's model (ui/questbook.ts), pure: the HUD quest line and the coexistence rule, the badge,
+// the cards (no spoilers for steps ahead), the welcome page for a save already past goal `gear`, and the op hook.
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+import { Game } from '../src/game/game';
+import { migrate, newGame, unpackSave } from '../src/game/save';
+import { xpForLevel } from '../src/data/skills';
+import { GOAL_ORDER } from '../src/game/goals';
+import { BOOK_GOAL } from '../src/data/quests';
+import { accept, markSeen, markerSpec, pinQuest, readWelcome } from '../src/game/quests';
+import { bookBadge, bookHtml, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questbookModel, questOp, rewardBits, waitLine } from '../src/ui/questbook';
+
+const SEED = 4242;
+const T0 = 1_800_000_000_000;
+const C4 = 'q_bread_bristles';
+const R1 = 'q_red_hour';
+
+/** A character just past goal `gear` (plus `cairn`: R1 on offer), guided goals still open, or all of them done. */
+function pastGear(goals: 'some' | 'all' = 'some'): Game {
+  const g = new Game(newGame('Q', SEED), SEED);
+  g.wallClock = () => T0;
+  const upTo = GOAL_ORDER.findIndex((x) => x.id === BOOK_GOAL);
+  g.p.goalsDone = goals === 'all' ? GOAL_ORDER.map((x) => x.id) : [...GOAL_ORDER.slice(0, upTo + 1).map((x) => x.id), 'cairn'];
+  g.p.xp.combat = xpForLevel(10);
+  return g;
+}
+
+describe('questbook: the HUD line and the coexistence rule', () => {
+  it('a new character: no book, no line, no badge', () => {
+    const g = new Game(newGame('Q', SEED), SEED);
+    expect(hudQuest(g).place).toBe('none');
+    expect(bookBadge(g)).toBeNull();
+    expect(questbookModel(g).open).toBe(false);
+    expect(g.p.quests).toBeUndefined();
+  });
+
+  it('past gear with guided goals open: the welcome line under the goal, and the "!" badge, until it is read', () => {
+    const g = pastGear();
+    expect(hudQuest(g)).toMatchObject({ place: 'second', hint: true, title: 'The Questbook is open' });
+    expect(bookBadge(g)).toBe('!');
+    expect(questbookModel(g).welcome).toBe(true);
+    // reading the welcome page alone leaves the badge for the unseen offers; seeing them clears it
+    readWelcome(g);
+    expect(hudQuest(g).place).toBe('none');
+    expect(bookBadge(g)).toBe('!');
+    markSeen(g);
+    expect(bookBadge(g)).toBeNull();
+  });
+
+  it('a pinned quest is a second "Quest:" line with its icon and count while the guided path runs; the goal keeps the marker', () => {
+    const g = pastGear();
+    readWelcome(g);
+    markSeen(g);
+    accept(g, C4);
+    expect(hudQuest(g).place).toBe('none'); // accepting never pins
+    pinQuest(g, C4);
+    let h = hudQuest(g);
+    expect(h).toMatchObject({ place: 'second', id: C4, title: 'Bread and Bristles', icon: '🐾', count: '0/4' });
+    expect(hudQuestHtml(h, ' (J)')).toContain('Quest:');
+    g.act('gather', 'trap_quill', 2);
+    expect(hudQuest(g).count).toBe('2/4');
+    // one marker: the guided goal's
+    const goal = GOAL_ORDER.find((x) => !g.p.goalsDone.includes(x.id) && (!x.requires || g.p.goalsDone.includes(x.requires)))!;
+    expect(markerSpec(g)?.key).toBe(goal.id);
+    // the guided path done: the pin takes the slot and the marker
+    g.p.goalsDone = GOAL_ORDER.map((x) => x.id);
+    h = hudQuest(g);
+    expect(h).toMatchObject({ place: 'slot', id: C4, count: '2/4' });
+    expect(h.step).toMatch(/Thistlehog Quills/);
+    expect(markerSpec(g)).toEqual({ key: `q:${C4}:0`, spec: { spot: 'warren' } });
+    pinQuest(g, null);
+    expect(markerSpec(g)).toBeNull();
+    expect(hudQuest(g)).toMatchObject({ place: 'slot', hint: true, title: 'No quest pinned' });
+  });
+
+  it('a reward waiting with nothing pinned shows as a line; the pin shows it as ready', () => {
+    const g = pastGear();
+    readWelcome(g);
+    accept(g, R1);
+    g.p.quests!.a[R1].s = 1; // every step done
+    expect(hudQuest(g)).toMatchObject({ place: 'second', id: R1, ready: true, hint: true });
+    pinQuest(g, R1);
+    expect(hudQuest(g)).toMatchObject({ place: 'second', id: R1, ready: true, icon: '✔' });
+    expect(hudQuest(g).hint).toBeUndefined();
+  });
+
+  it('the v1 fixture (a real save past gear, guided goals open): welcome line, badge, then a "Quest:" line under the goal', () => {
+    const packed: string = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'save-v1-quests.json'), 'utf8'));
+    const g = new Game(migrate(JSON.parse(unpackSave(packed))), SEED);
+    expect(hudQuest(g)).toMatchObject({ place: 'second', hint: true });
+    expect(bookBadge(g)).toBe('!');
+    expect(freshRiddle(g)).toBeNull(); // no riddle card before the welcome page
+    questOp(g, 'questWelcome');
+    questOp(g, 'questAccept', C4);
+    questOp(g, 'questPin', C4);
+    expect(hudQuest(g)).toMatchObject({ place: 'second', id: C4 });
+    expect(markerSpec(g)?.key).not.toMatch(/^q:/);
+  });
+});
+
+describe('questbook: the cards', () => {
+  it('steps ahead show only their icon; the current one its text, count and countdown', () => {
+    const g = pastGear();
+    readWelcome(g);
+    accept(g, C4);
+    accept(g, R1);
+    const m = questbookModel(g);
+    const c4 = m.active.find((c) => c.id === C4)!;
+    expect(c4.found).toBe('Found at the Hearth in Brindlehollow');
+    expect(c4.zones).toEqual(['Brindlehollow', 'The Greenwood']);
+    expect(c4.gloss.length).toBeGreaterThan(0);
+    expect(c4.steps[0]).toMatchObject({ state: 'current' });
+    expect(c4.steps.slice(1).every((s) => s.state === 'ahead' && s.text === '')).toBe(true);
+    expect(c4.reward).toEqual(['150g', '400 Cooking xp', 'the title Good Company']);
+    const html = cardHtml(c4, null);
+    expect(html).toContain('Thistlehog Quills');
+    expect(html).not.toContain('Hearthroot Stew'); // step 3's words stay hidden
+    expect(html).toContain('data-qa="abandon"');
+    const r1 = m.active.find((c) => c.id === R1)!;
+    expect(r1.wait).toMatch(/^Dusk (now|in \d+ min)$/);
+    expect(r1.nextHint).toMatch(/A hint after 20 more minutes/);
+    // phone: folded cards keep the clue for later
+    const folded = cardHtml(r1, true);
+    expect(folded).not.toContain('Wayfarers leave a stone');
+    expect(folded).toContain('Unfold to see clue');
+    expect(cardHtml(r1, false)).toContain('Wayfarers leave a stone');
+  });
+
+  it('a ready quest has a visible Claim button; the Done tab and the Journal fill on claim', () => {
+    const g = pastGear();
+    readWelcome(g);
+    accept(g, R1);
+    g.p.quests!.a[R1].s = 1;
+    let m = questbookModel(g);
+    expect(cardHtml(m.active[0], true)).toContain('data-qa="claim"');
+    questOp(g, 'questClaim', R1);
+    m = questbookModel(g);
+    expect(m.done.map((c) => c.id)).toEqual([R1]);
+    expect(m.journal.titles).toEqual(['Roadfriend']);
+    expect(m.journal.pages[0].title).toBe('The Red Hour');
+    expect(bookHtml(m, 'journal', () => null)).toContain('Roadfriend');
+    questOp(g, 'questTitle', 'Roadfriend');
+    expect(g.p.quests!.title).toBe('Roadfriend');
+  });
+
+  it('empty tabs say what fills them; the welcome page comes first', () => {
+    const g = pastGear();
+    expect(bookHtml(questbookModel(g), 'active', () => null)).toContain('data-qa="welcome"');
+    readWelcome(g);
+    expect(bookHtml(questbookModel(g), 'active', () => null)).toContain('Pick one from Available');
+    g.p.goalsDone = g.p.goalsDone.filter((x) => x !== 'cairn');
+    g.p.xp.combat = 0;
+    expect(questbookModel(g).available.map((c) => c.id)).toEqual([C4]);
+  });
+
+  it('a riddle newly on offer gets its card once (seen afterwards)', () => {
+    const g = pastGear();
+    readWelcome(g);
+    expect(freshRiddle(g)?.id).toBe(R1);
+    questOp(g, 'questSeen', [R1]);
+    expect(freshRiddle(g)).toBeNull();
+  });
+});
+
+describe('questbook: helpers', () => {
+  it('formats waits and rewards', () => {
+    expect(waitLine({ waitPart: 'Dusk', waitMs: 0 })).toBe('Dusk now');
+    expect(waitLine({ waitPart: 'Dusk', waitMs: 11.2 * 60_000 })).toBe('Dusk in 12 min');
+    expect(waitLine({})).toBeNull();
+    expect(rewardBits({ gold: 450, chest: true, keepsake: 'Palisade Nail', title: 'Stakewright' })).toEqual(['450g', 'a reward chest', 'the keepsake Palisade Nail', 'the title Stakewright']);
+  });
+
+  it('in server realm mode every quest action goes through the op adapter, by name', () => {
+    const g = pastGear();
+    const sent: [string, unknown[]][] = [];
+    (g as unknown as { remoteOp: (op: string, a: unknown[]) => unknown }).remoteOp = (op, a) => (sent.push([op, a]), 'sent');
+    expect(questOp(g, 'questWelcome')).toBe('sent');
+    questOp(g, 'questAccept', C4);
+    questOp(g, 'questPin', C4);
+    expect(sent).toEqual([
+      ['questWelcome', []],
+      ['questAccept', [C4]],
+      ['questPin', [C4]],
+    ]);
+    expect(g.p.quests).toBeUndefined(); // nothing ran locally
+  });
+});
