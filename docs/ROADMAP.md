@@ -314,7 +314,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     site, ability, consumable, stop; 20/s), nearby state at 10 Hz (`wire.ts`: monsters in 1/16 tiles with behaviour
     state, loot, events, sites, node charges; keyframes every 5 s; ~9 kB/s in a dense area), the client's view
     (`?realm=server`: world from the seed, monsters 100 ms behind, own walk predicted), `scripts/realmshot.mjs`.
-  - [x] vNEXT — S2.3 (engine-programmer): the panels through the server (`src/game/ops.ts`: ~60 named ops, the
+  - [x] v0.190.0 — S2.3 (engine-programmer): the panels through the server (`src/game/ops.ts`: ~60 named ops, the
     panels' inline mutations moved to `src/game/playerops.ts`; the server checks shapes, slots still holding what the
     client saw, station range and the Game's own checks, acks with a reason; a burst of duplicates spends once), the
     client's adapter (`remoteOp`, Game methods replaced on the instance, a "Sending…" mark, refusal toasts, a guard

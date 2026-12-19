@@ -2880,7 +2880,7 @@
   journal seeded with the places already read). Fixture `tests/fixtures/save-v1-quests.json` (a packed v0.188 save).
   Tests: tests/quests.test.ts (C4's first three steps through the real snare, field and hearth).
 
-## vNEXT — S2.3: the panels through the realm server (behind the realm flag)
+## v0.190.0 — S2.3: the panels through the realm server (behind the realm flag)
 - On `?realm=server` the panels now act on the server: ~60 named ops (`src/game/ops.ts`; the panels' inline mutations
   moved to `src/game/playerops.ts`) go up as `op { o, a, x }`. The server checks the shapes, that the slots still hold
   what the client saw, the station's reach and then the Game's own checks, applies the op and acks with a reason; a
