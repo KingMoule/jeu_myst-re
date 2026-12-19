@@ -1,0 +1,301 @@
+// Q3: the quests' words and the clue fairness lint (docs/design/quests.md §3a, "Re-panel" must-haves for Q3).
+// A riddle is hard but fair: every fact it encodes names something the game really shows, every fact has words in the
+// clue that point at it, the step's conditions are exactly those facts, and the second nudge says one outright.
+import { describe, expect, it } from 'vitest';
+import { Game } from '../src/game/game';
+import { newGame } from '../src/game/save';
+import { xpForLevel } from '../src/data/skills';
+import { MAT } from '../src/data/items';
+import { MONSTER, ZONES } from '../src/data/monsters';
+import { PLACE } from '../src/data/places';
+import { OUTPOSTS, OUTPOST_ID } from '../src/data/outpost';
+import { SEASONS } from '../src/data/seasons';
+import { CHAT_PLACES } from '../src/ui/chatplaces';
+import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
+import { QUESTS, type Cond, type Fact, type QuestDef, type StepDef } from '../src/data/quests';
+import { accept, claim, questStatus, questView, tickQuests } from '../src/game/quests';
+import { addMat, countMat, removeMat } from '../src/game/inventory';
+import { GOAL_ORDER } from '../src/game/goals';
+
+const DAY_PARTS: DayPart[] = ['Dawn', 'Day', 'Dusk', 'Night'];
+/** The acts the runner hears today (Q1a). Q1b adds the rest: then drop the `hook` flags and list them here. */
+const LIVE_ACTS = new Set(['kill', 'camp', 'gather', 'craft', 'cook', 'brew', 'harvest', 'use']);
+/** The jargon a card must gloss in one plain line when its text uses the word (case as written). */
+const JARGON: [string, RegExp][] = [
+  ['Elite', /\belite\b/i],
+  ['Camp leader', /\bcamp leader\b/i],
+  ['Regional', /\bregional\b/i],
+  ['Need', /\bNeed\b/],
+];
+const MAX = { title: 32, step: 100, miss: 130, clue: 280, nudge: 230, journal: 220, gloss: 100, found: 60, title2: 24 };
+
+const g0 = new Game(newGame('T', 4242), 4242);
+const stationNames = g0.world.stations.map((s) => s.name);
+const stationIds = new Set<string>(g0.world.stations.map((s) => s.id));
+const bare = (n: string) => n.replace(/^The /, '').toLowerCase();
+const norm = (s: string) => s.replace(/[\u2018\u2019]/g, "'").toLowerCase();
+
+const placeNames = new Set([...Object.values(PLACE).map((p) => p.name), ...OUTPOSTS.flatMap((o) => [o.name, o.short]), ...stationNames, ...CHAT_PLACES.map((p) => p.name)]);
+const itemNames = new Set(Object.values(MAT).map((m) => m.name));
+const seasonNames = new Set(SEASONS.flatMap((s) => [s.name, s.name.replace(/^The /, '')]));
+const placeIdByName = (v: string) => Object.values(PLACE).find((p) => p.name === v)?.id;
+const matIdByName = (v: string) => Object.values(MAT).find((m) => m.name === v)?.id;
+
+/** Every string a player can read on a quest's card. */
+function texts(d: QuestDef): { what: string; s: string; max: number }[] {
+  const out: { what: string; s: string; max: number }[] = [
+    { what: 'title', s: d.title, max: MAX.title },
+    { what: 'found', s: d.found ?? '', max: MAX.found },
+    { what: 'journal', s: d.journal, max: MAX.journal },
+  ];
+  if (d.clue) out.push({ what: 'clue', s: d.clue, max: MAX.clue });
+  d.nudges?.forEach((s, i) => out.push({ what: `nudge ${i + 1}`, s, max: MAX.nudge }));
+  d.gloss?.forEach((s, i) => out.push({ what: `gloss ${i + 1}`, s, max: MAX.gloss }));
+  if (d.reward.title) out.push({ what: 'reward title', s: d.reward.title, max: MAX.title2 + 8 });
+  d.steps.forEach((st, i) => {
+    out.push({ what: `step ${i + 1}`, s: st.text, max: MAX.step });
+    for (const [k, s] of Object.entries(st.miss ?? {})) out.push({ what: `step ${i + 1} miss.${k}`, s: s as string, max: MAX.miss });
+  });
+  return out;
+}
+
+const leaves = (c: Cond): Cond[] => ('any' in c ? c.any.flatMap(leaves) : [c]);
+const isLive = (c: Cond) => leaves(c).some((l) => !('act' in l) || LIVE_ACTS.has(l.act));
+const pendingSteps = QUESTS.flatMap((d) => d.steps.map((st, i) => ({ d, st, i })).filter((x) => x.st.hook?.length));
+/** Whole text of the quest as one lowercase blob (for the jargon and the code-word checks). */
+const blob = (d: QuestDef) => texts(d).map((t) => t.s).join('\n');
+
+describe('quest text: every card', () => {
+  it('has the chapter 1 quests with immutable-looking ids', () => {
+    expect(QUESTS.map((q) => q.id)).toEqual(['q_bread_bristles', 'q_red_hour', 'q_drowned_asks', 'q_palisade']);
+    expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
+    for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);
+  });
+
+  for (const d of QUESTS) {
+    describe(d.id, () => {
+      it('says where it starts, and in which zone', () => {
+        expect(d.found, 'found').toMatch(/^Found at /);
+        const name = d.giver as { place?: string; station?: string; factor?: string };
+        let real: string[] = [];
+        if (name.place) real = [PLACE[name.place]?.name ?? ''];
+        else if (name.station) real = [g0.world.stations.find((s) => s.id === name.station)?.name ?? ''];
+        else if (name.factor) real = [OUTPOSTS.find((o) => o.id === (name.factor === 'outpost' ? OUTPOST_ID : name.factor))?.name ?? ''];
+        expect(real[0], 'the giver is a real place or station').toBeTruthy();
+        expect(norm(d.found!)).toContain(bare(real[0]));
+        expect(d.zones?.length, 'zones').toBeGreaterThan(0);
+        for (const z of d.zones!) expect(ZONES.some((x) => x.id === z), `zone ${z}`).toBe(true);
+      });
+
+      it('glosses its jargon in one plain line and never shows the code word for reward chests', () => {
+        const all = blob(d);
+        const body = texts(d).filter((t) => !t.what.startsWith('gloss')).map((t) => t.s).join('\n');
+        for (const [term, re] of JARGON) {
+          if (re.test(body)) expect(d.gloss?.some((l) => l.startsWith(`${term}:`)), `needs a "${term}:" gloss`).toBe(true);
+        }
+        if (d.reward.chest) expect(d.gloss?.some((l) => l.startsWith('Reward chest:')), 'a reward chest needs its gloss').toBe(true);
+        expect(/waycache/i.test(all)).toBe(false);
+        for (const l of d.gloss ?? []) expect(l).toMatch(/^[A-Z][A-Za-z ]+: .+\.$/);
+      });
+
+      it('keeps every line short, plain and emoji-free', () => {
+        const bad: string[] = [];
+        for (const t of texts(d)) {
+          if (t.s.length > t.max) bad.push(`${t.what}: ${t.s.length} > ${t.max}`);
+          if (/[\u{1F000}-\u{1FAFF}\u{2190}-\u{2BFF}\u{FE0F}\u{200D}]/u.test(t.s)) bad.push(`${t.what}: emoji or symbol`);
+          if (/\u2014|\u2013/.test(t.s)) bad.push(`${t.what}: dash`);
+          if (/  |^\s|\s$/.test(t.s)) bad.push(`${t.what}: spacing`);
+        }
+        expect(bad).toEqual([]);
+      });
+
+      it('has a journal entry, a reward and at least one step', () => {
+        expect(d.journal.length).toBeGreaterThan(40);
+        expect(d.steps.length).toBeGreaterThan(0);
+        expect(d.reward.gold ?? d.reward.xp ?? d.reward.title).toBeTruthy();
+      });
+
+      it('names ids the game has (live goals) and stays within its sites', () => {
+        for (const s of d.sites ?? []) expect(stationIds.has(s) || !!PLACE[s], `site ${s}`).toBe(true);
+        for (const [i, st] of d.steps.entries()) {
+          for (const c of leaves(st.goal)) {
+            const at = `step ${i + 1}`;
+            if ('act' in c && LIVE_ACTS.has(c.act) && c.id) {
+              if (c.act === 'kill') expect(MONSTER[c.id], `${at} kill ${c.id}`).toBeTruthy();
+              else if (c.act === 'use') expect(PLACE[c.id] || stationIds.has(c.id) || c.id === 'roadcamp', `${at} use ${c.id}`).toBeTruthy();
+              else if (c.act !== 'camp') expect(MAT[c.id], `${at} ${c.act} ${c.id}`).toBeTruthy();
+            }
+            if ('have' in c) expect(MAT[c.have]).toBeTruthy();
+          }
+          for (const h of st.holding ?? []) expect(MAT[h.id], `holding ${h.id}`).toBeTruthy();
+          if (st.where?.site) expect(PLACE[st.where.site] || stationIds.has(st.where.site), `where ${st.where.site}`).toBeTruthy();
+        }
+      });
+
+      it('shows each step\'s waits and near-miss lines (a guess is never met with silence)', () => {
+        for (const [i, st] of d.steps.entries()) {
+          const at = `step ${i + 1}`;
+          if (st.when) {
+            expect(st.when.part?.length, `${at}: a timed step waits on a day part (it comes round every 36 minutes)`).toBeGreaterThan(0);
+            expect(st.when.season ?? st.when.fullMoon, `${at}: seasons and the moon are only ever a bonus`).toBeUndefined();
+            expect(st.miss?.time, `${at} miss.time`).toBeTruthy();
+            if (d.kind === 'chain') expect(i, `${at}: a chain's timed step is one of its last two`).toBeGreaterThanOrEqual(d.steps.length - 2);
+          }
+          if (st.holding?.length) {
+            expect(st.miss?.items, `${at} miss.items`).toBeTruthy();
+            if (st.holding.length > 1) expect(st.miss?.some, `${at} miss.some`).toBeTruthy();
+          }
+          if (st.where?.site && d.kind === 'riddle') expect(st.miss?.place, `${at} miss.place`).toBeTruthy();
+        }
+        expect(DAY_CYCLE_MS).toBe(36 * 60_000);
+      });
+    });
+  }
+});
+
+describe('quest text: chains', () => {
+  for (const d of QUESTS.filter((q) => q.kind === 'chain')) {
+    it(`${d.id} touches at least two systems, and a role step has its fallback`, () => {
+      expect(new Set(d.steps.map((s) => s.sys)).size, 'systems').toBeGreaterThanOrEqual(2);
+      expect(d.steps.length).toBeGreaterThanOrEqual(3);
+      for (const [i, st] of d.steps.entries()) {
+        const holes = [...st.text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+        if (holes.length) {
+          expect(st.role?.key, `step ${i + 1} placeholder`).toBe(holes[0]);
+          expect(st.role!.fallback.length).toBeGreaterThan(2);
+          expect(leaves(st.goal).length, `step ${i + 1}: a role step also has a plain-deed branch`).toBeGreaterThanOrEqual(2);
+          expect(st.hook?.includes('q1b'), 'roles come with Q1b').toBe(true);
+        } else expect(st.role, `step ${i + 1} role without a placeholder`).toBeUndefined();
+      }
+    });
+  }
+});
+
+/** A fact must name something the game shows, found where the player looks (§3a rule 1). */
+function factShown(f: Fact): boolean {
+  switch (f.kind) {
+    case 'place': return placeNames.has(f.v);
+    case 'item': return itemNames.has(f.v);
+    case 'part': return DAY_PARTS.includes(f.v as DayPart);
+    case 'season': return seasonNames.has(f.v);
+    case 'moon': return f.v === 'Full moon';
+  }
+}
+
+describe('riddle fairness lint', () => {
+  const riddles = QUESTS.filter((q) => q.kind === 'riddle');
+  it('has riddles to check', () => expect(riddles.length).toBeGreaterThanOrEqual(2));
+
+  for (const d of riddles) {
+    describe(d.id, () => {
+      const facts = d.facts ?? [];
+      it('encodes 2 to 4 facts, each of a kind the game shows, under their real names', () => {
+        expect(facts.length).toBeGreaterThanOrEqual(2);
+        expect(facts.length).toBeLessThanOrEqual(4);
+        for (const f of facts) expect(factShown(f), `${f.kind} "${f.v}" is not shown by the game`).toBe(true);
+      });
+
+      it('points at every fact with words that are in the clue', () => {
+        expect(d.clue, 'clue').toBeTruthy();
+        for (const f of facts) {
+          expect(f.via, `fact "${f.v}" needs the clue words (via)`).toBeTruthy();
+          expect(norm(d.clue!), `"${f.via}" is not in the clue`).toContain(norm(f.via!));
+        }
+        // a clue that spells a fact out is not a riddle: the plain names belong in the nudges
+        for (const f of facts) if (f.kind === 'item') expect(norm(d.clue!), `${f.v} is spelled out`).not.toContain(norm(f.v));
+      });
+
+      it('has two nudges, and the second names a fact outright', () => {
+        expect(d.nudges?.length).toBe(2);
+        const n2 = norm(d.nudges![1]);
+        expect(facts.some((f) => n2.includes(norm(f.v))), 'nudge 2 names a fact').toBe(true);
+        // enough clues: between clue, nudge 1 and nudge 2, the solution is complete
+        for (const f of facts) expect(norm(`${d.clue} ${d.nudges!.join(' ')}`)).toContain(norm(f.v) === 'dusk' ? 'dusk' : norm(f.via!).slice(0, 8));
+      });
+
+      it('has a step whose conditions are exactly the facts (no hidden requirement, no unused clue)', () => {
+        expect(d.steps.length).toBe(1);
+        const st = d.steps[0];
+        // the place is a fact, or it is the giver's own (the clue speaks where it is found)
+        const giverPlace = (d.giver as { place?: string }).place;
+        const usedPlaces = st.where?.site && st.where.site !== giverPlace ? [st.where.site] : [];
+        const usedParts = st.when?.part ?? [];
+        const usedItems = (st.holding ?? []).map((h) => h.id);
+        expect(usedPlaces).toEqual(facts.filter((f) => f.kind === 'place').map((f) => placeIdByName(f.v)));
+        expect(usedParts).toEqual(facts.filter((f) => f.kind === 'part').map((f) => f.v));
+        expect(usedItems.sort()).toEqual(facts.filter((f) => f.kind === 'item').map((f) => matIdByName(f.v)).sort());
+        expect('act' in st.goal && st.goal.act === 'use' && st.goal.id).toBe(st.where?.site);
+      });
+
+      it('lets the player\'s marker show only the zone', () => {
+        expect(d.steps[0].mark).toBe('zone');
+      });
+    });
+  }
+});
+
+describe('hooks that are not live yet (skipped on purpose)', () => {
+  for (const { d, i, st } of pendingSteps) {
+    it.skip(`${d.id} step ${i + 1} waits for ${st.hook!.join(' + ')}: "${st.text}"`, () => {});
+  }
+  it('flags exactly the steps whose goal the runner cannot hear yet', () => {
+    const wrong: string[] = [];
+    for (const d of QUESTS) {
+      d.steps.forEach((st: StepDef, i) => {
+        const live = isLive(st.goal) && !st.hook?.includes('q1b');
+        if (!isLive(st.goal) && !st.hook?.includes('q1b')) wrong.push(`${d.id} step ${i + 1}: needs a hook flag`);
+        if (st.hook?.includes('q1b') && isLive(st.goal) && !st.role) wrong.push(`${d.id} step ${i + 1}: flagged but already live`);
+        void live;
+      });
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe('riddles are solvable from their facts alone (headless)', () => {
+  const T0 = 1_800_000_000_000;
+  const at = (part: DayPart) => T0 - (T0 % DAY_CYCLE_MS) + DAY_CYCLE_MS * { Dawn: 0.02, Day: 0.3, Dusk: 0.6, Night: 0.8 }[part];
+
+  for (const d of QUESTS.filter((q) => q.kind === 'riddle')) {
+    it(`${d.id}: wrong guesses are answered, the facts finish it, goods are taken`, () => {
+      const g = new Game(newGame('R', 4242), 4242);
+      g.p.goalsDone = GOAL_ORDER.map((x) => x.id);
+      g.p.xp.combat = xpForLevel(d.band[1]);
+      expect(questStatus(g, d.id)).toBe('available');
+      expect(accept(g, d.id)).toBe(true);
+      const facts = d.facts!;
+      const st = d.steps[0];
+      const site = (g.world.places ?? []).find((p) => p.id === st.where!.site)!;
+      expect(site, 'the place exists in the realm').toBeTruthy();
+      g.p.x = site.x + 0.5;
+      g.p.y = site.y + 0.5;
+      const part = facts.find((f) => f.kind === 'part')!.v as DayPart;
+      const wrong = (['Day', 'Night'] as DayPart[]).find((p) => p !== part)!;
+      const items = facts.filter((f) => f.kind === 'item').map((f) => matIdByName(f.v)!);
+      const heard: string[] = [];
+      g.on('toast', (t: string) => heard.push(t));
+      // the wrong hour with nothing in hand, then the wrong hour with the goods, then some goods at the right hour
+      g.wallClock = () => at(wrong);
+      g.act('use', site.id);
+      if (items.length) expect(heard.pop()).toBe(st.miss!.items);
+      for (const id of items) addMat(g.p.inv, id, 1);
+      g.act('use', site.id);
+      expect(heard.pop()).toBe(st.miss!.time);
+      expect(questStatus(g, d.id)).toBe('active');
+      // the right hour with one thing missing: the shrine says so
+      g.wallClock = () => at(part);
+      if (items.length > 1) {
+        removeMat(g.p.inv, items[0], 1);
+        g.act('use', site.id);
+        expect(heard.pop()).toBe(st.miss!.some);
+        addMat(g.p.inv, items[0], 1);
+      }
+      g.act('use', site.id);
+      expect(questStatus(g, d.id)).toBe('ready');
+      for (const id of items) expect(countMat(g.p.inv, id), `${id} is taken`).toBe(0);
+      tickQuests(g);
+      expect(claim(g, d.id)).toBe(true);
+      expect(questView(g, d.id)!.status).toBe('done');
+    });
+  }
+});
