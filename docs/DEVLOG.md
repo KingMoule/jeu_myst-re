@@ -1979,6 +1979,16 @@
   and the data file's order, version and length rules). Shots 3D/phone/2D; boot flow checked headless (new player
   sees nothing; an old key shows the panel; Esc records; reload shows nothing). No sim change.
 
+## vNEXT — N5 chat bank 1
+- New `src/data/chatbank.ts`: every one of the 35 chat kinds now has at least 8 templates (bank lines added to today's
+  `CHAT`), personality variants for 8 kinds, party talk by intent (invite, accept, refuse with six reasons, leave soon,
+  joined, thanks, regroup) and 17 short threads for trade, request and bond. Party lines and threads are exported,
+  unwired (`TODO(N1)`, `TODO(N6)`).
+- `Sim.chat` draws from the union (today + bank + the speaker's personality lines) through `pickChatLine`, with a
+  realm-wide guard: the last 30 templates are skipped unless a pool is exhausted. Same one rng draw per line, same
+  cadence (no volume change); simhash unchanged because line text is not part of the hashed state.
+- tests/chatbank.test.ts (slots match call sites, lines <= 120 chars, 8+ per kind, the guard).
+
 ## vNEXT — 2026-12-18 — Party UI (N2, minimal)
 - `src/ui/partyapi.ts`: a thin, DOM-free adapter between the party UI and the party core. It names the Party 2.0 calls
   (`inviteAgent`, `askToJoin`, `kick`, `setLeader`, `leave`, all `{ ok, reason }`), the core's `view()` and
