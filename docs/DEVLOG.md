@@ -2489,3 +2489,13 @@
 - Catch-up silent and rng-free (simhash with `--live 0` unchanged); live hash changes. chatrate idle 11.5 -> 12.7
   lines/min, ~6 deed talks per 10 min. tests/chat8.test.ts (6). Known: tests/chat7 "live elites" can flake (a bystander
   logging in near the player), seen on main too.
+
+## v0.183.0 — 2026-12-19 — Economy 9: the vendor glut (gameplay-programmer subagent; owner priority 5, the retro's first pick)
+- `src/game/vendorglut.ts`: the General Goods store pays an adventurer in full for their first 40 units of one good
+  (6 vendored items for gear), then less per unit down to a 15% floor; each adventurer's glut fades with a 2 h half-life
+  (normal hauls are always paid in full). Applies to the sim's material dumps, vendored gear and stale gear listings,
+  live and offline. The player's own vendor sales are untouched.
+- Diag (unseeded, several runs): adventurer median gold ~4.8k -> ~1.8k, p90 ~33k -> 15-22k, vendor share of gold in
+  ~55% -> ~33%, total gold ~2.0M -> 1.2M; key prices steady. economy.test seeds 1-3 pass. Simhash changes.
+- Save: optional `AgentState.vend`, no version bump. tests/vendorglut.test.ts (6); the diag prints median, p90 and
+  vendor share. Next: a late-gold sink.

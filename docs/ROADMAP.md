@@ -710,7 +710,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Economy health
 - [ ] Rare top-tier goods (Clearsight Philter, some motes) go untraded in some 30-day realms: add steadier demand.
 - [x] Seedable Sim/Game RNG (v0.12.1).
-- [ ] Revisit vendor floor faucet (largest faucet in v0.1).
+- [ ] Revisit vendor floor faucet (largest faucet in v0.1). (v0.183.0: Economy 9 vendor glut for adventurers' dumps,
+  vendor share of gold in ~55% -> ~33%; next: a big-purse gold sink tied to crafting or the works, rich demand for rift
+  embers and hushwing, a seeded diag so before/after numbers compare.)
 
 ## Quality / tech
 - [x] v0.110.1 — Flaky bonds2 duel test seeded (its Game RNG followed the clock); seasons2's 30-min live test gets 60 s.
