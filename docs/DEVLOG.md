@@ -2251,7 +2251,7 @@
   death; solo spawner lists pinned. Simhash unchanged. Shots: 3D, classic 2D and phone, both mid-wind-up; no page errors.
 
 
-## vNEXT — 2026-12-19 — Polish: phone HUD (critics item; ui-ux-designer subagent)
+## v0.172.0 — 2026-12-19 — Polish: phone HUD (critics item; ui-ux-designer subagent)
 - Polish: on phones (the phone breakpoint) the side menu folds into one Menu button; its sheet is a 4 x 2 grid of the
   same entries (same icons, 60 x 54 px targets) and closes on an entry tap, an outside tap, Escape or the back gesture
   (a history entry while open). Desktop keeps its column (`#menusheet` is `display: contents` there). `ui/menusheet.ts`.
