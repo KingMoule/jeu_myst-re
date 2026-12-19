@@ -3,6 +3,29 @@
 Pick from the top. Keep slices small. Check items off and add new ideas at the bottom of the right section.
 
 ## Next up (high value)
+- [ ] **Owner request (2026-12-19): quests and a questbook after the intro goals** (spec: docs/design/quests.md;
+  panel REWORK x4, must-haves answered in its "Critics" section; Producer to decide). Some quests complicated with
+  clear clues (riddles), some complicated and multi-step across systems (chains), plus rotating notices. Phase 1 =
+  chapter 1 (C4, R1, R2, C1); phase 2 after it ships and a critics playtest.
+  - [ ] Q1a engine core (gameplay-programmer): runner, act bus (existing hooks), state checks, SAVE_VERSION 2 +
+    v1 fixture, C4 data; gates: no book before goal `gear`, fixture loads, `simhash --core` equal to main.
+  - [ ] Q1b more acts and roles (gameplay-programmer, after Q1a): contract/book buy-sell/give/party/caravan/lay/delve/
+    enchant/carve/boss/search hooks; adventurer roles with fallback. C4 end to end headless.
+  - [ ] Q2 questbook UI (ui-ux-designer, after Q1a): tabs Active/Available/Done/Journal, clue box, steps with
+    countdowns, pin as a second HUD line while guided goals remain, one marker, moon tooltip, phone sheet.
+  - [ ] Q3 chapter 1 text (narrative-designer, after Q1a): C4, C1, R1, R2 text, clues, nudges, miss lines; the clue
+    fairness lint tests/questtext.test.ts.
+  - [ ] Q4 the Sunk Chest (world-builder, after Q1a): per-step hidden place by the Stilt Lantern, new last gen step.
+  - [ ] Q5 rewards and C1 (gameplay-programmer): reward chests, unique pity, keepsakes + 4th trophy wall level and
+    swapping, titles, ledger `quest` / `matOut.quest`; C1 headless with a real builder adventurer.
+  - [ ] Q6 QA chapter 1 (qa-tester): every quest end to end, abandon/resume, offline crop step, save size, views, phone.
+  - [ ] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer): notices tab, affixed targets, share
+    window, sim pull, chat causes; new simhash recorded.
+  - [ ] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer): templates, adventurer solves,
+    camp-tale nudges, Chronicle lines, late solves still pay.
+  - [ ] Q9 (phase 2) chapter 2 (narrative-designer, then world-builder): R3, R4, R5, C5, C2, C3, rites, riddle
+    templates, ~60 chat lines, the Stair flagstone prop.
+  - [ ] Q10 (phase 2) QA (qa-tester).
 - [x] v0.159.1 — HOTFIX (owner lost progress, 2026-12-16): saves had stopped. A realm ~2 days old makes a ~2.6 M-char
   save; the save + its backup, stored raw (2 bytes a char in Chrome once any emoji or dash is in the state), passed
   the browser's ~10 MiB local-storage cap, `setItem` threw, `saveGame` only logged it: every later save failed
