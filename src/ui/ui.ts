@@ -249,6 +249,7 @@ export class UI {
     if (open) el.classList.toggle('scrolled', el.scrollTop > 0);
     (this.dirty as any)[id] = true;
     this.hideTip();
+    this.hideCtx(); // a stale right-click menu would keep tooltips suppressed
   }
 
   closeAll(): boolean {
@@ -276,6 +277,7 @@ export class UI {
     }
     this.stationKind = null;
     this.hideTip();
+    this.hideCtx();
     return any;
   }
 
