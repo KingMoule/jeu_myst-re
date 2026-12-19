@@ -36,3 +36,21 @@ Goals (owner priority → role):
 - Next: N4 (party gold split, shared loot, summary, saved party), ML1 aftermath orders or ML2 mending kits, the frame's
   "walking back" mark. A local session claimed N7, the map 2 rework and R1.0 (#294) and shipped v0.164.0 (R1.0) meanwhile: leave
   its claims to it, and re-read main's version before numbering a release.
+- 02:34 session (07:34 UTC, last of the night): v0.173.1 (QA hunt on v0.170-v0.172: 7 scenario tests, no defects),
+  v0.175.0 (goal 5: ML5 benefactors), v0.176.0 (goal 5: ML1 aftermath orders). Two QA gates PASS. A polish builder
+  (first-visit intros) was dropped: the local session shipped the same roadmap item in v0.173.0 while it ran.
+
+## Retrospective (2026-12-19, 07:34 UTC session)
+- Shipped tonight: v0.162.1 through v0.176.0 across the cloud and local sessions. Goals 1-5 done (tooltips #266,
+  parties N3+N4, chat director N6, QA, loops map + ML1/ML2/ML5); goal 6 (N7, Save diet 2) slipped; Scale 3 phase 0 done.
+- What slipped and why: two duplicated polish items in one night (Sound 5 at 00:34, intros at 07:34) because the local
+  session picks polish from the same roadmap without a claim mark. Releases needed renumbering twice (local merges).
+- Panel playtest: newcomer 4/5 (tag clutter in the plaza, a small phone Menu button, unexplained jargon like event
+  names and two "Board" names, chat over the lower-left corner when idle); sim 3.5/5 (gold inflation: adventurer
+  median 1.2k -> 5.6k in a day, vendor sales 54% of gold in, sinks mostly death and upkeep; raw goods 0.24-0.42 of base
+  vs mid-tier crafted ~3x (a price ceiling) with crafting 0.2% of adventurer time; ~61% idle time to split by cause).
+  No must-haves.
+- Lessons: (1) before assigning a polish item, grep the roadmap AND the last hour of main for it, and mark cloud picks
+  `(claimed: cloud <date>)` the way the local session does; (2) number a release only at merge time (rebase, read
+  main's version, then bump). Next sprint's first pick: an economy pass on the sim critic's findings 1-2 (vendor sell
+  decay or cap, a late-gold sink, crafting weight when raw prices sink) before more faucets.

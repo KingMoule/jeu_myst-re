@@ -28,9 +28,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] **Owner request (2026-12-18): linked loops** (game-designer): a loops map of the current game (which system
   feeds which) and the 3-5 missing links worth building; each new feature names the loops it feeds and draws on.
   (spec: docs/design/loops.md)
-  - [ ] ML1 Aftermath orders (gameplay-programmer + narrative-designer): world boss falls, camp clears and plunders post
+  - [x] (v0.176.0) ML1 Aftermath orders (gameplay-programmer + narrative-designer): world boss falls, camp clears and plunders post
     crafted-goods orders at the nearest settlement's Contract Board for a few hours (src/data/aftermath.ts,
-    src/game/aftermath.ts, a hook in game/contracts.ts).
+    src/game/aftermath.ts, a hook in game/contracts.ts). Next: an aftermath board at the stockade, a narrative pass
+    on the lines, a toast when an order matches the player's bags, a ledger sub-line for aftermath gold.
   - [x] (v0.170.0) ML2 Mending kits (gameplay-programmer): forge/tannery/yard kits restore durability in the wilds, adventurers buy
     them on the post; gold repair stays (data/items.ts, data/recipes.ts, game/repair.ts, sim repairGear, one UI line).
   - [ ] ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering

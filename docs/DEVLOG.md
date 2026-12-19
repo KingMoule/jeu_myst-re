@@ -2410,3 +2410,16 @@
 - 24 h seeded runs: 6-37 blocks given, blk_field VWAP up in all three seeds; every coin goes through the book (only
   tax leaves). Diag: `matOut.works` 2340 both runs, blk_field 2 h average 27.2 (at the 3x cap). Simhash changed
   (market moves; no extra dice). tests/benefactors.test.ts (7).
+
+
+## v0.176.0 — 2026-12-19 — ML1 Aftermath orders (gameplay-programmer; linked loops, owner priorities 1 + 5; content: middle levels)
+- A world boss falling, a camp cleared or a caravan plundered posts an urgent crafted-goods order on the Contract
+  Board for 2-4 h (`src/data/aftermath.ts` table by event kind: food or mending draughts after a boss, planks or bars
+  after a camp or caravan, by the zone's tier; 60% of a plain request's quantity at a 15% premium). Hooks:
+  `worldboss.recordKill`, `camps.clearCamp`, `caravans.plunder` (live and offline). `game/aftermath.ts` uses its own
+  seeded rng (no shared stream moves; simhash unchanged).
+- Adventurers look at urgent orders 4x as often and usually fill them in time; board and fill lines only on the real
+  event, none offline. The board row shows "Urgent" and the purpose. Faucet guard: one posting per 2 h realm-wide, at
+  most 2 open, board <= MAX_CONTRACTS + 1; 3-seed on/off runs: contract gold -0.5% net (orders take plain slots).
+- Optional save fields only (`Contract.from/why`, `aftermathAt/aftermaths/aftermathFilled`), junk dropped on load by
+  `sanitizeAftermath`. tests/aftermath.test.ts (5).
