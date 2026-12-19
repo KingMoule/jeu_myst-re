@@ -496,6 +496,9 @@ async function boot() {
         ui.toggle('realm');
         if (document.getElementById('realm')!.classList.contains('open')) ui.renderRealm();
         break;
+      case 'j':
+        ui.toggle('quests');
+        break;
       case 'm':
         ui.toggleMap();
         break;

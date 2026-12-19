@@ -211,7 +211,8 @@ const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), ne
 const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
-import { avoidRects, currentGoal, edgePoint, findGoalTarget, type GoalTarget, type Rect } from '../game/goalmarker';
+import { avoidRects, edgePoint, findTarget, type GoalTarget, type Rect } from '../game/goalmarker';
+import { markerSpec } from '../game/quests';
 import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
@@ -3063,11 +3064,12 @@ export class Renderer implements Host3D {
   private updateGoalMarker(dt: number): (GoalTarget & { a: number; h: number }) | null {
     const g = this.g;
     const m = this.gm;
-    const goal = !g.delve && g.s.settings.goalMarker !== false ? currentGoal(g.p.goalsDone) : undefined;
-    if (this.t >= m.at || (goal?.id ?? '') !== m.key) {
+    // one marker: the guided goal's, else the pinned quest's (quests.ts markerSpec, the coexistence rule)
+    const goal = !g.delve && g.s.settings.goalMarker !== false ? markerSpec(g) : null;
+    if (this.t >= m.at || (goal?.key ?? '') !== m.key) {
       m.at = this.t + 0.4;
-      const key = goal?.id ?? '';
-      const tgt = goal ? findGoalTarget(goal.id, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters, spots: markerSpots(g.world) }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      const key = goal?.key ?? '';
+      const tgt = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters, spots: markerSpots(g.world) }, (id) => NODE_DEF[id]?.name ?? id) : null;
       // a new target (or the first one) appears in place instead of gliding across the map
       if (tgt && (!m.tgt || key !== m.key || Math.hypot(tgt.x - m.x, tgt.y - m.y) > 6)) (m.x = tgt.x), (m.y = tgt.y), (m.a = Math.min(m.a, 0.2));
       m.tgt = tgt;

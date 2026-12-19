@@ -15,7 +15,7 @@ import type { Game } from './game';
 import type { PlayerState } from './state';
 import { countMat, removeMat } from './inventory';
 import { placeFound } from './places';
-import { currentGoal, type GoalTargetSpec } from './goalmarker';
+import { GOAL_TARGETS, currentGoal, type GoalTargetSpec } from './goalmarker';
 import { seasonDef, seasonIndex } from './seasons';
 import { isFullMoon } from './ruins';
 import { dist } from '../core/util';
@@ -565,6 +565,21 @@ export function questHud(g: Game): QuestHud {
   const mark = v.status === 'active' ? QUEST[pin!].steps[run.s].mark : undefined;
   const questMark = mark && mark !== 'none' ? mark : undefined;
   return { slot: 'quest', marker: questMark ? 'quest' : 'none', questLine: line, questId: pin, questMark };
+}
+
+/**
+ * The one world marker, cheap enough for every frame (the renderer): the guided goal's target while one remains, else
+ * the pinned quest's current step mark (a 'zone' or 'none' mark shows no marker). `key` changes when the target does.
+ */
+export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | null {
+  const goal = currentGoal(g.p.goalsDone);
+  if (goal) return { key: goal.id, spec: GOAL_TARGETS[goal.id] };
+  const q = g.p.quests;
+  const run = q?.pin ? q.a[q.pin] : undefined;
+  const def = q?.pin ? QUEST[q.pin] : undefined;
+  if (!run || run.x || !def || run.s >= def.steps.length) return null;
+  const mark = def.steps[run.s].mark;
+  return { key: `q:${q!.pin}:${run.s}`, spec: mark && mark !== 'none' && mark !== 'zone' ? mark : undefined };
 }
 
 /** A plain-text dump of the book (debug: `window.__game` in the console, `questDebug(__game)`). */

@@ -78,7 +78,11 @@ export interface GoalTarget {
 
 /** Nearest matching target for a goal, or null when the goal has none (or nothing matches right now). */
 export function findGoalTarget(goalId: string | undefined, w: MarkerWorld, nodeName: (id: string) => string = (id) => id): GoalTarget | null {
-  const spec = goalId ? GOAL_TARGETS[goalId] : undefined;
+  return findTarget(goalId ? GOAL_TARGETS[goalId] : undefined, w, nodeName);
+}
+
+/** Nearest match for a target spec (a guided goal's, or a pinned quest step's mark: quests.ts `markerSpec`). */
+export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nodeName: (id: string) => string = (id) => id): GoalTarget | null {
   if (!spec) return null;
   const d = (x: number, y: number) => Math.hypot(x - w.px, y - w.py);
   if ('station' in spec) {

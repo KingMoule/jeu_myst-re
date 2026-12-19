@@ -49,7 +49,7 @@ import { DELVE_MODS, DELVE_NAME, SIGIL, biomeFor, biomeLabel, isSigil, ownedSigi
 import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
-import { mountMenuSheet, setBadge } from './menusheet';
+import { mountMenuSheet, phoneLayout, setBadge } from './menusheet';
 import { chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle, unreadBadge } from './chatidle';
 import { abilityLockHint, draughtHint } from './hotbarhints';
 import { bindField, fieldHtml, fieldTitle } from './field';
@@ -59,6 +59,9 @@ import { bindHomestead, homesteadHtml, homesteadTitle } from './homestead';
 import { nearCroft, storeRoom } from '../game/homestead';
 import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, type AttuneNode, type GatherGroup } from '../game/attune';
 import { reportModal } from './report';
+import { Questbook, bookBadge, hudQuest, hudQuestHtml } from './questbook';
+import { bookOpen } from '../game/quests';
+import { moonLine } from '../game/ruins';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 
@@ -111,6 +114,8 @@ export class UI {
   enchant!: EnchantPanel;
   /** The phone menu sheet (menusheet.ts): folds the side menu into one Menu button on phones. */
   private menu!: ReturnType<typeof mountMenuSheet>;
+  /** The Questbook (questbook.ts): its panel, the HUD quest line's flash, the riddle cards and quest toasts. */
+  book!: Questbook;
 
   constructor(
     public g: Game,
@@ -124,6 +129,17 @@ export class UI {
     watchIconLabels(document.body);
     this.profile = new ProfilePanel(this, g);
     this.enchant = new EnchantPanel(this, g);
+    this.book = new Questbook(
+      g,
+      {
+        toast: (t, c, ms) => this.toast(t, c, ms),
+        modal: (h, b, c) => this.modal(h, b, c),
+        goalsDirty: () => (this.dirty.goals = true),
+        beforeOpen: () => $('#realm').classList.remove('open'),
+      },
+      $('#quests'),
+      () => phoneLayout(),
+    );
     g.on('chat', (m: ChatMsg) => this.appendChat(m));
     g.on('toast', (t: string, c: string) => this.toast(t, c));
     g.on('inv', () => ((this.dirty.inv = true), (this.dirty.station = true), (this.dirty.goals = true)));
@@ -174,6 +190,7 @@ export class UI {
       <button data-open="char" title="Character (C)" aria-label="Character">🛡<span class="k">C</span><span class="lb">Hero</span></button>
       <button data-open="skills" title="Skills (K)" aria-label="Skills">📜<span class="k">K</span><span class="lb">Skills</span></button>
       <button data-open="realm" title="Realm (R)" aria-label="Realm">🌍<span class="k">R</span><span class="lb">Realm</span></button>
+      <button data-open="quests" title="Questbook (J)" aria-label="Questbook" style="display:none">📖<span class="k">J</span><span class="lb">Quests</span></button>
       <button id="btn-settings" title="Settings" aria-label="Settings">⚙<span class="lb">Settings</span></button>
       <button id="btn-help" title="Help (H)" aria-label="Help">❔<span class="k">H</span><span class="lb">Help</span></button>
       <button id="btn-report" title="Report a bug or give feedback" aria-label="Report a bug or give feedback">🐞<span class="lb">Report</span></button>
@@ -194,6 +211,7 @@ export class UI {
     <div id="char" class="panel frame"></div>
     <div id="skills" class="panel frame"></div>
     <div id="realm" class="panel frame"></div>
+    <div id="quests" class="panel frame" role="dialog" aria-label="Questbook"></div>
     <div id="station" class="panel frame"></div>
     <div id="toasts"></div>
     <div id="tip" class="frame"></div>
@@ -276,7 +294,9 @@ export class UI {
 
   // ------------------------------------------------------------------ helpers
   toggle(id: string, force?: boolean) {
+    if (id === 'quests') return void (this.book.toggle(force), this.hideTip());
     const el = $('#' + id);
+    if (id === 'realm' && (force ?? !el.classList.contains('open'))) this.book.toggle(false);
     const open = force ?? !el.classList.contains('open');
     if (id === 'char' && open) $('#skills').classList.remove('open');
     if (id === 'skills' && open) $('#char').classList.remove('open');
@@ -294,6 +314,10 @@ export class UI {
     if (this.profile.isOpen) {
       any = true;
       this.profile.close();
+    }
+    if (this.book.isOpen) {
+      any = true;
+      this.book.toggle(false);
     }
     for (const id of ['inv', 'char', 'skills', 'realm', 'station']) {
       const el = $('#' + id);
@@ -548,6 +572,7 @@ export class UI {
       if (this.dirty.skills && $('#skills').classList.contains('open')) this.renderSkills();
       if (this.dirty.goals) this.renderGoals();
       if (this.dirty.station && this.stationKind) this.renderStation();
+      this.book.update(0.25);
     }
     // growth timers tick on the Tilled Field panel (and the croft's smokehouse on its own)
     if (this.stationKind === 'field' || this.stationKind === 'homestead') {
@@ -614,12 +639,17 @@ export class UI {
     updateSeasonHud(g, $('#season'));
     // menu badges: full bags; on phones they roll up to the Menu button
     setBadge($('#menubar [data-open="inv"]'), freeSlots(p.inv) ? null : '!');
+    // the Questbook's entry shows once the book is open; "!" for its welcome page and new offers
+    const qb = $('#menubar [data-open="quests"]');
+    const qOpen = bookOpen(g);
+    if ((qb.style.display === 'none') === qOpen) qb.style.display = qOpen ? '' : 'none';
+    setBadge(qb, bookBadge(g));
     this.menu.sync();
     this.mapTimer -= 0.1;
     if (this.mapTimer <= 0 || this.r.pinging) {
       this.mapTimer = 0.25;
       this.r.drawMinimap($<HTMLCanvasElement>('#minimap'));
-      updateDayHud($<HTMLCanvasElement>('#daysky'), g.delve ? null : this.r.dayOverride ?? dayPhase());
+      updateDayHud($<HTMLCanvasElement>('#daysky'), g.delve ? null : this.r.dayOverride ?? dayPhase(), moonLine(g.wallClock()));
       if ($('#bigmap').classList.contains('open')) this.r.drawMinimap($<HTMLCanvasElement>('#bigmapc'), true);
       this.realmMap?.tick();
     }
@@ -709,6 +739,7 @@ export class UI {
     this.renderGoals();
   }
 
+  private goalsHtml = '';
   private renderGoals() {
     this.dirty.goals = false;
     const g = this.g;
@@ -718,17 +749,46 @@ export class UI {
     el.classList.toggle('intro', !!intro);
     if (intro) {
       el.style.display = 'block';
+      this.goalsHtml = '';
       el.innerHTML = `<div class="g-title">${intro.icon} ${escapeHtml(intro.name)} <span class="intro-new">New place</span></div><div>${escapeHtml(intro.card)}</div><div class="dim fs-xs" style="margin-top:3px">${keyHints('Click to dismiss')}</div>`;
       el.onclick = () => (this.introQ.dismiss(), this.introTick(0));
       return;
     }
-    el.onclick = null;
-    if (!next) {
+    // the guided goal keeps the slot; a pinned quest is a second line under it, or takes the slot once the path is done
+    const hq = hudQuest(g);
+    const keyHint = isTouchDevice() ? '' : ' (J)';
+    const quest = hudQuestHtml(hq, keyHint);
+    el.classList.toggle('quest', !next && hq.place === 'slot');
+    if (!next && hq.place !== 'slot') {
       el.style.display = 'none';
+      this.goalsHtml = '';
       return;
     }
     el.style.display = 'block';
-    el.innerHTML = `<div class="g-title">🎯 ${next.title}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${g.p.goalsDone.length}/${GOALS.length} done</div>`;
+    const html = next
+      ? `<div class="g-title">🎯 ${next.title}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${g.p.goalsDone.length}/${GOALS.length} done</div>${quest}`
+      : quest;
+    if (html !== this.goalsHtml) {
+      el.innerHTML = html;
+      this.goalsHtml = html;
+    }
+    if (this.book.flash) {
+      this.book.flash = false;
+      const line = el.querySelector('.q-line');
+      if (line) {
+        line.classList.remove('flash');
+        void (line as HTMLElement).offsetWidth;
+        line.classList.add('flash');
+      }
+    }
+    el.onclick = (e) => {
+      const q = (e.target as HTMLElement).closest<HTMLElement>('[data-qline]');
+      if (q) this.book.toggle(true, q.dataset.qline || undefined);
+    };
+    el.onkeydown = (e) => {
+      const q = (e.target as HTMLElement).closest<HTMLElement>('[data-qline]');
+      if (q && (e.key === 'Enter' || e.key === ' ')) (e.preventDefault(), e.stopPropagation(), this.book.toggle(true, q.dataset.qline || undefined));
+    };
   }
 
   // ------------------------------------------------------------------ inventory
@@ -1883,7 +1943,7 @@ export class UI {
       <span class="kbd">Long-press</span> an item for its menu · <span class="kbd">Tap</span> any icon to see its details · bottom bar: techniques, eat, draught</p>
       <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to buildings · <span class="kbd">WASD</span> / arrows move<br>
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
-      <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close</p>
+      <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close</p>
       <p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>
       <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
       Bags full? Store your hoard in the town Vault.
