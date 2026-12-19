@@ -294,6 +294,30 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     realm's GameState mirrored to the client (season, world-boss banner), live plan changes, client-side path
     prediction on the click, binary frames only if measurements ask.
 - [ ] Home server S3: the shared realm (several players in `Game`, interest management, critics on what players see).
+  (spec: docs/design/server-s3.md; panel 2026-12-19: sim 4, editor 4, newcomer 3 REWORK → must-haves folded in.)
+  S3.1a-S3.5 run on the solo map in tests (can start now, never the same night as an R2 ticket on the same files);
+  S3.6+ after S2.3; S3.11 on the server after R2.9. Simhash pinned on every ticket; the solo save never changes.
+  - [ ] S3.1a (engine): `game/actor.ts`, `Game.players/actor/withActor`, the player's 17 runtime fields and `p` forwarded.
+  - [ ] S3.1b (engine): the phased tick, the keeper, `strayP` in `/status`, audit of the 33 per-Game runtimes.
+  - [ ] S3.2 (gameplay): refs `p:<n>` and combat per actor: targets, shares (`w = min(1, 1.2 x share)`), personal loot,
+    elites and bosses scaled by engaged players.
+  - [ ] S3.3 (gameplay): `PlayerWorld` part 1: places, ruins per player, outposts, explored, goals, lore, attune, sets, travel.
+  - [ ] S3.4 (gameplay): economy by player id: order owners, realm mailboxes for offline players, contracts per player.
+  - [ ] S3.5 (gameplay): `PlayerWorld` part 2: works, rivalry, loans, season keepsakes, homestead, sponsored cargo.
+  - [ ] S3.6 (engine, after S2.3): `RealmHost` with many actors, per-character lock, player doc v2, `maxPlayers`, idle
+    monster stepping, `scripts/realmload.ts` (16 clients, tick p95 ≤ 10 ms).
+  - [ ] S3.7 (engine): interest per actor, other players on the wire and in the client (≤ 16 kB/s mean per player).
+  - [ ] S3.8 (engine + gameplay): the transfer journal and the Exchange (escrow, 3 s lock, taxed gold); dupe suite.
+  - [ ] S3.9 (gameplay): chat between players (scopes, own budget, rates, mute, block, tabs and density).
+  - [ ] S3.10 (gameplay): mixed parties of players and adventurers.
+  - [ ] S3.11 (gameplay): adventurers react to every player (per-player caps, bonds, greetings, the absent remembered).
+  - [ ] S3.12 (engine): instances: the Hollow Stair per party (closed on the server until then).
+  - [ ] S3.13a (ui-ux): first join (inviter on the start picker, "Find your friend"), plates and knot legend, player card,
+    wayfarers list.
+  - [ ] S3.13b (ui-ux): the Exchange window, chat tabs and scope chip, party frame with players, phone layouts.
+  - [ ] S3.14 (qa): 2 h soak with 16 clients, dupe hunt, `strayP` 0, budgets, faucet check (≤ 1.2x solo per head),
+    critic playtest.
+  - [ ] S3.15 (gameplay, after launch): challenges between players (contests, a sparring bout at a muster point).
 - [ ] Launch: fresh start for everyone on the server (owner decision: no data carried over).
 - [ ] Scale 1 (after S2, solo play only: the server stores realms; docs/SCALING.md phase 0): saves in IndexedDB with gzip (`CompressionStream`); the
   packed local-storage copy stays as the synchronous unload path and the fallback; old saves move over on load.
