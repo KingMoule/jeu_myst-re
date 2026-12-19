@@ -2714,7 +2714,7 @@
   Content core +57 ms once per plan (the anchors' distance field). Simhash unchanged (ce08a424); solo spawner hashes
   unchanged. Shots: the ram by the bridge, stags on the E road, the elite's chip from the road and him in his pocket.
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.9: places, pockets, lairs, camps, beacon and threshold sites (world-builder)
+## v0.185.10 — 2026-12-19 — Realm 2.0 R1.9: places, pockets, lairs, camps, beacon and threshold sites (world-builder)
 - `content.ts` steps 17-20, after the others (nothing they placed moves): the unique places (`REALM2_PLACES`, data):
   each solo place once in its land under its own id (lookout, cairn, stump, wallow and Bee Tree in A; the skiff by the
   water in B; shrine and lantern in D; the Banked Forge in G; the Sleeper, his three pages and the Windharp in J; the

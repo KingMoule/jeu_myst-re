@@ -212,7 +212,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     the road, 3 seeds: mean 3.75 -> 2.0 in sight, max 9 -> 6; a 40-tile disc holds ~160 monsters, so 1 in 200 would be
     needed for "one at a time"); passive herds of 2. The walk passes with no side trips. Left: a regional elite's
     name tag wears the rolled elites' colour (renderer); a UI pass on pin and chips.
-  - [x] R1.9 vNEXT (world-builder) — places, pockets, lairs, camps, beacon and threshold sites (`content.ts` steps
+  - [x] R1.9 v0.185.10 (world-builder) — places, pockets, lairs, camps, beacon and threshold sites (`content.ts` steps
     17-20, after the others: nothing earlier moves): each solo place once in its land under its id (`REALM2_PLACES`:
     the Greenwood five in A, the skiff in B, shrine and lantern in D, the forge in G, the sleeper, his pages and the harp
     in J; the Old Beacon is the root beacon site), on ground joined to a road of its chunk; every pocket's heart (the
