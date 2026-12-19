@@ -2523,7 +2523,7 @@
 - The phone Menu button is a 96x48 labelled pill. The leaderboard stand reads "Realm Ledger" (id unchanged), so
   "Board" means the Contract Board only. QA gate PASS after one fix (Enter from the game now opens an idle chat).
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.1 critic fixes: a real-world outline, no ruled lines, a look per land (world-builder)
+## v0.185.1 — 2026-12-19 — Realm 2.0 R1.1 critic fixes: a real-world outline, no ruled lines, a look per land (world-builder)
 - Straight lines, found and fixed (`tests/realm2shape.ts` measures runs within a tile of a line): the great valley was
   an A* over smooth costs (straight legs of 300+ tiles, and land borders on them); now a mid-scale cost noise and
   `bendPath` (smoothed, swung up to ~110 tiles, walked back onto the grid). Even slopes (coastal ramps, plateau tilts)
