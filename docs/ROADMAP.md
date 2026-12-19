@@ -202,6 +202,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     at 39 tiles. Gate still needs (content, world-builder): signature monsters and a regional elite ON the road (rams
     are 177 tiles off it, stags 136, the elites 500+); fewer rolled elites in big mode (one spawn in 25 = dozens in 40
     tiles); a pin and marks pass by the UI/UX designer.
+  - [x] gate content v0.185.9 (world-builder) — `content.ts`: a signature monster also lives where its band fits a
+    district's by 2+ levels (share 0.2 where the district opens below its band, level clamped into both), so A's ram
+    grazes the A1 district by the Brindle Bridge (13 tiles from the walker) and E's stag the E1 road into Hollin Cross
+    (2.5 tiles); start districts (1-4) and hub squares stay clean. Regional elites anchor 26-34 tiles off a main road
+    (16+ off any road or trail) in their land's higher districts, a start road first: Wat Coppersmile by the Hollow
+    Stair, 30 tiles off the capital road (seen at 39.8, never nearer than 31); they return 30 min after death
+    (`REGIONAL_RESPAWN`, kept through a chunk's sleep). Rolled elites 1 spawn in 80 on chunked realms (within 40 tiles of
+    the road, 3 seeds: mean 3.75 -> 2.0 in sight, max 9 -> 6; a 40-tile disc holds ~160 monsters, so 1 in 200 would be
+    needed for "one at a time"); passive herds of 2. The walk passes with no side trips. Left: a regional elite's
+    name tag wears the rolled elites' colour (renderer); a UI pass on pin and chips.
 - [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
   elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
   (This item fell out of the ROADMAP in v0.172.1's R1.1 rewrite; restored with land C.)

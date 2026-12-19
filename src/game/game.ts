@@ -28,7 +28,7 @@ import { mateOwnRolls, partyGoldCut } from './partyshare';
 import { delveClick, delveSimTick, delveTick, delveZoneLabel, leaveDelve, onDelveKill, restoreDelveSave, type DelveRun } from './dungeon';
 import { playerWear, useKit } from './repair';
 import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenMul, powerHarvestBonus, powerMoveMul, powerOnHit, powerOnHurt, powerOnKill, rollSpecialDrop } from './sets';
-import { eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
+import { REALM2_ELITE_CHANCE, eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { makeRegional } from './regionals';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
 import { factorProceeds, factorReturn } from './factor';
@@ -684,7 +684,7 @@ export class Game {
     };
     // (a Realm 2.0 regional elite is what it is, named, never a rolled one: chunked realms only, solo has none)
     if (sp.def.regional) makeRegional(m);
-    else maybeElite(this.r, m);
+    else maybeElite(this.r, m, this.chunked ? REALM2_ELITE_CHANCE : undefined);
     seasonalMonster(this, m);
     initBehavior(m);
     sp.alive++;
@@ -831,7 +831,8 @@ export class Game {
     if (m.spawner >= 0) {
       const sp = this.world.spawners[m.spawner];
       sp.alive--;
-      sp.nextAt = Math.max(sp.nextAt, this.now + 20 + this.r.range(0, 25));
+      // (a Realm 2.0 regional elite takes ~30 min, map2 §2.12; every other spawner its usual 20-45 s)
+      sp.nextAt = Math.max(sp.nextAt, this.now + (sp.respawn ?? 20) + this.r.range(0, 25));
     }
     if (m.worldBoss) return onWorldBossDeath(this, m, killer);
     if (m.boss) {
@@ -1717,6 +1718,7 @@ export class Game {
     if (ch.campsSlept?.length) sleepCamps(this, ch.campsSlept);
     for (const k of ch.woke) {
       const sp = this.world.spawners[k];
+      if (sp.nextAt > this.now) continue; // (a regional elite slain lately: it keeps its time away)
       for (let i = sp.alive; i < sp.max; i++) this.spawnMonster(k);
       sp.nextAt = this.now + 15 + this.r.range(0, 20);
     }

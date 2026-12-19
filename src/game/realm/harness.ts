@@ -84,6 +84,8 @@ export class RealmGameWorld implements GameWorld {
   private readonly campIndex = new Map<number, number>();
   /** A realm spawner's id (chunk * 256 + n) -> its index in `spawners`. */
   private readonly spawnerIndex = new Map<number, number>();
+  /** Spawners (indices) of a regional elite slain before its chunk fell asleep -> when it comes back (game time). */
+  private readonly awayUntil = new Map<number, number>();
   private readonly stationSites = new Set<string>();
   /** The chunk the last `follow` settled for, and whether the ring was still filling. */
   private settledAt = -1;
@@ -262,6 +264,8 @@ export class RealmGameWorld implements GameWorld {
       this.awakeCampsOf.delete(id);
       for (const k of list) {
         const s = this.spawners[k];
+        // a regional elite slain lately keeps its time away through the chunk's sleep (map2 §2.12 "~30 min")
+        if (s.respawn && s.alive < s.max && Number.isFinite(s.nextAt)) this.awayUntil.set(k, s.nextAt);
         s.alive = 0;
         s.nextAt = Infinity; // dormant: its monsters leave, none respawn until the chunk wakes again
         change.slept.push(k);
@@ -277,10 +281,11 @@ export class RealmGameWorld implements GameWorld {
         if (k === undefined) {
           k = this.spawners.length;
           this.spawnerIndex.set(rs.idx, k);
-          this.spawners.push({ idx: k, def: rs.def, x: rs.x, y: rs.y, level: rs.level, max: rs.max, alive: 0, nextAt: 0 });
+          this.spawners.push({ idx: k, def: rs.def, x: rs.x, y: rs.y, level: rs.level, max: rs.max, alive: 0, nextAt: 0, ...(rs.respawn ? { respawn: rs.respawn } : {}) });
         } else {
           this.spawners[k].alive = 0;
-          this.spawners[k].nextAt = 0;
+          this.spawners[k].nextAt = this.awayUntil.get(k) ?? 0;
+          this.awayUntil.delete(k);
         }
         list.push(k);
         change.woke.push(k);

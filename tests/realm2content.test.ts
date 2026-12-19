@@ -9,7 +9,7 @@ import { REALM2_HUBS, REALM2_REGIONS, REALM2_SEED, type RegionId } from '../src/
 import { WORLD_SEED } from '../src/game/realm';
 import { CHUNK, chunkWalkable, clearChunkLabels, realm2Chunk, type RealmChunk } from '../src/game/realm/chunk';
 import { RealmChunkWorld } from '../src/game/realm/chunkworld';
-import { contentHash, realm2Anchors } from '../src/game/realm/content';
+import { HERD_MAX, contentHash, realm2Anchors, signatureFits } from '../src/game/realm/content';
 import { realm2Density, soloDensity, type DensityRow } from '../src/game/realm/density';
 import { RealmPlan, realm2Plan } from '../src/game/realm/plan';
 import { T, World } from '../src/game/world';
@@ -19,23 +19,27 @@ const ALL: RegionId[] = REALM2_REGIONS.map((r) => r.id);
 const all: RealmChunk[] = [];
 for (let cy = 0; cy < 32; cy++) for (let cx = 0; cx < 32; cx++) all.push(realm2Chunk(plan, cx, cy));
 
-/** Content goldens of R1.2's 16 chunks (hubs, crossings, rock, coast, sea, snow, slag, fen). */
+/**
+ * Content goldens of R1.2's 16 chunks (hubs, crossings, rock, coast, sea, snow, slag, fen). Re-pinned for the gate
+ * content (vNEXT): passive herds of 2 (was 3: 18,12 19,12 22,10 24,24 26,11 26,15), A's ram in the district past the
+ * capital's (3-6, a 2+ level fit: 11,15), Old Clatterjack's anchor by C's start road (26,15).
+ */
 const GOLDEN: [number, number, string][] = [
   [8, 15, '76538e44'],
   [8, 23, 'b08d76ed'],
-  [26, 15, '16e88cf4'],
-  [11, 15, 'b294f36b'],
+  [26, 15, '82b1e18d'],
+  [11, 15, '179b43ba'],
   [12, 21, 'dfd55551'],
   [15, 11, '9fe9c25a'],
-  [18, 12, 'e78a1064'],
-  [26, 11, 'a836db09'],
-  [19, 12, 'ea7f36ff'],
+  [18, 12, '96408344'],
+  [26, 11, 'b045a67e'],
+  [19, 12, '26f140ff'],
   [7, 6, '914fa7b3'],
   [19, 2, 'd85985f6'],
-  [22, 10, '64a4e38b'],
+  [22, 10, '6e58e49f'],
   [18, 23, '5864404b'],
   [1, 1, '811c9dc5'],
-  [24, 24, '2b1f72f6'],
+  [24, 24, 'ad664bf8'],
   [4, 18, '6c227ff3'],
 ];
 
@@ -210,7 +214,9 @@ describe('realm2 chunk content (R1.3)', () => {
         if (s.kind === 'signature') {
           sig++;
           expect(s.def.region).toBe(r.id);
-          expect(d.band[0]).toBeGreaterThanOrEqual(s.def.band![0]);
+          // (its band fits the district's by 2+ levels; at a level of both)
+          expect(signatureFits(d.band, s.def.band!), `${s.def.id} in ${d.band}`).toBe(true);
+          expect(s.level).toBeGreaterThanOrEqual(s.def.band![0]);
           expect(s.level).toBeLessThanOrEqual(s.def.band![1]);
         } else {
           expect(s.def.realm).toBeUndefined();
@@ -219,6 +225,36 @@ describe('realm2 chunk content (R1.3)', () => {
         expect(plan.hubs().some((h) => Math.abs(s.x - h.x) < h.safe && Math.abs(s.y - h.y) < h.safe), `haunt in a hub ${s.x},${s.y}`).toBe(false);
       }
     expect(sig).toBeGreaterThan(200);
+  });
+
+  it('regional elites stand where a main road sees them (26-34 tiles off it, 16+ off any road), in their land\'s higher districts; herds of 2', () => {
+    const main = plan.core.edges.filter((e) => e.kind !== 'trail').flatMap((e) => e.points);
+    const any = plan.core.edges.flatMap((e) => e.points);
+    const dist = (pts: readonly (readonly [number, number])[], x: number, y: number) => {
+      let b = Infinity;
+      for (const [px, py] of pts) b = Math.min(b, (px - x) * (px - x) + (py - y) * (py - y));
+      return Math.sqrt(b);
+    };
+    const anchors = realm2Anchors(plan).filter((a) => a.kind === 'elite');
+    expect(anchors.length).toBe(REALM2_MONSTERS.filter((m) => m.regional).length);
+    for (const a of anchors) {
+      const dm = dist(main, a.x, a.y);
+      expect(dm, `${a.id} from a main road`).toBeGreaterThanOrEqual(26);
+      expect(dm, `${a.id} from a main road`).toBeLessThanOrEqual(34);
+      expect(dist(any, a.x, a.y), `${a.id} off every road`).toBeGreaterThanOrEqual(16);
+      // its spawner (the open ground nearest the anchor) still within sight of that road (marks show from 40)
+      const sp = all.flatMap((c) => c.spawners).find((s) => s.kind === 'elite' && s.key === a.id)!;
+      expect(dist(main, sp.x, sp.y), `${a.id}'s spawner`).toBeLessThanOrEqual(36);
+      expect(dist(any, sp.x, sp.y), `${a.id}'s spawner`).toBeGreaterThanOrEqual(12);
+      // a higher district of its land: its band reaches within 2 of the elite's level (or of the land's top)
+      const d = plan.districts()[plan.districtAt(sp.x, sp.y)];
+      expect(d.region).toBe(a.region);
+      const lv = sp.level;
+      const top = Math.max(...plan.districts().filter((o) => o.region === a.region).map((o) => o.band[1]));
+      expect(d.band[1], `${a.id} in ${d.band}`).toBeGreaterThanOrEqual(Math.min(lv, top) - 2);
+    }
+    // the passive kinds' herds are pairs on the big map
+    for (const c of all) for (const s of c.spawners) if (s.kind === 'common' && s.def.aggro === 0) expect(s.max).toBe(HERD_MAX);
   });
 
   it('the pathfinder: the capital stations from its square, the elites and the stone rings from a road', () => {
