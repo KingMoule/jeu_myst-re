@@ -8,7 +8,7 @@ import { MATERIALS } from '../data/items';
 import { RNG } from '../core/rng';
 import { bindIds } from '../core/util';
 import { newMarket, trimSeries } from './market';
-import { newContracts, sanitizeContracts3, sanitizeContracts4 } from './contracts';
+import { newContracts, sanitizeAftermath, sanitizeContracts3, sanitizeContracts4 } from './contracts';
 import { sanitizeContracts5 } from './gatherings';
 import { sanitizeNeeds } from './needs';
 import { repairGranary } from './granary';
@@ -196,6 +196,7 @@ export function migrate(raw: any): GameState {
   sanitizeFavors(raw);
   sanitizeContracts3(raw);
   sanitizeContracts4(raw);
+  sanitizeAftermath(raw);
   sanitizeContracts5(raw);
   sanitizeNeeds(raw);
   return raw as GameState;

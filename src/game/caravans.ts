@@ -9,6 +9,7 @@ import { MARKET_TAX, avgPrice, bestAsk, placeOrder, type Settlement } from './ma
 import { makeItem, rollRarity, tierForIlvl } from './loot';
 import { free } from './hunters';
 import { outpostFound, outpostRoute, roadRoute } from './outpost';
+import { postAftermath } from './aftermath';
 import type { Game, Monster } from './game';
 import type { AgentState } from './state';
 // TODO(R1.4/R1.10): the road net and routes read solo World arrays (tiles, zone, reach); caravans move to the route graph
@@ -1045,6 +1046,7 @@ function plunder(g: Game, rt: CaravanRuntime, cv: Caravan) {
   const talkers = near.filter((a) => a.task.ref === CARAVAN_REF);
   const who = talkers.length ? talkers : near;
   if (who.length) agentSay(g, g.sim.r.pick(who), CARAVAN_LINES.plunder, { mobs: plural(cv.mob), zone: zn }, g.sim.r.range(1, 2.5));
+  postAftermath(g, 'caravan', g.world.zoneAt(cv.x, cv.y), plural(cv.mob));
   endTrip(g, rt, cv);
 }
 
@@ -1096,6 +1098,7 @@ function coarseTrip(g: Game, rt: CaravanRuntime, slot: number, cv: Caravan | nul
     const mob = cv && cv.mob !== 'raider' ? cv.mob : sps.length ? sim.r.pick(sps).def.name : 'raider';
     for (const a of guards) sim.recordDeed(a, `Lost the caravan to ${plural(mob)} in ${ZONES[zone].name}.`);
     if (cv?.sponsor) sponsorLost(g, !!cv.cargo, true);
+    postAftermath(g, 'caravan', zone, plural(mob));
     return;
   }
   rt.coarse.arrived++;

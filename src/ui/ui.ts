@@ -1463,9 +1463,13 @@ export class UI {
         const tip = this.regTip(() => this.matTip(c.mat));
         const pt = REP_TIERS[patronTier(g.s, c.patron)];
         const gold = playerReward(g.s, c);
-        const tag = c.forYou ? ` <span class="fs-xs" style="color:#ffcf6a;border:1px solid #ffcf6a55;border-radius:3px;padding:0 3px">Commission</span>` : '';
+        const tag = c.forYou
+          ? ` <span class="fs-xs" style="color:#ffcf6a;border:1px solid #ffcf6a55;border-radius:3px;padding:0 3px">Commission</span>`
+          : c.from
+            ? ` <span class="fs-xs" title="${escapeHtml(`To ${c.why ?? 'help'}`)}" style="color:#e8a86a;border:1px solid #e8a86a55;border-radius:3px;padding:0 3px">Urgent</span>`
+            : '';
         return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))}${tag} <span class="dim fs-xs">for ${escapeHtml(c.patron)}</span> <span class="fs-xs" style="color:${pt.color}">${pt.name}</span></div>
-          <div class="fs-xs"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span>${this.rivalHtml(c.patron, contractRep(c))}</div></div>
+          <div class="fs-xs"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span>${c.from && c.why ? ` · <span style="color:#e8a86a">to ${escapeHtml(c.why)}</span>` : ''}${this.rivalHtml(c.patron, contractRep(c))}</div></div>
           <div style="text-align:right;width:110px"><div class="gold">${fmtGold(gold)}</div><div class="dim fs-xs">+${fmtNum(playerXp(g.s, c.patron, c.xp))} ${SKILL_BY_ID[c.skill].name} xp</div></div>
           <button data-ct="${c.id}" ${ok ? '' : 'disabled'}>Deliver</button></div>`;
       })

@@ -9,6 +9,7 @@ import type { AgentState, GameState, Listing } from './state';
 import type { Game } from './game';
 import type { Gathering, GatheringLog } from './gatherings';
 import type { NeedsState } from './needs';
+import { AFTERMATH, AFTERMATH_COLOR, AFTERMATH_FILL, AFTERMATH_LOOK, type AftermathKind } from '../data/aftermath';
 
 /**
  * Town Contracts: townsfolk post requests for low-tier goods on the Contract Board.
@@ -28,6 +29,9 @@ export interface Contract {
   expiresAt: number;
   /** A personal commission from a patron who trusts the player: only the player may deliver it. */
   forYou?: boolean;
+  /** Aftermath orders (aftermath.ts): the event that posted it, and what the goods are for. Optional, older saves lack it. */
+  from?: AftermathKind;
+  why?: string;
 }
 
 /** One material line of the weekly grand contract. */
@@ -95,6 +99,10 @@ export interface ContractsState {
    * their gatherings: adventurers pin what they lack and pay for it from their own purse. Optional: made lazily.
    */
   needs?: NeedsState;
+  /** Aftermath orders (aftermath.ts): world time the next may be posted, and lifetime posted / filled. Optional. */
+  aftermathAt?: number;
+  aftermaths?: number;
+  aftermathFilled?: number;
 }
 
 /** A patron's order for a piece of equipment: any item of `base`, at least `minIlvl` and `minRarity`. */
@@ -270,7 +278,7 @@ const VALUE_BAND: [number, number][] = [
   [520, 900],
 ];
 
-function priced(s: GameState, r: RNG, id: number, patron: string, mat: string, now: number, minLife: number, maxLife: number): Contract {
+export function priced(s: GameState, r: RNG, id: number, patron: string, mat: string, now: number, minLife: number, maxLife: number): Contract {
   const good = GOOD[mat];
   const tier = Math.min(4, MAT[mat].tier);
   const base = MAT[mat].baseValue;
@@ -379,7 +387,8 @@ export function playerHandIn(g: Game, id: number): HandInResult {
   const xp = playerXp(s, c.patron, c.xp);
   g.addXp(c.skill, xp);
   g.toast(`Contract fulfilled: +${gold}g, +${xp} ${SKILL_BY_ID[c.skill].name} xp`, '#ffd47a');
-  g.say('', `${g.p.name} fulfilled ${c.patron}'s ${c.forYou ? 'commission' : 'request'} for ${contractTitle(c)}.`, 'event', '#e8c87a');
+  if (c.from) s.contracts.aftermathFilled = (s.contracts.aftermathFilled ?? 0) + 1;
+  g.say('', `${g.p.name} fulfilled ${c.patron}'s ${c.forYou ? 'commission' : c.from ? 'urgent order' : 'request'} for ${contractTitle(c)}.`, 'event', c.from ? AFTERMATH_COLOR : '#e8c87a');
   playerRep(g, c.patron, REP_BY_GOOD_TIER[Math.min(4, MAT[c.mat].tier)] ?? 10);
   g.emit('inv');
   g.emit('contracts');
@@ -399,7 +408,10 @@ export function agentHandIn(g: Game, a: AgentState, id: number, announce: boolea
   g.sim.recordDeed?.(a, `Fulfilled ${c.patron}'s request for ${contractTitle(c)}.`);
   g.ledger('in', 'contracts', c.gold);
   agentRep(g, a, c.patron, REP_BY_GOOD_TIER[Math.min(4, MAT[c.mat].tier)] ?? 10, announce);
-  if (announce) g.say('', `${a.name} fulfilled ${c.patron}'s request for ${contractTitle(c)}.`, 'event', '#e8c87a');
+  if (c.from) {
+    s.contracts.aftermathFilled = (s.contracts.aftermathFilled ?? 0) + 1;
+    if (announce) g.say('', aftermathFillLine(g.sim.r.pick(AFTERMATH_FILL), a.name, c), 'event', AFTERMATH_COLOR);
+  } else if (announce) g.say('', `${a.name} fulfilled ${c.patron}'s request for ${contractTitle(c)}.`, 'event', '#e8c87a');
   g.emit('contracts');
   return true;
 }
@@ -411,7 +423,7 @@ export function agentHandIn(g: Game, a: AgentState, id: number, announce: boolea
 export function agentsTakeContracts(g: Game, r: RNG, p: number, announce: boolean): number {
   let n = 0;
   for (const c of [...g.s.contracts.open]) {
-    if (c.forYou || !r.chance(p)) continue;
+    if (c.forYou || !r.chance(c.from ? Math.min(1, p * AFTERMATH_LOOK) : p)) continue;
     const able = g.s.agents.filter((a) => a.online && (a.bag[c.mat] ?? 0) >= c.qty);
     if (!able.length) continue;
     if (agentHandIn(g, r.pick(able), c.id, announce)) n++;
@@ -428,6 +440,23 @@ export function agentsTakeContracts(g: Game, r: RNG, p: number, announce: boolea
     if (agentGearHandIn(g, r.pick(able), gc.id, announce)) n++;
   }
   return n;
+}
+
+/** An aftermath fill line from the data template. */
+export function aftermathFillLine(tpl: string, name: string, c: Contract): string {
+  return tpl.replace('{name}', name).replace('{goods}', contractTitle(c)).replace('{patron}', c.patron).replace('{why}', c.why ?? 'help');
+}
+
+/** Load-time repair of aftermath tags on open requests (an unknown kind is just a plain request). */
+export function sanitizeAftermath(raw: any) {
+  const C = raw?.contracts;
+  if (!C || typeof C !== 'object') return;
+  for (const c of Array.isArray(C.open) ? C.open : []) {
+    if (!c || typeof c !== 'object') continue;
+    if (c.from !== undefined && !AFTERMATH[c.from as AftermathKind]) delete c.from;
+    if (c.why !== undefined && (!c.from || typeof c.why !== 'string')) delete c.why;
+  }
+  for (const k of ['aftermathAt', 'aftermaths', 'aftermathFilled']) if (C[k] !== undefined && !(Number.isFinite(C[k]) && C[k] >= 0)) delete C[k];
 }
 
 function capital(t: string): string {

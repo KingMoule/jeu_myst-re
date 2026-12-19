@@ -4,6 +4,7 @@ import { ZONES, monsterStats } from '../data/monsters';
 import { WB_COLOR, WB_LINES, WB_TROPHY, WORLD_BOSS, WORLD_BOSSES, type WorldBossDef } from '../data/worldbosses';
 import { HORN_DROP } from '../data/talismans';
 import { makeItem, randomDrop } from './loot';
+import { postAftermath } from './aftermath';
 import type { Game, Monster, Ref } from './game';
 import type { AgentState, GameState } from './state';
 
@@ -402,6 +403,7 @@ function recordKill(g: Game, def: WorldBossDef, top: string[], n: number, offlin
   const w = ensureWorldBoss(g.s);
   w.kills.unshift({ t: Math.round(g.now), boss: def.id, zone: def.zone, top, n, ...(offline ? { offline: true } : {}) });
   if (w.kills.length > KILL_LOG) w.kills.length = KILL_LOG;
+  postAftermath(g, 'boss', def.zone, def.name);
 }
 
 // ------------------------------------------------------------------ offline
