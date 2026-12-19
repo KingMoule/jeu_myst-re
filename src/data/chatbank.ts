@@ -170,14 +170,14 @@ export const REFUSE_REASONS: Record<RefuseReason, string[]> = {
   role: ['{p}, I would be dead weight in a group right now', 'not my fight, {p}. try someone else'],
 };
 
-// ---------------------------------------------------------------- threads (TODO(N6): the chat director picks them)
+// ---------------------------------------------------------------- threads (picked by game/chatdirector.ts)
 export type ThreadCause = 'trade' | 'request' | 'bond';
-/** A thread is 2-3 turns, A then B then (maybe) A. Slots: {p} the other speaker, {mat} {qty} {price}. */
+/** A thread is 2-3 turns, A then B then (maybe) A. Slots: {p} the other speaker, {mat} {qty} {price} (trade: the amount and price just traded; request: the open bid's amount and price). */
 export const THREADS: Record<ThreadCause, { slots: string[]; threads: string[][] }> = {
   trade: {
     slots: ['p', 'mat', 'qty', 'price'],
     threads: [
-      ['{p}, still selling {mat}?', 'yes, {qty} left at {price}g', 'sold, sending the gold now'],
+      ['{p}, still selling {mat}?', 'yes, same as last time, {price}g', 'sold, sending the gold now'],
       ['how much for {qty} {mat}, {p}?', '{price}g each, the usual', 'fair. I will take them'],
       ['{p}, is {mat} at {price}g firm?', 'firm. it is what I paid in time', 'ok, I will think about it'],
       ['{p} did you get my gold for the {mat}?', 'got it, thanks. all yours'],
@@ -190,9 +190,9 @@ export const THREADS: Record<ThreadCause, { slots: string[]; threads: string[][]
     threads: [
       ['{p}, can you find {qty} {mat} for me?', 'I will check my bag and the post', 'any luck? I will pay {price}g'],
       ['anyone have {mat}? I need {qty}', '{p}, I have some, {price}g?', 'deal, sending you the coin'],
-      ['{p}, I am short on {mat} for a job', 'how many? I have {qty}', 'perfect, bring them to the post'],
+      ['{p}, I am short on {mat} for a job', 'how many? I have some', 'perfect, bring them to the post'],
       ['looking for {mat}, {p}, ever see it?', 'in the market, yes, not cheap', 'then I will bid {price}g'],
-      ['{p}, do you know who sells {mat}?', 'try the post, I saw some at {price}g'],
+      ['{p}, do you know who sells {mat}?', 'try the post, I saw some listed'],
     ],
   },
   bond: {

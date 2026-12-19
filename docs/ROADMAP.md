@@ -21,7 +21,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   the party frame): audit the player's party with adventurers end to end (invite and join, following, fighting
   together, roles, loot and xp sharing, party chat, leaving, offline catch-up) with headless scenarios; fix what is
   broken or hollow first. The design for the big realm is in population2.md (its "now" tickets go here).
-- [ ] **Owner request (2026-12-18): much more adventurer chat** (narrative-designer + gameplay-programmer): bigger
+- [ ] (v0.163.0: N6 chat director shipped; next: route other systems' lines through it, `chat.dropped` in the diag, event-checked bond threads, a reply bank by relation, threads to the player) **Owner request (2026-12-18): much more adventurer chat** (narrative-designer + gameplay-programmer): bigger
   and more varied template banks per sim event kind and personality, replies and short conversations between
   adventurers and toward the player, per-area rate caps; every line still from a real sim event. Measure lines per
   minute around the player before and after.

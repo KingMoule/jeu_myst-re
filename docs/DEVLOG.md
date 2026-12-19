@@ -2037,3 +2037,14 @@
   reproduced (no other harvest roll is 0.25 here). The `sim.r` stub near line 236 may be flaky the same way.
 - New tests/partyhunt.test.ts: a 20-minute run of invites, declines, kicks, lead and leave with party invariants after
   every step, countdown edges, honest refusals. No party defects found.
+## v0.163.0 — 2026-12-19 — N6 chat director (owner request: much more chat; priority 4; gameplay-programmer + qa-tester)
+- New `src/game/chatdirector.ts` (runtime only, no save change) replaces the realm-wide 5 s / 90 s chat gaps: per-area
+  budgets on 32-tile cells, 45 s per adventurer, a priority order (addressed > party > reply/rare > need/trade >
+  ambient), dropped lines counted (`director.dropped`, `said`, `threads`).
+- Threads of 2-4 turns from real events: filled trades (only the "already sold" threads), bids on the book answered by
+  an online holder of the good, friends standing within 16 tiles; an opener repetition guard. The player's partymates
+  answer on the party channel when the player speaks.
+- Town chat around an idle player 8.2 -> 12.5 lines/min (`scripts/chatrate.ts`, fixed clock and seed). Live simhash
+  moved (new live rng draws); the catch-up hash (`simhash --away 6,48 --live 0`) is unchanged.
+- QA gate PASS after wording fixes (request threads now use the bid's quantity, no line claims an unchecked listing).
+  tests/chatdirector.test.ts (5). Follow-ups on the roadmap line.

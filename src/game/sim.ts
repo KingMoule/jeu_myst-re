@@ -8,6 +8,7 @@ import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { pickChatLine } from '../data/chatbank';
+import { ChatDirector, Prio, TRADE_DONE } from './chatdirector';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
@@ -22,7 +23,7 @@ import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contract
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
-import { Bonds, bondsEdited, fadeBonds } from './bonds';
+import { affinity, Bonds, bondsEdited, FRIEND, fadeBonds } from './bonds';
 import { Ties } from './ties';
 import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
@@ -604,15 +605,19 @@ const VENDOR_FOOD = new Map<string, number>([
   ['food_trout', 38],
 ]);
 
+/** A partymate's acknowledgement when the player speaks to the party (N6). */
+const PARTY_ACK = ['got it, {p}', 'ok {p}', 'heard you, {p}', 'sure thing', 'on it', 'right behind you, {p}', 'noted', 'aye'];
+
 export class Sim {
   r = new RNG((Date.now() ^ 0x5bd1e995) >>> 0);
   rt = new Map<string, Runtime>();
   private index = new Map<string, AgentState>();
-  private lastGlobalChat = 0;
+  /** The chat director (N6): per-area and per-adventurer budgets, priorities, threads (runtime only). */
+  director: ChatDirector;
   /** Recent chat templates, realm-wide (runtime only): the repetition guard of chatbank.ts. */
   private recentChat: string[] = [];
   private marketTick = 0;
-  private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' | 'event' }[] = [];
+  private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' | 'event' | 'party'; color?: string }[] = [];
   private riftBoss: Monster | null = null;
   /** True during coarse catch-up: nobody "says" anything. */
   private quiet = false;
@@ -633,6 +638,19 @@ export class Sim {
   constructor(private g: Game, seed?: number) {
     if (seed !== undefined) this.r = new RNG((seed ^ 0x5bd1e995) >>> 0);
     this.bonds = new Bonds(g, this, this.r);
+    const sim = this;
+    this.director = new ChatDirector({
+      get now() {
+        return g.now;
+      },
+      get quiet() {
+        return sim.quiet;
+      },
+      pick: (a) => this.r.pick(a),
+      range: (a, b) => this.r.range(a, b),
+      chance: (p) => this.r.chance(p),
+      queue: (from, text, delay) => this.queueLine(from, text, delay),
+    });
     this.ties = new Ties(g, this, this.r);
     this.merchants = new Merchants(g, this, this.r);
     this.parties = new Parties(g, this, this.r);
@@ -883,14 +901,10 @@ export class Sim {
   }
 
   // ---------------------------------------------------------------- chat
-  private chat(a: AgentState, kind: keyof typeof CHAT, vars: Record<string, string | number> = {}, force = false, channel: 'world' | 'trade' = 'world') {
-    const now = this.g.now;
-    if (this.quiet) return;
-    if (!force && (now - a.lastChat < 90 || now - this.lastGlobalChat < 5)) return;
+  private chat(a: AgentState, kind: keyof typeof CHAT, vars: Record<string, string | number> = {}, force = false, channel: 'world' | 'trade' = 'world', prio = force ? Prio.Rare : channel === 'trade' ? Prio.Need : Prio.Ambient) {
+    if (this.quiet || !this.director.allow(a, prio, force, channel)) return;
     let text = pickChatLine(kind, a.personality, (l) => this.r.pick(l), this.recentChat);
     for (const [k, v] of Object.entries(vars)) text = text.split(`{${k}}`).join(String(v));
-    a.lastChat = now;
-    this.lastGlobalChat = now;
     this.g.say(a.name, text, channel);
   }
 
@@ -928,21 +942,38 @@ export class Sim {
 
   onPlayerChat(text: string) {
     const t = text.toLowerCase();
-    const on = this.online();
+    // N6: the player's partymates answer first, on the party channel (the player really spoke to them)
+    const party = this.parties.playerParty;
+    const mates: AgentState[] = [];
+    if (party) for (const id of party.members) {
+      const m = id === 'player' ? null : this.byId(id);
+      if (m && m.online) mates.push(m);
+    }
+    const on = mates.length ? mates : this.online();
     if (!on.length) return;
+    const kind = mates.length ? ('party' as const) : ('world' as const);
+    const color = mates.length ? party!.color : undefined;
     const pickSome = (n: number) => {
       const c = [...on].sort(() => this.r.next() - 0.5).slice(0, n);
       return c;
     };
     const fill = (s: string) => s.split('{p}').join(this.g.p.name);
+    const reply = (a: AgentState, delay: number, line: string) => {
+      this.replyQueue.push({ at: this.g.now + delay, from: a.name, text: line, kind, color });
+      a.lastChat = Math.max(a.lastChat, this.g.now + delay);
+    };
     if (/\b(hi|hey|hello|yo|sup|o\/|bonjour|salut)\b/.test(t)) {
-      for (const a of pickSome(this.r.int(1, 3))) this.replyQueue.push({ at: this.g.now + this.r.range(1.5, 7), from: a.name, text: fill(this.r.pick(CHAT.replyHi)) });
+      for (const a of pickSome(this.r.int(1, 3))) reply(a, this.r.range(1.5, 7), fill(this.r.pick(CHAT.replyHi)));
     } else if (t.includes('?')) {
       const a = pickSome(1)[0];
-      this.replyQueue.push({ at: this.g.now + this.r.range(2, 8), from: a.name, text: this.r.pick(CHAT.replyQ) });
+      reply(a, this.r.range(2, 8), this.r.pick(CHAT.replyQ));
     } else if (/\b(gz|grats|gg|congrats)\b/.test(t)) {
       const a = pickSome(1)[0];
-      this.replyQueue.push({ at: this.g.now + this.r.range(1.5, 5), from: a.name, text: this.r.pick(['ty!', 'thanks :)', 'ty ty', '<3']) });
+      reply(a, this.r.range(1.5, 5), this.r.pick(['ty!', 'thanks :)', 'ty ty', '<3']));
+    } else if (mates.length) {
+      // anything else said to the party gets a short acknowledgement from one partymate
+      const a = pickSome(1)[0];
+      reply(a, this.r.range(2, 6), fill(this.r.pick(PARTY_ACK)));
     }
   }
 
@@ -971,6 +1002,8 @@ export class Sim {
     // seller sold: maybe ask more next time
     if (s) s.beliefs[mat] = clampBelief(mat, s.beliefs[mat] * 0.85 + price * 1.04 * 0.15);
     this.bonds.onTrade(buyer, seller, b, s);
+    // N6: two adventurers who really traded sometimes talk it over (a thread the chat director paces)
+    if (b && s && b.online && s.online && !this.quiet && this.r.chance(0.35)) this.director.thread('trade', b, s, { mat: MAT[mat].name, qty: _q, price: Math.round(price) }, TRADE_DONE);
     this.merchants.onTrade(mat, price, _q, buyer, seller, b, s);
     if (price * _q >= BIG_TRADE) {
       if (b) this.recordDeed(b, `Bought ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
@@ -1254,7 +1287,7 @@ export class Sim {
     for (let i = this.replyQueue.length - 1; i >= 0; i--) {
       const q = this.replyQueue[i];
       if (now >= q.at) {
-        g.say(q.from, q.text, q.kind ?? 'world');
+        g.say(q.from, q.text, q.kind ?? 'world', q.color);
         this.replyQueue.splice(i, 1);
       }
     }
@@ -1332,6 +1365,7 @@ export class Sim {
         if ((Math.abs(a.x - TOWN_X) < 12 && Math.abs(a.y - TOWN_Y) < 12) || g.world.inOutpost(a.x, a.y)) this.repairGear(a, 0.75);
       }
       this.marketChatter();
+      this.bondChatter();
       this.ties.update();
       this.merchants.tick();
       const posted = g.s.contracts.nextId;
@@ -1349,6 +1383,23 @@ export class Sim {
     for (const a of this.agents) if (a.online) this.updateAgent(a, dt);
   }
 
+  /** N6: two friends who are really together (online, a few steps apart) sometimes talk (a bond thread). */
+  private bondChatter() {
+    if (this.quiet || !this.r.chance(0.3)) return;
+    const on = this.online();
+    if (!on.length) return;
+    const a = this.r.pick(on);
+    if (!a.bonds) return;
+    for (const id in a.bonds) {
+      if (affinity(a, id) < FRIEND) continue;
+      const f = this.byId(id);
+      if (f && f.online && Math.abs(f.x - a.x) + Math.abs(f.y - a.y) < 16) {
+        this.director.thread('bond', a, f);
+        return;
+      }
+    }
+  }
+
   private marketChatter() {
     const on = this.online();
     if (!on.length || !this.r.chance(0.12)) return;
@@ -1362,6 +1413,11 @@ export class Sim {
     const own = Object.entries(a.bag).find(([, q]) => q >= 10);
     if (own && this.r.chance(0.5)) return this.chat(a, 'wts', { qty: own[1], mat: MAT[own[0]].name, price: Math.round(a.beliefs[own[0]]) }, false, 'trade');
     const bid = bestBid(m, mat.id);
+    if (bid && bid.owner === a.id && this.r.chance(0.5)) {
+      // N6: a bidder asks someone online who really holds the good (a request thread)
+      const o = on.find((x) => x !== a && (x.bag[mat.id] ?? 0) > 0);
+      if (o && this.director.thread('request', a, o, { mat: mat.name, qty: bid.qty, price: Math.round(bid.price) })) return;
+    }
     if (bid && bid.owner === a.id) this.chat(a, 'wtb', { mat: mat.name, price: Math.round(bid.price), qty: bid.qty, skill: 'crafting' }, false, 'trade');
   }
 
@@ -2406,10 +2462,7 @@ export class Sim {
 
   /** A mason's line about the works (chat's pacing; the text is built by works.ts from the real delivery). */
   private masonSay(a: AgentState, text: string) {
-    const now = this.g.now;
-    if (now - a.lastChat < 90 || now - this.lastGlobalChat < 5) return;
-    a.lastChat = now;
-    this.lastGlobalChat = now;
+    if (!this.director.allow(a, Prio.Need)) return;
     this.g.say(a.name, text, 'world');
   }
 
