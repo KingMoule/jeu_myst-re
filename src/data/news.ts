@@ -23,6 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
+  { v: '0.165.0', lines: ['Companions who join you now keep your pace, wherever the day takes you.'] },
   { v: '0.163.0', lines: ['Talk in the realm flows more freely, and sometimes it turns into a conversation.'] },
   { v: '0.162.0', lines: ['The roads and the square have more to say.', 'Company in the wilds is easier to find, and to keep.'] },
   { v: '0.161.0', lines: ['Returning travellers now hear a word of what changed while they were away.'] },
