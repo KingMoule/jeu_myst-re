@@ -1,6 +1,7 @@
 // Quests (docs/design/quests.md §2): pure data. The runner is game/quests.ts; the adventurers' own guild quests are
 // another thing (guilds.ts). Quest ids are content ids: immutable once released (they are saved in PlayerState.quests).
 import type { SkillId } from './skills';
+import type { Slot } from './items';
 import type { GoalTargetSpec } from '../game/goalmarker';
 import type { DayPart } from '../render/daylight';
 
@@ -157,14 +158,30 @@ export const ROLE_LINES = {
   ],
 };
 
+/**
+ * A reward chest's roll (game/questrewards.ts; docs/design/quests.md §3b "Rewards"). One piece of gear, rolled as an
+ * upgrade: for the slot that needs it most (or one of `slots`), of the player's weapon family and armour type, at the
+ * top of the band, never below the rarity already worn there, rerolled once if it would be the worn piece again.
+ */
+export interface ChestSpec {
+  /** A small chest (the first pages): a plain rare-floor roll, no chase item. */
+  small?: true;
+  /** Only these slots (R2: an amulet or a ring). */
+  slots?: Slot[];
+  /** The chase item: a unique (data/uniques.ts) this chest may hold instead, at `odds` plus the shared pity. */
+  chase?: string;
+  /** Base odds of the chase item (0.03 = 3%). */
+  odds?: number;
+}
+
 export interface Reward {
   gold?: number;
   xp?: { skill: SkillId; n: number }[];
   /** A title the player may wear (profile, party greetings). */
   title?: string;
-  /** One rolled piece of gear, shown as "reward chest" (Q5 rolls it; the code word `waycache` is never shown). */
-  chest?: true;
-  /** A keepsake for the croft's trophy wall (Q5). */
+  /** One rolled piece of gear, shown as "reward chest" (the code word `waycache` is never shown). `true`: a full chest. */
+  chest?: true | ChestSpec;
+  /** A keepsake for the croft's trophy wall: a KEEPSAKES id (data/homestead.ts). */
   keepsake?: string;
 }
 
@@ -226,7 +243,10 @@ export const QUESTS: QuestDef[] = [
     offerAt: 1,
     needs: { goals: [BOOK_GOAL] },
     sites: ['field', 'hearth', 'contracts'],
-    gloss: ['Camp: a monster hideout. Beat its camp leader to clear it.'],
+    gloss: [
+      'Camp: a monster hideout. Beat its camp leader to clear it.',
+      'Reward chest: a chest with one piece of gear, rolled for your level.',
+    ],
     clue: 'The cook at the Hearth keeps a list. Quills for the basting brushes, roots for the pot, a favour for the Contract Board, a hideout cleared before supper, and a seat at a fire that is not your own.',
     steps: [
       { text: 'Bring 4 Thistlehog Quills from your snares.', sys: 'trapping', goal: { act: 'gather', id: 'trap_quill', n: 4 }, mark: { spot: 'warren' } },
@@ -241,7 +261,7 @@ export const QUESTS: QuestDef[] = [
         mark: 'none',
       },
     ],
-    reward: { gold: 150, xp: [{ skill: 'cooking', n: 400 }], title: 'Good Company' },
+    reward: { gold: 150, xp: [{ skill: 'cooking', n: 400 }], chest: { small: true }, title: 'Good Company' },
     journal: 'Quills for the brushes, roots for the pot, a board notice, a camp cleared, and a fire shared. Brindlehollow knows your face now.',
   },
   {
@@ -254,6 +274,7 @@ export const QUESTS: QuestDef[] = [
     band: [6, 14],
     needs: { goals: ['cairn'] },
     sites: ['gw_cairn'],
+    gloss: ['Reward chest: a chest with one piece of gear, rolled for your level.'],
     clue: 'Cut into the lookout\'s rail: "Wayfarers leave a stone for the road. Leave yours again when the red sky closes the day, not in the plain light of day, and the road will remember your name."',
     nudges: [
       'The stones are laid on a road, by travellers, one a day, and an earlier stone does not matter. The dial on your screen has a name for the red hour between Day and Night.',
@@ -277,7 +298,7 @@ export const QUESTS: QuestDef[] = [
         mark: 'zone',
       },
     ],
-    reward: { gold: 80, title: 'Roadfriend' },
+    reward: { gold: 80, chest: { small: true }, title: 'Roadfriend' },
     journal: 'You laid your stone as the sky went red, and the cairn took it like a name. Travellers on the Greenwood road call you Roadfriend now.',
   },
   {
@@ -324,7 +345,7 @@ export const QUESTS: QuestDef[] = [
         mark: 'zone',
       },
     ],
-    reward: { gold: 260, chest: true },
+    reward: { gold: 260, chest: { slots: ['amulet', 'ring'], chase: 'u_grieving_lantern', odds: 0.03 } },
     journal: 'A leaf, a fish and a handful of dark, laid in the basin after sundown. The water took them without a ripple, and left something on the stones for you.',
   },
   {
@@ -379,7 +400,7 @@ export const QUESTS: QuestDef[] = [
         mark: { spot: 'mf_lantern' },
       },
     ],
-    reward: { gold: 450, chest: true, keepsake: 'Palisade Nail', title: 'Stakewright' },
+    reward: { gold: 450, chest: { chase: 'u_bramblecoat', odds: 0.03 }, keepsake: 'ks_palisade_nail', title: 'Stakewright' },
     journal: 'New oak stakes stand in the silt, a hideout is cold, the cutters have their medicine, and the factor owes you a favour. The chest under the lantern held the first nail of the old palisade.',
   },
 ];

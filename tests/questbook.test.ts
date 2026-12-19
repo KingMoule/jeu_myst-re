@@ -112,7 +112,7 @@ describe('questbook: the cards', () => {
     expect(c4.gloss.length).toBeGreaterThan(0);
     expect(c4.steps[0]).toMatchObject({ state: 'current' });
     expect(c4.steps.slice(1).every((s) => s.state === 'ahead' && s.text === '')).toBe(true);
-    expect(c4.reward).toEqual(['150g', '400 Cooking xp', 'the title Good Company']);
+    expect(c4.reward).toEqual(['150g', '400 Cooking xp', 'a small reward chest', 'the title Good Company']);
     const html = cardHtml(c4, null);
     expect(html).toContain('Thistlehog Quills');
     expect(html).not.toContain('Hearthroot Stew'); // step 3's words stay hidden

@@ -534,6 +534,7 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 .q-reward { font-size: var(--fs-sm); margin-top: var(--sp-3); }
 .q-journal { font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: #d8ccb0; margin: var(--sp-2) 0; line-height: 1.4; }
 .q-page { margin-bottom: var(--sp-4); }
+.q-stirs { margin: var(--sp-2) 0 var(--sp-4); padding: var(--sp-2) var(--sp-3); border-left: 2px solid #f5d76e; color: #f0e2b0; font-style: italic; background: rgba(245, 215, 110, 0.06); }
 .q-titles .row { padding: 2px 0; }
 .q-acts { display: flex; align-items: center; gap: var(--sp-3); margin-top: var(--sp-4); }
 .q-acts .q-claim { padding-left: 18px; padding-right: 18px; font-weight: 600; }

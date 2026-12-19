@@ -21,6 +21,7 @@ import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
 import { QUEST, QUESTS, ROLE_AWAY, STAND_INS, campActId, type QuestDef } from '../src/data/quests';
 import { HAND_REACH, STAND_IN, abandon, accept, claim, handOverBlock, pinQuest, questStatus, questView, readWelcome, roleHolder, tickQuests, wearTitle } from '../src/game/quests';
 import { act } from '../src/game/ops';
+import { keepsakeEarned } from '../src/game/homestead';
 import { hiddenAt, hiddenSites } from '../src/game/places';
 import { questCard } from '../src/ui/questbook';
 import type { AgentState } from '../src/game/state';
@@ -578,9 +579,15 @@ describe('chapter 1 end to end, headless', () => {
     expect(hiddenSites(g)).toEqual([]);
     expect(hiddenAt(g, chest.x, chest.y)).toBeUndefined();
     const gold = g.p.gold;
+    const gear0 = g.p.inv.filter((e) => e && 'item' in e).length + g.s.market.mailbox.items.length;
     expect(claim(g, C1)).toBe(true);
     expect(g.p.gold).toBe(gold + QUEST[C1].reward.gold!);
     expect(g.p.quests!.titles).toContain('Stakewright');
+    // Q5: the reward chest's piece (bags or mailbox) at its value in the ledger, the keepsake earned
+    expect(g.p.inv.filter((e) => e && 'item' in e).length + g.s.market.mailbox.items.length).toBe(gear0 + 1);
+    expect(g.s.ledger.gearIn?.quest).toBeGreaterThan(0);
+    expect(g.p.quests!.d).toContain(C1);
+    expect(keepsakeEarned(g.s, 'ks_palisade_nail')).toBe(true);
   });
 });
 

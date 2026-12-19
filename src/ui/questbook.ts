@@ -18,6 +18,10 @@ import { PLACE } from '../data/places';
 import { ZONES } from '../data/monsters';
 import { SKILL_BY_ID } from '../data/skills';
 import { escapeHtml } from '../core/util';
+import { KEEPSAKE, KEEPSAKES } from '../data/homestead';
+import { UNIQUE } from '../data/uniques';
+import { keepsakeEarned, mountedTrophies } from '../game/homestead';
+import { PITY_CAP, chaseOdds, chestSpec, pityBonus } from '../game/questrewards';
 import { currentGoal } from '../game/goalmarker';
 
 export type BookTab = 'active' | 'available' | 'done' | 'journal';
@@ -67,13 +71,20 @@ const SYS_NAME: Partial<Record<SysIcon, string>> = {
 };
 export const sysName = (s: SysIcon) => SYS_NAME[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
-/** A reward as short parts ("150g", "400 Cooking xp", "the title Good Company", "a reward chest"). */
-export function rewardBits(r: Reward): string[] {
+/**
+ * A reward as short parts ("150g", "400 Cooking xp", "the title Good Company", "a reward chest"). A chest with a chase
+ * item names it and its odds, with the realm's stirring (`pity`, the player's) added.
+ */
+export function rewardBits(r: Reward, pity = 0): string[] {
   const out: string[] = [];
   if (r.gold) out.push(`${r.gold}g`);
   for (const x of r.xp ?? []) out.push(`${x.n} ${SKILL_BY_ID[x.skill]?.name ?? x.skill} xp`);
-  if (r.chest) out.push('a reward chest');
-  if (r.keepsake) out.push(`the keepsake ${r.keepsake}`);
+  const chest = chestSpec(r.chest);
+  if (chest) {
+    const odds = chaseOdds(chest, pity);
+    out.push(chest.small ? 'a small reward chest' : odds ? `a reward chest (${Math.round(odds * 100)}% chance of ${UNIQUE[chest.chase!].name})` : 'a reward chest');
+  }
+  if (r.keepsake) out.push(`the keepsake ${KEEPSAKE[r.keepsake]?.name ?? r.keepsake}`);
   if (r.title) out.push(`the title ${r.title}`);
   return out;
 }
@@ -127,6 +138,13 @@ export interface QuestCard {
   handOver?: string;
 }
 
+/** Every keepsake earned, hung or not (the Journal). */
+function keepsakeList(g: Game): { name: string; icon: string; hung: boolean; wall: boolean }[] {
+  const hung = new Set(mountedTrophies(g.s).map((t) => t.id));
+  const wall = !!g.s.homestead?.lv.trophywall;
+  return KEEPSAKES.filter((k) => keepsakeEarned(g.s, k.id)).map((k) => ({ name: k.name, icon: k.icon, hung: hung.has(k.id), wall }));
+}
+
 /** A role step's `{key}`: the adventurer playing it, else a plain word. */
 const roleText = (text: string, who: string | undefined) => text.replace(/\{(\w+)\}/g, (_, k: string) => who ?? `a ${k}`);
 
@@ -153,7 +171,7 @@ export function questCard(g: Game, v: QuestView): QuestCard {
     pinned: v.pinned,
     fresh: v.fresh,
     resumes: v.resumes,
-    reward: rewardBits(v.reward),
+    reward: rewardBits(v.reward, g.p.quests?.pity ?? 0),
     journal: def.journal,
   };
   const w = waitLine(v);
@@ -235,7 +253,8 @@ export function questbookModel(g: Game) {
     journal: {
       titles: q?.titles ?? [],
       worn: q?.title,
-      keepsakes: (q?.d ?? []).map((id) => QUEST[id]?.reward.keepsake).filter((x): x is string => !!x),
+      keepsakes: keepsakeList(g),
+      stirs: Math.round(pityBonus(q) * 100),
       pages: done.map((c) => ({ title: c.title, text: c.journal })),
       places: (q?.j ?? []).map((id) => PLACE[id]?.name).filter((x): x is string => !!x),
     },
@@ -365,7 +384,14 @@ function journalHtml(m: QuestbookModel): string {
         .map((t) => `<div class="row"><span>${esc(t)}</span><span class="spacer"></span>${J.worn === t ? `<button class="small on" data-qa="title" data-t="">Worn · take off</button>` : `<button class="small" data-qa="title" data-t="${esc(t)}">Wear</button>`}</div>`)
         .join('')}</div>`,
     );
-  if (J.keepsakes.length) parts.push(`<div class="sect title">Keepsakes</div><div>${J.keepsakes.map(esc).join(' · ')}</div>`);
+  if (J.stirs)
+    parts.push(`<div class="q-stirs">The realm stirs: your next reward chest that can hold a unique has +${J.stirs}% to hold it (${Math.round(PITY_CAP * 100)}% at most). It settles when one turns up.</div>`);
+  if (J.keepsakes.length)
+    parts.push(
+      `<div class="sect title">Keepsakes</div>${J.keepsakes
+        .map((k) => `<div class="row"><span>${k.icon} ${esc(k.name)}</span><span class="spacer"></span><span class="dim fs-xs">${k.hung ? 'on your trophy wall' : k.wall ? 'not hung: swap it in at the trophy wall' : 'raise a trophy post at your croft to hang it'}</span></div>`)
+        .join('')}`,
+    );
   if (J.pages.length) parts.push(`<div class="sect title">Pages</div>${J.pages.map((p) => `<div class="q-page"><b>${esc(p.title)}</b><div class="q-journal">${esc(p.text)}</div></div>`).join('')}`);
   if (J.places.length) parts.push(`<div class="sect title">Places you have read</div><div class="q-places">${J.places.map(esc).join(' · ')}</div>`);
   return parts.length ? parts.join('') : `<div class="q-empty dim">${EMPTY.journal}</div>`;
@@ -607,7 +633,7 @@ export class Questbook {
         this.host.toast(`✔ ${def.title}: every step done. Claim your reward in the Questbook.`, BOOK_COLOR, 4500);
         break;
       case 'claim': {
-        const bits = rewardBits(def.reward);
+        const bits = rewardBits(def.reward, g.p.quests?.pity ?? 0).filter((b) => !b.includes('reward chest'));
         if (bits.length) this.host.toast(`Reward: ${bits.join(' · ')}`, '#ffd75a', 4000);
         break;
       }

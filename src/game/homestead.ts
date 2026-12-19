@@ -66,14 +66,17 @@ import {
   STRUCT,
   STRUCTS,
   STRUCT_MAX,
+  KEEPSAKE,
+  KEEPSAKES,
   TROPHIES,
   TROPHY_SLOTS,
   TROPHY_XP,
   VISIT_GAP,
+  structMax,
   type HomeStructId,
   type SmokeRecipe,
-  type TrophyDef,
   type TrophyId,
+  type WallPiece,
 } from '../data/homestead';
 import { CURIO_IDS, SHELF_SLOTS } from '../data/lore';
 import { CROP, CROP_BY_SEED, CROPS, type CropDef } from '../data/crops';
@@ -167,6 +170,11 @@ export interface HomesteadSave {
   decor?: (string | null)[];
   /** Homestead 5 (optional): times passers-by stopped to admire the croft (live and, counted, while away). */
   admired?: number;
+  /**
+   * Quests Q5 (optional): the wall as the player hung it (trophy and keepsake ids, in hook order), once they swapped
+   * a piece; absent, the wall hangs the first earned it has room for. Free hooks still take earned pieces in order.
+   */
+  wall?: string[];
 }
 
 /** Seconds a visitor has to walk home down the croft lane before the visit simply ends. */
@@ -197,7 +205,7 @@ export function ensureHomestead(s: GameState): HomesteadSave | undefined {
   for (const k of Object.keys(h.lv)) {
     const v = (h.lv as Record<string, unknown>)[k];
     if (!IDS.includes(k as HomeStructId) || !fin(v) || v < 1) delete (h.lv as Record<string, unknown>)[k];
-    else h.lv[k as HomeStructId] = Math.min(STRUCT_MAX, Math.floor(v));
+    else h.lv[k as HomeStructId] = Math.min(structMax(k as HomeStructId), Math.floor(v));
   }
   const mats = (o: unknown, cap: number) => {
     const out: Record<string, number> = {};
@@ -287,6 +295,12 @@ export function ensureHomestead(s: GameState): HomesteadSave | undefined {
     }
   }
   if (h.eggs !== undefined) h.eggs = fin(h.eggs) && h.eggs > 0 ? Math.floor(h.eggs) : 0;
+  // Quests Q5 (optional): known pieces once each, no more than the biggest wall holds
+  if (h.wall !== undefined) {
+    const raw: unknown[] = Array.isArray(h.wall) ? h.wall : [];
+    h.wall = [...new Set(raw.filter((x): x is string => typeof x === 'string' && !!WALL_PIECE[x]))].slice(0, TROPHY_SLOTS[TROPHY_SLOTS.length - 1]);
+    if (!h.wall.length) delete h.wall;
+  }
   return h;
 }
 
@@ -344,7 +358,7 @@ export function claimCroft(g: Game): boolean {
 /** What the next level of a structure costs (null at the top). */
 export function nextLevel(g: Game, id: HomeStructId) {
   const l = structLevel(g, id);
-  return l >= STRUCT_MAX ? null : STRUCT[id].levels[l];
+  return l >= structMax(id) ? null : STRUCT[id].levels[l];
 }
 
 /** A material in hand for building at the croft: the bags and the storehouse. */
@@ -692,16 +706,56 @@ export function trophyEarned(s: GameState, id: TrophyId): boolean {
   return false;
 }
 
-/** The trophies hung on the wall: the earned ones, in order, as many as its level mounts. */
-export function mountedTrophies(s: GameState): TrophyDef[] {
-  const slots = TROPHY_SLOTS[s.homestead?.lv.trophywall ?? 0] ?? 0;
+/** Every piece a wall can hang, by id: the trophies, then the quests' keepsakes (Q5). */
+const WALL_PIECES: WallPiece[] = [...TROPHIES, ...KEEPSAKES];
+export const WALL_PIECE: Record<string, WallPiece> = Object.fromEntries(WALL_PIECES.map((w) => [w.id, w]));
+
+/** Has the player earned this keepsake (its quest claimed)? */
+export function keepsakeEarned(s: GameState, id: string): boolean {
+  const k = KEEPSAKE[id];
+  return !!k && !!s.player.quests?.d.includes(k.quest);
+}
+/** Has the player earned this piece for the wall (a trophy or a keepsake)? */
+export const pieceEarned = (s: GameState, id: string): boolean => (KEEPSAKE[id] ? keepsakeEarned(s, id) : !!WALL_PIECE[id] && trophyEarned(s, id as TrophyId));
+
+/** The wall's hooks at its level. */
+export const wallSlots = (s: GameState): number => TROPHY_SLOTS[s.homestead?.lv.trophywall ?? 0] ?? 0;
+
+/**
+ * What hangs on the wall: the pieces the player hung (`wall`, once they swapped one) that are earned, then the other
+ * earned pieces in their usual order (trophies, then keepsakes), as many as the wall has hooks.
+ */
+export function mountedTrophies(s: GameState): WallPiece[] {
+  const slots = wallSlots(s);
   if (!slots) return [];
-  const out: TrophyDef[] = [];
-  for (const t of TROPHIES) {
+  const out: WallPiece[] = [];
+  const chosen = s.homestead?.wall;
+  if (chosen) for (const id of chosen) if (out.length < slots && pieceEarned(s, id)) out.push(WALL_PIECE[id]);
+  for (const t of WALL_PIECES) {
     if (out.length >= slots) break;
-    if (trophyEarned(s, t.id)) out.push(t);
+    if ((!chosen || !chosen.includes(t.id)) && pieceEarned(s, t.id)) out.push(t);
   }
   return out;
+}
+
+/**
+ * Swap a piece on the wall for one that is earned but not hung (Quests Q5: keepsakes and trophies compete for the
+ * hooks). The wall keeps the player's order from then on. True when done.
+ */
+export function swapMount(g: Game, outId: string, inId: string): boolean {
+  const h = g.s.homestead;
+  if (!h?.lv.trophywall) return false;
+  if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
+  const now = mountedTrophies(g.s).map((t) => t.id);
+  const i = now.indexOf(outId);
+  if (i < 0 || now.includes(inId) || !pieceEarned(g.s, inId)) return false;
+  now[i] = inId;
+  // the one taken down goes to the end of the player's order (a bigger wall hangs it again first)
+  h.wall = [...now, outId];
+  g.system(`You take down the ${WALL_PIECE[outId].name} and hang the ${WALL_PIECE[inId].name} in its place.`, '#e8d8a8');
+  g.emit('homestead');
+  g.recalc();
+  return true;
 }
 
 /** Game.recalc: the trophies on the wall make every lesson land a little easier. */

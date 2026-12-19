@@ -22,7 +22,7 @@ import { factorBuy, factorSell } from './factor';
 import { harvest, harvestAll, plant, plantAll } from './farming';
 import { playerGive, sponsorGathering } from './gatherings';
 import { fillOrder } from './granary';
-import { storeMat } from './homestead';
+import { storeMat, swapMount } from './homestead';
 import { abandon, accept, claim, handOverTo, markSeen, pinQuest, readWelcome, wearTitle } from './quests';
 import { QUEST } from '../data/quests';
 import { sellToCollector, setOnShelf, takeFromShelf } from './lore';
@@ -142,6 +142,7 @@ export const OPS = {
   setOnShelf: { args: ['id'], run: (g: Game, id: string) => setOnShelf(g, id), ok: truthy, sent: true },
   takeFromShelf: { args: ['id'], run: (g: Game, id: string) => takeFromShelf(g, id), ok: truthy, sent: true },
   storeMat: { args: ['id'], run: (g: Game, id: string) => storeMat(g, id), ok: truthy, sent: 0 },
+  swapWall: { args: ['id', 'id'], run: (g: Game, out: string, inn: string) => swapMount(g, out, inn), ok: truthy, sent: true },
   // ---- the Questbook (Quests Q2, ui/questbook.ts): the runner's own checks (status, the 8-quest cap) still apply; a
   // refused take comes back with the runner's words (the client toasts them)
   questAccept: { args: ['quest'], run: (g: Game, id: string) => accept(g, id), ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined), sent: true },

@@ -3,7 +3,7 @@ import { barterBook } from '../game/campbarter';
 import { STALL_SITE } from '../game/croftguests';
 import { escapeHtml, fmtDuration } from '../core/util';
 import { BOONS, MAT } from '../data/items';
-import { CHARM_VISIT, CLAIM_COST, COOP_COST, CROFT_NAME, DECORS, DECOR_PADS, FEATHER_EGGS, GARDEN_BEDS, HIVE_COST, HIVE_WAX, HOMEFIRE, STALL_MAX, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, STRUCT_MAX, TROPHIES, TROPHY_SLOTS, TROPHY_XP, UPGRADES, type HomeStructId, type UpgradeId } from '../data/homestead';
+import { CHARM_VISIT, CLAIM_COST, COOP_COST, CROFT_NAME, DECORS, DECOR_PADS, FEATHER_EGGS, GARDEN_BEDS, HIVE_COST, HIVE_WAX, HOMEFIRE, STALL_MAX, SMOKE_RECIPES, STORE_KINDS, STRUCT, STRUCTS, KEEPSAKES, TROPHIES, TROPHY_SLOTS, TROPHY_XP, UPGRADES, type HomeStructId, type UpgradeId, type WallPiece } from '../data/homestead';
 import type { Game } from '../game/game';
 import {
   buildBlock,
@@ -38,6 +38,8 @@ import {
   homefireIn,
   homefireToday,
   mountedTrophies,
+  pieceEarned,
+  WALL_PIECE,
   nextLevel,
   rackView,
   sendToPost,
@@ -45,7 +47,6 @@ import {
   storeKinds,
   takeDown,
   takeMat,
-  trophyEarned,
   buildUpgrade,
   croftCharm,
   decorBlock,
@@ -64,11 +65,13 @@ import { setBonusLine, setComplete, setCurios, shelfBlock, shelfOf, shelfSlots }
 let tab: 'build' | 'garden' | 'smoke' | 'store' | 'trophies' | 'curios' | 'decor' = 'build';
 /** Homestead 5: the decoration spot picked in the Decorate tab (UI only). */
 let pad = 0;
+/** Quests Q5: the earned piece the player is about to hang in the place of another (UI only). */
+let swapIn: string | null = null;
 
 export function homesteadTitle(g: Game): string {
   const h = g.s.homestead;
   if (!h) return `${CROFT_NAME} <span class="sub">unclaimed</span>`;
-  return `${CROFT_NAME} <span class="sub">Homestead ${homeLevel(g.s)}/${STRUCTS.length * STRUCT_MAX} · ${h.visits} visit${h.visits === 1 ? '' : 's'}</span>`;
+  return `${CROFT_NAME} <span class="sub">Homestead ${homeLevel(g.s)}/${STRUCTS.reduce((n, s) => n + s.levels.length, 0)} · ${h.visits} visit${h.visits === 1 ? '' : 's'}</span>`;
 }
 
 
@@ -99,7 +102,7 @@ function buildHtml(g: Game): string {
     const cur = lv ? s.levels[lv - 1] : null;
     const nx = nextLevel(g, s.id);
     const why = buildBlock(g, s.id);
-    const pips = Array.from({ length: STRUCT_MAX }, (_, i) => `<span style="color:${i < lv ? '#ffcf6a' : '#4a4030'}">◆</span>`).join('');
+    const pips = Array.from({ length: s.levels.length }, (_, i) => `<span style="color:${i < lv ? '#ffcf6a' : '#4a4030'}">◆</span>`).join('');
     const now = cur ? `<div class="fs-xs">${cur.does}</div>` : `<div class="dim fs-xs">${s.blurb}</div>`;
     const next = nx
       ? `<div class="fs-xs" style="margin-top:3px"><span class="dim">Next: <b>${nx.name}</b> — ${nx.does}</span><br>${costHtml(g, s.id)}</div>`
@@ -213,13 +216,20 @@ function trophyHtml(g: Game): string {
   if (!lv) return '<p class="dim">Raise a trophy post first (Build tab).</p>';
   const mounted = new Set(mountedTrophies(g.s).map((t) => t.id));
   const slots = TROPHY_SLOTS[lv];
-  const rows = TROPHIES.map((t) => {
-    const earned = trophyEarned(g.s, t.id);
+  // Quests Q5: a piece waiting for a hook picks the one it takes (UI only); a stale pick is dropped
+  if (swapIn && (mounted.has(swapIn) || !pieceEarned(g.s, swapIn))) swapIn = null;
+  const row = (t: WallPiece, keepsake: boolean) => {
+    const earned = pieceEarned(g.s, t.id);
+    if (keepsake && !earned) return '';
     const on = mounted.has(t.id);
     const state = on ? '<span style="color:#ffcf6a">on the wall</span>' : earned ? '<span class="dim">no room on the wall</span>' : `<span class="dim">${t.how}</span>`;
-    return `<div class="recipe ${earned ? '' : 'locked'}"><span class="ic">${earned ? t.icon : '❔'}</span><div style="flex:1">${earned ? t.name : 'An empty hook'}<div class="fs-xs">${state}</div></div></div>`;
-  }).join('');
-  return `<div class="dim fs-xs" style="margin-bottom:6px">${mounted.size}/${slots} mounted · each trophy on the wall: +${TROPHY_XP}% xp (now +${mounted.size * TROPHY_XP}%). Deeds earn them; the wall hangs the first it has room for.</div>${rows}`;
+    const btn = on && swapIn ? `<button data-wallout="${t.id}">Take down for the ${WALL_PIECE[swapIn].name}</button>` : !on && earned ? (swapIn === t.id ? '<button data-wallpick="">Keep it down</button>' : `<button data-wallpick="${t.id}">Hang it…</button>`) : '';
+    return `<div class="recipe ${earned ? '' : 'locked'}"><span class="ic">${earned ? t.icon : '❔'}</span><div style="flex:1">${earned ? t.name : 'An empty hook'}${keepsake ? ' <span class="dim fs-xs">keepsake</span>' : ''}<div class="fs-xs">${state}</div></div>${btn}</div>`;
+  };
+  const rows = TROPHIES.map((t) => row(t, false)).join('') + KEEPSAKES.map((k) => row(k, true)).join('');
+  const next = TROPHY_SLOTS[lv + 1];
+  const pick = swapIn ? `<div class="fs-xs" style="color:#ffcf6a;margin-bottom:6px">Pick the piece the ${WALL_PIECE[swapIn].name} takes the place of.</div>` : '';
+  return `<div class="dim fs-xs" style="margin-bottom:6px">${mounted.size}/${slots} mounted${next ? ` (${next} at the next stage)` : ''} · each trophy or keepsake on the wall: +${TROPHY_XP}% xp (now +${mounted.size * TROPHY_XP}%). Deeds and quests earn them; the wall hangs the first it has room for, and you can swap any piece for another.</div>${pick}${rows}`;
 }
 
 /** Gathering 2: the curio shelf under the trophy wall (lore.ts): a row per trade, a full row a small lasting bonus. */
@@ -253,7 +263,7 @@ function curiosHtml(g: Game): string {
       .join('');
     return head + items;
   }).join('');
-  return `<div class="dim fs-xs" style="margin-bottom:6px">${shelf.length}/${slots} on the shelf${slots < SHELF_SLOTS[STRUCT_MAX] ? ` (${SHELF_SLOTS[lv + 1]} with the next stage of the wall)` : ''}. Curios turn up while gathering, in the crop rows and in your snares; each trade's four curios on the shelf give that trade a small lasting bonus. Visitors notice them.</div>${rows}`;
+  return `<div class="dim fs-xs" style="margin-bottom:6px">${shelf.length}/${slots} on the shelf${slots < SHELF_SLOTS[SHELF_SLOTS.length - 1] ? ` (${SHELF_SLOTS[lv + 1]} with the next stage of the wall)` : ''}. Curios turn up while gathering, in the crop rows and in your snares; each trade's four curios on the shelf give that trade a small lasting bonus. Visitors notice them.</div>${rows}`;
 }
 
 function gardenHtml(g: Game): string {
@@ -386,6 +396,8 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
   el.querySelectorAll<HTMLElement>('[data-build]').forEach((b) => (b.onclick = () => (build(g, b.dataset.build as HomeStructId), refresh())));
   el.querySelectorAll<HTMLElement>('[data-hang]').forEach((b) => (b.onclick = () => (hangRack(g, b.dataset.hang!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-take]').forEach((b) => (b.onclick = () => (takeMat(g, b.dataset.take!, b.dataset.n ? +b.dataset.n : Infinity), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-wallpick]').forEach((b) => (b.onclick = () => ((swapIn = b.dataset.wallpick || null), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-wallout]').forEach((b) => (b.onclick = () => (swapIn && act(g, 'swapWall', b.dataset.wallout!, swapIn), (swapIn = null), refresh())));
   el.querySelectorAll<HTMLElement>('[data-shelf]').forEach((b) => (b.onclick = () => (act(g, 'setOnShelf', b.dataset.shelf!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-unshelf]').forEach((b) => (b.onclick = () => (act(g, 'takeFromShelf', b.dataset.unshelf!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-upgrade]').forEach((b) => (b.onclick = () => (buildUpgrade(g, b.dataset.upgrade as UpgradeId), refresh())));

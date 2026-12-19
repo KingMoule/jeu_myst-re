@@ -279,6 +279,8 @@ export interface Ledger {
   goldOut: Record<string, number>;
   /** Goods destroyed by sinks that take materials, not gold, at base value (optional; e.g. `works`: blocks laid). */
   matOut?: Record<string, number>;
+  /** Gear that enters the realm from a faucet other than monster drops, at its fair value (optional; `quest`: reward chests). */
+  gearIn?: Record<string, number>;
 }
 
 export interface GameState {

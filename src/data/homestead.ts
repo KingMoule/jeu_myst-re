@@ -71,11 +71,16 @@ export const STRUCTS: StructDef[] = [
       { name: 'Trophy Post', gold: 150, mats: [{ id: 'plank_pine', qty: 6 }, { id: 'hide', qty: 4 }], does: 'Mounts 3 trophies.' },
       { name: 'Trophy Wall', gold: 900, mats: [{ id: 'plank_oak', qty: 10 }, { id: 'bar_iron', qty: 2 }, { id: 'essence', qty: 4 }], does: 'Mounts 5 trophies.' },
       { name: 'Hall of Trophies', gold: 3000, mats: [{ id: 'plank_ash', qty: 14 }, { id: 'bar_cobalt', qty: 2 }, { id: 'cinder', qty: 3 }], does: 'Mounts 8 trophies.' },
+      // Quests Q5: a fourth stage for the wall alone, so keepsakes have room beside the trophies
+      { name: 'Keepsake Gallery', gold: 8000, mats: [{ id: 'plank_iron', qty: 12 }, { id: 'bar_star', qty: 3 }], does: 'Mounts 10 trophies and keepsakes.' },
     ],
   },
 ];
 export const STRUCT: Record<HomeStructId, StructDef> = Object.fromEntries(STRUCTS.map((s) => [s.id, s])) as Record<HomeStructId, StructDef>;
+/** The usual number of stages (the trophy wall alone has a fourth: `structMax`). */
 export const STRUCT_MAX = 3;
+/** A structure's last stage. */
+export const structMax = (id: HomeStructId): number => STRUCT[id].levels.length;
 
 /** Storehouse: kinds of materials held, by level (index = level). Each kind holds up to STORE_STACK. */
 export const STORE_KINDS = [0, 8, 16, 28];
@@ -115,8 +120,8 @@ export const HOMEFIRE: { from: number; boon: string }[] = [
   { from: 9, boon: 'boon_home3' },
 ];
 
-/** Trophy wall: trophies mounted, by level (index = level), and the XP each mounted trophy gives (percent). */
-export const TROPHY_SLOTS = [0, 3, 5, 8];
+/** Trophy wall: trophies (and keepsakes) mounted, by level (index = level), and the XP each one on the wall gives (percent). */
+export const TROPHY_SLOTS = [0, 3, 5, 8, 10];
 export const TROPHY_XP = 1;
 
 export type TrophyId = 'tusk' | 'riftshard' | 'horn' | 'pelts' | 'keystone' | 'banner' | 'relic' | 'virtue' | 'skulls';
@@ -139,6 +144,31 @@ export const TROPHIES: TrophyDef[] = [
   { id: 'virtue', name: 'Carved Virtue', icon: '🧿', how: 'Reach Talismanry 10.' },
   { id: 'skulls', name: 'A Thousand Notches', icon: '💀', how: 'Defeat 1,000 monsters.' },
 ];
+
+/**
+ * Keepsakes (Quests Q5): pieces a quest's reward gives (Reward.keepsake), hung on the trophy wall like trophies (+1% xp
+ * each while mounted). Earned once the quest is claimed. Ids are content ids (saved in `HomesteadSave.wall`).
+ */
+export interface KeepsakeDef {
+  id: string;
+  name: string;
+  icon: string;
+  /** The quest whose reward it is. */
+  quest: string;
+  /** How it is earned (shown on the wall's list). */
+  how: string;
+}
+export const KEEPSAKES: KeepsakeDef[] = [
+  { id: 'ks_palisade_nail', name: 'Palisade Nail', icon: '🔩', quest: 'q_palisade', how: 'Finish the quest "Stakes Against the Silt".' },
+];
+export const KEEPSAKE: Record<string, KeepsakeDef> = Object.fromEntries(KEEPSAKES.map((k) => [k.id, k]));
+/** Something that hangs on the wall: a trophy or a keepsake. */
+export interface WallPiece {
+  id: string;
+  name: string;
+  icon: string;
+  how: string;
+}
 
 /** Visits: realm-wide seconds between two adventurers setting off for the croft (live play only). */
 export const VISIT_GAP: [number, number] = [150, 360];

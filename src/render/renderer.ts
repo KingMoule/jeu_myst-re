@@ -1,5 +1,5 @@
 import { hash2, valueNoise } from '../core/rng';
-import { agentTitle, playerTitle } from '../game/contracts';
+import { agentTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import type { Fx, Game, Monster } from '../game/game';
 import { burrowed, chargeWindup, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, sweepWindup, swoopWindup, thornWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
@@ -214,7 +214,7 @@ const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
 import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseWindows, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
 import { avoidRects, edgePoint, findTarget, type GoalTarget, type Rect } from '../game/goalmarker';
-import { markerSpec } from '../game/quests';
+import { markerSpec, shownTitle } from '../game/quests';
 import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
@@ -3701,7 +3701,7 @@ export class Renderer implements Host3D {
     if (ppc) this.partyRing(p.x, p.y, ppc);
     const pgt = g.sim.guilds.playerGuild?.tag;
     const pname = fl ? `${fl.icon} ${p.name} ${fl.icon}` : p.name;
-    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, PLAYER_NAME, playerTitle(g.s) ?? undefined, 'p', -1000, ppc ? this.roleGlyph('player') : undefined);
+    this.nameTag(p.x, p.y - 1.25, pgt ? `<${pgt}> ${pname}` : pname, PLAYER_NAME, shownTitle(g.s) ?? undefined, 'p', -1000, ppc ? this.roleGlyph('player') : undefined);
     // action progress bar
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
