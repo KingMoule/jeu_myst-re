@@ -2461,3 +2461,41 @@
   catch-up identical across runs with no player threads; a stag sweep never lights at a quarry in town; thorns when
   the player dies mid-coat (state cleared, hp finite); NaN arc geometry; save/load mid-fight; skill-row label edges.
 - No defects found, no source changes. Follow-ups: `skillPctLabel` shows "max" for a NaN need (no path produces it).
+
+## v0.180.0 — 2026-12-19 — Polish: the Realm 2.0 beasts read clearer (technical-artist subagent; graphics rotation)
+- Sprite pass (so the voxel models change in 3D too): the Hollin Stag gets branching antlers and a pale rump;
+  Hackthorn a bear's hump, head and ear under bright-tipped briars that rise as it bristles; the Shingle Urchin's
+  spines dark shafts and pale tips; the Stonebrow Ram's horn curls round its ear. Same sizes, frames and poses (anchors,
+  telegraphs and the realm2mons tests unchanged, 47/47). Shots: sheets of frames, the six staged in 3D and 2D, no page
+  errors. Captain and crab left as they were. Follow-ups: darker ram horn accent, tip glow in wind-ups, deeper tines.
+
+## v0.181.0 — 2026-12-19 — First hours 6: the Bee Tree (world-builder subagent; content, first hour)
+- `gw_beetree` (kind `hive`): a wild hive in a Greenwood pine stand. New optional `PlaceDef.grove {node, r}`: a grove
+  place is placed by the gathering node near it (2-6 tiles from a `tree_pine`), not by distance from town, so any region
+  with that node can host one (world gen step 28 on its own stream, placed last; nothing existing moves).
+- Once a realm day: bare-handed, a honeycomb and stings (12% max HP, never lethal); smoked with 3 Pine Logs, a comb and
+  2 beeswax. The first smoking finds a honey-hunter's pouch (20g, 2 Dawnpetal: a wax salve's inputs), linking
+  woodcutting, alchemy and trade. Adventurers walk out for honey (lookout walks share) and sometimes say so.
+- Save: existing optional `places` maps only. Simhash changes (new world-gen step). tests/firsthours6.test.ts (7);
+  firsthours2/4/5 slices skip grove places. Shots 3D/2D, no page errors.
+
+## v0.182.0 — 2026-12-19 — Chat 8: deeds as causes (gameplay-programmer subagent; owner request "much more chat", priority 4)
+- `ChatDirector.deed`: a big sale (a gear listing >= 120g bought by an adventurer, or a material trade >= 400g) or a rare
+  or epic craft gets a brag from the doer or a word from a nearby onlooker (friend or rival preferred), sometimes a
+  two-line exchange; one per area per 30 s.
+- `ChatDirector.partyDeed`: the player's partymates speak on the party channel about elite kills, level milestones and
+  won loot rolls, and the doer may answer; one per party per 20 s. ~170 new lines (DEED_TALK, PARTY_DEEDS) by tone and
+  personality, with an `{ar}` slot for "a rare"/"an epic".
+- Catch-up silent and rng-free (simhash with `--live 0` unchanged); live hash changes. chatrate idle 11.5 -> 12.7
+  lines/min, ~6 deed talks per 10 min. tests/chat8.test.ts (6). Known: tests/chat7 "live elites" can flake (a bystander
+  logging in near the player), seen on main too.
+
+## v0.183.0 — 2026-12-19 — Economy 9: the vendor glut (gameplay-programmer subagent; owner priority 5, the retro's first pick)
+- `src/game/vendorglut.ts`: the General Goods store pays an adventurer in full for their first 40 units of one good
+  (6 vendored items for gear), then less per unit down to a 15% floor; each adventurer's glut fades with a 2 h half-life
+  (normal hauls are always paid in full). Applies to the sim's material dumps, vendored gear and stale gear listings,
+  live and offline. The player's own vendor sales are untouched.
+- Diag (unseeded, several runs): adventurer median gold ~4.8k -> ~1.8k, p90 ~33k -> 15-22k, vendor share of gold in
+  ~55% -> ~33%, total gold ~2.0M -> 1.2M; key prices steady. economy.test seeds 1-3 pass. Simhash changes.
+- Save: optional `AgentState.vend`, no version bump. tests/vendorglut.test.ts (6); the diag prints median, p90 and
+  vendor share. Next: a late-gold sink.

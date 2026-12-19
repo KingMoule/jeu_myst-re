@@ -161,7 +161,8 @@ describe('First hours 4: two new landmarks, placed last', () => {
     for (const seed of [WORLD_SEED, 4242]) {
       const w = new World(seed);
       // (First hours 5's last landmarks come after them: step 22)
-      const LAST = PLACES.filter((p) => p.last).length;
+      // (and First hours 6's grove places, step 28, after those)
+      const LAST = w.places.filter((p) => PLACE[p.id].last || PLACE[p.id].grove).length;
       expect(w.places.slice(0, w.places.length - LAST).slice(-LATE.length).map((p) => p.id)).toEqual(LATE.map((d) => d.id));
       // (Outpost 2's walls, step 26, are built after them: left out here)
       const o2 = w.outposts.slice(1);

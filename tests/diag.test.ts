@@ -19,6 +19,11 @@ it.skipIf(!on)('economy report', () => {
   console.log('agents', g.s.agents.length, 'online', g.s.agents.filter(a=>a.online).length, 'orders', m.orders.length, 'listings', m.listings.length);
   console.log('gold total', Math.round(g.s.agents.reduce((s,a)=>s+a.gold,0)), 'tax', Math.round(m.taxCollected));
   console.log('ledger', JSON.stringify(g.s.ledger));
+  // gold spread among adventurers and the vendor's share of all gold in (Economy 9)
+  const golds = g.s.agents.map((a) => a.gold).sort((a, b) => a - b);
+  const gin = Object.values(g.s.ledger.goldIn as Record<string, number>).reduce((s, v) => s + v, 0);
+  console.log('agent gold median', Math.round(golds[golds.length >> 1]), 'p90', Math.round(golds[Math.floor(golds.length * 0.9)]), 'max', Math.round(golds[golds.length - 1]),
+    'vendor share of gold in', (((g.s.ledger.goldIn as Record<string, number>).vendor ?? 0) / gin * 100).toFixed(1) + '%');
   // adventurers' needs (needs.ts): posted / filled by sim and player, mean time to fill, gold moved (ledger-neutral)
   const nd = needsDigest(g.s);
   const hrs = (g.now - t0) / 3600;

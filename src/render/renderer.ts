@@ -196,9 +196,9 @@ const LOOKOUT_FACE: VoxelOpts = { maxHalf: 1, flat: true };
 const LOOKOUT_SLAB: VoxelOpts = { maxHalf: 7, flat: true };
 const LOOKOUT_ROOF_VOX: VoxelOpts = { maxHalf: 9, flat: true };
 /** Deeper voxel models for the places that are more than a board: a boat's hull, a forge's hearth, a boulder. */
-const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true }, lantern: { maxHalf: 2 } };
+const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true }, lantern: { maxHalf: 2 }, hive: { maxHalf: 4 } };
 /** The size of a place's ground shadow. */
-const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9 };
+const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9, hive: 1.2 };
 /** A landmark's omen motes (3D): per second while its threat is abroad (before the quality scale), and their colours. */
 const OMEN_MOTES = 3;
 const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), new Color('#9a5aff')], boss: [new Color('#ff7846'), new Color('#ffc070'), new Color('#ff4a2a')] };
@@ -2251,6 +2251,7 @@ export class Renderer implements Host3D {
       case 'beacon':
       case 'harp':
       case 'lantern':
+      case 'hive':
         return this.drawPlace(kind, x, y);
       case 'stake': {
         // the stockade's palisade (outpost.ts): in 3D a side wall is the same run of trunks turned along it

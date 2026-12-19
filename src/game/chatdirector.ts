@@ -11,9 +11,12 @@
  *  - threads: 2-4 turns between two adventurers, one per area per `THREAD_GAP` s, with their own repetition guard.
  *  - talk about the player (chat7): when the player does something notable in sight of adventurers, one nearby comments
  *    and sometimes a second answers; one such thread per area per `PLAYER_GAP` s, each speaker quiet for `PLAYER_QUIET` s.
+ *  - deeds (chat8): a big sale on the post or a rare/epic off the bench; the doer brags or a nearby onlooker comments,
+ *    sometimes answered; one per area per `DEED_GAP` s. Party deeds (an elite falls, a level-up, a won roll) go on the
+ *    player's party channel; one per party per `PARTY_DEED_GAP` s.
  * Dropped lines are counted (`dropped`). Runtime only: nothing here is saved. DOM-free.
  */
-import { PLAYER_TALK, THREADS, type AnswerTone, type PlayerCause, type PlayerTone, type ThreadCause } from '../data/chatbank';
+import { DEED_TALK, PARTY_DEEDS, PLAYER_TALK, THREADS, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone, type ThreadCause } from '../data/chatbank';
 import type { AgentState } from './state';
 
 export const AGENT_GAP = 45;
@@ -30,6 +33,14 @@ export const PLAYER_QUIET = 12;
 export const PLAYER_SIGHT = 14;
 /** Chance that a second onlooker answers the first. */
 export const PLAYER_ANSWER = 0.45;
+/** chat8: silence an area needs between two talks about an adventurer's deed (a sale, a craft). */
+export const DEED_GAP = 30;
+/** chat8: chance that the second speaker of a deed talk answers. */
+export const DEED_ANSWER = 0.5;
+/** chat8: chance that an onlooker (rather than the doer) opens a deed talk, when one is near and free. */
+export const DEED_ONLOOKER = 0.45;
+/** chat8: silence the player's party channel needs between two comments on party deeds. */
+export const PARTY_DEED_GAP = 20;
 /** How many recent thread openers (realm-wide) are kept out of the draw. */
 export const THREAD_RECENT = 8;
 
@@ -56,8 +67,8 @@ export interface ChatHost {
   pick<T>(a: T[]): T;
   range(a: number, b: number): number;
   chance(p: number): boolean;
-  /** Queue a line said by `from` after `delay` seconds. */
-  queue(from: string, text: string, delay: number): void;
+  /** Queue a line said by `from` after `delay` seconds (on the party channel in `partyColor` when given). */
+  queue(from: string, text: string, delay: number, partyColor?: string): void;
 }
 
 const areaKey = (x: number, y: number) => Math.floor(x / AREA) * 4096 + Math.floor(y / AREA);
@@ -74,6 +85,11 @@ export class ChatDirector {
   private areaPlayer = new Map<number, number>();
   /** Threads about the player that were said (diag). */
   playerThreads = 0;
+  private areaDeed = new Map<number, number>();
+  private partyDeedAt = new Map<number, number>();
+  /** chat8: deed talks (sales, crafts) and party deed comments that were said (diag). */
+  deedTalks = 0;
+  partyDeeds = 0;
 
   constructor(private h: ChatHost) {}
 
@@ -171,6 +187,85 @@ export class ChatDirector {
       at += this.h.range(TURN_DELAY[0], TURN_DELAY[1]);
       this.h.queue(b.name, fill(this.h.pick(bank.answer[bTone])), at);
       b.lastChat = now + at;
+      this.said++;
+    }
+    return true;
+  }
+
+  /** Draw a template from `pool`, keeping the recent openers out (shared guard), then fill `vars`. */
+  private draw(pool: string[], vars: Record<string, string | number>, guard: boolean): string {
+    const fresh = guard ? pool.filter((t) => !this.recentThreads.includes(t)) : pool;
+    const t = this.h.pick(fresh.length ? fresh : pool);
+    if (guard) {
+      this.recentThreads.push(t);
+      if (this.recentThreads.length > THREAD_RECENT) this.recentThreads.splice(0, this.recentThreads.length - THREAD_RECENT);
+    }
+    let text = t;
+    for (const key in vars) text = text.split(`{${key}}`).join(String(vars[key]));
+    return text;
+  }
+
+  /**
+   * chat8: `d` really just did `cause` (sold something big, crafted a rare or epic). Either `d` brags and the onlooker
+   * `o` may answer, or `o` (when given and free) opens and `d` may answer. `oTone` is `o`'s relation to `d`, `dTone`
+   * `d`'s relation to `o`. One per area per `DEED_GAP` s; speakers who talked within `PLAYER_QUIET` s stay silent.
+   */
+  deed(cause: DeedCause, d: AgentState, o: AgentState | null, oTone: AnswerTone, dTone: AnswerTone, vars: Record<string, string | number>): boolean {
+    const now = this.h.now;
+    if (this.h.quiet || !d.online) return false;
+    const free = (x: AgentState | null): x is AgentState => !!x && x !== d && x.online && now - x.lastChat >= PLAYER_QUIET;
+    const dFree = now - d.lastChat >= PLAYER_QUIET;
+    const oFree = free(o);
+    if (!dFree && !oFree) return false;
+    const k = areaKey(d.x, d.y);
+    if (now - (this.areaDeed.get(k) ?? -1e9) < DEED_GAP) return this.drop();
+    const bank = DEED_TALK[cause];
+    const all = { ...vars, d: d.name, o: o?.name ?? '' };
+    const onlooker = oFree && (!dFree || this.h.chance(DEED_ONLOOKER));
+    const [first, second] = onlooker ? [o!, d] : [d, o];
+    let pool: string[];
+    if (onlooker) pool = bank.open[oTone];
+    else {
+      const pers = bank.byPers[d.personality];
+      pool = pers && this.h.chance(0.3) ? pers : bank.self;
+    }
+    this.areaDeed.set(k, now);
+    this.areaLast.set(k, now);
+    let at = this.h.range(1, 3);
+    this.h.queue(first.name, this.draw(pool, all, true), at);
+    first.lastChat = now + at;
+    this.said++;
+    this.deedTalks++;
+    if (second && second.online && now - second.lastChat >= PLAYER_QUIET && this.h.chance(DEED_ANSWER)) {
+      at += this.h.range(TURN_DELAY[0], TURN_DELAY[1]);
+      this.h.queue(second.name, this.draw(onlooker ? bank.reply[dTone] : bank.cheer[oTone], all, false), at);
+      second.lastChat = now + at;
+      this.said++;
+    }
+    return true;
+  }
+
+  /**
+   * chat8: on the player's party channel (`partyId`, `color`), `s` comments on what `d` (an adventurer, or null for the
+   * player, named by `vars.d`) really just did; an adventurer doer may answer. `sTone` is `s`'s relation to the doer,
+   * `dTone` the doer's to `s`. One per party per `PARTY_DEED_GAP` s.
+   */
+  partyDeed(cause: PartyDeedCause, partyId: number, color: string, s: AgentState, sTone: AnswerTone, d: AgentState | null, dTone: AnswerTone, vars: Record<string, string | number>): boolean {
+    const now = this.h.now;
+    if (this.h.quiet || !s.online || s === d || now - s.lastChat < PLAYER_QUIET) return false;
+    if (now - (this.partyDeedAt.get(partyId) ?? -1e9) < PARTY_DEED_GAP) return this.drop();
+    this.partyDeedAt.set(partyId, now);
+    const bank = PARTY_DEEDS[cause];
+    const all = { ...vars, o: s.name };
+    let at = this.h.range(1, 3);
+    this.h.queue(s.name, this.draw(bank.open[sTone], all, true), at, color);
+    s.lastChat = now + at;
+    this.said++;
+    this.partyDeeds++;
+    if (d && d.online && now - d.lastChat >= PLAYER_QUIET && this.h.chance(DEED_ANSWER)) {
+      at += this.h.range(TURN_DELAY[0], TURN_DELAY[1]);
+      this.h.queue(d.name, this.draw(bank.reply[dTone], all, false), at, color);
+      d.lastChat = now + at;
       this.said++;
     }
     return true;

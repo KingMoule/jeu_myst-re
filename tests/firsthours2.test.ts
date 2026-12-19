@@ -33,9 +33,10 @@ import { CAIRNS, DEN, LOOKOUT, STUMPS, cairnTier } from '../src/render/places';
 import { newHoverHit, pickHover } from '../src/render/hover';
 
 const SEED = 3141;
-/** The Greenwood's places (First hours 3 added more in the outer zones: tests/firsthours3.test.ts). */
-const GREENWOOD = PLACES.filter((p) => placeZone(p) === 1);
-const greenwood = (w: World) => w.places.filter((p) => placeZone(PLACE[p.id]) === 1);
+/** The Greenwood's places (First hours 3 added more in the outer zones: tests/firsthours3.test.ts; First hours 6's
+ * grove places, placed by what grows around them, have their own tests: tests/firsthours6.test.ts). */
+const GREENWOOD = PLACES.filter((p) => placeZone(p) === 1 && !p.grove);
+const greenwood = (w: World) => w.places.filter((p) => placeZone(PLACE[p.id]) === 1 && !PLACE[p.id].grove);
 const OLD_GOALS = ['chop', 'slime', 'post', 'fish', 'cook', 'herbs', 'brew', 'quaff', 'mine', 'smelt', 'gear', 'disenchant', 'repair', 'c10', 'mire', 'rift', 'colossus', 'heartbrew', 'rich', 'total100'];
 
 /** Tiles reachable from the town square by orthogonal steps; `open` tiles count as walkable. */
@@ -432,7 +433,7 @@ describe('First hours 2: adventurers at the places', () => {
     expect(v).toBeTruthy();
     expect(rt.visits).toBe(1);
     const site = g.world.places.find((p) => p.x === v.task.tx && p.y === v.task.ty)!;
-    expect(['gw_cairn', 'gw_lookout']).toContain(site.id);
+    expect(['gw_cairn', 'gw_lookout', 'gw_beetree']).toContain(site.id);
     const stones = cairnStones(g);
     for (let i = 0; i < 20 * 60 && v.task.ref === PLACE_REF && v.online; i++) {
       rt.nextVisitAt = g.now + 999; // only this one visit

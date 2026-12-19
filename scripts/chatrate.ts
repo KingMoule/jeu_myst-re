@@ -45,5 +45,5 @@ for (let i = 0; i < 30 * 60 * mins; i++) {
   if (i % (30 * 120) === 100 * 30) (g.sim as any).reactToPlayerElite?.({ name: 'Grimtooth', def: { name: 'Wolf' } });
 
 }
-console.log(`online ${g.sim.online().length}/${g.sim.agents.length}; lines/min ${(n / mins).toFixed(1)}; speakers ${speakers.size}; ${JSON.stringify(byKind)}; dropped ${(g.sim as any).director?.dropped ?? "-"}; threads ${(g.sim as any).director?.threads ?? "-"}; about the player ${(g.sim as any).director?.playerThreads ?? "-"}`);
+console.log(`online ${g.sim.online().length}/${g.sim.agents.length}; lines/min ${(n / mins).toFixed(1)}; speakers ${speakers.size}; ${JSON.stringify(byKind)}; dropped ${(g.sim as any).director?.dropped ?? "-"}; threads ${(g.sim as any).director?.threads ?? "-"}; about the player ${(g.sim as any).director?.playerThreads ?? "-"}; deeds ${(g.sim as any).director?.deedTalks ?? "-"}; party deeds ${(g.sim as any).director?.partyDeeds ?? "-"}`);
 if (process.env.SHOW) for (const m of g.chat.slice(-40)) if (m.from) console.log(`  [${m.kind}] ${m.from}: ${m.text}`);

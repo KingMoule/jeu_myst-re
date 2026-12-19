@@ -155,6 +155,9 @@ export interface AgentState {
   duelAt?: number;
   /** Standing points with each town patron (patron id), earned by filling contracts (contracts.ts). Optional. */
   patronRep?: Record<string, number>;
+  /** The vendor's memory of this seller's recent dumps: units per good (`#gear` for items), faded to world time `t`
+   * (vendorglut.ts). Optional. */
+  vend?: { t: number; l: Record<string, number> };
 }
 
 /** A friendly loan: `gold` still owed to adventurer `to` (of `lent` borrowed at world time `t`). */

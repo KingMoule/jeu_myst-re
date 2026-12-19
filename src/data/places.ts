@@ -8,7 +8,7 @@
 import type { MonsterDef } from './monsters';
 
 /** The decor piece standing at a place (drawn by render/places.ts). */
-export type PlaceKind = 'lookout' | 'cairn' | 'stump' | 'den' | 'shrine' | 'skiff' | 'forge' | 'frozen' | 'page' | 'beacon' | 'harp' | 'lantern';
+export type PlaceKind = 'lookout' | 'cairn' | 'stump' | 'den' | 'shrine' | 'skiff' | 'forge' | 'frozen' | 'page' | 'beacon' | 'harp' | 'lantern' | 'hive';
 
 export interface PlaceDef {
   id: string;
@@ -37,6 +37,13 @@ export interface PlaceDef {
    * places, so that nothing before it moves.
    */
   last?: boolean;
+  /**
+   * First hours 6: placed by world gen step 28 (its own stream, after everything) anywhere on open ground of its zone,
+   * by what is around it rather than by distance from town (`ring` is unused): a gathering node of this kind within
+   * `grove[1]` tiles (and no closer than `grove[0]`), by the late places' clearances. Region-agnostic: any zone that
+   * has the node can host it.
+   */
+  grove?: { node: string; r: [number, number] };
 }
 
 export const PLACES: PlaceDef[] = [
@@ -57,6 +64,8 @@ export const PLACES: PlaceDef[] = [
   { id: 'ww_harp', kind: 'harp', name: 'The Windharp', zone: 4, ring: [90, 120], late: true, hint: 'Snapped strings rattle in the wind. Click to look closer', spent: 'The strings hum on without you. Listen again tomorrow' },
   // First hours 5: a landmark in the Mirefen's far reaches (placed after everything: world gen step 22)
   { id: 'mf_lantern', kind: 'lantern', name: 'The Stilt Lantern', zone: 2, ring: [58, 72], last: true, hint: 'A dark lantern on a stilted pole. Click to look closer', spent: 'The lantern burns low and steady. Trim it again tomorrow' },
+  // First hours 6: a wild bee tree in a stand of pines (placed by what grows around it: world gen step 28)
+  { id: 'gw_beetree', kind: 'hive', name: 'The Bee Tree', ring: [0, 0], grove: { node: 'tree_pine', r: [2, 6] }, hint: 'Wild bees hum in a split oak. Click to take some comb (once a day)', spent: 'The bees are still cross with you' },
 ];
 
 /** The wild zone a place stands in. */
@@ -81,6 +90,8 @@ export const PLACE_LORE: Record<string, string> = {
     'The Old Beacon: an iron fire-basket on a stone plinth, the last of a chain that once ran hill to hill across the Reach. When raiders came down from the ridges, each warden lit the next, and the valleys had an hour of warning.',
   ww_harp:
     'The Windharp: two antler-crowned posts on a bare ridge with a sounding-board between them, strung with hide. The herders of the Whitewold built it so that anyone lost in a whiteout could walk toward its note. Three of its six strings hang snapped.',
+  gw_beetree:
+    'The Bee Tree: an old oak split by lightning, still in leaf on one side. Wild bees have built in the heart of the split for longer than anyone in Brindlehollow has been taking their honey.',
   mf_lantern:
     "The Stilt Lantern: a tin lantern hung from a crooked pole, the pole sunk on three stilts into the far mud of the fen. The reed-cutters' lampwright set it here so that anyone caught out in the fog could find the dry path home. Its panes are green with moss, its well long dry.",
 };
@@ -112,6 +123,28 @@ export const LANTERN_VIEW = {
   boss: 'The panes rattle in their frame. {boss} is abroad, to the {dir}.',
   camp: 'The light catches on spear-tips in the reeds: the {camp} still holds the fen, to the {dir}.',
   calm: "The light lies flat and steady on the water. Nobody is lost out there tonight.",
+};
+
+/**
+ * The Bee Tree (First hours 6): a lightning-split oak with a wild hive in its heart. Once a realm day its comb may be
+ * taken. With SMOKE (green pine, smouldered) the bees doze and give up comb and wax; bare-handed the player still gets
+ * a comb, and a faceful of stings (STING of max health, never below 1). Its wax melts into an early salve (alchemy).
+ */
+export const BEE_SMOKE = { id: 'log_pine', qty: 3 };
+export const BEE_SMOKED: { id: string; qty: number }[] = [
+  { id: 'honeycomb', qty: 1 },
+  { id: 'beeswax', qty: 2 },
+];
+export const BEE_BARE: { id: string; qty: number }[] = [{ id: 'honeycomb', qty: 1 }];
+export const BEE_STING = 0.12;
+/** The one-off the first smoking turns up: a forgotten honey-hunter's things in the hollow. */
+export const BEE_FIRST_GOLD = 20;
+export const BEE_FIRST_GOODS: { id: string; qty: number }[] = [{ id: 'herb_dawnpetal', qty: 2 }];
+export const BEE_TALE = {
+  smoke: 'You smoulder the green pine under the split. The hum drops to a drowsy drone, and the bees let you lift a comb and scrape the wax.',
+  bare: 'You reach into the hollow bare-handed. The hum becomes a roar. You come away with a dripping comb and a dozen stings.',
+  first:
+    "Behind the comb, wedged in the split, a honey-hunter's pouch gone stiff with old wax: a few coins and two dried Dawnpetal heads. Scratched into the bark beside it: 'SMOKE FIRST. GREEN PINE. ASK ME HOW I KNOW.'",
 };
 
 /** The Ferryman's Skiff: a one-off per character (Mirefen goods, and his note points out the shrine). */
@@ -238,6 +271,11 @@ export const LOOKOUT_VIEW = {
 
 /** Adventurers stopping at a place: each line follows a real visit. */
 export const PLACE_LINES: Record<string, string[]> = {
+  gw_beetree: [
+    'Smoked out the bee tree in the Greenwood. Came back sticky and only stung twice.',
+    'Took a comb from the wild bees. Green pine, low smoke. They never woke up.',
+    "Somebody went at the bee tree without smoke. You can hear the bees from the road.",
+  ],
   mf_shrine: [
     'Pulled reeds off the drowned shrine in the Mirefen. The water was back over the basin before I left.',
     'Rang the bell at the drowned shrine. Once, for the living.',

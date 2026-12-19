@@ -8,7 +8,7 @@ import { ELITE_CHANCE, ELITE_KILL_LINES, ELITE_LOOT, ELITE_MIN_LEVEL } from '../
 import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
-import { pickChatLine, type AnswerTone, type PlayerCause, type PlayerTone } from '../data/chatbank';
+import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone } from '../data/chatbank';
 import { ChatDirector, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE } from './chatdirector';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
@@ -58,6 +58,7 @@ import { grainLabel, leatherOf, makeLeather } from './leatherwork';
 import { Merchants } from './merchants';
 import { RUIN_REF, VIGIL_REF, relicWant, ruinWalkAct, ruinWalkCall } from './ruinwalks';
 import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, isGatheringGift, tickGatherings } from './gatherings';
+import { GLUT_GEAR, vendorTake } from './vendorglut';
 import { teleAgentCraft, teleAgentDeath, teleAgentKill, teleAgentXp, teleCaughtUp } from './telemetry';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
@@ -596,6 +597,8 @@ function bestNodeFor(s: SkillId, lvl: number): (typeof NODE_DEFS)[number] {
 /** Profile memory size and the trade value that counts as a notable deed. */
 const DEED_CAP = 8;
 const BIG_TRADE = 400;
+/** chat8: a gear listing sold between adventurers for this much is worth a line. */
+const BIG_SALE = 120;
 /** Cultivation level of a homesteader arrival: enough to raise Frostgourd. */
 const HOMESTEAD_LEVEL = 45;
 /** Adventurers in a brand new realm (Population 1: was 64). */
@@ -659,7 +662,10 @@ export class Sim {
       pick: (a) => this.r.pick(a),
       range: (a, b) => this.r.range(a, b),
       chance: (p) => this.r.chance(p),
-      queue: (from, text, delay) => this.queueLine(from, text, delay),
+      queue: (from, text, delay, partyColor) => {
+        if (partyColor === undefined) this.queueLine(from, text, delay);
+        else if (!this.quiet && text) this.replyQueue.push({ at: g.now + delay, from, text, kind: 'party', color: partyColor });
+      },
     });
     this.ties = new Ties(g, this, this.r);
     this.merchants = new Merchants(g, this, this.r);
@@ -1036,12 +1042,66 @@ export class Sim {
     this.replyQueue.push({ at: this.g.now + this.r.range(2, 6), from: a.name, text: this.r.pick(lines) });
   }
 
+  /** chat8: how `a` feels about `ref` (another adventurer, or 'player'), as an answer tone. */
+  private toneOf(a: AgentState, ref: string): AnswerTone {
+    const v = affinity(a, ref);
+    return v >= (ref === 'player' ? FOND_OF_PLAYER : FRIEND) ? 'friend' : v <= GRUDGE ? 'rival' : 'plain';
+  }
+
+  /**
+   * chat8: `d` really just did `cause` (a big sale, a rare craft); they or a nearby onlooker talk about it (the chat
+   * director paces it per area). Onlookers are scanned once (O(n), on rare events only); a friend or rival is preferred.
+   */
+  deedTalk(cause: DeedCause, d: AgentState, vars: Record<string, string | number>): boolean {
+    if (this.quiet || !d.online) return false;
+    const now = this.g.now;
+    let o: AgentState | null = null;
+    let tone: AnswerTone = 'plain';
+    let seen = 0;
+    for (const a of this.agents) {
+      if (a === d || !a.online || a.hp <= 0 || now - a.lastChat < PLAYER_QUIET) continue;
+      if (Math.abs(a.x - d.x) > PLAYER_SIGHT || Math.abs(a.y - d.y) > PLAYER_SIGHT || dist(a.x, a.y, d.x, d.y) > PLAYER_SIGHT) continue;
+      const t = this.toneOf(a, d.id);
+      if (t !== 'plain') {
+        o = a;
+        tone = t;
+        break;
+      }
+      // reservoir pick among the plain onlookers (one rng draw each, no array)
+      if (this.r.int(0, seen++) === 0) o = a;
+    }
+    return this.director.deed(cause, d, o, tone, o ? this.toneOf(d, o.id) : 'plain', vars);
+  }
+
+  /**
+   * chat8: a deed of the player's party (an elite falls, a member levels up, a member wins a roll); a partymate other
+   * than the doer (`d`, or null for the player) and `skip` comments on the party channel. False when nobody could.
+   */
+  partyDeed(cause: PartyDeedCause, d: AgentState | null, vars: Record<string, string | number>, skip?: string): boolean {
+    const p = this.parties?.playerParty;
+    if (this.quiet || !p || (d && !p.members.includes(d.id))) return false;
+    const now = this.g.now;
+    let s: AgentState | null = null;
+    let seen = 0;
+    for (const id of p.members) {
+      if (id === 'player' || id === d?.id || id === skip) continue;
+      const m = this.byId(id);
+      if (!m || !m.online || m.hp <= 0 || now - m.lastChat < PLAYER_QUIET) continue;
+      if (this.r.int(0, seen++) === 0) s = m;
+    }
+    if (!s) return false;
+    const ref = d ? d.id : 'player';
+    return this.director.partyDeed(cause, p.id, p.color, s, this.toneOf(s, ref), d, d ? this.toneOf(d, s.id) : 'plain', { d: d ? d.name : this.g.p.name, ...vars });
+  }
+
   reactToPlayerLevel(skill: SkillId, lvl: number) {
     if (lvl % 5 !== 0 && lvl < 10) return;
     const name = SKILL_BY_ID[skill].name;
     // the realm hears of the big ones (as before); whoever stands near saw it anyway
     const loud = this.r.chance(lvl % 10 === 0 ? 0.8 : 0.35);
     if (loud) this.g.say('', `${this.g.p.name} reached ${name} ${lvl}.`, 'event', '#7dff9a');
+    // chat8: the player's partymates notice first, on the party channel
+    if (!this.quiet && this.parties.playerParty && this.r.chance(0.7) && this.partyDeed('level', null, { skill: name, lvl })) return;
     if (this.r.chance(lvl % 10 === 0 ? 0.9 : 0.6) && this.talkAboutPlayer('level', { skill: name, lvl })) return;
     if (loud) this.farCheer([`gz on ${lvl} ${name.toLowerCase()}!`, 'gz', `nice, ${lvl}!`, 'grats']);
   }
@@ -1071,6 +1131,8 @@ export class Sim {
     if (price * _q >= BIG_TRADE) {
       if (b) this.recordDeed(b, `Bought ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
       if (s) this.recordDeed(s, `Sold ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
+      // chat8: a big sale on the post is news (the seller, or someone near them)
+      if (s && s.online && !this.quiet && this.r.chance(0.5)) this.deedTalk('sale', s, { item: `${_q}x ${MAT[mat].name}`, gold: Math.round(price * _q) });
     }
   }
 
@@ -1093,7 +1155,8 @@ export class Sim {
       const price = itemValue(it) * this.r.range(0.75, 1.35) * (0.5 + 0.5 * (durability(it) / maxDurability(it)));
       listItem(m, this.g.now, a.id, a.name, it, price);
     } else {
-      const v = vendorPrice(it);
+      // (Economy 9: the store pays a seller less for the tenth blade within the hour; vendorglut.ts)
+      const v = vendorTake(a, GLUT_GEAR, vendorPrice(it), 1, this.g.now);
       a.gold += v;
       this.g.ledger('in', 'vendor', v);
     }
@@ -1194,6 +1257,9 @@ export class Sim {
       if (s === 'combat') this.restat(a);
       if (after % 5 === 0 || after >= 40 || s === 'combat') this.recordDeed(a, `Reached ${SKILL_BY_ID[s].name} ${after}.`);
       if (a.online && (after % 5 === 0 || after >= 30) && this.r.chance(0.5)) this.chat(a, 'levelUp', { skill: SKILL_BY_ID[s].name.toLowerCase(), lvl: after });
+      // chat8: the player's partymates cheer a member's milestone on the party channel
+      const pp = this.parties?.playerParty;
+      if (pp && a.online && !this.quiet && (after % 5 === 0 || after >= 30 || s === 'combat') && pp.members.includes(a.id) && this.r.chance(0.6)) this.partyDeed('level', a, { skill: SKILL_BY_ID[s].name, lvl: after });
     }
   }
 
@@ -2300,7 +2366,8 @@ export class Sim {
       const belief = a.beliefs[mat];
       if (belief <= vendorFloor(mat) * 1.05 && (!bid || bid.price < vendorFloor(mat))) {
         // not worth the market: dump to the vendor
-        const v = vendorFloor(mat) * surplus;
+        // (Economy 9: a whole day's haul of one good is paid down past the first units; vendorglut.ts)
+        const v = vendorTake(a, mat, vendorFloor(mat), surplus, now);
         a.gold += v;
         g.ledger('in', isCurio(mat) ? 'collector' : 'vendor', v);
         a.bag[mat] -= surplus;
@@ -2404,6 +2471,10 @@ export class Sim {
         if (l.seller === 'player') {
           g.say('', `${a.name} bought your [${l.item.name}] for ${l.price}g.`, 'trade', '#ffd700');
           g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * 0.94)}g)`, '#ffd700');
+        } else if (l.price >= BIG_SALE && !this.quiet) {
+          // chat8: a big gear sale between adventurers; the seller (when online) or someone near them talks about it
+          const sl = this.byId(l.seller);
+          if (sl && sl.online && this.r.chance(0.8)) this.deedTalk('sale', sl, { item: `[${l.item.name}]`, gold: Math.round(l.price) });
         }
       }
     }
@@ -2432,7 +2503,7 @@ export class Sim {
       m.listings.splice(i, 1);
       if (this.r.chance(0.5) && l.price > 20) listItem(m, now, a.id, a.name, l.item, l.price * 0.8);
       else {
-        const v = vendorPrice(l.item);
+        const v = vendorTake(a, GLUT_GEAR, vendorPrice(l.item), 1, now);
         a.gold += v;
         g.ledger('in', 'vendor', v);
       }
@@ -2616,6 +2687,8 @@ export class Sim {
       // a fresh stitch off the Tannery bench, likewise
       else if (lea && a.online && !this.quiet && this.r.chance(0.15)) this.chat(a, 'leather', { item: it.name, leather: MAT[lea.inputs[0].id].name.toLowerCase(), grain: grainLabel(lea.grain) });
       if (rarity >= 3 && a.online && !this.quiet) this.g.say('', `${a.name} crafted ${RARITY_NAMES[3]}: [${it.name}]`, 'loot', RARITY_COLORS[3]);
+      // chat8: a rare or epic off the bench is news: the crafter or someone nearby talks about it
+      if (rarity >= 2 && a.online && !this.quiet && this.r.chance(rarity >= 3 ? 0.9 : 0.6)) this.deedTalk('craft', a, { item: `[${it.name}]`, rarity: RARITY_NAMES[rarity].toLowerCase(), ar: rarity >= 3 ? 'an epic' : 'a rare' });
       this.receiveItem(a, it);
       if (tal) this.agentRecarve(a, l);
     }
