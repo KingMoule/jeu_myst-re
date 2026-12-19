@@ -2071,3 +2071,10 @@
   back from town and rejoins (dropped after 300 s).
 - QA gate PASS after one fix: partymates left up top no longer path toward the player's Stair-floor coordinates.
   Live simhash moved (formation slots, fight holds); nothing new saved. tests/party3.test.ts (7), party3qa.test.ts (2).
+## v0.165.1 — 2026-12-19 — Polish: tooltips out of the way (player report #266; ui-ux-designer + qa-tester)
+- Root cause: the one item tooltip was always placed right of the pointer and only clamped to the window, so near the
+  right edge (the bags and character panels) it slid back over the hovered item, its neighbours and the panel header;
+  it also came back beside the right-click menu on the next small mouse move.
+- New pure `placeTip` (src/ui/tipplace.ts): right of the pointer when it fits, flipped left otherwise, centred on the
+  pointer, kept 8 px inside the window (phones too). No tooltip while the right-click menu is open; Escape and panel
+  toggles now close that menu. tests/tipplace.test.ts (5). Checked at 2560x1313, 1366x768, `?2d` and a 390 px phone.
