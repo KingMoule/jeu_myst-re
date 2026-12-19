@@ -23,10 +23,10 @@ import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
 import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, type LavaPool } from './water';
 import {
-  CLOUD, cloudShade, cloudStep, cloudWrap, fadeStep, frostOn, frostStep, frostTarget, GROUND_LIFT, RAIN_AIR, rainFalls, rainLean, RAIN_LIFE, rainShare, RAIN_SPAN_X, RAIN_SPAN_Y, rainOn,
+  CLOUD, cloudShade, cloudStep, cloudWrap, fadeStep, frostOn, frostStep, frostTarget, GROUND_LIFT, RAIN_AIR, rainFalls, rainLean, RAIN_LIFE, rainShare, SNOW_AIR, snowFalls, snowShare, RAIN_SPAN_X, RAIN_SPAN_Y, rainOn,
   rainRingRate, WADE_WATER, wadeKind, WAKES, wakeRate,
 } from './weather';
-import { CloudShade, RainSheet } from './sky';
+import { CloudShade, RainSheet, SnowSheet } from './sky';
 
 /** Lamps and braziers that get a real light (the nearest to the view centre); the rest only glow. */
 const LAMP_LIGHTS = 4;
@@ -142,14 +142,18 @@ export const SEASON_LEAVES: readonly { colors: readonly Rgb[]; rate: number }[] 
   { colors: [[0.46, 0.4, 0.2], [0.38, 0.34, 0.22], [0.52, 0.36, 0.18], [0.34, 0.42, 0.24], [0.6, 0.5, 0.28]], rate: 1.2 },
   { colors: [[0.62, 0.54, 0.4], [0.7, 0.66, 0.56], [0.5, 0.42, 0.3], [0.82, 0.84, 0.86]], rate: 0.35 },
 ];
-/** Season air particles per second near the view (Sapwake motes, Cinderwane ash, Stillwhite snow); the Greyrun's
- * drizzle falls in its own sheet of streaks (sky.ts), not as particles. */
-export const SEASON_AIR = [7, 7, 0, 22];
+/** Season air particles per second near the view (Sapwake motes, Cinderwane ash); the Greyrun's drizzle and the
+ * Stillwhite's snow fall in their own sheets (sky.ts), not as particles. */
+export const SEASON_AIR = [7, 7, 0, 0];
 /** The leaves of season `idx` (any integer; null: none known). */
 export function leavesFor(idx: number | null): { colors: readonly Rgb[]; rate: number } {
   if (idx === null) return { colors: LEAF_COLORS, rate: 1 };
   return SEASON_LEAVES[((idx % SEASON_LEAVES.length) + SEASON_LEAVES.length) % SEASON_LEAVES.length];
 }
+
+/** A pooled see-through model (World3D.ghost): its plain material, and a swaying one made the first time it stands in
+ * for swaying foliage (with its own sway strength; the wind is shared). */
+type Ghost = THREE.Mesh & { plain: THREE.MeshLambertMaterial; sway: THREE.MeshLambertMaterial | null; swayU: { value: number } };
 
 /** No steady lean: trees and bushes only wave about their rest pose. */
 const NO_LEAN = { value: 0 };
@@ -179,7 +183,8 @@ const FROST_VERTEX = `
  * phase from the instance's place (neighbouring trees don't move in lockstep) and the shared gusts of `uWind`.
  * `uLean` (optional, default 0) adds a steady lean downwind (+x), in units of the wave: grass tufts lean with the
  * gusts while trees only wave. The wind blows along the world's axes even through an instance turned about the
- * vertical (a mirrored tuft leans the same way as its neighbours). `uFrost` (optional, default 0) pales the colours
+ * vertical (a mirrored tuft leans the same way as its neighbours). A lone (not instanced) mesh takes its phase and turn
+ * from its own model matrix, so a see-through tree sways like the instanced one it replaces. `uFrost` (optional, default 0) pales the colours
  * toward a cool rime, the light tips the most (the grass tufts in the Stillwhite). Chains after any `onBeforeCompile`
  * the material already has (the tint glow), so both apply; every swaying material shares one shader program.
  */
@@ -209,6 +214,11 @@ export function withSway<M extends THREE.Material>(
           #ifdef USE_INSTANCING
             ip = instanceMatrix[3].xz;
             wd = normalize(vec2(instanceMatrix[0][0], instanceMatrix[2][0]) + vec2(1e-6, 0.0));
+          #else
+            // a lone mesh (a see-through tree, World3D.ghost) is placed by its own matrix: the same phase as the
+            // instance it stands in for, so it sways in step instead of popping
+            ip = modelMatrix[3].xz;
+            wd = normalize(vec2(modelMatrix[0][0], modelMatrix[2][0]) + vec2(1e-6, 0.0));
           #endif
           float hy = max(position.y, 0.0);
           float bend = uSway * hy * hy * uWind.y;
@@ -675,7 +685,7 @@ export class World3D {
   private world: World | null = null;
   /** Sprite instances by voxel model, gathered through the frame; drawn instanced, or in `mixed` when few. */
   private batches = new Map<THREE.BufferGeometry, Batch>();
-  private ghosts: THREE.Mesh[] = [];
+  private ghosts: Ghost[] = [];
   private ghostN = 0;
   // loot beams: pooled additive light shafts, one material each (for its colour)
   private beams: THREE.Mesh[] = [];
@@ -701,6 +711,10 @@ export class World3D {
   /** The Greyrun's drizzle in the air and the cloud shadows (sky.ts): one draw call each, when shown. */
   private rainSheet = new RainSheet();
   private clouds = new CloudShade();
+  /** The Stillwhite's snow in the air (sky.ts): one draw call, when shown. */
+  private snowSheet = new SnowSheet();
+  /** The snow's strength (0..1, fading as the season turns; -1 until a season is known). */
+  private snowK = -1;
   /** The drizzle's strength (0..1, fading as the season turns; -1 until a season is known). */
   private rainK = -1;
   /** The Greyrun's heavier sky (0..1) over the cloud shadows, and their travel downwind (tiles). */
@@ -873,7 +887,7 @@ export class World3D {
     this.decalMesh.renderOrder = 2;
     this.scene.add(this.decalMesh);
     this.scene.add(still(this.debris.mesh), still(this.sparks.mesh), still(this.mixed.mesh), still(this.trails.mesh), this.grass.mesh);
-    this.scene.add(this.rainSheet.mesh, this.clouds.mesh);
+    this.scene.add(this.rainSheet.mesh, this.snowSheet.mesh, this.clouds.mesh);
   }
 
   /** Ground-layer canvas point for a world point. Its rows are squeezed like the view, so 2D ellipses keep their look. */
@@ -1126,7 +1140,7 @@ export class World3D {
   stats() {
     const r = this.gl.info.render;
     const t = this.grass.mesh;
-    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds, ripples: this.ripples.n, frost: this.frostU.value, rain: this.rainSheet.count, clouds: this.clouds.mesh.visible };
+    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds, ripples: this.ripples.n, frost: this.frostU.value, rain: this.rainSheet.count, snow: this.snowSheet.count, clouds: this.clouds.mesh.visible };
   }
 
   end() {
@@ -1616,17 +1630,26 @@ export class World3D {
   private ghost(geo: THREE.BufferGeometry, alpha: number, tint?: THREE.Color, shadow = false) {
     let g = this.ghosts[this.ghostN];
     if (!g) {
-      g = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }));
+      const plain = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
+      g = Object.assign(new THREE.Mesh(geo, plain), { plain, sway: null, swayU: { value: 0 } }) as Ghost;
       g.receiveShadow = true;
       this.ghosts.push(g);
       this.scene.add(g);
     }
     this.ghostN++;
     g.geometry = geo;
+    // swaying foliage (a tree over the player's feet) keeps swaying in step with the instanced trees it left: the
+    // same bend and gusts (its own sway strength, the shared wind), and a swaying shadow
+    const k: number = geo.userData.sway ?? 0;
+    if (k && !g.sway) g.sway = withSway(new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true }), { uSway: g.swayU, uWind: this.windU.uWind });
+    g.swayU.value = k;
+    const mat = k ? g.sway! : g.plain;
+    g.material = mat;
+    g.customDepthMaterial = k ? this.swayMat(k).depth : undefined;
     g.castShadow = shadow;
     g.visible = true;
-    (g.material as THREE.MeshLambertMaterial).opacity = Math.max(0, alpha);
-    (g.material as THREE.MeshLambertMaterial).color.copy(tint ?? this.col.setRGB(1, 1, 1));
+    mat.opacity = Math.max(0, alpha);
+    mat.color.copy(tint ?? this.col.setRGB(1, 1, 1));
     g.matrixAutoUpdate = false;
     g.matrix.copy(this.m4);
     g.matrixWorldNeedsUpdate = true;
@@ -1764,8 +1787,8 @@ export class World3D {
   }
 
   /**
-   * The Greyrun's drizzle in the air and the cloud shadows (sky.ts), this frame: the rain sets in and clears over a few
-   * seconds as the season turns (at once below ground) and leans with the gusts; the shadows drift downwind by day
+   * The Greyrun's drizzle, the Stillwhite's snow and the cloud shadows (sky.ts), this frame: the rain and the snow set
+   * in and stop over a few seconds as the season turns (at once below ground), leaning or drifting with the gusts; the shadows drift downwind by day
    * (fading out through dusk), heavier under the Greyrun's sky. `d` is the camera's distance (it sizes the shadows'
    * plane to cover the whole view).
    */
@@ -1777,6 +1800,9 @@ export class World3D {
     const spanX = this.dx1 - this.dx0;
     const spanY = this.dy1 - this.dy0;
     this.rainSheet.update(Math.max(0, this.rainK), this.camX, this.camY, spanX, spanY, this.time, rainLean(this.wind), rainShare(this.quality), night, this.res.x, this.res.y, RAIN_AIR.px * this.gl.getPixelRatio());
+    this.snowK = !known ? -1 : this.delve ? 0 : fadeStep(this.snowK, snowFalls(this.season, this.delve) ? 1 : 0, dt, SNOW_AIR.fade);
+    const ratio = this.gl.getPixelRatio();
+    this.snowSheet.update(Math.max(0, this.snowK), this.camX, this.camY, spanX, spanY, this.time, dt, this.wind, snowShare(this.quality), night, this.res.x, this.res.y, this.pxPerTile * ratio, ratio);
     this.cloudOff = cloudStep(this.cloudOff, this.wind, dt);
     this.clouds.update(
       cloudShade(night, this.delve, this.quality), cloudWrap(this.cloudOff * CLOUD.dirX), cloudWrap(this.cloudOff * CLOUD.dirY), Math.max(0, this.wetK),
@@ -1814,7 +1840,7 @@ export class World3D {
   private airDebt = 0;
   /**
    * The season in the air near the view (3D): sap-gold motes over the grass in the Sapwake, ash flakes drifting down in
-   * the Cinderwane, a light windless snowfall in the Stillwhite (the Greyrun's drizzle is the rain sheet, `sky`).
+   * the Cinderwane (the Greyrun's drizzle and the Stillwhite's snow are their own sheets, `sky`).
    */
   private seasonAir(dt: number) {
     const w = this.world;
@@ -1841,11 +1867,6 @@ export class World3D {
         this.debris.emit({
           x, y: floor + 2 + Math.random(), z, vx: 0.12 + 0.25 * wind, vy: -0.22, vz: (Math.random() - 0.5) * 0.1,
           t: 0, life: 9, size: 0.04, grav: 0, floor, wob: 0.8, spin: (Math.random() - 0.5) * 4, r: 0.3, g: 0.28, b: 0.27,
-        });
-      } else {
-        this.debris.emit({
-          x, y: floor + 2.4 + Math.random(), z, vx: 0, vy: -0.32, vz: 0,
-          t: 0, life: 7, size: 0.055, grav: 0, floor, wob: 0.5, spin: (Math.random() - 0.5) * 3, r: 0.95, g: 0.97, b: 1,
         });
       }
     }

@@ -168,6 +168,57 @@ export function fadeStep(cur: number, target: number, dt: number, secs: number):
   return cur < target ? Math.min(target, cur + step) : Math.max(target, cur - step);
 }
 
+// ------------------------------------------------------------------ the snow in the air
+/**
+ * The Stillwhite's snowfall (3D: one sheet of soft flakes that follows the camera, sky.ts `SnowSheet`; classic 2D: a
+ * light overlay of flakes). Its rule is the season's own, the same one the frost on the grass follows and the
+ * Stillwhite's sound keys on (audio/ambience.ts, season 3 above ground): the Stillwhite at any season index, never
+ * below ground. The flakes fall slowly and the whole snowfall drifts downwind with the gusts (+x, the way the trees
+ * bend), each flake fluttering a little on its own.
+ */
+export const SNOW_AIR = {
+  /** Flakes in the air per ground tile at high quality (3D). */
+  density: 0.6,
+  /** Fall speed (world units a second) and the height the flakes fall from. */
+  speed: 0.8,
+  fall: 4.2,
+  /** A flake's size (tiles across at its largest seed; the smallest are 0.6 of it) and its fewest screen pixels. */
+  size: 0.13,
+  minPx: 2,
+  /** Tiles a second the snowfall drifts downwind: a breath in calm air, more in the strongest gust. */
+  drift: 0.18,
+  driftGust: 0.75,
+  /** A flake's own flutter: tiles each way, and its pace (radians a second, varied per flake). */
+  wob: 0.16,
+  wobHz: 1.3,
+  /** Seconds the snow takes to set in or stop entirely when the season turns (as long as the frost). */
+  fade: FROST_FADE,
+  /** Classic 2D: flakes on screen per 10,000 screen pixels. */
+  per2d: 5,
+};
+
+/** Whether the snow falls: the Stillwhite season (any season index), and never below ground. */
+export function snowFalls(season: number | null, delve: boolean): boolean {
+  return !delve && seasonOf(season) === STILLWHITE;
+}
+
+/** Tiles a second the snowfall drifts downwind at the wind's strength `wind` (windAt's 0.55 … 1, via gustOf). */
+export function snowDrift(wind: number): number {
+  return SNOW_AIR.drift + SNOW_AIR.driftGust * gustOf(wind);
+}
+
+/** The snowfall's travel downwind (tiles) `dt` seconds later, folded into `wrap` tiles (the flakes' box: a whole
+ * number of turns leaves every flake where it was, so the fold is unseen). */
+export function snowDriftStep(off: number, wind: number, dt: number, wrap: number): number {
+  const v = (Number.isFinite(off) ? off : 0) + snowDrift(wind) * Math.max(0, Number.isFinite(dt) ? dt : 0);
+  return wrap > 0 ? v % wrap : v;
+}
+
+/** The share of the flakes drawn at an adaptive quality: the rain's (thinner on a slow machine, never gone). */
+export function snowShare(quality: number): number {
+  return rainShare(quality);
+}
+
 // ------------------------------------------------------------------ cloud shadows
 /**
  * Large soft cloud shadows drifting over the land by day (3D: one plane over the view, darkening what lies under the
