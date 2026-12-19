@@ -284,6 +284,122 @@ export const PLAYER_TALK: Record<PlayerCause, { slots: string[]; open: Record<Pl
   },
 };
 
+// ---------------------------------------------------------------- deeds of adventurers (chat8, picked by game/chatdirector.ts)
+/** Something an adventurer really just did that others notice: a big sale on the post, a rare or epic off the bench. */
+export type DeedCause = 'sale' | 'craft';
+/**
+ * Either the doer brags (`self`, plus a few personality lines) and a nearby onlooker may answer (`cheer`, by the
+ * onlooker's relation to the doer), or the onlooker opens (`open`, same tone) and the doer may answer (`reply`, by the
+ * doer's relation to the onlooker). Slots: {d} the doer, {o} the onlooker (replies only), and per cause
+ * sale: {item} (what sold: "[Name]" or "12x Ore") {gold} (the price); craft: {item} ("[Name]") {rarity} (lower case) {ar} (the rarity with its article: "a rare", "an epic").
+ */
+export const DEED_TALK: Record<DeedCause, { slots: string[]; self: string[]; byPers: Partial<Record<Personality, string[]>>; cheer: Record<AnswerTone, string[]>; open: Record<AnswerTone, string[]>; reply: Record<AnswerTone, string[]> }> = {
+  sale: {
+    slots: ['d', 'o', 'item', 'gold'],
+    self: ['sold {item} for {gold}g. the post is kind today', '{gold}g for {item}! someone wanted it badly', 'off it goes: {item}, {gold}g in my purse', 'the post took {item}. {gold}g, not bad at all', '{item} sold. {gold}g richer and a lighter bag', 'finally sold {item}. {gold}g, worth the wait', 'a buyer for {item} at {gold}g. good day', '{gold}g just landed for {item}', 'whoever bought {item}: thank you, {gold}g is lovely', '{item} gone for {gold}g. time for new boots'],
+    byPers: {
+      merchant: ['{item} at {gold}g. buy low, sell to whoever blinks', 'margins, friends. {item} for {gold}g', 'told you {item} would move. {gold}g'],
+      grinder: ['loot to gold: {item}, {gold}g. back to the fight'],
+      crafter: ['the bench pays: {item} sold for {gold}g'],
+      casual: ['oh! someone bought {item}. {gold}g? yay'],
+      gatherer: ['{gold}g for {item}. the nodes thank you'],
+      hunter: ['{item} sold, {gold}g. a good hunt pays twice'],
+    },
+    cheer: {
+      friend: ['gz {d}, drinks are on you then', 'well sold, {d}', 'knew that would go, {d}', 'look at you, {d}, a trader now'],
+      rival: ['{gold}g? {d}, the buyer got robbed', 'enjoy it, {d}. I sell mine cheaper', 'lucky buyer. lucky seller, I mean, {d}', 'some of us earn our gold, {d}'],
+      plain: ['nice sale, {d}', 'gz on the {gold}g', 'good price, {d}', 'not bad at all', 'the post giveth, gz'],
+    },
+    open: {
+      friend: ['{d} just sold {item} for {gold}g! dinner on you', 'look at {d}, {gold}g richer. well done', '{gold}g for {item}, {d}? you clever thing', 'saw your sale on the post, {d}. proud of you'],
+      rival: ['{d} got {gold}g for {item}? the post has gone soft', 'someone paid {d} {gold}g. some people have all the luck', '{gold}g for {item}. {d} will be unbearable now', 'who paid {d} {gold}g? I have questions'],
+      plain: ['{d} sold {item} for {gold}g? good price', 'saw that on the post, {d}. {gold}g, nice', '{gold}g for {item}, {d}. not bad', 'nice sale, {d}', '{item} moved fast, {d}. gz'],
+    },
+    reply: {
+      friend: ['ha, ty {o}. dinner it is', 'thanks {o}, I got lucky with the buyer', 'ty {o}! I will get you a cup', 'you are next, {o}, list something'],
+      rival: ['jealous, {o}?', 'list yours then, {o}', 'luck had nothing to do with it, {o}', 'the post knows quality, {o}'],
+      plain: ['ty! a good day at the post', 'thanks {o}', 'ty, it took a while', 'the post was kind, ty', 'ty {o}, rent is paid'],
+    },
+  },
+  craft: {
+    slots: ['d', 'o', 'item', 'rarity', 'ar'],
+    self: ['crafted {ar} {item}! the bench sang today', '{ar} off my bench: {item}', 'my hands made {item}. {rarity}. I need to sit down', 'the hammer hit just right: {rarity} {item}', '{item} came out {rarity}. best craft this week', 'look at this {rarity} {item}, fresh from the bench', '{ar} {item}! all that practice paid off', 'not every day the bench gives {ar}. {item}!', 'finished {item} and it is {rarity}. I am grinning', '{rarity} {item}. I will remember this batch'],
+    byPers: {
+      crafter: ['{ar} {item}. this is why I keep the bench warm', 'patience, then {item}. {rarity}, as it should be'],
+      merchant: ['{rarity} {item}, crafted and soon priced. who is buying?'],
+      grinder: ['made my own {rarity}: {item}. now to use it'],
+      casual: ['I made {ar}? {item}! oh wow'],
+      gatherer: ['gathered it, crafted it: {rarity} {item}'],
+      hunter: ['{item}, {rarity}. a proper kit for the trail'],
+    },
+    cheer: {
+      friend: ['gz {d}! that is beautiful work', 'told you your hands were good, {d}', 'frame it, {d}', 'that is my friend at the bench, everyone'],
+      rival: ['{ar}, {d}? the bench must be broken', 'fine work. for you, {d}', 'beginner luck, {d}', 'I will make two of those, {d}, watch'],
+      plain: ['gz on the {rarity}', 'nice craft, {d}', 'oh nice, {ar}', 'gz {d}', 'the bench was generous, gz'],
+    },
+    open: {
+      friend: ['{d} just pulled {ar} {item} off the bench!', 'look at the {item} {d} just made. {rarity}, and well made', '{ar} from {d}? proud of you', 'everyone look, {d} made {ar}'],
+      rival: ['{ar} for {d}? the bench is generous to some', '{d} made {item}. fine. it is {rarity}. fine', 'some of us craft all week. {d} gets {ar}', 'the bench likes {d} today. it will pass'],
+      plain: ['nice {rarity}, {d}. is that {item}?', 'saw the bench flash. gz {d}', '{d} crafted {ar}! gz', '{ar} {item}, {d}? nicely done', 'that {item} glows, {d}. gz'],
+    },
+    reply: {
+      friend: ['ty {o}! the next one is for you', 'aw, ty {o}', 'thanks {o}, my hands are still shaking', 'come by the bench, {o}, I will show you'],
+      rival: ['the bench is fine, {o}. my hands are better', 'watch and learn, {o}', 'luck? try it yourself, {o}', 'two of those, {o}? I will wait'],
+      plain: ['ty!', 'thanks {o}', 'ty, the bench was kind', 'ty {o}, finally a good one', 'ty, still warm from the forge'],
+    },
+  },
+};
+
+// ---------------------------------------------------------------- the player's party talks about its deeds (chat8)
+/** A deed of the player's party: an elite falls, a member levels up, a member wins a loot roll. */
+export type PartyDeedCause = 'elite' | 'level' | 'roll';
+/**
+ * Party channel: a partymate comments on what another member (or the player) really just did, in the tone of their
+ * relation to the doer (`open`), and the doer, when an adventurer, may answer (`reply`, by their relation to the
+ * speaker). Slots: {d} the doer, {o} the speaker (replies only); elite: {mob} {kind}; level: {skill} {lvl}; roll: {item}.
+ */
+export const PARTY_DEEDS: Record<PartyDeedCause, { slots: string[]; open: Record<AnswerTone, string[]>; reply: Record<AnswerTone, string[]> }> = {
+  elite: {
+    slots: ['d', 'o', 'mob', 'kind'],
+    open: {
+      friend: ['{mob} down! that was all you, {d}', 'did you all see that? {d} finished {mob}', 'knew you had it, {d}. {mob} never stood a chance', 'great finish on {mob}, {d}. I owe you a drink', 'that {kind} was huge. well struck, {d}'],
+      rival: ['fine, {d} got the last hit on {mob}. I softened it up', '{mob} down. {d} will talk about it all week', 'lucky swing, {d}. I had {mob} at a sliver', 'ok {d}, that one counts. the next elite is mine'],
+      plain: ['{mob} is down! nice one, {d}', 'elite {kind} cleared. good work, {d}', 'well fought, {d}. that {kind} hit hard', 'and that is {mob}. gz party', 'clean kill on {mob}, {d}', 'one elite less in the wilds. nice, {d}'],
+    },
+    reply: {
+      friend: ['could not have done it without you, {o}', 'ha, thanks {o}. you kept it busy', 'team effort, {o}. drinks later'],
+      rival: ['say that again louder, {o}', 'a sliver, {o}? sure', 'you can have the next one, {o}. if you can'],
+      plain: ['thanks {o}. it fought hard', 'ty! everyone ok?', 'good pull, all of us', 'phew. thanks {o}'],
+    },
+  },
+  level: {
+    slots: ['d', 'o', 'skill', 'lvl'],
+    open: {
+      friend: ['{skill} {lvl}, {d}! knew it was close', 'there goes {d}, {skill} {lvl}. proud of you', 'gz {d}! {lvl} {skill}, we celebrate at the hearth', '{d} hit {skill} {lvl} mid-run, look at that glow'],
+      rival: ['{skill} {lvl}, {d}? catching up at last', 'gz {d}. do not get cocky with that {lvl}', '{lvl} {skill}. I was there ages ago, {d}', 'hm, {d} leveled. fine. gz'],
+      plain: ['gz on {skill} {lvl}, {d}', 'level up in the party! gz {d}', 'grats {d}, {lvl} {skill}', 'saw the glow. gz {d}', '{skill} {lvl}, nice one {d}', 'gz {d}, the party gets stronger'],
+    },
+    reply: {
+      friend: ['thanks {o}! half of that is yours', 'aw, ty {o}', 'ty {o}, keep pulling like that'],
+      rival: ['your turn soon, {o}. maybe', 'catching up? watch your back, {o}', 'ty {o}. I think'],
+      plain: ['ty!', 'thanks {o}', 'ty all, onward', 'finally. ty {o}'],
+    },
+  },
+  roll: {
+    slots: ['d', 'o', 'item'],
+    open: {
+      friend: ['[{item}] went to the right hands, {d}', 'gz {d}! wear [{item}] well', 'that roll was meant to be, {d}', 'happy for you, {d}. it looks good on you'],
+      rival: ['{d} wins again. the dice love you', 'of course {d} rolls high on [{item}]', 'gz {d}. I want a recount', 'enjoy [{item}], {d}. I will be watching it'],
+      plain: ['gz on [{item}], {d}', 'nice roll, {d}', 'fair and square. gz {d}', '[{item}] found a home. gz {d}', 'the dice have spoken. gz {d}', 'good roll, {d}. the next one is anyone\'s'],
+    },
+    reply: {
+      friend: ['thanks {o}, you get the next one', 'ty {o}! it will see good use', 'ha, ty {o}'],
+      rival: ['the dice do not lie, {o}', 'no recounts, {o}', 'watch all you want, {o}'],
+      plain: ['ty!', 'lucky day, ty {o}', 'ty, the dice were kind', 'thanks {o}'],
+    },
+  },
+};
+
 // ---------------------------------------------------------------- the picker with the repetition guard
 /** How many recent templates (realm-wide) are kept out of the draw. */
 export const CHAT_RECENT = 30;

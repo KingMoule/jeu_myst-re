@@ -1026,6 +1026,10 @@ export class Parties {
         }
       }
     }
+    // chat8: the player's party talks about an elite that fell to one of its members
+    if (m.elite && p.members.includes('player') && !this.sim.isQuiet && this.r.chance(0.75)) {
+      this.sim.partyDeed('elite', killer === 'player' ? null : this.sim.byId(killer) ?? null, { mob: m.name, kind: m.def.name.toLowerCase() });
+    }
     if (p.focus === m) {
       if (p.balanced) {
         const l = this.leaderAgent(p);
@@ -1144,6 +1148,8 @@ export class Parties {
       adjustBond(loser, win.ref, fond ? 1 : -2);
       if (this.r.chance(0.7)) this.partyChat(p, loser, this.pick(fond ? LINES.rollGrace : LINES.rollGrumble, { w: winName, n: runner.n }));
     }
+    // chat8: in the player's party, someone else (not the winner, not the runner-up who already spoke) may comment
+    if (p.members.includes('player') && !this.sim.isQuiet && this.r.chance(0.5)) this.sim.partyDeed('roll', w ?? null, { item: label }, runner?.ref);
     if (p.members.includes('player') && rollers.includes('player') && !this.sim.isQuiet) {
       const list = rolls.map((x) => `${x.ref === 'player' ? 'You' : this.nameOf(x.ref)} ${x.n}${x.claim ? '*' : ''}`).join(', ');
       this.g.say('', `Party roll for ${q}[${label}]: ${list} — ${win.ref === 'player' ? 'you win' : `${winName} wins`}. (* = ${note})`, 'loot', PARTY_CHAT_COLOR);
