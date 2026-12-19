@@ -1416,7 +1416,7 @@ export class Sim {
     if (bid && bid.owner === a.id && this.r.chance(0.5)) {
       // N6: a bidder asks someone online who really holds the good (a request thread)
       const o = on.find((x) => x !== a && (x.bag[mat.id] ?? 0) > 0);
-      if (o && this.director.thread('request', a, o, { mat: mat.name, qty: o.bag[mat.id], price: Math.round(bid.price) })) return;
+      if (o && this.director.thread('request', a, o, { mat: mat.name, qty: bid.qty, price: Math.round(bid.price) })) return;
     }
     if (bid && bid.owner === a.id) this.chat(a, 'wtb', { mat: mat.name, price: Math.round(bid.price), qty: bid.qty, skill: 'crafting' }, false, 'trade');
   }
