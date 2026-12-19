@@ -10,6 +10,7 @@ import { bindIds } from '../core/util';
 import { newMarket, trimSeries } from './market';
 import { newContracts, sanitizeContracts3, sanitizeContracts4 } from './contracts';
 import { sanitizeContracts5 } from './gatherings';
+import { sanitizeNeeds } from './needs';
 import { repairGranary } from './granary';
 import { ensureRuins } from './ruins';
 import { ensurePlaces } from './places';
@@ -194,6 +195,7 @@ export function migrate(raw: any): GameState {
   sanitizeContracts3(raw);
   sanitizeContracts4(raw);
   sanitizeContracts5(raw);
+  sanitizeNeeds(raw);
   return raw as GameState;
 }
 

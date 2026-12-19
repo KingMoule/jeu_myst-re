@@ -20,6 +20,7 @@ import { applyTonics, computeStats, emptyXp, totalLevel, type AgentState, type L
 import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, agentRepair, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
+import { needsTick } from './needs';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
@@ -1376,6 +1377,7 @@ export class Sim {
       const posted = g.s.contracts.nextId;
       if (tickContracts(g.s).length || posted !== g.s.contracts.nextId) g.emit('contracts');
       agentsTakeContracts(g, this.r, 0.006, true);
+      needsTick(g, 5, true); // adventurers' needs: post, raise, fill (needs.ts)
       tickGatherings(g, 5, false);
       if (tickGranary(g, this.r)) g.emit('field');
     }
@@ -2606,6 +2608,7 @@ export class Sim {
       expireOrders(g.s.market, g.settlement, now);
       tickContracts(g.s);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
+      needsTick(g, step, false);
       tickGatherings(g, step, true);
       tickGranary(g, this.r, false);
       g.history?.tick(true);

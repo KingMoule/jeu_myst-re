@@ -48,6 +48,7 @@ import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
 import { bindField, fieldHtml, fieldTitle } from './field';
 import { bindCampBarter } from './campbarter';
+import { bindNeedsBoard, needsBoardHtml } from './needsboard';
 import { bindHomestead, homesteadHtml, homesteadTitle } from './homestead';
 import { nearCroft, storeMat, storeRoom } from '../game/homestead';
 import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, pickAttunement, pickGatherAttunement, resetAttunements, resetGatherAttunements, type AttuneNode, type GatherGroup } from '../game/attune';
@@ -1395,10 +1396,15 @@ export class UI {
        ${this.grandHtml()}
        ${rows || '<p class="dim">The board is bare. New notices go up every few minutes.</p>'}
        ${this.gearOrdersHtml()}
+       ${needsBoardHtml(g)}
        ${this.patronsHtml()}`,
     );
     const det = el.querySelector<HTMLDetailsElement>('#cpat');
     if (det) det.ontoggle = () => (this.patronsOpen = det.open);
+    bindNeedsBoard(el, g, () => {
+      this.hideTip();
+      this.dirty.station = true;
+    });
     el.querySelectorAll<HTMLElement>('[data-title]').forEach(
       (b) =>
         (b.onclick = () => {
