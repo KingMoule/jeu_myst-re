@@ -1,5 +1,5 @@
 // Profile the running game's frame (local sessions with a GPU): headless Chrome, a staged scene, the CDP CPU profiler.
-// Usage: npm run prof -- [--cpu 4] [--zoom 1.25] [--secs 6] [--warm 2.5] [--scene town|wild|night|busy] [--top 30] [--2d] [--who fnName]
+// Usage: npm run prof -- [--cpu 4] [--zoom 1.25] [--secs 6] [--warm 2.5] [--scene town|wild|night|busy|crowd] [--top 30] [--2d] [--who fnName]
 // --who: also print who calls fnName (callers' chains, weighted by fnName's samples). An anonymous function: --who "(anon):file.ts:line"
 // with the line the table shows.
 // Prints the smoothed frame stats (window.__perf) and the functions with the most self time while it ran.
@@ -55,6 +55,12 @@ try {
       // the market square with every adventurer online, the way a full realm looks
       for (const a of g.s.agents) (a.online = true), (a.x = 96 + Math.random() * 8), (a.y = 96 + Math.random() * 8);
     }
+    if (scene === 'crowd') {
+      // Scale 4: a realm of 300 adventurers all online, spread 20 tiles around the player in the market square
+      while (g.s.agents.length < 300) g.sim.addAgent(1 + (g.s.agents.length % 60), true);
+      (g.p.x = 100.5), (g.p.y = 100.5);
+      for (const a of g.s.agents) (a.online = true), (a.x = 80 + Math.random() * 40), (a.y = 80 + Math.random() * 40);
+    }
     if (scene === 'night') R.dayOverride = 0.8;
     if (zoomTo) R.zoom = +zoomTo;
     g.path = [];
@@ -70,7 +76,7 @@ try {
   const perf = await page.evaluate(() => {
     const p = window.__perf;
     const s = window.__renderer.three?.stats?.();
-    return { fps: p.fps.toFixed(1), frame: p.frame.toFixed(2), update: p.update.toFixed(2), render: p.render.toFixed(2), ui: p.ui.toFixed(2), worst: p.worst.toFixed(1), three: s, online: window.__game.s.agents.filter((a) => a.online).length, monsters: window.__game.monsters.length };
+    return { fps: p.fps.toFixed(1), frame: p.frame.toFixed(2), update: p.update.toFixed(2), render: p.render.toFixed(2), ui: p.ui.toFixed(2), worst: p.worst.toFixed(1), three: s, labels: window.__renderer.labelStats, online: window.__game.s.agents.filter((a) => a.online).length, monsters: window.__game.monsters.length };
   });
   console.log('perf', JSON.stringify(perf));
   // self time per function (sample counts x interval)
