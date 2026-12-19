@@ -14,7 +14,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     enchant/carve/boss/search hooks; adventurer roles with fallback. C4 end to end headless.
   - [ ] Q2 questbook UI (ui-ux-designer, after Q1a): tabs Active/Available/Done/Journal, clue box, steps with
     countdowns, pin as a second HUD line while guided goals remain, one marker, moon tooltip, phone sheet.
-  - [x] Q3 chapter 1 text (narrative-designer) — vNEXT: C4, R1, R2, C1 final text (found line, zones, glosses, clues,
+  - [x] Q3 chapter 1 text (narrative-designer) — v0.190.1: C4, R1, R2, C1 final text (found line, zones, glosses, clues,
     nudges, miss lines, journal); fairness lint tests/questtext.test.ts; steps waiting on Q1b/Q4 hooks carry `hook` flags.
   - [ ] Q4 the Sunk Chest (world-builder, after Q1a): per-step hidden place by the Stilt Lantern, new last gen step.
   - [ ] Q5 rewards and C1 (gameplay-programmer): reward chests, unique pity, keepsakes + 4th trophy wall level and

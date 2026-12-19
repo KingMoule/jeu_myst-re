@@ -2895,7 +2895,7 @@
 - Phone fix found by the e2e: the world-boss banner's inline `top` stretched it over the whole screen on phones
   (solo too); the phone rule now wins.
 
-## vNEXT — Quests Q3: chapter 1 text and the clue fairness lint
+## v0.190.1 — Quests Q3: chapter 1 text and the clue fairness lint
 - `src/data/quests.ts`: C4 `q_bread_bristles`, R1 `q_red_hour`, R2 `q_drowned_asks`, C1 `q_palisade` in final words. New
   optional fields: `found` ("Found at ..."), `zones`, `gloss` (one-line jargon), Fact `via`, StepDef `hook` (q1b / q4)
   and `role`, Reward `chest` / `keepsake`. Reward chests are only ever "reward chest" in text.
