@@ -8,7 +8,16 @@ import {
   SWEEP_FIRST,
   SWEEP_MUL,
   SWEEP_RANGE,
+  SWEEP_WIDE_ARC,
+  SWEEP_WIDE_EVERY,
+  SWEEP_WIDE_REACH,
+  SWEEP_WIDE_WIND,
   SWEEP_WIND,
+  THORN_BURST_EVERY,
+  THORN_BURST_MUL,
+  THORN_BURST_R,
+  THORN_BURST_WIND,
+  THORN_CD,
   THORN_COAT,
   THORN_FIRST,
   THORN_GAP,
@@ -18,6 +27,7 @@ import {
   hazardMonsters,
   holdOff,
   inArc,
+  inBurstRing,
   inSweepArc,
   sidestep,
   sweepRadius,
@@ -28,7 +38,11 @@ import { Game, type Monster, type Ref } from '../src/game/game';
 import { realm2Kinds, realm2Level, spawnRealm2 } from '../src/game/regionals';
 import { newGame, WORLD_SEED } from '../src/game/save';
 import { T, World } from '../src/game/world';
-import { posed, sweepFill, thornFill } from '../src/render/hazards';
+import { burstFill, coatLeft, posed, sweepFill, thornFill } from '../src/render/hazards';
+import { REALM2_SEED } from '../src/data/realm2';
+import { realm2Chunk } from '../src/game/realm/chunk';
+import { realm2Anchors } from '../src/game/realm/content';
+import { realm2Plan } from '../src/game/realm/plan';
 import { BEAR_ROWS, STAG_ROWS } from '../src/render/sprites';
 
 // Realm 2.0's content lane, land E, Briarholt (docs/design/map2.md §2.12): the Hollin Stag (Antler Sweep) and
@@ -355,5 +369,199 @@ describe('Realm 2.0: Hackthorn grows his Thorn Coat', () => {
       expect(prick / g.stats.maxHp, `Lv ${L}`).toBeGreaterThan(0.04);
       expect(prick / g.stats.maxHp, `Lv ${L}`).toBeLessThan(0.25);
     }
+  });
+});
+
+// Critic lessons applied to land E (vNEXT): a repeated pattern gets a small variation, readable and fair.
+/** Run the stag's sweeps one after another (no waiting out the cooldown) with the player pinned at (px, py). */
+function nextSweep(g: Game, m: Monster, px: number, py: number) {
+  const hold = pin(g, px, py);
+  if (m.sweep) until(g, () => m.sweep === undefined, SWEEP_WIDE_WIND + 1, 0.02, hold);
+  m.sweepAt = g.now;
+  until(g, () => m.sweep !== undefined, 0.5, 0.02, hold);
+  return m.sweep!;
+}
+
+describe('Realm 2.0: the Hollin Stag rears for a wide sweep every third time', () => {
+  it('the first two sweeps of a fight are plain, the third wide: wider, deeper, its head down longer; then plain again', () => {
+    const { g, m } = setup(STAG, 1.5, 20);
+    const px = g.p.x;
+    const py = g.p.y;
+    const seen: { wide: boolean; half: number; r: number; wind: number }[] = [];
+    for (let i = 0; i < 4; i++) {
+      const S = nextSweep(g, m, px, py);
+      seen.push({ wide: !!S.wide, half: S.half, r: S.r, wind: S.off - g.now });
+    }
+    expect(seen.map((x) => x.wide)).toEqual([false, false, true, false]);
+    expect(SWEEP_WIDE_EVERY).toBe(3);
+    expect(seen[2].half * 2).toBeCloseTo(SWEEP_WIDE_ARC, 5);
+    expect(seen[2].r).toBeCloseTo(sweepRadius(m) + SWEEP_WIDE_REACH, 5);
+    expect(seen[2].wind).toBeGreaterThan(SWEEP_WIDE_WIND - 0.05);
+    expect(seen[0].wind).toBeLessThan(SWEEP_WIND + 0.01);
+    // the wide arc still leaves a clear wedge behind it (160°), and its wind-up is longer than a plain one's
+    expect(Math.PI * 2 - SWEEP_WIDE_ARC).toBeGreaterThan((Math.PI * 5) / 6);
+    expect(SWEEP_WIDE_WIND).toBeGreaterThan(SWEEP_WIND);
+  });
+
+  it('wide: a flank a plain sweep misses is struck, behind it is still safe; the wind-up fill runs over its longer wait', () => {
+    const flank = (m: Monster) => [m.x + 0.2, m.y - 1.6];
+    const behind = (m: Monster) => [m.x - 1.4, m.y];
+    for (const [spot, hit] of [
+      [flank, 1],
+      [behind, 0],
+    ] as const) {
+      const { g, m } = setup(STAG, 1.5, 20);
+      const px = g.p.x;
+      const py = g.p.y;
+      nextSweep(g, m, px, py);
+      nextSweep(g, m, px, py);
+      const S = nextSweep(g, m, px, py);
+      expect(S.wide).toBe(true);
+      const [qx, qy] = spot(m);
+      if (hit) expect(inArc({ ...S, half: SWEEP_ARC / 2, r: sweepRadius(m) }, qx, qy)).toBe(false); // a plain one misses it
+      expect(inArc(S, qx, qy)).toBe(hit === 1);
+      const log = strikes(g);
+      const hold = pin(g, qx, qy);
+      tick(g, SWEEP_WIND, 0.02, hold);
+      expect(sweepFill(g.now, m)).toBeLessThan(0.9); // a plain wind-up would be full by now
+      expect(log.length).toBe(0);
+      until(g, () => m.sweep === undefined, SWEEP_WIDE_WIND, 0.02, hold);
+      expect(log.length).toBe(hit);
+      if (hit) expect(log[0].dmg).toBeCloseTo(m.dmg * SWEEP_MUL, 5); // no harder than a plain sweep
+    }
+  });
+
+  it('a new fight counts afresh', () => {
+    const { g, m } = setup(STAG, 1.5, 20);
+    nextSweep(g, m, g.p.x, g.p.y);
+    nextSweep(g, m, g.p.x, g.p.y);
+    until(g, () => m.sweep === undefined, SWEEP_WIDE_WIND + 1, 0.02, pin(g, g.p.x, g.p.y));
+    m.target = null;
+    tick(g, 0.1, 0.02, pin(g, m.x + 40, m.y));
+    expect(m.sweeps).toBeUndefined();
+    m.target = 'player';
+    g.p.x = m.x + 1.5;
+    g.p.y = m.y;
+    expect(nextSweep(g, m, g.p.x, g.p.y).wide).toBeUndefined();
+  });
+});
+
+/** Hackthorn held where he spawned, the player pinned `dx` east of him; brings on his `n`-th coat (each waited out). */
+function toCoat(n: number, dx: number) {
+  const s = setup(BEAR, dx);
+  const hold = () => {
+    s.m.x = s.x;
+    s.m.y = s.y;
+    pin(s.g, s.x + dx, s.y)();
+  };
+  for (let k = 1; k <= n; k++) {
+    if (k > 1) {
+      until(s.g, () => s.m.thornUntil === undefined, THORN_COAT + THORN_WIND + 0.2, 0.02, hold);
+      s.m.thornAt = s.g.now;
+    }
+    until(s.g, () => s.m.thornOff !== undefined, THORN_FIRST + 0.3, 0.02, hold);
+  }
+  return { ...s, hold };
+}
+
+describe('Realm 2.0: every third Thorn Coat of Hackthorn bursts as it falls', () => {
+  it('the first two coats fall quietly; the third shows its wider ring from the bristling, fills over its last second, then the thorns fly once', () => {
+    for (const n of [1, 2]) {
+      const { g, m, hold } = toCoat(n, 3);
+      const log = strikes(g);
+      expect(m.thornBurst).toBeUndefined();
+      expect(burstFill(g.now, m)).toBe(-1);
+      until(g, () => m.thornUntil === undefined, THORN_COAT + THORN_WIND + 0.2, 0.02, hold);
+      expect(log.length).toBe(0);
+    }
+    const { g, m, hold } = toCoat(THORN_BURST_EVERY, 3);
+    const log = strikes(g);
+    expect(m.thornBurst).toBe(true);
+    expect(burstFill(g.now, m)).toBe(0);
+    expect(inBurstRing(g, g.p.x, g.p.y)).toBe(true);
+    expect(hazardMonsters(g)).toContain(m);
+    // the coat comes up: its time-left gauge runs down
+    tick(g, THORN_WIND + 0.1, 0.02, hold);
+    const left0 = coatLeft(g.now, m);
+    expect(left0).toBeGreaterThan(0.9);
+    tick(g, THORN_COAT - THORN_BURST_WIND - 0.2, 0.02, hold);
+    expect(coatLeft(g.now, m)).toBeLessThan(left0);
+    expect(burstFill(g.now, m)).toBe(0); // faint, not filling yet
+    tick(g, THORN_BURST_WIND * 0.7, 0.02, hold);
+    expect(burstFill(g.now, m)).toBeGreaterThan(0.5);
+    expect(log.length).toBe(0);
+    until(g, () => m.thornUntil === undefined, THORN_BURST_WIND, 0.02, hold);
+    const thorns = log.filter((l) => l.ref === 'player');
+    expect(thorns.length).toBe(1);
+    expect(thorns[0].dmg).toBeCloseTo(m.dmg * THORN_BURST_MUL, 5);
+    expect(m.thornBurst).toBeUndefined();
+    expect(m.thornAt! - g.now).toBeGreaterThan(THORN_CD - 0.5);
+  });
+
+  it('outside the wider ring when the coat falls: no thorns', () => {
+    const { g, hold } = toCoat(THORN_BURST_EVERY, THORN_BURST_R + 0.4);
+    const log = strikes(g);
+    expect(inBurstRing(g, g.p.x, g.p.y)).toBe(false);
+    tick(g, THORN_WIND + THORN_COAT + 0.2, 0.02, hold);
+    expect(log.filter((l) => l.ref === 'player').length).toBe(0);
+  });
+
+  it('adventurers step out past the wider ring; a new fight counts afresh', () => {
+    const { g, m } = toCoat(THORN_BURST_EVERY, 3);
+    const a = g.s.agents[0];
+    a.online = true;
+    a.hp = 1e9;
+    a.x = m.x - 2.8;
+    a.y = m.y + 0.2;
+    for (let i = 0; i < 80 && Math.hypot(a.x - m.x, a.y - m.y) < THORN_BURST_R; i++) sidestep(g, a, 4, 0.02, 1);
+    expect(Math.hypot(a.x - m.x, a.y - m.y)).toBeGreaterThanOrEqual(THORN_BURST_R);
+    m.target = null;
+    tick(g, 0.1, 0.02, pin(g, m.x + 40, m.y));
+    expect(m.thornCoats).toBeUndefined();
+    expect(m.thornBurst).toBeUndefined();
+  });
+
+  it('the burst is a fair blow for his level, never a one-shot, and the coat and its gauge are gone with the fight', () => {
+    const g = game();
+    const b = MONSTER[BEAR];
+    for (const L of [28, 30, 32]) {
+      g.p.xp.combat = xpForLevel(L);
+      g.recalc();
+      const hit = monsterStats(30, b).dmg * THORN_BURST_MUL;
+      expect(hit / g.stats.maxHp, `Lv ${L}`).toBeGreaterThan(0.08);
+      expect(hit / g.stats.maxHp, `Lv ${L}`).toBeLessThan(0.35);
+    }
+  });
+});
+
+describe("Realm 2.0: land E's pair stands in land E's chunks (R1.3)", () => {
+  it('the Hollin Stag is a signature spawner in E only, and Hackthorn is anchored in E', () => {
+    const plan = realm2Plan(REALM2_SEED);
+    const regions = plan.regions();
+    const E = regions.findIndex((r) => r.id === 'E');
+    expect(E).toBeGreaterThanOrEqual(0);
+    const elite = realm2Anchors(plan).filter((a) => a.kind === 'elite' && a.id === BEAR);
+    expect(elite.length).toBe(1);
+    expect(elite[0].region).toBe(E);
+    expect(plan.regionAt(elite[0].x, elite[0].y)).toBe(E);
+    // E's chunks (by their centre), deepest districts first: some hold the stag, all its spawners in E
+    const ds = plan.districts();
+    const cand: [number, number, number][] = [];
+    for (let cy = 0; cy < 32; cy++)
+      for (let cx = 0; cx < 32; cx++) {
+        const d = plan.districtAt(cx * 64 + 32, cy * 64 + 32);
+        if (d >= 0 && ds[d].region === E && !ds[d].pocket && ds[d].band[0] >= MONSTER[STAG].band![0]) cand.push([cx, cy, ds[d].band[0]]);
+      }
+    cand.sort((a, b) => b[2] - a[2]);
+    expect(cand.length).toBeGreaterThan(0);
+    let stags = 0;
+    for (const [cx, cy] of cand.slice(0, 10))
+      for (const s of realm2Chunk(plan, cx, cy).spawners) {
+        if (s.def.id !== STAG) continue;
+        stags++;
+        expect(s.kind).toBe('signature');
+        expect(ds[plan.districtAt(s.x, s.y)].region).toBe(E);
+      }
+    expect(stags).toBeGreaterThan(0);
   });
 });

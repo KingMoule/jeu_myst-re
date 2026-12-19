@@ -202,15 +202,19 @@ export interface Monster {
   surges?: number;
   /**
    * Realm 2.0, land E (runtime only, behaviors.ts): a sweeper's next sweep and the arc it is about to sweep (or just
-   * swept); a thorn-coat's next bristling, when its bristling ends (its coat is up from then), when the coat falls, and
-   * when each striker was last pricked.
+   * swept) and how many it has lowered its head for this fight; a thorn-coat's next bristling, when its bristling ends
+   * (its coat is up from then), when the coat falls, when each striker was last pricked, how many coats it has grown
+   * this fight and whether this one bursts as it falls.
    */
   sweepAt?: number;
   sweep?: Sweep;
+  sweeps?: number;
   thornAt?: number;
   thornOff?: number;
   thornUntil?: number;
   thornPricked?: Record<string, number>;
+  thornCoats?: number;
+  thornBurst?: boolean;
 }
 
 /**
@@ -227,6 +231,9 @@ export interface Sweep {
   hit: Ref[];
   /** It has swept (the arc is spent, shown a moment more). */
   done?: boolean;
+  /** A wide sweep (every third a fight: a wider, deeper arc, its head down `wind` seconds). */
+  wide?: boolean;
+  wind?: number;
 }
 
 /**

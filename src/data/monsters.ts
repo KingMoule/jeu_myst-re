@@ -216,8 +216,8 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   rally: 'Sounds a horn for help when hurt: hit it hard to break the call',
   volley: 'Curls up and looses spines down lit spokes: stand between them',
   surge: 'Drums up a sweeping wave: shelter in the dry lee behind it',
-  sweep: 'Lowers its antlers and sweeps the ground in front: stand behind it',
-  thorns: 'Bristles with thorns that prick close blows back: step off until they fall',
+  sweep: 'Lowers its antlers and sweeps the ground in front, sometimes rearing to sweep wide: stand behind it',
+  thorns: 'Bristles with thorns that prick close blows back: step off until they fall, well off when its ring swells',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
 

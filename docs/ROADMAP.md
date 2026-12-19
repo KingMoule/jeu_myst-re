@@ -213,6 +213,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     the heath (narrative designer), a technical-artist pass on the two models with a 3D foam crest on the wave
     front. Critic fixes: the first wave of a fight hits 1.3x (repeats 1.5x), the echo spokes wear bright dashes, the
     backwash's band starts empty.
+  - [x] v0.179.0 — land E's pair (world-builder; restored here, it had no line): the Hollin Stag (`hollin_stag`, band
+    16-28, behaviour `sweep`: head down 1 s while a 120° arc lights toward its quarry, then one sweep, 1.4x; stand
+    behind) and Hackthorn (`hackthorn`, briar bear, regional elite Lv 30, behaviour `thorns`: bristles 1 s, then a 3 s
+    coat that pricks close blows back, 0.6x). Both placed in E's chunks by R1.3 (stag as E's signature in districts from
+    Lv 16, Hackthorn in E's deepest district).
+  - [x] vNEXT — land E's pair, critic lessons (world-builder): every third sweep of a fight the stag rears and swings
+    wide (200°, +0.5 tile, head down 1.25 s: the flanks are no shelter, behind still is); every third coat of a fight
+    Hackthorn's thorns burst as it falls (a warm 3.4-tile ring faint from the bristling, filling over the coat's last
+    second, 0.8x once); a pale gauge of the coat's time left. Left: E's material for a recipe line, the wind-up glow on
+    the bear during a burst (renderer.ts), Hackthorn lore lines, a fresh critic pass (ARPG + newcomer) on E's pair.
   - [x] v0.180.0 — Polish: sprite pass on the stag, the briar bear, the urchin and the ram (voxel models follow).
     Next: a glow on spine and thorn tips during wind-ups, deeper antler tines in 3D.
 - [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon

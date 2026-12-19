@@ -84,11 +84,15 @@ import { T } from './world';
  * - sweep (Realm 2.0, land E: the Hollin Stag; any land's antler-sweeper): SWEEP_FIRST into a fight and every SWEEP_CD
  *   after, with its quarry within SWEEP_RANGE, it lowers its head for SWEEP_WIND while an arc lights up in front of it
  *   (sweepRadius deep, SWEEP_ARC wide, centred on its quarry), then sweeps it: everyone in the arc is struck once
- *   (SWEEP_MUL of a blow). It holds still, no swing, while its head is down. Stand behind it, or out of reach.
+ *   (SWEEP_MUL of a blow). It holds still, no swing, while its head is down. Stand behind it, or out of reach. Every
+ *   SWEEP_WIDE_EVERY-th sweep of a fight it rears and swings wide: a SWEEP_WIDE_ARC arc, SWEEP_WIDE_REACH deeper, lit
+ *   wide from the start over a longer SWEEP_WIDE_WIND (its flanks are no shelter then: truly behind, or out of reach).
  * - thorns (Realm 2.0, land E: Hackthorn; any land's briar-coat): THORN_FIRST into a fight and every THORN_CD after, it
  *   bristles for THORN_WIND (a green flash), then its coat is up for THORN_COAT: every blow on it from within
  *   THORN_REACH pricks the striker back (THORN_MUL of its blow, at most once each THORN_GAP). It keeps fighting all
- *   along. Step off and wait the coat out, or strike from afar.
+ *   along. Step off and wait the coat out, or strike from afar. Every THORN_BURST_EVERY-th coat of a fight bursts as it
+ *   falls: a wider ring (THORN_BURST_R) shows faint all through that coat and fills over its last THORN_BURST_WIND,
+ *   then the thorns fly, striking everyone inside once (THORN_BURST_MUL of a blow). Be outside it when the coat falls.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
@@ -343,6 +347,14 @@ export const SWEEP_MUL = 1.4;
 /** The swept arc stays shown this long after the sweep; then it raises its head (no swing). */
 export const SWEEP_SHOW = 0.3;
 export const SWEEP_REST = 0.4;
+/**
+ * Every this many sweeps a fight, a wide one: SWEEP_WIDE_ARC wide (radians, 200°: the flanks are in it, only the
+ * 160° behind is safe), SWEEP_WIDE_REACH deeper, its head down SWEEP_WIDE_WIND (a little longer: further to go).
+ */
+export const SWEEP_WIDE_EVERY = 3;
+export const SWEEP_WIDE_ARC = (Math.PI * 10) / 9;
+export const SWEEP_WIDE_REACH = 0.5;
+export const SWEEP_WIDE_WIND = 1.25;
 /** Its first bristling comes this soon into a fight, the next THORN_CD after its coat falls. */
 export const THORN_FIRST = 2.5;
 export const THORN_CD = 7;
@@ -353,6 +365,14 @@ export const THORN_COAT = 3;
 export const THORN_REACH = 2.2;
 export const THORN_MUL = 0.6;
 export const THORN_GAP = 0.35;
+/**
+ * Every this many coats a fight, the coat bursts as it falls: everyone within THORN_BURST_R (tiles) is struck once for
+ * THORN_BURST_MUL of a blow; its ring fills over the coat's last THORN_BURST_WIND (it shows faint from the bristling).
+ */
+export const THORN_BURST_EVERY = 3;
+export const THORN_BURST_R = 3.4;
+export const THORN_BURST_WIND = 1;
+export const THORN_BURST_MUL = 0.8;
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
 const LEASH = 13;
 
@@ -2184,7 +2204,7 @@ function rollWave(g: Game, m: Monster, W: Wave) {
 export function sweepWindup(now: number, m: Monster): number {
   const S = m.sweep;
   if (!S || now >= S.off) return -1;
-  return Math.max(0, Math.min(1, 1 - (S.off - now) / SWEEP_WIND));
+  return Math.max(0, Math.min(1, 1 - (S.off - now) / (S.wind ?? SWEEP_WIND)));
 }
 
 /** Is (x, y) in a sweep's arc (`pad` more of it)? */
@@ -2230,7 +2250,7 @@ function sweepTick(g: Game, m: Monster): boolean {
     return true;
   }
   if (!m.target) {
-    m.sweepAt = undefined;
+    m.sweepAt = m.sweeps = undefined;
     return false;
   }
   if (m.sweepAt === undefined) {
@@ -2242,11 +2262,15 @@ function sweepTick(g: Game, m: Monster): boolean {
   if (!t || dist(m.x, m.y, t.x, t.y) > SWEEP_RANGE || g.world.safeAt(t.x, t.y) || g.world.safeAt(m.x, m.y)) return false;
   const d = dist(m.x, m.y, t.x, t.y);
   const a = d > 0.05 ? Math.atan2(t.y - m.y, t.x - m.x) : (m.face || 1) > 0 ? 0 : Math.PI;
-  m.sweep = { x: m.x, y: m.y, a, r: sweepRadius(m), half: SWEEP_ARC / 2, off: now + SWEEP_WIND, hit: [] };
+  // every third sweep a fight it rears and swings wide (the flanks too), its head down a little longer
+  m.sweeps = (m.sweeps ?? 0) + 1;
+  const wide = m.sweeps % SWEEP_WIDE_EVERY === 0;
+  const wind = wide ? SWEEP_WIDE_WIND : SWEEP_WIND;
+  m.sweep = { x: m.x, y: m.y, a, r: sweepRadius(m) + (wide ? SWEEP_WIDE_REACH : 0), half: (wide ? SWEEP_WIDE_ARC : SWEEP_ARC) / 2, off: now + wind, hit: [], ...(wide ? { wide: true, wind } : {}) };
   m.face = Math.sign(t.x - m.x) || m.face;
-  m.atkTimer = Math.max(m.atkTimer, SWEEP_WIND + 0.3);
+  m.atkTimer = Math.max(m.atkTimer, wind + 0.3);
   markHazard(g, m);
-  g.float(m.x, m.y - 1.1 * m.size, 'lowers its antlers…', '#ffd27a', false, true);
+  g.float(m.x, m.y - 1.1 * m.size, wide ? 'rears, antlers wide…' : 'lowers its antlers…', '#ffd27a', false, true);
   return true;
 }
 
@@ -2263,13 +2287,14 @@ export const thornCoat = (now: number, m: Monster) => m.thornUntil !== undefined
 function thornTick(g: Game, m: Monster): boolean {
   const now = g.now;
   if (!m.target) {
-    m.thornAt = m.thornOff = m.thornUntil = m.thornPricked = undefined;
+    m.thornAt = m.thornOff = m.thornUntil = m.thornPricked = m.thornCoats = m.thornBurst = undefined;
     return false;
   }
   if (m.thornUntil !== undefined) {
     if (m.thornOff !== undefined && now >= m.thornOff) m.thornOff = undefined;
     if (now >= m.thornUntil) {
-      m.thornUntil = m.thornPricked = undefined;
+      if (m.thornBurst) thornBurst(g, m);
+      m.thornUntil = m.thornPricked = m.thornBurst = undefined;
       m.thornAt = now + THORN_CD;
     }
     return false; // it keeps fighting under its coat
@@ -2281,9 +2306,39 @@ function thornTick(g: Game, m: Monster): boolean {
   if (now < m.thornAt || g.world.safeAt(m.x, m.y)) return false;
   m.thornOff = now + THORN_WIND;
   m.thornUntil = m.thornOff + THORN_COAT;
+  // every third coat a fight bursts as it falls (its wider ring shows from now)
+  m.thornCoats = (m.thornCoats ?? 0) + 1;
+  if (m.thornCoats % THORN_BURST_EVERY === 0) m.thornBurst = true;
   markHazard(g, m);
-  g.float(m.x, m.y - 1.1 * m.size, 'bristles…', '#b6e07a', false, true);
+  g.float(m.x, m.y - 1.1 * m.size, m.thornBurst ? 'bristles, thorns swelling…' : 'bristles…', '#b6e07a', false, true);
   return false;
+}
+
+/** How far a bursting coat's ring has filled: 0 until its last THORN_BURST_WIND, then 0..1 as it falls; -1 if none. */
+export function burstWindup(now: number, m: Monster): number {
+  if (!m.thornBurst || m.thornUntil === undefined || now >= m.thornUntil) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.thornUntil - now) / THORN_BURST_WIND));
+}
+
+/** Is (x, y) within the ring of a coat that will burst, of any thorn-coat about? */
+export function inBurstRing(g: Game, x: number, y: number, pad = 0): boolean {
+  for (const m of hazardMonsters(g)) if (m.thornBurst && m.thornUntil !== undefined && g.now < m.thornUntil && dist(x, y, m.x, m.y) <= THORN_BURST_R + pad) return true;
+  return false;
+}
+
+/** A bursting coat falls: its thorns fly, striking everyone within THORN_BURST_R once. */
+function thornBurst(g: Game, m: Monster) {
+  const dmg = m.dmg * THORN_BURST_MUL;
+  let struck = false;
+  g.addFx('shatter', m.x, m.y, m.color + m.accent);
+  for (const ref of victims(g, (x, y) => dist(x, y, m.x, m.y) <= THORN_BURST_R && !g.world.safeAt(x, y))) {
+    const p = g.posOf(ref);
+    if (p) g.addFx('slam', p.x, p.y, '0.5');
+    if (ref === 'player') g.float(g.p.x, g.p.y - 1.3, 'Thorns!', '#b6e07a', true);
+    g.monsterStrike(m, ref, dmg, false);
+    struck = true;
+  }
+  if (struck && m.elite) eliteOnHit(m, dmg);
 }
 
 /** A blow on a thorn-coat with its coat up: a close striker is pricked back (once each THORN_GAP). */
@@ -2443,8 +2498,10 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
       }
       near = m;
     }
-    if (m.thornUntil !== undefined && now < m.thornUntil && dist(who.x, who.y, m.x, m.y) < THORN_REACH + 0.2 && noticed(who.id, m.id, m.thornUntil, wits)) {
-      push(m.x, m.y, THORN_REACH + 0.2);
+    // (a coat that will burst: out past its wider ring)
+    const TR = (m.thornBurst ? THORN_BURST_R : THORN_REACH) + 0.2;
+    if (m.thornUntil !== undefined && now < m.thornUntil && dist(who.x, who.y, m.x, m.y) < TR && noticed(who.id, m.id, m.thornUntil, wits)) {
+      push(m.x, m.y, TR);
       near = m;
     }
     const W = m.surge;

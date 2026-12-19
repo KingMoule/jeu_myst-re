@@ -5,14 +5,18 @@
  * and its bank of smoke; Realm 2.0 a charger's line (a crash mark where it ends on something solid) and a rallier's
  * call (rings rolling out, the spots its kin will come from); land C a volleyer's spokes (the echo set dim until its
  * turn) and a surger's wave (the band it will sweep, its front of foam, the dry lee behind its maker in green); land E a
- * sweeper's arc (filling from its antlers out, then the swept crescent) and a thorn-coat's ring of briars (green while it
- * bristles, a spiky ring while its coat is up). All are ground marks (Renderer.onGround: painted on the 3D ground
+ * sweeper's arc (filling from its antlers out, then the swept crescent; a wide one rimmed twice) and a thorn-coat's ring
+ * of briars (green while it bristles, a spiky ring while its coat is up, a pale gauge of the coat's time left round it;
+ * a coat that will burst adds its wider warm ring, faint until it fills over the coat's last second). All are ground marks (Renderer.onGround: painted on the 3D ground
  * layer under feet and walls, or straight on the classic 2D view before anything stands on it). Timing curves and
  * colours are pure and unit-tested; the renderer adds the 3D motes, the leaper's crouch and arc, the slam, and the
  * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
  */
 import {
+  THORN_BURST_R,
+  THORN_COAT,
   THORN_REACH,
+  burstWindup,
   sweepWindup,
   thornCoat,
   thornWindup,
@@ -162,6 +166,20 @@ export function thornFill(now: number, m: Monster): number {
   const u = thornWindup(now, m);
   if (u >= 0) return u;
   return thornCoat(now, m) ? 1 : 0;
+}
+
+/**
+ * A bursting coat's wider ring (land E): -1 for a coat that will not burst; 0 while it shows faint, filling 0..1 over the
+ * coat's last THORN_BURST_WIND, until the thorns fly.
+ */
+export function burstFill(now: number, m: Monster): number {
+  return burstWindup(now, m);
+}
+
+/** What is left of a thorn-coat's time (1 as it comes up .. 0 as it falls), 0 when its coat is not up (land E). */
+export function coatLeft(now: number, m: Monster): number {
+  if (!thornCoat(now, m) || m.thornUntil === undefined) return 0;
+  return Math.max(0, Math.min(1, (m.thornUntil - now) / THORN_COAT));
 }
 
 /** The briar green of a thorn-coat's ring. */
@@ -415,7 +433,11 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
     }
     // land E: a sweeper's arc, a thorn-coat's ring of briars
     if (m.sweep && host.inView(m.sweep.x, m.sweep.y)) drawArc(ctx, s, t, m, sweepFill(now, m), now >= m.sweep.off, host);
-    if (m.thornUntil !== undefined && now < m.thornUntil && host.inView(m.x, m.y)) drawBriars(ctx, s, t, m, thornFill(now, m), thornCoat(now, m), host);
+    if (m.thornUntil !== undefined && now < m.thornUntil && host.inView(m.x, m.y)) {
+      const bf = burstFill(now, m);
+      if (bf >= 0) drawBurst(ctx, s, t, m, bf, host);
+      drawBriars(ctx, s, t, m, thornFill(now, m), thornCoat(now, m), host, coatLeft(now, m));
+    }
   }
   ctx.restore();
 }
@@ -1022,13 +1044,20 @@ function drawArc(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster
   wedge(1);
   ctx.stroke();
   ctx.setLineDash([]);
+  if (!S.wide) return;
+  // a wide sweep (it rears): a second, solid rim along the arc's edge, so the wider reach reads at a glance
+  ctx.strokeStyle = rgba(MARK_RIM, 0.55 + 0.35 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.06);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx * 1.08, ry * 1.08, 0, a0, a1);
+  ctx.stroke();
 }
 
 /**
  * A thorn-coat's ring of briars (land E), THORN_REACH round it: green and filling while it bristles; once its coat is
  * up, a solid ring with thorns pointing out (close blows get pricked: step outside it).
  */
-function drawBriars(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, fill: number, up: boolean, host: GroundHost) {
+function drawBriars(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, fill: number, up: boolean, host: GroundHost, left = 0) {
   const R = THORN_REACH;
   const [sx, sy] = host.toScreen(m.x, m.y);
   const rx = R * s;
@@ -1046,6 +1075,14 @@ function drawBriars(ctx: CanvasRenderingContext2D, s: number, t: number, m: Mons
   ctx.stroke();
   ctx.setLineDash([]);
   if (!up) return;
+  // the coat's time left: a pale arc just inside the ring, from the top, clockwise, emptying as the coat nears its fall
+  if (left > 0) {
+    ctx.strokeStyle = rgba('#effbd8', 0.85);
+    ctx.lineWidth = Math.max(2, s * 0.08);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx * 0.9, ry * 0.9, 0, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
+    ctx.stroke();
+  }
   // thorns standing out from the ring
   const n = 18;
   ctx.lineWidth = Math.max(1.5, s * 0.06);
@@ -1056,6 +1093,51 @@ function drawBriars(ctx: CanvasRenderingContext2D, s: number, t: number, m: Mons
     const d = Math.sin(a);
     ctx.moveTo(sx + c * rx, sy + d * ry);
     ctx.lineTo(sx + c * rx * 1.13, sy + d * ry * 1.13);
+  }
+  ctx.stroke();
+}
+
+/**
+ * A coat that will burst (land E), THORN_BURST_R round its maker: the usual warm "step out" ring, faint and dashed all
+ * through the coat; over its last second the warm fill grows from the briars out to the rim and thorns bristle on it.
+ */
+function drawBurst(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, fill: number, host: GroundHost) {
+  const R = THORN_BURST_R;
+  const [sx, sy] = host.toScreen(m.x, m.y);
+  const rx = R * s;
+  const ry = host.ry(m.x, m.y, sy, R);
+  const pulse = markPulse(t, fill);
+  ctx.fillStyle = rgba(MARK_FILL, 0.07 + 0.06 * pulse);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (fill > 0) {
+    const k = THORN_REACH / R + (1 - THORN_REACH / R) * fill;
+    ctx.fillStyle = rgba(MARK_FILL, 0.22 + 0.16 * fill);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx * k, ry * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = rgba(MARK_RIM, (fill > 0 ? 0.75 : 0.5) + 0.25 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
+  ctx.lineDashOffset = -t * s * 1.2;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (fill <= 0) return;
+  // thorns rising on the rim as it fills
+  const n = 24;
+  ctx.strokeStyle = rgba(THORN_GREEN, 0.5 + 0.5 * fill);
+  ctx.lineWidth = Math.max(1.5, s * 0.06);
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 - t * 0.3;
+    const c = Math.cos(a);
+    const d = Math.sin(a);
+    ctx.moveTo(sx + c * rx, sy + d * ry);
+    ctx.lineTo(sx + c * rx * (1 + 0.12 * fill), sy + d * ry * (1 + 0.12 * fill));
   }
   ctx.stroke();
 }
