@@ -2936,7 +2936,7 @@
   or day part made it 2 on the CI runner (v0.190.2's push failed). It now checks at least one, keeping the speed and
   charge assertions it is about.
 
-## vNEXT — Quests Q2: the Questbook
+## v0.191.0 — Quests Q2: the Questbook
 - `src/ui/questbook.ts`: the book (J, or the new Quests menu entry once goal `gear` is done): tabs Active, Available,
   Done, Journal (titles to wear, keepsakes, epilogues, places read). Cards show the "Level N-M" band, the found line and
   zones, the clue, unlocked hints and when the next one comes, glosses, done steps struck through, the current step with
