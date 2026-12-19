@@ -141,7 +141,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] R1.1a geography (v0.172.1): `game/realm/geo.ts` `realm2Geo(seed)`, no lands in it: a warped-noise continent
     (gulfs, a bay, capes, islets, clear of the frame), branching ranges, a great valley, climate (west wind, rain
     shadow, latitude and lapse rate, a deep-heat field), rivers and lakes by priority flood; `realm2map.ts --geo`.
-  - [x] R1.1b lands from the geography (vNEXT): `game/realm/lands.ts` `realm2Lands(seed)`: 56 cells grown with feature
+  - [x] R1.1b lands from the geography (v0.174.1): `game/realm/lands.ts` `realm2Lands(seed)`: 56 cells grown with feature
     costs (crests, rivers, coasts dear to cross), merged to the 13 lands by a scored search on the sketch topology
     (who borders whom and over which feature, order, sizes, families, gentle starts, §2.1), crossings on their
     features, districts in road order, pockets; `REALM2_SEED` 26 pinned by `scripts/realm2seed.ts` (the only one of

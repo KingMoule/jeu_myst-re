@@ -2345,7 +2345,7 @@
   fps 54.3-54.7 vs 53.0-56.2; +1 draw call (1037 flakes at the default zoom); no per-frame allocation.
   tests/snow.test.ts (6); wind.test.ts updated (no snow particles). Simhash unchanged (render only).
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.1b: the lands found in the geography (world-builder)
+## v0.174.1 — 2026-12-19 — Realm 2.0 R1.1b: the lands found in the geography (world-builder)
 - `src/game/realm/lands.ts` `realm2Lands(seed)` / `RealmLands` on top of R1.1a's geography (exact maths, cached per
   seed). **Cells**: 56 cells grown on the 8-tile grid from cost-farthest seeds (relaxed twice); a step costs more to
   climb or drop, to enter a river (more for a big one) or a lake, or to change biome class; the sea is never crossed.
