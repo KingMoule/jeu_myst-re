@@ -2634,7 +2634,7 @@
   generation order and under a tight byte budget; exact maths. `scripts/realm2warm.ts` prints the boot warm-up.
   Simhash unchanged.
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.5: the dev harness, the game on the organic map (gameplay-programmer)
+## v0.185.6 — 2026-12-19 — Realm 2.0 R1.5: the dev harness, the game on the organic map (gameplay-programmer)
 - `Game.world` is a `GameWorld` (worldlike.ts): `WorldLike` plus the furniture lists the game reads (nodes, spawners,
   stations, decor, warrens, camps, rings, ruins, places, outposts, croft) and a few helpers; solo's `World` implements
   it as before. The solo map's flat arrays (tiles, solid, zone, reach, nodeAt) sit behind `soloMap(w)`, which the

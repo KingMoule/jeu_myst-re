@@ -183,7 +183,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     closed) and re-opened by `weave`. 1,000 queries in 7x7 windows: same reachability as A*, cost max 1.07x, L1 p95
     ~1 ms; L2 p95 < 0.05 ms. `scripts/realm2warm.ts`. Left: server wiring (S2), a per-tick path budget (R2), lighter
     live state in the densest awake chunks (up to ~30 kB with 130 nodes and 80 spawners live).
-  - [x] R1.5 vNEXT — the dev harness: `?realm=big` (hidden, dev only) runs `Game` on the organic map at Brindlehollow.
+  - [x] R1.5 v0.185.6 — the dev harness: `?realm=big` (hidden, dev only) runs `Game` on the organic map at Brindlehollow.
     `Game.world` is a `GameWorld` (worldlike.ts: WorldLike + the furniture lists; `World` implements it; the solo map's
     flat arrays behind `soloMap`, which the solo-only passes guard with). `realm/harness.ts` `RealmGameWorld`: the
     chunks within 80 tiles of the player awake (cold ones one a tick, all at boot), their nodes, decor, hub stations
