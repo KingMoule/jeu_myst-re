@@ -2102,7 +2102,8 @@
   8+ levels behind them, nothing fit on the market: a commission for that base at combat level −3), **supplies** (a
   fighter out of the food or healing draughts the vendor does not stock and nobody sells at a fair price), **inputs**
   (a crafter's input from `craftInputWants` they hold under half of, not on the book at a fair price; the reason is the
-  best thing they can make with it), **stone** (the same for a mason's raw stone). Escort and haul are left for later.
+  best thing they can make with it). No stone kind: crags are cut with Stonewright itself, so a mason never lacks
+  stone (a rare raw-stone shortfall posts as inputs). Escort and haul are left for later.
 - Paid by the poster at fill time (a transfer, ledger-neutral, no ledger line); posted only if the poster can afford
   the 2x cap; the pay rises 10% every 20 min to 2x (computed from the posting time), the board calls a shortage once a
   need reaches +50% (one event line, a "Shortage" tag and line on the board). Every need names its hub (v1: the
@@ -2117,10 +2118,14 @@
   The needs draw from their own seeded stream (`needsRng`), so other systems' rolls are untouched (four seed-sensitive
   scenario tests broke when it shared the sim's rng). `qtyName` pluralises -ch/-sh/-x names ("Haunches").
 - UI hook: `src/ui/needsboard.ts` (section + Fill buttons), two lines in `renderContracts`.
-- Diag (24 h offline + 20 min live): 61 posted (2.5/h: gear 23, supplies 21, inputs 17, stone 0), 19 filled by
-  adventurers (0.8/h; supplies 9, inputs 6, gear 4), 19 expired, 17 withdrawn, mean time to fill 77 min, 21.8k gold
-  moved between purses. The board sits near its cap of 6: the main tuning lever if it feels slow.
-- Simhash 3445cef3 -> b8262a2b (only from the hook: with it off the branch hashes as main); catch-up time unchanged.
+- Sim critic tuning (SHIP 4/5): fill chance 0.004 -> 0.006 per need per 5 s, doubled for a notice in shortage; the
+  player's pay is capped at 1.5x the posted pay and 600g per notice (adventurers keep the 2x between themselves; the
+  board, the post line and the shortage line show the player's pay; the shortage event no longer names a sum).
+- Diag (24 h offline + 20 min live, one run): 54 posted (2.2/h: inputs 21, supplies 20, gear 13), 14 filled by
+  adventurers (0.6/h), 20 expired, 14 withdrawn, mean time to fill 62 min, 18.3k gold moved between purses. Over 4
+  seeds (24 h + 10 min each) the tuning moved the filled share of closed needs 45% -> 49%: fills are bound by who
+  carries the goods more than by the look chance. The board sits near its cap of 6.
+- Simhash 3445cef3 -> 95d8013c (only from the hook: with it off the branch hashes as main); catch-up time unchanged.
 - tests/needs.test.ts (9): posting from real state, the realm posting and filling on its own, an adventurer filling
   goods and forging a commission, the player filling goods and gear (whisper, opinion, board), pay escalation and cap
   with the shortage line, gold conservation, save round trip, old save without needs, malformed notices dropped.

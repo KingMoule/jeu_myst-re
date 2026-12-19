@@ -3,7 +3,6 @@ import { BASE, MAT, type Item } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { levelForXp, type SkillId } from '../data/skills';
-import { STONE_TIERS } from '../data/stonewright';
 import { adjustBond } from './bonds';
 import { agentKnowsRecipe, qtyName, type HandInResult } from './contracts';
 import { countMat, removeMat } from './inventory';
@@ -17,13 +16,17 @@ import type { Game } from './game';
 /**
  * Needs v1 (docs/design/population2.md §6, ticket N7): adventurers pin what they really lack on the Contract Board.
  * A need is made only from the poster's own state (an outgrown piece of gear, an empty food bag before a hunt, a
- * crafter's missing input, a mason's missing stone) and only when the market cannot cover it. The poster pays from
+ * crafter's missing input) and only when the market cannot cover it. The poster pays from
  * their own purse when it is filled: a transfer, never minted gold (no ledger line; the money supply is unchanged).
  * Other adventurers and the player fill needs; an unfilled one raises its pay 10% every 20 minutes, up to double, and
  * the board calls a shortage once one runs high. Every need names the hub where it is filled (v1: the town board).
  */
 
-export type NeedKind = 'gear' | 'supplies' | 'inputs' | 'stone';
+/**
+ * (No stone kind: crags are cut with the Stonewright skill itself, so a mason never lacks stone they could not cut;
+ * the rare raw-stone shortfall posts as inputs.)
+ */
+export type NeedKind = 'gear' | 'supplies' | 'inputs';
 
 export interface Need {
   id: number;
@@ -40,7 +43,7 @@ export interface Need {
   base?: string;
   minIlvl?: number;
   old?: number;
-  /** The real reason: the recipe output (inputs, stone), the hunting ground (supplies), the outgrown piece (gear). */
+  /** The real reason: the recipe output (inputs), the hunting ground (supplies), the outgrown piece (gear). */
   why?: string;
   /** Pay when posted (the current pay grows with time, needPay). */
   pay0: number;
@@ -80,7 +83,7 @@ export interface NeedsState {
   fills?: Partial<Record<NeedKind, number>>;
 }
 
-export const NEED_KINDS: NeedKind[] = ['gear', 'supplies', 'inputs', 'stone'];
+export const NEED_KINDS: NeedKind[] = ['gear', 'supplies', 'inputs'];
 /** Notices the board holds, and per adventurer. */
 export const NEED_CAP = 6;
 export const NEEDS_PER_AGENT = 2;
@@ -93,8 +96,11 @@ export const RAISE_CAP = 2;
 export const SHORTAGE_AT = 1.5;
 /** One online adventurer looks at what they lack about every POST_EVERY seconds of world time. */
 export const POST_EVERY = 45;
-/** Chance per open need per 5 s that an adventurer who can fill it does. */
-export const LOOK_P = 0.004;
+/** Chance per open need per 5 s that an adventurer who can fill it does (doubled for a notice in shortage). */
+export const LOOK_P = 0.006;
+/** What the player earns from one need: at most PLAYER_PAY_MUL x the posted pay, and never more than PLAYER_PAY_MAX. */
+export const PLAYER_PAY_MUL = 1.5;
+export const PLAYER_PAY_MAX = 600;
 /** Premium over the going price a poster offers for goods. */
 export const PREMIUM = 1.25;
 /** Opinion a poster gains of the player who filled their need. */
@@ -103,12 +109,11 @@ export const SIM_BOND = 2;
 export const LOG_CAP = 4;
 export const NEED_HUB = 'town';
 export const HUB_NAMES: Record<string, string> = { town: `the ${ZONES[0].name} board` };
-export const NEED_LABEL: Record<NeedKind, string> = { gear: 'Commission', supplies: 'Supplies', inputs: 'Inputs', stone: 'Stone' };
+export const NEED_LABEL: Record<NeedKind, string> = { gear: 'Commission', supplies: 'Supplies', inputs: 'Inputs' };
 const SHORT_COLOR = '#ffad5a';
 
 const FOODS = ['food_minnow', 'food_trout', 'food_pike', 'food_glow'];
 const HEAL_POTIONS = ['pot_heal_1', 'pot_heal_2', 'pot_heal_3', 'pot_heal_4'];
-const STONE_RAW = new Map(STONE_TIERS.map((t) => [t.raw, t.block]));
 const GEAR_SLOTS = ['weapon', 'offhand', 'head', 'chest', 'legs', 'hands', 'feet'] as const;
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s] ?? 0);
 
@@ -158,6 +163,11 @@ export function needPay(n: Need, now: number): number {
   return Math.round(n.pay0 * needMul(n, now));
 }
 
+/** What the player is paid (and the poster pays them): the rising pay, capped (adventurers keep the full 2x). */
+export function playerPay(n: Need, now: number): number {
+  return Math.min(needPay(n, now), Math.round(n.pay0 * PLAYER_PAY_MUL), PLAYER_PAY_MAX);
+}
+
 export function needTitle(n: Need): string {
   if (n.kind === 'gear') return `${BASE[n.base!]?.name ?? 'Gear'}, item level ${n.minIlvl}+`;
   return qtyName(n.mat!, n.qty!);
@@ -203,7 +213,7 @@ function suppliesNeed(g: Game, a: AgentState): Need | null {
   return goods(g, a, 'supplies', id, id === food ? 6 : 3, zoneFor(cl));
 }
 
-/** A crafter's input (a mason's stone) they hold too little of and nobody sells at a fair price. */
+/** A crafter's input (a mason's stone too) they hold too little of and nobody sells at a fair price. */
 function inputsNeed(g: Game, r: RNG, a: AgentState, open: Need[]): Need | null {
   const want: Record<string, number> = {};
   craftInputWants(a, g.s.market, g.now, undefined, want, {}, {});
@@ -226,7 +236,7 @@ function inputsNeed(g: Game, r: RNG, a: AgentState, open: Need[]): Need | null {
   if (!rc) return null;
   const why = rc.outMat ? MAT[rc.outMat.id].name : rc.name;
   const qty = Math.max(2, Math.min(12, want[best] - (a.bag[best] ?? 0)));
-  return goods(g, a, STONE_RAW.has(best) ? 'stone' : 'inputs', best, qty, why);
+  return goods(g, a, 'inputs', best, qty, why);
 }
 
 /** A fighter whose piece has fallen 8+ levels behind them, with nothing fit for sale: a commission for a new one. */
@@ -278,15 +288,13 @@ export function postNeed(g: Game, n: Need, announce: boolean, r: RNG = needsRng(
 }
 
 function postLine(g: Game, n: Need): string {
-  const pay = `${needPay(n, g.now)}g`;
+  const pay = `${playerPay(n, g.now)}g`;
   const at = hubName(n.hub);
   switch (n.kind) {
     case 'gear':
       return `My ${n.why} has fallen behind me. Paying ${pay} for a ${needTitle(n)}, notice is up at ${at}.`;
     case 'supplies':
       return `Out of ${MAT[n.mat!].name} before I head back to ${n.why}. ${pay} for ${needTitle(n)} at ${at}.`;
-    case 'stone':
-      return `Need ${needTitle(n)} to dress into ${n.why}. ${pay} on my notice at ${at}.`;
     default:
       return `Short of ${MAT[n.mat!].name} for my ${n.why}. Paying ${pay} for ${needTitle(n)} at ${at}.`;
   }
@@ -309,7 +317,7 @@ function remove(N: NeedsState, id: number): Need | null {
 /** Move the pay from the poster to whoever filled it; null (and the notice comes down) if the poster cannot pay. */
 function payOut(g: Game, n: Need, poster: AgentState, to: string): number | null {
   const N = ensureNeeds(g.s);
-  const gold = needPay(n, g.now);
+  const gold = to === 'player' ? playerPay(n, g.now) : needPay(n, g.now);
   if (!(poster.gold >= gold)) {
     remove(N, n.id);
     N.gone++;
@@ -454,8 +462,6 @@ export function thanksLine(g: Game, a: AgentState, n: Need, item?: Item, worn = 
         : `Thank you, ${p}. I'll trade the ${item?.name ?? 'piece'} on, but it covers my repairs for a while.`;
     case 'supplies':
       return `${p}, you're a lifesaver. ${n.qty} ${MAT[n.mat!].name} means I can head back to ${n.why} tonight, level ${lv(a, 'combat')} and hungry for more.`;
-    case 'stone':
-      return `Good stone, ${p}. It goes straight onto the bench to be dressed into ${n.why}.`;
     default:
       return `Thank you, ${p}! That ${MAT[n.mat!].name} gets my ${n.why} going again.`;
   }
@@ -485,13 +491,13 @@ export function needsTick(g: Game, dt: number, announce: boolean, r: RNG = needs
     if (!n.short && needMul(n, now) >= SHORTAGE_AT) {
       n.short = true;
       changed = true;
-      if (announce) g.say('', `Shortage at ${hubName(n.hub)}: ${n.name}'s notice for ${needTitle(n)} now pays ${needPay(n, now)}g.`, 'event', SHORT_COLOR);
+      if (announce) g.say('', `Shortage at ${hubName(n.hub)}: nobody has answered ${n.name}'s notice for ${needTitle(n)}, and the pay is up by half.`, 'event', SHORT_COLOR);
     }
   }
-  const p = Math.min(1, (LOOK_P * dt) / 5);
+  const p = (LOOK_P * dt) / 5;
   for (let i = N.open.length - 1; i >= 0; i--) {
     const n = N.open[i];
-    if (n && r.chance(p) && agentFill(g, r, n, announce)) changed = true;
+    if (n && r.chance(Math.min(1, n.short ? p * 2 : p)) && agentFill(g, r, n, announce)) changed = true;
   }
   for (let k = dt / POST_EVERY; k > 0; k--) {
     if (N.open.length >= NEED_CAP || !(k >= 1 || r.chance(k))) continue;

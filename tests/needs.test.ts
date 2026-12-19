@@ -17,6 +17,7 @@ import {
   needsDigest,
   needsTick,
   playerFill,
+  playerPay,
   postNeed,
   type Need,
 } from '../src/game/needs';
@@ -148,7 +149,8 @@ describe('Needs v1 (N7)', () => {
     const n = postSupplies(g, a);
     expect(playerFill(g, n.id)).toBe('missing');
     addMat(g.p.inv, 'pot_heal_2', 3);
-    const pay = needPay(n, g.now);
+    const pay = playerPay(n, g.now);
+    expect(pay).toBe(Math.min(n.pay0, 600));
     const gp = g.p.gold;
     const ga = a.gold;
     const op = affinity(a, 'player');
@@ -195,6 +197,11 @@ describe('Needs v1 (N7)', () => {
     expect(needPay(n, t0 + 5 * RAISE_EVERY)).toBe(Math.round(n.pay0 * 1.5));
     expect(needPay(n, t0 + 10 * RAISE_EVERY)).toBe(Math.round(n.pay0 * RAISE_CAP));
     expect(needPay(n, t0 + 11 * RAISE_EVERY)).toBe(Math.round(n.pay0 * RAISE_CAP));
+    // the player's pay stops at 1.5x and at 600g; adventurers keep the full 2x
+    expect(playerPay(n, t0 + 10 * RAISE_EVERY)).toBe(Math.min(Math.round(n.pay0 * 1.5), 600));
+    const big = { ...n, pay0: 900 };
+    expect(needPay(big, t0 + 10 * RAISE_EVERY)).toBe(1800);
+    expect(playerPay(big, t0 + 10 * RAISE_EVERY)).toBe(600);
     // no shortage yet; then 100 minutes on, the board calls one (once)
     for (const x of g.s.agents) if (x !== a) x.online = false;
     needsTick(g, 5, true, new RNG(3));
