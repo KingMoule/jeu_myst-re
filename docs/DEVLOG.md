@@ -2693,7 +2693,7 @@
   of start districts; the elites sit in the deepest districts, 500+ tiles away); rolled elites are dense in big mode
   (one spawn in 25, dozens within 40 tiles); an art and UI pass on the pin, chips and plates.
 
-## vNEXT — 2026-12-19 — Realm 2.0: the R1 gate content (world-builder subagent)
+## v0.185.9 — 2026-12-19 — Realm 2.0: the R1 gate content (world-builder subagent)
 - Signature monsters by the roads (`content.ts` step 13): a land's signature also lives where its band fits a
   district's by 2+ levels (`signatureFits`), at a share of 0.2 where the district opens below its band
   (`SIGNATURE_EDGE_SHARE`; 0.3 as before elsewhere), its level clamped into both. A's ram (4-12) now grazes A1 (3-6)

@@ -202,7 +202,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     at 39 tiles. Gate still needs (content, world-builder): signature monsters and a regional elite ON the road (rams
     are 177 tiles off it, stags 136, the elites 500+); fewer rolled elites in big mode (one spawn in 25 = dozens in 40
     tiles); a pin and marks pass by the UI/UX designer.
-  - [x] gate content vNEXT (world-builder) — `content.ts`: a signature monster also lives where its band fits a
+  - [x] gate content v0.185.9 (world-builder) — `content.ts`: a signature monster also lives where its band fits a
     district's by 2+ levels (share 0.2 where the district opens below its band, level clamped into both), so A's ram
     grazes the A1 district by the Brindle Bridge (13 tiles from the walker) and E's stag the E1 road into Hollin Cross
     (2.5 tiles); start districts (1-4) and hub squares stay clean. Regional elites anchor 26-34 tiles off a main road
