@@ -2264,7 +2264,7 @@
 - tests/phonehud.test.ts (8). Simhash unchanged (UI and render only).
 
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.1: the macro plan, an organic world (world-builder)
+## v0.172.1 — 2026-12-19 — Realm 2.0 R1.1: the macro plan, an organic world (world-builder)
 - `src/data/realm2.ts`: the map2 sketch as data (a coarse guide of where lands sit), 13 regions with `seal` (C woven at
   launch: seven lands; F I K J L open in that order, M sealed), relief guides per land, district sub-bands in road
   order, 12 hubs with services and 2-3 residents, 7 pockets, 21 crossings (a second C-E road, the Strand Path, so the
@@ -2280,7 +2280,7 @@
 - `tests/realm2plan.test.ts` (22): the map2 "done" column plus geography checks (borders off the sketch grid, coast,
   rivers downhill, lakes, biomes) and a golden hash; `scripts/realm2map.ts` draws the plan to a PNG. Simhash unchanged.
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.1a: the geography alone (world-builder)
+## v0.172.1 — 2026-12-19 — Realm 2.0 R1.1a: the geography alone (world-builder)
 - The R1.1 plan above read as a designed grid (lands drove the ground). R1.1 restarts geography first: the ground for
   the whole map, then lands found in it (R1.1b), then the plan API on top (R1.1c). `plan.ts` is untouched for now.
 - `src/game/realm/geo.ts` `realm2Geo(seed)` / `RealmGeo`, on an 8-tile grid with tile-level detail, exact maths:

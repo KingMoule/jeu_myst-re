@@ -138,7 +138,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   hierarchical pathfinding, chunk loading in the client (3D and 2D), the world map for a big world. Solo unchanged.
   R1.1 is rebuilt geography first (owner direction 2026-12-19: a real world; the land-first plan of realm2/r11-base
   read as a designed grid), in three passes:
-  - [x] R1.1a geography (vNEXT): `game/realm/geo.ts` `realm2Geo(seed)`, no lands in it: a warped-noise continent
+  - [x] R1.1a geography (v0.172.1): `game/realm/geo.ts` `realm2Geo(seed)`, no lands in it: a warped-noise continent
     (gulfs, a bay, capes, islets, clear of the frame), branching ranges, a great valley, climate (west wind, rain
     shadow, latitude and lapse rate, a deep-heat field), rivers and lakes by priority flood; `realm2map.ts --geo`.
   - [ ] R1.1b lands from the geography: cells grown with feature costs (crests, rivers, coasts dear to cross), merged
