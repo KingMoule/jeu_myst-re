@@ -2321,7 +2321,7 @@
   Simhash unaffected (UI only; nothing in the sim reads `intros`). Shots: desktop and phone, the Yard and Croft
   cards, the Factor's first-open line, a hovered/tapped place with its minimap ping; no page errors.
 
-## vNEXT — 2026-12-19 — Polish: Stillwhite snowfall, see-through trees sway (technical-artist subagent)
+## v0.174.0 — 2026-12-19 — Polish: Stillwhite snowfall, see-through trees sway (technical-artist subagent)
 - The Stillwhite's snow is now a sheet like the drizzle: `weather.ts` `snowFalls` (the Stillwhite at any season index,
   never below ground; tested equal to the frost's rule and to the season's muffled ambience in `audio/ambience.ts`),
   `snowDrift`/`snowDriftStep` (the whole snowfall drifts downwind with `gustOf(windAt)`, folded into its box),
