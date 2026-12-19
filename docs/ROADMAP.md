@@ -332,8 +332,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   their anchor; shrink or hide names wider than a small roof at the furthest zoom-out; shot the outpost stations.
 - [x] Labels 3 (v0.156.1): the Contract Board model looks faded in 3D (the Workbench's fade in front of it?); maybe fade far-zoom
   labels by distance from the player instead of shrinking them.
-- [ ] Labels 4: fade far-zoom labels by distance from the player; the "fade only if it hides the feet" rule for trees
-  and walls.
+- [x] v0.167.0 — Labels 4: zoomed out, names, tags and bars far from the player fade away (party, target, hovered units
+  and named foes stay; eased, faded ones cost nothing); trees and palisades turn see-through only while they hide the
+  feet of the player or their target (both views), houses also over the target's feet (3D). Town and delve walls (terrain
+  blocks, 0.7 and 0.55 tiles tall) never cover the feet past the 0.3-tile rule, so they stay as they are.
 - [x] v0.140.1 — Character panel: worn gear shows its name in its rarity colour; empty slots dashed and dimmer.
 - [x] v0.41.0 — 3D view: voxel models from sprites, height terrain, glossy water, 3D houses, soft shadows, occluder
   fade, ground-mark layer, dungeon torch, adaptive quality; classic 2D as a setting/fallback.
@@ -482,11 +484,19 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   distance), boss slams boom where they land, crowds murmur, nearby adventurers have footsteps and speak in muffled
   syllables when they really chat, a plucked lute plays original folk phrases by the town hearth at night. Fix: the
   Sound toggle now also silences sounds already playing.
-- [ ] Sound 5: weather layers (rain on roofs in town, wind gusts that follow the clouds); market-day hubbub at the
-  Trading Post; distant battle noise near contested camps; humming or a lute at the croft hearth; an optional music
-  setting apart from ambience; stop idle layers' oscillators after a while at gain 0; skip the hearing scan while
-  sound is off. Levels of Sound 4 were tuned by numbers only: a listen in a local session, the boss rumble is mostly
-  under 100 Hz (laptop speakers), the lute is faint from the town square.
+- [x] v0.167.0 — Sound 5 (sound-designer): the Greyrun's drizzle on the roofs inside the walls (softer in the wilds) and
+  drops from the eaves; the wind rising in the same gusts the trees and banners show (`windAt`; there are no clouds
+  yet), the land's bed swelling with them; the Trading Post bustling as much as it really trades (its last 10 min of
+  fills, more on a festival day) with calls, knocks and a clink per real fill; a camp crew's or a raid's fight heard
+  from afar; a hearth's fire crackling (the town's, the croft cottage's); tonight's croft guest humming or playing
+  the lute; a "Music" setting (lute, songs, zone figures) apart from the ambience. Perf: silent layers are taken down
+  after 20 s (the bed too), the hearing scan is skipped while nothing can be heard, the context is suspended in a
+  hidden tab, small sounds share one noise buffer, the bed's params are only sent when they move. Boss growl at
+  190 Hz for small speakers; the lute carries further (22 tiles). Fix: the drizzle patter only played in the realm's
+  first Greyrun (absolute season index).
+- [ ] Sound 6: a listen in a local session (all Sound 4-5 levels were set by numbers); cloud shadows drifting over the
+  ground (technical artist) so the wind gusts can follow them; rain on the 3D view (streaks, darker light) to match
+  the drizzle heard; a guest's song could pick up the town's favourite phrase; footfall echo under the Hollow Stair.
 
 
 

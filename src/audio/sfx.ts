@@ -107,6 +107,25 @@ export class Sfx {
     return { ctx: this.ctx, master: this.master };
   }
 
+  private sleepTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * A hidden tab: once the voices have faded (the ambience and the realm fade out on their own), the context is
+   * suspended so the audio thread rests; it resumes when the tab is shown again (a later gesture resumes it too).
+   */
+  setHidden(hidden: boolean) {
+    const c = this.ctx;
+    if (!c) return;
+    if (this.sleepTimer) clearTimeout(this.sleepTimer);
+    this.sleepTimer = null;
+    if (hidden)
+      this.sleepTimer = setTimeout(() => {
+        this.sleepTimer = null;
+        if (this.ctx?.state === 'running') void this.ctx.suspend().catch(() => {});
+      }, 1500);
+    else if (c.state === 'suspended') void c.resume().catch(() => {});
+  }
+
   setVolume(v: number) {
     const vol = Math.max(0, Math.min(1, v));
     if (vol === this.volume) return;

@@ -10,7 +10,8 @@ import type { AgentState } from '../game/state';
 import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinSearched, untilNextDay } from '../game/ruins';
-import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, treeSprite } from './sprites';
+import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
+import { barFade, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
 import { drawGatheringGround } from './gathering';
@@ -244,6 +245,22 @@ const PART_NEAR = 9;
 /** Tiles around the cursor that pick a signpost (its board stands a little above its own tile). */
 /** Side of the name-tag atlas canvas, in pixels. */
 const ATLAS = 1024;
+/**
+ * A queued name label. `far`: how visible its distance from the player leaves it (seethrough labelFade); always 1 for
+ * the player, their party, their target, hovered units, bosses, elites, camp leaders and whoever fights the player.
+ */
+interface Label {
+  sx: number;
+  sy: number;
+  text: string;
+  color: string;
+  sub?: string;
+  key: string;
+  prio: number;
+  far: number;
+  glyph?: { t: string; c: string };
+}
+
 /** A pre-drawn text on the label atlas: its rectangle there and its baseline's offset from the top. */
 interface AtlasText {
   x: number;
@@ -542,10 +559,22 @@ export class Renderer implements Host3D {
   private t = 0;
   private eliteTint = new WeakMap<HTMLCanvasElement, { key: string; c: HTMLCanvasElement }>();
   hover: { wx: number; wy: number } | null = null;
-  private labels: { sx: number; sy: number; text: string; color: string; sub?: string; key: string; prio: number; d: number; glyph?: { t: string; c: string } }[] = [];
+  /** This frame's queued name labels (objects reused from `labelPool`: no allocation per label per frame). */
+  private labels: Label[] = [];
+  private labelPool: Label[] = [];
   /** Screen boxes (x0, y0, x1, y1) of badges drawn this frame before the names: names keep clear of them. */
   private badgeRoom: number[] = [];
+  /** Scratch for flushLabels: the boxes placed so far, and the keys seen this frame. */
+  private placed: number[] = [];
+  private seenKeys = new Set<string>();
   private labelAlpha = new Map<string, number>();
+  /** How zoomed out the view is for the far-label fade (seethrough zoomOut), eased so a wheel step never pops a label. */
+  private farZo = 0;
+  /** Feet that trees and walls must not hide this frame (x, y of the soles): the player's, then their target's. */
+  private feet = [0, 0, 0, 0];
+  private feetN = 0;
+  /** Trees and walls being seen through (by tile), with their eased opacity; absent: opaque. */
+  private seeA = new Map<number, number>();
   private lowHp = 0;
   minimap: HTMLCanvasElement;
   private minimapBase: HTMLCanvasElement;
@@ -1264,6 +1293,7 @@ export class Renderer implements Host3D {
     this.t += dt;
     this.flap += dt * (1.2 + 2.6 * windAt(this.t));
     this.frameDt = dt;
+    this.farZo += (zoomOut(this.zoom) - this.farZo) * Math.min(1, dt * 6);
     this.syncWorld();
     this.binDecor();
     const cw = this.canvas.width;
@@ -1498,6 +1528,7 @@ export class Renderer implements Host3D {
     else if (!three) drawGatheringGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
     this.labels.length = 0;
     this.badgeRoom.length = 0;
+    this.footing();
     for (const d of list) d.f();
     if (!three && day && day.night > 0.01) {
       this.nightTint(day, cw, ch);
@@ -1917,7 +1948,7 @@ export class Renderer implements Host3D {
         const spr = caravanSprite(frame, flip);
         this.drawSprite(spr, cv.x, cv.y + 0.05, CARAVAN_SCALE, 1, this.three && hit ? FLASH : undefined);
         const top = cv.y - (spr.height * CARAVAN_SCALE) / TS - 0.25;
-        this.hpBar(cv.x, top, cv.hp / cv.maxHp, 1.8, CARAVAN_COLOR);
+        this.hpBar(cv.x, top, cv.hp / cv.maxHp, 1.8, CARAVAN_COLOR, true);
         this.nameTag(cv.x, top - 0.15, CARAVAN_NAME, CARAVAN_COLOR, caravanLabel(this.g, cv), 'caravan', -950);
       },
     });
@@ -1948,21 +1979,29 @@ export class Renderer implements Host3D {
     ctx.fill();
   }
 
+  /**
+   * A tree or a wall standing with its bottom centre at (cx, by) for tile (x, y): see-through while it hides the feet
+   * of the player or their target (seeThrough), never just for standing in front of them.
+   */
+  private drawTall(spr: HTMLCanvasElement, x: number, y: number, cx: number, by: number, scale = 1, vox?: VoxelOpts) {
+    this.drawSprite(spr, cx, by, scale, this.seeThrough(y * 65536 + x, spr, cx, by, scale, by - 0.05), undefined, vox);
+  }
+
   private drawDecor(kind: string, x: number, y: number, v = 0) {
     const cx = x + 0.5;
     const by = y + 1;
     switch (kind) {
       case 'tree':
         this.shadow(cx, by - 0.1, 1.4);
-        return this.drawSprite(treeSprite('oak', '#3a7a2e', '#5a3a22'), cx, by, 1, 1, undefined, SWAY_TREE);
+        return this.drawTall(treeSprite('oak', '#3a7a2e', '#5a3a22'), x, y, cx, by, 1, SWAY_TREE);
       case 'pine':
         this.shadow(cx, by - 0.1, 1.2);
-        return this.drawSprite(treeSprite('pine', '#2a5e30', '#4a3020'), cx, by, 1, 1, undefined, SWAY_PINE);
+        return this.drawTall(treeSprite('pine', '#2a5e30', '#4a3020'), x, y, cx, by, 1, SWAY_PINE);
       case 'snowpine':
         this.shadow(cx, by - 0.1, 1.2);
-        return this.drawSprite(treeSprite('snowpine', '#3a6a5a', '#4a3020'), cx, by, 1, 1, undefined, SWAY_PINE);
+        return this.drawTall(treeSprite('snowpine', '#3a6a5a', '#4a3020'), x, y, cx, by, 1, SWAY_PINE);
       case 'deadtree':
-        return this.drawSprite(treeSprite('dead', '#000', '#4a3a2a'), cx, by);
+        return this.drawTall(treeSprite('dead', '#000', '#4a3a2a'), x, y, cx, by);
       case 'rock':
         return this.drawSprite(rockSprite('#6a625c', '#6a625c', false), cx, by);
       case 'bush':
@@ -2032,7 +2071,7 @@ export class Renderer implements Host3D {
         const b = v - stone;
         const side = b >= STAKE_SIDE && b < STAKE_SIDE * 2;
         if (side && this.three) this.three.turned(stakeSprite(b - STAKE_SIDE + stone), cx, y + 0.5, 0, Math.PI / 2, 1, 1, undefined, STAKE_VOX);
-        else this.drawSprite(stakeSprite(v), cx, y + 0.5, 1, 1, undefined, STAKE_VOX);
+        else this.drawTall(stakeSprite(v), x, y, cx, y + 0.5, 1, STAKE_VOX);
         // the beam over the gate rests on the two gateposts
         if (b === STAKE_POST_L) this.drawSprite(lintelSprite(!!stone), x + 2.5, y + 0.5, 1, 1, undefined, STAKE_VOX);
         return;
@@ -2230,7 +2269,7 @@ export class Renderer implements Host3D {
       else {
         // 3D: the crown keeps the sky off the ground around the trunk (felled trees take their shade with them)
         this.groundShade(cx, by - 0.05, TREE_SHADE);
-        this.drawSprite(treeSprite(kind, leaf, trunk), cx, by, 1.15, 1, undefined, kind === 'oak' ? SWAY_TREE : SWAY_PINE);
+        this.drawTall(treeSprite(kind, leaf, trunk), n.x, n.y, cx, by, 1.15, kind === 'oak' ? SWAY_TREE : SWAY_PINE);
       }
     } else if (n.def.skill === 'herbalism') {
       const [shape, leaf, flower] = HERB_LOOK[n.def.id] ?? HERB_LOOK.herb_dawnpetal;
@@ -2317,13 +2356,83 @@ export class Renderer implements Host3D {
   /** Queue a name label; `flushLabels` places them by priority so busy spots stay readable. */
   private nameTag(x: number, y: number, text: string, color: string, sub?: string, key = text, prio = 0, glyph?: { t: string; c: string }) {
     if (this.zoom < 1.6) return;
-    const [sx, sy] = this.worldToScreen(x, y);
     const p = this.g.p;
     const d = Math.hypot(x - p.x, y - p.y);
-    const h = this.hover;
     // hovered things jump the queue, then nearer ones
-    const hov = h && Math.hypot(x - h.wx, y + 1 - h.wy) < 1.2 ? -400 : 0;
-    this.labels.push({ sx, sy, text, color, sub, key, prio: prio + hov + d, d, glyph });
+    const hov = this.hoveredTag(x, y) ? -400 : 0;
+    // the player, their party, their target, hovered units and named foes never recede; others fade with distance
+    const far = prio + hov < -100 ? 1 : labelFade(d, this.farZo);
+    // far away and already faded out: no label work at all
+    if (far < 0.03 && !this.labelAlpha.has(key)) return;
+    const [sx, sy] = this.worldToScreen(x, y);
+    let l = this.labelPool[this.labels.length];
+    if (!l) this.labelPool.push((l = { sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1 }));
+    l.sx = sx;
+    l.sy = sy;
+    l.text = text;
+    l.color = color;
+    l.sub = sub;
+    l.key = key;
+    l.prio = prio + hov + d;
+    l.far = far;
+    l.glyph = glyph;
+    this.labels.push(l);
+  }
+
+  /** Is the cursor over the unit whose name tag would stand at (x, y)? */
+  private hoveredTag(x: number, y: number): boolean {
+    const h = this.hover;
+    return !!h && Math.hypot(x - h.wx, y + 1 - h.wy) < 1.2;
+  }
+
+  /** Would a unit's name tag at (x, y) show at all (always when `keep`)? Lets callers skip building its text. */
+  private tagShows(x: number, y: number, keep: boolean): boolean {
+    if (this.zoom < 1.6) return false;
+    if (keep || this.farZo <= 0) return true;
+    const p = this.g.p;
+    return labelFade(Math.hypot(x - p.x, y - p.y), this.farZo) >= 0.03 || this.hoveredTag(x, y);
+  }
+
+  /** The feet trees and walls must not hide this frame: the player's, and their target's while they fight it. */
+  private footing() {
+    const g = this.g;
+    const f = this.feet;
+    f[0] = g.p.x;
+    f[1] = g.p.y + 0.05;
+    this.feetN = 1;
+    const a = g.action;
+    if (a?.type === 'attack' && !a.monster.dead) {
+      f[2] = a.monster.x;
+      f[3] = a.monster.y + 0.05;
+      this.feetN = 2;
+    }
+    if (this.seeA.size > 64) this.seeA.clear();
+    // (3D) houses turn see-through over the target's feet too, not only the player's
+    this.three?.alsoSee(this.feetN > 1, f[2], f[3]);
+  }
+
+  /**
+   * The opacity of a tree or a wall (sprite `spr` with its bottom centre at (cx, by), drawn `scale` times, sorted at
+   * depth `back`; `key` its tile) this frame: see-through only while it hides the feet of the player or their target,
+   * eased in and out. Cheap when nothing is near: a box test per foot, the pixels only over the feet.
+   */
+  private seeThrough(key: number, spr: HTMLCanvasElement, cx: number, by: number, scale: number, back: number): number {
+    let hid = false;
+    const f = this.feet;
+    const k = TS / scale;
+    for (let i = 0; i < this.feetN && !hid; i++) {
+      const fx = f[i * 2];
+      const fy = f[i * 2 + 1];
+      if (fy >= back || fy <= by - spr.height / k || Math.abs(fx - cx) > spr.width / (2 * k) + 0.15) continue;
+      const px = spritePixels(spr)?.data;
+      hid = !!px && hidesFeet(px, spr.width, spr.height, cx, by, scale, back, fx, fy);
+    }
+    const cur = this.seeA.size ? this.seeA.get(key) : undefined;
+    if (cur === undefined && !hid) return 1;
+    const a = easeSee(cur ?? 1, hid, this.frameDt);
+    if (a >= 1) this.seeA.delete(key);
+    else this.seeA.set(key, a);
+    return a;
   }
 
   /** Draw queued labels: most important first, skipping any that would overlap one already placed; fades smoothly. */
@@ -2615,15 +2724,21 @@ export class Renderer implements Host3D {
       this.resetAtlas();
     }
     // badges (a camp's name) were drawn first: names that would cover one step aside, unless hovered or pinned
-    const placed: number[] = this.badgeRoom.slice();
+    const placed = this.placed;
+    placed.length = 0;
+    for (const b of this.badgeRoom) placed.push(b);
     const room = placed.length;
-    const seen = new Set<string>();
+    const seen = this.seenKeys;
+    seen.clear();
     const k = Math.min(1, dt * 8);
     ctx.save();
     ctx.textAlign = 'center';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(0,0,0,0.75)';
     for (const l of L) {
+      const prev = this.labelAlpha.get(l.key) ?? 0;
+      // faded out by its distance: no room taken, nothing drawn, and forgotten (nameTag skips it until it comes near)
+      if (l.far < 0.03 && prev < 0.03) continue;
       seen.add(l.key);
       // a role glyph (party members) sits just left of the name, in its own colour
       const gw = l.glyph ? this.textW(ctx, big, l.glyph.t + ' ') : 0;
@@ -2646,12 +2761,10 @@ export class Renderer implements Host3D {
       // the player's own tag and pinned ones always show
       if (l.prio < -900) free = true;
       if (free) placed.push(x0, y0, x1, y1);
-      const prev = this.labelAlpha.get(l.key) ?? 0;
-      const a = prev + ((free ? 1 : 0) - prev) * k;
-      this.labelAlpha.set(l.key, a);
-      // distant labels recede a little
-      const far = l.prio < -100 ? 1 : Math.max(0.5, Math.min(1, 1 - (l.d - 9) / 10));
-      const alpha = a * far;
+      // eased toward shown (free) times what its distance leaves of it: overlaps, distance, zoom steps and hover
+      // changes never pop a name in or out
+      const alpha = prev + ((free ? Math.max(0, l.far) : 0) - prev) * k;
+      this.labelAlpha.set(l.key, alpha);
       if (alpha < 0.03) continue;
       ctx.globalAlpha = alpha;
       const tx = l.sx + gw / 2;
@@ -2671,14 +2784,24 @@ export class Renderer implements Host3D {
     L.length = 0;
   }
 
-  private hpBar(x: number, y: number, pct: number, w = 0.9, color = '#d33') {
+  /** A bar over a unit at (x, y); zoomed out, far ones fade like the names unless `keep` (see nameTag). */
+  private hpBar(x: number, y: number, pct: number, w = 0.9, color = '#d33', keep = false) {
+    let f = 1;
+    if (!keep && this.farZo > 0) {
+      const p = this.g.p;
+      f = barFade(Math.hypot(x - p.x, y - p.y), this.farZo);
+      if (f < 0.03) return;
+    }
     const [sx, sy] = this.worldToScreen(x, y);
     const s = this.scale;
     const ctx = this.ctx;
+    const ga = ctx.globalAlpha;
+    if (f < 1) ctx.globalAlpha = ga * f;
     ctx.fillStyle = 'rgba(0,0,0,0.7)';
     ctx.fillRect(sx - (s * w) / 2 - 1, sy - 1, s * w + 2, 5);
     ctx.fillStyle = color;
     ctx.fillRect(sx - (s * w) / 2, sy, s * w * Math.max(0, pct), 3);
+    if (f < 1) ctx.globalAlpha = ga;
   }
 
   private tipOff = { x: 0, y: 0 };
@@ -2866,7 +2989,7 @@ export class Renderer implements Host3D {
     const a = g.action;
     if (a && (a.type === 'gather' || a.type === 'craft') && !g.path.length) {
       const need = a.type === 'gather' ? g.playerGatherTime(a.node) : a.recipe.time;
-      this.hpBar(p.x, p.y + 0.15, a.timer / need, 0.8, '#e8c860');
+      this.hpBar(p.x, p.y + 0.15, a.timer / need, 0.8, '#e8c860', true);
     }
   }
 
@@ -2930,7 +3053,7 @@ export class Renderer implements Host3D {
     if (!al && ah < 0.7) this.lantern(a.x, a.y, face, hash01(a.id + 'l') * 10, twoHanded(aHeld));
     if (this.three && !al) this.three.wade(a.x, a.y, moving, ah);
     if (this.three && !al && Math.abs(a.x - this.g.p.x) < PART_NEAR && Math.abs(a.y - this.g.p.y) < PART_NEAR) this.three.parting(a.x, a.y);
-    if (g.s.settings.showNames) {
+    if (g.s.settings.showNames && this.tagShows(a.x, a.y - 1.25, !!pc)) {
       const lvl = g.sim.combatLevel(a);
       const gt = g.sim.guilds.guildOf(a.id)?.tag;
       let at: string | null = null;
@@ -2941,7 +3064,7 @@ export class Renderer implements Host3D {
       this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? '#9fd8ff', trip ?? (this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc ? -150 : 0, rg);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
-    if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4');
+    if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, a.y - 1.25)));
   }
 
   /** A camper settled by a road camp's fire: sitting up, or asleep under a blanket with their feet to the fire. */
@@ -2970,7 +3093,7 @@ export class Renderer implements Host3D {
       }
     }
     const maxHp = g.sim.stats(a).maxHp;
-    if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - (lie ? 0.48 : 0.86), a.hp / maxHp, 0.7, '#4c4');
+    if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - (lie ? 0.48 : 0.86), a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, a.y - 1.0)));
   }
 
   private drawMonster(m: Monster) {
@@ -3080,7 +3203,7 @@ export class Renderer implements Host3D {
     }
     if (m.worldBoss) {
       const wtop = m.y - (spr.height * m.size) / TS - 0.05;
-      this.hpBar(m.x, wtop, m.hp / m.maxHp, 2.2, m.accent);
+      this.hpBar(m.x, wtop, m.hp / m.maxHp, 2.2, m.accent, true);
       this.nameTag(m.x, wtop - 0.15, m.name, '#ffb347', `World boss · Lv ${m.level}`, 'm' + m.id, -950);
       return;
     }
@@ -3088,18 +3211,18 @@ export class Renderer implements Host3D {
     const held = crouch >= 0 && m.hurl ? boulderAt(this.g.now, m) : null;
     const top = m.y - (m.size * 0.95 + 0.1) - jump - (held ? Math.max(0, held.lift + held.scale * 0.875 - m.size * 0.95) : 0);
     if (m.elite) {
-      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ELITE_COLOR);
-      if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff');
+      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ELITE_COLOR, true);
+      if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff', true);
       const mods = m.elite.mods.map((id) => ELITE_MOD[id].label).join(' · ');
       this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ELITE_COLOR, `Lv ${m.level} ${mods}`, 'm' + m.id, -200 + this.targetPrio(m));
       return;
     }
     if (m.leader) {
-      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, '#ffb35a');
+      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, '#ffb35a', true);
       this.nameTag(m.x, top - 0.15, m.name, '#ffb35a', `Camp leader · Lv ${m.level}`, 'm' + m.id, -150 + this.targetPrio(m));
       return;
     }
-    if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33');
+    if (m.hp < m.maxHp || m.boss || m.target === 'player') this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, m.boss ? '#ff4fd8' : '#d33', m.boss || (this.farZo > 0 && (this.targetPrio(m) < 0 || this.hoveredTag(m.x, top - 0.15))));
     const pl = this.g.level('combat');
     const col = m.boss ? '#ff7fe5' : m.level > pl + 5 ? '#ff5050' : m.level > pl + 2 ? '#ffa040' : m.level < pl - 8 ? '#9a9a9a' : '#f0f0f0';
     // a plain monster is named when it matters: close by, after you, hurt, or with the view zoomed right in (a herd

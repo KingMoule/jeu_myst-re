@@ -2129,3 +2129,35 @@
 - tests/needs.test.ts (9): posting from real state, the realm posting and filling on its own, an adventurer filling
   goods and forging a commission, the player filling goods and gear (whisper, opinion, board), pay escalation and cap
   with the shortage line, gold conservation, save round trip, old save without needs, malformed notices dropped.
+
+
+## v0.167.0 — 2026-12-19 — Polish: Sound 5, weather, market, far fights, the croft's song (sound-designer subagent)
+- New `src/audio/scene.ts` (pure rules: rain, wind, market, battle, croft, `IDLE_STOP`, `renderRain`), more in
+  `hearing.ts` (zone, the Greyrun, the wind, the Trading Post's distance and busyness from its last 10 min of trade
+  buckets and a festival, market fees since the last scan, camp/raid fighters engaged with a foe, tonight's croft
+  guest, the nearest hearth fire incl. the croft cottage) and `realm.ts` (layers rain, wind, bustle, hum; one-shots
+  clinks, knocks, calls, clashes/thuds/shouts, crackles, eave drips; two new capped channel pools).
+- Music setting (`settings.music`, absent = on; optional, no save bump): the lute (town hearth, croft guest), the
+  guest's hum and the zone figures. Ambience keeps the land's sounds.
+- Perf: a layer at gain 0 for 20 s is taken down (oscillators/loops stopped, nodes cut) and rebuilt when heard; the
+  land's bed too (its buffer kept); sound off or a hidden tab: no hearing scan, context suspended 1.5 s after hiding;
+  ambience small sounds no longer allocate a buffer each; the bed's params no longer re-sent every frame. Scan cost
+  in node: 0.010 ms at the post, 0.006 ms in the wilds (x4/s).
+- Fix: the drizzle patter used the absolute season index, so it only played in the realm's first Greyrun.
+- tests/sound5.test.ts (21). Simhash unchanged. `npm run shot`: no page errors, the Music row on desktop and phone.
+
+
+## v0.167.0 — 2026-12-19 — Polish: Labels 4, a clearer far view (local session, technical-artist subagent)
+- Zoomed out, names, tags and health bars far from the player fade away while near ones stay crisp
+  (`src/render/seethrough.ts`: crisp within 9 tiles, gone by 19 once the zoom is at 1.9 or less; the usual zoom keeps
+  its old half-dim names and whole bars). The player, their party, their target, hovered units, bosses, elites, camp
+  leaders and whoever fights the player never recede. Every change is eased (the zoom amount and each label's
+  alpha): no name pops on a wheel step, a hover or a target change. A faded-out name costs nothing: nameTag skips it
+  before placing it, adventurers skip building its text; label objects, the placed boxes and the seen keys are reused
+  (no allocation per label per frame). Spread scene at zoom 1.65 (`--cpu 4`, two interleaved runs, a busy machine):
+  render 33.1/36.3 -> 33.5/30.4 ms, flushLabels 21.6/19.4 -> 19.0/18.7 ms/s, drawImage 58/59 -> 55/55 ms/s.
+- Trees (decor and resource trees) and the outposts' palisades turn see-through (eased to 40%) only while they hide
+  the feet of the player or their target: most of a small patch from the soles up to `FADE_COVER` lies under the
+  sprite's own pixels (`hidesFeet`, the same test in both views). 3D houses also fade over the target's feet
+  (`World3D.alsoSee`). A see-through model keeps its shadow in 3D (`ghost(..., shadow)`). Town and delve walls are
+  terrain blocks that never cover the feet past the 0.3-tile rule: unchanged. tests/seethrough.test.ts (7).
