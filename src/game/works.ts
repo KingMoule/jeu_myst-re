@@ -1,9 +1,11 @@
 import { MAT } from '../data/items';
-import { COURSE_NAMES, MASON_LAY_SHARE, WORK, WORKS, WORKS_CHAT, workTotal, type WorkDef } from '../data/works';
+import { BENEFACTOR_DAILY, BENEFACTOR_DAY, BENEFACTOR_MAX, BENEFACTOR_PRICE_CAP, BENEFACTOR_SPEND, COURSE_NAMES, MASON_LAY_SHARE, WORK, WORKS, WORKS_CHAT, workTotal, type WorkDef } from '../data/works';
+import { bestAsk, placeOrder } from './market';
 import { countMat, removeMat } from './inventory';
 import { T } from './world';
 import type { AgentState, GameState } from './state';
 import type { Game } from './game';
+import type { Guild } from './guilds';
 
 /**
  * Stonewright works (docs/design/stonewright.md, data/works.ts): blocks laid on a work are destroyed (the skill's main
@@ -19,6 +21,8 @@ export interface WorksSave {
   marks: Record<string, [string, number][]>;
   /** The player's own blocks per work. */
   mine: Record<string, number>;
+  /** ML5 Benefactors: [realm day, blocks bought for the works that day] (optional: older saves have none). */
+  benef?: [number, number];
 }
 
 /** Plaque rows kept per work (the player's count is kept apart and always shown). */
@@ -45,6 +49,8 @@ export function ensureWorks(s: GameState): WorksSave {
       if (ok.length) w.marks[def.id] = ok.slice(0, MARKS_KEPT);
     }
   }
+  const b = raw?.benef;
+  if (Array.isArray(b) && Number.isFinite(b[0]) && Number.isFinite(b[1]) && b[1] > 0) w.benef = [Math.floor(b[0]), Math.min(Math.floor(b[1]), BENEFACTOR_DAILY)];
   s.works = w;
   return w;
 }
@@ -214,4 +220,87 @@ export function plaque(s: GameState, id: string, playerName: string, top = 3): {
 export function myShare(s: GameState, id: string): number {
   const n = laidOn(s, id);
   return n ? (s.works?.mine[id] ?? 0) / n : 0;
+}
+
+/**
+ * ML5: the open work whose current course is the lowest (ties: the least filled share), or null when all stand.
+ * `ok` narrows the choice (a benefactor only looks at works whose block is on the book at a fair price).
+ */
+export function lowestOpenWork(s: GameState, ok?: (def: WorkDef) => boolean): WorkDef | null {
+  let best: WorkDef | null = null;
+  let bestC = 4;
+  let bestFill = Infinity;
+  for (const def of WORKS) {
+    const c = coursesDone(s, def.id);
+    if (c >= 3) continue;
+    const fill = laidOn(s, def.id) / workTotal(def);
+    if ((c < bestC || (c === bestC && fill < bestFill)) && (!ok || ok(def))) ((best = def), (bestC = c), (bestFill = fill));
+  }
+  return best;
+}
+
+/** Blocks benefactors may still buy for the works this realm day. */
+export function benefactorRoom(g: Game): number {
+  const b = g.s.works?.benef;
+  return b && b[0] === Math.floor(g.now / BENEFACTOR_DAY) ? Math.max(0, BENEFACTOR_DAILY - b[1]) : BENEFACTOR_DAILY;
+}
+
+/** Cheap check before any dice: an open course, room today, and a block ask on the book a benefactor would take. */
+export function benefactorWork(g: Game, buyer: string): WorkDef | null {
+  if (!benefactorRoom(g)) return null;
+  return lowestOpenWork(g.s, (def) => {
+    const ask = bestAsk(g.s.market, def.block, buyer);
+    return !!ask && ask.price <= (MAT[def.block]?.baseValue ?? 0) * BENEFACTOR_PRICE_CAP;
+  });
+}
+
+/**
+ * ML5 Benefactors: adventurer `a` (not a mason; the sim checks) buys blocks off the order book for the lowest open
+ * course and lays them in their own name. `grant`: their guild's bank pays instead of their purse. Every coin moves
+ * through the book (seller paid, tax taken: no new gold); the blocks are destroyed by `lay` (ledger `matOut.works`).
+ * Capped per realm day. Live and in the coarse catch-up alike. `say` gets the line on a real lay. Returns blocks laid.
+ */
+export function benefactorTick(g: Game, a: AgentState, grant: Guild | null, say: ((text: string) => void) | null): number {
+  const def = benefactorWork(g, a.id);
+  if (!def) return 0;
+  const m = g.s.market;
+  const cap = (MAT[def.block]?.baseValue ?? 0) * BENEFACTOR_PRICE_CAP;
+  let budget = (grant ? grant.bank : a.gold) * BENEFACTOR_SPEND;
+  let want = Math.min(BENEFACTOR_MAX, benefactorRoom(g), workTotal(def) - laidOn(g.s, def.id));
+  let bought = 0;
+  for (let ask = bestAsk(m, def.block, a.id); want > 0 && ask && ask.price <= cap; ask = bestAsk(m, def.block, a.id)) {
+    const price = ask.price;
+    const q = Math.min(want, ask.qty, Math.floor(budget / price));
+    if (q <= 0) break;
+    const g0 = a.gold;
+    // a grant passes through the giver's hands: the bank pays the escrow, any refund goes back to the bank
+    if (grant) grant.bank -= price * q;
+    else a.gold -= price * q;
+    const f = placeOrder(m, g.settlement, g.now, a.id, 'buy', def.block, price, q, false);
+    if (grant) {
+      const back = a.gold - g0;
+      a.gold = g0;
+      grant.bank += back;
+    }
+    if (!f) break;
+    bought += f;
+    want -= f;
+    budget -= price * f;
+  }
+  const n = Math.min(bought, a.bag[def.block] ?? 0);
+  if (n <= 0) return 0;
+  const r = lay(g, def, n, a.name);
+  if (!r.laid) return 0;
+  a.bag[def.block] -= r.laid;
+  if (a.bag[def.block] <= 0) delete a.bag[def.block];
+  const w = save(g.s);
+  const day = Math.floor(g.now / BENEFACTOR_DAY);
+  w.benef = w.benef && w.benef[0] === day ? [day, w.benef[1] + r.laid] : [day, r.laid];
+  if (say) {
+    const pick = (l: string[]) => l[(a.id.length + laidOn(g.s, def.id)) % l.length];
+    const vars = (t: string) => t.split('{work}').join(def.name).split('{n}').join(String(r.laid)).split('{tag}').join(grant?.tag ?? '');
+    if (r.finished.length) say(vars(pick(WORKS_CHAT.course)).split('{course}').join(COURSE_NAMES[r.finished[r.finished.length - 1]]));
+    else say(vars(pick(grant ? WORKS_CHAT.grant : WORKS_CHAT.gift)));
+  }
+  return r.laid;
 }
