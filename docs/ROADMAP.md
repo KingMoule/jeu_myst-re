@@ -27,6 +27,18 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   minute around the player before and after.
 - [ ] **Owner request (2026-12-18): linked loops** (game-designer): a loops map of the current game (which system
   feeds which) and the 3-5 missing links worth building; each new feature names the loops it feeds and draws on.
+  (spec: docs/design/loops.md)
+  - [ ] ML1 Aftermath orders (gameplay-programmer + narrative-designer): world boss falls, camp clears and plunders post
+    crafted-goods orders at the nearest settlement's Contract Board for a few hours (src/data/aftermath.ts,
+    src/game/aftermath.ts, a hook in game/contracts.ts).
+  - [ ] ML2 Mending kits (gameplay-programmer): forge/tannery/yard kits restore durability in the wilds, adventurers buy
+    them on the post; gold repair stays (data/items.ts, data/recipes.ts, game/repair.ts, sim repairGear, one UI line).
+  - [ ] ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
+    effects (regrowth, snare fill) in their zone; a mill-race and a warren fence (data/works.ts, game/works.ts, hooks).
+  - [ ] ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
+    on the lowest open course, capped per day (game/works.ts, data/works.ts chat).
+  - [ ] ML3 Undercroft cuttings (gameplay-programmer + technical-artist): deep Hollow Stair floors drop cuttings that
+    grow in a shaded croft bed and feed two new recipes (data/crops, items, recipes, homestead; dungeon, farming).
 - [ ] Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
   to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed
   fixture test with a real packed v0.159.1 save; time-aware middle labels on the thinned economy charts; live-ops:

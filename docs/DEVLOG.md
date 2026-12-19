@@ -2078,3 +2078,7 @@
 - New pure `placeTip` (src/ui/tipplace.ts): right of the pointer when it fits, flipped left otherwise, centred on the
   pointer, kept 8 px inside the window (phones too). No tooltip while the right-click menu is open; Escape and panel
   toggles now close that menu. tests/tipplace.test.ts (5). Checked at 2560x1313, 1366x768, `?2d` and a 390 px phone.
+## docs — 2026-12-19 — Linked loops map (owner request: link the game's loops; game-designer subagent)
+- docs/design/loops.md: today's loops L1-L15 (system, draws on, feeds), five loose ends, and five one-session tickets
+  on the roadmap: ML1 aftermath orders, ML2 mending kits, ML3 undercroft cuttings, ML4 working works, ML5 benefactors.
+- New specs name, in their first section, the loop IDs they feed and draw on.
