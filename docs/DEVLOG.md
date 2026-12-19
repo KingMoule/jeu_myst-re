@@ -2827,3 +2827,27 @@
   the chain's link states and front; crossing words. Shots (`r18_/`, not committed): each zoom with fog partly
   explored, a hub card, the destination set, the line lit, a land card, phone (land, pinch, card, key), classic 2D,
   the solo map. No page errors. Simhash untouched (chunked realms only).
+
+## vNEXT — 2026-12-19 — Home server S2.2: one player plays the server's realm, behind the flag (engine-programmer)
+- With the realm flag off nothing changes (no upgrade handler; `/ws` and `/api/session` stay 404s; tested). With it:
+  `POST /api/session` gives a one-use 30 s ticket, `/ws?t=` opens a socket on `server/wsock.ts` (our own RFC 6455
+  subset on Node built-ins: 16 kB message cap, 1 MB slow-consumer drop, ping 15 s, idle 45 s), `hello` -> `welcome` +
+  `snap`, or `bye` (`update`, `proto`, `full`: one player at a time, `elsewhere`: the newest tab wins, `starting`).
+- Intents (`src/game/realm/wire.ts`): walk, attack, gather, loot, use a site (`Game.useSite`, clickWorld's sites part
+  unchanged), ability, consumable, quaff, eat, stop; shape-checked, 20/s burst 40, then `RealmHost.intent` checks the
+  acting player, targets alive within 48 tiles, consumables from the player's own bags; acked with a reason.
+- State down at 10 Hz (`ViewEncoder`): `me` (position, health, pace, the path ahead, action, cooldowns; character
+  patches with bags slot by slot), monsters within 48 tiles (`add` with look and behaviour state, flat masked `u`
+  updates in 1/16-tile changes, far ones every other send), loot, events (floaters, effects, projectiles, chat, toasts,
+  sfx, level-ups, station opened), sites and node charges; keyframes every 5 s. First cut was 35 kB/s with ~250
+  monsters in view; quantised deltas, flat updates and light keyframes brought it to 8.9 kB/s walking, 10.8 fighting.
+- Client (`?realm=server`, dev only): `src/net/realmclient.ts` (ticket, socket, reconnect with backoff and a fresh
+  snapshot), `src/net/realmview.ts` (`RealmView` + `bindGame`: a local chunked Game on the seed's world in the server's
+  plan state; monsters 100 ms behind, interpolated; own walk predicted along the confirmed path, worst 0.44 tiles from
+  the server's spot over 8 s, no snap; clicks, keys, abilities, consumables as intents). Solo bundle: boot glue only.
+- Numbers: tick mean 0.71 ms, p95 1.07 (warm: none, ~1,200 monsters awake), sending 0.19 ms a tick. End to end on the
+  built server (port 8899, scratch data): walked, died to an elite at Lv 1, killed a slime, chopped pines; 3D, classic
+  and phone shots; 2-8 kB/s; no page errors. `scripts/realmshot.mjs`. `tests/server-realmws.test.ts` (7). Simhash
+  unchanged (ce08a424).
+- Left (S2.3): panel operations through the server (craft, trade, equip, stash), the realm's GameState mirrored beyond
+  sites (the client shows its own season and world-boss banner), live plan changes, a path predicted at the click.

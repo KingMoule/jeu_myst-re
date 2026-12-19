@@ -555,9 +555,9 @@ export function harnessRealm(): RealmConfig {
   return realm2Realm();
 }
 
-/** The chunked world of a realm2 config, with the client's byte budget. */
-export function buildHarnessWorld(cfg: RealmConfig, start = HARNESS_START): RealmGameWorld {
-  const plan = new RealmPlan({ seed: cfg.seed, mapW: cfg.mapW, mapH: cfg.mapH, chunk: cfg.chunk, genVersion: cfg.genVersion });
+/** The chunked world of a realm2 config, with the client's byte budget (S2.2: in the server realm's state, `state`). */
+export function buildHarnessWorld(cfg: RealmConfig, start = HARNESS_START, state?: ConstructorParameters<typeof RealmPlan>[1]): RealmGameWorld {
+  const plan = new RealmPlan({ seed: cfg.seed, mapW: cfg.mapW, mapH: cfg.mapH, chunk: cfg.chunk, genVersion: cfg.genVersion }, state);
   return new RealmGameWorld(new BigWorld(plan, cfg, { maxBytes: HARNESS_BYTES }), start);
 }
 

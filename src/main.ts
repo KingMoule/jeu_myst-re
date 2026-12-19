@@ -28,7 +28,7 @@ import { mountPerf, newPerf, recordFrame } from './ui/perf';
 import { activeCaravan, startCaravan, toStockade } from './game/caravans';
 import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
 import { tele, teleError } from './game/telemetry';
-import { browserEnv, connectServer } from './net/server';
+import { browserEnv, connectServer, type ServerLink } from './net/server';
 import { sendReportsTo } from './ui/report';
 import { arrivalNews, newsStore, pendingNews } from './ui/news';
 
@@ -87,6 +87,12 @@ function loadingModal(text: string) {
  * code loads lazily (the solo bundle never carries it); its save lives in memory only, so the solo save is untouched.
  */
 const BIG_REALM = /[?&]realm=big\b/.test(location.search);
+/**
+ * `?realm=server` (S2.2, hidden, dev only): on the home server's page with an invite key, and only when the server runs
+ * its realm, the client becomes a view of the server's realm (src/net/realmview.ts): the static world built here from
+ * the seed, monsters, loot and the character from the server, clicks and keys sent as intents. Nothing is saved here.
+ */
+const SERVER_REALM = /[?&]realm=server\b/.test(location.search);
 
 /** Load the dev realm's code behind a bar (left up while the Game wakes the chunks round the capital: `done`). */
 async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap'] }> {
@@ -101,6 +107,44 @@ async function bootBigRealm(name: string): Promise<{ state: GameState; realm: Re
   // R1.8: the big world's own world map (the solo map stays the solo game's)
   const map = (g: Game, tiles: RealmTiles) => new rm.RealmMap(g, tiles);
   return { state, realm: h.harnessRealm(), done: modal.done, stream, map };
+}
+
+/** Joins the server's realm (S2.2): its code loads lazily; the world is built from the server's seed and plan state. */
+async function bootServerRealm(net: ServerLink): Promise<{ g: Game; stream: (g: Game) => RealmTiles; client: { onStop: ((r: string) => void) | null } }> {
+  const modal = loadingModal('Joining the realm');
+  try {
+    await new Promise((r) => setTimeout(r, 30));
+    const [h, rs, rv, rc] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream'), import('./net/realmview'), import('./net/realmclient')]);
+    const client = new rc.RealmClient(
+      {
+        api: (path, init) => net.api(path, init),
+        wsUrl: (t) => `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws?t=${encodeURIComponent(t)}`,
+        WebSocket,
+        setTimeout: (fn, ms) => setTimeout(fn, ms),
+      },
+      APP_VERSION,
+    );
+    await client.connect();
+    modal.progress(0.4);
+    const v = client.view;
+    const cfg = h.harnessRealm();
+    const w = v.welcome!;
+    if (w.realm.seed !== cfg.seed || w.realm.genVersion !== cfg.genVersion) throw new Error('realm mismatch');
+    await new Promise((r) => setTimeout(r, 30));
+    const world = h.buildHarnessWorld(cfg, h.HARNESS_START, v.sites.plan as never);
+    const state = h.harnessState(v.player!.name);
+    state.player = v.player!;
+    state.time = v.time;
+    modal.progress(0.7);
+    await new Promise((r) => setTimeout(r, 30));
+    const g = new Game(state, undefined, cfg, world);
+    rv.bindGame(g, v, client);
+    (window as any).__realmClient = client;
+    const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
+    return { g, stream, client };
+  } finally {
+    modal.done();
+  }
 }
 
 /** Background gaps longer than this (seconds) catch up in slices behind a bar instead of in one frame. */
@@ -125,16 +169,32 @@ async function catchUpWithBar(g: Game, seconds: number, title: string) {
 async function boot() {
   // the home server's page carries a tag (server mode: saves also go to the server); the Pages build never does
   const net = BIG_REALM ? null : connectServer(browserEnv());
+  // S2.2: the server's realm, only on its page with a key (anything else is the game as always)
+  let remote: Awaited<ReturnType<typeof bootServerRealm>> | null = null;
+  if (SERVER_REALM && net?.key) {
+    try {
+      remote = await bootServerRealm(net);
+    } catch (e) {
+      const why = String((e as Error)?.message ?? e);
+      const back = document.createElement('div');
+      back.className = 'modal-back';
+      back.innerHTML = `<div class="modal frame" style="text-align:center;min-width:260px"><h2 class="title">The realm is out of reach</h2><p class="dim">${escapeHtml(
+        why === 'full' ? 'Someone else is in the realm right now. Try again later.' : why === 'update' ? 'A new version is out: reload the page.' : 'The server could not open its realm. Try again later.',
+      )}</p></div>`;
+      document.body.appendChild(back);
+      return;
+    }
+  }
   const big = BIG_REALM ? await bootBigRealm(await nameModal()) : null;
-  let state: GameState | null = big ? big.state : net ? await net.load(loadGame()) : loadGame();
+  let state: GameState | null = remote ? remote.g.s : big ? big.state : net ? await net.load(loadGame()) : loadGame();
   let fresh = false;
   if (!state) {
     const name = await nameModal();
     state = newGame(name);
     fresh = true;
   }
-  const away = fresh || big ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
-  const g = new Game(state, undefined, big?.realm);
+  const away = fresh || big || remote ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
+  const g = remote ? remote.g : new Game(state, undefined, big?.realm);
   big?.done();
 
   // ---- world catch-up
@@ -181,15 +241,17 @@ async function boot() {
 
   const renderer = new Renderer(canvas, g);
   if (big) renderer.realmTiles = big.stream(g);
+  if (remote) renderer.realmTiles = remote.stream(g);
   const ui = new UI(g, renderer);
   if (big && renderer.realmTiles) ui.realmMap = big.map(g, renderer.realmTiles);
   mountPartyUI(g, ui);
   mountGuildUI(g);
   net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
+  if (remote) remote.client.onStop = (r) => ui.toast(r === 'update' ? 'A new version is out: reload the page.' : r === 'elsewhere' ? 'The realm was opened in another tab.' : 'The realm closed the connection.', '#ff8080', 10000);
   if (net?.key) sendReportsTo((data) => net.report(data));
 
   ui.onAction('export', async () => {
-    if (big) return ui.toast('The dev realm keeps no save', '#ff8080');
+    if (big || remote) return ui.toast('The dev realm keeps no save', '#ff8080');
     saveGame(g.s);
     const code = exportSave(g.s);
     try {
@@ -200,7 +262,7 @@ async function boot() {
     }
   });
   ui.onAction('import', () => {
-    if (big) return ui.toast('The dev realm keeps no save', '#ff8080');
+    if (big || remote) return ui.toast('The dev realm keeps no save', '#ff8080');
     ui.modal(`<h2 class="title">Restore from backup code</h2><p class="dim">This replaces your current character.</p><textarea id="code" style="height:140px"></textarea><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-ok>Restore</button></div>`, (m, close) => {
       (m.querySelector('[data-no]') as HTMLElement).onclick = close;
       (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
@@ -216,7 +278,7 @@ async function boot() {
     });
   });
   ui.onAction('wipe', () => {
-    if (big) return ui.toast('The dev realm keeps no save', '#ff8080');
+    if (big || remote) return ui.toast('The dev realm keeps no save', '#ff8080');
     ui.modal(`<h2 class="title">Delete character?</h2><p>This permanently deletes <b>${escapeHtml(g.p.name)}</b> and the realm around them. There is no undo (unless you saved a backup code).</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="danger" data-ok>Delete forever</button></div>`, (m, close) => {
       (m.querySelector('[data-no]') as HTMLElement).onclick = close;
       (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
@@ -463,7 +525,7 @@ async function boot() {
   );
 
   // ---- saving
-  let stopSaving = !!big;
+  let stopSaving = !!big || !!remote;
   let saveWarnedAt = -Infinity;
   const save = () => {
     if (stopSaving || saveGame(g.s, net ? (json) => net.push(json, g.s.savedAt, g.s.time) : undefined)) return;
@@ -497,7 +559,9 @@ async function boot() {
       // tab was in background: simulate the gap coarsely (a long one in slices behind a bar, the world paused)
       const gap = dt;
       dt = 0.25;
-      if (gap > LONG_GAP && !catching) {
+      if (remote) {
+        // the server's realm went on meanwhile: its next message brings it (nothing to catch up here)
+      } else if (gap > LONG_GAP && !catching) {
         catching = true;
         void catchUpWithBar(g, gap, 'Welcome back').finally(() => {
           catching = false;

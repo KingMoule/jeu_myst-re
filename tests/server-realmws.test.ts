@@ -20,6 +20,9 @@ import { defaultConfig, type ServerConfig } from '../server/config';
 import { RealmClient, type RealmClientEnv } from '../src/net/realmclient';
 import { NEAR_R, Q, r2, SEND_HZ, VIEW_R } from '../src/game/realm/wire';
 import type { RealmHost } from '../server/realm';
+import { Game } from '../src/game/game';
+import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
+import { SNAP_TILES, bindGame, clickIntent, type ViewMonster } from '../src/net/realmview';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-realmws-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -347,5 +350,71 @@ describe('the realm over /ws (S2.2)', () => {
       expect(st.realm.net).toMatchObject({ sockets: 1, playing: 1 });
       expect(st.realm.intents.ok).toBeGreaterThan(5);
     }, 60_000);
+
+    it("the client's view: a local Game on the seed's world predicts its walk and draws the server's monsters", async () => {
+      const v = client.view;
+      // the client's own static world, from the seed and the server's plan state (as main.ts builds it)
+      const cfg = harnessRealm();
+      expect(v.welcome!.realm.seed).toBe(cfg.seed);
+      const world = buildHarnessWorld(cfg, HARNESS_START, v.sites.plan as never);
+      const state = harnessState(v.player!.name);
+      state.player = v.player!;
+      state.time = v.time;
+      const cg = new Game(state, 7, cfg, world);
+      let clock = 1000;
+      v.clock = () => clock;
+      const sent: unknown[] = [];
+      const sink = { send: (it: Parameters<RealmClient['send']>[0]) => (sent.push(it), client.send(it)) };
+      const bound = bindGame(cg, v, sink);
+      expect(cg.monsters.length).toBe(0); // the local simulation's own monsters are gone
+      const p = host.game.p;
+      // a walk of some tiles, clicked on the ground: a walk intent
+      let goal: [number, number] | null = null;
+      for (let k = 0; k < 32 && !goal; k++) {
+        const x = Math.floor(p.x + Math.cos(k * 0.7) * 14);
+        const y = Math.floor(p.y + Math.sin(k * 0.7) * 14);
+        if (host.world.walkable(x, y) && !host.world.nodeOn(x, y) && host.game.world.findPath(p.x, p.y, x, y)) goal = [x, y];
+      }
+      expect(goal).toBeTruthy();
+      cg.clickWorld(goal![0] + 0.5, goal![1] + 0.5);
+      expect(sent.at(-1)).toEqual({ t: 'walk', x: goal![0], y: goal![1] });
+      await sleep(10);
+      // server ticks (50 ms) and client frames (3 x 1/60 s) side by side; the client's error to the server's spot
+      let worst = 0;
+      let moved = 0;
+      for (let k = 0; k < 20 * 8; k++) {
+        host.tick();
+        if (k % 2) await sleep(1);
+        for (let f = 0; f < 3; f++) {
+          clock += 1 / 60;
+          cg.update(1 / 60);
+        }
+        if (cg.moving) moved++;
+        worst = Math.max(worst, Math.hypot(cg.p.x - p.x, cg.p.y - p.y));
+      }
+      await settle(client);
+      for (let f = 0; f < 30; f++) ((clock += 1 / 60), cg.update(1 / 60));
+      console.log(`S2.2 prediction: worst ${worst.toFixed(2)} tiles from the server's spot, ${bound.stats().corrections} snaps`);
+      expect(moved).toBeGreaterThan(20);
+      expect(worst).toBeLessThan(SNAP_TILES);
+      expect(Math.hypot(cg.p.x - p.x, cg.p.y - p.y)).toBeLessThan(0.1); // settled where the server stands
+      expect(bound.stats().corrections).toBeLessThanOrEqual(1);
+      // the server's monsters, drawn between two of their server positions, with their kind's look
+      expect(cg.monsters.length).toBe(v.monsters.size);
+      const m = cg.monsters[0] as ViewMonster;
+      expect(Math.abs(m.x - m.bx) + Math.abs(m.y - m.by)).toBeLessThan(3);
+      // a click on a monster is an attack on it, on a node a gather, on an empty tile a walk
+      expect(clickIntent(cg, v, m.x, m.y - 0.3 * m.size)).toEqual({ t: 'atk', id: m.id });
+      const nd = cg.world.nodesIn(Math.floor(p.x - 20), Math.floor(p.y - 20), Math.ceil(p.x + 20), Math.ceil(p.y + 20)).find((x) => ![...v.monsters.values()].some((mm) => Math.hypot(mm.x - x.x - 0.5, mm.y - x.y) < 2));
+      if (nd) expect(clickIntent(cg, v, nd.x + 0.5, nd.y + 0.5)).toEqual({ t: 'gather', x: nd.x, y: nd.y });
+      // abilities and consumables are intents too
+      cg.useAbility(0);
+      cg.quickDrink();
+      expect(sent.slice(-2)).toEqual([{ t: 'ab', i: 0 }, { t: 'quaff' }]);
+      // the character the client draws is the server's
+      expect(cg.p).toBe(v.player);
+      expect(cg.p.name).toBe(p.name);
+      v.clock = () => performance.now() / 1000;
+    }, 120_000);
   });
 });

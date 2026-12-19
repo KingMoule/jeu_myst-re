@@ -12,7 +12,7 @@ import { MONSTER, type MonsterDef } from '../data/monsters';
 import { RECIPE } from '../data/recipes';
 import type { PlayerState } from '../game/state';
 import type { InvEntry } from '../data/items';
-import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, type Intent, type LookWire } from '../game/realm/wire';
+import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, type Intent, type LookWire } from '../game/realm/wire';
 import { ruinAt } from '../game/ruins';
 import { placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
@@ -391,9 +391,18 @@ export function bindGame(g: Game, view: RealmView, sink: IntentSink): { step: (d
   let py = view.me.y;
   let seenRecv = -1;
 
+  // the server's node charges onto the client's own nodes (again now and then: a chunk that wakes brings fresh ones);
+  // the ones far behind are forgotten (the server sends them again when they are near)
+  let nodeSeq = -1;
+  let nodeTick = 0;
   const applyNodes = () => {
+    const far = VIEW_LEAVE + 16;
     for (const [k, c] of view.nodes) {
       const [x, y] = k.split(',').map(Number);
+      if (Math.abs(x - px) > far || Math.abs(y - py) > far) {
+        view.nodes.delete(k);
+        continue;
+      }
       const n = g.world.nodeOn(x, y);
       if (n) n.charges = c;
     }
@@ -573,7 +582,10 @@ export function bindGame(g: Game, view: RealmView, sink: IntentSink): { step: (d
     g.loot = [...view.loot.values()].filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // the chunks round the player (the client's own static world), and the server's node charges on them
     g.world.follow?.(px, py);
-    if (view.nodes.size) applyNodes();
+    if (view.nodes.size && (view.seq !== nodeSeq || ++nodeTick % 30 === 0)) {
+      nodeSeq = view.seq;
+      applyNodes();
+    }
     // visuals age as the solo game ages them
     for (const f of g.floaters) f.t += dt;
     g.floaters = g.floaters.filter((f) => f.t < 1.2);
