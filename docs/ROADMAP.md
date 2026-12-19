@@ -35,8 +35,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     them on the post; gold repair stays (data/items.ts, data/recipes.ts, game/repair.ts, sim repairGear, one UI line).
   - [ ] ML4 Working works (gameplay-programmer + world-builder): works take fittings (planks/bars) and get gathering
     effects (regrowth, snare fill) in their zone; a mill-race and a warren fence (data/works.ts, game/works.ts, hooks).
-  - [ ] ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
-    on the lowest open course, capped per day (game/works.ts, data/works.ts chat).
+  - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
+    on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
+    plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
   - [ ] ML3 Undercroft cuttings (gameplay-programmer + technical-artist): deep Hollow Stair floors drop cuttings that
     grow in a shaded croft bed and feed two new recipes (data/crops, items, recipes, homestead; dungeon, farming).
 - [ ] Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)

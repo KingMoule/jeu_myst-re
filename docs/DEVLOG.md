@@ -2396,3 +2396,17 @@
 - Critic fixes (ARPG critic SHIP WITH FIXES, QA): the first wave of a fight hits 1.3x (`SURGE_FIRST_MUL`), repeats
   1.5x; the echo spokes keep bright, thick dashes down their middle while dim (they read over a wave's band); the
   backwash's band fills over its own 0.6 s wait, starting empty.
+  gold and durability finite and in bounds with repair in the ledger, realm-2 regionals spawn and update, menu badge
+  roll-up edge cases. No defects found. Next: a jsdom test for `mountMenuSheet` (Escape, back gesture, badge sync).
+
+
+## v0.175.0 — 2026-12-19 — ML5 Benefactors (gameplay-programmer; owner priorities 4 + 5, linked loops; content: middle levels)
+- Rich adventurers who are not masons (>= 1500g), and guild banks as grants (>= 2000g), buy blocks off the order book
+  (fair asks only, <= 3x base) for the lowest open course and lay them under their own name through `lay` (works
+  sink, plaque). At most 8% of a purse per gift, 6 blocks per gift, 12 per realm day (2 h) for the whole realm;
+  `works.benef = [day, n]` optional (no SAVE_VERSION bump). Who gives is a hash of id and the 10-minute bucket (no
+  dice: keeps the save-growth check steady). `Sim.benefactor` runs from `tradeAtPost`, so offline catch-up too.
+  Chat lines (`WORKS_CHAT.gift` / `.grant`) only on a real lay.
+- 24 h seeded runs: 6-37 blocks given, blk_field VWAP up in all three seeds; every coin goes through the book (only
+  tax leaves). Diag: `matOut.works` 2340 both runs, blk_field 2 h average 27.2 (at the 3x cap). Simhash changed
+  (market moves; no extra dice). tests/benefactors.test.ts (7).
