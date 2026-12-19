@@ -2740,7 +2740,7 @@
   at band top + 2. Content goldens re-pinned for 4 of 16 chunks (new camps and sites only; Stillwater's disc emptied).
   Simhash and solo spawner hashes unchanged.
 
-## vNEXT — 2026-12-19 — Realm 2.0 R1.6 + R1.7: client streaming, 2D, minimap and 3D (technical-artist subagent)
+## v0.186.0 — 2026-12-19 — Realm 2.0 R1.6 + R1.7: client streaming, 2D, minimap and 3D (technical-artist subagent)
 - Generation off the frame: `chunkstore.ts` splits `make` into `packChunk(plan, id)` (pure; the record's bytes, plain
   data) and `ChunkStore.adopt` (walk bits, LRU, budget): a chunk packed elsewhere is the record the store makes, byte
   for byte (test, through a structured clone). `render/realmworker.ts` builds its own plan (~0.9 s in the browser) and

@@ -212,7 +212,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     the road, 3 seeds: mean 3.75 -> 2.0 in sight, max 9 -> 6; a 40-tile disc holds ~160 monsters, so 1 in 200 would be
     needed for "one at a time"); passive herds of 2. The walk passes with no side trips. Left: a regional elite's
     name tag wears the rolled elites' colour (renderer); a UI pass on pin and chips.
-  - [x] R1.6 + R1.7 vNEXT (technical-artist) — client streaming on `?realm=big`, 2D, minimap and 3D. Generation off
+  - [x] R1.6 + R1.7 v0.186.0 (technical-artist) — client streaming on `?realm=big`, 2D, minimap and 3D. Generation off
     the frame: `chunkstore.ts` `packChunk` (pure) + `ChunkStore.adopt`; a worker (`render/realmworker.ts`, its own plan)
     makes the chunks and coarse colour tiles from the plan's looks; `render/realmstream.ts` asks for the awake ring, a
     ring 64 tiles ahead of the player's motion and the view (2 whole chunks in flight, adopted within 3 ms a frame);
@@ -262,7 +262,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
   lighting and the frontier; the economy across hubs (distance-priced factors, hub-bound orders, the haul-margin diag);
   residents and escorts (with population2 N7 and R2.5).
-- [ ] technical-artist: the beacon chain on the world map (after R1.8); a moving 3D threshold haze (vNEXT paints a
+- [ ] technical-artist: the beacon chain on the world map (after R1.8); a moving 3D threshold haze (v0.186.0 paints a
   static veil on unwoven ground).
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
   density test, budget tests at 16,000 adventurers.
