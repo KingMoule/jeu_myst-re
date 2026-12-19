@@ -13,6 +13,7 @@ import { githubClient, openReports, readToken, reportRoutes, type GitHub, type R
 import { saveRoutes } from './saves';
 import { sendText, serveStatic } from './static';
 import { openStorage, type Storage, type StorageDeps } from './storage';
+import type { RealmHost, RealmOptions } from './realm';
 
 export const VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0';
 
@@ -24,7 +25,12 @@ export interface StartOptions {
   log?: (line: string) => void;
   now?: () => number;
   /** Injected failure points and clocks (tests). `reports.github` replaces GitHub (tests: a fake endpoint). */
-  deps?: { storage?: StorageDeps; reports?: { github?: GitHub | null; autoStart?: boolean; outboxMax?: number } };
+  deps?: {
+    storage?: StorageDeps;
+    reports?: { github?: GitHub | null; autoStart?: boolean; outboxMax?: number };
+    /** S2.1, with `config.realm`: the realm host's options (tests: no warm-up, their own loop). */
+    realm?: Partial<Omit<RealmOptions, 'storage' | 'log'>>;
+  };
 }
 
 export interface ServerApp {
@@ -38,7 +44,11 @@ export interface ServerApp {
   adminPath: string;
   /** Backups, disk budget and the `/status` ops blocks (S1.6). */
   ops: Ops;
-  /** Stops accepting, lets open requests finish (3 s at most), logs the stop line. Safe to call twice. */
+  /** S2.1: the realm host when `config.realm` is on (booting in the background after the server listens), else null. */
+  realm: RealmHost | null;
+  /** Resolves when the realm runs (or failed to boot: see its state); at once without a realm. */
+  realmReady: Promise<void>;
+  /** Stops accepting, lets open requests finish (3 s at most), saves the realm, logs the stop line. Safe to call twice. */
   close(reason?: string): Promise<void>;
 }
 
@@ -93,8 +103,15 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     throw e;
   }
   let ops: Ops;
+  let realm: RealmHost | null = null;
+  let realmReady: Promise<void> = Promise.resolve();
   try {
-    ops = await startOps({ config, storage, version: VERSION, log, now, errors: errors.stats, flush: () => auth.flush() });
+    // a backup takes what the server holds in memory first: the keys, and the realm (S2.1) when it runs
+    const flush = async () => {
+      await auth.flush();
+      if (realm?.state === 'running') await realm.save('backup');
+    };
+    ops = await startOps({ config, storage, version: VERSION, log, now, errors: errors.stats, flush });
   } catch (e) {
     await reports.close();
     await storage.close();
@@ -109,7 +126,8 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     buckets: new Buckets(now),
     trustProxy: config.trustProxy,
     linkBase: () => config.publicUrl || url,
-    statusExtra: () => ({ ...ops.status(), reports: reports.stats() }),
+    // S2.1: with a realm, the tick block is the realm's (and its own block); without one, S1's placeholder
+    statusExtra: () => ({ ...ops.status(), ...(realm ? { tick: realm.tickStatus(), realm: realm.status() } : {}), reports: reports.stats() }),
     routes: [...saveRoutes(storage), ...reportRoutes(reports)],
   };
 
@@ -169,7 +187,16 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
   const host = config.host.includes(':') ? `[${config.host}]` : config.host;
   url = `http://${host}:${port}`;
   const client = existsSync(join(config.buildDir, 'index.html')) ? 'ok' : 'missing (npm run build)';
-  log(`start v${VERSION} ${url} pid=${process.pid} mode=${config.mode} data=${config.dataDir} client=${client}`);
+  log(`start v${VERSION} ${url} pid=${process.pid} mode=${config.mode} data=${config.dataDir} client=${client}${config.realm ? ' realm=on' : ''}`);
+
+  // S2.1: the realm boots after the server listens (the health check and `/status` answer meanwhile). Loaded only
+  // when the flag is on: without it the server never loads the game code.
+  if (config.realm) {
+    const { RealmHost } = await import('./realm');
+    const begun = RealmHost.begin({ storage, log, onError: (e) => reports.serverError(e), ...opts.deps?.realm });
+    realm = begun.host;
+    realmReady = begun.ready.catch(() => {}); // logged by the host; its state says `failed`
+  }
 
   let closing: Promise<void> | null = null;
   const stop = (srv: Server) =>
@@ -186,6 +213,8 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     (closing ??= (async () => {
       await Promise.all([stop(server), stop(admin), ops.stop()]);
       try {
+        // the realm stops ticking and saves (a boot in progress stops at its next slice) before the storage closes
+        await realm?.close();
         await reports.close();
         await auth.flush();
         await storage.close();
@@ -196,5 +225,5 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
       if (process.platform !== 'win32') await fsp.rm(adminPath, { force: true }).catch(() => {});
     })());
 
-  return { server, storage, reports, port, url, adminPath, ops, close };
+  return { server, storage, reports, port, url, adminPath, ops, realm, realmReady, close };
 }

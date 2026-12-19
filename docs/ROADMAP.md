@@ -268,6 +268,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   density test, budget tests at 16,000 adventurers.
 - [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a
   view (intents, nearby state, interpolation, predicted movement); one player first.
+  - [x] vNEXT — S2.1 (engine-programmer): the realm on the server behind a flag (`realm` / `HM_REALM=1`, off by
+    default): boot after listening with the sliced warm-up, a 20 Hz authoritative `Game` whose awake area follows the
+    players' points, path and chunk budgets per tick, `/status` tick and realm blocks, `realms/<id>/state` and
+    `players/<pid>` with versions and migration hooks, `scripts/realmhost.ts`.
+  - [ ] S2.2: the view protocol over `/ws` (join with the player's key, intents up, nearby state down, interpolation,
+    predicted movement); the client's realm view from the seed.
 - [ ] Home server S3: the shared realm (several players in `Game`, interest management, critics on what players see).
 - [ ] Launch: fresh start for everyone on the server (owner decision: no data carried over).
 - [ ] Scale 1 (after S2, solo play only: the server stores realms; docs/SCALING.md phase 0): saves in IndexedDB with gzip (`CompressionStream`); the

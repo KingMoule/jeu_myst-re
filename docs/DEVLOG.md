@@ -2771,3 +2771,23 @@
 - Left: shore foam and water depth for chunked worlds (a windowed shore field, made off the frame), lava pools, the
   3D hitches left at ride speed (texture uploads: smaller or pooled terrain textures), the harness's spawner copies
   grow with the walk (~100 B each).
+
+## vNEXT — 2026-12-19 — Home server S2.1: the realm runs on the server, behind a flag (engine-programmer)
+- `server/realm.ts` `RealmHost`, loaded only with `realm: true` / `HM_REALM=1` (off by default: the server without it
+  is unchanged and never loads the game code; its own 1.7 MB chunk in `dist-server/`). Boots after the server listens:
+  the saved realm, the plan in that state (1.0 s), every chunk's record and portals in 50 ms slices (`warmUp`, 6.4 s in
+  the built server, 9.0 s under vite-node; `/status` answers throughout), then one `Game` over a `RealmGameWorld` with
+  no byte budget (`Game` takes a prebuilt world as a 4th argument). Ready in 7.4 s; heap 21 MB, rss 110 MB, 9.9 MB of
+  chunk records.
+- 20 Hz fixed step on the server's clock (backlog beyond 10 steps dropped). The awake ring follows a set of points
+  (`RealmGameWorld.interest`, `followPoints`): the players; nobody in, nothing awake (tick mean 0.05 ms). Path intents
+  (`walk`) planned and refined piece by piece within 4 ms a tick; cold chunks one a tick. One player walking the road
+  to Hollin Cross and back for 5 min: mean 0.38 ms, p95 0.67, max 14.5 (step 50), 16 chunks and ~1,500 monsters awake.
+- `realms/<id>/state` (plan state via `RealmPlan.state()`, elite and camp timers by realm ids via
+  `RealmGameWorld.savedTimers`, the rng, the realm's GameState without a player) and `players/<pid>`; versions and
+  migration hooks; saved every 60 s, before a backup, on leave and on close (6 ms, 1.5 kB gz). `/status`: the realm's
+  `tick` block (mean, p95, awake chunks, monsters) and a `realm` block. `scripts/realmhost.ts` probes it headless.
+- `tests/server-realm.test.ts` (6): flag off; the full boot with `/status` while booting, then ticking; 5 minutes of
+  realm time within budget; saves on leave and close; a restart gives the same realm document, the player on the same
+  tile, the elite still away until its 30 min, the camp still held, ruins and cairn stones; versions, unknown ids
+  dropped, an old character migrated. Simhash unchanged (ce08a424).
