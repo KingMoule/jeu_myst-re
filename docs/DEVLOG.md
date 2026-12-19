@@ -2858,7 +2858,7 @@
   updater skipped them. Timing budgets in `realm2big`/`realm2chunk` now get 3x slack when `CI` is set; local runs keep
   the tight numbers. Lesson: PR checks passing does not mean main's push will; check main's run after each merge.
 
-## vNEXT — Pre-production: S3, the shared realm
+## v0.188.2 — Pre-production: S3, the shared realm
 - `docs/design/server-s3.md`: actors in `Game` with solo unchanged (a one-player case, no save bump), per-player world
   state, personal loot and group pay `min(1, 1.2 x share)`, the transfer journal and the Exchange (escrow, confirm lock,
   tax), interest per player at <= 16 kB/s, a friend's first join, player chat with its own budget, no harm between
