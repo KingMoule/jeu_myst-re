@@ -26,6 +26,7 @@ import {
   questStatus,
   questView,
   questbookLists,
+  QUEST_CAPS,
   readWelcome,
   sanitizeQuests,
   tickQuests,
@@ -343,17 +344,60 @@ describe('quests: saves', () => {
     expect(back.version).toBe(SAVE_VERSION);
     expect(back.player.quests).toEqual(g.p.quests);
     const raw = JSON.parse(saveJson(g.s));
-    raw.player.quests.a.q_nope = { s: 1, c: 0, t: 0 };
+    raw.player.quests.a['Bad Id!'] = { s: 1, c: 0, t: 0 };
+    raw.player.quests.a.q_far = { s: 1e6, c: 0, t: 0 };
+    raw.player.quests.a.q_junk = 'junk';
     raw.player.quests.a[C4].s = 99;
-    raw.player.quests.d = ['q_nope', 7];
+    raw.player.quests.d = ['q_gone', 7, '<b>', 'x'.repeat(80)];
     raw.player.quests.pin = 'q_nope';
     const fixed = migrate(raw).player.quests!;
     expect(Object.keys(fixed.a)).toEqual([C4]);
     expect(fixed.a[C4].s).toBe(QUEST[C4].steps.length);
-    expect(fixed.d).toEqual([]);
+    expect(fixed.d).toEqual(['q_gone']);
     expect(fixed.pin).toBeUndefined();
     const p: any = { quests: 'junk' };
     expect(sanitizeQuests(p).a).toEqual({});
+    // junk can't grow without limit
+    const big: any = { quests: { a: {}, d: [], seen: [] } };
+    for (let i = 0; i < 1000; i++) (big.quests.a[`q_x${i}`] = { s: 1, c: 1, t: 1 }), big.quests.d.push(`q_d${i}`), big.quests.seen.push(`q_s${i}`);
+    const capped = sanitizeQuests(big);
+    expect(Object.keys(capped.a).length).toBe(QUEST_CAPS.a);
+    expect(capped.d.length).toBe(QUEST_CAPS.d);
+    expect(capped.seen.length).toBe(QUEST_CAPS.seen);
+  });
+
+  it("keeps quests this build does not know (a newer build's), hidden and ignored", () => {
+    const g = pastGear();
+    accept(g, C4);
+    pinQuest(g, 'q_future_run'); // (not known: refused)
+    const raw = JSON.parse(saveJson(g.s));
+    raw.player.quests.d.push('q_future_done');
+    raw.player.quests.a.q_future_run = { s: 3, c: 2, t: 120, p: 600 };
+    raw.player.quests.a.q_future_shelf = { s: 1, c: 0, t: 50, x: 1 };
+    raw.player.quests.seen.push('q_future_seen');
+    raw.player.quests.pin = 'q_future_run';
+    const before = JSON.parse(JSON.stringify(raw.player.quests));
+    const s = migrate(raw);
+    expect(s.player.quests).toEqual(before);
+    // load -> save untouched, twice over
+    const once = saveJson(s);
+    expect(JSON.parse(once).player.quests).toEqual(before);
+    expect(saveJson(migrate(JSON.parse(once)))).toBe(once);
+    // hidden from the book, ignored by the runner, never counted against the cap
+    const g2 = new Game(s, SEED);
+    const L = questbookLists(g2);
+    const all = [...L.active, ...L.available, ...L.done].map((v) => v.id);
+    expect(all.some((id) => id.startsWith('q_future'))).toBe(false);
+    expect(questStatus(g2, 'q_future_run')).toBe('locked');
+    expect(questView(g2, 'q_future_run')).toBeNull();
+    expect(questHud(g2)).toEqual({ slot: 'goal', marker: 'goal' });
+    g2.act('gather', 'trap_quill', 9);
+    for (let i = 0; i < 5; i++) tickQuests(g2);
+    expect(g2.p.quests!.a.q_future_run).toEqual({ s: 3, c: 2, t: 120, p: 600 });
+    expect(claim(g2, 'q_future_run')).toBe(false);
+    expect(abandon(g2, 'q_future_run')).toBe(false);
+    expect(g2.p.quests!.d).toContain('q_future_done');
+    expect(g2.p.quests!.seen).toContain('q_future_seen');
   });
 
   it('stays small: under 2 kB with every quest done', () => {

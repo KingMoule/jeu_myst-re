@@ -65,39 +65,52 @@ export interface QuestSave {
 
 export type QuestStatus = 'locked' | 'available' | 'active' | 'ready' | 'done';
 
-const ids = (v: unknown, ok: (x: string) => boolean = () => true): string[] =>
-  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length < 60 && ok(x)))] : [];
+/** Bounds on a saved book: junk can't grow without limit (far above what the game writes). */
+export const QUEST_CAPS = { a: 64, d: 256, seen: 256, j: 128, titles: 64, rc: 32, steps: 64 };
+/** A well-formed quest id (known to this build or not: a newer build's quests survive an older client's save). */
+const QUEST_ID = /^[a-z][a-z0-9_]{0,47}$/;
+const ids = (v: unknown, cap: number, ok: (x: string) => boolean = () => true): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length < 60 && ok(x)))].slice(0, cap) : [];
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
+const qid = (x: string) => QUEST_ID.test(x);
 
 export const newQuestSave = (): QuestSave => ({ v: 1, a: {}, d: [], j: [], titles: [], seen: [], rc: {}, pity: 0 });
 
-/** Repairs (or makes) the player's quest save: unknown quests and broken runs are dropped, never a crash. */
+/**
+ * Repairs (or makes) the player's quest save: broken entries are dropped, never a crash. Quest ids this build does not
+ * know are kept as they are (a newer build's quests, loaded and saved again by a stale client): the views hide them
+ * and the runner ignores them.
+ */
 export function sanitizeQuests(p: PlayerState): QuestSave {
   const v = p.quests as unknown;
   const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Partial<QuestSave>;
   const q = newQuestSave();
-  const known = (id: string) => !!QUEST[id];
-  q.d = ids(o.d, known);
-  q.j = ids(o.j);
-  q.titles = ids(o.titles);
-  q.seen = ids(o.seen, known);
+  q.d = ids(o.d, QUEST_CAPS.d, qid);
+  q.j = ids(o.j, QUEST_CAPS.j);
+  q.titles = ids(o.titles, QUEST_CAPS.titles);
+  q.seen = ids(o.seen, QUEST_CAPS.seen, qid);
   if (typeof o.title === 'string' && q.titles.includes(o.title)) q.title = o.title;
   q.pity = num(o.pity);
   if (o.w === 1) q.w = 1;
-  if (o.rc && typeof o.rc === 'object') for (const k of Object.keys(o.rc)) if (Number.isFinite((o.rc as any)[k])) q.rc[k] = (o.rc as any)[k];
+  if (o.rc && typeof o.rc === 'object' && !Array.isArray(o.rc))
+    for (const k of Object.keys(o.rc).slice(0, QUEST_CAPS.rc)) if (k.length < 60 && Number.isFinite((o.rc as any)[k])) q.rc[k] = (o.rc as any)[k];
   let running = 0;
-  if (o.a && typeof o.a === 'object')
+  let kept = 0;
+  if (o.a && typeof o.a === 'object' && !Array.isArray(o.a))
     for (const id of Object.keys(o.a)) {
       const r = (o.a as any)[id];
+      if (kept >= QUEST_CAPS.a || !qid(id) || q.d.includes(id) || !r || typeof r !== 'object') continue;
       const def = QUEST[id];
-      if (!def || q.d.includes(id) || !r || typeof r !== 'object') continue;
-      const run: QuestRun = { s: Math.min(Math.floor(num(r.s)), def.steps.length), c: Math.floor(num(r.c)), t: num(r.t) };
-      if (typeof r.who === 'string') run.who = r.who;
+      const s = Math.floor(num(r.s));
+      if (!def && s > QUEST_CAPS.steps) continue;
+      const run: QuestRun = { s: def ? Math.min(s, def.steps.length) : s, c: Math.floor(num(r.c)), t: num(r.t) };
+      if (typeof r.who === 'string' && r.who.length < 60) run.who = r.who;
       if (num(r.p) > 0) run.p = num(r.p);
-      // a damaged save with too many running: the extra ones are shelved, never lost
-      if (r.x === 1 || running >= MAX_ACTIVE) run.x = 1;
-      else running++;
+      // a damaged save with too many running: the extra ones are shelved, never lost (an unknown quest keeps its flag)
+      if (r.x === 1 || (def && running >= MAX_ACTIVE)) run.x = 1;
+      else if (def) running++;
       q.a[id] = run;
+      kept++;
     }
   if (typeof o.pin === 'string' && q.a[o.pin] && !q.a[o.pin].x) q.pin = o.pin;
   p.quests = q;
@@ -164,7 +177,7 @@ export function accept(g: Game, id: string): true | string {
   const run = q.a[id];
   if (run) delete run.x;
   else q.a[id] = { s: 0, c: 0, t: g.now };
-  if (!q.seen.includes(id)) q.seen.push(id);
+  if (!q.seen.includes(id) && q.seen.length < QUEST_CAPS.seen) q.seen.push(id);
   g.system(`Quest taken: ${QUEST[id].title}.`, QUEST_COLOR);
   g.emit('quest', 'accept', id);
   settle(g, id);
@@ -201,7 +214,7 @@ export function pinQuest(g: Game, id: string | null): boolean {
 export function markSeen(g: Game, list: readonly string[] = offer(g).map((d) => d.id)) {
   if (!list.length) return;
   const q = save(g);
-  for (const id of list) if (!q.seen.includes(id) && QUEST[id]) q.seen.push(id);
+  for (const id of list) if (!q.seen.includes(id) && QUEST[id] && q.seen.length < QUEST_CAPS.seen) q.seen.push(id);
   g.emit('quests');
 }
 
@@ -399,7 +412,7 @@ export function tickQuests(g: Game) {
   }
   // the journal keeps the places whose lore the player has read
   const found = g.s.places?.found;
-  if (found && found.length > q.j.length) for (const p of found) if (!q.j.includes(p)) q.j.push(p);
+  if (found && found.length > q.j.length) for (const p of found) if (!q.j.includes(p) && q.j.length < QUEST_CAPS.j) q.j.push(p);
   if (changed) g.emit('quests');
 }
 
