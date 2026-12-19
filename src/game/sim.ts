@@ -58,6 +58,7 @@ import { grainLabel, leatherOf, makeLeather } from './leatherwork';
 import { Merchants } from './merchants';
 import { RUIN_REF, VIGIL_REF, relicWant, ruinWalkAct, ruinWalkCall } from './ruinwalks';
 import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, isGatheringGift, tickGatherings } from './gatherings';
+import { GLUT_GEAR, vendorTake } from './vendorglut';
 import { teleAgentCraft, teleAgentDeath, teleAgentKill, teleAgentXp, teleCaughtUp } from './telemetry';
 
 const TUNICS = ['#8b2e2e', '#2e5a8b', '#2e8b57', '#8b7a2e', '#5a2e8b', '#8b4a2e', '#2e7a8b', '#444444', '#b0b0b0', '#7a2e5a', '#c26a1b', '#1b6ac2'];
@@ -1154,7 +1155,8 @@ export class Sim {
       const price = itemValue(it) * this.r.range(0.75, 1.35) * (0.5 + 0.5 * (durability(it) / maxDurability(it)));
       listItem(m, this.g.now, a.id, a.name, it, price);
     } else {
-      const v = vendorPrice(it);
+      // (Economy 9: the store pays a seller less for the tenth blade within the hour; vendorglut.ts)
+      const v = vendorTake(a, GLUT_GEAR, vendorPrice(it), 1, this.g.now);
       a.gold += v;
       this.g.ledger('in', 'vendor', v);
     }
@@ -2364,7 +2366,8 @@ export class Sim {
       const belief = a.beliefs[mat];
       if (belief <= vendorFloor(mat) * 1.05 && (!bid || bid.price < vendorFloor(mat))) {
         // not worth the market: dump to the vendor
-        const v = vendorFloor(mat) * surplus;
+        // (Economy 9: a whole day's haul of one good is paid down past the first units; vendorglut.ts)
+        const v = vendorTake(a, mat, vendorFloor(mat), surplus, now);
         a.gold += v;
         g.ledger('in', isCurio(mat) ? 'collector' : 'vendor', v);
         a.bag[mat] -= surplus;
@@ -2500,7 +2503,7 @@ export class Sim {
       m.listings.splice(i, 1);
       if (this.r.chance(0.5) && l.price > 20) listItem(m, now, a.id, a.name, l.item, l.price * 0.8);
       else {
-        const v = vendorPrice(l.item);
+        const v = vendorTake(a, GLUT_GEAR, vendorPrice(l.item), 1, now);
         a.gold += v;
         g.ledger('in', 'vendor', v);
       }
