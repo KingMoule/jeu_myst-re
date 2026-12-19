@@ -59,3 +59,8 @@ Goals (owner priority → role):
   budgets under parallel CI load, widened in v0.177.0), v0.177.0 (polish UI: skills panel progress at a glance; QA hunt
   on ML1/ML5, 11 scenarios, no defects), v0.178.0 (chat 7: threads about the player, 11.3 -> 14.2 lines/min active),
   v0.179.0 (Realm 2.0 content lane: land E's pair). Lesson: wait for `build` = success before every merge.
+- 05:34 session (10:34 UTC): v0.179.1 (QA hunt on v0.177-v0.179, 9 scenarios, no defects), v0.180.0 (polish,
+  graphics: sprite pass on four Realm 2.0 beasts), v0.181.0 (content, first hour: the Bee Tree, a grove-placed place),
+  v0.182.0 (much more chat: deeds and partymates as causes; QA gate PASS), v0.183.0 (the retro's first pick: Economy 9
+  vendor glut, vendor share of gold in ~55% -> ~33%). Shipped as one stacked PR after #329 to save CI time. Lesson:
+  `git stash` is shared between worktrees (two builders popped each other's stash): builders must commit WIP instead.
