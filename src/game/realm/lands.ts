@@ -57,6 +57,13 @@ const FEATURES: readonly LandFeature[] = ['none', 'river', 'crest', 'steep'];
 /** The sketch's barrier marks as features: the Sallowrun, the ridges, the Scald (cliffs), the Ravel (a gorge). */
 export type SketchFeature = 'none' | 'river' | 'crest' | 'cliff' | 'gorge';
 
+/**
+ * The ground's look in a land: the geography's biome bent toward the land's own identity (map2 §2.3), so each land is
+ * nameable from the map: reed fens and bogs, tangled thickets, salt flats and dunes, ash, cinders and slag, frost.
+ */
+export type LandBiome = GeoBiome | 'reeds' | 'bog' | 'thicket' | 'saltflat' | 'dunes' | 'ash' | 'cinder' | 'slag' | 'frost';
+export const LAND_BIOMES_EXTRA: readonly LandBiome[] = ['reeds', 'bog', 'thicket', 'saltflat', 'dunes', 'ash', 'cinder', 'slag', 'frost'];
+
 /** A pair of lands the sketch puts side by side, and what it puts between them. */
 export interface TopologyPair {
   a: RegionId;
@@ -413,6 +420,11 @@ export const TOUCH_MIN = 6;
 export const EXTRA_MAX = 8;
 /** A separating feature must hold this share of the pair's border. */
 export const FEATURE_SHARE = 0.5;
+/** How far a featureless border wanders inside its grid squares (noise weight against the bilinear corner weights). */
+const BORDER_WANDER = 0.4;
+/** Tile lookups wander up to about this many tiles on open ground, none within WANDER_CLEAR nodes of a feature. */
+const WANDER = 11;
+const WANDER_CLEAR = 4;
 /** §2.1 at 4.4 tiles/s: Brindlehollow to Hollin Cross ~2.5 min, to Scorchwell ~6 min (road tiles). */
 const ROAD_AE = 660;
 const ROAD_AG = 1584;
@@ -476,6 +488,10 @@ export class RealmLands {
   private readonly sysNode = new Int16Array(GNN).fill(-1);
   private readonly coldR = new Float32Array(GNN);
   private readonly highR = new Float32Array(GNN);
+  /** A slow seeded factor on every growth step (0.5..1.6): cells and districts grow in curves, not grid lines. */
+  private readonly wobble = new Float32Array(GNN);
+  /** How far tile lookups may wander from the grid here (0 near water and range crests, 1 on open ground). */
+  private readonly wander = new Float32Array(GNN);
   private readonly heap = new Heap(1 << 16);
 
   private cellsList: LandCell[] = [];
@@ -542,6 +558,7 @@ export class RealmLands {
     lap('hubs', () => this.placeHubs());
     if (full) {
       lap('districts', () => this.placeDistricts());
+      this.wanderField();
       lap('pockets', () => this.placePockets());
     }
     this.report = this.evaluate(this.assign, true);
@@ -550,6 +567,29 @@ export class RealmLands {
   }
 
   // ---------------------------------------------------------------------------------------------- 0. node fields
+
+  /** The wander field: 0 within WANDER_CLEAR nodes of water or a range crest, rising to 1 two nodes further out. */
+  private wanderField(): void {
+    const d = new Int16Array(GNN).fill(-1);
+    const q: number[] = [];
+    for (let k = 0; k < GNN; k++) if (this.water[k] || this.crest[k] || this.geo.grid.land[k] <= 0) (d[k] = 0), q.push(k);
+    for (let h = 0; h < q.length; h++) {
+      const u = q[h];
+      if (d[u] >= WANDER_CLEAR + 2) continue;
+      const i = nx(u);
+      for (let e = 0; e < 4; e++) {
+        if ((e === 0 && i === GN - 1) || (e === 1 && i === 0)) continue;
+        const v = u + NB4[e];
+        if (v < 0 || v >= GNN || d[v] >= 0) continue;
+        d[v] = d[u] + 1;
+        q.push(v);
+      }
+    }
+    for (let k = 0; k < GNN; k++) {
+      const v = d[k] < 0 ? WANDER_CLEAR + 2 : d[k];
+      this.wander[k] = v <= WANDER_CLEAR ? 0 : v >= WANDER_CLEAR + 2 ? 1 : (v - WANDER_CLEAR) / 2;
+    }
+  }
 
   private fields(): void {
     const { land, river, lake } = this.geo.grid;
@@ -585,6 +625,16 @@ export class RealmLands {
       if (sizes[i] > sizes[big]) big = i;
     }
     for (let k = 0; k < GNN; k++) if (comp[k] >= 0 && (comp[k] === big || sizes[comp[k]] >= total * 0.02)) this.mainland[k] = 1;
+    // the growth wobble: two octaves of value noise (about 110 and 40 tiles), so a border between two seeds over even
+    // ground bends instead of running along a grid row or a diagonal
+    const sw = geoMix(this.seed, 77);
+    for (let k = 0; k < GNN; k++) {
+      const x = nx(k) * G;
+      const y = ny(k) * G;
+      const v = 0.65 * jitter(x / 8, y / 8, sw) + 0.35 * jitter(x / 3, y / 3, sw + 1);
+      const white = ((geoMix(sw + 2, k) >>> 0) / 4294967296) * 2 - 1;
+      this.wobble[k] = 1.1 + 0.55 * v + 0.3 * white;
+    }
     // water, biomes, river systems
     const rs = g.rivers();
     const lakes = g.lakes();
@@ -701,7 +751,7 @@ export class RealmLands {
 
   /** The growth cost of a step from node a to its neighbour b. */
   private stepCost(a: number, b: number): number {
-    let c = 1 + UP * Math.abs(this.el[b] - this.el[a]);
+    let c = (1 + UP * Math.abs(this.el[b] - this.el[a])) * this.wobble[b];
     const wb = this.water[b];
     if (wb !== this.water[a]) {
       if (wb === 1) {
@@ -1932,6 +1982,30 @@ export class RealmLands {
    */
   districtAt(x: number, y: number): number {
     if (!this.geo.isLand(x, y)) return -1;
+    // away from rivers, lakes and crests the lookup point wanders (up to WANDER tiles, a slow noise), so a border
+    // that runs along a grid line over open ground swings across it instead of following it
+    {
+      const fx = x / G;
+      const fy = y / G;
+      const i0 = Math.max(0, Math.min(GN - 2, Math.floor(fx)));
+      const j0 = Math.max(0, Math.min(GN - 2, Math.floor(fy)));
+      const k = j0 * GN + i0;
+      const w = this.wander;
+      const tx = fx - i0;
+      const ty = fy - j0;
+      const a = w[k] + (w[k + 1] - w[k]) * tx;
+      const b = w[k + GN] + (w[k + GN + 1] - w[k + GN]) * tx;
+      const A = (a + (b - a) * ty) * WANDER;
+      if (A > 0) {
+        const s = this.seed + 31337;
+        const qx = x + A * (jitter(x / 3.2, y / 3.2, s) + 0.4 * jitter(x / 1.1, y / 1.1, s + 2));
+        const qy = y + A * (jitter(x / 3.2, y / 3.2, s + 1) + 0.4 * jitter(x / 1.1, y / 1.1, s + 3));
+        if (this.geo.isLand(qx, qy)) {
+          x = qx;
+          y = qy;
+        }
+      }
+    }
     const fx = x / G;
     const fy = y / G;
     const i0 = Math.max(0, Math.min(GN - 2, Math.floor(fx)));
@@ -1968,7 +2042,7 @@ export class RealmLands {
       const end = qe > here ? qe : here;
       let v = weights[c];
       if (top > end) v -= 30 * (top - end);
-      if (wet) v -= 1;
+      if (wet) v -= 3;
       const L = dn[q];
       const at = labels.indexOf(L);
       if (at < 0) {
@@ -1979,10 +2053,89 @@ export class RealmLands {
     let best = -1;
     let bv = -Infinity;
     for (let i = 0; i < labels.length; i++) {
-      const v = vals[i] + 0.22 * jitter(x, y, labels[i] * 7919 + this.seed) + 0.1 * jitter(x * 3, y * 3, labels[i] * 104729 + this.seed);
+      const v = vals[i] + BORDER_WANDER * (jitter(x, y, labels[i] * 7919 + this.seed) + 0.45 * jitter(x * 3, y * 3, labels[i] * 104729 + this.seed));
       if (v > bv || (v === bv && labels[i] < best)) (bv = v), (best = labels[i]);
     }
     return best;
+  }
+
+  /** The ground's look on a tile: the geography's biome as its land wears it (see LandBiome). */
+  biomeAt(x: number, y: number): LandBiome {
+    const b = this.geo.biomeAt(x, y);
+    if (b === 'sea' || b === 'lake' || b === 'river') return b;
+    return this.landBiome(this.landAt(x, y), b, x, y);
+  }
+
+  /**
+   * A geography biome `b` on a tile of land `r` (index into REALM2_REGIONS) as that land wears it. Pure per tile: two
+   * slow noises (about 40 and 14 tiles) mix each land's kinds into patches, and a few cheap fields (heat, height, the
+   * coast, moisture) place them.
+   */
+  landBiome(r: number, b: GeoBiome, x: number, y: number): LandBiome {
+    if (r < 0 || b === 'sea' || b === 'lake' || b === 'river') return b;
+    const n1 = jitter(x / 3, y / 3, this.seed + 4001) + 0.5 * jitter(x, y, this.seed + 4002);
+    const g = this.geo;
+    switch (REALM2_REGIONS[r].id) {
+      case 'A': // meadows and old woods
+        if (b === 'steppe' || b === 'scrub') return 'meadow';
+        if (b === 'tundra' || b === 'moor') return 'heath';
+        return b;
+      case 'B': // low wet fen, the delta: open reeds, marsh in the wettest, meadow islands
+        if (b === 'rock' || b === 'snow' || b === 'beach') return b;
+        if (b === 'marsh' || g.moistureAt(x, y) > 0.62) return n1 > 0.45 ? 'reeds' : 'marsh';
+        if (b === 'forest' || b === 'pinewood') return n1 > 0.2 ? 'woods' : 'reeds';
+        return n1 > -0.25 ? 'reeds' : b === 'woods' ? 'woods' : 'meadow';
+      case 'C': // heath and sea cliffs
+        if (b === 'beach' || b === 'snow') return b;
+        if (g.coastDistanceAt(x, y) < 40 && g.slopeAt(x, y) > 0.004) return 'rock';
+        if (b === 'meadow' || b === 'steppe' || b === 'scrub' || b === 'moor' || b === 'tundra') return n1 > 0.55 ? 'meadow' : 'heath';
+        if (b === 'forest' || b === 'pinewood') return n1 > 0 ? 'woods' : 'heath';
+        return b;
+      case 'D': // fen: black bog, pools of marsh, island oaks
+        if (b === 'rock' || b === 'snow' || b === 'beach') return b;
+        if (b === 'forest' || b === 'woods' || b === 'pinewood') return n1 > -0.3 ? 'woods' : 'bog';
+        return n1 > 0.35 ? 'marsh' : n1 > -0.55 ? 'bog' : 'woods';
+      case 'E': // deep tangled forest
+        if (b === 'rock' || b === 'snow' || b === 'beach' || b === 'marsh') return b;
+        if (b === 'forest' || b === 'pinewood') return n1 > -0.1 ? 'thicket' : 'forest';
+        return n1 > 0.5 ? 'meadow' : n1 > -0.2 ? 'forest' : 'thicket';
+      case 'F': // coast and salt flats
+        if (b === 'rock' || b === 'snow') return b;
+        if (b === 'beach') return 'dunes';
+        if (g.coastDistanceAt(x, y) < 140 + 90 * n1 && g.elevationAt(x, y) < 0.06) return 'saltflat';
+        if (b === 'forest' || b === 'pinewood' || b === 'woods') return n1 > 0.1 ? 'woods' : 'scrub';
+        return n1 > 0.3 ? 'dunes' : 'scrub';
+      case 'G': // smouldering ash hills: cinders where the heat runs high
+        if (b === 'snow' || b === 'beach') return b;
+        if (b === 'rock') return n1 > 0.2 ? 'cinder' : 'rock';
+        if (g.heatAt(x, y) + 0.4 * n1 > 0.86) return 'cinder';
+        if ((b === 'forest' || b === 'woods' || b === 'pinewood') && n1 > 0.25) return 'scrub';
+        return 'ash';
+      case 'H': // one long ridge valley: bare ridges, ash and snow
+        if (b === 'snow' || b === 'rock' || b === 'beach') return b;
+        if (b === 'tundra' || b === 'pinewood' || g.temperatureAt(x, y) < 0.3) return n1 > 0.25 ? 'frost' : n1 > -0.2 ? 'rock' : 'ash';
+        // bare ridges, kiln-scorched ground between
+        return n1 > 0.55 ? 'cinder' : n1 > -0.05 ? 'rock' : 'ash';
+      case 'I': // upland moor, light snow
+        if (b === 'snow' || b === 'rock' || b === 'beach' || b === 'marsh') return b;
+        if (b === 'forest' || b === 'woods') return n1 > -0.2 ? 'pinewood' : 'moor';
+        if (b === 'tundra') return n1 > 0.2 ? 'frost' : 'moor';
+        return n1 > 0.5 ? 'heath' : n1 > -0.6 ? 'moor' : 'frost';
+      case 'J': // deep snow
+        if (b === 'rock' || b === 'beach') return b;
+        if (b === 'snow') return 'snow';
+        if (b === 'forest' || b === 'woods' || b === 'pinewood') return n1 > 0.3 ? 'frost' : 'pinewood';
+        return n1 > -0.45 ? 'frost' : n1 > -0.7 ? 'snow' : 'tundra';
+      case 'K': // slag fields
+        if (b === 'snow' || b === 'beach') return b;
+        if (b === 'rock') return 'rock';
+        return n1 > -0.1 ? 'slag' : n1 > -0.6 ? 'ash' : 'rock';
+      case 'L': // snow and ash over ruins
+        if (b === 'snow' || b === 'rock' || b === 'beach') return b;
+        return n1 > 0.05 ? 'frost' : n1 > -0.45 ? 'ash' : 'tundra';
+      default: // the Hushlands: terrain only until opened
+        return b;
+    }
   }
 
   /** The land of a tile (index into REALM2_REGIONS), -1 at sea. */

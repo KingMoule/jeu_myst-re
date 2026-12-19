@@ -5,10 +5,15 @@
 import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { GEO_LAND_BIOMES, GEO_MARGIN, type GeoBiome, RealmGeo, realm2Geo } from '../src/game/realm/geo';
+import { riverStraightness, seaMargins } from './realm2shape';
 
 const SEEDS = [1337, 4242];
 const geos = SEEDS.map((s) => realm2Geo(s));
 const S = 2048;
+/** No river stretch longer than this (tiles) within a tile of a straight line. */
+const RIVER_STRAIGHT = 100;
+/** The sea margins of the four sides spread over at least this many tiles. */
+const MARGIN_SPREAD = 40;
 
 /** Land on a 4-tile sample grid: share of the frame and the coast's length (4-connected edges) over sqrt(area). */
 function outline(g: RealmGeo): { share: number; ratio: number } {
@@ -62,10 +67,12 @@ function fingerprint(g: RealmGeo): string {
 }
 
 describe('realm2 geography: the continent', () => {
-  it('land covers 55-70% of the frame', () => {
+  it('land covers 50-70% of the frame', () => {
+    // R1.1 critic fixes: 55% of a square frame with a sea margin all round could only be a squarish slab (the land
+    // filled ~85% of its box); at ~51% the continent sits in its sea with bays and uneven margins.
     for (const g of geos) {
       const { share } = outline(g);
-      expect(share, `seed ${g.seed}`).toBeGreaterThan(0.55);
+      expect(share, `seed ${g.seed}`).toBeGreaterThan(0.5);
       expect(share, `seed ${g.seed}`).toBeLessThan(0.7);
     }
   });
@@ -74,6 +81,15 @@ describe('realm2 geography: the continent', () => {
     // Measured the same way (4-tile grid, 4-connected edges): a square scores 4.0, a disc 4.5, and the rejected
     // land-first plan (realm2/r11-base, seeds 1337/4242/7) 5.2-6.2. This geography scores 10-12.5 over 16 seeds.
     for (const g of geos) expect(outline(g).ratio, `seed ${g.seed}`).toBeGreaterThan(8);
+  });
+
+  it('not cropped to a square: the sea margin differs from side to side', () => {
+    // mean distance from each frame edge to the main body; the square R1.1b layout spread 14-33 tiles over its sides
+    for (const g of geos) {
+      const m = seaMargins(g);
+      const v = [m.n, m.e, m.s, m.w];
+      expect(Math.max(...v) - Math.min(...v), `seed ${g.seed} ${v.map((a) => a.toFixed(0)).join('/')}`).toBeGreaterThan(MARGIN_SPREAD);
+    }
   });
 
   it('no land within the frame margin, and the shelf keeps islets offshore', () => {
@@ -231,6 +247,15 @@ describe('realm2 geography: water', () => {
     }
   });
 
+  it('no river runs straight: no stretch over RIVER_STRAIGHT tiles stays within a tile of one line', () => {
+    // measured (1 tile, gaps up to 3): R1.1b 127-136 tiles (grid-straight reaches on even slopes and the great
+    // valley's straight legs); now 65-90
+    for (const g of geos) {
+      const run = riverStraightness(g, 1, 3);
+      expect(run.len, `seed ${g.seed} river ${run.river} at ${run.x0.toFixed(0)},${run.y0.toFixed(0)}`).toBeLessThan(RIVER_STRAIGHT);
+    }
+  });
+
   it('the main river winds: length over the distance from its spring to its mouth > 1.3', () => {
     for (const g of geos) {
       const m = g.mainRiver()!;
@@ -266,7 +291,7 @@ describe('realm2 geography: build', () => {
     expect(fingerprint(realm2Geo(SEEDS[0]))).toBe(a);
     expect(fingerprint(geos[1])).not.toBe(a);
     // the golden layout of seed 1337: exact maths gives the same map on every engine (a change here is a new map)
-    expect(a).toBe('957e88d');
+    expect(a).toBe('671063c2');
   });
 
   it('builds within budget (about 150-400 ms here; CI margin x3)', () => {

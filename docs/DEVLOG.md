@@ -2522,3 +2522,22 @@
   folded Chat button. tests/chatidle.test.ts (5).
 - The phone Menu button is a 96x48 labelled pill. The leaderboard stand reads "Realm Ledger" (id unchanged), so
   "Board" means the Contract Board only. QA gate PASS after one fix (Enter from the game now opens an idle chat).
+
+## v0.185.1 — 2026-12-19 — Realm 2.0 R1.1 critic fixes: a real-world outline, no ruled lines, a look per land (world-builder)
+- Straight lines, found and fixed (`tests/realm2shape.ts` measures runs within a tile of a line): the great valley was
+  an A* over smooth costs (straight legs of 300+ tiles, and land borders on them); now a mid-scale cost noise and
+  `bendPath` (smoothed, swung up to ~110 tiles, walked back onto the grid). Even slopes (coastal ramps, plateau tilts)
+  drained in parallel D8 combs: `rollPlains` rolls the ground by its own capped tilt; filled flats drain by a slow
+  weight field (`flatW`); river meanders grow with the river (up to 30 tiles). Cells grew four ways at even cost (L1
+  bisectors along rows and diagonals): a seeded wobble on every step; tile lookups wander up to 11 tiles away from
+  rivers, lakes and crests; the coast frays at the tile level (`COAST_FRAY`). River runs 127-136 -> under 100, border
+  runs 106-138 -> 44 on the pinned seed.
+- Outline: 55% land in a square frame with an even margin could only be a slab (~85% of its box), so the land share is
+  50% (~51.5% of tiles; the geo test bound moved to 50-70%); the continent leans off-centre, each side has its own
+  swinging margin (sea margin spread 14-33 -> 40-140 tiles), large bays cut the south and east coasts, and low ridges
+  rise through land far from every range (the even green peninsula).
+- A look per land: `RealmLands.biomeAt` / `landBiome` bend the geography's biome toward map2 §2.3 (B reeds and marsh,
+  C heath and cliffs, D bog, E thicket, F salt flats and dunes, G ash with cinders on the heat, H bare ridges, I moor,
+  J frost, K slag, L frost and ash); no land over 80% one look, neighbours never share a top look.
+- `REALM2_SEED` 1122: the only one of 1,171 seeds (10 min, one thread) passing every hard constraint. Goldens
+  re-pinned. Tests: river and border straightness, side margins, per-land looks. Simhash unchanged.

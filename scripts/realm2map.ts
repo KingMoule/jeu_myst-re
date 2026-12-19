@@ -14,7 +14,7 @@ import { mkdirSync, writeFileSync } from 'fs';
 import { dirname } from 'path';
 import { deflateSync } from 'zlib';
 import { realm2Geo, type GeoBiome, type RealmGeo } from '../src/game/realm/geo';
-import { realm2Lands } from '../src/game/realm/lands';
+import { realm2Lands, type LandBiome } from '../src/game/realm/lands';
 import { REALM2_SEED } from '../src/data/realm2';
 import { realm2Plan, type Biome } from '../src/game/realm/plan';
 
@@ -159,10 +159,26 @@ function planMap(): void {
 }
 
 /** The geography drawn (hill shading, the sea by depth, lakes, rivers, biomes) on a square of tiles. */
-function geoImage(geo: RealmGeo, cx: number, cy: number, span: number, K: number): { img: Uint8Array; W: number } {
+function geoImage(
+  geo: RealmGeo,
+  cx: number,
+  cy: number,
+  span: number,
+  K: number,
+  look?: (b: GeoBiome, x: number, y: number) => LandBiome,
+): { img: Uint8Array; W: number } {
   const W = Math.floor(span / K);
   const img = new Uint8Array(W * W * 3);
-  const COL: Record<GeoBiome, readonly number[]> = {
+  const COL: Record<LandBiome, readonly number[]> = {
+    reeds: [178, 176, 96],
+    bog: [96, 100, 66],
+    thicket: [38, 74, 44],
+    saltflat: [232, 226, 210],
+    dunes: [216, 196, 146],
+    ash: [124, 118, 112],
+    cinder: [128, 70, 50],
+    slag: [82, 88, 100],
+    frost: [212, 220, 226],
     sea: [40, 74, 118],
     lake: [74, 124, 168],
     river: [62, 112, 168],
@@ -174,14 +190,14 @@ function geoImage(geo: RealmGeo, cx: number, cy: number, span: number, K: number
     woods: [110, 156, 82],
     forest: [62, 112, 62],
     pinewood: [58, 94, 76],
-    heath: [160, 146, 112],
+    heath: [152, 124, 122],
     moor: [132, 136, 106],
     tundra: [176, 176, 156],
     rock: [142, 134, 126],
     snow: [242, 244, 248],
   };
   const elev = new Float32Array(W * W);
-  const bio: GeoBiome[] = new Array(W * W);
+  const bio: LandBiome[] = new Array(W * W);
   const land = new Float32Array(W * W);
   for (let py = 0; py < W; py++)
     for (let px = 0; px < W; px++) {
@@ -189,7 +205,8 @@ function geoImage(geo: RealmGeo, cx: number, cy: number, span: number, K: number
       const x = cx + px * K;
       const y = cy + py * K;
       elev[k] = geo.elevationAt(x, y);
-      bio[k] = geo.biomeAt(x, y);
+      const gb = geo.biomeAt(x, y);
+      bio[k] = look ? look(gb, x, y) : gb;
       land[k] = geo.landnessAt(x, y);
     }
   const put = (k: number, c: readonly number[]) => {
@@ -220,7 +237,8 @@ function geoImage(geo: RealmGeo, cx: number, cy: number, span: number, K: number
         const shade = Math.max(0.45, Math.min(1.3, 0.35 + 0.95 * lam));
         const tint = 0.9 + 0.22 * Math.min(1, Math.max(0, e));
         c = c.map((v) => v * shade * tint);
-        if (b === 'marsh' && ((px * 7 + py * 13) % 5 === 0 || (px + py * 3) % 7 === 0)) c = c.map((v) => v * 0.8);
+        if ((b === 'marsh' || b === 'bog' || b === 'reeds') && ((px * 7 + py * 13) % 5 === 0 || (px + py * 3) % 7 === 0)) c = c.map((v) => v * 0.8);
+        if (b === 'cinder' && (px * 5 + py * 11) % 9 === 0) c = [c[0] * 1.5 + 40, c[1] * 0.9, c[2] * 0.6];
         // a thin dark coastline
         const ns = [k - 1, k + 1, k - W, k + W];
         if (ns.some((n) => n >= 0 && n < W * W && bio[n] === 'sea')) c = c.map((v) => v * 0.62);
@@ -323,7 +341,7 @@ function landsMap(args: string[]): void {
   const geo = realm2Geo(seed);
   const geoMs = performance.now() - t0;
   const lands = realm2Lands(seed, geo);
-  const { img, W } = geoImage(geo, cx, cy, span, K);
+  const { img, W } = geoImage(geo, cx, cy, span, K, (b, x, y) => lands.landBiome(lands.landAt(x, y), b, x, y));
   const t1 = performance.now();
   const dis = new Int16Array(W * W);
   for (let py = 0; py < W; py++) for (let px = 0; px < W; px++) dis[py * W + px] = lands.districtAt(cx + px * K, cy + py * K);
