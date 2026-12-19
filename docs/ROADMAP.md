@@ -12,8 +12,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     v1 fixture, C4 data (draft text); gates hold: no book before goal `gear`, fixture loads, `simhash --core` equal.
   - [x] Q1b more acts and roles (gameplay-programmer) — vNEXT: every act kind hooked (contract, buy/sell with venue,
     give, party, caravan, lay, delve, enchant, carve, boss, search, eat, quaff, plant); `Cond.extra`; roles (RoleDef:
-    hashed pick, reserved Need, reassign on death/leaving/10 min away, stand-in at their station); C4, R1, R2, C1 (to
-    the Sunk Chest) headless. Open for Q2: show `roleHolder()`, mark the reserved Need on the board.
+    hashed pick, reserved Need, reassign on death/leaving/10 min away, stand-in at their station with a "Hand over"
+    card button); C4, R1, R2, C1 (to the Sunk Chest) headless. Open: mark the reserved Need on the board; when 'zone'
+    marks get a marker, C1's role step should point at the Contract Board while an adventurer holds it.
   - [x] Q2 questbook UI (ui-ux-designer) — v0.191.0: `ui/questbook.ts` (J / menu entry, tabs Active/Available/Done/
     Journal, cards with found line, zones, clue, hints, glosses, steps ahead as icons, countdowns, Claim), welcome
     page, "!" badge, riddle card, toasts on every quest event, "Quest:" HUD line + one marker (`markerSpec`), moon on

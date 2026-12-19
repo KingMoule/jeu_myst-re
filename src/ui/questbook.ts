@@ -34,7 +34,7 @@ export const BOOK_ICON = '📖';
 // ------------------------------------------------------------------ the ops (realm server)
 
 /** The book's actions: the `quest*` ops of game/ops.ts (run here in the solo game, sent to the realm server there). */
-export type QuestOpName = 'questAccept' | 'questAbandon' | 'questPin' | 'questClaim' | 'questTitle' | 'questWelcome' | 'questSeen';
+export type QuestOpName = 'questAccept' | 'questAbandon' | 'questPin' | 'questClaim' | 'questTitle' | 'questWelcome' | 'questSeen' | 'questHandOver';
 
 /** Run a quest op through `act` (solo: at once; `?realm=server`: the server runs it and its patch brings the result). */
 export function questOp(g: Game, op: QuestOpName, ...args: unknown[]): unknown {
@@ -123,6 +123,8 @@ export interface QuestCard {
   resumes?: number;
   reward: string[];
   journal: string;
+  /** The current step's goods can go to its stand-in here: the button's words (Quests Q1b). */
+  handOver?: string;
 }
 
 /** A role step's `{key}`: the adventurer playing it, else a plain word. */
@@ -156,6 +158,7 @@ export function questCard(g: Game, v: QuestView): QuestCard {
   };
   const w = waitLine(v);
   if (w && v.status === 'active') c.wait = w;
+  if (v.handOver) c.handOver = v.handOver;
   if (v.kind === 'riddle' && v.status === 'active' && def.nudges && v.nudges.length < def.nudges.length) {
     const left = Math.max(1, Math.ceil((NUDGE_AT[v.nudges.length] - (run?.p ?? 0)) / 60));
     c.nextHint = `${v.nudges.length ? 'Another hint' : 'A hint'} after ${left} more minute${left > 1 ? 's' : ''} with this riddle taken.`;
@@ -296,6 +299,7 @@ export function cardHtml(c: QuestCard, folded: boolean | null): string {
   // the main buttons
   const btns: string[] = [];
   if (c.status === 'ready') btns.push(`<button class="primary q-claim" data-qa="claim" data-q="${c.id}">Claim reward</button>`);
+  if (c.handOver) btns.push(`<button class="primary" data-qa="handover" data-q="${c.id}">${esc(c.handOver)}</button>`);
   if (c.status === 'available') btns.push(`<button class="primary" data-qa="accept" data-q="${c.id}">${c.resumes !== undefined && c.resumes > 0 ? `Resume (step ${c.resumes + 1})` : 'Take quest'}</button>`);
   if (c.status === 'active' || c.status === 'ready') btns.push(`<button data-qa="pin" data-q="${c.id}" class="${c.pinned ? 'on' : ''}" title="${c.pinned ? 'Stop following it on screen' : 'Follow it on screen, under your goal'}">${c.pinned ? 'Unpin' : 'Pin'}</button>`);
   const cur = c.steps[c.stepNo];
@@ -555,6 +559,11 @@ export class Questbook {
         case 'claim':
           questOp(g, 'questClaim', id);
           break;
+        case 'handover': {
+          const r = questOp(g, 'questHandOver', id);
+          if (typeof r === 'string') this.host.toast(r, '#ff9a7a');
+          break;
+        }
         case 'title':
           questOp(g, 'questTitle', btn.dataset.t || null);
           break;

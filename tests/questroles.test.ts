@@ -19,7 +19,9 @@ import { deliverBlocks } from '../src/game/works';
 import { pitchCamp, roadCampTick, seatPos } from '../src/game/roadcamps';
 import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
 import { QUEST, QUESTS, ROLE_AWAY, STAND_INS, campActId, type QuestDef } from '../src/data/quests';
-import { HAND_REACH, STAND_IN, abandon, accept, claim, pinQuest, questStatus, questView, readWelcome, roleHolder, tickQuests, wearTitle } from '../src/game/quests';
+import { HAND_REACH, STAND_IN, abandon, accept, claim, handOverBlock, pinQuest, questStatus, questView, readWelcome, roleHolder, tickQuests, wearTitle } from '../src/game/quests';
+import { act } from '../src/game/ops';
+import { questCard } from '../src/ui/questbook';
 import type { AgentState } from '../src/game/state';
 
 const SEED = 4242;
@@ -239,8 +241,9 @@ describe('Q1b: roles and their stand-in', () => {
     const need = roleNeed(g.s, C1)!;
     expect(need).toMatchObject({ by: holder.id, mat: 'plank_oak', qty: 8, q: C1, why: "the stockade's new walk" });
     // the card names them, and the Q2 helper too
-    expect(questView(g, C1)!.steps[2].text).toBe(`Give 8 Oak Planks to ${holder.name}, who has posted a Need for them, or to the factor.`);
+    expect(questView(g, C1)!.steps[2].text).toBe(`Give 8 Oak Planks to ${holder.name}, who has posted a Need for them on the Contract Board.`);
     expect(roleHolder(g, C1)).toEqual({ id: holder.id, name: holder.name, standIn: false });
+    expect(questCard(g, questView(g, C1)!).steps[2].text).toContain(holder.name);
     // the same quest, accept time and cast pick the same builder
     const g2 = hero();
     cast(g2, g2.s.agents.slice(0, 3));
@@ -313,7 +316,7 @@ describe('Q1b: roles and their stand-in', () => {
     expect(roleNeed(g.s, C1)?.by).toBe(run.who);
   });
 
-  it('with nobody who fits, the stand-in holds it: the card says so and the factor takes the planks', () => {
+  it('with nobody who fits, the stand-in holds it: the card says so and the factor takes the planks, on purpose', () => {
     const { g, run } = atRoleStep(2, 70);
     expect(run.who).toBe(STAND_IN);
     expect(roleNeed(g.s, C1)).toBeUndefined();
@@ -327,27 +330,83 @@ describe('Q1b: roles and their stand-in', () => {
     g.on('toast', (t: string) => toasts.push(t));
     g.act('use', 'market');
     expect(toasts.pop()).toBe('The factor is waiting for 8 Oak Planks.');
+    expect(handOverBlock(g, C1)).toBe('short');
+    expect(act(g, 'questHandOver', C1)).toBe('The factor is waiting for 8 Oak Planks.');
     // the town's Trading Post is not the factor
     const town = station(g, 'market');
     standAt(g, town.x, town.y);
     addMat(g.p.inv, 'plank_oak', 8);
+    expect(handOverBlock(g, C1)).toBe('far');
+    expect(questView(g, C1)!.handOver).toBeUndefined();
+    expect(typeof act(g, 'questHandOver', C1)).toBe('string');
+    // at the post with the planks: opening it or buying there takes nothing, the book's button does
+    standAt(g, post.x, post.y);
     g.act('use', 'market');
+    g.act('buy', 'log_oak', 1, 'book');
+    expect(toasts.pop()).toMatch(/Questbook/);
     expect(run.s).toBe(2);
-    // a fitting adventurer comes online later: they are asked within a minute
+    expect(countMat(g.p.inv, 'plank_oak')).toBe(8);
+    expect(questView(g, C1)!.handOver).toBe('Hand 8 Oak Planks to the factor');
+    const out = g.s.ledger.matOut?.quest ?? 0;
+    expect(act(g, 'questHandOver', C1)).toBe(true);
+    expect(run.s).toBe(3);
+    expect(countMat(g.p.inv, 'plank_oak')).toBe(0);
+    expect(g.s.ledger.matOut!.quest).toBeGreaterThan(out);
+    expect(act(g, 'questHandOver', C1)).toBe('Nobody here is waiting for that.');
+  });
+
+  it('while an adventurer holds the role the factor takes nothing; a fitting one who comes online later is asked', () => {
+    const { g, run } = atRoleStep(2, 70);
+    expect(run.who).toBe(STAND_IN);
+    const post = station(g, STAND_INS.factor.station, STAND_INS.factor.site);
     standAt(g, post.x + HAND_REACH + 3, post.y);
     const late = g.s.agents[5];
     cast(g, [late], 18);
     g.s.time += 61;
     tickQuests(g);
     expect(run.who).toBe(late.id);
-    // ...but the factor still takes the planks (the stand-in's branch is always open), and the Need comes down
+    expect(roleNeed(g.s, C1)!.by).toBe(late.id);
+    // the planks go to them through their Need: the factor's branch is closed
     standAt(g, post.x, post.y);
-    const out = g.s.ledger.matOut?.quest ?? 0;
+    addMat(g.p.inv, 'plank_oak', 8);
+    expect(handOverBlock(g, C1)).toBe('none');
+    expect(questView(g, C1)!.handOver).toBeUndefined();
+    expect(act(g, 'questHandOver', C1)).toBe('Nobody here is waiting for that.');
     g.act('use', 'market');
-    expect(run.s).toBe(3);
-    expect(countMat(g.p.inv, 'plank_oak')).toBe(0);
-    expect(g.s.ledger.matOut!.quest).toBeGreaterThan(out);
+    expect(run.s).toBe(2);
+    expect(countMat(g.p.inv, 'plank_oak')).toBe(8);
+  });
+
+  it('a reserved Need with no role behind it comes down (quest set aside, past the step, or gone from the book)', () => {
+    const { g, run } = atRoleStep(2);
+    const need = roleNeed(g.s, C1)!;
+    expect(need).toBeTruthy();
+    // a stale copy left behind (an older or damaged save): set aside
+    run.x = 1;
+    g.s.contracts.needs!.open.push({ ...need });
+    tickQuests(g);
     expect(roleNeed(g.s, C1)).toBeUndefined();
+    // the quest gone from the book entirely
+    run.x = undefined;
+    tickQuests(g);
+    const again = roleNeed(g.s, C1)!;
+    expect(again).toBeTruthy();
+    delete g.p.quests!.a[C1];
+    tickQuests(g);
+    expect(roleNeed(g.s, C1)).toBeUndefined();
+    // held by someone else than the run's holder
+    const g2 = atRoleStep(2).g;
+    const n2 = roleNeed(g2.s, C1)!;
+    n2.by = 'nobody';
+    tickQuests(g2);
+    expect(g2.s.contracts.needs!.open.some((n) => n.q === C1 && n.by === 'nobody')).toBe(false);
+    // the load path keeps none either
+    const g3 = atRoleStep(2).g;
+    g3.p.quests!.a[C1].x = 1;
+    g3.s.contracts.needs!.open.push({ ...roleNeed(g3.s, C1)! });
+    const g4 = new Game(migrate(JSON.parse(saveJson(g3.s))), SEED);
+    tickQuests(g4);
+    expect(roleNeed(g4.s, C1)).toBeUndefined();
   });
 
   it('offline (Sim.catchUp): the holder keeps the role through deaths and time away; one who quit is replaced', () => {
@@ -479,12 +538,15 @@ describe('chapter 1 end to end, headless', () => {
     // 4. the Gulper Wallow cleared
     g.act('camp', campActId(2));
     expect(run.s).toBe(4);
-    // 5. Mending Draughts bought on the book at the stockade's Factor's Post: the factor takes them there and then
+    // 5. Mending Draughts bought on the book at the stockade's Factor's Post, then handed to the factor from the book
     const post = station(g, 'market', 'outpost');
     standAt(g, post.x, post.y);
     placeOrder(g.s.market, g.settlement, g.now, on[0].id, 'sell', 'pot_heal_2', 20, 5);
     g.p.gold = 10_000;
     expect(marketBuy(g, 'pot_heal_2', 40, 3)).toBe(3);
+    expect(run.s).toBe(4);
+    expect(questView(g, C1)!.handOver).toBe('Hand 3 Mending Draughts to the factor');
+    expect(act(g, 'questHandOver', C1)).toBe(true);
     expect(countMat(g.p.inv, 'pot_heal_2')).toBe(0);
     expect(run.s).toBe(5);
     // 6. waits for Q4 (the Sunk Chest)

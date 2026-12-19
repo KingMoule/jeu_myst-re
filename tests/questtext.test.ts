@@ -193,11 +193,11 @@ describe('quest text: chains', () => {
           expect([theirs!.act, theirs!.id, theirs!.n]).toEqual([mine!.act, mine!.id, mine!.n]);
           expect(r.alone).not.toMatch(/\{\w+\}/);
           expect(r.alone).toContain(si.name);
-          expect(st.text).toContain(si.name);
           expect(r.why.length).toBeGreaterThan(3);
         } else expect(st.role, `step ${i + 1} role without a placeholder`).toBeUndefined();
         // a give to a stand-in names them in the step's words
-        for (const c of leaves(st.goal)) if ('act' in c && c.act === 'give' && c.extra && STAND_INS[c.extra]) expect(st.text, `step ${i + 1}`).toContain(STAND_INS[c.extra].name);
+        // (on a role step the stand-in's words are `alone`, checked above)
+        if (!st.role) for (const c of leaves(st.goal)) if ('act' in c && c.act === 'give' && c.extra && STAND_INS[c.extra]) expect(st.text, `step ${i + 1}`).toContain(STAND_INS[c.extra].name);
       }
     });
   }

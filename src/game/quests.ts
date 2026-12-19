@@ -426,8 +426,8 @@ function settle(g: Game, id: string) {
 export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number, extra?: string) {
   const a = g.p.quests?.a;
   if (!a) return;
-  // at a stand-in's station (opening it, or buying there): a step that gives them goods takes them now
-  if (kind === 'use' || kind === 'buy') handOver(g, kind === 'use');
+  // opening a stand-in's station: a word on what they wait for (the goods go only through the book's Hand over)
+  if (kind === 'use') standInWord(g);
   let changed = false;
   for (const qid in a) {
     const run = a[qid];
@@ -456,6 +456,7 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
 export function tickQuests(g: Game) {
   const q = g.p.quests;
   if (!q) return;
+  dropOrphanNeeds(g);
   let changed = false;
   for (const id in q.a) {
     const run = q.a[id];
@@ -641,6 +642,26 @@ export function rolesCaughtUp(g: Game) {
   if (g.p.quests) WATCH.delete(g);
 }
 
+/**
+ * A role's reserved Need with no role behind it (its quest gone, set aside or past the role step, or held by someone
+ * else: a damaged or older save) comes down. Cheap: the board holds a handful of notices.
+ */
+export function dropOrphanNeeds(g: Game) {
+  const open = g.s.contracts.needs?.open;
+  if (!open) return;
+  for (let i = open.length - 1; i >= 0; i--) {
+    const n = open[i];
+    if (!n.q) continue;
+    const run = g.p.quests?.a[n.q];
+    const def = QUEST[n.q];
+    const st = run && def && !run.x ? def.steps[run.s] : undefined;
+    if (st?.role && run!.who === n.by) continue;
+    open.splice(i, 1);
+    g.s.contracts.needs!.gone++;
+    g.emit('contracts');
+  }
+}
+
 /** The goods a role holder was given (runtime): they take them where they were wanted and put them to use. */
 interface UsedWatch {
   id: string;
@@ -694,36 +715,61 @@ function standInAt(g: Game, key: string) {
 }
 
 /**
- * At a stand-in's station (the player opened it, or bought there): each running step with a give to that stand-in
- * takes the goods it still wants from the bags (ledger `matOut.quest`) and counts the give. Short of them, opening the
- * station gets a word on what is wanted.
+ * The current step's give to a stand-in that is open now: the step gives to them (`extra` a STAND_INS key) and, on a
+ * role step, no adventurer holds the role (while one does, the goods go to them through their Need). Null otherwise.
  */
-function handOver(g: Game, says: boolean) {
+function standInGive(g: Game, qid: string): { c: ActCond; want: number; name: string; st: StepDef } | null {
+  const run = g.p.quests?.a[qid];
+  const def = QUEST[qid];
+  if (!run || run.x || !def || run.s >= def.steps.length) return null;
+  const st = def.steps[run.s];
+  if (st.role && run.who !== STAND_IN) return null;
+  for (const c of leaves(st.goal))
+    if ('act' in c && c.act === 'give' && c.id && c.extra && STAND_INS[c.extra]) return { c, want: Math.max(1, c.n - run.c), name: STAND_INS[c.extra].name, st };
+  return null;
+}
+
+/** Why the player cannot hand a step's goods to its stand-in now ('none': no such give open; 'far'; 'short'), or null. */
+export function handOverBlock(g: Game, qid: string): 'none' | 'far' | 'short' | null {
+  const h = standInGive(g, qid);
+  if (!h) return 'none';
+  const at = standInAt(g, h.c.extra!);
+  if (!at || g.delve || dist(g.p.x, g.p.y, at.x + 0.5, at.y + 0.5) > HAND_REACH) return 'far';
+  return countMat(g.p.inv, h.c.id!) < h.want ? 'short' : null;
+}
+
+/**
+ * The player hands a step's goods to its stand-in, on purpose (the Questbook's "Hand over" button, op `questHandOver`):
+ * standing at their station with the goods, which are taken (ledger `matOut.quest`) and counted as the give. True, or
+ * the reason in words.
+ */
+export function handOverTo(g: Game, qid: string): true | string {
+  const h = standInGive(g, qid);
+  const why = handOverBlock(g, qid);
+  if (!h || why === 'none') return 'Nobody here is waiting for that.';
+  const who = `${h.name[0].toUpperCase()}${h.name.slice(1)}`;
+  if (why === 'far') return `${who} waits at the ${standInAt(g, h.c.extra!)?.name ?? 'stockade'}. Go there first.`;
+  if (why === 'short') return `${who} is waiting for ${qtyName(h.c.id!, h.want)}.`;
+  removeMat(g.p.inv, h.c.id!, h.want);
+  const L = (g.s.ledger.matOut ??= {});
+  L.quest = (L.quest ?? 0) + (MAT[h.c.id!]?.baseValue ?? 0) * h.want;
+  g.toast(`You hand ${qtyName(h.c.id!, h.want)} to ${h.name}.`, QUEST_COLOR);
+  g.emit('inv');
+  g.act('give', h.c.id!, h.want, h.c.extra!);
+  return true;
+}
+
+/** Opening a stand-in's station: a word on a step they are waiting for (nothing is taken without the button). */
+function standInWord(g: Game) {
   const a = g.p.quests?.a;
   if (!a) return;
   for (const qid in a) {
-    const run = a[qid];
-    const def = QUEST[qid];
-    if (run.x || !def || run.s >= def.steps.length) continue;
-    for (const c of leaves(def.steps[run.s].goal)) {
-      if (!('act' in c) || c.act !== 'give' || !c.id || !c.extra || !STAND_INS[c.extra]) continue;
-      const at = standInAt(g, c.extra);
-      if (!at || dist(g.p.x, g.p.y, at.x + 0.5, at.y + 0.5) > HAND_REACH) continue;
-      const want = Math.max(1, c.n - run.c);
-      const who = STAND_INS[c.extra].name;
-      const have = countMat(g.p.inv, c.id);
-      if (have < want) {
-        if (says) g.toast(`${who[0].toUpperCase()}${who.slice(1)} is waiting for ${qtyName(c.id, want)}${have ? ` (you carry ${have})` : ''}.`, '#cfc0a0');
-        continue;
-      }
-      removeMat(g.p.inv, c.id, want);
-      const L = (g.s.ledger.matOut ??= {});
-      L.quest = (L.quest ?? 0) + (MAT[c.id]?.baseValue ?? 0) * want;
-      g.toast(`You hand ${qtyName(c.id, want)} to ${who}.`, QUEST_COLOR);
-      g.emit('inv');
-      g.act('give', c.id, want, c.extra);
-      break;
-    }
+    const why = handOverBlock(g, qid);
+    if (why === 'none' || why === 'far') continue;
+    const h = standInGive(g, qid)!;
+    const who = `${h.name[0].toUpperCase()}${h.name.slice(1)}`;
+    g.toast(why === 'short' ? `${who} is waiting for ${qtyName(h.c.id!, h.want)}.` : `${who} can take your ${qtyName(h.c.id!, h.want)}: hand them over from the Questbook.`, '#cfc0a0');
+    return;
   }
 }
 
@@ -814,6 +860,8 @@ export interface QuestView {
   /** Not yet seen in the book (the "!" badge). */
   fresh: boolean;
   reward: QuestDef['reward'];
+  /** The current step's goods can be handed to its stand-in right here ("Hand 3 Mending Draughts to the factor"). */
+  handOver?: string;
 }
 
 export function questView(g: Game, id: string): QuestView | null {
@@ -854,6 +902,10 @@ export function questView(g: Game, id: string): QuestView | null {
     }
   }
   if (status === 'available' && run?.x) v.resumes = run.s;
+  if (status === 'active' && !handOverBlock(g, id)) {
+    const h = standInGive(g, id)!;
+    v.handOver = `Hand ${qtyName(h.c.id!, h.want)} to ${h.name}`;
+  }
   return v;
 }
 

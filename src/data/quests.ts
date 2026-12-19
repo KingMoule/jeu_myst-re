@@ -98,8 +98,8 @@ export interface StepDef {
 /**
  * A role (docs/design/quests.md §3b): `{key}` in the step's text names a real adventurer the runner picks, and the
  * goal's branch with `extra: 'role'` is done for (or with) them. The goal always has another branch done for the
- * stand-in (`extra: standIn`), so the step never stalls: while no adventurer fits, the stand-in holds the role and the
- * card reads `alone`.
+ * stand-in (`extra: standIn`), so the step never stalls: while no adventurer fits, the stand-in holds the role, the
+ * card reads `alone`, and that branch is the one open (while an adventurer holds it, only theirs is).
  * - The pick hashes the realm seed, the quest, its accept time and the step over the adventurers who fit, sorted by
  *   id (no rng). Fit: online, in the quest's band (a little either side), able to pay for what they ask; `like`
  *   adventurers first.
@@ -121,8 +121,9 @@ export interface RoleDef {
 }
 
 /**
- * The stand-ins: townsfolk who take a role's part when no adventurer can. Handing them a step's goods is standing at
- * their station (opening it, or buying there) while carrying them: the goods are taken, and that is the give.
+ * The stand-ins: townsfolk who take a role's part when no adventurer can (and take a step's goods when it gives to
+ * them by name). Handing them over is deliberate: standing at their station with the goods, the Questbook's "Hand
+ * over" button (op `questHandOver`); opening the station only says what they wait for.
  */
 export interface StandIn {
   /** As the text says it ("the factor"). */
@@ -346,7 +347,7 @@ export const QUESTS: QuestDef[] = [
       { text: 'Fell 12 Oak Logs.', sys: 'logging', goal: { act: 'gather', id: 'log_oak', n: 12 }, mark: { node: 'tree_oak' } },
       { text: 'Saw 8 Oak Planks at the Workbench.', sys: 'workbench', goal: { act: 'craft', id: 'plank_oak', n: 8 }, mark: { station: 'workbench' } },
       {
-        text: 'Give 8 Oak Planks to {builder}, who has posted a Need for them, or to the factor.',
+        text: 'Give 8 Oak Planks to {builder}, who has posted a Need for them on the Contract Board.',
         sys: 'adventurers',
         goal: { any: [{ act: 'give', id: 'plank_oak', n: 8, extra: 'role' }, { act: 'give', id: 'plank_oak', n: 8, extra: 'factor' }] },
         role: {
