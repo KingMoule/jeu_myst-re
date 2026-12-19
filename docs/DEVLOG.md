@@ -2903,3 +2903,30 @@
   the step's conditions equal the facts; found line, glosses, lengths, no emoji; both riddles solved headless from their
   facts alone. Steps waiting on Q1b (contract, give, search, roles) or Q4 (Sunk Chest) are skipped by name. The Q1a
   "2 kB" test now raises Combat so R2 and C1 can be accepted.
+
+## v0.190.2 — 2026-12-19 — Realm 2.0 R2.1: Population 2.0 scale scaffolding (engine-programmer)
+- The scale path, on with `RealmConfig.pop.lod.on` (the big config; solo has it off, so the solo game keeps its plain
+  scans and sees tests' direct writes as before): `Sim.online()` is a list in realm order patched by binary search on
+  each log-in/out (`setOnline`); toggles sit in a one-second timer wheel (`game/sessionwheel.ts`, `schedule`); online
+  adventurers are binned on the S1 32x32 cells (`game/agentgrid.ts`, `near`, `countAround`); `orderOf` sorts a
+  scale-path pick back into the scan's order; `someOnline(k)` is a bounded window for realm-wide picks; `live()` /
+  `livePool()` are what live-only systems walk (solo: everyone; scale: nobody until R2.3's tiers). Every online
+  adventurer is T2: one coarse step (`coarseStep`, the catch-up's, now shared) of `farStep` s each, round-robin, quiet.
+  A big realm starts mid-wave (online with the hour's share) instead of a 25-minute login storm.
+- `Sim` reads `RealmConfig.pop` (`p0`, `cap`, `life`); `REALM2_POP` now has population2's numbers (16,000, 1,600,
+  10-60 days). Names: a count map, not `agents.some` (16,000 `addAgent`s: 1,452 -> 471 ms).
+- Realm scans per adventurer removed: book sides kept sorted (best bid/ask without rescans after fills), stale orders
+  cancelled in one pass (`takeOrders`), removal by shift-and-pop, `sigilSupply` and gift bids from the book's index,
+  corners' stock per material from the index, festival witnesses and Stair companions from a window on the scale path;
+  trips, rescues, aid, camp fights and party forming walk `livePool()` / `live()`.
+- 16,000 adventurers on the solo map, all T2 (`scripts/pop2bench.ts`, this PC, 2,400 ticks): before (scale path with
+  the scans) 13.2k online, Game.update mean 6.30 p95 17.2 ms; after, same online, mean 1.39 p95 2.66; at the spec's
+  9,600 online mean 1.10-1.86, p95 2.15-3.40 (the PC was shared). Seeding 16,000: 0.8 s. Settle 1,200 s: 80 -> 10 s.
+- `tests/pop2scale.test.ts` (8): the wheel and the grid against brute force; the scale path's indexes in step through
+  seeding, catch-up and 5 live minutes, twice to the same hash; solo keeps the scans; seeding 16,000 under 4 s; the
+  book's best bid/ask equal to a scan through fills, merges, batches and odd prices; `takeOrders` equal to one by one;
+  the budget (p95 <= 3 ms, CI x3) opt-in with POP2_BENCH=1. Solo simhash unchanged (`--core` on v0.189.0: fdf3b886, and
+  `--away 1 --live 30` 8544c5fe, both as main; before the rebase ce08a424 and 1fb42388 as main).
+- Left: the heap (~40 kB an adventurer: young-gen scavenges of 3-8 ms every ~6 ticks set the p95; R2.2), the book's
+  size (~110k orders at 16,000: each removal still shifts the array, ~7 orders an adventurer; R2.6's caps), the 5 s
+  market tick's full-book passes (p99 ~5-8 ms).

@@ -224,7 +224,7 @@ export function campTick(g: Game, dt: number) {
   rt.retask -= dt;
   if (rt.retask > 0) return;
   rt.retask = 1;
-  for (const a of g.sim.agents) {
+  for (const a of g.sim.livePool()) {
     if (!a.online || a.task.ref !== CAMP_REF || a.task.kind !== 'fight') continue;
     const l = a.task.tx !== undefined ? rt.live.get(a.task.tx) : undefined;
     const alive = l?.members.filter((m) => !m.dead) ?? [];

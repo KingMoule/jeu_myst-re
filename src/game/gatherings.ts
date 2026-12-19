@@ -1,9 +1,9 @@
 import { RNG } from '../core/rng';
 import { dist } from '../core/util';
-import { MAT } from '../data/items';
+import { MAT, MATERIALS } from '../data/items';
 import { SKILL_BY_ID } from '../data/skills';
 import { countMat, removeMat } from './inventory';
-import { bestAsk, placeOrder } from './market';
+import { bestAsk, bestBid, placeOrder } from './market';
 import { CONTRACT_GOODS, PATRON_BY_ID, PATRONS, REP_TIERS, agentRep, agentRepOf, hasPerk, playerRep, qtyName, repOf, repTier, type Patron } from './contracts';
 import { adjustBond } from './bonds';
 import { RECIPE, type Recipe } from '../data/recipes';
@@ -573,12 +573,14 @@ const SPECIAL_SET = new Set(SPECIAL_RECIPES);
 export const isGatheringGift = (r: Recipe) => SPECIAL_SET.has(r);
 
 /** Prized gifts someone is bidding for on the order book (cached per world tick: offline crafting asks often). */
+const GIFT_MATS = MATERIALS.filter((m) => m.id.startsWith('gift_')).map((m) => m.id);
 const BIDS = new WeakMap<Game, { t: number; mats: Set<string> }>();
 function bidsFor(g: Game): Set<string> {
   let c = BIDS.get(g);
   if (!c || c.t !== g.now) {
+    // (R2.1: the book's index, gift by gift, not a walk of the whole book; only `has` is asked of the set)
     const mats = new Set<string>();
-    for (const o of g.s.market.orders) if (o.side === 'buy' && o.mat.startsWith('gift_')) mats.add(o.mat);
+    for (const id of GIFT_MATS) if (bestBid(g.s.market, id)) mats.add(id);
     BIDS.set(g, (c = { t: g.now, mats }));
   }
   return c.mats;

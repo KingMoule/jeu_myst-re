@@ -28,10 +28,11 @@ const ROAD_JOIN = 4;
 
 /** The server realm's population rules (population2.md §11; R2 tunes them). */
 const REALM2_POP: RealmPop = {
-  // TODO(R2): the server realm's numbers (population2.md); today's until then
-  cap: 160,
-  p0: 84,
-  life: [2, 30],
+  // population2.md §5 and §11 (R2.1): 16,000 at most, 1,600 at launch, stays of 10-60 days (the sim runs on a chunked
+  // realm from R2.3 on; until then these numbers only shape the scale path's bench on the solo map)
+  cap: 16000,
+  p0: 1600,
+  life: [10, 60],
   lod: { on: true, live: 64, liveOut: 80, near: 128, nearOut: 144, liveCap: 1200, nearCap: 4000, nearStep: 15, farStep: 120 },
   pace: { on: true, leadMin: 3, leadMax: 12 },
 };

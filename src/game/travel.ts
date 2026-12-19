@@ -203,7 +203,7 @@ export function travelTick(g: Game, dt: number) {
 
 function scanTrips(g: Game, rt: TravelRuntime) {
   const w = g.world;
-  for (const a of g.sim.agents) {
+  for (const a of g.sim.livePool()) {
     if (!a.online || a.hp <= 0 || rt.trips.has(a.id)) continue;
     const art = g.sim.rt.get(a.id);
     if (!art || art.path.length < TRIP_MIN_PATH || rt.seen.has(art.path)) continue;

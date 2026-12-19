@@ -303,6 +303,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   static veil on unwoven ground).
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
   density test, budget tests at 16,000 adventurers.
+  - [x] v0.190.2 — R2.1 (engine-programmer): scale scaffolding behind `RealmConfig.pop.lod.on` (solo untouched, core simhash
+    fdf3b886 = main's): online list in realm order, session timer wheel, name counts, adventurer grid on the S1 cells, every
+    online adventurer T2 (round-robin coarse steps), a mid-wave start; per-adventurer realm scans removed (book sides
+    sorted, batch cancels, live-only systems walk `live()`). 16,000 at 9,600 online: tick p95 2.2-2.7 ms; seeding 0.8 s.
+    Left for R2.2/R2.6: heap (~40 kB an adventurer, scavenges of 3-8 ms) and the book's size (~110k orders: each
+    removal still shifts the array; caps in R2.6).
 - [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a
   view (intents, nearby state, interpolation, predicted movement); one player first.
   - [x] v0.186.1 — S2.1 (engine-programmer): the realm on the server behind a flag (`realm` / `HM_REALM=1`, off by
