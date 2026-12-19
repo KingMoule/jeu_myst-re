@@ -4,7 +4,7 @@
 // solo config follows from the save's seed, and the server keeps its realm's config in `realms/<id>/`.
 import { ZONES, type ZoneDef } from '../data/monsters';
 import { MAP_H, MAP_W, World } from './world';
-import type { WorldLike } from './worldlike';
+import type { GameWorld, WorldLike } from './worldlike';
 
 /** The solo realm's world seed (every save carries it in `GameState.seed`). */
 export const WORLD_SEED = 1337;
@@ -92,5 +92,25 @@ export function buildRealmWorld(cfg: RealmConfig): WorldLike {
   if (cfg.plan === 'solo') return buildWorld(cfg);
   const build = realmWorlds.get(cfg.plan);
   if (!build) throw new Error(`realm plan '${cfg.plan}': import src/game/realm/bigworld first`);
+  return build(cfg);
+}
+
+/** Builders of the game worlds (`Game.world`) of other plans (`realm/harness.ts` registers 'realm2' when imported). */
+const gameWorlds = new Map<RealmConfig['plan'], (cfg: RealmConfig) => GameWorld>();
+
+/** Register the game world builder of a plan (R1.5: the dev harness's chunked world). */
+export function registerGameWorld(plan: RealmConfig['plan'], build: (cfg: RealmConfig) => GameWorld): void {
+  gameWorlds.set(plan, build);
+}
+
+/**
+ * The map a `Game` plays on (R1.5): solo builds today's `World`; 'realm2' the harness's chunked world (a `BigWorld`
+ * with its awake chunks' nodes, spawners and hub stations), once `src/game/realm/harness.ts` is imported (the browser
+ * loads it lazily behind `?realm=big`, so the solo bundle never carries it).
+ */
+export function buildGameWorld(cfg: RealmConfig): GameWorld {
+  if (cfg.plan === 'solo') return buildWorld(cfg);
+  const build = gameWorlds.get(cfg.plan);
+  if (!build) throw new Error(`realm plan '${cfg.plan}': import src/game/realm/harness first`);
   return build(cfg);
 }

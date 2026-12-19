@@ -2,6 +2,7 @@ import './ui/style.css';
 import { Game } from './game/game';
 import { exportSave, importSave, loadGame, newGame, saveGame, wipeSave } from './game/save';
 import type { GameState } from './game/state';
+import type { RealmConfig } from './game/realm';
 import { Renderer } from './render/renderer';
 import { UI } from './ui/ui';
 import { mountPartyUI } from './ui/partyui';
@@ -80,6 +81,23 @@ function loadingModal(text: string) {
   return { done: () => back.remove(), progress: (k: number) => (fill.style.width = `${Math.round(k * 100)}%`) };
 }
 
+/**
+ * `?realm=big` (Realm 2.0 R1.5, hidden, dev only): the game on the server realm's organic map, at its capital. Its
+ * code loads lazily (the solo bundle never carries it); its save lives in memory only, so the solo save is untouched.
+ */
+const BIG_REALM = /[?&]realm=big\b/.test(location.search);
+
+/** Load the dev realm's code behind a bar (left up while the Game wakes the chunks round the capital: `done`). */
+async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void }> {
+  const modal = loadingModal('Raising the realm');
+  await new Promise((r) => setTimeout(r, 30));
+  const h = await import('./game/realm/harness');
+  const state = h.harnessState(name);
+  modal.progress(0.6);
+  await new Promise((r) => setTimeout(r, 30));
+  return { state, realm: h.harnessRealm(), done: modal.done };
+}
+
 /** Background gaps longer than this (seconds) catch up in slices behind a bar instead of in one frame. */
 const LONG_GAP = 600;
 
@@ -101,16 +119,18 @@ async function catchUpWithBar(g: Game, seconds: number, title: string) {
 
 async function boot() {
   // the home server's page carries a tag (server mode: saves also go to the server); the Pages build never does
-  const net = connectServer(browserEnv());
-  let state: GameState | null = net ? await net.load(loadGame()) : loadGame();
+  const net = BIG_REALM ? null : connectServer(browserEnv());
+  const big = BIG_REALM ? await bootBigRealm(await nameModal()) : null;
+  let state: GameState | null = big ? big.state : net ? await net.load(loadGame()) : loadGame();
   let fresh = false;
   if (!state) {
     const name = await nameModal();
     state = newGame(name);
     fresh = true;
   }
-  const away = fresh ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
-  const g = new Game(state);
+  const away = fresh || big ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
+  const g = new Game(state, undefined, big?.realm);
+  big?.done();
 
   // ---- world catch-up
   let report = '';
@@ -162,6 +182,7 @@ async function boot() {
   if (net?.key) sendReportsTo((data) => net.report(data));
 
   ui.onAction('export', async () => {
+    if (big) return ui.toast('The dev realm keeps no save', '#ff8080');
     saveGame(g.s);
     const code = exportSave(g.s);
     try {
@@ -172,6 +193,7 @@ async function boot() {
     }
   });
   ui.onAction('import', () => {
+    if (big) return ui.toast('The dev realm keeps no save', '#ff8080');
     ui.modal(`<h2 class="title">Restore from backup code</h2><p class="dim">This replaces your current character.</p><textarea id="code" style="height:140px"></textarea><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-ok>Restore</button></div>`, (m, close) => {
       (m.querySelector('[data-no]') as HTMLElement).onclick = close;
       (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
@@ -187,6 +209,7 @@ async function boot() {
     });
   });
   ui.onAction('wipe', () => {
+    if (big) return ui.toast('The dev realm keeps no save', '#ff8080');
     ui.modal(`<h2 class="title">Delete character?</h2><p>This permanently deletes <b>${escapeHtml(g.p.name)}</b> and the realm around them. There is no undo (unless you saved a backup code).</p><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="danger" data-ok>Delete forever</button></div>`, (m, close) => {
       (m.querySelector('[data-no]') as HTMLElement).onclick = close;
       (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
@@ -433,7 +456,7 @@ async function boot() {
   );
 
   // ---- saving
-  let stopSaving = false;
+  let stopSaving = !!big;
   let saveWarnedAt = -Infinity;
   const save = () => {
     if (stopSaving || saveGame(g.s, net ? (json) => net.push(json, g.s.savedAt, g.s.time) : undefined)) return;

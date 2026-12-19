@@ -18,7 +18,7 @@ import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type Stats } from './state';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
-import { buildWorld, soloRealm, type RealmConfig } from './realm';
+import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
 import { Sim } from './sim';
 import { roadMul } from './works';
 import { History } from './history';
@@ -412,6 +412,12 @@ export class Game {
   realm: RealmConfig;
   /** The map (worldlike.ts GameWorld): solo's `World`, a Hollow Stair floor, or a chunked realm's (realm/harness.ts). */
   world: GameWorld;
+  /**
+   * A chunked realm (R1.5, the `?realm=big` dev harness): the world follows the player (awake chunks), and the sim and
+   * the systems of the solo map (caravans, raids, camps, places, outposts, the moon's ruins, the Hollow Stair, the
+   * world bosses, the seasons' events) wait for R1.9 and R2.
+   */
+  readonly chunked: boolean;
   monsters: Monster[] = [];
   loot: GroundLoot[] = [];
   floaters: Floater[] = [];
@@ -463,23 +469,27 @@ export class Game {
     s.idSeq = nextIdSeq(s, s.idSeq);
     bindIds(s);
     this.realm = realm ?? soloRealm(s.seed);
-    this.world = buildWorld(this.realm);
+    this.world = buildGameWorld(this.realm);
+    this.chunked = this.realm.plan !== 'solo';
     // snares whose warren no longer exists (the map can change across versions) free their slot
     if (s.player.snares) s.player.snares = s.player.snares.filter((n) => n.w < this.world.warrens.length);
     pruneCampTimers(s, this.world.camps.length); // timers of camps the map no longer has
     this.recalc();
     restoreDelveSave(this);
     // Validate position (the map may change across versions)
+    const home = this.world.startAt ?? { x: TOWN_X + 0.5, y: TOWN_Y + 0.5 };
     if (!this.world.walkable(Math.floor(s.player.x), Math.floor(s.player.y))) {
-      s.player.x = TOWN_X + 0.5;
-      s.player.y = TOWN_Y + 0.5;
+      s.player.x = home.x;
+      s.player.y = home.y;
     }
     for (const a of s.agents)
       if (!this.world.walkable(Math.floor(a.x), Math.floor(a.y))) {
-        a.x = TOWN_X + 0.5;
-        a.y = TOWN_Y + 0.5;
+        a.x = home.x;
+        a.y = home.y;
       }
     for (const sp of this.world.spawners) for (let i = 0; i < sp.max; i++) this.spawnMonster(sp.idx);
+    // a chunked realm wakes the ring round the player at once (the boot), then a chunk a tick as they walk
+    if (this.chunked) this.followWorld(Infinity);
     initCamps(this);
     this.settlement = {
       credit: (o, g, reason) => this.credit(o, g, reason),
@@ -1622,8 +1632,8 @@ export class Game {
     tickEdge(this);
     this.updatePlayer(dt);
     this.updateMonsters(dt);
-    // stair interactions; while below, the overworld ticks inside delveTick
-    delveTick(this, dt);
+    // stair interactions; while below, the overworld ticks inside delveTick (no Hollow Stair in a chunked realm yet)
+    if (!this.chunked) delveTick(this, dt);
     if (!this.delve) this.worldTick(dt);
     if ((this.goalTick -= dt) <= 0) {
       this.goalTick = 2;
@@ -1651,6 +1661,7 @@ export class Game {
   /** Overworld upkeep: respawns, node refills and the simulated players. */
   worldTick(dt: number) {
     const now = this.now;
+    if (this.chunked) this.followWorld();
     for (const sp of this.world.spawners)
       if (sp.alive < sp.max && now >= sp.nextAt) {
         this.spawnMonster(sp.idx);
@@ -1661,6 +1672,8 @@ export class Game {
         n.charges = this.r.int(n.def.charges[0], n.def.charges[1]);
         n.respawnAt = 0;
       }
+    // R1.5: a chunked realm has no sim yet (R2), nor the solo map's systems (R1.9)
+    if (this.chunked) return;
     this.sim.update(dt);
     worldBossTick(this, dt);
     caravanTick(this, dt);
@@ -1672,6 +1685,25 @@ export class Game {
     outpostTick(this);
     delveSimTick(this, dt);
     this.history.tick();
+  }
+
+  /**
+   * A chunked realm: keep the chunks round the player awake. Monsters of chunks that fell asleep leave (no rewards:
+   * nobody saw them go); spawners that woke fill at once, as the solo map's do at load.
+   */
+  private followWorld(perTick?: number) {
+    const ch = this.world.follow?.(this.p.x, this.p.y, perTick);
+    if (!ch) return;
+    if (ch.slept.length) {
+      const gone = new Set(ch.slept);
+      for (const m of this.monsters) if (m.spawner >= 0 && gone.has(m.spawner)) m.dead = true;
+      this.monsters = this.monsters.filter((m) => !m.dead);
+    }
+    for (const k of ch.woke) {
+      const sp = this.world.spawners[k];
+      for (let i = sp.alive; i < sp.max; i++) this.spawnMonster(k);
+      sp.nextAt = this.now + 15 + this.r.range(0, 20);
+    }
   }
 
   moveEntity(e: { x: number; y: number }, dx: number, dy: number) {
@@ -1882,7 +1914,7 @@ export class Game {
    */
   quietGround(x: number, y: number): boolean {
     const w = this.world;
-    if (this.delve && w === this.delve.floor.world) return false;
+    if ((this.delve && w === this.delve.floor.world) || this.chunked) return false;
     if (!this.quietMask) {
       const mask = new Uint8Array(w.mapW * w.mapH);
       const mark = (cx: number, cy: number, r: number) => {
@@ -1965,6 +1997,7 @@ export class Game {
 
   zoneName(): string {
     if (this.delve) return delveZoneLabel(this);
+    if (this.world.placeName) return this.world.placeName(this.p.x, this.p.y);
     return ZONES[this.world.zoneAt(this.p.x, this.p.y)].name;
   }
 

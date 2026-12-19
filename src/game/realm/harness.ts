@@ -1,0 +1,326 @@
+// Realm 2.0 R1.5 (docs/design/map2.md §10): the dev harness. `?realm=big` (hidden, dev only) runs the solo `Game` on
+// the server realm's organic map: a `BigWorld` (bigworld.ts) behind the `GameWorld` the game reads (worldlike.ts).
+// The furniture lists come from the awake chunks round the player (`follow`, called by Game every tick): their nodes,
+// their spawners (R1.3's kinds and levels; copies with session-stable indices, since monsters keep their spawner's
+// index), their decor and the hubs' stations. What the solo map alone has (the croft, the outposts, places, rings,
+// ruins, warrens, camps) stays empty until R1.9 brings them in, so the solo features built on them find nothing here.
+// The browser loads this module lazily (main.ts), so the solo bundle never carries the realm2 code.
+// The save is in memory only (`memoryOnly`, save.ts): the harness never writes the player's solo save.
+import type { RNG } from '../../core/rng';
+import { registerGameWorld, type RealmConfig } from '../realm';
+import { memoryOnly, newGame } from '../save';
+import type { GameState } from '../state';
+import type { Camp, CroftSite, Decor, GatherNode, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from '../world';
+import type { Band, GameWorld } from '../worldlike';
+import { BigWorld, realm2Realm } from './bigworld';
+import { CHUNK, DECOR_KINDS } from './chunk';
+import { CN } from './chunkstore';
+import { RealmPlan, realm2Plan } from './plan';
+
+/** The hub the harness starts at (map2 §7: the capital). */
+export const HARNESS_START = 'brindlehollow';
+/** Chunks within this many tiles of the player stay awake (their monsters live, their nodes refill). */
+export const WAKE_RADIUS = 80;
+/** Cold chunks generated per tick while the awake ring fills (~55 ms each; R1.6 moves this off the frame). */
+export const WAKE_PER_TICK = 1;
+/** The byte budget of sleeping chunks kept in memory (the client's LRU, map2 §6: ~49 chunks). */
+export const HARNESS_BYTES = 1 << 20;
+
+/** A hub service (R1.3's station sites) as today's station id and house name (the solo UI's stations). */
+const STATION_OF: Record<string, readonly [Station['id'], string]> = {
+  forge: ['forge', 'Forge'],
+  workbench: ['workbench', 'Workbench'],
+  hearth: ['hearth', 'Hearth'],
+  alembic: ['alembic', 'Alembic'],
+  market: ['market', 'Trading Post'],
+  bank: ['vault', 'Vault'],
+  guild_hall: ['guildhall', 'Guild Hall'],
+  lodge: ['lodge', 'Trophy Lodge'],
+  tannery: ['tannery', 'Tannery'],
+  mason_yard: ['yard', "Mason's Yard"],
+};
+
+/** What woke and fell asleep in one `follow` (spawner indices into `spawners`). */
+export interface WakeChange {
+  woke: number[];
+  slept: number[];
+}
+
+export class RealmGameWorld implements GameWorld {
+  readonly seed: number;
+  readonly mapW: number;
+  readonly mapH: number;
+  readonly nodes: GatherNode[] = [];
+  readonly spawners: Spawner[] = [];
+  readonly stations: Station[] = [];
+  readonly decor: Decor[] = [];
+  readonly warrens: Warren[] = [];
+  readonly warrenAt = new Map<number, Warren>();
+  readonly camps: Camp[] = [];
+  readonly rings: LandmarkSite[] = [];
+  readonly ruins: LandmarkSite[] = [];
+  readonly places: PlaceSite[] = [];
+  readonly outpost: OutpostSite | null = null;
+  readonly outposts: OutpostSite[] = [];
+  readonly croft: CroftSite | null = null;
+  readonly croftLane: number[] = [];
+  readonly outpostRoads: number[] = [];
+  readonly startAt: { x: number; y: number; where: string };
+  layoutRev = 0;
+  /** The awake chunks (ids), and the spawner indices each holds. */
+  private readonly awakeNow = new Map<number, number[]>();
+  /** A realm spawner's id (chunk * 256 + n) -> its index in `spawners`. */
+  private readonly spawnerIndex = new Map<number, number>();
+  private readonly stationSites = new Set<string>();
+  /** The chunk the last `follow` settled for, and whether the ring was still filling. */
+  private settledAt = -1;
+
+  constructor(
+    readonly big: BigWorld,
+    start = HARNESS_START,
+  ) {
+    this.seed = big.seed;
+    this.mapW = big.mapW;
+    this.mapH = big.mapH;
+    const hub = big.plan.hub(start);
+    if (!hub) throw new Error(`no hub '${start}' in the realm's plan`);
+    // the walkable tile of the hub's yard nearest its middle (ring by ring)
+    let at: [number, number] = [hub.musterX, hub.musterY];
+    ring: for (let r = 0; r < hub.safe; r++)
+      for (let dy = -r; dy <= r; dy++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !big.walkable(hub.x + dx, hub.y + dy)) continue;
+          at = [hub.x + dx, hub.y + dy];
+          break ring;
+        }
+    this.startAt = { x: at[0] + 0.5, y: at[1] + 0.5, where: hub.name };
+  }
+
+  // ------------------------------------------------------------------ WorldLike (the big world's)
+  inBounds(x: number, y: number): boolean {
+    return this.big.inBounds(x, y);
+  }
+  tile(x: number, y: number): T {
+    return this.big.tile(x, y);
+  }
+  walkable(x: number, y: number): boolean {
+    return this.big.walkable(x, y);
+  }
+  zoneAt(x: number, y: number): number {
+    return this.big.zoneAt(x, y);
+  }
+  bandAt(x: number, y: number): Band {
+    return this.big.bandAt(x, y);
+  }
+  regionAt(x: number, y: number): number {
+    return this.big.regionAt(x, y);
+  }
+  safeAt(x: number, y: number): boolean {
+    return this.big.safeAt(x, y);
+  }
+  dangerAt(x: number, y: number): number {
+    return this.big.dangerAt(x, y);
+  }
+  findPath(sx: number, sy: number, tx: number, ty: number, maxIter?: number): [number, number][] | null {
+    return this.big.findPath(sx, sy, tx, ty, maxIter);
+  }
+  approachTile(x: number, y: number, fromX: number, fromY: number): [number, number] | null {
+    return this.big.approachTile(x, y, fromX, fromY);
+  }
+  nodeOn(x: number, y: number): GatherNode | undefined {
+    return this.big.nodeOn(x, y);
+  }
+  nodesIn(x0: number, y0: number, x1: number, y1: number): GatherNode[] {
+    return this.big.nodesIn(x0, y0, x1, y1);
+  }
+  /** The awake spawners in a rect (the game's copies, the ones its monsters count on). */
+  spawnersIn(x0: number, y0: number, x1: number, y1: number): Spawner[] {
+    const out: Spawner[] = [];
+    for (const list of this.awakeNow.values())
+      for (const k of list) {
+        const s = this.spawners[k];
+        if (s.x >= x0 && s.x < x1 && s.y >= y0 && s.y < y1) out.push(s);
+      }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ GameWorld furniture
+  idx(x: number, y: number): number {
+    return y * this.mapW + x;
+  }
+  /** The hubs' safe yards are the towns of the big world. */
+  inTown(x: number, y: number): boolean {
+    return this.big.safeAt(x, y);
+  }
+  inOutpost(): boolean {
+    return false;
+  }
+  inCroft(): boolean {
+    return false;
+  }
+  outpostAt(): OutpostSite | null {
+    return null;
+  }
+  /** A walkable tile of family `z` near a point (the big world has no whole-map pick). */
+  randomTileInZone(r: RNG, z: number, near?: { x: number; y: number; rad: number }): [number, number] | null {
+    if (!near) return null;
+    for (let k = 0; k < 400; k++) {
+      const x = Math.round(near.x + r.range(-near.rad, near.rad));
+      const y = Math.round(near.y + r.range(-near.rad, near.rad));
+      if (this.big.walkable(x, y) && this.big.zoneAt(x, y) === z && !this.big.safeAt(x, y)) return [x, y];
+    }
+    return null;
+  }
+  station(id: Station['id']): Station {
+    return this.stations.find((s) => s.id === id)!;
+  }
+  plotTile(): [number, number] | null {
+    return null;
+  }
+  /** Is the tile's chunk in memory (no read here makes one)? */
+  ready(x: number, y: number): boolean {
+    if (!this.big.inBounds(x, y)) return true;
+    return this.big.store.has((Math.floor(y) >> 6) * CN + (Math.floor(x) >> 6));
+  }
+  /** A hub's name inside its yard, else the land's. */
+  placeName(x: number, y: number): string {
+    const plan = this.big.plan;
+    if (plan.safeAt(x, y)) {
+      const h = plan.nearestHub(x, y, true);
+      if (h) return h.name;
+    }
+    const r = this.big.regionAt(x, y);
+    return r < 0 ? 'Open water' : plan.regionName(r);
+  }
+
+  // ------------------------------------------------------------------ the awake ring
+  /** The chunks within the wake radius of (x, y), nearest first. */
+  private ring(x: number, y: number): number[] {
+    const c0 = Math.max(0, Math.floor((x - WAKE_RADIUS) / CHUNK));
+    const c1 = Math.min(CN - 1, Math.floor((x + WAKE_RADIUS) / CHUNK));
+    const d0 = Math.max(0, Math.floor((y - WAKE_RADIUS) / CHUNK));
+    const d1 = Math.min(CN - 1, Math.floor((y + WAKE_RADIUS) / CHUNK));
+    const out: [number, number][] = [];
+    for (let cy = d0; cy <= d1; cy++)
+      for (let cx = c0; cx <= c1; cx++) {
+        const dx = (cx + 0.5) * CHUNK - x;
+        const dy = (cy + 0.5) * CHUNK - y;
+        out.push([cy * CN + cx, dx * dx + dy * dy]);
+      }
+    out.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    return out.map((e) => e[0]);
+  }
+
+  /**
+   * Keep the ring round (x, y) awake: chunks already made join at once, cold ones `perTick` at a time (all of them
+   * with `perTick` Infinity, the boot). Null when nothing changed.
+   */
+  follow(x: number, y: number, perTick = WAKE_PER_TICK): WakeChange | null {
+    const here = (Math.floor(y) >> 6) * CN + (Math.floor(x) >> 6);
+    if (here === this.settledAt) return null;
+    const store = this.big.store;
+    const want = this.ring(x, y);
+    const next: number[] = [];
+    let made = 0;
+    let filling = false;
+    for (const id of want) {
+      if (store.has(id)) next.push(id);
+      else if (made < perTick || id === here) {
+        store.rec(id);
+        made++;
+        next.push(id);
+      } else filling = true;
+    }
+    this.settledAt = filling ? -1 : here;
+    const nextSet = new Set(next);
+    let same = nextSet.size === this.awakeNow.size;
+    if (same) for (const id of next) if (!this.awakeNow.has(id)) same = false;
+    if (same) return null;
+    store.setAwake(next);
+    const change: WakeChange = { woke: [], slept: [] };
+    for (const [id, list] of this.awakeNow) {
+      if (nextSet.has(id)) continue;
+      for (const k of list) {
+        const s = this.spawners[k];
+        s.alive = 0;
+        s.nextAt = Infinity; // dormant: its monsters leave, none respawn until the chunk wakes again
+        change.slept.push(k);
+      }
+      this.awakeNow.delete(id);
+    }
+    for (const id of next) {
+      if (this.awakeNow.has(id)) continue;
+      const rec = store.rec(id);
+      const list: number[] = [];
+      for (const rs of store.spawners(rec)) {
+        let k = this.spawnerIndex.get(rs.idx);
+        if (k === undefined) {
+          k = this.spawners.length;
+          this.spawnerIndex.set(rs.idx, k);
+          this.spawners.push({ idx: k, def: rs.def, x: rs.x, y: rs.y, level: rs.level, max: rs.max, alive: 0, nextAt: 0 });
+        } else {
+          this.spawners[k].alive = 0;
+          this.spawners[k].nextAt = 0;
+        }
+        list.push(k);
+        change.woke.push(k);
+      }
+      this.awakeNow.set(id, list);
+      for (const s of rec.sites) {
+        const st = s.kind === 'station' && s.rect && s.ref ? STATION_OF[s.ref] : undefined;
+        if (!st || this.stationSites.has(s.id)) continue;
+        this.stationSites.add(s.id);
+        const [bx, by, w, h] = s.rect!;
+        this.stations.push({ id: st[0], name: st[1], x: s.x, y: s.y, bx, by, w, h });
+      }
+    }
+    // the nodes and decor of the awake chunks, chunk by chunk (in id order: the same lists whatever the walk)
+    this.nodes.length = 0;
+    this.decor.length = 0;
+    for (const id of [...this.awakeNow.keys()].sort((a, b) => a - b)) {
+      const rec = store.rec(id);
+      for (const n of store.nodes(rec)) this.nodes.push(n);
+      const ox = rec.cx * CHUNK;
+      const oy = rec.cy * CHUNK;
+      for (let k = 0; k < CHUNK * CHUNK; k++) {
+        const d = rec.td[k] >> 4;
+        if (d) this.decor.push({ x: ox + (k & (CHUNK - 1)), y: oy + ((k / CHUNK) | 0), kind: DECOR_KINDS[d] as Decor['kind'] });
+      }
+    }
+    this.layoutRev++;
+    return change;
+  }
+
+  /** The awake chunk ids (tests, the dev overlay). */
+  awakeChunks(): number[] {
+    return [...this.awakeNow.keys()].sort((a, b) => a - b);
+  }
+}
+
+/** The harness's realm config: the server realm's (realm2, seed 1122). */
+export function harnessRealm(): RealmConfig {
+  return realm2Realm();
+}
+
+/** The chunked world of a realm2 config, with the client's byte budget. */
+export function buildHarnessWorld(cfg: RealmConfig, start = HARNESS_START): RealmGameWorld {
+  const plan = new RealmPlan({ seed: cfg.seed, mapW: cfg.mapW, mapH: cfg.mapH, chunk: cfg.chunk, genVersion: cfg.genVersion });
+  return new RealmGameWorld(new BigWorld(plan, cfg, { maxBytes: HARNESS_BYTES }), start);
+}
+
+registerGameWorld('realm2', (cfg) => buildHarnessWorld(cfg));
+
+/**
+ * A fresh in-memory save for the harness: a new character standing at the start hub's muster point, never written
+ * to the browser's save (`memoryOnly`). `seed` pins the character's starting roll (tests).
+ */
+export function harnessState(name = 'Wayfarer', seed?: number, start = HARNESS_START): GameState {
+  const s = newGame(name, seed);
+  memoryOnly(s);
+  // the start hub's middle (the plan alone knows it, its core shared with the world's: no chunk is made here); the
+  // Game moves the player to the world's `startAt` if a house stands there
+  const hub = realm2Plan(harnessRealm().seed).hub(start)!;
+  s.player.x = hub.x + 0.5;
+  s.player.y = hub.y + 0.5;
+  return s;
+}

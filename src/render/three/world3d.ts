@@ -688,6 +688,8 @@ export class World3D {
   /** The solo map drawn (null on a chunked realm: its whole-map passes are left out), and the game's map it is. */
   private world: World | null = null;
   private cur: GameWorld | null = null;
+  /** The stations the houses were built for (a chunked realm finds more as its awake ring moves). */
+  private stationsSeen = 0;
   /** Sprite instances by voxel model, gathered through the frame; drawn instanced, or in `mixed` when few. */
   private batches = new Map<THREE.BufferGeometry, Batch>();
   private ghosts: Ghost[] = [];
@@ -953,9 +955,10 @@ export class World3D {
     if (!delve) this.ambience(dt);
     this.adapt(dt);
     if (this.host.world !== this.cur) this.resetWorld();
+    else if (!this.world && this.cur && this.cur.stations.length !== this.stationsSeen) this.buildStations();
     if (!delve && this.world && this.shore?.world !== this.world) this.buildShore();
     // a chunked realm's water sheet follows the camera (the solo map's covers the whole map)
-    if (!this.world) this.water.position.set(camX, WATER_Y, camY);
+    if (!this.world) (this.water.position.set(camX, WATER_Y, camY), this.water.updateMatrix());
     const cw = this.overlay.width;
     const ch = this.overlay.height;
     if (cw !== this.cw || ch !== this.ch) {
@@ -1419,6 +1422,18 @@ export class World3D {
 
   private resetWorld() {
     for (const [k, t] of [...this.terrain]) this.dropChunk(k, t.mesh);
+    this.cur = this.host.world;
+    this.world = soloMap(this.cur);
+    this.oaks = null;
+    this.ripples.clear();
+    const w = this.world;
+    this.pools = w ? lavaPools((x, y) => w.tile(x, y), MAP_W, MAP_H) : [];
+    if (!w) this.shore = null;
+    this.buildStations();
+  }
+
+  /** The houses of the map's stations (again when a chunked realm's awake ring finds a hub's: their count changes). */
+  private buildStations() {
     for (const c of [...this.stations.children]) {
       this.stations.remove(c);
       c.traverse((o) => {
@@ -1426,17 +1441,11 @@ export class World3D {
         m.geometry?.dispose();
       });
     }
-    this.cur = this.host.world;
-    this.world = soloMap(this.cur);
     this.built = [];
     this.smoke = [];
-    this.oaks = null;
-    this.ripples.clear();
-    const w = this.world;
-    this.pools = w ? lavaPools((x, y) => w.tile(x, y), MAP_W, MAP_H) : [];
-    if (!w) this.shore = null;
+    this.stationsSeen = this.cur!.stations.length;
     const objs: THREE.Object3D[] = [];
-    for (const st of this.cur.stations) {
+    for (const st of this.cur!.stations) {
       const o = buildStation(st, this.host.look(st), this.host.facade(st));
       if (!o) continue;
       this.stations.add(still(o, true));

@@ -79,9 +79,17 @@ export interface GameWorld extends WorldLike {
   /** The station with this id (undefined at runtime where the map has none, as today for a missing one). */
   station(id: Station['id']): Station;
   plotTile(i: number): [number, number] | null;
+  /** A chunked realm only: its start hub, where the player arrives and wakes after a fall (solo: the town, TOWN_X). */
+  readonly startAt?: { x: number; y: number; where: string };
+  /** A chunked realm only: the name of the ground at (x, y) for the HUD (a hub, else its land); solo uses ZONES. */
+  placeName?(x: number, y: number): string;
+  /** A chunked realm only: is the ground at (x, y) in memory (reading it makes nothing)? The minimap paints only that. */
+  ready?(x: number, y: number): boolean;
+  /** A chunked realm only: bumped when the furniture lists change (the renderers re-bin decor and houses). */
+  readonly layoutRev?: number;
   /**
    * A chunked realm only: keep the chunks round (x, y) awake (called by `Game` every tick). Returns the spawners
    * that just woke (to fill) and those that fell asleep (their monsters leave), or null when nothing changed.
    */
-  follow?(x: number, y: number): { woke: number[]; slept: number[] } | null;
+  follow?(x: number, y: number, perTick?: number): { woke: number[]; slept: number[] } | null;
 }

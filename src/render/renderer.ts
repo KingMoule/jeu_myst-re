@@ -321,6 +321,10 @@ const STONE_DUST_BIG = { n: 22, speed: 1.6, up: 1.8, life: 0.95, size: 0.1, grav
 const PUFF_SOOT = { n: 14, speed: 1.6, up: 1.1, life: 0.9, size: 0.12, grav: -0.6 };
 const ARROW_VOX: VoxelOpts = { maxHalf: 1, ao: false };
 const CHUNK = 16; // tiles per chunk
+/** A chunked realm's 2D terrain canvases kept (most recent; the widest zoom shows ~30 of them). */
+const CHUNK_CAP = 160;
+/** A chunked realm's minimap window, in tiles. */
+const MINI_WIN = 192;
 
 const TILE_COLORS: Record<number, string> = {
   [T.GRASS]: '#4f7a3a',
@@ -566,6 +570,10 @@ export class Renderer implements Host3D {
   camY = TOWN_Y;
   private chunks = new Map<number, HTMLCanvasElement>();
   private decorBins = new Map<number, { x: number; y: number; draw: () => void; kind: string; v?: number }[]>();
+  /** The furniture revision the decor was binned for (a chunked realm's changes as its awake ring moves). */
+  private decorRev = 0;
+  /** A chunked realm's minimap: a window of the awake ground round the player, and its origin in tiles. */
+  private miniWin: { c: HTMLCanvasElement; x0: number; y0: number; rev: number } | null = null;
   private t = 0;
   /** A spot pinged on the minimap (a place named in chat): world tile coords and the renderer time it started. */
   private mapPing: { x: number; y: number; t: number } | null = null;
@@ -696,6 +704,8 @@ export class Renderer implements Host3D {
     this.minimap = document.createElement('canvas');
     this.minimapBase = this.buildMinimapBase();
     this.cacheWorld = g.world;
+    // a chunked realm: start the camera on the player (a glide from the solo town's spot would make every chunk between)
+    if (!soloMap(g.world)) ((this.camX = g.p.x), (this.camY = g.p.y));
     g.on('hurt', () => {
       this.shake = Math.max(this.shake, 0.15);
       // the player reels back from whoever struck (the nearest monster on them)
@@ -1125,6 +1135,12 @@ export class Renderer implements Host3D {
     if (!c) {
       c = this.buildChunk(cx, cy);
       this.chunks.set(k, c);
+      // a chunked realm keeps the most recent canvases only (the solo map's all fit)
+      if (!soloMap(this.g.world) && this.chunks.size > CHUNK_CAP) this.chunks.delete(this.chunks.keys().next().value!);
+    } else if (!soloMap(this.g.world)) {
+      // most recently used last
+      this.chunks.delete(k);
+      this.chunks.set(k, c);
     }
     return c;
   }
@@ -1161,18 +1177,25 @@ export class Renderer implements Host3D {
     ctx.imageSmoothingEnabled = false;
     const W = target.width;
     const H = target.height;
-    let sx = 0;
-    let sy = 0;
-    let sw = MAP_W;
-    let sh = MAP_H;
+    // the base image and its origin in tiles: the whole solo map, or a chunked realm's window round the player
+    const win = !g.delve && !soloMap(g.world) ? this.minimapWindow() : null;
+    const base = win ? win.c : this.minimapBase;
+    const bx0 = win ? win.x0 : 0;
+    const by0 = win ? win.y0 : 0;
+    const bw = win ? MINI_WIN : MAP_W;
+    const bh = win ? MINI_WIN : MAP_H;
+    let sx = bx0;
+    let sy = by0;
+    let sw = bw;
+    let sh = bh;
     if (!full) {
       const view = 70;
-      sx = Math.max(0, Math.min(MAP_W - view, g.p.x - view / 2));
-      sy = Math.max(0, Math.min(MAP_H - view, g.p.y - view / 2));
+      sx = Math.max(bx0, Math.min(bx0 + bw - view, g.p.x - view / 2));
+      sy = Math.max(by0, Math.min(by0 + bh - view, g.p.y - view / 2));
       sw = view;
       sh = view;
     }
-    ctx.drawImage(this.minimapBase, sx, sy, sw, sh, 0, 0, W, H);
+    if (base.width) ctx.drawImage(base, sx - bx0, sy - by0, sw, sh, 0, 0, W, H);
     const k = W / sw;
     const dot = (x: number, y: number, col: string, r: number) => {
       ctx.fillStyle = col;
@@ -1348,7 +1371,7 @@ export class Renderer implements Host3D {
       ctx.restore();
     }
     dot(g.p.x, g.p.y, '#ffe040', full ? 6 : 5);
-    if (full && !g.delve) {
+    if (full && !g.delve && !win) {
       ctx.font = '12px sans-serif';
       ctx.fillStyle = '#fff';
       ctx.textAlign = 'center';
@@ -1356,7 +1379,42 @@ export class Renderer implements Host3D {
     }
   }
 
+  /**
+   * A chunked realm's minimap base: MINI_WIN tiles square round the player (its corner snapped to 32 tiles), painted
+   * from the ground already in memory (unmade chunks stay dark: the minimap never makes one), again when the window
+   * moves or the awake ring changes. R1.6 streams colour tiles instead.
+   */
+  private minimapWindow(): { c: HTMLCanvasElement; x0: number; y0: number } {
+    const w = this.g.world;
+    const x0 = Math.max(0, Math.min(w.mapW - MINI_WIN, (Math.floor(this.g.p.x - MINI_WIN / 2) >> 5) << 5));
+    const y0 = Math.max(0, Math.min(w.mapH - MINI_WIN, (Math.floor(this.g.p.y - MINI_WIN / 2) >> 5) << 5));
+    const rev = w.layoutRev ?? 0;
+    const mw = this.miniWin;
+    if (mw && mw.x0 === x0 && mw.y0 === y0 && mw.rev === rev) return mw;
+    const c = mw?.c ?? document.createElement('canvas');
+    c.width = MINI_WIN;
+    c.height = MINI_WIN;
+    const ctx = c.getContext('2d')!;
+    const img = ctx.createImageData(MINI_WIN, MINI_WIN);
+    for (let y = 0; y < MINI_WIN; y++)
+      for (let x = 0; x < MINI_WIN; x++) {
+        const i = (y * MINI_WIN + x) * 4;
+        img.data[i + 3] = 255;
+        if (!(w.ready?.(x0 + x, y0 + y) ?? true)) continue;
+        const t = w.tile(x0 + x, y0 + y);
+        const n = parseInt((TILE_COLORS[t] ?? '#000').slice(1), 16);
+        img.data[i] = (n >> 16) & 255;
+        img.data[i + 1] = (n >> 8) & 255;
+        img.data[i + 2] = n & 255;
+      }
+    ctx.putImageData(img, 0, 0);
+    this.miniWin = { c, x0, y0, rev };
+    return this.miniWin;
+  }
+
   private binDecor() {
+    const rev = this.g.world.layoutRev ?? 0;
+    if (rev !== this.decorRev) ((this.decorRev = rev), this.decorBins.clear());
     if (this.decorBins.size) return;
     const add = (x: number, y: number, kind: string, draw: () => void, v?: number) => {
       const k = Math.floor(y / CHUNK) * 1000 + Math.floor(x / CHUNK);
@@ -1382,7 +1440,8 @@ export class Renderer implements Host3D {
     this.binDecor();
     const cw = this.canvas.width;
     const ch = this.canvas.height;
-    // camera follows the player smoothly
+    // camera follows the player smoothly (a chunked realm cuts to a far jump: a glide would make every chunk between)
+    if (!soloMap(g.world) && Math.abs(g.p.x - this.camX) + Math.abs(g.p.y - this.camY) > 48) ((this.camX = g.p.x), (this.camY = g.p.y));
     this.camX += (g.p.x - this.camX) * Math.min(1, dt * 10);
     this.camY += (g.p.y - this.camY) * Math.min(1, dt * 10);
     let shx = 0;
@@ -1418,8 +1477,8 @@ export class Renderer implements Host3D {
     const [wx0, wy0, wx1, wy1] = three ? three.viewBounds() : [...this.screenToWorld(0, 0), ...this.screenToWorld(cw, ch)];
     const cx0 = Math.max(0, Math.floor(wx0 / CHUNK));
     const cy0 = Math.max(0, Math.floor(wy0 / CHUNK));
-    const cx1 = Math.min(Math.ceil(MAP_W / CHUNK) - 1, Math.floor(wx1 / CHUNK));
-    const cy1 = Math.min(Math.ceil(MAP_H / CHUNK) - 1, Math.floor(wy1 / CHUNK));
+    const cx1 = Math.min(Math.ceil(g.world.mapW / CHUNK) - 1, Math.floor(wx1 / CHUNK));
+    const cy1 = Math.min(Math.ceil(g.world.mapH / CHUNK) - 1, Math.floor(wy1 / CHUNK));
     const inView = (x: number, y: number, pad = 2) => x > wx0 - pad && x < wx1 + pad && y > wy0 - pad && y < wy1 + pad + 1;
     if (three) three.ensureTerrain(wx0, wy0, wx1, wy1);
     else for (let cy = cy0; cy <= cy1; cy++)

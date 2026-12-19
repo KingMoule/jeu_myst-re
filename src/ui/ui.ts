@@ -598,7 +598,9 @@ export class UI {
     $('#pf-xpt').textContent = `${sk.icon} ${sk.name} ${lp.level} · ${lp.need ? `${Math.floor(lp.pct * 100)}%` : 'max'}`;
     $('#pf-gold').textContent = '💰 ' + fmtGold(Math.floor(p.gold));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
-    $('#zone').innerHTML = g.delve ? g.zoneName() : `${z.name}${z.id ? ` <span class="dim fs-xs">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
+    // (a chunked realm, R1.5: the hub or land and its district's band)
+    const band = g.world.placeName ? g.world.bandAt(p.x, p.y) : null;
+    $('#zone').innerHTML = g.delve ? g.zoneName() : band ? `${g.zoneName()} <span class="dim fs-xs">(${band[0]}-${band[1]})</span>` : `${z.name}${z.id ? ` <span class="dim fs-xs">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
     const on = g.s.agents.filter((a) => a.online).length;
     $('#online').textContent = `${on + 1} adventurers online`;
     updateSeasonHud(g, $('#season'));
