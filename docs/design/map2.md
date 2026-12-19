@@ -446,3 +446,8 @@ near their home hub) are folded into §1-§11. Verdicts and notes: docs/CRITICS.
 **Producer answers (2026-12-19).** 1: the three starts are part of the owner's direction, so C opens at launch (seven
 lands; C's monster pair joins the launch gate with A and E). 2: confirmed, the Kilnback Ridges are the only land above
 44 until K opens. 3: no; the new monsters belong to Realm 2.0, the solo game keeps its own roster.
+
+**Owner direction restated (2026-12-19), a hard requirement:** a new map from zero that looks like a real, organic world,
+never concentric circles. Geography first (coasts, ridges, rivers downhill to lakes and sea, basins, biomes by elevation
+and moisture); the macro sketch only places the lands, it is not their shape; borders follow natural features; no
+radial term in band, region or danger maths. Gate: R1.1's map image passes a critic's "real, organic world?" check.
