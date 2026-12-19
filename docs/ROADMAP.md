@@ -134,21 +134,17 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Leave; one "Party 3/5" chip on phones), profile card "Invite to party" / "Ask to join", ◆ legend (help, Realm list).
     Left for later: role picker, sharing options, end summary toast, invite from the social list / chat name / world
     tap, a "Join a party" guided goal.
-- [ ] Realm 2.0 R1, Map 2.0 (R1.0 done v0.164.0: `RealmConfig`, `WorldLike`, audit in docs/design/r1-audit.md; R1.1 done vNEXT: `data/realm2.ts` + `game/realm/plan.ts`, the macro plan; R1.2+ next; gate at R1.5, see map2's panel): macro layout + lazy deterministic chunks,
+- [ ] Realm 2.0 R1, Map 2.0 (R1.0 done v0.164.0: `RealmConfig`, `WorldLike`, audit in docs/design/r1-audit.md; R1.2+ next; gate at R1.5, see map2's panel): macro layout + lazy deterministic chunks,
   hierarchical pathfinding, chunk loading in the client (3D and 2D), the world map for a big world. Solo unchanged.
-- [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
-  elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
-  - [x] v0.171.1 — land A's pair (world-builder): the Stonebrow Ram (`stonebrow_ram`, behaviour `charge`: paws 1.5 s over
-    a lit line through its quarry, runs it, stunned 2 s when the line ends on a rock or trunk) and Wat Coppersmile
-    (`wat_coppersmile`, hedge captain, regional elite Lv 14, behaviour `rally`: at half health a 1.5 s horn call, two
-    Hedge Bandits come unless blows worth 6% of his health break it; one retry under 25%, two calls a fight at most;
-    every third ram charge runs 15% faster). Data in `REALM2_MONSTERS` (region 'A', band), spawned by
-    `spawnRealm2` (game/regionals.ts) for R1.3; the solo game never meets them. Left: A's new material for a recipe
-    line (map2 §2.12), elite marks from ~40 tiles (R1.6), a technical-artist pass on the two models.
-- [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
-  lighting and the frontier; the economy across hubs (distance-priced factors, hub-bound orders, the haul-margin diag);
-  residents and escorts (with population2 N7 and R2.5).
-- [ ] technical-artist: the threshold haze over unwoven lands and the beacon chain on the world map (after R1.8).
+  R1.1 is rebuilt geography first (owner direction 2026-12-19: a real world; the land-first plan of realm2/r11-base
+  read as a designed grid), in three passes:
+  - [x] R1.1a geography (vNEXT): `game/realm/geo.ts` `realm2Geo(seed)`, no lands in it: a warped-noise continent
+    (gulfs, a bay, capes, islets, clear of the frame), branching ranges, a great valley, climate (west wind, rain
+    shadow, latitude and lapse rate, a deep-heat field), rivers and lakes by priority flood; `realm2map.ts --geo`.
+  - [ ] R1.1b lands from the geography: cells grown with feature costs (crests, rivers, coasts dear to cross), merged
+    to the 13 lands by a scored search on the sketch topology (who borders whom, starts, bands), offline seed pin.
+  - [ ] R1.1c wire the plan API on it (`realm2.ts` data and `plan.ts` lookups kept), roads through valleys and passes,
+    a cache of the geography per seed and genVersion.
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
   density test, budget tests at 16,000 adventurers.
 - [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a

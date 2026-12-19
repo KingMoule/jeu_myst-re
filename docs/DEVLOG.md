@@ -2280,3 +2280,24 @@
 - `tests/realm2plan.test.ts` (22): the map2 "done" column plus geography checks (borders off the sketch grid, coast,
   rivers downhill, lakes, biomes) and a golden hash; `scripts/realm2map.ts` draws the plan to a PNG. Simhash unchanged.
 
+## vNEXT — 2026-12-19 — Realm 2.0 R1.1a: the geography alone (world-builder)
+- The R1.1 plan above read as a designed grid (lands drove the ground). R1.1 restarts geography first: the ground for
+  the whole map, then lands found in it (R1.1b), then the plan API on top (R1.1c). `plan.ts` is untouched for now.
+- `src/game/realm/geo.ts` `realm2Geo(seed)` / `RealmGeo`, on an 8-tile grid with tile-level detail, exact maths:
+  a continent from domain-warped multi-scale noise around a turned guide with one or two arms, an exact quantile
+  threshold (55% of the grid, ~57% of tiles), a ragged frame falloff, gulfs, peninsulas, a large bay or inland sea
+  through a neck, islet groups on a soft shelf, the coast >= 80 tiles from the frame. Relief: curving, branching
+  range spines with ridged noise, foothills, plateaus, rolling uplands and flat lowlands; a great valley (an A* way
+  through low ground bent into an S by two waypoints, held as a falling channel). Water: priority flood, flow
+  accumulation, equilibrium-profile carving with valley widening, lakes in basins (depth cap), rivers traced as
+  smoothed meandering polylines whose level never rises, tributaries joined on their parent, mouths run on to open
+  water. Climate: a west-wind moisture sweep with rain shadow, temperature by latitude and lapse rate, a separate
+  deep-heat field, biomes by those fields with jittered edges (16 kinds; snow on ~2% of the land).
+- Lookups: `elevationAt`, `waterAt`/`riverAt`/`lakeAt`, `biomeAt`, `moistureAt`, `temperatureAt`, `heatAt`,
+  `slopeAt`, `coastDistanceAt`, `rivers()`, `mainRiver()` (spring to sea across confluences and lakes), `lakes()`,
+  `ranges()`, and the raw `grid` for R1.1b. Build 150-370 ms (over the 150 ms aim: R1.1c should cache it).
+- `tests/realm2geo.test.ts` (13): land 55-70%, coast/sqrt(area) > 8 (a square 4, the rejected plan 5.2-6.2), no land
+  in the margin and islets offshore, curving branching ranges, snow and biome shares, latitude and heat, rivers fall
+  and reach the sea or a lake, >= 3 systems, lakes under their surface, main river sinuosity > 1.3, marshes wet,
+  determinism and a golden hash, budget, exact maths. `npx vite-node scripts/realm2map.ts --geo [seed]` draws it.
+  Simhash unchanged.
