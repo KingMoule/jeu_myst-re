@@ -285,8 +285,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     default): boot after listening with the sliced warm-up, a 20 Hz authoritative `Game` whose awake area follows the
     players' points, path and chunk budgets per tick, `/status` tick and realm blocks, `realms/<id>/state` and
     `players/<pid>` with versions and migration hooks, `scripts/realmhost.ts`.
-  - [ ] S2.2: the view protocol over `/ws` (join with the player's key, intents up, nearby state down, interpolation,
-    predicted movement); the client's realm view from the seed.
+  - [x] v0.188.0 — S2.2 (engine-programmer): `/ws` behind the realm flag (one-use tickets from `POST /api/session`, our
+    own RFC 6455 subset, one player at a time, newest tab wins), validated intents (walk, attack, gather, loot, use a
+    site, ability, consumable, stop; 20/s), nearby state at 10 Hz (`wire.ts`: monsters in 1/16 tiles with behaviour
+    state, loot, events, sites, node charges; keyframes every 5 s; ~9 kB/s in a dense area), the client's view
+    (`?realm=server`: world from the seed, monsters 100 ms behind, own walk predicted), `scripts/realmshot.mjs`.
+  - [ ] S2.3: the rest of the UI through the server (`op` intents: craft, buy, sell, equip, stash, market), the
+    realm's GameState mirrored to the client (season, world-boss banner), live plan changes, client-side path
+    prediction on the click, binary frames only if measurements ask.
 - [ ] Home server S3: the shared realm (several players in `Game`, interest management, critics on what players see).
 - [ ] Launch: fresh start for everyone on the server (owner decision: no data carried over).
 - [ ] Scale 1 (after S2, solo play only: the server stores realms; docs/SCALING.md phase 0): saves in IndexedDB with gzip (`CompressionStream`); the

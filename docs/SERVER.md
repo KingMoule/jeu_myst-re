@@ -177,6 +177,41 @@ S1) -> R1/R2 -> S2 -> S3 -> launch (fresh start).
 - **Not yet**: the view protocol over `/ws` (S2.2), several players (S3: `RealmHost` keeps a players map; `Game.p` is
   the one acting player for now, see the TODOs in `server/realm.ts`).
 
+## S2.2: one player plays the server's realm (behind the same flag)
+- **Without the flag nothing changes**: no `upgrade` handler, `/ws` and `/api/session` stay 404s, the client never
+  leaves solo or S1 server mode. With it, `server/realmws.ts` (lazy, like the realm) adds both.
+- **Transport**: `server/wsock.ts`, our own RFC 6455 subset on Node built-ins (no `ws` dependency: no install, nothing
+  for the updater's `npm ci` to fetch): text frames, fragments, ping/pong, close; incoming messages over 16 kB close
+  the socket (1009), as do more than 64 fragments; unmasked or binary frames and empty non-final continuations close it
+  (1002), invalid UTF-8 too (1007); a client 1 MB behind is dropped, ping every 15 s, 45 s of silence drops, a socket
+  without `hello` in 10 s is closed. `resync` (a whole snapshot) 1/s burst 3, `ping` 2/s burst 5. Swapping in `ws` later only touches `wsock.ts`.
+- **Joining**: `POST /api/session` (the invite key in `X-HM-Key`) gives a one-use ticket valid 30 s; `/ws?t=<ticket>`;
+  `hello { proto, build }` -> `welcome` + `snap`, or `bye { reason }`: `update`, `proto`, `full` (S2: one player),
+  `starting`, `elsewhere` (the same player's newer tab wins), `bad`. A closed socket leaves the realm (saved).
+- **Intents up** (`src/game/realm/wire.ts`, `{ t, s, d }`): `walk {x,y}`, `atk {id}`, `gather {x,y}`, `loot {id}`,
+  `use {x,y}` (station, ruin, place, warren, fire: `Game.useSite`), `ab {i}`, `item {slot}`, `quaff`, `eat`, `stop`,
+  `ping`, `resync`. Shape-checked, 20 a second (burst 40; beyond: dropped and counted), then `RealmHost.intent`: the
+  acting player only, targets alive and within 48 tiles, only consumables from the player's own bags; cooldowns,
+  levels and reach are the Game's own checks. Each gets `ack { s, ok, err? }`. Never a client number taken as state.
+- **State down**: a `ViewEncoder` per socket after every second tick (10 Hz): `me` (position, health, pace, the
+  path ahead, action, cooldowns; the character's changed fields, bags slot by slot, after its events), monsters within
+  48 tiles (kept to 56) as `add` (kind, look, def overrides, behaviour state) and flat masked `u` updates with
+  positions as 1/16-tile changes (beyond 20 tiles every other send), loot, events (floaters, effects, projectiles,
+  chat, toasts, sfx, level-ups, the station opened), sites (plan state, camps held, ruins, places, works) and node
+  charges. Keyframes every 5 s (`kf`: every monster's absolute position and health, all loot).
+- **The client** (`?realm=server`, dev only, on the server's page with a key): `src/net/realmclient.ts` (ticket,
+  socket, reconnect 1-30 s with a fresh snapshot) and `src/net/realmview.ts` (`RealmView` keeps the server's state;
+  `bindGame` makes a local chunked `Game` its view: world from the seed and the server's plan state, streamed as in
+  `?realm=big`; monsters drawn 100 ms behind between two server positions; the player's walk predicted along the
+  confirmed path and pulled to the server's spot, snapped beyond 1.5 tiles; clicks, keys, abilities and consumables
+  sent as intents). Nothing saved in the browser.
+- **Numbers** (one player, warm: none, gate road at combat 30, ~1,200 monsters awake, 240-280 in view): 8.9 kB/s
+  walking, 10.8 kB/s fighting; tick mean 0.8 ms, p95 1.1 ms; sending 0.2 ms a tick on average. Built server end to
+  end in a headless browser: 2-8 kB/s, no page errors. `node scripts/realmshot.mjs --url ... --key ...`.
+- **Not yet** (S2.3): the panels' operations (craft, trade, equip, stash, market) through the server; the realm's
+  GameState beyond sites mirrored (season, world-boss timers); live plan changes on the client; a path predicted at
+  the click; several players (S3).
+
 ## Owner setup (when S1 is ready)
 The Producer guides the owner in French, process only: the computer, Node and Git, a tunnel account, one setup script
 (`server/setup`) that installs the service, the updater and the backups. Easiest: Claude installed on that computer,

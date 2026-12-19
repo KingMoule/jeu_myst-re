@@ -14,6 +14,7 @@ import { saveRoutes } from './saves';
 import { sendText, serveStatic } from './static';
 import { openStorage, type Storage, type StorageDeps } from './storage';
 import type { RealmHost, RealmOptions } from './realm';
+import type { RealmSockets } from './realmws';
 
 export const VERSION: string = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '0.0.0';
 
@@ -30,6 +31,10 @@ export interface StartOptions {
     reports?: { github?: GitHub | null; autoStart?: boolean; outboxMax?: number };
     /** S2.1, with `config.realm`: the realm host's options (tests: no warm-up, their own loop). */
     realm?: Partial<Omit<RealmOptions, 'storage' | 'log'>>;
+    /** S2.2: the realm sockets' encoder options (tests: a smaller area). */
+    realmView?: import('../src/game/realm/wire').EncoderOptions;
+    /** S2.2: how long a realm socket may wait before its hello (tests: shorter). */
+    realmHelloMs?: number;
   };
 }
 
@@ -48,6 +53,8 @@ export interface ServerApp {
   realm: RealmHost | null;
   /** Resolves when the realm runs (or failed to boot: see its state); at once without a realm. */
   realmReady: Promise<void>;
+  /** S2.2: the realm's `/ws` when `config.realm` is on, else null. */
+  sockets: RealmSockets | null;
   /** Stops accepting, lets open requests finish (3 s at most), saves the realm, logs the stop line. Safe to call twice. */
   close(reason?: string): Promise<void>;
 }
@@ -104,6 +111,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
   }
   let ops: Ops;
   let realm: RealmHost | null = null;
+  let sockets: RealmSockets | null = null;
   let realmReady: Promise<void> = Promise.resolve();
   try {
     // a backup takes what the server holds in memory first: the keys, and the realm (S2.1) when it runs
@@ -127,7 +135,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     trustProxy: config.trustProxy,
     linkBase: () => config.publicUrl || url,
     // S2.1: with a realm, the tick block is the realm's (and its own block); without one, S1's placeholder
-    statusExtra: () => ({ ...ops.status(), ...(realm ? { tick: realm.tickStatus(), realm: realm.status() } : {}), reports: reports.stats() }),
+    statusExtra: () => ({ ...ops.status(), ...(realm ? { tick: realm.tickStatus(), realm: { ...realm.status(), net: sockets?.stats() } } : {}), reports: reports.stats() }),
     routes: [...saveRoutes(storage), ...reportRoutes(reports)],
   };
 
@@ -196,6 +204,19 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     const begun = RealmHost.begin({ storage, log, onError: (e) => reports.serverError(e), ...opts.deps?.realm });
     realm = begun.host;
     realmReady = begun.ready.catch(() => {}); // logged by the host; its state says `failed`
+    // S2.2: the realm's `/ws` and its tickets (`POST /api/session`); without the flag neither exists
+    const { realmSockets } = await import('./realmws');
+    sockets = realmSockets({ realm, auth, buckets: ctx.buckets, version: VERSION, now, log, encoder: opts.deps?.realmView, helloMs: opts.deps?.realmHelloMs });
+    ctx.routes!.push(...sockets.routes);
+    const live = sockets;
+    server.on('upgrade', (req, socket, head) => {
+      try {
+        live.upgrade(req, socket, head);
+      } catch (e) {
+        log(`error: upgrade: ${(e as Error)?.message ?? e}`);
+        socket.destroy();
+      }
+    });
   }
 
   let closing: Promise<void> | null = null;
@@ -211,6 +232,7 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
     });
   const close = (reason = 'close') =>
     (closing ??= (async () => {
+      sockets?.close();
       await Promise.all([stop(server), stop(admin), ops.stop()]);
       try {
         // the realm stops ticking and saves (a boot in progress stops at its next slice) before the storage closes
@@ -225,5 +247,5 @@ export async function startServer(config: ServerConfig, opts: StartOptions = {})
       if (process.platform !== 'win32') await fsp.rm(adminPath, { force: true }).catch(() => {});
     })());
 
-  return { server, storage, reports, port, url, adminPath, ops, realm, realmReady, close };
+  return { server, storage, reports, port, url, adminPath, ops, realm, realmReady, sockets, close };
 }
