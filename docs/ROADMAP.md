@@ -175,7 +175,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     unchanged (chunk goldens re-pinned for nodes and pieces). Left: real hub buildings (villages have 0-2 house blocks,
     most services stand as yard props), guards at the guarded crossings, unique places and pockets (R1.9), camps' kinds
     by family in camps.ts on the big world (R1.5).
-  - [x] R1.4 vNEXT — `BigWorld` (`game/realm/bigworld.ts`, WorldLike in full, R1.3's spawners and content included;
+  - [x] R1.4 v0.185.5 — `BigWorld` (`game/realm/bigworld.ts`, WorldLike in full, R1.3's spawners and content included;
     `buildRealmWorld(realm2Realm())` once the module is imported, so the solo bundle never carries it): chunk store
     (`chunkstore.ts`: bit-packed records, 9.7 kB a chunk, max 13 kB with portals; LRU byte budget, awake set, lazy,
     boot `warmUp` 8.3 s for all 1,024 chunks with portals, progress log); hierarchical paths (`pathfind.ts`: L0 tiles,

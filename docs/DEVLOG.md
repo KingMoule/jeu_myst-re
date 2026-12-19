@@ -2608,7 +2608,7 @@
   and unique ids, every anchor, levels and signature bands, the pathfinder to the capital's stations, the elites and
   the rings, order and state independence, content goldens. `scripts/realm2density.ts`; `realm2chunk.ts` draws the
   content. Simhash unchanged (ce08a424).
-## vNEXT — 2026-12-19 — Realm 2.0 R1.4: BigWorld and hierarchical pathfinding (engine-programmer)
+## v0.185.5 — 2026-12-19 — Realm 2.0 R1.4: BigWorld and hierarchical pathfinding (engine-programmer)
 - `src/game/realm/chunkstore.ts` `ChunkStore`: every gen chunk as a bit-packed record, made lazily: tile + decor in a
   byte, look + solid in a byte (R1.3's solid pieces included), district labels through a palette (0/1/2/4/8 bits a
   tile), a walk bitset under the runtime mask, nodes in 4 bytes and spawners in 8 (live objects only while held:
