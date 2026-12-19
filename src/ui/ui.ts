@@ -50,6 +50,7 @@ import type { Renderer } from '../render/renderer';
 import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
 import { mountMenuSheet, setBadge } from './menusheet';
+import { chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle, unreadBadge } from './chatidle';
 import { abilityLockHint, draughtHint } from './hotbarhints';
 import { bindField, fieldHtml, fieldTitle } from './field';
 import { bindCampBarter } from './campbarter';
@@ -104,6 +105,8 @@ export class UI {
   private patronsOpen = false;
   private lastSkill = 'combat';
   chatFocused = false;
+  /** The chat box's idle (light) state, chatidle.ts. */
+  private chatIdle = newChatIdle();
   profile: ProfilePanel;
   enchant!: EnchantPanel;
   /** The phone menu sheet (menusheet.ts): folds the side menu into one Menu button on phones. */
@@ -147,6 +150,7 @@ export class UI {
       if (!document.querySelector('.campbarter')) this.modal('', (m, close) => bindCampBarter(m, g, site, close));
     });
     for (const m of g.chat) this.appendChat(m);
+    engageChat(this.chatIdle); // history lines from before this visit are not unread
     // first-visit intros: an older save's familiar stations are settled at once; nothing shows in the first moments
     settleKnownIntros(g);
     this.introQ.hold(0, 5);
@@ -209,8 +213,12 @@ export class UI {
         }),
     );
     const input = $<HTMLInputElement>('#chatin');
-    input.onfocus = () => (this.chatFocused = true);
-    input.onblur = () => (this.chatFocused = false);
+    input.onfocus = () => ((this.chatFocused = true), (this.chatIdle.focus = true), engageChat(this.chatIdle), this.syncChatIdle());
+    input.onblur = () => ((this.chatFocused = false), (this.chatIdle.focus = false));
+    const chat = $('#chat');
+    chat.addEventListener('pointerenter', () => ((this.chatIdle.hover = true), engageChat(this.chatIdle), this.syncChatIdle()));
+    chat.addEventListener('pointerleave', () => (this.chatIdle.hover = false));
+    chat.addEventListener('pointerdown', () => (engageChat(this.chatIdle), this.syncChatIdle()));
     input.onkeydown = (e) => {
       e.stopPropagation();
       if (e.key === 'Enter') {
@@ -487,12 +495,25 @@ export class UI {
     return m.kind === 'loot' || m.kind === 'event';
   }
   appendChat(m: ChatMsg) {
+    const w = chatLineWeight(m.kind, m.from === this.g.p.name, m.out);
+    if (w === 'important' || this.passes(m)) noteChatLine(this.chatIdle, w);
     if (!this.passes(m)) return;
     const log = $('#chatlog');
     const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
     log.insertAdjacentHTML('beforeend', this.chatLine(m));
     while (log.children.length > 150) log.firstChild!.remove();
     if (atBottom) log.scrollTop = log.scrollHeight;
+  }
+  /** Show the chat box's idle (light) state and the folded Chat button's unread count; touches the DOM on change. */
+  private syncChatIdle() {
+    const chat = $('#chat');
+    const idle = chatIsIdle(this.chatIdle);
+    if (chat.classList.contains('idle') !== idle) {
+      chat.classList.toggle('idle', idle);
+      const log = $('#chatlog');
+      log.scrollTop = log.scrollHeight;
+    }
+    setBadge(chat.querySelector('.chat-fold'), unreadBadge(this.chatIdle));
   }
   private rebuildChat() {
     const log = $('#chatlog');
@@ -504,10 +525,12 @@ export class UI {
   update(dt: number) {
     this.hudTimer -= dt;
     this.profile.update(dt);
+    tickChatIdle(this.chatIdle, dt);
     this.panelTimer -= dt;
     if (this.hudTimer <= 0) {
       this.hudTimer = 0.1;
       this.updateHud();
+      this.syncChatIdle();
     }
     this.introTick(dt);
     if (this.panelTimer <= 0) {

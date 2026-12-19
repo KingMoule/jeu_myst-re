@@ -157,7 +157,7 @@ export function stationLabelAnchor(st: Station, out: { x: number; y: number; h: 
   out.x = st.bx + st.w / 2;
   if (BOARDS.has(st.id)) {
     // a board stands upright in its tile (board()): its name rides just over its own top, in its own plane.
-    // Anchored mid-footprint and high, the Realm Board's name landed on the Forge's wall behind it.
+    // Anchored mid-footprint and high, the Realm Ledger's (board) name landed on the Forge's wall behind it.
     out.y = boardZ(st);
     out.h = stationTop(st) + 0.12;
     return out;

@@ -2129,7 +2129,7 @@ export class World implements WorldLike {
     b('hearth', 'Hearth', TOWN_X - 9, TOWN_Y + 4, 5, 3);
     b('workbench', 'Workbench', TOWN_X + 4, TOWN_Y + 4, 5, 3);
     b('vendor', 'General Goods', TOWN_X - 9, TOWN_Y - 3, 3, 2);
-    b('board', 'Realm Board', TOWN_X + 6, TOWN_Y - 3, 2, 1);
+    b('board', 'Realm Ledger', TOWN_X + 6, TOWN_Y - 3, 2, 1);
     b('vault', 'Vault', TOWN_X - 5, TOWN_Y - 3, 3, 2);
     b('contracts', 'Contract Board', TOWN_X + 6, TOWN_Y + 2, 2, 1);
     b('alembic', 'Alembic', TOWN_X + 4, TOWN_Y + 8, 4, 2);
