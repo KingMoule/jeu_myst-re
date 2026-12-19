@@ -1,8 +1,9 @@
 import { STONE_IDS, STONE_TIERS, type StoneTier } from '../data/stonewright';
-import { agentLay, roadMul } from './works';
+import { agentLay, benefactorTick, benefactorWork, roadMul } from './works';
+import { BENEFACTOR_BANK, BENEFACTOR_CHANCE, BENEFACTOR_GOLD } from '../data/works';
 import { SEASONS } from '../data/seasons';
 import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gatherTuning, nextTierFind } from './attune';
-import { RNG } from '../core/rng';
+import { RNG, hash2 } from '../core/rng';
 import { ELITE_CHANCE, ELITE_KILL_LINES, ELITE_LOOT, ELITE_MIN_LEVEL } from '../data/elites';
 import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
@@ -2366,6 +2367,7 @@ export class Sim {
         }
       }
     }
+    this.benefactor(a);
     this.agentEnchantTick(a);
     // clean up old agent listings that never sold: reprice or vendor
     const stale = staleListings(m, now, a.id);
@@ -2506,6 +2508,24 @@ export class Sim {
     const hr = RECIPE[`mason_hone_${t.tier}`];
     if (hr && lv(a, 'stonewright') >= hr.level && (a.bag[t.binder] ?? 0) > 0 && (a.bag[block] ?? 0) > 0) this.craftOnce(a, hr);
     agentLay(this.g, a, block, k, a.online && !this.quiet ? (text) => this.masonSay(a, text) : null);
+  }
+
+  /**
+   * ML5 Benefactors: now and then a gold-rich adventurer who is not a mason (or their guild's bank, as a grant) buys
+   * blocks off the book for the lowest open course (works.ts benefactorTick). The whim is a hash of who and the
+   * 10-minute bucket, not a draw: the sim's dice stream stays as it was (live and offline alike).
+   */
+  private benefactor(a: AgentState) {
+    if (isMason(a)) return;
+    const gd = this.guilds.guildOf(a.id);
+    const bank = gd && !gd.members.includes('player') && gd.bank >= BENEFACTOR_BANK ? gd : null;
+    if (!bank && a.gold < BENEFACTOR_GOLD) return;
+    let id = 0;
+    for (let i = 0; i < a.id.length; i++) id = (id * 31 + a.id.charCodeAt(i)) | 0;
+    const whim = hash2(id, Math.floor(this.g.now / 600), 0x5ca1e);
+    if (whim >= BENEFACTOR_CHANCE || !benefactorWork(this.g, a.id)) return;
+    const grant = bank && (a.gold < BENEFACTOR_GOLD || whim < BENEFACTOR_CHANCE / 2) ? bank : null;
+    benefactorTick(this.g, a, grant, a.online && !this.quiet ? (text) => this.masonSay(a, text) : null);
   }
 
   /** A mason's line about the works (chat's pacing; the text is built by works.ts from the real delivery). */

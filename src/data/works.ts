@@ -57,9 +57,30 @@ export const workTotal = (w: WorkDef) => w.courses[0] + w.courses[1] + w.courses
 /** Of the blocks a mason dresses, the share they carry to a work (the rest goes to the book and to hones). */
 export const MASON_LAY_SHARE = 0.6;
 
+/**
+ * ML5 Benefactors (docs/design/loops.md): a gold-rich adventurer who is not a mason, or a guild bank as a grant, buys
+ * blocks off the order book and lays them on the lowest open course. Capped per realm day (the Chronicle's 2 h day).
+ */
+export const BENEFACTOR_DAY = 2 * 3600;
+/** Blocks bought for the works per realm day, the whole realm together. */
+export const BENEFACTOR_DAILY = 12;
+/** Most blocks in one gift. */
+export const BENEFACTOR_MAX = 6;
+/** Purse an adventurer needs before giving (gold), and the share of it one gift may spend. */
+export const BENEFACTOR_GOLD = 1500;
+export const BENEFACTOR_SPEND = 0.08;
+/** Guild bank a grant needs, and the share of it one grant may spend. */
+export const BENEFACTOR_BANK = 2000;
+/** An ask dearer than this many times the block's base value is left alone (no bidding a glut's tail up). */
+export const BENEFACTOR_PRICE_CAP = 3;
+/** Chance a rich adventurer at the post thinks of the works (when a course is open and blocks are on the book). */
+export const BENEFACTOR_CHANCE = 0.05;
+
 /** Chat lines (said only on real deliveries and finished courses). {work} {course} {n} {player}. */
 export const WORKS_CHAT = {
   laid: ['laid {n} blocks on the {work}. it is going up', 'hauled {n} blocks to the {work} today, my back says so', '{n} more blocks on the {work}. who else is carrying?', 'the {work} took {n} of my blocks. good stone, that'],
   course: ['the {work} has its {course}. my mark is on the plaque!', '{course} of the {work} is done. we built that', 'go look at the {work}, the {course} is finished', 'last block on the {work}\'s {course}. proud of this one'],
+  gift: ['bought {n} blocks off the book for the {work}. my name goes on that plaque', '{n} blocks for the {work}, paid in gold. somebody has to', 'paid a mason\'s price for {n} blocks and laid them on the {work}', 'the {work} looked bare. {n} blocks from me'],
+  grant: ['<{tag}> paid for {n} blocks on the {work}. the bank can afford it', 'our guild bank bought {n} blocks for the {work}. <{tag}> builds', '{n} blocks on the {work}, a grant from <{tag}>'],
   topped: ['{player} hauled the most stone on the {work}. respect', 'whose mark is that on top of the {work}\'s plaque? {player}, of course'],
 };
