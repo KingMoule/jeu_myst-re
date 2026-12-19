@@ -1978,3 +1978,20 @@
 - tests/news.test.ts (11: compare, new player, update, fallback, closing records, refused storage, v0.161.0, the cap,
   and the data file's order, version and length rules). Shots 3D/phone/2D; boot flow checked headless (new player
   sees nothing; an old key shows the panel; Esc records; reload shows nothing). No sim change.
+
+## vNEXT — 2026-12-18 — Party UI (N2, minimal)
+- `src/ui/partyapi.ts`: a thin, DOM-free adapter between the party UI and the party core. It names the Party 2.0 calls
+  (`inviteAgent`, `askToJoin`, `kick`, `setLeader`, `leave`, all `{ ok, reason }`), the core's `view()` and
+  `goalText()` when present, the events (`PARTY_EVENTS`) and the cap (`PARTY_CAP` 5) in one place (`TODO(N1)`
+  marks); a call the core lacks hides its button. Fallback goal words in plain English, the countdown and a toast
+  dedupe (it also notes the core's own toasts, so an answer is never toasted twice) are pure helpers.
+- `src/ui/partyui.ts` rewritten: the invite card (bottom centre, above the hotbar; Accept/Decline 44 px, a 30 s bar
+  and seconds, the goal, the role they need; an expired invite says so), every answer as a toast (the reason when it
+  fails), the party frame (role icon, leader star, HP bar coloured by health, a row menu with Make leader / Kick for
+  the leader, Leave always there; collapsible; folded into one "Party 3/5" chip on phones, a red dot when a
+  partymate is low). Mounted inside `#ui` before the panels, so panels, sheets and dialogs cover it.
+- Profile card: a party line at the top ("Invite to party", or the group, its leader and goal with "Ask to join").
+  ◆ legend: the help dialog and the Realm list marker ("Group: tap to ask to join", opens the card).
+- tests/partyui.test.ts (6: countdown, dedupe, invite and frame read from the core, goal words and leader field,
+  call routing, the core's view and a lone adventurer's invite). Also compiled and passed against N1's work in
+  progress. Shots desktop 3D, phone 390/360 (chip and expanded, profile sheet), classic 2D: no page errors.

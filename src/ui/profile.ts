@@ -4,6 +4,7 @@ import type { Game } from '../game/game';
 import { agentProfile } from '../game/profile';
 import type { UI } from './ui';
 import { guildTagHtml } from './guildui';
+import { renderProfileParty } from './partyui';
 
 /** Adventurer profile panel: opened by clicking an adventurer in the world, the Realm list or chat. */
 export class ProfilePanel {
@@ -42,6 +43,7 @@ export class ProfilePanel {
     this.agentId = id;
     this.el.classList.add('open');
     this.el.innerHTML = `<h2 class="title"><span data-pname></span><button class="x" data-close>✕</button></h2>
+      <div class="row pty-card" data-pparty></div>
       <div data-pbody></div>
       <div class="row pf-whisper"><input data-win maxlength="120" placeholder="Whisper ${escapeHtml(a.name)}…" /><button data-wsend>Whisper</button></div>`;
     (this.el.querySelector('[data-close]') as HTMLElement).onclick = () => this.close();
@@ -114,9 +116,12 @@ export class ProfilePanel {
       // left the realm for good
       const body = this.el.querySelector('[data-pbody]');
       if (body) body.innerHTML = `<p class="dim">This adventurer has left the realm.</p>`;
+      this.el.querySelector<HTMLElement>('[data-pparty]')?.style.setProperty('display', 'none');
       return;
     }
     const p = agentProfile(this.g, a);
+    const party = this.el.querySelector<HTMLElement>('[data-pparty]');
+    if (party) renderProfileParty(this.g, party, a.id);
     (this.el.querySelector('[data-pname]') as HTMLElement).textContent = p.name;
     const gear = p.gear
       .map((s) => {
