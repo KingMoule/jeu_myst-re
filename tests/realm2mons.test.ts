@@ -4,6 +4,8 @@ import { BEHAVIOR_HINTS, CAMP_KINDS, HURLER_HAUNTS, MONSTER, MONSTERS, NESTS, RE
 import { xpForLevel } from '../src/data/skills';
 import {
   CHARGE_BACK,
+  CHARGE_CD,
+  CHARGE_FAST,
   CHARGE_FIRST,
   CHARGE_MUL,
   CHARGE_PAST,
@@ -13,14 +15,18 @@ import {
   HURL_HALF,
   RALLY_AT,
   RALLY_BACK,
+  RALLY_BREAK,
   RALLY_DIST,
   RALLY_LEVEL,
   RALLY_MELT,
   RALLY_N,
+  RALLY_RETRY_AT,
   RALLY_STAGGER,
+  RALLY_TRIES,
   RALLY_WIND,
   WINDED_MUL,
   behaviorTakenMul,
+  callBreak,
   hazardMonsters,
   holdOff,
   inChargeLine,
@@ -33,7 +39,7 @@ import { Game, type Monster, type Ref } from '../src/game/game';
 import { realm2Kinds, realm2Level, spawnRealm2 } from '../src/game/regionals';
 import { newGame, WORLD_SEED } from '../src/game/save';
 import { T, World } from '../src/game/world';
-import { callFill, chargeFill, posed } from '../src/render/hazards';
+import { BREAK_RED, CALL_GOLD, callColor, callFill, chargeFill, posed } from '../src/render/hazards';
 import { CAPTAIN_ROWS, RAM_ROWS } from '../src/render/sprites';
 
 // Realm 2.0's content lane, land A (docs/design/map2.md §2.12): the Stonebrow Ram (Headlong) and Wat Coppersmile
@@ -247,6 +253,25 @@ describe('Realm 2.0: the Stonebrow Ram charges (Headlong)', () => {
     expect(inChargeLine(g, g.p.x, g.p.y)).toBe(true);
   });
 
+  it('every third charge of a fight runs faster, after the same pawing', () => {
+    const { g, m } = setup(RAM, 3, 10);
+    const runs: { fast: boolean; wind: number; speed: number }[] = [];
+    for (let i = 0; i < 3; i++) {
+      until(g, () => m.charge !== undefined, CHARGE_CD + 3);
+      const L = m.charge!;
+      const lit = g.now;
+      until(g, () => g.now >= L.off, CHARGE_WIND + 0.1);
+      const wind = L.off - lit;
+      tick(g, 0.1);
+      runs.push({ fast: !!L.fast, wind, speed: L.at / (g.now - L.off) });
+      until(g, () => m.charge === undefined, 3);
+    }
+    expect(runs.map((r) => r.fast)).toEqual([false, false, true]);
+    for (const r of runs) expect(r.wind).toBeCloseTo(CHARGE_WIND, 1);
+    expect(runs[0].speed).toBeCloseTo(CHARGE_SPEED, 1);
+    expect(runs[2].speed / runs[0].speed).toBeCloseTo(CHARGE_FAST, 2);
+  });
+
   it('a line that ends on a rock ends in a crash: it stands stunned, blows land harder, then it shakes it off', () => {
     const { g, m, x, y } = setup(RAM, 3, 10);
     // a boulder two tiles past the player, square across the line
@@ -314,6 +339,14 @@ describe('Realm 2.0: the Stonebrow Ram charges (Headlong)', () => {
   });
 });
 
+/** Wat at half health, his horn already sounding. */
+function calling() {
+  const { g, m } = setup(WAT, 1.4);
+  m.hp = m.maxHp * (RALLY_AT - 0.01);
+  until(g, () => m.rallyOff !== undefined, 0.2);
+  return { g, m };
+}
+
 describe('Realm 2.0: Wat Coppersmile sounds the Rally Horn', () => {
   it('spawns as a regional elite: named, at band top +2, elite spoils, no rolled affixes', () => {
     const { g, m } = setup(WAT, 1.4);
@@ -371,16 +404,100 @@ describe('Realm 2.0: Wat Coppersmile sounds the Rally Horn', () => {
     expect(g.monsters.filter((k) => k.summoned).length).toBe(RALLY_N);
   });
 
-  it('a blow breaks the call: nobody comes, and he reels a moment', () => {
-    const { g, m } = setup(WAT, 1.4);
-    m.hp = m.maxHp * (RALLY_AT - 0.01);
-    until(g, () => m.rallyOff !== undefined, 0.2);
-    tick(g, RALLY_WIND * 0.5);
+  it('chip blows do not break the call: the gauge fills a little, the rings barely redden, and his men still come', () => {
+    const { g, m } = calling();
+    tick(g, RALLY_WIND * 0.3);
     g.hitMonster(m, 1, 'player');
+    g.hitMonster(m, 1, 'player');
+    expect(m.rallyOff).not.toBeUndefined();
+    expect(callBreak(m)).toBeGreaterThan(0);
+    expect(callBreak(m)).toBeLessThan(0.1);
+    until(g, () => m.rallyOff === undefined, RALLY_WIND);
+    expect(g.monsters.filter((k) => k.summoned).length).toBe(RALLY_N);
+    expect(m.rallied).toBe(true);
+    // the tell: gold at rest, red at the break
+    expect(callColor(0)).toBe(CALL_GOLD);
+    expect(callColor(1)).toBe(BREAK_RED);
+  });
+
+  it('one big blow breaks the call: nobody comes, he reels a moment, and his kin have not come (no rallied)', () => {
+    const { g, m } = calling();
+    tick(g, RALLY_WIND * 0.5);
+    g.hitMonster(m, m.maxHp * RALLY_BREAK * 1.5, 'player');
     expect(m.rallyOff).toBeUndefined();
     expect(m.atkTimer).toBeGreaterThan(RALLY_STAGGER - 0.05);
+    expect(m.rallied).toBeFalsy();
     tick(g, RALLY_WIND + 1);
     expect(g.monsters.some((k) => k.summoned)).toBe(false);
+  });
+
+  it('blows that add up to the threshold break it too, the gauge filling as they land', () => {
+    const { g, m } = calling();
+    let n = 0;
+    let last = 0;
+    while (m.rallyOff !== undefined && n < 20) {
+      g.hitMonster(m, m.maxHp * RALLY_BREAK * 0.3, 'player');
+      n++;
+      if (m.rallyOff !== undefined) {
+        expect(callBreak(m)).toBeGreaterThan(last);
+        expect(callBreak(m)).toBeLessThan(1);
+        last = callBreak(m);
+      }
+    }
+    expect(m.rallyOff).toBeUndefined();
+    expect(n).toBeGreaterThanOrEqual(3);
+    expect(n).toBeLessThanOrEqual(5);
+  });
+
+  it('broken, he tries once more under a quarter of his health, after his stagger; never more than two calls a fight', () => {
+    const { g, m } = calling();
+    g.hitMonster(m, m.maxHp * 0.1, 'player');
+    expect(m.rallyOff).toBeUndefined();
+    // above a quarter: no second call
+    expect(m.hp / m.maxHp).toBeGreaterThan(RALLY_RETRY_AT);
+    tick(g, RALLY_STAGGER + 1);
+    expect(m.rallyOff).toBeUndefined();
+    // under a quarter: not before the stagger is over
+    m.hp = m.maxHp * (RALLY_RETRY_AT - 0.01);
+    expect(m.rallyTries).toBe(1);
+    until(g, () => m.rallyOff !== undefined, 0.2);
+    expect(m.rallyTries).toBe(2);
+    // break it again, right away: the retry waits out the stagger...
+    g.hitMonster(m, m.maxHp * RALLY_BREAK * 1.2, 'player');
+    expect(m.rallyOff).toBeUndefined();
+    // ...and there is no third: lower still, for a long while, he calls no more
+    m.hp = m.maxHp * 0.1;
+    let calls = 0;
+    tick(g, 10, 0.02, () => {
+      if (m.rallyOff !== undefined) calls++;
+    });
+    expect(calls).toBe(0);
+    expect(m.rallyTries).toBe(RALLY_TRIES);
+    expect(g.monsters.some((k) => k.summoned)).toBe(false);
+  });
+
+  it('a retry waits out the stagger even when he is already deep under a quarter', () => {
+    const { g, m } = calling();
+    m.hp = m.maxHp * 0.2;
+    g.hitMonster(m, m.maxHp * RALLY_BREAK * 1.2, 'player');
+    expect(m.rallyOff).toBeUndefined();
+    tick(g, RALLY_STAGGER * 0.8);
+    expect(m.rallyOff).toBeUndefined();
+    until(g, () => m.rallyOff !== undefined, RALLY_STAGGER * 0.2 + 0.2);
+  });
+
+  it('back home and mended, a new fight gives him his calls again', () => {
+    const { g, m } = calling();
+    g.hitMonster(m, m.maxHp * 0.1, 'player');
+    m.hp = m.maxHp * 0.2;
+    until(g, () => m.rallyOff !== undefined, RALLY_STAGGER + 0.3);
+    g.hitMonster(m, m.maxHp * RALLY_BREAK * 1.2, 'player');
+    expect(m.rallyTries).toBe(RALLY_TRIES);
+    m.target = null;
+    m.hp = m.maxHp;
+    tick(g, 0.1);
+    expect(m.rallyTries).toBeUndefined();
+    expect(m.rallied).toBeFalsy();
   });
 
   it('the bandits that answered slip away once nobody is left to fight, leaving nothing', () => {
@@ -400,7 +517,7 @@ describe('Realm 2.0: Wat Coppersmile sounds the Rally Horn', () => {
     expect(m.dead).toBe(false);
   });
 
-  it('adventurers break his call too (any blow does)', () => {
+  it('adventurers break his call too (a blow big enough does)', () => {
     const { g, m } = setup(WAT, 1.4);
     const a = g.s.agents[0];
     a.online = true;
@@ -410,6 +527,8 @@ describe('Realm 2.0: Wat Coppersmile sounds the Rally Horn', () => {
     m.hp = m.maxHp * (RALLY_AT - 0.01);
     until(g, () => m.rallyOff !== undefined, 0.2);
     g.hitMonster(m, 5, a.id);
+    expect(m.rallyOff).not.toBeUndefined();
+    g.hitMonster(m, m.maxHp * RALLY_BREAK * 1.5, a.id);
     expect(m.rallyOff).toBeUndefined();
   });
 });

@@ -172,15 +172,21 @@ export interface Monster {
   meltAt?: number;
   /**
    * Realm 2.0 (runtime only, behaviors.ts): a charger's next charge, until when it backs up for a run, and the lane it
-   * paws over, then runs (the lane's `at` is how far it has run); a rallier's call (when it sounds, the spots its kin will come from, whether it has
-   * called this life); and on a kin that answered a call: that it did (it slips away when the fight is over).
+   * paws over, then runs (the lane's `at` is how far it has run) and how many it has run this fight; a rallier's call
+   * (when it sounds, the spots its kin will come from, the damage it has taken while calling), whether its kin came
+   * this fight, its calls tried and when it may try again; and on a kin that answered a call: that it did (it slips
+   * away when the fight is over).
    */
   chargeAt?: number;
   chargeBack?: number;
   charge?: Lane;
+  charges?: number;
   rallyOff?: number;
   rallySpots?: { x: number; y: number }[];
   rallied?: boolean;
+  rallyTries?: number;
+  rallyAt?: number;
+  rallyHurt?: number;
   summoned?: boolean;
 }
 
@@ -216,6 +222,8 @@ export interface Lane {
   twin?: Lane;
   /** Realm 2.0: a charger's lane that ends on something solid (a rock, a trunk, a wall): it runs into it, stunned. */
   wall?: boolean;
+  /** Realm 2.0: a charger's every third run, run faster (behaviors.ts CHARGE_FAST). */
+  fast?: boolean;
 }
 
 /** A scorcher's ember on the ground (behaviors.ts): harmless while it kindles, then it burns until it dies out. */
@@ -704,7 +712,7 @@ export class Game {
     m.contrib.set(src, (m.contrib.get(src) ?? 0) + taken);
     const fresh = !m.target;
     if (!m.target) m.target = src;
-    if (m.def.behavior || m.lurk) behaviorOnHit(this, m, src, fresh);
+    if (m.def.behavior || m.lurk) behaviorOnHit(this, m, src, fresh, dealt);
     if (src === 'player') {
       teleHit(this, m, taken, crit);
       this.float(m.x, m.y - 0.8 * m.size, (crit ? '✦' : '') + Math.round(dealt), crit ? '#ffdd55' : '#ffffff', crit);

@@ -2236,13 +2236,17 @@
   the ram stands stunned 2 s (winded: no step, no swing, blows x1.35). Adventurers step out of the line and hold off.
 - **Wat Coppersmile** (`wat_coppersmile`, Hedge Captain, Lv 14 = band top +2): new reusable behaviour `rally`. Once a
   fight, at half health, he backs off a step and sounds a horn for 1.5 s (gold rings roll out, the two spots his men
-  will come from are marked); any blow breaks it (he reels 1 s), else two Hedge Bandits (his level -3) come running,
-  and slip away 8 s after nobody is left to fight. A regional elite: named, copper glow, elite spoils and announcement,
+  will come from are marked); blows worth 6% of his health while he calls, in one or added up, break it (chip damage
+  does not; a red gauge round his feet fills with the damage so far and the rings redden), and he reels 1 s, then may
+  try once more under 25% (two calls a fight at most; only kin that actually came end his calls). Unbroken, two Hedge
+  Bandits (his level -3) come running, and slip away 8 s after nobody is left to fight. Every third ram charge of a
+  fight runs 15% faster after the same 1.5 s pawing (critic fixes after review). A regional elite: named, copper glow, elite spoils and announcement,
   no rolled affixes, "Hedge Captain · Lv 14" under his name.
 - `game/regionals.ts`: `spawnRealm2(g, id, x, y, level?)`, `realm2Kinds(region)`, `makeRegional`; nothing in the solo
   game imports it (dev staging imports it in the page under `npm run shot --eval`). New sprites `RAM_ROWS` (4 frames:
   walk, head-down pawing) and `CAPTAIN_ROWS` (3: walk, horn at his lips); poses in `hazards.ts posed`.
-- tests/realm2mons.test.ts (14): telegraph before the hit, dodging, the crash and stun, the back-up, adventurers,
+- tests/realm2mons.test.ts (20): telegraph before the hit, the faster third charge, chip/big/summed blows on the horn,
+  the retry and the two-call cap, dodging, the crash and stun, the back-up, adventurers,
   damage in band (charge 15-35% of a bare fighter of its level), the call answered, broken, the melt, the elite
   death; solo spawner lists pinned. Simhash unchanged. Shots: 3D, classic 2D and phone, both mid-wind-up; no page errors.
 

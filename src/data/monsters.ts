@@ -198,7 +198,7 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   smoke: 'Belches choking smoke and hides in it: back off, let it come',
   split: 'Cracks when hurt, splits in two when slain',
   charge: 'Paws, then charges down a marked line: step aside, or let it meet a rock',
-  rally: 'Sounds a horn for help when hurt: strike it to break the call',
+  rally: 'Sounds a horn for help when hurt: hit it hard to break the call',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
 

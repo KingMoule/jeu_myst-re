@@ -62,9 +62,11 @@ import { T } from './world';
  *   Then it runs the line at CHARGE_SPEED: whoever is still in it is struck once for CHARGE_MUL of a blow. A line that
  *   ends on a rock, a trunk or a wall ends with a crash: it stands stunned for CHARGE_STUN (no step, no swing, blows
  *   land for WINDED_MUL). Step out to the side; better, with something solid at your back.
- * - rally (Realm 2.0: Wat Coppersmile; any land's caller): once a fight, under RALLY_AT of its health, it backs off a
- *   step and sounds a call for RALLY_WIND (rings roll out from it, and the spots its kin will come from are marked);
- *   any blow breaks the call (it reels for RALLY_STAGGER). Unbroken, RALLY_N of its `rally` kin come running from the
+ * - rally (Realm 2.0: Wat Coppersmile; any land's caller): under RALLY_AT of its health, it backs off a step and
+ *   sounds a call for RALLY_WIND (rings roll out from it, and the spots its kin will come from are marked). Blows that
+ *   take RALLY_BREAK of its health during the call, in one or added up, break it (it reels for RALLY_STAGGER; a gauge
+ *   round its feet fills with the damage so far, and the rings redden); chip blows do not. Broken, it tries once more
+ *   under RALLY_RETRY_AT (RALLY_TRIES calls a fight at most). Unbroken, RALLY_N of its `rally` kin come running from the
  *   marked spots, a little below its level; they slip away once nobody is left to fight. Strike it while it calls.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
@@ -245,8 +247,16 @@ export const CHARGE_MUL = 1.7;
 export const CHARGE_STUN = 2;
 /** Pulling up at the end of a line that ends in the open (no swing). */
 export const CHARGE_REST = 0.6;
+/** Every CHARGE_FAST_EVERY-th charge of a fight runs this much faster (the same pawing: just as fair). */
+export const CHARGE_FAST_EVERY = 3;
+export const CHARGE_FAST = 1.15;
 /** It calls under this share of its health (once a fight). */
 export const RALLY_AT = 0.5;
+/** After a broken call it tries once more under this share (RALLY_TRIES calls a fight at most). */
+export const RALLY_RETRY_AT = 0.25;
+export const RALLY_TRIES = 2;
+/** The call breaks once the blows it takes while calling add up to this share of its health (one big blow, or several). */
+export const RALLY_BREAK = 0.06;
 export const RALLY_WIND = 1.5;
 /** How many answer the call, how far off they come from (tiles), and their level against the caller's. */
 export const RALLY_N = 2;
@@ -402,7 +412,7 @@ export function initBehavior(m: Monster) {
 }
 
 /** Hook from Game.hitMonster (after the target is set). `fresh` = this blow started the fight. */
-export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean) {
+export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean, dealt = 0) {
   if (m.lurk) {
     if (m.def.behavior === 'root') wake(g, m);
     else {
@@ -416,7 +426,11 @@ export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean) {
     m.mendAt = g.now + MEND_EVERY / 2;
     g.float(m.x, m.y - 1, 'interrupted!', '#ffd27a', false, true);
   }
-  if (m.rallyOff !== undefined) breakCall(g, m);
+  if (m.rallyOff !== undefined) {
+    // the call holds against chip blows: it breaks once what it takes while calling adds up to RALLY_BREAK
+    m.rallyHurt = (m.rallyHurt ?? 0) + (Number.isFinite(dealt) ? Math.max(0, dealt) : 0);
+    if (callBreak(m) >= 1) breakCall(g, m);
+  }
 }
 
 /** Kin within earshot answer the call (same kind, or the same camp). Returns how many came. */
@@ -1645,7 +1659,7 @@ function chargeTick(g: Game, m: Monster, dt: number): boolean {
   }
   if (winded(g, m)) return true;
   if (!m.target) {
-    m.chargeAt = m.chargeBack = undefined;
+    m.chargeAt = m.chargeBack = m.charges = undefined;
     return false;
   }
   if (m.chargeAt === undefined) {
@@ -1672,18 +1686,20 @@ function chargeTick(g: Game, m: Monster, dt: number): boolean {
     m.chargeAt = now + 1;
     return false;
   }
+  m.charges = (m.charges ?? 0) + 1;
+  if (m.charges % CHARGE_FAST_EVERY === 0) lane.fast = true;
   m.charge = lane;
   m.face = Math.sign(lane.ux) || m.face;
   m.atkTimer = Math.max(m.atkTimer, CHARGE_WIND + 0.3);
   markHazard(g, m);
-  g.float(m.x, m.y - 0.9 * m.size, 'paws the ground…', '#ffb36a', false, true);
+  g.float(m.x, m.y - 0.9 * m.size, lane.fast ? 'paws hard…' : 'paws the ground…', '#ffb36a', false, true);
   return true;
 }
 
 /** It runs on down its line: whoever stands by the stretch it covered this frame is struck (once per charge). */
 function run(g: Game, m: Monster, L: Lane) {
   const a0 = L.at;
-  const a1 = Math.min(L.len, Math.max(a0, (g.now - L.off) * CHARGE_SPEED));
+  const a1 = Math.min(L.len, Math.max(a0, (g.now - L.off) * CHARGE_SPEED * (L.fast ? CHARGE_FAST : 1)));
   L.at = a1;
   m.x = L.x0 + L.ux * a1;
   m.y = L.y0 + L.uy * a1;
@@ -1767,16 +1783,23 @@ function rallyTick(g: Game, m: Monster, dt: number): boolean {
     return false;
   }
   if (!m.target) {
-    // back home and mended: it may call again next fight
-    if (m.rallied && m.hp >= m.maxHp) m.rallied = false;
+    // back home and mended: a new fight, new calls
+    if (m.hp >= m.maxHp) m.rallied = m.rallyTries = m.rallyAt = undefined;
     return false;
   }
-  if (m.rallied || !(m.hp > 0) || m.hp > m.maxHp * RALLY_AT || !m.def.rally || !MONSTER[m.def.rally]) return false;
+  // its kin came already, or it has tried its calls this fight; a retry waits out the stagger and a deeper wound
+  const tries = m.rallyTries ?? 0;
+  if (m.rallied || tries >= RALLY_TRIES || now < (m.rallyAt ?? 0)) return false;
+  if (!(m.hp > 0) || m.hp > m.maxHp * (tries ? RALLY_RETRY_AT : RALLY_AT) || !m.def.rally || !MONSTER[m.def.rally]) return false;
   const t = g.posOf(m.target);
   if (!t || g.world.safeAt(m.x, m.y)) return false;
-  m.rallied = true;
   const spots = rallySpots(g, m, t.x, t.y);
-  if (!spots.length) return false;
+  if (!spots.length) {
+    m.rallyAt = now + 1;
+    return false;
+  }
+  m.rallyTries = tries + 1;
+  m.rallyHurt = 0;
   m.rallyOff = now + RALLY_WIND;
   m.rallySpots = spots;
   m.atkTimer = Math.max(m.atkTimer, RALLY_WIND + 0.3);
@@ -1785,10 +1808,18 @@ function rallyTick(g: Game, m: Monster, dt: number): boolean {
   return true;
 }
 
-/** A blow breaks the call (hook from behaviorOnHit): nobody comes, and it reels a moment. */
+/** How close the blows taken during a call are to breaking it (0 .. 1 = broken): the gauge round a caller's feet. */
+export function callBreak(m: Monster): number {
+  if (!(m.maxHp > 0)) return 0;
+  return Math.max(0, Math.min(1, (m.rallyHurt ?? 0) / (m.maxHp * RALLY_BREAK)));
+}
+
+/** Blows broke the call (hook from behaviorOnHit): nobody comes, it reels a moment, and may try again later. */
 function breakCall(g: Game, m: Monster) {
   m.rallyOff = undefined;
   m.rallySpots = undefined;
+  m.rallyHurt = undefined;
+  m.rallyAt = g.now + RALLY_STAGGER;
   m.atkTimer = Math.max(m.atkTimer, RALLY_STAGGER);
   g.float(m.x, m.y - 1.1 * m.size, 'Horn broken!', '#ffd27a', true);
 }
@@ -1798,6 +1829,9 @@ function callKin(g: Game, m: Monster) {
   const spots = m.rallySpots ?? [];
   m.rallyOff = undefined;
   m.rallySpots = undefined;
+  m.rallyHurt = undefined;
+  // its kin came: no more calls this fight
+  m.rallied = true;
   const def = MONSTER[m.def.rally!];
   const quarry = m.target && g.posOf(m.target) ? m.target : null;
   const level = Math.max(1, m.level + RALLY_LEVEL);

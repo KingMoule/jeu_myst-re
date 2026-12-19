@@ -10,6 +10,7 @@
  */
 import {
   RALLY_WIND,
+  callBreak,
   chargeWindup,
   charging,
   rallyWindup,
@@ -127,6 +128,10 @@ export function posed(m: Monster, now: number, t: number, frozen = false): numbe
 /** A rallier's call: gold, not the warm "step out" rim (the answer is to strike it). A charger's crash: the stun's blue. */
 export const CALL_GOLD = '#ffd27a';
 export const CRASH_BLUE = '#c8e0ff';
+/** The call's break gauge (the blows it has taken while calling, toward breaking it), and the rings' colour at full. */
+export const BREAK_RED = '#ff5a3a';
+/** The rings' colour with the call `k` of the way to breaking (0..1): gold, reddening. */
+export const callColor = (k: number) => lerpHex(CALL_GOLD, BREAK_RED, Math.max(0, Math.min(1, k)));
 /** The horn call's rings roll out to this radius (tiles), one every CALL_RING seconds. */
 export const CALL_R = 2.4;
 export const CALL_RING = 0.5;
@@ -674,22 +679,42 @@ function drawCrash(ctx: CanvasRenderingContext2D, s: number, t: number, L: Lane,
 }
 
 /**
- * A rallier's call: gold rings rolling out from its feet (one every CALL_RING, fading as they spread to CALL_R), and at
- * each spot its kin will come from, a dashed gold ring filling as the call goes on (`fill` 0..1).
+ * A rallier's call: rings rolling out from its feet (one every CALL_RING, fading as they spread to CALL_R), gold,
+ * reddening as the blows it takes near breaking the call; round its feet, the break gauge: a red arc filling with the
+ * damage taken so far (full, the call breaks); and at each spot its kin will come from, a dashed gold ring filling as
+ * the call goes on.
  */
 function drawCall(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, now: number, host: GroundHost) {
   const fill = callFill(now, m);
+  const hurt = callBreak(m);
+  const ringCol = callColor(hurt);
   const age = fill * RALLY_WIND;
   const [sx, sy] = host.toScreen(m.x, m.y);
   ctx.lineWidth = Math.max(2, s * 0.07);
   for (let k = 0; k < 3; k++) {
     const u = (age / CALL_RING + k / 3) % 1;
     const r = 0.5 + (CALL_R - 0.5) * u;
-    ctx.strokeStyle = rgba(CALL_GOLD, 0.7 * (1 - u));
+    ctx.strokeStyle = rgba(ringCol, 0.7 * (1 - u));
     ctx.beginPath();
     ctx.ellipse(sx, sy, r * s, host.ry(m.x, m.y, sy, r), 0, 0, Math.PI * 2);
     ctx.stroke();
   }
+  // the break gauge: a dark track, the red arc of the damage so far (from the top, clockwise)
+  const gr = 0.85 * m.size;
+  const grx = gr * s;
+  const gry = host.ry(m.x, m.y, sy, gr);
+  ctx.lineWidth = Math.max(3, s * 0.11);
+  ctx.strokeStyle = 'rgba(20,14,10,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, grx, gry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  if (hurt > 0) {
+    ctx.strokeStyle = rgba(BREAK_RED, 0.85 + 0.15 * markPulse(t, hurt));
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, grx, gry, 0, -Math.PI / 2, -Math.PI / 2 + hurt * Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.lineWidth = Math.max(2, s * 0.07);
   const pulse = markPulse(t, fill);
   for (const p of m.rallySpots ?? []) {
     if (!host.inView(p.x, p.y)) continue;

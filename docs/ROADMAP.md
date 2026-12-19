@@ -141,7 +141,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] vNEXT — land A's pair (world-builder): the Stonebrow Ram (`stonebrow_ram`, behaviour `charge`: paws 1.5 s over
     a lit line through its quarry, runs it, stunned 2 s when the line ends on a rock or trunk) and Wat Coppersmile
     (`wat_coppersmile`, hedge captain, regional elite Lv 14, behaviour `rally`: at half health a 1.5 s horn call, two
-    Hedge Bandits come unless a blow breaks it). Data in `REALM2_MONSTERS` (region 'A', band), spawned by
+    Hedge Bandits come unless blows worth 6% of his health break it; one retry under 25%, two calls a fight at most;
+    every third ram charge runs 15% faster). Data in `REALM2_MONSTERS` (region 'A', band), spawned by
     `spawnRealm2` (game/regionals.ts) for R1.3; the solo game never meets them. Left: A's new material for a recipe
     line (map2 §2.12), elite marks from ~40 tiles (R1.6), a technical-artist pass on the two models.
 - [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
