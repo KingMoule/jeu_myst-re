@@ -442,3 +442,7 @@ time* (~10 min coast to coast; rides and lore paths keep it from a chore).
 scope, 2 the R1 gate, 3 names and borders, 4 frontier, 5 monsters, 6 prices and hauling, 7 travel, 8 first hour, 9
 residents and map changes) and the answered questions (the player picks the start; S3 gives one croft plot per player
 near their home hub) are folded into §1-§11. Verdicts and notes: docs/CRITICS.md.
+
+**Producer answers (2026-12-19).** 1: the three starts are part of the owner's direction, so C opens at launch (seven
+lands; C's monster pair joins the launch gate with A and E). 2: confirmed, the Kilnback Ridges are the only land above
+44 until K opens. 3: no; the new monsters belong to Realm 2.0, the solo game keeps its own roster.

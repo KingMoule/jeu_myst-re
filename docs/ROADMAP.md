@@ -110,8 +110,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     `schtasks` on the final machine.
   - [ ] Producer with the owner (process only, at test time): the GitHub token file and the `server-report` label, one
     real report filed from the test PC.
-- [x] v0.160.10 — Realm 2.0 pre-production: `docs/design/map2.md` (world-builder; panel REWORK, the Producer decisions at
-  its end override it) and `docs/design/population2.md` (game-designer; panel GREENLIGHT with must-haves). Panel in
+- [x] v0.160.10 — Realm 2.0 pre-production: `docs/design/map2.md` (world-builder; panel REWORK, decisions folded in by the rework) and `docs/design/population2.md` (game-designer; panel GREENLIGHT with must-haves). Panel in
   docs/CRITICS.md.
 - [x] vNEXT — **map2 rework** (world-builder, before R1.1): the panel's points folded into map2 §1-§11 (launch scope ~6 open
   regions, renames, frontier, monster quota, hub-bound prices, travel rules, first hour, residents, map changes).
@@ -127,6 +126,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     tap, a "Join a party" guided goal.
 - [ ] Realm 2.0 R1, Map 2.0 (R1.0 done v0.164.0: `RealmConfig`, `WorldLike`, audit in docs/design/r1-audit.md; R1.1+ after the map2 rework; gate at R1.5, see map2's panel): macro layout + lazy deterministic chunks,
   hierarchical pathfinding, chunk loading in the client (3D and 2D), the world map for a big world. Solo unchanged.
+- [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
+  elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
+- [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
+  lighting and the frontier; the economy across hubs (distance-priced factors, hub-bound orders, the haul-margin diag);
+  residents and escorts (with population2 N7 and R2.5).
+- [ ] technical-artist: the threshold haze over unwoven lands and the beacon chain on the world map (after R1.8).
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
   density test, budget tests at 16,000 adventurers.
 - [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a
