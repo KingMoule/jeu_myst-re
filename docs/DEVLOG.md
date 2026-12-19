@@ -2173,7 +2173,7 @@
 
 
 
-## vNEXT — 2026-12-19 — Polish: rain and cloud shadows (technical-artist subagent)
+## v0.169.0 — 2026-12-19 — Polish: rain and cloud shadows (technical-artist subagent)
 - The Greyrun's drizzle is now seen, matching Sound 5: `weather.ts` `rainFalls` (the Greyrun at any season index,
   never below ground; tested equal to `rainGain` > 0), `rainLean` (from the same `gust` the wind is heard in),
   `rainShare` by adaptive quality (1, 0.6, 0.35), a 3 s fade as the season turns. 3D (`three/sky.ts` `RainSheet`): one
