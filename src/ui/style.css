@@ -127,6 +127,12 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 /* goals */
 #goals { padding: var(--sp-4); font-size: var(--fs-sm); }
 #goals .g-title { color: var(--gold); font-weight: bold; margin-bottom: 3px; }
+/* a first-visit intro (game/intros.ts) takes the goal card's slot for a few seconds: warmer rim, a soft arrival */
+#goals.intro { border-color: #e8c27a; box-shadow: 0 0 0 1px #e8c27a40, 0 0 14px #e8c27a30; cursor: pointer; animation: intro-in 0.35s ease-out; }
+#goals .intro-new { white-space: nowrap; font-size: var(--fs-xs); font-weight: normal; color: #1d1408; background: #e8c27a; border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; }
+@keyframes intro-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+/* a station window's first-open line, under its title */
+.intro-sub { margin: 0 0 8px; padding: 5px 8px; border-left: 3px solid #e8c27a; background: #e8c27a14; color: #f0e2c0; font-size: var(--fs-sm); border-radius: 0 3px 3px 0; }
 #rift { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #ff4fd8; min-width: 300px; }
 #rift .bar > i { background: linear-gradient(#ff4fd8, #8a1e7a); }
 #wboss { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 14px; text-align: center; border-color: #ffb347; min-width: 300px; }
@@ -152,6 +158,9 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px); mask-image: linear-gradient(to bottom, transparent 0, #000 12px); }
 #chat .log div { word-wrap: break-word; }
 #chat .log .n { color: #9fd8ff; cursor: pointer; }
+/* a place named in chat (ui/chatplaces.ts): hover or tap for where it is, click to ping it on the minimap */
+#chat .log .cplace { color: #e8d49a; border-bottom: 1px dotted #e8d49a99; cursor: pointer; }
+#chat .log .cplace:hover { color: #fff2c8; border-bottom-style: solid; }
 #chat .log .me { color: var(--gold); }
 #chat .log .trade { color: #f0c080; }
 #chat .log .sys { color: #b8b8b8; font-style: italic; }

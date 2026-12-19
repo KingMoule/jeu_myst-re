@@ -438,7 +438,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   top fade, skills how-to as a list.
 - [x] v0.172.0 — (critics) Phone HUD: collapse the 8-button menu to one Menu button on phones; an unlock hint on locked hotbar
   slots; dim other adventurers' labels in a crowd and make the player's own name stand out.
-- [ ] (critics) First-visit intros: a one-line goal card and a plain-word subtitle on the panel the first time the
+- [x] vNEXT — (critics) First-visit intros: a one-line goal card and a plain-word subtitle on the panel the first time the
   player nears a new station (Factor, Yard, Croft); place names in chat (Scorchwell) hint where they are.
 - [ ] (critics) The factor lane as a market signal: offline hauls scale with eligible haulers and a lane cap; a
   Notice Board line when the drift passes 0.85 / 1.2; wounded adventurers near Scorchwell detour to the Steaming Well.
