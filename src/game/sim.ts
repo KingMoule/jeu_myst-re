@@ -8,8 +8,8 @@ import { ELITE_CHANCE, ELITE_KILL_LINES, ELITE_LOOT, ELITE_MIN_LEVEL } from '../
 import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
-import { pickChatLine } from '../data/chatbank';
-import { ChatDirector, Prio, TRADE_DONE } from './chatdirector';
+import { pickChatLine, type AnswerTone, type PlayerCause, type PlayerTone } from '../data/chatbank';
+import { ChatDirector, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE } from './chatdirector';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
@@ -25,7 +25,7 @@ import { needsTick } from './needs';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
-import { affinity, Bonds, bondsEdited, FRIEND, fadeBonds } from './bonds';
+import { affinity, Bonds, bondsEdited, FRIEND, GRUDGE, fadeBonds } from './bonds';
 import { Ties } from './ties';
 import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
 import { agentDisenchant, agentEnchant, agentWouldDisenchant } from './enchanting';
@@ -613,6 +613,8 @@ const VENDOR_FOOD = new Map<string, number>([
   ['food_trout', 38],
 ]);
 
+/** chat7: an adventurer this fond of the player comments warmly (bonds.ts affinity). */
+const FOND_OF_PLAYER = 10;
 /** A partymate's acknowledgement when the player speaks to the party (N6). */
 const PARTY_ACK = ['got it, {p}', 'ok {p}', 'heard you, {p}', 'sure thing', 'on it', 'right behind you, {p}', 'noted', 'aye'];
 
@@ -985,20 +987,73 @@ export class Sim {
     }
   }
 
-  reactToPlayerLevel(skill: SkillId, lvl: number) {
-    if (lvl % 5 !== 0 && lvl < 10) return;
-    if (!this.r.chance(lvl % 10 === 0 ? 0.8 : 0.35)) return;
-    const a = this.r.pick(this.online().length ? this.online() : this.agents);
-    if (!a) return;
-    this.replyQueue.push({ at: this.g.now + this.r.range(2, 6), from: a.name, text: this.r.pick([`gz on ${lvl} ${SKILL_BY_ID[skill].name.toLowerCase()}!`, 'gz', `nice, ${lvl}!`, 'grats']) });
-    this.g.say('', `${this.g.p.name} reached ${SKILL_BY_ID[skill].name} ${lvl}.`, 'event', '#7dff9a');
+  /**
+   * chat7: the player really just did `cause` in the overworld; an adventurer standing within sight comments, and maybe a
+   * second answers (the chat director paces it per area). Onlookers are scanned once (O(n), on rare events only).
+   * Returns false when nobody near could say it.
+   */
+  private talkAboutPlayer(cause: PlayerCause, vars: Record<string, string | number>): boolean {
+    const g = this.g;
+    if (this.quiet || g.delve) return false;
+    const px = g.p.x;
+    const py = g.p.y;
+    const now = g.now;
+    const near: AgentState[] = [];
+    for (const a of this.agents) {
+      if (!a.online || a.hp <= 0 || now - a.lastChat < PLAYER_QUIET) continue;
+      if (Math.abs(a.x - px) > PLAYER_SIGHT || Math.abs(a.y - py) > PLAYER_SIGHT) continue;
+      if (dist(a.x, a.y, px, py) <= PLAYER_SIGHT) near.push(a);
+    }
+    if (!near.length) return false;
+    const a = this.r.pick(near);
+    const fond = affinity(a, 'player');
+    const aTone: PlayerTone = fond >= FOND_OF_PLAYER ? 'fond' : fond <= GRUDGE ? 'cold' : 'plain';
+    // the answer comes from a friend or rival of the opener when one is near (relations make the banter), else anyone
+    let b: AgentState | null = null;
+    let bTone: AnswerTone = 'plain';
+    for (const o of near) {
+      if (o === a) continue;
+      const v = affinity(o, a.id);
+      if (v >= FRIEND || v <= GRUDGE) {
+        b = o;
+        bTone = v >= FRIEND ? 'friend' : 'rival';
+        break;
+      }
+    }
+    if (!b && near.length > 1) {
+      b = this.r.pick(near);
+      if (b === a) b = null;
+    }
+    return this.director.aboutPlayer(cause, px, py, a, aTone, b, bTone, { p: g.p.name, ...vars });
   }
 
-  reactToPlayerDrop(it: Item) {
+  /** Far away, someone in the realm chat answers an announcement everyone saw (through the director's budget). */
+  private farCheer(lines: string[]) {
     const on = this.online();
     if (!on.length) return;
     const a = this.r.pick(on);
-    this.replyQueue.push({ at: this.g.now + this.r.range(2, 6), from: a.name, text: this.r.pick(['whoa gz', 'lucky!!', `nice ${RARITY_NAMES[it.rarity].toLowerCase()}`, 'jealous', 'price check on that?']) });
+    if (!this.director.allow(a, Prio.Rare)) return;
+    this.replyQueue.push({ at: this.g.now + this.r.range(2, 6), from: a.name, text: this.r.pick(lines) });
+  }
+
+  reactToPlayerLevel(skill: SkillId, lvl: number) {
+    if (lvl % 5 !== 0 && lvl < 10) return;
+    const name = SKILL_BY_ID[skill].name;
+    // the realm hears of the big ones (as before); whoever stands near saw it anyway
+    const loud = this.r.chance(lvl % 10 === 0 ? 0.8 : 0.35);
+    if (loud) this.g.say('', `${this.g.p.name} reached ${name} ${lvl}.`, 'event', '#7dff9a');
+    if (this.r.chance(lvl % 10 === 0 ? 0.9 : 0.6) && this.talkAboutPlayer('level', { skill: name, lvl })) return;
+    if (loud) this.farCheer([`gz on ${lvl} ${name.toLowerCase()}!`, 'gz', `nice, ${lvl}!`, 'grats']);
+  }
+
+  reactToPlayerDrop(it: Item) {
+    if (this.r.chance(0.8) && this.talkAboutPlayer('drop', { item: it.name, rarity: itemRarityName(it).toLowerCase() })) return;
+    this.farCheer(['whoa gz', 'lucky!!', `nice ${RARITY_NAMES[it.rarity].toLowerCase()}`, 'jealous', 'price check on that?']);
+  }
+
+  /** chat7: the player was credited with an elite kill (elites.ts); onlookers may talk about it. */
+  reactToPlayerElite(m: { name: string; def: { name: string } }) {
+    if (this.r.chance(0.85)) this.talkAboutPlayer('elite', { mob: m.name, kind: m.def.name.toLowerCase() });
   }
 
   // ---------------------------------------------------------------- events from the game
@@ -1063,8 +1118,8 @@ export class Sim {
     if (this.r.chance(FANG_CHANCE)) a.bag[ELITE_FANG] = (a.bag[ELITE_FANG] ?? 0) + 1;
     if (!a.online || this.quiet) return;
     const line = this.r.pick(ELITE_KILL_LINES).split('{mob}').join(m.name).split('{kind}').join(m.def.name.toLowerCase());
-    a.lastChat = this.g.now;
-    this.g.say(a.name, line, 'world');
+    // chat7: through the chat director's budgets (was said unconditionally)
+    if (this.director.allow(a, Prio.Rare)) this.g.say(a.name, line, 'world');
   }
 
   rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false, gearMul = 1) {
