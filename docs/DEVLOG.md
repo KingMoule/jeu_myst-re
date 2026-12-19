@@ -2969,6 +2969,9 @@
   the board's room). Death, leaving the realm or 10 minutes away hands it on; nobody fitting, the stand-in holds it and
   the card reads `alone`. Stand-ins take the goods at their station (opening it or buying there). A served holder
   whispers thanks, walks the planks out to the stockade and lays them there (deeds, a line). Absences reset the watch.
+- The saved book is canonical: every field has a fixed place (optional ones made `undefined`, cleared with `= undefined`,
+  never `delete`), runs sorted by quest id and `seen` kept sorted, so save -> load -> save writes the same bytes
+  whatever order the fields were set in (a worn title, the welcome page, a pin, a role).
 - simhash `--core` fdf3b886 and full dbe55701, both equal to main (no rng drawn without a running quest).
-- Tests: tests/questroles.test.ts (13: hooks, vendor rule, road camp, roles, catch-up, save, C4/R1/R2/C1 end to end,
-  the cairn counting when already spent today); questtext lint for roles, stand-ins, role lines and stale `q4` flags.
+- Tests: tests/questroles.test.ts (15: hooks, vendor rule, road camp, roles, catch-up, save, C4/R1/R2/C1 end to end,
+  the cairn counting when already spent today, the canonical book); questtext lint for roles, stand-ins, role lines and stale `q4` flags.

@@ -81,7 +81,43 @@ const ids = (v: unknown, cap: number, ok: (x: string) => boolean = () => true): 
 const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
 const qid = (x: string) => QUEST_ID.test(x);
 
-export const newQuestSave = (): QuestSave => ({ v: 1, a: {}, d: [], j: [], titles: [], seen: [], rc: {}, pity: 0 });
+/**
+ * Canonical key order: a book (and a run) is made with every field in a fixed place, optional ones as `undefined`
+ * (JSON leaves those out), and fields are cleared with `= undefined`, never `delete`: so a field set later in play
+ * keeps its place, and save -> load -> save writes the same bytes. `a` is kept sorted by quest id (`sortRuns`).
+ */
+export const newQuestSave = (): QuestSave => ({
+  v: 1,
+  a: {},
+  d: [],
+  j: [],
+  pin: undefined,
+  title: undefined,
+  titles: [],
+  seen: [],
+  rc: {},
+  pity: 0,
+  w: undefined,
+});
+/** A run in canonical key order. */
+const newRun = (s: number, c: number, t: number): QuestRun => ({ s, c, t, who: undefined, p: undefined, x: undefined });
+/** An offer seen in the book: `seen` is a set, kept sorted (one order keeps the saved bytes stable). */
+function addSeen(q: QuestSave, id: string) {
+  if (q.seen.includes(id) || q.seen.length >= QUEST_CAPS.seen) return;
+  let i = q.seen.length;
+  while (i > 0 && q.seen[i - 1] > id) i--;
+  q.seen.splice(i, 0, id);
+}
+/** The runs by quest id, sorted (their order means nothing; one order keeps the saved bytes stable). */
+function sortRuns(q: QuestSave) {
+  const ids = Object.keys(q.a);
+  for (let i = 1; i < ids.length; i++) if (ids[i - 1] > ids[i]) {
+    const out: Record<string, QuestRun> = {};
+    for (const id of ids.sort()) out[id] = q.a[id];
+    q.a = out;
+    return;
+  }
+}
 
 /**
  * Repairs (or makes) the player's quest save: broken entries are dropped, never a crash. Quest ids this build does not
@@ -95,12 +131,12 @@ export function sanitizeQuests(p: PlayerState): QuestSave {
   q.d = ids(o.d, QUEST_CAPS.d, qid);
   q.j = ids(o.j, QUEST_CAPS.j);
   q.titles = ids(o.titles, QUEST_CAPS.titles);
-  q.seen = ids(o.seen, QUEST_CAPS.seen, qid);
+  q.seen = ids(o.seen, QUEST_CAPS.seen, qid).sort();
   if (typeof o.title === 'string' && q.titles.includes(o.title)) q.title = o.title;
   q.pity = num(o.pity);
   if (o.w === 1) q.w = 1;
   if (o.rc && typeof o.rc === 'object' && !Array.isArray(o.rc))
-    for (const k of Object.keys(o.rc).slice(0, QUEST_CAPS.rc)) if (k.length < 60 && Number.isFinite((o.rc as any)[k])) q.rc[k] = (o.rc as any)[k];
+    for (const k of Object.keys(o.rc).slice(0, QUEST_CAPS.rc).sort()) if (k.length < 60 && Number.isFinite((o.rc as any)[k])) q.rc[k] = (o.rc as any)[k];
   let running = 0;
   let kept = 0;
   if (o.a && typeof o.a === 'object' && !Array.isArray(o.a))
@@ -110,7 +146,7 @@ export function sanitizeQuests(p: PlayerState): QuestSave {
       const def = QUEST[id];
       const s = Math.floor(num(r.s));
       if (!def && s > QUEST_CAPS.steps) continue;
-      const run: QuestRun = { s: def ? Math.min(s, def.steps.length) : s, c: Math.floor(num(r.c)), t: num(r.t) };
+      const run = newRun(def ? Math.min(s, def.steps.length) : s, Math.floor(num(r.c)), num(r.t));
       if (typeof r.who === 'string' && r.who.length < 60) run.who = r.who;
       if (num(r.p) > 0) run.p = num(r.p);
       // a damaged save with too many running: the extra ones are shelved, never lost (an unknown quest keeps its flag)
@@ -120,6 +156,7 @@ export function sanitizeQuests(p: PlayerState): QuestSave {
       kept++;
     }
   if (typeof o.pin === 'string' && q.a[o.pin] && !q.a[o.pin].x) q.pin = o.pin;
+  sortRuns(q);
   p.quests = q;
   return q;
 }
@@ -182,9 +219,9 @@ export function accept(g: Game, id: string): true | string {
   if (running(g) >= MAX_ACTIVE) return `You can follow ${MAX_ACTIVE} quests at once. Set one aside first.`;
   const q = save(g);
   const run = q.a[id];
-  if (run) delete run.x;
-  else q.a[id] = { s: 0, c: 0, t: g.now };
-  if (!q.seen.includes(id) && q.seen.length < QUEST_CAPS.seen) q.seen.push(id);
+  if (run) run.x = undefined;
+  else (q.a[id] = newRun(0, 0, g.now)), sortRuns(q);
+  addSeen(q, id);
   g.system(`Quest taken: ${QUEST[id].title}.`, QUEST_COLOR);
   g.emit('quest', 'accept', id);
   settle(g, id);
@@ -197,7 +234,7 @@ export function abandon(g: Game, id: string): boolean {
   const run = g.p.quests?.a[id];
   if (!run || run.x || questStatus(g, id) !== 'active') return false;
   run.x = 1;
-  if (g.p.quests!.pin === id) delete g.p.quests!.pin;
+  if (g.p.quests!.pin === id) g.p.quests!.pin = undefined;
   // a role is let go (and its Need taken down): taking the quest again picks again
   if (run.who !== undefined) dropRole(g, id, run);
   g.emit('quest', 'abandon', id);
@@ -208,7 +245,7 @@ export function abandon(g: Game, id: string): boolean {
 /** Pin a running quest (null: unpin). Accepting never pins by itself. */
 export function pinQuest(g: Game, id: string | null): boolean {
   if (id === null) {
-    if (g.p.quests) delete g.p.quests.pin;
+    if (g.p.quests) g.p.quests.pin = undefined;
     g.emit('quests');
     return true;
   }
@@ -223,7 +260,7 @@ export function pinQuest(g: Game, id: string | null): boolean {
 export function markSeen(g: Game, list: readonly string[] = offer(g).map((d) => d.id)) {
   if (!list.length) return;
   const q = save(g);
-  for (const id of list) if (!q.seen.includes(id) && QUEST[id] && q.seen.length < QUEST_CAPS.seen) q.seen.push(id);
+  for (const id of list) if (QUEST[id]) addSeen(q, id);
   g.emit('quests');
 }
 
@@ -359,7 +396,7 @@ function finishStep(g: Game, id: string, def: QuestDef, run: QuestRun) {
   if (st.role) dropRole(g, id, run);
   run.s++;
   run.c = 0;
-  delete run.who;
+  run.who = undefined;
   if (run.s >= def.steps.length) {
     g.system(`Quest complete: ${def.title}. Claim your reward in the Questbook.`, QUEST_COLOR);
     g.emit('quest', 'ready', id);
@@ -547,7 +584,7 @@ function assignRole(g: Game, qid: string, def: QuestDef, run: QuestRun, st: Step
 function dropRole(g: Game, qid: string, run: QuestRun) {
   withdrawRoleNeed(g, qid);
   WATCH.get(g)?.delete(qid);
-  delete run.who;
+  run.who = undefined;
 }
 
 /**
@@ -721,9 +758,9 @@ export function claim(g: Game, id: string): boolean {
   }
   for (const x of r.xp ?? []) g.addXp(x.skill, x.n);
   if (r.title && !q.titles.includes(r.title)) q.titles.push(r.title);
-  delete q.a[id];
+  delete q.a[id]; // (a map entry: removing it keeps the others' order)
   q.d.push(id);
-  if (q.pin === id) delete q.pin;
+  if (q.pin === id) q.pin = undefined;
   const bits = [r.gold ? `${r.gold}g` : '', ...(r.xp ?? []).map((x) => `${x.n} ${SKILL_BY_ID[x.skill].name} xp`), r.title ? `the title ${r.title}` : ''].filter(Boolean);
   g.system(`Quest reward: ${def.title}${bits.length ? ` (${bits.join(', ')})` : ''}.`, QUEST_COLOR);
   g.toast(`Quest complete: ${def.title}`, QUEST_COLOR);
@@ -736,7 +773,7 @@ export function claim(g: Game, id: string): boolean {
 export function wearTitle(g: Game, title: string | null): boolean {
   const q = g.p.quests;
   if (!q) return false;
-  if (title === null) delete q.title;
+  if (title === null) q.title = undefined;
   else if (q.titles.includes(title)) q.title = title;
   else return false;
   g.emit('quests');

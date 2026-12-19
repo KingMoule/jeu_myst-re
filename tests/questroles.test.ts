@@ -19,7 +19,7 @@ import { deliverBlocks } from '../src/game/works';
 import { pitchCamp, roadCampTick, seatPos } from '../src/game/roadcamps';
 import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
 import { QUEST, QUESTS, ROLE_AWAY, STAND_INS, campActId, type QuestDef } from '../src/data/quests';
-import { HAND_REACH, STAND_IN, abandon, accept, claim, questStatus, questView, roleHolder, tickQuests } from '../src/game/quests';
+import { HAND_REACH, STAND_IN, abandon, accept, claim, pinQuest, questStatus, questView, readWelcome, roleHolder, tickQuests, wearTitle } from '../src/game/quests';
 import type { AgentState } from '../src/game/state';
 
 const SEED = 4242;
@@ -493,3 +493,49 @@ describe('chapter 1 end to end, headless', () => {
   });
 });
 
+describe('the saved book is canonical', () => {
+  /** A book built in play: a title earned and worn, the welcome page read, a pin, a role, a riddle's play time. */
+  function played(order: 'a' | 'b'): Game {
+    const g = hero();
+    cast(g, g.s.agents.slice(0, 3));
+    const steps = [
+      () => readWelcome(g),
+      () => {
+        accept(g, 'q_red_hour');
+        g.p.quests!.a.q_red_hour.s = 1;
+        claim(g, 'q_red_hour');
+        wearTitle(g, 'Roadfriend');
+      },
+      () => {
+        accept(g, C1);
+        g.p.quests!.a[C1].s = 2;
+        tickQuests(g);
+        pinQuest(g, C1);
+      },
+      () => accept(g, 'q_bread_bristles'),
+    ];
+    for (const f of order === 'a' ? steps : [...steps].reverse()) f();
+    for (const q of [C1, 'q_bread_bristles']) g.p.quests!.a[q].t = 0;
+    g.s.contracts.needs!.open.forEach((n) => (n.postedAt = 0));
+    return g;
+  }
+
+  it('save -> load -> save of a book with a worn title is byte-identical, whatever order its fields were set in', () => {
+    const g = played('a');
+    expect(g.p.quests!.title).toBe('Roadfriend');
+    const once = saveJson(g.s);
+    const twice = saveJson(migrate(JSON.parse(once)));
+    expect(twice).toBe(once);
+    const book = (json: string) => JSON.stringify(JSON.parse(json).player.quests);
+    expect(Object.keys(JSON.parse(once).player.quests)).toEqual(['v', 'a', 'd', 'j', 'pin', 'title', 'titles', 'seen', 'rc', 'pity', 'w']);
+    expect(Object.keys(JSON.parse(once).player.quests.a)).toEqual([...Object.keys(JSON.parse(once).player.quests.a)].sort());
+    // the same book reached the other way round writes the same bytes
+    expect(book(saveJson(played('b').s))).toBe(book(once));
+    // cleared fields leave no trace and keep the order
+    wearTitle(g, null);
+    pinQuest(g, null);
+    const three = saveJson(g.s);
+    expect(saveJson(migrate(JSON.parse(three)))).toBe(three);
+    expect(JSON.parse(three).player.quests.title).toBeUndefined();
+  });
+});
