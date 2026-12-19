@@ -44,7 +44,7 @@ describe('RealmConfig (R1.0)', () => {
   it('the Game defaults to the solo realm on the save seed', () => {
     const g = new Game(newGame('Realm', 7), 7);
     expect(g.realm).toEqual(soloRealm(g.s.seed));
-    expect(worldHash(g.world)).toBe(TODAY);
+    expect(worldHash(g.world as World)).toBe(TODAY);
     const big: RealmConfig = { ...soloRealm(), plan: 'realm2', mapW: 2048, mapH: 2048, chunk: 64, genVersion: 1 };
     expect(() => buildWorld(big)).toThrow(/R1\.4/);
   });

@@ -77,7 +77,7 @@ export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): Hover
   for (const l of g.loot) if (Math.hypot(l.x - wx, l.y - wy) < 0.7) return set(out, 'loot', l);
   if (g.delve) return set(out, null, null);
   const i = g.world.idx(tx, ty);
-  const node = g.world.nodeAt.get(i);
+  const node = g.world.nodeOn(tx, ty);
   if (node) return set(out, node.charges > 0 ? 'gather' : null, node.charges > 0 ? node : null);
   const wr = g.world.warrenAt?.get(i);
   if (wr) return set(out, 'gather', wr);

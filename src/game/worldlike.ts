@@ -1,7 +1,8 @@
 // Realm 2.0 R1.0 (docs/design/map2.md §8, §10): the read side of a world, the part the game, the sim and the renderer
 // ask of the map. Today's solo `World` (world.ts) implements it; the big chunked world (R1.4, `BigWorld`) will too.
 // Types only: no code, so world.ts can import it without a cycle. The ZONES / zoneAt audit: docs/design/r1-audit.md.
-import type { GatherNode, Spawner, T } from './world';
+import type { RNG } from '../core/rng';
+import type { Camp, CroftSite, Decor, GatherNode, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from './world';
 
 /** A level band: the lowest and highest monster level of the ground (solo: its zone's ZONES min/max). */
 export type Band = readonly [lo: number, hi: number];
@@ -38,4 +39,57 @@ export interface WorldLike {
   nodesIn(x0: number, y0: number, x1: number, y1: number): GatherNode[];
   /** Spawners with x0 <= x < x1 and y0 <= y < y1, in world order. */
   spawnersIn(x0: number, y0: number, x1: number, y1: number): Spawner[];
+}
+
+/**
+ * The world `Game` plays on (R1.5): `WorldLike` plus the map's furniture as lists, the shape today's game code reads.
+ * Solo's `World` (and every Hollow Stair floor) fills them from world gen; a chunked realm (realm/harness.ts) fills
+ * `nodes` and `spawners` from its awake chunks and leaves the solo-only furniture empty (no croft, outposts, places,
+ * rings or ruins until R1.9 brings them in), so the solo features built on them simply find nothing there. The solo
+ * map's flat arrays (`tiles`, `solid`, `zone`, `reach`, `nodeAt`) are not part of it: code that needs them is solo-only
+ * and reaches them through `soloMap` (world.ts).
+ */
+export interface GameWorld extends WorldLike {
+  /** Gathering nodes (a chunked realm: the awake ones, by `idx`). */
+  readonly nodes: GatherNode[];
+  /** Monster spawners, indexed by `idx` (a chunked realm: every one woken this session, sleeping ones dormant). */
+  readonly spawners: Spawner[];
+  readonly stations: Station[];
+  readonly decor: Decor[];
+  readonly warrens: Warren[];
+  readonly warrenAt: Map<number, Warren>;
+  readonly camps: Camp[];
+  readonly rings: LandmarkSite[];
+  readonly ruins: LandmarkSite[];
+  readonly places: PlaceSite[];
+  readonly outpost: OutpostSite | null;
+  readonly outposts: OutpostSite[];
+  readonly croft: CroftSite | null;
+  readonly croftLane: number[];
+  readonly outpostRoads: number[];
+  /** A tile's key in the furniture's lookups (`warrenAt`): y * mapW + x. */
+  idx(x: number, y: number): number;
+  /** Inside the start town (a chunked realm: a hub's safe yard). */
+  inTown(x: number, y: number): boolean;
+  inOutpost(x: number, y: number): boolean;
+  inCroft(x: number, y: number): boolean;
+  outpostAt(x: number, y: number): OutpostSite | null;
+  /** A random reachable walkable tile of family `z` (near a point when given), for spawns and wandering. */
+  randomTileInZone(r: RNG, z: number, near?: { x: number; y: number; rad: number }): [number, number] | null;
+  /** The station with this id (undefined at runtime where the map has none, as today for a missing one). */
+  station(id: Station['id']): Station;
+  plotTile(i: number): [number, number] | null;
+  /** A chunked realm only: its start hub, where the player arrives and wakes after a fall (solo: the town, TOWN_X). */
+  readonly startAt?: { x: number; y: number; where: string };
+  /** A chunked realm only: the name of the ground at (x, y) for the HUD (a hub, else its land); solo uses ZONES. */
+  placeName?(x: number, y: number): string;
+  /** A chunked realm only: is the ground at (x, y) in memory (reading it makes nothing)? The minimap paints only that. */
+  ready?(x: number, y: number): boolean;
+  /** A chunked realm only: bumped when the furniture lists change (the renderers re-bin decor and houses). */
+  readonly layoutRev?: number;
+  /**
+   * A chunked realm only: keep the chunks round (x, y) awake (called by `Game` every tick). Returns the spawners
+   * that just woke (to fill) and those that fell asleep (their monsters leave), or null when nothing changed.
+   */
+  follow?(x: number, y: number, perTick?: number): { woke: number[]; slept: number[] } | null;
 }

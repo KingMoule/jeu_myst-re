@@ -1,8 +1,8 @@
+import type { GameWorld } from './worldlike';
 import type { Game } from './game';
 import { roadRoute } from './outpost';
 import type { AgentState } from './state';
 // TODO(R1.3): the croft and its lane become part of the capital's stamp (solo World only)
-import type { World } from './world';
 
 /**
  * Adventurers × map 6: the croft lane (world gen step 23, World.croftLane), a trodden way from the road out of town up
@@ -12,13 +12,13 @@ import type { World } from './world';
  */
 
 type Route = { from: [number, number]; path: [number, number][] };
-const ROUTES = new WeakMap<World, Route | null>();
+const ROUTES = new WeakMap<GameWorld, Route | null>();
 
 /** Off the road in the wilds a step of the croft route costs this many road steps: walkers keep to the roads. */
 const WILD_COST = 12;
 
 /** The way from the town square out to the tile before the croft's gate, keeping to the roads (cached per world). */
-export function croftRoute(w: World): Route | null {
+export function croftRoute(w: GameWorld): Route | null {
   if (ROUTES.has(w)) return ROUTES.get(w)!;
   const c = w.croft;
   const r = c && w.croftLane.length ? roadRoute(w, w.idx(c.gx, c.gy + 1), undefined, WILD_COST) : null;

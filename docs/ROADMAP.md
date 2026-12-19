@@ -183,6 +183,16 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     closed) and re-opened by `weave`. 1,000 queries in 7x7 windows: same reachability as A*, cost max 1.07x, L1 p95
     ~1 ms; L2 p95 < 0.05 ms. `scripts/realm2warm.ts`. Left: server wiring (S2), a per-tick path budget (R2), lighter
     live state in the densest awake chunks (up to ~30 kB with 130 nodes and 80 spawners live).
+  - [x] R1.5 v0.185.6 — the dev harness: `?realm=big` (hidden, dev only) runs `Game` on the organic map at Brindlehollow.
+    `Game.world` is a `GameWorld` (worldlike.ts: WorldLike + the furniture lists; `World` implements it; the solo map's
+    flat arrays behind `soloMap`, which the solo-only passes guard with). `realm/harness.ts` `RealmGameWorld`: the
+    chunks within 80 tiles of the player awake (cold ones one a tick, all at boot), their nodes, decor, hub stations
+    and spawner copies (session-stable indices); the sim and the solo map's systems off (`Game.chunked`); an in-memory
+    save (`memoryOnly`); lazy chunk (167 kB, the solo bundle +5 kB). Renderers: world bounds, LRU of 2D canvases,
+    a 192-tile minimap window, houses as hubs are found, water following the camera. Test: the walk to Hollin Cross by
+    road (fights, harvests, no death), sleep/wake, the solo save untouched. Left for R1.6/R1.7: chunk generation off the
+    frame (a cold chunk is ~55 ms, one a tick), colour tiles, shore foam, lava pools, grass and contact shade from
+    chunk content, stand-ins; for R1.9: camps, warrens, rings, ruins, signposts and beacons from R1.3's sites.
 - [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
   elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
   (This item fell out of the ROADMAP in v0.172.1's R1.1 rewrite; restored with land C.)

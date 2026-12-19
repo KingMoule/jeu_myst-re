@@ -8,6 +8,7 @@ import { SKILL_BY_ID, xpForLevel } from '../src/data/skills';
 import { addMat, countMat } from '../src/game/inventory';
 import { avgPrice } from '../src/game/market';
 import { growth, harvest, harvestAll, plant, plantAll, plotViews, plotsUnlocked } from '../src/game/farming';
+import type { World } from '../src/game/world';
 
 const SEED = 2207;
 const T0 = 1_800_000_000_000;
@@ -36,7 +37,7 @@ describe('cultivation', () => {
 
   it('places a walkable, reachable Tilled Field just outside town', () => {
     const g = new Game(newGame('T', SEED), SEED);
-    const w = g.world;
+    const w = g.world as World; // the solo map (its flat arrays)
     const f = w.station('field');
     expect(f).toBeTruthy();
     expect(w.inTown(f.x, f.y)).toBe(false);

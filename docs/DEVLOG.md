@@ -2633,3 +2633,25 @@
   nodes, spawners, content) and <= 20 kB; spawners and danger equal RealmChunkWorld's; the same paths in any
   generation order and under a tight byte budget; exact maths. `scripts/realm2warm.ts` prints the boot warm-up.
   Simhash unchanged.
+
+## v0.185.6 — 2026-12-19 — Realm 2.0 R1.5: the dev harness, the game on the organic map (gameplay-programmer)
+- `Game.world` is a `GameWorld` (worldlike.ts): `WorldLike` plus the furniture lists the game reads (nodes, spawners,
+  stations, decor, warrens, camps, rings, ruins, places, outposts, croft) and a few helpers; solo's `World` implements
+  it as before. The solo map's flat arrays (tiles, solid, zone, reach, nodeAt) sit behind `soloMap(w)`, which the
+  solo-only passes guard with (caravan and outpost roads, road camp sites, the 3D shore, lava pools, grass, contact
+  shade). Optional members for a chunked realm: `startAt`, `placeName`, `ready`, `layoutRev`, `follow`.
+- `?realm=big` (hidden, dev only): `src/game/realm/harness.ts` `RealmGameWorld` over a `BigWorld` (1 MB LRU of sleeping
+  chunks). `follow` keeps the chunks within 80 tiles awake (cold ones one a tick, ~55 ms each; all at boot): their
+  nodes, decor and hub stations (R1.3's station sites as today's stations), and copies of their spawners with
+  session-stable indices, dormant while asleep. `Game.chunked`: follows each tick (monsters of sleeping chunks leave,
+  woken spawners fill), skips the sim (no adventurers) and the solo map's systems; starts and wakes at Brindlehollow;
+  the HUD names the hub or land and its band. In-memory save (`memoryOnly`: saveGame never writes it; export, import
+  and wipe off). Loaded lazily: its own 166 kB chunk; the solo bundle 2,001.2 -> 2,006.2 kB (gzip +1.9 kB).
+- Renderers: bounds from the world, an LRU of 160 2D chunk canvases, a 192-tile minimap window from the chunks in
+  memory, decor re-binned as the ring moves, 3D houses rebuilt as hubs are found, the water sheet on the camera, a cut
+  on far jumps. `scripts/shot.mjs --query "?realm=big"`. Shots: the capital and the road, 3D, classic, phone, night.
+- `tests/realm2harness.test.ts` (3): the walk Brindlehollow -> Hollin Cross by road (6 fights, 7 kills, 5 harvests, 9
+  monster kinds, no death, 43 chunks made), sleep and wake, the solo save untouched. Simhash unchanged (ce08a424).
+- Left: R1.6/R1.7 streaming (generation off the frame, colour tiles, foam, lava, grass, stand-ins); R1.9 camps,
+  warrens, landmarks and signposts from R1.3's sites; the server: boot wiring of a realm2 `Game`, persistence of the
+  woven state and works, per-player positions, client streaming from the seed.

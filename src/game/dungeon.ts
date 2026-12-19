@@ -6,6 +6,7 @@
  * inside puts the player back at the entrance on load (`player.inDelve`). Only `player.deepest` / `player.checkpoint` / `agent.deepest`
  * are persisted.
  */
+import type { GameWorld } from './worldlike';
 import { RNG } from '../core/rng';
 import { clamp, dist } from '../core/util';
 import { MONSTERS, monsterStats, type MonsterDef } from '../data/monsters';
@@ -67,7 +68,7 @@ export interface DelveRun {
   /** Dungeon 5.0: adventurers the player invited along (runtime only). */
   allies?: DelveAlly[];
   /** The overworld, stashed while the player is below. */
-  over: { world: World; monsters: Monster[]; loot: GroundLoot[]; projectiles: Projectile[]; floaters: Floater[]; fx: Fx[] };
+  over: { world: GameWorld; monsters: Monster[]; loot: GroundLoot[]; projectiles: Projectile[]; floaters: Floater[]; fx: Fx[] };
 }
 
 type Interact = 'entrance' | 'up' | 'down' | 'chest';
@@ -153,9 +154,9 @@ function biomeIndex(band: number): number {
 }
 /** Display line, e.g. "Ashen Vaults · Bloodtithe". */
 export const biomeLabel = (b: Biome) => (b.mod.id === 'none' ? b.def.name : `${b.def.name} · ${b.mod.name}`);
-const palettes = new WeakMap<World, Record<number, string>>();
+const palettes = new WeakMap<GameWorld, Record<number, string>>();
 /** Tile colour overrides of a delve floor world (renderer). */
-export const floorPalette = (w: World) => palettes.get(w);
+export const floorPalette = (w: GameWorld) => palettes.get(w);
 const modRarity = (b: Biome) => (b.mod.id === 'lightless' ? 0.3 : b.mod.id === 'omen' ? 0.2 : b.mod.id === 'hoarddark' ? 0.25 : b.mod.id === 'wrathward' ? 0.15 : 0);
 
 // ------------------------------------------------------------------ sigils (keys to a stranger descent)
@@ -197,15 +198,15 @@ export function startDepths(g: Game): number[] {
 }
 
 // ------------------------------------------------------------------ entrance
-const entranceCache = new WeakMap<World, [number, number]>();
+const entranceCache = new WeakMap<GameWorld, [number, number]>();
 /** Deterministic entrance tile just outside the town's east gate. */
-export function delveEntrance(w: World): [number, number] {
+export function delveEntrance(w: GameWorld): [number, number] {
   const c = entranceCache.get(w);
   if (c) return c;
   const cx = TOWN_X + TOWN_R + 6;
   const cy = TOWN_Y + 4;
   const open = (x: number, y: number) => {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!w.walkable(x + dx, y + dy) || w.nodeAt.has(w.idx(x + dx, y + dy))) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!w.walkable(x + dx, y + dy) || w.nodeOn(x + dx, y + dy)) return false;
     return w.walkable(x, y + 2);
   };
   let best: [number, number] = [TOWN_X + TOWN_R + 2, TOWN_Y];
@@ -320,7 +321,7 @@ export function generateFloor(depth: number, runSeed: number, sigil?: SigilId): 
 }
 
 /** BFS step distance from a tile over walkable tiles (-1 = unreachable). */
-export function bfs(w: World, sx: number, sy: number): Int32Array {
+export function bfs(w: GameWorld, sx: number, sy: number): Int32Array {
   const d = new Int32Array(MAP_W * MAP_H).fill(-1);
   const q = [w.idx(sx, sy)];
   d[q[0]] = 0;

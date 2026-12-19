@@ -365,11 +365,25 @@ function saveStorage(): SaveStorage | null {
   }
 }
 
+/** States that live in memory only (R1.5: the `?realm=big` dev harness): saveGame never writes them. */
+const MEMORY_ONLY = new WeakSet<GameState>();
+
+/** Keep `s` in memory only: saveGame and every save path skip it, so the player's solo save is never touched. */
+export function memoryOnly(s: GameState): GameState {
+  MEMORY_ONLY.add(s);
+  return s;
+}
+
+/** Is `s` an in-memory state (the dev harness's)? */
+export const isMemoryOnly = (s: GameState): boolean => MEMORY_ONLY.has(s);
+
 /**
  * Writes the save (and rotates the previous one into the backup). False when the browser refused to store it.
+ * An in-memory state (`memoryOnly`) is never written (true: nothing to keep).
  * `sink` gets the save's JSON before it is stored (the home server's copy, src/net/server.ts), so it is built once.
  */
 export function saveGame(s: GameState, sink?: (json: string) => void): boolean {
+  if (MEMORY_ONLY.has(s)) return true;
   s.savedAt = Date.now();
   try {
     const json = saveJson(s);

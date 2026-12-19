@@ -1,5 +1,6 @@
 // Screenshots of the running game, for visual QA (a cloud session has no screen: take shots, then Read the PNGs).
 // Usage: npm run shot -- [--views town,night,wild,panels,mobile,classic,ui] [--eval "<js run in the page>"] [--out shots]
+//   [--query "?realm=big"] (a query every page opens with; the classic view adds `2d` to it: the R1.5 dev realm)
 //   [--phone 360] (phone viewport width for the mobile / ui-m views; default 390, 360 = the narrowest common phone)
 //   ui (not in the default set): every panel, station window and modal, on desktop (`ui-*.png`) and phone
 //   (`ui-m-*.png`), with a few items in the bags. Use it for UI/UX polish (compare before/after).
@@ -23,6 +24,12 @@ const views = opt('views', 'town,night,wild,panels,mobile,classic').split(',');
 const out = resolve(opt('out', 'shots'));
 const evalJs = opt('eval', '');
 const phoneW = +opt('phone', '390') || 390;
+const baseQuery = opt('query', '').replace(/^\?/, '');
+/** The page's query: the run's own (`--query`) and the view's (`?2d`). */
+const withBase = (q) => {
+  const parts = [baseQuery, q.replace(/^\?/, '')].filter(Boolean);
+  return parts.length ? '?' + parts.join('&') : '';
+};
 mkdirSync(out, { recursive: true });
 
 const server = await createServer({ server: { port: 5199 }, logLevel: 'error' });
@@ -49,7 +56,7 @@ async function openGame({ width = 1280, height = 720, query = '', mobile = false
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`[${query || 'page'}] ${e.stack || e}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`[${query || 'console'}] ${m.text()}`));
-  await page.goto(url + query);
+  await page.goto(url + withBase(query));
   await page.waitForSelector('#nm', { timeout: 30000 });
   await page.click('#nm');
   await page.keyboard.type('Shotbot', { delay: 15 });

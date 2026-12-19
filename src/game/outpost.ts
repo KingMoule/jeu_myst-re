@@ -1,3 +1,4 @@
+import type { GameWorld } from './worldlike';
 import { RNG } from '../core/rng';
 import { dist } from '../core/util';
 import { MAT } from '../data/items';
@@ -9,7 +10,7 @@ import { free } from './hunters';
 import { footingRest } from './works';
 import type { AgentState, GameState } from './state';
 // TODO(R1.3): outposts become the village kit; road routes move to the route graph (solo World only)
-import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type OutpostSite, type Spawner, type World } from './world';
+import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type OutpostSite, type Spawner, soloMap } from './world';
 
 /**
  * Outpost 1: Sallowmere Stockade, a palisaded camp out in the Mirefen (World.outpost, placed by world gen), at the end
@@ -83,10 +84,10 @@ const WELCOME: Record<string, { name: string; lore: string; tip: string; wake: s
   [SCORCH_ID]: { name: SCORCH_NAME, lore: SCORCH_LORE, tip: SCORCH_TIP, wake: `the brazier of ${SCORCH_NAME}` },
 };
 /** Inside that outpost's walls (Sallowmere's own check kept as it was). */
-const inside = (w: World, o: OutpostSite, x: number, y: number) => (o === w.outpost ? w.inOutpost(x, y) : w.outpostAt(x, y) === o);
+const inside = (w: GameWorld, o: OutpostSite, x: number, y: number) => (o === w.outpost ? w.inOutpost(x, y) : w.outpostAt(x, y) === o);
 /** Scorchwell's Steaming Well, per world (a rest spot like the watchfire). */
-const WELLS = new WeakMap<World, { x: number; y: number } | null>();
-function wellOf(w: World): { x: number; y: number } | null {
+const WELLS = new WeakMap<GameWorld, { x: number; y: number } | null>();
+function wellOf(w: GameWorld): { x: number; y: number } | null {
   let v = WELLS.get(w);
   if (v === undefined) {
     const st = w.stations.find((s) => s.id === 'scorch_well');
@@ -102,7 +103,7 @@ export const outpostCentre = (o: OutpostSite): [number, number] => [o.bx + o.w /
 export const fireFront = (o: OutpostSite): [number, number] => [o.fx + 0.5, o.fy + 1.5];
 
 /** Goal marker spot (goalmarker.ts, through places.markerSpots): the stockade's gate. */
-export function outpostSpots(w: World): MarkerSpot[] {
+export function outpostSpots(w: GameWorld): MarkerSpot[] {
   const o = w.outpost;
   return o ? [{ kind: 'outpost', x: o.gx + 0.5, y: o.gy + 0.5, label: OUTPOST_NAME }] : [];
 }
@@ -118,6 +119,8 @@ export function restMul(g: Game): number {
 
 /** Where a fallen player wakes: by the fire of the nearest found outpost, if they fell nearer to it than to town; else in town. */
 export function respawnPoint(g: Game): { x: number; y: number; where: string } {
+  // a chunked realm (R1.5): its start hub
+  if (g.world.startAt) return g.world.startAt;
   const town = { x: TOWN_X + 0.5, y: TOWN_Y + 0.5, where: 'Brindlehollow' };
   if (!site(g)) return town;
   let best: OutpostSite | null = null;
@@ -135,12 +138,12 @@ export function respawnPoint(g: Game): { x: number; y: number; where: string } {
 
 // ------------------------------------------------------------------ the road
 
-const ROUTES = new WeakMap<World, { from: [number, number]; path: [number, number][] } | null>();
+const ROUTES = new WeakMap<GameWorld, { from: [number, number]; path: [number, number][] } | null>();
 /**
  * The way from the town square to the stockade's yard (tiles, the start excluded), preferring the roads: a cheapest
  * path where a road or a bridge costs 1 a step and open ground 3. Built once per world; null without an outpost.
  */
-export function outpostRoute(w: World): { from: [number, number]; path: [number, number][] } | null {
+export function outpostRoute(w: GameWorld): { from: [number, number]; path: [number, number][] } | null {
   if (ROUTES.has(w)) return ROUTES.get(w)!;
   const o = w.outpost;
   // (the croft lane, world gen step 23, counts as open ground here: the stockade's road stays as it was before it)
@@ -154,7 +157,9 @@ export function outpostRoute(w: World): { from: [number, number]; path: [number,
  * costs 1 a step, open ground 3, or `wild` in the wilds (road tiles in `plain` count as open ground). Null when there is
  * no way.
  */
-export function roadRoute(w: World, goal: number, plain?: ReadonlySet<number>, wild = 3): { from: [number, number]; path: [number, number][] } | null {
+export function roadRoute(gw: GameWorld, goal: number, plain?: ReadonlySet<number>, wild = 3): { from: [number, number]; path: [number, number][] } | null {
+  const w = soloMap(gw);
+  if (!w) return null;
   let out: { from: [number, number]; path: [number, number][] } | null = null;
   {
     const N = MAP_W * MAP_H;

@@ -675,7 +675,8 @@ export class Sim {
       this.index.set(a.id, a);
       rebuildBeliefs(a);
     }
-    if (!g.s.agents.length) this.seedPopulation();
+    // (a chunked realm has no adventurers until R2: the dev harness, R1.5)
+    if (!g.s.agents.length && !g.chunked) this.seedPopulation();
     if (!g.s.rift.opensAt) g.s.rift.opensAt = g.now + 240;
   }
 
