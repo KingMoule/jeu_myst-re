@@ -212,21 +212,21 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     the road, 3 seeds: mean 3.75 -> 2.0 in sight, max 9 -> 6; a 40-tile disc holds ~160 monsters, so 1 in 200 would be
     needed for "one at a time"); passive herds of 2. The walk passes with no side trips. Left: a regional elite's
     name tag wears the rolled elites' colour (renderer); a UI pass on pin and chips.
-  - [x] R1.9 v0.185.10 (world-builder) — places, pockets, lairs, camps, beacon and threshold sites (`content.ts` steps
-    17-20, after the others: nothing earlier moves): each solo place once in its land under its id (`REALM2_PLACES`:
-    the Greenwood five in A, the skiff in B, shrine and lantern in D, the forge in G, the sleeper, his pages and the harp
-    in J; the Old Beacon is the root beacon site), on ground joined to a road of its chunk; every pocket's heart (the
-    Hollow Stair's mouth, a lair camp at band top in the five dangerous ones, calm Stillwater Hollow: no haunts, 5 rare
-    herbs); the four world bosses' lairs (deepest district; `lairOf`, worldboss.ts `spotFor` uses it); guard camps at the
-    Heronford (G bank, 30), the Hoarbridge (J end, 50), the Cinder Notch (H side, 40), the wardens' mark on the
-    Fellstair's signpost. Harness: unique places as solo places, lands' cairns as the Wayfarer's Cairn (`realm.<id>`,
-    one stone a day in all), rings and ruins (searches keyed by id), beacon and work props whose click shows their
-    state (`siteInfo`: lit/linked, the chain; the land in the haze, goods, deed), the Hollow Stair entered from its
-    pocket (`delveAt`), places and the moon ticking on the big map; a chunked camp's leader keeps its band (+2).
-    `tests/realm2places.test.ts` (6): every site reachable from its land's hub once woven. Left: the world-boss schedule
-    on the big map (needs the realm clock and the sim, R2); pocket signature drops and bosses of their own (map2 §2.12,
-    with art); the Rime Lair stands on J's unwoven end as map2 says (its threshold deed needs a way in); a threshold
-    prop sprite (a banner stands in); lore lines for the lands' cairns, beacon sites and works (narrative designer).
+  - [x] R1.6 + R1.7 vNEXT (technical-artist) — client streaming on `?realm=big`, 2D, minimap and 3D. Generation off
+    the frame: `chunkstore.ts` `packChunk` (pure) + `ChunkStore.adopt`; a worker (`render/realmworker.ts`, its own plan)
+    makes the chunks and coarse colour tiles from the plan's looks; `render/realmstream.ts` asks for the awake ring, a
+    ring 64 tiles ahead of the player's motion and the view (2 whole chunks in flight, adopted within 3 ms a frame);
+    the harness's `coldPerTick` is 0 while it feeds (only the chunk underfoot is ever made on the main thread); store
+    budget 2 MB. `render/realmlooks.ts`: each land look its own shade of the ground (reeds, bog, salt, ash, cinders,
+    slag, frost, heath...) in 2D and on the 3D ground, colour tiles (1 px a tile). 2D: canvases built within 4 ms a
+    frame, colour-tile stand-ins, LRU cap >= view + 32. Minimap from colour tiles: danger hatching by band against the
+    level (calm, fair amber, hard red), unwoven lands veiled, elite diamonds, the goal pin's hub flag or rim arrow.
+    3D: `chunkReady` gating, stand-ins from the colour tiles, contact shade and grass tufts from chunk content; the
+    threshold haze painted on unwoven ground (2D and 3D); a regional elite's name tag and bar in its own colour. Walking the capital road at 10 tiles/s, widest zoom: 2D
+    worst frame 79 -> 21 ms (15 -> 0 over 33 ms), ground painted through ImageData; 3D unchanged (one ~85 ms GPU frame,
+    also before). Left: shore foam and water depth for chunked worlds (a windowed shore field made off the frame), lava
+    pools, a moving 3D haze, the 3D hitches at ride speed (texture uploads), the harness's spawner copies grow with the
+    walk (~100 B each).
 - [ ] Realm 2.0 content lane (world-builder + technical-artist, ~2 kinds a night): the signature monster and regional
   elite of each launch land (map2 §2.12), A, C and E first (before the R1.5 gate), then B, D, G and the frontier stub H.
   (This item fell out of the ROADMAP in v0.172.1's R1.1 rewrite; restored with land C.)
@@ -262,7 +262,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
   lighting and the frontier; the economy across hubs (distance-priced factors, hub-bound orders, the haul-margin diag);
   residents and escorts (with population2 N7 and R2.5).
-- [ ] technical-artist: the threshold haze over unwoven lands and the beacon chain on the world map (after R1.8).
+- [ ] technical-artist: the beacon chain on the world map (after R1.8); a moving 3D threshold haze (vNEXT paints a
+  static veil on unwoven ground).
 - [ ] Realm 2.0 R2, Population 2.0: compact adventurers (< 3 kB), simulation level of detail, pace governor,
   density test, budget tests at 16,000 adventurers.
 - [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a

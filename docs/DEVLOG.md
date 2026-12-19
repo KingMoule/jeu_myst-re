@@ -2739,3 +2739,35 @@
   and threshold props through the harness; into the Hollow Stair from its pocket and back to its mouth; a lair leader
   at band top + 2. Content goldens re-pinned for 4 of 16 chunks (new camps and sites only; Stillwater's disc emptied).
   Simhash and solo spawner hashes unchanged.
+
+## vNEXT — 2026-12-19 — Realm 2.0 R1.6 + R1.7: client streaming, 2D, minimap and 3D (technical-artist subagent)
+- Generation off the frame: `chunkstore.ts` splits `make` into `packChunk(plan, id)` (pure; the record's bytes, plain
+  data) and `ChunkStore.adopt` (walk bits, LRU, budget): a chunk packed elsewhere is the record the store makes, byte
+  for byte (test, through a structured clone). `render/realmworker.ts` builds its own plan (~0.9 s in the browser) and
+  answers one request a turn, coarse colour tiles first (the plan's looks, 16 px), whole chunks after (~12 ms each in
+  the worker). `render/realmstream.ts` (lazy, with the harness) asks for the awake ring, a ring 64 tiles ahead of the
+  player's motion and the view, 2 chunks in flight, and adopts within 3 ms a frame; the harness's `coldPerTick` is 0
+  while it feeds (the chunk underfoot alone is made on the spot: none were on the 2,000-tile ride). Store budget 2 MB.
+- `render/realmlooks.ts`: each land look wears its own shade of the tile kind (reeds straw-green, bog peat, salt pale,
+  ash grey, cinders charcoal, slag rust, frost blue-white, heath mauve...), in classic 2D and on the 3D ground (one
+  painter, which writes a chunked realm's pixels into an ImageData: the solo painter's rules, ~16,000 fewer
+  rectangles a chunk); colour tiles, 1 px a tile. Solo has no `lookAt`: its colours are untouched (solo shots match).
+- 2D: canvases of a chunked realm built within 4 ms a frame (one at least), the rest stand in as their colour tile;
+  LRU cap >= view + 32. Minimap from the colour tiles (no per-tile repaint), with danger hatching by band against the
+  combat level (fair amber, hard red; map2 §7), unwoven lands veiled, elite diamonds, the goal pin's flag or rim arrow.
+- 3D: `Host3D.chunkReady` gates terrain chunks, stand-ins drawn from the colour tiles (`standInWindow`), contact shade
+  from the chunk's decor and houses (`chunkShaders`), grass tufts from chunk content (`TuftGround`, placed again as
+  ground comes, at most twice a second). Threshold haze: a pale grained veil painted on unwoven ground (2D and 3D;
+  a moving 3D haze is a TODO). A regional elite's name tag and bar wear its own colour.
+- Numbers (headless, swiftshader; the capital road at 10 tiles/s, widest zoom, 36 s): 2D worst frame 79 -> 21 ms,
+  frames over 33 ms 15 -> 0, long tasks 3 -> 0; 3D worst 81 -> 84 ms, one frame over 50 both times (time outside the
+  game's JS: a GPU flush). A 1,200-tile ride at 30 tiles/s (40 s): 2D worst 36 -> 17 ms with the ImageData painter
+  (p99 10 ms); 3D p99 ~22 ms, 10-20 frames over 33 ms whose JS is 2-12 ms (swiftshader texture uploads and GC; noisy on
+  a shared PC). 70 s at 30 tiles/s: heap 60-99 MB with no trend, store 1.5 MB, 64 3D terrain chunks, 160 2D canvases.
+  Solo busy profile (`prof --cpu 4`): frame 47.5 -> 44.1 ms (noise). Solo bundle +10.4 kB (gzip +4.1 kB: renderer
+  and palette); the worker is its own 197 kB file, the stream 3.5 kB, lazy. Simhash ce08a424 unchanged.
+- Tests: `tests/realm2stream.test.ts` (6): pack/adopt equals make, the harness makes only the chunk underfoot when fed,
+  look names pinned to chunk.ts, distinct land shades, colour and coarse tiles, danger levels.
+- Left: shore foam and water depth for chunked worlds (a windowed shore field, made off the frame), lava pools, the
+  3D hitches left at ride speed (texture uploads: smaller or pooled terrain textures), the harness's spawner copies
+  grow with the walk (~100 B each).

@@ -55,12 +55,12 @@ const SHADES: Partial<Record<LookName, LookShades>> = {
   // straw-green reed beds; black peat in the bog
   reeds: { grass: '#7a8848', swamp: '#5e693c' },
   marsh: { dark: '#45603a' },
-  bog: { swamp: '#3f3b2b', dark: '#3c4630' },
+  bog: { swamp: '#4a4532', dark: '#424c33' },
   dunes: { sand: '#d3b97b' },
   saltflat: { sand: '#d8d5c8' },
   rock: { ash: '#6b6863' },
   ash: { ash: '#77716b' },
-  cinder: { ash: '#3e3634' },
+  cinder: { ash: '#4a413d' },
   slag: { ash: '#5f4638' },
   frost: { snow: '#cbdbe6' },
 };

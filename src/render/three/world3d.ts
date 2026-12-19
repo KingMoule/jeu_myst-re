@@ -19,7 +19,7 @@ import { Debris, type BurstOpts } from './debris';
 import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
 import { SwingTrails } from './trails';
-import { GrassTufts, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftZoomK } from './grass';
+import { GrassTufts, TUFT_DRY, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftKind, tuftZoomK, type TuftGround } from './grass';
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
 import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, type LavaPool } from './water';
@@ -46,7 +46,8 @@ export const emberEvery = (n: number) => (n <= 0 ? Infinity : Math.max(0.06, 0.5
 
 export interface Host3D {
   /** The game's map: solo's World, a Hollow Stair floor, or a chunked realm's (R1.5: drawn without the solo-only
-   * whole-map passes: shore foam, lava pools, grass tufts, falling leaves; R1.7 streams them). */
+   * whole-map passes; R1.7 brings back its grass tufts and contact shade from its chunks. TODO(R1.7+): a chunked
+   * realm's shore foam and water depth (a windowed shore field, made off the frame), lava pools, falling leaves). */
   readonly world: GameWorld;
   /** Ground texture of a chunk (tiles + what lies flat under stations). */
   ground(cx: number, cy: number): HTMLCanvasElement;
@@ -1072,7 +1073,7 @@ export class World3D {
     this.beginDecal();
     this.sky(dt, d, night);
     // grass tufts over the view (placed again only when the view leaves their window); none below ground
-    this.grass.update(delve ? null : this.world, this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality) * tuftZoomK((this.dx1 - this.dx0) * (this.dy1 - this.dy0)));
+    this.grass.update(delve ? null : (this.world ?? this.tuftGround()), this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality) * tuftZoomK((this.dx1 - this.dx0) * (this.dy1 - this.dy0)));
   }
 
   /**
@@ -1357,6 +1358,7 @@ export class World3D {
       const { mesh, caster } = this.buildChunk(cx, cy);
       this.scene.add(still(mesh));
       this.terrain.set(cy * 1000 + cx, { mesh, used: this.frameNo, caster });
+      this.terrainRev++;
       if (caster) this.castersDirty = true;
     }
     const missing = want.slice(built);
@@ -1428,6 +1430,57 @@ export class World3D {
     geo.computeBoundingSphere();
     si.mesh.geometry.dispose();
     si.mesh.geometry = geo;
+  }
+
+  /** Terrain chunks built so far (a chunked realm's grass is placed again as more of its ground comes). */
+  private terrainRev = 0;
+  private tufts: { g: TuftGround & { rev: number }; w: GameWorld; at: number; nx: number; ny: number; moves: number; near: [number, number, number, number][] } | null = null;
+
+  /**
+   * A chunked realm's grass (R1.7): `tuftMask`'s rules tile by tile, read from its chunks (ground in memory only): grass
+   * and marsh, dry by the sand, never under decor, on a node or unwoven ground, nor on or by a house or a camp. Placed
+   * again as more ground comes, at most twice a second.
+   */
+  private tuftGround(): TuftGround | null {
+    const w = this.cur;
+    if (!w || !w.ready || !w.decorAt) return null;
+    let t = this.tufts;
+    if (!t || t.w !== w) {
+      const ready = w.ready.bind(w);
+      const decorAt = w.decorAt.bind(w);
+      const sand = (x: number, y: number) => ready(x, y) && w.tile(x, y) === T.SAND;
+      const near: [number, number, number, number][] = [];
+      const g = {
+        tuftGround: true as const,
+        mapW: w.mapW,
+        mapH: w.mapH,
+        rev: 0,
+        tile: (x: number, y: number) => w.tile(x, y),
+        kind: (x: number, y: number) => {
+          if (!ready(x, y)) return 0;
+          const k = tuftKind(w.tile(x, y));
+          if (!k || !w.walkable(x, y) || decorAt(x, y)) return 0;
+          for (const r of near) if (x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3]) return 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (sand(x + dx, y + dy)) return TUFT_DRY;
+          return k;
+        },
+      };
+      t = this.tufts = { g, w, at: -1, nx: NaN, ny: NaN, moves: 0, near };
+    }
+    // the houses and camps round the view (their ground keeps clear), listed again as the view travels
+    if (!(Math.abs(this.camX - t.nx) < 48 && Math.abs(this.camY - t.ny) < 48)) {
+      t.nx = this.camX;
+      t.ny = this.camY;
+      t.near.length = 0;
+      const R = 160;
+      for (const st of w.stations) if (Math.abs(st.bx - t.nx) < R && Math.abs(st.by - t.ny) < R) t.near.push([st.bx - 1, st.by - 1, st.bx + st.w, st.by + st.h]);
+      for (const c of w.camps) if (Math.abs(c.x - t.nx) < R && Math.abs(c.y - t.ny) < R) t.near.push([c.x - 1, c.y - 1, c.x + 2, c.y + 2]);
+      t.moves++;
+      t.at = -1;
+    }
+    const rev = t.moves * 1e6 + this.terrainRev;
+    if (t.g.rev !== rev && this.time - t.at > 0.5) ((t.at = this.time), (t.g.rev = rev));
+    return t.g;
   }
 
   private dropChunk(k: number, mesh: THREE.Mesh) {

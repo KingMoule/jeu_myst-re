@@ -1,4 +1,4 @@
-import { hash2 } from '../core/rng';
+import { hash2, valueNoise } from '../core/rng';
 import { agentTitle, playerTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
 import type { Fx, Game, Monster } from '../game/game';
@@ -559,14 +559,12 @@ function drawTanneryDetails(ctx: CanvasRenderingContext2D, ox: number, oy: numbe
  * veil with slow drifts of thicker mist (pure per tile, so chunk edges meet). TODO(R1.7+): a moving haze in 3D.
  */
 function hazeTile(ctx: CanvasRenderingContext2D, x: number, y: number, ox: number, oy: number) {
-  ctx.fillStyle = 'rgba(214,222,232,0.38)';
+  ctx.fillStyle = 'rgba(218,224,234,0.42)';
   ctx.fillRect(ox, oy, TS, TS);
-  ctx.fillStyle = 'rgba(236,240,246,0.32)';
-  for (let py = 0; py < TS; py += 2) {
-    // drifts: diagonal bands that wander with the tile's hash
-    const band = (x * TS + (y * TS + py) * 2 + Math.floor(hash2(x, y + (py >> 3), 23) * 6)) % 24;
-    if (band < 7) ctx.fillRect(ox, oy + py, TS, 2);
-  }
+  // a grain of brighter mist, thicker where a slow noise gathers it (pure per tile, so chunk edges meet)
+  const thick = 0.62 - 0.3 * valueNoise(x / 7, y / 7, 31);
+  ctx.fillStyle = 'rgba(244,247,252,0.4)';
+  for (let py = 0; py < TS; py += 2) for (let px = 0; px < TS; px += 2) if (hash2(x * 8 + (px >> 1), y * 8 + (py >> 1), 29) > thick) ctx.fillRect(ox + px, oy + py, 2, 2);
 }
 
 /** A pattern tile of diagonal lines `n` pixels apart (the minimap's danger hatching), made once per kind. */
@@ -888,8 +886,14 @@ export class Renderer implements Host3D {
 
   // ------------------------------------------------------------- static layers
   /** `look`: a chunked realm's base colour for the tile (its land's shade of the kind, realmlooks.ts). */
-  private tileColor(t: number, x: number, y: number, px: number, py: number, look?: string): string {
-    const base = look ?? floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#ff00ff';
+  private tileColor(t: number, x: number, y: number, px: number, py: number): string {
+    const base = floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#ff00ff';
+    const amt = this.tileAmt(t, x, y, px, py);
+    return amt === 0 ? base : shade(base, amt);
+  }
+
+  /** The shade (sprites.ts `shade` amount) of a tile's 2-pixel block: its grain, cobbles, planks and courses. */
+  private tileAmt(t: number, x: number, y: number, px: number, py: number): number {
     const n = hash2(x * 16 + px, y * 16 + py, 7);
     let amt = (n - 0.5) * 0.12;
     if (t === T.GRASS || t === T.DARKGRASS) {
@@ -917,7 +921,74 @@ export class Renderer implements Host3D {
     } else if (t === T.SWAMP) {
       if (hash2(x, y, 3) > 0.7 && n > 0.6) amt = -0.25;
     }
-    return amt === 0 ? base : shade(base, amt);
+    return amt;
+  }
+
+  /**
+   * A chunked realm's terrain art (R1.6, R1.7): what the solo painter draws, pixel for pixel the same rules, but each
+   * land in its own shade of the ground (realmlooks.ts), the lands not yet woven in under their haze, and the tiles'
+   * pixels written straight into an image (a few hundred microseconds instead of 16,000 rectangles a chunk).
+   */
+  private paintChunked(ctx: CanvasRenderingContext2D, cx: number, cy: number, ground3d: boolean) {
+    const w = this.g.world;
+    const W = CHUNK * TS;
+    const img = ctx.createImageData(W, W);
+    const d = img.data;
+    const sand = parseInt(TILE_COLORS[T.SAND].slice(1), 16);
+    for (let ty = 0; ty < CHUNK; ty++)
+      for (let tx = 0; tx < CHUNK; tx++) {
+        const x = cx * CHUNK + tx;
+        const y = cy * CHUNK + ty;
+        const t = w.tile(x, y);
+        // under the 3D water sheet: the wet lakebed (sand, darkened below)
+        const bed = ground3d && (t === T.WATER || t === T.DEEP);
+        const k = bed ? T.SAND : t;
+        const n = bed ? sand : parseInt(lookTileColor(w.lookAt!(x, y), t).slice(1), 16);
+        const r0 = (n >> 16) & 255;
+        const g0 = (n >> 8) & 255;
+        const b0 = n & 255;
+        for (let py = 0; py < TS; py += 2)
+          for (let px = 0; px < TS; px += 2) {
+            // (sprites.ts shade's sums, so the pixels are the ones a fillRect of tileColor paints)
+            const amt = this.tileAmt(k, x, y, px, py);
+            const lo = amt < 0;
+            const r = amt === 0 ? r0 : Math.max(0, Math.min(255, Math.round(lo ? r0 * (1 + amt) : r0 + (255 - r0) * amt)));
+            const g = amt === 0 ? g0 : Math.max(0, Math.min(255, Math.round(lo ? g0 * (1 + amt) : g0 + (255 - g0) * amt)));
+            const b = amt === 0 ? b0 : Math.max(0, Math.min(255, Math.round(lo ? b0 * (1 + amt) : b0 + (255 - b0) * amt)));
+            for (let j = 0; j < 2; j++)
+              for (let i = 0; i < 2; i++) {
+                const o = ((ty * TS + py + j) * W + tx * TS + px + i) * 4;
+                d[o] = r;
+                d[o + 1] = g;
+                d[o + 2] = b;
+                d[o + 3] = 255;
+              }
+          }
+      }
+    ctx.putImageData(img, 0, 0);
+    // what lies over a tile (each within its own tile, so after all the pixels is the same as tile by tile)
+    for (let ty = 0; ty < CHUNK; ty++)
+      for (let tx = 0; tx < CHUNK; tx++) {
+        const x = cx * CHUNK + tx;
+        const y = cy * CHUNK + ty;
+        const t = w.tile(x, y);
+        if (ground3d && (t === T.WATER || t === T.DEEP)) {
+          ctx.fillStyle = 'rgba(48,40,26,0.2)';
+          ctx.fillRect(tx * TS, ty * TS, TS, TS);
+          continue;
+        }
+        if (w.hazeAt?.(x, y)) hazeTile(ctx, x, y, tx * TS, ty * TS);
+        if (t === T.WATER || t === T.DEEP) {
+          ctx.fillStyle = 'rgba(220,235,255,0.25)';
+          if (w.walkable(x, y - 1) || w.tile(x, y - 1) === T.SAND) ctx.fillRect(tx * TS, ty * TS, TS, 2);
+          ctx.fillStyle = 'rgba(0,0,0,0.18)';
+          if (w.tile(x, y - 1) !== T.WATER && w.tile(x, y - 1) !== T.DEEP) ctx.fillRect(tx * TS, ty * TS + 2, TS, 3);
+        }
+        if (t === T.WALL) {
+          ctx.fillStyle = 'rgba(0,0,0,0.35)';
+          ctx.fillRect(tx * TS, ty * TS + TS - 3, TS, 3);
+        }
+      }
   }
 
   /** `ground3d`: the 3D view's ground texture (buildings are modelled in 3D, only what lies flat is painted). */
@@ -927,14 +998,12 @@ export class Renderer implements Host3D {
     c.height = CHUNK * TS;
     const ctx = c.getContext('2d')!;
     const w = this.g.world;
-    // a chunked realm (R1.6): each land wears its own shade of the ground, and the lands not yet woven in a haze
-    const looks = w.lookAt ? (x: number, y: number, t: number) => lookTileColor(w.lookAt!(x, y), t) : null;
-    for (let ty = 0; ty < CHUNK; ty++)
+    if (w.lookAt) this.paintChunked(ctx, cx, cy, ground3d);
+    else for (let ty = 0; ty < CHUNK; ty++)
       for (let tx = 0; tx < CHUNK; tx++) {
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
         const t = w.tile(x, y);
-        const look = looks?.(x, y, t);
         if (ground3d && (t === T.WATER || t === T.DEEP)) {
           // under the 3D water sheet (which colours the water itself): a wet lakebed that shows through the shallows,
           // and reads as wet sand where a shore's slope rises above the sheet
@@ -949,10 +1018,9 @@ export class Renderer implements Host3D {
         }
         for (let py = 0; py < TS; py += 2)
           for (let px = 0; px < TS; px += 2) {
-            ctx.fillStyle = this.tileColor(t, x, y, px, py, look);
+            ctx.fillStyle = this.tileColor(t, x, y, px, py);
             ctx.fillRect(tx * TS + px, ty * TS + py, 2, 2);
           }
-        if (w.hazeAt?.(x, y)) hazeTile(ctx, x, y, tx * TS, ty * TS);
         // shorelines
         if (t === T.WATER || t === T.DEEP) {
           ctx.fillStyle = 'rgba(220,235,255,0.25)';
@@ -1644,6 +1712,12 @@ export class Renderer implements Host3D {
           const x = x0 + bx + B / 2;
           const y = y0 + by + B / 2;
           if (!(w.ready?.(x, y) ?? true) || w.regionAt(x, y) < 0 || w.safeAt(x, y)) continue;
+          // a land not yet woven in: veiled in its haze
+          if (w.hazeAt?.(x, y)) {
+            ctx.fillStyle = 'rgba(226,232,240,0.55)';
+            ctx.fillRect(bx, by, B, B);
+            continue;
+          }
           const d = dangerOf(w.bandAt(x, y), lvl);
           if (!d) continue;
           ctx.fillStyle = tint[d];
@@ -3798,12 +3872,14 @@ export class Renderer implements Host3D {
     const held = crouch >= 0 && m.hurl ? boulderAt(this.g.now, m) : null;
     const top = m.y - (m.size * 0.95 + 0.1) - jump - (held ? Math.max(0, held.lift + held.scale * 0.875 - m.size * 0.95) : 0);
     if (m.elite) {
-      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ELITE_COLOR, true);
+      // (a regional elite of a chunked realm wears its own colour, as on its far mark)
+      const ec = m.def.regional ? REGIONAL_COLOR : ELITE_COLOR;
+      this.hpBar(m.x, top, m.hp / m.maxHp, 0.8 * m.size, ec, true);
       if (m.elite.shield > 0) this.hpBar(m.x, top - 0.09, m.elite.shield / (m.maxHp * 0.2), 0.8 * m.size, '#a98bff', true);
       const mods = m.elite.mods.map((id) => ELITE_MOD[id].label).join(' · ');
       // (a regional elite of Realm 2.0 wears no rolled affixes: what it is instead, e.g. "Hedge Captain")
       const sub = m.def.regional ? `${m.def.name} · Lv ${m.level}` : `Lv ${m.level} ${mods}`;
-      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ELITE_COLOR, sub, 'm' + m.id, -200 + this.targetPrio(m));
+      this.nameTag(m.x, top - 0.2, m.name, m.elite.enraged ? '#ff6a3d' : ec, sub, 'm' + m.id, -200 + this.targetPrio(m));
       return;
     }
     if (m.leader) {
