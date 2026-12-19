@@ -4,6 +4,7 @@
 // solo config follows from the save's seed, and the server keeps its realm's config in `realms/<id>/`.
 import { ZONES, type ZoneDef } from '../data/monsters';
 import { MAP_H, MAP_W, World } from './world';
+import type { WorldLike } from './worldlike';
 
 /** The solo realm's world seed (every save carries it in `GameState.seed`). */
 export const WORLD_SEED = 1337;
@@ -69,9 +70,27 @@ export function soloRealm(seed = WORLD_SEED): RealmConfig {
 }
 
 /** The world a realm config describes. Solo: today's `World`, from the per-seed template cache. */
-// TODO(R1.4): `plan: 'realm2'` builds a BigWorld (chunk store, portals, hierarchical pathfinding) behind WorldLike.
 export function buildWorld(cfg: RealmConfig): World {
-  if (cfg.plan !== 'solo') throw new Error(`realm plan '${cfg.plan}' has no world yet (R1.4)`);
+  if (cfg.plan !== 'solo') throw new Error(`realm plan '${cfg.plan}' is a BigWorld: use buildRealmWorld (R1.4)`);
   if (cfg.mapW !== MAP_W || cfg.mapH !== MAP_H || cfg.chunk) throw new Error('a solo realm is one MAP_W x MAP_H map');
   return new World(cfg.seed);
+}
+
+/** Builders of the worlds of other plans, registered by their modules (the solo bundle never imports them). */
+const realmWorlds = new Map<RealmConfig['plan'], (cfg: RealmConfig) => WorldLike>();
+
+/** Register the world builder of a plan (`realm/bigworld.ts` registers 'realm2' when imported). */
+export function registerRealmWorld(plan: RealmConfig['plan'], build: (cfg: RealmConfig) => WorldLike): void {
+  realmWorlds.set(plan, build);
+}
+
+/**
+ * The world of any realm behind `WorldLike` (R1.4): solo builds today's `World`; 'realm2' a `BigWorld` (chunk store,
+ * portals, hierarchical paths), once `src/game/realm/bigworld.ts` is imported (the server and the dev harness do).
+ */
+export function buildRealmWorld(cfg: RealmConfig): WorldLike {
+  if (cfg.plan === 'solo') return buildWorld(cfg);
+  const build = realmWorlds.get(cfg.plan);
+  if (!build) throw new Error(`realm plan '${cfg.plan}': import src/game/realm/bigworld first`);
+  return build(cfg);
 }
