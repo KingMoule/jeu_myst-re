@@ -3274,7 +3274,7 @@
 - Fixed: the blow that killed a Reedback Snapper on its count still shut its shell on the corpse ('shell shut!' float, guard fx, state) (behaviors.ts `shellCount`). Realm 2.0 only: simhash unchanged.
 - Open (roadmap, land B): a dive still bursts at a dead or recalled quarry's old spot; DoT ticks vs the shell count.
 
-## vNEXT — Needs: a crafter goes out for the input they pinned (gameplay-programmer)
+## v0.204.0 — Needs: a crafter goes out for the input they pinned (gameplay-programmer)
 - Roadmap's Needs follow-up: an adventurer with an open inputs Need on the board (they lack it and the market cannot
   cover it) whose raw material they can gather, the Need's own or a raw input of a recipe they can make it with
   (copper bars: copper ore; barktan leather: pine logs), gets +0.3 (`NEED_GATHER_PULL`) on the gather weight of the
