@@ -35,6 +35,7 @@ import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenM
 import { REALM2_ELITE_CHANCE, eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { makeRegional } from './regionals';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
+import { bountyHit, bountyTick, onBountyDeath, type BountyMark } from './questboard';
 import { factorProceeds, factorReturn } from './factor';
 import { CARAVAN_REF, SCORCH_CV_REF, SPONSOR_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorSale, sponsorUnsold } from './caravans';
 import { onRaiderDeath, raidTick } from './raids';
@@ -89,6 +90,8 @@ export interface Monster {
   elite?: EliteInfo;
   /** World boss def id (see worldboss.ts). */
   worldBoss?: string;
+  /** A notice's bounty target (questboard.ts; runtime only). */
+  bounty?: BountyMark;
   /** Attunement slow (runtime only). */
   slowUntil?: number;
   slowPct?: number;
@@ -832,6 +835,7 @@ export class Game {
     m.hp -= dealt;
     m.flash = 0.12;
     m.contrib.set(src, (m.contrib.get(src) ?? 0) + taken);
+    if (m.bounty) bountyHit(m, src, this.now);
     const fresh = !m.target;
     if (!m.target) m.target = src;
     if (m.def.behavior || m.lurk) behaviorOnHit(this, m, src, fresh, dealt);
@@ -875,6 +879,7 @@ export class Game {
     if (credited) (teleKill(this, m), this.rewardPlayerKill(m), powerOnKill(this, m), attuneOnKill(this, m), this.act('kill', m.def.id, 1, m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined));
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, credited);
+    if (m.bounty) onBountyDeath(this, m, killer);
     if (m.raid !== undefined) onRaiderDeath(this, m);
     if (m.camp !== undefined) onCampDeath(this, m);
     if (m.place !== undefined) onPlaceFoeDeath(this, m, credited);
@@ -1772,6 +1777,7 @@ export class Game {
     }
     this.sim.update(dt);
     worldBossTick(this, dt);
+    bountyTick(this, dt);
     caravanTick(this, dt);
     raidTick(this, dt);
     campTick(this, dt);

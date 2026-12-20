@@ -9,6 +9,7 @@ import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone } from '../data/chatbank';
+import { bountyCall, bountyCoarse } from './questboard';
 import { ChatDirector, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE } from './chatdirector';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
@@ -1776,6 +1777,7 @@ export class Sim {
     const cl = lv(a, 'combat');
     const p = a.personality;
     if (worldBossCall(g, a)) return;
+    if (bountyCall(g, a)) return;
     if (caravanCall(g, a)) return;
     if (raidCall(g, a)) return;
     if (campCall(g, a)) return;
@@ -2978,6 +2980,7 @@ export class Sim {
       }
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
+      bountyCoarse(g);
       caravanCoarse(g);
       raidCoarse(g);
       campCoarse(g, step);
