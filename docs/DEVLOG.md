@@ -3126,3 +3126,19 @@
   emitted inside `withActor(b)` still reach the solo UI listeners; the delve world swap stays global until S3.12. After
   S3.1b, two mechanical sweeps suit a builder swarm: the ~347 `'player'` refs in ~47 modules, and the player-keyed
   `WeakMap<Game>` runtimes (after S2.4 merges for ops.ts / playerops.ts).
+
+## vNEXT — S2.4: the homestead, guild and party panels as server ops (gameplay-programmer)
+- Plan and review by gameplay-programmer; built by a swarm of six Sonnet builders in two waves; qa-tester gate ACCEPT.
+  First feature built with docs/WORKFLOW.md's plan / swarm / judge loop.
+- 37 new `home*`, `guild*`, `party*` ops registered in `src/game/ops.ts`, bodies in `src/game/socialops.ts`. New
+  `src/game/socialview.ts`: the per-player `social` view and `guilds` added to the server's mirror (`socialView`,
+  `applySocial`, `socialOf`). The three panels (`src/ui/homestead.ts`, `guildui.ts`, `partyapi.ts`) call `act(g, op, ...)` only.
+- New argument kind `mat` (known material ids only) and fixed id lists. The server answers `refused` with the game's
+  words when the game showed no toast. The seat is freed on join/leave (party left, party and guild offers dropped).
+- Decisions (docs/design/s24-ops.md): croft ops answer `range` in the realm until S3.5 gives each player a homestead;
+  founding and joining a guild stay solo in the realm until S3.2 (a ref per character).
+- Tests: tests/s24-*.test.ts (5 files), tests/qa_s24_ops.test.ts, tests/server-realmops.test.ts (+3).
+- QA: 400+ hostile calls on a real RealmHost, no throw, state byte-identical; a burst spends once; a quick reconnect keeps
+  the party; `social` 737 B per send (~0.7 kB/s at most in a party of 4); simhash unchanged (--core 18357dc4, full
+  72292be3); no SAVE_VERSION change; solo play unchanged.
+- Open: follow-ups listed under S2.4 in the roadmap (mat kinds for S2.3 ops, party-lead ack, freeSeat saidNo, mirror bytes at R2 scale).
