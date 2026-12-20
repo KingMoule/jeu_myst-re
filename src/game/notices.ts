@@ -198,6 +198,26 @@ export function questRealm(s: GameState): QuestRealmSave {
   return s.questRealm!;
 }
 
+/**
+ * Q8 follow-up, from `migrate`: a saved `questRealm` of the wrong shape is repaired, never thrown on. Not an object:
+ * the empty book. Each first-solver entry must be `{ by: non-empty string, t: finite number }` (`agent` kept only as 1);
+ * a malformed one is dropped. A missing field stays missing (`questRealm()` makes it on first use).
+ */
+export function sanitizeQuestRealm(raw: { questRealm?: unknown }) {
+  const v = raw.questRealm as any;
+  if (v === undefined) return;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return void (raw.questRealm = { first: {} });
+  const first = v.first;
+  const out: QuestRealmSave['first'] = {};
+  if (first && typeof first === 'object' && !Array.isArray(first))
+    for (const k of Object.keys(first)) {
+      const e = first[k];
+      if (!/^w\d+$/.test(k) || !e || typeof e !== 'object' || typeof e.by !== 'string' || !e.by || !Number.isFinite(e.t)) continue;
+      out[k] = e.agent === 1 ? { by: e.by, t: e.t, agent: 1 } : { by: e.by, t: e.t };
+    }
+  raw.questRealm = { first: out };
+}
+
 /** Who first solved week `week`'s riddle (null: nobody yet). */
 export function firstSolver(s: GameState, week: number): string | null {
   return (s.questRealm?.first?.[`w${week}`]?.by as string | undefined) ?? null;

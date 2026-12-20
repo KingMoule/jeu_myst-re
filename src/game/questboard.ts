@@ -37,6 +37,8 @@ import { isMe, isPlayerRef, refOf } from './actor';
 import { applyElite } from './elites';
 import { makeItem, randomDrop } from './loot';
 import type { Game, Monster, Ref } from './game';
+import { actorOf, charOf } from './actor';
+import type { Payee } from './shares';
 import type { AgentState, GameState } from './state';
 
 /** One bounty notice (derived, never saved). */
@@ -146,6 +148,25 @@ interface BountyRuntime {
 }
 const RUNTIME = new WeakMap<Game, BountyRuntime>();
 
+/**
+ * Q7 follow-up: the notice of the slot a return lands in is held for the player. The catch-up never claims that slot
+ * (older ones still are), and live adventurers are not pulled to its target for `BOUNTY_HOLD` seconds of play after
+ * the return. Runtime only (a reload runs a new catch-up, which sets a new hold).
+ */
+export const BOUNTY_HOLD = 600;
+const HOLD = new WeakMap<Game, { slot: number; until: number }>();
+
+/** Hook from Sim.catchUpSteps, before its first step: the absence ends at world time `end`. */
+export function holdBounty(g: Game, end: number) {
+  HOLD.set(g, { slot: bountySlot(end), until: end + BOUNTY_HOLD });
+}
+
+/** Is the live notice of `slot` still held for the player (no adventurer may be pulled to it)? */
+export function bountyHeld(g: Game, slot: number): boolean {
+  const h = HOLD.get(g);
+  return !!h && h.slot === slot && g.now < h.until;
+}
+
 function rtOf(g: Game): BountyRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
@@ -251,6 +272,7 @@ export function bountyCall(g: Game, a: AgentState): boolean {
   const i = bandIndexOf(g, a);
   const m = i >= 0 ? rt.mobs[i] : null;
   if (!m || m.dead || rt.hunting[i] >= bountyRoom(rt.inBand[i])) return false;
+  if (bountyHeld(g, rt.slot)) return false;
   if (g.sim.rt.get(a.id)?.crafting) return false;
   if (!g.sim.r.chance(KEEN[a.personality] ?? 0.05)) return false;
   rt.hunting[i]++;
@@ -290,22 +312,40 @@ function payPlayer(g: Game, m: Monster, gold: number, second: boolean): number {
   return gold;
 }
 
-/** Death hook from Game.killMonster for a bounty target (after its normal elite rewards). */
-export function onBountyDeath(g: Game, m: Monster, killer: Ref) {
+/**
+ * Death hook from Game.killMonster for a bounty target (after its normal elite rewards), with the kill's paid players
+ * (shares.ts `killPayees`). One player on it (solo always): the acting player is paid as the killer, or the sharer's
+ * cut for a hit in the share window, and a kill without dying since the posting adds a second roll. Two or more
+ * players on it (S3 follow-up): each paid player gets their part as the acting player, the killer the whole bounty and
+ * the others the sharer's cut (no second roll: the posting counts one player's deaths).
+ */
+export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[] = []) {
   const mark = m.bounty!;
   const band = BOUNTY_BAND[mark.band];
   if (!band || claimOf(g.s, mark.band, mark.slot)) return;
-  const nameOf = (id: Ref) => (isMe(g, id) ? g.p.name : g.sim.byId(id)?.name ?? '');
+  const nameOf = (id: Ref) => (isMe(g, id) ? g.p.name : isPlayerRef(id) ? nameOfActor(g, id) : g.sim.byId(id)?.name ?? '');
   const zone = ZONES[band.zone].name;
   const gold = bountyGold(band);
   const sharers = [...mark.hits.entries()].filter(([id, t]) => id !== killer && g.now - t <= BOUNTY_SHARE).map(([id]) => id);
   let paid = 0;
-  const second = g.p.stats.deaths === mark.deaths;
-  if (isMe(g, killer)) paid = payPlayer(g, m, gold, second);
-  else if (sharers.includes(refOf(g))) paid = payPlayer(g, m, Math.round(gold * BOUNTY_SHARER_CUT), false);
-  if (paid) {
-    g.say('', `The board pays you ${paid}g for ${m.name}${isMe(g, killer) ? '' : ' (your share)'}.`, 'loot', BOUNTY_COLOR);
-    g.toast(`Bounty: +${paid}g`, BOUNTY_COLOR);
+  const tell = (v: number, own: boolean) => {
+    g.say('', `The board pays you ${v}g for ${m.name}${own ? '' : ' (your share)'}.`, 'loot', BOUNTY_COLOR);
+    g.toast(`Bounty: +${v}g`, BOUNTY_COLOR);
+  };
+  if (playersOn(m) >= 2) {
+    // several players: each paid player as the acting one (the book keeps the killer's pay, or the first share)
+    for (const { a } of pay)
+      g.withActor(a, () => {
+        const own = a.ref === killer;
+        const v = payPlayer(g, m, own ? gold : Math.round(gold * BOUNTY_SHARER_CUT), false);
+        if (own || !paid) paid = v;
+        tell(v, own);
+      });
+  } else {
+    const second = g.p.stats.deaths === mark.deaths;
+    if (isMe(g, killer)) paid = payPlayer(g, m, gold, second);
+    else if (sharers.includes(refOf(g))) paid = payPlayer(g, m, Math.round(gold * BOUNTY_SHARER_CUT), false);
+    if (paid) tell(paid, isMe(g, killer));
   }
   const agentPay = (a: AgentState, share: number) => {
     const v = Math.round(gold * share);
@@ -336,6 +376,18 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref) {
   for (const a of g.s.agents) if (a.task.ref === BOUNTY_REF && bandIndexOf(g, a) === bi) release(a);
 }
 
+const nameOfActor = (g: Game, id: Ref) => {
+  const a = actorOf(g, id);
+  return a ? charOf(g, a).name : '';
+};
+
+/** How many players struck `m` (its contribution entries; shares.ts counts the same way). */
+function playersOn(m: Monster): number {
+  let n = 0;
+  for (const r of m.contrib.keys()) if (isPlayerRef(r)) n++;
+  return n;
+}
+
 // ------------------------------------------------------------------ offline
 
 /** Most missed slots resolved in one catch-up step. */
@@ -364,7 +416,10 @@ export function bountyCoarse(g: Game) {
   if (s.done < cur - COARSE_MAX) s.done = cur - COARSE_MAX;
   // a slot is hunted once a quarter of it has passed (the live target walks the whole slot)
   const ready = Math.floor((g.now - BOUNTY_SLOT / 4) / BOUNTY_SLOT);
+  const held = HOLD.get(g)?.slot;
   for (let slot = Math.max(1, s.done + 1); slot <= ready; slot++) {
+    // the slot the return lands in stays open for the player (a later catch-up may still claim it)
+    if (slot === held) break;
     s.done = slot;
     for (let i = 0; i < BOUNTY_BANDS.length; i++) coarseHunt(g, bountyFor(g.s.seed, slot, i), i);
   }

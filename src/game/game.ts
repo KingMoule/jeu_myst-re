@@ -1090,7 +1090,7 @@ export class Game {
     const credited = pay.length > 0;
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, pay);
-    if (m.bounty) onBountyDeath(this, m, killer);
+    if (m.bounty) onBountyDeath(this, m, killer, pay);
     if (m.raid !== undefined) onRaiderDeath(this, m);
     if (m.camp !== undefined) onCampDeath(this, m);
     if (m.place !== undefined) {

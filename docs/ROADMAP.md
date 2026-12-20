@@ -37,15 +37,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     chat-director cause for claims and keepsakes (Q7).
   - [x] Q6 QA chapter 1 (qa-tester) — v0.193.1: every quest end to end, abandon/resume (C1 with a role), offline crop step, save size, views, phone, the realm server path (`tests/questch1.test.ts`); fixed a realm leave/join race.
   - [x] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer) — v0.199.0: notices with an affixed target per band, a bounded adventurer pull, offline claims on their own dice, the Notices tab.
-  - [ ] Q7 follow-up: a returning player usually finds the current notice already claimed offline; consider holding the newest slot for a short while after a return.
+  - [x] Q7 follow-up: a returning player usually finds the current notice already claimed offline (gameplay-programmer) — vNEXT: the catch-up never claims the slot the return lands in, and live hunters wait `BOUNTY_HOLD` (10 min of play) before they are pulled to it.
   - [ ] Q7 follow-up: the tab name "Notices" sits close to Q8's notices and the contract board's notices; consider one naming pass (ui-ux-designer + narrative-designer).
   - [ ] Q7 follow-up: vendor gold leaned 3-9% lower on three seeds with bounties (within the drift of a control run); watch it in the next balance pass.
-  - [ ] S3 follow-up: bounty claims are credited through the kill hook once; pay each paid player (`killPayees`) when the realm holds several, and keep the monster field `bounty` out of client updates in `realm/wire.ts`.
-  - [ ] The reference simhash pins are now full a41ef37c684298803d2e4e03488acbbc4de79140 and `--core` aae76c6ac2e9d0d1ad05f0b03d99e50e0e57f98e (Q7 moved them on purpose).
+  - [x] S3 follow-up: bounty claims are credited through the kill hook once (gameplay-programmer) — vNEXT: with two or more players on the target each paid player (`killPayees`) gets the bounty (killer) or the sharer cut; `bounty` is out of the wire's monster extra.
+  - [ ] The reference simhash pins are now full 561797cbb7b5af0e8b9f7d631e33394bb04bf466 and `--core` a064b48f29fdcfb3ad62b447bc655f8160aa9b1b (the Q7 hold moved them on purpose; v0.199.0 main printed c2f3ef01cf16bf53d6544835cf368a3b59f0dc6b / 06770a2e22d093051b9fa6d1e389ca756e89f31f, not the older pins).
   - [x] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer) — v0.195.0: `game/notices.ts` (riddle per
     realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
     camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
-    re-show the riddle card each week, questchat lines for notice claims, validate `questRealm` in `migrate`.
+    re-show the riddle card each week, questchat lines for notice claims. (`questRealm` is validated in `migrate` since vNEXT.)
   - [ ] Q9 (phase 2) chapter 2 (narrative-designer, then world-builder): R3, R4, R5, C5, C2, C3, rites, riddle
     templates, ~60 chat lines, the Stair flagstone prop.
     - [x] Q9 part 1 text and data (narrative-designer) — v0.194.0: the six quests in `data/quests.ts`, the 4 rites and the

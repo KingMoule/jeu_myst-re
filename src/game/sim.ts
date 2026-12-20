@@ -9,7 +9,7 @@ import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone } from '../data/chatbank';
-import { bountyCall, bountyCoarse } from './questboard';
+import { bountyCall, bountyCoarse, holdBounty } from './questboard';
 import { ChatDirector, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE } from './chatdirector';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
@@ -2957,6 +2957,8 @@ export class Sim {
     for (const p of [...this.parties.list]) this.parties.disband(p);
     g.history?.beginCatchUp();
     const step = opts.step ?? Math.max(120, seconds / 1200);
+    // Q7 follow-up: the notice of the slot the return lands in stays open for the player
+    holdBounty(g, g.s.time + Math.ceil(seconds / step) * step);
     let steps = 0;
     for (let t = 0; t < seconds; t += step) {
       steps++;
