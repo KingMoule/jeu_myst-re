@@ -3,6 +3,7 @@ import { RARITY_NAMES } from '../data/items';
 import { randomDrop } from './loot';
 import type { Game, Monster } from './game';
 import type { AgentState } from './state';
+import { isMe, refOf } from './actor';
 
 /**
  * Party 2.0 rewards (N4): what a party gives the player, and keeps fair.
@@ -51,7 +52,7 @@ export function matesNearPlayer(g: Game): AgentState[] {
   if (!p || g.delve || g.p.hp <= 0) return [];
   const out: AgentState[] = [];
   for (const id of p.members) {
-    if (id === 'player') continue;
+    if (isMe(g, id)) continue;
     const a = g.sim.byId(id);
     if (a && a.online && a.hp > 0 && dist(a.x, a.y, g.p.x, g.p.y) < PARTY_SHARE.range) out.push(a);
   }
@@ -78,7 +79,7 @@ export function mateKillGold(g: Game, k: AgentState, m: Monster) {
   const cut = Math.min(Math.floor(k.gold), Math.floor(m.gold * PARTY_SHARE.goldCut));
   if (cut <= 0) return;
   k.gold -= cut;
-  g.credit('player', cut, 'party');
+  g.credit(refOf(g), cut, 'party');
   g.float(g.p.x, g.p.y - 1, `+${cut}g (party)`, '#ffd700', false, true);
   const t = g.sim.parties.playerParty?.tally;
   if (t) t.goldIn += cut;

@@ -1,6 +1,7 @@
 import { MAT } from '../data/items';
 import type { Item } from '../data/items';
 import type { Listing, MarketState, Order, Trade } from './state';
+import { isPlayerRef } from './actor';
 
 export const MARKET_TAX = 0.04;
 export const LISTING_TAX = 0.06;
@@ -691,7 +692,7 @@ export function expireOrders(m: MarketState, s: Settlement, now: number): Order[
   // (see fresh) and on most offline steps nothing is old enough yet
   let any = false;
   for (const o of m.orders) {
-    if (o.owner !== 'player' && now - o.created > AGENT_ORDER_TTL) {
+    if (!isPlayerRef(o.owner) && now - o.created > AGENT_ORDER_TTL) {
       any = true;
       break;
     }
@@ -703,7 +704,7 @@ export function expireOrders(m: MarketState, s: Settlement, now: number): Order[
   const n0 = old.length;
   const edits = bookEdits;
   m.orders = m.orders.filter((o) => {
-    if (o.owner !== 'player' && now - o.created > AGENT_ORDER_TTL) {
+    if (!isPlayerRef(o.owner) && now - o.created > AGENT_ORDER_TTL) {
       expired.push(o);
       refund(s, o.owner, o.side, o.mat, o.price, o.qty);
       return false;

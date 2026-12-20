@@ -2,6 +2,7 @@ import type { RNG } from '../core/rng';
 import { levelForXp, MAX_LEVEL, SKILL_BY_ID, xpToNext, type SkillId } from '../data/skills';
 import { GUILD_ADJ, GUILD_COLORS, GUILD_GROUP, GUILD_LINES, GUILD_NOUN, GUILD_PLACE, GUILD_QUEST_TEXT } from '../data/guilds';
 import { ZONES } from '../data/monsters';
+import { isMe, isPlayerRef, refOf } from './actor';
 import { Charters, type GuildCharter } from './charters';
 import { Feuds, type FeudResult, type GuildFeud, type GuildTruce } from './feuds';
 import type { Game } from './game';
@@ -242,7 +243,7 @@ export class Guilds {
     return this.byMember.get(ref) ?? null;
   }
   get playerGuild(): Guild | null {
-    return this.list.find((gd) => gd.members.includes('player')) ?? null;
+    return this.list.find((gd) => gd.members.includes(refOf(this.g))) ?? null;
   }
   /** Tag for a chat speaker name. Adventurers win a name clash: a player sharing an adventurer's name must not
    *  lend that adventurer the player's guild tag (UI passes ids where it has them). */
@@ -251,7 +252,7 @@ export class Guilds {
     return this.tagByName.get(name) ?? null;
   }
   nameOf(ref: string) {
-    if (ref === 'player') return this.g.p.name;
+    if (isMe(this.g, ref)) return this.g.p.name;
     const a = this.sim.byId(ref);
     if (a) return a.name;
     // the realm client has no adventurers: the server's mirror names them (S2.4)
@@ -263,7 +264,7 @@ export class Guilds {
     if (lv && Object.prototype.hasOwnProperty.call(lv, gd.id)) return lv[gd.id];
     let t = 0;
     for (const m of gd.members) {
-      if (m === 'player') t += totalLevel(this.g.p.xp);
+      if (isMe(this.g, m)) t += totalLevel(this.g.p.xp);
       else {
         const a = this.sim.byId(m);
         if (a) t += totalLevel(a.xp);
@@ -290,7 +291,7 @@ export class Guilds {
     if (!gd || !(amount > 0)) return 1;
     const kind = SKILL_BY_ID[skill]?.kind ?? 'crafting';
     const p = this.contestPts(gd);
-    const xp = ref === 'player' ? this.g.p.xp[skill] : this.sim.byId(ref)?.xp[skill];
+    const xp = isMe(this.g, ref) ? this.g.p.xp[skill] : this.sim.byId(ref)?.xp[skill];
     const pts = contestPoints(amount, levelForXp(Number.isFinite(xp) ? (xp as number) : 0));
     const k = kind === 'combat' ? 0 : kind === 'gathering' ? 1 : 2;
     if (Number.isFinite(pts)) {
@@ -336,7 +337,7 @@ export class Guilds {
     (gd.hall ??= {})[line] = lvl;
     const h = HALL_BY_ID[line];
     const by = this.nameOf(gd.leader);
-    if (gd.leader !== 'player') {
+    if (!isPlayerRef(gd.leader)) {
       const a = this.sim.byId(gd.leader);
       if (a) this.sim.recordDeed(a, `Raised the ${h.name} of <${gd.tag}> to level ${lvl}.`);
     }
@@ -350,7 +351,7 @@ export class Guilds {
   playerBuild(line: HallLine): string | null {
     const gd = this.playerGuild;
     if (!gd) return 'You are not in a guild.';
-    if (gd.leader !== 'player') return 'Only the guild leader can order hall upgrades.';
+    if (!isMe(this.g, gd.leader)) return 'Only the guild leader can order hall upgrades.';
     const cost = this.nextCost(gd, line);
     if (cost == null) return 'That part of the hall is fully built.';
     if (!(gd.bank >= cost)) return `The guild bank needs ${cost}g.`;
@@ -427,10 +428,10 @@ export class Guilds {
     for (const gd of this.list)
       for (const m of gd.members) {
         this.byMember.set(m, gd);
-        if (m !== 'player') this.tagByName.set(this.nameOf(m), gd);
+        if (!isPlayerRef(m)) this.tagByName.set(this.nameOf(m), gd);
       }
     // the player's name only maps to their guild when no adventurer goes by the same name
-    const pg = this.byMember.get('player');
+    const pg = this.byMember.get(refOf(this.g));
     if (pg && !this.tagByName.has(this.g.p.name)) this.tagByName.set(this.g.p.name, pg);
   }
 
@@ -441,7 +442,7 @@ export class Guilds {
 
   /** [Guild] channel: only heard by the player when they are a member. */
   private say(gd: Guild, from: AgentState | null, lines: string[], vars: Record<string, string | number> = {}, minor = false) {
-    if (!from || this.sim.isQuiet || !gd.members.includes('player')) return;
+    if (!from || this.sim.isQuiet || !gd.members.includes(refOf(this.g))) return;
     const now = this.g.now;
     if (minor && now - (this.lastChat.get(gd.id) ?? -999) < 15) return;
     this.lastChat.set(gd.id, now);
@@ -449,7 +450,7 @@ export class Guilds {
   }
   /** A random online agent member other than `not`. */
   private mate(gd: Guild, not?: string): AgentState | null {
-    const on = gd.members.filter((m) => m !== not && m !== 'player').map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a && a.online);
+    const on = gd.members.filter((m) => m !== not && !isPlayerRef(m)).map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a && a.online);
     return on.length ? this.r.pick(on) : null;
   }
 
@@ -480,7 +481,7 @@ export class Guilds {
   makeQuest(gd: Guild): GuildQuest {
     const r = this.r;
     const ags = gd.members.map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a);
-    const n = Math.max(2, ags.length + (gd.members.includes('player') ? 1 : 0));
+    const n = Math.max(2, ags.length + (gd.members.some(isPlayerRef) ? 1 : 0));
     const [slayW, craftW] = { warband: [0.6, 0.1], wayfarers: [0.35, 0.15], traders: [0.3, 0.25], artisans: [0.15, 0.35] }[gd.ethos] ?? [0.3, 0.2];
     const now = this.g.now;
     const base = { have: 0, posted: now, ends: now + QUEST_TIME, by: {}, state: 'open' as const };
@@ -519,7 +520,7 @@ export class Guilds {
     const q = (this.quests[gd.id] = this.makeQuest(gd));
     const lead = this.sim.byId(gd.leader);
     this.say(gd, lead?.online ? lead : this.mate(gd), GUILD_LINES.questPost, { quest: questText(q) });
-    if (gd.members.includes('player') && !this.sim.isQuiet) this.g.system(`New guild quest for <${gd.tag}>: ${questText(q)}.`);
+    if (gd.members.includes(refOf(this.g)) && !this.sim.isQuiet) this.g.system(`New guild quest for <${gd.tag}>: ${questText(q)}.`);
     this.g.emit('guild');
   }
 
@@ -553,7 +554,7 @@ export class Guilds {
     } else {
       if (skill !== 'combat') return;
       let z: number;
-      if (ref === 'player') {
+      if (isMe(this.g, ref)) {
         if (this.g.delve) return;
         z = this.g.world.zoneAt(this.g.p.x, this.g.p.y);
       } else {
@@ -570,7 +571,7 @@ export class Guilds {
   private questAdd(gd: Guild, q: GuildQuest, ref: string, n: number) {
     q.have += n;
     q.by[ref] = (q.by[ref] ?? 0) + n;
-    if (ref === 'player') this.g.emit('guild');
+    if (isMe(this.g, ref)) this.g.emit('guild');
     if (q.have >= q.need) this.completeQuest(gd, q);
     else if (!q.half && q.have >= q.need / 2) {
       q.half = true;
@@ -615,7 +616,7 @@ export class Guilds {
       const amt = Math.floor(((purse - bankCut) * v) / Math.max(1, total));
       if (!(amt > 0)) continue;
       paid += amt;
-      if (ref === 'player') {
+      if (isMe(this.g, ref)) {
         mine = amt;
         this.g.p.gold += amt;
         this.g.p.stats.goldEarned += amt;
@@ -765,12 +766,12 @@ export class Guilds {
     const pLeave = 1 - Math.exp(-dt / (86400 * 5));
     for (const gd of [...this.list]) {
       for (const id of [...gd.members]) {
-        if (id === 'player' || id === gd.leader) continue;
+        if (isPlayerRef(id) || id === gd.leader) continue;
         const a = this.sim.byId(id);
         if (a && r.chance(pLeave)) this.leaveAgent(gd, a);
       }
       for (const id of gd.members) {
-        const a = id === 'player' ? null : this.sim.byId(id);
+        const a = isPlayerRef(id) ? null : this.sim.byId(id);
         if (!a || !a.online || !(a.gold > 60)) continue;
         const due = Math.min(a.gold * 0.01, 3) * (dt / 3600);
         if (!(due > 0)) continue;
@@ -780,10 +781,10 @@ export class Guilds {
       const reserve = 150 + 60 * gd.members.length;
       // the hall comes first: agent-led guilds save up for their next upgrade
       const want = this.wantedUpgrade(gd);
-      if (want && gd.leader !== 'player' && gd.bank >= want.cost + reserve * 0.5) this.buildHall(gd, want.line);
+      if (want && !isPlayerRef(gd.leader) && gd.bank >= want.cost + reserve * 0.5) this.buildHall(gd, want.line);
       const saving = want ? want.cost : 0;
       if (gd.bank > reserve * 1.5 + saving) {
-        const needy = gd.members.map((m) => (m === 'player' ? null : this.sim.byId(m))).filter((a): a is AgentState => !!a);
+        const needy = gd.members.map((m) => (isPlayerRef(m) ? null : this.sim.byId(m))).filter((a): a is AgentState => !!a);
         if (needy.length) {
           needy.sort((a, b) => levelForXp(a.xp.combat) - levelForXp(b.xp.combat));
           const to = needy[0];
@@ -808,7 +809,7 @@ export class Guilds {
       if (!(Number.isFinite(gd.renown) && gd.renown >= 0)) gd.renown = 0;
       for (const k of ['questsDone', 'crowns', 'laurels', 'feudsWon', 'charters', 'chartersWon'] as const) if (gd[k] !== undefined && !(Number.isFinite(gd[k]) && (gd[k] as number) >= 0)) gd[k] = 0;
       gd.members = gd.members.filter((m) => {
-        if (seen.has(m) || (m !== 'player' && !this.sim.byId(m))) return false;
+        if (seen.has(m) || (!isPlayerRef(m) && !this.sim.byId(m))) return false;
         seen.add(m);
         return true;
       });
@@ -922,7 +923,7 @@ export class Guilds {
   }
 
   private playerJoin(gd: Guild) {
-    gd.members.push('player');
+    gd.members.push(refOf(this.g));
     this.reindex();
     this.g.system(`You joined <${gd.tag}> ${gd.name}.`);
     this.say(gd, this.mate(gd), GUILD_LINES.playerJoin, { name: this.g.p.name });
@@ -939,7 +940,7 @@ export class Guilds {
     this.g.p.gold -= PLAYER_FOUND_FEE;
     this.g.ledger('out', 'guild', PLAYER_FOUND_FEE);
     this.invite = null;
-    const gd = this.create('player', 'wayfarers', name, this.makeTag(name));
+    const gd = this.create(refOf(this.g), 'wayfarers', name, this.makeTag(name));
     this.g.system(`You founded <${gd.tag}> ${gd.name}. Adventurers may ask to join.`);
     if (!this.sim.isQuiet) this.g.say('', `${this.g.p.name} founded a new guild: <${gd.tag}> ${gd.name}.`, 'event', gd.color);
     this.g.emit('gold');
@@ -950,7 +951,7 @@ export class Guilds {
   leave() {
     const gd = this.playerGuild;
     if (!gd) return;
-    gd.members = gd.members.filter((m) => m !== 'player');
+    gd.members = gd.members.filter((m) => !isMe(this.g, m));
     this.g.system(`You left <${gd.tag}> ${gd.name}.`);
     this.prune();
     this.g.emit('guild');

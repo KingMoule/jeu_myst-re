@@ -4,6 +4,7 @@ import type { Game } from './game';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { avgPrice } from './market';
 import type { AgentState, GameState } from './state';
+import { refOf } from './actor';
 
 /**
  * Outpost 2's trade: Scorchwell Redoubt's Factor's Counter keeps its own price board (docs/design/outpost2.md). For a
@@ -265,7 +266,7 @@ export function factorSell(g: Game, good: string, qty: number, id = SCORCH_ID, w
   p.paid = (p.paid ?? 0) + got;
   if (me) {
     removeMat(g.p.inv, good, n);
-    g.credit('player', got, 'factor');
+    g.credit(refOf(g), got, 'factor');
     g.float(g.p.x, g.p.y - 0.9, `+${got}g`, '#ffcf6a');
     g.emit('inv');
     g.act('sell', good, n, 'factor');
