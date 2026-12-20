@@ -1037,7 +1037,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.151.2 Polish: aria-labels on the icon-only menubar buttons (touch never shows `title`); a full phone pass over every
   dialog with the `ui` view.
 - [ ] Polish: add the remaining station windows (contracts, forge, runestone, field, delve) to the phone shot set; ~~finger-size realm-table name links on touch~~ (v0.197.1: name rows are finger-high on touch); ~~a touch way to see the XP tooltip~~ (v0.177.0: the skills panel shows % to next level in plain view; tap shows tooltips); ~~XP per hour in the skill tooltip~~ (v0.197.1: recent XP per hour and time to the next level); ~~time left on Urgent orders in the Contract Board header~~ (v0.197.1: the header sums up urgent notices and their time left).
-- [x] vNEXT Polish: a tap on a skill row pins it to the health frame (tap again to unpin; session only, not saved).
+- [x] v0.199.1 Polish: a tap on a skill row pins it to the health frame (tap again to unpin; session only, not saved).
 - [ ] Polish: toasts move clear of bottom sheets on phones (they now sit over them).
 - [ ] Tooling: add the remaining station windows to the phone shot set (`scripts/shot.mjs`).
 - [ ] UI follow-ups (v0.185.0): a one-line hint on event names (world boss, rift and other banners), purpose hints on

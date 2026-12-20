@@ -3203,7 +3203,7 @@
 - The simhash moves on purpose: full a41ef37c684298803d2e4e03488acbbc4de79140, `--core` aae76c6ac2e9d0d1ad05f0b03d99e50e0e57f98e (before: 72292be38637f26a4bf3a11eab830d84737b4e0d / 18357dc44c8c5b97744c30944854edb337c8c7df).
 - Tests: tests/bounties.test.ts, tests/qa_q7_bounties.test.ts, tests/qa_q7_newcomer.test.ts. Open: follow-ups in the roadmap under Q7 and S3.
 
-## vNEXT — Polish: UI 2, pin a skill to the health frame (ui-ux-designer)
+## v0.199.1 — Polish: UI 2, pin a skill to the health frame (ui-ux-designer)
 - Serves owner priority 2 (the look and the interface). A click or tap on a skills-panel row pins that skill to the
   health frame's XP bar (a gold edge and a pin mark on the row, a short toast); tap it again to unpin and the frame
   follows the last skill trained. Session only, never saved. `hudSkill` / `togglePin` in `ui/skillrow.ts` + tests.
