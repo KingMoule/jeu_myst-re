@@ -1,7 +1,8 @@
 // Realm 2.0 R1.8 (docs/design/map2.md §6, §9): the explored mask, the world map's fog. One bit per generation chunk
 // (32 x 32 chunks of 64 x 64 tiles: 1,024 bits, 128 bytes), set as the character comes within EXPLORE_RADIUS tiles of
-// a chunk; saved with the character as base64 (`GameState.realm2.explored`, optional and realm-only: the solo game
-// never calls this). The dev harness keeps it in its memory-only save; the server persists it with the character.
+// a chunk; saved with the character as base64 (`realm2.explored` of their `PlayerWorld`, S3.3: the GameState's for the
+// first actor; optional and realm-only: the solo game never calls this). The dev harness keeps it in its memory-only
+// save; the server persists it with the character.
 // DOM-free and tiny (it rides in the solo bundle with game.ts, which calls it on chunked realms only).
 import type { GameState } from '../state';
 
@@ -14,7 +15,9 @@ export const EXPLORE_BYTES = (EXPLORE_CN * EXPLORE_CN) >> 3;
 export const EXPLORE_RADIUS = 48;
 
 /** The decoded mask of a state, kept with the base64 it came from (re-decoded if something else wrote the field). */
-const CACHE = new WeakMap<GameState, { b64: string | undefined; bits: Uint8Array }>();
+const CACHE = new WeakMap<Owner, { b64: string | undefined; bits: Uint8Array }>();
+/** Whatever holds a character's mask: a `PlayerWorld` (S3.3), or a whole GameState (the client's map, tests). */
+type Owner = Pick<GameState, 'realm2'>;
 
 export function decodeMask(b64: string | undefined): Uint8Array {
   const out = new Uint8Array(EXPLORE_BYTES);
@@ -35,7 +38,7 @@ export function encodeMask(bits: Uint8Array): string {
 }
 
 /** The character's explored mask (read only: change it through markExplored). */
-export function exploredMask(s: GameState): Uint8Array {
+export function exploredMask(s: Owner): Uint8Array {
   const b64 = s.realm2?.explored;
   const c = CACHE.get(s);
   if (c && c.b64 === b64) return c.bits;
@@ -57,7 +60,7 @@ export function exploredCount(bits: Uint8Array): number {
  * Mark the chunks within EXPLORE_RADIUS tiles of (x, y) as explored. Returns true when one was new (the field is then
  * written back). Cheap: at most four chunks are looked at, and nothing is written when nothing changed.
  */
-export function markExplored(s: GameState, x: number, y: number, radius = EXPLORE_RADIUS): boolean {
+export function markExplored(s: Owner, x: number, y: number, radius = EXPLORE_RADIUS): boolean {
   const bits = exploredMask(s);
   const max = EXPLORE_CN * EXPLORE_CHUNK;
   const c0 = Math.max(0, Math.floor((x - radius) / EXPLORE_CHUNK));

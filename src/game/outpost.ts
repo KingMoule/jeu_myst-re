@@ -5,6 +5,7 @@ import { MAT } from '../data/items';
 import { OUTPOST_DOING, OUTPOST_ID, OUTPOST_LINES, OUTPOST_LORE, OUTPOST_NAME, OUTPOST_SHORT, OUTPOST_TIP, SCORCH_ID, SCORCH_LORE, SCORCH_NAME, SCORCH_TIP } from '../data/outpost';
 import { ensurePorts, type PortSave } from './factor';
 import type { Game } from './game';
+import { mine, someMine } from './actor';
 import type { MarkerSpot } from './goalmarker';
 import { free } from './hunters';
 import { footingRest } from './works';
@@ -26,6 +27,10 @@ import { MAP_H, MAP_W, T, TOWN_X, TOWN_Y, type OutpostSite, type Spawner, soloMa
  *   home, rate-limited realm-wide. Offline, the realm's visits keep being counted coarsely.
  *
  * Saved (optional, repaired by migrate): `GameState.outpost`. The rest (stays, timers) is runtime.
+ * S3.3 (docs/design/server-s3.md "Build plan S3.3", the worked example of its patterns): `seen` and `found` are each
+ * player's (`mine(g).outpost`, P1); `tally` and `ports` stay the realm's (`g.s.outpost`, P2; solo the same object);
+ * `outpostTick` is a realm half (the throttle) then a per-player half (`g.eachPlayer`, P3); the caravans' road to
+ * Scorchwell asks whether any player found it (`outpostFoundByAny`, P4).
  */
 
 export interface OutpostSave {
@@ -62,7 +67,7 @@ export const COARSE_VISIT_EVERY = 300;
 
 const IDS = [OUTPOST_ID, SCORCH_ID];
 
-export function ensureOutpost(s: GameState): OutpostSave {
+export function ensureOutpost(s: Pick<GameState, 'outpost'>): OutpostSave {
   if (!s.outpost || typeof s.outpost !== 'object') s.outpost = { seen: [], found: [], tally: 0 };
   const o = s.outpost;
   const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && IDS.includes(x)))] : []);
@@ -70,14 +75,17 @@ export function ensureOutpost(s: GameState): OutpostSave {
   o.found = ids(o.found);
   if (!(Number.isFinite(o.tally) && o.tally >= 0)) o.tally = 0;
   o.tally = Math.floor(o.tally);
-  ensurePorts(s);
+  // the realm's ports: on the GameState (solo, the player's PlayerWorld is it); a second player's own world has none
+  if ('time' in s) ensurePorts(s as GameState);
   return o;
 }
 
 const site = (g: Game): OutpostSite | null => (g.delve ? null : g.world.outpost ?? null);
-/** Pinned on the player's map / walked into (Sallowmere unless another outpost id is given). */
-export const outpostSeen = (g: Game, id = OUTPOST_ID): boolean => !!g.s.outpost?.seen.includes(id);
-export const outpostFound = (g: Game, id = OUTPOST_ID): boolean => !!g.s.outpost?.found.includes(id);
+/** Pinned on the acting player's map / walked into by them (Sallowmere unless another outpost id is given). */
+export const outpostSeen = (g: Game, id = OUTPOST_ID): boolean => !!mine(g).outpost?.seen.includes(id);
+export const outpostFound = (g: Game, id = OUTPOST_ID): boolean => !!mine(g).outpost?.found.includes(id);
+/** Has any player in the game walked into this outpost (the realm's decisions: solo, the player's own flag)? */
+export const outpostFoundByAny = (g: Game, id = OUTPOST_ID): boolean => someMine(g, (w) => !!w.outpost?.found.includes(id));
 /** What each outpost says when first walked into, and where a fallen player wakes by it. */
 const WELCOME: Record<string, { name: string; lore: string; tip: string; wake: string }> = {
   [OUTPOST_ID]: { name: OUTPOST_NAME, lore: OUTPOST_LORE, tip: OUTPOST_TIP, wake: `the watchfire of ${OUTPOST_NAME}` },
@@ -239,22 +247,32 @@ export function roadRoute(gw: GameWorld, goal: number, plain?: ReadonlySet<numbe
 
 // ------------------------------------------------------------------ the player
 
-/** Per frame from Game.worldTick (throttled): pin each outpost when the player comes in sight, find it when they walk in. */
+/**
+ * Per frame from Game.worldTick (throttled): pin each outpost when a player comes in sight, find it when they walk in.
+ * The realm half (a realm phase: no player read) throttles, then each player looks for themselves (S3.3 pattern P3).
+ */
 export function outpostTick(g: Game, force = false) {
-  if (!site(g)) return;
+  // (solo: `site(g)`'s test, read off every player's runtime without acting as them)
+  if (!g.world.outpost || g.roster.every((a) => a.rt.delve)) return;
   const rt = outpostRuntime(g);
   if (!force && Math.abs(g.now - rt.check) < 0.25) return;
   rt.check = g.now;
+  g.eachPlayer(() => outpostLook(g));
+}
+
+/** The acting player looks about: pins what they see, finds what they walk into (their own `PlayerWorld`). */
+function outpostLook(g: Game) {
+  if (!site(g)) return;
   const p = g.p;
   for (const o of g.world.outposts) {
     const id = o.id;
     const [cx, cy] = outpostCentre(o);
     if (!outpostSeen(g, id) && dist(p.x, p.y, cx, cy) <= SEE_RANGE) {
-      ensureOutpost(g.s).seen.push(id);
+      ensureOutpost(mine(g)).seen.push(id);
       g.emit('outpost');
     }
     if (!outpostFound(g, id) && inside(g.world, o, p.x, p.y)) {
-      const save = ensureOutpost(g.s);
+      const save = ensureOutpost(mine(g));
       if (!save.seen.includes(id)) save.seen.push(id);
       save.found.push(id);
       const w = WELCOME[id];

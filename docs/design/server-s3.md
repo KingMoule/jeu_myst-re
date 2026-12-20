@@ -536,3 +536,83 @@ and the party gold cut per player, the "partymate within 14 tiles" eligibility, 
 -> S3.10; reactions naming the right player (`reactToPlayerElite`, `reactToPlayerDrop`, hunters' rescues) -> S3.11;
 the Stair (`allyKill`, `onDelveKill`, `victims`' and `posOf`'s delve branches, `quietGround`'s delve test) -> S3.12;
 the faucet check with 1, 2, 4 actors and the health steps' tuning -> S3.14.
+
+## Build plan S3.3: `PlayerWorld` part 1 (gameplay, 2026-12-20)
+**Decision: split by system.** **S3.3a (this branch)**: ruins (per player) and the moon's boon, outposts, explored,
+goals, lore, attune, sets, travel. **S3.3b (its own branch and PLAN)**: places. Why: places.ts (1,470 lines) mixes in one
+save and one runtime the player's finds, the realm's cairn stones, realm events with per-player halves (omens) and a
+realm monster woken by one player (Old Rootgrubber, with S3.2's first-kill follow-up); that is a kernel of its own,
+and the other eight systems are small. S3.3a's code is the kernel (done, committed); the swarm writes the tests.
+**Invariant (checked on the skeleton)**: solo play and the solo save are byte-identical: one actor, `mine === g.s`,
+every per-player half runs at its old place in the tick. No `state.ts` change, no `SAVE_VERSION` bump. Pins:
+`--core` 18357dc4..., full 72292be3... (both equal on the skeleton); `tests/s33-save.test.ts` pins the v1 fixture's
+bytes after load (bd9333c8) and after a scripted session over ruins, the moon, Sallowmere and a minute of play (305c8e98),
+both printed by main at v0.198.0 before any change.
+
+**§1 Shape** (actor.ts, done). `PlayerWorldKey = 'ruins' | 'outpost' | 'realm2'` (S3.3b adds `'places'`, S3.5 its keys);
+`PlayerWorld = Pick<GameState, PlayerWorldKey>`, every field optional. A key moves **whole**: the solo actor's `mine` is
+the GameState itself (its objects are the storage, so the save keeps its shape); a joiner gets `newPlayerWorld()` (`{}`,
+`addActor`'s default now; S3.6 passes the saved one); the keeper gets its own `{}` (a stray write lands there, never in
+the realm). Realm-wide fields that live inside a moved key (`ruins.by` and the days adventurers write in `ruins.d`,
+`outpost.tally`, `outpost.ports`) are always read and written on `g.s` (solo the same object); in a joiner's own object
+they are dead defaults (`tally: 0`). Helpers: `mine(g)` (the acting player's; a stray in a realm phase, like `refOf`),
+`someMine(g, test)` (any player in the game, read without acting: no stray), `Game.eachPlayer(fn)` (each player in join
+order as the acting one, from inside a realm phase, at the solo statement's place).
+**§2 The patterns** (worked example: outpost.ts + caravans.ts):
+- **P1 player field**: `g.s.<key>` / `ensureX(g.s)` in code acting for the player -> `mine(g).<key>` / `ensureX(mine(g))`;
+  `ensureX(s: Pick<GameState, '<key>'>)`.
+- **P2 realm field inside a moved key**: unchanged, on `g.s`.
+- **P3 split tick**: a per-frame system called from `worldTick` (a realm phase) keeps its realm half there (throttle,
+  announcement; the old `g.delve` gate becomes `g.roster.every((a) => a.rt.delve)`, the same value solo) and runs its
+  player half with `g.eachPlayer(() => half(g))`, whose `g.delve` gate is the acting player's.
+- **P4 realm reader of a player's flag**: `someMine(g, (w) => ...)` (solo: the player's flag).
+**§3 Per system (closed)**:
+| System | Moves behind the player | Stays realm | A joiner starts with | Done in |
+|---|---|---|---|---|
+| ruins | `ruins.d` (their searches), `dry`, `n`, `relics`, `moon` | `ruins.by`, the adventurers' days (ruinwalks.ts untouched), `moonSeen` (the moonrise line, once) | nothing searched, no boon | kernel: `ruinSearched`, `searchRuin`, `moonTick` P3, boon, `ringQuestTick` |
+| outposts | `outpost.seen`, `found` | `tally`, `ports` (factor.ts), the runtime | nothing seen | kernel: `outpostSeen/Found`, `outpostTick` P3, `outpostFoundByAny`; caravans `toScorch`/`quietScorch` P4 |
+| explored | `realm2.explored` | - | an empty mask (or their saved one) | kernel: `Game.exploreHere` per player; `markExplored`/`exploredMask` take a `PlayerWorld` |
+| goals | nothing: `goalsDone` is on `PlayerState`, `checkGoals` runs per actor in A2 (S3.1b) | the 2 s goal clock | no goals done | tests only. Goal checks on `g.s.homestead` / `g.s.works.mine` follow S3.5; on `placeFound` etc. S3.3b |
+| lore | nothing: `PlayerState.lore` | the lore runtime (adventurers' streams) | no lore | tests only. The shelf (`s.homestead.shelf` in `loreTuning`/`setComplete`) follows S3.5 |
+| attune | nothing: `PlayerState.attune`/`gattune`, runtime per actor (S3.1b) | - | no picks | tests only |
+| sets | nothing: powers from the actor's own equip, runtime per actor (S3.1b) | - | - | tests only |
+| travel | nothing: adventurers' trips only (S3.1b audit) | all | - | no change, no test |
+Ruin rule, decided: a player searches each ruin once per realm day; an adventurer's pick closes it only for the solo
+(first) actor, whose `d` is the realm's (today's rule); a joiner's never. Two players searching one ruin the same day
+roll the same find (pure roll of seed, site, day) with their own dry streak. Ledger `ruins` counts every search.
+**§4 Swarm (one wave, tests only; the code is in)**: W1.1 `tests/s33-ruins.test.ts` · W1.2 `tests/s33-explored.test.ts` ·
+W1.3 `tests/s33-player.test.ts` · W1.4 `tests/s33-outpost.test.ts` (its worked example stays) · W1.5
+`tests/s33-keeper.test.ts`. Each fills its file's `it.todo` lines (the scenario is the todo's text), setup as
+`tests/s33-outpost.test.ts`. A failing assertion that points at `src/` is a HANDBACK to the gameplay programmer with
+the assertion and its values: builders change no file under `src/`.
+**§5 Checks after the wave** (test-runner, `HM_TEST_WORKERS=2`, one vitest process, never the full suite, never
+`--changed`: game.ts changed): `npm run typecheck`; `npx vitest run tests/s33-save.test.ts tests/s33-outpost.test.ts
+tests/s33-ruins.test.ts tests/s33-explored.test.ts tests/s33-player.test.ts tests/s33-keeper.test.ts tests/actor.test.ts
+tests/s31b-tick.test.ts tests/qa_s31b.test.ts tests/qa_s31b_server.test.ts tests/s32-combat.test.ts tests/qa_s32.test.ts
+tests/s32-behaviors.test.ts tests/s32-elites.test.ts tests/s32-worldboss.test.ts tests/s32-rift.test.ts tests/outpost.test.ts tests/outpost2.test.ts tests/outpost2_trade.test.ts tests/outpost2_haulers.test.ts
+tests/qa_outpost2_walk.test.ts tests/ruins.test.ts tests/landmarks.test.ts tests/landmarks4.test.ts
+tests/questchap2.test.ts tests/questtext.test.ts tests/questroles.test.ts tests/caravans.test.ts tests/caravans2.test.ts
+tests/caravans3.test.ts tests/caravans4.test.ts tests/realm2map.test.ts tests/server-realm.test.ts
+tests/server-realmops.test.ts tests/goalmarker.test.ts tests/domfree.test.ts`; then `npx vitest run
+tests/realm2places.test.ts -t "through the harness"`; both pins (`npx vite-node scripts/simhash.ts --core --expect
+18357dc44c8c5b97744c30944854edb337c8c7df`, `npx vite-node scripts/simhash.ts --expect
+72292be38637f26a4bf3a11eab830d84737b4e0d`); `npm run build`. Measured on the skeleton: all green, both pins equal.
+**QA attacks**: two and three actors: the same ruin, the same day, in every order, with and without an adventurer's pick
+first; the full moon with players in and out of rings and one below the Stair; Sallowmere and Scorchwell found by the
+second actor only (caravans' road, respawn point, the goal); a joiner with a saved `PlayerWorld` (found, searched,
+explored); a keeper + players for 10 min of realm time with `g.onStray` filtered to ruins/outpost/explored frames (0);
+the solo save: the fixture test plus an old save of each shape (`ruins`, `outpost` absent / present / damaged) loaded
+and saved without new keys; `addActor`'s new default (a fresh world) against every S3.1b/S3.2 test that adds a player.
+**§6 Left for later (named)**: **S3.3b** places: `'places'` joins the key; per player `found`, `seen`, `d` (cairn, hive,
+shrine, forge, harp, lantern days), `n`, `ss`, `om`; realm `stones`; `PlacesRuntime` split: realm (`r`, `check`, `boar`
++ new `boarBy` (the waker's ref), visits, chat, `done`, `coarse`, `omenLog`, `omenCheck`, new `omenKeys` site -> key,
+seeded from every actor's saved `om`) and per actor (`WeakMap<Actor>`: `warnAt`, `nextOmenNote`, `omens`); `placesTick`
+P3 (seen pins and the boar's sleep by its waker per player; omens: a new threat near a place starts each player's omen,
+then the realm half once: log, the adventurer's deed and line; passing and expiry per player); `onPlaceFoeDeath` per
+payee marks each payee's own first kill (closes S3.2 §8's follow-up); other readers: `quests.ts` journal (P1),
+`homestead.ts trophyEarned` (takes the character's world with S3.5), `save.ts` migrations untouched. **S3.5**:
+`homestead`, `works.mine` and the goals and lore shelf reading them. **S3.6**: the player document carries the
+`PlayerWorld` (repaired by the `ensureX` of each present key at join); the realm document keeps only the realm halves
+(`ruins.by` and adventurers' days, `outpost.tally`/`ports`, `places.stones`); `swapPlayer`'s `g.s.realm2` swap goes:
+each actor brings its own `mine`. **Unassigned**: `intros` (UI-only, client-side: likely never needs moving; S3.13a
+decides).

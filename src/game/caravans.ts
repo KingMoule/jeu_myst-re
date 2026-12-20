@@ -9,7 +9,7 @@ import { factorConsign, factorGlut, factorRestock, factorShortage } from './fact
 import { MARKET_TAX, avgPrice, bestAsk, placeOrder, type Settlement } from './market';
 import { makeItem, rollRarity, tierForIlvl } from './loot';
 import { free } from './hunters';
-import { outpostFound, outpostRoute, roadRoute } from './outpost';
+import { outpostFound, outpostFoundByAny, outpostRoute, roadRoute } from './outpost';
 import { postAftermath } from './aftermath';
 import { isPlayerRef, refOf } from './actor';
 import type { Game, Monster } from './game';
@@ -239,9 +239,10 @@ export function nextCaravan(g: Game): { zone: number; at: number; stockade: bool
 export const toStockade = (w: GameWorld, slot: number): boolean => slotZone(slot) === 2 && !!stockadeRoute(w);
 
 /** Caravans 4: the Ashen Reach's turn runs the road to Scorchwell Redoubt, once the player has found it. */
-export const toScorch = (g: Game, slot: number): boolean => slotZone(slot) === 3 && !!scorchRoute(g.world) && outpostFound(g, SCORCH_ID);
+// (S3.3 P4: the realm's wagons take the road once any player has found Scorchwell; solo, the player)
+export const toScorch = (g: Game, slot: number): boolean => slotZone(slot) === 3 && !!scorchRoute(g.world) && outpostFoundByAny(g, SCORCH_ID);
 /** Caravans 4: a Reach turn the player has not opened yet (the redoubt unfound): the factor's own convoy restocks him. */
-const quietScorch = (g: Game, slot: number): boolean => slotZone(slot) === 3 && !!scorchRoute(g.world) && !outpostFound(g, SCORCH_ID);
+const quietScorch = (g: Game, slot: number): boolean => slotZone(slot) === 3 && !!scorchRoute(g.world) && !outpostFoundByAny(g, SCORCH_ID);
 
 /** Where a caravan is bound, for the chat and its tag. */
 export const caravanDest = (cv: Caravan): string => (cv.dest === 'stockade' ? OUTPOST_NAME : cv.dest === 'scorchwell' ? SCORCH_NAME : ZONES[cv.zone].name);

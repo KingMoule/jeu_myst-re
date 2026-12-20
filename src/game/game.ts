@@ -16,7 +16,7 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
-import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
+import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
 import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
@@ -651,10 +651,10 @@ export class Game {
 
   /**
    * A second (third...) player joins this Game: a new actor with fresh runtime fields and its stats computed. From
-   * the next `update` it ticks in every per-actor phase, after the players before it. `mine` defaults to the
-   * GameState (solo-map tests); the server passes the character's own `PlayerWorld`.
+   * the next `update` it ticks in every per-actor phase, after the players before it. `mine` (S3.3) is the
+   * character's own `PlayerWorld`: a fresh one (nothing found or searched) unless the server passes their saved one.
    */
-  addActor(id: string, ref: Ref, ch: PlayerState, mine: PlayerWorld = this.s): Actor {
+  addActor(id: string, ref: Ref, ch: PlayerState, mine: PlayerWorld = newPlayerWorld()): Actor {
     if (this.players.has(id) || id === KEEPER_ID) throw new Error(`actor ${id} is already in the game`);
     if (this.byRef.has(ref) || !isPlayerRef(ref)) throw new Error(`ref ${ref} is taken or not a player's`);
     const a = makeActor(id, ref, ch, mine);
@@ -683,7 +683,7 @@ export class Game {
    */
   useKeeper(ch: PlayerState): Actor {
     if (this.keeper) throw new Error('the game already has a keeper');
-    const k = (this.keeper = makeActor(KEEPER_ID, KEEPER_REF, ch, this.s));
+    const k = (this.keeper = makeActor(KEEPER_ID, KEEPER_REF, ch, newPlayerWorld()));
     const s0 = this.strayP;
     this.withActor(k, () => this.recalc());
     this.strayP = s0; // (its own stats, read on purpose)
@@ -696,6 +696,16 @@ export class Game {
       if (a === this.actor) fn.call(this, dt);
       else this.withActor(a, () => fn.call(this, dt));
     }
+  }
+
+  /**
+   * S3.3: run `fn` once for every player in join order, each as the acting one: a system's per-player half called
+   * from inside a realm phase, at the very place its solo statement ran (the solo order is unchanged). Outside a realm
+   * phase too (tests, ops). The keeper is never one of them.
+   */
+  eachPlayer(fn: (this: Game) => void) {
+    const list = this.roster;
+    for (let i = 0; i < list.length; i++) this.withActor(list[i], () => fn.call(this));
   }
 
   /** A realm phase of `update`: as the keeper when there is one, else as the acting (primary) actor. */
@@ -2069,8 +2079,8 @@ export class Game {
       moonTick(this, this.wallClock());
       placesTick(this);
       this.world.guide?.update(this.p.x, this.p.y, now);
-      // R1.8: the world map's fog lifts where the character walks (the explored mask, saved with them)
-      if (!this.delve) markExplored(this.s, this.p.x, this.p.y);
+      // R1.8: the world map's fog lifts where each character walks (the explored mask, saved with them; S3.3: theirs)
+      this.eachPlayer(this.exploreHere);
       return;
     }
     this.sim.update(dt);
@@ -2085,6 +2095,11 @@ export class Game {
     outpostTick(this);
     delveSimTick(this, dt);
     this.history.tick();
+  }
+
+  /** S3.3 (per player, from `worldTick`): the acting character's explored mask, in their own `PlayerWorld`. */
+  private exploreHere() {
+    if (!this.delve) markExplored(this.actor.mine, this.p.x, this.p.y);
   }
 
   /**
