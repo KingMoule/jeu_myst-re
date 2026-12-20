@@ -360,7 +360,7 @@ Decisions:
 - **Kinds**: T2 `toad` for `mud_gulper`, T3 `imp` for `kindlehound` (unreleased, so no ID rule applies).
 - **Save**: `GameState.bounties` is optional and `ensureBounties` fills it: old saves need no migration.
 - **Simhash** (recorded here): main v0.197.0 full 72292be3 / `--core` 18357dc4; with Q7 full
-  b286770c6850651d963f58a42ece189f3db19339, `--core` 26a47b7c32e9278a6b5351f5a6c91443002d9b60. Core moves too: the
+  a41ef37c684298803d2e4e03488acbbc4de79140, `--core` aae76c6ac2e9d0d1ad05f0b03d99e50e0e57f98e. Core moves too: the
   save gains `bounties` (claims), adventurers are paid (their market play shifts: 941 -> 1001 orders), and the live
   pull changes two minutes of task choices.
 - **DIAG** (24 h + 20 min): bounty 9.8 k of 2.55 M gold in (0.38%, under §6's 3%); total in 2.55 M vs main 2.54 M.

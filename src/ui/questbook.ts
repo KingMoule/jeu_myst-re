@@ -26,7 +26,7 @@ import { keepsakeEarned, mountedTrophies } from '../game/homestead';
 import { PITY_CAP, chaseOdds, chestSpec, pityBonus } from '../game/questrewards';
 import { currentGoal } from '../game/goalmarker';
 import { liveNotices } from '../game/questboard';
-import { BOUNTY_BAND, BOUNTY_SHARE } from '../data/questboard';
+import { BOUNTY_BAND, BOUNTY_SHARE, articleFor } from '../data/questboard';
 import { ELITE_MOD } from '../data/elites';
 import { MONSTER } from '../data/monsters';
 
@@ -303,9 +303,10 @@ export function noticeCards(g: Game) {
   return liveNotices(g).map(({ bounty: b, claim: c }) => {
     const mod = ELITE_MOD[b.mod];
     const shareLeft = c ? Math.max(0, c.at + BOUNTY_SHARE - g.now) : 0;
+    const modLabel = mod.label.toLowerCase();
     return {
       title: `Wanted: ${b.name}`,
-      what: `A ${mod.label.toLowerCase()} ${MONSTER[b.kind]?.name.toLowerCase() ?? 'beast'} in ${ZONES[BOUNTY_BAND[b.band].zone].name} (level ${b.level}). ${mod.desc}`,
+      what: `${articleFor(modLabel) === 'an' ? 'An' : 'A'} ${modLabel} ${MONSTER[b.kind]?.name.toLowerCase() ?? 'beast'} in ${ZONES[BOUNTY_BAND[b.band].zone].name} (level ${b.level}). ${mod.desc}`,
       pay: `${b.gold}g and a rare-or-better spoil; a second spoil if you take it without dying. Anyone who struck it in the last ${Math.round(BOUNTY_SHARE / 60)} minutes before it falls gets a share.`,
       endsIn: Math.max(0, b.endsAt - g.now),
       claimedBy: c ? (c.by === g.p.name ? 'you' : c.by) : null,

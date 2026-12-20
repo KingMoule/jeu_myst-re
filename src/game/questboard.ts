@@ -359,7 +359,7 @@ export function bountyCoarse(g: Game) {
   if (s.done < cur - COARSE_MAX) s.done = cur - COARSE_MAX;
   // a slot is hunted once a quarter of it has passed (the live target walks the whole slot)
   const ready = Math.floor((g.now - BOUNTY_SLOT / 4) / BOUNTY_SLOT);
-  for (let slot = s.done + 1; slot <= ready; slot++) {
+  for (let slot = Math.max(1, s.done + 1); slot <= ready; slot++) {
     s.done = slot;
     for (let i = 0; i < BOUNTY_BANDS.length; i++) coarseHunt(g, bountyFor(g.s.seed, slot, i), i);
   }

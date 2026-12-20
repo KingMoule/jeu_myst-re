@@ -66,5 +66,7 @@ export const BOUNTY_CLAIM_LINES = [
 export const BOUNTY_SHARE_LINES = ['{who} got the last hit on {mob}, but I was there. share is fair', 'nice one {who}. {mob} had it coming'];
 /** The event line every listener sees. */
 export const BOUNTY_EVENT = '{who} claimed the bounty on {mob} in {zone}.';
-/** The notice line when a new bounty is posted. */
-export const BOUNTY_POSTED = 'A new bounty is posted: {mob}, a {mod} {kind} in {zone}.';
+/** The notice line when a new bounty is posted (no article before {mod}: it may start with a vowel sound). */
+export const BOUNTY_POSTED = 'A new bounty is posted: {mob} ({mod} {kind}) in {zone}.';
+/** "a" or "an" for the word that follows (same rule as the merchants' calling lines). */
+export const articleFor = (word: string) => (/^[aeiou]/i.test(word) ? 'an' : 'a');
