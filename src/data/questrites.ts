@@ -325,3 +325,10 @@ export function riddleNudges(site: RiddleSite, itemIdx: number, part: DayPart, n
     `${names.item} to ${names.place} at ${part}.`,
   ];
 }
+
+/** Said by an adventurer the moment they answer the week's riddle (never the answer itself). */
+export const RIDDLE_SOLVE_LINES: string[] = [
+  "worked out the board's riddle this week. took me three readings and a long walk",
+  'the week\'s riddle is answered. I will not say where, that would spoil it',
+  'solved it! the board\'s riddle. every word in that clue was true',
+];

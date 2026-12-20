@@ -11,9 +11,9 @@
 // - Phone: the book is a bottom sheet; cards are folded (title, current step, Pin or Claim) and unfold on a tap to show
 //   the clue and the rest. Buttons are 44 px there.
 import type { Game } from '../game/game';
-import { bookOpen, newOffers, offer, questbookLists, questHud, questView, welcomeDue, type QuestView } from '../game/quests';
+import { bookOpen, defOf, newOffers, offer, questbookLists, questHud, questView, welcomeDue, type QuestView } from '../game/quests';
 import { act } from '../game/ops';
-import { NUDGE_AT, QUEST, QUEST_WELCOME, type QuestDef, type Reward, type SysIcon } from '../data/quests';
+import { NUDGE_AT, QUEST_WELCOME, type QuestDef, type Reward, type SysIcon } from '../data/quests';
 import { PLACE } from '../data/places';
 import { ZONES } from '../data/monsters';
 import { SKILL_BY_ID } from '../data/skills';
@@ -149,7 +149,7 @@ function keepsakeList(g: Game): { name: string; icon: string; hung: boolean; wal
 const roleText = (text: string, who: string | undefined) => text.replace(/\{(\w+)\}/g, (_, k: string) => who ?? `a ${k}`);
 
 export function questCard(g: Game, v: QuestView): QuestCard {
-  const def = QUEST[v.id];
+  const def = defOf(g, v.id)!;
   const run = g.p.quests?.a[v.id];
   const cur = v.steps.findIndex((s) => s.state === 'current');
   const c: QuestCard = {
@@ -582,7 +582,7 @@ export class Questbook {
           break;
         }
         case 'abandon':
-          if (questOp(g, 'questAbandon', id) === true) this.host.toast(`Set aside: ${QUEST[id]?.title ?? ''}. Your progress is kept.`, '#cfc0a0');
+          if (questOp(g, 'questAbandon', id) === true) this.host.toast(`Set aside: ${defOf(g, id)?.title ?? ''}. Your progress is kept.`, '#cfc0a0');
           break;
         case 'pin': {
           const was = g.p.quests?.pin === id;
@@ -617,7 +617,7 @@ export class Questbook {
 
   /** Feedback on every quest event: a toast, and the HUD line flashes when the quest is on it. */
   private feedback(kind: string, id: string) {
-    const def = QUEST[id];
+    const def = defOf(this.g, id);
     if (!def) return;
     const g = this.g;
     this.dirty = true;
