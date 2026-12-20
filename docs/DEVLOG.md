@@ -3152,7 +3152,7 @@
 - Tests: tests/s31b-tick.test.ts, tests/qa_s31b.test.ts, tests/qa_s31b_server.test.ts. No SAVE_VERSION change; solo play unchanged.
 - Left: `'player'` literals in game.ts combat (20, S3.2), caravans (2, S3.4), realm/wire.ts (1, S3.7). Follow-ups are in the roadmap under S3.1b, S3.4, S3.6, S3.11, S3.12 and S3.14.
 
-## vNEXT — Polish: UI 1, six small interface fixes (ui-ux-designer)
+## v0.197.1 — Polish: UI 1, six small interface fixes (ui-ux-designer)
 - Plan and review by ui-ux-designer; built by a swarm of three Sonnet builders and two Haiku clerks; shot-checker and the
   designer's own eyes as the gate.
 - Contract Board: a notice you can fill now gets a primary Deliver button, a notice with under 5 minutes left shows its
