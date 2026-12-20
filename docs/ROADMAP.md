@@ -18,8 +18,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] Q2 questbook UI (ui-ux-designer) — v0.191.0: `ui/questbook.ts` (J / menu entry, tabs Active/Available/Done/
     Journal, cards with found line, zones, clue, hints, glosses, steps ahead as icons, countdowns, Claim), welcome
     page, "!" badge, riddle card, toasts on every quest event, "Quest:" HUD line + one marker (`markerSpec`), moon on
-    the dial's hover, phone bottom sheet with folded cards. Quest ops in S2.3's OPS table. Follow-up: 'zone'
-    marks show no marker yet.
+    the dial's hover, phone bottom sheet with folded cards. Quest ops in S2.3's OPS table. 'zone' marks got a marker in v0.195.1.
   - [x] Q3 chapter 1 text (narrative-designer) — v0.190.1: C4, R1, R2, C1 final text (found line, zones, glosses, clues,
     nudges, miss lines, journal); fairness lint tests/questtext.test.ts; steps waiting on Q1b/Q4 hooks carry `hook` flags.
   - [x] Q4 the Sunk Chest (world-builder) — v0.192.1: `HIDDEN` things (data/places.ts), not places: the chest lies at the

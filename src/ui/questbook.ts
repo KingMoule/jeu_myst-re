@@ -225,7 +225,7 @@ export interface HudArea {
  */
 export function hudArea(g: Game, id: string): HudArea | undefined {
   const run = g.p.quests?.a[id];
-  const def = QUEST[id];
+  const def = defOf(g, id);
   if (!run || run.x || !def || run.s >= def.steps.length) return undefined;
   const st = def.steps[run.s];
   if (st.role && run.who && run.who !== STAND_IN && roleNeed(g.s, id)) return { icon: '📜', text: 'Their notice is on the Contract Board', here: false };

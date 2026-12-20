@@ -3104,3 +3104,11 @@
 - simhash moved on purpose (full 427096c5, core 49c3f560); diag: bounty gold ~0.4% of gold in.
 - Tests: tests/notices.test.ts (6), tests/bounties.test.ts (6). QA gates PASS on both (one fix: a null first-solver entry).
 
+## v0.195.1 — Polish: quest 'zone' marks and the reserved Need (ui-ux-designer)
+- Polish (UI): a step marked only by its land now has a marker: `{ zone }` targets in goalmarker.ts aim ~4 tiles inside
+  the nearest edge of the land (coarse grid), an edge arrow "The Mirefen · 39m" (no ground ring), quiet once inside.
+  The HUD quest line gets an area chip: "Head to the Mirefen" outside, "Somewhere here, in the Mirefen" inside.
+- While an adventurer holds a quest role, the marker points at the Contract Board ("Their notice is on the Contract
+  Board"); the reserved Need sorts first there, gold-edged, "Kept for you: <quest>", "waits for you" instead of expiry.
+- Shots read in 3D, classic 2D and phone, no page errors. Tests: tests/zonemark.test.ts (6).
+
