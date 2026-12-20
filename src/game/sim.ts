@@ -9,6 +9,7 @@ import { bindIds, dist } from '../core/util';
 import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone } from '../data/chatbank';
+import { bountyCall, bountyCoarse } from './questboard';
 import { ChatDirector, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE } from './chatdirector';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
@@ -1793,6 +1794,8 @@ export class Sim {
       a.task = { kind: 'rift', until: R.closesAt };
       return;
     }
+    // a notice's target: after the realm's events, a small bounded share of the band (questboard.ts)
+    if (bountyCall(g, a)) return;
     const food = FOODS.reduce((s, f) => s + (a.bag[f] ?? 0), 0);
     const sellable = this.bagCount(a) - food;
     if (sellable > 45 || (this.r.chance(0.25) && sellable > 12) || ((p === 'grinder' || p === 'hunter') && food < 3 && a.gold > 60)) {
@@ -2985,6 +2988,7 @@ export class Sim {
       }
       if (now >= g.s.rift.opensAt) this.coarseRift();
       worldBossCoarse(g);
+      bountyCoarse(g);
       caravanCoarse(g);
       raidCoarse(g);
       campCoarse(g, step);

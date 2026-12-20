@@ -3192,3 +3192,13 @@
 - Open: east and west faces of terrain blocks render near-black by day (fill light vs sun, needs a live look); the dungeon
   portal ring is a smooth ellipse (snap to the pixel grid); borders could read diagonal neighbours; `ICE.crackAmt` 0.3 -> 0.45
   if cracks read too faint.
+
+## v0.199.0 — Q7: bounties and adventurer competition (gameplay-programmer)
+- First built in a cloud session; reworked by gameplay-programmer after CI refused the first version; QA gate by qa-tester, two fixes applied by two Sonnet builders.
+- Notices post an affixed elite target per band every half-day (`src/game/questboard.ts`, `src/data/questboard.ts`); a Notices tab in the Questbook (`src/ui/questbook.ts`); chat causes for posts and claims (`chatdirector.ts`).
+- Adventurers compete within a bounded share (`bountyRoom`: at most 1 in 8 of a band's online adventurers and at most 3, live and offline; none under 8 online), after the realm's other calls, never taking an agent on a rescue, escort, haul or camp job.
+- Offline claims use their own slot rng (`sim.r` untouched), only after a quarter of a slot has passed, and never slot 0 (a new realm's first notices wait for the player).
+- Pay: 22 x the band's top level, about 10% under the same elite's drop value; bounty gold is 0.38% of gold in over 24 h (diag).
+- The first version failed four long-run tests in CI (economy, outpost2_haulers, qa-recent2, qa20): its offline hunt drew from `sim.r` and its live pull had no cap. Saves: `bounties?` is optional and filled by `ensureBounties`, no migration.
+- The simhash moves on purpose: full a41ef37c684298803d2e4e03488acbbc4de79140, `--core` aae76c6ac2e9d0d1ad05f0b03d99e50e0e57f98e (before: 72292be38637f26a4bf3a11eab830d84737b4e0d / 18357dc44c8c5b97744c30944854edb337c8c7df).
+- Tests: tests/bounties.test.ts, tests/qa_q7_bounties.test.ts, tests/qa_q7_newcomer.test.ts. Open: follow-ups in the roadmap under Q7 and S3.

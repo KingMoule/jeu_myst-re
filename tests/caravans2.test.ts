@@ -282,7 +282,7 @@ describe('Caravans 2: the player\'s share', () => {
     expect(activeCaravan(h)).toBeNull();
     expect(playerShare(cv2)).toBeLessThan(MIN_SHARE);
     expect(h.p.gold).toBe(gold0);
-    expect(h.chat.some((m) => /pays you/.test(m.text))).toBe(false);
+    expect(h.chat.some((m) => /caravan master pays you/.test(m.text))).toBe(false);
   });
 
   it('guards show what they are doing; the banner data follows the trip', () => {

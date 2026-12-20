@@ -25,12 +25,17 @@ import { UNIQUE } from '../data/uniques';
 import { keepsakeEarned, mountedTrophies } from '../game/homestead';
 import { PITY_CAP, chaseOdds, chestSpec, pityBonus } from '../game/questrewards';
 import { currentGoal } from '../game/goalmarker';
+import { liveNotices } from '../game/questboard';
+import { BOUNTY_BAND, BOUNTY_SHARE, articleFor } from '../data/questboard';
+import { ELITE_MOD } from '../data/elites';
+import { MONSTER } from '../data/monsters';
 
-export type BookTab = 'active' | 'available' | 'done' | 'journal';
+export type BookTab = 'active' | 'available' | 'done' | 'notices' | 'journal';
 export const BOOK_TABS: readonly [BookTab, string][] = [
   ['active', 'Active'],
   ['available', 'Available'],
   ['done', 'Done'],
+  ['notices', 'Notices'],
   ['journal', 'Journal'],
 ];
 /** The book's colour (the runner's chat lines use the same). */
@@ -289,7 +294,37 @@ export function questbookModel(g: Game) {
       places: (q?.j ?? []).map((id) => PLACE[id]?.name).filter((x): x is string => !!x),
     },
     hud: hudQuest(g),
+    notices: noticeCards(g),
   };
+}
+
+/** Quests Q7: the board's live bounties (one per band, this realm half-day), with their claim if any. */
+export function noticeCards(g: Game) {
+  return liveNotices(g).map(({ bounty: b, claim: c }) => {
+    const mod = ELITE_MOD[b.mod];
+    const shareLeft = c ? Math.max(0, c.at + BOUNTY_SHARE - g.now) : 0;
+    const modLabel = mod.label.toLowerCase();
+    return {
+      title: `Wanted: ${b.name}`,
+      what: `${articleFor(modLabel) === 'an' ? 'An' : 'A'} ${modLabel} ${MONSTER[b.kind]?.name.toLowerCase() ?? 'beast'} in ${ZONES[BOUNTY_BAND[b.band].zone].name} (level ${b.level}). ${mod.desc}`,
+      pay: `${b.gold}g and a rare-or-better spoil; a second spoil if you take it without dying. Anyone who struck it in the last ${Math.round(BOUNTY_SHARE / 60)} minutes before it falls gets a share.`,
+      endsIn: Math.max(0, b.endsAt - g.now),
+      claimedBy: c ? (c.by === g.p.name ? 'you' : c.by) : null,
+      paid: c?.paid ?? 0,
+      line: c?.line ?? null,
+      shareLeft,
+    };
+  });
+}
+export type NoticeCard = ReturnType<typeof noticeCards>[number];
+
+const hm = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : `${Math.max(1, Math.round(s / 60))}m`);
+
+export function noticeHtml(n: NoticeCard): string {
+  const status = n.claimedBy
+    ? `<div class="q-step done">Claimed by ${esc(n.claimedBy)}${n.paid ? ` · you were paid ${n.paid}g` : ''}${n.shareLeft > 0 ? ` · share window ${hm(n.shareLeft)}` : ''}</div>${n.line ? `<div class="dim fs-xs">"${esc(n.line)}"</div>` : ''}`
+    : `<div class="q-step">Open · leaves the board in ${hm(n.endsIn)}</div>`;
+  return `<div class="q-card notice${n.claimedBy ? ' claimed' : ''}"><div class="q-title">${esc(n.title)}</div><div class="q-clue">${esc(n.what)}</div><div class="dim fs-xs">${esc(n.pay)}</div>${status}</div>`;
 }
 export type QuestbookModel = ReturnType<typeof questbookModel>;
 
@@ -390,6 +425,7 @@ const EMPTY: Record<BookTab, string> = {
   active: 'No quest taken yet. Pick one from Available.',
   available: 'Clues and errands turn up here as you explore.',
   done: 'Finished quests are kept here.',
+  notices: 'No notices are posted right now.',
   journal: 'Your journal fills as you finish quests and read the places you find.',
 };
 
@@ -444,8 +480,8 @@ export function bookHtml(m: QuestbookModel, tab: BookTab, isFolded: (id: string)
     const dot = t === 'available' && m.available.some((c) => c.fresh) ? '<span class="q-dot" aria-label="new">!</span>' : t === 'active' && m.active.some((c) => c.status === 'ready') ? '<span class="q-dot ok" aria-label="reward waiting">✔</span>' : '';
     return `<button role="tab" aria-selected="${tab === t}" data-qt="${t}" class="${tab === t ? 'on' : ''}">${label}${n ? ` <span class="q-cnt">${n}</span>` : ''}${dot}</button>`;
   }).join('');
-  const list = tab === 'journal' ? null : m[tab];
-  const body = list ? (list.length ? list.map((c) => cardHtml(c, isFolded(c.id))).join('') : `<div class="q-empty dim">${EMPTY[tab]}</div>`) : journalHtml(m);
+  const list = tab === 'journal' || tab === 'notices' ? null : m[tab];
+  const body = tab === 'notices' ? (m.notices.length ? m.notices.map(noticeHtml).join('') : `<div class="q-empty dim">${EMPTY.notices}</div>`) : list ? (list.length ? list.map((c) => cardHtml(c, isFolded(c.id))).join('') : `<div class="q-empty dim">${EMPTY[tab]}</div>`) : journalHtml(m);
   const tally = bookTally(m.active);
   const sub = tally ? `<span class="sub">${tally}</span>` : '';
   return `<h2 class="title">${BOOK_ICON} Questbook${sub}${close}</h2><div class="q-tabs" role="tablist">${tabs}</div><div class="q-body">${body}</div>`;
@@ -539,7 +575,7 @@ export class Questbook {
     if (m.active.some((c) => c.status === 'ready')) return 'active';
     if (m.available.some((c) => c.fresh) && !m.active.some((c) => c.status === 'active')) return 'available';
     // the last tab, unless it is empty: then the first that is not
-    const n: Record<BookTab, number> = { active: m.active.length, available: m.available.length, done: m.done.length, journal: 1 };
+    const n: Record<BookTab, number> = { active: m.active.length, available: m.available.length, done: m.done.length, notices: m.notices.length, journal: 1 };
     if (n[this.tab]) return this.tab;
     return (['active', 'available', 'done'] as const).find((t) => n[t]) ?? 'active';
   }

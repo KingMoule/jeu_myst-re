@@ -331,6 +331,40 @@ Later chapters add 2-3 quests per stage, at most one chain per stage per release
 - branching dialogue;
 - sharing quest progress between players (S3).
 
+## Q7 rework (2026-12-20, gameplay-programmer)
+The branch passed QA but failed 4 tests of the full suite. Mechanisms, measured:
+- **qa20** (a rescuer's task is `bounty` while the player is below): the rescue ended (the player went down the
+  stair), the freed rescuer chose a task, and `bountyCall` sat second in `chooseTask` with no cap: the only online
+  adventurer of the band answered within 2 s (keenness 0.35 per choice).
+- **qa-recent2** (no escorts after the catch-up), **outpost2_haulers** (+141 g against a bound of 0), **economy**
+  (`rift_ember` never traded in 30 days): no live pull at all in these runs. `bountyCoarse` drew its dice from the
+  realm's stream (`sim.r`: one chance per online adventurer of each band, per slot), and `bountySlot` clamps
+  negative times to slot 0, so even a 30-minute catch-up of a new realm "hunted" slot 0. Every catch-up therefore ran a
+  different realm afterwards (seed 4242: a world boss holding 14 adventurers while the caravan rolled; at the haulers'
+  seed a monster-gold pickup and different repairs).
+- Also found: two kinds had no spawner (`mud_gulper`, `kindlehound`), so a third of T2/T3 notices had no live target.
+
+Decisions:
+- **Order**: the pull comes after the realm's events in `chooseTask` (world boss, caravan, raid, camp, gathering,
+  ruin walk, rift). A notice is a fight choice, never an override.
+- **Cap** (`bountyRoom`): a band's hunt holds at most one in eight of its online adventurers (Combat 8+), and at
+  most 3, live (hunters at once, counted each second) and offline (the slot's party). A band under 8 online is never
+  pulled. Measured live (seed 4242, 61 online, targets kept alive for an hour): 2.5 hunters on average (4%), at most 5.
+- **No poaching**: never an adventurer whose task still carries a job mark (rescue, escort, haul, camp, role), nor
+  one whose hunt just ran out (it goes back to its own life for at least one choice). Offline the same rule.
+- **Offline dice**: the coarse hunt uses the slot's own rng (`slotRng`); `sim.r` is untouched. A slot is hunted
+  once a quarter of it has passed, computed without the clamp.
+- **Pay (§8 holds)**: 22 x the band's top level (308 / 616 / 968 g), about 10% under the fair value of the same
+  elite's own drop at that level for every kind (coin x3 + mats x2 + its two pieces: 381-1268 g, `itemValue`); a
+  sharer gets half. The rare-floor roll and the clean-kill roll stay (the arpg must-have). Tested.
+- **Kinds**: T2 `toad` for `mud_gulper`, T3 `imp` for `kindlehound` (unreleased, so no ID rule applies).
+- **Save**: `GameState.bounties` is optional and `ensureBounties` fills it: old saves need no migration.
+- **Simhash** (recorded here): main v0.197.0 full 72292be3 / `--core` 18357dc4; with Q7 full
+  a41ef37c684298803d2e4e03488acbbc4de79140, `--core` aae76c6ac2e9d0d1ad05f0b03d99e50e0e57f98e. Core moves too: the
+  save gains `bounties` (claims), adventurers are paid (their market play shifts: 941 -> 1001 orders), and the live
+  pull changes two minutes of task choices.
+- **DIAG** (24 h + 20 min): bounty 9.8 k of 2.55 M gold in (0.38%, under §6's 3%); total in 2.55 M vs main 2.54 M.
+
 ## Critics
 Greenlight panel (2026-12-19): all four critics voted REWORK.
 

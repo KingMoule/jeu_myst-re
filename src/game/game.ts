@@ -37,6 +37,7 @@ import { isSpecial, itemColor, itemRarityName, powerDamageMul, powerDamageTakenM
 import { REALM2_ELITE_CHANCE, eliteAbsorb, eliteOnHit, eliteTick, maybeElite, onEliteDeath, type EliteInfo } from './elites';
 import { makeRegional } from './regionals';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
+import { bountyHit, bountyTick, onBountyDeath, type BountyMark } from './questboard';
 import { factorProceeds, factorReturn } from './factor';
 import { CARAVAN_REF, SCORCH_CV_REF, SPONSOR_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorSale, sponsorUnsold } from './caravans';
 import { onRaiderDeath, raidTick } from './raids';
@@ -97,6 +98,8 @@ export interface Monster {
    */
   scaledFor?: number;
   baseHp?: number;
+  /** A notice's bounty target (questboard.ts; runtime only). */
+  bounty?: BountyMark;
   /** Attunement slow (runtime only). */
   slowUntil?: number;
   slowPct?: number;
@@ -1037,6 +1040,7 @@ export class Game {
     m.hp -= dealt;
     m.flash = 0.12;
     m.contrib.set(src, (m.contrib.get(src) ?? 0) + taken);
+    if (m.bounty) bountyHit(m, src, this.now);
     const fresh = !m.target;
     if (!m.target) m.target = src;
     if (m.def.behavior || m.lurk) behaviorOnHit(this, m, src, fresh, dealt);
@@ -1086,6 +1090,7 @@ export class Game {
     const credited = pay.length > 0;
     if (this.delve) onDelveKill(this, m, credited);
     if (m.elite) onEliteDeath(this, m, killer, pay);
+    if (m.bounty) onBountyDeath(this, m, killer);
     if (m.raid !== undefined) onRaiderDeath(this, m);
     if (m.camp !== undefined) onCampDeath(this, m);
     if (m.place !== undefined) {
@@ -2052,6 +2057,7 @@ export class Game {
     }
     this.sim.update(dt);
     worldBossTick(this, dt);
+    bountyTick(this, dt);
     caravanTick(this, dt);
     raidTick(this, dt);
     campTick(this, dt);
