@@ -14,6 +14,7 @@
 // - Roles (Q1b, RoleDef): a role step's adventurer is picked by a hash (no rng), posts a real Need reserved for the
 //   player (needs.ts), and is replaced when they leave, die or stay away; the stand-in always takes the goods too.
 import type { Game } from './game';
+import { refOf, type Actor } from './actor';
 import type { AgentState, GameState, PlayerState } from './state';
 import { openChest } from './questrewards';
 import { KEEPSAKE } from '../data/homestead';
@@ -494,7 +495,7 @@ export function tickQuests(g: Game) {
       changed = true;
     } else if (st.role && keepRole(g, id, def, run)) changed = true;
   }
-  if (USED.get(g)?.length) usedTick(g);
+  if (USED.get(g.actor)?.length) usedTick(g);
   // the journal keeps the places whose lore the player has read
   const found = g.s.places?.found;
   if (found && found.length > q.j.length) for (const p of found) if (!q.j.includes(p) && q.j.length < QUEST_CAPS.j) q.j.push(p);
@@ -517,10 +518,10 @@ interface RoleWatch {
   away: number;
   next: number;
 }
-const WATCH = new WeakMap<Game, Map<string, RoleWatch>>();
+const WATCH = new WeakMap<Actor, Map<string, RoleWatch>>();
 const watchOf = (g: Game): Map<string, RoleWatch> => {
-  let m = WATCH.get(g);
-  if (!m) WATCH.set(g, (m = new Map()));
+  let m = WATCH.get(g.actor);
+  if (!m) WATCH.set(g.actor, (m = new Map()));
   return m;
 };
 
@@ -604,7 +605,7 @@ function assignRole(g: Game, qid: string, def: QuestDef, run: QuestRun, st: Step
 /** The role is let go: its reserved Need comes down and the watch ends. */
 function dropRole(g: Game, qid: string, run: QuestRun) {
   withdrawRoleNeed(g, qid);
-  WATCH.get(g)?.delete(qid);
+  WATCH.get(g.actor)?.delete(qid);
   run.who = undefined;
 }
 
@@ -659,7 +660,7 @@ function keepRole(g: Game, qid: string, def: QuestDef, run: QuestRun): boolean {
  * (needsTick): the next tick hands the role on. Cheap: only the watches are reset.
  */
 export function rolesCaughtUp(g: Game) {
-  if (g.p.quests) WATCH.delete(g);
+  if (g.p.quests) WATCH.delete(g.actor);
 }
 
 /**
@@ -690,7 +691,7 @@ interface UsedWatch {
   why: string;
   until: number;
 }
-const USED = new WeakMap<Game, UsedWatch[]>();
+const USED = new WeakMap<Actor, UsedWatch[]>();
 
 /** The role was served (the player filled the holder's Need): thanks, and the holder sets off to use what they got. */
 function roleServed(g: Game, qid: string, st: StepDef, who: string, b: ActCond) {
@@ -699,8 +700,8 @@ function roleServed(g: Game, qid: string, st: StepDef, who: string, b: ActCond) 
   const vars = { goods: qtyName(b.id, b.n), why: st.role.why, p: g.p.name, o: OUTPOST_SHORT };
   if (!g.sim.isQuiet) g.sim.queueLine(a.name, fillLine(pickLine(ROLE_LINES.thanks, `${qid}|${who}|t`), vars), 2, 'whisper');
   g.sim.recordDeed(a, `Was given ${qtyName(b.id, b.n)} by ${g.p.name} for ${st.role.why}.`);
-  const list = USED.get(g) ?? [];
-  USED.set(g, list);
+  const list = USED.get(g.actor) ?? [];
+  USED.set(g.actor, list);
   list.push({ id: a.id, mat: b.id, qty: b.n, why: st.role.why, until: g.now + 1800 });
   // off to the stockade with them; one who cannot go now uses them where they stand
   if (!sendToStockade(g, a)) usedTick(g, true);
@@ -708,7 +709,7 @@ function roleServed(g: Game, qid: string, st: StepDef, who: string, b: ActCond) 
 
 /** Watched holders who reached the stockade (or ran out of time) put the goods to use: out of their bag, a line. */
 function usedTick(g: Game, now = false) {
-  const list = USED.get(g);
+  const list = USED.get(g.actor);
   if (!list) return;
   for (let i = list.length - 1; i >= 0; i--) {
     const u = list[i];
@@ -820,7 +821,7 @@ export function claim(g: Game, id: string): boolean {
   const r = def.reward;
   const acceptedAt = q.a[id].t;
   if (r.gold) {
-    g.credit('player', r.gold, 'quest');
+    g.credit(refOf(g), r.gold, 'quest');
     g.ledger('in', 'quest', r.gold);
   }
   for (const x of r.xp ?? []) g.addXp(x.skill, x.n);

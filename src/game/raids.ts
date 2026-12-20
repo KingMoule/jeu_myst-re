@@ -2,6 +2,7 @@ import { dist } from '../core/util';
 import { MAT } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RAID_COLOR, RAID_GAP, RAID_LINES, RAID_PACK, RAID_SPOILS, RAID_STAY, TRAP_TIER, TRAP_TIERS, type TrapTierDef } from '../data/trapping';
+import { isMe } from './actor';
 import type { Game, Monster, Ref } from './game';
 import type { AgentState } from './state';
 import type { Warren } from './world';
@@ -213,13 +214,13 @@ function endRaid(g: Game, repelled: boolean) {
   rt.repelled++;
   const total = [...r.credit.values()].reduce((s, v) => s + v, 0) || 1;
   const defenders = [...r.credit.entries()].filter(([, v]) => v / total >= MIN_SHARE).sort((a, b) => b[1] - a[1]);
-  const nameOf = (id: Ref) => (id === 'player' ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
+  const nameOf = (id: Ref) => (isMe(g, id) ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
   g.say('', `The raiders are driven off the ${tier.name}${defenders.length ? ` by ${defenders.slice(0, 3).map(([id]) => nameOf(id)).join(', ')}` : ''}.`, 'event', RAID_COLOR);
   const talkers: AgentState[] = [];
   for (const [id] of defenders) {
     const qty = g.r.int(RAID_SPOILS.goods[0], RAID_SPOILS.goods[1]);
     const rare = g.r.chance(RAID_SPOILS.rare) ? 1 : 0;
-    if (id === 'player') {
+    if (isMe(g, id)) {
       g.dropLoot(w.x + 0.5 + g.r.range(-0.4, 0.4), w.y + 1.2, { kind: 'mat', id: tier.good, qty }, 0);
       if (rare) g.dropLoot(w.x + 0.5 + g.r.range(-0.4, 0.4), w.y + 1.4, { kind: 'mat', id: tier.rareGood, qty: 1 }, 0);
       g.p.stats.raids = (g.p.stats.raids ?? 0) + 1;

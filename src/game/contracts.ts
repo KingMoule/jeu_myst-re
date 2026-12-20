@@ -7,6 +7,7 @@ import { itemValue, makeItem, tierForIlvl } from './loot';
 import { LISTING_TAX, avgPrice } from './market';
 import type { AgentState, GameState, Listing } from './state';
 import type { Game } from './game';
+import { isMe, refOf } from './actor';
 import type { Gathering, GatheringLog } from './gatherings';
 import type { NeedsState } from './needs';
 import { AFTERMATH, AFTERMATH_COLOR, AFTERMATH_FILL, AFTERMATH_LOOK, type AftermathKind } from '../data/aftermath';
@@ -382,7 +383,7 @@ export function playerHandIn(g: Game, id: number): HandInResult {
   removeMat(g.p.inv, c.mat, c.qty);
   take(s, id);
   s.contracts.byPlayer++;
-  g.credit('player', gold, 'contract');
+  g.credit(refOf(g), gold, 'contract');
   g.ledger('in', 'contracts', gold);
   const xp = playerXp(s, c.patron, c.xp);
   g.addXp(c.skill, xp);
@@ -489,9 +490,9 @@ export function grandDeliver(g: Game, mat: string): GrandResult {
   gc.done = true;
   s.contracts.grandsDone = (s.contracts.grandsDone ?? 0) + 1;
   s.contracts.fulfilled++;
-  g.credit('player', gc.gold, 'contract');
+  g.credit(refOf(g), gc.gold, 'contract');
   g.ledger('in', 'contracts', gc.gold);
-  for (const rw of gc.reward) g.giveMat('player', rw.mat, rw.qty);
+  for (const rw of gc.reward) g.giveMat(refOf(g), rw.mat, rw.qty);
   for (const p of PATRONS) addRep(s, p.id, gc.rep);
   const extra = gc.reward.map((rw) => qtyName(rw.mat, rw.qty)).join(', ');
   g.toast(`Grand contract complete: +${gc.gold}g, ${extra}!`, '#ffd47a');
@@ -678,7 +679,7 @@ export function playerGearHandIn(g: Game, id: number): HandInResult {
   s.contracts.gear = s.contracts.gear!.filter((x) => x.id !== id);
   s.contracts.fulfilled++;
   s.contracts.gearDone = (s.contracts.gearDone ?? 0) + 1;
-  g.credit('player', gold, 'contract');
+  g.credit(refOf(g), gold, 'contract');
   g.ledger('in', 'contracts', gold);
   const xp = playerXp(s, gc.patron, gc.xp);
   g.addXp(gc.skill, xp);
@@ -854,7 +855,7 @@ export function agentJewelHandIn(g: Game, a: AgentState, id: number, announce: b
     s.market.taxCollected += tax;
     a.gold -= l.price;
     g.settlement.credit(l.seller, l.price - tax, 'gear sale');
-    if (l.seller === 'player') {
+    if (isMe(g, l.seller)) {
       g.say('', `${a.name} bought your [${l.item.name}] for ${l.price}g to fill an order for ${gc.patron}.`, 'trade', '#ffd700');
       g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * (1 - LISTING_TAX))}g)`, '#ffd700');
     }

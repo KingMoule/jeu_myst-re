@@ -5,6 +5,7 @@ import { WB_COLOR, WB_LINES, WB_TROPHY, WORLD_BOSS, WORLD_BOSSES, type WorldBoss
 import { HORN_DROP } from '../data/talismans';
 import { makeItem, randomDrop } from './loot';
 import { postAftermath } from './aftermath';
+import { isMe, isPlayerRef, refOf } from './actor';
 import type { Game, Monster, Ref } from './game';
 import type { AgentState, GameState } from './state';
 
@@ -253,7 +254,7 @@ function callToBoss(g: Game, a: AgentState, mul: number): boolean {
     p.focus = m;
     p.goal = 'elite';
     for (const id of p.members) {
-      const b = id === 'player' ? null : g.sim.byId(id);
+      const b = isPlayerRef(id) ? null : g.sim.byId(id);
       if (b && b !== a && b.online && b.task.ref !== WB_REF && !g.sim.rt.get(b.id)?.crafting) assign(g, b);
     }
   }
@@ -368,7 +369,7 @@ export function onWorldBossDeath(g: Game, m: Monster, _killer: Ref) {
   const zone = ZONES[def.zone].name;
   const ranked = [...m.contrib.entries()].sort((a, b) => b[1] - a[1]);
   const total = ranked.reduce((s, [, v]) => s + v, 0) || 1;
-  const nameOf = (id: Ref) => (id === 'player' ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
+  const nameOf = (id: Ref) => (isMe(g, id) ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
   g.say('', `${def.name} has fallen in ${zone}!`, 'event', WB_COLOR);
   if (ranked.length) g.say('', `Top damage on ${def.name}: ${ranked.slice(0, 3).map(([id, v]) => `${nameOf(id)} (${Math.round((v / total) * 100)}%)`).join(', ')}`, 'event', '#ffd28a');
   g.sim.guilds.onWorldBoss(def.name, ranked);
@@ -377,7 +378,7 @@ export function onWorldBossDeath(g: Game, m: Monster, _killer: Ref) {
   const k: BossKillInfo = { def, level: m.level, xp: m.xp, gold: m.gold };
   contributors.forEach(([id, v], i) => {
     const share = v / total;
-    if (id === 'player') {
+    if (isMe(g, id)) {
       g.rewardPlayerKill(m, 0.5);
       g.p.stats.worldBosses = (g.p.stats.worldBosses ?? 0) + 1;
       // guaranteed Rare-or-better spoil, plus extra heartstones for the top three
@@ -393,10 +394,10 @@ export function onWorldBossDeath(g: Game, m: Monster, _killer: Ref) {
       if (a) rewardAgent(g, a, k, share, i < 3);
     }
   });
-  if (ranked.length && !contributors.some(([id]) => id === 'player') && m.contrib.has('player')) g.say('', `You did not deal enough damage to ${def.name} to earn a share of the spoils.`, 'system');
+  if (ranked.length && !contributors.some(([id]) => isMe(g, id)) && m.contrib.has(refOf(g))) g.say('', `You did not deal enough damage to ${def.name} to earn a share of the spoils.`, 'system');
   recordKill(g, def, ranked.slice(0, 3).map(([id]) => nameOf(id)), contributors.length, false);
   // contributors talk about it (real event)
-  const talkers = contributors.map(([id]) => (id === 'player' ? null : g.sim.byId(id))).filter((a): a is AgentState => !!a && a.online);
+  const talkers = contributors.map(([id]) => (isPlayerRef(id) ? null : g.sim.byId(id))).filter((a): a is AgentState => !!a && a.online);
   if (talkers[0] && ranked[0][0] === talkers[0].id && g.r.chance(0.5)) agentSay(g, talkers[0], g.r.pick(WB_LINES.top), def);
   else if (talkers.length) agentSay(g, g.r.pick(talkers), g.r.pick(WB_LINES.kill), def);
   g.emit('sfx', 'kill');

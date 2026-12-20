@@ -2,6 +2,7 @@ import type { RNG } from '../core/rng';
 import { FAVOR_LINES } from '../data/bonds';
 import { levelForXp } from '../data/skills';
 import { adjustBond, affinity } from './bonds';
+import { refOf } from './actor';
 import type { Game } from './game';
 import type { Sim } from './sim';
 import type { AgentState, GameState } from './state';
@@ -120,7 +121,7 @@ export class Favors {
   maybeOffer(a: AgentState, force = false): boolean {
     const g = this.g;
     const f = ensureFavor(g.s);
-    if (f.cur || this.sim.isQuiet || !a.online || affinity(a, 'player') < FAVOR_MIN) return false;
+    if (f.cur || this.sim.isQuiet || !a.online || affinity(a, refOf(g)) < FAVOR_MIN) return false;
     if (!force && (f.next > g.now || !this.r.chance(0.02))) return false;
     const gold = this.need();
     if (!(gold > 0) || a.gold < gold * 2 + 100 || a.debt) return false;
@@ -189,13 +190,13 @@ export class Favors {
     f.cur = undefined;
     if (!c.late) {
       f.onTime = (f.onTime ?? 0) + 1;
-      adjustBond(a, 'player', BOND_ON_TIME);
+      adjustBond(a, refOf(g), BOND_ON_TIME);
       this.sim.recordDeed(a, `${g.p.name} repaid a ${c.lent}g loan on time.`);
       this.whisper(a, FAVOR_LINES.onTime);
       g.system(`Loan from ${a.name} repaid on time. Your friendship deepens.`, COLOR);
     } else {
       f.lateCount = (f.lateCount ?? 0) + 1;
-      adjustBond(a, 'player', BOND_REPAID_LATE);
+      adjustBond(a, refOf(g), BOND_REPAID_LATE);
       this.sim.recordDeed(a, `${g.p.name} repaid a ${c.lent}g loan, a little late.`);
       this.whisper(a, FAVOR_LINES.lateRepaid);
       g.system(`Loan from ${a.name} repaid.`, COLOR);
@@ -223,13 +224,13 @@ export class Favors {
     c.left = fin(c.left, FAVOR_DUE) - dt;
     if (!c.late && c.left <= 0) {
       c.late = true;
-      adjustBond(a, 'player', BOND_LATE);
+      adjustBond(a, refOf(g), BOND_LATE);
       this.whisper(a, FAVOR_LINES.reminder, { gold: c.gold });
       g.toast(`Your loan from ${a.name} is due (${c.gold}g)`, COLOR);
       g.emit('challenge');
     } else if (c.left <= -FAVOR_FORGIVE) {
       f.cur = undefined;
-      adjustBond(a, 'player', BOND_FORGIVEN);
+      adjustBond(a, refOf(g), BOND_FORGIVEN);
       this.sim.recordDeed(a, `Let ${g.p.name} off a ${c.gold}g loan.`);
       this.whisper(a, FAVOR_LINES.forgive);
       g.system(`${a.name} has written off the ${c.gold}g you owed.`, COLOR);

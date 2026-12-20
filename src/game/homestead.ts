@@ -83,6 +83,7 @@ import { CROP, CROP_BY_SEED, CROPS, type CropDef } from '../data/crops';
 import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
+import { refOf } from './actor';
 import { FRIEND, GIFT_COOLDOWN, GIFT_MIN, affinity } from './bonds';
 import type { Game } from './game';
 import { growth, rollHarvest, sownAt } from './farming';
@@ -605,7 +606,7 @@ export function takeDown(g: Game, nowMs = g.wallClock()): number {
 /** The price a carter asks for a portion at the Trading Post: the best bid if one is up, else the going price. */
 export function carterPrice(g: Game, id: string): number {
   const m = g.s.market;
-  const bid = bestBid(m, id, 'player');
+  const bid = bestBid(m, id, refOf(g));
   const avg = avgPrice(m, id, g.now, 3600);
   const p = Math.max(bid?.price ?? 0, avg * 0.97, 0.1);
   return Math.round(p * 10) / 10;
@@ -623,7 +624,7 @@ export function sendToPost(g: Game, nowMs = g.wallClock()): { sold: number; list
   settleRack(h, nowMs);
   const before = g.p.gold;
   for (const [id, qty] of Object.entries(h.ready)) {
-    const f = placeOrder(g.s.market, g.settlement, g.now, 'player', 'sell', id, carterPrice(g, id), qty);
+    const f = placeOrder(g.s.market, g.settlement, g.now, refOf(g), 'sell', id, carterPrice(g, id), qty);
     out.sold += f;
     out.listed += qty - f;
     delete h.ready[id];
@@ -840,7 +841,7 @@ export function homesteadSimTick(g: Game) {
   const cand: { a: AgentState; w: number }[] = [];
   for (const a of g.s.agents) {
     if (!a.online || a.hp <= 0 || a.task.kind !== 'idle' || !g.world.inTown(a.x, a.y) || !free(g, a)) continue;
-    const v = affinity(a, 'player');
+    const v = affinity(a, refOf(g));
     if (v >= VISIT_WARM) cand.push({ a, w: v >= FRIEND ? 3 : 1 });
   }
   if (!cand.length) return;
@@ -917,7 +918,7 @@ export function visitLine(g: Game, r: RNG): string | null {
 /** A close friend leaves a few spare goods from their own bags in the storehouse (a gift: nothing is made). */
 function leaveGift(g: Game, rt: HomeRuntime, a: AgentState): boolean {
   const h = g.s.homestead;
-  if (!h || !h.lv.storehouse || affinity(a, 'player') < GIFT_MIN || g.now < (a.giftAt ?? 0) || !rt.r.chance(0.35)) return false;
+  if (!h || !h.lv.storehouse || affinity(a, refOf(g)) < GIFT_MIN || g.now < (a.giftAt ?? 0) || !rt.r.chance(0.35)) return false;
   const spare = Object.keys(a.bag).filter((m) => MAT[m] && !MAT[m].heal && !MAT[m].buff && a.bag[m] >= 4 && storeRoom(g, m) > 0);
   if (!spare.length) return false;
   const m = spare[Math.floor(rt.r.next() * spare.length)];
@@ -1196,7 +1197,7 @@ export function stallSale(g: Game, a: AgentState, r: RNG, live: boolean): number
   const gold = n * st.price;
   a.gold -= gold;
   a.bag[st.id] = (a.bag[st.id] ?? 0) + n;
-  g.credit('player', gold, 'stall');
+  g.credit(refOf(g), gold, 'stall');
   st.n -= n;
   h.sold = { n: (h.sold?.n ?? 0) + n, gold: (h.sold?.gold ?? 0) + gold };
   const id = st.id;
@@ -1301,7 +1302,7 @@ export const croftGuest = (g: Game) => RUNTIME.get(g)?.guest;
 
 /** A friend who arrives after dark, with a hearth to sleep by, may stay till morning (one guest a night). */
 function maybeGuest(g: Game, rt: HomeRuntime, a: AgentState): boolean {
-  if (rt.guest || !structLevel(g, 'cottage') || affinity(a, 'player') < FRIEND) return false;
+  if (rt.guest || !structLevel(g, 'cottage') || affinity(a, refOf(g)) < FRIEND) return false;
   const left = nightLeft(g.wallClock());
   if (left < 30 || !rt.r.chance(0.6)) return false;
   rt.guest = { id: a.id, until: g.now + left };

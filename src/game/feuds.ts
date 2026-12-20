@@ -1,6 +1,7 @@
 import type { RNG } from '../core/rng';
 import { FEUD_LINES } from '../data/guilds';
 import { GRUDGE, adjustBond } from './bonds';
+import { isMe, isPlayerRef } from './actor';
 import type { Game } from './game';
 import type { ContestPts, Guild, Guilds, GuildsSave } from './guilds';
 import type { Sim } from './sim';
@@ -198,10 +199,10 @@ export class Feuds {
     const heat = new Map<string, { heat: number; x: AgentState; y: AgentState; worst: number }>();
     for (const ga of this.guilds.list) {
       for (const m of ga.members) {
-        const x = m === 'player' ? undefined : this.sim.byId(m);
+        const x = isPlayerRef(m) ? undefined : this.sim.byId(m);
         if (!x?.bonds) continue;
         for (const [ref, v] of Object.entries(x.bonds)) {
-          if (!(v <= GRUDGE) || ref === 'player') continue;
+          if (!(v <= GRUDGE) || isPlayerRef(ref)) continue;
           const gb = this.guilds.guildOf(ref);
           const y = this.sim.byId(ref);
           if (!gb || gb === ga || !y) continue;
@@ -249,7 +250,7 @@ export class Feuds {
     // Bonds 4.0: the banks go on the line (the poorer bank sets the stake)
     const want = Math.min(WAGER_MAX, Math.floor(Math.min(ga.bank, gb.bank) * WAGER_SHARE));
     const mine0 = this.guilds.playerGuild;
-    const playerLed = mine0 && mine0.leader === 'player' && (mine0 === ga || mine0 === gb);
+    const playerLed = mine0 && isMe(g, mine0.leader) && (mine0 === ga || mine0 === gb);
     if (want >= WAGER_MIN) {
       if (playerLed) f.offer = want;
       else this.escrowIn(f, ga, gb, want);
@@ -315,7 +316,7 @@ export class Feuds {
   wagerOffer(): { gold: number; foe: Guild; left: number } | null {
     const f = this.cur;
     const mine = this.guilds.playerGuild;
-    if (!f || !f.offer || f.stake || !mine || mine.leader !== 'player' || (mine.id !== f.a && mine.id !== f.b)) return null;
+    if (!f || !f.offer || f.stake || !mine || !isMe(this.g, mine.leader) || (mine.id !== f.a && mine.id !== f.b)) return null;
     const left = f.start + WAGER_WINDOW - this.g.now;
     if (left <= 0) return null;
     return { gold: f.offer, foe: this.byId(mine.id === f.a ? f.b : f.a)!, left };
@@ -326,7 +327,7 @@ export class Feuds {
    */
   private offerLeft(f: GuildFeud) {
     const mine = this.guilds.playerGuild;
-    if (mine && mine.leader === 'player' && (mine.id === f.a || mine.id === f.b)) return;
+    if (mine && isMe(this.g, mine.leader) && (mine.id === f.a || mine.id === f.b)) return;
     const ga = this.byId(f.a);
     const gb = this.byId(f.b);
     const amt = ga && gb ? Math.min(f.offer ?? 0, Math.floor(Math.min(ga.bank, gb.bank))) : 0;
@@ -396,9 +397,9 @@ export class Feuds {
       [gb, ga],
     ]) {
       for (const m of x.members) {
-        const a = m === 'player' ? undefined : this.sim.byId(m);
+        const a = isPlayerRef(m) ? undefined : this.sim.byId(m);
         if (!a?.bonds) continue;
-        for (const ref of y.members) if (ref !== 'player' && (a.bonds[ref] ?? 0) < 0) adjustBond(a, ref, 6);
+        for (const ref of y.members) if (!isPlayerRef(ref) && (a.bonds[ref] ?? 0) < 0) adjustBond(a, ref, 6);
       }
     }
     const other = asker === ga ? gb : ga;
@@ -498,7 +499,7 @@ export class Feuds {
   }
 
   private onlineMember(gd: Guild): AgentState | null {
-    const on = gd.members.filter((m) => m !== 'player').map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a && a.online);
+    const on = gd.members.filter((m) => !isPlayerRef(m)).map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a && a.online);
     return on.length ? this.r.pick(on) : null;
   }
   private fill(t: string, vars: Record<string, string | number>) {

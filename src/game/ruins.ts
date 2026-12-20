@@ -7,6 +7,7 @@ import { stepSeeks } from './places';
 import type { Game } from './game';
 import type { GameState } from './state';
 import type { LandmarkSite } from './world';
+import { refOf, type Actor } from './actor';
 
 /**
  * Landmarks 3: the old realm's ruins and the moon over the standing stones.
@@ -154,13 +155,13 @@ export function searchRuin(g: Game, i: number): 'found' | 'relic' | 'done' | 'fa
   save.n++;
   g.p.gold += res.gold;
   g.ledger('in', 'ruins', res.gold);
-  g.giveMat('player', res.mat, res.qty);
+  g.giveMat(refOf(g), res.mat, res.qty);
   g.addFx('levelup', site.x + 0.5, site.y + 0.5);
   g.float(site.x + 0.5, site.y - 0.4, `+${res.gold}g`, '#ffd47a');
   if (res.relic) {
     save.dry = 0;
     save.relics++;
-    g.giveMat('player', 'ruin_relic', 1);
+    g.giveMat(refOf(g), 'ruin_relic', 1);
     g.toast(`Under a fallen lintel: a ${MAT.ruin_relic.name}!`, '#ffcf6a');
     g.say('', `You unearth a [${MAT.ruin_relic.name}] in the old-realm ruins.`, 'loot', '#ffcf6a');
     g.emit('sfx', 'rare');
@@ -253,7 +254,7 @@ export const RING_BARE = 'The stones keep their own counsel. They want to see so
 export const RING_VIGIL_MUL = 2;
 
 /** Per game (runtime): the last ring visit seen (ring, day part, talisman): the act fires once for each. */
-const ringSeen = new WeakMap<Game, string>();
+const ringSeen = new WeakMap<Actor, string>();
 
 /** Is the player wearing a talisman (a ring or amulet carved at the Trophy Lodge: it carries its trophy's virtue)? */
 export const wearsTalisman = (g: Game): boolean => Object.values(g.p.equip).some((it) => !!it?.virtue);
@@ -266,18 +267,18 @@ export const wearsTalisman = (g: Game): boolean => Object.values(g.p.equip).some
  */
 export function ringQuestTick(g: Game, nowMs = Date.now()): void {
   if (g.delve || !stepSeeks(g, 'use', RING_ACT)) {
-    ringSeen.delete(g);
+    ringSeen.delete(g.actor);
     return;
   }
   const ring = ringAt(g, g.p.x, g.p.y);
   if (!ring) {
-    ringSeen.delete(g);
+    ringSeen.delete(g.actor);
     return;
   }
   const worn = wearsTalisman(g);
   const key = `${ring.key ?? `${ring.x},${ring.y}`}|${timeOfDay(dayPhase(nowMs)).part}|${worn ? 1 : 0}`;
-  if (ringSeen.get(g) === key) return;
-  ringSeen.set(g, key);
+  if (ringSeen.get(g.actor) === key) return;
+  ringSeen.set(g.actor, key);
   if (!worn) {
     g.toast(RING_BARE, '#cfc0a0');
     return;

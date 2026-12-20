@@ -2,6 +2,7 @@ import type { RNG } from '../core/rng';
 import { TIE_LINES } from '../data/bonds';
 import { levelForXp, type SkillId } from '../data/skills';
 import { FRIEND, GRUDGE, adjustBond, affinity } from './bonds';
+import { refOf } from './actor';
 import { Favors } from './favors';
 import type { Game } from './game';
 import type { Sim } from './sim';
@@ -296,7 +297,7 @@ export class Ties {
     const g = this.g;
     const rv = ensureRivalry(g.s);
     const now = g.now;
-    if (rv.cur || this.sim.isQuiet || !a.online || g.delve || affinity(a, 'player') > GRUDGE) return false;
+    if (rv.cur || this.sim.isQuiet || !a.online || g.delve || affinity(a, refOf(g)) > GRUDGE) return false;
     if (!force && (rv.next > now || (a.duelAt ?? 0) > now)) return false;
     const wager = Math.max(0, Math.min(wagerFor(a.gold, a.gold), Math.floor(g.p.gold * 0.1)));
     rv.cur = { from: a.id, name: a.name, wager, expires: now + OFFER_TTL };
@@ -363,19 +364,20 @@ export class Ties {
     const sc = this.contestScore()!;
     rv.cur = undefined;
     const res = sc.p > sc.a ? 1 : sc.p < sc.a ? -1 : 0;
+    const me = refOf(g);
     let paid = 0;
     if (res > 0) {
       paid = Math.max(0, Math.min(c.wager, Math.floor(a.gold)));
       a.gold -= paid;
       g.p.gold += paid;
-      adjustBond(a, 'player', 8); // beaten fair and square: grudging respect
+      adjustBond(a, me, 8); // beaten fair and square: grudging respect
     } else if (res < 0) {
       paid = Math.max(0, Math.min(c.wager, Math.floor(g.p.gold)));
       g.p.gold -= paid;
       a.gold += paid;
-      adjustBond(a, 'player', 2);
-    } else adjustBond(a, 'player', 6);
-    this.remember(a, { t: g.now, vs: 'player', name: g.p.name, kind: 'hunt', res: -res, wager: paid });
+      adjustBond(a, me, 2);
+    } else adjustBond(a, me, 6);
+    this.remember(a, { t: g.now, vs: me, name: g.p.name, kind: 'hunt', res: -res, wager: paid });
     this.sim.recordDeed(a, res > 0 ? `Lost a hunting contest to ${g.p.name}.` : res < 0 ? `Beat ${g.p.name} in a hunting contest.` : `Tied ${g.p.name} in a hunting contest.`);
     const score = `${sc.p} to ${sc.a}`;
     g.system(
