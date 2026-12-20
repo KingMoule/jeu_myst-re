@@ -18,7 +18,6 @@ import { abandon, accept, claim, handOverTo, markSeen, offer, pinQuest, questHud
 import { chestSpec, chaseOf, chaseOdds, rollChest, chestRng } from '../src/game/questrewards';
 import { bookHtml, hudQuest, questCard, questbookModel } from '../src/ui/questbook';
 import { usePlace } from '../src/game/places';
-import { RNG } from '../src/core/rng';
 
 const SEED = 4242;
 const T0 = 1_800_000_000_000;
@@ -39,11 +38,6 @@ function standAt(g: Game, x: number, y: number) {
   g.p.x = x + 0.5;
   g.p.y = y + 0.5;
   g.path = [];
-}
-function useSite(g: Game, id: string) {
-  const site = (g.world.places ?? []).find((p) => p.id === id)!;
-  standAt(g, site.x, site.y);
-  usePlace(g, site);
 }
 function clearCamp(g: Game, zone: number) {
   const c = g.world.camps.find((x) => x.zone === zone)!;
