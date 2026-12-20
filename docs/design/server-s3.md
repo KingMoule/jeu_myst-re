@@ -262,3 +262,48 @@ Greenlight panel, 2026-12-19: **sim 4 GREENLIGHT · editor 4 GREENLIGHT (light r
   bottom-sheet card with 44 px buttons in a set order (§4.1); population2's party UI rules carried over (§4.2); the
   Exchange's two columns, countdown, greyed button and named cancel reasons (§4.3); chat tabs, density, highlighted
   player lines, scope chip, "Slow down" (§4.4, in S3.9's done and S3.13b).
+
+## Build plan S3.1a: the actor kernel (engine, 2026-12-20)
+**Decision: a facade, one BUILD, no swarm.** The 17 fields (plus the xp-drop pair) become accessors on `Game` that
+forward to the acting actor, so not one of the ~400 call sites moves in S3.1a: they keep compiling and behaving as
+before, and are converted only where a later ticket needs *another* player (S3.2+). With no call site to move, nothing
+repetitive is left to slice; the kernel and its tests (~300 lines, 3 files) were built and committed as one piece.
+**Files**: `src/game/actor.ts` (new), `src/game/game.ts` (fields -> accessors, constructor, `withActor`, `addActor`,
+`removeActor`), `tests/actor.test.ts` (new). No other file; `server/*`, `ops.ts`, `playerops.ts` untouched (S2.4 free).
+**Shapes** (actor.ts):
+- `Actor { readonly id; readonly ref: Ref; ch: PlayerState; mine: PlayerWorld; rt: ActorRuntime }`, `makeActor`.
+- `ActorRuntime`: `path, action, cooldowns, buffs, potionCdUntil, stats, atkTimer, eatTimer, lastHurt, invuln, moving,
+  face, speed, openStation, keys, delve, teleSrc, xpDrops, xpDropIn` (`RUNTIME_KEYS`, same order); `newRuntime()` holds
+  exactly the old field initialisers (`stats` filled by the actor's first `recalc`).
+- `PlayerWorld = Pick<GameState, PlayerWorldKey>` with `PlayerWorldKey = never` today: S3.3 and S3.5 widen the key
+  union (places, ruins, goals...). Solo `mine` is `g.s` itself, so the solo save and `SAVE_VERSION` never change.
+- `SOLO_REF = 'player'` (id and ref of the solo actor); `charOf(g, a)`.
+**Game**: `players: Map<id, Actor>` (join order), `actor` (acting). The constructor makes the solo actor first, before
+`recalc` and `restoreDelveSave`. `withActor(a, fn)`: same actor -> just `fn()` (solo: zero cost); else saves
+`prev.ch = s.player`, sets `actor = a`, `s.player = a.ch`, runs `fn`, and in `finally` writes `a.ch = s.player` back and
+restores `prev`. Nests; returns `fn`'s value. `addActor(id, ref, ch, mine = s)` (recalc inside `withActor`; a taken id
+throws); `removeActor(id)` (never the acting one; monsters set on its ref drop it). Nothing ticks a second actor yet.
+**Invariants a reviewer checks**:
+1. `g.p` still reads `s.player`. While an actor acts, `s.player` is the truth: the S2 realm host (`swapPlayer`) and the
+   client's realm view assign `s.player` directly, and `withActor` adopts that swap at every switch. Read a character
+   through `charOf(g, a)`, never `a.ch` of the acting actor.
+2. No own field on `Game` may carry a `RUNTIME_KEYS` name: with ES2022 define semantics it would hide the accessor
+   (the test checks `Object.keys(g)`).
+3. The realm is shared: `s`, `world`, monsters, loot, floaters, the sim and `r` never change hands in `withActor`.
+4. Kept on `Game` (realm or S3.1b's call): `goalTick`, `questTick` (per actor in the phased tick), `teleSample`,
+   `remoteOp`, `chat`, `floaters`. `delve` is per actor, but the Stair still swaps `g.world` for everyone (S3.12).
+**Tests** (`tests/actor.test.ts`, 7): solo shape; every runtime key forwarded both ways and never shadowed; `withActor`
+switch / return / throw / nesting / same-actor; a direct `s.player` swap adopted; `addActor` stats and taken id,
+`removeActor` target release and refusal; **two actors on the solo map walk to their own targets** (paths, actions)
+**and keep their own Second Wind cooldown and heal**; an idle second actor leaves the solo realm byte-equal over
+600 ticks.
+**Acceptance**: typecheck (client + server tsconfig), the actor test, affected tests green; simhash equal to main.
+Note: the hashes pinned in the S3 brief (`--core` fdf3b886, full dbe55701) are v0.189's; main at ae66285 prints
+`--core` 18357dc44c8c5b97744c30944854edb337c8c7df and full 72292be38637f26a4bf3a11eab830d84737b4e0d (use them
+with `--expect`), and the branch prints the same. Solo world hash db97bceb: no world gen touched
+(tests/realmconfig.test.ts).
+**What S3.1b and later can swarm** (not S3.1a): once S3.1b defines `isPlayerRef`, `actorOf`, `refOf` and the keeper,
+the ~347 `'player'` refs in ~47 modules and the player-keyed `WeakMap<Game>` runtimes (attune, sets, travel, lore,
+dungeon `pending`, delveallies, homestead, croftguests, allies) are a file-disjoint mechanical sweep: one builder
+ticket per 1-3 modules, simhash `--expect` as each ticket's done line. That sweep must wait for S2.4 to merge where it
+touches `ops.ts` / `playerops.ts`.

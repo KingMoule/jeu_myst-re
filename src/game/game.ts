@@ -15,7 +15,8 @@ import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
-import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type Stats } from './state';
+import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
+import { SOLO_REF, makeActor, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
@@ -437,21 +438,16 @@ export class Game {
   projectiles: Projectile[] = [];
   fx: Fx[] = [];
   chat: ChatMsg[] = [];
-  path: [number, number][] = [];
-  action: PlayerAction = null;
-  cooldowns: Record<string, number> = {};
-  buffs: { trance: number } = { trance: 0 };
-  /** World time when the potion slot is ready again (not saved). */
-  potionCdUntil = 0;
-  stats!: Stats;
-  atkTimer = 0;
-  eatTimer = 0;
-  lastHurt = -99;
-  invuln = 0;
-  moving = false;
-  face = 1;
-  /** The player's walking pace this tick (tiles a second; S2.2: the realm server sends it for the client's prediction). */
-  speed = 0;
+  /**
+   * S3.1a: the players in this Game, by id, in join order (actor.ts). Solo: one, `SOLO_REF`. The server (S3.6) adds
+   * one per joined character.
+   */
+  players = new Map<string, Actor>();
+  /**
+   * The acting player: `p` and the player's runtime fields below read and write it. Solo: always the one actor. Switch
+   * only through `withActor`.
+   */
+  actor!: Actor;
   sim: Sim;
   history: History;
   r = new RNG((Date.now() * 7) >>> 0);
@@ -468,13 +464,7 @@ export class Game {
   private questTick = 1;
   private nextLootId = 1;
   private listeners: Record<string, Listener[]> = {};
-  openStation: Station | null = null;
-  keys = { x: 0, y: 0 };
   settlement: Settlement;
-  /** Active Hollow Stair run (runtime only; the overworld is stashed inside it). */
-  delve: DelveRun | null = null;
-  /** What the player's blows this moment count as in the play data (an ability's id while it is cast, else basic). */
-  teleSrc = 'basic';
   /** World time of the last sample of the adventurers' tasks (telemetry.ts). */
   teleSample = 0;
   /**
@@ -488,6 +478,10 @@ export class Game {
    * (optional, S2.1: the server's realm, built and warmed at boot) is the realm's map, built from `realm` otherwise. */
   constructor(public s: GameState, seed?: number, realm?: RealmConfig, world?: GameWorld) {
     if (seed !== undefined) this.r = new RNG(Math.imul(seed >>> 0, 7) >>> 0);
+    // the save's player is the first actor, acting from here on (before `recalc` and the Stair's restore, which write
+    // its runtime fields); its per-player world state is the GameState itself, so the save keeps its shape
+    this.actor = makeActor(SOLO_REF, SOLO_REF, s.player, s);
+    this.players.set(SOLO_REF, this.actor);
     // item ids count on in the realm (repaired from the ids already there if the counter was lost)
     s.idSeq = nextIdSeq(s, s.idSeq);
     bindIds(s);
@@ -549,9 +543,100 @@ export class Game {
     if (this.listeners.act?.length) this.emit('act', kind, id, n, extra);
   }
 
+  // ---------- actors (S3.1a, actor.ts) ----------
+  /** The acting player's character (`withActor` points `s.player` at the acting actor's). */
   get p() {
     return this.s.player;
   }
+
+  /**
+   * Run `fn` as actor `a`: inside, `p`, `s.player` and the runtime fields below are `a`'s; the acting actor and its
+   * character come back afterwards, even if `fn` throws. Nests. Solo always calls it with the acting actor: then it
+   * is just `fn()`. Nothing else changes hands: the realm (`s`, `world`, monsters, loot, the sim, `r`) is shared.
+   */
+  withActor<T>(a: Actor, fn: () => T): T {
+    const prev = this.actor;
+    if (a === prev) return fn();
+    // whoever swapped `s.player` directly (S2's realm host, the client's realm view) swapped the acting character
+    prev.ch = this.s.player;
+    this.actor = a;
+    this.s.player = a.ch;
+    try {
+      return fn();
+    } finally {
+      a.ch = this.s.player;
+      this.actor = prev;
+      this.s.player = prev.ch;
+    }
+  }
+
+  /**
+   * A second (third...) player joins this Game: a new actor with fresh runtime fields and its stats computed. It does
+   * not act until `withActor`; nothing ticks it yet (S3.1b's phased tick does). `mine` defaults to the GameState
+   * (solo-map tests); the server passes the character's own `PlayerWorld`.
+   */
+  addActor(id: string, ref: Ref, ch: PlayerState, mine: PlayerWorld = this.s): Actor {
+    if (this.players.has(id)) throw new Error(`actor ${id} is already in the game`);
+    const a = makeActor(id, ref, ch, mine);
+    this.players.set(id, a);
+    this.withActor(a, () => this.recalc());
+    return a;
+  }
+
+  /** A player leaves (never the acting one, nor the last). Monsters set on its ref forget it. */
+  removeActor(id: string) {
+    const a = this.players.get(id);
+    if (!a) return;
+    if (a === this.actor) throw new Error('the acting actor cannot leave');
+    this.players.delete(id);
+    for (const m of this.monsters) if (m.target === a.ref) m.target = null;
+  }
+
+  // The acting player's runtime fields (actor.ts ActorRuntime: same names, same meanings as when they were fields).
+  get path() { return this.actor.rt.path; }
+  set path(v: ActorRuntime['path']) { this.actor.rt.path = v; }
+  get action() { return this.actor.rt.action; }
+  set action(v: PlayerAction) { this.actor.rt.action = v; }
+  get cooldowns() { return this.actor.rt.cooldowns; }
+  set cooldowns(v: Record<string, number>) { this.actor.rt.cooldowns = v; }
+  get buffs() { return this.actor.rt.buffs; }
+  set buffs(v: { trance: number }) { this.actor.rt.buffs = v; }
+  /** World time when the potion slot is ready again (not saved). */
+  get potionCdUntil() { return this.actor.rt.potionCdUntil; }
+  set potionCdUntil(v: number) { this.actor.rt.potionCdUntil = v; }
+  get stats() { return this.actor.rt.stats; }
+  set stats(v: Stats) { this.actor.rt.stats = v; }
+  get atkTimer() { return this.actor.rt.atkTimer; }
+  set atkTimer(v: number) { this.actor.rt.atkTimer = v; }
+  get eatTimer() { return this.actor.rt.eatTimer; }
+  set eatTimer(v: number) { this.actor.rt.eatTimer = v; }
+  get lastHurt() { return this.actor.rt.lastHurt; }
+  set lastHurt(v: number) { this.actor.rt.lastHurt = v; }
+  get invuln() { return this.actor.rt.invuln; }
+  set invuln(v: number) { this.actor.rt.invuln = v; }
+  get moving() { return this.actor.rt.moving; }
+  set moving(v: boolean) { this.actor.rt.moving = v; }
+  get face() { return this.actor.rt.face; }
+  set face(v: number) { this.actor.rt.face = v; }
+  /** The player's walking pace this tick (tiles a second; S2.2: the realm server sends it for the client's prediction). */
+  get speed() { return this.actor.rt.speed; }
+  set speed(v: number) { this.actor.rt.speed = v; }
+  get openStation() { return this.actor.rt.openStation; }
+  set openStation(v: Station | null) { this.actor.rt.openStation = v; }
+  get keys() { return this.actor.rt.keys; }
+  set keys(v: { x: number; y: number }) { this.actor.rt.keys = v; }
+  /** Active Hollow Stair run (runtime only; the overworld is stashed inside it). */
+  get delve() { return this.actor.rt.delve; }
+  set delve(v: DelveRun | null) { this.actor.rt.delve = v; }
+  /** What the player's blows this moment count as in the play data (an ability's id while it is cast, else basic). */
+  get teleSrc() { return this.actor.rt.teleSrc; }
+  set teleSrc(v: string) { this.actor.rt.teleSrc = v; }
+  /** XP gained since the last XP drop, per skill (shown as small "+N Skill xp" floaters, at most about once a second). */
+  get xpDrops() { return this.actor.rt.xpDrops; }
+  set xpDrops(v: Partial<Record<SkillId, number>>) { this.actor.rt.xpDrops = v; }
+  private get xpDropIn() { return this.actor.rt.xpDropIn; }
+  private set xpDropIn(v: number) { this.actor.rt.xpDropIn = v; }
+
   get now() {
     return this.s.time;
   }
@@ -579,9 +664,6 @@ export class Game {
   float(x: number, y: number, text: string, color: string, big = false, small = false) {
     this.floaters.push({ x: x + this.r.range(-0.2, 0.2), y, text, color, t: 0, big, small });
   }
-  /** XP gained since the last XP drop, per skill (shown as small "+N Skill xp" floaters, at most about once a second). */
-  xpDrops: Partial<Record<SkillId, number>> = {};
-  private xpDropIn = 0;
   private flushXpDrops(dt: number) {
     this.xpDropIn -= dt;
     if (this.xpDropIn > 0) return;
