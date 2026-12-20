@@ -9,6 +9,7 @@ import type { Game } from './game';
 import type { RoadCamp } from './roadcamps';
 import type { AgentState } from './state';
 import { startTrip } from './travel';
+import { taleNudge } from './notices';
 
 /**
  * Adventurers × map 3: traveller's tales by the roadside fires.
@@ -196,6 +197,7 @@ function deedTale(g: Game, a: AgentState, text: string, fx: number, fy: number):
   }
   if ((m = text.match(/^Held a roadside fire on (.+) against a (.+)\.$/))) return { kind: 'held', score: 3, vars: { who, road: m[1], mob: m[2] } };
   if ((m = text.match(/^Found (Epic|Legendary|Mythic) \[(.+)\] on a (.+)\.$/))) return { kind: 'find', score: 4, vars: { who, item: m[2], mob: m[3] } };
+  if (text === "Solved the week's riddle on the Contract Board.") return { kind: 'riddle', score: 7, vars: { who } };
   if ((m = text.match(/^Was slain by a (.+)\.$/))) return { kind: 'fell', score: 1, vars: { who, mob: m[1] } };
   return null;
 }
@@ -223,6 +225,8 @@ export function campTale(g: Game, fx: number, fy: number, awake: AgentState[]): 
   rt.tales++;
   a.lastChat = g.now;
   g.sim.queueLine(a.name, tell(rt.r.pick(TALE_LINES[tale.kind]), tale.vars), rt.r.range(0.5, 1.5));
+  // a riddle solve told by the fire: the player's running week's riddle gets its first hint (notices.ts)
+  if (tale.kind === 'riddle') taleNudge(g);
   if (tale.pin) {
     rt.pin = { ...tale.pin, until: g.now + TALE_PIN_FOR };
     g.system(tell(TALE_PIN_NOTE, { a: a.name, label: tale.pin.label }), TALE_COLOR);

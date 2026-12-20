@@ -30,6 +30,7 @@ import { isFullMoon } from './ruins';
 import { dist } from '../core/util';
 import { DAY_CYCLE_MS, dayPhase, timeOfDay, type DayPart } from '../render/daylight';
 import { MAT } from '../data/items';
+import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, weekIndex, WEEK_ID } from './notices';
 import { SKILL_BY_ID } from '../data/skills';
 import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
 
@@ -163,6 +164,16 @@ export function sanitizeQuests(p: PlayerState): QuestSave {
   return q;
 }
 
+/**
+ * A quest's def: an authored one (QUESTS), or a rotating notice's (notices.ts): a running notice keeps the riddle of
+ * the week it was taken in (a late solve still pays), else the one posted now.
+ */
+export function defOf(g: Game, id: string): QuestDef | undefined {
+  if (!isNotice(id)) return QUEST[id];
+  const run = g.p.quests?.a[id];
+  return noticeDef(g, id, run && !run.x ? run.t : undefined);
+}
+
 /** The player's quest save, made on the first write. */
 const save = (g: Game): QuestSave => g.p.quests ?? (g.p.quests = newQuestSave());
 
@@ -193,23 +204,28 @@ function needsMet(g: Game, def: QuestDef): boolean {
 }
 
 export function questStatus(g: Game, id: string): QuestStatus {
-  const def = QUEST[id];
+  const def = defOf(g, id);
   if (!def || !bookOpen(g)) return 'locked';
   const q = g.p.quests;
   if (q?.d.includes(id)) return 'done';
   const run = q?.a[id];
   if (run && !run.x) return run.s >= def.steps.length ? 'ready' : 'active';
+  // a notice: claimed for this week (season) reads done; off its schedule, it is not on the board
+  if (isNotice(id)) {
+    if (q?.rc[id] === noticeCycle(id, g.now)) return 'done';
+    if (!noticePosted(g, id)) return 'locked';
+  }
   return needsMet(g, def) ? 'available' : 'locked';
 }
 
 /** The quests on offer now (a shelved one included: taking it again resumes it). */
-export const offer = (g: Game): QuestDef[] => (bookOpen(g) ? QUESTS.filter((d) => questStatus(g, d.id) === 'available') : []);
+export const offer = (g: Game): QuestDef[] => (bookOpen(g) ? [...QUESTS, ...postedNotices(g)].filter((d) => questStatus(g, d.id) === 'available') : []);
 
 /** Running (or ready to claim) quests. */
 export function activeRuns(g: Game): [QuestDef, QuestRun][] {
   const out: [QuestDef, QuestRun][] = [];
   const a = g.p.quests?.a;
-  if (a) for (const id in a) if (!a[id].x && QUEST[id]) out.push([QUEST[id], a[id]]);
+  if (a) for (const id in a) if (!a[id].x && defOf(g, id)) out.push([defOf(g, id)!, a[id]]);
   return out;
 }
 
@@ -220,11 +236,13 @@ export function accept(g: Game, id: string): true | string {
   if (questStatus(g, id) !== 'available') return 'That quest is not on offer.';
   if (running(g) >= MAX_ACTIVE) return `You can follow ${MAX_ACTIVE} quests at once. Set one aside first.`;
   const q = save(g);
-  const run = q.a[id];
+  let run: QuestRun | undefined = q.a[id];
+  // a shelved notice from an earlier week (season) starts afresh on the one posted now
+  if (run && isNotice(id) && noticeCycle(id, run.t) !== noticeCycle(id, g.now)) (run = undefined), delete q.a[id];
   if (run) run.x = undefined;
   else (q.a[id] = newRun(0, 0, g.now)), sortRuns(q);
   addSeen(q, id);
-  g.system(`Quest taken: ${QUEST[id].title}.`, QUEST_COLOR);
+  g.system(`Quest taken: ${defOf(g, id)!.title}.`, QUEST_COLOR);
   g.emit('quest', 'accept', id);
   settle(g, id);
   g.emit('quests');
@@ -262,7 +280,7 @@ export function pinQuest(g: Game, id: string | null): boolean {
 export function markSeen(g: Game, list: readonly string[] = offer(g).map((d) => d.id)) {
   if (!list.length) return;
   const q = save(g);
-  for (const id of list) if (QUEST[id]) addSeen(q, id);
+  for (const id of list) if (QUEST[id] || isNotice(id)) addSeen(q, id);
   g.emit('quests');
 }
 
@@ -410,7 +428,7 @@ function finishStep(g: Game, id: string, def: QuestDef, run: QuestRun) {
 
 /** A step that starts with its state goal already met completes at once (and the next, and so on). */
 function settle(g: Game, id: string) {
-  const def = QUEST[id];
+  const def = defOf(g, id);
   const run = g.p.quests?.a[id];
   if (!def || !run || run.x) return;
   while (run.s < def.steps.length) {
@@ -433,7 +451,7 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
   let changed = false;
   for (const qid in a) {
     const run = a[qid];
-    const def = QUEST[qid];
+    const def = defOf(g, qid);
     if (run.x || !def || run.s >= def.steps.length) continue;
     const st = def.steps[run.s];
     const b = actBranch(st.goal, kind, id, extra, run.who);
@@ -462,9 +480,9 @@ export function tickQuests(g: Game) {
   let changed = false;
   for (const id in q.a) {
     const run = q.a[id];
-    const def = QUEST[id];
+    const def = defOf(g, id);
     if (run.x || !def || run.s >= def.steps.length) continue;
-    if (def.kind === 'riddle') {
+    if (def.kind !== 'chain') {
       const before = run.p ?? 0;
       run.p = before + 1;
       if ((before < NUDGE_AT[0] && run.p >= NUDGE_AT[0]) || (before < NUDGE_AT[1] && run.p >= NUDGE_AT[1])) g.emit('quest', 'nudge', id), (changed = true);
@@ -655,7 +673,7 @@ export function dropOrphanNeeds(g: Game) {
     const n = open[i];
     if (!n.q) continue;
     const run = g.p.quests?.a[n.q];
-    const def = QUEST[n.q];
+    const def = defOf(g, n.q);
     const st = run && def && !run.x ? def.steps[run.s] : undefined;
     if (st?.role && run!.who === n.by) continue;
     open.splice(i, 1);
@@ -722,7 +740,7 @@ function standInAt(g: Game, key: string) {
  */
 function standInGive(g: Game, qid: string): { c: ActCond; want: number; name: string; st: StepDef } | null {
   const run = g.p.quests?.a[qid];
-  const def = QUEST[qid];
+  const def = defOf(g, qid);
   if (!run || run.x || !def || run.s >= def.steps.length) return null;
   const st = def.steps[run.s];
   if (st.role && run.who !== STAND_IN) return null;
@@ -786,7 +804,7 @@ function stepText(g: Game, st: StepDef, run: QuestRun | undefined, current: bool
 
 /** The adventurer holding the current step's role (Q2 can name and mark them), or the stand-in. */
 export function roleHolder(g: Game, id: string): { id?: string; name: string; standIn: boolean } | null {
-  const def = QUEST[id];
+  const def = defOf(g, id);
   const run = g.p.quests?.a[id];
   const st = run && def?.steps[run.s];
   if (!st?.role || !run || run.x || !run.who) return null;
@@ -797,7 +815,7 @@ export function roleHolder(g: Game, id: string): { id?: string; name: string; st
 /** Claim a finished quest's reward. */
 export function claim(g: Game, id: string): boolean {
   if (questStatus(g, id) !== 'ready') return false;
-  const def = QUEST[id];
+  const def = defOf(g, id)!;
   const q = g.p.quests!;
   const r = def.reward;
   const acceptedAt = q.a[id].t;
@@ -810,7 +828,11 @@ export function claim(g: Game, id: string): boolean {
   // the chest rolls before the quest counts as done (its stream is keyed on the claims so far)
   const item = r.chest ? openChest(g, def, acceptedAt) : null;
   delete q.a[id]; // (a map entry: removing it keeps the others' order)
-  q.d.push(id);
+  // a notice is claimed for its week (season): it comes back with the next one; the week's first solver is noted
+  if (isNotice(id)) {
+    q.rc[id] = noticeCycle(id, acceptedAt);
+    if (id === WEEK_ID && noteSolve(g, weekIndex(acceptedAt), g.p.name, false)) g.system(`You are the first in the realm to answer this week's riddle.`, QUEST_COLOR);
+  } else q.d.push(id);
   if (q.pin === id) q.pin = undefined;
   const ks = r.keepsake ? KEEPSAKE[r.keepsake] : undefined;
   // a keepsake hangs at once if the wall has a free hook (+1% xp)
@@ -886,7 +908,7 @@ export interface QuestView {
 }
 
 export function questView(g: Game, id: string): QuestView | null {
-  const def = QUEST[id];
+  const def = defOf(g, id);
   if (!def) return null;
   const status = questStatus(g, id);
   const q = g.p.quests;
@@ -933,7 +955,9 @@ export function questView(g: Game, id: string): QuestView | null {
 /** The Questbook's lists (Q2 draws them): running (ready ones first), on offer, done (newest first). */
 export function questbookLists(g: Game): { active: QuestView[]; available: QuestView[]; done: QuestView[] } {
   if (!bookOpen(g)) return { active: [], available: [], done: [] };
-  const views = QUESTS.map((d) => questView(g, d.id)!);
+  const notices = postedNotices(g).map((d) => d.id);
+  for (const id in g.p.quests?.a ?? {}) if (isNotice(id) && !notices.includes(id)) notices.push(id);
+  const views = [...QUESTS.map((d) => d.id), ...notices].map((id) => questView(g, id)).filter((v): v is QuestView => !!v);
   const active = views.filter((v) => v.status === 'active' || v.status === 'ready').sort((a, b) => Number(b.status === 'ready') - Number(a.status === 'ready'));
   const available = views.filter((v) => v.status === 'available');
   const order = g.p.quests?.d ?? [];
@@ -965,7 +989,7 @@ export function questHud(g: Game): QuestHud {
   const line = v.status === 'ready' ? `Quest: ${v.title}: claim your reward` : `Quest: ${v.title}: ${cur?.text ?? ''}${v.need && v.need > 1 ? ` ${v.have}/${v.need}` : ''}`;
   if (guided) return { slot: 'goal', marker: 'goal', questLine: line, questId: pin };
   const run = g.p.quests!.a[pin!];
-  const mark = v.status === 'active' ? QUEST[pin!].steps[run.s].mark : undefined;
+  const mark = v.status === 'active' ? defOf(g, pin!)!.steps[run.s].mark : undefined;
   const questMark = mark && mark !== 'none' ? mark : undefined;
   return { slot: 'quest', marker: questMark ? 'quest' : 'none', questLine: line, questId: pin, questMark };
 }
@@ -979,7 +1003,7 @@ export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | nu
   if (goal) return { key: goal.id, spec: GOAL_TARGETS[goal.id] };
   const q = g.p.quests;
   const run = q?.pin ? q.a[q.pin] : undefined;
-  const def = q?.pin ? QUEST[q.pin] : undefined;
+  const def = q?.pin ? defOf(g, q.pin) : undefined;
   if (!run || run.x || !def || run.s >= def.steps.length) return null;
   const mark = def.steps[run.s].mark;
   return { key: `q:${q!.pin}:${run.s}`, spec: mark && mark !== 'none' && mark !== 'zone' ? mark : undefined };
