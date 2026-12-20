@@ -3023,7 +3023,7 @@
   duplicate reroll, pity math, cap and reset, claim on its own stream, ledger lines and save, the Gallery, swapping and
   its save, titles one at a time.
 
-## vNEXT — Quests Q6: QA of chapter 1 (qa-tester)
+## v0.193.1 — Quests Q6: QA of chapter 1 (qa-tester)
 - `tests/questch1.test.ts` (17): C4, R1, R2 and C1 end to end through the real hooks (a real snare, field, hearth, board,
   camp clearings, the workbench, the order book, the hand-over button, the Sunk Chest at Night), each ending in a claim
   that pays gold, rolls its chest piece (ledger `gearIn.quest`), grants the title and the keepsake; set aside and taken
