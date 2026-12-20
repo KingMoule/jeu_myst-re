@@ -3088,3 +3088,10 @@
 - Landed on v0.193.2: the flagstone keeps main's quiet name label (hiddenName) but no hasp sparkle, glint or lid
   light. QA follow-up: questtext's headless solve now plays every riddle step by step from its facts alone (a place
   used, a ring stood in, a carve or craft, a depth, the flagstone lifted), so R3, R4 and R5 have chapter 1's guarantee.
+
+## v0.194.1 — QA hunt on chapter 2 (qa-tester)
+- tests/qa_0434.test.ts (13 scenarios): C5, C2 and C3 played headless to the claim (wrong venue, zone, recipient,
+  depth and day part never count; C2's beacon and C3's harp finish through the real place click), set aside and taken
+  again (progress kept, nothing counts while shelved, survives a save), save -> load -> save byte-identical with chapter 2
+  running, a damaged quest save loads, the v0.188 fixture, 8 h catch-up, a 30-min realm run with hourly catch-ups, the six
+  chapter 2 chests' chase rules, and the questbook model in every quest state. No defects found.
