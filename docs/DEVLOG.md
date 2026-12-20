@@ -3179,3 +3179,16 @@
 - New module `src/game/shares.ts`; `src/game/game.ts` has no player literals left; the elite, world boss and rift hooks pay per player.
 - Solo play byte-identical (both simhash pins unchanged; QA compared save bytes over 18,000 ticks against main); no save change. Tests: tests/s32-*.test.ts (5 files), tests/qa_s32.test.ts (14).
 - Open: follow-ups in the roadmap under S3.3, S3.6, S3.7, S3.10 and S3.14.
+
+## v0.198.1 — Polish: ground edges (technical-artist)
+- The tile grid no longer shows as a checkerboard: grass, dark grass, marsh, sand, dirt road, ash and snow interleave in
+  2-pixel blocks across their borders (`src/render/groundedge.ts`, seeded hash, both painters in `src/render/renderer.ts`).
+- Lava pools get a dark cooled rim (the 3D glow dims at the edges); paving along soft ground ends in kerbstones with joints.
+- Snow gets wind drifts and rare glints; some ice tiles get a short diagonal crack.
+- Runs only while a chunk is painted (cached): 3D chunk paint 7.3 -> 7.9 ms, no per-frame work, no draw calls; 3D, classic 2D
+  and the phone covered.
+- Tests: tests/groundedge.test.ts (13). Plan and review by the technical artist; built by two builders; shot-checker and the
+  artist's own eyes as the gate.
+- Open: east and west faces of terrain blocks render near-black by day (fill light vs sun, needs a live look); the dungeon
+  portal ring is a smooth ellipse (snap to the pixel grid); borders could read diagonal neighbours; `ICE.crackAmt` 0.3 -> 0.45
+  if cracks read too faint.
