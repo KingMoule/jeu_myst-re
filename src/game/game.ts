@@ -16,7 +16,8 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
-import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, isPlayerRef, makeActor, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
+import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
+import { canTake, forPlayersNear, killPayees, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
@@ -90,6 +91,12 @@ export interface Monster {
   elite?: EliteInfo;
   /** World boss def id (see worldboss.ts). */
   worldBoss?: string;
+  /**
+   * S3.2 (runtime only, shares.ts): an elite or boss grown for the players on it: how many it is grown for (absent: 1)
+   * and its own maximum health before it grew.
+   */
+  scaledFor?: number;
+  baseHp?: number;
   /** Attunement slow (runtime only). */
   slowUntil?: number;
   slowPct?: number;
@@ -327,6 +334,11 @@ export interface GroundLoot {
   entry: InvEntry | null;
   gold: number;
   expires: number;
+  /**
+   * S3.2: personal loot, seen and taken only by the player with this ref for its whole life (shares.ts `canTake`).
+   * Absent: free loot, as always solo (set only with two players or more, or a keeper: `Game.lootOwner`).
+   */
+  owner?: Ref;
 }
 
 export interface Floater {
@@ -451,6 +463,11 @@ export class Game {
   /** S3.1b: the players by ref (`actorOf`). Kept by the constructor, `addActor` and `removeActor`. */
   readonly byRef = new Map<Ref, Actor>();
   /**
+   * S3.2: the players in join order as an array (the same actors as `players`), for the realm's loops over every
+   * player in hot paths (monsters' aggro, area blows) without an iterator. Kept with `players`; never write it.
+   */
+  readonly roster: Actor[] = [];
+  /**
    * S3.1b: the stand-in that acts in every realm phase of `update` when set (`useKeeper`: the shared realm, tests): a
    * character parked where nothing is awake, never in `players`, ref `KEEPER_REF`. Null (solo, S2's one-player host):
    * the primary actor acts in the realm phases, as before.
@@ -500,6 +517,7 @@ export class Game {
     this.actor = makeActor(SOLO_REF, SOLO_REF, s.player, s);
     this.players.set(SOLO_REF, this.actor);
     this.byRef.set(SOLO_REF, this.actor);
+    this.roster.push(this.actor);
     // item ids count on in the realm (repaired from the ids already there if the counter was lost)
     s.idSeq = nextIdSeq(s, s.idSeq);
     bindIds(s);
@@ -621,6 +639,7 @@ export class Game {
     const a = makeActor(id, ref, ch, mine);
     this.players.set(id, a);
     this.byRef.set(ref, a);
+    this.roster.push(a);
     this.withActor(a, () => this.recalc());
     return a;
   }
@@ -632,6 +651,7 @@ export class Game {
     if (a === this.actor) throw new Error('the acting actor cannot leave');
     this.players.delete(id);
     this.byRef.delete(a.ref);
+    this.roster.splice(this.roster.indexOf(a), 1);
     for (const m of this.monsters) if (m.target === a.ref) m.target = null;
   }
 
@@ -965,7 +985,9 @@ export class Game {
   }
 
   posOf(ref: Ref): { x: number; y: number } | null {
-    if (ref === 'player') return this.p;
+    // S3.2: any player in the game, by their character (solo: the player)
+    const pa = this.byRef.get(ref);
+    if (pa) return charOf(this, pa);
     if (ref === CARAVAN_REF) return this.delve && this.world === this.delve.floor.world ? null : caravanPos(this);
     if (this.delve?.allies?.length && this.world === this.delve.floor.world) return allyPos(this, ref);
     const a = this.sim.byId(ref);
@@ -977,24 +999,37 @@ export class Game {
    * adventurer. Monster behaviours that hurt more than their quarry use it (behaviors.ts).
    */
   monsterStrike(m: Monster, ref: Ref, dmg: number, melee = true) {
-    if (ref === 'player') {
-      this.hurtPlayer(dmg * (this.sim.parties?.takenMul('player') ?? 1), m.level, m.name);
-      if (melee) powerOnHurt(this, m, dmg);
-    } else if (ref === CARAVAN_REF) hurtCaravan(this, dmg);
+    // S3.2: a blow on a player lands as that player (sweep rule R4)
+    const pa = this.byRef.get(ref);
+    if (pa)
+      this.withActor(pa, () => {
+        this.hurtPlayer(dmg * (this.sim.parties?.takenMul(ref) ?? 1), m.level, m.name);
+        if (melee) powerOnHurt(this, m, dmg);
+      });
+    else if (ref === CARAVAN_REF) hurtCaravan(this, dmg);
     else if (!(this.delve && hurtAlly(this, ref, dmg, m))) this.sim.hurtAgent(ref, dmg, m);
   }
 
   /** Damage to monster from a source. Handles death and rewards. */
-  hitMonster(m: Monster, amount: number, src: Ref, crit = false) {
+  hitMonster(m: Monster, amount: number, src: Ref, crit = false): void {
     if (m.dead) return;
-    const srcLvl = src === 'player' ? this.level('combat') : levelForXp(this.sim.byId(src)?.xp.combat ?? 0);
+    // S3.2: a player's blow lands as that player (a cleave, a thorn, a blow dealt while another acts: sweep rule R4);
+    // `mine` then means "the acting player struck" (a player who left strikes like a stranger: no stats, no pay)
+    if (src !== this.actor.ref) {
+      const pa = this.byRef.get(src);
+      if (pa) return this.withActor(pa, () => this.hitMonster(m, amount, src, crit));
+    }
+    const mine = src === this.actor.ref && isPlayerRef(src);
+    const srcLvl = mine ? this.level('combat') : levelForXp(this.sim.byId(src)?.xp.combat ?? 0);
     if (m.def.behavior) {
       const k = behaviorTakenMul(this, m, src);
       if (k <= 0) return; // underground: the blow finds only dirt
       amount *= k;
     }
-    if (src === 'player') amount *= powerDamageMul(this, m);
+    if (mine) amount *= powerDamageMul(this, m);
     amount *= this.sim?.parties?.dmgMul(src, m) ?? 1; // party strikers hit a little harder; balanced groups on their elite too
+    // a second player on an elite or a boss: it grows for them before their first blow lands (never solo)
+    if (mine && this.roster.length > 1 && (m.elite || m.boss) && !m.contrib.has(src)) scaleForPlayers(this, m, src);
     const dealt = Math.max(1, eliteAbsorb(m, amount * (1 - armorReduction(m.armor, srcLvl))));
     if (!Number.isFinite(dealt)) return; // a NaN/Infinity hit would poison hp and contribution
     // contribution counts the health actually taken: a huge overkill finisher does not steal the shares
@@ -1005,7 +1040,7 @@ export class Game {
     const fresh = !m.target;
     if (!m.target) m.target = src;
     if (m.def.behavior || m.lurk) behaviorOnHit(this, m, src, fresh, dealt);
-    if (src === 'player') {
+    if (mine) {
       teleHit(this, m, taken, crit);
       this.float(m.x, m.y - 0.8 * m.size, (crit ? '✦' : '') + Math.round(dealt), crit ? '#ffdd55' : '#ffffff', crit);
       if (crit) this.addFx('crit', m.x, m.y, String(m.size)); // sparks fly (the renderer reads the size from the tag)
@@ -1017,7 +1052,7 @@ export class Game {
       this.s.rift.bossHp = Math.max(0, m.hp);
     }
     if (m.hp <= 0) this.killMonster(m, src);
-    else if (src === 'player') powerOnHit(this, m, amount);
+    else if (mine) powerOnHit(this, m, amount);
   }
 
   killMonster(m: Monster, killer: Ref) {
@@ -1026,7 +1061,11 @@ export class Game {
     if (m.hurl) dropBoulder(this, m);
     // a hoarwisp bursts into its two halves (Monsters 7); its own rewards go out as usual below
     if (m.def.behavior === 'split' && !m.half) splitApart(this, m, killer);
-    if (m.contrib.has('player')) this.emit('sfx', 'kill');
+    // every player who struck it hears it fall (events go to the acting player)
+    for (const r of m.contrib.keys()) {
+      const pa = isPlayerRef(r) ? this.byRef.get(r) : undefined;
+      if (pa) this.withActor(pa, () => this.emit('sfx', 'kill'));
+    }
     if (m.spawner >= 0) {
       const sp = this.world.spawners[m.spawner];
       sp.alive--;
@@ -1038,32 +1077,43 @@ export class Game {
       this.sim.onRiftBossKilled(m);
       return;
     }
-    const playerDmg = m.contrib.get('player') ?? 0;
-    // a companion's blow below counts for the party (the player)
+    // a companion's blow below counts for the party (the player; the Stair is one run at a time until S3.12)
     const allyKill = !!this.delve && allyKilled(this, killer, m);
-    const credited = killer === 'player' || playerDmg > m.maxHp * 0.3 || allyKill;
-    if (credited) (teleKill(this, m), this.rewardPlayerKill(m), powerOnKill(this, m), attuneOnKill(this, m), this.act('kill', m.def.id, 1, m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined));
+    // S3.2: who is paid and how much (shares.ts; solo: the old rule, weight 1); each paid player as the acting one
+    const pay = killPayees(this, m, killer, allyKill);
+    const kind = m.def.regional ? 'regional' : m.leader ? 'leader' : m.elite ? 'elite' : undefined;
+    for (const { a, w } of pay) this.withActor(a, () => (teleKill(this, m), this.rewardPlayerKill(m, 0, w), powerOnKill(this, m), attuneOnKill(this, m), this.act('kill', m.def.id, 1, kind)));
+    const credited = pay.length > 0;
     if (this.delve) onDelveKill(this, m, credited);
-    if (m.elite) onEliteDeath(this, m, killer, credited);
+    if (m.elite) onEliteDeath(this, m, killer, pay);
     if (m.raid !== undefined) onRaiderDeath(this, m);
     if (m.camp !== undefined) onCampDeath(this, m);
-    if (m.place !== undefined) onPlaceFoeDeath(this, m, credited);
-    if (killer !== 'player' && !allyKill) this.sim.onAgentKill(killer, m);
+    if (m.place !== undefined) {
+      // (its first kill is marked on the shared save until S3.3 makes places per player: the first payee has it)
+      if (credited) for (const { a } of pay) this.withActor(a, () => onPlaceFoeDeath(this, m, true));
+      else onPlaceFoeDeath(this, m, false);
+    }
+    if (!isPlayerRef(killer) && !allyKill) this.sim.onAgentKill(killer, m);
     this.sim.parties.onKill(killer, m);
   }
 
-  rewardPlayerKill(m: Monster, bonus = 0) {
+  /**
+   * Pay the acting player for `m`: XP, gold, materials and gear, at weight `w` (S3.2, shares.ts: 1 solo and for one
+   * player on a kill; a group's share otherwise): XP and gold are scaled, drop chances too except sure ones, and the
+   * bad-luck count grows by `w`. Loot dropped here is the payee's own in a shared realm (`lootOwner`).
+   */
+  rewardPlayerKill(m: Monster, bonus = 0, w = 1) {
     this.p.stats.kills++;
-    this.addXp('combat', m.xp);
-    const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus) * this.sim.guilds.goldMult('player'));
+    this.addXp('combat', w === 1 ? m.xp : m.xp * w);
+    const gold = Math.round(m.gold * this.r.range(0.6, 1.4) * (1 + this.stats.goldFind / 100) * (1 + bonus) * this.sim.guilds.goldMult(refOf(this)) * w);
     this.dropLoot(m.x, m.y, null, gold); // counted in the ledger when picked up
-    for (const d of m.def.drops) if (this.r.chance(d.chance)) this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
+    for (const d of m.def.drops) if (this.r.chance(scaleChance(d.chance, w))) this.dropLoot(m.x + this.r.range(-0.4, 0.4), m.y + this.r.range(-0.4, 0.4), { kind: 'mat', id: d.id, qty: this.r.int(d.min, d.max) }, 0);
     // gear drops
     // (a hoarwisp's half rolls for gear less often: a whole one already did)
     const dropChance = m.boss ? 1 : (0.16 + (m.def.aggro ? 0.04 : 0)) * (m.half ? SPLIT_GEAR : 1);
     const n = m.boss ? 3 : 1;
     for (let i = 0; i < n; i++) {
-      if (!this.r.chance(dropChance)) continue;
+      if (!this.r.chance(scaleChance(dropChance, w))) continue;
       // bad luck protection: after many kills without a rare, push rarity upward
       const pityBonus = this.p.pity > 120 ? 1 : this.p.pity > 60 ? 0.4 : 0;
       const ilvl = clamp(m.level + this.r.int(-1, 2), 1, 999);
@@ -1073,7 +1123,7 @@ export class Game {
     }
     const sp = m.boss ? rollSpecialDrop(this.r, clamp(m.level + 2, 1, 999), 'rift', this.stats.magicFind) : null;
     if (sp) this.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
-    this.p.pity++;
+    this.p.pity += w;
     // partymates close by roll for gear of their own (N4); the player's drops above are untouched
     mateOwnRolls(this, m);
     playerWear(this, 'kill');
@@ -1086,10 +1136,25 @@ export class Game {
       x = this.p.x;
       y = this.p.y;
     }
-    this.loot.push({ id: this.nextLootId++, x, y, entry, gold, expires: this.now + 180 });
+    const l: GroundLoot = { id: this.nextLootId++, x, y, entry, gold, expires: this.now + 180 };
+    const owner = this.lootOwner();
+    if (owner !== undefined) l.owner = owner;
+    this.loot.push(l);
+  }
+
+  /**
+   * S3.2: whose loot a drop is right now. With two players or more (or a keeper), loot dropped while a player acts is
+   * theirs (their kill's pay, an elite's spoils, a cache they opened); loot dropped in a realm phase is free. Solo:
+   * always free (undefined), so solo loot never carries an owner.
+   */
+  lootOwner(): Ref | undefined {
+    if (this.realmPhase || (this.roster.length < 2 && !this.keeper)) return undefined;
+    return this.actor.ref;
   }
 
   pickUp(l: GroundLoot): boolean {
+    // S3.2: another player's personal loot is not ours to take
+    if (!canTake(l, this.actor.ref)) return false;
     if (l.gold > 0) {
       const cut = this.delve ? allyGoldCut(this, l.gold) : partyGoldCut(this, l.gold);
       this.credit(refOf(this), l.gold - cut, 'loot');
@@ -1172,7 +1237,8 @@ export class Game {
     this.path = [];
     this.action = null;
     this.invuln = 4;
-    for (const m of this.monsters) if (m.target === 'player') m.target = null;
+    const me = this.actor.ref; // (only this player's foes lose them: another player's fights go on)
+    for (const m of this.monsters) if (m.target === me) m.target = null;
     this.system(`You were slain by ${src}. You lost ${fmtGold(lost)} and woke up in ${wake.where}. Your gear took a beating.`, '#ff7070');
     this.toast('You died', '#ff5555');
     this.emit('death');
@@ -1229,7 +1295,7 @@ export class Game {
       }
     }
     // a calm creature wandering over the Tilled Field never steals a click meant for your plots
-    if (best && !best.boss && best.def.aggro <= 0 && best.target !== 'player') {
+    if (best && !best.boss && best.def.aggro <= 0 && !isMe(this, best.target)) {
       const f = this.world.stations.find((s) => s.id === 'field');
       if (f && tx >= f.bx && tx < f.bx + f.w && ty >= f.by && ty <= f.by + f.h) best = null;
     }
@@ -1239,7 +1305,7 @@ export class Game {
       return;
     }
     // loot?
-    const l = this.loot.find((l) => dist(l.x, l.y, wx, wy) < 0.7);
+    const l = this.loot.find((l) => canTake(l, this.actor.ref) && dist(l.x, l.y, wx, wy) < 0.7);
     if (l) {
       this.action = { type: 'loot', loot: l };
       this.walkTo(Math.floor(l.x), Math.floor(l.y));
@@ -1447,7 +1513,7 @@ export class Game {
     if (this.stats.weapon !== 'sword') {
       this.projectiles.push({ x: this.p.x, y: this.p.y - 0.5, tx: m.x, ty: m.y - 0.4, t: 0, dur: 0.18, color: this.stats.weapon === 'bow' ? '#e8d8a0' : '#9fd0ff', kind: this.stats.weapon === 'bow' ? 'arrow' : 'bolt' });
     } else this.addFx('slash', m.x, m.y);
-    this.hitMonster(m, dmg, 'player', crit);
+    this.hitMonster(m, dmg, refOf(this), crit);
     attuneAfterHit(this, m, dmg, basic);
   }
 
@@ -2059,7 +2125,7 @@ export class Game {
       }
       this.moving = true;
     }
-    for (const l of this.loot) if (dist(p.x, p.y, l.x, l.y) < (l.entry?.kind === 'item' ? 1.6 : 2.4)) this.pickUp(l);
+    for (const l of this.loot) if (dist(p.x, p.y, l.x, l.y) < (l.entry?.kind === 'item' ? 1.6 : 2.4) && canTake(l, this.actor.ref)) this.pickUp(l);
 
     const a = this.action;
     if (!a) return;
@@ -2255,17 +2321,48 @@ export class Game {
     return w.inBounds(tx, ty) && this.quietMask[w.idx(tx, ty)] === 1;
   }
 
+  /**
+   * S3.2: may monster `m` start a fight with player `a` (aggro, an ambush, a waking stump)? Not while they are
+   * invulnerable (just woken), in a safe place or on quiet ground, nor more than 12 levels over their combat level.
+   * Reads the player without acting as them (the realm's monster phase asks it for every player).
+   */
+  engageable(a: Actor, m: Monster): boolean {
+    const c = charOf(this, a);
+    return a.rt.invuln <= 0 && !this.world.safeAt(c.x, c.y) && m.level <= levelForXp(c.xp.combat) + 12 && !this.quietGround(c.x, c.y);
+  }
+
+  /**
+   * S3.2: the player monster `m` would pick as its quarry: the nearest within `r` tiles that it may engage
+   * (`engageable`), ties to the earlier joiner; undefined if none. Solo: the player, exactly when the old
+   * "within range and may engage" test held. No allocation (hot: every idle aggressive monster, every tick).
+   */
+  quarry(m: Monster, r: number): Actor | undefined {
+    const list = this.roster;
+    let best: Actor | undefined;
+    let bd = r;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      const c = charOf(this, a);
+      const d = dist(m.x, m.y, c.x, c.y);
+      if (d < bd && this.engageable(a, m)) {
+        bd = d;
+        best = a;
+      }
+    }
+    return best;
+  }
+
   updateMonsters(dt: number) {
-    const p = this.p;
     for (const m of this.monsters) {
       if (m.dead) continue;
       if (m.flash > 0) m.flash -= dt;
       m.atkTimer -= dt;
       if (m.elite) eliteTick(m, dt);
-      const canEngage = () => this.invuln <= 0 && !this.world.safeAt(p.x, p.y) && m.level <= this.level('combat') + 12 && !this.quietGround(p.x, p.y);
-      if ((m.def.behavior || m.summoned) && behaviorTick(this, m, dt, canEngage)) continue;
+      if ((m.def.behavior || m.summoned) && behaviorTick(this, m, dt)) continue;
+      // S3.2: an idle aggressive monster picks the nearest player it may engage (solo: the player, as before)
       if (!m.target && m.def.aggro > 0) {
-        if (dist(m.x, m.y, p.x, p.y) < m.def.aggro && canEngage()) m.target = 'player';
+        const q = this.quarry(m, m.def.aggro);
+        if (q) m.target = q.ref;
       }
       let tgt = m.target ? this.posOf(m.target) : null;
       if (m.target && !tgt) m.target = null;
@@ -2273,6 +2370,7 @@ export class Game {
         m.target = null;
         tgt = null;
         if (!m.boss) {
+          if (m.scaledFor !== undefined) unscale(m);
           m.hp = m.maxHp;
           m.contrib.clear();
         }
@@ -2290,12 +2388,17 @@ export class Game {
           if (m.def.behavior) behaviorOnAttack(this, m);
           if (m.elite) eliteOnHit(m, dmg);
           if (m.def.ranged) this.projectiles.push({ x: m.x, y: m.y - 0.4, tx: tgt.x, ty: tgt.y - 0.4, t: 0, dur: 0.3, color: m.accent, kind: 'spit' });
-          if (m.target === 'player') {
-            this.hurtPlayer(dmg * (this.sim.parties?.takenMul('player') ?? 1), m.level, m.name);
-            powerOnHurt(this, m, dmg);
+          const pa = this.byRef.get(m.target);
+          if (pa) {
+            // S3.2: the blow lands as its player; a boss's quake then shakes every player close by
+            const ref = m.target;
+            this.withActor(pa, () => {
+              this.hurtPlayer(dmg * (this.sim.parties?.takenMul(ref) ?? 1), m.level, m.name);
+              powerOnHurt(this, m, dmg);
+            });
             if (m.boss && this.r.chance(0.3)) {
               this.addFx('quake', m.x, m.y);
-              if (dist(m.x, m.y, p.x, p.y) < 3) this.hurtPlayer(dmg * 0.6, m.level, m.name);
+              forPlayersNear(this, m.x, m.y, 3, () => this.hurtPlayer(dmg * 0.6, m.level, m.name));
             }
           } else if (m.target === CARAVAN_REF) hurtCaravan(this, dmg);
           else if (!(this.delve && hurtAlly(this, m.target, dmg, m))) this.sim.hurtAgent(m.target, dmg, m);

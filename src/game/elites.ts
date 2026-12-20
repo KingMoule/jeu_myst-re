@@ -8,6 +8,7 @@ import { isMe } from './actor';
 import { makeItem, randomDrop } from './loot';
 import { rollSpecialDrop } from './sets';
 import type { Game, Monster, Ref } from './game';
+import type { Payee } from './shares';
 
 /** Runtime elite data attached to a Monster (monsters are not saved, so neither is this). */
 export interface EliteInfo {
@@ -143,10 +144,16 @@ export function eliteLoot(r: RNG, level: number, magicFind: number): Item[] {
   return out;
 }
 
-/** Death hook: volatile burst, extra loot and the announcement. Called from Game.killMonster. */
-export function onEliteDeath(g: Game, m: Monster, killer: Ref, playerCredited: boolean) {
+/**
+ * Death hook: volatile burst, extra loot and the announcement. Called from Game.killMonster with the paid players
+ * (shares.ts `killPayees`; solo: the player, or nobody).
+ * TODO(S3.2 W1.2): the burst hurts every player within 2.5 tiles (`forPlayersNear`), and each payee gets the whole
+ * spoils block as the acting player (Build plan S3.2 §4). Until then: the acting player, as before.
+ */
+export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[]) {
   const e = m.elite;
   if (!e) return;
+  const playerCredited = pay.length > 0;
   if (e.mods.includes('volatile')) {
     g.addFx('quake', m.x, m.y);
     const dmg = m.dmg * 1.4;

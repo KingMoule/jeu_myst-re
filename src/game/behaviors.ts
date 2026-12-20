@@ -1,6 +1,7 @@
 import { dist } from '../core/util';
 import { MONSTER, monsterStats, type MonsterDef } from '../data/monsters';
-import { isMe, refOf } from './actor';
+import { levelForXp } from '../data/skills';
+import { charOf, isMe, refOf } from './actor';
 import { eliteOnHit } from './elites';
 import type { Ember, Game, Lane, Monster, Ref, Smoke, Sweep, Wave, Web } from './game';
 import { T } from './world';
@@ -575,9 +576,10 @@ export function springAmbush(g: Game, m: Monster, ref: Ref) {
 
 /**
  * Per-frame hook from Game.updateMonsters, before the ordinary chase/attack/wander. Returns true when the behaviour
- * owned the monster's frame (hiding or fleeing).
+ * owned the monster's frame (hiding or fleeing). S3.2: a monster that springs or wakes on someone picks among every
+ * player with `g.quarry` (the nearest it may engage).
  */
-export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): boolean {
+export function behaviorTick(g: Game, m: Monster, dt: number): boolean {
   const b = m.def.behavior;
   if (m.summoned && summonTick(g, m)) return true;
   if (b === 'charge') return chargeTick(g, m, dt);
@@ -591,7 +593,7 @@ export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => b
   if (b === 'split') return splitTick(g, m);
   if (b === 'swoop') return swoopTick(g, m, dt);
   if (b === 'web') return webTick(g, m);
-  if (b === 'root') return rootTick(g, m, dt, canSpring);
+  if (b === 'root') return rootTick(g, m, dt);
   if (b === 'leap') return leapTick(g, m);
   if (b === 'hurl') return hurlTick(g, m);
   if (b === 'scorch') return scorchTick(g, m, dt);
@@ -599,8 +601,9 @@ export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => b
   if (b === 'burrow') return burrowTick(g, m, dt);
   if (b === 'ambush') {
     if (m.lurk) {
-      if (canSpring() && dist(m.x, m.y, g.p.x, g.p.y) < AMBUSH_RANGE) {
-        springAmbush(g, m, refOf(g));
+      const q = g.quarry(m, AMBUSH_RANGE);
+      if (q) {
+        springAmbush(g, m, q.ref);
         return false;
       }
       if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
@@ -1401,21 +1404,24 @@ function closeRoots(g: Game, m: Monster) {
   if (m.elite) eliteOnHit(m, dmg);
 }
 
-function rootTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): boolean {
+function rootTick(g: Game, m: Monster, dt: number): boolean {
   const now = g.now;
   if (m.rootHeld && now >= m.rootUntil!) m.rootHeld = m.rootUntil = undefined;
   if (m.lurk) {
     // asleep: a stump like any other, until someone walks right past
-    const d = dist(m.x, m.y, g.p.x, g.p.y);
-    if (d < WAKE_R && canSpring()) {
-      wake(g, m, refOf(g));
+    const q = g.quarry(m, WAKE_R);
+    if (q) {
+      wake(g, m, q.ref);
       return true;
     }
     // (Monsters 7) brushing right past it wakes it even on quiet ground: its roots stir with no quarry, and only
     // whoever stays in the ring is caught (a beginner far under it, or someone standing still at work, is let be)
-    if (d < NEAR_WAKE && g.moving && g.invuln <= 0 && !g.world.safeAt(g.p.x, g.p.y) && m.level <= g.level('combat') + NEAR_LEAGUE) {
-      wake(g, m);
-      return true;
+    for (const a of g.roster) {
+      const c = charOf(g, a);
+      if (dist(m.x, m.y, c.x, c.y) < NEAR_WAKE && a.rt.moving && a.rt.invuln <= 0 && !g.world.safeAt(c.x, c.y) && m.level <= levelForXp(c.xp.combat) + NEAR_LEAGUE) {
+        wake(g, m);
+        return true;
+      }
     }
     if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
     return true;
