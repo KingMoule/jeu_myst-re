@@ -37,10 +37,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Whisperwillow for bows, a new staff unique) and R5 (a new quest-only ring, the Sleeper's brother's) in Q9; a
     chat-director cause for claims and keepsakes (Q7).
   - [x] Q6 QA chapter 1 (qa-tester) — v0.193.1: every quest end to end, abandon/resume (C1 with a role), offline crop step, save size, views, phone, the realm server path (`tests/questch1.test.ts`); fixed a realm leave/join race.
-  - [ ] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer): notices tab, affixed targets, share
-    window, sim pull, chat causes; new simhash recorded.
-  - [ ] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer): templates, adventurer solves,
-    camp-tale nudges, Chronicle lines, late solves still pay.
+  - [x] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer) — v0.195.0: `data/questboard.ts`,
+    `game/questboard.ts` (one affixed named elite per band each realm half-day, 10-min share window, live pull and
+    offline claims, chat-director `claim` cause), Notices tab. simhash full 427096c5 / core 49c3f560 (moved on purpose).
+    Open: pay is 30 x band top level (§3c) but §8's critic line says never better than the elite's drop: decide in a
+    balance pass; affix on the nameplate, map marker, `Game.act('bounty')`, chunked-realm hook, Chronicle line.
+  - [x] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer) — v0.195.0: `game/notices.ts` (riddle per
+    realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
+    camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
+    re-show the riddle card each week, questchat lines for notice claims, validate `questRealm` in `migrate`.
   - [ ] Q9 (phase 2) chapter 2 (narrative-designer, then world-builder): R3, R4, R5, C5, C2, C3, rites, riddle
     templates, ~60 chat lines, the Stair flagstone prop.
     - [x] Q9 part 1 text and data (narrative-designer) — v0.194.0: the six quests in `data/quests.ts`, the 4 rites and the

@@ -3096,3 +3096,18 @@
   running, a damaged quest save loads, the v0.188 fixture, 8 h catch-up, a 30-min realm run with hourly catch-ups, the six
   chapter 2 chests' chase rules, and the questbook model in every quest state. No defects found.
 - The half-hour live-simulation scenario gets 60 s like its neighbour (it took 31.5 s under a loaded CI run).
+## v0.195.0 — Quests Q8 the week's riddle and season rites, Q7 bounties (gameplay-programmer x2)
+- Q8 (`game/notices.ts`): the week's riddle is rebuilt each realm week from the `questrites` templates (FNV hash of
+  seed and week, only places this realm has, facts word for word in the clue); the season's rite is offered in its
+  season. Both need `q_bread_bristles` done. Adventurers carrying the item walk there at the hour (world time) and
+  solve it (deed + chat line); a coarse pass offline. The first solver is kept in `questRealm.first` (12 weeks) and told
+  in the Chronicle; a camp tale of the solve gives the player's riddle its first nudge. A run keeps its week's riddle,
+  so a late solve pays; `rc[id]` holds the claimed week/season so notices repeat. No save bump.
+- Q7 (`data/questboard.ts`, `game/questboard.ts`): one affixed named elite per band every realm half-day, walking near
+  its kind's spawners; the first kill claims it, everyone who struck it in the 10 min before shares (player: gold,
+  a rare-or-better roll, a second as killer if alive; ledger `bounty`). Adventurers in the band are pulled to it live
+  and hunt missed slots offline; the claimer's line comes from the real kill through the chat director (`claim`, one per
+  60 s). Notices tab in the Questbook. `GameState.bounties?` optional, no save bump.
+- simhash moved on purpose (full 427096c5, core 49c3f560); diag: bounty gold ~0.4% of gold in.
+- Tests: tests/notices.test.ts (6), tests/bounties.test.ts (6). QA gates PASS on both (one fix: a null first-solver entry).
+
