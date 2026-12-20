@@ -43,6 +43,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     camp-tale nudges, Chronicle lines, late solves still pay.
   - [ ] Q9 (phase 2) chapter 2 (narrative-designer, then world-builder): R3, R4, R5, C5, C2, C3, rites, riddle
     templates, ~60 chat lines, the Stair flagstone prop.
+    - [x] Q9 part 1 text and data (narrative-designer) — vNEXT: the six quests in `data/quests.ts`, the 4 rites and the
+      week's riddle templates (`data/questrites.ts`), 65 chat lines (`data/questchat.ts`), two quest-only uniques
+      (Cobaltbough staff, Fenn's Tally ring), 4 keepsakes, R3's chase by weapon family. Steps flagged for part 2:
+      R4 step 2 `q9ring` (a hook for standing in an old stone ring after dark) and R5 step 2 `q9prop` (the loose
+      flagstone on Stair depth 12, hidden id `dg_flagstone`; the pages' tally text is `SLEEPER_TALLY` in data/places.ts).
+    - [ ] Q9 part 2 (world-builder): the flagstone prop, the ring hook, the tally pages; then remove the two flags.
   - [ ] Q10 (phase 2) QA (qa-tester).
 - [x] v0.159.1 — HOTFIX (owner lost progress, 2026-12-16): saves had stopped. A realm ~2 days old makes a ~2.6 M-char
   save; the save + its backup, stored raw (2 bytes a char in Chrome once any emoji or dash is in the state), passed

@@ -242,6 +242,14 @@ export const PAGE_TALE = [
 ];
 export const SLEEPER_END =
   'You fold the four pages and tuck them inside his coat. Against his chest, a sealed pouch: rimeowl down, a rime shard, a nugget of starmetal and a little coin. You draw his cloak over his face. For a moment the wind drops.';
+/**
+ * The Sleeper's count (quest "The Sleeper's Count", data/quests.ts q_sleepers_count): two more things his weighted pages
+ * say, to be read with the others (the world-builder wires them in Q9 part 2). Four days and three dogs make floor 12.
+ */
+export const SLEEPER_TALLY = [
+  "'Day four. Door to stair, and my brother gone down it. I buried his ring below the town where the stone moves, and I have counted every day since so I cannot lose the way.'",
+  "'Six dogs went out with us. Three of the dogs came home. I tie a knot in my sleeve for each, and a knot for each day, and I will tell no one the sum. It is only for family.'",
+];
 export const SLEEPER_GOLD = 200;
 export const SLEEPER_GOODS: { id: string; qty: number }[] = [
   { id: 'trap_rimedown', qty: 2 },

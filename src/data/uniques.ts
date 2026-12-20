@@ -51,6 +51,8 @@ export interface UniqueDef {
   campZone?: number;
   /** Landmark keepsake: given once by that place's story (game/places.ts), never in the general drop pool. */
   place?: string;
+  /** Quest chase item: only a quest's reward chest (data/quests.ts ChestSpec) holds it, never the general drop pool. */
+  quest?: string;
 }
 
 export const UNIQUES: UniqueDef[] = [
@@ -145,6 +147,19 @@ export const UNIQUES: UniqueDef[] = [
     affixes: [{ stat: 'hp', q: 0.7 }, { stat: 'xpGain', q: 0.6 }, { stat: 'gatherSpeed', q: 0.5 }],
     power: 'lastStand', value: 12,
     lore: 'A loop of harp-string bound in silver. In a whiteout it hums, very faintly, toward home.',
+  },
+  // Quest chase items (Q9): held only by their quest's reward chest, never in the general drop pool.
+  {
+    id: 'u_cobaltbough', name: 'Cobaltbough', base: 'staff', tier: 3, minIlvl: 30, quest: 'q_threefold',
+    affixes: [{ stat: 'dmgPct', q: 0.85 }, { stat: 'crit', q: 0.6 }, { stat: 'atkSpeed', q: 0.6 }],
+    power: 'nova', value: 45,
+    lore: 'Ash wood banded in three metals, quenched in one breath. It still remembers being a blade.',
+  },
+  {
+    id: 'u_fenn_tally', name: "Fenn's Tally", base: 'ring', tier: 0, minIlvl: 44, quest: 'q_sleepers_count',
+    affixes: [{ stat: 'hp', q: 0.85 }, { stat: 'regen', q: 0.7 }, { stat: 'xpGain', q: 0.7 }],
+    power: 'lastStand', value: 25,
+    lore: "A brother's ring, kept under a stone that moves. Whoever wears it counts their steps home, and gets there.",
   },
 ];
 export const UNIQUE: Record<string, UniqueDef> = Object.fromEntries(UNIQUES.map((u) => [u.id, u]));

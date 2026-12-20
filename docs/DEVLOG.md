@@ -3051,3 +3051,18 @@
   "0 running" with a reward waiting.
 - Tests: tests/sunkchest.test.ts (the name: dark by day, fade by distance, gone when set aside), tests/questbook.test.ts
   (every running/ready mix, the header on a ready quest).
+
+## vNEXT — Quests Q9 part 1: chapter 2 text and data (narrative-designer)
+- `src/data/quests.ts`: R3 `q_threefold` (the Banked Forge's three bars, then a forged blade; 30-40), R4 `q_ring_company`
+  (a camp tale; carve a talisman, then a stone ring after dark; 20-40), R5 `q_sleepers_count` (the Sleeper's letter, depth 12
+  of the Hollow Stair, the loose flagstone; 44-56), C5 `q_masons_debt` (fenslate to a Waystone plaque, 6 steps; 16-30), C2
+  `q_kiln_letters` (cinderpepper, tonics, a caravan, the Ash Warlord, the Old Beacon at Dusk; 30-42), C3 `q_borrowed_beat`
+  (a colossus, a cordial given to the cook, Stair depth 15, Radiant Motes, the Windharp at Dawn; 46+). New stand-in `cook`.
+- `src/data/questrites.ts`: the four season rites (3 steps each, a gather-or-buy and a brew-or-buy branch, then a place
+  step with goods) and the week's riddle templates (7 sites x items x 4 day parts x 4 frames, every combination read by a
+  test for the fairness rules). `src/data/questchat.ts`: 65 lines keyed by the runner's `quest` events (accept, step,
+  ready, claim) and by quest, plus camp-tale nudge lines; the chat director (Q7) will pick them, nothing fires them yet.
+- Chase items: `ChestSpec.chaseBy` (R3: Mournspike for blades, Whisperwillow for bows, the new Cobaltbough for staves);
+  `UniqueDef.quest` keeps the two new uniques out of the general pool (`rollSpecialDrop`). Four keepsakes added.
+- Flagged steps (`hook`): R4 step 2 `q9ring`, R5 step 2 `q9prop`; the lint skips them by name. Tests: tests/questchap2.test.ts
+  (rites, templates, chat, rewards, R3 headless); tests/questtext.test.ts now lints all ten quests.

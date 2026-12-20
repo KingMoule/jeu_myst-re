@@ -37,6 +37,9 @@ export function chaseOdds(spec: ChestSpec | null, pity: number): number {
   return Math.min(PITY_CAP, (spec.odds ?? 0) + PITY_STEP * pity);
 }
 
+/** The chase item a chest may hold for this player: the worn weapon's family unique when the spec has one (R3), else its default. */
+export const chaseOf = (g: Game, spec: ChestSpec): string | undefined => (g.p.equip.weapon && spec.chaseBy?.[g.p.equip.weapon.base]) || spec.chase;
+
 /** What the realm's stirring adds to the next chase chest (the Journal: "the realm stirs"), 0 when nothing. */
 export const pityBonus = (q: QuestSave | undefined): number => Math.min(PITY_CAP, PITY_STEP * (q?.pity ?? 0));
 
@@ -120,7 +123,7 @@ export function chestFloor(g: Game, spec: ChestSpec, slot: Slot, ilvl: number): 
  */
 export function rollChest(g: Game, r: RNG, def: QuestDef, spec: ChestSpec, q: QuestSave): { item: Item; unique: boolean } {
   const ilvl = chestIlvl(g, def);
-  const chase = spec.chase ? UNIQUE[spec.chase] : undefined;
+  const chase = spec.chase ? UNIQUE[chaseOf(g, spec)!] ?? UNIQUE[spec.chase] : undefined;
   if (chase) {
     const odds = chaseOdds(spec, q.pity);
     if (r.next() < odds) {
