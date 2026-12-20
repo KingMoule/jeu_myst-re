@@ -103,6 +103,33 @@ describe('S3.2 world boss with two players', () => {
     expect(g.loot.filter((l) => l.owner !== a.ref && l.owner !== b.ref && l.entry?.kind === 'item')).toEqual([]);
   });
 
+  it('a world boss killed through killMonster pays both players', () => {
+    const g = fresh();
+    const a = solo(g);
+    const b = join(g, 'Bryn');
+    const m = boss(g);
+    const min = contributorMin(m.maxHp, m.level);
+    expect(m.maxHp * 0.4).toBeGreaterThan(min);
+    m.contrib.set(SOLO_REF, m.maxHp * 0.4);
+    m.contrib.set(b.ref, m.maxHp * 0.4);
+    g.loot = [];
+    const before = [a, b].map((x) => charOf(g, x).stats.worldBosses ?? 0);
+    expect(() => g.killMonster(m, b.ref)).not.toThrow();
+    const rare = (e: unknown) => {
+      const x = e as { kind?: string; item?: { rarity: number } } | null;
+      return x?.kind === 'item' && x.item!.rarity >= 2;
+    };
+    [a, b].forEach((x, i) => {
+      const ch = charOf(g, x);
+      expect(ch.stats.worldBosses ?? 0).toBe(before[i] + 1);
+      const onGround = g.loot.filter((l) => l.owner === x.ref && rare(l.entry)).length;
+      const inBags = ch.inv.filter(rare).length;
+      expect(onGround + inBags).toBeGreaterThanOrEqual(1);
+    });
+    // every item of the kill is someone's own
+    expect(g.loot.filter((l) => l.entry?.kind === 'item' && !l.owner)).toEqual([]);
+  });
+
   it('the top damage line names each player by their own name', () => {
     const g = fresh();
     const b = join(g, 'Bryn');

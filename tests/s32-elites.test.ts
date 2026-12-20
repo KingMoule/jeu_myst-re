@@ -5,6 +5,7 @@ import { applyElite } from '../src/game/elites';
 import { Game, type Monster } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { SOLO_REF, charOf } from '../src/game/actor';
+import { xpForLevel } from '../src/data/skills';
 
 const SEED = 3203;
 const fresh = (seed = SEED) => new Game(newGame('Wick', seed), seed);
@@ -103,5 +104,60 @@ describe('S3.2 elite deaths with two players', () => {
     expect(g.p.stats.eliteKills).toBe(1);
     expect(charOf(g, b).stats.eliteKills).toBe(1);
     expect(slain(g)).toHaveLength(2);
+  });
+
+  it('two players kill an elite end to end through g.update', () => {
+    const g = fresh();
+    const b = second(g);
+    const m = plain(g)[0];
+    applyElite(m, ['hardened'], 'X the Kindled');
+    const base = m.maxHp;
+    for (const act of [g.actor, b]) {
+      charOf(g, act).xp.combat = xpForLevel(60);
+      g.withActor(act, () => g.recalc());
+      const ch = charOf(g, act);
+      ch.x = m.x + 0.4;
+      ch.y = m.y;
+      act.rt.path = [];
+      act.rt.action = { type: 'attack', monster: m };
+      act.rt.atkTimer = 0;
+    }
+    let top = m.maxHp;
+    for (let i = 0; i < 900 && !m.dead; i++) {
+      g.update(0.1);
+      top = Math.max(top, m.maxHp);
+    }
+    expect(m.dead).toBe(true);
+    // grown +50 % for the two who struck it
+    expect(top).toBe(Math.round(base * 1.5));
+    expect(m.contrib.has(SOLO_REF)).toBe(true);
+    expect(m.contrib.has(b.ref)).toBe(true);
+    expect(g.p.stats.eliteKills).toBe(1);
+    expect(charOf(g, b).stats.eliteKills).toBe(1);
+    const items = (ref: string) => g.loot.filter((l) => l.owner === ref && l.entry?.kind === 'item');
+    expect(items(SOLO_REF).length).toBeGreaterThanOrEqual(ELITE_LOOT.items);
+    expect(items(b.ref).length).toBeGreaterThanOrEqual(ELITE_LOOT.items);
+    // each walks over every drop: only their own comes to their bags
+    const spots = g.loot.map((l) => [l.x, l.y]);
+    expect(spots.length).toBeGreaterThan(0);
+    for (let i = 0; i < 30; i++) {
+      for (const act of [g.actor, b]) {
+        const [x, y] = spots[i % spots.length];
+        const ch = charOf(g, act);
+        ch.x = x;
+        ch.y = y;
+        act.rt.action = null;
+      }
+      g.update(0.1);
+    }
+    const uids = (a: typeof b) => {
+      const out = new Set<string>();
+      for (const e of charOf(g, a).inv) if (e?.kind === 'item') out.add(e.item.uid);
+      return out;
+    };
+    const mine = uids(g.actor);
+    const his = uids(b);
+    for (const u of mine) expect(his.has(u)).toBe(false);
+    expect(mine.size + his.size).toBeGreaterThan(0);
   });
 });

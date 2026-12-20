@@ -73,4 +73,23 @@ describe('S3.2 rift boss with two players', () => {
     // the one who left (5 % of the damage, enough had they stayed) is still on the ranking, by a question mark
     expect(topLine(g)[0]).toContain('? (5%)');
   });
+
+  it('a rift boss struck by both and killed through hitMonster', () => {
+    const g = fresh();
+    const b = second(g);
+    const m = riftBoss(g, {});
+    const base = m.maxHp;
+    const aRifts = g.p.stats.rifts;
+    const bRifts = b.ch.stats.rifts;
+    g.hitMonster(m, 4000, SOLO_REF);
+    g.hitMonster(m, 4000, b.ref);
+    expect(g.s.rift.bossMaxHp).toBe(Math.round(base * 1.7));
+    // both are over the 3 % floor of the scaled bar, so both are paid
+    expect(g.s.rift.contrib[SOLO_REF]).toBeGreaterThanOrEqual(0.03 * g.s.rift.bossMaxHp);
+    expect(g.s.rift.contrib[b.ref]).toBeGreaterThanOrEqual(0.03 * g.s.rift.bossMaxHp);
+    g.hitMonster(m, 1e9, b.ref);
+    expect(g.p.stats.rifts).toBe(aRifts + 1);
+    expect(b.ch.stats.rifts).toBe(bRifts + 1);
+    expect(g.s.rift.active).toBe(false);
+  });
 });
