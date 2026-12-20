@@ -3261,7 +3261,7 @@
 - Open: it reuses the 'serpent' shape recoloured ('pike' shape owed); a home-distance check before a dive (chained lunges can carry it past its leash); the ripples ring the quarry's spot wherever it stands (map2 says a bank spot); no shots taken.
 
 
-## vNEXT — Polish: graphics, land B's pair get their own shapes (technical-artist)
+## v0.203.1 — Polish: graphics, land B's pair get their own shapes (technical-artist)
 - Sprite pass (voxel models follow in 3D): the Reedback Snapper is now a `snapper` (a low turtle, reed-crested ridged
   shell, hooked head; frame 2 shut in its shell, 3 jaws flung wide over a snapping shell's last 0.4 s), Gristlejaw a
   `pike` (long spotted pike, duckbill jaw of pale teeth; frame 2 on end with spray for 0.55 s after it bursts up).

@@ -330,7 +330,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] v0.202.0, v0.203.0 — land B's pair (world-builder): the Reedback Snapper (`reedback_snapper`, band 4-12, behaviour
     `shellup`: a creak on the 2nd blow, shut 3 s after the 3rd (blows glance 0.2x), every third shutting ends in a snap,
     a 1.9-tile ring, 1.5x; step out). v0.203.0: B's regional elite Gristlejaw (`gristlejaw`, delta pike, Lv 14, behaviour `lunge`: it sinks, ripples ring
-    its quarry's spot 1.5 s, it bursts out there; a gentler first lunge, every third wide). vNEXT: own shapes ('snapper': shut
+    its quarry's spot 1.5 s, it bursts out there; a gentler first lunge, every third wide). v0.203.1: own shapes ('snapper': shut
     and jaw-open frames; 'pike': a burst frame). Left: a home-distance check before a dive, shots of the rings in 3D and 2D,
     the sunk pike's mound as a fin in the water, B's material for a recipe line, a narrative pass on the hint and floats.
   - [x] v0.180.0 — Polish: sprite pass on the stag, the briar bear, the urchin and the ram (voxel models follow).
