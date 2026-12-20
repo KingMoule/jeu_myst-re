@@ -193,8 +193,11 @@ goes out every 10 sends, so wait with `await flow(24)` before reading mirrored s
   tests/partyui.test.ts `fighters` does), `host.game.sim.parties.sendInvite(a)`, `await flow(24)`; with
   `const api = new PartyApi(cg)`: `api.invite()` matches `{ fromRef: a.id, from: a.name }`;
   `ask(() => api.accept())` ok, the server's `playerParty.members` contains `a.id`; after `flow(24)`, `api.view()`'s
-  member refs equal the server's `view('player')` refs; `ask(() => api.setLeader(a.id))` ok and `a.id` leads on the
-  server; `ask(() => api.kick(a.id))` → `{ ok: false, err: 'refused', msg: 'Only the party leader can do that.' }`;
+  member refs equal the server's `view('player')` refs. Accepting a lone adventurer's offer makes a pair *they* lead
+  (`create([a.id, 'player'])`), so: `ask(() => api.setLeader(a.id))` → `{ ok: false, err: 'refused', msg: 'Only the
+  party leader can do that.' }`; hand the lead to the player on the server (`P.setLeader('player', a.id)`); then
+  `ask(() => api.setLeader(a.id))` ok and `a.id` leads on the server; `ask(() => api.kick(a.id))` → `{ ok: false,
+  err: 'refused', msg: 'Only the party leader can do that.' }`;
   `ask(() => api.leave())` ok, the server's `playerParty` null, after `flow(24)` `api.view()` null.
 - Seat: in the existing "after leaving" test, before `client.close()`, put the seat in a party on the server (an
   adventurer as above, `sendInvite(a)` then `host.game.sim.parties.acceptInvite()` is true), then set two offers by
