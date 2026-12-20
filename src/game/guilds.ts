@@ -6,6 +6,7 @@ import { Charters, type GuildCharter } from './charters';
 import { Feuds, type FeudResult, type GuildFeud, type GuildTruce } from './feuds';
 import type { Game } from './game';
 import type { Sim } from './sim';
+import { socialOf } from './socialview';
 import { totalLevel, type AgentState, type GameState } from './state';
 
 /**
@@ -250,9 +251,16 @@ export class Guilds {
     return this.tagByName.get(name) ?? null;
   }
   nameOf(ref: string) {
-    return ref === 'player' ? this.g.p.name : this.sim.byId(ref)?.name ?? '?';
+    if (ref === 'player') return this.g.p.name;
+    const a = this.sim.byId(ref);
+    if (a) return a.name;
+    // the realm client has no adventurers: the server's mirror names them (S2.4)
+    const names = socialOf(this.g)?.names;
+    return names && Object.prototype.hasOwnProperty.call(names, ref) ? names[ref] : '?';
   }
   totalLevels(gd: Guild): number {
+    const lv = socialOf(this.g)?.levels;
+    if (lv && Object.prototype.hasOwnProperty.call(lv, gd.id)) return lv[gd.id];
     let t = 0;
     for (const m of gd.members) {
       if (m === 'player') t += totalLevel(this.g.p.xp);
@@ -412,7 +420,8 @@ export class Guilds {
     this.g.emit('guild');
   }
 
-  private reindex() {
+  /** The member and tag indexes rebuilt (S2.4: the realm client calls it when the server's guilds arrive). */
+  reindex() {
     this.byMember.clear();
     this.tagByName.clear();
     for (const gd of this.list)

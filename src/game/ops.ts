@@ -7,8 +7,11 @@
 // way": the server's patch and events bring the outcome, a refusal comes as a toast).
 // Game methods that are ops (`method: true`) keep their name, so the panels call `g.equip(i)` as always: the realm
 // client replaces those methods on its Game instance. Functions are called through `act(g, 'name', ...args)`.
+// S2.4 (docs/design/s24-ops.md): the homestead's, the guild's and the party's panels as ops too (`home*`, `guild*`,
+// `party*`); a croft op needs the player at their croft (`near`), and the guild's founding and joining wait for S3.2.
 // DOM-free (the server imports it).
-import { SLOTS, type InvEntry, type Slot } from '../data/items';
+import { MAT, SLOTS, type InvEntry, type Slot } from '../data/items';
+import { DECORS, STRUCTS, UPGRADES, type HomeStructId, type UpgradeId } from '../data/homestead';
 import type { Game } from './game';
 import type { Station } from './world';
 import { pickAttunement, pickGatherAttunement, resetAttunements, resetGatherAttunements, type GatherGroup, type WeaponFamily } from './attune';
@@ -22,7 +25,36 @@ import { factorBuy, factorSell } from './factor';
 import { harvest, harvestAll, plant, plantAll } from './farming';
 import { playerGive, sponsorGathering } from './gatherings';
 import { fillOrder } from './granary';
-import { storeMat, swapMount } from './homestead';
+import {
+  buildCoop,
+  build as buildStruct,
+  buildUpgrade,
+  claimCroft,
+  clearStall,
+  collectEggs,
+  hangRack,
+  harvestBed,
+  harvestGarden,
+  homefire,
+  moveDecor,
+  nearCroft,
+  placeDecor,
+  sendToPost,
+  setStallPrice,
+  setupHive,
+  sowAll,
+  sowBed,
+  stockStall,
+  storeAll,
+  storeMat,
+  swapMount,
+  takeDown,
+  takeHoney,
+  takeMat,
+} from './homestead';
+import { HALL, type HallLine } from './guilds';
+import type { PartyResult } from './parties';
+import { guildAccept, guildDecline, guildLeave, partyAccept, partyDecline } from './socialops';
 import { abandon, accept, claim, handOverTo, markSeen, pinQuest, readWelcome, wearTitle } from './quests';
 import { QUEST } from '../data/quests';
 import { sellToCollector, setOnShelf, takeFromShelf } from './lore';
@@ -41,6 +73,7 @@ import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, destroySlot, l
  * - `bool`; `gear`: an equipment slot; `where`: a worn talisman slot or a bag slot
  * - `enum:a|b|c`: one of those words
  * - `quest`: a quest id this build knows; `quests`: a list of them (at most 32, no repeats)
+ * - `mat`: a material id this build knows (S2.4: never a name an object has of its own, like `constructor`)
  */
 export type ArgKind = string;
 
@@ -49,6 +82,8 @@ export interface OpDef {
   run: (g: Game, ...a: any[]) => unknown;
   /** Where the player must stand (the server checks): any of these stations, within this many tiles. */
   at?: readonly [readonly Station['id'][], number];
+  /** S2.4: the game's own rule for where the player must be (the server checks it with `at`): e.g. at their croft. */
+  near?: (g: Game) => boolean;
   /** The return value read as a refusal code (null: it was done). Without it, the server looks at what changed. */
   ok?: (r: any) => string | null;
   /** The return value's words for the player when it refused (a `{ ok, msg }` answer's message). */
@@ -71,6 +106,20 @@ const okWord = (r: unknown) => (r === 'ok' ? null : typeof r === 'string' ? r : 
 const okFlag = (r: { ok: boolean } | null | undefined) => (r && r.ok ? null : 'said');
 const msgOf = (r: { msg?: string; text?: string } | null | undefined) => r?.msg ?? r?.text;
 const truthy = (r: unknown) => (r ? null : 'refused');
+/** S2.4: done when the answer is truthy, else the game said why (a toast); if it said nothing the server answers `refused`. */
+const said = (r: unknown) => (r ? null : 'said');
+/** S2.4: an answer that is null when done, else the game's words (not toasted: the client toasts them). */
+const errText = { ok: (r: string | null) => (r == null ? null : 'said'), msg: (r: string | null) => r ?? undefined };
+/** S2.4: a party call's answer (`PartyResult`): its reason is the game's words. */
+const partyAns = { ok: (r: PartyResult) => (r.ok ? null : 'said'), msg: (r: PartyResult) => (r.ok ? undefined : r.reason || undefined) };
+/** What a party op answers at once in the realm (the frame redraws when the mirror brings the party). */
+const PARTY_SENT: PartyResult = { ok: true, reason: '', code: 'ok' };
+/** An `enum:` kind made of these ids. */
+const oneOf = (ids: readonly string[]) => `enum:${ids.join('|')}`;
+const STRUCT_IDS = oneOf(STRUCTS.map((s) => s.id));
+const UPGRADE_IDS = oneOf(UPGRADES.map((u) => u.id));
+const DECOR_IDS = oneOf(DECORS.map((d) => d.id));
+const HALL_LINES = oneOf(HALL.map((h) => h.id));
 
 /** Every op. Names never change once released (a client of another build is refused at hello anyway). */
 export const OPS = {
@@ -141,8 +190,8 @@ export const OPS = {
   harvestAll: { args: [], run: (g: Game) => harvestAll(g), ok: truthy, sent: 0 },
   setOnShelf: { args: ['id'], run: (g: Game, id: string) => setOnShelf(g, id), ok: truthy, sent: true },
   takeFromShelf: { args: ['id'], run: (g: Game, id: string) => takeFromShelf(g, id), ok: truthy, sent: true },
-  storeMat: { args: ['id'], run: (g: Game, id: string) => storeMat(g, id), ok: truthy, sent: 0 },
-  swapWall: { args: ['id', 'id'], run: (g: Game, out: string, inn: string) => swapMount(g, out, inn), ok: truthy, sent: true },
+  storeMat: { args: ['id'], run: (g: Game, id: string) => storeMat(g, id), near: nearCroft, ok: truthy, sent: 0 },
+  swapWall: { args: ['id', 'id'], run: (g: Game, out: string, inn: string) => swapMount(g, out, inn), near: nearCroft, ok: truthy, sent: true },
   // ---- the Questbook (Quests Q2, ui/questbook.ts): the runner's own checks (status, the 8-quest cap) still apply; a
   // refused take comes back with the runner's words (the client toasts them)
   questAccept: { args: ['quest'], run: (g: Game, id: string) => accept(g, id), ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined), sent: true },
@@ -153,6 +202,54 @@ export const OPS = {
   questWelcome: { args: [], run: (g: Game) => readWelcome(g), sent: undefined },
   questSeen: { args: ['quests'], run: (g: Game, ids: string[]) => markSeen(g, ids), sent: undefined },
   questHandOver: { args: ['quest'], run: (g: Game, id: string) => handOverTo(g, id), ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined), sent: true },
+  // ---- S2.4: Thistledown Croft (ui/homestead.ts). Every one needs the player at their croft (`near`): the realm's map
+  // has no croft yet, so the server answers `range` there until S3.5 brings each player's homestead.
+  homeClaim: { args: [], run: (g: Game) => claimCroft(g), near: nearCroft, ok: said, sent: true },
+  homeRest: { args: [], run: (g: Game) => homefire(g), near: nearCroft, ok: said, sent: true },
+  homeBuild: { args: [STRUCT_IDS], run: (g: Game, id: HomeStructId) => buildStruct(g, id), near: nearCroft, ok: said, sent: true },
+  homeUpgrade: { args: [UPGRADE_IDS], run: (g: Game, id: UpgradeId) => buildUpgrade(g, id), near: nearCroft, ok: said, sent: true },
+  homeStoreAll: { args: [], run: (g: Game) => storeAll(g), near: nearCroft, ok: said, sent: 0 },
+  homeTake: { args: ['mat', 'all'], run: (g: Game, id: string, n: number) => takeMat(g, id, n), near: nearCroft, ok: said, sent: 0 },
+  homeHang: { args: ['mat'], run: (g: Game, raw: string) => hangRack(g, raw), near: nearCroft, ok: said, sent: 0 },
+  homeTakeDown: { args: [], run: (g: Game) => takeDown(g), near: nearCroft, ok: said, sent: 0 },
+  homeCart: {
+    args: [],
+    run: (g: Game) => sendToPost(g),
+    near: nearCroft,
+    ok: (r: { sold: number; listed: number }) => (r.sold + r.listed > 0 ? null : 'said'),
+    sent: { sold: 0, listed: 0, gold: 0 },
+  },
+  homeSow: { args: ['idx', 'mat'], run: (g: Game, i: number, seed: string) => sowBed(g, i, seed), near: nearCroft, ok: said, sent: true },
+  homeSowAll: { args: ['mat'], run: (g: Game, seed: string) => sowAll(g, seed), near: nearCroft, ok: said, sent: 0 },
+  homeHarvest: { args: ['idx'], run: (g: Game, i: number) => harvestBed(g, i), near: nearCroft, ok: said, sent: 0 },
+  homeHarvestAll: { args: [], run: (g: Game) => harvestGarden(g), near: nearCroft, ok: said, sent: 0 },
+  homeStock: { args: ['mat'], run: (g: Game, id: string) => stockStall(g, id), near: nearCroft, ok: said, sent: 0 },
+  homePrice: { args: ['price'], run: (g: Game, price: number) => setStallPrice(g, price), near: nearCroft, ok: said, sent: true },
+  homeUnstall: { args: [], run: (g: Game) => clearStall(g), near: nearCroft, ok: said, sent: 0 },
+  homeHive: { args: [], run: (g: Game) => setupHive(g), near: nearCroft, ok: said, sent: true },
+  homeHoney: { args: [], run: (g: Game) => takeHoney(g), near: nearCroft, ok: said, sent: 0 },
+  homeCoop: { args: [], run: (g: Game) => buildCoop(g), near: nearCroft, ok: said, sent: true },
+  homeEggs: { args: [], run: (g: Game) => collectEggs(g), near: nearCroft, ok: said, sent: 0 },
+  homeDecor: { args: [DECOR_IDS, 'idx'], run: (g: Game, id: string, pad: number) => placeDecor(g, id, pad), near: nearCroft, ok: said, sent: true },
+  homeDecorMove: { args: ['idx', 'idx'], run: (g: Game, from: number, to: number) => moveDecor(g, from, to), near: nearCroft, ok: said, sent: true },
+  // ---- S2.4: the guild tab (ui/guildui.ts). The realm's guilds know the player as the seat 'player', whoever sits in
+  // it: founding and joining wait for S3.2 (a ref per character), so a guild never passes from one player to the next.
+  guildFound: { args: ['text'], run: (g: Game, name: string) => g.sim.guilds.found(name), ...errText, sent: null, solo: true },
+  guildAccept: { args: [], run: (g: Game) => guildAccept(g), ok: truthy, sent: true, solo: true },
+  guildDecline: { args: [], run: (g: Game) => guildDecline(g), ok: truthy, sent: true },
+  guildLeave: { args: [], run: (g: Game) => guildLeave(g), ok: truthy, sent: true },
+  guildBuild: { args: [HALL_LINES], run: (g: Game, line: HallLine) => g.sim.guilds.playerBuild(line), ...errText, sent: null },
+  guildDonate: { args: ['qty'], run: (g: Game, n: number) => g.sim.guilds.donate(n), ok: truthy, sent: true },
+  guildDeliver: { args: [], run: (g: Game) => g.sim.guilds.charters.deliver(), ok: truthy, sent: 0 },
+  guildWager: { args: [], run: (g: Game) => g.sim.guilds.feuds.acceptWager(), ...errText, sent: null },
+  // ---- S2.4: the party frame, its invite card and the profile card's party line (ui/partyapi.ts)
+  partyAccept: { args: [], run: (g: Game) => partyAccept(g), ...partyAns, sent: PARTY_SENT },
+  partyDecline: { args: [], run: (g: Game) => partyDecline(g), ...partyAns, sent: PARTY_SENT },
+  partyLeave: { args: [], run: (g: Game) => g.sim.parties.leave('player'), ...partyAns, sent: PARTY_SENT },
+  partyInvite: { args: ['id'], run: (g: Game, id: string) => g.sim.parties.inviteAgent(id, 'player'), ...partyAns, sent: PARTY_SENT },
+  partyAsk: { args: ['idx'], run: (g: Game, id: number) => g.sim.parties.askToJoin(id, 'player'), ...partyAns, sent: PARTY_SENT },
+  partyKick: { args: ['id'], run: (g: Game, ref: string) => g.sim.parties.kick(ref, 'player'), ...partyAns, sent: PARTY_SENT },
+  partyLead: { args: ['id'], run: (g: Game, ref: string) => g.sim.parties.setLeader(ref, 'player'), ...partyAns, sent: PARTY_SENT },
   // not in the realm yet: a delve takes the Game below ground (the view does not follow it there before S3)
   beginDelve: { args: ['idx', 'id?'], run: (g: Game, d: number, sigil?: string) => beginDelve(g, d, sigil ?? undefined), solo: true, sent: null },
   inviteAlly: { args: ['id', 'idx'], run: (g: Game, id: string, depth: number) => inviteAlly(g, g.sim.byId(id)!, depth), solo: true, sent: { ok: false, why: 'realm' } },
@@ -170,6 +267,7 @@ export function act<K extends OpName>(g: Game, op: K, ...args: Tail<Run<K>>): Re
 
 const ID = /^[A-Za-z0-9_:.-]{1,64}$/;
 const isQuest = (v: unknown): v is string => typeof v === 'string' && Object.prototype.hasOwnProperty.call(QUEST, v);
+const isMat = (v: unknown): v is string => typeof v === 'string' && Object.prototype.hasOwnProperty.call(MAT, v);
 const isInt = (v: unknown): v is number => Number.isInteger(v) && Math.abs(v as number) <= 1e9;
 
 /** One argument checked against its kind (the player's state for slots), or `undefined` when it does not fit. */
@@ -202,6 +300,8 @@ function argOf(kind: string, v: unknown, g: Game): { v: unknown } | undefined {
       return v === 'ring' || v === 'amulet' ? { v } : isInt(v) && v >= 0 && v < g.p.inv.length ? { v } : undefined;
     case 'quest':
       return isQuest(v) ? { v } : undefined;
+    case 'mat':
+      return isMat(v) ? { v } : undefined;
     case 'quests':
       return Array.isArray(v) && v.length <= 32 && v.every(isQuest) && new Set(v).size === v.length ? { v: [...v] } : undefined;
   }
@@ -253,8 +353,9 @@ export function opSame(def: OpDef, args: readonly unknown[], x: unknown, g: Game
   return true;
 }
 
-/** Where the op must be done from: true if the player stands within range of one of its stations. */
+/** Where the op must be done from: true if the player stands within range of one of its stations (and `near` holds). */
 export function opAt(def: OpDef, g: Game): boolean {
+  if (def.near && !def.near(g)) return false;
   if (!def.at) return true;
   const [ids, r] = def.at;
   return ids.some((id) => g.nearStation(id as never, r));

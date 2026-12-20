@@ -7,33 +7,18 @@ import { CHARM_VISIT, CLAIM_COST, COOP_COST, CROFT_NAME, DECORS, DECOR_PADS, FEA
 import type { Game } from '../game/game';
 import {
   buildBlock,
-  claimCroft,
-  build,
   carterPrice,
-  clearStall,
   gardenSeeds,
   gardenView,
-  harvestBed,
-  harvestGarden,
-  buildCoop,
-  collectEggs,
   coopBlock,
   coopView,
   hiveBlock,
   hiveView,
-  setupHive,
-  takeHoney,
-  setStallPrice,
-  sowAll,
-  sowBed,
   STALL_GOODS,
   stallSuggest,
-  stockStall,
   hangBlock,
-  hangRack,
   haveForBuild,
   homeLevel,
-  homefire,
   homefireBoon,
   homefireIn,
   homefireToday,
@@ -42,18 +27,11 @@ import {
   WALL_PIECE,
   nextLevel,
   rackView,
-  sendToPost,
-  storeAll,
   storeKinds,
-  takeDown,
-  takeMat,
-  buildUpgrade,
   croftCharm,
   decorBlock,
   decorSpots,
   hasUpgrade,
-  moveDecor,
-  placeDecor,
   upgradeBlock,
 } from '../game/homestead';
 import { LORE_BY_CURIO, LORE_COLOR, SET_NAMES, SHELF_SKILLS, SHELF_SLOTS } from '../data/lore';
@@ -368,40 +346,41 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
     const b = el.querySelector<HTMLElement>(sel);
     if (b) b.onclick = () => (f(), refresh());
   };
-  on('#hs-claim', () => claimCroft(g));
-  on('#hs-rest', () => homefire(g));
-  on('#hs-take', () => takeDown(g));
-  on('#hs-cart', () => sendToPost(g));
-  on('#hs-storeall', () => storeAll(g));
-  on('#hs-harvest', () => harvestGarden(g));
-  on('#hs-unstall', () => clearStall(g));
+  // S2.4: every action is an op (game/ops.ts `home*`): solo, a plain call; `?realm=server`, the server runs it
+  on('#hs-claim', () => act(g, 'homeClaim'));
+  on('#hs-rest', () => act(g, 'homeRest'));
+  on('#hs-take', () => act(g, 'homeTakeDown'));
+  on('#hs-cart', () => act(g, 'homeCart'));
+  on('#hs-storeall', () => act(g, 'homeStoreAll'));
+  on('#hs-harvest', () => act(g, 'homeHarvestAll'));
+  on('#hs-unstall', () => act(g, 'homeUnstall'));
   on('#hs-barter', () => g.emit('campBarter', STALL_SITE));
-  on('#hs-hive', () => setupHive(g));
-  on('#hs-honey', () => takeHoney(g));
-  on('#hs-coop', () => buildCoop(g));
-  on('#hs-eggs', () => collectEggs(g));
-  el.querySelectorAll<HTMLElement>('[data-sow]').forEach((b) => (b.onclick = () => (sowBed(g, +b.dataset.sow!, b.dataset.seed!), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-sowall]').forEach((b) => (b.onclick = () => (sowAll(g, b.dataset.sowall!), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-harvest]').forEach((b) => (b.onclick = () => (harvestBed(g, +b.dataset.harvest!), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-stock]').forEach((b) => (b.onclick = () => (stockStall(g, b.dataset.stock!), refresh())));
+  on('#hs-hive', () => act(g, 'homeHive'));
+  on('#hs-honey', () => act(g, 'homeHoney'));
+  on('#hs-coop', () => act(g, 'homeCoop'));
+  on('#hs-eggs', () => act(g, 'homeEggs'));
+  el.querySelectorAll<HTMLElement>('[data-sow]').forEach((b) => (b.onclick = () => (act(g, 'homeSow', +b.dataset.sow!, b.dataset.seed!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-sowall]').forEach((b) => (b.onclick = () => (act(g, 'homeSowAll', b.dataset.sowall!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-harvest]').forEach((b) => (b.onclick = () => (act(g, 'homeHarvest', +b.dataset.harvest!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-stock]').forEach((b) => (b.onclick = () => (act(g, 'homeStock', b.dataset.stock!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-price]').forEach(
     (b) =>
       (b.onclick = () => {
         const st = g.s.homestead?.stall;
-        if (st) setStallPrice(g, st.price + Math.sign(+b.dataset.price!) * Math.max(1, Math.round(st.price * 0.1)));
+        if (st) act(g, 'homePrice', st.price + Math.sign(+b.dataset.price!) * Math.max(1, Math.round(st.price * 0.1)));
         refresh();
       }),
   );
   el.querySelectorAll<HTMLElement>('[data-hstab]').forEach((b) => (b.onclick = () => ((tab = b.dataset.hstab as typeof tab), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-build]').forEach((b) => (b.onclick = () => (build(g, b.dataset.build as HomeStructId), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-hang]').forEach((b) => (b.onclick = () => (hangRack(g, b.dataset.hang!), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-take]').forEach((b) => (b.onclick = () => (takeMat(g, b.dataset.take!, b.dataset.n ? +b.dataset.n : Infinity), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-build]').forEach((b) => (b.onclick = () => (act(g, 'homeBuild', b.dataset.build as HomeStructId), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-hang]').forEach((b) => (b.onclick = () => (act(g, 'homeHang', b.dataset.hang!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-take]').forEach((b) => (b.onclick = () => (act(g, 'homeTake', b.dataset.take!, b.dataset.n ? +b.dataset.n : Infinity), refresh())));
   el.querySelectorAll<HTMLElement>('[data-wallpick]').forEach((b) => (b.onclick = () => ((swapIn = b.dataset.wallpick || null), refresh())));
   el.querySelectorAll<HTMLElement>('[data-wallout]').forEach((b) => (b.onclick = () => (swapIn && act(g, 'swapWall', b.dataset.wallout!, swapIn), (swapIn = null), refresh())));
   el.querySelectorAll<HTMLElement>('[data-shelf]').forEach((b) => (b.onclick = () => (act(g, 'setOnShelf', b.dataset.shelf!), refresh())));
   el.querySelectorAll<HTMLElement>('[data-unshelf]').forEach((b) => (b.onclick = () => (act(g, 'takeFromShelf', b.dataset.unshelf!), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-upgrade]').forEach((b) => (b.onclick = () => (buildUpgrade(g, b.dataset.upgrade as UpgradeId), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-upgrade]').forEach((b) => (b.onclick = () => (act(g, 'homeUpgrade', b.dataset.upgrade as UpgradeId), refresh())));
   el.querySelectorAll<HTMLElement>('[data-decpad]').forEach((b) => (b.onclick = () => ((pad = +b.dataset.decpad!), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-decor]').forEach((b) => (b.onclick = () => (placeDecor(g, b.dataset.decor!, pad), refresh())));
-  el.querySelectorAll<HTMLElement>('[data-decmove]').forEach((b) => (b.onclick = () => (moveDecor(g, pad, +b.dataset.decmove!) && (pad = +b.dataset.decmove!), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-decor]').forEach((b) => (b.onclick = () => (act(g, 'homeDecor', b.dataset.decor!, pad), refresh())));
+  el.querySelectorAll<HTMLElement>('[data-decmove]').forEach((b) => (b.onclick = () => (act(g, 'homeDecorMove', pad, +b.dataset.decmove!) && (pad = +b.dataset.decmove!), refresh())));
 }

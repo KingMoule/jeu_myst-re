@@ -19,6 +19,7 @@ import { RECIPE } from '../data/recipes';
 import type { GameState, PlayerState } from '../game/state';
 import type { InvEntry } from '../data/items';
 import { OPS, REFUSAL, opExpect, type OpDef } from '../game/ops';
+import { applySocial } from '../game/socialview';
 import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, type Intent, type LookWire } from '../game/realm/wire';
 import { ruinAt } from '../game/ruins';
 import { placeAt } from '../game/places';
@@ -41,7 +42,7 @@ export const PREDICT_WAIT = 1.2;
 /** S2.3: the character shown is compared with the server's this often (s); a difference is put back. */
 export const GUARD_EVERY = 1;
 /** The realm's GameState keys a view mirrors (`gs`). */
-const MIRRORED = ['season', 'worldBoss', 'market', 'contracts', 'rift', 'realm2'] as const;
+const MIRRORED = ['season', 'worldBoss', 'market', 'contracts', 'rift', 'realm2', 'guilds'] as const;
 
 /** A monster as the view keeps it: the game's shape, plus the last two server positions and their times. */
 export interface ViewMonster extends Monster {
@@ -525,6 +526,9 @@ export function bindGame(
       if (v === null || v === undefined) delete s[k];
       else s[k] = v;
     }
+    // S2.4: the guild tab's indexes follow the server's guilds; the party frame reads the server's social view
+    if ('guilds' in view.gs) g.sim.guilds.reindex();
+    if ('social' in view.gs) applySocial(g, view.gs.social);
   };
   let planKey = '';
   const plan = () => {

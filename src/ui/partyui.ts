@@ -313,7 +313,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
     const chipHtml = `${dia(v.color)} Party <b>${v.size}/${v.max}</b><span class="low${low ? ' on' : ''}" title="A partymate is low on health"></span><span class="caret">${folded ? '▸' : '▾'}</span>`;
     if (chip.innerHTML !== chipHtml) chip.innerHTML = chipHtml;
     // today's group make-up (Parties 4.0): balanced bonus or the role it seeks
-    const p = g.sim.parties.playerParty!;
+    const p = api.comp();
     const nr = p.need ? ROLE_INFO[p.need] : null;
     const comp = p.balanced
       ? ` · <span style="color:#ffe08a" title="A true Warden, a true Mender and a Striker: +${Math.round((COMP_TUNE.balancedFocusDmg - 1) * 100)}% damage on the elite you hunt.">Balanced</span>`

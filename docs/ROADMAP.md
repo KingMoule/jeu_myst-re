@@ -358,9 +358,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     that puts back local changes), the realm's GameState mirrored (`gs`: season, world boss, market, contracts, rift,
     explored mask; chat backlog), live plan changes (`applyPlan`, terrain redrawn), a click's walk predicted, a unique
     name at first join, the explored mask saved with the character.
-  - [ ] S2.4: the rest of the panels as ops (homestead, guild, party: their local changes are only put back today); a
+  - [x] v0.196.0 — S2.4a: homestead, guild and party panels as ops (37 `home*`/`guild*`/`party*` ops, per-player `social` view)
+  - [ ] S2.4 (the rest): a
     vendor station in the realm's hubs (world-builder: vendor ops answer `range` there); the market's history as a
     window in the mirror once R2's adventurers trade; binary frames only if measurements ask.
+  - [ ] S2.4 follow-up: S2.3 ops taking a plain `id` (`setOnShelf`, `plant`, `storeMat`, ...) move to the `mat` / fixed-list argument kinds.
+  - [ ] S2.4 follow-up (realm only): `src/ui/partyui.ts` shows "now leads the party" before the server answers; wait for the ack.
+  - [ ] S2.4 follow-up: `freeSeat` (`src/game/socialops.ts`) also clears `Parties.saidNo` / `snubbed` for the next player (S3).
+  - [ ] S2.4 follow-up: watch the mirror's bytes per player in `/status` at R2 scale (send only the player's guild and the standings if it jumps).
 - [ ] Home server S3: the shared realm (several players in `Game`, interest management, critics on what players see).
   (spec: docs/design/server-s3.md; panel 2026-12-19: sim 4, editor 4, newcomer 3 REWORK → must-haves folded in.)
   S3.1a-S3.5 run on the solo map in tests (can start now, never the same night as an R2 ticket on the same files);
