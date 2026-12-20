@@ -27,7 +27,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     piece, site kind 'hidden'); seen only on C1's last step (dark mud by day with the miss line, the chest at Night),
     click, hover, voxel sprite. C1 plays to the claim headless. Open: a richer 3D model (tilted lid, water) for the
     technical artist; reuse `HIDDEN` for Q9's loose flagstone if the Stair floor gets a host.
-  - [x] Q5 rewards and C1 (gameplay-programmer) — vNEXT: reward chests rolled as an upgrade (`game/questrewards.ts`:
+  - [x] Q5 rewards and C1 (gameplay-programmer) — v0.193.0: reward chests rolled as an upgrade (`game/questrewards.ts`:
     weakest slot, worn weapon family and armour kind, top of the band +6 max, rare/epic floor and never below the worn
     rarity, one reroll on a same-base same-affix roll; small chests for C4 and R1), chase uniques (C1 Bramblecoat 3%,
     R2 The Grieving Lantern 3%) with the shared pity (+5% a miss, 30% cap, reset on a unique; "the realm stirs" in the

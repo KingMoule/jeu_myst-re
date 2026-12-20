@@ -2995,7 +2995,7 @@
   night, sprite, the realm chunk and the harness); questroles C1 now plays to the claim; questtext checks hidden ids and
   that a search step stands by and names its host.
 
-## vNEXT — Quests Q5: rewards (gameplay-programmer)
+## v0.193.0 — Quests Q5: rewards (gameplay-programmer)
 - Reward chests (`src/game/questrewards.ts`, "reward chest" in every text): one piece rolled as an upgrade on claim.
   The slot is the weakest worn (empty, then lowest rarity, then item level; R2 only amulet or ring), the base keeps the
   worn weapon family and armour kind (a leather piece keeps leather, with its grain), item level the band's top (+6 at
