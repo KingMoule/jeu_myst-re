@@ -36,13 +36,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Whisperwillow for bows, a new staff unique) and R5 (a new quest-only ring, the Sleeper's brother's) in Q9; a
     chat-director cause for claims and keepsakes (Q7).
   - [x] Q6 QA chapter 1 (qa-tester) — v0.193.1: every quest end to end, abandon/resume (C1 with a role), offline crop step, save size, views, phone, the realm server path (`tests/questch1.test.ts`); fixed a realm leave/join race.
-  - [ ] (hand-off 2026-12-20: built on branch `feat/bounties`, QA gate PASS, but CI's full suite fails 4 tests with it:
-    economy (rift_ember unbounded over 30 days), outpost2_haulers (gold bound), qa-recent2 (no caravan escorts after a
-    2-day catch-up), qa20 (a rescued agent's task is 'bounty' while the player is below): the live pull and offline hunts
-    take adventurers off other jobs; rebase on main (Q8's `defOf` in quests.ts/questbook.ts), fix, renumber, ship.
-    Pay: 30 x band top level (§3c) vs §8's "never better than the elite's drop": decide in a balance pass)
-    Q7 (phase 2) bounties and adventurer competition (gameplay-programmer): notices tab, affixed targets, share
-    window, sim pull, chat causes; new simhash recorded.
+  - [x] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer) — vNEXT: notices with an affixed target per band, a bounded adventurer pull, offline claims on their own dice, the Notices tab.
+  - [ ] Q7 follow-up: a returning player usually finds the current notice already claimed offline; consider holding the newest slot for a short while after a return.
+  - [ ] Q7 follow-up: the tab name "Notices" sits close to Q8's notices and the contract board's notices; consider one naming pass (ui-ux-designer + narrative-designer).
+  - [ ] Q7 follow-up: vendor gold leaned 3-9% lower on three seeds with bounties (within the drift of a control run); watch it in the next balance pass.
+  - [ ] S3 follow-up: bounty claims are credited through the kill hook once; pay each paid player (`killPayees`) when the realm holds several, and keep the monster field `bounty` out of client updates in `realm/wire.ts`.
+  - [ ] The reference simhash pins are now full a41ef37c684298803d2e4e03488acbbc4de79140 and `--core` aae76c6ac2e9d0d1ad05f0b03d99e50e0e57f98e (Q7 moved them on purpose).
   - [x] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer) — v0.195.0: `game/notices.ts` (riddle per
     realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
     camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
