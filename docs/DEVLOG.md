@@ -3085,3 +3085,6 @@
   seeds with the BFS, none on 11 and 13, sigil floors alike); tests/questtext.test.ts lints every quest with no skip
   left (the exact-facts check now reads all of a riddle's steps: places asked, the station a step is done at, the
   Stair for a depth, the sites its count is read at).
+- Landed on v0.193.2: the flagstone keeps main's quiet name label (hiddenName) but no hasp sparkle, glint or lid
+  light. QA follow-up: questtext's headless solve now plays every riddle step by step from its facts alone (a place
+  used, a ring stood in, a carve or craft, a depth, the flagstone lifted), so R3, R4 and R5 have chapter 1's guarantee.

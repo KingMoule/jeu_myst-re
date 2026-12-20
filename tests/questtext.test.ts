@@ -18,6 +18,12 @@ import { QUESTS, ROLE_LINES, STAND_INS, type ActKind, type Cond, type Fact, type
 import { accept, claim, questStatus, questView, tickQuests } from '../src/game/quests';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { GOAL_ORDER } from '../src/game/goals';
+import { RNG } from '../src/core/rng';
+import { TALISMANS } from '../src/data/talismans';
+import { makeTalisman } from '../src/game/talismanry';
+import { moonTick } from '../src/game/ruins';
+import { hiddenSites, searchHidden } from '../src/game/places';
+import { enterDelve, leaveDelve } from '../src/game/dungeon';
 
 const DAY_PARTS: DayPart[] = ['Dawn', 'Day', 'Dusk', 'Night'];
 /** The acts the runner hears today: every kind has its hook (Q1a, Q1b). */
@@ -352,43 +358,80 @@ describe('riddles are solvable from their facts alone (headless)', () => {
   const T0 = 1_800_000_000_000;
   const at = (part: DayPart) => T0 - (T0 % DAY_CYCLE_MS) + DAY_CYCLE_MS * { Dawn: 0.02, Day: 0.3, Dusk: 0.6, Night: 0.8 }[part];
 
-  for (const d of QUESTS.filter((q) => q.kind === 'riddle' && !hooked(q) && q.steps.length === 1)) {
-    it(`${d.id}: wrong guesses are answered, the facts finish it, goods are taken`, () => {
+  /**
+   * Play one step with what the riddle's facts give (their day part, their goods) and the plain deed its words ask:
+   * a place used, a ring stood in, a carve or a craft, a depth reached, a hidden thing lifted on its floor. A step with
+   * a time or goods first meets its near-miss lines (empty-handed, then the wrong hour with the goods, then one short).
+   */
+  function playStep(g: Game, d: QuestDef, st: StepDef, heard: string[]) {
+    const facts = d.facts!;
+    const s0 = g.p.quests!.a[d.id].s;
+    const part = st.when?.part ? (facts.find((f) => f.kind === 'part')!.v as DayPart) : 'Day';
+    const wrong = (['Day', 'Night'] as DayPart[]).find((p) => p !== part)!;
+    const items = (st.holding ?? []).length ? facts.filter((f) => f.kind === 'item').map((f) => matIdByName(f.v)!) : [];
+    const goal = leaves(st.goal)[0];
+    let fire: () => void;
+    if ('act' in goal && goal.act === 'use' && goal.id === 'ring') {
+      // within the first stone ring, a talisman carved and worn (the clue's "something you carved yourself")
+      const ring = g.world.rings[0];
+      g.p.x = ring.x + 0.5;
+      g.p.y = ring.y + 1.5;
+      g.p.equip.amulet = makeTalisman(new RNG(5), TALISMANS[0], d.band[1], 1);
+      fire = () => moonTick(g, g.wallClock(), true);
+    } else if ('act' in goal && goal.act === 'use') {
+      const site = (g.world.places ?? []).find((p) => p.id === st.where!.site)!;
+      expect(site, `${d.id}: the place exists in the realm`).toBeTruthy();
+      g.p.x = site.x + 0.5;
+      g.p.y = site.y + 0.5;
+      fire = () => g.act('use', site.id);
+    } else if ('act' in goal && goal.act === 'search' && HIDDEN_DEF[goal.id!]?.depth) {
+      // on the floor of its depth, by the thing itself
+      fire = () => {
+        if (!g.delve) enterDelve(g, HIDDEN_DEF[goal.id!].depth!, 4242);
+        const h = hiddenSites(g).find((x) => x.id === goal.id);
+        if (!h) return;
+        g.p.x = h.x + 0.5;
+        g.p.y = h.y + 0.5;
+        searchHidden(g, h);
+      };
+    } else if ('act' in goal) fire = () => g.act(goal.act, goal.id, goal.n);
+    else if ('depth' in goal) fire = () => ((g.p.deepest = goal.depth), tickQuests(g));
+    else throw new Error(`${d.id}: no driver for ${JSON.stringify(goal)}`);
+    if (st.when || items.length) {
+      g.wallClock = () => at(st.when ? wrong : part);
+      fire();
+      expect(heard.pop()).toBe(items.length ? st.miss!.items : st.miss!.time);
+      for (const id of items) addMat(g.p.inv, id, 1);
+      if (items.length && st.when) {
+        fire();
+        expect(heard.pop()).toBe(st.miss!.time);
+      }
+      expect(g.p.quests!.a[d.id].s, `${d.id}: still on the step`).toBe(s0);
+      g.wallClock = () => at(part);
+      if (items.length > 1) {
+        removeMat(g.p.inv, items[0], 1);
+        fire();
+        expect(heard.pop()).toBe(st.miss!.some);
+        addMat(g.p.inv, items[0], 1);
+      }
+    } else g.wallClock = () => at(part);
+    fire();
+    if (g.delve) leaveDelve(g);
+    expect(g.p.quests!.a[d.id].s, `${d.id}: the step is done`).toBe(s0 + 1);
+    for (const id of items) if (st.take) expect(countMat(g.p.inv, id), `${id} is taken`).toBe(0);
+  }
+
+  for (const d of QUESTS.filter((q) => q.kind === 'riddle' && !hooked(q))) {
+    it(`${d.id}: wrong guesses are answered, the facts finish every step, goods are taken`, () => {
       const g = new Game(newGame('R', 4242), 4242);
       g.p.goalsDone = GOAL_ORDER.map((x) => x.id);
       g.p.xp.combat = xpForLevel(d.band[1]);
       expect(questStatus(g, d.id)).toBe('available');
       expect(accept(g, d.id)).toBe(true);
-      const facts = d.facts!;
-      const st = d.steps[0];
-      const site = (g.world.places ?? []).find((p) => p.id === st.where!.site)!;
-      expect(site, 'the place exists in the realm').toBeTruthy();
-      g.p.x = site.x + 0.5;
-      g.p.y = site.y + 0.5;
-      const part = facts.find((f) => f.kind === 'part')!.v as DayPart;
-      const wrong = (['Day', 'Night'] as DayPart[]).find((p) => p !== part)!;
-      const items = facts.filter((f) => f.kind === 'item').map((f) => matIdByName(f.v)!);
       const heard: string[] = [];
       g.on('toast', (t: string) => heard.push(t));
-      // the wrong hour with nothing in hand, then the wrong hour with the goods, then some goods at the right hour
-      g.wallClock = () => at(wrong);
-      g.act('use', site.id);
-      if (items.length) expect(heard.pop()).toBe(st.miss!.items);
-      for (const id of items) addMat(g.p.inv, id, 1);
-      g.act('use', site.id);
-      expect(heard.pop()).toBe(st.miss!.time);
-      expect(questStatus(g, d.id)).toBe('active');
-      // the right hour with one thing missing: the shrine says so
-      g.wallClock = () => at(part);
-      if (items.length > 1) {
-        removeMat(g.p.inv, items[0], 1);
-        g.act('use', site.id);
-        expect(heard.pop()).toBe(st.miss!.some);
-        addMat(g.p.inv, items[0], 1);
-      }
-      g.act('use', site.id);
+      for (const st of d.steps) playStep(g, d, st, heard);
       expect(questStatus(g, d.id)).toBe('ready');
-      for (const id of items) expect(countMat(g.p.inv, id), `${id} is taken`).toBe(0);
       tickQuests(g);
       expect(claim(g, d.id)).toBe(true);
       expect(questView(g, d.id)!.status).toBe('done');
