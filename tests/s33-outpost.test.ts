@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { charOf, mine, newPlayerWorld, type Actor } from '../src/game/actor';
-import { ensureOutpost, outpostFound, outpostSeen, outpostTally, outpostTick, respawnPoint } from '../src/game/outpost';
+import { ensureOutpost, outpostFound, outpostHaunts, outpostRuntime, outpostSeen, outpostTally, outpostTick, respawnPoint } from '../src/game/outpost';
 import { scorchRoute, slotZone, toScorch } from '../src/game/caravans';
 import { OUTPOST_ID, SCORCH_ID } from '../src/data/outpost';
 
@@ -175,6 +175,21 @@ describe('S3.3 outposts per player', () => {
     expect(as(h, h.actor, () => outpostSeen(h))).toBe(false);
     expect(as(h, c, () => outpostSeen(h))).toBe(false);
     expect(h.s.outpost?.found ?? []).toEqual([]);
+  });
+
+  it('realmSite: the adventurers\' stockade stays open while one of two players is below', () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    const agent = g.s.agents[0];
+    outpostRuntime(g).stays.set(agent.id, { phase: 'rest', base: g.now + 600 });
+    a.rt.delve = {} as never;
+    b.rt.delve = null;
+    expect(outpostHaunts(g, agent, g.world.spawners)).not.toBeNull();
+    b.rt.delve = {} as never;
+    expect(outpostHaunts(g, agent, g.world.spawners)).toBeNull();
+    a.rt.delve = null;
+    b.rt.delve = null;
   });
 
   it('P4: toScorch(g, slot) on a zone-3 slot is true once ANY player found Scorchwell (b only), false when none did (quietScorch is module-private)', () => {

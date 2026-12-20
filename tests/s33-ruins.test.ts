@@ -64,10 +64,13 @@ describe('S3.3 ruins per player', () => {
     atRuin(g, b, i);
     const goldA = charOf(g, a).gold;
     const goldB = charOf(g, b).gold;
+    const ruinsIn = g.s.ledger.goldIn.ruins ?? 0;
     expect(as(g, a, () => searchRuin(g, i))).toBe('found');
     expect(as(g, b, () => searchRuin(g, i))).toBe('found');
     // the same pure roll (seed, site, day): the same gold for each
     const gain = rollRuin(g.s.seed, i, realmDay(g.now), g.world.ruins[i].z, 0);
+    // the ledger counts every search: both finds are faucet gold
+    expect((g.s.ledger.goldIn.ruins ?? 0) - ruinsIn).toBe(2 * gain.gold);
     expect(charOf(g, a).gold - goldA).toBe(gain.gold);
     expect(charOf(g, b).gold - goldB).toBe(gain.gold);
     expect(as(g, a, () => ruinSearched(g, i))).toBe(true);
