@@ -95,6 +95,7 @@ export function weekRiddle(g: Game, week: number): WeekRiddle | null {
       found: 'Posted on the Contract Board, new each week',
       zones: [g.world.zoneAt(at.x, at.y)],
       band: site.band,
+      needs: { quests: ['q_bread_bristles'] },
       sites: [site.place],
       clue: clue[0].toUpperCase() + clue.slice(1),
       nudges: [n1, n2],
@@ -143,6 +144,8 @@ const RITE_DEFS: Record<string, QuestDef> = Object.fromEntries(
       zones: [1],
       band: [1, 99],
       offerAt: 1,
+      // posted once the book's first page is done (a new book opens on that page alone)
+      needs: { quests: ['q_bread_bristles'] },
       sites: r.steps.map((s) => s.where?.site).filter((x): x is string => !!x),
       clue: r.clue,
       nudges: r.nudges,
