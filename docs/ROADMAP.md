@@ -27,8 +27,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     piece, site kind 'hidden'); seen only on C1's last step (dark mud by day with the miss line, the chest at Night),
     click, hover, voxel sprite. C1 plays to the claim headless. Open: a richer 3D model (tilted lid, water) for the
     technical artist; reuse `HIDDEN` for Q9's loose flagstone if the Stair floor gets a host.
-  - [ ] Q5 rewards and C1 (gameplay-programmer): reward chests, unique pity, keepsakes + 4th trophy wall level and
-    swapping, titles, ledger `quest` / `matOut.quest`; C1 headless with a real builder adventurer.
+  - [x] Q5 rewards and C1 (gameplay-programmer) — v0.193.0: reward chests rolled as an upgrade (`game/questrewards.ts`:
+    weakest slot, worn weapon family and armour kind, top of the band +6 max, rare/epic floor and never below the worn
+    rarity, one reroll on a same-base same-affix roll; small chests for C4 and R1), chase uniques (C1 Bramblecoat 3%,
+    R2 The Grieving Lantern 3%) with the shared pity (+5% a miss, 30% cap, reset on a unique; "the realm stirs" in the
+    Journal), own rng stream per claim; keepsakes (`KEEPSAKES`, C1's Palisade Nail) on the trophy wall with a 4th
+    stage (Keepsake Gallery, 10 hooks) and swapping (op `swapWall`); worn quest titles under the name (one title at a
+    time with the patrons'); ledger `goldIn.quest` + `gearIn.quest`. Open: chase items for R3 (Mournspike for blades,
+    Whisperwillow for bows, a new staff unique) and R5 (a new quest-only ring, the Sleeper's brother's) in Q9; a
+    chat-director cause for claims and keepsakes (Q7).
   - [ ] Q6 QA chapter 1 (qa-tester): every quest end to end, abandon/resume, offline crop step, save size, views, phone.
   - [ ] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer): notices tab, affixed targets, share
     window, sim pull, chat causes; new simhash recorded.

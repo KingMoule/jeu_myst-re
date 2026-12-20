@@ -176,6 +176,10 @@ Riddles:
 - **Unique odds** (the quest's tied unique, from `data/uniques.ts` with `minIlvl` within the band):
   - chances: C1 3%, C2 5%, C3 10%;
   - shared pity: +5% for each chain finished without a unique (`quests.pity`).
+  - As built (Q5): the pity counts every chase chest opened without its unique, capped at 30% in all. Chase items:
+    C1 Bramblecoat 3%, R2 The Grieving Lantern 3% (amulet or ring chest); decided for Q9: R3 Mournspike (blades) or
+    Whisperwillow (bows) and a new staff unique, R5 a new quest-only ring (the Sleeper's brother's) at 10%. C4 and R1
+    give a small chest (rare floor, no chase item).
 - **Keepsakes** hang on the croft's trophy wall like trophies (+1% xp each).
   - Q5 adds a fourth wall level, the Keepsake Gallery (10 slots; Ironbark planks, Starmetal bars and gold), so the wall
     has room.

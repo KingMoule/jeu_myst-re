@@ -14,12 +14,14 @@
 // - Roles (Q1b, RoleDef): a role step's adventurer is picked by a hash (no rng), posts a real Need reserved for the
 //   player (needs.ts), and is replaced when they leave, die or stay away; the stand-in always takes the goods too.
 import type { Game } from './game';
-import type { AgentState, PlayerState } from './state';
+import type { AgentState, GameState, PlayerState } from './state';
+import { openChest } from './questrewards';
+import { KEEPSAKE } from '../data/homestead';
 import { countMat, removeMat } from './inventory';
 import { HUB_NAMES, NEED_HUB, postRoleNeed, roleNeed, rolePay, withdrawRoleNeed } from './needs';
 import { isMason } from './sim';
 import { sendToStockade } from './outpost';
-import { qtyName } from './contracts';
+import { playerTitle, qtyName } from './contracts';
 import { OUTPOST_SHORT } from '../data/outpost';
 import { placeFound } from './places';
 import { GOAL_TARGETS, currentGoal, type GoalTargetSpec } from './goalmarker';
@@ -798,17 +800,30 @@ export function claim(g: Game, id: string): boolean {
   const def = QUEST[id];
   const q = g.p.quests!;
   const r = def.reward;
+  const acceptedAt = q.a[id].t;
   if (r.gold) {
     g.credit('player', r.gold, 'quest');
     g.ledger('in', 'quest', r.gold);
   }
   for (const x of r.xp ?? []) g.addXp(x.skill, x.n);
   if (r.title && !q.titles.includes(r.title)) q.titles.push(r.title);
+  // the chest rolls before the quest counts as done (its stream is keyed on the claims so far)
+  const item = r.chest ? openChest(g, def, acceptedAt) : null;
   delete q.a[id]; // (a map entry: removing it keeps the others' order)
   q.d.push(id);
   if (q.pin === id) q.pin = undefined;
-  const bits = [r.gold ? `${r.gold}g` : '', ...(r.xp ?? []).map((x) => `${x.n} ${SKILL_BY_ID[x.skill].name} xp`), r.title ? `the title ${r.title}` : ''].filter(Boolean);
+  const ks = r.keepsake ? KEEPSAKE[r.keepsake] : undefined;
+  // a keepsake hangs at once if the wall has a free hook (+1% xp)
+  if (ks && g.s.homestead?.lv.trophywall) g.recalc();
+  const bits = [
+    r.gold ? `${r.gold}g` : '',
+    ...(r.xp ?? []).map((x) => `${x.n} ${SKILL_BY_ID[x.skill].name} xp`),
+    item ? item.name : '',
+    ks ? `the keepsake ${ks.name}` : '',
+    r.title ? `the title ${r.title}` : '',
+  ].filter(Boolean);
   g.system(`Quest reward: ${def.title}${bits.length ? ` (${bits.join(', ')})` : ''}.`, QUEST_COLOR);
+  if (ks) g.system(`The ${ks.name} is yours: hang it on the trophy wall at your croft, where it counts like a trophy.`, QUEST_COLOR);
   g.toast(`Quest complete: ${def.title}`, QUEST_COLOR);
   g.emit('quest', 'claim', id);
   g.emit('quests');
@@ -822,9 +837,15 @@ export function wearTitle(g: Game, title: string | null): boolean {
   if (title === null) q.title = undefined;
   else if (q.titles.includes(title)) q.title = title;
   else return false;
+  // one title is worn at a time: a quest title takes a patron's off (contracts.ts)
+  if (q.title && g.s.contracts.title) g.s.contracts.title = '';
   g.emit('quests');
+  g.emit('contracts');
   return true;
 }
+
+/** The title shown under the player's name: a worn quest title, else a worn patron title (contracts.ts). */
+export const shownTitle = (s: GameState): string | null => s.player.quests?.title ?? playerTitle(s);
 
 // ---------------------------------------------------------------- views (the Questbook, Q2)
 

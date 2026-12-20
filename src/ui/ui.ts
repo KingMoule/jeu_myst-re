@@ -60,7 +60,7 @@ import { nearCroft, storeRoom } from '../game/homestead';
 import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, type AttuneNode, type GatherGroup } from '../game/attune';
 import { reportModal } from './report';
 import { Questbook, bookBadge, hudQuest, hudQuestHtml } from './questbook';
-import { bookOpen } from '../game/quests';
+import { bookOpen, shownTitle } from '../game/quests';
 import { moonLine } from '../game/ruins';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -962,7 +962,7 @@ export class UI {
     ];
     for (const [k, v, u] of opt) if (v) rows.push([k, '+' + (Math.round(v * 10) / 10) + u]);
     const s = g.p.stats;
-    const ttl = playerTitle(g.s);
+    const ttl = shownTitle(g.s);
     el.innerHTML = `<h2 class="title">${escapeHtml(g.p.name)}${ttl ? ` <span class="sub" style="color:#ffcf6a">✦ ${escapeHtml(ttl)}</span>` : ''}<button class="x" data-close>✕</button></h2>
       <div class="equip">${cells}</div>
       <div class="statlist">${rows.map(([k, v]) => `<span class="dim">${k}</span><span>${v}</span>`).join('')}</div>

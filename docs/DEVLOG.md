@@ -2994,3 +2994,31 @@
 - Tests: tests/sunkchest.test.ts (8: data, placement on 5 seeds with the pathfinder, nothing moved, who sees it, day and
   night, sprite, the realm chunk and the harness); questroles C1 now plays to the claim; questtext checks hidden ids and
   that a search step stands by and names its host.
+
+## v0.193.0 — Quests Q5: rewards (gameplay-programmer)
+- Reward chests (`src/game/questrewards.ts`, "reward chest" in every text): one piece rolled as an upgrade on claim.
+  The slot is the weakest worn (empty, then lowest rarity, then item level; R2 only amulet or ring), the base keeps the
+  worn weapon family and armour kind (a leather piece keeps leather, with its grain), item level the band's top (+6 at
+  most for an outgrown band), rarity rare (epic from item level 30) and never below the worn piece's; a roll equal to
+  the worn piece (base and affix stats) rerolls once. C4 and R1 now give a small chest (rare floor, no chase item).
+- Chase items: C1 Bramblecoat 3%, R2 The Grieving Lantern 3%, plus the shared pity `quests.pity` (+5% per chase chest
+  opened without its unique, 30% cap in all, reset on a unique). The card names the item and its odds; the Journal says
+  "The realm stirs: +N%". Decided for chapter 2: R3 Mournspike (blades) / Whisperwillow (bows) / a new staff unique, R5
+  a new quest-only ring (the Sleeper's brother's), written in Q9.
+- Rolls draw only at claim, from their own stream (hash of seed, quest, accept time, claims so far), never `g.r` (the
+  floater was swapped for a toast: its jitter drew on the game's dice). simhash `--core` fdf3b886 and full dbe55701,
+  equal to main.
+- Keepsakes (`KEEPSAKES` in data/homestead.ts; C1's Palisade Nail, reward field now an id) hang on the trophy wall like
+  trophies (+1% xp). The wall gets a 4th stage, the Keepsake Gallery (10 hooks; 8,000g, Ironbark Planks, Starmetal
+  Bars); `structMax(id)` replaces the fixed 3 for it. Swapping: the croft's Trophies tab ("Hang it…", then "Take down
+  for ..."; op `swapWall`), saved as optional `homestead.wall` (sanitized; no save bump). The Journal lists every
+  keepsake earned, hung or not.
+- Titles: a worn quest title shows under the name and on the character sheet (`shownTitle`); wearing one takes a
+  patron title off and the other way round.
+- Ledger: quest gold in `goldIn.quest`, chest gear at fair value in the new optional `gearIn.quest`.
+- Balance (2,000 rolls each): C4/R1 chest ~284g fair (51g at the vendor), R2 ~308g, C1 ~575g (103g); a monster drop at
+  item level 20 is ~138g. Chapter 1 pays 940g + ~1,450g of gear over ~3 h of quest play, against ~2,100g per online
+  adventurer-hour in a simulated realm day (all activities).
+- Tests: tests/questrewards.test.ts (12): floor never below worn rarity, weakest slot, family and leather kept, the
+  duplicate reroll, pity math, cap and reset, claim on its own stream, ledger lines and save, the Gallery, swapping and
+  its save, titles one at a time.

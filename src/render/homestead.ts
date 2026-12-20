@@ -788,12 +788,17 @@ const ICON: Record<TrophyId, string[]> = {
   virtue: ['.UU.', 'U..U', 'U..U', '.UU.'],
   skulls: ['xxxx', 'kxxk', 'xxxx', 'x.x.'],
 };
+/** Quests Q5: keepsakes on their plaques (an unknown one shows as a small iron piece). */
+const KEEPSAKE_ICON: Record<string, string[]> = {
+  ks_palisade_nail: ['QQQ.', '.Q..', '.Q..', '.q..'],
+};
+const PIECE_ICON = (id: string): string[] => ICON[id as TrophyId] ?? KEEPSAKE_ICON[id] ?? ['.QQ.', 'QqqQ', 'QqqQ', '.QQ.'];
 /** A trophy on its plaque (6 x 6) at (x, y). */
-function plaque(g: Gr, x: number, y: number, id: TrophyId | null) {
+function plaque(g: Gr, x: number, y: number, id: string | null) {
   box(g, x, y, 6, 6, 'o');
   box(g, x + 1, y + 1, 4, 4, id ? 'W' : 'w');
   if (!id) return;
-  ICON[id].forEach((row, j) => [...row].forEach((c, i) => c !== '.' && put(g, x + 1 + i, y + 1 + j, c)));
+  PIECE_ICON(id).forEach((row, j) => [...row].forEach((c, i) => c !== '.' && put(g, x + 1 + i, y + 1 + j, c)));
 }
 
 /** Planks on the curio shelf (eight curios each) and its height in px. */
@@ -821,7 +826,7 @@ function curioShelf(g: Gr, x0: number, y0: number, placed: readonly string[], w 
 }
 
 /** The trophy wall at a level with its plaques; with `shelf` (curio ids on it) the curio shelf under them too. */
-export function trophyRows(lv: number, mounts: TrophyId[], shelf?: readonly string[]): string[] {
+export function trophyRows(lv: number, mounts: readonly string[], shelf?: readonly string[]): string[] {
   const at = (i: number) => mounts[i] ?? null;
   if (lv === 1) {
     // Trophy Post: two posts and a crossbar, three plaques hung from it (and the shelf between the posts below them)
@@ -835,8 +840,11 @@ export function trophyRows(lv: number, mounts: TrophyId[], shelf?: readonly stri
     if (shelf) curioShelf(g, 4, 12, shelf);
     return out(g);
   }
-  // Trophy Wall: a plank board between posts; Hall of Trophies: two rows of plaques under a little roof
+  // Trophy Wall: a plank board between posts; Hall of Trophies: two rows of plaques under a little roof; Keepsake
+  // Gallery (Quests Q5): two rows of five
   const tall = lv >= 3;
+  const cols = lv >= 4 ? 5 : tall ? 4 : 5;
+  const hooks = lv >= 4 ? 10 : tall ? 8 : 5;
   // the shelf, when there is one, hangs between the posts under the board (the posts grow to carry it)
   const top = tall ? 5 : 1;
   const boardH = (tall ? 2 : 1) * 8 + 3;
@@ -848,10 +856,9 @@ export function trophyRows(lv: number, mounts: TrophyId[], shelf?: readonly stri
   const rowsN = tall ? 2 : 1;
   planks(g, 3, top + 1, 26, boardH, 'W', 'w');
   for (let r = 0; r < rowsN; r++)
-    for (let i = 0; i < 4 + (tall ? 0 : 1); i++) {
-      const n = r * 4 + i;
-      const cols = tall ? 4 : 5;
-      plaque(g, 4 + Math.round((i * 19) / (cols - 1)), top + 2 + r * 8, n < (tall ? 8 : 5) ? at(n) : null);
+    for (let i = 0; i < cols; i++) {
+      const n = r * cols + i;
+      plaque(g, 4 + Math.round((i * 19) / (cols - 1)), top + 2 + r * 8, n < hooks ? at(n) : null);
     }
   if (shelf) curioShelf(g, 4, top + boardH + 2, shelf, 26);
   return out(g);
@@ -877,7 +884,7 @@ export const hiveSprite = (honey: boolean, f: number) => spr(`hive:${+honey}:${f
 export const coopSprite = (eggs: boolean, f: number) => spr(`coop:${+eggs}:${f & 1}`, () => coopRows(eggs, f & 1));
 export const bedrollSprite = () => spr('bedroll', () => bedrollRows());
 export const fireSprite = (f: number) => spr(`fire:${f & 1}`, () => fireRows(f & 1));
-export function structSprite(id: HomeStructId, lv: number, stocked: boolean, frame: number, mounts: TrophyId[], shelf: readonly string[] = []): HTMLCanvasElement {
+export function structSprite(id: HomeStructId, lv: number, stocked: boolean, frame: number, mounts: readonly string[], shelf: readonly string[] = []): HTMLCanvasElement {
   switch (id) {
     case 'storehouse':
       return spr(`store:${lv}`, () => storehouseRows(lv));

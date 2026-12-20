@@ -801,6 +801,8 @@ export function playerTitle(s: GameState): string | null {
 export function setPlayerTitle(g: Game, patronId: string): boolean {
   if (patronId && !earnedTitles(g.s).some((p) => p.id === patronId)) return false;
   g.s.contracts.title = patronId;
+  // one title is worn at a time: a patron's takes a quest title off (quests.ts)
+  if (patronId && g.p.quests?.title) g.p.quests.title = undefined;
   g.emit('contracts');
   return true;
 }

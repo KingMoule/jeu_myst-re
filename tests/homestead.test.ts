@@ -245,7 +245,8 @@ describe('Homestead 1: the claim and building', () => {
     expect(build(g, 'storehouse')).toBe(false);
     // every structure, every stage, costs something real
     for (const s of STRUCTS) {
-      expect(s.levels.length).toBe(3);
+      // (the trophy wall alone has a fourth stage, the Keepsake Gallery: Quests Q5)
+      expect(s.levels.length).toBe(s.id === 'trophywall' ? 4 : 3);
       for (const l of s.levels) {
         expect(l.gold).toBeGreaterThan(0);
         expect(l.mats.length).toBeGreaterThan(0);

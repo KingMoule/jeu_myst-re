@@ -1,0 +1,164 @@
+// Quests Q5: the rewards a claim pays beyond gold and xp (docs/design/quests.md §3b "Rewards", §6 "Economy").
+// - Reward chests (`waycache` in the design; only ever "reward chest" in the game): one piece of gear rolled as an
+//   upgrade. The slot is the one the player is weakest in (or one of the chest's `slots`); a weapon keeps the worn
+//   weapon's family, armour keeps the worn piece's kind (leather or plate). Item level: the top of the band (up to 6
+//   more for a player past it). Rarity: rare at least (epic from item level 30), never below the rarity already worn in
+//   that slot. A roll that would be the worn piece again (same base, same affixes) is rerolled once.
+// - The chase item: a chest with `chase` may hold that unique instead, at its odds plus the shared pity (+5% for each
+//   chase chest opened without a unique, capped at 30% in all, back to 0 on a unique): `PlayerState.quests.pity`.
+// - Rolls draw only at claim, from their own stream (a hash of the realm seed, the quest, its accept time and the
+//   claim count), never from the game's rng: claiming changes nothing else's dice, and a reload can't reroll a chest.
+// - Every item a chest pays goes in the ledger at its fair value (`gearIn.quest`), next to the gold (`goldIn.quest`).
+import { RNG } from '../core/rng';
+import { BASE, BASES, DROP_BASES, SLOTS, type Item, type Rarity, type Slot, type WeaponKind } from '../data/items';
+import { LEATHER_PATTERNS } from '../data/leather';
+import { UNIQUE } from '../data/uniques';
+import type { ChestSpec, QuestDef } from '../data/quests';
+import { itemName, itemValue, makeItem, rollRarity, tierForIlvl } from './loot';
+import { isSpecial, itemColor, itemRarityName, makeUnique } from './sets';
+import { virtueValue } from './talismanry';
+import { teleLoot } from './telemetry';
+import type { Game } from './game';
+import type { QuestSave } from './quests';
+
+/** Pity: each chase chest opened without its unique adds this to the next one's odds... */
+export const PITY_STEP = 0.05;
+/** ...up to this much in all (base odds included). */
+export const PITY_CAP = 0.3;
+/** Most item levels a chest gives above its band's top (for a player who has outgrown the band). */
+export const CHEST_OVER = 6;
+
+/** The chest spec of a reward (`true` is a plain full chest). */
+export const chestSpec = (c: true | ChestSpec | undefined): ChestSpec | null => (c === undefined ? null : c === true ? {} : c);
+
+/** The odds that a chase chest holds its unique, with the pity built up so far. */
+export function chaseOdds(spec: ChestSpec | null, pity: number): number {
+  if (!spec?.chase || !UNIQUE[spec.chase]) return 0;
+  return Math.min(PITY_CAP, (spec.odds ?? 0) + PITY_STEP * pity);
+}
+
+/** What the realm's stirring adds to the next chase chest (the Journal: "the realm stirs"), 0 when nothing. */
+export const pityBonus = (q: QuestSave | undefined): number => Math.min(PITY_CAP, PITY_STEP * (q?.pity ?? 0));
+
+/** FNV-1a over a string: the chest stream's seed. */
+function hash(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/** The chest's own dice: the same claim always rolls the same chest. */
+export const chestRng = (g: Game, def: QuestDef, acceptedAt: number, claims: number): RNG => new RNG(hash(`${g.s.seed}|${def.id}|${acceptedAt}|${claims}|chest`));
+
+/** The item level of a quest's chest for this player. */
+export const chestIlvl = (g: Game, def: QuestDef): number => Math.max(def.band[1], Math.min(g.level('combat'), def.band[1] + CHEST_OVER));
+
+/** The slot a chest fills: the weakest worn (an empty slot first, then the lowest rarity, then the lowest item level). */
+function pickSlot(r: RNG, g: Game, slots: readonly Slot[]): Slot {
+  let best: Slot[] = [];
+  let bestScore = Infinity;
+  for (const s of slots) {
+    const it = g.p.equip[s];
+    const score = it ? it.rarity * 1000 + it.ilvl : -1;
+    if (score < bestScore) ((bestScore = score), (best = [s]));
+    else if (score === bestScore) best.push(s);
+  }
+  return best.length === 1 ? best[0] : r.pick(best);
+}
+
+/** Does the player wear leather (the Tannery's pieces) in that slot, or mostly leather when it is empty? */
+function wearsLeather(g: Game, slot: Slot): boolean {
+  const it = g.p.equip[slot];
+  if (it) return !!BASE[it.base]?.leather;
+  let n = 0;
+  for (const s of SLOTS) if (g.p.equip[s] && BASE[g.p.equip[s]!.base]?.leather) n++;
+  return n >= 2;
+}
+
+/** The bases a chest may roll in a slot: the worn weapon's family, the worn armour's kind. */
+function basesFor(g: Game, slot: Slot): string[] {
+  if (slot === 'weapon') {
+    const fam: WeaponKind = BASE[g.p.equip.weapon?.base ?? '']?.weapon ?? 'sword';
+    return DROP_BASES.filter((b) => b.slot === 'weapon' && b.weapon === fam).map((b) => b.id);
+  }
+  if (wearsLeather(g, slot)) {
+    const lth = BASES.filter((b) => b.slot === slot && b.leather).map((b) => b.id);
+    if (lth.length) return lth;
+  }
+  return DROP_BASES.filter((b) => b.slot === slot).map((b) => b.id);
+}
+
+/** One piece: plain gear, or a leather piece with its cut's grain first (as the Tannery stitches it). */
+function makePiece(r: RNG, base: string, ilvl: number, rarity: Rarity): Item {
+  const b = BASE[base];
+  const tier = b.slot === 'ring' || b.slot === 'amulet' ? 0 : tierForIlvl(ilvl);
+  if (!b.leather) return makeItem(r, base, tier, ilvl, rarity);
+  const p = LEATHER_PATTERNS.find((x) => x.base === base && x.tier === tier) ?? LEATHER_PATTERNS.find((x) => x.base === base)!;
+  const it = makeItem(r, base, tier, ilvl, rarity);
+  const n = Math.max(1, it.affixes.length);
+  it.affixes = [{ stat: p.grain, value: virtueValue(p.grain, ilvl, 0.55 + r.next() * 0.35) }, ...it.affixes.filter((a) => a.stat !== p.grain)].slice(0, n);
+  it.grain = p.grain;
+  it.name = itemName(r, it);
+  return it;
+}
+
+const sameRoll = (a: Item, b: Item | undefined): boolean => {
+  if (!b || a.base !== b.base || a.affixes.length !== b.affixes.length) return false;
+  const s = new Set(b.affixes.map((x) => x.stat));
+  return a.affixes.every((x) => s.has(x.stat));
+};
+
+/** The rarity floor of a chest in a slot: rare (epic from item level 30), and never below what is worn there. */
+export function chestFloor(g: Game, spec: ChestSpec, slot: Slot, ilvl: number): Rarity {
+  const base = !spec.small && ilvl >= 30 ? 3 : 2;
+  return Math.max(base, g.p.equip[slot]?.rarity ?? 0) as Rarity;
+}
+
+/**
+ * Roll a chest's piece (no side effects but the quest save's pity and the item id counter). `unique`: the chase item
+ * came up.
+ */
+export function rollChest(g: Game, r: RNG, def: QuestDef, spec: ChestSpec, q: QuestSave): { item: Item; unique: boolean } {
+  const ilvl = chestIlvl(g, def);
+  const chase = spec.chase ? UNIQUE[spec.chase] : undefined;
+  if (chase) {
+    const odds = chaseOdds(spec, q.pity);
+    if (r.next() < odds) {
+      q.pity = 0;
+      return { item: makeUnique(r, chase, Math.max(chase.minIlvl, ilvl)), unique: true };
+    }
+    q.pity = Math.min(q.pity + 1, 99);
+  }
+  const slot = pickSlot(r, g, spec.slots?.length ? spec.slots : SLOTS);
+  const worn = g.p.equip[slot];
+  const bases = basesFor(g, slot);
+  const rarity = Math.max(chestFloor(g, spec, slot, ilvl), rollRarity(r, g.stats.magicFind, spec.small ? 0 : 0.5)) as Rarity;
+  let item = makePiece(r, r.pick(bases), ilvl, rarity);
+  // the worn piece again (same base, same affixes) is no reward: one reroll
+  if (sameRoll(item, worn)) item = makePiece(r, r.pick(bases), ilvl, rarity);
+  return { item, unique: false };
+}
+
+/**
+ * Open a claimed quest's reward chest: roll it on its own stream, put it in the bags (or the mailbox when they are
+ * full), count it in the ledger and the telemetry, and tell the player (and the realm, for an epic or better).
+ */
+export function openChest(g: Game, def: QuestDef, acceptedAt: number): Item | null {
+  const spec = chestSpec(def.reward.chest);
+  const q = g.p.quests;
+  if (!spec || !q) return null;
+  const r = chestRng(g, def, acceptedAt, q.d.length);
+  const { item, unique } = rollChest(g, r, def, spec, q);
+  const L = (g.s.ledger.gearIn ??= {});
+  L.quest = (L.quest ?? 0) + itemValue(item);
+  teleLoot(g.s, item.rarity);
+  g.p.stats.bestDrop = Math.max(g.p.stats.bestDrop, item.rarity);
+  g.giveItem('player', item);
+  const kind = isSpecial(item) ? `a ${itemRarityName(item)} item` : `${itemRarityName(item)} ${BASE[item.base].name}`;
+  g.say('', `Reward chest: ${kind}, [${item.name}]${unique ? '. The realm stirs, and settles.' : ''}`, 'loot', itemColor(item));
+  // (a toast, not a floater: a floater's jitter would draw on the game's dice)
+  g.toast(`Reward chest: ${item.name}`, itemColor(item));
+  g.emit('sfx', 'loot', item.rarity);
+  if (item.rarity >= 3) g.sim.reactToPlayerDrop(item);
+  return item;
+}

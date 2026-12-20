@@ -116,7 +116,7 @@ export const CURIO_PITY = 800;
 export const AGENT_CURIO = 1 / 1400;
 
 /** The curio shelf under the trophy wall: curios it holds, by the wall's level (index = level). */
-export const SHELF_SLOTS = [0, 8, 16, 24];
+export const SHELF_SLOTS = [0, 8, 16, 24, 24];
 /** A trade's four curios all on the shelf: this much faster and this much more xp when gathering that trade (percent). */
 export const SET_SPEED = 5;
 export const SET_XP = 5;
