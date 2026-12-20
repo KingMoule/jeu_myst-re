@@ -8,6 +8,7 @@ import { UPGRADE } from '../src/data/homestead';
 import { buildUpgrade, claimCroft, gardenSeeds, gardenView, harvestBed, sowBed, upgradeBlock } from '../src/game/homestead';
 import { cuttingDrop, enterDelve } from '../src/game/dungeon';
 import { plant } from '../src/game/farming';
+import { marketSell } from '../src/game/playerops';
 import { addMat, countMat } from '../src/game/inventory';
 import { xpForLevel } from '../src/data/skills';
 import { DAY_CYCLE_MS } from '../src/render/daylight';
@@ -185,4 +186,58 @@ describe('ML3 Undercroft cuttings: saves', () => {
     expect(JSON.stringify(ol.s)).toBe(o);
     expect(ol.s.homestead!.up ?? []).not.toContain('shadecover');
   });
+});
+
+describe('ML3 Undercroft cuttings: QA, the goods out in the realm', () => {
+  it('sell to the vendor, rest on the book, eat and drink, sit in the vault, survive a save and a 2-day catch-up', () => {
+    const g = new Game(newGame('Tester', WORLD_SEED), WORLD_SEED);
+    let now = T0;
+    g.wallClock = () => now;
+    const c = g.world.croft!;
+    g.p.x = c.bx + 4.5; g.p.y = c.by + 4.5; g.path = [];
+    g.p.gold = 20000;
+    g.p.xp.cultivation = xpForLevel(45);
+    claimCroft(g);
+    for (const m of UPGRADE.shadecover.mats) addMat(g.p.inv, m.id, m.qty);
+    expect(buildUpgrade(g, 'shadecover')).toBe(true);
+    addMat(g.p.inv, 'seed_undercap', 3); addMat(g.p.inv, 'seed_gloomroot', 3);
+    expect(sowBed(g, 0, 'seed_undercap')).toBe(true);
+    expect(sowBed(g, 1, 'seed_gloomroot')).toBe(true);
+    for (const m of UNDERCROFT_MATS) addMat(g.p.inv, m.id, 3);
+    // vendor
+    for (const id of ['crop_undercap', 'pot_undercap', 'food_lanternstew', 'seed_gloomroot']) {
+      const slot = g.p.inv.findIndex((e) => e?.kind === 'mat' && e.id === id);
+      const gold = g.p.gold;
+      g.sellToVendor(slot);
+      expect(g.p.gold).toBeGreaterThan(gold);
+      expect(Number.isFinite(g.p.gold)).toBe(true);
+    }
+    // order book
+    addMat(g.p.inv, 'pot_undercap', 2);
+    expect(marketSell(g, 'pot_undercap', 200, 1)).not.toBeNull();
+    // eat / drink
+    addMat(g.p.inv, 'food_lanternstew', 1);
+    g.p.hp = 1;
+    g.eat(g.p.inv.findIndex((e) => e?.kind === 'mat' && e.id === 'food_lanternstew'));
+    g.drink(g.p.inv.findIndex((e) => e?.kind === 'mat' && e.id === 'pot_undercap'));
+    expect(g.p.hp).toBeGreaterThan(1);
+    // stash
+    const s = g.p.inv.findIndex((e) => e?.kind === 'mat' && e.id === 'crop_gloomroot');
+    expect(g.stashDeposit(s)).toBe(true);
+    expect(countMat(g.p.stash, 'crop_gloomroot')).toBe(3);
+    g.stashDepositMats();
+    // save/load + catch-up 2 days
+    const back = new Game(importSave(exportSave(g.s)), WORLD_SEED);
+    now = T0 + 2 * 86400_000;
+    back.wallClock = () => now;
+    expect(countMat(back.p.stash, 'crop_gloomroot')).toBe(3);
+    back.sim.catchUp(2 * 86400);
+    for (const a of back.s.agents) for (const v of Object.values(a.beliefs)) expect(Number.isFinite(v)).toBe(true);
+    back.p.x = c.bx + 4.5; back.p.y = c.by + 4.5; back.path = [];
+    const v = gardenView(back)!;
+    expect(v[0].ripe && v[1].ripe).toBe(true);
+    expect(Number.isFinite(back.p.gold)).toBe(true);
+    const again = importSave(exportSave(back.s));
+    expect(again.homestead!.up).toContain('shadecover');
+  }, 120000);
 });

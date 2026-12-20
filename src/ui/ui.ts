@@ -706,7 +706,9 @@ export class UI {
       // a locked technique wears the level it unlocks at, so a phone shows the rule without a tap
       html += `<div class="slot-ab ${locked ? 'locked sealed' : ''}" role="button" aria-label="${ab.name}${locked ? ` (unlocks at Combat level ${ab.level})` : ''}" data-ab="${i}" data-tip="${tip}"><span class="key">${ab.key}</span><span class="ic">${ab.icon}</span>${locked ? `<span class="lk">Lv ${ab.level}</span>` : ''}${cd > 0 && !locked ? `<div class="cd">${cd.toFixed(cd < 3 ? 1 : 0)}</div>` : ''}</div>`;
     });
-    const food = MATERIALS.filter((m) => m.heal).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
+    // every food in the bags, the player-side ones (MAT, not MATERIALS: the Lantern Stew) too
+    let food = 0;
+    for (const e of g.p.inv) if (e && e.kind === 'mat' && MAT[e.id]?.heal) food += e.qty;
     const ftip = this.regTip(() => `<div class="nm gold">Eat</div><div>Eat your best food.</div><div class="dim">Hotkey: Q</div>`);
     html += `<div class="slot-ab" role="button" aria-label="Eat (${food} food)" data-eat="1" data-tip="${ftip}" style="margin-left:8px"><span class="key">Q</span>🍖<span class="q">${food}</span></div>`;
     const pots = MATERIALS.filter((m) => m.heal && m.id.startsWith('pot_')).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
