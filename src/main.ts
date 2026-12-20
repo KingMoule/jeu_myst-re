@@ -14,6 +14,7 @@ import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
 import { pickAgent } from './game/profile';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
+import { hookQuestCues } from './audio/questcues';
 import { ambience, ambienceFor, stepKind } from './audio/ambience';
 import { newHearing, scanRealm } from './audio/hearing';
 import { RealmSound, realm } from './audio/realm';
@@ -347,8 +348,13 @@ async function boot() {
     syncSound();
     sfx.play(kind, arg);
   };
-  document.addEventListener('click', (e) => (e.target as HTMLElement)?.closest?.('button') && play('click'));
+  // a button clicks; the Questbook's tabs turn a page
+  document.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement)?.closest?.('button');
+    if (b) play(b.hasAttribute('data-qt') ? 'page' : 'click');
+  });
   g.on('sfx', (kind: SfxKind, arg?: string | number | boolean) => play(kind, arg));
+  hookQuestCues(g, play);
   // ---- ambience: the place's own sound, refreshed every half second (zone, night, below ground, beside water)
   let ambT = 0;
   let ambNight = 0;

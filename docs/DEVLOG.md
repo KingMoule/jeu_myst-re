@@ -3222,3 +3222,41 @@
 - Simhash: pieces 2+3 alone leave v0.199.0 main's hashes unchanged (full c2f3ef01..., core 06770a2e...; the roadmap's older pins were already stale); the hold moves them to full 561797cbb7b5af0e8b9f7d631e33394bb04bf466, `--core` a064b48f29fdcfb3ad62b447bc655f8160aa9b1b. No test pins them.
 - QA fixes: a lone paid player who is not the acting one (a server) goes through the pay list too; `playersOn` counts only players still in the game (as `killPayees`); a catch-up shorter than `BOUNTY_HOLD` (hidden tab, quick reload) holds nothing and a hold is never extended. Hashes unchanged.
 - Tests: tests/bountypay.test.ts (hold after a return, a later absence still claims, determinism, two players paid, mark off the wire, migrate repairs).
+
+## v0.200.1 — QA 11: hostile bounty boards, Q10 follow-ups (qa-tester)
+- `sanitizeBounties` (questboard.ts) runs in `migrate` after `sanitizeQuestRealm`: a non-object board becomes a fresh one; a bad or future cursor steps back one slot; claims without a valid band, slot, name or time are dropped, duplicates per band+slot dropped, list capped at BOUNTY_LOG; bad `shared`/`line`/`paid`/`offline` cleaned. A healthy board is untouched byte for byte, a missing one stays missing. No SAVE_VERSION bump.
+- Fixed: a damaged save with a claim on the current slot whose `by` or `line` was not text crashed the Notices tab (`noticeHtml`).
+- tests/attune2.test.ts and tests/qa6.test.ts helpers build the game under a fixed `Date.now` (their two clock-dependent cases are pinned).
+- tests/qa_11.test.ts, 10 scenarios: healthy/hostile boards through migrate, a junk claim on the live slot, reload inside the hold, returns of 599 s vs 600 s, two absences in a row, a player leaving mid-kill on the shared pay path, an adventurer's kill after a leave, a 2-day + 1-day realm with board gold equal to the ledger, the skill pin.
+- Open (roadmap, Q7 follow-ups): the catch-up skips a held slot even after the hold expired, so a second absence ending in the same slot never claims it offline; fixing it moves the simhash.
+
+## v0.200.2 — Polish: sound, the Questbook and the notices get a voice (sound-designer)
+- src/audio/questcues.ts (`hookQuestCues`, listens to game events only) and 7 new kinds in src/audio/sfx.ts, each rate-limited, through the usual mute/volume check: quest taken, step done, all steps done, reward claimed, a new hint, a bounty bell for the player's claim or share, a softer bell fading with distance (floor 0.15 at 60+ tiles) for an adventurer's claim.
+- Peaks 0.03-0.09 (levelup is 0.16). New event `bounty` emitted from `onBountyDeath` (no audio in src/game).
+- Levels set by numbers: nobody could listen in a cloud session. tests/questcues.test.ts.
+- Open (roadmap, next to Sound 6): `bounty` is not in FORWARD_EVENTS (realm/wire.ts), so the bells are silent on the server path; `sfx` 'rare' and 'pickup' are not sound kinds (silent); a page-turn for the book's tabs.
+
+## v0.201.0 — Chat 8: adventurers talk about what they just bought (gameplay-programmer)
+- `BUY_TALK` in src/data/chatbank.ts (37 lines; causes good / bargain / gear, generic + per personality); `ChatDirector.bought` (chatdirector.ts) with its own gaps (`BUY_GAP` 45 s per area, `BUY_AGENT_GAP` 240 s per buyer; bargain = price at or under 0.8 x the buyer's belief), fed by `Sim.onTrade` and gear-listing buys; silent in catch-up.
+- Purchase lines draw from a side rng and never write the shared chat budgets, so behaviour is unchanged: `simhash --core` still a064b48f29fdcfb3ad62b447bc655f8160aa9b1b.
+- Chat rate (scripts/chatrate.ts, 10 min idle in town): 10.8 -> 11.7 lines/min. The diag and chatrate print said/dropped/threads/deeds/buys.
+- tests/chatbuy.test.ts (6 scenarios).
+- Open: an onlooker answering a bargain (roadmap, chat line).
+
+## v0.202.0 — Realm 2.0 content lane: land B's signature (world-builder)
+- Serves owner priority 1 (content, the middle levels) and the coming world; the solo game never meets it (not in `MONSTERS`, no world-gen change, simhash untouched).
+- The Reedback Snapper (`reedback_snapper`, region B, band 4-12, behaviour `shellup`, in `REALM2_MONSTERS`): its shell creaks on the 2nd blow of a cycle, the 3rd lands in full and the shell shuts 3 s (a pale ring with a time-left arc; blows glance at 0.2x and do not count; it holds still). The 1st and 2nd shuttings of a fight never snap; every 3rd opens with a snap: a 1.9-tile ring, faint and dashed from the shutting, fills warm over the last second, then 1.5x once to everyone inside. Step out; adventurers who notice do, and the auto-attack holds off.
+- Files: data/monsters.ts, game/behaviors.ts, game/game.ts (runtime fields, not saved), render/hazards.ts, render/renderer.ts; tests/realm2landb.test.ts (6); the content golden of chunk 4,18 re-pinned in tests/realm2content.test.ts (B's fen chunk now holds the snapper; no other chunk moved).
+- Not done: the regional elite (Gristlejaw) was not started in the time box; no shots were taken (it reuses the Sootshell's shape recoloured): a shot-checker pass on the rings in 3D and 2D is owed.
+
+## v0.202.1 — Polish: sound, small finds and the page (sound-designer)
+- Serves owner priority 2 (sound and ambience). `sfx` 'pickup' and 'rare' were emitted from places, ruins, the homestead, lore and the outpost but were not sound kinds (silent): a soft pluck for a small find, a brighter two-note shimmer with a faint tail for a rarer one. The Questbook's tabs rustle like a page ('page', on `[data-qt]` buttons in main.ts) instead of the generic click. All rate-limited, through the usual mute and volume check; levels by numbers (no listen in a cloud session).
+- `bounty` joins `FORWARD_EVENTS` (realm/wire.ts): the bounty bells ring on the realm-server path too. A test drives a real bounty kill and checks the emit for the player's and an adventurer's kill (tests/questcues.test.ts).
+- Open: no stereo panning for the far bell; a 'solve' of the week's riddle has no sound yet.
+
+## v0.203.0 — Realm 2.0 content lane: land B's regional elite (world-builder)
+- Serves owner priority 1 (content, the middle levels) and the coming world; the solo game never meets it.
+- Gristlejaw (`gristlejaw`, the Delta Pike, region B, Lv 14, behaviour `lunge`, in `REALM2_MONSTERS`): 2 s into a fight, then every 6 s, it sinks (the burrow state: a moving mound, blows cannot land) while ripples ring its quarry's spot for 1.5 s, a rim filling from the middle out; it bursts up there and strikes everyone within 1.4 tiles once. The first lunge of a fight is gentler (1.1x), later ones 1.5x; every third sinks deep and rings wide (2.3 tiles, rimmed twice). Be outside the rim; adventurers who notice step out.
+- Files: data/monsters.ts, game/behaviors.ts, game/game.ts (runtime fields, not saved), render/hazards.ts; tests/realm2landb.test.ts (10 in all). No content golden moved.
+- Open: it reuses the 'serpent' shape recoloured ('pike' shape owed); a home-distance check before a dive (chained lunges can carry it past its leash); the ripples ring the quarry's spot wherever it stands (map2 says a bank spot); no shots taken.
+

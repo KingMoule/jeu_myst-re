@@ -40,6 +40,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] Q7 follow-up: a returning player usually finds the current notice already claimed offline (gameplay-programmer) — v0.200.0: the catch-up never claims the slot the return lands in, and live hunters wait `BOUNTY_HOLD` (10 min of play) before they are pulled to it.
   - [ ] Q7 follow-up: the tab name "Notices" sits close to Q8's notices and the contract board's notices; consider one naming pass (ui-ux-designer + narrative-designer).
   - [ ] Q7 follow-up: vendor gold leaned 3-9% lower on three seeds with bounties (within the drift of a control run); watch it in the next balance pass.
+  - [ ] Q7 follow-up: the catch-up skips a held slot even after the hold expired, so a second absence ending in the same slot never claims it offline; fixing it moves the simhash.
   - [x] S3 follow-up: bounty claims are credited through the kill hook once (gameplay-programmer) — v0.200.0: with two or more players on the target each paid player (`killPayees`) gets the bounty (killer) or the sharer cut; `bounty` is out of the wire's monster extra.
   - [ ] The reference simhash pins are now full 561797cbb7b5af0e8b9f7d631e33394bb04bf466 and `--core` a064b48f29fdcfb3ad62b447bc655f8160aa9b1b (the Q7 hold moved them on purpose; v0.199.0 main printed c2f3ef01cf16bf53d6544835cf368a3b59f0dc6b / 06770a2e22d093051b9fa6d1e389ca756e89f31f, not the older pins).
   - [x] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer) — v0.195.0: `game/notices.ts` (riddle per
@@ -57,8 +58,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
       worn; a full moon gives the Moonlit Vigil twice as long), R5's loose flagstone (`dg_flagstone`, DELVE_HIDDEN, on
       every Hollow Stair floor 12, no rng) and the Sleeper's tally on his pages while R5 runs. No step is flagged now.
   - [x] Q10 (phase 2) QA (qa-tester) — v0.199.1: `tests/qa_q10.test.ts` (9 scenarios on Q7, Q8, chapter 2); fixed damaged-save crashes in `ensureBounties`/`claimOf` and a lost-solve bug for an array `questRealm.first`.
-  - [ ] Q10 follow-up: `bounties` and `questRealm` are only repaired lazily on read; validate both in `migrate` like the other optional realm saves.
-  - [ ] Q10 follow-up: the S3.1b QA pins (attune2 "tiers 4 and 5", qa6 "level thresholds") were not done: `Game.r` is seeded from `Date.now` (game.ts:490) and `newGame` stamps `created`/`savedAt`; pin with a mocked `Date.now` in their helpers.
+  - [x] Q10 follow-up: `bounties` and `questRealm` are only repaired lazily on read; validate both in `migrate` like the other optional realm saves. — v0.200.1
+  - [x] Q10 follow-up: the S3.1b QA pins (attune2 "tiers 4 and 5", qa6 "level thresholds") were not done: `Game.r` is seeded from `Date.now` (game.ts:490) and `newGame` stamps `created`/`savedAt`; pin with a mocked `Date.now` in their helpers. — v0.200.1
 - [x] v0.159.1 — HOTFIX (owner lost progress, 2026-12-16): saves had stopped. A realm ~2 days old makes a ~2.6 M-char
   save; the save + its backup, stored raw (2 bytes a char in Chrome once any emoji or dash is in the state), passed
   the browser's ~10 MiB local-storage cap, `setItem` threw, `saveGame` only logged it: every later save failed
@@ -77,7 +78,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   the party frame): audit the player's party with adventurers end to end (invite and join, following, fighting
   together, roles, loot and xp sharing, party chat, leaving, offline catch-up) with headless scenarios; fix what is
   broken or hollow first. The design for the big realm is in population2.md (its "now" tickets go here).
-- [ ] (v0.163.0: N6 chat director shipped; v0.178.0: threads about the player, elite and charter lines budgeted; v0.182.0: big sales, rare crafts and partymates' deeds as causes; next: buyer-side lines, a party probe in chatrate, "a {rarity}" -> an/a in older banks, guild and feud says through the director; route other systems' lines through it, `chat.dropped` in the diag, event-checked bond threads, a reply bank by relation, threads to the player) **Owner request (2026-12-18): much more adventurer chat** (narrative-designer + gameplay-programmer): bigger
+- [ ] (v0.163.0: N6 chat director shipped; v0.178.0: threads about the player, elite and charter lines budgeted; v0.182.0: big sales, rare crafts and partymates' deeds as causes; v0.201.0: buyer-side lines, `chat.dropped` in the diag; next: an onlooker answering a bargain, a party probe in chatrate, "a {rarity}" -> an/a in older banks, guild and feud says through the director; route other systems' lines through it, event-checked bond threads, a reply bank by relation, threads to the player) **Owner request (2026-12-18): much more adventurer chat** (narrative-designer + gameplay-programmer): bigger
   and more varied template banks per sim event kind and personality, replies and short conversations between
   adventurers and toward the player, per-area rate caps; every line still from a real sim event. Measure lines per
   minute around the player before and after.
@@ -326,6 +327,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Hackthorn's thorns burst as it falls (a warm 3.4-tile ring faint from the bristling, filling over the coat's last
     second, 0.8x once); a pale gauge of the coat's time left. Left: E's material for a recipe line, the wind-up glow on
     the bear during a burst (renderer.ts), Hackthorn lore lines, a fresh critic pass (ARPG + newcomer) on E's pair.
+  - [x] v0.202.0, v0.203.0 — land B's pair (world-builder): the Reedback Snapper (`reedback_snapper`, band 4-12, behaviour
+    `shellup`: a creak on the 2nd blow, shut 3 s after the 3rd (blows glance 0.2x), every third shutting ends in a snap,
+    a 1.9-tile ring, 1.5x; step out). v0.203.0: B's regional elite Gristlejaw (`gristlejaw`, delta pike, Lv 14, behaviour `lunge`: it sinks, ripples ring
+    its quarry's spot 1.5 s, it bursts out there; a gentler first lunge, every third wide). Left: a 'pike' shape with a
+    burst frame, a home-distance check before a dive, a 'snapper' shape with shut and jaw-open frames (technical-artist; the id stays), shots of the rings in 3D and 2D,
+    B's material for a recipe line, a narrative pass on the hint and floats.
   - [x] v0.180.0 — Polish: sprite pass on the stag, the briar bear, the urchin and the ram (voxel models follow).
     Next: a glow on spine and thorn tips during wind-ups, deeper antler tines in 3D.
 - [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
@@ -770,7 +777,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   hidden tab, small sounds share one noise buffer, the bed's params are only sent when they move. Boss growl at
   190 Hz for small speakers; the lute carries further (22 tiles). Fix: the drizzle patter only played in the realm's
   first Greyrun (absolute season index).
-- [ ] Sound 6: a listen in a local session (all Sound 4-5 levels were set by numbers); cloud shadows drifting over the
+- [ ] Sound 6 follow-up: `bounty` is not in FORWARD_EVENTS (realm/wire.ts), so the bounty bells are silent on the server path; `sfx` 'rare' and 'pickup' are emitted from places, ruins, homestead, lore and outpost but are not sound kinds (silent); a page-turn for the book's tabs.
+- [ ] Sound 6: a listen (add the quest cues: taken, step, done, claimed, hint, bounty bells) in a local session (all Sound 4-5 levels were set by numbers); cloud shadows drifting over the
   ground (technical artist) so the wind gusts can follow them; rain on the 3D view (streaks, darker light) to match
   the drizzle heard; a guest's song could pick up the town's favourite phrase; footfall echo under the Hollow Stair.
 - [ ] Lighting: east and west faces of terrain blocks (town walls) render near-black by day; rebalance the fill light against the sun (needs a live look).

@@ -120,6 +120,38 @@ export function ensureBounties(s: GameState): BountySave {
   return b;
 }
 
+/**
+ * QA11 (Q10 follow-up): `bounties` checked on load (save.ts `migrate`), like the other optional realm saves. A damaged
+ * shape is repaired (not an object, a broken cursor, junk claims or claim fields); a healthy save is left as it is.
+ */
+export function sanitizeBounties(raw: { bounties?: unknown; time?: unknown }) {
+  const v = raw.bounties as any;
+  if (v === undefined) return;
+  const now = Number.isFinite(raw.time) ? (raw.time as number) : 0;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return void (raw.bounties = { done: bountySlot(now) - 1, claims: [] });
+  // the cursor never runs ahead of the realm's clock (a future one would stop every offline claim until then)
+  if (!Number.isFinite(v.done) || v.done > bountySlot(now)) v.done = bountySlot(now) - 1;
+  const ok = (c: any) => !!c && typeof c === 'object' && !Array.isArray(c) && typeof c.band === 'string' && Number.isFinite(c.slot) && typeof c.by === 'string' && !!c.by && Number.isFinite(c.at);
+  if (!Array.isArray(v.claims)) v.claims = [];
+  const seen = new Set<string>();
+  const keep = (c: any) => {
+    if (!ok(c) || seen.has(`${c.band}|${c.slot}`)) return false;
+    seen.add(`${c.band}|${c.slot}`);
+    return true;
+  };
+  if (v.claims.length > BOUNTY_LOG || !v.claims.every(keep)) {
+    seen.clear();
+    v.claims = v.claims.filter(keep).slice(0, BOUNTY_LOG);
+  }
+  for (const c of v.claims as any[]) {
+    if (!Array.isArray(c.shared)) c.shared = [];
+    else if (c.shared.some((x: unknown) => typeof x !== 'string')) c.shared = c.shared.filter((x: unknown) => typeof x === 'string');
+    if (c.line !== undefined && typeof c.line !== 'string') delete c.line;
+    if (c.paid !== undefined && !Number.isFinite(c.paid)) delete c.paid;
+    if (c.offline !== undefined && typeof c.offline !== 'boolean') delete c.offline;
+  }
+}
+
 export function claimOf(s: GameState, band: string, slot: number): BountyClaim | undefined {
   const claims = s.bounties?.claims;
   return Array.isArray(claims) ? claims.find((c) => c && c.band === band && c.slot === slot) : undefined;
@@ -372,6 +404,8 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pa
   const line = claimer ? fill(g.sim.r.pick(BOUNTY_CLAIM_LINES), { mob: m.name, kind: m.def.name.toLowerCase(), zone }) : undefined;
   logClaim(g, { band: mark.band, slot: mark.slot, by, at: Math.round(g.now), shared: sharers.map(nameOf).filter((x) => x), ...(line ? { line } : {}), ...(paid ? { paid } : {}) });
   g.say('', fill(BOUNTY_EVENT, { who: isMe(g, killer) ? 'You' : by, mob: m.name, zone }), 'event', BOUNTY_COLOR);
+  // for the sound layer (audio/questcues.ts): who claimed it (the player, or paid a share) and where it fell
+  g.emit('bounty', isMe(g, killer) || paid > 0, m.x, m.y);
   // the claimer speaks through the chat director (a real kill); a sharer may answer
   if (claimer && line && g.sim.director.claim(claimer)) g.say(claimer.name, line, 'world');
   const other = sharers.map((id) => (isPlayerRef(id) ? null : g.sim.byId(id))).find((a): a is AgentState => !!a && a.online);

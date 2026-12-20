@@ -400,6 +400,52 @@ export const PARTY_DEEDS: Record<PartyDeedCause, { slots: string[]; open: Record
   },
 };
 
+/**
+ * Chat 9: an adventurer talks about a purchase they really just made. `good`: a fill on the post as the buyer, slots
+ * {item} ("12x Ore") {gold} (what it cost); `bargain`: the same, well under what they thought it worth, slots {item}
+ * {each} (paid per unit) {worth} (their belief per unit); `gear`: a gear listing they bought, slots {item} ("[Name]")
+ * {gold}. `any` lines suit everyone; `byPers` adds a voice per personality.
+ */
+export type BuyCause = 'good' | 'bargain' | 'gear';
+export const BUY_TALK: Record<BuyCause, { slots: string[]; any: string[]; byPers: Partial<Record<Personality, string[]>> }> = {
+  good: {
+    slots: ['item', 'gold'],
+    any: ['picked up {item} off the post for {gold}g', 'got my {item}. {gold}g well spent, I hope', 'bought {item}, {gold}g. now to put it to use', 'there goes {gold}g on {item}. worth it', 'finally found a seller for {item}. {gold}g'],
+    byPers: {
+      grinder: ['grabbed {item} for {gold}g, back to the grind'],
+      gatherer: ['buying {item} for once instead of picking it myself. {gold}g'],
+      crafter: ['{item} for the bench, {gold}g. something good is coming', 'stocked {item} for {gold}g. the anvil is hungry'],
+      merchant: ['{item} at {gold}g. I know where that goes next', 'bought {item} for {gold}g. patience, it will pay'],
+      casual: ['treated myself to {item}. {gold}g, oops'],
+      hunter: ['{item} for {gold}g. supplies for the hunt'],
+    },
+  },
+  bargain: {
+    slots: ['item', 'each', 'worth'],
+    any: ['{item} at {each}g each?? that is worth {worth}g easy', 'someone just let {item} go at {each}g apiece. thanks, stranger', 'what a steal: {item}, {each}g each', 'got {item} way under price. {each}g each, I was ready to pay {worth}', 'whoever sold {item} at {each}g each, I owe you one'],
+    byPers: {
+      grinder: ['{item} cheap at {each}g each. more time to fight, less to farm'],
+      gatherer: ['{each}g each for {item}? I would charge {worth}. not complaining though'],
+      crafter: ['{item} at {each}g each. my margins thank whoever sold it'],
+      merchant: ['{item} at {each}g each. the book will be back at {worth} by tonight', 'snapped up {item} at {each}g each. someone priced in a hurry'],
+      casual: ['lol {item} for {each}g each, nice'],
+      hunter: ['cheap {item}, {each}g each. the hunt is half paid already'],
+    },
+  },
+  gear: {
+    slots: ['item', 'gold'],
+    any: ['just bought {item} off the board for {gold}g. finally an upgrade', 'new {item}! {gold}g, but look at it', '{item} is mine. {gold}g lighter, a lot stronger', 'bought {item} for {gold}g. the old one goes in the bag', 'trying on {item} now. {gold}g well spent'],
+    byPers: {
+      grinder: ['{item} for {gold}g. kills go faster now'],
+      gatherer: ['splurged {gold}g on {item}. the wilds feel safer already'],
+      crafter: ['{item} for {gold}g. I could have made it, but not this week'],
+      merchant: ['{item} at {gold}g. if it does not fit me, it sells again'],
+      casual: ['shiny {item}! {gold}g, do not tell anyone'],
+      hunter: ['{item}, {gold}g. now the big ones can come', 'bought {item} for {gold}g. the next elite is mine'],
+    },
+  },
+};
+
 // ---------------------------------------------------------------- the picker with the repetition guard
 /** How many recent templates (realm-wide) are kept out of the draw. */
 export const CHAT_RECENT = 30;

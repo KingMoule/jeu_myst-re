@@ -30,11 +30,23 @@ function badNumbers(v: unknown, path = 's', out: string[] = [], seen = new Set<u
   }
   return out;
 }
+/** QA11: a fixed wall clock (Game.r is seeded from Date.now, newGame stamps created/savedAt): no run depends on the hour. */
+const PIN_CLOCK = 1_798_000_000_000;
+function pinned<T>(make: () => T): T {
+  const real = Date.now;
+  Date.now = () => PIN_CLOCK;
+  try {
+    return make();
+  } finally {
+    Date.now = real;
+  }
+}
 function armed(level: number, weapon: string) {
-  const s = newGame('Atn', SEED);
+  const s = pinned(() => newGame('Atn', SEED));
   s.player.xp.combat = xpForLevel(level);
   s.player.equip.weapon = makeItem(new RNG(3), weapon, 1, 10, 0);
-  const g = new Game(s, SEED);
+  const g = pinned(() => new Game(s, SEED));
+  g.wallClock = () => PIN_CLOCK;
   g.recalc();
   return g;
 }

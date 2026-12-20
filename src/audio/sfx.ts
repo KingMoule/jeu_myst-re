@@ -16,7 +16,20 @@ export type SfxKind =
   | 'rift'
   | 'click'
   | 'drink'
-  | 'death';
+  | 'death'
+  // the Questbook (audio/questcues.ts): a quest taken, a step done, every step done, a reward claimed, a new hint,
+  // a bounty the player claimed, and one an adventurer claimed elsewhere (quieter, arg = level 0..1)
+  | 'questFind'
+  | 'questStep'
+  | 'questReady'
+  | 'questClaim'
+  | 'questHint'
+  | 'bounty'
+  | 'bountyFar'
+  // small finds (places, ruins, homestead, lore, outpost): an everyday pickup, a rarer find; the book's tab turned
+  | 'pickup'
+  | 'rare'
+  | 'page';
 
 /** Minimum seconds between two plays of the same sound key. */
 const GAP: Record<SfxKind, number> = {
@@ -33,6 +46,16 @@ const GAP: Record<SfxKind, number> = {
   click: 0.05,
   drink: 0.3,
   death: 1,
+  questFind: 0.4,
+  questStep: 0.4,
+  questReady: 1,
+  questClaim: 0.6,
+  questHint: 2,
+  bounty: 1.5,
+  bountyFar: 4,
+  pickup: 0.12,
+  rare: 0.6,
+  page: 0.08,
 };
 
 /** Pure throttle: remembers the last time each key fired. */
@@ -259,6 +282,65 @@ export class Sfx {
         // three rising bubbles
         for (let i = 0; i < 3; i++) this.tone('sine', (300 + i * 140) * jit, (520 + i * 180) * jit, t + i * 0.07, 0.07, 0.07);
         break;
+      // ---- the Questbook: soft, short, below the combat and levelup cues (peaks 0.03-0.09)
+      case 'questFind':
+        // a page turned, then a rising fourth (D5 -> G5... A5): something to do
+        this.noise(t, 0.09, 0.05, 'bandpass', 2400 * jit, 0.8);
+        this.tone('triangle', 587.33, 587.33, t + 0.03, 0.14, 0.07);
+        this.tone('triangle', 880, 880, t + 0.1, 0.22, 0.06);
+        break;
+      case 'questStep':
+        // one quill tick and a small bell (G5 with its fifth above)
+        this.noise(t, 0.03, 0.04, 'highpass', 3200);
+        this.tone('sine', 783.99 * jit, 783.99 * jit, t, 0.18, 0.07);
+        this.tone('sine', 1174.66 * jit, 1174.66 * jit, t + 0.05, 0.25, 0.04);
+        break;
+      case 'questReady':
+        // a slow C major arpeggio, half the levelup's level: done, come and claim
+        [523.25, 659.25, 783.99].forEach((f, i) => this.tone('sine', f, f, t + i * 0.09, 0.36, 0.075, 0.01));
+        break;
+      case 'questClaim':
+        // a warm open fifth (G4 + D5) under two quiet coin pings
+        this.tone('triangle', 392, 392, t, 0.55, 0.065, 0.012);
+        this.tone('triangle', 587.33, 587.33, t, 0.55, 0.055, 0.012);
+        this.tone('square', 1318.5 * jit, 1318.5 * jit, t + 0.08, 0.05, 0.03);
+        this.tone('square', 1975.5 * jit, 1975.5 * jit, t + 0.13, 0.12, 0.03);
+        break;
+      case 'questHint':
+        // a questioning lift (E5 bending up to F5, then A5), very soft
+        this.noise(t, 0.05, 0.035, 'highpass', 3000);
+        this.tone('sine', 659.25, 698.46, t, 0.16, 0.045);
+        this.tone('sine', 880, 880, t + 0.12, 0.2, 0.035);
+        break;
+      case 'bounty':
+        // the board's bell: D4 with an inharmonic partial (x2.76, bell-like), and the coin
+        this.tone('sine', 293.66 * jit, 293.66 * jit, t, 1.0, 0.09);
+        this.tone('sine', 810.5 * jit, 810.5 * jit, t, 0.45, 0.025);
+        this.tone('square', 1318.5, 1318.5, t + 0.12, 0.05, 0.03);
+        this.tone('square', 1975.5, 1975.5, t + 0.17, 0.12, 0.03);
+        break;
+      case 'pickup':
+        // a soft pluck: a short triangle blip that lifts a fifth, with a breath of cloth
+        this.noise(t, 0.05, 0.04, 'bandpass', 1600 * jit, 0.9);
+        this.tone('triangle', 440 * jit, 660 * jit, t, 0.09, 0.07);
+        break;
+      case 'rare':
+        // a brighter find: a sine A5 then E6 shimmer and a long faint high octave (below the loot r>=3 cue)
+        this.tone('sine', 880 * jit, 880 * jit, t, 0.3, 0.07);
+        this.tone('sine', 1318.5 * jit, 1318.5 * jit, t + 0.07, 0.4, 0.06);
+        this.tone('sine', 1760 * jit, 1760 * jit, t + 0.14, 0.7, 0.03, 0.04);
+        break;
+      case 'page':
+        // a page turned: a short rising highpass rustle, no pitch
+        this.noise(t, 0.07, 0.045, 'bandpass', 2800 * jit, 0.7);
+        this.noise(t + 0.04, 0.05, 0.03, 'highpass', 4000 * jit);
+        break;
+      case 'bountyFar': {
+        // the same bell, far off: no partial, no coin, scaled by the level given (0.15..1 of 0.045)
+        const k = Math.max(0.15, Math.min(1, Number(arg) || 0.5));
+        this.tone('sine', 293.66 * jit, 293.66 * jit, t, 0.9, 0.045 * k, 0.03);
+        break;
+      }
     }
   }
 }

@@ -30,5 +30,7 @@ it.skipIf(!on)('economy report', () => {
   console.log('needs', JSON.stringify(nd), 'posted/h', (nd.posted / hrs).toFixed(2), 'filled/h', ((nd.bySim + nd.byPlayer) / hrs).toFixed(2));
   console.log('tasks', JSON.stringify(g.s.agents.filter(a=>a.online).map(a=>a.task.kind)));
   console.log('combat lvls', g.s.agents.map(a=>levelForXp(a.xp.combat)).sort((a,b)=>a-b).join(','));
+  const dir = (g.sim as any).director;
+  console.log('chat director', 'said', dir.said, 'dropped', dir.dropped, 'threads', dir.threads, 'deeds', dir.deedTalks, 'buys', dir.buyLines);
   console.log('chat sample', g.chat.slice(-25).map(c=>`[${c.kind}] ${c.from}: ${c.text}`).join('\n'));
 });
