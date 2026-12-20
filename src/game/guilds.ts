@@ -412,7 +412,8 @@ export class Guilds {
     this.g.emit('guild');
   }
 
-  private reindex() {
+  /** The member and tag indexes rebuilt (S2.4: the realm client calls it when the server's guilds arrive). */
+  reindex() {
     this.byMember.clear();
     this.tagByName.clear();
     for (const gd of this.list)

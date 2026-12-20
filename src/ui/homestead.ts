@@ -7,7 +7,6 @@ import { CHARM_VISIT, CLAIM_COST, COOP_COST, CROFT_NAME, DECORS, DECOR_PADS, FEA
 import type { Game } from '../game/game';
 import {
   buildBlock,
-  claimCroft,
   build,
   carterPrice,
   clearStall,
@@ -368,7 +367,8 @@ export function bindHomestead(el: HTMLElement, g: Game, refresh: () => void) {
     const b = el.querySelector<HTMLElement>(sel);
     if (b) b.onclick = () => (f(), refresh());
   };
-  on('#hs-claim', () => claimCroft(g));
+  // S2.4: every action is an op (game/ops.ts `home*`): solo, a plain call; `?realm=server`, the server runs it
+  on('#hs-claim', () => act(g, 'homeClaim'));
   on('#hs-rest', () => homefire(g));
   on('#hs-take', () => takeDown(g));
   on('#hs-cart', () => sendToPost(g));

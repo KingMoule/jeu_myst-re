@@ -26,6 +26,8 @@ import { performance } from 'node:perf_hooks';
 import { Game, type ChatMsg } from '../src/game/game';
 import { FORWARD_EVENTS, VIEW_R, checkName, type Intent } from '../src/game/realm/wire';
 import { OPS, opArgs, opAt, opSame, type OpDef } from '../src/game/ops';
+import { freeSeat } from '../src/game/socialops';
+import { socialView } from '../src/game/socialview';
 import { MAT } from '../src/data/items';
 import { RealmPlan } from '../src/game/realm/plan';
 import { BigWorld, realm2Realm } from '../src/game/realm/bigworld';
@@ -493,6 +495,8 @@ export class RealmHost {
   /** The Game's acting character becomes `ch` (S2: its runtime state, path, action and targets, starts afresh). */
   private swapPlayer(ch: PlayerState, explored?: string) {
     const g = this.game;
+    // S2.4: the seat's party and the offers made to it stay with the one who leaves it
+    freeSeat(g);
     g.s.player = ch;
     // the character's own map memory (the keeper has none)
     if (explored) g.s.realm2 = { explored };
@@ -541,11 +545,22 @@ export class RealmHost {
   /**
    * S2.3: the realm's GameState a view mirrors where the panels show it (sent when it changes, about once a second):
    * the season, the world boss, the market (book, listings, mailbox, history), the contracts board, the rift, the
-   * character's explored mask. TODO(S3): the mailbox and the mask per player.
+   * character's explored mask; S2.4: the guilds and the acting player's social view (party, its invite, names).
+   * TODO(S3): the mailbox and the mask per player.
    */
   mirrorState(): Record<string, unknown> {
     const s = this.game.s;
-    return { season: s.season ?? null, worldBoss: s.worldBoss ?? null, market: s.market, contracts: s.contracts, rift: s.rift, realm2: s.realm2 ?? null };
+    return {
+      season: s.season ?? null,
+      worldBoss: s.worldBoss ?? null,
+      market: s.market,
+      contracts: s.contracts,
+      rift: s.rift,
+      realm2: s.realm2 ?? null,
+      // S2.4: the guild tab reads the realm's guilds; the party frame and invite card the acting player's social view
+      guilds: s.guilds ?? null,
+      social: this.acting ? socialView(this.game) : null,
+    };
   }
 
   /** The last chat lines (a snapshot gives them to a view that joins). */
@@ -592,7 +607,8 @@ export class RealmHost {
     this.touches++;
     if (def.ok) {
       const why = def.ok(ret);
-      if (why) return { err: why === 'said' && this.toasts === toasts && !def.msg?.(ret) ? 'refused' : why, msg: def.msg?.(ret) };
+      // 'said' only when the game really toasted; else the client toasts the game's words (`msg`) itself (S2.4)
+      if (why) return { err: why === 'said' && this.toasts === toasts ? 'refused' : why, msg: def.msg?.(ret) };
       return { err: null };
     }
     // no answer to read: it did something if the character, the action or the game's own events changed

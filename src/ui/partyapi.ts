@@ -1,5 +1,7 @@
 import type { Game, Ref } from '../game/game';
-import { PARTY_MAX, type Party, type PartyResult, type PartyRole, type PartyView } from '../game/parties';
+import { act } from '../game/ops';
+import { PARTY_MAX, type Party, type PartyResult, type PartyView } from '../game/parties';
+import type { InviteView } from '../game/socialview';
 
 /**
  * The party UI's one door into the party core (`g.sim.parties`, Party 2.0). Every call, event and name the interface
@@ -7,7 +9,7 @@ import { PARTY_MAX, type Party, type PartyResult, type PartyRole, type PartyView
  * DOM-free: tested in tests/partyui.test.ts.
  */
 
-export type { PartyResult, PartyView };
+export type { InviteView, PartyResult, PartyView };
 
 /**
  * The core's events (the player's party only). `invite`: an offer for the player (the card reads `Parties.invite`).
@@ -21,18 +23,6 @@ export const PARTY_EVENTS = {
   roster: ['partyJoined', 'partyLeft', 'partyLeader'],
 } as const;
 
-export interface InviteView {
-  from: string;
-  /** Who asks, and their party (null: a lone adventurer). */
-  fromRef: Ref;
-  partyId: number | null;
-  size: number;
-  cap: number;
-  goal: string;
-  role: PartyRole | null;
-  /** Game time (`g.now`, seconds) when the offer lapses. */
-  expires: number;
-}
 export interface GroupView {
   id: number;
   color: string;
@@ -113,8 +103,9 @@ export class PartyApi {
     this.core.declineInvite();
     return { ok: true, reason: '', code: 'ok' };
   }
+  // S2.4: every action is an op (game/ops.ts `party*`): solo, a plain call; `?realm=server`, the server runs it
   leave(): PartyResult {
-    return this.core.leave('player');
+    return act(this.g, 'partyLeave');
   }
   inviteAgent(id: string): PartyResult {
     return this.core.inviteAgent(id, 'player');

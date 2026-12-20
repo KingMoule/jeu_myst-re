@@ -588,6 +588,11 @@ describe('the panels through the realm server (S2.3)', () => {
     expect(JSON.stringify(p.quests).length).toBeLessThan(1500);
   }, 120_000);
 
+  // S2.4 (docs/design/s24-ops.md "Build plan" §6): the homestead's, guild's and party's panels through the server
+  it.todo('S2.4: a croft op answers range in the realm (no croft on its map); a bad shape is bad; nothing changes on either side');
+  it.todo('S2.4: guild founding and joining are not sent (solo toast); donate, leave, build answer the game\'s refusal; the guild tab shows the server\'s guilds and names');
+  it.todo('S2.4: an adventurer\'s party offer reaches the client\'s invite card; accept, make leader, leave through PartyApi; the frame shows the server\'s party');
+  it.todo('S2.4: when the player leaves the realm, the seat leaves its party and its offers are dropped');
   it('after leaving, ops do nothing; the character, its name and its explored mask come back as they were', async () => {
     const g = host.game;
     const pid = me.id;

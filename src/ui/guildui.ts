@@ -1,5 +1,6 @@
 import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
+import { act } from '../game/ops';
 import { GUILD_CHAT_COLOR, HALL, HALL_MAX, hallPerkText, INVITE_TOTAL_LEVEL, PLAYER_FOUND_FEE, QUEST_BANK_CUT, questPurse, questText, type Guild, type HallLine } from '../game/guilds';
 import { WAGER_TAX } from '../game/feuds';
 import { CHARTER_BANK_CUT, charterName, RACE_BONUS, sealPurse, stepPurse, stepText, stepTitle } from '../game/charters';
@@ -235,7 +236,8 @@ export function bindGuilds(el: HTMLElement, g: Game, rerender: () => void, setFo
         } else rerender();
       }),
   );
-    el.querySelectorAll<HTMLElement>('[data-gdon]').forEach((b) => (b.onclick = () => (G.donate(Number(b.dataset.gdon)), rerender())));
+  // S2.4: every action is an op (game/ops.ts `guild*`): solo, a plain call; `?realm=server`, the server runs it
+  el.querySelectorAll<HTMLElement>('[data-gdon]').forEach((b) => (b.onclick = () => (act(g, 'guildDonate', Number(b.dataset.gdon)), rerender())));
   const input = el.querySelector<HTMLInputElement>('[data-gname]');
   const btn = el.querySelector<HTMLElement>('[data-gfound]');
   if (!input || !btn) return;
