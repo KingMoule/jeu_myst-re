@@ -194,7 +194,7 @@ export interface QuestRealmSave {
 /** The realm's notice state (sanitized on read: an older save has none). */
 export function questRealm(s: GameState): QuestRealmSave {
   const v = s.questRealm as unknown;
-  if (!v || typeof v !== 'object' || Array.isArray(v) || typeof (v as any).first !== 'object' || !(v as any).first) s.questRealm = { first: {} };
+  if (!v || typeof v !== 'object' || Array.isArray(v) || typeof (v as any).first !== 'object' || !(v as any).first || Array.isArray((v as any).first)) s.questRealm = { first: {} };
   return s.questRealm!;
 }
 

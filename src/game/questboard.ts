@@ -108,14 +108,19 @@ export function bountyFor(seed: number, slot: number, bandIdx: number): Bounty {
 export const bountySlot = (t: number) => Math.floor(Math.max(0, t) / BOUNTY_SLOT);
 
 export function ensureBounties(s: GameState): BountySave {
-  const b = (s.bounties ??= { done: bountySlot(s.time) - 1, claims: [] });
+  const v = s.bounties as unknown;
+  // a damaged save (not an object, junk claims) is repaired here, never thrown on (Q10)
+  if (!v || typeof v !== 'object' || Array.isArray(v)) s.bounties = { done: bountySlot(s.time) - 1, claims: [] };
+  const b = s.bounties!;
   if (!Number.isFinite(b.done)) b.done = bountySlot(s.time) - 1;
   if (!Array.isArray(b.claims)) b.claims = [];
+  else if (b.claims.some((c) => !c || typeof c !== 'object')) b.claims = b.claims.filter((c) => c && typeof c === 'object');
   return b;
 }
 
 export function claimOf(s: GameState, band: string, slot: number): BountyClaim | undefined {
-  return s.bounties?.claims.find((c) => c.band === band && c.slot === slot);
+  const claims = s.bounties?.claims;
+  return Array.isArray(claims) ? claims.find((c) => c && c.band === band && c.slot === slot) : undefined;
 }
 
 /** The live notices (for the book): this slot's bounty per band, with its claim if any. */

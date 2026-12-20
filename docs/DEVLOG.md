@@ -3202,3 +3202,8 @@
 - The first version failed four long-run tests in CI (economy, outpost2_haulers, qa-recent2, qa20): its offline hunt drew from `sim.r` and its live pull had no cap. Saves: `bounties?` is optional and filled by `ensureBounties`, no migration.
 - The simhash moves on purpose: full a41ef37c684298803d2e4e03488acbbc4de79140, `--core` aae76c6ac2e9d0d1ad05f0b03d99e50e0e57f98e (before: 72292be38637f26a4bf3a11eab830d84737b4e0d / 18357dc44c8c5b97744c30944854edb337c8c7df).
 - Tests: tests/bounties.test.ts, tests/qa_q7_bounties.test.ts, tests/qa_q7_newcomer.test.ts. Open: follow-ups in the roadmap under Q7 and S3.
+
+## vNEXT — QA: Q10 hunt on v0.195-v0.199 (qa-tester)
+- `tests/qa_q10.test.ts`, 9 headless scenarios (~12 s): hostile `bounties` shapes, a player-claimed slot across a reload, a death between strike and kill (one roll), bounty determinism, junk `questRealm.first`, the riddle shelved across a week, a rite across its season, an offline solve while the riddle is shelved, chapter 2 shelved through a 2-day catch-up and an export round trip.
+- Fixed: a save whose `bounties.claims` held a null (or whose `bounties` was not an object) threw on every tick (`questboard.ts` `ensureBounties`/`claimOf`); a `questRealm.first` saved as an array silently lost every later first solve on save (`notices.ts` `questRealm`). Both only for damaged saves; simhash-neutral.
+- Serves the owner's "never lose progress / never break the live game" priority.
