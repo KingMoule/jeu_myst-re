@@ -1,0 +1,23 @@
+// Small wording helpers for interface strings (DOM-free, tested in tests/uitext.test.ts).
+import { fmtDuration } from '../core/util';
+
+/** "1 guest", "3 guests", "1,204 kills": the count (en-US grouping) and the word that fits it. */
+export function plural(n: number, one: string, many = one + 's'): string {
+  return `${Math.round(n).toLocaleString('en-US')} ${Math.round(n) === 1 ? one : many}`;
+}
+
+/** Glues a short phrase so a narrow line never breaks inside it ("2d 17h left" stays on one line). */
+export function keepTogether(s: string): string {
+  return s.replace(/ /g, ' ');
+}
+
+/**
+ * The Contract Board header's urgent summary: '' with no urgent notice (an urgent one has `from`), else
+ * "1 urgent · ends in 2h 22m" or "3 urgent · first ends in 12m 5s" (the soonest one; time never below 0).
+ */
+export function urgentSummary(open: readonly { from?: unknown; expiresAt: number }[], now: number): string {
+  const urgent = open.filter((c) => !!c.from);
+  if (!urgent.length) return '';
+  const soonest = Math.max(0, Math.min(...urgent.map((c) => c.expiresAt)) - now);
+  return `${urgent.length} urgent · ${urgent.length > 1 ? 'first ends' : 'ends'} in ${fmtDuration(soonest)}`;
+}

@@ -3,7 +3,7 @@ import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import type { AgentState } from '../src/game/state';
 import { PARTY_MAX } from '../src/game/parties';
-import { PartyApi, ToastDedupe, countdown, leaderOf } from '../src/ui/partyapi';
+import { PartyApi, PendingConfirm, ToastDedupe, countdown, leaderOf } from '../src/ui/partyapi';
 
 const SEED = 1104;
 
@@ -89,5 +89,46 @@ describe('party UI adapter (N2)', () => {
     const v = api.view()!;
     expect(v.size).toBe(2);
     expect(v.members.find((m) => m.leader)!.ref).toBe(a.id);
+  });
+});
+
+// polish-ui1 §1 (docs/design/polish-ui1.md)
+describe('PendingConfirm (party ops on the home server)', () => {
+  const view = (leader: string, refs: string[]) => ({ leader, members: refs.map((ref) => ({ ref })) });
+
+  it('lead: confirmed once the view shows the new leader, returned once', () => {
+    const p = new PendingConfirm();
+    p.expect('lead', 'a1', 'A now leads the party.', 0);
+    expect(p.check(view('player', ['player', 'a1']), 1)).toEqual([]);
+    expect(p.size).toBe(1);
+    expect(p.check(view('a1', ['player', 'a1']), 2)).toEqual(['A now leads the party.']);
+    expect(p.size).toBe(0);
+    expect(p.check(view('a1', ['player', 'a1']), 3)).toEqual([]);
+  });
+
+  it('kick: confirmed once the ref leaves the members, or the party is gone', () => {
+    const p = new PendingConfirm();
+    p.expect('kick', 'a1', 'A was removed from the party.', 0);
+    expect(p.check(view('player', ['player', 'a1']), 1)).toEqual([]);
+    expect(p.check(view('player', ['player']), 2)).toEqual(['A was removed from the party.']);
+    expect(p.size).toBe(0);
+    p.expect('kick', 'a2', 'B was removed from the party.', 3);
+    expect(p.check(null, 4)).toEqual(['B was removed from the party.']);
+    expect(p.size).toBe(0);
+  });
+
+  it('a wait for the same kind and ref replaces the old one', () => {
+    const p = new PendingConfirm();
+    p.expect('lead', 'a1', 'old', 0);
+    p.expect('lead', 'a1', 'new', 1);
+    expect(p.size).toBe(1);
+    expect(p.check(view('a1', ['player', 'a1']), 2)).toEqual(['new']);
+  });
+
+  it('drops a wait after timeoutS without returning it', () => {
+    const p = new PendingConfirm(10);
+    p.expect('lead', 'a1', 'A now leads the party.', 0);
+    expect(p.check(view('player', ['player', 'a1']), 10.5)).toEqual([]);
+    expect(p.size).toBe(0);
   });
 });
