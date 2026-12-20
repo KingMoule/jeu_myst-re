@@ -246,6 +246,8 @@ tr.click:hover td { background: rgba(255,215,90,0.08); cursor: pointer; }
 .recipe .ic { font-size: 22px; width: 30px; text-align: center; }
 .recipe .rc-req { width: 70px; text-align: right; flex: none; }
 .recipe.locked { opacity: 0.55; }
+.recipe.nd-reserved { background: rgba(232,200,122,0.08); border-left: 3px solid var(--gold); padding-left: var(--sp-3); }
+.recipe .nd-quest { font-size: var(--fs-xs); color: var(--gold); font-weight: 600; margin-bottom: 1px; }
 .mk { display: grid; grid-template-columns: 300px 1fr; gap: 10px; min-height: 420px; }
 .mk .list { overflow-y: auto; max-height: calc(60 * var(--vh)); }
 .mk .detail { padding: var(--sp-2); }
@@ -553,6 +555,8 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
 #goals .q-lbl { color: #e8c87a; font-weight: 600; }
 #goals .q-n { color: #e8c87a; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #goals .q-wait { color: #f0a878; white-space: nowrap; font-size: var(--fs-xs); }
+#goals .q-area { margin-top: 2px; font-size: var(--fs-xs); color: #b8c8d8; }
+#goals .q-area.here { color: #9fdc8a; }
 #goals .q-line.hint .q-t { color: #e8c87a; }
 #goals .q-line.ready .q-t, #goals .q-line.ready .q-ic { color: var(--gold); }
 #goals .q-line.slot { display: block; margin: 0; padding: 0; border: 0; }

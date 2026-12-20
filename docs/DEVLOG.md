@@ -3096,3 +3096,22 @@
   running, a damaged quest save loads, the v0.188 fixture, 8 h catch-up, a 30-min realm run with hourly catch-ups, the six
   chapter 2 chests' chase rules, and the questbook model in every quest state. No defects found.
 - The half-hour live-simulation scenario gets 60 s like its neighbour (it took 31.5 s under a loaded CI run).
+
+## v0.195.0 — Quests Q8 the week's riddle and season rites (gameplay-programmer)
+- Q8 (`game/notices.ts`): the week's riddle is rebuilt each realm week from the `questrites` templates (FNV hash of
+  seed and week, only places this realm has, facts word for word in the clue); the season's rite is offered in its
+  season. Both need `q_bread_bristles` done. Adventurers carrying the item walk there at the hour (world time) and
+  solve it (deed + chat line); a coarse pass offline. The first solver is kept in `questRealm.first` (12 weeks) and told
+  in the Chronicle; a camp tale of the solve gives the player's riddle its first nudge. A run keeps its week's riddle,
+  so a late solve pays; `rc[id]` holds the claimed week/season so notices repeat. `defOf(g, id)` replaces `QUEST[id]`
+  in the runner and the book. No save bump. Tests: tests/notices.test.ts (6). QA gate PASS (fix: a null first-solver).
+
+## v0.195.0 — Polish: quest 'zone' marks and the reserved Need (ui-ux-designer)
+- Polish (UI): a step marked only by its land now has a marker: `{ zone }` targets in goalmarker.ts aim ~4 tiles inside
+  the nearest edge of the land (coarse grid), an edge arrow "The Mirefen · 39m" (no ground ring), quiet once inside.
+  The HUD quest line gets an area chip: "Head to the Mirefen" outside, "Somewhere here, in the Mirefen" inside.
+- While an adventurer holds a quest role, the marker points at the Contract Board; the reserved Need sorts first there,
+  gold-edged, "Kept for you: <quest>", "waits for you" instead of expiry. Shots read in 3D, classic 2D and phone, no
+  page errors. Tests: tests/zonemark.test.ts (6).
+- Q7 bounties (built and QA-passed) was held back: with it CI failed 4 long-realm tests; hand-off on `feat/bounties`.
+

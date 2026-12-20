@@ -71,3 +71,10 @@ Goals (owner priority → role):
   full suite fails 10 tests (save round-trip not byte-identical, long-realm invariants, a benefactor finish, haulers'
   potions). Lesson: a change to game.ts/sim.ts needs the full suite before its PR (run it in the builder's worktree,
   one at a time), the gate's targeted list missed the qa* long-realm files. Its CI also ran 30+ min.
+- 23:34 session (04:34 UTC): v0.194.1 (goal 4: QA hunt on chapter 2, 13 scenarios, no defects; a long-sim test's
+  timeout raised after a loaded CI run), v0.195.0 (goal 2: Q8 the week's riddle and season rites; goal 3: polish UI,
+  quest zone markers and the reserved Need on the board). Three QA gates PASS.
+- **Hand-off (goal 1):** Q7 bounties on branch `feat/bounties` (QA gate PASS, targeted tests green) fails 4 tests in
+  CI's full suite (economy, outpost2_haulers, qa-recent2, qa20; see the roadmap's Q7 line). PR #366 closed unmerged.
+  Lesson: builders' local full-suite runs time out (15 min); stack a feature PR alone first so CI tells which change broke.
+

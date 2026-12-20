@@ -4,6 +4,7 @@ import { BASE, MAT } from '../data/items';
 import { countMat } from '../game/inventory';
 import { NEED_LABEL, ensureNeeds, hubName, needMul, needTitle, playerGearCandidate, playerPay, type Need } from '../game/needs';
 import type { Game } from '../game/game';
+import { QUEST } from '../data/quests';
 
 /**
  * Needs v1 on the Contract Board: what fellow adventurers lack, paid from their own purse, with a shortage line when
@@ -12,7 +13,8 @@ import type { Game } from '../game/game';
 export function needsBoardHtml(g: Game): string {
   const N = ensureNeeds(g.s);
   const now = g.now;
-  const list = N.open.slice().sort((a, b) => b.postedAt - a.postedAt);
+  // a quest's reserved notice first (it waits for the player alone), then the newest
+  const list = N.open.slice().sort((a, b) => +!!b.q - +!!a.q || b.postedAt - a.postedAt);
   const short = list.filter((n) => n.short);
   const shortHtml = short.length
     ? `<div class="fs-xs" style="color:#ffad5a;margin:2px 0 4px">Shortage: ${short
@@ -44,8 +46,10 @@ function needRow(g: Game, n: Need): string {
         : '<span class="bad">Nothing suitable in your bags</span>'
       : `<span class="${ok ? 'good' : 'bad'}">In bags: ${have} / ${n.qty}</span>`;
   const why = `${n.kind === 'gear' ? 'outgrew a' : 'for'} ${escapeHtml(n.why ?? '')}`;
-  return `<div class="recipe"><span class="ic">${icon}</span><div style="flex:1"><div>${escapeHtml(needTitle(n))} <span class="dim fs-xs">for ${escapeHtml(n.name)}</span> <span class="fs-xs" style="color:#9fd0ff">${NEED_LABEL[n.kind]}</span>${n.short ? ' <span class="fs-xs" style="color:#ffad5a">Shortage</span>' : ''}</div>
-    <div class="fs-xs">${bags} · <span class="dim">${why} · at ${escapeHtml(hubName(n.hub))} · expires in ${fmtDuration(Math.max(0, n.expiresAt - now))}</span></div></div>
+  const quest = n.q ? QUEST[n.q] : undefined;
+  const tag = quest ? `<div class="nd-quest"><span aria-hidden="true">📖</span> Kept for you: ${escapeHtml(quest.title)}</div>` : '';
+  return `<div class="recipe${quest ? ' nd-reserved' : ''}"><span class="ic">${icon}</span><div style="flex:1">${tag}<div>${escapeHtml(needTitle(n))} <span class="dim fs-xs">for ${escapeHtml(n.name)}</span> <span class="fs-xs" style="color:#9fd0ff">${NEED_LABEL[n.kind]}</span>${n.short ? ' <span class="fs-xs" style="color:#ffad5a">Shortage</span>' : ''}</div>
+    <div class="fs-xs">${bags} · <span class="dim">${why} · at ${escapeHtml(hubName(n.hub))} · ${quest ? 'waits for you' : `expires in ${fmtDuration(Math.max(0, n.expiresAt - now))}`}</span></div></div>
     <div style="text-align:right;width:110px"><div class="gold">${fmtGold(playerPay(n, now))}</div><div class="dim fs-xs">${up > 0 ? `pay +${up}%` : 'from their purse'}</div></div>
     <button data-nd="${n.id}" ${ok ? '' : 'disabled'}>Fill</button></div>`;
 }

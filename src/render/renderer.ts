@@ -1893,7 +1893,8 @@ export class Renderer implements Host3D {
 
     // onboarding: a soft ring under the current goal's target
     const gm = this.updateGoalMarker(dt);
-    if (gm) this.onGround((ctx, s) => this.goalRing(ctx, s, gm));
+    // (a whole land has no spot to ring: its marker is the edge arrow alone)
+    if (gm && gm.kind !== 'zone') this.onGround((ctx, s) => this.goalRing(ctx, s, gm));
     // the Hollow Stair's stairwells and pools of light (its standing props join the y-sorted drawables below)
     if (delveAnchors(g).some(([x, y]) => inView(x, y))) this.onGround((ctx, s) => delveGround(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, !three, inView));
     // Monsters 5.0: leap marks and embers (under feet, before anything stands on them)
@@ -3211,7 +3212,7 @@ export class Renderer implements Host3D {
     if (this.t >= m.at || (goal?.key ?? '') !== m.key) {
       m.at = this.t + 0.4;
       const key = goal?.key ?? '';
-      const tgt = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters, spots: markerSpots(g.world) }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      const tgt = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters, spots: markerSpots(g.world), zoneAt: (x, y) => g.world.zoneAt(x, y), mapW: g.world.mapW, mapH: g.world.mapH }, (id) => NODE_DEF[id]?.name ?? id) : null;
       // a new target (or the first one) appears in place instead of gliding across the map
       if (tgt && (!m.tgt || key !== m.key || Math.hypot(tgt.x - m.x, tgt.y - m.y) > 6)) (m.x = tgt.x), (m.y = tgt.y), (m.a = Math.min(m.a, 0.2));
       m.tgt = tgt;
@@ -3307,7 +3308,8 @@ export class Renderer implements Host3D {
     const g = this.g;
     const [gx, gy] = this.worldToScreen(gm.x, gm.y);
     const pad = cw < 600 ? 30 : 44;
-    const onScreen = gx > pad && gx < cw - pad && gy > pad && gy < ch - pad;
+    // a land is pointed at by direction only: the arrow at the screen's edge, even when its border is in view
+    const onScreen = gm.kind !== 'zone' && gx > pad && gx < cw - pad && gy > pad && gy < ch - pad;
     const gold = '#ffe296';
     ctx.save();
     ctx.globalAlpha = 0.9 * gm.a;

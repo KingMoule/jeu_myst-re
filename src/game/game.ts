@@ -25,6 +25,7 @@ import { roadMul } from './works';
 import { History } from './history';
 import { GOALS } from './goals';
 import { onAct, tickQuests } from './quests';
+import { noticesTick } from './notices';
 import type { ActKind } from '../data/quests';
 import { allyGoldCut, allyKilled, allyPos, hurtAlly } from './delveallies';
 import { mateOwnRolls, partyGoldCut } from './partyshare';
@@ -1723,6 +1724,7 @@ export class Game {
     if ((this.questTick -= dt) <= 0) {
       this.questTick = 1;
       if (this.p.quests) tickQuests(this);
+      noticesTick(this);
     }
     this.monsters = this.monsters.filter((m) => !m.dead);
     this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);

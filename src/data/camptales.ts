@@ -35,6 +35,11 @@ export const TALE_LINES = {
   /** A rare find ({who}, {item}, {mob}). */
   find: ['{who} pulled [{item}] off a {mob}. Some folk have all the luck.', 'Word is {who} found [{item}] on a {mob}. Drinks are on {who}, then.'],
   /** Someone fell ({who}, {mob}). */
+  /** Someone answered the week's riddle on the Contract Board ({who}); the telling gives a running riddle a hint. */
+  riddle: [
+    "{who} answered the week's riddle, they say. Wouldn't tell me where, only that the clue means every word it says.",
+    "Did you hear? {who} solved the board's riddle this week. Read it slowly, {who} told me. It's a place, an hour and a thing.",
+  ],
   fell: ['Poor {who} fell to a {mob}. Mind yourself out there.', '{who} met a {mob} and came off worse. Walk carefully.'],
   /** A price spike on the post ({mat}, {now}, {was}). */
   market: ["{mat} is fetching {now}g on the post. It was {was}g not long ago. Someone's buying it all up.", 'If you have {mat}, sell. {now}g a piece now, up from {was}g.'],
