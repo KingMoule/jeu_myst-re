@@ -3242,3 +3242,10 @@
 - Chat rate (scripts/chatrate.ts, 10 min idle in town): 10.8 -> 11.7 lines/min. The diag and chatrate print said/dropped/threads/deeds/buys.
 - tests/chatbuy.test.ts (6 scenarios).
 - Open: an onlooker answering a bargain (roadmap, chat line).
+
+## v0.202.0 — Realm 2.0 content lane: land B's signature (world-builder)
+- Serves owner priority 1 (content, the middle levels) and the coming world; the solo game never meets it (not in `MONSTERS`, no world-gen change, simhash untouched).
+- The Reedback Snapper (`reedback_snapper`, region B, band 4-12, behaviour `shellup`, in `REALM2_MONSTERS`): its shell creaks on the 2nd blow of a cycle, the 3rd lands in full and the shell shuts 3 s (a pale ring with a time-left arc; blows glance at 0.2x and do not count; it holds still). The 1st and 2nd shuttings of a fight never snap; every 3rd opens with a snap: a 1.9-tile ring, faint and dashed from the shutting, fills warm over the last second, then 1.5x once to everyone inside. Step out; adventurers who notice do, and the auto-attack holds off.
+- Files: data/monsters.ts, game/behaviors.ts, game/game.ts (runtime fields, not saved), render/hazards.ts, render/renderer.ts; tests/realm2landb.test.ts (6); the content golden of chunk 4,18 re-pinned in tests/realm2content.test.ts (B's fen chunk now holds the snapper; no other chunk moved).
+- Not done: the regional elite (Gristlejaw) was not started in the time box; no shots were taken (it reuses the Sootshell's shape recoloured): a shot-checker pass on the rings in 3D and 2D is owed.
+

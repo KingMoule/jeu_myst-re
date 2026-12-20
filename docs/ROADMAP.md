@@ -327,6 +327,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Hackthorn's thorns burst as it falls (a warm 3.4-tile ring faint from the bristling, filling over the coat's last
     second, 0.8x once); a pale gauge of the coat's time left. Left: E's material for a recipe line, the wind-up glow on
     the bear during a burst (renderer.ts), Hackthorn lore lines, a fresh critic pass (ARPG + newcomer) on E's pair.
+  - [x] v0.202.0 — land B's signature (world-builder): the Reedback Snapper (`reedback_snapper`, band 4-12, behaviour
+    `shellup`: a creak on the 2nd blow, shut 3 s after the 3rd (blows glance 0.2x), every third shutting ends in a snap,
+    a 1.9-tile ring, 1.5x; step out). Left: B's regional elite Gristlejaw (delta pike, Lv 14, a bank lunge: ripples ring
+    a bank spot 1.5 s, then it bursts out there; a gentler first lunge and a third-use variation; needs a 'pike' sprite),
+    a 'snapper' shape with shut and jaw-open frames (technical-artist; the id stays), shots of the rings in 3D and 2D,
+    B's material for a recipe line, a narrative pass on the hint and floats.
   - [x] v0.180.0 — Polish: sprite pass on the stag, the briar bear, the urchin and the ram (voxel models follow).
     Next: a glow on spine and thorn tips during wind-ups, deeper antler tines in 3D.
 - [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
