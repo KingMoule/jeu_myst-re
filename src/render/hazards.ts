@@ -13,6 +13,7 @@
  * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
  */
 import {
+  LUNGE_CD,
   lungeRadius,
   lungeWindup,
   SHELL_TIME,
@@ -157,8 +158,17 @@ export function posed(m: Monster, now: number, t: number, frozen = false): numbe
   const S = m.sweep;
   if (m.def.shape === 'stag' && S) return frozen || now < S.off ? 2 : 3;
   if (m.def.shape === 'bear' && m.thornUntil !== undefined && now < m.thornUntil) return m.thornOff !== undefined && now < m.thornOff && !frozen ? 2 + (Math.floor(t * 10 + m.id) % 2) : 3;
+  // land B: a snapper shut in its shell, its jaws flung wide over a snapping shell's last moments; a pike on end for a
+  // beat after it bursts up (its next lunge is then a full LUNGE_CD away, never so near after the first one is set)
+  if (m.def.shape === 'snapper' && shellShut(now, m)) return snapWindup(now, m) >= SNAP_OPEN ? 3 : 2;
+  if (m.def.shape === 'pike' && m.lungeAt !== undefined && m.lungeOff === undefined && now < m.lungeAt - LUNGE_CD + PIKE_BURST) return 2;
   return -1;
 }
+
+/** How far through a snapping shell's last SNAP_WIND its jaws fly open (land B). */
+export const SNAP_OPEN = 0.6;
+/** How long a pike stays on end after bursting up (land B), in seconds. */
+export const PIKE_BURST = 0.55;
 
 /** How full a sweeper's arc is: 0 as its head goes down .. 1 as it sweeps, and 1 once swept (land E). */
 export function sweepFill(now: number, m: Monster): number {

@@ -3260,3 +3260,11 @@
 - Files: data/monsters.ts, game/behaviors.ts, game/game.ts (runtime fields, not saved), render/hazards.ts; tests/realm2landb.test.ts (10 in all). No content golden moved.
 - Open: it reuses the 'serpent' shape recoloured ('pike' shape owed); a home-distance check before a dive (chained lunges can carry it past its leash); the ripples ring the quarry's spot wherever it stands (map2 says a bank spot); no shots taken.
 
+
+## vNEXT — Polish: graphics, land B's pair get their own shapes (technical-artist)
+- Sprite pass (voxel models follow in 3D): the Reedback Snapper is now a `snapper` (a low turtle, reed-crested ridged
+  shell, hooked head; frame 2 shut in its shell, 3 jaws flung wide over a snapping shell's last 0.4 s), Gristlejaw a
+  `pike` (long spotted pike, duckbill jaw of pale teeth; frame 2 on end with spray for 0.55 s after it bursts up).
+  Only the rows' `shape` changed (ids, stats, behaviours untouched; no season family uses shell/serpent). Poses read the
+  behaviours' existing state in `render/hazards.ts posed`. Tests: realm2landb +2 (art well-formed, poses follow).
+  Shots: the five staged frozen in 3D and 2D, no page errors. Follow-ups: the sunk pike's mound as a fin, a spray fx.
