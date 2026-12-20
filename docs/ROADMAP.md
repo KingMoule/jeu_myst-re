@@ -100,7 +100,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     grow in a shaded croft bed and feed two new recipes (data/crops, items, recipes, homestead; dungeon, farming). —
     vNEXT, player-side slice (simhash unchanged). Follow-ups: adventurers who delve find and sell spare cuttings on the
     post (move UNDERCROFT_MATS / UNDERCROFT_RECIPES into MATERIALS / RECIPES, simhash moves on purpose); the
-    technical-artist's Shade Cover prop at its croft spot (3,3) and the two crop sprites; a goal or chat line on the
+    two crop sprites; a goal or chat line on the
     first cutting; the Lantern Stew / tonic in delvers' kit.
 - [ ] Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
   to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed

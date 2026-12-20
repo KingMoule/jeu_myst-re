@@ -3291,3 +3291,5 @@
 - Player-side only: goods and recipes kept out of MATERIALS/RECIPES/CROPS, so `simhash` full and `--core` equal main's
   pins; no save shape change (an optional upgrade id). Files: data/crops, items, recipes, homestead; game/dungeon,
   farming, homestead; ui/ui.ts (station list reads PLAYER_RECIPES); tests/ml3_cuttings.test.ts (7).
+- Look: the Shade Cover draws at its croft spot (3,3) as a hooped slat awning on two ash posts, sacking hem, dark ivy
+  and a warden splinter on each post (render/homestead.ts `shadeCoverSprite`, voxel in 3D, same sprite in classic 2D).
