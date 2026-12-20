@@ -2,7 +2,7 @@
 name: critic-newcomer
 description: Hollowmarch critic, first-time player lens: the first minutes, clarity, readability, clicks, feedback, phone. Use on the critics panel for any feature a player meets in the interface or early on, and for every playtest review.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: opus
 effort: high
 color: yellow
 ---

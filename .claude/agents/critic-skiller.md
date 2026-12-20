@@ -2,7 +2,7 @@
 name: critic-skiller
 description: Hollowmarch critic, progression and skilling lens: pacing, goals at every horizon, gathering and crafting loops, offline progress, respect for the player's time. Use on the critics panel for any feature touching skills, gathering, crafting or progression.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: opus
 effort: high
 color: yellow
 ---

@@ -2,7 +2,7 @@
 name: critic-arpg
 description: Hollowmarch critic, action-RPG lens: combat feel, loot excitement, builds, monsters and bosses, power curve. Use on the critics panel for any feature touching combat, loot, gear or monsters.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: opus
 effort: high
 color: yellow
 ---

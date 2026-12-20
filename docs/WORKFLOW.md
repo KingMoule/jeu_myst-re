@@ -9,12 +9,12 @@ Roles, pipeline details and the critics' decision rules: docs/TEAM.md. Cloud gua
 |---|---|---|---|---|
 | 0 Orchestrator | the lead session (local or cloud) | fable · high | plans the session, writes tickets, sizes swarms, verifies, decides what changes, talks to the owner | builds features, reads long logs, does paperwork |
 | 1 Specialists | the ten roles; `critic-editor` | opus · high | PLAN (architecture, build plan, skeleton, swarm tickets) and REVIEW (verdict + fix tickets); QA gate; triage | bulk typing |
-| 1 Panel lenses | `critic-arpg`, `-skiller`, `-sim`, `-newcomer` | sonnet · high | one player lens each, read-only, 20 lines | decide |
+| 1 Panel lenses | `critic-arpg`, `-skiller`, `-sim`, `-newcomer` | opus · high | one player lens each, read-only, 20 lines | decide |
 | 2 Swarm | `builder` (code) · `data-clerk` (rows, text banks, boilerplate) | sonnet · high / haiku | implement one swarm ticket | design |
 | 2 Chores | `release-clerk`, `scribe`, `shot-checker` / `test-runner`, `janitor`, `report-digester` | sonnet · medium / haiku | one mechanical job, facts back | fix, decide |
 
-Why critics are split: the editor sits on every panel and holds the originality and scope veto (opus); the four
-lenses are personas whose worth is their number and variety, and the orchestrator weighs them (sonnet).
+All critics are opus · high (owner decision, 2026-12-20: evaluation and decisions belong to the high tier). The editor
+sits on every panel and holds the originality and scope veto; the four lenses add one player view each.
 
 ## Routing
 | Task | Agent |
