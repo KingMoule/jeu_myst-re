@@ -3170,7 +3170,7 @@
 - Open: tap a skill row to pin it to the health frame; toasts should move clear of bottom sheets on phones; more station
   windows in the phone shot set.
 
-## vNEXT — S3.2: combat per player (refs, shares, personal loot, scaled elites and bosses) (gameplay-programmer)
+## v0.198.0 — S3.2: combat per player (refs, shares, personal loot, scaled elites and bosses) (gameplay-programmer)
 - Plan, kernel and review by gameplay-programmer; built by a swarm of five Sonnet builders plus three for the review tests; QA gate by qa-tester: one multi-player defect found and fixed in the kernel.
 - Combat works for every player in the realm: monsters pick the nearest player they may attack (`quarry`, `engageable`); blows, quakes and bursts land on the player they hit.
 - Pay: one player on a kill is paid by the old rule. With two or more, each player with at least 5% is paid min(1, 1.2 x share), adventurers' damage counting at half.
