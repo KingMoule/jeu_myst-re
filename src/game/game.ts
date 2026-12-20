@@ -534,9 +534,9 @@ export class Game {
         this.sim.onTrade(mat, p, q, buyer, seller);
         // quests: a player's trades on the order book (filled at once or resting), told to that player (sweep rule R4)
         const pb = actorOf(this, buyer);
-        const ps = pb ? undefined : actorOf(this, seller);
+        const ps = actorOf(this, seller);
         if (pb) this.withActor(pb, () => this.act('buy', mat, q, 'book'));
-        else if (ps) this.withActor(ps, () => this.act('sell', mat, q, 'book'));
+        if (ps && ps !== pb) this.withActor(ps, () => this.act('sell', mat, q, 'book'));
       },
     };
     this.sim = new Sim(this, seed);

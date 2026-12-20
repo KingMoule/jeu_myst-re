@@ -57,9 +57,7 @@ describe('QA S3.1b: per-actor runtimes', () => {
 });
 
 describe('QA S3.1b: player-to-player trades (R4, Settlement.onTrade)', () => {
-  // Known defect (QA S3.1b #1): game.ts onTrade tells the seller only when the buyer is not a player
-  // (`ps = pb ? undefined : ...`). `it.fails` keeps the suite green; turn it into `it` with the fix.
-  it.fails('both players hear their side of a trade between them', () => {
+  it('both players hear their side of a trade between them', () => {
     const g = fresh();
     const b = join(g);
     addMat(b.ch.inv, 'ore_copper', 20);
