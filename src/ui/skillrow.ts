@@ -68,3 +68,15 @@ export function xpRateLine(perHour: number, left: number, fmt: (n: number) => st
   if (left > 0) return `${fmt(perHour)} xp/h lately · next level in about ${fmtDuration((left / perHour) * 3600)}`;
   return `${fmt(perHour)} xp/h lately`;
 }
+
+// ---- Polish: UI 2: a tap on a skill row pins it to the health frame (session only, never saved) ----
+
+/** The skill the health frame's XP bar follows: the pinned one, else the last skill trained. */
+export function hudSkill(pinned: string | null, last: string): string {
+  return pinned ?? last;
+}
+
+/** A tap on a skill row: pins that skill, or unpins it when it is already the pinned one. */
+export function togglePin(pinned: string | null, id: string): string | null {
+  return pinned === id ? null : id;
+}

@@ -15,7 +15,7 @@ import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
-import { XpRate, skillPctLabel, skillXpLine, xpRateLine } from './skillrow';
+import { XpRate, hudSkill, skillPctLabel, skillXpLine, togglePin, xpRateLine } from './skillrow';
 import { plural, urgentSummary } from './text';
 import { snareTipHtml } from './trapping';
 import { loreTabHtml } from './lore';
@@ -108,6 +108,12 @@ export class UI {
   private vaultTab = 0;
   private patronsOpen = false;
   private lastSkill = 'combat';
+  /** A skill pinned to the health frame from the skills panel (session only); null follows the last skill trained. */
+  private pinnedSkill: string | null = null;
+  /** The skill the health frame's XP bar shows. */
+  private get hudSkillId(): string {
+    return hudSkill(this.pinnedSkill, this.lastSkill);
+  }
   /** Recent XP per hour for the tooltips (skillrow.ts). */
   private xpRate = new XpRate();
   chatFocused = false;
@@ -595,13 +601,13 @@ export class UI {
   private mapTimer = 0;
   /** Hover text of the HUD's XP bar: the skill being trained and exactly how far its next level is. */
   private xpTip(): string {
-    const id = this.lastSkill as keyof typeof SKILL_BY_ID;
+    const id = this.hudSkillId as keyof typeof SKILL_BY_ID;
     const sk = SKILL_BY_ID[id];
     const lp = levelProgress(this.g.p.xp[id]);
     const fmt = (n: number) => Math.floor(n).toLocaleString('en-US');
     const next = `<div>${skillXpLine(lp, fmt)}</div>`;
     const rate = xpRateLine(this.xpRate.perHour(id, this.g.now), lp.need - lp.cur, fmt);
-    return `<div class="nm gold">${sk.icon} ${sk.name} ${lp.level}</div>${next}${rate ? `<div class="dim">${rate}</div>` : ''}<div class="dim">Shows the last skill you trained. Total level ${totalLevel(this.g.p.xp)}.</div>`;
+    return `<div class="nm gold">${sk.icon} ${sk.name} ${lp.level}</div>${next}${rate ? `<div class="dim">${rate}</div>` : ''}<div class="dim">${this.pinnedSkill ? 'Pinned from the skills panel (tap its row again to unpin).' : 'Shows the last skill you trained.'} Total level ${totalLevel(this.g.p.xp)}.</div>`;
   }
 
   private updateHud() {
@@ -617,9 +623,10 @@ export class UI {
     chip.style.width = hpPct * 100 + '%';
     this.hudHp = hpPct;
     $('#pf-hpt').textContent = `${Math.ceil(Math.max(0, p.hp))} / ${g.stats.maxHp}`;
-    const lp = levelProgress(p.xp[this.lastSkill as keyof typeof p.xp]);
+    const hs = this.hudSkillId;
+    const lp = levelProgress(p.xp[hs as keyof typeof p.xp]);
     const xpEl = $('#pf-xp');
-    const xpKey = this.lastSkill + ':' + lp.level;
+    const xpKey = hs + ':' + lp.level;
     xpEl.classList.toggle('snap', xpKey !== this.hudXpKey || lp.pct < this.hudXp);
     xpEl.style.width = lp.pct * 100 + '%';
     this.hudXp = lp.pct;
@@ -632,7 +639,7 @@ export class UI {
       void bar.offsetWidth;
       bar.classList.add('gain');
     }
-    const sk = SKILL_BY_ID[this.lastSkill as keyof typeof SKILL_BY_ID];
+    const sk = SKILL_BY_ID[hs as keyof typeof SKILL_BY_ID];
     $('#pf-xpt').textContent = `${sk.icon} ${sk.name} ${lp.level} · ${lp.need ? `${Math.floor(lp.pct * 100)}%` : 'max'}`;
     $('#pf-gold').textContent = '💰 ' + fmtGold(Math.floor(p.gold));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
@@ -1085,14 +1092,15 @@ export class UI {
     const el = $('#skills');
     const rows = SKILLS.map((s) => {
       const lp = levelProgress(g.p.xp[s.id]);
-      const on = s.id === this.lastSkill;
+      const on = s.id === this.hudSkillId;
+      const pin = s.id === this.pinnedSkill;
       const tip = this.regTip(() => {
         const lq = levelProgress(g.p.xp[s.id]);
         const rate = xpRateLine(this.xpRate.perHour(s.id, g.now), lq.need - lq.cur, fmtNum);
-        return `<div class="nm gold">${s.icon} ${s.name} ${lq.level}</div><div>${s.desc}</div><hr><div>${skillXpLine(lq, fmtNum)}</div>${rate ? `<div class="good">${rate}</div>` : ''}<div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div>${s.id === this.lastSkill ? '<div class="dim">Shown on your health frame (the last skill you trained).</div>' : ''}${s.id === 'trapping' ? snareTipHtml(g) : ''}`;
+        return `<div class="nm gold">${s.icon} ${s.name} ${lq.level}</div><div>${s.desc}</div><hr><div>${skillXpLine(lq, fmtNum)}</div>${rate ? `<div class="good">${rate}</div>` : ''}<div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div><div class="dim">${pin ? 'Pinned to your health frame. Click or tap to unpin.' : on ? 'Shown on your health frame (the last skill you trained). Click or tap to pin it there.' : 'Click or tap to pin it to your health frame.'}</div>${s.id === 'trapping' ? snareTipHtml(g) : ''}`;
       });
       const pct = skillPctLabel(lp);
-      return `<div class="skill${on ? ' on' : ''}" data-tip="${tip}"><span class="ic">${s.icon}</span><div style="flex:1"><div class="row"><span>${s.name}</span><span class="spacer"></span>${pct ? `<span class="sk-pct">${pct}</span>` : ''}<b>${lp.level}</b></div><div class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></div></div></div>`;
+      return `<div class="skill${on ? ' on' : ''}${pin ? ' pin' : ''}" data-pin="${s.id}" data-tip="${tip}"><span class="ic">${s.icon}</span><div style="flex:1"><div class="row"><span>${s.name}</span><span class="spacer"></span>${pin ? '<span class="sk-pin" aria-label="Pinned">📌</span>' : ''}${pct ? `<span class="sk-pct">${pct}</span>` : ''}<b>${lp.level}</b></div><div class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></div></div></div>`;
     }).join('');
     const tabs = `<div class="tabs2"><button data-sk="skills" class="${this.skillsTab === 'skills' ? 'on' : ''}">Skills</button><button data-sk="lore" class="${this.skillsTab === 'lore' ? 'on' : ''}">📜 Lore</button></div>`;
     const body =
@@ -1106,6 +1114,17 @@ export class UI {
     el.scrollTop = top;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('skills', false);
     el.querySelectorAll<HTMLElement>('[data-sk]').forEach((b) => (b.onclick = () => ((this.skillsTab = b.dataset.sk as 'skills' | 'lore'), this.hideTip(), this.renderSkills())));
+    el.querySelectorAll<HTMLElement>('[data-pin]').forEach(
+      (row) =>
+        (row.onclick = () => {
+          this.pinnedSkill = togglePin(this.pinnedSkill, row.dataset.pin!);
+          const sk = SKILL_BY_ID[row.dataset.pin as keyof typeof SKILL_BY_ID];
+          this.toast(this.pinnedSkill ? `📌 ${sk.name} pinned to your health frame` : `${sk.name} unpinned: the frame follows your last skill`, undefined, 1800);
+          this.hideTip();
+          this.renderSkills();
+          this.updateHud();
+        }),
+    );
   }
 
   // ------------------------------------------------------------------ realm
