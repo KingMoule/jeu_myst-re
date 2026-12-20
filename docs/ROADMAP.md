@@ -371,28 +371,35 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   S3.1a-S3.5 run on the solo map in tests (can start now, never the same night as an R2 ticket on the same files);
   S3.6+ after S2.3; S3.11 on the server after R2.9. Simhash pinned on every ticket; the solo save never changes.
   - [x] S3.1a (engine): `game/actor.ts`, `Game.players/actor/withActor`, the player's 17 runtime fields and `p` forwarded. — v0.195.1: `Actor`/`ActorRuntime` (19 fields), runtime fields are accessors onto the acting actor, no call site moved; simhash and save bytes identical to main.
-  - [ ] S3.1b (engine): the phased tick, the keeper, `strayP` in `/status`, audit of the 33 per-Game runtimes.
+  - [x] S3.1b (engine): the phased tick, the keeper, `strayP` in `/status`, audit of the 33 per-Game runtimes. — vNEXT: `Game.update` in realm and per-player phases, `useKeeper`, `strayP` / `onStray`, ~330 `'player'` literals in 47 modules swept to `refOf` / `isMe` / `isPlayerRef`; simhash identical to main, solo play unchanged.
     Also: `isPlayerRef` / `actorOf` / `refOf`; `withActor` refuses a removed actor; events emitted inside `withActor(b)` still
     reach the solo UI listeners; the delve world swap stays global until S3.12. Then two builder swarms: the ~347 `'player'`
     refs in ~47 modules, and the player-keyed `WeakMap<Game>` runtimes (after S2.4 merges for ops.ts / playerops.ts).
+  - [ ] S3.1b follow-up (on main already): on the S2 server a delve `pending` or a quest WATCH can carry over from one character to the next through `swapPlayer`.
+  - [ ] S3.1b follow-up (QA): tests/attune2 "tiers 4 and 5..." and tests/qa6 "level thresholds..." build a different Game state on every run (unseeded randomness in their set-up): pin them.
   - [ ] S3.2 (gameplay): refs `p:<n>` and combat per actor: targets, shares (`w = min(1, 1.2 x share)`), personal loot,
     elites and bosses scaled by engaged players.
   - [ ] S3.3 (gameplay): `PlayerWorld` part 1: places, ruins per player, outposts, explored, goals, lore, attune, sets, travel.
   - [ ] S3.4 (gameplay): economy by player id: order owners, realm mailboxes for offline players, contracts per player.
+  - [ ] S3.4 follow-up: a player who leaves keeps resting orders, and per-player caravan shares (`pDmg`); caravans `bank` / `playerShare` stay one saved pool until then.
   - [ ] S3.5 (gameplay): `PlayerWorld` part 2: works, rivalry, loans, season keepsakes, homestead, sponsored cargo.
   - [ ] S3.6 (engine, after S2.3): `RealmHost` with many actors, per-character lock, player doc v2, `maxPlayers`, idle
     monster stepping, `scripts/realmload.ts` (16 clients, tick p95 ≤ 10 ms).
+  - [ ] S3.6 follow-up: `adjustBond` / `addOffer` must drop `KEEPER_REF` before calling `useKeeper` (values written in realm phases would be stored under the keeper).
   - [ ] S3.7 (engine): interest per actor, other players on the wire and in the client (≤ 16 kB/s mean per player).
   - [ ] S3.8 (engine + gameplay): the transfer journal and the Exchange (escrow, 3 s lock, taxed gold); dupe suite.
   - [ ] S3.9 (gameplay): chat between players (scopes, own budget, rates, mute, block, tabs and density).
   - [ ] S3.10 (gameplay): mixed parties of players and adventurers.
   - [ ] S3.11 (gameplay): adventurers react to every player (per-player caps, bonds, greetings, the absent remembered).
+  - [ ] S3.11 follow-up: in bonds `onTrade` and wherever a realm phase pays or bonds "me", use `isPlayerRef(seller)` + the counterpart's own ref.
   - [ ] S3.12 (engine): instances: the Hollow Stair per party (closed on the server until then).
+  - [ ] S3.12 follow-up: stair interactions read the per-actor `pending` during a realm phase (no stair click is acted on for a second player or under a keeper).
   - [ ] S3.13a (ui-ux): first join (inviter on the start picker, "Find your friend"), plates and knot legend, player card,
     wayfarers list.
   - [ ] S3.13b (ui-ux): the Exchange window, chat tabs and scope chip, party frame with players, phone layouts.
   - [ ] S3.14 (qa): 2 h soak with 16 clients, dupe hunt, `strayP` 0, budgets, faucet check (≤ 1.2x solo per head),
     critic playtest.
+  - [ ] S3.14 follow-up: `scripts/strays.ts` groups stray reads by stack with `onStray` (solo shows ~199 strays a tick today).
   - [ ] S3.15 (gameplay, after launch): challenges between players (contests, a sparring bout at a muster point).
 - [ ] Launch: fresh start for everyone on the server (owner decision: no data carried over).
 - [ ] Scale 1 (after S2, solo play only: the server stores realms; docs/SCALING.md phase 0): saves in IndexedDB with gzip (`CompressionStream`); the
