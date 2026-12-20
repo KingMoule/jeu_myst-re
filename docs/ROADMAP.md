@@ -359,7 +359,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     explored mask; chat backlog), live plan changes (`applyPlan`, terrain redrawn), a click's walk predicted, a unique
     name at first join, the explored mask saved with the character.
   - [x] vNEXT — S2.4a: homestead, guild and party panels as ops (37 `home*`/`guild*`/`party*` ops, per-player `social` view)
-  - [ ] S2.4: the rest of S2.4: a
+  - [ ] S2.4 (the rest): a
     vendor station in the realm's hubs (world-builder: vendor ops answer `range` there); the market's history as a
     window in the mirror once R2's adventurers trade; binary frames only if measurements ask.
   - [ ] S2.4 follow-up: S2.3 ops taking a plain `id` (`setOnShelf`, `plant`, `storeMat`, ...) move to the `mat` / fixed-list argument kinds.
