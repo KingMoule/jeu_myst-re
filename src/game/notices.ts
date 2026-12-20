@@ -222,7 +222,7 @@ export function riddleStory(s: GameState, from: number): string | null {
   const first = s.questRealm?.first;
   if (!first) return null;
   let best: { by: string; t: number } | null = null;
-  for (const k in first) if (first[k].t >= from && (!best || first[k].t > best.t)) best = first[k];
+  for (const k in first) if (first[k] && first[k].t >= from && (!best || first[k].t > best.t)) best = first[k];
   return best ? `Riddles — the week's riddle on the Contract Board was first solved by ${best.by}.` : null;
 }
 
