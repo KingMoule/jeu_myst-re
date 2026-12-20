@@ -186,7 +186,7 @@ import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './re
 import { REGIONAL_COLOR } from '../game/regionals';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { HIDDEN_DEF, PLACE, placeDef } from '../data/places';
-import { beaconLit, hiddenBadge, hiddenShows, hiddenSites, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
+import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
 import { FIREBOWL_LIGHT_H, FIRE_LIGHT_H, firebowlSprite, lintelSprite, stakeSprite, watchfireSprite } from './outpost';
 import { outpostSeen } from '../game/outpost';
 import { OUTPOST_NAME, SCORCH_ID, SCORCH_NAME } from '../data/outpost';
@@ -203,6 +203,8 @@ const LOOKOUT_ROOF_VOX: VoxelOpts = { maxHalf: 9, flat: true };
 /** Deeper voxel models for the places that are more than a board: a boat's hull, a forge's hearth, a boulder. */
 /** Quests Q4: the Sunk Chest is low and wide (a shallow block, not a billboard). */
 const HIDDEN_VOX: VoxelOpts = { maxHalf: 4 };
+/** Quests Q4: a hidden thing's slow glint, 0..1 (about six seconds a swell; `x` keeps two out of step). */
+const hiddenPulse = (t: number, x: number) => 0.5 + 0.5 * Math.sin(t * 1.1 + x);
 const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true }, lantern: { maxHalf: 2 }, hive: { maxHalf: 4 } };
 /** The size of a place's ground shadow. */
 const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9, hive: 1.2 };
@@ -2177,6 +2179,7 @@ export class Renderer implements Host3D {
       this.badge(title, site.x + 0.5, top - 0.45, '#e8d8a8');
       this.badge(line, site.x + 0.5, top, col);
     }
+    if (hid.length) this.hiddenMarks(hid);
     // Quests Q4: a hidden thing under the cursor: dark mud out of its hours, then itself
     if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.hidden ?? []).includes(this.hot as HiddenSite)) {
       const h = this.hot as HiddenSite;
@@ -2391,10 +2394,11 @@ export class Renderer implements Host3D {
   }
 
   /** A small label on a dark plate, centred on a world position. */
-  private badge(text: string, x: number, y: number, color: string) {
+  private badge(text: string, x: number, y: number, color: string, alpha = 1) {
     const ctx = this.ctx;
     const [sx, sy] = this.worldToScreen(x, y);
     ctx.save();
+    if (alpha < 1) ctx.globalAlpha = alpha;
     ctx.font = `${Math.round(9 + this.zoom * 1.2)}px sans-serif`;
     ctx.textAlign = 'center';
     const tw = ctx.measureText(text).width;
@@ -2753,10 +2757,51 @@ export class Renderer implements Host3D {
     } finally {
       this.hl = 0;
     }
-    // the hasp catches what light there is: a small, slow glint (it is night: the voxel model alone reads dark)
-    const pulse = 0.75 + Math.sin(this.t * 1.7 + h.x) * 0.25;
+    // the hasp catches what light there is: a warm, slow glow (it is night: the voxel model alone reads dark), a small
+    // light on the lid in 3D, and the sparkle and quiet name of hiddenMarks over everything
+    const pulse = hiddenPulse(this.t, h.x);
+    if (this.three) this.three.lamp(cx, by - 0.05, 0.45, '#f0d290', 0.55 + 0.35 * pulse, false, false);
     const [sx, sy] = this.worldToScreen(cx + 0.02, by - 0.1, 0.25);
-    this.glows.push({ x: sx, y: sy, r: this.scale * 0.55 * pulse, rgb: '240,210,130', k: 0.35 + 0.35 * this.night });
+    this.glows.push({ x: sx, y: sy, r: this.scale * (0.7 + 0.25 * pulse), rgb: '245,215,140', k: 0.55 + 0.45 * this.night * (0.6 + 0.4 * pulse) });
+  }
+
+  /**
+   * Quests Q4: over a hidden thing that shows (the player seeks it): a slow sparkle on its hasp (a 2D effect, after the
+   * night tint) and, near enough, its quiet name at its foot. The hover's badges replace the name.
+   */
+  private hiddenMarks(hid: HiddenSite[]) {
+    const g = this.g;
+    for (const h of hid) {
+      if (!hiddenShows(g, HIDDEN_DEF[h.id])) continue;
+      const cx = h.x + 0.5;
+      const by = h.y + 0.45;
+      const [sx, sy] = this.worldToScreen(cx + 0.02, by - 0.1, 0.25);
+      const pulse = hiddenPulse(this.t, h.x);
+      const flare = pulse * pulse * pulse;
+      const r = this.scale * (0.1 + 0.22 * flare);
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.45 + 0.55 * flare;
+      ctx.fillStyle = '#fff0c0';
+      // a four-point star: long arms up-down and across, a bright core
+      ctx.beginPath();
+      const w = Math.max(1, r * 0.16);
+      ctx.moveTo(sx, sy - r);
+      ctx.lineTo(sx + w, sy - w);
+      ctx.lineTo(sx + r * 0.8, sy);
+      ctx.lineTo(sx + w, sy + w);
+      ctx.lineTo(sx, sy + r);
+      ctx.lineTo(sx - w, sy + w);
+      ctx.lineTo(sx - r * 0.8, sy);
+      ctx.lineTo(sx - w, sy - w);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      if (this.hot === h) continue;
+      const nm = hiddenName(g, h);
+      if (nm) this.badge(nm[0], cx, h.y + 1.1, '#e8d8a8', nm[1] * 0.85);
+    }
   }
 
   /** Quests Q4: the dark, bubbling mud a hidden thing lies in (a ground mark: feet and the chest cover it). */

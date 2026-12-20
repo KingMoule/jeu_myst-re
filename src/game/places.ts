@@ -1418,6 +1418,22 @@ export function hiddenBadge(g: Game, site: HiddenSite): [string, string] {
   return hiddenShows(g, def) ? def.shown : def.dark;
 }
 
+/** A hidden thing's quiet name under it (only for the player who seeks it, once it shows): full this near, gone by the far edge. */
+export const HIDDEN_NAME_NEAR = 6;
+export const HIDDEN_NAME_FAR = 10;
+
+/**
+ * The quiet name a hidden thing wears once it shows, and how strongly (0..1, by the player's distance): found when
+ * near, not signposted from across the map. Null while it is dark mud (or nobody seeks it).
+ */
+export function hiddenName(g: Game, site: HiddenSite): [string, number] | null {
+  const def = HIDDEN_DEF[site.id];
+  if (!def || !hiddenSought(g, site.id) || !hiddenShows(g, def)) return null;
+  const d = dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5);
+  const a = Math.max(0, Math.min(1, (HIDDEN_NAME_FAR - d) / (HIDDEN_NAME_FAR - HIDDEN_NAME_NEAR)));
+  return a > 0 ? [def.name, a] : null;
+}
+
 /**
  * Search a hidden thing (the click's action once there): the `search` act on its id, which the quest step counts (or
  * answers with its near-miss line: the wrong hour). Opened: its words in the chat.

@@ -397,6 +397,13 @@ function journalHtml(m: QuestbookModel): string {
   return parts.length ? parts.join('') : `<div class="q-empty dim">${EMPTY.journal}</div>`;
 }
 
+/** The Questbook header's count of what is taken: "2 running", "1 ready", "1 running · 1 ready"; '' with nothing. */
+export function bookTally(active: readonly { status: string }[]): string {
+  const run = active.filter((c) => c.status === 'active').length;
+  const ready = active.filter((c) => c.status === 'ready').length;
+  return [run ? `${run} running` : '', ready ? `${ready} ready` : ''].filter(Boolean).join(' · ');
+}
+
 export function bookHtml(m: QuestbookModel, tab: BookTab, isFolded: (id: string) => boolean | null): string {
   const close = '<button class="x" data-close aria-label="Close">✕</button>';
   if (m.welcome) return `<h2 class="title">${BOOK_ICON} Questbook${close}</h2>${welcomeHtml()}`;
@@ -408,7 +415,8 @@ export function bookHtml(m: QuestbookModel, tab: BookTab, isFolded: (id: string)
   }).join('');
   const list = tab === 'journal' ? null : m[tab];
   const body = list ? (list.length ? list.map((c) => cardHtml(c, isFolded(c.id))).join('') : `<div class="q-empty dim">${EMPTY[tab]}</div>`) : journalHtml(m);
-  const sub = m.active.length ? `<span class="sub">${m.active.filter((c) => c.status === 'active').length} running</span>` : '';
+  const tally = bookTally(m.active);
+  const sub = tally ? `<span class="sub">${tally}</span>` : '';
   return `<h2 class="title">${BOOK_ICON} Questbook${sub}${close}</h2><div class="q-tabs" role="tablist">${tabs}</div><div class="q-body">${body}</div>`;
 }
 
