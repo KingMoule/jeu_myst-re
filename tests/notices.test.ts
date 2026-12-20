@@ -8,7 +8,7 @@ import { GOAL_ORDER } from '../src/game/goals';
 import { BOOK_GOAL, NUDGE_AT } from '../src/data/quests';
 import { RITES } from '../src/data/questrites';
 import { DAY_CYCLE_MS, dayPhase, timeOfDay, type DayPart } from '../src/render/daylight';
-import { accept, claim, offer, questStatus, questView, questbookLists } from '../src/game/quests';
+import { accept, claim, sanitizeQuests, offer, questStatus, questView, questbookLists } from '../src/game/quests';
 import { campTale } from '../src/game/camptales';
 import { printIssue } from '../src/game/chronicle';
 import { seasonDef, seasonIndex, SEASON_LEN } from '../src/game/seasons';
@@ -21,6 +21,8 @@ function pastGear(): Game {
   const upTo = GOAL_ORDER.findIndex((x) => x.id === BOOK_GOAL);
   g.p.goalsDone = GOAL_ORDER.slice(0, upTo + 1).map((x) => x.id);
   g.p.xp.combat = xpForLevel(40);
+  g.p.quests = sanitizeQuests(g.p);
+  g.p.quests.d.push('q_bread_bristles');
   return g;
 }
 
