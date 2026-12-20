@@ -3095,3 +3095,4 @@
   again (progress kept, nothing counts while shelved, survives a save), save -> load -> save byte-identical with chapter 2
   running, a damaged quest save loads, the v0.188 fixture, 8 h catch-up, a 30-min realm run with hourly catch-ups, the six
   chapter 2 chests' chase rules, and the questbook model in every quest state. No defects found.
+- The half-hour live-simulation scenario gets 60 s like its neighbour (it took 31.5 s under a loaded CI run).

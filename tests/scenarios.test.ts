@@ -472,5 +472,5 @@ describe('long real-time simulation', () => {
     expect(g.s.agents.some((a) => a.online)).toBe(true);
     expect(g.chat.length).toBeGreaterThan(0);
     for (const c of g.chat) expect(c.text).not.toMatch(/\{\w+\}|undefined|NaN/);
-  }, 30000);
+  }, 60000); // ~31 s under a loaded parallel CI run (v0.194.1)
 });
