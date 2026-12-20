@@ -3052,7 +3052,7 @@
 - Tests: tests/sunkchest.test.ts (the name: dark by day, fade by distance, gone when set aside), tests/questbook.test.ts
   (every running/ready mix, the header on a ready quest).
 
-## vNEXT — Quests Q9 part 1: chapter 2 text and data (narrative-designer)
+## v0.194.0 — Quests Q9 part 1: chapter 2 text and data (narrative-designer)
 - `src/data/quests.ts`: R3 `q_threefold` (the Banked Forge's three bars, then a forged blade; 30-40), R4 `q_ring_company`
   (a camp tale; carve a talisman, then a stone ring after dark; 20-40), R5 `q_sleepers_count` (the Sleeper's letter, depth 12
   of the Hollow Stair, the loose flagstone; 44-56), C5 `q_masons_debt` (fenslate to a Waystone plaque, 6 steps; 16-30), C2
@@ -3067,7 +3067,7 @@
 - Flagged steps (`hook`): R4 step 2 `q9ring`, R5 step 2 `q9prop`; the lint skips them by name. Tests: tests/questchap2.test.ts
   (rites, templates, chat, rewards, R3 headless); tests/questtext.test.ts now lints all ten quests.
 
-## vNEXT — Quests Q9 part 2: the stone rings and the loose flagstone (world-builder)
+## v0.194.0 — Quests Q9 part 2: the stone rings and the loose flagstone (world-builder)
 - R4 `q_ring_company` step 2: the stone rings already in the world (World.rings, Landmarks 3) are the "old rings".
   `ringQuestTick` (game/ruins.ts, run from moonTick, so solo and the chunked realm alike) fires `Game.act('use', 'ring')`
   once per visit, day part and talisman worn (`item.virtue`) while a step asks for it: by day the step's near miss,

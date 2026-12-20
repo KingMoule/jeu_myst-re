@@ -43,12 +43,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     camp-tale nudges, Chronicle lines, late solves still pay.
   - [ ] Q9 (phase 2) chapter 2 (narrative-designer, then world-builder): R3, R4, R5, C5, C2, C3, rites, riddle
     templates, ~60 chat lines, the Stair flagstone prop.
-    - [x] Q9 part 1 text and data (narrative-designer) — vNEXT: the six quests in `data/quests.ts`, the 4 rites and the
+    - [x] Q9 part 1 text and data (narrative-designer) — v0.194.0: the six quests in `data/quests.ts`, the 4 rites and the
       week's riddle templates (`data/questrites.ts`), 65 chat lines (`data/questchat.ts`), two quest-only uniques
       (Cobaltbough staff, Fenn's Tally ring), 4 keepsakes, R3's chase by weapon family. Steps flagged for part 2:
       R4 step 2 `q9ring` (a hook for standing in an old stone ring after dark) and R5 step 2 `q9prop` (the loose
       flagstone on Stair depth 12, hidden id `dg_flagstone`; the pages' tally text is `SLEEPER_TALLY` in data/places.ts).
-    - [x] Q9 part 2 (world-builder) — vNEXT: R4's ring hook (`use ring` within any stone ring at Night, a talisman
+    - [x] Q9 part 2 (world-builder) — v0.194.0: R4's ring hook (`use ring` within any stone ring at Night, a talisman
       worn; a full moon gives the Moonlit Vigil twice as long), R5's loose flagstone (`dg_flagstone`, DELVE_HIDDEN, on
       every Hollow Stair floor 12, no rng) and the Sleeper's tally on his pages while R5 runs. No step is flagged now.
   - [ ] Q10 (phase 2) QA (qa-tester).
