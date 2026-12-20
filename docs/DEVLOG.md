@@ -3127,7 +3127,7 @@
   S3.1b, two mechanical sweeps suit a builder swarm: the ~347 `'player'` refs in ~47 modules, and the player-keyed
   `WeakMap<Game>` runtimes (after S2.4 merges for ops.ts / playerops.ts).
 
-## vNEXT — S2.4: the homestead, guild and party panels as server ops (gameplay-programmer)
+## v0.196.0 — S2.4: the homestead, guild and party panels as server ops (gameplay-programmer)
 - Plan and review by gameplay-programmer; built by a swarm of six Sonnet builders in two waves; qa-tester gate ACCEPT.
   First feature built with docs/WORKFLOW.md's plan / swarm / judge loop.
 - 37 new `home*`, `guild*`, `party*` ops registered in `src/game/ops.ts`, bodies in `src/game/socialops.ts`. New
