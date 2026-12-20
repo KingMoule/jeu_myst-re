@@ -90,4 +90,6 @@ Goals (owner priority → role):
   Questbook and the bounty board), v0.201.0 (much more chat: buyer-side lines, 10.8 -> 11.7 lines/min; QA gate PASS),
   v0.202.0 (content, middle levels: land B's signature monster; its elite is left on the roadmap). Shipped as one
   stacked PR opened through the REST API. Four role agents on BUILD tickets in four worktrees, ~5 min each.
+  Second wave in the same hour (the same agents resumed with SendMessage, on the stack's tip): v0.202.1 (polish,
+  sound: small finds, the book's page, bells on the server path), v0.203.0 (content: land B's regional elite).
 

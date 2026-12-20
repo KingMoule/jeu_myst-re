@@ -3249,3 +3249,14 @@
 - Files: data/monsters.ts, game/behaviors.ts, game/game.ts (runtime fields, not saved), render/hazards.ts, render/renderer.ts; tests/realm2landb.test.ts (6); the content golden of chunk 4,18 re-pinned in tests/realm2content.test.ts (B's fen chunk now holds the snapper; no other chunk moved).
 - Not done: the regional elite (Gristlejaw) was not started in the time box; no shots were taken (it reuses the Sootshell's shape recoloured): a shot-checker pass on the rings in 3D and 2D is owed.
 
+## v0.202.1 — Polish: sound, small finds and the page (sound-designer)
+- Serves owner priority 2 (sound and ambience). `sfx` 'pickup' and 'rare' were emitted from places, ruins, the homestead, lore and the outpost but were not sound kinds (silent): a soft pluck for a small find, a brighter two-note shimmer with a faint tail for a rarer one. The Questbook's tabs rustle like a page ('page', on `[data-qt]` buttons in main.ts) instead of the generic click. All rate-limited, through the usual mute and volume check; levels by numbers (no listen in a cloud session).
+- `bounty` joins `FORWARD_EVENTS` (realm/wire.ts): the bounty bells ring on the realm-server path too. A test drives a real bounty kill and checks the emit for the player's and an adventurer's kill (tests/questcues.test.ts).
+- Open: no stereo panning for the far bell; a 'solve' of the week's riddle has no sound yet.
+
+## v0.203.0 — Realm 2.0 content lane: land B's regional elite (world-builder)
+- Serves owner priority 1 (content, the middle levels) and the coming world; the solo game never meets it.
+- Gristlejaw (`gristlejaw`, the Delta Pike, region B, Lv 14, behaviour `lunge`, in `REALM2_MONSTERS`): 2 s into a fight, then every 6 s, it sinks (the burrow state: a moving mound, blows cannot land) while ripples ring its quarry's spot for 1.5 s, a rim filling from the middle out; it bursts up there and strikes everyone within 1.4 tiles once. The first lunge of a fight is gentler (1.1x), later ones 1.5x; every third sinks deep and rings wide (2.3 tiles, rimmed twice). Be outside the rim; adventurers who notice step out.
+- Files: data/monsters.ts, game/behaviors.ts, game/game.ts (runtime fields, not saved), render/hazards.ts; tests/realm2landb.test.ts (10 in all). No content golden moved.
+- Open: it reuses the 'serpent' shape recoloured ('pike' shape owed); a home-distance check before a dive (chained lunges can carry it past its leash); the ripples ring the quarry's spot wherever it stands (map2 says a bank spot); no shots taken.
+
