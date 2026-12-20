@@ -56,7 +56,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     - [x] Q9 part 2 (world-builder) — v0.194.0: R4's ring hook (`use ring` within any stone ring at Night, a talisman
       worn; a full moon gives the Moonlit Vigil twice as long), R5's loose flagstone (`dg_flagstone`, DELVE_HIDDEN, on
       every Hollow Stair floor 12, no rng) and the Sleeper's tally on his pages while R5 runs. No step is flagged now.
-  - [x] Q10 (phase 2) QA (qa-tester) — vNEXT: `tests/qa_q10.test.ts` (9 scenarios on Q7, Q8, chapter 2); fixed damaged-save crashes in `ensureBounties`/`claimOf` and a lost-solve bug for an array `questRealm.first`.
+  - [x] Q10 (phase 2) QA (qa-tester) — v0.199.1: `tests/qa_q10.test.ts` (9 scenarios on Q7, Q8, chapter 2); fixed damaged-save crashes in `ensureBounties`/`claimOf` and a lost-solve bug for an array `questRealm.first`.
   - [ ] Q10 follow-up: `bounties` and `questRealm` are only repaired lazily on read; validate both in `migrate` like the other optional realm saves.
   - [ ] Q10 follow-up: the S3.1b QA pins (attune2 "tiers 4 and 5", qa6 "level thresholds") were not done: `Game.r` is seeded from `Date.now` (game.ts:490) and `newGame` stamps `created`/`savedAt`; pin with a mocked `Date.now` in their helpers.
 - [x] v0.159.1 — HOTFIX (owner lost progress, 2026-12-16): saves had stopped. A realm ~2 days old makes a ~2.6 M-char
