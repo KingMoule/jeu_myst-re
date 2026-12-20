@@ -1,7 +1,7 @@
 import type { Game, Ref } from '../game/game';
 import { act } from '../game/ops';
-import { PARTY_MAX, type Party, type PartyResult, type PartyView } from '../game/parties';
-import type { InviteView } from '../game/socialview';
+import { PARTY_MAX, type Party, type PartyResult, type PartyRole, type PartyView } from '../game/parties';
+import { inviteView, socialOf, type InviteView } from '../game/socialview';
 
 /**
  * The party UI's one door into the party core (`g.sim.parties`, Party 2.0). Every call, event and name the interface
@@ -67,16 +67,21 @@ export class PartyApi {
 
   /** The player's party for the frame: members with health, role and leader flag, and the goal line. */
   view(): PartyView | null {
-    return this.core.view('player');
+    const m = socialOf(this.g);
+    return m ? m.party : this.core.view('player');
   }
 
   invite(): InviteView | null {
-    const c = this.core;
-    const inv = c.invite;
-    if (!inv) return null;
-    // a lone adventurer may ask too (no party yet); `from` is who asks
-    const p = inv.party;
-    return { from: c.nameOf(inv.from), fromRef: inv.from, partyId: p ? p.id : null, size: p ? p.members.length : 1, cap: PARTY_MAX, goal: inv.goal, role: inv.role ?? null, expires: inv.expires };
+    const m = socialOf(this.g);
+    return m ? m.invite : inviteView(this.g);
+  }
+
+  /** The group's make-up line: the role it seeks and whether it is balanced (false and null without a party). */
+  comp(): { need: PartyRole | null; balanced: boolean } {
+    const m = socialOf(this.g);
+    if (m) return m.party ? { need: m.party.need, balanced: m.party.balanced } : { need: null, balanced: false };
+    const p = this.core.playerParty;
+    return p ? { need: p.need ?? null, balanced: !!p.balanced } : { need: null, balanced: false };
   }
 
   /** The group an adventurer belongs to, if any. */
@@ -96,27 +101,26 @@ export class PartyApi {
     };
   }
 
+  // S2.4: every action is an op (game/ops.ts `party*`): solo, a plain call; `?realm=server`, the server runs it
   accept(): PartyResult {
-    return this.core.acceptInvite() ? { ok: true, reason: '', code: 'ok' } : { ok: false, reason: 'That group has moved on.', code: 'none' };
+    return act(this.g, 'partyAccept');
   }
   decline(): PartyResult {
-    this.core.declineInvite();
-    return { ok: true, reason: '', code: 'ok' };
+    return act(this.g, 'partyDecline');
   }
-  // S2.4: every action is an op (game/ops.ts `party*`): solo, a plain call; `?realm=server`, the server runs it
   leave(): PartyResult {
     return act(this.g, 'partyLeave');
   }
   inviteAgent(id: string): PartyResult {
-    return this.core.inviteAgent(id, 'player');
+    return act(this.g, 'partyInvite', id);
   }
   askToJoin(partyId: number): PartyResult {
-    return this.core.askToJoin(partyId, 'player');
+    return act(this.g, 'partyAsk', partyId);
   }
   kick(ref: Ref): PartyResult {
-    return this.core.kick(ref, 'player');
+    return act(this.g, 'partyKick', ref);
   }
   setLeader(ref: Ref): PartyResult {
-    return this.core.setLeader(ref, 'player');
+    return act(this.g, 'partyLead', ref);
   }
 }

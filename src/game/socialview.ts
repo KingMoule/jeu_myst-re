@@ -64,21 +64,40 @@ export function inviteView(g: Game): InviteView | null {
   return { from: c.nameOf(inv.from), fromRef: inv.from, partyId: p ? p.id : null, size: p ? p.members.length : 1, cap: PARTY_MAX, goal: inv.goal, role: inv.role ?? null, expires: inv.expires };
 }
 
-/**
- * The server side: the acting player's social view, built from the realm's Game (Build plan §3.1).
- * TODO(S2.4 W1.4): party (view + need/balanced), invite (`inviteView`), names and levels as the plan rules.
- */
+/** The server side: the acting player's social view, built from the realm's Game (Build plan §3.1). */
 export function socialView(g: Game): SocialView {
-  void g;
-  return { party: null, invite: null, names: {}, levels: {} };
+  const P = g.sim.parties,
+    G = g.sim.guilds;
+  const v = P.view('player'),
+    pp = P.playerParty;
+  const party = v && pp ? { ...v, need: pp.need ?? null, balanced: !!pp.balanced } : null;
+  const names: Record<string, string> = {},
+    levels: Record<string, number> = {};
+  for (const gd of G.list) {
+    if (gd.leader !== 'player') names[gd.leader] = G.nameOf(gd.leader);
+    levels[gd.id] = G.totalLevels(gd);
+  }
+  const mine = G.playerGuild;
+  if (mine) for (const m of mine.members) if (m !== 'player') names[m] = G.nameOf(m);
+  return { party, invite: inviteView(g), names, levels };
 }
 
 /**
  * The client side: the server's social view arrives (`gs.social`, null when the server has none). Kept for the
  * panels; emits `party` when the party or the invite changed (and `partyInvite` for a new offer). Build plan §3.2.
- * TODO(S2.4 W1.4): the shape check and the events. True if anything the panels show changed.
+ * True if anything the panels show changed.
  */
 export function applySocial(g: Game, raw: unknown): boolean {
-  setSocial(g, raw && typeof raw === 'object' ? (raw as SocialView) : null);
-  return false;
+  const before = socialOf(g);
+  const view = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as SocialView) : null;
+  setSocial(g, view);
+  const partyKey = (x: SocialView | null | undefined) => JSON.stringify(x?.party ?? null);
+  const inviteKey = (x: SocialView | null | undefined) => (x?.invite ? `${x.invite.fromRef}@${x.invite.expires}` : '');
+  const ik = inviteKey(view);
+  const inviteChanged = ik !== inviteKey(before);
+  if (!inviteChanged && partyKey(view) === partyKey(before)) return false;
+  const inv = view?.invite;
+  if (inviteChanged && ik && inv) g.emit('partyInvite', inv.from, inv.size, inv.role, inv.goal, inv.fromRef, inv.expires);
+  g.emit('party');
+  return true;
 }

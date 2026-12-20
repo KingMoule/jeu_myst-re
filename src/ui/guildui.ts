@@ -213,23 +213,22 @@ function contestHtml(g: Game): string {
 }
 
 export function bindGuilds(el: HTMLElement, g: Game, rerender: () => void, setFocus: (f: boolean) => void) {
-  const G = g.sim.guilds;
   const leave = el.querySelector<HTMLElement>('[data-gleave]');
-  if (leave) leave.onclick = () => (G.leave(), rerender());
+  if (leave) leave.onclick = () => (act(g, 'guildLeave'), rerender());
   el.querySelectorAll<HTMLElement>('[data-ghall]').forEach(
     (b) =>
       (b.onclick = () => {
-        const err = G.playerBuild(b.dataset.ghall as HallLine);
+        const err = act(g, 'guildBuild', b.dataset.ghall as HallLine);
         if (err) (el.querySelector('[data-gherr]') as HTMLElement).textContent = err;
         else rerender();
       }),
   );
   const dl = el.querySelector<HTMLElement>('[data-gcdeliver]');
-  if (dl) dl.onclick = () => (G.charters.deliver(), rerender());
+  if (dl) dl.onclick = () => (act(g, 'guildDeliver'), rerender());
   el.querySelectorAll<HTMLElement>('[data-gwager]').forEach(
     (b) =>
       (b.onclick = () => {
-        const err = G.feuds.acceptWager();
+        const err = act(g, 'guildWager');
         if (err) {
           const e = el.querySelector<HTMLElement>('[data-gwerr]');
           if (e) e.textContent = err;
@@ -242,7 +241,7 @@ export function bindGuilds(el: HTMLElement, g: Game, rerender: () => void, setFo
   const btn = el.querySelector<HTMLElement>('[data-gfound]');
   if (!input || !btn) return;
   const go = () => {
-    const err = G.found(input.value);
+    const err = act(g, 'guildFound', input.value);
     if (err) (el.querySelector('[data-gerr]') as HTMLElement).textContent = err;
     else rerender();
   };
@@ -281,8 +280,8 @@ export function mountGuildUI(g: Game) {
       <div class="dim fs-xs">Guildmates chat on the <span style="color:${GUILD_CHAT_COLOR}">[Guild]</span> channel and like to group up.</div>
       <div class="row"><button class="primary" data-a>Accept</button><button data-d>Decline</button></div>`;
     inv.style.display = 'block';
-    (inv.querySelector('[data-a]') as HTMLElement).onclick = () => G().acceptInvite();
-    (inv.querySelector('[data-d]') as HTMLElement).onclick = () => G().declineInvite();
+    (inv.querySelector('[data-a]') as HTMLElement).onclick = () => act(g, 'guildAccept');
+    (inv.querySelector('[data-d]') as HTMLElement).onclick = () => act(g, 'guildDecline');
   });
   g.on('guild', () => {
     if (!G().invite) inv.style.display = 'none';
