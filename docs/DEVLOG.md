@@ -3207,3 +3207,10 @@
 - `tests/qa_q10.test.ts`, 9 headless scenarios (~12 s): hostile `bounties` shapes, a player-claimed slot across a reload, a death between strike and kill (one roll), bounty determinism, junk `questRealm.first`, the riddle shelved across a week, a rite across its season, an offline solve while the riddle is shelved, chapter 2 shelved through a 2-day catch-up and an export round trip.
 - Fixed: a save whose `bounties.claims` held a null (or whose `bounties` was not an object) threw on every tick (`questboard.ts` `ensureBounties`/`claimOf`); a `questRealm.first` saved as an array silently lost every later first solve on save (`notices.ts` `questRealm`). Both only for damaged saves; simhash-neutral.
 - Serves the owner's "never lose progress / never break the live game" priority.
+
+## vNEXT — Polish: UI 2, pin a skill to the health frame (ui-ux-designer)
+- Serves owner priority 2 (the look and the interface). A click or tap on a skills-panel row pins that skill to the
+  health frame's XP bar (a gold edge and a pin mark on the row, a short toast); tap it again to unpin and the frame
+  follows the last skill trained. Session only, never saved. `hudSkill` / `togglePin` in `ui/skillrow.ts` + tests.
+- Toasts clear of phone sheets: tried a top strip while a sheet is open; the shot did not show the toast there, so it
+  was left out (still open on the roadmap).
