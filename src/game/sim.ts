@@ -1784,7 +1784,6 @@ export class Sim {
     const cl = lv(a, 'combat');
     const p = a.personality;
     if (worldBossCall(g, a)) return;
-    if (bountyCall(g, a)) return;
     if (caravanCall(g, a)) return;
     if (raidCall(g, a)) return;
     if (campCall(g, a)) return;
@@ -1795,6 +1794,8 @@ export class Sim {
       a.task = { kind: 'rift', until: R.closesAt };
       return;
     }
+    // a notice's target: after the realm's events, a small bounded share of the band (questboard.ts)
+    if (bountyCall(g, a)) return;
     const food = FOODS.reduce((s, f) => s + (a.bag[f] ?? 0), 0);
     const sellable = this.bagCount(a) - food;
     if (sellable > 45 || (this.r.chance(0.25) && sellable > 12) || ((p === 'grinder' || p === 'hunter') && food < 3 && a.gold > 60)) {

@@ -18,8 +18,8 @@ export interface BountyBand {
 
 export const BOUNTY_BANDS: BountyBand[] = [
   { id: 't1', zone: 1, kinds: ['boar', 'wolf', 'bandit'], label: 'Greenwood' },
-  { id: 't2', zone: 2, kinds: ['lurker', 'husk', 'mud_gulper'], label: 'Mirefen' },
-  { id: 't3', zone: 3, kinds: ['golem', 'raider', 'kindlehound'], label: 'Ashen Reach' },
+  { id: 't2', zone: 2, kinds: ['lurker', 'husk', 'toad'], label: 'Mirefen' },
+  { id: 't3', zone: 3, kinds: ['golem', 'raider', 'imp'], label: 'Ashen Reach' },
 ];
 export const BOUNTY_BAND: Record<string, BountyBand> = Object.fromEntries(BOUNTY_BANDS.map((b) => [b.id, b]));
 
@@ -27,10 +27,23 @@ export const BOUNTY_BAND: Record<string, BountyBand> = Object.fromEntries(BOUNTY
 export const BOUNTY_SLOT = 43200;
 /** After the first kill, everyone who dealt damage in the last this-many seconds is paid (the share window). */
 export const BOUNTY_SHARE = 600;
-/** Gold paid: this times the band's top level (§3c). */
-export const BOUNTY_GOLD_PER_LEVEL = 30;
+/**
+ * Gold paid: this times the band's top level (§3c; Q7 rework: 22, not 30, so the gold stays ~10% under the fair value of
+ * the same elite's own drop at that level, §8; checked in tests/bounties.test.ts).
+ */
+export const BOUNTY_GOLD_PER_LEVEL = 22;
 /** A sharer (not the killer) is paid this part of the gold. */
 export const BOUNTY_SHARER_CUT = 0.5;
+/** Weakest Combat level a hunter may have (live and offline). */
+export const BOUNTY_MIN_LEVEL = 8;
+/** Seconds a pulled adventurer hunts before it chooses again (it is not pulled twice in a row). */
+export const BOUNTY_HUNT = 600;
+/**
+ * The pull's bound (Q7 rework): a band's hunt takes at most one online adventurer of the band in BOUNTY_PULL_SHARE,
+ * and never more than BOUNTY_PULL_MAX, live (hunters at once) and offline (the hunting party of a slot).
+ */
+export const BOUNTY_PULL_SHARE = 8;
+export const BOUNTY_PULL_MAX = 3;
 /** Affixes a notice may give its target (one each). */
 export const BOUNTY_MODS: EliteModId[] = ['hardened', 'swift', 'vampiric', 'frenzied', 'volatile', 'warded'];
 /** Notice epithets per affix: "Wanted: Grimtooth the Restless". */

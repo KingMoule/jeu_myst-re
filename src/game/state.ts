@@ -306,9 +306,9 @@ export interface GameState {
   history?: EconHistory;
   /** Realm Chronicle issues (optional; filled by migrate() for older saves). */
   chronicle?: ChronicleState;
-  /** World boss schedule cursor and kill log (optional; filled lazily by ensureWorldBoss). */
   /** Bounty claims on the notice board (questboard.ts, Quests Q7; optional, defaults cover old saves). */
   bounties?: BountySave;
+  /** World boss schedule cursor and kill log (optional; filled lazily by ensureWorldBoss). */
   worldBoss?: WorldBossSave;
   /** Last season turn the realm has handled (optional; filled lazily by ensureSeason). */
   season?: SeasonSave;

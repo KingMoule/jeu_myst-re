@@ -20,15 +20,20 @@ import {
   BOUNTY_COLOR,
   BOUNTY_EVENT,
   BOUNTY_GOLD_PER_LEVEL,
+  BOUNTY_HUNT,
   BOUNTY_LOG,
+  BOUNTY_MIN_LEVEL,
   BOUNTY_MODS,
   BOUNTY_POSTED,
+  BOUNTY_PULL_MAX,
+  BOUNTY_PULL_SHARE,
   BOUNTY_SHARE,
   BOUNTY_SHARE_LINES,
   BOUNTY_SHARER_CUT,
   BOUNTY_SLOT,
   type BountyBand,
 } from '../data/questboard';
+import { isMe, isPlayerRef, refOf } from './actor';
 import { applyElite } from './elites';
 import { makeItem, randomDrop } from './loot';
 import type { Game, Monster, Ref } from './game';
@@ -129,13 +134,17 @@ interface BountyRuntime {
   /** Live target per band index (null: none walking). */
   mobs: (Monster | null)[];
   retask: number;
+  /** Online adventurers per band (Combat `BOUNTY_MIN_LEVEL`+), counted each second by `bountyTick`. */
+  inBand: number[];
+  /** Of those, how many hunt the band's target now (kept exact between counts by `bountyCall`). */
+  hunting: number[];
 }
 const RUNTIME = new WeakMap<Game, BountyRuntime>();
 
 function rtOf(g: Game): BountyRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
-    rt = { slot: -1, mobs: BOUNTY_BANDS.map(() => null), retask: 0 };
+    rt = { slot: -1, mobs: BOUNTY_BANDS.map(() => null), retask: 0, inBand: BOUNTY_BANDS.map(() => 0), hunting: BOUNTY_BANDS.map(() => 0) };
     RUNTIME.set(g, rt);
     // a save made mid-hunt comes back without its (runtime-only) target: free its hunters
     for (const a of g.s.agents) if (a.task.ref === BOUNTY_REF) a.task = { kind: 'idle', until: 0 };
@@ -164,7 +173,7 @@ function spawnTarget(g: Game, bt: Bounty, i: number): Monster | null {
   return m;
 }
 
-/** Hook from Game.worldTick (solo realm only). Posts the slot's targets, keeps hunters locked on. */
+/** Hook from Game.worldTick (solo realm only). Posts the slot's targets, keeps hunters locked on, counts the bands. */
 export function bountyTick(g: Game, dt: number) {
   const rt = rtOf(g);
   const slot = bountySlot(g.now);
@@ -186,25 +195,35 @@ export function bountyTick(g: Game, dt: number) {
   rt.retask -= dt;
   if (rt.retask > 0) return;
   rt.retask = 1;
+  rt.inBand.fill(0);
+  rt.hunting.fill(0);
   for (const a of g.sim.agents) {
-    if (!a.online || a.task.ref !== BOUNTY_REF || a.task.kind !== 'fight') continue;
-    const m = rt.mobs[bandIndexOf(g, a)] ?? null;
+    if (!a.online) continue;
+    const i = bandIndexOf(g, a);
+    if (i >= 0) rt.inBand[i]++;
+    if (a.task.ref !== BOUNTY_REF || a.task.kind !== 'fight') continue;
+    const m = i >= 0 ? rt.mobs[i] : null;
     const art = g.sim.rt.get(a.id);
     if (!m || m.dead) {
       release(a);
       continue;
     }
+    rt.hunting[i]++;
     if (art && art.target !== m && (!art.target || art.target.dead || dist(a.x, a.y, art.target.x, art.target.y) > 6)) art.target = m;
   }
 }
+
+/** How many of a band's `inBand` online adventurers its hunt may take (live: at once; offline: the party). */
+export const bountyRoom = (inBand: number) => Math.min(BOUNTY_PULL_MAX, Math.floor(inBand / BOUNTY_PULL_SHARE));
 
 function release(a: AgentState) {
   a.task.ref = undefined;
   a.task.until = 0;
 }
 
-/** The band an adventurer hunts in (by combat level; -1: below every band). */
+/** The band an adventurer hunts in (by combat level; -1: below `BOUNTY_MIN_LEVEL` or every band). */
 function bandFor(level: number): number {
+  if (level < BOUNTY_MIN_LEVEL) return -1;
   for (let i = BOUNTY_BANDS.length - 1; i >= 0; i--) if (level >= ZONES[BOUNTY_BANDS[i].zone].minLevel) return i;
   return -1;
 }
@@ -215,16 +234,22 @@ function bandIndexOf(g: Game, a: AgentState): number {
 /** How keen each kind of adventurer is on a notice. */
 const KEEN: Record<string, number> = { hunter: 0.35, grinder: 0.3, casual: 0.12, merchant: 0.05, gatherer: 0.03, crafter: 0.03 };
 
-/** Hook from Sim.chooseTask: an adventurer in a band with a live target may go after it. */
+/**
+ * Hook from Sim.chooseTask, after the realm's events (world boss, caravan, raid, camp, gathering, ruin walk, rift)
+ * had their say: an adventurer of a band with a live target may go after it, while the band's hunt has room
+ * (`bountyRoom`). Never one whose task still carries a job's mark (a rescue, an escort, a haul, a camp, a role, or
+ * the hunt it just did): that job ends first, and a hunter goes back to its own life before it may hunt again.
+ */
 export function bountyCall(g: Game, a: AgentState): boolean {
   const rt = RUNTIME.get(g);
-  if (!rt) return false;
-  const i = bandFor(g.sim.combatLevel(a));
+  if (!rt || a.task.ref || a.hp <= 0) return false;
+  const i = bandIndexOf(g, a);
   const m = i >= 0 ? rt.mobs[i] : null;
-  if (!m || m.dead || g.sim.combatLevel(a) < 8) return false;
+  if (!m || m.dead || rt.hunting[i] >= bountyRoom(rt.inBand[i])) return false;
   if (g.sim.rt.get(a.id)?.crafting) return false;
   if (!g.sim.r.chance(KEEN[a.personality] ?? 0.05)) return false;
-  a.task = { kind: 'fight', ref: BOUNTY_REF, until: g.now + 600 };
+  rt.hunting[i]++;
+  a.task = { kind: 'fight', ref: BOUNTY_REF, until: g.now + BOUNTY_HUNT };
   const art = g.sim.rt.get(a.id);
   if (art) {
     art.target = m;
@@ -250,7 +275,7 @@ function logClaim(g: Game, c: BountyClaim) {
 
 /** Pay the player their part: gold, a rare-floor roll, and a second roll for a kill without dying. */
 function payPlayer(g: Game, m: Monster, gold: number, second: boolean): number {
-  g.credit('player', gold, 'bounty');
+  g.credit(refOf(g), gold, 'bounty');
   g.ledger('in', 'bounty', gold);
   for (let n = second ? 2 : 1; n > 0; n--) {
     let it = randomDrop(g.r, m.level + 1, g.stats.magicFind, 1);
@@ -265,16 +290,16 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref) {
   const mark = m.bounty!;
   const band = BOUNTY_BAND[mark.band];
   if (!band || claimOf(g.s, mark.band, mark.slot)) return;
-  const nameOf = (id: Ref) => (id === 'player' ? g.p.name : g.sim.byId(id)?.name ?? '');
+  const nameOf = (id: Ref) => (isMe(g, id) ? g.p.name : g.sim.byId(id)?.name ?? '');
   const zone = ZONES[band.zone].name;
   const gold = bountyGold(band);
   const sharers = [...mark.hits.entries()].filter(([id, t]) => id !== killer && g.now - t <= BOUNTY_SHARE).map(([id]) => id);
   let paid = 0;
   const second = g.p.stats.deaths === mark.deaths;
-  if (killer === 'player') paid = payPlayer(g, m, gold, second);
-  else if (sharers.includes('player')) paid = payPlayer(g, m, Math.round(gold * BOUNTY_SHARER_CUT), false);
+  if (isMe(g, killer)) paid = payPlayer(g, m, gold, second);
+  else if (sharers.includes(refOf(g))) paid = payPlayer(g, m, Math.round(gold * BOUNTY_SHARER_CUT), false);
   if (paid) {
-    g.say('', `The board pays you ${paid}g for ${m.name}${killer === 'player' ? '' : ' (your share)'}.`, 'loot', BOUNTY_COLOR);
+    g.say('', `The board pays you ${paid}g for ${m.name}${isMe(g, killer) ? '' : ' (your share)'}.`, 'loot', BOUNTY_COLOR);
     g.toast(`Bounty: +${paid}g`, BOUNTY_COLOR);
   }
   const agentPay = (a: AgentState, share: number) => {
@@ -282,23 +307,23 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref) {
     a.gold += v;
     g.ledger('in', 'bounty', v);
   };
-  const claimer = killer === 'player' ? null : g.sim.byId(killer);
+  const claimer = isPlayerRef(killer) ? null : g.sim.byId(killer);
   if (claimer) {
     agentPay(claimer, 1);
     g.sim.recordDeed(claimer, `Claimed the bounty on ${m.name}.`);
   }
   for (const id of sharers) {
-    const a = id === 'player' ? null : g.sim.byId(id);
+    const a = isPlayerRef(id) ? null : g.sim.byId(id);
     if (a) agentPay(a, BOUNTY_SHARER_CUT);
   }
   const by = nameOf(killer);
   if (!by) return;
   const line = claimer ? fill(g.sim.r.pick(BOUNTY_CLAIM_LINES), { mob: m.name, kind: m.def.name.toLowerCase(), zone }) : undefined;
   logClaim(g, { band: mark.band, slot: mark.slot, by, at: Math.round(g.now), shared: sharers.map(nameOf).filter((x) => x), ...(line ? { line } : {}), ...(paid ? { paid } : {}) });
-  g.say('', fill(BOUNTY_EVENT, { who: killer === 'player' ? 'You' : by, mob: m.name, zone }), 'event', BOUNTY_COLOR);
+  g.say('', fill(BOUNTY_EVENT, { who: isMe(g, killer) ? 'You' : by, mob: m.name, zone }), 'event', BOUNTY_COLOR);
   // the claimer speaks through the chat director (a real kill); a sharer may answer
   if (claimer && line && g.sim.director.claim(claimer)) g.say(claimer.name, line, 'world');
-  const other = sharers.map((id) => (id === 'player' ? null : g.sim.byId(id))).find((a): a is AgentState => !!a && a.online);
+  const other = sharers.map((id) => (isPlayerRef(id) ? null : g.sim.byId(id))).find((a): a is AgentState => !!a && a.online);
   if (claimer && other && g.sim.r.chance(0.4) && g.sim.director.allow(other, 2 /* Prio.Rare */)) g.say(other.name, fill(g.sim.r.pick(BOUNTY_SHARE_LINES), { who: claimer.name, mob: m.name }), 'world');
   const rt = RUNTIME.get(g);
   if (rt) for (let i = 0; i < rt.mobs.length; i++) if (rt.mobs[i] === m) rt.mobs[i] = null;
@@ -312,9 +337,11 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref) {
 const COARSE_MAX = 8;
 
 /**
- * Hook from Sim.catchUp (each coarse step): every slot that ended since is hunted by the band's online adventurers.
- * The keenest strong enough claims it (the killing blow), up to two others share. Same pay as live; no player pay
- * (the player was away). The claimer's line is kept on the claim (the book shows it), never said.
+ * Hook from Sim.catchUp (each coarse step): every slot a quarter gone since is hunted by a small party of the band's
+ * online adventurers (`bountyRoom`: one in `BOUNTY_PULL_SHARE`, at most `BOUNTY_PULL_MAX`; none busy with a job).
+ * The strongest claims it (the killing blow), the others share. Same pay as live; no player pay (the player was away).
+ * The claimer's line is kept on the claim (the book shows it), never said. Its dice are its own (`slotRng`): the
+ * realm's stream (`sim.r`) is untouched, so a catch-up runs the same realm with or without the board.
  */
 export function bountyCoarse(g: Game) {
   const rt = RUNTIME.get(g);
@@ -331,7 +358,7 @@ export function bountyCoarse(g: Game) {
   const cur = bountySlot(g.now);
   if (s.done < cur - COARSE_MAX) s.done = cur - COARSE_MAX;
   // a slot is hunted once a quarter of it has passed (the live target walks the whole slot)
-  const ready = bountySlot(g.now - BOUNTY_SLOT / 4);
+  const ready = Math.floor((g.now - BOUNTY_SLOT / 4) / BOUNTY_SLOT);
   for (let slot = s.done + 1; slot <= ready; slot++) {
     s.done = slot;
     for (let i = 0; i < BOUNTY_BANDS.length; i++) coarseHunt(g, bountyFor(g.s.seed, slot, i), i);
@@ -344,15 +371,17 @@ function coarseHunt(g: Game, bt: Bounty, i: number) {
   const def = MONSTER[bt.kind];
   if (!def) return;
   const hp = monsterStats(bt.level, def).hp * 2.6 * (ELITE_MOD[bt.mod].hpMul ?? 1);
-  const hunters = sim
-    .online()
-    .filter((a) => bandFor(sim.combatLevel(a)) === i && sim.combatLevel(a) >= 8 && sim.r.chance(Math.min(0.9, (KEEN[a.personality] ?? 0.05) * 3)))
-    .map((a) => {
-      const st = sim.stats(a);
-      return { a, eff: (st.dmg / st.atkInterval) * sim.r.range(0.4, 1) };
-    })
-    .sort((x, y) => y.eff - x.eff)
-    .slice(0, 3);
+  const r = slotRng(g.s.seed ^ 0xb0c7, bt.slot, i);
+  let inBand = 0;
+  const keen: { a: AgentState; eff: number }[] = [];
+  for (const a of sim.online()) {
+    if (bandIndexOf(g, a) !== i) continue;
+    inBand++;
+    if (a.task.ref || !r.chance(Math.min(0.9, (KEEN[a.personality] ?? 0.05) * 3))) continue;
+    const st = sim.stats(a);
+    keen.push({ a, eff: (st.dmg / st.atkInterval) * r.range(0.4, 1) });
+  }
+  const hunters = keen.sort((x, y) => y.eff - x.eff).slice(0, bountyRoom(inBand));
   // a few minutes of a real fight, counting the walk
   if (!hunters.length || hunters.reduce((t, h) => t + h.eff, 0) * 90 < hp) return;
   const gold = bt.gold;
@@ -364,6 +393,6 @@ function coarseHunt(g: Game, bt: Bounty, i: number) {
   });
   const claimer = hunters[0].a;
   sim.recordDeed(claimer, `Claimed the bounty on ${bt.name}.`);
-  const line = fill(sim.r.pick(BOUNTY_CLAIM_LINES), { mob: bt.name, kind: def.name.toLowerCase(), zone });
+  const line = fill(r.pick(BOUNTY_CLAIM_LINES), { mob: bt.name, kind: def.name.toLowerCase(), zone });
   logClaim(g, { band: bt.band, slot: bt.slot, by: claimer.name, at: Math.round(Math.min(g.now, bt.endsAt)), shared: hunters.slice(1).map((h) => h.a.name), line, offline: true });
 }
