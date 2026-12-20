@@ -413,9 +413,8 @@ describe('the realm over /ws (S2.2)', () => {
       const snaps = v.snaps;
       // the socket drops (not a close the client asked for)
       client.ws!.close();
-      for (let k = 0; k < 100 && (host.player || v.snaps === snaps); k++) await sleep(20);
-      // the server let the player go (saved), then the client came back
-      for (let k = 0; k < 200 && v.snaps === snaps; k++) await sleep(20);
+      // the server lets the player go (saved) and the client comes back: wait for that, not a fixed time
+      for (let k = 0; k < 750 && (v.snaps === snaps || host.player !== me.id); k++) await sleep(20);
       expect(v.snaps).toBe(snaps + 1);
       expect(client.connects).toBeGreaterThanOrEqual(2);
       expect(host.player).toBe(me.id);
@@ -461,9 +460,13 @@ describe('the realm over /ws (S2.2)', () => {
         if (host.world.walkable(x, y) && !host.world.nodeOn(x, y) && host.game.world.findPath(p.x, p.y, x, y)) goal = [x, y];
       }
       expect(goal).toBeTruthy();
+      const intentsOk = async () => ((await (await fetch(`${app.url}/status`)).json()) as any).realm.intents.ok as number;
+      const ok0 = await intentsOk();
       cg.clickWorld(goal![0] + 0.5, goal![1] + 0.5);
       expect(sent.at(-1)).toEqual({ t: 'walk', x: goal![0], y: goal![1] });
-      await sleep(10);
+      // wait for the server to have the intent (on the condition, not a fixed time: a loaded machine is slow to deliver)
+      for (let k = 0; k < 500 && (await intentsOk()) === ok0; k++) await sleep(10);
+      expect(await intentsOk()).toBeGreaterThan(ok0);
       // server ticks (50 ms) and client frames (3 x 1/60 s) side by side; the client's error to the server's spot
       let worst = 0;
       let moved = 0;

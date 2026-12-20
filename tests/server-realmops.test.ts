@@ -30,6 +30,7 @@ import { offer } from '../src/game/quests';
 import { BOOK_GOAL, QUEST } from '../src/data/quests';
 import { GOAL_ORDER } from '../src/game/goals';
 const C4 = 'q_bread_bristles';
+const QUEST_C1 = 'q_palisade';
 import { checkName } from '../src/game/realm/wire';
 import type { PlayerState } from '../src/game/state';
 import type { Item } from '../src/data/items';
@@ -102,7 +103,7 @@ describe('the panels through the realm server (S2.3)', () => {
   const ask = async (fn: () => unknown) => {
     const n = answers.length;
     fn();
-    for (let k = 0; k < 400 && answers.length === n; k++) await sleep(2);
+    for (let k = 0; k < 3000 && answers.length === n; k++) await sleep(2); // a condition, not a fixed time: a loaded machine is slow
     expect(answers.length, 'an answer came').toBe(n + 1);
     await flow();
     return answers[n];
@@ -528,6 +529,65 @@ describe('the panels through the realm server (S2.3)', () => {
     expect(cg.p.gold).toBe(p.gold);
   }, 120_000);
 
+  it('Q6: the Questbook through the server, again: set aside and resume, a stand-in hand-over, a claim with its reward chest, a title and a keepsake', async () => {
+    const g = host.game;
+    const p = g.p;
+    const quests = () => expect(JSON.stringify(cg.p.quests)).toBe(JSON.stringify(p.quests));
+    // C4 is done from the test above: let it run again from the book's own state (its run is a plain record)
+    p.quests!.d = p.quests!.d.filter((x) => x !== C4);
+    g.emit('quests');
+    await flow();
+    expect(await ask(() => act(cg, 'questAccept', C4))).toMatchObject({ ok: true });
+    p.quests!.a[C4].s = 2;
+    p.quests!.a[C4].c = 1;
+    await flow();
+    // set aside (an op), refused the second time; taken again it resumes where it was
+    expect(await ask(() => act(cg, 'questAbandon', C4))).toMatchObject({ o: 'questAbandon', ok: true });
+    expect(p.quests!.a[C4]).toMatchObject({ s: 2, c: 1, x: 1 });
+    expect(await ask(() => act(cg, 'questAbandon', C4))).toMatchObject({ ok: false });
+    quests();
+    expect(await ask(() => act(cg, 'questAccept', C4))).toMatchObject({ ok: true });
+    expect(p.quests!.a[C4]).toMatchObject({ s: 2, c: 1 });
+    expect(p.quests!.a[C4].x).toBeUndefined();
+    // nobody waits for anything on C4's step: the hand-over is refused with the runner's words
+    expect(await ask(() => act(cg, 'questHandOver', C4))).toMatchObject({ ok: false, err: 'refused', msg: 'Nobody here is waiting for that.' });
+    // C1's potions step, with the factor of the stockade standing in (a fake outpost market where the player stands)
+    p.quests!.a[QUEST_C1] = { s: 4, c: 0, t: g.now, who: undefined, p: undefined, x: undefined };
+    if (!host.world.stations.some((s) => s.id === 'market' && s.site === 'outpost')) {
+      const f = host.world.stations.find((s) => s.id === 'forge')!;
+      host.world.stations.push({ id: 'market', site: 'outpost', name: 'Factor', x: f.x, y: f.y, bx: f.bx, by: f.by, w: f.w, h: f.h } as never);
+    }
+    const mk = host.world.stations.find((s) => s.id === 'market' && s.site === 'outpost')!;
+    p.x = mk.x + 0.5;
+    p.y = mk.y + 0.5;
+    g.path = [];
+    await flow();
+    expect(await ask(() => act(cg, 'questHandOver', QUEST_C1))).toMatchObject({ ok: false, err: 'refused' }); // no draughts yet
+    addMat(p.inv, 'pot_heal_2', 3);
+    await flow();
+    expect(await ask(() => act(cg, 'questHandOver', QUEST_C1))).toMatchObject({ o: 'questHandOver', ok: true });
+    expect(countMat(p.inv, 'pot_heal_2')).toBe(0);
+    expect(p.quests!.a[QUEST_C1].s).toBe(5);
+    // the last step done on the realm's side, then the claim: gold, a chest piece, a title, a keepsake; the client agrees
+    p.quests!.a[QUEST_C1].s = QUEST[QUEST_C1].steps.length;
+    g.emit('quests');
+    await flow();
+    const gold0 = p.gold;
+    const gear0 = p.inv.filter((e) => e?.kind === 'item').length + g.s.market.mailbox.items.length;
+    expect(await ask(() => act(cg, 'questClaim', QUEST_C1))).toMatchObject({ o: 'questClaim', ok: true });
+    expect(p.gold).toBe(gold0 + QUEST[QUEST_C1].reward.gold!);
+    expect(p.inv.filter((e) => e?.kind === 'item').length + g.s.market.mailbox.items.length).toBe(gear0 + 1);
+    expect(p.quests!.titles).toContain('Stakewright');
+    expect(g.s.ledger.gearIn?.quest).toBeGreaterThan(0);
+    await flow();
+    quests();
+    expect(JSON.stringify(cg.p.inv)).toBe(JSON.stringify(p.inv));
+    expect(cg.p.gold).toBe(p.gold);
+    expect(cg.s.market.mailbox.items.length).toBe(g.s.market.mailbox.items.length);
+    // the book's wire shape is bounded: the whole quests block is a few hundred bytes
+    expect(JSON.stringify(p.quests).length).toBeLessThan(1500);
+  }, 120_000);
+
   it('after leaving, ops do nothing; the character, its name and its explored mask come back as they were', async () => {
     const g = host.game;
     const pid = me.id;
@@ -552,5 +612,17 @@ describe('the panels through the realm server (S2.3)', () => {
     expect(g.s.realm2?.explored).toBe(explored);
     expect(unique(uids(ch, g.s.market.listings))).toBe(true);
     await host.leave(pid);
+  }, 60_000);
+
+  it('a leave still saving when the player joins again does not drop them (a dropped socket and its quick reconnect)', async () => {
+    const pid = me.id;
+    await host.join(pid);
+    const leaving = host.leave(pid); // not awaited: the save is under way
+    await host.join(pid);
+    await leaving;
+    expect(host.player).toBe(pid);
+    // a leave with nobody back still lets go
+    await host.leave(pid);
+    expect(host.player).toBeNull();
   }, 60_000);
 });
