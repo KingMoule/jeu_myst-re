@@ -5,7 +5,7 @@ import { WB_COLOR, WB_LINES, WB_TROPHY, WORLD_BOSS, WORLD_BOSSES, type WorldBoss
 import { HORN_DROP } from '../data/talismans';
 import { makeItem, randomDrop } from './loot';
 import { postAftermath } from './aftermath';
-import { isMe, isPlayerRef, refOf } from './actor';
+import { actorOf, charOf, isPlayerRef } from './actor';
 import type { Game, Monster, Ref } from './game';
 import type { AgentState, GameState } from './state';
 
@@ -299,7 +299,10 @@ function liveFight(g: Game, rt: WBRuntime, dt: number) {
   if (now >= rt.nextAtk && m.contrib.size > 0) {
     rt.nextAtk = now + (rt.enraged ? 4.5 : 7) + g.r.range(0, 2);
     const near: { x: number; y: number }[] = [];
-    if (!g.delve && dist(g.p.x, g.p.y, m.x, m.y) < 9) near.push(g.p);
+    for (const a of g.roster) {
+      const c = charOf(g, a);
+      if (!a.rt.delve && dist(c.x, c.y, m.x, m.y) < 9) near.push(c);
+    }
     for (const a of g.sim.agents) if (a.online && a.hp > 0 && dist(a.x, a.y, m.x, m.y) < 9) near.push(a);
     if (near.length) {
       const nova = g.r.chance(0.35);
@@ -311,7 +314,10 @@ function liveFight(g: Game, rt: WBRuntime, dt: number) {
     if (t.hit || now < t.at) continue;
     t.hit = true;
     g.addFx('quake', t.x, t.y);
-    if (!g.delve && dist(g.p.x, g.p.y, t.x, t.y) < t.r) g.hurtPlayer(t.dmg, m.level, `${def.name}'s ${t.name}`);
+    for (const a of g.roster) {
+      const c = charOf(g, a);
+      if (!a.rt.delve && dist(c.x, c.y, t.x, t.y) < t.r) g.withActor(a, () => g.hurtPlayer(t.dmg, m.level, `${def.name}'s ${t.name}`));
+    }
     // adventurers read the ground too: most step out in time
     for (const a of g.sim.agents) if (a.online && a.hp > 0 && dist(a.x, a.y, t.x, t.y) < t.r && !g.sim.r.chance(0.55)) g.sim.hurtAgent(a.id, t.dmg, m);
   }
@@ -369,7 +375,10 @@ export function onWorldBossDeath(g: Game, m: Monster, _killer: Ref) {
   const zone = ZONES[def.zone].name;
   const ranked = [...m.contrib.entries()].sort((a, b) => b[1] - a[1]);
   const total = ranked.reduce((s, [, v]) => s + v, 0) || 1;
-  const nameOf = (id: Ref) => (isMe(g, id) ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
+  const nameOf = (id: Ref) => {
+    const pa = actorOf(g, id);
+    return pa ? charOf(g, pa).name : g.sim.byId(id)?.name ?? 'a stranger';
+  };
   g.say('', `${def.name} has fallen in ${zone}!`, 'event', WB_COLOR);
   if (ranked.length) g.say('', `Top damage on ${def.name}: ${ranked.slice(0, 3).map(([id, v]) => `${nameOf(id)} (${Math.round((v / total) * 100)}%)`).join(', ')}`, 'event', '#ffd28a');
   g.sim.guilds.onWorldBoss(def.name, ranked);
@@ -378,23 +387,31 @@ export function onWorldBossDeath(g: Game, m: Monster, _killer: Ref) {
   const k: BossKillInfo = { def, level: m.level, xp: m.xp, gold: m.gold };
   contributors.forEach(([id, v], i) => {
     const share = v / total;
-    if (isMe(g, id)) {
-      g.rewardPlayerKill(m, 0.5);
-      g.p.stats.worldBosses = (g.p.stats.worldBosses ?? 0) + 1;
-      // guaranteed Rare-or-better spoil, plus extra heartstones for the top three
-      let it = randomDrop(g.r, m.level + 2, g.stats.magicFind, 2.5);
-      if (it.rarity < 2) it = makeItem(g.r, it.base, it.tier, it.ilvl, 2);
-      g.dropLoot(m.x + g.r.range(-0.8, 0.8), m.y + g.r.range(-0.8, 0.8), { kind: 'item', item: it }, 0);
-      if (i < 3) g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: WB_TROPHY, qty: 1 }, 0);
-      g.say('', `You earned a share of ${def.name}'s spoils (${Math.round(share * 100)}% of the damage).`, 'loot', WB_COLOR);
-      g.toast(`${def.name} defeated! Spoils dropped.`, WB_COLOR);
-      g.act('boss', def.id, 1, i < 3 ? 'top' : undefined);
+    const pa = actorOf(g, id);
+    if (pa) {
+      g.withActor(pa, () => {
+        g.rewardPlayerKill(m, 0.5);
+        g.p.stats.worldBosses = (g.p.stats.worldBosses ?? 0) + 1;
+        // guaranteed Rare-or-better spoil, plus extra heartstones for the top three
+        let it = randomDrop(g.r, m.level + 2, g.stats.magicFind, 2.5);
+        if (it.rarity < 2) it = makeItem(g.r, it.base, it.tier, it.ilvl, 2);
+        g.dropLoot(m.x + g.r.range(-0.8, 0.8), m.y + g.r.range(-0.8, 0.8), { kind: 'item', item: it }, 0);
+        if (i < 3) g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: WB_TROPHY, qty: 1 }, 0);
+        g.say('', `You earned a share of ${def.name}'s spoils (${Math.round(share * 100)}% of the damage).`, 'loot', WB_COLOR);
+        g.toast(`${def.name} defeated! Spoils dropped.`, WB_COLOR);
+        g.act('boss', def.id, 1, i < 3 ? 'top' : undefined);
+      });
+    } else if (isPlayerRef(id)) {
+      // a player who left before the kill: nothing to pay
     } else {
       const a = g.sim.byId(id);
       if (a) rewardAgent(g, a, k, share, i < 3);
     }
   });
-  if (ranked.length && !contributors.some(([id]) => isMe(g, id)) && m.contrib.has(refOf(g))) g.say('', `You did not deal enough damage to ${def.name} to earn a share of the spoils.`, 'system');
+  for (const [id] of ranked) {
+    const pa = actorOf(g, id);
+    if (pa && !contributors.some(([c]) => c === id)) g.withActor(pa, () => g.say('', `You did not deal enough damage to ${def.name} to earn a share of the spoils.`, 'system'));
+  }
   recordKill(g, def, ranked.slice(0, 3).map(([id]) => nameOf(id)), contributors.length, false);
   // contributors talk about it (real event)
   const talkers = contributors.map(([id]) => (isPlayerRef(id) ? null : g.sim.byId(id))).filter((a): a is AgentState => !!a && a.online);
