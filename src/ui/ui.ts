@@ -13,7 +13,7 @@ import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
 import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
-import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
+import { PLAYER_RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { XpRate, hudSkill, skillPctLabel, skillXpLine, togglePin, xpRateLine } from './skillrow';
 import { plural, urgentSummary } from './text';
@@ -1273,7 +1273,7 @@ export class UI {
 
   private renderCrafting(st: StationId) {
     const g = this.g;
-    const list = RECIPES.filter((r) => r.station === st);
+    const list = PLAYER_RECIPES.filter((r) => r.station === st);
     const skill = list[0].skill;
     const lvl = g.level(skill);
     const busy = g.action?.type === 'craft' ? g.action : null;

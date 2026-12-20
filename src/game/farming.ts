@@ -80,6 +80,7 @@ export function plant(g: Game, i: number, seedId: string, nowMs = Date.now()): b
   const c = CROP_BY_SEED[seedId];
   if (!c) return false;
   if (!nearField(g)) return (g.toast('Stand at the Tilled Field.', '#ff8080'), false);
+  if (c.shade) return (g.toast(`${c.name} shrinks from the open sky: it needs a shaded bed at the croft.`, '#ff8080'), false);
   if (i < 0 || i >= plotsUnlocked(g.p.xp.cultivation ?? 0)) return (g.toast('That plot is not yours yet.', '#ff8080'), false);
   const plots = (g.p.plots ??= []);
   if (plots[i]) return false;

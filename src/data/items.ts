@@ -227,7 +227,23 @@ export const MATERIALS: MaterialDef[] = [
   { id: 'cur_rimeegg', name: 'Rime Egg', icon: '🥚', tier: 4, baseValue: 170, color: '#e8f4ff', desc: 'A rimeowl egg turned wholly to frost and never hatched. Hold it to the light and a feathered shadow stirs inside.' },
 ];
 
-export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
+/**
+ * ML3 Undercroft cuttings: the cuttings deep Hollow Stair wardens let fall, the crops a shaded croft bed grows from them
+ * and what the Alembic and the Hearth make of those. Player-side goods for now: they resolve through MAT (bags, vault,
+ * tooltips, recipes) but stay out of MATERIALS, the list the simulated realm's beliefs, rolls and order book range
+ * over, so adding them leaves every realm's sim as it was. When adventurers learn to delve for and trade them (a
+ * roadmap follow-up), move these rows into MATERIALS (that moves the simhash on purpose).
+ */
+export const UNDERCROFT_MATS: MaterialDef[] = [
+  { id: 'seed_undercap', name: 'Undercap Spore Cutting', icon: '🍄', tier: 3, baseValue: 60, color: '#b8a0d8', desc: 'A wedge of pale gill and the dark that came up with it. Needs a shaded bed at the croft and Cultivation 25.' },
+  { id: 'seed_gloomroot', name: 'Gloomroot Cutting', icon: '🌱', tier: 4, baseValue: 110, color: '#5a7a9a', desc: 'A knuckle of root that shrinks from the sun. Needs a shaded bed at the croft and Cultivation 40.' },
+  { id: 'crop_undercap', name: 'Undercap', icon: '🍄', tier: 3, baseValue: 48, color: '#c8b0e8', desc: 'A violet mushroom that glows faintly when it is cut. Alchemists steep it for those going back down.' },
+  { id: 'crop_gloomroot', name: 'Gloomroot', icon: '🥔', tier: 4, baseValue: 82, color: '#4a6a8a', desc: 'A blue-black tuber that gives off a little light of its own. It keeps a stew warm for a whole floor.' },
+  { id: 'pot_undercap', name: 'Undercroft Tonic', icon: '⚗', tier: 4, baseValue: 230, buff: { stat: 'ward', value: 16, dur: 900 }, color: '#b090e0', desc: 'Undercap steeped with rimebell until it glows in the flask. For a quarter hour, the dark seems to flinch first.' },
+  { id: 'food_lanternstew', name: 'Lantern Stew', icon: '🍲', tier: 4, baseValue: 300, heal: 620, color: '#6a9ac8', desc: 'Gloomroot and glowfin in one pot: it lights the bowl from inside. Restores a great deal of health.' },
+];
+
+export const MAT: Record<string, MaterialDef> = Object.fromEntries([...MATERIALS, ...UNDERCROFT_MATS].map((m) => [m.id, m]));
 
 /** A timed boon that is not drunk from the bags (it rides in PlayerState.tonics like a tonic; see game/ruins.ts). */
 export interface BoonDef {

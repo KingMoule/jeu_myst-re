@@ -79,7 +79,7 @@ import {
   type WallPiece,
 } from '../data/homestead';
 import { CURIO_IDS, SHELF_SLOTS } from '../data/lore';
-import { CROP, CROP_BY_SEED, CROPS, type CropDef } from '../data/crops';
+import { CROP, CROP_BY_SEED, CROPS, SHADE_CROPS, type CropDef } from '../data/crops';
 import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
@@ -1047,7 +1047,11 @@ export function gardenView(g: Game, nowMs = g.wallClock()): BedView[] | null {
 /** Seeds the player could sow in the garden now (in the bags or the storehouse, level allowing). */
 export function gardenSeeds(g: Game): CropDef[] {
   const l = g.level('cultivation');
-  return CROPS.filter((c) => c.level <= l && haveForBuild(g, c.seed) > 0);
+  const shaded = hasUpgrade(g.s.homestead, 'shadecover');
+  const out = CROPS.filter((c) => c.level <= l && haveForBuild(g, c.seed) > 0);
+  // ML3: the deep cuttings join the list once the beds are shaded
+  if (shaded) for (const c of SHADE_CROPS) if (c.level <= l && haveForBuild(g, c.seed) > 0) out.push(c);
+  return out;
 }
 
 /** Sow a seed (from the bags, then the storehouse) in an empty bed. */
@@ -1058,6 +1062,7 @@ export function sowBed(g: Game, i: number, seedId: string, nowMs = g.wallClock()
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
   const beds = (h.garden ??= []);
   if (beds[i]) return false;
+  if (c.shade && !hasUpgrade(h, 'shadecover')) return (g.toast(`${c.name} needs shade: build the Shade Cover over the beds first.`, '#ff8080'), false);
   if (g.level('cultivation') < c.level) return (g.toast(`Requires Cultivation level ${c.level}`, '#ff8080'), false);
   if (haveForBuild(g, seedId) < 1) return (g.toast(`You have no ${MAT[seedId].name}.`, '#ff8080'), false);
   settleHive(h, nowMs);

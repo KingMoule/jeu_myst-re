@@ -3283,3 +3283,11 @@
   Probe (48 h catch-up then 60 live min): 212 want-samples, 111 of them already on the way.
 - Simhash unchanged (full 561797cb..., `--core` a064b48f...): nobody holds such a Need in the hash's 2 live minutes.
 - Files: game/needgather.ts (new), game/sim.ts; tests/needgather.test.ts (6).
+
+## vNEXT — ML3: Undercroft cuttings (gameplay-programmer)
+- Late game, linked loop: feeds L9 (croft garden) and L2 (alchemy/cooking), draws on L5 (the Hollow Stair). Wardens from
+  depth 8 down may drop an undercap spore cutting (gloomroot from 12) on a hashed roll; they grow only under the new
+  Shade Cover croft upgrade (planks + warden splinters) and feed an alembic tonic and a hearth stew.
+- Player-side only: goods and recipes kept out of MATERIALS/RECIPES/CROPS, so `simhash` full and `--core` equal main's
+  pins; no save shape change (an optional upgrade id). Files: data/crops, items, recipes, homestead; game/dungeon,
+  farming, homestead; ui/ui.ts (station list reads PLAYER_RECIPES); tests/ml3_cuttings.test.ts (7).

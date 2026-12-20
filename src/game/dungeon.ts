@@ -7,7 +7,8 @@
  * are persisted.
  */
 import type { GameWorld } from './worldlike';
-import { RNG } from '../core/rng';
+import { RNG, hash2 } from '../core/rng';
+import { cuttingChance, GLOOMROOT_DEPTH } from '../data/crops';
 import { clamp, dist } from '../core/util';
 import { MONSTERS, monsterStats, type MonsterDef } from '../data/monsters';
 import { randomDrop } from './loot';
@@ -633,11 +634,25 @@ export function onDelveKill(g: Game, m: Monster, credited: boolean) {
     if (sp) g.dropLoot(m.x + 0.4, m.y + 0.4, { kind: 'item', item: sp }, 0);
     const mod = run.floor.biome.mod.id;
     g.dropLoot(m.x - 0.4, m.y + 0.3, { kind: 'mat', id: 'warden_shard', qty: wardenShards(run.depth, mod) }, 0);
+    // ML3: a deep warden may let fall a cutting (hashed from the run and the floor: no rng drawn)
+    const cut = cuttingDrop(run.runSeed, run.depth);
+    if (cut) g.dropLoot(m.x + 0.4, m.y - 0.4, { kind: 'mat', id: cut, qty: 1 }, 0);
     if (mod === 'wrathward') {
       const extra = randomDrop(g.r, depthIlvl(run.depth), g.stats.magicFind, depthRarity(run.depth) + 0.5 + modRarity(run.floor.biome));
       g.dropLoot(m.x - 0.4, m.y - 0.4, { kind: 'item', item: extra }, 0);
     }
   }
+}
+
+/**
+ * ML3 Undercroft cuttings: the cutting a credited warden kill at `depth` lets fall in run `runSeed`, or null. A pure
+ * hashed roll (no shared rng stream is drawn, so the realm's streams stay as they were): odds by cuttingChance, a
+ * gloomroot cutting 40% of the time from GLOOMROOT_DEPTH down, an undercap spore cutting otherwise.
+ */
+export function cuttingDrop(runSeed: number, depth: number): string | null {
+  const p = cuttingChance(depth);
+  if (p <= 0 || hash2(runSeed | 0, depth, 0x3c071) >= p) return null;
+  return depth >= GLOOMROOT_DEPTH && hash2(runSeed | 0, depth, 0x91f3) < 0.4 ? 'seed_gloomroot' : 'seed_undercap';
 }
 
 export function openChest(g: Game) {
