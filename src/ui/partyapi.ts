@@ -124,3 +124,37 @@ export class PartyApi {
     return act(this.g, 'partyLead', ref);
   }
 }
+
+// ---- polish-ui1 §1: confirm a new leader or a kick only once the realm shows it (docs/design/polish-ui1.md §1) ----
+// SKELETON: signatures only; the swarm ticket polish-ui1-W1.1 writes the bodies.
+
+export type PendingKind = 'lead' | 'kick';
+
+/** The part of the party view a confirmation reads. */
+export type PendingView = { leader: Ref; members: readonly { ref: Ref }[] } | null;
+
+/**
+ * On the home server a party op answers "sent" at once (ops.ts PARTY_SENT): the frame keeps the confirmation toast
+ * until the mirrored party shows the change. A refusal is toasted by the realm view itself, so a wait that times out
+ * is dropped silently.
+ */
+export class PendingConfirm {
+  constructor(readonly timeoutS = 10) {}
+  /** Starts a wait; a new wait for the same kind and ref replaces the old one. `nowS`: performance.now() / 1000. */
+  expect(kind: PendingKind, ref: Ref, text: string, nowS: number): void {
+    void kind;
+    void ref;
+    void text;
+    void nowS;
+  }
+  /** The texts of the waits the view now confirms (each returned once, then dropped); drops timed-out waits. */
+  check(view: PendingView, nowS: number): string[] {
+    void view;
+    void nowS;
+    return [];
+  }
+  /** Waits still open. */
+  get size(): number {
+    return 0;
+  }
+}

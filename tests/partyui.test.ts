@@ -91,3 +91,11 @@ describe('party UI adapter (N2)', () => {
     expect(v.members.find((m) => m.leader)!.ref).toBe(a.id);
   });
 });
+
+// polish-ui1 §1 (docs/design/polish-ui1.md): filled by swarm ticket polish-ui1-W1.1
+describe('PendingConfirm (party ops on the home server)', () => {
+  it.todo('lead: confirmed once the view shows the new leader, returned once');
+  it.todo('kick: confirmed once the ref leaves the members, or the party is gone');
+  it.todo('a wait for the same kind and ref replaces the old one');
+  it.todo('drops a wait after timeoutS without returning it');
+});

@@ -30,3 +30,12 @@ describe('skills panel progress labels', () => {
     expect(skillXpLine(lp, fmt)).toContain(`<b>${fmt(lp.need - 10)}</b> to level 3`);
   });
 });
+
+// polish-ui1 §5 (docs/design/polish-ui1.md): filled by swarm ticket polish-ui1-W1.3
+describe('XP per hour (XpRate, xpRateLine)', () => {
+  it.todo('is 0 until 60 s of history, then the gain over the kept span per hour');
+  it.todo('keeps one sample per stepS and drops samples older than windowS');
+  it.todo('starts over after a gap longer than gapS or when the clock goes back');
+  it.todo('is 0 for a skill without gain and when the last sample is stale');
+  it.todo('xpRateLine: empty without a rate, the ETA before the cap, no ETA at the cap');
+});

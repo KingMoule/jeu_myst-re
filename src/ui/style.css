@@ -9,6 +9,7 @@
   --red: #e04848;
   --green: #5dd36a;
   --blue: #5aa8ff;
+  --amber: #e8a86a; /* time pressure: urgent notices, a timer running out (between dim and red) */
   /* type scale: every UI text size comes from here (classes .fs-xs ... .fs-lg for markup built in TS) */
   --fs-2xs: 10px; /* badges drawn over icons only: stack counts, item levels, key hints */
   --fs-xs: 11px; /* fine print: hints, captions, timestamps */
@@ -68,6 +69,7 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 .gold { color: var(--gold); }
 .good { color: var(--green); }
 .bad { color: var(--red); }
+.warn { color: var(--amber); }
 .row { display: flex; gap: var(--sp-3); align-items: center; }
 .spacer { flex: 1; }
 .bar { position: relative; height: 14px; background: #1a0e0e; border: 1px solid #000; border-radius: 3px; overflow: hidden; }
