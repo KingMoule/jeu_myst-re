@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BEHAVIOR_HINTS, MONSTER, MONSTERS, REALM2_MONSTERS } from '../src/data/monsters';
 import { xpForLevel } from '../src/data/skills';
-import { SHELL_EVERY, SHELL_MUL, SHELL_TIME, SNAP_EVERY, SNAP_MUL, SNAP_R, SNAP_WIND, hazardMonsters, holdOff, inSnapRing, shellShut, snapWindup } from '../src/game/behaviors';
+import { LUNGE_FIRST, LUNGE_FIRST_MUL, LUNGE_MUL, LUNGE_R, LUNGE_WIDE_EVERY, LUNGE_WIDE_R, LUNGE_WIND, burrowed, inRipples, lungeWindup, SHELL_EVERY, SHELL_MUL, SHELL_TIME, SNAP_EVERY, SNAP_MUL, SNAP_R, SNAP_WIND, hazardMonsters, holdOff, inSnapRing, shellShut, snapWindup } from '../src/game/behaviors';
 import { Game, type Monster } from '../src/game/game';
 import { realm2Kinds, realm2Level, spawnRealm2 } from '../src/game/regionals';
 import { newGame } from '../src/game/save';
@@ -31,7 +31,7 @@ function wildSpot(g: Game, hw = 6, hh = 4): [number, number] {
   throw new Error('no open spot');
 }
 
-function setup(dx = 1) {
+function setup(dx = 1, id = SNAP) {
   const g = new Game(newGame('T', SEED), SEED);
   g.monsters = [];
   g.invuln = 0;
@@ -42,7 +42,7 @@ function setup(dx = 1) {
   g.p.hp = 1e9;
   g.p.xp.combat = xpForLevel(60);
   g.quietGround = () => false;
-  const m = spawnRealm2(g, SNAP, x, y);
+  const m = spawnRealm2(g, id, x, y);
   m.target = 'player';
   m.hp = m.maxHp = 1e7;
   const log: { m: Monster; dmg: number; at: number }[] = [];
@@ -91,7 +91,8 @@ describe('Realm 2.0, land B: the Reedback Snapper (data)', () => {
     expect(realm2Level(d)).toBe(8);
     expect(MONSTERS.some((m) => m.id === SNAP)).toBe(false);
     // appended: earlier Realm 2.0 ids keep their places (chunk records index this list)
-    expect(REALM2_MONSTERS[REALM2_MONSTERS.length - 1].id).toBe(SNAP);
+    const ids = REALM2_MONSTERS.map((x) => x.id);
+    expect(ids.slice(-2)).toEqual([SNAP, 'gristlejaw']);
     for (const dr of d.drops) expect(dr.chance).toBeGreaterThan(0);
   });
 });
@@ -186,5 +187,76 @@ describe('Realm 2.0: the Reedback Snapper shuts its shell (Shell-up)', () => {
     const solo = new Game(newGame('T', SEED), SEED);
     for (let k = 0; k < 200; k++) solo.update?.(0.05);
     expect(solo.monsters.some((x) => x.def.id === SNAP)).toBe(false);
+  });
+});
+
+const PIKE = 'gristlejaw';
+
+describe('Realm 2.0: Gristlejaw, the delta pike (Bank Lunge)', () => {
+  it('spawns as land B\'s regional elite: named, at band top +2', () => {
+    const d = MONSTER[PIKE];
+    expect(d.region).toBe('B');
+    expect(d.regional?.title).toBe('Gristlejaw');
+    expect(d.behavior).toBe('lunge');
+    expect(realm2Level(d)).toBe(14);
+    expect(MONSTERS.some((m) => m.id === PIKE)).toBe(false);
+    const { m } = setup(1, PIKE);
+    expect(m.name).toBe('Gristlejaw');
+    expect(m.elite?.mods).toEqual([]);
+  });
+
+  it('sinks while ripples ring its quarry\'s spot (unseen, unstruck), then bursts up there: a gentler first lunge', () => {
+    const { g, m, log } = setup(3, PIKE);
+    const [px, py] = [g.p.x, g.p.y];
+    tick(g, LUNGE_FIRST + 0.05);
+    expect(m.lungeOff).toBeDefined();
+    expect(burrowed(m)).toBe(true);
+    expect([m.lungeX, m.lungeY]).toEqual([px, py]);
+    expect(inRipples(g, px, py)).toBe(true);
+    expect(hazardMonsters(g)).toContain(m);
+    const hp = m.hp;
+    g.hitMonster(m, 1000, 'player');
+    expect(m.hp).toBe(hp);
+    tick(g, LUNGE_WIND - 0.3);
+    expect(lungeWindup(g.now, m)).toBeGreaterThan(0.6);
+    expect(log.length).toBe(0);
+    tick(g, 0.4);
+    expect(log.length).toBe(1);
+    expect(log[0].dmg).toBeCloseTo(m.dmg * LUNGE_FIRST_MUL, 5);
+    expect(burrowed(m)).toBe(false);
+    expect(Math.hypot(m.x - px, m.y - py)).toBeLessThan(0.01);
+  });
+
+  it('the safe answer: out of the ripples when they break, the lunge finds nothing', () => {
+    const { g, m, log } = setup(3, PIKE);
+    tick(g, LUNGE_FIRST + 0.05);
+    g.p.x = m.lungeX! + LUNGE_R + 0.4;
+    expect(inRipples(g, g.p.x, g.p.y)).toBe(false);
+    tick(g, LUNGE_WIND);
+    expect(log.length).toBe(0);
+  });
+
+  it('later lunges hit harder; every third of a fight rings wide (step further)', () => {
+    const { g, m, log, x, y } = setup(3, PIKE);
+    const seen: { wide: boolean; dmg: number }[] = [];
+    for (let n = 0; n < LUNGE_WIDE_EVERY; n++) {
+      // wait for the next dive, then stand just outside the narrow rim
+      for (let k = 0; k < 600 && m.lungeOff === undefined; k++) tick(g, 0.02);
+      expect(m.lungeOff).toBeDefined();
+      const wide = !!m.lungeWide;
+      g.p.x = m.lungeX! + LUNGE_R + 0.3;
+      g.p.y = m.lungeY!;
+      const before = log.length;
+      tick(g, LUNGE_WIND + 0.05);
+      seen.push({ wide, dmg: log.length > before ? log[log.length - 1].dmg : 0 });
+      // back by its home (a lunge carries it along: never past its leash)
+      g.p.x = x + 3;
+      g.p.y = y;
+    }
+    expect(seen.map((x) => x.wide)).toEqual([false, false, true]);
+    expect(seen[0].dmg).toBe(0);
+    expect(seen[1].dmg).toBe(0);
+    expect(seen[2].dmg).toBeCloseTo(m.dmg * LUNGE_MUL, 5);
+    expect(LUNGE_WIDE_R).toBeGreaterThan(LUNGE_R + 0.3);
   });
 });

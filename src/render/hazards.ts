@@ -13,6 +13,8 @@
  * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
  */
 import {
+  lungeRadius,
+  lungeWindup,
   SHELL_TIME,
   SNAP_R,
   shellShut,
@@ -453,6 +455,8 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
     }
     // land B: a shut shell's glint ring (its time left), and a snapping shell's ring
     if (shellShut(now, m) && host.inView(m.x, m.y)) drawShell(ctx, s, t, m, shellLeft(now, m), snapWindup(now, m), host);
+    // land B: a lunger's ripples round the spot it will burst at
+    if (m.lungeOff !== undefined && now < m.lungeOff && host.inView(m.lungeX!, m.lungeY!)) drawRipples(ctx, s, t, m, lungeWindup(now, m), host);
   }
   ctx.restore();
 }
@@ -1066,6 +1070,41 @@ function drawArc(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster
   ctx.beginPath();
   ctx.ellipse(sx, sy, rx * 1.08, ry * 1.08, 0, a0, a1);
   ctx.stroke();
+}
+
+/**
+ * A lunger's ripples (land B): rings rolling in toward the spot it will burst at, inside a rim of lungeRadius that
+ * fills from the middle out as it rises (a wide one rimmed twice). Step outside the rim.
+ */
+function drawRipples(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, fill: number, host: GroundHost) {
+  const R = lungeRadius(m);
+  const [sx, sy] = host.toScreen(m.lungeX!, m.lungeY!);
+  const rx = R * s;
+  const ry = host.ry(m.lungeX!, m.lungeY!, sy, R);
+  const pulse = markPulse(t, fill);
+  ctx.fillStyle = rgba(MARK_FILL, 0.18 + 0.2 * fill);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx * fill, ry * fill, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(MARK_RIM, 0.6 + 0.3 * pulse);
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  if (m.lungeWide) {
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx * 1.08, ry * 1.08, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // ripples rolling in
+  ctx.strokeStyle = rgba('#d8f0f4', 0.55);
+  ctx.lineWidth = Math.max(1.5, s * 0.05);
+  for (let k = 0; k < 3; k++) {
+    const u = 1 - ((t * 0.9 + k / 3) % 1);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx * u, ry * u, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }
 
 /**

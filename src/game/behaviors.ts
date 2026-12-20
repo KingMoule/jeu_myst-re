@@ -392,6 +392,20 @@ export const SNAP_R = 1.9;
 /** The snap's ring fills over the shell's last SNAP_WIND seconds (it shows faint from the shutting). */
 export const SNAP_WIND = 1;
 export const SNAP_MUL = 1.5;
+/**
+ * Land B: lunge. LUNGE_FIRST into a fight and every LUNGE_CD after, it sinks (unseen, unstruck) while ripples ring its
+ * quarry's spot for LUNGE_WIND, then bursts up there, striking everyone within lungeRadius once: the first lunge of a
+ * fight LUNGE_FIRST_MUL of a blow, the rest LUNGE_MUL; every LUNGE_WIDE_EVERY-th rings LUNGE_WIDE_R wide.
+ */
+export const LUNGE_FIRST = 2;
+export const LUNGE_CD = 6;
+export const LUNGE_WIND = 1.5;
+export const LUNGE_R = 1.4;
+export const LUNGE_WIDE_EVERY = 3;
+export const LUNGE_WIDE_R = 2.3;
+export const LUNGE_FIRST_MUL = 1.1;
+export const LUNGE_MUL = 1.5;
+export const lungeRadius = (m: Monster) => (m.lungeWide ? LUNGE_WIDE_R : LUNGE_R);
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
 const LEASH = 13;
 
@@ -614,6 +628,7 @@ export function behaviorTick(g: Game, m: Monster, dt: number): boolean {
   if (b === 'sweep') return sweepTick(g, m);
   if (b === 'thorns') return thornTick(g, m);
   if (b === 'shellup') return shellTick(g, m);
+  if (b === 'lunge') return lungeTick(g, m);
   if (b === 'drag') return dragTick(g, m, dt);
   if (b === 'smoke') return smokeTick(g, m);
   if (b === 'split') return splitTick(g, m);
@@ -686,7 +701,7 @@ function markHazard(g: Game, m: Monster) {
 
 const hasHazard = (m: Monster) =>
   !m.dead &&
-  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined || m.sweep !== undefined || m.thornOff !== undefined || m.thornUntil !== undefined || m.shellUntil !== undefined);
+  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined || m.sweep !== undefined || m.thornOff !== undefined || m.thornUntil !== undefined || m.shellUntil !== undefined || m.lungeOff !== undefined);
 
 /**
  * The monsters of the current world with a leap or swoop mark, a boulder lane, embers, a web (or one on its way), a
@@ -2458,6 +2473,70 @@ function shellSnap(g: Game, m: Monster) {
   if (struck && m.elite) eliteOnHit(m, dmg);
 }
 
+// ---- lunge (land B)
+/** How far through its rippling a lunger is (0 .. 1 as it bursts), or -1 when it is not under. */
+export function lungeWindup(now: number, m: Monster): number {
+  if (m.lungeOff === undefined || now >= m.lungeOff) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.lungeOff - now) / LUNGE_WIND));
+}
+
+/** Is (x, y) within the ripples of a lunger about to burst? */
+export function inRipples(g: Game, x: number, y: number, pad = 0): boolean {
+  for (const m of hazardMonsters(g)) if (m.lungeOff !== undefined && dist(x, y, m.lungeX!, m.lungeY!) <= lungeRadius(m) + pad) return true;
+  return false;
+}
+
+function lungeTick(g: Game, m: Monster): boolean {
+  const now = g.now;
+  if (!m.target) {
+    if (m.lungeOff !== undefined) m.burrowUntil = undefined;
+    m.lungeAt = m.lungeOff = m.lungeX = m.lungeY = m.lunges = m.lungeWide = undefined;
+    return false;
+  }
+  if (m.lungeOff !== undefined) {
+    if (now < m.lungeOff) return true; // under: it holds, unseen, unstruck
+    lungeBurst(g, m);
+    return false;
+  }
+  if (m.lungeAt === undefined) {
+    m.lungeAt = now + LUNGE_FIRST;
+    return false;
+  }
+  const t = g.posOf(m.target);
+  if (now < m.lungeAt || !t || g.world.safeAt(m.x, m.y) || g.world.safeAt(t.x, t.y) || dist(m.x, m.y, t.x, t.y) > LEASH) return false;
+  m.lunges = (m.lunges ?? 0) + 1;
+  m.lungeWide = m.lunges % LUNGE_WIDE_EVERY === 0 || undefined;
+  m.lungeOff = now + LUNGE_WIND;
+  m.lungeX = t.x;
+  m.lungeY = t.y;
+  m.burrowUntil = m.lungeOff + 1; // out of sight (a stirring in the water) until it bursts
+  markHazard(g, m);
+  g.float(m.x, m.y - 1.1 * m.size, m.lungeWide ? 'sinks deep, the water heaves…' : 'sinks…', '#bfe0e8', false, true);
+  return true;
+}
+
+/** It bursts up at the ringed spot: everyone within its ripples is struck once. */
+function lungeBurst(g: Game, m: Monster) {
+  const [x, y] = [m.lungeX!, m.lungeY!];
+  const dmg = m.dmg * ((m.lunges ?? 1) === 1 ? LUNGE_FIRST_MUL : LUNGE_MUL);
+  const R = lungeRadius(m);
+  m.burrowUntil = undefined;
+  if (g.world.walkable(x, y)) {
+    m.x = x;
+    m.y = y;
+  }
+  g.addFx('slam', x, y, String(R / 2));
+  let struck = false;
+  for (const ref of victims(g, (vx, vy) => dist(vx, vy, x, y) <= R && !g.world.safeAt(vx, vy))) {
+    floatOnPlayer(g, ref, 'Lunge!', '#bfe0e8');
+    g.monsterStrike(m, ref, dmg, true);
+    struck = true;
+  }
+  if (struck && m.elite) eliteOnHit(m, dmg);
+  m.lungeOff = m.lungeX = m.lungeY = m.lungeWide = undefined;
+  m.lungeAt = g.now + LUNGE_CD;
+}
+
 // ---- holding off (the player's auto-attack and adventurers)
 /**
  * Should a fighter at (x, y), out of reach of `m`, hold its ground rather than close in? While a siltcoil churns (its
@@ -2608,6 +2687,11 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
     const TR = (m.thornBurst ? THORN_BURST_R : THORN_REACH) + 0.2;
     if (m.thornUntil !== undefined && now < m.thornUntil && dist(who.x, who.y, m.x, m.y) < TR && noticed(who.id, m.id, m.thornUntil, wits)) {
       push(m.x, m.y, TR);
+      near = m;
+    }
+    // land B: out of a lunger's ripples
+    if (m.lungeOff !== undefined && now < m.lungeOff && dist(who.x, who.y, m.lungeX!, m.lungeY!) < lungeRadius(m) + 0.2 && noticed(who.id, m.id, m.lungeOff, wits)) {
+      push(m.lungeX!, m.lungeY!, lungeRadius(m) + 0.2);
       near = m;
     }
     // land B: out of a snapping shell's ring

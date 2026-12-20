@@ -239,6 +239,16 @@ export interface Monster {
   shellUntil?: number;
   shellShuts?: number;
   shellSnap?: boolean;
+  /**
+   * Realm 2.0, land B (runtime only, behaviors.ts): a lunger's next dive, when it bursts up, the spot it bursts at
+   * (ringed by ripples), how many lunges this fight, and whether this one rings wide.
+   */
+  lungeAt?: number;
+  lungeOff?: number;
+  lungeX?: number;
+  lungeY?: number;
+  lunges?: number;
+  lungeWide?: boolean;
 }
 
 /**

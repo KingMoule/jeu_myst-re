@@ -30,9 +30,10 @@ export type MonsterShape = 'slime' | 'beast' | 'humanoid' | 'imp' | 'golem' | 'w
  * `thorns` ones bristle (a flash), then for a while every close blow on them pricks the striker back: step off and
  * wait it out, or strike from afar. Land B: `shellup` ones shut their shell after every few blows (a glint): blows
  * glance off it and it does not bite while shut; every third shutting of a fight it opens with a snap at everyone
- * close (a ring fills round it first: step out).
+ * close (a ring fills round it first: step out); `lunge` ones sink out of sight while ripples ring their quarry's spot,
+ * then burst up through it: be out of the ripples when they break (every third, a wider ring).
  */
-export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge' | 'sweep' | 'thorns' | 'shellup';
+export type MonsterBehavior = 'pack' | 'skittish' | 'ambush' | 'shield' | 'mend' | 'burrow' | 'leap' | 'scorch' | 'hurl' | 'swoop' | 'web' | 'root' | 'drag' | 'smoke' | 'split' | 'charge' | 'rally' | 'volley' | 'surge' | 'sweep' | 'thorns' | 'shellup' | 'lunge';
 
 export interface MonsterDef {
   id: string;
@@ -155,6 +156,8 @@ export const REALM2_MONSTERS: MonsterDef[] = [
   { id: 'hackthorn', name: 'Briar Bear', shape: 'bear', color: '#4a3424', accent: '#9bc25a', zone: 2, levelOffset: 15, hpMul: 3.8, dmgMul: 1.3, speed: 2.2, aggro: 6, behavior: 'thorns', realm: 'realm2', region: 'E', band: [30, 30], regional: { title: 'Hackthorn' }, drops: [{ id: 'hide', chance: 0.8, min: 2, max: 4 }, { id: 'essence', chance: 0.4, min: 1, max: 2 }], size: 1.5 },
   // Land B, the Sallowmere Levels (band 1-12, fen and delta): its signature snapper of the reed banks
   { id: 'reedback_snapper', name: 'Reedback Snapper', shape: 'shell', color: '#5f6b3a', accent: '#c9d27a', zone: 1, levelOffset: 5, hpMul: 1.2, dmgMul: 1.05, speed: 1.6, aggro: 4, behavior: 'shellup', realm: 'realm2', region: 'B', band: [4, 12], drops: [{ id: 'fish_minnow', chance: 0.4, min: 1, max: 2 }, { id: 'hide', chance: 0.45, min: 1, max: 1 }], size: 1.05 },
+  // and the old delta pike of its channels
+  { id: 'gristlejaw', name: 'Delta Pike', shape: 'serpent', color: '#5d7468', accent: '#e8e0b0', zone: 1, levelOffset: 13, hpMul: 3.6, dmgMul: 1.25, speed: 2.4, aggro: 6, behavior: 'lunge', realm: 'realm2', region: 'B', band: [14, 14], regional: { title: 'Gristlejaw' }, drops: [{ id: 'fish_trout', chance: 0.6, min: 1, max: 3 }, { id: 'hide', chance: 0.5, min: 1, max: 2 }], size: 1.4 },
 ];
 
 export const MONSTER: Record<string, MonsterDef> = Object.fromEntries([...MONSTERS, ...REALM2_MONSTERS].map((m) => [m.id, m]));
@@ -222,6 +225,7 @@ export const BEHAVIOR_HINTS: Record<MonsterBehavior, string> = {
   surge: 'Drums up a sweeping wave: shelter in the dry lee behind it',
   sweep: 'Lowers its antlers and sweeps the ground in front, sometimes rearing to sweep wide: stand behind it',
   thorns: 'Bristles with thorns that prick close blows back: step off until they fall, well off when its ring swells',
+  lunge: 'Sinks out of sight while ripples ring your spot, then bursts up there: step out before they break',
   shellup: 'Shuts its shell after every third blow, and blows glance off: wait it out, and step clear when its snap ring fills',
 };
 export const HALF_HINT = 'Half of a whole: melts away if left alone';
