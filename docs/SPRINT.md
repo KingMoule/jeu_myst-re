@@ -78,3 +78,10 @@ Goals (owner priority → role):
   CI's full suite (economy, outpost2_haulers, qa-recent2, qa20; see the roadmap's Q7 line). PR #366 closed unmerged.
   Lesson: builders' local full-suite runs time out (15 min); stack a feature PR alone first so CI tells which change broke.
 
+- 05:34 session (10:34 UTC, 2026-12-20): v0.199.1 (QA: Q10 hunt on v0.195-v0.199, 9 scenarios, two damaged-save
+  defects fixed), v0.199.2 (polish UI: a skill pinned to the health frame), v0.200.0 (Q7/S3/Q8 follow-ups: the newest
+  notice held for a return, shared bounty pay, `questRealm` repaired in `migrate`; QA gate FAIL -> three fixes -> in).
+  A Perf 4e builder handed back: no behaviour-neutral cut of 5%+ (its profile is on the roadmap's Perf 4e line). No
+  content item this hour (CI time): the next session takes one first. Lessons: `release.mjs land` cannot open or merge
+  PRs from the cloud (`gh pr` is GraphQL, refused): use `gh api repos/.../pulls` (REST) by hand, or port the script's
+  `gh pr` calls to REST; two lanes touching the same module (questboard.ts) are best stacked before their PRs open.
