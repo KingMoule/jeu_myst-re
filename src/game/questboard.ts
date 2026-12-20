@@ -372,6 +372,8 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pa
   const line = claimer ? fill(g.sim.r.pick(BOUNTY_CLAIM_LINES), { mob: m.name, kind: m.def.name.toLowerCase(), zone }) : undefined;
   logClaim(g, { band: mark.band, slot: mark.slot, by, at: Math.round(g.now), shared: sharers.map(nameOf).filter((x) => x), ...(line ? { line } : {}), ...(paid ? { paid } : {}) });
   g.say('', fill(BOUNTY_EVENT, { who: isMe(g, killer) ? 'You' : by, mob: m.name, zone }), 'event', BOUNTY_COLOR);
+  // for the sound layer (audio/questcues.ts): who claimed it (the player, or paid a share) and where it fell
+  g.emit('bounty', isMe(g, killer) || paid > 0, m.x, m.y);
   // the claimer speaks through the chat director (a real kill); a sharer may answer
   if (claimer && line && g.sim.director.claim(claimer)) g.say(claimer.name, line, 'world');
   const other = sharers.map((id) => (isPlayerRef(id) ? null : g.sim.byId(id))).find((a): a is AgentState => !!a && a.online);
