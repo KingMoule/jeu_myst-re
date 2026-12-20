@@ -3,6 +3,7 @@ import { CHARTER_LINES, CHARTER_THEMES, type CharterKind } from '../data/guilds'
 import { MAT, NODE_DEFS } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { levelForXp, SKILL_BY_ID, type SkillId } from '../data/skills';
+import { isMe, isPlayerRef, refOf } from './actor';
 import type { Game } from './game';
 import type { Guild, Guilds } from './guilds';
 import { countMat, removeMat } from './inventory';
@@ -166,7 +167,7 @@ export class Charters {
   post(pg: Guild): GuildCharter {
     const r = this.r;
     const theme = r.int(0, CHARTER_THEMES.length - 1);
-    const rivals = this.G.list.filter((gd) => gd !== pg && gd.members.some((m) => m !== 'player'));
+    const rivals = this.G.list.filter((gd) => gd !== pg && gd.members.some((m) => !isPlayerRef(m)));
     const mine = this.G.totalLevels(pg);
     rivals.sort((a, b) => Math.abs(this.G.totalLevels(a) - mine) - Math.abs(this.G.totalLevels(b) - mine));
     const rival = rivals.length ? rivals[r.int(0, Math.min(1, rivals.length - 1))] : null;
@@ -230,13 +231,13 @@ export class Charters {
     if (st.kind === 'gather' || st.kind === 'deliver') {
       if (skill !== st.skill) return;
       // the player delivers by hand (from their bags); their gathering counts only for a gather step
-      if (st.kind === 'deliver' && ref === 'player') return;
+      if (st.kind === 'deliver' && isPlayerRef(ref)) return;
     } else if (st.kind === 'craft') {
       if (SKILL_BY_ID[skill]?.kind !== 'crafting') return;
     } else {
       if (skill !== 'combat') return;
       let z: number;
-      if (ref === 'player') {
+      if (isMe(this.g, ref)) {
         if (this.g.delve) return;
         z = this.g.world.zoneAt(this.g.p.x, this.g.p.y);
       } else {
@@ -268,7 +269,7 @@ export class Charters {
     if (!(q > 0)) return 0;
     removeMat(this.g.p.inv, d.mat, q);
     this.g.emit('inv');
-    this.add(c, sd, 'player', q);
+    this.add(c, sd, refOf(this.g), q);
     return q;
   }
 
@@ -278,14 +279,14 @@ export class Charters {
     const first = !sd.by[ref];
     sd.have += n;
     sd.by[ref] = (sd.by[ref] ?? 0) + n;
-    if (first && ref !== 'player' && sd === c.sides[0] && this.g.now - this.lastPitch > 90 && this.r.chance(0.4)) {
+    if (first && !isPlayerRef(ref) && sd === c.sides[0] && this.g.now - this.lastPitch > 90 && this.r.chance(0.4)) {
       const a = this.sim.byId(ref);
       if (a?.online) {
         this.lastPitch = this.g.now;
         this.guildSay(gd, a, CHARTER_LINES.pitch, { title: stepTitle(c, sd.step).toLowerCase() });
       }
     }
-    if (ref === 'player' || sd === c.sides[0]) this.g.emit('guild');
+    if (isMe(this.g, ref) || sd === c.sides[0]) this.g.emit('guild');
     if (sd.have >= c.steps[sd.step].need) this.finishStep(c, sd, gd);
   }
 
@@ -300,7 +301,7 @@ export class Charters {
     for (const [ref, v] of hands) {
       const amt = Math.floor(((purse - bankCut) * v) / Math.max(1, total));
       if (!(amt > 0)) continue;
-      if (ref === 'player') {
+      if (isMe(this.g, ref)) {
         mine += amt;
         this.g.p.gold += amt;
         this.g.p.stats.goldEarned += amt;
@@ -346,7 +347,7 @@ export class Charters {
       const firstSeal = !c.winner;
       const race = c.sides.length > 1;
       const seal = Math.round(sealPurse(c) * (firstSeal && race ? 1 + RACE_BONUS : 1));
-      mine += this.pay(gd, seal, mineSide ? { ...by, player: (by.player ?? 0) + (gd.members.includes('player') ? 1 : 0) } : by);
+      mine += this.pay(gd, seal, mineSide ? { ...by, [refOf(this.g)]: (by[refOf(this.g)] ?? 0) + (gd.members.includes(refOf(this.g)) ? 1 : 0) } : by);
       gd.renown += firstSeal && race ? 6 : 4;
       gd.charters = (gd.charters ?? 0) + 1;
       if (firstSeal && race) {
@@ -414,11 +415,11 @@ export class Charters {
     return t;
   }
   private guildSay(gd: Guild, from: AgentState | null, lines: string[], vars: Record<string, string | number>) {
-    if (!from || this.sim.isQuiet || !gd.members.includes('player')) return;
+    if (!from || this.sim.isQuiet || !gd.members.includes(refOf(this.g))) return;
     this.g.say(from.name, this.fill(this.r.pick(lines), { tag: gd.tag, ...vars }), 'guild', gd.color);
   }
   private mate(gd: Guild): AgentState | null {
-    const on = gd.members.filter((m) => m !== 'player').map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a && a.online);
+    const on = gd.members.filter((m) => !isPlayerRef(m)).map((m) => this.sim.byId(m)).filter((a): a is AgentState => !!a && a.online);
     return on.length ? this.r.pick(on) : null;
   }
 }

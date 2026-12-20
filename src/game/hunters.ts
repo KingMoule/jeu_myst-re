@@ -1,6 +1,7 @@
 import { dist } from '../core/util';
 import { HUNTER_LINES, TASK_WHAT } from '../data/hunters';
 import { ZONES } from '../data/monsters';
+import { isMe, refOf } from './actor';
 import { alliesTick } from './allies';
 import { RIVAL, adjustBond, affinity } from './bonds';
 import type { Game, Monster } from './game';
@@ -92,7 +93,7 @@ function attackerNear(g: Game, self: string | null): Monster | null {
   let best: Monster | null = null;
   let bd = ATTACKER_RANGE;
   for (const m of g.monsters) {
-    if (m.dead || m.boss || (m.target !== 'player' && (self === null || m.target !== self))) continue;
+    if (m.dead || m.boss || (!isMe(g, m.target) && (self === null || m.target !== self))) continue;
     const d = dist(p.x, p.y, m.x, m.y);
     if (d < bd) (bd = d), (best = m);
   }
@@ -118,14 +119,14 @@ export function huntersTick(g: Game, dt: number) {
   let bd = RESCUE_RANGE;
   for (const a of g.sim.livePool()) {
     if (!a.online || a.hp <= 0 || !free(g, a)) continue;
-    if (g.sim.combatLevel(a) < mob.level - 3 || affinity(a, 'player') <= RIVAL) continue;
+    if (g.sim.combatLevel(a) < mob.level - 3 || affinity(a, refOf(g)) <= RIVAL) continue;
     const st = g.sim.rt.get(a.id)!.stats;
     if (a.hp < st.maxHp * 0.5) continue;
     const d = dist(a.x, a.y, p.x, p.y);
     if (d < bd) (bd = d), (best = a);
   }
   if (!best) return;
-  const will = (HELP[best.personality] ?? 0.1) + 0.25 + Math.max(0, affinity(best, 'player')) / 100;
+  const will = (HELP[best.personality] ?? 0.1) + 0.25 + Math.max(0, affinity(best, refOf(g))) / 100;
   if (!g.sim.r.chance(Math.min(0.95, will))) {
     rt.nextRescueAt = g.now + RESCUE_RETRY;
     return;
@@ -165,7 +166,7 @@ function keepRescuing(g: Game, rt: HunterRuntime) {
     }
     const art = g.sim.rt.get(id);
     const cur = art?.target;
-    if (art && cur && !cur.dead && (cur.target === 'player' || cur.target === id)) continue;
+    if (art && cur && !cur.dead && (isMe(g, cur.target) || cur.target === id)) continue;
     const next = attackerNear(g, id);
     if (art && next) {
       art.target = next;
@@ -174,7 +175,7 @@ function keepRescuing(g: Game, rt: HunterRuntime) {
     // nobody left attacking the player
     if (r.engaged) {
       rt.saved++;
-      adjustBond(a, 'player', BOND_RESCUE);
+      adjustBond(a, refOf(g), BOND_RESCUE);
       g.sim.recordDeed(a, `Came to ${p.name}'s aid in ${ZONES[g.world.zoneAt(p.x, p.y)]?.name ?? 'the wilds'}.`);
       say(g, a, HUNTER_LINES.saved, { p: p.name }, g.sim.r.range(1, 3));
     }

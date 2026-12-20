@@ -3,6 +3,7 @@ import { dist } from '../core/util';
 import { MAT } from '../data/items';
 import { BARTER_BOUGHT_LINES, BARTER_SOLD_LINES } from '../data/camptales';
 import { STALL_BARTER_BOUGHT_LINES, STALL_BARTER_SOLD_LINES } from '../data/homestead';
+import { refOf } from './actor';
 import { adjustBond, affinity, RIVAL } from './bonds';
 import type { Game } from './game';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
@@ -67,7 +68,7 @@ export function barterCampers(g: Game, c: RoadCamp): AgentState[] {
   for (const id of c.members) {
     const a = g.sim.byId(id);
     if (!a || !a.online || dist(a.x, a.y, c.x, c.y) > 3) continue;
-    if (affinity(a, 'player') <= RIVAL) continue;
+    if (affinity(a, refOf(g)) <= RIVAL) continue;
     out.push(a);
   }
   return out;
@@ -103,7 +104,7 @@ export function barterBook(g: Game, site: number): BarterBook | null {
 function stallBook(g: Game): BarterBook | null {
   const s = stallStand(g);
   if (!s || g.delve || dist(g.p.x, g.p.y, s[0] + 0.5, s[1] + 0.5) > BARTER_RANGE) return null;
-  const who = stallBarterers(g).filter((a) => affinity(a, 'player') > RIVAL);
+  const who = stallBarterers(g).filter((a) => affinity(a, refOf(g)) > RIVAL);
   if (!who.length) return null;
   return { camp: null, place: 'the gate stall', x: s[0] + 0.5, y: s[1] + 0.5, bartered: croftWalkRuntime(g).bartered, ...barterOffers(g, who) };
 }
@@ -145,7 +146,7 @@ export type BarterResult = 'ok' | 'gone' | 'gold' | 'room' | 'stock';
 function afterTrade(g: Game, book: BarterBook, a: AgentState, mat: string, q: number, total: number, sold: boolean) {
   const first = !book.bartered.has(a.id);
   book.bartered.add(a.id);
-  if (first) adjustBond(a, 'player', BOND_BARTER);
+  if (first) adjustBond(a, refOf(g), BOND_BARTER);
   g.emit('gold');
   g.emit('inv');
   if (first && !g.sim.isQuiet) {
@@ -175,7 +176,7 @@ export function barterBuy(g: Game, site: number, agentId: string, mat: string, q
   addMat(g.p.inv, mat, q);
   g.p.gold -= total;
   a.gold += total;
-  g.sim.onTrade(mat, o.unit, q, 'player', a.id);
+  g.sim.onTrade(mat, o.unit, q, refOf(g), a.id);
   afterTrade(g, book, a, mat, q, total, true);
   g.act('buy', mat, q, 'barter');
   return 'ok';
@@ -196,7 +197,7 @@ export function barterSell(g: Game, site: number, agentId: string, mat: string, 
   a.gold -= total;
   g.p.gold += total;
   g.p.stats.goldEarned += total;
-  g.sim.onTrade(mat, o.unit, q, a.id, 'player');
+  g.sim.onTrade(mat, o.unit, q, a.id, refOf(g));
   afterTrade(g, book, a, mat, q, total, false);
   g.act('sell', mat, q, 'barter');
   return 'ok';

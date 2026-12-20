@@ -23,11 +23,8 @@ const tileNear = (g: Game, x: number, y: number, ux: number, uy: number, r: numb
   }
   throw new Error('no walkable tile');
 };
-/** One tick: the realm and the acting actor (Game.update), then `b`'s movement and actions (S3.1b makes this phased). */
-const step = (g: Game, b: Actor, dt = 0.1) => {
-  g.update(dt);
-  g.withActor(b, () => (g as unknown as { updatePlayer(dt: number): void }).updatePlayer(dt));
-};
+/** One tick: since S3.1b `Game.update` ticks every actor (its per-actor phases), `b` included. */
+const step = (g: Game, _b: Actor, dt = 0.1) => g.update(dt);
 
 describe('S3.1a actor kernel', () => {
   it('solo: one actor, the save player, always acting, its world state the GameState', () => {

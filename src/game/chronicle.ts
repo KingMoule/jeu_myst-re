@@ -2,6 +2,7 @@ import { riddleStory } from './notices';
 import { RNG } from '../core/rng';
 import { fmtGold } from '../core/util';
 import { MAT, MATERIALS } from '../data/items';
+import { isMe, isPlayerRef } from './actor';
 import type { Game } from './game';
 import type { GameState } from './state';
 import { ensureHistory, matName, moneySupply, priceAt } from './history';
@@ -102,7 +103,8 @@ function baseline(s: GameState): Baseline {
   };
 }
 
-const nameOf = (g: Game, id: string) => (id === 'player' ? g.p.name : g.sim.byId(id)?.name ?? 'a departed stranger');
+// S3.1b sweep, worked examples: R2 here (the branch reads the player: the acting one), R3 in the bouts below
+const nameOf = (g: Game, id: string) => (isMe(g, id) ? g.p.name : g.sim.byId(id)?.name ?? 'a departed stranger');
 
 /** Called for every order-book trade (live and offline). */
 export function noteTrade(g: Game, mat: string, p: number, q: number, buyer: string, seller: string) {
@@ -247,7 +249,7 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
   // --- grudges settled (challenge records written by ties.ts; each told by its winner, or once for a draw)
   const bouts: { name: string; foe: string; kind: string; wager: number }[] = [];
   for (const a of s.agents)
-    for (const d of a.duels ?? []) if (d.t >= b.t && d.res > 0 && d.vs !== 'player') bouts.push({ name: a.name, foe: d.name, kind: d.kind, wager: d.wager });
+    for (const d of a.duels ?? []) if (d.t >= b.t && d.res > 0 && !isPlayerRef(d.vs)) bouts.push({ name: a.name, foe: d.name, kind: d.kind, wager: d.wager });
   if (bouts.length) {
     bouts.sort((x, y) => y.wager - x.wager);
     const top = bouts[0];

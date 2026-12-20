@@ -13,6 +13,7 @@ import { adjustBond, affinity, FRIEND, RIVAL } from './bonds';
 import { sidestep } from './behaviors';
 import { depthLevel, delveEntrance, DELVE_NAME, type DelveRun } from './dungeon';
 import type { Game, Monster, Ref } from './game';
+import { isMe, isPlayerRef, refOf, type Actor } from './actor';
 import type { AgentState } from './state';
 
 /** At most this many companions (the player makes a party of three). */
@@ -52,10 +53,10 @@ export interface InviteAnswer {
   why: InviteWhy;
 }
 
-const invited = new WeakMap<Game, string[]>();
-const asked = new WeakMap<Game, Map<string, number>>();
+const invited = new WeakMap<Actor, string[]>();
+const asked = new WeakMap<Actor, Map<string, number>>();
 /** The player's footsteps on the current floor (companions walk them). */
-const trail = new WeakMap<Game, { x: number; y: number }[]>();
+const trail = new WeakMap<Actor, { x: number; y: number }[]>();
 
 const FIGHTERS = new Set(['grinder', 'hunter', 'casual']);
 
@@ -72,9 +73,9 @@ const agentCl = (a: AgentState) => levelForXp(a.xp?.combat ?? 0);
 
 /** Accepted invites waiting for the next descent. */
 export function invitedAllies(g: Game): AgentState[] {
-  const ids = invited.get(g) ?? [];
+  const ids = invited.get(g.actor) ?? [];
   const out = ids.map((id) => g.sim.byId(id)).filter((a): a is AgentState => !!a && a.online && a.hp > 0);
-  if (out.length !== ids.length) invited.set(g, out.map((a) => a.id));
+  if (out.length !== ids.length) invited.set(g.actor, out.map((a) => a.id));
   return out;
 }
 /** Companions below with the player (standing or not). */
@@ -88,14 +89,14 @@ const allyOf = (g: Game, ref: Ref) => g.delve?.allies?.find((al) => al.id === re
  */
 export function inviteCandidates(g: Game): AgentState[] {
   const pl = playerCl(g);
-  const going = new Set(invited.get(g) ?? []);
-  const mine = g.sim.guilds?.guildOf('player') ?? null;
+  const going = new Set(invited.get(g.actor) ?? []);
+  const mine = g.sim.guilds?.guildOf(refOf(g)) ?? null;
   const scored: { a: AgentState; s: number }[] = [];
   for (const a of g.s.agents) {
     if (!a.online || !(a.hp > 0) || going.has(a.id) || a.task.kind === 'rift' || otherParty(g, a)) continue;
     const cl = agentCl(a);
     if (cl < 5 || Math.abs(cl - pl) > ALLY_SPREAD) continue;
-    const bond = affinity(a, 'player');
+    const bond = affinity(a, refOf(g));
     const kin = !!mine && mine.members.includes(a.id);
     const near = !g.delve && dist(a.x, a.y, g.p.x, g.p.y) < ASK_RANGE;
     if (!kin && bond < FRIEND && !near) continue;
@@ -110,16 +111,16 @@ export function inviteCandidates(g: Game): AgentState[] {
  * all say no; friendship and a shared guild say yes. `roll` in [0,1) decides the close calls.
  */
 export function inviteOdds(g: Game, a: AgentState, depth = 1): { odds: number; why: InviteWhy } {
-  if ((invited.get(g) ?? []).length >= ALLY_MAX) return { odds: 0, why: 'full' };
+  if ((invited.get(g.actor) ?? []).length >= ALLY_MAX) return { odds: 0, why: 'full' };
   if (a.task.kind === 'rift' || otherParty(g, a)) return { odds: 0, why: 'busy' };
-  const bond = affinity(a, 'player');
+  const bond = affinity(a, refOf(g));
   if (bond <= RIVAL) return { odds: 0, why: 'rival' };
   const cl = agentCl(a);
   if (cl < 5) return { odds: 0, why: 'green' };
   if (depthLevel(depth) - cl > 8) return { odds: 0, why: 'deep' };
   const maxHp = g.sim.stats(a)?.maxHp ?? 1;
   if (a.hp < maxHp * 0.4) return { odds: 0.1, why: 'hurt' };
-  const mine = g.sim.guilds?.guildOf('player') ?? null;
+  const mine = g.sim.guilds?.guildOf(refOf(g)) ?? null;
   const kin = !!mine && mine.members.includes(a.id);
   const mate = !!g.sim.parties?.playerParty && g.sim.parties.partyOf(a.id) === g.sim.parties.playerParty;
   let odds = 0.4 + bond / 80 + (kin ? 0.35 : 0) + (mate ? 0.3 : 0) + (FIGHTERS.has(a.personality) ? 0.15 : -0.05);
@@ -148,18 +149,18 @@ const NO: Record<Exclude<InviteWhy, 'ok' | 'full'>, string[]> = {
 /** Ask an adventurer along on the next descent. They answer in a whisper; a yes waits at the entrance. */
 export function inviteAlly(g: Game, a: AgentState, depth = 1, roll = g.r.next()): InviteAnswer {
   if (g.delve) return { ok: false, why: 'busy' };
-  const list = invited.get(g) ?? [];
+  const list = invited.get(g.actor) ?? [];
   if (list.includes(a.id)) return { ok: true, why: 'ok' };
   if (list.length >= ALLY_MAX) return { ok: false, why: 'full' };
-  const cool = asked.get(g) ?? new Map<string, number>();
-  asked.set(g, cool);
+  const cool = asked.get(g.actor) ?? new Map<string, number>();
+  asked.set(g.actor, cool);
   if ((cool.get(a.id) ?? -1e9) > g.now) {
     g.say(a.name, g.r.pick(NO.asked), 'whisper');
     return { ok: false, why: 'asked' };
   }
   const { odds, why } = inviteOdds(g, a, depth);
   if (roll < odds) {
-    invited.set(g, [...list, a.id]);
+    invited.set(g.actor, [...list, a.id]);
     g.say(a.name, g.r.pick(YES), 'whisper');
     return { ok: true, why: 'ok' };
   }
@@ -171,7 +172,7 @@ export function inviteAlly(g: Game, a: AgentState, depth = 1, roll = g.r.next())
 
 /** Drop an accepted invite (before descending). */
 export function uninviteAlly(g: Game, id: string) {
-  invited.set(g, (invited.get(g) ?? []).filter((x) => x !== id));
+  invited.set(g.actor, (invited.get(g.actor) ?? []).filter((x) => x !== id));
 }
 
 // ------------------------------------------------------------------ below ground
@@ -200,7 +201,7 @@ export function partyCompanions(g: Game, taken: AgentState[], at: { x: number; y
   const out: AgentState[] = [];
   for (const id of p.members) {
     if (taken.length + out.length >= ALLY_MAX) break;
-    if (id === 'player' || taken.some((a) => a.id === id)) continue;
+    if (isPlayerRef(id) || taken.some((a) => a.id === id)) continue;
     const a = g.sim.byId(id);
     if (!a || !a.online || !(a.hp > 0) || P.isWalkingBack(id) || dist(a.x, a.y, at.x, at.y) > MATE_REACH) continue;
     out.push(a);
@@ -214,7 +215,7 @@ export function alliesJoin(g: Game, run: DelveRun) {
   // the player already stands on the floor: partymates are measured from the Stair's entrance up top
   const [ex, ey] = delveEntrance(run.over.world);
   const list = [...asked, ...partyCompanions(g, asked, { x: ex + 0.5, y: ey + 0.5 })];
-  invited.set(g, []);
+  invited.set(g.actor, []);
   if (!list.length) return;
   run.allies = list.map((a) => {
     const maxHp = g.sim.stats(a)?.maxHp ?? 100;
@@ -230,7 +231,7 @@ export function alliesJoin(g: Game, run: DelveRun) {
 
 /** On a new floor: companions step off the stair right behind the player. */
 export function placeAllies(g: Game) {
-  trail.set(g, []);
+  trail.set(g.actor, []);
   const run = g.delve;
   if (!run?.allies) return;
   run.allies.forEach((al, i) => {
@@ -324,13 +325,13 @@ export function alliesTick(g: Game, dt: number) {
   const run = g.delve;
   if (!run?.allies?.length) return;
   const p = g.p;
-  const steps = trail.get(g) ?? [];
+  const steps = trail.get(g.actor) ?? [];
   const last = steps[steps.length - 1];
   if (!last || dist(last.x, last.y, p.x, p.y) > 0.5) {
     steps.push({ x: p.x, y: p.y });
     if (steps.length > 24) steps.shift();
   }
-  trail.set(g, steps);
+  trail.set(g.actor, steps);
   run.allies.forEach((al, i) => {
     if (al.down) return;
     const a = g.sim.byId(al.id);
@@ -349,7 +350,7 @@ export function alliesTick(g: Game, dt: number) {
       for (const m of g.monsters) {
         if (m.dead) continue;
         const d = dist(m.x, m.y, al.x, al.y);
-        const engaged = m.target === 'player' || m.target === al.id || (m.target && isDelveAlly(g, m.target));
+        const engaged = isMe(g, m.target) || m.target === al.id || (m.target && isDelveAlly(g, m.target));
         if ((engaged || d < 3.5) && d < bd) {
           bd = d;
           best = m;
@@ -409,7 +410,7 @@ const OUT_LINES_DOWN = ['fell on depth {d} of {w} while {p} pressed on. next tim
 export function alliesLeave(g: Game, run: DelveRun, reason: 'stairs' | 'death') {
   const allies = run.allies ?? [];
   run.allies = [];
-  trail.delete(g);
+  trail.delete(g.actor);
   if (!allies.length) return;
   const [ex, ey] = delveEntrance(g.world);
   const where = run.sigil ? `the ${MAT[run.sigil]?.name ?? 'sigil'} road` : DELVE_NAME;
@@ -429,7 +430,7 @@ export function alliesLeave(g: Game, run: DelveRun, reason: 'stairs' | 'death') 
     a.hp = al.down ? Math.max(1, maxHp * 0.25) : clamp(al.hp, 1, maxHp);
     if (al.depth > (a.deepest ?? 0)) a.deepest = al.depth;
     // a shared descent brings people closer (more so for those who saw it through)
-    adjustBond(a, 'player', al.down ? 2 : reason === 'death' ? 3 : 4 + Math.min(4, al.depth / 5));
+    adjustBond(a, refOf(g), al.down ? 2 : reason === 'death' ? 3 : 4 + Math.min(4, al.depth / 5));
     if (al.depth >= 5 && !al.down) g.sim.recordDeed(a, `Walked ${DELVE_NAME} to depth ${al.depth} at ${g.p.name}'s side`);
     if (g.sim.isQuiet || !a.online) return;
     const pool = al.down ? OUT_LINES_DOWN : al.gold > 0 ? OUT_LINES : OUT_LINES_POOR;

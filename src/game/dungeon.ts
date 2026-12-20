@@ -16,6 +16,7 @@ import { rollSpecialDrop } from './sets';
 import { maybeElite } from './elites';
 import type { Fx, Floater, Game, GroundLoot, Monster, Projectile } from './game';
 import type { AgentState } from './state';
+import { isMe, type Actor } from './actor';
 import { MAT } from '../data/items';
 import { countMat, removeMat } from './inventory';
 import { affinity, FRIEND, RIVAL } from './bonds';
@@ -74,7 +75,7 @@ export interface DelveRun {
 }
 
 type Interact = 'entrance' | 'up' | 'down' | 'chest';
-const pending = new WeakMap<Game, Interact>();
+const pending = new WeakMap<Actor, Interact>();
 const simClock = new WeakMap<Game, number>();
 let nextId = 10_000_000;
 
@@ -514,7 +515,7 @@ function setFloor(g: Game, run: DelveRun) {
   g.path = [];
   g.action = null;
   g.invuln = Math.max(g.invuln, 1.5);
-  pending.delete(g);
+  pending.delete(g.actor);
   placeAllies(g);
 }
 
@@ -539,7 +540,7 @@ function recordDepth(g: Game, depth: number) {
 export function enterDelve(g: Game, depth = 1, runSeed = (g.r.next() * 2 ** 31) >>> 0, sigil?: SigilId): DelveRun {
   if (g.delve) return g.delve;
   const over = { world: g.world, monsters: g.monsters, loot: g.loot, projectiles: g.projectiles, floaters: g.floaters, fx: g.fx };
-  for (const m of over.monsters) if (m.target === 'player') m.target = null;
+  for (const m of over.monsters) if (isMe(g, m.target)) m.target = null;
   const run: DelveRun = { depth, runSeed, floor: generateFloor(depth, runSeed, sigil), wardenId: -1, stairsOpen: false, chestOpened: false, over };
   if (sigil) run.sigil = sigil;
   g.delve = run;
@@ -602,7 +603,7 @@ export function leaveDelve(g: Game, reason: 'stairs' | 'death' = 'stairs') {
   g.path = [];
   g.action = null;
   delete g.p.inDelve;
-  pending.delete(g);
+  pending.delete(g.actor);
   alliesLeave(g, run, reason);
   if (reason === 'stairs') g.system(`You climb back out of ${DELVE_NAME} (deepest this run: ${run.depth}).`, '#c9a0ff');
   g.emit('delve', 0);
@@ -684,14 +685,14 @@ export const nearAt = (wx: number, wy: number, t: readonly [number, number] | nu
 
 /** Hook from Game.clickWorld. Returns true when the click was consumed. */
 export function delveClick(g: Game, wx: number, wy: number): boolean {
-  pending.delete(g);
+  pending.delete(g.actor);
   const hit = interactAt(g, wx, wy);
   if (!hit) return false;
   if (hit.kind === 'down' && !g.delve!.stairsOpen) {
     g.toast('Sealed. Slay the warden of this depth first.', '#cccccc');
     return true;
   }
-  pending.set(g, hit.kind);
+  pending.set(g.actor, hit.kind);
   g.action = null;
   // stand on the tile just below the structure
   if (!g.walkTo(hit.x, hit.y + 1)) g.walkTo(hit.x, hit.y);
@@ -707,11 +708,11 @@ function anchor(g: Game, k: Interact): [number, number] {
 
 /** Hook from Game.update while delving: interactions, then the overworld keeps living in the background. */
 export function delveTick(g: Game, dt: number) {
-  const k = pending.get(g);
+  const k = pending.get(g.actor);
   if (k && !g.path.length) {
     const [ax, ay] = anchor(g, k);
     if (dist(g.p.x, g.p.y, ax + 0.5, ay + 0.5) < 2) {
-      pending.delete(g);
+      pending.delete(g.actor);
       if (k === 'entrance') {
         // with a checkpoint unlocked the UI asks where to begin; headless (no listener) starts at depth 1
         if ((startDepths(g).length > 1 || ownedSigils(g).length || inviteCandidates(g).length || invitedAllies(g).length) && g.hasListener('delveChoice')) g.emit('delveChoice', startDepths(g));
@@ -720,7 +721,7 @@ export function delveTick(g: Game, dt: number) {
       else if (k === 'up') leaveDelve(g);
       else if (k === 'down') descend(g);
       else openChest(g);
-    } else pending.delete(g);
+    } else pending.delete(g.actor);
   }
   const run = g.delve;
   if (!run) return;

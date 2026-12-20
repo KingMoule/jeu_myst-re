@@ -10,6 +10,7 @@
 // game/guilds.ts). The solo game never has one: `socialOf` is undefined there and every panel reads its own core.
 // DOM-free.
 import type { Game, Ref } from './game';
+import { isMe, refOf } from './actor';
 import { PARTY_MAX, type PartyRole, type PartyView } from './parties';
 
 /** An adventurers' party offer to the player, as the invite card shows it (moved here from ui/partyapi.ts). */
@@ -68,17 +69,17 @@ export function inviteView(g: Game): InviteView | null {
 export function socialView(g: Game): SocialView {
   const P = g.sim.parties,
     G = g.sim.guilds;
-  const v = P.view('player'),
+  const v = P.view(refOf(g)),
     pp = P.playerParty;
   const party = v && pp ? { ...v, need: pp.need ?? null, balanced: !!pp.balanced } : null;
   const names: Record<string, string> = {},
     levels: Record<string, number> = {};
   for (const gd of G.list) {
-    if (gd.leader !== 'player') names[gd.leader] = G.nameOf(gd.leader);
+    if (!isMe(g, gd.leader)) names[gd.leader] = G.nameOf(gd.leader);
     levels[gd.id] = G.totalLevels(gd);
   }
   const mine = G.playerGuild;
-  if (mine) for (const m of mine.members) if (m !== 'player') names[m] = G.nameOf(m);
+  if (mine) for (const m of mine.members) if (!isMe(g, m)) names[m] = G.nameOf(m);
   return { party, invite: inviteView(g), names, levels };
 }
 

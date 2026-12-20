@@ -16,7 +16,7 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
-import { SOLO_REF, makeActor, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
+import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, isPlayerRef, makeActor, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
@@ -448,6 +448,23 @@ export class Game {
    * only through `withActor`.
    */
   actor!: Actor;
+  /** S3.1b: the players by ref (`actorOf`). Kept by the constructor, `addActor` and `removeActor`. */
+  readonly byRef = new Map<Ref, Actor>();
+  /**
+   * S3.1b: the stand-in that acts in every realm phase of `update` when set (`useKeeper`: the shared realm, tests): a
+   * character parked where nothing is awake, never in `players`, ref `KEEPER_REF`. Null (solo, S2's one-player host):
+   * the primary actor acts in the realm phases, as before.
+   */
+  keeper: Actor | null = null;
+  /**
+   * S3.1b: player reads made in a realm phase (`p`, a runtime field, `refOf`, `isMe`) since this Game was made: code
+   * that still reads "the player" where no player is acting. `/status` shows it; QA brings it to 0 (S3.14).
+   */
+  strayP = 0;
+  /** S3.1b: called at every stray read when set (QA: `g.onStray = () => console.trace()` finds the reader). */
+  onStray: (() => void) | null = null;
+  /** True while a realm phase of `update` runs (cleared inside `withActor` to a player). */
+  private realmPhase = false;
   sim: Sim;
   history: History;
   r = new RNG((Date.now() * 7) >>> 0);
@@ -482,6 +499,7 @@ export class Game {
     // its runtime fields); its per-player world state is the GameState itself, so the save keeps its shape
     this.actor = makeActor(SOLO_REF, SOLO_REF, s.player, s);
     this.players.set(SOLO_REF, this.actor);
+    this.byRef.set(SOLO_REF, this.actor);
     // item ids count on in the realm (repaired from the ids already there if the counter was lost)
     s.idSeq = nextIdSeq(s, s.idSeq);
     bindIds(s);
@@ -514,9 +532,11 @@ export class Game {
       giveItem: (o, it) => this.giveItem(o, it),
       onTrade: (mat, p, q, buyer, seller) => {
         this.sim.onTrade(mat, p, q, buyer, seller);
-        // quests: the player's trades on the order book (filled at once or resting)
-        if (buyer === 'player') this.act('buy', mat, q, 'book');
-        else if (seller === 'player') this.act('sell', mat, q, 'book');
+        // quests: a player's trades on the order book (filled at once or resting), told to that player (sweep rule R4)
+        const pb = actorOf(this, buyer);
+        const ps = actorOf(this, seller);
+        if (pb) this.withActor(pb, () => this.act('buy', mat, q, 'book'));
+        if (ps && ps !== pb) this.withActor(ps, () => this.act('sell', mat, q, 'book'));
       },
     };
     this.sim = new Sim(this, seed);
@@ -546,39 +566,61 @@ export class Game {
   // ---------- actors (S3.1a, actor.ts) ----------
   /** The acting player's character (`withActor` points `s.player` at the acting actor's). */
   get p() {
+    if (this.realmPhase) this.stray();
     return this.s.player;
+  }
+
+  /** S3.1b: count a player read if a realm phase is running (see `strayP`). `refOf` and `isMe` call it too. */
+  stray() {
+    if (!this.realmPhase) return;
+    this.strayP++;
+    this.onStray?.();
+  }
+
+  /** The acting actor's runtime fields, for the accessors below (a read in a realm phase is a stray). */
+  private art(): ActorRuntime {
+    if (this.realmPhase) this.stray();
+    return this.actor.rt;
   }
 
   /**
    * Run `fn` as actor `a`: inside, `p`, `s.player` and the runtime fields below are `a`'s; the acting actor and its
-   * character come back afterwards, even if `fn` throws. Nests. Solo always calls it with the acting actor: then it
-   * is just `fn()`. Nothing else changes hands: the realm (`s`, `world`, monsters, loot, the sim, `r`) is shared.
+   * character come back afterwards, even if `fn` throws. Nests. Solo always calls it with the acting actor outside
+   * the realm phases: then it is just `fn()`. Nothing else changes hands: the realm (`s`, `world`, monsters, loot, the
+   * sim, `r`) is shared. Inside a realm phase, `withActor(a)` names a player on purpose: no stray reads inside.
+   * Refuses an actor that is not in the game (removed, or never added), except the keeper.
    */
   withActor<T>(a: Actor, fn: () => T): T {
     const prev = this.actor;
-    if (a === prev) return fn();
+    const realm = this.realmPhase;
+    if (a === prev && !realm) return fn();
+    if (a !== this.keeper && this.players.get(a.id) !== a) throw new Error(`actor ${a.id} is not in the game`);
     // whoever swapped `s.player` directly (S2's realm host, the client's realm view) swapped the acting character
     prev.ch = this.s.player;
     this.actor = a;
     this.s.player = a.ch;
+    this.realmPhase = a === this.keeper;
     try {
       return fn();
     } finally {
       a.ch = this.s.player;
       this.actor = prev;
       this.s.player = prev.ch;
+      this.realmPhase = realm;
     }
   }
 
   /**
-   * A second (third...) player joins this Game: a new actor with fresh runtime fields and its stats computed. It does
-   * not act until `withActor`; nothing ticks it yet (S3.1b's phased tick does). `mine` defaults to the GameState
-   * (solo-map tests); the server passes the character's own `PlayerWorld`.
+   * A second (third...) player joins this Game: a new actor with fresh runtime fields and its stats computed. From
+   * the next `update` it ticks in every per-actor phase, after the players before it. `mine` defaults to the
+   * GameState (solo-map tests); the server passes the character's own `PlayerWorld`.
    */
   addActor(id: string, ref: Ref, ch: PlayerState, mine: PlayerWorld = this.s): Actor {
-    if (this.players.has(id)) throw new Error(`actor ${id} is already in the game`);
+    if (this.players.has(id) || id === KEEPER_ID) throw new Error(`actor ${id} is already in the game`);
+    if (this.byRef.has(ref) || !isPlayerRef(ref)) throw new Error(`ref ${ref} is taken or not a player's`);
     const a = makeActor(id, ref, ch, mine);
     this.players.set(id, a);
+    this.byRef.set(ref, a);
     this.withActor(a, () => this.recalc());
     return a;
   }
@@ -589,53 +631,88 @@ export class Game {
     if (!a) return;
     if (a === this.actor) throw new Error('the acting actor cannot leave');
     this.players.delete(id);
+    this.byRef.delete(a.ref);
     for (const m of this.monsters) if (m.target === a.ref) m.target = null;
   }
 
+  /**
+   * S3.1b: from now on the realm phases of `update` run as the keeper: `ch` (a character parked where nothing is
+   * awake) with fresh runtime fields. A stray `g.p` there reads the keeper (nothing happens, never a crash) and counts
+   * in `strayP`. Once per Game.
+   */
+  useKeeper(ch: PlayerState): Actor {
+    if (this.keeper) throw new Error('the game already has a keeper');
+    const k = (this.keeper = makeActor(KEEPER_ID, KEEPER_REF, ch, this.s));
+    const s0 = this.strayP;
+    this.withActor(k, () => this.recalc());
+    this.strayP = s0; // (its own stats, read on purpose)
+    return k;
+  }
+
+  /** Every player in join order, each as the acting one (a per-actor phase of `update`). */
+  private eachActor(fn: (this: Game, dt: number) => void, dt: number) {
+    for (const a of this.players.values()) {
+      if (a === this.actor) fn.call(this, dt);
+      else this.withActor(a, () => fn.call(this, dt));
+    }
+  }
+
+  /** A realm phase of `update`: as the keeper when there is one, else as the acting (primary) actor. */
+  private inRealm(fn: (this: Game, dt: number) => void, dt: number) {
+    this.realmPhase = true;
+    try {
+      const k = this.keeper;
+      if (k) this.withActor(k, () => fn.call(this, dt));
+      else fn.call(this, dt);
+    } finally {
+      this.realmPhase = false;
+    }
+  }
+
   // The acting player's runtime fields (actor.ts ActorRuntime: same names, same meanings as when they were fields).
-  get path() { return this.actor.rt.path; }
-  set path(v: ActorRuntime['path']) { this.actor.rt.path = v; }
-  get action() { return this.actor.rt.action; }
-  set action(v: PlayerAction) { this.actor.rt.action = v; }
-  get cooldowns() { return this.actor.rt.cooldowns; }
-  set cooldowns(v: Record<string, number>) { this.actor.rt.cooldowns = v; }
-  get buffs() { return this.actor.rt.buffs; }
-  set buffs(v: { trance: number }) { this.actor.rt.buffs = v; }
+  get path() { return this.art().path; }
+  set path(v: ActorRuntime['path']) { this.art().path = v; }
+  get action() { return this.art().action; }
+  set action(v: PlayerAction) { this.art().action = v; }
+  get cooldowns() { return this.art().cooldowns; }
+  set cooldowns(v: Record<string, number>) { this.art().cooldowns = v; }
+  get buffs() { return this.art().buffs; }
+  set buffs(v: { trance: number }) { this.art().buffs = v; }
   /** World time when the potion slot is ready again (not saved). */
-  get potionCdUntil() { return this.actor.rt.potionCdUntil; }
-  set potionCdUntil(v: number) { this.actor.rt.potionCdUntil = v; }
-  get stats() { return this.actor.rt.stats; }
-  set stats(v: Stats) { this.actor.rt.stats = v; }
-  get atkTimer() { return this.actor.rt.atkTimer; }
-  set atkTimer(v: number) { this.actor.rt.atkTimer = v; }
-  get eatTimer() { return this.actor.rt.eatTimer; }
-  set eatTimer(v: number) { this.actor.rt.eatTimer = v; }
-  get lastHurt() { return this.actor.rt.lastHurt; }
-  set lastHurt(v: number) { this.actor.rt.lastHurt = v; }
-  get invuln() { return this.actor.rt.invuln; }
-  set invuln(v: number) { this.actor.rt.invuln = v; }
-  get moving() { return this.actor.rt.moving; }
-  set moving(v: boolean) { this.actor.rt.moving = v; }
-  get face() { return this.actor.rt.face; }
-  set face(v: number) { this.actor.rt.face = v; }
+  get potionCdUntil() { return this.art().potionCdUntil; }
+  set potionCdUntil(v: number) { this.art().potionCdUntil = v; }
+  get stats() { return this.art().stats; }
+  set stats(v: Stats) { this.art().stats = v; }
+  get atkTimer() { return this.art().atkTimer; }
+  set atkTimer(v: number) { this.art().atkTimer = v; }
+  get eatTimer() { return this.art().eatTimer; }
+  set eatTimer(v: number) { this.art().eatTimer = v; }
+  get lastHurt() { return this.art().lastHurt; }
+  set lastHurt(v: number) { this.art().lastHurt = v; }
+  get invuln() { return this.art().invuln; }
+  set invuln(v: number) { this.art().invuln = v; }
+  get moving() { return this.art().moving; }
+  set moving(v: boolean) { this.art().moving = v; }
+  get face() { return this.art().face; }
+  set face(v: number) { this.art().face = v; }
   /** The player's walking pace this tick (tiles a second; S2.2: the realm server sends it for the client's prediction). */
-  get speed() { return this.actor.rt.speed; }
-  set speed(v: number) { this.actor.rt.speed = v; }
-  get openStation() { return this.actor.rt.openStation; }
-  set openStation(v: Station | null) { this.actor.rt.openStation = v; }
-  get keys() { return this.actor.rt.keys; }
-  set keys(v: { x: number; y: number }) { this.actor.rt.keys = v; }
+  get speed() { return this.art().speed; }
+  set speed(v: number) { this.art().speed = v; }
+  get openStation() { return this.art().openStation; }
+  set openStation(v: Station | null) { this.art().openStation = v; }
+  get keys() { return this.art().keys; }
+  set keys(v: { x: number; y: number }) { this.art().keys = v; }
   /** Active Hollow Stair run (runtime only; the overworld is stashed inside it). */
-  get delve() { return this.actor.rt.delve; }
-  set delve(v: DelveRun | null) { this.actor.rt.delve = v; }
+  get delve() { return this.art().delve; }
+  set delve(v: DelveRun | null) { this.art().delve = v; }
   /** What the player's blows this moment count as in the play data (an ability's id while it is cast, else basic). */
-  get teleSrc() { return this.actor.rt.teleSrc; }
-  set teleSrc(v: string) { this.actor.rt.teleSrc = v; }
+  get teleSrc() { return this.art().teleSrc; }
+  set teleSrc(v: string) { this.art().teleSrc = v; }
   /** XP gained since the last XP drop, per skill (shown as small "+N Skill xp" floaters, at most about once a second). */
-  get xpDrops() { return this.actor.rt.xpDrops; }
-  set xpDrops(v: Partial<Record<SkillId, number>>) { this.actor.rt.xpDrops = v; }
-  private get xpDropIn() { return this.actor.rt.xpDropIn; }
-  private set xpDropIn(v: number) { this.actor.rt.xpDropIn = v; }
+  get xpDrops() { return this.art().xpDrops; }
+  set xpDrops(v: Partial<Record<SkillId, number>>) { this.art().xpDrops = v; }
+  private get xpDropIn() { return this.art().xpDropIn; }
+  private set xpDropIn(v: number) { this.art().xpDropIn = v; }
 
   get now() {
     return this.s.time;
@@ -690,12 +767,17 @@ export class Game {
     L[reason] = (L[reason] ?? 0) + g;
   }
   credit(owner: Ref, gold: number, _reason: string) {
-    if (owner === 'player') {
-      this.p.gold += gold;
-      if (gold > 0 && _reason !== 'refund') (this.p.stats.goldEarned += gold), teleGold(this.s, _reason, gold);
-      if (gold > 0 && (_reason === 'vendor' || _reason === 'market sale' || _reason === 'gear sale')) this.p.stats.sales = (this.p.stats.sales ?? 0) + 1;
-      this.emit('gold');
-    } else if (owner === CARAVAN_REF) {
+    // S3.1b (sweep rule R4, the worked example): a player's ref pays that player, as the acting one; an offline
+    // player's ref (no actor) pays nobody until S3.4's realm mailbox
+    const pa = actorOf(this, owner);
+    if (pa)
+      this.withActor(pa, () => {
+        this.p.gold += gold;
+        if (gold > 0 && _reason !== 'refund') (this.p.stats.goldEarned += gold), teleGold(this.s, _reason, gold);
+        if (gold > 0 && (_reason === 'vendor' || _reason === 'market sale' || _reason === 'gear sale')) this.p.stats.sales = (this.p.stats.sales ?? 0) + 1;
+        this.emit('gold');
+      });
+    else if (owner === CARAVAN_REF) {
       // the caravan's goods sold off the order book: the money goes home with the factor (caravans.ts)
       caravanSale(this, gold);
     } else if (owner === SPONSOR_REF) {
@@ -710,11 +792,14 @@ export class Game {
     }
   }
   giveMat(owner: Ref, mat: string, qty: number) {
-    if (owner === 'player') {
-      const left = addMat(this.p.inv, mat, qty);
-      if (left > 0) this.s.market.mailbox.mats[mat] = (this.s.market.mailbox.mats[mat] ?? 0) + left;
-      this.emit('inv');
-    } else if (owner === SPONSOR_REF) sponsorUnsold(this, mat, qty);
+    const pa = actorOf(this, owner); // (R4, as `credit`)
+    if (pa)
+      this.withActor(pa, () => {
+        const left = addMat(this.p.inv, mat, qty);
+        if (left > 0) this.s.market.mailbox.mats[mat] = (this.s.market.mailbox.mats[mat] ?? 0) + left;
+        this.emit('inv');
+      });
+    else if (owner === SPONSOR_REF) sponsorUnsold(this, mat, qty);
     else if (owner === SCORCH_CV_REF) factorReturn(this, mat, qty);
     else {
       const a = this.sim.byId(owner);
@@ -722,13 +807,16 @@ export class Game {
     }
   }
   giveItem(owner: Ref, item: Item) {
-    if (owner === 'player') {
-      if (!addItem(this.p.inv, item)) {
-        this.s.market.mailbox.items.push(item);
-        this.system('Your bags are full — the item was sent to your Trading Post mailbox.');
-      }
-      this.emit('inv');
-    } else {
+    const pa = actorOf(this, owner); // (R4, as `credit`)
+    if (pa)
+      this.withActor(pa, () => {
+        if (!addItem(this.p.inv, item)) {
+          this.s.market.mailbox.items.push(item);
+          this.system('Your bags are full — the item was sent to your Trading Post mailbox.');
+        }
+        this.emit('inv');
+      });
+    else {
       const a = this.sim.byId(owner);
       if (a) this.sim.receiveItem(a, item);
     }
@@ -737,7 +825,7 @@ export class Game {
   // ---------- skills ----------
   addXp(skill: SkillId, amount: number) {
     const before = this.level(skill);
-    const gained = amount * (1 + this.stats.xpGain / 100) * (this.sim?.guilds.xpBoost('player', skill, amount) ?? 1);
+    const gained = amount * (1 + this.stats.xpGain / 100) * (this.sim?.guilds.xpBoost(refOf(this), skill, amount) ?? 1);
     this.p.xp[skill] += gained;
     if (gained > 0) (this.xpDrops[skill] = (this.xpDrops[skill] ?? 0) + gained), teleXp(this.s, skill, gained);
     const after = this.level(skill);
@@ -1004,7 +1092,7 @@ export class Game {
   pickUp(l: GroundLoot): boolean {
     if (l.gold > 0) {
       const cut = this.delve ? allyGoldCut(this, l.gold) : partyGoldCut(this, l.gold);
-      this.credit('player', l.gold - cut, 'loot');
+      this.credit(refOf(this), l.gold - cut, 'loot');
       this.ledger('in', 'monster gold', l.gold);
       this.float(this.p.x, this.p.y - 1, `+${l.gold - cut}g${cut ? ` (${cut}g to ${this.delve ? 'companions' : 'party'})` : ''}`, '#ffd700');
       l.gold = 0;
@@ -1511,7 +1599,7 @@ export class Game {
       g = this.matVendorPrice(e.id) * q;
       removeMat(this.p.inv, e.id, q);
     }
-    this.credit('player', g, 'vendor');
+    this.credit(refOf(this), g, 'vendor');
     this.ledger('in', 'vendor', g);
     this.float(this.p.x, this.p.y - 1, `+${g}g`, '#ffd700');
     this.emit('inv');
@@ -1743,7 +1831,7 @@ export class Game {
       // and a leather piece (Tannery) its cut's grain (leatherwork.ts)
       const lea = leatherOf(rcp.id);
       const it = tal ? makeTalisman(this.r, tal, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : lea ? makeLeather(this.r, lea, lvl, rarity as 0 | 1 | 2 | 3, this.p.name) : makeItem(this.r, rcp.outGear.base, rcp.outGear.tier, ilvl, rarity as 0 | 1 | 2 | 3, this.p.name);
-      this.giveItem('player', it);
+      this.giveItem(refOf(this), it);
       this.float(this.p.x, this.p.y - 1.2, it.name, RARITY_COLORS[it.rarity]);
       if (it.rarity >= 2) this.say('', `You crafted ${RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', RARITY_COLORS[it.rarity]);
     }
@@ -1770,7 +1858,7 @@ export class Game {
       if (g.requires && !this.p.goalsDone.includes(g.requires)) continue;
       if (g.check(this)) {
         this.p.goalsDone.push(g.id);
-        this.credit('player', g.reward, 'goal');
+        this.credit(refOf(this), g.reward, 'goal');
         this.ledger('in', 'goal', g.reward);
         this.system(`Goal complete: ${g.title}. Reward: ${g.reward}g`, '#ffd47a');
         n++;
@@ -1785,39 +1873,83 @@ export class Game {
   }
 
   // ---------- main update ----------
+  /**
+   * One tick, in phases (S3.1b, docs/design/server-s3.md "Build plan S3.1b" §2): realm phases run once (as the keeper
+   * when there is one), per-actor phases once per player in join order, each as the acting one. With one player and
+   * no keeper the statements run in exactly the order they always did, so the solo game is unchanged.
+   */
   update(dt: number) {
+    // R0 realm: ids and the clock
     bindIds(this.s);
     this.s.time += dt;
+    // A1 per actor: play time, timers, tonics, the hone's edge, movement, pick-ups and actions
+    this.eachActor(this.actorMove, dt);
+    // R1 realm: monsters, the Hollow Stair (its world swap is still global, S3.12), the overworld's upkeep
+    this.inRealm(this.realmWorld, dt);
+    const goals = (this.goalTick -= dt) <= 0;
+    if (goals) this.goalTick = 2;
+    const quests = (this.questTick -= dt) <= 0;
+    if (quests) this.questTick = 1;
+    // A2 per actor: goals (every 2 s) and quests' state checks (every 1 s)
+    if (goals || quests) this.eachActor((dt) => this.actorChecks(goals, quests), dt);
+    // R2 realm: the notices' seekers, the dead and the expired leave
+    this.inRealm(quests ? this.realmSweepNotices : this.realmSweep, dt);
+    // A3 per actor: regen, XP drops
+    this.eachActor(this.actorRegen, dt);
+    // R3 realm: visuals age, the play data
+    this.inRealm(this.realmVisuals, dt);
+  }
+
+  /** A1 (per actor): play time, timers, tonics, the hone's edge, then `updatePlayer`. */
+  private actorMove(dt: number) {
     this.p.stats.playSeconds += dt;
-    const now = this.now;
     if (this.invuln > 0) this.invuln -= dt;
     if (this.eatTimer > 0) this.eatTimer -= dt;
     this.tickTonics();
     tickEdge(this);
     this.updatePlayer(dt);
+  }
+
+  /** R1 (realm). */
+  private realmWorld(dt: number) {
     this.updateMonsters(dt);
     // stair interactions; while below, the overworld ticks inside delveTick (a chunked realm's stair is in its pocket)
     delveTick(this, dt);
     if (!this.delve) this.worldTick(dt);
-    if ((this.goalTick -= dt) <= 0) {
-      this.goalTick = 2;
-      this.checkGoals();
-    }
-    if ((this.questTick -= dt) <= 0) {
-      this.questTick = 1;
-      if (this.p.quests) tickQuests(this);
-      noticesTick(this);
-    }
+  }
+
+  /** A2 (per actor). */
+  private actorChecks(goals: boolean, quests: boolean) {
+    if (goals) this.checkGoals();
+    if (quests && this.p.quests) tickQuests(this);
+  }
+
+  /** R2 (realm), on a quest check's tick: the notices' seekers first. */
+  private realmSweepNotices(dt: number) {
+    noticesTick(this);
+    this.realmSweep(dt);
+  }
+
+  /** R2 (realm). */
+  private realmSweep(_dt: number) {
+    const now = this.now;
     this.monsters = this.monsters.filter((m) => !m.dead);
     this.loot = this.loot.filter((l) => (l.entry || l.gold > 0) && l.expires > now);
-    // regen
+  }
+
+  /** A3 (per actor): regen, then the XP drops' floaters. */
+  private actorRegen(dt: number) {
+    const now = this.now;
     const outOfCombat = now - this.lastHurt > 6;
     // (twice as fast by the stockade's watchfire; faster still inside your own croft's fence, by its cottage; a little
     // faster by a road camp's fire)
     const regen = this.stats.regen + (outOfCombat ? this.stats.maxHp * 0.025 * Math.max(restMul(this), homeRestMul(this), campRestMul(this)) : this.stats.maxHp * 0.002);
     if (this.p.hp < this.stats.maxHp) this.p.hp = Math.min(this.stats.maxHp, this.p.hp + regen * dt);
-    // visuals
     this.flushXpDrops(dt);
+  }
+
+  /** R3 (realm): floaters, projectiles and effects age; the play data (its player half is S3.4's, per actor). */
+  private realmVisuals(dt: number) {
     for (const f of this.floaters) f.t += dt;
     this.floaters = this.floaters.filter((f) => f.t < 1.2);
     for (const pr of this.projectiles) pr.t += dt;
@@ -1896,7 +2028,7 @@ export class Game {
   private updatePlayer(dt: number) {
     const p = this.p;
     // (held fast by a snagroot's roots, or wading through a mossweaver's web: behaviors.ts moveMul)
-    const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1) * powerMoveMul(this) * moveMul(this, 'player', p.x, p.y) * roadMul(this, p.x, p.y);
+    const speed = 4.4 * (1 + this.stats.moveSpeed / 100) * (this.buffs.trance > this.now ? 1.25 : 1) * powerMoveMul(this) * moveMul(this, refOf(this), p.x, p.y) * roadMul(this, p.x, p.y);
     this.speed = speed;
     this.moving = false;
     if (this.keys.x || this.keys.y) {

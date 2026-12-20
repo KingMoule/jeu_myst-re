@@ -4,6 +4,7 @@ import { levelForXp } from '../data/skills';
 import { affixValue, itemName } from './loot';
 import type { Game } from './game';
 import type { AgentState } from './state';
+import { refOf } from './actor';
 
 /**
  * Enchanting: break gear down into motes at the Runestone Circle, then spend motes
@@ -191,7 +192,7 @@ export function playerDisenchant(g: Game, slot: number): boolean {
   if (!it) return false;
   const y = disenchantYield(g.r, it);
   g.p.inv[slot] = null;
-  for (const [id, q] of Object.entries(y.mats)) g.giveMat('player', id, q);
+  for (const [id, q] of Object.entries(y.mats)) g.giveMat(refOf(g), id, q);
   g.addXp('enchanting', y.xp);
   const got = Object.entries(y.mats).map(([id, q]) => `${q} ${MAT[id].name}`).join(', ');
   g.toast(`Disenchanted ${it.name}: ${got}`, '#c9a8ff');

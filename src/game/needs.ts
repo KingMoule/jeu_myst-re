@@ -3,6 +3,7 @@ import { BASE, MAT, type Item } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { levelForXp, type SkillId } from '../data/skills';
+import { isPlayerRef, refOf } from './actor';
 import { adjustBond } from './bonds';
 import { agentKnowsRecipe, qtyName, type HandInResult } from './contracts';
 import { countMat, removeMat } from './inventory';
@@ -323,7 +324,7 @@ function remove(N: NeedsState, id: number): Need | null {
 /** Move the pay from the poster to whoever filled it; null (and the notice comes down) if the poster cannot pay. */
 function payOut(g: Game, n: Need, poster: AgentState, to: string): number | null {
   const N = ensureNeeds(g.s);
-  const gold = to === 'player' ? playerPay(n, g.now) : needPay(n, g.now);
+  const gold = isPlayerRef(to) ? playerPay(n, g.now) : needPay(n, g.now);
   if (!(poster.gold >= gold)) {
     remove(N, n.id);
     N.gone++;
@@ -433,7 +434,7 @@ export function playerFill(g: Game, id: number): HandInResult {
   if (!n || !poster || (!n.q && n.expiresAt <= g.now)) return 'gone';
   const cand = n.kind === 'gear' ? playerGearCandidate(g, n) : null;
   if (n.kind === 'gear' ? !cand : countMat(g.p.inv, n.mat!) < n.qty!) return 'missing';
-  const gold = payOut(g, n, poster, 'player');
+  const gold = payOut(g, n, poster, refOf(g));
   if (gold === null) {
     g.emit('contracts');
     return 'gone';
@@ -450,7 +451,7 @@ export function playerFill(g: Game, id: number): HandInResult {
   }
   N.byPlayer++;
   logFill(N, n, g.now, g.p.name, gold, true);
-  adjustBond(poster, 'player', PLAYER_BOND);
+  adjustBond(poster, refOf(g), PLAYER_BOND);
   g.toast(`Need filled for ${n.name}: +${gold}g`, '#ffd47a');
   // (a quest role's Need: the runner's own thanks and what the holder does next, quests.ts)
   if (!n.q) g.sim.queueLine(poster.name, thanksLine(g, poster, n, cand?.item, worn), needsRng(g).range(1.5, 4), 'whisper');

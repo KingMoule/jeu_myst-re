@@ -5,6 +5,7 @@ import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import type { Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, tierForIlvl } from './loot';
+import { isMe, isPlayerRef, refOf } from './actor';
 import type { Sim } from './sim';
 import type { AgentGoal, AgentState } from './state';
 
@@ -211,7 +212,7 @@ export class Bonds {
   }
 
   private agent(ref: Ref): AgentState | undefined {
-    return ref === 'player' ? undefined : this.sim.byId(ref);
+    return isPlayerRef(ref) ? undefined : this.sim.byId(ref);
   }
 
   mutual(a: AgentState, b: AgentState, d: number) {
@@ -233,7 +234,7 @@ export class Bonds {
   private listBy(a: AgentState, keep: (v: number) => boolean, order: (x: number, y: number) => number): AgentState[] {
     const b = a.bonds ?? {};
     return Object.keys(b)
-      .filter((k) => k !== 'player' && keep(b[k]))
+      .filter((k) => !isPlayerRef(k) && keep(b[k]))
       .sort((x, y) => order(b[x], b[y]))
       .map((k) => this.sim.byId(k))
       .filter((x): x is AgentState => !!x);
@@ -249,14 +250,14 @@ export class Bonds {
     for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) this.mutual(members[i], members[j], BOND.party);
   }
   onPlayerJoined(members: AgentState[]) {
-    for (const a of members) adjustBond(a, 'player', BOND.partyPlayer);
+    for (const a of members) adjustBond(a, refOf(this.g), BOND.partyPlayer);
   }
 
   /** (perf 3f: the sim passes the two adventurers it already looked up) */
   onTrade(buyer: Ref, seller: Ref, b = this.agent(buyer), s = this.agent(seller)) {
     if (b && s) this.mutual(b, s, BOND.trade);
-    else if (b && seller === 'player') adjustBond(b, 'player', BOND.trade);
-    else if (s && buyer === 'player') adjustBond(s, 'player', BOND.trade);
+    else if (b && isMe(this.g, seller)) adjustBond(b, refOf(this.g), BOND.trade);
+    else if (s && isMe(this.g, buyer)) adjustBond(s, refOf(this.g), BOND.trade);
   }
 
   /** `by` posted a sell order meaningfully under `victim`'s resting ask. */
@@ -267,7 +268,7 @@ export class Bonds {
 
   /** An agent saw the player's ask well under its own belief while trying to sell the same thing. */
   onPlayerUndercut(a: AgentState) {
-    adjustBond(a, 'player', BOND.playerUndercut);
+    adjustBond(a, refOf(this.g), BOND.playerUndercut);
   }
 
   /** A monster died: contested elite kills breed resentment; partymates who fought together warm up. */
@@ -281,7 +282,7 @@ export class Bonds {
       if (!a) continue;
       if (kp && kp.members.includes(ref)) {
         if (k) this.mutual(a, k, BOND.sharedKill);
-        else adjustBond(a, 'player', BOND.sharedKill);
+        else adjustBond(a, refOf(this.g), BOND.sharedKill);
         continue;
       }
       adjustBond(a, killer, BOND.kSteal);
@@ -298,11 +299,11 @@ export class Bonds {
   }
 
   onWhisper(a: AgentState, text: string) {
-    if (/\b(noob|idiot|stupid|trash|loser)\b/i.test(text)) return adjustBond(a, 'player', BOND.whisperRude);
+    if (/\b(noob|idiot|stupid|trash|loser)\b/i.test(text)) return adjustBond(a, refOf(this.g), BOND.whisperRude);
     const last = this.whisperAt.get(a.id) ?? -1e9;
     if (this.g.now - last < 120) return;
     this.whisperAt.set(a.id, this.g.now);
-    adjustBond(a, 'player', BOND.whisperKind);
+    adjustBond(a, refOf(this.g), BOND.whisperKind);
   }
 
   /** Someone just logged in (live): old feelings fade a bit, and they may greet an online friend. */
@@ -332,7 +333,7 @@ export class Bonds {
 
   /** A rival of the player shaves a little under the player's ask when selling the same material. */
   rivalPrice(a: AgentState, mat: string, price: number, ask: { owner: string; price: number } | null | undefined, floor: number): number {
-    if (!ask || ask.owner !== 'player' || affinity(a, 'player') > RIVAL) return price;
+    if (!ask || !isMe(this.g, ask.owner) || affinity(a, refOf(this.g)) > RIVAL) return price;
     if (price < ask.price || price > ask.price * 1.3) return price;
     return Math.max(floor, Math.round(ask.price * 0.97 * 10) / 10);
   }
@@ -350,7 +351,7 @@ export class Bonds {
 
   maybeGift(a: AgentState, force = false): boolean {
     const g = this.g;
-    if (!a.online || this.sim.isQuiet || affinity(a, 'player') < GIFT_MIN || (a.giftAt ?? 0) > g.now) return false;
+    if (!a.online || this.sim.isQuiet || affinity(a, refOf(this.g)) < GIFT_MIN || (a.giftAt ?? 0) > g.now) return false;
     if (!force && !this.r.chance(0.01)) return false;
     const spare = Object.entries(a.bag).filter(([id, q]) => q >= 4 && MAT[id] && MAT[id].baseValue <= 25 && id !== a.goal?.mat);
     a.giftAt = g.now + GIFT_COOLDOWN;
@@ -359,7 +360,7 @@ export class Bonds {
     const q = Math.min(have - 1, this.r.int(2, 5));
     a.bag[id] -= q;
     if (a.bag[id] <= 0) delete a.bag[id];
-    g.giveMat('player', id, q);
+    g.giveMat(refOf(g), id, q);
     this.say(a, BOND_LINES.gift, { mat: MAT[id].name, q }, [0.5, 1.5], 'whisper');
     g.toast(`${a.name} sent you ${q}x ${MAT[id].name}`, '#ffb3d9');
     this.sim.recordDeed(a, `Sent ${g.p.name} a small gift.`);

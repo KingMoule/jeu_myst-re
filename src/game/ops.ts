@@ -13,6 +13,7 @@
 import { MAT, SLOTS, type InvEntry, type Slot } from '../data/items';
 import { DECORS, STRUCTS, UPGRADES, type HomeStructId, type UpgradeId } from '../data/homestead';
 import type { Game } from './game';
+import { refOf } from './actor';
 import type { Station } from './world';
 import { pickAttunement, pickGatherAttunement, resetAttunements, resetGatherAttunements, type GatherGroup, type WeaponFamily } from './attune';
 import { barterBuy, barterSell } from './campbarter';
@@ -245,11 +246,11 @@ export const OPS = {
   // ---- S2.4: the party frame, its invite card and the profile card's party line (ui/partyapi.ts)
   partyAccept: { args: [], run: (g: Game) => partyAccept(g), ...partyAns, sent: PARTY_SENT },
   partyDecline: { args: [], run: (g: Game) => partyDecline(g), ...partyAns, sent: PARTY_SENT },
-  partyLeave: { args: [], run: (g: Game) => g.sim.parties.leave('player'), ...partyAns, sent: PARTY_SENT },
-  partyInvite: { args: ['id'], run: (g: Game, id: string) => g.sim.parties.inviteAgent(id, 'player'), ...partyAns, sent: PARTY_SENT },
-  partyAsk: { args: ['idx'], run: (g: Game, id: number) => g.sim.parties.askToJoin(id, 'player'), ...partyAns, sent: PARTY_SENT },
-  partyKick: { args: ['id'], run: (g: Game, ref: string) => g.sim.parties.kick(ref, 'player'), ...partyAns, sent: PARTY_SENT },
-  partyLead: { args: ['id'], run: (g: Game, ref: string) => g.sim.parties.setLeader(ref, 'player'), ...partyAns, sent: PARTY_SENT },
+  partyLeave: { args: [], run: (g: Game) => g.sim.parties.leave(refOf(g)), ...partyAns, sent: PARTY_SENT },
+  partyInvite: { args: ['id'], run: (g: Game, id: string) => g.sim.parties.inviteAgent(id, refOf(g)), ...partyAns, sent: PARTY_SENT },
+  partyAsk: { args: ['idx'], run: (g: Game, id: number) => g.sim.parties.askToJoin(id, refOf(g)), ...partyAns, sent: PARTY_SENT },
+  partyKick: { args: ['id'], run: (g: Game, ref: string) => g.sim.parties.kick(ref, refOf(g)), ...partyAns, sent: PARTY_SENT },
+  partyLead: { args: ['id'], run: (g: Game, ref: string) => g.sim.parties.setLeader(ref, refOf(g)), ...partyAns, sent: PARTY_SENT },
   // not in the realm yet: a delve takes the Game below ground (the view does not follow it there before S3)
   beginDelve: { args: ['idx', 'id?'], run: (g: Game, d: number, sigil?: string) => beginDelve(g, d, sigil ?? undefined), solo: true, sent: null },
   inviteAlly: { args: ['id', 'idx'], run: (g: Game, id: string, depth: number) => inviteAlly(g, g.sim.byId(id)!, depth), solo: true, sent: { ok: false, why: 'realm' } },

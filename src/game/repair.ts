@@ -2,6 +2,7 @@ import { BASE, MAT, type Item, type MaterialDef, type Slot } from '../data/items
 import { removeMat } from './inventory';
 import type { RNG } from '../core/rng';
 import type { Game } from './game';
+import { refOf } from './actor';
 
 /**
  * Gear durability & repairs — a gold sink that grows with the gear you wear.
@@ -260,7 +261,7 @@ export function playerRepairables(g: Game): Item[] {
 /** What the player pays to mend `items` (guild hall discounts included). */
 export function playerRepairCost(g: Game, items: Iterable<Item>): number {
   const c = repairAllCost(items);
-  return c > 0 ? Math.max(1, Math.ceil(c * (g.sim?.guilds.repairMult('player') ?? 1))) : 0;
+  return c > 0 ? Math.max(1, Math.ceil(c * (g.sim?.guilds.repairMult(refOf(g)) ?? 1))) : 0;
 }
 
 export function playerRepairAll(g: Game): number {

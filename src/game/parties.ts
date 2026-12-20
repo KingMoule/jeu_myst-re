@@ -6,6 +6,7 @@ import { RECIPES } from '../data/recipes';
 import type { SkillId } from '../data/skills';
 import { itemPower } from './loot';
 import { adjustBond, affinity, RIVAL } from './bonds';
+import { isMe, isPlayerRef, refOf } from './actor';
 import type { Game, Monster, Ref } from './game';
 import type { Runtime, Sim } from './sim';
 import { armorReduction, type AgentState } from './state';
@@ -318,7 +319,7 @@ export class Parties {
   ) {
     g.on('death', () => {
       this.playerFell = true;
-      const p = this.partyOf('player');
+      const p = this.partyOf(refOf(g));
       if (p) this.partyChat(p, this.leaderAgent(p), this.pick(LINES.down, { name: g.p.name, mob: 'the wilds' }));
     });
   }
@@ -330,13 +331,13 @@ export class Parties {
     return this.byMember.get(ref)?.color ?? null;
   }
   get playerParty(): Party | null {
-    return this.partyOf('player');
+    return this.partyOf(refOf(this.g));
   }
 
   private agentsOf(p: Party): AgentState[] {
     const out: AgentState[] = [];
     for (const id of p.members) {
-      if (id === 'player') continue;
+      if (isPlayerRef(id)) continue;
       const a = this.sim.byId(id);
       if (a) out.push(a);
     }
@@ -347,12 +348,13 @@ export class Parties {
   }
   /** Who followers stay close to: the player when they joined, else the leader. */
   anchorOf(p: Party): { x: number; y: number; ref: Ref } | null {
-    if (p.members.includes('player')) return { x: this.g.p.x, y: this.g.p.y, ref: 'player' };
+    const me = refOf(this.g);
+    if (p.members.includes(me)) return { x: this.g.p.x, y: this.g.p.y, ref: me };
     const l = this.leaderAgent(p);
     return l ? { x: l.x, y: l.y, ref: l.id } : null;
   }
   nameOf(ref: Ref) {
-    return ref === 'player' ? this.g.p.name : this.sim.byId(ref)?.name ?? '?';
+    return isMe(this.g, ref) ? this.g.p.name : this.sim.byId(ref)?.name ?? '?';
   }
 
   roleOf(ref: Ref): PartyRole | null {
@@ -372,13 +374,13 @@ export class Parties {
   }
   /** Roles only matter in the overworld: below ground the player is not with their partymates. */
   private roleActive(ref: Ref) {
-    return ref !== 'player' || !this.g.delve;
+    return !isMe(this.g, ref) || !this.g.delve;
   }
 
   /** How well `ref` would guard and mend (the role scores). */
   roleScores(ref: Ref): { ref: Ref; guard: number; mend: number; sword: boolean } {
     let armor = 0, maxHp = 0, weapon = 'sword', brew = 0;
-    if (ref === 'player') {
+    if (isMe(this.g, ref)) {
       const st = this.g.stats;
       armor = st.armor;
       maxHp = st.maxHp;
@@ -422,8 +424,9 @@ export class Parties {
     const wardOk = !!w && w.sword;
     p.need = !mendOk ? 'mender' : !wardOk ? 'warden' : null;
     p.balanced = info.length >= 3 && mendOk && wardOk && [...roles.values()].includes('striker');
-    if (p.members.includes('player') && before.get('player') !== roles.get('player')) {
-      const r = ROLE_INFO[roles.get('player')!];
+    const me = refOf(this.g);
+    if (p.members.includes(me) && before.get(me) !== roles.get(me)) {
+      const r = ROLE_INFO[roles.get(me)!];
       this.g.toast(`Party role: ${r.icon} ${r.name}`, r.color);
       this.g.emit('party');
     }
@@ -434,7 +437,7 @@ export class Parties {
   }
   /** Where a member stands, if they are here to act (alive, online, in the overworld). */
   private here(ref: Ref): { x: number; y: number } | null {
-    if (ref === 'player') return this.g.delve || this.g.p.hp <= 0 ? null : this.g.p;
+    if (isMe(this.g, ref)) return this.g.delve || this.g.p.hp <= 0 ? null : this.g.p;
     const a = this.sim.byId(ref);
     return a && a.online && a.hp > 0 ? a : null;
   }
@@ -446,12 +449,12 @@ export class Parties {
       p.tauntAt = now + ROLE_TUNE.tauntEvery;
       const w = this.memberWith(p, 'warden');
       const wp = w ? this.here(w) : null;
-      if (w && wp && !(w === 'player' && this.g.world.safeAt(wp.x, wp.y))) {
+      if (w && wp && !(isMe(this.g, w) && this.g.world.safeAt(wp.x, wp.y))) {
         for (const m of this.g.monsters) {
           if (m.dead || m.boss || !m.target || m.target === w || !p.members.includes(m.target)) continue;
           if (dist(m.x, m.y, wp.x, wp.y) > ROLE_TUNE.tauntRange || !this.r.chance(ROLE_TUNE.tauntChance)) continue;
           m.target = w;
-          if (w === 'player') this.g.float(m.x, m.y - 1, '!', ROLE_INFO.warden.color, false, true);
+          if (isMe(this.g, w)) this.g.float(m.x, m.y - 1, '!', ROLE_INFO.warden.color, false, true);
           else if (m.elite) this.partyChat(p, this.sim.byId(w) ?? null, this.pick(LINES.taunt, { mob: m.name }), true);
         }
       }
@@ -465,18 +468,18 @@ export class Parties {
       for (const ref of p.members) {
         const pos = this.here(ref);
         if (!pos || dist(pos.x, pos.y, hp.x, hp.y) > ROLE_TUNE.mendRange) continue;
-        const max = ref === 'player' ? this.g.stats.maxHp : this.sim.stats(this.sim.byId(ref)!).maxHp;
-        const cur = ref === 'player' ? this.g.p.hp : this.sim.byId(ref)!.hp;
+        const max = isMe(this.g, ref) ? this.g.stats.maxHp : this.sim.stats(this.sim.byId(ref)!).maxHp;
+        const cur = isMe(this.g, ref) ? this.g.p.hp : this.sim.byId(ref)!.hp;
         const pct = cur / max;
         if (pct < 0.85 && (!best || pct < best.pct)) best = { ref, pct, max };
       }
       if (!best) return;
       const n = Math.max(1, Math.round(best.max * ROLE_TUNE.mendPct));
-      if (best.ref === 'player') this.g.healPlayer(n);
+      if (isMe(this.g, best.ref)) this.g.healPlayer(n);
       else {
         const a = this.sim.byId(best.ref)!;
         a.hp = Math.min(best.max, a.hp + n);
-        if (p.members.includes('player') || dist(a.x, a.y, this.g.p.x, this.g.p.y) < HEAR_RANGE) this.g.float(a.x, a.y - 1, `+${n}`, ROLE_INFO.mender.color, false, true);
+        if (p.members.includes(refOf(this.g)) || dist(a.x, a.y, this.g.p.x, this.g.p.y) < HEAR_RANGE) this.g.float(a.x, a.y - 1, `+${n}`, ROLE_INFO.mender.color, false, true);
       }
     }
   }
@@ -485,7 +488,7 @@ export class Parties {
     const w = this.memberWith(p, 'warden');
     const m = this.memberWith(p, 'mender');
     if (!w) return;
-    const vars = { w: w === 'player' ? this.g.p.name : this.nameOf(w), m: m ? this.nameOf(m) : '' };
+    const vars = { w: isMe(this.g, w) ? this.g.p.name : this.nameOf(w), m: m ? this.nameOf(m) : '' };
     this.partyChat(p, this.leaderAgent(p), this.pick(m ? LINES.roles : LINES.rolesNoMend, vars));
   }
 
@@ -500,7 +503,7 @@ export class Parties {
     if (!from || this.sim.isQuiet) return;
     if (minor && this.g.now - p.lastChat < 25) return;
     p.lastChat = this.g.now;
-    const mine = p.members.includes('player');
+    const mine = p.members.includes(refOf(this.g));
     if (!mine && dist(from.x, from.y, this.g.p.x, this.g.p.y) > HEAR_RANGE) return;
     from.lastChat = this.g.now;
     this.g.say(from.name, text, 'party', p.color);
@@ -559,7 +562,7 @@ export class Parties {
     }
     const anchor = this.anchorOf(p);
     if (!anchor || anchor.ref === a.id) return 0; // the leader picks the hunting ground
-    if (anchor.ref === 'player' && this.g.delve) return 0; // the player's position is on the Stair's floor: nothing to walk to up here
+    if (isMe(this.g, anchor.ref) && this.g.delve) return 0; // the player's position is on the Stair's floor: nothing to walk to up here
     if (dist(a.x, a.y, anchor.x, anchor.y) > FOLLOW_DIST) {
       this.follow(a, rt, anchor);
       return 1;
@@ -570,13 +573,13 @@ export class Parties {
   /** The monster the party is fighting right now (elite focus, the anchor's target). */
   private focusOf(p: Party, self: AgentState): Monster | null {
     if (p.focus && !p.focus.dead) return p.focus;
-    if (p.members.includes('player')) {
+    if (p.members.includes(refOf(this.g))) {
       const act = this.g.action;
       if (act && act.type === 'attack' && !act.monster.dead && dist(act.monster.x, act.monster.y, self.x, self.y) < SHARE_RANGE) return act.monster;
-      for (const m of this.g.monsters) if (!m.dead && m.target === 'player' && dist(m.x, m.y, self.x, self.y) < SHARE_RANGE) return m;
+      for (const m of this.g.monsters) if (!m.dead && isMe(this.g, m.target) && dist(m.x, m.y, self.x, self.y) < SHARE_RANGE) return m;
     }
     for (const id of p.members) {
-      if (id === self.id || id === 'player') continue;
+      if (id === self.id || isPlayerRef(id)) continue;
       const t = this.sim.rt.get(id)?.target;
       if (t && !t.dead && dist(t.x, t.y, self.x, self.y) < 10) return t;
     }
@@ -602,7 +605,7 @@ export class Parties {
     let i = 0;
     if (p) for (const id of p.members) {
       if (id === a.id) break;
-      if (id !== 'player') i++;
+      if (!isPlayerRef(id)) i++;
     }
     const [dx, dy] = SLOTS[i % SLOTS.length];
     const tx = Math.floor(anchor.x + dx);
@@ -692,7 +695,7 @@ export class Parties {
     if (!this.warned.has(a.id)) {
       this.warned.add(a.id);
       this.partyChat(p, a, this.pick(LINES.holdFight, {}));
-      if (p.members.includes('player')) this.g.emit('party');
+      if (p.members.includes(refOf(this.g))) this.g.emit('party');
     }
     return true;
   }
@@ -731,7 +734,7 @@ export class Parties {
     const now = this.g.now;
     // members who logged off or wandered off to other business leave
     for (const id of [...p.members]) {
-      if (id === 'player') continue;
+      if (isPlayerRef(id)) continue;
       const a = this.sim.byId(id);
       if (!a || !a.online) {
         this.removeMember(p, id, 'logoff');
@@ -759,7 +762,7 @@ export class Parties {
       if (a.toggleAt - now < PARTY_TUNE.leaveWarn && !this.warned.has(id)) {
         this.warned.add(id);
         this.partySay(p, a, PARTY_LINES.leaveSoon, this.slots(p, id));
-        if (p.members.includes('player')) this.g.emit('party');
+        if (p.members.includes(refOf(this.g))) this.g.emit('party');
       }
       const k = a.task.kind;
       if (k !== 'fight' && k !== 'rift') {
@@ -769,8 +772,8 @@ export class Parties {
       }
     }
     if (!this.list.includes(p)) return;
-    const hasPlayer = p.members.includes('player');
-    const led = p.members[0] === 'player';
+    const hasPlayer = p.members.includes(refOf(this.g));
+    const led = isMe(this.g, p.members[0]);
     if (p.members.length < 2 || (!hasPlayer && now > p.until)) return this.disband(p, true);
     if (hasPlayer) p.until = Math.max(p.until, now + 60);
     if (led) this.followLead(p);
@@ -943,15 +946,15 @@ export class Parties {
   private removeMember(p: Party, ref: Ref, how?: PartyLeaveHow) {
     const i = p.members.indexOf(ref);
     if (i < 0) return;
-    const withPlayer = p.members.includes('player');
+    const withPlayer = p.members.includes(refOf(this.g));
     p.members.splice(i, 1);
     this.byMember.delete(ref);
     this.warned.delete(ref);
     this.fallen.delete(ref);
     this.holdBy.delete(ref);
-    if (ref !== 'player') this.followAt.delete(ref);
+    if (!isPlayerRef(ref)) this.followAt.delete(ref);
     p.roles.delete(ref);
-    if (ref === 'player' && p.tally) this.recap(p);
+    if (isMe(this.g, ref) && p.tally) this.recap(p);
     if (p.members.length >= 2 && this.list.includes(p)) this.assignRoles(p);
     if (!how || !withPlayer) return;
     this.g.emit('partyLeft', { partyId: p.id, ref, name: this.nameOf(ref), how });
@@ -975,7 +978,7 @@ export class Parties {
       const l = this.leaderAgent(p);
       if (l) this.partyChat(p, l, this.r.pick(LINES.disband));
     }
-    const hadPlayer = p.members.includes('player');
+    const hadPlayer = p.members.includes(refOf(this.g));
     this.list.splice(this.list.indexOf(p), 1);
     for (const id of [...p.members]) this.removeMember(p, id);
     if (this.invite?.party === p) this.invite = null;
@@ -993,15 +996,15 @@ export class Parties {
     if (!p || m.boss) return;
     if (p.tally) {
       p.tally.kills++;
-      const k = killer === 'player' ? null : this.sim.byId(killer);
+      const k = isPlayerRef(killer) ? null : this.sim.byId(killer);
       if (k) mateKillGold(this.g, k, m);
     }
     const kpos = this.g.posOf(killer) ?? { x: m.x, y: m.y };
-    const playerCredited = killer === 'player' || (m.contrib.get('player') ?? 0) > m.maxHp * 0.3;
+    const playerCredited = isMe(this.g, killer) || (m.contrib.get(refOf(this.g)) ?? 0) > m.maxHp * 0.3;
     const share = Math.max(1, Math.round(m.xp * XP_SHARE));
     for (const id of p.members) {
       if (id === killer) continue;
-      if (id === 'player') {
+      if (isMe(this.g, id)) {
         if (!playerCredited && dist(this.g.p.x, this.g.p.y, kpos.x, kpos.y) < SHARE_RANGE) this.g.addXp('combat', share);
         continue;
       }
@@ -1011,7 +1014,7 @@ export class Parties {
         this.sim.grantXp(a, 'combat', share);
       }
     }
-    if (m.elite && killer !== 'player') {
+    if (m.elite && !isPlayerRef(killer)) {
       const k = this.sim.byId(killer);
       const mates = this.agentsOf(p).filter((a) => a !== k && a.online && dist(a.x, a.y, m.x, m.y) < SHARE_RANGE);
       if (k && mates.length) {
@@ -1027,8 +1030,8 @@ export class Parties {
       }
     }
     // chat8: the player's party talks about an elite that fell to one of its members
-    if (m.elite && p.members.includes('player') && !this.sim.isQuiet && this.r.chance(0.75)) {
-      this.sim.partyDeed('elite', killer === 'player' ? null : this.sim.byId(killer) ?? null, { mob: m.name, kind: m.def.name.toLowerCase() });
+    if (m.elite && p.members.includes(refOf(this.g)) && !this.sim.isQuiet && this.r.chance(0.75)) {
+      this.sim.partyDeed('elite', isPlayerRef(killer) ? null : this.sim.byId(killer) ?? null, { mob: m.name, kind: m.def.name.toLowerCase() });
     }
     if (p.focus === m) {
       if (p.balanced) {
@@ -1046,7 +1049,7 @@ export class Parties {
     const p = this.partyOf(a.id);
     if (!p) return;
     // a fallen partymate of the player walks back from town and rejoins when the group is within reach
-    if (p.members.includes('player') && p.members.length >= 2) {
+    if (p.members.includes(refOf(this.g)) && p.members.length >= 2) {
       this.fallen.set(a.id, this.g.now);
       a.task = { kind: p.goal === 'rift' && this.g.s.rift.active ? 'rift' : 'fight', until: p.until };
       this.partyChat(p, a, this.pick(LINES.walkBack, { p: this.g.p.name }));
@@ -1063,7 +1066,7 @@ export class Parties {
   /** Would this item replace what `ref` wears in that slot? */
   private isUpgrade(ref: Ref, it: Item): boolean {
     const slot = BASE[it.base].slot;
-    if (ref === 'player') {
+    if (isMe(this.g, ref)) {
       const cur = this.g.p.equip[slot];
       return this.g.level('combat') >= Math.max(1, it.ilvl - 4) && (!cur || itemPower(it) > itemPower(cur) * 1.05);
     }
@@ -1083,13 +1086,13 @@ export class Parties {
     if (!p) return finder.id;
     const win = this.roll(p, finder, it.name, '', (ref) => this.isUpgrade(ref, it), LINES.rollWin);
     if (win) this.g.emit('partyRoll', win.ref, it, win.rolls);
-    if (win?.ref === 'player' && p.tally) p.tally.won++;
+    if (isMe(this.g, win?.ref) && p.tally) p.tally.won++;
     return win?.ref ?? finder.id;
   }
 
   /** Could `ref` craft with this material now (a recipe they have the level for uses it)? */
   canUseMat(ref: Ref, mat: string): boolean {
-    const lvl = (s: SkillId) => (ref === 'player' ? this.g.level(s) : levelForXp(this.sim.byId(ref)?.xp[s] ?? 0));
+    const lvl = (s: SkillId) => (isMe(this.g, ref) ? this.g.level(s) : levelForXp(this.sim.byId(ref)?.xp[s] ?? 0));
     return RECIPES.some((r) => !r.patron && r.inputs.some((i) => i.id === mat) && lvl(r.skill) >= r.level);
   }
 
@@ -1112,7 +1115,7 @@ export class Parties {
     const win = this.roll(p, finder, label, q, (ref) => this.canUseMat(ref, mat), LINES.matWin, 'can craft with it');
     if (!win) return finder.id;
     p.matRollAt = this.g.now;
-    if (win.ref === 'player' && p.tally) p.tally.won++;
+    if (isMe(this.g, win.ref) && p.tally) p.tally.won++;
     this.g.emit('partyMatRoll', win.ref, mat, qty, win.rolls);
     return win.ref;
   }
@@ -1122,7 +1125,7 @@ export class Parties {
     const rollers = p.members.filter((id) => {
       if (id === finder.id) return true;
       // below ground the player only "stands" at the stair for the overworld's upkeep: they are not there to roll
-      if (id === 'player') return !this.g.delve && dist(this.g.p.x, this.g.p.y, finder.x, finder.y) < SHARE_RANGE && this.g.p.hp > 0;
+      if (isMe(this.g, id)) return !this.g.delve && dist(this.g.p.x, this.g.p.y, finder.x, finder.y) < SHARE_RANGE && this.g.p.hp > 0;
       const a = this.sim.byId(id);
       return !!a && a.online && a.hp > 0 && dist(a.x, a.y, finder.x, finder.y) < SHARE_RANGE;
     });
@@ -1138,10 +1141,10 @@ export class Parties {
     rolls.sort((x, y) => y.n - x.n || Number(y.claim) - Number(x.claim) || Number(y.ref === finder.id) - Number(x.ref === finder.id));
     const win = rolls[0];
     const winName = this.nameOf(win.ref);
-    const w = win.ref === 'player' ? null : this.sim.byId(win.ref);
+    const w = isPlayerRef(win.ref) ? null : this.sim.byId(win.ref);
     if (w) this.partyChat(p, w, this.pick(winLines, { n: win.n, item: label, q }));
     // the best loser answers: gracious if they like the winner, grumbling otherwise
-    const runner = rolls.slice(1).find((x) => x.ref !== 'player');
+    const runner = rolls.slice(1).find((x) => !isPlayerRef(x.ref));
     const loser = runner ? this.sim.byId(runner.ref) : null;
     if (loser && runner) {
       const fond = affinity(loser, win.ref) >= 0 && !(runner.claim && win.n - runner.n <= 3);
@@ -1149,11 +1152,11 @@ export class Parties {
       if (this.r.chance(0.7)) this.partyChat(p, loser, this.pick(fond ? LINES.rollGrace : LINES.rollGrumble, { w: winName, n: runner.n }));
     }
     // chat8: in the player's party, someone else (not the winner, not the runner-up who already spoke) may comment
-    if (p.members.includes('player') && !this.sim.isQuiet && this.r.chance(0.5)) this.sim.partyDeed('roll', w ?? null, { item: label }, runner?.ref);
-    if (p.members.includes('player') && rollers.includes('player') && !this.sim.isQuiet) {
-      const list = rolls.map((x) => `${x.ref === 'player' ? 'You' : this.nameOf(x.ref)} ${x.n}${x.claim ? '*' : ''}`).join(', ');
-      this.g.say('', `Party roll for ${q}[${label}]: ${list} — ${win.ref === 'player' ? 'you win' : `${winName} wins`}. (* = ${note})`, 'loot', PARTY_CHAT_COLOR);
-      this.g.toast(win.ref === 'player' ? `You won the roll for ${q}[${label}]!` : `${winName} won ${q}[${label}] (${win.n})`, PARTY_CHAT_COLOR);
+    if (p.members.includes(refOf(this.g)) && !this.sim.isQuiet && this.r.chance(0.5)) this.sim.partyDeed('roll', w ?? null, { item: label }, runner?.ref);
+    if (p.members.includes(refOf(this.g)) && rollers.includes(refOf(this.g)) && !this.sim.isQuiet) {
+      const list = rolls.map((x) => `${isMe(this.g, x.ref) ? 'You' : this.nameOf(x.ref)} ${x.n}${x.claim ? '*' : ''}`).join(', ');
+      this.g.say('', `Party roll for ${q}[${label}]: ${list} — ${isMe(this.g, win.ref) ? 'you win' : `${winName} wins`}. (* = ${note})`, 'loot', PARTY_CHAT_COLOR);
+      this.g.toast(isMe(this.g, win.ref) ? `You won the roll for ${q}[${label}]!` : `${winName} won ${q}[${label}] (${win.n})`, PARTY_CHAT_COLOR);
     }
     return { ref: win.ref, rolls };
   }
@@ -1171,7 +1174,7 @@ export class Parties {
     // only when it makes sense: close by, a similar level, and the player out fighting or roaming
     if (!this.playerFree() || !(g.p.hp > 0)) return;
     const pl = g.level('combat');
-    const fit = (p: Party) => !!p.need && this.fills('player', p.need);
+    const fit = (p: Party) => !!p.need && this.fills(refOf(g), p.need);
     const cands = this.list.filter((p) => {
       if (p.members.length >= PARTY_MAX || p.goal === 'rift') return false;
       const l = this.leaderAgent(p);
@@ -1207,7 +1210,7 @@ export class Parties {
       const d2 = dx * dx + dy * dy;
       if (d2 > R * R || HELP_REFS.has(a.task.ref as string) || a.task.ref === ROADCAMP_REF) continue;
       if (Math.abs(levelForXp(a.xp.combat) - pl) > PARTY_TUNE.levelGap || a.toggleAt - g.now < PARTY_TUNE.soloSessionLeft) continue;
-      const bond = affinity(a, 'player');
+      const bond = affinity(a, refOf(g));
       if (bond <= RIVAL || this.wasSnubbed(a.id)) continue;
       const s = bond - Math.sqrt(d2);
       if (s > bs) {
@@ -1233,7 +1236,7 @@ export class Parties {
     const other = p.members.find((m) => m !== speaker) ?? speaker;
     const at = this.g.posOf(p.members[0]) ?? this.g.p;
     return {
-      p: p.members.includes('player') ? this.g.p.name : this.nameOf(other),
+      p: p.members.includes(refOf(this.g)) ? this.g.p.name : this.nameOf(other),
       leader: this.nameOf(p.members[0] !== speaker ? p.members[0] : other),
       place: this.placeOf(at),
       goal: this.goalText(p).toLowerCase(),
@@ -1244,7 +1247,7 @@ export class Parties {
   goalText(p: Party | null, from?: AgentState | null): string {
     const zone = (x: number, y: number) => this.placeOf({ x, y });
     if (!p) return from ? `Teaming up to hunt in ${zone(from.x, from.y)}` : 'Teaming up';
-    if (p.members[0] === 'player') {
+    if (isMe(this.g, p.members[0])) {
       // the shared goal follows the player's activity
       const act = this.leadActivity();
       if (act === 'stair') return 'Down the Hollow Stair';
@@ -1266,14 +1269,14 @@ export class Parties {
     const p = 'members' in from ? from : null;
     const l = p ? this.leaderAgent(p) : (from as AgentState);
     if (!l) return;
-    const role = p && p.need && this.fills('player', p.need) ? p.need : null;
+    const role = p && p.need && this.fills(refOf(this.g), p.need) ? p.need : null;
     const goal = this.goalText(p, l);
     const expires = this.g.now + PARTY_TUNE.inviteFor;
     this.invite = { party: p, from: l.id, goal, expires, role };
     const line = role
       ? this.pick(LINES.inviteRole, { p: this.g.p.name, role: ROLE_INFO[role].name })
       : this.pick(PARTY_LINES.invite, { p: this.g.p.name, place: this.placeOf(l), goal: goal.toLowerCase() });
-    if (p) this.partyChat({ ...p, members: [...p.members, 'player'] }, l, line);
+    if (p) this.partyChat({ ...p, members: [...p.members, refOf(this.g)] }, l, line);
     else if (!this.sim.isQuiet) {
       l.lastChat = this.g.now;
       this.g.say(l.name, line, 'whisper');
@@ -1293,8 +1296,8 @@ export class Parties {
       this.g.emit('party');
       return false;
     }
-    if (p) this.join(p, 'player');
-    else p = this.create([a!.id, 'player']);
+    if (p) this.join(p, refOf(this.g));
+    else p = this.create([a!.id, refOf(this.g)]);
     const mate = this.r.pick(this.agentsOf(p));
     this.g.toast(`You joined ${this.leaderAgent(p)?.name ?? 'a'}'s party`, PARTY_CHAT_COLOR);
     this.partyChat(p, mate, this.pick(LINES.welcome, { p: this.g.p.name }));
@@ -1313,7 +1316,7 @@ export class Parties {
 
   // ------------------------------------------------------------ Party 2.0 (N1): the API
   private levelOf(ref: Ref): number {
-    if (ref === 'player') return this.g.level('combat');
+    if (isMe(this.g, ref)) return this.g.level('combat');
     const a = this.sim.byId(ref);
     return a ? levelForXp(a.xp.combat) : 0;
   }
@@ -1408,12 +1411,12 @@ export class Parties {
     const r = this.res(code, a.name, busyNote);
     if (!r.ok) {
       if (code !== 'offline' && code !== 'asked' && code !== 'far') this.saidNo.set(kind === 'ask' && p ? `p${p.id}` : a.id, this.g.now + PARTY_TUNE.askCooldown);
-      if (line.length && a.online && a.hp > 0 && !this.sim.isQuiet && by === 'player') {
+      if (line.length && a.online && a.hp > 0 && !this.sim.isQuiet && isMe(this.g, by)) {
         a.lastChat = this.g.now;
         this.g.say(a.name, this.pick(line, { p: this.nameOf(by) }), 'whisper');
       }
     }
-    if (by === 'player') {
+    if (isMe(this.g, by)) {
       this.g.emit('partyAnswer', { kind, ok: r.ok, ref: a.id, name: a.name, reason: r.reason, code });
       this.g.toast(r.ok ? (kind === 'ask' ? `You joined ${a.name}'s party` : `${a.name} joined your party`) : r.reason, r.ok ? PARTY_CHAT_COLOR : '#cccccc');
     }
@@ -1436,7 +1439,7 @@ export class Parties {
     p.members.push(ref);
     this.byMember.set(ref, p);
     const agents = this.agentsOf(p);
-    if (ref === 'player') {
+    if (isMe(this.g, ref)) {
       p.tally = newTally(this.g);
       this.sim.bonds?.onPlayerJoined(agents);
       p.until = Math.max(p.until, this.g.now + 300);
@@ -1444,24 +1447,24 @@ export class Parties {
       const a = this.sim.byId(ref);
       if (a) {
         this.sim.bonds?.onParty(agents);
-        if (p.members.includes('player')) adjustBond(a, 'player', 1);
+        if (p.members.includes(refOf(this.g))) adjustBond(a, refOf(this.g), 1);
         a.task = { kind: p.goal === 'rift' && this.g.s.rift.active ? 'rift' : 'fight', until: p.until };
       }
     }
     if (p.members.length >= 2) this.assignRoles(p);
-    if (p.members.includes('player')) {
+    if (p.members.includes(refOf(this.g))) {
       this.g.emit('partyJoined', { partyId: p.id, ref, name: this.nameOf(ref) });
       this.g.emit('party');
       // quests: the player joins (or forms) a party, or an adventurer joins the player's
-      this.g.act('party', ref === 'player' ? 'join' : 'mate', 1, ref === 'player' ? undefined : ref);
+      this.g.act('party', isMe(this.g, ref) ? 'join' : 'mate', 1, isMe(this.g, ref) ? undefined : ref);
     }
   }
 
   private leaderChanged(p: Party) {
-    if (!p.members.includes('player')) return;
+    if (!p.members.includes(refOf(this.g))) return;
     const l = p.members[0];
     this.g.emit('partyLeader', { partyId: p.id, ref: l, name: this.nameOf(l) });
-    if (l === 'player') this.g.toast('You lead the party now.', PARTY_CHAT_COLOR);
+    if (isMe(this.g, l)) this.g.toast('You lead the party now.', PARTY_CHAT_COLOR);
     // the new leader rallies the group
     else this.partySay(p, this.sim.byId(l) ?? null, PARTY_LINES.regroup, this.slots(p, l));
   }
@@ -1469,12 +1472,12 @@ export class Parties {
   /** Party chat that rolls its line only when someone can hear it (new Party 2.0 lines). */
   private partySay(p: Party, from: AgentState | null, lines: string[], vars: Record<string, string | number> = {}) {
     if (!from || this.sim.isQuiet) return;
-    if (!p.members.includes('player') && dist(from.x, from.y, this.g.p.x, this.g.p.y) > HEAR_RANGE) return;
+    if (!p.members.includes(refOf(this.g)) && dist(from.x, from.y, this.g.p.x, this.g.p.y) > HEAR_RANGE) return;
     this.partyChat(p, from, this.pick(lines, vars));
   }
 
   /** `by` (the player) invites adventurer `id`: into their party, or a new one they lead. */
-  inviteAgent(id: string, by: Ref = 'player'): PartyResult {
+  inviteAgent(id: string, by: Ref = refOf(this.g)): PartyResult {
     const a = this.sim.byId(id);
     if (!a) return this.res('none');
     if (id === by) return this.res('self');
@@ -1482,9 +1485,9 @@ export class Parties {
     if (mine && mine.members.includes(id)) return this.res('member', a.name);
     if (mine && mine.members[0] !== by) return this.res('notLeader');
     if (mine && mine.members.length >= PARTY_MAX) return this.res('full');
-    if (by === 'player' && this.g.delve) return this.res('below');
+    if (isMe(this.g, by) && this.g.delve) return this.res('below');
     // they already asked the player: inviting them back is a yes
-    if (by === 'player' && this.invite?.from === id) return this.acceptInvite() ? { ok: true, reason: `You joined ${a.name}'s party`, code: 'ok' } : this.res('none');
+    if (isMe(this.g, by) && this.invite?.from === id) return this.acceptInvite() ? { ok: true, reason: `You joined ${a.name}'s party`, code: 'ok' } : this.res('none');
     const { code, line } = this.answer(a, by, mine, 'invite');
     const r = this.answered(a, by, 'invite', code, line, mine);
     if (!r.ok) return r;
@@ -1496,12 +1499,12 @@ export class Parties {
   }
 
   /** `by` asks to join party `partyId` (its ◆ marker): the leader answers. */
-  askToJoin(partyId: number, by: Ref = 'player'): PartyResult {
+  askToJoin(partyId: number, by: Ref = refOf(this.g)): PartyResult {
     const p = this.list.find((x) => x.id === partyId);
     if (!p) return this.res('none', '', 'That party has moved on.');
     const mine = this.partyOf(by);
     if (mine) return mine === p ? this.res('member', '', 'You are already in that party.') : this.res('inParty', '', 'Leave your party first.');
-    if (by === 'player' && this.g.delve) return this.res('below');
+    if (isMe(this.g, by) && this.g.delve) return this.res('below');
     const l = this.sim.byId(p.members[0]);
     if (!l) return this.res('none', '', 'That party has no one to ask.');
     if (p.members.length >= PARTY_MAX) {
@@ -1516,7 +1519,7 @@ export class Parties {
   }
 
   /** The leader `by` sends member `ref` away. */
-  kick(ref: Ref, by: Ref = 'player'): PartyResult {
+  kick(ref: Ref, by: Ref = refOf(this.g)): PartyResult {
     const p = this.partyOf(by);
     if (!p) return this.res('notMember');
     if (p.members[0] !== by) return this.res('notLeader');
@@ -1537,7 +1540,7 @@ export class Parties {
   }
 
   /** The leader `by` hands the lead to member `ref`. */
-  setLeader(ref: Ref, by: Ref = 'player'): PartyResult {
+  setLeader(ref: Ref, by: Ref = refOf(this.g)): PartyResult {
     const p = this.partyOf(by);
     if (!p) return this.res('notMember');
     if (p.members[0] !== by) return this.res('notLeader');
@@ -1551,18 +1554,18 @@ export class Parties {
   }
 
   /** `by` leaves their party (the next member leads; a party of one disbands). */
-  leave(by: Ref = 'player'): PartyResult {
+  leave(by: Ref = refOf(this.g)): PartyResult {
     const p = this.partyOf(by);
     if (!p) return this.res('notMember', '', 'You are not in a party.');
     this.removeMember(p, by, 'left');
-    if (by === 'player') this.g.toast('You left the party', '#cccccc');
+    if (isMe(this.g, by)) this.g.toast('You left the party', '#cccccc');
     if (p.members.length < 2) this.disband(p, true);
     this.g.emit('party');
     return { ok: true, reason: 'You left the party.', code: 'ok' };
   }
 
   /** The party frame for `ref` (the player): members with health, role, leader flag, and the goal line. */
-  view(ref: Ref = 'player'): PartyView | null {
+  view(ref: Ref = refOf(this.g)): PartyView | null {
     const p = this.partyOf(ref);
     if (!p) return null;
     const me = this.g.posOf(ref);
@@ -1570,7 +1573,7 @@ export class Parties {
       let hp = 0;
       let maxHp = 1;
       let pos: { x: number; y: number } | null = null;
-      if (id === 'player') {
+      if (isMe(this.g, id)) {
         hp = this.g.p.hp;
         maxHp = this.g.stats.maxHp;
         pos = this.g.p;

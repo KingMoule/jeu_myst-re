@@ -2,6 +2,7 @@
 // Combat points come at ATTUNE_TIER_LEVELS (10/20/30, then 45/60); tier t needs point t+1. One node per tier, in order.
 // Picks are saved per family (optional `player.attune`), so swapping weapons swaps the active tree.
 // Re-picking a family's tree costs gold (ledger out: `attune`).
+import { refOf, type Actor } from './actor';
 import type { Game, Monster } from './game';
 import type { AgentState, PlayerState, SkillXp, Stats } from './state';
 import type { GatherNode } from './world';
@@ -183,10 +184,11 @@ export function resetAttunements(g: Game, fam: WeaponFamily): boolean {
 
 // ---------------------------------------------------------------- effects (hooks called from game.ts)
 
-const runtime = new WeakMap<Game, { wardUntil: number; busy: boolean; riposteUntil: number; basics: number }>();
+// S3.1b sweep, worked example W: the acting player's own (ward, riposte, the static count), keyed by the actor
+const runtime = new WeakMap<Actor, { wardUntil: number; busy: boolean; riposteUntil: number; basics: number }>();
 const rt = (g: Game) => {
-  let s = runtime.get(g);
-  if (!s) runtime.set(g, (s = { wardUntil: -1, busy: false, riposteUntil: -1, basics: 0 }));
+  let s = runtime.get(g.actor);
+  if (!s) runtime.set(g.actor, (s = { wardUntil: -1, busy: false, riposteUntil: -1, basics: 0 }));
   return s;
 };
 
@@ -292,7 +294,7 @@ export function attuneAfterHit(g: Game, m: Monster, dmg: number, basic: boolean)
   try {
     if (g.stats.weapon === 'bow') g.projectiles.push({ x: m.x, y: m.y - 0.4, tx: best.x, ty: best.y - 0.4, t: 0, dur: 0.15, color: '#e8d8a0', kind: 'arrow' });
     else g.addFx('slash', best.x, best.y);
-    g.hitMonster(best, dmg * splash, 'player');
+    g.hitMonster(best, dmg * splash, refOf(g)); // (sweep rule R1, the worked example)
   } finally {
     s.busy = false;
   }
@@ -322,7 +324,7 @@ export function attuneOnKill(g: Game, m: Monster) {
     s.busy = true;
     try {
       g.addFx('sweep', m.x, m.y);
-      for (const o of g.monsters) if (!o.dead && o !== m && dist(m.x, m.y, o.x, o.y) < 2) g.hitMonster(o, g.stats.dmg * 0.6, 'player');
+      for (const o of g.monsters) if (!o.dead && o !== m && dist(m.x, m.y, o.x, o.y) < 2) g.hitMonster(o, g.stats.dmg * 0.6, refOf(g));
     } finally {
       s.busy = false;
     }

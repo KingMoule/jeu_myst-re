@@ -20,6 +20,7 @@ import { virtueValue } from './talismanry';
 import { teleLoot } from './telemetry';
 import type { Game } from './game';
 import type { QuestSave } from './quests';
+import { refOf } from './actor';
 
 /** Pity: each chase chest opened without its unique adds this to the next one's odds... */
 export const PITY_STEP = 0.05;
@@ -156,7 +157,7 @@ export function openChest(g: Game, def: QuestDef, acceptedAt: number): Item | nu
   L.quest = (L.quest ?? 0) + itemValue(item);
   teleLoot(g.s, item.rarity);
   g.p.stats.bestDrop = Math.max(g.p.stats.bestDrop, item.rarity);
-  g.giveItem('player', item);
+  g.giveItem(refOf(g), item);
   const kind = isSpecial(item) ? `a ${itemRarityName(item)} item` : `${itemRarityName(item)} ${BASE[item.base].name}`;
   g.say('', `Reward chest: ${kind}, [${item.name}]${unique ? '. The realm stirs, and settles.' : ''}`, 'loot', itemColor(item));
   // (a toast, not a floater: a floater's jitter would draw on the game's dice)

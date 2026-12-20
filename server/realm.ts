@@ -179,6 +179,11 @@ export interface RealmStatus {
   boot: { chunks: number; of: number; ms: number; warmMs: number; planMs: number };
   chunks: { made: number; awake: number; kB: number };
   players: number;
+  /**
+   * S3.1b: player reads made in the Game's realm phases since boot (`Game.strayP`): code that still reads "the player"
+   * where no player acts. Grows every tick until the S3 sweeps and S3.2-S3.12 convert it; S3.14 asserts 0.
+   */
+  strayP: number;
   /** Realm time (game seconds). */
   timeS: number;
   saves: { count: number; lastAgoS: number | null; lastMs: number; failures: number };
@@ -918,6 +923,7 @@ export class RealmHost {
       boot: { chunks: this.boot.chunks, of: this.boot.of, ms: Math.round(this.boot.ms), warmMs: Math.round(this.boot.warmMs), planMs: Math.round(this.boot.planMs) },
       chunks: { made: this.big?.store.size ?? 0, awake: this.world ? this.world.awakeChunks().length : 0, kB: this.big ? Math.round(this.big.store.bytes / 1024) : 0 },
       players: this.players.size,
+      strayP: this.game ? this.game.strayP : 0,
       timeS: this.game ? Math.floor(this.game.now) : 0,
       saves: { count: this.saves.count, lastAgoS: this.saves.lastAt ? Math.max(0, Math.floor((t - this.saves.lastAt) / 1000)) : null, lastMs: Math.round(this.saves.lastMs), failures: this.saves.failures },
       paths: { queued: this.jobs.length, ...this.paths },

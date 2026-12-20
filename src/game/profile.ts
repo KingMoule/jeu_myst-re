@@ -21,6 +21,7 @@ import { caravanDoing } from './caravans';
 import { PLACE_VISIT } from '../data/places';
 import { ruinWalkText } from './ruinwalks';
 import { roadCampDoing } from './roadcamps';
+import { refOf } from './actor';
 
 /** "5m ago" style relative time (world seconds). */
 export function fmtAgo(sec: number): string {
@@ -151,7 +152,7 @@ export function agentProfile(g: Game, a: AgentState): AgentProfile {
     deeds: [...(a.deeds ?? [])].reverse().map((d) => ({ ago: fmtAgo(g.now - d.t), text: d.text })),
     friends: g.sim.bonds.friendsOf(a).slice(0, 4).map((x) => ({ id: x.id, name: x.name })),
     rivals: g.sim.bonds.grudgesOf(a).slice(0, 3).map((x) => ({ id: x.id, name: x.name })),
-    opinion: { label: opinionLabel(affinity(a, 'player')), value: Math.round(affinity(a, 'player')) },
+    opinion: { label: opinionLabel(affinity(a, refOf(g))), value: Math.round(affinity(a, refOf(g))) },
     calling: callingHistory(a),
     standing: agentStandingText(a),
     title: agentTitle(a),

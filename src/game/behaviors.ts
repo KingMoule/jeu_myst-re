@@ -1,5 +1,6 @@
 import { dist } from '../core/util';
 import { MONSTER, monsterStats, type MonsterDef } from '../data/monsters';
+import { isMe, refOf } from './actor';
 import { eliteOnHit } from './elites';
 import type { Ember, Game, Lane, Monster, Ref, Smoke, Sweep, Wave, Web } from './game';
 import { T } from './world';
@@ -599,7 +600,7 @@ export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => b
   if (b === 'ambush') {
     if (m.lurk) {
       if (canSpring() && dist(m.x, m.y, g.p.x, g.p.y) < AMBUSH_RANGE) {
-        springAmbush(g, m, 'player');
+        springAmbush(g, m, refOf(g));
         return false;
       }
       if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
@@ -681,7 +682,7 @@ export function hazardMonsters(g: Game): readonly Monster[] {
  */
 function victims(g: Game, test: (x: number, y: number) => boolean): Ref[] {
   const out: Ref[] = [];
-  if (test(g.p.x, g.p.y)) out.push('player');
+  if (test(g.p.x, g.p.y)) out.push(refOf(g));
   const run = g.delve;
   if (run && g.world === run.floor.world) {
     for (const al of run.allies ?? []) if (!al.down && test(al.x, al.y)) out.push(al.id);
@@ -1112,7 +1113,7 @@ const CAUGHT_TEXT: Record<Catch, [string, string]> = {
 };
 /** Tell the realm (an adventurer caught says so, now and then): hook for the nesting kinds' catches. */
 function caught(g: Game, ref: Ref, m: Monster, how: Catch) {
-  if (ref === 'player') {
+  if (isMe(g, ref)) {
     const [t, c] = CAUGHT_TEXT[how];
     g.float(g.p.x, g.p.y - 1.3, t, c, true);
   } else g.sim.caught?.(ref, m, how);
@@ -1407,7 +1408,7 @@ function rootTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): bo
     // asleep: a stump like any other, until someone walks right past
     const d = dist(m.x, m.y, g.p.x, g.p.y);
     if (d < WAKE_R && canSpring()) {
-      wake(g, m, 'player');
+      wake(g, m, refOf(g));
       return true;
     }
     // (Monsters 7) brushing right past it wakes it even on quiet ground: its roots stir with no quarry, and only
@@ -1678,7 +1679,7 @@ export function splitApart(g: Game, m: Monster, killer: Ref) {
     h.atkTimer = SPLIT_FORM + 0.4;
     h.face = s;
   }
-  if (killer === 'player') g.float(m.x, m.y - 1.1 * m.size, 'It splits!', '#bfe0ff', true);
+  if (isMe(g, killer)) g.float(m.x, m.y - 1.1 * m.size, 'It splits!', '#bfe0ff', true);
   else caught(g, killer, m, 'split');
 }
 
@@ -1829,7 +1830,7 @@ function run(g: Game, m: Monster, L: Lane) {
     L.hit.push(ref);
     const p = g.posOf(ref);
     if (p) g.addFx('slam', p.x, p.y, '0.5');
-    if (ref === 'player') g.float(g.p.x, g.p.y - 1.3, 'Bowled over!', '#ffb36a', true);
+    if (isMe(g, ref)) g.float(g.p.x, g.p.y - 1.3, 'Bowled over!', '#ffb36a', true);
     g.monsterStrike(m, ref, dmg);
     struck = true;
   }
@@ -2079,7 +2080,7 @@ function loose(g: Game, m: Monster, set: Lane[], off: number) {
     for (const ref of hit) {
       if (L.hit.includes(ref)) continue;
       L.hit.push(ref);
-      if (ref === 'player') g.float(g.p.x, g.p.y - 1.3, 'Spined!', '#ffb36a', true);
+      if (isMe(g, ref)) g.float(g.p.x, g.p.y - 1.3, 'Spined!', '#ffb36a', true);
       g.monsterStrike(m, ref, dmg, false);
       struck = true;
     }
@@ -2191,7 +2192,7 @@ function rollWave(g: Game, m: Monster, W: Wave) {
     W.hit.push(ref);
     const p = g.posOf(ref);
     if (p) g.addFx('slam', p.x, p.y, '0.5');
-    if (ref === 'player') g.float(g.p.x, g.p.y - 1.3, 'Swept!', '#9fe0ff', true);
+    if (isMe(g, ref)) g.float(g.p.x, g.p.y - 1.3, 'Swept!', '#9fe0ff', true);
     g.monsterStrike(m, ref, dmg, false);
     struck = true;
   }
@@ -2236,7 +2237,7 @@ function sweepTick(g: Game, m: Monster): boolean {
         S.hit.push(ref);
         const p = g.posOf(ref);
         if (p) g.addFx('slam', p.x, p.y, '0.5');
-        if (ref === 'player') g.float(g.p.x, g.p.y - 1.3, 'Swept aside!', '#ffd27a', true);
+        if (isMe(g, ref)) g.float(g.p.x, g.p.y - 1.3, 'Swept aside!', '#ffd27a', true);
         g.monsterStrike(m, ref, dmg, false);
         struck = true;
       }
@@ -2334,7 +2335,7 @@ function thornBurst(g: Game, m: Monster) {
   for (const ref of victims(g, (x, y) => dist(x, y, m.x, m.y) <= THORN_BURST_R && !g.world.safeAt(x, y))) {
     const p = g.posOf(ref);
     if (p) g.addFx('slam', p.x, p.y, '0.5');
-    if (ref === 'player') g.float(g.p.x, g.p.y - 1.3, 'Thorns!', '#b6e07a', true);
+    if (isMe(g, ref)) g.float(g.p.x, g.p.y - 1.3, 'Thorns!', '#b6e07a', true);
     g.monsterStrike(m, ref, dmg, false);
     struck = true;
   }
@@ -2350,7 +2351,7 @@ function prick(g: Game, m: Monster, src: Ref) {
   const last = (m.thornPricked ??= {});
   if (now - (last[src] ?? -Infinity) < THORN_GAP) return;
   last[src] = now;
-  if (src === 'player') g.float(g.p.x, g.p.y - 1.3, 'Pricked!', '#b6e07a', true);
+  if (isMe(g, src)) g.float(g.p.x, g.p.y - 1.3, 'Pricked!', '#b6e07a', true);
   g.monsterStrike(m, src, m.dmg * THORN_MUL, false);
 }
 

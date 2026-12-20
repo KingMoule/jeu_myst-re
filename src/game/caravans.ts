@@ -11,6 +11,7 @@ import { makeItem, rollRarity, tierForIlvl } from './loot';
 import { free } from './hunters';
 import { outpostFound, outpostRoute, roadRoute } from './outpost';
 import { postAftermath } from './aftermath';
+import { isPlayerRef, refOf } from './actor';
 import type { Game, Monster } from './game';
 import type { AgentState } from './state';
 // TODO(R1.4/R1.10): the road net and routes read solo World arrays (tiles, zone, reach); caravans move to the route graph
@@ -395,7 +396,7 @@ export function caravanTick(g: Game, dt: number) {
   if (rt.stragglers.length) {
     rt.stragglers = rt.stragglers.filter((s) => {
       if (s.m.dead) return false;
-      if (g.now < s.until || s.m.target === 'player') return true;
+      if (g.now < s.until || isPlayerRef(s.m.target)) return true;
       s.m.dead = true; // they melt back into the wilds
       return false;
     });
@@ -596,6 +597,7 @@ export function caravanCall(g: Game, a: AgentState): boolean {
 }
 
 /** Bank a fallen (or leftover) raider's damage taken: the player's and everyone's (playerShare). */
+// S3.1b R6: `pDmg` is one pool on the saved caravan with no Game in scope: players' shares per ref are S3.4's
 function bank(cv: Caravan, m: Monster) {
   for (const [k, v] of m.contrib) {
     cv.raidDmg += v;
@@ -990,16 +992,16 @@ function arrive(g: Game, rt: CaravanRuntime, cv: Caravan) {
   const share = playerShare(cv);
   if (share >= MIN_SHARE) {
     const gold = Math.max(1, Math.round(pay * (0.25 + 0.75 * share) * g.r.range(0.9, 1.1)));
-    g.credit('player', gold, 'caravan');
+    g.credit(refOf(g), gold, 'caravan');
     g.ledger('in', 'caravan', gold);
-    if (qty) g.giveMat('player', good, qty);
+    if (qty) g.giveMat(refOf(g), good, qty);
     if (!cv.turned) (g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1), g.act('caravan', cv.dest);
     const pct = Math.round(share * 100);
     g.say('', `The caravan master pays you ${gold}g${qty ? ` and ${qty} ${MAT[good].name}` : ''} for your guard (your share: ${pct}%).`, 'loot', CARAVAN_COLOR);
     g.toast(cv.turned ? `Caravan brought home! +${gold}g` : `Caravan home safe! +${gold}g`, CARAVAN_COLOR);
     if (!cv.turned && g.r.chance(0.03 + 0.07 * share)) {
       const it = rareFind(g.r, cv.level + 2, g.stats.magicFind);
-      g.giveItem('player', it);
+      g.giveItem(refOf(g), it);
       g.say('', `...and presses a ${it.name} into your hands: "Found it in a crate nobody claimed."`, 'loot', CARAVAN_COLOR);
     }
     g.emit('gold');
@@ -1143,7 +1145,7 @@ function coarseTrip(g: Game, rt: CaravanRuntime, slot: number, cv: Caravan | nul
   const share = cv ? playerShare(cv) : 0;
   if (share >= MIN_SHARE) {
     const gold = Math.max(1, Math.round(pay * (0.25 + 0.75 * share)));
-    g.credit('player', gold, 'caravan');
+    g.credit(refOf(g), gold, 'caravan');
     g.ledger('in', 'caravan', gold);
     if (!turned) (g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1), g.act('caravan', cv!.dest);
     g.system(`While you were away, the caravan you guarded made it home: the master left you ${gold}g (your share: ${Math.round(share * 100)}%).`, CARAVAN_COLOR);
@@ -1330,7 +1332,7 @@ export function sponsorCaravan(g: Game, mat: string): SponsorResult {
   if (!cv) {
     // no road after all: undo (the goods go to the player's mailbox, the fee comes back)
     g.p.gold += fee;
-    g.giveMat('player', mat, got);
+    g.giveMat(refOf(g), mat, got);
     g.emit('gold');
     return 'blocked';
   }
@@ -1359,7 +1361,7 @@ function sponsorDelivered(g: Game, sp: Sponsorship, n: number, away = false) {
 /** A sponsored wagon turned back with its cargo: the goods come home to the player. */
 function sponsorReturned(g: Game, c: { mat: string; qty: number }, away = false) {
   delete g.s.sponsorCargo;
-  g.giveMat('player', c.mat, c.qty);
+  g.giveMat(refOf(g), c.mat, c.qty);
   g.system(`${away ? 'While you were away, your' : 'Your'} caravan turned back short of ${OUTPOST_SHORT}: its ${c.qty} ${MAT[c.mat].name} are yours again (the drovers keep their fee).`, CARAVAN_COLOR);
 }
 
@@ -1373,7 +1375,7 @@ function sponsorLost(g: Game, cargo: boolean, away: boolean) {
 export function sponsorSale(g: Game, gold: number) {
   if (!(gold > 0) || !Number.isFinite(gold)) return;
   const mine = gold * SPONSOR_SHARE;
-  g.credit('player', mine, 'caravan sale');
+  g.credit(refOf(g), mine, 'caravan sale');
   g.ledger('out', 'caravan goods', gold - mine);
   const k = (g.p.stats.sponsorGold ?? 0) + mine;
   g.p.stats.sponsorGold = Math.round(k * 10) / 10;

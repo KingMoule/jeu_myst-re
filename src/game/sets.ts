@@ -4,6 +4,7 @@ import { POWERS, SET, SETS, SET_COLOR, UNIQUE, UNIQUES, UNIQUE_COLOR, type Power
 import { dist } from '../core/util';
 import { affixValue, makeItem, tierForIlvl } from './loot';
 import type { Game, Monster } from './game';
+import { refOf, type Actor } from './actor';
 
 /**
  * Uniques and sets: creation, drop gating, set bonuses and special powers.
@@ -109,10 +110,10 @@ interface PowerRuntime {
   hasteUntil: number;
   busy: boolean;
 }
-const runtimes = new WeakMap<Game, PowerRuntime>();
+const runtimes = new WeakMap<Actor, PowerRuntime>();
 function rt(g: Game): PowerRuntime {
-  let s = runtimes.get(g);
-  if (!s) runtimes.set(g, (s = { hits: 0, hasteUntil: 0, busy: false }));
+  let s = runtimes.get(g.actor);
+  if (!s) runtimes.set(g.actor, (s = { hits: 0, hasteUntil: 0, busy: false }));
   return s;
 }
 const pw = (g: Game, id: PowerId) => g.stats.powers?.[id] ?? 0;
@@ -132,10 +133,10 @@ export function powerOnHit(g: Game, m: Monster, amount: number) {
     const nova = pw(g, 'nova');
     if (nova && ++s.hits % 5 === 0) {
       g.addFx('sweep', m.x, m.y);
-      for (const o of g.monsters) if (!o.dead && dist(m.x, m.y, o.x, o.y) < 2.4) g.hitMonster(o, g.stats.dmg * (nova / 100), 'player');
+      for (const o of g.monsters) if (!o.dead && dist(m.x, m.y, o.x, o.y) < 2.4) g.hitMonster(o, g.stats.dmg * (nova / 100), refOf(g));
     }
     const echo = pw(g, 'echoStrike');
-    if (echo && !m.dead && g.r.chance(echo / 100)) g.hitMonster(m, amount * 0.5, 'player');
+    if (echo && !m.dead && g.r.chance(echo / 100)) g.hitMonster(m, amount * 0.5, refOf(g));
   } finally {
     s.busy = false;
   }
@@ -169,7 +170,7 @@ export function powerOnHurt(g: Game, m: Monster, dmg: number) {
   if (s.busy) return;
   s.busy = true;
   try {
-    g.hitMonster(m, (dmg * th) / 100, 'player');
+    g.hitMonster(m, (dmg * th) / 100, refOf(g));
   } finally {
     s.busy = false;
   }

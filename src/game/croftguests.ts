@@ -19,6 +19,7 @@ import { croftRoute, laneHome, laneWalk } from './croftlane';
 import type { Game } from './game';
 import { croftSay, homeRuntime, stallSale, stallWants, storeRoom } from './homestead';
 import { affinity, RIVAL } from './bonds';
+import { refOf } from './actor';
 import type { AgentState } from './state';
 
 /**
@@ -329,7 +330,7 @@ export function stallBarterers(g: Game): AgentState[] {
  */
 export function holdStallLooker(g: Game, a: AgentState): boolean {
   const w = RUNTIME.get(g)?.walks.get(a.id);
-  if (!w || w.phase !== 'look' || !a.online || a.hp <= 0 || a.task.ref !== CROFTWALK_REF || affinity(a, 'player') <= RIVAL) return false;
+  if (!w || w.phase !== 'look' || !a.online || a.hp <= 0 || a.task.ref !== CROFTWALK_REF || affinity(a, refOf(g)) <= RIVAL) return false;
   w.at = Math.max(w.at, Math.min(w.linger ?? 0, g.now + 15));
   return true;
 }

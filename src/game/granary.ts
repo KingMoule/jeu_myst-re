@@ -5,6 +5,7 @@ import type { Game } from './game';
 import { countMat, removeMat } from './inventory';
 import type { AgentState, GameState } from './state';
 import { seasonAt, seasonDef } from './seasons';
+import { refOf } from './actor';
 
 /**
  * Granary Orders: the town's kitchens and storehouses pin crop orders on the post by the Tilled Field.
@@ -290,12 +291,12 @@ export function fillOrder(g: Game, id: number): boolean {
   removeMat(g.p.inv, o.mat, o.qty);
   take(g, b, o, g.p.name);
   b.byPlayer++;
-  g.credit('player', o.gold, 'granary');
+  g.credit(refOf(g), o.gold, 'granary');
   g.ledger('in', 'granary', o.gold);
   g.addXp('cultivation', o.xp);
   // seeds that do not fit in the bags go to the market mailbox (never lost)
   const seeds = o.seeds.qty;
-  g.giveMat('player', o.seeds.id, seeds);
+  g.giveMat(refOf(g), o.seeds.id, seeds);
   // the next order follows soon after one is filled
   b.nextAt = Math.min(b.nextAt, g.now + 120);
   g.toast(`Order filled: +${o.gold}g${seeds ? `, +${seeds} ${MAT[o.seeds.id].name}` : ''}`, '#ffd700');

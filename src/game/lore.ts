@@ -60,6 +60,7 @@ import { nearCroft } from './homestead';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import type { AgentState, GameState, PlayerState } from './state';
 import type { GatherNode } from './world';
+import { refOf } from './actor';
 
 /**
  * Gathering 2: lore and curios (data/lore.ts).
@@ -249,7 +250,7 @@ function announceRank(g: Game, l: LoreDef, rank: number, n: number, x: number, y
 function announceCurio(g: Game, l: LoreDef, qty: number, x: number, y: number) {
   const lo = ensureLore(g.p);
   const c = MAT[l.curio];
-  g.giveMat('player', l.curio, qty);
+  g.giveMat(refOf(g), l.curio, qty);
   const first = !lo.found.includes(l.curio);
   if (first) lo.found.push(l.curio);
   const many = qty > 1 ? `${qty} ` : '';
@@ -450,7 +451,7 @@ export function sellToCollector(g: Game, id: string, qty = 1): number {
   if (!(q > 0)) return 0;
   removeMat(g.p.inv, id, q);
   const gold = collectorPrice(id) * q;
-  g.credit('player', gold, 'vendor');
+  g.credit(refOf(g), gold, 'vendor');
   g.ledger('in', 'collector', gold);
   g.float(g.p.x, g.p.y - 1, `+${gold}g`, '#ffd700');
   g.toast(`Sold ${q} ${MAT[id].name} to the collector (+${gold}g).`, '#ffd700');
