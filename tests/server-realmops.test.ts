@@ -25,7 +25,8 @@ import { RealmClient, type RealmClientEnv } from '../src/net/realmclient';
 import { Game } from '../src/game/game';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { bindGame, PREDICT_WAIT } from '../src/net/realmview';
-import { act, entryKey } from '../src/game/ops';
+import { act, entryKey, REFUSAL } from '../src/game/ops';
+import { PartyApi } from '../src/ui/partyapi';
 import { offer } from '../src/game/quests';
 import { BOOK_GOAL, QUEST } from '../src/data/quests';
 import { GOAL_ORDER } from '../src/game/goals';
@@ -589,19 +590,105 @@ describe('the panels through the realm server (S2.3)', () => {
   }, 120_000);
 
   // S2.4 (docs/design/s24-ops.md "Build plan" §6): the homestead's, guild's and party's panels through the server
-  it.todo('S2.4: a croft op answers range in the realm (no croft on its map); a bad shape is bad; nothing changes on either side');
-  it.todo('S2.4: guild founding and joining are not sent (solo toast); donate, leave, build answer the game\'s refusal; the guild tab shows the server\'s guilds and names');
-  it.todo('S2.4: an adventurer\'s party offer reaches the client\'s invite card; accept, make leader, leave through PartyApi; the frame shows the server\'s party');
-  it.todo('S2.4: when the player leaves the realm, the seat leaves its party and its offers are dropped');
+  it('S2.4: a croft op answers range in the realm (no croft on its map); a bad shape is bad; nothing changes on either side', async () => {
+    const g = host.game;
+    expect(g.s.homestead).toBeUndefined();
+    expect(await ask(() => act(cg, 'homeClaim'))).toMatchObject({ o: 'homeClaim', ok: false, err: 'range' });
+    expect(await ask(() => cg.remoteOp!('homeBuild', ['castle']))).toMatchObject({ ok: false, err: 'bad' });
+    expect(g.s.homestead).toBeUndefined();
+    expect(cg.s.homestead).toBeUndefined();
+    same();
+  }, 60_000);
+
+  it('S2.4: guild founding and joining are not sent (solo toast); donate, leave, build answer the game\'s refusal; the guild tab shows the server\'s guilds and names', async () => {
+    const g = host.game;
+    const toasts: string[] = [];
+    cg.on('toast', (t: string) => toasts.push(t));
+    // founding is the solo game's for now: no op goes out, the client says so
+    const sent = answers.length;
+    act(cg, 'guildFound', 'Test Hall');
+    await flow();
+    expect(toasts).toContain(REFUSAL.solo);
+    expect(answers.length).toBe(sent);
+    expect(g.sim.guilds.playerGuild).toBeFalsy();
+    // the others are real ops: the seat is in no guild, so the game refuses
+    expect(await ask(() => act(cg, 'guildDonate', 100))).toMatchObject({ ok: false, err: 'refused' });
+    expect(await ask(() => act(cg, 'guildBuild', 'ring'))).toMatchObject({ ok: false, err: 'refused', msg: 'You are not in a guild.' });
+    // the guild tab: the server's guilds, names and levels reach the client
+    const a = g.sim.addAgent(30);
+    const book = { list: [{ id: 'g_t', name: 'Test Wardens', tag: 'TW', color: '#88aacc', ethos: 'warband', founded: 0, founder: a.id, leader: a.id, members: [a.id], bank: 500, renown: 0 }], nextId: 2 };
+    g.s.guilds = book as typeof g.s.guilds;
+    g.sim.guilds.reindex();
+    await flow(24);
+    expect(cg.s.guilds!.list[0].name).toBe('Test Wardens');
+    expect(cg.sim.guilds.nameOf(a.id)).toBe(a.name);
+    expect(cg.sim.guilds.guildOf(a.id)?.id).toBe('g_t');
+    expect(cg.sim.guilds.totalLevels(cg.s.guilds!.list[0])).toBe(g.sim.guilds.totalLevels(book.list[0] as never));
+    // clean for the tests after
+    g.s.guilds!.list = [];
+    g.sim.guilds.reindex();
+    await flow(24);
+    expect(cg.s.guilds!.list.length).toBe(0);
+  }, 60_000);
+
+  it('S2.4: an adventurer\'s party offer reaches the client\'s invite card; accept, make leader, leave through PartyApi; the frame shows the server\'s party', async () => {
+    const g = host.game;
+    const p = g.p;
+    const api = new PartyApi(cg);
+    const P = g.sim.parties;
+    const a = g.sim.addAgent(20);
+    g.sim.setOnline(a, true);
+    a.x = p.x + 1;
+    a.y = p.y + 1;
+    a.toggleAt = g.now + 99999;
+    a.task = { kind: 'fight', until: g.now + 9999 };
+    P.sendInvite(a);
+    await flow(24);
+    expect(api.invite()).toMatchObject({ fromRef: a.id, from: a.name });
+    expect(await ask(() => api.accept())).toMatchObject({ o: 'partyAccept', ok: true });
+    expect(P.playerParty?.members).toContain(a.id);
+    await flow(24);
+    expect(api.view()?.members.map((m) => m.ref)).toEqual(P.view('player')!.members.map((m) => m.ref));
+    expect(api.invite()).toBeNull();
+    // the adventurer leads a new pair: the player is handed the lead (the realm's side), then gives it back through the panel
+    expect(await ask(() => api.setLeader(a.id))).toMatchObject({ ok: false, err: 'refused', msg: 'Only the party leader can do that.' });
+    expect(P.setLeader('player', a.id).ok).toBe(true);
+    expect(P.playerParty!.members[0]).toBe('player');
+    expect(await ask(() => api.setLeader(a.id))).toMatchObject({ o: 'partyLead', ok: true });
+    expect(P.playerParty!.members[0]).toBe(a.id);
+    expect(await ask(() => api.kick(a.id))).toMatchObject({ ok: false, err: 'refused', msg: 'Only the party leader can do that.' });
+    expect(await ask(() => api.leave())).toMatchObject({ o: 'partyLeave', ok: true });
+    expect(P.playerParty).toBeNull();
+    await flow(24);
+    expect(api.view()).toBeNull();
+  }, 60_000);
+
   it('after leaving, ops do nothing; the character, its name and its explored mask come back as they were', async () => {
     const g = host.game;
     const pid = me.id;
     const explored = g.s.realm2!.explored!;
+    // S2.4: the seat is in a party and holds a party and a guild offer when its player goes
+    const P = g.sim.parties;
+    const m = g.sim.addAgent(20);
+    g.sim.setOnline(m, true);
+    m.x = g.p.x + 1;
+    m.y = g.p.y + 1;
+    m.toggleAt = g.now + 99999;
+    m.task = { kind: 'fight', until: g.now + 9999 };
+    P.sendInvite(m);
+    expect(P.acceptInvite()).toBe(true);
+    expect(P.playerParty).toBeTruthy();
+    P.invite = { party: null, from: m.id, goal: 'Hunting', expires: g.now + 30 } as never;
+    g.sim.guilds.invite = { guild: { id: 'g_t', name: 'Test Wardens', tag: 'TW', color: '#88aacc', ethos: 'warband', founded: 0, founder: m.id, leader: m.id, members: [m.id], bank: 500, renown: 0 }, expires: g.now + 90 } as never;
     const before = JSON.stringify(g.p);
     const ws = client.ws!;
     client.close();
     for (let k = 0; k < 200 && host.player; k++) await sleep(10);
     expect(host.player).toBeNull();
+    // the seat was freed: out of its party, its offers dropped
+    expect(P.playerParty).toBeNull();
+    expect(P.invite).toBeNull();
+    expect(g.sim.guilds.invite).toBeNull();
     // the old socket is gone; the realm takes no op for a player who left
     expect(ws.readyState).toBeGreaterThanOrEqual(2);
     expect(host.op(pid, 'sellToVendor', [0])).toEqual({ err: 'not_in' });

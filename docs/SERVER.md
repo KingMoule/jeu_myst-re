@@ -263,11 +263,40 @@ S1) -> R1/R2 -> S2 -> S3 -> launch (fresh start).
   again. A known character keeps theirs.
 - **Explored mask**: `GameState.realm2.explored` is the character's: saved in their player document (`explored`), put on
   the Game when they join, taken off when they leave (the realm document never keeps it), mirrored to the client.
-- **Numbers**: see the DEVLOG entry. `tests/server-realmops.test.ts` (6). `scripts/realmshot.mjs` answers the name
+- **Numbers**: see the DEVLOG entry. `tests/server-realmops.test.ts`. `scripts/realmshot.mjs` answers the name
   prompt, crafts what it gathered and places and cancels a sell order through the panels' buttons.
-- **Not yet**: the homestead's, guild's and party's panels (their actions are not ops yet: the guard puts their local
-  changes back; most of their places are not in the realm map yet); the realm has no vendor station yet (vendor ops
-  answer `range`); several players (S3).
+- **Not yet**: the realm has no vendor station yet (vendor ops answer `range`); several players (S3). (The
+  homestead's, guild's and party's panels: S2.4, below.)
+
+## S2.4: the homestead's, guild's and party's panels through the server (behind the same flag)
+Spec: `docs/design/s24-ops.md`. Solo never changes (`act` is a plain call; simhash unchanged; no save change).
+- **Ops by family** (`src/game/ops.ts`; the new ones run on the same functions the panels called before): the croft
+  (`homeClaim`, `homeRest`, `homeBuild`, `homeUpgrade`, `homeStoreAll`, `homeTake`, `homeHang`, `homeTakeDown`,
+  `homeCart`, `homeSow`, `homeSowAll`, `homeHarvest`, `homeHarvestAll`, `homeStock`, `homePrice`, `homeUnstall`,
+  `homeHive`, `homeHoney`, `homeCoop`, `homeEggs`, `homeDecor`, `homeDecorMove`); the guild (`guildFound`,
+  `guildAccept`, `guildDecline`, `guildLeave`, `guildBuild`, `guildDonate`, `guildDeliver`, `guildWager`); the party
+  (`partyAccept`, `partyDecline`, `partyLeave`, `partyInvite`, `partyAsk`, `partyKick`, `partyLead`).
+- **`near`**: an op can name where the player must stand beyond the stations of `at` (`OpDef.near`, `opAt`). The
+  croft's ops (and `storeMat`, `swapWall`) need the player at their croft. The realm's map has no croft yet, so they
+  answer `range` there until S3.5 brings each player's homestead.
+- **The `mat` argument kind**: a material id this build knows (own property of the material table), so a hostile id
+  such as `constructor` never reaches a homestead table. Struct, upgrade and decoration ids and hall lines are enums
+  made from the data.
+- **Guild founding and joining are `solo`** in the realm (`guildFound`, `guildAccept`): the realm's guilds know the
+  player only as the seat `'player'`, whoever sits in it, and the membership is saved in the realm's document, so a
+  guild founded by one player would pass to the next who joins. S3.2 (a ref per character) turns `solo` off. The
+  other guild ops are real: with the seat in no guild the game refuses them.
+- **Mirror**: `guilds` (the realm's guilds, like `market`; the client rebuilds its `Guilds` indexes on arrival) and
+  `social` (`src/game/socialview.ts`: the player's party frame view and make-up, the party offer as the invite card
+  shows it, the guild tab's names and total levels). The client has no adventurers of its own before S3, so the
+  server sends these worked out. A change of the party or of its offer raises the client's `party` and `partyInvite`
+  events. The homestead is not mirrored (there is none in the realm).
+- **The seat is freed** when its player changes (`freeSeat`, `RealmHost.swapPlayer`): out of its party, the party
+  and guild offers made to it dropped. Parties are runtime only, so nothing is saved.
+- **The ack rule** (`runOp`): an answer `said` while the game toasted nothing becomes `refused`, keeping its `msg`, so
+  the client toasts the game's words (before, a `msg` kept it `said` and the client showed nothing).
+- **Tests**: `tests/server-realmops.test.ts` (12), `tests/s24-*.test.ts` (shapes, refusals, done cases and parity with
+  the panels' old calls, op by op).
 
 ## Owner setup (when S1 is ready)
 The Producer guides the owner in French, process only: the computer, Node and Git, a tunnel account, one setup script
