@@ -30,10 +30,19 @@ export function verdict(name: OpName, ret: unknown): { err: string | null; msg?:
  * answer and the same state after (solo must not change).
  */
 export function parity(make: () => Game, name: OpName, args: unknown[], direct: (g: Game) => unknown): unknown {
-  const a = make();
-  const b = make();
-  const ra = (act as (g: Game, op: OpName, ...x: unknown[]) => unknown)(a, name, ...args);
-  const rb = direct(b);
+  // One fixed wall clock for both games: `Game.r` is seeded from Date.now, so two games made in different
+  // milliseconds rolled different yields now and then (a CI failure on 2026-12-20, harvest parity).
+  const real = Date.now;
+  Date.now = () => 1_700_000_000_000;
+  let a: Game, b: Game, ra: unknown, rb: unknown;
+  try {
+    a = make();
+    b = make();
+    ra = (act as (g: Game, op: OpName, ...x: unknown[]) => unknown)(a, name, ...args);
+    rb = direct(b);
+  } finally {
+    Date.now = real;
+  }
   expect(JSON.stringify(ra)).toBe(JSON.stringify(rb));
   // (the save's wall-clock stamps differ between two games made a moment apart)
   const flat = (g: Game) => JSON.stringify({ ...g.s, savedAt: 0, player: { ...g.s.player, created: 0 } });

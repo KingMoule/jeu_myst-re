@@ -3272,6 +3272,8 @@
 ## v0.203.2 — QA 12: land B's tricks, buyer lines, saves mid-behaviour (qa-tester)
 - tests/qa_12.test.ts, 10 headless scenarios (~22 s, Date.now pinned): a lunger's quarry leaving or dying mid wind-up, a lunger removed while under (no ghost ripples), a snapper killed on its counting blow, its quarry leaving with the shell shut (opens at once, a fresh count), saves and the wire mid lunge/shell, a damaged save (junk beliefs, no lastChat) through buyer lines, 20 min of buyer lines (per-buyer gap, deterministic), muted buyer lines leave the sim untouched (rng state and every adventurer), a 3 h catch-up with both kinds mid-trick (silent buyers, no stuck state).
 - Fixed: the blow that killed a Reedback Snapper on its count still shut its shell on the corpse ('shell shut!' float, guard fx, state) (behaviors.ts `shellCount`). Realm 2.0 only: simhash unchanged.
+- Flaky test fixed (it failed this release's first CI run): tests/s24-opcheck.ts `parity` made its two games in different
+  milliseconds (`Game.r` is seeded from Date.now), so a harvest yield differed now and then; one pinned clock for both.
 - Open (roadmap, land B): a dive still bursts at a dead or recalled quarry's old spot; DoT ticks vs the shell count.
 
 ## v0.204.0 — Needs: a crafter goes out for the input they pinned (gameplay-programmer)
