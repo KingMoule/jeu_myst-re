@@ -351,11 +351,11 @@ Decisions:
   most 3, live (hunters at once, counted each second) and offline (the slot's party). A band under 8 online is never
   pulled. Measured live (seed 4242, 61 online, targets kept alive for an hour): 2.5 hunters on average (4%), at most 5.
 - **No poaching**: never an adventurer whose task still carries a job mark (rescue, escort, haul, camp, role), nor
-  one whose last task was a hunt (it goes back to its own life for at least one choice). Offline the same rule.
+  one whose hunt just ran out (it goes back to its own life for at least one choice). Offline the same rule.
 - **Offline dice**: the coarse hunt uses the slot's own rng (`slotRng`); `sim.r` is untouched. A slot is hunted
   once a quarter of it has passed, computed without the clamp.
 - **Pay (§8 holds)**: 22 x the band's top level (308 / 616 / 968 g), about 10% under the fair value of the same
-  elite's own drop at that level for every kind (coin x3 + mats x2 + its two pieces: 383-1268 g, `itemValue`); a
+  elite's own drop at that level for every kind (coin x3 + mats x2 + its two pieces: 381-1268 g, `itemValue`); a
   sharer gets half. The rare-floor roll and the clean-kill roll stay (the arpg must-have). Tested.
 - **Kinds**: T2 `toad` for `mud_gulper`, T3 `imp` for `kindlehound` (unreleased, so no ID rule applies).
 - **Save**: `GameState.bounties` is optional and `ensureBounties` fills it: old saves need no migration.
