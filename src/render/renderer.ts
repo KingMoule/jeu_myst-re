@@ -43,6 +43,7 @@ import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
 import { BASE } from '../data/items';
+import { blockKind, edgeAmt, fillAround, iceAmt, raggedTile, snowAmt } from './groundedge';
 
 /** A hand lantern carried after dark: rows top (handle) to bottom, handle at row 0, column 1. */
 const LANTERN_ROWS = ['.k.', 'kyk', 'yYy', 'kyk', 'kkk'];
@@ -891,9 +892,9 @@ export class Renderer implements Host3D {
 
   // ------------------------------------------------------------- static layers
   /** `look`: a chunked realm's base colour for the tile (its land's shade of the kind, realmlooks.ts). */
-  private tileColor(t: number, x: number, y: number, px: number, py: number): string {
+  private tileColor(t: number, x: number, y: number, px: number, py: number, over = 0): string {
     const base = floorPalette(this.g.world)?.[t] ?? TILE_COLORS[t] ?? '#ff00ff';
-    const amt = this.tileAmt(t, x, y, px, py);
+    const amt = over || this.tileAmt(t, x, y, px, py);
     return amt === 0 ? base : shade(base, amt);
   }
 
@@ -925,7 +926,8 @@ export class Renderer implements Host3D {
       amt = (n - 0.5) * 0.4;
     } else if (t === T.SWAMP) {
       if (hash2(x, y, 3) > 0.7 && n > 0.6) amt = -0.25;
-    }
+    } else if (t === T.SNOW) amt = snowAmt(x, y, px, py, n);
+    else if (t === T.ICE) amt = iceAmt(x, y, px, py, n);
     return amt;
   }
 
@@ -952,14 +954,28 @@ export class Renderer implements Host3D {
         const r0 = (n >> 16) & 255;
         const g0 = (n >> 8) & 255;
         const b0 = n & 255;
+        const around = fillAround(w, x, y, this.around);
+        const rag = !bed && raggedTile(t, around);
+        const edged = !bed && (t === T.LAVA || t === T.FLOOR);
         for (let py = 0; py < TS; py += 2)
           for (let px = 0; px < TS; px += 2) {
+            // near a ragged border a block may take the neighbouring ground's kind (and so its colour)
+            const kk = rag ? blockKind(t, around, x, y, px, py) : k;
+            let rb = r0;
+            let gb = g0;
+            let bb = b0;
+            if (kk !== k) {
+              const nb = parseInt(lookTileColor(w.lookAt!(x, y), kk).slice(1), 16);
+              rb = (nb >> 16) & 255;
+              gb = (nb >> 8) & 255;
+              bb = nb & 255;
+            }
             // (sprites.ts shade's sums, so the pixels are the ones a fillRect of tileColor paints)
-            const amt = this.tileAmt(k, x, y, px, py);
+            const amt = (edged ? edgeAmt(t, around, x, y, px, py) : 0) || this.tileAmt(kk, x, y, px, py);
             const lo = amt < 0;
-            const r = amt === 0 ? r0 : Math.max(0, Math.min(255, Math.round(lo ? r0 * (1 + amt) : r0 + (255 - r0) * amt)));
-            const g = amt === 0 ? g0 : Math.max(0, Math.min(255, Math.round(lo ? g0 * (1 + amt) : g0 + (255 - g0) * amt)));
-            const b = amt === 0 ? b0 : Math.max(0, Math.min(255, Math.round(lo ? b0 * (1 + amt) : b0 + (255 - b0) * amt)));
+            const r = amt === 0 ? rb : Math.max(0, Math.min(255, Math.round(lo ? rb * (1 + amt) : rb + (255 - rb) * amt)));
+            const g = amt === 0 ? gb : Math.max(0, Math.min(255, Math.round(lo ? gb * (1 + amt) : gb + (255 - gb) * amt)));
+            const b = amt === 0 ? bb : Math.max(0, Math.min(255, Math.round(lo ? bb * (1 + amt) : bb + (255 - bb) * amt)));
             for (let j = 0; j < 2; j++)
               for (let i = 0; i < 2; i++) {
                 const o = ((ty * TS + py + j) * W + tx * TS + px + i) * 4;
@@ -1021,9 +1037,14 @@ export class Renderer implements Host3D {
           ctx.fillRect(tx * TS, ty * TS, TS, TS);
           continue;
         }
+        const around = fillAround(w, x, y, this.around);
+        const rag = raggedTile(t, around);
+        const edged = t === T.LAVA || t === T.FLOOR;
         for (let py = 0; py < TS; py += 2)
           for (let px = 0; px < TS; px += 2) {
-            ctx.fillStyle = this.tileColor(t, x, y, px, py);
+            const k = rag ? blockKind(t, around, x, y, px, py) : t;
+            const over = edged ? edgeAmt(t, around, x, y, px, py) : 0;
+            ctx.fillStyle = this.tileColor(k, x, y, px, py, over);
             ctx.fillRect(tx * TS + px, ty * TS + py, 2, 2);
           }
         // shorelines
@@ -1306,6 +1327,8 @@ export class Renderer implements Host3D {
   /** A chunked realm's 2D terrain canvases kept: never fewer than the view holds, and a margin (streamTerrain2d). */
   private chunkCap = CHUNK_CAP;
   private readyMemo = { id: -1, ok: true };
+  /** The ground painters' neighbour kinds of the tile being painted (groundedge.ts `fillAround`), reused. */
+  private around = new Int16Array(4);
 
   /** A chunked realm: is the tile's generation chunk in memory (one lookup per chunk crossed, reset each frame)? */
   private tileReady(x: number, y: number): boolean {

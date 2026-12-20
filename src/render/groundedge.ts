@@ -56,13 +56,35 @@ export function raggedTile(t: number, around: ArrayLike<number>): boolean {
   return false;
 }
 
+/** Block distance from the tile's side `i` (the `around` order: 0 north, 1 east, 2 south, 3 west). */
+function sideDist(i: number, bx: number, by: number): number {
+  return i === 0 ? by : i === 1 ? 7 - bx : i === 2 ? 7 - by : bx;
+}
+
 /**
  * The kind a tile's block paints: its own, or near a ragged border its neighbour's. `px`, `py`: the block's top-left
  * pixel in the tile (even, 0..14). See the plan §1 for the exact rule.
  */
 export function blockKind(t: number, around: ArrayLike<number>, x: number, y: number, px: number, py: number): number {
-  void [around, x, y, px, py, hash2];
-  return t; // TODO(polish-gfx1 W1.1)
+  if (!SOFT.has(t)) return t;
+  const bx = px >> 1;
+  const by = py >> 1;
+  let best = -1;
+  let bd: number = RAGGED.length;
+  for (let i = 0; i < 4; i++) {
+    const a = around[i];
+    if (a === t || !SOFT.has(a)) continue;
+    const d = sideDist(i, bx, by);
+    if (d >= RAGGED.length) continue;
+    if (d < bd) {
+      best = i;
+      bd = d;
+    } else if (d === bd && hash2(x * 16 + px, y * 16 + py, SEED_TIE) < 0.5) {
+      best = i;
+    }
+  }
+  if (best < 0) return t;
+  return hash2(x * 16 + px, y * 16 + py, SEED_RAGGED) < RAGGED[bd] ? around[best] : t;
 }
 
 /**
@@ -70,18 +92,45 @@ export function blockKind(t: number, around: ArrayLike<number>, x: number, y: nu
  * (every real value is non-zero). See the plan §2 and §4.
  */
 export function edgeAmt(t: number, around: ArrayLike<number>, x: number, y: number, px: number, py: number): number {
-  void [t, around, x, y, px, py];
-  return 0; // TODO(polish-gfx1 W1.1)
+  const bx = px >> 1;
+  const by = py >> 1;
+  if (t === T.LAVA) {
+    let bd = CRUST.length;
+    for (let i = 0; i < 4; i++) {
+      if (around[i] === T.LAVA) continue;
+      const d = sideDist(i, bx, by);
+      if (d < bd) bd = d;
+    }
+    if (bd >= CRUST.length) return 0;
+    return hash2(x * 16 + px, y * 16 + py, SEED_CRUST) < CRUST[bd][0] ? CRUST[bd][1] : 0;
+  }
+  if (t === T.FLOOR) {
+    for (let i = 0; i < 4; i++) {
+      if (!SOFT.has(around[i]) || sideDist(i, bx, by) !== 0) continue;
+      const along = i === 0 || i === 2 ? x * 8 + bx : y * 8 + by;
+      return along % KERB.every === 0 ? KERB.joint : KERB.stone;
+    }
+  }
+  return 0;
 }
 
 /** A SNOW block's shade amount: fine grain, wind drifts, glints. `n`: the block's grain hash (renderer's seed 7). Plan §3. */
 export function snowAmt(x: number, y: number, px: number, py: number, n: number): number {
-  void [x, y, px, py, valueNoise];
-  return (n - 0.5) * 0.12; // TODO(polish-gfx1 W1.1)
+  if (n > 1 - SNOW.glint) return SNOW.glintAmt;
+  const v = valueNoise((x * 8 + (px >> 1)) / SNOW.sx, (y * 8 + (py >> 1)) / SNOW.sy, SEED_DRIFT);
+  if (v > SNOW.drift) return SNOW.driftAmt;
+  return (n - 0.5) * SNOW.grain;
 }
 
 /** An ICE block's shade amount: fine grain, glints, a short diagonal crack on some tiles. Plan §3. */
 export function iceAmt(x: number, y: number, px: number, py: number, n: number): number {
-  void [x, y, px, py];
-  return (n - 0.5) * 0.12; // TODO(polish-gfx1 W1.1)
+  const c = hash2(x, y, SEED_CRACK);
+  if (c < ICE.crack) {
+    const bx = px >> 1;
+    const by = py >> 1;
+    const s = Math.floor(hash2(x, y, SEED_CRACK + 1) * (8 - ICE.len + 1));
+    if ((c < ICE.crack / 2 ? bx === by : bx === 7 - by) && bx >= s && bx < s + ICE.len) return ICE.crackAmt;
+  }
+  if (n > 1 - ICE.glint) return ICE.glintAmt;
+  return (n - 0.5) * ICE.grain;
 }
