@@ -3180,7 +3180,7 @@
 - Solo play byte-identical (both simhash pins unchanged; QA compared save bytes over 18,000 ticks against main); no save change. Tests: tests/s32-*.test.ts (5 files), tests/qa_s32.test.ts (14).
 - Open: follow-ups in the roadmap under S3.3, S3.6, S3.7, S3.10 and S3.14.
 
-## vNEXT — Polish: ground edges (technical-artist)
+## v0.198.1 — Polish: ground edges (technical-artist)
 - The tile grid no longer shows as a checkerboard: grass, dark grass, marsh, sand, dirt road, ash and snow interleave in
   2-pixel blocks across their borders (`src/render/groundedge.ts`, seeded hash, both painters in `src/render/renderer.ts`).
 - Lava pools get a dark cooled rim (the 3D glow dims at the edges); paving along soft ground ends in kerbstones with joints.
