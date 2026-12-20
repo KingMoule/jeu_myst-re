@@ -92,4 +92,27 @@ Goals (owner priority → role):
   stacked PR opened through the REST API. Four role agents on BUILD tickets in four worktrees, ~5 min each.
   Second wave in the same hour (the same agents resumed with SendMessage, on the stack's tip): v0.202.1 (polish,
   sound: small finds, the book's page, bells on the server path), v0.203.0 (content: land B's regional elite).
+- 07:34 session (12:34 UTC, 2026-12-20, last of the night): v0.203.1 (polish, graphics: land B's pair get their own
+  shapes), v0.203.2 (QA 12: 10 scenarios on land B's tricks, buyer lines and saves mid-behaviour; a shell shutting on
+  a corpse fixed), v0.204.0 (priority 4: a crafter goes out to gather the input of their own Need, with a trip label
+  and a line; the sim critic's must-have), v0.205.0 (linked loops ML3, content for the late game: Undercroft cuttings,
+  player-side; QA gate PASS with one fix; the Shade Cover drawn). No open player report. Two PRs through the REST API.
 
+## Retrospective (2026-12-20, 12:34 UTC session)
+- Shipped tonight: v0.194.1 through v0.205.0. Quests phase 2 is in (Q7 bounties, Q8 riddle and rites, chapter 2, Q10 QA),
+  chat 8, land B's pair with shapes, two sound passes, ML3. Slipped: Perf 4e (no neutral cut found), Save diet 2, the
+  S1 follow-ups (no server builder tonight), the saved party.
+- Panel playtest (editor 3.5 KEEP, arpg 3 IMPROVE, sim 4 KEEP). Must-haves: (editor) the riddle solve needs its sound
+  and a flourish before more Q8 work; (arpg) chase uniques from one-time quest chests can never be chased again: an
+  "owed" list paid by later chests or bounties; (sim) need-gather trips must be visible: done in v0.204.0.
+  Other findings on the roadmap: four of ~fifteen slots went to Realm 2.0 monsters the solo player cannot meet (point
+  the content lane at the solo middle levels until Realm 2.0 has a playable gate); bounties took four releases of
+  rules for one card (next Q7 ticket adds flavour, not bookkeeping; affix-weighted pay, a band for the frost zone);
+  the snapper's blow-count shell punishes fast builds; sellers should answer a buyer's thanks; the pinned skill
+  should survive a reload.
+- Lessons: (1) a first PR with the safe lanes (polish, QA) opened early and a second for the sim/content lanes keeps
+  CI from blocking everything on one risky change; (2) content the sim must not see yet can live in player-only
+  tables to keep the simhash equal, with the adventurer side as a follow-up that moves the pins on purpose;
+  (3) cherry-picking lanes onto one release branch always conflicts in docs/DEVLOG.md: resolve by union.
+- Next sprint's first picks: the riddle-solve cue and flourish, owed chase uniques, a solo middle-levels content item,
+  one S1 follow-up builder.

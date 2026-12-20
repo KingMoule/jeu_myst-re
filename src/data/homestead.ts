@@ -377,7 +377,7 @@ export const FEATHER_CAP = 12;
  * Croft upgrades: built once each, in place, a real gold and material sink. Ids are saved (`HomesteadSave.up`): add,
  * never rename. `spot`: where it stands, in tiles from the fence's top-left corner (a walkable yard tile).
  */
-export type UpgradeId = 'henrun' | 'cistern';
+export type UpgradeId = 'henrun' | 'cistern' | 'shadecover';
 export interface UpgradeDef {
   id: UpgradeId;
   name: string;
@@ -416,6 +416,18 @@ export const UPGRADES: UpgradeDef[] = [
     mats: [{ id: 'blk_field', qty: 12 }, { id: 'bar_iron', qty: 4 }, { id: 'plank_oak', qty: 6 }],
     level: 12,
     spot: { x: 3, y: 1 },
+  },
+  {
+    // ML3 Undercroft cuttings: L5 (the Hollow Stair's warden splinters) meets L9 (the croft garden)
+    id: 'shadecover',
+    name: 'Shade Cover',
+    icon: '🍄',
+    blurb: 'Ashwood hoops over the garden beds, hung with sacking and a warden splinter at each corner to call the dark in.',
+    does: 'The garden beds are shaded: cuttings from the deep Hollow Stair will take in them.',
+    gold: 2500,
+    mats: [{ id: 'plank_ash', qty: 10 }, { id: 'warden_shard', qty: 4 }],
+    level: 25,
+    spot: { x: 3, y: 3 },
   },
 ];
 export const UPGRADE: Record<UpgradeId, UpgradeDef> = Object.fromEntries(UPGRADES.map((u) => [u.id, u])) as Record<UpgradeId, UpgradeDef>;

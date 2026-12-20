@@ -179,5 +179,17 @@ RECIPES.push({ id: 'brew_featherlight', station: 'alembic', skill: 'alchemy', le
 // first feathers open the warrens' better kit before any trapping is done (combat -> woodcraft -> trapping).
 RECIPES.push({ id: 'wood_snare_pinion', station: 'workbench', skill: 'woodcraft', level: 4, xp: 36, time: 2.2, inputs: [{ id: 'plank_pine', qty: 1 }, { id: 'kite_pinion', qty: 3 }], outMat: { id: 'snare_braided', qty: 1 }, name: 'Fletch a pinion snare' });
 
+/**
+ * ML3 Undercroft cuttings: the shaded croft bed's crops, worth carrying back down the Hollow Stair. Player-side for now:
+ * in RECIPE (crafting) and PLAYER_RECIPES (the station lists) but not in RECIPES, the list adventurers' crafting,
+ * contracts and chat range over, so the realm's sim is as it was. Move them into RECIPES with the adventurer follow-up.
+ */
+export const UNDERCROFT_RECIPES: Recipe[] = [
+  { id: 'brew_undercap', station: 'alembic', skill: 'alchemy', level: 35, xp: 150, time: 3.0, inputs: [{ id: 'crop_undercap', qty: 2 }, { id: 'herb_rimebell', qty: 1 }], outMat: { id: 'pot_undercap', qty: 1 }, name: 'Steep an undercroft tonic' },
+  { id: 'cook_lanternstew', station: 'hearth', skill: 'cooking', level: 40, xp: 130, time: 2.6, inputs: [{ id: 'crop_gloomroot', qty: 2 }, { id: 'fish_glow', qty: 1 }], outMat: { id: 'food_lanternstew', qty: 1 }, name: 'Simmer a lantern stew' },
+];
+/** What the player's station lists show: every recipe, the player-side ones too. */
+export const PLAYER_RECIPES: Recipe[] = [...RECIPES, ...UNDERCROFT_RECIPES];
+
 /** Every recipe by id. Built last, so the recipes pushed after the gear tables (Homestead 3-5) are found too. */
-export const RECIPE: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
+export const RECIPE: Record<string, Recipe> = Object.fromEntries(PLAYER_RECIPES.map((r) => [r.id, r]));

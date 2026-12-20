@@ -6,7 +6,8 @@ import { Game, type Monster } from '../src/game/game';
 import { realm2Kinds, realm2Level, spawnRealm2 } from '../src/game/regionals';
 import { newGame } from '../src/game/save';
 import { T, World } from '../src/game/world';
-import { shellLeft } from '../src/render/hazards';
+import { PIKE_BURST, posed, shellLeft } from '../src/render/hazards';
+import { PIKE_ROWS, SNAPPER_ROWS } from '../src/render/sprites';
 
 // Realm 2.0's content lane, land B (docs/design/map2.md §2.12): the Reedback Snapper (Shell-up). A region-tagged kind
 // the solo game never meets.
@@ -258,5 +259,45 @@ describe('Realm 2.0: Gristlejaw, the delta pike (Bank Lunge)', () => {
     expect(seen[1].dmg).toBe(0);
     expect(seen[2].dmg).toBeCloseTo(m.dmg * LUNGE_MUL, 5);
     expect(LUNGE_WIDE_R).toBeGreaterThan(LUNGE_R + 0.3);
+  });
+});
+
+describe('Realm 2.0, land B: the pair wear their own shapes', () => {
+  it('well-formed pixel art: a snapper plodding, shut and agape; a pike cruising and on end', () => {
+    expect(MONSTER[SNAP].shape).toBe('snapper');
+    expect(MONSTER[PIKE].shape).toBe('pike');
+    const ok = /^[.cCaeHnlws]+$/;
+    for (const frames of [SNAPPER_ROWS, PIKE_ROWS]) {
+      for (const rows of frames) {
+        expect(rows.length).toBe(frames[0].length);
+        for (const r of rows) {
+          expect(r.length).toBe(16);
+          expect(r).toMatch(ok);
+        }
+        expect(rows.join('').replace(/\./g, '').length).toBeGreaterThan(50);
+      }
+      expect(new Set(frames.map((f) => f.join(''))).size).toBe(frames.length);
+    }
+    expect(SNAPPER_ROWS.length).toBe(4);
+    expect(PIKE_ROWS.length).toBe(3);
+  });
+
+  it('frames follow the tricks: shut, then agape as a snapping shell opens; on end just after a burst', () => {
+    const s = setup(1);
+    expect(posed(s.m, s.g.now, 0)).toBe(-1);
+    s.m.shellUntil = s.g.now + SHELL_TIME;
+    expect(posed(s.m, s.g.now, 0)).toBe(2);
+    s.m.shellSnap = true;
+    expect(posed(s.m, s.g.now, 0)).toBe(2);
+    s.m.shellUntil = s.g.now + 0.1;
+    expect(posed(s.m, s.g.now, 0)).toBe(3);
+    const { g, m } = setup(3, PIKE);
+    tick(g, LUNGE_FIRST + 0.05);
+    expect(posed(m, g.now, 0)).toBe(-1);
+    tick(g, LUNGE_WIND + 0.05);
+    expect(m.lungeOff).toBeUndefined();
+    expect(posed(m, g.now, 0)).toBe(2);
+    tick(g, PIKE_BURST);
+    expect(posed(m, g.now, 0)).toBe(-1);
   });
 });

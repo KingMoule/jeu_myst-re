@@ -42,7 +42,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] Q7 follow-up: vendor gold leaned 3-9% lower on three seeds with bounties (within the drift of a control run); watch it in the next balance pass.
   - [ ] Q7 follow-up: the catch-up skips a held slot even after the hold expired, so a second absence ending in the same slot never claims it offline; fixing it moves the simhash.
   - [x] S3 follow-up: bounty claims are credited through the kill hook once (gameplay-programmer) — v0.200.0: with two or more players on the target each paid player (`killPayees`) gets the bounty (killer) or the sharer cut; `bounty` is out of the wire's monster extra.
-  - [ ] The reference simhash pins are now full 561797cbb7b5af0e8b9f7d631e33394bb04bf466 and `--core` a064b48f29fdcfb3ad62b447bc655f8160aa9b1b (the Q7 hold moved them on purpose; v0.199.0 main printed c2f3ef01cf16bf53d6544835cf368a3b59f0dc6b / 06770a2e22d093051b9fa6d1e389ca756e89f31f, not the older pins).
+  - [ ] The reference simhash pins are now full 561797cbb7b5af0e8b9f7d631e33394bb04bf466 and `--core` a064b48f29fdcfb3ad62b447bc655f8160aa9b1b (the Q7 hold moved them on purpose; v0.199.0 main printed c2f3ef01cf16bf53d6544835cf368a3b59f0dc6b / 06770a2e22d093051b9fa6d1e389ca756e89f31f, not the older pins); the needs-gather hook (v0.204.0) keeps both: rechecked, no adventurer holds a gatherable inputs Need in its 2 live minutes).
   - [x] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer) — v0.195.0: `game/notices.ts` (riddle per
     realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
     camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
@@ -96,8 +96,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
-  - [ ] ML3 Undercroft cuttings (gameplay-programmer + technical-artist): deep Hollow Stair floors drop cuttings that
-    grow in a shaded croft bed and feed two new recipes (data/crops, items, recipes, homestead; dungeon, farming).
+  - [x] ML3 Undercroft cuttings (gameplay-programmer + technical-artist): deep Hollow Stair floors drop cuttings that
+    grow in a shaded croft bed and feed two new recipes (data/crops, items, recipes, homestead; dungeon, farming). —
+    v0.205.0, player-side slice (simhash unchanged). Follow-ups: adventurers who delve find and sell spare cuttings on the
+    post (move UNDERCROFT_MATS / UNDERCROFT_RECIPES into MATERIALS / RECIPES, simhash moves on purpose); the
+    two crop sprites; a goal or chat line on the
+    first cutting; the Lantern Stew / tonic in delvers' kit.
 - [ ] Save diet 2 (engine-programmer): a compact item format (affix pairs, zero fields left out, rounded durability)
   to bring an adventurer under 3 kB (now ~5.1 k, gear 2.2 k); round live trade times in the save; a committed
   fixture test with a real packed v0.159.1 save; time-aware middle labels on the thinned economy charts; live-ops:
@@ -185,8 +189,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     the bag, or a crafter forging the commission) and the player (thanks whisper with a real detail, +5 opinion).
     Left for later: escort (allies.ts escorts paid) and haul needs, outpost hubs, gatherers' task utility pulled by
     a need's pay, party invites and patron contracts that mirror unfilled needs.
-  - [ ] Needs follow-up (sim critic): a crafter with the skill but not the inputs goes to gather them (no such
-    crafting-want hook in `Sim.chooseTask` yet; `craftInputWants` only drives buying).
+  - [x] v0.204.0 — Needs follow-up (sim critic): a crafter with the skill but not the inputs goes to gather them
+    (`game/needgather.ts`: their own open inputs Need, raw or one recipe down, adds `NEED_GATHER_PULL` 0.3 to the
+    gather weight of `Sim.chooseTask` and sends doGather to the nearest node of that material; runtime only, catch-up
+    untouched). Open: the offline catch-up could do the same coarsely; filling another poster's Need by gathering.
   - [x] v0.162.0 — N2 (minimal, ui-ux): `ui/partyapi.ts` adapter (the one place that names the core's calls and
     events), invite card (Accept/Decline 44 px, 30 s countdown bar, goal in plain words, never over a dialog or the
     goals), refusal and confirmation toasts, party frame (role, leader star, HP bar, row menu Make leader / Kick,
@@ -330,9 +336,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] v0.202.0, v0.203.0 — land B's pair (world-builder): the Reedback Snapper (`reedback_snapper`, band 4-12, behaviour
     `shellup`: a creak on the 2nd blow, shut 3 s after the 3rd (blows glance 0.2x), every third shutting ends in a snap,
     a 1.9-tile ring, 1.5x; step out). v0.203.0: B's regional elite Gristlejaw (`gristlejaw`, delta pike, Lv 14, behaviour `lunge`: it sinks, ripples ring
-    its quarry's spot 1.5 s, it bursts out there; a gentler first lunge, every third wide). Left: a 'pike' shape with a
-    burst frame, a home-distance check before a dive, a 'snapper' shape with shut and jaw-open frames (technical-artist; the id stays), shots of the rings in 3D and 2D,
-    B's material for a recipe line, a narrative pass on the hint and floats.
+    its quarry's spot 1.5 s, it bursts out there; a gentler first lunge, every third wide). v0.203.1: own shapes ('snapper': shut
+    and jaw-open frames; 'pike': a burst frame). Left: a home-distance check before a dive, shots of the rings in 3D and 2D,
+    the sunk pike's mound as a fin in the water, B's material for a recipe line, a narrative pass on the hint and floats.
+  - [ ] QA12 follow-up (land B): Gristlejaw bursts at its quarry's old spot even after the quarry died or recalled to town (the burst is empty, but it lands far from home); consider dropping a dive whose quarry is gone or in a safe spot at burst time. Shell glances and DoT ticks: check whether a damage-over-time tick counts as a blow toward a shutting once DoTs reach Realm 2.0 monsters.
   - [x] v0.180.0 — Polish: sprite pass on the stag, the briar bear, the urchin and the ram (voxel models follow).
     Next: a glow on spine and thorn tips during wind-ups, deeper antler tines in 3D.
 - [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
@@ -1058,3 +1065,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Tooling: add the remaining station windows to the phone shot set (`scripts/shot.mjs`).
 - [ ] UI follow-ups (v0.185.0): a one-line hint on event names (world boss, rift and other banners), purpose hints on
   town props, tune the faded chat strip's opacity on bright ground, a shot of the open phone menu sheet.
+- [ ] (critics 2026-12-20, must-have, editor) Q8: a 'solve' sound cue and a toast or flourish when the week's riddle is solved (the player's and an adventurer's).
+- [ ] (critics 2026-12-20, must-have, arpg) Quest chase uniques missed on their one chest go to an "owed" list in `quests.pity`; later chase chests or a bounty's rare roll can pay one.
+- [ ] (critics 2026-12-20, editor) Content lane: solo middle levels (bands t2/t3) until Realm 2.0 has a playable gate; land B stays at its pair.
+- [ ] (critics 2026-12-20, arpg) Reedback Snapper: shut the shell on health lost per cycle (or blows at least 2 s apart), not every third blow; Gristlejaw gets one signature drop before R1.3 places it.
+- [ ] (critics 2026-12-20, arpg) Bounties: pay and rarity weighted by the target's affix; a t4 band for the frost zone. (editor: no more bookkeeping rules; a short tale on the card from the claimer.)
+- [ ] (critics 2026-12-20, sim) Chat 8: an online seller answers a buyer's "bargain" thanks once (own side rng, behind BUY_AGENT_GAP).
+- [ ] (critics 2026-12-20, editor) The pinned skill on the health frame is saved in settings (survives a reload).
+- [ ] Polish (shots 2026-12-20): on phones the quest card's right edge runs off-screen under the minimap; zone labels at the top edge of the view are clipped ("The Hollow Stair", "Lv 45" in the wild shot).

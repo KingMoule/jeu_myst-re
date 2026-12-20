@@ -394,6 +394,9 @@ const DPAL: Record<string, string> = {
   '*': '#fff4c0', // a candle flame
   ',': '#8a8470', // unlit glass
   ';': '#6a4a30', // a wren
+  '<': '#c9a0ff', // a warden splinter, and its glint
+  '>': '#efe0ff',
+  '{': '#2c4a2a', // the shade's dark ivy
 };
 const dspr = (key: string, rows: () => string[]) => fromMatrix(`croft:dec:${key}`, rows, DPAL);
 
@@ -550,7 +553,31 @@ export function cisternRows(): string[] {
   return out(g);
 }
 
+/** The Shade Cover: two weathered ash posts, a hooped slat awning hung with sacking, dark ivy trailing off it, a warden splinter on each post. */
+export function shadeCoverRows(): string[] {
+  const g = grid(18, 16);
+  // the posts
+  for (let y = 3; y < 16; y++) for (const px of [1, 15]) ((put(g, px, y, 'O')), put(g, px + 1, y, 'o'));
+  // the ash hoop, low in the middle of each side, and the slats across it
+  for (let x = 0; x < 18; x++) {
+    const top = x < 3 || x > 14 ? 2 : 1;
+    put(g, x, top, 'L');
+    put(g, x, top + 1, 'l');
+    for (let y = top + 2; y < 6; y++) put(g, x, y, x % 3 === 0 ? 'l' : (x + y) % 5 ? '@' : '$');
+  }
+  for (let x = 0; x < 18; x++) put(g, x, 0, x > 2 && x < 15 ? (x % 2 ? 'w' : '.') : '.');
+  // the ragged hem and ivy hanging off it
+  for (let x = 1; x < 17; x += 2) put(g, x, 6, '$');
+  for (const [x, len] of [[3, 3], [6, 2], [9, 4], [12, 2], [14, 3]] as const)
+    for (let y = 6; y < 6 + len; y++) put(g, x, y, y === 6 + len - 1 ? 'B' : '{');
+  for (const [x, y] of [[4, 7], [10, 8], [8, 6], [13, 7]] as const) put(g, x, y, 'b');
+  // a warden splinter lashed to the head of each post
+  for (const px of [1, 16]) ((put(g, px, 7, '<')), put(g, px, 8, '>'), put(g, px, 9, '<'));
+  return out(g);
+}
+
 export const tubSprite = () => dspr('tub', tubRows);
+export const shadeCoverSprite = () => dspr('shadecover', shadeCoverRows);
 export const wardenSprite = () => dspr('warden', wardenRows);
 export const whirligigSprite = (f: number) => dspr(`whirl:${f & 1}`, () => whirligigRows(f & 1));
 export const lanternSprite = (lit: boolean) => dspr(`lantern:${+lit}`, () => lanternRows(lit));
@@ -1111,6 +1138,20 @@ export function croftDrawables(g: Game, host: CroftHost, inView: (x: number, y: 
       f: () => {
         host.shadow(tx, ty - 0.1, 0.45);
         host.draw(cs, tx, ty, { maxHalf: 6 });
+      },
+    });
+  }
+  if (hasUpgrade(h, 'shadecover')) {
+    // ML3: the Shade Cover's awning at the beds' end (spot 3,3)
+    const sp = UPGRADE.shadecover.spot;
+    const ax = c.bx + sp.x + 0.5;
+    const ay = c.by + sp.y + 0.85;
+    const as = shadeCoverSprite();
+    out.push({
+      y: ay,
+      f: () => {
+        host.shadow(ax, ay - 0.1, 0.5);
+        host.draw(as, ax, ay, { maxHalf: 5 });
       },
     });
   }

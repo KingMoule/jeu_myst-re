@@ -828,6 +828,110 @@ export const BEAR_ROWS: string[][] = [
     '.nn..nn..nn.nn..',
   ],
 ];
+/**
+ * Realm 2.0, land B. The Reedback Snapper: a low snapping turtle under a ridged shell crested with reed tufts (the
+ * accent), a blunt hooked head and a pale plastron: frames 0-1 plodding, 2 shut (head and legs drawn in, the shell
+ * sat low, an eye peeking), 3 jaws flung wide (its snap as the shell opens).
+ */
+export const SNAPPER_ROWS: string[][] = [
+  [
+    '................',
+    '...a..a..a......',
+    '..CaCCCaCCCa....',
+    '.CHccHcccHcC....',
+    'CHcccCcccCccC...',
+    'CccccCcccCcccHc.',
+    'CCCCCCCCCCCCcceH',
+    '.wwwwwwwwwwwCccn',
+    '.ll.ll..ll.ll...',
+    '.nn.nn..nn.nn...',
+  ],
+  [
+    '................',
+    '...a..a..a......',
+    '..CaCCCaCCCa....',
+    '.CHccHcccHcC....',
+    'CHcccCcccCccC...',
+    'CccccCcccCcccHc.',
+    'CCCCCCCCCCCCcceH',
+    '.wwwwwwwwwwwCccn',
+    '..ll.ll..ll.ll..',
+    '..nn.nn..nn.nn..',
+  ],
+  [
+    '................',
+    '................',
+    '...a..a..a......',
+    '..CaCCCaCCCa....',
+    '.CHccHcccHcC....',
+    'CHcccCcccCccC...',
+    'CccccCcccCcccC..',
+    'CCCCCCCCCCCCCCe.',
+    '.wwwwwwwwwwwwCn.',
+    '..C.C.....C.C...',
+  ],
+  [
+    '................',
+    '..a..a..a.......',
+    '.CaCCCaCCCa.....',
+    'CHccHcccHcC..cH.',
+    'CccCcccCccCcceHH',
+    'CCCCCCCCCCCCcnnn',
+    '.wwwwwwwwwwCcn..',
+    '.wwwwwwwwwwwCnnn',
+    'll.ll..ll.ll.ccH',
+    'nn.nn..nn.nn....',
+  ],
+];
+/**
+ * Gristlejaw, the delta pike: a long low pike, spotted flanks, a forked tail, a dorsal fin set far back and a flat
+ * duckbill jaw lined with pale teeth (the accent): frames 0-1 cruising (the tail flicks), 2 bursting up out of the
+ * water on end, jaws agape, spray round its tail (its lunge).
+ */
+export const PIKE_ROWS: string[][] = [
+  [
+    '................',
+    '................',
+    '................',
+    '................',
+    '...aa...........',
+    'C..Caa..........',
+    'CC.CcHHHHHHHcc..',
+    'CcCcHcHcHcHcceHH',
+    'CCcCcCcCcCccccCC',
+    'C..Cwwwwwwwwwaaa',
+    '...C..a..a..wwn.',
+    '................',
+  ],
+  [
+    '................',
+    '................',
+    '................',
+    '................',
+    '...aa...........',
+    '...Caa..........',
+    '.C.CcHHHHHHHcc..',
+    'CCCcHcHcHcHcceHH',
+    '.CcCcCcCcCccccCC',
+    'CC.Cwwwwwwwwwaaa',
+    '.....a..a...wwn.',
+    '................',
+  ],
+  [
+    '.........HH.....',
+    '........cHa..a..',
+    '........cca.aH..',
+    '.......ccen.Hc..',
+    '.......cHcnnnc..',
+    '......aCcHcCc...',
+    '.......CcHcC....',
+    '.......CHcHC.a..',
+    '.......CcHcC....',
+    '...H..CcHcHCC.H.',
+    '..H.HCCwwwwCCH.H',
+    '.H..HHH....HHH..',
+  ],
+];
 
 /**
  * Realm 2.0 (map2 §2.12), land C. The Shingle Urchin: a squat dome of a shore beast bristling with spines (dark shafts,
@@ -1089,6 +1193,13 @@ function monsterSpriteRaw(shape: string, color: string, accent: string, frame: n
       break;
     case 'bear':
       rows = BEAR_ROWS[frame & 3];
+      break;
+    // land B: a snapper's 2 is shut in its shell, 3 its jaws flung wide (the snap); a pike's 2 bursting up on end
+    case 'snapper':
+      rows = SNAPPER_ROWS[frame & 3];
+      break;
+    case 'pike':
+      rows = PIKE_ROWS[Math.min(2, frame)];
       break;
     default: {
       // humanoid monsters reuse the human body

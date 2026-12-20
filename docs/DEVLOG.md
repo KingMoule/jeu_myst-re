@@ -3260,3 +3260,40 @@
 - Files: data/monsters.ts, game/behaviors.ts, game/game.ts (runtime fields, not saved), render/hazards.ts; tests/realm2landb.test.ts (10 in all). No content golden moved.
 - Open: it reuses the 'serpent' shape recoloured ('pike' shape owed); a home-distance check before a dive (chained lunges can carry it past its leash); the ripples ring the quarry's spot wherever it stands (map2 says a bank spot); no shots taken.
 
+
+## v0.203.1 — Polish: graphics, land B's pair get their own shapes (technical-artist)
+- Sprite pass (voxel models follow in 3D): the Reedback Snapper is now a `snapper` (a low turtle, reed-crested ridged
+  shell, hooked head; frame 2 shut in its shell, 3 jaws flung wide over a snapping shell's last 0.4 s), Gristlejaw a
+  `pike` (long spotted pike, duckbill jaw of pale teeth; frame 2 on end with spray for 0.55 s after it bursts up).
+  Only the rows' `shape` changed (ids, stats, behaviours untouched; no season family uses shell/serpent). Poses read the
+  behaviours' existing state in `render/hazards.ts posed`. Tests: realm2landb +2 (art well-formed, poses follow).
+  Shots: the five staged frozen in 3D and 2D, no page errors. Follow-ups: the sunk pike's mound as a fin, a spray fx.
+
+## v0.203.2 — QA 12: land B's tricks, buyer lines, saves mid-behaviour (qa-tester)
+- tests/qa_12.test.ts, 10 headless scenarios (~22 s, Date.now pinned): a lunger's quarry leaving or dying mid wind-up, a lunger removed while under (no ghost ripples), a snapper killed on its counting blow, its quarry leaving with the shell shut (opens at once, a fresh count), saves and the wire mid lunge/shell, a damaged save (junk beliefs, no lastChat) through buyer lines, 20 min of buyer lines (per-buyer gap, deterministic), muted buyer lines leave the sim untouched (rng state and every adventurer), a 3 h catch-up with both kinds mid-trick (silent buyers, no stuck state).
+- Fixed: the blow that killed a Reedback Snapper on its count still shut its shell on the corpse ('shell shut!' float, guard fx, state) (behaviors.ts `shellCount`). Realm 2.0 only: simhash unchanged.
+- Flaky test fixed (it failed this release's first CI run): tests/s24-opcheck.ts `parity` made its two games in different
+  milliseconds (`Game.r` is seeded from Date.now), so a harvest yield differed now and then; one pinned clock for both.
+- Open (roadmap, land B): a dive still bursts at a dead or recalled quarry's old spot; DoT ticks vs the shell count.
+
+## v0.204.0 — Needs: a crafter goes out for the input they pinned (gameplay-programmer)
+- Roadmap's Needs follow-up: an adventurer with an open inputs Need on the board (they lack it and the market cannot
+  cover it) whose raw material they can gather, the Need's own or a raw input of a recipe they can make it with
+  (copper bars: copper ore; barktan leather: pine logs), gets +0.3 (`NEED_GATHER_PULL`) on the gather weight of the
+  live task roll, and that gather task walks to the nearest charged node of that material. Ends when the Need comes down.
+- One hook after the safety/session/party/event calls; no saved field (`Runtime.gatherFor`), offline catch-up untouched.
+  Probe (48 h catch-up then 60 live min): 212 want-samples, 111 of them already on the way.
+- Simhash unchanged (full 561797cb..., `--core` a064b48f...): nobody holds such a Need in the hash's 2 live minutes.
+- Seen and heard (sim critic's must-have): the walk wears a trip label ("Gathering <material> for the bench") and the
+  chat director says one line per adventurer per Need from `NEED_GATHER_TALK` (own 45 s gap per area, side rng, silent offline).
+- Files: game/needgather.ts (new), game/sim.ts, game/chatdirector.ts, data/chatbank.ts; tests/needgather.test.ts (8).
+
+## v0.205.0 — ML3: Undercroft cuttings (gameplay-programmer)
+- Late game, linked loop: feeds L9 (croft garden) and L2 (alchemy/cooking), draws on L5 (the Hollow Stair). Wardens from
+  depth 8 down may drop an undercap spore cutting (gloomroot from 12) on a hashed roll; they grow only under the new
+  Shade Cover croft upgrade (planks + warden splinters) and feed an alembic tonic and a hearth stew.
+- Player-side only: goods and recipes kept out of MATERIALS/RECIPES/CROPS, so `simhash` full and `--core` equal main's
+  pins; no save shape change (an optional upgrade id). Files: data/crops, items, recipes, homestead; game/dungeon,
+  farming, homestead; ui/ui.ts (station list reads PLAYER_RECIPES); tests/ml3_cuttings.test.ts (7).
+- Look: the Shade Cover draws at its croft spot (3,3) as a hooped slat awning on two ash posts, sacking hem, dark ivy
+  and a warden splinter on each post (render/homestead.ts `shadeCoverSprite`, voxel in 3D, same sprite in classic 2D).

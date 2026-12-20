@@ -2432,7 +2432,8 @@ export function inSnapRing(g: Game, x: number, y: number, pad = 0): boolean {
 
 /** A blow landed on an open shell-up: the one before the shutting creaks (a warning), the SHELL_EVERY-th shuts it. */
 function shellCount(g: Game, m: Monster) {
-  if (m.dead || shellShut(g.now, m) || g.world.safeAt(m.x, m.y)) return;
+  // (QA12: not on the blow that kills it: no shell shuts, no snap ring marks, on a corpse)
+  if (m.dead || m.hp <= 0 || shellShut(g.now, m) || g.world.safeAt(m.x, m.y)) return;
   m.shellHits = (m.shellHits ?? 0) + 1;
   if (m.shellHits === SHELL_EVERY - 1) {
     g.float(m.x, m.y - 1.1 * m.size, 'its shell creaks…', '#d8e0b0', false, true);

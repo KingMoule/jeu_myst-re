@@ -63,6 +63,15 @@ Adventurers who delve sell spare cuttings on the post. Data: `src/data/crops.ts`
 `src/game/farming.ts`. Role: gameplay-programmer (+ technical-artist for the two crop sprites, `src/render/` only).
 Done when: a seeded delve at depth 10 can drop a cutting, it refuses an unshaded bed and grows in a shaded one, and its
 crop crafts the new tonic; an old save loads with no shade cover and no change.
+Built (gameplay-programmer, slice 1, player-side only): odds `cuttingChance` 12% at depth 8, +4%/floor, cap 50%, one
+hashed roll per credited warden kill (`dungeon.ts cuttingDrop(runSeed, depth)`, no rng drawn); gloomroot 40% of drops
+from depth 12. Crops (`SHADE_CROPS`, kept out of `CROPS`): undercap Cult 25, tier 3, 90 min, yield 2-4, seed back 20%;
+gloomroot Cult 40, tier 4, 150 min, yield 2-3, seed back 15%. Shade Cover upgrade (`shadecover`): 2500 g, 10 ashwood
+planks + 4 warden splinters, Cult 25, shades every garden bed; the Tilled Field refuses cuttings. Recipes
+(`UNDERCROFT_RECIPES`, kept out of `RECIPES`): `brew_undercap` (Alchemy 35: 2 undercap + 1 rimebell -> Undercroft
+Tonic, ward +16 for 15 min) and `cook_lanternstew` (Cooking 40: 2 gloomroot + 1 glowfin -> Lantern Stew, heals 620).
+The six goods sit in `UNDERCROFT_MATS` (in `MAT`, not `MATERIALS`) so the realm's sim and simhash are unchanged; the
+adventurer half (delvers selling spare cuttings) moves them into the shared lists in a follow-up.
 
 **ML4 — Working works** (works with fittings, whose effect feeds a gathering loop). Owner priority 1 + 4. Feeds L1,
 L3; draws on L6, L2. `WorkDef` gains an optional `fitting` (a second input per course: planks or bars) and an effect
