@@ -996,7 +996,7 @@ export function questHud(g: Game): QuestHud {
 
 /**
  * The one world marker, cheap enough for every frame (the renderer): the guided goal's target while one remains, else
- * the pinned quest's current step mark (a 'zone' or 'none' mark shows no marker). `key` changes when the target does.
+ * the pinned quest's current step mark (a 'none' mark shows no marker; a 'zone' one points at its land from outside). `key` changes when the target does.
  */
 export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | null {
   const goal = currentGoal(g.p.goalsDone);
@@ -1005,8 +1005,38 @@ export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | nu
   const run = q?.pin ? q.a[q.pin] : undefined;
   const def = q?.pin ? defOf(g, q.pin) : undefined;
   if (!run || run.x || !def || run.s >= def.steps.length) return null;
-  const mark = def.steps[run.s].mark;
-  return { key: `q:${q!.pin}:${run.s}`, spec: mark && mark !== 'none' && mark !== 'zone' ? mark : undefined };
+  return { key: `q:${q!.pin}:${run.s}${run.who && run.who !== STAND_IN ? ':r' : ''}`, spec: stepMark(g, q!.pin!, def, run) };
+}
+
+/**
+ * Where the pinned quest's current step points (markerSpec): its own mark, with a 'zone' mark resolved to the lands it
+ * plays in (stepZones). A give role held by an adventurer points at the Contract Board, where their reserved Need hangs.
+ */
+function stepMark(g: Game, qid: string, def: QuestDef, run: QuestRun): GoalTargetSpec | undefined {
+  const st = def.steps[run.s];
+  if (st.role && run.who && run.who !== STAND_IN && roleBranch(st)?.act === 'give' && roleNeed(g.s, qid)) return { station: 'contracts' };
+  const mark = st.mark;
+  if (!mark || mark === 'none') return undefined;
+  if (mark !== 'zone') return mark;
+  const zones = stepZones(g, def, st);
+  return zones.length ? { zone: zones } : undefined;
+}
+
+/**
+ * The lands a 'zone' step plays in: its `where` (a zone, or the zone of its site), a camp goal's zone, else the quest's
+ * outer zones (town only when it lists nothing else). Never more than the card already names.
+ */
+export function stepZones(g: Game, def: QuestDef, st: StepDef): number[] {
+  const w = st.where;
+  if (w?.zone !== undefined) return [w.zone];
+  if (w?.site) {
+    const at = g.world.stations.find((s) => s.id === w.site) ?? (g.world.places ?? []).find((p) => p.id === w.site);
+    if (at) return [g.world.zoneAt(at.x, at.y)];
+  }
+  for (const c of leaves(st.goal)) if ('act' in c && c.act === 'camp' && c.id?.startsWith('camp_')) return [+c.id.slice(5)];
+  const zs = def.zones ?? [];
+  const outer = zs.filter((z) => z !== 0);
+  return outer.length ? outer : zs.slice();
 }
 
 /** A plain-text dump of the book (debug: `window.__game` in the console, `questDebug(__game)`). */
