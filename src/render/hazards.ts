@@ -13,6 +13,10 @@
  * boulder itself. Every warning shares the same warm rim (MARK_RIM): an orange ring means "step out".
  */
 import {
+  SHELL_TIME,
+  SNAP_R,
+  shellShut,
+  snapWindup,
   THORN_BURST_R,
   THORN_COAT,
   THORN_REACH,
@@ -181,6 +185,15 @@ export function coatLeft(now: number, m: Monster): number {
   if (!thornCoat(now, m) || m.thornUntil === undefined) return 0;
   return Math.max(0, Math.min(1, (m.thornUntil - now) / THORN_COAT));
 }
+
+/** What is left of a shut shell's time (1 as it shuts .. 0 as it opens), 0 when open (land B). */
+export function shellLeft(now: number, m: Monster): number {
+  if (!shellShut(now, m)) return 0;
+  return Math.max(0, Math.min(1, (m.shellUntil! - now) / SHELL_TIME));
+}
+
+/** A shut shell's pale glint. */
+export const SHELL_GLINT = '#e8f0c0';
 
 /** The briar green of a thorn-coat's ring. */
 export const THORN_GREEN = '#8fd05a';
@@ -438,6 +451,8 @@ export function drawHazards(g: Game, ctx: CanvasRenderingContext2D, s: number, t
       if (bf >= 0) drawBurst(ctx, s, t, m, bf, host);
       drawBriars(ctx, s, t, m, thornFill(now, m), thornCoat(now, m), host, coatLeft(now, m));
     }
+    // land B: a shut shell's glint ring (its time left), and a snapping shell's ring
+    if (shellShut(now, m) && host.inView(m.x, m.y)) drawShell(ctx, s, t, m, shellLeft(now, m), snapWindup(now, m), host);
   }
   ctx.restore();
 }
@@ -1050,6 +1065,52 @@ function drawArc(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster
   ctx.lineWidth = Math.max(2, s * 0.06);
   ctx.beginPath();
   ctx.ellipse(sx, sy, rx * 1.08, ry * 1.08, 0, a0, a1);
+  ctx.stroke();
+}
+
+/**
+ * A shut shell (land B): a tight pale ring at its feet with the shell's time left as an arc (blows glance off until it
+ * empties). A shell that will snap also shows its SNAP_R ring: faint and dashed from the shutting, filling warm from the
+ * shell out over its last second, until the jaws snap (step outside it).
+ */
+function drawShell(ctx: CanvasRenderingContext2D, s: number, t: number, m: Monster, left: number, snap: number, host: GroundHost) {
+  const [sx, sy] = host.toScreen(m.x, m.y);
+  if (snap >= 0) {
+    const R = SNAP_R;
+    const rx = R * s;
+    const ry = host.ry(m.x, m.y, sy, R);
+    const pulse = markPulse(t, snap);
+    ctx.fillStyle = rgba(MARK_FILL, 0.07 + 0.06 * pulse);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (snap > 0) {
+      ctx.fillStyle = rgba(MARK_FILL, 0.22 + 0.18 * snap);
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rx * snap, ry * snap, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.strokeStyle = rgba(MARK_RIM, (snap > 0 ? 0.75 : 0.5) + 0.25 * pulse);
+    ctx.lineWidth = Math.max(2, s * 0.08);
+    if (snap <= 0) ctx.setLineDash([Math.max(4, s * 0.3), Math.max(3, s * 0.18)]);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  const r = 0.55 * m.size;
+  const rx = r * s;
+  const ry = host.ry(m.x, m.y, sy, r);
+  ctx.strokeStyle = rgba(SHELL_GLINT, 0.35 + 0.2 * Math.sin(t * 6 + m.id));
+  ctx.lineWidth = Math.max(1.5, s * 0.06);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  if (left <= 0) return;
+  ctx.strokeStyle = rgba(SHELL_GLINT, 0.9);
+  ctx.lineWidth = Math.max(2, s * 0.08);
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, rx * 1.15, ry * 1.15, 0, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
   ctx.stroke();
 }
 

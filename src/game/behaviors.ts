@@ -96,6 +96,11 @@ import { T } from './world';
  *   along. Step off and wait the coat out, or strike from afar. Every THORN_BURST_EVERY-th coat of a fight bursts as it
  *   falls: a wider ring (THORN_BURST_R) shows faint all through that coat and fills over its last THORN_BURST_WIND,
  *   then the thorns fly, striking everyone inside once (THORN_BURST_MUL of a blow). Be outside it when the coat falls.
+ * - shellup (Realm 2.0, land B: the Reedback Snapper): every SHELL_EVERY-th blow it takes, it shuts its shell for
+ *   SHELL_TIME (a glint; the blow before, its shell creaks): blows on it deal SHELL_MUL and it holds still, no bite.
+ *   Hold off and let it open. Every SNAP_EVERY-th shutting of a fight (never the first) it opens with a snap: a ring
+ *   SNAP_R round it shows faint from the shutting and fills over the shell's last SNAP_WIND, then everyone inside is
+ *   struck once (SNAP_MUL of a blow). Step out of the ring before it opens.
  * Adventurers (and companions below) read the ground too: most step out of a mark, a lane or off embers (sidestep).
  */
 
@@ -376,6 +381,17 @@ export const THORN_BURST_EVERY = 3;
 export const THORN_BURST_R = 3.4;
 export const THORN_BURST_WIND = 1;
 export const THORN_BURST_MUL = 0.8;
+// Realm 2.0, land B: shellup (map2 §2.12)
+/** Every this many blows taken (outside its shell) it shuts its shell for SHELL_TIME seconds, blows dealing SHELL_MUL. */
+export const SHELL_EVERY = 3;
+export const SHELL_TIME = 3;
+export const SHELL_MUL = 0.2;
+/** Every this many shuttings a fight it opens with a snap: everyone within SNAP_R struck once, SNAP_MUL of a blow. */
+export const SNAP_EVERY = 3;
+export const SNAP_R = 1.9;
+/** The snap's ring fills over the shell's last SNAP_WIND seconds (it shows faint from the shutting). */
+export const SNAP_WIND = 1;
+export const SNAP_MUL = 1.5;
 /** A monster gives up its quarry this far from home (Game.updateMonsters); a leap never lands past it. */
 const LEASH = 13;
 
@@ -396,6 +412,13 @@ export function guarding(g: Game, m: Monster, src?: Ref): boolean {
 /** Multiplier on a blow from `src` (hook from Game.hitMonster, before armour). 0 = the blow cannot land. */
 export function behaviorTakenMul(g: Game, m: Monster, src: Ref): number {
   if (burrowed(m) || aloft(m)) return 0;
+  if (shellShut(g.now, m)) {
+    if (g.now >= (m.guardFxAt ?? 0)) {
+      m.guardFxAt = g.now + 0.7;
+      g.float(m.x, m.y - 1.1 * m.size, 'glances off the shell', '#d8e0b0', false, true);
+    }
+    return SHELL_MUL;
+  }
   if (winded(g, m)) return WINDED_MUL;
   if (shrouded(g, m)) {
     // lost in its own smoke (Monsters 7): the blow finds it only half the time
@@ -535,6 +558,7 @@ export function behaviorOnHit(g: Game, m: Monster, src: Ref, fresh: boolean, dea
     g.float(m.x, m.y - 1, 'interrupted!', '#ffd27a', false, true);
   }
   if (m.def.behavior === 'thorns') prick(g, m, src);
+  if (m.def.behavior === 'shellup') shellCount(g, m);
   if (m.rallyOff !== undefined) {
     // the call holds against chip blows: it breaks once what it takes while calling adds up to RALLY_BREAK
     m.rallyHurt = (m.rallyHurt ?? 0) + (Number.isFinite(dealt) ? Math.max(0, dealt) : 0);
@@ -589,6 +613,7 @@ export function behaviorTick(g: Game, m: Monster, dt: number): boolean {
   if (b === 'surge') return surgeTick(g, m);
   if (b === 'sweep') return sweepTick(g, m);
   if (b === 'thorns') return thornTick(g, m);
+  if (b === 'shellup') return shellTick(g, m);
   if (b === 'drag') return dragTick(g, m, dt);
   if (b === 'smoke') return smokeTick(g, m);
   if (b === 'split') return splitTick(g, m);
@@ -661,7 +686,7 @@ function markHazard(g: Game, m: Monster) {
 
 const hasHazard = (m: Monster) =>
   !m.dead &&
-  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined || m.sweep !== undefined || m.thornOff !== undefined || m.thornUntil !== undefined);
+  (m.leapOff !== undefined || !!m.embers?.length || m.hurl !== undefined || m.swoopOff !== undefined || m.webOff !== undefined || !!m.webs?.length || m.rootOff !== undefined || m.rootHeld !== undefined || m.dragOff !== undefined || m.smokeOff !== undefined || m.smoke !== undefined || m.charge !== undefined || m.rallyOff !== undefined || m.volley !== undefined || m.surge !== undefined || m.sweep !== undefined || m.thornOff !== undefined || m.thornUntil !== undefined || m.shellUntil !== undefined);
 
 /**
  * The monsters of the current world with a leap or swoop mark, a boulder lane, embers, a web (or one on its way), a
@@ -2374,6 +2399,65 @@ function prick(g: Game, m: Monster, src: Ref) {
   g.monsterStrike(m, src, m.dmg * THORN_MUL, false);
 }
 
+// ---- shellup (land B)
+/** Is its shell shut (blows glance off, no bite)? */
+export const shellShut = (now: number, m: Monster) => m.shellUntil !== undefined && now < m.shellUntil;
+
+/** How far a snapping shell's ring has filled: 0 until its last SNAP_WIND, then 0..1 as it opens; -1 if none. */
+export function snapWindup(now: number, m: Monster): number {
+  if (!m.shellSnap || !shellShut(now, m)) return -1;
+  return Math.max(0, Math.min(1, 1 - (m.shellUntil! - now) / SNAP_WIND));
+}
+
+/** Is (x, y) within the ring of a shell that will open with a snap, of any snapper about? */
+export function inSnapRing(g: Game, x: number, y: number, pad = 0): boolean {
+  for (const m of hazardMonsters(g)) if (m.shellSnap && shellShut(g.now, m) && dist(x, y, m.x, m.y) <= SNAP_R + pad) return true;
+  return false;
+}
+
+/** A blow landed on an open shell-up: the one before the shutting creaks (a warning), the SHELL_EVERY-th shuts it. */
+function shellCount(g: Game, m: Monster) {
+  if (m.dead || shellShut(g.now, m) || g.world.safeAt(m.x, m.y)) return;
+  m.shellHits = (m.shellHits ?? 0) + 1;
+  if (m.shellHits === SHELL_EVERY - 1) {
+    g.float(m.x, m.y - 1.1 * m.size, 'its shell creaks…', '#d8e0b0', false, true);
+    return;
+  }
+  if (m.shellHits < SHELL_EVERY) return;
+  m.shellHits = 0;
+  m.shellUntil = g.now + SHELL_TIME;
+  m.shellShuts = (m.shellShuts ?? 0) + 1;
+  m.shellSnap = m.shellShuts % SNAP_EVERY === 0 || undefined;
+  markHazard(g, m);
+  g.addFx('guard', m.x, m.y, 'R');
+  g.float(m.x, m.y - 1.1 * m.size, m.shellSnap ? 'shell shut, jaws working…' : 'shell shut!', '#e8f0c0', false, true);
+}
+
+function shellTick(g: Game, m: Monster): boolean {
+  if (!m.target) {
+    m.shellHits = m.shellUntil = m.shellShuts = m.shellSnap = undefined;
+    return false;
+  }
+  if (m.shellUntil === undefined) return false;
+  if (g.now < m.shellUntil) return true; // shut: it holds still, no bite
+  if (m.shellSnap) shellSnap(g, m);
+  m.shellUntil = m.shellSnap = undefined;
+  return false;
+}
+
+/** A snapping shell opens: everyone within SNAP_R is struck once. */
+function shellSnap(g: Game, m: Monster) {
+  const dmg = m.dmg * SNAP_MUL;
+  let struck = false;
+  g.addFx('slam', m.x, m.y, '0.6');
+  for (const ref of victims(g, (x, y) => dist(x, y, m.x, m.y) <= SNAP_R && !g.world.safeAt(x, y))) {
+    floatOnPlayer(g, ref, 'Snap!', '#e8f0c0');
+    g.monsterStrike(m, ref, dmg, true);
+    struck = true;
+  }
+  if (struck && m.elite) eliteOnHit(m, dmg);
+}
+
 // ---- holding off (the player's auto-attack and adventurers)
 /**
  * Should a fighter at (x, y), out of reach of `m`, hold its ground rather than close in? While a siltcoil churns (its
@@ -2387,6 +2471,8 @@ export function holdOff(g: Game, m: Monster, x: number, y: number): boolean {
   // (land E: a sweeper with its head down, from out of its arc; a thorn-coat bristling or with its coat up)
   if (m.sweep && g.now < m.sweep.off && !inArc(m.sweep, x, y)) return true;
   if (m.thornUntil !== undefined && g.now < m.thornUntil) return true;
+  // (land B: a snapping shell, from out of its ring)
+  if (m.shellSnap && shellShut(g.now, m) && dist(x, y, m.x, m.y) > SNAP_R) return true;
   const S = m.smoke;
   return !!S && smokeLive(g.now, S) && inSmoke(S, m.x, m.y) && !inSmoke(S, x, y);
 }
@@ -2522,6 +2608,11 @@ export function sidestep(g: Game, who: { id: string; x: number; y: number }, spe
     const TR = (m.thornBurst ? THORN_BURST_R : THORN_REACH) + 0.2;
     if (m.thornUntil !== undefined && now < m.thornUntil && dist(who.x, who.y, m.x, m.y) < TR && noticed(who.id, m.id, m.thornUntil, wits)) {
       push(m.x, m.y, TR);
+      near = m;
+    }
+    // land B: out of a snapping shell's ring
+    if (m.shellSnap && m.shellUntil !== undefined && now < m.shellUntil && dist(who.x, who.y, m.x, m.y) < SNAP_R + 0.2 && noticed(who.id, m.id, m.shellUntil, wits)) {
+      push(m.x, m.y, SNAP_R + 0.2);
       near = m;
     }
     const W = m.surge;

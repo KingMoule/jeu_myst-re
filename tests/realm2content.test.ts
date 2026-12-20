@@ -24,7 +24,8 @@ for (let cy = 0; cy < 32; cy++) for (let cx = 0; cx < 32; cx++) all.push(realm2C
  * content (vNEXT): passive herds of 2 (was 3: 18,12 19,12 22,10 24,24 26,11 26,15), A's ram in the district past the
  * capital's (3-6, a 2+ level fit: 11,15), Old Clatterjack's anchor by C's start road (26,15). Re-pinned for R1.9
  * (vNEXT), new steps 17-20 only: the Gull Caves' lair camp and site (26,15), the Heronford's guard camp (15,11), the
- * Cinder Notch's guard camp (18,12), no monster in calm Stillwater Hollow's disc (19,2).
+ * Cinder Notch's guard camp (18,12), no monster in calm Stillwater Hollow's disc (19,2). Re-pinned for land B's
+ * signature (vNEXT): the Reedback Snapper now prowls B's fen (4,18), nothing else moved.
  */
 const GOLDEN: [number, number, string][] = [
   [8, 15, '76538e44'],
@@ -42,7 +43,7 @@ const GOLDEN: [number, number, string][] = [
   [18, 23, '5864404b'],
   [1, 1, '811c9dc5'],
   [24, 24, 'ad664bf8'],
-  [4, 18, '6c227ff3'],
+  [4, 18, '0b165c83'],
 ];
 
 /** Tiles of a chunk reached from its border portals and its roads (4-steps, the final walkability). */

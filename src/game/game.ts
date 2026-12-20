@@ -231,6 +231,14 @@ export interface Monster {
   thornPricked?: Record<string, number>;
   thornCoats?: number;
   thornBurst?: boolean;
+  /**
+   * Realm 2.0, land B (runtime only, behaviors.ts): a shell-up's blows taken since it last opened, when its shut shell
+   * opens again, how many times it has shut this fight and whether this opening snaps.
+   */
+  shellHits?: number;
+  shellUntil?: number;
+  shellShuts?: number;
+  shellSnap?: boolean;
 }
 
 /**
