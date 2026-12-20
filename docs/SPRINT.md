@@ -3,71 +3,15 @@
 The Producer's board for the current night (see docs/TEAM.md "Rhythm"). The first session of a night replaces the
 content below with a new sprint; the last one (7:30) adds the retrospective.
 
-## Sprint 2026-12-19 (night of Dec 18 → 19, America/Toronto)
-Open player report at planning time: #266 (desktop, menus overlapping on item hover), unfixed since v0.159.0.
+## Sprint 2026-12-20 (night of Dec 19 -> 20, America/Toronto)
+No open player reports at planning time. Quests phase 1 and Q9 (chapter 2) shipped; phase 2 continues.
 
-Goals (owner priority → role):
-1. Fix #266, tooltips stacking over each other and the panels (bug + UI polish) → ui-ux-designer. *23:35 session*
-2. Parties that really work: N3 (goals follow the leader, formation, Stair companions, fight-then-leave, walk back)
-   → gameplay-programmer. *23:35 session*; N4 (gold split, shared loot, summary, saved party) *a later session*.
-3. Much more chat: N6, the chat director (budgets, threads between adventurers, partymates answer the player)
-   → gameplay-programmer. *23:35 session*
-4. QA: pin the two flaky tests (attune2, caravans4) and hunt in v0.161–v0.162 → qa-tester. *23:35 session*
-5. Linked loops: the loops map and 3-5 missing links (owner request) → game-designer. *a later session*
-6. N7 Needs v1 (requests on the contracts board), Save diet 2, Scale 3 budgets → *later sessions*
-7. Content every stage + polish every hour (rotate graphics, sound, FPS, UI).
+Goals (owner priority -> role):
+1. Quests Q7 bounties and adventurer competition (priorities 1 and 4) -> gameplay-programmer. *23:34 session*
+2. Quests Q8 the week's riddle and season rites (priority 1) -> gameplay-programmer. *23:34 session*
+3. Polish UI: quest 'zone' markers and the reserved Need on the Contract Board -> ui-ux-designer. *23:34 session*
+4. QA hunt on v0.189-v0.194 (chapter 2 end to end, saves, catch-up) -> qa-tester. *23:34 session*
+5. Q10 QA phase 2 after Q7/Q8; ML4 working works hand-off (`wip/works2`); Save diet 2; Perf 4e -> *later sessions*
+6. Content every stage + polish every hour (rotate graphics, sound, FPS, UI).
 
 ## Shipped
-- 23:35 session (04:35 UTC): v0.162.1 (goal 4: flaky tests pinned, party hunt), v0.163.0 (goal 3: N6 chat director,
-  town chat 8.2 -> 12.5 lines/min), v0.165.0 (goal 2: N3 parties in the field), v0.165.1 (goal 1: #266 tooltips flip
-  instead of covering), docs (goal 5:
-  docs/design/loops.md, loops L1-L15 and five missing links ML1-ML5 on the roadmap). Five builders, four QA gates
-  (all PASS after small fixes); PRs ran CI in parallel and merged in order after docs-only rebases.
-- 00:34 session (05:34 UTC): v0.168.0 (goal 7, content first hour: the pinion snare hand-off, its fragile catch-up
-  test now asserts the real invariant; QA hunt on chat director + parties, no defects), v0.169.0 (goal 2: N4 party
-  gold split, own loot rolls, recap), v0.169.1 (Scale 3 phase 0: budget tests, a save storage adapter, festival check
-  O(n²) -> once), v0.170.0 (goal 5: ML2 mending kits). A Sound 5 builder was dropped: the local session shipped Sound 5
-  in v0.167.0 meanwhile (check main before assigning polish). Four QA gates PASS.
-- **Hand-off (content, first hour, done in v0.168.0):** branch `wip/pinion-snare` (a Workbench recipe, 3 Bramblekite pinions + a pine
-  plank -> braided snare; v0.166.0 docs, news and tests on it) passed its own tests and the diag, but CI failed
-  tests/qa_1034.test.ts "board eases" (cobalt drift 0.91, wants < 0.85 after a 2-day catch-up): the new recipe moves
-  the offline trajectory. Next session: find why (haulers' cobalt sales offline?), fix the test's fragility or the
-  cause, renumber and ship. PR #299 was closed unmerged.
-- Next: N4 (party gold split, shared loot, summary, saved party), ML1 aftermath orders or ML2 mending kits, the frame's
-  "walking back" mark. A local session claimed N7, the map 2 rework and R1.0 (#294) and shipped v0.164.0 (R1.0) meanwhile: leave
-  its claims to it, and re-read main's version before numbering a release.
-- 02:34 session (07:34 UTC, last of the night): v0.173.1 (QA hunt on v0.170-v0.172: 7 scenario tests, no defects),
-  v0.175.0 (goal 5: ML5 benefactors), v0.176.0 (goal 5: ML1 aftermath orders). Two QA gates PASS. A polish builder
-  (first-visit intros) was dropped: the local session shipped the same roadmap item in v0.173.0 while it ran.
-
-## Retrospective (2026-12-19, 07:34 UTC session)
-- Shipped tonight: v0.162.1 through v0.176.0 across the cloud and local sessions. Goals 1-5 done (tooltips #266,
-  parties N3+N4, chat director N6, QA, loops map + ML1/ML2/ML5); goal 6 (N7, Save diet 2) slipped; Scale 3 phase 0 done.
-- What slipped and why: two duplicated polish items in one night (Sound 5 at 00:34, intros at 07:34) because the local
-  session picks polish from the same roadmap without a claim mark. Releases needed renumbering twice (local merges).
-- Panel playtest: newcomer 4/5 (tag clutter in the plaza, a small phone Menu button, unexplained jargon like event
-  names and two "Board" names, chat over the lower-left corner when idle); sim 3.5/5 (gold inflation: adventurer
-  median 1.2k -> 5.6k in a day, vendor sales 54% of gold in, sinks mostly death and upkeep; raw goods 0.24-0.42 of base
-  vs mid-tier crafted ~3x (a price ceiling) with crafting 0.2% of adventurer time; ~61% idle time to split by cause).
-  No must-haves.
-- Lessons: (1) before assigning a polish item, grep the roadmap AND the last hour of main for it, and mark cloud picks
-  `(claimed: cloud <date>)` the way the local session does; (2) number a release only at merge time (rebase, read
-  main's version, then bump). Next sprint's first pick: an economy pass on the sim critic's findings 1-2 (vendor sell
-  decay or cap, a late-gold sink, crafting weight when raw prices sink) before more faucets.
-- 04:34 session (09:34 UTC): salvaged the 07:34 session's two open PRs (v0.175.0 ML5 Benefactors, v0.176.0 ML1
-  Aftermath orders: rebased, CI green for #321; #324 merged before its CI ended and failed only the realm2 build-time
-  budgets under parallel CI load, widened in v0.177.0), v0.177.0 (polish UI: skills panel progress at a glance; QA hunt
-  on ML1/ML5, 11 scenarios, no defects), v0.178.0 (chat 7: threads about the player, 11.3 -> 14.2 lines/min active),
-  v0.179.0 (Realm 2.0 content lane: land E's pair). Lesson: wait for `build` = success before every merge.
-- 05:34 session (10:34 UTC): v0.179.1 (QA hunt on v0.177-v0.179, 9 scenarios, no defects), v0.180.0 (polish,
-  graphics: sprite pass on four Realm 2.0 beasts), v0.181.0 (content, first hour: the Bee Tree, a grove-placed place),
-  v0.182.0 (much more chat: deeds and partymates as causes; QA gate PASS), v0.183.0 (the retro's first pick: Economy 9
-  vendor glut, vendor share of gold in ~55% -> ~33%). Shipped as one stacked PR after #329 to save CI time. Lesson:
-  `git stash` is shared between worktrees (two builders popped each other's stash): builders must commit WIP instead.
-- 06:34 session shipped: v0.184.0 (Scale 4 phase 0, crowd LOD: label overlap tests ~10x fewer in a 300-adventurer
-  plaza), v0.184.1 (QA hunt on v0.180-v0.183: 14 scenarios, vendor-glut NaN poisoning fixed, chat7 flake's likely cause
-  frozen), v0.185.0 (polish UI: idle chat, phone Menu pill, Realm Ledger). Four QA gates PASS (one fix).
-- **Hand-off:** ML4 working works on branch `wip/works2` (PR #334 closed): its QA gate passed on targeted tests but the
-  full suite fails 10 tests (save round-trip not byte-identical, long-realm invariants, a benefactor finish, haulers'
-  potions). Lesson: a change to game.ts/sim.ts needs the full suite before its PR (run it in the builder's worktree,
-  one at a time), the gate's targeted list missed the qa* long-realm files. Its CI also ran 30+ min.
