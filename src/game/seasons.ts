@@ -6,6 +6,7 @@ import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { ensureChronicle, type ChronicleIssue } from './chronicle';
 import { adjustBond } from './bonds';
 import type { Game, Monster } from './game';
+import { isMe, isPlayerRef, refOf } from './actor';
 import type { AgentState, GameState } from './state';
 
 /**
@@ -154,7 +155,7 @@ export function seasonalGather(g: Game, who: 'player' | AgentState, skill: Skill
       g.p.stats.gathered += extra;
     }
     if (finds) {
-      g.giveMat('player', def.mat, finds);
+      g.giveMat(refOf(g), def.mat, finds);
       if (at) g.float(at.x, at.y - 0.5, `${def.icon} +${finds} ${MAT[def.mat].name}`, MAT[def.mat].color);
       g.say('', `${def.icon} A seasonal find: ${MAT[def.mat].name}!`, 'loot', def.color);
     } else if (extra && at) g.float(at.x, at.y - 0.5, `${def.icon} +${extra}`, def.color);
@@ -400,7 +401,7 @@ export function playerOffer(g: Game, mat?: string): { ok: boolean; pts: number; 
   }
   if (!pts) return { ok: false, pts: 0, msg: `You carry nothing ${def.fest.name} accepts.` };
   const wasShort = f.pts < FEST_GOAL;
-  addOffer(f, 'player', pts);
+  addOffer(f, refOf(g), pts);
   g.emit('inv');
   g.say('', `${def.icon} You offered ${parts.join(', ')} to ${def.fest.name} (+${pts}).`, 'loot', def.color);
   playerGenerous(g, f, def, pts);
@@ -442,10 +443,10 @@ function witnesses(g: Game, f: FestivalSave, not: string, n: number): AgentState
 function playerGenerous(g: Game, f: FestivalSave, def: SeasonDef, pts: number) {
   if (pts < FEST_GENEROUS || (f.warm ?? 0) >= FEST_WARM_MAX) return;
   f.warm = (f.warm ?? 0) + 1;
-  const seen = witnesses(g, f, 'player', pts >= 200 ? 5 : 3);
+  const seen = witnesses(g, f, refOf(g), pts >= 200 ? 5 : 3);
   const d = warmBond(pts);
   for (const a of seen) {
-    adjustBond(a, 'player', d);
+    adjustBond(a, refOf(g), d);
     g.sim.recordDeed(a, `Saw ${g.p.name} offer generously at ${def.fest.name}.`);
   }
   const voice = seen.find((a) => g.now - (a.lastChat ?? 0) > 30) ?? seen[0];
@@ -470,13 +471,13 @@ function agentGenerous(g: Game, f: FestivalSave, def: SeasonDef, giver: AgentSta
 /** A successful festival toasts its most generous hand; every fellow giver remembers it. */
 function toastGenerous(g: Game, f: FestivalSave, def: SeasonDef, quiet: boolean): string | null {
   const ranked = Object.entries(f.by)
-    .filter(([id, p]) => p >= FEST_MIN && (id === 'player' || g.sim.byId(id)))
+    .filter(([id, p]) => p >= FEST_MIN && (isPlayerRef(id) || g.sim.byId(id)))
     .sort((x, y) => y[1] - x[1]);
   if (!ranked.length) return null;
   const [topId] = ranked[0];
-  const name = topId === 'player' ? g.p.name : g.sim.byId(topId)!.name;
+  const name = isMe(g, topId) ? g.p.name : g.sim.byId(topId)!.name;
   for (const [id] of ranked) {
-    if (id === topId || id === 'player') continue;
+    if (id === topId || isPlayerRef(id)) continue;
     const a = g.sim.byId(id);
     if (a) adjustBond(a, topId, FEST_TOAST_BOND);
   }
@@ -586,7 +587,7 @@ function openFestival(g: Game, idx: number, quiet: boolean) {
 /** Who gets thanked: top adventurers (by points, at least FEST_MIN) and the player if they gave enough. */
 export function festivalTop(g: Game, f: FestivalSave, n = FEST_REWARDED): { id: string; name: string; pts: number }[] {
   return Object.entries(f.by)
-    .filter(([id, p]) => id !== 'player' && p >= FEST_MIN && g.sim.byId(id))
+    .filter(([id, p]) => !isPlayerRef(id) && p >= FEST_MIN && g.sim.byId(id))
     .sort((x, y) => y[1] - x[1])
     .slice(0, n)
     .map(([id, pts]) => ({ id, name: g.sim.byId(id)!.name, pts }));
@@ -597,7 +598,7 @@ function closeFestival(g: Game, f: FestivalSave, quiet: boolean) {
   f.ok = f.pts >= FEST_GOAL;
   const def = seasonDef(f.idx);
   const top = festivalTop(g, f);
-  const mine = f.by.player ?? 0;
+  const mine = f.by[refOf(g)] ?? 0;
   const stories: string[] = [`Festival — ${def.fest.purpose} The realm offered ${Math.round(f.pts)} of ${FEST_GOAL}.`];
   if (top.length) stories.push(`Most generous — ${top.slice(0, 3).map((t) => `${t.name} (${Math.round(t.pts)})`).join(', ')}.`);
   if (f.ok) {
@@ -610,7 +611,7 @@ function closeFestival(g: Game, f: FestivalSave, quiet: boolean) {
     if (mine >= FEST_MIN) {
       const sv = ensureSeason(g.s);
       sv.keepsakes = (sv.keepsakes ?? 0) + 1;
-      g.giveMat('player', def.tonic, 2);
+      g.giveMat(refOf(g), def.tonic, 2);
       stories.push(`Thanks — ${g.p.name} gave ${Math.round(mine)} and was handed a ${def.fest.keepsake} and two ${MAT[def.tonic].name}s.`);
     }
     const toasted = toastGenerous(g, f, def, quiet);

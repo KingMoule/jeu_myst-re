@@ -117,6 +117,7 @@ import { countMat, removeMat } from './inventory';
 import { currentSeason } from './seasons';
 import { UNIQUE } from '../data/uniques';
 import { makeUnique } from './sets';
+import { refOf } from './actor';
 
 /**
  * Places (World.places, data/places.ts). First hours 2: small places near Brindlehollow, in the Greenwood.
@@ -385,9 +386,9 @@ export function embersView(g: Game, site: PlaceSite): string[] {
 
 /** Gold and goods into the player's bags (a place's one-off), and the toast listing them. */
 function giveGoods(g: Game, gold: number, goods: readonly { id: string; qty: number }[], what: string, site: PlaceSite) {
-  g.credit('player', gold, 'places');
+  g.credit(refOf(g), gold, 'places');
   g.ledger('in', 'places', gold);
-  for (const it of goods) g.giveMat('player', it.id, it.qty);
+  for (const it of goods) g.giveMat(refOf(g), it.id, it.qty);
   const list = goods.map((it) => `${it.qty} ${MAT[it.id].name}`).join(', ');
   g.toast(`${what}: ${fmtGold(gold)}, ${list}.`, '#ffcf6a');
   g.float(site.x + 0.5, site.y - 0.4, `+${gold}g`, '#ffd47a');
@@ -411,7 +412,7 @@ function seasonGift(g: Game, save: PlacesSave, id: string): boolean {
   const ss = (save.ss ??= {});
   if (ss[id] === se.idx) return false;
   ss[id] = se.idx;
-  g.giveMat('player', gift.id, gift.qty);
+  g.giveMat(refOf(g), gift.id, gift.qty);
   g.system(gift.text, se.def.color);
   g.toast(`A ${se.def.name.replace(/^The /, '')} offering: ${gift.qty} ${MAT[gift.id].name}.`, se.def.color);
   g.emit('inv');
@@ -494,9 +495,9 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
         return 'done';
       }
       mark(save, site.id, true);
-      g.credit('player', CACHE_GOLD, 'places');
+      g.credit(refOf(g), CACHE_GOLD, 'places');
       g.ledger('in', 'places', CACHE_GOLD);
-      for (const it of CACHE_GOODS) g.giveMat('player', it.id, it.qty);
+      for (const it of CACHE_GOODS) g.giveMat(refOf(g), it.id, it.qty);
       g.system(PLACE_LORE[site.id], '#e8d8a8');
       const goods = CACHE_GOODS.map((it) => `${it.qty} ${MAT[it.id].name}`).join(', ');
       g.toast(`In the poacher's sack: ${fmtGold(CACHE_GOLD)}, ${goods}.`, '#ffcf6a');
@@ -568,7 +569,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       setStage(save, site.id, stage + 1);
       g.system(SHRINE_TALE[stage], '#cfe0d0');
       if (stage + 1 < SHRINE_STAGES) {
-        g.giveMat('player', SHRINE_HERBS.id, SHRINE_HERBS.qty);
+        g.giveMat(refOf(g), SHRINE_HERBS.id, SHRINE_HERBS.qty);
         g.toast(`You clear the reeds (${stage + 1}/${SHRINE_STAGES}). ${SHRINE_HERBS.qty} ${MAT[SHRINE_HERBS.id].name} came up tangled in the roots. The rest will have to wait for another day.`, '#9fd0c8');
         g.emit('inv');
         g.emit('sfx', 'pickup');
@@ -726,12 +727,12 @@ function useHive(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
   const smoked = countMat(g.p.inv, BEE_SMOKE.id) >= BEE_SMOKE.qty;
   if (smoked) {
     removeMat(g.p.inv, BEE_SMOKE.id, BEE_SMOKE.qty);
-    for (const it of BEE_SMOKED) g.giveMat('player', it.id, it.qty);
+    for (const it of BEE_SMOKED) g.giveMat(refOf(g), it.id, it.qty);
     g.system(BEE_TALE.smoke, '#f0d080');
     g.toast(`You smoke the bees out with ${matList(BEE_SMOKE)}: ${BEE_SMOKED.map(matList).join(', ')}.`, MAT.honeycomb.color);
     g.addFx('heal', site.x + 0.5, site.y + 0.5);
   } else {
-    for (const it of BEE_BARE) g.giveMat('player', it.id, it.qty);
+    for (const it of BEE_BARE) g.giveMat(refOf(g), it.id, it.qty);
     const sting = Math.max(1, Math.round(g.stats.maxHp * BEE_STING));
     g.p.hp = Math.max(1, g.p.hp - sting);
     g.lastHurt = g.now;
@@ -801,7 +802,7 @@ function useBeacon(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
     }
     const it = makeUnique(g.r, UNIQUE[BEACON_UNIQUE], BEACON_ILVL);
     g.dropLoot(site.x + 0.5, site.y + 1.3, { kind: 'item', item: it }, 0);
-    g.credit('player', BEACON_GOLD, 'places');
+    g.credit(refOf(g), BEACON_GOLD, 'places');
     g.ledger('in', 'places', BEACON_GOLD);
     g.float(site.x + 0.5, site.y - 0.8, `+${BEACON_GOLD}g`, '#ffd47a');
     g.system(`The warden's ember lies at your feet: ${it.name}. And in the niche beside it, ${fmtGold(BEACON_GOLD)} in old coin.`, '#ffcf6a');
@@ -1192,7 +1193,7 @@ function wakeRootgrubber(g: Game, den: PlaceSite, rt: PlacesRuntime) {
   m.place = 'gw_den';
   m.homeX = den.x + 0.5;
   m.homeY = den.y + 1.5;
-  m.target = 'player';
+  m.target = refOf(g);
   rt.boar = m;
   rt.wakes++;
   g.system('You poke a stick into the wallow. The bracken heaves. Old Rootgrubber, the biggest boar in the Greenwood, wakes in a foul temper!', '#ffb070');

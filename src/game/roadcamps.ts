@@ -9,6 +9,7 @@ import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
 import { campAid } from './allies';
 import { TALE_AFTER, TALE_RANGE, TRADE_AFTER, campTale, campTrade, followRumour, type Tale } from './camptales';
 import { RIVAL, adjustBond, affinity } from './bonds';
+import { isPlayerRef, refOf } from './actor';
 import type { Game, Monster } from './game';
 import { addMat, canAddMat } from './inventory';
 import { OUTPOST_REF, STAY_LEVEL, outpostCentre, outpostRoute, outpostRuntime } from './outpost';
@@ -522,7 +523,7 @@ function scanCamps(g: Game, rt: CampRuntime) {
     } else {
       // a party out hunting (no player in it, no elite in its sights)
       const p = g.sim.parties.partyOf(a.id);
-      if (!p || p.members[0] !== a.id || p.members.includes('player') || p.goal !== 'hunt' || p.focus || g.world.zoneAt(a.x, a.y) === 0) continue;
+      if (!p || p.members[0] !== a.id || p.members.some(isPlayerRef) || p.goal !== 'hunt' || p.focus || g.world.zoneAt(a.x, a.y) === 0) continue;
       for (const id of p.members.slice(1)) {
         const c = g.sim.byId(id);
         if (fitToCamp(g, c, a)) crew.push(c);
@@ -845,10 +846,11 @@ function held(g: Game, rt: CampRuntime, camp: RoadCamp, m: Monster) {
     g.sim.recordDeed(a, `Held a roadside fire on ${camp.road} against a ${m.name}.`);
     for (const b of fought) if (b !== a) adjustBond(a, b.id, BOND_HELD);
   }
-  if (m.contrib.has('player')) {
-    for (const a of fought) adjustBond(a, 'player', BOND_PLAYER_HELP);
+  const me = refOf(g);
+  if (m.contrib.has(me)) {
+    for (const a of fought) adjustBond(a, me, BOND_PLAYER_HELP);
     let warm = fought[0];
-    for (const a of fought) if (affinity(a, 'player') > affinity(warm, 'player')) warm = a;
+    for (const a of fought) if (affinity(a, me) > affinity(warm, me)) warm = a;
     say(g, rt, warm, CAMP_LINES.thanks, { p: g.p.name, mob: m.def.name }, true);
     return;
   }
@@ -871,8 +873,9 @@ function withPlayer(g: Game, rt: CampRuntime, camp: RoadCamp, members: AgentStat
   }
   if (!camp.greeted && settled.length) {
     camp.greeted = true;
+    const me = refOf(g);
     let best: AgentState | null = null;
-    for (const a of settled) if (affinity(a, 'player') >= GREET_WARM && (!best || affinity(a, 'player') > affinity(best, 'player'))) best = a;
+    for (const a of settled) if (affinity(a, me) >= GREET_WARM && (!best || affinity(a, me) > affinity(best, me))) best = a;
     if (best) {
       rt.greets++;
       say(g, rt, best, CAMP_LINES.greet, { p: g.p.name }, true);
@@ -900,7 +903,7 @@ function sitActs(g: Game, camp: RoadCamp, settled: AgentState[]) {
   const party = g.sim.parties.playerParty;
   if (!party) return;
   for (const id of party.members) {
-    const a = id === 'player' ? undefined : g.sim.byId(id);
+    const a = isPlayerRef(id) ? undefined : g.sim.byId(id);
     if (a && dist(a.x, a.y, camp.x, camp.y) <= GREET_RANGE) return g.act('party', 'roadcamp');
   }
 }
@@ -909,9 +912,10 @@ function sitActs(g: Game, camp: RoadCamp, settled: AgentState[]) {
 export function shareMeal(g: Game, rt: CampRuntime, settled: AgentState[]): string | null {
   let who: AgentState | null = null;
   let food: string | null = null;
+  const me = refOf(g);
   for (const a of settled) {
-    const v = affinity(a, 'player');
-    if (v <= RIVAL || (who && v <= affinity(who, 'player'))) continue;
+    const v = affinity(a, me);
+    if (v <= RIVAL || (who && v <= affinity(who, me))) continue;
     let f: string | null = null;
     for (const k in a.bag) if (k.startsWith('food_') && MAT[k]?.heal && a.bag[k] > 0 && (!f || a.bag[k] > a.bag[f])) f = k;
     if (!f) continue;
@@ -920,13 +924,13 @@ export function shareMeal(g: Game, rt: CampRuntime, settled: AgentState[]): stri
   }
   if (!who || !food || !canAddMat(g.p.inv, food, 1)) return null;
   // strangers share less often than friends
-  if (affinity(who, 'player') < GREET_WARM && !rt.r.chance(0.5)) return null;
+  if (affinity(who, me) < GREET_WARM && !rt.r.chance(0.5)) return null;
   who.bag[food]--;
   if (who.bag[food] <= 0) delete who.bag[food];
   addMat(g.p.inv, food, 1);
   g.emit('inv');
   rt.meals++;
-  adjustBond(who, 'player', BOND_MEAL);
+  adjustBond(who, me, BOND_MEAL);
   g.sim.recordDeed(who, `Shared a ${MAT[food].name} with ${g.p.name} by a roadside fire.`);
   g.system(fill(CAMP_MEAL_NOTE, { a: who.name, food: MAT[food].name }), CAMP_COLOR);
   say(g, rt, who, CAMP_LINES.meal, { p: g.p.name, food: MAT[food].name }, true);

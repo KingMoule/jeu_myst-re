@@ -7,6 +7,7 @@ import { UNIQUES } from '../data/uniques';
 import { campActId } from '../data/quests';
 import { ELITE_FANG, FANG_CHANCE } from '../data/talismans';
 import { burrowed, guarding } from './behaviors';
+import { isMe } from './actor';
 import { applyElite, rollEliteMods } from './elites';
 import { randomDrop } from './loot';
 import { itemColor, makeUnique } from './sets';
@@ -311,7 +312,7 @@ function clearCamp(g: Game, i: number, l: CampLive) {
     }
   const total = [...l.credit.values()].reduce((s, v) => s + v, 0) || 1;
   const winners = [...l.credit.entries()].filter(([, v]) => v / total >= MIN_SHARE).sort((a, b) => b[1] - a[1]);
-  const nameOf = (id: Ref) => (id === 'player' ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
+  const nameOf = (id: Ref) => (isMe(g, id) ? g.p.name : g.sim.byId(id)?.name ?? 'a stranger');
   const zn = campWhere(g, c);
   const lead = l.members.find((m) => m.leader) ?? l.members[0];
   const fallen = lead?.elite ? `${lead.name}, the elite ${k.leaderName},` : k.leaderName;
@@ -322,7 +323,7 @@ function clearCamp(g: Game, i: number, l: CampLive) {
   for (const [id] of winners) {
     const gold = Math.round((lead?.gold ?? 10) * g.r.range(1.5, 2.5));
     const qty = g.r.int(k.cache.min, k.cache.max);
-    if (id === 'player') {
+    if (isMe(g, id)) {
       const bx = c.x + 0.5;
       const by = c.y + 1.2;
       g.dropLoot(bx, by, null, gold);
@@ -351,7 +352,7 @@ function dropTrophy(g: Game, c: Camp, k: CampKind, lead: Monster, top: Ref): Ite
   const r = campRng(g, c.i, 1);
   if (!def || !r.chance(CAMP_TROPHY_CHANCE)) return null;
   const it = makeUnique(r, def, Math.max(def.minIlvl, lead.level + 1));
-  if (top === 'player') {
+  if (isMe(g, top)) {
     g.dropLoot(c.x + 0.5, c.y + 1.6, { kind: 'item', item: it }, 0);
     g.toast(`${k.leaderName}'s trophy: ${it.name}!`, itemColor(it));
     g.say('', `${lead.name} dropped its camp's trophy: [${it.name}].`, 'loot', itemColor(it));

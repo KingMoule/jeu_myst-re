@@ -9,6 +9,7 @@ import { adjustBond } from './bonds';
 import { RECIPE, type Recipe } from '../data/recipes';
 import type { AgentState, GameState } from './state';
 import type { Game } from './game';
+import { isMe, isPlayerRef, refOf } from './actor';
 
 /**
  * Patron gatherings (Contracts 5.0): now and then a patron hosts an event by the Contract Board — a feast, a
@@ -214,7 +215,7 @@ export function tickGatherings(g: Game, dt: number, quiet: boolean) {
   }
   const O = openGathering(s);
   if (!O) return;
-  if (!quiet && !g.delve && !O.came.includes('player') && dist(g.p.x, g.p.y, O.x + 0.5, O.y + 0.5) <= 5) playerArrives(g, O);
+  if (!quiet && !g.delve && !O.came.includes(refOf(g)) && dist(g.p.x, g.p.y, O.x + 0.5, O.y + 0.5) <= 5) playerArrives(g, O);
   if (quiet) {
     // offline: those who would have walked over simply turn up
     const p = Math.min(1, dt / 600);
@@ -225,7 +226,7 @@ export function tickGatherings(g: Game, dt: number, quiet: boolean) {
 /** Who paid for this gathering, by name (the player's or an adventurer's), or undefined. */
 export function sponsorName(g: Game, G: Gathering): string | undefined {
   if (!G.sponsor) return undefined;
-  if (G.sponsor === 'player') return g.p.name;
+  if (isMe(g, G.sponsor)) return g.p.name;
   return g.sim.byId(G.sponsor)?.name ?? G.sponsorName;
 }
 
@@ -242,12 +243,12 @@ function closeGathering(g: Game, G: Gathering, quiet: boolean) {
   C.gatherings = (C.gatherings ?? 0) + 1;
   const P = PATRON_BY_ID[G.patron];
   const k = GATHER_KINDS[G.patron];
-  const ranked = Object.entries(G.by).filter(([id, q]) => q > 0 && (id === 'player' || g.sim.byId(id))).sort((x, y) => y[1] - x[1]);
+  const ranked = Object.entries(G.by).filter(([id, q]) => q > 0 && (isPlayerRef(id) || g.sim.byId(id))).sort((x, y) => y[1] - x[1]);
   const gifts = Object.values(G.by).reduce((t, q) => t + q, 0);
   let top: string | undefined;
   if (ranked.length && P) {
     const [id] = ranked[0];
-    if (id === 'player') {
+    if (isMe(g, id)) {
       top = g.p.name;
       playerRep(g, P.name, GATHER_HONOUR_REP);
     } else {
@@ -258,8 +259,8 @@ function closeGathering(g: Game, G: Gathering, quiet: boolean) {
     }
   }
   const sponsor = sponsorName(g, G);
-  if (G.sponsor === 'player' && P) {
-    const pts = SPONSOR_REP + Math.min(SPONSOR_GUEST_REP, G.came.filter((x) => x !== 'player').length);
+  if (isMe(g, G.sponsor) && P) {
+    const pts = SPONSOR_REP + Math.min(SPONSOR_GUEST_REP, G.came.filter((x) => !isMe(g, x)).length);
     playerRep(g, P.name, pts);
     if (!quiet) g.toast(`${k.icon} ${cap(P.name)} thanks you for sponsoring the ${k.name} (+${pts} standing)`, k.color);
   } else if (G.sponsor && P) {
@@ -270,7 +271,7 @@ function closeGathering(g: Game, G: Gathering, quiet: boolean) {
       g.sim.recordDeed(a, `Sponsored ${P.name}'s ${k.name} (${G.came.length} guest${G.came.length === 1 ? '' : 's'}).`);
     }
   }
-  C.gatherLog!.unshift({ t: Math.round(g.now), patron: G.patron, guests: G.came.length, gifts, ...(top ? { top } : {}), ...(G.came.includes('player') ? { you: true } : {}), ...(sponsor ? { sponsor } : {}) });
+  C.gatherLog!.unshift({ t: Math.round(g.now), patron: G.patron, guests: G.came.length, gifts, ...(top ? { top } : {}), ...(G.came.includes(refOf(g)) ? { you: true } : {}), ...(sponsor ? { sponsor } : {}) });
   if (C.gatherLog!.length > LOG_CAP) C.gatherLog!.length = LOG_CAP;
   if (!quiet && P) {
     g.say('', `${k.icon} The ${k.name} ends: ${G.came.length} guest${G.came.length === 1 ? '' : 's'}, ${gifts} gift${gifts === 1 ? '' : 's'}.${sponsor ? ` Raise a cup to ${sponsor}, who paid for it all.` : ''}${top ? ` A toast from ${P.name}: to ${top === g.p.name ? 'you' : top}, the most generous guest.` : ''}`, 'event', k.color);
@@ -289,7 +290,7 @@ function giftRep(mat: string, q: number, G?: Gathering): number {
 }
 
 function playerArrives(g: Game, G: Gathering) {
-  G.came.push('player');
+  G.came.push(refOf(g));
   const P = PATRON_BY_ID[G.patron];
   const k = GATHER_KINDS[G.patron];
   g.toast(`${k.icon} You join the ${k.name} (+${GATHER_ATTEND_REP} standing)`, k.color);
@@ -326,16 +327,16 @@ export function playerGive(g: Game, mat: string): GiveResult {
   if (g.delve || dist(g.p.x, g.p.y, G.x + 0.5, G.y + 0.5) > GATHER_REACH) return { ok: false, msg: `Go to the ${k.name}, by the Contract Board.` };
   const q = Math.min(countMat(g.p.inv, mat), playerGiftRoom(G));
   if (q <= 0) return { ok: false, msg: playerGiftRoom(G) <= 0 ? 'You have given all you can at this gathering.' : 'You carry none of that.' };
-  if (!G.came.includes('player')) playerArrives(g, G);
+  if (!G.came.includes(refOf(g))) playerArrives(g, G);
   const rep = playerGiftRep(s, G, mat, q);
   const gold = playerGiftThanks(s, G, mat, q);
   removeMat(g.p.inv, mat, q);
-  G.by.player = (G.by.player ?? 0) + q;
+  G.by[refOf(g)] = (G.by[refOf(g)] ?? 0) + q;
   G.repGiven = (G.repGiven ?? 0) + giftRep(mat, q, G);
   s.contracts.gatherGifts = (s.contracts.gatherGifts ?? 0) + q;
   const P = PATRON_BY_ID[G.patron];
   if (rep > 0) playerRep(g, P.name, rep);
-  g.credit('player', gold, 'contract');
+  g.credit(refOf(g), gold, 'contract');
   g.ledger('in', 'contracts', gold);
   const good = GOOD[mat];
   const xp = good ? Math.round(good.unitXp * q * 0.3) : 0;
@@ -548,7 +549,7 @@ export function sponsorGathering(g: Game, patronId: string): { ok: boolean; msg:
   g.ledger('out', 'sponsorship', SPONSOR_FEE);
   const [x, y] = spot(g);
   const id = C.gatherNextId!++;
-  const H: Gathering = { id, patron: patronId, x, y, at: now + GATHER_LEAD, ends: now + GATHER_LEAD + GATHER_LEN, by: {}, came: [], sponsor: 'player' };
+  const H: Gathering = { id, patron: patronId, x, y, at: now + GATHER_LEAD, ends: now + GATHER_LEAD + GATHER_LEN, by: {}, came: [], sponsor: refOf(g) };
   C.gathering = H;
   C.sponsorAt = now;
   C.sponsored = (C.sponsored ?? 0) + 1;

@@ -27,6 +27,7 @@ import { RIDDLE_REF, noticesCatchUp, riddleWalkAct } from './notices';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
+import { isMe, isPlayerRef, refOf } from './actor';
 import { affinity, Bonds, bondsEdited, FRIEND, GRUDGE, fadeBonds } from './bonds';
 import { Ties } from './ties';
 import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
@@ -1102,7 +1103,7 @@ export class Sim {
     const party = this.parties.playerParty;
     const mates: AgentState[] = [];
     if (party) for (const id of party.members) {
-      const m = id === 'player' ? null : this.byId(id);
+      const m = isPlayerRef(id) ? null : this.byId(id);
       if (m && m.online) mates.push(m);
     }
     const on = mates.length ? mates : this.online();
@@ -1152,7 +1153,7 @@ export class Sim {
     }
     if (!near.length) return false;
     const a = this.r.pick(near);
-    const fond = affinity(a, 'player');
+    const fond = affinity(a, refOf(this.g));
     const aTone: PlayerTone = fond >= FOND_OF_PLAYER ? 'fond' : fond <= GRUDGE ? 'cold' : 'plain';
     // the answer comes from a friend or rival of the opener when one is near (relations make the banter), else anyone
     let b: AgentState | null = null;
@@ -1185,7 +1186,7 @@ export class Sim {
   /** chat8: how `a` feels about `ref` (another adventurer, or 'player'), as an answer tone. */
   private toneOf(a: AgentState, ref: string): AnswerTone {
     const v = affinity(a, ref);
-    return v >= (ref === 'player' ? FOND_OF_PLAYER : FRIEND) ? 'friend' : v <= GRUDGE ? 'rival' : 'plain';
+    return v >= (isPlayerRef(ref) ? FOND_OF_PLAYER : FRIEND) ? 'friend' : v <= GRUDGE ? 'rival' : 'plain';
   }
 
   /**
@@ -1224,13 +1225,13 @@ export class Sim {
     let s: AgentState | null = null;
     let seen = 0;
     for (const id of p.members) {
-      if (id === 'player' || id === d?.id || id === skip) continue;
+      if (isPlayerRef(id) || id === d?.id || id === skip) continue;
       const m = this.byId(id);
       if (!m || !m.online || m.hp <= 0 || now - m.lastChat < PLAYER_QUIET) continue;
       if (this.r.int(0, seen++) === 0) s = m;
     }
     if (!s) return false;
-    const ref = d ? d.id : 'player';
+    const ref = d ? d.id : refOf(this.g);
     return this.director.partyDeed(cause, p.id, p.color, s, this.toneOf(s, ref), d, d ? this.toneOf(d, s.id) : 'plain', { d: d ? d.name : this.g.p.name, ...vars });
   }
 
@@ -1527,14 +1528,14 @@ export class Sim {
     if (ranked.length) {
       const top = ranked
         .slice(0, 3)
-        .map(([id, v]) => `${id === 'player' ? this.g.p.name : this.byId(id)?.name ?? '?'} (${Math.round((v / total) * 100)}%)`)
+        .map(([id, v]) => `${isMe(this.g, id) ? this.g.p.name : this.byId(id)?.name ?? '?'} (${Math.round((v / total) * 100)}%)`)
         .join(', ');
       this.g.say('', `Top damage: ${top}`, 'event', '#ffb0ee');
     }
     this.bonds.onRiftRanking(ranked);
     for (const [id, v] of ranked) {
       const share = v / total;
-      if (id === 'player') {
+      if (isMe(this.g, id)) {
         if (share >= 0.03) {
           this.g.p.stats.rifts++;
           this.g.rewardPlayerKill(m, Math.min(1.5, share * 2));
@@ -2589,8 +2590,8 @@ export class Sim {
       const filled = placeOrder(m, S, now, a.id, 'sell', mat, price, surplus, true, true);
       // undercutting someone's resting ask (or seeing the player do it) is noticed
       if (ask && ask.owner !== a.id && filled < surplus) {
-        if (ask.owner === 'player' && ask.price < belief * 0.9) this.bonds.onPlayerUndercut(a);
-        else if (ask.owner !== 'player' && price < ask.price * 0.97) this.bonds.onUndercut(ask.owner, a);
+        if (isMe(this.g, ask.owner) && ask.price < belief * 0.9) this.bonds.onPlayerUndercut(a);
+        else if (!isMe(this.g, ask.owner) && price < ask.price * 0.97) this.bonds.onUndercut(ask.owner, a);
       }
     }
     // buy needs (Gathering 3, perf: the key list, as above; nothing below adds to or takes from `needs`)
@@ -2672,7 +2673,7 @@ export class Sim {
         const l = m.listings.find((x) => x.id === bestId)!;
         a.gold -= l.price;
         buyListing(m, S, l.id, a.id);
-        if (l.seller === 'player') {
+        if (isMe(g, l.seller)) {
           g.say('', `${a.name} bought your [${l.item.name}] for ${l.price}g.`, 'trade', '#ffd700');
           g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * 0.94)}g)`, '#ffd700');
         } else if (l.price >= BIG_SALE && !this.quiet) {
@@ -2848,7 +2849,7 @@ export class Sim {
   private benefactor(a: AgentState) {
     if (isMason(a)) return;
     const gd = this.guilds.guildOf(a.id);
-    const bank = gd && !gd.members.includes('player') && gd.bank >= BENEFACTOR_BANK ? gd : null;
+    const bank = gd && !gd.members.some(isPlayerRef) && gd.bank >= BENEFACTOR_BANK ? gd : null;
     if (!bank && a.gold < BENEFACTOR_GOLD) return;
     let id = 0;
     for (let i = 0; i < a.id.length; i++) id = (id * 31 + a.id.charCodeAt(i)) | 0;
