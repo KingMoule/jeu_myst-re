@@ -9,7 +9,7 @@ import { xpForLevel } from '../src/data/skills';
 import { GOAL_ORDER } from '../src/game/goals';
 import { BOOK_GOAL } from '../src/data/quests';
 import { accept, markSeen, markerSpec, pinQuest, readWelcome } from '../src/game/quests';
-import { bookBadge, bookHtml, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questbookModel, questOp, rewardBits, waitLine } from '../src/ui/questbook';
+import { bookBadge, bookHtml, bookTally, cardHtml, freshRiddle, hudQuest, hudQuestHtml, questbookModel, questOp, rewardBits, waitLine } from '../src/ui/questbook';
 
 const SEED = 4242;
 const T0 = 1_800_000_000_000;
@@ -134,7 +134,10 @@ describe('questbook: the cards', () => {
     g.p.quests!.a[R1].s = 1;
     let m = questbookModel(g);
     expect(cardHtml(m.active[0], true)).toContain('data-qa="claim"');
+    // the header counts it as ready, not "0 running"
+    expect(bookHtml(m, 'active', () => null)).toContain('<span class="sub">1 ready</span>');
     questOp(g, 'questClaim', R1);
+    expect(bookHtml(questbookModel(g), 'active', () => null)).not.toContain('class="sub"');
     m = questbookModel(g);
     expect(m.done.map((c) => c.id)).toEqual([R1]);
     expect(m.journal.titles).toEqual(['Roadfriend']);
@@ -164,6 +167,15 @@ describe('questbook: the cards', () => {
 });
 
 describe('questbook: helpers', () => {
+  it('the header tallies running and ready quests in every mix', () => {
+    const q = (...st: string[]) => st.map((status) => ({ status }));
+    expect(bookTally([])).toBe('');
+    expect(bookTally(q('active'))).toBe('1 running');
+    expect(bookTally(q('active', 'active'))).toBe('2 running');
+    expect(bookTally(q('ready'))).toBe('1 ready');
+    expect(bookTally(q('ready', 'ready'))).toBe('2 ready');
+    expect(bookTally(q('active', 'ready', 'active'))).toBe('2 running · 1 ready');
+  });
   it('formats waits and rewards', () => {
     expect(waitLine({ waitPart: 'Dusk', waitMs: 0 })).toBe('Dusk now');
     expect(waitLine({ waitPart: 'Dusk', waitMs: 11.2 * 60_000 })).toBe('Dusk in 12 min');

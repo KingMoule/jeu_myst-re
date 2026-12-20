@@ -11,7 +11,7 @@ import { QUEST } from '../src/data/quests';
 import { xpForLevel } from '../src/data/skills';
 import { GOAL_ORDER } from '../src/game/goals';
 import { abandon, accept, questStatus } from '../src/game/quests';
-import { HIDDEN_REACH, hiddenAt, hiddenBadge, hiddenSites, placeAt, searchHidden } from '../src/game/places';
+import { HIDDEN_NAME_FAR, HIDDEN_NAME_NEAR, HIDDEN_REACH, hiddenAt, hiddenBadge, hiddenName, hiddenSites, placeAt, searchHidden } from '../src/game/places';
 import { campSites } from '../src/game/roadcamps';
 import { newHoverHit, pickHover } from '../src/render/hover';
 import { sunkChestRows } from '../src/render/places';
@@ -162,6 +162,28 @@ describe('Q4: the Sunk Chest in the solo world', () => {
     expect(chat).toContain(HIDDEN_DEF[ID].opened);
     expect(hiddenSites(g)).toEqual([]);
     expect(searchHidden(g, chest)).toBe('none');
+  });
+
+  it('at night it wears a quiet name, only near and only for the player who seeks it', () => {
+    const g = onLastStep();
+    const chest = g.world.hidden![0];
+    const stand = (d: number) => ((g.p.x = chest.x + 0.5), (g.p.y = chest.y + 0.5 + d));
+    stand(2);
+    // by day it is dark mud: no name
+    expect(hiddenName(g, chest)).toBeNull();
+    g.wallClock = () => at('Night');
+    expect(hiddenName(g, chest)).toEqual([HIDDEN_DEF[ID].name, 1]);
+    stand(HIDDEN_NAME_NEAR);
+    expect(hiddenName(g, chest)![1]).toBe(1);
+    stand((HIDDEN_NAME_NEAR + HIDDEN_NAME_FAR) / 2);
+    expect(hiddenName(g, chest)![1]).toBeCloseTo(0.5);
+    // not signposted from across the map
+    stand(HIDDEN_NAME_FAR);
+    expect(hiddenName(g, chest)).toBeNull();
+    // set aside: nobody seeks it, no name
+    stand(2);
+    expect(abandon(g, C1)).toBe(true);
+    expect(hiddenName(g, chest)).toBeNull();
   });
 
   it('draws as an even sprite, low and wide', () => {

@@ -3041,3 +3041,13 @@
   chest claim (client and server agree) added to server-realmops.
 - Shots read (3D, phone, `?2d`): book, riddle card, ready and claimed, the C1 hand-over button, the Sunk Chest at Night.
   Notes: the chest is small and dark at night (a brighter glint or a name would help); "0 running" with one quest ready.
+
+## v0.193.2 — Polish: the Sunk Chest at night, the Questbook tally (ui-ux-designer)
+- Polish: the Sunk Chest (C1's last step, only for that player) reads at default zoom at night: a warm, slower glow
+  (a small light on the lid in 3D), a slow four-point sparkle on its hasp drawn after the night tint, and a quiet name
+  at its foot that fades in within 10 tiles (full within 6; `hiddenName` in game/places.ts), replaced by the hover's
+  badges. Render only: no rng, simhash core/default unchanged.
+- Polish: the Questbook header counts ready quests too ("1 ready", "2 running · 1 ready"; `bookTally`), no more
+  "0 running" with a reward waiting.
+- Tests: tests/sunkchest.test.ts (the name: dark by day, fade by distance, gone when set aside), tests/questbook.test.ts
+  (every running/ready mix, the header on a ready quest).
