@@ -17,7 +17,7 @@ import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
 import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
-import { canTake, forPlayersNear, killPayees, scaleChance, scaleForPlayers, unscale } from './shares';
+import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
 import { buildGameWorld, soloRealm, type RealmConfig } from './realm';
@@ -2358,6 +2358,13 @@ export class Game {
       if (m.flash > 0) m.flash -= dt;
       m.atkTimer -= dt;
       if (m.elite) eliteTick(m, dt);
+      // S3.2: a grown non-boss whose players are all gone (left, or dead and woken far away) gives its growth back
+      // as at a leash, before anything heals it (never solo: nothing grows with one player)
+      if (m.scaledFor !== undefined && m.scaledFor > 1 && !m.target && !m.boss && !fightGoesOn(this, m)) {
+        unscale(m);
+        m.hp = m.maxHp;
+        m.contrib.clear();
+      }
       if ((m.def.behavior || m.summoned) && behaviorTick(this, m, dt)) continue;
       // S3.2: an idle aggressive monster picks the nearest player it may engage (solo: the player, as before)
       if (!m.target && m.def.aggro > 0) {
@@ -2366,7 +2373,7 @@ export class Game {
       }
       let tgt = m.target ? this.posOf(m.target) : null;
       if (m.target && !tgt) m.target = null;
-      if (tgt && (dist(m.x, m.y, m.homeX, m.homeY) > (m.boss ? 10 : 13) || this.world.safeAt(tgt.x, tgt.y))) {
+      if (tgt && (dist(m.x, m.y, m.homeX, m.homeY) > (m.boss ? 10 : LEASH_R) || this.world.safeAt(tgt.x, tgt.y))) {
         m.target = null;
         tgt = null;
         if (!m.boss) {

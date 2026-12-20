@@ -99,6 +99,25 @@ export function scaleForPlayers(g: Game, m: Monster, striker: Ref): void {
   if (m.boss && !m.worldBoss && g.s.rift.active) g.s.rift.bossMaxHp = max;
 }
 
+/** How far from its home a non-boss follows its quarry before it gives up (Game.updateMonsters' leash). */
+export const LEASH_R = 13;
+
+/**
+ * Is a player still on grown monster `m`'s fight: one in the game, with a contribution entry, alive and within
+ * `LEASH_R` of its home? False once they all left, or died and woke far away: then it gives its growth back, as at a
+ * leash. Only asked of a grown non-boss with no target (never solo).
+ */
+export function fightGoesOn(g: Game, m: Monster): boolean {
+  for (const r of m.contrib.keys()) {
+    if (!isPlayerRef(r)) continue;
+    const a = actorOf(g, r);
+    if (!a) continue;
+    const c = charOf(g, a);
+    if (c.hp > 0 && dist(m.homeX, m.homeY, c.x, c.y) <= LEASH_R) return true;
+  }
+  return false;
+}
+
 /** A scaled monster gives up its fight (leash, lost quarry): back to its own health before it heals up. */
 export function unscale(m: Monster): void {
   if (m.baseHp === undefined) return;

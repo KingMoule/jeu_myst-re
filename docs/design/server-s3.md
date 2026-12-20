@@ -477,7 +477,8 @@ signature, ambush and root waking), `src/game/elites.ts` (signature only), `test
   world bosses) while `roster.length > 1`: `n` = present players with an entry + the striker, at most 5;
   `maxHp = round(baseHp x (1 + step x (n - 1)))`, step 0.5 elites, 0.7 bosses; `hp` grows by the same amount (damage
   taken stays); never lowered while it fights; a leash or a give-up of a non-boss calls `unscale` (back to `baseHp`)
-  before it heals. A rift boss's saved bar (`s.rift.bossMaxHp`) follows. No change with one player.
+  before it heals, and so does a grown non-boss with no target once no player of its fight is left (`fightGoesOn`:
+  one in the game, with an entry, alive, within 13 tiles of its home), its contributions cleared as at a leash. A rift boss's saved bar (`s.rift.bossMaxHp`) follows. No change with one player.
 - **Hot paths**: `quarry` is O(players) per idle aggressive monster per tick, allocation-free over `roster`; routing
   allocates one closure per blow landed (not per frame); solo, `withActor` on the acting actor in a realm phase only
   flips the stray flag.

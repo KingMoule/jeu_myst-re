@@ -158,8 +158,8 @@ describe('QA S3.2: scaling at the edges', () => {
     expect(m.baseHp).toBe(1000);
   });
 
-  // DEFECT (QA S3.2 #1): `it.fails` until the kernel fix lands, then make both plain `it`
-  it.fails('a scaled elite whose fight ends without a leash (its players gone) gives the growth back before it heals', () => {
+  // (QA S3.2 #1, fixed in the kernel: a grown non-boss whose players are all gone gives its growth back)
+  it('a scaled elite whose fight ends without a leash (its players gone) gives the growth back before it heals', () => {
     const g = fresh();
     const b = join(g, 'Bryn');
     const c = join(g, 'Cass');
@@ -178,7 +178,7 @@ describe('QA S3.2: scaling at the edges', () => {
     expect(m.hp).toBeLessThanOrEqual(1000);
   });
   
-  it.fails('two players grow an elite and both die: a newcomer alone does not meet it grown further (x2)', () => {
+  it('two players grow an elite and both die: a newcomer alone does not meet it grown further (x2)', () => {
     const g = fresh();
     const b = join(g, 'Bryn', 1, 0);
     const m = elite(g, 1000);
