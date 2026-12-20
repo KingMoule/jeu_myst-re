@@ -17,7 +17,6 @@ import { UNIQUE } from '../src/data/uniques';
 import { abandon, accept, claim, handOverTo, markSeen, offer, pinQuest, questHud, questStatus, questView, questbookLists, tickQuests } from '../src/game/quests';
 import { chestSpec, chaseOf, chaseOdds, rollChest, chestRng } from '../src/game/questrewards';
 import { bookHtml, hudQuest, questCard, questbookModel } from '../src/ui/questbook';
-import { usePlace } from '../src/game/places';
 
 const SEED = 4242;
 const T0 = 1_800_000_000_000;
