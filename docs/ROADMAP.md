@@ -1061,3 +1061,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Tooling: add the remaining station windows to the phone shot set (`scripts/shot.mjs`).
 - [ ] UI follow-ups (v0.185.0): a one-line hint on event names (world boss, rift and other banners), purpose hints on
   town props, tune the faded chat strip's opacity on bright ground, a shot of the open phone menu sheet.
+- [ ] (critics 2026-12-20, must-have, editor) Q8: a 'solve' sound cue and a toast or flourish when the week's riddle is solved (the player's and an adventurer's).
+- [ ] (critics 2026-12-20, must-have, arpg) Quest chase uniques missed on their one chest go to an "owed" list in `quests.pity`; later chase chests or a bounty's rare roll can pay one.
+- [ ] (critics 2026-12-20, editor) Content lane: solo middle levels (bands t2/t3) until Realm 2.0 has a playable gate; land B stays at its pair.
+- [ ] (critics 2026-12-20, arpg) Reedback Snapper: shut the shell on health lost per cycle (or blows at least 2 s apart), not every third blow; Gristlejaw gets one signature drop before R1.3 places it.
+- [ ] (critics 2026-12-20, arpg) Bounties: pay and rarity weighted by the target's affix; a t4 band for the frost zone. (editor: no more bookkeeping rules; a short tale on the card from the claimer.)
+- [ ] (critics 2026-12-20, sim) Chat 8: an online seller answers a buyer's "bargain" thanks once (own side rng, behind BUY_AGENT_GAP).
+- [ ] (critics 2026-12-20, editor) The pinned skill on the health frame is saved in settings (survives a reload).
+- [ ] Polish (shots 2026-12-20): on phones the quest card's right edge runs off-screen under the minimap; zone labels at the top edge of the view are clipped ("The Hollow Stair", "Lv 45" in the wild shot).
