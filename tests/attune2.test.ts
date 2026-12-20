@@ -20,11 +20,23 @@ import { agentProfile } from '../src/game/profile';
 import { exportSave, importSave, migrate, newGame } from '../src/game/save';
 import type { GatherNode } from '../src/game/world';
 
+/** QA11: a fixed wall clock (Game.r is seeded from Date.now, newGame stamps created/savedAt): no run depends on the hour. */
+const PIN_CLOCK = 1_798_000_000_000;
+function pinned<T>(make: () => T): T {
+  const real = Date.now;
+  Date.now = () => PIN_CLOCK;
+  try {
+    return make();
+  } finally {
+    Date.now = real;
+  }
+}
 function game(level: number, weapon = 'sword') {
-  const s = newGame('T', 5);
+  const s = pinned(() => newGame('T', 5));
   s.player.xp.combat = xpForLevel(level);
   s.player.equip.weapon = makeItem(new RNG(3), weapon, 1, 10, 0);
-  const g = new Game(s, 5);
+  const g = pinned(() => new Game(s, 5));
+  g.wallClock = () => PIN_CLOCK;
   g.recalc();
   g.p.hp = g.stats.maxHp;
   return g;

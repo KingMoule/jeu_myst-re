@@ -120,6 +120,38 @@ export function ensureBounties(s: GameState): BountySave {
   return b;
 }
 
+/**
+ * QA11 (Q10 follow-up): `bounties` checked on load (save.ts `migrate`), like the other optional realm saves. A damaged
+ * shape is repaired (not an object, a broken cursor, junk claims or claim fields); a healthy save is left as it is.
+ */
+export function sanitizeBounties(raw: { bounties?: unknown; time?: unknown }) {
+  const v = raw.bounties as any;
+  if (v === undefined) return;
+  const now = Number.isFinite(raw.time) ? (raw.time as number) : 0;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return void (raw.bounties = { done: bountySlot(now) - 1, claims: [] });
+  // the cursor never runs ahead of the realm's clock (a future one would stop every offline claim until then)
+  if (!Number.isFinite(v.done) || v.done > bountySlot(now)) v.done = bountySlot(now) - 1;
+  const ok = (c: any) => !!c && typeof c === 'object' && !Array.isArray(c) && typeof c.band === 'string' && Number.isFinite(c.slot) && typeof c.by === 'string' && !!c.by && Number.isFinite(c.at);
+  if (!Array.isArray(v.claims)) v.claims = [];
+  const seen = new Set<string>();
+  const keep = (c: any) => {
+    if (!ok(c) || seen.has(`${c.band}|${c.slot}`)) return false;
+    seen.add(`${c.band}|${c.slot}`);
+    return true;
+  };
+  if (v.claims.length > BOUNTY_LOG || !v.claims.every(keep)) {
+    seen.clear();
+    v.claims = v.claims.filter(keep).slice(0, BOUNTY_LOG);
+  }
+  for (const c of v.claims as any[]) {
+    if (!Array.isArray(c.shared)) c.shared = [];
+    else if (c.shared.some((x: unknown) => typeof x !== 'string')) c.shared = c.shared.filter((x: unknown) => typeof x === 'string');
+    if (c.line !== undefined && typeof c.line !== 'string') delete c.line;
+    if (c.paid !== undefined && !Number.isFinite(c.paid)) delete c.paid;
+    if (c.offline !== undefined && typeof c.offline !== 'boolean') delete c.offline;
+  }
+}
+
 export function claimOf(s: GameState, band: string, slot: number): BountyClaim | undefined {
   const claims = s.bounties?.claims;
   return Array.isArray(claims) ? claims.find((c) => c && c.band === band && c.slot === slot) : undefined;
