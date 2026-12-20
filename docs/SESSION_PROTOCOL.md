@@ -21,18 +21,19 @@ never-ending, save compatibility, immutable content IDs).
 5. Claim the slot: create your first branch, `git commit --allow-empty -m "chore: session start"`, push it now.
 
 ## 1. Orient (keep it short)
-- Read CLAUDE.md, docs/TEAM.md, docs/SPRINT.md, docs/ROADMAP.md, the last 3 entries of docs/DEVLOG.md. `npm ci`,
-  then `npm test`.
-- Look at the game: `npm run shot` (see "Visual QA") and Read a few of the PNGs. Note what looks broken, ugly or
-  confusing: it feeds the Polish lane.
+- Read CLAUDE.md, docs/WORKFLOW.md, docs/TEAM.md, docs/SPRINT.md, the top of docs/ROADMAP.md, the last 3 entries of
+  docs/DEVLOG.md. `npm ci`. Main's health: `node scripts/release.mjs deploy --wait 0` (the full suite runs on GitHub;
+  do not run `npm test` here). Open player reports: `report-digester`.
+- Look at the game: `shot-checker` on main (see "Visual QA"), then Read one or two PNGs yourself. What looks broken,
+  ugly or confusing feeds the Polish lane.
 - If main is red (tests, build or the last deploy run failed), fixing it is the first job.
 
 ## 2. Plan
 - SINGLE: the top unchecked roadmap item, or a more valuable fix/feature. If the latest docs/DEVLOG.md entry is not
   a `Polish:` entry, make this session's item a Polish item instead (so polish ships at least every other session).
-- NIGHT: you are the Producer of the studio (docs/TEAM.md). Sprint planning if docs/SPRINT.md is not for tonight,
-  stand-up otherwise, retrospective at the 7:30 session. Pick this hour's squad from the board: 2-4 independent items
-  that touch mostly different files, plus one QA item and one Polish item (below). Prefer meaningful
+- NIGHT: you are the orchestrator (docs/WORKFLOW.md; the Producer of docs/TEAM.md). Sprint planning if docs/SPRINT.md is not for tonight,
+  stand-up otherwise, retrospective at the 7:30 session. Pick this hour's work from the board: one or two features to
+  take through the plan / swarm / review loop, plus one QA item and one Polish item (below). Prefer meaningful
   additions that make the game deeper and more fun (new systems, zones, skills, bosses, crafting tiers, events, richer
   simulated players, better feel/juice/UX) over tiny tweaks, but every PR must be complete and tested.
 - Nobody playtests the game but you: the QA item hunts bugs and regressions in recently merged code. It writes
@@ -99,17 +100,15 @@ ships. Two sessions doing the same item cost the owner's plan twice (it happened
   that is impossible here, carry on with tests only and say so in the DEVLOG entry.
 
 ## 3. The team (NIGHT mode; optional in SINGLE)
-- The roles are defined in `.claude/agents/` and described in docs/TEAM.md (who owns what, the pipeline, the ticket
-  format, the squad size). Call each with the Agent tool and `subagent_type: "<role>"`; run builders **in parallel**
-  (several Agent calls in one message). If a role is not available as a subagent type, use a general-purpose agent and
-  start its prompt with "Read .claude/agents/<role>.md and act as that role."
-- Give each builder its own worktree: `git worktree add ../wt-<name> -b feat/<name> origin/main && (cd ../wt-<name> &&
-  npm ci)`. The ticket (docs/TEAM.md "A ticket") names it; the role definition already carries the studio rules.
-- Every branch passes a `qa-tester` review before it merges. Live-ops triages player reports when there are new ones.
-- The critics panel (`critic-*`, docs/TEAM.md "Critics panel") greenlights new features before they are built and
-  playtests the night's releases at the retrospective; follow its decision rules and record each decision.
-- You, the Producer, own all remote git operations, version bumps, ROADMAP/DEVLOG/SPRINT, conflict resolution,
-  merges, and any comment or closing on GitHub issues (spoiler-free: the reporter is the owner).
+- Follow docs/WORKFLOW.md: roles (Opus) plan and review, swarms of `builder` / `data-clerk` build, chore executors
+  test, shoot, write notes, release and clean up. Run the tickets of a wave **in parallel** (several Agent calls in
+  one message). If an agent type is not available here, use a general-purpose agent with the `model` the definition
+  names and start its prompt with "Read .claude/agents/<name>.md and act as that agent."
+- One worktree per feature: `node scripts/wt.mjs add <name>` (from origin/main, on `feat/<name>`).
+- The critics panel (docs/TEAM.md "Critics panel") greenlights new features before they are planned and playtests
+  the night's releases at the retrospective; follow its decision rules and record each decision.
+- You own every decision, the verification (docs/WORKFLOW.md "Verify"), conflict resolution that needs judgment, and
+  any comment or closing on GitHub issues (spoiler-free: the reporter is the owner).
 
 ## 4. Heartbeat
 Push progress to at least one of your `feat/*` branches every 20 minutes or less (a WIP commit is fine; PRs are
@@ -117,19 +116,23 @@ squash-merged), so other sessions' guards see you are alive.
 
 ## 5. Ship (one PR per item, merged one at a time)
 For each finished item:
-1. Rebase its branch on the latest `origin/main`; resolve conflicts.
-2. Bump `version` in package.json (minor for features, patch for fixes), append a dated docs/DEVLOG.md entry, update
-   docs/ROADMAP.md (check off, add new ideas). Add 0-2 teaser lines to `src/data/news.ts` for the new version (rules
-   at its top: hint at the kind and the area of the change, never mechanics, numbers or names; at most 90 characters;
-   tech-only releases get the generic line or nothing), and replace `v: 'vNEXT'` there with the bare version (`v: '0.161.0'`, no "v"). The owner
-   reads these in the game after an update: they are the only window into development they want.
-3. `npm run build` and the affected tests (`npx vitest run --changed origin/main`, plus the scenario tests of the
-   systems touched) must pass; the full suite runs on GitHub for every PR and gates the merge. Economy or sim touched: run the diag and sanity-check prices and gold flows.
-4. Commit (message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`), push, `gh pr create` with a
-   short generic title (e.g. `v0.5.0: new content`), wait for checks, `gh pr merge --squash --delete-branch`.
+1. Notes (`scribe`, on the branch, with `vNEXT` for the version): a docs/DEVLOG.md entry, docs/ROADMAP.md check-offs
+   and new ideas, and 0-2 teaser lines in `src/data/news.ts` that you dictate or approve (rules at its top: hint at
+   the kind and the area of the change, never mechanics, numbers or names; at most 90 characters; tech-only releases
+   get the generic line or nothing). The owner reads these in the game: they are the only window into development
+   they want.
+2. Economy or sim touched: `test-runner` runs the diag and simhash; sanity-check prices and gold flows.
+3. Release (`release-clerk`, one at a time): `node scripts/release.mjs all <minor|patch|none> <word>` rebases on
+   origin/main (it resolves news / ROADMAP / DEVLOG conflicts itself and stops on any other), sets the version
+   (minor for features, patch for fixes), names the vNEXT entries, runs typecheck + affected tests + build, commits,
+   pushes, opens a PR with a generic title (`v0.5.0: content`), **waits for the PR's checks** (the full suite; main
+   is not protected, so nothing else gates the merge), squash-merges and deletes the branch. Exit codes: top of the script.
+   Several branches ready: `prepare` then `land --wait 0` on each (opens the PR, exits 5 while CI runs), then `land`
+   again in order; a branch that main overtook is prepared again and merged by the script.
    If PRs cannot be opened or merged from this environment, push the tested commit to main directly.
-5. Check that the deploy run on main succeeded; if not, fix it immediately.
-Never force-push main. Never leave main broken. Remove worktrees when done.
+4. `node scripts/release.mjs deploy`: the run on main must be green. If not, fixing it is the next job, before
+   any other release. A test that fails only under load or by the clock is a bug: fix the test, never retry it away.
+Never force-push main. Never leave main broken. Remove worktrees when done (`janitor`, `node scripts/wt.mjs rm`).
 Deleting a remote branch: the cloud git proxy refuses `git push --delete`, so use the REST API instead:
 `gh api -X DELETE repos/KingMoule/jeu_myst-re/git/refs/heads/feat/<name>`. Delete each merged branch right after its
 merge, and your claim branch at the very end (after its `chore: session end` commit). If even that fails, leave them
