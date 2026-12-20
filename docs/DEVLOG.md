@@ -3143,7 +3143,7 @@
   72292be3); no SAVE_VERSION change; solo play unchanged.
 - Open: follow-ups listed under S2.4 in the roadmap (mat kinds for S2.3 ops, party-lead ack, freeSeat saidNo, mirror bytes at R2 scale).
 
-## vNEXT — S3.1b: the phased tick, the keeper and the player-ref sweep (engine-programmer)
+## v0.197.0 — S3.1b: the phased tick, the keeper and the player-ref sweep (engine-programmer)
 - Plan, kernel and review by engine-programmer; built by a swarm of 15 tickets in 4 waves (Sonnet builders and Haiku data-clerks); qa-tester gate ACCEPT.
 - Kernel: `Game.update` runs in realm phases and per-player phases (R0, A1, R1, A2, R2, A3, R3; the solo order of statements is unchanged). `useKeeper(ch)` / `keeper`; `strayP` + `onStray` count player reads made during realm phases (`strayP` in the server's `/status`); `byRef`. Helpers in `src/game/actor.ts`: `isPlayerRef`, `actorOf`, `refOf`, `isMe`, `KEEPER_ID` / `KEEPER_REF`. `withActor` refuses an actor that is not in the game; `addActor` refuses a taken ref; payouts (`credit`, `giveMat`, `giveItem`) and the order book's quest acts go to the named player.
 - Sweep: ~330 `'player'` literals in 47 modules now go through `refOf` (who acts), `isMe` (is it the acting player) or `isPlayerRef` (any player, where a test keeps all players in or out of an adventurers' process). Per-actor runtimes keyed by the actor (attune, delve allies' `invited` / `asked` / `trail`, dungeon `pending`, quests `WATCH` / `USED`, set powers, the ruin ring). The S2.4 files (ops.ts party ops, socialops `freeSeat`, socialview) are swept too.

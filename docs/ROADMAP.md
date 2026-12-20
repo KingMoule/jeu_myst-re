@@ -371,7 +371,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   S3.1a-S3.5 run on the solo map in tests (can start now, never the same night as an R2 ticket on the same files);
   S3.6+ after S2.3; S3.11 on the server after R2.9. Simhash pinned on every ticket; the solo save never changes.
   - [x] S3.1a (engine): `game/actor.ts`, `Game.players/actor/withActor`, the player's 17 runtime fields and `p` forwarded. — v0.195.1: `Actor`/`ActorRuntime` (19 fields), runtime fields are accessors onto the acting actor, no call site moved; simhash and save bytes identical to main.
-  - [x] S3.1b (engine): the phased tick, the keeper, `strayP` in `/status`, audit of the 33 per-Game runtimes. — vNEXT: `Game.update` in realm and per-player phases, `useKeeper`, `strayP` / `onStray`, ~330 `'player'` literals in 47 modules swept to `refOf` / `isMe` / `isPlayerRef`; simhash identical to main, solo play unchanged.
+  - [x] S3.1b (engine): the phased tick, the keeper, `strayP` in `/status`, audit of the 33 per-Game runtimes. — v0.197.0: `Game.update` in realm and per-player phases, `useKeeper`, `strayP` / `onStray`, ~330 `'player'` literals in 47 modules swept to `refOf` / `isMe` / `isPlayerRef`; simhash identical to main, solo play unchanged.
     Also: `isPlayerRef` / `actorOf` / `refOf`; `withActor` refuses a removed actor; events emitted inside `withActor(b)` still
     reach the solo UI listeners; the delve world swap stays global until S3.12. Then two builder swarms: the ~347 `'player'`
     refs in ~47 modules, and the player-keyed `WeakMap<Game>` runtimes (after S2.4 merges for ops.ts / playerops.ts).
