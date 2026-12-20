@@ -1,3 +1,4 @@
+import { riddleStory } from './notices';
 import { RNG } from '../core/rng';
 import { fmtGold } from '../core/util';
 import { MAT, MATERIALS } from '../data/items';
@@ -277,6 +278,10 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
     add(`Colossi — {Boss} fell in {Zone} to {n} adventurers{top}.${more}`, { Boss: WORLD_BOSS[k.boss].name, Zone: ZONES[k.zone]?.name ?? 'the wilds', n: k.n, top: k.top.length ? `; ${k.top[0]} struck hardest` : '' });
     leads.push({ score: 34 + wbKills.length * 6 + r.range(0, 12), kind: 'worldboss', vars: { Boss: WORLD_BOSS[k.boss].name, Zone: ZONES[k.zone]?.name ?? 'the Wilds', Name: k.top[0] ?? 'the Realm' } });
   }
+
+  // --- the week's riddle (first solvers written by notices.ts)
+  const rid = riddleStory(s, b.t);
+  if (rid) stories.push(rid);
 
   // --- market movers (snapshot prices at the start of the period vs now)
   const latest = h.snaps[h.snaps.length - 1];

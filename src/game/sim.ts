@@ -23,6 +23,7 @@ import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { needsTick } from './needs';
 import { rolesCaughtUp } from './quests';
+import { RIDDLE_REF, noticesCatchUp, riddleWalkAct } from './notices';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
@@ -2040,6 +2041,10 @@ export class Sim {
           rumourAct(g, a);
           break;
         }
+        if (a.task.ref === RIDDLE_REF) {
+          riddleWalkAct(g, a);
+          break;
+        }
         if (!rt.path.length && rt.think <= 0) {
           rt.think = this.r.range(4, 12);
           const t = g.world.randomTileInZone(this.r, 0) ?? [TOWN_X, TOWN_Y];
@@ -3018,6 +3023,7 @@ export class Sim {
     // play data: here, not in catchUp(), so the boot's stepped catch-up records it too
     teleCaughtUp(g, away);
     rolesCaughtUp(g);
+    noticesCatchUp(g, seconds);
     return { steps };
   }
 

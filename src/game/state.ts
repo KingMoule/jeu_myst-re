@@ -1,5 +1,6 @@
 import type { RuinsSave } from './ruins';
 import type { PlacesSave } from './places';
+import type { QuestRealmSave } from './notices';
 import type { OutpostSave } from './outpost';
 import type { HomesteadSave } from './homestead';
 import type { LoreSave } from './lore';
@@ -324,6 +325,8 @@ export interface GameState {
   ruins?: RuinsSave;
   /** Greenwood places near town: found / pinned on the map, the cairn's daily stone and count (optional; places.ts). */
   places?: PlacesSave;
+  /** The week's riddle's first solvers (optional; notices.ts, quests phase 2). */
+  questRealm?: QuestRealmSave;
   /** The outposts out in the wilds: pinned / found by the player, adventurers' visits (optional; outpost.ts). */
   outpost?: OutpostSave;
   /** Thistledown Croft, the player's homestead: claimed once, built up over time (optional; homestead.ts). */
