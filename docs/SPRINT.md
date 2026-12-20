@@ -79,7 +79,7 @@ Goals (owner priority → role):
   Lesson: builders' local full-suite runs time out (15 min); stack a feature PR alone first so CI tells which change broke.
 
 - 05:34 session (10:34 UTC, 2026-12-20): v0.199.1 (QA: Q10 hunt on v0.195-v0.199, 9 scenarios, two damaged-save
-  defects fixed), v0.199.2 (polish UI: a skill pinned to the health frame), v0.200.0 (Q7/S3/Q8 follow-ups: the newest
+  defects fixed), v0.199.2 (polish UI: a skill pinned to the health frame; shipped stacked in the next PR), v0.200.0 (Q7/S3/Q8 follow-ups: the newest
   notice held for a return, shared bounty pay, `questRealm` repaired in `migrate`; QA gate FAIL -> three fixes -> in).
   A Perf 4e builder handed back: no behaviour-neutral cut of 5%+ (its profile is on the roadmap's Perf 4e line). No
   content item this hour (CI time): the next session takes one first. Lessons: `release.mjs land` cannot open or merge

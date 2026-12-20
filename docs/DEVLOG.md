@@ -3204,7 +3204,6 @@
 - Tests: tests/bounties.test.ts, tests/qa_q7_bounties.test.ts, tests/qa_q7_newcomer.test.ts. Open: follow-ups in the roadmap under Q7 and S3.
 
 ## v0.199.1 — QA: Q10 hunt on v0.195-v0.199 (qa-tester)
-## v0.200.0 — QA: Q10 hunt on v0.195-v0.199 (qa-tester)
 - `tests/qa_q10.test.ts`, 9 headless scenarios (~12 s): hostile `bounties` shapes, a player-claimed slot across a reload, a death between strike and kill (one roll), bounty determinism, junk `questRealm.first`, the riddle shelved across a week, a rite across its season, an offline solve while the riddle is shelved, chapter 2 shelved through a 2-day catch-up and an export round trip.
 - Fixed: a save whose `bounties.claims` held a null (or whose `bounties` was not an object) threw on every tick (`questboard.ts` `ensureBounties`/`claimOf`); a `questRealm.first` saved as an array silently lost every later first solve on save (`notices.ts` `questRealm`). Both only for damaged saves; simhash-neutral.
 - Serves the owner's "never lose progress / never break the live game" priority.
@@ -3215,7 +3214,7 @@
   follows the last skill trained. Session only, never saved. `hudSkill` / `togglePin` in `ui/skillrow.ts` + tests.
 - Toasts clear of phone sheets: tried a top strip while a sheet is open; the shot did not show the toast there, so it
   was left out (still open on the roadmap).
-## vNEXT — Q7/S3 follow-ups: the newest notice held for a return, shared bounty pay, `questRealm` repaired (gameplay-programmer)
+
 ## v0.200.0 — Q7/S3 follow-ups: the newest notice held for a return, shared bounty pay, `questRealm` repaired (gameplay-programmer)
 - Q7 hold (questboard.ts `holdBounty`/`bountyHeld`, `BOUNTY_HOLD` = 600 s): `Sim.catchUpSteps` names the slot the absence ends in; `bountyCoarse` stops before it (its `done` stays below, so a later absence may still claim it) and `bountyCall` pulls nobody to its target for 10 min of play after the return. Older slots are claimed as before. Runtime only (a reload runs a new catch-up).
 - S3 (onBountyDeath gets the kill's `pay`): one player on the target keeps the old rule exactly (killer full + second roll without dying, or a sharer's cut in the window); two or more players: each paid player, as the acting one, gets the bounty (killer) or the sharer cut, no second roll. Other players' names resolve through their actor. `bounty` joins the wire's NOT_EXTRA (the client draws the elite, never the mark).
