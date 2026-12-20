@@ -56,7 +56,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     - [x] Q9 part 2 (world-builder) — v0.194.0: R4's ring hook (`use ring` within any stone ring at Night, a talisman
       worn; a full moon gives the Moonlit Vigil twice as long), R5's loose flagstone (`dg_flagstone`, DELVE_HIDDEN, on
       every Hollow Stair floor 12, no rng) and the Sleeper's tally on his pages while R5 runs. No step is flagged now.
-  - [ ] Q10 (phase 2) QA (qa-tester).
+  - [x] Q10 (phase 2) QA (qa-tester) — v0.199.1: `tests/qa_q10.test.ts` (9 scenarios on Q7, Q8, chapter 2); fixed damaged-save crashes in `ensureBounties`/`claimOf` and a lost-solve bug for an array `questRealm.first`.
+  - [ ] Q10 follow-up: `bounties` and `questRealm` are only repaired lazily on read; validate both in `migrate` like the other optional realm saves.
+  - [ ] Q10 follow-up: the S3.1b QA pins (attune2 "tiers 4 and 5", qa6 "level thresholds") were not done: `Game.r` is seeded from `Date.now` (game.ts:490) and `newGame` stamps `created`/`savedAt`; pin with a mocked `Date.now` in their helpers.
 - [x] v0.159.1 — HOTFIX (owner lost progress, 2026-12-16): saves had stopped. A realm ~2 days old makes a ~2.6 M-char
   save; the save + its backup, stored raw (2 bytes a char in Chrome once any emoji or dash is in the state), passed
   the browser's ~10 MiB local-storage cap, `setItem` threw, `saveGame` only logged it: every later save failed
@@ -829,6 +831,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Perf 4e: the rest of offline trading is per visit (belief drift over 141 goods, the needs list,
   `craftInputWants`): visit-volume cuts need compensation (bigger stock-ups, heavier drift) checked by diag on several
   seeds; batch gear crafts' xp/wear in `abstractAct` (2.7 s); count merged bids expiring on the old order's age.
+- [ ] Perf 4e profile (2026-12-20, simhash catch-up ~7.4 s here, runs vary ~15%): `tradeAtPost` 735 ms self (inlined
+  `driftBeliefs` ~260 ms over the 141-key `a.beliefs` dictionary per visit, `Object.keys(a.bag/needs)` ~70 ms), `coarseStep`
+  326, `abstractAct` 302, `pickRecipe` 217, `craftInputWants` 176, `rewardAgentKill` 165, `catchUpSteps` 144 (copies the
+  agent list every step), `priceView` 132, `agentMendKit` ~127 (check the bag for a kit before `lowestDurFrac`: pure, ~1.5%).
+  No pure-bookkeeping cut of 5%+ was found: the lead is a typed-array mirror of beliefs (written all over the code) or
+  a designed cut of visit volume. Pins on v0.199.0: full c2f3ef01cf16bf53d6544835cf368a3b59f0dc6b, `--core` 06770a2e22d093051b9fa6d1e389ca756e89f31f.
 - [ ] Gathering 4 / Perf 4b: catch-up is still ~4 s in simhash (goal ≤3.7 s): the cost is the volume of trading and
   crafting, not per-material loops: profile the offline trade/craft steps themselves. Three of the new curios had no
   trades in a diag run (rich adventurers' wanted-curio bids on rare ones may sit forever: cap their age).
