@@ -586,6 +586,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   docs/SERVER.md, roadmap "Home server" items.
 
 ## Polish: graphics, UI/UX, general look (owner request: constant improvement, every session)
+- [x] vNEXT — Polish: ground edges (ragged borders, lava crust, snow drifts and ice cracks, kerbstones).
 - [x] v0.174.0 — Polish: snowfall and swaying see-through trees. The Stillwhite's snow falls as one sheet of soft flakes
   (3D, placed by its vertex shader like the rain, drifting downwind with `windAt`'s gusts, thinner at low adaptive
   quality; classic 2D: one filled path of flakes), on the season's own rule (`snowFalls`: the frost's and the muffled
@@ -771,6 +772,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Sound 6: a listen in a local session (all Sound 4-5 levels were set by numbers); cloud shadows drifting over the
   ground (technical artist) so the wind gusts can follow them; rain on the 3D view (streaks, darker light) to match
   the drizzle heard; a guest's song could pick up the town's favourite phrase; footfall echo under the Hollow Stair.
+- [ ] Lighting: east and west faces of terrain blocks (town walls) render near-black by day; rebalance the fill light against the sun (needs a live look).
+- [ ] The dungeon portal ring is a smooth ellipse among pixel art; snap it to the pixel grid.
+- [ ] Ragged ground borders could also read diagonal neighbours (concave corners stay square).
+- [ ] Optional: `ICE.crackAmt` 0.3 -> 0.45 if ice cracks read too faint.
 
 
 
