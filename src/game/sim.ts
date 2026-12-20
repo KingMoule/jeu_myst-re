@@ -2958,7 +2958,7 @@ export class Sim {
     g.history?.beginCatchUp();
     const step = opts.step ?? Math.max(120, seconds / 1200);
     // Q7 follow-up: the notice of the slot the return lands in stays open for the player
-    holdBounty(g, g.s.time + Math.ceil(seconds / step) * step);
+    holdBounty(g, g.s.time + Math.ceil(seconds / step) * step, seconds);
     let steps = 0;
     for (let t = 0; t < seconds; t += step) {
       steps++;

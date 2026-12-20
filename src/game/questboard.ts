@@ -156,9 +156,13 @@ const RUNTIME = new WeakMap<Game, BountyRuntime>();
 export const BOUNTY_HOLD = 600;
 const HOLD = new WeakMap<Game, { slot: number; until: number }>();
 
-/** Hook from Sim.catchUpSteps, before its first step: the absence ends at world time `end`. */
-export function holdBounty(g: Game, end: number) {
-  HOLD.set(g, { slot: bountySlot(end), until: end + BOUNTY_HOLD });
+/** Hook from Sim.catchUpSteps, before its first step: an absence of `away` seconds ends at world time `end`. */
+export function holdBounty(g: Game, end: number, away: number) {
+  // a short gap (a hidden tab, a quick reload) holds nothing, and a hold already on this slot is never extended
+  if (!(away >= BOUNTY_HOLD)) return;
+  const slot = bountySlot(end);
+  if (HOLD.get(g)?.slot === slot) return;
+  HOLD.set(g, { slot, until: end + BOUNTY_HOLD });
 }
 
 /** Is the live notice of `slot` still held for the player (no adventurer may be pulled to it)? */
@@ -314,10 +318,11 @@ function payPlayer(g: Game, m: Monster, gold: number, second: boolean): number {
 
 /**
  * Death hook from Game.killMonster for a bounty target (after its normal elite rewards), with the kill's paid players
- * (shares.ts `killPayees`). One player on it (solo always): the acting player is paid as the killer, or the sharer's
+ * (shares.ts `killPayees`). One player on it who is the acting one (solo always): paid as the killer, or the sharer's
  * cut for a hit in the share window, and a kill without dying since the posting adds a second roll. Two or more
- * players on it (S3 follow-up): each paid player gets their part as the acting player, the killer the whole bounty and
- * the others the sharer's cut (no second roll: the posting counts one player's deaths).
+ * players in the game on it, or a lone paid player who is not the acting one (a server; S3 follow-up): each paid
+ * player gets their part as the acting player, the killer the whole bounty and the others the sharer's cut (no second
+ * roll: the posting counts one player's deaths).
  */
 export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[] = []) {
   const mark = m.bounty!;
@@ -332,7 +337,8 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pa
     g.say('', `The board pays you ${v}g for ${m.name}${own ? '' : ' (your share)'}.`, 'loot', BOUNTY_COLOR);
     g.toast(`Bounty: +${v}g`, BOUNTY_COLOR);
   };
-  if (playersOn(m) >= 2) {
+  // the pay list whenever the realm holds several players on it, or its one paid player is not the acting one (a server)
+  if (playersOn(g, m) >= 2 || (pay.length === 1 && pay[0].a.ref !== refOf(g))) {
     // several players: each paid player as the acting one (the book keeps the killer's pay, or the first share)
     for (const { a } of pay)
       g.withActor(a, () => {
@@ -381,10 +387,10 @@ const nameOfActor = (g: Game, id: Ref) => {
   return a ? charOf(g, a).name : '';
 };
 
-/** How many players struck `m` (its contribution entries; shares.ts counts the same way). */
-function playersOn(m: Monster): number {
+/** How many players in the game struck `m` (its contribution entries with an actor: shares.ts `killPayees` counts the same way). */
+function playersOn(g: Game, m: Monster): number {
   let n = 0;
-  for (const r of m.contrib.keys()) if (isPlayerRef(r)) n++;
+  for (const r of m.contrib.keys()) if (isPlayerRef(r) && actorOf(g, r)) n++;
   return n;
 }
 

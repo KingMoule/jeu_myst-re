@@ -44,6 +44,21 @@ describe('Q7 follow-up: the newest notice waits for a returning player', () => {
     expect(bountyHeld(g, held)).toBe(false);
   });
 
+  it('a short absence (a hidden tab, a quick reload) holds nothing, and a hold is never extended', () => {
+    const g = new Game(newGame('Tester', SEED), SEED);
+    g.sim.catchUp(4.7 * BOUNTY_SLOT - g.now, { step: 600 });
+    const g2 = new Game(newGame('Tester', SEED), SEED);
+    g2.s.time = 4.7 * BOUNTY_SLOT;
+    g2.sim.catchUp(30);
+    expect(bountyHeld(g2, bountySlot(g2.now))).toBe(false);
+    // on the long return's game: a 30 s gap does not renew, a later long-enough one in the same slot does not extend
+    const held = bountySlot(g.now);
+    g.s.time += BOUNTY_HOLD - 60;
+    g.sim.catchUp(BOUNTY_HOLD, { step: 120 });
+    expect(bountySlot(g.now)).toBe(held);
+    expect(bountyHeld(g, held)).toBe(false);
+  });
+
   it('deterministic: the same absence twice gives the same claims', () => {
     const run = () => {
       const g = new Game(newGame('Tester', SEED), SEED);
@@ -83,6 +98,20 @@ describe('S3 follow-up: a shared bounty pays every paid player', () => {
     expect(charOf(g, b).gold - gB).toBe(Math.round(gold * BOUNTY_SHARER_CUT));
     const c = ensureBounties(g.s).claims[0];
     expect(c).toMatchObject({ band: 't1', by: 'Wick', paid: gold });
+    expect(c.shared).toContain('Bryn');
+  });
+
+  it('a lone player who is not the acting one is still paid the sharer cut when an adventurer kills', () => {
+    const { g, b } = sharedRealm();
+    const m = bountyTarget(g, 't1')!;
+    const gB = charOf(g, b).gold;
+    while ((m.contrib.get('p:Bryn') ?? 0) < m.maxHp * 0.4) g.hitMonster(m, m.maxHp * 0.1, 'p:Bryn');
+    const a = g.sim.agents.find((x) => x.online) ?? g.sim.agents[0];
+    g.hitMonster(m, m.hp + 1e6, a.id);
+    const gold = bountyGold(BOUNTY_BANDS[0]);
+    expect(charOf(g, b).gold - gB).toBe(Math.round(gold * BOUNTY_SHARER_CUT));
+    const c = ensureBounties(g.s).claims[0];
+    expect(c).toMatchObject({ band: 't1', by: a.name });
     expect(c.shared).toContain('Bryn');
   });
 
