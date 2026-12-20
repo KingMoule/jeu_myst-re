@@ -437,7 +437,9 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #chat { left: 8px; right: 8px; width: auto; bottom: 68px; height: calc(34 * var(--vh)); z-index: 5; }
   #chat.folded .tabs [data-cf] { display: none; }
   #chat.folded { left: 8px; right: auto; height: auto; }
-  #toasts { top: 30%; }
+  /* feedback stays visible over the sheets (z 20-22) and the party frame (it never takes a tap); full width, so a
+     toast wraps only when it is longer than the phone, not at half its width */
+  #toasts { top: 30%; z-index: 30; width: calc(92 * var(--vw)); }
   .toast { font-size: 15px; white-space: normal; text-align: center; max-width: calc(90 * var(--vw)); padding: 3px 22px; }
   #tip { max-width: calc(calc(100 * var(--vw)) - 16px); }
 

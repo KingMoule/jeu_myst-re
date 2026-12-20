@@ -124,8 +124,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
   #partyframe .pty-more { width: 44px; height: 40px; min-height: 40px; font-size: var(--fs-lg); }
   #partyframe .pty-menu { margin-left: 0; }
   #partyframe .pty-menu button { flex: 1; min-height: 40px; }
-  /* toasts ("... joined your party") read over the chip, never under it */
-  #toasts { z-index: 7; }
+  /* toasts ("... joined your party") read over the chip: style.css lifts #toasts above every sheet on a phone */
   /* an open sheet hides the frame instead of letting its text show through */
   #ui:has(> .panel.open) #partyframe { visibility: hidden; }
 }`;
