@@ -3115,7 +3115,7 @@
   page errors. Tests: tests/zonemark.test.ts (6).
 - Q7 bounties (built and QA-passed) was held back: with it CI failed 4 long-realm tests; hand-off on `feat/bounties`.
 
-## vNEXT — S3.1a: the actor kernel (engine-programmer)
+## v0.195.1 — S3.1a: the actor kernel (engine-programmer)
 - `Game` now holds players as actors (`src/game/actor.ts`: `Actor`, `ActorRuntime` with 19 runtime fields, `newRuntime`,
   `charOf`, `SOLO_REF`). The player's runtime fields on `Game` are get/set accessors onto the acting actor; new
   `Game.players`, `actor`, `withActor(a, fn)`, `addActor`, `removeActor`. No call site moved.
