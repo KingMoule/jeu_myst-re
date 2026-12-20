@@ -3115,3 +3115,14 @@
   page errors. Tests: tests/zonemark.test.ts (6).
 - Q7 bounties (built and QA-passed) was held back: with it CI failed 4 long-realm tests; hand-off on `feat/bounties`.
 
+## v0.195.1 — S3.1a: the actor kernel (engine-programmer)
+- `Game` now holds players as actors (`src/game/actor.ts`: `Actor`, `ActorRuntime` with 19 runtime fields, `newRuntime`,
+  `charOf`, `SOLO_REF`). The player's runtime fields on `Game` are get/set accessors onto the acting actor; new
+  `Game.players`, `actor`, `withActor(a, fn)`, `addActor`, `removeActor`. No call site moved.
+- Solo game unchanged: simhash `--core` 18357dc4..., full 72292be3... identical to main; save bytes identical after 3000
+  ticks; tick cost 171 us vs 177 us on main. No SAVE_VERSION change. Tests: tests/actor.test.ts (7). QA gate ACCEPT.
+- Built under the new workflow (docs/WORKFLOW.md): role BUILD (no swarm: nothing repetitive), qa-tester gate.
+- Left for S3.1b: `isPlayerRef` / `actorOf` / `refOf` and the keeper; `withActor` should refuse a removed actor; events
+  emitted inside `withActor(b)` still reach the solo UI listeners; the delve world swap stays global until S3.12. After
+  S3.1b, two mechanical sweeps suit a builder swarm: the ~347 `'player'` refs in ~47 modules, and the player-keyed
+  `WeakMap<Game>` runtimes (after S2.4 merges for ops.ts / playerops.ts).

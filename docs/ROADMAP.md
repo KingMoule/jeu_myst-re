@@ -365,8 +365,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   (spec: docs/design/server-s3.md; panel 2026-12-19: sim 4, editor 4, newcomer 3 REWORK → must-haves folded in.)
   S3.1a-S3.5 run on the solo map in tests (can start now, never the same night as an R2 ticket on the same files);
   S3.6+ after S2.3; S3.11 on the server after R2.9. Simhash pinned on every ticket; the solo save never changes.
-  - [ ] S3.1a (engine): `game/actor.ts`, `Game.players/actor/withActor`, the player's 17 runtime fields and `p` forwarded.
+  - [x] S3.1a (engine): `game/actor.ts`, `Game.players/actor/withActor`, the player's 17 runtime fields and `p` forwarded. — v0.195.1: `Actor`/`ActorRuntime` (19 fields), runtime fields are accessors onto the acting actor, no call site moved; simhash and save bytes identical to main.
   - [ ] S3.1b (engine): the phased tick, the keeper, `strayP` in `/status`, audit of the 33 per-Game runtimes.
+    Also: `isPlayerRef` / `actorOf` / `refOf`; `withActor` refuses a removed actor; events emitted inside `withActor(b)` still
+    reach the solo UI listeners; the delve world swap stays global until S3.12. Then two builder swarms: the ~347 `'player'`
+    refs in ~47 modules, and the player-keyed `WeakMap<Game>` runtimes (after S2.4 merges for ops.ts / playerops.ts).
   - [ ] S3.2 (gameplay): refs `p:<n>` and combat per actor: targets, shares (`w = min(1, 1.2 x share)`), personal loot,
     elites and bosses scaled by engaged players.
   - [ ] S3.3 (gameplay): `PlayerWorld` part 1: places, ruins per player, outposts, explored, goals, lore, attune, sets, travel.
