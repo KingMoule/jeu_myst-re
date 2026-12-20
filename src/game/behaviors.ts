@@ -1,8 +1,10 @@
 import { dist } from '../core/util';
 import { MONSTER, monsterStats, type MonsterDef } from '../data/monsters';
-import { isMe, refOf } from './actor';
+import { levelForXp } from '../data/skills';
+import { charOf, isPlayerRef } from './actor';
 import { eliteOnHit } from './elites';
 import type { Ember, Game, Lane, Monster, Ref, Smoke, Sweep, Wave, Web } from './game';
+import { unscale } from './shares';
 import { T } from './world';
 
 /**
@@ -575,9 +577,10 @@ export function springAmbush(g: Game, m: Monster, ref: Ref) {
 
 /**
  * Per-frame hook from Game.updateMonsters, before the ordinary chase/attack/wander. Returns true when the behaviour
- * owned the monster's frame (hiding or fleeing).
+ * owned the monster's frame (hiding or fleeing). S3.2: a monster that springs or wakes on someone picks among every
+ * player with `g.quarry` (the nearest it may engage).
  */
-export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): boolean {
+export function behaviorTick(g: Game, m: Monster, dt: number): boolean {
   const b = m.def.behavior;
   if (m.summoned && summonTick(g, m)) return true;
   if (b === 'charge') return chargeTick(g, m, dt);
@@ -591,7 +594,7 @@ export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => b
   if (b === 'split') return splitTick(g, m);
   if (b === 'swoop') return swoopTick(g, m, dt);
   if (b === 'web') return webTick(g, m);
-  if (b === 'root') return rootTick(g, m, dt, canSpring);
+  if (b === 'root') return rootTick(g, m, dt);
   if (b === 'leap') return leapTick(g, m);
   if (b === 'hurl') return hurlTick(g, m);
   if (b === 'scorch') return scorchTick(g, m, dt);
@@ -599,8 +602,9 @@ export function behaviorTick(g: Game, m: Monster, dt: number, canSpring: () => b
   if (b === 'burrow') return burrowTick(g, m, dt);
   if (b === 'ambush') {
     if (m.lurk) {
-      if (canSpring() && dist(m.x, m.y, g.p.x, g.p.y) < AMBUSH_RANGE) {
-        springAmbush(g, m, refOf(g));
+      const q = g.quarry(m, AMBUSH_RANGE);
+      if (q) {
+        springAmbush(g, m, q.ref);
         return false;
       }
       if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
@@ -677,12 +681,16 @@ export function hazardMonsters(g: Game): readonly Monster[] {
 }
 
 /**
- * Everyone who could be standing in harm's way at (x, y) per `test`: the player, then the companions below or the
- * online adventurers up top. Collected first: a blow may end the delve or someone's life.
+ * Everyone who could be standing in harm's way at (x, y) per `test`: every player (join order), then the companions
+ * below or the online adventurers up top. Collected first: a blow may end the delve or someone's life.
  */
-function victims(g: Game, test: (x: number, y: number) => boolean): Ref[] {
+export function victims(g: Game, test: (x: number, y: number) => boolean): Ref[] {
   const out: Ref[] = [];
-  if (test(g.p.x, g.p.y)) out.push(refOf(g));
+  const list = g.roster;
+  for (let i = 0; i < list.length; i++) {
+    const c = charOf(g, list[i]);
+    if (test(c.x, c.y)) out.push(list[i].ref);
+  }
   const run = g.delve;
   if (run && g.world === run.floor.world) {
     for (const al of run.allies ?? []) if (!al.down && test(al.x, al.y)) out.push(al.id);
@@ -1112,11 +1120,18 @@ const CAUGHT_TEXT: Record<Catch, [string, string]> = {
   split: ['It splits!', '#bfe0ff'],
 };
 /** Tell the realm (an adventurer caught says so, now and then): hook for the nesting kinds' catches. */
-function caught(g: Game, ref: Ref, m: Monster, how: Catch) {
-  if (isMe(g, ref)) {
-    const [t, c] = CAUGHT_TEXT[how];
-    g.float(g.p.x, g.p.y - 1.3, t, c, true);
-  } else g.sim.caught?.(ref, m, how);
+export function caught(g: Game, ref: Ref, m: Monster, how: Catch) {
+  const [t, c] = CAUGHT_TEXT[how];
+  if (!floatOnPlayer(g, ref, t, c)) g.sim.caught?.(ref, m, how);
+}
+
+/** A big floater over the player playing as `ref` (not the acting one by default): false when `ref` is no player here. */
+function floatOnPlayer(g: Game, ref: Ref, text: string, color: string): boolean {
+  const a = g.byRef.get(ref);
+  if (!a) return false;
+  const c = charOf(g, a);
+  g.float(c.x, c.y - 1.3, text, color, true);
+  return true;
 }
 
 // ---- swoop
@@ -1208,6 +1223,7 @@ function swoopTick(g: Game, m: Monster, dt: number): boolean {
   if (t && (dist(t.x, t.y, m.homeX, m.homeY) > LEASH - 1 || g.world.safeAt(t.x, t.y))) {
     // out of its range or gone to safety: it gives up, mended, like any monster that loses its quarry
     m.target = null;
+    if (m.scaledFor !== undefined) unscale(m);
     m.hp = m.maxHp;
     m.contrib.clear();
   } else if (!t) m.target = null;
@@ -1401,21 +1417,24 @@ function closeRoots(g: Game, m: Monster) {
   if (m.elite) eliteOnHit(m, dmg);
 }
 
-function rootTick(g: Game, m: Monster, dt: number, canSpring: () => boolean): boolean {
+function rootTick(g: Game, m: Monster, dt: number): boolean {
   const now = g.now;
   if (m.rootHeld && now >= m.rootUntil!) m.rootHeld = m.rootUntil = undefined;
   if (m.lurk) {
     // asleep: a stump like any other, until someone walks right past
-    const d = dist(m.x, m.y, g.p.x, g.p.y);
-    if (d < WAKE_R && canSpring()) {
-      wake(g, m, refOf(g));
+    const q = g.quarry(m, WAKE_R);
+    if (q) {
+      wake(g, m, q.ref);
       return true;
     }
     // (Monsters 7) brushing right past it wakes it even on quiet ground: its roots stir with no quarry, and only
     // whoever stays in the ring is caught (a beginner far under it, or someone standing still at work, is let be)
-    if (d < NEAR_WAKE && g.moving && g.invuln <= 0 && !g.world.safeAt(g.p.x, g.p.y) && m.level <= g.level('combat') + NEAR_LEAGUE) {
-      wake(g, m);
-      return true;
+    for (const a of g.roster) {
+      const c = charOf(g, a);
+      if (dist(m.x, m.y, c.x, c.y) < NEAR_WAKE && a.rt.moving && a.rt.invuln <= 0 && !g.world.safeAt(c.x, c.y) && m.level <= levelForXp(c.xp.combat) + NEAR_LEAGUE) {
+        wake(g, m);
+        return true;
+      }
     }
     if (m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.05 * dt);
     return true;
@@ -1679,7 +1698,7 @@ export function splitApart(g: Game, m: Monster, killer: Ref) {
     h.atkTimer = SPLIT_FORM + 0.4;
     h.face = s;
   }
-  if (isMe(g, killer)) g.float(m.x, m.y - 1.1 * m.size, 'It splits!', '#bfe0ff', true);
+  if (isPlayerRef(killer)) g.float(m.x, m.y - 1.1 * m.size, 'It splits!', '#bfe0ff', true);
   else caught(g, killer, m, 'split');
 }
 
@@ -1830,7 +1849,7 @@ function run(g: Game, m: Monster, L: Lane) {
     L.hit.push(ref);
     const p = g.posOf(ref);
     if (p) g.addFx('slam', p.x, p.y, '0.5');
-    if (isMe(g, ref)) g.float(g.p.x, g.p.y - 1.3, 'Bowled over!', '#ffb36a', true);
+    floatOnPlayer(g, ref, 'Bowled over!', '#ffb36a');
     g.monsterStrike(m, ref, dmg);
     struck = true;
   }
@@ -2080,7 +2099,7 @@ function loose(g: Game, m: Monster, set: Lane[], off: number) {
     for (const ref of hit) {
       if (L.hit.includes(ref)) continue;
       L.hit.push(ref);
-      if (isMe(g, ref)) g.float(g.p.x, g.p.y - 1.3, 'Spined!', '#ffb36a', true);
+      floatOnPlayer(g, ref, 'Spined!', '#ffb36a');
       g.monsterStrike(m, ref, dmg, false);
       struck = true;
     }
@@ -2192,7 +2211,7 @@ function rollWave(g: Game, m: Monster, W: Wave) {
     W.hit.push(ref);
     const p = g.posOf(ref);
     if (p) g.addFx('slam', p.x, p.y, '0.5');
-    if (isMe(g, ref)) g.float(g.p.x, g.p.y - 1.3, 'Swept!', '#9fe0ff', true);
+    floatOnPlayer(g, ref, 'Swept!', '#9fe0ff');
     g.monsterStrike(m, ref, dmg, false);
     struck = true;
   }
@@ -2237,7 +2256,7 @@ function sweepTick(g: Game, m: Monster): boolean {
         S.hit.push(ref);
         const p = g.posOf(ref);
         if (p) g.addFx('slam', p.x, p.y, '0.5');
-        if (isMe(g, ref)) g.float(g.p.x, g.p.y - 1.3, 'Swept aside!', '#ffd27a', true);
+        floatOnPlayer(g, ref, 'Swept aside!', '#ffd27a');
         g.monsterStrike(m, ref, dmg, false);
         struck = true;
       }
@@ -2335,7 +2354,7 @@ function thornBurst(g: Game, m: Monster) {
   for (const ref of victims(g, (x, y) => dist(x, y, m.x, m.y) <= THORN_BURST_R && !g.world.safeAt(x, y))) {
     const p = g.posOf(ref);
     if (p) g.addFx('slam', p.x, p.y, '0.5');
-    if (isMe(g, ref)) g.float(g.p.x, g.p.y - 1.3, 'Thorns!', '#b6e07a', true);
+    floatOnPlayer(g, ref, 'Thorns!', '#b6e07a');
     g.monsterStrike(m, ref, dmg, false);
     struck = true;
   }
@@ -2351,7 +2370,7 @@ function prick(g: Game, m: Monster, src: Ref) {
   const last = (m.thornPricked ??= {});
   if (now - (last[src] ?? -Infinity) < THORN_GAP) return;
   last[src] = now;
-  if (isMe(g, src)) g.float(g.p.x, g.p.y - 1.3, 'Pricked!', '#b6e07a', true);
+  floatOnPlayer(g, src, 'Pricked!', '#b6e07a');
   g.monsterStrike(m, src, m.dmg * THORN_MUL, false);
 }
 

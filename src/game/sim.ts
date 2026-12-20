@@ -27,7 +27,7 @@ import { RIDDLE_REF, noticesCatchUp, riddleWalkAct } from './notices';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
-import { isMe, isPlayerRef, refOf } from './actor';
+import { actorOf, charOf, isMe, isPlayerRef, refOf } from './actor';
 import { affinity, Bonds, bondsEdited, FRIEND, GRUDGE, fadeBonds } from './bonds';
 import { Ties } from './ties';
 import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
@@ -1528,20 +1528,26 @@ export class Sim {
     if (ranked.length) {
       const top = ranked
         .slice(0, 3)
-        .map(([id, v]) => `${isMe(this.g, id) ? this.g.p.name : this.byId(id)?.name ?? '?'} (${Math.round((v / total) * 100)}%)`)
+        .map(([id, v]) => {
+          const pa = actorOf(this.g, id);
+          return `${pa ? charOf(this.g, pa).name : this.byId(id)?.name ?? '?'} (${Math.round((v / total) * 100)}%)`;
+        })
         .join(', ');
       this.g.say('', `Top damage: ${top}`, 'event', '#ffb0ee');
     }
     this.bonds.onRiftRanking(ranked);
     for (const [id, v] of ranked) {
       const share = v / total;
-      if (isMe(this.g, id)) {
+      const pa = actorOf(this.g, id);
+      if (pa) {
         if (share >= 0.03) {
-          this.g.p.stats.rifts++;
-          this.g.rewardPlayerKill(m, Math.min(1.5, share * 2));
-          this.g.checkGoals();
+          this.g.withActor(pa, () => {
+            this.g.p.stats.rifts++;
+            this.g.rewardPlayerKill(m, Math.min(1.5, share * 2));
+            this.g.checkGoals();
+          });
         }
-      } else {
+      } else if (!isPlayerRef(id)) {
         const a = this.byId(id);
         if (a && share >= 0.03) this.rewardAgentKill(a, m.level, m.xp * share * 2, Math.round(m.gold * share), m.def.drops, m.name, true);
       }

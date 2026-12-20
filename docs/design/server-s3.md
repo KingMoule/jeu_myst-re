@@ -425,3 +425,114 @@ Review (2026-12-20): ACCEPT; the engine also swept S2.4's `ops.ts` (party ops: R
 `socialview.ts` (view R1, names R2), gave `playerGiftRoom(G, me = SOLO_REF)` its ref, set sim's undercut else-branch to
 R3, and left caravans' `bank`/`playerShare` (`k === 'player'`, one `pDmg` pool on the saved caravan) for S3.4.
 Not swept: works.ts (all keeps: `lay`'s sentinel), state.ts and world.ts (comments), game.ts (S3.2), wire.ts (S3.7).
+
+## Build plan S3.2: refs and combat per actor (gameplay, 2026-12-20)
+**Decision**: one branch, no split. The subtle part (game.ts's combat hot path, the share formula, the behaviours'
+quarry and the elite hook's signature) is a BUILD by the gameplay programmer, committed as the skeleton with one worked
+example test; four modules and the kernel's tests are one swarm wave (§6). **Invariant: solo play is byte-identical**:
+one actor, ref `'player'`, no keeper. Every new rule reduces to the old statement when the game holds one player
+(same rng draws in the same order); both pins hold on the skeleton (`--core` 18357dc4..., full 72292be3...).
+**§1 Files**: kernel (done) `src/game/shares.ts` (new), `src/game/game.ts`, `src/game/behaviors.ts` (`behaviorTick`'s
+signature, ambush and root waking), `src/game/elites.ts` (signature only), `tests/s32-combat.test.ts` (worked example),
+`tests/s31b-tick.test.ts` (its pick-up test drops b's own loot). Wave 1: `behaviors.ts`, `elites.ts`, `worldboss.ts`,
+`sim.ts` (`onRiftBossKilled` only), five `tests/s32-*.test.ts`. `loot.ts` needs nothing: it only makes items.
+**§2 Shapes**. Nothing saved changes, no `SAVE_VERSION` bump. Runtime only:
+- `Monster.scaledFor?: number` (players it is grown for; absent = 1), `Monster.baseHp?: number` (its health before).
+- `GroundLoot.owner?: Ref`: set only by `dropLoot` when `Game.lootOwner()` gives one (never solo).
+- `Game.roster: Actor[]`: `players` in join order as an array (no iterator in hot loops), kept by the constructor,
+  `addActor`, `removeActor`. `Payee { a: Actor; w: number }` (shares.ts). Saved values that may now hold a `p:<n>`
+  ref or a fraction: `s.rift.contrib` keys, `s.rift.bossMaxHp`, `PlayerState.pity` (`+= w`): all plain numbers.
+**§3 Behaviour (kernel, done)**.
+- **Refs**: `posOf(ref)`: any player in `byRef` -> `charOf` (solo: `g.p`). `monsterStrike`, the monsters' attack,
+  `hitMonster` route a player ref to that player with `withActor` (sweep rule R4) at the function's door; inside,
+  `mine = src === actor.ref && isPlayerRef(src)` replaces `src === 'player'` (a player who left strikes as a stranger:
+  no stats, no pay). Every `'player'` literal of game.ts is gone but `type Ref` and `seasonalGather`'s sentinel (R6).
+- **Targets**: `engageable(a, m)`: `a.rt.invuln <= 0`, not on safe or quiet ground, `m.level <= combat level + 12` (the
+  old `canEngage`, for any player, read without acting as them). `quarry(m, r)`: the nearest engageable player within
+  `r`, ties to the earlier joiner. Idle aggressive monsters target `quarry(m, aggro)`; ambushers spring on
+  `quarry(m, AMBUSH_RANGE)`, sleeping roots wake on `quarry(m, WAKE_R)`, their brush-past wake loops `roster`.
+  `behaviorTick(g, m, dt)` lost its `canSpring` closure (one allocation per monster per tick less).
+- **Blows on players**: a monster's blow lands as its target player (`takenMul(ref)`, `powerOnHurt`); a boss's quake
+  then hurts every player within 3 tiles (`forPlayersNear`, join order). `playerDie` frees only the monsters set on
+  the dying player's ref; nothing of another player changes.
+- **Contributions and shares** (`killPayees(g, m, killer, allyKill)`, a fresh array per kill, contribution order):
+  players *on* the kill = player refs with a contribution entry who are in the game. **0 or 1**: today's rule, `w = 1`:
+  the one player is paid if killer, or `contrib > 0.3 x maxHp`, or `allyKill` (none on it: the killer if a player, else
+  `allyKill` pays the acting player). **2 or more**: `total` = all finite positive contributions; `pool` = players'
+  damage (present or not) + 0.5 x everyone else's; each present player with `v >= 0.05 x total` is paid
+  `w = min(1, 1.2 x v / pool)`. The killing blow earns nothing more. Examples: 50/50 -> 0.6 each; 50/50 with an
+  adventurer at 100 -> 0.4 each; 90/10 -> 1 and 0.12; 97/3 -> 1 and nothing.
+- **Pay**: `killMonster` runs, for each payee as them: `teleKill`, `rewardPlayerKill(m, 0, w)`, `powerOnKill`,
+  `attuneOnKill`, `act('kill')`; then the realm hooks: delve (`credited = pay.length > 0`), `onEliteDeath(g, m,
+  killer, pay)`, raid, camp, place (each payee as them with `true`, or once with `false`), `onAgentKill` when the
+  killer is not a player ref, `parties.onKill`. Every player on it hears `sfx kill`. `rewardPlayerKill(m, bonus, w)`:
+  kills +1, XP `m.xp x w`, gold `x w`, every chance through `scaleChance(c, w)` (a sure drop, `c >= 1`, stays sure:
+  each paid player rolls their own, so a boss's three gear rolls and its special stay whole), `pity += w`.
+- **Personal loot**: `lootOwner()` = the acting player's ref when the game holds two players or more (or a keeper) and
+  no realm phase runs; otherwise undefined (solo: always). So a payee's kill loot, elite spoils, a cache they open are
+  theirs; loot dropped by the realm (monsters, camps, raids, caravans in a realm phase) is free. `canTake(l, ref)`:
+  owner undefined or equal. `pickUp`, the auto pick-up loop and `clickWorld`'s loot search skip loot one cannot take,
+  for its whole life (180 s).
+- **Scaled elites and bosses**: on a player's first blow (`!m.contrib.has(src)`) on `m.elite || m.boss` (rift and
+  world bosses) while `roster.length > 1`: `n` = present players with an entry + the striker, at most 5;
+  `maxHp = round(baseHp x (1 + step x (n - 1)))`, step 0.5 elites, 0.7 bosses; `hp` grows by the same amount (damage
+  taken stays); never lowered while it fights; a leash or a give-up of a non-boss calls `unscale` (back to `baseHp`)
+  before it heals, and so does a grown non-boss with no target once no player of its fight is left (`fightGoesOn`:
+  one in the game, with an entry, alive, within 13 tiles of its home), its contributions cleared as at a leash. A rift boss's saved bar (`s.rift.bossMaxHp`) follows. No change with one player.
+- **Hot paths**: `quarry` is O(players) per idle aggressive monster per tick, allocation-free over `roster`; routing
+  allocates one closure per blow landed (not per frame); solo, `withActor` on the acting actor in a realm phase only
+  flips the stray flag.
+**§4 Wave 1 behaviour, decided per site** (solo stays exact in each: one player = the old statement):
+- elites.ts `onEliteDeath`: volatile burst `forPlayersNear(g, m.x, m.y, 2.5, () => g.hurtPlayer(dmg, m.level, m.name))`
+  instead of the `g.p` test (agents' loop unchanged); then `for (const { a } of pay) g.withActor(a, () => { ...the old
+  "if (playerCredited)" body, unchanged... })`; delete `playerCredited` and the TODO.
+- worldboss.ts: the telegraph's `near` list pushes `charOf(g, a)` for every `a` of `g.roster` with `!a.rt.delve` and
+  within 9 tiles (in roster order, before the agents); a telegraph's hit loops `g.roster` the same way (radius `t.r`)
+  and hurts each with `g.withActor(a, () => g.hurtPlayer(...same args...))`. `onWorldBossDeath`: `nameOf(id)` =
+  `actorOf(g, id)` ? `charOf(g, pa).name` : adventurer's name ?? 'a stranger'; in `contributors.forEach`, a present
+  player (`actorOf`) runs the old `isMe` body inside `g.withActor(pa, ...)`, a ref that `isPlayerRef` but is gone gets
+  nothing, an adventurer as before; the "did not deal enough damage" line: for each `[id]` of `ranked` with
+  `actorOf(g, id)` and no contributor entry with that id, `g.withActor(pa, () => g.say(...same text...))`. Drop
+  unused imports (`isMe`, `refOf`).
+- sim.ts `onRiftBossKilled` (only this function): top line name `actorOf` ? `charOf(this.g, pa).name` : adventurer ??
+  '?'; the loop: a present player with `share >= 0.03`: `this.g.withActor(pa, () => { rifts++; rewardPlayerKill(m,
+  Math.min(1.5, share * 2)); checkGoals(); })` (weight 1: the rift has its own share rule); a gone player ref:
+  nothing; an adventurer: as before.
+- behaviors.ts: `victims` pushes `a.ref` for every `a` of `g.roster` whose `charOf` position passes `test`, before the
+  delve/agents part; export `victims` and `caught` (tests). New local `floatOnPlayer(g, ref, text, color): boolean`
+  (`g.byRef.get(ref)`; float at `charOf` x, y - 1.3, big; true if it floated). `caught`: float the catch text with it,
+  else `g.sim.caught?.(...)`. The six `if (isMe(g, x)) g.float(g.p.x, g.p.y - 1.3, T, C, true)` sites ('Bowled over!',
+  'Spined!', 'Swept!', 'Swept aside!', 'Thorns!', 'Pricked!') -> `floatOnPlayer(g, x, T, C)`. 'It splits!':
+  `isPlayerRef(killer)`. The swoop give-up (`m.hp = m.maxHp; m.contrib.clear()`): `if (m.scaledFor !== undefined)
+  unscale(m)` first. Imports: `charOf, isPlayerRef` from './actor', `unscale` from './shares'; drop `isMe`, `refOf`.
+**§5 Tests**: the five `tests/s32-*.test.ts` files' `it.todo` lines are the scenarios (two players on the solo map,
+`addActor` as in `tests/s31b-tick.test.ts`); the worked example is `tests/s32-combat.test.ts` "two players at 50/50".
+Staging hints: elites `applyElite(m, ['volatile'], 'X the Kindled')` on a plain monster; world boss `spawnWorldBoss(g,
+slot, leavesAt)` and `wbRuntime(g)`; rift `g.s.rift.active = true`, `g.spawnBoss(...)`, contributions in
+`g.s.rift.contrib`, then `g.sim.onRiftBossKilled(m)`. Solo regressions: the named files in §7.
+**§6 Swarm wave 1** (file-disjoint; game.ts in none): W1.1 behaviors · W1.2 elites · W1.3 worldboss · W1.4 sim rift ·
+W1.5 kernel tests (texts in the PLAN report). A kernel bug a W1.5 test finds goes back to the gameplay programmer
+(HANDBACK with the failing assertion), never fixed in game.ts by the builder.
+**§7 Checks after the wave** (test-runner, `HM_TEST_WORKERS=2`, never the full suite, never `--changed`: game.ts
+changed): `npm run typecheck`; `npx vitest run tests/s32-combat.test.ts tests/s32-behaviors.test.ts
+tests/s32-elites.test.ts tests/s32-worldboss.test.ts tests/s32-rift.test.ts tests/actor.test.ts
+tests/s31b-tick.test.ts tests/qa_s31b.test.ts tests/qa_s31b_server.test.ts tests/elites.test.ts
+tests/worldboss.test.ts tests/monsters2.test.ts tests/monsters3.test.ts tests/monsters4.test.ts tests/monsters5.test.ts
+tests/monsters51.test.ts tests/monsters6.test.ts tests/monsters7.test.ts tests/behaviorfx.test.ts tests/hurlers3.test.ts
+tests/scenarios.test.ts tests/party4.test.ts tests/parties.test.ts tests/delve2.test.ts tests/dungeon.test.ts
+tests/sets.test.ts tests/attune2.test.ts tests/realm2mons.test.ts tests/camptales.test.ts`; both simhash pins
+(`--core --expect 18357dc44c8c5b97744c30944854edb337c8c7df`, `--expect 72292be38637f26a4bf3a11eab830d84737b4e0d`);
+`npm run build`. **QA attacks** (qa-tester): two-actor scenarios (a pair, then three, on one elite, a rift boss, a world
+boss: pay, owners, growth, a leash mid-fight; one dies mid-fight; one leaves mid-fight and the kill still pays the
+other; a cleave or thorn in the other's name); personal loot never taken by the other through pick-up, click, the
+`loot` action or the S2 host's `loot` intent; save bytes: a solo save written before and after a 10 min fight is
+identical in shape (no `owner`, no new keys), `pity` fractional only with two players; tick cost: `quarry` with 1 and 4
+players over the solo map's monsters (node bench as in S3.1b §8, the median within noise for 1 player).
+**§8 Scope guard (S3.3+)**: places' first kill (`gw_den` marked on the shared save: the first payee has it) -> S3.3;
+per-player play data (`teleHit`, `teleKill`, `teleHurt`, `teleDeath` write the shared `tele`) -> S3.4; the encoder's
+loot filter (`ViewEncoder.lootDiff` skips `!canTake(l, viewer ref)`) and the S2 host's `loot` intent check -> S3.6 /
+S3.7 (`pickUp` already refuses); parties: roles' `dmgMul`/`takenMul`, `parties.onKill`'s own crediting, `mateOwnRolls`
+and the party gold cut per player, the "partymate within 14 tiles" eligibility, the party line on a personal rare drop
+-> S3.10; reactions naming the right player (`reactToPlayerElite`, `reactToPlayerDrop`, hunters' rescues) -> S3.11;
+the Stair (`allyKill`, `onDelveKill`, `victims`' and `posOf`'s delve branches, `quietGround`'s delve test) -> S3.12;
+the faucet check with 1, 2, 4 actors and the health steps' tuning -> S3.14.

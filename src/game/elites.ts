@@ -8,6 +8,7 @@ import { isMe } from './actor';
 import { makeItem, randomDrop } from './loot';
 import { rollSpecialDrop } from './sets';
 import type { Game, Monster, Ref } from './game';
+import { forPlayersNear, type Payee } from './shares';
 
 /** Runtime elite data attached to a Monster (monsters are not saved, so neither is this). */
 export interface EliteInfo {
@@ -143,26 +144,32 @@ export function eliteLoot(r: RNG, level: number, magicFind: number): Item[] {
   return out;
 }
 
-/** Death hook: volatile burst, extra loot and the announcement. Called from Game.killMonster. */
-export function onEliteDeath(g: Game, m: Monster, killer: Ref, playerCredited: boolean) {
+/**
+ * Death hook: volatile burst, extra loot and the announcement. Called from Game.killMonster with the paid players
+ * (shares.ts `killPayees`; solo: the player, or nobody). The burst hurts every player within 2.5 tiles; each payee
+ * gets the whole spoils block as the acting player (Build plan S3.2 section 4).
+ */
+export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Payee[]) {
   const e = m.elite;
   if (!e) return;
   if (e.mods.includes('volatile')) {
     g.addFx('quake', m.x, m.y);
     const dmg = m.dmg * 1.4;
-    if (dist(m.x, m.y, g.p.x, g.p.y) < 2.5) g.hurtPlayer(dmg, m.level, m.name);
+    forPlayersNear(g, m.x, m.y, 2.5, () => g.hurtPlayer(dmg, m.level, m.name));
     for (const a of g.sim.agents) if (a.online && a.hp > 0 && dist(m.x, m.y, a.x, a.y) < 2.5) g.sim.hurtAgent(a.id, dmg, m);
   }
-  if (playerCredited) {
-    for (const it of eliteLoot(g.r, m.level, g.stats.magicFind)) g.dropLoot(m.x + g.r.range(-0.7, 0.7), m.y + g.r.range(-0.7, 0.7), { kind: 'item', item: it }, 0);
-    const sp = rollSpecialDrop(g.r, clamp(m.level + 1, 1, 999), 'elite', g.stats.magicFind);
-    if (sp) g.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
-    for (const d of m.def.drops) g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: d.id, qty: d.max * ELITE_LOOT.matMul }, 0);
-    // its fang, for the Trophy Lodge (Talismanry 2)
-    if (g.r.chance(FANG_CHANCE)) g.dropLoot(m.x + g.r.range(-0.4, 0.4), m.y + 0.4, { kind: 'mat', id: ELITE_FANG, qty: 1 }, 0);
-    const who = isMe(g, killer) ? 'You slew' : 'You helped slay';
-    g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR);
-    g.p.stats.eliteKills = (g.p.stats.eliteKills ?? 0) + 1;
-    g.sim.reactToPlayerElite(m);
+  for (const { a } of pay) {
+    g.withActor(a, () => {
+      for (const it of eliteLoot(g.r, m.level, g.stats.magicFind)) g.dropLoot(m.x + g.r.range(-0.7, 0.7), m.y + g.r.range(-0.7, 0.7), { kind: 'item', item: it }, 0);
+      const sp = rollSpecialDrop(g.r, clamp(m.level + 1, 1, 999), 'elite', g.stats.magicFind);
+      if (sp) g.dropLoot(m.x, m.y + 0.5, { kind: 'item', item: sp }, 0);
+      for (const d of m.def.drops) g.dropLoot(m.x + g.r.range(-0.5, 0.5), m.y + g.r.range(-0.5, 0.5), { kind: 'mat', id: d.id, qty: d.max * ELITE_LOOT.matMul }, 0);
+      // its fang, for the Trophy Lodge (Talismanry 2)
+      if (g.r.chance(FANG_CHANCE)) g.dropLoot(m.x + g.r.range(-0.4, 0.4), m.y + 0.4, { kind: 'mat', id: ELITE_FANG, qty: 1 }, 0);
+      const who = isMe(g, killer) ? 'You slew' : 'You helped slay';
+      g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR);
+      g.p.stats.eliteKills = (g.p.stats.eliteKills ?? 0) + 1;
+      g.sim.reactToPlayerElite(m);
+    });
   }
 }

@@ -244,7 +244,8 @@ describe('S3.1b sweep worked examples', () => {
     const b = second(g, 'Bryn', tx + 0.5 - g.p.x, ty + 0.5 - g.p.y);
     const ga = a.ch.gold;
     const gb = b.ch.gold;
-    g.dropLoot(b.ch.x, b.ch.y, null, 40);
+    // (S3.2: with two players, loot dropped outside a realm phase is the acting player's: drop it as b's own)
+    g.withActor(b, () => g.dropLoot(b.ch.x, b.ch.y, null, 40));
     g.update(0.1);
     expect(a.ch.gold).toBe(ga);
     expect(b.ch.gold).toBeGreaterThan(gb);
