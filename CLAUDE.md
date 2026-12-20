@@ -10,6 +10,7 @@
 - Draw inspiration from the owner's tastes (ARPG loot like Diablo/PoE/Grim Dawn, OSRS/Melvor skilling, WoW, survival &
   crafting, colony/economy sims) **without copying** any existing game's mechanics, names, characters or art.
 - Token budget is limited: prefer small, high-value vertical slices per session. Don't rewrite what works.
+  Expensive models decide and judge, cheap ones build: **docs/WORKFLOW.md** (read it at the start of every session).
 
 ## Stack
 - TypeScript + Vite, Canvas 2D + Three.js (the 3D view; the only runtime dep). `npm run dev`, `npm test` (vitest), `npm run build`.
@@ -66,7 +67,8 @@
 2. Create a branch `feat/<short-name>`. Implement a small vertical slice. Keep it fun, readable, original.
 3. `npm run build` must pass, and the tests your change touches: `npx vitest run --changed origin/main` (add the
    scenario tests of the systems you touched). The full `npm test` runs on GitHub for every PR and gates the merge, so
-   do not run it again on the owner's PC (several agents at once pinned it at 100% CPU, 2026-12-19). For gameplay/visual changes, look at the game: the dev server in the
+   do not run it again on the owner's PC (several agents at once pinned it at 100% CPU, 2026-12-19). Never bump
+   package.json by hand before testing: a changed package.json makes `--changed` run every file (the release script bumps after). For gameplay/visual changes, look at the game: the dev server in the
    browser (preview tools) locally, or `npm run shot` (headless screenshots into `shots/`, then Read the PNGs) —
    check for console/page errors.
    Every session also ships polish (graphics, UI/UX, general look): see "Polish lane" in docs/SESSION_PROTOCOL.md.
@@ -74,8 +76,9 @@
 5. Update `docs/ROADMAP.md` (check off / add ideas) and append a short entry to `docs/DEVLOG.md`.
 6. Bump `version` in package.json (minor for features, patch for fixes), and add 0-2 teaser lines for it to
    `src/data/news.ts` (the owner reads them in the game after an update; rules at the top of that file).
-7. Commit, push, open a PR with `gh pr create`, then merge it yourself (`gh pr merge --squash --delete-branch`)
-   once checks pass. The deploy workflow publishes it.
+7. Release with `node scripts/release.mjs all <minor|patch> <word>` (steps 6's version and the `vNEXT` entries are
+   set by it; it rebases, checks, opens the PR with a generic title, waits for CI, squash-merges), then
+   `node scripts/release.mjs deploy` to see the deploy workflow publish it.
 8. Never break the live game: if unsure, keep the change behind a small flag or leave it for next session.
 
 ## Ways a dev iteration starts
@@ -84,11 +87,13 @@
 - `/dev [hint]` in a local session in this folder — `.claude/skills/dev/SKILL.md` (local, can test in the browser).
 - `/dev-cloud` — starts the cloud scheduled task immediately (`.claude/skills/dev-cloud/SKILL.md`).
 Cloud sessions follow `docs/SESSION_PROTOCOL.md` (concurrency guard, SINGLE/NIGHT modes, parallel subagents).
-The work is split like a game studio (owner request, 2026-12-15): the lead session is the Producer and delegates to
-role subagents defined in `.claude/agents/` (game designer, gameplay programmer, world builder, narrative designer,
-technical artist, UI/UX designer, engine programmer, QA tester, live-ops), and a critics panel (`critic-*`) that
-judges features before they are built and after they ship. See `docs/TEAM.md`; the night's board is
-`docs/SPRINT.md`, feature specs live in `docs/design/`.
+The work is split like a game studio in three tiers (owner decisions, 2026-12-15 and 2026-12-20; `docs/WORKFLOW.md`):
+the lead session is the orchestrator (Fable 5.2); the role subagents in `.claude/agents/` (game designer, gameplay
+programmer, world builder, narrative designer, technical artist, UI/UX designer, sound designer, engine programmer,
+QA tester, live-ops; Opus 5.5, high effort) decide the architecture and judge the result, with a critics panel
+(`critic-*`); swarms of Sonnet/Haiku executors (`builder`, `data-clerk`) build from their plans and others do the
+chores (`test-runner`, `shot-checker`, `scribe`, `release-clerk`, `janitor`, `report-digester`). Roles and pipeline:
+`docs/TEAM.md`; the night's board is `docs/SPRINT.md`, feature specs live in `docs/design/`.
 All of them follow the loop above and must stay spoiler-free toward the owner.
 
 ## Design pillars
