@@ -190,3 +190,25 @@ describe('Q8: the season rites', () => {
   });
 });
 void DAY_CYCLE_MS;
+
+describe('Q8: saves', () => {
+  it('save -> load -> save is byte-identical with first solvers and a claimed notice; a garbage questRealm never throws', () => {
+    const g = pastGear();
+    g.p.quests!.rc[WEEK_ID] = 3;
+    g.s.questRealm = { first: { w2: { by: 'Mira', t: 100, agent: 1 }, w3: { by: 'Q', t: 200 } } };
+    const j1 = saveJson(g.s);
+    const j2 = saveJson(migrate(JSON.parse(j1)));
+    expect(j2).toBe(j1);
+    for (const bad of [null, 5, [], { first: null }, { first: 'x' }]) {
+      const raw = JSON.parse(j1);
+      raw.questRealm = bad;
+      const s = migrate(raw);
+      const g2 = new Game(s, SEED);
+      expect(() => printIssue(g2, true)).not.toThrow();
+      expect(() => questbookLists(g2)).not.toThrow();
+    }
+    const old = JSON.parse(j1);
+    delete old.questRealm;
+    expect(() => new Game(migrate(old), SEED).update(1)).not.toThrow();
+  });
+});
