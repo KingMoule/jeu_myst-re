@@ -11,7 +11,9 @@
 // - Phone: the book is a bottom sheet; cards are folded (title, current step, Pin or Claim) and unfold on a tap to show
 //   the clue and the rest. Buttons are 44 px there.
 import type { Game } from '../game/game';
-import { bookOpen, defOf, newOffers, offer, questbookLists, questHud, questView, welcomeDue, type QuestView } from '../game/quests';
+import { STAND_IN, bookOpen, defOf, newOffers, offer, questbookLists, questHud, questView, stepZones, welcomeDue, type QuestView } from '../game/quests';
+import { roleNeed } from '../game/needs';
+import { zoneLabel } from '../game/goalmarker';
 import { act } from '../game/ops';
 import { NUDGE_AT, QUEST_WELCOME, type QuestDef, type Reward, type SysIcon } from '../data/quests';
 import { PLACE } from '../data/places';
@@ -201,6 +203,33 @@ export interface HudQuest {
   ready?: boolean;
   /** Not a pinned quest: a pointer to the book ("The Questbook is open"). */
   hint?: boolean;
+  /** Where the step plays when it has no exact spot: its land ('zone' marks), or the board a role's notice hangs on. */
+  area?: HudArea;
+}
+
+/** The step's area chip: `here` once the player stands in it (the marker then keeps quiet). */
+export interface HudArea {
+  icon: string;
+  text: string;
+  here: boolean;
+}
+
+/**
+ * The pinned step's area (pure on the game): a give role held by an adventurer hangs a reserved notice on the Contract
+ * Board; a 'zone' step plays somewhere in its lands (quests.ts stepZones), named the way the card names them.
+ */
+export function hudArea(g: Game, id: string): HudArea | undefined {
+  const run = g.p.quests?.a[id];
+  const def = QUEST[id];
+  if (!run || run.x || !def || run.s >= def.steps.length) return undefined;
+  const st = def.steps[run.s];
+  if (st.role && run.who && run.who !== STAND_IN && roleNeed(g.s, id)) return { icon: '📜', text: 'Their notice is on the Contract Board', here: false };
+  if (st.mark !== 'zone') return undefined;
+  const zones = stepZones(g, def, st);
+  if (!zones.length) return undefined;
+  const at = g.world.zoneAt(g.p.x, g.p.y);
+  if (zones.includes(at)) return { icon: '📍', text: `Somewhere here, in ${zoneLabel(at)}`, here: true };
+  return { icon: '🧭', text: `Head to ${zones.map(zoneLabel).join(' or ')}`, here: false };
 }
 
 export function hudQuest(g: Game): HudQuest {
@@ -221,6 +250,7 @@ export function hudQuest(g: Game): HudQuest {
       count: v.status === 'active' && c.need && c.need > 1 ? `${c.have}/${c.need}` : undefined,
       wait: c.wait,
       ready: v.status === 'ready',
+      area: v.status === 'active' ? hudArea(g, v.id) : undefined,
     };
   }
   // no pin: a pointer to the book when it has something to say
@@ -273,11 +303,12 @@ export function hudQuestHtml(h: HudQuest, keyHint: string): string {
   const count = h.count ? ` <span class="q-n">${h.count}</span>` : '';
   const wait = h.wait ? ` <span class="q-wait">${esc(h.wait)}</span>` : '';
   const cls = `q-line${h.ready ? ' ready' : ''}${h.hint ? ' hint' : ''}`;
+  const area = h.area ? `<div class="q-area${h.area.here ? ' here' : ''}"><span aria-hidden="true">${h.area.icon}</span> ${esc(h.area.text)}</div>` : '';
   if (h.place === 'second') {
     const label = h.hint ? '' : '<span class="q-lbl">Quest:</span> ';
-    return `<div class="${cls}" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><span class="q-ic">${h.icon}</span><span class="q-t">${label}${esc(h.title)}</span>${count}${wait}</div>`;
+    return `<div class="${cls}" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><span class="q-ic">${h.icon}</span><span class="q-t">${label}${esc(h.title)}${area}</span>${count}${wait}</div>`;
   }
-  const sub = h.step ? `<div class="q-step">${esc(h.step)}${count}${wait}</div>` : '';
+  const sub = h.step ? `<div class="q-step">${esc(h.step)}${count}${wait}</div>${area}` : '';
   return `<div class="${cls} slot" role="button" tabindex="0" data-qline="${h.id ?? ''}" title="Open the Questbook${keyHint}"><div class="g-title"><span class="q-ic">${h.icon}</span> ${h.hint ? '' : '<span class="q-lbl">Quest:</span> '}${esc(h.title)}</div>${sub}<div class="dim fs-xs q-foot">${h.hint ? 'Questbook' : 'Pinned quest'}${keyHint ? ` · ${keyHint.replace(/^ \(|\)$/g, '')} to open` : ''}</div></div>`;
 }
 

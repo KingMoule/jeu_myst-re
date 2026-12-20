@@ -1,9 +1,13 @@
 // Onboarding marker: where in the world the current guided goal points (a node to gather, a monster, a town station).
 // Pure: everything it needs comes in as plain data, so it is easy to test and cheap to call a few times a second.
 import { GOAL_ORDER, type Goal } from './goals';
+import { ZONES } from '../data/monsters';
 
-/** What a goal points at in the world: a spot is one of MarkerWorld.spots by kind (a place, a warren, the Stair). */
-export type GoalTargetSpec = { node: string } | { station: string } | { monster: true } | { spot: string };
+/**
+ * What a goal points at in the world: a spot is one of MarkerWorld.spots by kind (a place, a warren, the Stair); a
+ * zone is a whole land (a quest step's 'zone' mark: "somewhere in the Mirefen"), pointed at only from outside it.
+ */
+export type GoalTargetSpec = { node: string } | { station: string } | { monster: true } | { spot: string } | { zone: number[] };
 
 /** Goals with a meaningful world target. Goals not listed here (levels, gold, gear slots...) show no marker. */
 export const GOAL_TARGETS: Record<string, GoalTargetSpec> = {
@@ -63,14 +67,23 @@ export interface MarkerWorld {
   monsters: readonly { x: number; y: number; dead: boolean; boss: boolean; elite?: unknown; level: number; name: string }[];
   /** Places, warrens, the Hollow Stair's mouth... (centre of their tile). Optional. */
   spots?: readonly MarkerSpot[];
+  /** The zone of a tile (for 'zone' specs; without it they find nothing). */
+  zoneAt?: (x: number, y: number) => number;
+  /** Map size in tiles, for the 'zone' search (default 200 x 200). */
+  mapW?: number;
+  mapH?: number;
 }
+
+/** Grid step (tiles) of the 'zone' search, and how far inside the land the arrow aims (so it reads "into"). */
+const ZONE_STEP = 3;
+const ZONE_DEPTH = 4;
 
 export interface GoalTarget {
   x: number;
   y: number;
-  kind: 'node' | 'station' | 'monster' | 'spot';
+  kind: 'node' | 'station' | 'monster' | 'spot' | 'zone';
   label: string;
-  /** The node kind, station id or spot kind it points at ('' for monsters). */
+  /** The node kind, station id or spot kind it points at ('' for monsters; the zone id for a zone). */
   ref: string;
   /** Distance from the player, in tiles. */
   dist: number;
@@ -91,6 +104,7 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
     const x = st.x + 0.5, y = st.y + 0.5;
     return { x, y, kind: 'station', label: st.name, ref: st.id, dist: d(x, y) };
   }
+  if ('zone' in spec) return findZone(spec.zone, w);
   if ('spot' in spec) {
     let best: GoalTarget | null = null;
     for (const p of w.spots ?? []) {
@@ -123,6 +137,42 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
     if (score < bestScore) (bestScore = score), (best = { x: m.x, y: m.y, kind: 'monster', label: m.name, ref: '', dist: dd });
   }
   return best;
+}
+
+/** The land's name as a place ("the Mirefen", "Brindlehollow"): ZONES names, with "the" for a bare one. */
+export function zoneLabel(z: number): string {
+  const n = ZONES[z]?.name ?? 'the wilds';
+  return /^the /i.test(n) || z === 0 ? n : `the ${n}`;
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * A 'zone' target: null while the player stands in one of the zones (the step is somewhere around them, the marker
+ * keeps quiet), else the nearest point a few tiles inside the nearest of them (a coarse grid search, at most ~6.4k looks).
+ */
+function findZone(zones: readonly number[], w: MarkerWorld): GoalTarget | null {
+  const at = w.zoneAt;
+  if (!at || !zones.length || zones.includes(at(w.px, w.py))) return null;
+  const W = w.mapW ?? 200, H = w.mapH ?? 200;
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && zones.includes(at(x, y));
+  // a bigger map gets a coarser grid: never more than ~80 x 80 looks
+  const step = Math.max(ZONE_STEP, Math.ceil(Math.max(W, H) / 80));
+  let best: GoalTarget | null = null;
+  let edge: GoalTarget | null = null;
+  for (let y = step / 2; y < H; y += step)
+    for (let x = step / 2; x < W; x += step) {
+      if (!inside(x, y)) continue;
+      const dd = Math.hypot(x - w.px, y - w.py);
+      const t: GoalTarget = { x, y, kind: 'zone', label: cap(zoneLabel(at(x, y))), ref: String(at(x, y)), dist: dd };
+      if (!edge || dd < edge.dist) edge = t;
+      // aim a little way in: the ground ZONE_DEPTH tiles further along the same ray is still this land
+      const k = (dd + ZONE_DEPTH) / (dd || 1);
+      if ((!best || dd < best.dist) && inside(w.px + (x - w.px) * k, w.py + (y - w.py) * k)) best = t;
+    }
+  const t = best ?? edge;
+  // the distance is to the land's edge, not to the aim point
+  return t && edge ? { ...t, dist: edge.dist } : t;
 }
 
 /**
