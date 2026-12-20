@@ -307,3 +307,94 @@ the ~347 `'player'` refs in ~47 modules and the player-keyed `WeakMap<Game>` run
 dungeon `pending`, delveallies, homestead, croftguests, allies) are a file-disjoint mechanical sweep: one builder
 ticket per 1-3 modules, simhash `--expect` as each ticket's done line. That sweep must wait for S2.4 to merge where it
 touches `ops.ts` / `playerops.ts`.
+
+## Build plan S3.1b: the phased tick, the keeper, the ref sweep (engine, 2026-12-20)
+**Decision**: the kernel (helpers, phased tick, keeper, `strayP`, the R4 routes in `game.ts`) is one BUILD, committed with
+one worked example per sweep pattern; the two mechanical sweeps (`'player'` literals, player-keyed `WeakMap<Game>`)
+are swarm tickets (§7). Solo, every helper is exactly `'player'` / `=== 'player'`, so no sweep choice can change the
+solo game: simhash pins typos, the two-actor tests pin the choices.
+**§1 Files (kernel)**: `src/game/actor.ts` (helpers, `KEEPER_ID`/`KEEPER_REF`), `src/game/game.ts` (phases, keeper, strays,
+R4 routes, 6 R1 lines), `server/realm.ts` (`strayP` in the `/status` realm block, 2 lines, away from S2.4's hunks),
+worked examples in `attune.ts` (R1, W) and `chronicle.ts` (R2, R3); tests `tests/s31b-tick.test.ts` (new, 14),
+`tests/actor.test.ts` (its `step` is now `g.update`).
+**§2 The phased tick** (`Game.update`). Realm phases run once, as the keeper if there is one, else as the acting
+(primary) actor; per-actor phases run every player of `players` in join order, each through `withActor` (the acting one
+directly). With one player and no keeper the statements run in exactly their old order.
+| Phase | Kind | Does |
+|---|---|---|
+| R0 | realm | `bindIds`, `s.time += dt` |
+| A1 | actor | `playSeconds`, `invuln`, `eatTimer`, `tickTonics`, `tickEdge`, `updatePlayer` (movement, pick-ups, actions) |
+| R1 | realm | `updateMonsters`, `delveTick` (stair interactions + the global world swap until S3.12), `worldTick` if not below |
+| A2 | actor | on the 2 s goal tick `checkGoals`; on the 1 s quest tick `tickQuests` (timers stay on `Game`: one clock) |
+| R2 | realm | on the quest tick `noticesTick`; the dead monsters and spent loot leave |
+| A3 | actor | regen (`restMul`/`homeRestMul`/`campRestMul`), `flushXpDrops` |
+| R3 | realm | floaters, projectiles, fx age; `teleTick` (its player half becomes per actor in S3.4) |
+Intents and path pieces (S3.6) apply per actor before R0. Events: a listener runs synchronously inside `emit`, so
+`g.actor` at that moment is the emitting actor: S3.6 routes by it; the solo UI has one actor and needs no filter.
+**§3 The keeper's rule**. `g.useKeeper(ch)` (once per Game): an `Actor` with `KEEPER_ID`/`KEEPER_REF` (`'~keeper'`: not a
+player ref, not an adventurer id `a<n>`), never in `players` nor `byRef` (`actorOf` never finds it), a character parked
+where nothing is awake. With a keeper every realm phase runs as it: a stray `g.p` sees the keeper (nothing happens,
+never a crash; `refOf` gives `'~keeper'`, which nothing pays or targets). No keeper (solo; S2's one-player host until
+S3.6 calls `useKeeper`): the primary actor acts in the realm phases, as before. `withActor(a)` inside a realm phase
+names a player on purpose: no strays inside. `withActor` refuses an actor not in `players` (removed, never added),
+except the keeper; `addActor` refuses a taken ref, a non-player ref and the keeper's id.
+**§4 What `strayP` counts**: every read or write of `g.p`, of a runtime accessor (`g.stats`, `g.path`... via `art()`), and
+every `refOf`/`isMe` call, made while a realm phase runs (keeper or not), since the Game was made. Not counted: reads
+outside `update` (UI, ops), inside `withActor(player)`, `g.s.player` read directly (§5 R6), the keeper's own recalc.
+`g.onStray` (QA: `console.trace`) fires on each. Solo today: ~158 per tick (2.93 M over the bench's 18,600 ticks): the
+sweep's and S3.2-S3.12's remaining work; S3.14 asserts 0 with a keeper. `/status` realm block: `strayP`.
+**§5 Sweep rules** (each site gets exactly one; `g` is whatever Game is in scope: `g`, `this.g`, `this`):
+- **R1 value**: `'player'` given or stored as *who acts* (an argument to `credit`, `giveMat`, `giveItem`, `hitMonster`,
+  `adjustBond`, `affinity`, `placeOrder`, `listItem`, `buyListing`, `onTrade`, `xpBoost`, `goldMult`, `guildOf`,
+  `repairMult`, `addOffer`...; `m.target = 'player'`; `.push('player')`; a field value `sponsor: 'player'`; a default
+  parameter typed `Ref`): `refOf(g)`. It may be hoisted (`const me = refOf(g)`) inside one function with no `withActor`
+  between. Worked example: `attune.ts` `attuneAfterHit`/`attuneOnKill`.
+- **R2 identity** (**the default when unsure**): a test whose true arm reads or changes *the acting player* (`g.p`, a
+  runtime field, a toast/float/say/whisper to the player, pays them, clears *their* targets, *their* party, guild,
+  orders): `x === 'player'` -> `isMe(g, x)`, `!==` -> `!isMe(g, x)`; `list.includes('player')` -> `list.includes(refOf(g))`.
+  Worked example: `chronicle.ts` `nameOf`.
+- **R3 kind**: a test that only sorts a ref by kind so the code can treat adventurers (`sim.byId`, `a.bonds`, an
+  adventurer-only filter, the TTL of adventurers' orders) and whose true arm touches no player's state:
+  `x === 'player'` -> `isPlayerRef(x)`; `!==` -> `!isPlayerRef(x)`; `filter((m) => m !== 'player')` ->
+  `filter((m) => !isPlayerRef(m))`; `includes('player')` -> `some(isPlayerRef)`. Worked example: `chronicle.ts` bouts.
+- **R4 route** (kernel only, done): a branch that pays or tells the player a ref names: `const pa = actorOf(g, x); if (pa)
+  g.withActor(pa, () => ...)`. `Game.credit`, `giveMat`, `giveItem`, the settlement's `onTrade` acts. Swarm: never.
+- **R5 keys**: a record keyed by refs read or written at the literal key `player` (`G.by.player`, `f.by.player`,
+  `{ ...by, player: v }`): `G.by[refOf(g)]`, `{ ...by, [refOf(g)]: v }`.
+- **R6 leave as is**: type unions (`Ref = 'player' | string`), the sentinels listed per ticket (a parameter typed
+  `'player' | AgentState` or `'player' | string` meaning "the player, not an adventurer": its type, default, its
+  `=== 'player'` tests and the call sites passing it stay), comments, game text, `SOLO_REF`, and `s.player` /
+  `g.s.player` reads (functions taking a `GameState`: S3.3/S3.4 sum per player). A site with no Game in scope that
+  is not R3: leave it and name it in the report (file:line).
+- **W runtime**: a `WeakMap<Game, T>` the audit (§6) marks *actor*: `WeakMap<Actor, T>` (`import { type Actor } from
+  './actor'`), every `.get(g)/.set(g, ..)/.has(g)/.delete(g)` keyed by `g.actor`. Worked example: `attune.ts` `runtime`.
+- Imports: `import { isMe, isPlayerRef, refOf } from './actor';` (only what is used). No other change in a swept file.
+**§6 Audit of the per-Game runtimes** (36 `WeakMap<Game>` in `src/game`, the spec counted 33; plus `ui/partyui` kits,
+client-side, stays). *actor* = the acting player's own, swept now (W); *realm* = the realm's, stays keyed by Game;
+*split* = a realm runtime holding one per-player field, moved by the named ticket.
+| Runtime | Class | Note |
+|---|---|---|
+| attune `runtime` | actor | done (worked example) |
+| sets `runtimes`, dungeon `pending`, delveallies `invited` `asked` `trail`, ruins `ringSeen`, quests `WATCH` `USED` | actor | swept (W2.2, W2.6) |
+| allies, camps, camptales `RUMOURS`, dungeon `simClock`, gatherings `RNGS` `BIDS` `SRNGS`, haulers, lore, needs `streams`, notices `CACHE` `SEEK`, outpost, raids, roadcamps, ruinwalks, seasons (solo's offline note), travel (adventurers' trips, not the player's), works `OWED`, worldboss | realm | stay |
+| hunters | realm | rescues of "the player": each rescue gains a ward ref (S3.11) |
+| ruins `moonSeen` | realm | the announcement; the ring boon per actor moves to A-phases (S3.3) |
+| caravans | split | `sponsorAt` per player (S3.4/S3.5, sponsored cargo) |
+| places | split | `warnAt`, `nextOmenNote` per player (S3.3) |
+| camptales `RUNTIME` | split | `pin` (a tale's map pin) per player (S3.11) |
+| homestead, croftguests | decide in S3.5 | one croft per player (map2): the croft's state per actor, the rng streams and visits realm |
+GameWorld/GameState-keyed caches (routes, sites, palettes, explored) are the map's: unaffected.
+**§7 Tests**: `tests/s31b-tick.test.ts`: helpers solo and two actors; refusals; listener sees the emitting actor; phase
+order (A per actor in join order, R once as the primary); solo strays counted; two actors walk, fight their own
+monsters and regen on their own; keeper acts in R phases, strays counted and hooked, none between ticks, none inside
+`withActor(player)`; keeper + two players 60 s without a crash; R4 credit/giveMat to a named and an offline ref; R1 in
+`game.ts` (pick-up pays its picker); R2 chronicle; W + R1 attune (riposte per actor, cleave in the striker's name).
+Each swarm ticket adds one two-actor case per swept file where its rule is observable (§8).
+**§8 Acceptance** (kernel and every wave): `npm run typecheck`; the named tests with `HM_TEST_WORKERS=2`; `npx vite-node
+scripts/simhash.ts --core --expect 18357dc44c8c5b97744c30944854edb337c8c7df` and `npx vite-node scripts/simhash.ts
+--expect 72292be38637f26a4bf3a11eab830d84737b4e0d`; `npm run build` (the wave's test-runner). Kernel measured: tick
+0.2094 -> 0.2112 ms median (node bench, 6 h catch-up, 3 x 3000 ticks, within noise); prof busy cpu 4: update 1.82 ->
+1.81 ms. Releasable cuts: **A** the kernel (this commit); **B** waves 1-3 (any wave alone also leaves main green and the
+hash equal); **C** wave 4 after S2.4 merges and the branch is rebased (`guilds.ts`, `playerops.ts`). Out of the sweep:
+`game.ts` combat (`monsterStrike` ... `rewardPlayerKill`, `pickUp` aside, `playerHit`, `nearestMonster`,
+`updateMonsters`: S3.2), `realm/wire.ts` (`me` per viewer: S3.7), `src/ui`, `src/render`, `src/net`, `server/*`.

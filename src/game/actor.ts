@@ -113,3 +113,42 @@ export function makeActor(id: string, ref: Ref, ch: PlayerState, mine: PlayerWor
 export function charOf(g: Game, a: Actor): PlayerState {
   return a === g.actor ? g.s.player : a.ch;
 }
+
+// ---------------------------------------------------------------- S3.1b: refs and the keeper
+// docs/design/server-s3.md "Build plan S3.1b". The three helpers replace every literal `'player'` in the game (the
+// sweep, rules R1-R6 there): solo they are exactly `'player'` and `=== 'player'`, so the solo game never changes.
+
+/** The keeper's id and ref: never a player's ref (`isPlayerRef` is false), never an adventurer's id (`a<n>`). */
+export const KEEPER_ID = '~keeper';
+export const KEEPER_REF = '~keeper';
+
+/**
+ * Is `r` a player's ref, any player's (solo `'player'`, the server's `p:<n>`), as opposed to an adventurer's id, a
+ * system ref (`'camp'`, `'raid'`...) or the keeper? A classification: it never reads the acting player (sweep rule R3).
+ */
+export function isPlayerRef(r: string | null | undefined): boolean {
+  return r === SOLO_REF || (typeof r === 'string' && r.startsWith('p:'));
+}
+
+/** The actor playing as `r` in this Game; undefined for an adventurer, a system ref, the keeper or an offline player. */
+export function actorOf(g: Game, r: string | null | undefined): Actor | undefined {
+  return r == null ? undefined : g.byRef.get(r);
+}
+
+/**
+ * The acting actor's ref: what `'player'` meant where the code acts for the player (sweep rule R1). In a realm phase
+ * with a keeper it is the keeper's (nothing is paid, nothing targets it) and it counts as a stray read.
+ */
+export function refOf(g: Game): Ref {
+  g.stray();
+  return g.actor.ref;
+}
+
+/**
+ * Is `r` the acting actor's ref: what `r === 'player'` meant where the branch then reads the player (`g.p`, the
+ * runtime fields, a toast or pay to them; sweep rule R2). A stray read in a realm phase, like `refOf`.
+ */
+export function isMe(g: Game, r: string | null | undefined): boolean {
+  g.stray();
+  return r === g.actor.ref;
+}
