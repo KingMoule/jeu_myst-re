@@ -14,9 +14,12 @@
  *  - deeds (chat8): a big sale on the post or a rare/epic off the bench; the doer brags or a nearby onlooker comments,
  *    sometimes answered; one per area per `DEED_GAP` s. Party deeds (an elite falls, a level-up, a won roll) go on the
  *    player's party channel; one per party per `PARTY_DEED_GAP` s.
+ *  - purchases (chat9): a buyer speaks about what they really just bought (a fill on the post, a bargain, a gear
+ *    listing); one per area per `BUY_GAP` s, each buyer at most once per `BUY_AGENT_GAP` s. These draw from the host's
+ *    `side` rng and only READ the shared budgets, so they never move the sim's rng or what adventurers do.
  * Dropped lines are counted (`dropped`). Runtime only: nothing here is saved. DOM-free.
  */
-import { DEED_TALK, PARTY_DEEDS, PLAYER_TALK, THREADS, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone, type ThreadCause } from '../data/chatbank';
+import { BUY_TALK, DEED_TALK, PARTY_DEEDS, PLAYER_TALK, THREADS, type AnswerTone, type BuyCause, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone, type ThreadCause } from '../data/chatbank';
 import type { AgentState } from './state';
 
 export const AGENT_GAP = 45;
@@ -43,6 +46,13 @@ export const DEED_ONLOOKER = 0.45;
 export const PARTY_DEED_GAP = 20;
 /** How many recent thread openers (realm-wide) are kept out of the draw. */
 export const THREAD_RECENT = 8;
+/** chat9: silence an area needs between two purchase lines. */
+export const BUY_GAP = 45;
+/** chat9: one purchase line per buyer per this many seconds. */
+export const BUY_AGENT_GAP = 240;
+/** chat9: a fill at or below this share of the buyer's belief is a bargain. */
+export const BUY_BARGAIN = 0.8;
+
 /** Quests Q7: realm-wide silence between two bounty-claim lines. */
 export const CLAIM_GAP = 60;
 
@@ -63,6 +73,13 @@ export const AREA_GAP = [4, 3, 1.5, 1.5, 0.5, 0];
  */
 export const TRADE_DONE = [0, 1, 3, 5];
 
+/** The draws a chat line needs (an RNG fits). */
+export interface ChatRng {
+  pick<T>(a: T[]): T;
+  range(a: number, b: number): number;
+  chance(p: number): boolean;
+}
+
 export interface ChatHost {
   readonly now: number;
   readonly quiet: boolean;
@@ -71,6 +88,8 @@ export interface ChatHost {
   chance(p: number): boolean;
   /** Queue a line said by `from` after `delay` seconds (on the party channel in `partyColor` when given). */
   queue(from: string, text: string, delay: number, partyColor?: string): void;
+  /** chat9: a separate rng for lines that must not move the sim's own draws (purchases); the host's methods otherwise. */
+  readonly side?: ChatRng;
 }
 
 const areaKey = (x: number, y: number) => Math.floor(x / AREA) * 4096 + Math.floor(y / AREA);
@@ -92,6 +111,11 @@ export class ChatDirector {
   /** chat8: deed talks (sales, crafts) and party deed comments that were said (diag). */
   deedTalks = 0;
   partyDeeds = 0;
+
+  private areaBuy = new Map<number, number>();
+  private buyAt = new Map<string, number>();
+  /** chat9: purchase lines that were said (diag). */
+  buyLines = 0;
 
   constructor(private h: ChatHost) {}
 
@@ -283,6 +307,34 @@ export class ChatDirector {
       d.lastChat = now + at;
       this.said++;
     }
+    return true;
+  }
+
+  /**
+   * chat9: `a` really just bought `item` (`cause`: a fill as the buyer, a bargain, a gear listing); they may say so.
+   * Cheap enough for every fill: a few map reads before anything is built. Purchase lines only READ the shared budgets
+   * (the speaker's last line, the area's last line) and keep their own (`BUY_GAP` per area, `BUY_AGENT_GAP` per buyer),
+   * and draw from the host's `side` rng: the sim's rng, `a.lastChat` and the other causes' budgets are untouched.
+   * `odds` is the chance to speak once the budgets allow it. Slots: good/gear {item} {gold}; bargain {item} {each} {worth}.
+   */
+  bought(cause: BuyCause, a: AgentState, item: string, gold: number, each: number, worth: number, odds: number): boolean {
+    const now = this.h.now;
+    if (this.h.quiet || !a.online) return false;
+    if (now - (this.buyAt.get(a.id) ?? -1e9) < BUY_AGENT_GAP || now - a.lastChat < PLAYER_QUIET) return false;
+    const r: ChatRng = this.h.side ?? this.h;
+    if (!r.chance(odds)) return false;
+    const k = areaKey(a.x, a.y);
+    if (now - (this.areaBuy.get(k) ?? -1e9) < BUY_GAP || now - (this.areaLast.get(k) ?? -1e9) < AREA_GAP[Prio.Need]) return this.drop();
+    this.areaBuy.set(k, now);
+    this.buyAt.set(a.id, now);
+    const bank = BUY_TALK[cause];
+    const pers = bank.byPers[a.personality];
+    const pool = pers && r.chance(0.4) ? pers : bank.any;
+    let text = r.pick(pool);
+    text = text.split('{item}').join(item).split('{gold}').join(String(gold)).split('{each}').join(String(each)).split('{worth}').join(String(worth));
+    this.h.queue(a.name, text, r.range(1, 3));
+    this.said++;
+    this.buyLines++;
     return true;
   }
 }

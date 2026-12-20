@@ -10,7 +10,7 @@ import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAM
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone } from '../data/chatbank';
 import { bountyCall, bountyCoarse, holdBounty } from './questboard';
-import { ChatDirector, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE } from './chatdirector';
+import { BUY_BARGAIN, ChatDirector, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE } from './chatdirector';
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
@@ -683,6 +683,8 @@ export class Sim {
 
   constructor(private g: Game, seed?: number) {
     if (seed !== undefined) this.r = new RNG((seed ^ 0x5bd1e995) >>> 0);
+    // chat9: purchase lines draw from their own rng (seeded from the sim's, read without a draw) so they never move it
+    const chatR = new RNG((this.r.state ^ 0x2545f491) >>> 0);
     this.scaled = g.realm.pop.lod.on;
     this.bonds = new Bonds(g, this, this.r);
     const sim = this;
@@ -696,6 +698,7 @@ export class Sim {
       pick: (a) => this.r.pick(a),
       range: (a, b) => this.r.range(a, b),
       chance: (p) => this.r.chance(p),
+      side: chatR,
       queue: (from, text, delay, partyColor) => {
         if (partyColor === undefined) this.queueLine(from, text, delay);
         else if (!this.quiet && text) this.replyQueue.push({ at: g.now + delay, from, text, kind: 'party', color: partyColor });
@@ -1262,6 +1265,8 @@ export class Sim {
   onTrade(mat: string, price: number, _q: number, buyer: string, seller: string) {
     const b = this.byId(buyer);
     const s = this.byId(seller);
+    // chat9: what the buyer thought one was worth, before this fill teaches them (a read: no draw, no change)
+    const worth = b ? b.beliefs[mat] : 0;
     // buyer got it: could probably pay a bit less next time
     if (b) b.beliefs[mat] = clampBelief(mat, b.beliefs[mat] * 0.85 + price * 0.97 * 0.15);
     // seller sold: maybe ask more next time
@@ -1275,6 +1280,11 @@ export class Sim {
       if (s) this.recordDeed(s, `Sold ${_q}x ${MAT[mat].name} for ${Math.round(price * _q)}g.`);
       // chat8: a big sale on the post is news (the seller, or someone near them)
       if (s && s.online && !this.quiet && this.r.chance(0.5)) this.deedTalk('sale', s, { item: `${_q}x ${MAT[mat].name}`, gold: Math.round(price * _q) });
+    }
+    // chat9: the buyer may say what they just got (the director's side rng and own budgets: nothing else moves)
+    if (b && b.online && !this.quiet && price * _q >= 1) {
+      if (worth > 0 && price >= 1 && price <= worth * BUY_BARGAIN) this.director.bought('bargain', b, `${_q}x ${MAT[mat].name}`, Math.round(price * _q), Math.round(price), Math.round(worth), 0.6);
+      else this.director.bought('good', b, `${_q}x ${MAT[mat].name}`, Math.round(price * _q), 0, 0, price * _q >= BIG_TRADE ? 0.5 : 0.12);
     }
   }
 
@@ -2682,6 +2692,8 @@ export class Sim {
         const l = m.listings.find((x) => x.id === bestId)!;
         a.gold -= l.price;
         buyListing(m, S, l.id, a.id);
+        // chat9: the buyer may show off the upgrade (side rng, own budgets)
+        if (!this.quiet) this.director.bought('gear', a, `[${l.item.name}]`, Math.round(l.price), 0, 0, 0.5);
         if (isMe(g, l.seller)) {
           g.say('', `${a.name} bought your [${l.item.name}] for ${l.price}g.`, 'trade', '#ffd700');
           g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * 0.94)}g)`, '#ffd700');
