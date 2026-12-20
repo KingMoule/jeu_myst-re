@@ -36,7 +36,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     time with the patrons'); ledger `goldIn.quest` + `gearIn.quest`. Open: chase items for R3 (Mournspike for blades,
     Whisperwillow for bows, a new staff unique) and R5 (a new quest-only ring, the Sleeper's brother's) in Q9; a
     chat-director cause for claims and keepsakes (Q7).
-  - [ ] Q6 QA chapter 1 (qa-tester): every quest end to end, abandon/resume, offline crop step, save size, views, phone.
+  - [x] Q6 QA chapter 1 (qa-tester) — v0.193.1: every quest end to end, abandon/resume (C1 with a role), offline crop step, save size, views, phone, the realm server path (`tests/questch1.test.ts`); fixed a realm leave/join race.
   - [ ] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer): notices tab, affixed targets, share
     window, sim pull, chat causes; new simhash recorded.
   - [ ] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer): templates, adventurer solves,

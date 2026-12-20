@@ -257,6 +257,8 @@ export class RealmHost {
   /** TODO(S3): several players at once; S2 has one acting player (`Game.p`) at a time. */
   private readonly players = new Map<string, PlayerCtx>();
   private acting: string | null = null;
+  /** How many times a player joined again while already acting (a leave's save in flight checks it). */
+  private rejoined = new Map<string, number>();
   /** The stand-in character while nobody plays (never saved; nothing is awake round it). */
   private keeper!: PlayerState;
   private jobs: PathJob[] = [];
@@ -424,7 +426,11 @@ export class RealmHost {
   async join(pid: string, name?: string): Promise<PlayerState> {
     if (!DOC_SEGMENT.test(pid)) throw new Error('bad player id');
     if (this.state !== 'running') throw new Error(`the realm is ${this.state}`);
-    if (this.acting === pid) return this.game.p;
+    if (this.acting === pid) {
+      // back while a leave of theirs is still saving (a dropped socket and its quick reconnect): the leave stands down
+      this.rejoined.set(pid, (this.rejoined.get(pid) ?? 0) + 1);
+      return this.game.p;
+    }
     if (this.acting) throw new Error('one player at a time until S3');
     const read = await this.o.storage.readDoc(`realms/${this.id}/players/${pid}`);
     let ch: PlayerState;
@@ -470,7 +476,11 @@ export class RealmHost {
     const ctx = this.players.get(pid);
     if (!ctx) return;
     if (this.acting === pid) ctx.explored = this.game.s.realm2?.explored;
+    const back = this.rejoined.get(pid) ?? 0;
     await this.savePlayer(ctx);
+    // they came back (join) while the save was under way: they are still playing
+    if ((this.rejoined.get(pid) ?? 0) !== back) return;
+    this.rejoined.delete(pid);
     this.players.delete(pid);
     if (this.acting === pid) {
       this.acting = null;

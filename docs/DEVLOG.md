@@ -3022,3 +3022,22 @@
 - Tests: tests/questrewards.test.ts (12): floor never below worn rarity, weakest slot, family and leather kept, the
   duplicate reroll, pity math, cap and reset, claim on its own stream, ledger lines and save, the Gallery, swapping and
   its save, titles one at a time.
+
+## v0.193.1 — Quests Q6: QA of chapter 1 (qa-tester)
+- `tests/questch1.test.ts` (17): C4, R1, R2 and C1 end to end through the real hooks (a real snare, field, hearth, board,
+  camp clearings, the workbench, the order book, the hand-over button, the Sunk Chest at Night), each ending in a claim
+  that pays gold, rolls its chest piece (ledger `gearIn.quest`), grants the title and the keepsake; set aside and taken
+  again (C4 mid-chain, a riddle's play time, C1 with a builder held, with the factor standing in, across a save); a crop
+  step planted, saved, caught up for 6 h and harvested on return; a 3-day absence never moves a riddle; save sizes; the
+  v0.188 fixture (book opens with C4, every goal kept) and no book before `gear`.
+- Bytes (the v0.188 fixture, 244,976 B): the book alone is 275 B with all four done, 292 B with four running; the whole save
+  with chapter 1 finished is +1,593 B over the same save without a book (the four chest pieces are most of it), packed +796 B.
+- Real bug, fixed: `RealmHost.leave` saved the character (async) and then dropped the acting player, even when the same
+  player had joined again meanwhile (a dropped socket and its quick reconnect): the client held a snapshot of a realm
+  that no longer had it. `join` now notes the return and the pending leave stands down (test in server-realmops).
+- Load-sensitive tests (4 workers): "a dropped socket reconnects" now waits for the snapshot and the player together
+  (that was this race); "the client's view" waits until the server has the walk intent (`/status` intents.ok) instead of
+  10 ms; `ask` in server-realmops waits up to 6 s for an answer. Server path of the book: abandon, resume, hand-over and a
+  chest claim (client and server agree) added to server-realmops.
+- Shots read (3D, phone, `?2d`): book, riddle card, ready and claimed, the C1 hand-over button, the Sunk Chest at Night.
+  Notes: the chest is small and dark at night (a brighter glint or a name would help); "0 running" with one quest ready.
