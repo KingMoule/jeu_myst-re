@@ -3151,3 +3151,21 @@
 - QA: both simhashes identical to main (--core 18357dc4, full 72292be3); a harness hashed every Game built by 108 named test files on main and on the branch: 792 of 794 identical, the other 2 differ between runs on main too (flaky set-ups in tests/attune2 "tiers 4 and 5..." and tests/qa6 "level thresholds..."). Tick cost unchanged (0.203 vs 0.204 ms headless). One defect fixed before release: a trade between two players now fires the buyer's and the seller's quest act; a self-trade is unchanged.
 - Tests: tests/s31b-tick.test.ts, tests/qa_s31b.test.ts, tests/qa_s31b_server.test.ts. No SAVE_VERSION change; solo play unchanged.
 - Left: `'player'` literals in game.ts combat (20, S3.2), caravans (2, S3.4), realm/wire.ts (1, S3.7). Follow-ups are in the roadmap under S3.1b, S3.4, S3.6, S3.11, S3.12 and S3.14.
+
+## vNEXT — Polish: UI 1, six small interface fixes (ui-ux-designer)
+- Plan and review by ui-ux-designer; built by a swarm of three Sonnet builders and two Haiku clerks; shot-checker and the
+  designer's own eyes as the gate.
+- Contract Board: a notice you can fill now gets a primary Deliver button, a notice with under 5 minutes left shows its
+  time in amber, and the header sums up urgent notices and their time left.
+- Skill tooltips (skills panel and the health frame's XP bar) show recent XP per hour and the time to the next level
+  (`src/ui/skillrow.ts` `XpRate`, on the game clock).
+- On the home server, the party frame toasts a new leader or a kick only once the mirrored party shows it
+  (`src/ui/partyapi.ts` `PendingConfirm`).
+- Toasts sit on a soft fading band; on phones they now show above open sheets (the party frame's injected
+  `#toasts { z-index: 7 }` overrode the lift; removed) and use the phone's width. Name rows in the realm tables are
+  finger-high on touch.
+- Copy: plural helpers in `src/ui/text.ts` ("1 guest", "1 death"); the season line never breaks inside its time. Adds the
+  `--amber` / `.warn` style token.
+- Tests: tests/uitext.test.ts (new), tests/skillrow.test.ts (+5), tests/partyui.test.ts (+4).
+- Open: tap a skill row to pin it to the health frame; toasts should move clear of bottom sheets on phones; more station
+  windows in the phone shot set.

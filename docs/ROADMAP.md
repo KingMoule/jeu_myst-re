@@ -363,7 +363,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     vendor station in the realm's hubs (world-builder: vendor ops answer `range` there); the market's history as a
     window in the mirror once R2's adventurers trade; binary frames only if measurements ask.
   - [ ] S2.4 follow-up: S2.3 ops taking a plain `id` (`setOnShelf`, `plant`, `storeMat`, ...) move to the `mat` / fixed-list argument kinds.
-  - [ ] S2.4 follow-up (realm only): `src/ui/partyui.ts` shows "now leads the party" before the server answers; wait for the ack.
+  - [x] vNEXT — S2.4 follow-up (realm only): `src/ui/partyui.ts` shows "now leads the party" before the server answers; wait for the ack. Done: the party frame toasts a new leader or a kick only once the mirrored party shows it (`PendingConfirm` in `src/ui/partyapi.ts`).
   - [ ] S2.4 follow-up: `freeSeat` (`src/game/socialops.ts`) also clears `Parties.saidNo` / `snubbed` for the next player (S3).
   - [ ] S2.4 follow-up: watch the mirror's bytes per player in `/status` at R2 scale (send only the player's guild and the standings if it jumps).
 - [ ] Home server S3: the shared realm (several players in `Game`, interest management, critics on what players see).
@@ -1025,6 +1025,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   out under load; shorten their simulated spans or speed up catchUp.
 - [x] v0.151.2 Polish: aria-labels on the icon-only menubar buttons (touch never shows `title`); a full phone pass over every
   dialog with the `ui` view.
-- [ ] Polish: add the remaining station windows (contracts, forge, runestone, field, delve) to the phone shot set; finger-size realm-table name links on touch; ~~a touch way to see the XP tooltip~~ (v0.177.0: the skills panel shows % to next level in plain view; tap shows tooltips). Next: tap a skill row to pin it to the health frame; XP per hour in the skill tooltip; time left on Urgent orders in the Contract Board header.
+- [ ] Polish: add the remaining station windows (contracts, forge, runestone, field, delve) to the phone shot set; ~~finger-size realm-table name links on touch~~ (vNEXT: name rows are finger-high on touch); ~~a touch way to see the XP tooltip~~ (v0.177.0: the skills panel shows % to next level in plain view; tap shows tooltips); ~~XP per hour in the skill tooltip~~ (vNEXT: recent XP per hour and time to the next level); ~~time left on Urgent orders in the Contract Board header~~ (vNEXT: the header sums up urgent notices and their time left).
+- [ ] Polish: a tap on a skill row pins it to the health frame.
+- [ ] Polish: toasts move clear of bottom sheets on phones (they now sit over them).
+- [ ] Tooling: add the remaining station windows to the phone shot set (`scripts/shot.mjs`).
 - [ ] UI follow-ups (v0.185.0): a one-line hint on event names (world boss, rift and other banners), purpose hints on
   town props, tune the faded chat strip's opacity on bright ground, a shot of the open phone menu sheet.
