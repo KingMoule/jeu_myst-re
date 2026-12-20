@@ -389,7 +389,8 @@ order (A per actor in join order, R once as the primary); solo strays counted; t
 monsters and regen on their own; keeper acts in R phases, strays counted and hooked, none between ticks, none inside
 `withActor(player)`; keeper + two players 60 s without a crash; R4 credit/giveMat to a named and an offline ref; R1 in
 `game.ts` (pick-up pays its picker); R2 chronicle; W + R1 attune (riposte per actor, cleave in the striker's name).
-Each swarm ticket adds one two-actor case per swept file where its rule is observable (§8).
+Swarm tickets add no test: solo behaviour is pinned by simhash and each ticket's named tests, the rule choice by the
+review (§5 decides every site); two-actor behaviour per system is S3.2-S3.12's done lines.
 **§8 Acceptance** (kernel and every wave): `npm run typecheck`; the named tests with `HM_TEST_WORKERS=2`; `npx vite-node
 scripts/simhash.ts --core --expect 18357dc44c8c5b97744c30944854edb337c8c7df` and `npx vite-node scripts/simhash.ts
 --expect 72292be38637f26a4bf3a11eab830d84737b4e0d`; `npm run build` (the wave's test-runner). Kernel measured: tick
@@ -398,3 +399,22 @@ scripts/simhash.ts --core --expect 18357dc44c8c5b97744c30944854edb337c8c7df` and
 hash equal); **C** wave 4 after S2.4 merges and the branch is rebased (`guilds.ts`, `playerops.ts`). Out of the sweep:
 `game.ts` combat (`monsterStrike` ... `rewardPlayerKill`, `pickUp` aside, `playerHit`, `nearestMonster`,
 `updateMonsters`: S3.2), `realm/wire.ts` (`me` per viewer: S3.7), `src/ui`, `src/render`, `src/net`, `server/*`.
+**§9 Swarm waves** (full ticket texts: the PLAN report; line numbers at 4a45dab). Keeps = literals that stay (R6).
+| Ticket | Agent | Files | Notes |
+|---|---|---|---|
+| W1.1 | builder | parties.ts | 81 literals; keep 109 (comment); `Ref = 'player'` defaults -> `refOf(this.g)` |
+| W1.2 | builder | sim.ts, bonds.ts | 12 + 12; keep sim 1185 (comment) |
+| W1.3 | builder | behaviors.ts, hunters.ts, elites.ts | 11 + 5 + 1 |
+| W1.4 | builder | gatherings.ts, seasons.ts | 14 + 14 (R5: gatherings `G.by.player`, seasons `f.by.player`); keep gatherings 30 32 37, seasons 58 136 139 150 151 |
+| W1.5 | builder | caravans.ts, roadcamps.ts, camps.ts | 10 + 10 + 3 |
+| W1.6 | data-clerk | places.ts, enchanting.ts, granary.ts | 13 x R1, listed |
+| W2.1 | builder | charters.ts, feuds.ts | 10 (+ R5 at 349) + 8 |
+| W2.2 | builder | delveallies.ts, dungeon.ts, quests.ts | 7 + 1 + 1; W: `invited` `asked` `trail`, `pending`, `WATCH` `USED` (`simClock` stays) |
+| W2.3 | builder | ties.ts, favors.ts, needs.ts | 5 + 5 + 3 |
+| W2.4 | builder | worldboss.ts, raids.ts, campbarter.ts | 5 + 2 + 5 |
+| W2.5 | builder | homestead.ts, croftguests.ts, contracts.ts | 6 + 1 + 5; their runtimes stay (S3.5) |
+| W2.6 | data-clerk | sets.ts, ruins.ts, lore.ts | 7 x R1 listed; W: sets `runtimes`, ruins `ringSeen` (`moonSeen` stays) |
+| W3.1 | data-clerk | repair.ts, questrewards.ts, profile.ts | 4 x R1 listed |
+| W3.2 | data-clerk | market.ts, partyshare.ts, factor.ts | market 2 x R3, partyshare R2 + R1, factor 1 x R1; keep factor 183 189 190 241 242 |
+| W4.1 | builder | guilds.ts, playerops.ts | after S2.4 merges and the branch is rebased; keep guilds 28 30 62 (comments) |
+Not swept: works.ts (all keeps: `lay`'s sentinel), state.ts and world.ts (comments), game.ts (S3.2), wire.ts (S3.7).
