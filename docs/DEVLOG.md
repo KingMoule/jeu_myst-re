@@ -3193,7 +3193,7 @@
   portal ring is a smooth ellipse (snap to the pixel grid); borders could read diagonal neighbours; `ICE.crackAmt` 0.3 -> 0.45
   if cracks read too faint.
 
-## vNEXT — Q7: bounties and adventurer competition (gameplay-programmer)
+## v0.199.0 — Q7: bounties and adventurer competition (gameplay-programmer)
 - First built in a cloud session; reworked by gameplay-programmer after CI refused the first version; QA gate by qa-tester, two fixes applied by two Sonnet builders.
 - Notices post an affixed elite target per band every half-day (`src/game/questboard.ts`, `src/data/questboard.ts`); a Notices tab in the Questbook (`src/ui/questbook.ts`); chat causes for posts and claims (`chatdirector.ts`).
 - Adventurers compete within a bounded share (`bountyRoom`: at most 1 in 8 of a band's online adventurers and at most 3, live and offline; none under 8 online), after the realm's other calls, never taking an agent on a rescue, escort, haul or camp job.

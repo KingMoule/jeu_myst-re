@@ -36,7 +36,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Whisperwillow for bows, a new staff unique) and R5 (a new quest-only ring, the Sleeper's brother's) in Q9; a
     chat-director cause for claims and keepsakes (Q7).
   - [x] Q6 QA chapter 1 (qa-tester) — v0.193.1: every quest end to end, abandon/resume (C1 with a role), offline crop step, save size, views, phone, the realm server path (`tests/questch1.test.ts`); fixed a realm leave/join race.
-  - [x] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer) — vNEXT: notices with an affixed target per band, a bounded adventurer pull, offline claims on their own dice, the Notices tab.
+  - [x] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer) — v0.199.0: notices with an affixed target per band, a bounded adventurer pull, offline claims on their own dice, the Notices tab.
   - [ ] Q7 follow-up: a returning player usually finds the current notice already claimed offline; consider holding the newest slot for a short while after a return.
   - [ ] Q7 follow-up: the tab name "Notices" sits close to Q8's notices and the contract board's notices; consider one naming pass (ui-ux-designer + narrative-designer).
   - [ ] Q7 follow-up: vendor gold leaned 3-9% lower on three seeds with bounties (within the drift of a control run); watch it in the next balance pass.
