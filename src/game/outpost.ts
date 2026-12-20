@@ -5,7 +5,7 @@ import { MAT } from '../data/items';
 import { OUTPOST_DOING, OUTPOST_ID, OUTPOST_LINES, OUTPOST_LORE, OUTPOST_NAME, OUTPOST_SHORT, OUTPOST_TIP, SCORCH_ID, SCORCH_LORE, SCORCH_NAME, SCORCH_TIP } from '../data/outpost';
 import { ensurePorts, type PortSave } from './factor';
 import type { Game } from './game';
-import { mine, someMine } from './actor';
+import { everyBelow, mine, someMine } from './actor';
 import type { MarkerSpot } from './goalmarker';
 import { free } from './hunters';
 import { footingRest } from './works';
@@ -80,7 +80,10 @@ export function ensureOutpost(s: Pick<GameState, 'outpost'>): OutpostSave {
   return o;
 }
 
+/** The stockade for the acting player (null while they are below the Stair): the player halves (rest, respawn, look). */
 const site = (g: Game): OutpostSite | null => (g.delve ? null : g.world.outpost ?? null);
+/** The stockade for the realm's halves (adventurers, the tick's throttle): null only while every player is below (S3.3 P3). */
+const realmSite = (g: Game): OutpostSite | null => (everyBelow(g) ? null : g.world.outpost ?? null);
 /** Pinned on the acting player's map / walked into by them (Sallowmere unless another outpost id is given). */
 export const outpostSeen = (g: Game, id = OUTPOST_ID): boolean => !!mine(g).outpost?.seen.includes(id);
 export const outpostFound = (g: Game, id = OUTPOST_ID): boolean => !!mine(g).outpost?.found.includes(id);
@@ -252,8 +255,7 @@ export function roadRoute(gw: GameWorld, goal: number, plain?: ReadonlySet<numbe
  * The realm half (a realm phase: no player read) throttles, then each player looks for themselves (S3.3 pattern P3).
  */
 export function outpostTick(g: Game, force = false) {
-  // (solo: `site(g)`'s test, read off every player's runtime without acting as them)
-  if (!g.world.outpost || g.roster.every((a) => a.rt.delve)) return;
+  if (!realmSite(g)) return;
   const rt = outpostRuntime(g);
   if (!force && Math.abs(g.now - rt.check) < 0.25) return;
   rt.check = g.now;
@@ -362,7 +364,7 @@ function roadWalk(g: Game, a: AgentState, home: boolean): boolean {
 
 /** From sim.update (live only): now and then a mid-level adventurer idling in town sets off down the road for a stay. */
 export function outpostSimTick(g: Game) {
-  const o = site(g);
+  const o = realmSite(g);
   if (!o || g.sim.isQuiet) return;
   const rt = outpostRuntime(g);
   if (g.now < rt.nextSendAt) return;
@@ -387,7 +389,7 @@ export function outpostSimTick(g: Game) {
  * there, quests.ts): the same walk as outpostSimTick's, without its rng or its line. False if they cannot go now.
  */
 export function sendToStockade(g: Game, a: AgentState): boolean {
-  const o = site(g);
+  const o = realmSite(g);
   if (!o || g.sim.isQuiet || !a.online || a.hp <= 0 || !free(g, a) || g.world.inOutpost(a.x, a.y)) return false;
   const rt = outpostRuntime(g);
   if (rt.stays.has(a.id) || !roadWalk(g, a, false)) return false;
@@ -399,7 +401,7 @@ export function sendToStockade(g: Game, a: AgentState): boolean {
 
 /** An adventurer's idle step on a stay (task.ref OUTPOST_REF): walk out, arrive, rest in the yard, or walk home. */
 export function outpostVisitAct(g: Game, a: AgentState) {
-  const o = site(g);
+  const o = realmSite(g);
   const art = g.sim.rt.get(a.id);
   if (!o || !art) {
     a.task.until = 0;
@@ -465,7 +467,7 @@ function factorTrade(g: Game, rt: OutpostRuntime, a: AgentState) {
  * Returns true when it set the task.
  */
 export function outpostTrade(g: Game, a: AgentState): boolean {
-  const o = site(g);
+  const o = realmSite(g);
   if (!o) return false;
   const rt = outpostRuntime(g);
   const st = rt.stays.get(a.id);
@@ -492,7 +494,7 @@ export function outpostTrade(g: Game, a: AgentState): boolean {
 
 /** Sim.doTrade for a trade at the stockade (task.ref OUTPOST_REF): walk to the factor, trade, linger in the yard. */
 export function outpostTradeAct(g: Game, a: AgentState) {
-  const o = site(g);
+  const o = realmSite(g);
   const art = g.sim.rt.get(a.id);
   const post = o && g.world.stations.find((s) => s.site === 'outpost' && s.id === 'market');
   if (!o || !art || !post) {
@@ -514,7 +516,7 @@ export function outpostTradeAct(g: Game, a: AgentState) {
 
 /** Sim.doFight: the haunts an adventurer based at the stockade hunts (those about it), or null (anywhere). */
 export function outpostHaunts(g: Game, a: AgentState, sps: Spawner[]): Spawner[] | null {
-  const o = site(g);
+  const o = realmSite(g);
   const st = o ? RUNTIME.get(g)?.stays.get(a.id) : undefined;
   if (!o || !st || !(st.base > g.now)) return null;
   const [cx, cy] = outpostCentre(o);

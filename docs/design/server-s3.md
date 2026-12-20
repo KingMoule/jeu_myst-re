@@ -565,6 +565,10 @@ order as the acting one, from inside a realm phase, at the solo statement's plac
 - **P3 split tick**: a per-frame system called from `worldTick` (a realm phase) keeps its realm half there (throttle,
   announcement; the old `g.delve` gate becomes `g.roster.every((a) => a.rt.delve)`, the same value solo) and runs its
   player half with `g.eachPlayer(() => half(g))`, whose `g.delve` gate is the acting player's.
+  Gates: `everyBelow(g)` (actor.ts, allocation-free) in every realm half; outpost.ts has two: `site(g)` (the acting
+  player's `g.delve`) only in the player halves (`restMul`, `respawnPoint`, `outpostLook`), `realmSite(g)` in the realm
+  ones (`outpostTick`'s throttle, `outpostSimTick`, `sendToStockade`, `outpostVisitAct`, `outpostTrade`,
+  `outpostTradeAct`, `outpostHaunts`) (fix from W1.5's keeper test: 301 strays from `outpostSimTick`).
 - **P4 realm reader of a player's flag**: `someMine(g, (w) => ...)` (solo: the player's flag).
 **§3 Per system (closed)**:
 | System | Moves behind the player | Stays realm | A joiner starts with | Done in |

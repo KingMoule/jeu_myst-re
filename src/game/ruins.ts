@@ -7,7 +7,7 @@ import { stepSeeks } from './places';
 import type { Game } from './game';
 import type { GameState } from './state';
 import type { LandmarkSite } from './world';
-import { mine, refOf, type Actor } from './actor';
+import { everyBelow, mine, refOf, type Actor } from './actor';
 
 /**
  * Landmarks 3: the old realm's ruins and the moon over the standing stones.
@@ -220,8 +220,7 @@ const moonSeen = new WeakMap<Game, { check: number; announced: number }>();
  * within a ring and the rings' quest step (S3.3 pattern P3). True when a player received the boon.
  */
 export function moonTick(g: Game, nowMs = Date.now(), force = false): boolean {
-  // (solo: `g.delve`, read off every player's runtime without acting as them)
-  if (g.roster.every((a) => a.rt.delve)) return false;
+  if (everyBelow(g)) return false;
   let seen = moonSeen.get(g);
   if (!seen) moonSeen.set(g, (seen = { check: -1, announced: -1 }));
   if (!force && Math.abs(g.now - seen.check) < 1) return false;

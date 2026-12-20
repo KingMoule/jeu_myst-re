@@ -39,6 +39,16 @@ export function mine(g: Game): PlayerWorld {
 }
 
 /**
+ * Is every player below the Hollow Stair? The realm halves' gate where the solo code tested `g.delve` (S3.3 P3: the
+ * same value solo), read off each runtime without acting (no stray), allocation-free (adventurers' hot paths).
+ */
+export function everyBelow(g: Game): boolean {
+  const list = g.roster;
+  for (let i = 0; i < list.length; i++) if (!list[i].rt.delve) return false;
+  return true;
+}
+
+/**
  * Does any player in the game pass `test` on their own world state? For the realm's decisions that once read the one
  * player's flag (caravans to Scorchwell once it is found): solo exactly that flag. Reads without acting (no stray).
  */
