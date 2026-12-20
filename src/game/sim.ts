@@ -6,7 +6,7 @@ import { agentAttunePicks, agentGatherSet, applyAttuneSet, attuneSetHitMul, gath
 import { RNG, hash2 } from '../core/rng';
 import { ELITE_CHANCE, ELITE_KILL_LINES, ELITE_LOOT, ELITE_MIN_LEVEL } from '../data/elites';
 import { bindIds, dist } from '../core/util';
-import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type Item, type Slot } from '../data/items';
+import { BASE, EVASION_CAP, MAT, MATERIALS, NODE_DEFS, RARITY_COLORS, RARITY_NAMES, type BuffStat, type GatherNodeDef, type Item, type Slot } from '../data/items';
 import { CHAT, PERSONALITIES, makeName, type Personality } from '../data/names';
 import { pickChatLine, type AnswerTone, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone } from '../data/chatbank';
 import { bountyCall, bountyCoarse, holdBounty } from './questboard';
@@ -23,6 +23,7 @@ import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor, kitValue, ledgerKit, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { needsTick } from './needs';
+import { NEED_GATHER_PULL, needGatherWant } from './needgather';
 import { rolesCaughtUp } from './quests';
 import { RIDDLE_REF, noticesCatchUp, riddleWalkAct } from './notices';
 import { whisperReply, whisperGossip } from './profile';
@@ -131,6 +132,8 @@ export interface Runtime {
   attune?: Set<string>;
   /** Active gathering attunements, keyed by the gathering XP they were computed from. */
   gattune?: { key: number; set: Set<string> };
+  /** Needs follow-up: the node a gather task was sent out for (their own inputs Need, needgather.ts); runtime only. */
+  gatherFor?: GatherNodeDef | null;
 }
 
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
@@ -1793,6 +1796,7 @@ export class Sim {
     const R = g.s.rift;
     const cl = lv(a, 'combat');
     const p = a.personality;
+    rtt.gatherFor = null;
     if (worldBossCall(g, a)) return;
     if (caravanCall(g, a)) return;
     if (raidCall(g, a)) return;
@@ -1854,6 +1858,9 @@ export class Sim {
         w.idle = 0.25;
         break;
     }
+    // Needs follow-up: their own inputs Need they can gather for themselves pulls them out to the node (needgather.ts)
+    const ng = needGatherWant(g.s, a);
+    if (ng) w.gather += NEED_GATHER_PULL;
     const pick = this.r.weighted(Object.keys(w), (k) => w[k]);
     if (pick === 'craft') {
       const rcp = this.pickRecipe(a);
@@ -1866,6 +1873,11 @@ export class Sim {
       return;
     }
     if (pick === 'gather') {
+      if (ng) {
+        rtt.gatherFor = ng;
+        a.task = { kind: 'gather', until: now + this.r.range(200, 600) };
+        return;
+      }
       if (this.r.chance((p === 'gatherer' || p === 'casual' ? 0.3 : 0.12) * this.farmPull(a)) && g.world.stations.some((s) => s.id === 'field')) {
         const shift = this.r.range(150, 420);
         a.task = { kind: 'farm', until: now + shift };
@@ -2225,6 +2237,23 @@ export class Sim {
     if (!rt.node || rt.node.charges <= 0) {
       if (rt.think > 0) return;
       rt.think = 2;
+      // sent out for their own inputs Need (needgather.ts): the nearer nodes of that material, if any stand charged
+      const gf = rt.gatherFor;
+      if (gf) {
+        let best: GatherNode | null = null;
+        let bd = Infinity;
+        for (const n of g.world.nodes) {
+          if (n.def.yields !== gf.yields || n.charges <= 0) continue;
+          const d = dist(a.x, a.y, n.x, n.y);
+          if (d < bd) (bd = d), (best = n);
+        }
+        const ap = best && g.world.approachTile(best.x, best.y, a.x, a.y);
+        if (best && ap && this.walk(a, ap[0], ap[1])) {
+          rt.node = best;
+          rt.timer = 0;
+          return;
+        }
+      }
       // choose a skill and a good node near-ish
       const qs = this.guilds.questSkill(a.id);
       const s = this.r.weighted(isMason(a) ? MASON_SKILLS : GATHER_SKILLS, (k) => (k === 'stonewright' ? MASON_PULL + lv(a, k) : 1 + lv(a, k)) * seasonSkillWeight(g, k) * (k === qs ? 4 : 1));

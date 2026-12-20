@@ -42,7 +42,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] Q7 follow-up: vendor gold leaned 3-9% lower on three seeds with bounties (within the drift of a control run); watch it in the next balance pass.
   - [ ] Q7 follow-up: the catch-up skips a held slot even after the hold expired, so a second absence ending in the same slot never claims it offline; fixing it moves the simhash.
   - [x] S3 follow-up: bounty claims are credited through the kill hook once (gameplay-programmer) — v0.200.0: with two or more players on the target each paid player (`killPayees`) gets the bounty (killer) or the sharer cut; `bounty` is out of the wire's monster extra.
-  - [ ] The reference simhash pins are now full 561797cbb7b5af0e8b9f7d631e33394bb04bf466 and `--core` a064b48f29fdcfb3ad62b447bc655f8160aa9b1b (the Q7 hold moved them on purpose; v0.199.0 main printed c2f3ef01cf16bf53d6544835cf368a3b59f0dc6b / 06770a2e22d093051b9fa6d1e389ca756e89f31f, not the older pins).
+  - [ ] The reference simhash pins are now full 561797cbb7b5af0e8b9f7d631e33394bb04bf466 and `--core` a064b48f29fdcfb3ad62b447bc655f8160aa9b1b (the Q7 hold moved them on purpose; v0.199.0 main printed c2f3ef01cf16bf53d6544835cf368a3b59f0dc6b / 06770a2e22d093051b9fa6d1e389ca756e89f31f, not the older pins); the needs-gather hook (vNEXT) keeps both: rechecked, no adventurer holds a gatherable inputs Need in its 2 live minutes).
   - [x] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer) — v0.195.0: `game/notices.ts` (riddle per
     realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
     camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
@@ -185,8 +185,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     the bag, or a crafter forging the commission) and the player (thanks whisper with a real detail, +5 opinion).
     Left for later: escort (allies.ts escorts paid) and haul needs, outpost hubs, gatherers' task utility pulled by
     a need's pay, party invites and patron contracts that mirror unfilled needs.
-  - [ ] Needs follow-up (sim critic): a crafter with the skill but not the inputs goes to gather them (no such
-    crafting-want hook in `Sim.chooseTask` yet; `craftInputWants` only drives buying).
+  - [x] vNEXT — Needs follow-up (sim critic): a crafter with the skill but not the inputs goes to gather them
+    (`game/needgather.ts`: their own open inputs Need, raw or one recipe down, adds `NEED_GATHER_PULL` 0.3 to the
+    gather weight of `Sim.chooseTask` and sends doGather to the nearest node of that material; runtime only, catch-up
+    untouched). Open: the offline catch-up could do the same coarsely; filling another poster's Need by gathering.
   - [x] v0.162.0 — N2 (minimal, ui-ux): `ui/partyapi.ts` adapter (the one place that names the core's calls and
     events), invite card (Accept/Decline 44 px, 30 s countdown bar, goal in plain words, never over a dialog or the
     goals), refusal and confirmation toasts, party frame (role, leader star, HP bar, row menu Make leader / Kick,

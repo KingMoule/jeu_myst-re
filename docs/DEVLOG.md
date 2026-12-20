@@ -3273,3 +3273,13 @@
 - tests/qa_12.test.ts, 10 headless scenarios (~22 s, Date.now pinned): a lunger's quarry leaving or dying mid wind-up, a lunger removed while under (no ghost ripples), a snapper killed on its counting blow, its quarry leaving with the shell shut (opens at once, a fresh count), saves and the wire mid lunge/shell, a damaged save (junk beliefs, no lastChat) through buyer lines, 20 min of buyer lines (per-buyer gap, deterministic), muted buyer lines leave the sim untouched (rng state and every adventurer), a 3 h catch-up with both kinds mid-trick (silent buyers, no stuck state).
 - Fixed: the blow that killed a Reedback Snapper on its count still shut its shell on the corpse ('shell shut!' float, guard fx, state) (behaviors.ts `shellCount`). Realm 2.0 only: simhash unchanged.
 - Open (roadmap, land B): a dive still bursts at a dead or recalled quarry's old spot; DoT ticks vs the shell count.
+
+## vNEXT — Needs: a crafter goes out for the input they pinned (gameplay-programmer)
+- Roadmap's Needs follow-up: an adventurer with an open inputs Need on the board (they lack it and the market cannot
+  cover it) whose raw material they can gather, the Need's own or a raw input of a recipe they can make it with
+  (copper bars: copper ore; barktan leather: pine logs), gets +0.3 (`NEED_GATHER_PULL`) on the gather weight of the
+  live task roll, and that gather task walks to the nearest charged node of that material. Ends when the Need comes down.
+- One hook after the safety/session/party/event calls; no saved field (`Runtime.gatherFor`), offline catch-up untouched.
+  Probe (48 h catch-up then 60 live min): 212 want-samples, 111 of them already on the way.
+- Simhash unchanged (full 561797cb..., `--core` a064b48f...): nobody holds such a Need in the hash's 2 live minutes.
+- Files: game/needgather.ts (new), game/sim.ts; tests/needgather.test.ts (6).
