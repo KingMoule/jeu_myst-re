@@ -20,8 +20,10 @@ export type ActKind =
  * - gather: the material got (a node's yield, a snare's catch). craft / cook / brew / carve: the material or gear base
  *   made (n = how many; carve: a talisman from the Trophy Lodge, extra 'recarve' for a re-carve).
  * - eat (food) / quaff (a draught or a tonic): the material. plant: the seed; harvest: the crop's material (n = how many).
- * - use: the place id or the station id ('roadcamp': resting or trading at a lit road camp's fire with campers by it).
- * - search: 'ruin' (old-realm ruins; extra the site's key) or a hidden thing's id (Q4: the Sunk Chest).
+ * - use: the place id or the station id ('roadcamp': resting or trading at a lit road camp's fire with campers by it;
+ *   'ring': standing within a ring of standing stones wearing a talisman, only while a step asks for it: ruins.ts).
+ * - search: 'ruin' (old-realm ruins; extra the site's key) or a hidden thing's id (Q4: the Sunk Chest; Q9: the loose
+ *   flagstone on its Hollow Stair floor).
  * - lay: the block laid on a work (n = blocks; extra the work id). delve: the floor's biome def id (each floor of the
  *   Hollow Stair entered; extra the depth). enchant: the operation ('temper', 'reforge', 'inscribe', 'ascend'; extra
  *   the dearest mote spent). caravan: where it went ('far', 'stockade', 'scorchwell'), only for a trip brought home.
@@ -88,11 +90,11 @@ export interface StepDef {
   miss?: { time?: string; place?: string; items?: string; some?: string };
   mark?: GoalTargetSpec | 'zone' | 'none';
   /**
-   * A step whose goal needs something not built yet: 'q4' (the Sunk Chest, landed), 'q9prop' (the loose flagstone on
-   * Hollow Stair depth 12: world-builder, Q9 part 2) or 'q9ring' (a hook for standing in an old stone ring after dark,
-   * Q9 part 2). The text lint skips only these, and says so. Remove the flag when it lands.
+   * A step whose goal needs something not built yet: a code word for the ticket that builds it (Q4's Sunk Chest and Q9's
+   * flagstone and stone rings have landed: none is flagged today). The text lint skips only these, and says so. Remove
+   * the flag when it lands.
    */
-  hook?: ('q4' | 'q9prop' | 'q9ring')[];
+  hook?: string[];
   /** A role step (§3b): an adventurer plays a part, always with a stand-in (RoleDef). */
   role?: RoleDef;
 }
@@ -409,7 +411,7 @@ export const QUESTS: QuestDef[] = [
     reward: { gold: 450, chest: { chase: 'u_bramblecoat', odds: 0.03 }, keepsake: 'ks_palisade_nail', title: 'Stakewright' },
     journal: 'New oak stakes stand in the silt, a hideout is cold, the cutters have their medicine, and the factor owes you a favour. The chest under the lantern held the first nail of the old palisade.',
   },
-  // ---- Chapter 2 (Q9 part 1: text and data; the world's loose flagstone and ring hook are part 2) ----
+  // ---- Chapter 2 (Q9: part 1 the text and data; part 2 the loose flagstone and the stone rings' hook) ----
   {
     id: 'q_threefold',
     kind: 'riddle',
@@ -495,7 +497,6 @@ export const QUESTS: QuestDef[] = [
         sys: 'place',
         goal: { act: 'use', id: 'ring', n: 1 },
         when: { part: ['Night'] },
-        hook: ['q9ring'],
         miss: {
           time: 'The stones stand grey and ordinary. They keep their company for the dark.',
           place: 'No ring here. The old stones stand in circles, out in the wilds.',
@@ -537,7 +538,6 @@ export const QUESTS: QuestDef[] = [
         text: 'Search that floor for the loose flagstone.',
         sys: 'dungeon',
         goal: { act: 'search', id: 'dg_flagstone', n: 1 },
-        hook: ['q9prop'],
         miss: { place: 'Only sound stone here. The ring lies on the floor of his count, under a flagstone that moves.' },
         mark: 'none',
       },

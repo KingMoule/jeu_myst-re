@@ -62,7 +62,7 @@ export interface GameWorld extends WorldLike {
   readonly rings: LandmarkSite[];
   readonly ruins: LandmarkSite[];
   readonly places: PlaceSite[];
-  /** Quests Q4: hidden things by their host places (a Hollow Stair floor has none). */
+  /** Quests Q4: hidden things by their host places (a Hollow Stair floor: those of its depth, Q9 DELVE_HIDDEN). */
   readonly hidden?: HiddenSite[];
   readonly outpost: OutpostSite | null;
   readonly outposts: OutpostSite[];

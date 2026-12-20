@@ -30,7 +30,7 @@ function idKnown(kind: ActKind, id: string): boolean {
   switch (kind) {
     case 'kill': return !!MONSTER[id];
     case 'boss': return !!WORLD_BOSS[id];
-    case 'use': return !!PLACE[id] || stationIds.has(id) || id === 'roadcamp';
+    case 'use': return !!PLACE[id] || stationIds.has(id) || id === 'roadcamp' || id === 'ring';
     case 'camp': return /^camp_\d+$/.test(id);
     case 'search': return id === 'ruin' || !!HIDDEN_DEF[id];
     case 'party': return ['join', 'mate', 'roadcamp'].includes(id);
@@ -59,6 +59,8 @@ const placeNames = new Set([...Object.values(PLACE).map((p) => p.name), ...OUTPO
 const itemNames = new Set(Object.values(MAT).map((m) => m.name));
 const seasonNames = new Set(SEASONS.flatMap((s) => [s.name, s.name.replace(/^The /, '')]));
 const placeIdByName = (v: string) => Object.values(PLACE).find((p) => p.name === v)?.id;
+/** A station by its name (the Trophy Lodge); the Hollow Stair is the stair a depth is reached on. */
+const stationIdByName = (v: string) => (v === 'Hollow Stair' ? 'stair' : g0.world.stations.find((s) => s.name === v)?.id);
 const matIdByName = (v: string) => Object.values(MAT).find((m) => m.name === v)?.id;
 
 /** Every string a player can read on a quest's card. */
@@ -83,8 +85,6 @@ function texts(d: QuestDef): { what: string; s: string; max: number }[] {
 const leaves = (c: Cond): Cond[] => ('any' in c ? c.any.flatMap(leaves) : [c]);
 const isLive = (c: Cond) => leaves(c).some((l) => !('act' in l) || LIVE_ACTS.has(l.act));
 const pendingSteps = QUESTS.flatMap((d) => d.steps.map((st, i) => ({ d, st, i })).filter((x) => x.st.hook?.length));
-/** Steps waiting for Q9 part 2 (the world-builder's flagstone and ring hook). */
-const q9Pending = pendingSteps.filter((x) => x.st.hook!.some((h) => h !== 'q4'));
 /** Whole text of the quest as one lowercase blob (for the jargon and the code-word checks). */
 const blob = (d: QuestDef) => texts(d).map((t) => t.s).join('\n');
 
@@ -273,31 +273,43 @@ describe('riddle fairness lint', () => {
         for (const f of facts) expect(norm(`${d.clue} ${d.nudges!.join(' ')}`)).toContain(norm(f.v) === 'dusk' ? 'dusk' : norm(f.via!).slice(0, 8));
       });
 
-      it('has a step whose conditions are exactly the facts (no hidden requirement, no unused clue)', () => {
+      it('asks for exactly the facts across its steps (no hidden requirement, no unused clue)', () => {
         if (hooked(d)) return; // a step still waiting for the world is skipped on purpose (see the pending list below)
-        const st = factStep(d);
-        if (!d.steps.slice(1).length) expect(d.steps.length).toBe(1);
-        // the place is a fact, or it is the giver's own (the clue speaks where it is found)
+        // a place stood by is a fact, or it is the giver's own (the clue speaks where it is found); a place fact is a
+        // condition, or where a step is done (its station's mark, the Hollow Stair for a depth) or its count is read
         const giverPlace = (d.giver as { place?: string }).place;
-        const usedPlaces = st.where?.site && st.where.site !== giverPlace ? [st.where.site] : [];
-        const usedParts = st.when?.part ?? [];
-        const usedItems = (st.holding ?? []).map((h) => h.id);
-        expect(usedPlaces).toEqual(facts.filter((f) => f.kind === 'place').map((f) => placeIdByName(f.v)));
+        const factPlaces = facts.filter((f) => f.kind === 'place').map((f) => placeIdByName(f.v) ?? stationIdByName(f.v));
+        const asked = new Set<string>();
+        const venues = new Set<string>(d.sites ?? []);
+        const usedParts: string[] = [];
+        const usedItems: string[] = [];
+        for (const st of d.steps) {
+          if (st.where?.site && st.where.site !== giverPlace) asked.add(st.where.site);
+          const station = typeof st.mark === 'object' ? (st.mark as { station?: string }).station : undefined;
+          if (station) venues.add(station);
+          if (leaves(st.goal).some((c) => 'depth' in c)) venues.add('stair');
+          usedParts.push(...(st.when?.part ?? []));
+          usedItems.push(...(st.holding ?? []).map((h) => h.id));
+          // a use step is done at its place; one with no place is done within a ring of standing stones
+          if ('act' in st.goal && st.goal.act === 'use') expect(st.goal.id).toBe(st.where?.site ?? 'ring');
+        }
+        expect(factPlaces.every(Boolean), 'every place fact is a place or a station').toBe(true);
+        for (const p of asked) expect(factPlaces, `${p} is asked for but is no fact`).toContain(p);
+        for (const p of factPlaces) expect(asked.has(p!) || venues.has(p!), `the fact ${p} is never used`).toBe(true);
         expect(usedParts).toEqual(facts.filter((f) => f.kind === 'part').map((f) => f.v));
         expect(usedItems.sort()).toEqual(facts.filter((f) => f.kind === 'item').map((f) => matIdByName(f.v)).sort());
-        expect('act' in st.goal && st.goal.act === 'use' && st.goal.id).toBe(st.where?.site);
       });
 
-      it('lets the player\'s marker show only the zone', () => {
+      it('lets the player\'s marker show only the zone (or nothing, below ground)', () => {
         if (hooked(d)) return;
-        expect(factStep(d).mark).toBe('zone');
+        expect(['zone', 'none']).toContain(factStep(d).mark);
       });
     });
   }
 });
 
 describe('steps waiting on something not built yet (skipped on purpose)', () => {
-  for (const { d, i, st } of q9Pending) {
+  for (const { d, i, st } of pendingSteps) {
     it.skip(`${d.id} step ${i + 1} waits for ${st.hook!.join(' + ')}: "${st.text}"`, () => {});
   }
   it('flags exactly the steps that cannot be done yet', () => {
@@ -305,21 +317,28 @@ describe('steps waiting on something not built yet (skipped on purpose)', () => 
     for (const d of QUESTS) {
       d.steps.forEach((st: StepDef, i) => {
         if (!isLive(st.goal)) wrong.push(`${d.id} step ${i + 1}: an act with no hook`);
-        // Q4: the Sunk Chest; once it is a real thing in the realm, the flag must go
-        const ids = leaves(st.goal).flatMap((c) => ('act' in c && c.id ? [c.id] : []));
-        if (st.hook?.includes('q4') && ids.every((id) => !!PLACE[id] || idKnown('search', id))) wrong.push(`${d.id} step ${i + 1}: flagged but already works`);
+        // once what it waits for is a real thing in the realm, the flag must go
+        const acts = leaves(st.goal).flatMap((c) => ('act' in c && c.id ? [c] : []));
+        if (st.hook?.length && acts.length && acts.every((c) => 'act' in c && idKnown(c.act, c.id!))) wrong.push(`${d.id} step ${i + 1}: flagged but already works`);
       });
     }
     expect(wrong).toEqual([]);
   });
-  it('only the Q9 part 2 steps wait (the loose flagstone, the ring hook); Q4 landed, and a search for a hidden thing asks for it by its host place', () => {
-    expect(pendingSteps.filter((x) => x.st.hook!.includes('q4'))).toEqual([]);
-    expect(q9Pending.map((x) => `${x.d.id}:${x.i + 1}:${x.st.hook!.join('+')}`)).toEqual(['q_ring_company:2:q9ring', 'q_sleepers_count:2:q9prop']);
+  it('none waits now (Q4 and Q9 part 2 landed); a search for a hidden thing asks for it by its host place, or below ground after the step down to its floor', () => {
+    expect(pendingSteps.map((x) => `${x.d.id}:${x.i + 1}`)).toEqual([]);
     for (const d of QUESTS)
-      for (const st of d.steps)
+      for (const [i, st] of d.steps.entries())
         for (const c of leaves(st.goal)) {
           if (!('act' in c) || c.act !== 'search' || !c.id || !HIDDEN_DEF[c.id]) continue;
-          const host = HIDDEN_DEF[c.id].host;
+          const depth = HIDDEN_DEF[c.id].depth;
+          if (depth !== undefined) {
+            // on a Hollow Stair floor: an earlier step takes the player that deep, and the step names the floor
+            expect(d.steps.slice(0, i).some((s) => leaves(s.goal).some((l) => 'depth' in l && l.depth === depth)), `${d.id}: down to ${depth} first`).toBe(true);
+            expect(st.where, `${d.id} ${c.id}`).toBeUndefined();
+            expect(norm(st.text)).toContain('floor');
+            continue;
+          }
+          const host = HIDDEN_DEF[c.id].host!;
           // the step stands the player by the host, and its words name the host as the map shows it
           expect(st.where?.site, `${d.id} ${c.id}`).toBe(host);
           expect(norm(st.text).includes(bare(PLACE[host].name)), `${d.id}: "${st.text}" names ${PLACE[host].name}`).toBe(true);

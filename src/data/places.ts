@@ -556,8 +556,13 @@ export interface HiddenDef {
   id: string;
   /** What it is called once it shows (the hover, the Questbook's words). */
   name: string;
-  /** The place whose piece it lies by (a PLACES id). */
-  host: string;
+  /** The place whose piece it lies by (a PLACES id); absent for one below ground (`depth`). */
+  host?: string;
+  /**
+   * Quests Q9: the Hollow Stair floor it lies on instead (DELVE_HIDDEN). Every run's floor of that depth has it, placed
+   * after the floor is built and with no rng (game/dungeon.ts delveHiddenSpot): the floors are as without it.
+   */
+  depth?: number;
   /** The hover by day (`dark`, while it keeps out of sight) and once it shows (`shown`): [title, line]. */
   dark: [string, string];
   shown: [string, string];
@@ -567,7 +572,7 @@ export interface HiddenDef {
   opened: string;
 }
 
-export const HIDDEN: HiddenDef[] = [
+export const HIDDEN: (HiddenDef & { host: string })[] = [
   {
     id: 'mf_sunkchest',
     name: 'The Sunk Chest',
@@ -579,7 +584,22 @@ export const HIDDEN: HiddenDef[] = [
       "You haul the chest up out of the mud by its rope handle. The lid gives with a sigh of black water. Inside, wrapped in oilcloth, lies a square iron nail as long as your hand, the old palisade's brand struck into its head.",
   },
 ];
-export const HIDDEN_DEF: Record<string, HiddenDef> = Object.fromEntries(HIDDEN.map((h) => [h.id, h]));
+/**
+ * Quests Q9: hidden things below ground, on a Hollow Stair floor of their depth (R5's loose flagstone, quest "The
+ * Sleeper's Count"). Not in HIDDEN: the solo world and the realm chunks never place them.
+ */
+export const DELVE_HIDDEN: (HiddenDef & { depth: number })[] = [
+  {
+    id: 'dg_flagstone',
+    name: 'The Loose Flagstone',
+    depth: 12,
+    dark: ['A loose flagstone', 'It rocks underfoot. Click to lift it'],
+    shown: ['A loose flagstone', 'It rocks underfoot. Click to lift it'],
+    opened:
+      "You work your fingers under the flagstone and heave. Beneath it, wrapped in a strip of sledge canvas, lies a plain iron ring. Someone has scratched knots into it: four on one side, three on the other.",
+  },
+];
+export const HIDDEN_DEF: Record<string, HiddenDef> = Object.fromEntries([...HIDDEN, ...DELVE_HIDDEN].map((h) => [h.id, h]));
 
 /** Where a hidden thing lies by its host's piece, in order: the first open tile is its spot (at the foot, then aside). */
 export const HIDDEN_AT: readonly (readonly [number, number])[] = [

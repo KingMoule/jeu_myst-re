@@ -63,7 +63,7 @@ describe('Q4: the Sunk Chest in the solo world', () => {
     expect(HIDDEN.map((h) => h.id)).toEqual([ID]);
     const def = HIDDEN_DEF[ID];
     expect(def.host).toBe('mf_lantern');
-    expect(PLACE[def.host]).toBeTruthy();
+    expect(PLACE[def.host!]).toBeTruthy();
     expect(PLACE[ID]).toBeUndefined();
     expect(PLACES.some((p) => p.id === ID)).toBe(false);
     expect(def.parts).toEqual(QUEST[C1].steps[5].when!.part);

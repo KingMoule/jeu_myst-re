@@ -1,12 +1,14 @@
 // Q9 part 1: chapter 2's data and words (docs/design/quests.md §3): the rites, the week's riddle templates, the quest chat
 // lines, the quest-only uniques, and R3 played headless. The clue lint for the six quests is tests/questtext.test.ts.
+// Q9 part 2: R4 (the stone rings at Night) and R5 (the Sleeper's tally, the loose flagstone on Hollow Stair depth 12)
+// played headless to the claim, and where the flagstone lies on floor 12.
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
 import { RNG } from '../src/core/rng';
 import { xpForLevel } from '../src/data/skills';
 import { MAT } from '../src/data/items';
-import { PLACE } from '../src/data/places';
+import { DELVE_HIDDEN, HIDDEN_DEF, PLACE, SLEEPER_TALLY } from '../src/data/places';
 import { SEASONS } from '../src/data/seasons';
 import { UNIQUE, UNIQUES } from '../src/data/uniques';
 import { KEEPSAKE } from '../src/data/homestead';
@@ -20,6 +22,13 @@ import { chaseOf } from '../src/game/questrewards';
 import { makeItem } from '../src/game/loot';
 import { addMat } from '../src/game/inventory';
 import { GOAL_ORDER } from '../src/game/goals';
+import { TALISMANS } from '../src/data/talismans';
+import { BOONS } from '../src/data/items';
+import { makeTalisman } from '../src/game/talismanry';
+import { MOON_BOON, RING_BARE, RING_VIGIL_MUL, isFullMoonNight, moonTick } from '../src/game/ruins';
+import { hiddenAt, hiddenSites, searchHidden, usePlace } from '../src/game/places';
+import { bfs, enterDelve, generateFloor, leaveDelve } from '../src/game/dungeon';
+import { QUEST } from '../src/data/quests';
 
 const BAD = /[\u{1F000}-\u{1FAFF}\u{2190}-\u{2BFF}\u{FE0F}\u{200D}]|\u2014|\u2013/u;
 const norm = (s: string) => s.replace(/[\u2018\u2019]/g, "'").toLowerCase();
@@ -206,5 +215,164 @@ describe('Q9 R3 "The Threefold Edge" played headless', () => {
     tickQuests(g);
     expect(claim(g, 'q_threefold')).toBe(true);
     expect(questStatus(g, 'q_threefold')).toBe('done');
+  });
+});
+
+const T9 = 1_800_000_000_000;
+const partAt = (part: DayPart, day = 0) => T9 - (T9 % DAY_CYCLE_MS) + DAY_CYCLE_MS * (day + { Dawn: 0.02, Day: 0.3, Dusk: 0.6, Night: 0.8 }[part]);
+
+/** A character past every guided goal at combat level `lvl`, with quest `id` taken. */
+function taken(id: string, lvl: number, seed = 4242): Game {
+  const g = new Game(newGame('Q9', seed), seed);
+  g.p.goalsDone = GOAL_ORDER.map((x) => x.id);
+  g.p.xp.combat = xpForLevel(lvl);
+  expect(questStatus(g, id)).toBe('available');
+  expect(accept(g, id)).toBe(true);
+  return g;
+}
+
+describe('Q9 R4 "Company for the Stones" played headless', () => {
+  const R4 = 'q_ring_company';
+  /** Stand in the first stone ring at `ms` (the moon's tick, forced past its throttle). */
+  const standIn = (g: Game, ms: number, ring = g.world.rings[0]) => {
+    g.wallClock = () => ms;
+    g.p.x = ring.x + 0.5;
+    g.p.y = ring.y + 1.5;
+    moonTick(g, ms, true);
+  };
+
+  it('a carved talisman, then a stone ring at Night: by day the near miss, bare-necked the stones say so, then the claim', () => {
+    const g = taken(R4, 30);
+    const heard: string[] = [];
+    g.on('toast', (t: string) => heard.push(t));
+    expect(g.world.rings.length).toBeGreaterThan(0);
+    // not on the step yet: a ring says nothing
+    standIn(g, partAt('Night'));
+    expect(heard).toEqual([]);
+    g.act('carve', 'ring', 1);
+    expect(g.p.quests!.a[R4].s).toBe(1);
+    // no talisman worn: the stones want one
+    const day = partAt('Day', 1);
+    standIn(g, day);
+    expect(heard.pop()).toBe(RING_BARE);
+    // worn, by day: the step's own near miss, and only once while nothing changes
+    g.p.equip.ring = makeTalisman(new RNG(3), TALISMANS[0], 30, 1);
+    standIn(g, day);
+    expect(heard.pop()).toBe(QUEST[R4].steps[1].miss!.time);
+    standIn(g, day + 1000);
+    expect(heard).toEqual([]);
+    // away from every ring at Night: nothing
+    g.p.x = g.world.rings[0].x + 12;
+    g.wallClock = () => partAt('Night', 1);
+    moonTick(g, partAt('Night', 1), true);
+    expect(questStatus(g, R4)).toBe('active');
+    // night falls while standing in the ring: the stones have company
+    standIn(g, day);
+    standIn(g, partAt('Night', 1));
+    expect(questStatus(g, R4)).toBe('ready');
+    tickQuests(g);
+    expect(claim(g, R4)).toBe(true);
+    expect(questStatus(g, R4)).toBe('done');
+    // done: the rings say nothing more
+    heard.length = 0;
+    standIn(g, partAt('Night', 2));
+    expect(heard.filter((t) => t === RING_BARE)).toEqual([]);
+  });
+
+  it('under a full moon the Moonlit Vigil comes twice as long', () => {
+    let full = -1;
+    for (let d = 0; d < 12 && full < 0; d++) if (isFullMoonNight(partAt('Night', d))) full = d;
+    expect(full).toBeGreaterThanOrEqual(0);
+    const g = taken(R4, 30);
+    g.act('carve', 'ring', 1);
+    g.p.equip.amulet = makeTalisman(new RNG(4), TALISMANS[0], 30, 1);
+    standIn(g, partAt('Night', full));
+    expect(questStatus(g, R4)).toBe('ready');
+    const vigil = g.p.tonics!.find((t) => t.id === MOON_BOON)!;
+    expect(vigil.until).toBe(g.now + BOONS[MOON_BOON].buff.dur * RING_VIGIL_MUL);
+    // on any other night: no vigil from the quest
+    const g2 = taken(R4, 30);
+    g2.act('carve', 'ring', 1);
+    g2.p.equip.amulet = makeTalisman(new RNG(4), TALISMANS[0], 30, 1);
+    standIn(g2, partAt('Night', full + 1));
+    expect(questStatus(g2, R4)).toBe('ready');
+    expect((g2.p.tonics ?? []).some((t) => t.id === MOON_BOON)).toBe(false);
+  });
+});
+
+describe('Q9 R5 "The Sleeper\'s Count": the loose flagstone on Hollow Stair depth 12', () => {
+  const R5 = 'q_sleepers_count';
+  const FLAG = 'dg_flagstone';
+
+  it('is a hidden thing of depth 12 with no host place, and lies on every floor 12 in a quiet, reachable corner', () => {
+    expect(DELVE_HIDDEN.map((h) => h.id)).toEqual([FLAG]);
+    expect(HIDDEN_DEF[FLAG].depth).toBe(12);
+    expect(HIDDEN_DEF[FLAG].host).toBeUndefined();
+    expect(PLACE[FLAG]).toBeUndefined();
+    for (let k = 0; k < 40; k++) {
+      const seed = (k * 2654435761) >>> 0;
+      const f = generateFloor(12, seed);
+      expect(f.world.hidden.map((h) => h.id), `seed ${seed}`).toEqual([FLAG]);
+      const h = f.world.hidden[0];
+      expect(f.world.walkable(h.x, h.y)).toBe(true);
+      expect(bfs(f.world, f.start[0], f.start[1])[f.world.idx(h.x, h.y)]).toBeGreaterThan(0);
+      for (const p of [f.start, f.stairs, f.chest]) expect(Math.max(Math.abs(p[0] - h.x), Math.abs(p[1] - h.y))).toBeGreaterThan(1);
+      // the same floor again: the same spot; a sigil's floor 12 too
+      expect(generateFloor(12, seed).world.hidden).toEqual(f.world.hidden);
+      expect(generateFloor(12, seed, 'sigil_gloam').world.hidden).toEqual(f.world.hidden);
+      for (const d of [11, 13]) expect(generateFloor(d, seed).world.hidden).toEqual([]);
+    }
+  });
+
+  it('the pages give up his count while it runs; floor 12 shows the flagstone only on its step; lifting it finishes the quest', () => {
+    const g = taken(R5, 50);
+    const chat: string[] = [];
+    g.on('chat', (m: { text: string }) => chat.push(m.text));
+    // a weighted page, read or not, gives up the tally while the quest runs
+    const page = (g.world.places ?? []).find((p) => p.id === 'ww_page_a')!;
+    g.p.x = page.x + 0.5;
+    g.p.y = page.y + 0.5;
+    usePlace(g, page);
+    usePlace(g, page);
+    expect(chat.filter((t) => t.includes(SLEEPER_TALLY[0])).length).toBe(2);
+    expect(chat.filter((t) => t === SLEEPER_TALLY[1]).length).toBe(2);
+    // step 1 not done: floor 12 hides it
+    const seed = 777;
+    enterDelve(g, 12, seed);
+    expect(g.world.hidden!.length).toBe(1);
+    expect(hiddenSites(g)).toEqual([]);
+    leaveDelve(g);
+    // down to 12 (the deepest floor counts), then the floor shows it, and only there
+    g.p.deepest = 12;
+    tickQuests(g);
+    expect(g.p.quests!.a[R5].s).toBe(1);
+    enterDelve(g, 11, seed);
+    expect(hiddenSites(g)).toEqual([]);
+    leaveDelve(g);
+    expect(hiddenSites(g)).toEqual([]);
+    enterDelve(g, 12, seed);
+    const [h] = hiddenSites(g);
+    expect(h?.id).toBe(FLAG);
+    expect(hiddenAt(g, h.x, h.y)).toBe(h);
+    expect(g.walkTo(h.x, h.y)).toBe(true);
+    g.p.x = h.x + 4.5;
+    g.p.y = h.y + 0.5;
+    expect(searchHidden(g, h)).toBe('far');
+    g.p.x = h.x + 0.5;
+    expect(searchHidden(g, h)).toBe('opened');
+    expect(chat).toContain(HIDDEN_DEF[FLAG].opened);
+    expect(questStatus(g, R5)).toBe('ready');
+    expect(hiddenSites(g)).toEqual([]);
+    leaveDelve(g);
+    tickQuests(g);
+    expect(claim(g, R5)).toBe(true);
+    expect(questStatus(g, R5)).toBe('done');
+    // done: the pages are only stones again
+    const toasts: string[] = [];
+    g.on('toast', (t: string) => toasts.push(t));
+    g.p.x = page.x + 0.5;
+    g.p.y = page.y + 0.5;
+    usePlace(g, page);
+    expect(toasts).toContain('Only the stone is left. You have read this page.');
   });
 });

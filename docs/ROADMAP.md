@@ -48,7 +48,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
       (Cobaltbough staff, Fenn's Tally ring), 4 keepsakes, R3's chase by weapon family. Steps flagged for part 2:
       R4 step 2 `q9ring` (a hook for standing in an old stone ring after dark) and R5 step 2 `q9prop` (the loose
       flagstone on Stair depth 12, hidden id `dg_flagstone`; the pages' tally text is `SLEEPER_TALLY` in data/places.ts).
-    - [ ] Q9 part 2 (world-builder): the flagstone prop, the ring hook, the tally pages; then remove the two flags.
+    - [x] Q9 part 2 (world-builder) — vNEXT: R4's ring hook (`use ring` within any stone ring at Night, a talisman
+      worn; a full moon gives the Moonlit Vigil twice as long), R5's loose flagstone (`dg_flagstone`, DELVE_HIDDEN, on
+      every Hollow Stair floor 12, no rng) and the Sleeper's tally on his pages while R5 runs. No step is flagged now.
   - [ ] Q10 (phase 2) QA (qa-tester).
 - [x] v0.159.1 — HOTFIX (owner lost progress, 2026-12-16): saves had stopped. A realm ~2 days old makes a ~2.6 M-char
   save; the save + its backup, stored raw (2 bytes a char in Chrome once any emoji or dash is in the state), passed
