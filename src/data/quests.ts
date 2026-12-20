@@ -20,8 +20,10 @@ export type ActKind =
  * - gather: the material got (a node's yield, a snare's catch). craft / cook / brew / carve: the material or gear base
  *   made (n = how many; carve: a talisman from the Trophy Lodge, extra 'recarve' for a re-carve).
  * - eat (food) / quaff (a draught or a tonic): the material. plant: the seed; harvest: the crop's material (n = how many).
- * - use: the place id or the station id ('roadcamp': resting or trading at a lit road camp's fire with campers by it).
- * - search: 'ruin' (old-realm ruins; extra the site's key) or a hidden thing's id (Q4: the Sunk Chest).
+ * - use: the place id or the station id ('roadcamp': resting or trading at a lit road camp's fire with campers by it;
+ *   'ring': standing within a ring of standing stones wearing a talisman, only while a step asks for it: ruins.ts).
+ * - search: 'ruin' (old-realm ruins; extra the site's key) or a hidden thing's id (Q4: the Sunk Chest; Q9: the loose
+ *   flagstone on its Hollow Stair floor).
  * - lay: the block laid on a work (n = blocks; extra the work id). delve: the floor's biome def id (each floor of the
  *   Hollow Stair entered; extra the depth). enchant: the operation ('temper', 'reforge', 'inscribe', 'ascend'; extra
  *   the dearest mote spent). caravan: where it went ('far', 'stockade', 'scorchwell'), only for a trip brought home.
@@ -88,10 +90,11 @@ export interface StepDef {
   miss?: { time?: string; place?: string; items?: string; some?: string };
   mark?: GoalTargetSpec | 'zone' | 'none';
   /**
-   * A step whose goal needs something not built yet: 'q4' (the Sunk Chest). The text lint skips only these, and says
-   * so. Remove the flag when it lands. (Q1b's acts and roles are live: no step waits on them.)
+   * A step whose goal needs something not built yet: a code word for the ticket that builds it (Q4's Sunk Chest and Q9's
+   * flagstone and stone rings have landed: none is flagged today). The text lint skips only these, and says so. Remove
+   * the flag when it lands.
    */
-  hook?: 'q4'[];
+  hook?: string[];
   /** A role step (§3b): an adventurer plays a part, always with a stand-in (RoleDef). */
   role?: RoleDef;
 }
@@ -135,6 +138,7 @@ export interface StandIn {
 }
 export const STAND_INS: Record<string, StandIn> = {
   factor: { name: 'the factor', station: 'market', site: 'outpost' },
+  cook: { name: 'the cook', station: 'hearth' },
 };
 /** A role holder away this long (world seconds: offline, or in a rift) gives the role up to another. */
 export const ROLE_AWAY = 600;
@@ -172,6 +176,8 @@ export interface ChestSpec {
   chase?: string;
   /** Base odds of the chase item (0.03 = 3%). */
   odds?: number;
+  /** The chase item by the worn weapon's base ('bow', 'staff'...): the family's own unique; `chase` is the default. */
+  chaseBy?: Record<string, string>;
 }
 
 export interface Reward {
@@ -229,6 +235,8 @@ export const QUEST_WELCOME = 'The guided goals carry on in the goal bar. Quests 
  *   q_red_hour        R1  riddle (Greenwood)
  *   q_drowned_asks    R2  riddle (Mirefen)
  *   q_palisade        C1  chain (Mirefen, Sallowmere Stockade)
+ * Chapter 2 (Q9): q_threefold R3, q_ring_company R4, q_sleepers_count R5, q_masons_debt C5, q_kiln_letters C2,
+ * q_borrowed_beat C3. The rites and the riddle templates are data/questrites.ts.
  * The fairness lint is tests/questtext.test.ts: read its rules before you write a clue.
  */
 export const QUESTS: QuestDef[] = [
@@ -402,6 +410,270 @@ export const QUESTS: QuestDef[] = [
     ],
     reward: { gold: 450, chest: { chase: 'u_bramblecoat', odds: 0.03 }, keepsake: 'ks_palisade_nail', title: 'Stakewright' },
     journal: 'New oak stakes stand in the silt, a hideout is cold, the cutters have their medicine, and the factor owes you a favour. The chest under the lantern held the first nail of the old palisade.',
+  },
+  // ---- Chapter 2 (Q9: part 1 the text and data; part 2 the loose flagstone and the stone rings' hook) ----
+  {
+    id: 'q_threefold',
+    kind: 'riddle',
+    title: 'The Threefold Edge',
+    giver: { place: 'ar_forge' },
+    found: 'Found at the Banked Forge',
+    zones: [3],
+    band: [30, 40],
+    needs: { goals: ['embers'] },
+    sites: ['ar_forge', 'forge'],
+    gloss: ['Reward chest: a chest with one piece of gear, rolled for your level.'],
+    clue: 'The embers shift and spell: "Copper for the heart, iron for the spine, cobalt for the edge. Quench all three where the fire has never gone out. Then finish what they began at a forge that belongs to the town."',
+    nudges: [
+      'Three bars, one of each metal, in the order of a body: heart, spine, edge. The cheapest is soft and red, the dearest is hard and blue.',
+      'One Copper Bar, one Iron Bar and one Cobalt Bar, carried to the Banked Forge. After that, forge a sword or an axe at a town Forge.',
+    ],
+    facts: [
+      { kind: 'item', v: 'Copper Bar', via: 'Copper for the heart' },
+      { kind: 'item', v: 'Iron Bar', via: 'iron for the spine' },
+      { kind: 'item', v: 'Cobalt Bar', via: 'cobalt for the edge' },
+    ],
+    steps: [
+      {
+        text: 'Answer the embers of the Banked Forge with three bars.',
+        sys: 'place',
+        goal: { act: 'use', id: 'ar_forge', n: 1 },
+        where: { site: 'ar_forge', r: 4 },
+        holding: [
+          { id: 'bar_copper', qty: 1 },
+          { id: 'bar_iron', qty: 1 },
+          { id: 'bar_cobalt', qty: 1 },
+        ],
+        take: true,
+        miss: {
+          items: 'The embers sink and wait. They asked for three metals, and you carry none of them.',
+          some: 'The coals take what you bring, then wait. They asked for three metals, one of each.',
+          place: 'The embers that speak are the ones at the Banked Forge. These only glow.',
+        },
+        mark: 'zone',
+      },
+      {
+        text: 'Forge a sword or an axe at a town Forge, cobalt for the edge.',
+        sys: 'forge',
+        goal: { any: [{ act: 'craft', id: 'sword', n: 1 }, { act: 'craft', id: 'axe', n: 1 }] },
+        mark: { station: 'forge' },
+      },
+    ],
+    reward: {
+      gold: 520,
+      chest: { slots: ['weapon'], chase: 'u_mournspike', chaseBy: { bow: 'u_whisperwillow', staff: 'u_cobaltbough' }, odds: 0.05 },
+      title: 'Threefold Smith',
+    },
+    journal: 'Three metals went into the old embers and came out as one edge. The Banked Forge has not gone cold since, and a town forge now holds a blade with its voice in it.',
+  },
+  {
+    id: 'q_ring_company',
+    kind: 'riddle',
+    title: 'Company for the Stones',
+    giver: { tale: true },
+    found: 'Found at a road camp fire, in a tale told there',
+    zones: [1, 2, 3],
+    band: [20, 40],
+    needs: { goals: ['talisman'] },
+    gloss: ['Reward chest: a chest with one piece of gear, rolled for your level.'],
+    clue: 'A camper\'s tale: "The old rings get lonely. When the moon is up, stand in one wearing something you carved yourself from a beast you hunted."',
+    nudges: [
+      'The old rings are circles of standing stones, out in the wilds. A talisman is carved from a beast\'s trophy. The moon is brightest on its fullest night.',
+      'Carve a talisman at the Trophy Lodge, wear it, and stand inside a stone ring at Night. A full moon doubles the Moonlit Vigil.',
+    ],
+    facts: [
+      { kind: 'place', v: 'Trophy Lodge', via: 'something you carved yourself' },
+      { kind: 'part', v: 'Night', via: 'When the moon is up' },
+    ],
+    steps: [
+      {
+        text: 'Carve a talisman at the Trophy Lodge from a beast you hunted.',
+        sys: 'talismans',
+        goal: { act: 'carve', n: 1 },
+        mark: { station: 'lodge' },
+      },
+      {
+        text: 'Wear it and stand inside an old stone ring after dark.',
+        sys: 'place',
+        goal: { act: 'use', id: 'ring', n: 1 },
+        when: { part: ['Night'] },
+        miss: {
+          time: 'The stones stand grey and ordinary. They keep their company for the dark.',
+          place: 'No ring here. The old stones stand in circles, out in the wilds.',
+        },
+        mark: 'zone',
+      },
+    ],
+    reward: { gold: 380, chest: {}, keepsake: 'ks_ring_pebble', title: 'Ringkeeper' },
+    journal: 'You stood among the old stones with a carved charm at your throat and the moon overhead. Something in the ring settled, and the stones felt less alone.',
+  },
+  {
+    id: 'q_sleepers_count',
+    kind: 'riddle',
+    title: "The Sleeper's Count",
+    giver: { place: 'ww_sleeper' },
+    found: 'Found at the Sleeper in the Snow',
+    zones: [4],
+    band: [44, 56],
+    needs: { goals: ['stair'] },
+    sites: ['ww_sleeper', 'ww_page_a'],
+    gloss: ['Reward chest: a chest with one piece of gear, rolled for your level.'],
+    clue: 'In his coat, a letter: "I hid my brother\'s ring beneath the town, down the old stair. Count the floors so: the days I walked, times the dogs that came home."',
+    nudges: [
+      'The weighted pages around him count his days on the walk, and the dogs that came home. Multiply the two numbers: that is how far down to go.',
+      'Four days, three dogs: floor 12 of the Hollow Stair. A loose flagstone lies on that floor, and the ring is under it.',
+    ],
+    facts: [
+      { kind: 'place', v: 'A Weighted Page', via: 'the days I walked' },
+      { kind: 'place', v: 'Hollow Stair', via: 'down the old stair' },
+    ],
+    steps: [
+      {
+        text: 'Go down the Hollow Stair as many floors as his count.',
+        sys: 'dungeon',
+        goal: { depth: 12 },
+        mark: 'none',
+      },
+      {
+        text: 'Search that floor for the loose flagstone.',
+        sys: 'dungeon',
+        goal: { act: 'search', id: 'dg_flagstone', n: 1 },
+        miss: { place: 'Only sound stone here. The ring lies on the floor of his count, under a flagstone that moves.' },
+        mark: 'none',
+      },
+    ],
+    reward: { gold: 900, chest: { slots: ['ring'], chase: 'u_fenn_tally', odds: 0.1 }, title: 'Tally Keeper' },
+    journal: "Four days, three dogs, twelve floors. Under a loose flagstone lay a brother's ring, and the Sleeper's count came out true. The snow lies lighter on him now.",
+  },
+  {
+    id: 'q_masons_debt',
+    kind: 'chain',
+    title: "The Mason's Debt",
+    giver: { station: 'yard' },
+    found: "Found at the Mason's Yard",
+    zones: [0, 2],
+    band: [16, 30],
+    needs: { goals: ['firstcourse'] },
+    sites: ['yard', 'market'],
+    gloss: [
+      'Elite: a named monster with a special trait, tougher than its kin.',
+      'Reward chest: a chest with one piece of gear, rolled for your level.',
+    ],
+    clue: 'The mason owes the stockade a debt in dressed slate. Cut it in the fen, dress it, sell a few, put a keen edge on something tough, and lay the rest. Then read the Waystone at dusk.',
+    steps: [
+      { text: 'Cut 10 Fenslate at a Fenslate Crag in the Mirefen.', sys: 'crag', goal: { act: 'gather', id: 'st_fenslate', n: 10 }, mark: { node: 'crag_slate' } },
+      { text: "Dress 6 Slate Blocks at the Mason's Yard.", sys: 'yard', goal: { act: 'craft', id: 'blk_slate', n: 6 }, mark: { station: 'yard' } },
+      { text: 'Sell 2 Slate Blocks on the Trading Post.', sys: 'market', goal: { act: 'sell', id: 'blk_slate', n: 2, extra: 'book' }, mark: { station: 'market' } },
+      { text: "Fell an elite, ideally with a Slate Hone's edge on your blade.", sys: 'hones', goal: { act: 'kill', n: 1, extra: 'elite' }, mark: 'none' },
+      { text: 'Lay 4 Slate Blocks on the Fen Footing at Sallowmere.', sys: 'works', goal: { act: 'lay', id: 'blk_slate', n: 4 }, mark: 'zone' },
+      {
+        text: "At Dusk, read the plaque on the Brindle Waystone by the Mason's Yard.",
+        sys: 'place',
+        goal: { act: 'use', id: 'yard', n: 1 },
+        when: { part: ['Dusk'] },
+        where: { site: 'yard', r: 6 },
+        miss: {
+          time: 'The plaque is a grey smear in the daylight. Its cut letters show when the sky goes red.',
+          place: "The Waystone's plaque is on the town road, by the Mason's Yard.",
+        },
+        mark: { station: 'yard' },
+      },
+    ],
+    reward: { gold: 380, xp: [{ skill: 'stonewright', n: 600 }], chest: {}, keepsake: 'ks_mason_chisel', title: 'Slatehand' },
+    journal: "The slate is cut, dressed, sold and laid, and the Waystone gave up its plaque at dusk: a mason's tally, with your name cut under the last line.",
+  },
+  {
+    id: 'q_kiln_letters',
+    kind: 'chain',
+    title: 'Letters for the Kiln',
+    giver: { factor: 'scorchwell' },
+    found: "Found at the Factor's Counter, Scorchwell Redoubt",
+    zones: [3],
+    band: [30, 42],
+    needs: { goals: ['beacon', 'caravan'] },
+    sites: ['scorch_factor', 'ar_beacon'],
+    gloss: [
+      'Camp: a monster hideout. Beat its camp leader to clear it.',
+      'Reward chest: a chest with one piece of gear, rolled for your level.',
+    ],
+    clue: "The factor at Scorchwell wants the kiln's letters answered: pepper for the tonic, a caravan walked home, a warlord's den cleared, and the Old Beacon tended at dusk with the tonics in hand.",
+    steps: [
+      { text: 'Harvest 4 Cinderpepper from a Tilled Field.', sys: 'field', goal: { act: 'harvest', id: 'crop_cinderpepper', n: 4 }, mark: { station: 'field' } },
+      {
+        text: 'Brew 2 Pepperfire Tonics at the Alembic, or buy them on the Trading Post.',
+        sys: 'alembic',
+        goal: { any: [{ act: 'brew', id: 'pot_pepperfire', n: 2 }, { act: 'buy', id: 'pot_pepperfire', n: 2, extra: 'book' }] },
+        mark: { station: 'alembic' },
+      },
+      { text: 'Guard a trade caravan on its way and bring it home.', sys: 'caravans', goal: { act: 'caravan', n: 1 }, mark: 'none' },
+      { text: 'Defeat the Ash Warlord of a Cinder Den in the Ashen Reach.', sys: 'camp', goal: { act: 'camp', id: campActId(3), n: 1 }, mark: 'zone' },
+      {
+        text: 'At Dusk, tend the Old Beacon with 2 Pepperfire Tonics in your pack.',
+        sys: 'place',
+        goal: { act: 'use', id: 'ar_beacon', n: 1 },
+        when: { part: ['Dusk'] },
+        where: { site: 'ar_beacon', r: 4 },
+        holding: [{ id: 'pot_pepperfire', qty: 2 }],
+        take: true,
+        miss: {
+          time: 'The beacon sits cold and grey. It wants the red light of dusk.',
+          items: 'The beacon wants an offering of heat: two Pepperfire Tonics, in your pack.',
+          place: 'The Old Beacon stands on its own ridge in the Ashen Reach. Tend it there.',
+        },
+        mark: { spot: 'ar_beacon' },
+      },
+    ],
+    reward: { gold: 620, xp: [{ skill: 'alchemy', n: 800 }], chest: { chase: 'u_tallow_crown', odds: 0.05 }, keepsake: 'ks_kiln_letter', title: 'Kilnrunner' },
+    journal: 'The peppers are brewed, the caravan is home, the warlord is quiet, and the beacon burned warm at dusk. Scorchwell has its letters answered, sealed with soot.',
+  },
+  {
+    id: 'q_borrowed_beat',
+    kind: 'chain',
+    title: 'A Borrowed Heartbeat',
+    giver: { station: 'alembic' },
+    found: 'Found at the Alembic in Brindlehollow',
+    zones: [0, 4],
+    band: [46, 62],
+    needs: { goals: ['heartbrew'] },
+    sites: ['alembic', 'ww_harp'],
+    gloss: ['Reward chest: a chest with one piece of gear, rolled for your level.'],
+    clue: 'A note under the Alembic\'s rack: "A heart can be lent. Bring down something huge, brew the cordial, put it in kind hands, dive deep, strengthen what you wear, and listen at the harp when the day is new."',
+    steps: [
+      { text: 'Help bring down a colossus.', sys: 'worldboss', goal: { act: 'boss', n: 1 }, mark: 'none' },
+      {
+        text: 'Get a Heartbeat Cordial: brew one at the Alembic, or buy one.',
+        sys: 'alembic',
+        goal: { any: [{ act: 'brew', id: 'pot_heartbrew', n: 1 }, { act: 'buy', id: 'pot_heartbrew', n: 1, extra: 'book' }] },
+        mark: { station: 'alembic' },
+      },
+      {
+        text: 'Give a Heartbeat Cordial to the cook at the Hearth, for a friend laid up there.',
+        sys: 'adventurers',
+        goal: { act: 'give', id: 'pot_heartbrew', n: 1, extra: 'cook' },
+        mark: { station: 'hearth' },
+      },
+      { text: 'Go down the Hollow Stair to depth 15.', sys: 'dungeon', goal: { depth: 15 }, mark: 'none' },
+      {
+        text: 'Strengthen a piece of gear with Radiant Motes at the Runestone Circle.',
+        sys: 'enchanting',
+        goal: { act: 'enchant', n: 1, extra: 'mote_radiant' },
+        mark: { station: 'runestone' },
+      },
+      {
+        text: 'Listen at the Windharp at Dawn. It plays kinder with company.',
+        sys: 'place',
+        goal: { act: 'use', id: 'ww_harp', n: 1 },
+        when: { part: ['Dawn'] },
+        where: { site: 'ww_harp', r: 4 },
+        miss: {
+          time: 'The strings hang slack and silent. The harp wakes when the day is new.',
+          place: 'The Windharp stands on its bare ridge in the Whitewold. Listen there.',
+        },
+        mark: { spot: 'ww_harp' },
+      },
+    ],
+    reward: { gold: 1100, xp: [{ skill: 'alchemy', n: 1500 }], chest: { chase: 'u_pale_sliver', odds: 0.1 }, keepsake: 'ks_cordial_vial', title: 'Kindly Hand' },
+    journal: 'A heart was lent, a stair was walked, and the harp played something gentle at first light. Somewhere in town, a friend is back on their feet and does not know whom to thank.',
   },
 ];
 

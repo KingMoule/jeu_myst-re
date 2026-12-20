@@ -82,7 +82,7 @@ export function rewardBits(r: Reward, pity = 0): string[] {
   const chest = chestSpec(r.chest);
   if (chest) {
     const odds = chaseOdds(chest, pity);
-    out.push(chest.small ? 'a small reward chest' : odds ? `a reward chest (${Math.round(odds * 100)}% chance of ${UNIQUE[chest.chase!].name})` : 'a reward chest');
+    out.push(chest.small ? 'a small reward chest' : odds ? `a reward chest (${Math.round(odds * 100)}% chance of ${chest.chaseBy ? 'a unique for your weapon' : UNIQUE[chest.chase!].name})` : 'a reward chest');
   }
   if (r.keepsake) out.push(`the keepsake ${KEEPSAKE[r.keepsake]?.name ?? r.keepsake}`);
   if (r.title) out.push(`the title ${r.title}`);

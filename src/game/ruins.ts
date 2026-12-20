@@ -2,7 +2,8 @@ import { MAT } from '../data/items';
 import { BOONS } from '../data/items';
 import { RNG } from '../core/rng';
 import { dist, fmtGold } from '../core/util';
-import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
+import { DAY_CYCLE_MS, dayPhase, timeOfDay } from '../render/daylight';
+import { stepSeeks } from './places';
 import type { Game } from './game';
 import type { GameState } from './state';
 import type { LandmarkSite } from './world';
@@ -206,13 +207,19 @@ export function ringAt(g: Game, x: number, y: number): LandmarkSite | undefined 
 /** Per game (two games in one page must not share these): the last check time and the last moon announced. */
 const moonSeen = new WeakMap<Game, { check: number; announced: number }>();
 
-/** Per-frame (throttled): the full moon's announcement and the boon for standing within a ring. */
+/** Per-frame (throttled): the full moon's announcement and the boon for standing within a ring, then the rings' quest step. */
 export function moonTick(g: Game, nowMs = Date.now(), force = false): boolean {
   if (g.delve) return false;
   let seen = moonSeen.get(g);
   if (!seen) moonSeen.set(g, (seen = { check: -1, announced: -1 }));
   if (!force && Math.abs(g.now - seen.check) < 1) return false;
   seen.check = g.now;
+  const boon = moonBoonTick(g, nowMs, seen);
+  ringQuestTick(g, nowMs);
+  return boon;
+}
+
+function moonBoonTick(g: Game, nowMs: number, seen: { announced: number }): boolean {
   if (!isFullMoonNight(nowMs)) return false;
   const idx = moonIndex(nowMs);
   if (seen.announced !== idx) {
@@ -234,4 +241,57 @@ export function moonTick(g: Game, nowMs = Date.now(), force = false): boolean {
   g.emit('sfx', 'levelup');
   g.emit('equip');
   return true;
+}
+
+// ------------------------------------------------------------------ Quests Q9: company for the stones (R4)
+
+/** R4 `q_ring_company` step 2 asks for `use` on this id: standing within any stone ring at Night, a talisman worn. */
+export const RING_ACT = 'ring';
+/** Said (once per visit) to a player on that step who stands in a ring wearing no talisman. */
+export const RING_BARE = 'The stones keep their own counsel. They want to see something you carved yourself, worn where they can see it.';
+/** The Moonlit Vigil's length when the ring's step is done under a full moon (the camp tale's promise). */
+export const RING_VIGIL_MUL = 2;
+
+/** Per game (runtime): the last ring visit seen (ring, day part, talisman): the act fires once for each. */
+const ringSeen = new WeakMap<Game, string>();
+
+/** Is the player wearing a talisman (a ring or amulet carved at the Trophy Lodge: it carries its trophy's virtue)? */
+export const wearsTalisman = (g: Game): boolean => Object.values(g.p.equip).some((it) => !!it?.virtue);
+
+/**
+ * Quests Q9 (R4): a player whose quest step asks for the old rings' company, standing within a ring, fires `use ring`
+ * once per visit, day part and talisman worn or not (the quest answers by day with its near-miss line; waiting in the
+ * ring until Night counts). Without a talisman the stones say so instead. Done under a full moon, the Moonlit Vigil is
+ * granted at RING_VIGIL_MUL times its length. Only listens: no rng, nothing saved but the quest's own step.
+ */
+export function ringQuestTick(g: Game, nowMs = Date.now()): void {
+  if (g.delve || !stepSeeks(g, 'use', RING_ACT)) {
+    ringSeen.delete(g);
+    return;
+  }
+  const ring = ringAt(g, g.p.x, g.p.y);
+  if (!ring) {
+    ringSeen.delete(g);
+    return;
+  }
+  const worn = wearsTalisman(g);
+  const key = `${ring.key ?? `${ring.x},${ring.y}`}|${timeOfDay(dayPhase(nowMs)).part}|${worn ? 1 : 0}`;
+  if (ringSeen.get(g) === key) return;
+  ringSeen.set(g, key);
+  if (!worn) {
+    g.toast(RING_BARE, '#cfc0a0');
+    return;
+  }
+  g.act('use', RING_ACT);
+  if (stepSeeks(g, 'use', RING_ACT) || !isFullMoonNight(nowMs)) return;
+  // the full moon's company: the vigil, twice as long (and this moon's boon is spent)
+  const b = BOONS[MOON_BOON];
+  ensureRuins(g.s).moon = moonIndex(nowMs);
+  const list = (g.p.tonics ??= []).filter((t) => t.id !== MOON_BOON);
+  list.push({ id: MOON_BOON, until: g.now + b.buff.dur * RING_VIGIL_MUL });
+  g.p.tonics = list;
+  g.recalc();
+  g.float(g.p.x, g.p.y - 1, b.name, b.color, true);
+  g.toast(`${b.name}, twice over: +${b.buff.value}% experience for ${Math.round((b.buff.dur * RING_VIGIL_MUL) / 60)} minutes.`, b.color);
+  g.emit('equip');
 }

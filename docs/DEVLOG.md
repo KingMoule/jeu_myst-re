@@ -3051,3 +3051,40 @@
   "0 running" with a reward waiting.
 - Tests: tests/sunkchest.test.ts (the name: dark by day, fade by distance, gone when set aside), tests/questbook.test.ts
   (every running/ready mix, the header on a ready quest).
+
+## v0.194.0 — Quests Q9 part 1: chapter 2 text and data (narrative-designer)
+- `src/data/quests.ts`: R3 `q_threefold` (the Banked Forge's three bars, then a forged blade; 30-40), R4 `q_ring_company`
+  (a camp tale; carve a talisman, then a stone ring after dark; 20-40), R5 `q_sleepers_count` (the Sleeper's letter, depth 12
+  of the Hollow Stair, the loose flagstone; 44-56), C5 `q_masons_debt` (fenslate to a Waystone plaque, 6 steps; 16-30), C2
+  `q_kiln_letters` (cinderpepper, tonics, a caravan, the Ash Warlord, the Old Beacon at Dusk; 30-42), C3 `q_borrowed_beat`
+  (a colossus, a cordial given to the cook, Stair depth 15, Radiant Motes, the Windharp at Dawn; 46+). New stand-in `cook`.
+- `src/data/questrites.ts`: the four season rites (3 steps each, a gather-or-buy and a brew-or-buy branch, then a place
+  step with goods) and the week's riddle templates (7 sites x items x 4 day parts x 4 frames, every combination read by a
+  test for the fairness rules). `src/data/questchat.ts`: 65 lines keyed by the runner's `quest` events (accept, step,
+  ready, claim) and by quest, plus camp-tale nudge lines; the chat director (Q7) will pick them, nothing fires them yet.
+- Chase items: `ChestSpec.chaseBy` (R3: Mournspike for blades, Whisperwillow for bows, the new Cobaltbough for staves);
+  `UniqueDef.quest` keeps the two new uniques out of the general pool (`rollSpecialDrop`). Four keepsakes added.
+- Flagged steps (`hook`): R4 step 2 `q9ring`, R5 step 2 `q9prop`; the lint skips them by name. Tests: tests/questchap2.test.ts
+  (rites, templates, chat, rewards, R3 headless); tests/questtext.test.ts now lints all ten quests.
+
+## v0.194.0 — Quests Q9 part 2: the stone rings and the loose flagstone (world-builder)
+- R4 `q_ring_company` step 2: the stone rings already in the world (World.rings, Landmarks 3) are the "old rings".
+  `ringQuestTick` (game/ruins.ts, run from moonTick, so solo and the chunked realm alike) fires `Game.act('use', 'ring')`
+  once per visit, day part and talisman worn (`item.virtue`) while a step asks for it: by day the step's near miss,
+  waiting in the ring until Night counts, bare-necked the stones say so (`RING_BARE`). Done under a full moon, the
+  Moonlit Vigil is granted twice as long (the camp tale's promise). No world-gen change.
+- R5 `q_sleepers_count` step 2: `DELVE_HIDDEN` in data/places.ts (`dg_flagstone`, depth 12, no host place; HiddenDef's
+  `host` is optional now). `generateFloor` places it last with no rng (`delveHiddenSpot`: the quietest room, the one
+  farthest from the way in that holds neither start, stairs nor chest, in its first open inner corner, never by the
+  stairs or the chest): the floors are identical. `hiddenSites` now reads the floor's own list while below, so only a
+  player on that step sees it (a low slab sprite, a voxel slab in 3D, over a dusty seam ground mark) and lifts it with
+  the `search` act. `SLEEPER_TALLY` is shown on the back of any weighted page (read or not) while R5 runs.
+- Both `hook` flags removed (`hook?: string[]`, none set). simhash `--core` fdf3b886 and full dbe55701 unchanged; the
+  solo world hash db97bceb unchanged (no solo or realm gen step touched).
+- Tests: tests/questchap2.test.ts (R4 and R5 played to the claim, the full-moon vigil, the flagstone on 40 floor-12
+  seeds with the BFS, none on 11 and 13, sigil floors alike); tests/questtext.test.ts lints every quest with no skip
+  left (the exact-facts check now reads all of a riddle's steps: places asked, the station a step is done at, the
+  Stair for a depth, the sites its count is read at).
+- Landed on v0.193.2: the flagstone keeps main's quiet name label (hiddenName) but no hasp sparkle, glint or lid
+  light. QA follow-up: questtext's headless solve now plays every riddle step by step from its facts alone (a place
+  used, a ring stood in, a carve or craft, a depth, the flagstone lifted), so R3, R4 and R5 have chapter 1's guarantee.

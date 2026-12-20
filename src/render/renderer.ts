@@ -1909,7 +1909,7 @@ export class Renderer implements Host3D {
     if (!g.delve && (roadCamps(g).length || coldRings(g).length)) this.onGround((gc) => drawRoadCampGround(gc, (x, y) => this.worldToScreen(x, y), g, inView));
     // Quests Q4: a hidden thing the player's quest step looks for: dark, bubbling mud (and the chest in it once it shows)
     const hid = hiddenSites(g).filter((h) => inView(h.x, h.y));
-    if (hid.length) this.onGround((gc, gs) => { for (const h of hid) this.hiddenGround(gc, gs, h.x + 0.5, h.y + 0.3); });
+    if (hid.length) this.onGround((gc, gs) => { for (const h of hid) if (h.id === 'dg_flagstone') this.flagstoneGround(gc, gs, h.x + 0.5, h.y + 0.5); else this.hiddenGround(gc, gs, h.x + 0.5, h.y + 0.3); });
 
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
@@ -2181,7 +2181,7 @@ export class Renderer implements Host3D {
     }
     if (hid.length) this.hiddenMarks(hid);
     // Quests Q4: a hidden thing under the cursor: dark mud out of its hours, then itself
-    if (this.hover && !g.delve && this.pick.kind === 'gather' && this.hot && (g.world.hidden ?? []).includes(this.hot as HiddenSite)) {
+    if (this.hover && this.pick.kind === 'gather' && this.hot && (g.world.hidden ?? []).includes(this.hot as HiddenSite)) {
       const h = this.hot as HiddenSite;
       const [title, line] = hiddenBadge(g, h);
       // (above the chest, over the lantern's pole: the chest itself stays in sight)
@@ -2757,6 +2757,8 @@ export class Renderer implements Host3D {
     } finally {
       this.hl = 0;
     }
+    // the flagstone's dust is its tell (flagstoneGround): no glint or lid light below ground
+    if (h.id === 'dg_flagstone') return;
     // the hasp catches what light there is: a warm, slow glow (it is night: the voxel model alone reads dark), a small
     // light on the lid in 3D, and the sparkle and quiet name of hiddenMarks over everything
     const pulse = hiddenPulse(this.t, h.x);
@@ -2776,6 +2778,12 @@ export class Renderer implements Host3D {
       const cx = h.x + 0.5;
       const by = h.y + 0.45;
       const [sx, sy] = this.worldToScreen(cx + 0.02, by - 0.1, 0.25);
+      // (the flagstone has no hasp to catch the light: only its quiet name, like the chest's)
+      const nm = this.hot === h ? null : hiddenName(g, h);
+      if (h.id === 'dg_flagstone') {
+        if (nm) this.badge(nm[0], cx, h.y + 1.1, '#e8d8a8', nm[1] * 0.85);
+        continue;
+      }
       const pulse = hiddenPulse(this.t, h.x);
       const flare = pulse * pulse * pulse;
       const r = this.scale * (0.1 + 0.22 * flare);
@@ -2798,10 +2806,38 @@ export class Renderer implements Host3D {
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-      if (this.hot === h) continue;
-      const nm = hiddenName(g, h);
       if (nm) this.badge(nm[0], cx, h.y + 1.1, '#e8d8a8', nm[1] * 0.85);
     }
+  }
+
+  /**
+   * Quests Q9: the loose flagstone's seam on the Hollow Stair floor (a ground mark under its slab): a dark gap round
+   * it, grit kicked out at one corner, and a slow pale breath of dust from the crack (it moves when you look at it).
+   */
+  private flagstoneGround(ctx: CanvasRenderingContext2D, s: number, x: number, y: number) {
+    const [sx, sy] = this.worldToScreen(x, y);
+    const rx = s * 0.52;
+    const ry = this.decalMode ? this.groundRy(x, y, sy, 0.5) : s * 0.5 * 0.46;
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,8,12,0.6)';
+    ctx.fillRect(sx - rx * 1.08, sy - ry * 1.08, rx * 2.16, ry * 2.16);
+    // grit kicked out of the seam, pale on the dark floor
+    ctx.fillStyle = 'rgba(214,206,186,0.55)';
+    for (let i = 0; i < 5; i++) ctx.fillRect(sx + rx * (1.15 + (i % 2) * 0.12), sy - ry * (0.9 - i * 0.35), Math.max(1, s * 0.03), Math.max(1, s * 0.03));
+    ctx.strokeStyle = 'rgba(214,206,186,0.6)';
+    ctx.lineWidth = Math.max(1, s * 0.02);
+    ctx.beginPath();
+    ctx.moveTo(sx + rx * 0.9, sy - ry * 0.9);
+    ctx.lineTo(sx + rx * 1.25, sy - ry * 1.3);
+    ctx.moveTo(sx - rx * 0.95, sy + ry * 0.8);
+    ctx.lineTo(sx - rx * 1.3, sy + ry * 1.1);
+    ctx.stroke();
+    const ph = (this.t * 0.35 + x * 0.13) % 1;
+    ctx.fillStyle = `rgba(220,212,192,${0.55 * (1 - ph)})`;
+    ctx.beginPath();
+    ctx.ellipse(sx + rx * 0.7, sy - ry * (0.6 + ph * 0.8), Math.max(1, s * 0.08 * (0.5 + ph)), Math.max(1, s * 0.04 * (0.5 + ph)), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   /** Quests Q4: the dark, bubbling mud a hidden thing lies in (a ground mark: feet and the chest cover it). */

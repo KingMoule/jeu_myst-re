@@ -242,6 +242,14 @@ export const PAGE_TALE = [
 ];
 export const SLEEPER_END =
   'You fold the four pages and tuck them inside his coat. Against his chest, a sealed pouch: rimeowl down, a rime shard, a nugget of starmetal and a little coin. You draw his cloak over his face. For a moment the wind drops.';
+/**
+ * The Sleeper's count (quest "The Sleeper's Count", data/quests.ts q_sleepers_count): two more things his weighted pages
+ * say, to be read with the others (the world-builder wires them in Q9 part 2). Four days and three dogs make floor 12.
+ */
+export const SLEEPER_TALLY = [
+  "'Day four. Door to stair, and my brother gone down it. I buried his ring below the town where the stone moves, and I have counted every day since so I cannot lose the way.'",
+  "'Six dogs went out with us. Three of the dogs came home. I tie a knot in my sleeve for each, and a knot for each day, and I will tell no one the sum. It is only for family.'",
+];
 export const SLEEPER_GOLD = 200;
 export const SLEEPER_GOODS: { id: string; qty: number }[] = [
   { id: 'trap_rimedown', qty: 2 },
@@ -548,8 +556,13 @@ export interface HiddenDef {
   id: string;
   /** What it is called once it shows (the hover, the Questbook's words). */
   name: string;
-  /** The place whose piece it lies by (a PLACES id). */
-  host: string;
+  /** The place whose piece it lies by (a PLACES id); absent for one below ground (`depth`). */
+  host?: string;
+  /**
+   * Quests Q9: the Hollow Stair floor it lies on instead (DELVE_HIDDEN). Every run's floor of that depth has it, placed
+   * after the floor is built and with no rng (game/dungeon.ts delveHiddenSpot): the floors are as without it.
+   */
+  depth?: number;
   /** The hover by day (`dark`, while it keeps out of sight) and once it shows (`shown`): [title, line]. */
   dark: [string, string];
   shown: [string, string];
@@ -559,7 +572,7 @@ export interface HiddenDef {
   opened: string;
 }
 
-export const HIDDEN: HiddenDef[] = [
+export const HIDDEN: (HiddenDef & { host: string })[] = [
   {
     id: 'mf_sunkchest',
     name: 'The Sunk Chest',
@@ -571,7 +584,22 @@ export const HIDDEN: HiddenDef[] = [
       "You haul the chest up out of the mud by its rope handle. The lid gives with a sigh of black water. Inside, wrapped in oilcloth, lies a square iron nail as long as your hand, the old palisade's brand struck into its head.",
   },
 ];
-export const HIDDEN_DEF: Record<string, HiddenDef> = Object.fromEntries(HIDDEN.map((h) => [h.id, h]));
+/**
+ * Quests Q9: hidden things below ground, on a Hollow Stair floor of their depth (R5's loose flagstone, quest "The
+ * Sleeper's Count"). Not in HIDDEN: the solo world and the realm chunks never place them.
+ */
+export const DELVE_HIDDEN: (HiddenDef & { depth: number })[] = [
+  {
+    id: 'dg_flagstone',
+    name: 'The Loose Flagstone',
+    depth: 12,
+    dark: ['A loose flagstone', 'It rocks underfoot. Click to lift it'],
+    shown: ['A loose flagstone', 'It rocks underfoot. Click to lift it'],
+    opened:
+      "You work your fingers under the flagstone and heave. Beneath it, wrapped in a strip of sledge canvas, lies a plain iron ring. Someone has scratched knots into it: four on one side, three on the other.",
+  },
+];
+export const HIDDEN_DEF: Record<string, HiddenDef> = Object.fromEntries([...HIDDEN, ...DELVE_HIDDEN].map((h) => [h.id, h]));
 
 /** Where a hidden thing lies by its host's piece, in order: the first open tile is its spot (at the foot, then aside). */
 export const HIDDEN_AT: readonly (readonly [number, number])[] = [

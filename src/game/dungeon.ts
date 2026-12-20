@@ -23,6 +23,7 @@ import { RECIPES, type Recipe } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 // TODO(R1.4): Hollow Stair floors are small solo Worlds (instanced, map2.md §4.3); the entrance moves with the capital stamp
 import { MAP_H, MAP_W, TOWN_R, TOWN_X, TOWN_Y, World } from './world';
+import { DELVE_HIDDEN } from '../data/places';
 import { alliesJoin, alliesLeave, alliesOnWarden, alliesTick, inviteCandidates, invitedAllies, placeAllies, type DelveAlly } from './delveallies';
 
 export const DELVE_NAME = 'the Hollow Stair';
@@ -249,6 +250,7 @@ export function generateFloor(depth: number, runSeed: number, sigil?: SigilId): 
     nodeAt: new Map(),
     warrens: [],
     warrenAt: new Map(),
+    hidden: [],
   });
   // instance overrides: only delve floor tiles are walkable; nothing down here is "town"
   w.walkable = (x: number, y: number) => w.inBounds(x, y) && w.tiles[w.idx(x, y)] === DT_FLOOR;
@@ -323,7 +325,50 @@ export function generateFloor(depth: number, runSeed: number, sigil?: SigilId): 
   }
   const biome = sigil && SIGIL[sigil] ? sigilBiome(depth, sigil) : biomeFor(depth);
   palettes.set(w, { [DT_FLOOR]: biome.def.floor, [DT_WALL]: biome.def.wall, [DT_ROCK]: biome.def.rock });
+  // Quests Q9: the hidden things of this depth (R5's loose flagstone), placed last and with no rng
+  for (const def of DELVE_HIDDEN) {
+    if (def.depth !== depth) continue;
+    const spot = delveHiddenSpot(w, rooms, start, stairs, chest, wardenRoom, distMap);
+    if (spot) w.hidden.push({ id: def.id, x: spot[0], y: spot[1] });
+  }
   return { depth, seed, world: w, rooms, start, stairs, chest, wardenRoom, biome };
+}
+
+/**
+ * Quests Q9: where a hidden thing lies on a floor (no rng: the floor's own layout decides). In its quietest room: of
+ * the rooms that hold neither the way in, the warden's stair nor the chest, the farthest walk from the way in (the
+ * lowest index on a tie; failing those, any room but the start, then any), in the first open inner corner (bottom
+ * right, bottom left, top right, top left), never on or beside the stairs or the chest. Null: nowhere fits.
+ */
+export function delveHiddenSpot(
+  w: World,
+  rooms: readonly Room[],
+  start: readonly [number, number],
+  stairs: readonly [number, number],
+  chest: readonly [number, number],
+  wardenRoom: number,
+  distMap: Int32Array,
+): [number, number] | null {
+  const holds = (rm: Room, p: readonly [number, number]) => p[0] >= rm.x && p[0] < rm.x + rm.w && p[1] >= rm.y && p[1] < rm.y + rm.h;
+  const far = (i: number) => distMap[w.idx(rooms[i].x + (rooms[i].w >> 1), rooms[i].y + (rooms[i].h >> 1))];
+  const all = rooms.map((_, i) => i);
+  const quiet = all.filter((i) => i !== wardenRoom && !holds(rooms[i], start) && !holds(rooms[i], chest) && !holds(rooms[i], stairs));
+  const pool = quiet.length ? quiet : all.filter((i) => !holds(rooms[i], start)).length ? all.filter((i) => !holds(rooms[i], start)) : all;
+  const order = [...pool].sort((a, b) => far(b) - far(a) || a - b);
+  const clear = (x: number, y: number) =>
+    w.walkable(x, y) && w.reach[w.idx(x, y)] === 1 && [start, stairs, chest].every((p) => Math.abs(p[0] - x) > 1 || Math.abs(p[1] - y) > 1);
+  for (const i of order) {
+    const rm = rooms[i];
+    const corners: [number, number][] = [
+      [rm.x + rm.w - 2, rm.y + rm.h - 2],
+      [rm.x + 1, rm.y + rm.h - 2],
+      [rm.x + rm.w - 2, rm.y + 1],
+      [rm.x + 1, rm.y + 1],
+    ];
+    for (const [x, y] of corners) if (clear(x, y)) return [x, y];
+    for (let y = rm.y + 1; y < rm.y + rm.h - 1; y++) for (let x = rm.x + 1; x < rm.x + rm.w - 1; x++) if (clear(x, y)) return [x, y];
+  }
+  return null;
 }
 
 /** BFS step distance from a tile over walkable tiles (-1 = unreachable). */

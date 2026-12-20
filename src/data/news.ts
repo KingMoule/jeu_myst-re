@@ -23,6 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
+  { v: '0.194.0', lines: ['The book has more pages now. Some only make sense at night.'] },
   { v: '0.193.0', lines: ['Finished quests now leave something behind for those who look.'] },
   { v: '0.191.0', lines: ['Somewhere in town, a book has started keeping track of you.', 'Some things the realm asks for are written plainly. Others you will have to read twice.'] },
   { v: '0.185.0', lines: ['The chat now steps aside when the realm is quiet, and taps back in when someone calls.'] },

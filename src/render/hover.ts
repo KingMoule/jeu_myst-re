@@ -75,7 +75,11 @@ export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): Hover
   }
   if (best) return set(out, 'foe', best);
   for (const l of g.loot) if (Math.hypot(l.x - wx, l.y - wy) < 0.7) return set(out, 'loot', l);
-  if (g.delve) return set(out, null, null);
+  if (g.delve) {
+    // Quests Q9: a hidden thing of this floor a quest looks for (the loose flagstone), as clickWorld's useSite
+    const hd = hiddenAt(g, tx, ty);
+    return hd ? set(out, 'gather', hd) : set(out, null, null);
+  }
   const i = g.world.idx(tx, ty);
   const node = g.world.nodeOn(tx, ty);
   if (node) return set(out, node.charges > 0 ? 'gather' : null, node.charges > 0 ? node : null);

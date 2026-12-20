@@ -90,6 +90,7 @@ import {
   SLEEPER_GOLD,
   SLEEPER_GOODS,
   SLEEPER_PAGES,
+  SLEEPER_TALLY,
   SLEEPER_TRACKS,
   placeDef,
   placeIdOk,
@@ -655,7 +656,9 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
     }
     case 'page': {
       if (!first) {
-        g.toast('Only the stone is left. You have read this page.', '#cccccc');
+        // Quests Q9 (R5, "The Sleeper's Count"): while it runs, the back of any page gives up his count
+        if (tallyDue(g)) tellTally(g);
+        else g.toast('Only the stone is left. You have read this page.', '#cccccc');
         return 'done';
       }
       mark(save, site.id, true);
@@ -665,6 +668,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       const lair = nearest((g.world.camps ?? []).filter((c) => c.zone === 4), site.x, site.y);
       text = lair ? fill(text, { leader: CAMP_KIND[4]?.leaderName ?? 'the Old One', dir: compass(site.x + 0.5, site.y + 0.5, lair.x + 0.5, lair.y + 0.5) }) : fill(text.replace(/ A corner of the page[^.]*\./, ''), { leader: CAMP_KIND[4]?.leaderName ?? 'the Old One' });
       g.system(`A page of a trapper's journal, weighted under a stone: ${text}`, '#e0eaf4');
+      if (tallyDue(g)) tellTally(g);
       const n = pagesFound(g);
       const sleeper = placeSite(g, 'ww_sleeper');
       if (n < SLEEPER_PAGES.length) g.toast(`A journal page (${n}/${SLEEPER_PAGES.length}). It is signed A. Fenn.`, '#cfe0f0');
@@ -1377,23 +1381,39 @@ export const PLACE_IDS = PLACES.map((p) => p.id);
 /** How close (tiles) the player must stand to a hidden thing to search it. */
 export const HIDDEN_REACH = 1.6;
 
-const seeks = (c: Cond, id: string): boolean => ('any' in c ? c.any.some((x) => seeks(x, id)) : 'act' in c && c.act === 'search' && c.id === id);
+const seeks = (c: Cond, act: string, id: string): boolean => ('any' in c ? c.any.some((x) => seeks(x, act, id)) : 'act' in c && c.act === act && c.id === id);
 
-/** Is a running quest's current step searching for this hidden thing (only then does the player see it)? */
-export function hiddenSought(g: Game, id: string): boolean {
+/** Is a running quest's current step asking for this act on this id (Q9: the stone rings' `use ring`)? */
+export function stepSeeks(g: Game, act: string, id: string): boolean {
   const a = g.p.quests?.a;
   if (!a) return false;
   for (const qid in a) {
     const run = a[qid];
     const st = run.x ? undefined : QUEST[qid]?.steps[run.s];
-    if (st && seeks(st.goal, id)) return true;
+    if (st && seeks(st.goal, act, id)) return true;
   }
   return false;
 }
 
-/** The hidden things the player is looking for (none on a Hollow Stair floor, nor without such a step). */
+/** Is a running quest's current step searching for this hidden thing (only then does the player see it)? */
+export const hiddenSought = (g: Game, id: string): boolean => stepSeeks(g, 'search', id);
+
+/** The quest whose riddle the Sleeper's pages count for (R5): his tally shows on them while it runs. */
+const TALLY_QUEST = 'q_sleepers_count';
+function tallyDue(g: Game): boolean {
+  const run = g.p.quests?.a[TALLY_QUEST];
+  return !!run && !run.x && run.s < (QUEST[TALLY_QUEST]?.steps.length ?? 0);
+}
+function tellTally(g: Game) {
+  g.system(`On the back of the page, in a smaller hand: ${SLEEPER_TALLY[0]}`, '#e0eaf4');
+  g.system(SLEEPER_TALLY[1], '#e0eaf4');
+}
+
+/**
+ * The hidden things the player is looking for, without such a step none. On a Hollow Stair floor its own (g.world is
+ * the floor while below: Q9's loose flagstone on its depth), never the overworld's.
+ */
 export function hiddenSites(g: Game): HiddenSite[] {
-  if (g.delve) return [];
   const all = g.world.hidden;
   if (!all?.length || !g.p.quests) return [];
   return all.filter((h) => hiddenSought(g, h.id));

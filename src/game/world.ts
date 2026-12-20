@@ -89,8 +89,8 @@ export interface HiddenSite {
   id: string;
   x: number;
   y: number;
-  /** The place it lies by. */
-  host: string;
+  /** The place it lies by (none on a Hollow Stair floor: Quests Q9, data/places.ts DELVE_HIDDEN). */
+  host?: string;
 }
 
 /** A monster camp site (see camps.ts): a small group and a leader holding a patch of wild ground. */

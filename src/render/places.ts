@@ -782,8 +782,25 @@ export function sunkChestSprite(glint = 0): HTMLCanvasElement {
     M: '#2a2a1e', m: '#3a3a28', w: '#4e6a5e',
   });
 }
-/** A hidden thing's sprite, by id (only the Sunk Chest so far). */
+/**
+ * Quests Q9: the loose flagstone on Hollow Stair depth 12, rocked up at its back edge out of its bed: a worn grey
+ * slab with a crack across it, its raised lip catching the torchlight (14 x 4 px; a low slab in 3D; the grit and dust
+ * from its seam are the ground mark, Renderer.flagstoneGround).
+ */
+export function flagstoneRows(): string[] {
+  return even([
+    '..LLLLLLLLLL..',
+    '.LSSSScSSSSSL.',
+    'kSSSScccSSSSSk',
+    'dkkkkkkckkkkkd',
+  ]);
+}
+export function flagstoneSprite(): HTMLCanvasElement {
+  return fromMatrix('hidden:flagstone', flagstoneRows, { L: '#d2d0c8', S: '#a3a39c', c: '#1c1a1c', k: '#6c6c68', d: '#38363a' });
+}
+/** A hidden thing's sprite, by id (the Sunk Chest, the loose flagstone). */
 export function hiddenSprite(id: string, t = 0): HTMLCanvasElement | null {
   if (id === 'mf_sunkchest') return sunkChestSprite(Math.floor(t * 0.7) % 5 === 0 ? 1 : 0);
+  if (id === 'dg_flagstone') return flagstoneSprite();
   return null;
 }
