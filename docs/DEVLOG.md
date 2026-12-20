@@ -3208,7 +3208,7 @@
 - Fixed: a save whose `bounties.claims` held a null (or whose `bounties` was not an object) threw on every tick (`questboard.ts` `ensureBounties`/`claimOf`); a `questRealm.first` saved as an array silently lost every later first solve on save (`notices.ts` `questRealm`). Both only for damaged saves; simhash-neutral.
 - Serves the owner's "never lose progress / never break the live game" priority.
 
-## vNEXT — Polish: UI 2, pin a skill to the health frame (ui-ux-designer)
+## v0.199.2 — Polish: UI 2, pin a skill to the health frame (ui-ux-designer)
 - Serves owner priority 2 (the look and the interface). A click or tap on a skills-panel row pins that skill to the
   health frame's XP bar (a gold edge and a pin mark on the row, a short toast); tap it again to unpin and the frame
   follows the last skill trained. Session only, never saved. `hudSkill` / `togglePin` in `ui/skillrow.ts` + tests.

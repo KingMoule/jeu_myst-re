@@ -23,7 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
-  { v: 'vNEXT', lines: ['The skills page answers a touch a little more warmly now.'] },
+  { v: '0.199.2', lines: ['The skills page answers a touch a little more warmly now.'] },
   { v: '0.199.0', lines: ['Something new is pinned up in town, and you are not the only one reading it.'] },
   { v: '0.198.1', lines: ['Travellers say the land looks softer at its edges lately.'] },
   { v: '0.197.1', lines: ['A few small things read a little clearer now, on a phone too.'] },
