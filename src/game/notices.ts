@@ -283,12 +283,20 @@ export function noticesTick(g: Game) {
   }
   if (!pick) return;
   pick.task = { kind: 'idle', ref: RIDDLE_REF, until: g.now + SEEK_FOR, tx: w.x, ty: w.y };
-  if (!g.sim.walk(pick, w.x, w.y)) {
+  if (!walkNear(g, pick, w)) {
     pick.task = { kind: 'idle', until: 0 };
     return;
   }
   rt.seeker = pick.id;
   startTrip(g, pick, "Off to answer the week's riddle", w.x, w.y, g.now + SEEK_FOR);
+}
+
+/** Walk to the place's tile or one beside it (a place may stand on a tile nobody stands on). */
+function walkNear(g: Game, a: AgentState, w: WeekRiddle): boolean {
+  for (let r = 0; r <= 2; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) if ((Math.abs(dx) === r || Math.abs(dy) === r) && g.sim.walk(a, w.x + dx, w.y + dy)) return true;
+  return false;
 }
 
 /** A riddle seeker's idle step (task.ref RIDDLE_REF, from Sim.updateAgent): walk there, then answer if the hour holds. */
@@ -303,7 +311,7 @@ export function riddleWalkAct(g: Game, a: AgentState) {
   if (dist(a.x, a.y, w.x + 0.5, w.y + 0.5) > 3) {
     if (art.think > 0) return;
     art.think = 3;
-    if (!g.sim.walk(a, w.x, w.y)) a.task = { kind: 'idle', until: 0 };
+    if (!walkNear(g, a, w)) a.task = { kind: 'idle', until: 0 };
     return;
   }
   // there: the hour must hold (else they wait a little; the walk ends at task.until)
