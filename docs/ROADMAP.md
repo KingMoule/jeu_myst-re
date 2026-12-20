@@ -98,7 +98,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
   - [x] ML3 Undercroft cuttings (gameplay-programmer + technical-artist): deep Hollow Stair floors drop cuttings that
     grow in a shaded croft bed and feed two new recipes (data/crops, items, recipes, homestead; dungeon, farming). —
-    vNEXT, player-side slice (simhash unchanged). Follow-ups: adventurers who delve find and sell spare cuttings on the
+    v0.205.0, player-side slice (simhash unchanged). Follow-ups: adventurers who delve find and sell spare cuttings on the
     post (move UNDERCROFT_MATS / UNDERCROFT_RECIPES into MATERIALS / RECIPES, simhash moves on purpose); the
     two crop sprites; a goal or chat line on the
     first cutting; the Lantern Stew / tonic in delvers' kit.
