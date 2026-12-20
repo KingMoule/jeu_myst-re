@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { levelProgress, xpForLevel, MAX_LEVEL } from '../src/data/skills';
-import { skillPctLabel, skillXpLine, XpRate, xpRateLine } from '../src/ui/skillrow';
+import { hudSkill, skillPctLabel, skillXpLine, togglePin, XpRate, xpRateLine } from '../src/ui/skillrow';
 
 const fmt = (n: number) => String(Math.floor(n));
 
@@ -80,5 +80,17 @@ describe('XP per hour (XpRate, xpRateLine)', () => {
     expect(xpRateLine(0, 10, fmt)).toBe('');
     expect(xpRateLine(NaN, 10, fmt)).toBe('');
     expect(xpRateLine(500, 0, fmt)).toBe('500 xp/h lately');
+  });
+});
+
+describe('skill pin (Polish: UI 2)', () => {
+  it('the health frame follows the pinned skill, else the last one trained', () => {
+    expect(hudSkill(null, 'mining')).toBe('mining');
+    expect(hudSkill('fishing', 'mining')).toBe('fishing');
+  });
+  it('a tap pins a skill, a second tap on it unpins, a tap on another moves the pin', () => {
+    expect(togglePin(null, 'mining')).toBe('mining');
+    expect(togglePin('mining', 'mining')).toBeNull();
+    expect(togglePin('mining', 'fishing')).toBe('fishing');
   });
 });

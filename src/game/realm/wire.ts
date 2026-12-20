@@ -138,6 +138,8 @@ const tight = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === 'number
 const NOT_EXTRA = new Set([
   'id', 'def', 'name', 'level', 'x', 'y', 'hp', 'maxHp', 'dmg', 'armor', 'xp', 'gold', 'spawner', 'target', 'atkTimer', 'homeX', 'homeY',
   'wanderAt', 'wx', 'wy', 'boss', 'flash', 'face', 'contrib', 'teleAt', 'dead', 'size', 'color', 'accent', 'elite', 'worldBoss', 'thornPricked',
+  // a notice's target mark (questboard.ts): its strikers and the posting are the server's; the client draws the elite
+  'bounty',
 ]);
 
 /** The behaviour state the renderer draws: every optional field set on the monster. */

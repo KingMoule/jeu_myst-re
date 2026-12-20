@@ -3207,3 +3207,18 @@
 - `tests/qa_q10.test.ts`, 9 headless scenarios (~12 s): hostile `bounties` shapes, a player-claimed slot across a reload, a death between strike and kill (one roll), bounty determinism, junk `questRealm.first`, the riddle shelved across a week, a rite across its season, an offline solve while the riddle is shelved, chapter 2 shelved through a 2-day catch-up and an export round trip.
 - Fixed: a save whose `bounties.claims` held a null (or whose `bounties` was not an object) threw on every tick (`questboard.ts` `ensureBounties`/`claimOf`); a `questRealm.first` saved as an array silently lost every later first solve on save (`notices.ts` `questRealm`). Both only for damaged saves; simhash-neutral.
 - Serves the owner's "never lose progress / never break the live game" priority.
+
+## v0.199.2 — Polish: UI 2, pin a skill to the health frame (ui-ux-designer)
+- Serves owner priority 2 (the look and the interface). A click or tap on a skills-panel row pins that skill to the
+  health frame's XP bar (a gold edge and a pin mark on the row, a short toast); tap it again to unpin and the frame
+  follows the last skill trained. Session only, never saved. `hudSkill` / `togglePin` in `ui/skillrow.ts` + tests.
+- Toasts clear of phone sheets: tried a top strip while a sheet is open; the shot did not show the toast there, so it
+  was left out (still open on the roadmap).
+
+## v0.200.0 — Q7/S3 follow-ups: the newest notice held for a return, shared bounty pay, `questRealm` repaired (gameplay-programmer)
+- Q7 hold (questboard.ts `holdBounty`/`bountyHeld`, `BOUNTY_HOLD` = 600 s): `Sim.catchUpSteps` names the slot the absence ends in; `bountyCoarse` stops before it (its `done` stays below, so a later absence may still claim it) and `bountyCall` pulls nobody to its target for 10 min of play after the return. Older slots are claimed as before. Runtime only (a reload runs a new catch-up).
+- S3 (onBountyDeath gets the kill's `pay`): one player on the target keeps the old rule exactly (killer full + second roll without dying, or a sharer's cut in the window); two or more players: each paid player, as the acting one, gets the bounty (killer) or the sharer cut, no second roll. Other players' names resolve through their actor. `bounty` joins the wire's NOT_EXTRA (the client draws the elite, never the mark).
+- Q8 (notices.ts `sanitizeQuestRealm`, from `migrate`): a non-object becomes `{ first: {} }`; entries must be `w<n>` -> `{ by: string, t: number }` (`agent: 1` kept); a missing field stays missing. No SAVE_VERSION bump.
+- Simhash: pieces 2+3 alone leave v0.199.0 main's hashes unchanged (full c2f3ef01..., core 06770a2e...; the roadmap's older pins were already stale); the hold moves them to full 561797cbb7b5af0e8b9f7d631e33394bb04bf466, `--core` a064b48f29fdcfb3ad62b447bc655f8160aa9b1b. No test pins them.
+- QA fixes: a lone paid player who is not the acting one (a server) goes through the pay list too; `playersOn` counts only players still in the game (as `killPayees`); a catch-up shorter than `BOUNTY_HOLD` (hidden tab, quick reload) holds nothing and a hold is never extended. Hashes unchanged.
+- Tests: tests/bountypay.test.ts (hold after a return, a later absence still claims, determinism, two players paid, mark off the wire, migrate repairs).

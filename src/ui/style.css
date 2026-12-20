@@ -220,6 +220,10 @@ button.x { width: var(--hit); height: var(--hit); min-height: 0; padding: 0; fon
 .skill .sk-pct { color: #9a8f7a; font-size: var(--fs-xs); margin-right: var(--sp-3); font-variant-numeric: tabular-nums; }
 .skill.on { box-shadow: inset 2px 0 0 #e8c26a; border-radius: 2px; padding-left: 6px; margin-left: -6px; }
 .skill.on > div > .row > span:first-child { color: #f0d890; }
+/* a tap on a row pins that skill to the health frame (ui.ts renderSkills) */
+.skill[data-pin] { cursor: pointer; }
+.skill .sk-pin { font-size: var(--fs-xs); margin-right: var(--sp-2); }
+.skill.pin { box-shadow: inset 2px 0 0 var(--gold); }
 /* Gathering 2: the Lore tab (ui/lore.ts): a gold bar, and an unfound curio as a dark silhouette of its icon */
 .skill.lore { margin-bottom: var(--sp-2); }
 .skill.lore .bar > i { background: linear-gradient(#e8d898, #8a7a3a); }

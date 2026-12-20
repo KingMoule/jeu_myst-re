@@ -20,6 +20,7 @@ import { ensureWorks } from './works';
 import { ensureIntros } from './intros';
 import { sanitizeLore } from './lore';
 import { sanitizeQuests } from './quests';
+import { sanitizeQuestRealm } from './notices';
 import { newHistory, thinSnaps, type EconHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
@@ -139,6 +140,8 @@ export function migrate(raw: any): GameState {
   // Stonewright works (optional): repaired here, created by the first block laid
   if (raw.works !== undefined) ensureWorks(raw);
   if (raw.intros !== undefined) ensureIntros(raw);
+  // the realm's first riddle solvers (Q8, optional): a damaged book is repaired, never thrown on
+  sanitizeQuestRealm(raw);
   // monster camp timers (optional): broken entries dropped, far-future timers pulled in
   repairCamps(raw);
   if (!Array.isArray(raw.player.plots)) raw.player.plots = [];
