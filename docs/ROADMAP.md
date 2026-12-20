@@ -831,6 +831,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Perf 4e: the rest of offline trading is per visit (belief drift over 141 goods, the needs list,
   `craftInputWants`): visit-volume cuts need compensation (bigger stock-ups, heavier drift) checked by diag on several
   seeds; batch gear crafts' xp/wear in `abstractAct` (2.7 s); count merged bids expiring on the old order's age.
+- [ ] Perf 4e profile (2026-12-20, simhash catch-up ~7.4 s here, runs vary ~15%): `tradeAtPost` 735 ms self (inlined
+  `driftBeliefs` ~260 ms over the 141-key `a.beliefs` dictionary per visit, `Object.keys(a.bag/needs)` ~70 ms), `coarseStep`
+  326, `abstractAct` 302, `pickRecipe` 217, `craftInputWants` 176, `rewardAgentKill` 165, `catchUpSteps` 144 (copies the
+  agent list every step), `priceView` 132, `agentMendKit` ~127 (check the bag for a kit before `lowestDurFrac`: pure, ~1.5%).
+  No pure-bookkeeping cut of 5%+ was found: the lead is a typed-array mirror of beliefs (written all over the code) or
+  a designed cut of visit volume. Pins on v0.199.0: full c2f3ef01cf16bf53d6544835cf368a3b59f0dc6b, `--core` 06770a2e22d093051b9fa6d1e389ca756e89f31f.
 - [ ] Gathering 4 / Perf 4b: catch-up is still ~4 s in simhash (goal ≤3.7 s): the cost is the volume of trading and
   crafting, not per-material loops: profile the offline trade/craft steps themselves. Three of the new curios had no
   trades in a diag run (rich adventurers' wanted-curio bids on rare ones may sit forever: cap their age).
