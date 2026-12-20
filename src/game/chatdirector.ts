@@ -43,6 +43,8 @@ export const DEED_ONLOOKER = 0.45;
 export const PARTY_DEED_GAP = 20;
 /** How many recent thread openers (realm-wide) are kept out of the draw. */
 export const THREAD_RECENT = 8;
+/** Quests Q7: realm-wide silence between two bounty-claim lines. */
+export const CLAIM_GAP = 60;
 
 export const enum Prio {
   Ambient = 0,
@@ -115,6 +117,19 @@ export class ChatDirector {
     this.said++;
     return true;
   }
+
+  /**
+   * Quests Q7: an adventurer just claimed a notice's bounty (a real kill). The claim outranks ambient talk in its
+   * area, but the claimer's own gap still holds, and at most one claim line per `CLAIM_GAP` s realm-wide.
+   */
+  claim(a: AgentState): boolean {
+    if (this.h.quiet) return false;
+    if (this.h.now - this.claimLast < CLAIM_GAP) return this.drop();
+    if (!this.allow(a, Prio.Party)) return false;
+    this.claimLast = this.h.now;
+    return true;
+  }
+  private claimLast = -1e9;
 
   private drop() {
     this.dropped++;

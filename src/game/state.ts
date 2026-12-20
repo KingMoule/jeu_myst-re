@@ -18,6 +18,7 @@ import type { GranaryState } from './granary';
 import type { EconHistory } from './history';
 import type { ChronicleState } from './chronicle';
 import type { WorldBossSave } from './worldboss';
+import type { BountySave } from './questboard';
 import type { AgentSpec, CornersSave } from './merchants';
 import type { SeasonSave } from './seasons';
 import type { QuestSave } from './quests';
@@ -306,6 +307,8 @@ export interface GameState {
   /** Realm Chronicle issues (optional; filled by migrate() for older saves). */
   chronicle?: ChronicleState;
   /** World boss schedule cursor and kill log (optional; filled lazily by ensureWorldBoss). */
+  /** Bounty claims on the notice board (questboard.ts, Quests Q7; optional, defaults cover old saves). */
+  bounties?: BountySave;
   worldBoss?: WorldBossSave;
   /** Last season turn the realm has handled (optional; filled lazily by ensureSeason). */
   season?: SeasonSave;
