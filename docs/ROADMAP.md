@@ -395,10 +395,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] S3.2 (gameplay): refs `p:<n>` and combat per actor: targets, shares (`w = min(1, 1.2 x share)`), personal loot,
     elites and bosses scaled by engaged players. — v0.198.0: combat per player (`quarry`, shares, personal loot, +50% elite / +70% boss health per extra player); solo byte-identical.
   - [ ] S3.3 (gameplay): `PlayerWorld` part 1: places, ruins per player, outposts, explored, goals, lore, attune, sets, travel.
+  - [x] S3.3a — vNEXT: `PlayerWorld` part 1: ruins, moon, outposts, explored (goals, lore, attune and sets checked).
+  - [ ] S3.3b places: `places` moves into `PlayerWorld` (finds, days, story stages, omens), the cairn stones stay the realm's, omens and Old Rootgrubber are split into a realm part and a per-player part, and each payee gets their own first kill.
   - [ ] S3.3: with two payees the Rootgrubber first-kill flag goes only to the first until places' first kills are per player.
   - [ ] S3.4 (gameplay): economy by player id: order owners, realm mailboxes for offline players, contracts per player.
   - [ ] S3.4 follow-up: a player who leaves keeps resting orders, and per-player caravan shares (`pDmg`); caravans `bank` / `playerShare` stay one saved pool until then.
   - [ ] S3.5 (gameplay): `PlayerWorld` part 2: works, rivalry, loans, season keepsakes, homestead, sponsored cargo.
+  - [ ] S3.5: goal and lore-shelf checks that read `homestead` or `works.mine`.
   - [ ] S3.6 (engine, after S2.3): `RealmHost` with many actors, per-character lock, player doc v2, `maxPlayers`, idle
     monster stepping, `scripts/realmload.ts` (16 clients, tick p95 ≤ 10 ms).
   - [ ] S3.6 follow-up: `adjustBond` / `addOffer` must drop `KEEPER_REF` before calling `useKeeper` (values written in realm phases would be stored under the keeper).
@@ -406,6 +409,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] S3.6 perf: if the 16-client profile shows `rootTick` or the world-boss telegraph, turn their `g.roster` `for…of` loops into indexed loops like `quarry`.
   - [ ] S3.7 (engine): interest per actor, other players on the wire and in the client (≤ 16 kB/s mean per player).
   - [ ] S3.6/S3.7: loot visibility on the server (`lootDiff` canTake filter, the loot intent).
+  - [ ] S3.6: until the documents are split, the first server actor still uses `g.s` as its own world; apply the `ensureX` repairs to a joiner's saved `PlayerWorld` at join (a damaged `outpost.found` would throw inside `someMine` and stop the tick for everyone).
+  - [ ] S3.6: the far outpost's caravan road depends on who is online and can flicker as players come and go; consider a saved 'found by someone' flag for the realm.
   - [ ] S3.8 (engine + gameplay): the transfer journal and the Exchange (escrow, 3 s lock, taxed gold); dupe suite.
   - [ ] S3.9 (gameplay): chat between players (scopes, own budget, rates, mute, block, tabs and density).
   - [ ] S3.10 (gameplay): mixed parties of players and adventurers.
@@ -423,6 +428,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] S3.14: items per head with two players are about 1.33x solo because elite spoils are not scaled per paid player; tune the health steps.
   - [ ] S3.14: a world boss grown for extra players raises `contributorMin` mid-fight for everyone, adventurers included; base the threshold on its health before growth (`baseHp ?? maxHp`) or check adventurers' world-boss pay with 2 and 4 actors.
   - [ ] S3.15 (gameplay, after launch): challenges between players (contests, a sparring bout at a muster point).
+  - [ ] S3.x: two players who search the same ruin on the same day get the same find (each with their own dry streak): decide whether that is wanted.
+  - [ ] S3.x perf: `eachPlayer` allocates a closure per player per call (about 2 per tick on the chunked map); inline if a profile shows it. `ensureOutpost`'s `'time' in s` test is fragile. `intros` has no owner.
 - [ ] Launch: fresh start for everyone on the server (owner decision: no data carried over).
 - [ ] Scale 1 (after S2, solo play only: the server stores realms; docs/SCALING.md phase 0): saves in IndexedDB with gzip (`CompressionStream`); the
   packed local-storage copy stays as the synchronous unload path and the fallback; old saves move over on load.
