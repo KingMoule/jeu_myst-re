@@ -3222,3 +3222,23 @@
 - Simhash: pieces 2+3 alone leave v0.199.0 main's hashes unchanged (full c2f3ef01..., core 06770a2e...; the roadmap's older pins were already stale); the hold moves them to full 561797cbb7b5af0e8b9f7d631e33394bb04bf466, `--core` a064b48f29fdcfb3ad62b447bc655f8160aa9b1b. No test pins them.
 - QA fixes: a lone paid player who is not the acting one (a server) goes through the pay list too; `playersOn` counts only players still in the game (as `killPayees`); a catch-up shorter than `BOUNTY_HOLD` (hidden tab, quick reload) holds nothing and a hold is never extended. Hashes unchanged.
 - Tests: tests/bountypay.test.ts (hold after a return, a later absence still claims, determinism, two players paid, mark off the wire, migrate repairs).
+
+## v0.200.1 — QA 11: hostile bounty boards, Q10 follow-ups (qa-tester)
+- `sanitizeBounties` (questboard.ts) runs in `migrate` after `sanitizeQuestRealm`: a non-object board becomes a fresh one; a bad or future cursor steps back one slot; claims without a valid band, slot, name or time are dropped, duplicates per band+slot dropped, list capped at BOUNTY_LOG; bad `shared`/`line`/`paid`/`offline` cleaned. A healthy board is untouched byte for byte, a missing one stays missing. No SAVE_VERSION bump.
+- Fixed: a damaged save with a claim on the current slot whose `by` or `line` was not text crashed the Notices tab (`noticeHtml`).
+- tests/attune2.test.ts and tests/qa6.test.ts helpers build the game under a fixed `Date.now` (their two clock-dependent cases are pinned).
+- tests/qa_11.test.ts, 10 scenarios: healthy/hostile boards through migrate, a junk claim on the live slot, reload inside the hold, returns of 599 s vs 600 s, two absences in a row, a player leaving mid-kill on the shared pay path, an adventurer's kill after a leave, a 2-day + 1-day realm with board gold equal to the ledger, the skill pin.
+- Open (roadmap, Q7 follow-ups): the catch-up skips a held slot even after the hold expired, so a second absence ending in the same slot never claims it offline; fixing it moves the simhash.
+
+## v0.200.2 — Polish: sound, the Questbook and the notices get a voice (sound-designer)
+- src/audio/questcues.ts (`hookQuestCues`, listens to game events only) and 7 new kinds in src/audio/sfx.ts, each rate-limited, through the usual mute/volume check: quest taken, step done, all steps done, reward claimed, a new hint, a bounty bell for the player's claim or share, a softer bell fading with distance (floor 0.15 at 60+ tiles) for an adventurer's claim.
+- Peaks 0.03-0.09 (levelup is 0.16). New event `bounty` emitted from `onBountyDeath` (no audio in src/game).
+- Levels set by numbers: nobody could listen in a cloud session. tests/questcues.test.ts.
+- Open (roadmap, next to Sound 6): `bounty` is not in FORWARD_EVENTS (realm/wire.ts), so the bells are silent on the server path; `sfx` 'rare' and 'pickup' are not sound kinds (silent); a page-turn for the book's tabs.
+
+## v0.201.0 — Chat 8: adventurers talk about what they just bought (gameplay-programmer)
+- `BUY_TALK` in src/data/chatbank.ts (37 lines; causes good / bargain / gear, generic + per personality); `ChatDirector.bought` (chatdirector.ts) with its own gaps (`BUY_GAP` 45 s per area, `BUY_AGENT_GAP` 240 s per buyer; bargain = price at or under 0.8 x the buyer's belief), fed by `Sim.onTrade` and gear-listing buys; silent in catch-up.
+- Purchase lines draw from a side rng and never write the shared chat budgets, so behaviour is unchanged: `simhash --core` still a064b48f29fdcfb3ad62b447bc655f8160aa9b1b.
+- Chat rate (scripts/chatrate.ts, 10 min idle in town): 10.8 -> 11.7 lines/min. The diag and chatrate print said/dropped/threads/deeds/buys.
+- tests/chatbuy.test.ts (6 scenarios).
+- Open: an onlooker answering a bargain (roadmap, chat line).
