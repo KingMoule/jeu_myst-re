@@ -25,7 +25,11 @@ export type SfxKind =
   | 'questClaim'
   | 'questHint'
   | 'bounty'
-  | 'bountyFar';
+  | 'bountyFar'
+  // small finds (places, ruins, homestead, lore, outpost): an everyday pickup, a rarer find; the book's tab turned
+  | 'pickup'
+  | 'rare'
+  | 'page';
 
 /** Minimum seconds between two plays of the same sound key. */
 const GAP: Record<SfxKind, number> = {
@@ -49,6 +53,9 @@ const GAP: Record<SfxKind, number> = {
   questHint: 2,
   bounty: 1.5,
   bountyFar: 4,
+  pickup: 0.12,
+  rare: 0.6,
+  page: 0.08,
 };
 
 /** Pure throttle: remembers the last time each key fired. */
@@ -311,6 +318,22 @@ export class Sfx {
         this.tone('sine', 810.5 * jit, 810.5 * jit, t, 0.45, 0.025);
         this.tone('square', 1318.5, 1318.5, t + 0.12, 0.05, 0.03);
         this.tone('square', 1975.5, 1975.5, t + 0.17, 0.12, 0.03);
+        break;
+      case 'pickup':
+        // a soft pluck: a short triangle blip that lifts a fifth, with a breath of cloth
+        this.noise(t, 0.05, 0.04, 'bandpass', 1600 * jit, 0.9);
+        this.tone('triangle', 440 * jit, 660 * jit, t, 0.09, 0.07);
+        break;
+      case 'rare':
+        // a brighter find: a sine A5 then E6 shimmer and a long faint high octave (below the loot r>=3 cue)
+        this.tone('sine', 880 * jit, 880 * jit, t, 0.3, 0.07);
+        this.tone('sine', 1318.5 * jit, 1318.5 * jit, t + 0.07, 0.4, 0.06);
+        this.tone('sine', 1760 * jit, 1760 * jit, t + 0.14, 0.7, 0.03, 0.04);
+        break;
+      case 'page':
+        // a page turned: a short rising highpass rustle, no pitch
+        this.noise(t, 0.07, 0.045, 'bandpass', 2800 * jit, 0.7);
+        this.noise(t + 0.04, 0.05, 0.03, 'highpass', 4000 * jit);
         break;
       case 'bountyFar': {
         // the same bell, far off: no partial, no coin, scaled by the level given (0.15..1 of 0.045)

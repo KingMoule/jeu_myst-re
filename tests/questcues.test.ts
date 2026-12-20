@@ -3,8 +3,11 @@ import { BOUNTY_HEAR, bountyLevel, hookQuestCues, questCue } from '../src/audio/
 import { Sfx, type SfxKind } from '../src/audio/sfx';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
+import { BOUNTY_SLOT } from '../src/data/questboard';
+import { bountySlot, bountyTarget } from '../src/game/questboard';
+import { FORWARD_EVENTS } from '../src/game/realm/wire';
 
-// a stub AudioContext: enough nodes for the synth, a clock the test moves, and a count of the oscillators started
+// a stub AudioContext: enough nodes for the synth, a clock the test moves, and a count of the voices (oscillators and noise) started
 class Param {
   value = 0;
   setValueAtTime() {}
@@ -40,6 +43,7 @@ class Ctx {
     return new Node();
   }
   createBufferSource() {
+    this.started++;
     return new Node();
   }
   createBuffer(_c: number, len: number) {
@@ -54,7 +58,7 @@ function liveSfx() {
   return { s, c };
 }
 
-const CUES: SfxKind[] = ['questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'bounty', 'bountyFar'];
+const CUES: SfxKind[] = ['questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'bounty', 'bountyFar', 'pickup', 'rare', 'page'];
 
 describe('questbook cues', () => {
   it('maps each quest event to its cue; ticks stay silent', () => {
@@ -104,5 +108,28 @@ describe('questbook cues', () => {
     s.setVolume(0);
     for (const k of CUES) expect(s.play(k)).toBe(false);
     expect(c.started).toBe(0);
+  });
+
+  it('a real bounty kill emits bounty: the player\'s own, then an adventurer\'s far off; the server forwards it', () => {
+    const g = new Game(newGame('Tester'));
+    g.sim.catchUp(6 * 3600, { step: 600 });
+    g.s.time = (bountySlot(g.now) + 1) * BOUNTY_SLOT + 5;
+    g.update(0.05);
+    const got: unknown[][] = [];
+    g.on('bounty', (...a: unknown[]) => got.push(a));
+    const mine = bountyTarget(g, 't1')!;
+    g.hitMonster(mine, mine.hp + 1e6, 'player');
+    expect(mine.dead).toBe(true);
+    expect(got).toEqual([[true, mine.x, mine.y]]);
+    const theirs = bountyTarget(g, 't2')!;
+    const a = g.sim.agents.find((x) => x.online) ?? g.sim.agents[0];
+    g.hitMonster(theirs, theirs.hp + 1e6, a.id);
+    expect(got[1]).toEqual([false, theirs.x, theirs.y]);
+    const cues: SfxKind[] = [];
+    hookQuestCues(g, (k) => cues.push(k));
+    g.emit('bounty', ...got[0]);
+    g.emit('bounty', ...got[1]);
+    expect(cues).toEqual(['bounty', 'bountyFar']);
+    expect(FORWARD_EVENTS).toContain('bounty');
   });
 });

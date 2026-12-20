@@ -348,7 +348,11 @@ async function boot() {
     syncSound();
     sfx.play(kind, arg);
   };
-  document.addEventListener('click', (e) => (e.target as HTMLElement)?.closest?.('button') && play('click'));
+  // a button clicks; the Questbook's tabs turn a page
+  document.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement)?.closest?.('button');
+    if (b) play(b.hasAttribute('data-qt') ? 'page' : 'click');
+  });
   g.on('sfx', (kind: SfxKind, arg?: string | number | boolean) => play(kind, arg));
   hookQuestCues(g, play);
   // ---- ambience: the place's own sound, refreshed every half second (zone, night, below ground, beside water)
