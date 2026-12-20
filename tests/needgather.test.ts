@@ -4,6 +4,7 @@ import { xpForLevel } from '../src/data/skills';
 import { Game } from '../src/game/game';
 import { NEED_GATHER_PULL, gatherNodeFor, needGatherWant } from '../src/game/needgather';
 import { ensureNeeds, type Need } from '../src/game/needs';
+import { travelPurpose } from '../src/game/travel';
 import { newGame } from '../src/game/save';
 import type { AgentState } from '../src/game/state';
 
@@ -118,5 +119,52 @@ describe('needs follow-up: a crafter gathers the input they pinned', () => {
     const q = pin(g, a, 'ore_copper');
     q.q = 'quest_x';
     expect(needGatherWant(g.s, a)).toBeNull();
+  });
+});
+
+describe('needs follow-up: the trip shows and is talked about once', () => {
+  /** Pick until a need-gather task comes up, then start it (doGather picks the node). */
+  function start(g: Game, a: AgentState) {
+    const sim = g.sim as any;
+    let tries = 0;
+    do {
+      a.task = { kind: 'idle', until: 0 };
+      sim.chooseTask(a);
+    } while (!(a.task.kind === 'gather' && sim.runtime(a).gatherFor) && tries++ < 200);
+    const rt = sim.runtime(a);
+    rt.node = null;
+    rt.think = 0;
+    sim.doGather(a, rt, 0.1);
+    return rt;
+  }
+
+  it('names the trip, and the label ends with the task', () => {
+    const g = fresh();
+    const a = crafter(g);
+    pin(g, a, 'ore_copper');
+    start(g, a);
+    expect(travelPurpose(g, a.id)).toBe('Gathering Copper Ore for the bench');
+    a.task = { kind: 'idle', until: g.now + 60 };
+    for (let i = 0; i < 40; i++) g.update(0.25);
+    expect(travelPurpose(g, a.id)).toBeNull();
+  });
+
+  it('one line per Need, and muting it leaves the sim identical', () => {
+    const run = (mute: boolean) => {
+      const g = fresh();
+      const a = crafter(g);
+      a.lastChat = -1e9;
+      const d = (g.sim as any).director;
+      if (mute) d.needGather = () => false;
+      pin(g, a, 'ore_copper');
+      start(g, a);
+      start(g, a);
+      return { g, a, lines: d.gatherLines as number };
+    };
+    const on = run(false);
+    expect(on.lines).toBe(1);
+    const off = run(true);
+    expect(JSON.stringify(off.g.s.agents)).toBe(JSON.stringify(on.g.s.agents));
+    expect((off.g.sim as any).r.next()).toBe((on.g.sim as any).r.next());
   });
 });

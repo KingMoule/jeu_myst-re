@@ -3282,7 +3282,9 @@
 - One hook after the safety/session/party/event calls; no saved field (`Runtime.gatherFor`), offline catch-up untouched.
   Probe (48 h catch-up then 60 live min): 212 want-samples, 111 of them already on the way.
 - Simhash unchanged (full 561797cb..., `--core` a064b48f...): nobody holds such a Need in the hash's 2 live minutes.
-- Files: game/needgather.ts (new), game/sim.ts; tests/needgather.test.ts (6).
+- Seen and heard (sim critic's must-have): the walk wears a trip label ("Gathering <material> for the bench") and the
+  chat director says one line per adventurer per Need from `NEED_GATHER_TALK` (own 45 s gap per area, side rng, silent offline).
+- Files: game/needgather.ts (new), game/sim.ts, game/chatdirector.ts, data/chatbank.ts; tests/needgather.test.ts (8).
 
 ## v0.205.0 — ML3: Undercroft cuttings (gameplay-programmer)
 - Late game, linked loop: feeds L9 (croft garden) and L2 (alchemy/cooking), draws on L5 (the Hollow Stair). Wardens from

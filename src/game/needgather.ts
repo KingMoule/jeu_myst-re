@@ -45,6 +45,12 @@ const canWork = (a: AgentState, d: GatherNodeDef) => levelForXp(a.xp[d.skill]) >
  * leather, a smith's bar), a raw input of a recipe they can make it with. Cheap: a walk over the board's few open
  * needs and a material's handful of recipes, no allocation.
  */
+/** The Need the last non-null needGatherWant answered for (its id), read right after the call. */
+let wantNeed = 0;
+export function lastWantNeed(): number {
+  return wantNeed;
+}
+
 export function needGatherWant(s: GameState, a: AgentState): GatherNodeDef | null {
   const open = s.contracts?.needs?.open;
   if (!open) return null;
@@ -55,7 +61,7 @@ export function needGatherWant(s: GameState, a: AgentState): GatherNodeDef | nul
     if (short <= 0) continue;
     const d = NODE_FOR.get(n.mat);
     if (d) {
-      if (canWork(a, d)) return d;
+      if (canWork(a, d)) return (wantNeed = n.id), d;
       continue;
     }
     const rs = MAKES.get(n.mat);
@@ -67,7 +73,7 @@ export function needGatherWant(s: GameState, a: AgentState): GatherNodeDef | nul
       for (let j = 0; j < r.inputs.length; j++) {
         const x = r.inputs[j];
         const nd = NODE_FOR.get(x.id);
-        if (nd && canWork(a, nd) && (a.bag[x.id] ?? 0) < x.qty * crafts) return nd;
+        if (nd && canWork(a, nd) && (a.bag[x.id] ?? 0) < x.qty * crafts) return (wantNeed = n.id), nd;
       }
     }
   }

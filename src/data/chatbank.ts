@@ -468,3 +468,17 @@ export function pickChatLine(kind: ChatKind, personality: Personality | undefine
   if (recent.length > CHAT_RECENT) recent.splice(0, recent.length - CHAT_RECENT);
   return t;
 }
+
+/**
+ * Needs follow-up: an adventurer heads out to gather the raw input of their own inputs Need (needgather.ts), said once
+ * per Need when the trip starts. Slots: {mat} (the material's name). `any` suits every node; `bySkill` adds a voice.
+ */
+export const NEED_GATHER_TALK: { any: string[]; bySkill: Record<string, string[]> } = {
+  any: ["nobody's selling {mat}, guess I'll cut it myself", 'board notice for {mat} is still up. fine, off to get it', 'bench is waiting on {mat}. heading out'],
+  bySkill: {
+    mining: ['no {mat} on the post again. pick and patience then'],
+    logging: ["can't buy {mat} for love or gold. axe it is"],
+    fishing: ['{mat} nowhere on the book. rod out, back soon'],
+    herbalism: ['out of {mat} and nobody picks it. into the brush'],
+  },
+};

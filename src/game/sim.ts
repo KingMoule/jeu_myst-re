@@ -23,7 +23,7 @@ import { TOWN_X, TOWN_Y, type GatherNode } from './world';
 import { DEATH_WEAR, HIT_WEAR, KILL_WEAR, KIT_IDS, agentRepair, applyKit, kitFor, kitValue, ledgerKit, durability, isBroken, lowestDurFrac, maxDurability, wearAll, wearItem, wearRandom } from './repair';
 import { agentKnowsRecipe, agentsTakeContracts, tickContracts } from './contracts';
 import { needsTick } from './needs';
-import { NEED_GATHER_PULL, needGatherWant } from './needgather';
+import { NEED_GATHER_PULL, lastWantNeed, needGatherWant } from './needgather';
 import { rolesCaughtUp } from './quests';
 import { RIDDLE_REF, noticesCatchUp, riddleWalkAct } from './notices';
 import { whisperReply, whisperGossip } from './profile';
@@ -40,7 +40,7 @@ import { raidCall, raidCoarse, raidedWarren, warrenScarce } from './raids';
 import { CAMP_REF, campCall, campCoarse, flankSpot } from './camps';
 import { SPLIT_GEAR, aloft, holdOff, moveMul, rootRadius, sidestep, type Catch } from './behaviors';
 import { huntersTick, riftRally } from './hunters';
-import { travelCoarse, travelTick } from './travel';
+import { startTrip, travelCoarse, travelTick } from './travel';
 import { PLACE_REF, placeVisitAct, placesCoarse, placesSimTick } from './places';
 import { HAUL_REF, haulAct, haulCoarse, haulSimTick } from './haulers';
 import { OUTPOST_REF, outpostCoarse, outpostHaunts, outpostSimTick, outpostTrade, outpostTradeAct, outpostVisitAct } from './outpost';
@@ -134,6 +134,8 @@ export interface Runtime {
   gattune?: { key: number; set: Set<string> };
   /** Needs follow-up: the node a gather task was sent out for (their own inputs Need, needgather.ts); runtime only. */
   gatherFor?: GatherNodeDef | null;
+  /** The Need that gather task is for (its id: one chat line per Need). */
+  gatherNeed?: number;
 }
 
 const lv = (a: AgentState, s: SkillId) => levelForXp(a.xp[s]);
@@ -1875,6 +1877,7 @@ export class Sim {
     if (pick === 'gather') {
       if (ng) {
         rtt.gatherFor = ng;
+        rtt.gatherNeed = lastWantNeed();
         a.task = { kind: 'gather', until: now + this.r.range(200, 600) };
         return;
       }
@@ -2251,6 +2254,10 @@ export class Sim {
         if (best && ap && this.walk(a, ap[0], ap[1])) {
           rt.node = best;
           rt.timer = 0;
+          // a named trip (travel.ts: shown on the profile and on hover, ends on arrival or a change of task) and once per Need a line
+          const mn = MAT[gf.yields].name;
+          startTrip(g, a, `Gathering ${mn} for the bench`, ap[0], ap[1], g.now + 600);
+          this.director.needGather(a, rt.gatherNeed ?? 0, mn, gf.skill);
           return;
         }
       }
