@@ -333,6 +333,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     its quarry's spot 1.5 s, it bursts out there; a gentler first lunge, every third wide). v0.203.1: own shapes ('snapper': shut
     and jaw-open frames; 'pike': a burst frame). Left: a home-distance check before a dive, shots of the rings in 3D and 2D,
     the sunk pike's mound as a fin in the water, B's material for a recipe line, a narrative pass on the hint and floats.
+  - [ ] QA12 follow-up (land B): Gristlejaw bursts at its quarry's old spot even after the quarry died or recalled to town (the burst is empty, but it lands far from home); consider dropping a dive whose quarry is gone or in a safe spot at burst time. Shell glances and DoT ticks: check whether a damage-over-time tick counts as a blow toward a shutting once DoTs reach Realm 2.0 monsters.
   - [x] v0.180.0 — Polish: sprite pass on the stag, the briar bear, the urchin and the ram (voxel models follow).
     Next: a glow on spine and thorn tips during wind-ups, deeper antler tines in 3D.
 - [ ] Realm 2.0 specs still to write (game-designer): threshold works and the opening order of the unwoven lands; beacon
