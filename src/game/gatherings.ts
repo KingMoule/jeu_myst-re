@@ -9,7 +9,7 @@ import { adjustBond } from './bonds';
 import { RECIPE, type Recipe } from '../data/recipes';
 import type { AgentState, GameState } from './state';
 import type { Game } from './game';
-import { isMe, isPlayerRef, refOf } from './actor';
+import { SOLO_REF, isMe, isPlayerRef, refOf } from './actor';
 
 /**
  * Patron gatherings (Contracts 5.0): now and then a patron hosts an event by the Contract Board — a feast, a
@@ -299,9 +299,9 @@ function playerArrives(g: Game, G: Gathering) {
   g.emit('contracts');
 }
 
-/** Units the player may still give at this gathering. */
-export function playerGiftRoom(G: Gathering): number {
-  return Math.max(0, GATHER_PLAYER_CAP - (G.by.player ?? 0));
+/** Units a player (`me`, a player's ref; the UI's own player by default) may still give at this gathering. */
+export function playerGiftRoom(G: Gathering, me: string = SOLO_REF): number {
+  return Math.max(0, GATHER_PLAYER_CAP - (G.by[me] ?? 0));
 }
 
 /** Standing the player's next `q` units would earn (per-gathering cap and host perk included). */
@@ -325,8 +325,8 @@ export function playerGive(g: Game, mat: string): GiveResult {
   const k = GATHER_KINDS[G.patron];
   if (!k.wants.includes(mat)) return { ok: false, msg: `That is not wanted at the ${k.name}.` };
   if (g.delve || dist(g.p.x, g.p.y, G.x + 0.5, G.y + 0.5) > GATHER_REACH) return { ok: false, msg: `Go to the ${k.name}, by the Contract Board.` };
-  const q = Math.min(countMat(g.p.inv, mat), playerGiftRoom(G));
-  if (q <= 0) return { ok: false, msg: playerGiftRoom(G) <= 0 ? 'You have given all you can at this gathering.' : 'You carry none of that.' };
+  const q = Math.min(countMat(g.p.inv, mat), playerGiftRoom(G, refOf(g)));
+  if (q <= 0) return { ok: false, msg: playerGiftRoom(G, refOf(g)) <= 0 ? 'You have given all you can at this gathering.' : 'You carry none of that.' };
   if (!G.came.includes(refOf(g))) playerArrives(g, G);
   const rep = playerGiftRep(s, G, mat, q);
   const gold = playerGiftThanks(s, G, mat, q);

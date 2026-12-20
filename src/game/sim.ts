@@ -2591,7 +2591,7 @@ export class Sim {
       // undercutting someone's resting ask (or seeing the player do it) is noticed
       if (ask && ask.owner !== a.id && filled < surplus) {
         if (isMe(this.g, ask.owner) && ask.price < belief * 0.9) this.bonds.onPlayerUndercut(a);
-        else if (!isMe(this.g, ask.owner) && price < ask.price * 0.97) this.bonds.onUndercut(ask.owner, a);
+        else if (!isPlayerRef(ask.owner) && price < ask.price * 0.97) this.bonds.onUndercut(ask.owner, a);
       }
     }
     // buy needs (Gathering 3, perf: the key list, as above; nothing below adds to or takes from `needs`)

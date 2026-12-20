@@ -357,6 +357,10 @@ sweep's and S3.2-S3.12's remaining work; S3.14 asserts 0 with a keeper. `/status
   adventurer-only filter, the TTL of adventurers' orders) and whose true arm touches no player's state:
   `x === 'player'` -> `isPlayerRef(x)`; `!==` -> `!isPlayerRef(x)`; `filter((m) => m !== 'player')` ->
   `filter((m) => !isPlayerRef(m))`; `includes('player')` -> `some(isPlayerRef)`. Worked example: `chronicle.ts` bouts.
+- R2 vs R3, settled in the review: a test that *keeps every player in or out* of an adventurers' process (guild bank
+  spending, auto-built halls, pruning, the party slots and lookups, adventurer-only loops, stragglers kept while any
+  player is their target) is R3, because R2 would drop the other players there; a test about *my* membership, target,
+  leadership or leaving stays R2. Hoisting `const me = refOf(g)` above an `if` only adds stray counts: allowed.
 - **R4 route** (kernel only, done): a branch that pays or tells the player a ref names: `const pa = actorOf(g, x); if (pa)
   g.withActor(pa, () => ...)`. `Game.credit`, `giveMat`, `giveItem`, the settlement's `onTrade` acts. Swarm: never.
 - **R5 keys**: a record keyed by refs read or written at the literal key `player` (`G.by.player`, `f.by.player`,
@@ -417,4 +421,7 @@ hash equal); **C** wave 4 after S2.4 merges and the branch is rebased (`guilds.t
 | W3.1 | data-clerk | repair.ts, questrewards.ts, profile.ts | 4 x R1 listed |
 | W3.2 | data-clerk | market.ts, partyshare.ts, factor.ts | market 2 x R3, partyshare R2 + R1, factor 1 x R1; keep factor 183 189 190 241 242 |
 | W4.1 | builder | guilds.ts, playerops.ts | after S2.4 merges and the branch is rebased; keep guilds 28 30 62 (comments) |
+Review (2026-12-20): ACCEPT; the engine also swept S2.4's `ops.ts` (party ops: R1), `socialops.ts` `freeSeat` (R1) and
+`socialview.ts` (view R1, names R2), gave `playerGiftRoom(G, me = SOLO_REF)` its ref, set sim's undercut else-branch to
+R3, and left caravans' `bank`/`playerShare` (`k === 'player'`, one `pDmg` pool on the saved caravan) for S3.4.
 Not swept: works.ts (all keeps: `lay`'s sentinel), state.ts and world.ts (comments), game.ts (S3.2), wire.ts (S3.7).

@@ -4,6 +4,7 @@
 // calls, same order, same events). Also `freeSeat`: what the realm server clears when the player in the seat changes.
 // DOM-free.
 import type { Game } from './game';
+import { refOf } from './actor';
 import type { PartyResult } from './parties';
 
 /** The adventurers' party offer taken (what `PartyApi.accept` answered before S2.4). */
@@ -43,7 +44,7 @@ export function guildLeave(g: Game): boolean {
  */
 export function freeSeat(g: Game): void {
   const P = g.sim.parties;
-  if (P.playerParty) P.leave('player');
+  if (P.playerParty) P.leave(refOf(g));
   P.invite = null;
   g.sim.guilds.invite = null;
 }

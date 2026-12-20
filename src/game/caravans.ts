@@ -597,6 +597,7 @@ export function caravanCall(g: Game, a: AgentState): boolean {
 }
 
 /** Bank a fallen (or leftover) raider's damage taken: the player's and everyone's (playerShare). */
+// S3.1b R6: `pDmg` is one pool on the saved caravan with no Game in scope: players' shares per ref are S3.4's
 function bank(cv: Caravan, m: Monster) {
   for (const [k, v] of m.contrib) {
     cv.raidDmg += v;
