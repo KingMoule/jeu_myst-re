@@ -18,8 +18,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] Q2 questbook UI (ui-ux-designer) — v0.191.0: `ui/questbook.ts` (J / menu entry, tabs Active/Available/Done/
     Journal, cards with found line, zones, clue, hints, glosses, steps ahead as icons, countdowns, Claim), welcome
     page, "!" badge, riddle card, toasts on every quest event, "Quest:" HUD line + one marker (`markerSpec`), moon on
-    the dial's hover, phone bottom sheet with folded cards. Quest ops in S2.3's OPS table. Follow-up: 'zone'
-    marks show no marker yet.
+    the dial's hover, phone bottom sheet with folded cards. Quest ops in S2.3's OPS table. 'zone' marks got a marker in v0.195.0.
   - [x] Q3 chapter 1 text (narrative-designer) — v0.190.1: C4, R1, R2, C1 final text (found line, zones, glosses, clues,
     nudges, miss lines, journal); fairness lint tests/questtext.test.ts; steps waiting on Q1b/Q4 hooks carry `hook` flags.
   - [x] Q4 the Sunk Chest (world-builder) — v0.192.1: `HIDDEN` things (data/places.ts), not places: the chest lies at the
@@ -37,10 +36,17 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     Whisperwillow for bows, a new staff unique) and R5 (a new quest-only ring, the Sleeper's brother's) in Q9; a
     chat-director cause for claims and keepsakes (Q7).
   - [x] Q6 QA chapter 1 (qa-tester) — v0.193.1: every quest end to end, abandon/resume (C1 with a role), offline crop step, save size, views, phone, the realm server path (`tests/questch1.test.ts`); fixed a realm leave/join race.
-  - [ ] Q7 (phase 2) bounties and adventurer competition (gameplay-programmer): notices tab, affixed targets, share
+  - [ ] (hand-off 2026-12-20: built on branch `feat/bounties`, QA gate PASS, but CI's full suite fails 4 tests with it:
+    economy (rift_ember unbounded over 30 days), outpost2_haulers (gold bound), qa-recent2 (no caravan escorts after a
+    2-day catch-up), qa20 (a rescued agent's task is 'bounty' while the player is below): the live pull and offline hunts
+    take adventurers off other jobs; rebase on main (Q8's `defOf` in quests.ts/questbook.ts), fix, renumber, ship.
+    Pay: 30 x band top level (§3c) vs §8's "never better than the elite's drop": decide in a balance pass)
+    Q7 (phase 2) bounties and adventurer competition (gameplay-programmer): notices tab, affixed targets, share
     window, sim pull, chat causes; new simhash recorded.
-  - [ ] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer): templates, adventurer solves,
-    camp-tale nudges, Chronicle lines, late solves still pay.
+  - [x] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer) — v0.195.0: `game/notices.ts` (riddle per
+    realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
+    camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
+    re-show the riddle card each week, questchat lines for notice claims, validate `questRealm` in `migrate`.
   - [ ] Q9 (phase 2) chapter 2 (narrative-designer, then world-builder): R3, R4, R5, C5, C2, C3, rites, riddle
     templates, ~60 chat lines, the Stair flagstone prop.
     - [x] Q9 part 1 text and data (narrative-designer) — v0.194.0: the six quests in `data/quests.ts`, the 4 rites and the
