@@ -126,7 +126,6 @@ export class PartyApi {
 }
 
 // ---- polish-ui1 §1: confirm a new leader or a kick only once the realm shows it (docs/design/polish-ui1.md §1) ----
-// SKELETON: signatures only; the swarm ticket polish-ui1-W1.1 writes the bodies.
 
 export type PendingKind = 'lead' | 'kick';
 
@@ -139,22 +138,28 @@ export type PendingView = { leader: Ref; members: readonly { ref: Ref }[] } | nu
  * is dropped silently.
  */
 export class PendingConfirm {
+  private waits: { kind: PendingKind; ref: Ref; text: string; at: number }[] = [];
   constructor(readonly timeoutS = 10) {}
   /** Starts a wait; a new wait for the same kind and ref replaces the old one. `nowS`: performance.now() / 1000. */
   expect(kind: PendingKind, ref: Ref, text: string, nowS: number): void {
-    void kind;
-    void ref;
-    void text;
-    void nowS;
+    this.waits = this.waits.filter((w) => !(w.kind === kind && w.ref === ref));
+    this.waits.push({ kind, ref, text, at: nowS });
   }
   /** The texts of the waits the view now confirms (each returned once, then dropped); drops timed-out waits. */
   check(view: PendingView, nowS: number): string[] {
-    void view;
-    void nowS;
-    return [];
+    const out: string[] = [];
+    const keep: typeof this.waits = [];
+    for (const w of this.waits) {
+      const done =
+        w.kind === 'lead' ? view !== null && view.leader === w.ref : view === null || !view.members.some((m) => m.ref === w.ref);
+      if (done) out.push(w.text);
+      else if (nowS - w.at <= this.timeoutS) keep.push(w);
+    }
+    this.waits = keep;
+    return out;
   }
   /** Waits still open. */
   get size(): number {
-    return 0;
+    return this.waits.length;
   }
 }

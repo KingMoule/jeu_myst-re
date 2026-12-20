@@ -5,6 +5,7 @@ import { agentProfile } from '../game/profile';
 import type { UI } from './ui';
 import { guildTagHtml } from './guildui';
 import { renderProfileParty } from './partyui';
+import { plural } from './text';
 
 /** Adventurer profile panel: opened by clicking an adventurer in the world, the Realm list or chat. */
 export class ProfilePanel {
@@ -150,7 +151,7 @@ ${p.standing ? `<div class="row pf-head"><span class="dim">Patrons:</span> <span
       <div class="pf-skills">${skills}</div>
       ${p.attune.length ? `<div class="row pf-head" style="flex-wrap:wrap;gap:4px"><span class="dim">Attuned:</span> ${p.attune.map((n) => `<span data-tip="${this.ui.regTip(() => `<div class="nm">${n.icon} ${escapeHtml(n.name)}</div><div>${escapeHtml(n.desc)}</div>`)}">${n.icon} ${escapeHtml(n.name)}</span>`).join(' · ')}</div>` : ''}
       <div class="title sect">Equipped</div><div class="pf-gear">${gear}</div>
-      <div class="dim fs-xs">${p.kills.toLocaleString()} kills · ${p.deaths} deaths</div>
+      <div class="dim fs-xs">${plural(p.kills, 'kill')} · ${plural(p.deaths, 'death')}</div>
       ${bonds}
       <div class="title sect">Recent deeds</div><ul class="pf-deeds">${deeds}</ul>`;
     const acc = body.querySelector<HTMLElement>('[data-ch-accept]');

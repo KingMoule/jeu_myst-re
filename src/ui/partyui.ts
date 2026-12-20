@@ -2,7 +2,7 @@ import { escapeHtml } from '../core/util';
 import type { Game } from '../game/game';
 import type { UI } from './ui';
 import { COMP_TUNE, PARTY_CHAT_COLOR, ROLE_INFO } from '../game/parties';
-import { PARTY_EVENTS, PartyApi, ToastDedupe, countdown, type PartyResult, type PartyView } from './partyapi';
+import { PARTY_EVENTS, PartyApi, PendingConfirm, ToastDedupe, countdown, type PartyResult, type PartyView, type PendingKind } from './partyapi';
 
 /** Same breakpoint as the phone HUD in style.css: the frame folds into one chip there. */
 const PHONE_Q = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
@@ -11,6 +11,8 @@ const BAD = '#ff8a70';
 /** One API and one toast filter per game, shared by the frame, the invite card and the profile card. */
 interface Kit {
   api: PartyApi;
+  /** Party ops sent to the home server: the toast waits until the mirrored party shows the change. */
+  pending: PendingConfirm;
   report: (r: PartyResult, okText?: string) => void;
   say: (t: string, c: string) => void;
   redraw: (() => void)[];
@@ -47,7 +49,7 @@ function kit(g: Game) {
       if (performance.now() - tipAt > 20000) ((tipId = ui.regTip(() => DIA_TIP)), (tipAt = performance.now()));
       return `<span class="pty-dia" style="color:${color}" data-tip="${tipId}">◆</span>`;
     };
-    k = { api, report, say, redraw, dia };
+    k = { api, pending: new PendingConfirm(), report, say, redraw, dia };
     kits.set(g, k);
   }
   return k;
@@ -63,7 +65,7 @@ const roleBadge = (role: keyof typeof ROLE_INFO | null) => {
 export function mountPartyUI(g: Game, ui?: UI) {
   const k = kit(g);
   k.ui = ui;
-  const { api, report, say, redraw, dia } = k;
+  const { api, pending, report, say, redraw, dia } = k;
   const css = document.createElement('style');
   css.textContent = `
 #partyinv { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: 380px; max-width: calc(100% - 16px); padding: var(--sp-4) var(--sp-5); display: none; font-size: var(--fs-md); line-height: 1.35; border-color: ${PARTY_CHAT_COLOR}; z-index: 6; }
@@ -258,18 +260,24 @@ export function mountPartyUI(g: Game, ui?: UI) {
         }),
     );
     const nameOf = (ref: string) => v.members.find((m) => m.ref === ref)?.name ?? '?';
+    const confirm = (r: PartyResult, kind: PendingKind, ref: string, text: string) => {
+      if (g.remoteOp && r.ok) {
+        pending.expect(kind, ref, text, performance.now() / 1000);
+        for (const f of redraw) f();
+      } else report(r, text);
+    };
     rowsEl.querySelectorAll<HTMLElement>('[data-lead]').forEach(
       (b) =>
         (b.onclick = () => {
           menuFor = null;
-          report(api.setLeader(b.dataset.lead!), `${nameOf(b.dataset.lead!)} now leads the party.`);
+          confirm(api.setLeader(b.dataset.lead!), 'lead', b.dataset.lead!, `${nameOf(b.dataset.lead!)} now leads the party.`);
         }),
     );
     rowsEl.querySelectorAll<HTMLElement>('[data-kick]').forEach(
       (b) =>
         (b.onclick = () => {
           menuFor = null;
-          report(api.kick(b.dataset.kick!), `${nameOf(b.dataset.kick!)} was removed from the party.`);
+          confirm(api.kick(b.dataset.kick!), 'kick', b.dataset.kick!, `${nameOf(b.dataset.kick!)} was removed from the party.`);
         }),
     );
   };
@@ -283,6 +291,7 @@ export function mountPartyUI(g: Game, ui?: UI) {
   const refresh = () => {
     showInvite();
     const v = api.view();
+    for (const t of pending.check(v, performance.now() / 1000)) say(t, PARTY_CHAT_COLOR);
     if (!v) {
       frame.style.display = 'none';
       sig = '';

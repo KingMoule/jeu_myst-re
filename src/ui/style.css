@@ -279,7 +279,7 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
 
 /* toasts */
 #toasts { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); pointer-events: none; }
-.toast { font-family: Georgia, serif; font-size: var(--fs-xl); text-shadow: 0 0 4px #000, 0 0 8px #000, 0 0 2px #000; animation: toast 3s forwards; white-space: nowrap; }
+.toast { font-family: Georgia, serif; font-size: var(--fs-xl); text-shadow: 0 0 4px #000, 0 0 8px #000, 0 0 2px #000; animation: toast 3s forwards; white-space: nowrap; padding: 3px 34px; border-radius: 3px; background: linear-gradient(90deg, rgba(12, 9, 6, 0) 0%, rgba(12, 9, 6, 0.66) 20%, rgba(12, 9, 6, 0.66) 80%, rgba(12, 9, 6, 0) 100%); }
 @keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 8% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px); } }
 
 /* modal */
@@ -400,6 +400,9 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   .cell:hover { border-color: #3a2c1c; }
   /* rows you tap to pick (market materials, realm lists) get a finger-sized height */
   tr.click td { padding-top: 6px; padding-bottom: 6px; }
+  /* names you tap in the realm tables (Online, Leaderboards, Guilds): a finger-high row */
+  #realm tr:has(.alink) > td { padding-top: 10px; padding-bottom: 10px; }
+  #realm td .alink { text-underline-offset: 3px; }
 }
 
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
@@ -435,7 +438,7 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #chat.folded .tabs [data-cf] { display: none; }
   #chat.folded { left: 8px; right: auto; height: auto; }
   #toasts { top: 30%; }
-  .toast { font-size: 15px; white-space: normal; text-align: center; max-width: calc(90 * var(--vw)); }
+  .toast { font-size: 15px; white-space: normal; text-align: center; max-width: calc(90 * var(--vw)); padding: 3px 22px; }
   #tip { max-width: calc(calc(100 * var(--vw)) - 16px); }
 
   /* panels become full-width bottom sheets */

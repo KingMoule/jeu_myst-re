@@ -1,4 +1,5 @@
 // Skills panel rows: how far each skill is from its next level, readable without hovering (phones have no hover).
+import { fmtDuration } from '../core/util';
 
 export interface LevelProgressLike {
   level: number;
@@ -22,7 +23,6 @@ export function skillXpLine(lp: LevelProgressLike, fmt: (n: number) => string): 
 }
 
 // ---- polish-ui1 §5: XP per hour in the skill tooltips (docs/design/polish-ui1.md "Build plan" §5) ----
-// SKELETON: signatures only; the swarm ticket polish-ui1-W1.3 writes the bodies (behaviour in the plan).
 
 /**
  * Recent XP per hour per skill, from samples of the player's XP taken on the game clock (`g.now`, seconds).
@@ -35,23 +35,36 @@ export class XpRate {
     readonly stepS = 10,
     readonly gapS = 60,
   ) {}
+  private samples: { t: number; xp: Record<string, number> }[] = [];
   /** Feeds the current XP of every skill at time t (cheap to call every HUD refresh: keeps one sample per stepS). */
   sample(xp: Readonly<Record<string, number>>, t: number): void {
-    void xp;
-    void t;
+    const s = this.samples;
+    const last = s[s.length - 1];
+    if (last) {
+      if (t < last.t) s.length = 0;
+      else if (t - last.t > this.gapS) s.length = 0;
+      else if (t - last.t < this.stepS) return;
+    }
+    s.push({ t, xp: { ...xp } });
+    while (s.length > 1 && t - s[0].t > this.windowS) s.shift();
   }
   /** XP per hour for one skill over the kept samples; 0 under 60 s of history, without gain, or when stale. */
   perHour(skill: string, t: number): number {
-    void skill;
-    void t;
-    return 0;
+    const s = this.samples;
+    if (s.length < 2) return 0;
+    const first = s[0];
+    const last = s[s.length - 1];
+    if (t - last.t > this.gapS) return 0;
+    const span = last.t - first.t;
+    if (span < 60) return 0;
+    const gain = (last.xp[skill] ?? 0) - (first.xp[skill] ?? 0);
+    return gain > 0 ? (gain / span) * 3600 : 0;
   }
 }
 
 /** The tooltip line: '' without a rate, else "1,240 xp/h lately · next level in about 12m 30s" (no ETA at the cap). */
 export function xpRateLine(perHour: number, left: number, fmt: (n: number) => string): string {
-  void perHour;
-  void left;
-  void fmt;
-  return '';
+  if (!(Number.isFinite(perHour) && perHour > 0)) return '';
+  if (left > 0) return `${fmt(perHour)} xp/h lately · next level in about ${fmtDuration((left / perHour) * 3600)}`;
+  return `${fmt(perHour)} xp/h lately`;
 }

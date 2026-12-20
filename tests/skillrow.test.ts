@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { levelProgress, xpForLevel, MAX_LEVEL } from '../src/data/skills';
-import { skillPctLabel, skillXpLine } from '../src/ui/skillrow';
+import { skillPctLabel, skillXpLine, XpRate, xpRateLine } from '../src/ui/skillrow';
 
 const fmt = (n: number) => String(Math.floor(n));
 
@@ -31,11 +31,54 @@ describe('skills panel progress labels', () => {
   });
 });
 
-// polish-ui1 §5 (docs/design/polish-ui1.md): filled by swarm ticket polish-ui1-W1.3
+// polish-ui1 §5 (docs/design/polish-ui1.md)
 describe('XP per hour (XpRate, xpRateLine)', () => {
-  it.todo('is 0 until 60 s of history, then the gain over the kept span per hour');
-  it.todo('keeps one sample per stepS and drops samples older than windowS');
-  it.todo('starts over after a gap longer than gapS or when the clock goes back');
-  it.todo('is 0 for a skill without gain and when the last sample is stale');
-  it.todo('xpRateLine: empty without a rate, the ETA before the cap, no ETA at the cap');
+  it('is 0 until 60 s of history, then the gain over the kept span per hour', () => {
+    const r = new XpRate();
+    r.sample({ logging: 0 }, 0);
+    r.sample({ logging: 100 }, 30);
+    expect(r.perHour('logging', 30)).toBe(0);
+    r.sample({ logging: 200 }, 60);
+    expect(r.perHour('logging', 60)).toBe(12000);
+  });
+  it('keeps one sample per stepS and drops samples older than windowS', () => {
+    const r = new XpRate();
+    r.sample({ logging: 0 }, 0);
+    r.sample({ logging: 500 }, 5); // ignored: 5 s after the last
+    r.sample({ logging: 100 }, 60);
+    expect(r.perHour('logging', 60)).toBe(6000);
+    const q = new XpRate();
+    for (let t = 0; t <= 700; t += 10) q.sample({ logging: t }, t);
+    // the window is 600 s: the first kept sample is at t=100, so 600 xp over 600 s
+    expect(q.perHour('logging', 700)).toBe(3600);
+    const samples = (q as unknown as { samples: { t: number }[] }).samples;
+    expect(700 - samples[0].t).toBeLessThanOrEqual(600);
+  });
+  it('starts over after a gap longer than gapS or when the clock goes back', () => {
+    const r = new XpRate();
+    r.sample({ logging: 0 }, 0);
+    r.sample({ logging: 100 }, 60);
+    expect(r.perHour('logging', 60)).toBeGreaterThan(0);
+    r.sample({ logging: 5000 }, 180); // 120 s gap
+    expect(r.perHour('logging', 180)).toBe(0);
+    r.sample({ logging: 5100 }, 240);
+    expect(r.perHour('logging', 240)).toBe(6000);
+    r.sample({ logging: 0 }, 10); // the clock went back (a new game)
+    expect(r.perHour('logging', 10)).toBe(0);
+  });
+  it('is 0 for a skill without gain and when the last sample is stale', () => {
+    const r = new XpRate();
+    r.sample({ logging: 10, mining: 5 }, 0);
+    r.sample({ logging: 110, mining: 5 }, 60);
+    expect(r.perHour('mining', 60)).toBe(0);
+    expect(r.perHour('fishing', 60)).toBe(0);
+    expect(r.perHour('logging', 60)).toBe(6000);
+    expect(r.perHour('logging', 60 + 61)).toBe(0);
+  });
+  it('xpRateLine: empty without a rate, the ETA before the cap, no ETA at the cap', () => {
+    expect(xpRateLine(12000, 6000, fmt)).toBe('12000 xp/h lately · next level in about 30m 0s');
+    expect(xpRateLine(0, 10, fmt)).toBe('');
+    expect(xpRateLine(NaN, 10, fmt)).toBe('');
+    expect(xpRateLine(500, 0, fmt)).toBe('500 xp/h lately');
+  });
 });

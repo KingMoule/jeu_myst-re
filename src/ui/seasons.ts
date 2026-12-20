@@ -5,13 +5,14 @@ import { SEASONS } from '../data/seasons';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
 import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, currentSeason, ensureSeason, festivalAt, festivalGoods, festivalTop, offerValue, seasonDef, seasonMods } from '../game/seasons';
+import { keepTogether } from './text';
 
 /** One-line HUD label under the minimap (tooltip lists the modifiers). */
 export function updateSeasonHud(g: Game, el: HTMLElement) {
   const { def, end } = currentSeason(g);
   const fest = festivalAt(g.now);
   const f = fest && activeFestival(g);
-  const text = f ? `${def.icon} ${def.fest.name} · ${Math.min(100, Math.floor((f.pts / FEST_GOAL) * 100))}% · ${fmtDuration(fest.end - g.now)}` : `${def.icon} ${def.name} · ${fmtDuration(end - g.now)} left`;
+  const text = f ? `${def.icon} ${def.fest.name} · ${Math.min(100, Math.floor((f.pts / FEST_GOAL) * 100))}% · ${keepTogether(fmtDuration(fest.end - g.now))}` :`${def.icon} ${def.name} · ${keepTogether(`${fmtDuration(end - g.now)} left`)}`;
   if (el.textContent !== text) {
     el.textContent = text;
     el.style.color = def.color;

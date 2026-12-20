@@ -15,7 +15,8 @@ import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
 import { RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
-import { skillPctLabel, skillXpLine } from './skillrow';
+import { XpRate, skillPctLabel, skillXpLine, xpRateLine } from './skillrow';
+import { plural, urgentSummary } from './text';
 import { snareTipHtml } from './trapping';
 import { loreTabHtml } from './lore';
 import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
@@ -107,6 +108,8 @@ export class UI {
   private vaultTab = 0;
   private patronsOpen = false;
   private lastSkill = 'combat';
+  /** Recent XP per hour for the tooltips (skillrow.ts). */
+  private xpRate = new XpRate();
   chatFocused = false;
   /** The chat box's idle (light) state, chatidle.ts. */
   private chatIdle = newChatIdle();
@@ -561,6 +564,7 @@ export class UI {
     this.panelTimer -= dt;
     if (this.hudTimer <= 0) {
       this.hudTimer = 0.1;
+      this.xpRate.sample(this.g.p.xp, this.g.now);
       this.updateHud();
       this.syncChatIdle();
     }
@@ -596,7 +600,8 @@ export class UI {
     const lp = levelProgress(this.g.p.xp[id]);
     const fmt = (n: number) => Math.floor(n).toLocaleString('en-US');
     const next = `<div>${skillXpLine(lp, fmt)}</div>`;
-    return `<div class="nm gold">${sk.icon} ${sk.name} ${lp.level}</div>${next}<div class="dim">Shows the last skill you trained. Total level ${totalLevel(this.g.p.xp)}.</div>`;
+    const rate = xpRateLine(this.xpRate.perHour(id, this.g.now), lp.need - lp.cur, fmt);
+    return `<div class="nm gold">${sk.icon} ${sk.name} ${lp.level}</div>${next}${rate ? `<div class="dim">${rate}</div>` : ''}<div class="dim">Shows the last skill you trained. Total level ${totalLevel(this.g.p.xp)}.</div>`;
   }
 
   private updateHud() {
@@ -1083,7 +1088,8 @@ export class UI {
       const on = s.id === this.lastSkill;
       const tip = this.regTip(() => {
         const lq = levelProgress(g.p.xp[s.id]);
-        return `<div class="nm gold">${s.icon} ${s.name} ${lq.level}</div><div>${s.desc}</div><hr><div>${skillXpLine(lq, fmtNum)}</div><div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div>${s.id === this.lastSkill ? '<div class="dim">Shown on your health frame (the last skill you trained).</div>' : ''}${s.id === 'trapping' ? snareTipHtml(g) : ''}`;
+        const rate = xpRateLine(this.xpRate.perHour(s.id, g.now), lq.need - lq.cur, fmtNum);
+        return `<div class="nm gold">${s.icon} ${s.name} ${lq.level}</div><div>${s.desc}</div><hr><div>${skillXpLine(lq, fmtNum)}</div>${rate ? `<div class="good">${rate}</div>` : ''}<div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div>${s.id === this.lastSkill ? '<div class="dim">Shown on your health frame (the last skill you trained).</div>' : ''}${s.id === 'trapping' ? snareTipHtml(g) : ''}`;
       });
       const pct = skillPctLabel(lp);
       return `<div class="skill${on ? ' on' : ''}" data-tip="${tip}"><span class="ic">${s.icon}</span><div style="flex:1"><div class="row"><span>${s.name}</span><span class="spacer"></span>${pct ? `<span class="sk-pct">${pct}</span>` : ''}<b>${lp.level}</b></div><div class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></div></div></div>`;
@@ -1405,7 +1411,7 @@ export class UI {
         const full = l.got >= l.qty;
         const tip = this.regTip(() => this.matTip(l.mat));
         return `<div class="row fs-sm" data-tip="${tip}" style="gap:6px;margin:2px 0"><span>${MAT[l.mat].icon}</span><span style="flex:1">${escapeHtml(MAT[l.mat].name)} <span class="${full ? 'good' : 'dim'}">${fmtNum(l.got)} / ${fmtNum(l.qty)}</span> <span class="dim fs-xs">(in bags: ${fmtNum(have)})</span></span>
-          ${gc.done || full ? '' : `<button data-gd="${l.mat}" ${have > 0 ? '' : 'disabled'}>Deliver</button>`}</div>`;
+          ${gc.done || full ? '' : `<button data-gd="${l.mat}" ${have > 0 ? 'class="primary"' : 'disabled'}>Deliver</button>`}</div>`;
       })
       .join('');
     const reward = `${fmtGold(gc.gold)} + ${gc.reward.map((r) => `${r.qty} ${MAT[r.mat].icon} ${escapeHtml(MAT[r.mat].name)}`).join(', ')} + standing with every patron`;
@@ -1425,7 +1431,7 @@ export class UI {
       const last = C.gatherLog?.[0];
       const next = C.gatherNextAt !== undefined ? Math.max(0, C.gatherNextAt - g.now) : 0;
       const lk = last ? GATHER_KINDS[last.patron] : null;
-      const info = !last && !next ? '' : `<div class="dim fs-xs" style="margin:4px 0 4px">${lk && last ? `Last gathering: ${lk.icon} the ${escapeHtml(lk.name)} (${last.guests} guests${last.top ? `, ${escapeHtml(last.top)} toasted` : ''}${last.sponsor ? `, sponsored by ${escapeHtml(last.sponsor)}` : ''}). ` : ''}${next ? `The next patron gathering is due in about ${fmtDuration(next)}.` : ''}</div>`;
+      const info = !last && !next ? '' : `<div class="dim fs-xs" style="margin:4px 0 4px">${lk && last ? `Last gathering: ${lk.icon} the ${escapeHtml(lk.name)} (${plural(last.guests, 'guest')}${last.top ? `, ${escapeHtml(last.top)} toasted` : ''}${last.sponsor ? `, sponsored by ${escapeHtml(last.sponsor)}` : ''}). ` : ''}${next ? `The next patron gathering is due in about ${fmtDuration(next)}.` : ''}</div>`;
       return info + this.sponsorHtml();
     }
     const k = GATHER_KINDS[G.patron];
@@ -1553,13 +1559,14 @@ export class UI {
             ? ` <span class="fs-xs" title="${escapeHtml(`To ${c.why ?? 'help'}`)}" style="color:#e8a86a;border:1px solid #e8a86a55;border-radius:3px;padding:0 3px">Urgent</span>`
             : '';
         return `<div class="recipe" data-tip="${tip}"><span class="ic">${MAT[c.mat].icon}</span><div style="flex:1"><div>${escapeHtml(contractTitle(c))}${tag} <span class="dim fs-xs">for ${escapeHtml(c.patron)}</span> <span class="fs-xs" style="color:${pt.color}">${pt.name}</span></div>
-          <div class="fs-xs"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · <span class="dim">expires in ${fmtDuration(left)}</span>${c.from && c.why ? ` · <span style="color:#e8a86a">to ${escapeHtml(c.why)}</span>` : ''}${this.rivalHtml(c.patron, contractRep(c))}</div></div>
+          <div class="fs-xs"><span class="${ok ? 'good' : 'bad'}">In bags: ${fmtNum(have)} / ${c.qty}</span> · ${left < 300 ? `<span class="warn">expires in ${fmtDuration(left)}</span>` : `<span class="dim">expires in ${fmtDuration(left)}</span>`}${c.from && c.why ? ` · <span style="color:#e8a86a">to ${escapeHtml(c.why)}</span>` : ''}${this.rivalHtml(c.patron, contractRep(c))}</div></div>
           <div style="text-align:right;width:110px"><div class="gold">${fmtGold(gold)}</div><div class="dim fs-xs">+${fmtNum(playerXp(g.s, c.patron, c.xp))} ${SKILL_BY_ID[c.skill].name} xp</div></div>
-          <button data-ct="${c.id}" ${ok ? '' : 'disabled'}>Deliver</button></div>`;
+          <button data-ct="${c.id}" ${ok ? 'class="primary"' : 'disabled'}>Deliver</button></div>`;
       })
       .join('');
+    const urg = urgentSummary(C.open, g.now);
     const el = this.stationShell(
-      `Contract Board <span class="sub">${C.byPlayer} delivered by you · ${C.fulfilled} in all</span>`,
+      `Contract Board <span class="sub">${C.byPlayer} delivered by you · ${C.fulfilled} in all${urg ? ` · <span class="warn">${urg}</span>` : ''}</span>`,
       `<p class="dim">Notices pinned by the townsfolk, sealed in red wax. Bring what they ask before the notice comes down — and before someone else does.</p>
        ${this.gatheringHtml()}
        ${this.grandHtml()}
