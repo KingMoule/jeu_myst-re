@@ -808,3 +808,240 @@ stop on an empty server: S3.6 decides, with one change in actor.ts. `removeActor
 already live in `mine.places.om` at every change. An offline player's lit beacon reads "cold" in adventurers' lines until
 they join. `places` ledger gold now grows per player (each has their one-offs): S3.14's faucet check covers it.
 'tusk' on the trophy wall follows S3.5.
+
+## Build plan S3.4a: the market by player (gameplay, 2026-12-21)
+**Decision: split.** **S3.4a (this branch)**: who owns an order and a listing, who is paid and told, the mail of a player who
+is away, mailboxes, the coin supply, play data (`tele`) per player. **S3.4b (its own PLAN)**: contracts and needs per player
+(standing, titles, commissions, the Moot's order, gatherings) and caravan shares. Why: the market is one flow (order -> fill ->
+pay -> tell) that one QA gate can judge; `contracts` mixes board and player in one object read by some 40 sites, the client's
+panels among them, and needs its own kernel (a commission addressed to a player). S3.4b's rules are closed in §7.
+Stacked on S3.3b: patterns P1-P4 ("Build plan S3.3" §2) and R1-R6 ("Build plan S3.1b" §5) apply.
+
+**§1 Invariants, pinned before the first edit** (1898179; all equal on the kernel and with the texts of W1.1-W1.3 applied):
+- `tests/s34-save.test.ts`, a scripted solo session on the v1 fixture (orders that fill at once, rest, fill in parts, are
+  cancelled; gear listed, sold, taken down, bought; full bags, the mailbox; a request, a gear order, the Moot's order, a need, a
+  jewel bought off the player; a fight, a hurt; a snapshot; a reload). `LEDGER`: every faucet and sink, the tax, the coin
+  supply, in plain numbers; `SCRIPT`: market, contracts, purse, bags, xp, counters, play data and every line and toast; `LIVE`
+  (`S34_LIVE=1`): the whole save, every line and the ledger after 2 h away and 3 live minutes of adventurers trading.
+- simhash full `01db52c185ff4f9231f4851a8f3d45ffde274237`, `--core` `98775d57314816ffea689d683b4eb420e626b75a` (main v0.205.1;
+  the hash holds the ledger of 54 h). v0.205.2 changed `src/ui` and `src/render` only.
+- No `SAVE_VERSION` bump. `MarketState.away` is optional and never made in a solo game.
+- With a keeper: zero stray reads from the market's code over 1,200 ticks (prototype: 0; coin drift 3e-10).
+
+**§2 The fields**
+| Field | Side | Why |
+|---|---|---|
+| `market.orders`, `listings`, `history`, `nextId`, `taxCollected` | realm | one book, one price, one tax for all; `owner` / `seller` hold a ref |
+| `market.mailbox` | player: `mailboxOf(g)` = `g.s.market.mailbox` for the actor whose `mine` is `g.s` (solo), else `mine.mailbox` | goods that did not fit in *their* bags; saved with them |
+| new `market.away[ref]: AwayMail` | realm | what came for a player who is not in the game, and in how many sales |
+| `ledger` | realm | tags unchanged; one trade, one tax |
+| `tele.p` | player: `tele(mine(g)).p` | their time, xp, gold, kills: the faucet per head is read off it (S3.6 `/status`) |
+| `tele.b`, `errors`, `sessions`, `away` | realm, on `g.s` | the adventurers' half; dead defaults in a joiner's own |
+
+**§3 The shared rules (closed)**
+- **Ownership**: the ref on the order or listing, for good. Only its owner cancels or delists. No self trading goes by ref:
+  one's own resting orders are skipped; two players trade like any two traders.
+- **A player who leaves** keeps their orders and listings on the book: players' orders never expire (as today), nobody else can
+  take them down, adventurers and players fill them live and offline. Coin, goods and gear they are owed go to `away[ref]`. A
+  character that is deleted: S3.6 (§8).
+- **They join**: `addActor` hands `away[ref]` over in the same turn, as them: the entry is taken off the realm first, then
+  gold to the purse (earned now, each sale one of theirs), goods and gear to the bags, the rest to their mailbox, and one
+  toast. At most `AWAY_GEAR` (200) pieces of gear are kept per ref, past it a piece comes as its vendor price (ledger `vendor`);
+  goods add up per kind and gold is one number, so nothing else grows. Quests do not count fills made while away.
+- **In the game, wherever they stand**: paid at once, as in solo (purse; bags, then mailbox).
+- **Tax and ledger**: the seller's net is what is mailed; the tax was taken at the fill. `away`, mailboxes and all purses in the
+  game are in `moneySupply(s, g)`; a purse outside the game is not. Nothing is written to the ledger when mail is handed over.
+- **Who hears what**: "X bought your [...]" and "Sold: ..." go to the seller if they are in the game (`tellSeller`), whoever
+  buys, an adventurer or another player; an absent seller gets only the toast at their join. A resting material order fills
+  silently, as today.
+- **Adventurers' feelings**: a fill warms the adventurer to the ref they traded with; the undercut and the rival's price look at
+  the ask's owner. All by ref, also while that player is away.
+- **The Chronicle** names any player in the game; an absent one is "an absent wayfarer".
+- **One request, two players**: first in the tick's order takes it; the second gets `gone` and loses nothing (holds already).
+
+**§4 Every reader and writer** (A = a player acts, R = realm phase, V = view)
+| Site | Phase | Rule | By |
+|---|---|---|---|
+| game.ts `credit`, `giveMat`, `giveItem` | A, R | in the game: `withActor` (as before); an absent player's ref: `awayGold/Mat/Item` | kernel |
+| game.ts `finishCraft` overflow | A | `mailMat` -> `mailboxOf` | kernel |
+| game.ts `addActor` | join | `collectAway` as the joiner | kernel |
+| history.ts `moneySupply`, `takeSnapshot`, `History.tick` | R, V | optional `g`: all players' purses and mailboxes; the client keeps `moneySupply(g.s)` | kernel |
+| market.ts (all) | A, R | unchanged: owners are strings, player refs never expire | - |
+| playerops.ts `claimMailbox`; `buyGearListing`; the rest | A | `mailboxOf(g)`; tells a player seller; unchanged | W1.3 |
+| bonds.ts `onTrade`, `onPlayerUndercut`, `rivalPrice` | R (A at a campfire) | by the ref on the order | W1.1 |
+| sim.ts `tradeAtPost`: undercut, gear bought; contracts.ts `agentJewelHandIn` | R | by the ref; `tellSeller` | W1.1 |
+| chronicle.ts `nameOf`, `baseline`, treasury line | R | any player by name; `moneySupply(s, g)` | W1.3 |
+| telemetry.ts player hooks, `teleTick`, `snapPlayer`; their calls in game.ts, questrewards.ts | A; R -> per player | `mine(g)`; P3 | W1.2 |
+| telemetry.ts `buildReport`, main.ts `tele(g.s)` | V | the client's one player | - |
+| caravans.ts `sponsorUnsold` (`g.s.market.mailbox`), `sponsorSale`, `bank` / `playerShare` | R | left | S3.4b, S3.5 |
+| ui.ts market panel, main.ts welcome report (`'player'`, `m.mailbox`) | V | left: a client's Game holds one player | S3.7 |
+
+**§5 Kernel (done)**: `src/game/mail.ts`, types in `state.ts`, `PlayerWorld.mailbox` and the `tele` key in `actor.ts`, the pay
+routes and the join in `game.ts`, the supply in `history.ts` (106 lines of code). Tests: `tests/s34-kit.ts` (no builder edits
+it), `tests/s34-away.test.ts` (its first test is the **worked example**), `-book`, `-player`, `-keeper` (`it.todo` titles are the
+scenarios). `tests/actor.test.ts` "an idle second actor" now leaves `supply` out: a second purse is real coin.
+**Client, wire, server now**: nothing. The S2 host's one player has the ref `player` and `mine === g.s`: same mirror, same bytes.
+
+**§6 Swarm tickets** (all `builder`). Shared files: **game.ts: W1.2** (nine one-word edits, nothing else) · **sim.ts: W1.1** ·
+**market.ts, mail.ts, history.ts, state.ts, actor.ts: nobody** · **ROADMAP: the scribe**. Wave 1 is three tickets in parallel: while
+siblings are at work `npx tsc --noEmit` may name *their* files; yours must be clean.
+Common to wave 1: *Worktree: C:\dev\wt-s34-economy (shared: no commit). Replace exactly the quoted text (each occurs once
+unless said); nothing else in the file changes, no statement or rng draw is reordered. Tests: none to write. A failing pin
+is a HANDBACK with its output, never a re-pin.*
+```
+Swarm ticket S3.4a-W1.1 · builder · Plan: docs/design/server-s3.md "Build plan S3.4a" §3, §4
+Files (only these): src/game/bonds.ts, src/game/sim.ts, src/game/contracts.ts
+Do, bonds.ts:
+ 1. import: { isMe, isPlayerRef, refOf } -> { isPlayerRef, refOf }
+ 2. onTrade, its two `else if` lines ->
+      // (S3.4a: any player, in the game or not: their orders trade while they are away)
+      else if (b && isPlayerRef(seller)) adjustBond(b, seller, BOND.trade);
+      else if (s && isPlayerRef(buyer)) adjustBond(s, buyer, BOND.trade);
+ 3. onPlayerUndercut and its comment ->
+      /** An agent saw player `ref`'s ask well under its own belief while trying to sell the same thing. */
+      onPlayerUndercut(a: AgentState, ref: Ref) {
+        adjustBond(a, ref, BOND.playerUndercut);
+      }
+ 4. rivalPrice, first line ->
+      if (!ask || !isPlayerRef(ask.owner) || affinity(a, ask.owner) > RIVAL) return price;
+Do, sim.ts:
+ 1. import: { actorOf, charOf, isMe, isPlayerRef, refOf } -> { actorOf, charOf, isPlayerRef, refOf }, and below it
+      import { tellSeller } from './mail';
+ 2. `if (isMe(this.g, ask.owner) && ask.price < belief * 0.9) this.bonds.onPlayerUndercut(a);` ->
+    `if (isPlayerRef(ask.owner) && ask.price < belief * 0.9) this.bonds.onPlayerUndercut(a, ask.owner);`
+ 3. the gear shopping: the four lines from `if (isMe(g, l.seller)) {` to `} else if (l.price >= BIG_SALE && !this.quiet) {` ->
+      if (!tellSeller(g, l, a.name) && l.price >= BIG_SALE && !this.quiet) {
+Do, contracts.ts:
+ 1. import: { isMe, refOf } -> { refOf }, and below it: import { tellSeller } from './mail';
+ 2. agentJewelHandIn: the whole block `if (isMe(g, l.seller)) { ... }` (say and toast, 4 lines) ->
+      tellSeller(g, l, a.name, ` to fill an order for ${gc.patron}`);
+Run: S34_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s34-save.test.ts tests/s34-away.test.ts tests/bonds.test.ts
+  tests/bonds2.test.ts tests/contracts4.test.ts tests/merchants.test.ts
+Done when: they pass; no `isMe` left in the three files; tsc names none of them.
+
+Swarm ticket S3.4a-W1.2 · builder · Plan: docs/design/server-s3.md "Build plan S3.4a" §2, §4
+Files (only these): src/game/telemetry.ts, src/game/game.ts, src/game/questrewards.ts
+Do, telemetry.ts:
+ 1. above `import type { Game, Monster } from './game';` add: import { mine } from './actor';
+ 2. `export function tele(s: GameState): TeleSave {` -> `export function tele(s: Pick<GameState, 'tele'>): TeleSave {`
+ 3. just above `const add = (t: Tally, ...` add
+      /** S3.4a: the acting player's own play data (solo: the save's). The adventurers' (`b`), errors and time away are the realm's. */
+      const mineP = (g: Game) => tele(mine(g)).p;
+ 4. teleTick becomes the two functions below; the lines between `add(T.p.time...` and the snapPlayer line stay as they are and
+    its last line `sampleAgents(g, T, false);` goes:
+      export function teleTick(g: Game, dt: number) {
+        g.eachPlayer(() => telePlayer(g, dt));
+        sampleAgents(g, tele(g.s), false);
+      }
+
+      /** The acting player's half of teleTick. */
+      function telePlayer(g: Game, dt: number) {
+        const T = tele(mine(g));
+        <add(T.p.time, activityOf(g), dt) ... if (!last || ...) snapPlayer(g, T); unchanged>
+      }
+ 5. snapPlayer's default `T = tele(g.s)` -> `T = tele(mine(g))`
+ 6. teleHit and teleKill: `const T = tele(g.s).p;` -> `const T = mineP(g);` (2 sites)
+ 7. teleXp, teleGold, teleHurt, teleDeath, teleUse, teleCraft, teleGather, teleLoot: first parameter `s: GameState` -> `g: Game`,
+    `tele(s).p` -> `mineP(g)`. The teleAgent* functions, sampleAgents, snapRealm, teleError, buildReport, teleCaughtUp: unchanged.
+Do, game.ts: the nine calls teleGold, teleXp, teleLoot, teleHurt, teleDeath, teleUse (2), teleCraft, teleGather: `(this.s, ` -> `(this, `.
+Do, questrewards.ts: `teleLoot(g.s, item.rarity)` -> `teleLoot(g, item.rarity)`.
+Run: S34_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s34-save.test.ts tests/telemetry.test.ts tests/actor.test.ts
+  tests/s31b-tick.test.ts tests/s33-keeper.test.ts tests/questrewards.test.ts
+Done when: they pass; grep "tele[A-Z][a-z]*(this\.s" in game.ts finds nothing; tsc names none of the three.
+
+Swarm ticket S3.4a-W1.3 · builder · Plan: docs/design/server-s3.md "Build plan S3.4a" §3, §4
+Files (only these): src/game/playerops.ts, src/game/chronicle.ts
+Do, playerops.ts:
+ 1. below the './inventory' import: import { mailboxOf, tellSeller } from './mail';
+ 2. buyGearListing, below `if (got) g.act('buy', ...);`: if (got && !isMe(g, got.seller)) tellSeller(g, got, g.p.name);
+ 3. claimMailbox: `const mb = g.s.market.mailbox;` -> `const mb = mailboxOf(g);`
+Do, chronicle.ts:
+ 1. import: { isMe, isPlayerRef } -> { actorOf, charOf, isPlayerRef }
+ 2. the comment `// S3.1b sweep, worked examples: ...` and the `const nameOf = ...` line ->
+      /** Who traded: any player in the game by name (S3.4a: never read as the acting one, trades happen in realm phases). */
+      function nameOf(g: Game, id: string): string {
+        const pa = actorOf(g, id);
+        if (pa) return charOf(g, pa).name;
+        return isPlayerRef(id) ? 'an absent wayfarer' : g.sim.byId(id)?.name ?? 'a departed stranger';
+      }
+ 3. `function baseline(s: GameState): Baseline {` -> `function baseline(g: Game): Baseline {` with a new first line `const s = g.s;`;
+    its three calls `baseline(s)` -> `baseline(g)`; both `moneySupply(s)` -> `moneySupply(s, g)`
+Run: S34_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s34-save.test.ts tests/s34-away.test.ts tests/chronicle.test.ts
+  tests/scenarios.test.ts tests/server-realmops.test.ts
+Done when: they pass; no `isMe` in chronicle.ts, no `g.s.market.mailbox` in playerops.ts; tsc names neither file.
+```
+Wave 2 (after wave 1 is checked and committed; four tickets in parallel, one test file each). Common: *Worktree as above, no
+commit. Files: only the one named; never `src/`, never a kit. Turn each `it.todo` into a test of the same title that asserts
+everything the title says; copy the worked example (`tests/s34-away.test.ts`, first test) and stage with tests/s33b-kit.ts and
+tests/s34-kit.ts. `b` is `second(g)` (ref `p:Bryn`), `a` is `g.actor`; act as b through `as(g, b, ...)`, read a character with
+`charOf`; call `clearBook` for the goods of the test first; take `drift(g)` after all staging (`purse` and `stock` make coin).
+Rates, caps and names come from imports (MARKET_TAX, LISTING_TAX, AWAY_GEAR, BOND, MAT). An assertion that fails because of
+`src/`, or a title you cannot stage, is a HANDBACK with the assertion and its values. Tests: `HM_TEST_WORKERS=2 npx vitest run
+<your file>`. Done when: no `it.todo` left, all pass twice in a row, tsc clean for the file.*
+```
+Swarm ticket S3.4a-W2.1 · builder · Files: tests/s34-book.test.ts (10) · Plan §3
+  Hints: gear: makeItem(new RNG(3), 'sword', 1, 9, 2) through g.giveItem(ref, it), then listGear(g, slot, price) as its owner;
+  a request: if g.s.contracts.open is empty, g.update(5) once; purse(g, x, 0, { [c.mat]: c.qty }) for both. A third player:
+  second(g, 'Cara'). The Chronicle's bigTrade keeps the biggest by price x quantity.
+Swarm ticket S3.4a-W2.2 · builder · Files: tests/s34-away.test.ts (9; its first test stays as it is) · Plan §3 "A player who leaves", "They join"
+  Hints: full bags: fillBags(g, b) before leave(g, b); the damaged entry is assigned to g.s.market.away with a cast; for
+  expireOrders look only at orders of the staged good (clearBook first).
+Swarm ticket S3.4a-W2.3 · builder · Files: tests/s34-player.test.ts (8) · Plan §2
+  Hints: a monster for b: g.monsters.find((m) => !m.dead && !m.boss && !m.elite), b.rt.invuln = 1e9; play data of b appears at the
+  first update or hook; away['p:Cara'] is assigned by hand: { gold: 7, mats: {}, items: [], sales: 1 }.
+Swarm ticket S3.4a-W2.4 · builder · Files: tests/s34-keeper.test.ts (5) · Plan §1, §3
+  Hints: stage: withKeeper(), bargains(g, a), bargains(g, b), then heard(g) and d0 = drift(g); each tick i: if i % 10 === 0
+  tradeAtPost(g, i / 10); g.update(0.1). leave(g, b) and rejoin give a new Actor for b: keep the new one. Collect strays as
+  tests/s33b-keeper.test.ts does (Error.stackTraceLimit = 60, restored after). Tests 1 and 2 share one run (a module-level
+  function called once); give both a 120 s timeout. Realm phase calls: inRealm(g, () => ...). The ring order: the `order`
+  shape of tests/s34-save.test.ts with base 'ring'; empty g.s.market.listings first; stock(w, 5000).
+```
+
+**§7 Rules closed now for S3.4b** (its PLAN starts here)
+- **The board is one**: requests, gear orders, needs and gatherings are the realm's; first come, first served.
+- **Per player**: `rep`, `title`, `rivalLost`, `byPlayer`, `gearDone`, `grandsDone`, `gatherGifts`, `sponsorAt`, `sponsored`, the pay
+  and xp bonuses, trade secrets. `contracts` joins `PlayerWorldKey` whole; the board's fields are read on `g.s` (P2).
+- **Commissions** (`forYou`) get the ref they are for; the id picks the player round the roster (one player: today's draw); only
+  they see and fill them. A gear order's band follows the best standing of a player in the game (P4).
+- **The Moot's order**: the week's lines are the same for all, `got` and `done` are each player's own: nobody's delivery
+  closes another's order and the reward per head is solo's.
+- **Needs**: the log's `you` becomes the filler's ref. **Gatherings**: honours and thanks per player ref in `by` / `came`.
+- **Caravans**: `pDmg` and `pNear` by ref; each player at or over `MIN_SHARE` is paid on their own share, as in solo.
+
+**§8 Client, wire and server, for later.** **S3.6**: the player document carries `PlayerWorld` with `mailbox` and `tele` (repair both at
+join); the realm document `market` with `away` and no `mailbox`; save the character *after* `addActor` (it may have been paid)
+and in the same write as the realm, until the journal (S3.8) covers a crash between the two; orders and listings left under
+the ref `player` by the S2 realm must be given their owner's `p:<n>` or cancelled at the first boot; a deleted character's
+orders are cancelled and its `away` entry dropped; a cap on resting orders per player; `/status` faucets per active player per
+hour from each `tele.p.gold`. **S3.7**: the `market` mirror per viewer: the viewer's ref -> `player` on orders and listings,
+`mailbox` = theirs, **never `away`**.
+
+**§9 Checks after the wave** (test-runner, one vitest process at a time, `HM_TEST_WORKERS=2`, never the full suite, never
+`--changed`, never port 8787). After wave 1 and again after wave 2:
+1. `npm run typecheck`
+2. `S34_LIVE=1 S33B_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s34-save.test.ts tests/s34-away.test.ts tests/s34-book.test.ts
+   tests/s34-player.test.ts tests/s34-keeper.test.ts tests/s33b-save.test.ts tests/s33b-keeper.test.ts tests/s33-save.test.ts
+   tests/s33-keeper.test.ts tests/s33-outpost.test.ts tests/qa_s33.test.ts tests/s32-combat.test.ts tests/qa_s32.test.ts
+   tests/actor.test.ts tests/s31b-tick.test.ts tests/qa_s31b.test.ts tests/qa_s31b_server.test.ts tests/telemetry.test.ts
+   tests/economy.test.ts tests/econ5.test.ts tests/merchants.test.ts tests/scenarios.test.ts tests/bonds.test.ts
+   tests/bonds2.test.ts tests/bonds3.test.ts tests/bonds4.test.ts tests/chronicle.test.ts tests/contracts3.test.ts
+   tests/contracts4.test.ts tests/contracts7.test.ts tests/needs.test.ts tests/caravans3.test.ts tests/caravans4.test.ts
+   tests/campertrade.test.ts tests/outpost2_trade.test.ts tests/questrewards.test.ts tests/questbook.test.ts tests/qa5.test.ts
+   tests/qa7.test.ts tests/qa14.test.ts tests/qa15.test.ts tests/qa16.test.ts tests/savediet.test.ts tests/server-realm.test.ts
+   tests/server-realmops.test.ts tests/domfree.test.ts` (about 2 min)
+3. `npx vite-node scripts/simhash.ts --expect 01db52c185ff4f9231f4851a8f3d45ffde274237`
+4. `npx vite-node scripts/simhash.ts --core --expect 98775d57314816ffea689d683b4eb420e626b75a`
+5. `DIAG=1 HM_TEST_WORKERS=2 npx vitest run tests/diag.test.ts`: report the lines `gold total`, `ledger`, `agent gold`. Its seed is the
+   clock, so runs differ; the proof of equality is 2-4, this is a sanity check. Three runs before the sweep gave: gold total 1.09-1.25
+   M, tax 194-277 k, median 2.2-2.7 k, vendor share 31-38 %, no `NaN`, no new ledger tag. Report anything outside by a third.
+6. `npm run build` · 7. `npm run server:build`
+If the branch is rebased on a main whose own simhash moved, take 3, 4 and `LIVE` from that main first.
+**QA attacks**: three players trading round in one tick, one leaving between two fills of the same order; a leave and a rejoin
+in one tick, twice; the realm saved between a fill and the join, loaded, joined (paid once); a joiner with full bags and 200
+pieces waiting; an absent player's cheap ask bought by a player; coin drift over 10 min with a keeper, two players and joins;
+a solo save of each shape (`tele` absent, damaged; an empty mailbox) loaded, played, saved without new keys.
+
+**§10 Risks and what is left**: a crash between the realm's save and the player's can pay twice or never: S3.6's order of
+writes, then S3.8's journal. An absent player's orders hold their price for good: a stale cheap ask is a bargain for others (as a
+solo player's is over a long absence). Adventurers' bonds to players share the 12-bond cap until S3.11. The Chronicle's lines
+about *the* player (`pKills`, `pGold`...) still read the acting one: S3.11.
