@@ -1045,3 +1045,415 @@ a solo save of each shape (`tele` absent, damaged; an empty mailbox) loaded, pla
 writes, then S3.8's journal. An absent player's orders hold their price for good: a stale cheap ask is a bargain for others (as a
 solo player's is over a long absence). Adventurers' bonds to players share the 12-bond cap until S3.11. The Chronicle's lines
 about *the* player (`pKills`, `pGold`...) still read the acting one: S3.11.
+
+## Build plan S3.4b: the Contract Board by player (gameplay, 2026-12-21)
+**Decision: split again.** **S3.4b (this branch)**: the board (requests, commissions, the Moot's order, gear orders, standing,
+needs, gatherings). **S3.4c (its own PLAN, rules closed in §7)**: caravans (guards' shares, the sponsored wagon and its goods,
+`sponsorUnsold`). Why, measured on a full prototype: the board alone is ~350 changed `src` lines (152 of them kernel); caravans touch ~40
+more sites in one other file and a second money route (a sponsor's cargo on the book, sold while they are away). Together they pass
+the 400 lines one gate should judge, and they share no file but `game.ts`. Until S3.4c a sponsored wagon is still the acting player's.
+Stacked on S3.4a (5e99a60): patterns P1-P4 ("Build plan S3.3" §2) and R1-R6 ("Build plan S3.1b" §5) apply.
+
+**§1 Invariants, pinned before the first edit** (8f744cd; all equal on the kernel, and on the prototype with every W1 text applied):
+- `tests/s34b-save.test.ts`, a scripted solo session on the v1 fixture: requests as a stranger, tiers, a secret, a cooled rival, titles;
+  60 board ticks with commissions, gear orders and adventurers taking some; the Moot's order over two weeks; needs (goods, gear, a
+  poster who cannot pay, quest roles', a shortage); seven gatherings (the player's, an adventurer's, nobody's); a reload. `LEDGER` (every
+  faucet and sink, the coin supply), `SCRIPT` (contracts, purse, bags, xp, adventurers' standing and bonds, every line and toast), `LIVE`
+  (`S34B_LIVE=1`: the whole save, every line and the ledger after 2 h away and 3 live minutes). `S34B_LOG=<file>` writes the lines: diff
+  two of them to find what moved. `tests/s34-save.test.ts` (`S34_LIVE=1`) holds too.
+- simhash full `01db52c185ff4f9231f4851a8f3d45ffde274237`, `--core` `98775d57314816ffea689d683b4eb420e626b75a`, unchanged since S3.4a.
+- No `SAVE_VERSION` bump. New optional fields, never made in a solo game: `Contract.to`, `Need.to`, `Gathering.repBy`,
+  `GatheringLog.who`, `AwayMail.rep`; `NeedLog.you` may hold a ref; `Gathering.sponsorName` is also kept for a player other than the solo one.
+- With a keeper: zero stray reads from the five files over 1,200 ticks, coin drift 0 (measured on the prototype).
+
+**§2 The fields.** `contracts` joins `PlayerWorldKey` **whole** (P2: the board's fields are read on `g.s`; in a joiner's own record they are
+dead defaults). `PlayerWorld` is now `Partial<Pick<GameState, PlayerWorldKey>>`: write through `contractsOf(mine(g))`, read `w.contracts?.x`.
+| Field of `contracts` | Side | Why |
+|---|---|---|
+| `open`, `nextId`, `nextAt`, `gear`, `gearNextId`, `gearNextAt`, `needs`, `aftermath*`, `fulfilled` | realm | one board, one schedule |
+| `gathering`, `gatherNextAt`, `gatherNextId`, `gatherLog`, `gatherings`, `agentSponsorAt`, `agentSponsored` | realm | one gathering at a time |
+| `rep`, `title`, `rivalLost`, `byPlayer`, `gearDone`, `grandsDone`, `gatherGifts`, `sponsored` | player | what the townsfolk think of *them* |
+| `grand` | both: the realm's is the week's lines; a player's copy holds their `got` and `done` (`grandOf`) | the same order for all, filled by each |
+| `sponsorAt` | player | their own wait; adventurers wait after every player's |
+| `Contract.to`, `Need.to` | realm | whose commission or quest role's Need (missing: the solo player's) |
+| `Gathering.repGiven` / `repBy[ref]` | realm | gift standing toward the cap: the solo player's / everyone else's |
+
+**§3 The shared rules (closed)**
+- **One request, gear order or need, two players**: first in the tick's order takes it, paid by their own standing and perks; the
+  other gets `gone` and keeps their goods.
+- **Commissions** go to one player: the id picks them round the players in the game, that player's standing decides if and what. Only
+  they see it, fill it or are told of it. **The board keeps 3 to 5 notices up for whoever sees the fewest** (`noticesSeen`), so
+  nobody's commission takes another's place (measured: 16 Honoured players, at most 12 notices in all, never under 3 seen).
+- **Gear orders**: the band follows the best standing of a player in the game (P4).
+- **The Moot's order**: the same lines for all; each delivers their own and is paid in full. Per head the reward is solo's.
+- **Standing, titles, rivals, secrets, perks**: each player's own. A quest title takes off its wearer's patron title only.
+- **Needs**: the poster pays whoever fills it and warms to that ref. A **quest role's** Need belongs to the player of the quest: the
+  same quest may hang twice, for two players; neither can fill or take down the other's.
+- **Gatherings**: one at a time, for all. Everybody near is greeted, has their own 12 gifts, their own standing cap, their own thanks.
+  One guest of honour: the most generous, player or adventurer. The sponsor is thanked for every guest but themselves.
+  After a player's gathering that player and the adventurers wait 4 h, other players do not (each pays the full fee, a sink).
+- **A player who is away** (left the game): their commission stays, unseen by others, until it expires; it does not count against
+  the others' notices. Their role's Need stays until `expiresAt`, then comes down and the quest hands the role on when they are back.
+  Honour and the sponsor's thanks wait in `market.away[ref].rep` and are given at the join, once, with one line. Nothing else was
+  earned by not being there (gifts and pay are always on the spot).
+- **Who hears what**: `event` lines are the realm's, said once, by name ("to Bryn"); "you" only when one player is in the game (solo's
+  words). What is a player's own (a pay, a tier, thanks, "A toast to you") is a toast or system line said as them. The "soon" toast goes to
+  everyone. An absent player is named if they sponsored it, else "an absent wayfarer". Every line still comes from its real event.
+
+**§4 Every reader and writer** (A = a player acts, R = realm phase, J = join, V = view)
+| Site | Phase | Rule | By |
+|---|---|---|---|
+| contracts.ts `tickContracts`, `makeContract`, `tickGear`, `makeGearContract` (from sim.ts, live and offline) | R | take the players (`g.roster`; default: the solo one) | kernel |
+| aftermath.ts `postAftermath`: is the board full | R | `noticesSeen` | kernel |
+| contracts.ts `repOf` ... `playerXp`, `hasPerk`, `playerTitle`, `addRep` (11 signatures) | A, V | take a `PlayerWorld` (`g.s` is one: ui.ts unchanged) | kernel |
+| game.ts `craftStart` | A | `playerKnowsRecipe(mine(g), r)` | kernel |
+| mail.ts `awayRep`, `collectAway`; contracts.ts `playerRepFor` | R; J | standing by ref, now or at the join | kernel |
+| contracts.ts `playerHandIn`, `playerGearHandIn`, `grandDeliver`, `playerRep`, `setPlayerTitle` | A | `mine(g)`, `isFor`, `grandOf` | W1.1 |
+| contracts.ts `agentHandIn`, `agentsTakeContracts`, `agentGearHandIn`, `agentJewelHandIn` | R | unchanged (skip `forYou`) | - |
+| gatherings.ts `tickGatherings` arrivals, `announce`, `closeGathering`, `sponsorName` | R (announce: A too) | `eachPlayer`; by ref | W1.2 |
+| gatherings.ts `playerGive`, `playerGiftRep`, `sponsorBlock`, `sponsorGathering`; `maybeAgentSponsor` | A; R | `mine(g)`, `repBy`; P4 `someMine` | W1.2 |
+| needs.ts `playerFill`, role Needs, `needsTick`; quests.ts roles, `dropOrphanNeeds`, `wearTitle` | A; R; A2 | ref on the Need and in the log; own only | W1.3 |
+| intros.ts, quests.ts `shownTitle`, renderer, ui.ts, questbook.ts, needsboard.ts | V | left: a client's Game holds one player | S3.7 |
+
+**§5 Kernel (done)**: 82 lines of code over seven files, `src/game/contracts.ts` most of it: `contractsOf`, `isFor`, `noticesSeen`, `grandOf`,
+`playerRepFor`, the posting functions; `awayRep` and the join in `mail.ts`; two calls in `sim.ts`, one in `game.ts`. **Client, wire, server
+now**: nothing (the S2 host's one player has the ref `player` and `mine === g.s`: same mirror, same bytes).
+**§6 Tests**: `tests/s34b-kit.ts` (no builder edits it), `tests/s34b-board.test.ts` (its first test is the **worked example**), `-needs`,
+`-gather`, `-keeper` (`it.todo` titles are the scenarios), `-save` (the pins, done).
+
+**Swarm tickets** (all `builder`). Shared files: **contracts.ts: W1.1** · **game.ts, sim.ts, mail.ts, actor.ts, state.ts, aftermath.ts:
+nobody (kernel, finished)** · **caravans.ts: nobody (S3.4c)** · **ROADMAP: the scribe**. Wave 1 is three tickets in parallel; each compiles
+alone on the kernel.
+Common to wave 1: *Worktree: C:\dev\wt-s34b-boards (shared: no commit). In a block, lines with `-` go, lines with `+` come, the others only
+show the place (the file's own indentation is as printed after the mark). Every quoted text occurs exactly once; an edit without a block is
+a part of a line. Nothing else in the file changes, no statement or rng draw is reordered. Tests: none to write; run one vitest process at
+a time. A failing pin is a HANDBACK with its output, never a re-pin (while a
+sibling is typing, a test may fail to load *their* file: run it again once).*
+```
+Swarm ticket S3.4b-W1.1 · builder · Plan: docs/design/server-s3.md "Build plan S3.4b" §2, §3
+Files (only these): src/game/contracts.ts
+Do, contracts.ts:
+ 1. `if (!c || c.expiresAt <= s.time) return 'gone';` ->
+      `if (!c || !isFor(c, refOf(g)) || c.expiresAt <= s.time) return 'gone';`
+ 2. `const gold = playerReward(s, c);` -> `const gold = playerReward(mine(g), c);`
+ 3. `s.contracts.byPlayer++;` -> `contractsOf(mine(g)).byPlayer++;`
+ 4. `const xp = playerXp(s, c.patron, c.xp);` -> `const xp = playerXp(mine(g), c.patron, c.xp);`
+ 5. `const gc = s.contracts.grand;` -> `const gc = grandOf(g);`
+ 6.
+   -   s.contracts.grandsDone = (s.contracts.grandsDone ?? 0) + 1;
+   +   const own = contractsOf(mine(g));
+   +   own.grandsDone = (own.grandsDone ?? 0) + 1;
+ 7. `for (const p of PATRONS) addRep(s, p.id, gc.rep);` -> `for (const p of PATRONS) addRep(mine(g), p.id, gc.rep);`
+ 8.
+   -   const up = addRep(g.s, patron.id, pts);
+   +   const w = mine(g);
+   +   const own = contractsOf(w);
+   +   const up = addRep(w, patron.id, pts);
+ 9. `!hasPerk(g.s, patron.id, 'calm') ? coolRival(g.s.contracts.rep ?? {}, rival.id, pts)` ->
+      `!hasPerk(w, patron.id, 'calm') ? coolRival(own.rep ?? {}, rival.id, pts)`
+ 10. `g.s.contracts.rivalLost = (g.s.contracts.rivalLost ?? 0) + lost;` -> `own.rivalLost = (own.rivalLost ?? 0) + lost;`
+ 11.
+   -     const C = g.s.contracts;
+   -     if (C.title === undefined) C.title = patron.id;
+   +     if (own.title === undefined) own.title = patron.id;
+ 12. `${C.title === patron.id ?` -> `${own.title === patron.id ?`
+ 13. `const gold = playerGearReward(s, gc);` -> `const gold = playerGearReward(mine(g), gc);`
+ 14.
+   -   s.contracts.gearDone = (s.contracts.gearDone ?? 0) + 1;
+   +   const own = contractsOf(mine(g));
+   +   own.gearDone = (own.gearDone ?? 0) + 1;
+ 15. `const xp = playerXp(s, gc.patron, gc.xp);` -> `const xp = playerXp(mine(g), gc.patron, gc.xp);`
+ 16. `!earnedTitles(g.s).some(` -> `!earnedTitles(mine(g)).some(`
+ 17. `g.s.contracts.title = patronId;` -> `contractsOf(mine(g)).title = patronId;`
+Run: S34B_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s34b-save.test.ts tests/contracts.test.ts tests/contracts2.test.ts
+  tests/contracts3.test.ts tests/contracts4.test.ts tests/contracts7.test.ts tests/qa10.test.ts
+Done when: they pass; grep "[^.]s\.contracts\.\(rep\|title\|byPlayer\|gearDone\|grandsDone\|rivalLost\)" finds nothing; tsc names no contracts.ts.
+
+Swarm ticket S3.4b-W1.2 · builder · Plan: docs/design/server-s3.md "Build plan S3.4b" §2, §3 "Gatherings"
+Files (only these): src/game/gatherings.ts
+Do:
+ 1. `agentRepOf, hasPerk, playerRep,` -> `agentRepOf, contractsOf, hasPerk, playerRep, playerRepFor,`
+ 2. `import { SOLO_REF, isMe, isPlayerRef, refOf } from './actor';` ->
+      `import { SOLO_REF, actorOf, charOf, isPlayerRef, mine, refOf, someMine, type PlayerWorld } from './actor';`
+ 3.
+       repGiven?: number;
+   +   /** S3.4b: the same for every other player, by ref (`repGiven` is the solo player's: `giftRepOf`). */
+   +   repBy?: Record<string, number>;
+ 4.
+   -   /** The player came. */
+   +   /** The solo player came. */
+       you?: boolean;
+   +   /** S3.4b: the other players who came, by ref. */
+   +   who?: string[];
+ 5. `g.toast(`${k.icon} ${cap(P.name)}: the ${k.name} soon`, k.color);` ->
+      `g.eachPlayer(() => g.toast(`${k.icon} ${cap(P.name)}: the ${k.name} soon`, k.color));`
+ 6.
+   -   if (!quiet && !g.delve && !O.came.includes(refOf(g)) && dist(g.p.x, g.p.y, O.x + 0.5, O.y + 0.5) <= 5) playerArrives(g, O);
+   +   if (!quiet)
+   +     g.eachPlayer(() => {
+   +       if (!g.delve && !O.came.includes(refOf(g)) && dist(g.p.x, g.p.y, O.x + 0.5, O.y + 0.5) <= 5) playerArrives(g, O);
+   +     });
+ 7. `/** Who paid for this gathering, by name (the player's or an adventurer's), or undefined. */` ->
+      `/** Who paid for this gathering, by name (a player's or an adventurer's, in the realm or not), or undefined. */`
+ 8.
+   -   if (isMe(g, G.sponsor)) return g.p.name;
+   -   return g.sim.byId(G.sponsor)?.name ?? G.sponsorName;
+   +   const pa = actorOf(g, G.sponsor);
+   +   return pa ? charOf(g, pa).name : g.sim.byId(G.sponsor)?.name ?? G.sponsorName;
+ 9.
+       let top: string | undefined;
+   -   if (ranked.length && P) {
+   -     const [id] = ranked[0];
+   -     if (isMe(g, id)) {
+   -       top = g.p.name;
+   -       playerRep(g, P.name, GATHER_HONOUR_REP);
+   +   const id = ranked[0]?.[0];
+   +   const pt = actorOf(g, id);
+   +   if (id && P) {
+   +     if (isPlayerRef(id)) {
+   +       top = pt ? charOf(g, pt).name : (id === G.sponsor && G.sponsorName) || 'an absent wayfarer';
+   +       playerRepFor(g, id, P.name, GATHER_HONOUR_REP);
+         } else {
+ 10.
+   -   if (isMe(g, G.sponsor) && P) {
+   -     const pts = SPONSOR_REP + Math.min(SPONSOR_GUEST_REP, G.came.filter((x) => !isMe(g, x)).length);
+   -     playerRep(g, P.name, pts);
+   -     if (!quiet) g.toast(`${k.icon} ${cap(P.name)} thanks you for sponsoring the ${k.name} (+${pts} standing)`, k.color);
+   +   if (G.sponsor && isPlayerRef(G.sponsor) && P) {
+   +     const pts = SPONSOR_REP + Math.min(SPONSOR_GUEST_REP, G.came.filter((x) => x !== G.sponsor).length);
+   +     playerRepFor(g, G.sponsor, P.name, pts);
+   +     const ps = actorOf(g, G.sponsor);
+   +     if (!quiet && ps) g.withActor(ps, () => g.toast(`${k.icon} ${cap(P.name)} thanks you for sponsoring the ${k.name} (+${pts} standing)`, k.color));
+ 11.
+   -   C.gatherLog!.unshift({ t: Math.round(g.now), patron: G.patron, guests: G.came.length, gifts, ...(top ? { top } : {}), ...(G.came.includes(refOf(g)) ? { you: true } : {}), ...(sponsor ? { sponsor } : {}) });
+   +   const who = G.came.filter((x) => x !== SOLO_REF && isPlayerRef(x));
+   +   C.gatherLog!.unshift({ t: Math.round(g.now), patron: G.patron, guests: G.came.length, gifts, ...(top ? { top } : {}), ...(G.came.includes(SOLO_REF) ? { you: true } : {}), ...(sponsor ? { sponsor } : {}), ...(who.length ? { who } : {}) });
+ 12.
+       if (!quiet && P) {
+   +     // (said once for everyone: "you" only when nobody else is there to read it; else a toast of their own)
+   +     const alone = g.roster.length === 1;
+         g.say('', `${k.icon} The ${k.name} ends:
+ 13. `to ${top === g.p.name ? 'you' : top}, the most` -> `to ${pt && alone ? 'you' : top}, the most`
+ 14.
+   -     if (top && top !== g.p.name) {
+   -       const a = g.s.agents.find((x) => x.name === top);
+   +     if (pt && !alone) g.withActor(pt, () => g.toast(`${k.icon} A toast to you, the most generous guest (+${GATHER_HONOUR_REP} standing)`, k.color));
+   +     if (id && !isPlayerRef(id)) {
+   +       const a = g.sim.byId(id);
+           if (a?.online
+ 15.
+   + /** Gift standing player `me` earned at this gathering so far (before the host perk). */
+   + const giftRepOf = (G: Gathering, me: string): number => (me === SOLO_REF ? G.repGiven : G.repBy?.[me]) ?? 0;
+   + 
+     /** Standing the player's next `q` units would earn (per-gathering cap and host perk included). */
+   - export function playerGiftRep(s: GameState, G: Gathering, mat: string, q: number): number {
+   -   const left = Math.max(0, GATHER_REP_CAP - (G.repGiven ?? 0));
+   + export function playerGiftRep(s: PlayerWorld, G: Gathering, mat: string, q: number, me: string = SOLO_REF): number {
+   +   const left = Math.max(0, GATHER_REP_CAP - giftRepOf(G, me));
+ 16. `export function playerGiftThanks(s: GameState,` -> `export function playerGiftThanks(s: PlayerWorld,`
+ 17. `const rep = playerGiftRep(s, G, mat, q);` -> `const rep = playerGiftRep(mine(g), G, mat, q, refOf(g));`
+ 18. `const gold = playerGiftThanks(s, G, mat, q);` -> `const gold = playerGiftThanks(mine(g), G, mat, q);`
+ 19.
+   -   G.repGiven = (G.repGiven ?? 0) + giftRep(mat, q, G);
+   -   s.contracts.gatherGifts = (s.contracts.gatherGifts ?? 0) + q;
+   +   const total = giftRepOf(G, refOf(g)) + giftRep(mat, q, G);
+   +   if (refOf(g) === SOLO_REF) G.repGiven = total;
+   +   else (G.repBy ??= {})[refOf(g)] = total;
+   +   const own = contractsOf(mine(g));
+   +   own.gatherGifts = (own.gatherGifts ?? 0) + q;
+ 20.
+   +       if (G.repBy !== undefined && (!G.repBy || typeof G.repBy !== 'object' || Array.isArray(G.repBy))) delete G.repBy;
+   +       for (const id of Object.keys(G.repBy ?? {})) if (!(Number.isFinite(G.repBy[id]) && G.repBy[id] >= 0)) delete G.repBy[id];
+           if (G.sponsor !== undefined && typeof G.sponsor !== 'string') delete G.sponsor;
+ 21. `if (repTier(repOf(s, patronId)) < SPONSOR_TIER)` -> `if (repTier(repOf(mine(g), patronId)) < SPONSOR_TIER)`
+ 22. `const wait = sponsorWait(s);` -> `const wait = sponsorWait(s, mine(g));`
+ 23.
+   - /** World seconds left before anyone (the player or an adventurer) may sponsor again: the cooldown is shared. */
+   - export function sponsorWait(s: GameState): number {
+   + /** World seconds left before the player of `w` may sponsor (again): since their own last one, or an adventurer's. */
+   + export function sponsorWait(s: GameState, w: PlayerWorld = s): number {
+       const C = s.contracts;
+   -   const at = Math.max(Number.isFinite(C.sponsorAt) ? C.sponsorAt! : -Infinity, Number.isFinite(C.agentSponsorAt) ? C.agentSponsorAt! : -Infinity);
+   +   const own = w.contracts?.sponsorAt;
+   +   const at = Math.max(Number.isFinite(own) ? own! : -Infinity, Number.isFinite(C.agentSponsorAt) ? C.agentSponsorAt! : -Infinity);
+ 24. `ends: now + GATHER_LEAD + GATHER_LEN, by: {}, came: [], sponsor: refOf(g) };` ->
+      `ends: now + GATHER_LEAD + GATHER_LEN, by: {}, came: [], sponsor: refOf(g), ...(refOf(g) === SOLO_REF ? {} : { sponsorName: g.p.name }) };`
+ 25.
+   -   C.sponsorAt = now;
+   -   C.sponsored = (C.sponsored ?? 0) + 1;
+   +   const own = contractsOf(mine(g));
+   +   own.sponsorAt = now;
+   +   own.sponsored = (own.sponsored ?? 0) + 1;
+ 26.
+   -   if (currentGathering(s) || sponsorWait(s) > 0) return null;
+   +   // (adventurers wait after any player's gathering, and after their own even with no player in the game)
+   +   if (currentGathering(s) || sponsorWait(s, {}) > 0 || someMine(g, (w) => sponsorWait(s, w) > 0)) return null;
+Run: S34B_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s34b-save.test.ts tests/contracts5.test.ts tests/contracts6.test.ts
+  tests/contracts7.test.ts tests/gathering2.test.ts tests/gathering3.test.ts tests/qa13.test.ts tests/qa14.test.ts tests/qa16.test.ts
+Done when: they pass; no `isMe` in the file; `g.p` is read only in playerGive, sponsorBlock, sponsorGathering and the eachPlayer of
+  tickGatherings; tsc names no gatherings.ts.
+
+Swarm ticket S3.4b-W1.3 · builder · Plan: docs/design/server-s3.md "Build plan S3.4b" §2, §3 "Needs"
+Files (only these): src/game/needs.ts, src/game/quests.ts
+Do, needs.ts:
+ 1. `import { isPlayerRef, refOf } from './actor';` -> `import { SOLO_REF, actorOf, isPlayerRef, refOf } from './actor';`
+ 2.
+       q?: string;
+   +   /** S3.4b: whose quest it is, by ref; missing: the solo player's (`isReserved`, `roleNeed`). */
+   +   to?: string;
+     }
+ 3.
+   -   you?: boolean;
+   +   /** A player filled it: true for the solo player, else their ref (S3.4b). */
+   +   you?: true | string;
+ 4. `by: string, gold: number, you: boolean) {` -> `by: string, gold: number, you?: true | string) {`
+ 5. `...(you ? { you: true } : {}) });` -> `...(you ? { you } : {}) });`
+ 6. `logFill(N, n, g.now, c.name, gold, false);` -> `logFill(N, n, g.now, c.name, gold);`
+ 7.
+   + /** Is this quest role's Need another player's? (Then only they may fill it, and only their quest takes it down.) */
+   + const isReserved = (n: Need, me: string): boolean => !!n.q && (n.to ?? SOLO_REF) !== me;
+   + 
+     /** Can the player fill it from their bags right now? */
+ 8.
+   -   if (!n || !poster || (!n.q && n.expiresAt <= g.now)) return 'gone';
+   +   const me = refOf(g);
+   +   if (!n || !poster || isReserved(n, me) || (!n.q && n.expiresAt <= g.now)) return 'gone';
+ 9. `const gold = payOut(g, n, poster, refOf(g));` -> `const gold = payOut(g, n, poster, me);`
+ 10. `logFill(N, n, g.now, g.p.name, gold, true);` -> `logFill(N, n, g.now, g.p.name, gold, me === SOLO_REF ? true : me);`
+ 11. `adjustBond(poster, refOf(g), PLAYER_BOND);` -> `adjustBond(poster, me, PLAYER_BOND);`
+ 12.
+   -     if (n.q && a) continue;
+   +     // (a quest role's stays while its player is in the game; an absent player's runs out like any other)
+   +     if (n.q && a && (now < n.expiresAt || actorOf(g, n.to ?? SOLO_REF))) continue;
+ 13. `expiresAt: g.now + NEED_LIFE, q: quest };` ->
+      `expiresAt: g.now + NEED_LIFE, q: quest, ...(refOf(g) === SOLO_REF ? {} : { to: refOf(g) }) };`
+ 14.
+   - /** The reserved Need a quest role has on the board, if any. */
+   - export function roleNeed(s: GameState, quest: string): Need | undefined {
+   -   return s.contracts.needs?.open.find((n) => n.q === quest);
+   + /** The reserved Need a quest role of player `me` (a ref; the UI's own player by default) has on the board, if any. */
+   + export function roleNeed(s: GameState, quest: string, me: string = SOLO_REF): Need | undefined {
+   +   return s.contracts.needs?.open.find((n) => n.q === quest && !isReserved(n, me));
+ 15. `/** Take a quest role's reserved Need down (` -> `/** Take the acting player's quest role's reserved Need down (`
+ 16. `const i = N.open.findIndex((n) => n.q === quest);` ->
+      `const i = N.open.findIndex((n) => n.q === quest && !isReserved(n, refOf(g)));`
+ 17.
+   -           // the board's room (a quest role's reserved Need is not counted: at most one per quest)
+   -           if (n.q) return !roles.has(n.q) && !!roles.add(n.q);
+   +           if (n.to !== undefined && (!n.q || !isPlayerRef(n.to))) delete n.to;
+   +           // the board's room (a quest role's reserved Need is not counted: at most one per quest and player)
+   +           const role = `${n.q}|${n.to ?? ''}`;
+   +           if (n.q) return !roles.has(role) && !!roles.add(role);
+Do, quests.ts:
+ 1. `import { mine, refOf, type Actor } from './actor';` -> `import { SOLO_REF, mine, refOf, type Actor } from './actor';`
+ 2. `? roleNeed(g.s, qid) : undefined;` -> `? roleNeed(g.s, qid, refOf(g)) : undefined;`
+ 3. `?.act === 'give' && roleNeed(g.s, qid)) return` -> `?.act === 'give' && roleNeed(g.s, qid, refOf(g))) return`
+ 4.
+   -     if (!n.q) continue;
+   +     if (!n.q || (n.to ?? SOLO_REF) !== refOf(g)) continue; // (another player's role is theirs to judge)
+         const run
+ 5.
+   -   if (q.title && g.s.contracts.title) g.s.contracts.title = '';
+   +   const C = mine(g).contracts;
+   +   if (q.title && C?.title) C.title = '';
+Run: S34B_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s34b-save.test.ts tests/needs.test.ts tests/needgather.test.ts tests/quests.test.ts
+  tests/questroles.test.ts tests/questch1.test.ts tests/questbook.test.ts
+Done when: they pass; every roleNeed( call in quests.ts has three arguments; tsc names neither file.
+```
+Wave 2 (after wave 1 is checked and committed; four tickets in parallel, one test file each). Common: *Worktree as above, no commit.
+Files: only the one named; never `src/`, never a kit. Turn each `it.todo` into a test of the same title that asserts everything the title
+says; copy the shape of the worked example (`tests/s34b-board.test.ts`, first test) and stage with tests/s33b-kit.ts, tests/s34-kit.ts
+and tests/s34b-kit.ts. `a` is `g.actor` (ref `player`, name Wick), `b` is `second(g)` (ref `p:Bryn`); act as b through `as(g, b, ...)`, read a
+character with `charOf`, a record with `x.mine.contracts`; what the realm does goes in `inRealm(g, ...)`. Caps, rates and texts come from imports
+(GATHER_*, SPONSOR_*, REP_TIERS, PLAYER_BOND, WEEK), never typed again. An assertion that fails because of `src/`, or a title you cannot
+stage, is a HANDBACK with the assertion and its values. Tests: `HM_TEST_WORKERS=2 npx vitest run <your file>`. Done when: no `it.todo` left,
+all pass twice in a row, tsc clean for the file.*
+```
+Swarm ticket S3.4b-W2.1 · builder · Files: tests/s34b-board.test.ts (12; its first test stays as it is) · Plan §2, §3
+  Hints: goods and gold: purse(g, x, 0, { hide: 5 }), then countMat(charOf(g, x).inv, 'hide'); the ledger: g.s.ledger.goldIn.contracts ?? 0,
+  before and after; the Moot: inRealm(g, () => tickContracts(g.s, g.roster)) makes the realm's order, purse(g, x, 0, <its lines>) before
+  grandDeliver; quest titles: (charOf(g, b).quests ??= { a: {}, d: [], titles: [] } as never).titles.push('Of the Road'); a player Trusted or
+  Honoured: standing(b, { <patron id>: 140 or 400 }); away from every station: put(g, b, 1.5, 1.5); leave gives the document, rejoin
+  a new Actor: use the new one; a's place when "a is given b's standing": a new fresh() game, standing(g2.actor, ...), no roster argument.
+Swarm ticket S3.4b-W2.2 · builder · Files: tests/s34b-needs.test.ts (7) · Plan §3 "Needs", "A player who is away"
+  Hints: pin(g, w) sets w.gold = 5000: call it before drift(g); role needs: w.gold = 5000, then as(g, b, () => postRoleNeed(g, w, 'q', 'hide', 4,
+  'the drums')); the tick: inRealm(g, () => needsTick(g, 5, false, new RNG(5))) and look only at the staged need's id; bonds:
+  w.bonds?.[ref] ?? 0; agentFill(g, new RNG(5), n, false) with one online adventurer who holds the goods; sanitizeNeeds takes { contracts:
+  { needs } } from a JSON copy.
+Swarm ticket S3.4b-W2.3 · builder · Files: tests/s34b-gather.test.ts (12) · Plan §3 "Gatherings", "A player who is away", "Who hears what"
+  Hints: gather(g, patron) for one nobody paid, sponsor(g, b, patron) for b's; goTo, gatherTick, endIt; gifts: purse(g, x, 0, { fish_trout: 12 }),
+  then as(g, x, () => playerGive(g, 'fish_trout')) at ressa's; set the standing after gatherTick (arriving earns some) or compare before and after;
+  heard(g) after the staging gives { ref, text }; below the Stair: b.rt.delve = {} as never; a rich adventurer: gold 9000, online, patronRep
+  { ressa: 200 }, every other one offline; "most": G.by[ref] = 50 is allowed; the damaged entry is put in g.s.market.away with a cast.
+Swarm ticket S3.4b-W2.4 · builder · Files: tests/s34b-keeper.test.ts (3) · Plan §1
+  Hints: withKeeper() gives { g, a, b, k }; stage: every patron 400 for a and b, gather(g, 'pell') with G.ends = g.now + 80 and both there (goTo),
+  request, pin, one role need each, g.s.contracts.aftermathAt = 0 and inRealm(g, () => postAftermath(g, 'boss', 1, 'the Colossus')); then d0 =
+  drift(g). Strays: as longRun of tests/s34-keeper.test.ts, with /game[\\/](contracts|needs|gatherings|aftermath|mail)\.ts/ (stackTraceLimit = 60,
+  restored after). Tests 1 and 2 share one run (a module-level function called once); 120 s timeout each. Test 3: sponsor(g, b, 'ressa'), G.ends =
+  g.now + 40, leave(g, b) at tick 200, rejoin at tick 600 of 900, rt.invuln = 1e9 on the new Actor. Coin drift: |x| < 1e-6.
+```
+
+**§7 Rules closed now for S3.4c** (caravans; its PLAN starts here; pins of its own first: a guarded trip of each road, turned back, plundered,
+coarse; a sponsored wagon delivered, sold, unsold, lost, returned after a reload)
+- **Shares**: `pNear` and `pDmg` become records by ref (runtime only, nothing saved). Time beside the wagon: every player alive, above ground
+  and within `ESCORT_RANGE`. `playerShare(cv, ref)`, the solo ref by default (ui/caravan.ts stays as it is).
+- **Pay at the gate**: every ref at or over `MIN_SHARE` on its own share, as in solo: those in the game in join order, then the absent ones.
+  Gold, goods and the rare find go by ref (`credit`, `giveMat`, `giveItem`), so an absent guard's wait in `market.away`; the counter and the
+  quest act are only for those in the game. Shares are not split between players: per head it is solo's faucet.
+- **The wagon is the realm's**: one at a time, gate `everyBelow`; the muster toast goes to all, the ambush, axle, turn and loss toasts to
+  each player near; the crates burst if any player is near; `guardsNear` counts every player.
+- **Sponsorship**: `Sponsorship.by` and `sponsorCargo.by` (missing: solo) name the payer; `sponsorCargo` stays on `g.s` (one wagon) and the
+  drovers' rest (`sponsorAt`) is the realm's, so it leaves S3.5's list. "Your caravan is still on the road" only to its sponsor.
+- **The cargo on the book**: owner `sponsor` for the solo player (as saved today), `sponsor:<ref>` for another; `credit` and `giveMat` in
+  game.ts route both to `sponsorSale` / `sponsorUnsold`, which pay **by ref**: the purse or the away mail; unsold crates to *their* mailbox
+  (`mailMat` as them), never the realm's. An absent sponsor learns of a loss by one line at the join.
+
+**§8 Client, wire and server, for later.** **S3.6**: the player document carries `contracts` (the player's fields and `grand`), repaired at the
+join with `sanitizeContracts3/4/5({ time: <the realm's clock>, contracts })` (without `time` a sponsor's wait would read 0); the realm
+document keeps the board's fields, `grand` as the week's lines with `got` 0, and no `rep`, `title` or counts; no actor's `mine` is then
+`g.s`; commissions, role Needs and `sponsor: 'player'` left by the S2 realm get their owner's `p:<n>` or come down at the first boot; a
+deleted character's too. Chat routing: `event`, `trade` and `world` lines are for everyone, whoever was acting; `system` lines and toasts for
+the acting player. **S3.7**: the `contracts` mirror per viewer: the realm's board with the viewer's own fields over it (`rep`, `title`,
+`rivalLost`, `byPlayer`, `gearDone`, `grandsDone`, `gatherGifts`, `sponsorAt`, `sponsored`, `grand`); `open` filtered with `isFor`, role Needs to
+the viewer's own; the viewer's ref -> `player` in `by`, `came`, `sponsor`, `to` and `NeedLog.you` (another player's `you` dropped), their
+`repBy` entry -> `repGiven`; other players' names for `sponsor` (`sponsorName`); **never another player's standing**.
+
+**§9 Checks after the wave** (test-runner, one vitest process at a time, `HM_TEST_WORKERS=2` or 1 while another worktree tests, never the full
+suite, never `--changed`, never port 8787). After wave 1 and again after wave 2:
+1. `npm run typecheck`
+2. `S34B_LIVE=1 S34_LIVE=1 S33B_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s34b-save.test.ts tests/s34b-board.test.ts
+   tests/s34b-needs.test.ts tests/s34b-gather.test.ts tests/s34b-keeper.test.ts tests/s34-save.test.ts tests/s34-away.test.ts
+   tests/s34-book.test.ts tests/s34-player.test.ts tests/s34-keeper.test.ts tests/s33b-save.test.ts tests/s33b-keeper.test.ts
+   tests/s33-save.test.ts tests/s33-keeper.test.ts tests/actor.test.ts tests/s31b-tick.test.ts tests/contracts.test.ts
+   tests/contracts2.test.ts tests/contracts3.test.ts tests/contracts4.test.ts tests/contracts5.test.ts tests/contracts6.test.ts
+   tests/contracts7.test.ts tests/gathering2.test.ts tests/gathering3.test.ts tests/aftermath.test.ts tests/needs.test.ts
+   tests/needgather.test.ts tests/quests.test.ts tests/questch1.test.ts tests/questchap2.test.ts tests/questroles.test.ts
+   tests/questrewards.test.ts tests/questbook.test.ts tests/questtext.test.ts tests/chronicle.test.ts tests/caravans3.test.ts
+   tests/caravans4.test.ts tests/economy.test.ts tests/scenarios.test.ts tests/qa5.test.ts tests/qa10.test.ts tests/qa13.test.ts
+   tests/qa14.test.ts tests/qa16.test.ts tests/qa_0934.test.ts tests/savediet.test.ts tests/server-realm.test.ts
+   tests/server-realmops.test.ts tests/domfree.test.ts` (allow 10 min: run it in the background)
+3. `npx vite-node scripts/simhash.ts --expect 01db52c185ff4f9231f4851a8f3d45ffde274237`
+4. `npx vite-node scripts/simhash.ts --core --expect 98775d57314816ffea689d683b4eb420e626b75a`
+5. `DIAG=1 HM_TEST_WORKERS=2 npx vitest run tests/diag.test.ts`: report `gold total`, `ledger` (above all `contracts`, `sponsorship`, `sponsorship
+   (adventurers)`), `agent gold` and the needs digest. Its seed is the clock, so runs differ; the proof of equality is 2-4. Compare with
+   S3.4a's figures ("Build plan S3.4a" §9.5): anything outside by a third, a `NaN` or a new ledger tag is reported.
+6. `npm run build` · 7. `npm run server:build`
+If the branch is rebased on a main whose own simhash moved, take 3, 4 and the three `LIVE` pins from that main first.
+**QA attacks**: three players joining and leaving in every order round one commission and one gathering, the sponsor leaving in the tick it
+ends; a leave and a rejoin twice in one tick after the honour (paid once); the realm saved between the end and the join, loaded, joined;
+the same quest role for two players, one of them absent past its `expiresAt`; a Moot's week rolling over while one player is away with
+half of it delivered; 10 min with a keeper and two players, `g.onStray` filtered to the five files; a solo save of each shape (`contracts`
+without `rep`, `needs`, `gatherLog`; damaged ones; a commission and a gathering in progress) loaded, played, saved without a new key.
+
+**§10 Risks and what is left**: contracts gold grows with the players (each has their own Moot reward and gifts): by design per head, watched
+by S3.14's faucet check. The board can hold up to about 12 notices with 16 players. An adventurer's whispered thanks for a need is
+queued by the realm: who hears it is S3.9/S3.11's. Between S3.4b and S3.4c a second player's guard work and sponsored wagon still go to
+whoever acts in the realm phase: two-player realms are not live before S3.6, so nobody meets it.
+Roadmap lines for the scribe (S3.4's entries; nothing else):
+- `[x] S3.4b (gameplay): one Contract Board for several players: standing, titles, commissions, the Moot's order, needs and gatherings per
+  player; honours and thanks wait for an absent player.` (once released)
+- `[ ] S3.4c (gameplay): caravans by player: guards' shares by ref, absent guards paid at the join, the sponsored wagon and its goods on the
+  book by owner, unsold crates to their owner's mailbox (rules: docs/design/server-s3.md "Build plan S3.4b" §7).` (replaces the
+  "S3.4 follow-up" line)
+- in S3.5's line, drop `sponsored cargo` (S3.4c).
+- `[ ] S3.6 also: the split of contracts between the realm's and the player's document, and chat routing by kind ("Build plan S3.4b" §8).`
