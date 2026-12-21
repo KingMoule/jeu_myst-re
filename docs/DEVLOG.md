@@ -3337,3 +3337,10 @@
 - Also fixed by the gate (tests/qa_q10b.test.ts, 12): lost space in "Quest taken:"/"Quest complete:", claimed notices kept sorted (stable save bytes), `deliverBlocks` with an own-name work id, the Yard course bar's fill.
 - Checks: typecheck, 21 named files (292 tests) + QA files, both simhash values equal main's, build, server build; Yard panel seen in 3D, classic 2D and phone widths.
 - Accepted: a riddle answered but unclaimed at the update loses its first-solver mention (pay intact). Open: Q10b follow-ups in the roadmap.
+
+## vNEXT — Performance (Codex)
+- Use the live pool for periodic hunt and escort work. Avoid roster allocations and skip obviously distant
+  targets before computing exact distances. Release unused agent effects and market indexes.
+- Search and compact large order books while preserving price-time ties. Skip unnecessary expiry scans and
+  same-price reshuffles. Regression tests for stable removals, retries, roster counts and live-only scans.
+- Added an isolated retention diagnostic and opt-in throttled phone stress run. Measurements in CODEX_HANDOFF.
