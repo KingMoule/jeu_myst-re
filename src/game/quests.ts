@@ -31,7 +31,7 @@ import { isFullMoon } from './ruins';
 import { dist } from '../core/util';
 import { DAY_CYCLE_MS, dayPhase, timeOfDay, type DayPart } from '../render/daylight';
 import { MAT } from '../data/items';
-import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, weekIndex, WEEK_ID } from './notices';
+import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, realmPlace, weekIndex, WEEK_ID } from './notices';
 import { SKILL_BY_ID } from '../data/skills';
 import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
 
@@ -211,7 +211,8 @@ function needsMet(g: Game, def: QuestDef): boolean {
   if (n?.quests && !n.quests.every((x) => done.includes(x))) return false;
   if (n?.skill && g.level(n.skill[0]) < n.skill[1]) return false;
   if (g.level('combat') < (def.offerAt ?? def.band[0] - 3)) return false;
-  return !def.sites || def.sites.every((s) => siteExists(g, s));
+  // (a notice is the whole realm's: its place counts wherever the player is, a chunked realm's sleeping ones too)
+  return !def.sites || def.sites.every((s) => (isNotice(def.id) ? !!realmPlace(g, s) : siteExists(g, s)));
 }
 
 export function questStatus(g: Game, id: string): QuestStatus {

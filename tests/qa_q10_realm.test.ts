@@ -2,22 +2,27 @@
 // realm's: the same place, hour and item for the server and every client, whatever chunks are awake.
 import { describe, expect, it } from 'vitest';
 import { RIDDLE_SITES } from '../src/data/questrites';
+import { xpForLevel } from '../src/data/skills';
 import { Game } from '../src/game/game';
-import { weekRiddle } from '../src/game/notices';
+import { GOAL_ORDER } from '../src/game/goals';
+import { WEEK_ID, WEEK_LEN, weekRiddle } from '../src/game/notices';
+import { accept, offer, questStatus, sanitizeQuests } from '../src/game/quests';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 
 const cfg = harnessRealm();
 /** A chunked game standing at the start hub (its chunks awake at once). */
 const mk = () => new Game(harnessState('Q', 1), 7, cfg, buildHarnessWorld(cfg, HARNESS_START));
-/** A chunked game walked over to the Drowned Shrine, its chunks awake. */
-const atShrine = () => {
+/** A chunked game walked over to a place, its chunks awake. */
+const walkTo = (id: string) => {
   const g = mk();
-  const spot = g.world.placeSpot!('mf_shrine', true)!;
+  const spot = g.world.placeSpot!(id, true)!;
   g.p.x = spot.x + 0.5;
   g.p.y = spot.y + 2.5;
   for (let i = 0; i < 90; i++) g.update(1 / 30);
   return g;
 };
+/** A chunked game walked over to the Drowned Shrine. */
+const atShrine = () => walkTo('mf_shrine');
 
 describe('Q10b: the notices of a chunked realm', () => {
   it('only the places round the player are awake (why the riddle must not read world.places)', () => {
@@ -60,7 +65,38 @@ describe('Q10b: the notices of a chunked realm', () => {
       expect(a.world.placeSpot!(id, true), id).toBeNull();
     }
   });
-  // Past the guided goals, Combat 60, C4 in `quests.d` (as qa_q10_notices `book`): in the first week whose riddle's place
-  // is asleep at the hub, questStatus(WEEK_ID) is 'available' and accept is true; q_palisade is not on offer there.
-  it.todo('W2.2: a riddle set at a sleeping place can be taken from the hub; authored quests keep the awake look');
+  // Past the guided goals, Combat 60, C4 in `quests.d`, in the first week whose riddle's place is asleep at the hub.
+  it('W2.2: a riddle set at a sleeping place can be taken from the hub; authored quests keep the awake look', () => {
+    /** Past the guided goals, at Combat 60, the book's first page done. */
+    const ready = (g: Game) => {
+      g.p.goalsDone = GOAL_ORDER.map((x) => x.id);
+      g.p.xp.combat = xpForLevel(60);
+      g.p.quests = sanitizeQuests(g.p);
+      g.p.quests.d.push('q_bread_bristles');
+      return g;
+    };
+    const g = ready(mk());
+    const awake = () => g.world.places.map((p) => p.id);
+    let week = 0;
+    while (week < 100 && awake().includes(weekRiddle(g, week)!.site.place)) week++;
+    g.s.time = WEEK_LEN * week + 100;
+    const place = weekRiddle(g, week)!.site.place;
+    expect(awake()).not.toContain(place);
+    expect(questStatus(g, WEEK_ID)).toBe('available');
+    expect(offer(g).map((d) => d.id)).toContain(WEEK_ID);
+    expect(accept(g, WEEK_ID)).toBe(true);
+    expect(questStatus(g, WEEK_ID)).toBe('active');
+    expect(awake()).not.toContain(place);
+
+    // C1 needs the Stilt Lantern: the realm has one, but its chunk sleeps, so it is not on offer from the hub
+    expect(g.world.placeSpot!('mf_lantern')).not.toBeNull();
+    expect(awake()).not.toContain('mf_lantern');
+    expect(questStatus(g, 'q_palisade')).toBe('locked');
+    expect(offer(g).map((d) => d.id)).not.toContain('q_palisade');
+    expect(accept(g, 'q_palisade')).toBe('That quest is not on offer.');
+    // (only the sleeping lantern keeps it out: with its chunk awake the same book offers it)
+    const there = ready(walkTo('mf_lantern'));
+    expect(there.world.places.map((p) => p.id)).toContain('mf_lantern');
+    expect(questStatus(there, 'q_palisade')).toBe('available');
+  });
 });

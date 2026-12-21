@@ -60,6 +60,7 @@ import { abandon, accept, claim, handOverTo, markSeen, pinQuest, readWelcome, we
 import { QUEST } from '../data/quests';
 import { sellToCollector, setOnShelf, takeFromShelf } from './lore';
 import { playerFill } from './needs';
+import { isNotice } from './notices';
 import { playerRepairAll } from './repair';
 import { playerOffer, wearFlourish, weaveFlourish } from './seasons';
 import { deliverBlocks } from './works';
@@ -73,7 +74,7 @@ import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, destroySlot, l
  * - `id`: a content or record id (letters, digits, `_ : . -`); `text`: free text up to 64 characters
  * - `bool`; `gear`: an equipment slot; `where`: a worn talisman slot or a bag slot
  * - `enum:a|b|c`: one of those words
- * - `quest`: a quest id this build knows; `quests`: a list of them (at most 32, no repeats)
+ * - `quest`: a quest id this build knows, or a rotating notice's; `quests`: a list of them (at most 32, no repeats)
  * - `mat`: a material id this build knows (S2.4: never a name an object has of its own, like `constructor`)
  */
 export type ArgKind = string;
@@ -201,7 +202,7 @@ export const OPS = {
   questClaim: { args: ['quest'], run: (g: Game, id: string) => claim(g, id), ok: truthy, sent: true },
   questTitle: { args: ['text?'], run: (g: Game, t?: string | null) => wearTitle(g, t || null), ok: truthy, sent: true },
   questWelcome: { args: [], run: (g: Game) => readWelcome(g), sent: undefined },
-  questSeen: { args: ['quests'], run: (g: Game, ids: string[]) => markSeen(g, ids), sent: undefined },
+  questSeen: { args: ['quests'], run: (g: Game, ids: string[]) => markSeen(g, ids), ok: () => null, sent: undefined },
   questHandOver: { args: ['quest'], run: (g: Game, id: string) => handOverTo(g, id), ok: (r: true | string) => (r === true ? null : 'refused'), msg: (r: true | string) => (typeof r === 'string' ? r : undefined), sent: true },
   // ---- S2.4: Thistledown Croft (ui/homestead.ts). Every one needs the player at their croft (`near`): the realm's map
   // has no croft yet, so the server answers `range` there until S3.5 brings each player's homestead.
@@ -267,7 +268,7 @@ export function act<K extends OpName>(g: Game, op: K, ...args: Tail<Run<K>>): Re
 }
 
 const ID = /^[A-Za-z0-9_:.-]{1,64}$/;
-const isQuest = (v: unknown): v is string => typeof v === 'string' && Object.prototype.hasOwnProperty.call(QUEST, v);
+const isQuest = (v: unknown): v is string => typeof v === 'string' && (Object.prototype.hasOwnProperty.call(QUEST, v) || isNotice(v));
 const isMat = (v: unknown): v is string => typeof v === 'string' && Object.prototype.hasOwnProperty.call(MAT, v);
 const isInt = (v: unknown): v is number => Number.isInteger(v) && Math.abs(v as number) <= 1e9;
 

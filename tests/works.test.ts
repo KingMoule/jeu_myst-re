@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { MAT } from '../src/data/items';
 import { RECIPE } from '../src/data/recipes';
 import { WORK, WORKS, workTotal } from '../src/data/works';
 import { Game } from '../src/game/game';
-import { addMat, countMat } from '../src/game/inventory';
+import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { restMul, REST_MUL } from '../src/game/outpost';
 import { migrate, newGame } from '../src/game/save';
 import { isMason } from '../src/game/sim';
-import { agentLay, coursesDone, deliverBlocks, ensureWorks, laidOn, myShare, plaque, roadMul } from '../src/game/works';
+import { agentLay, coursesDone, deliverBlocks, ensureWorks, laidOn, MARK_MAX, myShare, plaque, roadMul, workValue } from '../src/game/works';
 import { T, World } from '../src/game/world';
 
 const SEED = 5150;
@@ -79,7 +80,7 @@ describe('Stonewright works', () => {
     expect(roadMul(g, grass![0] + 0.5, grass![1] + 0.5)).toBe(1);
   });
 
-  it('the wrong block or a finished work takes nothing; the total is never passed', () => {
+  it("the wrong block takes nothing; the total is never passed; a finished work still takes the player's stone", () => {
     const g = game();
     atYard(g);
     addMat(g.p.inv, 'blk_field', 5);
@@ -88,15 +89,35 @@ describe('Stonewright works', () => {
     expect(deliverBlocks(g, 'wk_brindle_way', 5)).toBe(2);
     expect(coursesDone(g.s, 'wk_brindle_way')).toBe(3);
     expect(countMat(g.p.inv, 'blk_field')).toBe(3);
-    expect(deliverBlocks(g, 'wk_brindle_way', 3)).toBe(0);
+    expect(deliverBlocks(g, 'wk_brindle_way', 3)).toBe(3);
+    expect(laidOn(g.s, 'wk_brindle_way')).toBe(workTotal(WORK.wk_brindle_way));
+    expect(countMat(g.p.inv, 'blk_field')).toBe(0);
     expect(roadMul(g, 0, 0)).toBe(1); // (off the map: no road)
   });
 
-  // docs/design/quests.md "Q10b fixes" §5 (ticket W2.1): Fen Footing finished, `mine` already at its total, 64 Slate
-  // Blocks in the bags, at the Yard. deliverBlocks(64) lays MARK_MAX (10): 54 left; laid, coursesDone and workValue
-  // unchanged; `mine` still the total; one 'act' event ['lay', 'blk_slate', 10, 'wk_fen_footing']; matOut.works grew by
-  // 10 x the block's base value; save -> load gives the same `works`. With no block in the bags it lays 0.
-  it.todo("Q10b: a finished work takes the player's stone, 10 a go, and does not change");
+  it("Q10b: a finished work takes the player's stone, 10 a go, and does not change", () => {
+    const g = game();
+    atYard(g);
+    const total = workTotal(WORK.wk_fen_footing);
+    g.s.works = { laid: { wk_fen_footing: total }, marks: {}, mine: { wk_fen_footing: total } };
+    addMat(g.p.inv, 'blk_slate', 64);
+    const value = workValue(g.s, 'wk_fen_footing');
+    const spent = g.s.ledger.matOut?.works ?? 0;
+    const acts: unknown[][] = [];
+    g.on('act', (...a: unknown[]) => acts.push(a));
+    expect(MARK_MAX).toBe(10);
+    expect(deliverBlocks(g, 'wk_fen_footing', 64)).toBe(MARK_MAX);
+    expect(countMat(g.p.inv, 'blk_slate')).toBe(54);
+    expect(laidOn(g.s, 'wk_fen_footing')).toBe(total);
+    expect(coursesDone(g.s, 'wk_fen_footing')).toBe(3);
+    expect(workValue(g.s, 'wk_fen_footing')).toBe(value);
+    expect(g.s.works!.mine.wk_fen_footing).toBe(total);
+    expect(acts).toEqual([['lay', 'blk_slate', 10, 'wk_fen_footing']]);
+    expect(g.s.ledger.matOut!.works).toBe(spent + 10 * MAT.blk_slate.baseValue);
+    expect(roundTrip(g).works).toEqual(g.s.works);
+    removeMat(g.p.inv, 'blk_slate', 54);
+    expect(deliverBlocks(g, 'wk_fen_footing', 64)).toBe(0);
+  });
 
   it('Fen Footing raises the Sallowmere watchfire rest', () => {
     const g = game();

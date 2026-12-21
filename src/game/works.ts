@@ -155,23 +155,40 @@ function lay(g: Game, def: WorkDef, n: number, who: 'player' | string): { laid: 
   return { laid: k, finished };
 }
 
+/** Most blocks a finished work takes from the player at a time (a late "All" click never burns a full bag). */
+export const MARK_MAX = 10;
+
+/**
+ * Q10b: a finished work still takes the player's own stone, for their mark on the plaque: no quest or goal is closed by
+ * what the adventurers built. The blocks are destroyed as ever (ledger `matOut.works`) and count as the player's
+ * (`mine`, at most the work's total); the work itself (`laid`, courses, effect) does not change. Returns `k`.
+ */
+function layMark(g: Game, def: WorkDef, k: number): number {
+  const w = save(g.s);
+  w.mine[def.id] = Math.min(workTotal(def), (w.mine[def.id] ?? 0) + k);
+  const L = (g.s.ledger.matOut ??= {});
+  L.works = (L.works ?? 0) + k * (MAT[def.block]?.baseValue ?? 0);
+  g.emit('works', def.id);
+  return k;
+}
+
 /** The player lays `n` blocks from their bags on a work, at the Mason's Yard. Returns the number laid. */
 export function deliverBlocks(g: Game, id: string, n: number): number {
   const def = WORK[id];
   if (!def) return 0;
   if (g.delve || !g.nearStation('yard', YARD_RANGE)) return (g.toast('Blocks are laid from the Mason\'s Yard.', '#ff8080'), 0);
-  if (coursesDone(g.s, id) >= 3) return (g.toast(`The ${def.name} is finished.`, '#cccccc'), 0);
   const have = countMat(g.p.inv, def.block);
   if (!have) return (g.toast(`You carry no ${MAT[def.block].name}.`, '#ff8080'), 0);
-  const r = lay(g, def, Math.min(n, have), 'player');
-  if (!r.laid) return 0;
-  removeMat(g.p.inv, def.block, r.laid);
-  g.float(g.p.x, g.p.y - 1, `+${r.laid} on the ${def.name}`, '#e8d8a8');
+  const k = Math.min(n, have);
+  const laid = coursesDone(g.s, id) >= 3 ? layMark(g, def, Math.min(k, MARK_MAX)) : lay(g, def, k, 'player').laid;
+  if (!laid) return 0;
+  removeMat(g.p.inv, def.block, laid);
+  g.float(g.p.x, g.p.y - 1, `+${laid} on the ${def.name}`, '#e8d8a8');
   g.emit('sfx', 'gather', 'mining');
   g.emit('inv');
   g.checkGoals();
-  g.act('lay', def.block, r.laid, def.id);
-  return r.laid;
+  g.act('lay', def.block, laid, def.id);
+  return laid;
 }
 
 /** Fractional share of blocks owed to the works, per adventurer (runtime only: a reload loses a fraction of a block). */

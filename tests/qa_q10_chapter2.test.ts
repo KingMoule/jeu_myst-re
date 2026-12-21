@@ -410,7 +410,7 @@ describe('Q10 chapter 2 waits that pass while away', () => {
   }, 120_000);
 });
 
-describe('Q10 defects found in chapter 2 (failing on purpose; fix tickets in the Q10 report)', () => {
+describe('Q10 chapter 2 defects found by Q10, fixed in Q10b', () => {
   // D1 fixed in Q10b: an enchant act's `extra` is the dearest mote spent (Radiant, then Bright, then Faint).
   it('D1: C3 step 5 counts an Ascend that spends Radiant Motes (rare and epic items)', () => {
     const g = hero(55);
@@ -433,10 +433,8 @@ describe('Q10 defects found in chapter 2 (failing on purpose; fix tickets in the
     expect(step(g, C3)).toBe(5); // ...and the step should count
   });
 
-  // D2 (game designer): the Fen Footing is the only work that takes Slate Blocks, and works finish "for good". In a
-  // fresh realm the sim finishes it by realm day 5 (measured: 0/208 on day 3, 208/208 on day 5, seed 4242). After that,
-  // C5 step 5 ("Lay 4 Slate Blocks") can never be done: deliverBlocks says "The Fen Footing is finished." and lays 0.
-  it.fails('D2: C5 step 5 can still be finished in a realm whose Fen Footing is finished', () => {
+  // D2 fixed in Q10b: a finished work still takes the player's own stone, so C5 step 5 can be finished.
+  it('D2: C5 step 5 can still be finished in a realm whose Fen Footing is finished', () => {
     const g = hero(20);
     accept(g, C5);
     g.p.quests!.a[C5].s = 4;
@@ -447,10 +445,8 @@ describe('Q10 defects found in chapter 2 (failing on purpose; fix tickets in the
     expect(step(g, C5)).toBe(5);
   });
 
-  // D3 (out of the quests' scope, reported for triage): the same for the guided goal First Course (C5's `needs`): the
-  // Brindle Waystone (260 blocks) is finished by the sim within 12-24 realm hours (seed 77: hour 12; seed 4242: ~hour
-  // 25). A player who reaches the goal later can never lay their 10 blocks; C5 is then never offered either.
-  it.fails('D3: the guided goal First Course can be finished after the Brindle Waystone is finished', () => {
+  // D3 fixed in Q10b: a finished work still takes the player's own stone, so the goal First Course can be finished.
+  it('D3: the guided goal First Course can be finished after the Brindle Waystone is finished', () => {
     const g = new Game(newGame('Q', SEED), SEED);
     ensureWorks(g.s).laid.wk_brindle_way = workTotal(WORK.wk_brindle_way);
     addMat(g.p.inv, 'blk_field', 10);
