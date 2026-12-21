@@ -3338,7 +3338,7 @@
 - Checks: typecheck, 21 named files (292 tests) + QA files, both simhash values equal main's, build, server build; Yard panel seen in 3D, classic 2D and phone widths.
 - Accepted: a riddle answered but unclaimed at the update loses its first-solver mention (pay intact). Open: Q10b follow-ups in the roadmap.
 
-## vNEXT — Performance (Codex)
+## v0.207.2 — Performance (Codex)
 - Use the live pool for periodic hunt and escort work. Avoid roster allocations and skip obviously distant
   targets before computing exact distances. Release unused agent effects and market indexes.
 - Search and compact large order books while preserving price-time ties. Skip unnecessary expiry scans and
