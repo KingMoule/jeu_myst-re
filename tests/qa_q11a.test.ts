@@ -356,6 +356,27 @@ describe('the riddle, guessed at', () => {
     expect(questStatus(g, Q2)).toBe('ready');
   });
 
+  it('eight hours away, carrying the goods at the skiff and again once solved: nothing taken, solved, rung or said', () => {
+    let g = take(Q2, 24);
+    ensurePlaces(g.s).found.push('mf_skiff');
+    goods2(g);
+    setPart(g, 'Dawn');
+    for (const solved of [false, true]) {
+      if (solved) clickPlace(g, 'mf_skiff');
+      const before = book(g);
+      const heard = hear(g);
+      const n = g.sim.director.questLines;
+      g.sim.catchUp(8 * 3600);
+      expect(book(g)).toBe(before);
+      expect(heard.filter((x) => x.includes('bell rings twice') || x.startsWith('!'))).toEqual([]);
+      expect(g.sim.director.questLines).toBe(n);
+      expect(countMat(g.p.inv, 'food_fenjerky')).toBe(solved ? 0 : 1);
+      g = reload(g);
+      expect(questStatus(g, Q2)).toBe(solved ? 'ready' : 'active');
+    }
+    expect(claim(g, Q2)).toBe(true);
+  }, 60_000);
+
   it('the riddles of chapters 1 and 2 stay silent at every other place with every good carried', () => {
     for (const id of CH12) {
       QUEST[id].steps.forEach((st, s) => {
