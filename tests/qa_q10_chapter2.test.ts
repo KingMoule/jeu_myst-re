@@ -411,10 +411,8 @@ describe('Q10 chapter 2 waits that pass while away', () => {
 });
 
 describe('Q10 defects found in chapter 2 (failing on purpose; fix tickets in the Q10 report)', () => {
-  // D1 (builder): enchanting.ts playerEnchant tells the act bus only the LAST cost id. Ascending a rare spends a Radiant
-  // Mote but its last cost is Faint Motes; ascending an epic spends three, but its last cost is a Rift Ember. C3 step 5
-  // ("Strengthen a piece of gear with Radiant Motes") does not count either.
-  it.fails('D1: C3 step 5 counts an Ascend that spends Radiant Motes (rare and epic items)', () => {
+  // D1 fixed in Q10b: an enchant act's `extra` is the dearest mote spent (Radiant, then Bright, then Faint).
+  it('D1: C3 step 5 counts an Ascend that spends Radiant Motes (rare and epic items)', () => {
     const g = hero(55);
     accept(g, C3);
     g.p.quests!.a[C3].s = 4;

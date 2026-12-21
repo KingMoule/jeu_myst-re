@@ -2,7 +2,7 @@
 // riddle site answered through the real click path; a wrong hour, a wrong item, a wrong place; the right answer twice;
 // solving after an adventurer; the week boundary; the season boundary; a player back after three weeks (what the book
 // shows, nothing lost or doubled); a damaged or missing `questRealm`; the ledger lines and the pay against the band.
-// Failing tests are `it.fails` naming the defect (fix tickets in the Q10 report).
+// The defects found (D4, D6) are fixed in Q10b: each keeps a one-line note of its rule.
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { migrate, newGame, saveJson } from '../src/game/save';
@@ -14,7 +14,7 @@ import { RITES, RIDDLE_SITES } from '../src/data/questrites';
 import { MAT } from '../src/data/items';
 import { monsterStats } from '../src/data/monsters';
 import { dayPhase, timeOfDay, type DayPart } from '../src/render/daylight';
-import { abandon, accept, claim, newOffers, offer, questStatus, questView, questbookLists, sanitizeQuests, tickQuests } from '../src/game/quests';
+import { abandon, accept, claim, markSeen, newOffers, offer, questStatus, questView, questbookLists, sanitizeQuests, tickQuests } from '../src/game/quests';
 import { freshRiddle, questbookModel } from '../src/ui/questbook';
 import { campTale } from '../src/game/camptales';
 import { printIssue } from '../src/game/chronicle';
@@ -373,10 +373,8 @@ describe('Q10 questRealm damaged or absent in a save', () => {
 });
 
 describe('Q10 notices: defects found (failing on purpose; fix tickets in the Q10 report)', () => {
-  // D4 (builder): spec §3c "A late solve ... still pays the base reward; only the first-solver mention is lost". claim()
-  // notes the first solve for the week the run was TAKEN in, at any time: a riddle taken in week w and answered weeks
-  // later still says "You are the first in the realm to answer this week's riddle" and writes the realm's book.
-  it.fails('D4: a riddle answered after its week ended does not take the first-solver mention', () => {
+  // D4 (fixed in Q10b: the first solve is noted when the riddle is answered, and only in the riddle's own week).
+  it('D4: a riddle answered after its week ended does not take the first-solver mention', () => {
     const g = book(60);
     const w = weekAt(g, 'gw_cairn', 2);
     const r = intoWeek(g, w);
@@ -392,10 +390,8 @@ describe('Q10 notices: defects found (failing on purpose; fix tickets in the Q10
     expect(firstSolver(g.s, w)).toBeNull();
   });
 
-  // D6 (builder): `seen` holds notice ids without their cycle, so once the week's riddle (or a rite) has been seen, a
-  // NEW week's riddle never raises the menu's "!" badge and never pops its riddle card again (the roadmap's open
-  // "re-show the riddle card each week").
-  it.fails("D6: a new week's riddle is a fresh offer (badge and riddle card) after last week's was seen and solved", () => {
+  // D6 (fixed in Q10b: `seen` names a notice with its cycle, one entry a notice; a new week's riddle is a fresh offer).
+  it("D6: a new week's riddle is a fresh offer (badge and riddle card) after last week's was seen and solved", () => {
     const g = book(60);
     const w = weekAt(g, 'gw_cairn', 2);
     const r = intoWeek(g, w);
@@ -418,13 +414,73 @@ describe('Q10 notices: defects found (failing on purpose; fix tickets in the Q10
   // Q10b (docs/design/quests.md "Q10b fixes" §2, ticket W1.2)
   // Taken and answered a minute before week w ends: firstSolver is the player before the claim, noteSolve(w, 'Corin',
   // true) is refused; then the week turns, the claim still says "first in the realm" and pays.
-  it.todo('Q10b: answered in time and claimed next week, the player is still the first solver');
+  it('Q10b: answered in time and claimed next week, the player is still the first solver', () => {
+    const g = book(60);
+    const w = weekAt(g, 'gw_cairn', 2);
+    const r = intoWeek(g, w);
+    for (const a of g.s.agents) delete a.bag[r.item];
+    g.s.time = WEEK_LEN * (w + 1) - 60;
+    accept(g, WEEK_ID);
+    addMat(g.p.inv, r.item, 1);
+    clickPlace(g, 'gw_cairn');
+    if (questStatus(g, WEEK_ID) !== 'ready') clickPlace(g, 'gw_cairn');
+    expect(questStatus(g, WEEK_ID)).toBe('ready');
+    expect(firstSolver(g.s, w)).toBe(g.p.name);
+    expect(noteSolve(g, w, 'Corin', true)).toBe(false);
+    g.s.time = WEEK_LEN * (w + 1) + 60;
+    tickQuests(g);
+    expect(weekIndex(g.now)).toBe(w + 1);
+    const lines = sys(g);
+    const gold = g.p.gold;
+    expect(claim(g, WEEK_ID)).toBe(true);
+    expect(g.p.gold).toBe(gold + r.def.reward.gold!);
+    expect(lines.filter((l) => /first in the realm/.test(l)).length).toBe(1);
+    expect(firstSolver(g.s, w)).toBe(g.p.name);
+  }, 60_000);
+
   // 60 seasons, markSeen(g) in each: newOffers is 0 right after; never more than one entry a notice (5 in all) matches
   // /^(rq_|rt_)/; `seen` stays sorted; save -> load gives the same quests bytes.
-  it.todo('Q10b: seen keeps one entry a notice however long the realm runs');
+  it('Q10b: seen keeps one entry a notice however long the realm runs', () => {
+    let g = book(60);
+    g.p.quests!.w = 1;
+    const notices = () => g.p.quests!.seen.filter((x) => /^(rq_|rt_)/.test(x));
+    for (let si = 0; si < 60; si++) {
+      g.s.time = SEASON_LEN * si + 100;
+      markSeen(g);
+      expect(newOffers(g), `season ${si}`).toBe(0);
+      expect(notices().length, `season ${si}`).toBeLessThanOrEqual(5);
+      expect(new Set(notices().map((x) => x.replace(/_\d+$/, ''))).size, `season ${si}`).toBe(notices().length);
+      expect(g.p.quests!.seen, `season ${si}`).toEqual([...g.p.quests!.seen].sort());
+    }
+    expect(notices().length).toBe(1 + RITES.length);
+    const bytes = JSON.stringify(g.p.quests);
+    g = reload(g);
+    expect(JSON.stringify(g.p.quests)).toBe(bytes);
+  }, 120_000);
+
   // `seen` holding the bare ids (rq_week and the four rites) as a v0.205 save has them: the posted riddle is fresh once,
   // markSeen clears it and the bare rq_week is gone from `seen`.
-  it.todo('Q10b: an older save with bare notice ids shows the posted riddle once more, then never again that week');
+  it('Q10b: an older save with bare notice ids shows the posted riddle once more, then never again that week', () => {
+    let g = book(60);
+    const w = weekAt(g, 'gw_cairn', 2);
+    intoWeek(g, w);
+    g.p.quests!.w = 1;
+    g.p.quests!.seen = [...QUESTS.map((q) => q.id), WEEK_ID, ...RITES.map((r) => r.id)].sort();
+    g = reload(g);
+    expect(g.p.quests!.seen).toContain(WEEK_ID);
+    expect(questStatus(g, WEEK_ID)).toBe('available');
+    expect(newOffers(g)).toBeGreaterThanOrEqual(1);
+    expect(freshRiddle(g)?.id).toBe(WEEK_ID);
+    markSeen(g);
+    expect(freshRiddle(g)).toBeNull();
+    expect(newOffers(g)).toBe(0);
+    expect(g.p.quests!.seen).not.toContain(WEEK_ID);
+    expect(g.p.quests!.seen).toContain(`${WEEK_ID}_${w}`);
+    g = reload(g);
+    g.s.time = WEEK_LEN * (w + 1) - 10; // the end of the same week
+    expect(questStatus(g, WEEK_ID)).toBe('available');
+    expect(freshRiddle(g)).toBeNull();
+  }, 60_000);
 });
 
 describe('Q10 economy of phase 2', () => {

@@ -565,7 +565,7 @@ export const QUESTS: QuestDef[] = [
       { text: "Dress 6 Slate Blocks at the Mason's Yard.", sys: 'yard', goal: { act: 'craft', id: 'blk_slate', n: 6 }, mark: { station: 'yard' } },
       { text: 'Sell 2 Slate Blocks on the Trading Post.', sys: 'market', goal: { act: 'sell', id: 'blk_slate', n: 2, extra: 'book' }, mark: { station: 'market' } },
       { text: "Fell an elite, ideally with a Slate Hone's edge on your blade.", sys: 'hones', goal: { act: 'kill', n: 1, extra: 'elite' }, mark: 'none' },
-      { text: 'Lay 4 Slate Blocks on the Fen Footing at Sallowmere.', sys: 'works', goal: { act: 'lay', id: 'blk_slate', n: 4 }, mark: 'zone' },
+      { text: "Lay 4 Slate Blocks on the Fen Footing, from the Mason's Yard. Finished or not, it takes your stone.", sys: 'works', goal: { act: 'lay', id: 'blk_slate', n: 4 }, mark: { station: 'yard' } },
       {
         text: "At Dusk, read the plaque on the Brindle Waystone by the Mason's Yard.",
         sys: 'place',

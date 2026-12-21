@@ -11,7 +11,7 @@
 // - Phone: the book is a bottom sheet; cards are folded (title, current step, Pin or Claim) and unfold on a tap to show
 //   the clue and the rest. Buttons are 44 px there.
 import type { Game } from '../game/game';
-import { STAND_IN, bookOpen, defOf, newOffers, offer, questbookLists, questHud, questView, stepZones, welcomeDue, type QuestView } from '../game/quests';
+import { STAND_IN, bookOpen, defOf, newOffers, offer, offerSeen, questbookLists, questHud, questView, stepZones, welcomeDue, type QuestView } from '../game/quests';
 import { roleNeed } from '../game/needs';
 import { zoneLabel } from '../game/goalmarker';
 import { act } from '../game/ops';
@@ -492,8 +492,7 @@ export function bookHtml(m: QuestbookModel, tab: BookTab, isFolded: (id: string)
 /** A riddle newly on offer, not yet seen in the book: its clue pops up once (then it counts as seen). */
 export function freshRiddle(g: Game): QuestDef | null {
   if (!bookOpen(g) || welcomeDue(g)) return null;
-  const seen = g.p.quests?.seen ?? [];
-  return offer(g).find((d) => d.kind === 'riddle' && !seen.includes(d.id)) ?? null;
+  return offer(g).find((d) => d.kind === 'riddle' && !offerSeen(g, d.id)) ?? null;
 }
 
 export function riddleCardHtml(d: QuestDef): string {

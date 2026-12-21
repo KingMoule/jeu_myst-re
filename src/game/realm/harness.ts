@@ -279,6 +279,14 @@ export class RealmGameWorld implements GameWorld {
     return s ? { x: s.x, y: s.y } : null;
   }
 
+  /** Q10b: where a place stands, its chunk awake or not (`exact`: its own tile, its chunk made on the first ask). */
+  placeSpot(id: string, exact = false): { x: number; y: number } | null {
+    const a = PLACE[id] ? realmAnchor(this.big.plan, id) : undefined;
+    if (!a) return null;
+    const s = exact ? this.siteById(id) : null;
+    return s ? { x: s.x, y: s.y } : { x: a.x, y: a.y };
+  }
+
   /** A site by id: its anchor's chunk (a site stands in its anchor's chunk). */
   private siteById(id: string): RealmSite | null {
     const a = realmAnchor(this.big.plan, id);

@@ -39,7 +39,17 @@ const FIRST_CAP = 12;
 const PARTS: DayPart[] = ['Dawn', 'Day', 'Dusk', 'Night'];
 
 /** Is this id a rotating notice (not in QUESTS)? */
-export const isNotice = (id: string): boolean => id === WEEK_ID || !!RITE[id];
+export const isNotice = (id: string): boolean => id === WEEK_ID || Object.prototype.hasOwnProperty.call(RITE, id);
+
+/**
+ * Where a place stands in this realm (null: it has none), the same for everyone at any time: the realm above while the
+ * player is down the Hollow Stair, and in a chunked realm the places of sleeping chunks too (`world.places` holds only
+ * the awake ones there). `exact`: its own tile, not just its neighbourhood.
+ */
+export function realmPlace(g: Game, id: string, exact = false): { x: number; y: number } | null {
+  const w = g.delve ? g.delve.over.world : g.world;
+  return w.placeSpot ? w.placeSpot(id, exact) : ((w.places ?? []).find((p) => p.id === id) ?? null);
+}
 
 /** A small string hash (FNV-1a): the template's dice, no rng drawn. */
 function hash(s: string): number {
@@ -69,7 +79,7 @@ export function weekRiddle(g: Game, week: number): WeekRiddle | null {
   if (!m) CACHE.set(g, (m = new Map()));
   if (m.has(week)) return m.get(week)!;
   if (m.size > 8) m.clear();
-  const sites = RIDDLE_SITES.filter((s) => PLACE[s.place] && (g.world.places ?? []).some((p) => p.id === s.place));
+  const sites = RIDDLE_SITES.filter((s) => PLACE[s.place] && realmPlace(g, s.place));
   let out: WeekRiddle | null = null;
   if (sites.length) {
     const h = hash(`${g.s.seed}|rq_week|${week}`);
@@ -79,7 +89,7 @@ export function weekRiddle(g: Game, week: number): WeekRiddle | null {
     const part = PARTS[(h >>> 9) % PARTS.length];
     const frame = RIDDLE_FRAMES[(h >>> 13) % RIDDLE_FRAMES.length];
     const pick = (l: string[], k: number) => l[(h >>> k) % l.length];
-    const at = g.world.places.find((p) => p.id === site.place)!;
+    const at = realmPlace(g, site.place, true)!;
     const placeName = PLACE[site.place].name;
     const itemName = MAT[it.item]?.name ?? it.item;
     const vPlace = pick(site.via, 17);
@@ -93,7 +103,7 @@ export function weekRiddle(g: Game, week: number): WeekRiddle | null {
       title: "The Week's Riddle",
       giver: { board: true },
       found: 'Posted on the Contract Board, new each week',
-      zones: [g.world.zoneAt(at.x, at.y)],
+      zones: [(g.delve ? g.delve.over.world : g.world).zoneAt(at.x, at.y)],
       band: site.band,
       needs: { quests: ['q_bread_bristles'] },
       sites: [site.place],
