@@ -47,6 +47,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
     camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
     questchat lines for notice claims (the riddle card's weekly re-show: done in Q10b). (`questRealm` is validated in `migrate` since v0.200.0.)
+  - [ ] (claimed: local 2026-12-21) Q11 quests phase 3, chapter 3 (spec on feat/q11-chapter3: docs/design/quests3.md, critics done; build PLANs next).
   - [ ] Q9 (phase 2) chapter 2 (narrative-designer, then world-builder): R3, R4, R5, C5, C2, C3, rites, riddle
     templates, ~60 chat lines, the Stair flagstone prop.
     - [x] Q9 part 1 text and data (narrative-designer) — v0.194.0: the six quests in `data/quests.ts`, the 4 rites and the
@@ -400,23 +401,28 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] S3.1b follow-up (QA): tests/attune2 "tiers 4 and 5..." and tests/qa6 "level thresholds..." build a different Game state on every run (unseeded randomness in their set-up): pin them.
   - [x] S3.2 (gameplay): refs `p:<n>` and combat per actor: targets, shares (`w = min(1, 1.2 x share)`), personal loot,
     elites and bosses scaled by engaged players. — v0.198.0: combat per player (`quarry`, shares, personal loot, +50% elite / +70% boss health per extra player); solo byte-identical.
-  - [ ] S3.3 (gameplay): `PlayerWorld` part 1: places, ruins per player, outposts, explored, goals, lore, attune, sets, travel.
+  - [x] S3.3 (gameplay): `PlayerWorld` part 1: places, ruins per player, outposts, explored, goals, lore, attune, sets, travel. — vNEXT: done by S3.3a and S3.3b (travel holds adventurers' trips only: no change).
   - [x] S3.3a — v0.206.0: `PlayerWorld` part 1: ruins, moon, outposts, explored (goals, lore, attune and sets checked).
-  - [ ] S3.3b places: `places` moves into `PlayerWorld` (finds, days, story stages, omens), the cairn stones stay the realm's, omens and Old Rootgrubber are split into a realm part and a per-player part, and each payee gets their own first kill.
-  - [ ] S3.3: with two payees the Rootgrubber first-kill flag goes only to the first until places' first kills are per player.
-  - [ ] S3.4 (gameplay): economy by player id: order owners, realm mailboxes for offline players, contracts per player.
+  - [x] S3.3b — vNEXT: `places` in `PlayerWorld` (finds, days, story stages, omens per player); stones, visits, omen deed and boar body stay the realm's; first kills per payee.
+  - [x] S3.3: with two payees the Rootgrubber first-kill flag goes only to the first until places' first kills are per player. — vNEXT: first kills are per payee.
+  - [ ] (claimed: local 2026-12-21) S3.4 (gameplay; S3.4a and S3.4b built and judged on feat/s34-economy and feat/s34b-boards, S3.4c caravans next): economy by player id: order owners, realm mailboxes for offline players, contracts per player.
   - [ ] S3.4 follow-up: a player who leaves keeps resting orders, and per-player caravan shares (`pDmg`); caravans `bank` / `playerShare` stay one saved pool until then.
   - [ ] S3.5 (gameplay): `PlayerWorld` part 2: works, rivalry, loans, season keepsakes, homestead, sponsored cargo.
   - [ ] S3.5: goal and lore-shelf checks that read `homestead` or `works.mine`.
+  - [ ] S3.5: the 'tusk' trophy (homestead.ts trophyEarned) reads s.places; read the owner's own places when homestead moves into PlayerWorld.
   - [ ] S3.6 (engine, after S2.3): `RealmHost` with many actors, per-character lock, player doc v2, `maxPlayers`, idle
     monster stepping, `scripts/realmload.ts` (16 clients, tick p95 ≤ 10 ms).
   - [ ] S3.6 follow-up: `adjustBond` / `addOffer` must drop `KEEPER_REF` before calling `useKeeper` (values written in realm phases would be stored under the keeper).
   - [ ] S3.6: after a restart a rift boss comes back with the grown `s.rift.bossMaxHp` but no `baseHp`, so a later second player grows it from the grown value; save the boss's own health (or the player count it grew for) with the rift, or rebuild the boss from its level.
   - [ ] S3.6 perf: if the 16-client profile shows `rootTick` or the world-boss telegraph, turn their `g.roster` `for…of` loops into indexed loops like `quarry`.
   - [ ] S3.7 (engine): interest per actor, other players on the wire and in the client (≤ 16 kB/s mean per player).
+  - [ ] S3.7: playerPlaces caches om once per actor; add resetPlayerPlaces(g) and call it when sites.places arrives.
   - [ ] S3.6/S3.7: loot visibility on the server (`lootDiff` canTake filter, the loot intent).
   - [ ] S3.6: until the documents are split, the first server actor still uses `g.s` as its own world; apply the `ensureX` repairs to a joiner's saved `PlayerWorld` at join (a damaged `outpost.found` would throw inside `someMine` and stop the tick for everyone).
   - [ ] S3.6: the far outpost's caravan road depends on who is online and can flicker as players come and go; consider a saved 'found by someone' flag for the realm.
+  - [ ] S3.6: everyBelow is true with no player in the game, so visits, omens, the boar's sleep and the stockade stop on an empty server; decide, one change in actor.ts.
+  - [ ] S3.6: save the realm's answered omens ({ key, endAt } per place) in the realm document (after a restart a later joiner's live omen gives a second deed), then turn the it.fails of tests/qa_s33b.test.ts into it.
+  - [ ] S3.6 QA: the first player leaving; S3.12 QA: a real Stair run with several players.
   - [ ] S3.8 (engine + gameplay): the transfer journal and the Exchange (escrow, 3 s lock, taxed gold); dupe suite.
   - [ ] S3.9 (gameplay): chat between players (scopes, own budget, rates, mute, block, tabs and density).
   - [ ] S3.10 (gameplay): mixed parties of players and adventurers.
@@ -797,6 +803,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   hidden tab, small sounds share one noise buffer, the bed's params are only sent when they move. Boss growl at
   190 Hz for small speakers; the lute carries further (22 tiles). Fix: the drizzle patter only played in the realm's
   first Greyrun (absolute season index).
+- [ ] (claimed: local 2026-12-21) Sound 7 (built on feat/sound7, waiting its turn to release).
 - [ ] Sound 6 follow-up: `bounty` is not in FORWARD_EVENTS (realm/wire.ts), so the bounty bells are silent on the server path; `sfx` 'rare' and 'pickup' are emitted from places, ruins, homestead, lore and outpost but are not sound kinds (silent); a page-turn for the book's tabs.
 - [ ] Sound 6: a listen (add the quest cues: taken, step, done, claimed, hint, bounty bells) in a local session (all Sound 4-5 levels were set by numbers); cloud shadows drifting over the
   ground (technical artist) so the wind gusts can follow them; rain on the 3D view (streaks, darker light) to match
@@ -979,6 +986,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Economy health
 - [ ] Rare top-tier goods (Clearsight Philter, some motes) go untraded in some 30-day realms: add steadier demand.
 - [x] Seedable Sim/Game RNG (v0.12.1).
+- [ ] (claimed: local 2026-12-21) R2.1 bench p95 over its 3 ms target on main (docs/CODEX_HANDOFF.md P3-49aea59): engine-programmer profiles `tradeAtPost`/`placeOrder` once S3.4a has landed.
+- [ ] Tools: `release.mjs land` after a hand rebase of an already pushed release branch pushes without a lease (PUSH FAILED) and keeps the old PR title; detect a stale remote release commit and replace it with a lease, then retitle.
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1). (v0.183.0: Economy 9 vendor glut for adventurers' dumps,
   vendor share of gold in ~55% -> ~33%; next: a big-purse gold sink tied to crafting or the works, rich demand for rift
   embers and hushwing, a seeded diag so before/after numbers compare.)

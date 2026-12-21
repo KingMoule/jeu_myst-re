@@ -3344,3 +3344,10 @@
 - Search and compact large order books while preserving price-time ties. Skip unnecessary expiry scans and
   same-price reshuffles. Regression tests for stable removals, retries, roster counts and live-only scans.
 - Added an isolated retention diagnostic and opt-in throttled phone stress run. Measurements in CODEX_HANDOFF.
+
+## vNEXT — S3.3b: `PlayerWorld` places, finds, omens and first kills per player (gameplay-programmer)
+- PLAN and kernel by gameplay-programmer; src wave and five two-player test files by Sonnet builders; author review ACCEPT after 15 single-rule mutations (four test gaps closed); QA gate by qa-tester: PASS.
+- `places` moves into `PlayerWorld`: finds, days, story stages and omens are each player's. The cairn stones, adventurers' visits, the realm's omen deed and Old Rootgrubber's body stay the realm's; omens and the boar are split into a realm part and a per-player part, and each payee gets their own first kill.
+- Solo play is byte-identical (the solo actor's `mine` is `g.s`): both simhash values equal main's, no `SAVE_VERSION` bump.
+- Tests: tests/s33b-*.test.ts (6 files) and tests/qa_s33b.test.ts (21: 37 old or damaged `places` shapes at 296 checkpoints equal to S3.3a, three players in every order, leave and rejoin mid-omen and mid-fight, keeper 6000 ticks with 0 strays, the S2 host over a restart, tick cost within noise). Typecheck, 42 named files (535 tests) and builds pass.
+- Open (one `it.fails`): after a restart with a live omen, a newcomer who joins before its holder makes the realm record a second deed; single-player servers and solo are unaffected. Follow-ups in the roadmap.
