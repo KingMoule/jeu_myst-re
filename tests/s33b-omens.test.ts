@@ -57,6 +57,8 @@ describe('S3.3b omens per player', () => {
     const s = standBy(g, b, 'mf_shrine');
     expect(as(g, a, () => usePlace(g, s))).toBe('omen');
     expect(as(g, b, () => usePlace(g, s))).toBe('omen');
+    // reading pins the place for its reader
+    for (const x of [a, b]) expect(x.mine.places?.seen).toEqual(['mf_shrine']);
     const boons = (x: typeof a) => (charOf(g, x).tonics ?? []).map((t) => t.id);
     expect(boons(a)).toContain(OMEN_BOON_KEPT);
     expect(boons(a)).not.toContain(OMEN_BOON);

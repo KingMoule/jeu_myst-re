@@ -124,7 +124,12 @@ describe('S3.3b Old Rootgrubber', () => {
     expect(found(g, b)).toBe(false);
     expect(out.filter((h) => h.text.startsWith(FELL)).map((h) => h.ref)).toEqual([b.ref]);
     expect(rootgrubber(g)).toBeNull();
-    expect(wake(g, b)).not.toBe(m);
+    const again = wake(g, b);
+    expect(again).not.toBe(m);
+    // a has found him now: unpaid on this one, they are told nothing
+    fell(g, again, b.ref, [[b, 0.97], [a, 0.03]]);
+    expect(found(g, b)).toBe(true);
+    expect(out.filter((h) => h.text.startsWith(FELL)).map((h) => h.ref)).toEqual([b.ref]);
   });
 
   it('an adventurer kills him alone (m.contrib empty of players): his waker b hears the line once, a (never on him) hears nothing; nobody has found gw_den; a may wake him', () => {

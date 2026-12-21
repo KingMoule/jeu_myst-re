@@ -7,7 +7,7 @@ import { charOf, mine, type Actor } from '../src/game/actor';
 import type { Game } from '../src/game/game';
 import { GOALS } from '../src/game/goals';
 import { countMat } from '../src/game/inventory';
-import { beaconLit, ensurePlaces, pagesFound, placeSeen, placeStage, placesTick, usePlace } from '../src/game/places';
+import { beaconLit, cairnDoneToday, ensurePlaces, pagesFound, placeSeen, placeSpent, placeStage, placesTick, usePlace } from '../src/game/places';
 import { tickQuests } from '../src/game/quests';
 import { RUIN_DAY } from '../src/game/ruins';
 import { SEASON_LEN, currentSeason } from '../src/game/seasons';
@@ -80,6 +80,7 @@ describe('S3.3b places found, used and told per player', () => {
     const stage = (x: Actor) => as(g, x, () => placeStage(g, 'mf_shrine'));
     expect(use(g, a, 'mf_shrine')).toBe('clear');
     expect(use(g, a, 'mf_shrine')).toBe('done');
+    expect([a, b].map((x) => as(g, x, () => placeSpent(g, 'mf_shrine')))).toEqual([true, false]);
     expect(use(g, b, 'mf_shrine')).toBe('clear');
     expect(stage(a)).toBe(1);
     expect(stage(b)).toBe(1);
@@ -177,6 +178,7 @@ describe('S3.3b places found, used and told per player', () => {
     const a = g.actor;
     const b = second(g);
     expect(use(g, a, 'gw_cairn')).toBe('stone');
+    expect([a, b].map((x) => as(g, x, () => cairnDoneToday(g)))).toEqual([true, false]);
     expect(use(g, b, 'gw_cairn')).toBe('stone');
     expect(a.mine.places).toBe(g.s.places);
     expect(as(g, a, () => mine(g).places)).toBe(g.s.places);
