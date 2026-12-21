@@ -93,8 +93,11 @@ export const QUEST_CLAIM_EXTRA: Record<'title' | 'keepsake' | 'unique', { slots:
   },
 };
 
-/** What is said at a particular quest's claim (by quest id; no answers given away, only what the quest was like). */
-export const QUEST_BY_ID: Record<string, { claim: string[]; nudge?: string[] }> = {
+/**
+ * What is said of one quest (by its id, or a notice's: `rq_week`, `rt_*`) when it is taken (`accept`, optional) and
+ * claimed. No answers given away, only what the quest was like. The only slot is {p}; game/questtalk.ts reads both.
+ */
+export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; nudge?: string[] }> = {
   q_threefold: {
     claim: ['{p} has a threefold edge now. it hums when it is drawn', 'three bars and a patient hammer. nicely done, {p}'],
     nudge: ['the old forge talks to those who bring it something, if you can read its coals', 'a smith told me the Banked Forge wants a recipe, not a gift'],

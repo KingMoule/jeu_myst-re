@@ -11,7 +11,8 @@ import type { DayPart } from '../render/daylight';
  */
 export type ActKind =
   | 'kill' | 'camp' | 'boss' | 'gather' | 'craft' | 'cook' | 'brew' | 'eat' | 'quaff' | 'use' | 'search' | 'lay'
-  | 'delve' | 'buy' | 'sell' | 'contract' | 'caravan' | 'give' | 'plant' | 'harvest' | 'enchant' | 'carve' | 'party';
+  | 'delve' | 'buy' | 'sell' | 'contract' | 'caravan' | 'give' | 'plant' | 'harvest' | 'enchant' | 'carve' | 'party'
+  | 'raid';
 
 /**
  * An act's id and `extra`, by kind (a step's Cond matches the id, and the extra when it names one):
@@ -36,6 +37,7 @@ export type ActKind =
  *   or 'gathering'. In a Cond, `extra: 'role'` means the adventurer who holds the step's role.
  * - party: 'join' (the player joins or forms a party), 'mate' (an adventurer joins the player's party; extra their id),
  *   'roadcamp' (resting at a lit road camp's fire with a partymate by it).
+ * - raid: a warren defended, for each player with a fair share of the raiders (raids.ts); no id, no extra.
  */
 export const campActId = (zone: number) => `camp_${zone}`;
 
@@ -52,13 +54,13 @@ export type Cond =
 export type SysIcon =
   | 'trapping' | 'field' | 'hearth' | 'contracts' | 'camp' | 'party' | 'logging' | 'workbench' | 'adventurers'
   | 'market' | 'place' | 'crag' | 'yard' | 'hones' | 'elites' | 'works' | 'alembic' | 'caravans' | 'worldboss'
-  | 'dungeon' | 'enchanting' | 'fishing' | 'mining' | 'forge' | 'combat' | 'talismans';
+  | 'dungeon' | 'enchanting' | 'fishing' | 'mining' | 'forge' | 'combat' | 'talismans' | 'tannery';
 
 export const SYS_ICON: Record<SysIcon, string> = {
   trapping: '🐾', field: '🌱', hearth: '🍲', contracts: '📜', camp: '⛺', party: '🤝', logging: '🪓', workbench: '🔧',
   adventurers: '🧑', market: '⚖', place: '🗺', crag: '⛰', yard: '🧱', hones: '🗡', elites: '💀', works: '🏛',
   alembic: '⚗', caravans: '🛒', worldboss: '🐉', dungeon: '🕳', enchanting: '✨', fishing: '🎣', mining: '⛏',
-  forge: '🔨', combat: '⚔', talismans: '🦴',
+  forge: '🔨', combat: '⚔', talismans: '🦴', tannery: '🧵',
 };
 
 /** Who gives the quest (where it starts: Q2 shows "Found at ..."). */
@@ -89,6 +91,12 @@ export interface StepDef {
   /** Near-miss lines (right place, wrong time or goods): a guess is never met with silence. */
   miss?: { time?: string; place?: string; items?: string; some?: string };
   mark?: GoalTargetSpec | 'zone' | 'none';
+  /**
+   * Q11 H11: a guess at a wrong place is answered. On a step that asks for a `use` at a named place: a `use` of any
+   * other named place, with every good of `holding` in the bags, says `miss.place` (quests.ts `strayWord`). Set only
+   * where `miss.place` was written to be read anywhere; chapters 1 and 2 keep their silence.
+   */
+  guess?: true;
   /**
    * A step whose goal needs something not built yet: a code word for the ticket that builds it (Q4's Sunk Chest and Q9's
    * flagstone and stone rings have landed: none is flagged today). The text lint skips only these, and says so. Remove
