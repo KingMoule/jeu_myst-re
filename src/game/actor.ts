@@ -18,10 +18,11 @@ export const SOLO_REF = 'player';
  * docs/design/server-s3.md §3 "Per player", "Build plan S3.3"). Solo: the actor's `mine` is the GameState itself, so
  * the solo save and `SAVE_VERSION` never change; a second actor gets its own object (`newPlayerWorld`), which the
  * server (S3.6) saves in the player document. A key moves here whole: a realm-wide field inside it (`ruins.by`,
- * `outpost.tally`, `outpost.ports`) is still read and written on `g.s` (solo: the same object), never through `mine`.
- * S3.3a: ruin searches and the moon's boon, the outposts found and seen, the explored mask. S3.3b adds `places`.
+ * `outpost.tally`, `outpost.ports`, `places.stones`) is still read and written on `g.s` (solo: the same object), never through `mine`.
+ * S3.3a: ruin searches and the moon's boon, the outposts found and seen, the explored mask. S3.3b: `places` (finds,
+ * days, story stages, seasonal gifts, unread omens).
  */
-export type PlayerWorldKey = 'ruins' | 'outpost' | 'realm2';
+export type PlayerWorldKey = 'ruins' | 'outpost' | 'realm2' | 'places';
 export type PlayerWorld = Pick<GameState, PlayerWorldKey>;
 
 /** What a player who joins starts with: nothing searched, found or explored (every field is made on first use). */
