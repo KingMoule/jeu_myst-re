@@ -5,6 +5,10 @@ content below with a new sprint; the last one (7:30) adds the retrospective.
 
 ACK P1-957a76b | reviewed by Codex | merged as #381 and deployed at d992838 | multi-device interruption test still open
 ACK P2-d992838 | reviewed by Codex | merged as #382 at 17ef330, included in #383 at ac54884 | physical phones still open
+ACK P1-957a76b | reviewed by local orchestrator | on main, deploy green | none
+ACK P2-d992838 | reviewed by local orchestrator | merged as #382 (v0.205.2) | QA priority (two devices, interrupted connection) still open
+ACK P3-ac54884 | reviewed by local orchestrator | merged as #385 (v0.207.0) by Codex and the owner; versions coordinated | none
+ACK P3-49aea59 | reviewed by local orchestrator | on main at 93964f1, deploy to verify; R2.1 p95 miss accepted as pre-existing: engine-programmer ticket (profile tradeAtPost/placeOrder, bench alone with one worker) right after S3.4a lands, since S3.4a owns sim.ts this wave | physical devices, listening pass, two-device interruption test, R2.1 bench
 
 ## Sprint 2026-12-19 (night of Dec 18 → 19, America/Toronto)
 Open player report at planning time: #266 (desktop, menus overlapping on item hover), unfixed since v0.159.0.
@@ -42,6 +46,7 @@ Goals (owner priority → role):
 - 02:34 session (07:34 UTC, last of the night): v0.173.1 (QA hunt on v0.170-v0.172: 7 scenario tests, no defects),
   v0.175.0 (goal 5: ML5 benefactors), v0.176.0 (goal 5: ML1 aftermath orders). Two QA gates PASS. A polish builder
   (first-visit intros) was dropped: the local session shipped the same roadmap item in v0.173.0 while it ran.
+- local day session 2026-12-21: workflow model versions (#383), S3.3a (v0.206.0, server), Q10b (vNEXT, quest fixes); S3.3b and S3.4a built, in review
 
 ## Retrospective (2026-12-19, 07:34 UTC session)
 - Shipped tonight: v0.162.1 through v0.176.0 across the cloud and local sessions. Goals 1-5 done (tooltips #266,

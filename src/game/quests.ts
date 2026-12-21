@@ -31,7 +31,7 @@ import { isFullMoon } from './ruins';
 import { dist } from '../core/util';
 import { DAY_CYCLE_MS, dayPhase, timeOfDay, type DayPart } from '../render/daylight';
 import { MAT } from '../data/items';
-import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, weekIndex, WEEK_ID } from './notices';
+import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, realmPlace, weekIndex, WEEK_ID } from './notices';
 import { SKILL_BY_ID } from '../data/skills';
 import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
 
@@ -105,12 +105,22 @@ export const newQuestSave = (): QuestSave => ({
 });
 /** A run in canonical key order. */
 const newRun = (s: number, c: number, t: number): QuestRun => ({ s, c, t, who: undefined, p: undefined, x: undefined });
-/** An offer seen in the book: `seen` is a set, kept sorted (one order keeps the saved bytes stable). */
-function addSeen(q: QuestSave, id: string) {
-  if (q.seen.includes(id) || q.seen.length >= QUEST_CAPS.seen) return;
+/** An offer's name in `seen`: a notice carries its cycle (`rq_week_12`), so the next week's riddle is a fresh offer. */
+const seenKey = (g: Game, id: string): string => (isNotice(id) ? `${id}_${noticeCycle(id, g.now)}` : id);
+/** Has the book shown this offer (a notice: the one posted now)? */
+export const offerSeen = (g: Game, id: string): boolean => !!g.p.quests?.seen.includes(seenKey(g, id));
+/**
+ * An offer seen in the book: `seen` is a set, kept sorted (one order keeps the saved bytes stable). A notice keeps one
+ * entry: its earlier cycles (and the bare id older saves wrote) go.
+ */
+function addSeen(g: Game, q: QuestSave, id: string) {
+  const key = seenKey(g, id);
+  if (q.seen.includes(key)) return;
+  if (key !== id) q.seen = q.seen.filter((x) => x !== id && !(x.startsWith(`${id}_`) && /^\d+$/.test(x.slice(id.length + 1))));
+  if (q.seen.length >= QUEST_CAPS.seen) return;
   let i = q.seen.length;
-  while (i > 0 && q.seen[i - 1] > id) i--;
-  q.seen.splice(i, 0, id);
+  while (i > 0 && q.seen[i - 1] > key) i--;
+  q.seen.splice(i, 0, key);
 }
 /** The runs by quest id, sorted (their order means nothing; one order keeps the saved bytes stable). */
 function sortRuns(q: QuestSave) {
@@ -201,7 +211,8 @@ function needsMet(g: Game, def: QuestDef): boolean {
   if (n?.quests && !n.quests.every((x) => done.includes(x))) return false;
   if (n?.skill && g.level(n.skill[0]) < n.skill[1]) return false;
   if (g.level('combat') < (def.offerAt ?? def.band[0] - 3)) return false;
-  return !def.sites || def.sites.every((s) => siteExists(g, s));
+  // (a notice is the whole realm's: its place counts wherever the player is, a chunked realm's sleeping ones too)
+  return !def.sites || def.sites.every((s) => (isNotice(def.id) ? !!realmPlace(g, s) : siteExists(g, s)));
 }
 
 export function questStatus(g: Game, id: string): QuestStatus {
@@ -242,7 +253,7 @@ export function accept(g: Game, id: string): true | string {
   if (run && isNotice(id) && noticeCycle(id, run.t) !== noticeCycle(id, g.now)) (run = undefined), delete q.a[id];
   if (run) run.x = undefined;
   else (q.a[id] = newRun(0, 0, g.now)), sortRuns(q);
-  addSeen(q, id);
+  addSeen(g, q, id);
   g.system(`Quest taken: ${defOf(g, id)!.title}.`, QUEST_COLOR);
   g.emit('quest', 'accept', id);
   settle(g, id);
@@ -281,12 +292,12 @@ export function pinQuest(g: Game, id: string | null): boolean {
 export function markSeen(g: Game, list: readonly string[] = offer(g).map((d) => d.id)) {
   if (!list.length) return;
   const q = save(g);
-  for (const id of list) if (QUEST[id] || isNotice(id)) addSeen(q, id);
+  for (const id of list) if (QUEST[id] || isNotice(id)) addSeen(g, q, id);
   g.emit('quests');
 }
 
 /** Offers not yet seen in the book (the menu's "!" badge). */
-export const newOffers = (g: Game): number => offer(g).filter((d) => !g.p.quests?.seen.includes(d.id)).length;
+export const newOffers = (g: Game): number => offer(g).filter((d) => !offerSeen(g, d.id)).length;
 
 export const QUEST_COLOR = '#e8c87a';
 
@@ -419,6 +430,8 @@ function finishStep(g: Game, id: string, def: QuestDef, run: QuestRun) {
   run.c = 0;
   run.who = undefined;
   if (run.s >= def.steps.length) {
+    // the first solver is whoever answers first, in the riddle's own week (§3c: a late answer only pays)
+    if (id === WEEK_ID && weekIndex(run.t) === weekIndex(g.now)) noteSolve(g, weekIndex(run.t), g.p.name, false);
     g.system(`Quest complete: ${def.title}. Claim your reward in the Questbook.`, QUEST_COLOR);
     g.emit('quest', 'ready', id);
   } else {
@@ -829,10 +842,12 @@ export function claim(g: Game, id: string): boolean {
   // the chest rolls before the quest counts as done (its stream is keyed on the claims so far)
   const item = r.chest ? openChest(g, def, acceptedAt) : null;
   delete q.a[id]; // (a map entry: removing it keeps the others' order)
-  // a notice is claimed for its week (season): it comes back with the next one; the week's first solver is noted
+  // a notice is claimed for its week (season): it comes back with the next one; the week's first solver is told
   if (isNotice(id)) {
-    q.rc[id] = noticeCycle(id, acceptedAt);
-    if (id === WEEK_ID && noteSolve(g, weekIndex(acceptedAt), g.p.name, false)) g.system(`You are the first in the realm to answer this week's riddle.`, QUEST_COLOR);
+    // (kept sorted, as a load writes it: one order keeps the saved bytes stable)
+    q.rc = Object.fromEntries(Object.entries({ ...q.rc, [id]: noticeCycle(id, acceptedAt) }).sort((x, y) => (x[0] < y[0] ? -1 : 1)));
+    const first = id === WEEK_ID ? g.s.questRealm?.first?.[`w${weekIndex(acceptedAt)}`] : undefined;
+    if (first && !first.agent && first.by === g.p.name) g.system(`You are the first in the realm to answer this week's riddle.`, QUEST_COLOR);
   } else q.d.push(id);
   if (q.pin === id) q.pin = undefined;
   const ks = r.keepsake ? KEEPSAKE[r.keepsake] : undefined;
@@ -932,7 +947,7 @@ export function questView(g: Game, id: string): QuestView | null {
     nudges: def.nudges ? def.nudges.filter((_, i) => (run?.p ?? 0) >= NUDGE_AT[i]) : [],
     steps,
     pinned: q?.pin === id,
-    fresh: status === 'available' && !q?.seen.includes(id),
+    fresh: status === 'available' && !offerSeen(g, id),
     reward: def.reward,
   };
   if (status === 'active' && run) {

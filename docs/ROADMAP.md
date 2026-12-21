@@ -46,7 +46,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] Q8 (phase 2) the week's riddle and season rites (gameplay-programmer) — v0.195.0: `game/notices.ts` (riddle per
     realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
     camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
-    re-show the riddle card each week, questchat lines for notice claims. (`questRealm` is validated in `migrate` since v0.200.0.)
+    questchat lines for notice claims (the riddle card's weekly re-show: done in Q10b). (`questRealm` is validated in `migrate` since v0.200.0.)
   - [ ] Q9 (phase 2) chapter 2 (narrative-designer, then world-builder): R3, R4, R5, C5, C2, C3, rites, riddle
     templates, ~60 chat lines, the Stair flagstone prop.
     - [x] Q9 part 1 text and data (narrative-designer) — v0.194.0: the six quests in `data/quests.ts`, the 4 rites and the
@@ -60,6 +60,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] Q10 (phase 2) QA (qa-tester) — v0.199.1: `tests/qa_q10.test.ts` (9 scenarios on Q7, Q8, chapter 2); fixed damaged-save crashes in `ensureBounties`/`claimOf` and a lost-solve bug for an array `questRealm.first`.
   - [x] Q10 follow-up: `bounties` and `questRealm` are only repaired lazily on read; validate both in `migrate` like the other optional realm saves. — v0.200.1
   - [x] Q10 follow-up: the S3.1b QA pins (attune2 "tiers 4 and 5", qa6 "level thresholds") were not done: `Game.r` is seeded from `Date.now` (game.ts:490) and `newGame` stamps `created`/`savedAt`; pin with a mocked `Date.now` in their helpers. — v0.200.1
+  - [x] Q10b fix the phase 2 defects found by the Q10 QA pass (D1-D7; D5 was already fixed on main) — v0.207.1: enchant acts name the dearest mote, finished works still take the player's blocks, the first solver is noted on answering, seen notices carry their cycle, the realm server takes notices; QA gate PASS.
+  - [ ] Q10b follow-up: the realm server's map has no Tilled Field or Contract Board, so C4, and with it every notice, is never offered to new server characters.
+  - [ ] Q10b follow-up: chunked realm: authored quests are offered only near awake places, and C1 has no factor to finish with there.
+  - [ ] Q10b follow-up: chunked realm: riddle seekers need road trips (R2).
+  - [ ] Q10b follow-up (S3.5): `works.mine` is realm-wide; make it per player.
+  - [ ] Q10b follow-up, QA not covered: two live clients (the server takes one player at a time), a real phone.
 - [x] v0.159.1 — HOTFIX (owner lost progress, 2026-12-16): saves had stopped. A realm ~2 days old makes a ~2.6 M-char
   save; the save + its backup, stored raw (2 bytes a char in Chrome once any emoji or dash is in the state), passed
   the browser's ~10 MiB local-storage cap, `setItem` threw, `saveGame` only logged it: every later save failed

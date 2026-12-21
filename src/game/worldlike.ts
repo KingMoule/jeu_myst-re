@@ -110,6 +110,11 @@ export interface GameWorld extends WorldLike {
   siteInfo?(site: PlaceSite): RealmSiteInfo | null;
   /** A chunked realm only (R1.9): where a world boss wakes (its lair in its land), by its def id. */
   lairOf?(boss: string): { x: number; y: number } | null;
+  /**
+   * A chunked realm only (Q10b): where the place `id` (data/places.ts) stands, its chunk awake or not; null: this realm
+   * has none. Its anchor, close by and free to ask; `exact`: its own tile (its chunk is made on the first ask).
+   */
+  placeSpot?(id: string, exact?: boolean): { x: number; y: number } | null;
 }
 
 /** A realm prop's state, as a hover badge and a click show it. */
