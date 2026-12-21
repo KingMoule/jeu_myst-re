@@ -103,8 +103,9 @@ ships. Two sessions doing the same item cost the owner's plan twice (it happened
 ## 3. The team (NIGHT mode; optional in SINGLE)
 - Follow docs/WORKFLOW.md: roles (Opus) plan and review, swarms of `builder` / `data-clerk` build, chore executors
   test, shoot, write notes, release and clean up. Run the tickets of a wave **in parallel** (several Agent calls in
-  one message). If an agent type is not available here, use a general-purpose agent with the `model` the definition
-  names and start its prompt with "Read .claude/agents/<name>.md and act as that agent."
+  one message). If an agent type is not available here, use a general-purpose agent with the alias of the
+  definition's model family (`opus` or `sonnet`, docs/WORKFLOW.md "Model versions") and start its prompt with
+  "Read .claude/agents/<name>.md and act as that agent."
 - One worktree per feature: `node scripts/wt.mjs add <name>` (from origin/main, on `feat/<name>`).
 - The critics panel (docs/TEAM.md "Critics panel") greenlights new features before they are planned and playtests
   the night's releases at the retrospective; follow its decision rules and record each decision.

@@ -2,7 +2,7 @@
 name: critic-editor
 description: Hollowmarch critic, editor lens: originality (no copying other games), coherence with the game's identity and look, ambition against scope and cost, polish, memorability. Sits on every critics panel.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: claude-opus-5-6
 effort: high
 color: yellow
 ---

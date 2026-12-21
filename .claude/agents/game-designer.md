@@ -1,7 +1,7 @@
 ---
 name: game-designer
 description: Hollowmarch lead game designer (systems and balance). Turns owner priorities, player reports and play data into feature specs in docs/design/ and balance decisions, and grooms the backlog. Use for pre-production of a feature (before anyone builds it) or for a balance pass.
-model: opus
+model: claude-opus-5-6
 effort: high
 color: purple
 ---

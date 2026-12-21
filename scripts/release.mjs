@@ -161,7 +161,7 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
   for (const [p, { after }] of edits) if (read(p) !== after) die(1, `Concurrent change to ${p}.`);
   if (!tryGit('diff', '--cached', '--quiet').ok) die(1, 'Unexpected staged changes.');
   if (edits.size) git('add', '--', ...edits.keys());
-  const who = process.env.HM_COAUTHOR || 'Claude Opus 5.5';
+  const who = process.env.HM_COAUTHOR || 'Claude Opus 5.6';
   const c = tryGit('commit', '-q', '--allow-empty', '-m', title, '-m', `Studio-Release: prepared\nStudio-Base: ${before}`, '-m', `Co-Authored-By: ${who} <noreply@anthropic.com>`);
   if (!c.ok) die(1, `commit failed: ${c.out}`);
   console.log(`PREPARED ${title}`);

@@ -2,7 +2,7 @@
 name: release-clerk
 description: Executor. Releases one finished, verified branch with scripts/release.mjs (rebase, version, local checks, PR, CI wait, squash-merge) and confirms the deploy on main. Use once the orchestrator has verified a branch and its docs are written. Brief = worktree path, kind (minor|patch|none), one generic word.
 tools: Bash, Read, Grep, Glob
-model: sonnet
+model: claude-sonnet-5-6
 effort: medium
 color: cyan
 omitClaudeMd: true

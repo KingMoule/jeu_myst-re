@@ -1,7 +1,7 @@
 ---
 name: live-ops
 description: Hollowmarch live operations: community manager and data analyst. Triages player reports (GitHub issues labelled player-report), reads play data and economy health, and writes balance digests. Use at the start of a sprint, when new reports arrive, and before a balance pass.
-model: opus
+model: claude-opus-5-6
 effort: high
 color: green
 ---
