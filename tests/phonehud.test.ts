@@ -3,6 +3,19 @@ import { PHONE_Q, phoneLayout, rollUpBadges } from '../src/ui/menusheet';
 import { abilityLockHint, draughtHint } from '../src/ui/hotbarhints';
 import { CROWD_DIM, CROWD_FROM, CROWD_FULL, crowdDim, labelFade } from '../src/render/seethrough';
 import { ABILITIES } from '../src/game/game';
+import { actionIcon } from '../src/ui/actionicons';
+
+it('has distinct pixel icons with text fallbacks and no external graphics', () => {
+  const ids = [...ABILITIES.map(a => a.id), 'eat', 'drink'];
+  const icons = ids.map(id => actionIcon(id, '?'));
+  expect(new Set(icons).size).toBe(ids.length);
+  for (const icon of icons) {
+    expect(icon).toContain('viewBox="0 0 16 16"');
+    expect(icon).toContain('aria-hidden="true"');
+    expect(icon).not.toContain('href');
+  }
+  expect(actionIcon('new-action', '★')).toBe('★');
+});
 
 describe('phone HUD: menu badge roll-up', () => {
   it('shows nothing when no entry has a badge', () => {

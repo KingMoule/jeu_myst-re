@@ -788,7 +788,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Sound 6: a listen (add the quest cues: taken, step, done, claimed, hint, bounty bells) in a local session (all Sound 4-5 levels were set by numbers); cloud shadows drifting over the
   ground (technical artist) so the wind gusts can follow them; rain on the 3D view (streaks, darker light) to match
   the drizzle heard; a guest's song could pick up the town's favourite phrase; footfall echo under the Hollow Stair.
-- [ ] Lighting: east and west faces of terrain blocks (town walls) render near-black by day; rebalance the fill light against the sun (needs a live look).
+- [x] v0.205.2 Lighting: raise daylight bounce on east and west walls while keeping the night palette.
 - [ ] The dungeon portal ring is a smooth ellipse among pixel art; snap it to the pixel grid.
 - [ ] Ragged ground borders could also read diagonal neighbours (concave corners stay square).
 - [ ] Optional: `ICE.crackAmt` 0.3 -> 0.45 if ice cracks read too faint.
@@ -1065,7 +1065,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   dialog with the `ui` view.
 - [ ] Polish: add the remaining station windows (contracts, forge, runestone, field, delve) to the phone shot set; ~~finger-size realm-table name links on touch~~ (v0.197.1: name rows are finger-high on touch); ~~a touch way to see the XP tooltip~~ (v0.177.0: the skills panel shows % to next level in plain view; tap shows tooltips); ~~XP per hour in the skill tooltip~~ (v0.197.1: recent XP per hour and time to the next level); ~~time left on Urgent orders in the Contract Board header~~ (v0.197.1: the header sums up urgent notices and their time left).
 - [x] v0.199.2 Polish: a tap on a skill row pins it to the health frame (tap again to unpin; session only, not saved).
-- [ ] Polish: toasts move clear of bottom sheets on phones (they now sit over them).
+- [x] v0.205.2 Polish: move the latest toast above phone sheets, including a stacked pair.
 - [ ] Tooling: add the remaining station windows to the phone shot set (`scripts/shot.mjs`).
 - [ ] UI follow-ups (v0.185.0): a one-line hint on event names (world boss, rift and other banners), purpose hints on
   town props, tune the faded chat strip's opacity on bright ground, a shot of the open phone menu sheet.
@@ -1076,4 +1076,4 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] (critics 2026-12-20, arpg) Bounties: pay and rarity weighted by the target's affix; a t4 band for the frost zone. (editor: no more bookkeeping rules; a short tale on the card from the claimer.)
 - [ ] (critics 2026-12-20, sim) Chat 8: an online seller answers a buyer's "bargain" thanks once (own side rng, behind BUY_AGENT_GAP).
 - [ ] (critics 2026-12-20, editor) The pinned skill on the health frame is saved in settings (survives a reload).
-- [ ] Polish (shots 2026-12-20): on phones the quest card's right edge runs off-screen under the minimap; zone labels at the top edge of the view are clipped ("The Hollow Stair", "Lv 45" in the wild shot).
+- [x] v0.205.2 Polish (shots 2026-12-20): fit the phone quest card under the minimap and fade complete labels at the viewport edge.

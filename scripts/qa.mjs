@@ -74,6 +74,7 @@ try {
       const old = prior?.cases.find(x => x.name === name && x.width === width && x.height === height);
       if (old) row.deltaPct = Object.fromEntries(['bootMs', 'frameMs'].map(k => [k, Math.round(100 * (row[k] / old[k] - 1))]));
       report.cases.push(row);
+      await testHud(page, mobile);
       await page.evaluate(() => window.__ui.settings());
       await page.click('#exp');
       await page.waitForFunction(() => !!window.qaCode);
@@ -105,6 +106,76 @@ try {
   writeFileSync('reports/quality.json', JSON.stringify(report, null, 2) + '\n');
   await browser?.close();
   await server.close();
+}
+
+async function testHud(page, mobile) {
+  const control = page.locator('#hotbar [data-ab="0"]');
+  await control.focus();
+  const stable = await page.evaluate(() => {
+    const ui = window.__ui;
+    const btn = document.activeElement;
+    const target = document.querySelector('#hotbar');
+    for (const svg of target.querySelectorAll('svg')) {
+      const box = svg.getBBox();
+      if (box.width < 8 || box.height < 8 || box.x < 0 || box.y < 0 ||
+        box.x + box.width > 16 || box.y + box.height > 16) throw Error('action icon out of bounds');
+    }
+    const observer = new MutationObserver(() => {});
+    observer.observe(target, { childList: true, subtree: true, attributes: true });
+    const before = ui.tipId;
+    for (let i = 0; i < 100; i++) ui.renderHotbar();
+    const mutations = observer.takeRecords().length;
+    observer.disconnect();
+    return mutations === 0 && document.activeElement === btn && before === ui.tipId;
+  });
+  assert(stable, 'unchanged HUD refresh replaced controls, rewrote attributes or registered tips');
+  // Exercise real keyboard and touch events while intercepting the game action itself.
+  await page.evaluate(() => {
+    window.qaUses = 0;
+    window.qaAbility = window.__game.useAbility;
+    window.__game.useAbility = () => { window.qaUses++; };
+  });
+  await control.press('Enter');
+  await control.press('Space');
+  if (mobile) {
+    const session = await page.context().newCDPSession(page);
+    const box = await control.boundingBox();
+    const touch = (type, dx = 0) => session.send('Input.dispatchTouchEvent', {
+      type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 }],
+    });
+    await touch('touchStart');
+    await page.locator('#tip').waitFor({ state: 'visible', timeout: 3000 });
+    await touch('touchEnd');
+    await touch('touchStart');
+    await touch('touchMove', 32);
+    await touch('touchEnd');
+    await session.detach();
+    assert.equal(await page.evaluate(() => window.qaUses), 2, 'hold or swipe triggered the action');
+    await control.tap();
+  }
+  assert.equal(await page.evaluate(() => {
+    window.__game.useAbility = window.qaAbility;
+    return window.qaUses;
+  }), mobile ? 3 : 2, 'one activation per gesture');
+  if (!mobile) return;
+  const fits = await page.evaluate(() => {
+    const ui = window.__ui;
+    const frame = document.querySelector('#pframe');
+    const name = document.querySelector('#pf-name');
+    const saved = name.textContent;
+    name.textContent = 'W'.repeat(16);
+    const ok = frame.scrollWidth <= frame.clientWidth + 1 &&
+      frame.getBoundingClientRect().bottom <= document.querySelector('#menubar').getBoundingClientRect().top;
+    name.textContent = saved;
+    ui.toggle('inv', true);
+    ui.renderInv();
+    ui.toast('Check short feedback above a sheet.');
+    const gap = document.querySelector('#inv').getBoundingClientRect().top - document.querySelector('#toasts').getBoundingClientRect().bottom;
+    document.querySelector('#toasts').replaceChildren();
+    ui.closeAll();
+    return ok && gap >= 0;
+  });
+  assert(fits, 'phone HUD overflow or message obscures the sheet');
 }
 
 async function testRestore(page, ok) {

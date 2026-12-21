@@ -24,7 +24,9 @@ Repeat measurements before attributing changes to a patch. The local PNGs in rep
 The gate checks for startup failures, uncaught errors, a stalled clock, an undersized canvas, a blank centre,
 wrong renderer, overflow and an obstructed restore button. The fallback test rejects an unrelated code, injects
 one storage refusal, verifies the error and continued auto-save, then retries and checks the restored name after
-reload. It suppresses only the one expected console error. Inspect individual screenshots for clipping, other
+reload. It suppresses only the one expected console error. The HUD test checks stable controls across repeated
+updates, icon bounds and keyboard activation. Touch emulation also checks tap, hold and swipe, a long player name
+and a notification above an open sheet. Inspect individual screenshots for clipping, other
 overlaps, style and readability. Phone emulation does not measure real phone performance.
 
 ## Long tests and automation
