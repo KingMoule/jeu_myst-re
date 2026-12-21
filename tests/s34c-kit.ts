@@ -3,9 +3,9 @@
 // beside it, its raiders, a wagon a player pays for, its cargo on the book. No assertions here.
 import { MATERIALS, MAT } from '../src/data/items';
 import { OUTPOST_ID, SCORCH_ID } from '../src/data/outpost';
-import { charOf, type Actor } from '../src/game/actor';
+import { SOLO_REF, charOf, type Actor } from '../src/game/actor';
 import {
-  CV_SLOT, activeCaravan, caravanRuntime, caravanTick, cargoChoices, slotStart, slotZone, sponsorCaravan, sponsorFee, startCaravan, type Caravan,
+  CV_SLOT, activeCaravan, caravanRuntime, caravanTick, cargoChoices, slotStart, slotZone, sponsorCaravan, sponsorFee, sponsorOwner, startCaravan, type Caravan,
 } from '../src/game/caravans';
 import type { Game, Monster } from '../src/game/game';
 import { placeOrder } from '../src/game/market';
@@ -107,12 +107,17 @@ export function send(g: Game, a: Actor, price?: number): Caravan {
 /** What `send` took from the player's purse. */
 export const sentFor = (cv: Caravan) => sponsorFee() + cv.sponsor!.cost;
 
-/** An adventurer with the gold for it buys `n` units of the wagon's cargo at its price, everything cheaper off the book first. */
-export function buyCargo(g: Game, cv: Caravan, n: number) {
-  const { mat, price } = cv.sponsor!;
-  g.s.market.orders = g.s.market.orders.filter((o) => o.mat !== mat || (o.side === 'sell' && o.owner.startsWith('sponsor')));
+/** An adventurer buys `n` units of this wagon's cargo off the book at its price (10,000 gold of new coin; units filled). */
+export function buyCargo(g: Game, cv: Caravan, n: number): number {
+  const { mat, price, by } = cv.sponsor!;
+  const m = g.s.market;
+  // (only that sponsor's crates are up while they buy, whatever else is cheaper)
+  const own = (o: { owner: string }) => o.owner === sponsorOwner(by ?? SOLO_REF);
+  const others = m.orders.filter((o) => !own(o));
+  m.orders = m.orders.filter(own);
   const w = g.s.agents[1];
-  w.gold += 1e4;
-  w.gold -= price * n;
-  return inRealm(g, () => placeOrder(g.s.market, g.settlement, g.now, w.id, 'buy', mat, price, n, false));
+  w.gold += 1e4 - price * n;
+  const got = inRealm(g, () => placeOrder(m, g.settlement, g.now, w.id, 'buy', mat, price, n, false));
+  m.orders = [...others, ...m.orders];
+  return got;
 }

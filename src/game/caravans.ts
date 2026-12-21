@@ -55,6 +55,10 @@ import type { WorldLike } from './worldlike';
  * - Cracked Axle (escort event, Scorchwell runs, AXLE_CHANCE once a trip): on the way out the wagon stops, a ring of
  *   stirring brush is telegraphed round it and two waves come within AXLE_TIME; the existing fair share pays for it.
  * - Offline, a missed Scorchwell turn restocks and consigns coarsely, like a stockade trip.
+ *
+ * S3.4c (docs/design/server-s3.md "Build plan S3.4c"): one wagon for every player. Shares, pay and lines are each player's, by
+ * ref; a wagon a player pays for is theirs (`Sponsorship.by`), its crates on the book too (`sponsorOwner`). What comes for a
+ * player who has left the game waits in the realm's mail (mail.ts) until they join.
  */
 
 /** One caravan per slot of world time; the muster is jittered inside the slot. */

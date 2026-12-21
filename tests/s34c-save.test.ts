@@ -258,7 +258,7 @@ afterAll(() => {
 });
 
 describe('S3.4c the solo caravans keep their bytes', () => {
-  it('a scripted session over the three roads, ambushes, an axle, losses, coarse trips and nine sponsored wagons: the same ledger, the same state, the same lines as before', () => {
+  it('a scripted session over the three roads, ambushes, an axle, losses, coarse trips and ten sponsored wagons: the same ledger, the same state, the same lines as before', () => {
     rnd = 12345;
     const log: string[] = [];
     const g = play(log);
