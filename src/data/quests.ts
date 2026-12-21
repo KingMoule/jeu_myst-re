@@ -799,4 +799,5 @@ export const QUESTS: QuestDef[] = [
   },
 ];
 
-export const QUEST: Record<string, QuestDef> = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
+/** By id (no prototype: a damaged save's run named `constructor` is an unknown quest, not a crash). */
+export const QUEST: Record<string, QuestDef> = Object.assign(Object.create(null), Object.fromEntries(QUESTS.map((q) => [q.id, q])));
