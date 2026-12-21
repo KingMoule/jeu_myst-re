@@ -6,6 +6,7 @@ import { MAT, type InvEntry } from '../data/items';
 import { isMe, refOf } from './actor';
 import type { Game } from './game';
 import { countMat, removeMat } from './inventory';
+import { mailboxOf, tellSeller } from './mail';
 import { buyListing, cancelOrder, delistItem, listItem, placeOrder } from './market';
 import type { Listing } from './state';
 
@@ -55,6 +56,7 @@ export function buyGearListing(g: Game, id: number): Listing | null {
   g.p.gold -= l.price;
   const got = buyListing(g.s.market, g.settlement, l.id, refOf(g));
   if (got) g.act('buy', got.item.base, 1, 'book');
+  if (got && !isMe(g, got.seller)) tellSeller(g, got, g.p.name);
   return got;
 }
 
@@ -95,7 +97,7 @@ export function delistMine(g: Game, id: number): boolean {
 
 /** The Trading Post's mailbox emptied into the purse and bags (what does not fit goes back to the mailbox). */
 export function claimMailbox(g: Game): void {
-  const mb = g.s.market.mailbox;
+  const mb = mailboxOf(g);
   if (mb.gold > 0) {
     g.credit(refOf(g), mb.gold, 'mailbox');
     mb.gold = 0;

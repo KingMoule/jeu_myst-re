@@ -2,7 +2,7 @@ import { riddleStory } from './notices';
 import { RNG } from '../core/rng';
 import { fmtGold } from '../core/util';
 import { MAT, MATERIALS } from '../data/items';
-import { isMe, isPlayerRef } from './actor';
+import { actorOf, charOf, isPlayerRef } from './actor';
 import type { Game } from './game';
 import type { GameState } from './state';
 import { ensureHistory, matName, moneySupply, priceAt } from './history';
@@ -79,7 +79,8 @@ export function ensureChronicle(s: GameState): ChronicleState {
   return c;
 }
 
-function baseline(s: GameState): Baseline {
+function baseline(g: Game): Baseline {
+  const s = g.s;
   const kills: Record<string, number> = {};
   const deaths: Record<string, number> = {};
   const gold: Record<string, number> = {};
@@ -98,13 +99,17 @@ function baseline(s: GameState): Baseline {
     pDeaths: s.player.stats.deaths,
     pElite: s.player.stats.eliteKills ?? 0,
     pGold: Math.round(s.player.gold),
-    supply: Math.round(moneySupply(s)),
+    supply: Math.round(moneySupply(s, g)),
     gran: granaryCounts(s),
   };
 }
 
-// S3.1b sweep, worked examples: R2 here (the branch reads the player: the acting one), R3 in the bouts below
-const nameOf = (g: Game, id: string) => (isMe(g, id) ? g.p.name : g.sim.byId(id)?.name ?? 'a departed stranger');
+/** Who traded: any player in the game by name (S3.4a: never read as the acting one, trades happen in realm phases). */
+function nameOf(g: Game, id: string): string {
+  const pa = actorOf(g, id);
+  if (pa) return charOf(g, pa).name;
+  return isPlayerRef(id) ? 'an absent wayfarer' : g.sim.byId(id)?.name ?? 'a departed stranger';
+}
 
 /** Called for every order-book trade (live and offline). */
 export function noteTrade(g: Game, mat: string, p: number, q: number, buyer: string, seller: string) {
@@ -118,7 +123,7 @@ export function tickChronicle(g: Game, quiet: boolean) {
   const s = g.s;
   const c = ensureChronicle(s);
   if (!c.base) {
-    c.base = baseline(s);
+    c.base = baseline(g);
     c.nextAt = s.time + ISSUE_EVERY;
     return;
   }
@@ -207,7 +212,7 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
   const s = g.s;
   const c = ensureChronicle(s);
   const h = ensureHistory(s);
-  const b = c.base ?? baseline(s);
+  const b = c.base ?? baseline(g);
   const r = new RNG(((c.no + 1) * 2654435761) ^ Math.floor(s.time));
   const stories: string[] = [];
   const leads: Lead[] = [];
@@ -376,7 +381,7 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
     fa += sn.faucet;
     si += sn.sink;
   }
-  const sup = moneySupply(s);
+  const sup = moneySupply(s, g);
   if (fa || si) {
     const ch = b.supply > 0 ? (sup - b.supply) / b.supply : 0;
     add(`Treasury — {fa} entered the realm and {si} left it; coin in circulation ${ch >= 0 ? 'grew' : 'shrank'} {pct} to {sup}.`, { fa: g0(fa), si: g0(si), pct: pct(ch), sup: g0(sup) });
@@ -395,7 +400,7 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
   const iss: ChronicleIssue = { no: ++c.no, t: Math.round(s.time), from: Math.round(b.t), headline, stories, ...(away ? { away: true } : {}) };
   c.issues.unshift(iss);
   if (c.issues.length > ISSUE_CAP) c.issues.length = ISSUE_CAP;
-  c.base = baseline(s);
+  c.base = baseline(g);
   c.bigTrade = undefined;
   return iss;
 }

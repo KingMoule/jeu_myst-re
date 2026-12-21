@@ -7,7 +7,8 @@ import { itemValue, makeItem, tierForIlvl } from './loot';
 import { LISTING_TAX, avgPrice } from './market';
 import type { AgentState, GameState, Listing } from './state';
 import type { Game } from './game';
-import { isMe, refOf } from './actor';
+import { refOf } from './actor';
+import { tellSeller } from './mail';
 import type { Gathering, GatheringLog } from './gatherings';
 import type { NeedsState } from './needs';
 import { AFTERMATH, AFTERMATH_COLOR, AFTERMATH_FILL, AFTERMATH_LOOK, type AftermathKind } from '../data/aftermath';
@@ -855,10 +856,7 @@ export function agentJewelHandIn(g: Game, a: AgentState, id: number, announce: b
     s.market.taxCollected += tax;
     a.gold -= l.price;
     g.settlement.credit(l.seller, l.price - tax, 'gear sale');
-    if (isMe(g, l.seller)) {
-      g.say('', `${a.name} bought your [${l.item.name}] for ${l.price}g to fill an order for ${gc.patron}.`, 'trade', '#ffd700');
-      g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * (1 - LISTING_TAX))}g)`, '#ffd700');
-    }
+    tellSeller(g, l, a.name, ` to fill an order for ${gc.patron}`);
   }
   s.contracts.gear = s.contracts.gear!.filter((x) => x.id !== id);
   s.contracts.fulfilled++;

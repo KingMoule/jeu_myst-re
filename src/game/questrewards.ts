@@ -155,7 +155,7 @@ export function openChest(g: Game, def: QuestDef, acceptedAt: number): Item | nu
   const { item, unique } = rollChest(g, r, def, spec, q);
   const L = (g.s.ledger.gearIn ??= {});
   L.quest = (L.quest ?? 0) + itemValue(item);
-  teleLoot(g.s, item.rarity);
+  teleLoot(g, item.rarity);
   g.p.stats.bestDrop = Math.max(g.p.stats.bestDrop, item.rarity);
   g.giveItem(refOf(g), item);
   const kind = isSpecial(item) ? `a ${itemRarityName(item)} item` : `${itemRarityName(item)} ${BASE[item.base].name}`;

@@ -827,7 +827,7 @@ export class Game {
     if (pa)
       this.withActor(pa, () => {
         this.p.gold += gold;
-        if (gold > 0 && _reason !== 'refund') (this.p.stats.goldEarned += gold), teleGold(this.s, _reason, gold);
+        if (gold > 0 && _reason !== 'refund') (this.p.stats.goldEarned += gold), teleGold(this, _reason, gold);
         if (gold > 0 && (_reason === 'vendor' || _reason === 'market sale' || _reason === 'gear sale')) this.p.stats.sales = (this.p.stats.sales ?? 0) + 1;
         this.emit('gold');
       });
@@ -889,7 +889,7 @@ export class Game {
     const before = this.level(skill);
     const gained = amount * (1 + this.stats.xpGain / 100) * (this.sim?.guilds.xpBoost(refOf(this), skill, amount) ?? 1);
     this.p.xp[skill] += gained;
-    if (gained > 0) (this.xpDrops[skill] = (this.xpDrops[skill] ?? 0) + gained), teleXp(this.s, skill, gained);
+    if (gained > 0) (this.xpDrops[skill] = (this.xpDrops[skill] ?? 0) + gained), teleXp(this, skill, gained);
     const after = this.level(skill);
     this.emit('xp', skill, amount);
     if (after > before) {
@@ -1220,7 +1220,7 @@ export class Game {
           return false;
         }
         const it = l.entry.item;
-        teleLoot(this.s, it.rarity);
+        teleLoot(this, it.rarity);
         this.float(this.p.x, this.p.y - 1.5, it.name, itemColor(it), it.rarity >= 3);
         if (it.rarity >= 3) {
           this.say('', `You found ${isSpecial(it) ? 'a ' + itemRarityName(it) + ' item' : RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', itemColor(it));
@@ -1253,7 +1253,7 @@ export class Game {
     const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)) * powerDamageTakenMul(this) * attuneDamageTakenMul(this) * (1 - Math.min(60, this.stats.ward ?? 0) / 100));
     this.p.hp -= dmg;
     this.lastHurt = this.now;
-    teleHurt(this.s, src, dmg);
+    teleHurt(this, src, dmg);
     this.float(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
     this.emit('hurt');
     if (this.p.hp <= 0) this.playerDie(src);
@@ -1267,7 +1267,7 @@ export class Game {
     this.ledger('out', 'death', lost);
     playerWear(this, 'death');
     this.p.stats.deaths++;
-    teleDeath(this.s, src);
+    teleDeath(this, src);
     // in town, or by the stockade's watchfire once found if it is the nearer (outpost.ts)
     const wake = respawnPoint(this);
     this.p.x = wake.x;
@@ -1483,7 +1483,7 @@ export class Game {
     } finally {
       this.teleSrc = 'basic';
     }
-    if (this.cooldowns[ab.id] !== cd) teleUse(this.s, ab.id);
+    if (this.cooldowns[ab.id] !== cd) teleUse(this, ab.id);
   }
 
   private castAbility(i: number) {
@@ -1625,7 +1625,7 @@ export class Game {
     this.healPlayer(MAT[e.id].heal!);
     this.potionCdUntil = this.now + POTION_CD;
     this.p.stats.quaffs = (this.p.stats.quaffs ?? 0) + 1;
-    teleUse(this.s, 'draught:' + e.id);
+    teleUse(this, 'draught:' + e.id);
     this.addFx('heal', this.p.x, this.p.y);
     this.emit('sfx', 'drink');
     this.emit('inv');
@@ -1943,7 +1943,7 @@ export class Game {
     }
     this.addXp(rcp.skill, rcp.xp);
     this.p.stats.crafted++;
-    teleCraft(this.s, rcp.id);
+    teleCraft(this, rcp.id);
     const made = rcp.outMat?.id ?? rcp.outGear?.base ?? rcp.id;
     const qty = rcp.outMat?.qty ?? 1;
     this.act('craft', made, qty);
@@ -2261,7 +2261,7 @@ export class Game {
           addMat(p.inv, n.def.yields, dbl);
           seasonalGather(this, 'player', n.def.skill, n.def.yields, 1, { x: n.x + 0.5, y: n.y - 0.2 });
           this.p.stats.gathered += dbl;
-          teleGather(this.s, n.def.id, dbl);
+          teleGather(this, n.def.id, dbl);
           this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[n.def.yields].name}`, MAT[n.def.yields].color);
           if (gt.find && this.r.chance(gt.find)) {
             const f = nextTierFind(n);
