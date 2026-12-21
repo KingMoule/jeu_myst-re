@@ -6,9 +6,9 @@ import { countMat, removeMat } from './inventory';
 import { itemValue, makeItem, tierForIlvl } from './loot';
 import { LISTING_TAX, avgPrice } from './market';
 import type { AgentState, GameState, Listing } from './state';
-import type { Game } from './game';
-import { refOf } from './actor';
-import { tellSeller } from './mail';
+import type { Game, Ref } from './game';
+import { SOLO_REF, actorOf, mine, refOf, type Actor, type PlayerWorld } from './actor';
+import { awayRep, tellSeller } from './mail';
 import type { Gathering, GatheringLog } from './gatherings';
 import type { NeedsState } from './needs';
 import { AFTERMATH, AFTERMATH_COLOR, AFTERMATH_FILL, AFTERMATH_LOOK, type AftermathKind } from '../data/aftermath';
@@ -31,6 +31,8 @@ export interface Contract {
   expiresAt: number;
   /** A personal commission from a patron who trusts the player: only the player may deliver it. */
   forYou?: boolean;
+  /** S3.4b: whose commission it is, by ref; missing: the solo player's (`isFor`). */
+  to?: Ref;
   /** Aftermath orders (aftermath.ts): the event that posted it, and what the goods are for. Optional, older saves lack it. */
   from?: AftermathKind;
   why?: string;
@@ -215,8 +217,50 @@ export function newContracts(): ContractsState {
   return { open: [], nextId: 1, nextAt: 0, fulfilled: 0, byPlayer: 0, rep: {}, grandsDone: 0 };
 }
 
-export function repOf(s: GameState, patronId: string): number {
-  return s.contracts.rep?.[patronId] ?? 0;
+// S3.4b (docs/design/server-s3.md "Build plan S3.4b"): one board for the realm, on `g.s.contracts`; each player's standing,
+// titles, counts and deliveries to the Moot on their own `mine(g).contracts` (solo: the same object).
+
+/** Whom the board is posted for: the players in the game, in join order (`g.roster`). */
+export type BoardPlayer = Pick<Actor, 'ref' | 'mine'>;
+const solo = (s: GameState): BoardPlayer[] => [{ ref: SOLO_REF, mine: s }];
+
+/** A player's own contracts record, to write in (a joiner's is made on first use; its board fields stay empty). */
+export function contractsOf(w: PlayerWorld): ContractsState {
+  return (w.contracts ??= newContracts());
+}
+
+/** May the player `ref` see and fill this request? Everyone's, or their own commission. */
+export function isFor(c: Contract, ref: Ref): boolean {
+  return !c.forYou || (c.to ?? SOLO_REF) === ref;
+}
+
+/** Notices the worst served of `players` sees, so that nobody's commission takes another's place (solo: every notice). */
+export function noticesSeen(open: Contract[], players: readonly BoardPlayer[]): number {
+  let least = players.length ? Infinity : open.filter((c) => !c.forYou).length;
+  for (const p of players) least = Math.min(least, open.filter((c) => isFor(c, p.ref)).length);
+  return least;
+}
+
+/** The acting player's Moot order: the realm's lines (one order a week, the same for all), their own deliveries. */
+export function grandOf(g: Game): GrandContract | undefined {
+  const all = g.s.contracts.grand;
+  const w = mine(g);
+  if (w === g.s || !all) return all;
+  const C = contractsOf(w);
+  if (C.grand?.week !== all.week) C.grand = { ...all, lines: all.lines.map((l) => ({ ...l, got: 0 })), done: false };
+  return C.grand;
+}
+
+/** Standing for player `ref`: at once when they are in the game, else kept by the realm until they join (mail.ts). */
+export function playerRepFor(g: Game, ref: Ref, patronName: string, pts: number) {
+  const pa = actorOf(g, ref);
+  const patron = PATRON_BY_NAME[patronName];
+  if (pa) g.withActor(pa, () => playerRep(g, patronName, pts));
+  else if (patron) awayRep(g, ref, patron.id, pts);
+}
+
+export function repOf(s: PlayerWorld, patronId: string): number {
+  return s.contracts?.rep?.[patronId] ?? 0;
 }
 
 export function repTier(points: number): number {
@@ -225,19 +269,19 @@ export function repTier(points: number): number {
   return t;
 }
 
-export function patronTier(s: GameState, patronName: string): number {
+export function patronTier(s: PlayerWorld, patronName: string): number {
   const p = PATRON_BY_NAME[patronName];
   return p ? repTier(repOf(s, p.id)) : 0;
 }
 
 /** What the player is paid for a contract (patron reputation bonus included). Agents get `c.gold`. */
-export function playerReward(s: GameState, c: Contract): number {
+export function playerReward(s: PlayerWorld, c: Contract): number {
   return Math.round(c.gold * (1 + REP_TIERS[patronTier(s, c.patron)].bonus + perkBonus(s, c.patron)));
 }
 
 /** Adds reputation; returns the new tier if it went up, else -1. */
-export function addRep(s: GameState, patronId: string, pts: number): number {
-  const rep = (s.contracts.rep ??= {});
+export function addRep(s: PlayerWorld, patronId: string, pts: number): number {
+  const rep = (contractsOf(s).rep ??= {});
   const before = repTier(rep[patronId] ?? 0);
   rep[patronId] = (rep[patronId] ?? 0) + pts;
   const after = repTier(rep[patronId]);
@@ -251,20 +295,24 @@ function refPrice(s: GameState, mat: string): number {
   return Math.min(base * 1.5, Math.max(base * 0.7, avg));
 }
 
-/** Deterministic request for a given id (seeded from the world seed + id). */
-export function makeContract(s: GameState, id: number, now: number): Contract {
+/**
+ * Deterministic request for a given id (seeded from the world seed + id). The id also picks, round `players`, the one a
+ * patron may send a commission instead, by that player's standing.
+ */
+export function makeContract(s: GameState, id: number, now: number, players: readonly BoardPlayer[] = solo(s)): Contract {
   const r = new RNG((s.seed * 2654435761 + id * 40503 + 0x51ed) >>> 0);
   const patron = r.pick(PATRONS);
   // a patron who trusts the player may instead send a personal commission for finer goods
-  const ptier = repTier(repOf(s, patron.id));
-  if (ptier > 0) {
+  const who = players.length ? players[id % players.length] : null;
+  const ptier = who ? repTier(repOf(who.mine, patron.id)) : 0;
+  if (who && ptier > 0) {
     const r2 = new RNG((s.seed * 374761393 + id * 668265263 + 0xc0de) >>> 0);
     const pool = patron.special.filter((m) => MAT[m].tier <= REP_TIERS[ptier].maxGoodTier);
     if (pool.length && r2.chance(0.15 + 0.1 * ptier)) {
       // favour the finest goods the player is trusted with
       const top = pool.filter((m) => MAT[m].tier === Math.max(...pool.map((x) => MAT[x].tier)));
       const mat = r2.chance(0.5) ? r2.pick(top) : r2.pick(pool);
-      return { ...priced(s, r2, id, patron.name, mat, now, 3600, 7200), forYou: true };
+      return { ...priced(s, r2, id, patron.name, mat, now, 3600, 7200), forYou: true, ...(who.ref === SOLO_REF ? {} : { to: who.ref }) };
     }
   }
   const mat = r.pick(patron.wants);
@@ -344,8 +392,8 @@ export function qtyName(mat: string, qty: number): string {
   return `${qty} ${nm}${qty > 1 && !nm.endsWith('s') ? (/(ch|sh|x)$/.test(nm) ? 'es' : 's') : ''}`;
 }
 
-/** Expire old requests and post new ones. Returns expired contracts. */
-export function tickContracts(s: GameState): Contract[] {
+/** Expire old requests and post new ones, for the players in the game (`g.roster`). Returns expired contracts. */
+export function tickContracts(s: GameState, players: readonly BoardPlayer[] = solo(s)): Contract[] {
   const C = s.contracts;
   const now = s.time;
   const expired = C.open.filter((c) => c.expiresAt <= now);
@@ -354,13 +402,15 @@ export function tickContracts(s: GameState): Contract[] {
   if (!C.grand || C.grand.week !== week) C.grand = makeGrand(s, week);
   let guard = 0;
   // the board never drops below 3 notices; the last couple trickle in over time
-  while (C.open.length < MAX_CONTRACTS && (C.open.length < 3 || now >= C.nextAt) && guard++ < MAX_CONTRACTS) {
+  let n = noticesSeen(C.open, players);
+  while (n < MAX_CONTRACTS && (n < 3 || now >= C.nextAt) && guard++ < MAX_CONTRACTS) {
     const id = C.nextId++;
-    C.open.push(makeContract(s, id, now));
+    C.open.push(makeContract(s, id, now, players));
+    n = noticesSeen(C.open, players);
     const r = new RNG((s.seed ^ (id * 7919)) >>> 0);
     C.nextAt = now + r.range(240, 600);
   }
-  tickGear(s);
+  tickGear(s, players);
   return expired;
 }
 
@@ -518,7 +568,7 @@ export function patronSecret(patronId: string): Recipe | undefined {
 }
 
 /** May the player use this recipe? (Patron secrets need the patron's trust.) */
-export function playerKnowsRecipe(s: GameState, r: Recipe): boolean {
+export function playerKnowsRecipe(s: PlayerWorld, r: Recipe): boolean {
   return !r.patron || repTier(repOf(s, r.patron)) >= SECRET_TIER;
 }
 
@@ -617,11 +667,11 @@ function gearSkill(base: string): SkillId {
   return r ? r.skill : 'combat';
 }
 
-/** Deterministic gear order for a given id. Better standing with the patron means finer (and better-paid) orders. */
-export function makeGearContract(s: GameState, id: number, now: number): GearContract {
+/** Deterministic gear order for a given id. The best standing a player has with the patron means finer (and better-paid) orders. */
+export function makeGearContract(s: GameState, id: number, now: number, players: readonly BoardPlayer[] = solo(s)): GearContract {
   const r = new RNG((s.seed * 2654435761 + id * 2246822519 + 0x9ea5) >>> 0);
   const patron = r.pick(PATRONS);
-  const ptier = repTier(repOf(s, patron.id));
+  const ptier = repTier(Math.max(0, ...players.map((p) => repOf(p.mine, patron.id))));
   const base = r.pick(patron.gear);
   const band = r.int(0, Math.min(3, 1 + ptier));
   const minIlvl = ILVL_BANDS[band];
@@ -634,7 +684,7 @@ export function makeGearContract(s: GameState, id: number, now: number): GearCon
 }
 
 /** Expire and post gear orders (one every 15-35 minutes, at most two on the board). */
-export function tickGear(s: GameState) {
+export function tickGear(s: GameState, players: readonly BoardPlayer[] = solo(s)) {
   const C = s.contracts;
   const now = s.time;
   if (!Array.isArray(C.gear)) C.gear = [];
@@ -643,7 +693,7 @@ export function tickGear(s: GameState) {
   if (!Number.isFinite(C.gearNextAt)) C.gearNextAt = 0;
   if (C.gear.length < MAX_GEAR_ORDERS && now >= C.gearNextAt!) {
     const id = C.gearNextId!++;
-    C.gear.push(makeGearContract(s, id, now));
+    C.gear.push(makeGearContract(s, id, now, players));
     C.gearNextAt = now + new RNG((s.seed ^ (id * 104729)) >>> 0).range(900, 2100);
   }
 }
@@ -664,7 +714,7 @@ export function bestGearCandidate(g: Game, gc: GearContract): { i: number; item:
 }
 
 /** What the player is paid for a gear order (patron standing bonus included). */
-export function playerGearReward(s: GameState, gc: GearContract): number {
+export function playerGearReward(s: PlayerWorld, gc: GearContract): number {
   return Math.round(gc.gold * (1 + REP_TIERS[patronTier(s, gc.patron)].bonus + perkBonus(s, gc.patron)));
 }
 
@@ -775,7 +825,7 @@ export function coolRival(rep: Record<string, number>, rivalId: string, pts: num
 }
 
 /** What the player's next delivery for this patron would cost with the rival: { rival name, points } (0 if at a floor). */
-export function rivalCost(s: GameState, patronName: string, pts: number): { name: string; pts: number } | null {
+export function rivalCost(s: PlayerWorld, patronName: string, pts: number): { name: string; pts: number } | null {
   const rival = PATRON_BY_ID[PATRON_BY_NAME[patronName]?.rival];
   if (!rival) return null;
   if (hasPerk(s, PATRON_BY_NAME[patronName].id, 'calm')) return { name: rival.name, pts: 0 };
@@ -788,13 +838,13 @@ export function contractRep(c: Contract): number {
 }
 
 /** Patrons whose title the player has earned. */
-export function earnedTitles(s: GameState): Patron[] {
+export function earnedTitles(s: PlayerWorld): Patron[] {
   return PATRONS.filter((p) => repTier(repOf(s, p.id)) >= TITLE_TIER);
 }
 
 /** The title the player wears, if any (only an earned one). */
-export function playerTitle(s: GameState): string | null {
-  const id = s.contracts.title;
+export function playerTitle(s: PlayerWorld): string | null {
+  const id = s.contracts?.title;
   const p = id ? PATRON_BY_ID[id] : undefined;
   return p && repTier(repOf(s, p.id)) >= TITLE_TIER ? p.title : null;
 }
@@ -908,17 +958,17 @@ export const TITLE_PERKS: Record<string, PerkKind> = {
 };
 
 /** Does the player hold this patron's title, and does it carry this perk? */
-export function hasPerk(s: GameState, patronId: string, kind: PerkKind): boolean {
+export function hasPerk(s: PlayerWorld, patronId: string, kind: PerkKind): boolean {
   return TITLE_PERKS[patronId] === kind && repTier(repOf(s, patronId)) >= TITLE_TIER;
 }
 
-function perkBonus(s: GameState, patronName: string): number {
+function perkBonus(s: PlayerWorld, patronName: string): number {
   const p = PATRON_BY_NAME[patronName];
   return p && hasPerk(s, p.id, 'reward') ? PERK_REWARD : 0;
 }
 
 /** Skill xp the player gets from this patron's request or order (title perk included). */
-export function playerXp(s: GameState, patronName: string, xp: number): number {
+export function playerXp(s: PlayerWorld, patronName: string, xp: number): number {
   const p = PATRON_BY_NAME[patronName];
   return p && hasPerk(s, p.id, 'xp') ? Math.round(xp * (1 + PERK_XP)) : xp;
 }

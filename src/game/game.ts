@@ -16,7 +16,7 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
-import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
+import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, mine, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
 import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
@@ -1841,7 +1841,7 @@ export class Game {
     const rcp = RECIPE[recipeId];
     if (!rcp) return;
     if (this.level(rcp.skill) < rcp.level) return this.toast(`Requires ${SKILL_BY_ID[rcp.skill].name} ${rcp.level}`, '#ff8080');
-    if (!playerKnowsRecipe(this.s, rcp)) return this.toast('A patron\'s trade secret: earn their trust on the Contract Board.', '#ff8080');
+    if (!playerKnowsRecipe(mine(this), rcp)) return this.toast('A patron\'s trade secret: earn their trust on the Contract Board.', '#ff8080');
     if (!this.nearStation(rcp.station)) return this.toast('You must stand at the station.', '#ff8080');
     if (!this.hasInputs(rcp)) return this.toast('Missing materials.', '#ff8080');
     // a pack is sewn on once, each onto the one before it (leatherwork.ts)

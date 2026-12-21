@@ -4,6 +4,7 @@
 // Solo the player is always in the game: their mailbox is `g.s.market.mailbox` as ever, `away` never exists. DOM-free.
 import { BASE, MAT, type Item } from '../data/items';
 import { actorOf, mine } from './actor';
+import { PATRON_BY_ID, playerRep } from './contracts';
 import type { Game, Ref } from './game';
 import { addItem } from './inventory';
 import { vendorPrice } from './loot';
@@ -32,6 +33,7 @@ function sound(v: unknown): AwayMail {
   if (!record(m.mats)) m.mats = {};
   if (!Array.isArray(m.items)) m.items = [];
   m.sales = count(m.sales);
+  if (m.rep !== undefined && !record(m.rep)) delete m.rep;
   return m;
 }
 
@@ -66,6 +68,13 @@ export function awayItem(g: Game, ref: Ref, item: Item) {
   m.gold += v;
 }
 
+/** `playerRep` for a player who is not in the game (contracts.ts `playerRepFor`). */
+export function awayRep(g: Game, ref: Ref, patronId: string, pts: number) {
+  if (!(pts > 0)) return;
+  const rep = (awayOf(g, ref).rep ??= {});
+  rep[patronId] = count(rep[patronId]) + pts;
+}
+
 /**
  * The acting player has just joined (`Game.addActor`): what the realm held for them goes to their purse and bags (their
  * mailbox when full), with one toast. The gold counts as earned now, each sale as one of theirs. Damaged entries (a hand
@@ -98,6 +107,12 @@ export function collectAway(g: Game) {
     goods.push(`${items.length} ${items.length > 1 ? 'pieces' : 'piece'} of gear`);
   }
   if (over) g.system(`Your bags are full — ${over > 1 ? `${over} items were` : 'the item was'} sent to your Trading Post mailbox.`);
+  for (const [id, q] of Object.entries(m.rep ?? {})) {
+    if (!has(PATRON_BY_ID, id) || !count(q)) continue;
+    const P = PATRON_BY_ID[id];
+    g.system(`A gathering ended while you were away. ${P.name.charAt(0).toUpperCase() + P.name.slice(1)} did not forget your part in it (+${q} standing).`, '#e8c87a');
+    playerRep(g, P.name, q);
+  }
   if (!gold && !goods.length) return;
   const got = [...(gold ? [`+${Math.round(gold)}g`] : []), ...goods.slice(0, 3), ...(goods.length > 3 ? [`${goods.length - 3} more`] : [])];
   g.toast(`Your ${!goods.length ? 'sell orders' : gold ? 'orders' : 'buy orders'} filled while you were away: ${got.join(', ')}`, '#ffd700');

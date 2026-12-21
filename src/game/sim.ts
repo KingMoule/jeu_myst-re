@@ -1659,7 +1659,7 @@ export class Sim {
       this.ties.update();
       this.merchants.tick();
       const posted = g.s.contracts.nextId;
-      if (tickContracts(g.s).length || posted !== g.s.contracts.nextId) g.emit('contracts');
+      if (tickContracts(g.s, g.roster).length || posted !== g.s.contracts.nextId) g.emit('contracts');
       agentsTakeContracts(g, this.r, 0.006, true);
       needsTick(g, 5, true); // adventurers' needs: post, raise, fill (needs.ts)
       tickGatherings(g, 5, false);
@@ -3060,7 +3060,7 @@ export class Sim {
       croftWalkCoarse(g);
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
-      tickContracts(g.s);
+      tickContracts(g.s, g.roster);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
       needsTick(g, step, false);
       tickGatherings(g, step, true);

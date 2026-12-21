@@ -259,6 +259,8 @@ export interface Mailbox {
 /** S3.4a: what came for a player who is not in the game (mail.ts), and in how many sales. */
 export interface AwayMail extends Mailbox {
   sales: number;
+  /** S3.4b: standing earned at a gathering that ended without them, by patron id. */
+  rep?: Record<string, number>;
 }
 
 export interface MarketState {

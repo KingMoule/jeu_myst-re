@@ -1,7 +1,7 @@
 import { RNG } from '../core/rng';
 import { AFTERMATH, AFTERMATH_COLOR, AFTERMATH_EVENT, AFTERMATH_GAP, AFTERMATH_LIFE, AFTERMATH_MAX, AFTERMATH_POST, AFTERMATH_PREMIUM, AFTERMATH_QTY, type AftermathKind } from '../data/aftermath';
 import { ZONES } from '../data/monsters';
-import { MAX_CONTRACTS, PATRON_BY_ID, contractTitle, priced, type Contract } from './contracts';
+import { MAX_CONTRACTS, PATRON_BY_ID, contractTitle, noticesSeen, priced, type Contract } from './contracts';
 import type { Game } from './game';
 
 /**
@@ -35,7 +35,7 @@ export function postAftermath(g: Game, kind: AftermathKind, zone: number, name: 
   if (now < (C.aftermathAt ?? 0)) return null;
   let open = 0;
   for (const c of C.open) if (c.from) open++;
-  if (open >= AFTERMATH_MAX || C.open.length > MAX_CONTRACTS) return null;
+  if (open >= AFTERMATH_MAX || noticesSeen(C.open, g.roster) > MAX_CONTRACTS) return null;
   const r = new RNG((s.seed * 2654435761 + Math.floor(now) * 40503 + C.nextId * 97 + 0xaf7e) >>> 0);
   if (!r.chance(AFTERMATH[kind].chance)) return null;
   const { mat, why, patron } = aftermathGoods(kind, zone, r.int(0, 7));
