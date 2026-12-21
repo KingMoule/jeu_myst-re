@@ -3330,7 +3330,7 @@
   motion paths. Recalls live in the browser only. No player save, server, economy or world simulation changes.
 - Exhaustive solution tests, audio and storage checks and a browser playthrough. Internal critique in CODEX_HANDOFF.
 
-## vNEXT — Q10b: the six open quest defects of phase 2 (gameplay-programmer)
+## v0.207.1 — Q10b: the six open quest defects of phase 2 (gameplay-programmer)
 - Rulings in docs/design/quests.md "Q10b fixes", built by a Sonnet swarm in two waves; QA gate PASS. D5 was already fixed on main (its test is a plain test again).
 - D1: an enchant act names the dearest mote spent. D2+D3: a finished work still takes the player's own blocks at the Mason's Yard (at most 10 a go, a sink only); C5 step 5's text and marker point there.
 - D4: the week's first solver is noted on answering, in its own week only. D6: `seen` stores a notice with its cycle (no migration). D7: the realm server takes notices through the Questbook ops; the riddle is drawn from all the realm's places.

@@ -60,7 +60,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] Q10 (phase 2) QA (qa-tester) — v0.199.1: `tests/qa_q10.test.ts` (9 scenarios on Q7, Q8, chapter 2); fixed damaged-save crashes in `ensureBounties`/`claimOf` and a lost-solve bug for an array `questRealm.first`.
   - [x] Q10 follow-up: `bounties` and `questRealm` are only repaired lazily on read; validate both in `migrate` like the other optional realm saves. — v0.200.1
   - [x] Q10 follow-up: the S3.1b QA pins (attune2 "tiers 4 and 5", qa6 "level thresholds") were not done: `Game.r` is seeded from `Date.now` (game.ts:490) and `newGame` stamps `created`/`savedAt`; pin with a mocked `Date.now` in their helpers. — v0.200.1
-  - [x] Q10b fix the phase 2 defects found by the Q10 QA pass (D1-D7; D5 was already fixed on main) — vNEXT: enchant acts name the dearest mote, finished works still take the player's blocks, the first solver is noted on answering, seen notices carry their cycle, the realm server takes notices; QA gate PASS.
+  - [x] Q10b fix the phase 2 defects found by the Q10 QA pass (D1-D7; D5 was already fixed on main) — v0.207.1: enchant acts name the dearest mote, finished works still take the player's blocks, the first solver is noted on answering, seen notices carry their cycle, the realm server takes notices; QA gate PASS.
   - [ ] Q10b follow-up: the realm server's map has no Tilled Field or Contract Board, so C4, and with it every notice, is never offered to new server characters.
   - [ ] Q10b follow-up: chunked realm: authored quests are offered only near awake places, and C1 has no factor to finish with there.
   - [ ] Q10b follow-up: chunked realm: riddle seekers need road trips (R2).
