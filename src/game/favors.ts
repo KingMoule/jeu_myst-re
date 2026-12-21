@@ -1,11 +1,11 @@
 import type { RNG } from '../core/rng';
-import { FAVOR_LINES } from '../data/bonds';
+import { FAVOR_LINES, LOAN_GONE } from '../data/bonds';
 import { levelForXp } from '../data/skills';
 import { adjustBond, affinity } from './bonds';
-import { refOf } from './actor';
+import { mine, refOf, type Actor, type PlayerWorld } from './actor';
 import type { Game } from './game';
 import type { Sim } from './sim';
-import type { AgentState, GameState } from './state';
+import type { AgentState } from './state';
 
 /**
  * Bonds 3.0 — a close friend lends the player gold when the player is running low.
@@ -57,8 +57,9 @@ export interface FavorSave {
 
 const fin = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
-export function ensureFavor(s: GameState): FavorSave {
-  const f = (s.favor ??= { next: 0 });
+/** The loan of the player whose world this is (solo: the GameState). */
+export function ensureFavor(w: Pick<PlayerWorld, 'favor'>): FavorSave {
+  const f = (w.favor ??= { next: 0 });
   if (!Number.isFinite(f.next)) f.next = 0;
   return f;
 }
@@ -86,8 +87,8 @@ export function sanitizeFavors(raw: any) {
 }
 
 export class Favors {
-  /** World time of the last live update (offline jumps never count toward the due time). */
-  private last = -1;
+  /** World time of each player's last live update (offline jumps and time out of the game never count toward the due time). */
+  private last = new WeakMap<Actor, number>();
 
   constructor(
     private g: Game,
@@ -99,14 +100,14 @@ export class Favors {
     return this.rng();
   }
   get loan(): PlayerLoan | undefined {
-    return ensureFavor(this.g.s).cur;
+    return ensureFavor(mine(this.g)).cur;
   }
 
   private whisper(a: AgentState | undefined, lines: string[], vars: Record<string, string | number> = {}) {
     if (!a || this.sim.isQuiet || !a.online) return;
     let t = this.r.pick(lines);
     for (const [k, v] of Object.entries(vars)) t = t.split(`{${k}}`).join(String(v));
-    this.sim.queueLine(a.name, t, this.r.range(0.5, 1.5), 'whisper');
+    this.sim.queueLine(a.name, t, this.r.range(0.5, 1.5), 'whisper', refOf(this.g));
   }
 
   /** Gold a friend would offer the player right now (0 if the player isn't short). */
@@ -117,10 +118,20 @@ export class Favors {
     return Math.max(50, Math.min(400, Math.round((cl * 12) / 10) * 10));
   }
 
-  /** A close friend notices the player is short and offers a loan (answered from their profile). */
+  /** S3.5a: the sim's hook (a realm phase): the first player in join order, among this adventurer's close friends, who gets an offer. */
   maybeOffer(a: AgentState, force = false): boolean {
     const g = this.g;
-    const f = ensureFavor(g.s);
+    for (const pa of g.roster) {
+      if (g.roster.length > 1 && affinity(a, pa.ref) < FAVOR_MIN) continue;
+      if (g.withActor(pa, () => this.offer(a, force))) return true;
+    }
+    return false;
+  }
+
+  /** A close friend notices the acting player is short and offers a loan (answered from their profile). */
+  offer(a: AgentState, force = false): boolean {
+    const g = this.g;
+    const f = ensureFavor(mine(g));
     if (f.cur || this.sim.isQuiet || !a.online || affinity(a, refOf(g)) < FAVOR_MIN) return false;
     if (!force && (f.next > g.now || !this.r.chance(0.02))) return false;
     const gold = this.need();
@@ -141,7 +152,7 @@ export class Favors {
     // the friend's purse may have changed since the offer
     const gold = Math.min(c.gold, Math.floor(a.gold - 50));
     if (!(gold >= 10)) {
-      ensureFavor(g.s).cur = undefined;
+      ensureFavor(mine(g)).cur = undefined;
       g.emit('challenge');
       return false;
     }
@@ -151,7 +162,7 @@ export class Favors {
     c.accepted = true;
     c.t = g.now;
     c.left = FAVOR_DUE;
-    this.last = g.now;
+    this.last.set(g.actor, g.now);
     this.sim.recordDeed(a, `Lent ${gold}g to ${g.p.name}.`);
     this.whisper(a, FAVOR_LINES.accepted);
     g.system(`${a.name} lent you ${gold}g. Repay it from their profile within ${FAVOR_DUE / 60} minutes of play to deepen the friendship.`, COLOR);
@@ -163,7 +174,7 @@ export class Favors {
   decline(): boolean {
     const c = this.loan;
     if (!c || c.accepted) return false;
-    ensureFavor(this.g.s).cur = undefined;
+    ensureFavor(mine(this.g)).cur = undefined;
     this.whisper(this.sim.byId(c.from), FAVOR_LINES.declined);
     this.g.emit('challenge');
     return true;
@@ -172,7 +183,7 @@ export class Favors {
   /** Pay back what the player can (all of it if they have it). Returns the gold paid. */
   repay(): number {
     const g = this.g;
-    const f = ensureFavor(g.s);
+    const f = ensureFavor(mine(g));
     const c = f.cur;
     const a = c && this.sim.byId(c.from);
     if (!c || !a || !c.accepted) return 0;
@@ -204,12 +215,13 @@ export class Favors {
     return pay;
   }
 
-  /** Live upkeep: offers lapse; the due clock runs only while the player is here. */
+  /** Live upkeep of the acting player's loan (ties.ts, for each player): offers lapse; the due clock runs only while they are here. */
   update() {
     const g = this.g;
-    const f = ensureFavor(g.s);
-    const dt = this.last < 0 ? 0 : Math.max(0, Math.min(30, g.now - this.last));
-    this.last = g.now;
+    const f = ensureFavor(mine(g));
+    const last = this.last.get(g.actor);
+    const dt = last === undefined ? 0 : Math.max(0, Math.min(30, g.now - last));
+    this.last.set(g.actor, g.now);
     const c = f.cur;
     if (!c) return;
     const a = this.sim.byId(c.from);
@@ -238,22 +250,22 @@ export class Favors {
     }
   }
 
-  /** Offline: nothing counts against the player; unanswered offers simply lapse. */
+  /** Offline: nothing counts against the acting player; unanswered offers simply lapse. */
   coarseStep() {
     const g = this.g;
-    this.last = -1;
-    const f = ensureFavor(g.s);
+    this.last.delete(g.actor);
+    const f = ensureFavor(mine(g));
     const c = f.cur;
     if (c && !c.accepted && g.now >= c.expires) f.cur = undefined;
   }
 
-  /** The lender left the realm: the debt goes with them. */
+  /** The acting player's lender left the realm: the debt goes with them. */
   onLeave(id: string) {
-    const f = ensureFavor(this.g.s);
+    const f = ensureFavor(mine(this.g));
     const c = f.cur;
     if (!c || c.from !== id) return;
     f.cur = undefined;
-    if (c.accepted) this.g.system(`${c.name} has left the realm; the ${c.gold}g you owed is forgotten.`, COLOR);
+    if (c.accepted) this.g.system(LOAN_GONE(c.name, c.gold), COLOR);
     this.g.emit('challenge');
   }
 }

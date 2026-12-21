@@ -1,3 +1,4 @@
+import { mine } from './actor';
 import type { Game } from './game';
 import { countMat } from './inventory';
 import { beaconLit, lanternLit, placeFound } from './places';
@@ -88,7 +89,7 @@ export const GOALS: Goal[] = [
   // Homestead 3: a beehive beside the garden (the garden's blooms speed the bees)
   { id: 'skep', title: 'Keeper of the Skep', hint: 'Set up a beehive beside your croft\'s garden (Garden tab: planks, dawnpetals and a little gold, Cultivation 8). The bees fill combs while you are away, faster when the beds are sown. Take the honey once.', reward: 80, requires: 'kitchen', after: 'kitchen', check: (g) => (g.s.homestead?.honey ?? 0) >= 1 },
   // Stonewright 2: the first shared work, at the Mason's Yard (works.ts)
-  { id: 'firstcourse', title: 'First Course', hint: "Cut fieldstone at a crag, dress it into blocks at the Mason's Yard east of town, and lay 10 blocks on the Brindle Waystone there. Every finished course helps everyone, for good, and even a finished work takes your stone.", reward: 50, requires: 'mine', after: 'satchel', check: (g) => (g.s.works?.mine.wk_brindle_way ?? 0) >= 10 },
+  { id: 'firstcourse', title: 'First Course', hint: "Cut fieldstone at a crag, dress it into blocks at the Mason's Yard east of town, and lay 10 blocks on the Brindle Waystone there. Every finished course helps everyone, for good, and even a finished work takes your stone.", reward: 50, requires: 'mine', after: 'satchel', check: (g) => (mine(g).works?.mine.wk_brindle_way ?? 0) >= 10 },
   // Homestead 4: a hen coop in the yard's corner (the garden's rows feed the hens)
   { id: 'coop', title: 'Straw and Feathers', hint: 'Build a hen coop in your croft\'s yard (Garden tab: planks, hearthroot and some gold, Cultivation 10). The hens lay while you are away, faster when the beds are sown. Collect the eggs once.', reward: 90, requires: 'skep', after: 'skep', check: (g) => (g.s.homestead?.eggs ?? 0) >= 1 },
 ];

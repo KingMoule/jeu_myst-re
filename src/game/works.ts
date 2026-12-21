@@ -4,7 +4,7 @@ import { bestAsk, placeOrder } from './market';
 import { countMat, removeMat } from './inventory';
 import { T } from './world';
 import type { AgentState, GameState } from './state';
-import { SOLO_REF, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
+import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
 import type { Game, Ref } from './game';
 import type { Guild } from './guilds';
 
@@ -136,7 +136,7 @@ export function workValue(s: GameState, id: string): number {
 /** Brindle Waystone: the move speed multiplier on a road of the Greenwood (or the town) at (x, y). Hot path: cheap. */
 export function roadMul(g: Game, x: number, y: number): number {
   const v = g.s.works ? workValue(g.s, 'wk_brindle_way') : 0;
-  if (!v || g.delve) return 1;
+  if (!v || everyBelow(g)) return 1;
   const w = g.world;
   const t = w.tile(Math.floor(x), Math.floor(y));
   if (t !== T.ROAD && t !== T.BRIDGE) return 1;
@@ -192,9 +192,12 @@ function lay(g: Game, def: WorkDef, n: number, who: 'player' | string): { laid: 
   const finished: number[] = [];
   for (let c = before; c < after; c++) finished.push(c);
   if (finished.length) {
-    for (const c of finished) g.system(`The ${def.name}'s ${COURSE_NAMES[c]} is finished: ${def.effect.replace('{v}', String(def.values[c]))}.`, '#e8d8a8');
-    if (after === 3) g.system(`The ${def.name} stands finished, for good.`, '#ffd27a');
-    g.recalc();
+    // (S3.5a: a course works for everyone, so every player is told and has their stats made again)
+    g.eachPlayer(() => {
+      for (const c of finished) g.system(`The ${def.name}'s ${COURSE_NAMES[c]} is finished: ${def.effect.replace('{v}', String(def.values[c]))}.`, '#e8d8a8');
+      if (after === 3) g.system(`The ${def.name} stands finished, for good.`, '#ffd27a');
+      g.recalc();
+    });
   }
   g.emit('works', def.id);
   return { laid: k, finished };
@@ -235,6 +238,17 @@ export function deliverBlocks(g: Game, id: string, n: number): number {
   return laid;
 }
 
+/** S3.5a: the name of the player, in the game or away, whose mark beats every adventurer's on a work's plaque, if any. */
+export function toppedBy(g: Game, id: string): string | undefined {
+  const rows = g.s.works?.marks[id] ?? [];
+  const best = rows.find((r) => !r[2])?.[1] ?? 0;
+  const solo = actorOf(g, SOLO_REF);
+  const n = solo ? g.s.works?.mine[id] ?? 0 : 0;
+  const away = rows.find((r) => r[2]);
+  if (away && away[1] > n) return away[1] > best ? away[0] : undefined;
+  return solo && n > best ? charOf(g, solo).name : undefined;
+}
+
 /** Fractional share of blocks owed to the works, per adventurer (runtime only: a reload loses a fraction of a block). */
 const OWED = new WeakMap<Game, Map<string, number>>();
 
@@ -260,10 +274,9 @@ export function agentLay(g: Game, a: AgentState, block: string, k: number, say: 
     const vars = (t: string) => t.split('{work}').join(def.name).split('{n}').join(String(r.laid));
     if (r.finished.length) {
       say(vars(pick(WORKS_CHAT.course)).split('{course}').join(COURSE_NAMES[r.finished[r.finished.length - 1]]));
-      // the player tops the plaque: someone notices
-      const mine = g.s.works?.mine[def.id] ?? 0;
-      const top = g.s.works?.marks[def.id]?.[0]?.[1] ?? 0;
-      if (mine > top) say(vars(pick(WORKS_CHAT.topped)).split('{player}').join(g.p.name));
+      // a player tops the plaque: someone notices
+      const top = toppedBy(g, def.id);
+      if (top) say(vars(pick(WORKS_CHAT.topped)).split('{player}').join(top));
     } else if (r.laid >= 3) say(vars(pick(WORKS_CHAT.laid)));
   }
   return r.laid;
