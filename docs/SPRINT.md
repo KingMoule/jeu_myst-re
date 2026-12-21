@@ -9,6 +9,7 @@ ACK P1-957a76b | reviewed by local orchestrator | on main, deploy green | none
 ACK P2-d992838 | reviewed by local orchestrator | merged as #382 (v0.205.2) | QA priority (two devices, interrupted connection) still open
 ACK P3-ac54884 | reviewed by local orchestrator | merged as #385 (v0.207.0) by Codex and the owner; versions coordinated | none
 ACK P3-49aea59 | reviewed by local orchestrator | on main at 93964f1, deploy to verify; R2.1 p95 miss accepted as pre-existing: engine-programmer ticket (profile tradeAtPost/placeOrder, bench alone with one worker) right after S3.4a lands, since S3.4a owns sim.ts this wave | physical devices, listening pass, two-device interruption test, R2.1 bench
+ACK P3-49aea59 | reviewed by Codex | #385 deployed at 93964f1, R2.1 timing addressed in phase 4 | rerun after S3.4a before duplicating work, physical devices and listening pass still open
 
 ## Sprint 2026-12-19 (night of Dec 18 → 19, America/Toronto)
 Open player report at planning time: #266 (desktop, menus overlapping on item hover), unfixed since v0.159.0.

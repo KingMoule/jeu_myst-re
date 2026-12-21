@@ -58,7 +58,7 @@ export function mountPerf(g: Game, renderer: Renderer, perf: PerfStats) {
     if (!on || now - last < 250) return;
     last = now;
     const t = renderer.three?.stats();
-    const online = g.s.agents.filter((a) => a.online).length;
+    const online = g.sim.onlineCount();
     const col = (ms: number, budget: number) => (ms > budget ? '#ff8a7a' : ms > budget * 0.6 ? '#ffd27a' : '#9fe39f');
     const row = (k: string, ms: number, budget: number, extra = '') =>
       `<span style="color:${col(ms, budget)}">${k.padEnd(7)}${ms.toFixed(2).padStart(6)} ms</span>${extra}`;

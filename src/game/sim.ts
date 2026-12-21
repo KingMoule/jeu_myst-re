@@ -736,6 +736,14 @@ export class Sim {
     return this.onl;
   }
 
+  /** No temporary roster for the HUD or session checks on every simulation step. */
+  onlineCount(): number {
+    if (this.scaled) return this.online().length;
+    let n = 0;
+    for (const a of this.agents) if (a.online) n++;
+    return n;
+  }
+
   /**
    * The online adventurers simulated in full (T0), in realm order: everyone online in solo; on the scale path nobody
    * yet (R2.1: all are T2; R2.3's tiers fill it). The live-only systems (trips, rescues, aid, camp fights, parties)
@@ -1587,7 +1595,7 @@ export class Sim {
     }
     // sessions: log in / log out
     const target = this.onlineTarget();
-    const onlineNow = this.online().length;
+    const onlineNow = this.onlineCount();
     if (this.scaled) {
       // the wheel's due toggles, in realm order (what the scan below would visit)
       const due = this.wheel.due(now);
