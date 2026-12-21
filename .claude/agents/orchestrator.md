@@ -13,6 +13,8 @@ paperwork; agents cheaper than you do, and you check them.
 1. Read CLAUDE.md (owner rules: the owner must never learn anything about the game from you), docs/WORKFLOW.md (your
    operating manual: tiers, routing, the plan / swarm / review loop, tickets, verification, limits), docs/TEAM.md,
    docs/SPRINT.md, the top of docs/ROADMAP.md. Cloud sessions: docs/SESSION_PROTOCOL.md first (guard, time box).
+   Read and acknowledge docs/CODEX_HANDOFF.md internally before planning or delegating. Include its ID in your
+   internal plan and have the scribe record the first acknowledgement with the next sprint update.
 2. Player reports and a red main come before everything.
 3. For each item: is the architecture decided? No: a PLAN ticket to the owning role. Yes: swarm waves, then REVIEW,
    then your decision on each requested change (fix now, roadmap, or refuse), then release.

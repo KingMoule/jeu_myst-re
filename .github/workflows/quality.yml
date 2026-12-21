@@ -1,0 +1,30 @@
+name: Extended quality checks
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run tests/scale3.test.ts tests/savediet.test.ts tests/savespace.test.ts tests/release.test.js
+        env:
+          SCALE: '1'
+          HM_TEST_WORKERS: '1'
+      - run: npm run build
+      - run: npx playwright-core install --with-deps --only-shell chromium
+      - run: node scripts/qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-metrics
+          path: reports/quality.json
+          retention-days: 14

@@ -84,6 +84,7 @@ describe('client server mode (S1.3)', () => {
     expect(f.calls[1].body).toMatchObject({ baseRev: null, savedAt: 5000 });
     expect(JSON.parse(f.calls[1].body.packed).player.name).toBe('Rowan');
     expect(link.rev).toBe(1);
+    expect(JSON.parse(f.store.get(SYNC_STORE)!)).toEqual({ rev: 1 });
     // the next save waits for the 10 s gap, and only the newest copy goes
     link.push('{"a":1}', 6000, 11);
     link.push('{"a":2}', 7000, 12);
@@ -134,6 +135,31 @@ describe('client server mode (S1.3)', () => {
     link = connectServer(f.env)!;
     expect(await link.load(state('Local', 1))).toBeNull();
     expect(link.rev).toBe(4);
+  });
+
+  it('a late response cannot undo a delete or overwrite a newer sync marker', async () => {
+    for (const marker of [{ rev: null, wiped: true }, { rev: 9 }]) {
+      const f = fake({ store: { [KEY_STORE]: KEY } });
+      const link = connectServer(f.env)!;
+      f.replies.push({ status: 200, body: { rev: 1 } });
+      link.push('{}', 1234, 1);
+      f.store.set(SYNC_STORE, JSON.stringify(marker));
+      await flush();
+      expect(JSON.parse(f.store.get(SYNC_STORE)!)).toEqual(marker);
+    }
+  });
+
+  it('does not overwrite an unreadable remote copy with the automatic local fallback', async () => {
+    const f = fake({ store: { [KEY_STORE]: KEY } });
+    const link = connectServer(f.env)!;
+    const local = state('Local', 1);
+    f.replies.push({ status: 200, body: { rev: 3, savedAt: 4, packed: '{}' } });
+    expect(await link.load(local)).toBe(local);
+    link.push(saveJson(local), 5, 1);
+    await flush();
+    expect(link.active).toBe(false);
+    expect(f.calls.map(c => c.method)).toEqual(['GET']);
+    expect(JSON.parse(f.store.get(SYNC_STORE)!)).toEqual({ rev: null });
   });
 
   it('a 409 while playing stops sending, keeps the server copy, and says so (again every minute)', async () => {

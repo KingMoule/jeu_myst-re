@@ -4,20 +4,20 @@
  * with everything committed. Steps can be run one by one and run again safely:
  *
  *   node scripts/release.mjs prepare <minor|patch|none> <what> [--dry-run] [--no-checks]
- *       rebase on origin/main (auto-resolving news / ROADMAP / DEVLOG conflicts only), typecheck + affected tests +
+ *       rebase on origin/main (auto-resolving news / DEVLOG conflicts only), typecheck + affected tests +
  *       build, bump the version, name the vNEXT entries, commit. --dry-run undoes the bump and commits nothing
  *       (the local rebase stays); --no-checks (dry run only) skips typecheck, tests and build.
- *   node scripts/release.mjs land [--no-wait] [--wait <minutes>] [--dry-run]
+ *   node scripts/release.mjs land [--wait <minutes>] [--dry-run]
  *       push, open the PR (generic title), wait for its checks, squash-merge; if main moved, prepare again and retry.
  *   node scripts/release.mjs deploy [--wait <minutes>]
- *       status of the latest "Test & deploy" run on main (waits for it).
- *   node scripts/release.mjs all <minor|patch|none> <what> [--no-wait] [--wait <minutes>]
+ *       status of the push run for the current main SHA (waits for it).
+ *   node scripts/release.mjs all <minor|patch|none> <what> [--wait <minutes>]
  *       prepare, then land.
  *
  * <what> is one generic word (see WHATS): PR titles are read by the owner and must not describe the game.
  * Exit codes: 0 done · 1 usage or state · 2 checks failed locally · 3 push failed · 4 conflict needs a human brain ·
- *             5 still pending (run the same command again) · 6 CI failed · 7 not merged after the retries.
- * Env: HM_TEST_WORKERS (default 4 here), HM_COAUTHOR (commit trailer name, default "Claude Opus 5.5").
+ *             5 pending (repeat land or deploy) · 6 CI failed · 7 not merged after the retries.
+ * Env: HM_TEST_WORKERS (default 2 on Windows, 4 elsewhere), HM_COAUTHOR (commit trailer name).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -51,21 +51,20 @@ function branch() {
 }
 function clean() { return git('status', '--porcelain') === ''; }
 function headRelease() {
+  // An ordinary "chore: docs" commit must never be reset as a prior release.
+  if (!git('log', '-1', '--format=%B').split(/\r?\n/).includes('Studio-Release: prepared')) return null;
   const m = REL.exec(git('log', '-1', '--format=%s')) || /^(chore): (\w+)$/.exec(git('log', '-1', '--format=%s'));
   if (!m || tryGit('merge-base', '--is-ancestor', 'HEAD', 'origin/main').ok) return null;
   return { version: m[1] === 'chore' ? null : m[1], what: m[2] };
 }
 
 /** Resolve conflict hunks in one of the AUTO files. In a rebase "ours" is main, "theirs" is the branch's commit. */
-export function resolveText(file, text, warn = () => {}) {
+export function resolveText(file, text) {
   const hunk = /<<<<<<< [^\n]*\n([\s\S]*?)(?:\|\|\|\|\|\|\| [^\n]*\n[\s\S]*?)?=======\r?\n([\s\S]*?)>>>>>>> [^\n]*\n/g;
-  return text.replace(hunk, (_, main, mine) => {
-    if (file.endsWith('news.ts')) return mine.includes('vNEXT') ? mine + main : main;
+  return text.replace(hunk, (conflict, main, mine) => {
+    if (file.endsWith('news.ts')) return mine.includes('vNEXT') ? mine + main : conflict;
     if (file.endsWith('DEVLOG.md')) return `${main.replace(/\s+$/, '')}\n\n${mine.replace(/^\s+/, '')}`;
-    const kept = new Set(mine.split('\n'));
-    const lost = main.split('\n').filter((l) => l.trim() && !kept.has(l));
-    if (lost.length) warn(`ROADMAP: kept the branch side of a hunk; ${lost.length} line(s) of main dropped, check them:\n${lost.map((l) => `    ${l}`).join('\n')}`);
-    return mine;
+    return conflict;
   });
 }
 
@@ -74,13 +73,13 @@ function rebase() {
   let r = tryGit('rebase', 'origin/main');
   for (let i = 0; i < 60 && !r.ok; i++) {
     const unmerged = git('diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean);
-    const hard = unmerged.filter((f) => !AUTO.includes(f));
+    const hard = unmerged.filter((f) => f === 'docs/ROADMAP.md' || !AUTO.includes(f));
     if (!unmerged.length || hard.length) {
       tryGit('rebase', '--abort');
       die(4, `CONFLICT (rebase aborted, branch untouched): ${hard.join(', ') || r.out.split('\n').slice(-3).join(' | ')}`);
     }
     for (const f of unmerged) {
-      const s = resolveText(f, read(f), (w) => console.log(`WARNING ${w}`));
+      const s = resolveText(f, read(f));
       if (s.includes('<<<<<<<')) { tryGit('rebase', '--abort'); die(4, `CONFLICT: could not resolve ${f} (rebase aborted)`); }
       write(f, s);
       git('add', f);
@@ -102,7 +101,15 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
   if (!WHATS.includes(what)) die(1, `what must be one of: ${WHATS.join(', ')} (generic on purpose: the owner reads PR titles)`);
   const br = branch();
   if (!clean()) die(1, 'Uncommitted changes: commit them first.');
-  if (headRelease()) { git('fetch', '-q', 'origin'); git('reset', '-q', '--hard', 'HEAD~1'); console.log('previous release commit undone'); }
+  const before = git('rev-parse', 'HEAD');
+  if (headRelease()) {
+    if (dry) die(1, 'Already prepared. Use land --dry-run to inspect this release.');
+    git('fetch', '-q', 'origin');
+    if (!headRelease()) die(1, 'Release already on main.');
+    if (!clean()) die(1, 'Worktree changed during fetch.');
+    git('reset', '-q', '--keep', 'HEAD~1');
+    console.log('previous release commit undone');
+  }
   rebase();
   if (git('rev-list', '--count', 'origin/main..HEAD') === '0') die(1, 'Nothing to release: the branch has no commit ahead of origin/main.');
   const { cur, next } = bump(kind);
@@ -111,7 +118,20 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
   if (pending > 1) die(4, `${pending} vNEXT entries in ${AUTO[0]}: merge them into one (0-2 lines) first.`);
   if (!next && (pending || /vNEXT/.test(read(AUTO[1]) + read(AUTO[2])))) die(1, 'vNEXT entries present: this release needs a version (minor or patch), not "none".');
   console.log(next ? `main ${cur} -> ${next}  (${br})` : `no version bump  (${br})`);
-  const undo = () => tryGit('checkout', '-q', '--', '.');
+  // Never discard or stage unrelated edits if another agent starts work during the checks.
+  const edits = new Map();
+  const change = (file, after) => {
+    const before = read(file);
+    if (before === after) return;
+    edits.set(file, { before, after });
+    write(file, after);
+  };
+  const undo = () => {
+    for (const [file, { before, after }] of edits) {
+      if (read(file) === after) write(file, before);
+      else die(1, `Concurrent change to ${file}. Inspect before retrying.`);
+    }
+  };
   const run = (name, cmd, env = {}) => {
     const r = sh(cmd, env);
     if (!r.ok) {
@@ -122,53 +142,74 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
     const sum = r.out.replace(/\x1b\[[0-9;]*m/g, '').split('\n').find((l) => /^\s*Tests\s/.test(l));
     console.log(`ok: ${name}${sum ? ` (${sum.trim()})` : ''}`);
   };
-  const workers = { HM_TEST_WORKERS: process.env.HM_TEST_WORKERS || '4' };
+  const workers = { HM_TEST_WORKERS: process.env.HM_TEST_WORKERS || (process.platform === 'win32' ? '2' : '4') };
   // Before the bump: a changed package.json makes vitest's --changed run every test file.
   if (checks) {
     run('typecheck', 'npm run typecheck');
     run('affected tests', 'npx vitest run --changed origin/main --passWithNoTests', workers);
     run('build', 'npx vite build');
   }
+  if (!clean()) die(1, 'Worktree changed during checks. Inspect before retrying.');
   if (next) {
-    write('package.json', read('package.json').replace(/"version": "[0-9.]+"/, `"version": "${next}"`));
-    for (const p of [AUTO[1], AUTO[2]]) write(p, read(p).replaceAll('vNEXT', `v${next}`));
-    if (news) write(AUTO[0], news.replace("{ v: 'vNEXT'", `{ v: '${next}'`));
+    change('package.json', read('package.json').replace(/"version": "[0-9.]+"/, `"version": "${next}"`));
+    for (const p of [AUTO[1], AUTO[2]]) change(p, read(p).replaceAll('vNEXT', `v${next}`));
+    if (news) change(AUTO[0], news.replace("{ v: 'vNEXT'", `{ v: '${next}'`));
     if (checks && existsSync('tests/news.test.ts')) run('news rules', 'npx vitest run tests/news.test.ts', workers);
   }
   const title = next ? `v${next}: ${what}` : `chore: ${what}`;
   if (dry) { undo(); console.log(`DRY RUN OK: would commit "${title}"`); return; }
-  git('add', '-A');
+  for (const [p, { after }] of edits) if (read(p) !== after) die(1, `Concurrent change to ${p}.`);
+  if (!tryGit('diff', '--cached', '--quiet').ok) die(1, 'Unexpected staged changes.');
+  if (edits.size) git('add', '--', ...edits.keys());
   const who = process.env.HM_COAUTHOR || 'Claude Opus 5.5';
-  const c = tryGit('commit', '-q', '--allow-empty', '-m', title, '-m', `Co-Authored-By: ${who} <noreply@anthropic.com>`);
+  const c = tryGit('commit', '-q', '--allow-empty', '-m', title, '-m', `Studio-Release: prepared\nStudio-Base: ${before}`, '-m', `Co-Authored-By: ${who} <noreply@anthropic.com>`);
   if (!c.ok) die(1, `commit failed: ${c.out}`);
   console.log(`PREPARED ${title}`);
 }
 
 function prNumber(br) { const r = gh('pr', 'list', '--head', br, '--state', 'open', '--json', 'number', '--jq', '.[0].number'); return r.ok && r.out ? r.out : null; }
 
-/** 'pass' | 'fail' | 'pending' for the PR's checks (no checks reported yet counts as pending). */
-function checks(pr) {
-  const r = gh('pr', 'checks', pr, '--json', 'bucket,name,link');
-  if (!r.out) return { state: 'pending', bad: [] };
-  let list = [];
-  try { list = JSON.parse(r.out); } catch { return { state: 'pending', bad: [] }; }
-  const bad = list.filter((c) => c.bucket === 'fail' || c.bucket === 'cancel');
-  if (bad.length) return { state: 'fail', bad };
-  return { state: list.length && list.every((c) => c.bucket === 'pass' || c.bucket === 'skipping') ? 'pass' : 'pending', bad: [] };
+// Read the SHA and its checks together. An empty rollup or a skipped build is not a green build.
+export function checkState(pr, sha) {
+  if (pr.baseRefName !== 'main' || pr.headRefOid !== sha) return 'pending';
+  const list = pr.statusCheckRollup ?? [];
+  const states = list.map((c) => (c.status ? (c.status === 'COMPLETED' ? c.conclusion : 'PENDING') : c.state));
+  if (states.some((s) => ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'STALE'].includes(s))) return 'fail';
+  if (!list.some((c, i) => c.name === 'build' && states[i] === 'SUCCESS' && c.workflowName === 'Test & deploy')) return 'pending';
+  return states.every((s) => s === 'SUCCESS' || s === 'SKIPPED') ? 'pass' : 'pending';
 }
 
-function land() {
+function waitForChecks(pr, sha, wait) {
+  const until = Date.now() + wait * 60000;
+  for (;;) {
+    const r = gh('pr', 'view', pr, '--json', 'headRefOid,baseRefName,statusCheckRollup');
+    if (!r.ok) die(1, `gh failed: ${r.err}`);
+    const state = checkState(JSON.parse(r.out), sha);
+    if (state === 'pass') return;
+    if (state === 'fail') die(6, `CI FAILED on PR #${pr} (${sha}). Inspect with gh pr checks ${pr}`);
+    if (Date.now() >= until) die(5, `PENDING: waiting for PR #${pr} (${sha}). Run "land" again.`);
+    sleep(15);
+  }
+}
+
+export function land() {
   const br = branch();
   const wait = opt('--wait', 8);
   if (!headRelease()) die(1, 'HEAD is not a release commit: run "prepare" first.');
   if (!clean()) die(1, 'Uncommitted changes.');
-  if (DRY) { console.log(`DRY RUN: would push ${br}, open PR "${git('log', '-1', '--format=%s')}", ${flag('--no-wait') ? 'merge at once' : `wait up to ${wait} min for checks`}, squash-merge.`); return; }
-  const push = () => {
-    const p = tryGit('push', '-q', '--force-with-lease', '-u', 'origin', `HEAD:refs/heads/${br}`);
+  if (DRY) { console.log(`DRY RUN: would push ${br}, open PR, check CI (up to ${wait} min), squash-merge.`); return; }
+  const push = (previous) => {
+    // A fetch must not silently authorise overwriting a teammate's new revision.
+    const lease = previous ? [`--force-with-lease=refs/heads/${br}:${previous}`] : [];
+    const p = tryGit('push', '-q', ...lease, '-u', 'origin', `HEAD:refs/heads/${br}`);
     if (!p.ok) die(3, `PUSH FAILED: ${p.out.split('\n').slice(-2).join(' | ')}`);
   };
   git('fetch', '-q', 'origin');
-  push();
+  // Cloud sessions can have pushed a heartbeat before prepare rebased the branch.
+  const base = /^Studio-Base: ([a-f0-9]{40})$/m.exec(git('log', '-1', '--format=%B'))?.[1];
+  const remote = tryGit('rev-parse', '--verify', `refs/remotes/origin/${br}`);
+  const heartbeat = remote.ok && base && tryGit('merge-base', '--is-ancestor', remote.out, base).ok;
+  push(heartbeat ? remote.out : undefined);
   let title = git('log', '-1', '--format=%s');
   let pr = prNumber(br);
   if (!pr) {
@@ -177,28 +218,26 @@ function land() {
     pr = c.out.split('/').pop();
   }
   console.log(`PR #${pr}: ${title}`);
-  if (!flag('--no-wait')) {
-    const until = Date.now() + wait * 60000;
-    let st = checks(pr);
-    while (st.state === 'pending' && Date.now() < until) { sleep(30); st = checks(pr); }
-    if (st.state === 'fail') die(6, `CI FAILED on PR #${pr}: ${st.bad.map((c) => `${c.name} ${c.link}`).join(' ; ')}\nRead it with: gh run view <run id> --log-failed`);
-    if (st.state === 'pending') die(5, `PENDING: checks of PR #${pr} still running. Run "land" again.`);
-  }
-  // Green (or not waited for). The version must be the next one after main's tip: if main moved, prepare again
-  // (rebase, new number, local checks) and merge at once; main's own run covers the combination.
+  // Verify every pushed revision, including a new release commit after a rebase.
   for (let attempt = 1; attempt <= 5; attempt++) {
     git('fetch', '-q', 'origin');
     if (!tryGit('merge-base', '--is-ancestor', 'origin/main', 'HEAD').ok) {
       const rel = headRelease();
+      const previous = git('rev-parse', 'HEAD');
       console.log(`try ${attempt}: main moved, preparing again`);
       prepare(rel.version ? (rel.version.endsWith('.0') ? 'minor' : 'patch') : 'none', rel.what);
-      push();
+      push(previous);
       title = git('log', '-1', '--format=%s');
-      gh('pr', 'edit', pr, '--title', title);
+      if (!gh('pr', 'edit', pr, '--title', title).ok) die(3, 'PR title update failed');
     }
-    const m = gh('pr', 'merge', pr, '--squash');
+    const sha = git('rev-parse', 'HEAD');
+    waitForChecks(pr, sha, wait);
+    git('fetch', '-q', 'origin');
+    if (!tryGit('merge-base', '--is-ancestor', 'origin/main', sha).ok) continue;
+    const m = gh('pr', 'merge', pr, '--squash', '--match-head-commit', sha);
     if (gh('pr', 'view', pr, '--json', 'state', '--jq', '.state').out === 'MERGED') {
-      if (!tryGit('push', '-q', 'origin', '--delete', br).ok) gh('api', '-X', 'DELETE', `repos/{owner}/{repo}/git/refs/heads/${br}`);
+      if (!tryGit('push', '-q', `--force-with-lease=refs/heads/${br}:${sha}`, 'origin', '--delete', br).ok)
+        console.log('Branch was already removed, changed or protected. Leave cleanup to the janitor.');
       git('fetch', '-q', 'origin', '--prune');
       tryGit('checkout', '-q', '--detach', 'origin/main');
       console.log(`RELEASED ${title} (PR #${pr}). Now: node scripts/release.mjs deploy`);
@@ -210,20 +249,21 @@ function land() {
   die(7, 'NOT MERGED after 5 tries: hand back.');
 }
 
-function deploy() {
+export function deploy() {
   const until = Date.now() + opt('--wait', 8) * 60000;
   for (;;) {
-    const r = gh('run', 'list', '--branch', 'main', '--workflow', 'deploy.yml', '--event', 'push', '--limit', '1', '--json', 'databaseId,status,conclusion,headSha,displayTitle');
+    const tip = gh('api', 'repos/{owner}/{repo}/commits/main', '--jq', '.sha');
+    if (!tip.ok || !/^[0-9a-f]{40}$/.test(tip.out)) die(1, `Could not read main: ${tip.err}`);
+    const r = gh('run', 'list', '--branch', 'main', '--workflow', 'deploy.yml', '--event', 'push', '--commit', tip.out, '--limit', '1', '--json', 'databaseId,status,conclusion,headSha');
     if (!r.ok) die(1, `gh failed: ${r.err}`);
     const run = JSON.parse(r.out)[0];
-    if (!run) die(1, 'no run found on main');
-    if (run.status === 'completed') {
-      if (run.conclusion === 'success') { console.log(`DEPLOY OK: run ${run.databaseId} (${run.headSha.slice(0, 7)} ${run.displayTitle})`); return; }
-      // a newer push cancels the older run (concurrency group): only the newest one counts, and it is this one
-      die(6, `DEPLOY ${run.conclusion.toUpperCase()}: run ${run.databaseId} (${run.displayTitle}). gh run view ${run.databaseId} --log-failed`);
+    if (run?.headSha === tip.out && run.status === 'completed') {
+      if (run.conclusion !== 'success') die(6, `DEPLOY ${run.conclusion}: gh run view ${run.databaseId} --log-failed`);
+      console.log(`DEPLOY OK: run ${run.databaseId} (${tip.out.slice(0, 7)})`);
+      return;
     }
-    if (Date.now() > until) die(5, `PENDING: run ${run.databaseId} is ${run.status}. Run "deploy" again.`);
-    sleep(30);
+    if (Date.now() >= until) die(5, `PENDING: deploy for ${tip.out}. Run "deploy" again.`);
+    sleep(15);
   }
 }
 
@@ -231,6 +271,8 @@ const isMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].repla
 if (isMain) {
   const pos = args.filter((a, i) => !a.startsWith('--') && !['--wait'].includes(args[i - 1]));
   const [cmd, kind, what] = pos;
+  if (flag('--no-wait')) die(1, 'Use --wait 0 to poll without bypassing CI.');
+  if (!Number.isFinite(opt('--wait', 8)) || opt('--wait', 8) < 0) die(1, 'Invalid --wait');
   if (flag('--no-checks') && !DRY) die(1, '--no-checks is only allowed with --dry-run');
   if (cmd === 'prepare') prepare(kind, what, { checks: !flag('--no-checks'), dry: DRY });
   else if (cmd === 'land') land();

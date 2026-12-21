@@ -185,7 +185,10 @@ export class ServerLink {
     try {
       remote = migrate(JSON.parse(unpackSave(body.packed as string)));
     } catch {
-      // a copy the server holds but this build cannot read: keep this device's, it replaces the server's
+      // Never let the first automatic save replace an unreadable server copy.
+      // This device's fallback is not descended from that revision.
+      this.rev = null;
+      this.stop('The server save could not be read. Saving on this device only.');
       return local;
     }
     this.sentTime = remote.time;
@@ -245,8 +248,13 @@ export class ServerLink {
       const r = await this.api('/api/save', { method: 'PUT', body });
       const j = (await r.json().catch(() => ({}))) as { rev?: unknown; retryInS?: unknown };
       if (r.ok && Number.isInteger(j.rev)) {
+        const base = this.rev;
         this.rev = j.rev as number;
         this.sentTime = p.time;
+        // A reload before the next timer must still recognise a newer local copy.
+        // Do not undo a delete or take ownership of another tab's new lineage.
+        const local = this.readSync();
+        if (!local.wiped && local.rev === base) this.writeSync({ rev: this.rev });
         if (this.offline) this.notice('Saving on the server again.');
         this.offline = false;
       } else if (r.status === 409) this.stop('This game was saved on another device. Reload to continue from the newest save.', true);

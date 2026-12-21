@@ -26,7 +26,7 @@ import { newHistory, thinSnaps, type EconHistory } from './history';
 import { newChronicle } from './chronicle';
 import { newGuilds } from './guilds';
 import { newInventory, addMat } from './inventory';
-import { SAVE_VERSION, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState } from './state';
+import { SAVE_VERSION, STASH_TAB_COST, STASH_TAB_SIZE, emptyXp, sanitizeTabName, type GameState } from './state';
 import { TOWN_X, TOWN_Y } from './world';
 import { sanitizeMerchants } from './merchants';
 import { CROP, PLOT_COUNT } from '../data/crops';
@@ -106,6 +106,10 @@ const migrations: Record<number, (s: any) => void> = {
 };
 
 export function migrate(raw: any): GameState {
+  // Reject unrelated JSON before defaults can turn it into a new character.
+  if (typeof raw?.player?.name !== 'string' || !Array.isArray(raw.player.inv) || !raw.player.xp || typeof raw.player.xp !== 'object')
+    throw new Error('Invalid save');
+  if (raw.version != null && (!Number.isSafeInteger(raw.version) || raw.version < 1)) throw new Error('Invalid save version');
   // the save's diet: number rows back into keyed maps before anything reads them (see saveJson)
   decodeRows(raw);
   let v = raw.version ?? 1;
@@ -119,7 +123,9 @@ export function migrate(raw: any): GameState {
   const fresh = newGame(raw.player?.name ?? 'Adventurer');
   for (const k of Object.keys(fresh) as (keyof GameState)[]) if (raw[k] === undefined) raw[k] = fresh[k];
   if (!Array.isArray(raw.player.stash)) raw.player.stash = fresh.player.stash;
-  if (!(raw.player.stashTabs >= 1)) raw.player.stashTabs = 1;
+  // Never let a damaged count drive an unbounded allocation. Retain existing items.
+  if (!Number.isInteger(raw.player.stashTabs) || raw.player.stashTabs < 1 || raw.player.stashTabs > STASH_TAB_COST.length)
+    raw.player.stashTabs = Math.max(1, Math.min(STASH_TAB_COST.length, Math.ceil(raw.player.stash.length / STASH_TAB_SIZE)));
   while (raw.player.stash.length < raw.player.stashTabs * STASH_TAB_SIZE) raw.player.stash.push(null);
   if (raw.player.stashNames !== undefined) {
     if (!Array.isArray(raw.player.stashNames)) delete raw.player.stashNames;
@@ -384,6 +390,8 @@ function saveStorage(): SaveStorage | null {
 
 /** States that live in memory only (R1.5: the `?realm=big` dev harness): saveGame never writes them. */
 const MEMORY_ONLY = new WeakSet<GameState>();
+// A successful fallback load must not rotate the broken primary over the good backup.
+const failedPrimary = new WeakMap<SaveStorage, string>();
 
 /** Keep `s` in memory only: saveGame and every save path skip it, so the player's solo save is never touched. */
 export function memoryOnly(s: GameState): GameState {
@@ -411,20 +419,30 @@ export function saveGame(s: GameState, sink?: (json: string) => void): boolean {
     const prev = store.getItem(SAVE_KEY);
     try {
       store.setItem(SAVE_KEY, data);
-    } catch {
-      // storage full: the save matters more than its backup, so drop the backup and try again
+    } catch (err) {
+      // Only a quota error can be helped by giving up space. Keep a rollback copy.
+      if ((err as Error)?.name !== 'QuotaExceededError') throw err;
+      const backup = store.getItem(BACKUP_KEY);
+      if (!backup) throw err;
       store.removeItem(BACKUP_KEY);
-      store.setItem(SAVE_KEY, data);
+      try {
+        store.setItem(SAVE_KEY, data);
+      } catch (retryError) {
+        store.setItem(BACKUP_KEY, backup);
+        throw retryError;
+      }
+      failedPrimary.delete(store);
       return true;
     }
     // rotate a backup every save so a corrupted write can't lose everything (skipped when there is no room)
-    if (prev) {
+    if (prev && prev !== failedPrimary.get(store)) {
       try {
         store.setItem(BACKUP_KEY, prev);
       } catch {
-        store.removeItem(BACKUP_KEY);
+        // A failed setItem leaves the existing backup intact.
       }
     }
+    failedPrimary.delete(store);
     return true;
   } catch (e) {
     console.error('Save failed', e);
@@ -436,11 +454,13 @@ export function loadGame(): GameState | null {
   const store = saveStorage();
   if (!store) return null;
   for (const key of [SAVE_KEY, BACKUP_KEY]) {
-    const raw = store.getItem(key);
-    if (!raw) continue;
+    let raw: string | null = null;
     try {
+      raw = store.getItem(key);
+      if (!raw) continue;
       return migrate(JSON.parse(unpackSave(raw)));
     } catch (e) {
+      if (key === SAVE_KEY && raw) failedPrimary.set(store, raw);
       console.error('Load failed for', key, e);
     }
   }
@@ -453,7 +473,9 @@ export function exportSave(s: GameState): string {
 
 export function importSave(text: string): GameState {
   const json = decodeURIComponent(escape(atob(text.trim())));
-  return migrate(JSON.parse(json));
+  const raw = JSON.parse(json);
+  if (raw?.version > SAVE_VERSION) throw new Error('Newer save version');
+  return migrate(raw);
 }
 
 export function wipeSave() {

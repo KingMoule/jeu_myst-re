@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SAVE_KEY, loadGame, newGame, packSave, saveGame, unpackSave } from '../src/game/save';
+import { SAVE_KEY, importSave, loadGame, migrate, newGame, packSave, saveGame, unpackSave } from '../src/game/save';
+import { SAVE_VERSION, STASH_TAB_SIZE } from '../src/game/state';
 
 /** A local storage with a per-site cap counted in UTF-16 units, like browsers. */
 function quotaStorage(cap: number) {
@@ -27,9 +28,60 @@ function bigState() {
   return s;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('save space', () => {
+  const backup = SAVE_KEY + '.backup';
+  it('does not rotate a corrupt primary over a working backup after recovery', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const st = quotaStorage(1e9);
+    vi.stubGlobal('localStorage', st);
+    const good = JSON.stringify(newGame('Safe'));
+    st.setItem(backup, good);
+    st.setItem(SAVE_KEY, '{}');
+    const recovered = loadGame()!;
+    expect(recovered.player.name).toBe('Safe');
+    expect(saveGame(recovered)).toBe(true);
+    expect(st.getItem(backup)).toBe(good);
+    const latest = st.getItem(SAVE_KEY);
+    expect(saveGame(newGame('Next'))).toBe(true);
+    expect(st.getItem(backup)).toBe(latest);
+  });
+
+  it('restores both copies when freeing space is still not enough', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const raw = JSON.stringify(newGame('Original'));
+    const st = quotaStorage(raw.length * 2 + 200);
+    vi.stubGlobal('localStorage', st);
+    st.setItem(SAVE_KEY, raw);
+    st.setItem(backup, raw);
+    expect(saveGame(bigState())).toBe(false);
+    expect(st.getItem(SAVE_KEY)).toBe(raw);
+    expect(st.getItem(backup)).toBe(raw);
+  });
+
+  it('handles blocked reads and writes without removing either copy', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const denied = () => { throw new Error('denied'); };
+    const st = { getItem: vi.fn(denied), setItem: denied, removeItem: vi.fn() };
+    vi.stubGlobal('localStorage', st);
+    expect(loadGame()).toBeNull();
+    vi.stubGlobal('localStorage', { ...st, getItem: () => 'prior' });
+    expect(saveGame(newGame('Test'))).toBe(false);
+    expect(st.removeItem).not.toHaveBeenCalled();
+  });
+
+  it('rejects unrelated and future imports and bounds damaged migration counts', () => {
+    expect(() => importSave(btoa('{}'))).toThrow();
+    const s = newGame('Test');
+    expect(() => importSave(btoa(JSON.stringify({ ...s, version: SAVE_VERSION + 1 })))).toThrow('Newer');
+    expect(() => migrate({ ...s, version: -1e18 })).toThrow();
+    s.player.stashTabs = 1000;
+    expect(migrate(s).player.stash).toHaveLength(STASH_TAB_SIZE);
+  });
   it('packs a save to about half its length and unpacks it exactly', () => {
     const json = JSON.stringify({ a: 'quotes " and \\ backslashes', b: '— dash, 🌾 emoji, é', c: [1, 2.5, null], d: 'odd' });
     for (const j of [json, json + ' ']) {

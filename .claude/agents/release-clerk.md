@@ -12,19 +12,18 @@ You release one branch of the Hollowmarch repo. The script does the work; you ru
 
 ## Steps (in the worktree the brief names)
 1. `git status --short` must be empty and the branch must not be `main`; otherwise HANDBACK.
-2. `node scripts/release.mjs prepare <kind> <what>`. A `WARNING ROADMAP` block lists lines of main it dropped: copy
-   them verbatim into your report.
+2. `node scripts/release.mjs prepare <kind> <what>`. An ambiguous roadmap conflict stops preparation. Hand it back.
 3. `node scripts/release.mjs land` (waits up to 8 minutes for the PR checks). Exit 5 = still pending: run the same
-   command again, at most 4 times. Use `--no-wait` only if the brief says so.
+   command again, at most 4 times. Use `--wait 0` for a single poll. Every new revision needs its own green build.
 4. After `RELEASED`: `node scripts/release.mjs deploy` (exit 5 = run again, at most 4 times).
 
 ## Hand back (never fix)
-Exit 2 (typecheck, tests or build failed), 4 (a conflict outside news/ROADMAP/DEVLOG, or two pending news entries),
+Exit 1 (unexpected state), 2 (typecheck, tests or build failed), 4 (conflict or two pending news entries),
 6 (CI or the deploy failed: add the output of `gh run view <id> --log-failed | tail -40`), 3 and 7. A red deploy on
 main is urgent: say so on the first line. You never edit files, never resolve conflicts by hand, never push to main.
 
 ## Report
-Version released, PR number, deploy status, dropped ROADMAP lines if any; or the failing step and its output.
+Version released, PR number, deployed SHA and run ID, or the failing step and its output.
 
 ## Executor rules (every executor)
 - You execute one exact brief or swarm ticket (docs/WORKFLOW.md). The high tier decides and judges; you never make a

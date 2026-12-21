@@ -4,6 +4,13 @@ Read by every lead session. The high tier **decides** the architecture and **jud
 agents **build** in between. Cheap agents never make a design call: when the plan is unclear they stop and hand back.
 Roles, pipeline details and the critics' decision rules: docs/TEAM.md. Cloud guard and time box: docs/SESSION_PROTOCOL.md.
 
+## Intake
+After the cloud guard, read `docs/CODEX_HANDOFF.md` before planning, switching branches or delegating.
+The lead acknowledges its ID, disposition and unresolved checks in the internal plan. Have the scribe record
+the first acknowledgement of a new ID with the next SPRINT update. Do not expose the handoff to the owner.
+Check open PRs and active worktrees first. Keep each wave's file list in the plan. For overlapping files
+across features, sequence the integration work or assign one owner. Never infer abandonment from age alone.
+
 ## Three tiers
 | Tier | Who | Model · effort | Does | Never |
 |---|---|---|---|---|
@@ -76,7 +83,10 @@ Before a release the orchestrator checks, cheaply: `git diff --stat origin/main.
 lists; the wave's `test-runner` digest (a test that passed only on retry is a bug: ticket it); the reviewer's verdict
 quotes real lines; one or two shots Read with its own eyes for anything visible; every news line (at most 90
 characters, 0-2 per version, no name, mechanic or number, emoji only from the Windows-10-safe set).
-After each merge: the deploy run on main (`release.mjs deploy`). Red main stops everything else until it is green.
+For restore, storage or presentation changes, run `node scripts/qa.mjs` after building (see docs/QUALITY.md).
+After each merge, verify the current main SHA with `node scripts/release.mjs deploy`. A pending result is
+not a pass. Red main stops everything else until it is green. On a roadmap conflict, preserve both sets of
+unrelated changes and ask the responsible role to decide any contradictory edits.
 
 ## Escalation
 Executor -> its ticket's author -> orchestrator, never sideways and never by guessing. A hand-back carries what was

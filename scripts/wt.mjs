@@ -8,7 +8,7 @@
  *   node scripts/wt.mjs rm <name|path> [--force] [--dry-run]
  *                                         unlink node_modules FIRST (only the link, never its target), then remove
  *                                         the worktree. Refuses the main checkout, locked worktrees (a running
- *                                         agent), and without --force anything dirty or with unreleased commits.
+ *                                         agent), unreadable or dirty trees, and unpublished commits without --force.
  * The local branch is kept (squash merges make "merged" undetectable here); delete it once its PR is merged.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -45,7 +45,7 @@ function modules(path) {
 function info(w) {
   const ahead = tryGit(w.path, 'rev-list', '--count', 'origin/main..HEAD');
   const dirty = tryGit(w.path, 'status', '--porcelain');
-  return { ...w, ahead: ahead.ok ? Number(ahead.out) : -1, dirty: dirty.ok && dirty.out !== '', modules: modules(w.path) };
+  return { ...w, ahead: ahead.ok ? Number(ahead.out) : -1, dirty: dirty.ok && dirty.out !== '', inspected: ahead.ok && dirty.ok, modules: modules(w.path) };
 }
 
 const [cmd, name] = args.filter((a) => !a.startsWith('--'));
@@ -74,7 +74,8 @@ if (cmd === 'list') {
   if (!w) die(`no worktree at ${want} (see: wt.mjs list)`);
   if (norm(w.path) === norm(main.path)) die('refused: this is the main checkout');
   if (w.locked) die('refused: locked (an agent is running in it)');
-  if (!flag('--force') && w.dirty) die('refused: uncommitted changes (hand back, or --force if the brief says the work is abandoned)');
+  if (!w.inspected) die('refused: unable to verify the status or unpublished commits of this worktree');
+  if (w.dirty) die('refused: uncommitted changes, preserve them first');
   if (!flag('--force') && w.ahead > 0) die(`refused: ${w.ahead} commit(s) not on origin/main (released by squash? then --force; otherwise hand back)`);
   if (flag('--dry-run')) { console.log(`would unlink node_modules (${w.modules}) and remove ${w.path} [${w.branch}]`); process.exit(0); }
   const nm = join(w.path, 'node_modules');
@@ -83,7 +84,8 @@ if (cmd === 'list') {
     if (modules(w.path) !== 'none') die('could not unlink node_modules: stopping before git touches it');
     if (!existsSync(join(main.path, 'node_modules'))) die('STOP: the shared node_modules vanished; tell the lead');
   }
-  const r = tryGit(main.path, 'worktree', 'remove', '--force', w.path);
+  // Recheck for changes inside Git too, in case an agent wrote a file since info().
+  const r = tryGit(main.path, 'worktree', 'remove', w.path);
   if (!r.ok) die(`git worktree remove failed: ${r.out}`);
   tryGit(main.path, 'worktree', 'prune');
   console.log(`removed ${w.path} (branch ${w.branch} kept)`);

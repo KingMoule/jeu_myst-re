@@ -1,5 +1,10 @@
 # Hollowmarch — instructions for Claude (autonomous development)
 
+## Session start
+After the cloud concurrency guard, before switching branches or assigning work, read
+`docs/CODEX_HANDOFF.md` and follow its acknowledgement step. Keep it internal. Repeat on the
+updated checkout if the handoff ID changed. See `docs/WORKFLOW.md` for the studio rules.
+
 ## The owner's rules (non-negotiable)
 - This is a **mystery game** for the repo owner. **Never reveal game content, mechanics, plans or changes to the owner**
   in chat, PR descriptions meant for them, questions, or task lists. When talking to the owner (in French), only talk
@@ -58,7 +63,7 @@
 - Add a test with an old-save fixture when you write a migration.
 
 ## Development loop (each session)
-1. `git pull`. **Player reports first:** `npx vite-node scripts/report.ts` lists open GitHub issues labelled
+1. Fetch origin. Fast-forward only on a clean main checkout. **Player reports first:** `npx vite-node scripts/report.ts` lists open GitHub issues labelled
    `player-report` (sent from the in-game 🐞 button / Settings); `npx vite-node scripts/report.ts <n>` decodes one's game
    data into a digest (errors, gear, time split, xp/h, kills, deaths, economy). Fix bugs before anything else; use
    balance reports and `npx vite-node scripts/balance.ts [days] [seed]` (simulated adventurers) for tuning. Close a
@@ -74,7 +79,7 @@
    Every session also ships polish (graphics, UI/UX, general look): see "Polish lane" in docs/SESSION_PROTOCOL.md.
 4. If the economy changed, run `DIAG=1 npx vitest run tests/diag.test.ts` and sanity-check prices/gold flows.
 5. Update `docs/ROADMAP.md` (check off / add ideas) and append a short entry to `docs/DEVLOG.md`.
-6. Bump `version` in package.json (minor for features, patch for fixes), and add 0-2 teaser lines for it to
+6. Leave the version bump to the release script (minor for features, patch for fixes). Add 0-2 teaser lines for it to
    `src/data/news.ts` (the owner reads them in the game after an update; rules at the top of that file).
 7. Release with `node scripts/release.mjs all <minor|patch> <word>` (steps 6's version and the `vNEXT` entries are
    set by it; it rebases, checks, opens the PR with a generic title, waits for CI, squash-merges), then
