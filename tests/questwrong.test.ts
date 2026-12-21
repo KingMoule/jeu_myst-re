@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { PLACE } from '../src/data/places';
 import { QUEST, QUESTS, type QuestDef } from '../src/data/quests';
-import { addMat } from '../src/game/inventory';
+import { addMat, removeMat } from '../src/game/inventory';
 import { WEEK_ID, weekIndex, weekRiddle } from '../src/game/notices';
 import { accept, claim, questView } from '../src/game/quests';
 import { hear, hero, standAt } from './questkit';
@@ -30,8 +30,13 @@ describe('a wrong place answers', () => {
     g.act('use', 'mf_shrine');
     expect(heard).toEqual([]); // one good short: an ordinary visit
     addMat(g.p.inv, 'food_fenjerky', 1);
+    removeMat(g.p.inv, 'herb_mirewort', 1);
+    g.act('use', 'mf_shrine');
+    expect(heard).toEqual([]); // both goods, but one leaf of two
+    addMat(g.p.inv, 'herb_mirewort', 1);
     g.act('use', 'hearth');
     g.act('search', 'ruin');
+    g.act('search', 'mf_shrine');
     expect(heard).toEqual([]); // a station, another act
     g.act('use', 'mf_shrine');
     expect(heard).toEqual([real.steps[0].miss!.place]);

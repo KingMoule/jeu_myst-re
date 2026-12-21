@@ -29,8 +29,8 @@ export type ActKind =
  *   Hollow Stair entered; extra the depth). enchant: the operation ('temper', 'reforge', 'inscribe', 'ascend'; extra
  *   the dearest mote spent). caravan: where it went ('far', 'stockade', 'scorchwell'), only for a trip brought home.
  * - buy / sell: the material (or gear base) and how many; extra where: 'book' (the Trading Post's order book, here or
- *   at the stockade), 'factor' (a factor's own price board), 'barter' (a camper at a road camp), 'vendor' (the General
- *   Goods vendor). A Cond without `extra` never counts the vendor (§2: book trades only).
+ *   at the stockade), 'factor' (a factor's own price board), 'barter' (a camper at a road camp), 'stall' (a guest at the
+ *   croft's gate stall), 'vendor' (the General Goods vendor). A Cond without `extra` never counts the vendor (§2: book trades only).
  * - contract: what was handed in; extra 'request', 'gear', 'grand' (the week's grand contract, once complete) or 'need'
  *   (an adventurer's Need filled on the board).
  * - give: the material (or gear base) given and how many; extra who to: an adventurer's id, a stand-in (STAND_INS key)

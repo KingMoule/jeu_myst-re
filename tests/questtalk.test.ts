@@ -175,6 +175,13 @@ describe('remarks on real quest events', () => {
     const friend = run({ player: 30 });
     expect(friend.lines.map((l) => l.from)).toEqual([friend.name]);
     expect(run(undefined).n).toBe(0);
+    // somebody in sight: it is they who speak, not the friend far off
+    const { g, out, lines } = realm(2);
+    out[0].x = g.p.x + 60;
+    out[0].bonds = { player: 30 };
+    expect(accept(g, 'q_red_hour')).toBe(true);
+    step(g, 6);
+    expect(lines.map((l) => l.from)).toEqual([out[1].name]);
   });
 
   it('every line said is a line of the bank for that event: the quest\'s own, or the general one with its title', () => {

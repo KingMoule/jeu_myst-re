@@ -17,7 +17,7 @@ import {
   stallBarterers,
   stallStand,
 } from '../src/game/croftguests';
-import { barterBook, barterBuy } from '../src/game/campbarter';
+import { barterBook, barterBuy, barterSell } from '../src/game/campbarter';
 import { build, claimCroft, homeRuntime, stockStall } from '../src/game/homestead';
 import { addMat, countMat } from '../src/game/inventory';
 import { xpForLevel } from '../src/data/skills';
@@ -219,7 +219,10 @@ describe('Adventurers × map 8: guests at the stall barter through the campfire 
     expect(stallBarterers(g).map((x) => x.id)).toEqual([a.id]);
     const pg = g.p.gold;
     const ag = a.gold;
+    const acts: unknown[][] = [];
+    g.on('act', (...x: unknown[]) => void acts.push(x));
     expect(barterBuy(g, STALL_SITE, a.id, 'ore_copper', 2)).toBe('ok');
+    expect(acts).toEqual([['buy', 'ore_copper', 2, 'stall']]); // (Q11: no road camp's 'barter')
     expect(countMat(g.p.inv, 'ore_copper')).toBe(2);
     expect(a.bag.ore_copper).toBe(6);
     expect(g.p.gold).toBe(pg - 24);
@@ -228,6 +231,8 @@ describe('Adventurers × map 8: guests at the stall barter through the campfire 
     const line = queue.filter((m) => m.from === a.name).pop()!;
     const fill = (t: string) => t.split('{p}').join('Tester').split('{q}').join('2').split('{mat}').join('Copper Ore').split('{gold}').join('24');
     expect(STALL_BARTER_SOLD_LINES.map(fill)).toContain(line.text);
+    expect(barterSell(g, STALL_SITE, a.id, 'ore_copper', 1)).toBe('ok');
+    expect(acts[1]).toEqual(['sell', 'ore_copper', 1, 'stall']);
     // the player walks off: the book closes, and the guest goes on their way
     g.p.x = s[0] + 12;
     expect(barterBook(g, STALL_SITE)).toBeNull();

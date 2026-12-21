@@ -168,6 +168,9 @@ describe('Q1 "Smoke First"', () => {
       g.p.xp.leatherwork = xpForLevel(6);
       addMat(g.p.inv, 'hide', 6);
       addMat(g.p.inv, 'log_pine', 2);
+      g.act('craft', 'leather_barktan', 3);
+      expect([run(g, Q1).s, run(g, Q1).c], 'three are not four').toEqual([2, 3]);
+      run(g, Q1).c = 0;
       craft(g, 'tannery', 'tan_cure_1', 2);
       expect(countMat(g.p.inv, 'leather_barktan')).toBe(4);
       expect(run(g, Q1).s).toBe(3);
@@ -185,6 +188,7 @@ describe('Q1 "Smoke First"', () => {
     online(g, a);
     placeOrder(g.s.market, g.settlement, g.now, a.id, 'buy', 'ore_copper', 50, 2);
     expect(marketSell(g, 'ore_copper', 50, 2)).toEqual([2, 2]);
+    g.act('buy', 'ore_copper', 1, 'stall'); // (nor one at the croft's gate stall: tests/croftbarter.test.ts sends it for real)
     expect(run(g, Q1).s).toBe(4);
     expect(barterBuy(g, c.site, b.id, 'ore_copper', 1)).toBe('ok');
     expect(run(g, Q1).s).toBe(5);
@@ -238,6 +242,18 @@ describe('Q1 "Smoke First"', () => {
 });
 
 describe('Q2 "The Half-Cut Notch"', () => {
+  it('is offered at Combat 15 with goals ferryman and lantern, not without either, and is found at the Stilt Lantern', () => {
+    expect(questStatus(hero(15), Q2)).toBe('available');
+    expect(questStatus(hero(14), Q2)).toBe('locked');
+    for (const goal of ['ferryman', 'lantern']) {
+      const g = hero(15);
+      g.p.goalsDone = g.p.goalsDone.filter((x) => x !== goal);
+      expect(questStatus(g, Q2), goal).toBe('locked');
+    }
+    expect(QUEST[Q2].found).toBe('Found at the Stilt Lantern');
+    expect(questView(hero(15), Q2)!.giver).toEqual({ place: 'mf_lantern' });
+  });
+
   it('every guess at the skiff is answered by its own line: empty-handed, one leaf short, the wrong hour with the goods', () => {
     const miss = QUEST[Q2].steps[0].miss!;
     const g = q2();

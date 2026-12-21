@@ -61,6 +61,16 @@ describe('the raid act', () => {
     expect(acts).toEqual([]);
   });
 
+  it('a player who only scratched one raider (under a fair share) sends none', () => {
+    const { g, w, acts } = fresh();
+    startRaid(g, w.i);
+    g.hitMonster(activeRaid(g)!.pack[0], 1, 'player');
+    killAll(g, g.s.agents[0].id);
+    g.update(0.05);
+    expect(raidRuntime(g).repelled).toBe(1);
+    expect(acts).toEqual([]);
+  });
+
   it('a raid ended by the catch-up sends none', () => {
     const { g, w, acts } = fresh();
     startRaid(g, w.i);
