@@ -100,11 +100,11 @@ import {
 import { CAMP_KIND, ZONES } from '../data/monsters';
 import { levelForXp } from '../data/skills';
 import { campHeld, campKind } from './camps';
-import type { Game, Monster } from './game';
+import type { Game, Monster, Ref } from './game';
 import { free } from './hunters';
 import { makeItem, randomDrop, rollRarity, tierForIlvl } from './loot';
 import { realmDay, ruinSearched, untilNextDay } from './ruins';
-import type { AgentState, GameState } from './state';
+import type { AgentState } from './state';
 import type { HiddenSite, PlaceSite } from './world';
 import { QUEST, type Cond } from '../data/quests';
 import { dayPhase, timeOfDay } from '../render/daylight';
@@ -117,7 +117,8 @@ import { countMat, removeMat } from './inventory';
 import { currentSeason } from './seasons';
 import { UNIQUE } from '../data/uniques';
 import { makeUnique } from './sets';
-import { refOf } from './actor';
+import { charOf, everyBelow, mine, refOf, someMine, type Actor, type PlayerWorld } from './actor';
+import type { Payee } from './shares';
 
 /**
  * Places (World.places, data/places.ts). First hours 2: small places near Brindlehollow, in the Greenwood.
@@ -165,6 +166,10 @@ import { refOf } from './actor';
  *   once a day for Lampwright's Path, and its light shows what is really abroad in the fen.
  *
  * Saved (optional, repaired by migrate): `GameState.places`. The rest (the awake boar, visit timers) is runtime.
+ *
+ * S3.3b (docs/design/server-s3.md "Build plan S3.3b"): every field but `stones` is the acting player's, read and written
+ * through `mine(g).places`; `stones` is the realm's, always on `g.s.places` (solo: one object). Runtimes: `placesRuntime`
+ * (the realm's: visits, the awake boar, which omens the realm answered) and `playerPlaces` (each player's own omens).
  */
 
 export interface PlacesSave {
@@ -174,7 +179,7 @@ export interface PlacesSave {
   seen: string[];
   /** Place id -> realm day it was last used (the cairn's daily stone). */
   d: Record<string, number>;
-  /** Stones laid on the cairn by everyone in the realm. */
+  /** Stones laid on the cairn by everyone in the realm (the realm's: `g.s.places`; dead in a joiner's own world). */
   stones: number;
   /**
    * Place id -> how far its story has gone (optional: created on first use). The shrine's clearings (0-3), the forge's
@@ -231,7 +236,7 @@ export const COARSE_STONE_EVERY = 600;
 /** Stones the cairn needs to look taller (render/places.ts). */
 export const CAIRN_TIERS = [60, 240];
 
-export function ensurePlaces(s: GameState): PlacesSave {
+export function ensurePlaces(s: Pick<PlayerWorld, 'places'>): PlacesSave {
   if (!s.places || typeof s.places !== 'object') s.places = { found: [], seen: [], d: {}, stones: 0 };
   const p = s.places;
   const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && placeIdOk(x)))] : []);
@@ -258,18 +263,27 @@ export function ensurePlaces(s: GameState): PlacesSave {
 }
 
 /** How far a place's story has gone for the player (PlacesSave.n). */
-export const placeStage = (g: Game, id: string): number => g.s.places?.n?.[id] ?? 0;
+export const placeStage = (g: Game, id: string): number => stageIn(mine(g), id);
+const stageIn = (w: PlayerWorld, id: string): number => w.places?.n?.[id] ?? 0;
+/** Has any player in the game brought a place's story to `stage` (what an adventurer standing there sees)? */
+const stageByAny = (g: Game, id: string, stage: number): boolean => someMine(g, (w) => stageIn(w, id) >= stage);
 const setStage = (save: PlacesSave, id: string, v: number) => ((save.n ??= {})[id] = v);
 
 const sites = (g: Game): PlaceSite[] => (g.delve ? [] : g.world.places ?? []);
 export const placeSite = (g: Game, id: string): PlaceSite | undefined => (g.world.places ?? []).find((p) => p.id === id);
-export const placeFound = (g: Game, id: string): boolean => !!g.s.places?.found.includes(id);
-export const placeSeen = (g: Game, id: string): boolean => !!g.s.places?.seen.includes(id);
+export const placeFound = (g: Game, id: string): boolean => !!mine(g).places?.found.includes(id);
+export const placeSeen = (g: Game, id: string): boolean => !!mine(g).places?.seen.includes(id);
 export const cairnStones = (g: Game): number => g.s.places?.stones ?? 0;
+/** The realm lays `n` more stones on the cairn: how many it has now. */
+function layStones(g: Game, n = 1): number {
+  const p = ensurePlaces(g.s);
+  p.stones += n;
+  return p.stones;
+}
 /** Has the player laid their stone on the cairn this realm day? */
-export const cairnDoneToday = (g: Game): boolean => g.s.places?.d.gw_cairn === realmDay(g.now);
+export const cairnDoneToday = (g: Game): boolean => mine(g).places?.d.gw_cairn === realmDay(g.now);
 /** Has the player used this daily place (the cairn, the shrine, the forge) this realm day? */
-export const usedToday = (g: Game, id: string): boolean => g.s.places?.d[id] === realmDay(g.now);
+export const usedToday = (g: Game, id: string): boolean => mine(g).places?.d[id] === realmDay(g.now);
 /** The sleeper's scattered pages the player has read. */
 export const pagesFound = (g: Game): number => SLEEPER_PAGES.filter((id) => placeFound(g, id)).length;
 /** Has the player lit the Old Beacon again? */
@@ -442,9 +456,9 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
   if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > PLACE_REACH) return 'far';
   if (site.realm || !def) return lookAtRealmSite(g, site);
   // a passed omen waits to be read first (one click, one thing); the place's own use is the next click
-  const om = RUNTIME.get(g)?.omens.get(site.id);
+  const om = RUNTIME.has(g) ? placeOmen(g, site.id) : undefined;
   if (om && om.endAt > 0 && !om.claimed) return readOmen(g, site, om);
-  const save = ensurePlaces(g.s);
+  const save = ensurePlaces(mine(g));
   const first = !save.found.includes(site.id);
   switch (def.kind) {
     case 'lookout': {
@@ -471,7 +485,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
         return 'done';
       }
       save.d[key] = day;
-      save.stones++;
+      const stones = layStones(g);
       if (mark(save, site.id, true)) g.system(PLACE_LORE[key], '#e8d8a8');
       const b = BOONS[CAIRN_BOON];
       const list = (g.p.tonics ??= []).filter((t) => t.id !== CAIRN_BOON);
@@ -480,7 +494,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       g.recalc();
       g.addFx('heal', site.x + 0.5, site.y + 0.5);
       g.float(g.p.x, g.p.y - 1, b.name, b.color, true);
-      g.toast(`You lay a stone on the cairn (${save.stones} now). ${b.name}: +${b.buff.value}% armor for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
+      g.toast(`You lay a stone on the cairn (${stones} now). ${b.name}: +${b.buff.value}% armor for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
       seasonNote(g, key);
       seasonGift(g, save, key);
       g.emit('sfx', 'pickup');
@@ -516,13 +530,13 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       }
       if (rootgrubber(g) || g.p.hp <= 0) return 'none';
       mark(save, site.id, false);
-      const rt = placesRuntime(g);
-      if (g.level('combat') < ROOTGRUBBER_ADVISED && !(g.now - rt.warnAt < WARN_FOR)) {
-        rt.warnAt = g.now;
+      const pp = playerPlaces(g);
+      if (g.level('combat') < ROOTGRUBBER_ADVISED && !(g.now - pp.warnAt < WARN_FOR)) {
+        pp.warnAt = g.now;
         g.toast(`Something huge snores in there. Combat ${ROOTGRUBBER_ADVISED}+ advised: click again to wake it anyway.`, '#ffb070');
         return 'warn';
       }
-      wakeRootgrubber(g, site, rt);
+      wakeRootgrubber(g, site, placesRuntime(g));
       return 'wake';
     }
     case 'skiff': {
@@ -704,7 +718,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
 function lookAtRealmSite(g: Game, site: PlaceSite): PlaceUse {
   const info = g.world.siteInfo?.(site);
   if (!info) return 'none';
-  const save = ensurePlaces(g.s);
+  const save = ensurePlaces(mine(g));
   const first = !save.found.includes(site.id);
   mark(save, site.id, true);
   if (first) g.system(`${info.name}.`, info.color);
@@ -975,7 +989,7 @@ export function lanternView(g: Game, site: PlaceSite): string[] {
 function readOmen(g: Game, site: PlaceSite, om: Omen): PlaceUse {
   om.claimed = true;
   saveOmens(g);
-  mark(ensurePlaces(g.s), site.id, false);
+  mark(ensurePlaces(mine(g)), site.id, false);
   const threat = om.kind === 'rift' ? `a rift and ${om.threat}` : om.threat;
   g.system(fill(om.kept ? OMEN_READ.kept : OMEN_READ.heeded, { place: PLACE[site.id]?.name ?? 'The place', threat }), om.kept ? '#ffe0a0' : '#e0c8ff');
   grantBoon(g, om.kept ? OMEN_BOON_KEPT : OMEN_BOON, om.kept ? 'You kept watch with it.' : 'You heed the omen.');
@@ -1022,12 +1036,16 @@ export interface Omen {
   claimed: boolean;
 }
 
+/** What the omen clock needs of an omen: the event it answers and when that passed (0: still abroad). */
+type OmenClock = Pick<Omen, 'key' | 'endAt'>;
+
+/** The realm's own places (one per Game): adventurers' visits and lines, the awake boar, the omens' realm half. */
 interface PlacesRuntime {
   r: RNG;
   check: number;
   boar: Monster | null;
-  /** When the last under-levelled click on the wallow warned. */
-  warnAt: number;
+  /** Who woke him: the player's ref ('' before the first wake). */
+  boarBy: Ref;
   nextVisitAt: number;
   /** Next outer-zone visit (-1: not scheduled yet; the first live tick schedules it). */
   nextWildAt: number;
@@ -1041,28 +1059,58 @@ interface PlacesRuntime {
   wakes: number;
   /** Combs adventurers took at the Bee Tree. */
   combs: number;
-  /** Omens by place id, the last omen check, and a short log of them (the Chronicle reads it). */
-  omens: Map<string, Omen>;
+  /**
+   * The omens the realm answered, by place id (an adventurer's deed and line, the log), whoever is online; it starts
+   * and passes by the players' own rule (`omenAge`, `omenDue`). The last omen check, and a short log of them (the
+   * Chronicle reads it).
+   */
+  omens: Map<string, OmenClock>;
   omenCheck: number;
   omenLog: { t: number; site: string; kind: 'rift' | 'boss'; threat: string }[];
-  /** No two omen lines in the player's chat closer than this. */
+}
+
+/** One player's places (not saved, but for the unread omens in `PlacesSave.om`): S3.3b. */
+export interface PlayerPlaces {
+  /** When the last under-levelled click on the wallow warned them. */
+  warnAt: number;
+  /** Their omens by place id. */
+  omens: Map<string, Omen>;
+  /** No two omen lines in their chat closer than this. */
   nextOmenNote: number;
 }
 
 const RUNTIME = new WeakMap<Game, PlacesRuntime>();
+const PLAYER = new WeakMap<Actor, PlayerPlaces>();
 
 export function placesRuntime(g: Game): PlacesRuntime {
   let rt = RUNTIME.get(g);
   if (!rt) {
     rt = {
-      r: new RNG((Math.floor(g.s.time) ^ 0x3c51a7) >>> 0), check: -1, boar: null, warnAt: -1e9, nextVisitAt: g.now + 40, nextWildAt: -1, nextChatAt: 0, done: new Map(), coarse: 0, visits: 0, wildVisits: 0, wakes: 0, combs: 0,
-      omens: new Map(), omenCheck: -1e9, omenLog: [], nextOmenNote: 0,
+      r: new RNG((Math.floor(g.s.time) ^ 0x3c51a7) >>> 0), check: -1, boar: null, boarBy: '', nextVisitAt: g.now + 40, nextWildAt: -1, nextChatAt: 0, done: new Map(), coarse: 0, visits: 0, wildVisits: 0, wakes: 0, combs: 0,
+      omens: new Map(), omenCheck: -1e9, omenLog: [],
     };
-    // omens left unread when the game was last saved: back, glowing and readable as before
-    for (const o of g.s.places?.om ?? []) if (!rt.omens.has(o.site)) rt.omens.set(o.site, { ...o, claimed: false });
+    // omens the realm answered before the game was last saved: known by the players' unread ones (the latest per place)
+    for (const a of g.roster)
+      for (const o of a.mine.places?.om ?? []) {
+        const c = rt.omens.get(o.site);
+        if (!c || (c.endAt > 0 && (o.endAt === 0 || o.endAt > c.endAt))) rt.omens.set(o.site, { key: o.key, endAt: o.endAt });
+      }
     RUNTIME.set(g, rt);
   }
   return rt;
+}
+
+/** The acting player's places runtime. */
+export function playerPlaces(g: Game): PlayerPlaces {
+  let pp = PLAYER.get(g.actor);
+  if (!pp) {
+    placesRuntime(g); // (the realm's starts with the first player's, so its visits' rng starts when it always did)
+    pp = { warnAt: -1e9, omens: new Map(), nextOmenNote: 0 };
+    // omens left unread when the player last left: back, glowing and readable as before
+    for (const o of mine(g).places?.om ?? []) if (!pp.omens.has(o.site)) pp.omens.set(o.site, { ...o, claimed: false });
+    PLAYER.set(g.actor, pp);
+  }
+  return pp;
 }
 
 /** The awake Old Rootgrubber, if any. */
@@ -1071,46 +1119,64 @@ export function rootgrubber(g: Game): Monster | null {
   return b && !b.dead ? b : null;
 }
 
-/** Per frame from Game (throttled): pin places the player walks past; settle Old Rootgrubber once they leave. */
+/**
+ * Per frame from Game's realm phase (throttled): each player pins the places they walk past; the omens; Old Rootgrubber
+ * settles once his players leave. Skipped while every player is below the Stair (solo: while the player is).
+ */
 export function placesTick(g: Game, force = false) {
-  if (g.delve) return;
+  if (everyBelow(g)) return;
   const rt = placesRuntime(g);
   if (!force && Math.abs(g.now - rt.check) < 0.25) return;
   rt.check = g.now;
   const list = g.world.places ?? [];
   if (!list.length) return;
+  g.eachPlayer(() => seePlaces(g, list));
+  omensTick(g, rt, force);
+  settleBoar(g, rt);
+}
+
+/** Is `a` one of the awake Old Rootgrubber's players: who woke him, or who has struck him? */
+const boarPlayer = (rt: PlacesRuntime, m: Monster, a: Actor): boolean => a.ref === rt.boarBy || m.contrib.has(a.ref);
+
+/** Realm: once none of his players is alive, above ground and within SLEEP_RANGE of the wallow, he goes back to sleep. */
+function settleBoar(g: Game, rt: PlacesRuntime) {
+  if (rt.boar?.dead) rt.boar = null;
+  const m = rt.boar;
+  const den = m && placeSite(g, 'gw_den');
+  if (!m || !den) return;
+  for (const a of g.roster) {
+    if (a.rt.delve || !boarPlayer(rt, m, a)) continue;
+    const c = charOf(g, a);
+    if (c.hp > 0 && dist(c.x, c.y, den.x + 0.5, den.y + 0.5) <= SLEEP_RANGE) return;
+  }
+  // they walked off (or woke up in town): it lumbers back into the wallow to sleep it off
+  m.dead = true;
+  rt.boar = null;
+  for (const a of g.roster) if (boarPlayer(rt, m, a)) g.withActor(a, () => g.system('Old Rootgrubber lumbers back into the wallow, still grumbling.', '#d8cfb0'));
+}
+
+/** The acting player pins the places they walk close to (never while below the Stair: its floors are another map). */
+function seePlaces(g: Game, list: readonly PlaceSite[]) {
+  if (g.delve) return;
   const p = g.p;
   for (const s of list) {
     if (dist(p.x, p.y, s.x + 0.5, s.y + 0.5) > SEE_RANGE || placeSeen(g, s.id)) continue;
-    mark(ensurePlaces(g.s), s.id, false);
+    mark(ensurePlaces(mine(g)), s.id, false);
     g.emit('places');
-  }
-  omensTick(g, rt, force);
-  const den = placeSite(g, 'gw_den');
-  if (!den) return;
-  if (rt.boar?.dead) rt.boar = null;
-  const d = dist(p.x, p.y, den.x + 0.5, den.y + 0.5);
-  if (rt.boar) {
-    // the player walked off (or woke up in town): it lumbers back into the wallow to sleep it off
-    if (d > SLEEP_RANGE || p.hp <= 0) {
-      rt.boar.dead = true;
-      rt.boar = null;
-      g.system('Old Rootgrubber lumbers back into the wallow, still grumbling.', '#d8cfb0');
-    }
   }
 }
 
-/** The omen at a place right now (live or passed and still readable), if any (a reloaded game's too). */
-export const placeOmen = (g: Game, id: string): Omen | undefined => (RUNTIME.get(g) ?? (g.s.places?.om?.length ? placesRuntime(g) : undefined))?.omens.get(id);
+/** The acting player's omen at a place right now (live or passed and still readable), if any (a reloaded game's too). */
+export const placeOmen = (g: Game, id: string): Omen | undefined => (PLAYER.get(g.actor) ?? (mine(g).places?.om?.length ? playerPlaces(g) : undefined))?.omens.get(id);
 
-/** Keep the unread omens in the save (PlacesSave.om), so a reload finds them where they were. */
+/** Keep the acting player's unread omens in their save (PlacesSave.om), so a reload finds them where they were. */
 function saveOmens(g: Game) {
-  const rt = RUNTIME.get(g);
-  if (!rt) return;
+  const pp = PLAYER.get(g.actor);
+  if (!pp) return;
   const list: OmenSave[] = [];
-  for (const o of rt.omens.values()) if (!o.claimed) list.push({ site: o.site, kind: o.kind, key: o.key, threat: o.threat, at: o.at, endAt: o.endAt, mark: o.mark, kept: o.kept });
-  if (!list.length && !g.s.places?.om) return;
-  const save = ensurePlaces(g.s);
+  for (const o of pp.omens.values()) if (!o.claimed) list.push({ site: o.site, kind: o.kind, key: o.key, threat: o.threat, at: o.at, endAt: o.endAt, mark: o.mark, kept: o.kept });
+  if (!list.length && !mine(g).places?.om) return;
+  const save = ensurePlaces(mine(g));
   if (list.length) save.om = list;
   else delete save.om;
 }
@@ -1121,56 +1187,97 @@ export const omenReady = (g: Game, id: string): boolean => {
 };
 const omenCount = (g: Game, kind: Omen['kind']) => (kind === 'rift' ? g.p.stats.rifts : g.p.stats.worldBosses ?? 0);
 
+/** The events omens answer right now ('' for none): one key per rift opening and per colossus. */
+interface OmenKeys {
+  rift: string;
+  boss: string;
+}
+
+/** Where an omen stands: its threat abroad, just gone, passed and lingering for OMEN_AFTER, or faded. */
+function omenAge(g: Game, om: OmenClock, live: OmenKeys): 'live' | 'passes' | 'waits' | 'gone' {
+  if (om.endAt === 0) return om.key === live.rift || om.key === live.boss ? 'live' : 'passes';
+  return g.now - om.endAt > OMEN_AFTER || g.now < om.endAt ? 'gone' : 'waits';
+}
+
+/** The omen that starts at a place whose omen is `cur`, given the threats within its range ('' for none): never over a
+ * live one, never twice for one event, the rift first. */
+function omenDue(cur: OmenClock | undefined, near: OmenKeys): Omen['kind'] | null {
+  if (cur && cur.endAt === 0) return null;
+  if (near.rift && cur?.key !== near.rift) return 'rift';
+  return near.boss && cur?.key !== near.boss ? 'boss' : null;
+}
+
 /**
  * Once a second (live, overworld): the landmarks feel the realm's rift and colossus. A threat within OMEN_RANGE of one
  * starts its omen; when the threat is gone (beaten, collapsed, or walked off) the omen has passed and lingers for
  * OMEN_AFTER, readable once. Read from the live rift and boss only: deterministic, a handful of distance checks.
+ * S3.3b: each player (not those below) has their own omen of it (its lore line, whether they helped, read or not),
+ * starting when they are first here for it; the realm answers it once (`realmOmen`), whoever is online.
  */
 function omensTick(g: Game, rt: PlacesRuntime, force = false) {
   if (!force && g.now - rt.omenCheck < 1 && g.now >= rt.omenCheck) return;
   rt.omenCheck = g.now;
   const R = g.s.rift;
   const wb = activeWorldBoss(g);
-  const riftKey = R.active ? `rift:${R.closesAt}` : '';
-  const bossKey = wb ? `boss:${wb.leavesAt}` : '';
-  for (const om of [...rt.omens.values()]) {
-    if (om.endAt === 0) {
-      if (om.key === riftKey || om.key === bossKey) continue;
-      om.endAt = g.now;
-      om.kept = omenCount(g, om.kind) > om.mark;
-      saveOmens(g);
-      g.emit('places');
-    } else if (g.now - om.endAt > OMEN_AFTER || g.now < om.endAt) {
-      rt.omens.delete(om.site);
-      saveOmens(g);
-      g.emit('places');
-    }
+  const live: OmenKeys = { rift: R.active ? `rift:${R.closesAt}` : '', boss: wb ? `boss:${wb.leavesAt}` : '' };
+  g.eachPlayer(() => agePlayerOmens(g, live));
+  for (const [id, om] of rt.omens) {
+    const age = omenAge(g, om, live);
+    if (age === 'passes') om.endAt = g.now;
+    else if (age === 'gone') rt.omens.delete(id);
   }
-  if (!riftKey && !bossKey) return;
+  if (!live.rift && !live.boss) return;
   for (const id of OMEN_SITES) {
     const site = placeSite(g, id);
     if (!site) continue;
-    const cur = rt.omens.get(id);
-    if (cur && cur.endAt === 0) continue;
-    const cx = site.x + 0.5;
-    const cy = site.y + 0.5;
-    if (riftKey && cur?.key !== riftKey && dist(cx, cy, R.x, R.y) <= OMEN_RANGE) startOmen(g, rt, site, 'rift', riftKey, R.bossName);
-    else if (wb && cur?.key !== bossKey && dist(cx, cy, wb.boss.x, wb.boss.y) <= OMEN_RANGE) startOmen(g, rt, site, 'boss', bossKey, wb.boss.name);
+    const near = (key: string, x: number, y: number) => (key && dist(site.x + 0.5, site.y + 0.5, x, y) <= OMEN_RANGE ? key : '');
+    const by: OmenKeys = { rift: near(live.rift, R.x, R.y), boss: wb ? near(live.boss, wb.boss.x, wb.boss.y) : '' };
+    if (!by.rift && !by.boss) continue;
+    const threat = { rift: R.bossName, boss: wb?.boss.name ?? '' };
+    g.eachPlayer(() => {
+      const kind = g.delve ? null : omenDue(playerPlaces(g).omens.get(id), by);
+      if (kind) startOmen(g, site, kind, by[kind], threat[kind]);
+    });
+    const kind = omenDue(rt.omens.get(id), by);
+    if (kind) realmOmen(g, rt, site, kind, by[kind], threat[kind]);
   }
 }
 
-function startOmen(g: Game, rt: PlacesRuntime, site: PlaceSite, kind: Omen['kind'], key: string, threat: string) {
-  rt.omens.set(site.id, { site: site.id, kind, key, threat, at: g.now, endAt: 0, mark: omenCount(g, kind), kept: false, claimed: false });
+/** The acting player's omens pass with their threat (kept if they helped beat it) and fade. */
+function agePlayerOmens(g: Game, live: OmenKeys) {
+  if (g.delve) return;
+  const { omens } = playerPlaces(g);
+  for (const om of omens.values()) {
+    const age = omenAge(g, om, live);
+    if (age === 'live' || age === 'waits') continue;
+    if (age === 'passes') {
+      om.endAt = g.now;
+      om.kept = omenCount(g, om.kind) > om.mark;
+    } else omens.delete(om.site);
+    saveOmens(g);
+    g.emit('places');
+  }
+}
+
+/** The acting player's omen of a threat near `site`: theirs to read once it has passed. */
+function startOmen(g: Game, site: PlaceSite, kind: Omen['kind'], key: string, threat: string) {
+  const pp = playerPlaces(g);
+  pp.omens.set(site.id, { site: site.id, kind, key, threat, at: g.now, endAt: 0, mark: omenCount(g, kind), kept: false, claimed: false });
   saveOmens(g);
-  rt.omenLog.push({ t: g.now, site: site.id, kind, threat });
-  if (rt.omenLog.length > 24) rt.omenLog.shift();
   g.emit('places');
   // a line of lore, when the player knows the place or is out near it
-  const near = !g.delve && dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) < 40;
-  if ((placeSeen(g, site.id) || near) && g.now >= rt.nextOmenNote) {
-    rt.nextOmenNote = g.now + 20;
+  const near = dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) < 40;
+  if ((placeSeen(g, site.id) || near) && g.now >= pp.nextOmenNote) {
+    pp.nextOmenNote = g.now + 20;
     g.system(fill(OMEN_LORE[site.id]?.[kind] ?? '', { boss: threat }), kind === 'rift' ? '#d8a8ff' : '#ffb090');
   }
+}
+
+/** The realm's half of an omen, once per event and place: the Chronicle's log, and the adventurer who saw it. */
+function realmOmen(g: Game, rt: PlacesRuntime, site: PlaceSite, kind: Omen['kind'], key: string, threat: string) {
+  rt.omens.set(site.id, { key, endAt: 0 });
+  rt.omenLog.push({ t: g.now, site: site.id, kind, threat });
+  if (rt.omenLog.length > 24) rt.omenLog.shift();
   // an adventurer close by saw it happen: they remember it, and may say so
   let who: AgentState | null = null;
   let bd = 18;
@@ -1195,6 +1302,7 @@ function wakeRootgrubber(g: Game, den: PlaceSite, rt: PlacesRuntime) {
   m.homeY = den.y + 1.5;
   m.target = refOf(g);
   rt.boar = m;
+  rt.boarBy = refOf(g);
   rt.wakes++;
   g.system('You poke a stick into the wallow. The bracken heaves. Old Rootgrubber, the biggest boar in the Greenwood, wakes in a foul temper!', '#ffb070');
   g.toast('Old Rootgrubber wakes!', '#ffb070');
@@ -1202,16 +1310,25 @@ function wakeRootgrubber(g: Game, den: PlaceSite, rt: PlacesRuntime) {
   g.emit('sfx', 'rare');
 }
 
-/** Game.killMonster hook for a place's foe. */
-export function onPlaceFoeDeath(g: Game, m: Monster, credited: boolean) {
+/** Game.killMonster hook for a place's foe: `pay` are the players paid for it (S3.2), each with a first kill of their own. */
+export function onPlaceFoeDeath(g: Game, m: Monster, pay: readonly Payee[]) {
   const rt = RUNTIME.get(g);
   if (rt?.boar === m) rt.boar = null;
   if (m.place !== 'gw_den') return;
-  if (!credited) {
-    g.system('Old Rootgrubber fell to someone else\'s blade. Its wallow will not stay empty for long.', '#d8cfb0');
-    return;
+  for (const { a } of pay) g.withActor(a, () => firstBoar(g, m));
+  // his other players (not paid, their first kill still to come) hear of it
+  if (!rt) return;
+  for (const a of g.roster) {
+    if (!boarPlayer(rt, m, a) || pay.some((p) => p.a === a)) continue;
+    g.withActor(a, () => {
+      if (!placeFound(g, 'gw_den')) g.system('Old Rootgrubber fell to someone else\'s blade. Its wallow will not stay empty for long.', '#d8cfb0');
+    });
   }
-  const save = ensurePlaces(g.s);
+}
+
+/** The acting player beat Old Rootgrubber: the first time, his hoard and a sure piece of gear (their own loot). */
+function firstBoar(g: Game, m: Monster) {
+  const save = ensurePlaces(mine(g));
   if (!mark(save, 'gw_den', true)) return;
   g.dropLoot(m.x, m.y, null, ROOTGRUBBER_GOLD);
   // a sure piece of gear: never plain
@@ -1239,7 +1356,7 @@ function say(g: Game, rt: PlacesRuntime, a: AgentState, text: string) {
  * (on its own, slower clock) one strong enough for the zone sets off for the shrine, the forge or the sleeper.
  */
 export function placesSimTick(g: Game) {
-  if (g.sim.isQuiet || g.delve) return;
+  if (g.sim.isQuiet || everyBelow(g)) return;
   const rt = placesRuntime(g);
   if (rt.nextWildAt < 0) rt.nextWildAt = g.now + rt.r.range(60, 180);
   else if (g.now >= rt.nextWildAt) {
@@ -1302,10 +1419,9 @@ export function placeVisitAct(g: Game, a: AgentState) {
   rt.done.set(a.id, site.id);
   a.task.until = g.now + rt.r.range(4, 10);
   if (site.id === 'gw_cairn') {
-    const save = ensurePlaces(g.s);
-    save.stones++;
+    const stones = layStones(g);
     g.emit('places');
-    if (rt.r.chance(0.5)) say(g, rt, a, fill(rt.r.pick(PLACE_LINES.gw_cairn), { n: save.stones }));
+    if (rt.r.chance(0.5)) say(g, rt, a, fill(rt.r.pick(PLACE_LINES.gw_cairn), { n: stones }));
   } else if (site.id === 'gw_lookout' && rt.r.chance(0.5)) {
     // something real to tell, if there is: a rift, a held camp's smoke; else a plain line
     const R = g.s.rift;
@@ -1327,14 +1443,14 @@ export function placeVisitAct(g: Game, a: AgentState) {
       say(g, rt, a, fill(rt.r.pick(EMBER_LINES.camp), { camp: campKind(c).name, dir: dir(c.x + 0.5, c.y + 0.5) }));
     } else say(g, rt, a, rt.r.pick(PLACE_LINES.ar_forge));
   } else if ((site.id === 'mf_shrine' || site.id === 'ww_sleeper') && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
-  else if (site.id === 'ar_beacon' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(beaconLit(g) ? BEACON_LINES.lit : BEACON_LINES.cold));
-  else if (site.id === 'ww_harp' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(harpWhole(g) ? HARP_LINES.whole : HARP_LINES.broken));
+  else if (site.id === 'ar_beacon' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(stageByAny(g, 'ar_beacon', BEACON_LIT) ? BEACON_LINES.lit : BEACON_LINES.cold));
+  else if (site.id === 'ww_harp' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(stageByAny(g, 'ww_harp', HARP_STAGES) ? HARP_LINES.whole : HARP_LINES.broken));
   else if (PLACE[site.id]?.kind === 'hive') {
     // the comb goes to the adventurer's bags (sold or baked later, like the croft's); a line half the time
     g.giveMat(a.id, 'honeycomb', 1);
     rt.combs++;
     if (rt.r.chance(0.5) && PLACE_LINES[site.id]) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
-  } else if (site.id === 'mf_lantern' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(lanternLit(g) ? LANTERN_LINES.lit : LANTERN_LINES.dark));
+  } else if (site.id === 'mf_lantern' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(stageByAny(g, 'mf_lantern', LANTERN_STAGES) ? LANTERN_LINES.lit : LANTERN_LINES.dark));
   // the far places stay in their memory (the profile; the Chronicle counts them)
   if (PLACE_DEEDS[site.id]) g.sim.recordDeed(a, PLACE_DEEDS[site.id]);
 }
@@ -1372,7 +1488,7 @@ export function placesCoarse(g: Game, step: number) {
   if (rt.coarse < COARSE_STONE_EVERY) return;
   const n = Math.floor(rt.coarse / COARSE_STONE_EVERY);
   rt.coarse -= n * COARSE_STONE_EVERY;
-  ensurePlaces(g.s).stones += n;
+  layStones(g, n);
 }
 
 /** The ids of all places, in data order (tests, map pins). */

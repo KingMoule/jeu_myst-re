@@ -14,7 +14,7 @@
 // - Roles (Q1b, RoleDef): a role step's adventurer is picked by a hash (no rng), posts a real Need reserved for the
 //   player (needs.ts), and is replaced when they leave, die or stay away; the stand-in always takes the goods too.
 import type { Game } from './game';
-import { refOf, type Actor } from './actor';
+import { mine, refOf, type Actor } from './actor';
 import type { AgentState, GameState, PlayerState } from './state';
 import { openChest } from './questrewards';
 import { KEEPSAKE } from '../data/homestead';
@@ -510,7 +510,7 @@ export function tickQuests(g: Game) {
   }
   if (USED.get(g.actor)?.length) usedTick(g);
   // the journal keeps the places whose lore the player has read
-  const found = g.s.places?.found;
+  const found = mine(g).places?.found;
   if (found && found.length > q.j.length) for (const p of found) if (!q.j.includes(p) && q.j.length < QUEST_CAPS.j) q.j.push(p);
   if (changed) g.emit('quests');
 }

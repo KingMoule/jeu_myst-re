@@ -1121,11 +1121,7 @@ export class Game {
     if (m.bounty) onBountyDeath(this, m, killer, pay);
     if (m.raid !== undefined) onRaiderDeath(this, m);
     if (m.camp !== undefined) onCampDeath(this, m);
-    if (m.place !== undefined) {
-      // (its first kill is marked on the shared save until S3.3 makes places per player: the first payee has it)
-      if (credited) for (const { a } of pay) this.withActor(a, () => onPlaceFoeDeath(this, m, true));
-      else onPlaceFoeDeath(this, m, false);
-    }
+    if (m.place !== undefined) onPlaceFoeDeath(this, m, pay);
     if (!isPlayerRef(killer) && !allyKill) this.sim.onAgentKill(killer, m);
     this.sim.parties.onKill(killer, m);
   }
