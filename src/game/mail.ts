@@ -6,6 +6,7 @@ import { MAT, type Item } from '../data/items';
 import { actorOf, mine } from './actor';
 import type { Game, Ref } from './game';
 import { vendorPrice } from './loot';
+import { LISTING_TAX } from './market';
 import type { AwayMail, Listing, Mailbox } from './state';
 
 /** Pieces of gear kept for one absent player; past it a piece comes as its vendor price. Goods and gold never pile up. */
@@ -88,7 +89,7 @@ export function tellSeller(g: Game, l: Listing, buyer: string, why = ''): boolea
   if (!ps) return false;
   g.withActor(ps, () => {
     g.say('', `${buyer} bought your [${l.item.name}] for ${l.price}g${why}.`, 'trade', '#ffd700');
-    g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * 0.94)}g)`, '#ffd700');
+    g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * (1 - LISTING_TAX))}g)`, '#ffd700');
   });
   return true;
 }
