@@ -9,7 +9,7 @@ import { adjustBond } from './bonds';
 import { RECIPE, type Recipe } from '../data/recipes';
 import type { AgentState, GameState } from './state';
 import type { Game } from './game';
-import { SOLO_REF, actorOf, charOf, isPlayerRef, mine, refOf, someMine, type PlayerWorld } from './actor';
+import { SOLO_REF, actorOf, charOf, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
 
 /**
  * Patron gatherings (Contracts 5.0): now and then a patron hosts an event by the Contract Board — a feast, a
@@ -526,9 +526,10 @@ export function sanitizeContracts5(raw: any) {
   for (const l of C.gatherLog ?? []) if (l.sponsor !== undefined && typeof l.sponsor !== 'string') delete l.sponsor;
   // Contracts 6.0: sponsoring
   if (C.sponsorAt !== undefined && !Number.isFinite(C.sponsorAt)) delete C.sponsorAt;
+  if (C.guestSponsorAt !== undefined && !Number.isFinite(C.guestSponsorAt)) delete C.guestSponsorAt;
   // a cooldown stamped after the realm's own clock (a damaged save) would block sponsoring for ever: it restarts now
   const clock = Number.isFinite(raw.time) ? raw.time : 0;
-  for (const f of ['sponsorAt', 'agentSponsorAt']) if (Number.isFinite(C[f]) && C[f] > clock) C[f] = clock;
+  for (const f of ['sponsorAt', 'agentSponsorAt', 'guestSponsorAt']) if (Number.isFinite(C[f]) && C[f] > clock) C[f] = clock;
   if (C.sponsored !== undefined && !(Number.isFinite(C.sponsored) && C.sponsored >= 0)) C.sponsored = 0;
   // Contracts 7.0: adventurers sponsor too
   if (C.agentSponsorAt !== undefined && !Number.isFinite(C.agentSponsorAt)) delete C.agentSponsorAt;
@@ -575,6 +576,7 @@ export function sponsorGathering(g: Game, patronId: string): { ok: boolean; msg:
   C.gathering = H;
   const own = contractsOf(mine(g));
   own.sponsorAt = now;
+  if (refOf(g) !== SOLO_REF) C.guestSponsorAt = now; // (the adventurers wait even once this player has left)
   own.sponsored = (own.sponsored ?? 0) + 1;
   C.gatherNextAt = Math.max(C.gatherNextAt ?? 0, H.ends + new RNG((s.seed ^ (id * 7919)) >>> 0).range(...GATHER_GAP));
   announce(g, H);
@@ -661,8 +663,8 @@ export function agentSponsorCandidates(g: Game): AgentState[] {
  */
 export function maybeAgentSponsor(g: Game, dt: number, quiet: boolean): AgentState | null {
   const s = g.s;
-  // (adventurers wait after any player's gathering, and after their own even with no player in the game)
-  if (currentGathering(s) || sponsorWait(s, {}) > 0 || someMine(g, (w) => sponsorWait(s, w) > 0)) return null;
+  // (adventurers wait after any player's gathering, in the game or not, and after their own: all on the realm's record)
+  if (currentGathering(s) || sponsorWait(s) > 0 || s.time < (s.contracts.guestSponsorAt ?? -Infinity) + SPONSOR_COOLDOWN) return null;
   if (!srng(g).chance(Math.min(1, dt / AGENT_SPONSOR_MEAN))) return null;
   const pool = agentSponsorCandidates(g);
   if (!pool.length) return null;

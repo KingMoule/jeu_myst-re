@@ -14,7 +14,7 @@ import { charOf, type Actor } from '../src/game/actor';
 import { PATRONS, WEEK, contractsOf, grandOf, isFor, makeGrand, playerReward, tickContracts, type ContractsState } from '../src/game/contracts';
 import { Game } from '../src/game/game';
 import {
-  GATHER_ATTEND_REP, GATHER_HONOUR_REP, GATHER_KINDS, GATHER_LEN, GATHER_PLAYER_CAP, GATHER_REP_CAP, SPONSOR_FEE, SPONSOR_GUEST_REP, SPONSOR_REP,
+  GATHER_ATTEND_REP, GATHER_HONOUR_REP, GATHER_KINDS, GATHER_LEN, GATHER_PLAYER_CAP, GATHER_REP_CAP, SPONSOR_COOLDOWN, SPONSOR_FEE, SPONSOR_GUEST_REP, SPONSOR_REP,
   maybeAgentSponsor, playerGive, sponsorGathering, tickGatherings, type Gathering,
 } from '../src/game/gatherings';
 import { ledgerTotals } from '../src/game/history';
@@ -301,9 +301,9 @@ describe('QA S3.4b: the board, players coming and going', () => {
     expect(op(g, b, 'playerFill', nb.id)).toBe('ok');
   });
 
-  // §3: "After a player's gathering that player and the adventurers wait 4 h". `maybeAgentSponsor` asks only the players
-  // in the game (`someMine`), and `sponsorAt` is on the player's own record: when the sponsor leaves, the wait goes too.
-  it.fails("DEFECT: the adventurers' wait after a player's gathering holds when its sponsor has left the game", () => {
+  // §3: "After a player's gathering that player and the adventurers wait 4 h". The player's wait is on their own record;
+  // S3.4c: the adventurers' is on the realm's too (`guestSponsorAt`), so it holds when the sponsor leaves.
+  it("the adventurers' wait after a player's gathering holds when its sponsor has left the game, and over a realm save; then it ends", () => {
     const g = fresh();
     const b = second(g);
     const G = sponsor(g, b, 'ressa');
@@ -314,6 +314,10 @@ describe('QA S3.4b: the board, players coming and going', () => {
     expect(inRealm(g, () => maybeAgentSponsor(g, 1e9, true))).toBeNull(); // (b is here: they wait)
     leave(g, b);
     expect(inRealm(g, () => maybeAgentSponsor(g, 1e9, true))).toBeNull();
+    const at = g.s.contracts.guestSponsorAt!;
+    expect(load(g).s.contracts.guestSponsorAt).toBe(at);
+    g.s.time = at + SPONSOR_COOLDOWN;
+    expect(inRealm(g, () => maybeAgentSponsor(g, 1e9, true))).toBe(w);
   });
 });
 

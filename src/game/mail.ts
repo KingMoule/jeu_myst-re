@@ -3,7 +3,7 @@
 // what came for a player who is not in the game (`MarketState.away`, by ref), handed over in the same turn they join.
 // Solo the player is always in the game: their mailbox is `g.s.market.mailbox` as ever, `away` never exists. DOM-free.
 import { BASE, MAT, type Item } from '../data/items';
-import { actorOf, mine } from './actor';
+import { actorOf, charOf, mine } from './actor';
 import { PATRON_BY_ID, playerRep } from './contracts';
 import type { Game, Ref } from './game';
 import { addItem } from './inventory';
@@ -13,6 +13,11 @@ import type { AwayMail, Listing, Mailbox } from './state';
 
 /** Pieces of gear kept for one absent player; past it a piece comes as its vendor price. Goods and gold never pile up. */
 export const AWAY_GEAR = 200;
+/** Lines kept for one absent player (the oldest go first). */
+export const AWAY_NOTES = 12;
+/** The counters that can go up for an absent player. */
+export type AwayStat = keyof NonNullable<AwayMail['stats']>;
+const AWAY_STATS: readonly AwayStat[] = ['caravans', 'sponsored', 'sponsorGold'];
 
 export const newMailbox = (): Mailbox => ({ gold: 0, mats: {}, items: [] });
 
@@ -34,6 +39,8 @@ function sound(v: unknown): AwayMail {
   if (!Array.isArray(m.items)) m.items = [];
   m.sales = count(m.sales);
   if (m.rep !== undefined && !record(m.rep)) delete m.rep;
+  if (m.notes !== undefined && !Array.isArray(m.notes)) delete m.notes;
+  if (m.stats !== undefined && !record(m.stats)) delete m.stats;
   return m;
 }
 
@@ -75,6 +82,22 @@ export function awayRep(g: Game, ref: Ref, patronId: string, pts: number) {
   rep[patronId] = count(rep[patronId]) + pts;
 }
 
+/** A system line for player `ref`: now, or (not in the game) as they join. Word it so that it is true when they read it. */
+export function tellFor(g: Game, ref: Ref, text: string, color?: string) {
+  const pa = actorOf(g, ref);
+  if (pa) return g.withActor(pa, () => g.system(text, color));
+  const notes = (awayOf(g, ref).notes ??= []);
+  notes.push(text);
+  if (notes.length > AWAY_NOTES) notes.shift();
+}
+
+/** Player `ref`'s counter goes up by `n` (kept to a tenth): now, or (not in the game) as they join. */
+export function countFor(g: Game, ref: Ref, key: AwayStat, n: number) {
+  const pa = actorOf(g, ref);
+  const o: AwayMail['stats'] & {} = pa ? charOf(g, pa).stats : (awayOf(g, ref).stats ??= {});
+  o[key] = Math.round(((o[key] ?? 0) + n) * 10) / 10;
+}
+
 /**
  * The acting player has just joined (`Game.addActor`): what the realm held for them goes to their purse and bags (their
  * mailbox when full), with one toast. The gold counts as earned now, each sale as one of theirs. Damaged entries (a hand
@@ -113,9 +136,14 @@ export function collectAway(g: Game) {
     g.system(`A gathering ended while you were away. ${P.name.charAt(0).toUpperCase() + P.name.slice(1)} did not forget your part in it (+${q} standing).`, '#e8c87a');
     playerRep(g, P.name, q);
   }
+  for (const k of AWAY_STATS) if (count(m.stats?.[k])) countFor(g, ref, k, m.stats![k]!);
+  const notes = (m.notes ?? []).filter((t) => typeof t === 'string');
+  for (const t of notes) g.system(t, '#e8b86a');
   if (!gold && !goods.length) return;
   const got = [...(gold ? [`+${Math.round(gold)}g`] : []), ...goods.slice(0, 3), ...(goods.length > 3 ? [`${goods.length - 3} more`] : [])];
-  g.toast(`Your ${!goods.length ? 'sell orders' : gold ? 'orders' : 'buy orders'} filled while you were away: ${got.join(', ')}`, '#ffd700');
+  // (with a line of its own above, not all of it came from the order book)
+  const what = notes.length ? 'Waiting for you' : `Your ${!goods.length ? 'sell orders' : gold ? 'orders' : 'buy orders'} filled while you were away`;
+  g.toast(`${what}: ${got.join(', ')}`, '#ffd700');
 }
 
 /**

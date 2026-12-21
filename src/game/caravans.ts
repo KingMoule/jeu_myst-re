@@ -1,7 +1,7 @@
 import type { GameWorld } from './worldlike';
 import { RNG } from '../core/rng';
 import { dist } from '../core/util';
-import { AMBUSH_COLOR, AXLE_COLOR, CARAVAN_COLOR, CARAVAN_LINES, CARAVAN_NAME, CARAVAN_ROUTE, plural } from '../data/caravans';
+import { AMBUSH_COLOR, AXLE_COLOR, CARAVAN_COLOR, CARAVAN_LINES, CARAVAN_NAME, CARAVAN_ROUTE, CARAVAN_SAID, plural } from '../data/caravans';
 import { BASES, MAT, type Item, type Rarity } from '../data/items';
 import { ZONES, monsterStats, type MonsterDef } from '../data/monsters';
 import { OUTPOST_ID, OUTPOST_NAME, OUTPOST_SHORT, SCORCH_ID, SCORCH_NAME, SCORCH_SHORT } from '../data/outpost';
@@ -11,8 +11,9 @@ import { makeItem, rollRarity, tierForIlvl } from './loot';
 import { free } from './hunters';
 import { outpostFound, outpostFoundByAny, outpostRoute, roadRoute } from './outpost';
 import { postAftermath } from './aftermath';
-import { isPlayerRef, refOf } from './actor';
-import type { Game, Monster } from './game';
+import { SOLO_REF, actorOf, charOf, isPlayerRef, refOf, type Actor } from './actor';
+import { countFor, mailboxOf, tellFor } from './mail';
+import type { Game, Monster, Ref } from './game';
 import type { AgentState } from './state';
 // TODO(R1.4/R1.10): the road net and routes read solo World arrays (tiles, zone, reach); caravans move to the route graph
 import { MAP_W, T, type World, soloMap } from './world';
@@ -89,6 +90,8 @@ export const TELE_TIME = 3.5;
 export const TURN_AT = 0.3;
 /** The player's share of a trip below which a safe arrival pays them nothing. */
 export const MIN_SHARE = 0.15;
+/** How near the wagon (tiles) a player is told: the brush or the axle, a pack on it, it turning back, its crates (and that they spill). */
+export const HEAR = { brush: 20, raiders: 14, turn: 16, crates: 16 };
 /** Caravans 4: owner ref of the Scorchwell factor's consigned goods on the town book (Game.credit/giveMat route it). */
 export const SCORCH_CV_REF = 'scorchcv';
 /** Caravans 4: odds of a Cracked Axle on a Scorchwell run, where on the way out, how long the mend takes (s), when the
@@ -151,10 +154,10 @@ export interface Caravan {
   turned: boolean;
   /** The ambush the brush is telegraphing, if any (the wagon halts meanwhile). */
   tele: Telegraph | null;
-  /** Seconds on the road, the player's seconds beside it, and damage dealt to its fallen raiders (the player's, all). */
+  /** Seconds on the road, each player's seconds beside it, and damage dealt to its fallen raiders (each player's, by ref; all). */
   rolled: number;
-  pNear: number;
-  pDmg: number;
+  pNear: Record<Ref, number>;
+  pDmg: Record<Ref, number>;
   raidDmg: number;
   /** Caravans 3: a trip the player called and paid for, carrying the cargo they chose (null on the realm's own trips). */
   sponsor?: Sponsorship | null;
@@ -171,6 +174,8 @@ export interface Sponsorship {
   cost: number;
   /** The price it goes up at on the factor's book. */
   price: number;
+  /** S3.4c: who paid for it, by ref (missing: the solo player). */
+  by?: Ref;
 }
 
 interface CaravanRuntime {
@@ -459,8 +464,8 @@ export function startCaravan(g: Game, slot: number, sponsor: Sponsorship | null 
     turned: false,
     tele: null,
     rolled: 0,
-    pNear: 0,
-    pDmg: 0,
+    pNear: {},
+    pDmg: {},
     raidDmg: 0,
     sponsor,
     axle: dest === 'scorchwell' && r.chance(AXLE_CHANCE) ? { at: ambushIndex(g, route, AXLE_AT), until: 0, wave: 0 } : null,
@@ -597,29 +602,54 @@ export function caravanCall(g: Game, a: AgentState): boolean {
   return true;
 }
 
-/** Bank a fallen (or leftover) raider's damage taken: the player's and everyone's (playerShare). */
-// S3.1b R6: `pDmg` is one pool on the saved caravan with no Game in scope: players' shares per ref are S3.4's
+/** Bank a fallen (or leftover) raider's damage taken: each player's and everyone's (playerShare). */
 function bank(cv: Caravan, m: Monster) {
   for (const [k, v] of m.contrib) {
     cv.raidDmg += v;
-    if (k === 'player') cv.pDmg += v;
+    if (isPlayerRef(k)) cv.pDmg[k] = (cv.pDmg[k] ?? 0) + v;
   }
 }
 
 /**
- * The player's share of a trip, 0..1: the part of its time on the road they walked beside it, plus their part of the
- * damage dealt to its raiders (those still up included).
+ * The share player `ref` has in a trip, 0..1: the part of its time on the road they walked beside it, plus their part of
+ * the damage dealt to its raiders (those still up included). Each player's is their own: shares are never split.
  */
-export function playerShare(cv: Caravan): number {
-  let pd = cv.pDmg;
+export function playerShare(cv: Caravan, ref: Ref = SOLO_REF): number {
+  let pd = cv.pDmg[ref] ?? 0;
   let all = cv.raidDmg;
   for (const m of cv.raiders)
     for (const [k, v] of m.contrib) {
       all += v;
-      if (k === 'player') pd += v;
+      if (k === ref) pd += v;
     }
-  const near = cv.rolled > 0 ? cv.pNear / cv.rolled : 0;
+  const near = cv.rolled > 0 ? (cv.pNear[ref] ?? 0) / cv.rolled : 0;
   return Math.max(0, Math.min(1, near + (all > 0 ? pd / all : 0)));
+}
+
+/** Every player with a part in the trip, by ref: those in the game in join order, then those who left meanwhile. */
+export function shareRefs(g: Game, cv: Caravan): Ref[] {
+  const out = g.roster.map((a) => a.ref);
+  const add = (r: Ref) => void (isPlayerRef(r) && !out.includes(r) && out.push(r));
+  Object.keys(cv.pNear).forEach(add);
+  Object.keys(cv.pDmg).forEach(add);
+  for (const m of cv.raiders) for (const r of m.contrib.keys()) add(r);
+  return out;
+}
+
+/** Is player `a` on guard: above ground, on their feet, within ESCORT_RANGE of the wagon? */
+function onGuard(g: Game, a: Actor, cv: Caravan): boolean {
+  const p = charOf(g, a);
+  return !a.rt.delve && p.hp > 0 && dist(p.x, p.y, cv.x, cv.y) <= ESCORT_RANGE;
+}
+
+/** The players above ground less than `r` tiles from the wagon, in join order. */
+function playersNear(g: Game, cv: Caravan, r: number): Actor[] {
+  return g.roster.filter((a) => !a.rt.delve && dist(charOf(g, a).x, charOf(g, a).y, cv.x, cv.y) < r);
+}
+
+/** A toast to each of them. */
+function toastNear(g: Game, cv: Caravan, r: number, text: string, color: string) {
+  for (const a of playersNear(g, cv, r)) g.withActor(a, () => g.toast(text, color));
 }
 
 function liveCaravan(g: Game, rt: CaravanRuntime, cv: Caravan, dt: number) {
@@ -628,8 +658,7 @@ function liveCaravan(g: Game, rt: CaravanRuntime, cv: Caravan, dt: number) {
   if (cv.hp <= 0) return plunder(g, rt, cv);
   if (cv.phase !== 'muster' && dt > 0) {
     cv.rolled += dt;
-    const p = g.p;
-    if (!g.delve && p.hp > 0 && dist(p.x, p.y, cv.x, cv.y) <= ESCORT_RANGE) cv.pNear += dt;
+    for (const a of g.roster) if (onGuard(g, a, cv)) cv.pNear[a.ref] = (cv.pNear[a.ref] ?? 0) + dt;
   }
   // move along the road
   if (cv.phase === 'muster' || cv.phase === 'trade') {
@@ -735,8 +764,7 @@ function telegraph(g: Game, cv: Caravan, at: number) {
   }
   const sp = sps.reduce((a, b) => (dist(a.x, a.y, ax, ay) <= dist(b.x, b.y, ax, ay) ? a : b));
   cv.tele = { from: g.now, at: g.now + TELE_TIME, spots, def: sp.def, level: sp.level + 2, zone: z };
-  const p = g.p;
-  if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 20) g.toast('The oxen balk: something moves in the brush ahead of the caravan!', AMBUSH_COLOR);
+  toastNear(g, cv, HEAR.brush, CARAVAN_SAID.brush, AMBUSH_COLOR);
 }
 
 /** The telegraphed pack rises from the brush and falls on the wagon. */
@@ -966,6 +994,8 @@ function endTrip(g: Game, rt: CaravanRuntime, cv: Caravan) {
 
 /** Guards' pay per head (gold) for a caravan of this level. */
 export const guardPay = (level: number) => monsterStats(level, { hpMul: 1, dmgMul: 1 }).gold * 14;
+/** A player's part of a guard's pay for their share of the trip (live, the master rounds it up or down a tenth). */
+export const sharePay = (pay: number, share: number) => pay * (0.25 + 0.75 * share);
 
 function arrive(g: Game, rt: CaravanRuntime, cv: Caravan) {
   rt.arrived++;
@@ -1198,8 +1228,16 @@ export function caravanDoing(g: Game, a: AgentState): string | null {
 
 // ------------------------------------------------------------------ Caravans 3: sponsorship
 
-/** Owner ref of the sponsored cargo's sell orders on the book (Game.credit / giveMat route it to the player). */
+/** Owner of the solo player's sponsored cargo on the book (Game.credit / giveMat route it to its player: `sponsorOf`). */
 export const SPONSOR_REF = 'sponsor';
+/** Owner of player `ref`'s sponsored cargo on the book: `sponsor` for the solo player (as ever), `sponsor:<ref>` for another. */
+export const sponsorOwner = (ref: Ref): string => (ref === SOLO_REF ? SPONSOR_REF : `${SPONSOR_REF}:${ref}`);
+/** Whose sponsored cargo an owner on the book stands for (a player's ref), or null for any other owner. */
+export function sponsorOf(owner: string): Ref | null {
+  if (owner === SPONSOR_REF) return SOLO_REF;
+  const ref = owner.startsWith('sponsor:') ? owner.slice(SPONSOR_REF.length + 1) : null;
+  return isPlayerRef(ref) ? ref : null;
+}
 /** The sponsor's part of each sale at the factor (the rest is the factor's and the drovers' cut: it leaves the realm). */
 export const SPONSOR_SHARE = 0.8;
 /** Most units a sponsored wagon carries, and how many cargo choices the board offers. */
@@ -1372,20 +1410,26 @@ function sponsorLost(g: Game, cargo: boolean, away: boolean) {
   g.system(`${away ? 'While you were away, your' : 'Your'} caravan was plundered${cargo ? ': its cargo and the fee are lost.' : ". The fee is lost, but your goods were already on the factor's book."}`, AMBUSH_COLOR);
 }
 
-/** Game.credit hook: a buyer paid for the sponsored cargo at the factor; the player gets their share, the cut leaves. */
-export function sponsorSale(g: Game, gold: number) {
+/** Game.credit hook: a buyer paid for player `ref`'s sponsored cargo at the factor; they get their share, the cut leaves. */
+export function sponsorSale(g: Game, ref: Ref, gold: number) {
   if (!(gold > 0) || !Number.isFinite(gold)) return;
-  const mine = gold * SPONSOR_SHARE;
-  g.credit(refOf(g), mine, 'caravan sale');
-  g.ledger('out', 'caravan goods', gold - mine);
-  const k = (g.p.stats.sponsorGold ?? 0) + mine;
-  g.p.stats.sponsorGold = Math.round(k * 10) / 10;
+  const part = gold * SPONSOR_SHARE;
+  g.credit(ref, part, 'caravan sale');
+  g.ledger('out', 'caravan goods', gold - part);
+  countFor(g, ref, 'sponsorGold', part);
 }
 
-/** Game.giveMat hook: unsold sponsored cargo (an expired order) comes back to the player's mailbox. */
-export function sponsorUnsold(g: Game, mat: string, qty: number) {
+/** Game.giveMat hook: player `ref`'s unsold sponsored cargo (an expired order) comes back to their own mailbox. */
+export function sponsorUnsold(g: Game, ref: Ref, mat: string, qty: number) {
   if (!(qty > 0) || !MAT[mat]) return;
-  g.s.market.mailbox.mats[mat] = (g.s.market.mailbox.mats[mat] ?? 0) + qty;
+  const pa = actorOf(g, ref);
+  if (pa) {
+    const mats = g.withActor(pa, () => mailboxOf(g).mats);
+    mats[mat] = (mats[mat] ?? 0) + qty;
+    return;
+  }
+  g.giveMat(ref, mat, qty);
+  tellFor(g, ref, CARAVAN_SAID.unsold(OUTPOST_SHORT, `${qty} ${MAT[mat].name}`));
 }
 
 /** The player's sponsored goods still on the book (units, by material). */

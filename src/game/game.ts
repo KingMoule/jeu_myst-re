@@ -40,7 +40,7 @@ import { makeRegional } from './regionals';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
 import { bountyHit, bountyTick, onBountyDeath, type BountyMark } from './questboard';
 import { factorProceeds, factorReturn } from './factor';
-import { CARAVAN_REF, SCORCH_CV_REF, SPONSOR_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorSale, sponsorUnsold } from './caravans';
+import { CARAVAN_REF, SCORCH_CV_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorOf, sponsorSale, sponsorUnsold } from './caravans';
 import { onRaiderDeath, raidTick } from './raids';
 import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
@@ -835,9 +835,9 @@ export class Game {
     else if (owner === CARAVAN_REF) {
       // the caravan's goods sold off the order book: the money goes home with the factor (caravans.ts)
       caravanSale(this, gold);
-    } else if (owner === SPONSOR_REF) {
-      // Caravans 3: the player's sponsored cargo sold at the factor (their share; the cut leaves)
-      sponsorSale(this, gold);
+    } else if (sponsorOf(owner)) {
+      // Caravans 3: a player's sponsored cargo sold at the factor (their share; the cut leaves)
+      sponsorSale(this, sponsorOf(owner)!, gold);
     } else if (owner === SCORCH_CV_REF) {
       // Caravans 4: Scorchwell's consigned Reach goods sold on the town book: the gold rides back to the factor's purse
       factorProceeds(this, gold);
@@ -855,7 +855,7 @@ export class Game {
         this.emit('inv');
       });
     else if (isPlayerRef(owner)) awayMat(this, owner, mat, qty);
-    else if (owner === SPONSOR_REF) sponsorUnsold(this, mat, qty);
+    else if (sponsorOf(owner)) sponsorUnsold(this, sponsorOf(owner)!, mat, qty);
     else if (owner === SCORCH_CV_REF) factorReturn(this, mat, qty);
     else {
       const a = this.sim.byId(owner);
@@ -1030,7 +1030,7 @@ export class Game {
     // S3.2: any player in the game, by their character (solo: the player)
     const pa = this.byRef.get(ref);
     if (pa) return charOf(this, pa);
-    if (ref === CARAVAN_REF) return this.delve && this.world === this.delve.floor.world ? null : caravanPos(this);
+    if (ref === CARAVAN_REF) return this.roster.some((a) => a.rt.delve?.floor.world === this.world) ? null : caravanPos(this);
     if (this.delve?.allies?.length && this.world === this.delve.floor.world) return allyPos(this, ref);
     const a = this.sim.byId(ref);
     return a && a.online && a.hp > 0 ? a : null;
