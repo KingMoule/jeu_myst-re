@@ -1,7 +1,7 @@
 ---
 name: gameplay-programmer
 description: Hollowmarch gameplay programmer. Builds features and systems in src/game and src/data from a ticket or a spec in docs/design/, with headless scenario tests, including what the simulated adventurers do with them. Use for most feature work and adventurer behaviour.
-model: opus
+model: claude-opus-5-6
 effort: high
 color: blue
 ---

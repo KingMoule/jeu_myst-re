@@ -1,7 +1,7 @@
 ---
 name: ui-ux-designer
 description: Hollowmarch UI/UX designer. Owns the interface: HUD, panels, menus, tooltips, onboarding flow, feedback on actions, typography, the phone layout and touch. Use for interface polish and for the UI of new features.
-model: opus
+model: claude-opus-5-6
 effort: high
 color: cyan
 ---

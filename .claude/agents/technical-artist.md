@@ -1,7 +1,7 @@
 ---
 name: technical-artist
 description: Hollowmarch technical artist. Owns the look and feel: 3D view, voxel models, sprites, terrain, water, lighting and day/night, effects, animation, camera, sound. Use for graphics polish and any visual work (sound belongs to sound-designer).
-model: opus
+model: claude-opus-5-6
 effort: high
 color: pink
 ---

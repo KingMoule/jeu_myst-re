@@ -1,7 +1,7 @@
 ---
 name: world-builder
 description: Hollowmarch world and content designer (level design). Builds places, landmarks, secrets, zones, resource nodes, monsters and encounters: world generation, monster data and behaviours. Use for map, monster and new-area work.
-model: opus
+model: claude-opus-5-6
 effort: high
 color: green
 ---

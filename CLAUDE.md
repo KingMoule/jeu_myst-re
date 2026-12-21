@@ -95,8 +95,8 @@ Cloud sessions follow `docs/SESSION_PROTOCOL.md` (concurrency guard, SINGLE/NIGH
 The work is split like a game studio in three tiers (owner decisions, 2026-12-15 and 2026-12-20; `docs/WORKFLOW.md`):
 the lead session is the orchestrator (Fable 5.2); the role subagents in `.claude/agents/` (game designer, gameplay
 programmer, world builder, narrative designer, technical artist, UI/UX designer, sound designer, engine programmer,
-QA tester, live-ops; Opus 5.5, high effort) decide the architecture and judge the result, with a critics panel
-(`critic-*`); swarms of Sonnet/Haiku executors (`builder`, `data-clerk`) build from their plans and others do the
+QA tester, live-ops; Opus 5.6, high effort) decide the architecture and judge the result, with a critics panel
+(`critic-*`); swarms of Sonnet 5.6 / Haiku executors (`builder`, `data-clerk`) build from their plans and others do the
 chores (`test-runner`, `shot-checker`, `scribe`, `release-clerk`, `janitor`, `report-digester`). Roles and pipeline:
 `docs/TEAM.md`; the night's board is `docs/SPRINT.md`, feature specs live in `docs/design/`.
 All of them follow the loop above and must stay spoiler-free toward the owner.

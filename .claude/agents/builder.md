@@ -2,7 +2,7 @@
 name: builder
 description: Executor (swarm). Implements one swarm ticket in code - the bodies of functions, modules and tests whose files, interfaces, behaviour and test scenarios a specialist has already decided in a build plan. Run several in parallel on file-disjoint tickets of the same wave. Makes no design or architecture decision.
 tools: Read, Edit, Write, Grep, Glob, Bash
-model: sonnet
+model: claude-sonnet-5-6
 effort: high
 color: blue
 ---

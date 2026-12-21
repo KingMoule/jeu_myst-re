@@ -15,13 +15,27 @@ across features, sequence the integration work or assign one owner. Never infer 
 | Tier | Who | Model · effort | Does | Never |
 |---|---|---|---|---|
 | 0 Orchestrator | the lead session (local or cloud) | fable · high | plans the session, writes tickets, sizes swarms, verifies, decides what changes, talks to the owner | builds features, reads long logs, does paperwork |
-| 1 Specialists | the ten roles; `critic-editor` | opus · high | PLAN (architecture, build plan, skeleton, swarm tickets) and REVIEW (verdict + fix tickets); QA gate; triage | bulk typing |
-| 1 Panel lenses | `critic-arpg`, `-skiller`, `-sim`, `-newcomer` | opus · high | one player lens each, read-only, 20 lines | decide |
-| 2 Swarm | `builder` (code) · `data-clerk` (rows, text banks, boilerplate) | sonnet · high / haiku | implement one swarm ticket | design |
-| 2 Chores | `release-clerk`, `scribe`, `shot-checker` / `test-runner`, `janitor`, `report-digester` | sonnet · medium / haiku | one mechanical job, facts back | fix, decide |
+| 1 Specialists | the ten roles; `critic-editor` | Opus 5.6 · high | PLAN (architecture, build plan, skeleton, swarm tickets) and REVIEW (verdict + fix tickets); QA gate; triage | bulk typing |
+| 1 Panel lenses | `critic-arpg`, `-skiller`, `-sim`, `-newcomer` | Opus 5.6 · high | one player lens each, read-only, 20 lines | decide |
+| 2 Swarm | `builder` (code) · `data-clerk` (rows, text banks, boilerplate) | Sonnet 5.6 · high / haiku | implement one swarm ticket | design |
+| 2 Chores | `release-clerk`, `scribe`, `shot-checker` / `test-runner`, `janitor`, `report-digester` | Sonnet 5.6 · medium / haiku | one mechanical job, facts back | fix, decide |
 
-All critics are opus · high (owner decision, 2026-12-20: evaluation and decisions belong to the high tier). The editor
+All critics are Opus 5.6 · high (owner decision, 2026-12-20: evaluation and decisions belong to the high tier). The editor
 sits on every panel and holds the originality and scope veto; the four lenses add one player view each.
+
+### Model versions (owner decision, 2026-12-21)
+"Opus" in this workflow means **Opus 5.6** (`claude-opus-5-6`) and "Sonnet" means **Sonnet 5.6**
+(`claude-sonnet-5-6`), for every specialist, critic and swarm or chore executor. The version is pinned in each
+agent's frontmatter (`model:` in `.claude/agents/<name>.md`), so:
+- Call a named agent with `subagent_type` only. **Do not pass `model` on the Agent call**: a per-call model is an
+  alias (`opus`, `sonnet`), it wins over the frontmatter and replaces the pinned version with whatever the alias
+  means in that environment.
+- An ad-hoc agent (`general-purpose`, `claude`, the fallback of SESSION_PROTOCOL step 3) takes the alias of its tier:
+  `model: opus` or `model: sonnet`. Both resolved to 5.6 when checked on 2026-12-21, but aliases move over time: if
+  a session has a reason to doubt, ask a one-line agent which model it runs on before sending it real work.
+- Haiku executors and the Fable orchestrator keep their aliases.
+- A new model generation is an owner decision: change the IDs in `.claude/agents/*.md` and in this section in one
+  PR (`grep -rn "claude-opus-\|claude-sonnet-" .claude/agents`), then check one role and one executor answer.
 
 ## Routing
 | Task | Agent |

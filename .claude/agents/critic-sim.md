@@ -2,7 +2,7 @@
 name: critic-sim
 description: Hollowmarch critic, living-world lens: simulated adventurers, social life, economy and market, a world that changes. Use on the critics panel for any feature touching the simulated players, the economy, trade or world events.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: claude-opus-5-6
 effort: high
 color: yellow
 ---

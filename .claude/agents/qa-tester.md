@@ -1,7 +1,7 @@
 ---
 name: qa-tester
 description: Hollowmarch QA tester and reviewer, the last gate before players. Reviews a finished branch (correctness, saves, determinism, both views, phone, performance) and returns PASS or FAIL with concrete defects; also hunts bugs with headless scenario tests. Use on every branch before it merges, and for bug hunts.
-model: opus
+model: claude-opus-5-6
 effort: high
 color: red
 ---

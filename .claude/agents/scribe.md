@@ -2,7 +2,7 @@
 name: scribe
 description: Executor. Writes the release paperwork on a branch from the notes it is given - the docs/DEVLOG.md entry, docs/ROADMAP.md check-offs and new lines, docs/SPRINT.md and docs/CRITICS.md lines, and the vNEXT teaser in src/data/news.ts. Use after a builder reports and before the release-clerk. Brief = worktree, the builder report or notes, the news line(s) or "no news".
 tools: Read, Edit, Grep, Glob, Bash
-model: sonnet
+model: claude-sonnet-5-6
 effort: medium
 color: cyan
 ---

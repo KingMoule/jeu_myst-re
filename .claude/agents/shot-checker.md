@@ -2,7 +2,7 @@
 name: shot-checker
 description: Executor. Takes headless screenshots with npm run shot (views and --eval staging given in the brief), reads the PNGs and answers an objective checklist - page errors, blank or broken views, overlap, clipped text, 3D vs classic 2D vs phone. Use for visual verification of a branch; it does not judge taste.
 tools: Bash, Read, Grep, Glob
-model: sonnet
+model: claude-sonnet-5-6
 effort: medium
 color: cyan
 omitClaudeMd: true
