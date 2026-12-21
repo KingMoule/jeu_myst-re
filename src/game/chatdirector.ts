@@ -17,6 +17,8 @@
  *  - purchases (chat9): a buyer speaks about what they really just bought (a fill on the post, a bargain, a gear
  *    listing); one per area per `BUY_GAP` s, each buyer at most once per `BUY_AGENT_GAP` s. These draw from the host's
  *    `side` rng and only READ the shared budgets, so they never move the sim's rng or what adventurers do.
+ *  - the player's quests (Q11): one line when a quest is taken or claimed, per area per `QUEST_GAP` s; like the purchases,
+ *    they draw from `side` and only READ the shared budgets.
  * Dropped lines are counted (`dropped`). Runtime only: nothing here is saved. DOM-free.
  */
 import { BUY_TALK, DEED_TALK, NEED_GATHER_TALK, PARTY_DEEDS, PLAYER_TALK, THREADS, type AnswerTone, type BuyCause, type DeedCause, type PartyDeedCause, type PlayerCause, type PlayerTone, type ThreadCause } from '../data/chatbank';
@@ -54,6 +56,9 @@ export const BUY_AGENT_GAP = 240;
 export const NEED_GATHER_GAP = 45;
 /** chat9: a fill at or below this share of the buyer's belief is a bargain. */
 export const BUY_BARGAIN = 0.8;
+
+/** Quests Q11: silence an area needs between two remarks on the player's quests. */
+export const QUEST_GAP = 60;
 
 /** Quests Q7: realm-wide silence between two bounty-claim lines. */
 export const CLAIM_GAP = 60;
@@ -122,6 +127,9 @@ export class ChatDirector {
   private gatherNeedOf = new Map<string, number>();
   private areaGather = new Map<number, number>();
   gatherLines = 0;
+  /** Quests Q11: remarks on the player's quests, by area, and how many were said (diag). */
+  private areaQuest = new Map<number, number>();
+  questLines = 0;
 
   constructor(private h: ChatHost) {}
 
@@ -363,6 +371,27 @@ export class ChatDirector {
     this.h.queue(a.name, text, r.range(1, 3));
     this.said++;
     this.gatherLines++;
+    return true;
+  }
+
+  /**
+   * Quests Q11: the player, at (`x`, `y`), really just took or claimed a quest; one of `pool` remarks on it in the words
+   * `line` picks. Built like `bought`: the shared budgets (the speaker's last line, their area's) are only READ, the gap
+   * is its own (`QUEST_GAP` per area of the player's), and every draw is the host's `side` rng.
+   */
+  questSaid(x: number, y: number, pool: readonly AgentState[], line: (a: AgentState, r: ChatRng) => string): boolean {
+    const now = this.h.now;
+    if (this.h.quiet) return false;
+    const free = pool.filter((a) => a.online && now - a.lastChat >= PLAYER_QUIET && now - (this.areaLast.get(areaKey(a.x, a.y)) ?? -1e9) >= AREA_GAP[Prio.Need]);
+    if (!free.length) return false;
+    const k = areaKey(x, y);
+    if (now - (this.areaQuest.get(k) ?? -1e9) < QUEST_GAP) return this.drop();
+    const r: ChatRng = this.h.side ?? this.h;
+    this.areaQuest.set(k, now);
+    const a = r.pick(free);
+    this.h.queue(a.name, line(a, r), r.range(1.5, 4));
+    this.said++;
+    this.questLines++;
     return true;
   }
 }

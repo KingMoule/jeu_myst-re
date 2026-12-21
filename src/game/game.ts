@@ -27,6 +27,7 @@ import { roadMul } from './works';
 import { History } from './history';
 import { GOALS } from './goals';
 import { onAct, tickQuests } from './quests';
+import { hookQuestTalk } from './questtalk';
 import { noticesTick } from './notices';
 import type { ActKind } from '../data/quests';
 import { allyGoldCut, allyKilled, allyPos, hurtAlly } from './delveallies';
@@ -580,6 +581,7 @@ export class Game {
     };
     this.sim = new Sim(this, seed);
     this.history = new History(this);
+    hookQuestTalk(this);
   }
 
   // ---------- events ----------
