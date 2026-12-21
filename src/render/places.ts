@@ -707,7 +707,7 @@ export function placeBadge(g: Game, site: PlaceSite): [string, string, string] {
     }
     case 'lantern': {
       const stage = placeStage(g, site.id);
-      if (stage >= LANTERN_STAGES) return usedToday(g, site.id) ? [def.name, `${def.spent}${back()}`, spent] : [def.name, "Click to trim the wick for Lampwright's Path", '#cfc6b0'];
+      if (stage >= LANTERN_STAGES) return usedToday(g, site.id) ? [def.name, `${def.spent}${back()}`, spent] : [def.name, "It burns Mirewort. Click to trim the wick for Lampwright's Path", '#cfc6b0'];
       if (usedToday(g, site.id)) return [def.name, `The wick is still drinking${back()}`, spent];
       if (stage === 0) return [def.name, def.hint, '#cfc6b0'];
       if (stage === 1) return [def.name, `1/${LANTERN_STAGES} · its well wants ${LANTERN_OIL.qty} ${MAT[LANTERN_OIL.id].name} (you have ${countMat(g.p.inv, LANTERN_OIL.id)})`, '#cfc6b0'];

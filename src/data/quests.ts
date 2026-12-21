@@ -245,6 +245,7 @@ export const QUEST_WELCOME = 'The guided goals carry on in the goal bar. Quests 
  *   q_palisade        C1  chain (Mirefen, Sallowmere Stockade)
  * Chapter 2 (Q9): q_threefold R3, q_ring_company R4, q_sleepers_count R5, q_masons_debt C5, q_kiln_letters C2,
  * q_borrowed_beat C3. The rites and the riddle templates are data/questrites.ts.
+ * Chapter 3 (Q11): q_smoke_first (chain), q_twice_lost (riddle).
  * The fairness lint is tests/questtext.test.ts: read its rules before you write a clue.
  */
 export const QUESTS: QuestDef[] = [
@@ -682,6 +683,119 @@ export const QUESTS: QuestDef[] = [
     ],
     reward: { gold: 1100, xp: [{ skill: 'alchemy', n: 1500 }], chest: { chase: 'u_pale_sliver', odds: 0.1 }, keepsake: 'ks_cordial_vial', title: 'Kindly Hand' },
     journal: 'A heart was lent, a stair was walked, and the harp played something gentle at first light. Somewhere in town, a friend is back on their feet and does not know whom to thank.',
+  },
+  // ---- Chapter 3 (Q11; docs/design/quests3.md, words in quests3a-text.md) ----
+  {
+    id: 'q_smoke_first',
+    kind: 'chain',
+    title: 'Smoke First',
+    giver: { place: 'gw_beetree' },
+    found: 'Found at the Bee Tree',
+    zones: [0, 1],
+    band: [10, 18],
+    needs: { goals: ['snare', 'tan'] },
+    sites: ['gw_beetree', 'hearth', 'tannery'],
+    gloss: [
+      'Warren: a burrow out in the wilds where you set a snare. Raiders dig one up now and then.',
+      'Road camp: a fire by the road where adventurers spend the night. Click the fire to trade.',
+      'Reward chest: a chest with one piece of gear, rolled for your level.',
+    ],
+    clue: 'A honey-hunter cut SMOKE FIRST into this bark, and he knew why. Raiders had his snares, and old wax has cracked his pouch. Bait a line as he did, cure a hide, stitch something to wear, trade for news at a road fire, then bring his tree a patch.',
+    steps: [
+      {
+        text: 'Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post.',
+        sys: 'hearth',
+        goal: { any: [{ act: 'craft', id: 'bait_rootmash', n: 2 }, { act: 'buy', id: 'bait_rootmash', n: 2, extra: 'book' }] },
+        mark: { station: 'hearth' },
+      },
+      {
+        text: 'Snare 8 Thistlehog Quills, snare or buy a Silverspine Quill, or drive raiders off a warren.',
+        sys: 'trapping',
+        goal: {
+          any: [
+            { act: 'gather', id: 'trap_quill', n: 8 },
+            { act: 'raid', n: 1 },
+            { act: 'gather', id: 'trap_silverquill', n: 1 },
+            { act: 'buy', id: 'trap_silverquill', n: 1, extra: 'book' },
+          ],
+        },
+        mark: 'none',
+      },
+      { text: 'Cure 4 Barktan Leather at the Tannery.', sys: 'tannery', goal: { act: 'craft', id: 'leather_barktan', n: 4 }, mark: { station: 'tannery' } },
+      {
+        text: 'Stitch a leather hood or gloves at the Tannery. Keep one Barktan Leather for the tree.',
+        sys: 'tannery',
+        goal: { any: [{ act: 'craft', id: 'lth_hood', n: 1 }, { act: 'craft', id: 'lth_gloves', n: 1 }] },
+        mark: { station: 'tannery' },
+      },
+      {
+        text: 'After dusk, buy from or sell to a camper at the fire of a lit road camp.',
+        sys: 'party',
+        goal: { any: [{ act: 'sell', n: 1, extra: 'barter' }, { act: 'buy', n: 1, extra: 'barter' }] },
+        mark: 'none',
+      },
+      {
+        text: 'Bring a Barktan Leather to the Bee Tree. Smoke first: carry 3 Pine Logs, or be stung.',
+        sys: 'place',
+        goal: { act: 'use', id: 'gw_beetree', n: 1 },
+        where: { site: 'gw_beetree', r: 4 },
+        holding: [{ id: 'leather_barktan', qty: 1 }],
+        take: true,
+        miss: {
+          items: 'The old pouch still gapes at the seam. It wants a patch: one piece of Barktan Leather.',
+        },
+        mark: { spot: 'gw_beetree' },
+      },
+    ],
+    reward: { gold: 180, xp: [{ skill: 'trapping', n: 300 }, { skill: 'leatherwork', n: 300 }], chest: { chase: 'u_old_wren', odds: 0.03 }, title: 'Smokehand' },
+    journal: 'Mash for the line, bark for the hide, a trade by a road fire, and a patch on an old pouch. ASK ME HOW I KNOW, he cut under the rest. You could answer for him now.',
+  },
+  {
+    id: 'q_twice_lost',
+    kind: 'riddle',
+    title: 'The Half-Cut Notch',
+    giver: { place: 'mf_lantern' },
+    found: 'Found at the Stilt Lantern',
+    zones: [2],
+    band: [18, 28],
+    needs: { goals: ['ferryman', 'lantern'] },
+    sites: ['mf_lantern', 'mf_skiff', 'mf_shrine'],
+    gloss: ['Reward chest: a chest with one piece of gear, rolled for your level.'],
+    clue: 'Scratched under the lamp, in a cramped hand: "The last notch is the ferryman\'s, and only half cut. When the day is new, bring his boat two leaves of what this lamp drinks, and a bite that keeps for ever. Then somebody can finish it."',
+    nudges: [
+      'The ferryman drew his boat up on the bank and never came back for it. The lamp burns a bitter marsh leaf, and the bite is smoked meat. The dial on your screen has a name for the hour after Night.',
+      '2 Mirewort and a Fenland Jerky, to the Ferryman\'s Skiff at Dawn. What you cannot gather or smoke, the Trading Post sells.',
+    ],
+    facts: [
+      { kind: 'place', v: "The Ferryman's Skiff", via: 'his boat' },
+      { kind: 'item', v: 'Mirewort', via: 'what this lamp drinks' },
+      { kind: 'item', v: 'Fenland Jerky', via: 'a bite that keeps for ever' },
+      { kind: 'part', v: 'Dawn', via: 'When the day is new' },
+    ],
+    steps: [
+      {
+        text: 'Answer the scratches under the lamp.',
+        sys: 'place',
+        goal: { act: 'use', id: 'mf_skiff', n: 1 },
+        when: { part: ['Dawn'] },
+        where: { site: 'mf_skiff', r: 4 },
+        guess: true,
+        holding: [
+          { id: 'herb_mirewort', qty: 2 },
+          { id: 'food_fenjerky', qty: 1 },
+        ],
+        take: true,
+        miss: {
+          time: 'The boat lies heavy in the mud and nothing stirs. It is waiting for a new day.',
+          items: 'The boat rocks once and lies still. The scratches ask for two leaves and a bite that keeps.',
+          some: 'The boat leans toward the water, then settles. Something is still missing, or there is too little of it.',
+          place: 'Nothing here answers. The last notch is the ferryman\'s, and the scratches ask for his boat.',
+        },
+        mark: 'zone',
+      },
+    ],
+    reward: { gold: 280, chest: { slots: ['feet'], chase: 'u_hearthstride', odds: 0.05 }, title: "Ferryman's Friend" },
+    journal: 'Two leaves and a bite, laid on bare boards as the day came up. Out in the fen the old bell rang twice, as it does for the lost, and Hesk\'s last notch is cut clean through.',
   },
 ];
 

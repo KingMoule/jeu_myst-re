@@ -190,7 +190,14 @@ describe('First hours 5: the Stilt Lantern', () => {
     expect((g.p.tonics ?? []).some((t) => t.id === LANTERN_BOON)).toBe(true);
     expect(usePlace(g, s)).toBe('done');
     g.s.time += RUIN_DAY;
+    // Q11 H12: lit, it names what it burns, on the hover in both states and (a phone has no hover) in a second click's toast
+    expect(placeBadge(g, s)[1]).toBe("It burns Mirewort. Click to trim the wick for Lampwright's Path");
     expect(usePlace(g, s)).toBe('tend');
+    expect(placeBadge(g, s)[1]).toMatch(/^It burns Mirewort, low and steady\. Trim it again tomorrow · back in \d+h$/);
+    const told: string[] = [];
+    g.on('toast', (t: string) => told.push(t));
+    expect(usePlace(g, s)).toBe('done');
+    expect(told[0]).toMatch(/^The lantern burns its Mirewort low and steady\. Trim it again in \d+h\.$/);
     expect(lanternView(g, s).length).toBeGreaterThan(0);
     expect(BOONS[LANTERN_BOON]).toBeTruthy();
   });
