@@ -4,7 +4,8 @@ import { bestAsk, placeOrder } from './market';
 import { countMat, removeMat } from './inventory';
 import { T } from './world';
 import type { AgentState, GameState } from './state';
-import type { Game } from './game';
+import { SOLO_REF, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
+import type { Game, Ref } from './game';
 import type { Guild } from './guilds';
 
 /**
@@ -12,14 +13,19 @@ import type { Guild } from './guilds';
  * sink, `ledger.matOut.works` at base value), fill its three courses in order, and each finished course turns the work's
  * effect on for everyone, for good. The plaque keeps every adventurer's mark (blocks laid); the player's own count is kept
  * apart (`mine`) so a namesake never mixes with it. Deliveries happen at the Mason's Yard.
+ * S3.5a: the works, their courses and the plaque are the realm's; what a player laid is theirs (`myBlocks`), and a player other
+ * than the solo one also has a row on the plaque, by ref, so that their mark stands there while they are away.
  */
+
+/** A row of the plaque: an adventurer's name and blocks; S3.5a: with a ref, a player's (a copy of their own count at their last lay). */
+export type Mark = [name: string, blocks: number, ref?: Ref];
 
 export interface WorksSave {
   /** Blocks laid on each work (clamped to its total). */
   laid: Record<string, number>;
-  /** Adventurers' marks per work: [name, blocks], most first. */
-  marks: Record<string, [string, number][]>;
-  /** The player's own blocks per work. */
+  /** The plaque's marks per work, most first. */
+  marks: Record<string, Mark[]>;
+  /** The solo player's own blocks per work (another player's: in their own world, `myBlocks`). */
   mine: Record<string, number>;
   /** ML5 Benefactors: [realm day, blocks bought for the works that day] (optional: older saves have none). */
   benef?: [number, number];
@@ -43,8 +49,12 @@ export function ensureWorks(s: GameState): WorksSave {
       const m = num(raw.mine?.[def.id], n);
       if (m) w.mine[def.id] = m;
       const rows = Array.isArray(raw.marks?.[def.id]) ? raw.marks[def.id] : [];
-      const ok: [string, number][] = [];
-      for (const r of rows) if (Array.isArray(r) && typeof r[0] === 'string' && r[0] && num(r[1], tot) > 0 && !ok.some((o) => o[0] === r[0])) ok.push([r[0].slice(0, 40), num(r[1], tot)]);
+      const ok: Mark[] = [];
+      for (const r of rows) {
+        if (!Array.isArray(r) || typeof r[0] !== 'string' || !r[0] || !(num(r[1], tot) > 0)) continue;
+        const ref = r[2] !== SOLO_REF && isPlayerRef(r[2]) ? (r[2] as Ref) : undefined;
+        if (!ok.some((o) => o[2] === ref && (ref || o[0] === r[0]))) ok.push(ref ? [r[0].slice(0, 40), num(r[1], tot), ref] : [r[0].slice(0, 40), num(r[1], tot)]);
+      }
       ok.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
       if (ok.length) w.marks[def.id] = ok.slice(0, MARKS_KEPT);
     }
@@ -58,6 +68,42 @@ export function ensureWorks(s: GameState): WorksSave {
 /** The works save, made on first use. */
 function save(s: GameState): WorksSave {
   return s.works ?? ensureWorks(s);
+}
+
+/** S3.5a: the acting player's own blocks per work (solo: the realm's `works.mine`), made on first use. */
+export function myBlocks(g: Game): Record<string, number> {
+  const w = mine(g);
+  return w === g.s ? save(g.s).mine : (w.works ??= { mine: {} }).mine;
+}
+
+/** S3.5a (S3.6 calls it as they join): a player's own saved count in shape: known works, whole blocks, at most a work's total. */
+export function ensureOwnWorks(w: PlayerWorld) {
+  const raw = w.works?.mine as unknown;
+  const own: Record<string, number> = {};
+  if (raw && typeof raw === 'object') for (const def of WORKS) {
+    const n = Math.min(workTotal(def), Math.floor(Number((raw as Record<string, unknown>)[def.id])));
+    if (n > 0) own[def.id] = n;
+  }
+  if (w.works !== undefined) w.works = { mine: own };
+}
+
+/** Most first (by name at a tie), the best MARKS_KEPT. */
+function rank(rows: Mark[]) {
+  rows.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  if (rows.length > MARKS_KEPT) rows.length = MARKS_KEPT;
+}
+
+/** `k` more blocks are the acting player's (at most the work's total); not the solo player: their row on the plaque says so too. */
+function mark(g: Game, def: WorkDef, k: number) {
+  const own = myBlocks(g);
+  const n = (own[def.id] = Math.min(workTotal(def), (own[def.id] ?? 0) + k));
+  const ref = refOf(g);
+  if (ref === SOLO_REF) return;
+  const rows = (save(g.s).marks[def.id] ??= []);
+  const r = rows.find((x) => x[2] === ref);
+  if (r) ((r[0] = g.p.name), (r[1] = n));
+  else rows.push([g.p.name, n, ref]);
+  rank(rows);
 }
 
 export const laidOn = (s: GameState, id: string): number => s.works?.laid[id] ?? 0;
@@ -132,14 +178,13 @@ function lay(g: Game, def: WorkDef, n: number, who: 'player' | string): { laid: 
   const k = Math.max(0, Math.min(n, room));
   if (!k) return { laid: 0, finished: [] };
   w.laid[def.id] = (w.laid[def.id] ?? 0) + k;
-  if (who === 'player') w.mine[def.id] = (w.mine[def.id] ?? 0) + k;
+  if (who === 'player') mark(g, def, k);
   else {
     const rows = (w.marks[def.id] ??= []);
-    const r = rows.find((x) => x[0] === who);
+    const r = rows.find((x) => x[0] === who && !x[2]);
     if (r) r[1] += k;
     else rows.push([who, k]);
-    rows.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-    if (rows.length > MARKS_KEPT) rows.length = MARKS_KEPT;
+    rank(rows);
   }
   const L = (g.s.ledger.matOut ??= {});
   L.works = (L.works ?? 0) + k * (MAT[def.block]?.baseValue ?? 0);
@@ -164,8 +209,7 @@ export const MARK_MAX = 10;
  * (`mine`, at most the work's total); the work itself (`laid`, courses, effect) does not change. Returns `k`.
  */
 function layMark(g: Game, def: WorkDef, k: number): number {
-  const w = save(g.s);
-  w.mine[def.id] = Math.min(workTotal(def), (w.mine[def.id] ?? 0) + k);
+  mark(g, def, k);
   const L = (g.s.ledger.matOut ??= {});
   L.works = (L.works ?? 0) + k * (MAT[def.block]?.baseValue ?? 0);
   g.emit('works', def.id);
@@ -225,19 +269,22 @@ export function agentLay(g: Game, a: AgentState, block: string, k: number, say: 
   return r.laid;
 }
 
-/** The plaque: the top marks of a work, the player's row merged in (`you` set on it). */
-export function plaque(s: GameState, id: string, playerName: string, top = 3): { name: string; n: number; you?: boolean }[] {
-  const rows: { name: string; n: number; you?: boolean }[] = (s.works?.marks[id] ?? []).map(([name, n]) => ({ name, n }));
-  const mine = s.works?.mine[id] ?? 0;
-  if (mine) rows.push({ name: playerName, n: mine, you: true });
+/**
+ * The plaque: the top marks of a work, the player's row merged in (`you` set on it). S3.5a: `own`, `me`: the player who looks
+ * (the solo player by default, and the client's own).
+ */
+export function plaque(s: GameState, id: string, playerName: string, top = 3, own: PlayerWorld = s, me: Ref = SOLO_REF): { name: string; n: number; you?: boolean }[] {
+  const rows: { name: string; n: number; you?: boolean }[] = (s.works?.marks[id] ?? []).filter((r) => r[2] !== me).map(([name, n]) => ({ name, n }));
+  const n = own.works?.mine[id] ?? 0;
+  if (n) rows.push({ name: playerName, n, you: true });
   rows.sort((a, b) => b.n - a.n || (a.you ? -1 : b.you ? 1 : a.name < b.name ? -1 : 1));
   return rows.slice(0, top);
 }
 
 /** The player's share of a work's laid blocks (0-1). */
-export function myShare(s: GameState, id: string): number {
+export function myShare(s: GameState, id: string, own: PlayerWorld = s): number {
   const n = laidOn(s, id);
-  return n ? (s.works?.mine[id] ?? 0) / n : 0;
+  return n ? (own.works?.mine[id] ?? 0) / n : 0;
 }
 
 /**

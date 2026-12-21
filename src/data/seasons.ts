@@ -45,6 +45,14 @@ export interface FestivalDef {
   flourish: { name: string; desc: string };
 }
 
+/**
+ * S3.5a: what a giver is told as a festival whose goal was met closes: in the realm's line while they are alone in the game, on
+ * a line of their own when they are not, and as they join when it closed without them.
+ */
+export const FEST_SAID = {
+  thanked: (keepsake: string, tonic: string) => `You receive a ${keepsake} and two ${tonic}s — weave it into a flourish (Realm, R).`,
+  thankedAway: (fest: string, keepsake: string, tonic: string) => `${fest} met its goal while you were away: the town kept a ${keepsake} and two ${tonic}s for you.`,
+};
 /** Adventurer reactions to festival generosity. Only ever said on a real offering or festival close. */
 export const FEST_LINES = {
   /** Someone saw the player give a lot. {p} = player, {fest}. */

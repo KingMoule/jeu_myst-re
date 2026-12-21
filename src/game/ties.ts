@@ -1,8 +1,8 @@
 import type { RNG } from '../core/rng';
-import { TIE_LINES } from '../data/bonds';
+import { CONTEST_OFF, TIE_LINES } from '../data/bonds';
 import { levelForXp, type SkillId } from '../data/skills';
 import { FRIEND, GRUDGE, adjustBond, affinity } from './bonds';
-import { refOf } from './actor';
+import { mine, refOf } from './actor';
 import { Favors } from './favors';
 import type { Game } from './game';
 import type { Sim } from './sim';
@@ -386,6 +386,18 @@ export class Ties {
     );
     this.say(a, res > 0 ? TIE_LINES.playerWon : res < 0 ? TIE_LINES.playerLost : TIE_LINES.playerDraw, {}, [1, 3], 'whisper');
     g.emit('challenge');
+  }
+
+  /** S3.5a: is this offer or contest over for a player who was not there to see it end (or its rival gone)? */
+  private over = (c: PlayerChallenge) => !this.sim.byId(c.from) || !(this.g.now < (c.start === undefined ? c.expires : c.until ?? 0));
+
+  /** S3.5a: the acting player has just joined (`Game.addActor`): what ended without them is called off, as after a solo absence. */
+  onJoin() {
+    const rv = mine(this.g).rivalry;
+    const c = rv?.cur;
+    if (!c || !this.over(c)) return;
+    rv!.cur = undefined;
+    if (c.start !== undefined) this.g.system(CONTEST_OFF(c.name), '#ff9f7a');
   }
 
   /** Offline: nobody is punished for being away — pending offers lapse and running contests are called off. */

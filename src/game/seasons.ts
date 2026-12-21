@@ -6,7 +6,7 @@ import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { ensureChronicle, type ChronicleIssue } from './chronicle';
 import { adjustBond } from './bonds';
 import type { Game, Monster } from './game';
-import { isMe, isPlayerRef, refOf } from './actor';
+import { isMe, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
 import type { AgentState, GameState } from './state';
 
 /**
@@ -38,11 +38,14 @@ export interface SeasonSave {
   turns: number;
   /** The latest season festival (optional). */
   fest?: FestivalSave;
-  /** Festival keepsakes the player has earned (optional). */
+  /** Festival keepsakes the solo player has earned (optional; another player's: in their own world, `ownSeason`). */
   keepsakes?: number;
-  /** Festival flourishes: cosmetics woven from keepsakes (optional). */
+  /** Festival flourishes: cosmetics woven from keepsakes (optional; as `keepsakes`, each player's own). */
   flair?: FlairSave;
 }
+
+/** S3.5a: the part of a SeasonSave that is a player's own. */
+export type SeasonOwn = Pick<SeasonSave, 'keepsakes' | 'flair'>;
 
 export interface FlairSave {
   /** Season ids whose flourish the player has woven. */
@@ -62,8 +65,12 @@ export interface FestivalSave {
   done?: boolean;
   /** The goal was met. */
   ok?: boolean;
-  /** Times the player's generosity has warmed the town this festival (capped, see FEST_WARM_MAX). */
+  /** Times the solo player's generosity has warmed the town this festival (capped, see FEST_WARM_MAX). */
   warm?: number;
+  /** S3.5a: the same for every other player, by ref. */
+  warmBy?: Record<string, number>;
+  /** S3.5a: the names of those other players who gave, by ref: the close names them in the game or not. */
+  names?: Record<string, string>;
 }
 
 export const seasonIndex = (t: number) => Math.floor(Math.max(0, t) / SEASON_LEN);
@@ -71,6 +78,28 @@ export const seasonDef = (idx: number): SeasonDef => SEASONS[((idx % SEASONS.len
 
 /** Festival tallies already checked by ensureSeason (a loaded or new tally is a new object, so it is checked once). */
 const checkedTallies = new WeakSet<object>();
+
+/** S3.5a: a player's keepsakes and flourishes, repaired in place. */
+export function ensureOwnSeason(v: SeasonOwn): SeasonOwn {
+  if (v.keepsakes !== undefined && !(Number.isFinite(v.keepsakes) && v.keepsakes >= 0)) v.keepsakes = 0;
+  if (v.flair !== undefined) {
+    const fl = v.flair;
+    if (!fl || typeof fl !== 'object' || !Array.isArray(fl.owned)) delete v.flair;
+    else {
+      fl.owned = [...new Set(fl.owned.filter((id) => typeof id === 'string' && SEASONS.some((d) => d.id === id)))];
+      if (fl.worn !== undefined && !fl.owned.includes(fl.worn)) delete fl.worn;
+    }
+  }
+  return v;
+}
+
+/** S3.5a: the acting player's keepsakes and flourishes (solo: inside the realm's `season`), made on first use. */
+export function ownSeason(g: Game): SeasonOwn {
+  const w = mine(g);
+  if (w === g.s) return ensureSeason(g.s);
+  if (!w.season || typeof w.season !== 'object') w.season = {};
+  return ensureOwnSeason(w.season);
+}
 
 export function ensureSeason(s: GameState): SeasonSave {
   if (!s.season || typeof s.season !== 'object') s.season = { idx: seasonIndex(s.time), turns: 0 };
@@ -85,18 +114,11 @@ export function ensureSeason(s: GameState): SeasonSave {
   // a walk over every giver for each adventurer at the post during a festival)
   if (v.fest && !checkedTallies.has(v.fest.by)) {
     for (const k in v.fest.by) if (typeof v.fest.by[k] !== 'number' || !Number.isFinite(v.fest.by[k])) delete v.fest.by[k];
+    for (const k of ['warmBy', 'names'] as const) if (v.fest[k] !== undefined && (typeof v.fest[k] !== 'object' || !v.fest[k])) delete v.fest[k];
     checkedTallies.add(v.fest.by);
   }
-  if (v.keepsakes !== undefined && !(Number.isFinite(v.keepsakes) && v.keepsakes >= 0)) v.keepsakes = 0;
   if (v.fest && v.fest.warm !== undefined && !(Number.isFinite(v.fest.warm) && v.fest.warm >= 0)) delete v.fest.warm;
-  if (v.flair !== undefined) {
-    const fl = v.flair;
-    if (!fl || typeof fl !== 'object' || !Array.isArray(fl.owned)) delete v.flair;
-    else {
-      fl.owned = [...new Set(fl.owned.filter((id) => typeof id === 'string' && SEASONS.some((d) => d.id === id)))];
-      if (fl.worn !== undefined && !fl.owned.includes(fl.worn)) delete fl.worn;
-    }
-  }
+  ensureOwnSeason(v);
   return v;
 }
 
@@ -349,6 +371,8 @@ export const FEST_LEN = 6 * 3600;
 export const FEST_GOAL = 4000;
 /** Points a contributor needs to share in the reward. */
 export const FEST_MIN = 25;
+/** Seasonal tonics each player thanked is handed, with a keepsake. */
+export const FEST_TONICS = 2;
 /** Adventurers rewarded on success (top contributors). */
 export const FEST_REWARDED = 6;
 /** Most one adventurer offers in a single festival. */
@@ -494,15 +518,15 @@ function toastGenerous(g: Game, f: FestivalSave, def: SeasonDef, quiet: boolean)
 
 // ------------------------------------------------------------------ flourishes (keepsakes woven into cosmetics)
 
-/** Keepsakes not yet woven into a flourish. */
-export function keepsakesFree(s: GameState): number {
-  const sv = ensureSeason(s);
-  return Math.max(0, (sv.keepsakes ?? 0) - (sv.flair?.owned.length ?? 0));
+/** Keepsakes not yet woven into a flourish, of the player whose world this is (solo: the GameState). */
+export function keepsakesFree(w: PlayerWorld): number {
+  const v = w.season && typeof w.season === 'object' ? ensureOwnSeason(w.season) : {};
+  return Math.max(0, (v.keepsakes ?? 0) - (v.flair?.owned.length ?? 0));
 }
 
-/** The flourish the player wears, if any. */
-export function wornFlourish(s: GameState): SeasonDef | null {
-  const id = s.season?.flair?.worn;
+/** The flourish the player whose world this is wears, if any. */
+export function wornFlourish(w: PlayerWorld): SeasonDef | null {
+  const id = w.season?.flair?.worn;
   return (id && SEASONS.find((d) => d.id === id)) || null;
 }
 

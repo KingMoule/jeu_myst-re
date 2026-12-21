@@ -14,7 +14,7 @@ import { BUY_BARGAIN, ChatDirector, PLAYER_QUIET, PLAYER_SIGHT, Prio, TRADE_DONE
 import { MONSTER, MONSTERS, NESTS, RIFT_BOSSES, ZONES, monsterStats, nestShare } from '../data/monsters';
 import { RECIPE, RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { MAX_LEVEL, SKILLS, SKILL_BY_ID, levelForXp, xpForLevel, type SkillId } from '../data/skills';
-import type { Game, Monster } from './game';
+import type { Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, randomDrop, tierForIlvl, vendorPrice } from './loot';
 import { itemColor, itemRarityName, rollSpecialDrop, type SpecialSource } from './sets';
 import { avgPrice, placements, bestAsk, bestBid, bookDepth, buyListing, expireOrders, listItem, ordersBy, placeOrder, priceView, takeOrder, takeOrders } from './market';
@@ -670,7 +670,7 @@ export class Sim {
   /** Recent chat templates, realm-wide (runtime only): the repetition guard of chatbank.ts. */
   private recentChat: string[] = [];
   private marketTick = 0;
-  private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' | 'event' | 'party'; color?: string }[] = [];
+  private replyQueue: { at: number; from: string; text: string; kind?: 'world' | 'whisper' | 'event' | 'party'; color?: string; to?: Ref }[] = [];
   private riftBoss: Monster | null = null;
   /** True during coarse catch-up: nobody "says" anything. */
   private quiet = false;
@@ -1084,10 +1084,13 @@ export class Sim {
     this.g.say(a.name, text, channel);
   }
 
-  /** Queue a line said by an adventurer after a short delay (used by systems reacting to real events). */
-  queueLine(from: string, text: string, delay: number, kind: 'world' | 'whisper' | 'event' = 'world') {
+  /**
+   * Queue a line said by an adventurer after a short delay (used by systems reacting to real events). S3.5a: `to`, a
+   * whisper's player: said as them, and to nobody if they have left the game by then.
+   */
+  queueLine(from: string, text: string, delay: number, kind: 'world' | 'whisper' | 'event' = 'world', to?: Ref) {
     if (this.quiet || !text) return;
-    this.replyQueue.push({ at: this.g.now + delay, from, text, kind });
+    this.replyQueue.push({ at: this.g.now + delay, from, text, kind, to });
   }
 
   /** Remember a notable real event in the agent's short memory (shown on its profile). */
@@ -1595,7 +1598,9 @@ export class Sim {
     for (let i = this.replyQueue.length - 1; i >= 0; i--) {
       const q = this.replyQueue[i];
       if (now >= q.at) {
-        g.say(q.from, q.text, q.kind ?? 'world', q.color);
+        const pa = actorOf(g, q.to);
+        if (pa) g.withActor(pa, () => g.say(q.from, q.text, q.kind ?? 'world', q.color));
+        else if (!q.to) g.say(q.from, q.text, q.kind ?? 'world', q.color);
         this.replyQueue.splice(i, 1);
       }
     }
