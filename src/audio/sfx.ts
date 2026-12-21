@@ -27,6 +27,8 @@ export type SfxKind =
   // the week's riddle solved: by the player, and by an adventurer (the realm's news: far quieter)
   | 'questSolve'
   | 'questSolveFar'
+  // the Drowned Shrine's bell answers one riddle (questcues.ts BELL_QUEST), right after its questReady
+  | 'questBell'
   | 'bounty'
   | 'bountyFar'
   // small finds (places, ruins, homestead, lore, outpost): an everyday pickup, a rarer find; the book's tab turned
@@ -56,6 +58,7 @@ const GAP: Record<SfxKind, number> = {
   questHint: 2,
   questSolve: 3,
   questSolveFar: 30,
+  questBell: 3,
   bounty: 1.5,
   bountyFar: 4,
   pickup: 0.12,
@@ -330,6 +333,21 @@ export class Sfx {
         this.tone('sine', 392, 392, t, 0.4, 0.022, 0.04);
         this.tone('sine', 523.25, 523.25, t + 0.18, 0.9, 0.026, 0.05);
         break;
+      case 'questBell': {
+        // two slow strokes of a small old bronze bell across a mile of water, once questReady (0.55 s) has died away.
+        // G3, a fifth under the board's D4, no coin. Bronze: a low minor third (x1.19) and a stretched octave (x2.03) and
+        // tenth (x2.61); two strike notes 1.1 Hz apart make it waver. Far off: soft edges, no clapper, little treble
+        const f = 196;
+        const gap = 2 + (Math.random() - 0.5) * 0.2;
+        for (const [at, k] of [[t + 1, 1], [t + 1 + gap, 0.6]]) {
+          this.tone('sine', f, f, at, 3.2, 0.022 * k, 0.03);
+          this.tone('sine', f + 1.1, f + 1.1, at, 2.8, 0.011 * k, 0.03);
+          this.tone('sine', f * 1.19, f * 1.19, at, 2.2, 0.01 * k, 0.04);
+          this.tone('sine', f * 2.03, f * 2.03, at, 1.4, 0.011 * k, 0.025);
+          this.tone('sine', f * 2.61, f * 2.61, at, 0.8, 0.006 * k, 0.02);
+        }
+        break;
+      }
       case 'bounty':
         // the board's bell: D4 with an inharmonic partial (x2.76, bell-like), and the coin
         this.tone('sine', 293.66 * jit, 293.66 * jit, t, 1.0, 0.09);

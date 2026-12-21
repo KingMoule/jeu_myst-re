@@ -6,6 +6,7 @@
  * per-cue throttle (GAP) apply.
  */
 import { WEEK_ID } from '../game/notices';
+import { BELL_QUEST } from '../game/questtalk';
 import type { SfxKind } from './sfx';
 
 type Play = (kind: SfxKind, arg?: string | number | boolean) => void;
@@ -45,6 +46,8 @@ export function hookQuestCues(g: Hub, play: Play, news: () => boolean = () => tr
   g.on('quest', (kind: string, id?: string) => {
     const cue = questCue(kind, id);
     if (cue) play(cue);
+    // the Drowned Shrine's bell answers this riddle and no other (never the rift omen, never the shrine's daily ring)
+    if (kind === 'ready' && id === BELL_QUEST) play('questBell');
   });
   g.on('questRealm', (kind: string) => {
     if (kind === 'solve' && news()) play('questSolveFar');
