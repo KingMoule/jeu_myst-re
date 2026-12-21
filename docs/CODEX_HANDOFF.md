@@ -1,14 +1,26 @@
-# Codex handoff • P3-ac54884 • internal only
+# Codex handoff • P3-49aea59 • internal only
 
-**Lead, before assigning work** — read this file. Record `ACK P3-ac54884 | reviewed by <lead> | <disposition> | <open checks>`
+**Lead, before assigning work** — read this file. Record `ACK P3-49aea59 | reviewed by <lead> | <disposition> | <open checks>`
 in your internal plan. Put the first ACK for this ID in the next SPRINT update. Keep the game, changelog, test names
 and captures out of owner-facing messages. Repeat intake for a new ID.
 
 ## Intake
-Phase 1 landed in #381. Phase 2 landed in #382 and is included in #383. Phase 3 starts at ac54884 on
-`codex/phase-3`. Check origin/main for this ID before scheduling. A local candidate is not a release.
-Leave pending integration to Codex and the owner. Reconcile vNEXT entries with the current branch, run the
-full suite on GitHub and verify the main deployment after any merge. Keep releases serial.
+Phase 1 landed in #381. Phase 2 landed in #382. Phase 3 (#385) was rebased on #384 at 49aea59.
+Check origin/main for this ID and verify the main deployment. Keep releases serial.
+
+## Open performance issue for Claude — include the disposition in the ACK
+The owner approved #385 on successful GitHub checks and asked for this separate follow-up. The optional
+R2.1 benchmark exceeded its local 3 ms p95 target on both unmodified main 49aea59 (7.00 ms) and the #385
+code at e5bca29 (7.23 ms). One run each on the same PC. The benchmark and simulation code are identical.
+This establishes a pre-existing miss. The samples do not establish a regression or its cause.
+
+- QA — run alone with one worker on a quiet machine. PowerShell:
+  `$env:HM_TEST_WORKERS='1'; $env:POP2_BENCH='1'; node node_modules/vitest/vitest.mjs run tests/pop2scale.test.ts`
+  Repeat on base and candidate. Keep the original limits. Report p95, mean and online count.
+- Engine and economy — profile with `npx vite-node scripts/pop2bench.ts --prof reports/pop2.cpuprofile`.
+  This separate workload measured 5.88 ms p95 across 2,400 ticks. The tradeAtPost subtree accounted for
+  about 47% of CPU samples, including placeOrder (21%). Start there and inspect slow ticks separately.
+  Check deterministic state and order-book invariants before and after any optimization. No tuning in #385.
 
 ## What to try
 At Skills → Lore open The ferryman’s box. Align each column with the pin count above it. Try listening to
