@@ -23,7 +23,7 @@ export function worksHtml(g: Game): string {
     const btn = (n: number, label: string) => `<button data-wk="${w.id}" data-n="${n}" ${have < 1 ? 'disabled' : ''}>${label}</button>`;
     return `<div class="recipe" style="flex-wrap:wrap"><span class="ic">🧱</span><div style="flex:1;min-width:0">
       <div>${w.name} <span class="dim fs-xs">· ${w.where}</span></div>
-      <div class="bar" style="height:8px;margin:4px 0"><i style="width:${done >= 3 ? 100 : (cp.have / cp.need) * 100}%"></i></div>
+      <div class="bar" style="height:8px;margin:4px 0"><i style="width:${done >= 3 ? 100 : (cp.have / cp.need) * 100}%;background:linear-gradient(#e8d8a8, #8a7a52)"></i></div>
       <div class="fs-xs">${course}</div>
       <div class="fs-xs" style="color:#e8d8a8">${done ? '✓ ' : ''}${effect}</div>
       <div class="dim fs-xs">Your share: ${Math.round(share * 100)}% of ${laidOn(g.s, w.id)} / ${workTotal(w)} laid${marks ? ` · Plaque: ${marks}` : ''}</div>
