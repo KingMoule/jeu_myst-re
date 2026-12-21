@@ -3,6 +3,8 @@
 The Producer's board for the current night (see docs/TEAM.md "Rhythm"). The first session of a night replaces the
 content below with a new sprint; the last one (7:30) adds the retrospective.
 
+ACK P1-957a76b | reviewed by Codex | merged as #381 and deployed at d992838 | multi-device interruption test still open
+
 ## Sprint 2026-12-19 (night of Dec 18 → 19, America/Toronto)
 Open player report at planning time: #266 (desktop, menus overlapping on item hover), unfixed since v0.159.0.
 

@@ -7,6 +7,22 @@ const close = (a: ReturnType<typeof daylight>, b: ReturnType<typeof daylight>) =
 };
 
 describe('day/night cycle', () => {
+  it('lifts shaded vertical faces in daylight while preserving the moonlit ground', () => {
+    // HemisphereLight mixes the two linear colours equally on a vertical face.
+    const linear = (hex: string) => {
+      const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const [r, g, b] = rgb.map(c => ((c + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const phase of [0.06, 0.3, 0.55]) {
+      const day = daylight(phase);
+      const side = (linear(day.sky) + linear(day.ground)) / 2;
+      expect(side / linear(day.sky)).toBeGreaterThan(0.64);
+      expect(side / linear(day.sky)).toBeLessThan(0.75);
+    }
+    expect(daylight(0.8).ground).toBe('#3a3a52');
+  });
+
   it('runs on the wall clock and wraps', () => {
     expect(dayPhase(0)).toBe(0);
     expect(dayPhase(DAY_CYCLE_MS / 2)).toBeCloseTo(0.5);

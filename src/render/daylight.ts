@@ -27,7 +27,9 @@ export interface Daylight {
 
 type Key = [number, Daylight];
 
-const DAY: Omit<Daylight, 'sunX' | 'sunY' | 'sun' | 'sunColor'> = { hemi: 1.15, sky: '#dcecff', ground: '#4f4434', fog: '#a9bccc', night: 0 };
+// Warm bounce from sunlit earth. Vertical faces mix sky and ground equally,
+// so shaded walls keep their detail without lifting roof highlights or the night floor.
+const DAY: Omit<Daylight, 'sunX' | 'sunY' | 'sun' | 'sunColor'> = { hemi: 1.15, sky: '#dcecff', ground: '#a18e74', fog: '#a9bccc', night: 0 };
 const NIGHT: Omit<Daylight, 'sunX' | 'sunY'> = { sun: 0.85, sunColor: '#a8bcff', hemi: 0.88, sky: '#8ea2e2', ground: '#3a3a52', fog: '#3e4c6e', night: 1 };
 
 export const DAY_KEYS: Key[] = [

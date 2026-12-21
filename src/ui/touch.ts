@@ -152,19 +152,8 @@ export function mountTouch(h: TouchHooks) {
   canvas.addEventListener('touchend', end, { passive: false });
   canvas.addEventListener('touchcancel', end, { passive: false });
 
-  // ---------------------------------------------------------------- DOM: hotbar fires on touchstart
-  // (the hotbar is re-rendered ten times a second, so a slow tap could otherwise lose its click target)
-  const hotbar = root.querySelector('#hotbar') as HTMLElement | null;
-  hotbar?.addEventListener(
-    'touchstart',
-    (e) => {
-      const el = (e.target as HTMLElement).closest('[data-ab],[data-eat],[data-pot]') as HTMLElement | null;
-      if (!el) return;
-      e.preventDefault();
-      el.click();
-    },
-    { passive: false },
-  );
+  // Hotbar buttons persist across updates. Let a tap produce one native click,
+  // a swipe scroll the row, and a long press show the tip without firing the action.
 
   // ---------------------------------------------------------------- DOM: long-press = right click, tap = tooltip
   let press: { el: HTMLElement; x: number; y: number; t: number; timer: number; fired: boolean } | null = null;

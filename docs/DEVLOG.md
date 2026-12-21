@@ -3305,3 +3305,10 @@
   go to the orchestrator. Added worktree safeguards and internal handoff intake.
 - Browser smoke test in CI and manual extended checks in docs/QUALITY.md. Locally verified 147 targeted tests,
   including the full scale budgets, three browser configurations and both builds. Full suite remains on GitHub.
+
+## v0.205.2 — Polish (Codex)
+- Six original pixel tiles, radial cooldowns, keyboard focus, reduced motion and stable hotbar buttons and tips.
+  On touch, release to activate and hold for help. Narrow frames and quest rows fit. Toasts clear phone sheets.
+- Raise daylight bounce, fade complete labels at the canvas edge and index occupied space by height band.
+  Restore the separate delve ally draw branch. No change to simulation or saves.
+- Added label, lighting, icon and browser HUD checks. See docs/CODEX_HANDOFF.md for measurements and follow-up.

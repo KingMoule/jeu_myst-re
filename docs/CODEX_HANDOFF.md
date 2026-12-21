@@ -1,33 +1,30 @@
-# Codex handoff • P1-957a76b • internal only
+# Codex handoff • P2-d992838 • internal only
 
-**Lead, before assigning any work** — read this file. Record `ACK P1-957a76b | reviewed by <lead> | <disposition> | <open checks>`
-in the internal session plan. Have the scribe add the first ACK for this ID to the next SPRINT update. Do not
-paste this file, logs, screenshots or feature names into owner-facing output. A new ID needs a fresh ACK.
+**Lead, before assigning work** — read this file. Record `ACK P2-d992838 | reviewed by <lead> | <disposition> | <open checks>`
+in your internal plan. Have the scribe put the first ACK for this ID in the next SPRINT update. Keep game details,
+logs and screenshots out of owner-facing messages. Repeat the intake when the ID changes.
 
 ## Intake
-Base was origin/main 957a76b. Candidate branch `codex/phase-1`. Check whether this handoff ID is already
-on origin/main. If so, skip integration and check the current main deploy. Otherwise Codex owns the pending
-PR. Keep the candidate branch intact and do not duplicate its patch release. Check CI on the exact PR revision
-before any handover. The previous main deploy does not cover this candidate.
+Phase 1 landed in #381. Phase 2 starts at d992838 on `codex/phase-2`. Check whether this handoff is on origin/main.
+If pending, leave the PR to Codex and the owner. Avoid duplicate patches and coordinate the version before the next
+release. If merged, verify checks for the final revision and the main deploy. Keep releases serial.
 
 ## What to preserve
-- Engine and QA — restore waits for a successful write, reports failure inline and keeps auto-save alive.
-  Reject unrelated JSON and bound damaged counts. Keep a recovered backup through the first rotation and restore
-  it if a quota retry fails. Schema unchanged. A server copy that fails migration must not be overwritten by
-  auto-save. Late acknowledgements respect deletion and a newer local revision marker.
-- Release clerk — `land --wait 0` polls once. Exit 5 means pending. Wait for the exact PR head after every
-  rebase. The workflow/job names are used by the gate. Unmarked old release commits need review. Never skip
-  checks, push directly to main, or drop a roadmap conflict. Recheck the current main deploy after merging.
-- QA and art — follow docs/QUALITY.md. Quick browser CI, optional extended workflow, and local report comparison.
-  Keep screenshots private. Assign only one heavy job at a time on the owner's PC.
+- UI and art — six original SVG tiles, native buttons, stable HUD tooltip IDs and incremental cooldown updates.
+  Mount once. Do not restore touchstart activation. Long press must show help without firing. Retain reduced motion,
+  readable phone layouts and the gap above sheets. Check stacked messages and large text on a real phone.
+- Rendering — maintain separate agent and delve ally branches. Check both renderers with one active and one downed
+  ally. Keep the brighter ground bounce confined to daylight. Recheck the two wall faces and night contrast when
+  changing lights. Fade whole labels at edges. Preserve priority and overlap behavior in the band index.
+- QA — see docs/QUALITY.md. Keep browser captures private. Run one heavy job at a time locally. Full suite on GitHub.
+  Retain phase 1 restore safeguards, backup rotation and exact-head release checks. No save schema change here.
 
-## Evidence and outstanding checks
-147 distinct local tests in 15 files, including SCALE=1, passed across targeted runs. Client and server builds,
-three production browser configurations, a second comparison, quick mode, dev screenshot smoke test and a real
-temporary Git rebase conflict passed. GitHub status reads used PR #380 and main. Merge calls were mocked.
-Run the full suite on GitHub, then verify the deployed SHA. No physical phone test. Existing Vite bundle warning
-remains. No changes to scheduling or repository protection. The client cannot close the last race if another
-writer updates main between the final fetch and the merge. Keep releases serial.
+## Local evidence
+- In a seeded browser probe, 500 unchanged hotbar updates went from 500 replacements and 3,000 new tooltip IDs
+  to zero of each. A synthetic 160-label layout took 1,632 box comparisons instead of 12,720 with all 160 drawn.
+  Paired runs were refresh-limited at about 60 fps. No general frame rate improvement established.
+- The maximum-width name no longer overflowed at 320, 360, 390 and 812 CSS pixels in Chromium. Mobile checks
+  are emulated. Check actual iOS and Android touch, safe areas, and low-end graphics when hardware is available.
 
 ## Follow-up for the orchestrator
 - PRs #198 and #199 overlap work described in v0.151.0 and v0.131.2. Compare remaining code and tests before

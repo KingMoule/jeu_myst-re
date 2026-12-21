@@ -10,7 +10,7 @@ import { bindSeason, seasonRealmHtml, updateSeasonHud } from './seasons';
 import { updateDayHud } from './dayhud';
 import { dayPhase } from '../render/daylight';
 import { escapeHtml, fmtDuration, fmtGold, fmtNum } from '../core/util';
-import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, MATERIALS, RARITY_COLORS, SLOTS, SLOT_NAMES, tonicDef, type Item, type Slot } from '../data/items';
+import { AFFIXES, BASE, BUFF_LABELS, EVASION_CAP, MAT, RARITY_COLORS, SLOTS, SLOT_NAMES, type Item, type Slot } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
 import { PLAYER_RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
@@ -30,7 +30,7 @@ import { compareGear, deltaParts, pickCompareTarget } from './tooltipcompare';
 import { placeTip } from './tipplace';
 import { isTouchDevice, touchWords } from './touch';
 import { watchIconLabels } from './a11y';
-import { ABILITIES, POTION_CD, type ChatMsg, type Game } from '../game/game';
+import { type ChatMsg, type Game } from '../game/game';
 import { GOALS } from '../game/goals';
 import { INTRO, IntroQueue, introNear, markIntro, settleKnownIntros, takePanelIntro } from '../game/intros';
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
@@ -52,7 +52,7 @@ import type { Station } from '../game/world';
 import { bindGuilds, guildTagHtml, guildsTabHtml } from './guildui';
 import { mountMenuSheet, phoneLayout, setBadge } from './menusheet';
 import { chatIsIdle, chatLineWeight, engageChat, newChatIdle, noteChatLine, tickChatIdle, unreadBadge } from './chatidle';
-import { abilityLockHint, draughtHint } from './hotbarhints';
+import { mountHotbar } from './hotbar';
 import { bindField, fieldHtml, fieldTitle } from './field';
 import { bindCampBarter } from './campbarter';
 import { bindNeedsBoard, needsBoardHtml } from './needsboard';
@@ -65,6 +65,10 @@ import { bookOpen, shownTitle } from '../game/quests';
 import { moonLine } from '../game/ruins';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
+function hudText(selector: string, value: string) {
+  const el = $(selector);
+  if (el.textContent !== value) el.textContent = value;
+}
 
 const cellX = (it: Item) => (it.uniqueId ? ' uq' : it.setId ? ' st' : '');
 
@@ -134,6 +138,8 @@ export class UI {
     applyUiScale(this.root, this.g.s.settings.uiScale);
     window.addEventListener('resize', () => applyUiScale(this.root, this.g.s.settings.uiScale));
     this.root.innerHTML = this.layout();
+    this.hudTips.set('hud:xp', () => this.xpTip());
+    this.renderHotbar = mountHotbar(g, $('#hotbar'), this.hudTips);
     this.bind();
     watchIconLabels(document.body);
     this.profile = new ProfilePanel(this, g);
@@ -186,8 +192,8 @@ export class UI {
     <div id="pframe" class="frame">
       <div class="row"><span class="name title" id="pf-name"></span><span class="spacer"></span><span id="pf-lvl" class="dim"></span></div>
       <div class="bar hp" style="margin-top:5px"><i id="pf-hpc" class="chip"></i><i id="pf-hp"></i><span id="pf-hpt"></span></div>
-      <div class="bar xp" data-tip="${this.regTip(() => this.xpTip())}"><i id="pf-xp"></i></div>
-      <div class="row" style="margin-top:5px"><span class="gold" id="pf-gold"></span><span class="spacer"></span><span class="dim fs-xs" id="pf-xpt" data-tip="${this.regTip(() => this.xpTip())}"></span></div>
+      <div class="bar xp" data-tip="hud:xp"><i id="pf-xp"></i></div>
+      <div class="row" style="margin-top:5px"><span class="gold" id="pf-gold"></span><span class="spacer"></span><span class="dim fs-xs" id="pf-xpt" data-tip="hud:xp"></span></div>
     </div>
     <div id="rift" class="frame" style="display:none"></div>
     <div id="wboss" class="frame" style="display:none"></div>
@@ -222,7 +228,7 @@ export class UI {
     <div id="realm" class="panel frame"></div>
     <div id="quests" class="panel frame" role="dialog" aria-label="Questbook"></div>
     <div id="station" class="panel frame"></div>
-    <div id="toasts"></div>
+    <div id="toasts" role="status" aria-live="polite" aria-relevant="additions"></div>
     <div id="tip" class="frame"></div>
     <div id="ctx" class="frame"></div>
     <div id="bigmap" role="dialog" aria-label="World map"><canvas id="bigmapc" width="800" height="800"></canvas><div class="bm-close">Tap anywhere to close</div></div>
@@ -370,6 +376,7 @@ export class UI {
     const d = document.createElement('div');
     d.className = 'toast';
     d.style.color = color;
+    d.style.animationDuration = ms + 'ms';
     d.textContent = text;
     box.appendChild(d);
     while (box.children.length > 4) box.firstChild!.remove();
@@ -377,6 +384,7 @@ export class UI {
   }
 
   // ------------------------------------------------------------------ tooltips
+  private hudTips = new Map<string, () => string>();
   private tipCache = new Map<string, () => string>();
   private tipId = 0;
   /** Shift held: tooltips show the full comparison and stay pinned. */
@@ -392,7 +400,7 @@ export class UI {
     return id;
   }
   showTip(id: string, x: number, y: number) {
-    const fn = id.startsWith('pl:') ? () => this.placeTip(id.slice(3)) : this.tipCache.get(id);
+    const fn = id.startsWith('pl:') ? () => this.placeTip(id.slice(3)) : this.hudTips.get(id) ?? this.tipCache.get(id);
     if (!fn) return;
     // one floating menu at a time: no tooltip under/over an open right-click menu
     if ($('#ctx').style.display === 'block') return this.hideTip();
@@ -593,6 +601,7 @@ export class UI {
 
   private realmTimer = 0;
   private hudHp = 1;
+  private zoneHtml = '';
   private hudXp = 0;
   private hudXpKey = '';
   /** Set by an XP gain: the HUD's XP bar glints once on its next refresh. */
@@ -613,8 +622,10 @@ export class UI {
   private updateHud() {
     const g = this.g;
     const p = g.p;
-    $('#pf-name').textContent = p.name;
-    $('#pf-lvl').textContent = `Combat ${g.level('combat')}`;
+    hudText('#pf-name', p.name);
+    const name = $('#pf-name');
+    if (name.title !== p.name) name.title = p.name;
+    hudText('#pf-lvl', `Combat ${g.level('combat')}`);
     const hpPct = Math.max(0, p.hp / g.stats.maxHp);
     $('#pf-hp').style.width = hpPct * 100 + '%';
     // the chip trails behind a hit, then drains; heals and level-ups snap without sliding backwards
@@ -622,7 +633,7 @@ export class UI {
     chip.classList.toggle('snap', hpPct >= this.hudHp);
     chip.style.width = hpPct * 100 + '%';
     this.hudHp = hpPct;
-    $('#pf-hpt').textContent = `${Math.ceil(Math.max(0, p.hp))} / ${g.stats.maxHp}`;
+    hudText('#pf-hpt', `${Math.ceil(Math.max(0, p.hp))} / ${g.stats.maxHp}`);
     const hs = this.hudSkillId;
     const lp = levelProgress(p.xp[hs as keyof typeof p.xp]);
     const xpEl = $('#pf-xp');
@@ -640,14 +651,18 @@ export class UI {
       bar.classList.add('gain');
     }
     const sk = SKILL_BY_ID[hs as keyof typeof SKILL_BY_ID];
-    $('#pf-xpt').textContent = `${sk.icon} ${sk.name} ${lp.level} · ${lp.need ? `${Math.floor(lp.pct * 100)}%` : 'max'}`;
-    $('#pf-gold').textContent = '💰 ' + fmtGold(Math.floor(p.gold));
+    hudText('#pf-xpt', `${sk.icon} ${sk.name} ${lp.level} · ${lp.need ? `${Math.floor(lp.pct * 100)}%` : 'max'}`);
+    hudText('#pf-gold', '💰 ' + fmtGold(Math.floor(p.gold)));
     const z = ZONES[g.world.zoneAt(p.x, p.y)];
     // (a chunked realm, R1.5: the hub or land and its district's band)
     const band = g.world.placeName ? g.world.bandAt(p.x, p.y) : null;
-    $('#zone').innerHTML = g.delve ? g.zoneName() : band ? `${g.zoneName()} <span class="dim fs-xs">(${band[0]}-${band[1]})</span>` : `${z.name}${z.id ? ` <span class="dim fs-xs">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
+    const zone = g.delve ? g.zoneName() : band ? `${g.zoneName()} <span class="dim fs-xs">(${band[0]}-${band[1]})</span>` : `${z.name}${z.id ? ` <span class="dim fs-xs">(${z.minLevel}-${z.maxLevel})</span>` : ''}`;
+    if (this.zoneHtml !== zone) {
+      $('#zone').innerHTML = zone;
+      this.zoneHtml = zone;
+    }
     const on = g.s.agents.filter((a) => a.online).length;
-    $('#online').textContent = `${on + 1} adventurers online`;
+    hudText('#online', `${on + 1} adventurers online`);
     updateSeasonHud(g, $('#season'));
     // menu badges: full bags; on phones they roll up to the Menu button
     setBadge($('#menubar [data-open="inv"]'), freeSlots(p.inv) ? null : '!');
@@ -686,7 +701,7 @@ export class UI {
     if (a?.type === 'gather') at = `${SKILL_BY_ID[a.node.def.skill].name}: ${a.node.def.name} (${a.node.charges} left)`;
     else if (a?.type === 'craft') at = `Crafting ${a.recipe.name} — ${a.left} left`;
     else if (a?.type === 'attack') at = `Fighting ${a.monster.name} (Lv ${a.monster.level})`;
-    $('#actionbar').textContent = at;
+    hudText('#actionbar', at);
     this.realmTimer -= 0.1;
     if (this.realmTimer <= 0 && $('#realm').classList.contains('open')) {
       this.realmTimer = 2;
@@ -694,42 +709,7 @@ export class UI {
     }
   }
 
-  private renderHotbar() {
-    const g = this.g;
-    const cl = g.level('combat');
-    let html = '';
-    ABILITIES.forEach((ab, i) => {
-      const cd = Math.max(0, (g.cooldowns[ab.id] ?? 0) - g.now);
-      const locked = cl < ab.level;
-      const hint = abilityLockHint(ab, cl);
-      const tip = this.regTip(() => `<div class="nm gold">${ab.name}</div><div>${ab.desc}</div><div class="dim">Cooldown ${ab.cd}s</div>${hint ? `<div class="tip-lock">🔒 ${hint}</div>` : ''}`);
-      // a locked technique wears the level it unlocks at, so a phone shows the rule without a tap
-      html += `<div class="slot-ab ${locked ? 'locked sealed' : ''}" role="button" aria-label="${ab.name}${locked ? ` (unlocks at Combat level ${ab.level})` : ''}" data-ab="${i}" data-tip="${tip}"><span class="key">${ab.key}</span><span class="ic">${ab.icon}</span>${locked ? `<span class="lk">Lv ${ab.level}</span>` : ''}${cd > 0 && !locked ? `<div class="cd">${cd.toFixed(cd < 3 ? 1 : 0)}</div>` : ''}</div>`;
-    });
-    // every food in the bags, the player-side ones (MAT, not MATERIALS: the Lantern Stew) too
-    let food = 0;
-    for (const e of g.p.inv) if (e && e.kind === 'mat' && MAT[e.id]?.heal) food += e.qty;
-    const ftip = this.regTip(() => `<div class="nm gold">Eat</div><div>Eat your best food.</div><div class="dim">Hotkey: Q</div>`);
-    html += `<div class="slot-ab" role="button" aria-label="Eat (${food} food)" data-eat="1" data-tip="${ftip}" style="margin-left:8px"><span class="key">Q</span>🍖<span class="q">${food}</span></div>`;
-    const pots = MATERIALS.filter((m) => m.heal && m.id.startsWith('pot_')).reduce((s, m) => s + countMat(g.p.inv, m.id), 0);
-    const pcd = Math.max(0, g.potionCdUntil - g.now);
-    const dh = draughtHint(pots);
-    const ptip = this.regTip(() => `<div class="nm gold">Draught</div><div>Drink the healing draught that best fits your wounds.</div><div class="dim">Hotkey: E · Cooldown ${POTION_CD}s</div>${dh ? `<div class="tip-lock">${dh}</div>` : ''}`);
-    html += `<div class="slot-ab ${pots ? '' : 'locked'}" role="button" aria-label="Drink a draught (${pots} left)" data-pot="1" data-tip="${ptip}" style="margin-left:4px"><span class="key">E</span>🧪<span class="q">${pots}</span>${pcd > 0 ? `<div class="cd">${pcd.toFixed(pcd < 3 ? 1 : 0)}</div>` : ''}</div>`;
-    // active tonics: icon + time left
-    for (const t of g.p.tonics ?? []) {
-      const m = tonicDef(t.id);
-      if (!m?.buff || t.until <= g.now) continue;
-      const left = t.until - g.now;
-      const btip = this.regTip(() => `<div class="nm" style="color:${m.color}">${m.name}</div><div class="good">${BUFF_LABELS[m.buff!.stat].replace('{v}', String(m.buff!.value))}</div><div class="dim">${fmtDuration(t.until - g.now)} left</div>`);
-      html += `<div class="slot-ab buff" data-tip="${btip}" style="margin-left:4px;border-color:${m.color}">${m.icon}<span class="q">${left >= 60 ? Math.ceil(left / 60) + 'm' : Math.ceil(left) + 's'}</span></div>`;
-    }
-    const hb = $('#hotbar');
-    hb.innerHTML = html;
-    hb.querySelectorAll<HTMLElement>('[data-ab]').forEach((el) => (el.onclick = () => g.useAbility(+el.dataset.ab!)));
-    ($('[data-eat]', hb) as HTMLElement).onclick = () => g.quickEat();
-    ($('[data-pot]', hb) as HTMLElement).onclick = () => g.quickDrink();
-  }
+  private renderHotbar: () => void;
 
   // ------------------------------------------------------------------ goals
   /**

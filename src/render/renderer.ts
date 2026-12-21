@@ -12,6 +12,7 @@ import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
 import { crowdRoom, crowdTagged, plainBody } from './crowdlod';
+import { LabelSpace, labelOpacity } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
@@ -631,7 +632,7 @@ export class Renderer implements Host3D {
   /** Screen boxes (x0, y0, x1, y1) of badges drawn this frame before the names: names keep clear of them. */
   private badgeRoom: number[] = [];
   /** Scratch for flushLabels: the boxes placed so far, and the keys seen this frame. */
-  private placed: number[] = [];
+  private placed = new LabelSpace();
   private seenKeys = new Set<string>();
   private labelAlpha = new Map<string, number>();
   /** How zoomed out the view is for the far-label fade (seethrough zoomOut), eased so a wheel step never pops a label. */
@@ -2035,12 +2036,15 @@ export class Renderer implements Host3D {
     }
     const cv = g.delve ? null : activeCaravan(g);
     if (cv && inView(cv.x, cv.y)) this.caravanDrawables(cv, list);
-    if (!g.delve) for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
-    else
+    // Keep the two rosters exclusive. An unbraced else here binds to the visibility test.
+    if (!g.delve) {
+      for (const a of g.s.agents) if (a.online && inView(a.x, a.y)) list.push({ y: a.y, f: () => this.drawAgent(a) });
+    } else {
       for (const al of delveAllies(g)) {
         const a = g.sim.byId(al.id);
         if (a && !al.down && inView(al.x, al.y)) list.push({ y: al.y, f: () => this.drawAgent(a, al) });
       }
+    }
     for (const d of delveProps(g, this.t, this.propHost, inView)) list.push(d);
     this.fallen(list, inView);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
@@ -2140,7 +2144,14 @@ export class Renderer implements Host3D {
       // 3D, zoomed out: a name wider than its station (or a small roof) shrinks to fit, or hides
       const px = three ? stationLabelPx(stPx, this.textW(ctx, stFont, st.name), st.w, this.zoom) : stPx;
       if (!px) continue;
-      this.outlinedText(px === stPx ? stFont : this.stationFont(px), px, '#ffe6a8', st.name, sx, sy, 'rgba(0,0,0,0.8)');
+      const font = px === stPx ? stFont : this.stationFont(px);
+      const half = this.textW(ctx, font, st.name) / 2 + 2;
+      const edge = labelOpacity(sx - half, sy - px, sx + half, sy + px * 0.35, cw, ch);
+      if (!edge) continue;
+      const alpha = ctx.globalAlpha;
+      ctx.globalAlpha = alpha * edge;
+      this.outlinedText(font, px, '#ffe6a8', st.name, sx, sy, 'rgba(0,0,0,0.8)');
+      ctx.globalAlpha = alpha;
     }
     ctx.restore();
 
@@ -2421,14 +2432,21 @@ export class Renderer implements Host3D {
   private badge(text: string, x: number, y: number, color: string, alpha = 1) {
     const ctx = this.ctx;
     const [sx, sy] = this.worldToScreen(x, y);
+    const px = Math.round(9 + this.zoom * 1.2);
+    const font = `${px}px sans-serif`;
+    const half = this.textW(ctx, font, text) / 2 + 4;
+    const foot = Math.ceil(px * 0.3);
+    alpha *= labelOpacity(sx - half, sy - px, sx + half, sy + foot, this.canvas.width, this.canvas.height);
+    if (!alpha) return;
     ctx.save();
     if (alpha < 1) ctx.globalAlpha = alpha;
-    ctx.font = `${Math.round(9 + this.zoom * 1.2)}px sans-serif`;
+    ctx.font = font;
     ctx.textAlign = 'center';
-    const tw = ctx.measureText(text).width;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(Math.round(sx - tw / 2 - 3), Math.round(sy - 11), Math.round(tw + 6), 14);
-    this.badgeRoom.push(sx - tw / 2 - 3, sy - 11, sx + tw / 2 + 3, sy + 3);
+    ctx.fillStyle = 'rgba(17,13,10,0.78)';
+    ctx.beginPath();
+    ctx.roundRect(Math.round(sx - half), Math.round(sy - px), Math.ceil(2 * half), px + foot, 3);
+    ctx.fill();
+    this.badgeRoom.push(sx - half, sy - px, sx + half, sy + foot);
     ctx.fillStyle = color;
     ctx.fillText(text, Math.round(sx), Math.round(sy));
     ctx.restore();
@@ -3532,9 +3550,9 @@ export class Renderer implements Host3D {
     }
     // badges (a camp's name) were drawn first: names that would cover one step aside, unless hovered or pinned
     const placed = this.placed;
-    placed.length = 0;
-    for (const b of this.badgeRoom) placed.push(b);
-    const room = placed.length;
+    placed.clear();
+    const badges = this.badgeRoom;
+    for (let i = 0; i < badges.length; i += 4) placed.reserve(badges[i], badges[i + 1], badges[i + 2], badges[i + 3], true);
     const seen = this.seenKeys;
     seen.clear();
     const k = Math.min(1, dt * 8);
@@ -3573,23 +3591,22 @@ export class Renderer implements Host3D {
       const x1 = l.sx + w / 2 + 2;
       const y0 = l.sy - lh;
       const y1 = l.sy + (l.sub ? lh : 0) + 3;
-      let free = crowdRoom(l.crowd, crowdShown);
-      if (free)
-        for (let i = l.prio < -300 ? room : 0; i < placed.length; i += 4, st.tests++)
-        if (x0 < placed[i + 2] && x1 > placed[i] && y0 < placed[i + 3] && y1 > placed[i + 1]) {
-          free = false;
-          break;
-        }
-      // the player's own tag and pinned ones always show
-      if (l.prio < -900) free = true;
-      if (free) placed.push(x0, y0, x1, y1), l.crowd && crowdShown++;
+      // Fade the whole tag at the edge, including its second line. A disappearing
+      // tag must not reserve space or leave an isolated level on the screen.
+      const edge = labelOpacity(x0, y0, x1, y1 + 2, cw, ch);
+      if (!edge) {
+        this.labelAlpha.delete(l.key);
+        continue;
+      }
+      const free = l.prio < -900 || (crowdRoom(l.crowd, crowdShown) && placed.fits(x0, y0, x1, y1, l.prio < -300));
+      if (free) placed.reserve(x0, y0, x1, y1), l.crowd && crowdShown++;
       // eased toward shown (free) times what its distance leaves of it: overlaps, distance, zoom steps and hover
       // changes never pop a name in or out
       const alpha = prev + ((free ? Math.max(0, l.far) * (l.crowd ? dim : 1) : 0) - prev) * k;
       this.labelAlpha.set(l.key, alpha);
-      if (alpha < 0.03) continue;
+      if (alpha * edge < 0.03) continue;
       st.drawn++;
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = alpha * edge;
       const tx = l.sx + gw / 2;
       if (l.glyph) {
         const gx = tx - tw / 2 - gw / 2;
@@ -3603,6 +3620,7 @@ export class Renderer implements Host3D {
       }
     }
     ctx.restore();
+    st.tests += placed.tests;
     for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key);
     L.length = 0;
   }
