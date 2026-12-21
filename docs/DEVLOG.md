@@ -3352,7 +3352,7 @@
 - Tests: tests/s33b-*.test.ts (6 files) and tests/qa_s33b.test.ts (21: 37 old or damaged `places` shapes at 296 checkpoints equal to S3.3a, three players in every order, leave and rejoin mid-omen and mid-fight, keeper 6000 ticks with 0 strays, the S2 host over a restart, tick cost within noise). Typecheck, 42 named files (535 tests) and builds pass.
 - Open (one `it.fails`): after a restart with a live omen, a newcomer who joins before its holder makes the realm record a second deed; single-player servers and solo are unaffected. Follow-ups in the roadmap.
 
-## vNEXT — Polish: Look 3 (shores, ice, the stairwell; technical-artist) and Sound 7 (sound-designer)
+## v0.207.4 — Polish: Look 3 (shores, ice, the stairwell; technical-artist) and Sound 7 (sound-designer)
 - A local look-over with screenshots (3D, classic 2D, phone; day, dusk, night).
 - Damp sand follows the shore slope instead of square tile-sized patches, and the lakebed interleaves with land in 3D (`src/render/groundedge.ts`, `renderer.ts`).
 - Ice borders are ragged in both views. `ICE.crackAmt` judged fine at 0.3.
