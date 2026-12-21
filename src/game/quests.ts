@@ -254,7 +254,7 @@ export function accept(g: Game, id: string): true | string {
   if (run) run.x = undefined;
   else (q.a[id] = newRun(0, 0, g.now)), sortRuns(q);
   addSeen(g, q, id);
-  g.system(`Quest taken:${defOf(g, id)!.title}.`, QUEST_COLOR);
+  g.system(`Quest taken: ${defOf(g, id)!.title}.`, QUEST_COLOR);
   g.emit('quest', 'accept', id);
   settle(g, id);
   g.emit('quests');
@@ -432,7 +432,7 @@ function finishStep(g: Game, id: string, def: QuestDef, run: QuestRun) {
   if (run.s >= def.steps.length) {
     // the first solver is whoever answers first, in the riddle's own week (§3c: a late answer only pays)
     if (id === WEEK_ID && weekIndex(run.t) === weekIndex(g.now)) noteSolve(g, weekIndex(run.t), g.p.name, false);
-    g.system(`Quest complete:${def.title}. Claim your reward in the Questbook.`, QUEST_COLOR);
+    g.system(`Quest complete: ${def.title}. Claim your reward in the Questbook.`, QUEST_COLOR);
     g.emit('quest', 'ready', id);
   } else {
     g.system(`${def.title}: ${text.replace(/\.$/, '')} — done.`, QUEST_COLOR);
@@ -844,7 +844,8 @@ export function claim(g: Game, id: string): boolean {
   delete q.a[id]; // (a map entry: removing it keeps the others' order)
   // a notice is claimed for its week (season): it comes back with the next one; the week's first solver is told
   if (isNotice(id)) {
-    q.rc[id] = noticeCycle(id, acceptedAt);
+    // (kept sorted, as a load writes it: one order keeps the saved bytes stable)
+    q.rc = Object.fromEntries(Object.entries({ ...q.rc, [id]: noticeCycle(id, acceptedAt) }).sort((x, y) => (x[0] < y[0] ? -1 : 1)));
     const first = id === WEEK_ID ? g.s.questRealm?.first?.[`w${weekIndex(acceptedAt)}`] : undefined;
     if (first && !first.agent && first.by === g.p.name) g.system(`You are the first in the realm to answer this week's riddle.`, QUEST_COLOR);
   } else q.d.push(id);

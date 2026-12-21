@@ -174,7 +174,7 @@ function layMark(g: Game, def: WorkDef, k: number): number {
 
 /** The player lays `n` blocks from their bags on a work, at the Mason's Yard. Returns the number laid. */
 export function deliverBlocks(g: Game, id: string, n: number): number {
-  const def = WORK[id];
+  const def = Object.prototype.hasOwnProperty.call(WORK, id) ? WORK[id] : undefined; // (a server op's id: never `constructor`)
   if (!def) return 0;
   if (g.delve || !g.nearStation('yard', YARD_RANGE)) return (g.toast('Blocks are laid from the Mason\'s Yard.', '#ff8080'), 0);
   const have = countMat(g.p.inv, def.block);
