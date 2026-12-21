@@ -395,7 +395,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] S3.2 (gameplay): refs `p:<n>` and combat per actor: targets, shares (`w = min(1, 1.2 x share)`), personal loot,
     elites and bosses scaled by engaged players. — v0.198.0: combat per player (`quarry`, shares, personal loot, +50% elite / +70% boss health per extra player); solo byte-identical.
   - [ ] S3.3 (gameplay): `PlayerWorld` part 1: places, ruins per player, outposts, explored, goals, lore, attune, sets, travel.
-  - [x] S3.3a — vNEXT: `PlayerWorld` part 1: ruins, moon, outposts, explored (goals, lore, attune and sets checked).
+  - [x] S3.3a — v0.206.0: `PlayerWorld` part 1: ruins, moon, outposts, explored (goals, lore, attune and sets checked).
   - [ ] S3.3b places: `places` moves into `PlayerWorld` (finds, days, story stages, omens), the cairn stones stay the realm's, omens and Old Rootgrubber are split into a realm part and a per-player part, and each payee gets their own first kill.
   - [ ] S3.3: with two payees the Rootgrubber first-kill flag goes only to the first until places' first kills are per player.
   - [ ] S3.4 (gameplay): economy by player id: order owners, realm mailboxes for offline players, contracts per player.
