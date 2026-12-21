@@ -117,7 +117,7 @@ import { countMat, removeMat } from './inventory';
 import { currentSeason } from './seasons';
 import { UNIQUE } from '../data/uniques';
 import { makeUnique } from './sets';
-import { everyBelow, mine, refOf, type Actor, type PlayerWorld } from './actor';
+import { charOf, everyBelow, mine, refOf, someMine, type Actor, type PlayerWorld } from './actor';
 import type { Payee } from './shares';
 
 /**
@@ -263,18 +263,27 @@ export function ensurePlaces(s: Pick<PlayerWorld, 'places'>): PlacesSave {
 }
 
 /** How far a place's story has gone for the player (PlacesSave.n). */
-export const placeStage = (g: Game, id: string): number => g.s.places?.n?.[id] ?? 0;
+export const placeStage = (g: Game, id: string): number => stageIn(mine(g), id);
+const stageIn = (w: PlayerWorld, id: string): number => w.places?.n?.[id] ?? 0;
+/** Has any player in the game brought a place's story to `stage` (what an adventurer standing there sees)? */
+const stageByAny = (g: Game, id: string, stage: number): boolean => someMine(g, (w) => stageIn(w, id) >= stage);
 const setStage = (save: PlacesSave, id: string, v: number) => ((save.n ??= {})[id] = v);
 
 const sites = (g: Game): PlaceSite[] => (g.delve ? [] : g.world.places ?? []);
 export const placeSite = (g: Game, id: string): PlaceSite | undefined => (g.world.places ?? []).find((p) => p.id === id);
-export const placeFound = (g: Game, id: string): boolean => !!g.s.places?.found.includes(id);
-export const placeSeen = (g: Game, id: string): boolean => !!g.s.places?.seen.includes(id);
+export const placeFound = (g: Game, id: string): boolean => !!mine(g).places?.found.includes(id);
+export const placeSeen = (g: Game, id: string): boolean => !!mine(g).places?.seen.includes(id);
 export const cairnStones = (g: Game): number => g.s.places?.stones ?? 0;
+/** The realm lays `n` more stones on the cairn: how many it has now. */
+function layStones(g: Game, n = 1): number {
+  const p = ensurePlaces(g.s);
+  p.stones += n;
+  return p.stones;
+}
 /** Has the player laid their stone on the cairn this realm day? */
-export const cairnDoneToday = (g: Game): boolean => g.s.places?.d.gw_cairn === realmDay(g.now);
+export const cairnDoneToday = (g: Game): boolean => mine(g).places?.d.gw_cairn === realmDay(g.now);
 /** Has the player used this daily place (the cairn, the shrine, the forge) this realm day? */
-export const usedToday = (g: Game, id: string): boolean => g.s.places?.d[id] === realmDay(g.now);
+export const usedToday = (g: Game, id: string): boolean => mine(g).places?.d[id] === realmDay(g.now);
 /** The sleeper's scattered pages the player has read. */
 export const pagesFound = (g: Game): number => SLEEPER_PAGES.filter((id) => placeFound(g, id)).length;
 /** Has the player lit the Old Beacon again? */
@@ -449,7 +458,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
   // a passed omen waits to be read first (one click, one thing); the place's own use is the next click
   const om = RUNTIME.has(g) ? placeOmen(g, site.id) : undefined;
   if (om && om.endAt > 0 && !om.claimed) return readOmen(g, site, om);
-  const save = ensurePlaces(g.s);
+  const save = ensurePlaces(mine(g));
   const first = !save.found.includes(site.id);
   switch (def.kind) {
     case 'lookout': {
@@ -476,7 +485,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
         return 'done';
       }
       save.d[key] = day;
-      save.stones++;
+      const stones = layStones(g);
       if (mark(save, site.id, true)) g.system(PLACE_LORE[key], '#e8d8a8');
       const b = BOONS[CAIRN_BOON];
       const list = (g.p.tonics ??= []).filter((t) => t.id !== CAIRN_BOON);
@@ -485,7 +494,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       g.recalc();
       g.addFx('heal', site.x + 0.5, site.y + 0.5);
       g.float(g.p.x, g.p.y - 1, b.name, b.color, true);
-      g.toast(`You lay a stone on the cairn (${save.stones} now). ${b.name}: +${b.buff.value}% armor for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
+      g.toast(`You lay a stone on the cairn (${stones} now). ${b.name}: +${b.buff.value}% armor for ${Math.round(b.buff.dur / 60)} minutes.`, b.color);
       seasonNote(g, key);
       seasonGift(g, save, key);
       g.emit('sfx', 'pickup');
@@ -709,7 +718,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
 function lookAtRealmSite(g: Game, site: PlaceSite): PlaceUse {
   const info = g.world.siteInfo?.(site);
   if (!info) return 'none';
-  const save = ensurePlaces(g.s);
+  const save = ensurePlaces(mine(g));
   const first = !save.found.includes(site.id);
   mark(save, site.id, true);
   if (first) g.system(`${info.name}.`, info.color);
@@ -980,7 +989,7 @@ export function lanternView(g: Game, site: PlaceSite): string[] {
 function readOmen(g: Game, site: PlaceSite, om: Omen): PlaceUse {
   om.claimed = true;
   saveOmens(g);
-  mark(ensurePlaces(g.s), site.id, false);
+  mark(ensurePlaces(mine(g)), site.id, false);
   const threat = om.kind === 'rift' ? `a rift and ${om.threat}` : om.threat;
   g.system(fill(om.kept ? OMEN_READ.kept : OMEN_READ.heeded, { place: PLACE[site.id]?.name ?? 'The place', threat }), om.kept ? '#ffe0a0' : '#e0c8ff');
   grantBoon(g, om.kept ? OMEN_BOON_KEPT : OMEN_BOON, om.kept ? 'You kept watch with it.' : 'You heed the omen.');
@@ -1123,19 +1132,27 @@ export function placesTick(g: Game, force = false) {
   if (!list.length) return;
   g.eachPlayer(() => seePlaces(g, list));
   omensTick(g, rt, force);
-  const p = g.p; // W1.1: `settleBoar`
-  const den = placeSite(g, 'gw_den');
-  if (!den) return;
+  settleBoar(g, rt);
+}
+
+/** Is `a` one of the awake Old Rootgrubber's players: who woke him, or who has struck him? */
+const boarPlayer = (rt: PlacesRuntime, m: Monster, a: Actor): boolean => a.ref === rt.boarBy || m.contrib.has(a.ref);
+
+/** Realm: once none of his players is alive, above ground and within SLEEP_RANGE of the wallow, he goes back to sleep. */
+function settleBoar(g: Game, rt: PlacesRuntime) {
   if (rt.boar?.dead) rt.boar = null;
-  const d = dist(p.x, p.y, den.x + 0.5, den.y + 0.5);
-  if (rt.boar) {
-    // the player walked off (or woke up in town): it lumbers back into the wallow to sleep it off
-    if (d > SLEEP_RANGE || p.hp <= 0) {
-      rt.boar.dead = true;
-      rt.boar = null;
-      g.system('Old Rootgrubber lumbers back into the wallow, still grumbling.', '#d8cfb0');
-    }
+  const m = rt.boar;
+  const den = m && placeSite(g, 'gw_den');
+  if (!m || !den) return;
+  for (const a of g.roster) {
+    if (a.rt.delve || !boarPlayer(rt, m, a)) continue;
+    const c = charOf(g, a);
+    if (c.hp > 0 && dist(c.x, c.y, den.x + 0.5, den.y + 0.5) <= SLEEP_RANGE) return;
   }
+  // they walked off (or woke up in town): it lumbers back into the wallow to sleep it off
+  m.dead = true;
+  rt.boar = null;
+  for (const a of g.roster) if (boarPlayer(rt, m, a)) g.withActor(a, () => g.system('Old Rootgrubber lumbers back into the wallow, still grumbling.', '#d8cfb0'));
 }
 
 /** The acting player pins the places they walk close to (never while below the Stair: its floors are another map). */
@@ -1299,13 +1316,19 @@ export function onPlaceFoeDeath(g: Game, m: Monster, pay: readonly Payee[]) {
   if (rt?.boar === m) rt.boar = null;
   if (m.place !== 'gw_den') return;
   for (const { a } of pay) g.withActor(a, () => firstBoar(g, m));
-  // W1.1: told to each of his players who was not paid
-  if (!pay.length) g.system('Old Rootgrubber fell to someone else\'s blade. Its wallow will not stay empty for long.', '#d8cfb0');
+  // his other players (not paid, their first kill still to come) hear of it
+  if (!rt) return;
+  for (const a of g.roster) {
+    if (!boarPlayer(rt, m, a) || pay.some((p) => p.a === a)) continue;
+    g.withActor(a, () => {
+      if (!placeFound(g, 'gw_den')) g.system('Old Rootgrubber fell to someone else\'s blade. Its wallow will not stay empty for long.', '#d8cfb0');
+    });
+  }
 }
 
 /** The acting player beat Old Rootgrubber: the first time, his hoard and a sure piece of gear (their own loot). */
 function firstBoar(g: Game, m: Monster) {
-  const save = ensurePlaces(g.s);
+  const save = ensurePlaces(mine(g));
   if (!mark(save, 'gw_den', true)) return;
   g.dropLoot(m.x, m.y, null, ROOTGRUBBER_GOLD);
   // a sure piece of gear: never plain
@@ -1333,7 +1356,7 @@ function say(g: Game, rt: PlacesRuntime, a: AgentState, text: string) {
  * (on its own, slower clock) one strong enough for the zone sets off for the shrine, the forge or the sleeper.
  */
 export function placesSimTick(g: Game) {
-  if (g.sim.isQuiet || g.delve) return;
+  if (g.sim.isQuiet || everyBelow(g)) return;
   const rt = placesRuntime(g);
   if (rt.nextWildAt < 0) rt.nextWildAt = g.now + rt.r.range(60, 180);
   else if (g.now >= rt.nextWildAt) {
@@ -1396,10 +1419,9 @@ export function placeVisitAct(g: Game, a: AgentState) {
   rt.done.set(a.id, site.id);
   a.task.until = g.now + rt.r.range(4, 10);
   if (site.id === 'gw_cairn') {
-    const save = ensurePlaces(g.s);
-    save.stones++;
+    const stones = layStones(g);
     g.emit('places');
-    if (rt.r.chance(0.5)) say(g, rt, a, fill(rt.r.pick(PLACE_LINES.gw_cairn), { n: save.stones }));
+    if (rt.r.chance(0.5)) say(g, rt, a, fill(rt.r.pick(PLACE_LINES.gw_cairn), { n: stones }));
   } else if (site.id === 'gw_lookout' && rt.r.chance(0.5)) {
     // something real to tell, if there is: a rift, a held camp's smoke; else a plain line
     const R = g.s.rift;
@@ -1421,14 +1443,14 @@ export function placeVisitAct(g: Game, a: AgentState) {
       say(g, rt, a, fill(rt.r.pick(EMBER_LINES.camp), { camp: campKind(c).name, dir: dir(c.x + 0.5, c.y + 0.5) }));
     } else say(g, rt, a, rt.r.pick(PLACE_LINES.ar_forge));
   } else if ((site.id === 'mf_shrine' || site.id === 'ww_sleeper') && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
-  else if (site.id === 'ar_beacon' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(beaconLit(g) ? BEACON_LINES.lit : BEACON_LINES.cold));
-  else if (site.id === 'ww_harp' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(harpWhole(g) ? HARP_LINES.whole : HARP_LINES.broken));
+  else if (site.id === 'ar_beacon' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(stageByAny(g, 'ar_beacon', BEACON_LIT) ? BEACON_LINES.lit : BEACON_LINES.cold));
+  else if (site.id === 'ww_harp' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(stageByAny(g, 'ww_harp', HARP_STAGES) ? HARP_LINES.whole : HARP_LINES.broken));
   else if (PLACE[site.id]?.kind === 'hive') {
     // the comb goes to the adventurer's bags (sold or baked later, like the croft's); a line half the time
     g.giveMat(a.id, 'honeycomb', 1);
     rt.combs++;
     if (rt.r.chance(0.5) && PLACE_LINES[site.id]) say(g, rt, a, rt.r.pick(PLACE_LINES[site.id]));
-  } else if (site.id === 'mf_lantern' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(lanternLit(g) ? LANTERN_LINES.lit : LANTERN_LINES.dark));
+  } else if (site.id === 'mf_lantern' && rt.r.chance(0.5)) say(g, rt, a, rt.r.pick(stageByAny(g, 'mf_lantern', LANTERN_STAGES) ? LANTERN_LINES.lit : LANTERN_LINES.dark));
   // the far places stay in their memory (the profile; the Chronicle counts them)
   if (PLACE_DEEDS[site.id]) g.sim.recordDeed(a, PLACE_DEEDS[site.id]);
 }
@@ -1466,7 +1488,7 @@ export function placesCoarse(g: Game, step: number) {
   if (rt.coarse < COARSE_STONE_EVERY) return;
   const n = Math.floor(rt.coarse / COARSE_STONE_EVERY);
   rt.coarse -= n * COARSE_STONE_EVERY;
-  ensurePlaces(g.s).stones += n;
+  layStones(g, n);
 }
 
 /** The ids of all places, in data order (tests, map pins). */
