@@ -428,15 +428,15 @@ export type HandInResult = 'ok' | 'missing' | 'gone';
 export function playerHandIn(g: Game, id: number): HandInResult {
   const s = g.s;
   const c = s.contracts.open.find((x) => x.id === id);
-  if (!c || c.expiresAt <= s.time) return 'gone';
+  if (!c || !isFor(c, refOf(g)) || c.expiresAt <= s.time) return 'gone';
   if (countMat(g.p.inv, c.mat) < c.qty) return 'missing';
-  const gold = playerReward(s, c);
+  const gold = playerReward(mine(g), c);
   removeMat(g.p.inv, c.mat, c.qty);
   take(s, id);
-  s.contracts.byPlayer++;
+  contractsOf(mine(g)).byPlayer++;
   g.credit(refOf(g), gold, 'contract');
   g.ledger('in', 'contracts', gold);
-  const xp = playerXp(s, c.patron, c.xp);
+  const xp = playerXp(mine(g), c.patron, c.xp);
   g.addXp(c.skill, xp);
   g.toast(`Contract fulfilled: +${gold}g, +${xp} ${SKILL_BY_ID[c.skill].name} xp`, '#ffd47a');
   if (c.from) s.contracts.aftermathFilled = (s.contracts.aftermathFilled ?? 0) + 1;
@@ -521,7 +521,7 @@ export type GrandResult = 'ok' | 'done' | 'missing' | 'none';
 /** Deliver as much of one grand-contract line as the player carries. Completes the order when all lines are full. */
 export function grandDeliver(g: Game, mat: string): GrandResult {
   const s = g.s;
-  const gc = s.contracts.grand;
+  const gc = grandOf(g);
   if (!gc || gc.done || s.time >= grandEndsAt(gc)) return 'none';
   const line = gc.lines.find((l) => l.mat === mat);
   if (!line || line.got >= line.qty) return 'none';
@@ -539,12 +539,13 @@ export function grandDeliver(g: Game, mat: string): GrandResult {
     return 'ok';
   }
   gc.done = true;
-  s.contracts.grandsDone = (s.contracts.grandsDone ?? 0) + 1;
+  const own = contractsOf(mine(g));
+  own.grandsDone = (own.grandsDone ?? 0) + 1;
   s.contracts.fulfilled++;
   g.credit(refOf(g), gc.gold, 'contract');
   g.ledger('in', 'contracts', gc.gold);
   for (const rw of gc.reward) g.giveMat(refOf(g), rw.mat, rw.qty);
-  for (const p of PATRONS) addRep(s, p.id, gc.rep);
+  for (const p of PATRONS) addRep(mine(g), p.id, gc.rep);
   const extra = gc.reward.map((rw) => qtyName(rw.mat, rw.qty)).join(', ');
   g.toast(`Grand contract complete: +${gc.gold}g, ${extra}!`, '#ffd47a');
   g.say('', `${g.p.name} completed ${GRAND_PATRON}'s grand contract for the week. The bells ring for them.`, 'event', '#ffd47a');
@@ -597,11 +598,13 @@ export function agentKnowsRecipe(a: AgentState, r: Recipe): boolean {
 export function playerRep(g: Game, patronName: string, pts: number) {
   const patron = PATRON_BY_NAME[patronName];
   if (!patron) return;
-  const up = addRep(g.s, patron.id, pts);
+  const w = mine(g);
+  const own = contractsOf(w);
+  const up = addRep(w, patron.id, pts);
   const rival = PATRON_BY_ID[patron.rival];
-  const lost = rival && !hasPerk(g.s, patron.id, 'calm') ? coolRival(g.s.contracts.rep ?? {}, rival.id, pts) : 0;
+  const lost = rival && !hasPerk(w, patron.id, 'calm') ? coolRival(own.rep ?? {}, rival.id, pts) : 0;
   if (lost > 0) {
-    g.s.contracts.rivalLost = (g.s.contracts.rivalLost ?? 0) + lost;
+    own.rivalLost = (own.rivalLost ?? 0) + lost;
     g.system(`${capital(rival.name)} hears you have been working for ${patron.name} and cools a little (−${lost} standing).`, '#b8a0c8');
   }
   if (up <= 0) return;
@@ -611,9 +614,8 @@ export function playerRep(g: Game, patronName: string, pts: number) {
   const secret = patronSecret(patron.id);
   if (secret && up === SECRET_TIER) g.system(`${capital(patron.name)} shares a trade secret with you: "${secret.name}" (${SKILL_BY_ID[secret.skill].name} ${secret.level}).`, '#ffcf6a');
   if (up === TITLE_TIER) {
-    const C = g.s.contracts;
-    if (C.title === undefined) C.title = patron.id;
-    g.system(`${capital(patron.name)} names you "${patron.title}". ${C.title === patron.id ? 'You now bear the title' : 'Wear it from the Contract Board'}.`, t.color);
+    if (own.title === undefined) own.title = patron.id;
+    g.system(`${capital(patron.name)} names you "${patron.title}". ${own.title === patron.id ? 'You now bear the title' : 'Wear it from the Contract Board'}.`, t.color);
     g.say('', `${g.p.name} is named "${patron.title}" by ${patron.name}.`, 'event', t.color);
   }
 }
@@ -725,14 +727,15 @@ export function playerGearHandIn(g: Game, id: number): HandInResult {
   if (!gc || gc.expiresAt <= s.time) return 'gone';
   const cand = bestGearCandidate(g, gc);
   if (!cand) return 'missing';
-  const gold = playerGearReward(s, gc);
+  const gold = playerGearReward(mine(g), gc);
   g.p.inv[cand.i] = null;
   s.contracts.gear = s.contracts.gear!.filter((x) => x.id !== id);
   s.contracts.fulfilled++;
-  s.contracts.gearDone = (s.contracts.gearDone ?? 0) + 1;
+  const own = contractsOf(mine(g));
+  own.gearDone = (own.gearDone ?? 0) + 1;
   g.credit(refOf(g), gold, 'contract');
   g.ledger('in', 'contracts', gold);
-  const xp = playerXp(s, gc.patron, gc.xp);
+  const xp = playerXp(mine(g), gc.patron, gc.xp);
   g.addXp(gc.skill, xp);
   g.toast(`Gear order fulfilled: +${gold}g, +${xp} ${SKILL_BY_ID[gc.skill].name} xp`, '#ffd47a');
   g.say('', `${g.p.name} delivered [${cand.item.name}] to ${gc.patron}.`, 'event', '#e8c87a');
@@ -851,8 +854,8 @@ export function playerTitle(s: PlayerWorld): string | null {
 
 /** Wear an earned title ('' takes it off). Returns false if not earned. */
 export function setPlayerTitle(g: Game, patronId: string): boolean {
-  if (patronId && !earnedTitles(g.s).some((p) => p.id === patronId)) return false;
-  g.s.contracts.title = patronId;
+  if (patronId && !earnedTitles(mine(g)).some((p) => p.id === patronId)) return false;
+  contractsOf(mine(g)).title = patronId;
   // one title is worn at a time: a patron's takes a quest title off (quests.ts)
   if (patronId && g.p.quests?.title) g.p.quests.title = undefined;
   g.emit('contracts');

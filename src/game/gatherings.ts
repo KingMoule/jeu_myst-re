@@ -4,12 +4,12 @@ import { MAT, MATERIALS } from '../data/items';
 import { SKILL_BY_ID } from '../data/skills';
 import { countMat, removeMat } from './inventory';
 import { bestAsk, bestBid, placeOrder } from './market';
-import { CONTRACT_GOODS, PATRON_BY_ID, PATRONS, REP_TIERS, agentRep, agentRepOf, hasPerk, playerRep, qtyName, repOf, repTier, type Patron } from './contracts';
+import { CONTRACT_GOODS, PATRON_BY_ID, PATRONS, REP_TIERS, agentRep, agentRepOf, contractsOf, hasPerk, playerRep, playerRepFor, qtyName, repOf, repTier, type Patron } from './contracts';
 import { adjustBond } from './bonds';
 import { RECIPE, type Recipe } from '../data/recipes';
 import type { AgentState, GameState } from './state';
 import type { Game } from './game';
-import { SOLO_REF, isMe, isPlayerRef, refOf } from './actor';
+import { SOLO_REF, actorOf, charOf, isPlayerRef, mine, refOf, someMine, type PlayerWorld } from './actor';
 
 /**
  * Patron gatherings (Contracts 5.0): now and then a patron hosts an event by the Contract Board — a feast, a
@@ -34,6 +34,8 @@ export interface Gathering {
   came: string[];
   /** Gift standing the player earned here so far (before the host perk), toward GATHER_REP_CAP. */
   repGiven?: number;
+  /** S3.4b: the same for every other player, by ref (`repGiven` is the solo player's: `giftRepOf`). */
+  repBy?: Record<string, number>;
   done?: boolean;
   /** Called early and paid for by this guest: 'player', or an adventurer's id (Contracts 7.0). */
   sponsor?: string;
@@ -49,8 +51,10 @@ export interface GatheringLog {
   gifts: number;
   /** Guest of honour (most generous), by name. */
   top?: string;
-  /** The player came. */
+  /** The solo player came. */
   you?: boolean;
+  /** S3.4b: the other players who came, by ref. */
+  who?: string[];
   /** Sponsored by (a name). */
   sponsor?: string;
 }
@@ -189,7 +193,7 @@ function announce(g: Game, H: Gathering) {
   const who = sponsorName(g, H);
   const by = who ? `, sponsored by ${who},` : '';
   g.say('', `${k.icon} ${cap(P.name)} will host the ${k.name}${by} by the Contract Board in ${mins} minute${mins > 1 ? 's' : ''}. ${k.purpose} Guests are welcome; gifts of ${wantsText(k)} win their regard (${MAT[k.special].name} most of all).`, 'event', k.color);
-  g.toast(`${k.icon} ${cap(P.name)}: the ${k.name} soon`, k.color);
+  g.eachPlayer(() => g.toast(`${k.icon} ${cap(P.name)}: the ${k.name} soon`, k.color));
 }
 
 /** Schedules, opens and closes gatherings; offline (`quiet`), adventurers arrive abstractly. Called every few seconds. */
@@ -215,7 +219,10 @@ export function tickGatherings(g: Game, dt: number, quiet: boolean) {
   }
   const O = openGathering(s);
   if (!O) return;
-  if (!quiet && !g.delve && !O.came.includes(refOf(g)) && dist(g.p.x, g.p.y, O.x + 0.5, O.y + 0.5) <= 5) playerArrives(g, O);
+  if (!quiet)
+    g.eachPlayer(() => {
+      if (!g.delve && !O.came.includes(refOf(g)) && dist(g.p.x, g.p.y, O.x + 0.5, O.y + 0.5) <= 5) playerArrives(g, O);
+    });
   if (quiet) {
     // offline: those who would have walked over simply turn up
     const p = Math.min(1, dt / 600);
@@ -223,11 +230,11 @@ export function tickGatherings(g: Game, dt: number, quiet: boolean) {
   }
 }
 
-/** Who paid for this gathering, by name (the player's or an adventurer's), or undefined. */
+/** Who paid for this gathering, by name (a player's or an adventurer's, in the realm or not), or undefined. */
 export function sponsorName(g: Game, G: Gathering): string | undefined {
   if (!G.sponsor) return undefined;
-  if (isMe(g, G.sponsor)) return g.p.name;
-  return g.sim.byId(G.sponsor)?.name ?? G.sponsorName;
+  const pa = actorOf(g, G.sponsor);
+  return pa ? charOf(g, pa).name : g.sim.byId(G.sponsor)?.name ?? G.sponsorName;
 }
 
 function keenness(a: AgentState, G: Gathering): number {
@@ -246,11 +253,12 @@ function closeGathering(g: Game, G: Gathering, quiet: boolean) {
   const ranked = Object.entries(G.by).filter(([id, q]) => q > 0 && (isPlayerRef(id) || g.sim.byId(id))).sort((x, y) => y[1] - x[1]);
   const gifts = Object.values(G.by).reduce((t, q) => t + q, 0);
   let top: string | undefined;
-  if (ranked.length && P) {
-    const [id] = ranked[0];
-    if (isMe(g, id)) {
-      top = g.p.name;
-      playerRep(g, P.name, GATHER_HONOUR_REP);
+  const id = ranked[0]?.[0];
+  const pt = actorOf(g, id);
+  if (id && P) {
+    if (isPlayerRef(id)) {
+      top = pt ? charOf(g, pt).name : (id === G.sponsor && G.sponsorName) || 'an absent wayfarer';
+      playerRepFor(g, id, P.name, GATHER_HONOUR_REP);
     } else {
       const a = g.sim.byId(id)!;
       top = a.name;
@@ -259,10 +267,11 @@ function closeGathering(g: Game, G: Gathering, quiet: boolean) {
     }
   }
   const sponsor = sponsorName(g, G);
-  if (isMe(g, G.sponsor) && P) {
-    const pts = SPONSOR_REP + Math.min(SPONSOR_GUEST_REP, G.came.filter((x) => !isMe(g, x)).length);
-    playerRep(g, P.name, pts);
-    if (!quiet) g.toast(`${k.icon} ${cap(P.name)} thanks you for sponsoring the ${k.name} (+${pts} standing)`, k.color);
+  if (G.sponsor && isPlayerRef(G.sponsor) && P) {
+    const pts = SPONSOR_REP + Math.min(SPONSOR_GUEST_REP, G.came.filter((x) => x !== G.sponsor).length);
+    playerRepFor(g, G.sponsor, P.name, pts);
+    const ps = actorOf(g, G.sponsor);
+    if (!quiet && ps) g.withActor(ps, () => g.toast(`${k.icon} ${cap(P.name)} thanks you for sponsoring the ${k.name} (+${pts} standing)`, k.color));
   } else if (G.sponsor && P) {
     const a = g.sim.byId(G.sponsor);
     if (a) {
@@ -271,12 +280,16 @@ function closeGathering(g: Game, G: Gathering, quiet: boolean) {
       g.sim.recordDeed(a, `Sponsored ${P.name}'s ${k.name} (${G.came.length} guest${G.came.length === 1 ? '' : 's'}).`);
     }
   }
-  C.gatherLog!.unshift({ t: Math.round(g.now), patron: G.patron, guests: G.came.length, gifts, ...(top ? { top } : {}), ...(G.came.includes(refOf(g)) ? { you: true } : {}), ...(sponsor ? { sponsor } : {}) });
+  const who = G.came.filter((x) => x !== SOLO_REF && isPlayerRef(x));
+  C.gatherLog!.unshift({ t: Math.round(g.now), patron: G.patron, guests: G.came.length, gifts, ...(top ? { top } : {}), ...(G.came.includes(SOLO_REF) ? { you: true } : {}), ...(sponsor ? { sponsor } : {}), ...(who.length ? { who } : {}) });
   if (C.gatherLog!.length > LOG_CAP) C.gatherLog!.length = LOG_CAP;
   if (!quiet && P) {
-    g.say('', `${k.icon} The ${k.name} ends: ${G.came.length} guest${G.came.length === 1 ? '' : 's'}, ${gifts} gift${gifts === 1 ? '' : 's'}.${sponsor ? ` Raise a cup to ${sponsor}, who paid for it all.` : ''}${top ? ` A toast from ${P.name}: to ${top === g.p.name ? 'you' : top}, the most generous guest.` : ''}`, 'event', k.color);
-    if (top && top !== g.p.name) {
-      const a = g.s.agents.find((x) => x.name === top);
+    // (said once for everyone: "you" only when nobody else is there to read it; else a toast of their own)
+    const alone = g.roster.length === 1;
+    g.say('', `${k.icon} The ${k.name} ends: ${G.came.length} guest${G.came.length === 1 ? '' : 's'}, ${gifts} gift${gifts === 1 ? '' : 's'}.${sponsor ? ` Raise a cup to ${sponsor}, who paid for it all.` : ''}${top ? ` A toast from ${P.name}: to ${pt && alone ? 'you' : top}, the most generous guest.` : ''}`, 'event', k.color);
+    if (pt && !alone) g.withActor(pt, () => g.toast(`${k.icon} A toast to you, the most generous guest (+${GATHER_HONOUR_REP} standing)`, k.color));
+    if (id && !isPlayerRef(id)) {
+      const a = g.sim.byId(id);
       if (a?.online && rng(g).chance(0.6)) g.sim.queueLine(a.name, rng(g).pick([`Guest of honour at the ${k.name}? I only brought what I had!`, `Thank you, ${P.name}. Same time next year.`]), 3);
     }
   }
@@ -304,14 +317,17 @@ export function playerGiftRoom(G: Gathering, me: string = SOLO_REF): number {
   return Math.max(0, GATHER_PLAYER_CAP - (G.by[me] ?? 0));
 }
 
+/** Gift standing player `me` earned at this gathering so far (before the host perk). */
+const giftRepOf = (G: Gathering, me: string): number => (me === SOLO_REF ? G.repGiven : G.repBy?.[me]) ?? 0;
+
 /** Standing the player's next `q` units would earn (per-gathering cap and host perk included). */
-export function playerGiftRep(s: GameState, G: Gathering, mat: string, q: number): number {
-  const left = Math.max(0, GATHER_REP_CAP - (G.repGiven ?? 0));
+export function playerGiftRep(s: PlayerWorld, G: Gathering, mat: string, q: number, me: string = SOLO_REF): number {
+  const left = Math.max(0, GATHER_REP_CAP - giftRepOf(G, me));
   return Math.min(left, giftRep(mat, q, G)) * (hasPerk(s, G.patron, 'host') ? 2 : 1);
 }
 
 /** Gold thanks for `q` units (host perk: +50%). */
-export function playerGiftThanks(s: GameState, G: Gathering, mat: string, q: number): number {
+export function playerGiftThanks(s: PlayerWorld, G: Gathering, mat: string, q: number): number {
   return Math.round(MAT[mat].baseValue * q * GATHER_THANKS * (hasPerk(s, G.patron, 'host') ? 1.5 : 1));
 }
 
@@ -328,12 +344,15 @@ export function playerGive(g: Game, mat: string): GiveResult {
   const q = Math.min(countMat(g.p.inv, mat), playerGiftRoom(G, refOf(g)));
   if (q <= 0) return { ok: false, msg: playerGiftRoom(G, refOf(g)) <= 0 ? 'You have given all you can at this gathering.' : 'You carry none of that.' };
   if (!G.came.includes(refOf(g))) playerArrives(g, G);
-  const rep = playerGiftRep(s, G, mat, q);
-  const gold = playerGiftThanks(s, G, mat, q);
+  const rep = playerGiftRep(mine(g), G, mat, q, refOf(g));
+  const gold = playerGiftThanks(mine(g), G, mat, q);
   removeMat(g.p.inv, mat, q);
   G.by[refOf(g)] = (G.by[refOf(g)] ?? 0) + q;
-  G.repGiven = (G.repGiven ?? 0) + giftRep(mat, q, G);
-  s.contracts.gatherGifts = (s.contracts.gatherGifts ?? 0) + q;
+  const total = giftRepOf(G, refOf(g)) + giftRep(mat, q, G);
+  if (refOf(g) === SOLO_REF) G.repGiven = total;
+  else (G.repBy ??= {})[refOf(g)] = total;
+  const own = contractsOf(mine(g));
+  own.gatherGifts = (own.gatherGifts ?? 0) + q;
   const P = PATRON_BY_ID[G.patron];
   if (rep > 0) playerRep(g, P.name, rep);
   g.credit(refOf(g), gold, 'contract');
@@ -491,6 +510,8 @@ export function sanitizeContracts5(raw: any) {
       G.came = G.came.filter((x: any, i: number, arr: any[]) => typeof x === 'string' && arr.indexOf(x) === i);
       for (const id of Object.keys(G.by)) if (!(Number.isFinite(G.by[id]) && G.by[id] >= 0)) delete G.by[id];
       if (G.repGiven !== undefined && !(Number.isFinite(G.repGiven) && G.repGiven >= 0)) G.repGiven = 0;
+      if (G.repBy !== undefined && (!G.repBy || typeof G.repBy !== 'object' || Array.isArray(G.repBy))) delete G.repBy;
+      for (const id of Object.keys(G.repBy ?? {})) if (!(Number.isFinite(G.repBy[id]) && G.repBy[id] >= 0)) delete G.repBy[id];
       if (G.sponsor !== undefined && typeof G.sponsor !== 'string') delete G.sponsor;
       if (G.sponsorName !== undefined && typeof G.sponsorName !== 'string') delete G.sponsorName;
     }
@@ -523,18 +544,19 @@ export function sponsorBlock(g: Game, patronId: string): string {
   const P = PATRON_BY_ID[patronId];
   if (!P || !GATHER_KINDS[patronId]) return 'Nobody to host it.';
   if (g.delve) return 'Climb back up to the Contract Board first.';
-  if (repTier(repOf(s, patronId)) < SPONSOR_TIER) return `Reach ${REP_TIERS[SPONSOR_TIER].name} standing with ${P.name} first.`;
+  if (repTier(repOf(mine(g), patronId)) < SPONSOR_TIER) return `Reach ${REP_TIERS[SPONSOR_TIER].name} standing with ${P.name} first.`;
   if (currentGathering(s)) return 'A gathering is already announced.';
-  const wait = sponsorWait(s);
+  const wait = sponsorWait(s, mine(g));
   if (wait > 0) return 'The patrons need time before another sponsored gathering.';
   if (g.p.gold < SPONSOR_FEE) return `Sponsoring costs ${SPONSOR_FEE}g.`;
   return '';
 }
 
-/** World seconds left before anyone (the player or an adventurer) may sponsor again: the cooldown is shared. */
-export function sponsorWait(s: GameState): number {
+/** World seconds left before the player of `w` may sponsor (again): since their own last one, or an adventurer's. */
+export function sponsorWait(s: GameState, w: PlayerWorld = s): number {
   const C = s.contracts;
-  const at = Math.max(Number.isFinite(C.sponsorAt) ? C.sponsorAt! : -Infinity, Number.isFinite(C.agentSponsorAt) ? C.agentSponsorAt! : -Infinity);
+  const own = w.contracts?.sponsorAt;
+  const at = Math.max(Number.isFinite(own) ? own! : -Infinity, Number.isFinite(C.agentSponsorAt) ? C.agentSponsorAt! : -Infinity);
   return Number.isFinite(at) ? Math.max(0, at + SPONSOR_COOLDOWN - s.time) : 0;
 }
 
@@ -549,10 +571,11 @@ export function sponsorGathering(g: Game, patronId: string): { ok: boolean; msg:
   g.ledger('out', 'sponsorship', SPONSOR_FEE);
   const [x, y] = spot(g);
   const id = C.gatherNextId!++;
-  const H: Gathering = { id, patron: patronId, x, y, at: now + GATHER_LEAD, ends: now + GATHER_LEAD + GATHER_LEN, by: {}, came: [], sponsor: refOf(g) };
+  const H: Gathering = { id, patron: patronId, x, y, at: now + GATHER_LEAD, ends: now + GATHER_LEAD + GATHER_LEN, by: {}, came: [], sponsor: refOf(g), ...(refOf(g) === SOLO_REF ? {} : { sponsorName: g.p.name }) };
   C.gathering = H;
-  C.sponsorAt = now;
-  C.sponsored = (C.sponsored ?? 0) + 1;
+  const own = contractsOf(mine(g));
+  own.sponsorAt = now;
+  own.sponsored = (own.sponsored ?? 0) + 1;
   C.gatherNextAt = Math.max(C.gatherNextAt ?? 0, H.ends + new RNG((s.seed ^ (id * 7919)) >>> 0).range(...GATHER_GAP));
   announce(g, H);
   g.system(`You paid ${SPONSOR_FEE}g to sponsor ${PATRON_BY_ID[patronId].name}'s ${GATHER_KINDS[patronId].name}. Its host will thank you when it ends.`, GATHER_KINDS[patronId].color);
@@ -638,7 +661,8 @@ export function agentSponsorCandidates(g: Game): AgentState[] {
  */
 export function maybeAgentSponsor(g: Game, dt: number, quiet: boolean): AgentState | null {
   const s = g.s;
-  if (currentGathering(s) || sponsorWait(s) > 0) return null;
+  // (adventurers wait after any player's gathering, and after their own even with no player in the game)
+  if (currentGathering(s) || sponsorWait(s, {}) > 0 || someMine(g, (w) => sponsorWait(s, w) > 0)) return null;
   if (!srng(g).chance(Math.min(1, dt / AGENT_SPONSOR_MEAN))) return null;
   const pool = agentSponsorCandidates(g);
   if (!pool.length) return null;

@@ -14,7 +14,7 @@
 // - Roles (Q1b, RoleDef): a role step's adventurer is picked by a hash (no rng), posts a real Need reserved for the
 //   player (needs.ts), and is replaced when they leave, die or stay away; the stand-in always takes the goods too.
 import type { Game } from './game';
-import { mine, refOf, type Actor } from './actor';
+import { SOLO_REF, mine, refOf, type Actor } from './actor';
 import type { AgentState, GameState, PlayerState } from './state';
 import { openChest } from './questrewards';
 import { KEEPSAKE } from '../data/homestead';
@@ -673,7 +673,7 @@ function keepRole(g: Game, qid: string, def: QuestDef, run: QuestRun): boolean {
     } else watch.away = -1;
   }
   const b = roleBranch(st);
-  const need = b?.act === 'give' ? roleNeed(g.s, qid) : undefined;
+  const need = b?.act === 'give' ? roleNeed(g.s, qid, refOf(g)) : undefined;
   if (b?.act === 'give' && (!need || need.by !== run.who)) lost = true;
   if (!lost) {
     // (the board shows a time left: a held role's Need stays up)
@@ -704,7 +704,7 @@ export function dropOrphanNeeds(g: Game) {
   if (!open) return;
   for (let i = open.length - 1; i >= 0; i--) {
     const n = open[i];
-    if (!n.q) continue;
+    if (!n.q || (n.to ?? SOLO_REF) !== refOf(g)) continue; // (another player's role is theirs to judge)
     const run = g.p.quests?.a[n.q];
     const def = defOf(g, n.q);
     const st = run && def && !run.x ? def.steps[run.s] : undefined;
@@ -895,7 +895,8 @@ export function wearTitle(g: Game, title: string | null): boolean {
   else if (q.titles.includes(title)) q.title = title;
   else return false;
   // one title is worn at a time: a quest title takes a patron's off (contracts.ts)
-  if (q.title && g.s.contracts.title) g.s.contracts.title = '';
+  const C = mine(g).contracts;
+  if (q.title && C?.title) C.title = '';
   g.emit('quests');
   g.emit('contracts');
   return true;
@@ -1049,7 +1050,7 @@ export function markerSpec(g: Game): { key: string; spec?: GoalTargetSpec } | nu
  */
 function stepMark(g: Game, qid: string, def: QuestDef, run: QuestRun): GoalTargetSpec | undefined {
   const st = def.steps[run.s];
-  if (st.role && run.who && run.who !== STAND_IN && roleBranch(st)?.act === 'give' && roleNeed(g.s, qid)) return { station: 'contracts' };
+  if (st.role && run.who && run.who !== STAND_IN && roleBranch(st)?.act === 'give' && roleNeed(g.s, qid, refOf(g))) return { station: 'contracts' };
   const mark = st.mark;
   if (!mark || mark === 'none') return undefined;
   if (mark !== 'zone') return mark;
