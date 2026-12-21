@@ -5,13 +5,16 @@ import { CARAVAN_SAID } from '../src/data/caravans';
 import { MAT } from '../src/data/items';
 import { OUTPOST_SHORT } from '../src/data/outpost';
 import { KEEPER_REF, charOf } from '../src/game/actor';
-import { SPONSOR_SHARE, activeCaravan, caravanRuntime, guardPay, playerShare, sharePay, type Caravan } from '../src/game/caravans';
+import {
+  PAY_ROUND, SPONSOR_SHARE, activeCaravan, caravanRuntime, guardGoods, guardPay, playerShare, sharePay, sponsorOwner, type Caravan,
+} from '../src/game/caravans';
 import type { Game } from '../src/game/game';
 import { countMat } from '../src/game/inventory';
+import { AGENT_ORDER_TTL, MARKET_TAX, expireOrders } from '../src/game/market';
 import type { AwayMail } from '../src/game/state';
 import { heard, withKeeper } from './s33b-kit';
 import { drift, inRealm, leave, purse, rejoin } from './s34-kit';
-import { beside, found, nearHome, roll, send, stockPost, wagon, walked } from './s34c-kit';
+import { beside, buyCargo, calm, found, nearEnd, nearHome, roll, send, stockPost, wagon, walked } from './s34c-kit';
 
 /** A stack that runs through the wagon's code or the mail's. */
 const CARAVAN_CODE = /game[\\/](caravans|mail)\.ts/;
@@ -124,7 +127,7 @@ const theRun = () => (shared ??= longRun());
 function payLines(said: { ref: string; text: string }[], cv: Caravan, share: number, line: (gold: number) => string) {
   const pay = sharePay(guardPay(cv.level), share);
   const out: { ref: string; text: string; gold: number }[] = [];
-  for (let gold = Math.round(pay * 0.9); gold <= Math.round(pay * 1.1); gold++)
+  for (let gold = Math.round(pay * PAY_ROUND[0]); gold <= Math.round(pay * PAY_ROUND[1]); gold++)
     for (const l of said) if (l.text === line(gold)) out.push({ ...l, gold });
   return out;
 }
@@ -160,7 +163,7 @@ describe('S3.4c with a keeper', () => {
 
     // a: paid as they came through the gate, once
     const good = second.goods[second.slot % second.goods.length];
-    const goods = `${2 + Math.min(3, second.zone)} ${MAT[good].name}`;
+    const goods = `${guardGoods(second.zone)} ${MAT[good].name}`;
     const shareA = playerShare(second, a.ref);
     const paidA = payLines(said, second, shareA, (gold) => CARAVAN_SAID.paid(gold, goods, shareA));
     expect(paidA.map((l) => l.ref)).toEqual([a.ref]);
@@ -190,6 +193,38 @@ describe('S3.4c with a keeper', () => {
     expect(g.s.market.away).toBeUndefined();
 
     expect(Math.abs(drift(g) - d0)).toBeLessThan(1e-6);
+  }, 120000);
+
+  it("b's wagon unloads while b is away (g.update until its phase is 'trade'), two crates are sold and the rest expires: the crates go up under b's owner; at the join b alone hears CARAVAN_SAID.delivered(true, ...) then .unsold, once, with stats.sponsored 1, 80% of the sales and the crates; the keeper's purse, bags and record do not move; no stray", () => {
+    const { g, a, b, k, cv, said } = stage();
+    const keeper = () => JSON.stringify([charOf(g, k).gold, charOf(g, k).inv, k.mine, g.s.market.mailbox]);
+    const kept = keeper();
+    const gold = charOf(g, b).gold;
+    const gone = leave(g, b);
+    calm(cv);
+    nearEnd(cv);
+    const { mat, qty, price } = cv.sponsor!;
+    const bad = watch(g, () => {
+      for (let i = 0; i < 100 && cv.phase !== 'trade'; i++) g.update(0.1);
+      expect(cv.phase).toBe('trade');
+      expect(g.s.sponsorCargo).toBeUndefined();
+      expect(g.s.market.orders.filter((o) => o.owner === sponsorOwner(b.ref)).map((o) => [o.side, o.mat, o.qty])).toEqual([['sell', mat, qty]]);
+      expect(buyCargo(g, cv, 2)).toBe(2);
+      inRealm(g, () => expireOrders(g.s.market, g.settlement, g.now + AGENT_ORDER_TTL + 5));
+    });
+    const what = (n: number) => `${n} ${MAT[mat].name}`;
+    const told = [CARAVAN_SAID.delivered(true, OUTPOST_SHORT, what(qty), `${price}g`, SPONSOR_SHARE), CARAVAN_SAID.unsold(OUTPOST_SHORT, what(qty - 2))];
+    const heardOf = () => said.filter((l) => told.includes(l.text) || l.text === CARAVAN_SAID.reached(OUTPOST_SHORT));
+    expect(heardOf()).toEqual([]);
+    const back = rejoin(g, gone);
+    expect(heardOf()).toEqual(told.map((text) => ({ ref: b.ref, text })));
+    expect(charOf(g, back).stats.sponsored).toBe(1);
+    expect(charOf(g, back).gold - gold).toBeCloseTo(price * 2 * (1 - MARKET_TAX) * SPONSOR_SHARE, 6);
+    expect(countMat(charOf(g, back).inv, mat)).toBe(qty - 2);
+    expect(charOf(g, a).stats.sponsored ?? 0).toBe(0);
+    expect(keeper()).toBe(kept);
+    expect(g.s.market.away).toBeUndefined();
+    expect(bad[0] ?? '').toBe('');
   }, 120000);
 
   it('the same script twice, 600 updates each, gives the same JSON of [g.s.market, a\'s and b\'s stats, everything said]', () => {

@@ -379,4 +379,30 @@ describe('S3.4c the sponsored wagon', () => {
     expect(choice(a).ask).toBe(others);
     expect(choice(a).cost).toBeCloseTo(choice(a).qty * others, 6);
   });
+
+  it("b's wagon loads a's crates off the book: they pay the price, a gets their sponsor's part of it and the rest leaves; no crate is lost or doubled and drift(g) stays 0", () => {
+    const { g, a, b } = stage();
+    const first = send(g, a, 0.1);
+    deliver(g, first);
+    first.hp = 0;
+    tick(g);
+    stockPost(g); // (lifts the drovers' rest; its asks are dearer than a's)
+    purse(g, b, 5000);
+    const { mat, qty } = first.sponsor!;
+    const goldA = charOf(g, a).gold;
+    const units = () => g.s.market.orders.filter((o) => o.side === 'sell' && o.mat === mat).reduce((n, o) => n + o.qty, 0);
+    const [d0, u0, out0] = [drift(g), units(), g.s.ledger.goldOut['caravan goods'] ?? 0];
+    const next = as(g, b, () => sponsorCaravan(g, mat)) as Caravan;
+    expect(typeof next).toBe('object');
+    const got = next.sponsor!.qty;
+    const fromA = qty - onBook(g, a.ref);
+    expect(fromA).toBe(Math.min(qty, got));
+    expect(u0 - units()).toBe(got);
+    const paid = 0.1 * fromA * (1 - MARKET_TAX);
+    expect(charOf(g, a).gold - goldA).toBeCloseTo(paid * SPONSOR_SHARE, 6);
+    expect(g.s.ledger.goldOut['caravan goods'] - out0).toBeCloseTo(paid * (1 - SPONSOR_SHARE), 6);
+    expect(charOf(g, b).gold).toBeCloseTo(5000 - sentFor(next), 6);
+    expect(held(g, b, mat)).toBe(0);
+    expect(drift(g) - d0).toBeCloseTo(0, 6);
+  });
 });

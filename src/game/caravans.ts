@@ -999,7 +999,12 @@ function endTrip(g: Game, rt: CaravanRuntime, cv: Caravan) {
 
 /** Guards' pay per head (gold) for a caravan of this level. */
 export const guardPay = (level: number) => monsterStats(level, { hpMul: 1, dmgMul: 1 }).gold * 14;
-/** A player's part of a guard's pay for their share of the trip (live, the master rounds it up or down a tenth). */
+/** The master's own rounding of a live trip's pay, a guard at a time: from a tenth less to a tenth more. */
+export const PAY_ROUND = [0.9, 1.1] as const;
+/** The far zone's goods each guard gets with it (units), and the crates a plundered wagon spills. */
+export const guardGoods = (zone: number) => 2 + Math.min(3, zone);
+export const spillCrates = (zone: number) => 3 + Math.min(3, zone);
+/** A player's part of a guard's pay for their share of the trip (live, rounded by PAY_ROUND). */
 export const sharePay = (pay: number, share: number) => pay * (0.25 + 0.75 * share);
 
 /** The acting player has their pay for a trip: their quest hears of a trip brought home, and they are told. */
@@ -1028,14 +1033,14 @@ function arrive(g: Game, rt: CaravanRuntime, cv: Caravan) {
     g.say('', `The caravan from ${zn} rolls through the gate${side}.${what ? ` ${what} go up on the Trading Post's book${whose}.` : ''}`, 'event', CARAVAN_COLOR);
   } else g.say('', `The caravan from ${zn} rolls through the gate${side}. ${zn} goods are in town.`, 'event', CARAVAN_COLOR);
   const good = cv.goods[cv.slot % cv.goods.length];
-  const qty = cv.turned ? 0 : 2 + Math.min(3, cv.zone);
+  const qty = cv.turned ? 0 : guardGoods(cv.zone);
   // each player's part: time beside it on the road and their share of the raiders' damage (wherever they stand now; one
   // who has left the game finds it all as they join)
   for (const ref of shareRefs(g, cv)) {
     const share = playerShare(cv, ref);
     if (share < MIN_SHARE) continue;
     const pa = actorOf(g, ref);
-    const gold = Math.max(1, Math.round(sharePay(pay, share) * g.r.range(0.9, 1.1)));
+    const gold = Math.max(1, Math.round(sharePay(pay, share) * g.r.range(...PAY_ROUND)));
     g.credit(ref, gold, 'caravan');
     g.ledger('in', 'caravan', gold);
     if (qty) g.giveMat(ref, good, qty);
@@ -1050,7 +1055,7 @@ function arrive(g: Game, rt: CaravanRuntime, cv: Caravan) {
     if (pa) g.withActor(pa, () => g.emit('gold'));
   }
   for (const a of guards) {
-    const gold = Math.round(pay * g.sim.r.range(0.9, 1.1));
+    const gold = Math.round(pay * g.sim.r.range(...PAY_ROUND));
     a.gold += gold;
     g.ledger('in', 'caravan', gold);
     if (qty) a.bag[good] = (a.bag[good] ?? 0) + qty;
@@ -1075,7 +1080,7 @@ function plunder(g: Game, rt: CaravanRuntime, cv: Caravan) {
   g.say('', `The caravan has been plundered by ${plural(cv.mob)} in ${zn}! Its crates spill across the road.`, 'event', '#ff7a5a');
   g.addFx('death', cv.x, cv.y, '#8a6a40');
   // the crates burst: goods on the ground for whoever is near
-  const crates = 3 + Math.min(3, cv.zone);
+  const crates = spillCrates(cv.zone);
   const [first] = playersNear(g, cv, HEAR.crates);
   if (first) {
     for (let k = 0; k < crates; k++) {
@@ -1158,9 +1163,9 @@ function coarseTrip(g: Game, rt: CaravanRuntime, slot: number, cv: Caravan | nul
   const pay = guardPay(level) * (turned ? 0.5 : 1);
   const goods = cv?.goods ?? zoneGoods(g, zone);
   const good = goods[slot % goods.length];
-  const qty = turned ? 0 : 2 + Math.min(3, zone);
+  const qty = turned ? 0 : guardGoods(zone);
   for (const a of guards) {
-    const gold = Math.round(pay * sim.r.range(0.9, 1.1));
+    const gold = Math.round(pay * sim.r.range(...PAY_ROUND));
     a.gold += gold;
     g.ledger('in', 'caravan', gold);
     if (qty) a.bag[good] = (a.bag[good] ?? 0) + qty;

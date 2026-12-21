@@ -3,10 +3,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CARAVAN_SAID, plural } from '../src/data/caravans';
 import { MAT } from '../src/data/items';
-import { charOf, type Actor } from '../src/game/actor';
+import { charOf, refOf, type Actor } from '../src/game/actor';
 import {
-  CV_SLOT, HEAR, MIN_SHARE, TELE_LEAD, activeCaravan, caravanCoarse, caravanDest, caravanRuntime, guardPay, guardsNear, playerShare, sharePay, shareRefs,
-  slotStart, slotZone, type Caravan,
+  CV_SLOT, HEAR, MIN_SHARE, PAY_ROUND, TELE_LEAD, activeCaravan, caravanCoarse, caravanDest, caravanRuntime, guardGoods, guardPay, guardsNear, playerShare,
+  sharePay, shareRefs, slotStart, slotZone, spillCrates, type Caravan,
 } from '../src/game/caravans';
 import type { Game } from '../src/game/game';
 import { countMat } from '../src/game/inventory';
@@ -29,6 +29,12 @@ function three() {
 const who = (said: { ref: string; text: string }[], text: string) => said.filter((e) => e.text === text).map((e) => e.ref);
 /** How many lines hold these words. */
 const lines = (said: { text: string }[], words: string) => said.filter((e) => e.text.includes(words)).length;
+/** Whose quests hear of a caravan brought home (`Game.act`), by ref, from now on. */
+function quests(g: Game): string[] {
+  const out: string[] = [];
+  g.on('act', (kind: string) => void (kind === 'caravan' && out.push(refOf(g))));
+  return out;
+}
 const goldOf = (g: Game, x: Actor) => charOf(g, x).gold;
 const caravansOf = (g: Game, x: Actor) => charOf(g, x).stats.caravans ?? 0;
 const bagsOf = (g: Game, x: Actor) => charOf(g, x).inv.filter(Boolean);
@@ -37,8 +43,8 @@ const gearOf = (g: Game, x: Actor) => charOf(g, x).inv.flatMap((e) => (e?.kind =
 /** A guard's pay as the master rounds it, a tenth either way (`k`: half for a wagon turned back). */
 function paidFor(gold: number, cv: Caravan, share: number, k = 1) {
   const pay = sharePay(guardPay(cv.level), share) * k;
-  expect(gold).toBeGreaterThanOrEqual(Math.round(pay * 0.9));
-  expect(gold).toBeLessThanOrEqual(Math.round(pay * 1.1));
+  expect(gold).toBeGreaterThanOrEqual(Math.round(pay * PAY_ROUND[0]));
+  expect(gold).toBeLessThanOrEqual(Math.round(pay * PAY_ROUND[1]));
 }
 
 /** The wagon half way along its road, on the way out. */
@@ -101,10 +107,12 @@ describe('S3.4c guards', () => {
     const said = heard(g);
     const d0 = drift(g);
     const paid0 = g.s.ledger.goldIn.caravan ?? 0;
+    const heardOf = quests(g);
     roll(g, cv, [a, b]);
     expect(activeCaravan(g)).toBeNull();
+    expect(heardOf).toEqual([a.ref, b.ref]); // (each one's quests hear of it, never c's)
     const good = cv.goods[cv.slot % cv.goods.length];
-    const qty = 2 + Math.min(3, cv.zone);
+    const qty = guardGoods(cv.zone);
     expect(playerShare(cv, a.ref)).toBeCloseTo(0.5, 2);
     expect(playerShare(cv, b.ref)).toBe(1);
     expect(playerShare(cv, c.ref)).toBeLessThan(MIN_SHARE);
@@ -134,7 +142,7 @@ describe('S3.4c guards', () => {
     roll(g, cv, []);
     expect(activeCaravan(g)).toBeNull();
     const good = cv.goods[cv.slot % cv.goods.length];
-    const qty = 2 + Math.min(3, cv.zone);
+    const qty = guardGoods(cv.zone);
     const share = playerShare(cv, b.ref);
     expect(share).toBeCloseTo(1, 2);
     const mail = g.s.market.away![b.ref];
@@ -209,9 +217,11 @@ describe('S3.4c guards', () => {
     walked(cv, [[a, 0.5], [b, 1]]);
     const gone = leave(g, b);
     const said = heard(g);
+    const heardOf = quests(g);
     const dice = vi.spyOn(g.sim.r, 'chance').mockReturnValue(true);
     inRealm(g, () => caravanCoarse(g));
     dice.mockRestore();
+    expect(heardOf).toEqual([a.ref]); // (a quest is only for those in the game)
     const goldA = Math.round(sharePay(guardPay(cv.level), 0.5));
     const goldB = Math.round(sharePay(guardPay(cv.level), 1));
     expect(goldOf(g, a)).toBe(goldA);
@@ -308,7 +318,7 @@ describe('S3.4c guards', () => {
       return { ...t, cv, said, crates: t.g.loot.slice(before) };
     };
     const one = lost(({ g, b }, cv) => beside(g, b, cv, HEAR.crates - 1));
-    expect(one.crates.length).toBe(3 + Math.min(3, one.cv.zone));
+    expect(one.crates.length).toBe(spillCrates(one.cv.zone));
     expect(one.crates.map((l) => l.owner)).toEqual(one.crates.map(() => undefined));
     expect(who(one.said, CARAVAN_SAID.crates)).toEqual([one.b.ref]);
     const nobody = lost(() => {});
@@ -335,7 +345,7 @@ describe('S3.4c guards', () => {
       tick(g);
       ground.mockRestore();
       const crates = g.loot.slice(before);
-      expect(crates.length).toBe(3 + Math.min(3, cv.zone));
+      expect(crates.length).toBe(spillCrates(cv.zone));
       expect(crates.map((l) => [l.x, l.y])).toEqual(crates.map(() => [x, y]));
       return { cv, crates };
     };
