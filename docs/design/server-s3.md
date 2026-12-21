@@ -1851,3 +1851,507 @@ Roadmap lines for the scribe (S3.4's entries; nothing else):
   ("Build plan S3.4c" §7).`
 - `[ ] S3.7 also: the wagon per viewer: own share as a number, 'sponsor' only for its sponsor ("Build plan S3.4c" §7).`
 - `[ ] Polish: a far-road caravan that turned back says "goods are in town" at the gate (solo text; re-pin s34c-save on purpose).`
+
+## Build plan S3.5: `PlayerWorld` part 2 (gameplay, 2026-12-21)
+**Decision: split in two.** **S3.5a (this plan, first)**: the works, rival contests, friends' loans, the festivals with their keepsakes and
+flourishes, and the First Course goal. **S3.5b (its own PLAN, its own night)**: the homestead, whole: `homestead.ts` alone is 1,737 lines
+with a runtime of its own, and the croft's guests, the lore shelf, four goals, an intro, the wall's trophies ('tusk') and two views read it.
+S3.5a goes first: it closes Q10b's open end, it is one file per system, and nothing waits for the homestead (the server's map has no croft yet:
+every `home*` op answers `range`). S3.5b's rules are closed in outline in §7. S3.5a is ~260 changed `src` lines (kernel 127 of code).
+Stacked on S3.4c (de66350): patterns P1-P4 ("Build plan S3.3" §2) and R1-R6 ("Build plan S3.1b" §5) apply.
+
+**§0 Ruling: `dropOrphanNeeds`.** Nothing to build, in S3.5 or in S3.7. The game side was fixed and tested by S3.4b (quests.ts:683 leaves
+a Need alone unless it is the acting player's: `(n.to ?? SOLO_REF) !== refOf(g)`; tests/s34b-needs.test.ts). What is left is not a
+view: on the S2 host every character still plays under the one ref `player` (server/realm.ts `swapPlayer`), so to the game they are one
+person. It ends when each character gets its `p:<n>`: S3.6 (roadmap line in §9).
+
+**§1 Invariants, pinned before the first edit** (5caa4e1; all equal on the kernel, and on the prototype with every wave 1 text applied):
+- `tests/s35-save.test.ts`, a scripted solo session on the v1 fixture: courses finished by the player and by adventurers, the plaque topped, a
+  gift, a finished work's stone; contests declined, lapsed, won, lost, drawn, called off; loans declined, lapsed, repaid in parts, late, let
+  go, the lender gone; five festivals (short, met by the player, met by adventurers, closed while away), the generosity cap, every flourish
+  rule; a reload. `LEDGER`, `SCRIPT` always; `LIVE` with `S35_LIVE=1`. `S35_LOG=<file>` writes the lines: diff two of them.
+- simhash full `01db52c185ff4f9231f4851a8f3d45ffde274237`, `--core` `98775d57314816ffea689d683b4eb420e626b75a`.
+- No `SAVE_VERSION` bump: every new field is optional and never made in a solo game: a third element on a plaque row, `FestivalSave.warmBy` and
+  `.names`, `AwayMail.keepsakes`.
+- With a keeper and two players: zero stray reads from works, ties, favors, seasons and mail over 1,200 ticks, a contest, a loan let go and a
+  whole festival; coin drift 6e-11 (measured on the prototype).
+
+**§2 The fields** (line numbers: de66350)
+| Today | Read and written | Side | Why |
+|---|---|---|---|
+| `works.laid`, `works.benef`, the courses' effects | works.ts `lay` l.128, `laidOn`, `workValue`, `roadMul` l.91, `footingRest`; sim.ts:2031, outpost.ts:126, renderer | realm | one road, one yard, for everyone |
+| `works.marks` (the plaque) | `lay` l.128, `agentLay` l.201, `plaque` l.229 | realm; a player other than the solo one has a row `[name, blocks, ref]` | the stone keeps a mark when its owner is away |
+| `works.mine` | l.135, l.168, l.220, l.238; goals.ts:91 | **player** (`myBlocks(g)`; `mine(g).works?.mine`) | Q10b: my quest, my stone |
+| `rivalry` | ties.ts l.32, l.278-399; profile.ts:184 | **player**, whole key | their rival, their contest |
+| `favor`, and the due clock `Favors.last` | favors.ts l.60-259 | **player**, whole key; the clock per `Actor` (runtime) | their debt |
+| `season.idx`, `turns`, `fest` | seasons.ts `turn`, `festivalStep`, `playerOffer` l.388, `agentOffer` | realm; `fest.by` was by ref already | one calendar, one kiln |
+| `fest.warm` | `playerGenerous` l.443 | per player: `warm` is the solo player's, `warmBy[ref]` another's | one giver's cap must not use up another's |
+| `season.keepsakes`, `season.flair` | `closeFestival` l.596, l.498-525; ui/seasons.ts, renderer.ts:3819 | **player** (`ownSeason(g)`; `mine(g).season`) | what they were handed, what they wear |
+A joiner's `works` and `season` hold only their own half: never `ensureWorks` or `ensureSeason` on a joiner's record.
+
+**§3 The shared rules (closed)**
+- **Works**: a finished course is told to every player in the game and changes every player's stats. "Hauled the most stone" names the player
+  whose mark beats every adventurer's, in the game or away. *Away*: nothing waits and nothing is told; the mark stands, the count travels in
+  their document, and their next block brings the row up to that count (also if the plaque's 24 rows had pushed it off).
+- **Contests**: one per player. An adventurer's own rest (4 h) already keeps one rival from challenging two people at once. With several
+  players the sim's die is the same; the adventurer then challenges the player it holds the coldest grudge against among those free to be
+  asked (a tie: who joined first). *Away*: the contest stays in their document and its clock runs. Back in time, it goes on. Back too late, it
+  is called off at the join: no gold moves, one line (`CONTEST_OFF`). A lapsed offer goes without a word. As solo's absence, never a loss.
+- **Loans**: one per player; the offer goes to the first player in join order, among the adventurer's close friends, who is short of gold. *Away*: the due clock
+  stands still (it counts time in the game only, as solo). The lender gone meanwhile: the debt is forgotten and told at the first upkeep back.
+- **Festivals**: every player who gave `FEST_MIN` to a festival that met its goal is thanked with `FEST_TONICS` tonics and a keepsake (per head,
+  solo's faucet). *Away*: tonics and keepsake wait in `market.away[ref]` with one line (`FEST_SAID.thankedAway`). The realm's closing line is said
+  once; it says "You receive" only while one player is alone in the game, else each giver hears it on a line of their own. The Chronicle tells the
+  thanks of the three most generous players. Turn, opening and goal are toasted to every player.
+- **Whispers**: `Sim.queueLine(..., 'whisper', ref)` speaks to that player only, and to nobody if they left before it is said.
+
+**§4 The kernel** (this branch; 127 lines of code in `src`): actor.ts (types), state.ts (`AwayMail.keepsakes`), mail.ts (`keepsakeFor`, `collectAway`),
+game.ts (`giveKeepsake`, the join hook), sim.ts (`queueLine`'s `to`), ties.ts (`onJoin`, `over`), works.ts (`Mark`, `mark`, `rank`, `myBlocks`,
+`ensureOwnWorks`, `plaque` and `myShare` by viewer), seasons.ts (`ownSeason`, `ensureOwnSeason`, `FEST_TONICS`), texts (`FEST_SAID`,
+`CONTEST_OFF`, `LOAN_GONE`), `tests/s35-kit.ts`, four test files with one worked example each. **seasons.ts must not import mail.ts**: it closes an
+import circle through contracts.ts and gatherings.ts and the game does not load (seen); that is why `giveKeepsake` is a `Game` method.
+Cost: `ties.update` and the loan offers run every 5 s, off the scale path only: one pass over the players, and one opinion lookup per adventurer
+online and player (160 x 16 = 2,560 every 5 s). `challenged` runs on 0.2 % of those. Nothing per tick: `everyBelow` stops at the first
+player above ground.
+
+**§5 Wave 1: the systems** (three tickets, file-disjoint, together)
+Nobody edits: `actor.ts`, `state.ts`, `mail.ts`, `game.ts`, `sim.ts`, `profile.ts`, `src/data/*`, `server/*`, the kits (`tests/s33b-kit.ts`, `s34-kit.ts`,
+`s34c-kit.ts`, `s35-kit.ts`), `tests/s35-save.test.ts`. A pin that moves is a defect of the edit: report it, never re-pin.
+How to read the edits, in all three: in any order; in a block, lines with `-` go, lines with `+` come, the others only show the place
+(the file's own indentation is as printed two characters after the mark). Every quoted text occurs exactly once in the file as it is now; an
+edit without a block is a part of a line, leading spaces included. Nothing else in the files changes; no statement or rng draw is reordered.
+```
+Swarm ticket S3.5a-W1.1 · builder
+Worktree: C:\dev\wt-s35-playerworld2 (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.5" §3 "Works", §5
+Files (only these): src/game/works.ts, src/ui/works.ts, src/game/goals.ts
+Do: the 10 edits.
+  **src/game/works.ts**
+ 1. `import { SOLO_REF, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';` ->
+      `import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';`
+ 2. `  if (!v || g.delve) return 1;` -> `  if (!v || everyBelow(g)) return 1;`
+ 3.
+   -     for (const c of finished) g.system(`The ${def.name}'s ${COURSE_NAMES[c]} is finished: ${def.effect.replace('{v}', String(def.values[c]))}.`, '#e8d8a8');
+   -     if (after === 3) g.system(`The ${def.name} stands finished, for good.`, '#ffd27a');
+   -     g.recalc();
+   +     // (S3.5a: a course works for everyone, so every player is told and has their stats made again)
+   +     g.eachPlayer(() => {
+   +       for (const c of finished) g.system(`The ${def.name}'s ${COURSE_NAMES[c]} is finished: ${def.effect.replace('{v}', String(def.values[c]))}.`, '#e8d8a8');
+   +       if (after === 3) g.system(`The ${def.name} stands finished, for good.`, '#ffd27a');
+   +       g.recalc();
+   +     });
+ 4.
+   + /** S3.5a: the name of the player, in the game or away, whose mark beats every adventurer's on a work's plaque, if any. */
+   + export function toppedBy(g: Game, id: string): string | undefined {
+   +   const rows = g.s.works?.marks[id] ?? [];
+   +   const best = rows.find((r) => !r[2])?.[1] ?? 0;
+   +   const solo = actorOf(g, SOLO_REF);
+   +   const n = solo ? g.s.works?.mine[id] ?? 0 : 0;
+   +   const away = rows.find((r) => r[2]);
+   +   if (away && away[1] > n) return away[1] > best ? away[0] : undefined;
+   +   return solo && n > best ? charOf(g, solo).name : undefined;
+   + }
+   +
+     /** Fractional share of blocks owed to the works, per adventurer (runtime only: a reload loses a fraction of a block). */
+ 5.
+   -       // the player tops the plaque: someone notices
+   -       const mine = g.s.works?.mine[def.id] ?? 0;
+   -       const top = g.s.works?.marks[def.id]?.[0]?.[1] ?? 0;
+   -       if (mine > top) say(vars(pick(WORKS_CHAT.topped)).split('{player}').join(g.p.name));
+   +       // a player tops the plaque: someone notices
+   +       const top = toppedBy(g, def.id);
+   +       if (top) say(vars(pick(WORKS_CHAT.topped)).split('{player}').join(top));
+  **src/ui/works.ts**
+ 6.
+   + import { mine, refOf } from '../game/actor';
+     import type { Game } from '../game/game';
+ 7. `myShare(g.s, w.id);` -> `myShare(g.s, w.id, mine(g));`
+ 8.
+   -     const marks = plaque(g.s, w.id, g.p.name)
+   +     const marks = plaque(g.s, w.id, g.p.name, 3, mine(g), refOf(g))
+  **src/game/goals.ts**
+ 9.
+   + import { mine } from './actor';
+     import type { Game } from './game';
+ 10. `check: (g) => (g.s.works?.mine.wk_brindle_way ?? 0) >= 10 }` ->
+      `check: (g) => (mine(g).works?.mine.wk_brindle_way ?? 0) >= 10 }`
+Run: S35_LIVE=1 HM_TEST_WORKERS=1 npx vitest run tests/s35-save.test.ts tests/s35-works.test.ts tests/s35-keeper.test.ts tests/works.test.ts
+  tests/qa_q10b.test.ts
+Done when: they pass; grep "g\.s\.works?\.mine" src/game/works.ts shows one line, in toppedBy; tsc names none of the three files.
+
+Swarm ticket S3.5a-W1.2 · builder
+Worktree: C:\dev\wt-s35-playerworld2 (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.5" §3 "Contests", "Loans", §5
+Files (only these): src/game/ties.ts, src/game/favors.ts
+Do: the 31 edits.
+  **src/game/ties.ts**
+ 1. `import { mine, refOf } from './actor';` -> `import { mine, refOf, type Actor, type PlayerWorld } from './actor';`
+ 2. `DuelRecord, GameState, PlayerChallenge` -> `DuelRecord, PlayerChallenge`
+ 3.
+   - export function ensureRivalry(s: GameState): RivalrySave {
+   -   const r = (s.rivalry ??= { next: 0 });
+   + /** The contests of the player whose world this is (solo: the GameState). */
+   + export function ensureRivalry(w: Pick<PlayerWorld, 'rivalry'>): RivalrySave {
+   +   const r = (w.rivalry ??= { next: 0 });
+ 4. `    this.sim.queueLine(from.name, t, this.r.range(delay[0], delay[1]), kind);` ->
+      `    this.sim.queueLine(from.name, t, this.r.range(delay[0], delay[1]), kind, kind === 'whisper' ? refOf(this.g) : undefined);`
+ 5.
+   -     if (this.r.chance(0.002)) this.offerPlayer(a);
+   +     if (this.r.chance(0.002)) {
+   +       const pa = this.challenged(a);
+   +       if (pa) this.g.withActor(pa, () => this.offerPlayer(a));
+   +     }
+ 6.
+   -     const rv = ensureRivalry(this.g.s);
+   -     if (rv.cur?.from === a.id) rv.cur = undefined;
+   -     this.favors.onLeave(a.id);
+   +     this.g.eachPlayer(() => {
+   +       const rv = ensureRivalry(mine(this.g));
+   +       if (rv.cur?.from === a.id) rv.cur = undefined;
+   +       this.favors.onLeave(a.id);
+   +     });
+ 7.
+       // ------------------------------------------------------------ the player
+   +   /** S3.5a: whom this adventurer would challenge: of the players who can be asked, the one it holds the coldest grudge against. */
+   +   private challenged(a: AgentState): Actor | undefined {
+   +     const { roster, now } = this.g;
+   +     if (roster.length < 2) return roster[0];
+   +     let best: Actor | undefined;
+   +     let cold = GRUDGE;
+   +     for (const pa of roster) {
+   +       const rv = pa.mine.rivalry;
+   +       if (rv?.cur || (rv?.next ?? 0) > now || pa.rt.delve) continue;
+   +       const v = affinity(a, pa.ref);
+   +       if (v < cold || (!best && v === cold)) ((best = pa), (cold = v));
+   +     }
+   +     return best;
+   +   }
+   +
+   +   /** The acting player's offer or contest. */
+       get challenge(): PlayerChallenge | undefined {
+   -     return ensureRivalry(this.g.s).cur;
+   +     return ensureRivalry(mine(this.g)).cur;
+       }
+ 8. `  /** A rival of the player offers a short` -> `  /** A rival of the acting player offers a short`
+ 9.
+   -     const rv = ensureRivalry(g.s);
+   +     const rv = ensureRivalry(mine(g));
+         const now = g.now;
+ 10.
+   -     ensureRivalry(this.g.s).cur = undefined;
+   +     ensureRivalry(mine(this.g)).cur = undefined;
+ 11.
+   -   /** Live upkeep (every few seconds): offers expire, contests end. */
+   +   /** Live upkeep (every few seconds), of each player in the game. */
+       update() {
+   -     this.favors.update();
+   +     this.g.eachPlayer(() => (this.favors.update(), this.updateMine()));
+   +   }
+   +
+   +   /** The acting player's offers expire, their contests end. */
+   +   private updateMine() {
+         const g = this.g;
+   -     const rv = ensureRivalry(g.s);
+   +     const rv = ensureRivalry(mine(g));
+ 12.
+       coarseStep() {
+   -     this.favors.coarseStep();
+   -     const rv = ensureRivalry(this.g.s);
+   -     const c = rv.cur;
+   -     if (!c) return;
+   -     if (!this.sim.byId(c.from) || this.g.now >= (c.start === undefined ? c.expires : c.until ?? 0)) rv.cur = undefined;
+   +     this.g.eachPlayer(() => {
+   +       this.favors.coarseStep();
+   +       const rv = ensureRivalry(mine(this.g));
+   +       if (rv.cur && this.over(rv.cur)) rv.cur = undefined;
+   +     });
+       }
+  **src/game/favors.ts**
+ 13. `import { FAVOR_LINES } from '../data/bonds';` -> `import { FAVOR_LINES, LOAN_GONE } from '../data/bonds';`
+ 14. `import { refOf } from './actor';` -> `import { mine, refOf, type Actor, type PlayerWorld } from './actor';`
+ 15. `import type { AgentState, GameState }` -> `import type { AgentState }`
+ 16.
+   - export function ensureFavor(s: GameState): FavorSave {
+   -   const f = (s.favor ??= { next: 0 });
+   + /** The loan of the player whose world this is (solo: the GameState). */
+   + export function ensureFavor(w: Pick<PlayerWorld, 'favor'>): FavorSave {
+   +   const f = (w.favor ??= { next: 0 });
+ 17.
+   -   /** World time of the last live update (offline jumps never count toward the due time). */
+   -   private last = -1;
+   +   /** World time of each player's last live update (offline jumps and time out of the game never count toward the due time). */
+   +   private last = new WeakMap<Actor, number>();
+ 18. `    return ensureFavor(this.g.s).cur;` -> `    return ensureFavor(mine(this.g)).cur;`
+ 19. `    this.sim.queueLine(a.name, t, this.r.range(0.5, 1.5), 'whisper');` ->
+      `    this.sim.queueLine(a.name, t, this.r.range(0.5, 1.5), 'whisper', refOf(this.g));`
+ 20.
+   -   /** A close friend notices the player is short and offers a loan (answered from their profile). */
+   +   /** S3.5a: the sim's hook (a realm phase): the first player in join order, among this adventurer's close friends, who gets an offer. */
+       maybeOffer(a: AgentState, force = false): boolean {
+         const g = this.g;
+   -     const f = ensureFavor(g.s);
+   +     for (const pa of g.roster) {
+   +       if (g.roster.length > 1 && affinity(a, pa.ref) < FAVOR_MIN) continue;
+   +       if (g.withActor(pa, () => this.offer(a, force))) return true;
+   +     }
+   +     return false;
+   +   }
+   +
+   +   /** A close friend notices the acting player is short and offers a loan (answered from their profile). */
+   +   offer(a: AgentState, force = false): boolean {
+   +     const g = this.g;
+   +     const f = ensureFavor(mine(g));
+ 21.
+   -       ensureFavor(g.s).cur = undefined;
+   +       ensureFavor(mine(g)).cur = undefined;
+ 22.
+   -     this.last = g.now;
+   +     this.last.set(g.actor, g.now);
+         this.sim.recordDeed(a, `Lent ${gold}g to ${g.p.name}.`);
+ 23.
+   -     ensureFavor(this.g.s).cur = undefined;
+   +     ensureFavor(mine(this.g)).cur = undefined;
+ 24.
+         const g = this.g;
+   -     const f = ensureFavor(g.s);
+   +     const f = ensureFavor(mine(g));
+         const c = f.cur;
+         const a = c && this.sim.byId(c.from);
+         if (!c || !a || !c.accepted) return 0;
+ 25. `  /** Live upkeep: offers lapse; the due clock runs only while the player is here. */` ->
+      `  /** Live upkeep of the acting player's loan (ties.ts, for each player): offers lapse; the due clock runs only while they are here. */`
+ 26.
+   -     const f = ensureFavor(g.s);
+   -     const dt = this.last < 0 ? 0 : Math.max(0, Math.min(30, g.now - this.last));
+   -     this.last = g.now;
+   +     const f = ensureFavor(mine(g));
+   +     const last = this.last.get(g.actor);
+   +     const dt = last === undefined ? 0 : Math.max(0, Math.min(30, g.now - last));
+   +     this.last.set(g.actor, g.now);
+ 27. `  /** Offline: nothing counts against the player; unanswered offers simply lapse. */` ->
+      `  /** Offline: nothing counts against the acting player; unanswered offers simply lapse. */`
+ 28.
+   -     this.last = -1;
+   -     const f = ensureFavor(g.s);
+   +     this.last.delete(g.actor);
+   +     const f = ensureFavor(mine(g));
+ 29. `  /** The lender left the realm: the debt goes with them. */` ->
+      `  /** The acting player's lender left the realm: the debt goes with them. */`
+ 30.
+   -     const f = ensureFavor(this.g.s);
+   +     const f = ensureFavor(mine(this.g));
+ 31.
+   -     if (c.accepted) this.g.system(`${c.name} has left the realm; the ${c.gold}g you owed is forgotten.`, COLOR);
+   +     if (c.accepted) this.g.system(LOAN_GONE(c.name, c.gold), COLOR);
+Run: S35_LIVE=1 HM_TEST_WORKERS=1 npx vitest run tests/s35-save.test.ts tests/s35-ties.test.ts tests/bonds.test.ts tests/bonds2.test.ts
+  tests/bonds3.test.ts tests/bonds4.test.ts
+Done when: they pass; grep "ensureRivalry(g\.s\|ensureRivalry(this\.g\.s\|ensureFavor(g\.s\|ensureFavor(this\.g\.s" finds nothing; tsc names neither file.
+
+Swarm ticket S3.5a-W1.3 · builder
+Worktree: C:\dev\wt-s35-playerworld2 (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.5" §3 "Festivals", §5
+Files (only these): src/game/seasons.ts, src/ui/seasons.ts, src/render/renderer.ts
+Do: the 27 edits. (`mine` in ui/seasons.ts `festivalHtml` is a local number: leave it.)
+  **src/game/seasons.ts**
+ 1. `import { FEST_LINES, SEASONS,` -> `import { FEST_LINES, FEST_SAID, SEASONS,`
+ 2. `import type { Game, Monster } from './game';` -> `import type { Game, Monster, Ref } from './game';`
+ 3. `import { isMe, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';` ->
+      `import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';`
+ 4. `  if (g.delve || m.def.shape !== def.family` -> `  if (everyBelow(g) || m.def.shape !== def.family`
+ 5.
+   -   g.say('', `${def.name}: ${seasonMods(def).join(' · ')}. Lasts ${Math.round(SEASON_LEN / 86400)} days — Realm (R).`, 'system', def.color);
+   -   g.toast(`${def.icon} ${def.name} begins`, def.color);
+   +   g.eachPlayer(() => {
+   +     g.say('', `${def.name}: ${seasonMods(def).join(' · ')}. Lasts ${Math.round(SEASON_LEN / 86400)} days — Realm (R).`, 'system', def.color);
+   +     g.toast(`${def.icon} ${def.name} begins`, def.color);
+   +   });
+ 6.
+   -   addOffer(f, refOf(g), pts);
+   +   const ref = refOf(g);
+   +   addOffer(f, ref, pts);
+   +   if (ref !== SOLO_REF) (f.names ??= {})[ref] = g.p.name;
+ 7. `/** The player gave a lot: a few adventurers` ->
+      `/** The acting player gave a lot (each player FEST_WARM_MAX times a festival): a few adventurers`
+ 8.
+   -   if (pts < FEST_GENEROUS || (f.warm ?? 0) >= FEST_WARM_MAX) return;
+   -   f.warm = (f.warm ?? 0) + 1;
+   +   const ref = refOf(g);
+   +   const warm = (ref === SOLO_REF ? f.warm : f.warmBy?.[ref]) ?? 0;
+   +   if (pts < FEST_GENEROUS || warm >= FEST_WARM_MAX) return;
+   +   if (ref === SOLO_REF) f.warm = warm + 1;
+   +   else (f.warmBy ??= {})[ref] = warm + 1;
+ 9.
+   + /** S3.5a: who a giver is, by name: a player (in the game or not) or an adventurer. */
+   + function giverName(g: Game, f: FestivalSave, id: Ref): string {
+   +   const pa = actorOf(g, id);
+   +   return pa ? charOf(g, pa).name : g.sim.byId(id)?.name ?? f.names?.[id] ?? 'an absent wayfarer';
+   + }
+   +
+     /** A successful festival toasts its most generous hand; every fellow giver remembers it. */
+ 10.
+   -   const name = isMe(g, topId) ? g.p.name : g.sim.byId(topId)!.name;
+   +   const name = giverName(g, f, topId);
+ 11.
+   -   const sv = ensureSeason(g.s);
+       const def = currentSeason(g).def;
+   -   const fl = (sv.flair ??= { owned: [] });
+   +   const fl = (ownSeason(g).flair ??= { owned: [] });
+ 12. `  if (keepsakesFree(g.s) <= 0) return` -> `  if (keepsakesFree(mine(g)) <= 0) return`
+ 13.
+   -   const fl = ensureSeason(g.s).flair;
+   +   const fl = ownSeason(g).flair;
+ 14.
+   -   g.toast(`${def.icon} ${def.fest.name}: offering complete`, def.color);
+   +   g.eachPlayer(() => g.toast(`${def.icon} ${def.fest.name}: offering complete`, def.color));
+ 15.
+   -   g.toast(`${def.icon} Festival: ${def.fest.name}`, def.color);
+   +   g.eachPlayer(() => g.toast(`${def.icon} Festival: ${def.fest.name}`, def.color));
+ 16.
+   - /** Who gets thanked: top adventurers (by points, at least FEST_MIN) and the player if they gave enough. */
+   + /** S3.5a: the players who are thanked, in the game or not: all who gave FEST_MIN or more, most generous first. */
+   + export function thankedPlayers(f: FestivalSave): { ref: Ref; pts: number }[] {
+   +   return Object.entries(f.by)
+   +     .filter(([id, p]) => isPlayerRef(id) && p >= FEST_MIN)
+   +     .sort((x, y) => y[1] - x[1])
+   +     .map(([ref, pts]) => ({ ref, pts }));
+   + }
+   +
+   + /** Who else gets thanked: top adventurers (by points, at least FEST_MIN). */
+ 17.
+   -   const mine = f.by[refOf(g)] ?? 0;
+   +   const thanked = f.ok ? thankedPlayers(f) : [];
+   +   const tonic = MAT[def.tonic].name;
+ 18. `the player gets two and a keepsake` -> `each player who gave enough gets FEST_TONICS and a keepsake`
+ 19.
+   -     if (mine >= FEST_MIN) {
+   -       const sv = ensureSeason(g.s);
+   -       sv.keepsakes = (sv.keepsakes ?? 0) + 1;
+   -       g.giveMat(refOf(g), def.tonic, 2);
+   -       stories.push(`Thanks — ${g.p.name} gave ${Math.round(mine)} and was handed a ${def.fest.keepsake} and two ${MAT[def.tonic].name}s.`);
+   +     for (const t of thanked) {
+   +       g.giveKeepsake(t.ref, FEST_SAID.thankedAway(def.fest.name, def.fest.keepsake, tonic));
+   +       g.giveMat(t.ref, def.tonic, FEST_TONICS);
+         }
+   +     for (const t of thanked.slice(0, 3)) stories.push(`Thanks — ${giverName(g, f, t.ref)} gave ${Math.round(t.pts)} and was handed a ${def.fest.keepsake} and two ${tonic}s.`);
+ 20.
+   -   g.say('', `${def.icon} ${def.fest.name} ends: ${f.ok ? 'the offering was met' : 'the offering fell short'} (${Math.round(f.pts)}/${FEST_GOAL}).${f.ok && mine >= FEST_MIN ? ` You receive a ${def.fest.keepsake} and two ${MAT[def.tonic].name}s — weave it into a flourish (Realm, R).` : ''}`, 'event', def.color);
+   +   // the realm's line is said once: it can only speak to "you" while one player is alone in the game
+   +   const said = FEST_SAID.thanked(def.fest.keepsake, tonic);
+   +   const here = thanked.filter((t) => actorOf(g, t.ref));
+   +   const alone = g.roster.length === 1 && here.length === 1;
+   +   g.say('', `${def.icon} ${def.fest.name} ends: ${f.ok ? 'the offering was met' : 'the offering fell short'} (${Math.round(f.pts)}/${FEST_GOAL}).${alone ? ` ${said}` : ''}`, 'event', def.color);
+   +   if (!alone) for (const t of here) g.withActor(actorOf(g, t.ref)!, () => g.system(said, def.color));
+  **src/ui/seasons.ts**
+ 21.
+   + import { mine } from '../game/actor';
+     import type { Game } from '../game/game';
+ 22. `currentSeason, ensureSeason, festivalAt, festivalGoods, festivalTop, offerValue,` ->
+      `currentSeason, festivalAt, festivalGoods, festivalTop, offerValue, ownSeason,`
+ 23. `  const ks = ensureSeason(g.s).keepsakes ?? 0;` -> `  const ks = ownSeason(g).keepsakes ?? 0;`
+ 24.
+   -   const sv = ensureSeason(g.s);
+   +   const sv = ownSeason(g);
+       const owned = sv.flair?.owned ?? [];
+ 25. `  const free = keepsakesFree(g.s);` -> `  const free = keepsakesFree(mine(g));`
+  **src/render/renderer.ts**
+ 26.
+   + import { mine } from '../game/actor';
+     import type { Fx, Game, Monster } from '../game/game';
+ 27. `    const fl = wornFlourish(g.s);` -> `    const fl = wornFlourish(mine(g));`
+Run: S35_LIVE=1 HM_TEST_WORKERS=1 npx vitest run tests/s35-save.test.ts tests/s35-festival.test.ts tests/seasons.test.ts tests/seasons2.test.ts
+  tests/seasons3.test.ts tests/qa12.test.ts tests/domfree.test.ts
+Done when: they pass; grep "g\.delve\|isMe" src/game/seasons.ts finds nothing; seasons.ts does not import mail.ts; tsc names none of the three files.
+```
+
+**§6 Wave 2: the tests** (after wave 1 is judged; four tickets, one file each, together)
+Common to the four: turn each `it.todo` into a test of the same title that asserts everything the title says; the first test stays as it is, and
+is the shape to copy; never `src/`, never a kit. `a` is `g.actor` (ref `player`), `b` is `second(g)` (ref `p:Bryn`), a third is `second(g, 'Cade')`.
+Texts and numbers are imported (`CONTEST_OFF`, `LOAN_GONE`, `FEST_SAID`, `FEST_*`, `OFFER_TTL`, `CONTEST_LEN`, `FAVOR_*`, `workTotal`), never typed. `heard(g)` after the
+staging gives `{ ref, text }` of every line and toast. `leave` gives the document, `rejoin` a NEW actor: use the new one. A title that cannot be
+made true is a finding: leave the `it.todo`, say what happened. Done when: no `it.todo` left, the file passes twice in a row, tsc is clean.
+```
+Swarm ticket S3.5a-W2.1 · builder · Files: tests/s35-works.test.ts (8) · Plan §3 "Works"
+  Hints: lays(g, x, n) carries and lays; after it, g.p is a again. The goal: GOALS.find((q) => q.id === 'firstcourse')!.check, called inside as(g, x, ...)
+  (it reads the acting player). A course: g.s.works!.laid[WAY] = laidOn needed - 2 (courseProgress gives have and need), then lays(g, a, 2); stats made again:
+  x.rt.stats is another object. An adventurer's course: stock(w, 0, { blk_field: 20 }), inRealm(g, () => agentLay(g, w, 'blk_field', 10, (t) =>
+  said.push(t))); WORKS_CHAT.topped has two forms, both with the player's name. A namesake: w.name = 'Bryn' before agentLay. A finished work:
+  laid[WAY] = workTotal(WORK[WAY]); one lay takes at most MARK_MAX. A load: new Game(migrate(JSON.parse(saveJson(g.s))), SEED); staged rows ['X', 3, 'player'] and
+  ['Y', 2, 5] lose their third element and ['Z', 'q', 'p:Z'] goes. ensureOwnWorks({ works: { mine: {...} } } as any) works in place.
+Swarm ticket S3.5a-W2.2 · builder · Files: tests/s35-ties.test.ts (12) · Plan §3 "Contests", "Loans", "Whispers"
+  Hints: feels(g, i, gold, { player: -30, 'p:Bryn': -50 }) stages adventurer i (use 2, 3, 4); a grudge that challenges is GRUDGE (bonds.ts) or colder, a friend who
+  lends is FAVOR_MIN or warmer. An offer without dice: as(g, x, () => g.sim.ties.offerPlayer(w, true)), g.sim.ties.favors.offer(f, true). The sim's own choice: vi.spyOn(
+  g.sim.ties.r, 'chance').mockImplementation((p) => p === 0.002), inRealm(g, () => g.sim.ties.tick(w)), mockRestore(); w.duelAt = undefined before
+  the same adventurer challenges again; loans: inRealm(g, () => g.sim.ties.favors.maybeOffer(f, true)). Their purse: purse(g, x, 5) to be short of gold,
+  500 for a wager above 0. Time: upkeep(g, seconds). After a rejoin the first upkeep only starts the due clock: 10 seconds take 5 off `left`. Score:
+  charOf(g, x).stats.kills and w.kills. Leaving the realm: inRealm(g, () => (g.sim as unknown as { removeAgent(a: AgentState): void }).removeAgent(w)) (their gold leaves by the
+  ledger: compare drift(g)). Whispers: g.on('chat', (m) => m.kind
+  === 'whisper' && out.push(g.actor.ref)), then 30 x g.update(0.1).
+Swarm ticket S3.5a-W2.3 · builder · Files: tests/s35-festival.test.ts (10) · Plan §3 "Festivals"
+  Hints: openFest(g) (its return is the season), offers(g, x, pts) (a multiple of the good's value: read g.s.season!.fest!.by[ref] for the exact points),
+  closeFest(g) or closeFest(g, true). FEST_GOAL in one offering meets the goal. Tonics: countMat(charOf(g, x).inv, def.tonic). The closing line:
+  text.includes(`${def.fest.name} ends`). Keepsakes: keepsakesFree(x.mine) for a joiner, keepsakesFree(g.s) for a. The toast of the most generous is
+  queued: spy on g.sim.queueLine. The Chronicle: g.s.chronicle!.issues[0].stories, thanks start with 'Thanks'. The cap: offers of FEST_GENEROUS;
+  g.s.season!.fest!.warm and .warmBy. Flourishes: as(g, x, () => weaveFlourish(g)), wornFlourish(x.mine).
+Swarm ticket S3.5a-W2.4 · builder · Files: tests/s35-keeper.test.ts (5) · Plan §1
+  Hints: withKeeper() gives { g, a, b, k }; everything under watch(g, ...). Opinions: for each adventurer, adjustBond(w, i % 2 ? a.ref : b.ref, i % 4 < 2 ? -40 :
+  45); purse(g, x, 5). To be offered both without waiting: 40 x inRealm(g, () => g.sim.agents.forEach((w) => w.online && g.sim.ties.tick(w))), then as(g, x, ...)
+  acceptChallenge() and favors.accept(); if a player got none, offer it as in s35-ties.test.ts. Late, then let go: upkeep(g, FAVOR_DUE + FAVOR_FORGIVE + 10).
+  d0 = drift(g) after the last purse or stock. The 1,200 updates run once; timeout 120 s. k.mine stays {}.
+```
+The orchestrator commits each wave after judging it.
+
+**§7 S3.5b in outline: the homestead** (its PLAN starts here, with pins of its own: claim, every structure, garden, hive, coop, rack, stall sales
+and swaps, guests, admirers, the wall and the shelf, live and after an absence)
+- **The key `homestead` moves whole** into `PlayerWorldKey`. A plot each: the ground on the map is one place, and each player sees and works their own croft there.
+- Readers to move to `mine(g)`: homestead.ts, croftguests.ts, lore.ts:359-430 (the shelf), goals.ts:77, 81, 87, 89, 93, intros.ts:50, quests.ts:855,
+  audio/hearing.ts:261, render/homestead.ts:1016, renderer.ts:1539, ui/homestead.ts, ui/questbook.ts:151, ops.ts:195-236, save.ts:146 (solo only).
+- **'tusk'** (`trophyEarned`, homestead.ts:689): `s.places` becomes the owner's own (`mine(g).places`); the other trophies read the owner's character.
+  Functions that take `GameState` take the owner's world and character: `(w: PlayerWorld, p: PlayerState)`.
+- **Runtime** (`HomeRuntime`): the rng stream, visitors on the lane and the chat pace stay the realm's; `stallAt`, `admireAt`, `postAt`, the guest and the reports for the
+  return go per actor. An adventurer who walks out visits one player's croft, chosen before they leave: that one gets the gift, the line and the count.
+- **Away**: the rack, hive and coop run on the wall clock already, so they need nothing. A stall sells to adventurers only while its owner is in the game; at the join the absence is
+  counted once, coarsely, as solo's catch-up does, and told by the reports that exist. Gold from it is an adventurer's gold: never minted.
+- Not before the server's map has a croft: a second player's homestead cannot be met in play until then, so S3.5b may slip behind S3.6.
+
+**§8 Client, wire and server, for later. S3.6**: the player document carries `rivalry`, `favor`, `works: { mine }` and `season: { keepsakes, flair }`,
+repaired at the join with `ensureOwnWorks`, `ensureOwnSeason` and `sanitizeTies` / `sanitizeFavors({ time, agents, rivalry, favor })` (both read the
+realm's clock and adventurers); the realm document keeps the other halves and no `mine`. At the first boot the S2 realm's `works.mine`, keepsakes, contest and loan
+become the owner character's, with their row on the plaque; `fest.by.player` and `fest.warm` get their ref. Until then that host has one actor whose
+`mine` is `g.s`, and all this stays shared there. A deleted character's plaque rows stay (a name in stone), their `away` entry goes.
+**S3.7**: `siteState()` sends `works` and `mirrorState()` sends `season` (server/realm.ts:545-570) from `g.s`: per viewer, `works.mine` theirs, their
+own row left out of `marks` (else the client's `plaque` shows it twice) and the refs of the others dropped; `season` with their keepsakes and flair, `fest.by[ref]` -> `player`. The five
+buttons of ui/profile.ts call `ties` and `favors` directly: they need ops (accept, decline, lend, refuse, repay). **S3.11**: on the scale path
+`ties.tick` never runs, so nobody is challenged or lent gold there. **S3.9**: needs.ts:464, quests.ts:714 and `Sim.whisper`'s answers still whisper without a `to`.
+
+**§9 Checks after each wave** (test-runner, one vitest process at a time, `HM_TEST_WORKERS=1` while another worktree tests, never the full suite,
+never `--changed`, never port 8787):
+1. `npm run typecheck`
+2. `S35_LIVE=1 S34C_LIVE=1 S34B_LIVE=1 S34_LIVE=1 S33B_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s35-save.test.ts tests/s35-works.test.ts
+   tests/s35-ties.test.ts tests/s35-festival.test.ts tests/s35-keeper.test.ts tests/s34c-save.test.ts tests/s34c-mail.test.ts tests/s34c-keeper.test.ts
+   tests/s34b-save.test.ts tests/s34b-needs.test.ts tests/s34b-keeper.test.ts tests/s34-save.test.ts tests/s34-away.test.ts tests/s34-keeper.test.ts
+   tests/s33b-save.test.ts tests/s33b-keeper.test.ts tests/s33-save.test.ts tests/s33-keeper.test.ts tests/actor.test.ts tests/s31b-tick.test.ts
+   tests/works.test.ts tests/qa_q10b.test.ts tests/bonds.test.ts tests/bonds2.test.ts tests/bonds3.test.ts tests/bonds4.test.ts
+   tests/seasons.test.ts tests/seasons2.test.ts tests/seasons3.test.ts tests/qa12.test.ts tests/chronicle.test.ts tests/economy.test.ts
+   tests/scenarios.test.ts tests/savediet.test.ts tests/server-realm.test.ts tests/server-realmops.test.ts tests/domfree.test.ts` (in the background)
+3. `npx vite-node scripts/simhash.ts --expect 01db52c185ff4f9231f4851a8f3d45ffde274237`
+4. `npx vite-node scripts/simhash.ts --core --expect 98775d57314816ffea689d683b4eb420e626b75a`
+5. `DIAG=1 HM_TEST_WORKERS=2 npx vitest run tests/diag.test.ts`, after wave 1 only: no price or gold rule changed, so a `NaN` or a new ledger tag is the finding.
+6. `npm run build` · 7. `npm run server:build` · 8. one shot of the Realm panel and the Mason's Yard, no page error (ui and renderer imports moved).
+If the branch is rebased on a main whose own simhash moved, take 3, 4 and the `LIVE` pins from that main first.
+**QA attacks**: a giver leaving in the tick the festival closes, and rejoining twice (one keepsake); three players and one rival, the challenged one
+leaving before the whisper; a loan accepted, then leave and rejoin every 10 s for its whole term (the clock must still reach its end: each join costs up to 5 s of it);
+the realm saved with an absent giver, loaded, joined; damaged `marks` rows, `warmBy`, `names`, `keepsakes`; a solo save of each shape loaded, played
+and saved without a new key; a player renamed between two lays (one row, the new name).
+
+**Risks and what is left**: tonics and keepsakes are a faucet per giver, by design per head, watched by S3.14. `fest.by` lets one player meet the whole
+goal alone, as solo. A plaque full of players shows fewer adventurers (24 rows kept, 3 shown). A player can wait out a lost contest by leaving the game: no gold
+moves, as solo's absence allows today; if it is abused, the fix is a rule for S3.6's leave, not a penalty here.
+Roadmap lines for the scribe (S3.5's entries; nothing else):
+- S3.5's own line becomes: `[ ] S3.5 (gameplay): PlayerWorld part 2, in two steps: S3.5a works, contests, loans, festivals; S3.5b homestead.`
+- `[x] S3.5a (gameplay): each player's own blocks on the works (Q10b), contests, loans, festival thanks, keepsakes and flourishes; what an absent
+  player earned waits for them.` (once released)
+- `[ ] S3.5b (gameplay, own PLAN): the homestead by player, with the lore shelf, the croft goals and the 'tusk' trophy reading the owner's own
+  places (rules: docs/design/server-s3.md "Build plan S3.5" §7). May follow S3.6.` (replaces the lines "goal and lore-shelf checks" and "the 'tusk' trophy")
+- the Q10b follow-up (`works.mine` per player): `[x]` with S3.5a; on the live server it shows once S3.6 splits the player document.
+- `dropOrphanNeeds`: `[x]` in the game since S3.4b; `[ ] S3.6 also: each character its own ref, which ends one player's login dropping another's role Needs;
+  the split of works, season, rivalry and favor between the two documents ("Build plan S3.5" §8).`
+- `[ ] S3.7 also: works and season per viewer; ops for a contest's and a loan's buttons ("Build plan S3.5" §8).`
+- `[ ] S3.9 also: thanks and answers whispered to one player (queueLine's to) in needs, quests and Sim.whisper.`
+- `[ ] S3.11 also: contests and loans on the scale path (ties.tick is not run there).`
