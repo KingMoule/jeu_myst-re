@@ -620,3 +620,191 @@ payee marks each payee's own first kill (closes S3.2 §8's follow-up); other rea
 (`ruins.by` and adventurers' days, `outpost.tally`/`ports`, `places.stones`); `swapPlayer`'s `g.s.realm2` swap goes:
 each actor brings its own `mine`. **Unassigned**: `intros` (UI-only, client-side: likely never needs moving; S3.13a
 decides).
+
+## Build plan S3.3b: places (gameplay, 2026-12-21)
+**Decision**: the subtle part is a kernel (done, committed): the omens' realm / player split, the two runtimes, the
+hook's new signature. The rest of `src` is one builder ticket (one file holds it all: places.ts), then five test
+tickets in parallel (§7). Stacked on S3.3a (`feat/s33-playerworld`): the patterns P1-P4 of "Build plan S3.3" §2 apply.
+**Invariant**: solo play and the solo save are byte-identical; no `state.ts` change, no `SAVE_VERSION` bump. Pins taken
+before the first edit: simhash full `01db52c185ff4f9231f4851a8f3d45ffde274237`, `--core`
+`98775d57314816ffea689d683b4eb420e626b75a` (main v0.205.1, S3.3a neutral); `tests/s33b-save.test.ts` (every kind of place
+over four days, omens, a reload, the boar three ways: `places`, tonics and every line and event), and with
+`S33B_LIVE=1` the whole save after three live minutes of visits. All equal on the skeleton and with W1.1's text below.
+
+**§1 The fields** (`'places'` joins `PlayerWorldKey`; the key moves whole, solo `mine(g).places === g.s.places`):
+| Field | Side | Why |
+|---|---|---|
+| `found`, `seen` | player | finds and map pins drive their goals, journal, sprites and one-off rewards |
+| `d` (cairn, shrine, forge, beacon, harp, lantern, hive) | player | "once a realm day" is a promise to each player; one player's visit must not spend another's |
+| `n` (story stages) | player | a story is told to the one who does its work; a joiner starts it from the first line |
+| `ss` (seasonal offerings) | player | one gift per player per turn of the season |
+| `om` (unread omens: `mark`, `kept`, `endAt`) | player | read once each; `mark`/`kept` compare that player's own rifts and colossi |
+| `stones` | **realm** (`g.s.places.stones`) | one cairn, everybody's stones; a joiner's own `stones` is a dead 0 |
+| runtime `r`, `check`, `nextVisitAt`, `nextWildAt`, `nextChatAt`, `done`, `coarse`, counters, `omenCheck`, `omenLog` | realm | adventurers, the Chronicle, one clock and one rng stream |
+| runtime `boar`, new `boarBy` (the waker's ref) | realm | one Rootgrubber in the world |
+| runtime `omens` (now `{ key, endAt }` per place) | realm | which event the realm already answered |
+| runtime `warnAt`, `nextOmenNote`, `omens` (full) | player: `PlayerPlaces`, `WeakMap<Actor>` | their click, their chat, their omen |
+
+**§2 The kernel (done)**: actor.ts the key; places.ts `ensurePlaces(s: Pick<PlayerWorld, 'places'>)`, `playerPlaces(g)`,
+`PlacesRuntime.omens/boarBy`, `placesTick` (P3) with `seePlaces`, `omenAge`, `omenDue`, `omensTick`, `agePlayerOmens`,
+`startOmen` (player half), `realmOmen` (realm half), `placeOmen`, `saveOmens`, `onPlaceFoeDeath(g, m, pay: Payee[])` with
+`firstBoar`; game.ts `killMonster` passes `pay` (**game.ts is finished: no ticket touches it**). 116 lines of code.
+
+**§3 Every reader and writer** (phase: A = a player acts, R = realm phase, V = view, i.e. render/ui as the client's actor):
+| Site | Phase | Side | New form | By |
+|---|---|---|---|---|
+| places.ts `placeStage` `placeFound` `placeSeen` `cairnDoneToday` `usedToday` (so `pagesFound` `beaconLit` `harpWhole` `lanternLit` `placeSpent` `lookoutView`) | A, V | player | `mine(g).places` | W1.1 |
+| places.ts `cairnStones` | A, V | realm | unchanged | - |
+| places.ts `usePlace` (all kinds, `useBeacon` `useHarp` `useLantern` `useHive` through its `save`), `seasonGift`, `lookAtRealmSite`, `readOmen` | A | player; the cairn's `stones++` realm | `ensurePlaces(mine(g))`; `layStones(g)` | W1.1 |
+| places.ts `placesTick` / `seePlaces` | R / per player | player | P3, `everyBelow`, `eachPlayer` | kernel |
+| places.ts `omensTick`, `agePlayerOmens`, `startOmen`, `realmOmen`, `saveOmens`, `placeOmen`, `omenReady` | R, per player, V | split | §4 | kernel |
+| places.ts the boar's sleep in `placesTick` | R | realm | `settleBoar` | W1.1 |
+| places.ts `wakeRootgrubber`, `rootgrubber` | A; A, V | realm | `boarBy = refOf(g)`; unchanged | kernel |
+| places.ts `onPlaceFoeDeath` / `firstBoar` | R or A / per payee | split | §4 | kernel + W1.1 |
+| places.ts `placesSimTick` | R (sim) | realm | gate `everyBelow(g)` | W1.1 |
+| places.ts `placeVisitAct` | R (sim) | realm; lit / cold lines read players' stages | `layStones(g)`; `stageByAny` (P4) | W1.1 |
+| places.ts `placesCoarse`, `placeStories` | offline; R (chronicle) | realm | `layStones(g, n)`; unchanged | W1.1 |
+| quests.ts `tickQuests` (journal) | A2 | player | `mine(g).places?.found` | W1.1 |
+| quests.ts `stateHolds`, `stepCount`; goals.ts checks; ui/chatplaces, ui/realmmap; render/places, renderer | A2; V | player | none (through the accessors) | - |
+| save.ts `migrate` (`ensurePlaces(raw)`), migration 1 | load | the solo document | none (never edit a released migration) | - |
+| homestead.ts `trophyEarned` ('tusk') | A, V | player, but the croft is still the realm's `g.s.homestead` | left on `s.places` | S3.5 |
+| server/realm.ts `siteState`, net/realmview.ts `sites.places` | host, client | both halves in one object | §5 | S3.6, S3.7 |
+
+**§4 The shared rules (closed)**
+- **Cairn stones**: each player lays one stone per realm day (every land's cairn shares that day, as today); every stone,
+  a player's, an adventurer's or the offline ones, raises the one count on `g.s`. The toast says the realm's count.
+- **Omens**: a threat (rift, colossus) within 24 tiles of a landmark starts, for each player above ground, their own omen
+  (their lore line by their own `seen` / distance / 20 s quiet, their `mark`); then **once** the realm's half: the log for
+  the Chronicle, the nearest adventurer's deed and line. The realm keeps its own `{ key, endAt }` per place and runs the
+  same two pure functions (`omenAge`, `omenDue`), so it answers with nobody's omen (a claimed, late or missing one)
+  mattering; solo the two run in lockstep (same seed from `om`, same tick, same rule). A player who joins, or comes up from
+  the Stair, while the threat is abroad gets theirs then; one who is below when it ends sees it pass when they are back
+  (today's solo rule). Realm keys are seeded at the first tick from every present player's `om`, the latest per place.
+- **Old Rootgrubber**: one at a time. Any player whose own `gw_den` is not found may wake him; while he is awake another's
+  click does nothing (as today). The under-level warning is per player. *His players* = the waker and whoever has a
+  contribution entry on him. He goes back to sleep when none of them is alive, above ground and within `SLEEP_RANGE`
+  (24) of the wallow; each of them present hears it. A bystander or an adventurer never keeps him awake.
+- **First kills**: every payee of `killPayees` runs `firstBoar` as themselves: the first time, `gw_den` found, the 30 gold
+  and a sure gear roll of their own (`lootOwner`), their goal. A payee who has him already gets the kill's pay only. His
+  players who are not paid and have not found him hear "fell to someone else's blade" and can wake him again.
+- **An adventurer's visit** changes the realm only: a stone, a comb in their own bags, a deed, a line. It never marks a
+  player's find, day or stage. Their "lit / cold" line follows the best stage any player *in the game* has.
+**§5 Client, wire, server**: nothing yet. Solo and the S2 host hold one actor whose `mine` is `g.s`, so `siteState()`
+still sends one whole object. **S3.6**: the player document carries `places` without `stones`, the realm document
+`{ stones }` only; `ensurePlaces` repairs both; `siteState` becomes per viewer: `{ ...viewer.mine.places, stones }`.
+**S3.7**: the client never ticks places, and `playerPlaces` reads `om` once per actor: when `sites.places` arrives the
+view must drop that cache (a `resetPlayerPlaces(g)` of one line, added there); `rootgrubber(g)` on the client needs the
+boar as a monster in view. The solo map's omens do not run on a chunked realm before R2 (no rift, no colossus).
+
+**§6 Skeleton and tests**: `tests/s33b-kit.ts` (staging, no builder edits it), `tests/s33b-omens.test.ts` (first test: the
+**worked example**), `-finds`, `-realm`, `-boar`, `-keeper` (`it.todo` titles are the scenarios), `tests/s33b-save.test.ts`
+(the pins, done). On the skeleton everything compiles and the pins hold; two-player finds are right only after W1.1.
+
+**§7 Swarm tickets** (all `builder` = Sonnet; nothing here is bulk enough for a data-clerk)
+```
+Swarm ticket S3.3b-W1.1 · builder
+Worktree: C:\dev\wt-s33b-places (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.3b" §3, §4
+Files (only these): src/game/places.ts, src/game/quests.ts
+Do, in places.ts (search the quoted text; nothing else in the file changes):
+ 1. Import from './actor': charOf, everyBelow, mine, refOf, someMine, type Actor, type PlayerWorld.
+ 2. placeStage: `stageIn(mine(g), id)`; below it add
+      const stageIn = (w: PlayerWorld, id: string): number => w.places?.n?.[id] ?? 0;
+      /** Has any player in the game brought a place's story to `stage` (what an adventurer standing there sees)? */
+      const stageByAny = (g: Game, id: string, stage: number): boolean => someMine(g, (w) => stageIn(w, id) >= stage);
+ 3. placeFound, placeSeen, cairnDoneToday, usedToday: `g.s.places` -> `mine(g).places`. cairnStones stays on g.s; below it:
+      /** The realm lays `n` more stones on the cairn: how many it has now. */
+      function layStones(g: Game, n = 1): number {
+        const p = ensurePlaces(g.s);
+        p.stones += n;
+        return p.stones;
+      }
+ 4. usePlace, lookAtRealmSite, readOmen, firstBoar: `ensurePlaces(g.s)` -> `ensurePlaces(mine(g))` (4 sites).
+    usePlace case 'cairn': `save.stones++;` -> `const stones = layStones(g);`, the toast's `${save.stones} now` -> `${stones} now`.
+ 5. placesTick: everything after `omensTick(g, rt, force);` (from the line marked W1.1) -> `settleBoar(g, rt);`, and after it:
+      /** Is `a` one of the awake Old Rootgrubber's players: who woke him, or who has struck him? */
+      const boarPlayer = (rt: PlacesRuntime, m: Monster, a: Actor): boolean => a.ref === rt.boarBy || m.contrib.has(a.ref);
+
+      /** Realm: once none of his players is alive, above ground and within SLEEP_RANGE of the wallow, he goes back to sleep. */
+      function settleBoar(g: Game, rt: PlacesRuntime) {
+        if (rt.boar?.dead) rt.boar = null;
+        const m = rt.boar;
+        const den = m && placeSite(g, 'gw_den');
+        if (!m || !den) return;
+        for (const a of g.roster) {
+          if (a.rt.delve || !boarPlayer(rt, m, a)) continue;
+          const c = charOf(g, a);
+          if (c.hp > 0 && dist(c.x, c.y, den.x + 0.5, den.y + 0.5) <= SLEEP_RANGE) return;
+        }
+        // they walked off (or woke up in town): it lumbers back into the wallow to sleep it off
+        m.dead = true;
+        rt.boar = null;
+        for (const a of g.roster) if (boarPlayer(rt, m, a)) g.withActor(a, () => g.system(<the old line and colour, unchanged>));
+      }
+ 6. onPlaceFoeDeath: the `// W1.1` comment and the `if (!pay.length)` line ->
+      // his other players (not paid, their first kill still to come) hear of it
+      if (!rt) return;
+      for (const a of g.roster) {
+        if (!boarPlayer(rt, m, a) || pay.some((p) => p.a === a)) continue;
+        g.withActor(a, () => {
+          if (!placeFound(g, 'gw_den')) g.system(<the old line and colour, unchanged>);
+        });
+      }
+ 7. placesSimTick: `g.sim.isQuiet || g.delve` -> `g.sim.isQuiet || everyBelow(g)`.
+ 8. placeVisitAct: the cairn's `const save = ensurePlaces(g.s); save.stones++;` -> `const stones = layStones(g);`, its line's
+    `n: save.stones` -> `n: stones`; `beaconLit(g) ?` -> `stageByAny(g, 'ar_beacon', BEACON_LIT) ?`, `harpWhole(g) ?` ->
+    `stageByAny(g, 'ww_harp', HARP_STAGES) ?`, `lanternLit(g) ?` -> `stageByAny(g, 'mf_lantern', LANTERN_STAGES) ?`.
+ 9. placesCoarse: `ensurePlaces(g.s).stones += n;` -> `layStones(g, n);`.
+Do, in quests.ts: tickQuests `const found = g.s.places?.found;` -> `const found = mine(g).places?.found;`; import `mine`.
+Never change the order of statements or of any rng draw (rt.r, g.r): a failing pin is a HANDBACK, never a re-pin.
+Tests: none to write. Run S33B_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s33b-save.test.ts tests/s33b-omens.test.ts
+  tests/firsthours2.test.ts tests/firsthours4.test.ts tests/firsthours5.test.ts tests/firsthours6.test.ts tests/quests.test.ts
+Done when: they pass; `npx tsc --noEmit` is clean; grep "g\.s\.places" in places.ts gives one code line (cairnStones) and
+  "ensurePlaces(g\.s)" one (layStones); no "W1.1" left in src.
+```
+Wave 2 (after W1.1 is committed; five tickets in parallel, one test file each). Common to all five: *Worktree as above, no
+commit. Files: only the one named; never `src/`, never `tests/s33b-kit.ts`. Turn each `it.todo` into a test of the same title
+that asserts everything the title says; copy the shape of the worked example (`tests/s33b-omens.test.ts`, first test) and
+stage with the kit. Texts and numbers come from `src/data/places.ts` imports, never typed again. A failing assertion that
+points at `src/` or a title you cannot stage is a HANDBACK with the assertion and its values. Tests: `HM_TEST_WORKERS=2 npx
+vitest run <your file>`. Done when: no `it.todo` left in the file, all pass twice in a row, `npx tsc --noEmit` clean for it.*
+```
+Swarm ticket S3.3b-W2.1 · builder · Files: tests/s33b-finds.test.ts (11) · Plan §1, §4
+  Hints: goods and coin: compare charOf(g, x).gold and countMat(charOf(g, x).inv, id) before and after; checks: GOALS.find(...)!.check(g)
+  inside as(); inSeason: copy the helper of tests/firsthours4.test.ts; next day: g.s.time += RUIN_DAY (src/game/ruins.ts).
+Swarm ticket S3.3b-W2.2 · builder · Files: tests/s33b-realm.test.ts (6) · Plan §4 "Cairn stones", "An adventurer's visit"
+  Hints: to repeat a visit: rt.done.delete(w.id); rt.nextChatAt = 0; g.sim.rt.get(w.id)!.path = []; set w.task again; the
+  witness stands on a tile next to the place (the player's standBy spot); collector: (g.sim as any).queueLine = (_n, t) => out.push(t).
+Swarm ticket S3.3b-W2.3 · builder · Files: tests/s33b-omens.test.ts (10; its first test stays as it is) · Plan §4 "Omens"
+  Hints: always placesTick(g, true); time moves by g.s.time += n; "goes below": b.rt.delve = {} as never, back: = null.
+Swarm ticket S3.3b-W2.4 · builder · Files: tests/s33b-boar.test.ts (10) · Plan §4 "Old Rootgrubber", "First kills"
+  Hints: combat level: charOf(g, x).xp.combat = 9000; half each: m.contrib.set(ref, m.maxHp / 2) for both, m.hp = 1, then
+  g.hitMonster(m, 1e6, a.ref); under 5%: set b's entry to 0.03 x maxHp and a's to 0.97 x; off: put(g, x, den.x + SLEEP_RANGE + 2, den.y).
+Swarm ticket S3.3b-W2.5 · builder · Files: tests/s33b-keeper.test.ts (4) · Plan §3
+  Hints: copy the onStray collector of tests/s33-keeper.test.ts; b wakes the boar with as(g, b, ...) before the updates and is then
+  put by the cairn; the realm-phase kill: (g as any).inRealm(() => g.hitMonster(rootgrubber(g)!, 1e6, g.s.agents[0].id), 0).
+```
+**§8 Checks after the wave** (test-runner, one vitest process at a time, never the full suite, never `--changed`, never port
+8787). After W1.1 and again after wave 2:
+1. `npm run typecheck`
+2. `S33B_LIVE=1 HM_TEST_WORKERS=2 npx vitest run tests/s33b-save.test.ts tests/s33b-omens.test.ts tests/s33b-finds.test.ts
+   tests/s33b-realm.test.ts tests/s33b-boar.test.ts tests/s33b-keeper.test.ts tests/s33-save.test.ts tests/s33-keeper.test.ts
+   tests/s33-ruins.test.ts tests/s33-outpost.test.ts tests/s33-explored.test.ts tests/s33-player.test.ts tests/qa_s33.test.ts
+   tests/s32-combat.test.ts tests/s32-elites.test.ts tests/qa_s32.test.ts tests/actor.test.ts tests/s31b-tick.test.ts
+   tests/qa_s31b.test.ts tests/qa_s31b_server.test.ts tests/firsthours2.test.ts tests/firsthours3.test.ts
+   tests/firsthours4.test.ts tests/firsthours5.test.ts tests/firsthours6.test.ts tests/quests.test.ts tests/questch1.test.ts
+   tests/questchap2.test.ts tests/questrewards.test.ts tests/questroles.test.ts tests/questtext.test.ts tests/goalmarker.test.ts
+   tests/sunkchest.test.ts tests/tipplace.test.ts tests/roadcamps.test.ts tests/monsters6.test.ts tests/qa-1134.test.ts
+   tests/realm2places.test.ts tests/savediet.test.ts tests/server-realm.test.ts tests/server-realmops.test.ts
+   tests/domfree.test.ts`
+3. `npx vite-node scripts/simhash.ts --expect 01db52c185ff4f9231f4851a8f3d45ffde274237`
+4. `npx vite-node scripts/simhash.ts --core --expect 98775d57314816ffea689d683b4eb420e626b75a`
+5. `npm run build` · 6. `npm run server:build`
+If the branch is rebased on a main whose own simhash moved, take 3 and 4 (and `LIVE` in s33b-save) from that main first.
+**QA attacks**: three players joining, leaving and going below in every order around one omen and one boar; the waker leaves
+in the tick he dies; a solo save of each shape (`places` absent, without `n`/`ss`/`om`, damaged) loaded, played, saved
+without new keys; a joiner with a saved world whose `om` names a threat still abroad; 10 min with a keeper, 0 strays.
+**§9 Risks and what is left**: `everyBelow` is true when the game holds *no* player, so visits, omens (and S3.3a's stockade)
+stop on an empty server: S3.6 decides, with one change in actor.ts. `removeActor` drops the runtime half only: the omens
+already live in `mine.places.om` at every change. An offline player's lit beacon reads "cold" in adventurers' lines until
+they join. `places` ledger gold now grows per player (each has their one-offs): S3.14's faucet check covers it.
+'tusk' on the trophy wall follows S3.5.
