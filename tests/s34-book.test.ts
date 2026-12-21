@@ -9,10 +9,11 @@ import { playerHandIn, playerReward } from '../src/game/contracts';
 import type { Game } from '../src/game/game';
 import { countMat } from '../src/game/inventory';
 import { makeItem } from '../src/game/loot';
+import { mailboxOf } from '../src/game/mail';
 import { LISTING_TAX, MARKET_TAX } from '../src/game/market';
-import { buyGearListing, cancelMyOrder, delistMine, listGear, listingBlock, marketBuy, marketSell } from '../src/game/playerops';
+import { buyGearListing, cancelMyOrder, claimMailbox, delistMine, listGear, listingBlock, marketBuy, marketSell } from '../src/game/playerops';
 import { as, fresh, heard, second } from './s33b-kit';
-import { agentOrder, clearBook, drift, leave, purse, stock } from './s34-kit';
+import { type Away, agentOrder, clearBook, drift, fillBags, leave, purse, rejoin, stock } from './s34-kit';
 
 /** Player `a` puts a sword from their bags on the Trading Post at `price` (the bags need room). */
 function listSword(g: Game, a: Actor, price: number) {
@@ -246,5 +247,83 @@ describe("S3.4a two players on one book", () => {
     stock(w, 1000);
     expect(agentOrder(g, w, 'buy', 'log_ash', 30, 20)).toBe(20);
     expect(chronicle.bigTrade).toEqual({ mat: 'log_ash', p: 30, q: 20, seller: 'an absent wayfarer', buyer: w.name });
+  });
+
+  it("three players and four adventurers trading at random (orders, cancels, gear, full bags, mailboxes, leaving and joining): no coin, good or piece of gear is made or lost", () => {
+    const MATS = ['log_ash', 'hide'];
+    let filled = 0;
+    let moves = 0;
+    let mailed = 0;
+    let boxed = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const g = fresh();
+      const r = new RNG(seed);
+      const here: Actor[] = [g.actor, second(g), second(g, 'Cara')];
+      const gone: Away[] = [];
+      const ws = g.s.agents.slice(0, 4);
+      clearBook(g, ...MATS);
+      g.s.market.listings = [];
+      for (const p of here) {
+        purse(g, p, 2000, { log_ash: 40, hide: 40 });
+        for (let i = 0; i < 3; i++) g.giveItem(p.ref, makeItem(new RNG(i + 1), 'sword', 1, 9, 2));
+      }
+      for (const w of ws) stock(w, 2000, { log_ash: 400, hide: 400 });
+      /** Everything staged, wherever it is: goods and swords (coin is `drift`'s). */
+      const count = () => {
+        const m = g.s.market;
+        const chars = [...here.map((p) => charOf(g, p)), ...gone.map((x) => x.ch)];
+        const boxes = [m.mailbox, ...here.map((p) => p.mine.mailbox), ...gone.map((x) => x.mine.mailbox), ...Object.values(m.away ?? {})];
+        const goods = MATS.map((id) =>
+          chars.reduce((t, c) => t + countMat(c.inv, id), 0) +
+          boxes.reduce((t, x) => t + (x?.mats[id] ?? 0), 0) +
+          m.orders.reduce((t, o) => t + (o.mat === id && o.side === 'sell' ? o.qty : 0), 0) +
+          ws.reduce((t, w) => t + (w.bag[id] ?? 0), 0));
+        const swords = chars.reduce((t, c) => t + c.inv.filter((e) => e?.kind === 'item').length, 0) + boxes.reduce((t, x) => t + (x?.items.length ?? 0), 0) + m.listings.length;
+        return [...goods, swords];
+      };
+      // (a purse outside the game is not in the supply: counted here)
+      const coin = () => drift(g) + gone.reduce((t, x) => t + x.ch.gold + (x.mine.mailbox?.gold ?? 0), 0);
+      const c0 = coin();
+      const n0 = count();
+      for (let i = 0; i < 600; i++) {
+        const p = r.pick(here);
+        const mat = r.pick(MATS);
+        const price = r.int(2, 9);
+        const qty = r.int(1, 40);
+        const k = r.int(0, 11);
+        if (k <= 1) filled += Math.max(0, as(g, p, () => marketBuy(g, mat, price, qty)));
+        else if (k <= 3) filled += as(g, p, () => marketSell(g, mat, price, qty))?.[0] ?? 0;
+        else if (k === 4) {
+          const w = r.pick(ws);
+          if (w.gold >= price * qty) filled += agentOrder(g, w, 'buy', mat, price, qty, r.chance(0.5));
+        } else if (k === 5) {
+          const w = r.pick(ws);
+          if ((w.bag[mat] ?? 0) >= qty) filled += agentOrder(g, w, 'sell', mat, price, qty, r.chance(0.5));
+        } else if (k === 6 && g.s.market.orders.length) as(g, p, () => cancelMyOrder(g, r.pick(g.s.market.orders).id));
+        else if (k === 7) as(g, p, () => listGear(g, g.p.inv.findIndex((e) => e?.kind === 'item'), price * 10));
+        else if (k === 8 && g.s.market.listings.length) as(g, p, () => (r.chance(0.7) ? buyGearListing(g, r.pick(g.s.market.listings).id) : delistMine(g, r.pick(g.s.market.listings).id)));
+        else if (k === 9) {
+          if (r.chance(0.6)) fillBags(g, p);
+          else charOf(g, p).inv = charOf(g, p).inv.map((e) => (e?.kind === 'mat' && e.id === 'ore_copper' ? null : e));
+          if (Object.keys(as(g, p, () => mailboxOf(g)).mats).length) boxed++;
+          as(g, p, () => claimMailbox(g));
+        } else if (k === 10 && p !== g.actor) {
+          moves++;
+          here.splice(here.indexOf(p), 1);
+          gone.push(leave(g, p));
+        } else if (k === 11 && gone.length) {
+          const x = gone.shift()!;
+          if (g.s.market.away?.[x.ref]) mailed++;
+          here.push(rejoin(g, x));
+        }
+        expect(count(), `seed ${seed} step ${i} kind ${k}`).toEqual(n0);
+        expect(Math.abs(coin() - c0), `seed ${seed} step ${i} kind ${k}`).toBeLessThan(1e-6);
+      }
+    }
+    // (it did trade, leave and pay)
+    expect(filled).toBeGreaterThan(500);
+    expect(moves).toBeGreaterThan(10);
+    expect(mailed).toBeGreaterThan(5);
+    expect(boxed).toBeGreaterThan(5);
   });
 });

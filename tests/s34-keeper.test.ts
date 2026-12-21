@@ -119,6 +119,23 @@ describe("S3.4a the keeper and the market", () => {
     expect(g.strayP).toBe(s0);
   });
 
+  it("an adventurer selling at the post who finds b's ask far under their belief resents b: affinity(w, b.ref) is BOND.playerUndercut, no bond with a nor the keeper", () => {
+    const { g, b } = withKeeper();
+    clearBook(g, 'log_ash');
+    purse(g, b, 0, { log_ash: 5 });
+    as(g, b, () => marketSell(g, 'log_ash', 5, 5));
+    const w = g.s.agents[0];
+    stock(w, 0, { log_ash: 5000 });
+    w.beliefs.log_ash = 40;
+    w.bonds = {};
+    w.online = true;
+    inRealm(g, () => g.sim.tradeAtPost(w));
+    expect(g.s.market.orders.some((o) => o.owner === w.id && o.mat === 'log_ash' && o.side === 'sell')).toBe(true);
+    expect(affinity(w, b.ref)).toBe(BOND.playerUndercut);
+    expect(affinity(w, SOLO_REF)).toBe(0);
+    expect(KEEPER_REF in w.bonds!).toBe(false);
+  });
+
   it("a jewel of b's bought for an order in a realm phase (contracts.gear = one ring order, only b's ring listed, agentJewelHandIn): true, b alone hears '... bought your [<ring>] for 120g to fill an order for the Bellfounders.' and 'Sold: ...'; with b away: true, nobody hears it, away[b.ref].gold is 120 * (1 - LISTING_TAX)", () => {
     const listed = () => {
       const s = withKeeper();
