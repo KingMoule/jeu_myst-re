@@ -6,11 +6,9 @@ paste this file, logs, screenshots or feature names into owner-facing output. A 
 
 ## Intake
 Base was origin/main 957a76b. Candidate branch `codex/phase-1`. Check whether this handoff ID is already
-on origin/main. If so, skip integration. If local only, keep the candidate branch intact. Review its diff before
-switching. For a release, use a dedicated feature worktree from the updated origin/main and integrate the reviewed
-Codex commit there. Never replace new main work with the old checkout. Run the QA gate, resolve any planning
-conflicts deliberately, then use the normal reviewed patch release with a generic title and no teaser. No version
-was reserved. The previous main deploy was green. That result does not cover this candidate.
+on origin/main. If so, skip integration and check the current main deploy. Otherwise Codex owns the pending
+PR. Keep the candidate branch intact and do not duplicate its patch release. Check CI on the exact PR revision
+before any handover. The previous main deploy does not cover this candidate.
 
 ## What to preserve
 - Engine and QA — restore waits for a successful write, reports failure inline and keeps auto-save alive.

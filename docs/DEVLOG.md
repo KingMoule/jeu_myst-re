@@ -3298,7 +3298,7 @@
 - Look: the Shade Cover draws at its croft spot (3,3) as a hooped slat awning on two ash posts, sacking hem, dark ivy
   and a warden splinter on each post (render/homestead.ts `shadeCoverSprite`, voxel in 3D, same sprite in classic 2D).
 
-## vNEXT — QA and workflow (Codex)
+## v0.205.1 — QA and workflow (Codex)
 - Restore failures keep the current session and show an inline error. Preserve the fallback copy on recovery,
   protect unreadable remote saves and record acknowledged revisions. No migration or content changes.
 - Release checks follow the PR head through rebases and verify the main deployment SHA. Ambiguous roadmap edits

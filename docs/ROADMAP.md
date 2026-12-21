@@ -969,7 +969,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   embers and hushwing, a seeded diag so before/after numbers compare.)
 
 ## Quality / tech
-- [x] vNEXT — Phase 1: restore failure handling, recovery, sync acknowledgements, release checks for the
+- [x] v0.205.1 — Phase 1: restore failure handling, recovery, sync acknowledgements, release checks for the
   current SHA, browser regression checks and the studio handoff (docs/QUALITY.md, docs/CODEX_HANDOFF.md).
 - [ ] QA: simulate two devices restoring and saving during a connection loss. Confirm revision ownership,
   recovery after a reload and notices on conflict with real browser contexts and a disposable test server.
