@@ -803,15 +803,20 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   hidden tab, small sounds share one noise buffer, the bed's params are only sent when they move. Boss growl at
   190 Hz for small speakers; the lute carries further (22 tiles). Fix: the drizzle patter only played in the realm's
   first Greyrun (absolute season index).
-- [ ] (claimed: local 2026-12-21) Sound 7 (built on feat/sound7, waiting its turn to release).
+- [x] Sound 7 (sound-designer) — v0.207.4: the week's riddle solved has its own cue (near and far), a burst and realm news; `questRealm` reaches server clients.
+- [ ] Sound 7 follow-up: listen to it in a local session (levels set by offline peak rendering); mirror the riddle's first solver to server clients.
 - [ ] Sound 6 follow-up: `bounty` is not in FORWARD_EVENTS (realm/wire.ts), so the bounty bells are silent on the server path; `sfx` 'rare' and 'pickup' are emitted from places, ruins, homestead, lore and outpost but are not sound kinds (silent); a page-turn for the book's tabs.
 - [ ] Sound 6: a listen (add the quest cues: taken, step, done, claimed, hint, bounty bells) in a local session (all Sound 4-5 levels were set by numbers); cloud shadows drifting over the
   ground (technical artist) so the wind gusts can follow them; rain on the 3D view (streaks, darker light) to match
   the drizzle heard; a guest's song could pick up the town's favourite phrase; footfall echo under the Hollow Stair.
 - [x] v0.205.2 Lighting: raise daylight bounce on east and west walls while keeping the night palette.
-- [ ] The dungeon portal ring is a smooth ellipse among pixel art; snap it to the pixel grid.
-- [ ] Ragged ground borders could also read diagonal neighbours (concave corners stay square).
-- [ ] Optional: `ICE.crackAmt` 0.3 -> 0.45 if ice cracks read too faint.
+- [x] The dungeon portal ring is a smooth ellipse among pixel art; snap it to the pixel grid. — v0.207.4: the stairwell is pixel art painted into the ground art.
+- [ ] Ragged ground borders could also read diagonal neighbours (concave corners stay square). (Look 3: low value)
+- [x] Optional: `ICE.crackAmt` 0.3 -> 0.45 if ice cracks read too faint. — v0.207.4: cracks read fine in a local look, kept at 0.3
+- [ ] Dusk: soften the orange on snow (it turns salmon).
+- [ ] Big realm: ragged seams between land shades (straight seams between grass shades today).
+- [ ] Big realm: shore foam is missing for about 5 s after arriving (also on main before Look 3).
+- [ ] The Warden's seal is still a smooth ellipse among pixel art.
 
 
 
@@ -1095,7 +1100,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Tooling: add the remaining station windows to the phone shot set (`scripts/shot.mjs`).
 - [ ] UI follow-ups (v0.185.0): a one-line hint on event names (world boss, rift and other banners), purpose hints on
   town props, tune the faded chat strip's opacity on bright ground, a shot of the open phone menu sheet.
-- [ ] (critics 2026-12-20, must-have, editor) Q8: a 'solve' sound cue and a toast or flourish when the week's riddle is solved (the player's and an adventurer's).
+- [x] (v0.207.4, Sound 7) (critics 2026-12-20, must-have, editor) Q8: a 'solve' sound cue and a toast or flourish when the week's riddle is solved (the player's and an adventurer's).
 - [ ] (critics 2026-12-20, must-have, arpg) Quest chase uniques missed on their one chest go to an "owed" list in `quests.pity`; later chase chests or a bounty's rare roll can pay one.
 - [ ] (critics 2026-12-20, editor) Content lane: solo middle levels (bands t2/t3) until Realm 2.0 has a playable gate; land B stays at its pair.
 - [ ] (critics 2026-12-20, arpg) Reedback Snapper: shut the shell on health lost per cycle (or blows at least 2 s apart), not every third blow; Gristlejaw gets one signature drop before R1.3 places it.

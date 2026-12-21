@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 // TODO(R1.7): terrain, shore and water fields span the whole solo World; streaming 3D builds them per chunk
+import { delveEntrance } from '../../game/dungeon';
 import { MAP_H, MAP_W, T, soloMap, type Station, type World } from '../../game/world';
 import type { GameWorld } from '../../game/worldlike';
 import { atlasFronts, buildStation, castsContactShade, chimneyOf, hidesPlayer, type Look } from './buildings3d';
@@ -1438,8 +1439,8 @@ export class World3D {
 
   /**
    * A chunked realm's grass (R1.7): `tuftMask`'s rules tile by tile, read from its chunks (ground in memory only): grass
-   * and marsh, dry by the sand, never under decor, on a node or unwoven ground, nor on or by a house or a camp. Placed
-   * again as more ground comes, at most twice a second.
+   * and marsh, dry by the sand, never under decor, on a node or unwoven ground, nor on or by a house, a camp or the
+   * Hollow Stair. Placed again as more ground comes, at most twice a second.
    */
   private tuftGround(): TuftGround | null {
     const w = this.cur;
@@ -1467,7 +1468,7 @@ export class World3D {
       };
       t = this.tufts = { g, w, at: -1, nx: NaN, ny: NaN, moves: 0, near };
     }
-    // the houses and camps round the view (their ground keeps clear), listed again as the view travels
+    // the houses, camps and the Stair round the view (their ground keeps clear), listed again as the view travels
     if (!(Math.abs(this.camX - t.nx) < 48 && Math.abs(this.camY - t.ny) < 48)) {
       t.nx = this.camX;
       t.ny = this.camY;
@@ -1475,6 +1476,8 @@ export class World3D {
       const R = 160;
       for (const st of w.stations) if (Math.abs(st.bx - t.nx) < R && Math.abs(st.by - t.ny) < R) t.near.push([st.bx - 1, st.by - 1, st.bx + st.w, st.by + st.h]);
       for (const c of w.camps) if (Math.abs(c.x - t.nx) < R && Math.abs(c.y - t.ny) < R) t.near.push([c.x - 1, c.y - 1, c.x + 2, c.y + 2]);
+      const [ex, ey] = delveEntrance(w);
+      t.near.push([ex - 2, ey - 2, ex + 2, ey + 2]);
       t.moves++;
       t.at = -1;
     }

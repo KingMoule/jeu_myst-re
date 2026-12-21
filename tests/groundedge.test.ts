@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hash2 } from '../src/core/rng';
 import { T } from '../src/game/world';
-import { blockKind, CRUST, edgeAmt, fillAround, ICE, iceAmt, KERB, raggedTile, RAGGED, SNOW, snowAmt, SOFT } from '../src/render/groundedge';
+import { bedAround, blockKind, CRUST, DAMP, dampBlock, edgeAmt, fillAround, fillCorners, ICE, iceAmt, KERB, raggedTile, RAGGED, SNOW, snowAmt, SOFT } from '../src/render/groundedge';
 
 /** A small map from rows of characters: '.' grass, ',' dark grass, 's' sand, 'r' road, 'm' marsh, 'a' ash, '*' snow,
  * '~' water, 'f' paving (FLOOR), '#' wall, 'l' lava, 'i' ice. Outside the rows: the nearest row/column (clamped). */
@@ -26,7 +26,8 @@ describe('ground edges: neighbours (worked example)', () => {
     expect(raggedTile(T.GRASS, fillAround(grid(['...', '..s', '...']), 1, 1, a))).toBe(true);
     expect(raggedTile(T.GRASS, fillAround(grid(['...', '..~', '...']), 1, 1, a))).toBe(false); // water is not soft
     expect(raggedTile(T.FLOOR, fillAround(grid(['...', '.fr', '...']), 1, 1, a))).toBe(false); // paving is not soft
-    expect(SOFT.has(T.ICE) || SOFT.has(T.LAVA) || SOFT.has(T.WATER) || SOFT.has(T.FLOOR)).toBe(false);
+    expect(raggedTile(T.ICE, fillAround(grid(['***', '*i*', '***']), 1, 1, a))).toBe(true); // snow drifts over ice
+    expect(SOFT.has(T.LAVA) || SOFT.has(T.WATER) || SOFT.has(T.FLOOR)).toBe(false);
   });
 });
 
@@ -56,7 +57,7 @@ describe('ground edges: ragged borders (plan §1)', () => {
       [T.WATER, ['...', '.~.', '...'], 1, 1],
       [T.FLOOR, ['sss', 'sfs', 'rrr'], 1, 1],
       [T.LAVA, ['...', '.l.', '...'], 1, 1],
-      [T.ICE, ['***', '*i*', '***'], 1, 1],
+      [T.ICE, ['iii', 'iii', 'iii'], 1, 1],
     ];
     for (const [t, rows, cx, cy] of cases) {
       const around = fillAround(grid(rows), cx, cy, new Int16Array(4));
@@ -79,8 +80,8 @@ describe('ground edges: ragged borders (plan §1)', () => {
     expect(share(T.GRASS, rows, 2, 0, (bx) => bx === 0, T.GRASS)).toBe(1);
   });
 
-  it('never takes a non-soft neighbour (water, paving, wall, lava, ice)', () => {
-    for (const c of ['~', 'f', '#', 'l', 'i']) {
+  it('never takes a non-soft neighbour (water, paving, wall, lava)', () => {
+    for (const c of ['~', 'f', '#', 'l']) {
       const around = fillAround(grid(['..' + c + '.']), 1, 0, new Int16Array(4));
       eachBlock(10, (x, y, px, py) => {
         expect(blockKind(T.GRASS, around, x, y, px, py)).toBe(T.GRASS);
@@ -249,5 +250,46 @@ describe('ground edges: snow and ice grain (plan §3)', () => {
     }
     expect(cracked / tiles).toBeGreaterThan(0.45);
     expect(cracked / tiles).toBeLessThan(0.75);
+  });
+});
+
+describe('ground edges: damp sand along the shore (3D ground)', () => {
+  /** The share of damp blocks over the tile (cx, cy), by block row (over 20 x 20 world positions). */
+  const rows = (map: string[], cx: number, cy: number, bed: boolean): number[] => {
+    const c = fillCorners(grid(map).tile, cx, cy, new Float32Array(4));
+    const hit = new Array(8).fill(0);
+    eachBlock(20, (x, y, px, py, _bx, by) => {
+      if (dampBlock(c, bed, x, y, px, py)) hit[by]++;
+    });
+    return hit.map((n) => n / (400 * 8));
+  };
+
+  it('water reads as its sandy bed, other kinds as they are', () => {
+    expect([...bedAround(fillAround(grid(['.~.', 'r.l', '.~.']), 1, 1, new Int16Array(4)))]).toEqual([T.SAND, T.LAVA, T.SAND, T.ROAD]);
+  });
+
+  it('sand away from the water stays dry; open water is damp all over', () => {
+    expect(rows(['sss', 'sss', 'sss'], 1, 1, false)).toEqual(new Array(8).fill(0));
+    expect(rows(['~~~', '~~~', '~~~'], 1, 1, true)).toEqual(new Array(8).fill(1));
+  });
+
+  it('a straight shore: the sand darkens toward the water, row by row, and the bed goes on from there', () => {
+    const land = rows(['sss', 'sss', '~~~', '~~~'], 1, 1, false);
+    for (let i = 1; i < 8; i++) expect(land[i]).toBeGreaterThanOrEqual(land[i - 1]);
+    expect(land.slice(0, 4)).toEqual([0, 0, 0, 0]); // the upper half of the tile is dry
+    expect(land[6]).toBeGreaterThan(0.4);
+    expect(land[6]).toBeLessThan(0.95);
+    expect(land[7]).toBeGreaterThan(0.95);
+    expect(rows(['sss', 'sss', '~~~', '~~~'], 1, 2, true)).toEqual(new Array(8).fill(1));
+    expect(DAMP.full).toBeLessThan(DAMP.from);
+  });
+
+  it('a lone water tile (never under the sheet) keeps a damp hollow in its middle and dry corners', () => {
+    const c = fillCorners(grid(['sss', 's~s', 'sss']).tile, 1, 1, new Float32Array(4));
+    eachBlock(6, (x, y, px, py, bx, by) => {
+      const damp = dampBlock(c, true, x, y, px, py);
+      if ((bx === 3 || bx === 4) && (by === 3 || by === 4)) expect(damp).toBe(true);
+      if ((bx === 0 || bx === 7) && (by === 0 || by === 7)) expect(damp).toBe(false);
+    });
   });
 });

@@ -167,3 +167,34 @@ export function menhirRows(h: number, lean: number): string[] {
 }
 export const menhirSprite = (h: number, lean: number) =>
   fromMatrix(`delve:menhir:${h}:${lean}`, () => menhirRows(h, lean), { L: '#958c80', m: '#7d756a', D: '#5e574e', R: '#9a8fd6' });
+
+// ------------------------------------------------------------------ the stairwell (flat: painted into the ground art)
+/** The way down seen from above: a ring of worn stones around a hole, its treads going down away from the viewer. */
+export const STAIRWELL = [
+  '...........ssSSSSSSjs...........',
+  '........sssssjSSSSSjssss........',
+  '.....SjjsssssjSSSSSsssssssj.....',
+  '....SSSSjssssswwwwjsssssjSSS....',
+  '...SSSSSSwwwwwkkkkwwwwwjSSSSS...',
+  '..jSSSSwwkkkkkkkkkkkkkkwwSSSSS..',
+  '.sssjjwkkkkkkkkkkkkkkkkkkwSSjjs.',
+  '.sssswkkkkkkkkkkkkkkkkkkkkwssss.',
+  'sssswkkkkkk5555555555kkkkkkwssss',
+  'jjsskkkkkkddddddddddddkkkkkkssss',
+  'SSSSkkkkkk444444444444kkkkkkSSjj',
+  'jSSSkkkkcccccccccccccccckkkkSSSj',
+  '.SSSSkkk3333333333333333kkkSSSS.',
+  '.jjjsskbbbbbbbbbbbbbbbbbbkjjSSj.',
+  '..jssss222222222222222222ssssj..',
+  '...jssssjaaaaaaaaaaaaaasssssj...',
+  '....jssjSSSSSj1111SSSSSjsssj....',
+  '.....jjjSSSSSsssssjSSSSSjjj.....',
+  '........jjjSjsssssjSSjjj........',
+  '...........jjjjjjjjjj...........',
+];
+const WELL_HOLE = { w: '#2c2723', k: '#070507', 1: '#8d8478', a: '#5d564e', 2: '#746c62', b: '#4a443e', 3: '#59524b', c: '#37322e', 4: '#3e3934', d: '#262220', 5: '#282421' };
+/** At the entrance, under the sky; and on a floor below, cut in the darker rock. */
+const WELL_PAL = { S: '#7d7468', s: '#6a6258', j: '#48423b', ...WELL_HOLE };
+const WELL_PAL_DEEP = { S: '#554e46', s: '#474139', j: '#2e2a25', ...WELL_HOLE };
+
+export const stairwellSprite = (deep: boolean) => fromMatrix(deep ? 'delve:well:deep' : 'delve:well', STAIRWELL, deep ? WELL_PAL_DEEP : WELL_PAL);

@@ -19,7 +19,7 @@ import { drawWorldBossGround } from './worldboss';
 import { drawGatheringGround } from './gathering';
 import { currentGathering } from '../game/gatherings';
 import { activeWorldBoss, telegraphs } from '../game/worldboss';
-import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveAnchors, delveGround, delveLabels, delveProps, drawDelveDark, type PropHost } from './delve';
+import { DELVE_TILE_COLORS, DT_FLOOR, DT_WALL, delveAnchors, delveGround, delveLabels, delveProps, drawDelveDark, drawStairwell, type PropHost } from './delve';
 import { floorPalette, nearAt } from '../game/dungeon';
 import { itemColor } from '../game/sets';
 import { drawFieldSoil, fieldDrawables } from './field';
@@ -44,7 +44,7 @@ import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
 import { BASE } from '../data/items';
-import { blockKind, edgeAmt, fillAround, iceAmt, raggedTile, snowAmt } from './groundedge';
+import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
 
 /** A hand lantern carried after dark: rows top (handle) to bottom, handle at row 0, column 1. */
 const LANTERN_ROWS = ['.k.', 'kyk', 'yYy', 'kyk', 'kkk'];
@@ -942,26 +942,29 @@ export class Renderer implements Host3D {
     const W = CHUNK * TS;
     const img = ctx.createImageData(W, W);
     const d = img.data;
-    const sand = parseInt(TILE_COLORS[T.SAND].slice(1), 16);
+    const tileAt = (x: number, y: number) => w.tile(x, y);
+    const wet = 1 - DAMP_TINT.a;
     for (let ty = 0; ty < CHUNK; ty++)
       for (let tx = 0; tx < CHUNK; tx++) {
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
         const t = w.tile(x, y);
-        // under the 3D water sheet: the wet lakebed (sand, darkened below)
+        // under the 3D water sheet: the lakebed, sand that darkens toward the waterline (as the shore's own sand does)
         const bed = ground3d && (t === T.WATER || t === T.DEEP);
         const k = bed ? T.SAND : t;
-        const n = bed ? sand : parseInt(lookTileColor(w.lookAt!(x, y), t).slice(1), 16);
+        const n = parseInt(lookTileColor(w.lookAt!(x, y), k).slice(1), 16);
         const r0 = (n >> 16) & 255;
         const g0 = (n >> 8) & 255;
         const b0 = n & 255;
         const around = fillAround(w, x, y, this.around);
-        const rag = !bed && raggedTile(t, around);
+        if (ground3d && SOFT.has(k)) bedAround(around);
+        const rag = raggedTile(k, around);
         const edged = !bed && (t === T.LAVA || t === T.FLOOR);
+        const shore = ground3d && k === T.SAND ? fillCorners(tileAt, x, y, this.corners) : null;
         for (let py = 0; py < TS; py += 2)
           for (let px = 0; px < TS; px += 2) {
             // near a ragged border a block may take the neighbouring ground's kind (and so its colour)
-            const kk = rag ? blockKind(t, around, x, y, px, py) : k;
+            const kk = rag ? blockKind(k, around, x, y, px, py) : k;
             let rb = r0;
             let gb = g0;
             let bb = b0;
@@ -974,9 +977,14 @@ export class Renderer implements Host3D {
             // (sprites.ts shade's sums, so the pixels are the ones a fillRect of tileColor paints)
             const amt = (edged ? edgeAmt(t, around, x, y, px, py) : 0) || this.tileAmt(kk, x, y, px, py);
             const lo = amt < 0;
-            const r = amt === 0 ? rb : Math.max(0, Math.min(255, Math.round(lo ? rb * (1 + amt) : rb + (255 - rb) * amt)));
-            const g = amt === 0 ? gb : Math.max(0, Math.min(255, Math.round(lo ? gb * (1 + amt) : gb + (255 - gb) * amt)));
-            const b = amt === 0 ? bb : Math.max(0, Math.min(255, Math.round(lo ? bb * (1 + amt) : bb + (255 - bb) * amt)));
+            let r = amt === 0 ? rb : Math.max(0, Math.min(255, Math.round(lo ? rb * (1 + amt) : rb + (255 - rb) * amt)));
+            let g = amt === 0 ? gb : Math.max(0, Math.min(255, Math.round(lo ? gb * (1 + amt) : gb + (255 - gb) * amt)));
+            let b = amt === 0 ? bb : Math.max(0, Math.min(255, Math.round(lo ? bb * (1 + amt) : bb + (255 - bb) * amt)));
+            if (shore && dampBlock(shore, bed, x, y, px, py)) {
+              r = Math.round(r * wet + DAMP_TINT.r * DAMP_TINT.a);
+              g = Math.round(g * wet + DAMP_TINT.g * DAMP_TINT.a);
+              b = Math.round(b * wet + DAMP_TINT.b * DAMP_TINT.a);
+            }
             for (let j = 0; j < 2; j++)
               for (let i = 0; i < 2; i++) {
                 const o = ((ty * TS + py + j) * W + tx * TS + px + i) * 4;
@@ -994,11 +1002,7 @@ export class Renderer implements Host3D {
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
         const t = w.tile(x, y);
-        if (ground3d && (t === T.WATER || t === T.DEEP)) {
-          ctx.fillStyle = 'rgba(48,40,26,0.2)';
-          ctx.fillRect(tx * TS, ty * TS, TS, TS);
-          continue;
-        }
+        if (ground3d && (t === T.WATER || t === T.DEEP)) continue;
         if (w.hazeAt?.(x, y)) hazeTile(ctx, x, y, tx * TS, ty * TS);
         if (t === T.WATER || t === T.DEEP) {
           ctx.fillStyle = 'rgba(220,235,255,0.25)';
@@ -1020,34 +1024,42 @@ export class Renderer implements Host3D {
     c.height = CHUNK * TS;
     const ctx = c.getContext('2d')!;
     const w = this.g.world;
+    const tileAt = (x: number, y: number) => w.tile(x, y);
     if (w.lookAt) this.paintChunked(ctx, cx, cy, ground3d);
     else for (let ty = 0; ty < CHUNK; ty++)
       for (let tx = 0; tx < CHUNK; tx++) {
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
         const t = w.tile(x, y);
-        if (ground3d && (t === T.WATER || t === T.DEEP)) {
-          // under the 3D water sheet (which colours the water itself): a wet lakebed that shows through the shallows,
-          // and reads as wet sand where a shore's slope rises above the sheet
-          for (let py = 0; py < TS; py += 2)
-            for (let px = 0; px < TS; px += 2) {
-              ctx.fillStyle = this.tileColor(T.SAND, x, y, px, py);
-              ctx.fillRect(tx * TS + px, ty * TS + py, 2, 2);
-            }
-          ctx.fillStyle = 'rgba(48,40,26,0.2)';
-          ctx.fillRect(tx * TS, ty * TS, TS, TS);
-          continue;
-        }
+        // under the 3D water sheet (which colours the water itself): a sandy lakebed that shows through the shallows.
+        // It and the shore's own sand darken toward the waterline
+        const bed = ground3d && (t === T.WATER || t === T.DEEP);
+        const own = bed ? T.SAND : t;
         const around = fillAround(w, x, y, this.around);
-        const rag = raggedTile(t, around);
+        if (ground3d && SOFT.has(own)) bedAround(around);
+        const rag = raggedTile(own, around);
+        const shore = ground3d && own === T.SAND ? fillCorners(tileAt, x, y, this.corners) : null;
         const edged = t === T.LAVA || t === T.FLOOR;
         for (let py = 0; py < TS; py += 2)
           for (let px = 0; px < TS; px += 2) {
-            const k = rag ? blockKind(t, around, x, y, px, py) : t;
+            const k = rag ? blockKind(own, around, x, y, px, py) : own;
             const over = edged ? edgeAmt(t, around, x, y, px, py) : 0;
             ctx.fillStyle = this.tileColor(k, x, y, px, py, over);
             ctx.fillRect(tx * TS + px, ty * TS + py, 2, 2);
           }
+        if (shore && (bed || Math.min(shore[0], shore[1], shore[2], shore[3]) < DAMP.from)) {
+          ctx.fillStyle = `rgba(${DAMP_TINT.r},${DAMP_TINT.g},${DAMP_TINT.b},${DAMP_TINT.a})`;
+          if (Math.max(shore[0], shore[1], shore[2], shore[3]) <= DAMP.full) ctx.fillRect(tx * TS, ty * TS, TS, TS); // open water
+          else
+            for (let py = 0; py < TS; py += 2)
+              for (let px = 0, from = 0; px <= TS; px += 2) {
+                // a row's damp blocks in runs (`from`: where the run began)
+                if (px < TS && dampBlock(shore, bed, x, y, px, py)) continue;
+                if (px > from) ctx.fillRect(tx * TS + from, ty * TS + py, px - from, 2);
+                from = px + 2;
+              }
+        }
+        if (bed) continue;
         // shorelines
         if (t === T.WATER || t === T.DEEP) {
           ctx.fillStyle = 'rgba(220,235,255,0.25)';
@@ -1060,6 +1072,7 @@ export class Renderer implements Host3D {
           ctx.fillRect(tx * TS, ty * TS + TS - 3, TS, 3);
         }
       }
+    drawStairwell(this.g, ctx, cx * CHUNK, cy * CHUNK, CHUNK);
     // buildings intersecting this chunk
     for (const st of w.stations) {
       if (st.bx + st.w < cx * CHUNK || st.bx > (cx + 1) * CHUNK || st.by + st.h < cy * CHUNK || st.by > (cy + 1) * CHUNK) continue;
@@ -1330,6 +1343,8 @@ export class Renderer implements Host3D {
   private readyMemo = { id: -1, ok: true };
   /** The ground painters' neighbour kinds of the tile being painted (groundedge.ts `fillAround`), reused. */
   private around = new Int16Array(4);
+  /** The 3D ground's corner heights of the tile being painted (groundedge.ts `fillCorners`), reused. */
+  private corners = new Float32Array(4);
 
   /** A chunked realm: is the tile's generation chunk in memory (one lookup per chunk crossed, reset each frame)? */
   private tileReady(x: number, y: number): boolean {
