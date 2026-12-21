@@ -54,6 +54,7 @@ import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { campRestMul } from './roadcamps';
+import { awayGold, awayItem, awayMat, collectAway, mailboxOf } from './mail';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
 
 export type Ref = 'player' | string; // 'player' or agent id
@@ -663,7 +664,7 @@ export class Game {
     this.players.set(id, a);
     this.byRef.set(ref, a);
     this.roster.push(a);
-    this.withActor(a, () => this.recalc());
+    this.withActor(a, () => (this.recalc(), collectAway(this))); // (S3.4a: and what came for them while away)
     return a;
   }
 
@@ -820,8 +821,8 @@ export class Game {
     L[reason] = (L[reason] ?? 0) + g;
   }
   credit(owner: Ref, gold: number, _reason: string) {
-    // S3.1b (sweep rule R4, the worked example): a player's ref pays that player, as the acting one; an offline
-    // player's ref (no actor) pays nobody until S3.4's realm mailbox
+    // S3.1b (sweep rule R4, the worked example): a player's ref pays that player, as the acting one; S3.4a: the ref of
+    // a player who is not in the game is paid into the mail the realm holds for them (mail.ts), here and just below
     const pa = actorOf(this, owner);
     if (pa)
       this.withActor(pa, () => {
@@ -830,6 +831,7 @@ export class Game {
         if (gold > 0 && (_reason === 'vendor' || _reason === 'market sale' || _reason === 'gear sale')) this.p.stats.sales = (this.p.stats.sales ?? 0) + 1;
         this.emit('gold');
       });
+    else if (isPlayerRef(owner)) awayGold(this, owner, gold, _reason);
     else if (owner === CARAVAN_REF) {
       // the caravan's goods sold off the order book: the money goes home with the factor (caravans.ts)
       caravanSale(this, gold);
@@ -849,9 +851,10 @@ export class Game {
     if (pa)
       this.withActor(pa, () => {
         const left = addMat(this.p.inv, mat, qty);
-        if (left > 0) this.s.market.mailbox.mats[mat] = (this.s.market.mailbox.mats[mat] ?? 0) + left;
+        if (left > 0) this.mailMat(mat, left);
         this.emit('inv');
       });
+    else if (isPlayerRef(owner)) awayMat(this, owner, mat, qty);
     else if (owner === SPONSOR_REF) sponsorUnsold(this, mat, qty);
     else if (owner === SCORCH_CV_REF) factorReturn(this, mat, qty);
     else {
@@ -859,16 +862,22 @@ export class Game {
       if (a) a.bag[mat] = (a.bag[mat] ?? 0) + qty;
     }
   }
+  /** Goods that did not fit in the acting player's bags wait in their Trading Post mailbox. */
+  private mailMat(mat: string, qty: number) {
+    const mats = mailboxOf(this).mats;
+    mats[mat] = (mats[mat] ?? 0) + qty;
+  }
   giveItem(owner: Ref, item: Item) {
     const pa = actorOf(this, owner); // (R4, as `credit`)
     if (pa)
       this.withActor(pa, () => {
         if (!addItem(this.p.inv, item)) {
-          this.s.market.mailbox.items.push(item);
+          mailboxOf(this).items.push(item);
           this.system('Your bags are full — the item was sent to your Trading Post mailbox.');
         }
         this.emit('inv');
       });
+    else if (isPlayerRef(owner)) awayItem(this, owner, item);
     else {
       const a = this.sim.byId(owner);
       if (a) this.sim.receiveItem(a, item);
@@ -1915,7 +1924,7 @@ export class Game {
       this.system(`You sew the ${pack.name} onto your pack: your bags now hold ${this.p.inv.length} slots.`, '#e0c890');
     } else if (rcp.outMat) {
       const left = addMat(this.p.inv, rcp.outMat.id, rcp.outMat.qty);
-      if (left) this.s.market.mailbox.mats[rcp.outMat.id] = (this.s.market.mailbox.mats[rcp.outMat.id] ?? 0) + left;
+      if (left) this.mailMat(rcp.outMat.id, left);
       this.float(this.p.x, this.p.y - 1.2, `+${rcp.outMat.qty} ${MAT[rcp.outMat.id].name}`, MAT[rcp.outMat.id].color);
     } else if (rcp.outGear) {
       const lvl = this.level(rcp.skill);

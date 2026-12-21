@@ -250,6 +250,17 @@ export interface Trade {
   q: number;
 }
 
+/** Gold, goods and gear waiting for a player at the Trading Post. */
+export interface Mailbox {
+  gold: number;
+  mats: Record<string, number>;
+  items: Item[];
+}
+/** S3.4a: what came for a player who is not in the game (mail.ts), and in how many sales. */
+export interface AwayMail extends Mailbox {
+  sales: number;
+}
+
 export interface MarketState {
   orders: Order[];
   listings: Listing[];
@@ -257,7 +268,9 @@ export interface MarketState {
   nextId: number;
   taxCollected: number;
   /** Items/gold delivered to the player while away from the post. */
-  mailbox: { gold: number; mats: Record<string, number>; items: Item[] };
+  mailbox: Mailbox;
+  /** S3.4a (the shared realm only): what the realm holds for absent players, by ref, until they join. Never solo. */
+  away?: Record<string, AwayMail>;
 }
 
 export interface RiftState {
