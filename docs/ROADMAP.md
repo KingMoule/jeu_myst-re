@@ -953,6 +953,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Zone 5+ beyond the frost (new tier 5 materials) — only after the systems above.
 - [x] v0.39.0 — Seasons 3.0: festival flourishes, remembered generosity, Sapgold Bead market fix.
 - [ ] Seasons 4.0: Sapgold still near floor for the first ~6h of a season; more flourish styles; visual-check flourishes on mobile.
+- [x] vNEXT — The ferryman’s box in Skills → Lore. Three restorable airs, illustrated river and a personal encore.
+- [ ] Observe first-time discovery and hint use on a phone before expanding the repertoire. See docs/CODEX_HANDOFF.md.
 
 
 ## Simulation / MMO feel

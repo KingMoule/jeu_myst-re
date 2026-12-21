@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch } from './browser.mjs';
+import { testBox } from './ferryqa.mjs';
 import { preview } from 'vite';
 
 const args = process.argv.slice(2);
@@ -75,6 +76,7 @@ try {
       if (old) row.deltaPct = Object.fromEntries(['bootMs', 'frameMs'].map(k => [k, Math.round(100 * (row[k] / old[k] - 1))]));
       report.cases.push(row);
       await testHud(page, mobile);
+      if (!quick) await testBox(page, mobile);
       await page.evaluate(() => window.__ui.settings());
       await page.click('#exp');
       await page.waitForFunction(() => !!window.qaCode);
