@@ -1457,3 +1457,397 @@ Roadmap lines for the scribe (S3.4's entries; nothing else):
   "S3.4 follow-up" line)
 - in S3.5's line, drop `sponsored cargo` (S3.4c).
 - `[ ] S3.6 also: the split of contracts between the realm's and the player's document, and chat routing by kind ("Build plan S3.4b" §8).`
+
+## Build plan S3.4c: caravans by player (gameplay, 2026-12-21)
+**Decision: one step, no split.** ~250 changed `src` lines (kernel 111 of code, one swarm ticket ~95), one file (`caravans.ts`) for the
+swarm, one QA gate. It closes S3.4. The rules are those of "Build plan S3.4b" §7; what this plan adds to them is marked *(new)*.
+Stacked on S3.4b's QA tip (2dbcb69): patterns P1-P4 ("Build plan S3.3" §2) and R1-R6 ("Build plan S3.1b" §5) apply.
+
+**§0 Ruling (QA S3.4b, low): the adventurers' wait after a player's gathering lapsed when its sponsor left.** Fixed, in this kernel. The
+player's own wait stays on their record; the realm's record keeps when a player other than the solo one last sponsored
+(`contracts.guestSponsorAt`, never made solo, repaired like `sponsorAt`), and `maybeAgentSponsor` now reads the realm's record only. The
+`it.fails` of `tests/qa_s34b.test.ts` is a plain test (the sponsor gone, the realm saved, then the wait over).
+
+**§1 Invariants, pinned before the first edit** (060934e; all equal on the kernel, and on the prototype with every W1.1 text applied):
+- `tests/s34c-save.test.ts`, a scripted solo session on the v1 fixture: a guarded trip of each road (a cracked axle, the factor's shelves,
+  a rare find, a guard who only comes at the gate), turned back, plundered near and far, five trips resolved coarsely; the caravan
+  board's refusals and choices; ten sponsored wagons (delivered, sold in part, unsold, lost before and after unloading, turned back,
+  coarse both ways, given back after a reload). `LEDGER` (every faucet and sink, the coin supply), `SCRIPT` (purse, bags, mailbox, counters,
+  crates on the book, adventurers, every line and toast), `LIVE` (`S34C_LIVE=1`: the whole save, every line and the ledger after 2 h away and
+  3 live minutes beside a wagon). `S34C_LOG=<file>` writes the lines: diff two of them to find what moved.
+- simhash full `01db52c185ff4f9231f4851a8f3d45ffde274237`, `--core` `98775d57314816ffea689d683b4eb420e626b75a`, main's.
+- No `SAVE_VERSION` bump. New optional fields, never made in a solo game: `sponsorCargo.by`, `AwayMail.notes`, `AwayMail.stats`,
+  `contracts.guestSponsorAt`, and the book's owner `sponsor:<ref>`. The solo player's crates keep the owner `sponsor`.
+- With a keeper: zero stray reads from `caravans.ts` and `mail.ts` over 1,200 ticks, coin drift 3e-11 (measured on the prototype).
+
+**§2 The fields**
+| Field | Side | Why |
+|---|---|---|
+| the live `Caravan`, `CaravanRuntime` (slot cursor, `sponsorAt`, counts) | realm, runtime only | one wagon at a time; the drovers' rest is the drovers' |
+| `Caravan.pNear`, `pDmg` | realm, runtime: records by ref | each guard's own part (`playerShare(cv, ref)`) |
+| `Sponsorship.by`; `g.s.sponsorCargo.by` | realm | who paid (missing: the solo player) |
+| orders on the book owned by `sponsorOwner(ref)` | realm | whose crates: `sponsorOf(owner)` gives the ref back |
+| `stats.caravans`, `sponsored`, `sponsorGold` | player (in their character) | through `countFor`, now or at their join |
+| `market.away[ref].notes`, `.stats` *(new)* | realm | what was said and counted for an absent player |
+
+**§3 The shared rules (closed)**
+- **Two players guard one wagon**: each has their own share, their seconds beside it over its seconds on the road plus their part of all
+  the damage its raiders took. Shares are not split: at or over `MIN_SHARE` each is paid as in solo (gold, goods, the odds of a rare
+  find with their own magic find), those in the game in join order, then the absent.
+- **A guard who left before it arrives** keeps the share they had (it thins out as the wagon rolls on; back in time, it grows again). Their
+  gold, goods and find wait in `market.away[ref]`, with one line for the join. *(new)* Their counter goes up too (solo's offline pay counts
+  it); the quest act is only for those in the game.
+- **One sponsored wagon at a time, for all.** The first op of a tick has it; the other is refused before anything is paid. "Your caravan is
+  still on the road" to its sponsor, "The drovers are out" to the others. After it everybody waits (`SPONSOR_WAIT`).
+- **The cargo is its sponsor's**: 80% of each sale to them by ref, unsold crates to **their** mailbox, never the realm's; away, gold and crates
+  wait. Turned back, or the realm stopped on the way: the crates go back to them. Another player's crates are ordinary asks for a second
+  sponsor; only one's own are left out of one's board.
+- **A sponsor who is away** *(new)*: every end of their wagon (delivered, turned back, lost, unsold crates) is one line at the join, not only a
+  loss; the counters come with it. At most `AWAY_NOTES` lines wait, the oldest go first. With such a line, the join's toast says "Waiting
+  for you" instead of "Your orders filled".
+- **Who hears what**: `event` lines are the realm's, said once; a sponsored muster names the sponsor, "on your coin" only when nobody else
+  is in the game. The muster toast goes to everyone (the sponsor's says "Your"), the brush, the pack, the axle, the turn and the crates to
+  each player within `HEAR` of the wagon and above ground. Pay, a find and a wagon's end are said to their player alone. Every line
+  still comes from its real event (texts: `CARAVAN_SAID`, `src/data/caravans.ts`); the adventurers' lines do not change.
+- **The realm's gates**: a wagon musters unless every player is below the Stair (`everyBelow`, P3). The crates burst if any player is near, free
+  for all. The gate line and the wagon's tag count every guard beside it.
+
+**§4 Every reader and writer** (A = a player acts, R = realm phase, J = join, V = view)
+| Site | Phase | Rule | By |
+|---|---|---|---|
+| caravans.ts `liveCaravan` (seconds), `bank`, `playerShare`, `telegraph`; new `shareRefs`, `onGuard`, `playersNear`, `toastNear` | R; V | by ref, the roster without acting | kernel |
+| caravans.ts `sponsorSale`, `sponsorUnsold`; new `sponsorOwner`, `sponsorOf` | R, A | by ref, now or in the mail | kernel |
+| game.ts `credit`, `giveMat` (an owner `sponsorOf` knows), `posOf` (the wagon's: no acting player read) | R, A | R4 | kernel |
+| mail.ts `tellFor`, `countFor`; `sound`, `collectAway` | R; J | notes, counters | kernel |
+| gatherings.ts `sponsorGathering`, `maybeAgentSponsor`, `sanitizeContracts5` | A; R; load | §0 | kernel |
+| caravans.ts `caravanTick`, `ambush`, `turnBack`, `crackAxle`, `plunder`, `arrive`, `coarseTrip` (from sim.ts `catchUp`) | R | P3; every player near; `shareRefs` | W1.1 |
+| caravans.ts `startCaravan` | R, A | `eachPlayer`; the sponsor by name | W1.1 |
+| caravans.ts `caravanRuntime` (the first call after a load), `unload`, `sponsorDelivered`, `sponsorReturned`, `sponsorLost` | R | `by` | W1.1 |
+| caravans.ts `cargoChoices`, `sponsorBlock`, `sponsorCaravan`, `sponsorOnBook` | A, V | `refOf(g)` | W1.1 |
+| caravans.ts `caravanLabel`, `guardsNear`; ui/caravan.ts, renderer.ts, ui.ts, main.ts | V | `guardsNear` counts all; the rest left: a client's Game holds one player | W1.1; S3.7 |
+| `toScorch`, `nextCaravan`, `scorchQuiet`, `caravanCall`, `keepEscorts`, `drawIn`, `drovers`, `caravanStories`, camptales.ts, chronicle.ts, factor.ts | R | unchanged: no player read (or P4 since S3.3a) | - |
+
+**§5 Kernel (done)**: 111 lines of code over seven files (`caravans.ts`, `mail.ts`, `data/caravans.ts` most of it). It also names what the tests would
+have had to type: `CARAVAN_SAID` (every line a player is told), `HEAR` (tiles), `sharePay` (a share's part of the pay), `AWAY_NOTES`. Between
+the kernel and W1.1 a second player's pay still goes to whoever acts: the branch is not releasable before W1.1.
+**Client, wire, server now**: nothing (the S2 host's one player has the ref `player`: same bytes).
+**§6 Tests**: `tests/s34c-kit.ts` (no builder edits it), `tests/s34c-guards.test.ts` (its first test is the **worked example**), `-mail`, `-sponsor`,
+`-keeper` (`it.todo` titles are the scenarios; each risky staging was tried on the prototype), `-save` (the pins, done).
+
+**Swarm tickets** (all `builder`). Shared files: **caravans.ts: W1.1** · **game.ts, sim.ts, mail.ts, state.ts, contracts.ts, gatherings.ts,
+data/caravans.ts: nobody (kernel, finished)** · **ui/caravan.ts, ui.ts: nobody (S3.7)** · **ROADMAP: the scribe**. Wave 1 is two tickets in parallel
+(W1.2 needs the kernel only).
+```
+Swarm ticket S3.4c-W1.1 · builder
+Worktree: C:\dev\wt-s34c-caravans (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.4c" §3, §4
+Files (only these): src/game/caravans.ts
+Do: the 30 edits below, in any order. In a block, lines with `-` go, lines with `+` come, the others only show the place (the file's own
+  indentation is as printed two characters after the mark). Every quoted text occurs exactly once in the file as it is now; an edit without
+  a block is a part of a line. Nothing else in the file changes; no statement or rng draw is reordered.
+ 1. `import { SOLO_REF, actorOf, charOf, isPlayerRef, refOf, type Actor } from './actor';` ->
+      `import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, refOf, type Actor } from './actor';`
+ 2.
+   -       if (sc && typeof sc === 'object' && MAT[sc.mat] && Number.isFinite(sc.qty) && sc.qty >= 1) sponsorReturned(g, { mat: sc.mat, qty: Math.floor(sc.qty) }, true);
+   +       if (sc && typeof sc === 'object' && MAT[sc.mat] && Number.isFinite(sc.qty) && sc.qty >= 1) sponsorReturned(g, { mat: sc.mat, qty: Math.floor(sc.qty) }, isPlayerRef(sc.by) ? sc.by : undefined, true);
+ 3.
+       if (cv) return liveCaravan(g, rt, cv, dt);
+   -   if (g.delve) return;
+   +   if (everyBelow(g)) return;
+ 4.
+         cv.cargo = { mat: sponsor.mat, qty: sponsor.qty };
+   -     g.say('', `A ${CARAVAN_NAME} is mustering at the gate on your coin, bound for ${where} with ${sponsor.qty} ${MAT[sponsor.mat].name}. Guards wanted! (Level ${level})`, 'event', CARAVAN_COLOR);
+   -     g.toast(`Your caravan musters at the gate, bound for ${where}.`, CARAVAN_COLOR);
+   +     const by = sponsor.by ?? SOLO_REF;
+   +     const ps = actorOf(g, by);
+   +     // (said once for everyone: "your" only when nobody else is there to read it)
+   +     const whose = ps && g.roster.length > 1 ? `${charOf(g, ps).name}'s` : 'your';
+   +     g.say('', `A ${CARAVAN_NAME} is mustering at the gate on ${whose} coin, bound for ${where} with ${sponsor.qty} ${MAT[sponsor.mat].name}. Guards wanted! (Level ${level})`, 'event', CARAVAN_COLOR);
+   +     g.eachPlayer(() => g.toast(CARAVAN_SAID.muster(where, refOf(g) === by), CARAVAN_COLOR));
+ 5.
+   -     g.toast(`A caravan musters at the gate, bound for ${where}.`, CARAVAN_COLOR);
+   +     g.eachPlayer(() => g.toast(CARAVAN_SAID.muster(where), CARAVAN_COLOR));
+ 6.
+   -   const p = g.p;
+   -   if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 14) g.toast(`Raiders on the caravan! ${plural(def.name)} from the brush.`, '#ff9a6a');
+   +   toastNear(g, cv, HEAR.raiders, CARAVAN_SAID.raiders(plural(def.name)), '#ff9a6a');
+ 7.
+   -   const p = g.p;
+   -   if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 16) g.toast('The caravan turns back! Get it home.', AMBUSH_COLOR);
+   +   toastNear(g, cv, HEAR.turn, CARAVAN_SAID.turn, AMBUSH_COLOR);
+ 8.
+   -   const p = g.p;
+   -   if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 20) g.toast('Cracked axle! Hold the ring round the wagon while the drovers mend it.', AXLE_COLOR);
+   +   toastNear(g, cv, HEAR.brush, CARAVAN_SAID.axle, AXLE_COLOR);
+ 9.
+   -   const p = g.p;
+   -   const playerHere = !g.delve && p.hp > 0 && dist(p.x, p.y, cv.x, cv.y) <= ESCORT_RANGE;
+   -   const n = guards.length + (playerHere ? 1 : 0);
+   +   const n = guards.length + g.roster.filter((a) => onGuard(g, a, cv)).length;
+ 10. `if (cv.sponsor && cv.cargo) sponsorReturned(g, cv.cargo);` ->
+      `if (cv.sponsor && cv.cargo) sponsorReturned(g, cv.cargo, cv.sponsor.by);`
+ 11.
+   -   // the player's part: time beside it on the road and their share of the raiders' damage (wherever they stand now)
+   -   const share = playerShare(cv);
+   -   if (share >= MIN_SHARE) {
+   -     const gold = Math.max(1, Math.round(pay * (0.25 + 0.75 * share) * g.r.range(0.9, 1.1)));
+   -     g.credit(refOf(g), gold, 'caravan');
+   +   // each player's part: time beside it on the road and their share of the raiders' damage (wherever they stand now; one
+   +   // who has left the game finds it all as they join)
+   +   for (const ref of shareRefs(g, cv)) {
+   +     const share = playerShare(cv, ref);
+   +     if (share < MIN_SHARE) continue;
+   +     const pa = actorOf(g, ref);
+   +     const gold = Math.max(1, Math.round(sharePay(pay, share) * g.r.range(0.9, 1.1)));
+   +     g.credit(ref, gold, 'caravan');
+         g.ledger('in', 'caravan', gold);
+   -     if (qty) g.giveMat(refOf(g), good, qty);
+   -     if (!cv.turned) (g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1), g.act('caravan', cv.dest);
+   -     const pct = Math.round(share * 100);
+   -     g.say('', `The caravan master pays you ${gold}g${qty ? ` and ${qty} ${MAT[good].name}` : ''} for your guard (your share: ${pct}%).`, 'loot', CARAVAN_COLOR);
+   -     g.toast(cv.turned ? `Caravan brought home! +${gold}g` : `Caravan home safe! +${gold}g`, CARAVAN_COLOR);
+   +     if (qty) g.giveMat(ref, good, qty);
+   +     if (!cv.turned) countFor(g, ref, 'caravans', 1);
+   +     if (pa) g.withActor(pa, () => paidLines(g, cv, gold, qty ? `${qty} ${MAT[good].name}` : '', share));
+   +     else tellFor(g, ref, CARAVAN_SAID.paidAway(gold, share));
+         if (!cv.turned && g.r.chance(0.03 + 0.07 * share)) {
+   -       const it = rareFind(g.r, cv.level + 2, g.stats.magicFind);
+   -       g.giveItem(refOf(g), it);
+   -       g.say('', `...and presses a ${it.name} into your hands: "Found it in a crate nobody claimed."`, 'loot', CARAVAN_COLOR);
+   +       const it = rareFind(g.r, cv.level + 2, pa ? pa.rt.stats.magicFind : 0);
+   +       g.giveItem(ref, it);
+   +       if (pa) g.withActor(pa, () => g.say('', CARAVAN_SAID.find(it.name), 'loot', CARAVAN_COLOR));
+         }
+   -     g.emit('gold');
+   +     if (pa) g.withActor(pa, () => g.emit('gold'));
+       }
+ 12.
+   + /** The acting player has their pay for a trip: their quest hears of a trip brought home, and they are told. */
+   + function paidLines(g: Game, cv: Caravan, gold: number, goods: string, share: number) {
+   +   if (!cv.turned) g.act('caravan', cv.dest);
+   +   g.say('', CARAVAN_SAID.paid(gold, goods, share), 'loot', CARAVAN_COLOR);
+   +   g.toast(CARAVAN_SAID.home(gold, cv.turned), CARAVAN_COLOR);
+   + }
+   + 
+     function arrive(g: Game, rt: CaravanRuntime, cv: Caravan) {
+ 13.
+   -   const p = g.p;
+   -   if (!g.delve && dist(p.x, p.y, cv.x, cv.y) < 16) {
+   +   const [first] = playersNear(g, cv, HEAR.crates);
+   +   if (first) {
+         for (let k = 0; k < crates; k++) {
+           const id = spill[k % spill.length];
+   -       g.dropLoot(cv.x + g.r.range(-1.2, 1.2), cv.y + g.r.range(-1, 1), { kind: 'mat', id, qty: g.r.int(1, 2) }, 0);
+   +       const x = cv.x + g.r.range(-1.2, 1.2);
+   +       const y = cv.y + g.r.range(-1, 1);
+   +       // (a crate that would land where nobody can walk lies at the first one's feet)
+   +       const at = g.world.walkable(Math.floor(x), Math.floor(y)) ? { x, y } : charOf(g, first);
+   +       g.dropLoot(at.x, at.y, { kind: 'mat', id, qty: g.r.int(1, 2) }, 0);
+         }
+   -     g.toast('The caravan is lost! Its crates lie on the road.', '#ff7a5a');
+   +     toastNear(g, cv, HEAR.crates, CARAVAN_SAID.crates, '#ff7a5a');
+       }
+   -   if (cv.sponsor) sponsorLost(g, !!cv.cargo, false);
+   +   if (cv.sponsor) sponsorLost(g, !!cv.cargo, cv.sponsor.by);
+ 14. `if (cv?.sponsor) sponsorLost(g, !!cv.cargo, true);` ->
+      `if (cv?.sponsor) sponsorLost(g, !!cv.cargo, cv.sponsor.by, true);`
+ 15. `if (turned && cv?.sponsor && cv.cargo) sponsorReturned(g, cv.cargo, true);` ->
+      `if (turned && cv?.sponsor && cv.cargo) sponsorReturned(g, cv.cargo, cv.sponsor.by, true);`
+ 16.
+   -   // a trip the player was guarding when they stepped away still pays their share
+   -   const share = cv ? playerShare(cv) : 0;
+   -   if (share >= MIN_SHARE) {
+   -     const gold = Math.max(1, Math.round(pay * (0.25 + 0.75 * share)));
+   -     g.credit(refOf(g), gold, 'caravan');
+   +   // a trip players were guarding when they stepped away still pays each their share
+   +   for (const ref of cv ? shareRefs(g, cv) : []) {
+   +     const share = playerShare(cv!, ref);
+   +     if (share < MIN_SHARE) continue;
+   +     const pa = actorOf(g, ref);
+   +     const gold = Math.max(1, Math.round(sharePay(pay, share)));
+   +     g.credit(ref, gold, 'caravan');
+         g.ledger('in', 'caravan', gold);
+   -     if (!turned) (g.p.stats.caravans = (g.p.stats.caravans ?? 0) + 1), g.act('caravan', cv!.dest);
+   -     g.system(`While you were away, the caravan you guarded made it home: the master left you ${gold}g (your share: ${Math.round(share * 100)}%).`, CARAVAN_COLOR);
+   +     if (!turned) countFor(g, ref, 'caravans', 1);
+   +     if (!turned && pa) g.withActor(pa, () => g.act('caravan', cv!.dest));
+   +     tellFor(g, ref, CARAVAN_SAID.paidAway(gold, share), CARAVAN_COLOR);
+       }
+     }
+ 17. `listGoods(g, c.mat, c.qty, SPONSOR_REF, sp.price)` ->
+      `listGoods(g, c.mat, c.qty, sponsorOwner(sp.by ?? SOLO_REF), sp.price)`
+ 18. `listGoods(g, cv.cargo.mat, cv.cargo.qty, SPONSOR_REF, sp.price)` ->
+      `listGoods(g, cv.cargo.mat, cv.cargo.qty, sponsorOwner(sp.by ?? SOLO_REF), sp.price)`
+ 19. `/** Guards walking with the wagon (the player counted when beside it). */` ->
+      `/** Guards walking with the wagon (each player counted when beside it). */`
+ 20. ` + (!g.delve && dist(g.p.x, g.p.y, cv.x, cv.y) < ESCORT_RANGE ? 1 : 0);` ->
+      ` + playersNear(g, cv, ESCORT_RANGE).length;`
+ 21.
+       const fee = sponsorFee();
+   +   const own = sponsorOwner(refOf(g));
+       const m = g.s.market;
+ 22. `bestAsk(m, o.mat, SPONSOR_REF)` ->
+      `bestAsk(m, o.mat, own)`
+ 23. `x.price <= cap && x.owner !== SPONSOR_REF)` ->
+      `x.price <= cap && x.owner !== own)`
+ 24. `if (rt.cv) return rt.cv.sponsor ? 'Your caravan is still on the road.'` ->
+      `if (rt.cv) return rt.cv.sponsor && (rt.cv.sponsor.by ?? SOLO_REF) === refOf(g) ? 'Your caravan is still on the road.'`
+ 25.
+       let back = 0;
+       let got = 0;
+   +   const me = refOf(g);
+   +   const own = sponsorOwner(me);
+   +   const by = me === SOLO_REF ? {} : { by: me };
+       const s: Settlement = {
+   -     credit: (o, gold, reason) => (o === SPONSOR_REF ? (back += gold) : g.settlement.credit(o, gold, reason)),
+   -     giveMat: (o, m, q) => (o === SPONSOR_REF ? void (got += q) : g.settlement.giveMat(o, m, q)),
+   +     credit: (o, gold, reason) => (o === own ? (back += gold) : g.settlement.credit(o, gold, reason)),
+   +     giveMat: (o, m, q) => (o === own ? void (got += q) : g.settlement.giveMat(o, m, q)),
+ 26. `placeOrder(g.s.market, s, g.now, SPONSOR_REF, 'buy', mat, c.cap, c.qty, false);` ->
+      `placeOrder(g.s.market, s, g.now, own, 'buy', mat, c.cap, c.qty, false);`
+ 27. `{ mat, qty: got, fee, cost, price: c.price });` ->
+      `{ mat, qty: got, fee, cost, price: c.price, ...by });`
+ 28. `g.s.sponsorCargo = { mat, qty: got };` ->
+      `g.s.sponsorCargo = { mat, qty: got, ...by };`
+ 29.
+   + // (the three ends of a sponsored wagon, told to the player who paid, `by`: now, or as they join if they have left the game)
+   + 
+     /** The sponsored cargo went up on the factor's book. */
+     function sponsorDelivered(g: Game, sp: Sponsorship, n: number, away = false) {
+       delete g.s.sponsorCargo;
+   -   g.p.stats.sponsored = (g.p.stats.sponsored ?? 0) + 1;
+   -   g.system(
+   -     `${away ? 'While you were away, your' : 'Your'} caravan reached ${OUTPOST_SHORT}: ${n} ${MAT[sp.mat].name} go up on the factor's book at ${fmtG(sp.price)}. You get ${Math.round(SPONSOR_SHARE * 100)}% of each sale; unsold crates come back to your mailbox.`,
+   -     CARAVAN_COLOR,
+   -   );
+   -   g.toast(`Your cargo reached ${OUTPOST_SHORT}!`, CARAVAN_COLOR);
+   +   const by = sp.by ?? SOLO_REF;
+   +   const pa = actorOf(g, by);
+   +   countFor(g, by, 'sponsored', 1);
+   +   tellFor(g, by, CARAVAN_SAID.delivered(away || !pa, OUTPOST_SHORT, `${n} ${MAT[sp.mat].name}`, fmtG(sp.price), SPONSOR_SHARE), CARAVAN_COLOR);
+   +   if (pa) g.withActor(pa, () => g.toast(CARAVAN_SAID.reached(OUTPOST_SHORT), CARAVAN_COLOR));
+     }
+   
+   - /** A sponsored wagon turned back with its cargo: the goods come home to the player. */
+   - function sponsorReturned(g: Game, c: { mat: string; qty: number }, away = false) {
+   + /** A sponsored wagon turned back with its cargo: the goods come home to the player who paid. */
+   + function sponsorReturned(g: Game, c: { mat: string; qty: number }, by: Ref = SOLO_REF, away = false) {
+       delete g.s.sponsorCargo;
+   -   g.giveMat(refOf(g), c.mat, c.qty);
+   -   g.system(`${away ? 'While you were away, your' : 'Your'} caravan turned back short of ${OUTPOST_SHORT}: its ${c.qty} ${MAT[c.mat].name} are yours again (the drovers keep their fee).`, CARAVAN_COLOR);
+   +   g.giveMat(by, c.mat, c.qty);
+   +   tellFor(g, by, CARAVAN_SAID.returned(away || !actorOf(g, by), OUTPOST_SHORT, `${c.qty} ${MAT[c.mat].name}`), CARAVAN_COLOR);
+     }
+   
+   - /** A sponsored wagon was plundered. */
+   - function sponsorLost(g: Game, cargo: boolean, away: boolean) {
+   + /** A sponsored wagon was plundered (`cargo`: before it unloaded). */
+   + function sponsorLost(g: Game, cargo: boolean, by: Ref = SOLO_REF, away = false) {
+       delete g.s.sponsorCargo;
+   -   g.system(`${away ? 'While you were away, your' : 'Your'} caravan was plundered${cargo ? ': its cargo and the fee are lost.' : ". The fee is lost, but your goods were already on the factor's book."}`, AMBUSH_COLOR);
+   +   tellFor(g, by, CARAVAN_SAID.lost(away || !actorOf(g, by), cargo), AMBUSH_COLOR);
+     }
+ 30.
+   - /** The player's sponsored goods still on the book (units, by material). */
+   + /** The acting player's sponsored goods still on the book (units, by material). */
+     export function sponsorOnBook(g: Game): { mat: string; qty: number; price: number }[] {
+   -   return g.s.market.orders.filter((o) => o.owner === SPONSOR_REF && o.side === 'sell').map((o) => ({ mat: o.mat, qty: o.qty, price: o.price }));
+   +   const own = sponsorOwner(refOf(g));
+   +   return g.s.market.orders.filter((o) => o.owner === own && o.side === 'sell').map((o) => ({ mat: o.mat, qty: o.qty, price: o.price }));
+Tests: none to write. Run: S34C_LIVE=1 HM_TEST_WORKERS=1 npx vitest run tests/s34c-save.test.ts tests/s34c-guards.test.ts
+  tests/caravans.test.ts tests/caravans2.test.ts tests/caravans3.test.ts tests/caravans4.test.ts
+  A failing pin is a HANDBACK with its output, never a re-pin.
+Done when: they pass; `npx tsc --noEmit` names no caravans.ts; grep "g\.p\b\|g\.delve" in the file finds lines of sponsorBlock and
+  sponsorCaravan only; grep "SPONSOR_REF" finds only the four lines where it is defined, sponsorOwner and sponsorOf.
+
+Swarm ticket S3.4c-W1.2 · builder
+Worktree: C:\dev\wt-s34c-caravans (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.4c" §3 "A sponsor who is away"
+Files (only these): tests/s34c-mail.test.ts (9)
+Do: turn each it.todo into a test of the same title that asserts everything the title says (never src/, never a kit).
+  Copy the shape of tests/s34c-guards.test.ts, first test. `a` is g.actor (ref 'player'), `b` is second(g) (ref 'p:Bryn'); purse(g, x, 0) first.
+  Hints: heard(g) after the staging gives { ref, text } of every line and toast; realm phases: inRealm(g, () => tellFor(g, b.ref, ...)); leave
+  gives the document, rejoin a new Actor: use the new one; sales: inRealm(g, () => g.credit(sponsorOwner(b.ref), 100, 'market sale')); crates:
+  g.giveMat(sponsorOwner(b.ref), 'hide', 7); drift(g) before and after, toBeCloseTo(100, 6); a market sale for b away: g.credit(b.ref, 100,
+  'market sale'); damaged entries: g.s.market.away = { [b.ref]: { gold: 0, mats: {}, items: [], sales: 0, notes: ... } } as never, then rejoin.
+  Imports: tellFor, countFor, AWAY_NOTES (src/game/mail), sponsorOwner, sponsorOf, SPONSOR_REF, SPONSOR_SHARE, CARAVAN_REF, SCORCH_CV_REF
+  (src/game/caravans), CARAVAN_SAID (src/data/caravans), OUTPOST_SHORT (src/data/outpost); SEED, as, heard (./s33b-kit). No number or text
+  that has an export is typed again.
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/s34c-mail.test.ts · Done when: no it.todo left, it passes twice in a row, tsc clean for the file.
+  An assertion that fails because of src/, or a title you cannot stage, is a HANDBACK with the assertion and its values.
+```
+Wave 2 (after wave 1 is checked and committed; three tickets in parallel, one test file each). *Common: worktree as above, no commit. Files: only
+the one named; never `src/`, never a kit. Each `it.todo` becomes a test of the same title that asserts everything the title says; shape: the first test
+of `tests/s34c-guards.test.ts`; staging: tests/s33b-kit.ts, tests/s34-kit.ts, tests/s34c-kit.ts. `a` is `g.actor` (ref `player`, name Wick), `b` `second(g)`
+(`p:Bryn`), `c` `second(g, 'Corin')`; act as b through `as(g, b, ...)`, read a character with `charOf`; `heard(g)` after the staging. Rates, texts and
+distances come from imports (`CARAVAN_SAID`, `HEAR`, `sharePay`, `guardPay`, `MIN_SHARE`, `SPONSOR_*`, `MARKET_TAX`), never typed again. HANDBACK, tests and
+"done when" as W1.2, on your own file.*
+```
+Swarm ticket S3.4c-W2.1 · builder · Files: tests/s34c-guards.test.ts (12; its first test stays as it is) · Plan §3
+  Hints: three() stages. The gate: cv = wagon(g); nearHome(cv, 2); walked(cv, [...]); then tick(g) until activeCaravan(g) is null (20 ticks are
+  enough). Forced dice: const spy = vi.spyOn(g.sim.r, 'chance').mockReturnValue(true) (or g.r), spy.mockRestore() right after the ticks. The brush:
+  cv.phase = 'out'; const i = cv.ambushes[0] - TELE_LEAD; Object.assign(cv, { i, x: cv.route[i][0] + 0.5, y: cv.route[i][1] + 0.5, sprung: 0 }); each
+  tick beside(g, a, cv), beside(g, b, cv, HEAR.raiders + 1); stop once cv.raiders.length. The muster by the clock: rt.done = slot - 1, g.s.time =
+  slotStart(g.s.seed, slot) - 0.1, one tick(g). Loot of a wagon: g.loot.slice(<length before>); its owner is undefined. walkable: replace
+  g.world.walkable on the object (as any) for the one tick, then put it back. Gear: charOf(g, x).inv entries of kind 'item'.
+Swarm ticket S3.4c-W2.2 · builder · Files: tests/s34c-sponsor.test.ts (11) · Plan §3 "One sponsored wagon", "The cargo", "A sponsor who is away"
+  Hints: a fresh() game, second(g), noAgents(g), purse(g, x, 0) for each, found(a, b), stockPost(g); then d0 = drift(g) and cv = send(g, b) (send gives
+  b 5,000 gold of new coin; so does buyCargo 10,000 to its buyer). Delivered: nearEnd(cv); roll(g, cv, [], (c) => c.phase === 'trade'). Lost: cv.hp =
+  0; tick(g). Before a second wagon: the first one over, then stockPost(g) again (it also lifts the drovers' rest). "Alone in the game": a fresh
+  game without second(g), g.actor sends. Out of the way: off(g, b). Loaded: new Game(migrate(JSON.parse(saveJson(g.s))), SEED), b's document from
+  leave(g, b) before saving, rejoin(h, doc). Coarse: inRealm(g, () => caravanCoarse(g)) with g.sim.r.chance forced. The board: send(g, a, 0.1). what =
+  `${n} ${MAT[mat].name}`; the price in CARAVAN_SAID.delivered is `${cv.sponsor!.price}g`.
+Swarm ticket S3.4c-W2.3 · builder · Files: tests/s34c-keeper.test.ts (4) · Plan §1
+  Hints: withKeeper() gives { g, a, b, k }; purse both 0, found(a, b), stockPost(g), said = heard(g), cv = send(g, b); cv.sprung = 0; d0 = drift(g).
+  Each tick: beside(g, a, cv) (and b, 1 tile, until 300), g.update(0.1). At 700, with the first still out: cv.hp = 0; g.update(0.1); then cv = wagon(g, 1).
+  At 800: nearHome(cv, 2); walked(cv, [[a, 1], [b, 0.5]]). rt.invuln = 1e9 on b's new Actor. Strays: `watch` of tests/s34b-keeper.test.ts with
+  /game[\\/](caravans|mail)\.ts/. Tests 1 and 2 share one run (a module-level function called once); 120 s timeout each. Test 3: 600 ticks, b leaving
+  at 200, back at 500. Test 4: leave(g, b) first, g.sim.catchUp(7200), then rejoin and read what b hears.
+```
+
+**§7 Client, wire and server, for later.** **S3.5**: nothing of the caravans is left to it. **S3.6**: at the first boot of a realm that had one S2
+player, `sponsorCargo` without `by` and the crates owned by `sponsor` get their player's `p:<n>` (`by`; `sponsor:p:<n>`), like orders owned by
+`player`; a deleted character's crates come down and their `market.away` entry goes; `notes` are plain text in the realm's document (escaped by
+the chat, as every line). A player inside their reconnect grace is still in the game: only a real leave starts the mail. An empty realm
+musters no wagon (`everyBelow` with no player), one already out rolls on. **S3.7**: the wagon on the wire per viewer: its place, health, phase,
+telegraph and axle for everyone near; the viewer's own share as one number (never the others' records); `sponsor` only for its sponsor
+(`cv.sponsor` makes ui/caravan.ts say "Your caravan"), the viewer's `sponsor:<ref>` crates as `sponsor`; "guards" counts players from
+`guardsNear`. **S3.12**: `posOf` still reads the acting player's Stair run for every other ref; the world swap below is global until then.
+
+**§8 Checks after the wave** (test-runner, one vitest process at a time, `HM_TEST_WORKERS=1`, never the full suite, never `--changed`, never port
+8787). After wave 1 and again after wave 2:
+1. `npm run typecheck`
+2. `S34C_LIVE=1 S34B_LIVE=1 S34_LIVE=1 S33B_LIVE=1 HM_TEST_WORKERS=1 npx vitest run tests/s34c-save.test.ts tests/s34c-guards.test.ts
+   tests/s34c-mail.test.ts tests/s34c-sponsor.test.ts tests/s34c-keeper.test.ts tests/caravans.test.ts tests/caravans2.test.ts
+   tests/caravans3.test.ts tests/caravans4.test.ts tests/s34b-save.test.ts tests/s34b-gather.test.ts tests/s34b-keeper.test.ts
+   tests/qa_s34b.test.ts tests/s34-save.test.ts tests/s34-away.test.ts tests/s34-book.test.ts tests/s34-player.test.ts
+   tests/s34-keeper.test.ts tests/qa_s34.test.ts tests/s33b-save.test.ts tests/s33-save.test.ts tests/s33-outpost.test.ts
+   tests/s33-keeper.test.ts tests/qa_s33.test.ts tests/actor.test.ts tests/s31b-tick.test.ts tests/contracts6.test.ts
+   tests/contracts7.test.ts tests/aftermath.test.ts tests/camptales.test.ts tests/chronicle.test.ts tests/questroles.test.ts
+   tests/questtext.test.ts tests/economy.test.ts tests/scenarios.test.ts tests/qa14.test.ts tests/qa16.test.ts tests/qa-1334.test.ts
+   tests/qa-recent2.test.ts tests/qa_0434.test.ts tests/savediet.test.ts tests/emoji.test.ts tests/domfree.test.ts
+   tests/server-realm.test.ts tests/server-realmops.test.ts` (allow 15 min: run it in the background)
+3. `npx vite-node scripts/simhash.ts --expect 01db52c185ff4f9231f4851a8f3d45ffde274237`
+4. `npx vite-node scripts/simhash.ts --core --expect 98775d57314816ffea689d683b4eb420e626b75a`
+5. `DIAG=1 HM_TEST_WORKERS=1 npx vitest run tests/diag.test.ts`: report `gold total`, `agent gold` and the `ledger`, above all `caravan`, `caravan trade`,
+   `caravan goods` and `caravan fee`. Its seed is the clock, so runs differ; the proof of equality is 2-4. Compare with S3.4a's figures ("Build plan
+   S3.4a" §9.5): anything outside by a third, a `NaN` or a new ledger tag is reported.
+6. `npm run build` · 7. `npm run server:build`
+If the branch is rebased on a main whose own simhash moved, take 3, 4 and the four `LIVE` pins from that main first.
+**QA attacks**: three players leaving, joining and saving in every order round one arrival, one sponsored wagon's unloading and its expiry; the
+sponsor who is also a guard, away for both; a leave and a rejoin twice in one tick after the pay (paid once); the realm stopped in each phase of
+a sponsored wagon (never both the crates on the book and given back); two sponsors in one tick; players called `constructor` or `sponsor`; a
+random three-player script over the ops with coin against the ledger at each step; 10 min with a keeper, `g.onStray` filtered to the two files;
+solo saves with crates on the book and `sponsorCargo` in each shape, loaded, played, saved without a new key.
+
+**§9 Risks and what is left**: guards' pay is a faucet per head: with N players beside every wagon it pays N shares (each at most solo's), by design,
+watched by S3.14's faucet check. A player can earn a share from damage alone, wherever they stand, as solo. `AWAY_NOTES` is a cap per player,
+not in time: a character who never comes back keeps 12 lines until it is deleted (S3.6). Between S3.4b and this step nobody met the old
+behaviour (two-player realms are not live before S3.6). Seen on the way, solo and unchanged: a far-road wagon that turned back is told twice
+at the gate ("limps back", then "rolls through the gate ... goods are in town"); a small text fix for a later polish ticket, it moves the pins.
+Roadmap lines for the scribe (S3.4's entries; nothing else):
+- `[x] S3.4c (gameplay): caravans by player: guards' shares by ref, absent guards and sponsors paid and told at the join, the sponsored wagon and
+  its goods on the book by owner, unsold crates to their owner's mailbox.` (once released; with it S3.4 is done: `[x]` its own line too)
+- in S3.5's line, drop `sponsored cargo` if S3.4b's scribe has not yet.
+- `[ ] S3.6 also: sponsorCargo and crates owned by 'sponsor' get their player's ref at the first boot; a deleted character's crates and mail go
+  ("Build plan S3.4c" §7).`
+- `[ ] S3.7 also: the wagon per viewer: own share as a number, 'sponsor' only for its sponsor ("Build plan S3.4c" §7).`
+- `[ ] Polish: a far-road caravan that turned back says "goods are in town" at the gate (solo text; re-pin s34c-save on purpose).`
