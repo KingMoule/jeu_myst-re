@@ -7,7 +7,7 @@
 import type { Game } from '../game/game';
 import { DELVE_NAME, DT_FLOOR, DT_ROCK, DT_WALL, biomeLabel, delveEntrance } from '../game/dungeon';
 import type { VoxelOpts } from './three/voxel';
-import { ARCH_H, CHEST_HALF, CHEST_LID_BACK, STEPS, STEP_HALF, archSprite, chestBoxSprite, chestLidSprite, chestSprite, menhirSprite, stepSprite, stepY } from './delveprops';
+import { ARCH_H, CHEST_HALF, CHEST_LID_BACK, STEPS, STEP_HALF, archSprite, chestBoxSprite, chestLidSprite, chestSprite, menhirSprite, stairwellSprite, stepSprite, stepY } from './delveprops';
 
 export { DT_FLOOR, DT_WALL };
 export const DELVE_TILE_COLORS: Record<number, string> = {
@@ -62,27 +62,25 @@ export function delveAnchors(g: Game): readonly (readonly [number, number])[] {
   return [f.start, f.stairs, f.chest];
 }
 
-/** A stone stairwell dropping into the dark (a hole in the ground). */
-function pit(ctx: CanvasRenderingContext2D, sx: number, sy: number, s: number, rim: string, glow: string | null, t: number) {
-  ctx.fillStyle = rim;
-  ctx.beginPath();
-  ctx.ellipse(sx, sy, s * 0.95, s * 0.6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#050405';
-  ctx.beginPath();
-  ctx.ellipse(sx, sy + s * 0.05, s * 0.72, s * 0.42, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // steps spiralling down
-  ctx.fillStyle = '#5a534c';
-  for (let i = 0; i < 4; i++) ctx.fillRect(sx - s * (0.55 - i * 0.1), sy - s * (0.25 - i * 0.13), s * (0.4 - i * 0.07), s * 0.07);
-  if (glow) {
-    const a = 0.35 + Math.sin(t * 3) * 0.12;
-    const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, s * 1.3);
-    gr.addColorStop(0, `rgba(${glow},${a.toFixed(3)})`);
-    gr.addColorStop(1, `rgba(${glow},0)`);
-    ctx.fillStyle = gr;
-    ctx.fillRect(sx - s * 1.3, sy - s * 1.3, s * 2.6, s * 2.6);
-  }
+/** The violet light breathing out of an open way down. */
+function pitGlow(ctx: CanvasRenderingContext2D, sx: number, sy: number, s: number, t: number) {
+  const a = 0.35 + Math.sin(t * 3) * 0.12;
+  const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, s * 1.3);
+  gr.addColorStop(0, `rgba(${VIOLET},${a.toFixed(3)})`);
+  gr.addColorStop(1, `rgba(${VIOLET},0)`);
+  ctx.fillStyle = gr;
+  ctx.fillRect(sx - s * 1.3, sy - s * 1.3, s * 2.6, s * 2.6);
+}
+
+/**
+ * The stairwell (the entrance above, or the floor's way down) in the ground art of the chunk at tile (x0, y0), `size`
+ * tiles wide: it never changes, so it is painted once with the terrain, on its pixel grid and in its light.
+ */
+export function drawStairwell(g: Game, ctx: CanvasRenderingContext2D, x0: number, y0: number, size: number) {
+  const [x, y] = g.delve ? g.delve.floor.stairs : delveEntrance(g.world);
+  if (x < x0 - 2 || y < y0 - 2 || x > x0 + size + 1 || y > y0 + size + 1) return;
+  const spr = stairwellSprite(!!g.delve);
+  ctx.drawImage(spr, (x - x0) * 16 + 8 - spr.width / 2, (y - y0) * 16 + 8 - spr.height / 2);
 }
 
 function label(ctx: CanvasRenderingContext2D, text: string, sx: number, sy: number, s: number, color = '#d9c2ff') {
@@ -96,8 +94,9 @@ function label(ctx: CanvasRenderingContext2D, text: string, sx: number, sy: numb
 }
 
 /**
- * What lies on the ground: the stairwells (with the warden's seal, or the glow of the open way), the chest's pool of
- * gold light while it is shut and, in classic 2D (`flat`), its contact shadow (3D has real shadows).
+ * What moves on the ground: the glow of an open way down or the warden's seal over it (the stairwell itself is in the
+ * ground art, `drawStairwell`), the chest's pool of gold light while it is shut and, in classic 2D (`flat`), its
+ * contact shadow (3D has real shadows).
  */
 export function delveGround(g: Game, ctx: CanvasRenderingContext2D, w2s: W2S, s: number, t: number, flat: boolean, inView: InView) {
   const run = g.delve;
@@ -105,15 +104,15 @@ export function delveGround(g: Game, ctx: CanvasRenderingContext2D, w2s: W2S, s:
     const [ex, ey] = delveEntrance(g.world);
     if (!inView(ex, ey)) return;
     const [sx, sy] = w2s(ex + 0.5, ey + 0.5);
-    pit(ctx, sx, sy, s, '#6e665c', VIOLET, t);
+    pitGlow(ctx, sx, sy, s, t);
     return;
   }
   const f = run.floor;
   const [dx, dy] = f.stairs;
   if (inView(dx, dy)) {
     const [sx, sy] = w2s(dx + 0.5, dy + 0.5);
-    pit(ctx, sx, sy, s, '#4a443d', run.stairsOpen ? VIOLET : null, t);
-    if (!run.stairsOpen) {
+    if (run.stairsOpen) pitGlow(ctx, sx, sy, s, t);
+    else {
       // a warden's seal
       ctx.strokeStyle = `rgba(200,140,255,${(0.55 + Math.sin(t * 4) * 0.2).toFixed(3)})`;
       ctx.lineWidth = 2;

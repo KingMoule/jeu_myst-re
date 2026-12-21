@@ -9,6 +9,7 @@ import {
   CHEST_HALF,
   CHEST_LID,
   CHEST_LID_BACK,
+  STAIRWELL,
   STEPS,
   STEP_DEPTH,
   STEP_HALF,
@@ -137,5 +138,19 @@ describe('torch light below ground', () => {
     expect(1 / emberEvery(1)).toBeCloseTo(2, 5);
     expect(1 / emberEvery(4) / 4).toBeCloseTo(2, 5);
     expect(emberEvery(100)).toBeGreaterThanOrEqual(0.06);
+  });
+});
+
+describe('the stairwell', () => {
+  it('is a closed ring of stones around the hole, 2 tiles wide and even (it centres on its tile)', () => {
+    expect(STAIRWELL.length % 2).toBe(0);
+    for (const r of STAIRWELL) expect(r.length).toBe(32);
+    const hole = /[wk1-5a-e]/;
+    STAIRWELL.forEach((r, y) =>
+      [...r].forEach((c, x) => {
+        if (!hole.test(c)) return;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) expect(STAIRWELL[y + dy]?.[x + dx] ?? '.').not.toBe('.');
+      }),
+    );
   });
 });
