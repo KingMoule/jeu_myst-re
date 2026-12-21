@@ -19,6 +19,7 @@ import { XpRate, hudSkill, skillPctLabel, skillXpLine, togglePin, xpRateLine } f
 import { plural, urgentSummary } from './text';
 import { snareTipHtml } from './trapping';
 import { loreTabHtml } from './lore';
+import { FerryBox } from './ferrydialog';
 import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
 import { collectorPrice, curioSkill, nearCollector, shelfBlock } from '../game/lore';
 import { lodgeIntroHtml, recarveHtml, talismanRowHtml, talismanTipHtml, type HeldTalisman } from './lodge';
@@ -109,6 +110,7 @@ export class UI {
   private realmTab: 'online' | 'top' | 'guilds' | 'economy' | 'chronicle' = 'online';
   /** The skills panel's tab: the skills, or the lore of the gathering nodes (Gathering 2). */
   private skillsTab: 'skills' | 'lore' = 'skills';
+  private ferry = new FerryBox();
   private vaultTab = 0;
   private patronsOpen = false;
   private lastSkill = 'combat';
@@ -1087,7 +1089,7 @@ export class UI {
     const tabs = `<div class="tabs2"><button data-sk="skills" class="${this.skillsTab === 'skills' ? 'on' : ''}">Skills</button><button data-sk="lore" class="${this.skillsTab === 'lore' ? 'on' : ''}">📜 Lore</button></div>`;
     const body =
       this.skillsTab === 'lore'
-        ? loreTabHtml(g, (fn) => this.regTip(fn))
+        ? '<button data-ferry>♫ The ferryman’s box <span>Open ›</span></button>' + loreTabHtml(g, (fn) => this.regTip(fn))
         : `${rows}
       <ul class="sk-how fs-xs">${SKILL_HOWTO.map(([k, v]) => `<li><b>${k}</b> ${keyHints(v)}</li>`).join('')}</ul>`;
     // (the lore list is long: a re-render on every harvest keeps the panel where it was scrolled to)
@@ -1096,6 +1098,8 @@ export class UI {
     el.scrollTop = top;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('skills', false);
     el.querySelectorAll<HTMLElement>('[data-sk]').forEach((b) => (b.onclick = () => ((this.skillsTab = b.dataset.sk as 'skills' | 'lore'), this.hideTip(), this.renderSkills())));
+    const box = el.querySelector<HTMLButtonElement>('[data-ferry]');
+    if (box) box.onclick = () => { this.hideTip(); this.ferry.open(this, g); };
     el.querySelectorAll<HTMLElement>('[data-pin]').forEach(
       (row) =>
         (row.onclick = () => {

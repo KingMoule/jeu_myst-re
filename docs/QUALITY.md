@@ -29,6 +29,11 @@ updates, icon bounds and keyboard activation. Touch emulation also checks tap, h
 and a notification above an open sheet. Inspect individual screenshots for clipping, other
 overlaps, style and readability. Phone emulation does not measure real phone performance.
 
+The full browser run also opens the ferryman’s box in each configuration. `scripts/ferryqa.mjs` follows the
+visible hints with Enter or taps, checks the three restorations, minimum control size, recall and silent mode,
+then closes during the encore and reopens it. Each case uses a fresh browser context with no replay marks.
+For a listening pass, compare the three completed airs and the encore with Sound and Music on, then mute either.
+
 ## Long tests and automation
 
 On GitHub use **Extended quality checks** (manual dispatch, read-only, no deploy). It runs the scale suite with
