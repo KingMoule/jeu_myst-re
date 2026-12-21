@@ -85,7 +85,8 @@ describe('S3.3 the solo save keeps its bytes', () => {
   });
 });
 
-// pinned on main at v0.198.0 (e99d07b), before any S3.3 change
+// pinned on main, before any S3.3 change: GOLD_LOAD at v0.198.0 (e99d07b); GOLD_PLAY and KEYS again at v0.205.1
+// (d992838), by running this same file on main: the session now writes `bounties` (Q7, v0.199.0)
 const GOLD_LOAD = 'bd9333c8d1aff9d69d49b0d6f6ed816abf2ceb91';
-const GOLD_PLAY = '305c8e98499f774a86943e9ef21582fdf91fa227';
-const KEYS = ["agentCounter","agents","camps","chronicle","contracts","corners","favor","granary","guilds","history","idSeq","ledger","market","matKeys","nextAgentAt","outpost","places","player","rift","rivalry","ruins","savedAt","season","seed","settings","tele","time","version","worldBoss"];
+const GOLD_PLAY = '05e9371f1cb72f41965b66eced14e414f9b7094a';
+const KEYS = ["agentCounter","agents","bounties","camps","chronicle","contracts","corners","favor","granary","guilds","history","idSeq","ledger","market","matKeys","nextAgentAt","outpost","places","player","rift","rivalry","ruins","savedAt","season","seed","settings","tele","time","version","worldBoss"];
