@@ -6,7 +6,7 @@ import { PATRON_BY_ID, REP_TIERS, TITLE_TIER } from '../src/game/contracts';
 import type { Game } from '../src/game/game';
 import {
   AGENT_SPONSOR_GOLD, GATHER_ATTEND_REP, GATHER_HONOUR_REP, GATHER_KINDS, GATHER_LEAD, GATHER_PLAYER_CAP, GATHER_REP_CAP, SPONSOR_COOLDOWN,
-  SPONSOR_FEE, SPONSOR_REP, SPONSOR_TIER, agentArrives, maybeAgentSponsor, playerGive, playerGiftRep, playerGiftRoom,
+  SPONSOR_FEE, SPONSOR_GUEST_REP, SPONSOR_REP, SPONSOR_TIER, agentArrives, maybeAgentSponsor, playerGive, playerGiftRep, playerGiftRoom,
   playerGiftThanks, sanitizeContracts5, sponsorBlock, sponsorWait, type Gathering,
 } from '../src/game/gatherings';
 import { countMat } from '../src/game/inventory';
@@ -19,8 +19,6 @@ const HOST = 'ressa';
 const P = PATRON_BY_ID[HOST];
 const K = GATHER_KINDS[HOST];
 const TROUT = 'fish_trout';
-/** The most standing a sponsor gets for the guests (gatherings.ts SPONSOR_GUEST_REP, not exported; the title says 10). */
-const GUEST_REP_MAX = 10;
 
 /** Player `x`'s own standing with the host. */
 const rep = (x: Actor) => x.mine.contracts?.rep?.[HOST] ?? 0;
@@ -189,6 +187,8 @@ describe('S3.4b gatherings', () => {
       expect(a.mine.contracts!.sponsorAt).toBeUndefined();
       expect(a.mine.contracts!.sponsored).toBeUndefined();
       expect(refs(out, `the ${K.name} soon`)).toEqual([a.ref, b.ref]);
+      expect(refs(out, `will host the ${K.name}`)).toHaveLength(1); // the realm's line: once, by name
+      expect(refs(out, `the ${K.name}, sponsored by Bryn,`)).toHaveLength(1);
       standing(a, { [HOST]: REP_TIERS[SPONSOR_TIER].at });
       expect(as(g, a, () => sponsorBlock(g, HOST))).toContain('already announced');
 
@@ -197,7 +197,7 @@ describe('S3.4b gatherings', () => {
       inRealm(g, () => guests.forEach((w) => agentArrives(g, w, G, false)));
       const others = G.came.filter((x) => x !== b.ref).length;
       expect(others).toBe(adventurers + 1);
-      const pts = SPONSOR_REP + Math.min(GUEST_REP_MAX, others);
+      const pts = SPONSOR_REP + Math.min(SPONSOR_GUEST_REP, others);
       const before = [rep(a), rep(b)];
       endIt(g, G);
       expect([rep(a) - before[0], rep(b) - before[1]]).toEqual([0, pts]);
@@ -220,6 +220,9 @@ describe('S3.4b gatherings', () => {
     const one = afterBs();
     const next = sponsor(one.g, one.a, HOST); // (throws if refused)
     expect(next.sponsor).toBe(one.a.ref);
+    // and the solo player's own wait (their record is the realm's) is not a newcomer's
+    expect(sponsorWait(one.g.s, one.a.mine)).toBeGreaterThan(0);
+    expect(sponsorWait(one.g.s, second(one.g, 'Cole').mine)).toBe(0);
 
     const { g, a, b } = afterBs();
     const w = richAdventurer(g);
@@ -364,5 +367,38 @@ describe('S3.4b gatherings', () => {
     expect(g.s.contracts.gatherLog![0]).toMatchObject({ sponsor: 'Wick', top: 'Wick', you: true });
     const saved = JSON.stringify(g.s.contracts);
     for (const key of ['repBy', 'who', 'to', 'sponsorName']) expect(saved).not.toContain(`"${key}":`);
+  });
+
+  // added at the review
+  it('three players, the same most: one guest of honour (the first to give), away; the sponsor thanked, away too; the third gets nothing, whatever the order they come back in, and nobody is given another\'s', () => {
+    for (const back of [[0, 1], [1, 0]]) {
+      const g = fresh();
+      const a = g.actor;
+      const b = second(g);
+      const c = second(g, 'Cole');
+      const G = sponsor(g, b, HOST);
+      arrive(g, G, a, b, c);
+      give(g, c, 3);
+      give(g, a, 3);
+      const before = [rep(a), rep(b), rep(c)];
+      const docs = [leave(g, b), leave(g, c)];
+      const out = heard(g);
+      endIt(g, G);
+      gatherTick(g); // (a second tick after the end closes nothing again)
+      const thanks = SPONSOR_REP + 2;
+      expect(g.s.market.away![b.ref].rep).toEqual({ [HOST]: thanks });
+      expect(g.s.market.away![c.ref].rep).toEqual({ [HOST]: GATHER_HONOUR_REP });
+      expect(rep(a)).toBe(before[0]);
+      expect(refs(out, `The ${K.name} ends`)).toHaveLength(1);
+      expect(refs(out, 'to an absent wayfarer, the most generous guest')).toHaveLength(1);
+
+      // the realm is saved and loaded in between: what it holds is plain data
+      g.s.market.away = JSON.parse(JSON.stringify(g.s.market.away));
+      const now: Actor[] = [];
+      for (const i of back) now[i] = rejoin(g, docs[i]);
+      expect([rep(a), rep(now[0]), rep(now[1])]).toEqual([before[0], before[1] + thanks, before[2] + GATHER_HONOUR_REP]);
+      expect(refs(out, 'did not forget your part').sort()).toEqual([b.ref, c.ref].sort());
+      expect(g.s.market.away).toBeUndefined();
+    }
   });
 });

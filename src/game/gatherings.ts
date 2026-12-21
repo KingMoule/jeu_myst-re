@@ -114,7 +114,7 @@ export const SPONSOR_FEE = 600;
 export const SPONSOR_COOLDOWN = 4 * 3600;
 /** Standing the sponsor earns when it ends, plus one per guest up to SPONSOR_GUEST_REP. */
 export const SPONSOR_REP = 10;
-const SPONSOR_GUEST_REP = 10;
+export const SPONSOR_GUEST_REP = 10;
 /** Bond an adventurer feels toward the sponsor for a gathering they enjoyed. */
 export const SPONSOR_BOND = 2;
 

@@ -124,6 +124,8 @@ export interface GearContract {
 }
 
 export const MAX_CONTRACTS = 5;
+/** The board never drops below this many notices, for any player in the game. */
+export const MIN_CONTRACTS = 3;
 
 /** What may be requested, which skill the reward trains and xp per unit delivered. */
 export const CONTRACT_GOODS: { mat: string; skill: SkillId; unitXp: number }[] = [
@@ -401,9 +403,9 @@ export function tickContracts(s: GameState, players: readonly BoardPlayer[] = so
   const week = Math.floor(now / WEEK);
   if (!C.grand || C.grand.week !== week) C.grand = makeGrand(s, week);
   let guard = 0;
-  // the board never drops below 3 notices; the last couple trickle in over time
+  // the board never drops below MIN_CONTRACTS notices; the last couple trickle in over time
   let n = noticesSeen(C.open, players);
-  while (n < MAX_CONTRACTS && (n < 3 || now >= C.nextAt) && guard++ < MAX_CONTRACTS) {
+  while (n < MAX_CONTRACTS && (n < MIN_CONTRACTS || now >= C.nextAt) && guard++ < MAX_CONTRACTS) {
     const id = C.nextId++;
     C.open.push(makeContract(s, id, now, players));
     n = noticesSeen(C.open, players);

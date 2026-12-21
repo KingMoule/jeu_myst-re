@@ -19,10 +19,12 @@ import {
   withdrawRoleNeed,
   type Need,
 } from '../src/game/needs';
-import { dropOrphanNeeds } from '../src/game/quests';
+import { STAND_IN, accept, dropOrphanNeeds, markerSpec, pinQuest, tickQuests } from '../src/game/quests';
+import { GOAL_ORDER } from '../src/game/goals';
+import { xpForLevel } from '../src/data/skills';
 import type { AgentState } from '../src/game/state';
 import { as, fresh, second } from './s33b-kit';
-import { drift, inRealm, leave, purse } from './s34-kit';
+import { drift, inRealm, leave, purse, rejoin } from './s34-kit';
 import { pin } from './s34b-kit';
 
 /** Quest "q" (or `quest`) of player `x`: adventurer `w` pins 4 hides for it. */
@@ -231,5 +233,62 @@ describe('S3.4b needs', () => {
     expect(by(102).q).toBe('r');
     expect('to' in by(102)).toBe(false);
     expect('to' in by(plain.id)).toBe(false);
+  });
+
+  // added at the review: the quest book's own readers of a role's Need (quests.ts keepRole, stepMark)
+  it('two players on the same quest step: each keeps their own holder and Need over a minute of quest ticks, and the pinned mark of each points at the board; b away past the Need\'s time: it comes down, a\'s stays, and b\'s quest hands the role on when they are back', () => {
+    const C1 = 'q_palisade';
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    for (const w of g.s.agents) {
+      Object.assign(w, { online: true, personality: 'crafter', gold: 5000 });
+      w.xp.combat = xpForLevel(18);
+      w.task = { kind: 'idle', until: g.now + 1e6 };
+    }
+    const runs = [a, b].map((x, i) => {
+      g.s.time += 10 * i; // (the hour it was taken picks the holder: two different ones here)
+      const ch = charOf(g, x);
+      ch.goalsDone = GOAL_ORDER.map((o) => o.id);
+      ch.xp.combat = xpForLevel(18);
+      return as(g, x, () => {
+        expect(accept(g, C1)).toBe(true);
+        pinQuest(g, C1);
+        g.p.quests!.a[C1].s = 2; // the step whose builder posts a Need for planks
+        tickQuests(g);
+        return g.p.quests!.a[C1];
+      });
+    });
+    const needs = [a, b].map((x) => roleNeed(g.s, C1, x.ref)!);
+    expect(needs[0].id).not.toBe(needs[1].id);
+    expect(needs.map((n) => n.by)).toEqual(runs.map((r) => r.who));
+    const holders = runs.map((r) => r.who);
+    expect(holders[0]).not.toBe(holders[1]);
+    for (let i = 0; i < 60; i++) {
+      g.s.time += 1;
+      for (const x of [a, b]) as(g, x, () => tickQuests(g));
+    }
+    expect(runs.map((r) => r.who)).toEqual(holders);
+    expect([a, b].map((x) => roleNeed(g.s, C1, x.ref)!.id)).toEqual(needs.map((n) => n.id));
+
+    as(g, a, () => withdrawRoleNeed(g, C1)); // only b's hangs now: b's mark is still the board, a's is not
+    expect(as(g, b, () => markerSpec(g))!.spec).toEqual({ station: 'contracts' });
+    expect(as(g, a, () => markerSpec(g))!.spec).not.toEqual({ station: 'contracts' });
+    as(g, a, () => tickQuests(g));
+    const own = roleNeed(g.s, C1, a.ref)!;
+    expect(own.by).toBe(runs[0].who);
+
+    const doc = leave(g, b);
+    g.s.time = needs[1].expiresAt + 1;
+    as(g, a, () => tickQuests(g));
+    inRealm(g, () => needsTick(g, 5, false, new RNG(5)));
+    expect(up(g, needs[1])).toBe(false);
+    expect(up(g, own)).toBe(true);
+    const back = rejoin(g, doc);
+    as(g, back, () => tickQuests(g));
+    const run = charOf(g, back).quests!.a[C1];
+    expect(run.who).not.toBe(STAND_IN);
+    expect(roleNeed(g.s, C1, back.ref)).toMatchObject({ by: run.who, to: back.ref, mat: 'plank_oak' });
+    expect(roleNeed(g.s, C1, a.ref)).toBe(own);
   });
 });

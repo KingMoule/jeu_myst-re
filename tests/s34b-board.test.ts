@@ -4,10 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { xpForLevel } from '../src/data/skills';
 import { charOf, type Actor } from '../src/game/actor';
+import { postAftermath } from '../src/game/aftermath';
 import {
-  MAX_CONTRACTS, PATRONS, PATRON_BY_ID, PATRON_BY_NAME, REP_TIERS, RIVAL_SHARE, SECRET_TIER, TITLE_TIER, WEEK,
+  MAX_CONTRACTS, MIN_CONTRACTS, PATRONS, PATRON_BY_ID, PATRON_BY_NAME, REP_TIERS, RIVAL_SHARE, SECRET_TIER, TITLE_TIER, WEEK,
   agentsTakeContracts, contractRep, grandDeliver, grandOf, isFor, makeGearContract, noticesSeen, patronSecret,
-  playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerRep, playerReward, playerTitle, repOf,
+  playerGearHandIn, playerGearReward, playerHandIn, playerKnowsRecipe, playerRep, playerReward, playerTitle, playerXp, repOf,
   sanitizeContracts3, sanitizeContracts4, setPlayerTitle, tickContracts, type Contract,
 } from '../src/game/contracts';
 import type { Game } from '../src/game/game';
@@ -52,7 +53,7 @@ describe('S3.4b the board', () => {
     // the odd ids are b's turn round the roster; a, a stranger to every patron, is never sent one
     expect(mine.every((c) => c.to === b.ref && c.id % 2 === 1)).toBe(true);
     expect(mine.some((c) => isFor(c, a.ref))).toBe(false);
-    expect(least).toBeGreaterThanOrEqual(3);
+    expect(least).toBeGreaterThanOrEqual(MIN_CONTRACTS);
   });
 
   it('one request, two players: the first hand-in is paid by their own standing (a at 0 points gets c.gold, b Honoured by the patron gets playerReward(b.mine, c), the bonus included), the other gets "gone" and keeps every hide; byPlayer counts on the filler\'s own record only, fulfilled on the realm\'s goes up by one, the ledger\'s contracts by exactly what was paid', () => {
@@ -142,7 +143,7 @@ describe('S3.4b the board', () => {
       inRealm(g, () => tickContracts(g.s, g.roster));
       expect(onBoard(g, c.id)).toBe(g.s.time < c.expiresAt);
       expect(onBoard(g, late.id)).toBe(g.s.time < late.expiresAt);
-      expect(g.s.contracts.open.filter((x) => isFor(x, a.ref)).length).toBeGreaterThanOrEqual(3);
+      expect(g.s.contracts.open.filter((x) => isFor(x, a.ref)).length).toBeGreaterThanOrEqual(MIN_CONTRACTS);
     }
     expect(as(g, a, () => playerHandIn(g, c.id))).toBe('gone');
     expect(countMat(charOf(g, a).inv, c.mat)).toBe(c.qty);
@@ -162,7 +163,7 @@ describe('S3.4b the board', () => {
     for (let i = 0; i < 100; i++) {
       g.s.time += 300;
       tickContracts(g.s, []);
-      expect(g.s.contracts.open.length).toBeGreaterThanOrEqual(3);
+      expect(g.s.contracts.open.length).toBeGreaterThanOrEqual(MIN_CONTRACTS);
       expect(g.s.contracts.open.length).toBeLessThanOrEqual(MAX_CONTRACTS);
       expect(g.s.contracts.open.some((c) => c.forYou)).toBe(false);
     }
@@ -360,5 +361,83 @@ describe('S3.4b the board', () => {
     expect(realm.grandsDone ?? 0).toBe(0);
     expect(realm.grand!.done).toBe(false);
     expect(realm.grand!.lines.map((l) => l.got)).toEqual(lines.map(() => 0));
+  });
+
+  // added at the review (each rule below had no test that failed without it)
+  it('a title\'s perks are the filler\'s own: the xp of a request and of a gear order (the bellfounders\' perk) and the rival left alone (haldric\'s) go to b, who has the titles, and not to a', () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    const bell = PATRON_BY_ID.bellfounders;
+    const calm = PATRON_BY_ID.haldric;
+    standing(b, honoured);
+    standing(a, { [calm.rival]: 60 });
+    const xpOf = (x: Actor, skill: string) => (charOf(g, x).xp as Record<string, number>)[skill] ?? 0;
+    const gains = [a, b].map((x) => {
+      const c = request(g, { patron: bell.name });
+      const gc = gearOrder(g, { patron: bell.name });
+      sword(g, x);
+      g.giveMat(x.ref, c.mat, c.qty);
+      const was = [xpOf(x, c.skill), xpOf(x, gc.skill)];
+      const due = [playerXp(x.mine, c.patron, c.xp), playerXp(x.mine, gc.patron, gc.xp)];
+      expect(as(g, x, () => [playerHandIn(g, c.id), playerGearHandIn(g, gc.id)])).toEqual(['ok', 'ok']);
+      const got = [xpOf(x, c.skill) - was[0], xpOf(x, gc.skill) - was[1]];
+      return { due, got };
+    });
+    expect(gains[1].due[0]).toBeGreaterThan(gains[0].due[0]);
+    expect(gains[1].due[1]).toBeGreaterThan(gains[0].due[1]);
+    for (const { due, got } of gains) got.forEach((v, i) => expect(v).toBeCloseTo(due[i], 6));
+
+    const rivals = () => [a, b].map((x) => repOf(x.mine, calm.rival));
+    const before = rivals();
+    for (const x of [a, b]) as(g, x, () => playerRep(g, calm.name, 20));
+    expect(rivals()[0]).toBeLessThan(before[0]);
+    expect(rivals()[1]).toBe(before[1]);
+  });
+
+  it('an aftermath order has its place whatever hangs for others: with 5 notices for all and 4 commissions of b\'s it is posted (a sees 5), and with one more for all it is not', () => {
+    const post = (forAll: number) => {
+      const g = fresh();
+      const b = second(g);
+      g.s.contracts.open = [];
+      for (let i = 0; i < forAll; i++) request(g);
+      for (let i = 0; i < 4; i++) request(g, { forYou: true, to: b.ref });
+      g.s.contracts.aftermathAt = 0;
+      return inRealm(g, () => postAftermath(g, 'boss', 1, 'the Colossus'));
+    };
+    expect(post(MAX_CONTRACTS)).toMatchObject({ from: 'boss' });
+    expect(post(MAX_CONTRACTS + 1)).toBeNull();
+  });
+
+  it('three players: each is sent commissions of their own and all see 3 to 5 notices; one request pays the first of them only, their three commissions pay each once, nobody\'s standing moves with another\'s, and the ledger grew by exactly the three purses', () => {
+    const g = fresh();
+    const b = second(g);
+    const c = second(g, 'Cole');
+    const all = [g.actor, b, c];
+    for (const x of all) standing(x, honoured);
+    g.s.contracts.open = [];
+    const sent = new Map<string, Set<number>>(all.map((x) => [x.ref, new Set<number>()]));
+    for (let i = 0; i < 200; i++) {
+      g.s.time += 300;
+      inRealm(g, () => tickContracts(g.s, g.roster));
+      for (const n of g.s.contracts.open) if (n.forYou) sent.get(n.to ?? g.actor.ref)!.add(n.id);
+      const seen = all.map((x) => g.s.contracts.open.filter((n) => isFor(n, x.ref)).length);
+      expect(Math.min(...seen)).toBeGreaterThanOrEqual(MIN_CONTRACTS);
+      expect(Math.min(...seen)).toBeLessThanOrEqual(MAX_CONTRACTS);
+    }
+    for (const x of all) expect(sent.get(x.ref)!.size).toBeGreaterThan(5);
+
+    const one = request(g);
+    const own = all.map((x) => request(g, { forYou: true, ...(x === g.actor ? {} : { to: x.ref }) }));
+    for (const x of all) purse(g, x, 0, { hide: 20 });
+    const ledger = paidByContracts(g);
+    const order = [c, g.actor, b];
+    expect(order.map((x) => as(g, x, () => playerHandIn(g, one.id)))).toEqual(['ok', 'gone', 'gone']);
+    for (const x of order) expect(own.map((n) => as(g, x, () => playerHandIn(g, n.id))).filter((r) => r === 'ok')).toHaveLength(1);
+    const pay = playerReward(c.mine, one);
+    expect(all.map((x) => charOf(g, x).gold)).toEqual([pay, pay, 2 * pay]);
+    expect(all.map((x) => countMat(charOf(g, x).inv, 'hide'))).toEqual([15, 15, 10]);
+    expect(all.map((x) => repOf(x.mine, QM.id) - 400)).toEqual([contractRep(one), contractRep(one), 2 * contractRep(one)]);
+    expect(paidByContracts(g) - ledger).toBe(4 * pay);
   });
 });
