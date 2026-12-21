@@ -648,7 +648,7 @@ export class Renderer implements Host3D {
   private shake = 0;
   /** Knockback of monsters that were just hit: when, which way, how hard, and the flash last seen (a new hit resets it). */
   /** Adventurers' last tool-swing cycle (gathering chips) and the chips budget window. */
-  private chipCycle = new Map<string, number>();
+  private chipCycle = new WeakMap<AgentState, number>();
   private chipWindow = 0;
   private chipsThisWindow = 0;
   private kicks = new WeakMap<Monster, Kick>();
@@ -3887,7 +3887,7 @@ export class Renderer implements Host3D {
     const ph = this.t * 8 + a.x * 3;
     const swing = rt?.target ? strike(since) : busy ? workSwing(aHeld, ph) : 0;
     const working = !!rt?.node && !!busy && !rt.target;
-    if (this.three && working && !plain) this.agentChips(a.id, a.x, rt!.node!);
+    if (this.three && working && !plain) this.agentChips(ag, a.x, rt!.node!);
     // their blows leave a trail too, and an archer holds the next arrow (always ready on a delve)
     const trail = rt?.target ? blowTrail(since, this.span) : working || al?.target ? rhythmTrail(ph, 8, this.span) : null;
     const nock = aHeld !== 'bow' ? 0 : rt?.target ? nockedArrow(since, rt.stats.atkInterval) : al?.target ? 1 : 0;
@@ -4162,12 +4162,12 @@ export class Renderer implements Host3D {
    * a beat: hit-stop). Purely visual. Returns the offset and whether the monster is frozen mid-recoil.
    */
   /** Chips fly off an adventurer's node each time their tool lands (3D; rate-limited across the view). */
-  private agentChips(id: string, x: number, node: { x: number; y: number; def: { id: string; skill: string } }) {
+  private agentChips(agent: AgentState, x: number, node: { x: number; y: number; def: { id: string; skill: string } }) {
     if (node.def.skill === 'fishing') return;
     // the tool lands at the top of each swing (renderer swing: sin(t * 8 + x * 3))
     const cycle = Math.floor((this.t * 8 + x * 3 - Math.PI / 2) / (Math.PI * 2));
-    const was = this.chipCycle.get(id);
-    this.chipCycle.set(id, cycle);
+    const was = this.chipCycle.get(agent);
+    this.chipCycle.set(agent, cycle);
     if (was === undefined || was === cycle) return;
     if (this.t - this.chipWindow > 1) ((this.chipWindow = this.t), (this.chipsThisWindow = 0));
     if (this.chipsThisWindow >= AGENT_CHIPS_PER_S) return;

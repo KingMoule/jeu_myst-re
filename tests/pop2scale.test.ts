@@ -12,6 +12,8 @@ import { bestAsk, bestBid, newMarket, placeOrder, takeOrder, takeOrders, type Se
 import { soloRealm, type RealmConfig } from '../src/game/realm';
 import { newGame } from '../src/game/save';
 import { SessionWheel } from '../src/game/sessionwheel';
+import { alliesRuntime, alliesTick } from '../src/game/allies';
+import { bountyTick } from '../src/game/questboard';
 import type { AgentState, MarketState, Order } from '../src/game/state';
 
 const CI_SLACK = process.env.CI ? 3 : 1;
@@ -101,6 +103,7 @@ describe('AgentGrid (R2.1)', () => {
 function checkIndexes(g: Game) {
   const sim = g.sim;
   const agents = g.s.agents;
+  expect(sim.onlineCount()).toBe(agents.filter(a => a.online).length);
   expect(sim.online()).toEqual(agents.filter((a) => a.online));
   expect(sim.wheel.size).toBe(agents.length);
   for (const a of agents) expect(sim.wheel.has(a)).toBe(true);
@@ -163,8 +166,26 @@ describe('the scale path (R2.1)', () => {
     expect(g.sim.grid.size).toBe(0);
     // (a test's direct write is seen at once, as before)
     g.s.agents[0].online = true;
+    expect(g.sim.onlineCount()).toBe(g.sim.online().length);
     expect(g.sim.online()).toContain(g.s.agents[0]);
     expect(g.sim.live()).toEqual(g.sim.online());
+  });
+
+  it('keeps periodic live-only checks off the far roster after load', () => {
+    const g = new Game(newGame('Far'), 19, scaledRealm(100));
+    bountyTick(g, 1);
+    const rt = alliesRuntime(g);
+    rt.scanAid = rt.scanEscort = 0;
+    // Save repair runs once on load. Neither periodic scan should ask
+    // for the complete pool after that, even if no live agent can help.
+    const full = vi.spyOn(g.sim, 'agents', 'get');
+    try {
+      bountyTick(g, 1);
+      alliesTick(g, 1);
+      expect(full).not.toHaveBeenCalled();
+    } finally {
+      full.mockRestore();
+    }
   });
 
   it('seeds 16,000 adventurers fast, with unique names', () => {

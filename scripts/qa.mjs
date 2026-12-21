@@ -1,5 +1,5 @@
 // Smoke-test the production build. Fresh contexts, fake clipboard, loopback preview only.
-// node scripts/qa.mjs [--baseline reports/previous.json] [--quick]
+// node scripts/qa.mjs [--baseline reports/previous.json] [--quick | --stress]
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { launch } from './browser.mjs';
@@ -10,6 +10,8 @@ const args = process.argv.slice(2);
 const base = args.indexOf('--baseline');
 const prior = base < 0 ? null : JSON.parse(readFileSync(args[base + 1], 'utf8'));
 const quick = args.includes('--quick');
+const stress = args.includes('--stress');
+if (quick && stress) throw Error('Phone stress checks need the full browser run. Omit --quick.');
 const report = { version: JSON.parse(readFileSync('package.json', 'utf8')).version, cases: [], errors: [] };
 mkdirSync('reports', { recursive: true });
 const server = await preview({ preview: { host: '127.0.0.1', port: 5196 }, logLevel: 'error' });
@@ -77,6 +79,7 @@ try {
       report.cases.push(row);
       await testHud(page, mobile);
       if (!quick) await testBox(page, mobile);
+      if (mobile && stress) row.stress = await phoneStress(page);
       await page.evaluate(() => window.__ui.settings());
       await page.click('#exp');
       await page.waitForFunction(() => !!window.qaCode);
@@ -108,6 +111,44 @@ try {
   writeFileSync('reports/quality.json', JSON.stringify(report, null, 2) + '\n');
   await browser?.close();
   await server.close();
+}
+
+// Opt-in. CDP slows the emulated page, never the host or the user's browser.
+// Heap and listener counts include unrelated live activity, so report trends
+// and assert only the invariants we can attribute to these interactions.
+async function phoneStress(page) {
+  const session = await page.context().newCDPSession(page);
+  const samples = [];
+  const cpuRate = 4;
+  try {
+    await session.send('Emulation.setCPUThrottlingRate', { rate: cpuRate });
+    for (let batch = 0; batch <= 4; batch++) {
+      if (batch) {
+        await page.evaluate(async () => {
+          const ui = window.__ui;
+          const time = window.__game.s.time;
+          for (let i = 0; i < 25; i++) {
+            ui.toggle('skills', true);
+            ui.renderSkills();
+            document.querySelector('[data-ferry]').click();
+            document.querySelector('.ferry-box [data-close]').click();
+            ui.closeAll();
+            if (document.querySelector('.ferry-box')) throw Error('dialog still mounted');
+            if (i % 5 === 4) await new Promise(requestAnimationFrame);
+          }
+          if (window.__game.s.time <= time || ui.tipCache.size > 3000) throw Error('clock stalled or tooltip cache over budget');
+        });
+      }
+      await session.send('HeapProfiler.collectGarbage');
+      const { nodes, jsEventListeners } = await session.send('Memory.getDOMCounters');
+      const { usedSize } = await session.send('Runtime.getHeapUsage');
+      samples.push({ cycles: batch * 25, nodes, jsEventListeners, heapBytes: usedSize });
+    }
+    return { cpuRate, samples };
+  } finally {
+    await session.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await session.detach();
+  }
 }
 
 async function testHud(page, mobile) {

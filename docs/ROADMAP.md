@@ -1022,6 +1022,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Render perf 6c: terrain chunk textures are sRGB-tagged too (uploaded once per chunk: check the hitch when chunks
   stream in, `worst` frame); a dirty-rectangle upload for the ground-mark canvas.
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
+- [x] v0.207.2 — R2.1 local p95 follow-up. Keep periodic live scans off far agents, speed up large order edits and
+  release unused index entries. Manual retention and phone stress probes in docs/QUALITY.md.
 - [x] v0.28.1 — QA on snares, festival tallies, pinch zoom (tests/qa8.test.ts).
 - [x] v0.31.2 — QA on purses, ties timers, re-attune guards, trap lines (tests/qa9.test.ts).
 - [x] v0.41.4 — QA on granary calls, seasons, raids, season-turn catch-up (tests/qa12.test.ts).

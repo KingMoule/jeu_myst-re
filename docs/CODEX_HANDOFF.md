@@ -1,66 +1,43 @@
-# Codex handoff • P3-49aea59 • internal only
+# Codex handoff • P4-c7bb5fd • internal only
 
-**Lead, before assigning work** — read this file. Record `ACK P3-49aea59 | reviewed by <lead> | <disposition> | <open checks>`
-in your internal plan. Put the first ACK for this ID in the next SPRINT update. Keep the game, changelog, test names
-and captures out of owner-facing messages. Repeat intake for a new ID.
+**Lead, before assigning work** — read this file. Record `ACK P4-c7bb5fd | reviewed by <lead> | <disposition> | <open checks>`
+in the internal plan. Add the first ACK to SPRINT. Keep all game details, filenames, logs and captures private.
 
-## Intake
-Phase 1 landed in #381. Phase 2 landed in #382. Phase 3 (#385) was rebased on #384 at 49aea59.
-Check origin/main for this ID and verify the main deployment. Keep releases serial.
+## Intake and ownership
+Phase 3 landed in #385. Phase 4 (`codex/phase-4`) picks up the R2.1 p95 ticket in the P3-49aea59 ACK.
+Check origin/main for this ID and the deployment of the merged revision. Keep the earlier release safeguards.
+If present, **retest after S3.4a before scheduling another optimization pass**. The earlier engine ticket
+and this work address the same symptom. Preserve both sets of sim.ts changes during integration.
 
-## Open performance issue for Claude — include the disposition in the ACK
-The owner approved #385 on successful GitHub checks and asked for this separate follow-up. The optional
-R2.1 benchmark exceeded its local 3 ms p95 target on both unmodified main 49aea59 (7.00 ms) and the #385
-code at e5bca29 (7.23 ms). One run each on the same PC. The benchmark and simulation code are identical.
-This establishes a pre-existing miss. The samples do not establish a regression or its cause.
+## Findings and decisions
+- A slow tick recurred every 20 updates. Separate the tail from average CPU share. The first profile
+  implicated trading, but the periodic hunt and escort scans walked the entire population. In questboard.ts
+  and allies.ts use the existing live pool for live tasks. Preserve save repair and offline processing.
+  Keep solo roster order and all random draws. Revisit eligibility when live tiers are enabled.
+- market.ts searches large books by runtime insertion sequence, verifies reference identity, compacts
+  cancellation gaps and skips re-sorting when the price stays put. Preserve price-time ties, even with
+  non-monotonic IDs. Creation time and owner of resting orders must stay immutable. Expiry skips a scan
+  only when an indexed lower bound proves it safe. Never relax the local or CI timing limits.
+- Removed strong references to the last market. Keep ownership of the indexes weak. The renderer also
+  ties swing state to the agent object. sim.ts counts online agents without allocating a fresh roster
+  for session and HUD checks. game.ts rejects distant targets before exact distance and tie checks.
 
-- QA — run alone with one worker on a quiet machine. PowerShell:
-  `$env:HM_TEST_WORKERS='1'; $env:POP2_BENCH='1'; node node_modules/vitest/vitest.mjs run tests/pop2scale.test.ts`
-  Repeat on base and candidate. Keep the original limits. Report p95, mean and online count.
-- Engine and economy — profile with `npx vite-node scripts/pop2bench.ts --prof reports/pop2.cpuprofile`.
-  This separate workload measured 5.88 ms p95 across 2,400 ticks. The tradeAtPost subtree accounted for
-  about 47% of CPU samples, including placeOrder (21%). Start there and inspect slow ticks separately.
-  Check deterministic state and order-book invariants before and after any optimization. No tuning in #385.
-
-## What to try
-At Skills → Lore open The ferryman’s box. Align each column with the pin count above it. Try listening to
-a bad arrangement. The three restored airs tell one story. The encore reads the character’s existing lore.
-There is no timer, inventory cost or loot. This should feel like finding a working object inside a field guide.
-- UI and art — src/ui/ui.ts, ferrydialog.ts, ferryscene.ts and ferrybox.css. Keep the scene legible in silent
-  mode. Reset scrambles the current air. Recall restores an earned solution, including after a reload.
-- Design — src/ui/ferrybox.ts. Keep air order stable. A three-bit browser bookmark is shared by characters on
-  this device and never grants power. Only complete airs persist. If storage fails, the current session still works.
-- Audio — src/audio/ferrybox.ts. A single short buffer routes through the existing master. Stop on edit, hide
-  and close. Keep the Music and Sound toggles, no autoplay. src/data/news.ts contains one in-game teaser.
-
-## Independent critique by Codex
-One review through six lenses. These are design judgments and scripted checks, not feedback from six people.
-1. Newcomer — one turn solves the first air. Discovery is the weak link. Ask a fresh tester to find the box
-   without directions after their first harvest. If missed twice, try a small mark on Lore before adding a popup.
-2. Occasional player — losing a restored air after Reset was frustrating. Recall now costs one press. Partial
-   turns survive closing the panel but not reloading. A device bookmark is enough while no progression depends on it.
-3. Veteran — the last roll set needs nine turns along the shortest path. The encore reflects the strongest
-   gathering samples. Test whether players hear the changed note after a new kind overtakes the previous leader.
-4. Optimizer — each hint gives one exact correction. This makes the story accessible but bypasses deduction.
-   Keep it optional and free. Never award currency, XP or tradable items for a browser-local completion flag.
-5. Creative direction — preserve the dry bench payoff and the four passengers in the final carving. Resist a
-   fourth generic air. First check how the tune sits against the hearth lute at night on phone speakers.
-6. Critical QA — the scans are visual even in silence. Added written notes for the encore and a stationary
-   boat in reduced motion. Check with a screen reader and physical touch devices before claiming full accessibility.
-
-## Evidence and remaining checks
-- 69 distinct targeted tests passed, including tests/ferrybox.test.ts. Each air has exactly one solution across
-  512 offsets. Every offset matched its audio events. Tests cover clipping bounds, ties and refused storage.
-- Client build and both browser modes passed. scripts/ferryqa.mjs follows the displayed clues in three fresh
-  Chromium contexts. Extra 320 px blocked-storage and 812 px landscape reload checks passed locally.
-- No physical device or human listening pass. The existing Vite chunk warning remains. See docs/QUALITY.md.
-  Preserve phase 2 stable controls, label priority and touch gestures, and phase 1 restore and release safeguards.
+## Evidence
+- On 93964f1 the original optional test measured 5.68 ms p95. Three single-worker candidate runs measured
+  2.42, 2.61 and 2.98 ms against 3 ms. Clock, scheduling and population vary. Recheck on quiet hardware.
+- On c7bb5fd the baseline measured 4.86 ms p95. The rebased patch measured 1.87 ms p95.
+  Both recorded 9,391 online at the end and means of 1.51 and 1.02 ms respectively.
+- The deterministic 6 h + 48 h offline and 2 min live state fingerprint matched before and after on both
+  bases (01db52c185ff4f9231f4851a8f3d45ffde274237). It omits telemetry. No schema or balance changes.
+- In a separate 50k-order GC probe, all three sampled objects remained reachable on the first baseline,
+  none after the change. This only tests those roots. See docs/QUALITY.md for reproduction and mobile stress.
+- On the rebased patch all 19 tests in the five local stress and regression files passed with all four
+  optional flags on, including 30 simulated days. Client, server and three Chromium views passed. With 4×
+  CPU throttling the phone listener count stayed at 237 from cycle 25 to 100. This is emulation only.
 
 ## Follow-up for the orchestrator
-- PRs #198 and #199 overlap work described in v0.151.0 and v0.131.2. Compare remaining code and tests before
-  disposition. #200 overlaps an open Parties 5.0 item. Review against current interfaces before salvaging it.
-  Do not merge old versions wholesale. All three were left open.
-- Preserve current worktrees. Check actual commit IDs and pending changes before cleanup. Give one role
-  ownership of each shared file per wave, especially game.ts, renderer.ts, and the roadmap.
-- Next QA priority is simultaneous restores and writes on two devices during an interrupted connection.
-  The browser test exercises local recovery. The networking tests use a fake transport.
+- Checks still open from earlier phases: physical iOS and Android checks, a listening pass for the box
+  and a simultaneous restore/write across devices during an interrupted connection. No home server used.
+- Preserve P2 touch and label priorities, P3 optional local replay marks and P1 backup protection.
+- Review older #198, #199 and #200 against current interfaces before salvaging any remaining work.
+  Keep active worktrees intact. Release serially and verify GitHub checks on the exact PR revision.

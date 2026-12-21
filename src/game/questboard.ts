@@ -259,7 +259,9 @@ export function bountyTick(g: Game, dt: number) {
   rt.retask = 1;
   rt.inBand.fill(0);
   rt.hunting.fill(0);
-  for (const a of g.sim.agents) {
+  // Only the live pool can take a hunt through chooseTask. Far agents use
+  // bountyCoarse instead and must not inflate the room for live hunters.
+  for (const a of g.sim.livePool()) {
     if (!a.online) continue;
     const i = bandIndexOf(g, a);
     if (i >= 0) rt.inBand[i]++;

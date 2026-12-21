@@ -12,6 +12,7 @@ contexts and a fake clipboard. They do not rebuild or open the owner's browser p
 | --- | --- |
 | `node scripts/qa.mjs --quick` | Production smoke test, fallback view and restore failure/retry. Runs in the build job before publishing. |
 | `node scripts/qa.mjs` | Also WebGL desktop and touch emulation at 360 px. |
+| `node scripts/qa.mjs --stress` | Also 100 open/close cycles on the phone, with Chromium CPU throttled 4×. |
 | `node scripts/qa.mjs --baseline reports/before.json` | As above, also shows percentage change in startup and mean frame interval by configuration. |
 | `npm run shot` | Dev-server views and staging for manual review. A page or console error exits nonzero. |
 
@@ -35,6 +36,21 @@ then closes during the encore and reopens it. Each case uses a fresh browser con
 For a listening pass, compare the three completed airs and the encore with Sound and Music on, then mute either.
 
 ## Long tests and automation
+
+For a local performance pass, keep the machine quiet, run one command at a time and compare several runs
+on the same host. No adjustment to local limits. Run these in a fresh PowerShell session.
+
+```powershell
+$env:HM_TEST_WORKERS = '1'
+$env:POP2_BENCH = '1'
+node node_modules/vitest/vitest.mjs run tests/pop2scale.test.ts
+node --expose-gc node_modules/vite-node/vite-node.mjs scripts/retention.ts
+```
+
+The isolated memory probe warms both market indexes and drops the market. Three false values mean all
+three samples were collected. Investigate repeated retention with heap snapshots. GC timing varies.
+In the browser stress report compare DOM nodes, listeners and heap bytes after warm-up. Look for steady
+growth over several runs. The game remains active during sampling, so absolute counts can vary.
 
 On GitHub use **Extended quality checks** (manual dispatch, read-only, no deploy). It runs the scale suite with
 `SCALE=1`, storage and release tests, and the three browser cases. The artifact contains the metrics JSON only.

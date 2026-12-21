@@ -120,7 +120,7 @@ function foeOf(g: Game, w: AgentState, self: string): Monster | null {
 function helperFor(g: Game, w: AgentState, minLevel: number, range: number): AgentState | null {
   let best: AgentState | null = null;
   let bd = range;
-  for (const a of g.sim.agents) {
+  for (const a of g.sim.livePool()) {
     if (a === w || !a.online || a.hp <= 0 || !free(g, a)) continue;
     if (g.sim.combatLevel(a) < minLevel || affinity(a, w.id) <= RIVAL || affinity(w, a.id) <= RIVAL) continue;
     const st = g.sim.rt.get(a.id)!.stats;
@@ -266,7 +266,7 @@ function scanEscort(g: Game, rt: AlliesRuntime) {
   let ward: AgentState | null = null;
   let zone = 0;
   let gap = 2;
-  for (const w of g.sim.agents) {
+  for (const w of g.sim.livePool()) {
     if ((w.task.kind !== 'fight' && w.task.kind !== 'gather') || !wardable(g, w)) continue;
     const cl = g.sim.combatLevel(w);
     if (cl > ESCORT_MAX_LEVEL) continue;

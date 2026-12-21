@@ -663,7 +663,7 @@ export class UI {
       $('#zone').innerHTML = zone;
       this.zoneHtml = zone;
     }
-    const on = g.s.agents.filter((a) => a.online).length;
+    const on = g.sim.onlineCount();
     hudText('#online', `${on + 1} adventurers online`);
     updateSeasonHud(g, $('#season'));
     // menu badges: full bags; on phones they roll up to the Menu button
@@ -1151,7 +1151,7 @@ export class UI {
       body = econHtml(g, `<p class="dim">Gold held by all adventurers: ${fmtGold(totalGold)}</p><table>${rows}</table>`);
     }
     el.innerHTML = `<h2 class="title">The Realm of Hollowmarch<button class="x" data-close>✕</button></h2>
-      <div class="tabs2"><button data-rt="online" class="${this.realmTab === 'online' ? 'on' : ''}">Online (${agents.filter((a) => a.online).length + 1})</button><button data-rt="top" class="${this.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="guilds" class="${this.realmTab === 'guilds' ? 'on' : ''}">Guilds</button><button data-rt="economy" class="${this.realmTab === 'economy' ? 'on' : ''}">Economy</button><button data-rt="chronicle" class="${this.realmTab === 'chronicle' ? 'on' : ''}">Chronicle</button></div>${body}`;
+      <div class="tabs2"><button data-rt="online" class="${this.realmTab === 'online' ? 'on' : ''}">Online (${g.sim.onlineCount() + 1})</button><button data-rt="top" class="${this.realmTab === 'top' ? 'on' : ''}">Leaderboards</button><button data-rt="guilds" class="${this.realmTab === 'guilds' ? 'on' : ''}">Guilds</button><button data-rt="economy" class="${this.realmTab === 'economy' ? 'on' : ''}">Economy</button><button data-rt="chronicle" class="${this.realmTab === 'chronicle' ? 'on' : ''}">Chronicle</button></div>${body}`;
     if (this.realmTab === 'economy') bindEcon(el, g, () => this.renderRealm());
     if (this.realmTab === 'online') bindSeason(el, g, () => this.renderRealm());
     if (this.realmTab === 'guilds') bindGuilds(el, g, () => this.renderRealm(), (f) => (this.chatFocused = f));

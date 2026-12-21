@@ -2382,6 +2382,9 @@ export class Game {
     for (let i = 0; i < list.length; i++) {
       const a = list[i];
       const c = charOf(this, a);
+      // Reject the usual distant candidate before doing the radial test.
+      // Keep the original distance and strict comparison for near ties.
+      if (Math.abs(m.x - c.x) >= bd || Math.abs(m.y - c.y) >= bd) continue;
       const d = dist(m.x, m.y, c.x, c.y);
       if (d < bd && this.engageable(a, m)) {
         bd = d;
