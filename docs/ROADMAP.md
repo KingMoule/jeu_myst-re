@@ -401,10 +401,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] S3.1b follow-up (QA): tests/attune2 "tiers 4 and 5..." and tests/qa6 "level thresholds..." build a different Game state on every run (unseeded randomness in their set-up): pin them.
   - [x] S3.2 (gameplay): refs `p:<n>` and combat per actor: targets, shares (`w = min(1, 1.2 x share)`), personal loot,
     elites and bosses scaled by engaged players. — v0.198.0: combat per player (`quarry`, shares, personal loot, +50% elite / +70% boss health per extra player); solo byte-identical.
-  - [x] S3.3 (gameplay): `PlayerWorld` part 1: places, ruins per player, outposts, explored, goals, lore, attune, sets, travel. — vNEXT: done by S3.3a and S3.3b (travel holds adventurers' trips only: no change).
+  - [x] S3.3 (gameplay): `PlayerWorld` part 1: places, ruins per player, outposts, explored, goals, lore, attune, sets, travel. — v0.207.3: done by S3.3a and S3.3b (travel holds adventurers' trips only: no change).
   - [x] S3.3a — v0.206.0: `PlayerWorld` part 1: ruins, moon, outposts, explored (goals, lore, attune and sets checked).
-  - [x] S3.3b — vNEXT: `places` in `PlayerWorld` (finds, days, story stages, omens per player); stones, visits, omen deed and boar body stay the realm's; first kills per payee.
-  - [x] S3.3: with two payees the Rootgrubber first-kill flag goes only to the first until places' first kills are per player. — vNEXT: first kills are per payee.
+  - [x] S3.3b — v0.207.3: `places` in `PlayerWorld` (finds, days, story stages, omens per player); stones, visits, omen deed and boar body stay the realm's; first kills per payee.
+  - [x] S3.3: with two payees the Rootgrubber first-kill flag goes only to the first until places' first kills are per player. — v0.207.3: first kills are per payee.
   - [ ] (claimed: local 2026-12-21) S3.4 (gameplay; S3.4a and S3.4b built and judged on feat/s34-economy and feat/s34b-boards, S3.4c caravans next): economy by player id: order owners, realm mailboxes for offline players, contracts per player.
   - [ ] S3.4 follow-up: a player who leaves keeps resting orders, and per-player caravan shares (`pDmg`); caravans `bank` / `playerShare` stay one saved pool until then.
   - [ ] S3.5 (gameplay): `PlayerWorld` part 2: works, rivalry, loans, season keepsakes, homestead, sponsored cargo.

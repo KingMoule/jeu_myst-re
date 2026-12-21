@@ -3345,7 +3345,7 @@
   same-price reshuffles. Regression tests for stable removals, retries, roster counts and live-only scans.
 - Added an isolated retention diagnostic and opt-in throttled phone stress run. Measurements in CODEX_HANDOFF.
 
-## vNEXT — S3.3b: `PlayerWorld` places, finds, omens and first kills per player (gameplay-programmer)
+## v0.207.3 — S3.3b: `PlayerWorld` places, finds, omens and first kills per player (gameplay-programmer)
 - PLAN and kernel by gameplay-programmer; src wave and five two-player test files by Sonnet builders; author review ACCEPT after 15 single-rule mutations (four test gaps closed); QA gate by qa-tester: PASS.
 - `places` moves into `PlayerWorld`: finds, days, story stages and omens are each player's. The cairn stones, adventurers' visits, the realm's omen deed and Old Rootgrubber's body stay the realm's; omens and the boar are split into a realm part and a per-player part, and each payee gets their own first kill.
 - Solo play is byte-identical (the solo actor's `mine` is `g.s`): both simhash values equal main's, no `SAVE_VERSION` bump.
