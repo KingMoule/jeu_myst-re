@@ -7,7 +7,7 @@ import { stepSeeks } from './places';
 import type { Game } from './game';
 import type { GameState } from './state';
 import type { LandmarkSite } from './world';
-import { refOf, type Actor } from './actor';
+import { everyBelow, mine, refOf, type Actor } from './actor';
 
 /**
  * Landmarks 3: the old realm's ruins and the moon over the standing stones.
@@ -20,6 +20,12 @@ import { refOf, type Actor } from './actor';
  * The moon: a deterministic cycle on the same wall clock as the day/night light (render/daylight.ts): one night in
  * MOON_CYCLE is a full moon. On a full-moon night the stone rings (World.rings) glow brighter, and the player who
  * stands within one receives the Moonlit Vigil boon, once per full moon.
+ *
+ * S3.3 (docs/design/server-s3.md "Build plan S3.3"): the searches (`d`, `dry`, `n`, `relics`) and the moon's boon
+ * (`moon`) are each player's (`mine(g).ruins`); the adventurers' picks (`by`, and the days they write in `d`,
+ * ruinwalks.ts) stay on `g.s.ruins`. Solo both are the same object, so an adventurer's pick still closes the ruin to
+ * the player for the day; a joiner's own `d` never sees it (each player searches each ruin once a realm day). The
+ * moonrise line is the realm's; the boon and the rings' quest step are looked at per player.
  */
 
 /** One realm day of world time: each ruin can be searched once per day. */
@@ -54,7 +60,7 @@ export interface RuinsSave {
   moon?: number;
 }
 
-export function ensureRuins(s: GameState): RuinsSave {
+export function ensureRuins(s: Pick<GameState, 'ruins'>): RuinsSave {
   if (!s.ruins || typeof s.ruins !== 'object') s.ruins = { d: {}, dry: 0, n: 0, relics: 0 };
   const r = s.ruins;
   if (!r.d || typeof r.d !== 'object') r.d = {};
@@ -89,8 +95,9 @@ function ruinSeedOf(site: LandmarkSite | undefined, i: number): number {
   return h & 0x3fffffff;
 }
 
+/** Has the acting player searched ruin `i` today (solo: or an adventurer picked it over)? */
 export function ruinSearched(g: Game, i: number): boolean {
-  return g.s.ruins?.d[ruinKey(g.world.ruins?.[i], i)] === realmDay(g.now);
+  return mine(g).ruins?.d[ruinKey(g.world.ruins?.[i], i)] === realmDay(g.now);
 }
 
 /** The ruin whose pillars or centre are at tile (tx, ty), if any (index into World.ruins). */
@@ -140,7 +147,7 @@ export function searchRuin(g: Game, i: number): 'found' | 'relic' | 'done' | 'fa
   const site = g.world.ruins?.[i];
   if (!site || g.delve) return 'none';
   if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > RUIN_REACH) return 'far';
-  const save = ensureRuins(g.s);
+  const save = ensureRuins(mine(g));
   const day = realmDay(g.now);
   const k = ruinKey(site, i);
   if (save.d[k] === day) {
@@ -208,26 +215,37 @@ export function ringAt(g: Game, x: number, y: number): LandmarkSite | undefined 
 /** Per game (two games in one page must not share these): the last check time and the last moon announced. */
 const moonSeen = new WeakMap<Game, { check: number; announced: number }>();
 
-/** Per-frame (throttled): the full moon's announcement and the boon for standing within a ring, then the rings' quest step. */
+/**
+ * Per-frame (throttled): the full moon's announcement (the realm's, once), then for each player the boon for standing
+ * within a ring and the rings' quest step (S3.3 pattern P3). True when a player received the boon.
+ */
 export function moonTick(g: Game, nowMs = Date.now(), force = false): boolean {
-  if (g.delve) return false;
+  if (everyBelow(g)) return false;
   let seen = moonSeen.get(g);
   if (!seen) moonSeen.set(g, (seen = { check: -1, announced: -1 }));
   if (!force && Math.abs(g.now - seen.check) < 1) return false;
   seen.check = g.now;
-  const boon = moonBoonTick(g, nowMs, seen);
-  ringQuestTick(g, nowMs);
+  const full = isFullMoonNight(nowMs);
+  if (full) {
+    const idx = moonIndex(nowMs);
+    if (seen.announced !== idx) {
+      seen.announced = idx;
+      g.system('The moon rises full. Out in the wilds, the standing stones are singing.', '#cfe6ff');
+    }
+  }
+  let boon = false;
+  g.eachPlayer(() => {
+    if (g.delve) return;
+    if (full && moonBoonTick(g, nowMs)) boon = true;
+    ringQuestTick(g, nowMs);
+  });
   return boon;
 }
 
-function moonBoonTick(g: Game, nowMs: number, seen: { announced: number }): boolean {
-  if (!isFullMoonNight(nowMs)) return false;
+/** The acting player, on a full-moon night: the boon if they stand within a ring and have not had this moon's. */
+function moonBoonTick(g: Game, nowMs: number): boolean {
   const idx = moonIndex(nowMs);
-  if (seen.announced !== idx) {
-    seen.announced = idx;
-    g.system('The moon rises full. Out in the wilds, the standing stones are singing.', '#cfe6ff');
-  }
-  const save = ensureRuins(g.s);
+  const save = ensureRuins(mine(g));
   if (save.moon === idx || !ringAt(g, g.p.x, g.p.y)) return false;
   save.moon = idx;
   const b = BOONS[MOON_BOON];
@@ -287,7 +305,7 @@ export function ringQuestTick(g: Game, nowMs = Date.now()): void {
   if (stepSeeks(g, 'use', RING_ACT) || !isFullMoonNight(nowMs)) return;
   // the full moon's company: the vigil, twice as long (and this moon's boon is spent)
   const b = BOONS[MOON_BOON];
-  ensureRuins(g.s).moon = moonIndex(nowMs);
+  ensureRuins(mine(g)).moon = moonIndex(nowMs);
   const list = (g.p.tonics ??= []).filter((t) => t.id !== MOON_BOON);
   list.push({ id: MOON_BOON, until: g.now + b.buff.dur * RING_VIGIL_MUL });
   g.p.tonics = list;

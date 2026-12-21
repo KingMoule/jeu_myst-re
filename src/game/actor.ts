@@ -15,11 +15,47 @@ export const SOLO_REF = 'player';
 
 /**
  * The per-player state the shared realm keeps apart, picked from the GameState by key (S3.3 and S3.5 add the keys,
- * docs/design/server-s3.md §3 "Per player"). Solo: the actor's `mine` is the GameState itself, so the solo save and
- * `SAVE_VERSION` never change; the server (S3.6) gives each actor its own object, saved in the player document.
+ * docs/design/server-s3.md §3 "Per player", "Build plan S3.3"). Solo: the actor's `mine` is the GameState itself, so
+ * the solo save and `SAVE_VERSION` never change; a second actor gets its own object (`newPlayerWorld`), which the
+ * server (S3.6) saves in the player document. A key moves here whole: a realm-wide field inside it (`ruins.by`,
+ * `outpost.tally`, `outpost.ports`) is still read and written on `g.s` (solo: the same object), never through `mine`.
+ * S3.3a: ruin searches and the moon's boon, the outposts found and seen, the explored mask. S3.3b adds `places`.
  */
-export type PlayerWorldKey = never;
+export type PlayerWorldKey = 'ruins' | 'outpost' | 'realm2';
 export type PlayerWorld = Pick<GameState, PlayerWorldKey>;
+
+/** What a player who joins starts with: nothing searched, found or explored (every field is made on first use). */
+export function newPlayerWorld(): PlayerWorld {
+  return {};
+}
+
+/**
+ * The acting player's own world state (solo: `g.s` itself). Per-player code reads and writes the `PlayerWorldKey`
+ * fields through it (`ensureRuins(mine(g))`, `mine(g).outpost?.found`). A stray read in a realm phase, like `refOf`.
+ */
+export function mine(g: Game): PlayerWorld {
+  g.stray();
+  return g.actor.mine;
+}
+
+/**
+ * Is every player below the Hollow Stair? The realm halves' gate where the solo code tested `g.delve` (S3.3 P3: the
+ * same value solo), read off each runtime without acting (no stray), allocation-free (adventurers' hot paths).
+ */
+export function everyBelow(g: Game): boolean {
+  const list = g.roster;
+  for (let i = 0; i < list.length; i++) if (!list[i].rt.delve) return false;
+  return true;
+}
+
+/**
+ * Does any player in the game pass `test` on their own world state? For the realm's decisions that once read the one
+ * player's flag (caravans to Scorchwell once it is found): solo exactly that flag. Reads without acting (no stray).
+ */
+export function someMine(g: Game, test: (w: PlayerWorld) => boolean): boolean {
+  for (const a of g.roster) if (test(a.mine)) return true;
+  return false;
+}
 
 /**
  * One player's runtime state: not saved, started afresh on every load or join. These were fields of `Game`; `Game`

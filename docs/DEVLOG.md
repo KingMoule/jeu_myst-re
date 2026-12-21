@@ -3312,3 +3312,13 @@
 - Raise daylight bounce, fade complete labels at the canvas edge and index occupied space by height band.
   Restore the separate delve ally draw branch. No change to simulation or saves.
 - Added label, lighting, icon and browser HUD checks. See docs/CODEX_HANDOFF.md for measurements and follow-up.
+
+## v0.206.0 — S3.3a: `PlayerWorld` part 1 (ruins, the moon, outposts, the explored map per player) (gameplay-programmer)
+- Plan, kernel and src by gameplay-programmer; two-player tests by a swarm of seven Sonnet builders (one caught a stray that the author then fixed); QA gate by qa-tester: ACCEPT.
+- Ruin searches, the full moon's boon, the outposts found and seen, and the explored map are now each player's own (`PlayerWorld` on the actor, `src/game/actor.ts`: `mine`, `someMine`, `everyBelow`, `newPlayerWorld`; `Game.eachPlayer`).
+- Each system's per-player half runs inside the realm tick at its old place (`eachPlayer`); the adventurers' outpost halves gate on `everyBelow` / `realmSite` (a keeper test found one stray there; fixed).
+- Caravans take the far outpost's road once any player has found it (`someMine`); a wagon already bound keeps its road when that player leaves.
+- Goals, lore, attune and sets were already per player and are now covered by two-player tests.
+- Solo saves are byte-identical: the solo actor's world is `g.s` itself; the v1 fixture is pinned against main, both simhash pins unchanged, no `SAVE_VERSION` bump. QA compared 40 checkpoints of a long scripted run and 11 old-save shapes against main: identical.
+- Tests: tests/s33-*.test.ts (6 files) and tests/qa_s33.test.ts (15). Places are S3.3b.
+- Open: follow-ups in the roadmap under S3.3b, S3.5, S3.6 and S3.x.
