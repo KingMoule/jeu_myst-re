@@ -1,25 +1,250 @@
 // S3.4a the book with two players: who owns an order and a listing, who is paid, who is told. docs/design/server-s3.md
 // "Build plan S3.4a" §3. Staging: tests/s33b-kit.ts, tests/s34-kit.ts; pattern: the first test of tests/s34-away.test.ts.
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { RNG } from '../src/core/rng';
+import { charOf, type Actor } from '../src/game/actor';
+import { affinity, BOND } from '../src/game/bonds';
+import { ensureChronicle } from '../src/game/chronicle';
+import { playerHandIn, playerReward } from '../src/game/contracts';
+import type { Game } from '../src/game/game';
+import { countMat } from '../src/game/inventory';
+import { makeItem } from '../src/game/loot';
+import { LISTING_TAX, MARKET_TAX } from '../src/game/market';
+import { buyGearListing, cancelMyOrder, delistMine, listGear, listingBlock, marketBuy, marketSell } from '../src/game/playerops';
+import { as, fresh, heard, second } from './s33b-kit';
+import { agentOrder, clearBook, drift, leave, purse, stock } from './s34-kit';
+
+/** Player `a` puts a sword from their bags on the Trading Post at `price` (the bags need room). */
+function listSword(g: Game, a: Actor, price: number) {
+  g.giveItem(a.ref, makeItem(new RNG(3), 'sword', 1, 9, 2));
+  const slot = charOf(g, a).inv.findIndex((e) => e?.kind === 'item');
+  return as(g, a, () => listGear(g, slot, price))!;
+}
+
+const holds = (g: Game, a: Actor, name: string) => charOf(g, a).inv.filter((e) => e?.kind === 'item' && e.item.name === name).length;
+const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
 describe("S3.4a two players on one book", () => {
-  it.todo("a rests 10 log_ash at 8 (marketSell), b buys 10 at 8 (marketBuy as b): b pays 80 and holds 10, a's purse gains 80 * (1 - MARKET_TAX), market.taxCollected rises by 80 * MARKET_TAX once, drift(g) does not move, g.s.market.away stays undefined");
+  it("a rests 10 log_ash at 8 (marketSell), b buys 10 at 8 (marketBuy as b): b pays 80 and holds 10, a's purse gains 80 * (1 - MARKET_TAX), market.taxCollected rises by 80 * MARKET_TAX once, drift(g) does not move, g.s.market.away stays undefined", () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    clearBook(g, 'log_ash');
+    purse(g, a, 500, { log_ash: 10 });
+    purse(g, b, 1000);
+    const d0 = drift(g);
+    const tax0 = g.s.market.taxCollected;
+    expect(as(g, a, () => marketSell(g, 'log_ash', 8, 10))).toEqual([0, 10]);
+    const goldA = charOf(g, a).gold;
+    expect(as(g, b, () => marketBuy(g, 'log_ash', 8, 10))).toBe(10);
+    expect(charOf(g, b).gold).toBeCloseTo(1000 - 80, 6);
+    expect(countMat(charOf(g, b).inv, 'log_ash')).toBe(10);
+    expect(charOf(g, a).gold - goldA).toBeCloseTo(80 * (1 - MARKET_TAX), 6);
+    expect(countMat(charOf(g, a).inv, 'log_ash')).toBe(0);
+    expect(g.s.market.taxCollected - tax0).toBeCloseTo(80 * MARKET_TAX, 6);
+    expect(drift(g)).toBeCloseTo(d0, 6);
+    expect(g.s.market.away).toBeUndefined();
+  });
 
-  it.todo("the acts of that trade go to each their own: g.on('act') with g.actor.ref collects exactly ['p:Bryn', 'buy', 'log_ash', 10, 'book'] and ['player', 'sell', 'log_ash', 10, 'book']");
+  it("the acts of that trade go to each their own: g.on('act') with g.actor.ref collects exactly ['p:Bryn', 'buy', 'log_ash', 10, 'book'] and ['player', 'sell', 'log_ash', 10, 'book']", () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    clearBook(g, 'log_ash');
+    purse(g, a, 500, { log_ash: 10 });
+    purse(g, b, 1000);
+    const acts: unknown[][] = [];
+    g.on('act', (kind: string, id: string, n: number, extra: string) => acts.push([g.actor.ref, kind, id, n, extra]));
+    as(g, a, () => marketSell(g, 'log_ash', 8, 10));
+    expect(as(g, b, () => marketBuy(g, 'log_ash', 8, 10))).toBe(10);
+    expect(acts).toEqual([
+      ['p:Bryn', 'buy', 'log_ash', 10, 'book'],
+      ['player', 'sell', 'log_ash', 10, 'book'],
+    ]);
+  });
 
-  it.todo("no self trading goes by ref: a then b rest 5 log_ash each at 5; a's marketBuy of 10 at 5 fills 5 (b's), a's own ask still rests with 5 and a's bid rests with 5");
+  it("no self trading goes by ref: a then b rest 5 log_ash each at 5; a's marketBuy of 10 at 5 fills 5 (b's), a's own ask still rests with 5 and a's bid rests with 5", () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    clearBook(g, 'log_ash');
+    purse(g, a, 500, { log_ash: 5 });
+    purse(g, b, 1000, { log_ash: 5 });
+    expect(as(g, a, () => marketSell(g, 'log_ash', 5, 5))).toEqual([0, 5]);
+    expect(as(g, b, () => marketSell(g, 'log_ash', 5, 5))).toEqual([0, 5]);
+    expect(as(g, a, () => marketBuy(g, 'log_ash', 5, 10))).toBe(5);
+    const rest = g.s.market.orders.filter((o) => o.mat === 'log_ash').map((o) => [o.owner, o.side, o.price, o.qty]);
+    expect(rest).toEqual([
+      [a.ref, 'sell', 5, 5],
+      [a.ref, 'buy', 5, 5],
+    ]);
+    expect(countMat(charOf(g, a).inv, 'log_ash')).toBe(5);
+    expect(countMat(charOf(g, b).inv, 'log_ash')).toBe(0);
+  });
 
-  it.todo("b cannot touch a's order or listing (cancelMyOrder and delistMine as b: false, book and listings unchanged); as a both are true and the goods, the escrowed gold of a buy order and the gear come back to a only");
+  it("b cannot touch a's order or listing (cancelMyOrder and delistMine as b: false, book and listings unchanged); as a both are true and the goods, the escrowed gold of a buy order and the gear come back to a only", () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    clearBook(g, 'log_ash', 'hide');
+    purse(g, a, 500, { log_ash: 10 });
+    purse(g, b, 1000);
+    const l = listSword(g, a, 50);
+    expect(as(g, a, () => marketSell(g, 'log_ash', 20, 10))).toEqual([0, 10]);
+    expect(as(g, a, () => marketBuy(g, 'hide', 25, 4))).toBe(0);
+    const mine = g.s.market.orders.filter((o) => o.owner === a.ref);
+    expect(mine.map((o) => o.side)).toEqual(['sell', 'buy']);
+    const goldA = charOf(g, a).gold;
+    const book = copy(g.s.market.orders);
+    const listings = copy(g.s.market.listings);
+    const bagsB = copy(charOf(g, b).inv);
+    expect(as(g, b, () => mine.map((o) => cancelMyOrder(g, o.id)))).toEqual([false, false]);
+    expect(as(g, b, () => delistMine(g, l.id))).toBe(false);
+    expect(g.s.market.orders).toEqual(book);
+    expect(g.s.market.listings).toEqual(listings);
+    expect(charOf(g, a).gold).toBe(goldA);
+    expect(charOf(g, b).gold).toBe(1000);
+    expect(charOf(g, b).inv).toEqual(bagsB);
+    expect(as(g, a, () => mine.map((o) => cancelMyOrder(g, o.id)))).toEqual([true, true]);
+    expect(as(g, a, () => delistMine(g, l.id))).toBe(true);
+    expect(g.s.market.orders.filter((o) => o.owner === a.ref)).toEqual([]);
+    expect(g.s.market.listings.some((x) => x.id === l.id)).toBe(false);
+    expect(countMat(charOf(g, a).inv, 'log_ash')).toBe(10);
+    expect(charOf(g, a).gold).toBeCloseTo(goldA + 4 * 25, 6);
+    expect(holds(g, a, l.item.name)).toBe(1);
+    expect(charOf(g, b).gold).toBe(1000);
+    expect(charOf(g, b).inv).toEqual(bagsB);
+  });
 
-  it.todo("b buys a's gear listing at 50 (buyGearListing as b): a gains 50 * (1 - LISTING_TAX) and one sale on stats.sales, hears 'Bryn bought your [<item>] for 50g.' and 'Sold: <item> (+47g)'; b hears neither, holds the item, and has no sale");
+  it("b buys a's gear listing at 50 (buyGearListing as b): a gains 50 * (1 - LISTING_TAX) and one sale on stats.sales, hears 'Bryn bought your [<item>] for 50g.' and 'Sold: <item> (+47g)'; b hears neither, holds the item, and has no sale", () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    purse(g, a, 500);
+    purse(g, b, 1000);
+    const l = listSword(g, a, 50);
+    const goldA = charOf(g, a).gold;
+    const salesA = charOf(g, a).stats.sales ?? 0;
+    const salesB = charOf(g, b).stats.sales ?? 0;
+    const said = heard(g);
+    expect(as(g, b, () => buyGearListing(g, l.id))).not.toBeNull();
+    expect(charOf(g, a).gold - goldA).toBeCloseTo(50 * (1 - LISTING_TAX), 6);
+    expect(charOf(g, a).stats.sales).toBe(salesA + 1);
+    const sale = said.filter((m) => m.text.includes('bought your') || m.text.startsWith('Sold:'));
+    expect(sale).toEqual([
+      { ref: a.ref, text: `Bryn bought your [${l.item.name}] for 50g.` },
+      { ref: a.ref, text: `Sold: ${l.item.name} (+${Math.round(50 * (1 - LISTING_TAX))}g)` },
+    ]);
+    expect(charOf(g, b).gold).toBeCloseTo(950, 6);
+    expect(holds(g, b, l.item.name)).toBe(1);
+    expect(holds(g, a, l.item.name)).toBe(0);
+    expect(charOf(g, b).stats.sales ?? 0).toBe(salesB);
+  });
 
-  it.todo("a buys back a's own listing: it works as in solo (purse down by the price, up by the net) and nobody hears 'bought your'");
+  it("a buys back a's own listing: it works as in solo (purse down by the price, up by the net) and nobody hears 'bought your'", () => {
+    const g = fresh();
+    const a = g.actor;
+    second(g);
+    purse(g, a, 500);
+    const l = listSword(g, a, 50);
+    const goldA = charOf(g, a).gold;
+    const said = heard(g);
+    expect(as(g, a, () => buyGearListing(g, l.id))).not.toBeNull();
+    expect(charOf(g, a).gold).toBeCloseTo(goldA - 50 + 50 * (1 - LISTING_TAX), 6);
+    expect(holds(g, a, l.item.name)).toBe(1);
+    expect(g.s.market.listings.some((x) => x.id === l.id)).toBe(false);
+    expect(said.filter((m) => m.text.includes('bought your'))).toEqual([]);
+  });
 
-  it.todo("one listing, two buyers: a third player's listing bought by a; then as b listingBlock is 'gone', buyGearListing is null and b's purse is unchanged");
+  it("one listing, two buyers: a third player's listing bought by a; then as b listingBlock is 'gone', buyGearListing is null and b's purse is unchanged", () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    const c = second(g, 'Cara');
+    purse(g, a, 500);
+    purse(g, b, 1000);
+    purse(g, c, 0);
+    const l = listSword(g, c, 50);
+    expect(as(g, a, () => buyGearListing(g, l.id))).not.toBeNull();
+    expect(as(g, b, () => listingBlock(g, l.id))).toBe('gone');
+    expect(as(g, b, () => buyGearListing(g, l.id))).toBeNull();
+    expect(charOf(g, b).gold).toBe(1000);
+    expect(holds(g, b, l.item.name)).toBe(0);
+    expect(holds(g, a, l.item.name)).toBe(1);
+  });
 
-  it.todo("an adventurer who fills b's resting ask warms to b, not to a: affinity(w, b.ref) is BOND.trade, affinity(w, 'player') is 0; the same when b is away (leave first)");
+  it("an adventurer who fills b's resting ask warms to b, not to a: affinity(w, b.ref) is BOND.trade, affinity(w, 'player') is 0; the same when b is away (leave first)", () => {
+    for (const gone of [false, true]) {
+      const g = fresh();
+      const a = g.actor;
+      const b = second(g);
+      clearBook(g, 'log_ash');
+      purse(g, b, 1000, { log_ash: 10 });
+      expect(as(g, b, () => marketSell(g, 'log_ash', 8, 10))).toEqual([0, 10]);
+      if (gone) leave(g, b);
+      const [w] = g.s.agents;
+      stock(w, 1000);
+      expect(a.ref).toBe('player');
+      expect(affinity(w, b.ref)).toBe(0);
+      expect(affinity(w, 'player')).toBe(0);
+      expect(agentOrder(g, w, 'buy', 'log_ash', 8, 10)).toBe(10);
+      expect(affinity(w, b.ref)).toBe(BOND.trade);
+      expect(affinity(w, 'player')).toBe(0);
+    }
+  });
 
-  it.todo("one request, two players holding the goods: playerHandIn as a is 'ok', then as b 'gone' with b's goods and purse untouched; ledger goldIn.contracts rose by a's reward only and contracts.fulfilled by 1");
+  it("one request, two players holding the goods: playerHandIn as a is 'ok', then as b 'gone' with b's goods and purse untouched; ledger goldIn.contracts rose by a's reward only and contracts.fulfilled by 1", () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    if (!g.s.contracts.open.length) g.update(5);
+    const c = g.s.contracts.open.find((x) => !x.forYou && x.expiresAt > g.s.time)!;
+    expect(c).toBeDefined();
+    purse(g, a, 0, { [c.mat]: c.qty });
+    purse(g, b, 0, { [c.mat]: c.qty });
+    const reward = playerReward(g.s, c);
+    const in0 = g.s.ledger.goldIn.contracts ?? 0;
+    const done0 = g.s.contracts.fulfilled;
+    const bagsB = copy(charOf(g, b).inv);
+    expect(as(g, a, () => playerHandIn(g, c.id))).toBe('ok');
+    expect(as(g, b, () => playerHandIn(g, c.id))).toBe('gone');
+    expect(charOf(g, a).gold).toBe(reward);
+    expect(countMat(charOf(g, a).inv, c.mat)).toBe(0);
+    expect(charOf(g, b).inv).toEqual(bagsB);
+    expect(countMat(charOf(g, b).inv, c.mat)).toBe(c.qty);
+    expect(charOf(g, b).gold).toBe(0);
+    expect((g.s.ledger.goldIn.contracts ?? 0) - in0).toBe(reward);
+    expect(g.s.contracts.fulfilled - done0).toBe(1);
+  });
 
-  it.todo("the Chronicle's deal of the day names them (g.s.chronicle.bigTrade = undefined first): a sells to b: seller 'Wick', buyer 'Bryn', whoever acts; after b leaves and a bigger ask of theirs fills: seller 'an absent wayfarer'");
+  it("the Chronicle's deal of the day names them (g.s.chronicle.bigTrade = undefined first): a sells to b: seller 'Wick', buyer 'Bryn', whoever acts; after b leaves and a bigger ask of theirs fills: seller 'an absent wayfarer'", () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    clearBook(g, 'log_ash');
+    purse(g, a, 500, { log_ash: 20 });
+    purse(g, b, 1000, { log_ash: 20 });
+    const chronicle = ensureChronicle(g.s);
+    const aToB = { mat: 'log_ash', p: 8, q: 10, seller: 'Wick', buyer: 'Bryn' };
+
+    // b acts: a's resting ask is bought
+    chronicle.bigTrade = undefined;
+    as(g, a, () => marketSell(g, 'log_ash', 8, 10));
+    expect(as(g, b, () => marketBuy(g, 'log_ash', 8, 10))).toBe(10);
+    expect(chronicle.bigTrade).toEqual(aToB);
+
+    // a acts: b's resting bid is filled
+    chronicle.bigTrade = undefined;
+    expect(as(g, b, () => marketBuy(g, 'log_ash', 8, 10))).toBe(0);
+    expect(as(g, a, () => marketSell(g, 'log_ash', 8, 10))).toEqual([10, 10]);
+    expect(chronicle.bigTrade).toEqual(aToB);
+
+    // b is gone, their bigger ask still fills
+    expect(as(g, b, () => marketSell(g, 'log_ash', 30, 20))).toEqual([0, 20]);
+    leave(g, b);
+    const [w] = g.s.agents;
+    stock(w, 1000);
+    expect(agentOrder(g, w, 'buy', 'log_ash', 30, 20)).toBe(20);
+    expect(chronicle.bigTrade).toEqual({ mat: 'log_ash', p: 30, q: 20, seller: 'an absent wayfarer', buyer: w.name });
+  });
 });
