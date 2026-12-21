@@ -161,4 +161,11 @@ describe('Q10: phase 2 quests through the realm server (port 0)', () => {
     const r = await ask(() => cg.remoteOp!('questSeen', [[WEEK_ID]]));
     expect(r).toMatchObject({ ok: true });
   }, 60_000);
+
+  // docs/design/quests.md "Q10b fixes", the op table (ticket W2.2). On opArgs, for questAccept, questAbandon, questPin,
+  // questClaim and questHandOver: [WEEK_ID] fits; refused (null): 'constructor', '__proto__', 'toString', 'rq_week_3',
+  // 'rt_', '', 7, {}, [WEEK_ID], a 5000-letter string, and [WEEK_ID, 1]. questSeen: every quest and notice id together
+  // fits (32 at most); refused: a repeat, a list with 'constructor', a list of 33. Over the wire: questAccept of a rite
+  // out of season answers refused with 'That quest is not on offer.'; the same questSeen twice answers ok both times.
+  it.todo('Q10b: hostile shapes on a notice op are refused, a repeated seen list is not an error');
 });

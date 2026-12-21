@@ -362,9 +362,8 @@ describe('Q10 questRealm damaged or absent in a save', () => {
     }
   }, 120_000);
 
-  // D5 (builder, low): questRealm() accepts `first: []` (an array is an object), so a solve is written as an array
-  // property and JSON drops it on the next save: the realm forgets its first solver and a later solver is "first" again.
-  it.fails('D5: with `questRealm.first` an array in the save, a first solve survives a save and load', () => {
+  // D5 (fixed in v0.200.1): `first: []` in a save (an array is an object) no longer swallows a first solve.
+  it('D5: with `questRealm.first` an array in the save, a first solve survives a save and load', () => {
     const g = book(60);
     g.s.questRealm = { first: [] as never };
     noteSolve(g, 9, 'Corin', true);
@@ -415,6 +414,17 @@ describe('Q10 notices: defects found (failing on purpose; fix tickets in the Q10
     expect(newOffers(g)).toBeGreaterThanOrEqual(1);
     expect(freshRiddle(g)?.id).toBe(WEEK_ID);
   });
+
+  // Q10b (docs/design/quests.md "Q10b fixes" §2, ticket W1.2)
+  // Taken and answered a minute before week w ends: firstSolver is the player before the claim, noteSolve(w, 'Corin',
+  // true) is refused; then the week turns, the claim still says "first in the realm" and pays.
+  it.todo('Q10b: answered in time and claimed next week, the player is still the first solver');
+  // 60 seasons, markSeen(g) in each: newOffers is 0 right after; never more than one entry a notice (5 in all) matches
+  // /^(rq_|rt_)/; `seen` stays sorted; save -> load gives the same quests bytes.
+  it.todo('Q10b: seen keeps one entry a notice however long the realm runs');
+  // `seen` holding the bare ids (rq_week and the four rites) as a v0.205 save has them: the posted riddle is fresh once,
+  // markSeen clears it and the bare rq_week is gone from `seen`.
+  it.todo('Q10b: an older save with bare notice ids shows the posted riddle once more, then never again that week');
 });
 
 describe('Q10 economy of phase 2', () => {

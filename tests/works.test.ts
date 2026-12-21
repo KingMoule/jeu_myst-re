@@ -92,6 +92,12 @@ describe('Stonewright works', () => {
     expect(roadMul(g, 0, 0)).toBe(1); // (off the map: no road)
   });
 
+  // docs/design/quests.md "Q10b fixes" §5 (ticket W2.1): Fen Footing finished, `mine` already at its total, 64 Slate
+  // Blocks in the bags, at the Yard. deliverBlocks(64) lays MARK_MAX (10): 54 left; laid, coursesDone and workValue
+  // unchanged; `mine` still the total; one 'act' event ['lay', 'blk_slate', 10, 'wk_fen_footing']; matOut.works grew by
+  // 10 x the block's base value; save -> load gives the same `works`. With no block in the bags it lays 0.
+  it.todo("Q10b: a finished work takes the player's stone, 10 a go, and does not change");
+
   it('Fen Footing raises the Sallowmere watchfire rest', () => {
     const g = game();
     const o = g.world.outpost!;

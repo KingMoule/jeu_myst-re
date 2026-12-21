@@ -392,3 +392,265 @@ Decision: the Producer's (re-panel optional; every must-have is answered above).
     reset on a unique, shown in the Journal ("the realm stirs"); decide a chase item for R2, R3, R5.
   - **Q7**: bounty pay never better than the same elite's normal drop (check in balance.ts), scales with affix count
     or adds an affix-themed drop; the affix and its telegraph on the nameplate.
+
+## Q10b fixes (2026-12-21, gameplay-programmer)
+The Q10 QA left seven defects as `it.fails` (D1-D7). D5 was already fixed on main (its test is a plain `it` again).
+Every edit below was tried together on this branch before the plan was written: typecheck clean, the named test files
+green, both simhashes equal to main's. It was then taken out again: the swarm builds it. No new saved field, no
+`SAVE_VERSION` bump, no rng.
+
+### Rulings
+- **D1, enchanting's act**: `extra` is the **dearest mote spent** (Radiant, then Bright, then Faint), as data/quests.ts
+  already documents, never the last cost line. Only a success counts (the step says "Strengthen"); a failed Ascend does
+  not.
+- **D2 and D3, finished works**: **a finished work still takes the player's own stone, for their mark on the plaque.**
+  - The blocks are destroyed as ever (ledger `matOut.works`), count in `mine` (at most the work's total) and send the
+    `lay` act. The work does not change: `laid`, the courses and the effect stay. At most 10 blocks a go, so a late
+    "All" click never burns a full bag. There is no lifetime cap: a player who already gave plenty must still be able
+    to finish C5.
+  - The realm keeps its pillar: adventurers build at their own pace and really finish things. The player is never shut
+    out by it. One rule serves C5 step 5, First Course, and any later quest that lays blocks.
+  - Rejected: *adventurers leave the last blocks to the player* (the realm waits on one person, an absent player blocks
+    everyone's bonus, the market and the hash move); *bigger or repeating courses* (only delays the lockout, and
+    "for good" was promised); *an `any` branch in C5* (does not help D3, and turns "lay" into another errand); *ticking
+    the goal off when the work is finished* (pays for nothing done, and skips teaching the Yard).
+  - Text: C5 step 5 named Sallowmere, but blocks are only laid at the Mason's Yard, and its marker pointed at the
+    Mirefen. Both are corrected (W1.4). The C5 clue stays.
+- **D4, the first solver**: noted **when the riddle is answered**, and only in the riddle's own week. The line is said
+  at the claim, if the realm's book holds the player's name for that week. A late answer pays the base reward and
+  notes nothing. Rejected: comparing weeks at the claim. A player who answers in time and claims after the week turns
+  would lose the mention, and an adventurer could take it in between.
+- **D6, seen notices**: `seen` names a notice **with its cycle** (`rq_week_12`, `rt_sapwake_40`), one entry a notice
+  (earlier cycles go). The form fits the saved id rule, so older clients keep it. The bare id an older save holds no
+  longer counts: the riddle posted at the update shows its card once more, which is harmless.
+- **D7, notices on the realm server**: two causes, both needed.
+  1. *The ops.* The kinds `quest` and `quests` also accept a notice id. There are exactly five: `rq_week` and the four
+     `rt_<season>` rites. See the table.
+  2. *The riddle itself.* In a chunked realm `world.places` holds only the awake chunks, so the week's riddle depended
+     on where somebody stood when it was first asked for. Measured: weeks 0-4 all at the Wayfarer's Cairn from the
+     start hub, all at the Drowned Shrine from there. Server and client could disagree on the answer, and a server
+     restart could change a running riddle. The riddle is now drawn from every place of the realm, asleep or not.
+     A notice's `sites` use the same realm-wide look. **Authored quests keep the awake-only look**: offering them realm
+     wide would put C1 on offer in a realm that has no factor to finish it with (see "Later").
+
+| Op | Arguments | Server checks (all before anything changes) |
+|---|---|---|
+| `questAccept` | one id | own key of `QUEST` or a notice id, else `bad`; then the runner: posted now, `needs`, level, place in the realm, not done this cycle, at most 8 running, else `refused` with its words |
+| `questAbandon` | one id | same id check; it must be running |
+| `questPin` | one id or none | same id check; it must be running or ready |
+| `questClaim` | one id | same id check; it must be ready. Pays once: the run is removed and `rc` holds the cycle |
+| `questHandOver` | one id | same id check; no notice has a stand-in, so always `refused` |
+| `questSeen` | a list | at most 32 ids, no repeats, each id checked; saves at most one entry a notice (`seen` stays under its cap of 256). A well-formed list always answers done, also when nothing was new (it answered `refused`, which toasted "That did not work." on closing the book) |
+
+Names an object has of its own (`constructor`, `__proto__`) are refused: every lookup is by own key. An extra argument
+is refused. The socket's own limits hold (16 kB a message, 20 intents a second). The client sends ids only: the week,
+the answer, the pay and the first solver are all the server's.
+
+### Build plan (exact edits)
+**§1 D1** `src/game/enchanting.ts`. Above `/** Highest rarity Ascend can reach`:
+```ts
+/** Motes, dearest first: what the act bus says an operation spent (data/quests.ts ActKind). */
+const DEAREST = ['mote_radiant', 'mote_bright', 'mote_faint'];
+```
+In `playerEnchant`, the `g.act` line becomes:
+```ts
+  // the dearest mote spent (an Ascend's cost may end on Faint Motes or a Rift Ember)
+  if (res.ok) g.act('enchant', op, 1, DEAREST.find((id) => cost.some((c) => c.id === id)));
+```
+
+**§2 D4 and D6** `src/game/quests.ts`. Replace `addSeen` (and its comment) by:
+```ts
+/** An offer's name in `seen`: a notice carries its cycle (`rq_week_12`), so the next week's riddle is a fresh offer. */
+const seenKey = (g: Game, id: string): string => (isNotice(id) ? `${id}_${noticeCycle(id, g.now)}` : id);
+/** Has the book shown this offer (a notice: the one posted now)? */
+export const offerSeen = (g: Game, id: string): boolean => !!g.p.quests?.seen.includes(seenKey(g, id));
+/**
+ * An offer seen in the book: `seen` is a set, kept sorted (one order keeps the saved bytes stable). A notice keeps one
+ * entry: its earlier cycles (and the bare id older saves wrote) go.
+ */
+function addSeen(g: Game, q: QuestSave, id: string) {
+  const key = seenKey(g, id);
+  if (q.seen.includes(key)) return;
+  if (key !== id) q.seen = q.seen.filter((x) => x !== id && !(x.startsWith(`${id}_`) && /^\d+$/.test(x.slice(id.length + 1))));
+  if (q.seen.length >= QUEST_CAPS.seen) return;
+  let i = q.seen.length;
+  while (i > 0 && q.seen[i - 1] > key) i--;
+  q.seen.splice(i, 0, key);
+}
+```
+- Its two callers (`accept`, `markSeen`) pass `g` first. `newOffers` filters on `!offerSeen(g, d.id)`; `questView`'s
+  `fresh` is `status === 'available' && !offerSeen(g, id)`.
+- `finishStep`, first lines inside `if (run.s >= def.steps.length) {`:
+```ts
+    // the first solver is whoever answers first, in the riddle's own week (§3c: a late answer only pays)
+    if (id === WEEK_ID && weekIndex(run.t) === weekIndex(g.now)) noteSolve(g, weekIndex(run.t), g.p.name, false);
+```
+- `claim`, the `if (id === WEEK_ID && noteSolve(...)) g.system(...)` line becomes (same words said):
+```ts
+    const first = id === WEEK_ID ? g.s.questRealm?.first?.[`w${weekIndex(acceptedAt)}`] : undefined;
+    if (first && !first.agent && first.by === g.p.name) g.system(`You are the first in the realm to answer this week's riddle.`, QUEST_COLOR);
+```
+`src/ui/questbook.ts`, `freshRiddle`: drop the `seen` line, test `!offerSeen(g, d.id)`, import `offerSeen`.
+
+**§3 D7, the realm's places.** `src/game/worldlike.ts`, last member of `GameWorld`, after `lairOf`:
+```ts
+  /**
+   * A chunked realm only (Q10b): where the place `id` (data/places.ts) stands, its chunk awake or not; null: this realm
+   * has none. Its anchor, close by and free to ask; `exact`: its own tile (its chunk is made on the first ask).
+   */
+  placeSpot?(id: string, exact?: boolean): { x: number; y: number } | null;
+```
+`src/game/realm/harness.ts`, class `RealmGameWorld`, just above `siteById`:
+```ts
+  /** Q10b: where a place stands, its chunk awake or not (`exact`: its own tile, its chunk made on the first ask). */
+  placeSpot(id: string, exact = false): { x: number; y: number } | null {
+    const a = PLACE[id] ? realmAnchor(this.big.plan, id) : undefined;
+    if (!a) return null;
+    const s = exact ? this.siteById(id) : null;
+    return s ? { x: s.x, y: s.y } : { x: a.x, y: a.y };
+  }
+```
+`src/game/notices.ts`: `isNotice` becomes the first line below, and `realmPlace` follows it:
+```ts
+export const isNotice = (id: string): boolean => id === WEEK_ID || Object.prototype.hasOwnProperty.call(RITE, id);
+
+/**
+ * Where a place stands in this realm (null: it has none), the same for everyone at any time: the realm above while the
+ * player is down the Hollow Stair, and in a chunked realm the places of sleeping chunks too (`world.places` holds only
+ * the awake ones there). `exact`: its own tile, not just its neighbourhood.
+ */
+export function realmPlace(g: Game, id: string, exact = false): { x: number; y: number } | null {
+  const w = g.delve ? g.delve.over.world : g.world;
+  return w.placeSpot ? w.placeSpot(id, exact) : ((w.places ?? []).find((p) => p.id === id) ?? null);
+}
+```
+In `weekRiddle`, three edits and nothing else: the `sites` filter tests `PLACE[s.place] && realmPlace(g, s.place)`;
+`const at = realmPlace(g, site.place, true)!;`; `zones: [(g.delve ? g.delve.over.world : g.world).zoneAt(at.x, at.y)],`.
+(Solo gives the same riddles as before. It also mends a week that turned while the player was below: the riddle was
+kept as "none" until a reload.)
+
+**§4 Text** (exact, nothing else changes on these lines):
+- `src/data/quests.ts`, `q_masons_debt` step 5: `text: "Lay 4 Slate Blocks on the Fen Footing, from the Mason's Yard. Finished or not, it takes your stone."`
+  and `mark: { station: 'yard' }` (was `'zone'`).
+- `src/game/goals.ts`, `firstcourse` hint, last sentence: `Every finished course helps everyone, for good, and even a finished work takes your stone.`
+
+**§5 D2 and D3** `src/game/works.ts`, above `deliverBlocks`:
+```ts
+/** Most blocks a finished work takes from the player at a time (a late "All" click never burns a full bag). */
+export const MARK_MAX = 10;
+
+/**
+ * Q10b: a finished work still takes the player's own stone, for their mark on the plaque: no quest or goal is closed by
+ * what the adventurers built. The blocks are destroyed as ever (ledger `matOut.works`) and count as the player's
+ * (`mine`, at most the work's total); the work itself (`laid`, courses, effect) does not change. Returns `k`.
+ */
+function layMark(g: Game, def: WorkDef, k: number): number {
+  const w = save(g.s);
+  w.mine[def.id] = Math.min(workTotal(def), (w.mine[def.id] ?? 0) + k);
+  const L = (g.s.ledger.matOut ??= {});
+  L.works = (L.works ?? 0) + k * (MAT[def.block]?.baseValue ?? 0);
+  g.emit('works', def.id);
+  return k;
+}
+```
+In `deliverBlocks`: delete the `if (coursesDone(g.s, id) >= 3) return ...` line; replace the `const r = lay(...)` line by
+the two below; then use `laid` wherever the rest of the function used `r.laid`.
+```ts
+  const k = Math.min(n, have);
+  const laid = coursesDone(g.s, id) >= 3 ? layMark(g, def, Math.min(k, MARK_MAX)) : lay(g, def, k, 'player').laid;
+```
+`src/ui/works.ts`: the finished line reads `Finished, for good. It still takes your stone, for your mark on the plaque.`;
+`btn` is disabled only when `have < 1`; the "All" button is left out when `done >= 3` (1 and 10 stay).
+
+**§6 D7, the ops.** `src/game/ops.ts`: import `isNotice` from `./notices`;
+`isQuest` is `typeof v === 'string' && (Object.prototype.hasOwnProperty.call(QUEST, v) || isNotice(v))`; `questSeen` gets
+`ok: () => null`; the `quest` line of the ArgKind comment says "a quest id this build knows, or a rotating notice's".
+`src/game/quests.ts`: import `realmPlace` from `./notices`; the last line of `needsMet` becomes (`siteExists` stays):
+```ts
+  // (a notice is the whole realm's: its place counts wherever the player is, a chunked realm's sleeping ones too)
+  return !def.sites || def.sites.every((s) => (isNotice(def.id) ? !!realmPlace(g, s) : siteExists(g, s)));
+```
+
+### Swarm tickets
+Tests run as `HM_TEST_WORKERS=2 npx vitest run <files>`, one builder at a time on the owner's PC. A ticket that turns an
+`it.fails` into `it` also rewrites the comment above it in one line ("fixed in Q10b: <the rule>").
+```
+Swarm ticket Q10b-W1.1 · builder
+Worktree: C:/dev/wt-q10-qa (shared: no commit) · Plan: docs/design/quests.md "Q10b fixes" §1
+Files (only these): src/game/enchanting.ts, tests/qa_q10_chapter2.test.ts
+Do: the two edits of §1. In the test file, D1 only: `it.fails` -> `it`.
+Tests: tests/qa_q10_chapter2.test.ts tests/enchanting.test.ts tests/qa_0434.test.ts
+Done when: D1 passes as a plain `it`; D2 and D3 are still `it.fails` and green; the other two files pass.
+
+Swarm ticket Q10b-W1.2 · builder
+Worktree: C:/dev/wt-q10-qa (shared: no commit) · Plan: docs/design/quests.md "Q10b fixes" §2
+Files (only these): src/game/quests.ts, src/ui/questbook.ts, tests/qa_q10_notices.test.ts
+Do: the edits of §2 (not §6). In the test file: D4 and D6 `it.fails` -> `it`; fill the three `it.todo` "Q10b" lines
+  (each says its scenario; reuse the file's book, weekAt, intoWeek, clickPlace, sys, reload).
+Tests: tests/qa_q10_notices.test.ts tests/notices.test.ts tests/quests.test.ts tests/questbook.test.ts
+  tests/questroles.test.ts tests/qa_q10.test.ts
+Done when: D4 and D6 pass as plain `it`, no todo is left in the file, and the other files pass unchanged.
+
+Swarm ticket Q10b-W1.3 · builder
+Worktree: C:/dev/wt-q10-qa (shared: no commit) · Plan: docs/design/quests.md "Q10b fixes" §3
+Files (only these): src/game/worldlike.ts, src/game/realm/harness.ts, src/game/notices.ts, tests/qa_q10_realm.test.ts
+Do: the edits of §3. Fill the `it.todo` lines of tests/qa_q10_realm.test.ts (its `mk` helper is written). Leave the
+  last one, marked W2.2, as a todo.
+Tests: tests/qa_q10_realm.test.ts tests/notices.test.ts tests/qa_q10_notices.test.ts tests/realm2places.test.ts
+Done when: two chunked games, one at the hub and one at the shrine, have equal riddles for weeks 0-23; the rest passes.
+
+Swarm ticket Q10b-W1.4 · data-clerk
+Worktree: C:/dev/wt-q10-qa (shared: no commit) · Plan: docs/design/quests.md "Q10b fixes" §4
+Files (only these): src/data/quests.ts, src/game/goals.ts
+Do: the two text edits and the one `mark` edit of §4, copied exactly.
+Tests: tests/questtext.test.ts tests/questchap2.test.ts tests/zonemark.test.ts
+Done when: the three files pass and `git diff` shows exactly one changed line in each source file.
+
+Swarm ticket Q10b-W2.1 · builder (after wave 1)
+Worktree: C:/dev/wt-q10-qa (shared: no commit) · Plan: docs/design/quests.md "Q10b fixes" §5
+Files (only these): src/game/works.ts, src/ui/works.ts, tests/works.test.ts, tests/qa_q10_chapter2.test.ts
+Do: the edits of §5. tests/works.test.ts: in "the wrong block or a finished work takes nothing", the last
+  deliverBlocks(..., 3) now returns 3 (rename the test "the wrong block takes nothing; the total is never passed; a
+  finished work still takes the player's stone"), and fill the `it.todo` "Q10b". D2 and D3: `it.fails` -> `it`.
+Tests: tests/works.test.ts tests/qa_q10_chapter2.test.ts tests/benefactors.test.ts tests/questroles.test.ts
+  tests/workstages.test.ts
+Done when: D2 and D3 pass as plain `it`, no todo is left in works.test.ts, and the other files pass unchanged.
+
+Swarm ticket Q10b-W2.2 · builder (after wave 1)
+Worktree: C:/dev/wt-q10-qa (shared: no commit) · Plan: docs/design/quests.md "Q10b fixes" §6 and the op table
+Files (only these): src/game/ops.ts, src/game/quests.ts, tests/qa_q10_server.test.ts, tests/qa_q10_realm.test.ts
+Do: the edits of §6. D7: `it.fails` -> `it`. Fill the `it.todo` "Q10b" of the server file and the last one (W2.2) of
+  the realm file.
+Tests: tests/qa_q10_server.test.ts tests/qa_q10_realm.test.ts tests/server-realmops.test.ts tests/quests.test.ts
+Done when: D7 passes as a plain `it`, no todo is left in either file, and the other files pass unchanged.
+```
+W1.3, W2.1 and W2.2 touch 4 files (a test file rides along); each ticket is under 80 new lines.
+
+### Checks after the wave
+After each wave, `npm run typecheck`. After wave 2, one after the other (`test-runner`, in the worktree):
+```
+npm run typecheck
+HM_TEST_WORKERS=2 npx vitest run tests/qa_q10_chapter2.test.ts tests/qa_q10_notices.test.ts tests/qa_q10_server.test.ts tests/qa_q10_realm.test.ts tests/qa_q10.test.ts tests/works.test.ts tests/benefactors.test.ts tests/workstages.test.ts tests/notices.test.ts tests/quests.test.ts tests/questbook.test.ts tests/questtext.test.ts tests/questchap2.test.ts tests/questroles.test.ts tests/zonemark.test.ts tests/enchanting.test.ts tests/qa_0434.test.ts tests/qa_0934.test.ts tests/server-realmops.test.ts tests/realm2places.test.ts tests/realm2harness.test.ts
+npx vite-node scripts/simhash.ts
+npx vite-node scripts/simhash.ts --core
+npm run build
+npm run server:build
+```
+- `grep -rn "it\.fails\|it\.todo" tests/qa_q10*.ts tests/works.test.ts` finds nothing.
+- **Simhash: no fix is expected to change it.** main v0.205.1: full `01db52c185ff4f9231f4851a8f3d45ffde274237`,
+  `--core` `98775d57314816ffea689d683b4eb420e626b75a`. The hash runs a passive player: D1-D4 and D6 need a player's act,
+  and solo riddles (which adventurers do solve in it) are the same as before. A changed hash is a bug in §3, not a new
+  baseline. If main has moved, compare with main's own values that day.
+- No DIAG run: no adventurer behaves differently. The one new sink is the player's own blocks.
+- `shot-checker`: the Mason's Yard panel with both works finished and 4 Slate Blocks in the bags, desktop and phone:
+  the finished line does not overflow, buttons 1 and 10 only.
+- **QA gate: yes** (server ops, a saved list's contents, a rule of the works). Ask for: the op table with hostile
+  shapes, a v0.205 save with bare ids in `seen`, and a server restart in mid-riddle.
+
+### Later (not in these tickets)
+- The realm server's map has no Tilled Field and no Contract Board, so C4 is never on offer there. C4 is what every
+  notice needs, so until those stations stand (or C4 is done) a new server character sees no notice at all.
+- In a chunked realm, authored quests are offered only while their place's chunk is awake, and C1 has no factor to
+  finish with. Both want a per-realm look at the quests before the server opens.
+- When the chunked realm gets adventurers (R2), a riddle seeker's walk to a far place needs a road trip: `Sim.walk`
+  searches at most 6000 tiles.
