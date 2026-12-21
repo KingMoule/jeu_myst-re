@@ -3329,3 +3329,11 @@
 - Original pixel scene and scores, synthesized through the existing master bus. Silent, keyboard and reduced
   motion paths. Recalls live in the browser only. No player save, server, economy or world simulation changes.
 - Exhaustive solution tests, audio and storage checks and a browser playthrough. Internal critique in CODEX_HANDOFF.
+
+## vNEXT — Q10b: the six open quest defects of phase 2 (gameplay-programmer)
+- Rulings in docs/design/quests.md "Q10b fixes", built by a Sonnet swarm in two waves; QA gate PASS. D5 was already fixed on main (its test is a plain test again).
+- D1: an enchant act names the dearest mote spent. D2+D3: a finished work still takes the player's own blocks at the Mason's Yard (at most 10 a go, a sink only); C5 step 5's text and marker point there.
+- D4: the week's first solver is noted on answering, in its own week only. D6: `seen` stores a notice with its cycle (no migration). D7: the realm server takes notices through the Questbook ops; the riddle is drawn from all the realm's places.
+- Also fixed by the gate (tests/qa_q10b.test.ts, 12): lost space in "Quest taken:"/"Quest complete:", claimed notices kept sorted (stable save bytes), `deliverBlocks` with an own-name work id, the Yard course bar's fill.
+- Checks: typecheck, 21 named files (292 tests) + QA files, both simhash values equal main's, build, server build; Yard panel seen in 3D, classic 2D and phone widths.
+- Accepted: a riddle answered but unclaimed at the update loses its first-solver mention (pay intact). Open: Q10b follow-ups in the roadmap.
