@@ -365,19 +365,51 @@ describe('S3.4c the sponsored wagon', () => {
     }
   });
 
-  it("the cargo board is each player's own: a's delivered crates, listed at 0.1 gold, are the cheapest ask of that good for b (cargoChoices as b) and are left out for a", () => {
-    const { g, a, b } = stage();
-    const cv = send(g, a, 0.1);
-    deliver(g, cv);
-    const { mat, qty } = cv.sponsor!;
-    expect(onBook(g, a.ref)).toBe(qty);
-    stockPost(g); // (a full wagon's load of others' asks again, so the good stays on a's board too)
-    const choice = (x: Actor) => as(g, x, () => cargoChoices(g)).find((o) => o.mat === mat)!;
-    expect(choice(b).ask).toBe(0.1);
-    const others = Math.min(...g.s.market.orders.filter((o) => o.side === 'sell' && o.mat === mat && o.owner !== sponsorOwner(a.ref)).map((o) => o.price));
-    expect(others).toBeGreaterThan(0.1);
-    expect(choice(a).ask).toBe(others);
-    expect(choice(a).cost).toBeCloseTo(choice(a).qty * others, 6);
+  it("resolved while the realm runs alone after it had turned back (cv.turned, the dice forced true): b's crates come back with CARAVAN_SAID.returned(true, ...), to b's bags, or (b away) at the join, once; nothing on the book, nothing to a", () => {
+    for (const away of [false, true]) {
+      const { g, a, b } = stage();
+      const cv = send(g, b);
+      const { mat, qty } = cv.sponsor!;
+      Object.assign(cv, { phase: 'back', turned: true });
+      const gone = away ? leave(g, b) : null;
+      const said = heard(g);
+      const spy = vi.spyOn(g.sim.r, 'chance').mockReturnValue(true);
+      inRealm(g, () => caravanCoarse(g));
+      spy.mockRestore();
+      const line = CARAVAN_SAID.returned(true, OUTPOST_SHORT, what(cv));
+      expect(toldOf(said, line)).toEqual(away ? [] : [b.ref]);
+      let owner = gone ? rejoin(g, gone) : b;
+      owner = rejoin(g, leave(g, owner));
+      expect(toldOf(said, line)).toEqual([b.ref]);
+      expect(held(g, owner, mat)).toBe(qty);
+      expect(held(g, a, mat)).toBe(0);
+      expect(g.s.market.orders.filter((o) => sponsorOf(o.owner) !== null)).toEqual([]);
+      expect(g.s.sponsorCargo).toBeUndefined();
+    }
+  });
+
+  it("the cargo board is each player's own: a's delivered crates, listed at 0.1 gold, are the cheapest ask of that good for b (cargoChoices as b) and are left out for a; the same with b's crates, for a", () => {
+    for (const mine of ['a', 'b'] as const) {
+      const t = stage();
+      const { g } = t;
+      const owner = t[mine];
+      const other = mine === 'a' ? t.b : t.a;
+      const cv = send(g, owner, 0.1);
+      deliver(g, cv);
+      const { mat, qty } = cv.sponsor!;
+      expect(onBook(g, owner.ref)).toBe(qty);
+      stockPost(g); // (a full wagon's load of others' asks again, so the good stays on the owner's board too)
+      const choice = (x: Actor) => as(g, x, () => cargoChoices(g)).find((o) => o.mat === mat)!;
+      const others = Math.min(...g.s.market.orders.filter((o) => o.side === 'sell' && o.mat === mat && o.owner !== sponsorOwner(owner.ref)).map((o) => o.price));
+      expect(others).toBeGreaterThan(0.1);
+      const theirs = choice(other);
+      const cheap = Math.min(qty, theirs.qty);
+      expect(theirs.ask).toBe(0.1);
+      expect(theirs.cost).toBeCloseTo(cheap * 0.1 + (theirs.qty - cheap) * others, 1);
+      const own = choice(owner);
+      expect(own.ask).toBe(others);
+      expect(own.cost).toBeCloseTo(own.qty * others, 1);
+    }
   });
 
   it("b's wagon loads a's crates off the book: they pay the price, a gets their sponsor's part of it and the rest leaves; no crate is lost or doubled and drift(g) stays 0", () => {
