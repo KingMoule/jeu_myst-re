@@ -65,7 +65,7 @@ export function moneySupply(s: GameState, g?: Game): number {
     }
   // S3.4a: what the realm holds for absent players
   const away = s.market.away;
-  if (away) for (const ref in away) mail += fin(away[ref].gold);
+  if (away) for (const ref in away) mail += fin(away[ref]?.gold ?? 0);
   return gold + agents + fin(escrow) + mail + guildBankTotal(s) + purses;
 }
 

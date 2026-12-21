@@ -60,9 +60,14 @@ export function buyGearListing(g: Game, id: number): Listing | null {
   return got;
 }
 
+/** A material this build knows (never a name an object has of its own, like `constructor`: the wire takes any id). */
+const known = (mat: string) => Object.prototype.hasOwnProperty.call(MAT, mat);
+/** The book's smallest price: a bid under it would rest at it, holding more coin than was paid. */
+const MIN_BID = 0.1;
+
 /** A buy order for `qty` of `mat` at `price` each, paid up front. Units filled at once, or -1 if the purse is short. */
 export function marketBuy(g: Game, mat: string, price: number, qty: number): number {
-  if (!MAT[mat] || !(price > 0) || !(qty >= 1)) return -1;
+  if (!known(mat) || !(price >= MIN_BID) || !(qty >= 1)) return -1;
   const cost = qty * price;
   if (g.p.gold < cost) return -1;
   g.p.gold -= cost;
@@ -71,7 +76,7 @@ export function marketBuy(g: Game, mat: string, price: number, qty: number): num
 
 /** A sell order for up to `qty` of `mat` from the bags at `price` each. [filled, offered], or null if none carried. */
 export function marketSell(g: Game, mat: string, price: number, qty: number): [number, number] | null {
-  if (!MAT[mat] || !(price > 0)) return null;
+  if (!known(mat) || !(price > 0)) return null;
   const q = Math.min(qty, countMat(g.p.inv, mat));
   if (q <= 0) return null;
   removeMat(g.p.inv, mat, q);

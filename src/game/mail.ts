@@ -2,9 +2,10 @@
 // stores: the player's own Trading Post mailbox (what did not fit in their bags; it goes with them) and, on the realm,
 // what came for a player who is not in the game (`MarketState.away`, by ref), handed over in the same turn they join.
 // Solo the player is always in the game: their mailbox is `g.s.market.mailbox` as ever, `away` never exists. DOM-free.
-import { MAT, type Item } from '../data/items';
+import { BASE, MAT, type Item } from '../data/items';
 import { actorOf, mine } from './actor';
 import type { Game, Ref } from './game';
+import { addItem } from './inventory';
 import { vendorPrice } from './loot';
 import { LISTING_TAX } from './market';
 import type { AwayMail, Listing, Mailbox } from './state';
@@ -20,9 +21,25 @@ export function mailboxOf(g: Game): Mailbox {
   return w === g.s ? g.s.market.mailbox : (w.mailbox ??= newMailbox());
 }
 
+const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+const has = (o: object, k: unknown) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+
+/** A held entry with every part in shape: a part a hand edited realm damaged starts at nothing (never a throw in a fill or a join). */
+function sound(v: unknown): AwayMail {
+  const m = (record(v) ? v : {}) as unknown as AwayMail;
+  m.gold = count(m.gold);
+  if (!record(m.mats)) m.mats = {};
+  if (!Array.isArray(m.items)) m.items = [];
+  m.sales = count(m.sales);
+  return m;
+}
+
 /** What the realm holds for the absent player `ref` (made on first use). */
 function awayOf(g: Game, ref: Ref): AwayMail {
-  return ((g.s.market.away ??= {})[ref] ??= { ...newMailbox(), sales: 0 });
+  const mk = g.s.market;
+  if (!record(mk.away)) mk.away = {};
+  return (mk.away[ref] = sound(mk.away[ref]));
 }
 
 /** `Game.credit` for a player who is not in the game. The tax and the ledger were the trade's: nothing is written here. */
@@ -37,7 +54,7 @@ export function awayGold(g: Game, ref: Ref, gold: number, reason: string) {
 export function awayMat(g: Game, ref: Ref, mat: string, qty: number) {
   if (!(qty > 0)) return;
   const m = awayOf(g, ref);
-  m.mats[mat] = (m.mats[mat] ?? 0) + qty;
+  m.mats[mat] = count(m.mats[mat]) + qty;
 }
 
 /** `Game.giveItem` for a player who is not in the game. */
@@ -57,24 +74,30 @@ export function awayItem(g: Game, ref: Ref, item: Item) {
 export function collectAway(g: Game) {
   const all = g.s.market.away;
   const ref = g.actor.ref;
-  const m = all?.[ref];
-  if (!all || !m) return;
+  if (!record(all) || !has(all, ref)) return;
+  const m = sound(all[ref]);
   delete all[ref];
   if (!Object.keys(all).length) delete g.s.market.away;
   const goods: string[] = [];
-  const gold = Number.isFinite(m.gold) && m.gold > 0 ? m.gold : 0;
+  const gold = m.gold;
   if (gold) {
     g.credit(ref, gold, m.sales > 0 ? 'market sale' : 'mailbox');
     if (m.sales > 1) g.p.stats.sales = (g.p.stats.sales ?? 0) + m.sales - 1;
   }
-  for (const [id, q] of Object.entries(m.mats ?? {})) {
-    if (!MAT[id] || !(Number.isFinite(q) && q > 0)) continue;
+  for (const [id, q] of Object.entries(m.mats)) {
+    if (!has(MAT, id) || !count(q)) continue;
     g.giveMat(ref, id, q);
     goods.push(`${q} ${MAT[id].name}`);
   }
-  const items = (m.items ?? []).filter((it) => it && typeof it === 'object');
-  for (const it of items) g.giveItem(ref, it);
-  if (items.length) goods.push(`${items.length} ${items.length > 1 ? 'pieces' : 'piece'} of gear`);
+  const items = m.items.filter((it) => it && has(BASE, it.base));
+  // (not `giveItem`: with full bags it says so for every piece, and there may be AWAY_GEAR of them)
+  let over = 0;
+  for (const it of items) if (!addItem(g.p.inv, it)) mailboxOf(g).items.push(it), over++;
+  if (items.length) {
+    g.emit('inv');
+    goods.push(`${items.length} ${items.length > 1 ? 'pieces' : 'piece'} of gear`);
+  }
+  if (over) g.system(`Your bags are full — ${over > 1 ? `${over} items were` : 'the item was'} sent to your Trading Post mailbox.`);
   if (!gold && !goods.length) return;
   const got = [...(gold ? [`+${Math.round(gold)}g`] : []), ...goods.slice(0, 3), ...(goods.length > 3 ? [`${goods.length - 3} more`] : [])];
   g.toast(`Your ${!goods.length ? 'sell orders' : gold ? 'orders' : 'buy orders'} filled while you were away: ${got.join(', ')}`, '#ffd700');
