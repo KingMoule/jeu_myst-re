@@ -3323,7 +3323,7 @@
 - Tests: tests/s33-*.test.ts (6 files) and tests/qa_s33.test.ts (15). Places are S3.3b.
 - Open: follow-ups in the roadmap under S3.3b, S3.5, S3.6 and S3.x.
 
-## vNEXT — The ferryman’s box (Codex)
+## v0.207.0 — The ferryman’s box (Codex)
 - Three eight-beat airs hidden in Skills → Lore. Turn the pinned rolls, light the ferry lamps and uncover
   the ferryman's tiny passengers. The last tune follows the most harvested kind in each gathering trade.
 - Original pixel scene and scores, synthesized through the existing master bus. Silent, keyboard and reduced
