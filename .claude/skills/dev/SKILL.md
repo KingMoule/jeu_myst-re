@@ -23,7 +23,9 @@ hand. New features go through the critics panel first (docs/TEAM.md). Check docs
 what the night sessions planned, and mark what you take `(claimed: local <date>)` on the roadmap.
 
 ## Steps
-1. `git checkout main && git pull`. `npm ci` if `node_modules` is missing or package-lock changed.
+1. Read and acknowledge `docs/CODEX_HANDOFF.md` before checkout. Preserve any pending Codex branch and follow
+   the integration instructions there. On a clean main checkout use `git pull --ff-only`. Check for a newer
+   handoff ID after updating. `npm ci` if `node_modules` is missing or package-lock changed.
 2. Pick ONE valuable, small vertical slice (top unchecked roadmap item unless something is broken or the hint says
    otherwise). The owner wants constant polish of the graphics, UI/UX and general look: if the latest DEVLOG entry is
    not a `Polish:` entry, pick a polish item (roadmap Polish section, or what looks off when you play) — a local

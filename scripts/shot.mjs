@@ -13,7 +13,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createServer } from 'vite';
-import { chromium } from 'playwright-core';
+import { launch } from './browser.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => {
@@ -35,17 +35,6 @@ mkdirSync(out, { recursive: true });
 const server = await createServer({ server: { port: 5199 }, logLevel: 'error' });
 await server.listen();
 const url = server.resolvedUrls.local[0];
-
-async function launch() {
-  const flags = ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', '--enable-webgl'];
-  const tries = [process.env.SHOT_CHANNEL && { channel: process.env.SHOT_CHANNEL }, {}, { channel: 'chrome' }, { channel: 'msedge' }, { channel: 'chromium' }].filter(Boolean);
-  for (const t of tries) {
-    try {
-      return await chromium.launch({ headless: true, args: flags, ...t });
-    } catch {}
-  }
-  throw new Error('No Chromium found. Run: npx playwright-core install --with-deps chromium');
-}
 
 const browser = await launch();
 const errors = [];
@@ -235,6 +224,7 @@ try {
 console.log('Screenshots (open them with the Read tool):');
 for (const f of shots) console.log('  ' + f);
 if (errors.length) {
+  process.exitCode = 1;
   console.log('Page errors:');
   for (const e of [...new Set(errors)]) console.log('  ' + e);
 } else console.log('No page errors.');

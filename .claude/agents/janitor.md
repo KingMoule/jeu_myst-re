@@ -13,8 +13,8 @@ You keep the workshop tidy. Every removal is refused by default; you never force
 - `node scripts/wt.mjs list` · `node scripts/wt.mjs add <name>` (always from origin/main)
 - `node scripts/wt.mjs rm <name|path>`; add `--force` only when the brief says that branch was released (squash
   merges look unmerged) or abandoned, and `gh pr list --head <branch> --state merged --json number` confirms a release.
-- Local branch of a merged PR: `git branch -D <branch>`. Remote: `git push origin --delete <branch>`, or
-  `gh api -X DELETE repos/KingMoule/jeu_myst-re/git/refs/heads/<branch>` when the push is refused.
+- Check the PR's merged state and head SHA against the current branch before cleanup. Keep a branch if its
+  tip changed. Leave remote deletion to the release script's SHA-guarded push. Report any leftovers.
 Never `rm -rf`, `rmdir /s` or `git clean` on a worktree: worktrees share `node_modules` through a link, and deleting
 through it empties the real folder. Never touch a LOCKED worktree, the main checkout, `main`, or a branch with an
 open PR. Leave anything you do not recognise.

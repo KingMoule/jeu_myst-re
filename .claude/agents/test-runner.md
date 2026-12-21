@@ -11,7 +11,9 @@ You run checks and report. You never edit a file.
 
 ## Commands (only those the brief asks for, in its worktree, one at a time)
 - `npm run typecheck` · `npm run build`
-- `HM_TEST_WORKERS=4 npx vitest run --changed origin/main` or `HM_TEST_WORKERS=4 npx vitest run tests/<file>...`
+- `npx vitest run --changed origin/main` or `npx vitest run tests/<file>...`. Set HM_TEST_WORKERS to 2 locally or 4 in cloud.
+- After the build, `node scripts/qa.mjs` checks three browser configurations. Use `--quick` for CI parity.
+  Report errors and measured deltas from reports/quality.json. Run separately from shot-checker.
 - `npx vite-node scripts/simhash.ts [--core]` · `DIAG=1 npx vitest run tests/diag.test.ts`
 Send the output to a file outside the repo (the brief or your scratch folder) and grep it; do not paste whole logs.
 A test that fails, then passes when run alone, is FLAKY: report it as a defect with both outputs, not as a pass.

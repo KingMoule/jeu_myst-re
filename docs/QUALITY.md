@@ -1,0 +1,52 @@
+# Quality checks
+
+Use a clean worktree. Keep screenshots, raw errors and details of the game out of owner-facing messages.
+Run one heavy job at a time on the owner's PC. Never use the home server for QA.
+
+## Browser checks
+
+Build first with `npm run build`. The checks exercise the files in `dist` on loopback with fresh Chromium
+contexts and a fake clipboard. They do not rebuild or open the owner's browser profile.
+
+| Command | Scope |
+| --- | --- |
+| `node scripts/qa.mjs --quick` | Production smoke test, fallback view and restore failure/retry. Runs in the build job before publishing. |
+| `node scripts/qa.mjs` | Also WebGL desktop and touch emulation at 360 px. |
+| `node scripts/qa.mjs --baseline reports/before.json` | As above, also shows percentage change in startup and mean frame interval by configuration. |
+| `npm run shot` | Dev-server views and staging for manual review. A page or console error exits nonzero. |
+
+If Chromium is missing, use `npx playwright-core install --only-shell chromium` or an installed Chrome or Edge.
+For a comparison, run the baseline build first, copy `reports/quality.json` to `reports/before.json`,
+build the candidate, then run with `--baseline`. Keep hardware and browser version fixed. Each run overwrites
+quality.json. Positive time deltas are slower. The 20-frame sample is a diagnostic, not a performance budget.
+Repeat measurements before attributing changes to a patch. The local PNGs in reports/ are ignored by Git.
+
+The gate checks for startup failures, uncaught errors, a stalled clock, an undersized canvas, a blank centre,
+wrong renderer, overflow and an obstructed restore button. The fallback test rejects an unrelated code, injects
+one storage refusal, verifies the error and continued auto-save, then retries and checks the restored name after
+reload. It suppresses only the one expected console error. Inspect individual screenshots for clipping, other
+overlaps, style and readability. Phone emulation does not measure real phone performance.
+
+## Long tests and automation
+
+On GitHub use **Extended quality checks** (manual dispatch, read-only, no deploy). It runs the scale suite with
+`SCALE=1`, storage and release tests, and the three browser cases. The artifact contains the metrics JSON only.
+The regular Test & deploy build still runs the full suite on GitHub. The quick browser check runs before upload.
+
+Local equivalent for the long tests in PowerShell, in a fresh shell:
+```powershell
+$env:HM_TEST_WORKERS = '1'
+$env:SCALE = '1'
+node node_modules/vitest/vitest.mjs run tests/scale3.test.ts tests/savediet.test.ts tests/savespace.test.ts tests/release.test.js
+```
+The scale suite covers a crowded live update, an offline day and the size of a 30-day state. Compare to the
+budgets in tests/scale3.test.ts. For a pure optimization, compare `npx vite-node scripts/simhash.ts` on base and
+candidate using the same runtime. Use `--expect <hash>` to fail on drift.
+
+## Release checks
+
+The release script expects the **Test & deploy** workflow and its **build** job. Keep those names in sync
+with tests/release.test.js. Re-prepare only a release marked by this script. Hand back older prepared commits
+for inspection. A changed base means new checks. Exit 5 means repeat `land` or `deploy`, never skip CI.
+An ambiguous roadmap change needs a human or orchestrator decision. Never discard either branch's open tasks.
+Only the GitHub repository's merge policy can enforce a fresh base for merges outside this script.

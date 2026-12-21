@@ -13,14 +13,15 @@ never-ending, save compatibility, immutable content IDs).
    `git for-each-ref refs/remotes/origin/feat --format='%(committerdate:unix) %(refname:short)'`.
 3. If any `origin/feat/*` branch has a commit less than 60 minutes old, another session is working: stop at once and
    end with the single line `Another session is active - skipped.` **Ignore** branches that are finished: the branch's
-   latest commit message is `chore: session end`, or the branch is the head of a merged/closed PR
-   (`gh api "repos/kingmoule/jeu_myst-re/pulls?state=closed&head=KingMoule:<branch>" --jq length` > 0). The cloud
-   proxy may refuse remote branch deletion, so finished branches can linger.
-4. Older `origin/feat/*` branches are leftovers of a dead session: if the work is valuable and nearly done, finish and
-   merge it; otherwise delete it (see "Deleting a remote branch" in step 5).
+   latest commit message is `chore: session end`, or its **current commit** matches a closed PR head
+   (`gh api "repos/kingmoule/jeu_myst-re/pulls?state=closed&head=KingMoule:<branch>" --jq '.[].head.sha'`
+   contains `git rev-parse origin/<branch>`). A branch name alone may have been reused.
+4. Age is not evidence of abandonment. Leave unfamiliar branches, work in progress, and open PRs intact.
+   Check the actual head SHA against merged PRs before any cleanup. Record uncertain cases for the orchestrator.
 5. Claim the slot: create your first branch, `git commit --allow-empty -m "chore: session start"`, push it now.
 
 ## 1. Orient (keep it short)
+- Read and acknowledge `docs/CODEX_HANDOFF.md` internally per docs/WORKFLOW.md before assigning work.
 - Read CLAUDE.md, docs/WORKFLOW.md, docs/TEAM.md, docs/SPRINT.md, the top of docs/ROADMAP.md, the last 3 entries of
   docs/DEVLOG.md. `npm ci`. Main's health: `node scripts/release.mjs deploy --wait 0` (the full suite runs on GitHub;
   do not run `npm test` here). Open player reports: `report-digester`.
@@ -41,7 +42,7 @@ never-ending, save compatibility, immutable content IDs).
   offline catch-up, long simulations) and fixes what it finds.
 
 ### Owner priorities (2026-12-14, standing until the owner changes them)
-The owner asked for non-stop development (cloud sessions now run every hour, around the clock) across all of these.
+Use the nightly schedule in CLAUDE.md. On-demand sessions use the same priorities.
 Spread each session's items over them, and say in the DEVLOG which one each item serves:
 1. **Content and features**: new systems, zones, skills, items, events, bosses (horizontal first).
 2. **Graphics and the general look**: the Polish lane below.
@@ -123,24 +124,22 @@ For each finished item:
    they want.
 2. Economy or sim touched: `test-runner` runs the diag and simhash; sanity-check prices and gold flows.
 3. Release (`release-clerk`, one at a time): `node scripts/release.mjs all <minor|patch|none> <word>` rebases on
-   origin/main (it resolves news / ROADMAP / DEVLOG conflicts itself and stops on any other), sets the version
+   origin/main (only news and DEVLOG have automatic resolutions, roadmap conflicts go back to the orchestrator), sets the version
    (minor for features, patch for fixes), names the vNEXT entries, runs typecheck + affected tests + build, commits,
    pushes, opens a PR with a generic title (`v0.5.0: content`), **waits for the PR's checks** (the full suite; main
    is not protected, so nothing else gates the merge), squash-merges and deletes the branch. Exit codes: top of the script.
    Several branches ready: `prepare` then `land --wait 0` on each (opens the PR, exits 5 while CI runs), then `land`
-   again in order; a branch that main overtook is prepared again and merged by the script.
-   If PRs cannot be opened or merged from this environment, push the tested commit to main directly.
+   again in order. If main moved, the script prepares again and waits for the new revision's build.
+   If PRs cannot be opened or merged, keep the branch and hand it back with the error. Never bypass the checks.
 4. `node scripts/release.mjs deploy`: the run on main must be green. If not, fixing it is the next job, before
    any other release. A test that fails only under load or by the clock is a bug: fix the test, never retry it away.
 Never force-push main. Never leave main broken. Remove worktrees when done (`janitor`, `node scripts/wt.mjs rm`).
-Deleting a remote branch: the cloud git proxy refuses `git push --delete`, so use the REST API instead:
-`gh api -X DELETE repos/KingMoule/jeu_myst-re/git/refs/heads/feat/<name>`. Delete each merged branch right after its
-merge, and your claim branch at the very end (after its `chore: session end` commit). If even that fails, leave them
-(step 0.3 ignores finished branches).
+For merged branches the release script attempts deletion against the exact checked SHA. If it fails, leave the
+branch for review. End the session with step 7. Keep the claim branch marker visible for the next guard.
 
 ## 6. Time box (NIGHT)
-Start no new item after ~40 minutes. By ~55 minutes everything is merged or abandoned (abandoned remote branches
-deleted). A smaller finished feature beats a big half-done one.
+Start no new item after ~40 minutes. At ~55 minutes record any pending PR, revision and next check in the
+sprint notes. Preserve unfinished work and hand it over. A smaller finished feature beats a big half-done one.
 
 ## 7. Final message
 Last git action: push an empty `chore: session end` commit to your claim branch (or merge it in a PR whose last

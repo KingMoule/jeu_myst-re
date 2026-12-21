@@ -300,14 +300,21 @@ async function boot() {
     if (big || remote) return ui.toast('The dev realm keeps no save', '#ff8080');
     ui.modal(`<h2 class="title">Restore from backup code</h2><p class="dim">This replaces your current character.</p><textarea id="code" style="height:140px"></textarea><div class="row"><span class="spacer"></span><button data-no>Cancel</button><button class="primary" data-ok>Restore</button></div>`, (m, close) => {
       (m.querySelector('[data-no]') as HTMLElement).onclick = close;
+      const error = document.createElement('div');
+      error.className = 'bad';
+      error.setAttribute('role', 'alert');
+      m.querySelector('#code')!.after(error);
       (m.querySelector('[data-ok]') as HTMLElement).onclick = () => {
         try {
           const s = importSave((m.querySelector('#code') as HTMLTextAreaElement).value);
+          if (!saveGame(s)) {
+            error.textContent = 'Restore failed. Check browser storage and try again.';
+            return;
+          }
           stopSaving = true;
-          saveGame(s);
           location.reload();
         } catch {
-          ui.toast('That code is not valid', '#ff8080');
+          error.textContent = 'That code is not valid';
         }
       };
     });

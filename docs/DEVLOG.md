@@ -3297,3 +3297,11 @@
   farming, homestead; ui/ui.ts (station list reads PLAYER_RECIPES); tests/ml3_cuttings.test.ts (7).
 - Look: the Shade Cover draws at its croft spot (3,3) as a hooped slat awning on two ash posts, sacking hem, dark ivy
   and a warden splinter on each post (render/homestead.ts `shadeCoverSprite`, voxel in 3D, same sprite in classic 2D).
+
+## vNEXT — QA and workflow (Codex)
+- Restore failures keep the current session and show an inline error. Preserve the fallback copy on recovery,
+  protect unreadable remote saves and record acknowledged revisions. No migration or content changes.
+- Release checks follow the PR head through rebases and verify the main deployment SHA. Ambiguous roadmap edits
+  go to the orchestrator. Added worktree safeguards and internal handoff intake.
+- Browser smoke test in CI and manual extended checks in docs/QUALITY.md. Locally verified 147 targeted tests,
+  including the full scale budgets, three browser configurations and both builds. Full suite remains on GitHub.

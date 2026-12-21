@@ -29,13 +29,17 @@ jobs:
       - run: npm run typecheck
       - run: npm run server:build
       - run: npm run build
+      - run: npx playwright-core install --only-shell chromium
+      - name: Browser regression check
+        run: node scripts/qa.mjs --quick
+        timeout-minutes: 3
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:
