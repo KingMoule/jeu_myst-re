@@ -809,9 +809,13 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   ground (technical artist) so the wind gusts can follow them; rain on the 3D view (streaks, darker light) to match
   the drizzle heard; a guest's song could pick up the town's favourite phrase; footfall echo under the Hollow Stair.
 - [x] v0.205.2 Lighting: raise daylight bounce on east and west walls while keeping the night palette.
-- [ ] The dungeon portal ring is a smooth ellipse among pixel art; snap it to the pixel grid.
-- [ ] Ragged ground borders could also read diagonal neighbours (concave corners stay square).
-- [ ] Optional: `ICE.crackAmt` 0.3 -> 0.45 if ice cracks read too faint.
+- [x] The dungeon portal ring is a smooth ellipse among pixel art; snap it to the pixel grid. — vNEXT: the stairwell is pixel art painted into the ground art.
+- [ ] Ragged ground borders could also read diagonal neighbours (concave corners stay square). (Look 3: low value)
+- [x] Optional: `ICE.crackAmt` 0.3 -> 0.45 if ice cracks read too faint. — vNEXT: cracks read fine in a local look, kept at 0.3
+- [ ] Dusk: soften the orange on snow (it turns salmon).
+- [ ] Big realm: ragged seams between land shades (straight seams between grass shades today).
+- [ ] Big realm: shore foam is missing for about 5 s after arriving (also on main before Look 3).
+- [ ] The Warden's seal is still a smooth ellipse among pixel art.
 
 
 
