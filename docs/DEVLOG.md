@@ -3352,9 +3352,11 @@
 - Tests: tests/s33b-*.test.ts (6 files) and tests/qa_s33b.test.ts (21: 37 old or damaged `places` shapes at 296 checkpoints equal to S3.3a, three players in every order, leave and rejoin mid-omen and mid-fight, keeper 6000 ticks with 0 strays, the S2 host over a restart, tick cost within noise). Typecheck, 42 named files (535 tests) and builds pass.
 - Open (one `it.fails`): after a restart with a live omen, a newcomer who joins before its holder makes the realm record a second deed; single-player servers and solo are unaffected. Follow-ups in the roadmap.
 
-## vNEXT — Polish: Look 3, shores, ice and the stairwell (technical-artist)
+## vNEXT — Polish: Look 3 (shores, ice, the stairwell; technical-artist) and Sound 7 (sound-designer)
 - A local look-over with screenshots (3D, classic 2D, phone; day, dusk, night).
 - Damp sand follows the shore slope instead of square tile-sized patches, and the lakebed interleaves with land in 3D (`src/render/groundedge.ts`, `renderer.ts`).
 - Ice borders are ragged in both views. `ICE.crackAmt` judged fine at 0.3.
 - The Hollow Stair's stairwell is pixel art painted once into the ground art and lit with it at night (`delveprops.ts`, `delve.ts`); no grass in the stair mouth on the big realm (`three/world3d.ts`).
 - Checks: tsc, 16 files / 135 tests, build. 3D frame p95 7.7-8.2 ms (before 7.7-7.8, capped by the refresh rate); shore chunk paint about 17 ms once per chunk (before 16-16.6).
+- Sound 7: the roadmap was stale (three of the four Sound 6 follow-up cues shipped in #379). New: `questSolve` and `questSolveFar` cues (`src/audio/sfx.ts`), `questCue(kind, id)` and a `questRealm` listener (`src/audio/questcues.ts`), `questRealm` forwarded on the server wire (`src/game/realm/wire.ts`), and the week's riddle news with its burst (`src/ui/riddlenews.ts`, wired in `src/main.ts`); spec in docs/design/sound.md.
+- Sound 7 checks: typecheck, build, tests/riddlenews.test.ts (4) and tests/questcues.test.ts; shots in 3D, 2D and phone without page errors. Levels were set by offline peak rendering: nobody has listened yet.
