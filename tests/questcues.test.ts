@@ -58,7 +58,7 @@ function liveSfx() {
   return { s, c };
 }
 
-const CUES: SfxKind[] = ['questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'bounty', 'bountyFar', 'pickup', 'rare', 'page'];
+const CUES: SfxKind[] = ['questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'questSolve', 'questSolveFar', 'bounty', 'bountyFar', 'pickup', 'rare', 'page'];
 
 describe('questbook cues', () => {
   it('maps each quest event to its cue; ticks stay silent', () => {
@@ -96,7 +96,7 @@ describe('questbook cues', () => {
       expect(c.started).toBeGreaterThan(before);
       expect(s.play(k, 0.5)).toBe(false);
     }
-    c.currentTime = 5;
+    c.currentTime = 31;
     for (const k of CUES) expect(s.play(k, 0.5)).toBe(true);
   });
 

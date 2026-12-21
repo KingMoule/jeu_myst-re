@@ -24,6 +24,9 @@ export type SfxKind =
   | 'questReady'
   | 'questClaim'
   | 'questHint'
+  // the week's riddle solved: by the player, and by an adventurer (the realm's news: far quieter)
+  | 'questSolve'
+  | 'questSolveFar'
   | 'bounty'
   | 'bountyFar'
   // small finds (places, ruins, homestead, lore, outpost): an everyday pickup, a rarer find; the book's tab turned
@@ -51,6 +54,8 @@ const GAP: Record<SfxKind, number> = {
   questReady: 1,
   questClaim: 0.6,
   questHint: 2,
+  questSolve: 3,
+  questSolveFar: 30,
   bounty: 1.5,
   bountyFar: 4,
   pickup: 0.12,
@@ -311,6 +316,19 @@ export class Sfx {
         this.noise(t, 0.05, 0.035, 'highpass', 3000);
         this.tone('sine', 659.25, 698.46, t, 0.16, 0.045);
         this.tone('sine', 880, 880, t + 0.12, 0.2, 0.035);
+        break;
+      case 'questSolve':
+        // the hint's question answered: a latch gives, the hint's E5 F5 climb on by G5, and C6 lands on a warm C4 + G4
+        this.noise(t, 0.04, 0.04, 'bandpass', 1300 * jit, 2);
+        [659.25, 698.46, 783.99].forEach((f, i) => this.tone('sine', f, f, t + 0.06 + i * 0.11, 0.26, 0.06, 0.01));
+        this.tone('sine', 1046.5, 1046.5, t + 0.42, 1.1, 0.065, 0.012);
+        this.tone('triangle', 261.63, 261.63, t + 0.42, 1.2, 0.045, 0.04);
+        this.tone('triangle', 392, 392, t + 0.42, 1.0, 0.03, 0.04);
+        break;
+      case 'questSolveFar':
+        // word of it from elsewhere: only the answer's last two notes, an octave down, soft-edged
+        this.tone('sine', 392, 392, t, 0.4, 0.022, 0.04);
+        this.tone('sine', 523.25, 523.25, t + 0.18, 0.9, 0.026, 0.05);
         break;
       case 'bounty':
         // the board's bell: D4 with an inharmonic partial (x2.76, bell-like), and the coin
