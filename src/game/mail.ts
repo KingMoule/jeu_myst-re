@@ -95,7 +95,8 @@ export function tellFor(g: Game, ref: Ref, text: string, color?: string) {
 export function countFor(g: Game, ref: Ref, key: AwayStat, n: number) {
   const pa = actorOf(g, ref);
   const o: AwayMail['stats'] & {} = pa ? charOf(g, pa).stats : (awayOf(g, ref).stats ??= {});
-  o[key] = Math.round(((o[key] ?? 0) + n) * 10) / 10;
+  // (a held counter a hand edited realm damaged starts at nothing, as its gold and goods do)
+  o[key] = Math.round(((pa ? o[key] ?? 0 : count(o[key])) + n) * 10) / 10;
 }
 
 /**
