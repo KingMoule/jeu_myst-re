@@ -5,6 +5,12 @@ import { ruinAt } from '../game/ruins';
 import { hiddenAt, placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
 import { skyLift } from '../game/behaviors';
+import { pickTown, townUnder, type TownHit, type TownPickOpts } from '../game/townpick';
+import type { Station } from '../game/world';
+import type { TownPlan } from '../data/towns/types';
+import { plotSpec } from './three/kit/dress';
+import { behind, buildKit } from './three/kit/kit';
+import { streetName } from '../ui/fingerpost';
 
 /** What sort of thing sits under the cursor: drives the hover tint and the mouse cursor. */
 export type HoverKind = 'foe' | 'gather' | 'loot' | 'friend' | 'door' | 'ally';
@@ -13,9 +19,67 @@ export type HoverKind = 'foe' | 'gather' | 'loot' | 'friend' | 'door' | 'ally';
 export interface HoverHit {
   kind: HoverKind | null;
   obj: object | null;
+  /** A drawn town's line for what a click would open, and where it is said (tiles). */
+  label: string | null;
+  lx: number;
+  ly: number;
 }
 
-export const newHoverHit = (): HoverHit => ({ kind: null, obj: null });
+export const newHoverHit = (): HoverHit => ({ kind: null, obj: null, label: null, lx: 0, ly: 0 });
+
+/** Tiles each plot's building covers behind it (the kit's hides(); -1: not a plot). Measured once. */
+const depths = new WeakMap<TownPlan, Map<string, number>>();
+function roofDepth(plan: TownPlan, id: string): number {
+  let known = depths.get(plan);
+  if (!known) depths.set(plan, (known = new Map()));
+  let d = known.get(id);
+  if (d === undefined) {
+    const p = plan.plots.find((q) => q.id === id);
+    let n = 0; // (the homes of its quarter before it: the look dress.ts gives it)
+    for (const q of plan.plots) {
+      if (q === p) break;
+      if (p && q.quarter === p.quarter && !q.service) n++;
+    }
+    known.set(id, (d = p ? buildKit(plotSpec(p, n), p.rect[2], p.rect[3]).hides() : -1));
+  }
+  return d;
+}
+
+/**
+ * Rows of ground a town's building covers behind it, as the 3D view draws it; none while the player stands behind it
+ * (it is cut open then). A board, the ledger or the ring of stones: one.
+ */
+export function townRows(g: Game, st: Station): number {
+  if (st.plot)
+    for (const t of g.world.towns ?? []) {
+      const d = roofDepth(t.plan, st.plot);
+      if (d >= 0) return behind(d, st.bx, st.by, st.w, st.h, g.p.x, g.p.y) ? 0 : Math.round(d);
+    }
+  return 1;
+}
+
+let rowsOf: Game;
+const opts: TownPickOpts = { three: false, pad: 0, reach: 0, rows: (st) => townRows(rowsOf, st) };
+/** pickTown's options for this view (one object, reused). `pad`: a finger's reach; `reach`: the menu's. */
+export function townOpts(g: Game, three: boolean, pad = 0, reach = 0): TownPickOpts {
+  rowsOf = g;
+  opts.three = three;
+  opts.pad = pad;
+  opts.reach = reach;
+  return opts;
+}
+
+const labels = new WeakMap<Station, string>();
+/** `Forge · Bell Yard · click to open` (the plan's street, where it has one). */
+function doorLabel(g: Game, st: Station): string {
+  let line = labels.get(st);
+  if (line === undefined) {
+    let street = '';
+    for (const t of g.world.towns ?? []) street = t.plan.plots.find((p) => p.id === st.plot)?.street ?? street;
+    labels.set(st, (line = [st.name, streetName(street), 'click to open'].filter(Boolean).join(' · ')));
+  }
+  return line;
+}
 
 /** CSS cursor over the game canvas for each kind ('' = the page default). */
 export const HOVER_CURSOR: Record<HoverKind, string> = {
@@ -49,12 +113,38 @@ export const HOVER_CSS: Record<HoverKind, string> = {
 
 const set = (out: HoverHit, kind: HoverKind | null, obj: object | null) => ((out.kind = kind), (out.obj = obj), out);
 
+/** A station of a drawn town as a hover: its line at the door's foot. */
+function doorHover(g: Game, st: Station, out: HoverHit): HoverHit {
+  out.label = doorLabel(g, st);
+  out.lx = st.x + 0.5;
+  out.ly = st.y + 1.4;
+  return set(out, 'friend', st);
+}
+
+/** A drawn town's hit as a hover. A home has no line yet, and hides whatever a click would not reach. */
+function townHover(g: Game, h: TownHit, out: HoverHit): HoverHit {
+  if (h.kind === 'agent') return set(out, 'ally', h.agent);
+  if (h.kind === 'home') return set(out, null, null);
+  if (h.station) return doorHover(g, h.station, out);
+  out.label = 'Fingerpost · click to find your way';
+  // (at the post's foot)
+  out.lx = h.x;
+  out.ly = h.y + 0.9;
+  return set(out, 'friend', null);
+}
+
 /**
- * What a click at (wx, wy) would act on, in the order of main.ts' tapWorld then Game.clickWorld: an adventurer (its
- * profile; not over a monster), a delve door, a monster, ground loot, a gathering node, a trapping warren, an old-realm
- * ruin, a hidden thing a quest looks for, a Greenwood place, a lit road camp's fire, then a station. Keep them in step.
+ * What a click at (wx, wy) would act on, in the order of townpick.ts' clickAt then Game.clickWorld: in a drawn town what
+ * pickTown puts first; else an adventurer (its profile; not over a monster), a delve door, a monster, ground loot, a
+ * gathering node, a trapping warren, an old-realm ruin, a hidden thing a quest looks for, a Greenwood place, a lit road
+ * camp's fire, then a station. Keep them in step. `three`: the 3D view (a mouse's pick: no finger's reach).
  */
-export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): HoverHit {
+export function pickHover(g: Game, wx: number, wy: number, out: HoverHit, three = false): HoverHit {
+  out.label = null;
+  if (g.world.towns) {
+    const h = pickTown(g, wx, wy, townOpts(g, three))[0];
+    if (h) return townHover(g, h, out);
+  }
   const ag = pickAgent(g, wx, wy);
   if (ag) return set(out, 'ally', ag);
   if (delveInteractAt(g, wx, wy)) return set(out, 'door', null);
@@ -94,7 +184,10 @@ export function pickHover(g: Game, wx: number, wy: number, out: HoverHit): Hover
   const fire = campFireAt(g, wx, wy);
   if (fire) return set(out, 'gather', fire);
   // (the croft's yard is walked on: only its fence and structures open its window, as clickWorld)
-  for (const s of g.world.stations) if (tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !g.world.walkable(tx, ty))) return set(out, 'friend', s);
+  // (in a drawn town this is the field's ground and the front rows: they say what they open too)
+  for (const s of g.world.stations)
+    if (tx >= s.bx && tx < s.bx + s.w && ty >= s.by && ty <= s.by + s.h && (s.id !== 'homestead' || !g.world.walkable(tx, ty)))
+      return g.world.towns && townUnder(g.world.towns, wx, wy) ? doorHover(g, s, out) : set(out, 'friend', s);
   return set(out, null, null);
 }
 

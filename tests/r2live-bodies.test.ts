@@ -400,6 +400,8 @@ describe('R2-live: bodies', () => {
       const d = Math.max(Math.abs(Math.floor(tx) - x), Math.abs(Math.floor(ty) - y));
       return d !== 1 && open(tx, ty);
     });
+    // (nor does the map know a way round, which the third try asks for)
+    const round = vi.spyOn(f.w, 'findPath').mockReturnValue(null);
     g.sim.runtimeOf(a).path = [];
     a.x = x + 0.5;
     a.y = y + 0.5;
@@ -416,6 +418,7 @@ describe('R2-live: bodies', () => {
     expect(f.body(a)).not.toBe(b);
     expect(b.stuck).toBe(3);
     expect(at.length).toBe(2);
+    expect(round).toHaveBeenCalled();
     expect(at[1] - at[0]).toBeGreaterThanOrEqual(2 / DT);
     expect([a.x, a.y]).toEqual([x + 0.5, y + 0.5]);
     expect(errors).not.toHaveBeenCalled();
@@ -554,18 +557,20 @@ describe('R2-live: bodies', () => {
     expect(coarse).not.toHaveBeenCalled();
     expect([a.kills, a.xp.combat]).toEqual(before);
     const gold = () => g.s.ledger.goldIn['monster gold'] ?? 0;
-    let paid: { kills: number; xp: number; purse: number; ledger: number } | undefined;
-    let was = { kills: a.kills, xp: a.xp.combat, purse: a.gold, ledger: gold() };
+    // (what it dropped may be sold in the same blow: the ledger has that too, under its own name)
+    const sold = () => g.s.ledger.goldIn.vendor ?? 0;
+    let paid: { kills: number; xp: number; purse: number; ledger: number; sold: number } | undefined;
+    let was = { kills: a.kills, xp: a.xp.combat, purse: a.gold, ledger: gold(), sold: sold() };
     for (let i = 0; i < 4000 && !paid; i++) {
-      was = { kills: a.kills, xp: a.xp.combat, purse: a.gold, ledger: gold() };
+      was = { kills: a.kills, xp: a.xp.combat, purse: a.gold, ledger: gold(), sold: sold() };
       run(g, 1);
-      if (m.dead) paid = { kills: a.kills - was.kills, xp: a.xp.combat - was.xp, purse: a.gold - was.purse, ledger: gold() - was.ledger };
+      if (m.dead) paid = { kills: a.kills - was.kills, xp: a.xp.combat - was.xp, purse: a.gold - was.purse, ledger: gold() - was.ledger, sold: sold() - was.sold };
     }
     expect(paid!.kills).toBe(1);
     expect(paid!.xp).toBeGreaterThan(0);
     expect(paid!.ledger).toBeCloseTo(m.gold * g.sim.guilds.goldMult(a.id), 6);
     expect(paid!.ledger).toBeGreaterThan(0);
-    expect(paid!.purse).toBeCloseTo(paid!.ledger, 6);
+    expect(paid!.purse).toBeCloseTo(paid!.ledger + paid!.sold, 6);
     // their work over, the next coarse step books only the time that was not paid by blows
     f.bodies.get(a.id)!.phase = 'go';
     const worked = (f as unknown as { done: WeakMap<AgentState, number> }).done.get(a)!;

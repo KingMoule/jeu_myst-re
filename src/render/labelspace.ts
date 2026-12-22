@@ -4,6 +4,25 @@ export function labelOpacity(left: number, top: number, right: number, bottom: n
   return Math.min(1, Math.max(0, (margin - 2) / 10));
 }
 
+/** How far a held name stays off the screen's edges (px): there its own fade is over. */
+export const HOLD_EDGE = 13;
+
+/**
+ * Holds a service's name on the screen while its door is in view, for its roof may be past the edge: moves the box
+ * (left, top, right, bottom) inward by `dx`, `dy` and gives the name's opacity. `roof`: a building's, held at the top
+ * edge too (a low thing's name is by its foot: it leaves with it). Under a door too near an edge the name fades.
+ */
+export function holdName(left: number, top: number, right: number, bottom: number, doorX: number, doorY: number, roof: boolean, width: number, height: number, out: { dx: number; dy: number; edge: number }) {
+  out.dx = left < HOLD_EDGE ? HOLD_EDGE - left : right > width - HOLD_EDGE ? width - HOLD_EDGE - right : 0;
+  out.dy = roof && top < HOLD_EDGE ? HOLD_EDGE - top : 0;
+  // (the door must stand clear of the held name)
+  const clear = out.dy ? bottom + out.dy + 8 : 0;
+  const door = Math.min(doorX, width - doorX, height - doorY, doorY - clear);
+  const own = labelOpacity(left, top, right, bottom, width, height);
+  const held = Math.min(labelOpacity(left + out.dx, top + out.dy, right + out.dx, bottom + out.dy, width, height), Math.min(1, Math.max(0, (door - 4) / 24)));
+  out.edge = Math.max(own, held);
+}
+
 // On a crowded screen most pairs cannot overlap vertically. Store each rectangle once,
 // by its top edge. A query only visits bands that could reach it, even for tall tags.
 const BAND = 32;

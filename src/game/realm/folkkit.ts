@@ -36,6 +36,8 @@ export interface Body {
   yields: string;
   /** Their deaths when the errand began: one more, and it is over (they woke at home). */
   deaths: number;
+  /** They found no place at the counter: at work they stand at a meeting spot, tools away. */
+  apart?: boolean;
 }
 
 /** What the Sim asks of the bodies (`Sim.folk`; null: no adventurers here, or the solo game). */

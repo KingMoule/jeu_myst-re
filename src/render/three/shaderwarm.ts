@@ -11,6 +11,7 @@
  */
 import * as THREE from 'three';
 import { frontMaterial, glowMaterials, roofMaterial, solidMaterial } from './buildings3d';
+import { kitMaterial } from './kit/material';
 
 /** The materials World3D makes on demand, as it makes them. */
 export interface LookSource {
@@ -73,6 +74,8 @@ export function lookStandIns(s: LookSource): THREE.Mesh[] {
   map.needsUpdate = true;
   const seen = (m: THREE.Material) => ((m.transparent = true), m);
   for (const m of [frontMaterial(map), roofMaterial(map), solidMaterial(), seen(frontMaterial(map)), seen(roofMaterial(map))]) add(new THREE.Mesh(plain, m), true);
+  // towns built from the kit: one look, with the porthole in it (it never turns see-through)
+  add(new THREE.Mesh(plain, kitMaterial(map)), true);
   // their windows' glow, one house's own and the merged town's (townmerge.ts: brightness in the vertex colours' alpha)
   const lit = speck(true);
   for (const m of Object.values(glowMaterials())) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardZ, FADE_COVER, hidesPlayer, houseDims, silhouetteTop, LABEL_MIN_PX, SMALL_ROOF, stationLabelAnchor, stationLabelPx, stationTop } from '../src/render/three/buildings3d';
+import { boardZ, FADE_COVER, hidesPlayer, houseDims, silhouetteTop, LABEL_MIN_PX, SERVICE_MIN_PX, serviceLabel, SMALL_ROOF, stationLabelAnchor, stationLabelPx, stationTop } from '../src/render/three/buildings3d';
 import type { Station } from '../src/game/world';
 
 const st = (id: string, bx: number, by: number, w: number, h: number) => ({ id, name: id, bx, by, w, h }) as unknown as Station;
@@ -69,6 +69,39 @@ describe('station name size in 3D (stationLabelPx)', () => {
 
   it('a name that would be smaller than the minimum is hidden', () => {
     expect(stationLabelPx(13, 400, 2, 1.25)).toBe(0);
+  });
+});
+
+describe("a drawn town's service names (serviceLabel)", () => {
+  const widths = (name: string) => (px: number) => name.length * 0.6 * px;
+
+  it("keeps today's size when it fits", () => {
+    expect(serviceLabel('Forge', widths('Forge'), 8, 2.5)).toEqual({ px: 15, lines: ['Forge'] });
+  });
+
+  it('shrinks, no further than 11 px', () => {
+    // room for 4 tiles at zoom 1.5: 96 px
+    const l = serviceLabel('Contract Board', widths('Contract Board'), 2, 1.5);
+    expect(l).toEqual({ px: 11, lines: ['Contract Board'] });
+    expect(serviceLabel('General Goods', widths('General Goods'), 2, 1.5)).toEqual({ px: 12, lines: ['General Goods'] });
+  });
+
+  it('breaks at the space rather than hide', () => {
+    expect(serviceLabel('Contract Board', widths('Contract Board'), 2, 1.25)).toEqual({ px: 11, lines: ['Contract', 'Board'] });
+  });
+
+  it('gives every service 11 px or more, in its width (3 tiles at least) plus one, at any zoom', () => {
+    const services: [string, number][] = [
+      ['Trading Post', 9], ['General Goods', 6], ['Vault', 7], ['Contract Board', 2], ['Forge', 8], ["Mason's Yard", 7], ['Workbench', 7],
+      ['Tannery', 7], ['Hearth', 8], ['Alembic', 6], ['Guild Hall', 11], ['Trophy Lodge', 7], ['Realm Ledger', 2], ['Runestone Circle', 4],
+      ['Tilled Field', 6], ['Thistledown Croft', 3], ['Fingerpost', 1],
+    ];
+    for (let zoom = 1.25; zoom <= 4; zoom += 0.05)
+      for (const [name, w] of services) {
+        const l = serviceLabel(name, widths(name), w, zoom);
+        expect(l.px).toBeGreaterThanOrEqual(SERVICE_MIN_PX);
+        for (const line of l.lines) expect(widths(line)(l.px)).toBeLessThanOrEqual((Math.max(w, 3) + 1) * 16 * zoom);
+      }
   });
 });
 

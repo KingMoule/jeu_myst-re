@@ -70,7 +70,7 @@ export class FolkEncoder {
       } else if (rt.path.length) doing = 1;
       else {
         const body = folk!.body(ag);
-        if (body && body.phase === 'work' && (body.act === 'craft' || body.act === 'trade')) doing = 4;
+        if (body && body.phase === 'work' && !body.apart && (body.act === 'craft' || body.act === 'trade')) doing = 4;
       }
       if (!known) {
         const w = ag.gear.weapon;

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { REALM2_SEED } from '../src/data/realm2';
 import { CHUNK, LOOKS } from '../src/game/realm/chunk';
-import { CN, ChunkStore, packChunk, recordBytes } from '../src/game/realm/chunkstore';
+import { CN, ChunkStore, packChunk, recSites, recordBytes } from '../src/game/realm/chunkstore';
 import { buildHarnessWorld, harnessRealm, WAKE_PER_TICK } from '../src/game/realm/harness';
 import { realm2Plan } from '../src/game/realm/plan';
 import { T } from '../src/game/world';
@@ -25,7 +25,7 @@ describe('the chunk stream (R1.6)', () => {
       for (const k of ['td', 'ls', 'dpal', 'dk', 'walk', 'nodePack', 'spawnPack'] as const) expect(Buffer.from(r[k]).equals(Buffer.from(own[k])), k).toBe(true);
       expect(r.dbits).toBe(own.dbits);
       expect(r.regionBits).toBe(own.regionBits);
-      expect(JSON.stringify([r.warrens, r.camps, r.sites])).toBe(JSON.stringify([own.warrens, own.camps, own.sites]));
+      expect(JSON.stringify([r.warrens, r.camps, recSites(r)])).toBe(JSON.stringify([own.warrens, own.camps, recSites(own)]));
       expect(recordBytes(r)).toBe(recordBytes(own));
       // adopting a chunk already held keeps the one held (its live state)
       const nodes = other.nodes(r);

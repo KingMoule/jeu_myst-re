@@ -149,6 +149,28 @@ export function stationLabelPx(px: number, textW: number, tilesW: number, zoom: 
   return fit >= LABEL_MIN_PX ? fit : 0;
 }
 
+/** A drawn town's service names are never drawn smaller than this (px), and never hidden. */
+export const SERVICE_MIN_PX = 11;
+export interface ServiceLabel {
+  px: number;
+  lines: string[];
+}
+
+/**
+ * A service's name in a drawn town, in both views (docs/design/town/ui.md §3): today's size if it fits
+ * (stationLabelPx's room); else shrunk, down to SERVICE_MIN_PX; else at that size on two lines, broken at the space.
+ * `widthAt` gives the name's width at a size.
+ */
+export function serviceLabel(name: string, widthAt: (px: number) => number, tilesW: number, zoom: number): ServiceLabel {
+  const today = Math.round(10 + zoom * 2);
+  const room = (Math.max(tilesW, SMALL_ROOF) + LABEL_SPILL) * TS * zoom;
+  const w = widthAt(today);
+  if (w <= room) return { px: today, lines: [name] };
+  if (widthAt(SERVICE_MIN_PX) <= room) return { px: Math.max(SERVICE_MIN_PX, Math.floor((today * room) / w)), lines: [name] };
+  const cut = name.indexOf(' ');
+  return { px: SERVICE_MIN_PX, lines: cut < 0 ? [name] : [name.slice(0, cut), name.slice(cut + 1)] };
+}
+
 /** Where the label sits up a house's front roof slope (0 the eave, 1 the ridge). */
 const LABEL_UP_ROOF = 0.6;
 

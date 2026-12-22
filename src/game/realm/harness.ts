@@ -24,15 +24,17 @@ import { registerGameWorld, type RealmConfig } from '../realm';
 import { memoryOnly, newGame } from '../save';
 import type { GameState } from '../state';
 import type { Camp, CroftSite, Decor, GatherNode, HiddenSite, LandmarkSite, OutpostSite, PlaceSite, Spawner, Station, T, Warren } from '../world';
-import type { Band, GameWorld, GuideSign, RealmSiteInfo } from '../worldlike';
+import type { MarkerGate } from '../goalmarker';
+import type { Band, GameWorld, GuideSign, PlannedTown, RealmSiteInfo } from '../worldlike';
 import { BigWorld, realm2Realm } from './bigworld';
 import { CHUNK, DECOR_KINDS } from './chunk';
 import { realm2Anchors, tierOfBand, type RealmSite } from './content';
 import { geoMix } from './geo';
-import { CN } from './chunkstore';
+import { CN, recSites } from './chunkstore';
 import { CROFT_HUB, realmCroft } from './croftsite';
 import { Guide } from './guide';
 import { RealmPlan, realm2Plan } from './plan';
+import { insideTown, townOf } from './town';
 
 /** The hub the harness starts at (map2 §7: the capital). */
 export const HARNESS_START = 'brindlehollow';
@@ -66,6 +68,14 @@ const STATION_OF: Record<string, readonly [Station['id'], string]> = {
 };
 
 const HOUSE: readonly [Station['id'], string] = ['house', ''];
+
+/** Services of a drawn town that are drawn as in any hub: a board, a ring of stones and a field have no house to vary. */
+const OWN_LOOK = new Set(['ledger', 'runestone', 'field']);
+/** What a service or a home of a drawn town is in its plan: the plot's id, or the prop's. */
+function plotOf(s: RealmSite): string | undefined {
+  const plan = s.plot || !s.hub || !s.ref || OWN_LOOK.has(s.ref) ? undefined : townOf(s.hub)?.plan;
+  return s.plot ?? (plan?.plots.find((p) => p.service === s.ref) ?? plan?.props.find((p) => p.service === s.ref))?.id;
+}
 
 /** What woke and fell asleep in one `follow` (spawner indices into `spawners`). */
 export interface WakeChange {
@@ -104,6 +114,9 @@ export class RealmGameWorld implements GameWorld {
   readonly outpostRoads: number[] = [];
   readonly startAt: { x: number; y: number; where: string };
   layoutRev = 0;
+  /** The hubs with a hand-drawn plan, where they stand, and all their gates. */
+  readonly towns: readonly PlannedTown[];
+  readonly gates: readonly MarkerGate[];
   /** The road guide (dev): signposts of the awake chunks and the goal pin. */
   readonly guide: Guide;
   /** The awake chunks (ids), and the spawner indices each holds. */
@@ -157,13 +170,16 @@ export class RealmGameWorld implements GameWorld {
     this.mapH = big.mapH;
     const hub = big.plan.hub(start);
     if (!hub) throw new Error(`no hub '${start}' in the realm's plan`);
-    // the walkable tile of the hub's yard nearest its middle (ring by ring)
+    this.towns = big.plan.hubs().flatMap((h) => { const t = townOf(h.id); return t ? [{ plan: t.plan, x: h.x, y: h.y }] : []; });
+    this.gates = this.towns.flatMap((t) => t.plan.gates.map((g): MarkerGate => ({ x: t.x + g.at[0], y: t.y + g.at[1], out: [t.x + g.out[0], t.y + g.out[1]], ...(g.shut ? { shut: true } : {}) })));
+    // the walkable tile nearest the hub's middle, or where a drawn town has newcomers arrive (ring by ring)
+    const [ax, ay] = townOf(hub.id)?.plan.arrive ?? [0, 0];
     let at: [number, number] = [hub.musterX, hub.musterY];
     ring: for (let r = 0; r < hub.safe; r++)
       for (let dy = -r; dy <= r; dy++)
         for (let dx = -r; dx <= r; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !big.walkable(hub.x + dx, hub.y + dy)) continue;
-          at = [hub.x + dx, hub.y + dy];
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !big.walkable(hub.x + ax + dx, hub.y + ay + dy)) continue;
+          at = [hub.x + ax + dx, hub.y + ay + dy];
           break ring;
         }
     this.startAt = { x: at[0] + 0.5, y: at[1] + 0.5, where: hub.name };
@@ -231,6 +247,11 @@ export class RealmGameWorld implements GameWorld {
   /** The hubs' safe yards are the towns of the big world. */
   inTown(x: number, y: number): boolean {
     return this.big.safeAt(x, y);
+  }
+  /** Inside the walls of a drawn town (its safe ground reaches further out: `inTown`). */
+  inWalls(x: number, y: number): boolean {
+    for (const p of this.towns) if (insideTown(townOf(p.plan.hub)!, x - p.x - 0.5, y - p.y - 0.5)) return true;
+    return false;
   }
   inOutpost(): boolean {
     return false;
@@ -335,7 +356,7 @@ export class RealmGameWorld implements GameWorld {
     for (const h of this.big.plan.hubs()) {
       const st = h.woven ? hubHas(h, id) : undefined;
       if (!st) continue;
-      const at = this.stationHub.get(`${h.id} ${id}`) ?? { id, name: st[1], x: h.musterX, y: h.musterY };
+      const at = this.stationHub.get(`${h.id} ${id}`) ?? drawnStation(h, id, st[1]) ?? { id, name: st[1], x: h.musterX, y: h.musterY };
       const d = (at.x - x) ** 2 + (at.y - y) ** 2;
       if (d < bd) ((bd = d), (best = at));
     }
@@ -354,7 +375,7 @@ export class RealmGameWorld implements GameWorld {
     const a = realmAnchor(this.big.plan, id);
     if (!a) return null;
     const rec = this.big.store.rec((a.y >> 6) * CN + (a.x >> 6));
-    return rec.sites.find((s) => s.id === id) ?? null;
+    return recSites(rec).find((s) => s.id === id) ?? null;
   }
 
   /** A realm prop's state (map2 R1.9: beacon sites and works show their state; their mechanics are the realm's). */
@@ -494,12 +515,13 @@ export class RealmGameWorld implements GameWorld {
         camps.push(k);
       }
       this.awakeCampsOf.set(id, camps);
-      for (const s of rec.sites) {
+      for (const s of recSites(rec)) {
         const st = s.kind === 'house' ? HOUSE : s.kind === 'station' && s.ref ? STATION_OF[s.ref] : undefined;
         if (!st || !s.rect || this.stationSites.has(s.id)) continue;
         this.stationSites.add(s.id);
         const [bx, by, w, h] = s.rect;
-        const site: Station = { id: st[0], name: st[1], x: s.x, y: s.y, bx, by, w, h };
+        const plot = plotOf(s);
+        const site: Station = { id: st[0], name: st[1], x: s.x, y: s.y, bx, by, w, h, ...(plot ? { plot } : {}) };
         if (s.kind === 'station') this.stationHub.set(`${s.hub} ${site.id}`, site);
         if (s.kind === 'house') this.houses.push(site);
         else if (s.hub === this.start) this.stations.splice(this.homeStations++, 0, site);
@@ -518,7 +540,7 @@ export class RealmGameWorld implements GameWorld {
       const rec = store.rec(id);
       for (const n of store.nodes(rec)) this.nodes.push(n);
       for (const k of this.awakeCampsOf.get(id) ?? []) this.awakeCampList.push(this.camps[k]);
-      for (const s of rec.sites)
+      for (const s of recSites(rec))
         if (s.kind === 'signpost') {
           signs.push(this.guide.sign(s));
           this.decor.push({ x: s.x, y: s.y, kind: 'signpost' });
@@ -527,7 +549,8 @@ export class RealmGameWorld implements GameWorld {
       const oy = rec.cy * CHUNK;
       for (let k = 0; k < CHUNK * CHUNK; k++) {
         const d = rec.td[k] >> 4;
-        if (d) this.decor.push({ x: ox + (k & (CHUNK - 1)), y: oy + ((k / CHUNK) | 0), kind: DECOR_KINDS[d] as Decor['kind'] });
+        // (what stands in a drawn town is drawn from its plan)
+        if (d && DECOR_KINDS[d] !== 'prop') this.decor.push({ x: ox + (k & (CHUNK - 1)), y: oy + ((k / CHUNK) | 0), kind: DECOR_KINDS[d] as Decor['kind'] });
       }
     }
     this.guide.signs = signs;
@@ -652,6 +675,18 @@ const NO_ROOM = new Set(['sallowmere field']);
 function hubHas(h: { id: string; stations: readonly string[] }, id: string): readonly [Station['id'], string] | undefined {
   for (const s of h.stations) if (STATION_OF[s]?.[0] === id && !NO_ROOM.has(`${h.id} ${s}`)) return STATION_OF[s];
   return undefined;
+}
+
+/** Where a hub with a drawn town keeps a station, by its plan: the tile content.ts gives it, before its chunk is met. */
+function drawnStation(h: { id: string; x: number; y: number; stations: readonly string[] }, id: string, name: string): { id: string; name: string; x: number; y: number } | null {
+  const plan = townOf(h.id)?.plan;
+  if (!plan) return null;
+  for (const s of h.stations) {
+    if (STATION_OF[s]?.[0] !== id) continue;
+    const at = plan.plots.find((p) => p.service === s)?.door ?? plan.props.find((p) => p.service === s)?.stand;
+    if (at) return { id, name, x: h.x + at[0], y: h.y + at[1] };
+  }
+  return null;
 }
 
 /** A site's anchor (R1.9's and R1.3's: the chunk it stands in) and its land, by id. */

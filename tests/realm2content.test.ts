@@ -3,7 +3,7 @@
 // the frontier lands), every node, spawner, warren, camp and site reachable from a border portal or a road, solid
 // pieces that cut no path, stable ids, every anchor placed; the pathfinder to the capital's stations, the elites and
 // the stone rings; the same content in any order and realm state; content goldens of 16 chunks.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { REALM2_MONSTERS } from '../src/data/monsters';
 import { REALM2_HUBS, REALM2_REGIONS, REALM2_SEED, type RegionId } from '../src/data/realm2';
 import { WORLD_SEED } from '../src/game/realm';
@@ -13,6 +13,7 @@ import { HERD_MAX, VERGE, contentHash, realm2Anchors, signatureFits } from '../s
 import { croftSolid, realmCroft } from '../src/game/realm/croftsite';
 import { realm2Density, soloDensity, type DensityRow } from '../src/game/realm/density';
 import { RealmPlan, realm2Plan } from '../src/game/realm/plan';
+import { insideTown, townOf } from '../src/game/realm/town';
 import { T, World } from '../src/game/world';
 
 const plan = realm2Plan(REALM2_SEED);
@@ -29,9 +30,11 @@ for (let cy = 0; cy < 32; cy++) for (let cx = 0; cx < 32; cx++) all.push(realm2C
  * signature (vNEXT): the Reedback Snapper now prowls B's fen (4,18), nothing else moved. Re-pinned for the realm's towns
  * (vNEXT): the hubs' own sites only (8,15 8,23 26,15 7,6 19,2 18,23). Re-pinned for the verges (vNEXT, clearVerges): the
  * attacking kinds' haunts within VERGE tiles of a road are gone and the rest numbered anew (13 chunks); nothing moved.
+ * Re-pinned for Brindlehollow's drawn town (docs/design/town/layout.md §5, ticket 4): 8,15 alone, its stations, homes,
+ * props and lamps come from the plan. Once more for the plan's own carts, oaks, moved lamps and beginners' nodes.
  */
 const GOLDEN: [number, number, string][] = [
-  [8, 15, '9f61dc5b'],
+  [8, 15, '30fc73e4'],
   [8, 23, 'ecee93d0'],
   [26, 15, '1dad4b0d'],
   [11, 15, '595e5a35'],
@@ -296,10 +299,12 @@ describe('realm2 chunk content (R1.3)', () => {
     const cap = plan.hub('brindlehollow')!;
     const def = REALM2_HUBS.find((h) => h.id === 'brindlehollow')!;
     const st = all.flatMap((c) => c.sites).filter((s) => s.hub === 'brindlehollow');
-    expect(st.filter((s) => s.kind !== 'house' && s.kind !== 'decor').map((s) => s.ref).sort()).toEqual([...def.services].sort());
-    expect(st.filter((o) => o.rect).length).toBeGreaterThanOrEqual(8);
-    for (const s of st) {
-      if (s.kind === 'decor') continue; // (a tree stands on its own tile)
+    // (the croft has no building in the drawn town: a prop at its gate)
+    const served = st.filter((s) => s.kind === 'station' || s.ref === 'croft');
+    expect(served.map((s) => s.ref).sort()).toEqual([...def.services].sort());
+    expect(st.filter((s) => s.kind === 'station' && s.rect).length).toBe(def.services.length - 1);
+    // (the town's other props are solid things, not places one walks to)
+    for (const s of [...served, ...st.filter((o) => o.kind === 'house')]) {
       const path = w.findPath(cap.x, cap.y, s.x, s.y, 20000);
       expect(path, `${s.id} at ${s.x},${s.y}`).not.toBeNull();
     }
@@ -334,5 +339,86 @@ describe('realm2 chunk content (R1.3)', () => {
     expect(GOLDEN.map(([cx, cy], i) => `${cx},${cy}:${fwd[i]}`)).toEqual(GOLDEN.map(([cx, cy, h]) => `${cx},${cy}:${h}`));
     // a chunk made again on its own is the same
     for (const [cx, cy] of GOLDEN.slice(0, 4)) expect(contentHash(realm2Chunk(plan, cx, cy))).toBe(contentHash(all[cy * 32 + cx]));
+  });
+});
+
+describe('the capital from its drawn plan', () => {
+  const HUB = 'brindlehollow';
+  const town = townOf(HUB)!;
+  const SEEDS = [REALM2_SEED, 2, 42, 1, 5];
+  /** The chunks within 2 of the hub's: the town and its starters lie in them. */
+  const realms = new Map(
+    SEEDS.map((seed) => {
+      const p = seed === REALM2_SEED ? plan : realm2Plan(seed);
+      const hub = p.hub(HUB)!;
+      const chunks: RealmChunk[] = [];
+      for (let cy = (hub.y >> 6) - 2; cy <= (hub.y >> 6) + 2; cy++) for (let cx = (hub.x >> 6) - 2; cx <= (hub.x >> 6) + 2; cx++) chunks.push(realm2Chunk(p, cx, cy));
+      return [seed, { hub, chunks }] as const;
+    }),
+  );
+
+  it('houses every door no service took, each once, under its plot', () => {
+    const { chunks } = realms.get(REALM2_SEED)!;
+    const sites = chunks.flatMap((c) => c.sites).filter((s) => s.hub === HUB);
+    expect(new Set(sites.map((s) => s.id)).size).toBe(sites.length);
+    const houses = sites.filter((s) => s.kind === 'house');
+    expect(houses.length).toBe(29);
+    expect(houses.map((s) => s.plot).sort()).toEqual(town.plan.plots.filter((p) => p.door && !p.service).map((p) => p.id).sort());
+    expect(sites.filter((s) => s.kind === 'decor' && s.ref === 'lamp').length).toBe(town.plan.lamps.length);
+    expect(sites.filter((s) => s.kind === 'decor' && s.ref === 'tree').length).toBe(town.plan.props.filter((p) => p.kind === 'tree').length);
+    expect(sites.filter((s) => s.pieces)).toEqual([]);
+  });
+
+  it('keeps nodes, dens, camps, haunts and signposts out of the town and 3 tiles round it', () => {
+    for (const seed of [REALM2_SEED, 42, 1]) {
+      const { hub, chunks } = realms.get(seed)!;
+      for (const c of chunks)
+        for (const q of [...c.nodes, ...c.warrens, ...c.camps, ...c.spawners, ...c.sites.filter((s) => !s.hub)])
+          expect(insideTown(town, q.x - hub.x, q.y - hub.y, 3), `seed ${seed}: ${q.x - hub.x},${q.y - hub.y}`).toBe(false);
+    }
+  });
+
+  it('stands its starters outside the gates, full: all on the live seed, 45 or more on others', () => {
+    for (const seed of SEEDS) {
+      const { hub, chunks } = realms.get(seed)!;
+      const stood = town.plan.starters.filter((q) =>
+        chunks.some((c) =>
+          c.nodes.some((n) => {
+            if (n.x !== hub.x + q.at[0] || n.y !== hub.y + q.at[1] || n.def.id !== q.node) return false;
+            expect(n.charges).toBe(n.def.charges[1]);
+            // (a tree, a vein and a crag stand in the way; a shoal lies in water, the others on land)
+            const k = (n.y - c.cy * CHUNK) * CHUNK + n.x - c.cx * CHUNK;
+            const water = n.def.skill === 'fishing';
+            expect(c.solid[k], `${n.def.id} at ${q.at}`).toBe(water || n.def.skill === 'herbalism' ? 0 : 1);
+            expect(c.tiles[k] === T.WATER, `${n.def.id} at ${q.at}`).toBe(water);
+            return true;
+          }),
+        ),
+      );
+      if (seed === REALM2_SEED) expect(stood.length).toBe(town.plan.starters.length);
+      else expect(stood.length, `seed ${seed}`).toBeGreaterThanOrEqual(45);
+    }
+  });
+
+  it('leaves a chunk without a site or starter of the town its sites, nodes and ids', async () => {
+    // the same modules, loaded again in a world where no town was ever drawn (as tests/townroads.test.ts does)
+    vi.resetModules();
+    vi.doMock('../src/data/towns', () => ({ TOWN_PLANS: {} }));
+    const old = { ...(await import('../src/game/realm/plan')), ...(await import('../src/game/realm/chunk')) };
+    vi.doUnmock('../src/data/towns');
+    const was = old.realm2Plan(REALM2_SEED);
+    const { hub, chunks } = realms.get(REALM2_SEED)!;
+    const kept = (c: RealmChunk) => ({ sites: c.sites, nodes: c.nodes });
+    let n = 0;
+    for (const c of chunks) {
+      const starter = town.plan.starters.some((q) => (hub.x + q.at[0]) >> 6 === c.cx && (hub.y + q.at[1]) >> 6 === c.cy);
+      if (starter || c.sites.some((s) => s.hub === HUB)) continue;
+      const before = old.realm2Chunk(was, c.cx, c.cy) as RealmChunk;
+      // (where the plan lays its ground, the chunk rolls its nodes anew on it)
+      if (c.tiles.some((t, k) => t !== before.tiles[k])) continue;
+      n++;
+      expect(kept(c), `chunk ${c.cx},${c.cy}`).toEqual(kept(before));
+    }
+    expect(n).toBeGreaterThan(18);
   });
 });

@@ -1,8 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { LabelSpace, labelOpacity } from '../src/render/labelspace';
+import { HOLD_EDGE, LabelSpace, holdName, labelOpacity } from '../src/render/labelspace';
 import { RNG } from '../src/core/rng';
 
 describe('screen label placement', () => {
+  it("holds a service's name on the screen while its door is in view", () => {
+    const out = { dx: 0, dy: 0, edge: 0 };
+    const hold = (l: number, t: number, doorX: number, doorY: number, roof = true) => (holdName(l, t, l + 80, t + 20, doorX, doorY, roof, 1280, 720, out), { ...out });
+    expect(hold(600, 200, 640, 400)).toEqual({ dx: 0, dy: 0, edge: 1 }); // all in view: untouched
+    expect(hold(600, -150, 640, 200)).toEqual({ dx: 0, dy: 150 + HOLD_EDGE, edge: 1 }); // the roof is past the top
+    expect(hold(-50, 200, 40, 400)).toEqual({ dx: 50 + HOLD_EDGE, dy: 0, edge: 1 }); // cut by a side
+    expect(hold(1240, 200, 1250, 400).dx).toBe(1280 - HOLD_EDGE - 1320);
+    expect(hold(600, -150, 640, 30).edge).toBe(0); // the door is up there too
+    expect(hold(600, -150, 640, 730).edge).toBe(0); // or out of view
+    expect(hold(600, -30, 640, 60, false)).toEqual({ dx: 0, dy: 0, edge: 0 }); // a board's name leaves with the board
+    // no step as the door comes in, from the top or from a side
+    for (const at of [(k: number) => hold(600, k - 260, 640, k), (k: number) => hold(k - 90, 200, k, 400)]) {
+      let last = 0;
+      for (let k = 0; k < 320; k++) {
+        const { edge } = at(k);
+        expect(Math.abs(edge - last)).toBeLessThan(0.11);
+        last = edge;
+      }
+      expect(last).toBe(1);
+    }
+  });
+
   it('keeps the linear scan result for fractional boxes, multiple heights and hover priorities', () => {
     const rng = new RNG(91);
     const space = new LabelSpace();

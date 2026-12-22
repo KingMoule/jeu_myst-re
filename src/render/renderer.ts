@@ -13,8 +13,9 @@ import { activityText } from '../game/profile';
 import { MAP_H, MAP_W, T, TOWN_R, TOWN_X, TOWN_Y, soloMap, type HiddenSite, type LandmarkSite, type PlaceSite, type Station } from '../game/world';
 import { isFullMoon, isFullMoonNight, moonLine, ringAt, ruinKey, ruinSearched, untilNextDay } from '../game/ruins';
 import { boulderSprite, cragSprite, fromMatrix, herbSprite, humanSprite, lootSprite, monsterSprite, rockSprite, shade, smallSprite, spritePixels, treeSprite } from './sprites';
-import { crowdRoom, crowdTagged, plainBody } from './crowdlod';
-import { LabelSpace, labelOpacity } from './labelspace';
+import { CROWD_CAP, PARTY_PRIO, crowdCap, crowdTagged, lineRest, plainBody, secondLine, takeLine, takePlace } from './crowdlod';
+import { townUnder } from '../game/townpick';
+import { LabelSpace, holdName, labelOpacity } from './labelspace';
 import { barFade, crowdDim, easeSee, hidesFeet, labelFade, zoomOut } from './seethrough';
 import { ELITE_COLOR, ELITE_MOD } from '../data/elites';
 import { drawWorldBossGround } from './worldboss';
@@ -45,7 +46,11 @@ import { contactShade, HOVERING, hoverLift, hoverShade, shadeDisc, skyShade, TRE
 import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
-import { lampMoth, paintCrossing, paintShop, shopLight, townMark } from './towncraft';
+import { townGround } from './townground';
+import { paintTownGround } from './townsurface';
+import { CUTS, lampMoth, paintCrossing, paintMark, paintShop, shopLight, townMark } from './towncraft';
+import { FlatTowns, type TownPicture } from './kit2d';
+import type { PlannedTown } from '../game/worldlike';
 import { BASE } from '../data/items';
 import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
 
@@ -127,6 +132,8 @@ const SWAY_BUSH: VoxelOpts = { sway: 0.1 };
 const SWAY_REED: VoxelOpts = { sway: 0.2 };
 /** A boss falls at this fraction of the normal speed, with a burst of sparks in its colour. */
 const BOSS_FALL_SLOW = 0.55;
+/** How strong a light's halo is at its middle, for a strength of 1. */
+const GLOW_PEAK = 0.42;
 const BOSS_BURST = { n: 40, speed: 2.2, up: 3, life: 1.4, size: 0.08, grav: 1, glow: 1.8 };
 
 /** A fallen body's pose `since` seconds after death: how far it has tipped back (radians), sink (tiles), opacity. */
@@ -220,9 +227,9 @@ const OMEN_MOTES = 3;
 const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), new Color('#9a5aff')], boss: [new Color('#ff7846'), new Color('#ffc070'), new Color('#ff4a2a')] };
 /** The stockade's trunks: round-ish logs, a quarter tile thick. */
 const STAKE_VOX: VoxelOpts = { maxHalf: 2 };
-import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseSmokes, houseStyle, houseWindows, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
+import { FACADE_PAD_BOTTOM, FACADE_PAD_TOP, FACADE_PAD_X, groundUnder, houseSmokes, houseStyle, houseWindows, serviceLabel, stationLabelAnchor, stationLabelPx, wallTop } from './three/buildings3d';
 import { delveAllies, type DelveAlly } from '../game/delveallies';
-import { avoidRects, edgePoint, findTarget, type GoalTarget, type Rect } from '../game/goalmarker';
+import { avoidRects, covered, edgePoint, findTarget, pageGoals, throughGate, type GoalTarget, type Rect } from '../game/goalmarker';
 import { markerSpec, shownTitle } from '../game/quests';
 import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
@@ -268,6 +275,9 @@ const ATLAS = 1024;
  * the player, their party, their target, hovered units, bosses, elites, camp leaders and whoever fights the player.
  */
 interface Label {
+  /** A level line placed after every name (flushLabels): did its name take a place, and at what opacity. */
+  free?: boolean;
+  shown?: number;
   sx: number;
   sy: number;
   text: string;
@@ -296,6 +306,24 @@ interface AtlasText {
   tw: number;
   sw: number;
 }
+/** A drawn town's service name (or its fingerpost's) laid out for this frame, and its size and lines at a zoom. */
+interface TownSign {
+  sx: number;
+  sy: number;
+  edge: number;
+  half: number;
+  wide: number;
+  badge: HTMLCanvasElement | null;
+  text: SignText;
+}
+interface SignText {
+  zoom: number;
+  px: number;
+  font: string;
+  lines: string[];
+}
+/** The top of a drawn town's fingerpost (tiles up: three/kit/props/square.ts). */
+const POST_TOP = 1.96;
 /** The map under `k` in `m`, made on first use (keys of the atlas caches, one level per argument). */
 function level<V>(m: Map<string, Map<string, V>>, k: string): Map<string, V> {
   let n = m.get(k);
@@ -339,6 +367,9 @@ const ARROW_VOX: VoxelOpts = { maxHalf: 1, ao: false };
 const CHUNK = 16; // tiles per chunk
 /** A chunked realm's 2D terrain canvases kept (most recent, never fewer than the view holds and a margin). */
 const CHUNK_CAP = 160;
+/** Classic 2D: how far off the view (tiles) a planned town's pictures start to be drawn up, and milliseconds a frame for it. */
+const TOWN_AHEAD = 70;
+const TOWN_RAISE = 3;
 /** A chunked realm: milliseconds of 2D terrain canvases built a frame (at least one); the rest stand in meanwhile. */
 const BUILD_BUDGET = 4;
 /** A chunked realm's minimap window, in tiles. */
@@ -605,6 +636,18 @@ function hatch(n: number, color: string): HTMLCanvasElement {
 
 /** Seconds a minimap ping lasts. */
 export const PING_SECS = 4;
+
+/** A picture of the classic view's town on a canvas of its own. */
+function pictureCanvas(rgba: Uint8ClampedArray, w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!, img = ctx.createImageData(w, h);
+  img.data.set(rgba);
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+
 export class Renderer implements Host3D {
   ctx: CanvasRenderingContext2D;
   zoom = 2.5;
@@ -649,11 +692,24 @@ export class Renderer implements Host3D {
   private placed = new LabelSpace();
   private seenKeys = new Set<string>();
   private labelAlpha = new Map<string, number>();
+  /** The player stands in a drawn town: its rules for names hold this frame (docs/design/town/ui.md §3). */
+  private inTown = false;
+  /** Adventurers' level lines waiting until every name has its place (flushLabels), and their eased opacity. */
+  private lines: Label[] = [];
+  private lineAlpha = new Map<string, number>();
+  private lineUntil = new Map<string, number>();
+  /** This frame's service names of drawn towns (the first `signN`; reused), and each one's lines, made on a zoom step. */
+  private signs: TownSign[] = [];
+  private signN = 0;
+  private readonly held = { dx: 0, dy: 0, edge: 0 };
+  private signText = new WeakMap<object, SignText>();
   /** How zoomed out the view is for the far-label fade (seethrough zoomOut), eased so a wheel step never pops a label. */
   private farZo = 0;
   /** Feet that trees and walls must not hide this frame (x, y of the soles): the player's, then their target's. */
   private feet = [0, 0, 0, 0];
   private feetN = 0;
+  /** Classic 2D: the planned towns' pictures (kit2d.ts). */
+  private flats = new FlatTowns(pictureCanvas);
   /** Trees and walls being seen through (by tile), with their eased opacity; absent: opaque. */
   private seeA = new Map<number, number>();
   private lowHp = 0;
@@ -737,6 +793,7 @@ export class Renderer implements Host3D {
   private hlSil = new WeakMap<HTMLCanvasElement, Partial<Record<HoverKind, HTMLCanvasElement>>>();
   /** The CSS cursor last set on the canvas (changed only when it differs). */
   private cursor = '';
+  private readonly glowSprites = new Map<string, HTMLCanvasElement>();
   /** Light glows, drawn after the world (and after the classic-2D night tint, so lamps shine through it). */
   private glows: { x: number; y: number; r: number; rgb: string; k: number; moth?: number }[] = [];
   private readonly reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)');
@@ -969,13 +1026,18 @@ export class Renderer implements Host3D {
     const W = CHUNK * TS;
     const img = ctx.createImageData(W, W);
     const d = img.data;
-    const tileAt = (x: number, y: number) => w.tile(x, y);
+    // what a town's plan lays beyond its gates: the road's own earth goes on under its paving and shows where it ends,
+    // grass under a track that is lost in it
+    const towns = (w.towns ?? []).filter(({ plan: { origin: [ox, oy], rows }, x, y }) => cx * CHUNK + CHUNK >= x + ox && cy * CHUNK + CHUNK >= y + oy && cx * CHUNK <= x + ox + rows[0].length && cy * CHUNK <= y + oy + rows.length);
+    const paved = (x: number, y: number) => towns.some((t) => { const c = t.plan.rows[y - t.y - t.plan.origin[1]]?.[x - t.x - t.plan.origin[0]]; return !!c && t.plan.legend[c] !== 'own'; });
+    const tileAt = (x: number, y: number) => { const t = w.tile(x, y); return t === T.FLOOR && paved(x, y) ? T.ROAD : t === T.ROAD && paved(x, y) && towns.every((p) => !townGround(p.plan, [p.x, p.y]).tile(x, y)) ? T.GRASS : t; };
+    const land = towns.length ? { tile: tileAt } : w;
     const wet = 1 - DAMP_TINT.a;
     for (let ty = 0; ty < CHUNK; ty++)
       for (let tx = 0; tx < CHUNK; tx++) {
         const x = cx * CHUNK + tx;
         const y = cy * CHUNK + ty;
-        const t = w.tile(x, y);
+        const t = land.tile(x, y);
         // under the 3D water sheet: the lakebed, sand that darkens toward the waterline (as the shore's own sand does)
         const bed = ground3d && (t === T.WATER || t === T.DEEP);
         const k = bed ? T.SAND : t;
@@ -983,7 +1045,7 @@ export class Renderer implements Host3D {
         const r0 = (n >> 16) & 255;
         const g0 = (n >> 8) & 255;
         const b0 = n & 255;
-        const around = fillAround(w, x, y, this.around);
+        const around = fillAround(land, x, y, this.around);
         if (ground3d && SOFT.has(k)) bedAround(around);
         const rag = raggedTile(k, around);
         const edged = !bed && (t === T.LAVA || t === T.FLOOR);
@@ -1022,6 +1084,8 @@ export class Renderer implements Host3D {
               }
           }
       }
+    // a planned town's streets, squares and yards over the land's own ground
+    for (const t of towns) paintTownGround(d, W, cx * CHUNK, cy * CHUNK, townGround(t.plan, [t.x, t.y]), TS);
     ctx.putImageData(img, 0, 0);
     // what lies over a tile (each within its own tile, so after all the pixels is the same as tile by tile)
     for (let ty = 0; ty < CHUNK; ty++)
@@ -1116,6 +1180,8 @@ export class Renderer implements Host3D {
   }
 
   drawBuilding(ctx: CanvasRenderingContext2D, st: Station, ox: number, oy: number) {
+    // in a planned town it stands among the town's own pictures (townDrawables)
+    if (st.plot && this.g.world.towns) return;
     const W = st.w * TS;
     const H = st.h * TS;
     if (st.id === 'field') return drawFieldSoil(ctx, st, ox, oy, TS);
@@ -1316,7 +1382,8 @@ export class Renderer implements Host3D {
   private guildBanners() {
     const g = this.g;
     const st = g.world.stations.find((s) => s.id === 'guildhall');
-    if (!st) return;
+    // (a planned town's hall wears the kit's own banners)
+    if (!st || st.plot) return;
     const top = [...g.sim.guilds.list].sort((a, b) => b.renown - a.renown).slice(0, 4);
     if (!top.length) return;
     const wt = this.three ? wallTop(st) : null;
@@ -2112,6 +2179,7 @@ export class Renderer implements Host3D {
       }
     }
     for (const d of delveProps(g, this.t, this.propHost, inView)) list.push(d);
+    if (!three) this.townDrawables(list, wx0, wy0, wx1, wy1);
     this.fallen(list, inView);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
     list.sort((a, b) => a.y - b.y);
@@ -2122,6 +2190,7 @@ export class Renderer implements Host3D {
     this.labels.length = 0;
     this.badgeRoom.length = 0;
     this.labelStats.queued = this.labelStats.tests = this.labelStats.drawn = this.labelStats.plain = 0;
+    this.inTown = !g.delve && !!g.world.towns && !!townUnder(g.world.towns, g.p.x, g.p.y);
     this.footing();
     for (const d of list) d.f();
     if (!three && day && day.night > 0.01) {
@@ -2134,6 +2203,7 @@ export class Renderer implements Host3D {
       this.snow2d(dt, se, !!g.delve, wind, day?.night ?? 0, cw, ch);
     }
     this.flushGlows();
+    this.townNames(cw, ch);
     this.flushLabels(dt);
     delveLabels(g, ctx, (x, y, h) => this.worldToScreen(x, y, h), s, inView);
     if (g.delve) drawDelveDark(g, ctx, (x, y) => this.worldToScreen(x, y), s, this.t, cw, ch);
@@ -2197,28 +2267,39 @@ export class Renderer implements Host3D {
       this.outlinedText(f.small ? `${px}px sans-serif` : `bold ${px}px sans-serif`, px, f.color, f.text, sx, sy, 'rgba(0,0,0,0.85)');
     }
     ctx.globalAlpha = 1;
-    if (gm) this.goalPointer(gm, cw, ch);
+    // (in a drawn town the pointer goes over the service names, below)
+    if (gm && !this.inTown) this.goalPointer(gm, cw, ch);
     if (g.chunked) this.realmMarks(cw, ch);
     this.guildBanners();
     // station labels
     const stPx = Math.round(10 + this.zoom * 2);
     const stFont = `bold ${stPx}px Georgia, serif`;
     for (const st of g.world.stations) {
+      // (a drawn town's services were laid out before the people's names: townNames)
+      if (g.world.towns && townUnder(g.world.towns, st.x, st.y)) continue;
       const a = three ? stationLabelAnchor(st, this.labelAt) : null;
+      const top = a && st.plot ? this.three!.plotTop(st) : undefined;
+      if (a && top) (a.y = st.by + st.h / 2), (a.h = top + 0.1);
       const [sx, sy] = a ? this.worldToScreen(a.x, a.y, a.h) : this.worldToScreen(st.bx + st.w / 2, st.by - 0.3);
       if (sx < -100 || sx > cw + 100 || sy < -50 || sy > ch + 50) continue;
       // 3D, zoomed out: a name wider than its station (or a small roof) shrinks to fit, or hides
       const px = three ? stationLabelPx(stPx, this.textW(ctx, stFont, st.name), st.w, this.zoom) : stPx;
       if (!px) continue;
       const font = px === stPx ? stFont : this.stationFont(px);
-      const half = this.textW(ctx, font, st.name) / 2 + 2;
+      // a planned town's roofs come from the kit, so the trade's brass plate stands beside the name instead of on them
+      const badge = st.plot && Object.hasOwn(CUTS, st.id) ? this.plate(st.id) : null;
+      const wide = badge ? badge.width * Math.max(1, Math.ceil(this.zoom - 0.1)) : 0;
+      const half = (this.textW(ctx, font, st.name) + (wide && wide + 5)) / 2 + 2;
       const edge = labelOpacity(sx - half, sy - px, sx + half, sy + px * 0.35, cw, ch);
       if (!edge) continue;
       const alpha = ctx.globalAlpha;
       ctx.globalAlpha = alpha * edge;
-      this.outlinedText(font, px, '#ffe6a8', st.name, sx, sy, 'rgba(0,0,0,0.8)');
+      this.outlinedText(font, px, '#ffe6a8', st.name, sx + (wide && (wide + 5) / 2), sy, 'rgba(0,0,0,0.8)');
+      if (badge) (ctx.imageSmoothingEnabled = false), ctx.drawImage(badge, Math.round(sx - half + 2), Math.round(sy - px * 0.34 - wide / 2), wide, wide);
       ctx.globalAlpha = alpha;
     }
+    this.drawTownNames();
+    if (gm && this.inTown) this.goalPointer(gm, cw, ch);
     ctx.restore();
 
     // hover badge for trapping warrens (the cursor is set by hoverPick, only when it changes)
@@ -2251,6 +2332,8 @@ export class Renderer implements Host3D {
       const line = nd && nd === this.hot ? loreBadge(g, nd.def) : null;
       if (line) this.badge(line, nd!.x + 0.5, nd!.y + 1.3, '#e0d4a8');
     }
+    // a drawn town's door or fingerpost under the cursor: what a click would open (townpick.ts)
+    if (this.hover && this.pick.label) this.badge(this.pick.label, this.pick.lx, this.pick.ly, '#cfe0ff');
     // a hovered adventurer: what they are up to, under their feet (their name is already above them)
     if (this.pick.kind === 'ally' && this.hot) {
       const a = this.hot as AgentState;
@@ -2460,13 +2543,69 @@ export class Renderer implements Host3D {
     ctx.fill();
   }
 
+  /** Classic 2D: a planned town's buildings, yards, gates and wall, each sorted at the y of its base. */
+  private townDrawables(list: { y: number; f: () => void }[], wx0: number, wy0: number, wx1: number, wy1: number) {
+    this.g.world.towns?.forEach((t, i) => {
+      const [ox, oy] = t.plan.origin;
+      if (t.x + ox > wx1 + TOWN_AHEAD || t.y + oy > wy1 + TOWN_AHEAD || t.x + ox + t.plan.rows[0].length < wx0 - TOWN_AHEAD || t.y + oy + t.plan.rows.length < wy0 - TOWN_AHEAD) return;
+      this.flats.step(t.plan, wx0 - 1 - t.x, wy0 - 1 - t.y, wx1 + 1 - t.x, wy1 + 1 - t.y, TOWN_RAISE);
+      this.townPictures(t, wx0, wy0, wx1, wy1, (p) => {
+        // (a negative key: the trees' and walls' own are their tiles')
+        const key = -1 - (i * 1e7 + p.key);
+        list.push({ y: t.y + p.base, f: () => this.drawTownPicture(key, t, p) });
+      });
+    });
+  }
+
+  /** The pictures of a town, so far as it is drawn up, that reach into the view. */
+  private townPictures(t: PlannedTown, wx0: number, wy0: number, wx1: number, wy1: number, f: (p: TownPicture<HTMLCanvasElement>) => void) {
+    for (const p of this.flats.of(t.plan)) {
+      const x = t.x + p.x, y = t.y + p.y;
+      if (x < wx1 + 1 && x + p.w / TS > wx0 - 1 && y < wy1 + 1 && y + p.h / TS > wy0 - 1) f(p);
+    }
+  }
+
+  /** One picture of a town: see-through, as trees are, while it hides the feet of the player or their target. */
+  private drawTownPicture(key: number, t: PlannedTown, p: TownPicture<HTMLCanvasElement>) {
+    const x = t.x + p.x, y = t.y + p.y, back = t.y + p.base;
+    let hid = false;
+    for (let i = 0; i < this.feetN && !hid; i++) hid = hidesFeet(p.data, p.w, p.h, x + p.w / TS / 2, y + p.h / TS, 1, back, this.feet[i * 2], this.feet[i * 2 + 1]);
+    const cur = this.seeA.get(key);
+    let a = 1;
+    if (hid || cur !== undefined) {
+      a = easeSee(cur ?? 1, hid, this.frameDt);
+      if (a >= 1) this.seeA.delete(key);
+      else this.seeA.set(key, a);
+    }
+    const [sx, sy] = this.worldToScreen(x, y), k = this.scale / TS;
+    if (a < 1) this.ctx.globalAlpha = a;
+    this.ctx.drawImage(p.pic, sx, sy, p.w * k, p.h * k);
+    if (a < 1) this.ctx.globalAlpha = 1;
+  }
+
   /** Classic 2D: after dusk the house windows shine through the night tint (the 3D view lights its own panes). */
   private litWindows(k: number, wx0: number, wy0: number, wx1: number, wy1: number) {
     if (k <= 0.01) return;
     const ctx = this.ctx;
     const p = this.scale / TS;
     const w = this.g.world;
+    w.towns?.forEach((t, i) => this.townPictures(t, wx0, wy0, wx1, wy1, (pic) => {
+      if (!pic.glass && !pic.glows.length) return;
+      const light = shopLight(t.x + pic.at[0], t.y + pic.at[1], k, this.t) * (this.seeA.get(-1 - (i * 1e7 + pic.key)) ?? 1);
+      if (light < 0.01) return;
+      const lit = this.flats.lit(pic);
+      if (lit) {
+        const [sx, sy] = this.worldToScreen(t.x + pic.x, t.y + pic.y);
+        ctx.globalAlpha = light;
+        ctx.drawImage(lit, sx, sy, pic.w * p, pic.h * p);
+      }
+      for (const l of pic.glows) {
+        const [x, y] = this.worldToScreen(t.x + l.x, t.y + l.y);
+        this.glows.push({ x, y, r: this.scale * (l.pool ? 0.92 : 0.55), rgb: l.pool ? '255,151,60' : '255,170,80', k: (l.pool ? 1 : 0.9) * light });
+      }
+    }));
     for (const st of w.houses?.length ? [...w.houses, ...w.stations] : w.stations) {
+      if (st.plot && w.towns) continue;
       if (st.bx + st.w < wx0 - 1 || st.bx > wx1 + 1 || st.by + st.h < wy0 - 1 || st.by > wy1 + 1) continue;
       const light = shopLight(st.bx, st.by, k, this.t);
       if (light < 0.01) continue;
@@ -2501,19 +2640,37 @@ export class Renderer implements Host3D {
   }
 
   private flushGlows() {
+    if (!this.glows.length) return;
     const ctx = this.ctx;
+    const smooth = ctx.imageSmoothingEnabled;
     ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingEnabled = true;
     for (const o of this.glows) {
-      const gl = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r);
-      gl.addColorStop(0, `rgba(${o.rgb},${(0.42 * o.k).toFixed(3)})`);
-      gl.addColorStop(0.18, `rgba(${o.rgb},${(0.16 * o.k).toFixed(3)})`);
-      gl.addColorStop(1, `rgba(${o.rgb},0)`);
-      ctx.fillStyle = gl;
-      ctx.fillRect(o.x - o.r, o.y - o.r, o.r * 2, o.r * 2);
+      ctx.globalAlpha = Math.max(0, Math.min(1, GLOW_PEAK * o.k));
+      ctx.drawImage(this.glowSprite(o.rgb), o.x - o.r, o.y - o.r, o.r * 2, o.r * 2);
+      ctx.globalAlpha = 1;
       if (o.moth !== undefined && !(this.reducedMotion && this.reducedMotion.matches))
         lampMoth(ctx, o.x, o.y, this.scale, o.moth, this.t, this.night);
     }
+    ctx.imageSmoothingEnabled = smooth;
     ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** A light's halo at full strength, one picture a colour (a town at night draws some fifty a frame). */
+  private glowSprite(rgb: string): HTMLCanvasElement {
+    let c = this.glowSprites.get(rgb);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d')!;
+    const gl = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gl.addColorStop(0, `rgb(${rgb})`);
+    gl.addColorStop(0.18, `rgba(${rgb},${0.16 / GLOW_PEAK})`);
+    gl.addColorStop(1, `rgba(${rgb},0)`);
+    x.fillStyle = gl;
+    x.fillRect(0, 0, 128, 128);
+    this.glowSprites.set(rgb, c);
+    return c;
   }
 
   /** A small label on a dark plate, centred on a world position. */
@@ -2538,6 +2695,79 @@ export class Renderer implements Host3D {
     ctx.fillStyle = color;
     ctx.fillText(text, Math.round(sx), Math.round(sy));
     ctx.restore();
+  }
+
+  /**
+   * The names of drawn towns' services and fingerposts (docs/design/town/ui.md §3): laid out before the people's names
+   * and booked in badgeRoom, so those step aside; painted with the other stations' names (drawTownNames).
+   */
+  private townNames(cw: number, ch: number) {
+    this.signN = 0;
+    const towns = this.g.world.towns;
+    if (!towns) return;
+    for (const st of this.g.world.stations) {
+      if (!townUnder(towns, st.x, st.y)) continue;
+      const a = this.three ? stationLabelAnchor(st, this.labelAt) : null;
+      const top = a && st.plot ? this.three!.plotTop(st) : undefined;
+      if (a && top) (a.y = st.by + st.h / 2), (a.h = top + 0.1);
+      const [sx, sy] = a ? this.worldToScreen(a.x, a.y, a.h) : this.worldToScreen(st.bx + st.w / 2, st.by - 0.3);
+      const [dx, dy] = this.worldToScreen(st.x + 0.5, st.y + 0.5);
+      this.townName(st, st.name, st.w, sx, sy, dx, dy, !!st.plot, st.plot && Object.hasOwn(CUTS, st.id) ? this.plate(st.id) : null, cw, ch);
+    }
+    for (const t of towns)
+      for (const p of t.plan.props) {
+        if (p.kind !== 'fingerpost') continue;
+        const [sx, sy] = this.worldToScreen(t.x + p.rect[0] + 0.5, t.y + p.rect[1] + 0.55, POST_TOP + 0.1);
+        const [dx, dy] = this.worldToScreen(t.x + p.rect[0] + 0.5, t.y + p.rect[1] + 0.9);
+        this.townName(p, 'Fingerpost', 1, sx, sy, dx, dy, false, null, cw, ch);
+      }
+  }
+
+  private townName(key: object, name: string, tilesW: number, sx: number, sy: number, doorX: number, doorY: number, roof: boolean, badge: HTMLCanvasElement | null, cw: number, ch: number) {
+    if ((sx < -100 || sx > cw + 100 || sy < -50 || sy > ch + 50) && (doorX < 0 || doorX > cw || doorY < 0 || doorY > ch)) return;
+    const ctx = this.ctx;
+    let text = this.signText.get(key);
+    if (!text || text.zoom !== this.zoom) {
+      const { px, lines } = serviceLabel(name, (size) => this.textW(ctx, this.stationFont(size), name), tilesW, this.zoom);
+      this.signText.set(key, (text = { zoom: this.zoom, px, font: this.stationFont(px), lines }));
+    }
+    const { px, font, lines } = text;
+    const wide = badge ? badge.width * Math.max(1, Math.ceil(this.zoom - 0.1)) : 0;
+    let w = 0;
+    for (let i = 0; i < lines.length; i++) w = Math.max(w, this.textW(ctx, font, lines[i]));
+    const half = (w + (wide && wide + 5)) / 2 + 2;
+    const up = px + (lines.length - 1) * (px + 1);
+    const held = this.held;
+    holdName(sx - half, sy - up, sx + half, sy + px * 0.35, doorX, doorY, roof, cw, ch, held);
+    const edge = held.edge;
+    if (!edge) return;
+    sx += held.dx;
+    sy += held.dy;
+    const y0 = sy - up;
+    this.badgeRoom.push(sx - half, y0, sx + half, sy + px * 0.35);
+    const s = (this.signs[this.signN++] ??= { sx, sy, edge, half, wide, badge, text });
+    s.sx = sx;
+    s.sy = sy;
+    s.edge = edge;
+    s.half = half;
+    s.wide = wide;
+    s.badge = badge;
+    s.text = text;
+  }
+
+  private drawTownNames() {
+    const ctx = this.ctx;
+    for (let i = 0; i < this.signN; i++) {
+      const { sx, sy, edge, half, wide, badge, text } = this.signs[i];
+      const { px, font, lines } = text;
+      const alpha = ctx.globalAlpha;
+      ctx.globalAlpha = alpha * edge;
+      // the last line stands where the name would, the others over it; the trade's plate beside them all
+      const up = (lines.length - 1) * (px + 1);
+      for (let j = 0; j < lines.length; j++) this.outlinedText(font, px, '#ffe6a8', lines[j], sx + (wide && (wide + 5) / 2), sy - up + j * (px + 1), 'rgba(0,0,0,0.8)');
+      if (badge) (ctx.imageSmoothingEnabled = false), ctx.drawImage(badge, Math.round(sx - half + 2), Math.round(sy - up / 2 - px * 0.34 - wide / 2), wide, wide);
+      ctx.globalAlpha = alpha;
+    }
   }
 
   /** `tint` (3D only) multiplies the model's colours: above 1 it glows (hit flash). `lift`: off the ground (tiles). */
@@ -2572,7 +2802,7 @@ export class Renderer implements Host3D {
   /** What a click would hit right now (mirrors Game.clickWorld via pickHover); also sets the canvas cursor. */
   private hoverPick() {
     const h = this.hover;
-    const p = h ? pickHover(this.g, h.wx, h.wy, this.pick) : ((this.pick.kind = null), (this.pick.obj = null), this.pick);
+    const p = h ? pickHover(this.g, h.wx, h.wy, this.pick, !!this.three) : ((this.pick.kind = null), (this.pick.obj = null), this.pick);
     this.hot = p.obj;
     if (p.kind) this.hlKind = p.kind;
     const cur = p.kind ? HOVER_CURSOR[p.kind] : '';
@@ -2727,6 +2957,25 @@ export class Renderer implements Host3D {
     this.drawSprite(spr, cx, by, scale, this.seeThrough(y * 65536 + x, spr, cx, by, scale, by - 0.05), undefined, vox);
   }
 
+  private plates = new Map<string, HTMLCanvasElement>();
+  /** The brass plate of a trade (towncraft.ts CUTS), painted once. */
+  private plate(id: string): HTMLCanvasElement {
+    let c = this.plates.get(id);
+    if (!c) {
+      this.plates.set(id, (c = document.createElement('canvas')));
+      c.width = c.height = 11;
+      const q = c.getContext('2d')!;
+      paintMark(CUTS[id], (x, y, w, h, color) => ((q.fillStyle = color), q.fillRect(x, y, w, h)));
+    }
+    return c;
+  }
+
+  /** A planned town's one lamp of another colour: the last of its plan's (docs/design/town/voice.md, a mystery). It burns day and night, as all do. */
+  private oddLamp(x: number, y: number): boolean {
+    for (const t of this.g.world.towns ?? []) { const l = t.plan.lamps[t.plan.lamps.length - 1]; if (l && t.x + l[0] === x && t.y + l[1] === y) return true; }
+    return false;
+  }
+
   private drawDecor(kind: string, x: number, y: number, v = 0) {
     const cx = x + 0.5;
     const by = y + 1;
@@ -2757,12 +3006,13 @@ export class Renderer implements Host3D {
         const flame = biome?.def.torch ?? '255,150,60';
         const h = biome ? BRAZIER_LIGHT_H : LAMP_LIGHT_H;
         if (biome) this.drawSprite(brazierSprite(Math.floor(this.t * 6 + x * 3) & 1, flame), cx, by, 1, 1, undefined, THIN);
-        else this.drawSprite(lampSprite(), cx, by, 1, 1, undefined, THIN);
-        if (this.three) this.three.lamp(cx, by - 0.1, h, biome ? `rgb(${flame})` : '#ffc27a', 1, !!biome);
+        const odd = !biome && this.oddLamp(x, y);
+        if (!biome) this.drawSprite(lampSprite(odd), cx, by, 1, 1, undefined, THIN);
+        if (this.three) this.three.lamp(cx, by - 0.1, h, biome ? `rgb(${flame})` : odd ? '#c4e85a' : '#ffc27a', 1, !!biome);
         // the glow around the light (an effect: a 2D overlay at the lantern's height), brighter after dusk
         const [sx, sy] = this.worldToScreen(cx, by - 0.05, h);
         const r = this.scale * (biome ? 1.1 : 1.5 + 0.4 * this.night) * (1 + Math.sin(this.t * 3 + x) * 0.04);
-        this.glows.push({ x: sx, y: sy, r, rgb: biome ? flame : '255,210,120', k: biome ? 1 : 0.8 + 0.45 * this.night,
+        this.glows.push({ x: sx, y: sy, r, rgb: biome ? flame : odd ? '170,225,80' : '255,210,120', k: biome ? 1 : 0.8 + 0.45 * this.night,
           moth: !biome && this.night > 0.45 ? (x * 17 + y * 7) % 29 : undefined });
         return;
       }
@@ -3242,7 +3492,7 @@ export class Renderer implements Host3D {
     if (far < 0.03 && !this.labelAlpha.has(key)) return;
     const [sx, sy] = this.worldToScreen(x, y);
     let l = this.labelPool[this.labels.length];
-    if (!l) this.labelPool.push((l = { sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1, crowd: false }));
+    if (!l) this.labelPool.push((l = { free: false, shown: 0, sx: 0, sy: 0, text: '', color: '', key: '', prio: 0, far: 1, crowd: false }));
     l.sx = sx;
     l.sy = sy;
     l.text = text;
@@ -3332,11 +3582,14 @@ export class Renderer implements Host3D {
     const g = this.g;
     const m = this.gm;
     // one marker: the guided goal's, else the pinned quest's (quests.ts markerSpec, the coexistence rule)
-    const goal = !g.delve && g.s.settings.goalMarker !== false ? markerSpec(g) : null;
+    const goal = !g.delve && (pageGoals.way || g.s.settings.goalMarker !== false) ? markerSpec(g) : null;
     if (this.t >= m.at || (goal?.key ?? '') !== m.key) {
       m.at = this.t + 0.4;
       const key = goal?.key ?? '';
-      const tgt = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, stationAt: g.world.stationNear && ((id) => g.world.stationNear!(id, g.p.x, g.p.y)), monsters: g.monsters, spots: markerSpots(g.world), zoneAt: (x, y) => (g.world.farZoneAt ? g.world.farZoneAt(x, y) : g.world.zoneAt(x, y)), mapW: g.world.mapW, mapH: g.world.mapH }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      const found = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, stationAt: g.world.stationNear && ((id) => g.world.stationNear!(id, g.p.x, g.p.y)), monsters: g.monsters, spots: markerSpots(g.world), zoneAt: (x, y) => (g.world.farZoneAt ? g.world.farZoneAt(x, y) : g.world.zoneAt(x, y)), mapW: g.world.mapW, mapH: g.world.mapH }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      // out of a walled town the way is by a gate
+      const w = g.world;
+      const tgt = found && throughGate(found, g.p.x, g.p.y, w.gates, w.inWalls && ((x, y) => w.inWalls!(x, y)));
       // a new target (or the first one) appears in place instead of gliding across the map
       if (tgt && (!m.tgt || key !== m.key || Math.hypot(tgt.x - m.x, tgt.y - m.y) > 6)) (m.x = tgt.x), (m.y = tgt.y), (m.a = Math.min(m.a, 0.2));
       m.tgt = tgt;
@@ -3372,7 +3625,7 @@ export class Renderer implements Host3D {
     const v = { ctx: this.ctx, cw, ch, t: this.t, px: g.p.x, py: g.p.y, toScreen: (x: number, y: number, h?: number) => this.worldToScreen(x, y, h), hud: () => this.hudRects() };
     drawFarMarks(v, this.farList);
     const pin = g.world.guide?.pin;
-    if (pin) drawGoalPin(v, pin);
+    if (pin && !pageGoals.way) drawGoalPin(v, pin);
   }
 
   private hudCache: { at: number; rects: Rect[] } = { at: -1, rects: [] };
@@ -3433,7 +3686,10 @@ export class Renderer implements Host3D {
     const [gx, gy] = this.worldToScreen(gm.x, gm.y);
     const pad = cw < 600 ? 30 : 44;
     // a land is pointed at by direction only: the arrow at the screen's edge, even when its border is in view
-    const onScreen = gm.kind !== 'zone' && gx > pad && gx < cw - pad && gy > pad && gy < ch - pad;
+    const inView = gm.kind !== 'zone' && gx > pad && gx < cw - pad && gy > pad && gy < ch - pad;
+    // (a door under a HUD panel is out of sight too: an arrow beside the panel says where)
+    const [mx, my] = this.worldToScreen(gm.x, gm.y, gm.h + 0.35);
+    const onScreen = inView && !covered(mx, my, this.hudRects(), 6);
     const gold = '#ffe296';
     ctx.save();
     ctx.globalAlpha = 0.9 * gm.a;
@@ -3458,7 +3714,7 @@ export class Renderer implements Host3D {
       const d = Math.hypot(gm.x - g.p.x, gm.y - g.p.y) || 1;
       const [ax, ay] = this.worldToScreen(g.p.x, g.p.y);
       const [bx, by] = this.worldToScreen(g.p.x + ((gm.x - g.p.x) / d) * 3, g.p.y + ((gm.y - g.p.y) / d) * 3);
-      let e = edgePoint(ax, ay, bx - ax, by - ay, cw, ch, pad);
+      let e = inView ? ([mx, my] as [number, number]) : edgePoint(ax, ay, bx - ax, by - ay, cw, ch, pad);
       if (e) e = avoidRects(ax, ay, e[0], e[1], this.hudRects(), 18);
       if (e) {
         const ang = Math.atan2(by - ay, bx - ax);
@@ -3486,12 +3742,24 @@ export class Renderer implements Host3D {
         const label = `${gm.label} · ${Math.round(gm.dist)}m`;
         ctx.font = '11px sans-serif';
         const tw = ctx.measureText(label).width;
-        const [lx, ly] = labelSpot(ex, ey, ang, tw / 2 + 2, 8, 19, cw, ch, this.hudRects());
+        const town = this.inTown;
+        const [lx, ly] = labelSpot(ex, ey, ang, tw / 2 + (town ? 6 : 2), town ? 9 : 8, 19, cw, ch, this.hudRects());
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(0,0,0,0.7)';
-        ctx.strokeText(label, lx, ly);
+        if (town) {
+          // on the plate of the road's marks (realmmarks.ts): it reads over the roofs' names
+          ctx.fillStyle = 'rgba(14,12,20,0.72)';
+          ctx.strokeStyle = 'rgba(255,226,150,0.7)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(Math.round(lx - tw / 2 - 6) + 0.5, Math.round(ly - 9) + 0.5, Math.round(tw + 12), 17, 4);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+          ctx.strokeText(label, lx, ly);
+        }
         ctx.fillStyle = '#f3e6c4';
         ctx.fillText(label, lx, ly);
       }
@@ -3644,6 +3912,11 @@ export class Renderer implements Host3D {
     let crowd = 0;
     // ordinary adventurers' names placed so far: past CROWD_CAP the rest ease out without an overlap test (crowdlod.ts)
     let crowdShown = 0;
+    // a drawn town: the cap follows the screen, and an adventurer's level line waits until every name has its place
+    const town = this.inTown;
+    const cap = town ? crowdCap(cw, ch) : CROWD_CAP;
+    const later = this.lines;
+    later.length = 0;
     for (const l of L) if (l.crowd && l.far >= 0.03 && l.sx > 0 && l.sx < cw && l.sy > 0 && l.sy < ch) crowd++;
     const dim = crowdDim(crowd);
     ctx.save();
@@ -3678,8 +3951,13 @@ export class Renderer implements Host3D {
         this.labelAlpha.delete(l.key);
         continue;
       }
-      const free = l.prio < -900 || (crowdRoom(l.crowd, crowdShown) && placed.fits(x0, y0, x1, y1, l.prio < -300));
-      if (free) placed.reserve(x0, y0, x1, y1), l.crowd && crowdShown++;
+      const after = town && l.crowd && !!l.sub;
+      let sub = after ? undefined : l.sub;
+      const nw = tw + gw;
+      let free = takePlace(placed, l.sx, l.sy, after ? nw : w, lh, !!sub, l.prio, l.crowd, crowdShown, cap);
+      // there a resident's trade (a partymate's level) gives way before their name does
+      if (!free && town && sub && !me && takePlace(placed, l.sx, l.sy, nw, lh, false, l.prio, l.crowd, crowdShown, cap)) (free = true), (sub = undefined);
+      if (free && l.crowd) crowdShown++;
       // eased toward shown (free) times what its distance leaves of it: overlaps, distance, zoom steps and hover
       // changes never pop a name in or out
       const alpha = prev + ((free ? Math.max(0, l.far) * (l.crowd ? dim : 1) : 0) - prev) * k;
@@ -3687,21 +3965,36 @@ export class Renderer implements Host3D {
       if (alpha * edge < 0.03) continue;
       st.drawn++;
       ctx.globalAlpha = alpha * edge;
+      if (after) (l.free = free), (l.shown = alpha * edge), later.push(l);
       const tx = l.sx + gw / 2;
       if (l.glyph) {
         const gx = tx - tw / 2 - gw / 2;
         this.outlinedText(big, bigPx, l.glyph.c, l.glyph.t, gx, l.sy);
       }
-      if (tag) this.tagText(font, bigPx, small, smallPx, lh, l.color, l.text, l.sub!, l.sx, l.sy, spr, tcol);
+      if (tag && sub) this.tagText(font, bigPx, small, smallPx, lh, l.color, l.text, sub, l.sx, l.sy, spr, tcol);
       else {
-        // (the glyph drawn just before may have filled the atlas and started it over: look the name up again then)
-        this.outlinedText(font, bigPx, l.color, l.text, tx, l.sy, STROKE, l.glyph ? undefined : spr);
-        if (l.sub) this.outlinedText(small, smallPx, '#c8c8c8', l.sub, l.sx, l.sy + lh);
+        // (the glyph drawn just before may have filled the atlas and started it over: look the name up again then; a
+        // tag's sprite holds both lines, so it is no use for the name alone)
+        this.outlinedText(font, bigPx, l.color, l.text, tx, l.sy, STROKE, l.glyph || tag ? undefined : spr);
+        if (sub) this.outlinedText(small, smallPx, '#c8c8c8', sub, l.sx, l.sy + lh);
       }
+    }
+    // the level lines, under the names that took a place and where no name is
+    for (const l of later) {
+      const until = this.lineUntil.get(l.key) ?? 0;
+      const fits = !!l.free && this.t >= until && takeLine(placed, l.sx, l.sy, this.textW(ctx, small, l.sub!), lh);
+      const prev = this.lineAlpha.get(l.key) ?? 0;
+      this.lineUntil.set(l.key, lineRest(fits, prev, until, this.t));
+      const alpha = prev + ((fits ? 1 : 0) - prev) * k;
+      this.lineAlpha.set(l.key, alpha);
+      if (alpha * l.shown! < 0.03) continue;
+      ctx.globalAlpha = alpha * l.shown!;
+      this.outlinedText(small, smallPx, '#c8c8c8', l.sub!, l.sx, l.sy + lh);
     }
     ctx.restore();
     st.tests += placed.tests;
     for (const key of this.labelAlpha.keys()) if (!seen.has(key)) this.labelAlpha.delete(key);
+    for (const key of this.lineAlpha.keys()) if (!seen.has(key)) this.lineAlpha.delete(key), this.lineUntil.delete(key);
     L.length = 0;
   }
 
@@ -3987,7 +4280,8 @@ export class Renderer implements Host3D {
       // a hovered adventurer on the road says where they are going and why (travel.ts)
       const hv = this.hover;
       const trip = !al && hv && Math.abs(a.x - hv.wx) < 0.9 && Math.abs(a.y - 0.6 - hv.wy) < 1.1 ? travelPurpose(g, a.id) ?? roadCampDoing(g, a) : null;
-      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (this.zoom > 2.2 ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc || mate ? -150 : 0, rg);
+      const line = secondLine(this.inTown, this.zoom, !!pc || mate || this.hoveredTag(a.x, a.y - 1.25));
+      this.nameTag(a.x, a.y - 1.25, (pc && !rg ? '◆ ' : '') + (gt ? `<${gt}> ` : '') + a.name, pc ?? (mate ? PLAYER_NAME : ADV_NAME), trip ?? (line ? `Lv ${lvl}${(at = agentTitle(a)) ? ` · ${at}` : ''}` : undefined), 'a' + a.id, pc || mate ? PARTY_PRIO : 0, rg);
     }
     const maxHp = al ? al.maxHp : g.sim.stats(ag).maxHp;
     if (a.hp < maxHp * 0.98) this.hpBar(a.x, a.y - 1.1, a.hp / maxHp, 0.7, '#4c4', !!pc || (this.farZo > 0 && this.hoveredTag(a.x, a.y - 1.25)));

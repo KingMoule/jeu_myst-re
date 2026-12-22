@@ -84,8 +84,8 @@ export function lookTileColor(look: number, t: number): string {
 /** LOOK_TILE as packed 0xRRGGBB, for the colour tiles. */
 const LOOK_RGB = Int32Array.from(LOOK_TILE, (c) => parseInt(c.slice(1), 16));
 
-/** Decor drawn into a colour tile (chunk.ts DECOR_KINDS order): trees darken it, rocks pale it, the small ones do not. */
-const DECOR_RGB: (number | null)[] = [null, 0x2d5226, 0x2a4c2e, null, 0x8a8680, null, 0x4e3e30, 0x4a6660, null, null];
+/** Decor drawn into a colour tile (chunk.ts DECOR_KINDS order): trees darken it, rocks pale it, a town's houses and walls stand out on it, the small ones do not. */
+const DECOR_RGB: (number | null)[] = [null, 0x2d5226, 0x2a4c2e, null, 0x8a8680, null, 0x4e3e30, 0x4a6660, null, null, 0x6b4a38];
 
 /** Pixels on a colour tile's side: one a tile of a generation chunk. */
 export const TILE_PX = 64;

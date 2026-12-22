@@ -122,6 +122,8 @@ export interface Station {
   /** Set on the buildings of an outpost out in the wilds (outpost.ts): same kind of station, its own look. Scorchwell's
    * (Outpost 2, data/outpost.ts) are stations of their own (ScorchStationId). */
   site?: 'outpost' | 'scorchwell';
+  /** In a planned town (worldlike.ts `towns`): the plot or prop it is. The renderer draws it from the plan, not as a house of its own. */
+  plot?: string;
 }
 
 /** Scorchwell Redoubt's buildings (Outpost 2, data/outpost.ts SCORCH_HOUSES): content ids, never renamed. */

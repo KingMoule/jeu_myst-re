@@ -41,6 +41,7 @@ import type { RealmConfig } from '../realm';
 import type { Band } from '../worldlike';
 import { geoMix, type GeoBiome, type GeoCourse, type GeoLake, type GeoRange, type GeoRiver, type GeoWater, type RealmGeo } from './geo';
 import { REALM2_TOPOLOGY, realm2Lands, sketchRegion, type LandBiome, type RealmLands, type SketchFeature } from './lands';
+import { insideTown, joinRoads, townOf, type Town } from './town';
 
 /** What the plan needs of a realm config (server-s1 §10: `{ plan: 'realm2', mapW: 2048, mapH: 2048, chunk: 64 }`). */
 export type PlanConfig = Pick<RealmConfig, 'seed' | 'mapW' | 'mapH' | 'chunk' | 'genVersion'>;
@@ -241,7 +242,7 @@ export interface HubInfo {
   district: number;
   band: Band;
   stations: readonly string[];
-  /** Half the stamp: the safe square is |dx|, |dy| < safe. */
+  /** Half the stamp: the safe square is |dx|, |dy| < safe (a town with a plan: see its `safe`). */
   safe: number;
   woven: boolean;
   musterX: number;
@@ -359,6 +360,9 @@ export interface PlanTimings {
   roadsMs: number;
   totalMs: number;
   cached: boolean;
+  /** Of roadsMs: leading the roads through the towns' gates (town.ts), and the roads that found no gate ("a -> b"). */
+  joinMs: number;
+  unjoined: readonly string[];
 }
 
 // ---------------------------------------------------------------------------------------------------------- the core
@@ -449,6 +453,9 @@ export class RealmCore {
     this.buildHubs();
     this.roadFields();
     this.buildRoutes();
+    const tj = performance.now();
+    const unjoined = joinRoads(this);
+    const joinMs = performance.now() - tj;
     this.buildCells();
     const t2 = performance.now();
     const fresh = t1 - t0 > 50;
@@ -458,6 +465,8 @@ export class RealmCore {
       roadsMs: t2 - t1,
       totalMs: t2 - t0,
       cached: false,
+      joinMs,
+      unjoined,
     };
   }
 
@@ -612,6 +621,7 @@ export class RealmCore {
       let district = this.regularDistrictAt(site.x, site.y);
       if (district < 0 || this.districts[district].region !== region) district = this.nearestDistrict(region, site.x, site.y);
       const half = def.size >> 1;
+      const muster = townOf(def.id)?.plan.muster ?? [0, half - 4];
       this.hubs.push({
         id: def.id,
         name: def.name,
@@ -625,8 +635,8 @@ export class RealmCore {
         stations: def.kind === 'capital' ? def.services : [...def.services, ...HUB_KIT.filter((k) => !def.services.includes(k))],
         safe: half,
         woven: false,
-        musterX: site.x,
-        musterY: site.y + half - 4,
+        musterX: site.x + muster[0],
+        musterY: site.y + muster[1],
         residents: def.residents,
         donation: def.donation,
       });
@@ -972,6 +982,21 @@ export class RealmCore {
     const b = this.nodes[bi];
     const index = this.edges.length;
     const { points, relax } = this.road(a, b, home, this.zoneOf(a), this.zoneOf(b));
+    const bands = [a.band, b.band].filter((x): x is Band => !!x);
+    let band: Band = bands.reduce((m, x) => (x[0] > m[0] ? x : m), bands[0] ?? NO_BAND);
+    if (cross?.guard && cross.guard.band[0] > band[0]) band = cross.guard.band;
+    this.edges.push({ index, a: a.id, b: b.id, ai, bi, kind, band, shortcut: !!cross?.shortcut, crossing: cross?.id, open: false, relax, ...this.measure(a, b, kind, points) });
+    this.adj[ai].push(index);
+    this.adj[bi].push(index);
+  }
+
+  /** Lay an edge anew along other points (town.ts): its length, cost and fords follow. */
+  relay(e: RouteEdge, points: RouteEdge['points']): void {
+    Object.assign(e, this.measure(this.nodes[e.ai], this.nodes[e.bi], e.kind, points));
+  }
+
+  /** What an edge along these points measures and costs. */
+  private measure(a: RouteNode, b: RouteNode, kind: RouteKind, points: RouteEdge['points']): Pick<RouteEdge, 'points' | 'cum' | 'len' | 'cost' | 'fords'> {
     const cum = [0];
     let up = 0;
     let down = 0;
@@ -988,12 +1013,12 @@ export class RealmCore {
     const fords = this.fordsOn(points, [a, b].filter((n) => n.kind === 'crossing'));
     const len = cum[cum.length - 1];
     const cost = len + CLIMB_UP * up + CLIMB_DOWN * down + FORD_TIME * fords.length + (kind === 'ferry' ? FERRY_TIME / 2 : 0);
-    const bands = [a.band, b.band].filter((x): x is Band => !!x);
-    let band: Band = bands.reduce((m, x) => (x[0] > m[0] ? x : m), bands[0] ?? NO_BAND);
-    if (cross?.guard && cross.guard.band[0] > band[0]) band = cross.guard.band;
-    this.edges.push({ index, a: a.id, b: b.id, ai, bi, kind, len, cost, band, shortcut: !!cross?.shortcut, crossing: cross?.id, open: false, points, cum, fords, relax });
-    this.adj[ai].push(index);
-    this.adj[bi].push(index);
+    return { points, cum, len, cost, fords };
+  }
+
+  /** The land (index) of the geography node nearest a tile, -1 at sea. */
+  landNear(x: number, y: number): number {
+    return this.ln[this.nodeNear(x, y)];
   }
 
   /** Grid elevation read bilinearly (no tile detail: road climbs and slopes). */
@@ -1258,7 +1283,7 @@ export function warmRealm2(seed: number, genVersion = REALM2_GEN_VERSION): PlanT
   const had = cores.has(`${seed >>> 0}:${genVersion}`);
   const t0 = performance.now();
   const core = realm2Core(seed, genVersion);
-  return had ? { geoMs: 0, landsMs: 0, roadsMs: 0, totalMs: performance.now() - t0, cached: true } : core.timings;
+  return had ? { geoMs: 0, landsMs: 0, roadsMs: 0, totalMs: performance.now() - t0, cached: true, joinMs: 0, unjoined: core.timings.unjoined } : core.timings;
 }
 
 /** A plan on this seed (default size, chunk and genVersion) over the shared core, with its own realm state. */
@@ -1282,6 +1307,8 @@ export class RealmPlan {
   private readonly regionsInfo: RegionInfo[];
   private readonly districtsInfo: readonly DistrictInfo[];
   private readonly hubsInfo: HubInfo[];
+  /** Per hub: its drawn plan, if it has one. */
+  private readonly towns: readonly (Town | undefined)[];
   private readonly nodes: RouteNode[];
   private readonly edges: RouteEdge[];
 
@@ -1307,6 +1334,7 @@ export class RealmPlan {
     this.regionsInfo = this.core.regions.map((r) => ({ ...r }));
     this.districtsInfo = this.core.districts;
     this.hubsInfo = this.core.hubs.map((h) => ({ ...h }));
+    this.towns = this.hubsInfo.map((h) => townOf(h.id));
     this.nodes = this.core.nodes.map((n) => ({ ...n }));
     this.edges = this.core.edges.map((e) => ({ ...e }));
     if (state?.woven) for (const id of state.woven) this.woven.add(this.regionOf(id));
@@ -1315,7 +1343,7 @@ export class RealmPlan {
     for (const b of state?.lit ?? []) this.lit.add(b);
     this.refresh();
     this.buildMs = performance.now() - t0;
-    this.timings = had ? { geoMs: 0, landsMs: 0, roadsMs: 0, totalMs: this.buildMs, cached: true } : this.core.timings;
+    this.timings = had ? { geoMs: 0, landsMs: 0, roadsMs: 0, totalMs: this.buildMs, cached: true, joinMs: 0, unjoined: this.core.timings.unjoined } : this.core.timings;
   }
 
   private regionOf(id: string): number {
@@ -1371,9 +1399,15 @@ export class RealmPlan {
     return r < 0 ? 0 : this.regionsInfo[r].family;
   }
 
-  /** Ground no monster fights on: the stamp of every woven hub. */
+  /** Ground no monster fights on: the stamp of every woven hub, or what a town's plan says of itself. */
   safeAt(x: number, y: number): boolean {
-    for (const h of this.hubsInfo) if (h.woven && Math.abs(x - h.x) < h.safe && Math.abs(y - h.y) < h.safe) return true;
+    for (let i = 0; i < this.hubsInfo.length; i++) {
+      const h = this.hubsInfo[i];
+      if (!h.woven) continue;
+      const t = this.towns[i];
+      if ((!t || t.plan.safe.square) && Math.abs(x - h.x) < h.safe && Math.abs(y - h.y) < h.safe) return true;
+      if (t && insideTown(t, x - h.x, y - h.y, t.plan.safe.outline)) return true;
+    }
     return false;
   }
 

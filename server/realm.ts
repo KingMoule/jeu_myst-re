@@ -34,6 +34,7 @@ import { BigWorld, realm2Realm } from '../src/game/realm/bigworld';
 import { CN } from '../src/game/realm/chunkstore';
 import { HARNESS_START, RealmGameWorld } from '../src/game/realm/harness';
 import { startFolk } from '../src/game/realm/folk';
+import { arrivalSpot } from '../src/game/realm/arrival';
 import type { PathPlan } from '../src/game/realm/bigworld';
 import { memoryOnly, migrate, newGame, saveJson } from '../src/game/save';
 import { SAVE_VERSION, type GameState, type PlayerState } from '../src/game/state';
@@ -631,8 +632,9 @@ export class RealmHost {
     }
     if (this.state !== 'running') throw new Error(`the realm is ${this.state}`);
     if (!this.world.walkable(Math.floor(ch.x), Math.floor(ch.y))) {
-      ch.x = this.world.startAt.x;
-      ch.y = this.world.startAt.y;
+      // (not on anybody: the adventurers and those in the realm)
+      const where: [number, number][] = [...this.points(), ...g.s.agents.map((a): [number, number] => [a.x, a.y])];
+      Object.assign(ch, arrivalSpot(this.world, pid, new Set(where.map(([x, y]) => this.world.idx(Math.floor(x), Math.floor(y))))));
     }
     // (the seat first: what the Game says as they join is theirs)
     const seat: Seat = newSeat(pid, n, this.now(), this.lines);

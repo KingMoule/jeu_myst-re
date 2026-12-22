@@ -2,6 +2,7 @@
 // Pure: everything it needs comes in as plain data, so it is easy to test and cheap to call a few times a second.
 import { GOAL_ORDER, REALM_CLOSED_GOALS, goalOpen, goalText, type Goal } from './goals';
 import { ZONES } from '../data/monsters';
+import type { Station } from './world';
 
 /**
  * What a goal points at in the world: a spot is one of MarkerWorld.spots by kind (a place, a warren, the Stair); a
@@ -54,8 +55,18 @@ export interface MarkerSpot {
   label: string;
 }
 
-/** What the page plays on, for the goals panel (it asks with no realm in hand): set by the realm world it builds. */
-export const pageGoals = { realm: false };
+/** A service asked for at a town's fingerpost (ui/fingerpost.ts): its station's id and tile (the door or stand). */
+export interface Way {
+  station: Station['id'];
+  x: number;
+  y: number;
+}
+
+/**
+ * What the page plays on, for the goals panel (it asks with no realm in hand): set by the realm world it builds. And the
+ * way the fingerpost is showing, which the marker follows before any goal (page only: never saved, never sent).
+ */
+export const pageGoals: { realm: boolean; way: Way | null } = { realm: false, way: null };
 
 /**
  * The goal the goals panel shows: the first one along the guided path not done whose prerequisite is done. On the
@@ -163,6 +174,38 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
   return best;
 }
 
+/** A town's gate, in world tiles: the middle of the opening and the point outside where its road joins. */
+export interface MarkerGate {
+  x: number;
+  y: number;
+  out: readonly [x: number, y: number];
+  /** Walled up: never pointed at. */
+  shut?: boolean;
+}
+
+/** This near the gate (tiles) the arrow lets go of it and points at the target again. */
+const GATE_NEAR = 3;
+
+/**
+ * A target beyond a town's wall, seen from inside: the arrow leads to the open gate that makes the way shortest (to the
+ * gate, then from its road's point to the target), under the target's own name. The target itself from near that gate or
+ * outside, and when the world tells no gates or walls.
+ */
+export function throughGate(target: GoalTarget, px: number, py: number, gates?: readonly MarkerGate[], inTown?: (x: number, y: number) => boolean): GoalTarget {
+  if (!gates || !inTown || !inTown(px, py) || inTown(target.x, target.y)) return target;
+  let best: MarkerGate | undefined;
+  let bestWay = Infinity;
+  for (const g of gates) {
+    if (g.shut) continue;
+    const way = Math.hypot(g.x + 0.5 - px, g.y + 0.5 - py) + Math.hypot(target.x - g.out[0] - 0.5, target.y - g.out[1] - 0.5);
+    if (way < bestWay) (bestWay = way), (best = g);
+  }
+  if (!best) return target;
+  const x = best.x + 0.5, y = best.y + 0.5;
+  const dist = Math.hypot(x - px, y - py);
+  return dist <= GATE_NEAR ? target : { ...target, x, y, dist };
+}
+
 /** The land's name as a place ("the Mirefen", "Brindlehollow"): ZONES names, with "the" for a bare one. */
 export function zoneLabel(z: number): string {
   const n = ZONES[z]?.name ?? 'the wilds';
@@ -219,20 +262,24 @@ export function edgePoint(cx: number, cy: number, dx: number, dy: number, w: num
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
+/** Is a point of the screen under one of the rectangles (HUD panels), or within `margin` pixels of one? */
+export function covered(x: number, y: number, rects: readonly Rect[], margin: number): boolean {
+  return rects.some((r) => x > r.x - margin && x < r.x + r.w + margin && y > r.y - margin && y < r.y + r.h + margin);
+}
+
 /**
  * Slides a point back along the ray from (cx, cy) until it clears every rectangle (HUD panels), keeping `margin`
  * pixels away. Returns the first clear spot walking outward that stays before the first blocked one.
  */
 export function avoidRects(cx: number, cy: number, ex: number, ey: number, rects: readonly Rect[], margin: number): [number, number] {
-  const hit = (x: number, y: number) => rects.some((r) => x > r.x - margin && x < r.x + r.w + margin && y > r.y - margin && y < r.y + r.h + margin);
-  if (!hit(ex, ey)) return [ex, ey];
+  if (!covered(ex, ey, rects, margin)) return [ex, ey];
   const len = Math.hypot(ex - cx, ey - cy);
   const steps = Math.max(1, Math.ceil(len / 4));
   let best: [number, number] = [cx, cy];
   for (let i = 1; i <= steps; i++) {
     const k = i / steps;
     const x = cx + (ex - cx) * k, y = cy + (ey - cy) * k;
-    if (hit(x, y)) break;
+    if (covered(x, y, rects, margin)) break;
     best = [x, y];
   }
   return best;
