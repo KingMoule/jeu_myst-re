@@ -429,6 +429,7 @@ describe('R2-live: bodies', () => {
         Object.assign(b, { act: 'idle', phase: 'work', until: 1e12, way: [], x: a.x, y: a.y, live: false });
       }
     };
+    const home = [g.p.x, g.p.y] as const; // (the start, in town)
     stand(4); // 4 to 8: level 5 ground
     run(g, 20);
     for (const a of g.s.agents) f.bodies.delete(a.id);
@@ -442,8 +443,12 @@ describe('R2-live: bodies', () => {
 
     // higher ground, asked again and again before anyone arrives
     const band = stand(13);
+    // (nobody there to begin with: who is out, and where, follows the local hour, and five would be company enough)
+    const [tx, ty] = home;
+    for (const a of g.s.agents) if (near(a.x, a.y)) [a.x, a.y] = [tx, ty];
     rest();
     const there = new Set(g.s.agents.filter((a) => near(a.x, a.y)));
+    expect(there.size).toBe(0);
     for (let i = 0; i < 60; i++) turns(f).company();
     const sent = g.s.agents.filter((a) => !there.has(a) && near(f.body(a)!.x, f.body(a)!.y));
     expect(sent.length + there.size).toBe(CROWD);
