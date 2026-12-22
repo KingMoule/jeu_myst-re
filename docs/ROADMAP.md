@@ -79,7 +79,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] Q10b follow-up: the realm server's map has no Tilled Field or Contract Board, so C4, and with it every notice, is never offered to new server characters.
   - [ ] Q10b follow-up: chunked realm: authored quests are offered only near awake places, and C1 has no factor to finish with there.
   - [ ] Q10b follow-up: chunked realm: riddle seekers need road trips (R2).
-  - [x] Q10b follow-up (S3.5): `works.mine` is realm-wide; make it per player. — vNEXT: done in S3.5a (on the live server it shows once S3.6 splits the player document).
+  - [x] Q10b follow-up (S3.5): `works.mine` is realm-wide; make it per player. — v0.209.1: done in S3.5a (on the live server it shows once S3.6 splits the player document).
   - [ ] Q10b follow-up, QA not covered: two live clients (the server takes one player at a time), a real phone.
 - [x] v0.159.1 — HOTFIX (owner lost progress, 2026-12-16): saves had stopped. A realm ~2 days old makes a ~2.6 M-char
   save; the save + its backup, stored raw (2 bytes a char in Chrome once any emoji or dash is in the state), passed
@@ -423,32 +423,32 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     - [x] S3.4a — v0.208.2: the market by player: order owners, fills and mail for an absent player, cancel by owner only.
     - [x] S3.4b — v0.208.2: one Contract Board for several players: standing, titles, commissions, the Moot's order, needs and gatherings per player; honours and thanks wait for an absent player.
     - [x] S3.4c — v0.208.2: caravans by player: guards' shares by ref, absent guards and sponsors paid and told at the join, the sponsored wagon and its goods on the book by owner, unsold crates to their owner's mailbox.
-  - [x] vNEXT — S3.5a (gameplay): works, contests, loans and festivals by player.
+  - [x] v0.209.1 — S3.5a (gameplay): works, contests, loans and festivals by player.
   - [ ] (claimed: local 2026-12-21) S3.5b (gameplay): homestead, lore shelf, croft goals and the 'tusk' trophy by player (own PLAN; outline in "Build plan S3.5" §7).
   - [ ] S3.5b also: homestead in the player document (openPlayer) and in the viewer (mirrorFor).
   - [ ] (claimed: local 2026-12-21) S3.5: goal and lore-shelf checks that read `homestead` or `works.mine`.
   - [ ] (claimed: local 2026-12-21) S3.5: the 'tusk' trophy (homestead.ts trophyEarned) reads s.places; read the owner's own places when homestead moves into PlayerWorld.
   - [ ] (claimed: local 2026-12-21) S3.6 (engine), in four parts ("Build plan S3.6" §2): S3.6a documents and refs; S3.6b seats; S3.6c housekeeping; S3.6d load.
-  - [x] vNEXT — S3.6a (engine): one document per character with their own world and number, one atomic save for the realm and everyone in it, an S2 realm split at the boot; one seat still.
+  - [x] v0.209.1 — S3.6a (engine): one document per character with their own world and number, one atomic save for the realm and everyone in it, an S2 realm split at the boot; one seat still.
   - [ ] (claimed: local 2026-12-21) S3.6b (engine): 16 seats, bye full, chat per seat and by kind, path work in turn, errors per player, 15 s of grace, idle players, revoked keys; gameplay: clearCamp pays each player who fought.
   - [ ] S3.6b also: a connection that vanishes without a close (a phone out of reach) keeps its seat until the ping times out; the grace starts there.
   - [ ] S3.6b also: MAX_SOCKETS 48 keeps the cap of 4 per key; a client that floods (over 1,000 messages refused in 10 s) is closed, not only ignored; a character whose document cannot be read hears a last word ("your character cannot be opened, tell the host", no retry) in place of "starting" every few seconds, and the log says it once.
   - [ ] S3.6c (engine): the rift boss's own health, answered omens, the far outpost's flag, 40 resting orders per player, deleting a character, faucets per head in /status.
   - [ ] S3.6d (engine): scripts/realmload.ts with 16 clients, idle monster stepping, staggered sends, roster loops if the profile says so.
   - [ ] S3.6d also: measure with the full warm-up (scripts/realmsoak.ts starts cold: its p95 is chunk making, not players).
-  - [x] vNEXT — S3.6 follow-up: `adjustBond` / `addOffer` must drop `KEEPER_REF` before calling `useKeeper` (values written in realm phases would be stored under the keeper).
+  - [x] v0.209.1 — S3.6 follow-up: `adjustBond` / `addOffer` must drop `KEEPER_REF` before calling `useKeeper` (values written in realm phases would be stored under the keeper).
   - [ ] S3.7 (engine): interest per actor, other players on the wire and in the client (≤ 16 kB/s mean per player).
   - [ ] S3.7: playerPlaces caches om once per actor; add resetPlayerPlaces(g) and call it when sites.places arrives.
-  - [x] vNEXT — S3.7 also: the market mirror per viewer (never `away`); the contracts mirror per viewer: own standing, commissions and role Needs, never another player's standing ("Build plan S3.4b" §8); the wagon per viewer: own share as a number, 'sponsor' only for its sponsor ("Build plan S3.4c" §7).
+  - [x] v0.209.1 — S3.7 also: the market mirror per viewer (never `away`); the contracts mirror per viewer: own standing, commissions and role Needs, never another player's standing ("Build plan S3.4b" §8); the wagon per viewer: own share as a number, 'sponsor' only for its sponsor ("Build plan S3.4c" §7).
   - [ ] S3.7 also: works and season per viewer; ops for a contest's and a loan's buttons ("Build plan S3.5" §8).
   - [ ] S3.7: rift and world boss toasts reach only the keeper, not players (older than S3.5; QA S3.5a).
-  - [x] vNEXT — S3.6/S3.7: loot visibility on the server (`lootDiff` canTake filter, the loot intent).
-  - [x] vNEXT — S3.6: until the documents are split, the first server actor still uses `g.s` as its own world; apply the `ensureX` repairs to a joiner's saved `PlayerWorld` at join (a damaged `outpost.found` would throw inside `someMine` and stop the tick for everyone).
-  - [x] vNEXT — S3.6: everyBelow is true with no player in the game, so visits, omens, the boar's sleep and the stockade stop on an empty server; decide, one change in actor.ts.
-  - [x] vNEXT — S3.6 QA: the first player leaving.
+  - [x] v0.209.1 — S3.6/S3.7: loot visibility on the server (`lootDiff` canTake filter, the loot intent).
+  - [x] v0.209.1 — S3.6: until the documents are split, the first server actor still uses `g.s` as its own world; apply the `ensureX` repairs to a joiner's saved `PlayerWorld` at join (a damaged `outpost.found` would throw inside `someMine` and stop the tick for everyone).
+  - [x] v0.209.1 — S3.6: everyBelow is true with no player in the game, so visits, omens, the boar's sleep and the stockade stop on an empty server; decide, one change in actor.ts.
+  - [x] v0.209.1 — S3.6 QA: the first player leaving.
   - [ ] S3.12 QA: a real Stair run with several players.
-  - [x] vNEXT — S3.6 also: the split of contracts between the realm's and the player's document, and chat routing by kind ("Build plan S3.4b" §8).
-  - [x] vNEXT — S3.6 also: sponsorCargo and crates owned by 'sponsor' get their player's ref at the first boot ("Build plan S3.4c" §7).
+  - [x] v0.209.1 — S3.6 also: the split of contracts between the realm's and the player's document, and chat routing by kind ("Build plan S3.4b" §8).
+  - [x] v0.209.1 — S3.6 also: sponsorCargo and crates owned by 'sponsor' get their player's ref at the first boot ("Build plan S3.4c" §7).
   - [x] `dropOrphanNeeds`: in the game since S3.4b.
   - [ ] S3.6 also: each character its own ref, which ends one player's login dropping another's role Needs; the split of works, season, rivalry and favor between the two documents ("Build plan S3.5" §8).
   - [ ] S3.6 also: a player who leaves during a hunting contest and returns after its end has it called off; decide whether a leave settles it ("Build plan S3.5", Risks).

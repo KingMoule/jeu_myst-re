@@ -3396,14 +3396,14 @@
 - Gilded sigil road, 200 simulated weeks: a bid of 1.8x worth fills every week (median 14h), 1.5x fills 22 of 50, 1.2x never.
 - No save bump; simhash unchanged.
 
-## vNEXT — Server S3.5a: works, contests, loans and festivals by player (gameplay-programmer plans and reviews, swarm built, QA gate)
+## v0.209.1 — Server S3.5a: works, contests, loans and festivals by player (gameplay-programmer plans and reviews, swarm built, QA gate)
 - S3.5a: works, contests, loans and festival thanks belong to each player. What an absent player earned waits for them; contests end without loss, loan clocks pause. Solo unchanged: same simhash and save pins.
 - Built: wave 1, three Sonnet builders, 68 exact edits; wave 2, four builders, 39 tests.
 - Review: ACCEPT, 41 single-rule mutations, 38 killed at once, 3 gaps closed; a 3-player soak over 12 seeds and 48 festivals: no double pay, no lost keepsake, no minted gold.
 - QA gate: PASS; tests/qa_s35a.test.ts (17): 40 solo shapes to the same bytes, 126 contest and 64 festival leave/rejoin/restart scripts, a full loan term in 10 s visits, 3 x 4,000 random steps against a rules model; fixed: a damaged `warmBy` on a festival meant the generosity cap never bound (bad entries dropped on load); cost 0.03 ms p95 with 16 players; shots read in 3D, classic 2D and phone.
 - Tests: session pins hold their time zone (`pinZone`) and keep fractions to 9 digits (`coarse`, tests/tzpin.ts): GitHub's Node 22 on Linux differs from the recording PC in the local hour and in the last bit of some fractions. New pins that hash a session must use both.
 
-## vNEXT — Server S3.6a: a document, a number and a world for each character (engine-programmer plans, builds and reviews; QA gate)
+## v0.209.1 — Server S3.6a: a document, a number and a world for each character (engine-programmer plans, builds and reviews; QA gate)
 - S3.6a: each character has a document, a number and a world of their own; one atomic save holds the realm and everyone in it, and an S2 realm is split once, its old documents kept. QA killed the server 112 times and lost nothing beyond the last save. A damaged document now stops the split or that join instead of being replaced; a backup is one moment even while saves go on; one key holds at most 4 sockets. Still one seat, the flag still off, the solo game unchanged.
 - Built from seven exact patches (docs/design/s36a/) the plan's author wrote while prototyping; from S3.6b on a PLAN stops at pins, kernel and texts and the swarm builds.
 - Review: ACCEPT; 68 single-rule mutations, 67 killed, 1 equivalent, 16 gaps closed; four fixes (pre-v2 documents kept in v1/, a hanging old device freed its seat, a client that never closes no longer blocks the stop and its last save, the explored map of pre-v0.190 realms kept).
