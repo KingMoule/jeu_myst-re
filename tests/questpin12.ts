@@ -1,4 +1,5 @@
 // The pinned session of tests/questpin12.test.ts (Q11a). Not a test file; never change it together with the game.
+// (Q11b, before its first edit: the notices played are the ones there were then, the week's riddle and the season's rite.)
 import type { Game } from '../src/game/game';
 import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { abandon, accept, claim, defOf, questStatus, questView, tickQuests } from '../src/game/quests';
@@ -54,7 +55,7 @@ export function pinSession() {
     out.push(String(claim(g, id)));
   };
   SHIPPED.forEach(play);
-  postedNotices(g).map((d) => d.id).forEach(play);
+  postedNotices(g).map((d) => d.id).filter((id) => id === 'rq_week' || id.startsWith('rt_')).forEach(play);
   const book = JSON.stringify(g.p.quests);
   const gear = g.p.inv.flatMap((e) => (e?.kind === 'item' ? [`${e.item.name} ${e.item.ilvl} ${e.item.rarity}`] : []));
   return { lines: out, book, reloaded: JSON.stringify(reload(g).p.quests), pay: { gold: g.p.gold, xp: { ...g.p.xp }, gear, slots: gear0 } };

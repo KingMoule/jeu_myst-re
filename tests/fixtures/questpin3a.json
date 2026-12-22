@@ -1,0 +1,532 @@
+{
+ "runs": [
+  {
+   "lines": [
+    "Quest taken: Smoke First.",
+    "!accept:q_smoke_first",
+    "== q_smoke_first available",
+    "true",
+    "#Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post. 0/2",
+    "!tick:q_smoke_first",
+    "#Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post. 1/2",
+    "Smoke First: Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post — done.",
+    "!step:q_smoke_first",
+    "!abandon:q_smoke_first",
+    "Quest taken: Smoke First.",
+    "!accept:q_smoke_first",
+    "#Snare 8 Thistlehog Quills, snare or buy a Silverspine Quill, or drive raiders off a warren. 0/8",
+    "!tick:q_smoke_first",
+    "#Snare 8 Thistlehog Quills, snare or buy a Silverspine Quill, or drive raiders off a warren. 7/8",
+    "Smoke First: Snare 8 Thistlehog Quills, snare or buy a Silverspine Quill, or drive raiders off a warren — done.",
+    "!step:q_smoke_first",
+    "#Cure 4 Barktan Leather at the Tannery. 0/4",
+    "!tick:q_smoke_first",
+    "#Cure 4 Barktan Leather at the Tannery. 3/4",
+    "Smoke First: Cure 4 Barktan Leather at the Tannery — done.",
+    "!step:q_smoke_first",
+    "#Stitch a leather hood or gloves at the Tannery. Keep one Barktan Leather for the tree. 0/1",
+    "Smoke First: Stitch a leather hood or gloves at the Tannery. Keep one Barktan Leather for the tree — done.",
+    "!step:q_smoke_first",
+    "#After dusk, buy from or sell to a camper at the fire of a lit road camp. 0/1",
+    "Smoke First: After dusk, buy from or sell to a camper at the fire of a lit road camp — done.",
+    "!step:q_smoke_first",
+    "#Bring a Barktan Leather to the Bee Tree. Smoke first: carry 3 Pine Logs, or be stung. 0/1",
+    "The old pouch still gapes at the seam. It wants a patch: one piece of Barktan Leather.",
+    "Quest complete: Smoke First. Claim your reward in the Questbook.",
+    "!ready:q_smoke_first",
+    "Trapping level 2!",
+    "You reached Trapping level 2.",
+    "Leatherwork level 2!",
+    "You reached Leatherwork level 2.",
+    "Reward chest: Rare Gauntlets, [Cruel Iron Gauntlets of Thorns]",
+    "Reward chest: Cruel Iron Gauntlets of Thorns",
+    "Quest reward: Smoke First (180g, 300 Trapping xp, 300 Leatherwork xp, Cruel Iron Gauntlets of Thorns, the title Smokehand).",
+    "Quest complete: Smoke First",
+    "!claim:q_smoke_first",
+    "true",
+    "Quest taken: The Half-Cut Notch.",
+    "!accept:q_twice_lost",
+    "== q_twice_lost available",
+    "true",
+    "#Answer the scratches under the lamp. 0/1",
+    "The boat rocks once and lies still. The scratches ask for two leaves and a bite that keeps.",
+    "The boat leans toward the water, then settles. Something is still missing, or there is too little of it.",
+    "Nothing here answers. The last notch is the ferryman's, and the scratches ask for his boat.",
+    "Nothing here answers. The last notch is the ferryman's, and the scratches ask for his boat.",
+    "The boat lies heavy in the mud and nothing stirs. It is waiting for a new day.",
+    "Quest complete: The Half-Cut Notch. Claim your reward in the Questbook.",
+    "The Stilt Lantern's last notch is cut through. Far out in the Mirefen, the Drowned Shrine's bell rings twice. Q knows who it is for.",
+    "!ready:q_twice_lost",
+    "Reward chest: Rare Boots, [Fleet Iron Boots of the Hollow]",
+    "Reward chest: Fleet Iron Boots of the Hollow",
+    "Quest reward: The Half-Cut Notch (280g, Fleet Iron Boots of the Hollow, the title Ferryman's Friend).",
+    "Quest complete: The Half-Cut Notch",
+    "!claim:q_twice_lost",
+    "true"
+   ],
+   "book": "{\"v\":1,\"a\":{},\"d\":[\"q_smoke_first\",\"q_twice_lost\"],\"j\":[],\"titles\":[\"Smokehand\",\"Ferryman's Friend\"],\"seen\":[\"q_smoke_first\",\"q_twice_lost\"],\"rc\":{},\"pity\":2}",
+   "reloaded": true,
+   "gold": 485,
+   "xp": {
+    "combat": 130359,
+    "logging": 0,
+    "mining": 0,
+    "fishing": 0,
+    "herbalism": 0,
+    "cultivation": 0,
+    "trapping": 300,
+    "smithing": 0,
+    "cooking": 0,
+    "woodcraft": 0,
+    "alchemy": 0,
+    "enchanting": 0,
+    "talismanry": 0,
+    "leatherwork": 300,
+    "stonewright": 0
+   },
+   "gear": [
+    "Cruel Iron Gauntlets of Thorns 24 2",
+    "Fleet Iron Boots of the Hollow 28 2"
+   ]
+  },
+  {
+   "lines": [
+    "Quest taken: Smoke First.",
+    "!accept:q_smoke_first",
+    "== q_smoke_first available",
+    "true",
+    "#Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post. 0/2",
+    "!tick:q_smoke_first",
+    "#Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post. 1/2",
+    "Smoke First: Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post — done.",
+    "!step:q_smoke_first",
+    "!abandon:q_smoke_first",
+    "Quest taken: Smoke First.",
+    "!accept:q_smoke_first",
+    "#Snare 8 Thistlehog Quills, snare or buy a Silverspine Quill, or drive raiders off a warren. 0/8",
+    "Smoke First: Snare 8 Thistlehog Quills, snare or buy a Silverspine Quill, or drive raiders off a warren — done.",
+    "!step:q_smoke_first",
+    "#Cure 4 Barktan Leather at the Tannery. 0/4",
+    "!tick:q_smoke_first",
+    "#Cure 4 Barktan Leather at the Tannery. 3/4",
+    "Smoke First: Cure 4 Barktan Leather at the Tannery — done.",
+    "!step:q_smoke_first",
+    "#Stitch a leather hood or gloves at the Tannery. Keep one Barktan Leather for the tree. 0/1",
+    "Smoke First: Stitch a leather hood or gloves at the Tannery. Keep one Barktan Leather for the tree — done.",
+    "!step:q_smoke_first",
+    "#After dusk, buy from or sell to a camper at the fire of a lit road camp. 0/1",
+    "Smoke First: After dusk, buy from or sell to a camper at the fire of a lit road camp — done.",
+    "!step:q_smoke_first",
+    "#Bring a Barktan Leather to the Bee Tree. Smoke first: carry 3 Pine Logs, or be stung. 0/1",
+    "The old pouch still gapes at the seam. It wants a patch: one piece of Barktan Leather.",
+    "Quest complete: Smoke First. Claim your reward in the Questbook.",
+    "!ready:q_smoke_first",
+    "Trapping level 2!",
+    "You reached Trapping level 2.",
+    "Leatherwork level 2!",
+    "You reached Leatherwork level 2.",
+    "Reward chest: Rare Gauntlets, [Cruel Iron Gauntlets of Thorns]",
+    "Reward chest: Cruel Iron Gauntlets of Thorns",
+    "Quest reward: Smoke First (180g, 300 Trapping xp, 300 Leatherwork xp, Cruel Iron Gauntlets of Thorns, the title Smokehand).",
+    "Quest complete: Smoke First",
+    "!claim:q_smoke_first",
+    "true",
+    "Quest taken: The Half-Cut Notch.",
+    "!accept:q_twice_lost",
+    "== q_twice_lost available",
+    "true",
+    "#Answer the scratches under the lamp. 0/1",
+    "The boat rocks once and lies still. The scratches ask for two leaves and a bite that keeps.",
+    "The boat leans toward the water, then settles. Something is still missing, or there is too little of it.",
+    "Nothing here answers. The last notch is the ferryman's, and the scratches ask for his boat.",
+    "Nothing here answers. The last notch is the ferryman's, and the scratches ask for his boat.",
+    "The boat lies heavy in the mud and nothing stirs. It is waiting for a new day.",
+    "Quest complete: The Half-Cut Notch. Claim your reward in the Questbook.",
+    "The Stilt Lantern's last notch is cut through. Far out in the Mirefen, the Drowned Shrine's bell rings twice. Q knows who it is for.",
+    "!ready:q_twice_lost",
+    "Reward chest: Rare Boots, [Fleet Iron Boots of the Hollow]",
+    "Reward chest: Fleet Iron Boots of the Hollow",
+    "Quest reward: The Half-Cut Notch (280g, Fleet Iron Boots of the Hollow, the title Ferryman's Friend).",
+    "Quest complete: The Half-Cut Notch",
+    "!claim:q_twice_lost",
+    "true"
+   ],
+   "book": "{\"v\":1,\"a\":{},\"d\":[\"q_smoke_first\",\"q_twice_lost\"],\"j\":[],\"titles\":[\"Smokehand\",\"Ferryman's Friend\"],\"seen\":[\"q_smoke_first\",\"q_twice_lost\"],\"rc\":{},\"pity\":2}",
+   "reloaded": true,
+   "gold": 485,
+   "xp": {
+    "combat": 130359,
+    "logging": 0,
+    "mining": 0,
+    "fishing": 0,
+    "herbalism": 0,
+    "cultivation": 0,
+    "trapping": 300,
+    "smithing": 0,
+    "cooking": 0,
+    "woodcraft": 0,
+    "alchemy": 0,
+    "enchanting": 0,
+    "talismanry": 0,
+    "leatherwork": 300,
+    "stonewright": 0
+   },
+   "gear": [
+    "Cruel Iron Gauntlets of Thorns 24 2",
+    "Fleet Iron Boots of the Hollow 28 2"
+   ]
+  },
+  {
+   "lines": [
+    "Quest taken: Smoke First.",
+    "!accept:q_smoke_first",
+    "== q_smoke_first available",
+    "true",
+    "#Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post. 0/2",
+    "!tick:q_smoke_first",
+    "#Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post. 1/2",
+    "Smoke First: Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post — done.",
+    "!step:q_smoke_first",
+    "!abandon:q_smoke_first",
+    "Quest taken: Smoke First.",
+    "!accept:q_smoke_first",
+    "#Snare 8 Thistlehog Quills, snare or buy a Silverspine Quill, or drive raiders off a warren. 0/8",
+    "Smoke First: Snare 8 Thistlehog Quills, snare or buy a Silverspine Quill, or drive raiders off a warren — done.",
+    "!step:q_smoke_first",
+    "#Cure 4 Barktan Leather at the Tannery. 0/4",
+    "!tick:q_smoke_first",
+    "#Cure 4 Barktan Leather at the Tannery. 3/4",
+    "Smoke First: Cure 4 Barktan Leather at the Tannery — done.",
+    "!step:q_smoke_first",
+    "#Stitch a leather hood or gloves at the Tannery. Keep one Barktan Leather for the tree. 0/1",
+    "Smoke First: Stitch a leather hood or gloves at the Tannery. Keep one Barktan Leather for the tree — done.",
+    "!step:q_smoke_first",
+    "#After dusk, buy from or sell to a camper at the fire of a lit road camp. 0/1",
+    "Smoke First: After dusk, buy from or sell to a camper at the fire of a lit road camp — done.",
+    "!step:q_smoke_first",
+    "#Bring a Barktan Leather to the Bee Tree. Smoke first: carry 3 Pine Logs, or be stung. 0/1",
+    "The old pouch still gapes at the seam. It wants a patch: one piece of Barktan Leather.",
+    "Quest complete: Smoke First. Claim your reward in the Questbook.",
+    "!ready:q_smoke_first",
+    "Trapping level 2!",
+    "You reached Trapping level 2.",
+    "Leatherwork level 2!",
+    "You reached Leatherwork level 2.",
+    "Reward chest: Rare Gauntlets, [Cruel Iron Gauntlets of Thorns]",
+    "Reward chest: Cruel Iron Gauntlets of Thorns",
+    "Quest reward: Smoke First (180g, 300 Trapping xp, 300 Leatherwork xp, Cruel Iron Gauntlets of Thorns, the title Smokehand).",
+    "Quest complete: Smoke First",
+    "!claim:q_smoke_first",
+    "true",
+    "Quest taken: The Half-Cut Notch.",
+    "!accept:q_twice_lost",
+    "== q_twice_lost available",
+    "true",
+    "#Answer the scratches under the lamp. 0/1",
+    "The boat rocks once and lies still. The scratches ask for two leaves and a bite that keeps.",
+    "The boat leans toward the water, then settles. Something is still missing, or there is too little of it.",
+    "Nothing here answers. The last notch is the ferryman's, and the scratches ask for his boat.",
+    "Nothing here answers. The last notch is the ferryman's, and the scratches ask for his boat.",
+    "The boat lies heavy in the mud and nothing stirs. It is waiting for a new day.",
+    "Quest complete: The Half-Cut Notch. Claim your reward in the Questbook.",
+    "The Stilt Lantern's last notch is cut through. Far out in the Mirefen, the Drowned Shrine's bell rings twice. Q knows who it is for.",
+    "!ready:q_twice_lost",
+    "Reward chest: Rare Boots, [Fleet Iron Boots of the Hollow]",
+    "Reward chest: Fleet Iron Boots of the Hollow",
+    "Quest reward: The Half-Cut Notch (280g, Fleet Iron Boots of the Hollow, the title Ferryman's Friend).",
+    "Quest complete: The Half-Cut Notch",
+    "!claim:q_twice_lost",
+    "true"
+   ],
+   "book": "{\"v\":1,\"a\":{},\"d\":[\"q_smoke_first\",\"q_twice_lost\"],\"j\":[],\"titles\":[\"Smokehand\",\"Ferryman's Friend\"],\"seen\":[\"q_smoke_first\",\"q_twice_lost\"],\"rc\":{},\"pity\":2}",
+   "reloaded": true,
+   "gold": 485,
+   "xp": {
+    "combat": 130359,
+    "logging": 0,
+    "mining": 0,
+    "fishing": 0,
+    "herbalism": 0,
+    "cultivation": 0,
+    "trapping": 300,
+    "smithing": 0,
+    "cooking": 0,
+    "woodcraft": 0,
+    "alchemy": 0,
+    "enchanting": 0,
+    "talismanry": 0,
+    "leatherwork": 300,
+    "stonewright": 0
+   },
+   "gear": [
+    "Cruel Iron Gauntlets of Thorns 24 2",
+    "Fleet Iron Boots of the Hollow 28 2"
+   ]
+  },
+  {
+   "lines": [
+    "Quest taken: Smoke First.",
+    "!accept:q_smoke_first",
+    "== q_smoke_first available",
+    "true",
+    "#Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post. 0/2",
+    "!tick:q_smoke_first",
+    "#Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post. 1/2",
+    "Smoke First: Make 2 Hearthroot Mash at the Hearth, or buy them on the Trading Post — done.",
+    "!step:q_smoke_first",
+    "!abandon:q_smoke_first",
+    "Quest taken: Smoke First.",
+    "!accept:q_smoke_first",
+    "#Snare 8 Thistlehog Quills, snare or buy a Silverspine Quill, or drive raiders off a warren. 0/8",
+    "Smoke First: Snare 8 Thistlehog Quills, snare or buy a Silverspine Quill, or drive raiders off a warren — done.",
+    "!step:q_smoke_first",
+    "#Cure 4 Barktan Leather at the Tannery. 0/4",
+    "!tick:q_smoke_first",
+    "#Cure 4 Barktan Leather at the Tannery. 3/4",
+    "Smoke First: Cure 4 Barktan Leather at the Tannery — done.",
+    "!step:q_smoke_first",
+    "#Stitch a leather hood or gloves at the Tannery. Keep one Barktan Leather for the tree. 0/1",
+    "Smoke First: Stitch a leather hood or gloves at the Tannery. Keep one Barktan Leather for the tree — done.",
+    "!step:q_smoke_first",
+    "#After dusk, buy from or sell to a camper at the fire of a lit road camp. 0/1",
+    "Smoke First: After dusk, buy from or sell to a camper at the fire of a lit road camp — done.",
+    "!step:q_smoke_first",
+    "#Bring a Barktan Leather to the Bee Tree. Smoke first: carry 3 Pine Logs, or be stung. 0/1",
+    "The old pouch still gapes at the seam. It wants a patch: one piece of Barktan Leather.",
+    "Quest complete: Smoke First. Claim your reward in the Questbook.",
+    "!ready:q_smoke_first",
+    "Trapping level 2!",
+    "You reached Trapping level 2.",
+    "Leatherwork level 2!",
+    "You reached Leatherwork level 2.",
+    "Reward chest: Rare Gauntlets, [Cruel Iron Gauntlets of Thorns]",
+    "Reward chest: Cruel Iron Gauntlets of Thorns",
+    "Quest reward: Smoke First (180g, 300 Trapping xp, 300 Leatherwork xp, Cruel Iron Gauntlets of Thorns, the title Smokehand).",
+    "Quest complete: Smoke First",
+    "!claim:q_smoke_first",
+    "true",
+    "Quest taken: The Half-Cut Notch.",
+    "!accept:q_twice_lost",
+    "== q_twice_lost available",
+    "true",
+    "#Answer the scratches under the lamp. 0/1",
+    "The boat rocks once and lies still. The scratches ask for two leaves and a bite that keeps.",
+    "The boat leans toward the water, then settles. Something is still missing, or there is too little of it.",
+    "Nothing here answers. The last notch is the ferryman's, and the scratches ask for his boat.",
+    "Nothing here answers. The last notch is the ferryman's, and the scratches ask for his boat.",
+    "The boat lies heavy in the mud and nothing stirs. It is waiting for a new day.",
+    "Quest complete: The Half-Cut Notch. Claim your reward in the Questbook.",
+    "The Stilt Lantern's last notch is cut through. Far out in the Mirefen, the Drowned Shrine's bell rings twice. Q knows who it is for.",
+    "!ready:q_twice_lost",
+    "Reward chest: Rare Boots, [Fleet Iron Boots of the Hollow]",
+    "Reward chest: Fleet Iron Boots of the Hollow",
+    "Quest reward: The Half-Cut Notch (280g, Fleet Iron Boots of the Hollow, the title Ferryman's Friend).",
+    "Quest complete: The Half-Cut Notch",
+    "!claim:q_twice_lost",
+    "true"
+   ],
+   "book": "{\"v\":1,\"a\":{},\"d\":[\"q_smoke_first\",\"q_twice_lost\"],\"j\":[],\"titles\":[\"Smokehand\",\"Ferryman's Friend\"],\"seen\":[\"q_smoke_first\",\"q_twice_lost\"],\"rc\":{},\"pity\":2}",
+   "reloaded": true,
+   "gold": 485,
+   "xp": {
+    "combat": 130359,
+    "logging": 0,
+    "mining": 0,
+    "fishing": 0,
+    "herbalism": 0,
+    "cultivation": 0,
+    "trapping": 300,
+    "smithing": 0,
+    "cooking": 0,
+    "woodcraft": 0,
+    "alchemy": 0,
+    "enchanting": 0,
+    "talismanry": 0,
+    "leatherwork": 300,
+    "stonewright": 0
+   },
+   "gear": [
+    "Cruel Iron Gauntlets of Thorns 24 2",
+    "Fleet Iron Boots of the Hollow 28 2"
+   ]
+  }
+ ],
+ "onOffer": [
+  [
+   "<div class=\"q-card\" data-qcard=\"q_bread_bristles\"><div class=\"q-head\" data-qfold=\"q_bread_bristles\"><span class=\"q-name\">Bread and Bristles</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 8-14</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 6 steps · Found at the Hearth in Brindlehollow · Brindlehollow, The Greenwood</div><div class=\"q-clue\">The cook at the Hearth keeps a list. Quills for the basting brushes, roots for the pot, a favour for the Contract Board, a hideout cleared before supper, and a seat at a fire that is not your own.</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"Trapping\" aria-label=\"Trapping\">🐾</span><span class=\"qs-chip\" title=\"Tilled Field\" aria-label=\"Tilled Field\">🌱</span><span class=\"qs-chip\" title=\"Hearth\" aria-label=\"Hearth\">🍲</span><span class=\"qs-chip\" title=\"Contract Board\" aria-label=\"Contract Board\">📜</span><span class=\"qs-chip\" title=\"Camp\" aria-label=\"Camp\">⛺</span><span class=\"qs-chip\" title=\"Company\" aria-label=\"Company\">🤝</span></li></ol><div class=\"q-gloss\"><div><b>Camp</b>: a monster hideout. Beat its camp leader to clear it.</div><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 150g · 400 Cooking xp · a small reward chest · the title Good Company</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_bread_bristles\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_bread_bristles\"><div class=\"q-head\" data-qfold=\"q_bread_bristles\"><span class=\"q-name\">Bread and Bristles</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 8-14</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 6 steps · Found at the Hearth in Brindlehollow · Brindlehollow, The Greenwood</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_bread_bristles\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_bread_bristles\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_red_hour\"><div class=\"q-head\" data-qfold=\"q_red_hour\"><span class=\"q-name\">The Red Hour</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 6-14</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 1 step · Found at the Old Lookout · The Greenwood</div><div class=\"q-clue\">Cut into the lookout&#39;s rail: &quot;Wayfarers leave a stone for the road. Leave yours again when the red sky closes the day, not in the plain light of day, and the road will remember your name.&quot;</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"A place\" aria-label=\"A place\">🗺</span></li></ol><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 80g · a small reward chest · the title Roadfriend</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_red_hour\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_red_hour\"><div class=\"q-head\" data-qfold=\"q_red_hour\"><span class=\"q-name\">The Red Hour</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 6-14</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 1 step · Found at the Old Lookout · The Greenwood</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_red_hour\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_red_hour\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_drowned_asks\"><div class=\"q-head\" data-qfold=\"q_drowned_asks\"><span class=\"q-name\">What the Drowned One Asks</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 16-26</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 1 step · Found at the Drowned Shrine · Mirefen</div><div class=\"q-clue\">Under the reeds, the basin holds a line of old script: &quot;Bring me a green thing from the water&#39;s edge, a silver thing with teeth from the deepest pool, and a handful of the dark the Lurkers leave behind. Come when night has fallen and the town&#39;s windows are lit.&quot;</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"A place\" aria-label=\"A place\">🗺</span></li></ol><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 260g · a reward chest (3% chance of The Grieving Lantern)</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_drowned_asks\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_drowned_asks\"><div class=\"q-head\" data-qfold=\"q_drowned_asks\"><span class=\"q-name\">What the Drowned One Asks</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 16-26</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 1 step · Found at the Drowned Shrine · Mirefen</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_drowned_asks\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_drowned_asks\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_palisade\"><div class=\"q-head\" data-qfold=\"q_palisade\"><span class=\"q-name\">Stakes Against the Silt</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 14-24</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 6 steps · Found at the Factor&#39;s Post, Sallowmere Stockade · Mirefen</div><div class=\"q-clue\">The factor at Sallowmere wants the palisade restaked before the wet season: oak for the posts, planks for the walk, a steady hand to carry them, a hideout cleared upwind and medicine for the cutters. After that, says the factor, ask the Stilt Lantern.</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"Logging\" aria-label=\"Logging\">🪓</span><span class=\"qs-chip\" title=\"Workbench\" aria-label=\"Workbench\">🔧</span><span class=\"qs-chip\" title=\"Adventurers\" aria-label=\"Adventurers\">🧑</span><span class=\"qs-chip\" title=\"Camp\" aria-label=\"Camp\">⛺</span><span class=\"qs-chip\" title=\"Trading Post\" aria-label=\"Trading Post\">⚖</span><span class=\"qs-chip\" title=\"A place\" aria-label=\"A place\">🗺</span></li></ol><div class=\"q-gloss\"><div><b>Camp</b>: a monster hideout. Beat its camp leader to clear it.</div><div><b>Need</b>: something an adventurer is short of, posted on the Contract Board.</div><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 450g · a reward chest (3% chance of Bramblecoat) · the keepsake Palisade Nail · the title Stakewright</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_palisade\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_palisade\"><div class=\"q-head\" data-qfold=\"q_palisade\"><span class=\"q-name\">Stakes Against the Silt</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 14-24</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 6 steps · Found at the Factor&#39;s Post, Sallowmere Stockade · Mirefen</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_palisade\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_palisade\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_threefold\"><div class=\"q-head\" data-qfold=\"q_threefold\"><span class=\"q-name\">The Threefold Edge</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 30-40</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 2 steps · Found at the Banked Forge · The Ashen Reach</div><div class=\"q-clue\">The embers shift and spell: &quot;Copper for the heart, iron for the spine, cobalt for the edge. Quench all three where the fire has never gone out. Then finish what they began at a forge that belongs to the town.&quot;</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"A place\" aria-label=\"A place\">🗺</span><span class=\"qs-chip\" title=\"Forge\" aria-label=\"Forge\">🔨</span></li></ol><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 520g · a reward chest (5% chance of a unique for your weapon) · the title Threefold Smith</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_threefold\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_threefold\"><div class=\"q-head\" data-qfold=\"q_threefold\"><span class=\"q-name\">The Threefold Edge</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 30-40</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 2 steps · Found at the Banked Forge · The Ashen Reach</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_threefold\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_threefold\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_ring_company\"><div class=\"q-head\" data-qfold=\"q_ring_company\"><span class=\"q-name\">Company for the Stones</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 20-40</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 2 steps · Found at a road camp fire, in a tale told there · The Greenwood, Mirefen, The Ashen Reach</div><div class=\"q-clue\">A camper&#39;s tale: &quot;The old rings get lonely. When the moon is up, stand in one wearing something you carved yourself from a beast you hunted.&quot;</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"Talismans\" aria-label=\"Talismans\">🦴</span><span class=\"qs-chip\" title=\"A place\" aria-label=\"A place\">🗺</span></li></ol><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 380g · a reward chest · the keepsake Ringstone Pebble · the title Ringkeeper</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_ring_company\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_ring_company\"><div class=\"q-head\" data-qfold=\"q_ring_company\"><span class=\"q-name\">Company for the Stones</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 20-40</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 2 steps · Found at a road camp fire, in a tale told there · The Greenwood, Mirefen, The Ashen Reach</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_ring_company\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_ring_company\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_sleepers_count\"><div class=\"q-head\" data-qfold=\"q_sleepers_count\"><span class=\"q-name\">The Sleeper&#39;s Count</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 44-56</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 2 steps · Found at the Sleeper in the Snow · The Whitewold</div><div class=\"q-clue\">In his coat, a letter: &quot;I hid my brother&#39;s ring beneath the town, down the old stair. Count the floors so: the days I walked, times the dogs that came home.&quot;</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"The Hollow Stair\" aria-label=\"The Hollow Stair\">🕳</span><span class=\"qs-chip\" title=\"The Hollow Stair\" aria-label=\"The Hollow Stair\">🕳</span></li></ol><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 900g · a reward chest (10% chance of Fenn&#39;s Tally) · the title Tally Keeper</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_sleepers_count\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_sleepers_count\"><div class=\"q-head\" data-qfold=\"q_sleepers_count\"><span class=\"q-name\">The Sleeper&#39;s Count</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 44-56</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 2 steps · Found at the Sleeper in the Snow · The Whitewold</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_sleepers_count\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_sleepers_count\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_masons_debt\"><div class=\"q-head\" data-qfold=\"q_masons_debt\"><span class=\"q-name\">The Mason&#39;s Debt</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 16-30</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 6 steps · Found at the Mason&#39;s Yard · Brindlehollow, Mirefen</div><div class=\"q-clue\">The mason owes the stockade a debt in dressed slate. Cut it in the fen, dress it, sell a few, put a keen edge on something tough, and lay the rest. Then read the Waystone at dusk.</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"The crags\" aria-label=\"The crags\">⛰</span><span class=\"qs-chip\" title=\"Mason&#39;s Yard\" aria-label=\"Mason&#39;s Yard\">🧱</span><span class=\"qs-chip\" title=\"Trading Post\" aria-label=\"Trading Post\">⚖</span><span class=\"qs-chip\" title=\"Hones\" aria-label=\"Hones\">🗡</span><span class=\"qs-chip\" title=\"The realm&#39;s works\" aria-label=\"The realm&#39;s works\">🏛</span><span class=\"qs-chip\" title=\"A place\" aria-label=\"A place\">🗺</span></li></ol><div class=\"q-gloss\"><div><b>Elite</b>: a named monster with a special trait, tougher than its kin.</div><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 380g · 600 Stonewright xp · a reward chest · the keepsake Mason&#39;s Tally Chisel · the title Slatehand</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_masons_debt\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_masons_debt\"><div class=\"q-head\" data-qfold=\"q_masons_debt\"><span class=\"q-name\">The Mason&#39;s Debt</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 16-30</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 6 steps · Found at the Mason&#39;s Yard · Brindlehollow, Mirefen</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_masons_debt\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_masons_debt\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_kiln_letters\"><div class=\"q-head\" data-qfold=\"q_kiln_letters\"><span class=\"q-name\">Letters for the Kiln</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 30-42</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 5 steps · Found at the Factor&#39;s Counter, Scorchwell Redoubt · The Ashen Reach</div><div class=\"q-clue\">The factor at Scorchwell wants the kiln&#39;s letters answered: pepper for the tonic, a caravan walked home, a warlord&#39;s den cleared, and the Old Beacon tended at dusk with the tonics in hand.</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"Tilled Field\" aria-label=\"Tilled Field\">🌱</span><span class=\"qs-chip\" title=\"Alembic\" aria-label=\"Alembic\">⚗</span><span class=\"qs-chip\" title=\"Caravans\" aria-label=\"Caravans\">🛒</span><span class=\"qs-chip\" title=\"Camp\" aria-label=\"Camp\">⛺</span><span class=\"qs-chip\" title=\"A place\" aria-label=\"A place\">🗺</span></li></ol><div class=\"q-gloss\"><div><b>Camp</b>: a monster hideout. Beat its camp leader to clear it.</div><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 620g · 800 Alchemy xp · a reward chest (5% chance of Crown of the Tallow King) · the keepsake Sooted Kiln Letter · the title Kilnrunner</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_kiln_letters\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_kiln_letters\"><div class=\"q-head\" data-qfold=\"q_kiln_letters\"><span class=\"q-name\">Letters for the Kiln</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 30-42</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 5 steps · Found at the Factor&#39;s Counter, Scorchwell Redoubt · The Ashen Reach</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_kiln_letters\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_kiln_letters\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_borrowed_beat\"><div class=\"q-head\" data-qfold=\"q_borrowed_beat\"><span class=\"q-name\">A Borrowed Heartbeat</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 46-62</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 6 steps · Found at the Alembic in Brindlehollow · Brindlehollow, The Whitewold</div><div class=\"q-clue\">A note under the Alembic&#39;s rack: &quot;A heart can be lent. Bring down something huge, brew the cordial, put it in kind hands, dive deep, strengthen what you wear, and listen at the harp when the day is new.&quot;</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"World boss\" aria-label=\"World boss\">🐉</span><span class=\"qs-chip\" title=\"Alembic\" aria-label=\"Alembic\">⚗</span><span class=\"qs-chip\" title=\"Adventurers\" aria-label=\"Adventurers\">🧑</span><span class=\"qs-chip\" title=\"The Hollow Stair\" aria-label=\"The Hollow Stair\">🕳</span><span class=\"qs-chip\" title=\"Enchanting\" aria-label=\"Enchanting\">✨</span><span class=\"qs-chip\" title=\"A place\" aria-label=\"A place\">🗺</span></li></ol><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 1100g · 1500 Alchemy xp · a reward chest (10% chance of Sliver of the Pale Moon) · the keepsake Emptied Cordial Vial · the title Kindly Hand</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_borrowed_beat\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_borrowed_beat\"><div class=\"q-head\" data-qfold=\"q_borrowed_beat\"><span class=\"q-name\">A Borrowed Heartbeat</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 46-62</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 6 steps · Found at the Alembic in Brindlehollow · Brindlehollow, The Whitewold</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_borrowed_beat\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_borrowed_beat\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_smoke_first\"><div class=\"q-head\" data-qfold=\"q_smoke_first\"><span class=\"q-name\">Smoke First</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 10-18</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 6 steps · Found at the Bee Tree · Brindlehollow, The Greenwood</div><div class=\"q-clue\">A honey-hunter cut SMOKE FIRST into this bark, and he knew why. Raiders had his snares, and old wax has cracked his pouch. Bait a line as he did, cure a hide, stitch something to wear, trade for news at a road fire, then bring his tree a patch.</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"Hearth\" aria-label=\"Hearth\">🍲</span><span class=\"qs-chip\" title=\"Trapping\" aria-label=\"Trapping\">🐾</span><span class=\"qs-chip\" title=\"Tannery\" aria-label=\"Tannery\">🧵</span><span class=\"qs-chip\" title=\"Tannery\" aria-label=\"Tannery\">🧵</span><span class=\"qs-chip\" title=\"Company\" aria-label=\"Company\">🤝</span><span class=\"qs-chip\" title=\"A place\" aria-label=\"A place\">🗺</span></li></ol><div class=\"q-gloss\"><div><b>Warren</b>: a burrow out in the wilds where you set a snare. Raiders dig one up now and then.</div><div><b>Road camp</b>: a fire by the road where adventurers spend the night. Click the fire to trade.</div><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 180g · 300 Trapping xp · 300 Leatherwork xp · a reward chest (3% chance of Old Wren&#39;s Patient Hands) · the title Smokehand</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_smoke_first\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_smoke_first\"><div class=\"q-head\" data-qfold=\"q_smoke_first\"><span class=\"q-name\">Smoke First</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 10-18</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · 6 steps · Found at the Bee Tree · Brindlehollow, The Greenwood</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_smoke_first\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_smoke_first\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_twice_lost\"><div class=\"q-head\" data-qfold=\"q_twice_lost\"><span class=\"q-name\">The Half-Cut Notch</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 18-28</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 1 step · Found at the Stilt Lantern · Mirefen</div><div class=\"q-clue\">Scratched under the lamp, in a cramped hand: &quot;The last notch is the ferryman&#39;s, and only half cut. When the day is new, bring his boat two leaves of what this lamp drinks, and a bite that keeps for ever. Then somebody can finish it.&quot;</div><ol class=\"q-steps\"><li class=\"qs ahead\"><span class=\"qs-lbl\">Steps:</span><span class=\"qs-chip\" title=\"A place\" aria-label=\"A place\">🗺</span></li></ol><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 280g · a reward chest (5% chance of Hearthstride) · the title Ferryman&#39;s Friend</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_twice_lost\">Take quest</button><span class=\"spacer\"></span></div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_twice_lost\"><div class=\"q-head\" data-qfold=\"q_twice_lost\"><span class=\"q-name\">The Half-Cut Notch</span><span class=\"q-tag new\">New</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 18-28</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · 1 step · Found at the Stilt Lantern · Mirefen</div><div class=\"q-acts\"><button class=\"primary\" data-qa=\"accept\" data-q=\"q_twice_lost\">Take quest</button><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_twice_lost\">Unfold to see clue</button></div></div>"
+  ]
+ ],
+ "done": [
+  [
+   "<div class=\"q-card\" data-qcard=\"q_twice_lost\"><div class=\"q-head\" data-qfold=\"q_twice_lost\"><span class=\"q-name\">The Half-Cut Notch</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 18-28</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at the Stilt Lantern · Mirefen</div><div class=\"q-clue\">Scratched under the lamp, in a cramped hand: &quot;The last notch is the ferryman&#39;s, and only half cut. When the day is new, bring his boat two leaves of what this lamp drinks, and a bite that keeps for ever. Then somebody can finish it.&quot;</div><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">Two leaves and a bite, laid on bare boards as the day came up. Out in the fen the old bell rang twice, as it does for the lost, and Hesk&#39;s last notch is cut clean through.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 280g · a reward chest (15% chance of Hearthstride) · the title Ferryman&#39;s Friend</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_twice_lost\"><div class=\"q-head\" data-qfold=\"q_twice_lost\"><span class=\"q-name\">The Half-Cut Notch</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 18-28</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at the Stilt Lantern · Mirefen</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_twice_lost\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_smoke_first\"><div class=\"q-head\" data-qfold=\"q_smoke_first\"><span class=\"q-name\">Smoke First</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 10-18</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Bee Tree · Brindlehollow, The Greenwood</div><div class=\"q-clue\">A honey-hunter cut SMOKE FIRST into this bark, and he knew why. Raiders had his snares, and old wax has cracked his pouch. Bait a line as he did, cure a hide, stitch something to wear, trade for news at a road fire, then bring his tree a patch.</div><div class=\"q-gloss\"><div><b>Warren</b>: a burrow out in the wilds where you set a snare. Raiders dig one up now and then.</div><div><b>Road camp</b>: a fire by the road where adventurers spend the night. Click the fire to trade.</div><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">Mash for the line, bark for the hide, a trade by a road fire, and a patch on an old pouch. ASK ME HOW I KNOW, he cut under the rest. You could answer for him now.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 180g · 300 Trapping xp · 300 Leatherwork xp · a reward chest (13% chance of Old Wren&#39;s Patient Hands) · the title Smokehand</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_smoke_first\"><div class=\"q-head\" data-qfold=\"q_smoke_first\"><span class=\"q-name\">Smoke First</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 10-18</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Bee Tree · Brindlehollow, The Greenwood</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_smoke_first\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_borrowed_beat\"><div class=\"q-head\" data-qfold=\"q_borrowed_beat\"><span class=\"q-name\">A Borrowed Heartbeat</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 46-62</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Alembic in Brindlehollow · Brindlehollow, The Whitewold</div><div class=\"q-clue\">A note under the Alembic&#39;s rack: &quot;A heart can be lent. Bring down something huge, brew the cordial, put it in kind hands, dive deep, strengthen what you wear, and listen at the harp when the day is new.&quot;</div><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">A heart was lent, a stair was walked, and the harp played something gentle at first light. Somewhere in town, a friend is back on their feet and does not know whom to thank.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 1100g · 1500 Alchemy xp · a reward chest (20% chance of Sliver of the Pale Moon) · the keepsake Emptied Cordial Vial · the title Kindly Hand</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_borrowed_beat\"><div class=\"q-head\" data-qfold=\"q_borrowed_beat\"><span class=\"q-name\">A Borrowed Heartbeat</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 46-62</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Alembic in Brindlehollow · Brindlehollow, The Whitewold</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_borrowed_beat\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_kiln_letters\"><div class=\"q-head\" data-qfold=\"q_kiln_letters\"><span class=\"q-name\">Letters for the Kiln</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 30-42</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Factor&#39;s Counter, Scorchwell Redoubt · The Ashen Reach</div><div class=\"q-clue\">The factor at Scorchwell wants the kiln&#39;s letters answered: pepper for the tonic, a caravan walked home, a warlord&#39;s den cleared, and the Old Beacon tended at dusk with the tonics in hand.</div><div class=\"q-gloss\"><div><b>Camp</b>: a monster hideout. Beat its camp leader to clear it.</div><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">The peppers are brewed, the caravan is home, the warlord is quiet, and the beacon burned warm at dusk. Scorchwell has its letters answered, sealed with soot.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 620g · 800 Alchemy xp · a reward chest (15% chance of Crown of the Tallow King) · the keepsake Sooted Kiln Letter · the title Kilnrunner</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_kiln_letters\"><div class=\"q-head\" data-qfold=\"q_kiln_letters\"><span class=\"q-name\">Letters for the Kiln</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 30-42</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Factor&#39;s Counter, Scorchwell Redoubt · The Ashen Reach</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_kiln_letters\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_masons_debt\"><div class=\"q-head\" data-qfold=\"q_masons_debt\"><span class=\"q-name\">The Mason&#39;s Debt</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 16-30</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Mason&#39;s Yard · Brindlehollow, Mirefen</div><div class=\"q-clue\">The mason owes the stockade a debt in dressed slate. Cut it in the fen, dress it, sell a few, put a keen edge on something tough, and lay the rest. Then read the Waystone at dusk.</div><div class=\"q-gloss\"><div><b>Elite</b>: a named monster with a special trait, tougher than its kin.</div><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">The slate is cut, dressed, sold and laid, and the Waystone gave up its plaque at dusk: a mason&#39;s tally, with your name cut under the last line.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 380g · 600 Stonewright xp · a reward chest · the keepsake Mason&#39;s Tally Chisel · the title Slatehand</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_masons_debt\"><div class=\"q-head\" data-qfold=\"q_masons_debt\"><span class=\"q-name\">The Mason&#39;s Debt</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 16-30</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Mason&#39;s Yard · Brindlehollow, Mirefen</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_masons_debt\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_sleepers_count\"><div class=\"q-head\" data-qfold=\"q_sleepers_count\"><span class=\"q-name\">The Sleeper&#39;s Count</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 44-56</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at the Sleeper in the Snow · The Whitewold</div><div class=\"q-clue\">In his coat, a letter: &quot;I hid my brother&#39;s ring beneath the town, down the old stair. Count the floors so: the days I walked, times the dogs that came home.&quot;</div><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">Four days, three dogs, twelve floors. Under a loose flagstone lay a brother&#39;s ring, and the Sleeper&#39;s count came out true. The snow lies lighter on him now.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 900g · a reward chest (20% chance of Fenn&#39;s Tally) · the title Tally Keeper</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_sleepers_count\"><div class=\"q-head\" data-qfold=\"q_sleepers_count\"><span class=\"q-name\">The Sleeper&#39;s Count</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 44-56</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at the Sleeper in the Snow · The Whitewold</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_sleepers_count\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_ring_company\"><div class=\"q-head\" data-qfold=\"q_ring_company\"><span class=\"q-name\">Company for the Stones</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 20-40</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at a road camp fire, in a tale told there · The Greenwood, Mirefen, The Ashen Reach</div><div class=\"q-clue\">A camper&#39;s tale: &quot;The old rings get lonely. When the moon is up, stand in one wearing something you carved yourself from a beast you hunted.&quot;</div><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">You stood among the old stones with a carved charm at your throat and the moon overhead. Something in the ring settled, and the stones felt less alone.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 380g · a reward chest · the keepsake Ringstone Pebble · the title Ringkeeper</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_ring_company\"><div class=\"q-head\" data-qfold=\"q_ring_company\"><span class=\"q-name\">Company for the Stones</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 20-40</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at a road camp fire, in a tale told there · The Greenwood, Mirefen, The Ashen Reach</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_ring_company\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_threefold\"><div class=\"q-head\" data-qfold=\"q_threefold\"><span class=\"q-name\">The Threefold Edge</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 30-40</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at the Banked Forge · The Ashen Reach</div><div class=\"q-clue\">The embers shift and spell: &quot;Copper for the heart, iron for the spine, cobalt for the edge. Quench all three where the fire has never gone out. Then finish what they began at a forge that belongs to the town.&quot;</div><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">Three metals went into the old embers and came out as one edge. The Banked Forge has not gone cold since, and a town forge now holds a blade with its voice in it.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 520g · a reward chest (15% chance of a unique for your weapon) · the title Threefold Smith</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_threefold\"><div class=\"q-head\" data-qfold=\"q_threefold\"><span class=\"q-name\">The Threefold Edge</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 30-40</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at the Banked Forge · The Ashen Reach</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_threefold\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_palisade\"><div class=\"q-head\" data-qfold=\"q_palisade\"><span class=\"q-name\">Stakes Against the Silt</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 14-24</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Factor&#39;s Post, Sallowmere Stockade · Mirefen</div><div class=\"q-clue\">The factor at Sallowmere wants the palisade restaked before the wet season: oak for the posts, planks for the walk, a steady hand to carry them, a hideout cleared upwind and medicine for the cutters. After that, says the factor, ask the Stilt Lantern.</div><div class=\"q-gloss\"><div><b>Camp</b>: a monster hideout. Beat its camp leader to clear it.</div><div><b>Need</b>: something an adventurer is short of, posted on the Contract Board.</div><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">New oak stakes stand in the silt, a hideout is cold, the cutters have their medicine, and the factor owes you a favour. The chest under the lantern held the first nail of the old palisade.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 450g · a reward chest (13% chance of Bramblecoat) · the keepsake Palisade Nail · the title Stakewright</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_palisade\"><div class=\"q-head\" data-qfold=\"q_palisade\"><span class=\"q-name\">Stakes Against the Silt</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 14-24</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Factor&#39;s Post, Sallowmere Stockade · Mirefen</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_palisade\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_drowned_asks\"><div class=\"q-head\" data-qfold=\"q_drowned_asks\"><span class=\"q-name\">What the Drowned One Asks</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 16-26</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at the Drowned Shrine · Mirefen</div><div class=\"q-clue\">Under the reeds, the basin holds a line of old script: &quot;Bring me a green thing from the water&#39;s edge, a silver thing with teeth from the deepest pool, and a handful of the dark the Lurkers leave behind. Come when night has fallen and the town&#39;s windows are lit.&quot;</div><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">A leaf, a fish and a handful of dark, laid in the basin after sundown. The water took them without a ripple, and left something on the stones for you.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 260g · a reward chest (13% chance of The Grieving Lantern)</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_drowned_asks\"><div class=\"q-head\" data-qfold=\"q_drowned_asks\"><span class=\"q-name\">What the Drowned One Asks</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 16-26</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at the Drowned Shrine · Mirefen</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_drowned_asks\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_red_hour\"><div class=\"q-head\" data-qfold=\"q_red_hour\"><span class=\"q-name\">The Red Hour</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 6-14</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at the Old Lookout · The Greenwood</div><div class=\"q-clue\">Cut into the lookout&#39;s rail: &quot;Wayfarers leave a stone for the road. Leave yours again when the red sky closes the day, not in the plain light of day, and the road will remember your name.&quot;</div><div class=\"q-gloss\"><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">You laid your stone as the sky went red, and the cairn took it like a name. Travellers on the Greenwood road call you Roadfriend now.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 80g · a small reward chest · the title Roadfriend</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_red_hour\"><div class=\"q-head\" data-qfold=\"q_red_hour\"><span class=\"q-name\">The Red Hour</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 6-14</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Riddle · Found at the Old Lookout · The Greenwood</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_red_hour\">Unfold to see clue</button></div></div>"
+  ],
+  [
+   "<div class=\"q-card\" data-qcard=\"q_bread_bristles\"><div class=\"q-head\" data-qfold=\"q_bread_bristles\"><span class=\"q-name\">Bread and Bristles</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 8-14</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Hearth in Brindlehollow · Brindlehollow, The Greenwood</div><div class=\"q-clue\">The cook at the Hearth keeps a list. Quills for the basting brushes, roots for the pot, a favour for the Contract Board, a hideout cleared before supper, and a seat at a fire that is not your own.</div><div class=\"q-gloss\"><div><b>Camp</b>: a monster hideout. Beat its camp leader to clear it.</div><div><b>Reward chest</b>: a chest with one piece of gear, rolled for your level.</div></div><div class=\"q-journal\">Quills for the brushes, roots for the pot, a board notice, a camp cleared, and a fire shared. Brindlehollow knows your face now.</div><div class=\"q-reward\"><span class=\"dim\">Reward:</span> 150g · 400 Cooking xp · a small reward chest · the title Good Company</div></div>",
+   "<div class=\"q-card folded\" data-qcard=\"q_bread_bristles\"><div class=\"q-head\" data-qfold=\"q_bread_bristles\"><span class=\"q-name\">Bread and Bristles</span><span class=\"spacer\"></span><span class=\"q-lvl\">Level 8-14</span><span class=\"q-fold\" aria-hidden=\"true\">▸</span></div>\n    <div class=\"q-sub dim fs-xs\">Errand · Found at the Hearth in Brindlehollow · Brindlehollow, The Greenwood</div><div class=\"q-acts\"><span class=\"spacer\"></span><button class=\"q-more\" data-qfold=\"q_bread_bristles\">Unfold to see clue</button></div></div>"
+  ]
+ ],
+ "pity": [
+  [
+   "150g",
+   "400 Cooking xp",
+   "a small reward chest",
+   "the title Good Company"
+  ],
+  [
+   "80g",
+   "a small reward chest",
+   "the title Roadfriend"
+  ],
+  [
+   "260g",
+   "a reward chest (13% chance of The Grieving Lantern)"
+  ],
+  [
+   "450g",
+   "a reward chest (13% chance of Bramblecoat)",
+   "the keepsake Palisade Nail",
+   "the title Stakewright"
+  ],
+  [
+   "520g",
+   "a reward chest (15% chance of a unique for your weapon)",
+   "the title Threefold Smith"
+  ],
+  [
+   "380g",
+   "a reward chest",
+   "the keepsake Ringstone Pebble",
+   "the title Ringkeeper"
+  ],
+  [
+   "900g",
+   "a reward chest (20% chance of Fenn's Tally)",
+   "the title Tally Keeper"
+  ],
+  [
+   "380g",
+   "600 Stonewright xp",
+   "a reward chest",
+   "the keepsake Mason's Tally Chisel",
+   "the title Slatehand"
+  ],
+  [
+   "620g",
+   "800 Alchemy xp",
+   "a reward chest (15% chance of Crown of the Tallow King)",
+   "the keepsake Sooted Kiln Letter",
+   "the title Kilnrunner"
+  ],
+  [
+   "1100g",
+   "1500 Alchemy xp",
+   "a reward chest (20% chance of Sliver of the Pale Moon)",
+   "the keepsake Emptied Cordial Vial",
+   "the title Kindly Hand"
+  ],
+  [
+   "180g",
+   "300 Trapping xp",
+   "300 Leatherwork xp",
+   "a reward chest (13% chance of Old Wren's Patient Hands)",
+   "the title Smokehand"
+  ],
+  [
+   "280g",
+   "a reward chest (15% chance of Hearthstride)",
+   "the title Ferryman's Friend"
+  ]
+ ],
+ "v1": {
+  "book": "{\"v\":1,\"a\":{},\"d\":[],\"j\":[\"gw_lookout\",\"gw_cache\"],\"titles\":[],\"seen\":[],\"rc\":{},\"pity\":0}",
+  "offer": [
+   "q_bread_bristles"
+  ]
+ }
+}
