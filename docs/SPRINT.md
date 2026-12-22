@@ -31,7 +31,7 @@ Goals (owner priority -> role):
 Hand-off still open: ML4 working works on `wip/works2` (10 failures in the full suite, see the roadmap).
 
 ## Shipped
-- 01:34 session (06:34 UTC): #399 (goal 5, `release.mjs` over REST, proved by merging itself), vNEXT in one combined
+- 01:34 session (06:34 UTC): #399 (goal 5, `release.mjs` over REST, proved by merging itself), v0.212.0 in one combined
   release (goal 2: the Keeping Pool; goal 3: Polish UI 4; goal 4: QA 13, two small defects fixed). QA's gate on the pool
   failed first and found a real spawn flaw, live since Old Rootgrubber. The merge waited for #398 (the server's launch) at
   the local session's request.
