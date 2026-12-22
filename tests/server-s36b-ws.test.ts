@@ -1,6 +1,6 @@
 // S3.6b (docs/design/server-s3.md "Build plan S3.6b" §2): several players over real sockets, one of them hostile, broken or
 // unlucky; the others play on. A server of the test's own (a temp folder, port 0), its loop off: the test ticks it. Short
-// times: a grace of 400 ms, a ping every 100 ms, a silence of 300 ms.
+// times: a grace of 400 ms, a ping every 100 ms (a silence of 300 ms only where the case is about it: QUICK).
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { connect, type Socket } from 'node:net';
@@ -35,7 +35,7 @@ const until = async (what: () => boolean, ms = 5000) => {
 async function serve(seats: number, realm: Partial<RealmOptions> = {}, deps: StartOptions['deps'] = {}, home = join(root, `h${++n}`), now: () => number = Date.now) {
   const lines: string[] = [];
   const cfg = { ...defaultConfig(home, join(home, 'app')), port: 0, folk: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), realm: true };
-  const app = await startServer(cfg, { now, log: (l) => lines.push(l), deps: { realmLimits: { pingEveryMs: 100, idleMs: 300 }, ...deps, realm: { warm: 'none', loop: false, maxPlayers: seats, graceMs: GRACE, ...realm } } });
+  const app = await startServer(cfg, { now, log: (l) => lines.push(l), deps: { ...PATIENT, ...deps, realm: { warm: 'none', loop: false, maxPlayers: seats, graceMs: GRACE, ...realm } } });
   apps.push(app);
   await app.realmReady;
   const host = app.realm!;
@@ -156,10 +156,12 @@ const knock = (app: ServerApp, t: string) =>
 const whole = (c: any) => JSON.parse(JSON.stringify({ ...c, stats: { ...c.stats, playSeconds: 0 } }));
 /** A silence long enough that the server only learns of a cut from the cut itself (the cases that are not about silence). */
 const PATIENT = { realmLimits: { pingEveryMs: 100, idleMs: 60_000 } };
+/** A silence of 300 ms: for the case that is about silence, and no other (a slow machine is silent that long by itself). */
+const QUICK = { realmLimits: { pingEveryMs: 100, idleMs: 300 } };
 
 describe('S3.6b: four players, one of them trouble', () => {
   it('all four are in, each with a character of their own, and hear the realm', async () => {
-    const w = await serve(4, {}, PATIENT);
+    const w = await serve(4);
     const p = await party(w, 4);
     expect(p.map((x) => w.host.seated(x.id))).toEqual([true, true, true, true]);
     expect(p.map((x) => x.got.find((m) => m.t === 'welcome').d.pid)).toEqual(p.map((x) => x.id));
@@ -340,7 +342,7 @@ describe('S3.6b: floods, slowly and early', () => {
 
 describe('S3.6b: connections that end', () => {
   it('a vanished phone (its socket paused, no pong): the seat stays and the character is in the world until the server gives the socket up (idleMs), then GRACE_MS more; then parked and saved, the seat free; no line of error', async () => {
-    const w = await serve(1);
+    const w = await serve(1, {}, QUICK);
     const who = await invite(w.app, 'v');
     const s = await phone(w.app, who.key, 'Van');
     const t0 = Date.now(); // (its hello, the last thing it says, is read after this)
@@ -365,7 +367,7 @@ describe('S3.6b: connections that end', () => {
     await w.app.close();
   }, 40_000);
   it('a cut one (`destroy`, or `ws.close()` without a code, or 1001): the seat stays GRACE_MS; back within it, it is the same character object, with their action and path, and the first snapshot has their chat; nobody else saw them go', async () => {
-    const w = await serve(4, {}, PATIENT);
+    const w = await serve(4);
     const [eye] = await party(w, 1);
     const who = [await invite(w.app, 'c0'), await invite(w.app, 'c1'), await invite(w.app, 'c2')];
     const names = ['Destroyed', 'Closed', 'Away'];
@@ -466,7 +468,7 @@ describe('S3.6b: connections that end', () => {
     await w.app.close();
   }, 40_000);
   it('a second socket that never says hello holds no seat: the first leaves as ever (a goodbye at once, a cut after the grace), and no seat is left with nobody in it', async () => {
-    const w = await serve(2, {}, PATIENT);
+    const w = await serve(2);
     const who = await party(w, 2);
     for (const x of who) {
       const mute = new WebSocket(`ws://127.0.0.1:${w.app.port}/ws?t=${await ticket(w.app, x.key)}`);
@@ -481,7 +483,7 @@ describe('S3.6b: connections that end', () => {
     await w.app.close();
   }, 40_000);
   it('two devices of one player: the second takes over; the first hears `elsewhere`, and closing (or vanishing) it afterwards never starts the grace, never ends the stay', async () => {
-    const w = await serve(2, {}, PATIENT);
+    const w = await serve(2);
     const [a] = await party(w, 1);
     const seat = seatOf(w, a.id);
     const actor = seat.actor;
@@ -672,7 +674,7 @@ describe('S3.6b: a full realm', () => {
     expect(files.length).toBeGreaterThan(0);
     for (const f of files) writeFileSync(f, 'not a document');
 
-    const v = await serve(2, {}, PATIENT, home);
+    const v = await serve(2, {}, {}, home);
     const other = await page(v.app, b.key);
     const from = v.lines.length;
     for (let i = 0; i < 4; i++) {

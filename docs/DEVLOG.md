@@ -3494,3 +3494,12 @@
 - Lamps, a small motion-sensitive night effect and staggered lighting for windows and thresholds.
 - Added a visual guide and regression checks for pixel bounds, geometry batching, fades and lighting.
   No new dependencies, gameplay, networking or save changes.
+
+## v0.214.2 — Low frame rate when zoomed out (engine-programmer; owner report)
+- Cause: the 3D ground layer was one canvas over the whole view (1430x658 at zoom 2.5, 2794x1231 at 1.25), repainted and uploaded every frame because every walker's contact shade was painted on it. It cost little on a free graphics card and a lot on a shared one: during the slow runs another 3D program and a helper held about 55-68% of the card.
+- Proof (old build, zoom 1.25, 60 Hz mode, quality pinned, 4 interleaved rounds): 57 fps, 36% of frames over 17.5 ms, 12% over 25 ms; without the layer painted or sent 78 fps, 5%, 0%. This browser's own GPU time per frame 10.7 -> 2.3 ms (Windows' counter, which includes some waiting).
+- Now: contact shades are one instanced draw (`World3D.shade`); every other mark is measured, then painted in its own patch of a small canvas (`three/groundlayer.ts`; 256x256 in the views measured, nothing at all without marks). A painter given to `Renderer.onGround` runs twice in 3D, at the end of the frame: it only paints. One call per mark.
+- Old against new, card free by then, no cap, two runs each: zoom 1.25 470 / 415 -> 459 / 531 fps, zoom 1.6 558 / 504 -> 541 / 577 (within the noise); GPU time per frame at 1.25 1.09 -> 0.95 ms. **Not measured: old against new under the other program's load** (it had closed).
+- Adaptive quality fell from 3 to 0 under that load, and could climb back only twice a session. It now judges the middle frame of each half second (stalls among fast frames cost nothing), and a climb that holds is not counted. A load that slows most frames still lowers it, until the load is gone.
+- Pictures: the same frozen scenes in both builds (town and wilds, day and night, zooms 2.5 / 1.6 / 1.25) differ only at the rings' edges (part of a pixel), in drifting motes and smoke, and in a walker's pose. Classic 2D, a phone and a fight looked at, no page errors. Simhash unchanged.
+- `scripts/realmprof.mjs`: frame spread, GPU time and interleaved A/B switches on a served page.

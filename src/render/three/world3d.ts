@@ -21,6 +21,7 @@ import { qualityStep } from './quality';
 import { FEW, MixedBatch } from './mixed';
 import { SwingTrails } from './trails';
 import { GrassTufts, TUFT_DRY, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftKind, tuftZoomK, type TuftGround } from './grass';
+import { GroundLayer } from './groundlayer';
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
 import { shopLight } from '../towncraft';
@@ -75,6 +76,8 @@ const GROUND_RES = 2; // ground texture upscale: crisp tile art under linear fil
 export const RIPPLES = 128;
 /** Light pools (lanterns at night) drawn per frame as instanced quads; more than this in view are left out. */
 export const LIGHT_POOLS = 160;
+/** Contact shades there is room for at first (`World3D.shade`): the room doubles when a view holds more. */
+const SHADES = 256;
 /** One look of light pool on the ground (`World3D.lightPool`): its instanced quads and how many are drawn this frame. */
 interface LightPools {
   mesh: THREE.InstancedMesh;
@@ -82,6 +85,8 @@ interface LightPools {
   n: number;
   /** Coloured per pool (a white disc times the colour). */
   tinted: boolean;
+  /** How many it has room for. */
+  cap: number;
 }
 /** The layer of what only the sun's shadow camera sees (the terrain's shadow casters). */
 const CASTER_LAYER = 1;
@@ -778,25 +783,24 @@ export class World3D {
    */
   private fewMax = FEW;
   private frameNo = 0;
-  // ground layer: a canvas over the view, laid on the ground, for 2D ground marks (rings, telegraphs, stair props)
-  readonly decalCtx: CanvasRenderingContext2D;
+  /** Ground layer pixels per tile: 2D ground marks (rings, telegraphs, stair props) are painted at this scale. */
   readonly decalPpt = 22;
-  private decalTex: THREE.CanvasTexture;
-  private decalMesh: THREE.Mesh;
-  private decalUsed = false;
-  private decalWas = false;
+  /** The ground marks of the frame, each in its own small patch (groundlayer.ts). */
+  private ground = new GroundLayer(this.decalPpt, Math.sin(PITCH), decodeSrgbMap);
+  /** The view's tile rectangle this frame (viewRect). */
   private dx0 = 0;
   private dy0 = 0;
-  /** The far corner of the view's tile rectangle (beginDecal). */
   private dx1 = 0;
   private dy1 = 0;
   /** Adaptive quality: steps down (sharpness, then shadow detail, then shadows) while frames stay slow, and back up
    * after a long run of fast ones (quality.ts). */
   quality = 3;
   slow = 0;
-  /** Fast frames in a row and step-ups so far (quality.ts). */
+  /** Fast frames in a row, failed step-ups so far and time since the last one (quality.ts). */
   fast = 0;
   ups = 0;
+  sinceUp = Infinity;
+  spell = { t: 0, n: 0, slow: 0, fast: 0 };
   private time = 0;
   private cw = 0;
   private ch = 0;
@@ -806,6 +810,8 @@ export class World3D {
   private q = new THREE.Quaternion();
   /** Light pools on the ground this frame (`lightPool`), by look: one instanced draw each instead of painting the ground layer. */
   private lightPools = new Map<HTMLCanvasElement, LightPools>();
+  /** Contact shades under walkers and trees this frame (`shade`): one instanced draw beneath every ground mark. */
+  private shades: LightPools | null = null;
   private poolCols = new Map<string, THREE.Color>();
   private v = new THREE.Vector3();
   private sc = new THREE.Vector3();
@@ -910,51 +916,28 @@ export class World3D {
     this.ripMesh.visible = false;
     this.ripMesh.renderOrder = 1.5; // over the water, under the ground marks
     this.scene.add(still(this.ripMesh));
-    const dc = document.createElement('canvas');
-    this.decalCtx = dc.getContext('2d')!;
-    this.decalTex = new THREE.CanvasTexture(dc);
-    // uploaded every frame: tagged sRGB, the browser takes a slow conversion path for it (a far zoom ran at ~40 fps
-    // instead of ~140), so the texture stays untagged and its shader decodes the colours itself (decodeSrgbMap)
-    const decalMat = new THREE.MeshBasicMaterial({ map: this.decalTex, transparent: true, depthWrite: false, fog: false, toneMapped: false });
-    decalMat.onBeforeCompile = decodeSrgbMap;
-    decalMat.customProgramCacheKey = () => 'decal-srgb';
-    this.decalMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), decalMat);
-    this.decalMesh.rotation.x = -Math.PI / 2;
-    this.decalMesh.renderOrder = 2;
-    this.scene.add(this.decalMesh);
+    this.scene.add(still(this.ground.mesh));
     this.scene.add(still(this.debris.mesh), still(this.sparks.mesh), still(this.mixed.mesh), still(this.trails.mesh), this.grass.mesh);
     this.scene.add(this.rainSheet.mesh, this.snowSheet.mesh, this.clouds.mesh);
   }
 
-  /** Ground-layer canvas point for a world point. Its rows are squeezed like the view, so 2D ellipses keep their look. */
+  /** Ground-layer canvas point for a world point, in the mark being painted (paintGround). */
   decalPoint(wx: number, wy: number): [number, number] {
-    return [(wx - this.dx0) * this.decalPpt, (wy - this.dy0) * this.decalPpt * Math.sin(PITCH)];
+    return this.ground.point(wx, wy);
   }
-  useDecal() {
-    this.decalUsed = true;
+  /**
+   * The frame's ground marks, in order: `paint` paints one with 2D canvas calls, its points placed with `decalPoint` and
+   * its sizes in `decalPpt` pixels per tile. Call it once a frame, before end(); with no marks nothing is painted or sent.
+   */
+  paintGround<M>(marks: readonly M[], paint: (mark: M, ctx: CanvasRenderingContext2D) => void) {
+    this.ground.draw(marks, paint, this.dx0, this.dy0, this.dx1, this.dy1);
   }
-  private beginDecal() {
+  private viewRect() {
     const [a, b, c, d] = this.viewBounds();
-    const x0 = Math.floor(a) - 1;
-    const y0 = Math.floor(b) - 1;
-    const x1 = Math.ceil(c) + 1;
-    const y1 = Math.ceil(d) + 1;
-    this.dx0 = x0;
-    this.dy0 = y0;
-    this.dx1 = x1;
-    this.dy1 = y1;
-    const W = Math.min(4096, (x1 - x0) * this.decalPpt);
-    const H = Math.min(4096, Math.ceil((y1 - y0) * this.decalPpt * Math.sin(PITCH)));
-    const cv = this.decalCtx.canvas;
-    if (cv.width !== W || cv.height !== H) {
-      cv.width = W;
-      cv.height = H;
-      this.decalTex.dispose();
-    } else if (this.decalWas) this.decalCtx.clearRect(0, 0, W, H);
-    this.decalCtx.setTransform(1, 0, 0, 1, 0, 0);
-    this.decalMesh.scale.set(W / this.decalPpt, H / (this.decalPpt * Math.sin(PITCH)), 1);
-    this.decalMesh.position.set(x0 + this.decalMesh.scale.x / 2, 0.03, y0 + this.decalMesh.scale.y / 2);
-    this.decalUsed = false;
+    this.dx0 = Math.floor(a) - 1;
+    this.dy0 = Math.floor(b) - 1;
+    this.dx1 = Math.ceil(c) + 1;
+    this.dy1 = Math.ceil(d) + 1;
   }
 
   // ------------------------------------------------------------------ frame
@@ -1072,7 +1055,7 @@ export class World3D {
     this.ghostN = 0;
     this.beamN = 0;
     this.trails.begin();
-    this.beginDecal();
+    this.viewRect();
     this.sky(dt, d, night);
     // grass tufts over the view (placed again only when the view leaves their window); none below ground
     this.grass.update(delve ? null : (this.world ?? this.tuftGround()), this.dx0, this.dy0, this.dx1, this.dy1, tuftDensity(this.quality) * tuftZoomK((this.dx1 - this.dx0) * (this.dy1 - this.dy0)));
@@ -1179,7 +1162,7 @@ export class World3D {
   stats() {
     const r = this.gl.info.render;
     const t = this.grass.mesh;
-    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds, ripples: this.ripples.n, frost: this.frostU.value, rain: this.rainSheet.count, snow: this.snowSheet.count, clouds: this.clouds.mesh.visible };
+    return { calls: r.calls, triangles: r.triangles, quality: this.quality, batches: this.batches.size, mixed: this.mixed.drawn, tufts: t.visible ? t.count : 0, tuftBuilds: this.grass.builds, ripples: this.ripples.n, marks: this.ground.patches, markPixels: this.ground.pixels, shades: this.shadeN, frost: this.frostU.value, rain: this.rainSheet.count, snow: this.snowSheet.count, clouds: this.clouds.mesh.visible };
   }
 
   end() {
@@ -1188,9 +1171,6 @@ export class World3D {
     this.flameEmbers();
     this.drawRipples();
     this.drawPools();
-    this.decalMesh.visible = this.decalUsed;
-    if (this.decalUsed) this.decalTex.needsUpdate = true;
-    this.decalWas = this.decalUsed;
     for (const [geo, b] of this.batches) {
       // a model drawn only a few times goes in the shared batch: one draw call for all of them, not one each
       // (swaying foliage keeps its own instanced call: the shared batch has no wind)
@@ -1895,7 +1875,7 @@ export class World3D {
     const w = this.world;
     const k = rainRingRate(this.season, this.quality);
     if (!k || !w || this.dx1 <= this.dx0) return void (this.rainDebt = 0);
-    // the view's tile rectangle (beginDecal, last frame's), bounded so a far zoom stays cheap
+    // the view's tile rectangle (viewRect, last frame's), bounded so a far zoom stays cheap
     const rx = Math.min(RAIN_SPAN_X, this.dx1 - this.dx0);
     const ry = Math.min(RAIN_SPAN_Y, this.dy1 - this.dy0);
     const cx = (this.dx0 + this.dx1) / 2;
@@ -2011,8 +1991,8 @@ export class World3D {
    */
   lightPool(x: number, y: number, w: number, h: number, a: number, disc: HTMLCanvasElement, tint?: string) {
     let p = this.lightPools.get(disc);
-    if (!p) this.lightPools.set(disc, (p = this.makePools(disc, tint !== undefined)));
-    if (p.n >= LIGHT_POOLS || a <= 0.005) return;
+    if (!p) this.lightPools.set(disc, (p = this.makePools(disc, tint !== undefined, LIGHT_POOLS)));
+    if (p.n >= p.cap || a <= 0.005) return;
     const i = p.n++;
     this.v.set(x, 0.03, y);
     this.sc.set(w, 1, h / Math.sin(PITCH));
@@ -2028,9 +2008,42 @@ export class World3D {
     }
   }
 
-  private makePools(disc: HTMLCanvasElement, tinted: boolean): LightPools {
+  private shadeN = 0;
+  /**
+   * A soft contact shade on the ground around (x, y) this frame, `rx` x `ry` tiles, `a` its strength (`disc`: the same
+   * canvas every call), beneath every ground mark. Instanced: painted on a canvas over the view, the shades of a busy
+   * town made that canvas repaint and upload every frame.
+   */
+  shade(x: number, y: number, rx: number, ry: number, a: number, disc: HTMLCanvasElement) {
+    let p = this.shades;
+    if (!p || p.n >= p.cap) p = this.growShades(disc);
+    const i = p.n++;
+    this.v.set(x, 0.03, y);
+    this.sc.set(rx * 2, 1, ry * 2);
+    p.mesh.setMatrixAt(i, this.m4.compose(this.v, this.q, this.sc));
+    (p.alpha.array as Float32Array)[i] = a;
+  }
+  private growShades(disc: HTMLCanvasElement): LightPools {
+    const old = this.shades;
+    const p = this.makePools(disc, false, old ? old.cap * 2 : SHADES);
+    p.mesh.renderOrder = 1.9; // under the ground marks (2): rings keep their colour
+    if (old) {
+      p.n = old.n;
+      p.mesh.instanceMatrix.array.set(old.mesh.instanceMatrix.array);
+      p.alpha.array.set(old.alpha.array);
+      this.scene.remove(old.mesh);
+      const mat = old.mesh.material as THREE.MeshBasicMaterial;
+      mat.map?.dispose();
+      mat.dispose();
+      old.mesh.geometry.dispose();
+      old.mesh.dispose();
+    }
+    return (this.shades = p);
+  }
+
+  private makePools(disc: HTMLCanvasElement, tinted: boolean, cap: number): LightPools {
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    const alpha = new THREE.InstancedBufferAttribute(new Float32Array(LIGHT_POOLS), 1);
+    const alpha = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
     alpha.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aPool', alpha);
     const tex = new THREE.CanvasTexture(disc);
@@ -2046,7 +2059,7 @@ export class World3D {
         .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vPool;');
     };
     mat.customProgramCacheKey = () => (tinted ? 'light-pool-tint' : 'light-pool');
-    const m = new THREE.InstancedMesh(geo, mat, LIGHT_POOLS);
+    const m = new THREE.InstancedMesh(geo, mat, cap);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false;
     m.count = 0;
@@ -2058,11 +2071,12 @@ export class World3D {
       m.instanceColor!.setUsage(THREE.DynamicDrawUsage);
     }
     this.scene.add(still(m));
-    return { mesh: m, alpha, n: 0, tinted };
+    return { mesh: m, alpha, n: 0, tinted, cap };
   }
 
   private drawPools() {
-    for (const p of this.lightPools.values()) {
+    this.shadeN = this.shades?.n ?? 0;
+    for (const p of this.shades ? [this.shades, ...this.lightPools.values()] : this.lightPools.values()) {
       const m = p.mesh;
       m.visible = p.n > 0;
       m.count = p.n;
