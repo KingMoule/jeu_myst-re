@@ -159,9 +159,9 @@ describe('S3.5a rival contests by player', () => {
     expect([g.actor, b, c].filter((x) => x.mine.rivalry?.cur).map((x) => x.ref)).toEqual([b.ref]);
   });
 
-  it('a player with a contest already, or whose own rest is not over, is passed over for the next coldest grudge', () => {
+  it('a player with a contest already, or whose own rest is not over, or below the Stair, is passed over for the next coldest grudge', () => {
     // three players, the adventurer coldest to the second, then the third, then the first; `busy` of them can't be asked
-    const picks = (why: 'contest' | 'rest', busy: number) => {
+    const picks = (why: 'contest' | 'rest' | 'below', busy: number) => {
       const g = fresh();
       const a = g.actor;
       const b = second(g);
@@ -169,11 +169,12 @@ describe('S3.5a rival contests by player', () => {
       const other = feels(g, 3, 4000, {});
       const w = feels(g, 2, 4000, { [a.ref]: GRUDGE - 10, [b.ref]: GRUDGE - 40, [c.ref]: GRUDGE - 25 });
       for (const x of [b, c].slice(0, busy))
-        x.mine.rivalry = why === 'contest' ? { next: 0, cur: { from: other.id, name: other.name, wager: 0, expires: g.now + OFFER_TTL } } : { next: g.now + 60 };
+        if (why === 'below') x.rt.delve = {} as NonNullable<typeof x.rt.delve>;
+        else x.mine.rivalry = why === 'contest' ? { next: 0, cur: { from: other.id, name: other.name, wager: 0, expires: g.now + OFFER_TTL } } : { next: g.now + 60 };
       simTick(g, w);
       return [a, b, c].filter((x) => x.mine.rivalry?.cur?.from === w.id).map((x) => x.ref);
     };
-    for (const why of ['contest', 'rest'] as const) {
+    for (const why of ['contest', 'rest', 'below'] as const) {
       expect(picks(why, 0)).toEqual(['p:Bryn']);
       expect(picks(why, 1)).toEqual(['p:Cade']);
       expect(picks(why, 2)).toEqual(['player']);
@@ -200,6 +201,30 @@ describe('S3.5a rival contests by player', () => {
     expect(drift(g)).toBeCloseTo(d0, 6);
     upkeep(g, CONTEST_LEN + 5);
     expect([charOf(g, a).gold, charOf(g, b).gold]).toEqual([1000, 500]);
+    expect(drift(g)).toBeCloseTo(d0, 6);
+  });
+
+  it('a catch-up calls off every player\'s contest that ended in it and lapses their offers: no gold moves, no due clock runs', () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    purse(g, a, 1000);
+    purse(g, b, 500);
+    const [wa, wb] = [feels(g, 2, 4000, { [a.ref]: -30 }), feels(g, 3, 4000, { [b.ref]: -30 })];
+    expect([offered(g, a, wa), offered(g, b, wb), accepted(g, b)]).toEqual([true, true, true]);
+    wb.kills += 5; // b is losing
+    const f = feels(g, 4, 4000, { [b.ref]: FAVOR_MIN });
+    expect(borrow(g, b, f)).toBe(true);
+    upkeep(g, 10);
+    const left = b.mine.favor!.cur!.left;
+    const d0 = drift(g);
+    const gold = charOf(g, b).gold;
+    g.s.time += CONTEST_LEN + OFFER_TTL;
+    inRealm(g, () => g.sim.ties.coarseStep());
+    expect([a.mine.rivalry!.cur, b.mine.rivalry!.cur]).toEqual([undefined, undefined]);
+    upkeep(g, 5);
+    expect(b.mine.favor!.cur!.left).toBe(left);
+    expect([charOf(g, a).gold, charOf(g, b).gold, wb.gold]).toEqual([1000, gold, 4000]);
     expect(drift(g)).toBeCloseTo(d0, 6);
   });
 

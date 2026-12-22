@@ -7,6 +7,7 @@ import { Game } from '../src/game/game';
 import { FIRST_COURSE_BLOCKS, GOALS } from '../src/game/goals';
 import { migrate, saveJson } from '../src/game/save';
 import { MARK_MAX, agentLay, courseProgress, coursesDone, ensureOwnWorks, ensureWorks, laidOn, myShare, plaque, toppedBy, workValue } from '../src/game/works';
+import { worksHtml } from '../src/ui/works';
 import { SEED, as, fresh, heard, second } from './s33b-kit';
 import { inRealm, leave, rejoin, stock } from './s34-kit';
 import { WAY, lays } from './s35-kit';
@@ -57,6 +58,10 @@ describe('S3.5a the works by player', () => {
     expect(g.s.works!.marks[WAY]).toEqual([['Bryn', 5, back.ref]]);
     expect(back.mine.works).toEqual({ mine: { [WAY]: 5 } });
     expect(laidOn(g.s, WAY)).toBe(13);
+    // pushed off a full plaque meanwhile: the next block brings the row back with the whole count
+    g.s.works!.marks[WAY] = [];
+    lays(g, back, 1);
+    expect(g.s.works!.marks[WAY]).toEqual([['Bryn', 6, back.ref]]);
   });
 
   it('a namesake adventurer never shares a row with a player: two rows, two counts', () => {
@@ -131,6 +136,13 @@ describe('S3.5a the works by player', () => {
 
     expect(finishes(0, 2)).toEqual([]); // that adventurer's two lays beat both players
     expect(toppedBy(g, WAY)).toBeUndefined();
+
+    const h = fresh(); // the solo player alone, beaten by an adventurer
+    lays(h, h.actor, 3);
+    expect(toppedBy(h, WAY)).toBe(charOf(h, h.actor).name);
+    stock(h.s.agents[0], 0, { [def.block]: 20 });
+    inRealm(h, () => agentLay(h, h.s.agents[0], def.block, 10, null));
+    expect(toppedBy(h, WAY)).toBeUndefined();
   });
 
   it('a finished work takes a second player\'s stone for their own mark: never past the work\'s total, the work itself unchanged', () => {
@@ -161,6 +173,19 @@ describe('S3.5a the works by player', () => {
     expect(load()!.marks[WAY]).toEqual([['Bryn', 4, b.ref]]);
     (g.s.works!.marks[WAY] as unknown[]).push(['X', 3, SOLO_REF], ['Y', 2, 5], ['V', 1, 'nobody'], ['Z', 'q', 'p:Z']);
     expect(load()).toEqual({ ...g.s.works, marks: { [WAY]: [['Bryn', 4, b.ref], ['X', 3], ['Y', 2], ['V', 1]] } });
+  });
+
+  it('the Yard\'s window shows each player their own share and their own mark once', () => {
+    const g = fresh();
+    const a = g.actor;
+    const b = second(g);
+    lays(g, a, 6);
+    lays(g, b, 4);
+    const [forA, forB] = [a, b].map((x) => as(g, x, () => worksHtml(g)));
+    expect(forA).toContain('Your share: 60%');
+    expect(forB).toContain('Your share: 40%');
+    for (const html of [forA, forB]) expect(html.split('Bryn 4')).toHaveLength(2);
+    expect(forB).not.toContain(`${charOf(g, a).name} 6`); // (the solo ref has no row for the others to read, until S3.6 gives every character their own)
   });
 
   it('ensureOwnWorks: unknown works, fractions, negatives and counts past a work\'s total come out in shape; no works stays none', () => {

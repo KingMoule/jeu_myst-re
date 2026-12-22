@@ -4,12 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { FEST_LINES, FEST_SAID } from '../src/data/seasons';
 import { charOf, type Actor } from '../src/game/actor';
 import { affinity } from '../src/game/bonds';
-import type { Game } from '../src/game/game';
+import { Game } from '../src/game/game';
 import { countMat } from '../src/game/inventory';
 import {
   FEST_GENEROUS, FEST_GOAL, FEST_MIN, FEST_TONICS, FEST_WARM_MAX, keepsakesFree, ownSeason, wearFlourish, weaveFlourish, wornFlourish,
 } from '../src/game/seasons';
-import { as, fresh, heard, second } from './s33b-kit';
+import { migrate, saveJson } from '../src/game/save';
+import { seasonRealmHtml } from '../src/ui/seasons';
+import { SEED, as, fresh, heard, second } from './s33b-kit';
 import { leave, rejoin } from './s34-kit';
 import { closeFest, feels, nameOf, offers, openFest } from './s35-kit';
 
@@ -271,5 +273,43 @@ describe('S3.5a festivals by player', () => {
     expect([tonics(g, back, def.tonic), keepsakesFree(back.mine)]).toEqual([FEST_TONICS, 1]);
     const line = FEST_SAID.thankedAway(def.fest.name, def.fest.keepsake, nameOf(def.tonic));
     expect(said.filter((m) => m.text.includes(def.fest.keepsake))).toEqual([{ ref: gone.ref, text: line }]);
+  });
+
+  it('the realm saved with an absent giver, loaded and joined: caps and names kept, their thanks handed over once', () => {
+    const g = fresh();
+    const b = second(g);
+    const def = openFest(g);
+    offers(g, b, FEST_GOAL);
+    const gone = leave(g, b);
+    // saved while the festival still runs: the loaded realm closes it
+    const h = new Game(migrate(JSON.parse(saveJson(g.s))), SEED);
+    expect(h.s.season!.fest).toEqual(g.s.season!.fest);
+    expect(h.s.season!.fest).toMatchObject({ warmBy: { [gone.ref]: 1 }, names: { [gone.ref]: gone.ch.name } });
+    closeFest(h);
+    closeFest(h); // (a second step in the same hours: nothing twice)
+    expect(h.s.chronicle!.issues[0].stories.find((t) => t.startsWith(FEST_SAID.thanksStory))).toContain(gone.ch.name);
+    // saved again with the thanks waiting
+    const k = new Game(migrate(JSON.parse(saveJson(h.s))), SEED);
+    const back = rejoin(k, gone);
+    expect([tonics(k, back, def.tonic), keepsakesFree(back.mine)]).toEqual([FEST_TONICS, 1]);
+    expect(k.s.market.away).toBeUndefined();
+    const again = rejoin(k, leave(k, back));
+    expect([tonics(k, again, def.tonic), keepsakesFree(again.mine)]).toEqual([FEST_TONICS, 1]);
+  });
+
+  it('the Realm panel shows each player their own keepsakes and flourishes', () => {
+    const g = fresh();
+    const b = second(g);
+    const def = openFest(g);
+    offers(g, b, FEST_GOAL);
+    closeFest(g);
+    const html = (x: Actor) => as(g, x, () => seasonRealmHtml(g));
+    expect(html(b)).toContain('Festival keepsakes: 1');
+    expect(html(b)).toContain('data-weave');
+    expect(html(g.actor)).not.toContain('Festival keepsakes');
+    expect(html(g.actor)).not.toContain('data-weave');
+    expect(as(g, b, () => weaveFlourish(g)).ok).toBe(true);
+    expect(html(b)).toContain(`data-flourish="${def.id}"`);
+    expect(html(g.actor)).not.toContain('data-flourish');
   });
 });
