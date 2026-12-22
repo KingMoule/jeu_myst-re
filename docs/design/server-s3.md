@@ -2407,6 +2407,7 @@ guild invitations per player -> S3.10. Player reads left in the Stair's own code
 | `players/<pid>` | `v id n seq character saveVersion world`. `world` is their `PlayerWorld`: `mailbox tele ruins outpost places contracts works season rivalry favor realm2`, only the keys they have; `places` without stones | every save, after `state`, from the same moment |
 | `names` | `v next who: { pid: { n, name } }` | when a character is new, or its entry changed; before they sit down |
 | `damaged/<pid>` | their document as it was read | at a join that had to leave a part out |
+| `v1/state`, `v1/names`, `v1/players/<pid>` | the documents of an S2 realm as they were (review) | once, at the boot that splits it, before the split is saved. Nothing removes them |
 - **One write is the save.** Everything is serialised in one turn, and `state` carries the realm *and* everyone who may have traded with it. The players' documents that follow are copies.
   At a boot the greater `seq` of the carried and the own document is the character. A crash before the rename of `state`: the last save, for all. After it: this save, for all, whichever documents followed.
 - A leave takes the player out in memory at once, parks their document (`seq` + 1) and saves. If the disk fails they stay parked: carried by every save, and given back to them if they return.
@@ -2416,7 +2417,7 @@ guild invitations per player -> S3.10. Player reads left in the Stair's own code
   the others through their own `ensure`. A part that cannot be repaired is left out, logged and kept in `damaged/`; a character that cannot be read is not let in, and nothing is written over them.
 - **From an S2 realm** (`splitV1`, at the boot): what the realm kept for "the player" goes to the character with the most play time (a tie: the lower id): mailbox, standing, commissions, ruins, places, works,
   season, contests, debts, telemetry. Orders, listings, sponsored crates, bonds, marks, guild and rift records read `p:<n>`. Other characters keep character and map. The result is on disk in one write before anyone plays; before it the
-  documents are untouched version 1 and the split runs again to the same result. The realm keeps the days on which an *adventurer* had been at a ruin first; those no longer close the ruin to a player.
+  documents are untouched version 1 and the split runs again to the same result. A realm from before v0.190 kept the explored map in `world.realm2`: it goes to the same character. The realm keeps the days on which an *adventurer* had been at a ruin first; those no longer close the ruin to a player.
 - **One way**: an S2 build refuses version 2. Copy the data folder before the first start of this build with the flag on (one line for the launch guide). With the flag off no realm document is read or written.
 - The next version: add step 2 to the document's `*_MIGRATIONS`, never edit step 1; `tests/fixtures/realm-v1.json` stays, and S3.8 adds a `realm-v2.json` written by this build.
 
@@ -2525,6 +2526,15 @@ joining before Wick; two characters with the same play time; a `names` document 
 - `state` grows by one document per player in the realm; S3.6d measures it with 16. `mirrorFor` and `asPlayer` stringify each key per viewer about once a second: S3.6d too.
 - With one seat, errors in the tick still count against the whole realm (ten in a row: `failed`, back to the last save): S3.6b, before a second player is let in.
 
+**The review of S3.6a** (after the three waves; judged on single-rule mutations of realm.ts, seats.ts, realmdocs.ts, viewer.ts, realmws.ts, wsock.ts, wire.ts, bonds.ts and seasons.ts, one at a time)
+- Fixed: the documents from before version 2 were pruned after five saves (now `v1/`, kept for good); an old device that never answers its `bye` could keep the seat of a character whose next device was cut while coming in
+  (nobody else could play until a restart); a client that never closes its own side kept the server from stopping, and so from its last save (older than S3.6a); the explored map of a realm from before v0.190.
+- `tests/server-s36-review.test.ts` holds a test for each rule no test killed. `tests/fixtures/realm-v0188.json` and `-v0190.json` were written by those versions' own host.
+- One mutation is equivalent: the boot raising `seq` over a character's own document (their join does it too, before anything of theirs is written).
+- The soak's tick p95 (13 ms) is chunk making: the soak starts with `warm: 'none'` and restarts every few seconds, so its windows are the first ~100 ticks, one new chunk (12-18 ms) in each of about eight. S3.5a's host with one player
+  does the same (13.4-13.8 ms). With the server's own full warm-up: p95 1.2 (S3.5a, one player), 1.5 (this, three); after the first 100 ticks 0.5 on both. The save's serialising is 0.2 ms, a join 1-10 ms outside the tick. S3.6d must measure warm.
+- `tests/server-s36-pins.test.ts` hashes raw fractions: `coarse()` from tests/tzpin.ts at the restack (check that the old hashes still match on this PC first, then record). It passes in UTC, Tokyo and Los Angeles: no `pinZone()`.
+
 **§9 Roadmap lines for the scribe** (nothing else)
 - S3.6's own line becomes: `[ ] S3.6 (engine), in four parts ("Build plan S3.6" §2): S3.6a documents and refs; S3.6b seats; S3.6c housekeeping; S3.6d load.`
 - `[x] S3.6a (engine): one document per character with their own world and number, one atomic save for the realm and everyone in it, an S2 realm split at the boot; one seat still.` (once released), with `[x]` for: the
@@ -2534,3 +2544,5 @@ joining before Wick; two characters with the same play time; a `names` document 
 - `[ ] S3.6d (engine): scripts/realmload.ts with 16 clients, idle monster stepping, staggered sends, roster loops if the profile says so.` (replaces the perf line)
 - `[ ] S3.10 also: parties.invite and guilds.invite are one slot for the whole realm.` · `[ ] S3.5b also: homestead in the player document (openPlayer) and in the viewer (mirrorFor).`
 - `[ ] Launch guide: copy the data folder before the first start of a build with S3.6a.`
+- With the review: `[ ] S3.6d also: measure with the full warm-up (scripts/realmsoak.ts starts cold: its p95 is chunk making, not players).`
+- `[ ] S3.6b also: a connection that vanishes without a close (a phone out of reach) keeps its seat until the ping times out; the grace starts there.`

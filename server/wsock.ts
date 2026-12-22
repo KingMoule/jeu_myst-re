@@ -212,6 +212,8 @@ export class WsConn {
             this.closeSent = true;
           }
           this.socket.end();
+          // (S3.6a: a client that never closes its own side must not keep the server from stopping)
+          setTimeout(() => this.socket.destroy(), 2000).unref?.();
           this.gone(len >= 2 ? payload.readUInt16BE(0) : 1005);
           return;
         case 0x9: // ping

@@ -5,7 +5,8 @@ import { KEEPER_REF, everyBelow } from '../src/game/actor';
 import { adjustBond } from '../src/game/bonds';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
-import { playerOffer } from '../src/game/seasons';
+import { addMat } from '../src/game/inventory';
+import { festivalGoods, playerOffer } from '../src/game/seasons';
 import { ViewEncoder } from '../src/game/realm/wire';
 import { openFest } from './s35-kit';
 
@@ -34,9 +35,13 @@ describe('S3.6a: the keeper at rest', () => {
     const before = JSON.stringify(w.bonds);
     adjustBond(w, KEEPER_REF, 40);
     expect(JSON.stringify(w.bonds)).toBe(before);
-    openFest(g);
-    playerOffer(g);
-    expect(g.s.season!.fest!.by).toEqual({});
+    const def = openFest(g);
+    const st = g.world.stations.find((s) => !s.site)!;
+    [g.p.x, g.p.y] = [st.x + 0.5, st.y + 0.5];
+    addMat(g.p.inv, festivalGoods(def)[0], 5);
+    const pts = g.s.season!.fest!.pts;
+    expect(playerOffer(g).ok).toBe(true);
+    expect([g.s.season!.fest!.by, g.s.season!.fest!.pts]).toEqual([{}, pts]);
   });
 
   it("a view holds its player's own loot and free loot, never another player's", () => {

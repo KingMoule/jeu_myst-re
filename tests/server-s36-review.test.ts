@@ -12,7 +12,9 @@ import { startServer, VERSION, type ServerApp } from '../server/app';
 import { adminKeyFile } from '../server/auth';
 import { defaultConfig } from '../server/config';
 import { NameError, type RealmHost } from '../server/realm';
+import { OWN_CONTRACTS } from '../server/realmdocs';
 import { openStorage } from '../server/storage';
+import { countMat } from '../src/game/inventory';
 import { mailboxOf } from '../src/game/mail';
 import { PROTO } from '../src/game/realm/wire';
 import { BRYN, WICK, as, doc, layOut, open, put, v1, wealth } from './s36-kit';
@@ -72,6 +74,37 @@ describe('S3.6a: the realm of a test server, as older hosts wrote it', () => {
       await o.close();
     });
 
+  it('what the character got is gone from the realm: no second copy is left to hand out', async () => {
+    const dir = fresh();
+    await layOut(dir, v1());
+    const o = await open(dir);
+    const w = (await o.storage.readDoc<any>(doc('state')))!.doc.world;
+    expect([w.favor, w.rivalry, w.market.mailbox, w.works.mine, w.outpost.found, w.places.found]).toEqual([undefined, undefined, { gold: 0, mats: {}, items: [] }, {}, [], []]);
+    expect([w.tele.p.gold, w.season.keepsakes, w.season.flair]).toEqual([{}, undefined, undefined]);
+    expect(OWN_CONTRACTS.filter((k) => k !== 'grand' && w.contracts[k] !== undefined && !(typeof w.contracts[k] === 'object' ? !Object.keys(w.contracts[k]).length : !w.contracts[k]))).toEqual([]);
+    // (of the ruins, the days an adventurer was there first)
+    expect(Object.keys(w.ruins.d)).toEqual(Object.keys(v1().state.world.ruins.by));
+    expect([w.ruins.n, w.ruins.relics, w.ruins.dry]).toEqual([0, 0, 0]);
+    await o.close();
+    // (no adventurer was: the realm has no ruins to speak of)
+    const alone = v1();
+    delete alone.state.world.ruins.by;
+    const there = fresh();
+    await layOut(there, alone);
+    const q = await open(there);
+    expect((await q.storage.readDoc<any>(doc('state')))!.doc.world.ruins).toBeUndefined();
+    await q.close();
+  });
+
+  it('the split is on disk before anyone plays', async () => {
+    const dir = fresh();
+    await layOut(dir, v1());
+    const o = await open(dir);
+    const state = (await o.storage.readDoc<any>(doc('state')))!.doc;
+    expect([state.v, state.world.market.mailbox.gold, (await o.storage.readDoc<any>(doc(`players/${WICK}`)))!.doc.world.mailbox.gold]).toEqual([2, 0, 55]);
+    await o.close();
+  });
+
   it('the heir only: everyone else comes up with nothing of the realm’s, also when they come first and after a restart', async () => {
     const dir = fresh();
     await layOut(dir, v1());
@@ -103,6 +136,86 @@ describe('S3.6a: the newer copy of a character', () => {
     await o.close();
     const [state, after] = await read(dir, ['state', 'players/pa']);
     expect([state.seq > 50, after.seq > 50, state.carry.pa.character.gold]).toEqual([true, true, 999]);
+  });
+});
+
+describe('S3.6a: a damaged own world', () => {
+  it('the character comes in without the damaged part, and their document as it was is kept aside', async () => {
+    const dir = fresh();
+    let o = await open(dir);
+    await o.host.join('pa', 'Ann');
+    as(o.host, 'pa', (g) => (mailboxOf(g).gold = 8));
+    await o.close();
+    const st = await openStorage({ dataDir: dir, saveVersionsKeep: 2 });
+    const own = (await st.readDoc<any>(doc('players/pa')))!.doc;
+    const hurt = { ...own, seq: own.seq + 9, world: { ...own.world, places: 'no' } };
+    await st.writeDoc(doc('players/pa'), hurt);
+    await st.close();
+    o = await open(dir);
+    await o.host.join('pa');
+    expect(as(o.host, 'pa', (g) => mailboxOf(g).gold)).toBe(8);
+    expect(o.lines.some((l) => /pa joins without places/.test(l))).toBe(true);
+    await o.close();
+    expect((await read(dir, ['damaged/pa']))[0]).toEqual(hurt);
+  });
+});
+
+describe('S3.6a: joins and saves that fail half-way', () => {
+  it('what the realm holds for an absent player is still held after a join that failed, and handed over once', async () => {
+    const o = await open(fresh());
+    const g = o.host.game;
+    const purse = (await o.host.join('pa', 'Ann')).gold;
+    await o.host.leave('pa');
+    g.s.market.away = { 'p:1': { gold: 40, mats: { hide: 2 }, items: [], sales: 1, notes: [] } };
+    const add = g.addActor;
+    g.addActor = (...a) => {
+      add.apply(g, a); // (the mail is handed over in there)
+      throw new Error('no');
+    };
+    await expect(o.host.join('pa')).rejects.toThrow('no');
+    expect([o.host.seated('pa'), g.roster.length, g.s.market.away?.['p:1']?.gold]).toEqual([false, 0, 40]);
+    g.addActor = add;
+    const ch = await o.host.join('pa');
+    expect([ch.gold - purse, countMat(ch.inv, 'hide'), g.s.market.away]).toEqual([40, 2, undefined]);
+    await o.close();
+  });
+
+  it('new things never take the id of one a character brings from a newer document; two new characters share none', async () => {
+    const dir = fresh();
+    let o = await open(dir, { maxPlayers: 2 });
+    const ids = [await o.host.join('pa', 'Ann'), await o.host.join('pb', 'Bob')].flatMap((c) => Object.values(c.equip).map((it) => it?.uid)).filter(Boolean);
+    expect(new Set(ids).size).toBe(ids.length);
+    await o.close();
+    const st = await openStorage({ dataDir: dir, saveVersionsKeep: 2 });
+    const own = (await st.readDoc<any>(doc('players/pa')))!.doc;
+    own.character.equip.weapon.uid = 'it_zz'; // (base 36, far ahead of the realm's own count)
+    await st.writeDoc(doc('players/pa'), { ...own, seq: own.seq + 9 });
+    await st.close();
+    o = await open(dir);
+    await o.host.join('pa');
+    expect(o.host.game.s.idSeq).toBeGreaterThan(parseInt('zz', 36));
+    await o.close();
+  });
+
+  it('a realm that fails while a save waits writes nothing more; one bad document does not keep the others from the disk', async () => {
+    const dir = fresh();
+    let bad = '';
+    const o = await open(dir, { maxPlayers: 2 }, { failAt: (step, name) => { if (bad && step === 'temp-written' && name.endsWith(bad)) throw new Error('disk'); } });
+    const [a, b] = [await o.host.join('pa', 'Ann'), await o.host.join('pb', 'Bob')];
+    bad = '/pa';
+    [a.gold, b.gold] = [501, 502];
+    await expect(o.host.save('x')).rejects.toThrow('disk');
+    bad = '';
+    const gold = async () => (await Promise.all(['pa', 'pb'].map((p) => o.storage.readDoc<any>(doc(`players/${p}`))))).map((d) => d?.doc.character.gold);
+    expect(await gold()).toEqual([undefined, 502]);
+    const one = o.host.save('one');
+    const two = o.host.save('two');
+    b.gold = 9;
+    o.host.state = 'failed';
+    await Promise.all([one, two]);
+    expect(await gold()).toEqual([501, 502]);
+    await o.close();
+    expect((await read(dir, ['state']))[0].carry.pb.character.gold).toBe(502);
   });
 });
 
@@ -138,6 +251,21 @@ describe('S3.6a: numbers and names', () => {
     o = await open(dir, { maxPlayers: 4 });
     expect(await refOf('pe', 'Eve')).toBe('p:5');
     expect([await refOf('pd'), await refOf('pa')]).toEqual(['p:4', 'p:1']);
+    await o.close();
+  });
+
+  it('a document whose number the register gives to somebody else gets a new one: never two characters of one ref', async () => {
+    const dir = fresh();
+    let o = await open(dir, { maxPlayers: 2 });
+    await o.host.join('pa', 'Ann');
+    await o.close();
+    const st = await openStorage({ dataDir: dir, saveVersionsKeep: 2 });
+    await st.writeDoc(doc('names'), { v: 2, next: 2, who: { pz: { n: 1, name: 'Zed' } } });
+    await st.close();
+    o = await open(dir, { maxPlayers: 2 });
+    await o.host.join('pz', 'Zed');
+    await o.host.join('pa');
+    expect(o.host.game.roster.map((a) => a.ref)).toEqual(['p:1', 'p:2']);
     await o.close();
   });
 
@@ -273,10 +401,17 @@ describe('S3.6a: two players over sockets', () => {
     };
     const two = await silent(c.key, 'Cat');
     await until(() => joining);
-    two.destroy();
-    await sleep(500);
+    two.write(Buffer.from([0x88, 0x80, 0, 0, 0, 0])); // (a clean close)
+    await sleep(50);
+    expect([joining, app.sockets!.stats().sockets]).toEqual([true, 1]); // (the first device, told and never answering: it lingers 2 s)
+    await sleep(400);
     host.join = enter;
     expect(host.seated(c.id)).toBe(false);
+    // neither device ever closes its own side: the server lets both go by itself, or it could never stop
+    const t = Date.now();
+    await app.close();
+    expect(Date.now() - t).toBeLessThan(8000);
     one.destroy();
+    two.destroy();
   }, 30_000);
 });
