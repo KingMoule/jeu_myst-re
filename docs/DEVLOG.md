@@ -3526,7 +3526,7 @@
 - Open: a zone arrow aims at the nearest land of the family, not the quest's own; q_masons_debt step 1 has no mark until a slate crag is awake.
 - Solo unchanged, both simhashes equal. No save change.
 
-## vNEXT — The town where everyone starts (world-builder, technical-artist, UI/UX; swarm built)
+## v0.215.0 — The town where everyone starts (world-builder, technical-artist, UI/UX; swarm built)
 - Town slice A (docs/design/town/): Brindlehollow, the realm server's capital, rebuilt from a hand-drawn plan held as data in `src/data/towns/`; the solo map keeps its town.
 - From the plan: ground, walls, five open gates with the realm's roads joined to them, services, homes, lamps and beginners' nodes (62 more starters, so none is scarcer than before). Goal arrows lead through the right gate.
 - A character or adventurer saved where a house now stands wakes on a street (`game/realm/arrival.ts`).

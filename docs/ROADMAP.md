@@ -121,7 +121,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
-  - [x] Town slice A: the starting town rebuilt from a drawn plan (docs/design/town/) — vNEXT: ground, walls, gates, services, homes, the building kit, streets for adventurers, the fingerpost.
+  - [x] Town slice A: the starting town rebuilt from a drawn plan (docs/design/town/) — v0.215.0: ground, walls, gates, services, homes, the building kit, streets for adventurers, the fingerpost.
   - [ ] Town slice B1: the first residents (docs/design/town/people.md, 14 tickets P1-P14; voice.md).
   - [ ] Town slice B2: supper at dusk, tally, parcels, Pell (people.md Part II).
   - [ ] Town slice D: the other towns, one at a time (towns.md, decisions.md D1-D7); the first ticket is a crowd per hub.
