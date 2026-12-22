@@ -1108,7 +1108,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.117.0 — Render perf 6b: the ground-mark canvas (re-uploaded every frame) was tagged sRGB, which sends its upload
   down the browser's slow conversion path: it was the frame-rate limit everywhere. Untagged, with the colours decoded
   in its shader (`decodeSrgbMap`): headless far zoom 37 → 130 fps, wilds 61 → 138, busy town 98 → 129.
-- [x] vNEXT — Render perf 6c / 7c: hitches. Shaders compiled ahead (`three/shaderwarm.ts`), chunks built ahead of the view in a
+- [x] v0.214.3 — Render perf 6c / 7c: hitches. Shaders compiled ahead (`three/shaderwarm.ts`), chunks built ahead of the view in a
   3 ms budget, towns raised a few houses a frame; zooming out to 1.25: longest frame 58 -> 13 ms.
 - [x] v0.214.2 — Render perf 7a: the canvas over the whole view for ground marks is gone (up to 2794x1231, repainted and sent
   every frame): contact shades are one instanced draw, each other mark sits in a small patch (`three/groundlayer.ts`).

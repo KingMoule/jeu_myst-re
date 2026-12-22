@@ -3504,7 +3504,7 @@
 - Pictures: the same frozen scenes in both builds (town and wilds, day and night, zooms 2.5 / 1.6 / 1.25) differ only at the rings' edges (part of a pixel), in drifting motes and smoke, and in a walker's pose. Classic 2D, a phone and a fight looked at, no page errors. Simhash unchanged.
 - `scripts/realmprof.mjs`: frame spread, GPU time and interleaved A/B switches on a served page.
 
-## vNEXT — Hitches while walking and zooming (engine-programmer; owner report, round two)
+## v0.214.3 — Hitches while walking and zooming (engine-programmer; owner report, round two)
 - Causes, from `scripts/realmprof.mjs --trace` (each slow frame named) on a realm page, display rate 144 Hz: shaders compiled at first use (5-25 ms each, 194 ms in one frame when a town's houses came into view), a town's houses built in one frame (25-36 ms, 10 of them reading a canvas back), up to three terrain chunks a frame (14-23 ms) and the wait for their upload in the next.
 - Shaders: `three/shaderwarm.ts` compiles a stand-in of every look with the first frame, on the driver's threads, and draws each once shrunk to nothing. A new kind of material needs its stand-in there; `--trace` names any shader compiled in play. Below ground keeps its (unreachable) fog, so the Hollow Stair asks for no other shaders. The shadow type is the one three.js already used.
 - Terrain: at most 3 ms of chunks a frame, and one chunk of the ring outside the view every 4th frame while nothing in view is missing, so a walk finds them built. Chunk and facade canvases stay in main memory.
