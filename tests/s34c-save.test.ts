@@ -12,6 +12,7 @@ import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { pinZone } from './tzpin';
 import { RNG } from '../src/core/rng';
 import { MATERIALS, MAT } from '../src/data/items';
 import { OUTPOST_ID, SCORCH_ID } from '../src/data/outpost';
@@ -250,6 +251,7 @@ function live(g: Game, log: string[]) {
 let rnd = 12345;
 beforeAll(() => {
   vi.useFakeTimers({ now: FIXED, toFake: ['Date'] });
+  pinZone();
   vi.spyOn(Math, 'random').mockImplementation(() => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x80000000));
 });
 afterAll(() => {
