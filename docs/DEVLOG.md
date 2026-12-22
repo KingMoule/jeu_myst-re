@@ -3447,3 +3447,7 @@
 - One free tile each at the benches; elite timers are matched by chunk, so a map change cannot free the wrong one.
 - A Need whose poster can no longer pay comes down (7 of 42 at a realm's start could not).
 - QA: PASS (2,400 trips, page equals server; 16 players clicking far: p95 20 ms, was 15).
+
+## vNEXT — Polish: UI 4 (ui-ux-designer)
+- Four small fixes (docs/design/polish-ui4.md): the skill pinned to the health frame is kept in `settings.hudSkill` (optional, no save bump; replaces the "session-local pins" note of P6); phone toasts keep to the lane beside the goal/quest card; the off-screen marker's label is placed by its real width, clear of its arrow (`src/render/labelspot.ts`); Chronicle headlines capitalise a nameless party.
+- Checks: 31 test files, `qa.mjs` (desktop, phone, 2D fallback), shots at 360x800, 812x375, 3D and classic 2D without page errors; simhash and save pins unchanged. Not checked: 320 px wide phones, a real phone.
