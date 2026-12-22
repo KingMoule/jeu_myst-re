@@ -47,7 +47,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
     camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
     questchat lines for notice claims (the riddle card's weekly re-show: done in Q10b). (`questRealm` is validated in `migrate` since v0.200.0.)
-  - [ ] (claimed: local 2026-12-21) Q11 quests phase 3, chapter 3 (spec: docs/design/quests3.md): slices A and B done; slice C next.
+  - [x] Q11 quests phase 3, chapter 3 (spec: docs/design/quests3.md): slices A, B and C done.
   - [x] Quests Q11a (chapter 3, slice A): "Smoke First" and "The Half-Cut Notch"; adventurers speak of the player's quests (taken, claimed), notices included; a riddle's wrong place answers; the lit lantern names its oil. The shrine's bell (`questBell`) included. — v0.208.0
   - [x] v0.209.0 — Quests Q11b (slice B): "The Long Round" and "The Looping Hand", owed uniques (docs/design/quests3.md §5).
   - [ ] Quest chat, second step: `QUEST_CLAIM_EXTRA` (a title, keepsake or unique just paid) in place of some claim lines; a small guard against repeats; the `step` and `ready` lines if the channel has room.
@@ -61,7 +61,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] Questbook: should Available leave the notices to their own tab (quests3.md H9)? Ask after players have used the new tab.
   - [ ] Q11b follow-up (game-designer rules): the round's card gives no price hint for a sigil it asks for; a bid near worth never fills (QA: 1.2x never, 1.5x 22 of 50 weeks, 1.8x always).
   - [ ] Q11b follow-up: the ruins hover "back in Nh" may put riddle solvers off clicking.
-  - [ ] Q11b follow-up: a unique the player has listed for sale still shows as owed on reward cards.
+  - [x] Q11b follow-up: a unique the player has listed for sale still shows as owed on reward cards (Q11c).
   - [ ] Server S3.5b: give `croftOwner` (src/game/homestead.ts) the player whose croft it is; quests need no other change (docs/design/quests3c-build.md §3).
   - [ ] Quests (game-designer): should the Long Round's card hint at what its sigil costs at the Trading Post?
   - [ ] Quests: watch how many players open the second hint of The Door Below the Door before its last step; if most do, start an errand's clock at the step the hints are for.
