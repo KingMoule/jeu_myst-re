@@ -21,6 +21,7 @@ import type { Auth } from './auth';
 import type { Buckets } from './limits';
 import { RULES } from './limits';
 import { NameError, type RealmHost } from './realm';
+import { RealmFull } from './seats';
 import { MAX_UP, PROTO, SEND_HZ, ViewEncoder, parseIntent, parseOp, type EncoderOptions } from '../src/game/realm/wire';
 import { WS_LIMITS, WsConn, isUpgrade, refuseUpgrade, type WsLimits } from './wsock';
 import { randomBytes } from 'node:crypto';
@@ -90,14 +91,22 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     if (tick % every) return;
     for (const s of sessions) {
       if (s.state !== 'in' || !s.enc) continue;
-      if (realm.player !== s.pid) continue;
-      // the character's patch: after the game said it changed (bags, gear, xp, gold), and with every keyframe
-      if (realm.touches !== s.touched || ++s.sends % s.enc.keyEvery === 0) {
-        s.touched = realm.touches;
-        s.enc.touch();
+      if (!realm.seated(s.pid)) continue;
+      try {
+        // the character's patch: after the game said it changed (bags, gear, xp, gold), and with every keyframe
+        const { enc } = s;
+        const touches = realm.touchesOf(s.pid);
+        if (touches !== s.touched || ++s.sends % enc.keyEvery === 0) {
+          s.touched = touches;
+          enc.touch();
+        }
+        const events = realm.takeEvents(s.pid);
+        send(s, { t: 'd', d: realm.as(s.pid, () => enc.delta(events)) });
+      } catch (e) {
+        // (S3.6a: a view that cannot be made ends that socket, never the tick)
+        log(`error: realm view: ${(e as Error)?.message ?? e}`);
+        bye(s, 'error');
       }
-      const d = s.enc.delta(realm.takeEvents(s.pid));
-      send(s, { t: 'd', d });
     }
   };
   realm.afterTick.add(onTick);
@@ -108,8 +117,7 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
       await realm.join(s.pid, s.name);
     } catch (e) {
       if (e instanceof NameError) return bye(s, 'name', { why: e.why });
-      const msg = String((e as Error)?.message ?? e);
-      return bye(s, /one player/.test(msg) ? 'full' : 'starting', /one player/.test(msg) ? {} : { retryInS: 5 });
+      return e instanceof RealmFull ? bye(s, 'full') : bye(s, 'starting', { retryInS: 5 });
     }
     if ((s.state as Session['state']) === 'gone' || s.conn.closed) {
       // the socket left while the character loaded: leave again (nobody else is on this pid)
@@ -118,15 +126,15 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     }
     s.state = 'in';
     const g = realm.game;
-    s.enc = new ViewEncoder(g, () => realm.siteState(), o.encoder, { mirror: () => realm.mirrorState(), chat: () => realm.chatTail() });
-    realm.takeEvents(s.pid); // what happened before this view: the snapshot has it
-    s.touched = realm.touches;
+    const enc = (s.enc = new ViewEncoder(g, () => realm.siteState(s.pid), o.encoder, { mirror: () => realm.mirrorState(s.pid), chat: () => realm.chatTail() }));
+    realm.startView(s.pid);
+    s.touched = realm.touchesOf(s.pid);
     const cfg = realm.config;
     send(s, {
       t: 'welcome',
       d: { proto: PROTO, build: o.version, realm: { id: realm.id, seed: cfg.seed, genVersion: cfg.genVersion }, pid: s.pid, hz: realm.hz, sendHz: SEND_HZ, time: g.now },
     });
-    send(s, { t: 'snap', d: s.enc.snap() });
+    send(s, { t: 'snap', d: realm.as(s.pid, () => enc.snap()) });
   };
 
   const onMessage = (s: Session, text: string) => {
@@ -149,7 +157,7 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
           x.state = 'gone';
           bye(x, 'elsewhere');
         }
-      if (realm.player && realm.player !== s.pid) return bye(s, 'full');
+      if (realm.full(s.pid)) return bye(s, 'full');
       if (typeof d.name === 'string' && d.name.length <= 64) s.name = d.name;
       void join(s);
       return;
@@ -162,7 +170,8 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     }
     if (m.t === 'resync') {
       if (!buckets.take(`wsresync:${s.pid}`, RULES.resync).ok) return void (s.dropped++, totals.dropped++);
-      if (s.enc) send(s, { t: 'snap', d: s.enc.snap() });
+      const { enc } = s;
+      if (enc && realm.seated(s.pid)) send(s, { t: 'snap', d: realm.as(s.pid, () => enc.snap()) });
       return;
     }
     if (!buckets.take(`ws:${s.pid}`, RULES.intents).ok) {
@@ -228,7 +237,7 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     if (!auth.list().some((p) => p.id === tk.pid && !p.revoked)) return refuseUpgrade(socket, 401, 'Unauthorized');
     if (sessions.size >= MAX_SOCKETS) return refuseUpgrade(socket, 503, 'Busy');
     const conn = WsConn.accept(req, socket, head, limits, now);
-    const s: Session = { pid: tk.pid, conn, state: 'hello', enc: null, dropped: 0, touched: realm.touches, sends: 0 };
+    const s: Session = { pid: tk.pid, conn, state: 'hello', enc: null, dropped: 0, touched: 0, sends: 0 };
     sessions.add(s);
     // a socket that never says hello is closed
     const helloTimer = setTimeout(() => s.state === 'hello' && !conn.closed && bye(s, 'bad'), o.helloMs ?? HELLO_MS);

@@ -3,6 +3,7 @@
 // "the player", and Bryn, who came for ten minutes), hosts opened on it with no loop, and one client's view of a host,
 // frame by frame, as server/realmws.ts makes it. No assertions here.
 import { readFileSync } from 'node:fs';
+import type { Actor } from '../src/game/actor';
 import type { Game } from '../src/game/game';
 import { ViewEncoder, type Intent } from '../src/game/realm/wire';
 import { RealmHost, type RealmOptions } from '../server/realm';
@@ -52,6 +53,61 @@ export async function open(dataDir: string, o: Partial<RealmOptions> = {}, deps:
 export function as<T>(host: RealmHost, pid: string, fn: (g: Game) => T): T {
   const h = host as unknown as { as?: (pid: string, fn: () => T) => T };
   return h.as ? h.as(pid, () => fn(host.game)) : fn(host.game);
+}
+
+/**
+ * For the tests of one player written before S3.6: between the ticks their player acts (`host.game.p`, `host.game.path`...)
+ * from the end of their join to the start of their leave, as on the S2 host. Call it before anyone joins. The ticks, the
+ * sends and everyone's saves are the host's own.
+ */
+export function oneActs(host: RealmHost): RealmHost {
+  const g = host.game;
+  const h = host as unknown as { seats: { in: Map<string, { actor: Actor }> } };
+  const sit = (a: Actor) => {
+    g.actor.ch = g.s.player;
+    g.actor = a;
+    g.s.player = a.ch;
+  };
+  const join = host.join.bind(host);
+  const leave = host.leave.bind(host);
+  host.join = async (pid, name) => {
+    const ch = await join(pid, name);
+    const seat = h.seats.in.get(pid);
+    if (seat && g.actor !== seat.actor) sit(seat.actor);
+    return ch;
+  };
+  host.leave = (pid) => {
+    if (h.seats.in.has(pid)) sit(g.keeper!);
+    return leave(pid);
+  };
+  return host;
+}
+
+/** All the coin, goods and gear of a realm's `state` and its characters, mailboxes and what is on the book, as one line. */
+export function wealth(t: { state: Record<string, any>; people: { character: Record<string, any>; world: Record<string, any> }[] }): string {
+  let gold = 0;
+  const mats: Record<string, number> = {};
+  const items: string[] = [];
+  const mat = (id: string, q: number) => void (mats[id] = (mats[id] ?? 0) + q);
+  const entry = (e: any) => (!e ? 0 : e.kind === 'item' ? items.push(e.item.uid) : mat(e.id, e.qty));
+  const box = (m: any) => {
+    if (!m) return;
+    gold += m.gold;
+    for (const [id, q] of Object.entries(m.mats)) mat(id, q as number);
+    for (const it of m.items) items.push(it.uid);
+  };
+  const mk = t.state.market;
+  for (const o of mk.orders) o.side === 'buy' ? (gold += o.price * o.qty) : mat(o.mat, o.qty);
+  for (const l of mk.listings) items.push(l.item.uid);
+  box(mk.mailbox);
+  for (const m of Object.values(mk.away ?? {})) box(m);
+  for (const { character: c, world } of t.people) {
+    gold += c.gold;
+    for (const e of [...c.inv, ...c.stash]) entry(e);
+    for (const it of Object.values(c.equip)) if (it) items.push((it as any).uid);
+    box(world?.mailbox);
+  }
+  return JSON.stringify([Math.round(gold * 100) / 100, Object.entries(mats).filter(([, q]) => q).sort(), items.sort()]);
 }
 
 /** What the socket of `pid` would send: `snap` once, then one `frame` after every second tick. */
