@@ -168,6 +168,38 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; n
       'one line read, {p}. the cairn is still keeping the rest to itself',
     ],
   },
+  q_door_below: {
+    accept: [
+      '{p} saw something in the banked forge\'s coals and has gone to look for it',
+      'a door in the coals, {p}? I only ever see my own supper in there',
+      'so Edda sold somebody a way through. {p} wants to know through what',
+      'careful, {p}. the old forge never shows anyone the hard half first',
+      'if you do find that door, {p}, knock',
+    ],
+    claim: [
+      '{p} found the door, went through it, and came back to tell the fire. gz',
+      'whatever Edda sold, {p} has walked it now. well done',
+      '{p} knows what was behind that door and will not tell me. fair enough',
+      'a door below a door, {p}? I would have stopped at the first one',
+      'Edda Coalhand would have liked {p}. she never liked anybody, they say',
+    ],
+  },
+  q_laid_table: {
+    accept: [
+      '{p} took the notice about the table. I am hungry already',
+      'a table for strangers, {p}? I can be a stranger. I have had practice',
+      'somebody is laying a table at Thistledown at last, and it is {p}',
+      'good of {p} to take that one. half of us live on trail bread',
+      '{p} is out to feed people. somebody tell the bees to hurry up',
+    ],
+    claim: [
+      'Thistledown has its table. well done, {p}',
+      'gz {p}. that was a lot of honey to spend on other people',
+      '{p} fed somebody and never asked where they came from',
+      'they will be talking about that supper for a week, {p}',
+      'next time I am hungry, {p}, I know whose gate to walk past slowly',
+    ],
+  },
   // ---- Notices (the week's riddle and the season rites, by their notice ids) ----
   rq_week: {
     accept: [

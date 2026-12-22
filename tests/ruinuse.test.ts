@@ -235,7 +235,7 @@ describe('nobody else notices', () => {
         heard.length = 0;
         act.mockClear();
         expect(searchRuin(g, i)).toBe('done');
-        expect(heard).toEqual([`You have already searched these ruins today. Come back in ${Math.ceil(untilNextDay(g.now) / 3600)}h.`]);
+        expect(heard).toEqual([`You have already searched these ruins today. New finds in ${Math.ceil(untilNextDay(g.now) / 3600)}h.`]);
         expect(act.mock.calls).toEqual([['use', 'ruin']]);
       }
     }
