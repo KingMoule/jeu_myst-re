@@ -13,7 +13,7 @@ import { SAVE_VERSION, type AgentState } from '../src/game/state';
 import { xpForLevel } from '../src/data/skills';
 import { BASE } from '../src/data/items';
 import { PLACES } from '../src/data/places';
-import { QUEST, QUESTS } from '../src/data/quests';
+import { QUEST, QUESTS, REALM_CLOSED_QUESTS } from '../src/data/quests';
 import { QUEST_BY_ID, QUEST_TALK } from '../src/data/questchat';
 import { addItem, addMat, countMat } from '../src/game/inventory';
 import { makeItem } from '../src/game/loot';
@@ -592,6 +592,8 @@ describe('through a realm server (port 0, the loop off)', () => {
     // (the harness realm has no Bee Tree or lantern: the two are offered here without their places)
     for (const [id] of sites) QUEST[id].sites = undefined;
     const home = join(root, 'home');
+    // (the realm does not offer Q1 yet: opened here, so its ops are tried)
+    REALM_CLOSED_QUESTS.delete(Q1);
     app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
     await app.realmReady;
     host = oneActs(app.realm!);
