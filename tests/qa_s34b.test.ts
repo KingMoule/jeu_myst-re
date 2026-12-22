@@ -26,6 +26,7 @@ import { migrate, newGame, saveJson } from '../src/game/save';
 import { as, fresh, heard, SEED, second, withKeeper } from './s33b-kit';
 import { type Away, drift, inRealm, leave, purse, rejoin } from './s34-kit';
 import { endIt, gather, gatherTick, gearOrder, goTo, pin, request, sponsor, standing } from './s34b-kit';
+import { oneActs } from './s36-kit';
 
 // the wall clock and Math.random pinned: whole saves are compared
 let rnd = 1;
@@ -599,7 +600,7 @@ describe('QA S3.4b: a keeper over ten minutes', () => {
   }, 300_000);
 });
 
-describe('QA S3.4b: the S2 realm host', () => {
+describe('QA S3.4b: the realm host', () => {
   const root = mkdtempSync(join(tmpdir(), 'hm-qa-s34b-'));
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -607,7 +608,7 @@ describe('QA S3.4b: the S2 realm host', () => {
     const errors: unknown[] = [];
     const open = async () => {
       const storage = await openStorage({ dataDir: join(root, 'data'), saveVersionsKeep: 2 });
-      const host = await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false, onError: (e) => errors.push(e) });
+      const host = oneActs(await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false, onError: (e) => errors.push(e) }));
       host.game.wallClock = () => 1797000000000;
       return { storage, host };
     };
@@ -630,9 +631,9 @@ describe('QA S3.4b: the S2 realm host', () => {
     p.x = st.x + 0.5;
     p.y = st.y + 1.5;
     p.inv = p.inv.map(() => null);
-    host.game.giveMat('player', 'fish_trout', 5);
+    host.game.giveMat('p:1', 'fish_trout', 5);
     expect(host.op('p1', 'playerGive', ['fish_trout']).err).toBeNull();
-    expect(C.gathering.repGiven).toBeGreaterThan(0);
+    expect(C.gathering.repBy!['p:1']).toBeGreaterThan(0);
     await host.leave('p1');
     const saved = JSON.stringify([C, host.game.s.market.away]);
     await host.close();
@@ -641,11 +642,11 @@ describe('QA S3.4b: the S2 realm host', () => {
     ({ storage, host } = await open());
     try {
       const g = host.game;
-      expect([g.roster.length, g.keeper, g.actor.mine === g.s]).toEqual([1, null, true]);
       expect(JSON.stringify([g.s.contracts, g.s.market.away])).toBe(saved);
       p = await host.join('p1');
       const said = heard(g);
-      const r0 = g.s.contracts.rep?.ressa ?? 0;
+      const rep = () => contractsOf(g.actor.mine).rep?.ressa ?? 0;
+      const r0 = rep();
       const G = g.s.contracts.gathering!;
       for (let i = 0; i < 40; i++) host.tick();
       endIt(g, G); // (a chunked realm has no sim before R2: the board ticks by hand)
@@ -653,13 +654,13 @@ describe('QA S3.4b: the S2 realm host', () => {
       const ends = said.filter((l) => / ends: /.test(l.text));
       expect(ends.length).toBe(1);
       expect(ends[0].text).toMatch(/Raise a cup to Seven, .*to you, the most generous guest/);
-      expect(g.s.contracts.rep!.ressa - r0).toBe(GATHER_HONOUR_REP);
+      expect(rep() - r0).toBe(GATHER_HONOUR_REP);
       const pts = SPONSOR_REP + G.came.filter((x) => x !== 'p:7').length;
       expect(g.s.market.away!['p:7'].rep).toEqual({ pell: 6, ressa: pts });
       const seven = g.addActor('seven', 'p:7', newGame('Seven', SEED).player);
       expect(contractsOf(seven.mine).rep).toMatchObject({ pell: 6, ressa: pts });
       expect(g.s.market.away).toBeUndefined();
-      expect(g.s.contracts.rep!.ressa - r0).toBe(GATHER_HONOUR_REP);
+      expect(rep() - r0).toBe(GATHER_HONOUR_REP);
       g.removeActor('seven');
       expect(errors).toEqual([]);
     } finally {

@@ -38,6 +38,7 @@ import { as, fresh, heard, SEED, second, withKeeper } from './s33b-kit';
 import { type Away, drift, inRealm, leave, purse, rejoin } from './s34-kit';
 import { noAgents } from './s34c-kit';
 import { WAY, closeFest, feels, lays, offers, openFest, upkeep } from './s35-kit';
+import { oneActs } from './s36-kit';
 
 // the wall clock and Math.random pinned: whole saves are compared
 const FIXED = 1797000000000;
@@ -1094,7 +1095,7 @@ describe('QA S3.5a: a keeper over ten minutes', () => {
 
 // ---------------------------------------------------------------- the S2 realm host
 
-describe('QA S3.5a: the S2 realm host', () => {
+describe('QA S3.5a: the realm host', () => {
   const root = mkdtempSync(join(tmpdir(), 'hm-qa-s35a-'));
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -1102,30 +1103,33 @@ describe('QA S3.5a: the S2 realm host', () => {
     const errors: unknown[] = [];
     const open = async () => {
       const storage = await openStorage({ dataDir: join(root, 'data'), saveVersionsKeep: 2 });
-      const host = await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false, onError: (e) => errors.push(e) });
+      const host = oneActs(await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false, onError: (e) => errors.push(e) }));
       host.game.wallClock = () => FIXED;
       return { storage, host };
     };
-    const docOf = (h: RealmHost) => JSON.stringify([h.game.s.works, h.game.s.season, h.game.s.rivalry, h.game.s.favor, h.game.s.market.away]);
+    const docOf = (h: RealmHost) => JSON.stringify([h.game.s.works, h.game.s.season, h.game.s.market.away]);
+    const ownOf = (h: RealmHost) => JSON.stringify([h.game.actor.mine.works, h.game.actor.mine.rivalry, h.game.actor.mine.favor]);
     let { storage, host } = await open();
     let p = await host.join('p1', 'Tester');
     for (let i = 0; i < 20; i++) host.tick();
     let g = host.game;
     const def = openFest(g);
     const works = ensureWorks(g.s);
-    Object.assign(works, { laid: { [WAY]: 12 }, mine: { [WAY]: 5 }, marks: { [WAY]: [['Seven', 7, 'p:7']] } });
+    Object.assign(works, { laid: { [WAY]: 12 }, marks: { [WAY]: [['Seven', 7, 'p:7'], ['Tester', 5, 'p:1']] } });
+    g.actor.mine.works = { mine: { [WAY]: 5 } };
     const f = g.s.season!.fest!;
-    Object.assign(f, { pts: FEST_GOAL + 9, by: { player: 90, 'p:7': 80 }, warm: 1, warmBy: { 'p:7': 1 }, names: { 'p:7': 'Seven' } });
+    Object.assign(f, { pts: FEST_GOAL + 9, by: { 'p:1': 90, 'p:7': 80 }, warmBy: { 'p:1': 1, 'p:7': 1 }, names: { 'p:1': 'Tester', 'p:7': 'Seven' } });
     p.gold = 500;
     const rival = g.sim.addAgent(5);
     Object.assign(rival, { online: true, gold: 4000 });
-    adjustBond(rival, 'player', -50 - affinity(rival, 'player'));
+    adjustBond(rival, 'p:1', -50 - affinity(rival, 'p:1'));
     expect(g.sim.ties.offerPlayer(rival, true) && g.sim.ties.acceptChallenge()).toBe(true);
     p.gold = 5;
     const friend = g.sim.addAgent(5);
     Object.assign(friend, { online: true, gold: 4000, debt: undefined });
-    adjustBond(friend, 'player', 60 - affinity(friend, 'player'));
+    adjustBond(friend, 'p:1', 60 - affinity(friend, 'p:1'));
     expect(g.sim.ties.favors.offer(friend, true) && g.sim.ties.favors.accept()).toBe(true);
+    const theirs = ownOf(host);
     await host.leave('p1');
     const saved = docOf(host);
     await host.close();
@@ -1134,19 +1138,19 @@ describe('QA S3.5a: the S2 realm host', () => {
     try {
       expect(docOf(host)).toBe(saved);
       g = host.game;
-      expect([g.roster.length, g.keeper, g.actor.mine === g.s]).toEqual([1, null, true]);
       p = await host.join('p1');
+      expect(ownOf(host)).toBe(theirs);
       const said = heard(g);
       closeFest(g);
       closeFest(g);
       for (let i = 0; i < 5; i++) host.tick();
-      expect([g.s.season!.keepsakes, countMat(p.inv, def.tonic) + (g.s.market.mailbox.mats[def.tonic] ?? 0)]).toEqual([1, FEST_TONICS]);
+      expect([g.actor.mine.season!.keepsakes, countMat(p.inv, def.tonic) + (g.actor.mine.mailbox?.mats[def.tonic] ?? 0)]).toEqual([1, FEST_TONICS]);
       expect(g.s.market.away!['p:7']).toMatchObject({ keepsakes: 1, mats: { [def.tonic]: FEST_TONICS } });
       expect(said.filter((l) => l.text.includes(' ends: the offering was met')).length).toBe(1);
       expect(g.s.chronicle!.issues[0].stories.filter((t) => t.startsWith(FEST_SAID.thanksStory)).map((t) => t.split(' gave')[0])).toEqual([`${FEST_SAID.thanksStory}Tester`, `${FEST_SAID.thanksStory}Seven`]);
       const seven = g.addActor('seven', 'p:7', newGame('Seven', SEED).player);
       expect([seven.mine.season!.keepsakes, owned(g, seven, def.tonic), g.s.market.away]).toEqual([1, FEST_TONICS, undefined]);
-      expect(g.s.season!.keepsakes).toBe(1);
+      expect(g.actor.mine.season!.keepsakes).toBe(1);
       g.removeActor('seven');
       expect(errors).toEqual([]);
     } finally {

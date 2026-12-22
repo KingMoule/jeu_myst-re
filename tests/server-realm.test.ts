@@ -16,8 +16,10 @@ import { REALM2_BEACONS } from '../src/data/realm2';
 import { REGIONAL_RESPAWN, realm2Anchors } from '../src/game/realm/content';
 import { startServer, type ServerApp } from '../server/app';
 import { defaultConfig, loadConfig, type ServerConfig } from '../server/config';
-import { REALM_DOC_VERSION, RealmHost, migratePlayerDoc, migrateRealmDoc } from '../server/realm';
+import { RealmHost } from '../server/realm';
+import { PLAYER_DOC_VERSION, REALM_DOC_VERSION, migratePlayerDoc, migrateRealmDoc, openPlayer } from '../server/realmdocs';
 import { DataFormatError, openStorage } from '../server/storage';
+import { oneActs } from './s36-kit';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-realm-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -91,7 +93,7 @@ describe('the realm on the server (S2.1)', () => {
     });
 
     it('ticks five minutes of realm time within budget, a player walking the road', async () => {
-      const host = app.realm!;
+      const host = oneActs(app.realm!);
       const p = await host.join('walker', 'Walker');
       host.game.wallClock = () => CLOCK;
       p.xp.combat = xpForLevel(30);
@@ -150,7 +152,7 @@ describe('the realm on the server (S2.1)', () => {
     const dataDir = fresh('data');
     const open = async () => {
       const storage = await openStorage({ dataDir, saveVersionsKeep: 2 });
-      const host = await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false });
+      const host = oneActs(await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false }));
       host.game.wallClock = () => CLOCK;
       return { storage, host };
     };
@@ -184,7 +186,7 @@ describe('the realm on the server (S2.1)', () => {
     expect(p.stats.deaths).toBe(0);
     const alive = () => host.game.monsters.filter((m) => m.def.id === a.id && !m.dead);
     expect(alive().length).toBe(1);
-    g.killMonster(alive()[0], 'player');
+    g.killMonster(alive()[0], 'p:1');
     for (let k = 0; k < 2; k++) host.tick();
     const away = host.world.spawners.find((s) => s.def.id === a.id)!.nextAt;
     expect(away).toBeGreaterThan(g.now + 600);
@@ -251,9 +253,11 @@ describe('the realm on the server (S2.1)', () => {
     expect(() => migratePlayerDoc({ v: 99, character: {} })).toThrow(DataFormatError);
     // a character from an older document: the game's own migrations fill what it lacks
     const pd = migratePlayerDoc({ v: 1, id: 'p1', character: { name: 'Old', x: 10.5, y: 12.5, hp: 50, gold: 3, xp: {}, inv: [], equip: {}, stats: {}, goalsDone: [] } });
-    expect(pd.character.name).toBe('Old');
-    expect(pd.character.x).toBe(10.5);
-    expect(Array.isArray(pd.character.stash)).toBe(true);
-    expect(Array.isArray(pd.character.tonics)).toBe(true);
+    expect([pd.v, pd.n, pd.seq, pd.world]).toEqual([PLAYER_DOC_VERSION, 0, 0, {}]);
+    const old2 = openPlayer(pd, { time: 0, agents: [] }).character;
+    expect(old2.name).toBe('Old');
+    expect(old2.x).toBe(10.5);
+    expect(Array.isArray(old2.stash)).toBe(true);
+    expect(Array.isArray(old2.tonics)).toBe(true);
   });
 });

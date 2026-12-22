@@ -27,6 +27,7 @@ import { accept, claim, markSeen, markerSpec, newOffers, offer, offerSeen, pinQu
 import { freshRiddle } from '../src/ui/questbook';
 import { dayPhase, timeOfDay, type DayPart } from '../src/render/daylight';
 import { WEEK_ID, WEEK_LEN, firstSolver, weekRiddle } from '../src/game/notices';
+import { oneActs } from './s36-kit';
 
 const SEED = 4242;
 const C5 = 'q_masons_debt';
@@ -243,7 +244,7 @@ describe('Q10b gate: the quest ops of a realm server', () => {
   const boot = async () => {
     app = await startServer(config(), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
     await app.realmReady;
-    host = app.realm!;
+    host = oneActs(app.realm!);
     host.game.wallClock = () => 1_700_000_000_000;
   };
   const enter = async () => {
