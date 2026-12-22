@@ -41,16 +41,30 @@ export function loreTipHtml(g: Game, l: LoreDef): string {
   return `<div class="nm" style="color:${LORE_COLOR}">📜 ${l.name}</div><div class="dim">${kindLabel(l)} · ${skill ? SKILL_BY_ID[skill].name : ''} · ${fmtNum(n)} ${unit}</div><hr>${perks}<hr>${curio}`;
 }
 
-export function loreTabHtml(g: Game, tip: (fn: () => string) => string): string {
+export type LoreView = 'all' | 'started' | 'missing';
+
+export function loreTabHtml(g: Game, tip: (fn: () => string) => string, view: LoreView = 'all'): string {
   const shelf = shelfOf(g.s);
+  const visible = ALL_LORES.filter(l => {
+    if (view === 'missing') return !g.p.lore?.found.includes(l.curio);
+    if (view === 'all') return true;
+    const n = loreCount(g.p, l.node);
+    return n > 0 && loreProgress(n, loreAt(l)).next !== null;
+  });
+  const filter = (id: LoreView, name: string) =>
+    `<button data-lore-view="${id}" aria-pressed="${view === id}" class="${view === id ? 'on' : ''}">${name}</button>`;
+  const filters = `<div role="group" aria-label="Show lore" class="lore-views">${filter('all', 'All')}${filter('started', 'In progress')}${filter('missing', 'Unfound')}</div>`;
+  const empty = view === 'missing' ? 'Every curio found.' : 'No unfinished ranks under way. Harvest or catch something to start.';
   const sections = SHELF_SKILLS.map((skill) => {
+    const entries = visible.filter(l => loreSkill(l) === skill);
+    if (!entries.length) return '';
     const set = setCurios(skill);
-    const onShelf = set.filter((c) => shelfOf(g.s).includes(c)).length;
+    const onShelf = set.filter((c) => shelf.includes(c)).length;
     const done = setComplete(g.s, skill);
     const setLine = done
       ? `<span style="color:${LORE_COLOR}" title="${setBonusLine(skill)}">✨ ${SET_NAMES[skill]}: ${setBonusLine(skill)}</span>`
       : `<span class="dim" title="All four on the curio shelf: ${setBonusLine(skill)}">${SET_NAMES[skill]}: ${onShelf}/4 on the shelf</span>`;
-    const rows = ALL_LORES.filter((l) => loreSkill(l) === skill)
+    const rows = entries
       .map((l) => {
         const n = loreCount(g.p, l.node);
         const pr = loreProgress(n, loreAt(l));
@@ -62,5 +76,6 @@ export function loreTabHtml(g: Game, tip: (fn: () => string) => string): string 
     return `<div class="row fs-sm" style="margin:6px 0 3px"><b style="white-space:nowrap">${SKILL_BY_ID[skill].icon} ${SKILL_BY_ID[skill].name}</b><span class="spacer"></span><span class="fs-xs">${setLine}</span></div>${rows}`;
   }).join('');
   const found = g.p.lore?.found.length ?? 0;
-  return `<div class="dim fs-xs" style="margin-bottom:4px">Every harvest teaches you its kind of node, apart from your skill: ranks at ${LORE_AT.slice(1).map(fmtNum).join(', ')} harvests, each a small perk for that kind. Crops and warrens teach faster (${FIELD_LORE_AT.cultivation.slice(1).map(fmtNum).join(', ')} harvests of a crop; ${FIELD_LORE_AT.trapping.slice(1).map(fmtNum).join(', ')} catches at a kind of warren). Curios turn up now and then (${found}/${ALL_LORES.length} found): set them on the curio shelf under your croft's trophy wall (${shelf.length} there), sell them to the collector at General Goods, or trade them at the Trading Post.</div>${sections}`;
+  const intro = `<div class="dim fs-xs" style="margin-bottom:4px">Every harvest teaches you its kind of node, apart from your skill: ranks at ${LORE_AT.slice(1).map(fmtNum).join(', ')} harvests, each a small perk for that kind. Crops and warrens teach faster (${FIELD_LORE_AT.cultivation.slice(1).map(fmtNum).join(', ')} harvests of a crop; ${FIELD_LORE_AT.trapping.slice(1).map(fmtNum).join(', ')} catches at a kind of warren). Curios turn up now and then (${found}/${ALL_LORES.length} found): set them on the curio shelf under your croft's trophy wall (${shelf.length} there), sell them to the collector at General Goods, or trade them at the Trading Post.</div>`;
+  return `${filters}${view === 'all' ? intro : ''}${sections || `<p role="status">${empty}</p>`}`;
 }

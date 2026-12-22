@@ -473,7 +473,7 @@ async function boot() {
   };
   window.addEventListener('keydown', (e) => {
     if (document.querySelector('.modal-back')) {
-      if (e.key === 'Escape') ui.closeAll();
+      if (e.key === 'Escape' && !e.repeat && !e.isComposing) ui.dismissModal();
       return;
     }
     if (ui.chatFocused) return;
@@ -521,12 +521,13 @@ async function boot() {
         ui.help();
         break;
       case 'enter':
+        if (e.target instanceof HTMLElement && e.target.closest('button, [role="button"], a[href], input, select, textarea')) return;
         document.getElementById('chat')?.classList.remove('idle'); // the idle strip hides the input: wake it first
         (document.getElementById('chatin') as HTMLInputElement).focus();
         e.preventDefault();
         break;
       case 'escape':
-        if (!ui.closeAll()) g.stopAction();
+        if (!e.repeat && !ui.closeAll()) g.stopAction();
         break;
     }
   });

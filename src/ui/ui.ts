@@ -18,7 +18,7 @@ import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
 import { XpRate, hudSkill, skillPctLabel, skillXpLine, togglePin, xpRateLine } from './skillrow';
 import { plural, urgentSummary } from './text';
 import { snareTipHtml } from './trapping';
-import { loreTabHtml } from './lore';
+import { loreTabHtml, type LoreView } from './lore';
 import { FerryBox } from './ferrydialog';
 import { COLLECTOR_NAME, COLLECTOR_SHARE, CURIO_IDS, LORE_BY_CURIO, LORE_COLOR, isCurio } from '../data/lore';
 import { collectorPrice, curioSkill, nearCollector, shelfBlock } from '../game/lore';
@@ -110,6 +110,7 @@ export class UI {
   private realmTab: 'online' | 'top' | 'guilds' | 'economy' | 'chronicle' = 'online';
   /** The skills panel's tab: the skills, or the lore of the gathering nodes (Gathering 2). */
   private skillsTab: 'skills' | 'lore' = 'skills';
+  private loreView: LoreView = 'all';
   private ferry = new FerryBox();
   private vaultTab = 0;
   private patronsOpen = false;
@@ -348,12 +349,7 @@ export class UI {
       $('#bigmap').classList.remove('open');
     }
     if (this.realmMap?.close()) any = true;
-    const m = document.querySelector('.modal-back') as (HTMLElement & { onClose?: () => void }) | null;
-    if (m) {
-      any = true;
-      if (m.onClose) m.onClose();
-      else m.remove();
-    }
+    if (this.dismissModal()) any = true;
     this.stationKind = null;
     this.hideTip();
     this.hideCtx();
@@ -1074,7 +1070,7 @@ export class UI {
     this.dirty.skills = false;
     const g = this.g;
     const el = $('#skills');
-    const rows = SKILLS.map((s) => {
+    const rows = this.skillsTab === 'lore' ? '' : SKILLS.map((s) => {
       const lp = levelProgress(g.p.xp[s.id]);
       const on = s.id === this.hudSkillId;
       const pin = s.id === this.pinnedSkill;
@@ -1084,20 +1080,32 @@ export class UI {
         return `<div class="nm gold">${s.icon} ${s.name} ${lq.level}</div><div>${s.desc}</div><hr><div>${skillXpLine(lq, fmtNum)}</div>${rate ? `<div class="good">${rate}</div>` : ''}<div class="dim">Total: ${fmtNum(g.p.xp[s.id])} xp</div><div class="dim">${pin ? 'Pinned to your health frame. Click or tap to unpin.' : on ? 'Shown on your health frame (the last skill you trained). Click or tap to pin it there.' : 'Click or tap to pin it to your health frame.'}</div>${s.id === 'trapping' ? snareTipHtml(g) : ''}`;
       });
       const pct = skillPctLabel(lp);
-      return `<div class="skill${on ? ' on' : ''}${pin ? ' pin' : ''}" data-pin="${s.id}" data-tip="${tip}"><span class="ic">${s.icon}</span><div style="flex:1"><div class="row"><span>${s.name}</span><span class="spacer"></span>${pin ? '<span class="sk-pin" aria-label="Pinned">📌</span>' : ''}${pct ? `<span class="sk-pct">${pct}</span>` : ''}<b>${lp.level}</b></div><div class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></div></div></div>`;
+      return `<button type="button" aria-pressed="${pin}" class="skill${on ? ' on' : ''}${pin ? ' pin' : ''}" data-pin="${s.id}" data-tip="${tip}"><span class="ic">${s.icon}</span><span style="flex:1"><span class="row"><span>${s.name}</span><span class="spacer"></span>${pin ? '<span class="sk-pin" aria-label="Pinned">📌</span>' : ''}${pct ? `<span class="sk-pct">${pct}</span>` : ''}<b>${lp.level}</b></span><span class="bar" style="height:7px"><i style="width:${lp.pct * 100}%"></i></span></span></button>`;
     }).join('');
     const tabs = `<div class="tabs2"><button data-sk="skills" class="${this.skillsTab === 'skills' ? 'on' : ''}">Skills</button><button data-sk="lore" class="${this.skillsTab === 'lore' ? 'on' : ''}">📜 Lore</button></div>`;
     const body =
       this.skillsTab === 'lore'
-        ? '<button data-ferry>♫ The ferryman’s box <span>Open ›</span></button>' + loreTabHtml(g, (fn) => this.regTip(fn))
+        ? '<button data-ferry>♫ The ferryman’s box <span>Open ›</span></button>' + loreTabHtml(g, (fn) => this.regTip(fn), this.loreView)
         : `${rows}
       <ul class="sk-how fs-xs">${SKILL_HOWTO.map(([k, v]) => `<li><b>${k}</b> ${keyHints(v)}</li>`).join('')}</ul>`;
-    // (the lore list is long: a re-render on every harvest keeps the panel where it was scrolled to)
+    // Live XP updates replace the markup. Restore only the control that already had focus.
+    const active = document.activeElement;
+    const key = active && el.contains(active)
+      ? ['data-pin', 'data-sk', 'data-close', 'data-lore-view', 'data-ferry'].find(attr => active.hasAttribute(attr))
+      : undefined;
     const top = el.scrollTop;
     el.innerHTML = `<h2 class="title">Skills <span class="sub">Total level ${totalLevel(g.p.xp)}</span><button class="x" data-close>✕</button></h2>${tabs}${body}`;
     el.scrollTop = top;
     ($('[data-close]', el) as HTMLElement).onclick = () => this.toggle('skills', false);
     el.querySelectorAll<HTMLElement>('[data-sk]').forEach((b) => (b.onclick = () => ((this.skillsTab = b.dataset.sk as 'skills' | 'lore'), this.hideTip(), this.renderSkills())));
+    el.querySelectorAll<HTMLButtonElement>('[data-lore-view]').forEach(b => {
+      b.onclick = () => {
+        this.loreView = b.dataset.loreView as LoreView;
+        this.hideTip();
+        this.renderSkills();
+      };
+    });
+    if (key) el.querySelector<HTMLElement>(`[${key}="${active!.getAttribute(key)}"]`)?.focus({ preventScroll: true });
     const box = el.querySelector<HTMLButtonElement>('[data-ferry]');
     if (box) box.onclick = () => { this.hideTip(); this.ferry.open(this, g); };
     el.querySelectorAll<HTMLElement>('[data-pin]').forEach(
@@ -1865,21 +1873,56 @@ export class UI {
 
   // ------------------------------------------------------------------ modals
   /** `onClose` runs once however the dialog goes: its own buttons, Esc, or `closeAll`. */
+  dismissModal() {
+    const stack = document.querySelectorAll<HTMLElement & { onClose?: () => void }>('.modal-back');
+    const top = stack[stack.length - 1];
+    if (!top?.onClose) return false;
+    top.onClose();
+    return true;
+  }
+
   modal(html: string, bind?: (el: HTMLElement, close: () => void) => void, onClose?: () => void) {
+    const opener = document.activeElement;
     const back = document.createElement('div') as HTMLDivElement & { onClose?: () => void };
     back.className = 'modal-back';
     back.innerHTML = `<div class="modal frame">${html}</div>`;
     document.body.appendChild(back);
+    const panel = back.querySelector<HTMLElement>('.modal')!;
+    panel.tabIndex = -1;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
     let closed = false;
     const close = () => {
-      back.remove();
       if (closed) return;
       closed = true;
+      const restore = back.contains(document.activeElement) || document.activeElement === document.body;
+      back.remove();
+      if (restore && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
       onClose?.();
     };
     back.onClose = close;
-    back.addEventListener('keydown', (e) => e.stopPropagation());
-    bind?.(back.querySelector('.modal')!, close);
+    back.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.defaultPrevented || e.isComposing) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (!e.repeat) close();
+      }
+      if (e.key !== 'Tab') return;
+      // Recompute the ends after a choice changes the available controls.
+      const controls = Array.from(panel.querySelectorAll<HTMLElement>('button,input,select,textarea,a[href],[tabindex]'))
+        .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length);
+      const first = controls[0], last = controls[controls.length - 1];
+      if (!first || e.target === panel || e.target === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
+    });
+    // Start on the panel so Enter cannot confirm an irreversible action.
+    panel.focus({ preventScroll: true });
+    bind?.(panel, close);
+    const title = panel.querySelector('h1,h2')?.textContent?.trim();
+    if (title && !panel.hasAttribute('aria-labelledby')) panel.setAttribute('aria-label', title);
     return close;
   }
 

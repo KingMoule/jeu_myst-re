@@ -37,8 +37,6 @@ export class FerryBox {
     const hidden = () => { if (document.hidden) stop(); };
     ui.modal(html, (m, close) => {
       m.classList.add('ferry-box');
-      m.setAttribute('role', 'dialog');
-      m.setAttribute('aria-modal', 'true');
       m.setAttribute('aria-labelledby', 'fb-title');
       const get = (s: string) => m.querySelector<HTMLElement>(s)!;
       const status = get('.fb-status');
@@ -161,14 +159,6 @@ export class FerryBox {
         perform(encore, song.beats);
       };
       get('[data-close]').onclick = close;
-      m.onkeydown = e => {
-        if (e.key === 'Escape') close();
-        if (e.key !== 'Tab') return;
-        const buttons = m.querySelectorAll<HTMLButtonElement>('button:not([hidden])');
-        const first = buttons[0], last = buttons[buttons.length - 1];
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-      };
       document.addEventListener('visibilitychange', hidden);
       render();
       tabs[this.index].focus({ preventScroll: true });
