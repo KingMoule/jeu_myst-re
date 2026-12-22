@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { exportSave, importSave, migrate, newGame } from '../src/game/save';
 import { SAVE_VERSION, type AgentState } from '../src/game/state';
-import { MAT, MATERIALS, NODE_DEF, NODE_DEFS } from '../src/data/items';
+import { MAT, MATERIALS, NODE_DEF, NODE_DEFS, UNDERCROFT_MATS } from '../src/data/items';
 import { RECIPES } from '../src/data/recipes';
 import {
   AGENT_CURIO,
@@ -157,7 +157,7 @@ describe('Gathering 2: lore and curios', () => {
     expect(LORE_SPARE).toBeLessThanOrEqual(0.12);
     expect(SET_SPEED + SET_XP).toBeLessThanOrEqual(12);
     // the curios come after every older good (the realm's starting price rolls stay as they were)
-    const ids = MATERIALS.map((m) => m.id);
+    const ids = MATERIALS.filter((m) => !UNDERCROFT_MATS.includes(m)).map((m) => m.id); // (ML3's six goods came after all of these)
     expect(ids.slice(-CURIO_IDS.length)).toEqual(CURIO_IDS);
     expect(isCurio('log_pine')).toBe(false);
   });

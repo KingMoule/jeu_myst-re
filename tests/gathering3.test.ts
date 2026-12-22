@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../src/game/game';
 import { exportSave, importSave, migrate, newGame } from '../src/game/save';
 import { SAVE_VERSION } from '../src/game/state';
-import { MAT, MATERIALS } from '../src/data/items';
+import { MAT, MATERIALS, UNDERCROFT_MATS } from '../src/data/items';
 import { RECIPES } from '../src/data/recipes';
 import { CROPS } from '../src/data/crops';
 import { TRAP_TIERS } from '../src/data/trapping';
@@ -121,7 +121,7 @@ describe('Gathering 3: lore of the rows and the warrens', () => {
     }
     // appended after the gathering curios, at the very end of the goods (starting price rolls stay as they were)
     expect(CURIO_IDS.slice(0, LORES.length)).toEqual(LORES.map((l) => l.curio));
-    const ids = MATERIALS.map((m) => m.id);
+    const ids = MATERIALS.filter((m) => !UNDERCROFT_MATS.includes(m)).map((m) => m.id); // (ML3's six goods came after all of these)
     expect(ids.slice(-FIELD_LORES.length)).toEqual(FIELD_LORES.map((l) => l.curio));
     // a row of four each, and the biggest wall holds every row
     for (const k of ['cultivation', 'trapping'] as const) expect(setCurios(k)).toHaveLength(4);

@@ -31,8 +31,11 @@ down to the shorter list. Nothing new is saved.
 
 ### Left (swarm tickets, wave 1, file-disjoint)
 - **T1** `tests/ml3_cuttings2.test.ts`: the five `it.todo` scenarios.
-- **T2** `tests/s33-save.test.ts`, `s34b-save.test.ts`, `s34c-save.test.ts`, `s35-save.test.ts`: record the pins again
-  after the final rebase.
+- **T2** after the final rebase, record again the solo pins that moved with the sim: `s33-save`, `s34b-save`,
+  `s34c-save`, `s35-save`, `qa_s34c` (tests/*.test.ts). The exact-byte pins behind `S34B_LIVE`, `S34C_LIVE` and
+  `S35_LIVE` can only be recorded on the Windows machine: mark them stale, do not invent them.
+- Wave 2, **T3** (`test-runner`): every other test file in batches. Only 60-odd of 369 were run against the kernel;
+  expect a few seed-lucky stagings to move (as `qa-recent2` did).
 
 ### Needs a decision
 - `src/ui/ui.ts` `marketCommodities()` lists goods from a fixed table without these six, so the post does not show them
