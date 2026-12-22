@@ -22,7 +22,8 @@ describe('a click on a door', () => {
     for (const b of rest) b.online = false;
     a.online = true;
     expect(g.world.stations.length).toBeGreaterThan(8);
-    for (const s of g.world.stations) {
+    // (the croft's station is an open yard, not a door: S3.5b, below)
+    for (const s of g.world.stations.filter((q) => q.id !== 'homestead')) {
       a.x = s.x + 0.5;
       a.y = s.y + 0.5;
       for (const [x, y] of [[a.x, a.y - 0.4], [a.x, a.y + 0.1], [s.bx + s.w / 2, s.by + s.h - 0.5]]) {
@@ -40,6 +41,13 @@ describe('a click on a door', () => {
       expect(pickAgent(g, x, y - 0.4)).toBe(a);
       expect(pickHover(g, x, y - 0.4, newHoverHit()).obj).toBe(a);
     }
+    // and in the croft's yard: open ground; its fence is the croft's
+    const c = g.world.croft!;
+    a.x = c.gx + 0.5;
+    a.y = c.by + 4.5;
+    expect(pickAgent(g, a.x, a.y - 0.4)).toBe(a);
+    a.x = c.bx + 0.5;
+    expect(pickAgent(g, a.x, a.y - 0.4)).toBeNull();
   });
 
   it('in the solo game it is the adventurer, as before', () => {
@@ -57,7 +65,10 @@ describe('a click on a door', () => {
 describe('talk of what is closed on the realm', () => {
   it('a boss, a colossus, teaming up are closed; no monster met there is, and no good but what the rifts and stairs give', () => {
     for (const t of ['the next boss is mine, you will see', 'that boss was nasty', 'two bosses tonight', 'the colossi wake', 'raiders at my warren', '{p}, still want to team up some day?']) expect(CLOSED_TALK.test(t), t).toBe(true);
-    for (const n of [...MATERIALS.map((m) => m.name).filter((n) => !/^(Rift|Colossus|Croft) /.test(n)), ...MONSTERS.map((m) => m.name), ...REALM2_MONSTERS.map((m) => m.name)]) expect(CLOSED_TALK.test(`${n} for sale`), n).toBe(false);
+    for (const n of [...MATERIALS.map((m) => m.name).filter((n) => !/^(Rift|Colossus) /.test(n)), ...MONSTERS.map((m) => m.name), ...REALM2_MONSTERS.map((m) => m.name)]) expect(CLOSED_TALK.test(`${n} for sale`), n).toBe(false);
+    // (S3.5b: the crofts are open there; what the solo wood and roads have is not)
+    for (const t of ["{p}'s croft smells of honey", 'picked up some eggs at the croft gate']) expect(CLOSED_TALK.test(t), t).toBe(false);
+    expect(CLOSED_TALK.test('You can hear the whole Greenwood from your fence.')).toBe(true);
   });
 
   it('a talk between two with one closed turn is never begun: no answer is left hanging', () => {

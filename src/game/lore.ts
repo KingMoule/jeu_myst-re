@@ -60,7 +60,7 @@ import { nearCroft } from './homestead';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import type { AgentState, GameState, PlayerState } from './state';
 import type { GatherNode } from './world';
-import { refOf } from './actor';
+import { mine, refOf, type PlayerWorld } from './actor';
 
 /**
  * Gathering 2: lore and curios (data/lore.ts).
@@ -175,10 +175,13 @@ export interface LoreTuning {
 }
 const NO_TUNING: LoreTuning = { speed: 0, yieldPct: 0, spare: 0, respawnMul: 1, xpMul: 1 };
 
-/** What the player's lore of a node kind, and the shelf's row for its trade, add to a harvest of it. */
-export function loreTuning(s: GameState, def: GatherNodeDef): LoreTuning {
+/**
+ * What the player's lore of a node kind, and the shelf's row for its trade, add to a harvest of it. S3.5b: here and below `s.player`
+ * is the acting player, `w` their own world (`mine(g)`), whose shelf counts.
+ */
+export function loreTuning(s: GameState, def: GatherNodeDef, w: PlayerWorld = s): LoreTuning {
   const r = loreRank(s.player, def.id);
-  const set = setComplete(s, def.skill);
+  const set = setComplete(w, def.skill);
   if (!r && !set) return NO_TUNING;
   return {
     speed: (r >= 1 ? LORE_SPEED : 0) + (set ? SET_SPEED : 0),
@@ -275,10 +278,10 @@ export interface CropTuning {
 const NO_CROP: CropTuning = { headStart: 0, extra: 0, seedBack: 0, xpMul: 1 };
 
 /** What the player's lore of a crop, and the shelf's Cultivation row, add to sowing and harvesting it (field and garden). */
-export function cropTuning(s: GameState, cropId: string): CropTuning {
+export function cropTuning(s: GameState, cropId: string, w: PlayerWorld = s): CropTuning {
   const l = CROP_LORE[cropId];
   const r = l ? loreRank(s.player, l.node) : 0;
-  const set = setComplete(s, 'cultivation');
+  const set = setComplete(w, 'cultivation');
   if (!r && !set) return NO_CROP;
   return {
     headStart: (r >= 1 ? CROP_HEAD_START : 0) + (r >= 4 ? CROP_HEAD_START : 0) + (set ? SET_HEAD_START : 0),
@@ -299,10 +302,10 @@ export interface WarrenTuning {
 const NO_WARREN: WarrenTuning = { rareMul: 1, extra: 0, xpMul: 1 };
 
 /** What the player's lore of a warren tier, and the shelf's Trapping row, add to emptying a snare there. */
-export function warrenTuning(s: GameState, tier: number): WarrenTuning {
+export function warrenTuning(s: GameState, tier: number, w: PlayerWorld = s): WarrenTuning {
   const l = WARREN_LORE[tier];
   const r = l ? loreRank(s.player, l.node) : 0;
-  const set = setComplete(s, 'trapping');
+  const set = setComplete(w, 'trapping');
   if (!r && !set) return NO_WARREN;
   return {
     rareMul: WARREN_RARE[r] * (set ? SET_RARE : 1),
@@ -356,21 +359,21 @@ export const warrenLore = (tier: number): FieldLoreDef | undefined => WARREN_LOR
 
 // ------------------------------------------------------------------ the curio shelf
 
-export const shelfSlots = (s: GameState): number => SHELF_SLOTS[s.homestead?.lv.trophywall ?? 0] ?? 0;
-export const shelfOf = (s: GameState): readonly string[] => s.homestead?.shelf ?? [];
+export const shelfSlots = (w: PlayerWorld): number => SHELF_SLOTS[w.homestead?.lv.trophywall ?? 0] ?? 0;
+export const shelfOf = (w: PlayerWorld): readonly string[] => w.homestead?.shelf ?? [];
 /** The four curios of a trade, lowest tier first. */
 export const setCurios = (skill: SkillId): string[] => ALL_LORES.filter((l) => loreSkill(l) === skill).map((l) => l.curio);
 const SET_OF: Record<string, string[]> = Object.fromEntries(SHELF_SKILLS.map((k) => [k, setCurios(k)]));
 
 /** Are all four of a trade's curios on the shelf? */
-export function setComplete(s: GameState, skill: SkillId): boolean {
-  const shelf = s.homestead?.shelf;
+export function setComplete(w: PlayerWorld, skill: SkillId): boolean {
+  const shelf = w.homestead?.shelf;
   const set = SET_OF[skill];
   if (!shelf || !set || shelf.length < set.length) return false;
   for (const c of set) if (!shelf.includes(c)) return false;
   return true;
 }
-export const completeSets = (s: GameState): SkillId[] => SHELF_SKILLS.filter((k) => setComplete(s, k));
+export const completeSets = (w: PlayerWorld): SkillId[] => SHELF_SKILLS.filter((k) => setComplete(w, k));
 /** The line a complete row adds. */
 export function setBonusLine(skill: SkillId): string {
   const nm = SKILL_BY_ID[skill].name;
@@ -381,19 +384,19 @@ export function setBonusLine(skill: SkillId): string {
 
 /** Why a curio can't go on the shelf now ('' when it can). */
 export function shelfBlock(g: Game, id: string): string {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!isCurio(id)) return 'Only curios go on the shelf.';
   if (!h) return `Claim ${CROFT_NAME} first.`;
   if (!h.lv.trophywall) return 'Raise a trophy post at your croft first: the shelf hangs under it.';
   if (h.shelf?.includes(id)) return 'One of those is already on the shelf.';
-  if ((h.shelf?.length ?? 0) >= shelfSlots(g.s)) return 'The shelf is full. A bigger trophy wall holds more.';
+  if ((h.shelf?.length ?? 0) >= shelfSlots(mine(g))) return 'The shelf is full. A bigger trophy wall holds more.';
   if (countMat(g.p.inv, id) + (h.store[id] ?? 0) < 1) return `You have no ${MAT[id].name}.`;
   return '';
 }
 
 /** Set a curio on the shelf (from the bags first, then the storehouse). */
 export function setOnShelf(g: Game, id: string): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);
   const why = shelfBlock(g, id);
@@ -406,7 +409,7 @@ export function setOnShelf(g: Game, id: string): boolean {
   const c = MAT[id];
   g.toast(`${c.icon} ${c.name} is on the shelf.`, c.color);
   const skill = curioSkill(id);
-  if (skill && setComplete(g.s, skill)) {
+  if (skill && setComplete(mine(g), skill)) {
     g.toast(`✨ ${SET_NAMES[skill]} complete: ${setBonusLine(skill)}.`, LORE_COLOR);
     g.system(`The ${SET_NAMES[skill]} row of your curio shelf is complete. Every ${SKILL_BY_ID[skill].name.toLowerCase()} trip goes a little easier: ${setBonusLine(skill)}.`, LORE_COLOR);
     g.emit('sfx', 'rare');
@@ -419,7 +422,7 @@ export function setOnShelf(g: Game, id: string): boolean {
 
 /** Take a curio down off the shelf, into the bags. */
 export function takeFromShelf(g: Game, id: string): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const i = h?.shelf?.indexOf(id) ?? -1;
   if (!h || i < 0) return false;
   if (!nearCroft(g)) return (g.toast(`Walk out to ${CROFT_NAME} first.`, '#ff8080'), false);

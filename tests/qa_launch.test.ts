@@ -12,6 +12,7 @@ import { xpForLevel, type SkillId } from '../src/data/skills';
 import { BANK_BY_PERSONALITY } from '../src/data/chatbank';
 import { CLOSED_TALK } from '../src/data/realmclosed';
 import type { Game } from '../src/game/game';
+import { COOP_COST, HIVE_COST, STRUCT } from '../src/data/homestead';
 import { currentGoal } from '../src/game/goalmarker';
 import { addMat, countMat } from '../src/game/inventory';
 import { ensureNeeds } from '../src/game/needs';
@@ -124,6 +125,10 @@ describe('a new character on the realm', () => {
     await h.join(WICK, 'Wick');
     const p = hands(h, WICK);
     p.until(() => false, 2);
+    const later = (secs: number) => {
+      const t = h.game.wallClock() + secs * 1000;
+      h.game.wallClock = () => t;
+    };
     /** What each goal says, done. */
     const DO: Record<string, () => void> = {
       chop: () => p.gather('tree_pine', 'log_pine', 5),
@@ -183,6 +188,36 @@ describe('a new character on the realm', () => {
         expect(p.op('playerRepairAll')).toBeNull();
       },
       c10: () => p.level('combat', 10),
+      // S3.5b: the walk out to the croft, and its ops (the purse, the goods and the days are given)
+      claim: () => (p.station('homestead'), p.me((g) => (g.p.gold += 2000)), expect(p.op('homeClaim')).toBeNull()),
+      raise: () => {
+        for (const m of STRUCT.storehouse.levels[0].mats) p.give(m.id, m.qty);
+        p.station('homestead');
+        expect(p.op('homeBuild', 'storehouse')).toBeNull();
+      },
+      kitchen: () => {
+        p.give('seed_hearthroot', 1);
+        p.station('homestead');
+        expect(p.op('homeSow', 0, 'seed_hearthroot')).toBeNull();
+        later(3600);
+        expect(p.op('homeHarvest', 0)).toBeNull();
+      },
+      skep: () => {
+        for (const m of HIVE_COST.mats) p.give(m.id, m.qty);
+        p.level('cultivation', 8);
+        p.station('homestead');
+        expect(p.op('homeHive')).toBeNull();
+        later(3600);
+        expect(p.op('homeHoney')).toBeNull();
+      },
+      coop: () => {
+        for (const m of COOP_COST.mats) p.give(m.id, m.qty);
+        p.level('cultivation', 10);
+        p.station('homestead');
+        expect(p.op('homeCoop')).toBeNull();
+        later(86_400);
+        expect(p.op('homeEggs')).toBeNull();
+      },
       mire: () => {
         p.level('combat', 15);
         // (the way there on foot is a test of its own, below: here they are set down inside the second land's town)
@@ -203,7 +238,7 @@ describe('a new character on the realm', () => {
       expect(p.me((g) => g.p.goalsDone), goal.id).toContain(goal.id);
     }
     // the first path to its end, and to the second land; what is left is far places, a purse and levels
-    expect(done).toEqual(['chop', 'slime', 'post', 'sell', 'plank', 'lore', 'fish', 'cook', 'lookout', 'cache', 'seeds', 'herbs', 'brew', 'quaff', 'cairn', 'mine', 'smelt', 'rootgrubber', 'talisman', 'virtue', 'tan', 'satchel', 'firstcourse', 'pinion', 'gear', 'disenchant', 'repair', 'c10', 'mire']);
+    expect(done).toEqual(['chop', 'slime', 'post', 'sell', 'plank', 'lore', 'fish', 'cook', 'lookout', 'cache', 'seeds', 'herbs', 'brew', 'quaff', 'cairn', 'mine', 'smelt', 'rootgrubber', 'talisman', 'virtue', 'tan', 'satchel', 'firstcourse', 'pinion', 'gear', 'disenchant', 'repair', 'c10', 'claim', 'raise', 'kitchen', 'skep', 'coop', 'mire']);
     expect(currentGoal(p.me((g) => g.p.goalsDone), true)!.id).toBe('ferryman');
     // the Questbook opened on the way, with something on offer
     expect(p.me((g) => offer(g)).length).toBeGreaterThan(0);
@@ -328,7 +363,7 @@ describe('value on the realm with its adventurers', () => {
     expect(purse(WICK)).toBeGreaterThan(before[0]);
     expect(purse(BRYN)).toBe(before[1]);
     // an adventurer's Need: their coin goes to the one who fills it, their goods come
-    const n = ensureNeeds(h.game.s).open.find((x) => x.kind !== 'gear' && !x.q && x.mat);
+    const n = ensureNeeds(h.game.s).open.find((x) => x.kind !== 'gear' && !x.q && x.mat && h.game.sim.byId(x.by)!.gold > 2 * x.pay0); // (one whose poster still has the coin)
     expect(n, 'a Need on the board').toBeTruthy();
     if (n) {
       for (const pid of [WICK, BRYN]) as(h, pid, (g) => addMat(g.p.inv, n.mat!, n.qty!));

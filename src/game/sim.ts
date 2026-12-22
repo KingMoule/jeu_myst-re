@@ -1648,6 +1648,7 @@ export class Sim {
     this.part('idle', this.idleChatter, dt);
     this.part('steps', this.farTick, dt);
     this.part('history', this.realmHistory, dt);
+    this.part('crofts', this.realmCrofts, dt);
   }
 
   /** Run one part of `realmUpdate` (a method: no closure per tick). One that throws rests for a minute. */
@@ -1680,6 +1681,11 @@ export class Sim {
       this.schedule(a, this.g.now + 3600);
     }
     this.folkError('adventurer', e);
+  }
+
+  /** S3.5b: the crofts' own trade, each owner in turn (nothing without a croft on the map). */
+  private realmCrofts() {
+    homesteadSimTick(this.g);
   }
 
   private realmSessions() {

@@ -16,10 +16,10 @@ import {
 } from '../data/homestead';
 import { BARTER_RANGE, barterOffers } from './campbarter';
 import { croftRoute, laneHome, laneWalk } from './croftlane';
-import type { Game } from './game';
-import { croftSay, homeRuntime, stallSale, stallWants, storeRoom } from './homestead';
+import type { Game, Ref } from './game';
+import { croftSay, homeRuntime, pickHost, stallSale, stallWants, storeRoom } from './homestead';
 import { affinity, RIVAL } from './bonds';
-import { refOf } from './actor';
+import { SOLO_REF, actorOf, mine, refOf, type Actor } from './actor';
 import type { AgentState } from './state';
 
 /**
@@ -67,6 +67,8 @@ interface Walk {
   kind: 'stall' | 'round';
   phase: 'out' | 'look' | 'back';
   at: number;
+  /** S3.5b: whose croft they are off to, chosen as they set out; absent: nobody has one (a grower goes by all the same). */
+  host?: Ref;
   /** Rounds: the field shift still to work once back down the lane (seconds). */
   farmFor: number;
   /** Map 8: the latest world time they stay at the stall while the player barters. */
@@ -128,14 +130,16 @@ function begin(g: Game, rt: CroftWalkRuntime, a: AgentState, w: Walk) {
  * claimed croft (the stall stands once it is) and the lane. True when they are on their way.
  */
 export function stallStop(g: Game, a: AgentState): boolean {
-  if (g.sim.isQuiet || !a.online || a.hp <= 0 || !g.s.homestead || !croftRoute(g.world)) return false;
+  if (g.sim.isQuiet || !a.online || a.hp <= 0 || !croftRoute(g.world)) return false;
+  const host = pickHost(g, a);
+  if (!host) return false;
   const s = stallStand(g);
   const art = g.sim.rt.get(a.id);
   if (!s || !art) return false;
   const p = g.world.findPath(a.x, a.y, s[0], s[1], 2000);
   if (!p) return false;
   const rt = croftWalkRuntime(g);
-  begin(g, rt, a, { kind: 'stall', phase: 'out', at: 0, farmFor: 0 });
+  begin(g, rt, a, { kind: 'stall', phase: 'out', at: 0, farmFor: 0, host: host.ref });
   art.path = p;
   rt.stops++;
   return true;
@@ -154,7 +158,7 @@ export function growerRound(g: Game, a: AgentState, farmFor: number): boolean {
   if (n >= ROUND.max) return false;
   const s = stallStand(g);
   if (!s || !laneWalk(g, a, s)) return false;
-  begin(g, rt, a, { kind: 'round', phase: 'out', at: 0, farmFor });
+  begin(g, rt, a, { kind: 'round', phase: 'out', at: 0, farmFor, host: pickHost(g, a)?.ref });
   rt.rounds++;
   return true;
 }
@@ -166,7 +170,7 @@ const fill = (t: string, vars: Record<string, string | number>) => {
 
 /** At the stall: buy if the price suits (a real sale), else maybe a word on it. */
 function lookAtStall(g: Game, rt: CroftWalkRuntime, a: AgentState, talk: boolean) {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h) return;
   const st = h.stall;
   if (st) {
@@ -179,7 +183,7 @@ function lookAtStall(g: Game, rt: CroftWalkRuntime, a: AgentState, talk: boolean
 
 /** A grower at the gate: a word on a bed really growing, and a look at the stall. */
 function lookOverBeds(g: Game, rt: CroftWalkRuntime, a: AgentState) {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   if (!h) return;
   const bed = (h.garden ?? []).find((b) => b && CROP[b.crop]);
   if (bed && rt.r.chance(0.5)) croftSay(g, a, fill(rt.r.pick(ROUND_LINES), { p: g.p.name, crop: CROP[bed.crop].name }));
@@ -217,7 +221,7 @@ export interface SeedSwap {
 
 /** The swap this grower would make at the stall now (the most produce, then the least seed), or null. */
 export function seedSwapFor(g: Game, a: AgentState): SeedSwap | null {
-  const st = g.s.homestead?.stall;
+  const st = mine(g).homestead?.stall;
   if (!st || a.hp <= 0) return null;
   const want = a.beliefs[st.id] ?? MAT[st.id]?.baseValue ?? 0;
   // the stall's price must suit what they believe the produce worth
@@ -226,15 +230,15 @@ export function seedSwapFor(g: Game, a: AgentState): SeedSwap | null {
   for (const c of CROPS) {
     const have = a.bag[c.seed] ?? 0;
     if (have < 1 || !MAT[c.seed]) continue;
-    const mine = a.beliefs[c.seed] ?? MAT[c.seed].baseValue;
+    const own = a.beliefs[c.seed] ?? MAT[c.seed].baseValue;
     // the player's side: never more than the General Goods would ask for the seed
-    const worth = Math.min(mine, c.seedPrice);
+    const worth = Math.min(own, c.seedPrice);
     if (!(worth > 0)) continue;
     const n = Math.min(st.n, SWAP_MAX, Math.floor((have * worth) / st.price));
     if (n < 1) continue;
     const q = Math.ceil((n * st.price) / worth);
     // their side: the seed they part with is worth no more to them than the produce they take
-    if (q > have || q * mine > n * want || storeRoom(g, c.seed) < q) continue;
+    if (q > have || q * own > n * want || storeRoom(g, c.seed) < q) continue;
     if (!best || n > best.n || (n === best.n && q < best.q)) best = { seed: c.seed, q, n };
   }
   return best;
@@ -242,7 +246,7 @@ export function seedSwapFor(g: Game, a: AgentState): SeedSwap | null {
 
 /** A real swap at the stall: the seed into the storehouse, the produce into the grower's bags. True when it happened. */
 export function seedSwap(g: Game, a: AgentState, live: boolean): boolean {
-  const h = g.s.homestead;
+  const h = mine(g).homestead;
   const st = h?.stall;
   const sw = h && st ? seedSwapFor(g, a) : null;
   if (!h || !st || !sw) return false;
@@ -311,13 +315,16 @@ const playerAtStall = (g: Game): boolean => {
   return !!s && !g.delve && dist(g.p.x, g.p.y, s[0] + 0.5, s[1] + 0.5) <= BARTER_RANGE;
 };
 
-/** Lookers at the gate stall right now (guests and growers standing there), for the barter book. */
+/** Whose croft is this walk to? (S3.5b: nobody's is the solo player's; undefined: they have left the game.) */
+const hostOf = (g: Game, w: Walk): Actor | undefined => actorOf(g, w.host ?? SOLO_REF);
+
+/** Lookers at the acting player's gate stall right now (guests and growers standing there), for the barter book. */
 export function stallBarterers(g: Game): AgentState[] {
   const rt = RUNTIME.get(g);
   const out: AgentState[] = [];
   if (!rt) return out;
   for (const [id, w] of rt.walks) {
-    if (w.phase !== 'look') continue;
+    if (w.phase !== 'look' || (w.host ?? SOLO_REF) !== refOf(g)) continue;
     const a = g.sim.byId(id);
     if (a && a.online && a.hp > 0 && a.task.ref === CROFTWALK_REF) out.push(a);
   }
@@ -330,7 +337,7 @@ export function stallBarterers(g: Game): AgentState[] {
  */
 export function holdStallLooker(g: Game, a: AgentState): boolean {
   const w = RUNTIME.get(g)?.walks.get(a.id);
-  if (!w || w.phase !== 'look' || !a.online || a.hp <= 0 || a.task.ref !== CROFTWALK_REF || affinity(a, refOf(g)) <= RIVAL) return false;
+  if (!w || w.phase !== 'look' || (w.host ?? SOLO_REF) !== refOf(g) || !a.online || a.hp <= 0 || a.task.ref !== CROFTWALK_REF || affinity(a, refOf(g)) <= RIVAL) return false;
   w.at = Math.max(w.at, Math.min(w.linger ?? 0, g.now + 15));
   return true;
 }
@@ -353,6 +360,13 @@ export function croftWalkAct(g: Game, a: AgentState) {
     return;
   }
   if (art.path.length) return;
+  const host = hostOf(g, w);
+  // S3.5b: the owner acts (their stall, their beds, their gate); gone from the game, the walk ends where they stand
+  if (!host) return finish(g, rt, a, w);
+  g.withActor(host, () => walkStep(g, rt, a, w));
+}
+
+function walkStep(g: Game, rt: CroftWalkRuntime, a: AgentState, w: Walk) {
   if (w.phase === 'out') {
     w.phase = 'look';
     w.at = g.now + rt.r.range(...(w.kind === 'stall' ? STALL_LOOK : ROUND_LOOK));

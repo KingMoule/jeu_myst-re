@@ -690,3 +690,29 @@ describe('S3.6b: a full realm', () => {
     await v.app.close();
   }, 40_000);
 });
+
+describe('a server that stops', () => {
+  it('lets nobody in who was half way through the door: it stops, and its folder opens again', async () => {
+    const s = await serve(2);
+    const who = await invite(s.app, 'late');
+    const t = await ticket(s.app, who.key);
+    const raw = connect(s.app.port, '127.0.0.1');
+    let heard = '';
+    raw.on('data', (d) => (heard += d.toString('latin1')));
+    raw.on('error', () => {});
+    await new Promise<void>((ok) => raw.once('connect', () => ok()));
+    // the first half of the request, then the server is told to stop, then the rest
+    raw.write(`GET /ws?t=${t} HTTP/1.1\r\nHost: 127.0.0.1:${s.app.port}\r\nUpgrade: websocket\r\n`);
+    await sleep(100);
+    let stopped = false;
+    const closing = s.app.close().then(() => (stopped = true));
+    await sleep(20);
+    raw.write('Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n');
+    expect(await until(() => stopped, 8000)).toBe(true);
+    expect(heard).not.toContain('101 ');
+    raw.destroy();
+    await closing;
+    const again = await serve(2, {}, {}, s.home);
+    expect(again.host.state).toBe('running');
+  }, 60_000);
+});

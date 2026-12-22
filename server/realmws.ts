@@ -92,6 +92,8 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
   /** S3.6b: characters that could not be opened, and why: said once in the log. */
   const broken = new Set<string>();
   const sessions = new Set<Session>();
+  /** The server stops: nobody comes in any more (a request half way through would hold the stop for ever). */
+  let shut = false;
   const totals = { bytesOut: 0, bytesIn: 0, dropped: 0 };
   const every = Math.max(1, Math.round(realm.hz / SEND_HZ));
 
@@ -303,6 +305,7 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     const q = url.indexOf('?');
     const path = q < 0 ? url : url.slice(0, q);
     if (path !== '/ws') return refuseUpgrade(socket, 404, 'Not found');
+    if (shut) return refuseUpgrade(socket, 503, 'Closing');
     if (!isUpgrade(req)) return refuseUpgrade(socket, 400, 'Bad request');
     const ticket = new URLSearchParams(q < 0 ? '' : url.slice(q + 1)).get('t') ?? '';
     const tk = tickets.get(ticket);
@@ -343,6 +346,7 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
       return { sockets: sessions.size, playing: [...sessions].filter((s) => s.state === 'in').length, bytesOut: out, bytesIn: inn, dropped: totals.dropped };
     },
     close: () => {
+      shut = true;
       realm.afterTick.delete(onTick);
       realm.onOut = null;
       for (const s of [...sessions]) bye(s, 'closing');

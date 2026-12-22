@@ -37,7 +37,7 @@ import { startFolk } from '../src/game/realm/folk';
 import type { PathPlan } from '../src/game/realm/bigworld';
 import { memoryOnly, migrate, newGame, saveJson } from '../src/game/save';
 import { SAVE_VERSION, type GameState, type PlayerState } from '../src/game/state';
-import { charOf, type Actor } from '../src/game/actor';
+import { charOf, type Actor, type PlayerWorld } from '../src/game/actor';
 import { canTake } from '../src/game/shares';
 import { newId, nextIdSeq } from '../src/core/util';
 import type { RealmConfig } from '../src/game/realm';
@@ -1144,7 +1144,11 @@ export class RealmHost {
   /** A player's document of right now (a copy: nothing in it changes after). */
   private playerDoc(seat: Seat): PlayerDoc {
     const doc: PlayerDoc = { v: PLAYER_DOC_VERSION, id: seat.id, n: seat.n, seq: this.seq, saveVersion: SAVE_VERSION, character: charOf(this.game, seat.actor), world: seat.actor.mine };
-    return JSON.parse(JSON.stringify(doc)) as PlayerDoc;
+    const out = JSON.parse(JSON.stringify(doc)) as PlayerDoc;
+    // S3.5b: when their croft was last theirs to see to (homestead.ts `crofterJoins` counts from here); on the copy, never on the live one
+    const croft = (out.world as PlayerWorld).homestead;
+    if (croft) croft.left = this.game.now;
+    return out;
   }
 
   /**

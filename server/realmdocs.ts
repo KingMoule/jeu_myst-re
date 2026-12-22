@@ -198,7 +198,7 @@ function soundMailbox(v: Rec): Mailbox {
 }
 
 /** Keys of a `PlayerWorld` that save.ts `migrate` repairs in a GameState of the same shape. */
-const LIKE_SOLO = ['ruins', 'outpost', 'places', 'contracts', 'rivalry', 'favor'] as const;
+const LIKE_SOLO = ['ruins', 'outpost', 'places', 'contracts', 'rivalry', 'favor', 'homestead'] as const;
 
 /** The game's context a repair needs: the realm's clock and adventurers (a rival, a lender). */
 export type RepairContext = Pick<GameState, 'time' | 'agents'>;
@@ -219,6 +219,8 @@ function throughSave(d: PlayerDoc, world: Rec, at: RepairContext): { character: 
   if (had.has('contracts')) w.contracts = ownContracts(s.contracts as unknown as Rec);
   if (s.rivalry) w.rivalry = s.rivalry;
   if (s.favor) w.favor = s.favor;
+  // S3.5b: their croft, repaired as a solo one is (homestead.ts `ensureHomestead`)
+  if (had.has('homestead') && s.homestead) w.homestead = s.homestead;
   return { character: s.player, world: w };
 }
 

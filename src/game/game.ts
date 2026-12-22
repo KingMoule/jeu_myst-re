@@ -51,7 +51,7 @@ import { SPLIT_GEAR, aloft, ambushMul, behaviorOnAttack, behaviorOnHit, behavior
 import { campTick, initCamps, onCampDeath, pruneCampTimers, sleepCamps } from './camps';
 import { HIDDEN_REACH, PLACE_REACH, hiddenAt, onPlaceFoeDeath, placeAt, placesTick, searchHidden, usePlace } from './places';
 import { outpostTick, respawnPoint, restMul } from './outpost';
-import { applyHomestead, homeRestMul } from './homestead';
+import { applyHomestead, crofterJoins, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { campRestMul } from './roadcamps';
 import { awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
@@ -689,7 +689,7 @@ export class Game {
     this.players.set(id, a);
     this.byRef.set(ref, a);
     this.roster.push(a);
-    this.withActor(a, () => (this.recalc(), collectAway(this), this.sim.ties.onJoin())); // (S3.4a: and what came for them while away; S3.5a: a contest it ended)
+    this.withActor(a, () => (this.recalc(), collectAway(this), this.sim.ties.onJoin(), crofterJoins(this))); // (S3.4a: and what came for them while away; S3.5a: a contest it ended)
     return a;
   }
 
@@ -814,7 +814,7 @@ export class Game {
     return levelForXp(this.p.xp[skill]);
   }
   recalc() {
-    this.stats = applyHomestead(applyAttunements(applyEdge(applyTonics(computeStats(this.p.xp, this.p.equip), this.p.tonics, this.now), this.p, this.now), this.p), this.s);
+    this.stats = applyHomestead(applyAttunements(applyEdge(applyTonics(computeStats(this.p.xp, this.p.equip), this.p.tonics, this.now), this.p, this.now), this.p), this.s, this.actor.mine);
     this.p.hp = Math.min(this.p.hp, this.stats.maxHp);
   }
 
@@ -1519,7 +1519,7 @@ export class Game {
   /** The player's time for one harvest of a node: gear, tonics, gathering attunements and lore (the action bar's pace). */
   playerGatherTime(node: GatherNode) {
     const gt = gatherTuning(playerGatherSet(this.p), node.def.skill);
-    return this.gatherTime(node, this.level(node.def.skill), this.stats.gatherSpeed + gt.speed + loreTuning(this.s, node.def).speed);
+    return this.gatherTime(node, this.level(node.def.skill), this.stats.gatherSpeed + gt.speed + loreTuning(this.s, node.def, this.actor.mine).speed);
   }
 
   useAbility(i: number) {
@@ -2314,7 +2314,7 @@ export class Game {
         a.timer += dt;
         const gt = gatherTuning(playerGatherSet(this.p), n.def.skill);
         // Gathering 2: what the player knows of this kind of node, and the curio shelf's row for its trade (lore.ts)
-        const lt = loreTuning(this.s, n.def);
+        const lt = loreTuning(this.s, n.def, this.actor.mine);
         const need = this.gatherTime(n, this.level(n.def.skill), this.stats.gatherSpeed + gt.speed + lt.speed);
         if (a.timer >= need) {
           a.timer = 0;

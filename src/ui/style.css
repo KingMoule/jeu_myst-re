@@ -275,6 +275,9 @@ button.skill[data-pin]:hover { background: #e8c26a12; }
 .lore-views { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .lore-views button { flex: auto; padding-inline: var(--sp-2); }
 .lore-unk { filter: brightness(0) invert(0.4); opacity: 0.7; }
+/* S3.5b: whose croft (the row wraps on a phone), and another's seen by a visitor */
+.croft-who { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-4); }
+.croft-visit { overflow-wrap: anywhere; }
 #realm { left: 50%; top: 60px; transform: translateX(-50%); width: 640px; max-height: calc(78 * var(--vh)); overflow-y: auto; }
 table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
 th { text-align: left; color: var(--gold); font-weight: normal; border-bottom: 1px solid var(--border); padding: 3px var(--sp-2); position: sticky; top: 0; background: var(--bg2-solid); }

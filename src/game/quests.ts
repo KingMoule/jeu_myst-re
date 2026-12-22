@@ -35,7 +35,7 @@ import { MAT } from '../data/items';
 import { PLACE } from '../data/places';
 import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, realmPlace, weekIndex, WEEK_ID } from './notices';
 import { SKILL_BY_ID } from '../data/skills';
-import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, REALM_CLOSED_QUESTS, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
+import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, REALM_CLOSED_QUESTS, REALM_QUEST, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
 
 /** One quest the player has taken (or shelved): its step, the step's count, when it was taken. */
 export interface QuestRun {
@@ -178,11 +178,11 @@ export function sanitizeQuests(p: PlayerState): QuestSave {
 }
 
 /**
- * A quest's def: an authored one (QUESTS), or a rotating notice's (notices.ts): a running notice keeps the riddle of
+ * A quest's def: an authored one (QUESTS; in the realm's words on a chunked realm), or a rotating notice's (notices.ts): a running notice keeps the riddle of
  * the week it was taken in (a late solve still pays), else the one posted now.
  */
 export function defOf(g: Game, id: string): QuestDef | undefined {
-  if (!isNotice(id)) return QUEST[id];
+  if (!isNotice(id)) return (g.chunked ? REALM_QUEST : QUEST)[id];
   const run = g.p.quests?.a[id];
   return noticeDef(g, id, run && !run.x ? run.t : undefined);
 }
@@ -920,7 +920,7 @@ export function claim(g: Game, id: string): boolean {
   if (q.pin === id) q.pin = undefined;
   const ks = r.keepsake ? KEEPSAKE[r.keepsake] : undefined;
   // a keepsake hangs at once if the wall has a free hook (+1% xp)
-  if (ks && g.s.homestead?.lv.trophywall) g.recalc();
+  if (ks && mine(g).homestead?.lv.trophywall) g.recalc();
   const bits = [
     r.gold ? `${r.gold}g` : '',
     ...(r.xp ?? []).map((x) => `${x.n} ${SKILL_BY_ID[x.skill].name} xp`),

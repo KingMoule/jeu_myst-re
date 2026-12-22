@@ -6,7 +6,7 @@ import { QUEST } from '../src/data/quests';
 import { xpForLevel } from '../src/data/skills';
 import { RNG } from '../src/core/rng';
 import type { Game } from '../src/game/game';
-import { build, buildCoop, claimCroft, collectEggs, coopView, croftOwner, harvestBed, harvestGarden, hiveView, homeRuntime, homesteadCoarse, setupHive, sowAll, sowBed, stallSale, stockStall, takeHoney } from '../src/game/homestead';
+import { build, buildCoop, claimCroft, collectEggs, coopView, croftOwner, harvestBed, harvestGarden, hiveView, homeRuntime, homesteadCoarse, homesteadSimTick, setupHive, sowAll, sowBed, stallSale, stockStall, takeHoney } from '../src/game/homestead';
 import { addItem, addMat, countMat } from '../src/game/inventory';
 import { makeItem } from '../src/game/loot';
 import { accept } from '../src/game/quests';
@@ -217,7 +217,7 @@ describe('the gate stall', () => {
     expect(g.s.homestead!.swapped?.n).toBeGreaterThan(0);
     expect(out.filter((x) => x[0] === 'sell')).toEqual([]);
   });
-  it('the sale is its owner\'s deed whoever is acting: with b = second(g), as(g, b, () => stallSale(...)) sends the act with g.actor === the solo player (read g.actor in the act listener), and g.actor is b again afterwards', () => {
+  it('the sale is its owner\'s deed whoever is acting as the crofts\' part runs (S3.5b): with b = second(g), who has no croft, as(g, b, () => stallSale(...)) sells nothing of the solo player\'s; as(g, b, () => homesteadSimTick(g)) sells from the solo player\'s stall, the act sent with g.actor === the solo player, and g.actor is b again afterwards', () => {
     const g = farmer();
     stocked(g);
     const solo = g.actor;
@@ -227,8 +227,15 @@ describe('the gate stall', () => {
     const who: unknown[] = [];
     g.on('act', (kind: string) => void (kind === 'sell' && who.push(g.actor)));
     as(g, b, () => {
-      expect(stallSale(g, a, new RNG(1), true)).toBeGreaterThan(0);
-      expect(g.actor).toBe(b);
+      expect(stallSale(g, a, new RNG(1), true)).toBe(0);
+      a.online = true;
+      a.x = g.world.croft!.gx + 0.5;
+      a.y = g.world.croft!.gy + 3;
+      for (let i = 0; i < 40 && !who.length; i++) {
+        g.withActor(solo, () => (homeRuntime(g).stallAt = 0));
+        homesteadSimTick(g);
+        expect(g.actor).toBe(b);
+      }
     });
     expect(who).toHaveLength(1);
     expect(who[0]).toBe(solo);

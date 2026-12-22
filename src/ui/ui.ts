@@ -59,6 +59,7 @@ import { bindCampBarter } from './campbarter';
 import { bindNeedsBoard, needsBoardHtml } from './needsboard';
 import { bindHomestead, homesteadHtml, homesteadTitle } from './homestead';
 import { nearCroft, storeRoom } from '../game/homestead';
+import { shownCroft } from '../game/croftvisit';
 import { ATTUNE_TIER_LEVELS, ATTUNE_TREES, GATHER_TIER_LEVELS, GATHER_TREES, attunePicks, attunePoints, attuneResetCost, gatherGroupLevel, gatherPicks, gatherPoints, gatherResetCost, type AttuneNode, type GatherGroup } from '../game/attune';
 import { reportModal } from './report';
 import { Questbook, bookBadge, hudQuest, hudQuestHtml } from './questbook';
@@ -1262,6 +1263,7 @@ export class UI {
   /** The station window's first-open line (empty after its first opening). */
   introSubHtml(kind: string | null): string {
     const d = kind && this.introSub === kind ? INTRO[kind] : null;
+    if (kind === 'homestead' && shownCroft(this.g).owner) return ''; // (another player's croft: nothing to claim there)
     return d ? `<div class="intro-sub">${d.icon} ${keyHints(escapeHtml(d.sub))}</div>` : '';
   }
 

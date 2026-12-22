@@ -9,6 +9,7 @@
 import { hash2 } from '../core/rng';
 import { CROP } from '../data/crops';
 import { COOP_SPOT, DECOR_PADS, GARDEN_BEDS, HIVE_SPOT, STRUCT, STRUCTS, UPGRADE, type HomeStructId, type TrophyId } from '../data/homestead';
+import { shownCroft } from '../game/croftvisit';
 import type { Game } from '../game/game';
 import { growthStage } from '../game/farming';
 import { GUEST_SPOT, croftGuest, decorSpots, hasUpgrade, mountedTrophies, readyCount } from '../game/homestead';
@@ -1013,7 +1014,8 @@ export function croftDrawables(g: Game, host: CroftHost, inView: (x: number, y: 
   const c: CroftSite | null = g.delve ? null : g.world.croft ?? null;
   if (!c || !inView(c.bx + c.w / 2, c.by + c.h / 2) && !inView(c.bx, c.by) && !inView(c.bx + c.w, c.by + c.h)) return [];
   const out: Drawable[] = [];
-  const h = g.s.homestead;
+  const shown = shownCroft(g);
+  const h = shown.home;
   const three = host.three;
   const lx = c.bx + c.w - 1;
   const ly = c.by + c.h - 1;
@@ -1171,13 +1173,13 @@ export function croftDrawables(g: Game, host: CroftHost, inView: (x: number, y: 
     });
     if (d.id === 'lantern' && lit) host.light(dx + 0.2, dy, 1.3, host.night, false);
   });
-  const guest = croftGuest(g);
+  const guest = !shown.owner && croftGuest(g);
   if (guest) {
     const by = c.by + GUEST_SPOT.y + 0.75;
     out.push({ y: by - 0.3, f: () => host.draw(bedrollSprite(), c.bx + GUEST_SPOT.x + 0.5, by, { maxHalf: 4, flat: true }) });
   }
   const stocked = !!h.rack || readyCount(h) > 0;
-  const mounts = mountedTrophies(g.s).map((t) => t.id);
+  const mounts = shown.owner ? (h.wall ?? []) : mountedTrophies(g.s).map((t) => t.id);
   for (const s of STRUCTS) {
     const lv = h.lv[s.id] ?? 0;
     const x0 = c.bx + s.slot.x;

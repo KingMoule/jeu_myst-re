@@ -62,7 +62,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] Q11b follow-up (game-designer rules): the round's card gives no price hint for a sigil it asks for; a bid near worth never fills (QA: 1.2x never, 1.5x 22 of 50 weeks, 1.8x always).
   - [ ] Q11b follow-up: the ruins hover "back in Nh" may put riddle solvers off clicking.
   - [x] Q11b follow-up: a unique the player has listed for sale still shows as owed on reward cards (Q11c).
-  - [ ] Server S3.5b: give `croftOwner` (src/game/homestead.ts) the player whose croft it is; quests need no other change (docs/design/quests3c-build.md §3).
+  - [x] Server S3.5b: give `croftOwner` (src/game/homestead.ts) the player whose croft it is; quests need no other change (docs/design/quests3c-build.md §3).
   - [ ] Quests (game-designer): should the Long Round's card hint at what its sigil costs at the Trading Post?
   - [ ] Quests: watch how many players open the second hint of The Door Below the Door before its last step; if most do, start an errand's clock at the step the hints are for.
   - [ ] Quests: the Journal's "Owed to you" could say from which level a chest can pay (QA Q11c).
@@ -436,8 +436,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     - [x] S3.4b — v0.208.2: one Contract Board for several players: standing, titles, commissions, the Moot's order, needs and gatherings per player; honours and thanks wait for an absent player.
     - [x] S3.4c — v0.208.2: caravans by player: guards' shares by ref, absent guards and sponsors paid and told at the join, the sponsored wagon and its goods on the book by owner, unsold crates to their owner's mailbox.
   - [x] v0.209.1 — S3.5a (gameplay): works, contests, loans and festivals by player.
-  - [ ] (claimed: local 2026-12-21) S3.5b (gameplay; a homestead per player is still open after v0.211.0): homestead, lore shelf, croft goals and the 'tusk' trophy by player (own PLAN; outline in "Build plan S3.5" §7).
-  - [ ] S3.5b also: homestead in the player document (openPlayer) and in the viewer (mirrorFor).
+  - [x] v0.213.0 — S3.5b (gameplay; a croft for each player on the realm): homestead, lore shelf, croft goals and the 'tusk' trophy by player (own PLAN; outline in "Build plan S3.5" §7).
+  - [x] v0.213.0 — S3.5b also: homestead in the player document (openPlayer) and in the viewer (mirrorFor).
+  - [ ] Crofts on the realm, later: a lane from the south gate, so adventurers visit on foot, stay the night and barter at the stall.
+  - [ ] Crofts on the realm, later: buying at another player's gate stall.
+  - [ ] Crofts on the realm, later: looking in on the croft of a player who is away.
+  - [ ] Crofts on the realm: a forward jump of the server's clock fills the hive (12 combs) and the coop again each time. A clock that ignores jumps must be sent to the pages too (they show ripeness by their own), and still count a sleeping machine.
   - [ ] (claimed: local 2026-12-21) S3.5: goal and lore-shelf checks that read `homestead` or `works.mine`.
   - [ ] (claimed: local 2026-12-21) S3.5: the 'tusk' trophy (homestead.ts trophyEarned) reads s.places; read the owner's own places when homestead moves into PlayerWorld.
   - [ ] (claimed: local 2026-12-21) S3.6 (engine), in four parts ("Build plan S3.6" §2): S3.6a documents and refs; S3.6b seats; S3.6c housekeeping; S3.6d load.

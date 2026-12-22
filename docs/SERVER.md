@@ -194,6 +194,8 @@ documents also stay in `realms/<id>/v1/`; never delete them. The first start is 
 start once more; if it comes back, put the copy back (`npm run server:move -- import <that folder> --force`: the present folder is moved aside, not deleted) or ask for help with the log. While the server runs, copy the data
 only with `npm run server:backup`, never by hand: a hand copy can hold two moments.
 
+**Crofts** (since vNEXT, S3.5b): going back to a build older than this one drops every player's croft at its first save, so copy the data folder first (`npm run server:move -- export <new empty folder>`).
+
 **Turning it on**: the owner puts `"realm": true` in `<home>/hollowmarch-server/config.json` and restarts the server.
 Starting takes about ten seconds, and a page already open waits for it (3 minutes at most). From then on an invite link
 opens the realm; the old game stays at `?realm=off`. `"folk"` (or `HM_FOLK`) sets how many adventurers live in the
