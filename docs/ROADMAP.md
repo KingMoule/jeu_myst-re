@@ -1110,7 +1110,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   in its shader (`decodeSrgbMap`): headless far zoom 37 → 130 fps, wilds 61 → 138, busy town 98 → 129.
 - [ ] Render perf 6c: terrain chunk textures are sRGB-tagged too (uploaded once per chunk: check the hitch when chunks
   stream in, `worst` frame).
-- [x] vNEXT — Render perf 7a: the canvas over the whole view for ground marks is gone (up to 2794x1231, repainted and sent
+- [x] v0.214.2 — Render perf 7a: the canvas over the whole view for ground marks is gone (up to 2794x1231, repainted and sent
   every frame): contact shades are one instanced draw, each other mark sits in a small patch (`three/groundlayer.ts`).
   Adaptive quality judges the middle frame and climbs back. `scripts/realmprof.mjs` measures frames and GPU time.
 - [ ] Render perf 7b: measure old against new while another program loads the graphics card (only the ground-layer switch

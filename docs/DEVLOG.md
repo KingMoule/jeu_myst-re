@@ -3495,7 +3495,7 @@
 - Added a visual guide and regression checks for pixel bounds, geometry batching, fades and lighting.
   No new dependencies, gameplay, networking or save changes.
 
-## vNEXT — Low frame rate when zoomed out (engine-programmer; owner report)
+## v0.214.2 — Low frame rate when zoomed out (engine-programmer; owner report)
 - Cause: the 3D ground layer was one canvas over the whole view (1430x658 at zoom 2.5, 2794x1231 at 1.25), repainted and uploaded every frame because every walker's contact shade was painted on it. It cost little on a free graphics card and a lot on a shared one: during the slow runs another 3D program and a helper held about 55-68% of the card.
 - Proof (old build, zoom 1.25, 60 Hz mode, quality pinned, 4 interleaved rounds): 57 fps, 36% of frames over 17.5 ms, 12% over 25 ms; without the layer painted or sent 78 fps, 5%, 0%. This browser's own GPU time per frame 10.7 -> 2.3 ms (Windows' counter, which includes some waiting).
 - Now: contact shades are one instanced draw (`World3D.shade`); every other mark is measured, then painted in its own patch of a small canvas (`three/groundlayer.ts`; 256x256 in the views measured, nothing at all without marks). A painter given to `Renderer.onGround` runs twice in 3D, at the end of the frame: it only paints. One call per mark.
