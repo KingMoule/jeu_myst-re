@@ -1751,6 +1751,7 @@ export class UI {
       ['Food', ['food_minnow', 'food_trout', 'food_pike', 'food_glow']],
       ['Monster parts', ['hide', 'essence', 'cinder', 'frost_shard', 'rift_ember']],
       ['The Hollow Stair', ['warden_shard', 'sigil_gloam', 'sigil_thorn', 'sigil_gilt']],
+      ['The Undercroft', ['seed_undercap', 'seed_gloomroot', 'crop_undercap', 'crop_gloomroot', 'pot_undercap', 'food_lanternstew']],
       ['Old-realm ruins', ['ruin_relic', 'pot_graven']],
       ['Curios', CURIO_IDS],
     ];
