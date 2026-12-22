@@ -3456,3 +3456,8 @@
 - The retrospective's first pick, a solo middle-levels item (docs/design/keeping-pool.md; no panel: one place, one session). A bog larder in the Mirefen: sink a bundle (hides, oak, vole haunches, moonbarley), haul it up 1-3 realm days later as leather, planks, jerky or brew. It never spoils; left the full count, the Peatmaw comes up with it. The first haul brings a parcel once.
 - Rules in `src/game/keepingpool.ts`, data in `src/data/keepingpool.ts`, look in `src/render/keepingpool.ts`; `PlaceDef.grove.step`, world gen step 30 on its own stream, 12 tiles off the roads so campsites stay put. Saved in the existing `places` maps, no save bump, simhash unchanged. Existing materials only.
 - Tests: tests/keepingpool.test.ts (12), tests/keepingpool-look.test.ts (5); shots in 3D and classic 2D.
+
+## vNEXT — QA 13: a hunt across v0.207 to v0.210 (qa-tester)
+- 11 cross-system scenarios (tests/qa_q13.test.ts): asks, bids, listings and the gate stall in one absence, season and week turning together, reloads in the middle of a festival, a contest and orders, full bags, 30 days away. Gold and goods balance in all of them.
+- Fixed: a hunting contest outlasted by an absence is said to be called off, once (`src/game/ties.ts`); the season's wording for herb finds (`src/game/seasons.ts`). tests/s35-save.test.ts maps the new words back before hashing, its pins are unchanged. No save bump, simhash unchanged.
+- Bounties were covered only lightly.
