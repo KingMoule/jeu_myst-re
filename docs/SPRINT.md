@@ -42,3 +42,6 @@ Hand-off still open: ML4 working works on `wip/works2` (10 failures in the full 
   gate; a shot of the post; the release alone in its own PR. `qa-recent2` was moved from seed 4242 to 4243 there: QA to confirm.
 - Lessons: a change to `state.ts` or `places.ts` makes `--changed` nearly the full suite (337 of 373 files): plan one
   combined release an hour, not several. Check open PRs of the local session before merging: each merge costs it a CI run.
+- Lesson on local checks in the cloud: three `prepare` runs of 14 minutes were lost to this release. A new world gen step
+  touches tests far from it: run every test that builds a world first (`grep -lE "new World\(|places" tests`, 2 minutes).
+  Timing budgets fail under four workers: `release.mjs` now gives cloud containers GitHub's slack.

@@ -145,6 +145,8 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
     console.log(`ok: ${name}${sum ? ` (${sum.trim()})` : ''}`);
   };
   const workers = { HM_TEST_WORKERS: process.env.HM_TEST_WORKERS || (process.platform === 'win32' ? '2' : '4') };
+  // A cloud container is a shared machine, like GitHub's: timing budgets get the same slack there (CI_SLACK in tests).
+  if (process.env.CLAUDE_CODE_REMOTE) workers.CI = 'true';
   // Before the bump: a changed package.json makes vitest's --changed run every test file.
   if (checks) {
     run('typecheck', 'npm run typecheck');
