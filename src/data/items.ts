@@ -229,10 +229,8 @@ export const MATERIALS: MaterialDef[] = [
 
 /**
  * ML3 Undercroft cuttings: the cuttings deep Hollow Stair wardens let fall, the crops a shaded croft bed grows from them
- * and what the Alembic and the Hearth make of those. Player-side goods for now: they resolve through MAT (bags, vault,
- * tooltips, recipes) but stay out of MATERIALS, the list the simulated realm's beliefs, rolls and order book range
- * over, so adding them leaves every realm's sim as it was. When adventurers learn to delve for and trade them (a
- * roadmap follow-up), move these rows into MATERIALS (that moves the simhash on purpose).
+ * and what the Alembic and the Hearth make of those. At the end of MATERIALS since slice 2: adventurers find, raise,
+ * brew and trade them (game/cuttings.ts).
  */
 export const UNDERCROFT_MATS: MaterialDef[] = [
   { id: 'seed_undercap', name: 'Undercap Spore Cutting', icon: '🍄', tier: 3, baseValue: 60, color: '#b8a0d8', desc: 'A wedge of pale gill and the dark that came up with it. Needs a shaded bed at the croft and Cultivation 25.' },
@@ -243,7 +241,9 @@ export const UNDERCROFT_MATS: MaterialDef[] = [
   { id: 'food_lanternstew', name: 'Lantern Stew', icon: '🍲', tier: 4, baseValue: 300, heal: 620, color: '#6a9ac8', desc: 'Gloomroot and glowfin in one pot: it lights the bowl from inside. Restores a great deal of health.' },
 ];
 
-export const MAT: Record<string, MaterialDef> = Object.fromEntries([...MATERIALS, ...UNDERCROFT_MATS].map((m) => [m.id, m]));
+MATERIALS.push(...UNDERCROFT_MATS);
+
+export const MAT: Record<string, MaterialDef> = Object.fromEntries(MATERIALS.map((m) => [m.id, m]));
 
 /** A timed boon that is not drunk from the bags (it rides in PlayerState.tonics like a tonic; see game/ruins.ts). */
 export interface BoonDef {

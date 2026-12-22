@@ -6,6 +6,7 @@
  * inside puts the player back at the entrance on load (`player.inDelve`). Only `player.deepest` / `player.checkpoint` / `agent.deepest`
  * are persisted.
  */
+import { CUTTING_LINES, agentCuttings, agentRunSeed, usePacked } from './cuttings';
 import type { GameWorld } from './worldlike';
 import { RNG, hash2 } from '../core/rng';
 import { cuttingChance, GLOOMROOT_DEPTH } from '../data/crops';
@@ -965,6 +966,8 @@ export interface AgentDelveResult {
   shards: number;
   gold: number;
   item?: string;
+  /** ML3: the cuttings brought back (material ids). */
+  cuttings?: string[];
   /** Depth the run began at (a checkpoint, or 1). */
   start: number;
   /** Everyone on the run, leader first. */
@@ -993,8 +996,10 @@ export function agentDelve(g: Game, a: AgentState, r: RNG, companions: AgentStat
     if (owner.bag[d.id] <= 0) delete owner.bag[d.id];
     break;
   }
-  const risk = sd?.risk ?? 0;
+  let risk = sd?.risk ?? 0;
   const start = agentStartDepth(Math.min(...party.map(agentCheckpoint)), cl, risk);
+  // ML3: a tonic and a stew packed for the deep floors are used up here, and make each floor a little safer
+  risk -= usePacked(party, start, cl);
   const res = simulateDelve(r, cl, risk, start);
   const out: AgentDelveResult = { ...res, shards: 0, gold: 0, start, party: party.map((m) => m.id) };
   const prevs = party.map((m) => m.deepest ?? 0);
@@ -1003,6 +1008,12 @@ export function agentDelve(g: Game, a: AgentState, r: RNG, companions: AgentStat
   const mod = sd?.mod ?? 'none';
   const find = Math.min(0.4, 0.18 * (1 + 0.5 * (n - 1)));
   for (let d = start; d <= wardens; d++) if (r.chance(find)) out.shards += 1 + (d >= 10 ? 1 : 0);
+  // ML3: deep wardens leave them cuttings too (hashed, no rng drawn), dealt round the party
+  const cuttings = (out.cuttings = agentCuttings(agentRunSeed(g, a), start, wardens));
+  for (let i = 0; i < cuttings.length; i++) {
+    const bag = party[i % n].bag;
+    bag[cuttings[i]] = (bag[cuttings[i]] ?? 0) + 1;
+  }
   let itemFor: AgentState | undefined;
   let item: ReturnType<typeof randomDrop> | undefined;
   if (sd) {
@@ -1042,7 +1053,8 @@ export function agentDelve(g: Game, a: AgentState, r: RNG, companions: AgentStat
       line = r.pick(res.died ? PARTY_LINES_DIED : PARTY_LINES_OK).replace('{pc}', names.join(', ')).replace('{p}', joinNames(names)).replace('{w}', where).replace('{r}', reward(false));
     } else if (sd) {
       line = r.pick(res.died ? SIGIL_LINES_DIED : SIGIL_LINES_OK).replace('{s}', MAT[sd.id].name).replace('{b}', sd.biome.name).replace('{r}', reward(true));
-    } else line = r.pick(record && !res.died && prevs[0] > 0 ? DELVE_LINES_RECORD : res.died ? DELVE_LINES_DIED : DELVE_LINES_OK);
+    } else if (cuttings.length && !res.died) line = r.pick(CUTTING_LINES).replace('{c}', MAT[cuttings[0]].name);
+    else line = r.pick(record && !res.died && prevs[0] > 0 ? DELVE_LINES_RECORD : res.died ? DELVE_LINES_DIED : DELVE_LINES_OK);
     if (start > 1) line += r.pick(CHECKPOINT_TAILS).replace('{c}', String(start));
     g.say(a.name, line.replace('{d}', String(res.depth)), 'world');
   }
