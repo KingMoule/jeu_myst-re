@@ -1171,6 +1171,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   town props, tune the faded chat strip's opacity on bright ground, a shot of the open phone menu sheet.
 - [x] (v0.207.4, Sound 7) (critics 2026-12-20, must-have, editor) Q8: a 'solve' sound cue and a toast or flourish when the week's riddle is solved (the player's and an adventurer's).
 - [ ] (critics 2026-12-20, must-have, arpg) Quest chase uniques missed on their one chest go to an "owed" list in `quests.pity`; later chase chests or a bounty's rare roll can pay one.
+- [x] (vNEXT) The Keeping Pool, a place for the middle levels (docs/design/keeping-pool.md).
+- [ ] The Keeping Pool, next: adventurers use it (moves the simhash, needs a coarse offline version); a `REALM2_PLACES` row; an Ashen Reach pool with its own bundles.
 - [ ] (critics 2026-12-20, editor) Content lane: solo middle levels (bands t2/t3) until Realm 2.0 has a playable gate; land B stays at its pair.
 - [ ] (critics 2026-12-20, arpg) Reedback Snapper: shut the shell on health lost per cycle (or blows at least 2 s apart), not every third blow; Gristlejaw gets one signature drop before R1.3 places it.
 - [ ] (critics 2026-12-20, arpg) Bounties: pay and rarity weighted by the target's affix; a t4 band for the frost zone. (editor: no more bookkeeping rules; a short tale on the card from the claimer.)

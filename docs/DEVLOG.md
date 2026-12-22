@@ -3451,3 +3451,8 @@
 ## vNEXT — Polish: UI 4 (ui-ux-designer)
 - Four small fixes (docs/design/polish-ui4.md): the skill pinned to the health frame is kept in `settings.hudSkill` (optional, no save bump; replaces the "session-local pins" note of P6); phone toasts keep to the lane beside the goal/quest card; the off-screen marker's label is placed by its real width, clear of its arrow (`src/render/labelspot.ts`); Chronicle headlines capitalise a nameless party.
 - Checks: 31 test files, `qa.mjs` (desktop, phone, 2D fallback), shots at 360x800, 812x375, 3D and classic 2D without page errors; simhash and save pins unchanged. Not checked: 320 px wide phones, a real phone.
+
+## vNEXT — The Keeping Pool (world-builder; content, middle levels; swarm built)
+- The retrospective's first pick, a solo middle-levels item (docs/design/keeping-pool.md; no panel: one place, one session). A bog larder in the Mirefen: sink a bundle (hides, oak, vole haunches, moonbarley), haul it up 1-3 realm days later as leather, planks, jerky or brew. It never spoils; left the full count, the Peatmaw comes up with it. The first haul brings a parcel once.
+- Rules in `src/game/keepingpool.ts`, data in `src/data/keepingpool.ts`, look in `src/render/keepingpool.ts`; `PlaceDef.grove.step`, world gen step 30 on its own stream, 12 tiles off the roads so campsites stay put. Saved in the existing `places` maps, no save bump, simhash unchanged. Existing materials only.
+- Tests: tests/keepingpool.test.ts (12), tests/keepingpool-look.test.ts (5); shots in 3D and classic 2D.
