@@ -198,7 +198,7 @@ describe('R2-live: bodies', () => {
     expect(Math.abs(share('grinder', 'fight') - 0.92 * 0.75)).toBeLessThan(0.04);
     expect(Math.abs(share('crafter', 'craft') - 0.92 * 0.55)).toBeLessThan(0.04);
     for (const p of seen.keys()) expect(share(p, 'idle'), p).toBeLessThan(0.1);
-  });
+  }, 180_000); // (a large sample, some 35 s: it is about shares, not speed)
 
   it('W3.1: traders each choose their own ground within 3 of the market\'s door', () => {
     const g = peopled(5);
