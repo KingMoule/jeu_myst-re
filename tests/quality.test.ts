@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAST_FOR, HOLD_FOR, MAX_UPS, qualityStep, SLOW_FOR, type QualityState } from '../src/render/three/quality';
+import { FAST_FOR, FORGET, MAX_WAIT, qualityStep, SLOW_FOR, type QualityState } from '../src/render/three/quality';
 
 const fresh = (): QualityState => ({ quality: 3, slow: 0, fast: 0, ups: 0, sinceUp: Infinity, spell: { t: 0, n: 0, slow: 0, fast: 0 } });
 function run(s: QualityState, dt: number, secs: number) {
@@ -35,22 +35,41 @@ describe('adaptive quality', () => {
     expect(run(s, 1 / 60, 2)).toEqual([1]);
     run(s, 1 / 60, FAST_FOR * 3);
     expect(s.quality).toBe(3);
-    // and again after another slow spell: climbs that held are not counted
-    run(s, 1 / 60, HOLD_FOR);
+    // and again after another slow spell: the first step waits twice as long, the next ones do not
     run(s, 1 / 20, 60);
     expect(s.quality).toBe(0);
-    run(s, 1 / 60, FAST_FOR * 4);
+    expect(run(s, 1 / 60, FAST_FOR * 2 - 2)).toEqual([]);
+    run(s, 1 / 60, FAST_FOR * 2 + 4);
     expect(s.quality).toBe(3);
   });
 
-  it('gives up climbing after MAX_UPS climbs that did not hold (a device on the edge never seesaws)', () => {
+  it('a load that keeps coming back costs the picture only while it lasts', () => {
+    const s = fresh();
+    // 6 s at 30 fps every 40 s for ten minutes (it used to stay at 0 for the rest of the session)
+    for (let i = 0; i < 15; i++) (run(s, 1 / 30, 6), run(s, 1 / 60, 34));
+    expect(s.quality).toBeLessThan(3);
+    run(s, 1 / 60, MAX_WAIT + FAST_FOR * 3);
+    expect(s.quality).toBe(3);
+  });
+
+  it('waits longer after each climb that failed, however late it failed (a device on the edge seldom seesaws)', () => {
     const s = fresh();
     run(s, 1 / 20, 5);
     expect(s.quality).toBe(2);
-    for (let i = 0; i < 6; i++) (run(s, 1 / 60, FAST_FOR + 1), s.quality === 3 && run(s, 1 / 20, 5));
-    expect(s.ups).toBe(MAX_UPS);
-    expect(s.quality).toBe(2);
-    expect(run(s, 1 / 60, FAST_FOR * 4)).toEqual([]);
+    const waits: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      let t = 0;
+      for (; s.quality < 3 && t < 1000; t += 1) run(s, 1 / 60, 1);
+      waits.push(t);
+      run(s, 1 / 60, 70); // it holds for over a minute, then fails
+      run(s, 1 / 20, 5);
+      expect(s.quality).toBe(2);
+    }
+    for (let i = 0; i < 6; i++) expect(Math.abs(waits[i] - Math.min(MAX_WAIT, FAST_FOR * 2 ** i))).toBeLessThan(6);
+    // one that held for ten minutes wipes the slate
+    run(s, 1 / 60, MAX_WAIT + 5 + FORGET);
+    run(s, 1 / 20, 5);
+    expect(s.ups).toBe(1);
   });
 
   it('stalls among fast frames never cost quality (another program on the same graphics card)', () => {
