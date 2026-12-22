@@ -26,6 +26,7 @@ import { ledgerTotals, moneySupply } from '../src/game/history';
 import { AGENT_ORDER_TTL, expireOrders, placeOrder } from '../src/game/market';
 import { ensureOutpost } from '../src/game/outpost';
 import { migrate, saveJson, unpackSave } from '../src/game/save';
+import type { World } from '../src/game/world';
 
 const FIXED = 1797000000000;
 const packed: string = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'save-v1-quests.json'), 'utf8'));
@@ -34,6 +35,16 @@ const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 /** A Game on `s` with seeded rolls, whose every line (queued ones too) and toast goes to `log`. */
 function start(s: Game['s'], log: string[]): Game {
   const g = new Game(s, 3413);
+  // the Keeping Pool (world gen step 30) is newer than the pins: its one solid tile is opened again, so paths are as recorded
+  const pool = g.world.places.findIndex((p) => p.id === 'mf_pool');
+  if (pool >= 0) {
+    const { x, y } = g.world.places[pool];
+    g.world.places.splice(pool, 1);
+    g.world.decor.splice(g.world.decor.findIndex((d) => d.kind === 'pool'), 1);
+    const w = g.world as World;
+    w.solid[w.idx(x, y)] = 0;
+    w.reach[w.idx(x, y)] = 1;
+  }
   g.r = new RNG(3413);
   g.wallClock = () => FIXED;
   g.invuln = 1e9;
