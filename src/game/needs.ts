@@ -3,7 +3,7 @@ import { BASE, MAT, type Item } from '../data/items';
 import { ZONES } from '../data/monsters';
 import { RECIPES, craftedIlvl, type Recipe } from '../data/recipes';
 import { levelForXp, type SkillId } from '../data/skills';
-import { isPlayerRef, refOf } from './actor';
+import { SOLO_REF, actorOf, isPlayerRef, refOf } from './actor';
 import { adjustBond } from './bonds';
 import { agentKnowsRecipe, qtyName, type HandInResult } from './contracts';
 import { countMat, removeMat } from './inventory';
@@ -58,6 +58,8 @@ export interface Need {
    * runner takes it down when the role moves on.
    */
   q?: string;
+  /** S3.4b: whose quest it is, by ref; missing: the solo player's (`isReserved`, `roleNeed`). */
+  to?: string;
 }
 
 /** A filled need, as the board remembers it. */
@@ -67,7 +69,8 @@ export interface NeedLog {
   title: string;
   /** Who filled it. */
   by: string;
-  you?: boolean;
+  /** A player filled it: true for the solo player, else their ref (S3.4b). */
+  you?: true | string;
   gold: number;
 }
 
@@ -339,8 +342,8 @@ function payOut(g: Game, n: Need, poster: AgentState, to: string): number | null
   return gold;
 }
 
-function logFill(N: NeedsState, n: Need, now: number, by: string, gold: number, you: boolean) {
-  N.log.unshift({ t: now, name: n.name, title: needTitle(n), by, gold, ...(you ? { you: true } : {}) });
+function logFill(N: NeedsState, n: Need, now: number, by: string, gold: number, you?: true | string) {
+  N.log.unshift({ t: now, name: n.name, title: needTitle(n), by, gold, ...(you ? { you } : {}) });
   if (N.log.length > LOG_CAP) N.log.length = LOG_CAP;
 }
 
@@ -391,7 +394,7 @@ export function agentFill(g: Game, r: RNG, n: Need, announce: boolean): boolean 
     poster.bag[n.mat!] = (poster.bag[n.mat!] ?? 0) + n.qty!;
   }
   N.bySim++;
-  logFill(N, n, g.now, c.name, gold, false);
+  logFill(N, n, g.now, c.name, gold);
   g.sim.bonds.mutual(poster, c, SIM_BOND);
   g.sim.recordDeed(c, `Filled ${n.name}'s need for ${needTitle(n)} (${gold}g).`);
   if (announce) {
@@ -421,6 +424,9 @@ export function playerGearCandidate(g: Game, n: Need): { i: number; item: Item }
   return best;
 }
 
+/** Is this quest role's Need another player's? (Then only they may fill it, and only their quest takes it down.) */
+const isReserved = (n: Need, me: string): boolean => !!n.q && (n.to ?? SOLO_REF) !== me;
+
 /** Can the player fill it from their bags right now? */
 export function playerCanFill(g: Game, n: Need): boolean {
   return n.kind === 'gear' ? !!playerGearCandidate(g, n) : countMat(g.p.inv, n.mat!) >= n.qty!;
@@ -431,10 +437,11 @@ export function playerFill(g: Game, id: number): HandInResult {
   const N = ensureNeeds(g.s);
   const n = N.open.find((x) => x.id === id);
   const poster = n && g.sim.byId(n.by);
-  if (!n || !poster || (!n.q && n.expiresAt <= g.now)) return 'gone';
+  const me = refOf(g);
+  if (!n || !poster || isReserved(n, me) || (!n.q && n.expiresAt <= g.now)) return 'gone';
   const cand = n.kind === 'gear' ? playerGearCandidate(g, n) : null;
   if (n.kind === 'gear' ? !cand : countMat(g.p.inv, n.mat!) < n.qty!) return 'missing';
-  const gold = payOut(g, n, poster, refOf(g));
+  const gold = payOut(g, n, poster, me);
   if (gold === null) {
     g.emit('contracts');
     return 'gone';
@@ -450,8 +457,8 @@ export function playerFill(g: Game, id: number): HandInResult {
     poster.bag[n.mat!] = (poster.bag[n.mat!] ?? 0) + n.qty!;
   }
   N.byPlayer++;
-  logFill(N, n, g.now, g.p.name, gold, true);
-  adjustBond(poster, refOf(g), PLAYER_BOND);
+  logFill(N, n, g.now, g.p.name, gold, me === SOLO_REF ? true : me);
+  adjustBond(poster, me, PLAYER_BOND);
   g.toast(`Need filled for ${n.name}: +${gold}g`, '#ffd47a');
   // (a quest role's Need: the runner's own thanks and what the holder does next, quests.ts)
   if (!n.q) g.sim.queueLine(poster.name, thanksLine(g, poster, n, cand?.item, worn), needsRng(g).range(1.5, 4), 'whisper');
@@ -492,7 +499,8 @@ export function needsTick(g: Game, dt: number, announce: boolean, r: RNG = needs
   for (let i = N.open.length - 1; i >= 0; i--) {
     const n = N.open[i];
     const a = g.sim.byId(n.by);
-    if (n.q && a) continue;
+    // (a quest role's stays while its player is in the game; an absent player's runs out like any other)
+    if (n.q && a && (now < n.expiresAt || actorOf(g, n.to ?? SOLO_REF))) continue;
     if (!a || now >= n.expiresAt || settled(a, n)) {
       N.open.splice(i, 1);
       if (a && now >= n.expiresAt) N.expired++;
@@ -543,22 +551,22 @@ function boardCount(N: NeedsState): number {
 export function postRoleNeed(g: Game, a: AgentState, quest: string, mat: string, qty: number, why: string): Need | null {
   const pay0 = Math.max(5, Math.round(qty * unitPrice(g, mat) * PREMIUM));
   if (!(a.gold >= pay0) || !MAT[mat]) return null;
-  const n: Need = { id: 0, kind: 'inputs', by: a.id, name: a.name, hub: NEED_HUB, mat, qty, why, pay0, postedAt: g.now, expiresAt: g.now + NEED_LIFE, q: quest };
+  const n: Need = { id: 0, kind: 'inputs', by: a.id, name: a.name, hub: NEED_HUB, mat, qty, why, pay0, postedAt: g.now, expiresAt: g.now + NEED_LIFE, q: quest, ...(refOf(g) === SOLO_REF ? {} : { to: refOf(g) }) };
   postNeed(g, n, false);
   g.emit('contracts');
   return n;
 }
 
-/** The reserved Need a quest role has on the board, if any. */
-export function roleNeed(s: GameState, quest: string): Need | undefined {
-  return s.contracts.needs?.open.find((n) => n.q === quest);
+/** The reserved Need a quest role of player `me` (a ref; the UI's own player by default) has on the board, if any. */
+export function roleNeed(s: GameState, quest: string, me: string = SOLO_REF): Need | undefined {
+  return s.contracts.needs?.open.find((n) => n.q === quest && !isReserved(n, me));
 }
 
-/** Take a quest role's reserved Need down (the role moved on, or the step is done another way). */
+/** Take the acting player's quest role's reserved Need down (the role moved on, or the step is done another way). */
 export function withdrawRoleNeed(g: Game, quest: string): boolean {
   const N = g.s.contracts.needs;
   if (!N) return false;
-  const i = N.open.findIndex((n) => n.q === quest);
+  const i = N.open.findIndex((n) => n.q === quest && !isReserved(n, refOf(g)));
   if (i < 0) return false;
   N.open.splice(i, 1);
   N.gone++;
@@ -600,8 +608,10 @@ export function sanitizeNeeds(raw: any) {
           seen.add(n.id);
           if (typeof n.hub !== 'string' || !HUB_NAMES[n.hub]) n.hub = NEED_HUB;
           if (n.q !== undefined && (typeof n.q !== 'string' || n.q.length > 48)) delete n.q;
-          // the board's room (a quest role's reserved Need is not counted: at most one per quest)
-          if (n.q) return !roles.has(n.q) && !!roles.add(n.q);
+          if (n.to !== undefined && (!n.q || !isPlayerRef(n.to))) delete n.to;
+          // the board's room (a quest role's reserved Need is not counted: at most one per quest and player)
+          const role = `${n.q}|${n.to ?? ''}`;
+          if (n.q) return !roles.has(role) && !!roles.add(role);
           return room-- > 0;
         })
     : [];

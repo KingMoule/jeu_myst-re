@@ -217,7 +217,7 @@ describe('Caravans 2: a live trip to the stockade', () => {
     g.update(0.1);
     expect(cv.raiders.length).toBe(0);
     expect(cv.raidDmg).toBeGreaterThan(0);
-    expect(cv.pDmg).toBe(cv.raidDmg);
+    expect(cv.pDmg.player).toBe(cv.raidDmg);
     expect(playerShare(cv)).toBeGreaterThanOrEqual(1 - 1e-9);
     cv.hp = cv.maxHp = 1e9;
     const gold0 = g.p.gold;
@@ -268,7 +268,7 @@ describe('Caravans 2: the player\'s share', () => {
     const s2 = playerShare(cv);
     let all = cv.raidDmg;
     for (const r of cv.raiders) for (const v of r.contrib.values()) all += v;
-    expect(s2).toBeCloseTo(Math.min(1, s1 + (cv.pDmg + (m.contrib.get('player') ?? 0)) / all), 6);
+    expect(s2).toBeCloseTo(Math.min(1, s1 + ((cv.pDmg.player ?? 0) + (m.contrib.get('player') ?? 0)) / all), 6);
     expect(s2).toBeGreaterThan(s1);
     // a share under the floor is not paid
     const { g: h, cv: cv2 } = trip(8);
@@ -306,7 +306,7 @@ describe('Caravans 2: offline catch-up', () => {
     const pay0 = g.s.ledger.goldIn['caravan'] ?? 0;
     // the player walked half of it, then stepped away: their share still pays if it arrives
     cv.rolled = 100;
-    cv.pNear = 60;
+    cv.pNear.player = 60;
     // twelve slots later
     g.s.time += CV_SLOT * 12;
     caravanCoarse(g);

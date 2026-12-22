@@ -39,6 +39,32 @@ export const CARAVAN_LINES = {
   mended: ['Axle\'s mended. Rolling again!', 'Wheel\'s back on. Nobody touched the cargo.'],
 };
 
+/**
+ * What a player is told about a caravan. S3.4c: each line is said as the player it concerns, or waits for their next join
+ * (mail.ts `tellFor`); `away` is true when it happened without them. `what` is goods as "16 Mending Draught".
+ */
+export const CARAVAN_SAID = {
+  // toasts: to everyone in the game, to its sponsor (`mine`), then to each player near the wagon
+  muster: (where: string, mine = false) => `${mine ? 'Your' : 'A'} caravan musters at the gate, bound for ${where}.`,
+  brush: 'The oxen balk: something moves in the brush ahead of the caravan!',
+  raiders: (mobs: string) => `Raiders on the caravan! ${mobs} from the brush.`,
+  axle: 'Cracked axle! Hold the ring round the wagon while the drovers mend it.',
+  turn: 'The caravan turns back! Get it home.',
+  crates: 'The caravan is lost! Its crates lie on the road.',
+  // a guard's pay: the line, its toast, the rare find, and the line of one who was away
+  paid: (gold: number, goods: string, share: number) => `The caravan master pays you ${gold}g${goods && ` and ${goods}`} for your guard (your share: ${Math.round(share * 100)}%).`,
+  home: (gold: number, turned: boolean) => `${turned ? 'Caravan brought home!' : 'Caravan home safe!'} +${gold}g`,
+  find: (item: string) => `...and presses a ${item} into your hands: "Found it in a crate nobody claimed."`,
+  paidAway: (gold: number, share: number) => `While you were away, the caravan you guarded made it home: the master left you ${gold}g (your share: ${Math.round(share * 100)}%).`,
+  // a sponsor's wagon
+  delivered: (away: boolean, place: string, what: string, price: string, part: number) => `${yours(away)} reached ${place}: ${what} go up on the factor's book at ${price}. You get ${Math.round(part * 100)}% of each sale; unsold crates come back to your mailbox.`,
+  reached: (place: string) => `Your cargo reached ${place}!`,
+  returned: (away: boolean, place: string, what: string) => `${yours(away)} turned back short of ${place}: its ${what} are yours again (the drovers keep their fee).`,
+  lost: (away: boolean, cargo: boolean) => `${yours(away)} was plundered${cargo ? ': its cargo and the fee are lost.' : ". The fee is lost, but your goods were already on the factor's book."}`,
+  unsold: (place: string, what: string) => `While you were away, ${what} of your caravan's cargo found no buyer at ${place} and came back.`,
+};
+const yours = (away: boolean) => `${away ? 'While you were away, your' : 'Your'} caravan`;
+
 /** Caravans 4: the Cracked Axle's ring (ground marks round the stopped wagon) is drawn with the ambush telegraph. */
 export const AXLE_COLOR = '#ffb46a';
 

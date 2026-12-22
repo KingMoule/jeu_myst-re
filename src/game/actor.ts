@@ -7,7 +7,7 @@
 import type { Game, PlayerAction, Ref } from './game';
 import type { DelveRun } from './dungeon';
 import type { SkillId } from '../data/skills';
-import type { GameState, PlayerState, Stats } from './state';
+import type { GameState, Mailbox, PlayerState, Stats } from './state';
 import type { Station } from './world';
 
 /** The solo player's id and ref (the ref every `=== 'player'` test in the game means today). */
@@ -20,10 +20,14 @@ export const SOLO_REF = 'player';
  * server (S3.6) saves in the player document. A key moves here whole: a realm-wide field inside it (`ruins.by`,
  * `outpost.tally`, `outpost.ports`, `places.stones`) is still read and written on `g.s` (solo: the same object), never through `mine`.
  * S3.3a: ruin searches and the moon's boon, the outposts found and seen, the explored mask. S3.3b: `places` (finds,
- * days, story stages, seasonal gifts, unread omens).
+ * days, story stages, seasonal gifts, unread omens). S3.4a: `tele`, whose `p` is the player's own play data (its `b`,
+ * `errors`, `sessions` and `away` are the realm's, on `g.s`), and `mailbox`, which has no key of its own in the solo save
+ * (`g.s.market.mailbox`): always go through mail.ts `mailboxOf`. S3.4b: `contracts`, whose standing, titles, counts and
+ * deliveries to the Moot are the player's; the board itself (`open`, `gear`, `needs`, the gatherings) is the realm's, on
+ * `g.s`. Write through contracts.ts `contractsOf(mine(g))`, which makes a joiner's.
  */
-export type PlayerWorldKey = 'ruins' | 'outpost' | 'realm2' | 'places';
-export type PlayerWorld = Pick<GameState, PlayerWorldKey>;
+export type PlayerWorldKey = 'ruins' | 'outpost' | 'realm2' | 'places' | 'tele' | 'contracts';
+export type PlayerWorld = Partial<Pick<GameState, PlayerWorldKey>> & { mailbox?: Mailbox };
 
 /** What a player who joins starts with: nothing searched, found or explored (every field is made on first use). */
 export function newPlayerWorld(): PlayerWorld {

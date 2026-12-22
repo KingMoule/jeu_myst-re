@@ -5,7 +5,7 @@ import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import type { Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, tierForIlvl } from './loot';
-import { isMe, isPlayerRef, refOf } from './actor';
+import { isPlayerRef, refOf } from './actor';
 import type { Sim } from './sim';
 import type { AgentGoal, AgentState } from './state';
 
@@ -256,8 +256,9 @@ export class Bonds {
   /** (perf 3f: the sim passes the two adventurers it already looked up) */
   onTrade(buyer: Ref, seller: Ref, b = this.agent(buyer), s = this.agent(seller)) {
     if (b && s) this.mutual(b, s, BOND.trade);
-    else if (b && isMe(this.g, seller)) adjustBond(b, refOf(this.g), BOND.trade);
-    else if (s && isMe(this.g, buyer)) adjustBond(s, refOf(this.g), BOND.trade);
+    // (S3.4a: any player, in the game or not: their orders trade while they are away)
+    else if (b && isPlayerRef(seller)) adjustBond(b, seller, BOND.trade);
+    else if (s && isPlayerRef(buyer)) adjustBond(s, buyer, BOND.trade);
   }
 
   /** `by` posted a sell order meaningfully under `victim`'s resting ask. */
@@ -266,9 +267,9 @@ export class Bonds {
     if (v && this.r.chance(0.4)) adjustBond(v, by.id, BOND.undercut);
   }
 
-  /** An agent saw the player's ask well under its own belief while trying to sell the same thing. */
-  onPlayerUndercut(a: AgentState) {
-    adjustBond(a, refOf(this.g), BOND.playerUndercut);
+  /** An agent saw player `ref`'s ask well under its own belief while trying to sell the same thing. */
+  onPlayerUndercut(a: AgentState, ref: Ref) {
+    adjustBond(a, ref, BOND.playerUndercut);
   }
 
   /** A monster died: contested elite kills breed resentment; partymates who fought together warm up. */
@@ -333,7 +334,7 @@ export class Bonds {
 
   /** A rival of the player shaves a little under the player's ask when selling the same material. */
   rivalPrice(a: AgentState, mat: string, price: number, ask: { owner: string; price: number } | null | undefined, floor: number): number {
-    if (!ask || !isMe(this.g, ask.owner) || affinity(a, refOf(this.g)) > RIVAL) return price;
+    if (!ask || !isPlayerRef(ask.owner) || affinity(a, ask.owner) > RIVAL) return price;
     if (price < ask.price || price > ask.price * 1.3) return price;
     return Math.max(floor, Math.round(ask.price * 0.97 * 10) / 10);
   }

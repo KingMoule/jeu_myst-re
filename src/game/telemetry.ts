@@ -7,6 +7,7 @@
  * player's time every update and samples the adventurers' tasks every SAMPLE seconds. `scripts/simhash.ts` leaves
  * `tele` out of its fingerprint, so a hash still says whether behaviour changed.
  */
+import { mine } from './actor';
 import type { Game, Monster } from './game';
 import type { AgentState, GameState } from './state';
 import { levelForXp, SKILLS, type SkillId } from '../data/skills';
@@ -122,13 +123,16 @@ export function newTele(now = 0): TeleSave {
 }
 
 /** The save's play data, made on first use (old saves have none). */
-export function tele(s: GameState): TeleSave {
+export function tele(s: Pick<GameState, 'tele'>): TeleSave {
   // no wall clock here: two games from one save stay identical (main.ts stamps `since` on the first page load)
   // a damaged or hand-edited save (tele present but wrong shape) starts afresh rather than crashing every update
   const t = s.tele;
   if (!t || !t.p || !t.b || !Array.isArray(t.errors) || !Array.isArray(t.p.snaps) || !Array.isArray(t.b.snaps)) s.tele = newTele();
   return s.tele!;
 }
+
+/** S3.4a: the acting player's own play data (solo: the save's). The adventurers' (`b`), errors and time away are the realm's. */
+const mineP = (g: Game) => tele(mine(g)).p;
 
 const add = (t: Tally, k: string, v = 1) => {
   if (Number.isFinite(v)) t[k] = (t[k] ?? 0) + v;
@@ -156,17 +160,22 @@ export function activityOf(g: Game): string {
 
 /** Per update: the player's time by activity and zone, a progress snapshot now and then, the adventurers sampled. */
 export function teleTick(g: Game, dt: number) {
-  const T = tele(g.s);
+  g.eachPlayer(() => telePlayer(g, dt));
+  sampleAgents(g, tele(g.s), false);
+}
+
+/** The acting player's half of teleTick. */
+function telePlayer(g: Game, dt: number) {
+  const T = tele(mine(g));
   add(T.p.time, activityOf(g), dt);
   const z = g.delve ? 'Hollow Stair' : ZONES[g.world.zoneAt(Math.floor(g.p.x), Math.floor(g.p.y))]?.name ?? '?';
   add(T.p.zone, z, dt);
   const played = g.p.stats.playSeconds;
   const last = T.p.snaps[T.p.snaps.length - 1];
   if (!last || played - last.t >= SNAP_EVERY) snapPlayer(g, T);
-  sampleAgents(g, T, false);
 }
 
-export function snapPlayer(g: Game, T = tele(g.s)) {
+export function snapPlayer(g: Game, T = tele(mine(g))) {
   const eq = Object.values(g.p.equip).filter((it): it is NonNullable<typeof it> => !!it);
   const snaps = T.p.snaps;
   snaps.push({
@@ -194,7 +203,7 @@ export function thin<T>(snaps: T[]) {
 
 /** The player's blow landed: `taken` health off monster `m`. */
 export function teleHit(g: Game, m: Monster, taken: number, crit: boolean) {
-  const T = tele(g.s).p;
+  const T = mineP(g);
   add(T.dmgOut, m.def.id, taken);
   add(T.dmgBy, g.teleSrc, taken);
   T.hits++;
@@ -204,7 +213,7 @@ export function teleHit(g: Game, m: Monster, taken: number, crit: boolean) {
 
 /** A monster the player is credited with died. */
 export function teleKill(g: Game, m: Monster) {
-  const T = tele(g.s).p;
+  const T = mineP(g);
   const id = m.def.id + (m.elite ? '*' : '') + (m.boss ? '!' : '');
   add(T.kills, id);
   add(T.killLv, id, m.level - g.level('combat'));
@@ -258,15 +267,15 @@ export const teleAgentCraft = (s: GameState, id: string) => add(tele(s).b.crafts
 
 // ------------------------------------------------------------------ the rest of the player hooks
 
-export const teleXp = (s: GameState, skill: SkillId, v: number) => add(tele(s).p.xp, skill, v);
-export const teleGold = (s: GameState, reason: string, v: number) => v > 0 && add(tele(s).p.gold, reason || '?', v);
-export const teleHurt = (s: GameState, src: string, v: number) => add(tele(s).p.dmgIn, src || '?', v);
-export const teleDeath = (s: GameState, src: string) => add(tele(s).p.deaths, src || '?');
-export const teleUse = (s: GameState, what: string) => add(tele(s).p.uses, what);
-export const teleCraft = (s: GameState, id: string) => add(tele(s).p.crafts, id);
-export const teleGather = (s: GameState, node: string, q: number) => add(tele(s).p.gathers, node, q);
-export function teleLoot(s: GameState, rarity: number) {
-  const L = tele(s).p.loot;
+export const teleXp = (g: Game, skill: SkillId, v: number) => add(mineP(g).xp, skill, v);
+export const teleGold = (g: Game, reason: string, v: number) => v > 0 && add(mineP(g).gold, reason || '?', v);
+export const teleHurt = (g: Game, src: string, v: number) => add(mineP(g).dmgIn, src || '?', v);
+export const teleDeath = (g: Game, src: string) => add(mineP(g).deaths, src || '?');
+export const teleUse = (g: Game, what: string) => add(mineP(g).uses, what);
+export const teleCraft = (g: Game, id: string) => add(mineP(g).crafts, id);
+export const teleGather = (g: Game, node: string, q: number) => add(mineP(g).gathers, node, q);
+export function teleLoot(g: Game, rarity: number) {
+  const L = mineP(g).loot;
   while (L.length <= rarity) L.push(0);
   L[rarity]++;
 }
