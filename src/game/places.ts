@@ -118,6 +118,7 @@ import { currentSeason } from './seasons';
 import { UNIQUE } from '../data/uniques';
 import { makeUnique } from './sets';
 import { charOf, everyBelow, mine, refOf, someMine, type Actor, type PlayerWorld } from './actor';
+import { actCounts } from './quests';
 import type { Payee } from './shares';
 
 /**
@@ -603,7 +604,8 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
     case 'forge': {
       const day = realmDay(g.now);
       if (save.d[site.id] === day) {
-        g.toast(`The coals have shown you all they will today. They brighten again in ${hoursLeft(g)}h.`, '#cccccc');
+        // (a click that feeds the fire for a quest, sent just after this, is not told it came for nothing)
+        if (!actCounts(g, 'use', site.id)) g.toast(`The coals have shown you all they will today. They brighten again in ${hoursLeft(g)}h.`, '#cccccc');
         return 'done';
       }
       save.d[site.id] = day;

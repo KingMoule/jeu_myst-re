@@ -164,6 +164,8 @@ export const KEEPSAKES: KeepsakeDef[] = [
   { id: 'ks_mason_chisel', name: "Mason's Tally Chisel", icon: '🧱', quest: 'q_masons_debt', how: 'Finish the quest "The Mason\'s Debt".' },
   { id: 'ks_kiln_letter', name: 'Sooted Kiln Letter', icon: '📜', quest: 'q_kiln_letters', how: 'Finish the quest "Letters for the Kiln".' },
   { id: 'ks_cordial_vial', name: 'Emptied Cordial Vial', icon: '⚗', quest: 'q_borrowed_beat', how: 'Finish the quest "A Borrowed Heartbeat".' },
+  { id: 'ks_lintel_rubbing', name: 'Lintel Rubbing', icon: '🚪', quest: 'q_door_below', how: 'Finish the quest "The Door Below the Door".' },
+  { id: 'ks_table_card', name: 'Place Card', icon: '🍯', quest: 'q_laid_table', how: 'Finish the quest "A Table Laid for Strangers".' },
 ];
 export const KEEPSAKE: Record<string, KeepsakeDef> = Object.fromEntries(KEEPSAKES.map((k) => [k.id, k]));
 /** Something that hangs on the wall: a trophy or a keepsake. */
@@ -303,6 +305,8 @@ export const POST_LINES = {
   ],
   away: ["While you were away, passers-by bought {n} {crop} at your gate stall (+{gold}g in the honesty box)."],
 };
+/** After POST_LINES.away: those sales counted for a quest's step ({quest} its title, {have} of {need}). */
+export const POST_AWAY_QUEST = 'Those sales count toward "{quest}": {have} of {need}.';
 /** Live: realm seconds between two post notices about the stall, and the sale size that earns one. */
 export const POST_GAP = 240;
 export const POST_BIG = 5;

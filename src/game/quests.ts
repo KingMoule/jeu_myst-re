@@ -23,6 +23,7 @@ import { HUB_NAMES, NEED_HUB, postRoleNeed, roleNeed, rolePay, withdrawRoleNeed 
 import { isMason } from './sim';
 import { sendToStockade } from './outpost';
 import { playerTitle, qtyName } from './contracts';
+import { croftOwner } from './homestead';
 import { OUTPOST_SHORT } from '../data/outpost';
 import { placeFound } from './places';
 import { GOAL_TARGETS, currentGoal, type GoalTargetSpec } from './goalmarker';
@@ -46,7 +47,7 @@ export interface QuestRun {
   t: number;
   /** The adventurer playing the current step's role (Q1b): an agent id, or STAND_IN while the stand-in holds it. */
   who?: string;
-  /** Seconds of play with it running (riddles: the nudges). */
+  /** Seconds of play with it running (riddles, rites and errands with nudges: when they show). */
   p?: number;
   /** Shelved (abandoned): back in Available, its progress kept. */
   x?: 1;
@@ -211,6 +212,7 @@ function needsMet(g: Game, def: QuestDef): boolean {
   if (n?.goals && !n.goals.every((x) => g.p.goalsDone.includes(x))) return false;
   if (n?.quests && !n.quests.every((x) => done.includes(x))) return false;
   if (n?.skill && g.level(n.skill[0]) < n.skill[1]) return false;
+  if (n?.croft && croftOwner(g) !== g.actor) return false;
   if (g.level('combat') < (def.offerAt ?? def.band[0] - 3)) return false;
   // (a notice is the whole realm's: its place counts wherever the player is, a chunked realm's sleeping ones too)
   return !def.sites || def.sites.every((s) => (isNotice(def.id) ? !!realmPlace(g, s) : siteExists(g, s)));
@@ -367,6 +369,30 @@ export function stepCount(g: Game, def: QuestDef, run: QuestRun): { have: number
   return one(st.goal);
 }
 
+/** The first running quest whose current step asks for this act and passes `ok`: its def and its run. */
+function asking(g: Game, kind: ActKind, id: string, extra: string | undefined, ok: (st: StepDef, run: QuestRun) => boolean): [QuestDef, QuestRun] | null {
+  const a = g.p.quests?.a;
+  for (const qid in a) {
+    const run = a[qid];
+    const def = run.x ? undefined : defOf(g, qid);
+    const st = def?.steps[run.s];
+    if (st && actBranch(st.goal, kind, id, extra, run.who) && ok(st, run)) return [def!, run];
+  }
+  return null;
+}
+
+/**
+ * Q11c: would this act count for a running quest now: its step asks for it, and the hour, the place and the goods hold?
+ * For a click that also has words of its own ("the coals have shown you all"): ask **before** the act is sent.
+ */
+export const actCounts = (g: Game, kind: ActKind, id: string, extra?: string): boolean => !!asking(g, kind, id, extra, (st) => !missWhy(g, st));
+
+/** Q11c: the running quest whose step has begun to count this act and is not done yet: its title and how far it is. */
+export function countingStep(g: Game, kind: ActKind, id: string, extra?: string): { title: string; have: number; need: number } | null {
+  const x = asking(g, kind, id, extra, (_, run) => run.c > 0);
+  return x && { title: x[0].title, ...stepCount(g, x[0], x[1]) };
+}
+
 /** The wall-clock day part now. */
 const dayPart = (g: Game): DayPart => timeOfDay(dayPhase(g.wallClock())).part;
 
@@ -507,7 +533,7 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
   if (changed) g.emit('quests');
 }
 
-/** Once a second (Game.update): state checks of the running steps, the riddles' play time, the journal. */
+/** Once a second (Game.update): state checks of the running steps, the play time that opens the nudges, the journal. */
 export function tickQuests(g: Game) {
   const q = g.p.quests;
   if (!q) return;
@@ -517,7 +543,8 @@ export function tickQuests(g: Game) {
     const run = q.a[id];
     const def = defOf(g, id);
     if (run.x || !def || run.s >= def.steps.length) continue;
-    if (def.kind !== 'chain') {
+    // (an errand keeps a clock only when it has nudges to show, Q11c: the saved runs of the others stay as they were)
+    if (def.kind !== 'chain' || def.nudges) {
       const before = run.p ?? 0;
       run.p = before + 1;
       if ((before < NUDGE_AT[0] && run.p >= NUDGE_AT[0]) || (before < NUDGE_AT[1] && run.p >= NUDGE_AT[1])) g.emit('quest', 'nudge', id), (changed = true);
@@ -632,7 +659,7 @@ function assignRole(g: Game, qid: string, def: QuestDef, run: QuestRun, st: Step
   if (b?.id && !g.sim.isQuiet) {
     const vars = { goods: qtyName(b.id, b.n), why: st.role!.why, at: HUB_NAMES[NEED_HUB], p: g.p.name };
     a.lastChat = g.now;
-    g.sim.queueLine(a.name, fillLine(pickLine(ROLE_LINES.post, `${qid}|${a.id}`), vars), 2);
+    g.sim.queueLine(a.name, fillLine(pickLine(st.role!.eats ? ROLE_LINES.eatPost : ROLE_LINES.post, `${qid}|${a.id}`), vars), 2);
   }
 }
 
@@ -727,12 +754,30 @@ interface UsedWatch {
 }
 const USED = new WeakMap<Actor, UsedWatch[]>();
 
-/** The role was served (the player filled the holder's Need): thanks, and the holder sets off to use what they got. */
+/** Seconds from a guest's thanks to the word that the plate is empty. */
+const EATEN_AFTER = 7;
+
+/**
+ * The role was served (the player filled the holder's Need): thanks, and the holder sets off to use what they got. One who
+ * eats it (RoleDef.eats, Q11c) does so where they stand: the goods are gone at once, one deed, a word when the plate is empty.
+ */
 function roleServed(g: Game, qid: string, st: StepDef, who: string, b: ActCond) {
   const a = g.sim.byId(who);
   if (!a || !b.id || !st.role) return;
   const vars = { goods: qtyName(b.id, b.n), why: st.role.why, p: g.p.name, o: OUTPOST_SHORT };
-  if (!g.sim.isQuiet) g.sim.queueLine(a.name, fillLine(pickLine(ROLE_LINES.thanks, `${qid}|${who}|t`), vars), 2, 'whisper');
+  const eats = st.role.eats;
+  if (!g.sim.isQuiet) g.sim.queueLine(a.name, fillLine(pickLine(eats ? ROLE_LINES.eatThanks : ROLE_LINES.thanks, `${qid}|${who}|t`), vars), 2, 'whisper');
+  if (eats) {
+    const left = (a.bag[b.id] ?? 0) - b.n;
+    if (left > 0) a.bag[b.id] = left;
+    else delete a.bag[b.id];
+    g.sim.recordDeed(a, `Shared ${vars.goods} with ${g.p.name}.`);
+    if (a.online && !g.sim.isQuiet) {
+      a.lastChat = g.now;
+      g.sim.queueLine(a.name, fillLine(pickLine(ROLE_LINES.eaten, `${qid}|${who}|e`), vars), EATEN_AFTER);
+    }
+    return;
+  }
   g.sim.recordDeed(a, `Was given ${qtyName(b.id, b.n)} by ${g.p.name} for ${st.role.why}.`);
   const list = USED.get(g.actor) ?? [];
   USED.set(g.actor, list);

@@ -30,6 +30,8 @@ const ag = (name: string, x = 10, personality = 'casual') => ({ id: name, name, 
 /** A few adventurers online at the player's side, everyone else offline; purchase lines always speak. */
 function realm(seed: number, n: number, forced = true) {
   const g = new Game(newGame('Hero', seed), seed);
+  // the realm's population follows the hour: two runs on either side of a minute would differ (seen on GitHub, #395)
+  g.wallClock = () => 1_700_000_000_000;
   for (const a of g.s.agents) a.online = false;
   const out = g.s.agents.slice(0, n);
   for (const a of out) {

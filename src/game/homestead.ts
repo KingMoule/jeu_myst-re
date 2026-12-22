@@ -46,6 +46,7 @@ import {
   HOMEFIRE,
   HOME_DOING,
   HOME_LINES,
+  POST_AWAY_QUEST,
   POST_BIG,
   POST_GAP,
   POST_LINES,
@@ -83,7 +84,7 @@ import { CROP, CROP_BY_SEED, CROPS, SHADE_CROPS, type CropDef } from '../data/cr
 import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import { DAY_CYCLE_MS, dayPhase } from '../render/daylight';
-import { refOf } from './actor';
+import { SOLO_REF, actorOf, refOf, type Actor } from './actor';
 import { FRIEND, GIFT_COOLDOWN, GIFT_MIN, affinity } from './bonds';
 import type { Game } from './game';
 import { growth, rollHarvest, sownAt } from './farming';
@@ -91,6 +92,7 @@ import { cropLore, playerFieldLore } from './lore';
 import { free } from './hunters';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { avgPrice, bestBid, placeOrder } from './market';
+import { QUEST_COLOR, countingStep } from './quests';
 import { realmDay, untilNextDay } from './ruins';
 import type { AgentState, GameState, PlotState, Stats } from './state';
 import type { CroftSite } from './world';
@@ -317,6 +319,13 @@ export function homeLevel(s: GameState): number {
   for (const id of IDS) n += s.homestead?.lv[id] ?? 0;
   return n;
 }
+/**
+ * Q11c: whose croft it is. Its stall's sales are this player's deeds for a quest, and a quest that needs a croft of one's
+ * own (`needs.croft`) is offered to them alone. Until S3.5b the croft is the realm's one `g.s.homestead`: the solo
+ * player's; a player who joins (`p:<n>`) has none. With a croft each, S3.5b changes this function and no caller: the
+ * player whose croft is being looked at (docs/design/quests3c-build.md §3).
+ */
+export const croftOwner = (g: Game): Actor | undefined => actorOf(g, SOLO_REF);
 /** Is the player at the croft (inside the fence, or just outside it)? */
 export function nearCroft(g: Game): boolean {
   const c = croftOf(g);
@@ -1112,6 +1121,7 @@ export function harvestBed(g: Game, i: number, nowMs = g.wallClock()): number {
   if (cr) g.float(cr.bx + b.x + 0.5, cr.by + b.y - 0.2, `+${q} ${c.name}${seed ? ' +1 seed' : ''}`, MAT[c.id].color);
   g.addXp('cultivation', hv.xp);
   playerFieldLore(g, cropLore(c.id), 1, cr ? cr.bx + b.x : g.p.x, cr ? cr.by + b.y : g.p.y);
+  g.act('harvest', c.id, q);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('homestead');
@@ -1222,6 +1232,9 @@ export function stallSale(g: Game, a: AgentState, r: RNG, live: boolean): number
     aw.n += n;
     aw.gold += gold;
   }
+  // the sale is its owner's deed (Q11c H1), whoever acts while the realm ticks
+  const owner = croftOwner(g);
+  if (owner) g.withActor(owner, () => g.act('sell', id, n, 'stall'));
   g.emit('homestead');
   return n;
 }
@@ -1285,7 +1298,12 @@ function awayReport(g: Game) {
   const aw = rt.away;
   if (!aw) return;
   rt.away = undefined;
-  if (aw.n > 0 && MAT[aw.id]) g.system(fill(POST_LINES.away[0], { crop: MAT[aw.id].name, n: aw.n, gold: aw.gold }), '#ffd700');
+  if (!(aw.n > 0) || !MAT[aw.id]) return;
+  g.system(fill(POST_LINES.away[0], { crop: MAT[aw.id].name, n: aw.n, gold: aw.gold }), '#ffd700');
+  // they counted for a quest's step that is not done yet (a step they finished has said so itself)
+  const owner = croftOwner(g);
+  const q = owner && g.withActor(owner, () => countingStep(g, 'sell', aw.id, 'stall'));
+  if (q) g.system(fill(POST_AWAY_QUEST, { quest: q.title, have: q.have, need: q.need }), QUEST_COLOR);
 }
 
 // ------------------------------------------------------------------ Homestead 3: a guest who stays the night
@@ -1429,6 +1447,7 @@ export function takeHoney(g: Game, nowMs = g.wallClock()): number {
   g.addXp('cultivation', n * HIVE_XP);
   const c = croftOf(g);
   if (c) g.float(c.bx + HIVE_SPOT.x + 0.5, c.by + HIVE_SPOT.y - 0.4, `+${n} honeycomb${wax ? ` +${wax} wax` : ''}`, MAT.honeycomb.color);
+  g.act('harvest', 'honeycomb', n);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('homestead');
@@ -1551,6 +1570,7 @@ export function collectEggs(g: Game, nowMs = g.wallClock()): number {
   if (n > 0) g.addXp('cultivation', n * COOP_XP);
   const c = croftOf(g);
   if (c) g.float(c.bx + COOP_SPOT.x + 0.5, c.by + COOP_SPOT.y - 0.4, `${n ? `+${n} egg${n === 1 ? '' : 's'}` : ''}${n && nf ? ' ' : ''}${nf ? `+${nf} feather${nf === 1 ? '' : 's'}` : ''}`, MAT.croft_egg.color);
+  if (n > 0) g.act('harvest', 'croft_egg', n);
   g.emit('sfx', 'gather', 'herbalism');
   g.emit('inv');
   g.emit('homestead');

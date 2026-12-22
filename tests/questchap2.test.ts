@@ -142,7 +142,7 @@ describe('Q9 chat lines about quests', () => {
     for (const id of ['q_threefold', 'q_ring_company', 'q_sleepers_count', 'q_masons_debt', 'q_kiln_letters', 'q_borrowed_beat']) expect(QUEST_BY_ID[id].claim.length, id).toBeGreaterThanOrEqual(2);
     for (const id of ['q_threefold', 'q_ring_company', 'q_sleepers_count']) expect(QUEST_BY_ID[id].nudge!.length, id).toBeGreaterThanOrEqual(2);
     // chapter 3 and the notices have both; every rite and the week's riddle is there
-    for (const id of ['q_smoke_first', 'q_twice_lost', 'q_looping_hand', WEEK_ID, ROUND_ID, ...RITES.map((r) => r.id)]) for (const k of ['accept', 'claim'] as const) expect(QUEST_BY_ID[id]?.[k]?.length, `${id}.${k}`).toBeGreaterThanOrEqual(4);
+    for (const id of ['q_smoke_first', 'q_twice_lost', 'q_looping_hand', 'q_door_below', 'q_laid_table', WEEK_ID, ROUND_ID, ...RITES.map((r) => r.id)]) for (const k of ['accept', 'claim'] as const) expect(QUEST_BY_ID[id]?.[k]?.length, `${id}.${k}`).toBeGreaterThanOrEqual(4);
     expect(Object.keys(QUEST_TALK).sort()).toEqual(['accept', 'claim', 'ready', 'step']);
   });
   it('never hand over a riddle\'s answer (no item or place of its facts, no numbers)', () => {

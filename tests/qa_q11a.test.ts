@@ -99,12 +99,12 @@ describe('old and damaged saves', () => {
     }
   });
 
-  it('a save with every quest of chapters 1 and 2 claimed is offered exactly the two and slice B\'s riddle (and its notices), once each', () => {
+  it('a save with every quest of chapters 1 and 2 claimed is offered exactly the two, slice B\'s riddle and slice C\'s two errands (and its notices), once each', () => {
     const g = hero(60);
     g.p.quests = { v: 1, a: {}, d: [...CH12], j: [], titles: [], seen: [], rc: {}, pity: 2, w: 1 };
     const b = reload(g);
     const notices = postedNotices(b).map((d) => d.id);
-    expect(offer(b).map((d) => d.id).filter((id) => !notices.includes(id))).toEqual([Q1, Q2, 'q_looping_hand']);
+    expect(offer(b).map((d) => d.id).filter((id) => !notices.includes(id))).toEqual([Q1, Q2, 'q_looping_hand', 'q_door_below', 'q_laid_table']);
     expect(b.p.quests!.pity).toBe(2);
   });
 

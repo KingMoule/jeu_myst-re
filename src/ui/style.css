@@ -1,6 +1,7 @@
 :root {
   --bg: rgba(18, 14, 11, 0.92);
   --bg2: rgba(32, 25, 19, 0.95);
+  --bg2-solid: rgb(32, 25, 19); /* under what sticks while the rest scrolls: nothing may read through it */
   --border: #6b5332;
   --border-hi: #b8925a;
   --text: #e8dcc4;
@@ -213,7 +214,7 @@ input:focus, textarea:focus { outline: 1px solid var(--border-hi); }
 /* one header for every panel and station window: title, optional .sub line, close button on the right.
    It sticks to the top while the panel scrolls (with a backdrop once scrolled: .scrolled is set by the UI). */
 .panel h2 { position: sticky; top: calc(-1 * var(--panel-pad)); z-index: 2; margin: calc(-1 * var(--panel-pad)) calc(-1 * var(--panel-pad)) var(--sp-1); padding: var(--panel-pad) var(--panel-pad) var(--sp-3); font-size: var(--fs-xl); line-height: 1.25; display: flex; align-items: center; gap: var(--sp-4); white-space: nowrap; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-.panel.scrolled h2 { background: var(--bg2); box-shadow: 0 1px 0 var(--border), 0 4px 10px rgba(0,0,0,0.45); }
+.panel.scrolled h2 { background: var(--bg2-solid); box-shadow: 0 1px 0 var(--border), 0 4px 10px rgba(0,0,0,0.45); }
 .panel h2 .sub, .modal h2 .sub { font-size: var(--fs-sm); color: var(--dim); white-space: normal; flex: 0 1 auto; min-width: 0; }
 .panel h2 .x { margin-left: auto; flex: none; }
 /* close buttons: one square style */
@@ -274,7 +275,7 @@ button.skill[data-pin]:hover { background: #e8c26a12; }
 .lore-unk { filter: brightness(0) invert(0.4); opacity: 0.7; }
 #realm { left: 50%; top: 60px; transform: translateX(-50%); width: 640px; max-height: calc(78 * var(--vh)); overflow-y: auto; }
 table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
-th { text-align: left; color: var(--gold); font-weight: normal; border-bottom: 1px solid var(--border); padding: 3px var(--sp-2); position: sticky; top: 0; background: var(--bg2); }
+th { text-align: left; color: var(--gold); font-weight: normal; border-bottom: 1px solid var(--border); padding: 3px var(--sp-2); position: sticky; top: 0; background: var(--bg2-solid); }
 td { padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid rgba(107,83,50,0.25); }
 tr.me td { color: var(--gold); }
 #realm th { top: calc(var(--hit) + var(--sp-3)); } /* below the sticky panel header */
@@ -509,14 +510,14 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #ui { --notice-space: max(calc(12 * var(--vh)), calc(58px + env(safe-area-inset-top))); }
   #inv.open ~ #station.open { left: 0; top: var(--notice-space); bottom: auto; max-height: calc(54 * var(--vh) - var(--notice-space) / 2); border-radius: 10px; z-index: 21; }
   #ui:has(#station.open) #inv.open { max-height: calc(46 * var(--vh) - var(--notice-space) / 2); }
-  .panel h2 { position: sticky; top: -10px; z-index: 2; background: var(--bg2); margin: -10px -12px var(--sp-4); padding: var(--sp-4) 12px; border-radius: 10px 10px 0 0; }
+  .panel h2 { position: sticky; top: -10px; z-index: 2; background: var(--bg2-solid); margin: -10px -12px var(--sp-4); padding: var(--sp-4) 12px; border-radius: 10px 10px 0 0; }
   .grid { grid-template-columns: repeat(8, minmax(0, 52px)); justify-content: center; }
   .grid .cell { width: auto; height: auto; aspect-ratio: 1; }
   .mk { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .mk .detail .row { flex-wrap: wrap; row-gap: var(--sp-2); }
   .tabs2 { flex-wrap: wrap; }
   /* the vault's actions stay in reach under a grid taller than the half-height sheet */
-  .vault-acts { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; row-gap: var(--sp-2); margin: var(--sp-4) -12px 0; padding: var(--sp-3) 12px var(--sp-1); background: var(--bg2); box-shadow: 0 -4px 10px rgba(0,0,0,0.45); }
+  .vault-acts { position: sticky; bottom: 0; z-index: 1; flex-wrap: wrap; row-gap: var(--sp-2); margin: var(--sp-4) -12px 0; padding: var(--sp-3) 12px var(--sp-1); background: var(--bg2-solid); box-shadow: 0 -4px 10px rgba(0,0,0,0.45); }
   .mk .list { max-height: calc(34 * var(--vh)); }
   .book { grid-template-columns: 1fr; }
   .modal { padding: var(--sp-6); }
