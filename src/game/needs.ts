@@ -310,6 +310,23 @@ function postLine(g: Game, n: Need): string {
   }
 }
 
+/**
+ * The realm's: a notice its poster can no longer pay comes down (nobody brings goods to an empty purse). Judged live and
+ * at the realm's start (`dropBroke`), not over the coarse hours, where a purse empties and fills from step to step.
+ */
+const broke = (g: Game, a: AgentState, n: Need): boolean => g.chunked && !(a.gold >= playerPay(n, g.now));
+
+/** Every notice nobody could be paid for, down (the realm's start: the hours before it have emptied some purses). */
+export function dropBroke(g: Game) {
+  const N = ensureNeeds(g.s);
+  for (let i = N.open.length - 1; i >= 0; i--) {
+    const a = g.sim.byId(N.open[i].by);
+    if (!a || !broke(g, a, N.open[i])) continue;
+    N.open.splice(i, 1);
+    N.gone++;
+  }
+}
+
 /** Has the poster covered it some other way? */
 function settled(a: AgentState, n: Need): boolean {
   if (n.kind === 'gear') {
@@ -500,8 +517,8 @@ export function needsTick(g: Game, dt: number, announce: boolean, r: RNG = needs
     const n = N.open[i];
     const a = g.sim.byId(n.by);
     // (a quest role's stays while its player is in the game; an absent player's runs out like any other)
-    if (n.q && a && (now < n.expiresAt || actorOf(g, n.to ?? SOLO_REF))) continue;
-    if (!a || now >= n.expiresAt || settled(a, n)) {
+    if (n.q && a && !(announce && broke(g, a, n)) && (now < n.expiresAt || actorOf(g, n.to ?? SOLO_REF))) continue;
+    if (!a || now >= n.expiresAt || settled(a, n) || (announce && broke(g, a, n))) {
       N.open.splice(i, 1);
       if (a && now >= n.expiresAt) N.expired++;
       else N.gone++;

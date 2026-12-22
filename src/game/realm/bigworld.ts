@@ -26,6 +26,8 @@ const ROAD_STRIDE = 12;
 /** A trip past L0's reach between two places this near a road keeps to the road, unless it is this much longer. */
 const ROAD_BESIDE = 8;
 const ROAD_BEND = 1.6;
+/** A walk of fewer steps than this goes straight where the player points, camp or no camp. */
+export const FAR_WALK = 40;
 /** Open route nodes tried to join the roads at each end of a long trip. */
 const ROAD_JOIN = 4;
 
@@ -294,15 +296,21 @@ export class BigWorld implements WorldLike {
 
   /**
    * Plan a path without refining it (null when none is found): refine it with `next()` as the walker goes. It gives the
-   * camps on the way a wide berth (`roundCamps`): a far click is a journey, not an attack.
+   * camps on the way a wide berth (`roundCamps`): a far click is a journey, not an attack. Never at any price: the road
+   * and the ways round camps together add no more than ROAD_BEND allows over the distance; past that it goes through.
    */
   planPath(sx: number, sy: number, tx: number, ty: number, maxIter = 8000): PathPlan | null {
     const plan = this.planWay(sx, sy, tx, ty, maxIter);
-    if (!plan || plan.done) return plan;
+    if (!plan || plan.done || (!plan.level && plan.cost < FAR_WALK)) return plan;
+    const reach = octile(Math.floor(sx), Math.floor(sy), Math.floor(tx), Math.floor(ty));
+    // (the steps the ways round may still add: a road that bends has used some of them)
+    const room = (ROAD_BEND - 1) * reach;
+    const bent = plan.level === 2 && plan.cost > reach && plan.cost <= ROAD_BEND * reach ? plan.cost - reach : 0;
+    const spend = { left: room - bent };
     let at: [number, number] = [Math.floor(sx), Math.floor(sy)];
     const spare = (c: { x: number; y: number }) => !inBerth(c, sx, sy) && !inBerth(c, tx, ty);
     return plan.map((p) => {
-      const out = this.roundCamps(at, p, spare);
+      const out = this.roundCamps(at, p, spare, spend);
       if (p.length) at = p[p.length - 1];
       return out;
     });
@@ -310,9 +318,10 @@ export class BigWorld implements WorldLike {
 
   /**
    * `p` (from the tile `at`) led round every camp it would pass within CAMP_BERTH of and that `spare` names (never the
-   * one the walker sets out from or goes to). Where no way round is found close by, it goes through as before.
+   * one the walker sets out from or goes to). Where no way round is found close by, or it costs more steps than
+   * `spend.left` (each is taken off it), it goes through as before.
    */
-  private roundCamps(at: [number, number], p: Path, spare: (c: { x: number; y: number }) => boolean): Path {
+  private roundCamps(at: [number, number], p: Path, spare: (c: { x: number; y: number }) => boolean, spend: { left: number }): Path {
     if (!p.length) return p;
     let [x0, y0] = at;
     let [x1, y1] = at;
@@ -337,8 +346,11 @@ export class BigWorld implements WorldLike {
       while (j < p.length && held(p[j][0], p[j][1])) j++;
       const [fx, fy] = i ? p[i - 1] : at;
       const round = j < p.length ? tileAStar(free, fx, fy, p[j][0], p[j][1], this.rectAround(fx, fy, p[j][0], p[j][1], BERTH_MARGIN), BERTH_ITER) : null;
-      if (round) out.push(...round);
-      else for (let k = i; k <= j && k < p.length; k++) out.push(p[k]);
+      const more = round ? round.length - (j - i + 1) : 0;
+      if (round && more <= spend.left) {
+        out.push(...round);
+        spend.left -= Math.max(0, more);
+      } else for (let k = i; k <= j && k < p.length; k++) out.push(p[k]);
       i = j;
     }
     return out;
@@ -412,10 +424,15 @@ export class BigWorld implements WorldLike {
   private byRoad(sx: number, sy: number, tx: number, ty: number): PathPlan | null {
     const r = this.roads.along(sx, sy, tx, ty, ROAD_BESIDE, ROAD_BEND * octile(sx, sy, tx, ty));
     if (!r) return null;
+    // (its length with the steps to it and from it)
+    const pts: (readonly [number, number])[] = [[sx, sy], ...r.points, [tx, ty]];
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += octile(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+    if (len > ROAD_BEND * octile(sx, sy, tx, ty)) return null;
     this.counters.l2++;
     const pieces: (() => Path | null)[] = [];
-    this.follow([[sx, sy], ...r.points, [tx, ty]], sx, sy, pieces);
-    return new PathPlan(2, pieces, r.len);
+    this.follow(pts, sx, sy, pieces);
+    return new PathPlan(2, pieces, len);
   }
 
   /**

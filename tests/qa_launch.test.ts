@@ -14,7 +14,7 @@ import { CLOSED_TALK } from '../src/data/realmclosed';
 import type { Game } from '../src/game/game';
 import { currentGoal } from '../src/game/goalmarker';
 import { addMat, countMat } from '../src/game/inventory';
-import { ensureNeeds, playerPay } from '../src/game/needs';
+import { ensureNeeds } from '../src/game/needs';
 import { markerSpots } from '../src/game/places';
 import { offer } from '../src/game/quests';
 import { mailboxOf } from '../src/game/mail';
@@ -328,8 +328,7 @@ describe('value on the realm with its adventurers', () => {
     expect(purse(WICK)).toBeGreaterThan(before[0]);
     expect(purse(BRYN)).toBe(before[1]);
     // an adventurer's Need: their coin goes to the one who fills it, their goods come
-    // (one whose poster still has the coin: a Need nobody can pay is withdrawn when it is filled, needs.ts payOut)
-    const n = ensureNeeds(h.game.s).open.find((x) => x.kind !== 'gear' && !x.q && x.mat && h.game.sim.byId(x.by)!.gold >= playerPay(x, h.game.now));
+    const n = ensureNeeds(h.game.s).open.find((x) => x.kind !== 'gear' && !x.q && x.mat);
     expect(n, 'a Need on the board').toBeTruthy();
     if (n) {
       for (const pid of [WICK, BRYN]) as(h, pid, (g) => addMat(g.p.inv, n.mat!, n.qty!));

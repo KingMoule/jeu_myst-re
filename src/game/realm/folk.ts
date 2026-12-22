@@ -8,6 +8,7 @@ import type { GatherNodeDef } from '../../data/items';
 import { levelForXp, type SkillId } from '../../data/skills';
 import { charOf } from '../actor';
 import type { Game, Monster } from '../game';
+import { dropBroke } from '../needs';
 import { seasonSkill } from '../seasons';
 import { GATHER_SKILLS, MASON_SKILLS, isMason, type Runtime } from '../sim';
 import type { AgentState } from '../state';
@@ -130,6 +131,7 @@ export class Folk implements FolkLink {
    * out on an errand, most of them there, so the first player does not meet the whole realm setting off from one square.
    */
   settle() {
+    dropBroke(this.g);
     for (const d of this.open()) this.holding(d);
     for (const a of this.g.sim.online())
       try {

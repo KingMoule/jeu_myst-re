@@ -9,6 +9,7 @@ import { xpForLevel } from '../src/data/skills';
 import { BigWorld, CAMP_BERTH, realm2Realm } from '../src/game/realm/bigworld';
 import { realm2Plan } from '../src/game/realm/plan';
 import { T } from '../src/game/world';
+import { ensureNeeds, playerPay } from '../src/game/needs';
 import { justArrived } from '../src/game/goalmarker';
 import { WICK, as, open, put, viewer } from './s36-kit';
 
@@ -68,6 +69,34 @@ describe('far clicks on the roads', () => {
     }
   });
 
+  it('a short walk goes straight where the player points, and no far one is led round for more than it is worth', () => {
+    const plain = (a: readonly number[], b: readonly number[]) => w.findPathLocal(a[0], a[1], b[0], b[1], 60000, 60);
+    let short = 0;
+    let far = 0;
+    let most = 0;
+    for (const c of w.campsIn(300, 700, 1100, 1500))
+      for (const d of [10, 16, 30, 45, 70])
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) {
+          const a = [c.x - dx * d, c.y - dy * d + 3 * dx];
+          const b = [c.x + dx * d, c.y + dy * d + 3 * dx];
+          if (!w.walkable(a[0], a[1]) || !w.walkable(b[0], b[1])) continue;
+          const p = w.findPath(a[0], a[1], b[0], b[1]);
+          const q = plain(a, b);
+          if (!p || !q) continue;
+          if (q.length < 40) {
+            short++;
+            expect(p.length, `${a} to ${b}`).toBe(q.length);
+          } else {
+            far++;
+            most = Math.max(most, p.length / q.length);
+          }
+        }
+    console.log(`L3: ${short} short walks as they are, ${far} far ones at most ${most.toFixed(2)}x`);
+    expect(short).toBeGreaterThan(50);
+    expect(far).toBeGreaterThan(50);
+    expect(most).toBeLessThan(1.7);
+  }, 60_000);
+
   it('walked for real at combat 10, starter gear and ten minnows: they arrive', async () => {
     const o = await open(join(root, 'a'), { folk: 0 });
     const h = o.host;
@@ -112,5 +141,21 @@ describe('a first arrival', () => {
     await b.host.join(WICK);
     expect(as(b.host, WICK, (g) => justArrived(g.p))).toBe(false);
     await b.close();
+  }, 60_000);
+});
+
+describe('the realm\'s Needs', () => {
+  it('every notice has a poster who can pay it, from the start on; one who goes broke has it taken down', async () => {
+    const o = await open(join(root, 'n'), { folk: 160 });
+    const g = o.host.game;
+    const N = ensureNeeds(g.s);
+    const poor = () => N.open.filter((n) => !(g.sim.byId(n.by)!.gold >= playerPay(n, g.now)));
+    expect(N.open.length).toBeGreaterThan(1);
+    expect(poor()).toEqual([]);
+    const n = N.open.find((x) => !x.q)!;
+    g.sim.byId(n.by)!.gold = 0;
+    for (let i = 0; i < 6 * 20; i++) o.host.tick(); // (the board is looked over every 5 s)
+    expect(N.open.some((x) => x.id === n.id)).toBe(false);
+    await o.close();
   }, 60_000);
 });
