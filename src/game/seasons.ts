@@ -114,7 +114,12 @@ export function ensureSeason(s: GameState): SeasonSave {
   // a walk over every giver for each adventurer at the post during a festival)
   if (v.fest && !checkedTallies.has(v.fest.by)) {
     for (const k in v.fest.by) if (typeof v.fest.by[k] !== 'number' || !Number.isFinite(v.fest.by[k])) delete v.fest.by[k];
-    for (const k of ['warmBy', 'names'] as const) if (v.fest[k] !== undefined && (typeof v.fest[k] !== 'object' || !v.fest[k])) delete v.fest[k];
+    for (const k of ['warmBy', 'names'] as const) {
+      const o: Record<string, unknown> | undefined = v.fest[k];
+      if (o === undefined) continue;
+      if (!o || typeof o !== 'object' || Array.isArray(o)) delete v.fest[k];
+      else for (const ref in o) if (k === 'names' ? typeof o[ref] !== 'string' || !o[ref] : !(Number.isFinite(o[ref]) && (o[ref] as number) >= 0)) delete o[ref];
+    }
     checkedTallies.add(v.fest.by);
   }
   if (v.fest && v.fest.warm !== undefined && !(Number.isFinite(v.fest.warm) && v.fest.warm >= 0)) delete v.fest.warm;
