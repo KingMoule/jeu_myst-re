@@ -36,6 +36,10 @@ export const RELIC_PITY = 0.035;
 export const RELIC_MAX = 0.5;
 /** How close (tiles) the player must stand to a ruin's centre to search it. */
 export const RUIN_REACH = 2.3;
+/** Q11b: the id of a `use` or a `search` of old-realm ruins (Game.act), whichever ruins they are. */
+export const RUIN_ACT = 'ruin';
+/** Q11b: after this many dry searches, a player whose quest step asks for a lintel-shard they do not carry finds one. */
+export const SHARD_SURE = 3;
 /** Wall-clock days (DAY_CYCLE_MS each) in one cycle of the moon; the moon is full on day FULL_AGE of the cycle. */
 export const MOON_CYCLE = 6;
 export const FULL_AGE = 3;

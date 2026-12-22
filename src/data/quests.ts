@@ -12,7 +12,7 @@ import type { DayPart } from '../render/daylight';
 export type ActKind =
   | 'kill' | 'camp' | 'boss' | 'gather' | 'craft' | 'cook' | 'brew' | 'eat' | 'quaff' | 'use' | 'search' | 'lay'
   | 'delve' | 'buy' | 'sell' | 'contract' | 'caravan' | 'give' | 'plant' | 'harvest' | 'enchant' | 'carve' | 'party'
-  | 'raid';
+  | 'raid' | 'rift';
 
 /**
  * An act's id and `extra`, by kind (a step's Cond matches the id, and the extra when it names one):
@@ -38,12 +38,17 @@ export type ActKind =
  * - party: 'join' (the player joins or forms a party), 'mate' (an adventurer joins the player's party; extra their id),
  *   'roadcamp' (resting at a lit road camp's fire with a partymate by it).
  * - raid: a warren defended, for each player with a fair share of the raiders (raids.ts); no id, no extra.
+ * - rift: a Rift guardian brought down, for each player with a share of it (sim.ts onRiftBossKilled); no id, no extra.
+ *   `use` 'ruin': a click within reach of any old-realm ruins, searched today or not (ruins.ts RUIN_ACT).
  */
 export const campActId = (zone: number) => `camp_${zone}`;
 
-/** A step's goal: an act counter (`extra`: see ActKind's notes), a state check, or any of several (many paths). */
+/**
+ * A step's goal: an act counter (`extra`: see ActKind's notes; `from`: a `delve` counts only at that depth or deeper), a
+ * state check, or any of several (many paths).
+ */
 export type Cond =
-  | { act: ActKind; id?: string; n: number; extra?: string }
+  | { act: ActKind; id?: string; n: number; extra?: string; from?: number }
   | { have: string; n: number }
   | { level: [SkillId, number] }
   | { depth: number }
@@ -54,13 +59,15 @@ export type Cond =
 export type SysIcon =
   | 'trapping' | 'field' | 'hearth' | 'contracts' | 'camp' | 'party' | 'logging' | 'workbench' | 'adventurers'
   | 'market' | 'place' | 'crag' | 'yard' | 'hones' | 'elites' | 'works' | 'alembic' | 'caravans' | 'worldboss'
-  | 'dungeon' | 'enchanting' | 'fishing' | 'mining' | 'forge' | 'combat' | 'talismans' | 'tannery';
+  | 'dungeon' | 'enchanting' | 'fishing' | 'mining' | 'forge' | 'combat' | 'talismans' | 'tannery'
+  | 'ruins' | 'rift' | 'factor';
 
 export const SYS_ICON: Record<SysIcon, string> = {
   trapping: '🐾', field: '🌱', hearth: '🍲', contracts: '📜', camp: '⛺', party: '🤝', logging: '🪓', workbench: '🔧',
   adventurers: '🧑', market: '⚖', place: '🗺', crag: '⛰', yard: '🧱', hones: '🗡', elites: '💀', works: '🏛',
   alembic: '⚗', caravans: '🛒', worldboss: '🐉', dungeon: '🕳', enchanting: '✨', fishing: '🎣', mining: '⛏',
   forge: '🔨', combat: '⚔', talismans: '🦴', tannery: '🧵',
+  ruins: '🏺', rift: '🌀', factor: '💰',
 };
 
 /** Who gives the quest (where it starts: Q2 shows "Found at ..."). */
@@ -186,6 +193,10 @@ export interface ChestSpec {
   odds?: number;
   /** The chase item by the worn weapon's base ('bow', 'staff'...): the family's own unique; `chase` is the default. */
   chaseBy?: Record<string, string>;
+  /** Q11b: may hold a unique the player is owed (questrewards.ts `owedUniques`) instead; with nothing owed, a plain full chest. */
+  owed?: true;
+  /** Q11b: rolls at the player's own level instead of the band's (questrewards.ts `chestIlvl`). */
+  follow?: true;
 }
 
 export interface Reward {
