@@ -471,7 +471,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] S3.8 (engine + gameplay): the transfer journal and the Exchange (escrow, 3 s lock, taxed gold); dupe suite.
   - [ ] S3.8 also: the journal covers a crash between the realm's save and the player's (a fill could pay twice or never).
   - [ ] S3.8 also: a last window, folders put together by hand ("Build plan S3.6" §3, 2).
-  - [ ] S3.9 (gameplay): chat between players (scopes, own budget, rates, mute, block, tabs and density).
+  - [x] S3.9a: public lines and whispers between players, rate, local mute, hostile text cleaned. — vNEXT
+  - [ ] S3.9b (gameplay): scopes (nearby, guild), block on the server, tabs and density, lines said while a page was away, adventurers' answers, look-alike player names.
   - [ ] S3.9 also: thanks and answers whispered to one player (queueLine's to) in needs, quests and Sim.whisper.
   - [ ] S3.10 (gameplay): mixed parties of players and adventurers.
   - [ ] S3.10: party roles and crediting per player (`parties.onKill`, mates' rolls, gold cut).

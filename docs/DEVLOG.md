@@ -3433,3 +3433,9 @@
 - Other players are drawn with a mark and the players' name colour (`othersOf`, net/folkview.ts); they are never counted as adventurers.
 - New script: scripts/realmduo.mjs (two players by their invite links).
 - Rehearsal: two players, 340 adventurers, tick p95 1.3 ms, 3-8 kB/s a player.
+- QA of the launch: PASS for a few friends (29 goals by script, trades and contracts paid once, kill -9 with nothing lost). Its findings, fixed here:
+- Players talk (S3.9, first slice): public lines and `/w Name text`, signed by the server; `/mute`, `/unmute` on the page; four lines at once, then one per 2 s. Text is cleaned (control, bidi, invisible), capped at 200, escaped on the page, never logged or stored. Names that read as the system or an adventurer are refused.
+- A notice while the connection is lost; nothing clicked meanwhile looks accepted, and an unsent line stays in the box.
+- The data folder's lock has a sign of life that dies with its process (a named pipe): a reused pid no longer blocks a start; an old unsigned lock from before the boot is dead. In doubt it refuses and says what to do.
+- Realm map: no aggressive haunt within 4 tiles of a road (Sallowmere at combat 15: 0 of 20 walkers arrived, now 20 of 20). Only the realm's map: the solo simhash is unchanged.
+- A click on a door is the door's; goals are counted without the closed ones; a first arrival is greeted as one; the talk filter covers bosses and teaming up.
