@@ -47,8 +47,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
     camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
     questchat lines for notice claims (the riddle card's weekly re-show: done in Q10b). (`questRealm` is validated in `migrate` since v0.200.0.)
-  - [ ] (claimed: local 2026-12-21) Q11 quests phase 3, chapter 3 (spec: docs/design/quests3.md): slice A done in vNEXT; slices B and C next.
-  - [x] Quests Q11a (chapter 3, slice A): "Smoke First" and "The Half-Cut Notch"; adventurers speak of the player's quests (taken, claimed), notices included; a riddle's wrong place answers; the lit lantern names its oil. The shrine's bell (`questBell`) included. — vNEXT
+  - [ ] (claimed: local 2026-12-21) Q11 quests phase 3, chapter 3 (spec: docs/design/quests3.md): slice A done in v0.208.0; slices B and C next.
+  - [x] Quests Q11a (chapter 3, slice A): "Smoke First" and "The Half-Cut Notch"; adventurers speak of the player's quests (taken, claimed), notices included; a riddle's wrong place answers; the lit lantern names its oil. The shrine's bell (`questBell`) included. — v0.208.0
   - [ ] Quests Q11b (slice B): "The Long Round" and "The Looping Hand", owed uniques (docs/design/quests3.md §5).
   - [ ] Quest chat, second step: `QUEST_CLAIM_EXTRA` (a title, keepsake or unique just paid) in place of some claim lines; a small guard against repeats; the `step` and `ready` lines if the channel has room.
   - [ ] Quests: let `q_drowned_asks` and `q_threefold` answer a wrong place too (`guess`), once their `miss.place` lines are rewritten to be read anywhere.

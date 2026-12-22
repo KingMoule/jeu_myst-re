@@ -3361,7 +3361,7 @@
 - Sound 7: the roadmap was stale (three of the four Sound 6 follow-up cues shipped in #379). New: `questSolve` and `questSolveFar` cues (`src/audio/sfx.ts`), `questCue(kind, id)` and a `questRealm` listener (`src/audio/questcues.ts`), `questRealm` forwarded on the server wire (`src/game/realm/wire.ts`), and the week's riddle news with its burst (`src/ui/riddlenews.ts`, wired in `src/main.ts`); spec in docs/design/sound.md.
 - Sound 7 checks: typecheck, build, tests/riddlenews.test.ts (4) and tests/questcues.test.ts; shots in 3D, 2D and phone without page errors. Levels were set by offline peak rendering: nobody has listened yet.
 
-## vNEXT — Quests Q11a: chapter 3, slice A (game-designer, narrative-designer, gameplay-programmer, sound-designer; swarm built)
+## v0.208.0 — Quests Q11a: chapter 3, slice A (game-designer, narrative-designer, gameplay-programmer, sound-designer; swarm built)
 - Spec docs/design/quests3.md (six quests in three slices; critics panel editor/skiller/sim, 15 rulings applied), words docs/design/quests3a-text.md, build plan docs/design/quests3a-build.md (kernel 150 lines, 10 swarm tickets in 4 waves).
 - New: "Smoke First" (`q_smoke_first`, a chain) and "The Half-Cut Notch" (`q_twice_lost`, a riddle); adventurers remark on quests taken and claimed (`src/game/questtalk.ts` reads `src/data/questchat.ts`, 62 new lines, notices included).
 - A riddle's wrong place answers when you carry its goods (opt-in `guess`); the lit lantern names its oil; defending a warren is a quest act (`raid`); the shrine's bell answers one riddle (`questBell`, G3, two strokes, peak 0.054; nobody has listened yet).
