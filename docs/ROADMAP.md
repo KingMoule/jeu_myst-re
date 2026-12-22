@@ -47,14 +47,21 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
     camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
     questchat lines for notice claims (the riddle card's weekly re-show: done in Q10b). (`questRealm` is validated in `migrate` since v0.200.0.)
-  - [ ] (claimed: local 2026-12-21) Q11 quests phase 3, chapter 3 (spec: docs/design/quests3.md): slice A done in v0.208.0; slices B and C next.
+  - [ ] (claimed: local 2026-12-21) Q11 quests phase 3, chapter 3 (spec: docs/design/quests3.md): slices A and B done; slice C next.
   - [x] Quests Q11a (chapter 3, slice A): "Smoke First" and "The Half-Cut Notch"; adventurers speak of the player's quests (taken, claimed), notices included; a riddle's wrong place answers; the lit lantern names its oil. The shrine's bell (`questBell`) included. — v0.208.0
-  - [ ] Quests Q11b (slice B): "The Long Round" and "The Looping Hand", owed uniques (docs/design/quests3.md §5).
+  - [x] v0.209.0 — Quests Q11b (slice B): "The Long Round" and "The Looping Hand", owed uniques (docs/design/quests3.md §5).
   - [ ] Quest chat, second step: `QUEST_CLAIM_EXTRA` (a title, keepsake or unique just paid) in place of some claim lines; a small guard against repeats; the `step` and `ready` lines if the channel has room.
   - [ ] Quests: let `q_drowned_asks` and `q_threefold` answer a wrong place too (`guess`), once their `miss.place` lines are rewritten to be read anywhere.
   - [ ] Server S3: when a raid pays each defender through `withActor`, check that the `raid` act goes with it.
   - [ ] Server: play "Smoke First" and "The Half-Cut Notch" by real clicks once the realm has their places.
-  - [ ] Quests Q11c (slice C): "The Door Below the Door", "A Table Laid for Strangers", croft acts (the latter on the server after S3.5 and S3.6).
+  - [ ] (claimed: local 2026-12-21) Quests Q11c (slice C): "The Door Below the Door", "A Table Laid for Strangers", croft acts (the latter on the server after S3.5 and S3.6).
+  - [ ] The Long Round: a fifth road and a fifth hand (rows with `since`, a week still to come).
+  - [ ] Questbook: the claim toast of the week's riddle reads the new week's reward when an old one is claimed late (the chat line is right).
+  - [ ] Server: post the Long Round once the chunked realm has Scorchwell and its caravans.
+  - [ ] Questbook: should Available leave the notices to their own tab (quests3.md H9)? Ask after players have used the new tab.
+  - [ ] Q11b follow-up (game-designer rules): the round's card gives no price hint for a sigil it asks for; a bid near worth never fills (QA: 1.2x never, 1.5x 22 of 50 weeks, 1.8x always).
+  - [ ] Q11b follow-up: the ruins hover "back in Nh" may put riddle solvers off clicking.
+  - [ ] Q11b follow-up: a unique the player has listed for sale still shows as owed on reward cards.
   - [ ] Q9 (phase 2) chapter 2 (narrative-designer, then world-builder): R3, R4, R5, C5, C2, C3, rites, riddle
     templates, ~60 chat lines, the Stair flagstone prop.
     - [x] Q9 part 1 text and data (narrative-designer) — v0.194.0: the six quests in `data/quests.ts`, the 4 rites and the
@@ -839,6 +846,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] The Warden's seal is still a smooth ellipse among pixel art.
 - [ ] Polish: a far-road caravan that turned back says "goods are in town" at the gate (solo text; re-pin s34c-save on purpose).
 - [ ] Chronicle: the headline "…; an absent wayfarer Toasted" needs a capital or a name.
+- [ ] Polish: the off-screen quest marker's arrow covers part of its label (QA Q11b, not from that branch).
 
 
 

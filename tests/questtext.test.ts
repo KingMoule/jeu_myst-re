@@ -7,7 +7,7 @@ import { newGame } from '../src/game/save';
 import { xpForLevel } from '../src/data/skills';
 import { BASE, MAT } from '../src/data/items';
 import { WORLD_BOSS } from '../src/data/worldbosses';
-import { DELVE_BIOMES } from '../src/game/dungeon';
+import { DELVE_BIOMES, SIGILS } from '../src/game/dungeon';
 import { MONSTER, ZONES } from '../src/data/monsters';
 import { HIDDEN_DEF, PLACE } from '../src/data/places';
 import { OUTPOSTS, OUTPOST_ID } from '../src/data/outpost';
@@ -21,7 +21,7 @@ import { GOAL_ORDER } from '../src/game/goals';
 import { RNG } from '../src/core/rng';
 import { TALISMANS } from '../src/data/talismans';
 import { makeTalisman } from '../src/game/talismanry';
-import { moonTick } from '../src/game/ruins';
+import { RUIN_ACT, moonTick } from '../src/game/ruins';
 import { hiddenSites, searchHidden } from '../src/game/places';
 import { enterDelve, leaveDelve } from '../src/game/dungeon';
 
@@ -29,21 +29,21 @@ const DAY_PARTS: DayPart[] = ['Dawn', 'Day', 'Dusk', 'Night'];
 /** The acts the runner hears today: every kind has its hook (Q1a, Q1b). */
 const LIVE_ACTS = new Set<ActKind>([
   'kill', 'camp', 'boss', 'gather', 'craft', 'cook', 'brew', 'eat', 'quaff', 'use', 'search', 'lay', 'delve', 'buy', 'sell',
-  'contract', 'caravan', 'give', 'plant', 'harvest', 'enchant', 'carve', 'party', 'raid',
+  'contract', 'caravan', 'give', 'plant', 'harvest', 'enchant', 'carve', 'party', 'raid', 'rift',
 ]);
 /** The ids a hook reports, by kind (data/quests.ts ActKind's notes); null: anything the kind's table has. */
 function idKnown(kind: ActKind, id: string): boolean {
   switch (kind) {
     case 'kill': return !!MONSTER[id];
     case 'boss': return !!WORLD_BOSS[id];
-    case 'use': return !!PLACE[id] || stationIds.has(id) || id === 'roadcamp' || id === 'ring';
+    case 'use': return !!PLACE[id] || stationIds.has(id) || id === 'roadcamp' || id === 'ring' || id === RUIN_ACT;
     case 'camp': return /^camp_\d+$/.test(id);
     case 'search': return id === 'ruin' || !!HIDDEN_DEF[id];
     case 'party': return ['join', 'mate', 'roadcamp'].includes(id);
-    case 'delve': return DELVE_BIOMES.some((b) => b.id === id);
+    case 'delve': return DELVE_BIOMES.some((b) => b.id === id) || SIGILS.some((s) => s.biome.id === id);
     case 'enchant': return ['temper', 'reforge', 'inscribe', 'ascend'].includes(id);
     case 'caravan': return ['far', 'stockade', 'scorchwell'].includes(id);
-    case 'raid': return false; // (a raid has no id)
+    case 'raid': case 'rift': return false; // (these have no id)
     default: return !!MAT[id] || !!BASE[id];
   }
 }
@@ -59,15 +59,17 @@ const MAX = { title: 32, step: 100, miss: 130, clue: 280, nudge: 230, journal: 2
 const g0 = new Game(newGame('T', 4242), 4242);
 const stationNames = g0.world.stations.map((s) => s.name);
 const stationIds = new Set<string>(g0.world.stations.map((s) => s.id));
+/** Any old-realm ruins (Q11b): shown by this name on the map, no one place. */
+const RUINS = 'Old-realm ruins';
 const bare = (n: string) => n.replace(/^The /, '').toLowerCase();
 const norm = (s: string) => s.replace(/[\u2018\u2019]/g, "'").toLowerCase();
 
-const placeNames = new Set([...Object.values(PLACE).map((p) => p.name), ...OUTPOSTS.flatMap((o) => [o.name, o.short]), ...stationNames, ...CHAT_PLACES.map((p) => p.name)]);
+const placeNames = new Set([...Object.values(PLACE).map((p) => p.name), ...OUTPOSTS.flatMap((o) => [o.name, o.short]), ...stationNames, ...CHAT_PLACES.map((p) => p.name), RUINS]);
 const itemNames = new Set(Object.values(MAT).map((m) => m.name));
 const seasonNames = new Set(SEASONS.flatMap((s) => [s.name, s.name.replace(/^The /, '')]));
 const placeIdByName = (v: string) => Object.values(PLACE).find((p) => p.name === v)?.id;
 /** A station by its name (the Trophy Lodge); the Hollow Stair is the stair a depth is reached on. */
-const stationIdByName = (v: string) => (v === 'Hollow Stair' ? 'stair' : g0.world.stations.find((s) => s.name === v)?.id);
+const stationIdByName = (v: string) => (v === 'Hollow Stair' ? 'stair' : v === RUINS ? RUIN_ACT : g0.world.stations.find((s) => s.name === v)?.id);
 const matIdByName = (v: string) => Object.values(MAT).find((m) => m.name === v)?.id;
 
 /** Every string a player can read on a quest's card. */
@@ -100,7 +102,7 @@ describe('quest text: every card', () => {
     expect(QUESTS.map((q) => q.id)).toEqual([
       'q_bread_bristles', 'q_red_hour', 'q_drowned_asks', 'q_palisade',
       'q_threefold', 'q_ring_company', 'q_sleepers_count', 'q_masons_debt', 'q_kiln_letters', 'q_borrowed_beat',
-      'q_smoke_first', 'q_twice_lost',
+      'q_smoke_first', 'q_twice_lost', 'q_looping_hand',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);
@@ -182,10 +184,11 @@ describe('quest text: every card', () => {
             if (st.holding.length > 1) expect(st.miss?.some, `${at} miss.some`).toBeTruthy();
           }
           if (st.where?.site && d.kind === 'riddle') expect(st.miss?.place, `${at} miss.place`).toBeTruthy();
-          // Q11: a step that answers a wrong place (`guess`) is a riddle's use of a named place, with goods to tell a guess by
+          // Q11: a step that answers a wrong place (`guess`) is a riddle's use of a named place (or of any old-realm ruins),
+          // with goods to tell a guess by
           if (st.guess) {
             expect(d.kind, `${at} guess`).toBe('riddle');
-            expect('act' in st.goal && st.goal.act === 'use' && !!PLACE[st.goal.id!], `${at} guess: a use at a named place`).toBe(true);
+            expect('act' in st.goal && st.goal.act === 'use' && (!!PLACE[st.goal.id!] || st.goal.id === RUIN_ACT), `${at} guess: a use at a named place`).toBe(true);
             expect(st.holding?.length, `${at} guess: goods`).toBeGreaterThan(0);
           }
         }
@@ -304,8 +307,11 @@ describe('riddle fairness lint', () => {
           if (leaves(st.goal).some((c) => 'depth' in c)) venues.add('stair');
           usedParts.push(...(st.when?.part ?? []));
           usedItems.push(...(st.holding ?? []).map((h) => h.id));
-          // a use step is done at its place; one with no place is done within a ring of standing stones
-          if ('act' in st.goal && st.goal.act === 'use') expect(st.goal.id).toBe(st.where?.site ?? 'ring');
+          // a use step is done at its place; one with no place is done within a ring of standing stones, or at any ruins
+          if ('act' in st.goal && st.goal.act === 'use' && st.goal.id === RUIN_ACT) {
+            asked.add(RUIN_ACT);
+            expect(st.where, 'any ruins: no one place').toBeUndefined();
+          } else if ('act' in st.goal && st.goal.act === 'use') expect(st.goal.id).toBe(st.where?.site ?? 'ring');
         }
         expect(factPlaces.every(Boolean), 'every place fact is a place or a station').toBe(true);
         for (const p of asked) expect(factPlaces, `${p} is asked for but is no fact`).toContain(p);
@@ -386,6 +392,12 @@ describe('riddles are solvable from their facts alone (headless)', () => {
       g.p.y = ring.y + 1.5;
       g.p.equip.amulet = makeTalisman(new RNG(5), TALISMANS[0], d.band[1], 1);
       fire = () => moonTick(g, g.wallClock(), true);
+    } else if ('act' in goal && goal.act === 'use' && goal.id === RUIN_ACT) {
+      // by the first ruins: the act a click on any of them sends (tests/ruinuse.test.ts plays the click)
+      const ruin = g.world.ruins[0];
+      g.p.x = ruin.x + 0.5;
+      g.p.y = ruin.y + 0.5;
+      fire = () => g.act('use', RUIN_ACT);
     } else if ('act' in goal && goal.act === 'use') {
       const site = (g.world.places ?? []).find((p) => p.id === st.where!.site)!;
       expect(site, `${d.id}: the place exists in the realm`).toBeTruthy();

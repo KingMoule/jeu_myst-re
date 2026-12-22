@@ -6,14 +6,18 @@
 //   that slot. A roll that would be the worn piece again (same base, same affixes) is rerolled once.
 // - The chase item: a chest with `chase` may hold that unique instead, at its odds plus the shared pity (+5% for each
 //   chase chest opened without a unique, capped at 30% in all, back to 0 on a unique): `PlayerState.quests.pity`.
+// - A chest with `owed` (Q11b, the Long Round) may hold one of the uniques the player is owed (`owedUniques`), at OWED_ODDS
+//   plus the same pity; with nothing owed it is a plain full chest and leaves the pity alone. `follow`: its item level is
+//   the player's Combat level, never above what their deepest floor of the Hollow Stair gives, never below FOLLOW_FLOOR.
 // - Rolls draw only at claim, from their own stream (a hash of the realm seed, the quest, its accept time and the
 //   claim count), never from the game's rng: claiming changes nothing else's dice, and a reload can't reroll a chest.
 // - Every item a chest pays goes in the ledger at its fair value (`gearIn.quest`), next to the gold (`goldIn.quest`).
 import { RNG } from '../core/rng';
 import { BASE, BASES, DROP_BASES, SLOTS, type Item, type Rarity, type Slot, type WeaponKind } from '../data/items';
 import { LEATHER_PATTERNS } from '../data/leather';
-import { UNIQUE } from '../data/uniques';
-import type { ChestSpec, QuestDef } from '../data/quests';
+import { UNIQUE, type UniqueDef } from '../data/uniques';
+import { QUEST, type ChestSpec, type QuestDef } from '../data/quests';
+import { depthIlvl } from './dungeon';
 import { itemName, itemValue, makeItem, rollRarity, tierForIlvl } from './loot';
 import { isSpecial, itemColor, itemRarityName, makeUnique } from './sets';
 import { virtueValue } from './talismanry';
@@ -28,18 +32,43 @@ export const PITY_STEP = 0.05;
 export const PITY_CAP = 0.3;
 /** Most item levels a chest gives above its band's top (for a player who has outgrown the band). */
 export const CHEST_OVER = 6;
+/** Q11b: an `owed` chest's own odds of paying a unique the player is owed (the shared pity adds to them). */
+export const OWED_ODDS = 0.05;
+/** Q11b: the lowest item level of a `follow` chest. */
+export const FOLLOW_FLOOR = 48;
 
 /** The chest spec of a reward (`true` is a plain full chest). */
 export const chestSpec = (c: true | ChestSpec | undefined): ChestSpec | null => (c === undefined ? null : c === true ? {} : c);
 
-/** The odds that a chase chest holds its unique, with the pity built up so far. */
-export function chaseOdds(spec: ChestSpec | null, pity: number): number {
+/** The odds that a chase chest holds its unique (an `owed` one: one of the `owed` uniques due), with the pity built up so far. */
+export function chaseOdds(spec: ChestSpec | null, pity: number, owed = 0): number {
+  if (spec?.owed) return owed ? Math.min(PITY_CAP, OWED_ODDS + PITY_STEP * pity) : 0;
   if (!spec?.chase || !UNIQUE[spec.chase]) return 0;
   return Math.min(PITY_CAP, (spec.odds ?? 0) + PITY_STEP * pity);
 }
 
 /** The chase item a chest may hold for this player: the worn weapon's family unique when the spec has one (R3), else its default. */
 export const chaseOf = (g: Game, spec: ChestSpec): string | undefined => (g.p.equip.weapon && spec.chaseBy?.[g.p.equip.weapon.base]) || spec.chase;
+
+/** Every unique a chest may hold, for one player or another: its chase item and each weapon family's (`chaseBy`). */
+export const chestUniques = (spec: ChestSpec | null): string[] => (spec?.chase ? [spec.chase, ...Object.values(spec.chaseBy ?? {})].filter((id) => !!UNIQUE[id]) : []);
+
+/** The uniques of the quests the player has claimed, had or not (none yet: the Journal says nothing of what is owed). */
+export const claimedUniques = (g: Game): Set<string> => new Set((g.p.quests?.d ?? []).flatMap((id) => chestUniques(chestSpec(QUEST[id]?.reward.chest))));
+
+/**
+ * Q11b: the uniques owed to the player: those of the quests they have claimed that they do not have now, worn, in the
+ * bags, in the vault or in the mailbox. In the order of the claims. Worked out on read, never saved: call it when a
+ * chest opens or the book is drawn, not from a tick.
+ */
+export function owedUniques(g: Game): UniqueDef[] {
+  const due = claimedUniques(g);
+  if (!due.size) return [];
+  for (const it of Object.values(g.p.equip)) if (it?.uniqueId) due.delete(it.uniqueId);
+  for (const bag of [g.p.inv, g.p.stash]) for (const e of bag) if (e?.kind === 'item' && e.item.uniqueId) due.delete(e.item.uniqueId);
+  for (const it of g.s.market.mailbox.items) if (it.uniqueId) due.delete(it.uniqueId);
+  return [...due].map((id) => UNIQUE[id]);
+}
 
 /** What the realm's stirring adds to the next chase chest (the Journal: "the realm stirs"), 0 when nothing. */
 export const pityBonus = (q: QuestSave | undefined): number => Math.min(PITY_CAP, PITY_STEP * (q?.pity ?? 0));
@@ -55,7 +84,10 @@ function hash(s: string): number {
 export const chestRng = (g: Game, def: QuestDef, acceptedAt: number, claims: number): RNG => new RNG(hash(`${g.s.seed}|${def.id}|${acceptedAt}|${claims}|chest`));
 
 /** The item level of a quest's chest for this player. */
-export const chestIlvl = (g: Game, def: QuestDef): number => Math.max(def.band[1], Math.min(g.level('combat'), def.band[1] + CHEST_OVER));
+export const chestIlvl = (g: Game, def: QuestDef): number =>
+  chestSpec(def.reward.chest)?.follow
+    ? Math.max(FOLLOW_FLOOR, Math.min(g.level('combat'), depthIlvl(g.p.deepest ?? 0)))
+    : Math.max(def.band[1], Math.min(g.level('combat'), def.band[1] + CHEST_OVER));
 
 /** The slot a chest fills: the weakest worn (an empty slot first, then the lowest rarity, then the lowest item level). */
 function pickSlot(r: RNG, g: Game, slots: readonly Slot[]): Slot {
@@ -124,9 +156,10 @@ export function chestFloor(g: Game, spec: ChestSpec, slot: Slot, ilvl: number): 
  */
 export function rollChest(g: Game, r: RNG, def: QuestDef, spec: ChestSpec, q: QuestSave): { item: Item; unique: boolean } {
   const ilvl = chestIlvl(g, def);
-  const chase = spec.chase ? UNIQUE[chaseOf(g, spec)!] ?? UNIQUE[spec.chase] : undefined;
+  const due = spec.owed ? owedUniques(g) : [];
+  const chase = due.length ? r.pick(due) : spec.chase ? UNIQUE[chaseOf(g, spec)!] ?? UNIQUE[spec.chase] : undefined;
   if (chase) {
-    const odds = chaseOdds(spec, q.pity);
+    const odds = chaseOdds(spec, q.pity, due.length);
     if (r.next() < odds) {
       q.pity = 0;
       return { item: makeUnique(r, chase, Math.max(chase.minIlvl, ilvl)), unique: true };
@@ -159,7 +192,7 @@ export function openChest(g: Game, def: QuestDef, acceptedAt: number): Item | nu
   g.p.stats.bestDrop = Math.max(g.p.stats.bestDrop, item.rarity);
   g.giveItem(refOf(g), item);
   const kind = isSpecial(item) ? `a ${itemRarityName(item)} item` : `${itemRarityName(item)} ${BASE[item.base].name}`;
-  g.say('', `Reward chest: ${kind}, [${item.name}]${unique ? '. The realm stirs, and settles.' : ''}`, 'loot', itemColor(item));
+  g.say('', `Reward chest: ${kind}, [${item.name}]${unique ? (spec.owed ? '. The realm pays what it owed you.' : '. The realm stirs, and settles.') : ''}`, 'loot', itemColor(item));
   // (a toast, not a floater: a floater's jitter would draw on the game's dice)
   g.toast(`Reward chest: ${item.name}`, itemColor(item));
   g.emit('sfx', 'loot', item.rarity);

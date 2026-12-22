@@ -5,6 +5,7 @@ import { PLACE } from '../src/data/places';
 import { QUEST, QUESTS, type QuestDef } from '../src/data/quests';
 import { addMat, removeMat } from '../src/game/inventory';
 import { WEEK_ID, weekIndex, weekRiddle } from '../src/game/notices';
+import { RUIN_ACT } from '../src/game/ruins';
 import { accept, claim, questView } from '../src/game/quests';
 import { hear, hero, standAt } from './questkit';
 
@@ -85,7 +86,7 @@ describe('a wrong place answers', () => {
     const g = hero(60);
     const week = weekRiddle(g, weekIndex(g.now))!.def;
     for (const st of [...QUESTS, week].flatMap((q) => q.steps).filter((x) => x.guess)) {
-      expect('act' in st.goal && st.goal.act === 'use' && !!PLACE[st.goal.id!], st.text).toBe(true);
+      expect('act' in st.goal && st.goal.act === 'use' && (!!PLACE[st.goal.id!] || st.goal.id === RUIN_ACT), st.text).toBe(true);
       expect(st.holding?.length, st.text).toBeGreaterThan(0);
       expect(st.miss?.place, st.text).toBeTruthy();
     }

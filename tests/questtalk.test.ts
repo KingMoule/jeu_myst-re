@@ -100,6 +100,23 @@ describe('the chat director: questSaid', () => {
     expect(q.length).toBe(3);
   });
 
+  it('a remark on the claim\'s own pay, this very moment, goes first; somebody else still speaks of the quest, never the one who has just spoken; a moment later the area is quiet as ever', () => {
+    const { h, q } = host();
+    const d = new ChatDirector(h);
+    h.t = 100;
+    const [a, b, c] = [ag('Ann'), ag('Bo'), ag('Cy')];
+    expect(d.aboutPlayer('drop', 10, 10, a, 'plain', null, 'plain', { item: 'x', rarity: 'rare' })).toBe(true);
+    expect(d.questSaid(10, 10, [a], said)).toBe(false);
+    expect(d.questSaid(10, 10, [a, b], said)).toBe(true);
+    expect(q.map((x) => x.from)).toEqual(['Ann', 'Bo']);
+    // elsewhere, or once time has moved, the area's own silence holds
+    const e = new ChatDirector(h);
+    const f = ag('Flo');
+    expect(e.aboutPlayer('drop', 10, 10, f, 'plain', null, 'plain', { item: 'x', rarity: 'rare' })).toBe(true);
+    h.t += 1;
+    expect(e.questSaid(10, 10, [c], said)).toBe(false);
+  });
+
   it('a speaker who talked under PLAYER_QUIET s ago, or whose area just heard a line, is passed over', () => {
     const { h, q } = host();
     const d = new ChatDirector(h);
