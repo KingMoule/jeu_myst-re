@@ -47,7 +47,7 @@ export interface QuestRun {
   t: number;
   /** The adventurer playing the current step's role (Q1b): an agent id, or STAND_IN while the stand-in holds it. */
   who?: string;
-  /** Seconds of play with it running (riddles: the nudges). */
+  /** Seconds of play with it running (riddles, rites and errands with nudges: when they show). */
   p?: number;
   /** Shelved (abandoned): back in Available, its progress kept. */
   x?: 1;
@@ -533,7 +533,7 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
   if (changed) g.emit('quests');
 }
 
-/** Once a second (Game.update): state checks of the running steps, the riddles' play time, the journal. */
+/** Once a second (Game.update): state checks of the running steps, the play time that opens the nudges, the journal. */
 export function tickQuests(g: Game) {
   const q = g.p.quests;
   if (!q) return;
@@ -543,7 +543,8 @@ export function tickQuests(g: Game) {
     const run = q.a[id];
     const def = defOf(g, id);
     if (run.x || !def || run.s >= def.steps.length) continue;
-    if (def.kind !== 'chain') {
+    // (an errand keeps a clock only when it has nudges to show, Q11c: the saved runs of the others stay as they were)
+    if (def.kind !== 'chain' || def.nudges) {
       const before = run.p ?? 0;
       run.p = before + 1;
       if ((before < NUDGE_AT[0] && run.p >= NUDGE_AT[0]) || (before < NUDGE_AT[1] && run.p >= NUDGE_AT[1])) g.emit('quest', 'nudge', id), (changed = true);
@@ -658,7 +659,7 @@ function assignRole(g: Game, qid: string, def: QuestDef, run: QuestRun, st: Step
   if (b?.id && !g.sim.isQuiet) {
     const vars = { goods: qtyName(b.id, b.n), why: st.role!.why, at: HUB_NAMES[NEED_HUB], p: g.p.name };
     a.lastChat = g.now;
-    g.sim.queueLine(a.name, fillLine(pickLine(ROLE_LINES.post, `${qid}|${a.id}`), vars), 2);
+    g.sim.queueLine(a.name, fillLine(pickLine(st.role!.eats ? ROLE_LINES.eatPost : ROLE_LINES.post, `${qid}|${a.id}`), vars), 2);
   }
 }
 
@@ -753,12 +754,30 @@ interface UsedWatch {
 }
 const USED = new WeakMap<Actor, UsedWatch[]>();
 
-/** The role was served (the player filled the holder's Need): thanks, and the holder sets off to use what they got. */
+/** Seconds from a guest's thanks to the word that the plate is empty. */
+const EATEN_AFTER = 7;
+
+/**
+ * The role was served (the player filled the holder's Need): thanks, and the holder sets off to use what they got. One who
+ * eats it (RoleDef.eats, Q11c) does so where they stand: the goods are gone at once, one deed, a word when the plate is empty.
+ */
 function roleServed(g: Game, qid: string, st: StepDef, who: string, b: ActCond) {
   const a = g.sim.byId(who);
   if (!a || !b.id || !st.role) return;
   const vars = { goods: qtyName(b.id, b.n), why: st.role.why, p: g.p.name, o: OUTPOST_SHORT };
-  if (!g.sim.isQuiet) g.sim.queueLine(a.name, fillLine(pickLine(ROLE_LINES.thanks, `${qid}|${who}|t`), vars), 2, 'whisper');
+  const eats = st.role.eats;
+  if (!g.sim.isQuiet) g.sim.queueLine(a.name, fillLine(pickLine(eats ? ROLE_LINES.eatThanks : ROLE_LINES.thanks, `${qid}|${who}|t`), vars), 2, 'whisper');
+  if (eats) {
+    const left = (a.bag[b.id] ?? 0) - b.n;
+    if (left > 0) a.bag[b.id] = left;
+    else delete a.bag[b.id];
+    g.sim.recordDeed(a, `Shared ${vars.goods} with ${g.p.name}.`);
+    if (a.online && !g.sim.isQuiet) {
+      a.lastChat = g.now;
+      g.sim.queueLine(a.name, fillLine(pickLine(ROLE_LINES.eaten, `${qid}|${who}|e`), vars), EATEN_AFTER);
+    }
+    return;
+  }
   g.sim.recordDeed(a, `Was given ${qtyName(b.id, b.n)} by ${g.p.name} for ${st.role.why}.`);
   const list = USED.get(g.actor) ?? [];
   USED.set(g.actor, list);

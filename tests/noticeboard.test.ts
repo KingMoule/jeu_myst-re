@@ -248,12 +248,12 @@ describe('what is owed', () => {
     expect(questbookModel(g).journal.owed).toEqual(due.map((u) => ({ name: u.name, lore: u.lore })));
     const owing = journal(g);
     expect(owing).toContain('<div class="sect title">Owed to you</div>');
-    expect(owing).toContain(`Uniques from quests you have finished, and do not have now. The chest of the Long Round may hold one. The board posts that notice from Combat ${ROUND_COMBAT}.`);
+    expect(owing).toContain('Uniques from quests you have finished, and do not have now. Some reward chests may still hold one: their cards say so.');
     for (const u of due) expect(owing).toContain(row(u));
     due.forEach((u, i) => (g.p.inv[i] = { kind: 'item', item: makeUnique(new RNG(3), u, 50) }));
     const held = journal(g);
     expect(held).toContain('<div class="sect title">Owed to you</div>');
-    expect(held).toContain("Nothing is owed to you. If a quest's chest comes up without its unique, the unique is kept in mind here.");
+    expect(held).toContain('Nothing is owed to you: you have every unique your finished quests can pay. If one leaves your hands, it is owed again.');
     for (const u of due) expect(held).not.toContain(u.lore);
   });
   it('the round\'s card with nothing owed: "a reward chest" alone, and "Nothing is owed to you now, ..."; a done round has neither; the owed block is outside a folded card (bookHtml with folded true has no lore line, but has the road line)', () => {

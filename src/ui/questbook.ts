@@ -85,6 +85,7 @@ const SYS_NAME: Partial<Record<SysIcon, string>> = {
   ruins: 'Old-realm ruins',
   rift: 'Rifts',
   factor: "Factor's Counter",
+  croft: 'Your croft',
 };
 export const sysName = (s: SysIcon) => SYS_NAME[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -136,7 +137,7 @@ export interface QuestCard {
   zones: string[];
   clue?: string;
   nudges: string[];
-  /** Riddles: when the next hint unlocks ("Next hint after 14 more minutes with this riddle running."). */
+  /** Riddles, and errands with hints: when the next one unlocks ("A hint after 14 more minutes with this riddle taken."). */
   nextHint?: string;
   gloss: string[];
   steps: StepCard[];
@@ -154,9 +155,9 @@ export interface QuestCard {
   journal: string;
   /** The current step's goods can go to its stand-in here: the button's words (Quests Q1b). */
   handOver?: string;
-  /** The Long Round: its road and hand, who was last seen on the road, what its chest may pay (`withRound`). */
-  round?: { names: string; now: boolean; last: string | null; owed: OwedLine[] };
-  /** Q11c: what its chest may pay, on a card not yet done whose chest pays what is owed (`withOwed`); [] when nothing is. */
+  /** The Long Round: its road and hand, who was last seen on the road (`withBook`). */
+  round?: { names: string; now: boolean; last: string | null };
+  /** Q11c: what its chest may pay, on a card not yet done whose chest pays what is owed (`withBook`); [] when nothing is. */
   owed?: OwedLine[];
   /** On the Notices tab: the time it has left, and the phone's shorter words. */
   notice?: { line: string; short: string };
@@ -206,22 +207,29 @@ export function questCard(g: Game, v: QuestView): QuestCard {
   const w = waitLine(v);
   if (w && v.status === 'active') c.wait = w;
   if (v.handOver) c.handOver = v.handOver;
-  if (v.kind === 'riddle' && v.status === 'active' && def.nudges && v.nudges.length < def.nudges.length) {
+  if (v.kind !== 'rite' && v.status === 'active' && def.nudges && v.nudges.length < def.nudges.length) {
     const left = Math.max(1, Math.ceil((NUDGE_AT[v.nudges.length] - (run?.p ?? 0)) / 60));
-    c.nextHint = `${v.nudges.length ? 'Another hint' : 'A hint'} after ${left} more minute${left > 1 ? 's' : ''} with this riddle taken.`;
+    c.nextHint = `${v.nudges.length ? 'Another hint' : 'A hint'} after ${left} more minute${left > 1 ? 's' : ''} with this ${v.kind === 'riddle' ? 'riddle' : 'errand'} taken.`;
   }
   return c;
 }
 
-/** The Long Round's own lines on its card (any other card comes back as it is). Not in `questCard`: the HUD never needs them. */
-function withRound(g: Game, c: QuestCard, owed: OwedLine[]): QuestCard {
+/**
+ * What only the book shows on a card: what is owed, when its chest pays that (until the quest is done), and the Long
+ * Round's own lines. Any other card comes back as it is. Not in `questCard`: the HUD never needs them.
+ */
+function withBook(g: Game, c: QuestCard, owed: OwedLine[]): QuestCard {
+  const reward = defOf(g, c.id)!.reward;
+  if (c.status !== 'done' && chestSpec(reward.chest)?.owed) {
+    c.owed = owed;
+    c.reward = rewardBits(reward, g.p.quests?.pity ?? 0, owed.length);
+  }
   if (c.id !== ROUND_ID) return c;
   const run = g.p.quests?.a[c.id];
   const week = weekIndex(g.now);
   const r = longRound(g, run && !run.x ? weekIndex(run.t) : week);
   if (!r) return c;
-  c.round = { names: `${r.road.label}, then ${r.hand.label}`, now: r.week === week, last: lastOnRoad(g, r.road.id), owed };
-  c.reward = rewardBits(r.def.reward, g.p.quests?.pity ?? 0, owed.length);
+  c.round = { names: `${r.road.label}, then ${r.hand.label}`, now: r.week === week, last: lastOnRoad(g, r.road.id) };
   return c;
 }
 
@@ -310,7 +318,7 @@ export const bookBadge = (g: Game): string | null => (bookOpen(g) && (welcomeDue
 export function questbookModel(g: Game) {
   const L = questbookLists(g);
   const owed = owedUniques(g).map((u): OwedLine => ({ name: u.name, lore: u.lore }));
-  const card = (v: QuestView) => withRound(g, questCard(g, v), owed);
+  const card = (v: QuestView) => withBook(g, questCard(g, v), owed);
   const q = g.p.quests;
   const done = L.done.map(card);
   return {
@@ -446,7 +454,7 @@ function stepsHtml(c: QuestCard): string {
   return rows.length ? `<ol class="q-steps">${rows.join('')}</ol>` : '';
 }
 
-/** The uniques owed to the player: each name, its lore line under it (the Journal, and the Long Round's card). */
+/** The uniques owed to the player: each name, its lore line under it (the Journal, and the card of a chest that pays them). */
 const owedHtml = (list: readonly OwedLine[]): string => list.map((u) => `<div class="q-page"><b>${esc(u.name)}</b><div class="q-journal">${esc(u.lore)}</div></div>`).join('');
 
 /** Under a card's head: a notice's time left (Notices tab), the Long Round's road and hand and who was last seen on it. */
@@ -504,7 +512,7 @@ export function cardHtml(c: QuestCard, folded: boolean | null): string {
     : '';
   const steps = c.status === 'available' ? aheadOnly(c) : c.status === 'done' ? '' : stepsHtml(c);
   const reward = c.reward.length ? `<div class="q-reward"><span class="dim">Reward:</span> ${c.reward.map(esc).join(' · ')}</div>` : '';
-  const owed = !c.round || c.status === 'done' ? '' : c.round.owed.length ? `<div class="q-gloss">The chest may hold one of these:</div>${owedHtml(c.round.owed)}` : '<div class="q-gloss">Nothing is owed to you now, so the chest holds a piece of gear rolled for your level.</div>';
+  const owed = !c.owed ? '' : c.owed.length ? `<div class="q-gloss">The chest may hold one of these:</div>${owedHtml(c.owed)}` : '<div class="q-gloss">Nothing is owed to you now, so the chest holds a piece of gear rolled for your level.</div>';
   const journal = c.status === 'done' ? `<div class="q-journal">${esc(c.journal)}</div>` : '';
   const set = c.status === 'active' ? `<button class="small q-aside" data-qa="abandon" data-q="${c.id}" title="Back to Available. Your progress is kept.">Set aside</button>` : '';
   const acts = btns.length || set ? `<div class="q-acts">${btns.join('')}<span class="spacer"></span>${set}</div>` : '';
@@ -553,8 +561,8 @@ function journalHtml(m: QuestbookModel): string {
     parts.push(
       `<div class="sect title">Owed to you</div>${
         J.owed.length
-          ? `<div class="q-sub dim fs-xs">Uniques from quests you have finished, and do not have now. The chest of the Long Round may hold one. The board posts that notice from Combat 46.</div>${owedHtml(J.owed)}`
-          : '<div class="q-sub dim fs-xs">Nothing is owed to you. If a quest\'s chest comes up without its unique, the unique is kept in mind here.</div>'
+          ? `<div class="q-sub dim fs-xs">Uniques from quests you have finished, and do not have now. Some reward chests may still hold one: their cards say so.</div>${owedHtml(J.owed)}`
+          : '<div class="q-sub dim fs-xs">Nothing is owed to you: you have every unique your finished quests can pay. If one leaves your hands, it is owed again.</div>'
       }`,
     );
   if (J.keepsakes.length)
