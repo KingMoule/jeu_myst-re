@@ -63,6 +63,7 @@ import { ELITE_FANG, FANG_CHANCE, HORN_DROP } from '../data/talismans';
 import { grainLabel, leatherOf, makeLeather } from './leatherwork';
 import { Merchants } from './merchants';
 import { RUIN_REF, VIGIL_REF, relicWant, ruinWalkAct, ruinWalkCall } from './ruinwalks';
+import { seenOnRoad } from './roundseen';
 import { GATHER_REF, gatheringAct, gatheringCall, gatheringRecipe, gatheringWants, isGatheringGift, tickGatherings } from './gatherings';
 import { GLUT_GEAR, vendorTake } from './vendorglut';
 import { teleAgentCraft, teleAgentDeath, teleAgentKill, teleAgentXp, teleCaughtUp } from './telemetry';
@@ -1354,6 +1355,8 @@ export class Sim {
   rewardAgentKill(a: AgentState, level: number, xp: number, gold: number, drops: { id: string; chance: number; min: number; max: number }[], mobName: string, boss = false, gearMul = 1) {
     a.kills++;
     teleAgentKill(this.g.s, mobName);
+    // (`boss`: a share of a Rift guardian or a colossus, live or in a catch-up)
+    if (boss) seenOnRoad(this.g, 'giant', a.name);
     if ((a.gear.weapon && wearItem(a.gear.weapon, KILL_WEAR)) || wearRandom(this.r, a.gear, HIT_WEAR * 3)) this.restat(a);
     // ML2: a mending kit from the pack when the gear runs low out here (cheaper than the walk back to the smith)
     if (a.bag.kit_mend_1 || a.bag.kit_mend_2 || a.bag.kit_mend_3) this.agentMendKit(a, KIT_LIVE_BELOW);
@@ -1568,6 +1571,7 @@ export class Sim {
         if (share >= 0.03) {
           this.g.withActor(pa, () => {
             this.g.p.stats.rifts++;
+            this.g.act('rift');
             this.g.rewardPlayerKill(m, Math.min(1.5, share * 2));
             this.g.checkGoals();
           });

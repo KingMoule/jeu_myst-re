@@ -23,6 +23,7 @@ import { countMat, removeMat } from './inventory';
 import { affinity, FRIEND, RIVAL } from './bonds';
 import { RECIPES, type Recipe } from '../data/recipes';
 import { levelForXp } from '../data/skills';
+import { ROAD_DEPTH, SIGIL_ROAD, seenOnRoad } from './roundseen';
 // TODO(R1.4): Hollow Stair floors are small solo Worlds (instanced, map2.md §4.3); the entrance moves with the capital stamp
 import { MAP_H, MAP_W, TOWN_R, TOWN_X, TOWN_Y, World } from './world';
 import { DELVE_HIDDEN } from '../data/places';
@@ -1029,6 +1030,8 @@ export function agentDelve(g: Game, a: AgentState, r: RNG, companions: AgentStat
   if (out.gold > 0) g.ledger('in', 'delve', out.gold);
   if (item && itemFor) g.sim.receiveItem(itemFor, item);
   const record = res.depth > prevs[0];
+  const road = sd && !res.died && res.depth >= ROAD_DEPTH ? SIGIL_ROAD[sd.id] : undefined;
+  if (road) seenOnRoad(g, road, a.name);
   if (!g.sim.isQuiet) {
     let line: string;
     const reward = (solo: boolean) =>

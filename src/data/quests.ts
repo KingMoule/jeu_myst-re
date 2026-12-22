@@ -256,7 +256,7 @@ export const QUEST_WELCOME = 'The guided goals carry on in the goal bar. Quests 
  *   q_palisade        C1  chain (Mirefen, Sallowmere Stockade)
  * Chapter 2 (Q9): q_threefold R3, q_ring_company R4, q_sleepers_count R5, q_masons_debt C5, q_kiln_letters C2,
  * q_borrowed_beat C3. The rites and the riddle templates are data/questrites.ts.
- * Chapter 3 (Q11): q_smoke_first (chain), q_twice_lost (riddle).
+ * Chapter 3 (Q11): q_smoke_first (chain), q_twice_lost (riddle), q_looping_hand (riddle).
  * The fairness lint is tests/questtext.test.ts: read its rules before you write a clue.
  */
 export const QUESTS: QuestDef[] = [
@@ -807,6 +807,47 @@ export const QUESTS: QuestDef[] = [
     ],
     reward: { gold: 280, chest: { slots: ['feet'], chase: 'u_hearthstride', odds: 0.05 }, title: "Ferryman's Friend" },
     journal: 'Two leaves and a bite, laid on bare boards as the day came up. Out in the fen the old bell rang twice, as it does for the lost, and Hesk\'s last notch is cut clean through.',
+  },
+  {
+    id: 'q_looping_hand',
+    kind: 'riddle',
+    title: 'The Looping Hand',
+    giver: { place: 'gw_cairn' },
+    found: "Found at the Wayfarer's Cairn",
+    zones: [2, 3],
+    band: [28, 40],
+    needs: { goals: ['cairn', 'embers'] },
+    sites: ['gw_cairn'],
+    gloss: ['Reward chest: a chest with one piece of gear, rolled for your level.'],
+    clue: 'Archivist Pell\'s note, under a stone: "The cairn still beats me, but here is one old line in the same looping hand. \'We cut our names over every door. When the doors are down, bring a piece of one, its letters still sharp, to the pillars that will outlive us, as the day closes.\'"',
+    nudges: [
+      'An older realm raised pillars, not the standing stones, and a few still stand, broken, in the fen and in the ash. A piece of a doorway turns up beneath them now and then. The dial on your screen has a name for the hour after Day.',
+      'A Graven Lintel-Shard, to any Old-realm ruins at Dusk. No shard yet? Search a ruin whenever one is fresh. With this riddle taken, the fourth search finds one at the latest.',
+    ],
+    facts: [
+      { kind: 'item', v: 'Graven Lintel-Shard', via: 'a piece of one, its letters still sharp' },
+      { kind: 'place', v: 'Old-realm ruins', via: 'the pillars that will outlive us' },
+      { kind: 'part', v: 'Dusk', via: 'as the day closes' },
+    ],
+    steps: [
+      {
+        text: 'Answer the old line in Pell\'s note.',
+        sys: 'place',
+        goal: { act: 'use', id: 'ruin', n: 1 },
+        when: { part: ['Dusk'] },
+        guess: true,
+        holding: [{ id: 'ruin_relic', qty: 1 }],
+        take: true,
+        miss: {
+          time: 'The letters lie flat in this light, and the pillars keep quiet. The line names its hour: as the day closes.',
+          items: 'The pillars wait. The line asks for a piece of a door, with the names still sharp on it.',
+          place: 'Nothing here answers. The line asks for pillars, the ones that outlived the people who raised them.',
+        },
+        mark: 'zone',
+      },
+    ],
+    reward: { gold: 460, chest: { slots: ['offhand'], chase: 'u_cairnward', odds: 0.05 }, title: 'Reader of Stones' },
+    journal: 'You set a piece of a door down where the doors had stood, as the sky went red. The low light filled its letters one by one. Pell has filed the line, with your name in the margin.',
   },
 ];
 

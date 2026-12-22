@@ -6,6 +6,9 @@
 //   that slot. A roll that would be the worn piece again (same base, same affixes) is rerolled once.
 // - The chase item: a chest with `chase` may hold that unique instead, at its odds plus the shared pity (+5% for each
 //   chase chest opened without a unique, capped at 30% in all, back to 0 on a unique): `PlayerState.quests.pity`.
+// - A chest with `owed` (Q11b, the Long Round) may hold one of the uniques the player is owed (`owedUniques`), at OWED_ODDS
+//   plus the same pity; with nothing owed it is a plain full chest and leaves the pity alone. `follow`: its item level is
+//   the player's Combat level, never above what their deepest floor of the Hollow Stair gives, never below FOLLOW_FLOOR.
 // - Rolls draw only at claim, from their own stream (a hash of the realm seed, the quest, its accept time and the
 //   claim count), never from the game's rng: claiming changes nothing else's dice, and a reload can't reroll a chest.
 // - Every item a chest pays goes in the ledger at its fair value (`gearIn.quest`), next to the gold (`goldIn.quest`).
@@ -14,6 +17,7 @@ import { BASE, BASES, DROP_BASES, SLOTS, type Item, type Rarity, type Slot, type
 import { LEATHER_PATTERNS } from '../data/leather';
 import { UNIQUE, type UniqueDef } from '../data/uniques';
 import { QUEST, type ChestSpec, type QuestDef } from '../data/quests';
+import { depthIlvl } from './dungeon';
 import { itemName, itemValue, makeItem, rollRarity, tierForIlvl } from './loot';
 import { isSpecial, itemColor, itemRarityName, makeUnique } from './sets';
 import { virtueValue } from './talismanry';
@@ -80,7 +84,10 @@ function hash(s: string): number {
 export const chestRng = (g: Game, def: QuestDef, acceptedAt: number, claims: number): RNG => new RNG(hash(`${g.s.seed}|${def.id}|${acceptedAt}|${claims}|chest`));
 
 /** The item level of a quest's chest for this player. */
-export const chestIlvl = (g: Game, def: QuestDef): number => Math.max(def.band[1], Math.min(g.level('combat'), def.band[1] + CHEST_OVER));
+export const chestIlvl = (g: Game, def: QuestDef): number =>
+  chestSpec(def.reward.chest)?.follow
+    ? Math.max(FOLLOW_FLOOR, Math.min(g.level('combat'), depthIlvl(g.p.deepest ?? 0)))
+    : Math.max(def.band[1], Math.min(g.level('combat'), def.band[1] + CHEST_OVER));
 
 /** The slot a chest fills: the weakest worn (an empty slot first, then the lowest rarity, then the lowest item level). */
 function pickSlot(r: RNG, g: Game, slots: readonly Slot[]): Slot {
@@ -149,9 +156,10 @@ export function chestFloor(g: Game, spec: ChestSpec, slot: Slot, ilvl: number): 
  */
 export function rollChest(g: Game, r: RNG, def: QuestDef, spec: ChestSpec, q: QuestSave): { item: Item; unique: boolean } {
   const ilvl = chestIlvl(g, def);
-  const chase = spec.chase ? UNIQUE[chaseOf(g, spec)!] ?? UNIQUE[spec.chase] : undefined;
+  const due = spec.owed ? owedUniques(g) : [];
+  const chase = due.length ? r.pick(due) : spec.chase ? UNIQUE[chaseOf(g, spec)!] ?? UNIQUE[spec.chase] : undefined;
   if (chase) {
-    const odds = chaseOdds(spec, q.pity);
+    const odds = chaseOdds(spec, q.pity, due.length);
     if (r.next() < odds) {
       q.pity = 0;
       return { item: makeUnique(r, chase, Math.max(chase.minIlvl, ilvl)), unique: true };
@@ -184,7 +192,7 @@ export function openChest(g: Game, def: QuestDef, acceptedAt: number): Item | nu
   g.p.stats.bestDrop = Math.max(g.p.stats.bestDrop, item.rarity);
   g.giveItem(refOf(g), item);
   const kind = isSpecial(item) ? `a ${itemRarityName(item)} item` : `${itemRarityName(item)} ${BASE[item.base].name}`;
-  g.say('', `Reward chest: ${kind}, [${item.name}]${unique ? '. The realm stirs, and settles.' : ''}`, 'loot', itemColor(item));
+  g.say('', `Reward chest: ${kind}, [${item.name}]${unique ? (spec.owed ? '. The realm pays what it owed you.' : '. The realm stirs, and settles.') : ''}`, 'loot', itemColor(item));
   // (a toast, not a floater: a floater's jitter would draw on the game's dice)
   g.toast(`Reward chest: ${item.name}`, itemColor(item));
   g.emit('sfx', 'loot', item.rarity);

@@ -152,6 +152,22 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; n
       '{p} remembered somebody the fen forgot. gz, and I mean it',
     ],
   },
+  q_looping_hand: {
+    accept: [
+      'a note from Archivist Pell at the cairn, and {p} is the one who bent down to look',
+      'that looping hand has beaten everyone I know. your turn, {p}',
+      '{p} is moving lips over an old line of Pell\'s. leave them be, it is going well',
+      'Archivist Pell never wastes a word, {p}. I would read that note twice',
+      'I only ever left a stone at that cairn. {p} came away with homework',
+    ],
+    claim: [
+      '{p} answered a line that had been waiting longer than the town has. gz',
+      'Archivist Pell will talk of nothing else for weeks. well done, {p}',
+      'so the looping hand does say something. trust {p} to find out what',
+      '{p} can read old stones, and I can barely read my own shopping list',
+      'one line read, {p}. the cairn is still keeping the rest to itself',
+    ],
+  },
   // ---- Notices (the week's riddle and the season rites, by their notice ids) ----
   rq_week: {
     accept: [
@@ -167,6 +183,22 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; n
       'riddle answered, {p}. the board will have to try harder',
       'gz {p} on the riddle. I would have stood in the wrong place all day',
       '{p} got the riddle\'s gold, fair and square. the next one is mine',
+    ],
+  },
+  rq_round: {
+    accept: [
+      '{p} took the long round. pack a second pair of socks',
+      'the board\'s long round has {p} now. see you when you are back, then',
+      'three jobs on one notice, {p}. the board drives a hard bargain',
+      'I read the long round, sat down again, and then {p} took it',
+      'somebody has to walk the long round, {p}. good of you to be somebody',
+    ],
+    claim: [
+      '{p} finished the long round. somebody give up the good chair',
+      'the long round is done and {p} is still upright. gz',
+      'well walked, {p}. the board will have another round up, it always does',
+      '{p} did the whole long round and never once complained. not near me, anyway',
+      'long round done, {p}? come on then, what was in the chest',
     ],
   },
   rt_sapwake: {

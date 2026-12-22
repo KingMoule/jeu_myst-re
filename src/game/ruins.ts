@@ -3,6 +3,7 @@ import { BOONS } from '../data/items';
 import { RNG } from '../core/rng';
 import { dist, fmtGold } from '../core/util';
 import { DAY_CYCLE_MS, dayPhase, timeOfDay } from '../render/daylight';
+import { countMat } from './inventory';
 import { stepSeeks } from './places';
 import type { Game } from './game';
 import type { GameState } from './state';
@@ -146,21 +147,33 @@ const RUIN_GOODS: Record<number, { id: string; q: [number, number] }[]> = {
   ],
 };
 
-/** Search ruin `i` (the player must be standing by it). */
+/** Q11b: does a running quest ask for a lintel-shard at the ruins (The Looping Hand) while the player carries none? */
+const wantsShard = (g: Game): boolean => stepSeeks(g, 'use', RUIN_ACT) && countMat(g.p.inv, 'ruin_relic') < 1;
+
+/**
+ * Search ruin `i` (the player must be standing by it). The click is a `use` of the ruins first (Q11b), searched today or
+ * not: so whoever came before never bars a riddle's answer, and a shard found by this very search does not answer it.
+ */
 export function searchRuin(g: Game, i: number): 'found' | 'relic' | 'done' | 'far' | 'none' {
   const site = g.world.ruins?.[i];
   if (!site || g.delve) return 'none';
   if (dist(g.p.x, g.p.y, site.x + 0.5, site.y + 0.5) > RUIN_REACH) return 'far';
+  const asked = stepSeeks(g, 'use', RUIN_ACT);
+  g.act('use', RUIN_ACT);
+  const answered = asked && !stepSeeks(g, 'use', RUIN_ACT);
   const save = ensureRuins(mine(g));
   const day = realmDay(g.now);
   const k = ruinKey(site, i);
   if (save.d[k] === day) {
     const h = Math.ceil(untilNextDay(g.now) / 3600);
     const by = save.by?.[k];
-    g.toast(by ? `Already picked over today by ${by}. Come back in ${h}h.` : `You have already searched these ruins today. Come back in ${h}h.`, '#cccccc');
+    // (a click that answered a riddle is not told it came for nothing)
+    if (!answered) g.toast(by ? `Already picked over today by ${by}. Come back in ${h}h.` : `You have already searched these ruins today. Come back in ${h}h.`, '#cccccc');
     return 'done';
   }
   const res = rollRuin(g.s.seed, ruinSeedOf(site, i), day, site.z, save.dry);
+  // the roll is not drawn again: a player whose riddle asks for a shard is only never kept waiting past SHARD_SURE
+  if (save.dry >= SHARD_SURE && wantsShard(g)) res.relic = true;
   save.d[k] = day;
   if (save.by) delete save.by[k];
   save.n++;
@@ -182,7 +195,7 @@ export function searchRuin(g: Game, i: number): 'found' | 'relic' | 'done' | 'fa
     g.emit('sfx', 'pickup');
   }
   g.emit('inv');
-  g.act('search', 'ruin', 1, k);
+  g.act('search', RUIN_ACT, 1, k);
   return res.relic ? 'relic' : 'found';
 }
 

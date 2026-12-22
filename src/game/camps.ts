@@ -11,6 +11,7 @@ import { isMe } from './actor';
 import { applyElite, rollEliteMods } from './elites';
 import { randomDrop } from './loot';
 import { itemColor, makeUnique } from './sets';
+import { ROAD_CAMP_ZONE, seenOnRoad } from './roundseen';
 import { postAftermath } from './aftermath';
 import type { Game, Monster, Ref } from './game';
 import type { AgentState, GameState } from './state';
@@ -340,6 +341,7 @@ function clearCamp(g: Game, i: number, l: CampLive) {
       g.ledger('in', 'camp cache', gold);
       a.bag[k.cache.mat] = (a.bag[k.cache.mat] ?? 0) + qty;
       g.sim.recordDeed(a, `Cleared the ${k.name} in ${zn}.`);
+      if (k.zone === ROAD_CAMP_ZONE) seenOnRoad(g, 'rime', a.name);
       if (a.online) talkers.push(a);
     }
   }

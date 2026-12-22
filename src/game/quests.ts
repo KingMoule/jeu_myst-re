@@ -317,11 +317,12 @@ function stateHolds(g: Game, c: Cond): boolean {
   return false;
 }
 
-type ActCond = { act: ActKind; id?: string; n: number; extra?: string };
+type ActCond = { act: ActKind; id?: string; n: number; extra?: string; from?: number };
 
 /**
  * The act branch of `c` an act matches (null: none). A branch's `extra` must equal the act's ('role': the adventurer
- * holding the step's role, `who`); without one, any extra does, except the vendor for buy and sell (§2: book only).
+ * holding the step's role, `who`); without one, any extra does, except the vendor for buy and sell (§2: book only). With
+ * `from`, the act's extra is a depth, and only that depth or deeper matches (Q11b H15).
  */
 function actBranch(c: Cond, kind: ActKind, id: string | undefined, extra?: string, who?: string): ActCond | null {
   if ('any' in c) {
@@ -332,6 +333,7 @@ function actBranch(c: Cond, kind: ActKind, id: string | undefined, extra?: strin
     return null;
   }
   if (!('act' in c) || c.act !== kind || (c.id !== undefined && c.id !== id)) return null;
+  if (c.from !== undefined && !(Number(extra) >= c.from)) return null;
   if (c.extra === undefined) return extra === 'vendor' && (kind === 'buy' || kind === 'sell') ? null : c;
   if (c.extra === 'role') return who && who !== STAND_IN && extra === who ? c : null;
   return c.extra === extra ? c : null;
@@ -919,7 +921,7 @@ export interface QuestView {
   title: string;
   kind: QuestDef['kind'];
   status: QuestStatus;
-  /** "Level 8-14". */
+  /** "Level 8-14"; with no top (99), "Level 46+", or "Any level" from 1. */
   level: string;
   giver: QuestDef['giver'];
   clue?: string;
@@ -961,7 +963,7 @@ export function questView(g: Game, id: string): QuestView | null {
     title: def.title,
     kind: def.kind,
     status,
-    level: `Level ${def.band[0]}-${def.band[1]}`,
+    level: def.band[1] < 99 ? `Level ${def.band[0]}-${def.band[1]}` : def.band[0] > 1 ? `Level ${def.band[0]}+` : 'Any level',
     giver: def.giver,
     clue: def.clue,
     nudges: def.nudges ? def.nudges.filter((_, i) => (run?.p ?? 0) >= NUDGE_AT[i]) : [],
@@ -980,7 +982,8 @@ export function questView(g: Game, id: string): QuestView | null {
       v.waitPart = part[0];
     }
   }
-  if (status === 'available' && run?.x) v.resumes = run.s;
+  // (a notice set aside in an earlier week or season starts afresh: `accept`)
+  if (status === 'available' && run?.x && !(isNotice(id) && noticeCycle(id, run.t) !== noticeCycle(id, g.now))) v.resumes = run.s;
   if (status === 'active' && !handOverBlock(g, id)) {
     const h = standInGive(g, id)!;
     v.handOver = `Hand ${qtyName(h.c.id!, h.want)} to ${h.name}`;
