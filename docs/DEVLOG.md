@@ -3410,3 +3410,11 @@
 - QA gate: PASS; 30 files, 290 tests; 112 real process kills (10 on the built server): gold, goods, items and the ledger identical every time, at most 1.1 s rolled back with 1 s saves; ticks p50/p95 0.80/1.25 ms against 0.79/1.18 on the base, three players warm 0.52/0.97; floods of ~9,000 intents/s and 7 MB/s: p95 1.2 ms, memory flat. QA fixed two high defects (an unreadable document at the split gave its goods to another character; a damaged document without older versions was replaced by a new one): the boot now stops and writes nothing.
 - After QA: a backup is one moment of the realm even while saves go on (`npm run server:backup`); at most 4 sockets per key.
 - Tests: scripts/realmkill.ts, scripts/realmsoak.ts, tests/qa_s36a.test.ts, tests/server-s36-review.test.ts.
+
+## vNEXT — Quests Q11c: chapter 3, slice C (narrative-designer, gameplay-programmer; swarm built)
+- "The Door Below the Door" (5 steps) and "A Table Laid for Strangers" (6 steps): the croft's harvest, hive, eggs and gate stall count for quests, also while away; errands with hints get the hint clock; a guest with a need eats on the spot; a card whose chest pays what is owed names it; a unique listed for sale is held, not owed.
+- Plan docs/design/quests3c-build.md, words docs/design/quests3c-text.md; 8 swarm tickets in 3 waves, no handback on a rule.
+- Review: ACCEPT, no src defect; 47 single-rule mutations, 37 killed, 8 gaps closed, 2 equivalent; both quests played from accept to claim by clicks and ops (tests/questplay3c.test.ts).
+- QA: PASS (tests/qa_q11c.test.ts, 19): reloads and absences in the middle of every step, set aside ten times, full bags, damaged books, two players, saves written by v0.208.0 and v0.209.0; one payment per claim; no gold loop (factor sell and buy back, 20 laps: -120g). QA's one finding fixed: the Journal's line on owed uniques is now true at every level.
+- Also: a panel's sticky header is opaque (a card's title read through it while scrolling); tests/chatbuy.test.ts holds the clock (the realm's population follows the minute, so its two sessions could differ: seen on GitHub).
+- No save bump; simhash unchanged.
