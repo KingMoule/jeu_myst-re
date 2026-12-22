@@ -121,6 +121,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
+  - [ ] (hand-off 2026-12-22: built on `feat/cuttings2`, not shipped; what is left is on docs/SPRINT.md) ML3 slice 2: adventurers find, raise, brew and trade the Undercroft goods.
   - [x] ML3 Undercroft cuttings (gameplay-programmer + technical-artist): deep Hollow Stair floors drop cuttings that
     grow in a shaded croft bed and feed two new recipes (data/crops, items, recipes, homestead; dungeon, farming). —
     v0.205.0, player-side slice (simhash unchanged). Follow-ups: adventurers who delve find and sell spare cuttings on the
@@ -798,7 +799,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] (critics) The factor lane as a market signal: offline hauls scale with eligible haulers and a lane cap; a
   Notice Board line when the drift passes 0.85 / 1.2; wounded adventurers near Scorchwell detour to the Steaming Well.
 - [ ] Phones: check 3D performance on a real phone (adaptive quality both ways) and pinch zoom.
-- [ ] Phone: keep toasts clear of the pinned quest card (QA Q11a; ui-ux-designer to rule).
+- [x] (v0.212.0) Phone: keep toasts clear of the pinned quest card (QA Q11a; ui-ux-designer to rule).
 - [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).
 - [x] v0.47.0 — Name-tag declutter: priority placement, overlap fade, far labels dim.
 - [x] v0.60.0 — Hover feedback: the monster or gathering node a click would hit (same rule as Game.clickWorld)
@@ -876,8 +877,9 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Big realm: shore foam is missing for about 5 s after arriving (also on main before Look 3).
 - [ ] The Warden's seal is still a smooth ellipse among pixel art.
 - [ ] Polish: a far-road caravan that turned back says "goods are in town" at the gate (solo text; re-pin s34c-save on purpose).
-- [ ] Chronicle: the headline "…; an absent wayfarer Toasted" needs a capital or a name.
-- [ ] Polish: the off-screen quest marker's arrow covers part of its label (QA Q11b, not from that branch).
+- [x] (v0.212.0) Chronicle: the headline "…; an absent wayfarer Toasted" needs a capital or a name.
+- [ ] Phone, landscape: the goal card clips its last line (it scrolls); a shorter card there.
+- [x] (v0.212.0) Polish: the off-screen quest marker's arrow covers part of its label (QA Q11b, not from that branch).
 - [ ] Polish (3D): the Garland Crown's leaf ring is hidden behind the player's name (also on main; QA S3.5a).
 
 
@@ -1170,9 +1172,15 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   town props, tune the faded chat strip's opacity on bright ground, a shot of the open phone menu sheet.
 - [x] (v0.207.4, Sound 7) (critics 2026-12-20, must-have, editor) Q8: a 'solve' sound cue and a toast or flourish when the week's riddle is solved (the player's and an adventurer's).
 - [ ] (critics 2026-12-20, must-have, arpg) Quest chase uniques missed on their one chest go to an "owed" list in `quests.pity`; later chase chests or a bounty's rare roll can pay one.
+- [x] (v0.212.0) The Keeping Pool, a place for the middle levels (docs/design/keeping-pool.md).
+- [ ] Leapers: every leaper slides off a player who stands still, as a place's own foe does (it may move the simhash).
+- [ ] The Keeping Pool, look: at night in 3D the water beside a lantern reads as a brown disc, not a black hole (technical-artist).
+- [ ] The Keeping Pool, next: adventurers use it (moves the simhash, needs a coarse offline version); a `REALM2_PLACES` row; an Ashen Reach pool with its own bundles.
+- [ ] QA 13 follow-up: a rival who leaves the realm during a contest ends it silently (`Ties.onLeave`): give it a line; contest and festival results in the welcome-back report.
+- [ ] QA 13 follow-up (homestead owner): the stall's "sold while you were away" line lives in memory only; a reload before the first tick loses it (the gold is safe).
 - [ ] (critics 2026-12-20, editor) Content lane: solo middle levels (bands t2/t3) until Realm 2.0 has a playable gate; land B stays at its pair.
 - [ ] (critics 2026-12-20, arpg) Reedback Snapper: shut the shell on health lost per cycle (or blows at least 2 s apart), not every third blow; Gristlejaw gets one signature drop before R1.3 places it.
 - [ ] (critics 2026-12-20, arpg) Bounties: pay and rarity weighted by the target's affix; a t4 band for the frost zone. (editor: no more bookkeeping rules; a short tale on the card from the claimer.)
 - [ ] (critics 2026-12-20, sim) Chat 8: an online seller answers a buyer's "bargain" thanks once (own side rng, behind BUY_AGENT_GAP).
-- [ ] (critics 2026-12-20, editor) The pinned skill on the health frame is saved in settings (survives a reload).
+- [x] (v0.212.0) (critics 2026-12-20, editor) The pinned skill on the health frame is saved in settings (survives a reload).
 - [x] v0.205.2 Polish (shots 2026-12-20): fit the phone quest card under the minimap and fade complete labels at the viewport edge.

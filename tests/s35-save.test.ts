@@ -312,11 +312,20 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
+/**
+ * The two wordings the QA hunt after v0.210 changed (tests/qa_q13.test.ts), put back as they were pinned: the season's
+ * "<mat> can be found while <skill>", and no word of a contest called off by an absence. So the pins stay as recorded.
+ */
+const asPinned = (j: string) => j.replace(/(\w+) can also turn up ([A-Z][\w' ]*\w)/g, (_, skill: string, mat: string) => `${mat} can be found while ${skill.toLowerCase()}`);
+const newLine = (l: string) => /\|Your hunting contest with .* was called off while you were away\./.test(l);
+
 describe('S3.5a solo works, contests, loans and festivals keep their bytes', () => {
   it('a scripted session over the works, a rival, a friend and five festivals: the same ledger, the same state, the same lines as before', () => {
     rnd = 12345;
     const log: string[] = [];
     const g = play(log);
+    expect(log.filter(newLine).length).toBe(1); // (the one contest of the session an absence outlasts)
+    log.splice(0, log.length, ...log.filter((l) => !newLine(l)).map(asPinned));
     if (process.env.S35_LOG) writeFileSync(process.env.S35_LOG, log.join('\n'));
     const L = ledgerTotals(g.s);
     const round = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
@@ -329,16 +338,16 @@ describe('S3.5a solo works, contests, loans and festivals keep their bytes', () 
       player: [p.gold, p.inv, p.xp, p.stats, p.goalsDone, p.tonics], mail: g.s.market.mailbox, works: g.s.works, ties: [g.s.rivalry, g.s.favor], season: g.s.season, chronicle: g.s.chronicle,
       agents: g.s.agents.map((x) => [x.gold, x.bag, x.bonds, x.duels, x.duelAt, x.deeds]), log,
     };
-    const got = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, sha1(coarse(v)).slice(0, 12)]));
-    if (process.env.S35_PARTS) console.log(JSON.stringify(got), sha1(JSON.stringify(state)));
+    const got = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, sha1(asPinned(coarse(v))).slice(0, 12)]));
+    if (process.env.S35_PARTS) console.log(JSON.stringify(got), sha1(asPinned(JSON.stringify(state))));
     // every machine: fractions to 9 digits, one hash per part so a failure names it
     expect([{ in: round(g.s.ledger.goldIn), out: round(g.s.ledger.goldOut), gin: L.gin, gout: L.gout, supply: moneySupply(g.s) }, got]).toEqual([LEDGER, PARTS]);
     if (!process.env.S35_LIVE) return;
     // the recording machine (Windows, Node 24): the exact bytes
-    expect(sha1(JSON.stringify(state))).toBe(SCRIPT);
+    expect(sha1(asPinned(JSON.stringify(state)))).toBe(SCRIPT);
     live(g);
     if (process.env.S35_LOG) writeFileSync(`${process.env.S35_LOG}.live`, log.join('\n'));
-    expect([sha1(saveJson(g.s)), sha1(log.join('\n')), sha1(JSON.stringify(g.s.ledger))]).toEqual(LIVE);
+    expect([sha1(asPinned(saveJson(g.s))), sha1(asPinned(log.join('\n'))), sha1(JSON.stringify(g.s.ledger))]).toEqual(LIVE);
   }, 240000);
 });
 

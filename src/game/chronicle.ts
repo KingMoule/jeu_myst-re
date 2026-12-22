@@ -202,6 +202,11 @@ export function fill(tpl: string, vars: Record<string, string | number>): string
 const pct = (x: number) => `${Math.round(Math.abs(x) * 100)}%`;
 const g0 = (v: number) => fmtGold(Math.round(v));
 
+/** A nameless party as headlines write it ("; An Absent Wayfarer Toasted"); every real name is left as it is. */
+export function headName(name: string): string {
+  return /^an? (absent wayfarer|departed stranger)$/.test(name) ? name.replace(/\b[a-z]/g, (c) => c.toUpperCase()) : name;
+}
+
 interface Lead {
   score: number;
   kind: string;
@@ -391,7 +396,8 @@ export function printIssue(g: Game, away: boolean): ChronicleIssue {
   leads.sort((x, y) => y.score - x.score);
   let headline: string | null = null;
   for (const l of leads) {
-    headline = fill(r.pick(HEAD[l.kind]), l.vars);
+    const { Name } = l.vars;
+    headline = fill(r.pick(HEAD[l.kind]), typeof Name === 'string' ? { ...l.vars, Name: headName(Name) } : l.vars);
     if (headline) break;
   }
   headline ??= r.pick(HEAD.quiet);

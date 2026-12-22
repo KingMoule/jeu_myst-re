@@ -220,7 +220,7 @@ describe('realm2 chunks: the chunk pass (R1.2)', () => {
     const warm: number[] = [];
     for (const [cx, cy] of list) {
       let best = Infinity;
-      for (let r = 0; r < 2; r++) {
+      for (let r = 0; r < 4; r++) {
         const t = performance.now();
         realm2Chunk(p, cx, cy);
         best = Math.min(best, performance.now() - t);

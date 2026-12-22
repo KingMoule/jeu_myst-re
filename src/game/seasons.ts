@@ -140,7 +140,7 @@ export function seasonMods(def: SeasonDef): string[] {
   const sk = SKILL_BY_ID[def.skill].name;
   return [
     `${sk}: ${Math.round(def.yieldBonus * 100)}% chance of an extra yield`,
-    `${MAT[def.mat].name} can be found while ${sk.toLowerCase()}`,
+    `${sk} can also turn up ${MAT[def.mat].name}`,
     `${def.familyName} are restless: +${Math.round((SEASON_HP_MUL - 1) * 100)}% health, +${Math.round((SEASON_REWARD_MUL - 1) * 100)}% xp, +${Math.round((SEASON_GOLD_MUL - 1) * 100)}% gold`,
     `In demand: ${def.demand.map((m) => MAT[m].name).join(', ')}`,
   ];

@@ -185,9 +185,11 @@ export { strike };
 import { BRAZIER_LIGHT_H, LAMP_LIGHT_H, bannerSprite, brazierSprite, lampSprite, menhirSprite, pillarSprite, signpostSprite } from './props';
 import { signpostAt, signpostWays } from './signposts';
 import { drawFarMarks, drawGoalPin } from './realmmarks';
+import { labelSpot } from './labelspot';
 import { farMarks, type FarMark } from '../game/farmarks';
 import { BASE_TILE_COLORS, dangerOf, lookTileColor, type RealmTiles } from './realmlooks';
 import { REGIONAL_COLOR } from '../game/regionals';
+import { drawPoolGround, poolRope } from './keepingpool';
 import { LOOKOUT_HALF, LOOKOUT_LIFT, denAsleep, hiddenSprite, liveOmen, lookoutPart, omenGlow, placeBadge, placeHeight, placeSprite } from './places';
 import { HIDDEN_DEF, PLACE, placeDef } from '../data/places';
 import { beaconLit, hiddenBadge, hiddenName, hiddenShows, hiddenSites, lanternLit, markerSpots, placeOmen, placeSeen, placeSpent, usedToday } from '../game/places';
@@ -209,9 +211,9 @@ const LOOKOUT_ROOF_VOX: VoxelOpts = { maxHalf: 9, flat: true };
 const HIDDEN_VOX: VoxelOpts = { maxHalf: 4 };
 /** Quests Q4: a hidden thing's slow glint, 0..1 (about six seconds a swell; `x` keeps two out of step). */
 const hiddenPulse = (t: number, x: number) => 0.5 + 0.5 * Math.sin(t * 1.1 + x);
-const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true }, lantern: { maxHalf: 2 }, hive: { maxHalf: 4 } };
+const PLACE_VOX: Record<string, VoxelOpts> = { skiff: { maxHalf: 5 }, forge: { maxHalf: 5 }, frozen: { maxHalf: 5 }, page: { maxHalf: 2 }, beacon: { maxHalf: 4 }, harp: { maxHalf: 2, flat: true }, lantern: { maxHalf: 2 }, hive: { maxHalf: 4 }, pool: { maxHalf: 2 } };
 /** The size of a place's ground shadow. */
-const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9, hive: 1.2 };
+const PLACE_SHADOW: Record<string, number> = { den: 1.4, lookout: 1.3, shrine: 1.1, skiff: 1.4, forge: 1.3, frozen: 1.2, page: 0.6, beacon: 1.0, harp: 1.3, lantern: 0.9, hive: 1.2, pool: 1.0 };
 /** A landmark's omen motes (3D): per second while its threat is abroad (before the quality scale), and their colours. */
 const OMEN_MOTES = 3;
 const OMEN_MOTE_COLORS = { rift: [new Color('#c878ff'), new Color('#f0d0ff'), new Color('#9a5aff')], boss: [new Color('#ff7846'), new Color('#ffc070'), new Color('#ff4a2a')] };
@@ -1961,6 +1963,8 @@ export class Renderer implements Host3D {
     // Quests Q4: a hidden thing the player's quest step looks for: dark, bubbling mud (and the chest in it once it shows)
     const hid = hiddenSites(g).filter((h) => inView(h.x, h.y));
     if (hid.length) this.onGround((gc, gs) => { for (const h of hid) if (h.id === 'dg_flagstone') this.flagstoneGround(gc, gs, h.x + 0.5, h.y + 0.5); else this.hiddenGround(gc, gs, h.x + 0.5, h.y + 0.3); });
+    // the Keeping Pool: the black water under its frame
+    if (!g.delve) for (const p of g.world.places ?? []) if (placeDef(p)?.kind === 'pool' && inView(p.x, p.y)) this.onGround((gc, gs) => this.poolGround(gc, gs, p));
 
     this.hoverPick();
     // the player's feet part the grass first; adventurers close by take the remaining slots as they are drawn
@@ -2758,6 +2762,7 @@ export class Renderer implements Host3D {
       case 'harp':
       case 'lantern':
       case 'hive':
+      case 'pool':
         return this.drawPlace(kind, x, y);
       case 'stake': {
         // the stockade's palisade (outpost.ts): in 3D a side wall is the same run of trunks turned along it
@@ -2937,6 +2942,13 @@ export class Renderer implements Host3D {
       ctx.stroke();
     }
     ctx.restore();
+  }
+
+  /** The Keeping Pool's water (a ground mark, wide enough to show round the frame's feet). */
+  private poolGround(ctx: CanvasRenderingContext2D, s: number, p: PlaceSite) {
+    const [x, y] = [p.x + 0.5, p.y + 0.75];
+    const [sx, sy] = this.worldToScreen(x, y);
+    drawPoolGround(ctx, sx, sy, s * 0.95, this.decalMode ? this.groundRy(x, y, sy, 0.75) : s * 0.44, poolRope(this.g, p.id), this.t);
   }
 
   /** The Stilt Lantern once lit: a small green-gold light at its crook (a real light in 3D), stronger at night. */
@@ -3431,10 +3443,7 @@ export class Renderer implements Host3D {
         const label = `${gm.label} · ${Math.round(gm.dist)}m`;
         ctx.font = '11px sans-serif';
         const tw = ctx.measureText(label).width;
-        let lx = ex - Math.cos(ang) * 34;
-        let ly = ey - Math.sin(ang) * 26;
-        lx = Math.min(cw - tw / 2 - 6, Math.max(tw / 2 + 6, lx));
-        ly = Math.min(ch - 10, Math.max(14, ly));
+        const [lx, ly] = labelSpot(ex, ey, ang, tw / 2 + 2, 8, 19, cw, ch, this.hudRects());
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineWidth = 3;

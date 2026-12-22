@@ -321,7 +321,7 @@ describe('value on the realm with its adventurers', () => {
     // a contract both can fill
     at(WICK, 'contracts');
     at(BRYN, 'contracts');
-    const c = h.game.s.contracts.open.find((x) => !x.forYou)!;
+    const c = h.game.s.contracts.open.find((x) => !x.forYou && x.expiresAt > h.game.s.time + 60)!; // (one past its time stays on the list until the board is next tidied)
     for (const pid of [WICK, BRYN]) as(h, pid, (g) => addMat(g.p.inv, c.mat, c.qty));
     const before = [purse(WICK), purse(BRYN)];
     expect([h.op(WICK, 'playerHandIn', [c.id]).err, h.op(BRYN, 'playerHandIn', [c.id]).err, h.op(WICK, 'playerHandIn', [c.id]).err]).toEqual([null, 'gone', 'gone']);
@@ -332,6 +332,8 @@ describe('value on the realm with its adventurers', () => {
     expect(n, 'a Need on the board').toBeTruthy();
     if (n) {
       for (const pid of [WICK, BRYN]) as(h, pid, (g) => addMat(g.p.inv, n.mat!, n.qty!));
+      // (who is on, and so whose Need comes first, follows the clock: its poster may be short of the coin)
+      h.game.sim.byId(n.by)!.gold += 10_000;
       const b = purse(BRYN);
       expect([h.op(BRYN, 'playerFill', [n.id]).err, h.op(WICK, 'playerFill', [n.id]).err]).toEqual([null, 'gone']);
       expect(purse(BRYN)).toBeGreaterThan(b);

@@ -136,13 +136,17 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
     const r = sh(cmd, env);
     if (!r.ok) {
       undo();
-      const lines = r.out.split('\n').filter((l) => /FAIL|×|✗|error|Error|Tests |AssertionError/.test(l)).slice(0, 30);
+      // (what failed, not every passed test with "error" or a "×" in its title)
+      const all = r.out.replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => !/^\s*✓/.test(l));
+      const lines = all.filter((l) => /^\s*FAIL |^\s*× |✗|error|Error|Tests /.test(l)).slice(0, 60);
       die(2, `CHECK FAILED: ${name}\n${(lines.length ? lines : r.out.split('\n').slice(-30)).join('\n')}`);
     }
     const sum = r.out.replace(/\x1b\[[0-9;]*m/g, '').split('\n').find((l) => /^\s*Tests\s/.test(l));
     console.log(`ok: ${name}${sum ? ` (${sum.trim()})` : ''}`);
   };
   const workers = { HM_TEST_WORKERS: process.env.HM_TEST_WORKERS || (process.platform === 'win32' ? '2' : '4') };
+  // A cloud container is a shared machine, like GitHub's: timing budgets get the same slack there (CI_SLACK in tests).
+  if (process.env.CLAUDE_CODE_REMOTE) workers.CI = 'true';
   // Before the bump: a changed package.json makes vitest's --changed run every test file.
   if (checks) {
     run('typecheck', 'npm run typecheck');
