@@ -3387,7 +3387,7 @@
 - Solo is unchanged (same simhash, pinned sessions, 19 solo save shapes same bytes); no SAVE_VERSION bump. Two-player realms are not live before S3.6.
 - Not checked: a wagon rolling on the S2 host (chunked realms do not tick caravans yet; its saved record was staged and ticked by hand); shots (no render or ui file changed).
 
-## vNEXT — Quests Q11b: chapter 3, slice B (narrative-designer, gameplay-programmer; swarm built)
+## v0.209.0 — Quests Q11b: chapter 3, slice B (narrative-designer, gameplay-programmer; swarm built)
 - The narrative-designer wrote the words, the gameplay-programmer planned and reviewed, a Haiku data-clerk and Sonnet builders built in three waves, then a QA gate. Plan docs/design/quests3b-build.md, words docs/design/quests3b-text.md.
 - New: The Long Round (a weekly round, 4 roads x 4 hands), The Looping Hand (the second riddle), uniques owed shown on reward cards, a fuller Notices tab.
 - Quest claim lines are no longer silenced by a loot or level remark at the same moment (the remark goes first; another adventurer nearby can still say the quest line).
