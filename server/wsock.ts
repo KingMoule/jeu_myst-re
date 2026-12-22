@@ -71,6 +71,11 @@ export class WsConn {
     this.lastIn = now();
     socket.on('data', (d: Buffer) => this.data(d));
     socket.on('close', () => this.gone(1006));
+    // (the server's sockets stay half open by default: a client that has closed its side is gone)
+    socket.on('end', () => {
+      socket.end();
+      this.gone(1006);
+    });
     socket.on('error', () => this.gone(1006));
     this.pinger = setInterval(() => {
       if (this.now() - this.lastIn > this.limits.idleMs) return this.terminate();
@@ -212,6 +217,8 @@ export class WsConn {
             this.closeSent = true;
           }
           this.socket.end();
+          // (S3.6a: a client that never closes its own side must not keep the server from stopping)
+          setTimeout(() => this.socket.destroy(), 2000).unref?.();
           this.gone(len >= 2 ? payload.readUInt16BE(0) : 1005);
           return;
         case 0x9: // ping

@@ -54,7 +54,7 @@ import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { campRestMul } from './roadcamps';
-import { awayGold, awayItem, awayMat, collectAway, mailboxOf } from './mail';
+import { awayGold, awayItem, awayMat, collectAway, keepsakeFor, mailboxOf, tellFor } from './mail';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
 
 export type Ref = 'player' | string; // 'player' or agent id
@@ -664,7 +664,7 @@ export class Game {
     this.players.set(id, a);
     this.byRef.set(ref, a);
     this.roster.push(a);
-    this.withActor(a, () => (this.recalc(), collectAway(this))); // (S3.4a: and what came for them while away)
+    this.withActor(a, () => (this.recalc(), collectAway(this), this.sim.ties.onJoin())); // (S3.4a: and what came for them while away; S3.5a: a contest it ended)
     return a;
   }
 
@@ -690,6 +690,20 @@ export class Game {
     const s0 = this.strayP;
     this.withActor(k, () => this.recalc());
     this.strayP = s0; // (its own stats, read on purpose)
+    return k;
+  }
+
+  /**
+   * S3.6 (the realm host, once, before anyone joins): the keeper `ch` also acts between the ticks, and the character
+   * this Game was made with is no longer in it: every player comes in through `addActor`, with a ref and a world of their
+   * own, and acts only inside `withActor`. Code that forgets it reads the keeper, never another player.
+   */
+  restKeeper(ch: PlayerState): Actor {
+    const first = this.actor;
+    const k = this.useKeeper(ch);
+    this.actor = k;
+    this.s.player = ch;
+    this.removeActor(first.id);
     return k;
   }
 
@@ -845,6 +859,11 @@ export class Game {
       const a = this.sim.byId(owner);
       if (a) a.gold += gold;
     }
+  }
+  /** S3.5a: a festival keepsake for player `ref`: now; or, not in the game, as they join, with the line `said` (seasons.ts). */
+  giveKeepsake(ref: Ref, said: string) {
+    if (!actorOf(this, ref)) tellFor(this, ref, said);
+    keepsakeFor(this, ref);
   }
   giveMat(owner: Ref, mat: string, qty: number) {
     const pa = actorOf(this, owner); // (R4, as `credit`)

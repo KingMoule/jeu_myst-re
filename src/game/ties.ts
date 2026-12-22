@@ -1,12 +1,12 @@
 import type { RNG } from '../core/rng';
-import { TIE_LINES } from '../data/bonds';
+import { CONTEST_OFF, TIE_LINES } from '../data/bonds';
 import { levelForXp, type SkillId } from '../data/skills';
 import { FRIEND, GRUDGE, adjustBond, affinity } from './bonds';
-import { refOf } from './actor';
+import { mine, refOf, type Actor, type PlayerWorld } from './actor';
 import { Favors } from './favors';
 import type { Game } from './game';
 import type { Sim } from './sim';
-import type { AgentDebt, AgentState, DuelRecord, GameState, PlayerChallenge, RivalrySave } from './state';
+import type { AgentDebt, AgentState, DuelRecord, PlayerChallenge, RivalrySave } from './state';
 
 /**
  * Bonds 2.0 — what relationships make people DO:
@@ -29,8 +29,9 @@ const GATHER: SkillId[] = ['logging', 'mining', 'fishing', 'herbalism'];
 const KIND_NAME = { spar: 'a sparring bout', race: 'a gathering race', hunt: 'a hunting contest' } as const;
 const fin = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
-export function ensureRivalry(s: GameState): RivalrySave {
-  const r = (s.rivalry ??= { next: 0 });
+/** The contests of the player whose world this is (solo: the GameState). */
+export function ensureRivalry(w: Pick<PlayerWorld, 'rivalry'>): RivalrySave {
+  const r = (w.rivalry ??= { next: 0 });
   if (!Number.isFinite(r.next)) r.next = 0;
   return r;
 }
@@ -103,7 +104,7 @@ export class Ties {
     if (this.sim.isQuiet || !from.online) return;
     let t = this.r.pick(lines);
     for (const [k, v] of Object.entries(vars)) t = t.split(`{${k}}`).join(String(v));
-    this.sim.queueLine(from.name, t, this.r.range(delay[0], delay[1]), kind);
+    this.sim.queueLine(from.name, t, this.r.range(delay[0], delay[1]), kind, kind === 'whisper' ? refOf(this.g) : undefined);
   }
 
   private remember(a: AgentState, d: DuelRecord) {
@@ -261,7 +262,10 @@ export class Ties {
       const b = this.rivalToChallenge(a);
       if (b) this.duel(a, b);
     }
-    if (this.r.chance(0.002)) this.offerPlayer(a);
+    if (this.r.chance(0.002)) {
+      const pa = this.challenged(a);
+      if (pa) this.g.withActor(pa, () => this.offerPlayer(a));
+    }
     this.favors.maybeOffer(a);
   }
   /** Offline catch-up step (quiet). */
@@ -277,9 +281,11 @@ export class Ties {
   /** Someone left the realm: loans owed to them are gone, a challenge from them is called off. */
   onLeave(a: AgentState) {
     for (const o of this.g.s.agents) if (o.debt?.to === a.id) delete o.debt;
-    const rv = ensureRivalry(this.g.s);
-    if (rv.cur?.from === a.id) rv.cur = undefined;
-    this.favors.onLeave(a.id);
+    this.g.eachPlayer(() => {
+      const rv = ensureRivalry(mine(this.g));
+      if (rv.cur?.from === a.id) rv.cur = undefined;
+      this.favors.onLeave(a.id);
+    });
   }
 
   /** Who owes this adventurer money. */
@@ -288,14 +294,30 @@ export class Ties {
   }
 
   // ------------------------------------------------------------ the player
-  get challenge(): PlayerChallenge | undefined {
-    return ensureRivalry(this.g.s).cur;
+  /** S3.5a: whom this adventurer would challenge: of the players who can be asked, the one it holds the coldest grudge against. */
+  private challenged(a: AgentState): Actor | undefined {
+    const { roster, now } = this.g;
+    if (roster.length < 2) return roster[0];
+    let best: Actor | undefined;
+    let cold = GRUDGE;
+    for (const pa of roster) {
+      const rv = pa.mine.rivalry;
+      if (rv?.cur || (rv?.next ?? 0) > now || pa.rt.delve) continue;
+      const v = affinity(a, pa.ref);
+      if (v < cold || (!best && v === cold)) ((best = pa), (cold = v));
+    }
+    return best;
   }
 
-  /** A rival of the player offers a short hunting contest (whisper + toast; answered from the profile). */
+  /** The acting player's offer or contest. */
+  get challenge(): PlayerChallenge | undefined {
+    return ensureRivalry(mine(this.g)).cur;
+  }
+
+  /** A rival of the acting player offers a short hunting contest (whisper + toast; answered from the profile). */
   offerPlayer(a: AgentState, force = false): boolean {
     const g = this.g;
-    const rv = ensureRivalry(g.s);
+    const rv = ensureRivalry(mine(g));
     const now = g.now;
     if (rv.cur || this.sim.isQuiet || !a.online || g.delve || affinity(a, refOf(g)) > GRUDGE) return false;
     if (!force && (rv.next > now || (a.duelAt ?? 0) > now)) return false;
@@ -330,7 +352,7 @@ export class Ties {
     const c = this.challenge;
     if (!c || c.start !== undefined) return false;
     const a = this.sim.byId(c.from);
-    ensureRivalry(this.g.s).cur = undefined;
+    ensureRivalry(mine(this.g)).cur = undefined;
     if (a) this.say(a, TIE_LINES.playerDecline, {}, [1, 3], 'whisper');
     this.g.emit('challenge');
     return true;
@@ -344,11 +366,15 @@ export class Ties {
     return { p: Math.max(0, this.g.p.stats.kills - (c.baseP ?? 0)), a: Math.max(0, a.kills - (c.baseA ?? 0)), left: Math.max(0, (c.until ?? 0) - this.g.now) };
   }
 
-  /** Live upkeep (every few seconds): offers expire, contests end. */
+  /** Live upkeep (every few seconds), of each player in the game. */
   update() {
-    this.favors.update();
+    this.g.eachPlayer(() => (this.favors.update(), this.updateMine()));
+  }
+
+  /** The acting player's offers expire, their contests end. */
+  private updateMine() {
     const g = this.g;
-    const rv = ensureRivalry(g.s);
+    const rv = ensureRivalry(mine(g));
     const c = rv.cur;
     if (!c) return;
     const a = this.sim.byId(c.from);
@@ -388,12 +414,24 @@ export class Ties {
     g.emit('challenge');
   }
 
+  /** S3.5a: is this offer or contest over for a player who was not there to see it end (or its rival gone)? */
+  private over = (c: PlayerChallenge) => !this.sim.byId(c.from) || !(this.g.now < (c.start === undefined ? c.expires : c.until ?? 0));
+
+  /** S3.5a: the acting player has just joined (`Game.addActor`): what ended without them is called off, as after a solo absence. */
+  onJoin() {
+    const rv = mine(this.g).rivalry;
+    const c = rv?.cur;
+    if (!c || !this.over(c)) return;
+    rv!.cur = undefined;
+    if (c.start !== undefined) this.g.system(CONTEST_OFF(c.name), '#ff9f7a');
+  }
+
   /** Offline: nobody is punished for being away — pending offers lapse and running contests are called off. */
   coarseStep() {
-    this.favors.coarseStep();
-    const rv = ensureRivalry(this.g.s);
-    const c = rv.cur;
-    if (!c) return;
-    if (!this.sim.byId(c.from) || this.g.now >= (c.start === undefined ? c.expires : c.until ?? 0)) rv.cur = undefined;
+    this.g.eachPlayer(() => {
+      this.favors.coarseStep();
+      const rv = ensureRivalry(mine(this.g));
+      if (rv.cur && this.over(rv.cur)) rv.cur = undefined;
+    });
   }
 }

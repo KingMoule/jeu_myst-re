@@ -265,6 +265,8 @@ export interface AwayMail extends Mailbox {
   notes?: string[];
   /** S3.4c: their counters (`PlayerState.stats`) that went up meanwhile, by how much. */
   stats?: Partial<Record<'caravans' | 'sponsored' | 'sponsorGold', number>>;
+  /** S3.5a: festival keepsakes they were thanked with meanwhile. */
+  keepsakes?: number;
 }
 
 export interface MarketState {

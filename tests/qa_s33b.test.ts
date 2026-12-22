@@ -23,6 +23,7 @@ import { RUIN_DAY } from '../src/game/ruins';
 import { migrate, newGame, saveJson } from '../src/game/save';
 import type { AgentState, PlayerState } from '../src/game/state';
 import { as, bossNear, closeRift, fresh, openRift, put, SEED, second, site, standBy, withKeeper, witness } from './s33b-kit';
+import { oneActs } from './s36-kit';
 
 // the wall clock and Math.random pinned (saves carry `savedAt`): the determinism checks compare whole saves
 let rnd = 1;
@@ -489,21 +490,18 @@ describe('QA S3.3b the keeper over 10 minutes', () => {
   }, 120_000);
 });
 
-describe('QA S3.3b the S2 realm host', () => {
+describe('QA S3.3b the realm host', () => {
   const root = mkdtempSync(join(tmpdir(), 'hm-qa33b-'));
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  it('one actor whose world is the realm\'s through join, leave and a restart; an omen live at the restart gives no second deed, passes and is read once', async () => {
+  it('a character\'s own world through join, leave and a restart (S3.6a); an omen live at the restart gives no second deed, passes and is read once', async () => {
     const open = async () => {
       const storage = await openStorage({ dataDir: join(root, 'data'), saveVersionsKeep: 2 });
-      const host = await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false });
+      const host = oneActs(await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false }));
       host.game.wallClock = () => 1797000000000;
       return { storage, host };
     };
-    const one = (h: RealmHost) => {
-      expect([h.game.roster.length, h.game.keeper]).toEqual([1, null]);
-      expect(h.game.actor.mine).toBe(h.game.s);
-    };
+    const own = (h: RealmHost) => h.game.actor.mine.places;
     const at = realm2Anchors(realm2Plan(REALM2_SEED)).find((x) => x.kind === 'place' && x.id === 'mf_shrine')!;
     const saw = (g: Game) => g.s.agents.flatMap((x) => x.deeds ?? []).filter((d) => d.text.includes('flare for a rift')).length;
     /** The player beside the shrine, its chunk awake. */
@@ -517,32 +515,29 @@ describe('QA S3.3b the S2 realm host', () => {
       return p;
     };
     let { storage, host } = await open();
-    one(host);
     await beside(host, 'Tester');
-    one(host);
     // a realm of S2 has no adventurers nor rifts yet: one of each, by hand
     const who = JSON.parse(JSON.stringify(fresh().s.agents[0])) as AgentState;
     Object.assign(who, { online: true, x: at.x + 3.5, y: at.y + 0.5, deeds: [] });
     host.game.s.agents.push(who);
     Object.assign(host.game.s.rift, { active: true, x: at.x + 5, y: at.y + 3, zone: 2, bossName: 'The Hollow Mother', closesAt: host.game.now + 480, contrib: {} });
     for (let i = 0; i < 40; i++) host.tick();
-    expect(host.game.s.places!.om).toMatchObject([{ site: 'mf_shrine', kind: 'rift', endAt: 0 }]);
+    expect(own(host)!.om).toMatchObject([{ site: 'mf_shrine', kind: 'rift', endAt: 0 }]);
     const deeds = saw(host.game);
-    const places = JSON.stringify(host.game.s.places);
+    const places = JSON.stringify(own(host));
     await host.leave('p1');
-    one(host);
+    expect([host.game.roster.length, own(host)]).toEqual([0, undefined]);
     await host.close();
     await storage.close();
 
     ({ storage, host } = await open());
     try {
-      one(host);
-      expect(JSON.stringify(host.game.s.places)).toBe(places);
+      await host.join('p1');
+      expect(JSON.stringify(own(host))).toBe(places);
       await beside(host);
-      one(host);
       expect(saw(host.game)).toBe(deeds);
       expect(deeds).toBe(1);
-      expect(host.siteState().places).toBe(host.game.s.places);
+      expect(host.siteState('p1').places).toEqual({ ...own(host), stones: host.game.s.places?.stones ?? 0 });
       host.game.s.rift.active = false;
       for (let i = 0; i < 40; i++) host.tick();
       expect(omenReady(host.game, 'mf_shrine')).toBe(true);
@@ -550,7 +545,7 @@ describe('QA S3.3b the S2 realm host', () => {
       host.game.p.x = s.x + 0.5;
       host.game.p.y = s.y + 1.5;
       expect(usePlace(host.game, s)).toBe('omen');
-      expect(host.game.s.places!.om).toBeUndefined();
+      expect(own(host)!.om).toBeUndefined();
     } finally {
       await host.close();
       await storage.close();

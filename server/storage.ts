@@ -66,6 +66,8 @@ export interface Storage {
   readonly stats: StorageStats;
   readDoc<T = unknown>(name: string): Promise<ReadResult<T> | null>;
   writeDoc(name: string, doc: unknown): Promise<{ rev: number; bytes: number }>;
+  /** S3.6: the last segment of every document directly under `folder` (`realms/x/players`), sorted; none: an empty list. */
+  listDocs(folder: string): Promise<string[]>;
   /** Waits for pending writes, then releases the lock. Safe to call twice. */
   close(): Promise<void>;
 }
@@ -274,6 +276,15 @@ export async function openStorage(cfg: { dataDir: string; saveVersionsKeep: numb
       if (bad) return bad;
       if (closed) return Promise.reject(new Error('storage is closed'));
       return queued(name, () => writeUnqueued(name, doc));
+    },
+    async listDocs(folder: string) {
+      await badName(folder);
+      const files = await fsp.readdir(join(dataDir, ...folder.split('/'))).catch((e: NodeJS.ErrnoException) => {
+        if (e.code === 'ENOENT') return [] as string[];
+        throw e;
+      });
+      // (a document whose current file is gone still has its versions)
+      return [...new Set(files.flatMap((f) => /^(.+)\.(?:json\.gz|versions)$/.exec(f)?.[1] ?? []))].filter((n) => DOC_NAME.test(n)).sort();
     },
     async close() {
       if (closed) return;

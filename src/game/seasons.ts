@@ -1,12 +1,12 @@
 import { MAT, NODE_DEFS } from '../data/items';
-import { FEST_LINES, SEASONS, SEASON_DEMAND_MUL, SEASON_GLUT_MUL, SEASON_GOLD_MUL, SEASON_HP_MUL, SEASON_REWARD_MUL, type SeasonDef } from '../data/seasons';
+import { FEST_LINES, FEST_SAID, SEASONS, SEASON_DEMAND_MUL, SEASON_GLUT_MUL, SEASON_GOLD_MUL, SEASON_HP_MUL, SEASON_REWARD_MUL, type SeasonDef } from '../data/seasons';
 import { SKILL_BY_ID, type SkillId } from '../data/skills';
 import { RECIPES, type Recipe } from '../data/recipes';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { ensureChronicle, type ChronicleIssue } from './chronicle';
 import { adjustBond } from './bonds';
-import type { Game, Monster } from './game';
-import { isMe, isPlayerRef, refOf } from './actor';
+import type { Game, Monster, Ref } from './game';
+import { KEEPER_REF, SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
 import type { AgentState, GameState } from './state';
 
 /**
@@ -38,11 +38,14 @@ export interface SeasonSave {
   turns: number;
   /** The latest season festival (optional). */
   fest?: FestivalSave;
-  /** Festival keepsakes the player has earned (optional). */
+  /** Festival keepsakes the solo player has earned (optional; another player's: in their own world, `ownSeason`). */
   keepsakes?: number;
-  /** Festival flourishes: cosmetics woven from keepsakes (optional). */
+  /** Festival flourishes: cosmetics woven from keepsakes (optional; as `keepsakes`, each player's own). */
   flair?: FlairSave;
 }
+
+/** S3.5a: the part of a SeasonSave that is a player's own. */
+export type SeasonOwn = Pick<SeasonSave, 'keepsakes' | 'flair'>;
 
 export interface FlairSave {
   /** Season ids whose flourish the player has woven. */
@@ -62,8 +65,12 @@ export interface FestivalSave {
   done?: boolean;
   /** The goal was met. */
   ok?: boolean;
-  /** Times the player's generosity has warmed the town this festival (capped, see FEST_WARM_MAX). */
+  /** Times the solo player's generosity has warmed the town this festival (capped, see FEST_WARM_MAX). */
   warm?: number;
+  /** S3.5a: the same for every other player, by ref. */
+  warmBy?: Record<string, number>;
+  /** S3.5a: the names of those other players who gave, by ref: the close names them in the game or not. */
+  names?: Record<string, string>;
 }
 
 export const seasonIndex = (t: number) => Math.floor(Math.max(0, t) / SEASON_LEN);
@@ -71,6 +78,28 @@ export const seasonDef = (idx: number): SeasonDef => SEASONS[((idx % SEASONS.len
 
 /** Festival tallies already checked by ensureSeason (a loaded or new tally is a new object, so it is checked once). */
 const checkedTallies = new WeakSet<object>();
+
+/** S3.5a: a player's keepsakes and flourishes, repaired in place. */
+export function ensureOwnSeason(v: SeasonOwn): SeasonOwn {
+  if (v.keepsakes !== undefined && !(Number.isFinite(v.keepsakes) && v.keepsakes >= 0)) v.keepsakes = 0;
+  if (v.flair !== undefined) {
+    const fl = v.flair;
+    if (!fl || typeof fl !== 'object' || !Array.isArray(fl.owned)) delete v.flair;
+    else {
+      fl.owned = [...new Set(fl.owned.filter((id) => typeof id === 'string' && SEASONS.some((d) => d.id === id)))];
+      if (fl.worn !== undefined && !fl.owned.includes(fl.worn)) delete fl.worn;
+    }
+  }
+  return v;
+}
+
+/** S3.5a: the acting player's keepsakes and flourishes (solo: inside the realm's `season`), made on first use. */
+export function ownSeason(g: Game): SeasonOwn {
+  const w = mine(g);
+  if (w === g.s) return ensureSeason(g.s);
+  if (!w.season || typeof w.season !== 'object') w.season = {};
+  return ensureOwnSeason(w.season);
+}
 
 export function ensureSeason(s: GameState): SeasonSave {
   if (!s.season || typeof s.season !== 'object') s.season = { idx: seasonIndex(s.time), turns: 0 };
@@ -85,18 +114,16 @@ export function ensureSeason(s: GameState): SeasonSave {
   // a walk over every giver for each adventurer at the post during a festival)
   if (v.fest && !checkedTallies.has(v.fest.by)) {
     for (const k in v.fest.by) if (typeof v.fest.by[k] !== 'number' || !Number.isFinite(v.fest.by[k])) delete v.fest.by[k];
+    for (const k of ['warmBy', 'names'] as const) {
+      const o: Record<string, unknown> | undefined = v.fest[k];
+      if (o === undefined) continue;
+      if (!o || typeof o !== 'object' || Array.isArray(o)) delete v.fest[k];
+      else for (const ref in o) if (k === 'names' ? typeof o[ref] !== 'string' || !o[ref] : !(Number.isFinite(o[ref]) && (o[ref] as number) >= 0)) delete o[ref];
+    }
     checkedTallies.add(v.fest.by);
   }
-  if (v.keepsakes !== undefined && !(Number.isFinite(v.keepsakes) && v.keepsakes >= 0)) v.keepsakes = 0;
   if (v.fest && v.fest.warm !== undefined && !(Number.isFinite(v.fest.warm) && v.fest.warm >= 0)) delete v.fest.warm;
-  if (v.flair !== undefined) {
-    const fl = v.flair;
-    if (!fl || typeof fl !== 'object' || !Array.isArray(fl.owned)) delete v.flair;
-    else {
-      fl.owned = [...new Set(fl.owned.filter((id) => typeof id === 'string' && SEASONS.some((d) => d.id === id)))];
-      if (fl.worn !== undefined && !fl.owned.includes(fl.worn)) delete fl.worn;
-    }
-  }
+  ensureOwnSeason(v);
   return v;
 }
 
@@ -169,7 +196,7 @@ export function seasonalGather(g: Game, who: 'player' | AgentState, skill: Skill
 /** Hook from Game.spawnMonster: the season's restless family is tougher and richer. */
 export function seasonalMonster(g: Game, m: Monster) {
   const def = currentSeason(g).def;
-  if (g.delve || m.def.shape !== def.family || m.boss || m.worldBoss) return;
+  if (everyBelow(g) || m.def.shape !== def.family || m.boss || m.worldBoss) return;
   m.maxHp = m.hp = Math.round(m.maxHp * SEASON_HP_MUL);
   m.xp = Math.round(m.xp * SEASON_REWARD_MUL);
   m.gold = Math.round(m.gold * SEASON_GOLD_MUL);
@@ -305,8 +332,10 @@ function turn(g: Game, idx: number, quiet: boolean) {
 
 function announce(g: Game, def: SeasonDef, away: boolean) {
   g.say('', `${def.icon} ${away ? 'While you were away, the season turned' : 'The season turns'}: ${def.name}. ${def.flavor}`, 'event', def.color);
-  g.say('', `${def.name}: ${seasonMods(def).join(' · ')}. Lasts ${Math.round(SEASON_LEN / 86400)} days — Realm (R).`, 'system', def.color);
-  g.toast(`${def.icon} ${def.name} begins`, def.color);
+  g.eachPlayer(() => {
+    g.say('', `${def.name}: ${seasonMods(def).join(' · ')}. Lasts ${Math.round(SEASON_LEN / 86400)} days — Realm (R).`, 'system', def.color);
+    g.toast(FEST_SAID.begins(def), def.color);
+  });
   g.emit('season', def.id);
 }
 
@@ -349,6 +378,8 @@ export const FEST_LEN = 6 * 3600;
 export const FEST_GOAL = 4000;
 /** Points a contributor needs to share in the reward. */
 export const FEST_MIN = 25;
+/** Seasonal tonics each player thanked is handed, with a keepsake. */
+export const FEST_TONICS = 2;
 /** Adventurers rewarded on success (top contributors). */
 export const FEST_REWARDED = 6;
 /** Most one adventurer offers in a single festival. */
@@ -380,6 +411,7 @@ export function festivalGoods(def: SeasonDef): string[] {
 export const offerValue = (mat: string) => Math.max(1, Math.round(MAT[mat].baseValue));
 
 function addOffer(f: FestivalSave, who: string, pts: number) {
+  if (who === KEEPER_REF) return; // (S3.6: the keeper gives nothing)
   f.pts += pts;
   f.by[who] = (f.by[who] ?? 0) + pts;
 }
@@ -401,7 +433,9 @@ export function playerOffer(g: Game, mat?: string): { ok: boolean; pts: number; 
   }
   if (!pts) return { ok: false, pts: 0, msg: `You carry nothing ${def.fest.name} accepts.` };
   const wasShort = f.pts < FEST_GOAL;
-  addOffer(f, refOf(g), pts);
+  const ref = refOf(g);
+  addOffer(f, ref, pts);
+  if (ref !== SOLO_REF) (f.names ??= {})[ref] = g.p.name;
   g.emit('inv');
   g.say('', `${def.icon} You offered ${parts.join(', ')} to ${def.fest.name} (+${pts}).`, 'loot', def.color);
   playerGenerous(g, f, def, pts);
@@ -439,10 +473,13 @@ function witnesses(g: Game, f: FestivalSave, not: string, n: number): AgentState
   return out;
 }
 
-/** The player gave a lot: a few adventurers warm to them and one says so. */
+/** The acting player gave a lot (each player FEST_WARM_MAX times a festival): a few adventurers warm to them and one says so. */
 function playerGenerous(g: Game, f: FestivalSave, def: SeasonDef, pts: number) {
-  if (pts < FEST_GENEROUS || (f.warm ?? 0) >= FEST_WARM_MAX) return;
-  f.warm = (f.warm ?? 0) + 1;
+  const ref = refOf(g);
+  const warm = (ref === SOLO_REF ? f.warm : f.warmBy?.[ref]) ?? 0;
+  if (pts < FEST_GENEROUS || warm >= FEST_WARM_MAX) return;
+  if (ref === SOLO_REF) f.warm = warm + 1;
+  else (f.warmBy ??= {})[ref] = warm + 1;
   const seen = witnesses(g, f, refOf(g), pts >= 200 ? 5 : 3);
   const d = warmBond(pts);
   for (const a of seen) {
@@ -468,6 +505,12 @@ function agentGenerous(g: Game, f: FestivalSave, def: SeasonDef, giver: AgentSta
   }
 }
 
+/** S3.5a: who a giver is, by name: a player (in the game or not) or an adventurer. */
+function giverName(g: Game, f: FestivalSave, id: Ref): string {
+  const pa = actorOf(g, id);
+  return pa ? charOf(g, pa).name : g.sim.byId(id)?.name ?? f.names?.[id] ?? 'an absent wayfarer';
+}
+
 /** A successful festival toasts its most generous hand; every fellow giver remembers it. */
 function toastGenerous(g: Game, f: FestivalSave, def: SeasonDef, quiet: boolean): string | null {
   const ranked = Object.entries(f.by)
@@ -475,7 +518,7 @@ function toastGenerous(g: Game, f: FestivalSave, def: SeasonDef, quiet: boolean)
     .sort((x, y) => y[1] - x[1]);
   if (!ranked.length) return null;
   const [topId] = ranked[0];
-  const name = isMe(g, topId) ? g.p.name : g.sim.byId(topId)!.name;
+  const name = giverName(g, f, topId);
   for (const [id] of ranked) {
     if (id === topId || isPlayerRef(id)) continue;
     const a = g.sim.byId(id);
@@ -494,25 +537,24 @@ function toastGenerous(g: Game, f: FestivalSave, def: SeasonDef, quiet: boolean)
 
 // ------------------------------------------------------------------ flourishes (keepsakes woven into cosmetics)
 
-/** Keepsakes not yet woven into a flourish. */
-export function keepsakesFree(s: GameState): number {
-  const sv = ensureSeason(s);
-  return Math.max(0, (sv.keepsakes ?? 0) - (sv.flair?.owned.length ?? 0));
+/** Keepsakes not yet woven into a flourish, of the player whose world this is (solo: the GameState). */
+export function keepsakesFree(w: PlayerWorld): number {
+  const v = w.season && typeof w.season === 'object' ? ensureOwnSeason(w.season) : {};
+  return Math.max(0, (v.keepsakes ?? 0) - (v.flair?.owned.length ?? 0));
 }
 
-/** The flourish the player wears, if any. */
-export function wornFlourish(s: GameState): SeasonDef | null {
-  const id = s.season?.flair?.worn;
+/** The flourish the player whose world this is wears, if any. */
+export function wornFlourish(w: PlayerWorld): SeasonDef | null {
+  const id = w.season?.flair?.worn;
   return (id && SEASONS.find((d) => d.id === id)) || null;
 }
 
 /** Weave a spare keepsake into the current season's flourish (only while that season lasts) and wear it. */
 export function weaveFlourish(g: Game): { ok: boolean; msg: string } {
-  const sv = ensureSeason(g.s);
   const def = currentSeason(g).def;
-  const fl = (sv.flair ??= { owned: [] });
+  const fl = (ownSeason(g).flair ??= { owned: [] });
   if (fl.owned.includes(def.id)) return { ok: false, msg: `You already wear the ${def.fest.flourish.name} when you like.` };
-  if (keepsakesFree(g.s) <= 0) return { ok: false, msg: 'You need a festival keepsake to weave (give generously at a festival).' };
+  if (keepsakesFree(mine(g)) <= 0) return { ok: false, msg: 'You need a festival keepsake to weave (give generously at a festival).' };
   fl.owned.push(def.id);
   fl.worn = def.id;
   g.say('', `${def.icon} You weave a keepsake into the ${def.fest.flourish.name}. ${def.fest.flourish.desc}`, 'loot', def.color);
@@ -523,7 +565,7 @@ export function weaveFlourish(g: Game): { ok: boolean; msg: string } {
 
 /** Wear one of your flourishes (or none). */
 export function wearFlourish(g: Game, id: string | null): boolean {
-  const fl = ensureSeason(g.s).flair;
+  const fl = ownSeason(g).flair;
   if (id === null) {
     if (fl) delete fl.worn;
     return true;
@@ -536,7 +578,7 @@ export function wearFlourish(g: Game, id: string | null): boolean {
 function goalMet(g: Game, def: SeasonDef) {
   if (g.sim.isQuiet) return;
   g.say('', `${def.icon} ${def.fest.name}: the offering is complete! Contributors will be thanked when the festival ends.`, 'event', def.color);
-  g.toast(`${def.icon} ${def.fest.name}: offering complete`, def.color);
+  g.eachPlayer(() => g.toast(FEST_SAID.met(def), def.color));
 }
 
 /** Hook from Sim.tradeAtPost: an adventurer at the post may offer some of the season's goods from their bag. */
@@ -581,10 +623,18 @@ function openFestival(g: Game, idx: number, quiet: boolean) {
   if (quiet) return;
   const def = seasonDef(idx);
   g.say('', `${def.icon} ${def.fest.name} begins in town! ${def.fest.purpose} Offer ${SKILL_BY_ID[def.skill].name.toLowerCase()} goods at the festival board — Realm (R).`, 'event', def.color);
-  g.toast(`${def.icon} Festival: ${def.fest.name}`, def.color);
+  g.eachPlayer(() => g.toast(FEST_SAID.opens(def), def.color));
 }
 
-/** Who gets thanked: top adventurers (by points, at least FEST_MIN) and the player if they gave enough. */
+/** S3.5a: the players who are thanked, in the game or not: all who gave FEST_MIN or more, most generous first. */
+export function thankedPlayers(f: FestivalSave): { ref: Ref; pts: number }[] {
+  return Object.entries(f.by)
+    .filter(([id, p]) => isPlayerRef(id) && p >= FEST_MIN)
+    .sort((x, y) => y[1] - x[1])
+    .map(([ref, pts]) => ({ ref, pts }));
+}
+
+/** Who else gets thanked: top adventurers (by points, at least FEST_MIN). */
 export function festivalTop(g: Game, f: FestivalSave, n = FEST_REWARDED): { id: string; name: string; pts: number }[] {
   return Object.entries(f.by)
     .filter(([id, p]) => !isPlayerRef(id) && p >= FEST_MIN && g.sim.byId(id))
@@ -598,24 +648,24 @@ function closeFestival(g: Game, f: FestivalSave, quiet: boolean) {
   f.ok = f.pts >= FEST_GOAL;
   const def = seasonDef(f.idx);
   const top = festivalTop(g, f);
-  const mine = f.by[refOf(g)] ?? 0;
+  const thanked = f.ok ? thankedPlayers(f) : [];
+  const tonic = MAT[def.tonic].name;
   const stories: string[] = [`Festival — ${def.fest.purpose} The realm offered ${Math.round(f.pts)} of ${FEST_GOAL}.`];
   if (top.length) stories.push(`Most generous — ${top.slice(0, 3).map((t) => `${t.name} (${Math.round(t.pts)})`).join(', ')}.`);
   if (f.ok) {
-    // rewards: one seasonal tonic each to the top adventurers; the player gets two and a keepsake
+    // rewards: one seasonal tonic each to the top adventurers; each player who gave enough gets FEST_TONICS and a keepsake
     for (const t of top) {
       g.giveMat(t.id, def.tonic, 1);
       const a = g.sim.byId(t.id);
       if (a) g.sim.recordDeed(a, `Was thanked at ${def.fest.name} with a ${MAT[def.tonic].name}.`);
     }
-    if (mine >= FEST_MIN) {
-      const sv = ensureSeason(g.s);
-      sv.keepsakes = (sv.keepsakes ?? 0) + 1;
-      g.giveMat(refOf(g), def.tonic, 2);
-      stories.push(`Thanks — ${g.p.name} gave ${Math.round(mine)} and was handed a ${def.fest.keepsake} and two ${MAT[def.tonic].name}s.`);
+    for (const t of thanked) {
+      g.giveKeepsake(t.ref, FEST_SAID.thankedAway(def.fest.name, def.fest.keepsake, tonic));
+      g.giveMat(t.ref, def.tonic, FEST_TONICS);
     }
+    for (const t of thanked.slice(0, 3)) stories.push(`${FEST_SAID.thanksStory}${giverName(g, f, t.ref)} gave ${Math.round(t.pts)} and was handed a ${def.fest.keepsake} and two ${tonic}s.`);
     const toasted = toastGenerous(g, f, def, quiet);
-    if (toasted) stories.push(`Toasted — ${toasted}, the most generous hand of all.`);
+    if (toasted) stories.push(`${FEST_SAID.toastedStory}${toasted}, the most generous hand of all.`);
   } else stories.push(`Fell short — the town will try again next ${def.name.replace(/^The /, '')}.`);
   const c = ensureChronicle(g.s);
   const t = Math.round(g.now);
@@ -625,7 +675,12 @@ function closeFestival(g: Game, f: FestivalSave, quiet: boolean) {
     c.pending = (c.pending ?? 0) + 1;
     return;
   }
-  g.say('', `${def.icon} ${def.fest.name} ends: ${f.ok ? 'the offering was met' : 'the offering fell short'} (${Math.round(f.pts)}/${FEST_GOAL}).${f.ok && mine >= FEST_MIN ? ` You receive a ${def.fest.keepsake} and two ${MAT[def.tonic].name}s — weave it into a flourish (Realm, R).` : ''}`, 'event', def.color);
+  // the realm's line is said once: it can only speak to "you" while one player is alone in the game
+  const said = FEST_SAID.thanked(def.fest.keepsake, tonic);
+  const here = thanked.filter((t) => actorOf(g, t.ref));
+  const alone = g.roster.length === 1 && here.length === 1;
+  g.say('', `${def.icon} ${def.fest.name} ends: ${f.ok ? 'the offering was met' : 'the offering fell short'} (${Math.round(f.pts)}/${FEST_GOAL}).${alone ? ` ${said}` : ''}`, 'event', def.color);
+  if (!alone) for (const t of here) g.withActor(actorOf(g, t.ref)!, () => g.system(said, def.color));
   if (f.ok && top[0]) {
     const a = g.sim.byId(top[0].id);
     if (a?.online) g.sim.queueLine(a.name, `${def.fest.name} done and the goal met! Thank you all.`, 3);

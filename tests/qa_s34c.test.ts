@@ -22,7 +22,7 @@ import {
 } from '../src/game/caravans';
 import { Game } from '../src/game/game';
 import { countMat } from '../src/game/inventory';
-import { countFor, tellFor } from '../src/game/mail';
+import { countFor, mailboxOf, tellFor } from '../src/game/mail';
 import { AGENT_ORDER_TTL, MARKET_TAX, cancelOrder, expireOrders, ordersBy, ordersFor, placeOrder, takeOrders } from '../src/game/market';
 import { act, OPS, opArgs, type OpDef } from '../src/game/ops';
 import { ensureOutpost } from '../src/game/outpost';
@@ -32,6 +32,7 @@ import type { Order } from '../src/game/state';
 import { as, fresh, heard, SEED, second, withKeeper } from './s33b-kit';
 import { type Away, clearBook, drift, inRealm, leave, purse, rejoin, stock } from './s34-kit';
 import { beside, buyCargo, calm, found, nearEnd, nearHome, noAgents, off, raider, roll, send, stockPost, tick, wagon } from './s34c-kit';
+import { oneActs } from './s36-kit';
 
 // the wall clock and Math.random pinned: whole saves are compared
 let rnd = 1;
@@ -1040,7 +1041,7 @@ describe('QA S3.4c: a keeper over ten minutes', () => {
 
 // ---------------------------------------------------------------- the S2 realm host
 
-describe('QA S3.4c: the S2 realm host', () => {
+describe('QA S3.4c: the realm host', () => {
   const root = mkdtempSync(join(tmpdir(), 'hm-qa-s34c-'));
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -1049,11 +1050,11 @@ describe('QA S3.4c: the S2 realm host', () => {
     const errors: unknown[] = [];
     const open = async () => {
       const storage = await openStorage({ dataDir: join(root, 'data'), saveVersionsKeep: 2 });
-      const host = await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false, onError: (e) => errors.push(e) });
+      const host = oneActs(await RealmHost.open({ storage, log: () => {}, warm: 'none', loop: false, onError: (e) => errors.push(e) }));
       host.game.wallClock = () => 1797000000000;
       return { storage, host };
     };
-    const doc = (h: RealmHost) => JSON.stringify([h.game.s.sponsorCargo, h.game.s.market.orders, h.game.s.market.away, h.game.s.market.mailbox]);
+    const doc = (h: RealmHost) => JSON.stringify([h.game.s.sponsorCargo, h.game.s.market.orders, h.game.s.market.away]);
     let { storage, host } = await open();
     let p = await host.join('p1', 'Tester');
     for (let i = 0; i < 20; i++) host.tick();
@@ -1061,7 +1062,7 @@ describe('QA S3.4c: the S2 realm host', () => {
     p.gold = 0;
     let g = host.game;
     const crates = (owner: string, qty: number) => placeOrder(g.s.market, g.settlement, g.now, owner, 'sell', 'log_ash', 500, qty);
-    crates('sponsor', 6);
+    crates(sponsorOwner('p:1'), 6);
     crates(sponsorOwner('p:7'), 9);
     inRealm(g, () => {
       g.credit('p:7', 40, 'caravan');
@@ -1069,8 +1070,9 @@ describe('QA S3.4c: the S2 realm host', () => {
       tellFor(g, 'p:7', CARAVAN_SAID.paidAway(40, 0.5));
     });
     let held = JSON.stringify(g.s.market.away);
-    for (const by of [undefined, 'p:7']) {
-      g.s.sponsorCargo = { mat: 'ore_iron', qty: 5, ...(by ? { by } : {}) };
+    for (const by of ['p:1', 'p:7']) {
+      const theirs = by === 'p:7';
+      g.s.sponsorCargo = { mat: 'ore_iron', qty: 5, by };
       for (let i = 0; i < 20; i++) host.tick();
       await host.leave('p1');
       const saved = doc(host);
@@ -1079,16 +1081,15 @@ describe('QA S3.4c: the S2 realm host', () => {
       ({ storage, host } = await open());
       g = host.game;
       expect(doc(host)).toBe(saved);
-      expect([g.roster.length, g.keeper, g.actor.mine === g.s]).toEqual([1, null, true]);
       p = await host.join('p1');
       const said = heard(g);
       const had = countMat(p.inv, 'ore_iron');
       for (let i = 0; i < 3; i++) tick(g), host.tick();
       expect(g.s.sponsorCargo).toBeUndefined();
-      expect(countMat(p.inv, 'ore_iron') - had).toBe(by ? 0 : 5);
+      expect(countMat(p.inv, 'ore_iron') - had).toBe(theirs ? 0 : 5);
       const line = CARAVAN_SAID.returned(true, OUTPOST_SHORT, `5 ${MAT.ore_iron.name}`);
-      expect(said.filter((l) => l.text === line).map((l) => l.ref)).toEqual(by ? [] : ['player']);
-      if (!by) expect(JSON.stringify(g.s.market.away)).toBe(held);
+      expect(said.filter((l) => l.text === line).map((l) => l.ref)).toEqual(theirs ? [] : ['p:1']);
+      if (!theirs) expect(JSON.stringify(g.s.market.away)).toBe(held);
     }
     try {
       expect(g.s.market.away!['p:7']).toMatchObject({ gold: 40, mats: { ore_iron: 5 }, stats: { caravans: 1 } });
@@ -1099,7 +1100,7 @@ describe('QA S3.4c: the S2 realm host', () => {
       expect(ids.length).toBe(1);
       expect([cancelMyOrder(g, ids[0]), sponsorBlock(g)]).toEqual([false, 'No road reaches the stockade.']);
       expire(g);
-      expect(g.s.market.mailbox.mats.log_ash).toBe(6);
+      expect(countMat(p.inv, 'log_ash') + (mailboxOf(g).mats.log_ash ?? 0)).toBe(6);
       held = JSON.stringify(p.gold);
       const said = heard(g);
       const ch = newGame('Seven', SEED).player;
@@ -1108,7 +1109,7 @@ describe('QA S3.4c: the S2 realm host', () => {
       const seven = g.addActor('seven', 'p:7', ch);
       expect([charOf(g, seven).gold, countMat(charOf(g, seven).inv, 'ore_iron'), countMat(charOf(g, seven).inv, 'log_ash'), charOf(g, seven).stats.caravans]).toEqual([40, 5, 9, 1]);
       expect(said.filter((l) => l.ref === 'p:7' && /caravan/.test(l.text)).length).toBe(3);
-      expect(said.filter((l) => l.ref === 'player' && /caravan/.test(l.text))).toEqual([]);
+      expect(said.filter((l) => l.ref === 'p:1' && /caravan/.test(l.text))).toEqual([]);
       expect([g.s.market.away, JSON.stringify(p.gold)]).toEqual([undefined, held]);
       g.removeActor('seven');
       expect(errors).toEqual([]);

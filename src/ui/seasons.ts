@@ -2,9 +2,10 @@ import { act } from '../game/ops';
 import { escapeHtml, fmtDuration } from '../core/util';
 import { MAT } from '../data/items';
 import { SEASONS } from '../data/seasons';
+import { mine } from '../game/actor';
 import type { Game } from '../game/game';
 import { countMat } from '../game/inventory';
-import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, currentSeason, ensureSeason, festivalAt, festivalGoods, festivalTop, offerValue, seasonDef, seasonMods } from '../game/seasons';
+import { FEST_GOAL, FEST_MIN, activeFestival, keepsakesFree, currentSeason, festivalAt, festivalGoods, festivalTop, offerValue, ownSeason, seasonDef, seasonMods } from '../game/seasons';
 import { keepTogether } from './text';
 
 /** One-line HUD label under the minimap (tooltip lists the modifiers). */
@@ -47,7 +48,7 @@ function festivalHtml(g: Game): string {
 export function seasonRealmHtml(g: Game): string {
   const { def, idx, end } = currentSeason(g);
   const next = seasonDef(idx + 1);
-  const ks = ensureSeason(g.s).keepsakes ?? 0;
+  const ks = ownSeason(g).keepsakes ?? 0;
   return `<div class="season-realm" style="margin:4px 0 8px;border-left:3px solid ${def.color};padding-left:8px">
     <b style="color:${def.color}">${def.icon} ${escapeHtml(def.name)}</b> <span class="dim">— ${fmtDuration(end - g.now)} left · then ${next.icon} ${escapeHtml(next.name)}</span>
     <div class="dim fs-xs" style="font-style:italic">${escapeHtml(def.flavor)}</div>
@@ -60,9 +61,9 @@ export function seasonRealmHtml(g: Game): string {
 
 /** Festival flourishes: weave a spare keepsake into this season's cosmetic, and pick which one to wear. */
 function flourishHtml(g: Game): string {
-  const sv = ensureSeason(g.s);
+  const sv = ownSeason(g);
   const owned = sv.flair?.owned ?? [];
-  const free = keepsakesFree(g.s);
+  const free = keepsakesFree(mine(g));
   if (!owned.length && !free) return '';
   const def = currentSeason(g).def;
   const worn = sv.flair?.worn;

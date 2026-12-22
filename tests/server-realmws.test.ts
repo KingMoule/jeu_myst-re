@@ -24,6 +24,7 @@ import { MAX_FRAGMENTS } from '../server/wsock';
 import { Game } from '../src/game/game';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { SNAP_TILES, bindGame, clickIntent, type ViewMonster } from '../src/net/realmview';
+import { oneActs } from './s36-kit';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-realmws-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -139,7 +140,7 @@ describe('the realm over /ws (S2.2)', () => {
     beforeAll(async () => {
       app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
       await app.realmReady;
-      host = app.realm!;
+      host = oneActs(app.realm!);
       host.game.wallClock = () => 1_800_000_000_000;
       me = await invite(app, 'tester');
     }, 120_000);

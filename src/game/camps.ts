@@ -221,7 +221,9 @@ export function campTick(g: Game, dt: number) {
     if (rt.live.has(c.i)) continue;
     if (g.now < campBackAt(g.s, c.i)) continue;
     spawnCamp(g, c);
-    if (!g.delve && dist(g.p.x, g.p.y, c.x, c.y) < 30) g.toast(`The ${campKind(c).name} is held again.`, CAMP_COLOR);
+    g.eachPlayer(() => {
+      if (!g.delve && dist(g.p.x, g.p.y, c.x, c.y) < 30) g.toast(`The ${campKind(c).name} is held again.`, CAMP_COLOR);
+    });
   }
   rt.retask -= dt;
   if (rt.retask > 0) return;

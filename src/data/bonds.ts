@@ -27,6 +27,10 @@ export const BOND_LINES = {
   goalDone: ['FINALLY. {goal}, done!', 'saved up for weeks... {goal} acquired', 'goal reached: {goal} :)', 'it\'s mine at last, {goal}'],
 };
 
+/** A friend who lent the player gold has left the realm (S3.5a: told at the first upkeep after a join too). */
+export const LOAN_GONE = (lender: string, gold: number) => `${lender} has left the realm; the ${gold}g you owed is forgotten.`;
+/** S3.5a: told to a player who joins after their hunting contest ended without them (or their rival left the realm). */
+export const CONTEST_OFF = (rival: string) => `Your hunting contest with ${rival} was called off while you were away. No gold changed hands.`;
 /** Chat lines for challenges between rivals, friendly loans and contests with the player (ties.ts). Real events only. */
 export const TIE_LINES = {
   /** A rival issues a challenge. {f} = rival, {what} = bout name, {stake} = " for 40g" or "". */

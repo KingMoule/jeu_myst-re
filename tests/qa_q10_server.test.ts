@@ -23,6 +23,7 @@ import { GOAL_ORDER } from '../src/game/goals';
 import { WEEK_ID, weekIndex } from '../src/game/notices';
 import { seasonDef, seasonIndex } from '../src/game/seasons';
 import { newGame } from '../src/game/save';
+import { oneActs } from './s36-kit';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-q10-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -79,7 +80,7 @@ describe('Q10: phase 2 quests through the realm server (port 0)', () => {
   beforeAll(async () => {
     app = await startServer(configFor(), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
     await app.realmReady;
-    host = app.realm!;
+    host = oneActs(app.realm!);
     host.game.wallClock = () => 1_700_000_000_000;
     const r = await admin(app, '/api/admin/invites', { label: 'q10' });
     const key = String(r.link).split('#k=')[1];

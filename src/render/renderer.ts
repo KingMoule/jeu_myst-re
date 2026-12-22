@@ -1,6 +1,7 @@
 import { hash2, valueNoise } from '../core/rng';
 import { agentTitle } from '../game/contracts';
 import { MAT, RARITY_COLORS } from '../data/items';
+import { mine } from '../game/actor';
 import type { Fx, Game, Monster } from '../game/game';
 import { burrowed, chargeWindup, dragRadius, dragWindup, emberBurning, hazardMonsters, heaveWindup, jawRadius, leapHeight, leapWindup, MEND_CAST, mendTarget, rallyWindup, rootWindup, skyLift, smokeLive, smokeWindup, SPLIT_FORM, surgeWindup, snapWindup, sweepWindup, swoopWindup, thornWindup, volleyWindup, webWindup, winded } from '../game/behaviors';
 import { boulderAt, crouchGlow, crouchShiver, drawHazards, emberColor, posed, SILT, SILT_DARK, SMOKE_GREY, smokeLook, SOOT } from './hazards';
@@ -3831,7 +3832,7 @@ export class Renderer implements Host3D {
     this.lantern(p.x + lx, p.y + ly, g.face, 0, twoHanded(held));
     if (held === 'rod' && atNode) this.fishLine(act.node, 0);
     // a festival flourish, if one is worn (cosmetic)
-    const fl = wornFlourish(g.s);
+    const fl = wornFlourish(mine(g));
     if (fl) {
       const [fx, fy] = this.worldToScreen(p.x, p.y + 0.05 - bob);
       drawFlourish(this.ctx, fl.id, fx, fy, this.scale, this.t, g.moving);

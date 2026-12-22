@@ -37,8 +37,10 @@ try {
   const p = await host.join('probe', 'Probe');
   p.xp.combat = xpForLevel(30);
   for (const k of ['logging', 'mining', 'herbalism', 'fishing'] as const) p.xp[k] = xpForLevel(20);
-  host.game.recalc();
-  p.hp = host.game.stats.maxHp;
+  host.as('probe', () => {
+    host.game.recalc();
+    p.hp = host.game.stats.maxHp;
+  });
   const to = host.big.plan.hub('hollin_cross')!;
   host.walk('probe', to.musterX, to.musterY);
   const steps = Math.round(minutes * 60 * hz);
@@ -46,7 +48,7 @@ try {
   for (let i = 0; i < steps; i++) {
     costs.push(host.tick());
     // a new walk when the last one ends (the road there, then back to the capital)
-    if (!host.game.path.length && host.status().paths.queued === 0) {
+    if (!host.as('probe', () => host.game.path.length) && host.status().paths.queued === 0) {
       const home = host.big.plan.hub('brindlehollow')!;
       const far = Math.hypot(p.x - to.musterX, p.y - to.musterY) < 20;
       host.walk('probe', far ? home.musterX : to.musterX, far ? home.musterY : to.musterY);

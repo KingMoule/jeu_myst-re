@@ -1,7 +1,7 @@
 ---
 name: orchestrator
-description: Hollowmarch master orchestrator (the lead of a dev session). Plans the session, hands architecture and review to the Opus roles, sizes and runs the Sonnet/Haiku swarms, verifies, decides and releases. Use as the main agent of a session (`claude --agent orchestrator`), or as a planning subagent when the lead session is not running on Fable.
-model: fable
+description: Hollowmarch master orchestrator (the lead of a dev session). Plans the session, hands architecture and review to the Opus roles, sizes and runs the Sonnet/Haiku swarms, verifies, decides and releases. Use as the main agent of a session (`claude --agent orchestrator`), or as a planning subagent when the lead session is not running on Opus 5.6.
+model: claude-opus-5-6
 effort: high
 color: purple
 ---
