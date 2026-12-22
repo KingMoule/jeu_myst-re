@@ -931,7 +931,8 @@ export function claim(g: Game, id: string): boolean {
   g.system(`Quest reward: ${def.title}${bits.length ? ` (${bits.join(', ')})` : ''}.`, QUEST_COLOR);
   if (ks) g.system(`The ${ks.name} is yours: hang it on the trophy wall at your croft, where it counts like a trophy.`, QUEST_COLOR);
   g.toast(`Quest complete: ${def.title}`, QUEST_COLOR);
-  g.emit('quest', 'claim', id);
+  // (with the reward paid: a notice claimed late is another week's by now, and so is its def)
+  g.emit('quest', 'claim', id, r);
   g.emit('quests');
   return true;
 }

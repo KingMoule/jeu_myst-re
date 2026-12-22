@@ -674,7 +674,7 @@ export class Questbook {
   ) {
     this.el = el;
     g.on('quests', () => ((this.dirty = true), host.goalsDirty()));
-    g.on('quest', (kind: string, id: string) => this.feedback(kind, id));
+    g.on('quest', (kind: string, id: string, paid?: Reward) => this.feedback(kind, id, paid));
     el.addEventListener('click', (e) => this.click(e));
   }
 
@@ -820,8 +820,8 @@ export class Questbook {
     }
   }
 
-  /** Feedback on every quest event: a toast, and the HUD line flashes when the quest is on it. */
-  private feedback(kind: string, id: string) {
+  /** Feedback on every quest event: a toast, and the HUD line flashes when the quest is on it. `paid`: what a claim paid. */
+  private feedback(kind: string, id: string, paid?: Reward) {
     const def = defOf(this.g, id);
     if (!def) return;
     const g = this.g;
@@ -846,9 +846,8 @@ export class Questbook {
         this.host.toast(`✔ ${def.title}: every step done. Claim your reward in the Questbook.`, BOOK_COLOR, 4500);
         break;
       case 'claim': {
-        // (once claimed, the round's def is the one posted now, maybe another week's: the chat line has said what was paid)
-        if (id === ROUND_ID) break;
-        const bits = rewardBits(def.reward, g.p.quests?.pity ?? 0).filter((b) => !b.includes('reward chest'));
+        // what was paid comes with the event: once claimed, a notice's def is the one posted now, maybe another week's
+        const bits = paid ? rewardBits(paid).filter((b) => !b.includes('reward chest')) : [];
         if (bits.length) this.host.toast(`Reward: ${bits.join(' · ')}`, '#ffd75a', 4000);
         break;
       }
