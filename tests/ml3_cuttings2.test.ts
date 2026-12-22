@@ -10,6 +10,7 @@ import { countMat } from '../src/game/inventory';
 import { bestAsk, placeOrder } from '../src/game/market';
 import { vendorFloor } from '../src/game/sim';
 import { xpForLevel } from '../src/data/skills';
+import type { AgentState } from '../src/game/state';
 import { RNG } from '../src/core/rng';
 
 /** ML3 slice 2: adventurers find, raise, brew and trade the Undercroft goods (docs/design/ml3-cuttings2.md). */
@@ -151,7 +152,7 @@ describe('ML3 slice 2: the rest of the loop', () => {
       // one in three of the deep delvers packs the tonic and the stew: take one who does
       g.s.agents.find((x) => {
         const needs: Record<string, number> = {};
-        cuttingWants({ ...x, personality: 'hunter', gold: 5000, deepest: 12 }, needs, {});
+        cuttingWants(g, { ...x, personality: 'hunter', gold: 5000, deepest: 12 }, needs, {});
         return needs.pot_undercap > 0;
       })!,
       ...g.s.agents.slice(-3),
@@ -196,4 +197,11 @@ describe('ML3 slice 2: the rest of the loop', () => {
     // only the realm's own notices (kind 'system') are posted on the return: nobody talks
     expect(g.chat.slice(before).filter((c) => c.kind !== 'system' || c.from !== '')).toEqual([]);
   });
+});
+
+it('the shared realm, where nobody delves yet, wants none of the goods', () => {
+  const g = { chunked: true } as unknown as Game;
+  const needs: Record<string, number> = { crop_undercap: 4, plank: 2 };
+  cuttingWants(g, { personality: 'hunter', gold: 5000, deepest: 12 } as AgentState, needs, {});
+  expect(needs).toEqual({ plank: 2 });
 });

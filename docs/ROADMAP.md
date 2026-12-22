@@ -56,7 +56,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] Server: play "Smoke First" and "The Half-Cut Notch" by real clicks once the realm has their places.
   - [x] v0.210.0 — Quests Q11c (chapter 3, slice C): "The Door Below the Door" and "A Table Laid for Strangers"; the croft's harvest, hive, eggs and gate stall count for quests, also while away; hints on errands; a unique listed for sale is not owed.
   - [ ] The Long Round: a fifth road and a fifth hand (rows with `since`, a week still to come).
-  - [ ] Questbook: the claim toast of the week's riddle reads the new week's reward when an old one is claimed late (the chat line is right).
+  - [x] (vNEXT) Questbook: the claim toast of the week's riddle reads the new week's reward when an old one is claimed late (the chat line is right).
   - [ ] Server: post the Long Round once the chunked realm has Scorchwell and its caravans.
   - [ ] Questbook: should Available leave the notices to their own tab (quests3.md H9)? Ask after players have used the new tab.
   - [ ] Q11b follow-up (game-designer rules): the round's card gives no price hint for a sigil it asks for; a bid near worth never fills (QA: 1.2x never, 1.5x 22 of 50 weeks, 1.8x always).
@@ -122,6 +122,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
   - [x] ML3 slice 2 (vNEXT): adventurers find, raise, brew and trade the Undercroft goods (docs/design/ml3-cuttings2.md; what is not in it: its last section).
+  - [ ] ML3 slice 2 follow-ups (QA): most tonics are drunk on ordinary hunts (64 of 91) and a packed stew is eaten in any fight: keep both for the Stair when `deepest` >= 8; watch the rimebell price (3.4x worth on two seeds, 2.6x before); open the demand on the shared realm with its Stair.
   - [x] ML3 Undercroft cuttings (gameplay-programmer + technical-artist): deep Hollow Stair floors drop cuttings that
     grow in a shaded croft bed and feed two new recipes (data/crops, items, recipes, homestead; dungeon, farming). —
     v0.205.0, player-side slice (simhash unchanged). Follow-ups: adventurers who delve find and sell spare cuttings on the
@@ -882,7 +883,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] The Warden's seal is still a smooth ellipse among pixel art.
 - [ ] Polish: a far-road caravan that turned back says "goods are in town" at the gate (solo text; re-pin s34c-save on purpose).
 - [x] (v0.212.0) Chronicle: the headline "…; an absent wayfarer Toasted" needs a capital or a name.
-- [ ] Phone, landscape: the goal card clips its last line (it scrolls); a shorter card there.
+- [x] (vNEXT) Phone, landscape: the goal card clips its last line (it scrolls); a shorter card there.
+- [ ] Phone: keep the rift and boss banners left of the goal card in landscape; 6 of 48 goals still scroll at 390x844 (trim their hints).
 - [x] (v0.212.0) Polish: the off-screen quest marker's arrow covers part of its label (QA Q11b, not from that branch).
 - [ ] Polish (3D): the Garland Crown's leaf ring is hidden behind the player's name (also on main; QA S3.5a).
 
@@ -1180,7 +1182,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Leapers: every leaper slides off a player who stands still, as a place's own foe does (it may move the simhash).
 - [ ] The Keeping Pool, look: at night in 3D the water beside a lantern reads as a brown disc, not a black hole (technical-artist).
 - [ ] The Keeping Pool, next: adventurers use it (moves the simhash, needs a coarse offline version); a `REALM2_PLACES` row; an Ashen Reach pool with its own bundles.
-- [ ] QA 13 follow-up: a rival who leaves the realm during a contest ends it silently (`Ties.onLeave`): give it a line; contest and festival results in the welcome-back report.
+- [ ] QA 13 follow-up: a rival who leaves the realm during a contest ends it silently (`Ties.onLeave`): give it a line. (vNEXT: festivals and contests are in the welcome-back report.)
 - [ ] QA 13 follow-up (homestead owner): the stall's "sold while you were away" line lives in memory only; a reload before the first tick loses it (the gold is safe).
 - [ ] (critics 2026-12-20, editor) Content lane: solo middle levels (bands t2/t3) until Realm 2.0 has a playable gate; land B stays at its pair.
 - [ ] (critics 2026-12-20, arpg) Reedback Snapper: shut the shell on health lost per cycle (or blows at least 2 s apart), not every third blow; Gristlejaw gets one signature drop before R1.3 places it.

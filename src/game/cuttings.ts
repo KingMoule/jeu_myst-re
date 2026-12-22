@@ -73,9 +73,15 @@ export const UNDERCROFT_CAP = 1.4;
 /**
  * What an adventurer keeps, and bids for, of the Undercroft goods (Sim.tradeAtPost, after the crafters' input wants): a
  * delver who has been deep packs a tonic, and a stew from GLOOMROOT_DEPTH down; a seasoned grower a cutting or two of
- * each kind they can raise. Every bid on these goods, a brewer's for the crops too, is held to UNDERCROFT_CAP.
+ * each kind they can raise. Every bid on these goods, a brewer's for the crops too, is held to UNDERCROFT_CAP; the board's
+ * Needs, which pay over the market, never ask for them (needs.ts inputsNeed).
  */
-export function cuttingWants(a: AgentState, needs: Record<string, number>, priceCap: Record<string, number>) {
+export function cuttingWants(g: Game, a: AgentState, needs: Record<string, number>, priceCap: Record<string, number>) {
+  // (nobody delves on the shared realm yet, so no cutting can come up there: no bids that nothing could ever fill)
+  if (g.chunked) {
+    for (const id of UNDERCROFT_IDS) delete needs[id];
+    return;
+  }
   const deep = a.deepest ?? 0;
   if (fights(a) && deep >= CUTTING_DEPTH && a.gold > 1200 && (strHash(a.id) >>> 0) % PACKER_ONE_IN === 0) {
     needs.pot_undercap = Math.max(needs.pot_undercap ?? 0, 1);

@@ -2863,7 +2863,7 @@ export class Sim {
     // seed saved from the commons rows is kept for the croft's stall, never sold or bought (croftguests.ts)
     seedKeep(a, needs);
     // ML3: a tonic and a stew for the deep floors, a cutting for the shade cloth (cuttings.ts)
-    cuttingWants(a, needs, priceCap);
+    cuttingWants(g, a, needs, priceCap);
     // sell surplus
     // (perf 3d: the bag as it was before selling, without Object.entries' array per material)
     // (Gathering 3, perf: the key list rather than for-in, which re-checks every key of these dictionary-mode records;

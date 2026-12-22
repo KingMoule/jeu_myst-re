@@ -15,7 +15,8 @@ player can join at any step. Branch `feat/cuttings2`.
 5. **Use.** One in three of the deep delvers packs a tonic (depth 8+) and a stew (12+); a deep run uses up one of each,
    each taking `PACKED_EASE` off every floor's risk. The tonics can also be drunk on a hunt like any other.
 
-Bids on all six goods are held to `UNDERCROFT_CAP` (1.4x worth). Without it demand ran the tonic to its 3x ceiling.
+Bids on all six goods are held to `UNDERCROFT_CAP` (1.4x worth); the board's Needs never ask for them, and the shared realm,
+where nobody delves yet, wants none (QA F1, F2). Without it demand ran the tonic to its 3x ceiling.
 
 ## Build plan
 ### Built (kernel)
