@@ -1173,6 +1173,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] (critics 2026-12-20, must-have, arpg) Quest chase uniques missed on their one chest go to an "owed" list in `quests.pity`; later chase chests or a bounty's rare roll can pay one.
 - [x] (vNEXT) The Keeping Pool, a place for the middle levels (docs/design/keeping-pool.md).
 - [ ] The Keeping Pool with #398 (the local session, at its rebase): `wakePeatmaw` in src/game/keepingpool.ts calls `g.float(`; make it `g.floatSeen(`, as #398 does for Old Rootgrubber.
+- [ ] Leapers: every leaper slides off a player who stands still, as a place's own foe does (it may move the simhash).
 - [ ] The Keeping Pool, look: at night in 3D the water beside a lantern reads as a brown disc, not a black hole (technical-artist).
 - [ ] The Keeping Pool, next: adventurers use it (moves the simhash, needs a coarse offline version); a `REALM2_PLACES` row; an Ashen Reach pool with its own bundles.
 - [ ] QA 13 follow-up: a rival who leaves the realm during a contest ends it silently (`Ties.onLeave`): give it a line; contest and festival results in the welcome-back report.

@@ -3455,7 +3455,8 @@
 ## vNEXT — The Keeping Pool (world-builder; content, middle levels; swarm built)
 - The retrospective's first pick, a solo middle-levels item (docs/design/keeping-pool.md; no panel: one place, one session). A bog larder in the Mirefen: sink a bundle (hides, oak, vole haunches, moonbarley), haul it up 1-3 realm days later as leather, planks, jerky or brew. It never spoils; left the full count, the Peatmaw comes up with it. The first haul brings a parcel once.
 - Rules in `src/game/keepingpool.ts`, data in `src/data/keepingpool.ts`, look in `src/render/keepingpool.ts`; `PlaceDef.grove.step`, world gen step 30 on its own stream, 12 tiles off the roads so campsites stay put. Saved in the existing `places` maps, no save bump, simhash unchanged. Existing materials only.
-- Tests: tests/keepingpool.test.ts (12), tests/keepingpool-look.test.ts (5); shots in 3D and classic 2D.
+- QA gate: FAIL first (the Peatmaw came up on the player's own tile and had no leap), both fixed: `foeTile` in `src/game/keepingpool.ts` places it 1-2 tiles away, `behavior: 'leap'`, a blow 54.8 -> 36.5 before armour. Old Rootgrubber had the same spawn flaw and uses `foeTile` too; a place's own foe slides off whoever its leap hit (`src/game/behaviors.ts`).
+- Tests: tests/keepingpool.test.ts (14), tests/keepingpool-look.test.ts (5), tests/qa_pool.test.ts (8); world gen equal on 8 seeds but for the new tile; shots in 3D and classic 2D. Not checked: a real phone, the fight in 2D.
 
 ## vNEXT — QA 13: a hunt across v0.207 to v0.210 (qa-tester)
 - 11 cross-system scenarios (tests/qa_q13.test.ts): asks, bids, listings and the gate stall in one absence, season and week turning together, reloads in the middle of a festival, a contest and orders, full bags, 30 days away. Gold and goods balance in all of them.
