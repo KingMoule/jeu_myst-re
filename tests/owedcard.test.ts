@@ -125,7 +125,7 @@ describe('the words around it', () => {
     const title = '<div class="sect title">Owed to you</div>';
     const owing = journal(reader('q_palisade'));
     expect(owing).toContain(title);
-    expect(owing).toContain('Uniques from quests you have finished, and do not have now. Some reward chests may still hold one: their cards say so.');
+    expect(owing).toContain('Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so.');
     expect(owing).toContain(lore);
     const all = journal(held(reader('q_palisade')));
     expect(all).toContain(title);

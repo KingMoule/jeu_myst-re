@@ -248,7 +248,7 @@ describe('what is owed', () => {
     expect(questbookModel(g).journal.owed).toEqual(due.map((u) => ({ name: u.name, lore: u.lore })));
     const owing = journal(g);
     expect(owing).toContain('<div class="sect title">Owed to you</div>');
-    expect(owing).toContain('Uniques from quests you have finished, and do not have now. Some reward chests may still hold one: their cards say so.');
+    expect(owing).toContain('Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so.');
     for (const u of due) expect(owing).toContain(row(u));
     due.forEach((u, i) => (g.p.inv[i] = { kind: 'item', item: makeUnique(new RNG(3), u, 50) }));
     const held = journal(g);

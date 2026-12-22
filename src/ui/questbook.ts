@@ -561,7 +561,7 @@ function journalHtml(m: QuestbookModel): string {
     parts.push(
       `<div class="sect title">Owed to you</div>${
         J.owed.length
-          ? `<div class="q-sub dim fs-xs">Uniques from quests you have finished, and do not have now. Some reward chests may still hold one: their cards say so.</div>${owedHtml(J.owed)}`
+          ? `<div class="q-sub dim fs-xs">Uniques from quests you have finished, and do not have now. When a reward chest may hold one, its card says so.</div>${owedHtml(J.owed)}`
           : '<div class="q-sub dim fs-xs">Nothing is owed to you: you have every unique your finished quests can pay. If one leaves your hands, it is owed again.</div>'
       }`,
     );
