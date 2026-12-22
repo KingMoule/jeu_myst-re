@@ -436,8 +436,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     - [x] S3.4b — v0.208.2: one Contract Board for several players: standing, titles, commissions, the Moot's order, needs and gatherings per player; honours and thanks wait for an absent player.
     - [x] S3.4c — v0.208.2: caravans by player: guards' shares by ref, absent guards and sponsors paid and told at the join, the sponsored wagon and its goods on the book by owner, unsold crates to their owner's mailbox.
   - [x] v0.209.1 — S3.5a (gameplay): works, contests, loans and festivals by player.
-  - [x] vNEXT — S3.5b (gameplay; a croft for each player on the realm): homestead, lore shelf, croft goals and the 'tusk' trophy by player (own PLAN; outline in "Build plan S3.5" §7).
-  - [x] vNEXT — S3.5b also: homestead in the player document (openPlayer) and in the viewer (mirrorFor).
+  - [x] v0.213.0 — S3.5b (gameplay; a croft for each player on the realm): homestead, lore shelf, croft goals and the 'tusk' trophy by player (own PLAN; outline in "Build plan S3.5" §7).
+  - [x] v0.213.0 — S3.5b also: homestead in the player document (openPlayer) and in the viewer (mirrorFor).
   - [ ] Crofts on the realm, later: a lane from the south gate, so adventurers visit on foot, stay the night and barter at the stall.
   - [ ] Crofts on the realm, later: buying at another player's gate stall.
   - [ ] Crofts on the realm, later: looking in on the croft of a player who is away.

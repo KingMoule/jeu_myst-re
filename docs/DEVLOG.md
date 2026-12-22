@@ -3466,7 +3466,7 @@
 - Two tests depended on the machine: tests/qa_launch.test.ts failed at some hours of the day, on main too (a contract past its time, a Need whose poster was short of coin: who is on follows the clock; checked at all 24 hours now), and two timing budgets under load (market parts, chunk pass) now measure the fastest run.
 - tests/server-s36b-ws.test.ts failed on a slow GitHub runner: with a silence limit of 300 ms the first of four players was cut while the others joined. Two tests that are not about silence use `PATIENT` and wait for frames.
 
-## vNEXT — S3.5b: a croft for each player on the realm
+## v0.213.0 — S3.5b: a croft for each player on the realm
 - One plot outside the capital's south wall; each player sees and keeps their own croft there, and can look in on those of players in the game (a face: nothing kept, waiting or earned is sent).
 - The gate stall sells to adventurers within 48 tiles, each owner paid for their own goods; time away is counted once at the join, a day at most.
 - The five croft goals and "A Table Laid for Strangers" are open on the realm, the quest in its own words there (no gatherings yet).
