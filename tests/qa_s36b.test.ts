@@ -34,7 +34,7 @@ const until = async (what: () => boolean, ms = 8000) => {
 };
 
 // ------------------------------------------------------------------ servers, invites, devices
-const cfgFor = (home: string): ServerConfig => ({ ...defaultConfig(home, join(home, 'app')), port: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), backupDir: join(home, 'backups'), realm: true });
+const cfgFor = (home: string): ServerConfig => ({ ...defaultConfig(home, join(home, 'app')), port: 0, folk: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), backupDir: join(home, 'backups'), realm: true });
 function admin(app: ServerApp, path: string, body: unknown = {}): Promise<any> {
   const text = JSON.stringify(body);
   const headers = { 'X-HM-Admin': readFileSync(adminKeyFile(app.storage.dataDir), 'utf8').trim(), 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text) };
