@@ -12,9 +12,10 @@ import { accept, claim, pinQuest, questView } from '../src/game/quests';
 import { seenOnRoad } from '../src/game/roundseen';
 import { SEASON_LEN, seasonAt, seasonIndex } from '../src/game/seasons';
 import { makeUnique } from '../src/game/sets';
-import type { Game } from '../src/game/game';
-import { BOOK_TABS, bookHtml, hudArea, hudQuest, questCard, questbookModel } from '../src/ui/questbook';
-import { hero } from './questkit';
+import { Game } from '../src/game/game';
+import { newGame } from '../src/game/save';
+import { BOOK_TABS, Questbook, bookHtml, hudArea, hudQuest, questCard, questbookModel, welcomeHtml } from '../src/ui/questbook';
+import { SEED, hero } from './questkit';
 
 const desk = () => null;
 const phone = () => false;
@@ -174,7 +175,48 @@ describe('the Notices tab', () => {
     expect(claim(g, ROUND_ID)).toBe(true);
     listedIn('done');
   });
-  it.todo('nothing posted (book closed, or no bounty and an empty board): the empty text of quests3b-text.md §5; the Welcome page has the new Notices line between Available and Active');
+  it('nothing posted (no bounty, an empty board): the empty text of quests3b-text.md §5, on desktop and phone; before the book opens the board holds nothing; the Welcome page tells of Notices right after Available', () => {
+    const g = reader();
+    const bareBook = { ...questbookModel(g), notices: [], board: [] };
+    for (const folded of [desk, phone]) {
+      const html = bookHtml(bareBook, 'notices', folded);
+      expect(html).toContain("Nothing is pinned up right now. Bounties, the week's riddle, the season's rite and the Long Round are posted here.");
+      expect(html).not.toContain('What the board posts for a while');
+    }
+    // (a closed book is never drawn: Questbook.toggle and render refuse it. Its bounties hang on the Contract Board all the same)
+    const shut = new Game(newGame('Q', SEED), SEED);
+    expect(questbookModel(shut).open).toBe(false);
+    expect(questbookModel(shut).board).toEqual([]);
+    const page = welcomeHtml();
+    expect([...page.matchAll(/<li>(?:<b>(\w+)<\/b>)?/g)].map((m) => m[1]).slice(0, 3)).toEqual(['Available', 'Notices', 'Pin']);
+    expect(page).toContain('<li><b>Notices</b>: what comes and goes by the day, the week and the season.</li>');
+  });
+  it('the panel: offers shown on the tab are marked seen when the book closes; a claimed round makes no "Reward:" toast (its def is already the posted week\'s), an authored quest still does', () => {
+    const g = reader();
+    const toasts: string[] = [];
+    const open = new Set<string>();
+    const el = { classList: { contains: (c: string) => open.has(c), add: (c: string) => open.add(c), remove: (c: string) => open.delete(c) }, addEventListener: () => {}, querySelector: () => null, innerHTML: '', scrollTop: 0 };
+    const book = new Questbook(g, { toast: (t) => void toasts.push(t), modal: () => () => {}, goalsDirty: () => {}, beforeOpen: () => {} }, el as unknown as HTMLElement, () => false);
+    const fresh = () => questbookModel(g).board.filter((s) => s.card?.fresh).map((s) => s.id);
+    expect(fresh()).toEqual([WEEK_ID, ROUND_ID, riteNow(g)]);
+    // (with a quest running, the book opens on the tab it was left on)
+    expect(accept(g, 'q_drowned_asks')).toBe(true);
+    book.tab = 'notices';
+    book.toggle(true);
+    expect(book.tab).toBe('notices');
+    expect(el.innerHTML).toContain('The Long Round');
+    expect(fresh()).toHaveLength(3);
+    book.toggle(false);
+    expect(fresh()).toEqual([]);
+
+    const old = round(g);
+    finish(g, ROUND_ID);
+    expect(toasts.some((t) => t.startsWith('Reward:'))).toBe(false);
+    expect(old.def.reward.xp).toHaveLength(1);
+    g.p.quests!.a.q_drowned_asks.s = questView(g, 'q_drowned_asks')!.steps.length;
+    expect(claim(g, 'q_drowned_asks')).toBe(true);
+    expect(toasts.some((t) => t.startsWith('Reward:'))).toBe(true);
+  });
   it('no HTML gets in by a name: seenOnRoad(g, road, "<b>x") is printed escaped', () => {
     const g = reader();
     seenOnRoad(g, round(g).road.id, '<b>x');

@@ -1,9 +1,12 @@
 // Q11b: slice B played headless, in Game (docs/design/quests3b-build.md §5). The kit is tests/questkit.ts, the worked examples of the
 // chapter before are tests/questch3a.test.ts.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE } from '../src/data/items';
 import { QUEST, type Cond } from '../src/data/quests';
+import { QUEST_BY_ID, QUEST_TALK } from '../src/data/questchat';
+import { ROUND, ROUND_HANDS, ROUND_ROADS } from '../src/data/questround';
 import { xpForLevel } from '../src/data/skills';
+import { QUEST_GAP } from '../src/game/chatdirector';
 import { makeContract, playerHandIn } from '../src/game/contracts';
 import { FACTOR_GOODS, factorSell } from '../src/game/factor';
 import type { Game } from '../src/game/game';
@@ -13,9 +16,12 @@ import { WEEK_LEN, postedNotices, weekIndex } from '../src/game/notices';
 import { ROUND_COMBAT, ROUND_GOAL, ROUND_ID, longRound } from '../src/game/longround';
 import { abandon, accept, claim, defOf, offer, questStatus, questView, tickQuests } from '../src/game/quests';
 import { RUIN_DAY, SHARD_SURE, ruinSearched, searchRuin } from '../src/game/ruins';
+import { seenOnRoad } from '../src/game/roundseen';
 import { BOOK_TABS, bookHtml, questbookModel } from '../src/ui/questbook';
 import { clickPlace, hero, reload, setPart, standAt } from './questkit';
 import { as, second } from './s33b-kit';
+
+afterEach(() => void vi.restoreAllMocks());
 
 const LOOP = 'q_looping_hand';
 const gear = (g: Game) => [...g.p.inv.flatMap((e) => (e && e.kind === 'item' ? [e.item] : [])), ...g.s.market.mailbox.items];
@@ -64,7 +70,6 @@ describe('the Long Round', () => {
   });
 
   it('offered from Combat 46 with the goal `stair` done, not at 45, not without the goal; last in postedNotices(g)', () => {
-
     const at = hero(ROUND_COMBAT);
     expect(questStatus(at, ROUND_ID)).toBe('available');
     expect(offer(at).map((d) => d.id)).toContain(ROUND_ID);
@@ -79,7 +84,6 @@ describe('the Long Round', () => {
     }
   });
   it('away for the week: taken in week 3, back in week 5 (reload between): still week 3\'s road and hand, still claimable, and week 5\'s own can then be taken; week 4\'s is not owed', () => {
-
     let g = hero(60);
     toWeek(g, 3, 60);
     const was = longRound(g, 3)!;
@@ -113,7 +117,6 @@ describe('the Long Round', () => {
     expect(accept(g, ROUND_ID)).not.toBe(true);
   });
   it('claimed in week 5 after being taken in week 3: rc is 3, week 5\'s is available at once; claimed again never pays', () => {
-
     const g = hero(60);
     toWeek(g, 3, 60);
     expect(accept(g, ROUND_ID)).toBe(true);
@@ -129,8 +132,32 @@ describe('the Long Round', () => {
       expect(JSON.stringify([h.p.xp, h.p.gold, h.p.inv, h.s.market.mailbox.items, h.p.quests])).toBe(had);
     }
   });
-  it('set aside in week 3 (abandon) after one step: taken up again the same week it resumes at that step (questView().resumes is 1); in week 4 it is offered with no `resumes` and starts at step 0 on week 4\'s road', () => {
+  it('eight hours away, a week change among them: a claimed round is not paid again, a running one keeps its road, its step and its one pay', () => {
+    const AWAY = 8 * 3600;
+    let g = hero(60);
+    toWeek(g, 3, 60);
+    expect(accept(g, ROUND_ID)).toBe(true);
+    play(g, ROUND_ID);
+    expect(claim(g, ROUND_ID)).toBe(true);
+    g.sim.catchUp(AWAY, { step: 600 });
+    g = reload(g);
+    expect([weekIndex(g.now), questStatus(g, ROUND_ID), claim(g, ROUND_ID), accept(g, ROUND_ID) === true]).toEqual([3, 'done', false, false]);
 
+    g = hero(60);
+    g.s.time = 4 * WEEK_LEN - AWAY / 2;
+    expect(accept(g, ROUND_ID)).toBe(true);
+    deed(g, ROUND_ID);
+    const { steps } = defOf(g, ROUND_ID)!;
+    g.sim.catchUp(AWAY, { step: 600 });
+    g = reload(g);
+    expect(weekIndex(g.now)).toBe(4);
+    expect([questStatus(g, ROUND_ID), g.p.quests!.a[ROUND_ID].s]).toEqual(['active', 1]);
+    expect(defOf(g, ROUND_ID)!.steps).toEqual(steps);
+    play(g, ROUND_ID);
+    expect([claim(g, ROUND_ID), claim(g, ROUND_ID)]).toEqual([true, false]);
+    expect(g.p.quests!.rc[ROUND_ID]).toBe(3);
+  });
+  it('set aside in week 3 (abandon) after one step: taken up again the same week it resumes at that step (questView().resumes is 1); in week 4 it is offered with no `resumes` and starts at step 0 on week 4\'s road', () => {
     const g = hero(60);
     toWeek(g, 3, 60);
     expect(accept(g, ROUND_ID)).toBe(true);
@@ -152,7 +179,6 @@ describe('the Long Round', () => {
     expect(defOf(g, ROUND_ID)!.steps).toEqual([...next.road.steps, ...next.hand.steps]);
   });
   it('two players of one Game: the same road and hand in the same week, each their own run, rc, xp and chest; one\'s acts never count for the other', () => {
-
     const g = hero(60);
     const a = g.actor;
     const b = second(g, 'Bryn');
@@ -187,7 +213,6 @@ describe('the Long Round', () => {
     }
   });
   it('the four hands by the real deeds: a Need filled (fillNeed, extra "need") counts and a contract does not; ruins by searchRuin at two ruins; a sale to the factor by factorSell; a caravan by g.act("caravan","far")', () => {
-
     /** A round whose hand is `hand`, taken, its road walked: the hand's step is the current one. */
     const atHand = (hand: string) => {
       const g = hero(60);
@@ -249,12 +274,54 @@ describe('the Long Round', () => {
     wagon.g.act('caravan', 'far');
     expect(questStatus(wagon.g, ROUND_ID)).toBe('ready');
   });
-  it.todo('the lines: accept and claim speak through the slice A reader from QUEST_BY_ID.rq_round only, over 40 weeks (as tests/qa_q11a.test.ts hears them), and no line names a road, a hand or who walks it');
+  it('the lines: over 40 weeks one of five adventurers near says one line at each accept and each claim, the round\'s own or the reader\'s general ones, whatever the chest\'s piece made the others say; none names a road, a hand or who walks it', () => {
+    const g = hero(60);
+    const crew = g.s.agents.slice(0, 5); // (a level and a rare piece take four of them at most: a remark, its answer, two cheers)
+    g.s.nextAgentAt = Infinity;
+    for (const road of ROUND_ROADS) seenOnRoad(g, road.id, g.s.agents[5].name);
+    // what is handed to the chat: the reader's line through questSaid, and everybody's names
+    const director = g.sim.director;
+    const real = director.questSaid.bind(director);
+    const heard: string[] = [];
+    vi.spyOn(director, 'questSaid').mockImplementation((x, y, who, say) =>
+      real(x, y, who, (speaker, r) => {
+        const text = say(speaker, r);
+        heard.push(text);
+        return text;
+      }),
+    );
+    const fill = (t: string) => t.split('{p}').join(g.p.name).split('{quest}').join(ROUND.title);
+    const own = { accept: QUEST_BY_ID[ROUND_ID].accept!.map(fill), claim: QUEST_BY_ID[ROUND_ID].claim.map(fill) };
+    const general = (cause: 'accept' | 'claim') => [...Object.values(QUEST_TALK[cause].open).flat(), ...Object.values(QUEST_TALK[cause].byPers).flat()].map(fill);
+    const fromOwn = { accept: 0, claim: 0 };
+    const beside = () => crew.forEach((a) => Object.assign(a, { online: true, toggleAt: g.now + 1e9, quitAt: Infinity, hp: 999, x: g.p.x + 2, y: g.p.y, lastChat: -999 }));
+    for (let w = 0; w < 40; w++) {
+      toWeek(g, w, 60);
+      for (const cause of ['accept', 'claim'] as const) {
+        beside();
+        heard.length = 0;
+        const said = director.questLines;
+        if (cause === 'accept') expect(accept(g, ROUND_ID)).toBe(true);
+        else {
+          g.p.quests!.a[ROUND_ID].s = defOf(g, ROUND_ID)!.steps.length;
+          expect(claim(g, ROUND_ID)).toBe(true);
+        }
+        expect([heard.length, director.questLines - said], `week ${w} ${cause}`).toEqual([1, 1]);
+        expect([...own[cause], ...general(cause)], `week ${w} ${cause}`).toContain(heard[0]);
+        if (own[cause].includes(heard[0])) fromOwn[cause]++;
+        g.s.time += QUEST_GAP + 1;
+      }
+    }
+    expect(fromOwn.accept).toBeGreaterThan(0);
+    expect(fromOwn.claim).toBeGreaterThan(0);
+    const names = [...ROUND_ROADS, ...ROUND_HANDS].map((r) => r.label).concat('Thornwake', 'Sepulchre', 'Rime', 'colossus', 'colossi', 'rifts?', 'Scorchwell', 'factor', 'ruins?', 'caravan', 'wagon', ...g.s.agents.map((x) => x.name));
+    const named = new RegExp(`\\b(${names.join('|')})\\b`, 'i');
+    for (const l of [...own.accept, ...own.claim, ...general('accept'), ...general('claim')]) expect(l).not.toMatch(named);
+  });
 });
 
 describe('The Looping Hand', () => {
   it('from the shrine\'s stone to the pay by real clicks: offered at gw_cairn past the goals cairn and embers, at Combat 25 (28 - 3), not at 24; accepted; searches until a shard (at most four), the click at Dusk, 460 gold, the title Reader of Stones, an offhand', () => {
-
     const def = QUEST[LOOP];
     const cl = def.band[0] - 3;
     expect(questStatus(hero(cl - 1), LOOP)).toBe('locked');
@@ -296,7 +363,6 @@ describe('The Looping Hand', () => {
     expect(BASE[got[0].base].slot).toBe('offhand');
   });
   it('set aside with the shard in hand, saved, loaded, taken up again: the same step; claimed: never offered again', () => {
-
     let g = hero(40);
     expect(accept(g, LOOP)).toBe(true);
     addMat(g.p.inv, 'ruin_relic', 1);
@@ -333,7 +399,6 @@ describe('old saves', () => {
     expect(postedNotices(b).map((d) => d.id)).toContain(ROUND_ID);
   });
   it('a damaged round (run s 99, c -4, t "x"; rc { rq_round: "x" } or 1e9) is repaired, dropped or simply not offered this week, never a crash; the panel renders', () => {
-
     const damaged = (a: object, rc: object) => {
       const g = hero(60);
       g.p.quests = { v: 1, a, d: ['q_bread_bristles'], j: [], titles: [], seen: [], rc, pity: 0, w: 1 } as any;

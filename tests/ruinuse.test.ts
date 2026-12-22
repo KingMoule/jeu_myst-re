@@ -78,6 +78,22 @@ describe('the riddle at the ruins', () => {
     expect(heard.filter((l) => DONE_TODAY.test(l))).toEqual([]);
   });
 
+  it('a click that answers nothing at ruins done today is told so as ever, riddle or not: no shard at Dusk, a shard by Day', () => {
+    for (const [part, shard, word] of [['Dusk', 0, MISS.items], ['Day', 1, MISS.time]] as const) {
+      const g = atRuin('Day');
+      bareDay(g, 0, ensureRuins(g.s).dry);
+      searchRuin(g, 0);
+      if (shard) addMat(g.p.inv, SHARD, shard);
+      setPart(g, part);
+      const heard = hear(g);
+      expect(searchRuin(g, 0)).toBe('done');
+      expect(heard[0]).toBe(word);
+      expect(heard.filter((l) => DONE_TODAY.test(l))).toHaveLength(1);
+      expect(questStatus(g, Q)).toBe('active');
+      expect(countMat(g.p.inv, SHARD)).toBe(shard);
+    }
+  });
+
   it('by Day with a shard: miss.time, the shard is kept, the search goes on as ever; from too far (standAt 5 tiles off): "far", no act, no toast', () => {
     const g = atRuin('Day');
     addMat(g.p.inv, SHARD, 1);

@@ -46,9 +46,11 @@ describe('the week picks the road and the hand', () => {
     expect(ids(later, 0, 40)).toEqual(ids(FOUR, 0, 40));
     expect(ids(later, 40, 90)).toContain('e');
     ids(later, 0, 90).forEach((id, w, all) => expect(id).not.toBe(all[w - 1]));
+    // the odd week just before it included, whatever the seed (an odd week looks at the next)
+    for (let seed = 1; seed <= 200; seed++) expect(roundRoad(seed, 39, later)!.id, `seed ${seed}`).toBe(roundRoad(seed, 39, FOUR)!.id);
   });
 
-  it('the hand: the same for the same seed and week whatever the order of the rows; over the 200 seeds 7919, 2 * 7919, ... and 104 weeks each of ROUND_HANDS comes more than 4,500 times, and each of the 16 pairs of a road and a hand more than 800 times', () => {
+  it('the hand: the same for the same seed and week whatever the order of the rows; over the 200 seeds 7919, 2 * 7919, ... and 104 weeks each of ROUND_HANDS comes more than 4,500 times, and each of the 16 pairs of a road and a hand more than 1,100 times: the road says nothing of the hand', () => {
     const hands: Record<string, number> = {};
     const pairs: Record<string, number> = {};
     for (let n = 1; n <= 200; n++) {
@@ -63,7 +65,7 @@ describe('the week picks the road and the hand', () => {
     }
     for (const h of ROUND_HANDS) expect(hands[h.id], h.id).toBeGreaterThan(4500);
     expect(Object.keys(pairs)).toHaveLength(ROUND_ROADS.length * ROUND_HANDS.length);
-    for (const [pair, n] of Object.entries(pairs)) expect(n, pair).toBeGreaterThan(800);
+    for (const [pair, n] of Object.entries(pairs)) expect(n, pair).toBeGreaterThan(1100);
   });
 });
 

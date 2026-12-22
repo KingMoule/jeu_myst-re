@@ -17,7 +17,7 @@ then taken out again: type it as is.
 | 8 | "Collection list", the shield | No code: the goods list of the Trading Post; the chest's slot is `offhand` |
 | 9 | "Level 46-99" | `questView().level`: "Level 46+" when the band's top is 99 and its foot above 1, "Any level" when it is 1 (the rites). Every authored quest keeps its text (W1.4) |
 | 10 | The factor buys only 23 goods | The hand asks for ten goods of **any** kind (no id), and `factorSell` refuses all but `FACTOR_GOODS`, so nothing off the board can count, or be asked for. Proven by a test (W2.4) |
-| 11 | **No road twice running: the spec's rule changed** | "Leave out last week's raw winner" can still repeat a road (raw A, A, B gives B, B). Instead: an **even** week takes the best score; an **odd** week leaves out the winners of both even weeks beside it. No chain of look-backs. Over 20,800 weeks: 0 repeats, each road 24 to 26% |
+| 11 | **No road twice running: the spec's rule changed** | "Leave out last week's raw winner" can still repeat a road (raw A, A, B gives B, B). Instead: an **even** week takes the best score; an **odd** week leaves out the winners of both even weeks beside it. No chain of look-backs. Over 20,800 weeks: 0 repeats, each road 25%, each of the 16 pairs 6% (§9) |
 | 12 | Rows added later | They need `since` (a week still to come). An odd week judges the week after it with the rows known now, so a release never changes the running week |
 | 13 | **Tab H9: the spec's half not taken** | The ticket ("existing tabs unchanged in order and behaviour") wins over "Available keeps authored quests only": Available, Active and Done list the notices as today, and the Notices tab **also** holds all that rotates |
 | 14 | Where the round is posted | Only in a realm with Scorchwell (`roundPosted`): the chunked server realm has no outposts yet, so no factor and no caravan. It appears there by itself once it has them. Every solo realm has it |
@@ -1049,3 +1049,11 @@ those only needed their `ruin` case or the new ids; `qa_q11a` named "chapters 1 
 - [ ] Questbook: the claim toast of the week's riddle reads the new week's reward when an old one is claimed late (the chat line is right).
 - [ ] Server: post the Long Round once the chunked realm has Scorchwell and its caravans.
 - [ ] Questbook: should Available leave the notices to their own tab (quests3.md H9)? Ask after players have used the new tab.
+
+## 9. Review (after wave 3): what changed from the text above
+- **The draw's hash** (`src/game/longround.ts`, `hash`): plain FNV-1a scored weeks and rows that differ by a letter alike, so a road told of its hand (pairs 936 to 1,531 of 1,300) and one week told of the next. A last stir evens it (1,256 to 1,336). Done before
+  the first release: **after it the hash must never change**, or the running week would.
+- **The claim line was starved** (`src/game/chatdirector.ts` `questSaid`, `src/game/sim.ts` `farCheer`): a chest's rare piece or a level is remarked on first and silenced the whole area for the quest's own line (0 of 40 for the round, The Looping Hand and Letters for the Kiln; 2 to 4 of 40 lost for slice A's two). Now
+  that remark still comes first and its speakers are done, but somebody else nearby may still speak of the quest. With one adventurer near, the remark alone is heard. `questSaid` reads one more runtime map; no budget and no dice of the sim move.
+- **A closed book** is never drawn (`toggle` and `render` refuse it), so `noticeCards` needs no check of its own. The Welcome page has no Active line: the order is Available, Notices, Pin.
+- Titles corrected: a realm has 4 ruins (two seeds make the 8); a ruin's finder is kept in `ruins.by`, there is no `rs.today`; a Need is filled by `playerFill`; an `rc.rq_round` from a week far off bars nothing and the next claim writes over it (wanted).

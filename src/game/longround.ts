@@ -22,7 +22,10 @@ export const roundXp = (level: number): number => Math.max(ROUND_XP_MIN, Math.ro
 function hash(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
-  return h >>> 0;
+  // (stirred to the last bit: weeks and rows that differ by one letter must not score alike)
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
 }
 
 /** The row with the best score in `week`, of those known by week `asOf` and not in `out`. */
