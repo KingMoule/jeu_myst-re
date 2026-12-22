@@ -1,0 +1,21 @@
+{
+  "id": "tick-v2",
+  "topic": "live-timing",
+  "owner": "engine-programmer",
+  "rule": "Preserve solo ordering, price-time ties, live-only scans and the 3 ms p95 limit.",
+  "why": "Recurring expensive updates can be hidden by a good mean.",
+  "source": "docs/QUALITY.md",
+  "files": [
+    "src/game/sim.ts",
+    "src/game/market.ts",
+    "src/game/allies.ts",
+    "src/game/questboard.ts"
+  ],
+  "checks": [
+    "tests/pop2scale.test.ts",
+    "tests/marketindex.test.ts",
+    "scripts/retention.ts"
+  ],
+  "result": "After integrating #391 at ee55dc6 the single-worker optional run measured 1.82 ms p95 against 3 ms. All 19 checks in the five stress and regression files passed.",
+  "replaces": "tick-v1"
+}

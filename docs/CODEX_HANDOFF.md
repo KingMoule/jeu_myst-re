@@ -1,7 +1,7 @@
-# Codex handoff • P8-5d40109 • internal only
+# Codex handoff • P8-ee55dc6 • internal only
 
 **Lead, before planning or assigning work** — read this file. Record
-`ACK P8-5d40109 | reviewed by <lead> | <disposition> | <open checks>` in the internal plan.
+`ACK P8-ee55dc6 | reviewed by <lead> | <disposition> | <open checks>` in the internal plan.
 Add the first ACK to SPRINT. Keep all file names, digests, decisions and evidence private.
 
 ## First run
@@ -15,8 +15,8 @@ Add the first ACK to SPRINT. Keep all file names, digests, decisions and evidenc
   tickets needed a retry. Drop paperwork that does not change a decision. No token savings measured yet.
 
 ## Keep open
-- See docs/PLAYTEST_P6.md and the register for the physical phone, listening, first-session, interrupted
-  two-device restore and post-S3.4a timing checks. Keep P1–P4 and P6 protections during integration.
+- See docs/PLAYTEST_P6.md and the register for the physical phone, listening, first-session and interrupted
+  two-device restore checks. See tick-v2 for the completed S3.4 retest. Keep P1–P4 and P6 protections during integration.
   The scripted checks do not replace a human playtest.
 - Preserve other worktrees and outstanding PRs. Coordinate overlapping files, serialize releases and
   verify the deployed SHA. No game build changes or new player-facing version in phase 8.
