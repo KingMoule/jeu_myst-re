@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { RNG } from '../src/core/rng';
 import { REALM2_SEED } from '../src/data/realm2';
 import { addMat, countMat } from '../src/game/inventory';
-import { ensureNeeds } from '../src/game/needs';
+import { ensureNeeds, postNeed } from '../src/game/needs';
 import { BigWorld, CAMP_BERTH, realm2Realm } from '../src/game/realm/bigworld';
 import { realm2Plan } from '../src/game/realm/plan';
 import { openStorage } from '../server/storage';
@@ -94,7 +94,14 @@ describe('a Need nobody can pay', () => {
     for (let i = 0; i < 400; i++) h.tick();
     const s = h.world.stations.find((q) => q.id === 'contracts')!;
     put(h, WICK, s.x, s.y);
-    const n = ensureNeeds(h.game.s).open.find((x) => x.kind !== 'gear' && !x.q && x.mat)!;
+    // A live board can have no unreserved supply notice after 400 ticks. Stage the
+    // notice with the real posting path before its poster runs out of money.
+    const poster = h.game.s.agents[0];
+    const n = postNeed(h.game, {
+      id: 0, kind: 'supplies', by: poster.id, name: poster.name, hub: 'town',
+      mat: 'pot_heal_2', qty: 2, why: 'test', pay0: 50,
+      postedAt: h.game.now, expiresAt: h.game.now + 3600,
+    }, false);
     h.game.sim.byId(n.by)!.gold = 0;
     as(h, WICK, (g) => addMat(g.p.inv, n.mat!, n.qty!));
     const has = () => as(h, WICK, (g) => [g.p.gold, countMat(g.p.inv, n.mat!)]);

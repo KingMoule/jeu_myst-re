@@ -17,6 +17,9 @@ Add the first ACK to SPRINT. Keep all art details, filenames, screenshots and lo
   the cross-view pass. Keep UI informed of the roof label reserve. No state, balance or server changes.
 
 ## Evidence
+- Run 51083707626 passed s35-keeper but qa_l3 lacked a qualifying random notice. It now stages
+  one with postNeed after the 400 ticks. Refusal, resource and removal checks are unchanged.
+  Local retest with related suites passed (24 checks) and both TypeScript checks passed.
 - PR #395 run 51077503367 failed s35-keeper at the staged lay after 400 live updates. The original
   passed locally. An isolated depleted-stock probe reproduced the same assertion, though CI did
   not log the inventory. Stage the blocks immediately before that action. All 1200 updates,
