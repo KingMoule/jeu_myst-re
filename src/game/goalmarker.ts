@@ -72,9 +72,14 @@ export function goalCount(done: readonly string[], realm = pageGoals.realm): { d
   return { done: realm ? all.filter((q) => done.includes(q.id)).length : done.length, of: all.length };
 }
 
-/** Has this character done nothing yet: their first arrival (the realm's page greets them as one)? */
-export const justArrived = (p: { goalsDone: readonly string[]; stats: { gathered: number; kills: number; deaths: number } }): boolean =>
-  !p.goalsDone.length && !p.stats.gathered && !p.stats.kills && !p.stats.deaths;
+/** Seconds in the realm after which a character has arrived: a first connection is sent its first view well before. */
+const ARRIVING_S = 2;
+/**
+ * Is this character arriving for the first time (the realm's page greets them as one)? Asked of the first view a page is
+ * sent: they have done nothing and spent no time there yet, so the greeting comes once, whatever device they return on.
+ */
+export const justArrived = (p: { goalsDone: readonly string[]; stats: { gathered: number; kills: number; deaths: number; playSeconds: number } }): boolean =>
+  p.stats.playSeconds < ARRIVING_S && !p.goalsDone.length && !p.stats.gathered && !p.stats.kills && !p.stats.deaths;
 
 export interface MarkerWorld {
   px: number;

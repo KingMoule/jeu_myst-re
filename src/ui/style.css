@@ -380,7 +380,7 @@ canvas.chart { width: 100%; height: 120px; background: #100c08; border: 1px soli
   animation: age-fade 7s ease-in-out forwards;
 }
 @media (max-width: 600px) {
-  .age-banner { font-size: 17px; white-space: normal; text-align: center; width: calc(90 * var(--vw)); }
+  .age-banner { top: 62%; font-size: 17px; white-space: normal; text-align: center; width: calc(90 * var(--vw)); }
 }
 @keyframes age-fade {
   0% { opacity: 0; transform: translate(-50%, -40%); }

@@ -63,9 +63,9 @@ describe('a realm that ran v0.211.0, on this map', () => {
     expect(await stands(149047)).toBe(false);
   }, 60_000);
 
-  // DEFECT (minor, once): clearVerges numbers the haunts anew (content.ts), and server/realm.ts:316 hands the saved times
-  // (chunk * 256 + n) to the new numbers: three of the four elites slain just before the update stand again at once.
-  it.fails('an elite slain on the old map stays away over the update', async () => {
+  // (was a defect: clearVerges numbers the haunts anew, and the saved times, chunk * 256 + n, went to the new numbers:
+  // harness.ts eliteBack finds the elite by its chunk)
+  it('an elite slain on the old map stays away over the update', async () => {
     expect(await stands(149065)).toBe(false);
   }, 60_000);
 });

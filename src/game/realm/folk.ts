@@ -37,6 +37,8 @@ const WANDER_S = 10;
 const NODE_R = 14;
 /** Traders and crafters stand this close to the market's door or the bench. */
 const STALL_R = 3;
+/** ...and of the market's, where a third of the hunters and gatherers come. */
+const SQUARE_R = 5;
 /** How long before the start their first errand may have begun (a walk across the open lands). */
 const SETTLE_S = 900;
 /** The capital's stations a craft errand goes to. */
@@ -112,14 +114,14 @@ export class Folk implements FolkLink {
     const stations = this.w.big.sitesIn(h.x - h.safe, h.y - h.safe, h.x + h.safe, h.y + h.safe).filter((s) => s.kind === 'station');
     this.benches = stations.filter((s) => BENCHES.includes(s.ref ?? '')).map((s) => this.standing(s)).filter((l) => l.length);
     const door = stations.find((s) => s.ref === 'market');
-    this.stalls = door ? this.standing(door) : [];
+    this.stalls = door ? this.standing(door, SQUARE_R) : [];
   }
 
-  /** The middles of the walkable tiles within STALL_R of a station. */
-  private standing(s: RealmSite): [number, number][] {
+  /** The middles of the walkable tiles within `r` of a station, its door's own left free. */
+  private standing(s: RealmSite, r = STALL_R): [number, number][] {
     const out: [number, number][] = [];
-    for (let dy = -STALL_R; dy <= STALL_R; dy++)
-      for (let dx = -STALL_R; dx <= STALL_R; dx++) if (this.w.walkable(s.x + dx, s.y + dy)) out.push([s.x + dx + 0.5, s.y + dy + 0.5]);
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) if ((dx || dy) && this.w.walkable(s.x + dx, s.y + dy)) out.push([s.x + dx + 0.5, s.y + dy + 0.5]);
     return out;
   }
 
@@ -278,13 +280,21 @@ export class Folk implements FolkLink {
       if (spot) ({ at, yields } = spot);
       else act = 'idle';
     } else if (act === 'craft') {
-      if (this.benches.length) at = r.pick(r.pick(this.benches));
-    } else if (act === 'trade') at = this.stall();
+      if (this.benches.length) at = this.untaken(a, r.pick(this.benches));
+    } else if (act === 'trade') at = this.stall(a);
     return this.send(a, act, at ?? this.home(a), yields);
   }
 
-  private stall(): [number, number] | null {
-    return this.stalls.length ? this.r.pick(this.stalls) : null;
+  private stall(a: AgentState): [number, number] | null {
+    return this.stalls.length ? this.untaken(a, this.stalls) : null;
+  }
+
+  /** One of these tiles where nobody else stands or is going to stand (any of them when all are taken). */
+  private untaken(a: AgentState, tiles: readonly [number, number][]): [number, number] {
+    const taken = new Set<number>();
+    for (const [id, b] of this.bodies) if (id !== a.id) taken.add(Math.floor(b.y) * this.w.mapW + Math.floor(b.x));
+    const open = tiles.filter(([x, y]) => !taken.has(Math.floor(y) * this.w.mapW + Math.floor(x)));
+    return this.r.pick(open.length ? open : (tiles as [number, number][]));
   }
 
   /** The place of a fight or gather errand: beside a player (60 %, not over CROWD), else in a district. */
@@ -584,7 +594,7 @@ export class Folk implements FolkLink {
   private fight(a: AgentState, b: Body, rt: Runtime, dt: number) {
     const g = this.g;
     if (a.hp < rt.stats.maxHp * 0.35 && !g.sim.liveEat(a)) {
-      this.send(a, 'trade', this.stall() ?? this.home(a), '');
+      this.send(a, 'trade', this.stall(a) ?? this.home(a), '');
       return;
     }
     let m = rt.target;

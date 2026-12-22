@@ -342,6 +342,9 @@ wires the plan below onto them. The sketch places lands and says what lies betwe
   edges with road length and `open`; world-map travel, caravans, haulers and the coarse sim; < 0.2 ms. **L1, chunk
   portals** (HPA-style): border portals per chunk (walkable runs split every 16 tiles) with cached in-chunk distances;
   abstract A* over up to 7x7 chunks, p95 <= 2 ms, <= 3,000 expansions. Unwoven thresholds are a runtime mask.
+- **A player's far walk is a journey** (`planPath`): past L0's reach, between two places within 8 tiles of roads, it
+  follows the road (unless 1.6x longer), and every piece keeps 9 tiles from a camp's banner, except the camp the walker
+  starts in or goes to, or where no way round is close by. Bodies and monsters are not led so.
 - **L0, local A*** (today's `findPath`, a chunk pair, `maxIter` 8,000) refines one leg at a time; monsters use L0 only.
   Long trips: L2 legs refined lazily while chunks ahead generate. Server: path queries per tick capped (population2
   sets the share); a failed L1 query falls back to the L2 road leg. The 9 `findPath` callers go through `WorldLike`.
