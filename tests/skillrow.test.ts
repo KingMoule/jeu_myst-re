@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { levelProgress, xpForLevel, MAX_LEVEL } from '../src/data/skills';
-import { hudSkill, skillPctLabel, skillXpLine, togglePin, XpRate, xpRateLine } from '../src/ui/skillrow';
+import { migrate, newGame } from '../src/game/save';
+import { hudSkill, savedPin, skillPctLabel, skillXpLine, togglePin, XpRate, xpRateLine } from '../src/ui/skillrow';
 
 const fmt = (n: number) => String(Math.floor(n));
 
@@ -92,5 +93,15 @@ describe('skill pin (Polish: UI 2)', () => {
     expect(togglePin(null, 'mining')).toBe('mining');
     expect(togglePin('mining', 'mining')).toBeNull();
     expect(togglePin('mining', 'fishing')).toBe('fishing');
+  });
+  it('the pin survives a save and a load; an old save has none; an unknown skill is ignored', () => {
+    const s = newGame('Pin');
+    expect(savedPin(migrate(JSON.parse(JSON.stringify(s))).settings.hudSkill)).toBeNull();
+    s.settings.hudSkill = 'fishing';
+    expect(savedPin(migrate(JSON.parse(JSON.stringify(s))).settings.hudSkill)).toBe('fishing');
+    // unpinned: nothing is left in the save
+    s.settings.hudSkill = undefined;
+    expect(JSON.stringify(s)).not.toContain('hudSkill');
+    for (const bad of ['juggling', 'toString', '', 3, null, {}]) expect(savedPin(bad)).toBeNull();
   });
 });

@@ -493,6 +493,10 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
      toast wraps only when it is longer than the phone, not at half its width */
   #toasts { top: 30%; z-index: 30; width: calc(92 * var(--vw)); }
   .toast { font-size: 15px; white-space: normal; text-align: center; max-width: calc(90 * var(--vw)); padding: 3px 22px; }
+  /* the goal / quest card is up (renderGoals sets display: block): toasts keep to the lane on its left, whatever its
+     height (148px = #hudright's 124px + 8px margin, 8px between, 8px on the left). Under a sheet: full width again */
+  #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts { left: 8px; width: calc(100 * var(--vw) - 148px); transform: none; }
+  #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts .toast { max-width: 100%; padding: 3px 12px; overflow-wrap: anywhere; }
   #tip { max-width: calc(calc(100 * var(--vw)) - 16px); }
 
   /* panels become full-width bottom sheets */

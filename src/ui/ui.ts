@@ -15,7 +15,7 @@ import { ZONES } from '../data/monsters';
 import { bindFactor, factorHtml, factorTitle } from './factor';
 import { PLAYER_RECIPES, STATION_NAMES, craftedIlvl, type StationId } from '../data/recipes';
 import { SKILLS, SKILL_BY_ID, levelProgress } from '../data/skills';
-import { XpRate, hudSkill, skillPctLabel, skillXpLine, togglePin, xpRateLine } from './skillrow';
+import { XpRate, hudSkill, savedPin, skillPctLabel, skillXpLine, togglePin, xpRateLine } from './skillrow';
 import { plural, urgentSummary } from './text';
 import { snareTipHtml } from './trapping';
 import { loreTabHtml, type LoreView } from './lore';
@@ -126,8 +126,10 @@ export class UI {
   private vaultTab = 0;
   private patronsOpen = false;
   private lastSkill = 'combat';
-  /** A skill pinned to the health frame from the skills panel (session only); null follows the last skill trained. */
-  private pinnedSkill: string | null = null;
+  /** A skill pinned to the health frame from the skills panel (saved in the settings); null follows the last skill trained. */
+  private get pinnedSkill(): string | null {
+    return savedPin(this.g.s.settings.hudSkill);
+  }
   /** The skill the health frame's XP bar shows. */
   private get hudSkillId(): string {
     return hudSkill(this.pinnedSkill, this.lastSkill);
@@ -1119,7 +1121,7 @@ export class UI {
     el.querySelectorAll<HTMLElement>('[data-pin]').forEach(
       (row) =>
         (row.onclick = () => {
-          this.pinnedSkill = togglePin(this.pinnedSkill, row.dataset.pin!);
+          g.s.settings.hudSkill = togglePin(this.pinnedSkill, row.dataset.pin!) ?? undefined;
           const sk = SKILL_BY_ID[row.dataset.pin as keyof typeof SKILL_BY_ID];
           this.toast(this.pinnedSkill ? `📌 ${sk.name} pinned to your health frame` : `${sk.name} unpinned: the frame follows your last skill`, undefined, 1800);
           this.hideTip();
