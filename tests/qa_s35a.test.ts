@@ -33,6 +33,7 @@ import type { AgentState } from '../src/game/state';
 import { CONTEST_LEN, OFFER_TTL, sanitizeTies } from '../src/game/ties';
 import { agentLay, deliverBlocks, ensureOwnWorks, ensureWorks, plaque } from '../src/game/works';
 import { TOWN_X, TOWN_Y } from '../src/game/world';
+import { pinZone } from './tzpin';
 import { as, fresh, heard, SEED, second, withKeeper } from './s33b-kit';
 import { type Away, drift, inRealm, leave, purse, rejoin } from './s34-kit';
 import { noAgents } from './s34c-kit';
@@ -43,6 +44,7 @@ const FIXED = 1797000000000;
 let rnd = 1;
 beforeAll(() => {
   vi.useFakeTimers({ now: FIXED, toFake: ['Date'] });
+  pinZone();
   vi.spyOn(Math, 'random').mockImplementation(() => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x80000000));
 });
 afterAll(() => {

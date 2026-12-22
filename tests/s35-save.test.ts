@@ -30,6 +30,7 @@ import type { AgentState } from '../src/game/state';
 import { CONTEST_LEN, OFFER_TTL } from '../src/game/ties';
 import { agentLay, benefactorTick, deliverBlocks, laidOn, myShare, plaque, roadMul } from '../src/game/works';
 import { TOWN_X, TOWN_Y } from '../src/game/world';
+import { coarse, pinZone } from './tzpin';
 
 const FIXED = 1797000000000;
 const packed: string = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'save-v1-quests.json'), 'utf8'));
@@ -302,6 +303,7 @@ function live(g: Game) {
 let rnd = 12345;
 beforeAll(() => {
   vi.useFakeTimers({ now: FIXED, toFake: ['Date'] });
+  pinZone();
   vi.spyOn(Math, 'random').mockImplementation(() => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x80000000));
 });
 afterAll(() => {
@@ -322,8 +324,17 @@ describe('S3.5a solo works, contests, loans and festivals keep their bytes', () 
       p.gold, p.inv, p.xp, p.stats, p.goalsDone, p.tonics, g.s.market.mailbox, g.s.works, g.s.rivalry, g.s.favor, g.s.season, g.s.chronicle,
       g.s.agents.map((x) => [x.gold, x.bag, x.bonds, x.duels, x.duelAt, x.deeds]), log,
     ];
-    expect([{ in: round(g.s.ledger.goldIn), out: round(g.s.ledger.goldOut), gin: L.gin, gout: L.gout, supply: moneySupply(g.s) }, sha1(JSON.stringify(state))]).toEqual([LEDGER, SCRIPT]);
+    const parts = {
+      player: [p.gold, p.inv, p.xp, p.stats, p.goalsDone, p.tonics], mail: g.s.market.mailbox, works: g.s.works, ties: [g.s.rivalry, g.s.favor], season: g.s.season, chronicle: g.s.chronicle,
+      agents: g.s.agents.map((x) => [x.gold, x.bag, x.bonds, x.duels, x.duelAt, x.deeds]), log,
+    };
+    const got = Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, sha1(coarse(v)).slice(0, 12)]));
+    if (process.env.S35_PARTS) console.log(JSON.stringify(got), sha1(JSON.stringify(state)));
+    // every machine: fractions to 9 digits, one hash per part so a failure names it
+    expect([{ in: round(g.s.ledger.goldIn), out: round(g.s.ledger.goldOut), gin: L.gin, gout: L.gout, supply: moneySupply(g.s) }, got]).toEqual([LEDGER, PARTS]);
     if (!process.env.S35_LIVE) return;
+    // the recording machine (Windows, Node 24): the exact bytes
+    expect(sha1(JSON.stringify(state))).toBe(SCRIPT);
     live(g);
     if (process.env.S35_LOG) writeFileSync(`${process.env.S35_LOG}.live`, log.join('\n'));
     expect([sha1(saveJson(g.s)), sha1(log.join('\n')), sha1(JSON.stringify(g.s.ledger))]).toEqual(LIVE);
@@ -342,4 +353,6 @@ const LEDGER = {
   supply: 1022144.3371672651,
 };
 const SCRIPT = '55e96edcef76c5fc8eeb2b3467288b35974f6ab5';
+// the same session's parts with fractions to 9 digits, recorded in a run where SCRIPT held
+const PARTS = { player: 'af2a190555e5', mail: '9869bc976ef4', works: 'c69ea7801a82', ties: '551532592e0c', season: '3500e2386ee2', chronicle: 'b09ac9edac91', agents: '47511065fbc4', log: 'f7e1e1e286ca' };
 const LIVE = ['7d6fc95757d6c16f91f5a735c4ac03b62e9b588f', '271a8c61a60cf3d1687b47b4de4c7934a2d31f3b', 'f2855fa9a846b7c7d6cf8f1cc08bf846600f5bf1'];
