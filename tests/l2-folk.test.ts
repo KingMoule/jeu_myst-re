@@ -280,8 +280,9 @@ describe('the adventurers of a drawn town', () => {
     }
     // (in line a minute at most, looked at once a second)
     expect(waited).toBeLessThanOrEqual(62);
-    // the same twenty minutes of the same six seeds on v0.214.4, before the plan: 905 errands
-    expect(Math.abs(errands - 905) / 905).toBeLessThanOrEqual(0.05);
+    // before the plan (v0.214.4) six seeds make 933 errands on average: 48 seeds measured in sets of six, 905 to 975 a set
+    // (with the plan 937, 925 to 952). These six gave 905 there, the lowest set of all: too low a mark to measure by.
+    expect(Math.abs(errands - 933) / 933, `${errands} errands`).toBeLessThanOrEqual(0.05);
   });
 
   it('two runs of one seed agree', () => {
