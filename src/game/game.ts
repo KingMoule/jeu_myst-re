@@ -407,6 +407,8 @@ export interface ChatMsg {
   color?: string;
   /** S3.6b: about the one it is said to ("You slew...", a receipt): in a shared realm nobody else hears it. */
   own?: true;
+  /** L2: typed by a player of the realm: shown as plain text (ui/playerline.ts). */
+  plr?: true;
 }
 
 export type PlayerAction =
@@ -541,6 +543,8 @@ export class Game {
    * travel to the server instead of running here. Null in the solo game and on the server.
    */
   remoteOp: ((op: string, args: unknown[]) => unknown) | null = null;
+  /** L2: on the realm's page, the chat box (net/realmtalk.ts): what is typed goes to the server. */
+  realmTalk: { typed(line: string): 'redraw' | 'unsent' | null; mutes(m: ChatMsg): boolean } | null = null;
 
   /** `seed` (optional) makes the game + sim RNGs reproducible (tests); the real game seeds from the clock. `realm`
    * (optional) picks the realm; the default is the solo realm on the save's world seed, today's game. `world`

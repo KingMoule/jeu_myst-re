@@ -22,7 +22,7 @@ import { HttpError, route, type Route } from './api';
 import type { Auth } from './auth';
 import type { Buckets } from './limits';
 import { RULES } from './limits';
-import { NameError, type RealmHost } from './realm';
+import { NameError, type OpAnswer, type RealmHost } from './realm';
 import { BrokenCharacter, RealmFull } from './seats';
 import { MAX_UP, PROTO, SEND_HZ, ViewEncoder, parseIntent, parseOp, tooDeep, type EncoderOptions } from '../src/game/realm/wire';
 import { WS_LIMITS, WsConn, isUpgrade, refuseUpgrade, type WsLimits } from './wsock';
@@ -203,6 +203,12 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     send(s, { t: 'snap', d: snap });
   };
 
+  /** The ack of a message that wants one (it has a sequence number). */
+  const answer = (s: Session, seq: unknown, r: OpAnswer) => {
+    if (!Number.isInteger(seq)) return;
+    send(s, { t: 'ack', d: r.err ? { s: seq, ok: false, err: r.err, ...(r.msg ? { msg: String(r.msg).slice(0, 200) } : {}) } : { s: seq, ok: true } });
+  };
+
   const onMessage = (s: Session, text: string) => {
     if (s.last !== null || s.state === 'gone') return;
     if (tooDeep(text)) return bye(s, 'bad');
@@ -247,12 +253,15 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
       return snap ? void send(s, { t: 'snap', d: snap }) : bye(s, 'error');
     }
     if (!buckets.take(`ws:${s.pid}`, RULES.intents).ok) return refuse(s);
+    // L2: a typed line. A failed one is answered, never dropped in silence; what it says goes in no log
+    if (m.t === 'chat') {
+      const d = (m.d ?? {}) as { x?: unknown; w?: unknown };
+      return answer(s, m.s, buckets.take(`chat:${s.pid}`, RULES.chat).ok ? realm.talk(s.pid, d.x, d.w === 1) : { err: 'slow' });
+    }
     // S2.3: a panel's op
     if (m.t === 'op') {
       const op = parseOp(m.d);
-      const seq = Number.isInteger(m.s) ? (m.s as number) : null;
-      const r = op ? realm.op(s.pid, op.o, op.a, op.x) : { err: 'bad' as string | null, msg: undefined as string | undefined };
-      if (seq !== null) send(s, { t: 'ack', d: r.err ? { s: seq, ok: false, err: r.err, ...(r.msg ? { msg: String(r.msg).slice(0, 200) } : {}) } : { s: seq, ok: true } });
+      answer(s, m.s, op ? realm.op(s.pid, op.o, op.a, op.x) : { err: 'bad' });
       s.enc?.touch();
       return;
     }

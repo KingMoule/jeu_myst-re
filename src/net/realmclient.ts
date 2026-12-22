@@ -25,6 +25,10 @@ const FINAL = new Set(['update', 'proto', 'full', 'revoked', 'elsewhere', 'bad',
 /** How long a page that has not joined yet waits for a server that starts (s), and how often it asks. */
 const JOIN_WAIT_S = 180;
 const JOIN_EVERY_S = 2;
+/** `beat`: seconds of silence before the page says so, before it opens another socket, and for one that never joins. */
+export const QUIET_S = 4;
+export const DEAD_S = 10;
+export const JOIN_DEAD_S = 20;
 /** Whether a first connection failed for something that passes: the realm still starts, the server restarts, no network. */
 const passes = (e: unknown) => /^(starting|closed|unavailable|session 50[0234])$/.test((e as Error)?.message ?? '') || ['TypeError', 'TimeoutError', 'AbortError'].includes((e as Error)?.name);
 
@@ -39,6 +43,16 @@ export class RealmClient {
   msgsIn = 0;
   sent = 0;
   connects = 0;
+  /** L2: the server is there and answers: what is sent now arrives. False from a lost (or silent) connection to the next snapshot. */
+  live = false;
+  /** L2: `live` changed, on a page that goes on trying (`onStop`: one that does not). */
+  onLink: ((up: boolean) => void) | null = null;
+  /** `beat`: the clock then, the messages there had been, and the seconds without one since (or without a snapshot). */
+  private beatAt = 0;
+  private beatIn = 0;
+  private quiet = 0;
+  /** Connected, but silent for QUIET_S. */
+  private hushed = false;
   /** Why the realm cannot be played (a final `bye`, or no session), for the player's notice. */
   onStop: ((reason: string) => void) | null = null;
   /** S2.3: the name a new character asks for (sent with hello; a known character keeps theirs). */
@@ -83,6 +97,7 @@ export class RealmClient {
           if (m.t === 'snap' && first) {
             first = false;
             this.backoff = 1;
+            this.setLive(true);
             ok();
           }
           if (m.t === 'bye') {
@@ -96,6 +111,8 @@ export class RealmClient {
         ws.onclose = () => {
           if (this.ws !== ws) return;
           this.ws = null;
+          this.hushed = false;
+          this.setLive(false);
           // before the first snapshot the caller hears of it (and retries if it wants); after, the client reconnects
           if (first) fail(new Error('closed'));
           else if (!this.stopped) this.retry();
@@ -127,13 +144,62 @@ export class RealmClient {
     this.backoff = Math.min(30, this.backoff * 2);
     this.env.setTimeout(() => {
       if (this.stopped) return;
-      this.connect().catch(() => !this.stopped && this.ws === null && this.retry());
+      this.connect().catch((e) => {
+        if (this.stopped || this.ws !== null) return;
+        // (a key that is no longer any good does not get better)
+        if ((e as Error)?.message === 'unauthorized') this.stop('revoked');
+        else this.retry();
+      });
     }, wait * 1000);
   }
 
   private stop(reason: string) {
     this.stopped = true;
+    this.setLive(false);
     this.onStop?.(reason);
+  }
+
+  private setLive(on: boolean) {
+    this.quiet = 0;
+    if (this.live === on) return;
+    this.live = on;
+    if (!on) this.view.unanswered();
+    if (!this.stopped) this.onLink?.(on);
+  }
+
+  /**
+   * L2: called every frame. The server sends ten times a second: a socket that is silent is a network that is gone, which
+   * a browser may take minutes to notice. After QUIET_S nothing more is sent on it, after DEAD_S another is opened; one that
+   * brings no snapshot is given JOIN_DEAD_S. Long frames count for little: a page that slept has not listened.
+   */
+  beat() {
+    const t = this.view.clock();
+    this.quiet += Math.min(0.25, Math.max(0, t - this.beatAt));
+    this.beatAt = t;
+    const { ws } = this;
+    if (this.stopped || !ws) return void (this.quiet = 0);
+    if (this.msgsIn !== this.beatIn) {
+      this.beatIn = this.msgsIn;
+      this.quiet = 0;
+      // (it was only slow)
+      if (this.hushed) this.setLive(true);
+      this.hushed = false;
+      return;
+    }
+    if (this.live && this.quiet >= QUIET_S) {
+      this.setLive(false);
+      this.hushed = true;
+    } else if (this.hushed && this.quiet >= DEAD_S - QUIET_S) {
+      this.hushed = false;
+      this.quiet = 0;
+      this.ws = null; // (its own end, whenever it comes, is nobody's business any more)
+      ws.onmessage = null;
+      ws.close();
+      this.retry();
+    } else if (!this.live && !this.hushed && this.quiet >= JOIN_DEAD_S) {
+      this.quiet = 0;
+      ws.close(); // (`onclose` tries again)
+    }
   }
 
   /** Closes for good (no reconnect). S3.6b: code 1000 says goodbye: the server gives the seat back at once. Any other end keeps it a while. */
@@ -152,16 +218,27 @@ export class RealmClient {
 
   /** An intent, with a sequence number the server acknowledges. */
   send(it: Intent) {
+    if (!this.live) return;
     const { t, ...d } = it;
     this.raw({ t, s: ++this.seq, d });
   }
 
   /** S2.3: a panel's op (src/game/ops.ts): pending in the view until the server's ack. False if the socket is down. */
   op(o: string, a: unknown[], x?: Record<number, string>): boolean {
-    if (!this.ws || this.ws.readyState !== 1) return false;
+    return this.ask('op', o, x ? { o, a, x } : { o, a });
+  }
+
+  /** L2: a typed line (`whisper`: it begins with a name). False if the socket is down. */
+  chat(x: string, whisper: boolean): boolean {
+    return this.ask('chat', 'chat', whisper ? { x, w: 1 } : { x });
+  }
+
+  /** Sends what the server answers, pending as `name` until it does. */
+  private ask(t: string, name: string, d: unknown): boolean {
+    if (!this.live || !this.ws || this.ws.readyState !== 1) return false;
     const s = ++this.seq;
-    this.view.pend(s, o);
-    this.raw(x ? { t: 'op', s, d: { o, a, x } } : { t: 'op', s, d: { o, a } });
+    this.view.pend(s, name);
+    this.raw({ t, s, d });
     return true;
   }
 }

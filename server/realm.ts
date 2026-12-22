@@ -24,7 +24,8 @@
 // S3.6b: up to MAX_PLAYERS of them: each hears their own chat, walks in turn, and answers for their own errors.
 import { performance } from 'node:perf_hooks';
 import { Game, type ChatMsg } from '../src/game/game';
-import { FORWARD_EVENTS, VIEW_R, checkName, type Intent } from '../src/game/realm/wire';
+import { L_OUT, L_PLAYER, addressee, cleanLine } from '../src/game/realm/talk';
+import { FORWARD_EVENTS, VIEW_R, checkName, nameKey, realmVoice, type Intent } from '../src/game/realm/wire';
 import { OPS, opArgs, opAt, opSame, type OpDef } from '../src/game/ops';
 import { freeSeat } from '../src/game/socialops';
 import { MAT } from '../src/data/items';
@@ -98,10 +99,15 @@ export const MAX_TICK_ERRORS = 10;
 export const ACT_RANGE = VIEW_R;
 /** Events kept for a player between two sends (beyond: the oldest go). */
 export const MAX_EVENTS = 256;
+/** Adds to a list that keeps its last `max`. */
+const keep = <T>(list: T[], v: T, max: number) => {
+  list.push(v);
+  if (list.length > max) list.splice(0, list.length - max);
+};
 
 /** S2.3: a join that needs a name first (a new character), or whose name cannot be taken. */
 export class NameError extends Error {
-  constructor(readonly why: 'name' | 'short' | 'chars' | 'taken') {
+  constructor(readonly why: 'name' | 'short' | 'chars' | 'taken' | 'kept') {
     super(`name: ${why}`);
   }
 }
@@ -563,13 +569,16 @@ export class RealmHost {
     else this.newName(pid, name);
   }
 
-  /** S2.3: a new character needs a name, valid and not taken by another player of the realm. */
+  /** S2.3: a new character needs a name, valid and not taken by another player of the realm. L2: nor one that reads as the game's voice or as an adventurer. */
   private newName(pid: string, name?: string): string {
     if (name === undefined) throw new NameError('name');
     const c = checkName(name);
     if ('why' in c) throw new NameError(c.why);
     const low = c.name.toLowerCase();
     if (Object.entries(this.names.who).some(([id, e]) => id !== pid && e.name.toLowerCase() === low)) throw new NameError('taken');
+    if (realmVoice(c.name)) throw new NameError('kept');
+    const key = nameKey(c.name);
+    if (this.game.s.agents.some((a) => nameKey(a.name) === key)) throw new NameError('taken');
     return c.name;
   }
 
@@ -761,10 +770,6 @@ export class RealmHost {
         if (s) fn(s);
       }
     };
-    const keep = <T>(list: T[], v: T, max: number) => {
-      list.push(v);
-      if (list.length > max) list.splice(0, list.length - max);
-    };
     const push = (e: unknown[]) => each((s) => keep(s.events, e, MAX_EVENTS));
     for (const name of FORWARD_EVENTS) g.on(name, (...a: unknown[]) => push(['e', name, ...a.map((v) => (v === undefined ? 0 : v))]));
     for (const name of ['inv', 'equip', 'levelup', 'gold', 'xp', 'death'] as const) g.on(name, () => each((s) => s.touches++));
@@ -813,6 +818,38 @@ export class RealmHost {
   /** S2.3: the GameState a player's view mirrors where the panels show it (viewer.ts; about once a second). */
   mirrorState(pid: string): Record<string, unknown> {
     return this.as(pid, () => mirrorFor(this.game));
+  }
+
+  /**
+   * L2: a line this player typed, signed with their character's name: everyone in the realm reads it, or (`whisper`) only the
+   * player whose name it begins with. The Game never hears it (nobody answers, nothing of it is saved or logged).
+   * The answer: null when it was passed on, else why not (`msg`: the name it is about).
+   */
+  talk(pid: string, raw: unknown, whisper: boolean): OpAnswer {
+    const seat = this.seats.in.get(pid);
+    if (!seat || this.state !== 'running') return { err: 'not_in' };
+    seat.heardAt = this.now();
+    const line = cleanLine(raw);
+    if (!line) return { err: 'empty' };
+    const from = charOf(this.game, seat.actor).name;
+    const hear = (s: Seat, name: string, text: string, kind: string, flags: number) => {
+      keep(s.events, ['c', name, text, kind, 0, flags], MAX_EVENTS);
+      keep(s.chat, [this.game.now, name, text, kind, 0, flags], CHAT_KEEP);
+    };
+    if (!whisper) {
+      keep(this.lines, [this.game.now, from, line, 'world', 0, L_PLAYER], CHAT_KEEP);
+      for (const s of this.seats.in.values()) hear(s, from, line, 'world', L_PLAYER);
+      return { err: null };
+    }
+    const a = addressee(line, Object.entries(this.names.who).map(([id, e]) => ({ id, name: e.name })));
+    if (!a) return { err: 'nobody', msg: line.split(' ')[0] };
+    if (a.to.id === pid) return { err: 'self' };
+    const to = this.seats.in.get(a.to.id);
+    // (one whose connection is gone would never read it: their page shows the lines of a stay once)
+    if (!to || to.lostAt !== null) return { err: 'offline', msg: a.to.name };
+    hear(to, from, a.text, 'whisper', L_PLAYER);
+    hear(seat, a.to.name, a.text, 'whisper', L_PLAYER | L_OUT);
+    return { err: null };
   }
 
   /** The last lines this player heard, and before they came the ones everyone did (a snapshot gives them to a new view). */

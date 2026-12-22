@@ -38,8 +38,8 @@ export class BrokenCharacter extends Error {}
 /** What an error of theirs was raised in: a tick (their phase, or a blow dealt them), an op or intent, a frame of their view. */
 export type StrikeKind = 'tick' | 'op' | 'view';
 
-/** A chat line as the wire has it: [t, from, text, kind, color | 0]. */
-export type Line = [number, string, string, string, string | 0];
+/** A chat line as the wire has it: [t, from, text, kind, color | 0, flags of a line a player typed (src/game/realm/talk.ts)]. */
+export type Line = [number, string, string, string, string | 0, number?];
 
 export interface Seat {
   id: string;

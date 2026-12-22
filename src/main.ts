@@ -12,6 +12,7 @@ import { mountTouch } from './ui/touch';
 import { escapeHtml, fmtDuration, fmtGold } from './core/util';
 import { MATERIALS } from './data/items';
 import { avgPrice } from './game/market';
+import { justArrived } from './game/goalmarker';
 import { pickAgent } from './game/profile';
 import { APP_VERSION, sfx, versionNotice, type SfxKind } from './audio/sfx';
 import { hookQuestCues } from './audio/questcues';
@@ -32,6 +33,7 @@ import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
 import { tele, teleError } from './game/telemetry';
 import { browserEnv, connectServer, wantsRealm, type ServerLink } from './net/server';
 import { BYE_OTHER, BYE_TEXT } from './net/bye';
+import { LINK_LOST, mountLinkNotice } from './ui/linknotice';
 import { sendReportsTo } from './ui/report';
 import { arrivalNews, newsStore, pendingNews } from './ui/news';
 
@@ -124,7 +126,7 @@ async function bootBigRealm(name: string): Promise<{ state: GameState; realm: Re
 /** Joins the server's realm (S2.2): its code loads lazily; the world is built from the server's seed and plan state. */
 async function bootServerRealm(
   net: ServerLink,
-): Promise<{ g: Game; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { onStop: ((r: string) => void) | null } }> {
+): Promise<{ g: Game; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { live: boolean; onLink: ((up: boolean) => void) | null; onStop: ((r: string) => void) | null } }> {
   let modal = loadingModal('Joining the realm');
   try {
     await new Promise((r) => setTimeout(r, 30));
@@ -149,7 +151,7 @@ async function bootServerRealm(
         if (!why.startsWith('name:') || tries > 20) throw e;
         modal.done();
         const w = why.slice(5);
-        client.name = await nameModal(w === 'taken' ? 'Someone in this realm already goes by that name.' : w === 'chars' ? 'Use letters, digits, spaces or dashes.' : w === 'short' ? 'A name needs 2 to 16 characters.' : '');
+        client.name = await nameModal(w === 'taken' ? 'Someone in this realm already goes by that name.' : w === 'kept' ? 'The realm keeps that name for itself. Choose another.' : w === 'chars' ? 'Use letters, digits, spaces or dashes.' : w === 'short' ? 'A name needs 2 to 16 characters.' : '');
         modal = loadingModal('Joining the realm');
       }
     }
@@ -294,7 +296,14 @@ async function boot() {
   mountPartyUI(g, ui);
   mountGuildUI(g);
   net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
-  if (remote) remote.client.onStop = (r) => ui.toast(BYE_TEXT[r] ?? BYE_OTHER, '#ff8080', 10000);
+  if (remote) {
+    // L2: while the page is not connected it says so; a last word stays (the world behind it no longer moves)
+    const { client } = remote;
+    const say = mountLinkNotice();
+    client.onLink = (up) => say(up ? null : LINK_LOST);
+    client.onStop = (r) => say(BYE_TEXT[r] ?? BYE_OTHER);
+    if (!client.live) say(LINK_LOST);
+  }
   if (net?.key) sendReportsTo((data) => net.report(data));
 
   ui.onAction('export', async () => {
@@ -345,7 +354,7 @@ async function boot() {
   });
 
   if (report) ui.modal(report, (m, close) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = close));
-  if (fresh) {
+  if (fresh || (remote && justArrived(g.p))) {
     g.system(`Welcome to Hollowmarch, ${g.p.name}. Follow the goal at the top right, or wander off on your own.`, '#ffd47a');
     ui.help();
   } else g.system(`Welcome back, ${g.p.name}.`, '#ffd47a');

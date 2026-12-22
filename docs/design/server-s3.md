@@ -120,6 +120,10 @@ overworld. Until S3.12 the server keeps the Stair's mouth closed.
    invites and exchanges never reach you). Player lines have **their own budget** and never use the adventurers' area
    budget; adventurers within 24 tiles of a `say` hear it, and one adventurer reply per player line is exempt from
    the area cap.
+   **First slice, built (L2)**: a line to everyone in the realm and `/w Name text` (`chat { x, w? }`, `RealmHost.talk`, `realm/talk.ts`), cleaned and
+   signed by the server, shown as plain text (`ui/playerline.ts`: no place names, items or clicks), 1 per 2 s with 4 at once, one "Slow down"; in
+   memory only (the last 40 lines), in no log. `/mute` and `/unmute` are the page's own list. The Game never hears a line. Left for S3.9: `say`,
+   `region` and `party`, the scope chip and tabs, block, the name that opens a card, adventurers who hear and answer.
 5. **Adventurers in view** (after R2.9): T0 adventurers within 48 tiles of each player, from `sim.areaEntities`.
 6. **Players against players: no harm, ever** (map2 §1; the owner leans co-op). No open-world fighting, no friendly
    fire, no loot from players. Competition goes through the game's own challenges (ties.ts): a **hunting contest** and a

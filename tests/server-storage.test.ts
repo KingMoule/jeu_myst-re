@@ -1,12 +1,15 @@
 // S1.1: the data folder: atomic gzip documents, versions, fallback after damage, crashes between steps, the lock,
 // Windows rename retries and server.json. Temp folders only.
 import { afterAll, describe, expect, it } from 'vitest';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { promises as fsp } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { startServer } from '../server/app';
+import { adminSocketPath } from '../server/auth';
 import { defaultConfig } from '../server/config';
 import { DataLockedError, lockData, openStorage, RENAME_WAITS, type StorageDeps, type WriteStep } from '../server/storage';
 
@@ -162,6 +165,79 @@ describe('server storage (S1.1)', () => {
     await expect(other.writeDoc('x', {})).rejects.toThrow('gone');
     expect(waits).toEqual([]);
     await Promise.all([s.close(), other.close()]);
+  });
+
+  it('L2: a lock whose number now belongs to another program does not stop a start; one whose server lives does, whatever its number says', async () => {
+    const dir = fresh();
+    const file = join(dir, 'server.lock');
+    await (await open(dir)).close(); // (lays the folder out)
+    // a server in a process of its own, then a power cut
+    const child = spawn(process.execPath, [join('node_modules', 'vite-node', 'vite-node.mjs'), join('tests', 'fixtures', 'holdlock.ts'), dir], { stdio: ['ignore', 'pipe', 'inherit'] });
+    await new Promise<void>((ok, no) => {
+      child.stdout.on('data', (d) => String(d).includes('held') && ok());
+      child.on('exit', () => no(new Error('the holder ended')));
+    });
+    // it lives: refused, though its lock names a number nobody has
+    await expect(open(dir)).rejects.toThrow(/in use by another server \(pid \d+\): stop it first/);
+    const left = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(file, JSON.stringify({ ...left, pid: 2147483000 }));
+    await expect(open(dir)).rejects.toBeInstanceOf(DataLockedError);
+    writeFileSync(file, JSON.stringify(left));
+    child.removeAllListeners('exit');
+    const over = new Promise((ok) => child.on('exit', ok));
+    child.kill('SIGKILL');
+    await over;
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(left); // (nothing tidied up)
+    // its number is given out again: to a program that runs, or to the new server itself
+    for (const pid of [process.ppid, process.pid]) {
+      writeFileSync(file, JSON.stringify({ ...left, pid }) + '\n');
+      const s = await open(dir);
+      expect(JSON.parse(readFileSync(file, 'utf8')).id).not.toBe(left.id);
+      await expect(open(dir)).rejects.toBeInstanceOf(DataLockedError);
+      await s.close();
+      expect(existsSync(file)).toBe(false);
+    }
+  }, 30_000);
+
+  it('L2: an older version\'s lock with a running number is refused, with what to do; its own number is no obstacle', async () => {
+    const dir = fresh();
+    const file = join(dir, 'server.lock');
+    await (await open(dir)).close();
+    const old = { startedAt: Date.now(), host: hostname(), id: 'ab12' };
+    writeFileSync(file, JSON.stringify({ ...old, pid: process.ppid }));
+    const e = await open(dir).then(() => null, (x: Error) => x);
+    expect(e).toBeInstanceOf(DataLockedError);
+    expect(e!.message).toContain(`pid ${process.ppid}`);
+    expect(e!.message).toContain(`delete the file ${file} and start again`);
+    expect(JSON.parse(readFileSync(file, 'utf8')).id).toBe('ab12'); // (left alone)
+    writeFileSync(file, JSON.stringify({ ...old, pid: process.pid }));
+    await (await open(dir)).close();
+  });
+
+  it('L2: a clock set forward while an older server runs does not make its lock a dead one: it answers on its admin path', async () => {
+    const dir = fresh();
+    const file = join(dir, 'server.lock');
+    await (await open(dir)).close();
+    writeFileSync(file, JSON.stringify({ pid: process.ppid, startedAt: Date.now(), host: hostname(), id: 'ab12' }));
+    const now = () => Date.now() + 365 * 86_400_000;
+    const old = createServer().listen(adminSocketPath(dir));
+    await new Promise((ok) => old.once('listening', ok));
+    await expect(open(dir, { now })).rejects.toBeInstanceOf(DataLockedError);
+    await new Promise((ok) => old.close(ok));
+    await (await open(dir, { now })).close();
+  });
+
+  it('L2: of eight servers that find the same dead lock at once, one starts', async () => {
+    for (let round = 0; round < 10; round++) {
+      const dir = fresh();
+      await (await open(dir)).close();
+      writeFileSync(join(dir, 'server.lock'), JSON.stringify({ pid: process.ppid, startedAt: 1, host: hostname(), id: `dead${round}`, sign: true }));
+      const got = await Promise.allSettled(Array.from({ length: 8 }, () => lockData(dir)));
+      const won = got.filter((r) => r.status === 'fulfilled');
+      expect([round, won.length]).toEqual([round, 1]);
+      for (const r of got) if (r.status === 'rejected') expect(r.reason).toBeInstanceOf(DataLockedError);
+      await (won[0] as PromiseFulfilledResult<{ release(): Promise<void> }>).value.release();
+    }
   });
 
   it('refuses a second server on the same data folder, and takes over a stale lock', async () => {

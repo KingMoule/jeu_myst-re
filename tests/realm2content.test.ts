@@ -9,7 +9,7 @@ import { REALM2_HUBS, REALM2_REGIONS, REALM2_SEED, type RegionId } from '../src/
 import { WORLD_SEED } from '../src/game/realm';
 import { CHUNK, chunkWalkable, clearChunkLabels, realm2Chunk, type RealmChunk } from '../src/game/realm/chunk';
 import { RealmChunkWorld } from '../src/game/realm/chunkworld';
-import { HERD_MAX, contentHash, realm2Anchors, signatureFits } from '../src/game/realm/content';
+import { HERD_MAX, VERGE, contentHash, realm2Anchors, signatureFits } from '../src/game/realm/content';
 import { realm2Density, soloDensity, type DensityRow } from '../src/game/realm/density';
 import { RealmPlan, realm2Plan } from '../src/game/realm/plan';
 import { T, World } from '../src/game/world';
@@ -26,24 +26,25 @@ for (let cy = 0; cy < 32; cy++) for (let cx = 0; cx < 32; cx++) all.push(realm2C
  * (vNEXT), new steps 17-20 only: the Gull Caves' lair camp and site (26,15), the Heronford's guard camp (15,11), the
  * Cinder Notch's guard camp (18,12), no monster in calm Stillwater Hollow's disc (19,2). Re-pinned for land B's
  * signature (vNEXT): the Reedback Snapper now prowls B's fen (4,18), nothing else moved. Re-pinned for the realm's towns
- * (vNEXT): the hubs' own sites only (8,15 8,23 26,15 7,6 19,2 18,23).
+ * (vNEXT): the hubs' own sites only (8,15 8,23 26,15 7,6 19,2 18,23). Re-pinned for the verges (vNEXT, clearVerges): the
+ * attacking kinds' haunts within VERGE tiles of a road are gone and the rest numbered anew (13 chunks); nothing moved.
  */
 const GOLDEN: [number, number, string][] = [
   [8, 15, '9f61dc5b'],
-  [8, 23, '7f3d80e2'],
-  [26, 15, '187c0d39'],
-  [11, 15, '179b43ba'],
-  [12, 21, 'dfd55551'],
-  [15, 11, '392c8234'],
-  [18, 12, '48fcf277'],
-  [26, 11, 'b045a67e'],
-  [19, 12, '26f140ff'],
-  [7, 6, '9f602eb4'],
-  [19, 2, '95d79631'],
-  [22, 10, '6e58e49f'],
-  [18, 23, '68f9b24b'],
+  [8, 23, 'ecee93d0'],
+  [26, 15, '1dad4b0d'],
+  [11, 15, '595e5a35'],
+  [12, 21, '329005f1'],
+  [15, 11, '3e8864ed'],
+  [18, 12, '59216963'],
+  [26, 11, 'c7f512d5'],
+  [19, 12, '13cc3381'],
+  [7, 6, '79f155af'],
+  [19, 2, 'a4b53240'],
+  [22, 10, '35a10005'],
+  [18, 23, '2ec8d310'],
   [1, 1, '811c9dc5'],
-  [24, 24, 'ad664bf8'],
+  [24, 24, '27852956'],
   [4, 18, '0b165c83'],
 ];
 
@@ -77,7 +78,7 @@ function reached(c: RealmChunk): Uint8Array {
 }
 
 describe('realm2 chunk content (R1.3)', () => {
-  it('densities per 100 walkable tiles within 20% of the solo world per tier (nodes x1.5 past the line)', () => {
+  it('densities per 100 walkable tiles within 20% of the solo world per tier (nodes x1.5 past the line; hurlers 25%: none by the roads)', () => {
     const solo = soloDensity(new World(WORLD_SEED));
     const r2 = realm2Density(plan, all);
     const lines: string[] = [];
@@ -86,7 +87,7 @@ describe('realm2 chunk content (R1.3)', () => {
         const w = want[k] * (mul[k] ?? 1);
         const ratio = got[k] / w;
         lines.push(`${label} ${k}: ${got[k].toFixed(3)} vs ${w.toFixed(3)} (x${ratio.toFixed(2)})`);
-        expect(ratio, `${label} ${k}`).toBeGreaterThanOrEqual(0.8);
+        expect(ratio, `${label} ${k}`).toBeGreaterThanOrEqual(k === 'hurlers' ? 0.75 : 0.8);
         expect(ratio, `${label} ${k}`).toBeLessThanOrEqual(1.2);
       }
     };
@@ -263,6 +264,27 @@ describe('realm2 chunk content (R1.3)', () => {
     }
     // the passive kinds' herds are pairs on the big map
     for (const c of all) for (const s of c.spawners) if (s.kind === 'common' && s.def.aggro === 0) expect(s.max).toBe(HERD_MAX);
+  });
+
+  it('the verges: no kind that attacks on sight haunts a road, across chunk borders too; the wild past them keeps its hunters', () => {
+    const w = new RealmChunkWorld(plan);
+    const road = (x: number, y: number) => w.inBounds(x, y) && (w.tile(x, y) === T.ROAD || w.tile(x, y) === T.BRIDGE);
+    const near = (x: number, y: number, r: number) => {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (road(x + dx, y + dy)) return true;
+      return false;
+    };
+    let hunters = 0;
+    let beside = 0;
+    for (const c of all)
+      for (const s of c.spawners) {
+        if (s.kind === 'elite' || s.def.aggro === 0) continue;
+        hunters++;
+        if (near(s.x, s.y, VERGE)) expect.fail(`${s.def.id} at ${s.x},${s.y}`);
+        if (near(s.x, s.y, VERGE + 6)) beside++;
+      }
+    expect(hunters).toBeGreaterThan(10000);
+    expect(beside).toBeGreaterThan(hunters * 0.04); // (a step off the road is as wild as ever)
+    console.log(`verges: ${hunters} hunters' haunts, ${beside} within ${VERGE + 6} tiles of a road`);
   });
 
   it('the pathfinder: the capital stations from its square, the elites and the stone rings from a road', () => {

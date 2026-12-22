@@ -12,10 +12,11 @@
 //   d { k, time, key?, me?, add?, u?, kf?, del?, la?, lu?, ld?, ev?, w?, n? }   at SEND_HZ; `key: 1` every KEY_EVERY
 //                                                 sends: `kf` (every known monster's absolute position and health)
 //                                                 and the whole loot set again (the client drops what is not in them)
+//   L2: chat { x, w? } (a typed line; w: 1, a whisper that begins with a name)
 //   ack { s, ok, err?, msg? }   pong { t }
 //   S2.3: `gs` in snap and d (every MIRROR_EVERY sends): the realm's GameState the panels show, by key, as it changes
 //   (season, world boss, market, contracts, rift, the explored mask); `ch` in snap: the last chat lines
-//   [t, from, text, kind, color]; R2-live: a list of rows (a part of the market, the realm's roster) goes whole once,
+//   [t, from, text, kind, color, flags?] (flags: realm/talk.ts); R2-live: a list of rows (a part of the market, the realm's roster) goes whole once,
 //   then as { d, u }, the rows gone and the rows new or changed (`partChange`, `takeGs`); bye { reason: 'name', why } when a new character needs a name (or it was refused)
 // Entities are the monsters within VIEW_R tiles of the player (kept until VIEW_LEAVE): `add` [id, kind, X, Y, hp,
 // maxHp, level, flags, face, look, extra] (X, Y in 1/Q tiles), `u` flat [id - previous id, mask, ...the masked values
@@ -78,6 +79,16 @@ export function checkName(raw: unknown): { name: string } | { why: 'short' | 'ch
   if (name.length < 2 || name.length > NAME_MAX) return { why: 'short' };
   if (!/^[A-Za-z0-9_\- ]+$/.test(name) || !/[A-Za-z]/.test(name)) return { why: 'chars' };
   return { name };
+}
+
+/** L2: a name as an eye that skims takes it: no case, no spaces or dashes, and 0, 1 and l for the letters they pass for. */
+export const nameKey = (name: string) => name.toLowerCase().replace(/[ _-]/g, '').replace(/0/g, 'o').replace(/[1l]/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/7/g, 't');
+/** Names that would read as the game's own voice: these, and any that begins with one of the second list. */
+const VOICES = new Set(['server', 'realm', 'the realm', 'mod', 'mods', 'gm', 'owner', 'host', 'staff', 'support', 'party', 'guild', 'everyone', 'nobody', 'you'].map(nameKey));
+const VOICE_STARTS = ['system', 'admin', 'moderator', 'game master', 'hollowmarch'].map(nameKey);
+export function realmVoice(name: string): boolean {
+  // (and with a number behind it: "Server 1")
+  return [name, name.replace(/[\d _-]+$/, '')].map(nameKey).some((k) => VOICES.has(k) || VOICE_STARTS.some((v) => k.startsWith(v)));
 }
 
 /** `upd` mask bits. */

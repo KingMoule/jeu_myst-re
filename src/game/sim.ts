@@ -718,6 +718,7 @@ export class Sim {
       range: (a, b) => this.r.range(a, b),
       chance: (p) => this.r.chance(p),
       side: chatR,
+      closed: g.chunked ? (text) => this.closedLine(text) : undefined,
       queue: (from, text, delay, partyColor) => {
         if (partyColor === undefined) this.queueLine(from, text, delay);
         else if (!this.quiet && text) this.replyQueue.push({ at: g.now + delay, from, text, kind: 'party', color: partyColor });

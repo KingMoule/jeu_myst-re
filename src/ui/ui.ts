@@ -1,6 +1,5 @@
 import { act } from '../game/ops';
 import { ProfilePanel, TASK_LABEL } from './profile';
-import { CLOSED_PARTY } from '../data/realmclosed';
 import { latestNews, newsPanel } from './news';
 import { UI_SCALES, applyUiScale, uiScale, uiScaleLabel } from './uiscale';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
@@ -33,10 +32,10 @@ import { placeTip } from './tipplace';
 import { isTouchDevice, touchWords } from './touch';
 import { watchIconLabels } from './a11y';
 import { type ChatMsg, type Game } from '../game/game';
-import { GOALS } from '../game/goals';
 import { INTRO, IntroQueue, introNear, markIntro, settleKnownIntros, takePanelIntro } from '../game/intros';
 import { placeHint, placeSpot, placesHtml } from './chatplaces';
-import { currentGoal } from '../game/goalmarker';
+import { playerLineHtml } from './playerline';
+import { currentGoal, goalCount } from '../game/goalmarker';
 import { countMat, freeSlots } from '../game/inventory';
 import { itemPower, itemValue, vendorPrice } from '../game/loot';
 import { durability, isBroken, maxDurability, playerRepairCost, playerRepairables } from '../game/repair';
@@ -272,11 +271,17 @@ export class UI {
       e.stopPropagation();
       if (e.key === 'Enter') {
         const t = input.value.trim();
+        // L2: on the server's realm the line goes to its players, who read it from there
+        if (this.g.realmTalk) {
+          const did = t ? this.g.realmTalk.typed(t) : null;
+          if (did === 'unsent') return; // (it stays in the box)
+          if (did === 'redraw') this.rebuildChat();
+          input.value = '';
+          return input.blur();
+        }
         const w = /^\/w(?:hisper)?\s+(\S+)\s+(.+)$/i.exec(t);
         const wa = w && this.g.s.agents.find((a) => a.name.toLowerCase() === w[1].toLowerCase());
-        // (R2-live: the adventurers of a realm's page are not talked to)
-        if (w && wa && this.g.sim.mirrored) this.g.system(CLOSED_PARTY);
-        else if (w && wa) this.g.sim.whisper(wa, w[2]);
+        if (w && wa) this.g.sim.whisper(wa, w[2]);
         else if (w) this.g.system(`Nobody called ${w[1]} is in the realm.`);
         else if (t) {
           this.g.say(this.g.p.name, t, 'me');
@@ -543,6 +548,7 @@ export class UI {
   private chatLine(m: ChatMsg): string {
     const mins = Math.floor((this.g.now % 86400) / 60);
     const ts = `<span class="t">${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}</span>`;
+    if (m.plr) return playerLineHtml(m, this.g.p.name, ts);
     const txt = placesHtml(m.text).replace(/\[([^\]]+)\]/g, `<b style="color:${m.color ?? '#fff'}">[$1]</b>`);
     if (m.kind === 'system' || m.kind === 'event' || m.kind === 'loot') return `<div class="sys" style="${m.color ? `color:${m.color};font-style:normal` : ''}">${ts}${txt}</div>`;
     if (m.kind === 'whisper') return `<div class="wh">${ts}${m.out ? `To <span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>` : `<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span> whispers`}: ${txt}</div>`;
@@ -552,12 +558,15 @@ export class UI {
     return `<div class="${m.kind === 'trade' ? 'trade' : ''}">${ts}${guildTagHtml(this.g, m.from)}<span class="n" data-name="${escapeHtml(m.from)}">[${escapeHtml(m.from)}]</span>: ${txt}</div>`;
   }
   private passes(m: ChatMsg) {
-    if (this.chatFilter === 'all' || m.kind === 'whisper') return true;
+    if (this.g.realmTalk?.mutes(m)) return false;
+    if (this.chatFilter === 'all' || m.kind === 'whisper' || m.plr) return true;
     if (this.chatFilter === 'trade') return m.kind === 'trade';
     return m.kind === 'loot' || m.kind === 'event';
   }
   appendChat(m: ChatMsg) {
-    const w = chatLineWeight(m.kind, m.from === this.g.p.name, m.out);
+    if (this.g.realmTalk?.mutes(m)) return;
+    // (a player's line wakes the box, as one's own does)
+    const w = chatLineWeight(m.plr && m.kind === 'world' ? 'me' : m.kind, m.from === this.g.p.name, m.out);
     if (w === 'important' || this.passes(m)) noteChatLine(this.chatIdle, w);
     if (!this.passes(m)) return;
     const log = $('#chatlog');
@@ -773,8 +782,9 @@ export class UI {
       return;
     }
     el.style.display = 'block';
+    const count = goalCount(g.p.goalsDone);
     const html = next
-      ? `<div class="g-title">🎯 ${next.title}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${g.p.goalsDone.length}/${GOALS.length} done</div>${quest}`
+      ? `<div class="g-title">🎯 ${next.title}</div><div>${keyHints(next.hint)}</div><div class="dim" style="margin-top:3px">Reward: ${next.reward}g · ${count.done}/${count.of} done</div>${quest}`
       : quest;
     if (html !== this.goalsHtml) {
       el.innerHTML = html;
@@ -2016,10 +2026,10 @@ export class UI {
       <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to buildings · <span class="kbd">WASD</span> / arrows move<br>
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
       <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close</p>
-      ${this.g.sim.mirrored ? '' : '<p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>'}
+      ${this.g.chunked ? '' : '<p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>'}
       <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
       Bags full? Store your hoard in the town Vault.
-      The world keeps living while you are away. Your progress is saved automatically in this browser.</p>
+      The world keeps living while you are away. Your progress is saved automatically ${this.g.chunked ? 'by the realm\'s server' : 'in this browser'}.</p>
       <div class="row"><span class="spacer"></span><button class="primary" data-ok>Got it</button></div>`,
       (m, close) => (($('[data-ok]', m) as HTMLElement).onclick = close),
     );

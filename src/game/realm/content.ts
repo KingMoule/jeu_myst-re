@@ -73,6 +73,8 @@ export const REALM2_CRAGS: Partial<Record<RegionId, { node: string; rate: number
 };
 /** A regional elite comes back this many seconds after its death (map2 §2.12 "respawns ~30 min"), not the spawner pace. */
 export const REGIONAL_RESPAWN = 1800;
+/** An attacking kind's haunt keeps this many tiles off every road (clearVerges). */
+export const VERGE = 4;
 /** Share of a land's ordinary spawners, where its signature monster's band fits, that are the signature kind. */
 export const SIGNATURE_SHARE = 0.3;
 /** ...and in a district that opens below its band (where the start roads leave their start districts): a sighting, not a herd. */
@@ -1371,6 +1373,27 @@ export function placeContent(ctx: ContentCtx): void {
     });
     if (spot) c.sites.push({ id: def.id, kind: 'hidden', x: spot[0], y: spot[1], region: host.region, ref: def.host });
   }
+}
+
+/**
+ * The verges: no haunt of a kind that attacks on sight (nor a nest of one) within VERGE tiles of a road, in the chunk or
+ * out of it. Whoever keeps to the road meets the odd hunter who strayed, not each one on the way; a step off it is as
+ * wild as ever. Run once everything stands (the haunts left out still kept the other pieces off their ground), so
+ * nothing else of the map moves. Herds (aggro 0) and the regional elites stay.
+ */
+export function clearVerges(ctx: Pick<ContentCtx, 'c' | 'roads' | 'onRoad'>): void {
+  const { c, roads, onRoad } = ctx;
+  const byRoad = (x: number, y: number) => {
+    for (let dy = -VERGE; dy <= VERGE; dy++)
+      for (let dx = -VERGE; dx <= VERGE; dx++) {
+        const i = x + dx - c.cx * CH;
+        const j = y + dy - c.cy * CH;
+        if (i >= 0 && j >= 0 && i < CH && j < CH ? roads[j * CH + i] : onRoad(x + dx, y + dy)) return true;
+      }
+    return false;
+  };
+  c.spawners = c.spawners.filter((s) => s.kind === 'elite' || s.def.aggro === 0 || !byRoad(s.x, s.y));
+  c.spawners.forEach((s, n) => (s.idx = c.id * 256 + n));
 }
 
 /** FNV-1a over a chunk's content (spawners, warrens, camps, sites): goldens and determinism. */

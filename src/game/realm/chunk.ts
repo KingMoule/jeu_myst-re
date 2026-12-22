@@ -33,7 +33,7 @@ import { RNG, hash2 } from '../../core/rng';
 import { NODE_DEFS, type GatherNodeDef } from '../../data/items';
 import { REALM2_CELLS, REALM2_REGIONS } from '../../data/realm2';
 import { T, type GatherNode, type Warren } from '../world';
-import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, placeContent, tierOfBand, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
+import { EARLY_HERB, FRONTIER_NODES, REALM2_DENSITY, clearVerges, placeContent, tierOfBand, type RealmCamp, type RealmSite, type RealmSpawner } from './content';
 import { GEO_BIOMES, geoMix, type GeoBiome } from './geo';
 import { LAND_BIOMES_EXTRA, type LandBiome } from './lands';
 import type { RealmCore, RealmPlan, RouteEdge } from './plan';
@@ -909,7 +909,9 @@ export function realm2Chunk(plan: RealmPlan, cx: number, cy: number): RealmChunk
   for (let k = 0; k < CC; k++) if (reach[k] && district[k] && walk(tiles, solid, k) && !hubWallAt(cc, x0 + (k % CHUNK), y0 + ((k / CHUNK) | 0))) area[k] = 1;
   placeNodes(cc, chunk, reach, bits, area);
   for (let k = 0; k < CC; k++) if (area[k] && !walk(tiles, solid, k)) area[k] = 0;
-  placeContent({ plan, seed: cc.seed, c: chunk, reach, roads: bits, area, tileAt: (x, y) => realm2TileAt(plan, x, y), onRoad: (x, y) => onRoad(cc, plan, x, y) });
+  const ctx = { plan, seed: cc.seed, c: chunk, reach, roads: bits, area, tileAt: (x: number, y: number) => realm2TileAt(plan, x, y), onRoad: (x: number, y: number) => x >= 0 && y >= 0 && x < CN * CHUNK && y < CN * CHUNK && onRoad(cc, plan, x, y) };
+  placeContent(ctx);
+  clearVerges(ctx);
   return chunk;
 }
 

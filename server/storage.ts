@@ -5,12 +5,14 @@
 // disk, the current file is copied into `<doc>.versions/<rev>.json.gz`, then the temp file is renamed over the current
 // one. A crash leaves the old or the new document, and a read that finds a damaged file falls back to the newest good
 // version.
-import { randomBytes } from 'node:crypto';
 import { promises as fsp } from 'node:fs';
-import { hostname } from 'node:os';
+import { createHash, randomBytes } from 'node:crypto';
+import { connect, createServer } from 'node:net';
+import { hostname, uptime } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { gunzip as gunzipCb, gzip as gzipCb } from 'node:zlib';
+import { adminSocketPath } from './auth';
 
 const gzip = promisify(gzipCb);
 const gunzip = promisify(gunzipCb);
@@ -38,7 +40,7 @@ export interface StorageDeps {
   /** `fs.rename`, replaceable to simulate Windows' transient EPERM/EBUSY. */
   rename?: (from: string, to: string) => Promise<void>;
   sleep?: (ms: number) => Promise<void>;
-  /** Whether a process id is running (the lock's owner). */
+  /** Tests: whether the lock's owner is running (instead of its sign of life and its process id). */
   isAlive?: (pid: number) => boolean;
   pid?: number;
   host?: string;
@@ -109,7 +111,7 @@ export async function openStorage(cfg: { dataDir: string; saveVersionsKeep: numb
   const tmpDir = join(dataDir, 'tmp');
   await fsp.mkdir(tmpDir, { recursive: true });
 
-  const lock = await lockData(dataDir, { pid, host: deps.host ?? hostname(), now, isAlive: deps.isAlive ?? pidAlive });
+  const lock = await lockData(dataDir, { pid, host: deps.host ?? hostname(), now, isAlive: deps.isAlive });
   try {
     // temp files of a crashed run: never a current document, safe to drop now that the folder is ours
     for (const f of await fsp.readdir(tmpDir)) await fsp.rm(join(tmpDir, f), { force: true, recursive: true });
@@ -345,8 +347,54 @@ export interface DataLock {
 }
 
 /**
- * `server.lock`, created with `wx`: one server per data folder. A lock left by a process that is no longer running
- * (same machine) is taken over; a lock from another machine (a copied or synced folder) is refused with a hint.
+ * L2: a sign of life the system takes away with its process, however it ends: a listening pipe (Windows) or abstract socket
+ * (Linux) of this name. A process id is not one: after a power cut the id in the lock may be any program's.
+ */
+const signPath = (name: string) => (process.platform === 'win32' ? `\\\\.\\pipe\\hollowmarch-${name}` : process.platform === 'linux' ? `\0hollowmarch-${name}` : null);
+
+/** Puts up a sign: how to take it down, `taken` when it is up already, null when this system will not have it. */
+function putSign(name: string): Promise<{ down(): Promise<void> } | 'taken' | null> {
+  const path = signPath(name);
+  if (!path) return Promise.resolve(null);
+  return new Promise((ok) => {
+    const s = createServer((c) => {
+      c.on('error', () => {});
+      c.destroy();
+    });
+    s.on('error', (e: NodeJS.ErrnoException) => ok(e.code === 'EADDRINUSE' ? 'taken' : null));
+    s.listen(path, () => {
+      s.unref();
+      ok({ down: () => new Promise<void>((done) => void s.close(() => done())) });
+    });
+  });
+}
+
+/** Does a program listen there? Only an answer that nobody does is a no. */
+function listening(path: string | null): Promise<boolean> {
+  if (!path) return Promise.resolve(true);
+  return new Promise((ok) => {
+    const c = connect(path);
+    const end = (up: boolean) => (clearTimeout(t), c.destroy(), ok(up));
+    const t = setTimeout(() => end(true), 2000);
+    c.on('connect', () => end(true));
+    c.on('error', (e: NodeJS.ErrnoException) => end(e.code !== 'ENOENT' && e.code !== 'ECONNREFUSED'));
+  });
+}
+
+/** A lock without a sign this much older (ms) than the machine's start is of a server that is gone. */
+const BOOT_MARGIN = 5 * 60_000;
+
+/** The locks this process holds, by id. */
+const holding = new Set<string>();
+
+/**
+ * `server.lock`, created with `wx`: one server per data folder. A lock from another machine (a copied or synced folder) is
+ * refused with a hint. One of this machine is taken over when its server is gone for certain: its sign of life is down, or
+ * no process has its number. One without a sign (an older version's) whose number is some running program's: gone too when it
+ * is from before this machine started and no server answers on the folder's admin path; else refused, with what to do, for that
+ * program may be the server. (The clock: set back since, the lock looks younger, and is refused. Set forward by more than
+ * BOOT_MARGIN while an old server runs, its lock looks older than the start: hence the admin path. The supervisor's folder
+ * has none: a second one would then start, but its server is stopped by the data folder's lock.)
  */
 export async function lockData(
   dataDir: string,
@@ -357,43 +405,80 @@ export async function lockData(
   const host = o.host ?? hostname();
   const now = o.now ?? Date.now;
   const isAlive = o.isAlive ?? pidAlive;
+  // (tests: a crash that only `isAlive` knows of, its process being the test's own)
+  const lives = o.isAlive ? async (h: { pid?: number }) => o.isAlive!(h.pid!) : (h: { id?: string }) => listening(signPath(h.id!));
   const id = randomBytes(8).toString('hex');
-  const body = JSON.stringify({ pid, startedAt: now(), host, id }) + '\n';
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      await fsp.writeFile(file, body, { flag: 'wx' });
-      return {
-        async release() {
-          try {
-            const held = JSON.parse(await fsp.readFile(file, 'utf8'));
-            if (held?.id === id) await fsp.rm(file, { force: true });
-          } catch {
-            // already gone
-          }
-        },
-      };
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-    }
-    let held: { pid?: number; host?: string; startedAt?: number } | null = null;
-    try {
-      held = JSON.parse(await fsp.readFile(file, 'utf8'));
-    } catch {
-      // unreadable: a crash between create and write, unless it is brand new (another server is writing it now)
-      const st = await fsp.stat(file).catch(() => null);
-      if (st && now() - st.mtimeMs < 5000) throw new DataLockedError(`the data folder ${dataDir} is being locked by another server`);
-    }
-    if (held && typeof held.pid === 'number') {
-      if (held.host && held.host !== host) {
-        throw new DataLockedError(
-          `the data folder ${dataDir} is locked by a server on another machine (${held.host}); if none runs there, delete server.lock`,
-        );
-      }
-      if (isAlive(held.pid)) {
-        throw new DataLockedError(`the data folder ${dataDir} is in use by another server (pid ${held.pid}): stop it first`);
-      }
-    }
-    await fsp.rm(file, { force: true }); // stale: its process is gone
+  // (up before the lock is there to be read)
+  const sign = await putSign(id);
+  const body = JSON.stringify({ pid, startedAt: now(), host, id, ...(sign && sign !== 'taken' ? { sign: true } : {}) }) + '\n';
+  const down = async () => void (sign && sign !== 'taken' && (await sign.down()));
+  try {
+    return await take();
+  } catch (e) {
+    await down();
+    throw e;
   }
-  throw new DataLockedError(`could not lock the data folder ${dataDir}`);
+
+  async function take(): Promise<DataLock> {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        await fsp.writeFile(file, body, { flag: 'wx' });
+        holding.add(id);
+        return {
+          async release() {
+            holding.delete(id);
+            try {
+              const held = JSON.parse(await fsp.readFile(file, 'utf8'));
+              if (held?.id === id) await fsp.rm(file, { force: true });
+            } catch {
+              // already gone
+            }
+            await down();
+          },
+        };
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      }
+      let held: { pid?: number; host?: string; startedAt?: number; id?: string; sign?: boolean } | null = null;
+      let text = '';
+      try {
+        text = await fsp.readFile(file, 'utf8');
+        held = JSON.parse(text);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue; // (just released)
+        // unreadable: a crash between create and write, unless it is brand new (another server is writing it now); one
+        // from the future is not: the clock was set back
+        const st = await fsp.stat(file).catch(() => null);
+        if (st && Math.abs(now() - st.mtimeMs) < 5000) throw new DataLockedError(`the data folder ${dataDir} is being locked by another server`);
+      }
+      if (held && typeof held.pid === 'number') {
+        if (held.host && held.host !== host) {
+          throw new DataLockedError(
+            `the data folder ${dataDir} is locked by a server on another machine (${held.host}); if none runs there, delete server.lock`,
+          );
+        }
+        const signed = held.sign === true && typeof held.id === 'string';
+        if (signed ? await lives(held) : held.pid === pid && holding.has(held.id ?? '')) {
+          throw new DataLockedError(`the data folder ${dataDir} is in use by another server (pid ${held.pid}): stop it first`);
+        }
+        // (this very process does not hold it: its number is one the system has given out again)
+        const before = typeof held.startedAt === 'number' && held.startedAt > 0 && held.startedAt < now() - uptime() * 1000 - BOOT_MARGIN;
+        if (!signed && held.pid !== pid && isAlive(held.pid) && !(before && !(await listening(adminSocketPath(dataDir))))) {
+          throw new DataLockedError(
+            `the data folder ${dataDir} may be in use by another server (pid ${held.pid}): stop it first. If no Hollowmarch server is running (after a power cut, number ${held.pid} can belong to another program), delete the file ${file} and start again`,
+          );
+        }
+      }
+      // stale: its server is gone. Two that see this at once must not both clear the way (the second would take the first
+      // one's new lock away): one at a time, and only the very lock that was judged
+      const clearing = await putSign(`clear-${createHash('sha256').update(`${await fsp.realpath(dataDir)}\n${text}`).digest('hex').slice(0, 24)}`);
+      if (clearing === 'taken') throw new DataLockedError(`the data folder ${dataDir} is being locked by another server`);
+      try {
+        if ((await fsp.readFile(file, 'utf8').catch(() => null)) === text) await fsp.rm(file, { force: true });
+      } finally {
+        await clearing?.down();
+      }
+    }
+    throw new DataLockedError(`could not lock the data folder ${dataDir}`);
+  }
 }

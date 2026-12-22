@@ -314,6 +314,8 @@ wires the plan below onto them. The sketch places lands and says what lies betwe
   6+. features, each on its own stream `RNG(hash(seed, cx, cy, step))`: nodes, herbs, spawners (family kinds, district
   band, signature kinds by region), warrens, nests, hurlers, camps, crags, rings, ruins, cairns, band signposts,
   places, pocket entrances, beacon and threshold sites, all >= 2 tiles from the chunk border.
+  Last, the **verges** (content.ts `clearVerges`): no haunt of a kind that attacks on sight within 4 tiles of a road (11%
+  of them; herds and regional elites stay), so a road is travelled and a step off it is wild.
 - **The border rule**: border tiles come only from steps 1-4, pure per tile, so two chunks always agree on a shared
   edge without generating each other. **Exact maths**: integer hashing (`Math.imul`, shifts), `+ - * /`, `Math.floor`,
   `Math.sqrt` only; no `Math.sin/cos/hypot/pow/exp` in plan or chunk code (tables; a test scans for them): same code,

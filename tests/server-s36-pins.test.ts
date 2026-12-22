@@ -22,14 +22,16 @@ const text = (v: unknown) => JSON.stringify(v, sorted);
 const hash = (v: unknown) => createHash('sha1').update(coarse(JSON.parse(text(v)))).digest('hex').slice(0, 16);
 
 /** By part of the session: how many frames, and their hash. (Post, ruin, place, back re-pinned for the realm's towns: the
- * Trading Post stands elsewhere, so the explored mask does too, and the Contract Board posts notices.) S36_LOG=<file> writes every frame (diff two of them). */
+ * Trading Post stands elsewhere, so the explored mask does too, and the Contract Board posts notices. Ruin, place, fight
+ * re-pinned for the verges, content.ts clearVerges: fewer haunts by the roads, so other monster ids, wanderings and rolls; with VERGE off the
+ * old pins hold.) S36_LOG=<file> writes every frame (diff two of them). */
 const PINS: Record<string, string> = {
   snap: '1 b9bc006c39bd69b3',
   rest: '20 39b1f4050f02cc99',
   post: '95 398ee3f7a0b1dc48',
-  ruin: '84 b10347a7259fdfa5', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
-  place: '84 caba7ba5656b7b4f',
-  fight: '183 c0443a132b651c68',
+  ruin: '84 2910fe44fca095a0', // (Q11c: a searched ruin says "New finds in 23h."; the one frame that moved)
+  place: '84 c877c0c5e281b9f9',
+  fight: '183 3861295b14f7c054',
   walk: '61 07e022d5791e9673',
   back: '41 326318d7d6c6a8f5',
 };
