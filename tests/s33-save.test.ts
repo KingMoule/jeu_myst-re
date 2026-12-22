@@ -2,6 +2,7 @@
 // loaded, played through the S3.3a systems (a ruin searched, the full moon's boon in a ring, Sallowmere found, a minute
 // of play, the next realm day's search) and saved; the bytes are pinned by the sha1 main printed before S3.3 (v0.198.0).
 // A change here means a solo save is written differently: the plan's invariant is broken (never re-pin to make it pass).
+import './before-ml3'; // the pins are older than ML3 slice 2
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
