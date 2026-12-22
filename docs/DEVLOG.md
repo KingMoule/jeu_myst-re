@@ -3463,3 +3463,4 @@
 - 11 cross-system scenarios (tests/qa_q13.test.ts): asks, bids, listings and the gate stall in one absence, season and week turning together, reloads in the middle of a festival, a contest and orders, full bags, 30 days away. Gold and goods balance in all of them.
 - Fixed: a hunting contest outlasted by an absence is said to be called off, once (`src/game/ties.ts`); the season's wording for herb finds (`src/game/seasons.ts`). tests/s35-save.test.ts maps the new words back before hashing, its pins are unchanged. No save bump, simhash unchanged.
 - Bounties were covered only lightly.
+- Two tests depended on the machine: tests/qa_launch.test.ts failed at some hours of the day, on main too (a contract past its time, a Need whose poster was short of coin: who is on follows the clock; checked at all 24 hours now), and two timing budgets under load (market parts, chunk pass) now measure the fastest run.
