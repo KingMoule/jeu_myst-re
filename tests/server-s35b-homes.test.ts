@@ -1,5 +1,5 @@
-// S3.5b: a croft each on the server's realm (docs/design/server-s3.md "Build plan S3.5b"): closed as shipped; with the switch
-// flipped (before the realm is made): the plot on the map, the ops, two players apart, the documents, a restart.
+// S3.5b: a croft each on the server's realm (docs/design/server-s3.md "Build plan S3.5b"): closed (the switch flipped back before
+// the realm is made); open, as shipped: the plot on the map, the ops, two players apart, the documents, a restart.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -54,9 +54,9 @@ const atHome = (h: RealmHost, pid: string) => {
   });
 };
 
-describe('closed, as shipped', () => {
+describe('closed', () => {
   it('no plot on the map, and every croft op answers `range` and leaves nothing', async () => {
-    expect(REALM_OPEN.croft).toBe(false);
+    REALM_OPEN.croft = false;
     const d = dir();
     await layOut(d, v1());
     const o = await two(d);

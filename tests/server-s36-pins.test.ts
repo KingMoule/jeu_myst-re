@@ -7,12 +7,18 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { REALM_OPEN } from '../src/data/realmclosed';
 import { CLOCK, WICK, as, layOut, open, put, v1, viewer } from './s36-kit';
 import { coarse } from './tzpin';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-s36p-'));
-beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: CLOCK }));
+// (on the S2 host's map: the plot of S3.5b is one the pins never saw)
+beforeAll(() => {
+  REALM_OPEN.croft = false;
+  vi.useFakeTimers({ toFake: ['Date'], now: CLOCK });
+});
 afterAll(() => {
+  REALM_OPEN.croft = true;
   vi.useRealTimers();
   rmSync(root, { recursive: true, force: true });
 });

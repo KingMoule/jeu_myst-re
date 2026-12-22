@@ -110,18 +110,19 @@ export const GOAL_ORDER: Goal[] = (() => {
 })();
 
 /**
- * Goals that cannot be done on the server's realm yet (a chunked world): no warren, croft, stockade or caravan there,
+ * Goals that cannot be done on the server's realm yet (a chunked world): no warren, stockade or caravan there,
  * and the Hollow Stair, the rifts, the colossi and the Last Beacon's fire are not open. Never shown as the next goal
  * there, and what follows one opens without it. Take an id out when its system arrives: nothing is saved.
  */
 export const REALM_CLOSED_GOALS: ReadonlySet<string> = new Set([
-  'snare', 'stair', 'claim', 'raise', 'kitchen', 'skep', 'coop', 'outpost', 'caravan', 'sponsor', 'rift', 'colossus', 'heartbrew', 'beacon',
+  'snare', 'stair', 'outpost', 'caravan', 'sponsor', 'rift', 'colossus', 'heartbrew', 'beacon',
 ]);
 
 /** Hints that name a direction of the solo town, as the realm's capital needs them said. */
 const REALM_HINTS: Readonly<Record<string, string>> = {
   fish: 'Find water beyond the town walls and fish it. Catch 5 Raw Minnows.',
   seeds: 'Plant Hearthroot Seeds on the Tilled Field by the north street (General Goods sells more). Crops grow while you are away.',
+  claim: `Thistledown Croft, an overgrown plot outside the south wall, has no owner yet. Walk out to it and buy the claim (${CLAIM_COST} gold).`,
   talisman: 'Thornback Boars drop Rough Hide. Carve 2 into a Hidebound Band at the Trophy Lodge, on the west side of town.',
   tan: 'Rough Hide cures into leather at the Tannery, by the north gate. Cure some Barktan Leather: 3 Rough Hide and a Pine Log for the bark make 2.',
   firstcourse: "Cut fieldstone at a crag, dress it into blocks at the Mason's Yard on the east side of town, and lay 10 blocks on the Brindle Waystone there. Every finished course helps everyone, for good.",

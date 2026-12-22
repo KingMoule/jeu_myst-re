@@ -4,7 +4,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { STRUCT } from '../src/data/homestead';
 import { REALM_OPEN } from '../src/data/realmclosed';
 import { atOwnCroft } from '../src/game/croftvisit';
@@ -25,6 +25,8 @@ const dir = () => {
   dirs.push(d);
   return d;
 };
+// (v0.211.0 had the plot closed: each test opens it when it is due)
+beforeEach(() => void (REALM_OPEN.croft = false));
 afterEach(() => {
   REALM_OPEN.croft = false;
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
