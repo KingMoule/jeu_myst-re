@@ -3,6 +3,7 @@
 The Producer's board for the current night (see docs/TEAM.md "Rhythm"). The first session of a night replaces the
 content below with a new sprint; the last one (7:30) adds the retrospective.
 
+ACK P8-ee55dc6 | reviewed by Codex | #393 at 5bcb8b7 deployed, studio plan and evidence checks used | physical phones, listening, unprompted sessions and interrupted restore still open
 ACK P6-8bcf749 | reviewed by Codex | merged as #392 at 5d40109 and deployed | carry physical devices, listening, first-session observation, interrupted restore and timing retest into studio intake
 ACK P4-c7bb5fd | reviewed by Codex | merged as #387 at 213c3d8 and deployed | retest R2.1 after S3.4a, physical devices and interrupted two-device restore still open
 ACK P1-957a76b | reviewed by Codex | merged as #381 and deployed at d992838 | multi-device interruption test still open

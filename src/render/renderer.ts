@@ -43,7 +43,7 @@ import { contactShade, HOVERING, hoverLift, hoverShade, shadeDisc, skyShade, TRE
 import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
-import { lampMoth, paintShop, shopLight, townMark } from './towncraft';
+import { lampMoth, paintCrossing, paintShop, shopLight, townMark } from './towncraft';
 import { BASE } from '../data/items';
 import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
 
@@ -1074,6 +1074,9 @@ export class Renderer implements Host3D {
           ctx.fillRect(tx * TS, ty * TS + TS - 3, TS, 3);
         }
       }
+    const crossX = TOWN_X + 0.5 - cx * CHUNK, crossY = TOWN_Y + 0.5 - cy * CHUNK;
+    if (!this.g.delve && soloMap(w) && crossX > -2 && crossY > -2 && crossX < CHUNK + 2 && crossY < CHUNK + 2)
+      paintCrossing(ctx, crossX * TS, crossY * TS);
     drawStairwell(this.g, ctx, cx * CHUNK, cy * CHUNK, CHUNK);
     // buildings intersecting this chunk
     for (const st of w.stations) {

@@ -1,0 +1,24 @@
+{
+  "id": "town-art-v1",
+  "topic": "town-art",
+  "owner": "technical-artist",
+  "rule": "Use a shared pixel source for the classic cache and sloped 3D relief. Keep the five merged materials and honour reduced motion.",
+  "why": "Keep signs legible without extra draws, motion noise or changes to gameplay.",
+  "source": "docs/ART_DIRECTION.md",
+  "files": [
+    "src/render/towncraft.ts",
+    "src/render/three/buildings3d.ts",
+    "src/render/three/world3d.ts",
+    "src/render/renderer.ts",
+    "src/render/props.ts"
+  ],
+  "checks": [
+    "tests/towncraft.test.ts",
+    "tests/nightlights.test.ts",
+    "tests/stationlabel.test.ts",
+    "tests/props.test.ts",
+    "tests/drawcalls.test.ts"
+  ],
+  "result": "On e01077f with the patch, the fixed scene stayed at 72 calls by day and 73 by night. Reduced motion suppressed all four decorative wing effects.",
+  "open": "Check the 320 px view on physical phones. Verify outdoor contrast and roof-label separation before adding details."
+}

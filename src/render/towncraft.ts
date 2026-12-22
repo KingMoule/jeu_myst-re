@@ -20,6 +20,37 @@ export function townMark(st: Station) {
 
 type Paint = (x: number, y: number, w: number, h: number, color: string) => void;
 
+// A weathered eight-point marquetry in the road, baked into the terrain once.
+// Leave the centre quiet under feet. Broken borders and low contrast keep this
+// distinct from a live targeting circle. Retain some of the existing grain.
+export function paintCrossing(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * 0.74;
+  for (let y = -36; y < 36; y++) {
+    for (let x = -36; x < 36; x++) {
+      const a = Math.abs(x + 0.5), b = Math.abs(y + 0.5);
+      const long = Math.max(a, b), short = Math.min(a, b);
+      const edge = Math.max(long, (long + short) * 0.7);
+      if (edge > 32) continue;
+      const seam = (y + 36) % 6 === 0 || (x + 36 + (Math.floor(y / 6) & 1) * 5) % 10 === 0;
+      const grain = (x * x + y * 5 + x * y * 7) & 15;
+      let color = seam ? '#816044' : grain < 3 ? '#bb9666' : '#b38a5d';
+      if (edge >= 27) {
+        const joint = short < 1 || long - short < 1 || Math.abs(short - long * 0.41) < 0.65;
+        color = joint || edge > 31 || edge < 28 ? '#725639' : edge < 29 ? '#dab67a' : '#91734e';
+      } else if (edge > 7) {
+        const left = (x < 0) !== (y < 0) !== (a < b);
+        if (long + 3.6 * short < 26) color = left ? '#d4ae70' : '#805735';
+        else if (long + 2 * (long - short) < 17) color = left ? '#765e46' : '#cca06a';
+      }
+      if (grain === 2 && edge < 30) continue;
+      ctx.fillStyle = color;
+      ctx.fillRect(cx + x, cy + y, 1, 1);
+    }
+  }
+  ctx.globalAlpha = alpha;
+}
+
 // Back to front. Baked once into the classic terrain and the solid roof batch.
 export function paintMark(rows: readonly number[], rect: Paint) {
   rect(1, 1, 9, 10, '#301f1c');
