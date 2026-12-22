@@ -3,11 +3,12 @@ import { Game } from '../src/game/game';
 import { exportSave, importSave, migrate, newGame, saveJson } from '../src/game/save';
 import { MAT, MATERIALS, UNDERCROFT_MATS } from '../src/data/items';
 import { CUTTING_DEPTH } from '../src/data/crops';
-import { agentCuttings, agentRunSeed } from '../src/game/cuttings';
+import { UNDERCROFT_CAP, agentCuttings, agentRunSeed, cuttingWants, raiseCutting } from '../src/game/cuttings';
 import { agentDelve } from '../src/game/dungeon';
 import { marketBuy } from '../src/game/playerops';
 import { countMat } from '../src/game/inventory';
-import { bestAsk } from '../src/game/market';
+import { bestAsk, placeOrder } from '../src/game/market';
+import { vendorFloor } from '../src/game/sim';
 import { xpForLevel } from '../src/data/skills';
 import { RNG } from '../src/core/rng';
 
@@ -87,9 +88,112 @@ describe('ML3 slice 2: older saves', () => {
 });
 
 describe('ML3 slice 2: the rest of the loop', () => {
-  it.todo('a party deals the cuttings found round its members, leader first');
-  it.todo('a seasoned grower raises a held cutting into its crop; a hunter, or a grower under its level, does not');
-  it.todo('a deep run uses up one packed tonic and stew; a shallow run leaves them in the bag');
-  it.todo('wants: bids on Undercroft goods never pass UNDERCROFT_CAP');
-  it.todo('one offline absence of a day: the goods trade, beliefs stay finite and in bounds, no chat is said');
+  it('a party deals the cuttings found round its members, leader first', () => {
+    const { g, a } = realm();
+    const b = g.s.agents[1];
+    Object.assign(b, { online: true, bag: {}, deepest: 10 });
+    b.xp.combat = xpForLevel(60);
+    const party = [a, b];
+    // three cuttings between two: round the table once, and the odd one back to the leader
+    let found: string[] = [];
+    for (let i = 0; i < 300 && found.length !== 3; i++) {
+      g.s.time += 60;
+      for (const m of party) m.bag = {};
+      const res = agentDelve(g, a, new RNG(i + 1), [b]);
+      expect(res.party).toEqual([a.id, b.id]);
+      found = res.cuttings!;
+    }
+    expect(found).toHaveLength(3);
+    const held = (m: typeof a) => IDS.flatMap((id) => Array<string>(m.bag[id] ?? 0).fill(id)).sort();
+    expect(held(a)).toEqual([found[0], found[2]].sort());
+    expect(held(b)).toEqual([found[1]]);
+  });
+
+  it('a seasoned grower raises a held cutting into its crop; a hunter, or a grower under its level, does not', () => {
+    const { g, a } = realm();
+    a.xp.cultivation = xpForLevel(25);
+    a.bag = { seed_undercap: 1 };
+    // a hunter raises nothing, however long they are at it
+    expect(raiseCutting(g, a, 1e6)).toBeNull();
+    expect(a.bag).toEqual({ seed_undercap: 1 });
+    a.personality = 'gatherer';
+    a.xp.cultivation = xpForLevel(24);
+    expect(raiseCutting(g, a, 1e6)).toBeNull();
+    expect(a.bag).toEqual({ seed_undercap: 1 });
+    // at its level the undercap comes up; the gloomroot (Cultivation 40) waits
+    a.xp.cultivation = xpForLevel(25);
+    a.bag.seed_gloomroot = 1;
+    const xp = a.xp.cultivation;
+    expect(raiseCutting(g, a, 1e6)).toBe('crop_undercap');
+    expect(a.bag.seed_undercap ?? 0).toBe(0);
+    expect(a.bag.crop_undercap).toBeGreaterThanOrEqual(2);
+    expect(a.bag.crop_undercap).toBeLessThanOrEqual(4);
+    expect(a.bag.seed_gloomroot).toBe(1);
+    expect(a.xp.cultivation).toBeGreaterThan(xp);
+  });
+
+  it('a deep run uses up one packed tonic and stew; a shallow run leaves them in the bag', () => {
+    const { g, a } = realm();
+    a.bag = { pot_undercap: 2, food_lanternstew: 2 };
+    agentDelve(g, a, new RNG(1));
+    expect(a.bag.pot_undercap).toBe(1);
+    expect(a.bag.food_lanternstew).toBe(1);
+    a.deepest = 0;
+    a.xp.combat = xpForLevel(10);
+    agentDelve(g, a, new RNG(2));
+    expect(a.bag.pot_undercap).toBe(1);
+    expect(a.bag.food_lanternstew).toBe(1);
+  });
+
+  it('wants: bids on Undercroft goods never pass UNDERCROFT_CAP', () => {
+    const { g } = realm();
+    const [packer, grower, brewer, seller] = [
+      // one in three of the deep delvers packs the tonic and the stew: take one who does
+      g.s.agents.find((x) => {
+        const needs: Record<string, number> = {};
+        cuttingWants({ ...x, personality: 'hunter', gold: 5000, deepest: 12 }, needs, {});
+        return needs.pot_undercap > 0;
+      })!,
+      ...g.s.agents.slice(-3),
+    ];
+    Object.assign(packer, { personality: 'hunter', deepest: 12 });
+    Object.assign(grower, { personality: 'gatherer', deepest: 0 });
+    grower.xp.cultivation = xpForLevel(40);
+    Object.assign(brewer, { personality: 'crafter', deepest: 0 });
+    brewer.xp.alchemy = xpForLevel(35);
+    brewer.xp.cooking = xpForLevel(40);
+    const bidOn = new Set<string>();
+    for (const a of [packer, grower, brewer]) {
+      Object.assign(a, { online: true, bag: {}, gold: 1e6 });
+      // they think these are worth the ceiling, and the only asks on the post are dear ones
+      g.s.market.orders = g.s.market.orders.filter((o) => !IDS.includes(o.mat));
+      for (const id of IDS) {
+        a.beliefs[id] = MAT[id].baseValue * 3;
+        placeOrder(g.s.market, g.settlement, g.now, seller.id, 'sell', id, MAT[id].baseValue * 2.5, 1);
+      }
+      (g.sim as unknown as { tradeAtPost(x: typeof a): void }).tradeAtPost(a);
+      for (const o of g.s.market.orders) {
+        if (o.owner !== a.id || o.side !== 'buy' || !IDS.includes(o.mat)) continue;
+        expect(o.price).toBeLessThanOrEqual(MAT[o.mat].baseValue * UNDERCROFT_CAP);
+        bidOn.add(o.mat);
+      }
+      // nothing was bought off the dear asks
+      for (const id of IDS) expect(a.bag[id] ?? 0).toBe(0);
+    }
+    expect([...bidOn].sort()).toEqual([...IDS].sort());
+  });
+
+  it('one offline absence of a day: the goods trade, beliefs stay finite and in bounds, no chat is said', () => {
+    const g = new Game(newGame('Tester', SEED), SEED);
+    const before = g.chat.length;
+    g.sim.catchUp(86400);
+    for (const id of IDS) expect(g.s.market.history[id]?.length ?? 0).toBeGreaterThan(0);
+    for (const a of g.s.agents)
+      for (const id of IDS) {
+        expect(a.beliefs[id]).toBeGreaterThanOrEqual(vendorFloor(id) * 0.95);
+        expect(a.beliefs[id]).toBeLessThanOrEqual(MAT[id].baseValue * 3);
+      }
+    // only the realm's own notices (kind 'system') are posted on the return: nobody talks
+    expect(g.chat.slice(before).filter((c) => c.kind !== 'system' || c.from !== '')).toEqual([]);
+  });
 });
