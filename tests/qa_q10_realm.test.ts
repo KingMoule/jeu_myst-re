@@ -67,7 +67,7 @@ describe('Q10b: the notices of a chunked realm', () => {
     }
   });
   // Past the guided goals, Combat 60, C4 in `quests.d`, in the first week whose riddle's place is asleep at the hub.
-  it('W2.2: a riddle set at a sleeping place can be taken from the hub; authored quests keep the awake look', () => {
+  it('W2.2: a riddle set at a sleeping place can be taken from the hub, and so can an authored quest', () => {
     /** Past the guided goals, at Combat 60, the book's first page done. */
     const ready = (g: Game) => {
       g.p.goalsDone = GOAL_ORDER.map((x) => x.id);
@@ -91,13 +91,11 @@ describe('Q10b: the notices of a chunked realm', () => {
 
     // (C1 is closed on the realm until its stockade is: opened here for the look at its site)
     REALM_CLOSED_QUESTS.delete('q_palisade');
-    // C1 needs the Stilt Lantern: the realm has one, but its chunk sleeps, so it is not on offer from the hub
+    // C1 needs the Stilt Lantern: its chunk sleeps, and the quest is on offer from the hub as it is beside it (realmfar.test.ts)
     expect(g.world.placeSpot!('mf_lantern')).not.toBeNull();
     expect(awake()).not.toContain('mf_lantern');
-    expect(questStatus(g, 'q_palisade')).toBe('locked');
-    expect(offer(g).map((d) => d.id)).not.toContain('q_palisade');
-    expect(accept(g, 'q_palisade')).toBe('That quest is not on offer.');
-    // (only the sleeping lantern keeps it out: with its chunk awake the same book offers it)
+    expect(questStatus(g, 'q_palisade')).toBe('available');
+    expect(offer(g).map((d) => d.id)).toContain('q_palisade');
     const there = ready(walkTo('mf_lantern'));
     expect(there.world.places.map((p) => p.id)).toContain('mf_lantern');
     expect(questStatus(there, 'q_palisade')).toBe('available');

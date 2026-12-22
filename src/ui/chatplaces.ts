@@ -102,7 +102,8 @@ export function placeSpot(g: Game, key: string): { x: number; y: number } | null
     return o && (outpostSeen(g, id) || outpostFound(g, id)) ? { x: o.bx + o.w / 2, y: o.by + o.h / 2 } : null;
   }
   if (kind === 'place') {
-    const p = (w.places ?? []).find((c) => c.id === id);
+    // (a chunked realm's place whose chunk sleeps: about where it stands)
+    const p = (w.places ?? []).find((c) => c.id === id) ?? w.placeSpot?.(id);
     return p && (placeSeen(g, id) || placeFound(g, id)) ? { x: p.x + 0.5, y: p.y + 0.5 } : null;
   }
   if (kind === 'site') {
@@ -110,7 +111,7 @@ export function placeSpot(g: Game, key: string): { x: number; y: number } | null
       const [x, y] = delveEntrance(w);
       return { x: x + 0.5, y: y + 0.5 };
     }
-    const st = w.stations.find((s) => s.id === id && !s.site);
+    const st = w.stationNear ? w.stationNear(id, g.p.x, g.p.y) : w.stations.find((s) => s.id === id && !s.site);
     return st ? { x: st.x + 0.5, y: st.y + 0.5 } : null;
   }
   if (kind === 'zone') return nearestOfZone(g, +id);

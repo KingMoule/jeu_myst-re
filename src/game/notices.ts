@@ -181,9 +181,18 @@ export function noticeDef(g: Game, id: string, taken?: number): QuestDef | undef
   return RITE_DEFS[id];
 }
 
+/**
+ * Can the riddle's place be reached: a chunked realm draws among all its places (a land that opens never changes a riddle
+ * already posted), so some weeks name one in a land still closed. Those weeks have no riddle on the board.
+ */
+const riddleOpen = (g: Game, w: WeekRiddle): boolean => (g.delve ? g.delve.over.world : g.world).siteOpen?.(w.site.place) ?? true;
+
 /** Is the notice posted now (its schedule: the week's riddle and the Long Round always, a rite in its own season)? */
 export function noticePosted(g: Game, id: string): boolean {
-  if (id === WEEK_ID) return !!weekRiddle(g, weekIndex(g.now));
+  if (id === WEEK_ID) {
+    const w = weekRiddle(g, weekIndex(g.now));
+    return !!w && riddleOpen(g, w);
+  }
   if (id === ROUND_ID) return roundPosted(g);
   const r = RITE[id];
   return !!r && seasonDef(seasonIndex(g.now)).id === r.season;
@@ -193,7 +202,7 @@ export function noticePosted(g: Game, id: string): boolean {
 export function postedNotices(g: Game): QuestDef[] {
   const out: QuestDef[] = [];
   const w = weekRiddle(g, weekIndex(g.now));
-  if (w) out.push(w.def);
+  if (w && riddleOpen(g, w)) out.push(w.def);
   const season = seasonDef(seasonIndex(g.now)).id;
   for (const r of RITES) if (r.season === season) out.push(RITE_DEFS[r.id]);
   const round = roundPosted(g) ? longRound(g, weekIndex(g.now)) : null;
@@ -307,7 +316,7 @@ export function noticesTick(g: Game) {
   rt.next = g.now + SEEK_EVERY;
   if (g.sim.isQuiet) return;
   const w = weekRiddle(g, weekIndex(g.now));
-  if (!w || firstSolver(g.s, w.week)) return;
+  if (!w || !riddleOpen(g, w) || firstSolver(g.s, w.week)) return;
   if (rt.seeker) {
     const a = g.sim.byId(rt.seeker);
     if (a && a.online && a.task.ref === RIDDLE_REF) return;
@@ -368,7 +377,7 @@ export function riddleWalkAct(g: Game, a: AgentState) {
 export function noticesCatchUp(g: Game, seconds: number) {
   if (seconds < 3 * 3600) return;
   const w = weekRiddle(g, weekIndex(g.now));
-  if (!w || firstSolver(g.s, w.week)) return;
+  if (!w || !riddleOpen(g, w) || firstSolver(g.s, w.week)) return;
   let pick: AgentState | null = null;
   let best = -1;
   for (const a of g.s.agents) {

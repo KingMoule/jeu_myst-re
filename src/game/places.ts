@@ -273,6 +273,11 @@ const setStage = (save: PlacesSave, id: string, v: number) => ((save.n ??= {})[i
 
 const sites = (g: Game): PlaceSite[] => (g.delve ? [] : g.world.places ?? []);
 export const placeSite = (g: Game, id: string): PlaceSite | undefined => (g.world.places ?? []).find((p) => p.id === id);
+/** Another place of this realm, to point the way to: where it stands, or about, while a chunked realm's chunk of it sleeps. */
+function farPlace(g: Game, id: string): PlaceSite | undefined {
+  const at = placeSite(g, id) ?? (g.world.siteOpen?.(id) ? g.world.placeSpot?.(id) : null);
+  return at ? { id, x: at.x, y: at.y } : undefined;
+}
 export const placeFound = (g: Game, id: string): boolean => !!mine(g).places?.found.includes(id);
 export const placeSeen = (g: Game, id: string): boolean => !!mine(g).places?.seen.includes(id);
 export const cairnStones = (g: Game): number => g.s.places?.stones ?? 0;
@@ -358,7 +363,7 @@ export function lookoutView(g: Game, site: PlaceSite): string[] {
   }
   if (camp) out.push(fill(LOOKOUT_VIEW.camp, { camp: camp.name, dir: dir(camp.x + 0.5, camp.y + 0.5) }));
   for (const id of ['gw_cache', 'gw_den', 'gw_cairn'] as const) {
-    const p = placeSite(g, id);
+    const p = farPlace(g, id);
     if (p && !placeFound(g, id)) out.push(fill(LOOKOUT_VIEW[id === 'gw_cache' ? 'cache' : id === 'gw_den' ? 'den' : 'cairn'], { dir: dir(p.x + 0.5, p.y + 0.5) }));
   }
   const out1 = g.s.agents.filter((a) => a.online && g.world.zoneAt(a.x, a.y) === 1).length;
@@ -551,7 +556,7 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       g.system(PLACE_LORE[site.id], '#e8d8a8');
       giveGoods(g, SKIFF_GOLD, SKIFF_GOODS, "In the ferryman's satchel", site);
       // the back of his note is a scratched map: the bell-stone he meant
-      const shrine = placeSite(g, 'mf_shrine');
+      const shrine = farPlace(g, 'mf_shrine');
       if (shrine && !placeFound(g, shrine.id)) {
         mark(save, shrine.id, false);
         g.system(`On the back of the note, a map scratched with a knife-point: the bell-stone, to the ${compass(site.x + 0.5, site.y + 0.5, shrine.x + 0.5, shrine.y + 0.5)}. (Marked on your map.)`, '#cfe0d0');
@@ -815,7 +820,7 @@ function useBeacon(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
     setStage(save, site.id, BEACON_LIT);
     save.d[site.id] = realmDay(g.now);
     g.system(BEACON_TALE[2], '#ffd0a0');
-    const forge = placeSite(g, 'ar_forge');
+    const forge = farPlace(g, 'ar_forge');
     if (forge) {
       mark(save, forge.id, false);
       g.system(fill(BEACON_ANSWER, { dir: compass(site.x + 0.5, site.y + 0.5, forge.x + 0.5, forge.y + 0.5) }), '#ffc890');
@@ -908,7 +913,7 @@ function useHarp(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
     return 'string';
   }
   // all six strings: the home-call carries down the ridge to the sleeper, and the hollow behind the post gives up its ring
-  const sl = placeSite(g, 'ww_sleeper');
+  const sl = farPlace(g, 'ww_sleeper');
   if (sl) {
     mark(save, sl.id, false);
     g.system(fill(HARP_ECHO, { dir: compass(site.x + 0.5, site.y + 0.5, sl.x + 0.5, sl.y + 0.5) }), '#cfe0f0');
@@ -965,7 +970,7 @@ function useLantern(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
     return stage === 0 ? 'clear' : 'fuel';
   }
   // lit: the path through the fog to the shrine, Hesk's tin, Lampwright's Path
-  const shrine = placeSite(g, 'mf_shrine');
+  const shrine = farPlace(g, 'mf_shrine');
   const dir = shrine ? `to the ${compass(site.x + 0.5, site.y + 0.5, shrine.x + 0.5, shrine.y + 0.5)}` : 'somewhere out in the fog';
   if (shrine) mark(save, shrine.id, false);
   g.system(fill(LANTERN_TALE[2], { dir }), '#d8e8a0');
