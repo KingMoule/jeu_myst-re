@@ -26,7 +26,7 @@ const PINS: Record<string, string> = {
   snap: '1 b9bc006c39bd69b3',
   rest: '20 39b1f4050f02cc99',
   post: '95 90660a24389d05fa',
-  ruin: '84 8b55c988c3bf8a9e',
+  ruin: '84 049edd4c7073956e', // (Q11c: a searched ruin says "New finds in 23h."; the one frame of 569 that moved)
   place: '84 70b7122c7e9627c8',
   fight: '183 c0443a132b651c68',
   walk: '61 07e022d5791e9673',
