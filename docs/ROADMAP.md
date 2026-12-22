@@ -80,7 +80,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] Q10 follow-up: `bounties` and `questRealm` are only repaired lazily on read; validate both in `migrate` like the other optional realm saves. — v0.200.1
   - [x] Q10 follow-up: the S3.1b QA pins (attune2 "tiers 4 and 5", qa6 "level thresholds") were not done: `Game.r` is seeded from `Date.now` (game.ts:490) and `newGame` stamps `created`/`savedAt`; pin with a mocked `Date.now` in their helpers. — v0.200.1
   - [x] Q10b fix the phase 2 defects found by the Q10 QA pass (D1-D7; D5 was already fixed on main) — v0.207.1: enchant acts name the dearest mote, finished works still take the player's blocks, the first solver is noted on answering, seen notices carry their cycle, the realm server takes notices; QA gate PASS.
-  - [x] Q10b follow-up: the realm server's map has no Tilled Field or Contract Board, so C4, and with it every notice, is never offered to new server characters. — vNEXT: the capital has both.
+  - [x] Q10b follow-up: the realm server's map has no Tilled Field or Contract Board, so C4, and with it every notice, is never offered to new server characters. — v0.211.0: the capital has both.
   - [ ] Q10b follow-up: chunked realm: authored quests are offered only near awake places, and C1 has no factor to finish with there.
   - [ ] Q10b follow-up: chunked realm: riddle seekers need road trips (R2).
   - [x] Q10b follow-up (S3.5): `works.mine` is realm-wide; make it per player. — v0.209.1: done in S3.5a (on the live server it shows once S3.6 splits the player document).
@@ -380,11 +380,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     sorted, batch cancels, live-only systems walk `live()`). 16,000 at 9,600 online: tick p95 2.2-2.7 ms; seeding 0.8 s.
     Left for R2.2/R2.6: heap (~40 kB an adventurer, scavenges of 3-8 ms) and the book's size (~110k orders: each
     removal still shifts the array; caps in R2.6).
-  - [x] R2-live — vNEXT: 320 adventurers (`folk`) live on the server's realm with errands, real fights and gathering in view, and a market sent by rows (docs/design/r2-live.md).
+  - [x] R2-live — v0.211.0: 320 adventurers (`folk`) live on the server's realm with errands, real fights and gathering in view, and a market sent by rows (docs/design/r2-live.md).
   - [ ] R2-live 2: adventurers' parties, with players too.
   - [ ] R2-live 2: rifts and bosses at their lairs.
   - [ ] R2-live 2: season turns and feasts.
-  - [ ] R2-live 2: hubs beyond the capital as homes, once they have a market or factor (every hub has a Factor's Post since vNEXT).
+  - [ ] R2-live 2: hubs beyond the capital as homes, once they have a market or factor (every hub has a Factor's Post since v0.211.0).
   - [ ] R2-live 2: a richer adventurer profile card on the page.
   - [ ] R2-live: the state document's save (1.6-2 MB) is a hitch of tens of ms once a minute (R2.8's shards); trade is by courier (later: at a counter only); levels run 1-68 from the first day (no pace governor).
 - [ ] Home server S2: the realm runs on the server (authoritative `Game` in Node, big config); the client becomes a
@@ -406,7 +406,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     explored mask; chat backlog), live plan changes (`applyPlan`, terrain redrawn), a click's walk predicted, a unique
     name at first join, the explored mask saved with the character.
   - [x] v0.196.0 — S2.4a: homestead, guild and party panels as ops (37 `home*`/`guild*`/`party*` ops, per-player `social` view)
-  - [ ] S2.4 (the rest; vNEXT: the capital has its vendor, Contract Board, runestones, ledger and field, every hub a Contract Board and a Factor's Post): a
+  - [ ] S2.4 (the rest; v0.211.0: the capital has its vendor, Contract Board, runestones, ledger and field, every hub a Contract Board and a Factor's Post): a
     vendor station in the realm's hubs (world-builder: vendor ops answer `range` there); the market's history as a
     window in the mirror once R2's adventurers trade; binary frames only if measurements ask.
   - [ ] S2.4 follow-up: S2.3 ops taking a plain `id` (`setOnShelf`, `plant`, `storeMat`, ...) move to the `mat` / fixed-list argument kinds.
@@ -435,22 +435,22 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     - [x] S3.4b — v0.208.2: one Contract Board for several players: standing, titles, commissions, the Moot's order, needs and gatherings per player; honours and thanks wait for an absent player.
     - [x] S3.4c — v0.208.2: caravans by player: guards' shares by ref, absent guards and sponsors paid and told at the join, the sponsored wagon and its goods on the book by owner, unsold crates to their owner's mailbox.
   - [x] v0.209.1 — S3.5a (gameplay): works, contests, loans and festivals by player.
-  - [ ] (claimed: local 2026-12-21) S3.5b (gameplay; a homestead per player is still open after vNEXT): homestead, lore shelf, croft goals and the 'tusk' trophy by player (own PLAN; outline in "Build plan S3.5" §7).
+  - [ ] (claimed: local 2026-12-21) S3.5b (gameplay; a homestead per player is still open after v0.211.0): homestead, lore shelf, croft goals and the 'tusk' trophy by player (own PLAN; outline in "Build plan S3.5" §7).
   - [ ] S3.5b also: homestead in the player document (openPlayer) and in the viewer (mirrorFor).
   - [ ] (claimed: local 2026-12-21) S3.5: goal and lore-shelf checks that read `homestead` or `works.mine`.
   - [ ] (claimed: local 2026-12-21) S3.5: the 'tusk' trophy (homestead.ts trophyEarned) reads s.places; read the owner's own places when homestead moves into PlayerWorld.
   - [ ] (claimed: local 2026-12-21) S3.6 (engine), in four parts ("Build plan S3.6" §2): S3.6a documents and refs; S3.6b seats; S3.6c housekeeping; S3.6d load.
   - [x] v0.209.1 — S3.6a (engine): one document per character with their own world and number, one atomic save for the realm and everyone in it, an S2 realm split at the boot; one seat still.
-  - [x] S3.6b (engine) — vNEXT: 16 seats, bye full, chat per seat and by kind, path work in turn, errors per player, 15 s of grace, idle players, revoked keys; clearCamp pays each player who fought.
-  - [x] S3.6b also: a connection that vanishes without a close (a phone out of reach) keeps its seat until the ping times out; the grace starts there. — vNEXT: as described.
-  - [x] S3.6b also: MAX_SOCKETS 48 keeps the cap of 4 per key; a client that floods (over 1,000 messages refused in 10 s) is closed, not only ignored; a character whose document cannot be read hears a last word ("your character cannot be opened, tell the host", no retry) in place of "starting" every few seconds, and the log says it once. — vNEXT: done.
+  - [x] S3.6b (engine) — v0.211.0: 16 seats, bye full, chat per seat and by kind, path work in turn, errors per player, 15 s of grace, idle players, revoked keys; clearCamp pays each player who fought.
+  - [x] S3.6b also: a connection that vanishes without a close (a phone out of reach) keeps its seat until the ping times out; the grace starts there. — v0.211.0: as described.
+  - [x] S3.6b also: MAX_SOCKETS 48 keeps the cap of 4 per key; a client that floods (over 1,000 messages refused in 10 s) is closed, not only ignored; a character whose document cannot be read hears a last word ("your character cannot be opened, tell the host", no retry) in place of "starting" every few seconds, and the log says it once. — v0.211.0: done.
   - [ ] S3.6b follow-up: a newcomer whose socket drops mid-check can still cost an idle player their seat.
   - [ ] S3.6c also: `/status` counts the players put out.
   - [ ] S3.6c (engine): the rift boss's own health, answered omens, the far outpost's flag, 40 resting orders per player, deleting a character, faucets per head in /status.
   - [ ] S3.6d (engine): scripts/realmload.ts with 16 clients, idle monster stepping, staggered sends, roster loops if the profile says so.
   - [ ] S3.6d also: measure with the full warm-up (scripts/realmsoak.ts starts cold: its p95 is chunk making, not players).
   - [x] v0.209.1 — S3.6 follow-up: `adjustBond` / `addOffer` must drop `KEEPER_REF` before calling `useKeeper` (values written in realm phases would be stored under the keeper).
-  - [x] S3.7 (engine): interest per actor, other players on the wire and in the client (≤ 16 kB/s mean per player). — vNEXT: players see one another, with a mark and their own name colour; 3-8 kB/s a player in rehearsal.
+  - [x] S3.7 (engine): interest per actor, other players on the wire and in the client (≤ 16 kB/s mean per player). — v0.211.0: players see one another, with a mark and their own name colour; 3-8 kB/s a player in rehearsal.
   - [ ] Other players: their card on a click, the outlined plate and its legend (server-s3.md §4.1, S3.13a).
   - [ ] S3.7: playerPlaces caches om once per actor; add resetPlayerPlaces(g) and call it when sites.places arrives.
   - [x] v0.209.1 — S3.7 also: the market mirror per viewer (never `away`); the contracts mirror per viewer: own standing, commissions and role Needs, never another player's standing ("Build plan S3.4b" §8); the wagon per viewer: own share as a number, 'sponsor' only for its sponsor ("Build plan S3.4c" §7).
@@ -467,11 +467,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] S3.6 also: each character its own ref, which ends one player's login dropping another's role Needs; the split of works, season, rivalry and favor between the two documents ("Build plan S3.5" §8).
   - [ ] S3.6 also: a player who leaves during a hunting contest and returns after its end has it called off; decide whether a leave settles it ("Build plan S3.5", Risks).
   - [ ] S3.6: the join must replace a list found where season, rivalry or favor should be a record (QA S3.5a).
-  - [x] Before S3.6 goes live: a Contract Board station in the realm's town. — vNEXT: in the capital and every hub.
+  - [x] Before S3.6 goes live: a Contract Board station in the realm's town. — v0.211.0: in the capital and every hub.
   - [ ] S3.8 (engine + gameplay): the transfer journal and the Exchange (escrow, 3 s lock, taxed gold); dupe suite.
   - [ ] S3.8 also: the journal covers a crash between the realm's save and the player's (a fill could pay twice or never).
   - [ ] S3.8 also: a last window, folders put together by hand ("Build plan S3.6" §3, 2).
-  - [x] S3.9a: public lines and whispers between players, rate, local mute, hostile text cleaned. — vNEXT
+  - [x] S3.9a: public lines and whispers between players, rate, local mute, hostile text cleaned. — v0.211.0
   - [ ] S3.9b (gameplay): scopes (nearby, guild), block on the server, tabs and density, lines said while a page was away, adventurers' answers, look-alike player names.
   - [ ] S3.9 also: thanks and answers whispered to one player (queueLine's to) in needs, quests and Sim.whisper.
   - [ ] S3.10 (gameplay): mixed parties of players and adventurers.

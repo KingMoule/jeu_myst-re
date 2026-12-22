@@ -3419,7 +3419,7 @@
 - Also: a panel's sticky header is opaque (a card's title read through it while scrolling); tests/chatbuy.test.ts holds the clock (the realm's population follows the minute, so its two sessions could differ: seen on GitHub).
 - No save bump; simhash unchanged.
 
-## vNEXT — The realm's launch: sixteen seats, front door, towns, adventurers, players who see one another
+## v0.211.0 — The realm's launch: sixteen seats, front door, towns, adventurers, players who see one another
 - S3.6b: 16 players; a lost connection keeps its seat 15 s; an idle player gives a seat to one who waits after 10 min; ten errors in a row put a player out for a minute; revoked keys are out within a second.
 - Review: 62 mutations (59 killed, 3 equivalent). QA: PASS (46 kills of the server, at most 9.7 s of play lost, nothing paid twice).
 - After QA: room is made only for a join that happens; what a player gains floats for them alone (`Game.float`), damage and healing for those near (`floatSeen`); nested pings refused by depth.
