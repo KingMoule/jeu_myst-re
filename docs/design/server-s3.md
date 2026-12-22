@@ -2423,7 +2423,7 @@ guild invitations per player -> S3.10. Player reads left in the Stair's own code
 
 **The windows left open until S3.8's journal**
 1. What happened since the last save (at most 60 s) is lost in a crash, for the realm and everyone alike: nothing is doubled, nobody loses against another. An acknowledged op can be among it.
-2. Folders put together by hand (a backup of `state` with newer `players/`, or a damaged newest version of one document): the greater `seq` wins per character, and the two sides may disagree about goods.
+2. Folders put together by hand (a copy made with the Explorer while the server runs, a `state` with newer `players/`, or a damaged newest version of one document): the greater `seq` wins per character, and the two sides may disagree about goods.
 3. A name reserved by a character who never got in stays theirs. No goods.
 
 **§4 S3.6a: the pins** (first commit; computed on a6e1927, equal on the kernel and on the finished part)
@@ -2533,7 +2533,10 @@ joining before Wick; two characters with the same play time; a `names` document 
 - One mutation is equivalent: the boot raising `seq` over a character's own document (their join does it too, before anything of theirs is written).
 - The soak's tick p95 (13 ms) is chunk making: the soak starts with `warm: 'none'` and restarts every few seconds, so its windows are the first ~100 ticks, one new chunk (12-18 ms) in each of about eight. S3.5a's host with one player
   does the same (13.4-13.8 ms). With the server's own full warm-up: p95 1.2 (S3.5a, one player), 1.5 (this, three); after the first 100 ticks 0.5 on both. The save's serialising is 0.2 ms, a join 1-10 ms outside the tick. S3.6d must measure warm.
-- `tests/server-s36-pins.test.ts` hashes raw fractions: `coarse()` from tests/tzpin.ts at the restack (check that the old hashes still match on this PC first, then record). It passes in UTC, Tokyo and Los Angeles: no `pinZone()`.
+- `tests/server-s36-pins.test.ts` hashes raw fractions. At the restack, first run it as it is (it must pass on this PC), then: add `import { coarse } from './tzpin';`, make the hash line
+  `const hash = (v: unknown) => createHash('sha1').update(coarse(JSON.parse(text(v)))).digest('hex').slice(0, 16);` and the values of `PINS`: snap `1 b9bc006c39bd69b3`, rest `20 39b1f4050f02cc99` (the same), post `95 90660a24389d05fa`,
+  ruin `84 8b55c988c3bf8a9e`, place `84 70b7122c7e9627c8`, fight `183 c0443a132b651c68`, walk `61 07e022d5791e9673`, back `41 086db190e22d1769` (recorded before the restack, on the same frames as the old ones).
+  `expect(got).toEqual(PINS)` stays; no `pinZone()` (it passes in UTC, Tokyo and Los Angeles).
 
 **§9 Roadmap lines for the scribe** (nothing else)
 - S3.6's own line becomes: `[ ] S3.6 (engine), in four parts ("Build plan S3.6" §2): S3.6a documents and refs; S3.6b seats; S3.6c housekeeping; S3.6d load.`
@@ -2543,6 +2546,21 @@ joining before Wick; two characters with the same play time; a `names` document 
 - `[ ] S3.6c (engine): the rift boss's own health, answered omens, the far outpost's flag, 40 resting orders per player, deleting a character, faucets per head in /status.` (replaces those lines)
 - `[ ] S3.6d (engine): scripts/realmload.ts with 16 clients, idle monster stepping, staggered sends, roster loops if the profile says so.` (replaces the perf line)
 - `[ ] S3.10 also: parties.invite and guilds.invite are one slot for the whole realm.` · `[ ] S3.5b also: homestead in the player document (openPlayer) and in the viewer (mirrorFor).`
-- `[ ] Launch guide: copy the data folder before the first start of a build with S3.6a.`
 - With the review: `[ ] S3.6d also: measure with the full warm-up (scripts/realmsoak.ts starts cold: its p95 is chunk making, not players).`
 - `[ ] S3.6b also: a connection that vanishes without a close (a phone out of reach) keeps its seat until the ping times out; the grace starts there.`
+- With QA: `[ ] S3.6b also: MAX_SOCKETS 48 keeps the cap of 4 per key; a client that floods (over 1,000 messages refused in 10 s) is closed, not only ignored; a character whose document cannot be read hears a last word
+  ("your character cannot be opened, tell the host", no retry) in place of "starting" every few seconds, and the log says it once.`
+- `[ ] S3.10 also: names that look alike (I and l, O and 0) and the names of the realm's adventurers are refused to a new character (checkName; nobody already named is renamed).`
+- `[ ] S3.8 also: a last window, folders put together by hand ("Build plan S3.6" §3, 2).`
+- `[ ] Launch guide: the paragraph "Before the realm is switched on" of docs/SERVER.md, step by step with the owner.`
+
+**DEVLOG note**: S3.6a: each character has a document, a number and a world of their own; one atomic save holds the realm and everyone in it, and an S2 realm is split once, its old documents kept.
+QA killed the server 112 times and lost nothing beyond the last save. A damaged document now stops the split or that join instead of being replaced; a backup is one moment even while saves go on; one key holds at most 4 sockets.
+Still one seat, the flag still off, the solo game unchanged.
+
+**The paragraph for docs/SERVER.md**
+> **Before the realm is switched on** (S3.6a, once per server): stop the server and copy its whole data folder somewhere safe: `npm run server:move -- export <new empty folder>`. That copy holds the admin key: keep it private.
+> Then switch the realm on. If the folder holds a realm from an earlier version, its first start turns it into the new format (version 2); this is one-way: an older build refuses it, and goes on only with that copy. The old realm
+> documents also stay in `realms/<id>/v1/`; never delete them. The first start is right when the log says `realm realm2: ready`. If it says `failed to boot`, nobody can play in the realm but the saved files are left as they were:
+> start once more; if it comes back, put the copy back (`npm run server:move -- import <that folder> --force`: the present folder is moved aside, not deleted) or ask for help with the log. While the server runs, copy the data
+> only with `npm run server:backup`, never by hand: a hand copy can hold two moments.
