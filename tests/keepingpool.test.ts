@@ -286,6 +286,15 @@ describe('the Keeping Pool', () => {
       h.update(1 / 20);
     }
     expect(m.windedUntil ?? 0).toBeGreaterThan(h.now);
+    // it lands on a player who stands still, and even then it does not stay hidden under them
+    const { g: k, m: n } = woken();
+    for (let i = 0; i < 20 * 5; i++) {
+      k.action = null;
+      k.p.hp = k.stats.maxHp;
+      k.update(1 / 20);
+      if (n.leapX === undefined) expect(Math.hypot(n.x - k.p.x, n.y - k.p.y), `tick ${i}`).toBeGreaterThanOrEqual(0.9);
+    }
+    expect(n.leapAt!).toBeGreaterThan(k.now); // (it did leap)
   });
 
   it('per player: a second character of the realm has a pool of their own (as tests/qa_s33b.test.ts does)', () => {

@@ -813,6 +813,7 @@ function leapTick(g: Game, m: Monster): boolean {
 
 /** Crash down on the mark: everyone in the ring is struck; nobody there and it is winded. */
 function land(g: Game, m: Monster) {
+  const side = Math.sign((m.leapFromX ?? m.x) - m.leapX!) || 1;
   m.x = m.leapX!;
   m.y = m.leapY!;
   m.leapOff = m.leapX = m.leapY = m.leapFromX = m.leapFromY = undefined;
@@ -825,6 +826,8 @@ function land(g: Game, m: Monster) {
   if (hit.length) {
     if (m.elite) eliteOnHit(m, dmg);
     m.atkTimer = Math.max(m.atkTimer, 0.6);
+    // a place's own foe (the Peatmaw) slides off whoever it hit, back toward where it jumped from: never hidden under them
+    if (m.place) for (const d of [side, -side]) if (g.world.walkable(Math.floor(m.x + d * 1.1), Math.floor(m.y))) { m.x += d * 1.1; break; }
   } else {
     m.windedUntil = g.now + WINDED_TIME;
     m.atkTimer = Math.max(m.atkTimer, WINDED_TIME);

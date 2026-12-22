@@ -17,7 +17,8 @@ tonics, all tradeable. Levels 13-28. It repeats every day, or every third day fo
   48/96/144; 3 moonbarley 45 -> 52/104/156. Gain stays under 45 g a day: a courtesy beside a crafting session, no
   recipe undercut (one bundle at a time). 40 XP per day lain in the craft it teaches.
 - **Peatmaw**: `spawnLoose`, level 20, `behavior: 'leap'` (the Fen Leaper's marked jump), speed 1.7 (a player outwalks
-  it), `dmgMul` 0.7 (36.5 a blow). It comes up on an open tile 1-2 tiles from the player (`foeTile`, Rootgrubber too). The
+  it), `dmgMul` 0.7 (36.5 a blow). It comes up on an open tile 1-2 tiles from the player (`foeTile`, Rootgrubber too), and a leap
+  that hits slides it 1.1 tiles off its victim (`behaviors.ts` `land`, `m.place` foes only). The
   goods are already in the bags, so running is a fair answer. One at a time; it sinks back when no living player is
   within 24 tiles. Not in `MONSTERS`: no spawner, no bounty, adventurers unaffected.
 - **Save**: no new shape, no `SAVE_VERSION` bump. `places.n[id]` = bundle index + 1 (0 empty), + 100 once the knot has
