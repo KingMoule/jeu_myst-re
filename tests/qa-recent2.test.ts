@@ -182,7 +182,7 @@ describe('QA recent 2: catch-ups', () => {
   }
 
   it('saved with a caravan rolling and camps lit, back two days later: a sane realm, gold accounted for', () => {
-    const seed = 4242;
+    const seed = 4243; // (a world where someone signs on as escort: with 4242 nobody does since ML3 slice 2 moved the rolls)
     pin(seed);
     const g = new Game(newGame('Away', seed), seed);
     g.sim.catchUp(2 * 3600, { step: 1200 });

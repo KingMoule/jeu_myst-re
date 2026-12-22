@@ -13,7 +13,7 @@ import { addMat, countMat } from '../src/game/inventory';
 import { xpForLevel } from '../src/data/skills';
 import { DAY_CYCLE_MS } from '../src/render/daylight';
 
-/** ML3 Undercroft cuttings: deep wardens -> shaded croft bed -> alembic / hearth. Player-side only in this slice. */
+/** ML3 Undercroft cuttings: deep wardens -> shaded croft bed -> alembic / hearth. The adventurers' half: ml3_cuttings2.test.ts. */
 const SEED = 1110;
 const T0 = Math.ceil(1_700_000_000_000 / DAY_CYCLE_MS) * DAY_CYCLE_MS;
 const groundMat = (g: Game, id: string) => g.loot.reduce((s, l) => s + (l.entry?.kind === 'mat' && l.entry.id === id ? l.entry.qty : 0), 0);
@@ -153,10 +153,10 @@ describe('ML3 Undercroft cuttings: the recipes', () => {
     expect(MAT.food_lanternstew.heal).toBeGreaterThan(0);
   });
 
-  it('stay player-side: out of the lists the simulated realm ranges over', () => {
-    for (const m of UNDERCROFT_MATS) expect(MATERIALS.some((x) => x.id === m.id)).toBe(false);
+  it('sit at the end of the lists the simulated realm ranges over (slice 2); the shade crops stay off the Tilled Field', () => {
+    expect(MATERIALS.slice(-UNDERCROFT_MATS.length)).toEqual(UNDERCROFT_MATS);
+    expect(RECIPES.slice(-UNDERCROFT_RECIPES.length)).toEqual(UNDERCROFT_RECIPES);
     for (const r of UNDERCROFT_RECIPES) {
-      expect(RECIPES.includes(r)).toBe(false);
       expect(RECIPE[r.id]).toBe(r);
       for (const i of [...r.inputs, r.outMat!]) expect(MAT[i.id]).toBeTruthy();
     }

@@ -19,7 +19,7 @@ export interface CropDef {
   /** Sprite look: leaf and fruit colours. */
   leaf: string;
   fruit: string;
-  /** ML3: grows only in a shaded croft bed (the Shade Cover upgrade), never on the Tilled Field; not sold, not grown by adventurers. */
+  /** ML3: grows only in a shaded croft bed (the Shade Cover upgrade), never on the Tilled Field; never in the seed shop. */
   shade?: boolean;
 }
 
@@ -32,7 +32,7 @@ export const CROPS: CropDef[] = [
 /**
  * ML3 Undercroft cuttings: crops grown from cuttings that deep Hollow Stair wardens drop (game/dungeon.ts), in a shaded
  * croft bed only. Kept out of CROPS on purpose: CROPS is what the Tilled Field, the seed shop and the adventurers' rows
- * range over, so these stay the player's own until adventurers learn to grow them (a follow-up).
+ * range over; adventurers raise these from single cuttings instead (game/cuttings.ts).
  */
 export const SHADE_CROPS: CropDef[] = [
   { id: 'crop_undercap', seed: 'seed_undercap', name: 'Undercap', level: 25, tier: 3, grow: 5400, yield: [2, 4], xp: 2400, seedPrice: 0, seedBack: 0.2, leaf: '#6a5a7a', fruit: '#c8b0e8', shade: true },

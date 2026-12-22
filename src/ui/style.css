@@ -664,6 +664,19 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   @keyframes toast-sheet { 0%, 100% { opacity: 0; } 8%, 80% { opacity: 1; } }
   #ui:has(.panel.open) .toast:not(:last-child) { display: none; }
 }
+/* Phone on its side: height is what is short. The goal card is wider than the map (so shorter), as far as the centred
+   hotbar leaves room beside it (--gw: half the screen less half the bar, 147px, and two 8px gaps), and may use the column
+   down to the screen's edge; only a text longer than that scrolls. Toasts keep to the lane on its left. */
+@media (min-width: 540px) and (pointer: coarse) and (max-height: 500px) {
+  #ui { --gw: clamp(124px, 50 * var(--vw) - 163px, 204px); }
+  #hudright { width: var(--gw); max-height: calc(100 * var(--vh) - 16px); align-items: flex-end; }
+  #hudright > #mapbox { width: 124px; flex: none; }
+  /* a slightly smaller map: its 18px are another line of the goal */
+  #mapbox canvas#minimap { width: 96px; margin: 0 auto; }
+  #mapbox #daysky { left: 16px; }
+  #goals { flex: 0 1 auto; min-height: 0; max-height: none; box-sizing: border-box; line-height: 1.3; }
+  #ui:not(:has(.panel.open)) #hudright:has(> #goals[style*="block"]) ~ #toasts { width: calc(100 * var(--vw) - 24px - var(--gw)); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   #pframe .bar > i { transition: none; }

@@ -3474,3 +3474,16 @@
 - Plan "Build plan S3.5b" in docs/design/server-s3.md; review 42 single-rule mutations, all killed; QA: PASS (tests/qa_s35b.test.ts).
 - No save bump; both simhashes unchanged. An older build drops crofts (docs/SERVER.md).
 - A server that stops lets nobody in who was half way through the door (an hour's soak with 17 players found a stop that never ended).
+
+## v0.214.0 — ML3 slice 2: adventurers and the Undercroft goods (gameplay-programmer; owner priorities 4 and 5, linked loops)
+- The cuttings go round without the player now, and the player can join at any step: deep delvers find them, growers buy and raise them, alchemists and cooks buy the crop, delvers pack the tonic and the stew and use them up below (docs/design/ml3-cuttings2.md; `src/game/cuttings.ts`, four hooks in `sim.ts`, three in `dungeon.ts`). The six goods are at the end of `MATERIALS` / `RECIPES` and have a row on the trading post.
+- Bids on them are held to 1.4x worth. No save bump: price and belief rows are read by the save's own list of goods.
+- The sim moves on purpose: simhash ec3b6f94, core df4cd74e. The solo save pins were not recorded again: `tests/before-ml3.ts` takes the slice out for the five pinned files and every old pin holds.
+- QA: PASS. Goods conserved, same seed same realm, a save made on main loads cleanly, the goods trade at 0.9-1.4x worth. Fixed on its advice: no Needs for these goods (they paid past the cap), no demand on the shared realm while the Stair is closed there. The moved `qa-recent2` seed was staging luck (1 in 10 on both branches).
+- Not checked: a shot of the new trading post row.
+
+## v0.214.0 — Polish: UI 5 (ui-ux-designer)
+- Claim toasts tell what was paid, even for a notice claimed weeks late (the Long Round has its toast back): the `claim` event carries the reward.
+- Phone held sideways: a wider, shorter goal card; no goal scrolls at 844x390 (45 of 48 did), 5 at 740x360 and 667x375, 37 at 568x320.
+- The welcome-back report tells of a festival that closed and a contest called off (`src/ui/awayreport.ts`; it compares the save before and after, nothing new is saved).
+- Shots at 844x390, 667x375 (3D and classic 2D), 740x360 and a portrait phone without page errors. Not checked: a real phone.

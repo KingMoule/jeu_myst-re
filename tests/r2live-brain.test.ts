@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { bindIds } from '../src/core/util';
 import { CLOSED_PARTY, CLOSED_TALK } from '../src/data/realmclosed';
 import { caravanRuntime } from '../src/game/caravans';
+import { xpForLevel } from '../src/data/skills';
 import { Game } from '../src/game/game';
 import { startFolk } from '../src/game/realm/folk';
 import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
@@ -68,7 +69,12 @@ describe('R2-live: the brain on the realm', () => {
     const lines = hear(g);
     const before = new Map(g.s.agents.map((a) => [a.id, a.online]));
     // one arrival is a seasoned wanderer, for their line
-    const newcomer = vi.spyOn(g.sim, 'newcomer').mockImplementation(() => g.sim.addAgent(20));
+    const newcomer = vi.spyOn(g.sim, 'newcomer').mockImplementation(() => {
+      const a = g.sim.addAgent(20);
+      a.xp.combat = xpForLevel(20); // (a merchant may roll too little of it to be called seasoned)
+      a.xp.cultivation = 0;
+      return a;
+    });
     g.s.nextAgentAt = g.now + 5;
     // an order already past its time, its owner believing in its price
     const order = g.s.market.orders.find((o) => o.side === 'sell' && g.sim.byId(o.owner))!;

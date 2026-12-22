@@ -5,6 +5,7 @@
 // Pinned by what the script printed before the first S3.5b edit (f850961). SCRIPT is always checked; LIVE (S35B_LIVE=1 only: any
 // later ticket that touches the sim moves it) is the whole save and every line after a day away and ten live minutes. A failure on
 // this branch means solo changed: never re-pin to pass. S35B_LOG=<file> writes the lines: diff two of them.
+import './before-ml3'; // the pins are older than ML3 slice 2
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';

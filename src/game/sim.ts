@@ -56,6 +56,7 @@ import { agentOffer, festivalCoarse, seasonBrew, seasonCoarse, seasonRewardMul, 
 import { WB_TROPHY } from '../data/worldbosses';
 import { COLLECTOR_SHARE, CURIO_IDS, isCurio } from '../data/lore';
 import { agentFieldFind, agentHarvest, cropLore, curioWants, warrenLore } from './lore';
+import { UNDERCROFT_IDS, cuttingWants, raiseCutting } from './cuttings';
 import { agentPickCrop, agentTendYield } from './farming';
 import { CROPS } from '../data/crops';
 import { agentFillGranary, agentGranaryWant, ensureGranary, tickGranary } from './granary';
@@ -207,7 +208,7 @@ const NO_STOCK = new Set([...NO_ROLL].filter((id) => !STONE_IDS.includes(id)));
  * scute), so the realm's starting rolls stay as they were.
  */
 // (ML2's mending kits too: added after the realm began, they start at base value and draw nothing)
-const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend', 'champion_fang', 'tyrant_horn', 'coil_skin', 'soot_scute', ...KIT_IDS]);
+const NO_START_ROLL = new Set([...NO_ROLL, 'kite_pinion', 'weaver_silk', 'pot_webmend', 'champion_fang', 'tyrant_horn', 'coil_skin', 'soot_scute', ...KIT_IDS, ...UNDERCROFT_IDS]);
 const MAT_SEASONAL = MATERIALS.map((m) => SEASONAL_GOODS.has(m.id));
 /**
  * Every belief drifts a tenth of the way toward its market target (tradeAtPost). clampBelief is inlined with its bounds
@@ -2397,6 +2398,7 @@ export class Sim {
     if (rt.timer < 20) return;
     // Adventurers × map 9: a seasoned grower may sow a seed they saved (that row's crop, one more in the harvest)
     const sown = lv(a, 'cultivation') >= ROUND.level ? sowSaved(this.g, a, lv(a, 'cultivation'), true) : null;
+    raiseCutting(this.g, a, rt.timer);
     const y = agentTendYield(lv(a, 'cultivation'), rt.timer, this.r.next(), sown ?? this.cropFor(a));
     rt.timer = 0;
     if (sown) y.qty++;
@@ -2860,6 +2862,8 @@ export class Sim {
     curioWants(a, needs, now);
     // seed saved from the commons rows is kept for the croft's stall, never sold or bought (croftguests.ts)
     seedKeep(a, needs);
+    // ML3: a tonic and a stew for the deep floors, a cutting for the shade cloth (cuttings.ts)
+    cuttingWants(g, a, needs, priceCap);
     // sell surplus
     // (perf 3d: the bag as it was before selling, without Object.entries' array per material)
     // (Gathering 3, perf: the key list rather than for-in, which re-checks every key of these dictionary-mode records;
@@ -3455,6 +3459,7 @@ export class Sim {
       // Adventurers × map 9: offline too, seasoned growers sow saved seed and save a little (one roll each per step)
       const seasoned = lv(a, 'cultivation') >= ROUND.level;
       const sown = seasoned ? sowSaved(this.g, a, lv(a, 'cultivation'), false) : null;
+      raiseCutting(this.g, a, dt * 0.7);
       const y = agentTendYield(lv(a, 'cultivation'), dt * this.r.range(0.5, 0.9), this.r.next(), sown ?? this.cropFor(a));
       if (sown) y.qty++;
       // mash worked into the rows, as on a live visit (about a scoop a minute)

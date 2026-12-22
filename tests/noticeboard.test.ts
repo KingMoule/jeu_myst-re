@@ -191,7 +191,7 @@ describe('the Notices tab', () => {
     expect([...page.matchAll(/<li>(?:<b>(\w+)<\/b>)?/g)].map((m) => m[1]).slice(0, 3)).toEqual(['Available', 'Notices', 'Pin']);
     expect(page).toContain('<li><b>Notices</b>: what comes and goes by the day, the week and the season.</li>');
   });
-  it('the panel: offers shown on the tab are marked seen when the book closes; a claimed round makes no "Reward:" toast (its def is already the posted week\'s), an authored quest still does', () => {
+  it('the panel: offers shown on the tab are marked seen when the book closes; a claimed round\'s "Reward:" toast tells what was paid (its def is already the posted week\'s), an authored quest has one too', () => {
     const g = reader();
     const toasts: string[] = [];
     const open = new Set<string>();
@@ -211,8 +211,11 @@ describe('the Notices tab', () => {
 
     const old = round(g);
     finish(g, ROUND_ID);
-    expect(toasts.some((t) => t.startsWith('Reward:'))).toBe(false);
     expect(old.def.reward.xp).toHaveLength(1);
+    const told = toasts.filter((t) => t.startsWith('Reward:'));
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain(`${old.def.reward.xp![0].n}`);
+    toasts.length = 0;
     g.p.quests!.a.q_drowned_asks.s = questView(g, 'q_drowned_asks')!.steps.length;
     expect(claim(g, 'q_drowned_asks')).toBe(true);
     expect(toasts.some((t) => t.startsWith('Reward:'))).toBe(true);

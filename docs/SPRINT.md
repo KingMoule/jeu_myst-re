@@ -45,3 +45,7 @@ Hand-off still open: ML4 working works on `wip/works2` (10 failures in the full 
 - Lesson on local checks in the cloud: three `prepare` runs of 14 minutes were lost to this release. A new world gen step
   touches tests far from it: run every test that builds a world first (`grep -lE "new World\(|places" tests`, 2 minutes).
   Timing budgets fail under four workers: `release.mjs` now gives cloud containers GitHub's slack.
+- 11:34 session (UTC): goal 1 finished (ML3 slice 2) with Polish UI 5 and a QA gate, one combined release (v0.214.0; the "alone in its own PR" advice was dropped: no file in common, and the pins show nothing but the slice moved the sim).
+- Lesson: a feature that moves the sim on purpose does not need its pins recorded again. Take it out in the test instead (`tests/before-ml3.ts`): the old pins hold and prove the rest did not move.
+- Its first full local run failed 4 tests (two by design, a seed-lucky staging, one more pinned file) and pushed the release past 7:30.
+- Left for the next night's planning: the retrospective (critics playtest of v0.210 to tonight), goal 6.
