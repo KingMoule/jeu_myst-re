@@ -167,7 +167,42 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
   console.log(`PREPARED ${title}`);
 }
 
-function prNumber(br) { const r = gh('pr', 'list', '--head', br, '--state', 'open', '--json', 'number', '--jq', '.[0].number'); return r.ok && r.out ? r.out : null; }
+// REST only: cloud sessions refuse GraphQL, which `gh pr` needs.
+const REPO = 'repos/{owner}/{repo}';
+function api(path, ...a) {
+  const r = gh('api', `${REPO}/${path}`, ...a);
+  if (!r.ok) die(1, `gh api ${path} failed: ${r.err || r.out}`);
+  return JSON.parse(r.out);
+}
+function prNumber(br) {
+  for (let page = 1; ; page++) {
+    const list = api(`pulls?state=open&base=main&per_page=100&page=${page}`);
+    const hit = list.find((p) => p.head.ref === br && p.head.repo?.full_name === p.base.repo.full_name);
+    if (hit) return String(hit.number);
+    if (list.length < 100) return null;
+  }
+}
+
+/** The PR and the checks of exactly this revision, in the shape checkState reads. */
+function prChecks(pr, sha) {
+  const p = api(`pulls/${pr}`);
+  const runs = api(`actions/runs?head_sha=${sha}&event=pull_request&per_page=100`).workflow_runs;
+  const checks = api(`commits/${sha}/check-runs?per_page=100`);
+  if (checks.total_count > checks.check_runs.length) die(1, `Too many checks on ${sha} to read at once.`);
+  const statuses = api(`commits/${sha}/status?per_page=100`).statuses;
+  const up = (v) => (v ? v.toUpperCase() : '');
+  return {
+    headRefOid: p.head.sha,
+    baseRefName: p.base.ref,
+    statusCheckRollup: [
+      ...checks.check_runs.map((c) => {
+        const id = c.app?.slug === 'github-actions' && /\/actions\/runs\/(\d+)/.exec(c.details_url ?? '')?.[1];
+        return { name: c.name, status: up(c.status), conclusion: up(c.conclusion), workflowName: runs.find((w) => String(w.id) === id)?.name };
+      }),
+      ...statuses.map((c) => ({ name: c.context, state: up(c.state) })),
+    ],
+  };
+}
 
 // Read the SHA and its checks together. An empty rollup or a skipped build is not a green build.
 export function checkState(pr, sha) {
@@ -182,11 +217,9 @@ export function checkState(pr, sha) {
 function waitForChecks(pr, sha, wait) {
   const until = Date.now() + wait * 60000;
   for (;;) {
-    const r = gh('pr', 'view', pr, '--json', 'headRefOid,baseRefName,statusCheckRollup');
-    if (!r.ok) die(1, `gh failed: ${r.err}`);
-    const state = checkState(JSON.parse(r.out), sha);
+    const state = checkState(prChecks(pr, sha), sha);
     if (state === 'pass') return;
-    if (state === 'fail') die(6, `CI FAILED on PR #${pr} (${sha}). Inspect with gh pr checks ${pr}`);
+    if (state === 'fail') die(6, `CI FAILED on PR #${pr} (${sha}). Inspect with gh api ${REPO}/commits/${sha}/check-runs`);
     if (Date.now() >= until) die(5, `PENDING: waiting for PR #${pr} (${sha}). Run "land" again.`);
     sleep(15);
   }
@@ -213,9 +246,9 @@ export function land() {
   let title = git('log', '-1', '--format=%s');
   let pr = prNumber(br);
   if (!pr) {
-    const c = gh('pr', 'create', '--head', br, '--base', 'main', '--title', title, '--body', 'Iteration.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)');
+    const c = gh('api', `${REPO}/pulls`, '-f', `head=${br}`, '-f', 'base=main', '-f', `title=${title}`, '--jq', '.number', '-f', 'body=Iteration.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)');
     if (!c.ok) die(3, `PR CREATE FAILED: ${c.err}`);
-    pr = c.out.split('/').pop();
+    pr = c.out;
   }
   console.log(`PR #${pr}: ${title}`);
   // Verify every pushed revision, including a new release commit after a rebase.
@@ -228,14 +261,14 @@ export function land() {
       prepare(rel.version ? (rel.version.endsWith('.0') ? 'minor' : 'patch') : 'none', rel.what);
       push(previous);
       title = git('log', '-1', '--format=%s');
-      if (!gh('pr', 'edit', pr, '--title', title).ok) die(3, 'PR title update failed');
+      if (!gh('api', '-X', 'PATCH', `${REPO}/pulls/${pr}`, '-f', `title=${title}`).ok) die(3, 'PR title update failed');
     }
     const sha = git('rev-parse', 'HEAD');
     waitForChecks(pr, sha, wait);
     git('fetch', '-q', 'origin');
     if (!tryGit('merge-base', '--is-ancestor', 'origin/main', sha).ok) continue;
-    const m = gh('pr', 'merge', pr, '--squash', '--match-head-commit', sha);
-    if (gh('pr', 'view', pr, '--json', 'state', '--jq', '.state').out === 'MERGED') {
+    const m = gh('api', '-X', 'PUT', `${REPO}/pulls/${pr}/merge`, '-f', 'merge_method=squash', '-f', `commit_title=${title} (#${pr})`, '-f', `sha=${sha}`);
+    if (api(`pulls/${pr}`).merged) {
       if (!tryGit('push', '-q', `--force-with-lease=refs/heads/${br}:${sha}`, 'origin', '--delete', br).ok)
         console.log('Branch was already removed, changed or protected. Leave cleanup to the janitor.');
       git('fetch', '-q', 'origin', '--prune');

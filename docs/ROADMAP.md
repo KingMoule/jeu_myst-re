@@ -1045,6 +1045,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Rare top-tier goods (Clearsight Philter, some motes) go untraded in some 30-day realms: add steadier demand.
 - [x] Seedable Sim/Game RNG (v0.12.1).
 - [x] R2.1 bench p95: fixed on main by v0.207.2 (docs/CODEX_HANDOFF.md P4); retested after S3.4 in v0.208.2: tip p95 1.40-1.86 ms against base 1.55-2.24 ms, limit 3 ms.
+- [x] Tools: `release.mjs` land and checks go through the REST API (`gh api`), so cloud sessions can open and merge PRs.
 - [ ] Tools: `release.mjs land` after a hand rebase of an already pushed release branch pushes without a lease (PUSH FAILED) and keeps the old PR title; detect a stale remote release commit and replace it with a lease, then retitle.
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1). (v0.183.0: Economy 9 vendor glut for adventurers' dumps,
   vendor share of gold in ~55% -> ~33%; next: a big-purse gold sink tied to crafting or the works, rich demand for rift
