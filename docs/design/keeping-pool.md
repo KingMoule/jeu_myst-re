@@ -61,7 +61,7 @@ Replace each `it.todo` by one test with the same title, using the file's `game`,
 1. What goes down: 1 hide bundle + 2 oak bundles -> oak; 1 + 1 -> hide; 3 hides only -> `need`, bags and
    `placeStage` unchanged.
 2. Round trip `new Game(migrate(JSON.parse(JSON.stringify(g.s))), SEED)` after `sink`: same `poolState`; after a haul:
-   stage 100 and no `d.mf_pool`. Delete `d.mf_pool` with a bundle down -> `days` 3, `ripe`. Stages 5, 99, 104, 250 set by
+   stage 100 and no `d.mf_pool`. Delete `d.mf_pool` with a bundle down -> `days` 3, `ripe`. Stages 5, 99, 105, 250 set by
    hand -> `poolState` does not throw and `sunk` is null; then with a bundle in the bags `usePlace` returns `sink` and
    `poolState(...).sunk` is that bundle.
 3. `sink`, then `g.sim.catchUp(2 * DAY)` -> `days` 2 (as in tests/firsthours6.test.ts, which calls `g.sim.catchUp`).
