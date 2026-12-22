@@ -14,6 +14,14 @@ export function pinZone(offsetHours = -5): void {
   });
 }
 
+/** The realm's lines write large numbers with `toLocaleString()`: "1 234" on a French PC, "1,234" on GitHub's. This holds English on any machine. */
+export function pinNumbers(): void {
+  const real = Number.prototype.toLocaleString;
+  vi.spyOn(Number.prototype, 'toLocaleString').mockImplementation(function (this: number) {
+    return real.call(this, 'en-US');
+  });
+}
+
 const coarseNum = (x: number) => Number(x.toPrecision(9));
 /**
  * JSON for a pin that must hold on every machine: fractions keep 9 significant digits, in numbers and inside strings

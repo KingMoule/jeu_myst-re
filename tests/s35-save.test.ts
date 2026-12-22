@@ -30,7 +30,7 @@ import type { AgentState } from '../src/game/state';
 import { CONTEST_LEN, OFFER_TTL } from '../src/game/ties';
 import { agentLay, benefactorTick, deliverBlocks, laidOn, myShare, plaque, roadMul } from '../src/game/works';
 import { TOWN_X, TOWN_Y } from '../src/game/world';
-import { coarse, pinZone } from './tzpin';
+import { coarse, pinNumbers, pinZone } from './tzpin';
 
 const FIXED = 1797000000000;
 const packed: string = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'save-v1-quests.json'), 'utf8'));
@@ -304,6 +304,7 @@ let rnd = 12345;
 beforeAll(() => {
   vi.useFakeTimers({ now: FIXED, toFake: ['Date'] });
   pinZone();
+  pinNumbers();
   vi.spyOn(Math, 'random').mockImplementation(() => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x80000000));
 });
 afterAll(() => {
@@ -352,7 +353,7 @@ const LEDGER = {
   gout: 286741.3856211928,
   supply: 1022144.3371672651,
 };
-const SCRIPT = '55e96edcef76c5fc8eeb2b3467288b35974f6ab5';
+const SCRIPT = '803b32f3cf5153659aa82f86c6db3059c8a0a1f0'; // (with numbers written in English: pinNumbers; '55e96edc...' on a French PC before it)
 // the same session's parts with fractions to 9 digits, recorded in a run where SCRIPT held
-const PARTS = { player: 'af2a190555e5', mail: '9869bc976ef4', works: 'c69ea7801a82', ties: '551532592e0c', season: '3500e2386ee2', chronicle: 'b09ac9edac91', agents: '47511065fbc4', log: 'f7e1e1e286ca' };
-const LIVE = ['7d6fc95757d6c16f91f5a735c4ac03b62e9b588f', '271a8c61a60cf3d1687b47b4de4c7934a2d31f3b', 'f2855fa9a846b7c7d6cf8f1cc08bf846600f5bf1'];
+const PARTS = { player: 'af2a190555e5', mail: '9869bc976ef4', works: 'c69ea7801a82', ties: '551532592e0c', season: '3500e2386ee2', chronicle: '70d7f413ba91', agents: '47511065fbc4', log: 'f7e1e1e286ca' };
+const LIVE = ['99f8260607a4c0df99af416cb6d9acce51e4580c', '271a8c61a60cf3d1687b47b4de4c7934a2d31f3b', 'f2855fa9a846b7c7d6cf8f1cc08bf846600f5bf1'];
