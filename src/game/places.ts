@@ -119,6 +119,7 @@ import { UNIQUE } from '../data/uniques';
 import { makeUnique } from './sets';
 import { charOf, everyBelow, mine, refOf, someMine, type Actor, type PlayerWorld } from './actor';
 import { actCounts } from './quests';
+import { poolState, poolTick, usePool } from './keepingpool';
 import type { Payee } from './shares';
 
 /**
@@ -210,7 +211,7 @@ function cleanOmen(o: unknown): OmenSave | null {
 /** What a click on a place did. */
 export type PlaceUse =
   | 'climb' | 'stone' | 'found' | 'wake' | 'warn' | 'done' | 'far' | 'none' | 'clear' | 'reveal' | 'bless' | 'read' | 'page' | 'rest'
-  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen' | 'smoke' | 'stung' | 'look';
+  | 'rake' | 'fuel' | 'light' | 'tend' | 'need' | 'string' | 'sing' | 'listen' | 'omen' | 'smoke' | 'stung' | 'look' | 'sink' | 'haul';
 
 /** How close (tiles from the place's centre) the player must stand to use it, and to pin it on the map. */
 export const PLACE_REACH = 2.1;
@@ -295,7 +296,7 @@ export const harpWhole = (g: Game): boolean => placeStage(g, 'ww_harp') >= HARP_
 export const lanternLit = (g: Game): boolean => placeStage(g, 'mf_lantern') >= LANTERN_STAGES;
 
 /** How many tiles above its own a place's piece stands (a click there picks it too). */
-const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1 };
+const TALL: Partial<Record<string, number>> = { lookout: 2, cairn: 1, shrine: 1, forge: 1, frozen: 1, beacon: 1, harp: 1, lantern: 2, hive: 1, pool: 1 };
 
 /** The place whose piece stands at tile (tx, ty), if any (the lookout is tall: its upper tiles count too). */
 export function placeAt(g: Game, tx: number, ty: number): PlaceSite | undefined {
@@ -312,6 +313,7 @@ export function placeSpent(g: Game, id: string): boolean {
   if (id.startsWith(REALM_PLACE_PREFIX)) return /_cairn_\d+$/.test(id) ? usedToday(g, 'gw_cairn') : false;
   if (omenReady(g, id)) return false;
   if (PLACE[id]?.kind === 'hive') return usedToday(g, id);
+  if (PLACE[id]?.kind === 'pool') return !!poolState(g, id).sunk && !poolState(g, id).days;
   if (id === 'gw_cairn' || id === 'mf_shrine' || id === 'ar_forge' || id === 'ww_harp' || id === 'mf_lantern') return usedToday(g, id);
   if (id === 'ar_beacon') return beaconLit(g) && usedToday(g, id);
   if (id === 'ww_sleeper') return placeStage(g, id) >= 2;
@@ -705,6 +707,8 @@ export function usePlace(g: Game, site: PlaceSite): PlaceUse {
       return useLantern(g, site, save);
     case 'hive':
       return useHive(g, site, save);
+    case 'pool':
+      return usePool(g, site, save);
   }
   return 'none';
 }
@@ -1135,6 +1139,7 @@ export function placesTick(g: Game, force = false) {
   g.eachPlayer(() => seePlaces(g, list));
   omensTick(g, rt, force);
   settleBoar(g, rt);
+  poolTick(g);
 }
 
 /** Is `a` one of the awake Old Rootgrubber's players: who woke him, or who has struck him? */

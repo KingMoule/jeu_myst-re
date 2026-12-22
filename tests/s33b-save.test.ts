@@ -71,7 +71,7 @@ function play(log: string[]): Game {
   for (let day = 0; day < 4; day++) {
     for (const [id, qty] of [['log_ash', 6], ['cinder', 1], ['hide', 2], ['herb_mirewort', 4], ['log_pine', 3 * (day % 2)]] as const) if (qty) g.giveMat('player', id, qty);
     for (const def of PLACES) {
-      if (def.id === 'gw_den' || !placeSite(g, def.id)) continue;
+      if (def.id === 'gw_den' || def.kind === 'pool' || !placeSite(g, def.id)) continue; // (the pool is newer than the pin)
       use(def.id);
       if (def.kind === 'beacon' || day === 0) use(def.id);
       tick();

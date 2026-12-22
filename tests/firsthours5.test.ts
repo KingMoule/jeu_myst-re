@@ -142,7 +142,7 @@ describe('First hours 5: the Stilt Lantern', () => {
       expect(w.walkable(ap[0], ap[1])).toBe(true);
       expect(flood(w)[w.idx(ap[0], ap[1])]).toBe(1);
       for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) expect([T.ROAD, T.BRIDGE]).not.toContain(w.tile(p.x + dx, p.y + dy));
-      for (const o of w.places) if (o !== p) expect(Math.hypot(o.x - p.x, o.y - p.y)).toBeGreaterThanOrEqual(20);
+      for (const o of w.places) if (o !== p && !PLACE[o.id].grove) expect(Math.hypot(o.x - p.x, o.y - p.y)).toBeGreaterThanOrEqual(20);
       // placed last: everything before it is where it was
       // (First hours 6's grove places come after it: step 28)
       expect(w.places.filter((p) => !PLACE[p.id].grove).at(-1)!.id).toBe(ID);

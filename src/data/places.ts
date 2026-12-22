@@ -8,7 +8,7 @@
 import type { MonsterDef } from './monsters';
 
 /** The decor piece standing at a place (drawn by render/places.ts). */
-export type PlaceKind = 'lookout' | 'cairn' | 'stump' | 'den' | 'shrine' | 'skiff' | 'forge' | 'frozen' | 'page' | 'beacon' | 'harp' | 'lantern' | 'hive';
+export type PlaceKind = 'lookout' | 'cairn' | 'stump' | 'den' | 'shrine' | 'skiff' | 'forge' | 'frozen' | 'page' | 'beacon' | 'harp' | 'lantern' | 'hive' | 'pool';
 
 export interface PlaceDef {
   id: string;
@@ -41,9 +41,10 @@ export interface PlaceDef {
    * First hours 6: placed by world gen step 28 (its own stream, after everything) anywhere on open ground of its zone,
    * by what is around it rather than by distance from town (`ring` is unused): a gathering node of this kind within
    * `grove[1]` tiles (and no closer than `grove[0]`), by the late places' clearances. Region-agnostic: any zone that
-   * has the node can host it.
+   * has the node can host it. `step: 30`: placed by that later step instead, on its own stream (the Keeping Pool), so
+   * that nothing before it moves.
    */
-  grove?: { node: string; r: [number, number] };
+  grove?: { node: string; r: [number, number]; step?: 30 };
 }
 
 export const PLACES: PlaceDef[] = [
@@ -66,6 +67,8 @@ export const PLACES: PlaceDef[] = [
   { id: 'mf_lantern', kind: 'lantern', name: 'The Stilt Lantern', zone: 2, ring: [58, 72], last: true, hint: 'A dark lantern on a stilted pole. Click to look closer', spent: 'It burns Mirewort, low and steady. Trim it again tomorrow' },
   // First hours 6: a wild bee tree in a stand of pines (placed by what grows around it: world gen step 28)
   { id: 'gw_beetree', kind: 'hive', name: 'The Bee Tree', ring: [0, 0], grove: { node: 'tree_pine', r: [2, 6] }, hint: 'Wild bees hum in a split oak. Click to take some comb (once a day)', spent: 'The bees are still cross with you' },
+  // The middle levels: the Mirefen's bog larder (data/keepingpool.ts, docs/design/keeping-pool.md)
+  { id: 'mf_pool', kind: 'pool', name: 'The Keeping Pool', zone: 2, ring: [0, 0], grove: { node: 'herb_mirewort', r: [2, 6], step: 30 }, hint: 'A rope hangs over black peat water. Click to look closer', spent: 'The peat is still at work on your bundle' },
 ];
 
 /** The wild zone a place stands in. */
@@ -113,6 +116,8 @@ export const PLACE_LORE: Record<string, string> = {
     'The Windharp: two antler-crowned posts on a bare ridge with a sounding-board between them, strung with hide. The herders of the Whitewold built it so that anyone lost in a whiteout could walk toward its note. Three of its six strings hang snapped.',
   gw_beetree:
     'The Bee Tree: an old oak split by lightning, still in leaf on one side. Wild bees have built in the heart of the split for longer than anyone in Brindlehollow has been taking their honey.',
+  mf_pool:
+    'The Keeping Pool: a round eye of peat water, black as a kettle, with a hauling frame leaning over it. Nothing rots down there. The fen folk sank what they could not eat, tan or sell in time, and hauled it up better than it went in.',
   mf_lantern:
     "The Stilt Lantern: a tin lantern hung from a crooked pole, the pole sunk on three stilts into the far mud of the fen. The reed-cutters' lampwright set it here so that anyone caught out in the fog could find the dry path home. Its panes are green with moss, its well long dry.",
 };

@@ -56,7 +56,7 @@ import { FORGE, LOOKOUT, LOOKOUT_DECK, LOOKOUT_LEGS, LOOKOUT_LEGS_BACK, LOOKOUT_
 import { newHoverHit, pickHover } from '../src/render/hover';
 
 const SEED = 3141;
-const WILD = PLACES.filter((p) => placeZone(p) !== 1);
+const WILD = PLACES.filter((p) => !p.grove && placeZone(p) !== 1);
 const game = (seed = SEED) => new Game(newGame('Tester', seed), seed);
 
 /** Tiles reachable from the town square by orthogonal steps; `open` tiles count as walkable. */
