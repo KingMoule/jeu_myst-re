@@ -38,7 +38,7 @@ import { SEED, clickPlace, hear, hero, reload, setPart } from './questkit';
 
 const Q1 = 'q_smoke_first';
 const Q2 = 'q_twice_lost';
-const CH12 = QUESTS.map((d) => d.id).filter((id) => id !== Q1 && id !== Q2);
+const CH12 = QUESTS.slice(0, 10).map((d) => d.id);
 const miss2 = QUEST[Q2].steps[0].miss!;
 const run = (g: Game, id: string) => g.p.quests!.a[id];
 const book = (g: Game) => JSON.stringify(g.p.quests);
@@ -98,12 +98,12 @@ describe('old and damaged saves', () => {
     }
   });
 
-  it('a save with every quest of chapters 1 and 2 claimed is offered exactly the two (and its notices), once each', () => {
+  it('a save with every quest of chapters 1 and 2 claimed is offered exactly the two and slice B\'s riddle (and its notices), once each', () => {
     const g = hero(60);
     g.p.quests = { v: 1, a: {}, d: [...CH12], j: [], titles: [], seen: [], rc: {}, pity: 2, w: 1 };
     const b = reload(g);
     const notices = postedNotices(b).map((d) => d.id);
-    expect(offer(b).map((d) => d.id).filter((id) => !notices.includes(id))).toEqual([Q1, Q2]);
+    expect(offer(b).map((d) => d.id).filter((id) => !notices.includes(id))).toEqual([Q1, Q2, 'q_looping_hand']);
     expect(b.p.quests!.pity).toBe(2);
   });
 

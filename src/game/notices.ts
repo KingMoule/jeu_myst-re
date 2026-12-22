@@ -1,5 +1,6 @@
 // Quests phase 2, Q8 (docs/design/quests.md §3c, §4): the rotating notices the runner (quests.ts) offers beside the
-// authored quests: the week's riddle (`rq_week`) and the season rites (`rt_<season>`).
+// authored quests: the week's riddle (`rq_week`), the season rites (`rt_<season>`) and the late game's weekly Long Round
+// (`rq_round`: longround.ts makes it, this file posts it with the riddle's cycle).
 //
 // - The schedule is a pure function of world time and the seed: nothing is saved until a notice is claimed (the
 //   player's `QuestSave.rc[id]` = the cycle claimed: the week, or the season's index).
@@ -22,6 +23,7 @@ import { MAT } from '../data/items';
 import { dist } from '../core/util';
 import { dayPhase, timeOfDay, type DayPart } from '../render/daylight';
 import { seasonDef, seasonIndex } from './seasons';
+import { ROUND_ID, longRound, roundPosted } from './longround';
 import { startTrip } from './travel';
 
 export const WEEK_ID = 'rq_week';
@@ -39,7 +41,7 @@ const FIRST_CAP = 12;
 const PARTS: DayPart[] = ['Dawn', 'Day', 'Dusk', 'Night'];
 
 /** Is this id a rotating notice (not in QUESTS)? */
-export const isNotice = (id: string): boolean => id === WEEK_ID || Object.prototype.hasOwnProperty.call(RITE, id);
+export const isNotice = (id: string): boolean => id === WEEK_ID || id === ROUND_ID || Object.prototype.hasOwnProperty.call(RITE, id);
 
 /**
  * Where a place stands in this realm (null: it has none), the same for everyone at any time: the realm above while the
@@ -170,28 +172,32 @@ const RITE_DEFS: Record<string, QuestDef> = Object.fromEntries(
 // ---------------------------------------------------------------- the runner's view of notices
 
 /** The cycle a notice belongs to at world time `t` (the week, or the season's index). */
-export const noticeCycle = (id: string, t: number): number => (id === WEEK_ID ? weekIndex(t) : seasonIndex(t));
+export const noticeCycle = (id: string, t: number): number => (id === WEEK_ID || id === ROUND_ID ? weekIndex(t) : seasonIndex(t));
 
 /** The def of a notice: a run's own (the week or season it was taken in), else the one posted now. */
 export function noticeDef(g: Game, id: string, taken?: number): QuestDef | undefined {
   if (id === WEEK_ID) return weekRiddle(g, weekIndex(taken ?? g.now))?.def;
+  if (id === ROUND_ID) return longRound(g, weekIndex(taken ?? g.now))?.def;
   return RITE_DEFS[id];
 }
 
-/** Is the notice posted now (its schedule: the week's riddle always, a rite in its own season)? */
+/** Is the notice posted now (its schedule: the week's riddle and the Long Round always, a rite in its own season)? */
 export function noticePosted(g: Game, id: string): boolean {
   if (id === WEEK_ID) return !!weekRiddle(g, weekIndex(g.now));
+  if (id === ROUND_ID) return roundPosted(g);
   const r = RITE[id];
   return !!r && seasonDef(seasonIndex(g.now)).id === r.season;
 }
 
-/** The notices posted now (the week's riddle, the season's rite). */
+/** The notices posted now (the week's riddle, the season's rite, the Long Round). */
 export function postedNotices(g: Game): QuestDef[] {
   const out: QuestDef[] = [];
   const w = weekRiddle(g, weekIndex(g.now));
   if (w) out.push(w.def);
   const season = seasonDef(seasonIndex(g.now)).id;
   for (const r of RITES) if (r.season === season) out.push(RITE_DEFS[r.id]);
+  const round = roundPosted(g) ? longRound(g, weekIndex(g.now)) : null;
+  if (round) out.push(round.def);
   return out;
 }
 
