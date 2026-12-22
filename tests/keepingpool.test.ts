@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { MAT } from '../src/data/items';
 import { PEATMAW_LEVEL, POOL_BUNDLES, POOL_KNOT, POOL_KNOT_GOLD, POOL_RIPE } from '../src/data/keepingpool';
 import { PLACE } from '../src/data/places';
+import { poolBadge } from '../src/render/keepingpool';
 import { Game } from '../src/game/game';
-import { addMat, countMat } from '../src/game/inventory';
+import { addMat, countMat, removeMat } from '../src/game/inventory';
 import { peatmaw, poolState } from '../src/game/keepingpool';
-import { placeSpent, placeStage, usePlace } from '../src/game/places';
+import { placeSpent, placeStage, placesTick, usePlace } from '../src/game/places';
 import { campSites } from '../src/game/roadcamps';
-import { WORLD_SEED, newGame } from '../src/game/save';
+import { WORLD_SEED, migrate, newGame } from '../src/game/save';
 import { TOWN_X, TOWN_Y, World, type PlaceSite } from '../src/game/world';
+import { as, second } from './s33b-kit';
 
 const SEED = 3141;
 const ID = 'mf_pool';
@@ -121,11 +123,136 @@ describe('the Keeping Pool', () => {
   });
 
   // Ticket W1.2 (spec "Test scenarios")
-  it.todo('what goes down: the most full bundles, ties to the first listed, none in full = need and nothing taken');
-  it.todo('a save round trip (migrate) keeps the sunk bundle, its day and the knot; a lost day reads as ripe; junk stages do not throw');
-  it.todo('offline: catchUp over two days ripens the bundle');
-  it.todo('a dead player and one out of reach cannot use it');
-  it.todo('the Peatmaw: one at a time, a kill pays its drops and leaves the pool usable, death of the player settles it');
-  it.todo('per player: a second character of the realm has a pool of their own (as tests/qa_s33b.test.ts does)');
-  it.todo('the badge says the truth in all six states (unfound, wants, will sink, waiting, gaining, tugging)');
+  it('what goes down: the most full bundles, ties to the first listed, none in full = need and nothing taken', () => {
+    const [hide, oak] = POOL_BUNDLES;
+    /** A player who has found the pool, then takes these goods: what the click does, and what went down. */
+    const click = (goods: { id: string; qty: number }[]) => {
+      const { g, s } = ready(0, 0);
+      for (const it of goods) addMat(g.p.inv, it.id, it.qty);
+      const bags = JSON.stringify(g.p.inv);
+      const stage = placeStage(g, ID);
+      const did = usePlace(g, s);
+      return { g, did, bags, stage, sunk: poolState(g, ID).sunk };
+    };
+    expect(click([{ id: hide.put.id, qty: hide.put.qty }, { id: oak.put.id, qty: oak.put.qty * 2 }])).toMatchObject({ did: 'sink', sunk: oak });
+    expect(click([{ id: hide.put.id, qty: hide.put.qty }, { id: oak.put.id, qty: oak.put.qty }])).toMatchObject({ did: 'sink', sunk: hide });
+    const short = click([{ id: hide.put.id, qty: 3 }]);
+    expect(short).toMatchObject({ did: 'need', sunk: null });
+    expect(JSON.stringify(short.g.p.inv)).toBe(short.bags);
+    expect(placeStage(short.g, ID)).toBe(short.stage);
+  });
+
+  it('a save round trip (migrate) keeps the sunk bundle, its day and the knot; a lost day reads as ripe; junk stages do not throw', () => {
+    const load = (g: Game) => new Game(migrate(JSON.parse(JSON.stringify(g.s))), SEED);
+    const { g, s } = ready(0);
+    const b = POOL_BUNDLES[0];
+    expect(usePlace(g, s)).toBe('sink');
+    expect(poolState(load(g), ID)).toEqual(poolState(g, ID));
+    g.s.time += DAY;
+    expect(usePlace(g, s)).toBe('haul');
+    const hauled = load(g);
+    expect(placeStage(hauled, ID)).toBe(POOL_KNOT);
+    expect(hauled.s.places!.d).not.toHaveProperty(ID);
+
+    addMat(g.p.inv, b.put.id, b.put.qty);
+    expect(usePlace(g, s)).toBe('sink');
+    delete g.s.places!.d[ID];
+    expect(poolState(g, ID)).toMatchObject({ sunk: b, days: 3, ripe: true });
+
+    for (const stage of [5, 99, 105, 250]) {
+      g.s.places!.n![ID] = stage;
+      delete g.s.places!.d[ID];
+      expect(() => poolState(g, ID), `stage ${stage}`).not.toThrow();
+      expect(poolState(g, ID).sunk, `stage ${stage}`).toBeNull();
+      addMat(g.p.inv, b.put.id, b.put.qty);
+      expect(usePlace(g, s), `stage ${stage}`).toBe('sink');
+      expect(poolState(g, ID).sunk, `stage ${stage}`).toBe(b);
+    }
+  });
+
+  it('offline: catchUp over two days ripens the bundle', () => {
+    const { g, s } = ready(0);
+    expect(usePlace(g, s)).toBe('sink');
+    g.sim.catchUp(2 * DAY);
+    expect(poolState(g, ID)).toMatchObject({ sunk: POOL_BUNDLES[0], days: 2, qty: POOL_BUNDLES[0].out.qty[1] });
+  });
+
+  it('a dead player and one out of reach cannot use it', () => {
+    const { g, s } = ready(0);
+    const bags = JSON.stringify(g.p.inv);
+    g.p.hp = 0;
+    expect(usePlace(g, s)).toBe('none');
+    expect(JSON.stringify(g.p.inv)).toBe(bags);
+    g.p.hp = g.stats.maxHp;
+    g.p.x = s.x + 0.5;
+    g.p.y = s.y + 5.5;
+    expect(usePlace(g, s)).toBe('far');
+    expect(JSON.stringify(g.p.inv)).toBe(bags);
+    expect(poolState(g, ID).sunk).toBeNull();
+  });
+
+  it('the Peatmaw: one at a time, a kill pays its drops and leaves the pool usable, death of the player settles it', () => {
+    const { g, s } = ready(0, 4);
+    /** Sink, leave it the full count, haul. */
+    const ripeHaul = () => {
+      expect(usePlace(g, s)).toBe('sink');
+      g.s.time += DAY * POOL_RIPE;
+      expect(usePlace(g, s)).toBe('haul');
+    };
+    ripeHaul();
+    const m = peatmaw(g)!;
+    expect(m).toBeTruthy();
+    ripeHaul();
+    expect(peatmaw(g)).toBe(m);
+    expect(g.monsters.filter((x) => x.def.id === m.def.id && !x.dead)).toEqual([m]);
+    const xp = g.p.xp.combat;
+    g.hitMonster(m, 1e6, 'player');
+    expect(m.dead).toBe(true);
+    expect(peatmaw(g)).toBeNull();
+    expect(g.p.xp.combat).toBeGreaterThan(xp);
+    expect(g.loot.some((l) => l.entry?.kind === 'mat' && l.entry.id === 'hide')).toBe(true);
+    ripeHaul();
+    expect(peatmaw(g)).toBeTruthy();
+    g.p.hp = 0;
+    placesTick(g, true);
+    expect(peatmaw(g)).toBeNull();
+  });
+
+  it('per player: a second character of the realm has a pool of their own (as tests/qa_s33b.test.ts does)', () => {
+    const { g, s } = ready(0);
+    const b = POOL_BUNDLES[0];
+    const other = second(g);
+    expect(usePlace(g, s)).toBe('sink');
+    as(g, other, () => {
+      expect(poolState(g, ID).sunk).toBeNull();
+      expect(usePlace(g, s)).toBe('look');
+      addMat(g.p.inv, b.put.id, b.put.qty);
+      expect(usePlace(g, s)).toBe('sink');
+      expect(poolState(g, ID).sunk).toBe(b);
+    });
+    expect(poolState(g, ID).sunk).toBe(b);
+  });
+
+  it('the badge says the truth in all six states (unfound, wants, will sink, waiting, gaining, tugging)', () => {
+    const g = game();
+    const s = site(g);
+    standBy(g, s);
+    const line = () => poolBadge(g, s, PLACE[ID])[1];
+    const b = POOL_BUNDLES[0];
+    expect(line()).toContain('Click to look closer');
+    // the first click only looks, whatever the bags hold: the badge must not promise a sink
+    addMat(g.p.inv, b.put.id, b.put.qty);
+    expect(line()).toContain('Click to look closer');
+    removeMat(g.p.inv, b.put.id, b.put.qty);
+    expect(usePlace(g, s)).toBe('look');
+    expect(line()).toContain('wants');
+    addMat(g.p.inv, b.put.id, b.put.qty);
+    expect(line()).toContain('Click to sink 4 Rough Hide');
+    expect(usePlace(g, s)).toBe('sink');
+    expect(line()).toContain('back in');
+    g.s.time += DAY;
+    expect(line()).toContain('Click to haul up 1 Miretan Leather');
+    g.s.time += DAY * 2;
+    expect(line()).toContain('tugging');
+  });
 });
