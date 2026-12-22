@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COOP_COST, HIVE_COST, STALL_REACH_REALM, STRUCT } from '../src/data/homestead';
-import { QUEST } from '../src/data/quests';
+import { QUEST, REALM_QUEST } from '../src/data/quests';
 import { REALM_OPEN } from '../src/data/realmclosed';
 import { RECIPES } from '../src/data/recipes';
 import { xpForLevel } from '../src/data/skills';
@@ -14,7 +14,7 @@ import { currentGoal } from '../src/game/goalmarker';
 import { GOAL_ORDER, GOALS, goalOpen, goalText } from '../src/game/goals';
 import { addMat, countMat } from '../src/game/inventory';
 import { ensureNeeds, roleNeed } from '../src/game/needs';
-import { STAND_IN, questStatus } from '../src/game/quests';
+import { STAND_IN, defOf, questStatus } from '../src/game/quests';
 import { Sim } from '../src/game/sim';
 import type { RealmHost } from '../server/realm';
 import { BRYN, CLOCK, WICK, as, open, put, type Opened } from './s36-kit';
@@ -159,6 +159,20 @@ function buyersAtTheGate(h: RealmHost) {
 }
 
 describe('A Table Laid for Strangers on a host', () => {
+  it('its words there name no gathering; all else of it, and every other quest, is the solo one', async () => {
+    const { steps, gloss, nudges, ...rest } = REALM_QUEST[TABLE];
+    expect(JSON.stringify([steps, gloss, nudges, rest.clue])).not.toMatch(/gathering:|patron|no gathering/i);
+    expect(QUEST[TABLE].steps[4].text).toBe("Bring a gift to a patron's gathering, or fill an adventurer's Need on the Contract Board.");
+    const { steps: s0, gloss: g0, nudges: n0, ...rest0 } = QUEST[TABLE];
+    expect(rest).toEqual(rest0);
+    expect(steps.map((s) => ({ ...s, text: '' }))).toEqual(s0.map((s) => ({ ...s, text: '' })));
+    expect([gloss!.length, nudges!.length]).toEqual([g0!.length - 1, n0!.length]);
+    for (const id in QUEST) if (id !== TABLE) expect(REALM_QUEST[id], id).toBe(QUEST[id]);
+    const o = await host();
+    expect(defOf(o.host.game, TABLE)).toBe(REALM_QUEST[TABLE]);
+    await o.close();
+  }, LIMIT);
+
   it('by ops, from the notice to the claim; whoever holds the guest\'s part is fed; paid once', async () => {
     const o = await host(40);
     const h = o.host;

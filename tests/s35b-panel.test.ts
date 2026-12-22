@@ -10,6 +10,7 @@ import { Game } from '../src/game/game';
 import { addMat } from '../src/game/inventory';
 import { WORLD_SEED, newGame } from '../src/game/save';
 import { bindHomestead, homesteadHtml, homesteadTitle } from '../src/ui/homestead';
+import { UI } from '../src/ui/ui';
 import { pinNumbers, pinZone } from './tzpin';
 
 const T0 = 1_700_000_000_000;
@@ -153,6 +154,19 @@ describe('the croft window on the realm', () => {
     tellCroftVisits(g, { owners: ['Wick'], face: { ...f, home: { ...f.home, hive: { at: 0, combs: 0 }, coop: { at: 0, eggs: 0 } } } });
     expect(homesteadHtml(g)).toMatch(/Beehive.*Hen Coop/);
     expect(JSON.stringify(g.s.homestead)).toBe(own);
+  });
+
+  it("the window's first-open line speaks of claiming at one's own plot, not at another's croft", () => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const g = solo(false);
+    const sub = () => UI.prototype.introSubHtml.call({ g, introSub: 'homestead' } as unknown as UI, 'homestead');
+    expect(sub()).toContain('Claim the plot, then build');
+    tellCroftVisits(g, { owners: ['Wick'], face: null });
+    expect(sub()).toContain('Claim the plot, then build');
+    tellCroftVisits(g, { owners: ['Wick'], face: faceOf('Wick') });
+    expect(sub()).toBe('');
+    vi.unstubAllGlobals();
   });
 
   it('a name with < is escaped', () => {

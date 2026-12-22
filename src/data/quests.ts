@@ -1022,3 +1022,37 @@ export const REALM_CLOSED_QUESTS = new Set(['q_bread_bristles', 'q_smoke_first',
 
 /** By id (no prototype: a damaged save's run named `constructor` is an unknown quest, not a crash). */
 export const QUEST: Record<string, QuestDef> = Object.assign(Object.create(null), Object.fromEntries(QUESTS.map((q) => [q.id, q])));
+
+/** What a quest says on the server's realm where its solo words name something that realm has not got yet; the rest is the quest's own. */
+interface RealmWords {
+  gloss?: string[];
+  nudges?: [string, string];
+  /** By step number. */
+  steps?: Record<number, string>;
+}
+const REALM_WORDS: Record<string, RealmWords> = {
+  // (no patrons' gatherings there yet)
+  q_laid_table: {
+    gloss: [
+      'Gate stall: at your croft. It holds one kind of goods at a time, sold to passers-by at your price.',
+      'Need: something an adventurer is short of, posted on the Contract Board.',
+      'Reward chest: a chest with one piece of gear, rolled for your level.',
+    ],
+    nudges: [
+      'Bees fill their combs faster beside sown beds, and they carry on while you are away. Nobody stops at a gate for a price they would not pay in town. A neighbour is anyone with a notice up.',
+      'A Honeycake takes 2 honeycombs and 1 Moonbarley. Price the stall a little under the Trading Post. Any Need on the Contract Board will do for the good turn.',
+    ],
+    steps: { 4: 'Fill an adventurer\'s Need on the Contract Board.' },
+  },
+};
+/** QUEST as the server's realm words it (quests.ts `defOf`): the same goals, sites and rewards. */
+export const REALM_QUEST: Record<string, QuestDef> = Object.assign(
+  Object.create(null),
+  QUEST,
+  Object.fromEntries(
+    Object.entries(REALM_WORDS).map(([id, w]) => {
+      const q = QUEST[id];
+      return [id, { ...q, gloss: w.gloss ?? q.gloss, nudges: w.nudges ?? q.nudges, steps: q.steps.map((st, i) => (w.steps?.[i] ? { ...st, text: w.steps[i] } : st)) }];
+    }),
+  ),
+);

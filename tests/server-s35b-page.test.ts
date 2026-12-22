@@ -4,8 +4,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { STRUCT } from '../src/data/homestead';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { COOP_COST, HIVE_COST, STRUCT } from '../src/data/homestead';
 import { REALM_OPEN } from '../src/data/realmclosed';
 import type { Actor } from '../src/game/actor';
 import { croftOwners, shownCroft } from '../src/game/croftvisit';
@@ -13,6 +13,7 @@ import { Game } from '../src/game/game';
 import type { HomesteadSave } from '../src/game/homestead';
 import { addMat } from '../src/game/inventory';
 import { act } from '../src/game/ops';
+import { xpForLevel } from '../src/data/skills';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
 import { RealmView, bindGame } from '../src/net/realmview';
 import type { RealmHost } from '../server/realm';
@@ -90,7 +91,61 @@ function page(h: RealmHost, pid: string) {
   return { g, view, flow, said };
 }
 
+// (the window is the page's code: loaded by name, as this file is type-checked with the server, which has no DOM)
+let bindHomestead: (el: unknown, g: Game, refresh: () => void) => void;
+let homesteadHtml: (g: Game) => string;
+beforeAll(async () => {
+  const file = '../src/ui/homestead.ts';
+  ({ bindHomestead, homesteadHtml } = await import(/* @vite-ignore */ file));
+});
+/** Clicks a button of the croft's window as drawn now (`id` or a `data-` mark): what `bindHomestead` hung on it. A greyed or missing one fails. */
+function press(g: Game, mark: { id: string } | { data: string; value: string }) {
+  type Btn = { id: string; off: boolean; dataset: Record<string, string>; onclick?: () => void };
+  const buttons: Btn[] = [...homesteadHtml(g).matchAll(/<button\b([^>]*)>/g)].map(([, a]) => ({
+    id: /\bid="([^"]*)"/.exec(a)?.[1] ?? '',
+    off: /\bdisabled\b/.test(a.replace(/"[^"]*"/g, '')),
+    dataset: Object.fromEntries([...a.matchAll(/data-([a-z]+)="([^"]*)"/g)].map((m) => [m[1], m[2]])),
+  }));
+  const el = {
+    querySelector: (sel: string) => buttons.find((b) => `#${b.id}` === sel) ?? null,
+    querySelectorAll: (sel: string) => buttons.filter((b) => sel.slice('[data-'.length, -1) in b.dataset),
+  };
+  bindHomestead(el, g, () => {});
+  const b = buttons.find((x) => ('id' in mark ? x.id === mark.id : x.dataset[mark.data] === mark.value));
+  expect([!!b, b?.off, typeof b?.onclick], JSON.stringify(mark)).toEqual([true, false, 'function']);
+  b!.onclick!();
+}
+
 describe('the page against a real host (the switch flipped)', () => {
+  it("the window's own buttons: the claim, a storehouse, the hive and the coop, each on the host and back on the page", async () => {
+    const o = await two();
+    const h = o.host;
+    atHome(h, WICK);
+    as(h, WICK, (g) => {
+      for (const m of [...HIVE_COST.mats, ...COOP_COST.mats]) addMat(g.p.inv, m.id, m.qty);
+      g.p.xp.cultivation = xpForLevel(12);
+    });
+    const p = page(h, WICK);
+    press(p.g, { id: 'hs-claim' });
+    p.flow();
+    expect(croft(h, WICK)).toBeDefined();
+    press(p.g, { data: 'hstab', value: 'build' });
+    press(p.g, { data: 'build', value: 'storehouse' });
+    p.flow();
+    expect(croft(h, WICK)!.lv).toEqual({ storehouse: 1 });
+    press(p.g, { data: 'hstab', value: 'garden' });
+    press(p.g, { id: 'hs-hive' });
+    p.flow();
+    expect(croft(h, WICK)!.hive).toBeDefined();
+    press(p.g, { id: 'hs-coop' });
+    p.flow();
+    expect(croft(h, WICK)!.coop).toBeDefined();
+    expect(p.g.s.homestead).toEqual(wire(croft(h, WICK)));
+    expect(p.g.p.gold).toBe(as(h, WICK, (g) => g.p.gold));
+    expect(croft(h, BRYN)).toBeUndefined();
+    expect([p.view.pending.size, p.view.refused, o.errors]).toEqual([0, {}, []]);
+  }, 60_000);
+
   it("a claim by op reaches the page's g.s.homestead, and the page emits 'homestead' once", async () => {
     const o = await two();
     atHome(o.host, WICK);
