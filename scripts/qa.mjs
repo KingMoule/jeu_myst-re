@@ -228,9 +228,14 @@ async function testHud(page, mobile) {
     const gap = document.querySelector('#inv').getBoundingClientRect().top - document.querySelector('#toasts').getBoundingClientRect().bottom;
     document.querySelector('#toasts').replaceChildren();
     ui.closeAll();
-    return ok && gap >= 0;
+    // with the card up, a toast keeps to the lane beside it
+    const card = document.querySelector('#goals');
+    ui.toast('Check a longer toast that wraps beside the goal card on a phone.');
+    const beside = card.offsetParent === null || document.querySelector('#toasts').getBoundingClientRect().right <= card.getBoundingClientRect().left;
+    document.querySelector('#toasts').replaceChildren();
+    return ok && gap >= 0 && beside;
   });
-  assert(fits, 'phone HUD overflow or message obscures the sheet');
+  assert(fits, 'phone HUD overflow or message obscures the sheet or the goal card');
 }
 
 async function testRestore(page, ok) {
