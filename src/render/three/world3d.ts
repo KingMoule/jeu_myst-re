@@ -23,6 +23,7 @@ import { SwingTrails } from './trails';
 import { GrassTufts, TUFT_DRY, TUFT_LEAN, TUFT_SWAY, tuftDensity, tuftKind, tuftZoomK, type TuftGround } from './grass';
 import { MergedTown } from './townmerge';
 import { windowGlow, type Daylight } from '../daylight';
+import { shopLight } from '../towncraft';
 import { blockHeight, cornerHeight, groundOn, lavaPools, RipplePool, SHORE_DEPTH, SHORE_RES, ticks, WATER_Y, waterField, type LavaPool } from './water';
 import {
   CLOUD, cloudShade, cloudStep, cloudWrap, fadeStep, frostOn, frostStep, frostTarget, GROUND_LIFT, RAIN_AIR, rainFalls, rainLean, RAIN_LIFE, rainShare, SNOW_AIR, snowFalls, snowShare, RAIN_SPAN_X, RAIN_SPAN_Y, rainOn,
@@ -1266,8 +1267,7 @@ export class World3D {
     if (k <= 0.01) return;
     for (let i = 0; i < this.built.length; i++) {
       const b = this.built[i];
-      const flick = 0.94 + Math.sin(this.time * 2.1 + b.st.bx) * 0.04;
-      town.setGlow(i, k * flick * b.k);
+      town.setGlow(i, shopLight(b.st.bx, b.st.by, k, this.time) * b.k);
     }
   }
 
