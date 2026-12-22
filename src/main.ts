@@ -35,6 +35,7 @@ import { browserEnv, connectServer, wantsRealm, type ServerLink } from './net/se
 import { BYE_OTHER, BYE_TEXT } from './net/bye';
 import { LINK_LOST, mountLinkNotice } from './ui/linknotice';
 import { sendReportsTo } from './ui/report';
+import { awayLines, awayMark } from './ui/awayreport';
 import { arrivalNews, newsStore, pendingNews } from './ui/news';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -259,6 +260,7 @@ async function boot() {
     const mailBefore = g.s.market.mailbox.items.length + Object.keys(g.s.market.mailbox.mats).length;
     const ordersBefore = g.s.market.orders.filter((o) => o.owner === 'player').reduce((s, o) => s + o.qty, 0);
     const listingsBefore = g.s.market.listings.filter((l) => l.seller === 'player').length;
+    const mark = awayMark(g);
     await catchUpWithBar(g, away, 'Welcome back');
     const joined = g.s.agents.filter((a) => !agentsBefore.has(a.id)).length;
     const left = [...agentsBefore].filter((id) => !g.sim.byId(id)).length;
@@ -280,6 +282,7 @@ async function boot() {
         ${listingsBefore > listingsAfter ? `<li class="good">${listingsBefore - listingsAfter} of your listed items sold.</li>` : ''}
         ${gained > 0 ? `<li class="gold">You earned ${fmtGold(Math.round(gained))} from trading.</li>` : ''}
         ${mailAfter > mailBefore ? `<li>New items wait in your Trading Post mailbox.</li>` : ''}
+        ${awayLines(g, mark).map((l) => `<li${l.good ? ' class="good"' : ''}>${escapeHtml(l.text)}</li>`).join('')}
       </ul>
       <div class="title sect" style="margin-top:var(--sp-4)">Market movers</div>
       <table>${movers.map((x) => `<tr><td>${x.m.icon} ${x.m.name}</td><td>${x.before.toFixed(1)}g → ${x.after.toFixed(1)}g</td><td class="${x.ch > 0 ? 'good' : 'bad'}">${x.ch > 0 ? '+' : ''}${(x.ch * 100).toFixed(0)}%</td></tr>`).join('')}</table>
