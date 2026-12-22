@@ -1,0 +1,19 @@
+{
+  "id": "gesture-v1",
+  "topic": "touch-actions",
+  "owner": "ui-ux-designer",
+  "rule": "A tap activates once. A hold or swipe must not activate the action.",
+  "why": "A player inspecting a control must be able to leave without spending the action.",
+  "source": "docs/QUALITY.md",
+  "files": [
+    "src/ui/ui.ts",
+    "src/ui/style.css",
+    "src/main.ts"
+  ],
+  "checks": [
+    "scripts/qa.mjs",
+    "tests/phonehud.test.ts"
+  ],
+  "result": "#392 extended touch emulation distinguished the three gestures.",
+  "open": "Check small physical iPhone and Android devices with enlarged text and a screen reader."
+}

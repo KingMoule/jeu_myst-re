@@ -11,6 +11,11 @@ the first acknowledgement of a new ID with the next SPRINT update. Do not expose
 Check open PRs and active worktrees first. Keep each wave's file list in the plan. For overlapping files
 across features, sequence the integration work or assign one owner. Never infer abandonment from age alone.
 
+Run `node scripts/studio.mjs` for a short internal coverage and follow-up digest. For parallel tickets, use
+the file and decision checks in [STUDIO.md](STUDIO.md) before dispatch. Keep the local work list for the
+branch. At review compare it with the actual diff and the test-runner evidence. Send only relevant rules
+and checks to each ticket. The lead owns priorities, exceptions and resolution of competing decisions.
+
 ## Three tiers
 | Tier | Who | Model · effort | Does | Never |
 |---|---|---|---|---|
@@ -93,6 +98,10 @@ Chore briefs: the inputs listed in the agent's description, nothing else. Every 
 `HANDBACK` (roles: their own format). Do not repeat rules the agent definition already carries.
 
 ## Verify (a report is not proof)
+For planned branches run `node scripts/studio.mjs review reports/wave.json` before release preparation.
+Resolve unexpected files, stale decisions and unsupported verdicts with the plan author. Review retries
+separately. Ask the scribe to record only durable decisions with evidence, not routine task history.
+
 Before a release the orchestrator checks, cheaply: `git diff --stat origin/main...HEAD` against the tickets' file
 lists; the wave's `test-runner` digest (a test that passed only on retry is a bug: ticket it); the reviewer's verdict
 quotes real lines; one or two shots Read with its own eyes for anything visible; every news line (at most 90

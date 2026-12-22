@@ -22,6 +22,7 @@ never-ending, save compatibility, immutable content IDs).
 
 ## 1. Orient (keep it short)
 - Read and acknowledge `docs/CODEX_HANDOFF.md` internally per docs/WORKFLOW.md before assigning work.
+- Use the local studio digest and the plan/review steps of docs/STUDIO.md for parallel tickets after the guard.
 - Read CLAUDE.md, docs/WORKFLOW.md, docs/TEAM.md, docs/SPRINT.md, the top of docs/ROADMAP.md, the last 3 entries of
   docs/DEVLOG.md. `npm ci`. Main's health: `node scripts/release.mjs deploy --wait 0` (the full suite runs on GitHub;
   do not run `npm test` here). Open player reports: `report-digester`.

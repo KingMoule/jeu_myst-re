@@ -1,0 +1,19 @@
+{
+  "id": "replay-v1",
+  "topic": "replay",
+  "owner": "sound-designer",
+  "rule": "Keep a silent route and stop playback on close. Preserve the optional local replay marks.",
+  "why": "Players can finish with sound off and resume without losing completed work.",
+  "source": "docs/QUALITY.md",
+  "files": [
+    "src/ui/ferrydialog.ts",
+    "src/ui/ferrybox.ts",
+    "src/audio/ferrybox.ts"
+  ],
+  "checks": [
+    "scripts/ferryqa.mjs",
+    "tests/ferrybox.test.ts"
+  ],
+  "result": "#392 extended QA solved the box, closed during playback and reopened with progress intact.",
+  "open": "Listen to the completed airs and encore, including independent mute controls."
+}

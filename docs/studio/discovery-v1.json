@@ -1,0 +1,19 @@
+{
+  "id": "discovery-v1",
+  "topic": "collection-progress",
+  "owner": "game-designer",
+  "rule": "Keep discovery independent of unfinished ranks and current display. Filters do not grant progress.",
+  "why": "Finishing a rank and finding an item answer different player questions.",
+  "source": "docs/PLAYTEST_P6.md",
+  "files": [
+    "src/ui/lore.ts",
+    "src/game/lore.ts",
+    "src/ui/ui.ts"
+  ],
+  "checks": [
+    "tests/gathering2.test.ts",
+    "tests/gathering3.test.ts"
+  ],
+  "result": "#392 compared serialized state across repeated filtering and checked both empty states.",
+  "open": "Observe a newcomer and a returning player choosing and resuming a goal before adding filters."
+}

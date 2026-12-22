@@ -1,0 +1,19 @@
+{
+  "id": "focus-v1",
+  "topic": "live-focus",
+  "owner": "ui-ux-designer",
+  "rule": "Keep focus and reading position through refresh. Escape dismisses one layer. Capture selectors instead of old buttons.",
+  "why": "A chain of detached controls can persist for the whole session.",
+  "source": "docs/PLAYTEST_P6.md",
+  "files": [
+    "src/main.ts",
+    "src/ui/ui.ts",
+    "src/ui/ferrydialog.ts",
+    "src/ui/style.css"
+  ],
+  "checks": [
+    "scripts/profilesqa.mjs",
+    "scripts/qa.mjs"
+  ],
+  "result": "#392 stress found zero retained launchers at 25, 50, 75 and 100 cycles."
+}

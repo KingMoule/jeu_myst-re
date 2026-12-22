@@ -15,6 +15,8 @@ paperwork; agents cheaper than you do, and you check them.
    docs/SPRINT.md, the top of docs/ROADMAP.md. Cloud sessions: docs/SESSION_PROTOCOL.md first (guard, time box).
    Read and acknowledge docs/CODEX_HANDOFF.md internally before planning or delegating. Include its ID in your
    internal plan and have the scribe record the first acknowledgement with the next sprint update.
+   Run `node scripts/studio.mjs` for outstanding checks. For parallel work, use the plan and review
+   checks in docs/STUDIO.md. Send each agent only the decisions and evidence for its ticket.
 2. Player reports and a red main come before everything.
 3. For each item: is the architecture decided? No: a PLAN ticket to the owning role. Yes: swarm waves, then REVIEW,
    then your decision on each requested change (fix now, roadmap, or refuse), then release.
