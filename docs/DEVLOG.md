@@ -3515,7 +3515,7 @@
 - Pictures: 12 frozen scenes (town and wilds, day and night, three zooms) differ from the build before this round by as much as that comparison differs from itself (motes, sparks, poses), plus one or two levels on texture edges. The Stair, classic 2D, a phone and a fight looked at, no page errors. Both simhashes unchanged. Tests: tests/shaderwarm.test.ts, tests/quality.test.ts, tests/grass.test.ts.
 - Not measured: old against new while another program loads the card (none was running).
 
-## vNEXT — Fix: far quests on the realm (gameplay-programmer)
+## v0.214.4 — Fix: far quests on the realm (gameplay-programmer)
 - On the server's realm `world.stations` and `world.places` hold only what the awake chunks brought, and an authored quest asked them for its sites: the same character was offered 5 quests in the capital and 1 or 2 elsewhere. "The Threefold Edge" and "The Half-Cut Notch" have sites that never wake together, so they were on offer only when other players' chunks (or an earlier visit) happened to fill the lists.
 - Now the world answers from its plan: `siteOpen(id)` (a station of an open hub, a place of an open land) and `stationNear(id, x, y)`. No chunk made, nothing per tick. Everywhere on the realm: q_red_hour, q_drowned_asks, q_threefold, q_ring_company, q_masons_debt, q_twice_lost, q_looping_hand, q_laid_table (with a croft). The six this newly shows somewhere are each played to their claim on a host (tests/server-farquest.test.ts). REALM_CLOSED_QUESTS is unchanged.
 - The week's riddle can draw the Windharp, whose land is closed: that week has no riddle on the board (it was offered, and could not be answered). The riddles themselves do not move.
