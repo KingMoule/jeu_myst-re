@@ -2,7 +2,9 @@
 // players than seats, who trade at the Trading Post, lose their connection in the middle of it, come back from a second
 // device, wait for a seat, while the server saves, closes and starts again on the same folder. After every start the
 // realm and its characters must own exactly what they owned before; no error line; nobody holds two seats.
-//   npx vite-node scripts/realmsoak.ts [--secs 60] [--players 4] [--seats 2] [--grace 1500] [--seed 1]
+//   npx vite-node scripts/realmsoak.ts [--secs 60] [--players 4] [--seats 2] [--grace 1500] [--seed 1] [--folk 0]
+// `--folk`: adventurers in the realm. They earn, find and use up things of their own, so the count of what everyone owns is
+// only held against the one before without them (0); with them the run is about seats, saves and restarts.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -20,9 +22,9 @@ const arg = (k: string, d: number) => {
   const i = process.argv.indexOf(`--${k}`);
   return i >= 0 ? Number(process.argv[i + 1]) : d;
 };
-const [secs, players, seats, graceMs, seed] = [arg('secs', 60), arg('players', 4), arg('seats', 2), arg('grace', 1500), arg('seed', 1)];
+const [secs, players, seats, graceMs, seed, folk] = [arg('secs', 60), arg('players', 4), arg('seats', 2), arg('grace', 1500), arg('seed', 1), arg('folk', 0)];
 const home = mkdtempSync(join(tmpdir(), 'hm-soak-'));
-const cfg = { ...defaultConfig(home, join(home, 'app')), port: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), realm: true };
+const cfg = { ...defaultConfig(home, join(home, 'app')), port: 0, buildDir: join(home, 'none'), dataDir: join(home, 'data'), realm: true, folk };
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 const bad: string[] = [];
 const r = new RNG(seed);
@@ -128,7 +130,7 @@ try {
     await app.close(); // (with everyone in the middle of something)
     on.forEach((c, i) => (c?.close(), (on[i] = null)));
     const now = await onDisk(who.map((w) => w.id));
-    if (now !== all) bad.push(`after restart ${restarts}: ${now}, not ${all}`);
+    if (!folk && now !== all) bad.push(`after restart ${restarts}: ${now}, not ${all}`);
     restarts++;
     await start();
   }
