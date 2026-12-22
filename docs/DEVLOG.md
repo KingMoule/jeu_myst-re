@@ -3439,3 +3439,11 @@
 - The data folder's lock has a sign of life that dies with its process (a named pipe): a reused pid no longer blocks a start; an old unsigned lock from before the boot is dead. In doubt it refuses and says what to do.
 - Realm map: no aggressive haunt within 4 tiles of a road (Sallowmere at combat 15: 0 of 20 walkers arrived, now 20 of 20). Only the realm's map: the solo simhash is unchanged.
 - A click on a door is the door's; goals are counted without the closed ones; a first arrival is greeted as one; the talk filter covers bosses and teaming up.
+
+## vNEXT — The realm after its launch: roads, first look, greeting, elites
+- The page shows what it joined with at once (`bindGame` mirrors the snapshot applied before it): found places, searched ruins, laid blocks, market, contracts and the earlier chat looked empty until something of their kind changed. Display only.
+- Far clicks (40 steps or more) keep to the road and 9 tiles off camps, unless they start in or point at one; at most about 1.6 times the plain path. Walks that arrive, of 20: Brindlehollow to Sallowmere 2 -> 20, Hollin Cross to Scorchwell 10 -> 17, Beaconhold to Hollin Cross 16 -> 20.
+- The greeting comes once per character; no "while you were away" banner on the realm, after under 90 s away, or over a window.
+- One free tile each at the benches; elite timers are matched by chunk, so a map change cannot free the wrong one.
+- A Need whose poster can no longer pay comes down (7 of 42 at a realm's start could not).
+- QA: PASS (2,400 trips, page equals server; 16 players clicking far: p95 20 ms, was 15).
