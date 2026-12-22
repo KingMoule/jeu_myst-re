@@ -412,10 +412,10 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] S3.3a — v0.206.0: `PlayerWorld` part 1: ruins, moon, outposts, explored (goals, lore, attune and sets checked).
   - [x] S3.3b — v0.207.3: `places` in `PlayerWorld` (finds, days, story stages, omens per player); stones, visits, omen deed and boar body stay the realm's; first kills per payee.
   - [x] S3.3: with two payees the Rootgrubber first-kill flag goes only to the first until places' first kills are per player. — v0.207.3: first kills are per payee.
-  - [x] S3.4 (gameplay): economy by player id: order owners, realm mailboxes for offline players, contracts per player. — vNEXT: done by S3.4a, S3.4b and S3.4c.
-    - [x] S3.4a — vNEXT: the market by player: order owners, fills and mail for an absent player, cancel by owner only.
-    - [x] S3.4b — vNEXT: one Contract Board for several players: standing, titles, commissions, the Moot's order, needs and gatherings per player; honours and thanks wait for an absent player.
-    - [x] S3.4c — vNEXT: caravans by player: guards' shares by ref, absent guards and sponsors paid and told at the join, the sponsored wagon and its goods on the book by owner, unsold crates to their owner's mailbox.
+  - [x] S3.4 (gameplay): economy by player id: order owners, realm mailboxes for offline players, contracts per player. — v0.208.2: done by S3.4a, S3.4b and S3.4c.
+    - [x] S3.4a — v0.208.2: the market by player: order owners, fills and mail for an absent player, cancel by owner only.
+    - [x] S3.4b — v0.208.2: one Contract Board for several players: standing, titles, commissions, the Moot's order, needs and gatherings per player; honours and thanks wait for an absent player.
+    - [x] S3.4c — v0.208.2: caravans by player: guards' shares by ref, absent guards and sponsors paid and told at the join, the sponsored wagon and its goods on the book by owner, unsold crates to their owner's mailbox.
   - [ ] S3.5 (gameplay): `PlayerWorld` part 2: works, rivalry, loans, season keepsakes, homestead.
   - [ ] S3.5: goal and lore-shelf checks that read `homestead` or `works.mine`.
   - [ ] S3.5: the 'tusk' trophy (homestead.ts trophyEarned) reads s.places; read the owner's own places when homestead moves into PlayerWorld.
@@ -1015,7 +1015,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Economy health
 - [ ] Rare top-tier goods (Clearsight Philter, some motes) go untraded in some 30-day realms: add steadier demand.
 - [x] Seedable Sim/Game RNG (v0.12.1).
-- [x] R2.1 bench p95: fixed on main by v0.207.2 (docs/CODEX_HANDOFF.md P4); retested after S3.4 in vNEXT: tip p95 1.40-1.86 ms against base 1.55-2.24 ms, limit 3 ms.
+- [x] R2.1 bench p95: fixed on main by v0.207.2 (docs/CODEX_HANDOFF.md P4); retested after S3.4 in v0.208.2: tip p95 1.40-1.86 ms against base 1.55-2.24 ms, limit 3 ms.
 - [ ] Tools: `release.mjs land` after a hand rebase of an already pushed release branch pushes without a lease (PUSH FAILED) and keeps the old PR title; detect a stale remote release commit and replace it with a lease, then retitle.
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1). (v0.183.0: Economy 9 vendor glut for adventurers' dumps,
   vendor share of gold in ~55% -> ~33%; next: a big-purse gold sink tied to crafting or the works, rich demand for rift

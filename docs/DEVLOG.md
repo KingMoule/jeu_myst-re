@@ -3377,7 +3377,7 @@
 - Add production browser checks to quick and extended QA, plus state and sale replay tests.
   See docs/PLAYTEST_P6.md for observations, limits and follow-up assignments.
 
-## vNEXT — Server S3.4: the economy by player (gameplay-programmer plans and reviews, swarm built, QA gate)
+## v0.208.2 — Server S3.4: the economy by player (gameplay-programmer plans and reviews, swarm built, QA gate)
 - S3.4a, the market by player: resting orders have an owner and keep their creation time; a player who leaves keeps their orders, fills wait in `market.away` and a realm mailbox and are paid at the join; cancel only by the owner. QA fixed a pre-existing way to mint coin through the server op (a buy at 0.01 rested at 0.1; now refused), a material named `constructor`, a damaged `away`. tests/qa_s34.test.ts (25).
 - S3.4b, the Contract Board by player: standing, titles, commissions, the Moot's order, needs and gatherings per player; honours and thanks wait for an absent player. Kernel 82 lines; 7 swarm tickets in 2 waves; author's review 37 mutations, 7 gaps closed. tests/qa_s34b.test.ts (16).
 - S3.4c, caravans by player: each guard is paid on their own share; a guard who left gets pay, goods, find, counter and a line at the join; one sponsored wagon at a time for all, its sales and unsold crates go to its sponsor's mailbox; an absent sponsor is told at the join. The adventurers' wait is kept on the realm's record (`contracts.guestSponsorAt`). Kernel 111 lines; 5 swarm tickets in 2 waves; author's review 34 mutations, 2 gaps closed, exports `PAY_ROUND`, `guardGoods`, `spillCrates`. tests/qa_s34c.test.ts (15); QA fixed `countFor` in src/game/mail.ts (a damaged held counter swallowed later real counts).
