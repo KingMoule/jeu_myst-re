@@ -159,12 +159,14 @@ const PATIENT = { realmLimits: { pingEveryMs: 100, idleMs: 60_000 } };
 
 describe('S3.6b: four players, one of them trouble', () => {
   it('all four are in, each with a character of their own, and hear the realm', async () => {
-    const w = await serve(4);
+    const w = await serve(4, {}, PATIENT);
     const p = await party(w, 4);
     expect(p.map((x) => w.host.seated(x.id))).toEqual([true, true, true, true]);
     expect(p.map((x) => x.got.find((m) => m.t === 'welcome').d.pid)).toEqual(p.map((x) => x.id));
     await w.run(300);
-    for (const x of p) expect([x.frames() > 5, x.bye()]).toEqual([true, undefined]);
+    // (frames are waited for, not timed; PATIENT: on a loaded machine the joins alone outlast a silence of 300 ms)
+    expect(await spin(w, () => p.every((x) => x.frames() > 5), 15_000)).toBe(true);
+    for (const x of p) expect(x.bye()).toBeUndefined();
     for (const x of p) x.ws.close(1000);
     expect(await until(() => w.host.status().players === 0)).toBe(true);
   }, 40_000);
@@ -670,7 +672,7 @@ describe('S3.6b: a full realm', () => {
     expect(files.length).toBeGreaterThan(0);
     for (const f of files) writeFileSync(f, 'not a document');
 
-    const v = await serve(2, {}, {}, home);
+    const v = await serve(2, {}, PATIENT, home);
     const other = await page(v.app, b.key);
     const from = v.lines.length;
     for (let i = 0; i < 4; i++) {
@@ -682,7 +684,8 @@ describe('S3.6b: a full realm', () => {
     expect([told.length, told.filter((l) => l.startsWith('error: realm join')).length]).toEqual([3, 1]);
     expect(files.map((f) => readFileSync(f, 'utf8'))).toEqual(files.map(() => 'not a document'));
     await v.run(200);
-    expect([other.frames() > 3, other.bye()]).toEqual([true, undefined]);
+    expect(await spin(v, () => other.frames() > 3, 15_000)).toBe(true);
+    expect(other.bye()).toBeUndefined();
     other.ws.close(1000);
     await v.app.close();
   }, 40_000);

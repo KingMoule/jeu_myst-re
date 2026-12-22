@@ -3464,3 +3464,4 @@
 - Fixed: a hunting contest outlasted by an absence is said to be called off, once (`src/game/ties.ts`); the season's wording for herb finds (`src/game/seasons.ts`). tests/s35-save.test.ts maps the new words back before hashing, its pins are unchanged. No save bump, simhash unchanged.
 - Bounties were covered only lightly.
 - Two tests depended on the machine: tests/qa_launch.test.ts failed at some hours of the day, on main too (a contract past its time, a Need whose poster was short of coin: who is on follows the clock; checked at all 24 hours now), and two timing budgets under load (market parts, chunk pass) now measure the fastest run.
+- tests/server-s36b-ws.test.ts failed on a slow GitHub runner: with a silence limit of 300 ms the first of four players was cut while the others joined. Two tests that are not about silence use `PATIENT` and wait for frames.
