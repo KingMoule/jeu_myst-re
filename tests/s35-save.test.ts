@@ -8,6 +8,7 @@
 // deeds, the Chronicle, every line and toast) are always checked; LIVE (S35_LIVE=1 only: any later ticket that touches the
 // sim moves it) is the whole save, every line and the ledger after two hours away and three live minutes across a turn of the
 // season. A failure on this branch means solo changed: never re-pin to pass. S35_LOG=<file> writes the lines: diff two of them.
+import './before-ml3'; // the pins are older than ML3 slice 2
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';

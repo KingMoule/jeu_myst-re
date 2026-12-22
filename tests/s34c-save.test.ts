@@ -8,6 +8,7 @@
 // only: any later ticket that touches the sim moves it) is the whole save, every line and the ledger after two hours away
 // and three live minutes beside a wagon. A failure on this branch means solo changed: never re-pin to pass.
 // S34C_LOG=<file> writes the lines: diff two of them to find what moved.
+import './before-ml3'; // the pins are older than ML3 slice 2
 import { createHash } from 'crypto';
 import { readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';

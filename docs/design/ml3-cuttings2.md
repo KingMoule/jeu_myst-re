@@ -31,13 +31,13 @@ down to the shorter list. Nothing new is saved.
 
 ### Left (swarm tickets, wave 1, file-disjoint)
 - **T1** `tests/ml3_cuttings2.test.ts`: the five `it.todo` scenarios.
-- **T2** after the final rebase, record again the solo pins that moved with the sim: `s33-save`, `s34b-save`,
-  `s34c-save`, `s35-save`, `qa_s34c` (tests/*.test.ts). The exact-byte pins behind `S34B_LIVE`, `S34C_LIVE` and
-  `S35_LIVE` can only be recorded on the Windows machine: mark them stale, do not invent them.
+- **T2** (done another way, 2026-12-22): nothing was recorded again. `tests/before-ml3.ts`, imported first by the five
+  pinned files, takes the six goods and the four hooks out; all the old pins hold as recorded, which also proves that
+  nothing but this slice moved the sim. The next feature that moves the sim on purpose can do the same.
 - Wave 2, **T3** (`test-runner`): every other test file in batches. Only 60-odd of 369 were run against the kernel;
   expect a few seed-lucky stagings to move (as `qa-recent2` did).
 
-### Needs a decision
+### Decided (done: the row is in)
 - `src/ui/ui.ts` `marketCommodities()` lists goods from a fixed table without these six, so the post does not show them
   unless the player already holds one (bag menu -> sell). One row is needed:
   `['The Undercroft', ['seed_undercap', 'seed_gloomroot', 'crop_undercap', 'crop_gloomroot', 'pot_undercap', 'food_lanternstew']],`

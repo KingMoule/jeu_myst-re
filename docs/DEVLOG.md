@@ -3474,3 +3474,8 @@
 - Plan "Build plan S3.5b" in docs/design/server-s3.md; review 42 single-rule mutations, all killed; QA: PASS (tests/qa_s35b.test.ts).
 - No save bump; both simhashes unchanged. An older build drops crofts (docs/SERVER.md).
 - A server that stops lets nobody in who was half way through the door (an hour's soak with 17 players found a stop that never ended).
+
+## vNEXT — ML3 slice 2: adventurers and the Undercroft goods (gameplay-programmer; owner priorities 4 and 5, linked loops)
+- The cuttings go round without the player now, and the player can join at any step: deep delvers find them, growers buy and raise them, alchemists and cooks buy the crop, delvers pack the tonic and the stew and use them up below (docs/design/ml3-cuttings2.md; `src/game/cuttings.ts`, four hooks in `sim.ts`, three in `dungeon.ts`). The six goods are at the end of `MATERIALS` / `RECIPES` and have a row on the trading post.
+- Bids on them are held to 1.4x worth. No save bump: price and belief rows are read by the save's own list of goods.
+- The sim moves on purpose: simhash 655f9b4e, core 24fb5128. The solo save pins were not recorded again: `tests/before-ml3.ts` takes the slice out for the five pinned files and every old pin holds.
