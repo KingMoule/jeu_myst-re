@@ -5,7 +5,7 @@ import { RECIPES } from '../data/recipes';
 import { levelForXp } from '../data/skills';
 import type { Game, Monster, Ref } from './game';
 import { itemPower, itemValue, makeItem, tierForIlvl } from './loot';
-import { isPlayerRef, refOf } from './actor';
+import { KEEPER_REF, isPlayerRef, refOf } from './actor';
 import type { Sim } from './sim';
 import type { AgentGoal, AgentState } from './state';
 
@@ -82,7 +82,7 @@ const bookable = (ref: string) => ref.length > 0 && !(ref.charCodeAt(0) >= 48 &&
 
 /** Shift an adventurer's opinion of someone, keeping the memory bounded (weakest bonds are forgotten first). */
 export function adjustBond(a: AgentState, ref: Ref, d: number) {
-  if (ref === a.id || !Number.isFinite(d) || d === 0) return;
+  if (ref === a.id || ref === KEEPER_REF || !Number.isFinite(d) || d === 0) return; // (S3.6: nobody has an opinion of the keeper)
   const b = (a.bonds ??= {});
   const e = bondBooks.get(b);
   if (e && bookable(ref)) {

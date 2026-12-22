@@ -4,9 +4,15 @@
 // put back together here, for the acting player (call inside `withActor`), and their ref becomes `player`. Another
 // player's standing, mail, commissions and rights never leave the server: only what every player may see of the board.
 // Read only: nothing is made or repaired in the Game's state.
-import { SOLO_REF } from '../src/game/actor';
+import { SOLO_REF, type PlayerWorld } from '../src/game/actor';
 import { SPONSOR_REF, sponsorOwner } from '../src/game/caravans';
-import type { Ref } from '../src/game/game';
+import { isFor, newContracts, type ContractsState } from '../src/game/contracts';
+import type { Game, Ref } from '../src/game/game';
+import { newMailbox } from '../src/game/mail';
+import { seasonIndex, type SeasonSave } from '../src/game/seasons';
+import { socialView } from '../src/game/socialview';
+import type { WorksSave } from '../src/game/works';
+import { OWN_CONTRACTS } from './realmdocs';
 
 /** `v` with the viewer's ref read as `player` wherever it stands alone (a key or a whole string), as their client knows them. */
 export function asPlayer<T>(v: T, me: Ref): T {
@@ -16,4 +22,92 @@ export function asPlayer<T>(v: T, me: Ref): T {
   if (!j.includes(ref) && !j.includes(cargo)) return v;
   return JSON.parse(j.replaceAll(ref, JSON.stringify(SOLO_REF)).replaceAll(cargo, JSON.stringify(SPONSOR_REF))) as T;
 }
-// (the rest, `sitesFor` and `mirrorFor`: ticket S3.6a-W1.2)
+
+/** `o` without `keys` (a shallow copy). */
+function without<T extends object, K extends keyof T>(o: T, ...keys: K[]): Omit<T, K> {
+  const out = { ...o };
+  for (const k of keys) delete out[k];
+  return out;
+}
+
+/** The sites (`RealmHost.siteState`): the realm's camps and laid blocks, their own ruins, places and blocks. */
+export function sitesFor(g: Game): Record<string, unknown> {
+  const s = g.s;
+  const own = g.actor.mine;
+  const stones = s.places?.stones ?? 0;
+  return {
+    camps: s.camps ?? null,
+    ruins: own.ruins ?? null,
+    places: own.places || stones ? { ...(own.places ?? { found: [], seen: [], d: {} }), stones } : null,
+    works: s.works ? worksFor(s.works, own, g.actor.ref) : null,
+  };
+}
+
+/** The works as they see them: the plaque's other rows (names only), their own blocks as `mine`. */
+function worksFor(w: WorksSave, own: PlayerWorld, me: Ref) {
+  const marks: Record<string, [string, number][]> = {};
+  for (const [id, rows] of Object.entries(w.marks)) {
+    const others = rows.filter((r) => r[2] !== me).map(([name, n]): [string, number] => [name, n]);
+    if (others.length) marks[id] = others;
+  }
+  return { ...w, marks, mine: own.works?.mine ?? {} };
+}
+
+/** The board and their own record in one, as the solo game keeps them. */
+function contractsFor(c: ContractsState, own: PlayerWorld, me: Ref) {
+  const mine = own.contracts ?? newContracts();
+  const out: ContractsState = { ...without(c, 'guestSponsorAt') };
+  for (const k of OWN_CONTRACTS) {
+    if (k === 'grand') continue;
+    if (mine[k] !== undefined) (out as unknown as Record<string, unknown>)[k] = mine[k];
+    else delete out[k];
+  }
+  // the Moot's order: the realm's lines with their own deliveries (contracts.ts `grandOf`, without making their record)
+  if (c.grand) out.grand = mine.grand?.week === c.grand.week ? mine.grand : { ...c.grand, lines: c.grand.lines.map((l) => ({ ...l, got: 0 })), done: false };
+  out.open = c.open.filter((o) => isFor(o, me)).map((o) => without(o, 'to'));
+  if (c.needs) {
+    out.needs = {
+      ...c.needs,
+      open: c.needs.open.filter((n) => !n.q || n.to === me).map((n) => without(n, 'to')),
+      log: c.needs.log.map((l) => (l.you === undefined ? l : l.you === me ? { ...l, you: true } : without(l, 'you'))),
+    };
+  }
+  if (c.gathering) {
+    const given = c.gathering.repBy?.[me];
+    out.gathering = { ...without(c.gathering, 'repBy', 'repGiven'), ...(given === undefined ? {} : { repGiven: given }) };
+    if (c.gathering.sponsor === me) delete out.gathering.sponsorName; // (the solo game names the player itself)
+  }
+  if (c.gatherLog) out.gatherLog = c.gatherLog.map((l) => (l.who ? { ...without(l, 'who'), ...(l.who.includes(me) ? { you: true } : {}) } : l));
+  return out;
+}
+
+/** The season with their own keepsakes and flourishes, and how often they have warmed the town. */
+function seasonFor(v: SeasonSave, own: PlayerWorld, me: Ref): SeasonSave {
+  const out: SeasonSave = { ...v, ...(own.season ?? {}) };
+  if (v.fest) {
+    const warm = v.fest.warmBy?.[me];
+    const names = Object.entries(v.fest.names ?? {}).filter(([ref]) => ref !== me);
+    out.fest = { ...without(v.fest, 'warmBy', 'names'), ...(warm === undefined ? {} : { warm }), ...(names.length ? { names: Object.fromEntries(names) } : {}) };
+  }
+  return out;
+}
+
+/** The mirrored GameState (`RealmHost.mirrorState`), key by key as the client's Game keeps it. */
+export function mirrorFor(g: Game): Record<string, unknown> {
+  const s = g.s;
+  const own = g.actor.mine;
+  const me = g.actor.ref;
+  const v: Record<string, unknown> = {
+    season: s.season || own.season ? seasonFor(s.season ?? { idx: seasonIndex(s.time), turns: 0 }, own, me) : null,
+    worldBoss: s.worldBoss ?? null,
+    // (never `away`: what waits for others)
+    market: { ...without(s.market, 'away'), mailbox: own.mailbox ?? newMailbox() },
+    contracts: contractsFor(s.contracts, own, me),
+    rift: s.rift,
+    realm2: own.realm2 ?? null,
+    guilds: s.guilds ?? null,
+    social: socialView(g),
+  };
+  for (const k of Object.keys(v)) v[k] = asPlayer(v[k], me);
+  return v;
+}

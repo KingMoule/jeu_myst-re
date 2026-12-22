@@ -6,7 +6,7 @@ import { addMat, canAddMat, countMat, removeMat } from './inventory';
 import { ensureChronicle, type ChronicleIssue } from './chronicle';
 import { adjustBond } from './bonds';
 import type { Game, Monster, Ref } from './game';
-import { SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
+import { KEEPER_REF, SOLO_REF, actorOf, charOf, everyBelow, isPlayerRef, mine, refOf, type PlayerWorld } from './actor';
 import type { AgentState, GameState } from './state';
 
 /**
@@ -411,6 +411,7 @@ export function festivalGoods(def: SeasonDef): string[] {
 export const offerValue = (mat: string) => Math.max(1, Math.round(MAT[mat].baseValue));
 
 function addOffer(f: FestivalSave, who: string, pts: number) {
+  if (who === KEEPER_REF) return; // (S3.6: the keeper gives nothing)
   f.pts += pts;
   f.by[who] = (f.by[who] ?? 0) + pts;
 }

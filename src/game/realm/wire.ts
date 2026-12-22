@@ -24,7 +24,8 @@
 // the game's own events (toast, sfx, levelup, inv...) and the station opened. `w`: the realm's site state by key (plan
 // state, camps held, ruins, places, works); `n`: nodes' charges [x, y, charges, ...] as they change.
 // DOM-free (src/game).
-import type { Floater, Fx, Game, Monster, Projectile } from '../game';
+import type { Floater, Fx, Game, Monster, Projectile, Ref } from '../game';
+import { canTake } from '../shares';
 import { MONSTER, type MonsterDef } from '../../data/monsters';
 
 export const PROTO = 1;
@@ -174,7 +175,8 @@ export interface LookWire {
   w?: string;
 }
 
-const flagsOf = (m: Monster) => (m.target === 'player' ? F_TARGET_ME : m.target ? F_TARGET_OTHER : 0) | (m.boss ? F_BOSS : 0);
+/** `me`: the ref of the player whose view it is (S3.6). */
+const flagsOf = (m: Monster, me: Ref) => (m.target === me ? F_TARGET_ME : m.target ? F_TARGET_OTHER : 0) | (m.boss ? F_BOSS : 0);
 
 interface MonSent {
   x: number;
@@ -453,7 +455,7 @@ export class ViewEncoder {
       const x = Math.round(m.x * Q);
       const y = Math.round(m.y * Q);
       const hp = Math.round(m.hp);
-      const flags = flagsOf(m);
+      const flags = flagsOf(m, this.g.actor.ref);
       const ex = monsterExtra(m);
       const extra = ex ? tight(ex) : '';
       if (!known) {
@@ -499,6 +501,7 @@ export class ViewEncoder {
     const live = new Set<number>();
     for (const l of this.g.loot) {
       if (!l.entry && l.gold <= 0) continue;
+      if (!canTake(l, this.g.actor.ref)) continue; // (S3.6: another player's own loot is never sent)
       const known = this.lootSent.get(l.id);
       if (known === undefined && !this.near(l.x, l.y, this.radius)) continue;
       live.add(l.id);
