@@ -127,6 +127,11 @@ export interface GameWorld extends WorldLike {
    * has been met, until then its hub's middle. Null: no open hub has one.
    */
   stationNear?(id: string, x: number, y: number): { id: string; name: string; x: number; y: number } | null;
+  /**
+   * A chunked realm only: `zoneAt` by the plan, -1 in a land still closed. For looks all over the map (the 'zone' marker's
+   * search): `zoneAt` makes the tile's chunk, seconds of work over the whole realm.
+   */
+  farZoneAt?(x: number, y: number): number;
 }
 
 /** A realm prop's state, as a hover badge and a click show it. */

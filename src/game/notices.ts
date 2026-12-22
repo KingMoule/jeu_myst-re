@@ -377,7 +377,7 @@ export function riddleWalkAct(g: Game, a: AgentState) {
 export function noticesCatchUp(g: Game, seconds: number) {
   if (seconds < 3 * 3600) return;
   const w = weekRiddle(g, weekIndex(g.now));
-  if (!w || firstSolver(g.s, w.week)) return;
+  if (!w || !riddleOpen(g, w) || firstSolver(g.s, w.week)) return;
   let pick: AgentState | null = null;
   let best = -1;
   for (const a of g.s.agents) {

@@ -342,6 +342,13 @@ export class RealmGameWorld implements GameWorld {
     return best;
   }
 
+  /** By the plan alone: no chunk is made or woken. */
+  farZoneAt(x: number, y: number): number {
+    const plan = this.big.plan;
+    const r = plan.regionAt(x, y);
+    return r < 0 ? 0 : plan.isWoven(r) ? plan.regions()[r].family : -1;
+  }
+
   /** A site by id: its anchor's chunk (a site stands in its anchor's chunk). */
   private siteById(id: string): RealmSite | null {
     const a = realmAnchor(this.big.plan, id);

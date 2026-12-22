@@ -8,7 +8,7 @@ import { Game } from '../src/game/game';
 import { GOAL_TARGETS, findTarget } from '../src/game/goalmarker';
 import { GOAL_ORDER } from '../src/game/goals';
 import { addMat, countMat } from '../src/game/inventory';
-import { WEEK_ID, WEEK_LEN, noticePosted, postedNotices, weekRiddle } from '../src/game/notices';
+import { WEEK_ID, WEEK_LEN, firstSolver, noticePosted, noticesCatchUp, postedNotices, weekRiddle } from '../src/game/notices';
 import { ensurePlaces } from '../src/game/places';
 import { STAND_IN, accept, handOverBlock, handOverTo, questStatus, sanitizeQuests, stepZones } from '../src/game/quests';
 import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState, type RealmGameWorld } from '../src/game/realm/harness';
@@ -146,6 +146,29 @@ describe('what points at far things', () => {
     expect(mark(g, { station: 'hearth' })!.dist).toBeLessThan(plan.hub('sallowmere')!.safe * 2);
   }, 20_000);
 
+  it("a 'zone' arrow is found from the plan: no chunk made (the page stood still for seconds), never into a closed land", () => {
+    for (const hub of ['brindlehollow', 'lampwrights_landing']) {
+      const g = atHub(hub);
+      const w = world(g);
+      const p = w.big.plan;
+      const rec = w.big.store.rec;
+      let made = 0;
+      w.big.store.rec = function (this: unknown, id: number) {
+        made++;
+        return rec.call(w.big.store, id);
+      } as typeof rec;
+      const to = [1, 2, 3].map((z) => findTarget({ zone: [z] }, { px: g.p.x, py: g.p.y, nodes: [], stations: [], monsters: [], zoneAt: (x, y) => w.farZoneAt(x, y), mapW: w.mapW, mapH: w.mapH }));
+      w.big.store.rec = rec;
+      expect(made, hub).toBe(0);
+      const here = w.zoneAt(g.p.x, g.p.y);
+      to.forEach((t, i) => {
+        if (i + 1 === here) return expect(t, `${hub} ${i + 1}`).toBeNull();
+        expect(w.zoneAt(t!.x, t!.y), `${hub} ${i + 1}`).toBe(i + 1);
+        expect(p.isWoven(p.regionAt(t!.x, t!.y)), `${hub} ${i + 1}`).toBe(true);
+      });
+    }
+  }, 20_000);
+
   it("a 'zone' step names the land of its own place from anywhere", () => {
     for (const make of [() => atHub('brindlehollow'), () => atHub('scorchwell')]) {
       const g = make();
@@ -201,4 +224,21 @@ describe("the week's riddle", () => {
     }
     expect(Math.min(shut, open)).toBeGreaterThan(0);
   }, 20_000);
+
+  // (startFolk peoples a new realm with a catch-up: an unposted riddle had a first solver there)
+  it('no adventurer solves one that is not posted while nobody looks', () => {
+    const g = atHub('scorchwell');
+    g.sim.people();
+    const solver = (place: (p: string) => boolean) => {
+      const w = Array.from({ length: 40 }, (_, i) => i).find((i) => place(weekRiddle(g, i)!.site.place))!;
+      const r = weekRiddle(g, w)!;
+      g.s.time = WEEK_LEN * w + 100;
+      g.s.questRealm = { first: {} };
+      for (const a of g.s.agents) (a.bag[r.item] = 1), (a.xp.combat = xpForLevel(r.site.band[0]));
+      noticesCatchUp(g, 86400);
+      return firstSolver(g.s, w);
+    };
+    expect(solver((p) => p === 'ww_harp')).toBeNull();
+    expect(solver((p) => p !== 'ww_harp')).not.toBeNull();
+  }, 60_000);
 });
