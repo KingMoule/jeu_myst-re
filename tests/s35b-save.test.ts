@@ -63,7 +63,7 @@ function play(log: string[]): Game {
   };
   g.p.gold = 100;
   if (!g.p.goalsDone.includes('c10')) g.p.goalsDone.push('c10');
-  for (const k of ['cultivation', 'cooking', 'woodworking', 'smithing', 'talismanry'] as const) g.p.xp[k] = 4e5;
+  for (const k of ['cultivation', 'cooking', 'woodworking', 'smithing', 'talismanry']) (g.p.xp as Record<string, number>)[k] = 4e5;
   g.p.x = c.gx + 30;
   note('far', [H.claimCroft(g), H.build(g, 'cottage'), H.homefire(g), H.storeAll(g), L.setOnShelf(g, CURIO_IDS[0])]);
   home();

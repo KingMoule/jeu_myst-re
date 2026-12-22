@@ -17,6 +17,7 @@
 import type { RNG } from '../../core/rng';
 import { MAT } from '../../data/items';
 import { PLACE, REALM_PLACE_PREFIX } from '../../data/places';
+import { CROFT_NAME } from '../../data/homestead';
 import { REALM2_BEACONS, REALM2_REGIONS, REALM2_WORKS } from '../../data/realm2';
 import { pageGoals } from '../goalmarker';
 import { registerGameWorld, type RealmConfig } from '../realm';
@@ -29,6 +30,7 @@ import { CHUNK, DECOR_KINDS } from './chunk';
 import { realm2Anchors, tierOfBand, type RealmSite } from './content';
 import { geoMix } from './geo';
 import { CN } from './chunkstore';
+import { CROFT_HUB, realmCroft } from './croftsite';
 import { Guide } from './guide';
 import { RealmPlan, realm2Plan } from './plan';
 
@@ -96,6 +98,7 @@ export class RealmGameWorld implements GameWorld {
   readonly hidden: HiddenSite[] = [];
   readonly outpost: OutpostSite | null = null;
   readonly outposts: OutpostSite[] = [];
+  /** S3.5b: the plot of ground everyone's croft stands on (null while crofts are closed on the realm; no lane to it yet). */
   readonly croft: CroftSite | null = null;
   readonly croftLane: number[] = [];
   readonly outpostRoads: number[] = [];
@@ -163,6 +166,12 @@ export class RealmGameWorld implements GameWorld {
         }
     this.startAt = { x: at[0] + 0.5, y: at[1] + 0.5, where: hub.name };
     this.guide = new Guide(big, start);
+    const c = start === CROFT_HUB ? realmCroft(big.plan) : null;
+    if (c) {
+      this.croft = c;
+      this.stations.push({ id: 'homestead', name: CROFT_NAME, bx: c.bx, by: c.by, w: c.w, h: c.h, x: c.gx, y: c.by + 4 });
+      this.homeStations++;
+    }
   }
 
   // ------------------------------------------------------------------ WorldLike (the big world's)
@@ -224,8 +233,9 @@ export class RealmGameWorld implements GameWorld {
   inOutpost(): boolean {
     return false;
   }
-  inCroft(): boolean {
-    return false;
+  inCroft(x: number, y: number): boolean {
+    const c = this.croft;
+    return !!c && x >= c.bx && x < c.bx + c.w && y >= c.by && y < c.by + c.h;
   }
   outpostAt(): OutpostSite | null {
     return null;

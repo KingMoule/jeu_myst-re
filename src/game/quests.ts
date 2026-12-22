@@ -920,7 +920,7 @@ export function claim(g: Game, id: string): boolean {
   if (q.pin === id) q.pin = undefined;
   const ks = r.keepsake ? KEEPSAKE[r.keepsake] : undefined;
   // a keepsake hangs at once if the wall has a free hook (+1% xp)
-  if (ks && g.s.homestead?.lv.trophywall) g.recalc();
+  if (ks && mine(g).homestead?.lv.trophywall) g.recalc();
   const bits = [
     r.gold ? `${r.gold}g` : '',
     ...(r.xp ?? []).map((x) => `${x.n} ${SKILL_BY_ID[x.skill].name} xp`),

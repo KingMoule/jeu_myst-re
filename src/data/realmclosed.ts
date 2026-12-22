@@ -4,3 +4,10 @@ export const CLOSED_TALK = /\brifts?\b|caravan|\bmoot\b|\bdelv|\bstairs?\b|festi
 export const CLOSED_PARTY = 'The adventurers of this realm keep to their own errands for now.';
 export const CLOSED_PROFILE = 'You know them only by sight so far.';
 export const CLOSED_ECON = 'The realm\'s bookkeepers have not opened their ledgers yet.';
+
+/**
+ * S3.5b: what opens on the shared realm by one switch. `croft`: the plot of ground is on the map, so every croft op works there
+ * (docs/design/server-s3.md "Build plan S3.5b"). Closed until the last wave: no plot, every croft op answers `range`, the map is as
+ * it was. Read as a map is made (server and page alike, from the same build); only a test may flip it, before it makes a world.
+ */
+export const REALM_OPEN = { croft: false };

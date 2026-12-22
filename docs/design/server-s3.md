@@ -2750,3 +2750,132 @@ A cleared camp pays every player who did their share. The flag is still off; the
 - **Floating words are private by default**: `Game.float` marks them as the acting player's (`Floater.of`) and the encoder sends them to nobody else. `floatSeen` is for what happens to a body in sight (damage, healing, evaded, what a monster is
   about to do), never for a gain. New code that names coin, goods, gear or xp uses `float`. Toasts and sounds already went to the acting player alone; effects (`addFx`) carry a kind and a size, never a gain.
 - **A message nested deeper than 16 (`MAX_DEPTH`) is `bad`** before it is parsed, without a line in the log; a `pong` gives back a number or 0, never the client's own text.
+
+## Build plan S3.5b: a croft each (gameplay, 2026-12-22)
+The kernel (§1 to §4) is built on `feat/s35b` and closed by one switch; the waves of §6 are for the swarm. Outline: "Build plan S3.5" §7.
+
+**§1 Where a croft stands: one plot, everyone's own croft on it**
+- **Chosen**: one fenced plot (9 x 7, the solo croft's) in the capital's safe yard, outside its south wall, 9 tiles east and 36 south of the hub's middle (`src/game/realm/croftsite.ts`). Each player sees and works *their own* croft there.
+- **Why it is the simplest that is safe**: no op names a croft. Every read and write goes through `mine(g)`, the acting player's own world, so there is no id a wrong or hostile client could change to reach another's. The four structure slots
+  and the fence always block their tiles, built or not (the solo rule), so the ground is the same for all sixteen: walking, prediction and the adventurers' paths need nothing.
+- **Refused**: *sixteen plots* (a public address per croft means a check in every op; sixteen times the ground, solids and light; plots of the absent; and what of the 17th character?). *An instance* (a second world per player: S3.12's work, for the
+  Stair; the croft would lose the town, its passers-by and its visitors).
+- **The cost**: two players in the yard at once see each other among different buildings. Accepted: the ground agrees. To see another's croft one looks at it on purpose (§3).
+- **The map** (`stampCroft`, last step of a chunk, no stream): trees on the plot go; a gathering node on it moves to the nearest open ground *under its own id*; nothing else of the chunk moves, and only chunk (8, 16) changes. No `genVersion` bump
+  (a realm document of another one is refused): a player saved on a tile that is now fence is put back on open ground by the join, as after any map change (W2.3 proves it).
+- **The switch**: `REALM_OPEN.croft` (`src/data/realmclosed.ts`), `false` until W3. Closed: no plot, no station, chunk bytes as before, every croft op `range`, no new key on the wire. Read when a chunk or a world is made. Tests flip it before they
+  make a realm, and put it back.
+
+**§2 What moved, and where** (kernel, built)
+| What | Where |
+|---|---|
+| `homestead`, whole | `PlayerWorldKey`; solo: `g.s.homestead` as ever |
+| Functions of a GameState | take the owner's world too, `w: PlayerWorld = s`: `trophyEarned`, `pieceEarned`, `mountedTrophies`, `applyHomestead`, `loreTuning`, `cropTuning`, `warrenTuning`. Only a world: `homeLevel`, `wallSlots`, `shelfSlots`, `shelfOf`, `setComplete`, `completeSets` |
+| Dice, chat pace, visitors on their way, whose croft each is off to | one a Game (`HomeRealm`) |
+| Next look at the stall and at the decorations, tonight's guest, reports for the return | one a player (`homeRuntime(g)`: the acting player's), by `Actor` |
+| `homesteadSimTick`, `homesteadCoarse` | once per owner in the game, who acts (`eachCroft`) |
+| A visit, a guest's stop at the stall, a grower's round | one host, picked as they set out: who they are fondest of (`pickHost`; a tie: who joined first). Host gone: the walk ends |
+| `croftOwner(g)` (quests, `needs.croft`) | the acting player once they have a croft (solo: always) |
+
+- **One ruling of Q11c changed**: a player *without* a croft who acts can no longer sell from another's stall (`stallSale` answers 0); the crofts' tick still credits the owner. The title in `tests/croftacts.test.ts` says so.
+- On the realm's map (`g.chunked`) the sim runs the crofts as its last part (`'crofts'`): the stall and the admirers. Nobody walks out to visit yet, so no guest, gift or visit is counted there. A stall is heard of `STALL_REACH_REALM` = 48 tiles from
+  the gate, not 14 (measured, 320 adventurers over 10 min: nobody within 24, 2 to 5 within 32, 5 to 18 within 48).
+- **The time without them**: the document says when it was written (`HomesteadSave.left`, realm time, put on the copy by `RealmHost.playerDoc`; never on the live croft, the wire or a solo save). `crofterJoins` (from `Game.addActor`) counts from there
+  once, a day at most, as a solo catch-up does; gold comes out of the adventurers' purses. A clock behind `left` counts nothing. Rack, hive, coop and beds run on the wall clock.
+
+**§3 Ops, wire, page** (kernel, built)
+- The `home*` ops, `swapWall`, `setOnShelf`, `takeFromShelf`: as they were, on the acting player's croft. `near` is now `atOwnCroft`: at the plot and not looking at another's (else `range`).
+- **New op** `homeLook [name?]` (at the plot): look at the croft of a player *in the game*, by name; no name: one's own again. A step away, or their leaving, ends it.
+- **Wire** (`mirrorFor`): `gs.homestead`: one's own, whole, absent until the claim. `gs.crofts`: only when the realm has the plot; `null` away from it, else `CroftVisits { owners: string[]; face: CroftFace | null }`.
+- **`CroftFace { owner, home: HomesteadSave }`**: levels, upgrades, beds, decorations, stall (goods, price), shelf, what hangs (`wall`), whether a hive and a coop stand. Never the storehouse, the rack, what is ready, the goods in hive or coop, who came, or what was sold.
+- **Page**: `mirror()` puts both in place and emits `homestead` when either changed. `mine(g)` is `g.s` there, so every panel already reads one's own croft. For the waves, from `src/game/croftvisit.ts`: `shownCroft(g): { owner: string | null; home: HomesteadSave | undefined }` (what stands on the plot to be seen; `owner` null: one's own), `croftOwners(g): readonly string[]`.
+
+**§4 Save and migration**
+- No version bump: `PLAYER_DOC_VERSION` 2, `REALM_DOC_VERSION` 2, `SAVE_VERSION` as it is. A document without `homestead` is a player who has claimed nothing. `throughSave` repairs the key with the solo `ensureHomestead`; one that is no object is left out and named in `lost`
+  (the host keeps the document aside). The realm's own document never holds the key.
+- Going back to v0.211.0 after W3 would drop crofts at the next save of each player (that build does not know the key). So: no way back past W3 without the backup taken before it.
+
+**§5 What stays closed at first** (after W3, on the realm)
+Visits on foot, overnight guests, gifts and growers' rounds (no lane on the realm's map, `croftLane` is empty); barter at the stall; the croft camp; buying from another player's stall; the crofts of players who are not in the game; and
+`q_laid_table` unless W3.1's check passes.
+
+**§6 The waves** (file-disjoint inside a wave; one vitest at a time, `HM_TEST_WORKERS=2`; nobody flips the switch in `src/` before W3)
+
+```
+Swarm ticket S3.5b-W1.1 · builder · the croft drawn is the one shown
+Plan: "Build plan S3.5b" §3
+Files: src/render/homestead.ts (croftDrawables only), tests/s35b-draw.test.ts (new)
+Do: in croftDrawables replace `const h = g.s.homestead;` by `const shown = shownCroft(g); const h = shown.home;` (import from '../game/croftvisit').
+  `mounts`: `shown.owner ? (h.wall ?? []) : mountedTrophies(g.s).map((t) => t.id)`. `guest`: only when `!shown.owner`. The rest of the
+  function already reads `h` (decorSpots(h), readyCount(h), h.garden): leave it. No name tag on the ground: whose croft it is stands in the window's title (W1.2).
+Tests (tellCroftVisits stages a face on a solo Game): "own croft: the same number of drawables as before"; "a face of a bare croft over one's own built one: pegs, no
+  structure"; "back to null: one's own again"; "a face draws no guest".
+Run: npm run typecheck; HM_TEST_WORKERS=2 npx vitest run tests/s35b-draw.test.ts tests/homestead.test.ts tests/homestead5.test.ts
+Done when: green, and `g.s.homestead` is gone from the file.
+```
+```
+Swarm ticket S3.5b-W1.2 · builder · the croft's window: whose croft, and a visitor's view
+Plan: §3
+Files: src/ui/homestead.ts, src/ui/style.css (new rules `.croft-who`, `.croft-visit` only, beside the croft panel's), tests/s35b-panel.test.ts (new)
+Do: (a) at the head of homesteadHtml, when croftOwners(g).length or shownCroft(g).owner: a row `<div class="croft-who">` with one button per croft: "Your croft" (data-croft="")
+  and each owner's name (escaped, data-croft="<name>"), the one shown marked `on`. bindHomestead: a click calls act(g, 'homeLook', name) or act(g, 'homeLook') for one's own.
+  (b) when shownCroft(g).owner: under the row only a new `visitHtml(g, face)`: each structure's name and level (or "Not built"), the upgrades, the beds (crop name, or "Empty"), the stall
+  (goods, count, price each), how many pieces hang and how many curios are on the shelf. No button but the row's. (c) homesteadTitle while visiting: `${owner}'s croft`.
+  English copy exactly as given here. Solo and with nobody else there: the HTML is byte for byte today's.
+Tests: "solo: the window's HTML is unchanged" (sha1 taken before the edit); "two owners: three buttons, the shown one on"; "visiting: no data-act or input besides the row";
+  "a name with < is escaped"; "a click sends homeLook with the name, 'Your croft' without".
+Run: npm run typecheck; HM_TEST_WORKERS=2 npx vitest run tests/s35b-panel.test.ts tests/s24-homestead-ops.test.ts tests/homestead.test.ts
+Done when: green; phone width: the row wraps (a shot at 390 px, by shot-checker, with a staged face).
+```
+```
+Swarm ticket S3.5b-W2.1 · builder · the page against a real host
+Needs: W1. Plan: §3
+Files: tests/server-s35b-page.test.ts (new; pattern: tests/server-s36-view.test.ts and the page kit it uses)
+Do: tests only, REALM_OPEN.croft set true before the host opens and false in afterEach. A source fault: report it, do not edit src.
+Tests: "a claim by op reaches the page's g.s.homestead, and the page emits 'homestead' once"; "homeLook: shownCroft gives the other's face; one's own g.s.homestead untouched";
+  "the other builds while looked at: the face follows"; "a step away: shownCroft is one's own"; "the page's walkable() equals the host's on the plot and 2 tiles round it".
+Run: HM_TEST_WORKERS=2 npx vitest run tests/server-s35b-page.test.ts tests/server-s35b-homes.test.ts
+```
+```
+Swarm ticket S3.5b-W2.2 · builder · the stall on a peopled realm
+Plan: §2
+Files: tests/server-s35b-stall.test.ts (new; pattern: tests/server-r2live.test.ts, `open(dir, { folk: 40 })`)
+Do: tests only, the switch as in W2.1. Beliefs and purses may be set on the adventurers; their places too (within 48 tiles of the gate).
+Tests: "a stocked stall sells to an adventurer in reach, none beyond it"; "two owners: each is paid for their own goods, coin drift 0 over 20 min"; "leave 6 h of realm time, come back:
+  sold once, told once, the purses paid it"; "a restart between leave and join: the same"; "o.errors stays []; status().folk.errors stays 0". Each test its own limit (60 s).
+```
+```
+Swarm ticket S3.5b-W2.3 · builder · a document of v0.211.0, and one saved on the fence
+Plan: §1, §4
+Files: tests/server-s35b-old.test.ts (new)
+Do: tests only. Build the v0.211.0 documents with tests/s36-kit.ts (layOut(v1), open, join both, close, switch closed): that is v0.211.0's shape. Then reopen with the switch true.
+Tests: "every key of both player documents and of the realm's is as it was, but for seq, times and play time"; "`wealth` equal"; "a player saved on a tile now fence or slot is on walkable
+  ground after the join"; "closed again after a claim (a build without the switch): the croft stays in the document whole, ops answer range". A failing title: report it.
+```
+```
+Swarm ticket S3.5b-W3.1 · builder · open it (last; alone; after the QA of W1 and W2)
+Files: src/data/realmclosed.ts, src/game/goals.ts (REALM_CLOSED_GOALS, REALM_HINTS and their comment), src/data/quests.ts (REALM_CLOSED_QUESTS), tests/server-s35b-homes.test.ts,
+  tests/l2-folk.test.ts, tests/realm2chunk.test.ts, tests/s35b-open.test.ts (new)
+Do: REALM_OPEN.croft = true. Out of REALM_CLOSED_GOALS: claim, raise, kitchen, skep, coop. REALM_HINTS.claim: 'Thistledown Croft, an overgrown plot outside the south wall, has no owner yet. Walk out to
+  it and buy the claim (<CLAIM_COST> gold).' CLOSED_TALK: `\bcroft` stays (no adventurer walks there yet). REALM_CLOSED_QUESTS: q_laid_table leaves only if the test below plays it to its end by ops; else it stays, say why.
+  The "closed, as shipped" test sets the switch false itself. realm2chunk goldens: none may move (chunk 8,16 is not in the list); one that does: STOP.
+Tests: "each of the five goals is met by ops alone on a host"; "q_laid_table by ops on a host, start to claim"; "a new player's goal line goes on past the claim if they skip it".
+Run: npm run typecheck; the files above; both simhash commands (unchanged); npm run build; npm run server:build
+```
+
+**§7 QA attacks** (after W2; on a host with 2 and 16 players)
+| Attack | Must hold |
+|---|---|
+| Every croft op with another's names, indices and goods, visiting or not | the other croft byte for byte the same |
+| 16 claims in one tick; 16 stalls for 30 min | drift 0; each paid for their own goods; no tick over budget |
+| Look at A while A builds, sells out, leaves, comes back | the face follows or ends; nothing private in any frame (search the raw frames for the storehouse's goods) |
+| Leave and join 50 times in a minute with a full stall | no more sold than one absence of the same length |
+| Clock set back, realm document older than the player's | nothing counted, nothing lost |
+
+**§8 Risks**
+- Realm time stands still while the server is off: an absence spent with the server down counts nothing at the stall. Kept: the same rule as every other realm timer.
+- The join runs up to 96 stall looks at once for a day away; each is a draw and a price check (cheap).
+- `croftVisitsFor` builds a face at each mirror of a visitor only.
+
+**§9 Roadmap lines for the scribe**
+- `[ ] S3.5b waves W1 to W3 ("Build plan S3.5b" §6).` · `[ ] Crofts on the realm, later: a lane from the south gate, so adventurers visit, stay the night and barter at the stall; buying at another player's stall; the crofts of absent players.`

@@ -28,6 +28,7 @@ import { L_OUT, L_PLAYER } from '../game/realm/talk';
 import { ruinAt } from '../game/ruins';
 import { placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
+import { tellCroftVisits, type CroftVisits } from '../game/croftvisit';
 import { skyLift } from '../game/behaviors';
 
 /** Other entities are drawn this far in the past (s), between two server positions. */
@@ -46,7 +47,7 @@ export const PREDICT_WAIT = 1.2;
 /** S2.3: the character shown is compared with the server's this often (s); a difference is put back. */
 export const GUARD_EVERY = 1;
 /** The realm's GameState keys a view mirrors (`gs`). */
-const MIRRORED = ['season', 'worldBoss', 'market', 'contracts', 'rift', 'realm2', 'guilds'] as const;
+const MIRRORED = ['season', 'worldBoss', 'market', 'contracts', 'rift', 'realm2', 'guilds', 'homestead'] as const;
 
 /** A monster as the view keeps it: the game's shape, plus the last two server positions and their times. */
 export interface ViewMonster extends Monster {
@@ -544,6 +545,7 @@ export function bindGame(
   };
 
   // S2.3: the realm's GameState the panels read, as the server has it
+  let croftSeen: [unknown, unknown] = [undefined, undefined];
   const mirror = () => {
     const s = g.s as unknown as Record<string, unknown>;
     for (const k of MIRRORED) {
@@ -558,6 +560,12 @@ export function bindGame(
     // S2.4: the guild tab's indexes follow the server's guilds; the party frame reads the server's social view
     if ('guilds' in view.gs) g.sim.guilds.reindex();
     if ('social' in view.gs) applySocial(g, view.gs.social);
+    // S3.5b: whose crofts there are to look at, and the one they look at; the croft's window redraws when either changed
+    if ('crofts' in view.gs) tellCroftVisits(g, view.gs.crofts as CroftVisits | null);
+    if (view.gs.homestead !== croftSeen[0] || view.gs.crofts !== croftSeen[1]) {
+      croftSeen = [view.gs.homestead, view.gs.crofts];
+      g.emit('homestead');
+    }
   };
   let planKey = '';
   const plan = () => {

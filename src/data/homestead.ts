@@ -263,6 +263,8 @@ export const GARDEN_BEDS: { x: number; y: number }[] = [
 /** The gate stall: how much produce it holds, and how near the gate (tiles) an adventurer passes to take a look. */
 export const STALL_MAX = 60;
 export const STALL_REACH = 14;
+/** S3.5b: the same on the shared realm's map (from the croft's gate to the streets inside the capital's south wall). */
+export const STALL_REACH_REALM = 48;
 /** Live: realm seconds between two looks at the stall by whoever is passing. */
 export const STALL_GAP: [number, number] = [20, 45];
 /** Offline: one passer-by's look per this many world seconds. */

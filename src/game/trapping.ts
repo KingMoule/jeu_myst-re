@@ -2,6 +2,7 @@ import { MAT } from '../data/items';
 import { levelForXp } from '../data/skills';
 import { BAIT, BAITS, RARE_CATCH, SNARE_CAP, SNARE_KIT, SNARE_KITS, SNARE_UNLOCKS, TRAP_TIER, TRAP_TIERS, type SnareKitDef, type TrapTierDef } from '../data/trapping';
 import { dist } from '../core/util';
+import { mine as mineOf } from './actor';
 import type { Game } from './game';
 import { activeGatherAttunements } from './attune';
 import { addMat, canAddMat, countMat, removeMat } from './inventory';
@@ -180,7 +181,7 @@ export function tendWarren(g: Game, wi: number, nowMs = Date.now()): 'set' | 'co
   const every = snareEvery(mine, tier);
   const full = n >= snareCap(mine);
   const kitName = mine.k ? MAT[mine.k].name : '';
-  const lt = warrenTuning(g.s, tier.tier);
+  const lt = warrenTuning(g.s, tier.tier, mineOf(g));
   const r = rollCatches(mine, tier, n, g.level('trapping'), g.r, lt.rareMul);
   let qty = r.qty;
   // a better trapper wastes less of the catch

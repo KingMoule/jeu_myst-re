@@ -11,6 +11,7 @@ import type { Game, Ref } from '../src/game/game';
 import { newMailbox } from '../src/game/mail';
 import type { RosterRow } from '../src/game/realm/folkkit';
 import { seasonIndex, type SeasonSave } from '../src/game/seasons';
+import { croftVisitsFor } from '../src/game/croftvisit';
 import { socialView } from '../src/game/socialview';
 import { totalLevel } from '../src/game/state';
 import type { WorksSave } from '../src/game/works';
@@ -130,6 +131,10 @@ export function mirrorFor(g: Game): Record<string, unknown> {
     guilds: s.guilds ?? null,
     social: socialView(g),
   };
+  // S3.5b: their own croft, whole, and nobody else's (absent until they claim one)
+  if (own.homestead) v.homestead = own.homestead;
+  // at the plot: whose crofts there are to look at, and the face of the one they look at (away from it: null)
+  if (g.world.croft) v.crofts = croftVisitsFor(g);
   for (const k of Object.keys(v)) v[k] = asPlayer(v[k], me);
   if (g.sim.folk) Object.assign(v, marketParts(g, me), { folk: folkList(g) });
   return v;
