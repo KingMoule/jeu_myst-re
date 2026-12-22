@@ -621,3 +621,21 @@ Read `custom.png` (3D), `custom-2d.png` (classic) and `custom-mobile.png` (360 p
 - [ ] Server S3.5b: give `croftOwner` (src/game/homestead.ts) the player whose croft it is; quests need no other change (docs/design/quests3c-build.md §3).
 - [ ] Quests (game-designer): should the Long Round's card hint at what its sigil costs at the Trading Post?
 - [ ] Quests: watch how many players open the second hint of The Door Below the Door before its last step; if most do, start an errand's clock at the step the hints are for.
+
+## 10. Review (gameplay-programmer, after wave 3)
+
+**ACCEPT.** The seven source files are the diffs of §6 to the line; the rows, keepsakes and chat lines are the words file's (with §0.12's `croft: true` and `homestead`). No source line was changed in review.
+
+Rulings on what the builders interpreted:
+
+1. `src/game/places.ts` "The wick is still drinking. Come back in {h}h.": right to leave it. It is the Stilt Lantern's own line and the click has no second meaning there. The plan's grep was too broad; the rule is about ruins.
+2. The fourth line in `tests/questeats.test.ts` is wanted: the reader's remark on a quest just taken (slice A, H8), by the one adventurer about.
+3. The second player's run staged by state: right. They own no croft, so the quest is refused to them; that is the rule §3 asks for.
+4. `away and full bags` apart and together, `farmer()` with seeded dice: right.
+5. The bare acts are fine for one rule at a time. Added: `tests/questplay3c.test.ts` plays each quest from the Questbook's button to the claim by map clicks and the panels' own calls only, each from where its op may be made; the Table's stall sells during a four-hour absence.
+
+Mutations: 47 single rules over the six files. 37 died at once. Eight more were gaps, closed in `tests/questplay3c.test.ts`: the away line's owner (H9) and colour (H11), "picked over by" at a ruin (R1), a set-aside quest in `asking` (Q2), the empty bag entry (Q11), the wait and the quiet after the meal (Q14, Q15), the pity on the Door's card (B5). Two are equivalent: `awayReport`'s two guards (`stallSale` records only sales of 1 or more of a good it knows).
+
+Import cycle: every module of `src/game`, loaded first in a fresh graph and followed by one `Game.update`, starts clean. The bundles themselves are the QA gate's.
+
+The Door's second hint does name the Cinder Cores and the hour after 60 minutes with the errand taken, whatever the step, so it can come before step 5 asks. Kept (§0.2): it says "Hint 2", the clock is announced on the card, and holding it back would make the card's own countdown untrue. The roadmap line of §9 stands.
