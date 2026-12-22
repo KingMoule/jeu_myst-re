@@ -800,6 +800,7 @@ export class World3D {
   fast = 0;
   ups = 0;
   sinceUp = Infinity;
+  spell = { t: 0, n: 0, slow: 0, fast: 0 };
   private time = 0;
   private cw = 0;
   private ch = 0;

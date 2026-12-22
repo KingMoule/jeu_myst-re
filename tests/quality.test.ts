@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FAST_FOR, HOLD_FOR, MAX_UPS, qualityStep, SLOW_FOR, type QualityState } from '../src/render/three/quality';
 
-const fresh = (): QualityState => ({ quality: 3, slow: 0, fast: 0, ups: 0, sinceUp: Infinity });
+const fresh = (): QualityState => ({ quality: 3, slow: 0, fast: 0, ups: 0, sinceUp: Infinity, spell: { t: 0, n: 0, slow: 0, fast: 0 } });
 function run(s: QualityState, dt: number, secs: number) {
   const changes: number[] = [];
   for (let t = 0; t < secs; t += dt) {
@@ -51,6 +51,13 @@ describe('adaptive quality', () => {
     expect(s.ups).toBe(MAX_UPS);
     expect(s.quality).toBe(2);
     expect(run(s, 1 / 60, FAST_FOR * 4)).toEqual([]);
+  });
+
+  it('stalls among fast frames never cost quality (another program on the same graphics card)', () => {
+    const s = fresh();
+    // every third frame waits 50 ms, the rest are fast: the old per-frame count dropped a level within seconds
+    for (let i = 0; i < 6000; i++) expect(qualityStep(s, i % 3 ? 1 / 100 : 0.05)).toBe(0);
+    expect(s.quality).toBe(3);
   });
 
   it('a middling device (45 fps) neither drops nor climbs', () => {

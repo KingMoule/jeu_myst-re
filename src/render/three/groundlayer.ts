@@ -29,7 +29,7 @@ const MAX_SIDE = 4096;
 /** Patches drawn at once; more marks than this share one patch over the view. */
 export const MAX_PATCHES = 256;
 /** Frames with marks after which a canvas larger than they needed shrinks to fit. */
-const SHRINK_AFTER = 600;
+const SHRINK_AFTER = 120;
 
 const step = (n: number) => Math.max(STEP, Math.ceil(n / STEP) * STEP);
 

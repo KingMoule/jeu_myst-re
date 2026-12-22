@@ -228,8 +228,8 @@ import { NODE_DEF } from '../data/items';
 import { ROLE_INFO, type PartyRole } from '../game/parties';
 import { campDrawables } from './camps';
 import { croftDrawables, drawCroftGround, type CroftHost } from './homestead';
-import { drawRoadCampGround, poseSprite, roadCampDrawables } from './roadcamps';
-import { campPose, campSleepers, coldRings, roadCampDoing, roadCamps, type CampPose, type RoadCamp } from '../game/roadcamps';
+import { roadCampMarks, poseSprite, roadCampDrawables } from './roadcamps';
+import { campPose, campSleepers, roadCampDoing, roadCamps, type CampPose, type RoadCamp } from '../game/roadcamps';
 import { talePin } from '../game/camptales';
 import { TALE_COLOR, TALE_PIN_PREFIX } from '../data/camptales';
 import { CROFT_NAME } from '../data/homestead';
@@ -1992,7 +1992,7 @@ export class Renderer implements Host3D {
         drawCaravanGround(gc, (x, y) => this.worldToScreen(x, y), (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : gs * r * 0.46), gs, cvt, this.t, AMBUSH_COLOR, Math.max(1, Math.min(1.7, 2.5 / this.zoom))),
       );
     // road camps: scorched ground under their fires, bedrolls round the lit ones (game/roadcamps.ts)
-    if (!g.delve && (roadCamps(g).length || coldRings(g).length)) this.onGround((gc) => drawRoadCampGround(gc, (x, y) => this.worldToScreen(x, y), g, inView));
+    if (!g.delve) roadCampMarks(g, (x, y) => this.worldToScreen(x, y), inView, (f) => this.onGround(f));
     // Quests Q4: a hidden thing the player's quest step looks for: dark, bubbling mud (and the chest in it once it shows)
     const hid = hiddenSites(g).filter((h) => inView(h.x, h.y));
     for (const h of hid) this.onGround((gc, gs) => (h.id === 'dg_flagstone' ? this.flagstoneGround(gc, gs, h.x + 0.5, h.y + 0.5) : this.hiddenGround(gc, gs, h.x + 0.5, h.y + 0.3)));

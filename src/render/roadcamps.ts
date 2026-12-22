@@ -87,10 +87,11 @@ const WOOL = ['#7a4a3a', '#3f5a78', '#5a6a38', '#6a4a68'];
 
 /**
  * Under feet (the ground layer; the 3D decal): a scorched patch under each fire, cold or lit, and the bedrolls laid
- * round a lit one, a pillow at the end away from the fire.
+ * round a lit one, a pillow at the end away from the fire. One mark per fire (`mark` takes each one's painter), so two
+ * camps at the edges of the view stay two small patches of the 3D ground layer.
  */
-export function drawRoadCampGround(ctx: CanvasRenderingContext2D, toScreen: (x: number, y: number) => [number, number], g: Game, inView: (x: number, y: number) => boolean) {
-  const quad = (x0: number, y0: number, x1: number, y1: number) => {
+export function roadCampMarks(g: Game, toScreen: (x: number, y: number) => [number, number], inView: (x: number, y: number) => boolean, mark: (paint: (ctx: CanvasRenderingContext2D) => void) => void) {
+  const quad = (ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) => {
     const a = toScreen(x0, y0);
     const b = toScreen(x1, y0);
     const c = toScreen(x1, y1);
@@ -102,7 +103,7 @@ export function drawRoadCampGround(ctx: CanvasRenderingContext2D, toScreen: (x: 
     ctx.lineTo(d[0], d[1]);
     ctx.closePath();
   };
-  const scorch = (x: number, y: number, k: number) => {
+  const scorch = (ctx: CanvasRenderingContext2D, x: number, y: number, k: number) => {
     const [cx, cy] = toScreen(x, y);
     const [ex] = toScreen(x + 0.55, y);
     const [, ey] = toScreen(x, y + 0.36);
@@ -111,39 +112,40 @@ export function drawRoadCampGround(ctx: CanvasRenderingContext2D, toScreen: (x: 
     ctx.ellipse(cx, cy, Math.abs(ex - cx), Math.abs(ey - cy), 0, 0, Math.PI * 2);
     ctx.fill();
   };
-  ctx.save();
   for (const r of coldRings(g)) {
     const x = r.site.x + 0.5;
     const y = r.site.y + 0.5;
     if (!inView(x, y)) continue;
     // the patch fades out with the ring
-    scorch(x, y + 0.2, Math.max(0, Math.min(1, (r.until - g.now) / 120)));
+    mark((ctx) => scorch(ctx, x, y + 0.2, Math.max(0, Math.min(1, (r.until - g.now) / 120))));
   }
   for (const c of roadCamps(g)) {
     if (!inView(c.x, c.y)) continue;
-    scorch(c.x, c.y + 0.2, 1);
-    if (!c.lit) continue;
-    for (const k of c.seats.values()) {
-      const [sx, sy] = seatPos(c, k);
-      const by = sy - 0.02;
-      const right = SEATS[k][0] > 0;
-      quad(sx - 0.48, by - 0.2, sx + 0.48, by + 0.2);
-      ctx.fillStyle = WOOL[k] ?? WOOL[0];
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(20,14,10,0.55)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      // a fold across it, and the pillow at the far end from the fire
-      quad(sx - 0.05, by - 0.2, sx + 0.02, by + 0.2);
-      ctx.fillStyle = 'rgba(255,240,210,0.18)';
-      ctx.fill();
-      const px = right ? sx + 0.22 : sx - 0.44;
-      quad(px, by - 0.16, px + 0.22, by + 0.16);
-      ctx.fillStyle = '#d8cdb0';
-      ctx.fill();
-    }
+    mark((ctx) => {
+      ctx.save();
+      scorch(ctx, c.x, c.y + 0.2, 1);
+      for (const k of c.lit ? c.seats.values() : []) {
+        const [sx, sy] = seatPos(c, k);
+        const by = sy - 0.02;
+        const right = SEATS[k][0] > 0;
+        quad(ctx, sx - 0.48, by - 0.2, sx + 0.48, by + 0.2);
+        ctx.fillStyle = WOOL[k] ?? WOOL[0];
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(20,14,10,0.55)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        // a fold across it, and the pillow at the far end from the fire
+        quad(ctx, sx - 0.05, by - 0.2, sx + 0.02, by + 0.2);
+        ctx.fillStyle = 'rgba(255,240,210,0.18)';
+        ctx.fill();
+        const px = right ? sx + 0.22 : sx - 0.44;
+        quad(ctx, px, by - 0.16, px + 0.22, by + 0.16);
+        ctx.fillStyle = '#d8cdb0';
+        ctx.fill();
+      }
+      ctx.restore();
+    });
   }
-  ctx.restore();
 }
 
 /** The fires (lit, laid ready or left cold) in view, with their light, a wisp from a fresh cold ring and a badge. */

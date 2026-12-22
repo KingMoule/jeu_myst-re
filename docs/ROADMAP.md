@@ -1109,7 +1109,12 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   down the browser's slow conversion path: it was the frame-rate limit everywhere. Untagged, with the colours decoded
   in its shader (`decodeSrgbMap`): headless far zoom 37 → 130 fps, wilds 61 → 138, busy town 98 → 129.
 - [ ] Render perf 6c: terrain chunk textures are sRGB-tagged too (uploaded once per chunk: check the hitch when chunks
-  stream in, `worst` frame); a dirty-rectangle upload for the ground-mark canvas.
+  stream in, `worst` frame).
+- [x] vNEXT — Render perf 7a: the canvas over the whole view for ground marks is gone (up to 2794x1231, repainted and sent
+  every frame): contact shades are one instanced draw, each other mark sits in a small patch (`three/groundlayer.ts`).
+  Adaptive quality judges the middle frame and climbs back. `scripts/realmprof.mjs` measures frames and GPU time.
+- [ ] Render perf 7b: measure old against new while another program loads the graphics card (only the ground-layer switch
+  was measured there); the realm page steps at 30 Hz, so figures move every second frame at 60 fps.
 - [ ] Performance: spatial hash for monsters/agents if counts grow.
 - [x] v0.207.2 — R2.1 local p95 follow-up. Keep periodic live scans off far agents, speed up large order edits and
   release unused index entries. Manual retention and phone stress probes in docs/QUALITY.md.
