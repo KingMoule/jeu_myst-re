@@ -160,7 +160,7 @@ function wakePeatmaw(g: Game, site: PlaceSite) {
   m.target = refOf(g);
   MAW.set(g, m);
   g.system(POOL_TALE.maw, '#ffb070');
-  g.float(m.x, m.y - 1.2, 'GLORP!', '#ffb070', true);
+  g.floatSeen(m.x, m.y - 1.2, 'GLORP!', '#ffb070', true);
 }
 
 /** From placesTick: with no living player above ground near its pool, the Peatmaw sinks back out of sight. */
