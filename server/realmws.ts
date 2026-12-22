@@ -120,8 +120,8 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
       return e instanceof RealmFull ? bye(s, 'full') : bye(s, 'starting', { retryInS: 5 });
     }
     if ((s.state as Session['state']) === 'gone' || s.conn.closed) {
-      // the socket left while the character loaded: leave again (nobody else is on this pid)
-      if (![...sessions].some((x) => x !== s && x.pid === s.pid)) await realm.leave(s.pid).catch(() => {});
+      // the socket left while the character loaded: leave again (nobody else is on this pid; a `gone` one may linger 2 s)
+      if (![...sessions].some((x) => x !== s && x.pid === s.pid && x.state !== 'gone')) await realm.leave(s.pid).catch(() => {});
       return;
     }
     s.state = 'in';

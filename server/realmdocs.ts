@@ -282,6 +282,9 @@ export function splitV1(world: Rec, heir: PlayerDoc | null) {
   const list = (v: unknown): Rec[] => (Array.isArray(v) ? v.filter(record) : []);
   // whole keys
   for (const k of ['rivalry', 'favor'] as const) if (world[k] !== undefined) (own[k] = world[k]), delete world[k];
+  // (before v0.190 the map they had explored was the realm's; since, it is in their own document)
+  if (record(world.realm2) && !own.realm2) own.realm2 = { explored: world.realm2.explored };
+  delete world.realm2;
   // the Trading Post: the mailbox; orders, listings and sponsored crates keep their owner under the new name
   const mk = record(world.market) ? world.market : {};
   if (record(mk.mailbox)) own.mailbox = mk.mailbox;

@@ -90,6 +90,7 @@ describe('S3.6a: the split of an S2 realm', () => {
         await a;
         const b = h.save('b').catch(quiet);
         op('claimMailbox', []);
+        op('marketSell', ['log_ash', 11, 4]); // (the realm's book and their bags, both changed since save b)
         const l = h.leave(WICK).catch(quiet);
         await b;
         await h.join(WICK);

@@ -247,15 +247,17 @@ export class RealmHost {
     try {
       const read = await this.readOwn('state');
       const from = (read?.doc as { v?: unknown } | undefined)?.v ?? 1;
+      const names = (await storage.readDoc(`realms/${this.id}/names`))?.doc;
+      const old = JSON.stringify([read?.doc, names]); // (the migrations change what they read)
       const doc = read ? migrateRealmDoc(read.doc) : null;
       if (doc && (doc.seed !== this.config.seed >>> 0 || doc.genVersion !== this.config.genVersion))
         throw new DataFormatError(`the realm '${this.id}' was made on seed ${doc.seed} gen ${doc.genVersion}, not ${this.config.seed} gen ${this.config.genVersion}`);
       log(doc ? `realm ${this.id}: loading (saved rev ${read!.rev})` : `realm ${this.id}: new realm on seed ${this.config.seed}`);
-      this.names = migrateNamesDoc((await storage.readDoc(`realms/${this.id}/names`))?.doc);
+      this.names = migrateNamesDoc(names);
       if (doc) {
         this.seq = doc.seq;
         this.names.next = Math.max(this.names.next, doc.next);
-        if (from === 1) await this.splitRealm(doc);
+        if (from === 1) await this.splitRealm(doc, JSON.parse(old));
         await this.unpack(doc);
       }
       await this.readmit(doc);
@@ -302,14 +304,21 @@ export class RealmHost {
     }
   }
 
-  /** S3.6a: an S2 realm (one player's world and the realm's in one): the player's half goes to the one who played it. */
-  private async splitRealm(doc: RealmDoc) {
+  /**
+   * S3.6a: an S2 realm (one player's world and the realm's in one): the player's half goes to the one who played it. The
+   * documents as they were (`state`, `names`) are kept under `v1/`, for good: a document's older versions go after a few saves.
+   */
+  private async splitRealm(doc: RealmDoc, [state, names]: [unknown, unknown]) {
     const { storage, log } = this.o;
+    await storage.writeDoc(`realms/${this.id}/v1/state`, state);
+    if (names) await storage.writeDoc(`realms/${this.id}/v1/names`, names);
     const docs: PlayerDoc[] = [];
     for (const pid of await storage.listDocs(`realms/${this.id}/players`)) {
       // (one that cannot be read stops the boot, all documents as they were: it could be the one who played, and the split is for good)
       const read = await this.readOwn(`players/${pid}`);
-      if (read) docs.push(migratePlayerDoc(read.doc, pid));
+      if (!read) continue;
+      await storage.writeDoc(`realms/${this.id}/v1/players/${pid}`, JSON.parse(JSON.stringify(read.doc)));
+      docs.push(migratePlayerDoc(read.doc, pid));
     }
     const heir = pickHeir(docs);
     if (heir) {
