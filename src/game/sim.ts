@@ -1199,6 +1199,7 @@ export class Sim {
     if (!on.length) return;
     const a = this.r.pick(on);
     if (!this.director.allow(a, Prio.Rare)) return;
+    this.director.playerWord(a);
     this.replyQueue.push({ at: this.g.now + this.r.range(2, 6), from: a.name, text: this.r.pick(lines) });
   }
 

@@ -111,6 +111,8 @@ export class ChatDirector {
   private tradeLast = -1e9;
   private recentThreads: string[] = [];
   private areaPlayer = new Map<number, number>();
+  /** When an area last heard a word about the player's own deed (`playerWord`): read by `questSaid` only. */
+  private areaWord = new Map<number, number>();
   /** Threads about the player that were said (diag). */
   playerThreads = 0;
   private areaDeed = new Map<number, number>();
@@ -231,6 +233,7 @@ export class ChatDirector {
     if (this.recentThreads.length > THREAD_RECENT) this.recentThreads.splice(0, this.recentThreads.length - THREAD_RECENT);
     this.areaPlayer.set(k, now);
     this.areaLast.set(k, now);
+    this.areaWord.set(k, now);
     let at = this.h.range(1.5, 4);
     this.h.queue(a.name, fill(open), at);
     a.lastChat = now + at;
@@ -374,15 +377,26 @@ export class ChatDirector {
     return true;
   }
 
+  /** `a` was just let through (`allow`) with a word on the player's own drop or level. Moves no budget. */
+  playerWord(a: AgentState) {
+    this.areaWord.set(areaKey(a.x, a.y), this.h.now);
+  }
+
   /**
    * Quests Q11: the player, at (`x`, `y`), really just took or claimed a quest; one of `pool` remarks on it in the words
    * `line` picks. Built like `bought`: the shared budgets (the speaker's last line, their area's) are only READ, the gap
-   * is its own (`QUEST_GAP` per area of the player's), and every draw is the host's `side` rng.
+   * is its own (`QUEST_GAP` per area of the player's), and every draw is the host's `side` rng. A claim's own pay (a rare
+   * piece, a level) may have been remarked on this very moment (`playerWord`): that remark comes first and its speakers
+   * are done, but it does not silence somebody else on the quest itself.
    */
   questSaid(x: number, y: number, pool: readonly AgentState[], line: (a: AgentState, r: ChatRng) => string): boolean {
     const now = this.h.now;
     if (this.h.quiet) return false;
-    const free = pool.filter((a) => a.online && now - a.lastChat >= PLAYER_QUIET && now - (this.areaLast.get(areaKey(a.x, a.y)) ?? -1e9) >= AREA_GAP[Prio.Need]);
+    const quiet = (a: AgentState) => {
+      const at = areaKey(a.x, a.y);
+      return this.areaWord.get(at) === now || now - (this.areaLast.get(at) ?? -1e9) >= AREA_GAP[Prio.Need];
+    };
+    const free = pool.filter((a) => a.online && now - a.lastChat >= PLAYER_QUIET && quiet(a));
     if (!free.length) return false;
     const k = areaKey(x, y);
     if (now - (this.areaQuest.get(k) ?? -1e9) < QUEST_GAP) return this.drop();
