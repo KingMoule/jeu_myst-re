@@ -5,9 +5,10 @@
 Add the first ACK to SPRINT. Keep all art details, filenames, screenshots and logs private.
 
 ## Intake
-- Owner clarification, Dec 22: computers only. Preserve spoiler-free reporting. Prioritize easy
-  link sharing, smooth 3D camera movement, visual quality, frame pacing and many interactive bots.
-  These are evaluation priorities, not a request to change engines or ship new features in P5.
+- Owner decision, Dec 22: stay on the Web, computers only, one URL. No installer work. Keep
+  reports spoiler-free. Claude owns FPS work. Reconcile renderer.ts and three/world3d.ts with
+  feat/fps before its release. Preserve both changes and rerun visual QA on the combined build.
+  Smooth camera movement, visual quality and interactive bot density are evaluation priorities.
 - P8 landed at 5bcb8b7 in #393. This phase integrates main through #404. Keep the pinned clock
   fix in tests/chatbuy.test.ts from main. The first run on #395 straddled the 0.85 day phase.
   Verify the handoff ID and deployment on origin/main. Run `node scripts/studio.mjs` and use STUDIO.md.
@@ -35,6 +36,13 @@ Add the first ACK to SPRINT. Keep all art details, filenames, screenshots and lo
   optional issue. Keep measuring under low load before opening any engine work.
 
 ## Open
+- Follow-up for server QA, separate from graphics. On 3cc44b9, local r2livebench.ts --minutes 2
+  at --folk 320, 1280, 2560 and 5120 (one run each, no sockets), peak save stalls were 53, 156,
+  253 and 651 ms. The last run had 5140 total, 2062 online, 589 live, tick p95 5.02 ms and
+  four-view encoding p95 61.40 ms. Restart printed DIFFERENT despite equal displayed totals
+  and zero logged errors. The first three printed the same. No conclusion about data loss.
+  Reproduce under controlled load, compare exact pre-close, stored and reopened state by ID
+  before raising caps. Test interaction latency separately. No FPS or production changes here.
 - Laptop and desktop checks at 1080p and 1440p, a listening pass, unprompted discovery and interrupted
   restore across computers remain open. Keep the P1–P4 and P6 safeguards. Avoid overlapping worktrees.
   Release serially and verify the merged revision.
