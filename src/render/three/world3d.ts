@@ -624,6 +624,11 @@ function skyEnvironment(gl: THREE.WebGLRenderer): THREE.Texture {
   return env;
 }
 
+/** Does a station that does not stand yet (`stands`: those that do) lie in the view's tile rectangle? */
+export function newInSight(all: readonly Station[], stands: ReadonlySet<Station>, x0: number, y0: number, x1: number, y1: number): boolean {
+  return all.some((s) => !stands.has(s) && s.bx < x1 && s.bx + s.w > x0 && s.by < y1 && s.by + s.h > y0);
+}
+
 /** A see-through model's material, and a loot beam's. */
 const ghostMaterial = () => new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
 const beamMaterial = (alphaMap: THREE.Texture) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, alphaMap, fog: false });
@@ -812,6 +817,9 @@ export class World3D {
   private dy0 = 0;
   private dx1 = 0;
   private dy1 = 0;
+  /** Where the camera looked when it was taken. */
+  private viewX = 0;
+  private viewY = 0;
   /** Adaptive quality: steps down (sharpness, then shadow detail, then shadows) while frames stay slow, and back up
    * after a long run of fast ones (quality.ts). */
   quality = 3;
@@ -970,6 +978,8 @@ export class World3D {
     this.dy0 = Math.floor(b) - 1;
     this.dx1 = Math.ceil(c) + 1;
     this.dy1 = Math.ceil(d) + 1;
+    this.viewX = this.camX;
+    this.viewY = this.camY;
   }
 
   // ------------------------------------------------------------------ frame
@@ -1605,7 +1615,8 @@ export class World3D {
 
   /**
    * A chunked realm's awake ring found a hub's stations (their count changed): the houses are built again, a few
-   * milliseconds of them a frame (a town took 25 ms at once), then all replaced together.
+   * milliseconds of them a frame (a town took 25 ms at once), then all replaced together. A town already in sight (an
+   * arrival, not a walk) is built at once: on a slow device its names stood without houses for over a second.
    */
   private raiseStations() {
     const n = this.cur!.stations.length + (this.cur!.houses?.length ?? 0);
@@ -1615,10 +1626,15 @@ export class World3D {
     }
     const q = this.raising;
     if (!q) return;
+    // (the view's rectangle is the last frame's: moved along with the camera)
+    const mx = this.camX - this.viewX;
+    const my = this.camY - this.viewY;
+    const stands = new Set(this.built.map((b) => b.st));
+    const now = newInSight(q.all, stands, this.dx0 + mx, this.dy0 + my, this.dx1 + mx, this.dy1 + my);
     const t0 = performance.now();
     while (q.objs.length < q.all.length) {
       q.objs.push(this.raise(q.all[q.objs.length]));
-      if (performance.now() - t0 > RAISE_MS) return;
+      if (!now && performance.now() - t0 > RAISE_MS) return;
     }
     this.raising = null;
     this.placeStations(q.all, q.objs);
