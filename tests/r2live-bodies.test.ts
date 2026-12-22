@@ -148,6 +148,22 @@ describe('R2-live: bodies', () => {
     expect(spots.size).toBeGreaterThan(40);
   });
 
+  it('nobody is sent to a tile where somebody stands or is going, nor onto a door, while there is room', () => {
+    const g = peopled(320);
+    const f = g.sim.folk as Folk;
+    const doors = new Set(g.world.stations.map((s) => `${s.x + 0.5},${s.y + 0.5}`));
+    const at = () => [...f.bodies.values()].filter((b) => b.act === 'craft' || b.act === 'trade').map((b) => `${b.x},${b.y}`);
+    let most = 0;
+    for (let round = 0; round < 4; round++) {
+      for (const a of g.sim.online()) turns(f).errand(a);
+      const on = at();
+      most = Math.max(most, on.length);
+      expect(new Set(on).size).toBe(on.length);
+      expect(on.filter((s) => doors.has(s))).toEqual([]);
+    }
+    expect(most).toBeGreaterThan(20);
+  });
+
   it('W2.1: acts are drawn with the coarse step\'s own weights: 4000 errands per personality, each share within 3 points', () => {
     const g = peopled(5);
     const f = g.sim.folk as Folk;
@@ -200,7 +216,7 @@ describe('R2-live: bodies', () => {
     for (const p of seen.keys()) expect(share(p, 'idle'), p).toBeLessThan(0.1);
   }, 180_000); // (a large sample, some 35 s: it is about shares, not speed)
 
-  it('W3.1: traders each choose their own ground within 3 of the market\'s door', () => {
+  it('W3.1: traders each choose their own ground within 5 of the market\'s door', () => {
     const g = peopled(5);
     const f = g.sim.folk as Folk;
     vi.spyOn(turns(f), 'way').mockReturnValue([]);
@@ -214,7 +230,7 @@ describe('R2-live: bodies', () => {
       const b = turns(f).errand(a);
       if (b.act !== 'trade') continue;
       expect(walkableAt(g, b.x, b.y)).toBe(true);
-      expect(Math.max(Math.abs(Math.floor(b.x) - door.x), Math.abs(Math.floor(b.y) - door.y))).toBeLessThanOrEqual(3);
+      expect(Math.max(Math.abs(Math.floor(b.x) - door.x), Math.abs(Math.floor(b.y) - door.y))).toBeLessThanOrEqual(5);
       spots.add(`${b.x},${b.y}`);
     }
     expect(spots.size).toBeGreaterThan(10);

@@ -424,8 +424,7 @@ export class RealmGameWorld implements GameWorld {
         if (k === undefined) {
           k = this.spawners.length;
           this.spawnerIndex.set(rs.idx, k);
-          const back = this.restoredElites.get(rs.idx);
-          this.restoredElites.delete(rs.idx);
+          const back = rs.respawn ? this.eliteBack(rs.idx) : undefined;
           this.spawners.push({ idx: k, def: rs.def, x: rs.x, y: rs.y, level: rs.level, max: rs.max, alive: 0, nextAt: back ?? 0, ...(rs.respawn ? { respawn: rs.respawn } : {}) });
         } else {
           this.spawners[k].alive = 0;
@@ -550,6 +549,19 @@ export class RealmGameWorld implements GameWorld {
         return;
       }
     }
+  }
+
+  /**
+   * When the elite of haunt `rid` comes back, by the realm's save (then forgotten there). It is found by its place, the
+   * chunk: the number in the chunk is the map's of the day it was saved, and a new map counts its haunts anew. A chunk
+   * of two elites goes by the number first.
+   */
+  private eliteBack(rid: number): number | undefined {
+    let key: number | undefined = this.restoredElites.has(rid) ? rid : undefined;
+    if (key === undefined) for (const k of this.restoredElites.keys()) if (k >> 8 === rid >> 8) key = k;
+    const back = key === undefined ? undefined : this.restoredElites.get(key);
+    if (key !== undefined) this.restoredElites.delete(key);
+    return back;
   }
 
   /**

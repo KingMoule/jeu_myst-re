@@ -126,7 +126,7 @@ async function bootBigRealm(name: string): Promise<{ state: GameState; realm: Re
 /** Joins the server's realm (S2.2): its code loads lazily; the world is built from the server's seed and plan state. */
 async function bootServerRealm(
   net: ServerLink,
-): Promise<{ g: Game; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { live: boolean; onLink: ((up: boolean) => void) | null; onStop: ((r: string) => void) | null } }> {
+): Promise<{ g: Game; first: boolean; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; client: { live: boolean; onLink: ((up: boolean) => void) | null; onStop: ((r: string) => void) | null } }> {
   let modal = loadingModal('Joining the realm');
   try {
     await new Promise((r) => setTimeout(r, 30));
@@ -157,6 +157,7 @@ async function bootServerRealm(
     }
     modal.progress(0.4);
     const v = client.view;
+    const first = justArrived(v.player!); // (now: the realm's time runs while this page loads)
     const cfg = h.harnessRealm();
     const w = v.welcome!;
     if (w.realm.seed !== cfg.seed || w.realm.genVersion !== cfg.genVersion) throw new Error('realm mismatch');
@@ -186,7 +187,7 @@ async function bootServerRealm(
     };
     const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
     const map = (g: Game, tiles: RealmTiles) => new rm.RealmMap(g, tiles);
-    return { g, stream, map, client };
+    return { g, stream, map, client, first };
   } finally {
     modal.done();
   }
@@ -354,7 +355,7 @@ async function boot() {
   });
 
   if (report) ui.modal(report, (m, close) => ((m.querySelector('[data-ok]') as HTMLElement).onclick = close));
-  if (fresh || (remote && justArrived(g.p))) {
+  if (fresh || remote?.first) {
     g.system(`Welcome to Hollowmarch, ${g.p.name}. Follow the goal at the top right, or wander off on your own.`, '#ffd47a');
     ui.help();
   } else g.system(`Welcome back, ${g.p.name}.`, '#ffd47a');
@@ -467,8 +468,9 @@ async function boot() {
   // ---- after an update: the teaser notes since the version this browser last saw, once the welcome back is read
   // (never for a new character); a build with nothing to tell keeps the short "new age" banner
   const store = newsStore();
-  const news = pendingNews(store, APP_VERSION, g.s.lastVersion, fresh);
-  const notice = news ? null : versionNotice(g.s.lastVersion, APP_VERSION, fresh);
+  const news = pendingNews(store, APP_VERSION, g.s.lastVersion, fresh || !!remote?.first);
+  // (it speaks of an absence: never after seconds, nor on the server's realm, which keeps no such note of a visit)
+  const notice = news || remote || away <= 90 ? null : versionNotice(g.s.lastVersion, APP_VERSION, fresh);
   g.s.lastVersion = APP_VERSION;
   if (news) {
     const show = (): void => {
@@ -478,11 +480,15 @@ async function boot() {
     setTimeout(show, 900);
   }
   if (notice) {
-    const el = document.createElement('div');
-    el.className = 'age-banner';
-    el.textContent = notice;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 7000);
+    const show = (): void => {
+      if (document.querySelector('.modal-back')) return void setTimeout(show, 700); // (never over a window)
+      const el = document.createElement('div');
+      el.className = 'age-banner';
+      el.textContent = notice;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 7000);
+    };
+    show();
   }
 
   // ---- input

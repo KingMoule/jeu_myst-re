@@ -95,5 +95,7 @@ describe('the goals panel and a first arrival', () => {
     expect(justArrived(p)).toBe(true);
     for (const s of ['gathered', 'kills', 'deaths'] as const) expect(justArrived({ ...p, stats: { ...p.stats, [s]: 1 } })).toBe(false);
     expect(justArrived({ ...p, goalsDone: ['chop'] })).toBe(false);
+    // (nor when they come back, having only looked round: the greeting is said once)
+    expect(justArrived({ ...p, stats: { ...p.stats, playSeconds: 3 } })).toBe(false);
   });
 });

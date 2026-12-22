@@ -599,13 +599,14 @@ export function bindGame(
       }
     }
     if (what === 'player') fromServer(true);
-    if (what === 'player' || what === 'snap') g.recalc();
     if (what === 'sites' || what === 'snap') {
       const s = g.s as unknown as Record<string, unknown>;
       for (const k of ['camps', 'ruins', 'places', 'works']) if (k in view.sites) s[k] = view.sites[k] ?? undefined;
       plan();
     }
     if (what === 'gs' || what === 'snap') mirror();
+    // (last: what the character's stats count of the realm's state is there by now)
+    if (what === 'player' || what === 'snap') g.recalc();
   };
 
   // S2.3: the panels' ops travel to the server; what the panel gets back is the op's "on its way" answer
@@ -830,6 +831,9 @@ export function bindGame(
     g.fx = g.fx.filter((f) => f.t < 0.8);
   };
   g.update = step;
+  // the snapshot this page joined with came before anyone listened: put it in place now, all of it (the sites, the mirrored
+  // state, the chat so far), as a reconnect's is; else each waits for the server to change something of its kind
+  if (view.snaps) view.onChange('snap');
   return { step, stats: () => ({ ...stats, snaps: view.snaps }) };
 }
 

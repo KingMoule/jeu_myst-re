@@ -21,10 +21,21 @@ import { RoadNet, buildNav, chunkWindow, l1Pieces, l1Search, octile, refineAll, 
 const L0_REACH = 48;
 /** Chunks apart (Chebyshev) that L1 serves in one window; farther trips take the roads (L2). */
 export const L1_REACH = 6;
-/** Road waypoints are refined this many tiles apart. */
-const ROAD_STRIDE = 32;
+/** Road waypoints are refined this many tiles apart (a way over tiles strays from the straight line between two by a fifth of it). */
+const ROAD_STRIDE = 12;
+/** A trip past L0's reach between two places this near a road keeps to the road, unless it is this much longer. */
+const ROAD_BESIDE = 8;
+const ROAD_BEND = 1.6;
+/** A walk of fewer steps than this goes straight where the player points, camp or no camp. */
+export const FAR_WALK = 40;
 /** Open route nodes tried to join the roads at each end of a long trip. */
 const ROAD_JOIN = 4;
+
+/** A traveller's path keeps this many tiles from a camp's banner: past its members' stroll (3) and their sight (5-6). */
+export const CAMP_BERTH = 9;
+/** Search window and expansions of a way round a camp. */
+const BERTH_MARGIN = 20;
+const BERTH_ITER = 5000;
 
 /** The server realm's population rules (population2.md §11; R2 tunes them). */
 const REALM2_POP: RealmPop = {
@@ -67,6 +78,18 @@ export class PathPlan {
     return p;
   }
 
+  /** The same plan, each piece passed through `f` as it is refined (in order). */
+  map(f: (p: Path) => Path): PathPlan {
+    return new PathPlan(
+      this.level,
+      this.pieces.map((q) => () => {
+        const p = q();
+        return p && f(p);
+      }),
+      this.cost,
+    );
+  }
+
   /** Every remaining piece, refined and joined; null if one fails. */
   rest(): Path | null {
     const out: Path = [];
@@ -86,6 +109,8 @@ export interface PathCounters {
   l2: number;
   failed: number;
 }
+
+const inBerth = (c: { x: number; y: number }, x: number, y: number) => (x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) < CAMP_BERTH * CAMP_BERTH;
 
 export class BigWorld implements WorldLike {
   readonly seed: number;
@@ -269,8 +294,69 @@ export class BigWorld implements WorldLike {
     };
   }
 
-  /** Plan a path without refining it (null when none is found): refine it with `next()` as the walker goes. */
+  /**
+   * Plan a path without refining it (null when none is found): refine it with `next()` as the walker goes. It gives the
+   * camps on the way a wide berth (`roundCamps`): a far click is a journey, not an attack. Never at any price: the road
+   * and the ways round camps together add no more than ROAD_BEND allows over the distance; past that it goes through.
+   */
   planPath(sx: number, sy: number, tx: number, ty: number, maxIter = 8000): PathPlan | null {
+    const plan = this.planWay(sx, sy, tx, ty, maxIter);
+    if (!plan || plan.done || (!plan.level && plan.cost < FAR_WALK)) return plan;
+    const reach = octile(Math.floor(sx), Math.floor(sy), Math.floor(tx), Math.floor(ty));
+    // (the steps the ways round may still add: a road that bends has used some of them)
+    const room = (ROAD_BEND - 1) * reach;
+    const bent = plan.level === 2 && plan.cost > reach && plan.cost <= ROAD_BEND * reach ? plan.cost - reach : 0;
+    const spend = { left: room - bent };
+    let at: [number, number] = [Math.floor(sx), Math.floor(sy)];
+    const spare = (c: { x: number; y: number }) => !inBerth(c, sx, sy) && !inBerth(c, tx, ty);
+    return plan.map((p) => {
+      const out = this.roundCamps(at, p, spare, spend);
+      if (p.length) at = p[p.length - 1];
+      return out;
+    });
+  }
+
+  /**
+   * `p` (from the tile `at`) led round every camp it would pass within CAMP_BERTH of and that `spare` names (never the
+   * one the walker sets out from or goes to). Where no way round is found close by, or it costs more steps than
+   * `spend.left` (each is taken off it), it goes through as before.
+   */
+  private roundCamps(at: [number, number], p: Path, spare: (c: { x: number; y: number }) => boolean, spend: { left: number }): Path {
+    if (!p.length) return p;
+    let [x0, y0] = at;
+    let [x1, y1] = at;
+    for (const [x, y] of p) {
+      if (x < x0) x0 = x;
+      else if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      else if (y > y1) y1 = y;
+    }
+    const pad = CAMP_BERTH + BERTH_MARGIN;
+    const near = this.campsIn(x0 - pad, y0 - pad, x1 + pad + 1, y1 + pad + 1).filter(spare);
+    const held = (x: number, y: number) => near.some((c) => inBerth(c, x, y));
+    if (!p.some(([x, y]) => held(x, y))) return p;
+    const free = (x: number, y: number) => this.walkable(x, y) && !held(x, y);
+    const out: Path = [];
+    for (let i = 0; i < p.length; i++) {
+      if (!held(p[i][0], p[i][1])) {
+        out.push(p[i]);
+        continue;
+      }
+      let j = i;
+      while (j < p.length && held(p[j][0], p[j][1])) j++;
+      const [fx, fy] = i ? p[i - 1] : at;
+      const round = j < p.length ? tileAStar(free, fx, fy, p[j][0], p[j][1], this.rectAround(fx, fy, p[j][0], p[j][1], BERTH_MARGIN), BERTH_ITER) : null;
+      const more = round ? round.length - (j - i + 1) : 0;
+      if (round && more <= spend.left) {
+        out.push(...round);
+        spend.left -= Math.max(0, more);
+      } else for (let k = i; k <= j && k < p.length; k++) out.push(p[k]);
+      i = j;
+    }
+    return out;
+  }
+
+  private planWay(sx: number, sy: number, tx: number, ty: number, maxIter: number): PathPlan | null {
     sx = Math.floor(sx);
     sy = Math.floor(sy);
     tx = Math.floor(tx);
@@ -284,6 +370,8 @@ export class BigWorld implements WorldLike {
       if (p) return new PathPlan(0, [() => p], p.length);
     }
     if (dc <= L1_REACH) {
+      const r = this.byRoad(sx, sy, tx, ty);
+      if (r) return r;
       const a = this.l1(sx, sy, tx, ty);
       if (a) return this.l1Plan(a);
     }
@@ -327,23 +415,52 @@ export class BigWorld implements WorldLike {
     const pieces = this.l1Pieces(head[1]);
     let px = nodes[head[0]].x;
     let py = nodes[head[0]].y;
-    for (const leg of route.legs) {
-      const pts = leg.points;
-      let last = 0;
-      for (let i = 1; i < pts.length; i++) {
-        const end = i === pts.length - 1;
-        if (!end && octile(pts[last][0], pts[last][1], pts[i][0], pts[i][1]) < ROAD_STRIDE) continue;
-        const fx = px;
-        const fy = py;
-        const [x, y] = pts[i];
-        pieces.push(() => this.roadStep(fx, fy, x, y));
-        px = x;
-        py = y;
-        last = i;
-      }
-    }
+    for (const leg of route.legs) [px, py] = this.follow(leg.points, px, py, pieces);
     pieces.push(...this.l1Pieces(tail[1]));
     return new PathPlan(2, pieces, head[1].cost + route.cost + tail[1].cost);
+  }
+
+  /** From beside a road to beside a road, neither far apart: along it (no short cut over the wild inside its bends). */
+  private byRoad(sx: number, sy: number, tx: number, ty: number): PathPlan | null {
+    const r = this.roads.along(sx, sy, tx, ty, ROAD_BESIDE, ROAD_BEND * octile(sx, sy, tx, ty));
+    if (!r) return null;
+    // (its length with the steps to it and from it)
+    const pts: (readonly [number, number])[] = [[sx, sy], ...r.points, [tx, ty]];
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += octile(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+    if (len > ROAD_BEND * octile(sx, sy, tx, ty)) return null;
+    this.counters.l2++;
+    const pieces: (() => Path | null)[] = [];
+    this.follow(pts, sx, sy, pieces);
+    return new PathPlan(2, pieces, len);
+  }
+
+  /**
+   * The steps along a road's `pts` from (px, py), a waypoint every ROAD_STRIDE tiles of it: close enough that the way
+   * between two stays on the paving. Each looks at its ground only when it is walked: one that cannot be stood on, or
+   * in a camp's berth, is passed over. Returns the road's end.
+   */
+  private follow(pts: readonly (readonly [number, number])[], px: number, py: number, pieces: (() => Path | null)[]): [number, number] {
+    let x = px;
+    let y = py;
+    const step = (nx: number, ny: number, end: boolean) =>
+      pieces.push(() => {
+        if (!end && (!this.walkable(nx, ny) || this.campsIn(nx - CAMP_BERTH, ny - CAMP_BERTH, nx + CAMP_BERTH + 1, ny + CAMP_BERTH + 1).some((c) => inBerth(c, nx, ny)))) return [];
+        const p = this.roadStep(x, y, nx, ny);
+        [x, y] = [nx, ny];
+        return p;
+      });
+    let gone = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i];
+      const len = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+      for (let d = ROAD_STRIDE - gone; d < len; d += ROAD_STRIDE) step(Math.floor(ax + ((bx - ax) * d) / len + 0.5), Math.floor(ay + ((by - ay) * d) / len + 0.5), false);
+      gone = (gone + len) % ROAD_STRIDE;
+    }
+    const end = pts[pts.length - 1];
+    step(end[0], end[1], true);
+    return [end[0], end[1]];
   }
 
   /** One road waypoint to the next: L0 near the road, else L1. */
