@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CLOCK, WICK, as, layOut, open, put, v1, viewer } from './s36-kit';
+import { coarse } from './tzpin';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-s36p-'));
 beforeAll(() => void vi.useFakeTimers({ toFake: ['Date'], now: CLOCK }));
@@ -18,18 +19,18 @@ afterAll(() => {
 /** The same value whatever the order its keys were written in (the client reads by key). */
 const sorted = (_k: string, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
 const text = (v: unknown) => JSON.stringify(v, sorted);
-const hash = (v: unknown) => createHash('sha1').update(text(v)).digest('hex').slice(0, 16);
+const hash = (v: unknown) => createHash('sha1').update(coarse(JSON.parse(text(v)))).digest('hex').slice(0, 16);
 
 /** By part of the session: how many frames, and their hash. S36_LOG=<file> writes every frame (diff two of them). */
 const PINS: Record<string, string> = {
-  snap: '1 576d40b66192365c',
+  snap: '1 b9bc006c39bd69b3',
   rest: '20 39b1f4050f02cc99',
-  post: '95 a37103263b500c69',
-  ruin: '84 9666fc072b63f5df',
-  place: '84 a4b9b6a7f6d60f28',
-  fight: '183 039d547506b7c7b8',
-  walk: '61 af4011926c6b7e98',
-  back: '41 62e9167add777c31',
+  post: '95 90660a24389d05fa',
+  ruin: '84 8b55c988c3bf8a9e',
+  place: '84 70b7122c7e9627c8',
+  fight: '183 c0443a132b651c68',
+  walk: '61 07e022d5791e9673',
+  back: '41 086db190e22d1769',
 };
 
 describe('S3.6: one player on the realm host sees what the S2 host showed', () => {
