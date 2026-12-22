@@ -3395,3 +3395,10 @@
 - QA gate: PASS; tests/qa_q11b.test.ts (35); pins pass in UTC and Asia/Tokyo; tick within noise of main; shots read in 3D, classic 2D and phone.
 - Gilded sigil road, 200 simulated weeks: a bid of 1.8x worth fills every week (median 14h), 1.5x fills 22 of 50, 1.2x never.
 - No save bump; simhash unchanged.
+
+## vNEXT — Server S3.5a: works, contests, loans and festivals by player (gameplay-programmer plans and reviews, swarm built, QA gate)
+- S3.5a: works, contests, loans and festival thanks belong to each player. What an absent player earned waits for them; contests end without loss, loan clocks pause. Solo unchanged: same simhash and save pins.
+- Built: wave 1, three Sonnet builders, 68 exact edits; wave 2, four builders, 39 tests.
+- Review: ACCEPT, 41 single-rule mutations, 38 killed at once, 3 gaps closed; a 3-player soak over 12 seeds and 48 festivals: no double pay, no lost keepsake, no minted gold.
+- QA gate: PASS; tests/qa_s35a.test.ts (17): 40 solo shapes to the same bytes, 126 contest and 64 festival leave/rejoin/restart scripts, a full loan term in 10 s visits, 3 x 4,000 random steps against a rules model; fixed: a damaged `warmBy` on a festival meant the generosity cap never bound (bad entries dropped on load); cost 0.03 ms p95 with 16 players; shots read in 3D, classic 2D and phone.
+- Tests: session pins hold their time zone (`pinZone`) and keep fractions to 9 digits (`coarse`, tests/tzpin.ts): GitHub's Node 22 on Linux differs from the recording PC in the local hour and in the last bit of some fractions. New pins that hash a session must use both.
