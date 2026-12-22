@@ -2355,3 +2355,182 @@ Roadmap lines for the scribe (S3.5's entries; nothing else):
 - `[ ] S3.7 also: works and season per viewer; ops for a contest's and a loan's buttons ("Build plan S3.5" §8).`
 - `[ ] S3.9 also: thanks and answers whispered to one player (queueLine's to) in needs, quests and Sim.whisper.`
 - `[ ] S3.11 also: contests and loans on the scale path (ties.tick is not run there).`
+
+## Build plan S3.6: the realm host with many players (engine, 2026-12-21)
+**Decision: four parts, one night each.** The documents first, with the door still open to one player: they decide whether a crash can lose or double
+anything, and everything after stands on them. Then the seats, then the housekeeping, then the load. Each part is releasable alone; the realm flag stays off.
+Stacked on S3.5a (a6e1927): P1-P4 ("Build plan S3.3" §2) and R1-R6 ("Build plan S3.1b" §5) apply.
+
+**§1 The state today** (lines: a6e1927)
+*What the S2 host does for its one player*: `server/realm.ts` boots the realm (`start` l.328, `realmState` l.404), lets in one player (`join` l.433, "one player
+at a time until S3"), and swaps the character under the Game's only actor (`swapPlayer` l.501). Ops and intents: `runOp` l.588, `runIntent` l.636; walks: `walk` l.714,
+`pathWork` l.723; the tick: l.754; saves: `save` l.843 every 60 s, at a leave (l.482) and at the close (l.872), `state` and then the player's document. `server/realmws.ts`: ticket and upgrade l.213,
+`hello` l.140, `bye full` l.152, one view per socket (`join` l.105), sent from `onTick` l.89; a second device of the same player takes over (`elsewhere`).
+*What is per actor already*: runtimes, `withActor` / `addActor` / `removeActor` / `useKeeper` (game.ts l.633-685) and the phased tick (S3.1); targets, shares and
+loot by ref (S3.2); ruins, moon, outposts, explored, places (S3.3); orders, mail, standing, commissions, Needs, wagons, `market.away` (S3.4); works, contests, loans, seasons (S3.5a).
+*What still assumes one player on the server path*:
+| Where | What |
+|---|---|
+| realm.ts `join`, `swapPlayer`, `player`, `playerId` | one seat; every character plays as `player`, on `g.s`: the second character inherits the first one's orders, mail, standing, debts |
+| realm.ts `RealmDoc.world` l.77, `PlayerDoc` l.93 | the player's half (mailbox, ruins, places, contracts...) is in the realm's document; theirs holds only the character and the explored map |
+| realm.ts `save` l.843 | two writes with a crash between them: goods on both sides, or on neither (S3.4b §10) |
+| realm.ts `join` | a saved world is used unrepaired: a damaged part throws in a realm phase and stops the tick for everyone |
+| realm.ts `points` l.419, `listen` l.522, `takeEvents` l.537, `touches`, toasts, `chatTail` l.572 | the acting player, one event list, one counter, one chat |
+| realm.ts `runIntent` 'loot', wire.ts `lootDiff` l.495, `flagsOf` l.177 | any loot can be seen and taken; "targets me" is `player` |
+| realm.ts `siteState` l.545, `mirrorState` l.556 | `g.s` as it is: with two players, one would read the other's mail and standing |
+| realmws.ts `onTick`, `hello`, `MAX_SOCKETS` 16 l.35 | `realm.player`; 16 sockets for 16 seats leaves none for a second device |
+| actor.ts `everyBelow` | true for an empty roster; a realm without players is one from S3.6a on |
+| camps.ts `campTick` l.223 | the "held again" line read `g.p` in a realm phase (found by the pins) |
+| camps.ts `clearCamp` | pays the acting player only (S3.6b) |
+| `parties.invite`, `guilds.invite` | one slot for the realm (S3.10) |
+
+**§2 The parts**
+| Part | Done when | Tests | Closes (roadmap) |
+|---|---|---|---|
+| **S3.6a documents and refs** (§4-§8) | each character is `p:<n>` with a world of their own in their own document; the owner's S2 realm comes up as its character with everything they owned; a crash at any step of a save gives back one moment of the realm and of everyone in it; still one seat | the S2 fixture, a crash at every write step of a session, one viewer's wire pinned, `scripts/realmsoak.ts` | S3.6 follow-up `adjustBond`/`addOffer`; loot visibility; own world and `ensureX` at the join; `everyBelow`; QA: the first player leaving; `mailbox`, `tele`, `away`, orders left under `player`; the split of contracts, works, season, rivalry, favor; `sponsorCargo`; `dropOrphanNeeds`; from S3.7: the market, contracts, wagon, works and season per viewer |
+| **S3.6b seats** | 16 players in one realm, the 17th gets `bye full`; one player's error, flood or lost connection touches nobody else | 4 real sockets, one hostile; a drop and return within the grace keeps party and cooldowns; an actor that throws is put out and the tick goes on | the first half of S3.6's own line; chat by kind |
+| **S3.6c housekeeping** | nothing of a restart, a deleted character or a hoarder is left in the realm | a restart in the middle of a rift; the `it.fails` of qa_s33b becomes `it`; a deletion leaves no ref | the rift boss's own health; answered omens; the far outpost flag; the deleted character; the cap on resting orders; faucets per head |
+| **S3.6d load** | 16 scripted clients (8 apart, 8 together): tick p95 at most 10 ms, or the finding that says why | `scripts/realmload.ts`, a save and restart with 16 in, one hour of soak | the second half of S3.6's own line; the roster loops |
+**S3.6b's rules, closed**: `MAX_PLAYERS` 16, `MAX_SOCKETS` 48. Chat: each seat has its own tail (event, trade and world lines to all, system lines to the one they are for); today's
+tail shows a joiner the last player's lines. Path work in turn, one piece per seat. Each per-actor phase, op and view in its own `try`: ten errors in a row put that
+player out (parked and saved), never the realm. A lost connection keeps the seat 15 s (party, cooldowns, action), with the character still in the world; `leave` stays whole and at once.
+An idle player is put out only when somebody waits for a seat (10 min without an intent). A revoked key closes its socket. A gameplay ticket: `clearCamp` pays each player who fought.
+**S3.6c's rules, closed**: 40 resting orders per player (the game's own `refused` with words); a deletion is an admin command on a character who is not in: orders and listings
+cancelled, crates and mail gone, commissions back on the board, name and number kept as a tombstone (a number is never used twice); faucets: each seat's `tele.p.gold`, sums and per hour, no names.
+**Moved, with the reason**: the Contract Board station -> world-builder, before go-live (map work). Other players on the wire, interest, bandwidth, the window on the market -> S3.7. Party and
+guild invitations per player -> S3.10. Player reads left in the Stair's own code -> S3.12. The journal -> S3.8. The homestead -> S3.5b: add `homestead` to `openPlayer` and `mirrorFor` then.
+
+**§3 The documents** (`server/realmdocs.ts`; under `realms/<id>/`, each write atomic: temp file, then rename, older versions kept)
+| Document | Version 2 | Written |
+|---|---|---|
+| `state` | `v id seed genVersion plan timers rng world` as in version 1, but `world` holds nothing of a player's own; new: `seq` (the save's number), `next` (the next public number), `carry` (the whole document of everyone in the realm, and of those who left and are not on disk yet) | every save, first |
+| `players/<pid>` | `v id n seq character saveVersion world`. `world` is their `PlayerWorld`: `mailbox tele ruins outpost places contracts works season rivalry favor realm2`, only the keys they have; `places` without stones | every save, after `state`, from the same moment |
+| `names` | `v next who: { pid: { n, name } }` | when a character is new, or its entry changed; before they sit down |
+| `damaged/<pid>` | their document as it was read | at a join that had to leave a part out |
+- **One write is the save.** Everything is serialised in one turn, and `state` carries the realm *and* everyone who may have traded with it. The players' documents that follow are copies.
+  At a boot the greater `seq` of the carried and the own document is the character. A crash before the rename of `state`: the last save, for all. After it: this save, for all, whichever documents followed.
+- A leave takes the player out in memory at once, parks their document (`seq` + 1) and saves. If the disk fails they stay parked: carried by every save, and given back to them if they return.
+- A realm that `failed` writes nothing more: it goes back to its last save as a whole.
+- **Refs**: `p:<n>`, never reused; the player id stays in the server. A document that names another character is refused; so is any newer version (nothing is overwritten).
+- **The join repairs** (`openPlayer`): `ruins outpost places contracts rivalry favor` and the character go through save.ts `migrate` in a solo-shaped GameState, so a solo migration covers the server's players too;
+  the others through their own `ensure`. A part that cannot be repaired is left out, logged and kept in `damaged/`; a character that cannot be read is not let in, and nothing is written over them.
+- **From an S2 realm** (`splitV1`, at the boot): what the realm kept for "the player" goes to the character with the most play time (a tie: the lower id): mailbox, standing, commissions, ruins, places, works,
+  season, contests, debts, telemetry. Orders, listings, sponsored crates, bonds, marks, guild and rift records read `p:<n>`. Other characters keep character and map. The result is on disk in one write before anyone plays; before it the
+  documents are untouched version 1 and the split runs again to the same result. The realm keeps the days on which an *adventurer* had been at a ruin first; those no longer close the ruin to a player.
+- **One way**: an S2 build refuses version 2. Copy the data folder before the first start of this build with the flag on (one line for the launch guide). With the flag off no realm document is read or written.
+- The next version: add step 2 to the document's `*_MIGRATIONS`, never edit step 1; `tests/fixtures/realm-v1.json` stays, and S3.8 adds a `realm-v2.json` written by this build.
+
+**The windows left open until S3.8's journal**
+1. What happened since the last save (at most 60 s) is lost in a crash, for the realm and everyone alike: nothing is doubled, nobody loses against another. An acknowledged op can be among it.
+2. Folders put together by hand (a backup of `state` with newer `players/`, or a damaged newest version of one document): the greater `seq` wins per character, and the two sides may disagree about goods.
+3. A name reserved by a character who never got in stays theirs. No goods.
+
+**§4 S3.6a: the pins** (first commit; computed on a6e1927, equal on the kernel and on the finished part)
+- `tests/fixtures/realm-v1.json`: a realm the S2 host wrote: Wick, who played, traded, sponsored and searched; Bryn, ten minutes in.
+- `tests/server-s36-pins.test.ts`: every message Wick's client is sent over eight scenes (snapshot, rest, Trading Post, ruin, place, fight, walk, coming back), as hashes. `S36_LOG=<file>` writes them out: diff two.
+- simhash full `01db52c185ff4f9231f4851a8f3d45ffde274237`, `--core` `98775d57314816ffea689d683b4eb420e626b75a`. No `SAVE_VERSION` bump: no solo field is new.
+- Measured on the finished part: the 26 files of §7 step 2 pass (234 tests), both hashes, the soak (60 s, 5 players, 3 seats, 14 restarts: not a coin moved).
+
+**§5 The kernel** (second commit; 128 lines of code without comments)
+`server/realmdocs.ts` (shapes, versions, the three migration tables, `refFor`, `OWN_CONTRACTS`; bodies `todo`), `server/seats.ts` whole (`MAX_PLAYERS` = 1, `Seat`, `RealmFull`, `Seats`: the table, the parked, the lock, `carry`),
+`server/viewer.ts` (`asPlayer`), game.ts `restKeeper`, actor.ts `everyBelow` (empty realm: false), four skeleton test files with one worked example each.
+Three rules a reviewer should hold on to: **between ticks the keeper acts**, so host code that forgets `as(pid, ...)` reads the keeper and never another player; **the lock covers only the way in** (`enter`
+runs joins of one character in order; a leave is synchronous in memory, so there is nothing to lock); **a seat and its actor are made in one turn**, so no tick and no save sees half a player.
+
+**§6 The waves**
+The texts are in `docs/design/s36a/<ticket>.patch`: exact edits with context, cut from a finished and tested prototype, checked to apply in this order on the kernel and to give that prototype back byte for byte.
+In every ticket: `git apply --check` the patch, then `git apply` it, in the worktree; read the result once against the ticket's "Look at". A hunk that does not apply (a restack moved the lines): make that edit by hand from
+its context if the `-` lines still stand as printed; if they do not, stop and report the hunk. Change nothing else, re-pin nothing.
+Nobody edits: `server/seats.ts`, `src/game/actor.ts`, `src/game/game.ts`, `src/game/save.ts`, `src/game/state.ts`, `tests/server-s36-pins.test.ts`, `tests/fixtures/*`, `docs/*`, `package.json`.
+
+**Wave 1** (three together; the S2 host still runs, every existing test stays green)
+```
+Swarm ticket S3.6a-W1.1 · builder
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §3, §6
+Files (only these): server/realmdocs.ts, server/storage.ts, tests/server-s36-docs.test.ts
+Do: apply docs/design/s36a/W1.1.patch. The bodies of realmdocs.ts; `Storage.listDocs(folder)`; the file's seven todo tests.
+Look at: `splitV1` checks the shape of all it reads (raw data); `openPlayer` never changes `d`.
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/server-s36-docs.test.ts tests/server-storage.test.ts
+Done when: both pass; no `todo` left in realmdocs.ts; `npm run typecheck` clean.
+```
+```
+Swarm ticket S3.6a-W1.2 · builder
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §1, §6
+Files (only these): server/viewer.ts
+Do: apply docs/design/s36a/W1.2.patch: `sitesFor(g)`, `mirrorFor(g)` and their parts.
+Look at: read only: nothing in this file assigns to `g`, `g.s` or `g.actor.mine`.
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/server-s36-view.test.ts (the example; the rest is W3.1)
+Done when: `npm run typecheck` clean.
+```
+```
+Swarm ticket S3.6a-W1.3 · builder
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §1, §6
+Files (only these): src/game/realm/wire.ts, src/game/bonds.ts, src/game/seasons.ts, src/game/camps.ts, tests/s36-game.test.ts
+Do: apply docs/design/s36a/W1.3.patch: a view's own flag and loot; no bond with and no offering from the keeper; the camp's line to each player near it; two todo tests.
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/s36-game.test.ts tests/server-s36-pins.test.ts tests/bonds.test.ts tests/seasons3.test.ts tests/roadcamps.test.ts
+  then both simhash (§7, 3 and 4).
+Done when: all pass with the pins and hashes as they are.
+```
+**Wave 2** (alone; the switch. Until wave 3 the older host tests do not compile: expected)
+```
+Swarm ticket S3.6a-W2.1 · builder
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §3, §5, §6
+Files (only these): server/realm.ts, server/realmws.ts, scripts/realmhost.ts, tests/s36-kit.ts
+Do: apply docs/design/s36a/W2.1.patch: the host on seats and version 2 documents, one view per seat, the kit's `oneActs` and `wealth`.
+Look at: in `writeAll` everything is serialised before the first `await`, and `state` is written first; `leave` has no `await`;
+  every read of `g.p`, `g.path`, `g.actor.mine` in realm.ts is inside `withActor` or `as`.
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/server-s36-pins.test.ts · npx vite-node scripts/realmhost.ts --minutes 1 --warm none (last line: `restart: realm identical`)
+Done when: both as said; `npx tsc --noEmit` clean; `npx tsc -p tsconfig.server.json` names only tests/qa_s24_ops, tests/qa_s33b, tests/server-realm (or their siblings of wave 3).
+```
+**Wave 3** (three together)
+```
+Swarm ticket S3.6a-W3.1 · builder
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §3, §6
+Files (only these): tests/server-s36-host.test.ts, tests/server-s36-view.test.ts, scripts/realmsoak.ts (new)
+Do: apply docs/design/s36a/W3.1.patch: the split, the crash at every step, seats, a failing disk, two viewers; the soak over real sockets (port 0).
+Tests: HM_TEST_WORKERS=1 npx vitest run tests/server-s36-host.test.ts tests/server-s36-view.test.ts · npx vite-node scripts/realmsoak.ts --secs 30
+Done when: all pass, no todo left, the soak ends with `soak: ok`.
+```
+```
+Swarm ticket S3.6a-W3.2 · data-clerk
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §6
+Files (only these): tests/server-realm.test.ts, tests/server-realmops.test.ts, tests/server-realmws.test.ts, tests/qa_s24_ops.test.ts, tests/qa_q10_server.test.ts, tests/qa_q10b.test.ts
+Do: apply docs/design/s36a/W3.2.patch: `oneActs(host)`, the ref `p:1` for `player`, a player's own state read from `actor.mine`.
+Tests: HM_TEST_WORKERS=1 npx vitest run <the six files> (in the background: about 3 min)
+Done when: all pass.
+```
+```
+Swarm ticket S3.6a-W3.3 · data-clerk
+Worktree: C:\dev\wt-s36-host (shared: no commit) · Plan: docs/design/server-s3.md "Build plan S3.6" §6
+Files (only these): tests/qa_s31b_server.test.ts, tests/qa_s33b.test.ts, tests/qa_s34.test.ts, tests/qa_s34b.test.ts, tests/qa_s34c.test.ts, tests/qa_s35a.test.ts
+Do: apply docs/design/s36a/W3.3.patch: the same for each file's "realm host" block. The `it.fails` of qa_s33b stays (S3.6c).
+Tests: HM_TEST_WORKERS=1 npx vitest run <the six files> -t "ealm host"
+Done when: all pass.
+```
+
+**§7 The QA gate** (one process at a time; ports 0 only)
+1. `npm run typecheck` · 2. `HM_TEST_WORKERS=1 npx vitest run tests/server-s36-docs.test.ts tests/server-s36-host.test.ts tests/server-s36-view.test.ts tests/server-s36-pins.test.ts tests/s36-game.test.ts
+   tests/server-storage.test.ts tests/server-realm.test.ts tests/server-realmops.test.ts tests/server-realmws.test.ts tests/qa_s24_ops.test.ts tests/qa_q10_server.test.ts tests/qa_q10b.test.ts
+   tests/qa_s31b_server.test.ts tests/qa_s33b.test.ts tests/qa_s34.test.ts tests/qa_s34b.test.ts tests/qa_s34c.test.ts tests/qa_s35a.test.ts tests/s34b-keeper.test.ts tests/s35-keeper.test.ts
+   tests/s33b-keeper.test.ts tests/roadcamps.test.ts tests/bonds.test.ts tests/seasons3.test.ts tests/domfree.test.ts tests/actor.test.ts` (in the background)
+3. `npx vite-node scripts/simhash.ts --expect 01db52c185ff4f9231f4851a8f3d45ffde274237`
+4. `npx vite-node scripts/simhash.ts --core --expect 98775d57314816ffea689d683b4eb420e626b75a`
+5. `npx vite-node scripts/realmsoak.ts --secs 120 --players 5 --seats 3 --seed 7` · 6. `npm run build` · 7. `npm run server:build` · 8. `git diff <base> -- src` shows six files, none of them save.ts or state.ts.
+**QA attacks**: CODEX_HANDOFF's open priority: two devices of one character, one write each through a connection cut in the middle, then a restart; a kill (not a close) of the server process while it saves; the fixture with Bryn
+joining before Wick; two characters with the same play time; a `names` document missing, or from an older backup; a document renamed to another player's id; a name differing only in capitals; `maxPlayers: 2` with both at one site.
+
+**§8 Risks and what is left**
+- The split runs once on the owner's test server when the flag goes on with this build: the copy of the data folder comes first.
+- A quick reconnect is a full leave and join until S3.6b's grace: party, cooldowns and the action under way end (the S2 host kept them).
+- `state` grows by one document per player in the realm; S3.6d measures it with 16. `mirrorFor` and `asPlayer` stringify each key per viewer about once a second: S3.6d too.
+- With one seat, errors in the tick still count against the whole realm (ten in a row: `failed`, back to the last save): S3.6b, before a second player is let in.
+
+**§9 Roadmap lines for the scribe** (nothing else)
+- S3.6's own line becomes: `[ ] S3.6 (engine), in four parts ("Build plan S3.6" §2): S3.6a documents and refs; S3.6b seats; S3.6c housekeeping; S3.6d load.`
+- `[x] S3.6a (engine): one document per character with their own world and number, one atomic save for the realm and everyone in it, an S2 realm split at the boot; one seat still.` (once released), with `[x]` for: the
+  `adjustBond` / `addOffer` follow-up; loot visibility; `ensureX` at the join; `everyBelow`; QA the first player leaving (its S3.12 half stays); the split of contracts; `sponsorCargo`; `dropOrphanNeeds`; the Q10b line on the server; S3.7's "market mirror per viewer" line.
+- `[ ] S3.6b (engine): 16 seats, bye full, chat per seat and by kind, path work in turn, errors per player, 15 s of grace, idle players, revoked keys; gameplay: clearCamp pays each player who fought.`
+- `[ ] S3.6c (engine): the rift boss's own health, answered omens, the far outpost's flag, 40 resting orders per player, deleting a character, faucets per head in /status.` (replaces those lines)
+- `[ ] S3.6d (engine): scripts/realmload.ts with 16 clients, idle monster stepping, staggered sends, roster loops if the profile says so.` (replaces the perf line)
+- `[ ] S3.10 also: parties.invite and guilds.invite are one slot for the whole realm.` · `[ ] S3.5b also: homestead in the player document (openPlayer) and in the viewer (mirrorFor).`
+- `[ ] Launch guide: copy the data folder before the first start of a build with S3.6a.`
