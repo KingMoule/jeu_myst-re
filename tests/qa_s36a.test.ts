@@ -14,11 +14,12 @@ import { OPS } from '../src/game/ops';
 import { PROTO, checkName } from '../src/game/realm/wire';
 import { VERSION, startServer, type ServerApp, type StartOptions } from '../server/app';
 import { adminKeyFile } from '../server/auth';
+import { backupNow } from '../server/backup';
 import { defaultConfig, type ServerConfig } from '../server/config';
 import { runData } from '../server/datacli';
 import type { RealmHost } from '../server/realm';
 import { openStorage } from '../server/storage';
-import { BRYN, WICK, as, doc, layOut, open, v1, wealth, type V1Docs } from './s36-kit';
+import { BRYN, WICK, as, doc, layOut, open, put, v1, wealth, type V1Docs } from './s36-kit';
 
 const root = mkdtempSync(join(tmpdir(), 'hm-qa36-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -380,6 +381,23 @@ describe('QA S3.6a: the migration of the S2 realm', () => {
     await o.close();
   }, 30_000);
 
+  it('a register that is missing, and a character who is only in the realm\'s save: their name and number are theirs still', async () => {
+    const dir = await laid(v1());
+    const o = await open(dir, { maxPlayers: 4 });
+    await o.host.join('p_cccccccccc', 'Cade');
+    await o.host.save('periodic');
+    const at = copyOf2(dir);
+    await o.close();
+    for (const f of ['names.json.gz', 'names.versions', 'players/p_cccccccccc.json.gz', 'players/p_cccccccccc.versions']) rmSync(join(at, 'realms/realm2', f), { recursive: true, force: true });
+    const b = await open(at, { maxPlayers: 4 });
+    await expect(b.host.join('p_dddddddddd', 'cade')).rejects.toThrow('taken');
+    await b.host.join('p_dddddddddd', 'Dara');
+    await b.host.join('p_cccccccccc');
+    // (Bryn has not come back since the split, so nothing in the realm is under a number of his: he took the next one, 4)
+    expect(['p_cccccccccc', 'p_dddddddddd'].map((pid) => as(b.host, pid, (g) => g.actor.ref))).toEqual(['p:3', 'p:5']);
+    await b.close();
+  }, 30_000);
+
   it("a document put under another character's id: refused, not overwritten, and its owner loses nothing", async () => {
     const dir = await laid(v1());
     await (await open(dir)).close();
@@ -477,9 +495,11 @@ describe('QA S3.6a: the migration of the S2 realm', () => {
     const bytes = readFileSync(file).toString('base64');
     const st = await openStorage({ dataDir: dir, saveVersionsKeep: 2 });
     const { RealmHost } = await import('../server/realm');
-    const { host, ready } = RealmHost.begin({ storage: st, log: () => {}, warm: 'none', loop: false });
+    const lines: string[] = [];
+    const { host, ready } = RealmHost.begin({ storage: st, log: (l) => lines.push(l), warm: 'none', loop: false });
     await ready.catch(() => {});
     const was = host.state;
+    expect(lines.at(-1)).toMatch(/left as they were.*newest backup.*Delete nothing/s);
     await host.close();
     await st.close();
     expect([was, readFileSync(file).toString('base64') === bytes]).toEqual(['failed', true]);
@@ -501,6 +521,7 @@ describe('QA S3.6a: the migration of the S2 realm', () => {
       // (Bryn is p:1: ten minutes in, and not the one whose orders, mail and standing these are)
       expect(owners === 'not started' || !owners.includes('p:1'), `${how}: ${owners}`).toBe(true);
       expect((await read(dir, 'state'))!.doc.v, how).toBe(1); // still to be split, once the document is put right
+      expect(existsSync(join(dir, 'realms/realm2/v1')), how).toBe(false); // (nothing at all is written)
     }
   }, 30_000);
 });
@@ -766,41 +787,65 @@ describe('QA S3.6a: abuse beside a seated player', () => {
   }, 60_000);
 });
 
-// ------------------------------------------------------------------ open: for a ruling (engine-programmer)
-describe('QA S3.6a: open defects', () => {
-  // S3.6b: a cap of sockets per key (the 16, then 48, are everyone's)
-  it.fails('one key with sockets that never say hello leaves room for another player', async () => {
+// ------------------------------------------------------------------ found open by QA, ruled and closed by the engine-programmer
+describe('QA S3.6a: once open', () => {
+  it('one key with sockets that never say hello leaves room for another player, and for its own next device once they are gone', async () => {
     const w = await grown({ maxPlayers: 2 });
     const app = await w.start();
     const held: Device[] = [];
     try {
       for (let i = 0; i < 16; i++) held.push(await Device.open(app, await ticket(app, w.bryn.key)));
+      expect(held.filter((d) => d.status === '101').length).toBe(4);
       const me = await Device.open(app, await ticket(app, w.wick.key));
       held.push(me);
       expect(me.status).toBe('101');
+      for (const d of held) d.s.destroy();
+      await until(() => app.sockets!.stats().sockets === 0);
+      const back = await Device.open(app, await ticket(app, w.bryn.key));
+      held.push(back);
+      expect(back.status).toBe('101');
     } finally {
       for (const d of held) d.s.destroy();
       await app.close();
     }
   }, 30_000);
 
-  // S3.8, or a backup that holds the realm's saves while it copies (server/backup.ts copies `players/` before `state`)
-  it.fails('a backup taken while a player trades and leaves, and another save follows: restored, nothing is doubled', async () => {
+  it('a backup taken while a player trades, leaves and comes back, and saves follow each other: restored, it is one moment, nothing doubled or missing', async () => {
     const dir = await laid(v1());
     const o = await open(dir);
     const h = o.host;
     await h.join(WICK);
     for (let i = 0; i < 20; i++) h.tick();
-    as(h, WICK, (g) => ((g.p.x = post.x + 0.5), (g.p.y = post.y + 0.5)));
-    await h.save('backup');
-    const all = wealth(await onDisk(copyOf2(dir), [WICK, BRYN]));
-    const to = copyOf2(dir); // (the backup has read the characters' files...)
-    expect(h.op(WICK, 'marketSell', ['log_ash', 901, 7])).toEqual({ err: null });
-    await h.leave(WICK);
-    await h.save('periodic');
-    cpSync(join(dir, 'realms/realm2/state.json.gz'), join(to, 'realms/realm2/state.json.gz')); // (...and now the realm's)
+    await h.save('before');
+    const at = async (from: string) => {
+      const to = copyOf2(from);
+      return [wealth(await onDisk(to, [WICK, BRYN])), (await read(to, 'state'))!.doc.world.market.orders.length];
+    };
+    const [all, orders] = (await at(dir)) as [string, number];
+    // in the middle of the first reading he sells and leaves (a save); in the middle of the second he is back and sells (a save)
+    let reads = 0;
+    const onRead = async () => {
+      if (++reads === 2 || reads === 12) {
+        if (!h.seated(WICK)) await h.join(WICK);
+        put(h, WICK, post.x, post.y);
+        expect(h.op(WICK, 'marketSell', ['log_ash', 900 + reads, 7])).toEqual({ err: null });
+        if (reads === 2) await h.leave(WICK);
+        else await h.save('periodic');
+      }
+    };
+    const b = await backupNow({ dataDir: dir, backupDir: fresh('backups'), backupMirrorDir: '', backupKeep: 3, version: VERSION, onRead }, 'nightly');
     await o.close();
-    expect(wealth(await onDisk(to, [WICK, BRYN]))).toBe(all);
+    expect(await at(join(b.dir, 'data'))).toEqual([all, orders + 2]);
+  }, 30_000);
+
+  it('a realm that never holds still: the backup fails and says so, and leaves no half folder', async () => {
+    const dir = await laid(v1());
+    const to = fresh('backups');
+    const file = join(dir, 'realms/realm2/state.json.gz');
+    let n = 0;
+    const onRead = () => writeFileSync(file, `save ${++n}`);
+    await expect(backupNow({ dataDir: dir, backupDir: to, backupMirrorDir: '', backupKeep: 3, version: VERSION, onRead }, 'nightly')).rejects.toThrow('being saved all the while');
+    expect(readdirSync(to)).toEqual([]);
   }, 30_000);
 });
 const copyOf2 = (dir: string) => {

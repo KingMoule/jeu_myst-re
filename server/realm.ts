@@ -300,6 +300,11 @@ export class RealmHost {
     } catch (e) {
       this.state = 'failed';
       log(`error: realm ${this.id} failed to boot: ${(e as Error)?.message ?? e}`);
+      log(
+        `realm ${this.id}: nobody can play in it for now; its saved files were left as they were. What to do: stop the server and start it once more; if this line comes back, ` +
+          'stop it and put back the newest backup made while it still worked (npm run server:move -- import <backup folder> --force; the present data folder is moved aside, not deleted), or ask for help with this log. ' +
+          'If the reason above says "newer than this build", start the newer version of the server instead. Delete nothing.',
+      );
       throw e;
     }
   }
@@ -310,16 +315,17 @@ export class RealmHost {
    */
   private async splitRealm(doc: RealmDoc, [state, names]: [unknown, unknown]) {
     const { storage, log } = this.o;
-    await storage.writeDoc(`realms/${this.id}/v1/state`, state);
-    if (names) await storage.writeDoc(`realms/${this.id}/v1/names`, names);
     const docs: PlayerDoc[] = [];
+    const old: [string, unknown][] = [['state', state]];
+    if (names) old.push(['names', names]);
     for (const pid of await storage.listDocs(`realms/${this.id}/players`)) {
-      // (one that cannot be read stops the boot, all documents as they were: it could be the one who played, and the split is for good)
+      // (one that cannot be read stops the boot with nothing written: it could be the one who played, and the split is for good)
       const read = await this.readOwn(`players/${pid}`);
       if (!read) continue;
-      await storage.writeDoc(`realms/${this.id}/v1/players/${pid}`, JSON.parse(JSON.stringify(read.doc)));
+      old.push([`players/${pid}`, JSON.parse(JSON.stringify(read.doc))]);
       docs.push(migratePlayerDoc(read.doc, pid));
     }
+    for (const [name, raw] of old) await storage.writeDoc(`realms/${this.id}/v1/${name}`, raw);
     const heir = pickHeir(docs);
     if (heir) {
       heir.n = this.register(heir.id, String(heir.character?.name ?? ''), heir.n);
@@ -356,7 +362,8 @@ export class RealmHost {
   private async readmit(doc: RealmDoc | null) {
     const { storage, log } = this.o;
     const lost: PlayerDoc[] = [];
-    for (const pid of await storage.listDocs(`realms/${this.id}/players`)) {
+    // (someone new may be in the realm's save only: the server stopped before their own first document)
+    for (const pid of new Set([...(await storage.listDocs(`realms/${this.id}/players`)), ...Object.keys(doc?.carry ?? {})])) {
       if (this.names.who[pid]) continue;
       try {
         const raw = doc?.carry[pid] ?? (await storage.readDoc(`realms/${this.id}/players/${pid}`))?.doc;

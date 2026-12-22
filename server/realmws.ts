@@ -34,6 +34,8 @@ export const TICKET_MS = 30_000;
 const MAX_TICKETS = 256;
 /** Sockets open at most (S2: one plays; the others are refused after their hello). */
 const MAX_SOCKETS = 16;
+/** ...and at once for one key: the device in play, one taking over, and what is left of cut connections. */
+const MAX_SOCKETS_PER_KEY = 4;
 
 export interface RealmWsOptions {
   realm: RealmHost;
@@ -117,7 +119,9 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
       await realm.join(s.pid, s.name);
     } catch (e) {
       if (e instanceof NameError) return bye(s, 'name', { why: e.why });
-      return e instanceof RealmFull ? bye(s, 'full') : bye(s, 'starting', { retryInS: 5 });
+      if (e instanceof RealmFull) return bye(s, 'full');
+      if (realm.state === 'running') log(`error: realm join: ${s.pid}: ${(e as Error)?.message ?? e}`);
+      return bye(s, 'starting', { retryInS: 5 });
     }
     if ((s.state as Session['state']) === 'gone' || s.conn.closed) {
       // the socket left while the character loaded: leave again (nobody else is on this pid; a `gone` one may linger 2 s)
@@ -235,7 +239,8 @@ export function realmSockets(o: RealmWsOptions): RealmSockets {
     }
     // the key may have been revoked since the ticket: the player list says
     if (!auth.list().some((p) => p.id === tk.pid && !p.revoked)) return refuseUpgrade(socket, 401, 'Unauthorized');
-    if (sessions.size >= MAX_SOCKETS) return refuseUpgrade(socket, 503, 'Busy');
+    const own = [...sessions].filter((x) => x.pid === tk.pid).length;
+    if (sessions.size >= MAX_SOCKETS || own >= MAX_SOCKETS_PER_KEY) return refuseUpgrade(socket, 503, 'Busy');
     const conn = WsConn.accept(req, socket, head, limits, now);
     const s: Session = { pid: tk.pid, conn, state: 'hello', enc: null, dropped: 0, touched: 0, sends: 0 };
     sessions.add(s);
