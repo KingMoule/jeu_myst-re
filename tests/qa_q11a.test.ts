@@ -35,6 +35,7 @@ import { HARNESS_START, buildHarnessWorld, harnessRealm, harnessState } from '..
 import { RNG } from '../src/core/rng';
 import { as, fresh, second } from './s33b-kit';
 import { SEED, clickPlace, hear, hero, reload, setPart } from './questkit';
+import { oneActs } from './s36-kit';
 
 const Q1 = 'q_smoke_first';
 const Q2 = 'q_twice_lost';
@@ -593,7 +594,7 @@ describe('through a realm server (port 0, the loop off)', () => {
     const home = join(root, 'home');
     app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
     await app.realmReady;
-    host = app.realm!;
+    host = oneActs(app.realm!);
     host.game.wallClock = () => 1_700_000_000_000;
     const adminKey = readFileSync(adminKeyFile((app.storage as unknown as { dataDir: string }).dataDir), 'utf8').trim();
     const body = JSON.stringify({ label: 'q11' });
