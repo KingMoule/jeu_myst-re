@@ -257,15 +257,20 @@ button.x { width: var(--hit); height: var(--hit); min-height: 0; padding: 0; fon
 /* the % toward the next level sits beside the level (no hover needed); the skill the health frame follows is marked */
 .skill .sk-pct { color: #9a8f7a; font-size: var(--fs-xs); margin-right: var(--sp-3); font-variant-numeric: tabular-nums; }
 .skill.on { box-shadow: inset 2px 0 0 #e8c26a; border-radius: 2px; padding-left: 6px; margin-left: -6px; }
-.skill.on > div > .row > span:first-child { color: #f0d890; }
+.skill.on .row > span:first-child { color: #f0d890; }
 /* a tap on a row pins that skill to the health frame (ui.ts renderSkills) */
-.skill[data-pin] { cursor: pointer; }
+button.skill[data-pin] { width: 100%; background: none; color: inherit; padding: 0; border: 0; text-align: left; line-height: inherit; }
+button.skill[data-pin].on { width: calc(100% + 6px); padding-left: 6px; }
+button.skill[data-pin]:hover { background: #e8c26a12; }
+.skill[data-pin] .bar { display: block; }
 .skill .sk-pin { font-size: var(--fs-xs); margin-right: var(--sp-2); }
 .skill.pin { box-shadow: inset 2px 0 0 var(--gold); }
 /* Gathering 2: the Lore tab (ui/lore.ts): a gold bar, and an unfound curio as a dark silhouette of its icon */
 .skill.lore { margin-bottom: var(--sp-2); }
 .skill.lore .bar > i { background: linear-gradient(#e8d898, #8a7a3a); }
-.skill.lore .lore-next { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill.lore .lore-next { overflow-wrap: anywhere; }
+.lore-views { display: flex; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-3); }
+.lore-views button { flex: auto; padding-inline: var(--sp-2); }
 .lore-unk { filter: brightness(0) invert(0.4); opacity: 0.7; }
 #realm { left: 50%; top: 60px; transform: translateX(-50%); width: 640px; max-height: calc(78 * var(--vh)); overflow-y: auto; }
 table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
@@ -428,6 +433,7 @@ canvas#game { touch-action: none; -webkit-touch-callout: none; }
   #bigmap .bm-close { display: block; }
   .slot-ab .key { display: none; }
   :root { --hit: 40px; }
+  #skills button[data-pin], .lore-views button { min-height: 44px; }
   button.x { font-size: 16px; }
   #chat .tabs button { min-height: 40px; padding: 0 var(--sp-5); font-size: var(--fs-md); }
   #ctx div { padding: 11px 14px; font-size: 14px; }

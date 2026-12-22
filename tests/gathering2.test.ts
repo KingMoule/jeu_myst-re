@@ -6,6 +6,7 @@ import { MAT, MATERIALS, NODE_DEF, NODE_DEFS } from '../src/data/items';
 import { RECIPES } from '../src/data/recipes';
 import {
   AGENT_CURIO,
+  ALL_LORES,
   COLLECTOR_SHARE,
   CURIO_CHANCE,
   CURIO_CHAT_GAP,
@@ -101,6 +102,36 @@ function atCroft(g: Game, wall = 1) {
 }
 
 describe('Gathering 2: lore and curios', () => {
+  it('keeps discovery and unfinished ranks independent, without awarding anything on repeated views', () => {
+    const g = game();
+    const render = (view: 'started' | 'missing') => loreTabHtml(g, () => 't', view);
+    expect(render('started')).toContain('No unfinished ranks');
+    expect(g.p.lore).toBeUndefined();
+    const lo = ensureLore(g.p);
+    lo.n.tree_pine = 1;
+    lo.found.push('cur_sapbeetle');
+    const field = ALL_LORES.find(l => l.skill === 'cultivation')!;
+    lo.n[field.node] = 1;
+    const before = JSON.stringify(g.s);
+    for (let i = 0; i < 10; i++) {
+      const started = render('started');
+      const missing = render('missing');
+      expect(started).toContain('Pine lore');
+      expect(started).toContain(field.name);
+      expect(missing).not.toContain('Pine lore');
+      expect(missing).toContain(field.name);
+      expect(missing.match(/class="skill lore"/g)).toHaveLength(CURIO_IDS.length - 1);
+    }
+    expect(JSON.stringify(g.s)).toBe(before);
+    lo.n.tree_pine = LORE_AT[LORE_AT.length - 1];
+    lo.n[field.node] = 1e6;
+    expect(render('started')).toContain('No unfinished ranks');
+    expect(render('missing')).toContain(field.name);
+    lo.found = [...CURIO_IDS];
+    expect(render('missing')).toContain('Every curio found');
+    expect(render('missing')).not.toContain('on the shelf');
+  });
+
   it('gives every gathering node kind a lore and an original curio that is never an ingredient', () => {
     const gatherNodes = NODE_DEFS.filter((d) => LORE_SKILLS.includes(d.skill));
     expect(LORES.map((l) => l.node).sort()).toEqual(gatherNodes.map((d) => d.id).sort());
@@ -335,6 +366,9 @@ describe('Gathering 2: lore and curios', () => {
     expect(g.p.stats.sales).toBe(sales + 1);
     expect(countMat(g.p.inv, 'cur_geode')).toBe(2);
     expect(sellToCollector(g, 'cur_geode', Infinity)).toBe(price * 2);
+    for (let i = 0; i < 20; i++) expect(sellToCollector(g, 'cur_geode', Infinity)).toBe(0);
+    expect(countMat(g.p.inv, 'cur_geode')).toBe(0);
+    expect(g.p.gold).toBe(gold + price * 3);
     expect(sellToCollector(g, 'log_pine', 1)).toBe(0);
     expect(g.s.ledger.goldIn.collector).toBe(price * 3);
   });

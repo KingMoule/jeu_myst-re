@@ -981,6 +981,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.39.0 — Seasons 3.0: festival flourishes, remembered generosity, Sapgold Bead market fix.
 - [ ] Seasons 4.0: Sapgold still near floor for the first ~6h of a season; more flourish styles; visual-check flourishes on mobile.
 - [x] v0.207.0 — The ferryman’s box in Skills → Lore. Three restorable airs, illustrated river and a personal encore.
+- [x] v0.208.1 — Seven scripted play styles. Filter unfinished ranks and unfound curios, keep focus through live
+  refreshes, enlarge phone targets and let Escape dismiss a dialog without losing the panel below.
 - [ ] Observe first-time discovery and hint use on a phone before expanding the repertoire. See docs/CODEX_HANDOFF.md.
 
 
