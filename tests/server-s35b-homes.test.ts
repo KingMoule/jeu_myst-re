@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { STRUCT } from '../src/data/homestead';
 import { REALM_OPEN } from '../src/data/realmclosed';
 import { addMat, countMat } from '../src/game/inventory';
-import { OPS } from '../src/game/ops';
+import { OPS, type OpDef } from '../src/game/ops';
 import { charOf, type Actor } from '../src/game/actor';
 import type { Game } from '../src/game/game';
 import type { HomesteadSave } from '../src/game/homestead';
@@ -37,6 +37,9 @@ async function two(d: string): Promise<Opened> {
   await o.host.join(BRYN, 'Bryn');
   return o;
 }
+/** Arguments of a shape the server takes for this op. */
+const argsFor = (op: string) =>
+  (OPS as unknown as Record<string, OpDef>)[op].args.map((a) => (a.startsWith('enum:') ? a.slice(5).split('|')[0] : a === 'idx' ? 0 : a === 'all' || a === 'price' ? 1 : a === 'mat' ? 'log_pine' : 'Wick'));
 const seat = (h: RealmHost, pid: string) => (h as unknown as { seats: { in: Map<string, { actor: Actor }> } }).seats.in.get(pid)!.actor;
 const croft = (h: RealmHost, pid: string) => seat(h, pid).mine.homestead;
 /** The player stands in the yard, with gold and goods. */
@@ -116,6 +119,8 @@ describe('the plot (the switch flipped)', () => {
     const at = w.startAt as { x: number; y: number };
     expect(w.findPath(at.x, at.y, c.gx, c.by + 4, 20_000)?.length).toBeGreaterThan(20);
     expect([w.inCroft(c.bx, c.by), w.walkable(c.bx, c.by), w.walkable(c.gx, c.gy), w.inCroft(c.bx - 1, c.by)]).toEqual([true, false, true, false]);
+    // (the gate is three tiles wide, as it is drawn)
+    expect([-2, -1, 0, 1, 2].map((i) => w.walkable(c.gx + i, c.gy))).toEqual([false, true, true, true, false]);
     await o.close();
   }, 60_000);
 });
@@ -197,18 +202,23 @@ describe('looking in on another (the switch flipped)', () => {
     h.op(WICK, 'homeClaim', []);
     h.op(WICK, 'homeBuild', ['storehouse']);
     h.op(WICK, 'homeStoreAll', []);
-    Object.assign(croft(h, WICK)!, { ready: { hide: 3 }, stall: { id: 'crop_hearthroot', n: 9, price: 4 }, hive: { at: 1, combs: 2 } });
+    Object.assign(croft(h, WICK)!, { ready: { hide: 3 }, stall: { id: 'crop_hearthroot', n: 9, price: 4 }, hive: { at: 1, combs: 2 }, coop: { at: 1, eggs: 3 }, wall: ['no_such_trophy'], sold: { n: 7, gold: 28 } });
     const was = JSON.stringify(croft(h, WICK));
     expect(visits(BRYN)).toEqual({ owners: ['Wick'], face: null });
     expect(visits(WICK)).toEqual({ owners: [], face: null });
     expect(h.op(BRYN, 'homeLook', ['wick'])).toEqual({ err: null });
     const face = visits(BRYN)!.face!;
     expect(face.owner).toBe('Wick');
-    expect(face.home).toMatchObject({ lv: { storehouse: 1 }, store: {}, ready: {}, stall: { n: 9, price: 4 }, hive: { combs: 0 } });
+    // (all of it: what they keep, wait for or have earned is nobody else's to read)
+    const { at, visits: v } = croft(h, WICK)!;
+    expect(face.home).toEqual({ at, visits: v, lv: { storehouse: 1 }, store: {}, ready: {}, wall: [], stall: { id: 'crop_hearthroot', n: 9, price: 4 }, hive: { at: 1, combs: 0 }, coop: { at: 1, eggs: 0 } });
+    // nobody looks in on themselves
+    expect(h.op(WICK, 'homeLook', ['Wick'])).toMatchObject({ err: 'refused' });
     // whatever they press now touches neither croft, nor their purse
     const gold = as(h, BRYN, (g) => g.p.gold);
-    for (const [op, args] of [['homeClaim', []], ['homeTake', ['log_pine', 1]], ['homeStoreAll', []], ['homeUnstall', []], ['homeHoney', []], ['setOnShelf', ['x']]] as [string, unknown[]][])
-      expect(h.op(BRYN, op, args), op).toMatchObject({ err: 'range' });
+    const own = [...HOME_OPS.filter((k) => k !== 'homeLook'), 'setOnShelf', 'takeFromShelf', 'storeMat', 'swapWall'];
+    expect(own.length).toBeGreaterThan(20);
+    for (const op of own) expect(h.op(BRYN, op, argsFor(op)), op).toMatchObject({ err: 'range' });
     expect(JSON.stringify(croft(h, WICK))).toBe(was);
     expect([croft(h, BRYN), as(h, BRYN, (g) => g.p.gold)]).toEqual([undefined, gold]);
     // back to one's own; a step away ends it too, and away from the plot nothing is told

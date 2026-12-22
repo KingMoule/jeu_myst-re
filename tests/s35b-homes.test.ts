@@ -4,12 +4,13 @@ import { RNG } from '../src/core/rng';
 import { charOf, mine, type Actor } from '../src/game/actor';
 import type { Game } from '../src/game/game';
 import { GOALS } from '../src/game/goals';
-import { AWAY_MAX, HOME_REF, applyHomestead, build, claimCroft, crofterJoins, homeLevel, homeRuntime, homeVisitAct, homestead, homesteadCoarse, homesteadSimTick, hostOf, mountedTrophies, pickHost, stallSale, stockStall, storeAll, takeMat } from '../src/game/homestead';
+import { AWAY_MAX, HOME_REF, applyHomestead, build, claimCroft, croftGuest, crofterJoins, homeLevel, homeRuntime, homeVisitAct, homestead, homesteadCoarse, homesteadSimTick, hostOf, mountedTrophies, pickHost, stallSale, stockStall, storeAll, takeMat } from '../src/game/homestead';
 import { addMat } from '../src/game/inventory';
 import { setOnShelf, shelfOf } from '../src/game/lore';
-import { stallStop } from '../src/game/croftguests';
+import { CROFTWALK_REF, croftWalkRuntime, holdStallLooker, stallBarterers, stallStop } from '../src/game/croftguests';
 import type { AgentState } from '../src/game/state';
 import { TOWN_X, TOWN_Y } from '../src/game/world';
+import { ADMIRE_COARSE_EVERY, DECORS } from '../src/data/homestead';
 import { CURIO_IDS } from '../src/data/lore';
 import { as, heard, withKeeper } from './s33b-kit';
 import { drift, inRealm } from './s34-kit';
@@ -174,10 +175,21 @@ describe('the crofts in a realm phase', () => {
     expect(bad).toEqual([]);
     expect([a.mine.homestead!.visits, b.mine.homestead!.visits]).toEqual([0, 1]);
     g.removeActor(b.id);
+    expect(hostOf(g, w)).toBeUndefined();
     w.task = { kind: 'idle', ref: HOME_REF, until: 1e12 };
     inRealm(g, () => homeVisitAct(g, w));
     expect(w.task.until).toBe(0);
     expect(a.mine.homestead!.visits).toBe(0);
+  });
+
+  it("a looker at one's stall barters with that owner alone, and one's guest for the night is no one else's", () => {
+    const { g, a, b, w } = claimed();
+    const { walks } = croftWalkRuntime(g);
+    w.task = { kind: 'idle', ref: CROFTWALK_REF, until: 1e12 };
+    walks.set(w.id, { kind: 'stall', phase: 'look', at: 0, linger: 1e9, farmFor: 0, host: b.ref });
+    expect([a, b].map((x) => as(g, x, () => [stallBarterers(g).length, holdStallLooker(g, w)]))).toEqual([[0, false], [1, true]]);
+    as(g, b, () => (homeRuntime(g).guest = { id: w.id, until: 1e9 }));
+    expect([a, b].map((x) => as(g, x, () => croftGuest(g)?.id))).toEqual([undefined, w.id]);
   });
 
   it('with nobody who has a croft: nothing happens, no guest stops at the stall', () => {
@@ -231,10 +243,12 @@ describe('the time without them', () => {
       const was = rt.admireCoarse;
       const h = homestead(g)!;
       h.lv = {};
+      h.decor = [DECORS[0].id];
       crofterJoins(g);
       expect(h.left).toBeUndefined();
       expect(AWAY_MAX).toBe(86400);
       expect(rt.admireCoarse - was).toBeLessThanOrEqual(AWAY_MAX);
+      expect(h.admired).toBe(AWAY_MAX / ADMIRE_COARSE_EVERY);
     });
   });
 });
