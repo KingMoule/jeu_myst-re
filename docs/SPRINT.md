@@ -31,3 +31,14 @@ Goals (owner priority -> role):
 Hand-off still open: ML4 working works on `wip/works2` (10 failures in the full suite, see the roadmap).
 
 ## Shipped
+- 01:34 session (06:34 UTC): #399 (goal 5, `release.mjs` over REST, proved by merging itself), vNEXT in one combined
+  release (goal 2: the Keeping Pool; goal 3: Polish UI 4; goal 4: QA 13, two small defects fixed). QA's gate on the pool
+  failed first and found a real spawn flaw, live since Old Rootgrubber. The merge waited for #398 (the server's launch) at
+  the local session's request.
+- **Hand-off (goal 1, not shipped):** ML3 slice 2 on branch `feat/cuttings2` (plan docs/design/ml3-cuttings2.md): the
+  loop, its 7 scenarios and the trading post row are done. It moves the simhash on purpose (full 655f9b4e, core 24fb5128
+  on v0.210.0), so the solo pins must be recorded again. Left: rebase on main after #398; re-record s33-save, s34b-save,
+  s34c-save, s35-save and qa_s34c (their `*_LIVE` values only on the Windows PC); about 300 test files never ran on it; a QA
+  gate; a shot of the post; the release alone in its own PR. `qa-recent2` was moved from seed 4242 to 4243 there: QA to confirm.
+- Lessons: a change to `state.ts` or `places.ts` makes `--changed` nearly the full suite (337 of 373 files): plan one
+  combined release an hour, not several. Check open PRs of the local session before merging: each merge costs it a CI run.

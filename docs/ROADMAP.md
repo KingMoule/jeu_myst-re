@@ -121,6 +121,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] (v0.175.0) ML5 Benefactors (gameplay-programmer): gold-rich non-masons and guild banks buy blocks off the book and lay them
     on the lowest open course, capped per day (game/works.ts, data/works.ts chat). Next: benefactor marks on the
     plaque, a Chronicle line when gifts finish a course, slate-block supply so tier-2 works draw gifts.
+  - [ ] (hand-off 2026-12-22: built on `feat/cuttings2`, not shipped; what is left is on docs/SPRINT.md) ML3 slice 2: adventurers find, raise, brew and trade the Undercroft goods.
   - [x] ML3 Undercroft cuttings (gameplay-programmer + technical-artist): deep Hollow Stair floors drop cuttings that
     grow in a shaded croft bed and feed two new recipes (data/crops, items, recipes, homestead; dungeon, farming). —
     v0.205.0, player-side slice (simhash unchanged). Follow-ups: adventurers who delve find and sell spare cuttings on the
