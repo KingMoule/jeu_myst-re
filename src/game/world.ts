@@ -1941,8 +1941,7 @@ export class World implements GameWorld {
         const d = Math.hypot(x - t.x, y - t.y);
         if (d < lo || d > reach) continue;
         // (in the woods, roads are never far: a grove place keeps GROVE_ROAD tiles off them, and 14 from the other places)
-        // (step 30's keep the late places' 12: every road campsite stays; and, while there is room, 8 off the haunts)
-        if (step === 30 && !loose && this.spawners.some((sp) => Math.hypot(sp.x - x, sp.y - y) < 8)) continue;
+        // (step 30's keep the late places' 12: every road campsite stays)
         if (this.lateSpotOk(x, y, z, step === 30 ? 12 : loose ? 2 : GROVE_ROAD, loose ? 10 : 14)) {
           this.settlePlace(def.id, def.kind, x, y);
           break;

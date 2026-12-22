@@ -136,7 +136,9 @@ function prepare(kind, what, { checks = true, dry = false } = {}) {
     const r = sh(cmd, env);
     if (!r.ok) {
       undo();
-      const lines = r.out.split('\n').filter((l) => /FAIL|×|✗|error|Error|Tests |AssertionError/.test(l)).slice(0, 30);
+      // (what failed, not every passed test with "error" or a "×" in its title)
+      const all = r.out.replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => !/^\s*✓/.test(l));
+      const lines = all.filter((l) => /^\s*FAIL |^\s*× |✗|error|Error|Tests /.test(l)).slice(0, 60);
       die(2, `CHECK FAILED: ${name}\n${(lines.length ? lines : r.out.split('\n').slice(-30)).join('\n')}`);
     }
     const sum = r.out.replace(/\x1b\[[0-9;]*m/g, '').split('\n').find((l) => /^\s*Tests\s/.test(l));
