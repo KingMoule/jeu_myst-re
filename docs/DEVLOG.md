@@ -3522,4 +3522,6 @@
 - The same mistake, fixed: the goal and quest marker of a station (now the nearest open hub's), a 'zone' step's land, places and stations named in chat, places on the realm map after a reload, the cook's Hearth when several are met, and the places that point to another (the skiff's map never marked the shrine there).
 - The plan lists a field at Sallowmere that its yard has no room for (`NO_ROOM`; a test holds the plan to the ground for all 12 hubs).
 - Left as they are: node and monster marks (the nearest awake one), what the lookout, the forge and the lantern say of camps, ruins and veins (those met), a 'zone' arrow and a zone's name in chat (by family, not by land; the chat one still searches the solo map's size), repeated cairns on the realm map after a reload.
+- QA: PASS after two fixes. Pinning a far riddle froze the realm page (the zone arrow's search generated chunks across the realm: 45 frames in 6 s, worst 3.3 s; now 864, worst 12 ms): it asks the plan (`farZoneAt`), open lands only. Peopling a new realm no longer names a first solver for a riddle that was not posted.
+- Open: a zone arrow aims at the nearest land of the family, not the quest's own; q_masons_debt step 1 has no mark until a slate crag is awake.
 - Solo unchanged, both simhashes equal. No save change.
