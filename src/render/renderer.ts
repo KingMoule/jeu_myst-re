@@ -45,6 +45,7 @@ import { contactShade, HOVERING, hoverLift, hoverShade, shadeDisc, skyShade, TRE
 import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
 import { dayPhase, daylight, lerpHex, windowGlow, type Daylight } from './daylight';
+import { lampMoth, paintCrossing, paintShop, shopLight, townMark } from './towncraft';
 import { BASE } from '../data/items';
 import { bedAround, blockKind, DAMP, DAMP_TINT, dampBlock, edgeAmt, fillAround, fillCorners, iceAmt, raggedTile, snowAmt, SOFT } from './groundedge';
 
@@ -737,7 +738,8 @@ export class Renderer implements Host3D {
   /** The CSS cursor last set on the canvas (changed only when it differs). */
   private cursor = '';
   /** Light glows, drawn after the world (and after the classic-2D night tint, so lamps shine through it). */
-  private glows: { x: number; y: number; r: number; rgb: string; k: number }[] = [];
+  private glows: { x: number; y: number; r: number; rgb: string; k: number; moth?: number }[] = [];
+  private readonly reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)');
   /** How the Hollow Stair's props draw (delve.ts): through drawSprite, the glow overlay and the 3D lamp lights. */
   private propHost!: PropHost;
   /** How Thistledown Croft's pieces draw (render/homestead.ts). */
@@ -1085,6 +1087,9 @@ export class Renderer implements Host3D {
           ctx.fillRect(tx * TS, ty * TS + TS - 3, TS, 3);
         }
       }
+    const crossX = TOWN_X + 0.5 - cx * CHUNK, crossY = TOWN_Y + 0.5 - cy * CHUNK;
+    if (!this.g.delve && soloMap(w) && crossX > -2 && crossY > -2 && crossX < CHUNK + 2 && crossY < CHUNK + 2)
+      paintCrossing(ctx, crossX * TS, crossY * TS);
     drawStairwell(this.g, ctx, cx * CHUNK, cy * CHUNK, CHUNK);
     // buildings intersecting this chunk
     for (const st of w.houses?.length ? [...w.houses, ...w.stations] : w.stations) {
@@ -1179,12 +1184,19 @@ export class Renderer implements Host3D {
     }
     ctx.fillStyle = shade(L.roof, -0.45);
     ctx.fillRect(ox - 2, oy + roofH - 1, W + 4, 2);
+    const mark = townMark(st);
+    if (mark) paintShop(ctx, st, L, ox, oy, roofH, houseWindows(st), mark);
     if (st.id === 'market') {
       // (the factor's awning is patched hide and fen-green)
       const [c1, c2] = st.site ? [L.trim, '#56663a'] : ['#e8d8a8', '#9b2d2d'];
       for (let x = 0; x < W + 4; x += 6) {
         ctx.fillStyle = x % 12 === 0 ? c1 : c2;
         ctx.fillRect(ox - 2 + x, oy + roofH + 1, 6, 4);
+        if (mark) {
+          ctx.fillRect(ox - 1 + x, oy + roofH + 5, 4, 1);
+          ctx.fillStyle = shade(x % 12 === 0 ? c1 : c2, -0.25);
+          ctx.fillRect(ox - 2 + x, oy + roofH + 4, 6, 1);
+        }
       }
     }
     if (st.site === 'scorchwell') {
@@ -1204,6 +1216,15 @@ export class Renderer implements Host3D {
       ctx.fillRect(ox + W - 14, oy - 8, 8, 14);
       ctx.fillStyle = '#ff7a2d';
       ctx.fillRect(ox + 10, oy + H - 10, 8, 6);
+      if (mark) {
+        ctx.fillStyle = '#9c4930';
+        ctx.fillRect(ox + 11, oy + H - 12, 6, 2);
+        ctx.fillStyle = '#ffce67';
+        ctx.fillRect(ox + 11, oy + H - 7, 6, 3);
+        ctx.fillStyle = '#382b2b';
+        for (let i = 0; i < 3; i++) ctx.fillRect(ox + 11 + i * 2, oy + H - 9, 1, 5);
+        ctx.fillRect(ox + 9, oy + H - 5, 10, 1);
+      }
     }
     if (st.id === 'vault') {
       // iron-banded door and a lock plate
@@ -2432,15 +2453,33 @@ export class Renderer implements Host3D {
     const w = this.g.world;
     for (const st of w.houses?.length ? [...w.houses, ...w.stations] : w.stations) {
       if (st.bx + st.w < wx0 - 1 || st.bx > wx1 + 1 || st.by + st.h < wy0 - 1 || st.by > wy1 + 1) continue;
+      const light = shopLight(st.bx, st.by, k, this.t);
+      if (light < 0.01) continue;
+      const detailed = townMark(st);
+      if (detailed) {
+        const [x, y] = this.worldToScreen(st.bx + st.w / 2, st.by + st.h);
+        ctx.globalAlpha = light;
+        ctx.fillStyle = '#ffbe56';
+        ctx.fillRect(x - 4 * p, y - p, 8 * p, p);
+        this.glows.push({ x, y, r: this.scale * 0.92, rgb: '255,151,60', k: light });
+      }
       for (const w of houseWindows(st)) {
         const [sx, sy] = this.worldToScreen(st.bx + w.x / TS, st.by + w.y / TS);
-        const flick = 0.94 + Math.sin(this.t * 2.1 + st.bx + w.x) * 0.04;
-        ctx.globalAlpha = Math.min(1, k * flick);
-        ctx.fillStyle = '#ffc463';
-        ctx.fillRect(sx, sy, w.w * p, w.h * p);
-        ctx.fillStyle = '#fff0b8';
-        ctx.fillRect(sx + p, sy + p, (w.w - 2) * p, Math.max(1, w.h - 3) * p);
-        this.glows.push({ x: sx + (w.w * p) / 2, y: sy + (w.h * p) / 2, r: this.scale * 0.55, rgb: '255,170,80', k: 0.9 * k });
+        ctx.globalAlpha = light;
+        if (detailed) {
+          for (let dx = 0; dx < w.w; dx += 4) {
+            ctx.fillStyle = '#fff0b8';
+            ctx.fillRect(sx + dx * p, sy, 2 * p, 2 * p);
+            ctx.fillStyle = '#ffbe63';
+            ctx.fillRect(sx + dx * p, sy + (w.h - 2) * p, 2 * p, 2 * p);
+          }
+        } else {
+          ctx.fillStyle = '#ffc463';
+          ctx.fillRect(sx, sy, w.w * p, w.h * p);
+          ctx.fillStyle = '#fff0b8';
+          ctx.fillRect(sx + p, sy + p, (w.w - 2) * p, Math.max(1, w.h - 3) * p);
+        }
+        this.glows.push({ x: sx + (w.w * p) / 2, y: sy + (w.h * p) / 2, r: this.scale * 0.55, rgb: '255,170,80', k: 0.9 * light });
       }
     }
     ctx.globalAlpha = 1;
@@ -2456,6 +2495,8 @@ export class Renderer implements Host3D {
       gl.addColorStop(1, `rgba(${o.rgb},0)`);
       ctx.fillStyle = gl;
       ctx.fillRect(o.x - o.r, o.y - o.r, o.r * 2, o.r * 2);
+      if (o.moth !== undefined && !(this.reducedMotion && this.reducedMotion.matches))
+        lampMoth(ctx, o.x, o.y, this.scale, o.moth, this.t, this.night);
     }
     ctx.globalCompositeOperation = 'source-over';
   }
@@ -2720,7 +2761,8 @@ export class Renderer implements Host3D {
         // the glow around the light (an effect: a 2D overlay at the lantern's height), brighter after dusk
         const [sx, sy] = this.worldToScreen(cx, by - 0.05, h);
         const r = this.scale * (biome ? 1.1 : 1.5 + 0.4 * this.night) * (1 + Math.sin(this.t * 3 + x) * 0.04);
-        this.glows.push({ x: sx, y: sy, r, rgb: biome ? flame : '255,210,120', k: biome ? 1 : 0.8 + 0.45 * this.night });
+        this.glows.push({ x: sx, y: sy, r, rgb: biome ? flame : '255,210,120', k: biome ? 1 : 0.8 + 0.45 * this.night,
+          moth: !biome && this.night > 0.45 ? (x * 17 + y * 7) % 29 : undefined });
         return;
       }
       case 'signpost':

@@ -3487,3 +3487,10 @@
 - Phone held sideways: a wider, shorter goal card; no goal scrolls at 844x390 (45 of 48 did), 5 at 740x360 and 667x375, 37 at 568x320.
 - The welcome-back report tells of a festival that closed and a contest called off (`src/ui/awayreport.ts`; it compares the save before and after, nothing new is saved).
 - Shots at 844x390, 667x375 (3D and classic 2D), 740x360 and a portrait phone without page errors. Not checked: a real phone.
+
+## v0.214.1 — Polish: town art direction (Codex)
+- Seven original signs in the roof batch and classic painter. Timber, stone, cut panes, brass caps and
+  a road inlay at the solo crossing. Keep the existing building silhouettes, labels and interaction points.
+- Lamps, a small motion-sensitive night effect and staggered lighting for windows and thresholds.
+- Added a visual guide and regression checks for pixel bounds, geometry batching, fades and lighting.
+  No new dependencies, gameplay, networking or save changes.

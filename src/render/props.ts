@@ -10,32 +10,33 @@ export const LAMP_LIGHT_H = 1.0;
 export const BRAZIER_LIGHT_H = 0.65;
 
 export const LAMP = [
-  '...k...',
-  '..kkk..',
-  '.kkkkk.',
-  '.kLWLk.',
-  '.kWWWk.',
-  '.kLWLk.',
-  '.kkkkk.',
-  '..kpk..',
-  '...p...',
-  '...p...',
-  '...p...',
-  '...p...',
-  '...p...',
-  '...p...',
-  '...p...',
-  '...p...',
-  '...p...',
-  '...p...',
-  '...p...',
-  '..ppp..',
-  '.ppppp.',
+  '....G....',
+  '...gkg...',
+  '..gkkkp..',
+  '.Ggggggg.',
+  '..kLWLk..',
+  '..kWWWk..',
+  '..kLWLk..',
+  '..ggggg..',
+  '...pkp...',
+  '..g.k.g..',
+  '...pgp...',
+  '....k....',
+  '....k....',
+  '....k....',
+  '....k....',
+  '....k....',
+  '...pgp...',
+  '...pkp...',
+  '...pkp...',
+  '..pggkp..',
+  '..pkkkp..',
+  '.ppppppp.',
 ];
 
 /** A town street lamp: iron post, glass lantern. */
 export function lampSprite(): HTMLCanvasElement {
-  return fromMatrix('prop:lamp', LAMP, { k: '#3a322c', p: '#2a2420', L: '#ffd27a', W: '#fff4cf' });
+  return fromMatrix('prop:lamp', LAMP, { k: '#564439', p: '#2a2420', g: '#aa6734', G: '#f7c374', L: '#ffd27a', W: '#fff4cf' });
 }
 
 const BRAZIER = [

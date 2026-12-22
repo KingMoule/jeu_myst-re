@@ -9,6 +9,7 @@ import type { Station } from '../../game/world';
 import { TS, VS } from './consts';
 import { voxelGeometry } from './voxel';
 import { cellUV, packAtlas, paintAtlas } from './atlas';
+import { paintMark, townMark } from '../towncraft';
 
 export type Look = { roof: string; wall: string; trim: string };
 export const FACADE_PAD_X = 4;
@@ -334,10 +335,40 @@ export class Parts {
   }
 }
 
+// All relief belongs to the solid batch. Work in the roof's local plane with
+// its origin on the front eave. One short run per cut, not a mesh per pixel.
+function dressRoof(solid: Parts, mark: readonly number[], cx: number, width: number, y: number,
+  z: number, rise: number, run: number) {
+  const pitch = -Math.atan2(run, rise);
+  const length = Math.hypot(run, rise);
+  const trim = (x: number, up: number, w: number, h: number, d: number, color: string) => {
+    const geom = new THREE.BoxGeometry(w, h, d).translate(x, up, 0.015).rotateX(pitch);
+    solid.add(geom, color, cx, y, z);
+  };
+  for (const side of [-1, 1]) {
+    const x = side * (width / 2 - 0.045);
+    trim(x, length / 2, 0.11, length, 0.10, '#69412d');
+    for (const up of [0.06, length - 0.06]) trim(x, up, 0.16, 0.15, 0.14, '#d59b51');
+    solid.box(0.14, 0.15, 0.14, '#754529', cx + x, y + rise + 0.095, z - run);
+  }
+  trim(0, 0.04, width - 0.25, 0.048, 0.06, '#bf8749');
+  const pixel = 1 / TS;
+  const plate = Math.min(length * 0.23, 0.5);
+  trim(0, plate, 12 * pixel, 12 * pixel, 0.12, '#3a231d');
+  let depth = 0.08;
+  paintMark(mark, (x, row, w, h, color) => {
+    const cut = new THREE.PlaneGeometry(w * pixel, h * pixel);
+    cut.translate((x + w / 2 - 5.5) * pixel, plate + (5.5 - row - h / 2) * pixel, depth).rotateX(pitch);
+    solid.add(cut, color, cx, y, z);
+    depth += 0.0007;
+  });
+}
+
 function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   const g = new THREE.Group();
   const W = st.w;
   const D = st.h;
+  const mark = townMark(st);
   const dims = houseDims(st);
   const Hw = dims.wall * VS;
   const R = dims.rise * VS;
@@ -392,7 +423,11 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   // the roof's colour, on every vertex (the shingle texture is grey, shared by all roofs)
   const tint = roofTint(L.roof);
   const col = new Float32Array(pos.length);
-  for (let i = 0; i < col.length; i += 3) col.set([tint.r, tint.g, tint.b], i);
+  for (let i = 0; i < col.length; i += 3) {
+    const top = pos[i + 1] === ridge;
+    const light = !mark ? 1 : top ? 1.3 : 0.64;
+    col.set([tint.r * light, tint.g * light, tint.b * light], i);
+  }
   rg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   rg.computeVertexNormals();
   const roof = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: roofPattern(), vertexColors: true, side: THREE.DoubleSide }));
@@ -408,7 +443,12 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
   solid.box(W + 2 * o + 0.04, 0.07, 0.12, shadeHex(L.roof, -0.45), cx, ridge + 0.02, zm);
   solid.box(W + 2 * o, 0.05, 0.06, shadeHex(L.roof, -0.45), cx, eave - 0.01, z1 + o);
   // details by station
+  if (mark) dressRoof(solid, mark, cx, W + 2 * o, eave, z1 + o, ridge - eave, z1 + o - zm);
   const ch = chimneyOf(st);
+  if (mark && ch) {
+    solid.box(0.42, 0.105, 0.42, '#997457', ch.x, ch.top - 0.06, ch.z);
+    solid.box(0.21, 0.028, 0.21, '#2c2325', ch.x, ch.top, ch.z);
+  }
   if (ch) solid.box(0.32, R * 0.7 + ch.h, 0.32, ch.color, ch.x, Hw + R * 0.35 + ch.h / 2 + 0.05, ch.z);
   if (st.id === 'alembic') solid.add(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 10), '#b8703a', x1 - 0.7, ridge + 0.1, zm + 0.1);
   if (st.id === 'lodge') lodgeAntlers(solid, cx, ridge, zm, L.trim);
@@ -442,8 +482,22 @@ function house(st: Station, L: Look, facade: HTMLCanvasElement): THREE.Group {
     const wh = ((w.h / wallPx) * Hw);
     const x = x0 + (w.x + w.w / 2) / TS;
     const y = Hw - ((w.y + w.h / 2 - wallTopPx) / wallPx) * Hw;
-    panes.push(new THREE.PlaneGeometry(ww, wh).translate(x, y, z1 + 0.006));
+    if (mark) {
+      for (const dx of [-2, 2]) {
+        const px = x + dx / TS;
+        if (w.h === 5) {
+          for (const dy of [-1.5, 1.5])
+            panes.push(new THREE.PlaneGeometry(2 / TS, 2 * Hw / wallPx).translate(px, y + dy * Hw / wallPx, z1 + 0.006));
+        } else panes.push(new THREE.PlaneGeometry(2 / TS, wh).translate(px, y, z1 + 0.006));
+      }
+    } else panes.push(new THREE.PlaneGeometry(ww, wh).translate(x, y, z1 + 0.006));
     halos.push(new THREE.PlaneGeometry(ww * 3.2, wh * 3.6).translate(x, y, z1 + 0.012));
+  }
+  if (mark) {
+    // A line of light under the door and a pool on the paving. Both share the
+    // pane/halo material and follow the building when it fades behind a player.
+    panes.push(new THREE.PlaneGeometry(0.51, 0.045).translate(cx, 0.15, z1 + 0.038));
+    halos.push(new THREE.PlaneGeometry(1.9, 2.5).rotateX(-Math.PI / 2).translate(cx, 0.025, z1 + 0.2));
   }
   if (panes.length) {
     const p = new THREE.Mesh(mergeGeometries(panes), pane);

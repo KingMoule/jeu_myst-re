@@ -874,6 +874,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   ground (technical artist) so the wind gusts can follow them; rain on the 3D view (streaks, darker light) to match
   the drizzle heard; a guest's song could pick up the town's favourite phrase; footfall echo under the Hollow Stair.
 - [x] v0.205.2 Lighting: raise daylight bounce on east and west walls while keeping the night palette.
+- [x] v0.214.1 — Seven town roof marks, crafted street lamps, road inlay and staggered dusk lighting.
+  See ART_DIRECTION.md for the pixel grid, palette, motion and batching rules.
 - [x] The dungeon portal ring is a smooth ellipse among pixel art; snap it to the pixel grid. — v0.207.4: the stairwell is pixel art painted into the ground art.
 - [ ] Ragged ground borders could also read diagonal neighbours (concave corners stay square). (Look 3: low value)
 - [x] Optional: `ICE.crackAmt` 0.3 -> 0.45 if ice cracks read too faint. — v0.207.4: cracks read fine in a local look, kept at 0.3

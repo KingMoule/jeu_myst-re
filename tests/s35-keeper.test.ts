@@ -73,7 +73,6 @@ function longRun() {
   const def = WORK[WAY];
   ensureWorks(g.s).laid[WAY] = def.courses[0] - 2;
   const mason = g.s.agents[0];
-  mason.bag[def.block] = 20;
   const d0 = drift(g);
   const seen = {
     contests: [] as boolean[],
@@ -111,7 +110,11 @@ function longRun() {
           seen.letGo.push(!x.mine.favor!.cur);
         }
       }
-      if (i === 400) seen.laid = inRealm(g, () => agentLay(g, mason, def.block, 10, null));
+      if (i === 400) {
+        // Supply the staged action here. Over 400 live updates the mason can use or sell earlier stock.
+        mason.bag[def.block] = (mason.bag[def.block] ?? 0) + 20;
+        seen.laid = inRealm(g, () => agentLay(g, mason, def.block, 10, null));
+      }
       if (i === 500) openFest(g);
       if (i === 600) {
         offers(g, a, FEST_GOAL);
