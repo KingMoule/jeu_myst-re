@@ -412,9 +412,11 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [x] S3.3a — v0.206.0: `PlayerWorld` part 1: ruins, moon, outposts, explored (goals, lore, attune and sets checked).
   - [x] S3.3b — v0.207.3: `places` in `PlayerWorld` (finds, days, story stages, omens per player); stones, visits, omen deed and boar body stay the realm's; first kills per payee.
   - [x] S3.3: with two payees the Rootgrubber first-kill flag goes only to the first until places' first kills are per player. — v0.207.3: first kills are per payee.
-  - [ ] (claimed: local 2026-12-21) S3.4 (gameplay; S3.4a and S3.4b built and judged on feat/s34-economy and feat/s34b-boards, S3.4c caravans next): economy by player id: order owners, realm mailboxes for offline players, contracts per player.
-  - [ ] S3.4 follow-up: a player who leaves keeps resting orders, and per-player caravan shares (`pDmg`); caravans `bank` / `playerShare` stay one saved pool until then.
-  - [ ] S3.5 (gameplay): `PlayerWorld` part 2: works, rivalry, loans, season keepsakes, homestead, sponsored cargo.
+  - [x] S3.4 (gameplay): economy by player id: order owners, realm mailboxes for offline players, contracts per player. — v0.208.2: done by S3.4a, S3.4b and S3.4c.
+    - [x] S3.4a — v0.208.2: the market by player: order owners, fills and mail for an absent player, cancel by owner only.
+    - [x] S3.4b — v0.208.2: one Contract Board for several players: standing, titles, commissions, the Moot's order, needs and gatherings per player; honours and thanks wait for an absent player.
+    - [x] S3.4c — v0.208.2: caravans by player: guards' shares by ref, absent guards and sponsors paid and told at the join, the sponsored wagon and its goods on the book by owner, unsold crates to their owner's mailbox.
+  - [ ] S3.5 (gameplay): `PlayerWorld` part 2: works, rivalry, loans, season keepsakes, homestead.
   - [ ] S3.5: goal and lore-shelf checks that read `homestead` or `works.mine`.
   - [ ] S3.5: the 'tusk' trophy (homestead.ts trophyEarned) reads s.places; read the owner's own places when homestead moves into PlayerWorld.
   - [ ] S3.6 (engine, after S2.3): `RealmHost` with many actors, per-character lock, player doc v2, `maxPlayers`, idle
@@ -424,20 +426,28 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] S3.6 perf: if the 16-client profile shows `rootTick` or the world-boss telegraph, turn their `g.roster` `for…of` loops into indexed loops like `quarry`.
   - [ ] S3.7 (engine): interest per actor, other players on the wire and in the client (≤ 16 kB/s mean per player).
   - [ ] S3.7: playerPlaces caches om once per actor; add resetPlayerPlaces(g) and call it when sites.places arrives.
+  - [ ] S3.7 also: the market mirror per viewer (never `away`); the contracts mirror per viewer: own standing, commissions and role Needs, never another player's standing ("Build plan S3.4b" §8); the wagon per viewer: own share as a number, 'sponsor' only for its sponsor ("Build plan S3.4c" §7).
   - [ ] S3.6/S3.7: loot visibility on the server (`lootDiff` canTake filter, the loot intent).
   - [ ] S3.6: until the documents are split, the first server actor still uses `g.s` as its own world; apply the `ensureX` repairs to a joiner's saved `PlayerWorld` at join (a damaged `outpost.found` would throw inside `someMine` and stop the tick for everyone).
   - [ ] S3.6: the far outpost's caravan road depends on who is online and can flicker as players come and go; consider a saved 'found by someone' flag for the realm.
   - [ ] S3.6: everyBelow is true with no player in the game, so visits, omens, the boar's sleep and the stockade stop on an empty server; decide, one change in actor.ts.
   - [ ] S3.6: save the realm's answered omens ({ key, endAt } per place) in the realm document (after a restart a later joiner's live omen gives a second deed), then turn the it.fails of tests/qa_s33b.test.ts into it.
   - [ ] S3.6 QA: the first player leaving; S3.12 QA: a real Stair run with several players.
+  - [ ] S3.6 also: save `mailbox`, `tele` and `market.away` with the realm; the character after `addActor`; re-own or cancel orders left under `player`; clean up a deleted character's orders, crates and mail; cap resting orders per player; faucets per head in `/status`.
+  - [ ] S3.6 also: the split of contracts between the realm's and the player's document, and chat routing by kind ("Build plan S3.4b" §8).
+  - [ ] S3.6 also: sponsorCargo and crates owned by 'sponsor' get their player's ref at the first boot ("Build plan S3.4c" §7).
+  - [ ] Before S3.6 goes live: a Contract Board station in the realm's town.
   - [ ] S3.8 (engine + gameplay): the transfer journal and the Exchange (escrow, 3 s lock, taxed gold); dupe suite.
+  - [ ] S3.8 also: the journal covers a crash between the realm's save and the player's (a fill could pay twice or never).
   - [ ] S3.9 (gameplay): chat between players (scopes, own budget, rates, mute, block, tabs and density).
   - [ ] S3.10 (gameplay): mixed parties of players and adventurers.
   - [ ] S3.10: party roles and crediting per player (`parties.onKill`, mates' rolls, gold cut).
   - [ ] S3.11 (gameplay): adventurers react to every player (per-player caps, bonds, greetings, the absent remembered).
   - [ ] S3.11 follow-up: in bonds `onTrade` and wherever a realm phase pays or bonds "me", use `isPlayerRef(seller)` + the counterpart's own ref.
+  - [ ] S3.11 also: the Chronicle's player lines for every player (`pKills`, `pGold`); the 12-bond cap shared by players; gifts by ref (`bonds.maybeGift` reads the keeper).
   - [ ] S3.12 (engine): instances: the Hollow Stair per party (closed on the server until then).
   - [ ] S3.12 follow-up: stair interactions read the per-actor `pending` during a realm phase (no stair click is acted on for a second player or under a keeper).
+  - [ ] S3.12 also: `killMonster` still reads the acting player's Stair in realm phases (harmless with a keeper).
   - [ ] S3.13a (ui-ux): first join (inviter on the start picker, "Find your friend"), plates and knot legend, player card,
     wayfarers list.
   - [ ] S3.13b (ui-ux): the Exchange window, chat tabs and scope chip, party frame with players, phone layouts.
@@ -446,6 +456,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] S3.14 follow-up: `scripts/strays.ts` groups stray reads by stack with `onStray` (solo shows ~199 strays a tick today).
   - [ ] S3.14: items per head with two players are about 1.33x solo because elite spoils are not scaled per paid player; tune the health steps.
   - [ ] S3.14: a world boss grown for extra players raises `contributorMin` mid-fight for everyone, adventurers included; base the threshold on its health before growth (`baseHp ?? maxHp`) or check adventurers' world-boss pay with 2 and 4 actors.
+  - [ ] S3.14: watch the per-head faucets (guards' pay, Moot rewards and gifts) with many players.
   - [ ] S3.15 (gameplay, after launch): challenges between players (contests, a sparring bout at a muster point).
   - [ ] S3.x: two players who search the same ruin on the same day get the same find (each with their own dry streak): decide whether that is wanted.
   - [ ] S3.x perf: `eachPlayer` allocates a closure per player per call (about 2 per tick on the chunked map); inline if a profile shows it. `ensureOutpost`'s `'time' in s` test is fragile. `intros` has no owner.
@@ -826,6 +837,8 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] Big realm: ragged seams between land shades (straight seams between grass shades today).
 - [ ] Big realm: shore foam is missing for about 5 s after arriving (also on main before Look 3).
 - [ ] The Warden's seal is still a smooth ellipse among pixel art.
+- [ ] Polish: a far-road caravan that turned back says "goods are in town" at the gate (solo text; re-pin s34c-save on purpose).
+- [ ] Chronicle: the headline "…; an absent wayfarer Toasted" needs a capital or a name.
 
 
 
@@ -1002,7 +1015,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 ## Economy health
 - [ ] Rare top-tier goods (Clearsight Philter, some motes) go untraded in some 30-day realms: add steadier demand.
 - [x] Seedable Sim/Game RNG (v0.12.1).
-- [ ] (claimed: local 2026-12-21) R2.1 bench p95 over its 3 ms target on main (docs/CODEX_HANDOFF.md P3-49aea59): engine-programmer profiles `tradeAtPost`/`placeOrder` once S3.4a has landed.
+- [x] R2.1 bench p95: fixed on main by v0.207.2 (docs/CODEX_HANDOFF.md P4); retested after S3.4 in v0.208.2: tip p95 1.40-1.86 ms against base 1.55-2.24 ms, limit 3 ms.
 - [ ] Tools: `release.mjs land` after a hand rebase of an already pushed release branch pushes without a lease (PUSH FAILED) and keeps the old PR title; detect a stale remote release commit and replace it with a lease, then retitle.
 - [ ] Revisit vendor floor faucet (largest faucet in v0.1). (v0.183.0: Economy 9 vendor glut for adventurers' dumps,
   vendor share of gold in ~55% -> ~33%; next: a big-purse gold sink tied to crafting or the works, rich demand for rift
@@ -1056,6 +1069,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [x] v0.51.1 — QA on homesteaders, eaten food, starter kits, goal marker (tests/qa15.test.ts).
 - [x] v0.57.1 — Seeded item-id counter (`GameState.idSeq`, `it_<n>` ids): same-seed realms are fully identical.
 - [ ] Old-save fixture test once SAVE_VERSION is bumped the first time.
+- [ ] `migrate` repairs a damaged market or mailbox (today the readers tolerate it).
 
 ## Done
 - [x] v0.28 — Trapping: warrens in every zone, real-time snares, critter goods feeding alchemy/cooking, agent trap lines.

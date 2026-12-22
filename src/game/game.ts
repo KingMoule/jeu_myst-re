@@ -16,7 +16,7 @@ import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './in
 import { makeItem, randomDrop, vendorPrice } from './loot';
 import type { Settlement } from './market';
 import { computeStats, applyTonics, armorReduction, STASH_TAB_COST, STASH_TAB_SIZE, sanitizeTabName, type GameState, type PlayerState, type Stats } from './state';
-import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
+import { KEEPER_ID, KEEPER_REF, SOLO_REF, actorOf, charOf, isMe, isPlayerRef, makeActor, mine, newPlayerWorld, refOf, type Actor, type ActorRuntime, type PlayerWorld } from './actor';
 import { LEASH_R, canTake, fightGoesOn, forPlayersNear, killPayees, scaleChance, scaleForPlayers, unscale } from './shares';
 import { TOWN_X, TOWN_Y, TOWN_R, type GatherNode, type HiddenSite, type PlaceSite, type Station, type Warren } from './world';
 import type { GameWorld } from './worldlike';
@@ -40,7 +40,7 @@ import { makeRegional } from './regionals';
 import { onWorldBossDeath, worldBossTick } from './worldboss';
 import { bountyHit, bountyTick, onBountyDeath, type BountyMark } from './questboard';
 import { factorProceeds, factorReturn } from './factor';
-import { CARAVAN_REF, SCORCH_CV_REF, SPONSOR_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorSale, sponsorUnsold } from './caravans';
+import { CARAVAN_REF, SCORCH_CV_REF, caravanPos, caravanSale, caravanTick, hurtCaravan, sponsorOf, sponsorSale, sponsorUnsold } from './caravans';
 import { onRaiderDeath, raidTick } from './raids';
 import { seasonTick, seasonalGather, seasonalMonster } from './seasons';
 import { RUIN_REACH, moonTick, ruinAt, searchRuin } from './ruins';
@@ -54,6 +54,7 @@ import { outpostTick, respawnPoint, restMul } from './outpost';
 import { applyHomestead, homeRestMul } from './homestead';
 import { loreTuning, playerHarvest } from './lore';
 import { campRestMul } from './roadcamps';
+import { awayGold, awayItem, awayMat, collectAway, mailboxOf } from './mail';
 import { teleCraft, teleDeath, teleGather, teleGold, teleHit, teleHurt, teleKill, teleLoot, teleTick, teleUse, teleXp } from './telemetry';
 
 export type Ref = 'player' | string; // 'player' or agent id
@@ -663,7 +664,7 @@ export class Game {
     this.players.set(id, a);
     this.byRef.set(ref, a);
     this.roster.push(a);
-    this.withActor(a, () => this.recalc());
+    this.withActor(a, () => (this.recalc(), collectAway(this))); // (S3.4a: and what came for them while away)
     return a;
   }
 
@@ -820,22 +821,23 @@ export class Game {
     L[reason] = (L[reason] ?? 0) + g;
   }
   credit(owner: Ref, gold: number, _reason: string) {
-    // S3.1b (sweep rule R4, the worked example): a player's ref pays that player, as the acting one; an offline
-    // player's ref (no actor) pays nobody until S3.4's realm mailbox
+    // S3.1b (sweep rule R4, the worked example): a player's ref pays that player, as the acting one; S3.4a: the ref of
+    // a player who is not in the game is paid into the mail the realm holds for them (mail.ts), here and just below
     const pa = actorOf(this, owner);
     if (pa)
       this.withActor(pa, () => {
         this.p.gold += gold;
-        if (gold > 0 && _reason !== 'refund') (this.p.stats.goldEarned += gold), teleGold(this.s, _reason, gold);
+        if (gold > 0 && _reason !== 'refund') (this.p.stats.goldEarned += gold), teleGold(this, _reason, gold);
         if (gold > 0 && (_reason === 'vendor' || _reason === 'market sale' || _reason === 'gear sale')) this.p.stats.sales = (this.p.stats.sales ?? 0) + 1;
         this.emit('gold');
       });
+    else if (isPlayerRef(owner)) awayGold(this, owner, gold, _reason);
     else if (owner === CARAVAN_REF) {
       // the caravan's goods sold off the order book: the money goes home with the factor (caravans.ts)
       caravanSale(this, gold);
-    } else if (owner === SPONSOR_REF) {
-      // Caravans 3: the player's sponsored cargo sold at the factor (their share; the cut leaves)
-      sponsorSale(this, gold);
+    } else if (sponsorOf(owner)) {
+      // Caravans 3: a player's sponsored cargo sold at the factor (their share; the cut leaves)
+      sponsorSale(this, sponsorOf(owner)!, gold);
     } else if (owner === SCORCH_CV_REF) {
       // Caravans 4: Scorchwell's consigned Reach goods sold on the town book: the gold rides back to the factor's purse
       factorProceeds(this, gold);
@@ -849,26 +851,33 @@ export class Game {
     if (pa)
       this.withActor(pa, () => {
         const left = addMat(this.p.inv, mat, qty);
-        if (left > 0) this.s.market.mailbox.mats[mat] = (this.s.market.mailbox.mats[mat] ?? 0) + left;
+        if (left > 0) this.mailMat(mat, left);
         this.emit('inv');
       });
-    else if (owner === SPONSOR_REF) sponsorUnsold(this, mat, qty);
+    else if (isPlayerRef(owner)) awayMat(this, owner, mat, qty);
+    else if (sponsorOf(owner)) sponsorUnsold(this, sponsorOf(owner)!, mat, qty);
     else if (owner === SCORCH_CV_REF) factorReturn(this, mat, qty);
     else {
       const a = this.sim.byId(owner);
       if (a) a.bag[mat] = (a.bag[mat] ?? 0) + qty;
     }
   }
+  /** Goods that did not fit in the acting player's bags wait in their Trading Post mailbox. */
+  private mailMat(mat: string, qty: number) {
+    const mats = mailboxOf(this).mats;
+    mats[mat] = (mats[mat] ?? 0) + qty;
+  }
   giveItem(owner: Ref, item: Item) {
     const pa = actorOf(this, owner); // (R4, as `credit`)
     if (pa)
       this.withActor(pa, () => {
         if (!addItem(this.p.inv, item)) {
-          this.s.market.mailbox.items.push(item);
+          mailboxOf(this).items.push(item);
           this.system('Your bags are full — the item was sent to your Trading Post mailbox.');
         }
         this.emit('inv');
       });
+    else if (isPlayerRef(owner)) awayItem(this, owner, item);
     else {
       const a = this.sim.byId(owner);
       if (a) this.sim.receiveItem(a, item);
@@ -880,7 +889,7 @@ export class Game {
     const before = this.level(skill);
     const gained = amount * (1 + this.stats.xpGain / 100) * (this.sim?.guilds.xpBoost(refOf(this), skill, amount) ?? 1);
     this.p.xp[skill] += gained;
-    if (gained > 0) (this.xpDrops[skill] = (this.xpDrops[skill] ?? 0) + gained), teleXp(this.s, skill, gained);
+    if (gained > 0) (this.xpDrops[skill] = (this.xpDrops[skill] ?? 0) + gained), teleXp(this, skill, gained);
     const after = this.level(skill);
     this.emit('xp', skill, amount);
     if (after > before) {
@@ -1021,7 +1030,7 @@ export class Game {
     // S3.2: any player in the game, by their character (solo: the player)
     const pa = this.byRef.get(ref);
     if (pa) return charOf(this, pa);
-    if (ref === CARAVAN_REF) return this.delve && this.world === this.delve.floor.world ? null : caravanPos(this);
+    if (ref === CARAVAN_REF) return this.roster.some((a) => a.rt.delve?.floor.world === this.world) ? null : caravanPos(this);
     if (this.delve?.allies?.length && this.world === this.delve.floor.world) return allyPos(this, ref);
     const a = this.sim.byId(ref);
     return a && a.online && a.hp > 0 ? a : null;
@@ -1211,7 +1220,7 @@ export class Game {
           return false;
         }
         const it = l.entry.item;
-        teleLoot(this.s, it.rarity);
+        teleLoot(this, it.rarity);
         this.float(this.p.x, this.p.y - 1.5, it.name, itemColor(it), it.rarity >= 3);
         if (it.rarity >= 3) {
           this.say('', `You found ${isSpecial(it) ? 'a ' + itemRarityName(it) + ' item' : RARITY_NAMES[it.rarity]}: [${it.name}]`, 'loot', itemColor(it));
@@ -1244,7 +1253,7 @@ export class Game {
     const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)) * powerDamageTakenMul(this) * attuneDamageTakenMul(this) * (1 - Math.min(60, this.stats.ward ?? 0) / 100));
     this.p.hp -= dmg;
     this.lastHurt = this.now;
-    teleHurt(this.s, src, dmg);
+    teleHurt(this, src, dmg);
     this.float(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
     this.emit('hurt');
     if (this.p.hp <= 0) this.playerDie(src);
@@ -1258,7 +1267,7 @@ export class Game {
     this.ledger('out', 'death', lost);
     playerWear(this, 'death');
     this.p.stats.deaths++;
-    teleDeath(this.s, src);
+    teleDeath(this, src);
     // in town, or by the stockade's watchfire once found if it is the nearer (outpost.ts)
     const wake = respawnPoint(this);
     this.p.x = wake.x;
@@ -1474,7 +1483,7 @@ export class Game {
     } finally {
       this.teleSrc = 'basic';
     }
-    if (this.cooldowns[ab.id] !== cd) teleUse(this.s, ab.id);
+    if (this.cooldowns[ab.id] !== cd) teleUse(this, ab.id);
   }
 
   private castAbility(i: number) {
@@ -1616,7 +1625,7 @@ export class Game {
     this.healPlayer(MAT[e.id].heal!);
     this.potionCdUntil = this.now + POTION_CD;
     this.p.stats.quaffs = (this.p.stats.quaffs ?? 0) + 1;
-    teleUse(this.s, 'draught:' + e.id);
+    teleUse(this, 'draught:' + e.id);
     this.addFx('heal', this.p.x, this.p.y);
     this.emit('sfx', 'drink');
     this.emit('inv');
@@ -1832,7 +1841,7 @@ export class Game {
     const rcp = RECIPE[recipeId];
     if (!rcp) return;
     if (this.level(rcp.skill) < rcp.level) return this.toast(`Requires ${SKILL_BY_ID[rcp.skill].name} ${rcp.level}`, '#ff8080');
-    if (!playerKnowsRecipe(this.s, rcp)) return this.toast('A patron\'s trade secret: earn their trust on the Contract Board.', '#ff8080');
+    if (!playerKnowsRecipe(mine(this), rcp)) return this.toast('A patron\'s trade secret: earn their trust on the Contract Board.', '#ff8080');
     if (!this.nearStation(rcp.station)) return this.toast('You must stand at the station.', '#ff8080');
     if (!this.hasInputs(rcp)) return this.toast('Missing materials.', '#ff8080');
     // a pack is sewn on once, each onto the one before it (leatherwork.ts)
@@ -1915,7 +1924,7 @@ export class Game {
       this.system(`You sew the ${pack.name} onto your pack: your bags now hold ${this.p.inv.length} slots.`, '#e0c890');
     } else if (rcp.outMat) {
       const left = addMat(this.p.inv, rcp.outMat.id, rcp.outMat.qty);
-      if (left) this.s.market.mailbox.mats[rcp.outMat.id] = (this.s.market.mailbox.mats[rcp.outMat.id] ?? 0) + left;
+      if (left) this.mailMat(rcp.outMat.id, left);
       this.float(this.p.x, this.p.y - 1.2, `+${rcp.outMat.qty} ${MAT[rcp.outMat.id].name}`, MAT[rcp.outMat.id].color);
     } else if (rcp.outGear) {
       const lvl = this.level(rcp.skill);
@@ -1934,7 +1943,7 @@ export class Game {
     }
     this.addXp(rcp.skill, rcp.xp);
     this.p.stats.crafted++;
-    teleCraft(this.s, rcp.id);
+    teleCraft(this, rcp.id);
     const made = rcp.outMat?.id ?? rcp.outGear?.base ?? rcp.id;
     const qty = rcp.outMat?.qty ?? 1;
     this.act('craft', made, qty);
@@ -2252,7 +2261,7 @@ export class Game {
           addMat(p.inv, n.def.yields, dbl);
           seasonalGather(this, 'player', n.def.skill, n.def.yields, 1, { x: n.x + 0.5, y: n.y - 0.2 });
           this.p.stats.gathered += dbl;
-          teleGather(this.s, n.def.id, dbl);
+          teleGather(this, n.def.id, dbl);
           this.float(n.x + 0.5, n.y - 0.2, `+${dbl} ${MAT[n.def.yields].name}`, MAT[n.def.yields].color);
           if (gt.find && this.r.chance(gt.find)) {
             const f = nextTierFind(n);

@@ -250,6 +250,23 @@ export interface Trade {
   q: number;
 }
 
+/** Gold, goods and gear waiting for a player at the Trading Post. */
+export interface Mailbox {
+  gold: number;
+  mats: Record<string, number>;
+  items: Item[];
+}
+/** S3.4a: what came for a player who is not in the game (mail.ts), and in how many sales. */
+export interface AwayMail extends Mailbox {
+  sales: number;
+  /** S3.4b: standing earned at a gathering that ended without them, by patron id. */
+  rep?: Record<string, number>;
+  /** S3.4c: what happened to them meanwhile (a caravan they guarded or sent): lines said at the join, oldest first. */
+  notes?: string[];
+  /** S3.4c: their counters (`PlayerState.stats`) that went up meanwhile, by how much. */
+  stats?: Partial<Record<'caravans' | 'sponsored' | 'sponsorGold', number>>;
+}
+
 export interface MarketState {
   orders: Order[];
   listings: Listing[];
@@ -257,7 +274,9 @@ export interface MarketState {
   nextId: number;
   taxCollected: number;
   /** Items/gold delivered to the player while away from the post. */
-  mailbox: { gold: number; mats: Record<string, number>; items: Item[] };
+  mailbox: Mailbox;
+  /** S3.4a (the shared realm only): what the realm holds for absent players, by ref, until they join. Never solo. */
+  away?: Record<string, AwayMail>;
 }
 
 export interface RiftState {
@@ -335,8 +354,9 @@ export interface GameState {
   /** Thistledown Croft, the player's homestead: claimed once, built up over time (optional; homestead.ts). */
   homestead?: HomesteadSave;
   /** Caravans 3: the cargo of the player's sponsored wagon while it is on the road, so a reload mid-trip gives it back
-   * (optional; caravans.ts, cleared when the trip delivers, turns back or is plundered). */
-  sponsorCargo?: { mat: string; qty: number } | null;
+   * (optional; caravans.ts, cleared when the trip delivers, turns back or is plundered). S3.4c: `by`, whose, by ref
+   * (missing: the solo player's). */
+  sponsorCargo?: { mat: string; qty: number; by?: string } | null;
   /** Last game build version this save has seen (for the in-world "new age" notice). */
   lastVersion?: string;
   /** Stonewright works: blocks laid, the plaque's marks, the player's own (optional; works.ts ensureWorks). */

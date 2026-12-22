@@ -136,7 +136,7 @@ describe('S3.1a actor kernel', () => {
       if (withB) second(g);
       for (let i = 0; i < 600; i++) g.update(0.1);
       // (the wall-clock stamps of newGame aside)
-      return JSON.stringify(g.s, (k, v) => (k === 'tele' || k === 'savedAt' || k === 'created' ? undefined : v));
+      return JSON.stringify(g.s, (k, v) => (k === 'tele' || k === 'supply' || k === 'savedAt' || k === 'created' ? undefined : v));
     };
     expect(run(true)).toBe(run(false));
   });

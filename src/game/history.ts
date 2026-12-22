@@ -1,4 +1,5 @@
 import { MAT, MATERIALS } from '../data/items';
+import { charOf } from './actor';
 import type { Game } from './game';
 import type { GameState } from './state';
 import { guildBankTotal } from './guilds';
@@ -46,7 +47,8 @@ export function newHistory(): EconHistory {
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const fin = (v: number) => (Number.isFinite(v) ? v : 0);
 
-export function moneySupply(s: GameState): number {
+/** Every coin in the realm. With `g`, the purses and mailboxes of all the players in the game (not only `s.player`'s). */
+export function moneySupply(s: GameState, g?: Game): number {
   let escrow = 0;
   for (const o of s.market.orders) if (o.side === 'buy') escrow += o.price * o.qty;
   const agents = s.agents.reduce((t, a) => t + fin(a.gold), 0);
@@ -54,7 +56,17 @@ export function moneySupply(s: GameState): number {
   let purses = 0;
   const ports = s.outpost?.ports;
   if (ports) for (const k in ports) purses += fin(ports[k].purse);
-  return fin(s.player.gold) + agents + fin(escrow) + fin(s.market.mailbox?.gold ?? 0) + guildBankTotal(s) + purses;
+  let gold = g ? 0 : fin(s.player.gold);
+  let mail = fin(s.market.mailbox?.gold ?? 0);
+  if (g)
+    for (const a of g.roster) {
+      gold += fin(charOf(g, a).gold);
+      if (a.mine !== s) mail += fin(a.mine.mailbox?.gold ?? 0);
+    }
+  // S3.4a: what the realm holds for absent players
+  const away = s.market.away;
+  if (away) for (const ref in away) mail += fin(away[ref]?.gold ?? 0);
+  return gold + agents + fin(escrow) + mail + guildBankTotal(s) + purses;
 }
 
 export function ledgerTotals(s: GameState): { gin: number; gout: number } {
@@ -75,7 +87,7 @@ export function ensureHistory(s: GameState): EconHistory {
   return h;
 }
 
-export function takeSnapshot(s: GameState): EconSnap {
+export function takeSnapshot(s: GameState, g?: Game): EconSnap {
   const h = ensureHistory(s);
   const L = ledgerTotals(s);
   const prices: Record<string, number> = {};
@@ -91,7 +103,7 @@ export function takeSnapshot(s: GameState): EconSnap {
   const index = ratios.length ? (ratios.length % 2 ? ratios[(ratios.length - 1) / 2] : (ratios[ratios.length / 2 - 1] + ratios[ratios.length / 2]) / 2) : 1;
   const snap: EconSnap = {
     t: Math.round(s.time),
-    supply: Math.round(moneySupply(s)),
+    supply: Math.round(moneySupply(s, g)),
     faucet: Math.max(0, Math.round(L.gin - h.lastIn)),
     sink: Math.max(0, Math.round(L.gout - h.lastOut)),
     index: Math.round(fin(index) * 1000) / 1000,
@@ -179,7 +191,7 @@ export class History {
     const s = this.g.s;
     const h = s.history ?? ensureHistory(s);
     if (s.time >= h.nextAt) {
-      takeSnapshot(s);
+      takeSnapshot(s, this.g);
       h.nextAt = s.time + SNAP_EVERY;
     }
     tickChronicle(this.g, quiet || this.catchingUp > 0);

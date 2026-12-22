@@ -29,7 +29,8 @@ import { RIDDLE_REF, noticesCatchUp, riddleWalkAct } from './notices';
 import { whisperReply, whisperGossip } from './profile';
 import { Parties } from './parties';
 import { Guilds } from './guilds';
-import { actorOf, charOf, isMe, isPlayerRef, refOf } from './actor';
+import { actorOf, charOf, isPlayerRef, refOf } from './actor';
+import { tellSeller } from './mail';
 import { affinity, Bonds, bondsEdited, FRIEND, GRUDGE, fadeBonds } from './bonds';
 import { Ties } from './ties';
 import { agentSigilWants, delveCoarse, sigilCarveRecipe, sigilCarvedNews, sigilCarverNeeds, withOverworld } from './dungeon';
@@ -1658,7 +1659,7 @@ export class Sim {
       this.ties.update();
       this.merchants.tick();
       const posted = g.s.contracts.nextId;
-      if (tickContracts(g.s).length || posted !== g.s.contracts.nextId) g.emit('contracts');
+      if (tickContracts(g.s, g.roster).length || posted !== g.s.contracts.nextId) g.emit('contracts');
       agentsTakeContracts(g, this.r, 0.006, true);
       needsTick(g, 5, true); // adventurers' needs: post, raise, fill (needs.ts)
       tickGatherings(g, 5, false);
@@ -2653,7 +2654,7 @@ export class Sim {
       const filled = placeOrder(m, S, now, a.id, 'sell', mat, price, surplus, true, true);
       // undercutting someone's resting ask (or seeing the player do it) is noticed
       if (ask && ask.owner !== a.id && filled < surplus) {
-        if (isMe(this.g, ask.owner) && ask.price < belief * 0.9) this.bonds.onPlayerUndercut(a);
+        if (isPlayerRef(ask.owner) && ask.price < belief * 0.9) this.bonds.onPlayerUndercut(a, ask.owner);
         else if (!isPlayerRef(ask.owner) && price < ask.price * 0.97) this.bonds.onUndercut(ask.owner, a);
       }
     }
@@ -2738,10 +2739,7 @@ export class Sim {
         buyListing(m, S, l.id, a.id);
         // chat9: the buyer may show off the upgrade (side rng, own budgets)
         if (!this.quiet) this.director.bought('gear', a, `[${l.item.name}]`, Math.round(l.price), 0, 0, 0.5);
-        if (isMe(g, l.seller)) {
-          g.say('', `${a.name} bought your [${l.item.name}] for ${l.price}g.`, 'trade', '#ffd700');
-          g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * 0.94)}g)`, '#ffd700');
-        } else if (l.price >= BIG_SALE && !this.quiet) {
+        if (!tellSeller(g, l, a.name) && l.price >= BIG_SALE && !this.quiet) {
           // chat8: a big gear sale between adventurers; the seller (when online) or someone near them talks about it
           const sl = this.byId(l.seller);
           if (sl && sl.online && this.r.chance(0.8)) this.deedTalk('sale', sl, { item: `[${l.item.name}]`, gold: Math.round(l.price) });
@@ -3062,7 +3060,7 @@ export class Sim {
       croftWalkCoarse(g);
       this.merchants.tick();
       expireOrders(g.s.market, g.settlement, now);
-      tickContracts(g.s);
+      tickContracts(g.s, g.roster);
       agentsTakeContracts(g, this.r, Math.min(1, (0.006 * step) / 5), false);
       needsTick(g, step, false);
       tickGatherings(g, step, true);
