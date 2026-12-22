@@ -419,6 +419,11 @@ export class Ties {
 
   /** S3.5a: the acting player has just joined (`Game.addActor`): what ended without them is called off, as after a solo absence. */
   onJoin() {
+    this.callOff();
+  }
+
+  /** The acting player's offer or contest that ended while they were away goes; a contest that was running is told. */
+  private callOff() {
     const rv = mine(this.g).rivalry;
     const c = rv?.cur;
     if (!c || !this.over(c)) return;
@@ -430,8 +435,8 @@ export class Ties {
   coarseStep() {
     this.g.eachPlayer(() => {
       this.favors.coarseStep();
-      const rv = ensureRivalry(mine(this.g));
-      if (rv.cur && this.over(rv.cur)) rv.cur = undefined;
+      ensureRivalry(mine(this.g));
+      this.callOff();
     });
   }
 }
