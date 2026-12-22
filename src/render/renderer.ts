@@ -40,7 +40,7 @@ import { Color } from 'three';
 import { World3D, windAt, type Host3D } from './three/world3d';
 import { fadeStep, RAIN_AIR, rainFalls, rainLean, SNOW_AIR, snowDrift, snowFalls } from './three/weather';
 import { PX, type VoxelOpts } from './three/voxel';
-import { PITCH, VS } from './three/consts';
+import { VS } from './three/consts';
 import { contactShade, HOVERING, hoverLift, hoverShade, shadeDisc, skyShade, TREE_SHADE, type Shade } from './groundshade';
 import { WATER_Y } from './three/water';
 import { arrowSprite, blowTrail, HELD_DEFS, heldAngle, heldSprite, NOCK_BACK, nockedArrow, rhythmTrail, strike, tipOffset, toolKind, trailArc, twoHanded, trailColor, trailGlow, trailInner, weaponKind, workSwing, type HeldKind, type TrailSpan } from './weapons';
@@ -878,21 +878,32 @@ export class Renderer implements Host3D {
   }
 
   private decalMode = false;
-  /** Draw ground marks: in 3D onto the ground layer (so feet and walls cover them), in 2D straight on screen. */
+  /** 3D: the ground marks of the frame, painted together by flushGround. */
+  private marks: ((ctx: CanvasRenderingContext2D, s: number) => void)[] = [];
+  /**
+   * Draw ground marks: in 3D onto the ground layer (so feet and walls cover them), in 2D straight on screen. In 3D `f`
+   * runs at the end of the frame, twice (once to measure it, three/groundlayer.ts): it only paints. One call per mark
+   * (or per few marks close together) keeps the painted patches small.
+   */
   private onGround(f: (ctx: CanvasRenderingContext2D, s: number) => void) {
-    const three = this.three;
-    if (!three) return f(this.ctx, this.scale);
+    if (!this.three) return f(this.ctx, this.scale);
+    this.marks.push(f);
+  }
+  private flushGround() {
+    this.three?.paintGround(this.marks, this.paintMark);
+    this.marks.length = 0;
+  }
+  private paintMark = (f: (ctx: CanvasRenderingContext2D, s: number) => void, ctx: CanvasRenderingContext2D) => {
     const prev = this.ctx;
-    this.ctx = three.decalCtx;
+    this.ctx = ctx;
     this.decalMode = true;
-    three.useDecal();
     try {
-      f(this.ctx, this.scale);
+      f(ctx, this.scale);
     } finally {
       this.ctx = prev;
       this.decalMode = false;
     }
-  }
+  };
 
   screenToWorld(sx: number, sy: number): [number, number] {
     if (this.three) return this.three.unproject(sx, sy);
@@ -1847,7 +1858,7 @@ export class Renderer implements Host3D {
   render(dt: number) {
     const g = this.g;
     const ctx = this.ctx;
-    this.shades.length = 0; // (a frame that threw midway never flushed its own)
+    this.shades.length = this.marks.length = 0; // (a frame that threw midway never flushed its own)
     this.t += dt;
     const wind = this.windOverride ?? windAt(this.t);
     this.flap += dt * (1.2 + 2.6 * wind);
@@ -1927,10 +1938,9 @@ export class Renderer implements Host3D {
       }
 
     // ground marks (3D: painted on the ground, under feet and behind walls)
-    const marks = (g.s.rift.active && !g.delve) || (g.action?.type === 'attack' && !g.action.monster.dead) || g.path.length > 0;
-    if (marks) this.onGround((ctx, s) => {
-      // rift glow on the ground
-      if (g.s.rift.active && !g.delve) {
+    // rift glow on the ground
+    if (g.s.rift.active && !g.delve)
+      this.onGround((ctx, s) => {
         const [rx, ry] = this.worldToScreen(g.s.rift.x, g.s.rift.y);
         const rad = s * (3 + Math.sin(this.t * 3) * 0.3);
         const grd = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
@@ -1940,29 +1950,31 @@ export class Renderer implements Host3D {
         ctx.beginPath();
         ctx.arc(rx, ry, rad, 0, Math.PI * 2);
         ctx.fill();
-      }
-
-      // target ring
-      if (g.action?.type === 'attack' && !g.action.monster.dead) {
-        const m = g.action.monster;
+      });
+    // target ring
+    if (g.action?.type === 'attack' && !g.action.monster.dead) {
+      const m = g.action.monster;
+      this.onGround((ctx, s) => {
         const [mx, my] = this.worldToScreen(m.x, m.y);
         ctx.strokeStyle = 'rgba(255,80,80,0.8)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(mx, my, s * 0.45 * m.size, s * 0.2 * m.size, 0, 0, Math.PI * 2);
         ctx.stroke();
-      }
-      // destination marker
-      if (g.path.length) {
-        const [px, py] = g.path[g.path.length - 1];
+      });
+    }
+    // destination marker
+    if (g.path.length) {
+      const [px, py] = g.path[g.path.length - 1];
+      this.onGround((ctx, s) => {
         const [sx, sy] = this.worldToScreen(px + 0.5, py + 0.5);
         ctx.strokeStyle = 'rgba(255,230,120,0.7)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(sx, sy, s * 0.25, s * 0.12, 0, 0, Math.PI * 2);
         ctx.stroke();
-      }
-    });
+      });
+    }
 
     // onboarding: a soft ring under the current goal's target
     const gm = this.updateGoalMarker(dt);
@@ -1983,7 +1995,7 @@ export class Renderer implements Host3D {
     if (!g.delve && (roadCamps(g).length || coldRings(g).length)) this.onGround((gc) => drawRoadCampGround(gc, (x, y) => this.worldToScreen(x, y), g, inView));
     // Quests Q4: a hidden thing the player's quest step looks for: dark, bubbling mud (and the chest in it once it shows)
     const hid = hiddenSites(g).filter((h) => inView(h.x, h.y));
-    if (hid.length) this.onGround((gc, gs) => { for (const h of hid) if (h.id === 'dg_flagstone') this.flagstoneGround(gc, gs, h.x + 0.5, h.y + 0.5); else this.hiddenGround(gc, gs, h.x + 0.5, h.y + 0.3); });
+    for (const h of hid) this.onGround((gc, gs) => (h.id === 'dg_flagstone' ? this.flagstoneGround(gc, gs, h.x + 0.5, h.y + 0.5) : this.hiddenGround(gc, gs, h.x + 0.5, h.y + 0.3)));
     // the Keeping Pool: the black water under its frame
     if (!g.delve) for (const p of g.world.places ?? []) if (placeDef(p)?.kind === 'pool' && inView(p.x, p.y)) this.onGround((gc, gs) => this.poolGround(gc, gs, p));
 
@@ -2101,9 +2113,9 @@ export class Renderer implements Host3D {
     this.fallen(list, inView);
     list.push({ y: g.p.y, f: () => this.drawPlayer() });
     list.sort((a, b) => a.y - b.y);
-    if (three && telegraphs(g).length) three.useDecal(), drawWorldBossGround(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt);
+    if (three && telegraphs(g).length) this.onGround((gc, gs) => drawWorldBossGround(g, gc, (x, y) => this.worldToScreen(x, y), gs));
     else if (!three) drawWorldBossGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
-    if (three && currentGathering(g.s) && !g.delve) three.useDecal(), drawGatheringGround(g, three.decalCtx, (x, y) => three.decalPoint(x, y), three.decalPpt);
+    if (three && currentGathering(g.s) && !g.delve) this.onGround((gc, gs) => drawGatheringGround(g, gc, (x, y) => this.worldToScreen(x, y), gs));
     else if (!three) drawGatheringGround(g, ctx, (x, y) => this.worldToScreen(x, y), s);
     this.labels.length = 0;
     this.badgeRoom.length = 0;
@@ -2309,6 +2321,7 @@ export class Renderer implements Host3D {
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, cw, ch);
     this.flushShades();
+    this.flushGround();
     three?.end();
     // low health: a slow red heartbeat creeping in from the screen edges (eased in, never a hard flash)
     const hpPct = Math.max(0, g.p.hp / g.stats.maxHp);
@@ -2653,24 +2666,10 @@ export class Renderer implements Host3D {
   private groundShade(x: number, y: number, sh: Shade) {
     if (this.three && sh.a > 0.01) this.shades.push(x, y, sh.rx, sh.ry, sh.a);
   }
-  /** Draw the queued contact shades in one go, beneath every ground mark of the frame (rings keep their colour). */
+  /** Hand the queued contact shades to the 3D view (one instanced draw, beneath every ground mark of the frame). */
   private flushShades() {
     const q = this.shades;
-    if (!q.length) return;
-    this.onGround((ctx, s) => {
-      const disc = shadeDisc();
-      const sq = s * Math.sin(PITCH);
-      ctx.globalCompositeOperation = 'destination-over';
-      for (let i = 0; i < q.length; i += 5) {
-        const [sx, sy] = this.worldToScreen(q[i], q[i + 1]);
-        const w = q[i + 2] * s;
-        const h = q[i + 3] * sq;
-        ctx.globalAlpha = q[i + 4];
-        ctx.drawImage(disc, sx - w, sy - h, w * 2, h * 2);
-      }
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-    });
+    if (this.three) for (let i = 0; i < q.length; i += 5) this.three.shade(q[i], q[i + 1], q[i + 2], q[i + 3], q[i + 4], shadeDisc());
     q.length = 0;
   }
 
@@ -4541,13 +4540,15 @@ export class Renderer implements Host3D {
    */
   private hazardGround(list: readonly Monster[], inView: (x: number, y: number) => boolean) {
     const g = this.g;
-    this.onGround((ctx, s) =>
-      drawHazards(g, ctx, s, this.t, list, {
-        toScreen: (x, y) => this.worldToScreen(x, y),
-        ry: (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : s * r * 0.46),
-        inView,
-      }),
-    );
+    // (one mark per monster: two fights at the edges of the view stay two small patches)
+    for (const m of list)
+      this.onGround((ctx, s) =>
+        drawHazards(g, ctx, s, this.t, [m], {
+          toScreen: (x, y) => this.worldToScreen(x, y),
+          ry: (x, y, sy, r) => (this.decalMode ? this.groundRy(x, y, sy, r) : s * r * 0.46),
+          inView,
+        }),
+      );
     const three = this.three;
     if (!three) return;
     const rate = EMBER_MOTES * moteRate(three.quality) * this.frameDt;

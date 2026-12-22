@@ -1,7 +1,7 @@
 /**
  * Soft contact shade on the ground (3D view) for things that come and go or move, so it cannot be baked into the
  * terrain like the walls' and decor's (World3D contactShaders): resource trees (felled and regrown) and monsters that
- * float over the ground. Drawn on the ground-decal layer. Classic 2D keeps its own shadow ellipses. Sizes in tiles.
+ * float over the ground. Drawn as instanced quads (World3D.shade). Classic 2D keeps its own shadow ellipses. Sizes in tiles.
  */
 
 /** Monster shapes that float over the ground. */
