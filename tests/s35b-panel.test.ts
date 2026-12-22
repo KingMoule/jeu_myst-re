@@ -148,6 +148,10 @@ describe('the croft window on the realm', () => {
     const shed = STRUCT.storehouse.levels[0].name;
     for (const part of [cottage, `${shed} Not built`, UPGRADES[0].name, `Bed 1: ${CROPS_BY_ID[CROP].name}`, 'Bed 2: Empty', `6 ${MAT[CROP].name} at 9g each`, '2 on the wall', '1 on the shelf']) expect(text).toContain(part);
     expect(text).not.toContain(UPGRADES[1].name);
+    expect(text).not.toMatch(/Beehive|Hen Coop/);
+    const f = faceOf('Wick');
+    tellCroftVisits(g, { owners: ['Wick'], face: { ...f, home: { ...f.home, hive: { at: 0, combs: 0 }, coop: { at: 0, eggs: 0 } } } });
+    expect(homesteadHtml(g)).toMatch(/Beehive.*Hen Coop/);
     expect(JSON.stringify(g.s.homestead)).toBe(own);
   });
 

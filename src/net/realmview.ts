@@ -564,6 +564,7 @@ export function bindGame(
     if ('crofts' in view.gs) tellCroftVisits(g, view.gs.crofts as CroftVisits | null);
     if (view.gs.homestead !== croftSeen[0] || view.gs.crofts !== croftSeen[1]) {
       croftSeen = [view.gs.homestead, view.gs.crofts];
+      g.recalc(); // (the trophy wall's xp: hanging another piece changes nothing of the character)
       g.emit('homestead');
     }
   };

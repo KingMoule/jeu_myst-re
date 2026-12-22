@@ -352,9 +352,10 @@ function visitHtml(face: CroftFace): string {
     const crop = plot ? CROP[plot.crop] : undefined;
     return row(crop ? MAT[crop.id].icon : '🟫', `Bed ${i + 1}: ${crop ? crop.name : '<span class="dim">Empty</span>'}`);
   }).join('');
+  const yard = (h.hive ? row('🐝', '<b>Beehive</b>') : '') + (h.coop ? row('🐔', '<b>Hen Coop</b>') : '');
   const st = h.stall;
   const stall = st ? row(MAT[st.id].icon, `${st.n} ${MAT[st.id].name} at <b style="color:#ffd700">${st.price}g</b> each`) : row('🧺', '<span class="dim">Empty</span>');
-  return `<div class="croft-visit">${structs}${ups ? head('🛠 Croft upgrades') + ups : ''}${head('🌱 Garden')}${beds}${head('🧺 The gate stall')}${stall}<p class="dim fs-xs">${h.wall?.length ?? 0} on the wall · ${h.shelf?.length ?? 0} on the shelf</p></div>`;
+  return `<div class="croft-visit">${structs}${ups ? head('🛠 Croft upgrades') + ups : ''}${head('🌱 Garden')}${beds}${yard}${head('🧺 The gate stall')}${stall}<p class="dim fs-xs">${h.wall?.length ?? 0} on the wall · ${h.shelf?.length ?? 0} on the shelf</p></div>`;
 }
 
 export function homesteadHtml(g: Game): string {
