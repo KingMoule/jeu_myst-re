@@ -2863,6 +2863,11 @@ Tests: "each of the five goals is met by ops alone on a host"; "q_laid_table by 
 Run: npm run typecheck; the files above; both simhash commands (unchanged); npm run build; npm run server:build
 ```
 
+Review of W1 and W2 (2026-12-22): ACCEPT. A visitor's window lists what is built (unbuilt upgrades left out), "Empty" for a bare stall, counts for the wall and the shelf, and names
+the hive and the coop (added at the review). 42 rules changed one at a time, all caught, after tests were added for: the face's exact contents, every croft op while looking, looking at oneself,
+a looker at one's stall and one's guest being nobody else's, the day's cap, the gate's width. W3.1 as built (`feat/s35b-open`) differs from its ticket twice: `\bcroft` leaves CLOSED_TALK (the filter
+also stops the queued lines of real sales at a gate stall, and trade talk of croft eggs); a claim not bought stays the goal shown, as in solo, and holds back no other goal.
+
 **§7 QA attacks** (after W2; on a host with 2 and 16 players)
 | Attack | Must hold |
 |---|---|
