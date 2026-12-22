@@ -3448,18 +3448,18 @@
 - A Need whose poster can no longer pay comes down (7 of 42 at a realm's start could not).
 - QA: PASS (2,400 trips, page equals server; 16 players clicking far: p95 20 ms, was 15).
 
-## vNEXT — Polish: UI 4 (ui-ux-designer)
+## v0.212.0 — Polish: UI 4 (ui-ux-designer)
 - Four small fixes (docs/design/polish-ui4.md): the skill pinned to the health frame is kept in `settings.hudSkill` (optional, no save bump; replaces the "session-local pins" note of P6); phone toasts keep to the lane beside the goal/quest card; the off-screen marker's label is placed by its real width, clear of its arrow (`src/render/labelspot.ts`); Chronicle headlines capitalise a nameless party.
 - Checks: 31 test files, `qa.mjs` (desktop, phone, 2D fallback), shots at 360x800, 812x375, 3D and classic 2D without page errors; simhash and save pins unchanged. Not checked: 320 px wide phones, a real phone.
 
-## vNEXT — The Keeping Pool (world-builder; content, middle levels; swarm built)
+## v0.212.0 — The Keeping Pool (world-builder; content, middle levels; swarm built)
 - The retrospective's first pick, a solo middle-levels item (docs/design/keeping-pool.md; no panel: one place, one session). A bog larder in the Mirefen: sink a bundle (hides, oak, vole haunches, moonbarley), haul it up 1-3 realm days later as leather, planks, jerky or brew. It never spoils; left the full count, the Peatmaw comes up with it. The first haul brings a parcel once.
 - Rules in `src/game/keepingpool.ts`, data in `src/data/keepingpool.ts`, look in `src/render/keepingpool.ts`; `PlaceDef.grove.step`, world gen step 30 on its own stream, 12 tiles off the roads so campsites stay put. Saved in the existing `places` maps, no save bump, simhash unchanged. Existing materials only.
 - QA gate: FAIL first (the Peatmaw came up on the player's own tile and had no leap), both fixed: `foeTile` in `src/game/keepingpool.ts` places it 1-2 tiles away, `behavior: 'leap'`, a blow 54.8 -> 36.5 before armour. Old Rootgrubber had the same spawn flaw and uses `foeTile` too; a place's own foe slides off whoever its leap hit (`src/game/behaviors.ts`).
 - Found by the full run: the solo world's pinned hash moves by the pool's one tile (tests/realmconfig.test.ts), the pool keeps the late places' 6 tiles off haunts where tests/monsters7.test.ts asked 8 of every place, and its solid tile bends paths on the seed of tests/s34c-save.test.ts, which opens that tile again so its pins hold as recorded.
 - Tests: tests/keepingpool.test.ts (14), tests/keepingpool-look.test.ts (5), tests/qa_pool.test.ts (8); world gen equal on 8 seeds but for the new tile; shots in 3D and classic 2D. Not checked: a real phone, the fight in 2D.
 
-## vNEXT — QA 13: a hunt across v0.207 to v0.210 (qa-tester)
+## v0.212.0 — QA 13: a hunt across v0.207 to v0.210 (qa-tester)
 - 11 cross-system scenarios (tests/qa_q13.test.ts): asks, bids, listings and the gate stall in one absence, season and week turning together, reloads in the middle of a festival, a contest and orders, full bags, 30 days away. Gold and goods balance in all of them.
 - Fixed: a hunting contest outlasted by an absence is said to be called off, once (`src/game/ties.ts`); the season's wording for herb finds (`src/game/seasons.ts`). tests/s35-save.test.ts maps the new words back before hashing, its pins are unchanged. No save bump, simhash unchanged.
 - Bounties were covered only lightly.
