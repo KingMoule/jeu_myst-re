@@ -72,8 +72,9 @@ describe('First hours 6: the Bee Tree', () => {
 
   it('is placed last: the other places and the decor before it are where they were', () => {
     const w = new World(WORLD_SEED);
-    expect(w.places[w.places.length - 1].id).toBe(ID);
-    expect(w.decor[w.decor.length - 1].kind).toBe('hive');
+    // (but for the places of the later step 30: the Keeping Pool)
+    expect(w.places.filter((p) => PLACE[p.id].grove?.step !== 30).at(-1)!.id).toBe(ID);
+    expect(w.decor.filter((d) => d.kind !== 'pool').at(-1)!.kind).toBe('hive');
     // the Greenwood's first four keep their own step (14)
     expect(w.places.slice(0, 4).map((p) => p.id)).toEqual(['gw_lookout', 'gw_cairn', 'gw_cache', 'gw_den']);
     expect(PLACES.filter((p) => p.id === ID)).toHaveLength(1);
