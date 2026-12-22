@@ -3411,7 +3411,7 @@
 - After QA: a backup is one moment of the realm even while saves go on (`npm run server:backup`); at most 4 sockets per key.
 - Tests: scripts/realmkill.ts, scripts/realmsoak.ts, tests/qa_s36a.test.ts, tests/server-s36-review.test.ts.
 
-## vNEXT — Quests Q11c: chapter 3, slice C (narrative-designer, gameplay-programmer; swarm built)
+## v0.210.0 — Quests Q11c: chapter 3, slice C (narrative-designer, gameplay-programmer; swarm built)
 - "The Door Below the Door" (5 steps) and "A Table Laid for Strangers" (6 steps): the croft's harvest, hive, eggs and gate stall count for quests, also while away; errands with hints get the hint clock; a guest with a need eats on the spot; a card whose chest pays what is owed names it; a unique listed for sale is held, not owed.
 - Plan docs/design/quests3c-build.md, words docs/design/quests3c-text.md; 8 swarm tickets in 3 waves, no handback on a rule.
 - Review: ACCEPT, no src defect; 47 single-rule mutations, 37 killed, 8 gaps closed, 2 equivalent; both quests played from accept to claim by clicks and ops (tests/questplay3c.test.ts).

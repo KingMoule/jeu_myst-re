@@ -23,7 +23,7 @@ export const NEWS_QUIET = 'Quiet work behind the scenes, for things to come.';
 
 /** Newest first. */
 export const NEWS: NewsEntry[] = [
-  { v: 'vNEXT', lines: ['Old stories in the realm have found their next page.', 'The book and the other windows read more cleanly as you scroll.'] },
+  { v: '0.210.0', lines: ['Old stories in the realm have found their next page.', 'The book and the other windows read more cleanly as you scroll.'] },
   { v: '0.209.0', lines: ['There is a fresh reason to look at the board now and then.', 'The realm has a longer memory than it lets on.'] },
   { v: '0.208.0', lines: ['New quests are out there, for those who read their clues closely.', 'Adventurers have started talking about the quests you take on.'] },
   { v: '0.207.4', lines: ['The shores and the ice have lost their straight edges.', 'Some answers now ring a little truer.'] },

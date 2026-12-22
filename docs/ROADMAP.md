@@ -54,7 +54,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   - [ ] Quests: let `q_drowned_asks` and `q_threefold` answer a wrong place too (`guess`), once their `miss.place` lines are rewritten to be read anywhere.
   - [ ] Server S3: when a raid pays each defender through `withActor`, check that the `raid` act goes with it.
   - [ ] Server: play "Smoke First" and "The Half-Cut Notch" by real clicks once the realm has their places.
-  - [x] vNEXT — Quests Q11c (chapter 3, slice C): "The Door Below the Door" and "A Table Laid for Strangers"; the croft's harvest, hive, eggs and gate stall count for quests, also while away; hints on errands; a unique listed for sale is not owed.
+  - [x] v0.210.0 — Quests Q11c (chapter 3, slice C): "The Door Below the Door" and "A Table Laid for Strangers"; the croft's harvest, hive, eggs and gate stall count for quests, also while away; hints on errands; a unique listed for sale is not owed.
   - [ ] The Long Round: a fifth road and a fifth hand (rows with `since`, a week still to come).
   - [ ] Questbook: the claim toast of the week's riddle reads the new week's reward when an old one is claimed late (the chat line is right).
   - [ ] Server: post the Long Round once the chunked realm has Scorchwell and its caravans.
