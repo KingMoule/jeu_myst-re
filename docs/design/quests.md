@@ -432,6 +432,7 @@ green, both simhashes equal to main's. It was then taken out again: the swarm bu
      restart could change a running riddle. The riddle is now drawn from every place of the realm, asleep or not.
      A notice's `sites` use the same realm-wide look. **Authored quests keep the awake-only look**: offering them realm
      wide would put C1 on offer in a realm that has no factor to finish it with (see "Later").
+     *(Changed 2026-12-22: REALM_CLOSED_QUESTS holds C1 back now, so authored quests ask the realm's plan too, `siteOpen`.)*
 
 | Op | Arguments | Server checks (all before anything changes) |
 |---|---|---|

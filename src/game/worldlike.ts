@@ -117,6 +117,16 @@ export interface GameWorld extends WorldLike {
    * has none. Its anchor, close by and free to ask; `exact`: its own tile (its chunk is made on the first ask).
    */
   placeSpot?(id: string, exact?: boolean): { x: number; y: number } | null;
+  /**
+   * A chunked realm only: does a station or a place `id` stand somewhere in its open lands, its chunk awake or not? By the
+   * realm's plan, free to ask (`stations` and `places` hold only what woke). What decides about far things asks this.
+   */
+  siteOpen?(id: string): boolean;
+  /**
+   * A chunked realm only: the station `id` nearest to (x, y) among the open hubs, awake or not: its own tile once its hub
+   * has been met, until then its hub's middle. Null: no open hub has one.
+   */
+  stationNear?(id: string, x: number, y: number): { id: string; name: string; x: number; y: number } | null;
 }
 
 /** A realm prop's state, as a hover badge and a click show it. */

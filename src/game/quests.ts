@@ -201,9 +201,14 @@ export function readWelcome(g: Game) {
   g.emit('quests');
 }
 
-/** Every place and station id this realm has (a quest's `sites` must all be here). */
+/**
+ * Does this realm have the station or place `id`, somewhere a player can go (a quest's `sites` must all be)? A chunked realm
+ * answers from its plan (`siteOpen`: the same for everyone, wherever they stand), the solo map from its lists.
+ */
 function siteExists(g: Game, id: string): boolean {
-  return g.world.stations.some((s) => s.id === id) || (g.world.places ?? []).some((p) => p.id === id);
+  const w = g.chunked && g.delve ? g.delve.over.world : g.world;
+  if (w.siteOpen) return w.siteOpen(id);
+  return w.stations.some((s) => s.id === id) || (w.places ?? []).some((p) => p.id === id);
 }
 
 function needsMet(g: Game, def: QuestDef): boolean {
@@ -216,8 +221,8 @@ function needsMet(g: Game, def: QuestDef): boolean {
   if (n?.skill && g.level(n.skill[0]) < n.skill[1]) return false;
   if (n?.croft && croftOwner(g) !== g.actor) return false;
   if (g.level('combat') < (def.offerAt ?? def.band[0] - 3)) return false;
-  // (a notice is the whole realm's: its place counts wherever the player is, a chunked realm's sleeping ones too)
-  return !def.sites || def.sites.every((s) => (isNotice(def.id) ? !!realmPlace(g, s) : siteExists(g, s)));
+  // (a notice's place counts from down the Hollow Stair too: realmPlace; a chunked realm's must be in an open land)
+  return !def.sites || def.sites.every((s) => (isNotice(def.id) && !g.chunked ? !!realmPlace(g, s) : siteExists(g, s)));
 }
 
 export function questStatus(g: Game, id: string): QuestStatus {
@@ -810,10 +815,14 @@ function usedTick(g: Game, now = false) {
   }
 }
 
-/** The stand-in's station in this realm (an outpost's building by its site). */
+/** The stand-in's station in this realm (an outpost's building by its site): of several hubs' met so far, the nearest. */
 function standInAt(g: Game, key: string) {
   const si = STAND_INS[key];
-  return si ? g.world.stations.find((s) => s.id === si.station && s.site === si.site) : undefined;
+  let best: Game['world']['stations'][number] | undefined;
+  if (si)
+    for (const s of g.world.stations)
+      if (s.id === si.station && s.site === si.site && (!best || dist(g.p.x, g.p.y, s.x + 0.5, s.y + 0.5) < dist(g.p.x, g.p.y, best.x + 0.5, best.y + 0.5))) best = s;
+  return best;
 }
 
 /**
@@ -1117,7 +1126,8 @@ export function stepZones(g: Game, def: QuestDef, st: StepDef): number[] {
   const w = st.where;
   if (w?.zone !== undefined) return [w.zone];
   if (w?.site) {
-    const at = g.world.stations.find((s) => s.id === w.site) ?? (g.world.places ?? []).find((p) => p.id === w.site);
+    // (a chunked realm's place whose chunk sleeps: about where it stands)
+    const at = g.world.stations.find((s) => s.id === w.site) ?? (g.world.places ?? []).find((p) => p.id === w.site) ?? g.world.placeSpot?.(w.site);
     if (at) return [g.world.zoneAt(at.x, at.y)];
   }
   for (const c of leaves(st.goal)) if ('act' in c && c.act === 'camp' && c.id?.startsWith('camp_')) return [+c.id.slice(5)];

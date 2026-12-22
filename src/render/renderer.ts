@@ -3336,7 +3336,7 @@ export class Renderer implements Host3D {
     if (this.t >= m.at || (goal?.key ?? '') !== m.key) {
       m.at = this.t + 0.4;
       const key = goal?.key ?? '';
-      const tgt = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, monsters: g.monsters, spots: markerSpots(g.world), zoneAt: (x, y) => g.world.zoneAt(x, y), mapW: g.world.mapW, mapH: g.world.mapH }, (id) => NODE_DEF[id]?.name ?? id) : null;
+      const tgt = goal?.spec ? findTarget(goal.spec, { px: g.p.x, py: g.p.y, nodes: g.world.nodes, stations: g.world.stations, stationAt: g.world.stationNear && ((id) => g.world.stationNear!(id, g.p.x, g.p.y)), monsters: g.monsters, spots: markerSpots(g.world), zoneAt: (x, y) => g.world.zoneAt(x, y), mapW: g.world.mapW, mapH: g.world.mapH }, (id) => NODE_DEF[id]?.name ?? id) : null;
       // a new target (or the first one) appears in place instead of gliding across the map
       if (tgt && (!m.tgt || key !== m.key || Math.hypot(tgt.x - m.x, tgt.y - m.y) > 6)) (m.x = tgt.x), (m.y = tgt.y), (m.a = Math.min(m.a, 0.2));
       m.tgt = tgt;

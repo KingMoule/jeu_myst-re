@@ -86,6 +86,8 @@ export interface MarkerWorld {
   py: number;
   nodes: readonly { x: number; y: number; charges: number; def: { id: string } }[];
   stations: readonly { id: string; name: string; x: number; y: number }[];
+  /** A chunked realm: the station `id` to point at, its hub met or not (GameWorld.stationNear); asked instead of `stations`. */
+  stationAt?: (id: string) => { id: string; name: string; x: number; y: number } | null;
   monsters: readonly { x: number; y: number; dead: boolean; boss: boolean; elite?: unknown; level: number; name: string }[];
   /** Places, warrens, the Hollow Stair's mouth... (centre of their tile). Optional. */
   spots?: readonly MarkerSpot[];
@@ -121,7 +123,7 @@ export function findTarget(spec: GoalTargetSpec | undefined, w: MarkerWorld, nod
   if (!spec) return null;
   const d = (x: number, y: number) => Math.hypot(x - w.px, y - w.py);
   if ('station' in spec) {
-    const st = w.stations.find((s) => s.id === spec.station);
+    const st = w.stationAt ? w.stationAt(spec.station) : w.stations.find((s) => s.id === spec.station);
     if (!st) return null;
     const x = st.x + 0.5, y = st.y + 0.5;
     return { x, y, kind: 'station', label: st.name, ref: st.id, dist: d(x, y) };

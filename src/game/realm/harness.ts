@@ -118,6 +118,8 @@ export class RealmGameWorld implements GameWorld {
   /** Spawners (indices) of a regional elite slain before its chunk fell asleep -> when it comes back (game time). */
   private readonly awayUntil = new Map<number, number>();
   private readonly stationSites = new Set<string>();
+  /** The hub of each hub station met, for `stationNear`. */
+  private readonly stationHub = new Map<string, Station>();
   /** How many of `stations` are the start hub's. */
   private homeStations = 0;
   /** Rings and ruins already listed (by site id). */
@@ -316,6 +318,30 @@ export class RealmGameWorld implements GameWorld {
     return s ? { x: s.x, y: s.y } : { x: a.x, y: a.y };
   }
 
+  /** By the plan alone: no chunk is made or woken. */
+  siteOpen(id: string): boolean {
+    const plan = this.big.plan;
+    const a = PLACE[id] ? realmAnchor(plan, id) : undefined;
+    if (a) return plan.isWoven(a.region);
+    if (id === 'homestead') return !!this.croft;
+    for (const h of plan.hubs()) if (h.woven && hubHas(h, id)) return true;
+    return false;
+  }
+
+  stationNear(id: string, x: number, y: number): { id: string; name: string; x: number; y: number } | null {
+    if (id === 'homestead') return this.stations.find((s) => s.id === id) ?? null;
+    let best: { id: string; name: string; x: number; y: number } | null = null;
+    let bd = Infinity;
+    for (const h of this.big.plan.hubs()) {
+      const st = h.woven ? hubHas(h, id) : undefined;
+      if (!st) continue;
+      const at = this.stationHub.get(`${h.id} ${id}`) ?? { id, name: st[1], x: h.musterX, y: h.musterY };
+      const d = (at.x - x) ** 2 + (at.y - y) ** 2;
+      if (d < bd) ((bd = d), (best = at));
+    }
+    return best;
+  }
+
   /** A site by id: its anchor's chunk (a site stands in its anchor's chunk). */
   private siteById(id: string): RealmSite | null {
     const a = realmAnchor(this.big.plan, id);
@@ -467,6 +493,7 @@ export class RealmGameWorld implements GameWorld {
         this.stationSites.add(s.id);
         const [bx, by, w, h] = s.rect;
         const site: Station = { id: st[0], name: st[1], x: s.x, y: s.y, bx, by, w, h };
+        if (s.kind === 'station') this.stationHub.set(`${s.hub} ${site.id}`, site);
         if (s.kind === 'house') this.houses.push(site);
         else if (s.hub === this.start) this.stations.splice(this.homeStations++, 0, site);
         else this.stations.push(site);
@@ -608,11 +635,23 @@ export class RealmGameWorld implements GameWorld {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const tierOf = tierOfBand;
 
-/** A site's anchor (R1.9's and R1.3's: the chunk it stands in), by id. */
-const ANCHORS = new WeakMap<RealmPlan, Map<string, { x: number; y: number }>>();
-function realmAnchor(plan: RealmPlan, id: string): { x: number; y: number } | undefined {
+/**
+ * Services the plan gives a hub whose yard has no room for them (content.ts hubStations tries the ground): not on the map.
+ * tests/realmfar.test.ts holds this list to what every hub really has.
+ */
+const NO_ROOM = new Set(['sallowmere field']);
+
+/** The station `id` (a solo id) among a hub's services, if it stands there: its id and name. */
+function hubHas(h: { id: string; stations: readonly string[] }, id: string): readonly [Station['id'], string] | undefined {
+  for (const s of h.stations) if (STATION_OF[s]?.[0] === id && !NO_ROOM.has(`${h.id} ${s}`)) return STATION_OF[s];
+  return undefined;
+}
+
+/** A site's anchor (R1.9's and R1.3's: the chunk it stands in) and its land, by id. */
+const ANCHORS = new WeakMap<RealmPlan, Map<string, { x: number; y: number; region: number }>>();
+function realmAnchor(plan: RealmPlan, id: string): { x: number; y: number; region: number } | undefined {
   let m = ANCHORS.get(plan);
-  if (!m) ANCHORS.set(plan, (m = new Map(realm2Anchors(plan).map((a) => [a.id, { x: a.x, y: a.y }]))));
+  if (!m) ANCHORS.set(plan, (m = new Map(realm2Anchors(plan).map((a) => [a.id, { x: a.x, y: a.y, region: a.region }]))));
   return m.get(id);
 }
 

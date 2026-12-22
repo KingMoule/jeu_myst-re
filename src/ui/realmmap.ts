@@ -17,7 +17,7 @@ import type { RealmGameWorld } from '../game/realm/harness';
 import type { HubInfo, RealmPlan } from '../game/realm/plan';
 import { REGIONAL_COLOR } from '../game/regionals';
 import { ELITE_COLOR } from '../data/elites';
-import { placeDef } from '../data/places';
+import { PLACES, placeDef } from '../data/places';
 import { placeSeen } from '../game/places';
 import { lookTileColor, COARSE_KIND, LOOK_NAMES, type RealmTiles } from '../render/realmlooks';
 import {
@@ -371,6 +371,12 @@ export class RealmMap {
       if (site.realm || !placeSeen(g, site.id)) continue;
       const d = placeDef(site);
       if (d && d.kind !== 'page') this.seenPlaces.set(site.id, { x: site.x, y: site.y, name: d.name, spent: false });
+    }
+    // on their map from an earlier session, its chunk asleep: about where it stands, until they come by again
+    for (const d of PLACES) {
+      if (d.kind === 'page' || this.seenPlaces.has(d.id) || !placeSeen(g, d.id)) continue;
+      const at = this.w.placeSpot(d.id);
+      if (at) this.seenPlaces.set(d.id, { x: at.x, y: at.y, name: d.name, spent: false });
     }
     for (const m of g.monsters) {
       if (!m.elite || m.dead || !m.def.regional) continue;
