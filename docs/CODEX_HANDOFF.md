@@ -5,6 +5,9 @@
 Add the first ACK to SPRINT. Keep all art details, filenames, screenshots and logs private.
 
 ## Intake
+- Owner clarification, Dec 22: computers only. Preserve spoiler-free reporting. Prioritize easy
+  link sharing, smooth 3D camera movement, visual quality, frame pacing and many interactive bots.
+  These are evaluation priorities, not a request to change engines or ship new features in P5.
 - P8 landed at 5bcb8b7 in #393. This phase integrates main through #404. Keep the pinned clock
   fix in tests/chatbuy.test.ts from main. The first run on #395 straddled the 0.85 day phase.
   Verify the handoff ID and deployment on origin/main. Run `node scripts/studio.mjs` and use STUDIO.md.
@@ -13,6 +16,10 @@ Add the first ACK to SPRINT. Keep all art details, filenames, screenshots and lo
   the cross-view pass. Keep UI informed of the roof label reserve. No state, balance or server changes.
 
 ## Evidence
+- PR #395 run 51077503367 failed s35-keeper at the staged lay after 400 live updates. The original
+  passed locally. An isolated depleted-stock probe reproduced the same assertion, though CI did
+  not log the inventory. Stage the blocks immediately before that action. All 1200 updates,
+  keeper checks, ledger checks and assertions remain. No simulation or production change for this fix.
 - Local Chromium views at 1280×720, 360 and 320 px. Verified day, night and classic. A fixed camera
   and crowd on e01077f gave 72 draws at noon and 73 at night with or without the patch. The added
   geometry cost about 1.1% in these frames. The median CPU render call was 4.2 to 4.3 ms at noon
@@ -28,6 +35,6 @@ Add the first ACK to SPRINT. Keep all art details, filenames, screenshots and lo
   optional issue. Keep measuring under low load before opening any engine work.
 
 ## Open
-- Physical small screens, a listening pass, unprompted discovery and interrupted restore over two
-  devices still require hands-on QA. Keep the P1–P4 and P6 safeguards. Avoid overlapping worktrees.
+- Laptop and desktop checks at 1080p and 1440p, a listening pass, unprompted discovery and interrupted
+  restore across computers remain open. Keep the P1–P4 and P6 safeguards. Avoid overlapping worktrees.
   Release serially and verify the merged revision.
