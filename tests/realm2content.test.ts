@@ -25,22 +25,23 @@ for (let cy = 0; cy < 32; cy++) for (let cx = 0; cx < 32; cx++) all.push(realm2C
  * capital's (3-6, a 2+ level fit: 11,15), Old Clatterjack's anchor by C's start road (26,15). Re-pinned for R1.9
  * (vNEXT), new steps 17-20 only: the Gull Caves' lair camp and site (26,15), the Heronford's guard camp (15,11), the
  * Cinder Notch's guard camp (18,12), no monster in calm Stillwater Hollow's disc (19,2). Re-pinned for land B's
- * signature (vNEXT): the Reedback Snapper now prowls B's fen (4,18), nothing else moved.
+ * signature (vNEXT): the Reedback Snapper now prowls B's fen (4,18), nothing else moved. Re-pinned for the realm's towns
+ * (vNEXT): the hubs' own sites only (8,15 8,23 26,15 7,6 19,2 18,23).
  */
 const GOLDEN: [number, number, string][] = [
-  [8, 15, '76538e44'],
-  [8, 23, 'b08d76ed'],
-  [26, 15, '08084a19'],
+  [8, 15, '9f61dc5b'],
+  [8, 23, '7f3d80e2'],
+  [26, 15, '187c0d39'],
   [11, 15, '179b43ba'],
   [12, 21, 'dfd55551'],
   [15, 11, '392c8234'],
   [18, 12, '48fcf277'],
   [26, 11, 'b045a67e'],
   [19, 12, '26f140ff'],
-  [7, 6, '914fa7b3'],
-  [19, 2, '04181956'],
+  [7, 6, '9f602eb4'],
+  [19, 2, '95d79631'],
   [22, 10, '6e58e49f'],
-  [18, 23, '5864404b'],
+  [18, 23, '68f9b24b'],
   [1, 1, '811c9dc5'],
   [24, 24, 'ad664bf8'],
   [4, 18, '0b165c83'],
@@ -139,6 +140,9 @@ describe('realm2 chunk content (R1.3)', () => {
         const solid = c.solid[at(s.x, s.y)] === 1;
         expect(solid ? nextTo(s.x, s.y) : reach[at(s.x, s.y)] === 1, `${where} site ${s.id} at ${s.x},${s.y}`).toBe(true);
       }
+      // (a building's own tiles stand side by side: its ring is what must stay open)
+      const own = new Map<number, string>();
+      for (const s of c.sites) if (s.kind === 'station' && s.rect) for (let j = 0; j < s.rect[3]; j++) for (let i = 0; i < s.rect[2]; i++) if (c.solid[at(s.rect[0] + i, s.rect[1] + j)]) own.set(at(s.rect[0] + i, s.rect[1] + j), s.id);
       // every solid tile that is not decor (a node, a stone, a pillar, a cairn, a brazier) has all 8 neighbours open
       for (let j = 0; j < CHUNK; j++)
         for (let i = 0; i < CHUNK; i++) {
@@ -148,6 +152,7 @@ describe('realm2 chunk content (R1.3)', () => {
           for (let dj = -1; dj <= 1; dj++)
             for (let di = -1; di <= 1; di++) {
               if (!di && !dj) continue;
+              if (own.has(k) && own.get((j + dj) * CHUNK + i + di) === own.get(k)) continue;
               expect(chunkWalkable(c, i + di, j + dj), `${where} piece at ${x0 + i},${y0 + j} hems in ${x0 + i + di},${y0 + j + dj}`).toBe(true);
             }
         }
@@ -265,9 +270,10 @@ describe('realm2 chunk content (R1.3)', () => {
     const cap = plan.hub('brindlehollow')!;
     const def = REALM2_HUBS.find((h) => h.id === 'brindlehollow')!;
     const st = all.flatMap((c) => c.sites).filter((s) => s.hub === 'brindlehollow');
-    expect(st.map((s) => s.ref).sort()).toEqual([...def.services].sort());
+    expect(st.filter((s) => s.kind !== 'house' && s.kind !== 'decor').map((s) => s.ref).sort()).toEqual([...def.services].sort());
     expect(st.filter((o) => o.rect).length).toBeGreaterThanOrEqual(8);
     for (const s of st) {
+      if (s.kind === 'decor') continue; // (a tree stands on its own tile)
       const path = w.findPath(cap.x, cap.y, s.x, s.y, 20000);
       expect(path, `${s.id} at ${s.x},${s.y}`).not.toBeNull();
     }

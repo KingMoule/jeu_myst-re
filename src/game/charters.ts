@@ -166,7 +166,9 @@ export class Charters {
   /** Draw up a new charter for the player's guild, raced by the rival closest in strength. */
   post(pg: Guild): GuildCharter {
     const r = this.r;
-    const theme = r.int(0, CHARTER_THEMES.length - 1);
+    // R2-live: a hunt names one of the solo map's zones; the realm draws among the charters without one
+    const themes = CHARTER_THEMES.map((_, i) => i).filter((i) => !this.g.chunked || !CHARTER_THEMES[i].kinds.includes('slay'));
+    const theme = themes[r.int(0, themes.length - 1)];
     const rivals = this.G.list.filter((gd) => gd !== pg && gd.members.some((m) => !isPlayerRef(m)));
     const mine = this.G.totalLevels(pg);
     rivals.sort((a, b) => Math.abs(this.G.totalLevels(a) - mine) - Math.abs(this.G.totalLevels(b) - mine));

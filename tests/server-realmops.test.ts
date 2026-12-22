@@ -28,7 +28,7 @@ import { bindGame, PREDICT_WAIT } from '../src/net/realmview';
 import { act, entryKey, REFUSAL } from '../src/game/ops';
 import { PartyApi } from '../src/ui/partyapi';
 import { offer } from '../src/game/quests';
-import { BOOK_GOAL, QUEST } from '../src/data/quests';
+import { BOOK_GOAL, QUEST, REALM_CLOSED_QUESTS } from '../src/data/quests';
 import { GOAL_ORDER } from '../src/game/goals';
 const C4 = 'q_bread_bristles';
 const QUEST_C1 = 'q_palisade';
@@ -44,7 +44,7 @@ const root = mkdtempSync(join(tmpdir(), 'hm-realmops-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const configFor = (o: Partial<ServerConfig> = {}): ServerConfig => {
   const home = join(root, 'home');
-  return { ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), ...o };
+  return { ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), ...o };
 };
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -134,8 +134,10 @@ describe('the panels through the realm server (S2.3)', () => {
   };
   const slotOf = (p: PlayerState, uid: string) => p.inv.findIndex((e) => e?.kind === 'item' && e.item.uid === uid);
 
+  // (the book's ops are tried on C4, which the realm does not offer yet: opened for this file)
+  beforeAll(() => void REALM_CLOSED_QUESTS.delete(C4));
   beforeAll(async () => {
-    app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
+    app = await startServer(configFor({ realm: true }), { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
     await app.realmReady;
     host = oneActs(app.realm!);
     host.game.wallClock = () => 1_800_000_000_000;
@@ -215,9 +217,15 @@ describe('the panels through the realm server (S2.3)', () => {
     await flow();
     expect(g.action).toBeNull();
 
-    // ---- the vendor (the realm has none yet: one stands in the test's capital)
-    const fst = host.world.stations.find((s) => s.id === 'forge')!;
-    host.world.stations.push({ id: 'vendor', name: 'General Goods', x: fst.x, y: fst.y, bx: fst.bx, by: fst.by, w: fst.w, h: fst.h });
+    // ---- the capital's General Goods: a click on it walks there and opens it, then its ops pass
+    const shop = cg.world.stations.find((s) => s.id === 'vendor')!;
+    const openAt = async (st: typeof shop) => {
+      cg.clickWorld(st.bx + 0.5, st.by + 0.5);
+      for (let k = 0; k < 400 && cg.openStation?.id !== st.id; k++) await flow(4);
+      expect(cg.openStation?.id).toBe(st.id);
+      expect(Math.hypot(p.x - st.x - 0.5, p.y - st.y - 0.5)).toBeLessThan(3);
+    };
+    await openAt(shop);
     const gold0 = p.gold;
     const minnows = countMat(p.inv, 'food_minnow');
     expect((await ask(() => cg.buyFromVendor('food_minnow', 2))).ok).toBe(true);
@@ -228,6 +236,19 @@ describe('the panels through the realm server (S2.3)', () => {
     expect((await ask(() => cg.sellToVendor(capSlot))).ok).toBe(true);
     expect(p.gold).toBe(gold1 + vendorPrice(cap));
     expect(slotOf(p, cap.uid)).toBe(-1);
+    same();
+
+    // ---- the Contract Board: notices hang on it, a click opens it, a notice is filled there
+    const note = g.s.contracts.open.find((c) => !c.forYou)!;
+    expect(note, 'a notice on the board').toBeTruthy();
+    expect(cg.s.contracts.open.some((c) => c.id === note.id)).toBe(true);
+    addMat(p.inv, note.mat, note.qty);
+    g.emit('inv');
+    await flow();
+    await openAt(cg.world.stations.find((s) => s.id === 'contracts')!);
+    const purse = p.gold;
+    expect((await ask(() => act(cg, 'playerHandIn', note.id))).ok).toBe(true);
+    expect(p.gold).toBeGreaterThan(purse);
     same();
 
     // ---- equip and unequip
@@ -492,11 +513,9 @@ describe('the panels through the realm server (S2.3)', () => {
   it('the Questbook through the server: take, pin and claim a quest; bad shapes refused; both sides agree', async () => {
     const g = host.game;
     const p = g.p;
-    // the book opens with goal `gear`; C4's stations stand in the test's capital (the realm has none of them yet)
+    // the book opens with goal `gear`; C4's stations stand in the capital
     p.goalsDone = [...new Set([...p.goalsDone, ...GOAL_ORDER.slice(0, GOAL_ORDER.findIndex((x) => x.id === BOOK_GOAL) + 1).map((x) => x.id)])];
-    const fst = host.world.stations.find((s) => s.id === 'forge')!;
-    for (const id of ['field', 'hearth', 'contracts'] as const)
-      if (!host.world.stations.some((s) => s.id === id)) host.world.stations.push({ id, name: id, x: fst.x, y: fst.y, bx: fst.bx, by: fst.by, w: fst.w, h: fst.h });
+    for (const id of ['field', 'hearth', 'contracts'] as const) expect(host.world.stations.some((s) => s.id === id), id).toBe(true);
     g.emit('goals');
     await flow();
     expect(offer(g).map((d) => d.id)).toContain(C4);

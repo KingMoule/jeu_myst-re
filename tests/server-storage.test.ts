@@ -56,6 +56,30 @@ describe('server storage (S1.1)', () => {
     await s.close();
   });
 
+  it('says that a document is damaged once, however often it is read, and again if it is damaged anew', async () => {
+    const dir = fresh();
+    const lines: string[] = [];
+    const s = await open(dir, { log: (l) => void lines.push(l) }, 0);
+    await s.writeDoc('realms/main/realm', { i: 1 });
+    const file = join(dir, 'realms', 'main', 'realm.json.gz');
+    const good = readFileSync(file);
+    const said = async () => {
+      const from = lines.length;
+      for (let i = 0; i < 3; i++) expect(await s.readDoc('realms/main/realm')).toBeNull();
+      return lines.slice(from).filter((l) => l.includes('realms/main/realm')).length;
+    };
+    writeFileSync(file, 'broken');
+    expect([await said(), await said()]).toEqual([2, 0]);
+    writeFileSync(file, good); // (put back by hand)
+    expect((await s.readDoc('realms/main/realm'))?.doc).toEqual({ i: 1 });
+    writeFileSync(file, 'broken');
+    expect(await said()).toBe(2);
+    await s.writeDoc('realms/main/realm', { i: 2 });
+    writeFileSync(file, 'broken');
+    expect(await said()).toBe(2);
+    await s.close();
+  });
+
   it('falls back to the newest good version when the current file is damaged', async () => {
     const dir = fresh();
     const s = await open(dir, {}, 5);

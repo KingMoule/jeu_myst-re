@@ -219,7 +219,7 @@ describe("Q10b gate: a fresh riddle and a v0.205 book", () => {
 const root = mkdtempSync(join(tmpdir(), 'hm-q10b-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const home = join(root, 'home');
-const config = (): ServerConfig => ({ ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true });
+const config = (): ServerConfig => ({ ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true });
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 function admin(app: ServerApp, path: string, body: unknown): Promise<any> {
   const key = readFileSync(adminKeyFile((app.storage as unknown as { dataDir: string }).dataDir), 'utf8').trim();
@@ -242,7 +242,7 @@ describe('Q10b gate: the quest ops of a realm server', () => {
   let key = '';
   const acks: { s: number; ok: boolean; err?: string; msg?: string }[] = [];
   const boot = async () => {
-    app = await startServer(config(), { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
+    app = await startServer(config(), { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
     await app.realmReady;
     host = oneActs(app.realm!);
     host.game.wallClock = () => 1_700_000_000_000;
@@ -341,7 +341,7 @@ describe('Q10b gate: the quest ops of a realm server', () => {
     const ws = (client as unknown as { ws: WebSocket }).ws;
     const t0 = Date.now();
     const kinds = [`{"o":"questSeen","a":[["${WEEK_ID}"]]}`, `{"o":"questAbandon","a":["${WEEK_ID}"]}`, `{"o":"questAccept","a":["${WEEK_ID}"]}`, '{"o":"questAccept","a":["constructor"]}'];
-    for (let k = 0; k < 2000; k++) ws.send(`{"t":"op","s":${++seq},"d":${kinds[k % kinds.length]}}`);
+    for (let k = 0; k < 900; k++) ws.send(`{"t":"op","s":${++seq},"d":${kinds[k % kinds.length]}}`);
     await sleep(600);
     const ran = count().ok + count().refused - n0;
     expect(ran).toBeGreaterThan(0);

@@ -1,5 +1,6 @@
 // Q10b (docs/design/quests.md "Q10b fixes" §3 and §6): the rotating notices in a chunked realm. The week's riddle is the
 // realm's: the same place, hour and item for the server and every client, whatever chunks are awake.
+import { REALM_CLOSED_QUESTS } from '../src/data/quests';
 import { describe, expect, it } from 'vitest';
 import { RIDDLE_SITES } from '../src/data/questrites';
 import { xpForLevel } from '../src/data/skills';
@@ -88,6 +89,8 @@ describe('Q10b: the notices of a chunked realm', () => {
     expect(questStatus(g, WEEK_ID)).toBe('active');
     expect(awake()).not.toContain(place);
 
+    // (C1 is closed on the realm until its stockade is: opened here for the look at its site)
+    REALM_CLOSED_QUESTS.delete('q_palisade');
     // C1 needs the Stilt Lantern: the realm has one, but its chunk sleeps, so it is not on offer from the hub
     expect(g.world.placeSpot!('mf_lantern')).not.toBeNull();
     expect(awake()).not.toContain('mf_lantern');

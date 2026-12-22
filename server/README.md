@@ -207,6 +207,7 @@ the file.
 | Updates | every 5 min from `https://github.com/<repo>.git` (0: off) | `HM_UPDATE_EVERY_MIN`, `HM_UPDATE_ORIGIN` |
 | Releases, the supervisor's clone, its logs | `<home>/hollowmarch-server/releases` (3 kept), `repo`, `logs` | `HM_RELEASES_DIR`, `HM_RELEASES_KEEP`, `HM_REPO_DIR`, `HM_RUN_LOG_DIR` |
 | The realm (S2.1, `realm.ts`) | off | `HM_REALM=1` or `"realm": true` |
+| The realm's adventurers (only with the realm) | 320 (0: none, 400 at most) | `HM_FOLK` or `"folk"` |
 
 Precedence: defaults, then the config file, then environment variables. The config file is JSON with the same keys
 as `ServerConfig` in `server/config.ts` (`port`, `host`, `dataDir`, `buildDir`, `backupDir`, `backupKeep`,

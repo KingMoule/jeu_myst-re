@@ -262,7 +262,7 @@ export function hurtAlly(g: Game, ref: Ref, dmg: number, m: Monster): boolean {
   const st = a ? g.sim.stats(a) : undefined;
   const armor = st?.armor ?? 0;
   al.hp -= Math.max(1, dmg * (1 - armor / (armor + 40 + m.level * 8)));
-  g.float(al.x, al.y - 0.9, '-' + Math.round(dmg), '#ff9f6f');
+  g.floatSeen(al.x, al.y - 0.9, '-' + Math.round(dmg), '#ff9f6f');
   if (al.hp > 0) return true;
   al.down = true;
   al.hp = 0;

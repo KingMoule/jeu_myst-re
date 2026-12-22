@@ -167,7 +167,7 @@ export function onEliteDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pay
       // its fang, for the Trophy Lodge (Talismanry 2)
       if (g.r.chance(FANG_CHANCE)) g.dropLoot(m.x + g.r.range(-0.4, 0.4), m.y + 0.4, { kind: 'mat', id: ELITE_FANG, qty: 1 }, 0);
       const who = isMe(g, killer) ? 'You slew' : 'You helped slay';
-      g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR);
+      g.say('', `${who} the elite ${m.def.name}, ${m.name}!`, 'event', ELITE_COLOR, true);
       g.p.stats.eliteKills = (g.p.stats.eliteKills ?? 0) + 1;
       g.sim.reactToPlayerElite(m);
     });

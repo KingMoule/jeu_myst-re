@@ -20,7 +20,13 @@ export interface RealmClientEnv {
 }
 
 /** A `bye` the client does not reconnect after. */
-const FINAL = new Set(['update', 'proto', 'full', 'revoked', 'elsewhere', 'bad', 'closing', 'name']);
+const FINAL = new Set(['update', 'proto', 'full', 'revoked', 'elsewhere', 'bad', 'closing', 'name', 'broken', 'idle', 'flood']);
+
+/** How long a page that has not joined yet waits for a server that starts (s), and how often it asks. */
+const JOIN_WAIT_S = 180;
+const JOIN_EVERY_S = 2;
+/** Whether a first connection failed for something that passes: the realm still starts, the server restarts, no network. */
+const passes = (e: unknown) => /^(starting|closed|unavailable|session 50[0234])$/.test((e as Error)?.message ?? '') || ['TypeError', 'TimeoutError', 'AbortError'].includes((e as Error)?.name);
 
 export class RealmClient {
   readonly view = new RealmView();
@@ -99,6 +105,23 @@ export class RealmClient {
     });
   }
 
+  /**
+   * The first connection of a page: like `connect`, but it waits for a server that is starting (a page opened in the
+   * seconds the realm takes to rise). Anything that does not pass by itself is thrown at once, the last reason after
+   * JOIN_WAIT_S. `onWait`: called once, when the wait begins.
+   */
+  async join(onWait?: () => void): Promise<void> {
+    for (let k = 0; ; k++) {
+      try {
+        return await this.connect();
+      } catch (e) {
+        if (this.stopped || !passes(e) || k * JOIN_EVERY_S >= JOIN_WAIT_S) throw e;
+        if (!k) onWait?.();
+        await new Promise<void>((ok) => this.env.setTimeout(ok, JOIN_EVERY_S * 1000));
+      }
+    }
+  }
+
   private retry() {
     const wait = this.backoff;
     this.backoff = Math.min(30, this.backoff * 2);
@@ -113,10 +136,10 @@ export class RealmClient {
     this.onStop?.(reason);
   }
 
-  /** Closes for good (no reconnect). */
+  /** Closes for good (no reconnect). S3.6b: code 1000 says goodbye: the server gives the seat back at once. Any other end keeps it a while. */
   close() {
     this.stopped = true;
-    this.ws?.close();
+    this.ws?.close(1000);
     this.ws = null;
   }
 

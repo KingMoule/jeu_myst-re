@@ -405,7 +405,10 @@ export function onBountyDeath(g: Game, m: Monster, killer: Ref, pay: readonly Pa
   if (!by) return;
   const line = claimer ? fill(g.sim.r.pick(BOUNTY_CLAIM_LINES), { mob: m.name, kind: m.def.name.toLowerCase(), zone }) : undefined;
   logClaim(g, { band: mark.band, slot: mark.slot, by, at: Math.round(g.now), shared: sharers.map(nameOf).filter((x) => x), ...(line ? { line } : {}), ...(paid ? { paid } : {}) });
-  g.say('', fill(BOUNTY_EVENT, { who: isMe(g, killer) ? 'You' : by, mob: m.name, zone }), 'event', BOUNTY_COLOR);
+  // (S3.6b: the player who claimed it reads "You", every other player their name)
+  const told = (who: string, own: boolean) => g.say('', fill(BOUNTY_EVENT, { who, mob: m.name, zone }), 'event', BOUNTY_COLOR, own);
+  if (isMe(g, killer)) g.eachPlayer(() => told(isMe(g, killer) ? 'You' : by, true));
+  else told(by, false);
   // for the sound layer (audio/questcues.ts): who claimed it (the player, or paid a share) and where it fell
   g.emit('bounty', isMe(g, killer) || paid > 0, m.x, m.y);
   // the claimer speaks through the chat director (a real kill); a sharer may answer

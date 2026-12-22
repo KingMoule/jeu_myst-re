@@ -2,7 +2,8 @@ import type { RNG } from '../core/rng';
 import { levelForXp, MAX_LEVEL, SKILL_BY_ID, xpToNext, type SkillId } from '../data/skills';
 import { GUILD_ADJ, GUILD_COLORS, GUILD_GROUP, GUILD_LINES, GUILD_NOUN, GUILD_PLACE, GUILD_QUEST_TEXT } from '../data/guilds';
 import { ZONES } from '../data/monsters';
-import { isMe, isPlayerRef, refOf } from './actor';
+import { CLOSED_TALK } from '../data/realmclosed';
+import { actorOf, charOf, isMe, isPlayerRef, refOf } from './actor';
 import { Charters, type GuildCharter } from './charters';
 import { Feuds, type FeudResult, type GuildFeud, type GuildTruce } from './feuds';
 import type { Game } from './game';
@@ -252,19 +253,29 @@ export class Guilds {
     return this.tagByName.get(name) ?? null;
   }
   nameOf(ref: string) {
-    if (isMe(this.g, ref)) return this.g.p.name;
+    // (R2-live: any player in the game, whoever acts; the adventurers' beat runs as nobody)
+    const pa = isPlayerRef(ref) ? actorOf(this.g, ref) : undefined;
+    if (pa) return charOf(this.g, pa).name;
     const a = this.sim.byId(ref);
     if (a) return a.name;
     // the realm client has no adventurers: the server's mirror names them (S2.4)
     const names = socialOf(this.g)?.names;
-    return names && Object.prototype.hasOwnProperty.call(names, ref) ? names[ref] : '?';
+    if (names && Object.prototype.hasOwnProperty.call(names, ref)) return names[ref];
+    // a player who is away: the guild they lead is one they founded
+    return this.list.find((gd) => gd.leader === ref && isPlayerRef(ref))?.founder ?? '?';
+  }
+  /** Do `fn` as each player in the game who is of this guild (solo: the player, when a member). */
+  told(gd: Guild, fn: () => void) {
+    if (this.sim.isQuiet) return;
+    for (const pa of this.g.roster) if (gd.members.includes(pa.ref)) this.g.withActor(pa, fn);
   }
   totalLevels(gd: Guild): number {
     const lv = socialOf(this.g)?.levels;
     if (lv && Object.prototype.hasOwnProperty.call(lv, gd.id)) return lv[gd.id];
     let t = 0;
     for (const m of gd.members) {
-      if (isMe(this.g, m)) t += totalLevel(this.g.p.xp);
+      const pa = isPlayerRef(m) ? actorOf(this.g, m) : undefined;
+      if (pa) t += totalLevel(charOf(this.g, pa).xp);
       else {
         const a = this.sim.byId(m);
         if (a) t += totalLevel(a.xp);
@@ -291,7 +302,8 @@ export class Guilds {
     if (!gd || !(amount > 0)) return 1;
     const kind = SKILL_BY_ID[skill]?.kind ?? 'crafting';
     const p = this.contestPts(gd);
-    const xp = isMe(this.g, ref) ? this.g.p.xp[skill] : this.sim.byId(ref)?.xp[skill];
+    const pa = isPlayerRef(ref) ? actorOf(this.g, ref) : undefined;
+    const xp = (pa ? charOf(this.g, pa) : this.sim.byId(ref))?.xp[skill];
     const pts = contestPoints(amount, levelForXp(Number.isFinite(xp) ? (xp as number) : 0));
     const k = kind === 'combat' ? 0 : kind === 'gathering' ? 1 : 2;
     if (Number.isFinite(pts)) {
@@ -440,13 +452,14 @@ export class Guilds {
     return t;
   }
 
-  /** [Guild] channel: only heard by the player when they are a member. */
+  /** [Guild] channel: only heard by the players who are members. */
   private say(gd: Guild, from: AgentState | null, lines: string[], vars: Record<string, string | number> = {}, minor = false) {
-    if (!from || this.sim.isQuiet || !gd.members.includes(refOf(this.g))) return;
+    if (!from || this.sim.isQuiet || !this.g.roster.some((pa) => gd.members.includes(pa.ref))) return;
     const now = this.g.now;
     if (minor && now - (this.lastChat.get(gd.id) ?? -999) < 15) return;
     this.lastChat.set(gd.id, now);
-    this.g.say(from.name, this.fill(this.r.pick(lines), { tag: gd.tag, guild: gd.name, ...vars }), 'guild', gd.color);
+    const text = this.fill(this.r.pick(lines), { tag: gd.tag, guild: gd.name, ...vars });
+    this.told(gd, () => this.g.say(from.name, text, 'guild', gd.color));
   }
   /** A random online agent member other than `not`. */
   private mate(gd: Guild, not?: string): AgentState | null {
@@ -487,7 +500,8 @@ export class Guilds {
     const base = { have: 0, posted: now, ends: now + QUEST_TIME, by: {}, state: 'open' as const };
     // sized for the members a guild can expect to have around, at their usual pace (with a little luck in it)
     const need = (rate: number) => Math.max(10, Math.min(400, Math.round((rate * QUEST_TIME * n * 0.4 * r.range(0.8, 1.2)) / 5) * 5));
-    const roll = r.next();
+    // R2-live: a slay quest names a zone of the solo map, so a chunked realm draws among the other kinds
+    const roll = this.g.chunked ? slayW + r.next() * (1 - slayW) : r.next();
     if (roll < slayW) {
       // the zone where most members find monsters of their level
       const score = new Array(ZONES.length).fill(0);
@@ -520,7 +534,7 @@ export class Guilds {
     const q = (this.quests[gd.id] = this.makeQuest(gd));
     const lead = this.sim.byId(gd.leader);
     this.say(gd, lead?.online ? lead : this.mate(gd), GUILD_LINES.questPost, { quest: questText(q) });
-    if (gd.members.includes(refOf(this.g)) && !this.sim.isQuiet) this.g.system(`New guild quest for <${gd.tag}>: ${questText(q)}.`);
+    this.told(gd, () => this.g.system(`New guild quest for <${gd.tag}>: ${questText(q)}.`));
     this.g.emit('guild');
   }
 
@@ -571,7 +585,7 @@ export class Guilds {
   private questAdd(gd: Guild, q: GuildQuest, ref: string, n: number) {
     q.have += n;
     q.by[ref] = (q.by[ref] ?? 0) + n;
-    if (isMe(this.g, ref)) this.g.emit('guild');
+    if (isPlayerRef(ref) && isMe(this.g, ref)) this.g.emit('guild');
     if (q.have >= q.need) this.completeQuest(gd, q);
     else if (!q.half && q.have >= q.need / 2) {
       q.half = true;
@@ -616,10 +630,17 @@ export class Guilds {
       const amt = Math.floor(((purse - bankCut) * v) / Math.max(1, total));
       if (!(amt > 0)) continue;
       paid += amt;
-      if (isMe(this.g, ref)) {
-        mine = amt;
-        this.g.p.gold += amt;
-        this.g.p.stats.goldEarned += amt;
+      if (isPlayerRef(ref)) {
+        if (isMe(this.g, ref)) {
+          mine = amt;
+          this.g.p.gold += amt;
+          this.g.p.stats.goldEarned += amt;
+          continue;
+        }
+        // (R2-live: their share whoever's deed was the last, and in their mail when they are away)
+        this.g.credit(ref, amt, 'guildquest');
+        const pa = actorOf(this.g, ref);
+        if (pa) this.g.withActor(pa, () => this.g.toast(`Guild quest complete! +${amt}g`, gd.color));
       } else {
         const a = this.sim.byId(ref);
         if (a) a.gold += amt;
@@ -673,6 +694,8 @@ export class Guilds {
               ? `${this.r.pick(GUILD_NOUN)} ${this.r.pick(GUILD_GROUP)}`
               : `${this.r.pick(GUILD_GROUP)} of ${this.r.pick(GUILD_PLACE)}`;
       if (this.list.some((gd) => gd.name === name)) continue;
+      // R2-live: on a chunked realm, no guild is named after what is closed there (its lines would name it)
+      if (this.g.chunked && CLOSED_TALK.test(name)) continue;
       return { name, tag: this.makeTag(name) };
     }
     return { name: `Company ${this.S.nextId}`, tag: this.makeTag(`C${this.S.nextId}X`) };
@@ -900,7 +923,8 @@ export class Guilds {
 
   // ------------------------------------------------------------------ the player
   private maybeInvitePlayer() {
-    if (this.invite || this.playerGuild || this.sim.isQuiet) return;
+    // (a realm of many has one of these offers, and nobody acting to get it: closed there, the panel says so)
+    if (!isPlayerRef(this.g.actor.ref) || this.invite || this.playerGuild || this.sim.isQuiet) return;
     if (totalLevel(this.g.p.xp) < INVITE_TOTAL_LEVEL) return;
     const open = this.list.filter((gd) => gd.members.length < GUILD_CAP && !this.declined.has(gd.id) && this.sim.byId(gd.leader)?.online);
     if (!open.length) return;

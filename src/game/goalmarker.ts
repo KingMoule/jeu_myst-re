@@ -1,6 +1,6 @@
 // Onboarding marker: where in the world the current guided goal points (a node to gather, a monster, a town station).
 // Pure: everything it needs comes in as plain data, so it is easy to test and cheap to call a few times a second.
-import { GOAL_ORDER, type Goal } from './goals';
+import { GOAL_ORDER, goalOpen, goalText, type Goal } from './goals';
 import { ZONES } from '../data/monsters';
 
 /**
@@ -54,9 +54,16 @@ export interface MarkerSpot {
   label: string;
 }
 
-/** The goal the goals panel shows: the first one along the guided path not done whose prerequisite is done. */
-export function currentGoal(done: readonly string[]): Goal | undefined {
-  return GOAL_ORDER.find((x) => !done.includes(x.id) && (!x.requires || done.includes(x.requires)));
+/** What the page plays on, for the goals panel (it asks with no realm in hand): set by the realm world it builds. */
+export const pageGoals = { realm: false };
+
+/**
+ * The goal the goals panel shows: the first one along the guided path not done whose prerequisite is done. On the
+ * server's realm (`realm`) the goals its world cannot give yet are passed over (goals.ts REALM_CLOSED_GOALS).
+ */
+export function currentGoal(done: readonly string[], realm = pageGoals.realm): Goal | undefined {
+  const x = GOAL_ORDER.find((q) => !done.includes(q.id) && goalOpen(q, done, realm));
+  return x && goalText(x, realm);
 }
 
 export interface MarkerWorld {

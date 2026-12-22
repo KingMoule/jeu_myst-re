@@ -123,6 +123,8 @@ export async function openStorage(cfg: { dataDir: string; saveVersionsKeep: numb
   /** Last known rev per document (the current file's, or the newest version's when the current one is damaged). */
   const revs = new Map<string, { rev: number; currentOk: boolean }>();
   const queues = new Map<string, Promise<unknown>>();
+  /** Damaged documents the log has heard of. */
+  const told = new Set<string>();
   let closed = false;
 
   const fileOf = (name: string) => join(dataDir, ...name.split('/')) + '.json.gz';
@@ -167,13 +169,16 @@ export async function openStorage(cfg: { dataDir: string; saveVersionsKeep: numb
   async function readUnqueued<T>(name: string): Promise<ReadResult<T> | null> {
     const cur = await decode(fileOf(name));
     if (typeof cur === 'object') {
+      told.delete(name);
       revs.set(name, { rev: cur.rev, currentOk: true });
       return { doc: cur.doc as T, rev: cur.rev, savedAt: cur.savedAt, from: 'current' };
     }
     const damaged = cur === 'damaged';
+    const say = told.has(name) ? () => {} : log; // (a document is asked for as often as its player tries: said once until it is whole)
+    if (damaged) told.add(name);
     if (damaged) {
       stats.corruptReads++;
-      log(`storage: ${name} is damaged, trying its versions`);
+      say(`storage: ${name} is damaged, trying its versions`);
     }
     const older = await versionRevs(name);
     // the next write gets a rev above every rev this document had (a damaged current one was probably newest + 1);
@@ -182,12 +187,12 @@ export async function openStorage(cfg: { dataDir: string; saveVersionsKeep: numb
     for (const rev of older) {
       const env = await decode(join(versionsOf(name), `${rev}.json.gz`));
       if (typeof env === 'object') {
-        log(`storage: ${name} read from version ${env.rev}`);
+        say(`storage: ${name} read from version ${env.rev}`);
         return { doc: env.doc as T, rev: env.rev, savedAt: env.savedAt, from: 'version' };
       }
       stats.corruptReads++;
     }
-    if (damaged) log(`storage: ${name} has no readable version`);
+    if (damaged) say(`storage: ${name} has no readable version`);
     return null;
   }
 
@@ -233,6 +238,7 @@ export async function openStorage(cfg: { dataDir: string; saveVersionsKeep: numb
       }
       await renameRetry(tmp, file);
       renamed = true;
+      told.delete(name);
       revs.set(name, { rev, currentOk: true });
       await syncDir(dirname(file));
       deps.failAt?.('renamed', name);

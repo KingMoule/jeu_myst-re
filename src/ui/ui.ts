@@ -1,5 +1,6 @@
 import { act } from '../game/ops';
-import { ProfilePanel } from './profile';
+import { ProfilePanel, TASK_LABEL } from './profile';
+import { CLOSED_PARTY } from '../data/realmclosed';
 import { latestNews, newsPanel } from './news';
 import { UI_SCALES, applyUiScale, uiScale, uiScaleLabel } from './uiscale';
 import { bindEcon, chronicleHtml, econHtml } from './realmEcon';
@@ -64,6 +65,7 @@ import { reportModal } from './report';
 import { Questbook, bookBadge, hudQuest, hudQuestHtml } from './questbook';
 import { bookOpen, shownTitle } from '../game/quests';
 import { moonLine } from '../game/ruins';
+import { folkWhere } from '../net/folkview';
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 // Keep the old button out of renderSkills' closure scope. Otherwise each
@@ -272,7 +274,9 @@ export class UI {
         const t = input.value.trim();
         const w = /^\/w(?:hisper)?\s+(\S+)\s+(.+)$/i.exec(t);
         const wa = w && this.g.s.agents.find((a) => a.name.toLowerCase() === w[1].toLowerCase());
-        if (w && wa) this.g.sim.whisper(wa, w[2]);
+        // (R2-live: the adventurers of a realm's page are not talked to)
+        if (w && wa && this.g.sim.mirrored) this.g.system(CLOSED_PARTY);
+        else if (w && wa) this.g.sim.whisper(wa, w[2]);
         else if (w) this.g.system(`Nobody called ${w[1]} is in the realm.`);
         else if (t) {
           this.g.say(this.g.p.name, t, 'me');
@@ -692,7 +696,8 @@ export class UI {
     // rift
     const R = g.s.rift;
     const rb = $('#rift');
-    if (R.active) {
+    // (R2-live: no rifts on a realm's page)
+    if (R.active && !g.sim.mirrored) {
       rb.style.display = 'block';
       const d = Math.hypot(p.x - R.x, p.y - R.y);
       const dir = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'][Math.round((Math.atan2(R.y - p.y, R.x - p.x) / (Math.PI * 2)) * 8 + 8) % 8];
@@ -1135,13 +1140,12 @@ export class UI {
     const el = $('#realm');
     const agents = g.s.agents;
     const label: Record<string, string> = { grinder: 'Fighter', hunter: 'Hunter', gatherer: 'Gatherer', crafter: 'Artisan', merchant: 'Merchant', casual: 'Wanderer' };
-    const taskLabel: Record<string, string> = { idle: 'In town', gather: 'Gathering', fight: 'Hunting', craft: 'Crafting', trade: 'Trading', rift: 'At the Rift', return: 'Travelling' };
     let body = '';
     if (this.realmTab === 'online') {
       const on = agents.filter((a) => a.online).sort((a, b) => g.sim.combatLevel(b) - g.sim.combatLevel(a));
       body = `${seasonRealmHtml(g)}${worldBossRealmHtml(g)}<table><tr><th>Name</th><th>Combat</th><th>Total</th><th class="nx">Style</th><th>Doing</th><th>Where</th></tr>
         <tr class="me"><td>${escapeHtml(g.p.name)}</td><td>${g.level('combat')}</td><td>${totalLevel(g.p.xp)}</td><td class="nx">—</td><td>—</td><td>${ZONES[g.world.zoneAt(g.p.x, g.p.y)].name}</td></tr>
-        ${on.map((a) => `<tr><td>${guildTagHtml(g, a.name, a.id)}<span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${g.sim.parties.colorOf(a.id) ? ` <span class="alink" data-agent="${a.id}" title="Group: tap to ask to join" style="color:${g.sim.parties.colorOf(a.id)};text-decoration:none">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim nx">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : a.task.ref === 'gathering' ? 'At a gathering' : taskLabel[a.task.kind] ?? ''}</td><td class="dim">${ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
+        ${on.map((a) => `<tr><td>${guildTagHtml(g, a.name, a.id)}<span class="alink" data-agent="${a.id}">${escapeHtml(a.name)}</span>${!g.sim.mirrored && g.sim.parties.colorOf(a.id) ? ` <span class="alink" data-agent="${a.id}" title="Group: tap to ask to join" style="color:${g.sim.parties.colorOf(a.id)};text-decoration:none">◆</span>` : ''}</td><td>${g.sim.combatLevel(a)}</td><td>${totalLevel(a.xp)}</td><td class="dim nx">${label[a.personality]}</td><td>${a.task.ref === 'worldboss' ? 'World boss' : a.task.ref === 'gathering' ? 'At a gathering' : TASK_LABEL[a.task.kind] ?? ''}</td><td class="dim">${g.sim.mirrored ? escapeHtml(folkWhere(g, a.id)) : ZONES[g.world.zoneAt(a.x, a.y)].name}</td></tr>`).join('')}</table>`;
     } else if (this.realmTab === 'top') {
       const all = [
         ...agents.map((a) => ({ id: a.id, name: a.name, cl: g.sim.combatLevel(a), tl: totalLevel(a.xp), gold: a.gold, kills: a.kills, deep: a.deepest ?? 0, me: false, online: a.online })),
@@ -1424,7 +1428,8 @@ export class UI {
   private grandHtml(): string {
     const g = this.g;
     const gc = g.s.contracts.grand;
-    if (!gc) return '';
+    // (R2-live: the Moot does not sit on a realm's page)
+    if (!gc || g.sim.mirrored) return '';
     const left = Math.max(0, grandEndsAt(gc) - g.now);
     const lines = gc.lines
       .map((l) => {
@@ -1446,6 +1451,8 @@ export class UI {
   /** The patron gathering announced or under way, with gift buttons. */
   private gatheringHtml(): string {
     const g = this.g;
+    // (R2-live: no gatherings, and none to sponsor, on a realm's page)
+    if (g.sim.mirrored) return '';
     const G = currentGathering(g.s);
     const C = g.s.contracts;
     if (!G) {
@@ -1540,7 +1547,8 @@ export class UI {
       const sec = patronSecret(p.id);
       const fav = patronFavourite(g.s, p.id);
       const worn = g.s.contracts.title === p.id && t >= TITLE_TIER;
-      const perk = TITLE_PERKS[p.id] ? perkText(p.id) : '';
+      // (R2-live: the host's perk is about gatherings, which a realm's page does not have)
+      const perk = TITLE_PERKS[p.id] && !(g.sim.mirrored && TITLE_PERKS[p.id] === 'host') ? perkText(p.id) : '';
       const ptip = perk
         ? this.regTip(() => `<div class="nm" style="color:#ffcf6a">${escapeHtml(p.title)}</div><div>Title perk: ${escapeHtml(perk)}.</div><div class="dim">${t >= TITLE_TIER ? 'Yours: it applies whether or not you wear the title.' : `Earned at ${REP_TIERS[TITLE_TIER].name} with ${escapeHtml(p.name)}.`}</div>`)
         : '';
@@ -1950,7 +1958,8 @@ export class UI {
       : '';
     // Dungeon 5.0: ask adventurers along (friends and guildmates from anywhere, others nearby)
     const going = invitedAllies(g);
-    const cands = inviteCandidates(g);
+    // (R2-live: the adventurers of a realm's page are not asked along)
+    const cands = g.sim.mirrored ? [] : inviteCandidates(g);
     const who = (a: AgentState, state: string) =>
       `<div class="row" style="gap:6px;margin:2px 0" data-ally="${a.id}"><span style="color:#9fd8ff">${escapeHtml(a.name)}</span><span class="dim fs-xs">Lv ${g.sim.combatLevel(a)} · ${escapeHtml(opinionLabel(affinity(a, 'player')))}</span><span class="spacer"></span>${state}</div>`;
     const allyHtml =
@@ -2007,7 +2016,7 @@ export class UI {
       <p class="desk-help"><span class="kbd">Left click</span> move, attack, gather, talk to buildings · <span class="kbd">WASD</span> / arrows move<br>
       <span class="kbd">1</span>–<span class="kbd">4</span> techniques · <span class="kbd">Q</span> eat · <span class="kbd">E</span> draught · <span class="kbd">Mouse wheel</span> zoom<br>
       <span class="kbd">B</span> bags · <span class="kbd">C</span> character · <span class="kbd">K</span> skills · <span class="kbd">R</span> realm · <span class="kbd">J</span> questbook · <span class="kbd">M</span> map · <span class="kbd">Enter</span> chat · <span class="kbd">Esc</span> close</p>
-      <p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>
+      ${this.g.sim.mirrored ? '' : '<p><span style="color:#7dffb0">◆</span> before a name: that adventurer is in a group. Click or tap them to open their card and ask to join; any card lets you invite that adventurer to your party.</p>'}
       <p class="dim">The realm is shared with many other adventurers. They gather, craft, fight and trade at the Trading Post — prices are set by them, and by you.
       Bags full? Store your hoard in the town Vault.
       The world keeps living while you are away. Your progress is saved automatically in this browser.</p>

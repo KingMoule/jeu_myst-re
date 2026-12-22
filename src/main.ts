@@ -30,7 +30,8 @@ import { mountPerf, newPerf, recordFrame } from './ui/perf';
 import { activeCaravan, startCaravan, toStockade } from './game/caravans';
 import { campSites, pitchCamp, roadCamps, seatPos } from './game/roadcamps';
 import { tele, teleError } from './game/telemetry';
-import { browserEnv, connectServer, type ServerLink } from './net/server';
+import { browserEnv, connectServer, wantsRealm, type ServerLink } from './net/server';
+import { BYE_OTHER, BYE_TEXT } from './net/bye';
 import { sendReportsTo } from './ui/report';
 import { arrivalNews, newsStore, pendingNews } from './ui/news';
 
@@ -82,7 +83,8 @@ function loadingModal(text: string) {
     <div class="bar" style="margin-top:10px"><i style="width:0%;background:linear-gradient(#e8c060,#b08030);transition:width .15s"></i></div></div>`;
   document.body.appendChild(back);
   const fill = back.querySelector('.bar > i') as HTMLElement;
-  return { done: () => back.remove(), progress: (k: number) => (fill.style.width = `${Math.round(k * 100)}%`) };
+  const note = back.querySelector('p') as HTMLElement;
+  return { done: () => back.remove(), say: (t: string) => void (note.textContent = t), progress: (k: number) => (fill.style.width = `${Math.round(k * 100)}%`) };
 }
 
 /**
@@ -91,17 +93,24 @@ function loadingModal(text: string) {
  */
 const BIG_REALM = /[?&]realm=big\b/.test(location.search);
 /**
- * `?realm=server` (S2.2, hidden, dev only): on the home server's page with an invite key, and only when the server runs
- * its realm, the client becomes a view of the server's realm (src/net/realmview.ts): the static world built here from
- * the seed, monsters, loot and the character from the server, clicks and keys sent as intents. Nothing is saved here.
+ * The server's realm (S2.2), asked for in two ways: the home server's page carries the realm tag when its realm is on
+ * (an invite link is enough), or `?realm=server` in the address. `?realm=off` gives the page's own game with its saves.
+ * Only on the home server's page with an invite key: the client becomes a view of the server's realm
+ * (src/net/realmview.ts): the static world built here from the seed, monsters, loot and the character from the server,
+ * clicks and keys sent as intents. Nothing is saved here.
  */
-const SERVER_REALM = /[?&]realm=server\b/.test(location.search);
+const SERVER_REALM = wantsRealm(location.search, !!document.querySelector('meta[name="hm-realm"]'));
+
+/** `?realm=big&folk=<n>` (R2-live, dev only): that many adventurers on the dev realm, to see them without a server. */
+const FOLK = Number(/[?&]folk=(\d+)/.exec(location.search)?.[1] ?? 0);
 
 /** Load the dev realm's code behind a bar (left up while the Game wakes the chunks round the capital: `done`). */
-async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap'] }> {
+async function bootBigRealm(name: string): Promise<{ state: GameState; realm: RealmConfig; done: () => void; stream: (g: Game) => RealmTiles; map: (g: Game, tiles: RealmTiles) => UI['realmMap']; people: (g: Game) => void }> {
   const modal = loadingModal('Raising the realm');
   await new Promise((r) => setTimeout(r, 30));
   const [h, rs, rm] = await Promise.all([import('./game/realm/harness'), import('./render/realmstream'), import('./ui/realmmap')]);
+  const folk = FOLK ? await import('./game/realm/folk') : null;
+  const people = (g: Game) => void folk?.startFolk(g, FOLK);
   const state = h.harnessState(name);
   modal.progress(0.6);
   await new Promise((r) => setTimeout(r, 30));
@@ -109,7 +118,7 @@ async function bootBigRealm(name: string): Promise<{ state: GameState; realm: Re
   const stream = (g: Game) => new rs.RealmStream(g.world as InstanceType<typeof h.RealmGameWorld>);
   // R1.8: the big world's own world map (the solo map stays the solo game's)
   const map = (g: Game, tiles: RealmTiles) => new rm.RealmMap(g, tiles);
-  return { state, realm: h.harnessRealm(), done: modal.done, stream, map };
+  return { state, realm: h.harnessRealm(), done: modal.done, stream, map, people };
 }
 
 /** Joins the server's realm (S2.2): its code loads lazily; the world is built from the server's seed and plan state. */
@@ -132,7 +141,8 @@ async function bootServerRealm(
     // S2.3: a new character chooses a name (the server checks it is valid and not taken) and joins again
     for (let tries = 0; ; tries++) {
       try {
-        await client.connect();
+        // (a server that has just been started takes some seconds: the page waits for it)
+        await client.join(() => modal.say('The realm is waking up. This page opens it as soon as it is ready.'));
         break;
       } catch (e) {
         const why = String((e as Error)?.message ?? e);
@@ -212,7 +222,7 @@ async function boot() {
       const back = document.createElement('div');
       back.className = 'modal-back';
       back.innerHTML = `<div class="modal frame" style="text-align:center;min-width:260px"><h2 class="title">The realm is out of reach</h2><p class="dim">${escapeHtml(
-        why === 'full' ? 'Someone else is in the realm right now. Try again later.' : why === 'update' ? 'A new version is out: reload the page.' : 'The server could not open its realm. Try again later.',
+        BYE_TEXT[why] ?? 'The server could not open its realm. Try again later.',
       )}</p></div>`;
       document.body.appendChild(back);
       return;
@@ -228,6 +238,7 @@ async function boot() {
   }
   const away = fresh || big || remote ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
   const g = remote ? remote.g : new Game(state, undefined, big?.realm);
+  big?.people(g);
   big?.done();
 
   // ---- world catch-up
@@ -283,7 +294,7 @@ async function boot() {
   mountPartyUI(g, ui);
   mountGuildUI(g);
   net?.onNotice((t) => ui.toast(t, '#9fe0ff', 8000));
-  if (remote) remote.client.onStop = (r) => ui.toast(r === 'update' ? 'A new version is out: reload the page.' : r === 'elsewhere' ? 'The realm was opened in another tab.' : 'The realm closed the connection.', '#ff8080', 10000);
+  if (remote) remote.client.onStop = (r) => ui.toast(BYE_TEXT[r] ?? BYE_OTHER, '#ff8080', 10000);
   if (net?.key) sendReportsTo((data) => net.report(data));
 
   ui.onAction('export', async () => {

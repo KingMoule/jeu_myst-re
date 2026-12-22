@@ -64,20 +64,24 @@ async function fileStat(file: string): Promise<Stats | null> {
  * Pages build serves the same `index.html` without it, so it stays solo with no build flag and no extra request. */
 export const SERVER_META = '<meta name="hm-server" content="1">';
 
-/** `index.html` with the server-mode tag before `</head>` (at the start when there is no head). */
-export function injectServerMeta(html: string): string {
+/** Added when the server runs its realm: the client then joins it with no `?realm=server` in the address. */
+export const REALM_META = '<meta name="hm-realm" content="1">';
+
+/** `index.html` with the server-mode tag (and the realm's) before `</head>` (at the start when there is no head). */
+export function injectServerMeta(html: string, realm = false): string {
   if (html.includes('name="hm-server"')) return html;
+  const tags = SERVER_META + (realm ? REALM_META : '');
   const at = html.search(/<\/head\s*>/i);
-  return at < 0 ? SERVER_META + html : html.slice(0, at) + SERVER_META + html.slice(at);
+  return at < 0 ? tags + html : html.slice(0, at) + tags + html.slice(at);
 }
 
-/** The injected page, cached by the file's path, mtime and size (an update replaces the file). */
-let pageCache: { file: string; mtimeMs: number; size: number; body: Buffer } | null = null;
-async function injectedPage(file: string, st: Stats): Promise<Buffer> {
+/** The injected page, cached by the file's path, mtime and size (an update replaces the file) and the realm flag. */
+let pageCache: { file: string; mtimeMs: number; size: number; realm: boolean; body: Buffer } | null = null;
+async function injectedPage(file: string, st: Stats, realm: boolean): Promise<Buffer> {
   const c = pageCache;
-  if (c && c.file === file && c.mtimeMs === st.mtimeMs && c.size === st.size) return c.body;
-  const body = Buffer.from(injectServerMeta(await fsp.readFile(file, 'utf8')), 'utf8');
-  pageCache = { file, mtimeMs: st.mtimeMs, size: st.size, body };
+  if (c && c.file === file && c.mtimeMs === st.mtimeMs && c.size === st.size && c.realm === realm) return c.body;
+  const body = Buffer.from(injectServerMeta(await fsp.readFile(file, 'utf8'), realm), 'utf8');
+  pageCache = { file, mtimeMs: st.mtimeMs, size: st.size, realm, body };
   return body;
 }
 
@@ -88,7 +92,7 @@ export function sendText(res: ServerResponse, status: number, text: string, extr
 
 /** GET/HEAD of a static file. Paths without an extension are app routes: they get index.html (the SPA fallback);
  * a missing asset (with an extension) is a real 404, never HTML in place of a script. */
-export async function serveStatic(req: IncomingMessage, res: ServerResponse, root: string, pathname: string) {
+export async function serveStatic(req: IncomingMessage, res: ServerResponse, root: string, pathname: string, realm = false) {
   const r = resolveStatic(root, pathname);
   if ('status' in r) {
     return sendText(res, r.status, r.status === 404 ? 'Not found' : r.status === 403 ? 'Forbidden' : 'Bad request');
@@ -111,7 +115,7 @@ export async function serveStatic(req: IncomingMessage, res: ServerResponse, roo
   const ext = extname(file).toLowerCase();
   const rel = relative(root, file);
   if (rel === 'index.html') {
-    const body = await injectedPage(file, st);
+    const body = await injectedPage(file, st, realm);
     res.writeHead(200, {
       'Content-Type': MIME['.html'],
       'Content-Length': String(body.length),

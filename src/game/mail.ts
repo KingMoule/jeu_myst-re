@@ -170,7 +170,7 @@ export function tellSeller(g: Game, l: Listing, buyer: string, why = ''): boolea
   const ps = actorOf(g, l.seller);
   if (!ps) return false;
   g.withActor(ps, () => {
-    g.say('', `${buyer} bought your [${l.item.name}] for ${l.price}g${why}.`, 'trade', '#ffd700');
+    g.say('', `${buyer} bought your [${l.item.name}] for ${l.price}g${why}.`, 'trade', '#ffd700', true);
     g.toast(`Sold: ${l.item.name} (+${Math.round(l.price * (1 - LISTING_TAX))}g)`, '#ffd700');
   });
   return true;

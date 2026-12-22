@@ -13,6 +13,8 @@
  * land woven, a beacon lit) apply to the client's world as they come, and a click's walk starts at once along a path
  * planned here (predicted) until the server's own path arrives.
  */
+import { FolkView } from './folkview';
+import { joinMarket } from './marketview';
 import type { Floater, Fx, Game, GroundLoot, Monster, Projectile } from '../game/game';
 import { MONSTER, type MonsterDef } from '../data/monsters';
 import { RECIPE } from '../data/recipes';
@@ -20,7 +22,7 @@ import type { GameState, PlayerState } from '../game/state';
 import type { InvEntry } from '../data/items';
 import { OPS, REFUSAL, opExpect, type OpDef } from '../game/ops';
 import { applySocial } from '../game/socialview';
-import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, type Intent, type LookWire } from '../game/realm/wire';
+import { F_BOSS, F_TARGET_ME, F_TARGET_OTHER, Q, VIEW_LEAVE, U_EXTRA, U_FACE, U_FLAGS, U_HP, U_POS, U_STATS, takeGs, type Intent, type LookWire } from '../game/realm/wire';
 import { ruinAt } from '../game/ruins';
 import { placeAt } from '../game/places';
 import { campFireAt } from '../game/campbarter';
@@ -91,6 +93,8 @@ export class RealmView {
   readonly sites: Record<string, unknown> = {};
   /** Node charges by tile (y * mapW + x is the binding's business: here "x,y"). */
   readonly nodes = new Map<string, number>();
+  /** R2-live: the realm's adventurers (`fk`, and the list in `gs.folk`). */
+  readonly folk = new FolkView();
   /** Server time of the last state message, and the local clock (s) it arrived at. */
   time = 0;
   recvAt = 0;
@@ -180,9 +184,15 @@ export class RealmView {
     this.hot(hot);
     for (const a of d.ents) this.add(a);
     for (const l of d.loot) this.putLoot(l);
+    // (none told of: nobody is about, whoever was before)
+    this.folk.apply(d.fk ?? { all: 1 }, d.time);
     Object.assign(this.sites, d.w);
     this.putNodes(d.n);
-    if (d.gs) Object.assign(this.gs, d.gs);
+    if (d.gs) {
+      // the whole of it: what it does not name is gone (a market's parts, the roster of a realm that has none now)
+      for (const k of Object.keys(this.gs)) if (!(k in d.gs)) delete this.gs[k];
+      takeGs(this.gs, d.gs);
+    }
     if (d.ch) this.chatTail = d.ch;
     // a fresh snapshot: whatever was pending went with the old socket (its outcome, if any, is in this state)
     if (this.pending.size) {
@@ -214,6 +224,7 @@ export class RealmView {
     for (const a of d.add ?? []) this.add(a);
     if (d.u) this.upd(d.u);
     for (const id of d.del ?? []) this.monsters.delete(id);
+    if (d.fk) this.folk.apply(d.fk, d.time);
     for (const l of d.la ?? []) this.putLoot(l);
     for (const l of d.lu ?? []) this.putLoot(l);
     for (const id of d.ld ?? []) this.loot.delete(id);
@@ -223,7 +234,7 @@ export class RealmView {
     }
     if (d.n) this.putNodes(d.n);
     if (d.gs) {
-      Object.assign(this.gs, d.gs);
+      takeGs(this.gs, d.gs);
       this.onChange?.('gs');
     }
     for (const e of d.ev ?? []) this.onEvent?.(e);
@@ -526,6 +537,9 @@ export function bindGame(
       if (v === null || v === undefined) delete s[k];
       else s[k] = v;
     }
+    // R2-live: the market's parts, and who is in the realm
+    joinMarket(g.s, view.gs);
+    view.folk.roster(g, view.gs.folk);
     // S2.4: the guild tab's indexes follow the server's guilds; the party frame reads the server's social view
     if ('guilds' in view.gs) g.sim.guilds.reindex();
     if ('social' in view.gs) applySocial(g, view.gs.social);
@@ -765,6 +779,7 @@ export function bindGame(
       list.push(m);
     }
     g.monsters = list;
+    view.folk.step(g, rt, dt);
     g.loot = [...view.loot.values()].filter((l) => (l.entry || l.gold > 0) && l.expires > now);
     // the chunks round the player (the client's own static world), and the server's node charges on them
     g.world.follow?.(px, py);

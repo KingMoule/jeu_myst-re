@@ -51,7 +51,7 @@ export function fieldHtml(g: Game): string {
   return `<div class="row" style="flex-wrap:wrap;gap:4px;margin-bottom:6px">${seeds}</div>
     <div class="row" style="margin-bottom:6px"><button id="harvestall" ${ripe ? '' : 'disabled'}>Harvest all (${ripe})</button><button id="plantall" ${chosen && empty ? '' : 'disabled'}>Plant all empty (${empty})</button></div>
     ${plots}
-    ${ordersHtml(g)}
+    ${g.sim.mirrored ? '' : ordersHtml(g)}
     <p class="dim fs-xs">Crops keep growing while you are away, and ripe crops wait for you. Seeds are sold at General Goods; harvests sometimes return a seed. The rows on the right belong to the realm's other growers.</p>`;
 }
 

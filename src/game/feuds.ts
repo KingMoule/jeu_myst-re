@@ -249,24 +249,25 @@ export class Feuds {
     this.S.feud = f;
     // Bonds 4.0: the banks go on the line (the poorer bank sets the stake)
     const want = Math.min(WAGER_MAX, Math.floor(Math.min(ga.bank, gb.bank) * WAGER_SHARE));
-    const mine0 = this.guilds.playerGuild;
-    const playerLed = mine0 && isMe(g, mine0.leader) && (mine0 === ga || mine0 === gb);
+    // (a player's bank is never staked for them; two players' guilds have no wager: one's yes is not the other's)
+    const led = Number(isPlayerRef(ga.leader)) + Number(isPlayerRef(gb.leader));
     if (want >= WAGER_MIN) {
-      if (playerLed) f.offer = want;
-      else this.escrowIn(f, ga, gb, want);
+      if (led === 1) f.offer = want;
+      else if (!led) this.escrowIn(f, ga, gb, want);
     }
     this.sim.recordDeed(x, `Sparked a feud between <${ga.tag}> and <${gb.tag}>.`);
     this.sim.recordDeed(y, `Answered <${ga.tag}>'s feud for <${gb.tag}>.`);
     if (!this.sim.isQuiet) {
       g.say('', `⚔ A guild feud erupts: <${ga.tag}> ${ga.name} vs <${gb.tag}> ${gb.name}, sparked by the grudge between ${x.name} and ${y.name}. ${FEUD_LEN / 3600} hours: every kill, harvest and craft counts.`, 'event', GUILD_CHAT_COLOR_FEUD);
       if (x.online) this.say(x, FEUD_LINES.declare, { tag: `<${ga.tag}>`, foe: gb.tag, who: y.name }, [1, 3]);
-      const mine = this.guilds.playerGuild;
-      if (mine === ga || mine === gb) {
+      for (const mine of [ga, gb]) {
+        if (!g.roster.some((pa) => mine.members.includes(pa.ref))) continue;
         const foe = mine === ga ? gb : ga;
-        g.system(`Your guild is in a feud with <${foe.tag}> ${foe.name} for ${FEUD_LEN / 3600} hours. Your hunting, gathering and crafting score for <${mine.tag}>.`, GUILD_CHAT_COLOR_FEUD);
+        const tell = (text: string) => this.guilds.told(mine, () => g.system(text, GUILD_CHAT_COLOR_FEUD));
+        tell(`Your guild is in a feud with <${foe.tag}> ${foe.name} for ${FEUD_LEN / 3600} hours. Your hunting, gathering and crafting score for <${mine.tag}>.`);
         this.guildSay(mine, FEUD_LINES.rally, { foe: foe.tag });
-        if (f.offer) g.system(`<${foe.tag}> challenges your guild to a wager: ${f.offer.toLocaleString()}g a side from the guild banks, winner takes the pot. Accept it in the Guild panel within ${WAGER_WINDOW / 3600} hour.`, GUILD_CHAT_COLOR_FEUD);
-        else if (f.stake) g.system(`Your guild bank put ${f.stake.toLocaleString()}g on the feud. Win it and the pot comes home.`, GUILD_CHAT_COLOR_FEUD);
+        if (f.offer && isPlayerRef(mine.leader)) tell(`<${foe.tag}> challenges your guild to a wager: ${f.offer.toLocaleString()}g a side from the guild banks, winner takes the pot. Accept it in the Guild panel within ${WAGER_WINDOW / 3600} hour.`);
+        else if (f.stake) tell(`Your guild bank put ${f.stake.toLocaleString()}g on the feud. Win it and the pot comes home.`);
       }
       if (f.stake) this.announceWager(f, ga, gb);
     }
@@ -326,10 +327,9 @@ export class Feuds {
    * it over): the new adventurer leader takes the wager like any guild would (still within the window), else it lapses.
    */
   private offerLeft(f: GuildFeud) {
-    const mine = this.guilds.playerGuild;
-    if (mine && isMe(this.g, mine.leader) && (mine.id === f.a || mine.id === f.b)) return;
     const ga = this.byId(f.a);
     const gb = this.byId(f.b);
+    if ((ga && isPlayerRef(ga.leader)) || (gb && isPlayerRef(gb.leader))) return;
     const amt = ga && gb ? Math.min(f.offer ?? 0, Math.floor(Math.min(ga.bank, gb.bank))) : 0;
     if (ga && gb && this.g.now < f.start + WAGER_WINDOW && amt >= WAGER_MIN) {
       this.escrowIn(f, ga, gb, amt);
@@ -411,8 +411,7 @@ export class Feuds {
     const b = this.onlineMember(other);
     if (a) this.say(a, FEUD_LINES.truce, { foe: other.tag }, [8, 14]);
     if (b && this.r.chance(0.6)) this.say(b, FEUD_LINES.truceReply, { foe: asker.tag }, [16, 24]);
-    const mine = this.guilds.playerGuild;
-    if (mine === ga || mine === gb) this.g.system(`Your guild is under a truce with <${(mine === ga ? gb : ga).tag}> for a day.`, GUILD_CHAT_COLOR_FEUD);
+    for (const mine of [ga, gb]) this.guilds.told(mine, () => this.g.system(`Your guild is under a truce with <${(mine === ga ? gb : ga).tag}> for a day.`, GUILD_CHAT_COLOR_FEUD));
   }
 
   private resolve(f: GuildFeud) {
@@ -470,10 +469,9 @@ export class Feuds {
         if (ww) this.say(ww, pot ? FEUD_LINES.pot : FEUD_LINES.win, { tag: `<${w.tag}>`, foe: l.tag, pot: pot.toLocaleString() }, [2, 5]);
         if (lw && this.r.chance(0.7)) this.say(lw, FEUD_LINES.lose, { foe: w.tag }, [6, 10]);
       }
-      const mine = this.guilds.playerGuild;
-      if (mine === ga || mine === gb) {
+      for (const mine of [ga, gb]) {
         const won = !draw && mine === w;
-        g.system((draw ? `Your guild's feud ended in a draw, ${score}.` : won ? `Your guild won the feud, ${score}!` : `Your guild lost the feud, ${score}.`) + (pot ? (won ? ` The ${pot.toLocaleString()}g pot (less a ${Math.round(WAGER_TAX * 100)}% cut) goes to the guild bank.` : ` The ${pot.toLocaleString()}g wager is lost.`) : ''), GUILD_CHAT_COLOR_FEUD);
+        this.guilds.told(mine, () => g.system((draw ? `Your guild's feud ended in a draw, ${score}.` : won ? `Your guild won the feud, ${score}!` : `Your guild lost the feud, ${score}.`) + (pot ? (won ? ` The ${pot.toLocaleString()}g pot (less a ${Math.round(WAGER_TAX * 100)}% cut) goes to the guild bank.` : ` The ${pot.toLocaleString()}g wager is lost.`) : ''), GUILD_CHAT_COLOR_FEUD));
       }
     }
     // rivalries burn out: a lost wager may bring the loser to the table; the third bout in a row ends in a truce
@@ -513,7 +511,8 @@ export class Feuds {
   private guildSay(gd: Guild, lines: string[], vars: Record<string, string | number>) {
     const from = this.onlineMember(gd);
     if (!from || this.sim.isQuiet) return;
-    this.g.say(from.name, this.fill(this.r.pick(lines), { tag: gd.tag, ...vars }), 'guild', gd.color);
+    const text = this.fill(this.r.pick(lines), { tag: gd.tag, ...vars });
+    this.guilds.told(gd, () => this.g.say(from.name, text, 'guild', gd.color));
   }
 }
 

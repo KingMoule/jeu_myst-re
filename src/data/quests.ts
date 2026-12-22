@@ -1014,4 +1014,11 @@ export const QUESTS: QuestDef[] = [
 ];
 
 /** By id (no prototype: a damaged save's run named `constructor` is an unknown quest, not a crash). */
+/**
+ * Quests that cannot be finished on the server's realm yet (a chunked world): no warren to snare at, no road camp, no
+ * stockade, stair, caravan, colossus or beacon fire there. Never offered there, and what waits on one opens without it.
+ * Take an id out when its systems arrive (goals.ts REALM_CLOSED_GOALS goes with it): nothing is saved.
+ */
+export const REALM_CLOSED_QUESTS = new Set(['q_bread_bristles', 'q_smoke_first', 'q_palisade', 'q_sleepers_count', 'q_kiln_letters', 'q_borrowed_beat']);
+
 export const QUEST: Record<string, QuestDef> = Object.assign(Object.create(null), Object.fromEntries(QUESTS.map((q) => [q.id, q])));

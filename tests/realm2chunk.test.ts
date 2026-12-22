@@ -22,25 +22,27 @@ const ALL: RegionId[] = REALM2_REGIONS.map((r) => r.id);
 // R1.3 re-pinned these: its node rates per tier and its content (solid pieces, glades) change the nodes and the solid
 // and decor bytes; the terrain bytes (tiles, look, district) are R1.2's, pinned below.
 const GOLDEN: [number, number, string][] = [
-  [8, 15, '8f4cd16b'],
-  [8, 23, 'd93ff295'],
-  [26, 15, '8e1ace49'],
+  [8, 15, '9fa430fd'],
+  [8, 23, '40bbc5a7'],
+  [26, 15, '8d15f51a'],
   [11, 15, '585473fb'],
   [12, 21, '0df4546e'],
   [15, 11, 'd1c9d43e'],
   [18, 12, '90748bc0'],
   [26, 11, '1d819e8e'],
   [19, 12, 'd248fd37'],
-  [7, 6, '59ecd017'],
-  [19, 2, '7e51b688'],
+  [7, 6, 'f93808cb'],
+  [19, 2, '67c0d886'],
   [22, 10, '9ab2fadc'],
-  [18, 23, '3d7c3fae'],
+  [18, 23, 'acdf63f1'],
   [1, 1, '98916dc5'],
   [24, 24, '4615e332'],
   [4, 18, '02266af6'],
 ];
+// The realm's towns (before any realm was released) re-pinned the hub chunks (8,15 8,23 26,15 7,6 19,2 18,23) in both
+// lists: a house block stands whole or not at all, and the yards' buildings block their tiles.
 /** R1.2's terrain bytes of the same chunks (tiles, look, district), unchanged by R1.3's content. */
-const TERRAIN = ['75917ee5', '356ce84c', 'b5ba7dcd', '2b03987e', 'f7f95b0f', 'bf46d709', 'cc93b9ec', 'c956f0d6', '506f1f55', '1086c869', '59bce63e', 'a286c8bb', '3db5ae87', 'f4eaedc5', '38e51bd5', '604bef43'];
+const TERRAIN = ['65daa6fb', 'bee246f7', '882a563f', '2b03987e', 'f7f95b0f', 'bf46d709', 'cc93b9ec', 'c956f0d6', '506f1f55', 'f7995cd0', '986f5b8d', 'a286c8bb', '0dcb3b47', 'f4eaedc5', '38e51bd5', '604bef43'];
 const terrainHash = (c: RealmChunk) => {
   let h = 0x811c9dc5;
   for (const arr of [c.tiles, c.look, c.district]) for (let k = 0; k < arr.length; k++) h = Math.imul(h ^ arr[k], 16777619) >>> 0;

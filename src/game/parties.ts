@@ -1,5 +1,6 @@
 import type { RNG } from '../core/rng';
 import { dist } from '../core/util';
+import { CLOSED_PARTY } from '../data/realmclosed';
 import { levelForXp } from '../data/skills';
 import { BASE, MAT, type Item } from '../data/items';
 import { RECIPES } from '../data/recipes';
@@ -454,7 +455,7 @@ export class Parties {
           if (m.dead || m.boss || !m.target || m.target === w || !p.members.includes(m.target)) continue;
           if (dist(m.x, m.y, wp.x, wp.y) > ROLE_TUNE.tauntRange || !this.r.chance(ROLE_TUNE.tauntChance)) continue;
           m.target = w;
-          if (isMe(this.g, w)) this.g.float(m.x, m.y - 1, '!', ROLE_INFO.warden.color, false, true);
+          if (isMe(this.g, w)) this.g.floatSeen(m.x, m.y - 1, '!', ROLE_INFO.warden.color, false, true);
           else if (m.elite) this.partyChat(p, this.sim.byId(w) ?? null, this.pick(LINES.taunt, { mob: m.name }), true);
         }
       }
@@ -479,7 +480,7 @@ export class Parties {
       else {
         const a = this.sim.byId(best.ref)!;
         a.hp = Math.min(best.max, a.hp + n);
-        if (p.members.includes(refOf(this.g)) || dist(a.x, a.y, this.g.p.x, this.g.p.y) < HEAR_RANGE) this.g.float(a.x, a.y - 1, `+${n}`, ROLE_INFO.mender.color, false, true);
+        if (p.members.includes(refOf(this.g)) || dist(a.x, a.y, this.g.p.x, this.g.p.y) < HEAR_RANGE) this.g.floatSeen(a.x, a.y - 1, `+${n}`, ROLE_INFO.mender.color, false, true);
       }
     }
   }
@@ -1478,6 +1479,7 @@ export class Parties {
 
   /** `by` (the player) invites adventurer `id`: into their party, or a new one they lead. */
   inviteAgent(id: string, by: Ref = refOf(this.g)): PartyResult {
+    if (this.sim.folk) return this.res('none', '', CLOSED_PARTY);
     const a = this.sim.byId(id);
     if (!a) return this.res('none');
     if (id === by) return this.res('self');
@@ -1500,6 +1502,7 @@ export class Parties {
 
   /** `by` asks to join party `partyId` (its ◆ marker): the leader answers. */
   askToJoin(partyId: number, by: Ref = refOf(this.g)): PartyResult {
+    if (this.sim.folk) return this.res('none', '', CLOSED_PARTY);
     const p = this.list.find((x) => x.id === partyId);
     if (!p) return this.res('none', '', 'That party has moved on.');
     const mine = this.partyOf(by);

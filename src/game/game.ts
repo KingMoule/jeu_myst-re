@@ -10,7 +10,7 @@ import { RECIPE, craftedIlvl, type Recipe } from '../data/recipes';
 import { HORN_DROP } from '../data/talismans';
 import { RECARVE_TROPHIES, makeTalisman, recarve, recarveBlock, recarveCost, talismanOf } from './talismanry';
 import { leatherOf, makeLeather, packBlock, packOf, sewPack } from './leatherwork';
-import { playerKnowsRecipe } from './contracts';
+import { playerKnowsRecipe, tickContracts } from './contracts';
 import { SKILL_BY_ID, levelForXp, type SkillId } from '../data/skills';
 import { addItem, addMat, canAddMat, countMat, freeSlots, removeMat } from './inventory';
 import { makeItem, randomDrop, vendorPrice } from './loot';
@@ -25,7 +25,7 @@ import { markExplored } from './realm/explored';
 import { Sim } from './sim';
 import { roadMul } from './works';
 import { History } from './history';
-import { GOALS } from './goals';
+import { GOALS, goalOpen } from './goals';
 import { onAct, tickQuests } from './quests';
 import { hookQuestTalk } from './questtalk';
 import { noticesTick } from './notices';
@@ -373,6 +373,8 @@ export interface Floater {
   big?: boolean;
   /** Quiet text (XP drops): smaller and softer. */
   small?: boolean;
+  /** S3.6b: whose words these are (what they gained, spent, learned): in a shared realm nobody else is sent them. Unset: said for all to see. */
+  of?: Ref;
 }
 
 export interface Projectile {
@@ -403,6 +405,8 @@ export interface ChatMsg {
   /** For whispers: true when the player sent it (from = recipient name). */
   out?: boolean;
   color?: string;
+  /** S3.6b: about the one it is said to ("You slew...", a receipt): in a shared realm nobody else hears it. */
+  own?: true;
 }
 
 export type PlayerAction =
@@ -503,6 +507,14 @@ export class Game {
   strayP = 0;
   /** S3.1b: called at every stray read when set (QA: `g.onStray = () => console.trace()` finds the reader). */
   onStray: (() => void) | null = null;
+  /**
+   * S3.6b (the realm host): an error raised while the game has some player act in the middle of other work (their phase of
+   * the tick, a blow a monster deals them, their share of another's kill) is theirs: it goes here and ends there, and the
+   * work around it goes on (`withActor` then gives undefined). Null (solo, tests): every error reaches the caller.
+   */
+  onActorError: ((a: Actor, e: unknown) => void) | null = null;
+  /** Other work is under way: set by the host round a tick, by `withActor` round what it runs. */
+  guarded = false;
   /** True while a realm phase of `update` runs (cleared inside `withActor` to a player). */
   private realmPhase = false;
   sim: Sim;
@@ -642,9 +654,18 @@ export class Game {
     this.actor = a;
     this.s.player = a.ch;
     this.realmPhase = a === this.keeper;
+    // (the caller's own error, and the keeper's, stay the caller's)
+    const theirs = this.guarded && a !== this.keeper && this.onActorError;
+    const guarded = this.guarded;
+    this.guarded = true;
     try {
       return fn();
+    } catch (e) {
+      if (!theirs) throw e;
+      theirs(a, e);
+      return undefined as T;
     } finally {
+      this.guarded = guarded;
       a.ch = this.s.player;
       this.actor = prev;
       this.s.player = prev.ch;
@@ -794,8 +815,9 @@ export class Game {
   }
 
   // ---------- chat & feedback ----------
-  say(from: string, text: string, kind: ChatMsg['kind'] = 'world', color?: string) {
+  say(from: string, text: string, kind: ChatMsg['kind'] = 'world', color?: string, own = false) {
     const m: ChatMsg = { t: this.now, from, text, kind, color };
+    if (own) m.own = true;
     this.chat.push(m);
     if (this.chat.length > 200) this.chat.shift();
     this.emit('chat', m);
@@ -806,7 +828,12 @@ export class Game {
   toast(text: string, color = '#ffd47a') {
     this.emit('toast', text, color);
   }
+  /** Words for the acting player alone: gains, prices, names of things (the default; `floatSeen` for what others may read). */
   float(x: number, y: number, text: string, color: string, big = false, small = false) {
+    this.floaters.push({ x: x + this.r.range(-0.2, 0.2), y, text, color, t: 0, big, small, of: this.actor.ref });
+  }
+  /** S3.6b: what anyone near sees happen to a body: damage and healing numbers, what a monster is about to do. Never a gain. */
+  floatSeen(x: number, y: number, text: string, color: string, big = false, small = false) {
     this.floaters.push({ x: x + this.r.range(-0.2, 0.2), y, text, color, t: 0, big, small });
   }
   private flushXpDrops(dt: number) {
@@ -820,7 +847,7 @@ export class Game {
       if (n < 1) return;
       const kind = SKILL_BY_ID[k].kind;
       const col = kind === 'combat' ? '#ffc490' : kind === 'gathering' ? '#a8ecb0' : '#b4ccff';
-      this.floaters.push({ x: this.p.x + 0.35, y: this.p.y - 1.55 - i * 0.5, text: `+${n} ${SKILL_BY_ID[k].name} xp`, color: col, t: 0, small: true });
+      this.floaters.push({ x: this.p.x + 0.35, y: this.p.y - 1.55 - i * 0.5, text: `+${n} ${SKILL_BY_ID[k].name} xp`, color: col, t: 0, small: true, of: this.actor.ref });
     });
     this.xpDrops = {};
     this.xpDropIn = 0.9;
@@ -1104,7 +1131,7 @@ export class Game {
     if (m.def.behavior || m.lurk) behaviorOnHit(this, m, src, fresh, dealt);
     if (mine) {
       teleHit(this, m, taken, crit);
-      this.float(m.x, m.y - 0.8 * m.size, (crit ? '✦' : '') + Math.round(dealt), crit ? '#ffdd55' : '#ffffff', crit);
+      this.floatSeen(m.x, m.y - 0.8 * m.size, (crit ? '✦' : '') + Math.round(dealt), crit ? '#ffdd55' : '#ffffff', crit);
       if (crit) this.addFx('crit', m.x, m.y, String(m.size)); // sparks fly (the renderer reads the size from the tag)
       if (this.stats.lifeOnHit > 0) this.healPlayer(this.stats.lifeOnHit, false);
       this.emit('sfx', crit ? 'crit' : 'hit');
@@ -1258,7 +1285,7 @@ export class Game {
   healPlayer(n: number, show = true) {
     const before = this.p.hp;
     this.p.hp = Math.min(this.stats.maxHp, this.p.hp + n);
-    if (show && this.p.hp - before >= 1) this.float(this.p.x, this.p.y - 1, `+${Math.round(this.p.hp - before)}`, '#5dff7a');
+    if (show && this.p.hp - before >= 1) this.floatSeen(this.p.x, this.p.y - 1, `+${Math.round(this.p.hp - before)}`, '#5dff7a');
   }
 
   hurtPlayer(amount: number, srcLevel: number, src: string) {
@@ -1266,14 +1293,14 @@ export class Game {
     // a leather jerkin's grain: now and then the blow finds only air (rolled only when something worn gives evasion)
     const ev = this.stats.evasion ?? 0;
     if (ev > 0 && this.r.chance(Math.min(EVASION_CAP, ev) / 100)) {
-      this.float(this.p.x, this.p.y - 0.9, 'Evaded', '#cfe6ff');
+      this.floatSeen(this.p.x, this.p.y - 0.9, 'Evaded', '#cfe6ff');
       return;
     }
     const dmg = Math.max(1, amount * (1 - armorReduction(this.stats.armor, srcLevel)) * powerDamageTakenMul(this) * attuneDamageTakenMul(this) * (1 - Math.min(60, this.stats.ward ?? 0) / 100));
     this.p.hp -= dmg;
     this.lastHurt = this.now;
     teleHurt(this, src, dmg);
-    this.float(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
+    this.floatSeen(this.p.x, this.p.y - 0.9, '-' + Math.round(dmg), '#ff5555');
     this.emit('hurt');
     if (this.p.hp <= 0) this.playerDie(src);
     else (playerWear(this, 'hit'), attuneOnHurt(this));
@@ -1980,7 +2007,7 @@ export class Game {
     let last = '';
     for (const g of GOALS) {
       if (this.p.goalsDone.includes(g.id)) continue;
-      if (g.requires && !this.p.goalsDone.includes(g.requires)) continue;
+      if (!goalOpen(g, this.p.goalsDone, this.chunked)) continue;
       if (g.check(this)) {
         this.p.goalsDone.push(g.id);
         this.credit(refOf(this), g.reward, 'goal');
@@ -2101,12 +2128,18 @@ export class Game {
     // R1.5: a chunked realm has no sim yet (R2), nor most of the solo map's systems: its camps (the gate walk), its
     // road guide (dev), and (R1.9) its places and the moon over its stone rings
     if (this.chunked) {
+      if (this.roster.length && Math.floor(now / 5) !== Math.floor((now - dt) / 5)) this.postContracts();
       campTick(this, dt);
       moonTick(this, this.wallClock());
       placesTick(this);
       this.world.guide?.update(this.p.x, this.p.y, now);
       // R1.8: the world map's fog lifts where each character walks (the explored mask, saved with them; S3.3: theirs)
       this.eachPlayer(this.exploreHere);
+      // R2-live: its adventurers, when the host began them (realm/folk.ts): the Sim's coarse steps, then their bodies
+      if (this.sim.folk) {
+        this.sim.update(dt);
+        this.sim.folk.tick(dt);
+      }
       return;
     }
     this.sim.update(dt);
@@ -2121,6 +2154,12 @@ export class Game {
     outpostTick(this);
     delveSimTick(this, dt);
     this.history.tick();
+  }
+
+  /** A chunked realm's Contract Board: old notices down, new ones up (the Sim's beat does it on the solo map). */
+  private postContracts() {
+    const posted = this.s.contracts.nextId;
+    if (tickContracts(this.s, this.roster).length || posted !== this.s.contracts.nextId) this.emit('contracts');
   }
 
   /** S3.3 (per player, from `worldTick`): the acting character's explored mask, in their own `PlayerWorld`. */

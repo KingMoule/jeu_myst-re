@@ -54,11 +54,11 @@ function arena(id: string, dx = 3) {
     strike(mm, ref, dmg, melee);
   };
   const floats: string[] = [];
-  const float = g.float.bind(g);
-  g.float = ((...a: Parameters<Game['float']>) => {
+  const float = g.floatSeen.bind(g);
+  g.floatSeen = ((...a: Parameters<Game['floatSeen']>) => {
     floats.push(String(a[2]));
     return float(...a);
-  }) as Game['float'];
+  }) as Game['floatSeen'];
   return { g, m, x, y, strikes, floats, home };
 }
 

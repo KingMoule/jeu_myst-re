@@ -592,7 +592,7 @@ describe('through a realm server (port 0, the loop off)', () => {
     // (the harness realm has no Bee Tree or lantern: the two are offered here without their places)
     for (const [id] of sites) QUEST[id].sites = undefined;
     const home = join(root, 'home');
-    app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false }, realmHelloMs: 2000 } });
+    app = await startServer({ ...defaultConfig(home, join(root, 'app')), port: 0, folk: 0, buildDir: join(root, 'no-build'), dataDir: join(home, 'data'), realm: true }, { log: () => {}, deps: { realm: { warm: 'none', loop: false, maxPlayers: 1, graceMs: 0 }, realmHelloMs: 2000 } });
     await app.realmReady;
     host = oneActs(app.realm!);
     host.game.wallClock = () => 1_700_000_000_000;

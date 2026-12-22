@@ -41,7 +41,7 @@ if (process.argv.includes('--child')) {
     log: (l) => console.log(l),
     deps: {
       storage: { failAt: (s, name) => step(`${s} ${name.replace(/p_\w+/, 'x')}`), now: () => (step('before-temp'), Date.now()) },
-      realm: { warm: 'none', saveEveryS: SAVE_S },
+      realm: { warm: 'none', saveEveryS: SAVE_S, graceMs: 0 },
     },
   });
   armed = true;
@@ -155,7 +155,7 @@ async function play(port: number, r: RNG, firstId: number, dead: () => boolean):
 /** Starts the server on the folder the dead one left, and counts everything in it. */
 async function count(dir: string) {
   const lines: string[] = [];
-  const app = await startServer(cfgFor(dir, true), { log: (l) => lines.push(l), deps: { realm: { warm: 'none', loop: false, maxPlayers: 2 } } });
+  const app = await startServer(cfgFor(dir, true), { log: (l) => lines.push(l), deps: { realm: { warm: 'none', loop: false, maxPlayers: 2, graceMs: 0 } } });
   await app.realmReady;
   const h = app.realm!;
   const up = h.state;

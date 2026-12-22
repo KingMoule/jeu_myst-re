@@ -220,7 +220,7 @@ function suppliesNeed(g: Game, a: AgentState): Need | null {
   // (minnows and trout are always on the General Goods shelf: no shortage of those)
   const id = tier >= 3 && (a.bag[food] ?? 0) < 3 ? food : a.gold > 150 && !(a.bag[pot] ?? 0) ? pot : null;
   if (!id || buyable(g, id, unitPrice(g, id))) return null;
-  return goods(g, a, 'supplies', id, id === food ? 6 : 3, zoneFor(cl));
+  return goods(g, a, 'supplies', id, id === food ? 6 : 3, g.chunked ? 'the road' : zoneFor(cl)); // (R2-live: the realm has other lands)
 }
 
 /** A crafter's input (a mason's stone too) they hold too little of and nobody sells at a fair price. */
