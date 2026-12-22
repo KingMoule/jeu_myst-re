@@ -31,6 +31,7 @@ import { isFullMoon } from './ruins';
 import { dist } from '../core/util';
 import { DAY_CYCLE_MS, dayPhase, timeOfDay, type DayPart } from '../render/daylight';
 import { MAT } from '../data/items';
+import { PLACE } from '../data/places';
 import { isNotice, noteSolve, noticeCycle, noticeDef, noticePosted, postedNotices, realmPlace, weekIndex, WEEK_ID } from './notices';
 import { SKILL_BY_ID } from '../data/skills';
 import { BOOK_GOAL, MAX_ACTIVE, NUDGE_AT, QUEST, QUESTS, ROLE_AWAY, ROLE_LINES, STAND_INS, SYS_ICON, type ActKind, type Cond, type QuestDef, type StepDef } from '../data/quests';
@@ -345,8 +346,11 @@ export function stepCount(g: Game, def: QuestDef, run: QuestRun): { have: number
   if (!st) return { have: 1, need: 1 };
   const one = (c: Cond): { have: number; need: number } => {
     if ('any' in c) {
-      let best = one(c.any[0]);
-      for (const x of c.any) {
+      // deeds of one step share one count: it shows against the longest (an n = 1 deed beside it ends the step at once)
+      const longest = Math.max(0, ...c.any.map((x) => ('act' in x ? x.n : 0)));
+      const shown = c.any.filter((x) => !('act' in x) || x.n === longest);
+      let best = one(shown[0]);
+      for (const x of shown) {
         const v = one(x);
         if (v.have / v.need > best.have / best.need) best = v;
       }
@@ -409,6 +413,13 @@ const MISS_DEFAULT = {
   some: 'Nothing happens yet. Something is still missing.',
 };
 
+/** Q11 H11: what a step with `guess` says to a `use` of another named place while every good it asks for is carried. */
+function strayWord(g: Game, st: StepDef, kind: ActKind, id: string | undefined): string | undefined {
+  if (!st.guess || kind !== 'use' || !id || !PLACE[id] || !st.holding?.length) return undefined;
+  for (const h of st.holding) if (countMat(g.p.inv, h.id) < h.qty) return undefined;
+  return st.miss?.place ?? MISS_DEFAULT.place;
+}
+
 /** Take the step's goods (a material sink at base value: ledger `matOut.quest`). */
 function takeGoods(g: Game, st: StepDef) {
   if (!st.take || !st.holding) return;
@@ -456,6 +467,7 @@ function settle(g: Game, id: string) {
 /**
  * The act bus's listener (Game.act): the current step of each running quest whose goal it matches counts it. With a
  * time, a place or goods asked for, the act counts only when they hold; otherwise the step answers with a near-miss line.
+ * An act no running step asked for may still be a riddle's wrong guess (`strayWord`): one answer, however many riddles run.
  */
 export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number, extra?: string) {
   const a = g.p.quests?.a;
@@ -463,13 +475,19 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
   // opening a stand-in's station: a word on what they wait for (the goods go only through the book's Hand over)
   if (kind === 'use') standInWord(g);
   let changed = false;
+  let asked = false;
+  let stray: string | undefined;
   for (const qid in a) {
     const run = a[qid];
     const def = defOf(g, qid);
     if (run.x || !def || run.s >= def.steps.length) continue;
     const st = def.steps[run.s];
     const b = actBranch(st.goal, kind, id, extra, run.who);
-    if (!b) continue;
+    if (!b) {
+      stray ??= strayWord(g, st, kind, id);
+      continue;
+    }
+    asked = true;
     const why = missWhy(g, st);
     if (why) {
       g.toast(st.miss?.[why] ?? MISS_DEFAULT[why], '#cfc0a0');
@@ -483,6 +501,7 @@ export function onAct(g: Game, kind: ActKind, id: string | undefined, n: number,
       settle(g, qid);
     } else g.emit('quest', 'tick', qid);
   }
+  if (stray && !asked) g.toast(stray, '#cfc0a0');
   if (changed) g.emit('quests');
 }
 

@@ -923,7 +923,7 @@ function useLantern(g: Game, site: PlaceSite, save: PlacesSave): PlaceUse {
   const day = realmDay(g.now);
   const stage = placeStage(g, site.id);
   if (save.d[site.id] === day) {
-    g.toast(stage >= LANTERN_STAGES ? `The lantern burns low and steady. Trim it again in ${hoursLeft(g)}h.` : `The wick is still drinking. Come back in ${hoursLeft(g)}h.`, '#cccccc');
+    g.toast(stage >= LANTERN_STAGES ? `The lantern burns its Mirewort low and steady. Trim it again in ${hoursLeft(g)}h.` : `The wick is still drinking. Come back in ${hoursLeft(g)}h.`, '#cccccc');
     return 'done';
   }
   if (mark(save, site.id, true)) g.system(PLACE_LORE[site.id], '#e8d8a8');

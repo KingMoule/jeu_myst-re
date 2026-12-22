@@ -224,6 +224,7 @@ function endRaid(g: Game, repelled: boolean) {
       g.dropLoot(w.x + 0.5 + g.r.range(-0.4, 0.4), w.y + 1.2, { kind: 'mat', id: tier.good, qty }, 0);
       if (rare) g.dropLoot(w.x + 0.5 + g.r.range(-0.4, 0.4), w.y + 1.4, { kind: 'mat', id: tier.rareGood, qty: 1 }, 0);
       g.p.stats.raids = (g.p.stats.raids ?? 0) + 1;
+      g.act('raid');
       g.say('', `The raiders had torn open the ${tier.name}'s larder: ${qty} ${MAT[tier.good].name}${rare ? ` and a ${MAT[tier.rareGood].name}` : ''} lie in the dirt.`, 'loot', MAT[rare ? tier.rareGood : tier.good].color);
       g.toast(`Warren defended! Spoils dropped by the ${tier.name}.`, RAID_COLOR);
     } else {

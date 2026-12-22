@@ -63,7 +63,7 @@ export const PLACES: PlaceDef[] = [
   { id: 'ar_beacon', kind: 'beacon', name: 'The Old Beacon', zone: 3, ring: [68, 85], late: true, hint: 'A cold signal beacon, choked with ash. Click to look closer', spent: 'The beacon burns. Tend it again tomorrow' },
   { id: 'ww_harp', kind: 'harp', name: 'The Windharp', zone: 4, ring: [90, 120], late: true, hint: 'Snapped strings rattle in the wind. Click to look closer', spent: 'The strings hum on without you. Listen again tomorrow' },
   // First hours 5: a landmark in the Mirefen's far reaches (placed after everything: world gen step 22)
-  { id: 'mf_lantern', kind: 'lantern', name: 'The Stilt Lantern', zone: 2, ring: [58, 72], last: true, hint: 'A dark lantern on a stilted pole. Click to look closer', spent: 'The lantern burns low and steady. Trim it again tomorrow' },
+  { id: 'mf_lantern', kind: 'lantern', name: 'The Stilt Lantern', zone: 2, ring: [58, 72], last: true, hint: 'A dark lantern on a stilted pole. Click to look closer', spent: 'It burns Mirewort, low and steady. Trim it again tomorrow' },
   // First hours 6: a wild bee tree in a stand of pines (placed by what grows around it: world gen step 28)
   { id: 'gw_beetree', kind: 'hive', name: 'The Bee Tree', ring: [0, 0], grove: { node: 'tree_pine', r: [2, 6] }, hint: 'Wild bees hum in a split oak. Click to take some comb (once a day)', spent: 'The bees are still cross with you' },
 ];

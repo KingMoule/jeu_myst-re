@@ -47,7 +47,14 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
     realm week from the templates by hash, rites per season, `defOf`, `rc` per cycle, agent solves + coarse offline,
     camp-tale nudge after a solve, Chronicle story, `questRealm.first`). Open: rite keepsakes toward the flourish,
     questchat lines for notice claims (the riddle card's weekly re-show: done in Q10b). (`questRealm` is validated in `migrate` since v0.200.0.)
-  - [ ] (claimed: local 2026-12-21) Q11 quests phase 3, chapter 3 (spec on feat/q11-chapter3: docs/design/quests3.md, critics done; build PLANs next).
+  - [ ] (claimed: local 2026-12-21) Q11 quests phase 3, chapter 3 (spec: docs/design/quests3.md): slice A done in v0.208.0; slices B and C next.
+  - [x] Quests Q11a (chapter 3, slice A): "Smoke First" and "The Half-Cut Notch"; adventurers speak of the player's quests (taken, claimed), notices included; a riddle's wrong place answers; the lit lantern names its oil. The shrine's bell (`questBell`) included. — v0.208.0
+  - [ ] Quests Q11b (slice B): "The Long Round" and "The Looping Hand", owed uniques (docs/design/quests3.md §5).
+  - [ ] Quest chat, second step: `QUEST_CLAIM_EXTRA` (a title, keepsake or unique just paid) in place of some claim lines; a small guard against repeats; the `step` and `ready` lines if the channel has room.
+  - [ ] Quests: let `q_drowned_asks` and `q_threefold` answer a wrong place too (`guess`), once their `miss.place` lines are rewritten to be read anywhere.
+  - [ ] Server S3: when a raid pays each defender through `withActor`, check that the `raid` act goes with it.
+  - [ ] Server: play "Smoke First" and "The Half-Cut Notch" by real clicks once the realm has their places.
+  - [ ] Quests Q11c (slice C): "The Door Below the Door", "A Table Laid for Strangers", croft acts (the latter on the server after S3.5 and S3.6).
   - [ ] Q9 (phase 2) chapter 2 (narrative-designer, then world-builder): R3, R4, R5, C5, C2, C3, rites, riddle
     templates, ~60 chat lines, the Stair flagstone prop.
     - [x] Q9 part 1 text and data (narrative-designer) — v0.194.0: the six quests in `data/quests.ts`, the 4 rites and the
@@ -742,6 +749,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
 - [ ] (critics) The factor lane as a market signal: offline hauls scale with eligible haulers and a lane cap; a
   Notice Board line when the drift passes 0.85 / 1.2; wounded adventurers near Scorchwell detour to the Steaming Well.
 - [ ] Phones: check 3D performance on a real phone (adaptive quality both ways) and pinch zoom.
+- [ ] Phone: keep toasts clear of the pinned quest card (QA Q11a; ui-ux-designer to rule).
 - [x] v0.41.1 — `npm run shot`: headless screenshots + page errors for visual QA (found a first-frame freeze).
 - [x] v0.47.0 — Name-tag declutter: priority placement, overlap fade, far labels dim.
 - [x] v0.60.0 — Hover feedback: the monster or gathering node a click would hit (same rule as Game.clickWorld)
@@ -805,6 +813,7 @@ Pick from the top. Keep slices small. Check items off and add new ideas at the b
   first Greyrun (absolute season index).
 - [x] Sound 7 (sound-designer) — v0.207.4: the week's riddle solved has its own cue (near and far), a burst and realm news; `questRealm` reaches server clients.
 - [ ] Sound 7 follow-up: listen to it in a local session (levels set by offline peak rendering); mirror the riddle's first solver to server clients.
+- [ ] Listen to `questBell`, `questSolve` and `questSolveFar` on speakers and a phone (G3 may be thin on small speakers).
 - [ ] Sound 6 follow-up: `bounty` is not in FORWARD_EVENTS (realm/wire.ts), so the bounty bells are silent on the server path; `sfx` 'rare' and 'pickup' are emitted from places, ruins, homestead, lore and outpost but are not sound kinds (silent); a page-turn for the book's tabs.
 - [ ] Sound 6: a listen (add the quest cues: taken, step, done, claimed, hint, bounty bells) in a local session (all Sound 4-5 levels were set by numbers); cloud shadows drifting over the
   ground (technical artist) so the wind gusts can follow them; rain on the 3D view (streaks, darker light) to match

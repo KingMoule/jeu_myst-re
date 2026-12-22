@@ -93,8 +93,11 @@ export const QUEST_CLAIM_EXTRA: Record<'title' | 'keepsake' | 'unique', { slots:
   },
 };
 
-/** What is said at a particular quest's claim (by quest id; no answers given away, only what the quest was like). */
-export const QUEST_BY_ID: Record<string, { claim: string[]; nudge?: string[] }> = {
+/**
+ * What is said of one quest (by its id, or a notice's: `rq_week`, `rt_*`) when it is taken (`accept`, optional) and
+ * claimed. No answers given away, only what the quest was like. The only slot is {p}; game/questtalk.ts reads both.
+ */
+export const QUEST_BY_ID: Record<string, { claim: string[]; accept?: string[]; nudge?: string[] }> = {
   q_threefold: {
     claim: ['{p} has a threefold edge now. it hums when it is drawn', 'three bars and a patient hammer. nicely done, {p}'],
     nudge: ['the old forge talks to those who bring it something, if you can read its coals', 'a smith told me the Banked Forge wants a recipe, not a gift'],
@@ -115,5 +118,111 @@ export const QUEST_BY_ID: Record<string, { claim: string[]; nudge?: string[] }> 
   },
   q_borrowed_beat: {
     claim: ['{p} lent a heart and it was returned. somebody is on their feet again', 'a cordial given, a stair walked, a harp heard. {p} is the kind of friend you want'],
+  },
+  // ---- Chapter 3 ----
+  q_smoke_first: {
+    accept: [
+      '{p} is out to mend the honey-hunter\'s pouch. about time somebody did',
+      'heard {p} took up the bee tree\'s errand. green pine, {p}, and plenty of it',
+      'smoke first, {p}. the man cut it into a tree so you would not have to learn it',
+      'going back to that bee tree on purpose, {p}? you have my respect',
+      '{p} is running errands for a tree now. I have worked for worse',
+    ],
+    claim: [
+      'the honey-hunter\'s pouch has its patch, and {p} cured the leather. nice work',
+      'bait, leather, a trade by the fire: {p} put in the old hunter\'s whole day. gz',
+      'that bee tree finally got its patch. {p} brought it, stings or no stings',
+      '{p} did right by a man who only left us good advice. gz',
+      'you smell of bark and wet hide, {p}. wear it proudly',
+    ],
+  },
+  q_twice_lost: {
+    accept: [
+      '{p} is reading the scratches under the stilt lantern. better eyes than mine',
+      'a half-cut notch, and {p} cannot leave it alone. I know the feeling',
+      'that count at the stilt lantern has waited long enough. go on, {p}',
+      '{p} is puzzling over Hesk\'s tally. slowly, {p}, Hesk did not waste words',
+      'if you want help with that lantern, {p}, I only know it is green and a long walk',
+    ],
+    claim: [
+      '{p} finished the count at the stilt lantern. that last notch always bothered me',
+      'Hesk can rest. {p} closed the tally',
+      'no half notches left at the stilt lantern. well done, {p}',
+      'the old bell in the fen rang for {p}, they say. twice',
+      '{p} remembered somebody the fen forgot. gz, and I mean it',
+    ],
+  },
+  // ---- Notices (the week's riddle and the season rites, by their notice ids) ----
+  rq_week: {
+    accept: [
+      '{p} took the week\'s riddle. no hints from me, that would spoil it',
+      'the board\'s riddle has {p} now. read every word twice',
+      'look at {p}, squinting at the week\'s riddle. a place, an hour and a thing, as ever',
+      '{p} is on the week\'s riddle. if you know it, keep it to yourself',
+      'good luck with the board\'s riddle, {p}. it means exactly what it says',
+    ],
+    claim: [
+      '{p} cracked the board\'s riddle. do not tell me, I am still thinking',
+      'the riddle paid out for {p}. so it did have an answer',
+      'riddle answered, {p}. the board will have to try harder',
+      'gz {p} on the riddle. I would have stood in the wrong place all day',
+      '{p} got the riddle\'s gold, fair and square. the next one is mine',
+    ],
+  },
+  rt_sapwake: {
+    accept: [
+      '{p} took the Sapwake rite. the woods are loud, go and listen',
+      'the Sapwake rite, {p}? mind the sap, it never washes out',
+      'good of {p} to keep the Sapwake rite. too many of us forget it',
+      'the Sapwake asks for small things, {p}, but it does ask',
+    ],
+    claim: [
+      '{p} gave the Sapwake its due. may the sap run sweet',
+      '{p} kept the Sapwake rite. the woods notice that sort of thing',
+      'sap on your sleeves and a rite well kept, {p}',
+      'that is the Sapwake thanked properly. cheers, {p}',
+    ],
+  },
+  rt_cinderwane: {
+    accept: [
+      '{p} took the Cinderwane rite. warm hills, warm hands, off you go',
+      'the Cinderwane rite, {p}? bring gloves, that glass holds its heat',
+      'glad to see {p} keep the Cinderwane rite. old fires like good manners',
+      'the hills are smoking and {p} has a rite to keep. fitting',
+    ],
+    claim: [
+      '{p} kept the Cinderwane rite. a little warmth goes a long way',
+      'the Cinderwane is paid its courtesy, and {p} did the paying',
+      'soot on your nose, {p}, and a rite well kept',
+      'somebody will be glad of what {p} did for the Cinderwane rite',
+    ],
+  },
+  rt_greyrun: {
+    accept: [
+      '{p} took the Greyrun rite. if you lose the path in that mist, shout',
+      'the Greyrun rite, {p}? go slowly. the mist does',
+      'mist up to the knees and {p} has a rite to keep. rather you than me',
+      'the mist has a visitor coming. be polite to it, {p}',
+    ],
+    claim: [
+      '{p} kept the Greyrun rite. now go and wring out that cloak',
+      'the mist got its due from {p}. it is owed more than people think',
+      'the Greyrun rite, done? then the valleys are in good hands, {p}',
+      'well kept, {p}. the Greyrun has time for patient people',
+    ],
+  },
+  rt_stillwhite: {
+    accept: [
+      '{p} took the Stillwhite rite. wear the thick socks',
+      'the Stillwhite rite for {p}, then. quiet work for cold fingers',
+      'frost on every bough, and {p} has the Stillwhite rite to keep. good',
+      'the Stillwhite likes things done quietly, {p}. so do I',
+    ],
+    claim: [
+      '{p} kept the Stillwhite rite. come and thaw out',
+      'somebody gave the Stillwhite something for once, and it was {p}',
+      'that was a cold errand kept well, {p}',
+      '{p} did right by the Stillwhite. the frost has no complaints, and it would say',
+    ],
   },
 };

@@ -178,7 +178,7 @@ export function barterBuy(g: Game, site: number, agentId: string, mat: string, q
   a.gold += total;
   g.sim.onTrade(mat, o.unit, q, refOf(g), a.id);
   afterTrade(g, book, a, mat, q, total, true);
-  g.act('buy', mat, q, 'barter');
+  g.act('buy', mat, q, book.camp ? 'barter' : 'stall');
   return 'ok';
 }
 
@@ -199,6 +199,6 @@ export function barterSell(g: Game, site: number, agentId: string, mat: string, 
   g.p.stats.goldEarned += total;
   g.sim.onTrade(mat, o.unit, q, a.id, refOf(g));
   afterTrade(g, book, a, mat, q, total, false);
-  g.act('sell', mat, q, 'barter');
+  g.act('sell', mat, q, book.camp ? 'barter' : 'stall');
   return 'ok';
 }

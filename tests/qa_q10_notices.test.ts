@@ -93,7 +93,7 @@ describe("Q10 the week's riddle, as a player answers it", () => {
     }
   }, 120_000);
 
-  it('a wrong hour and a missing item get their lines (the item stays); a wrong place is silent (as R1); then the answer', () => {
+  it('a wrong hour and a missing item get their lines (the item stays); a wrong place answers once a click (Q11 H11); then the answer', () => {
     const g = book();
     const w = weekAt(g, 'gw_cairn');
     const r = intoWeek(g, w);
@@ -111,7 +111,7 @@ describe("Q10 the week's riddle, as a player answers it", () => {
     toasts.length = 0;
     clickPlace(g, 'gw_beetree');
     clickPlace(g, 'gw_lookout');
-    expect(toasts.filter((t) => t === r.def.steps[0].miss!.place)).toEqual([]); // (that line never shows: see ticket)
+    expect(toasts.filter((t) => t === r.def.steps[0].miss!.place).length).toBe(2); // (one for each click with the item)
     expect(questStatus(g, WEEK_ID)).toBe('active');
     clickPlace(g, 'gw_cairn');
     expect(questStatus(g, WEEK_ID)).toBe('ready');

@@ -3,6 +3,8 @@ import { BOUNTY_HEAR, bountyLevel, hookQuestCues, questCue } from '../src/audio/
 import { Sfx, type SfxKind } from '../src/audio/sfx';
 import { Game } from '../src/game/game';
 import { newGame } from '../src/game/save';
+import { WEEK_ID } from '../src/game/notices';
+import { BELL_QUEST } from '../src/game/questtalk';
 import { BOUNTY_SLOT } from '../src/data/questboard';
 import { bountySlot, bountyTarget } from '../src/game/questboard';
 import { FORWARD_EVENTS } from '../src/game/realm/wire';
@@ -58,7 +60,7 @@ function liveSfx() {
   return { s, c };
 }
 
-const CUES: SfxKind[] = ['questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'questSolve', 'questSolveFar', 'bounty', 'bountyFar', 'pickup', 'rare', 'page'];
+const CUES: SfxKind[] = ['questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'questSolve', 'questSolveFar', 'questBell', 'bounty', 'bountyFar', 'pickup', 'rare', 'page'];
 
 describe('questbook cues', () => {
   it('maps each quest event to its cue; ticks stay silent', () => {
@@ -80,6 +82,21 @@ describe('questbook cues', () => {
     g.emit('bounty', false, g.p.x + 30, g.p.y);
     expect(got.map((x) => x[0])).toEqual(['questFind', 'questStep', 'questReady', 'questClaim', 'questHint', 'bounty', 'bountyFar']);
     expect(got[6][1]).toBeCloseTo(0.5, 5);
+  });
+
+  it('the bell answers one riddle', () => {
+    const heard = (kind: string, id: string) => {
+      const got: SfxKind[] = [];
+      const g = new Game(newGame('T'));
+      hookQuestCues(g, (k) => got.push(k));
+      g.emit('quest', kind, id);
+      return got;
+    };
+    expect(BELL_QUEST).toBe('q_twice_lost');
+    expect(heard('ready', 'q_twice_lost')).toEqual(['questReady', 'questBell']);
+    expect(heard('ready', 'q_red_hour')).toEqual(['questReady']);
+    expect(heard('ready', WEEK_ID)).toEqual(['questSolve']);
+    for (const k of ['accept', 'claim']) expect(heard(k, 'q_twice_lost'), k).not.toContain('questBell');
   });
 
   it("another's bounty bell is quieter far off, never silent", () => {

@@ -15,6 +15,7 @@ import { KEEPSAKE } from '../src/data/homestead';
 import { QUESTS } from '../src/data/quests';
 import { RIDDLE_FRAMES, RIDDLE_PARTS, RIDDLE_SITES, RITES, RITE_BY_SEASON, riddleClue, riddleNudges } from '../src/data/questrites';
 import { QUEST_BY_ID, QUEST_CLAIM_EXTRA, QUEST_TALK } from '../src/data/questchat';
+import { WEEK_ID } from '../src/game/notices';
 import { DAY_CYCLE_MS, type DayPart } from '../src/render/daylight';
 import { rollSpecialDrop } from '../src/game/sets';
 import { accept, claim, questStatus, tickQuests } from '../src/game/quests';
@@ -120,6 +121,7 @@ describe('Q9 chat lines about quests', () => {
   for (const [k, v] of Object.entries(QUEST_CLAIM_EXTRA)) for (const s of v.lines) lines.push({ s, slots: v.slots, at: `extra.${k}` });
   for (const [id, v] of Object.entries(QUEST_BY_ID)) {
     for (const s of v.claim) lines.push({ s, slots: ['p'], at: `${id}.claim` });
+    for (const s of v.accept ?? []) lines.push({ s, slots: ['p'], at: `${id}.accept` });
     for (const s of v.nudge ?? []) lines.push({ s, slots: [], at: `${id}.nudge` });
   }
   it('are about sixty, short, plain, unique, and fill only their slots', () => {
@@ -133,16 +135,18 @@ describe('Q9 chat lines about quests', () => {
     }
   });
   it('tie to events the runner emits, and to quests that exist', () => {
-    const ids = new Set(QUESTS.map((q) => q.id));
+    const ids = new Set([...QUESTS.map((q) => q.id), WEEK_ID, ...RITES.map((r) => r.id)]);
     for (const id of Object.keys(QUEST_BY_ID)) expect(ids.has(id), id).toBe(true);
     // chapter 2 has a claim line each; riddles with a tale-given hint have nudge lines
     for (const id of ['q_threefold', 'q_ring_company', 'q_sleepers_count', 'q_masons_debt', 'q_kiln_letters', 'q_borrowed_beat']) expect(QUEST_BY_ID[id].claim.length, id).toBeGreaterThanOrEqual(2);
     for (const id of ['q_threefold', 'q_ring_company', 'q_sleepers_count']) expect(QUEST_BY_ID[id].nudge!.length, id).toBeGreaterThanOrEqual(2);
+    // chapter 3 and the notices have both; every rite and the week's riddle is there
+    for (const id of ['q_smoke_first', 'q_twice_lost', WEEK_ID, ...RITES.map((r) => r.id)]) for (const k of ['accept', 'claim'] as const) expect(QUEST_BY_ID[id]?.[k]?.length, `${id}.${k}`).toBeGreaterThanOrEqual(4);
     expect(Object.keys(QUEST_TALK).sort()).toEqual(['accept', 'claim', 'ready', 'step']);
   });
   it('never hand over a riddle\'s answer (no item or place of its facts, no numbers)', () => {
     for (const d of QUESTS.filter((q) => q.kind === 'riddle' && q.id !== 'q_red_hour' && q.id !== 'q_drowned_asks')) {
-      const mine = (QUEST_BY_ID[d.id]?.claim ?? []).concat(QUEST_BY_ID[d.id]?.nudge ?? []);
+      const mine = [...(QUEST_BY_ID[d.id]?.claim ?? []), ...(QUEST_BY_ID[d.id]?.accept ?? []), ...(QUEST_BY_ID[d.id]?.nudge ?? [])];
       for (const s of mine) {
         expect(/\d/.test(s), s).toBe(false);
         for (const f of d.facts ?? []) expect(norm(s), `${d.id}: ${s}`).not.toContain(norm(f.v));

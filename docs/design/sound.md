@@ -31,3 +31,23 @@ Rendered offline (OfflineAudioContext, master gain 1, the worst of 8 renders); n
 | bountyFar (level 0.5) | 0.022 | 0.011 |
 
 Rule for new quest cues: at or under `bounty` for the player's own, under 0.05 for news from elsewhere.
+
+## The bell across the water (Q11, chapter 3)
+
+| Cue | Trigger | Design | Gap |
+|---|---|---|---|
+| `questBell` | `quest` `ready` with `BELL_QUEST` (`src/game/questtalk.ts`), beside `questReady` | Two strokes of a small old bronze bell, far off. Each is five sines on G3 (196 Hz): the note, a twin 1.1 Hz above (a slow waver), a low minor third (x1.19), a stretched octave (x2.03) and tenth (x2.61). 20-40 ms attacks, no clapper noise; the note rings 3.2 s, the upper partials 0.8-1.4 s. First stroke at 1.0 s (`questReady` ends at 0.55 s), the second 1.9-2.1 s later at 0.6 of its level | 3 s |
+
+For that one riddle only: never for the rift omen, never for the shrine's daily ring. It cannot pass for a bounty: the
+board's bell is one D4 (a fifth higher) with a x2.76 partial and the coin, `bountyFar` one bare D4.
+
+Rendered as above; nobody has listened yet.
+
+| Cue | Peak | Loudest 100 ms (RMS) |
+|---|---|---|
+| questReady | 0.085 | 0.032 |
+| **questBell**, first stroke | 0.054 | 0.023 |
+| **questBell**, second stroke | 0.033 | - |
+| bountyFar (level 0.5) | 0.022 | 0.012 |
+
+`questReady` and `questBell` together peak at 0.085: they never overlap.

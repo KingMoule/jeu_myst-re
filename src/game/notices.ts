@@ -121,6 +121,7 @@ export function weekRiddle(g: Game, week: number): WeekRiddle | null {
           goal: { act: 'use', id: site.place, n: 1 },
           when: { part: [part] },
           where: { site: site.place, r: 4 },
+          guess: true,
           holding: [{ id: it.item, qty: 1 }],
           take: true,
           miss: {

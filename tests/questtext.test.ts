@@ -29,7 +29,7 @@ const DAY_PARTS: DayPart[] = ['Dawn', 'Day', 'Dusk', 'Night'];
 /** The acts the runner hears today: every kind has its hook (Q1a, Q1b). */
 const LIVE_ACTS = new Set<ActKind>([
   'kill', 'camp', 'boss', 'gather', 'craft', 'cook', 'brew', 'eat', 'quaff', 'use', 'search', 'lay', 'delve', 'buy', 'sell',
-  'contract', 'caravan', 'give', 'plant', 'harvest', 'enchant', 'carve', 'party',
+  'contract', 'caravan', 'give', 'plant', 'harvest', 'enchant', 'carve', 'party', 'raid',
 ]);
 /** The ids a hook reports, by kind (data/quests.ts ActKind's notes); null: anything the kind's table has. */
 function idKnown(kind: ActKind, id: string): boolean {
@@ -43,6 +43,7 @@ function idKnown(kind: ActKind, id: string): boolean {
     case 'delve': return DELVE_BIOMES.some((b) => b.id === id);
     case 'enchant': return ['temper', 'reforge', 'inscribe', 'ascend'].includes(id);
     case 'caravan': return ['far', 'stockade', 'scorchwell'].includes(id);
+    case 'raid': return false; // (a raid has no id)
     default: return !!MAT[id] || !!BASE[id];
   }
 }
@@ -95,10 +96,11 @@ const pendingSteps = QUESTS.flatMap((d) => d.steps.map((st, i) => ({ d, st, i })
 const blob = (d: QuestDef) => texts(d).map((t) => t.s).join('\n');
 
 describe('quest text: every card', () => {
-  it('has the chapter 1 and 2 quests with immutable-looking ids', () => {
+  it('has the quests of chapters 1 to 3 with immutable-looking ids', () => {
     expect(QUESTS.map((q) => q.id)).toEqual([
       'q_bread_bristles', 'q_red_hour', 'q_drowned_asks', 'q_palisade',
       'q_threefold', 'q_ring_company', 'q_sleepers_count', 'q_masons_debt', 'q_kiln_letters', 'q_borrowed_beat',
+      'q_smoke_first', 'q_twice_lost',
     ]);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     for (const d of QUESTS) expect(d.id).toMatch(/^q_[a-z0-9_]+$/);
@@ -180,6 +182,12 @@ describe('quest text: every card', () => {
             if (st.holding.length > 1) expect(st.miss?.some, `${at} miss.some`).toBeTruthy();
           }
           if (st.where?.site && d.kind === 'riddle') expect(st.miss?.place, `${at} miss.place`).toBeTruthy();
+          // Q11: a step that answers a wrong place (`guess`) is a riddle's use of a named place, with goods to tell a guess by
+          if (st.guess) {
+            expect(d.kind, `${at} guess`).toBe('riddle');
+            expect('act' in st.goal && st.goal.act === 'use' && !!PLACE[st.goal.id!], `${at} guess: a use at a named place`).toBe(true);
+            expect(st.holding?.length, `${at} guess: goods`).toBeGreaterThan(0);
+          }
         }
         expect(DAY_CYCLE_MS).toBe(36 * 60_000);
       });
@@ -401,7 +409,8 @@ describe('riddles are solvable from their facts alone (headless)', () => {
       g.wallClock = () => at(st.when ? wrong : part);
       fire();
       expect(heard.pop()).toBe(items.length ? st.miss!.items : st.miss!.time);
-      for (const id of items) addMat(g.p.inv, id, 1);
+      const qty = (id: string) => st.holding!.find((h) => h.id === id)!.qty;
+      for (const id of items) addMat(g.p.inv, id, qty(id));
       if (items.length && st.when) {
         fire();
         expect(heard.pop()).toBe(st.miss!.time);

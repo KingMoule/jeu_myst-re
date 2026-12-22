@@ -3360,3 +3360,12 @@
 - Checks: tsc, 16 files / 135 tests, build. 3D frame p95 7.7-8.2 ms (before 7.7-7.8, capped by the refresh rate); shore chunk paint about 17 ms once per chunk (before 16-16.6).
 - Sound 7: the roadmap was stale (three of the four Sound 6 follow-up cues shipped in #379). New: `questSolve` and `questSolveFar` cues (`src/audio/sfx.ts`), `questCue(kind, id)` and a `questRealm` listener (`src/audio/questcues.ts`), `questRealm` forwarded on the server wire (`src/game/realm/wire.ts`), and the week's riddle news with its burst (`src/ui/riddlenews.ts`, wired in `src/main.ts`); spec in docs/design/sound.md.
 - Sound 7 checks: typecheck, build, tests/riddlenews.test.ts (4) and tests/questcues.test.ts; shots in 3D, 2D and phone without page errors. Levels were set by offline peak rendering: nobody has listened yet.
+
+## v0.208.0 — Quests Q11a: chapter 3, slice A (game-designer, narrative-designer, gameplay-programmer, sound-designer; swarm built)
+- Spec docs/design/quests3.md (six quests in three slices; critics panel editor/skiller/sim, 15 rulings applied), words docs/design/quests3a-text.md, build plan docs/design/quests3a-build.md (kernel 150 lines, 10 swarm tickets in 4 waves).
+- New: "Smoke First" (`q_smoke_first`, a chain) and "The Half-Cut Notch" (`q_twice_lost`, a riddle); adventurers remark on quests taken and claimed (`src/game/questtalk.ts` reads `src/data/questchat.ts`, 62 new lines, notices included).
+- A riddle's wrong place answers when you carry its goods (opt-in `guess`); the lit lantern names its oil; defending a warren is a quest act (`raid`); the shrine's bell answers one riddle (`questBell`, G3, two strokes, peak 0.054; nobody has listened yet).
+- Review by the plan's author: ACCEPT after 57 single-rule mutations (9 test gaps closed) and one real fix: a trade at the croft's gate stall no longer counts as road-camp barter (`src/game/campbarter.ts` sends `stall`).
+- QA gate: PASS. §8 lists green (W1 201, W2 88, W3 284 tests), both simhash values unchanged, both builds; tests/qa_q11a.test.ts (27); shots read in 3D, classic 2D and phone; reader on/off leaves the save and both rngs identical; sim tick cost within noise.
+- Fixed on the way: a saved quest run with id `constructor` crashed the load (pre-existing; `QUEST` has no prototype now).
+- Not checked: the sound by ear, a real phone, a human solving the riddle; on the server the test realm lacks the quests' places (ops ran with `sites` lifted).
