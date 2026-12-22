@@ -93,6 +93,8 @@ export class Folk implements FolkLink {
   private readonly stalls: readonly [number, number][];
   /** When each fighter last had a monster in hand, or tried elsewhere. */
   private readonly foeAt = new WeakMap<Body, number>();
+  /** Seconds of real work not yet taken off a coarse step. */
+  private readonly done = new WeakMap<AgentState, number>();
   private slot = 0;
   /** Paths asked of the map this tick. */
   private plans = 0;
@@ -187,6 +189,11 @@ export class Folk implements FolkLink {
   working(a: AgentState): boolean {
     const b = this.bodies.get(a.id);
     return !!b && b.live && b.phase === 'work' && working(b.act);
+  }
+  paid(a: AgentState): number {
+    const s = this.done.get(a) ?? 0;
+    this.done.delete(a);
+    return s;
   }
   live(a: AgentState): boolean {
     return this.bodies.get(a.id)?.live ?? false;
@@ -568,6 +575,7 @@ export class Folk implements FolkLink {
       if (rt.target || rt.node) this.still(rt, a.id);
       return;
     }
+    this.done.set(a, (this.done.get(a) ?? 0) + dt);
     if (b.act === 'fight') this.fight(a, b, rt, dt);
     else this.gather(a, b, rt, dt);
   }

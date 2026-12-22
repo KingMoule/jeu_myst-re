@@ -48,6 +48,8 @@ export interface FolkLink {
   act(a: AgentState): Act | undefined;
   /** At work near a player: real blows and nodes pay them, their coarse step books no act of its own. */
   working(a: AgentState): boolean;
+  /** Seconds real blows and nodes paid them since this was last asked: their coarse step books only the rest. */
+  paid(a: AgentState): number;
   /** Near a player: what they do is heard. */
   live(a: AgentState): boolean;
   body(a: AgentState): Body | undefined;

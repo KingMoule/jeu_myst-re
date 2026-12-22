@@ -244,6 +244,18 @@ describe('R2-live: bodies', () => {
     expect(b.phase).toBe('work');
     expect(dist(a.x, a.y, mx, my)).toBeLessThan(0.5);
     expect(trade).toHaveBeenCalledTimes(1);
+    // nobody trades by arriving elsewhere, nor out of every player's hearing
+    const arrive = (act: Act, live: boolean) => {
+      f.bodies.set(a.id, { ...b, act, live, phase: 'go', way: [[a.x, a.y]], until: 1e12, deaths: a.deaths });
+      g.p.x = live ? a.x + 3 : 40.5;
+      g.p.y = live ? a.y : 40.5;
+      run(g, 40);
+      expect(f.body(a)!.phase).toBe('work');
+    };
+    arrive('craft', true);
+    arrive('idle', true);
+    arrive('trade', false);
+    expect(trade).toHaveBeenCalledTimes(1);
   });
 
   it('W2.1: a far body follows its way at 4 tiles/s, one step a second, without asking the map for a path', () => {
@@ -533,6 +545,15 @@ describe('R2-live: bodies', () => {
     expect(paid!.ledger).toBeCloseTo(m.gold * g.sim.guilds.goldMult(a.id), 6);
     expect(paid!.ledger).toBeGreaterThan(0);
     expect(paid!.purse).toBeCloseTo(paid!.ledger, 6);
+    // their work over, the next coarse step books only the time that was not paid by blows
+    f.bodies.get(a.id)!.phase = 'go';
+    const worked = (f as unknown as { done: WeakMap<AgentState, number> }).done.get(a)!;
+    expect(worked).toBeGreaterThan(0);
+    coarse.mockImplementation(() => {});
+    sim.coarseStep(a, 120);
+    sim.coarseStep(a, 120);
+    expect(coarse.mock.calls.map((c) => (c as unknown[])[1])).toEqual([Math.max(0, 120 - worked), 120].filter(Boolean));
+    f.bodies.get(a.id)!.phase = 'work';
     // and nothing more for that one
     const after = [a.kills, a.gold];
     g.monsters = [];

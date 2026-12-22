@@ -235,3 +235,30 @@ Shot: two players side by side on a local realm (3D, `?2d`, phone): each sees th
 - [ ] R2-live 2: adventurers' parties, with players too. [ ] Rifts and bosses at their lairs. [ ] Season turns and feasts.
 - [ ] Hubs beyond the capital as homes, once they have a market or factor. [ ] A richer profile card on the page.
 - [ ] Other players: their card on a click, the outlined plate and its legend (server-s3.md §4.1, S3.13a).
+- [ ] Guilds between players: joining another player's guild, their charters (one per guild), invitations per player.
+
+## 12. Review (2026-12-22, after wave 3)
+**Interpretations accepted**: the place is chosen for the act (a realm with nothing of the kind: idle); a fight goes by the
+spawners' levels and ignores the district's band; only a live arrival trades at once (the coarse step trades for all).
+**Changed**: seconds paid by real blows and nodes come off the next coarse step (`Folk.paid`; a step that fell just after
+the work booked those minutes again); crafters stand on any walkable tile within 3 of the bench (all stood on one); the gathering skill lists are
+`sim.ts`'s own; `Folk.settle()` (from `startFolk`, before anyone joins) reads the districts and puts everyone online out
+on an errand up to 15 minutes old, so the first player meets a realm at work, not a crowd leaving one square.
+**"The player" of the sim, with several of them** (the realm's beat acts as the keeper, who is nobody):
+| Where | Effect found | Now |
+|---|---|---|
+| `Guilds.xpBoost` | the bonus was right (it goes by ref); contest points of a player paid while another acts counted from level 0 | by ref |
+| `Guilds.nameOf`, `totalLevels` | a player was `?` and level 0 in the realm's own lines, and a player's guild too weak to be joined | any player in the game; a leader who is away by the founder's name |
+| `completeQuest` | a player's share was **not paid** when an adventurer (or a friend) did the last deed | `credit` by ref, by mail when away |
+| `Feuds.start`, `offerLeft` | a player-led guild's bank was **staked without its leader's yes** | offered to that leader; none between two players' guilds |
+| guild talk, quest and feud notices | said to nobody | to each player of the guild (`Guilds.told`) |
+| the one guild invitation | never reached anyone; the panel promised it | closed, the panel says to found one |
+| charters (one per realm) | never drawn up (`playerGuild` of nobody), shown nowhere | closed until they are kept per guild |
+Contracts, needs, bonds, contests and the noticeboard go by ref since S3.5: nothing found.
+**Mutations**: 36 single-rule ones over what loses or duplicates value, the closings and privacy: 32 killed at once; three
+survivors got tests (who trades on arrival, near or far; what never runs in the boot's catch-up); one is left and harmless
+(`liveStep` returning early for a body that just died: the next second gives it a new errand, at home, with nothing in hand).
+**Measured** (`scripts/r2livebench.ts`, a real host, every chunk warm, 339 adventurers, 138 online, 50 live, 4 players
+walking, 10 minutes): tick mean 1.38, p95 2.04, p99 2.59, max 20 ms; the four views 1.7 ms a send (p99 7.2), 6.4 to
+11.7 kB/s a player, 0.23 MB a snapshot; a save under way holds the loop 40 ms at most (document 2.1 MB); wealth before
+and after a restart the same to the hundredth.

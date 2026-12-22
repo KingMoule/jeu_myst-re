@@ -6,7 +6,14 @@ import { caravanRuntime } from '../src/game/caravans';
 import { Game } from '../src/game/game';
 import { startFolk } from '../src/game/realm/folk';
 import { buildHarnessWorld, harnessRealm, harnessState } from '../src/game/realm/harness';
+import * as croftguests from '../src/game/croftguests';
 import * as granary from '../src/game/granary';
+import * as haulers from '../src/game/haulers';
+import * as homestead from '../src/game/homestead';
+import * as outpost from '../src/game/outpost';
+import * as places from '../src/game/places';
+import * as roadcamps from '../src/game/roadcamps';
+import * as travel from '../src/game/travel';
 import { questText } from '../src/game/guilds';
 import { outpostRuntime } from '../src/game/outpost';
 import { raidRuntime } from '../src/game/raids';
@@ -324,9 +331,10 @@ describe('R2-live: the brain on the realm', () => {
 
   it('after people() on a chunked realm, nothing of the closed list has moved', () => {
     const rift = vi.spyOn(Sim.prototype as any, 'coarseRift');
+    const away = [vi.spyOn(travel, 'travelCoarse'), vi.spyOn(places, 'placesCoarse'), vi.spyOn(outpost, 'outpostCoarse'), vi.spyOn(haulers, 'haulCoarse'), vi.spyOn(homestead, 'homesteadCoarse'), vi.spyOn(roadcamps, 'roadCampCoarse'), vi.spyOn(croftguests, 'croftWalkCoarse')];
     const g = peopled(40);
-    expect(rift).not.toHaveBeenCalled();
-    rift.mockRestore();
+    for (const s of [rift, ...away]) expect(s).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
     expect(g.s.rift.active).toBe(false);
     expect(g.s.worldBoss?.done ?? 0).toBe(0);
     expect(g.s.bounties).toBeUndefined();

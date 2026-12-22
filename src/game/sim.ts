@@ -1971,9 +1971,10 @@ export class Sim {
   /** One coarse step of an online adventurer (the offline catch-up's, and T2's on the scale path). */
   private coarseStep(a: AgentState, step: number) {
     // R2-live: the step books the act the body is out doing; one at work near a player is paid by real blows and nodes
-    // instead
+    // instead, and the time so paid since the last step comes off this one
     const f = this.folk;
-    if (!f?.working(a)) this.abstractAct(a, step, f?.act(a));
+    const rest = f ? step - f.paid(a) : step;
+    if (rest > 0 && !f?.working(a)) this.abstractAct(a, rest, f?.act(a));
     // (the Hollow Stair is closed on a chunked realm)
     if (!this.g.chunked) delveCoarse(this.g, a, this.r, step);
     this.upkeep(a, step);
