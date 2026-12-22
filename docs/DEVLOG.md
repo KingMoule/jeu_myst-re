@@ -3418,3 +3418,7 @@
 - QA: PASS (tests/qa_q11c.test.ts, 19): reloads and absences in the middle of every step, set aside ten times, full bags, damaged books, two players, saves written by v0.208.0 and v0.209.0; one payment per claim; no gold loop (factor sell and buy back, 20 laps: -120g). QA's one finding fixed: the Journal's line on owed uniques is now true at every level.
 - Also: a panel's sticky header is opaque (a card's title read through it while scrolling); tests/chatbuy.test.ts holds the clock (the realm's population follows the minute, so its two sessions could differ: seen on GitHub).
 - No save bump; simhash unchanged.
+
+## vNEXT — Polish: UI 4 (ui-ux-designer)
+- Four small fixes (docs/design/polish-ui4.md): the skill pinned to the health frame is kept in `settings.hudSkill` (optional, no save bump; replaces the "session-local pins" note of P6); phone toasts keep to the lane beside the goal/quest card; the off-screen marker's label is placed by its real width, clear of its arrow (`src/render/labelspot.ts`); Chronicle headlines capitalise a nameless party.
+- Checks: 31 test files, `qa.mjs` (desktop, phone, 2D fallback), shots at 360x800, 812x375, 3D and classic 2D without page errors; simhash and save pins unchanged. Not checked: 320 px wide phones, a real phone.
